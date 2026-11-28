@@ -458,3 +458,11 @@ describe("MToday", () => {
     expect(onQuickAdd).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("MToday — porównanie tygodnia (CMToday)", () => {
+  it("pokazuje zmianę wobec poprzedniego tygodnia, a bez danych nic", () => {
+    render(<TodayView data={dane()} name="Mejson" />);
+    expect(within(screen.getByTestId("m-pasek-Bieg")).getByText("+18,4 km vs tydz. 46")).toBeInTheDocument();
+    expect(within(screen.getByTestId("m-pasek-Sen")).queryByText(/vs tydz|bez zmian/)).not.toBeInTheDocument();
+  });
+});

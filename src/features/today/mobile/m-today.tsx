@@ -7,7 +7,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Check, Flame, Plus, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Check, Flame, Plus, Search } from "lucide-react";
 
 import { Avatar, Button, Card, StatusBadge } from "@/components/controls";
 import type { BlockDialogInitial } from "@/features/calendar/block-dialog";
@@ -225,6 +225,7 @@ export function MToday({
             {paski.map((b) => (
               <div
                 key={b.label}
+                data-testid={`m-pasek-${b.label}`}
                 className="flex flex-col gap-1.5 border-t border-black/[.06] py-2.5 first:border-t-0"
               >
                 <div className="flex items-baseline justify-between gap-3">
@@ -254,9 +255,16 @@ export function MToday({
                     style={{ width: `${b.percent}%` }}
                   />
                 </div>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {b.right}
-                </span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs text-muted-foreground tabular-nums">{b.right}</span>
+                  {b.delta && (
+                    <StatusBadge tone={b.delta.dir === "up" ? "green" : b.delta.dir === "down" ? "orange" : "gray"} className="gap-1 tabular-nums">
+                      {b.delta.dir === "up" && <ArrowUp size={12} aria-hidden="true" />}
+                      {b.delta.dir === "down" && <ArrowDown size={12} aria-hidden="true" />}
+                      {b.delta.text}
+                    </StatusBadge>
+                  )}
+                </div>
               </div>
             ))}
           </Card>
