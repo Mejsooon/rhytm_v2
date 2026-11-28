@@ -1,6 +1,6 @@
 "use client";
 
-// Dzwonek i centrum powiadomień wg S2Notifications (tylko web, w pasku bocznym).
+// Dzwonek i centrum powiadomień wg S2Notifications (web, w pasku bocznym); useInbox używa też telefon.
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,19 +30,17 @@ const loadInbox = (): Promise<Inbox | null> =>
     .then((r) => (r.ok ? (r.json() as Promise<Inbox>) : null))
     .catch(() => null);
 
-const IKONY = {
+export const IKONY = {
   block: { Ikona: CalendarDays, klasa: "bg-black/[.04] text-foreground" },
   habit: { Ikona: CircleCheck, klasa: "bg-black/[.04] text-foreground" },
   renewal: { Ikona: RefreshCw, klasa: "bg-warning-soft text-warning-foreground" },
 };
 
-export function NotificationBell({ compact = false }: { compact?: boolean }) {
+// Dane centrum powiadomień, wspólne dla dzwonka web i telefonu. Każdy układ pyta serwer tylko na swojej szerokości.
+export function useInbox(uklad: "web" | "telefon") {
   const router = useRouter();
-  const [otwarte, setOtwarte] = React.useState(false);
   const [dane, setDane] = React.useState<Inbox | null>(null);
   const [blad, setBlad] = React.useState(false);
-  const [tylkoNowe, setTylkoNowe] = React.useState(false);
-
   const wczytaj = React.useCallback(async () => {
     const wynik = await loadInbox();
     setBlad(!wynik);
@@ -51,19 +49,18 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
 
   // Przy wejściu i po powrocie do karty przeglądarki (kropka na dzwonku)
   React.useEffect(() => {
-    // Telefon nie ma dzwonka, więc nie pyta serwera
-    if (window.matchMedia?.("(max-width: 799px)").matches) return;
+    const telefon = window.matchMedia?.("(max-width: 799px)").matches ?? false;
+    if (telefon !== (uklad === "telefon")) return;
     const odswiez = () => {
       if (document.visibilityState === "visible") void wczytaj();
     };
     odswiez();
     document.addEventListener("visibilitychange", odswiez);
     return () => document.removeEventListener("visibilitychange", odswiez);
-  }, [wczytaj]);
+  }, [wczytaj, uklad]);
 
   const wszystkie = dane?.items ?? [];
   const nieprzeczytane = wszystkie.filter((w) => !w.read);
-  const widoczne = tylkoNowe ? nieprzeczytane : wszystkie;
   const strefa = dane?.timeZone ?? "Europe/Warsaw";
 
   const dzien = (iso: string) =>
@@ -77,10 +74,13 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
       dni === 0 ? { hour: "2-digit", minute: "2-digit" } : dni < 7 ? { weekday: "short" } : { day: "2-digit", month: "2-digit" };
     return new Intl.DateTimeFormat("pl-PL", { timeZone: strefa, ...format }).format(new Date(iso));
   };
-  const grupy = [
-    ["Dziś", widoczne.filter((w) => dzien(w.createdAt) === dzis)] as const,
-    ["Wcześniej", widoczne.filter((w) => dzien(w.createdAt) !== dzis)] as const,
-  ].filter(([, lista]) => lista.length > 0);
+  const grupy = (tylkoNowe: boolean) => {
+    const widoczne = tylkoNowe ? nieprzeczytane : wszystkie;
+    return [
+      ["Dziś", widoczne.filter((w) => dzien(w.createdAt) === dzis)] as const,
+      ["Wcześniej", widoczne.filter((w) => dzien(w.createdAt) !== dzis)] as const,
+    ].filter(([, lista]) => lista.length > 0);
+  };
 
   // Od razu na ekranie; przy błędzie wracamy do stanu z serwera
   async function oznacz(ids: string[]) {
@@ -93,10 +93,23 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
   }
 
   function otworz(w: InboxItem) {
-    setOtwarte(false);
     if (!w.read) void oznacz([w.id]);
     // Tylko adresy wewnętrzne aplikacji
     if (w.url.startsWith("/") && !w.url.startsWith("//")) router.push(w.url);
+  }
+
+  return { dane, blad, wczytaj, wszystkie, nieprzeczytane, grupy, kiedy, oznacz, otworz };
+}
+
+export function NotificationBell({ compact = false }: { compact?: boolean }) {
+  const { dane, blad, wczytaj, wszystkie, nieprzeczytane, grupy: pogrupuj, kiedy, oznacz, otworz: idz } = useInbox("web");
+  const [otwarte, setOtwarte] = React.useState(false);
+  const [tylkoNowe, setTylkoNowe] = React.useState(false);
+  const grupy = pogrupuj(tylkoNowe);
+
+  function otworz(w: InboxItem) {
+    setOtwarte(false);
+    idz(w);
   }
 
   const ile = nieprzeczytane.length;
