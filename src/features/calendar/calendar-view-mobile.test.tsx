@@ -150,7 +150,7 @@ describe("CalendarView na telefonie", () => {
     );
     fireEvent.click(
       screen.getByRole("button", { name: "Dodaj wpis w wolnym miejscu" }),
-      { clientY: 10 * 56 },
+      { clientY: (10 - 7) * 56 },
     );
     const wpis = await screen.findByRole("dialog", { name: "Nowy wpis" });
     expect(wpis).toHaveTextContent("śr 18.11 · 10:00");
@@ -179,7 +179,7 @@ describe("CalendarView na telefonie", () => {
     );
     fireEvent.click(
       screen.getByRole("button", { name: "Dodaj wpis w wolnym miejscu" }),
-      { clientY: 10 * 56 },
+      { clientY: (10 - 7) * 56 },
     );
     const wpis = await screen.findByRole("dialog", { name: "Nowy wpis" });
     expect(within(wpis).getByRole("link", { name: /^Bieg/ })).toHaveAttribute(
