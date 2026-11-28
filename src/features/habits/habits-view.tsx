@@ -125,6 +125,16 @@ export function HabitsView({
         data-testid="m-nawyki"
         className="flex min-w-0 flex-col min-[800px]:hidden"
       >
+        {noweKonto ? (
+          <>
+            <header className="m-head">
+              <h1 className="m-title">Nawyki i sen</h1>
+            </header>
+            <div className="px-4 max-[799px]:[&_button]:min-h-11">
+              <HabitsEmpty onNewHabit={() => onNewHabit(true)} onNewSleep={() => onNewSleep(data.today, true)} />
+            </div>
+          </>
+        ) : (
         <MHabits
           data={{ ...data, habits: aktywne }}
           checks={checks}
@@ -134,6 +144,7 @@ export function HabitsView({
           onNewHabit={() => onNewHabit(true)}
           onNewSleep={(date) => onNewSleep(date, true)}
         />
+        )}
       </div>
       <div
         data-testid="web-nawyki"

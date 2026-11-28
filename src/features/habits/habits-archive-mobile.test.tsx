@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push, 
 
 import type { HabitDetailData } from "./load-habits";
 import { MHabitDetail } from "./mobile/m-habit-detail";
+import { HabitsView } from "./habits-view";
 import { MHabits } from "./mobile/m-habits";
 
 const nawyk = {
@@ -42,5 +43,15 @@ describe("archiwum nawyków na telefonie", () => {
     await userEvent.click(screen.getByRole("button", { name: "Archiwizuj nawyk" }));
     expect(setHabitArchived).toHaveBeenCalledWith("h1", true);
     expect(push).toHaveBeenCalledWith("/nawyki");
+  });
+});
+
+describe("nowe konto na telefonie (CMHabitsEmpty)", () => {
+  it("pokazuje opis, „Zapisz sen” i „Co tu zobaczysz” także w układzie telefonu", () => {
+    render(<HabitsView data={{ ...dane, habits: [] } as never} initialTab={null} openOnLoad={null} />);
+    const telefon = within(screen.getByTestId("m-nawyki"));
+    expect(telefon.getByRole("heading", { name: "Dodaj pierwszy nawyk albo wpis snu" })).toBeInTheDocument();
+    expect(telefon.getByRole("region", { name: "Co tu zobaczysz" })).toBeInTheDocument();
+    expect(telefon.getByRole("button", { name: "Zapisz sen" })).toBeInTheDocument();
   });
 });
