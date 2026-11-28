@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { ChevronRight, PencilIcon } from "lucide-react";
 
 import { Button, Card, CardTitle, FormDialog, Segment, StatusBadge, Switch, TextField } from "@/components/controls";
-import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-range";
+import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { createGymSession, renameExercise, setExerciseBodyweight } from "./actions";
@@ -215,64 +215,33 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
     setZapisuje(false);
   }
 
-  const sesje = wszystkieSesje.map((s) => {
-    const naj = najlepszaSeria(s);
-    return {
-      id: s.id,
-      dzien: s.day,
-      v: s.rm,
-      seriaTel: `${formatKg(naj.weight_kg, zMasaCiala)}${zMasaCiala ? "" : " kg"} × ${naj.reps ?? "—"}`,
-      komplet: s.sets.map((x) => (zCiezarem ? `${formatKg(x.weight_kg, zMasaCiala)}×${x.reps}` : seriaTxt(x))).join(" · "),
-      objetosc: s.volume,
-      rekord: s.record,
-    };
-  });
-  const najlepszy1rm = sesje.reduce<number | null>((a, s) => (s.v !== null && (a === null || s.v > a) ? s.v : a), null);
-  const najciezsza = wszystkieSesje.reduce<ExerciseSession["heaviest"]>((a, s) => (s.heaviest && (!a || s.heaviest.kg > a.kg) ? s.heaviest : a), null);
-  const najwiecejPowt = wszystkieSesje.reduce<GymSetRow | null>((a, s) => (s.mostReps && (!a || (s.mostReps.reps as number) > (a.reps as number)) ? s.mostReps : a), null);
-  // Zmiana 8 tyg.: najlepszy 1RM z ostatnich 8 tygodni − najlepszy z 8 tygodni wcześniej
-  const najlepszyMiedzy = (od: string, doDnia: string) => {
-    const l = sesje.filter((s) => s.v !== null && s.dzien > od && s.dzien <= doDnia).map((s) => s.v as number);
-    return l.length ? Math.max(...l) : null;
+  // Wiersz historii: wynik i komórki tabeli serii (wspólne dla webu i telefonu)
+  const kolumny = ["Seria", ...(zCiezarem ? ["Ciężar", "Powt.", "Objętość"] : rodzaj === "dur" ? ["Czas"] : ["Dystans", "Czas"])];
+  const wynikSesji = (s: ExerciseSession) =>
+    zCiezarem
+      ? s.rm === null ? "—" : `${kg(s.rm)} kg`
+      : rodzaj === "dur"
+        ? s.longestS === null ? "—" : formatDuration(s.longestS)
+        : `${formatKg(Math.round(s.totalKm * 100) / 100)} km`;
+  const tabelaSesji = (s: ExerciseSession) => {
+    const etykiety = setLabels(s.sets);
+    return s.sets.map((x, j) => {
+      const ciezar = x.weight_kg;
+      const komorki = zCiezarem
+        ? [
+            zMasaCiala ? formatKg(ciezar, true) : ciezar === null ? "—" : `${formatKg(ciezar)} kg`,
+            String(x.reps ?? "—"),
+            ciezar === null || x.reps === null || zMasaCiala ? "—" : `${formatVolume(ciezar * x.reps)} kg`,
+          ]
+        : rodzaj === "dur"
+          ? [x.duration_s === null ? "—" : formatDuration(x.duration_s)]
+          : [x.distance_km === null ? "—" : `${formatKg(x.distance_km)} km`, x.duration_s === null ? "—" : formatDuration(x.duration_s)];
+      return [etykiety[j], ...komorki];
+    });
   };
-  const ostatnie = najlepszyMiedzy(addDays(today, -DNI_8_TYG), "9999-12-31");
-  const wczesniejsze = najlepszyMiedzy(addDays(today, -2 * DNI_8_TYG), addDays(today, -DNI_8_TYG));
-  const zmiana = ostatnie !== null && wczesniejsze !== null ? ostatnie - wczesniejsze : null;
-  // Telefon (CMExerciseDetail): 8 ostatnich tygodni kalendarzowych (wg początku tygodnia z profilu),
-  // najlepszy 1RM i objętość każdego tygodnia
-  const dzienTygodnia = weekdayOf(today);
-  const poczatekTygodnia = addDays(
-    today,
-    -(data.profile.weekStart === "mon" ? dzienTygodnia - 1 : dzienTygodnia % 7),
-  );
-  const tygodnie = Array.from({ length: 8 }, (_, i) => {
-    const od = addDays(poczatekTygodnia, (i - 7) * 7);
-    const doDnia = addDays(od, 6);
-    let rmTygodnia: number | null = null;
-    let objetoscTygodnia: number | null = null;
-    for (const s of sesje) {
-      if (s.dzien < od || s.dzien > doDnia) continue;
-      if (s.v !== null && (rmTygodnia === null || s.v > rmTygodnia))
-        rmTygodnia = s.v;
-      if (s.objetosc > 0)
-        objetoscTygodnia = (objetoscTygodnia ?? 0) + s.objetosc;
-    }
-    return {
-      etykieta: `tydz. ${isoWeekNumber(addDays(od, 3))}`,
-      rm: rmTygodnia,
-      objetosc: objetoscTygodnia,
-    };
-  });
-  // Seria z najlepszym szac. 1RM (do wiersza „Najlepsza seria”)
-  let najlepszaSesja: (typeof sesje)[number] | null = null;
-  for (const s of sesje) {
-    if (
-      s.v !== null &&
-      (najlepszaSesja === null || s.v > (najlepszaSesja.v as number))
-    )
-      najlepszaSesja = s;
-  }
-  const jednostka = zMasaCiala ? "" : " kg";
+  const opisNastepnego = nastepny
+    ? `${nastepny.title} · ${etykietaDnia(nastepny.date)} · ${formatClockTime(Math.floor(nastepny.startMin / 60), nastepny.startMin % 60, profile.clock)}`
+    : "";
 
   return (
     <div className="flex min-w-0 flex-col">
@@ -393,13 +362,8 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                   </div>
                   {(wszystkie ? wiersze : wiersze.slice(0, 5)).map((s) => {
                     const jest = otwarta === s.id;
-                    const wynik = zCiezarem
-                      ? s.rm === null ? "—" : `${kg(s.rm)} kg`
-                      : rodzaj === "dur"
-                        ? s.longestS === null ? "—" : formatDuration(s.longestS)
-                        : `${formatKg(Math.round(s.totalKm * 100) / 100)} km`;
+                    const wynik = wynikSesji(s);
                     const objetosc = zCiezarem ? `${formatVolume(s.volume)} kg` : s.totalS ? formatDuration(s.totalS) : "—";
-                    const etykiety = setLabels(s.sets);
                     const rekordSesji = rekordy.filter((r) => r.day === s.day).map((r) => r.label.toLowerCase());
                     return (
                       <div key={s.id}>
@@ -421,7 +385,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                             <table className="w-full border-collapse overflow-hidden rounded-[10px] border border-border bg-white text-[13px]">
                               <thead>
                                 <tr>
-                                  {["Seria", ...(zCiezarem ? ["Ciężar", "Powt.", "Objętość"] : rodzaj === "dur" ? ["Czas"] : ["Dystans", "Czas"])].map((n) => (
+                                  {kolumny.map((n) => (
                                     <th key={n} scope="col" className="border-b border-border px-3 py-1.5 text-left text-xs font-medium text-muted-foreground">
                                       {n}
                                     </th>
@@ -429,27 +393,15 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                                 </tr>
                               </thead>
                               <tbody>
-                                {s.sets.map((x, j) => {
-                                  const ciezar = x.weight_kg === null ? null : x.weight_kg;
-                                  const komorki = zCiezarem
-                                    ? [
-                                        zMasaCiala ? formatKg(ciezar, true) : ciezar === null ? "—" : `${formatKg(ciezar)} kg`,
-                                        String(x.reps ?? "—"),
-                                        ciezar === null || x.reps === null || zMasaCiala ? "—" : `${formatVolume(ciezar * x.reps)} kg`,
-                                      ]
-                                    : rodzaj === "dur"
-                                      ? [x.duration_s === null ? "—" : formatDuration(x.duration_s)]
-                                      : [x.distance_km === null ? "—" : `${formatKg(x.distance_km)} km`, x.duration_s === null ? "—" : formatDuration(x.duration_s)];
-                                  return (
-                                    <tr key={x.id}>
-                                      {[etykiety[j], ...komorki].map((k, i) => (
-                                        <td key={i} className="border-t border-black/5 px-3 py-1.5 tabular-nums">
-                                          {k}
-                                        </td>
-                                      ))}
-                                    </tr>
-                                  );
-                                })}
+                                {tabelaSesji(s).map((w, j) => (
+                                  <tr key={j}>
+                                    {w.map((k, i) => (
+                                      <td key={i} className="border-t border-black/5 px-3 py-1.5 tabular-nums">
+                                        {k}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                ))}
                               </tbody>
                             </table>
                             <div className="flex flex-wrap items-center gap-2">
@@ -552,41 +504,37 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
 
       <MExerciseDetail
         nazwa={exercise.name}
-        rm={najlepszy1rm === null ? null : kg(najlepszy1rm)}
-        zmiana={
-          zmiana === null
-            ? null
-            : {
-                tekst:
-                  zmiana === 0
-                    ? "0 kg"
-                    : `${zmiana > 0 ? "+" : "−"}${formatKg(Math.abs(zmiana))} kg`,
-                znak: zmiana > 0 ? 1 : zmiana < 0 ? -1 : 0,
+        podtytul={podtytul}
+        liczby={liczby}
+        miary={dostepne.map((x) => ({ value: x.key, label: x.label.replace(" seria", "") }))}
+        miara={m.key}
+        onMiara={(v) => setMiara(dostepne.findIndex((x) => x.key === v))}
+        punkty={punkty}
+        format={m.format}
+        unit={m.unit}
+        zmiana={roznica === null ? null : { tekst: `${zeZnakiem(roznica, m.format)} ${wZakresieTxt}`, dodatnia: roznica >= 0 }}
+        nastepny={
+          nastepny
+            ? {
+                opis: opisNastepnego,
+                cel,
+                href: nastepny.sessionId ? `/sport/trening/${nastepny.sessionId}` : null,
+                onStart: () => void rozpocznij(),
+                startuje,
               }
+            : null
         }
-        tygodnie={tygodnie}
-        najciezsza={
-          najciezsza === null
-            ? null
-            : `${formatKg(najciezsza.set.weight_kg, zMasaCiala)}${formatKg(najciezsza.set.weight_kg, zMasaCiala).startsWith("mc") ? "" : jednostka} × ${najciezsza.set.reps}`
-        }
-        najwiecejPowt={
-          najwiecejPowt === null
-            ? null
-            : `${formatKg(najwiecejPowt.weight_kg, zMasaCiala)}${formatKg(najwiecejPowt.weight_kg, zMasaCiala).startsWith("mc") ? "" : jednostka} × ${najwiecejPowt.reps}`
-        }
-        najlepsza={
-          najlepszaSesja === null
-            ? null
-            : { tekst: najlepszaSesja.seriaTel, rekord: najlepszaSesja.rekord }
-        }
-        wiersze={[...sesje].reverse().map((s) => ({
+        kolumny={kolumny}
+        historia={wiersze.map((s) => ({
           id: s.id,
-          dzien: etykietaDnia(s.dzien),
-          serie: s.komplet,
-          rm: s.v === null ? "—" : `${kg(s.v)} kg`,
+          dzien: etykietaDnia(s.day),
+          serie: s.sets.map(seriaTxt).join(" · "),
+          wynik: wynikSesji(s),
+          rekord: s.record,
+          tabela: tabelaSesji(s),
         }))}
-        nazwaSzablonu={data.templateName}
+        rekordy={rekordy.map((r) => ({ ...r, data: dataPelna(r.day) }))}
+        zCiezarem={zCiezarem}
         zMasaCiala={zMasaCiala}
         onToggleBodyweight={(v) => void przelaczMaseCiala(v)}
         onRename={() => {
