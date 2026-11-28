@@ -26,6 +26,7 @@ import {
   deleteSet,
   deleteTemplate,
   finishWorkout,
+  planGymSession,
   removeExercise,
   renameExercise,
   saveRun,
@@ -868,5 +869,39 @@ describe("start, kopia i ćwiczenia", () => {
     expect((tables.gym_sets as Fake).update).not.toHaveBeenCalled();
     tables.exercises = fakeTable({ error: { code: "23505", message: "dup" } });
     expect(await saveExercise({ name: "Przysiad", kind: "wr", group: "", equipment: "" })).toEqual({ ok: false, message: "Masz już ćwiczenie o tej nazwie." });
+  });
+});
+
+describe("planGymSession — zmiana treningu", () => {
+  const plan = { sessionId: SESJA, date: "2026-11-20", start: "18:00", end: "19:00", showInCalendar: true };
+
+  it("wpisane serie blokują zmianę i niczego nie kasują", async () => {
+    tables.sport_sessions = fakeTable({
+      single: { template_id: SZABLON, template_date: "2026-11-19", started_at: null, completed: false },
+    });
+    tables.gym_sets = fakeTable({ data: [{ weight_kg: 60, reps: null, done: false }] });
+    const w = await planGymSession({ ...plan, newTemplateId: null });
+    expect(w.ok).toBe(false);
+    expect((tables.gym_sets as Fake).delete).not.toHaveBeenCalled();
+    expect((tables.sport_sessions as Fake).update).not.toHaveBeenCalled();
+  });
+
+  it("na pusty: pomija dawne wystąpienie, kasuje puste serie i zapisuje nowy termin", async () => {
+    tables.sport_sessions = fakeTable({
+      data: [{ id: SESJA }],
+      single: { template_id: SZABLON, template_date: "2026-11-19", started_at: null, completed: false },
+    });
+    tables.gym_sets = fakeTable({ data: [{ weight_kg: null, reps: null, done: false }] });
+    expect(await planGymSession({ ...plan, newTemplateId: null })).toEqual({ ok: true, id: SESJA });
+    expect((tables.template_skips as Fake).upsert).toHaveBeenCalledWith(
+      { template_id: SZABLON, user_id: "u1", date: "2026-11-19" },
+      expect.anything(),
+    );
+    expect((tables.sport_sessions as Fake).update).toHaveBeenCalledWith({
+      title: "Trening siłowy",
+      template_id: null,
+      template_date: null,
+    });
+    expect((tables.gym_sets as Fake).delete).toHaveBeenCalled();
   });
 });

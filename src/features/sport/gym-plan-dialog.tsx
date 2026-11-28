@@ -83,7 +83,9 @@ export function GymPlanDialog({
     setZapis(true);
     const wynik = await planGymSession({
       sessionId: item?.sessionId ?? undefined,
-      templateId: szablon ?? undefined,
+      // Przy zmianie terminu: sesja powstaje (i zostaje) z dotychczasowego szablonu, a nowy idzie osobno
+      templateId: (item ? item.templateId : szablon) ?? undefined,
+      ...(item && szablon !== item.templateId ? { newTemplateId: szablon } : {}),
       // Wystąpienie szablonu bez sesji: zapamiętujemy jego dzień, żeby nie wróciło po przeniesieniu
       originalDate: item && !item.sessionId ? item.date : undefined,
       date: dzien,
@@ -147,38 +149,35 @@ export function GymPlanDialog({
         </>
       }
     >
-      {/* Przy zmianie terminu trening (i jego szablon) zostaje ten sam */}
-      {!item && (
-        <div className="flex flex-col gap-1.5 text-[13px] font-medium">
-          <span>Trening</span>
-          <div role="radiogroup" aria-label="Trening" className="grid grid-cols-4 gap-2 max-[799px]:grid-cols-2">
-            {[null, ...templates].map((t) => {
-              const on = (t?.id ?? null) === (wybrany?.id ?? null);
-              return (
-                <button
-                  key={t?.id ?? "pusty"}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => {
-                    setSzablon(t?.id ?? null);
-                    if (t) zmienOd(t.start_time.slice(0, 5));
-                  }}
-                  className={cn(
-                    "flex cursor-pointer flex-col items-start gap-0.5 rounded-[10px] border border-input bg-white px-3 py-2.5 text-left outline-none focus-visible:shadow-focus",
-                    on && "border-primary shadow-[0_0_0_1px_var(--primary)]",
-                  )}
-                >
-                  <b className="max-w-full truncate font-semibold">{t?.name ?? "Pusty"}</b>
-                  <span className="text-xs font-normal text-muted-foreground">
-                    {t ? `${t.items.length} ćw.` : "bez ćwiczeń"}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+      <div className="flex flex-col gap-1.5 text-[13px] font-medium">
+        <span>Trening</span>
+        <div role="radiogroup" aria-label="Trening" className="grid grid-cols-4 gap-2 max-[799px]:grid-cols-2">
+          {[null, ...templates].map((t) => {
+            const on = (t?.id ?? null) === (wybrany?.id ?? null);
+            return (
+              <button
+                key={t?.id ?? "pusty"}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => {
+                  setSzablon(t?.id ?? null);
+                  if (t && !item) zmienOd(t.start_time.slice(0, 5));
+                }}
+                className={cn(
+                  "flex cursor-pointer flex-col items-start gap-0.5 rounded-[10px] border border-input bg-white px-3 py-2.5 text-left outline-none focus-visible:shadow-focus",
+                  on && "border-primary shadow-[0_0_0_1px_var(--primary)]",
+                )}
+              >
+                <b className="max-w-full truncate font-semibold">{t?.name ?? "Pusty"}</b>
+                <span className="text-xs font-normal text-muted-foreground">
+                  {t ? `${t.items.length} ćw.` : "bez ćwiczeń"}
+                </span>
+              </button>
+            );
+          })}
         </div>
-      )}
+      </div>
 
       <div className="flex flex-col gap-1.5 text-[13px] font-medium">
         <span>Dzień</span>

@@ -76,6 +76,8 @@ export const gymPlanSchema = z
     start: godzina,
     end: godzina,
     showInCalendar: z.boolean(),
+    // Zmiana treningu przy zmianie terminu: id szablonu albo null = pusty; brak = bez zmian
+    newTemplateId: idSchema.nullable().optional(),
   })
   .refine((v) => v.end > v.start, { message: "Koniec musi być po początku.", path: ["end"] });
 

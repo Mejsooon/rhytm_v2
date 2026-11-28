@@ -70,11 +70,34 @@ describe("GymPlanDialog", () => {
     } as SportItem;
     const user = userEvent.setup();
     pokaz({ item });
-    expect(screen.queryByRole("radiogroup", { name: "Trening" })).toBeNull();
+    expect(screen.getByRole("radio", { name: /^Push/ })).toHaveAttribute("aria-checked", "true");
     await user.click(screen.getByRole("radio", { name: "Jutro" }));
     await user.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(planGymSession).toHaveBeenCalledWith(
       expect.objectContaining({ templateId: SZABLON_PUSH, originalDate: "2026-11-19", date: "2026-11-18" }),
+    );
+    expect(planGymSession.mock.calls[0][0]).not.toHaveProperty("newTemplateId");
+  });
+
+  it("zmiana treningu na „Pusty” przy zmianie terminu wysyła newTemplateId: null i nie rusza godzin", async () => {
+    const item = {
+      key: "s:b1",
+      kind: "gym",
+      sessionId: "b1",
+      templateId: SZABLON_PUSH,
+      date: "2026-11-19",
+      startMin: 18 * 60,
+      durationMin: 60,
+      title: "Push",
+      planned: true,
+      showInCalendar: true,
+    } as SportItem;
+    const user = userEvent.setup();
+    pokaz({ item });
+    await user.click(screen.getByRole("radio", { name: /^Pusty/ }));
+    await user.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(planGymSession).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: "b1", newTemplateId: null, start: "18:00", end: "19:00" }),
     );
   });
 });
