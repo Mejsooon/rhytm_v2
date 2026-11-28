@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Check } from "lucide-react";
 
 import { Button, Card, StatusBadge } from "@/components/controls";
@@ -29,6 +30,10 @@ export function MNewPage({
   const szablon = TEMPLATES[selected];
   const liniePodpisu = szablon.extra.split("\n").filter((linia) => linia !== "");
 
+  // Fokus na arkuszu (nie na polu, żeby klawiatura nie wyskakiwała sama)
+  const arkusz = useRef<HTMLDivElement>(null);
+  useEffect(() => arkusz.current?.focus(), []);
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-white">
       <header className="m-head py-1" aria-hidden="true">
@@ -47,10 +52,12 @@ export function MNewPage({
         className="absolute inset-0 cursor-pointer border-0 bg-black/[.32]"
       />
       <div
+        ref={arkusz}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Nowa strona"
-        className="absolute inset-x-0 bottom-0 flex h-[88%] flex-col rounded-t-2xl border border-b-0 border-border bg-white text-sm text-foreground shadow-[0_-8px_30px_rgba(0,0,0,.12)]"
+        className="outline-none absolute inset-x-0 bottom-0 flex h-[88%] flex-col rounded-t-2xl border border-b-0 border-border bg-white text-sm text-foreground shadow-[0_-8px_30px_rgba(0,0,0,.12)]"
       >
         <div aria-hidden="true" className="m-grab flex-none" />
         <div className="flex flex-none items-center gap-1 border-b border-border px-3 pt-1 pb-2">

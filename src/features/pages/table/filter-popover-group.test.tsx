@@ -42,9 +42,10 @@ describe("arkusz „Filtr i widok” — grupowanie", () => {
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
 
-  it("grupowanie po kolumnie, której nie ma na liście, pokazuje „Bez grupowania”", () => {
-    pokaz("usunieta");
-    expect(screen.getByRole("radio", { name: "Bez grupowania" })).toBeChecked();
+  it("grupowanie po kolumnie spoza listy (ukrytej) nie udaje „Bez grupowania”; jest podpowiedź", () => {
+    pokaz("ukryta");
+    for (const r of screen.getAllByRole("radio")) expect(r).not.toBeChecked();
+    expect(screen.getByText("Grupować można po każdej kolumnie oprócz Sekretu. Ocena od najwyższej, data po miesiącach.")).toBeInTheDocument();
   });
 });
 

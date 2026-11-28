@@ -453,7 +453,8 @@ export function FilterPopover({
               <Card className="overflow-hidden">
                 <div role="radiogroup" aria-label="Grupuj według">
                   {[{ id: null, label: "Bez grupowania", how: "" }, ...group.options].map((g) => {
-                    const wybrane = g.id === (group.options.some((o) => o.id === group.value) ? group.value : null);
+                    // Grupowanie po ukrytej kolumnie: nic nie jest zaznaczone (jak w menu webu)
+                    const wybrane = g.id === group.value;
                     return (
                       <button
                         key={g.id ?? "bez"}
@@ -471,6 +472,7 @@ export function FilterPopover({
                   })}
                 </div>
               </Card>
+              <span className="text-xs text-muted-foreground">Grupować można po każdej kolumnie oprócz Sekretu. Ocena od najwyższej, data po miesiącach.</span>
             </div>
           )}
         </FormDialog>

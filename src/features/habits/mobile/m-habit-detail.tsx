@@ -3,7 +3,7 @@
 // Szczegóły nawyku na telefonie wg CMHabitDetail.dc.html: wstecz / edytuj w nagłówku, podtytuł z harmonogramem,
 // karty Seria / Rekord / Skuteczn., „Łącznie N dni zrobionych”, kalendarz do 5 miesięcy wstecz z podsumowaniem,
 // notatki, historia harmonogramu i „Usuń nawyk” (ConfirmDialog).
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Archive } from "lucide-react";
@@ -38,13 +38,21 @@ export function MHabitDetail({ data }: { data: HabitDetailData }) {
   const router = useRouter();
   const zarchiwizowany = archivedSince(habit, data.today) !== null;
 
+  // Blokada drugiego stuknięcia w trakcie zapisu
+  const zapisuje = useRef(false);
   async function archiwizuj() {
+    if (zapisuje.current) return;
+    zapisuje.current = true;
     const wynik = await setHabitArchived(habit.id, !zarchiwizowany).catch(() => null);
+    zapisuje.current = false;
     if (!wynik?.ok) {
       toast.error(wynik?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
       return;
     }
-    if (zarchiwizowany) return;
+    if (zarchiwizowany) {
+      toast.success(`Przywrócono „${habit.name}” — jest znów na liście nawyków.`);
+      return;
+    }
     toast.success(`Zarchiwizowano „${habit.name}”. Historia zostaje.`, { action: { label: "Cofnij", onClick: () => void setHabitArchived(habit.id, false) } });
     router.push("/nawyki");
   }
