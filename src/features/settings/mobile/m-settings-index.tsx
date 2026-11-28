@@ -1,7 +1,11 @@
+"use client";
+
 import { ChevronRight, LogOut } from "lucide-react";
 import Link from "next/link";
+import { usePushDevice } from "@/features/notifications/use-push-device";
+import { useVault } from "@/features/vault/vault-provider";
 
-import { Avatar, Button } from "@/components/controls";
+import { Avatar, Button, StatusBadge } from "@/components/controls";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { SignOutForm } from "@/features/auth/sign-out-form";
 
@@ -22,6 +26,9 @@ export function MSettingsIndex({
   avatarUrl: string | null;
   version: string;
 }) {
+  // Plakietki stanu tylko z tego, co wie przeglądarka
+  const push = usePushDevice();
+  const sejf = useVault();
   // Inicjał: pierwsza litera nazwy, wielka (Array.from — bezpieczne dla znaków poza BMP)
   const inicjal = (Array.from(name.trim())[0] ?? "?").toLocaleUpperCase("pl");
 
@@ -67,31 +74,37 @@ export function MSettingsIndex({
           />
         </Link>
 
-        {/* Zakładki: wiersze m-row 56 px z opisem .hint i szewronem */}
-        <nav
-          aria-label="Sekcje ustawień"
-          className="rounded-xl border border-border bg-white bg-clip-padding py-1 shadow-card"
-        >
-          {SETTINGS_TABS.map((tab) => (
-            <Link
-              key={tab.slug}
-              href={`/ustawienia/${tab.slug}`}
-              className="m-row min-h-14"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{tab.label}</span>
-                <span className="text-xs text-muted-foreground">
-                  {tab.phoneHint}
-                </span>
-              </span>
-              <ChevronRight
-                aria-hidden="true"
-                className="size-4 flex-none text-faint-foreground"
-                strokeWidth={2}
-              />
-            </Link>
+        {/* Zakładki w grupach „Konto” i „Moduły”: wiersze m-row 56 px z opisem, plakietką stanu i szewronem */}
+        <nav aria-label="Sekcje ustawień" className="flex flex-col gap-2">
+          {(["Konto", "Moduły"] as const).map((grupa) => (
+            <div key={grupa} className="flex flex-col gap-2">
+              <div className="px-2 text-xs font-medium text-muted-foreground">{grupa}</div>
+              <div className="rounded-xl border border-border bg-white bg-clip-padding py-1 shadow-card">
+                {SETTINGS_TABS.filter((tab) => tab.group === grupa).map((tab) => (
+                  <Link key={tab.slug} href={`/ustawienia/${tab.slug}`} className="m-row min-h-14">
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{tab.label}</span>
+                      <span className="text-xs text-muted-foreground">{tab.phoneHint}</span>
+                    </span>
+                    {tab.slug === "powiadomienia" && push.stan === "wlaczony" && <StatusBadge tone="gray">wł.</StatusBadge>}
+                    {tab.slug === "sejf" && sejf.status === "odblokowany" && <StatusBadge tone="green">Odblokowany</StatusBadge>}
+                    <ChevronRight aria-hidden="true" className="size-4 flex-none text-faint-foreground" strokeWidth={2} />
+                  </Link>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
+
+        <div className="rounded-xl border border-border bg-white bg-clip-padding py-1 shadow-card">
+          <Link href="/ustawienia/pomoc" className="m-row min-h-14">
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Pomoc i opinie</span>
+              <span className="text-xs text-muted-foreground">Co nowego, pierwsze kroki, zgłoś błąd</span>
+            </span>
+            <ChevronRight aria-hidden="true" className="size-4 flex-none text-faint-foreground" strokeWidth={2} />
+          </Link>
+        </div>
 
         {/* Ta sama akcja co „Wyloguj się” w menu konta (wypisanie z push i signOut) */}
         <SignOutForm>

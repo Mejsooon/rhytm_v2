@@ -24,7 +24,7 @@ export const SETTINGS_TABS: readonly {
     group: "Konto",
     label: "Konto i bezpieczeństwo",
     description: "E-mail, hasło, zalogowane urządzenia i Twoje dane.",
-    phoneHint: "E-mail, hasło, sesje, eksport, usunięcie konta",
+    phoneHint: "Hasło, sesje, eksport, usunięcie konta",
   },
   {
     slug: "powiadomienia",
@@ -45,7 +45,7 @@ export const SETTINGS_TABS: readonly {
     group: "Moduły",
     label: "Sejf",
     description: "Blokada i hasło główne modułu Hasła.",
-    phoneHint: "Blokada i hasło główne",
+    phoneHint: "Hasło główne do modułu Hasła",
   },
 ];
 
