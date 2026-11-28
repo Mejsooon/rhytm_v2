@@ -117,7 +117,7 @@ class Component extends DCLogic {
       cur, nw, rep,
       setCur: (e) => this.setState({ cur: e.target.value, done: false }), setNw: (e) => this.setState({ nw: e.target.value, done: false }), setRep: (e) => this.setState({ rep: e.target.value, done: false }),
       bars: [1, 2, 3, 4].map((i) => ({ s: 'height:4px;border-radius:2px;background:' + (score >= i ? COL[score] : COL[0]) })),
-      strength: nw ? TXT[score] + ' hasło' : 'Min. 10 znaków. Wylogujemy inne urządzenia.',
+      strength: nw ? TXT[score] + ' hasło' : '10+ znaków, litery i cyfry · wylogujemy inne urządzenia',
       repShow: !!rep, repTxt: rep === nw ? 'Hasła są takie same ✓' : 'Hasła się różnią', repS: rep === nw ? 'color:#15803d' : 'color:#b91c1c',
       msg, msgS: S.done || ready ? 'color:#15803d' : 'color:var(--muted-foreground)',
       dis: ready ? 'false' : 'true', btnS: ready ? '' : 'opacity:.64',
