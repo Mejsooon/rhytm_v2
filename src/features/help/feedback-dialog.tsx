@@ -30,7 +30,7 @@ const EKRANY: Record<string, string> = {
   ustawienia: "Ustawienia",
 };
 
-function przegladarka(ua: string): string {
+export function przegladarka(ua: string): string {
   const nazwa = /Edg\//.test(ua)
     ? "Edge"
     : /Firefox\//.test(ua)
