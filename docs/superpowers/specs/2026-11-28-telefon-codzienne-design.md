@@ -24,7 +24,7 @@ Web dostał nowości w Dziś, Nawykach, Kalendarzu i tabelach, a telefon został
 - Porównać `CMHabits`, `CMSleep`, `CMHabitNew`, `CMHabitsEmpty` i poprawić różnice.
 
 **Kalendarz**
-- Adres bez widoku otwiera domyślny widok z Ustawień; osie dnia i tygodnia pokazują godziny z Ustawień (rozszerzane przez bloki poza nimi, jak w webie). Domyślna długość bloku i warstwy już działają.
+- Adres bez widoku otwiera na telefonie dzień, jak dotąd (decyzja Mejsona); osie dnia i tygodnia pokazują godziny z Ustawień (rozszerzane przez bloki poza nimi, jak w webie). Domyślna długość bloku i warstwy już działają.
 
 **Tabele**
 - Arkusz „Filtr i widok” (`CMFilterSheet`): „Grupuj według” po każdej kolumnie poza Sekretem; naprawa łamiącego się wiersza warunku.
@@ -38,7 +38,6 @@ Makiety wygrywają w wyglądzie, czytać też ich skrypty. Dane i liczby te same
 ## Decyzje Claude'a (do potwierdzenia)
 | Decyzja | Koszt pomyłki |
 |---|---|
-| Domyślny widok z Ustawień działa też na telefonie. Domyślnie to „Tydzień”, więc kto nie zmieniał ustawienia, zobaczy na telefonie tydzień zamiast dnia | zaskoczenie; cofnięcie to jeden warunek |
 | Tworzenie i zmiana celu „Ilość” tylko w webie (`CMHabitNew` nie ma tego pola) | trzeba będzie dodać pole w arkuszu |
 | Zapis zmiany filtra działa jak dotąd; „Zapisz jako domyślny” z makiety traktowane jako obecny zapis widoku | inna nazwa albo zachowanie przycisku |
 
