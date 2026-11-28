@@ -354,6 +354,119 @@ export async function skipTemplateOccurrence(
   return { ok: true };
 }
 
+// Puste serie z pozycji szablonu (poprzednie wyniki pokazuje kolumna „Poprzednio”) i przerwy ćwiczeń.
+// Ćwiczenie powtórzone w szablonie bierzemy raz (numer serii jest unikalny w sesji). false = nie udało się.
+async function serieZSzablonu(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  sessionId: string,
+  templateId: string,
+): Promise<boolean> {
+  const { data: pozycje, error: bladPozycji } = await supabase
+    .from("workout_template_items")
+    .select("*")
+    .eq("template_id", templateId)
+    .eq("user_id", userId)
+    .order("position", { ascending: true });
+  if (bladPozycji) return false;
+  const pierwsze = ((pozycje ?? []) as TemplateItemRow[]).filter(
+    (p, i, wszystkie) => wszystkie.findIndex((x) => x.exercise_id === p.exercise_id) === i,
+  );
+  if (pierwsze.length > 0) {
+    const { error } = await supabase.from("gym_sets").insert(
+      pierwsze.flatMap((p) =>
+        Array.from({ length: p.sets_count }, (_, i) => ({
+          user_id: userId,
+          session_id: sessionId,
+          exercise_id: p.exercise_id,
+          exercise_position: p.position,
+          set_no: i + 1,
+          weight_kg: null,
+          reps: null,
+          done: false,
+        })),
+      ),
+    );
+    if (error) return false;
+  }
+  // Przerwa należy do ćwiczenia — przepisujemy ją z szablonu (błąd nie cofa treningu)
+  for (const p of pierwsze) {
+    await supabase.from("exercises").update({ rest_s: p.rest_s }).eq("id", p.exercise_id).eq("user_id", userId);
+  }
+  return true;
+}
+
+// Zmiana treningu w zaplanowanej sesji. Serii z wpisanymi wynikami nie kasujemy. null = w porządku.
+async function zmienTrening(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  sessionId: string,
+  templateId: string | null,
+  date: string,
+): Promise<string | null> {
+  const { data: sesja, error } = await supabase
+    .from("sport_sessions")
+    .select("template_id, template_date, started_at, completed")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .eq("type", "gym")
+    .maybeSingle();
+  if (error) return BLAD_ZAPISU;
+  if (!sesja || sesja.completed || sesja.started_at) return "Tego treningu nie można już zmienić.";
+  if (sesja.template_id === templateId) return null;
+
+  const { data: serie, error: bladSerii } = await supabase
+    .from("gym_sets")
+    .select("weight_kg, reps, done")
+    .eq("session_id", sessionId)
+    .eq("user_id", userId);
+  if (bladSerii) return BLAD_ZAPISU;
+  if (serie.some((x) => x.done || x.weight_kg !== null || x.reps !== null)) {
+    return "Trening ma już wpisane serie. Zmień sam termin albo usuń go i zaplanuj nowy.";
+  }
+
+  let tytul = "Trening siłowy";
+  if (templateId) {
+    const { data: szablon, error: bladSzablonu } = await supabase
+      .from("workout_templates")
+      .select("name")
+      .eq("id", templateId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (bladSzablonu) return BLAD_ZAPISU;
+    if (!szablon) return BRAK_SZABLONU;
+    tytul = szablon.name;
+  }
+
+  // Dawne wystąpienie szablonu nie może wrócić do kalendarza po tej zmianie
+  if (sesja.template_id && sesja.template_date) {
+    const { error: bladPominiecia } = await supabase
+      .from("template_skips")
+      .upsert(
+        { template_id: sesja.template_id, user_id: userId, date: sesja.template_date },
+        { onConflict: "template_id,date", ignoreDuplicates: true },
+      );
+    if (bladPominiecia) return BLAD_ZAPISU;
+  }
+
+  const { error: bladZmiany } = await supabase
+    .from("sport_sessions")
+    .update({ title: tytul, template_id: templateId, template_date: templateId ? date : null })
+    .eq("id", sessionId)
+    .eq("user_id", userId);
+  if (bladZmiany?.code === "23505") return "Ten szablon ma już trening tego dnia.";
+  if (bladZmiany) return BLAD_ZAPISU;
+
+  const { error: bladKasowania } = await supabase
+    .from("gym_sets")
+    .delete()
+    .eq("session_id", sessionId)
+    .eq("user_id", userId);
+  if (bladKasowania) return BLAD_ZAPISU;
+  if (templateId && !(await serieZSzablonu(supabase, userId, sessionId, templateId))) return BLAD_ZAPISU;
+  return null;
+}
+
 // Planowanie treningu siłowego i zmiana terminu. Nowy plan to zwykła sesja z przyszłym terminem i końcem.
 export async function planGymSession(input: z.input<typeof gymPlanSchema>): Promise<ActionResult> {
   const supabase = await createClient();
@@ -376,6 +489,10 @@ export async function planGymSession(input: z.input<typeof gymPlanSchema>): Prom
     });
     if (!nowa.ok) return nowa;
     id = nowa.id!;
+  }
+  if (dane.newTemplateId !== undefined) {
+    const blad = await zmienTrening(supabase, user.id, id, dane.newTemplateId, dane.date);
+    if (blad) return { ok: false, message: blad };
   }
 
   const { data, error } = await supabase
@@ -488,47 +605,10 @@ export async function createGymSession(
   }
   if (bladSesji || !nowa) return { ok: false, message: BLAD_ZAPISU };
 
-  // Serie puste: poprzednie wyniki pokazuje kolumna „Poprzednio”.
-  // Ćwiczenie powtórzone w szablonie bierzemy raz (numer serii jest unikalny w sesji).
-  const { data: pozycje, error: bladPozycji } = await supabase
-    .from("workout_template_items")
-    .select("*")
-    .eq("template_id", szablon.id)
-    .eq("user_id", user.id)
-    .order("position", { ascending: true });
-  const pierwsze = ((pozycje ?? []) as TemplateItemRow[]).filter(
-    (p, i, wszystkie) => wszystkie.findIndex((x) => x.exercise_id === p.exercise_id) === i,
-  );
-  let bladSerii = bladPozycji !== null;
-  if (!bladSerii && pierwsze.length > 0) {
-    const { error } = await supabase.from("gym_sets").insert(
-      pierwsze.flatMap((p) =>
-        Array.from({ length: p.sets_count }, (_, i) => ({
-          user_id: user.id,
-          session_id: nowa.id,
-          exercise_id: p.exercise_id,
-          exercise_position: p.position,
-          set_no: i + 1,
-          weight_kg: null,
-          reps: null,
-          done: false,
-        })),
-      ),
-    );
-    bladSerii = error !== null;
-  }
-  if (bladSerii) {
+  if (!(await serieZSzablonu(supabase, user.id, nowa.id, szablon.id))) {
     // Bez serii sesja z szablonu byłaby pusta, a drugie „Rozpocznij” już by jej nie uzupełniło
     await supabase.from("sport_sessions").delete().eq("id", nowa.id);
     return { ok: false, message: BLAD_ZAPISU };
-  }
-  // Przerwa należy do ćwiczenia — start z szablonu przepisuje przerwę z szablonu (błąd nie cofa treningu)
-  for (const p of pierwsze) {
-    await supabase
-      .from("exercises")
-      .update({ rest_s: p.rest_s })
-      .eq("id", p.exercise_id)
-      .eq("user_id", user.id);
   }
 
   // „ostatnio” na karcie szablonu; błąd tutaj nie cofa treningu
