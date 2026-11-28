@@ -4,6 +4,9 @@
 // karty Seria / Rekord / Skuteczn., „Łącznie N dni zrobionych”, kalendarz do 5 miesięcy wstecz z podsumowaniem,
 // notatki, historia harmonogramu i „Usuń nawyk” (ConfirmDialog).
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Archive } from "lucide-react";
 import Link from "next/link";
 import { ChevronLeft, Pencil, Trash2 } from "lucide-react";
 
@@ -17,6 +20,7 @@ import { HabitNotes } from "../habit-notes";
 import type { HabitDetailData } from "../load-habits";
 import {
   currentStreak,
+  archivedSince,
   longestStreak,
   scheduleOn,
   successRate30,
@@ -24,12 +28,26 @@ import {
   type Checks,
 } from "../model";
 import { describeSchedule, streakLabel } from "../text";
+import { setHabitArchived } from "../actions";
 import { MHabitSheet } from "./m-habit-sheet";
 
 export function MHabitDetail({ data }: { data: HabitDetailData }) {
   const habit = data.habits[0];
   const [edycja, setEdycja] = useState(false);
   const [usuwanie, setUsuwanie] = useState(false);
+  const router = useRouter();
+  const zarchiwizowany = archivedSince(habit, data.today) !== null;
+
+  async function archiwizuj() {
+    const wynik = await setHabitArchived(habit.id, !zarchiwizowany).catch(() => null);
+    if (!wynik?.ok) {
+      toast.error(wynik?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
+      return;
+    }
+    if (zarchiwizowany) return;
+    toast.success(`Zarchiwizowano „${habit.name}”. Historia zostaje.`, { action: { label: "Cofnij", onClick: () => void setHabitArchived(habit.id, false) } });
+    router.push("/nawyki");
+  }
 
   const dniOdhaczone = new Set(
     data.checks.filter((c) => c.habitId === habit.id).map((c) => c.date),
@@ -205,6 +223,10 @@ export function MHabitDetail({ data }: { data: HabitDetailData }) {
           </Card>
         </section>
 
+        <Button className="h-11 w-full" onClick={() => void archiwizuj()}>
+          <Archive size={18} aria-hidden="true" />
+          {zarchiwizowany ? "Przywróć nawyk" : "Archiwizuj nawyk"}
+        </Button>
         <Button
           variant="destructive-outline"
           className="w-full"

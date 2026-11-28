@@ -128,6 +128,7 @@ export function HabitsView({
         <MHabits
           data={{ ...data, habits: aktywne }}
           checks={checks}
+          wArchiwum={wArchiwum}
           initialTab={initialTab}
           onToggle={(habitId, date) => void toggle(habitId, date)}
           onNewHabit={() => onNewHabit(true)}
