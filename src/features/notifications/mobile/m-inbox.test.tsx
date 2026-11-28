@@ -70,3 +70,11 @@ describe("MInbox (CMNotifications)", () => {
     expect(screen.getByRole("link", { name: "Powiadomienia" })).toBeInTheDocument();
   });
 });
+
+describe("MInbox na szerokim ekranie", () => {
+  it("strona /powiadomienia wczytuje dane także od 800 px", async () => {
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as unknown as typeof window.matchMedia;
+    render(<MInbox />);
+    expect(await screen.findByText("Woda czeka")).toBeInTheDocument();
+  });
+});

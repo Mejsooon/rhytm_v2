@@ -1,3 +1,4 @@
+import { Activity } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,5 +66,23 @@ describe("MHelp (CMHelp)", () => {
     expect(pole()).toHaveValue("Pomysł");
     expect(screen.getByRole("link", { name: "Regulamin" })).toHaveAttribute("href", "/regulamin");
     expect(screen.getByRole("link", { name: "Prywatność" })).toHaveAttribute("href", "/prywatnosc");
+  });
+});
+
+describe("MHelp po powrocie na ekran (Activity)", () => {
+  it("po wysłaniu i powrocie formularz jest znów pusty", async () => {
+    const ekran = (widoczny: boolean) => (
+      <Activity mode={widoczny ? "visible" : "hidden"}>
+        <MHelp email="a@example.com" />
+      </Activity>
+    );
+    const { rerender } = render(ekran(true));
+    await userEvent.type(pole(), "Pierwsza");
+    await userEvent.click(screen.getByRole("button", { name: "Wyślij" }));
+    expect(await screen.findByText(/Dzięki, dostaliśmy to/)).toBeInTheDocument();
+    rerender(ekran(false));
+    rerender(ekran(true));
+    expect(screen.queryByText(/Dzięki, dostaliśmy to/)).not.toBeInTheDocument();
+    expect(pole()).toHaveValue("");
   });
 });

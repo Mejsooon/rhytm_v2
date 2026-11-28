@@ -22,7 +22,7 @@ export function MInboxBell() {
 }
 
 export function MInbox() {
-  const { dane, blad, wszystkie, nieprzeczytane, grupy, kiedy, oznacz, otworz } = useInbox("telefon");
+  const { dane, blad, wszystkie, nieprzeczytane, grupy, kiedy, oznacz, otworz } = useInbox("strona");
   const [tylkoNowe, setTylkoNowe] = React.useState(false);
   const lista = grupy(tylkoNowe);
   const ile = nieprzeczytane.length;

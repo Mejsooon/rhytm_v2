@@ -37,7 +37,8 @@ export const IKONY = {
 };
 
 // Dane centrum powiadomień, wspólne dla dzwonka web i telefonu. Każdy układ pyta serwer tylko na swojej szerokości.
-export function useInbox(uklad: "web" | "telefon") {
+// „strona”: pełny ekran /powiadomienia, wczytuje na każdej szerokości
+export function useInbox(uklad: "web" | "telefon" | "strona") {
   const router = useRouter();
   const [dane, setDane] = React.useState<Inbox | null>(null);
   const [blad, setBlad] = React.useState(false);
@@ -50,7 +51,7 @@ export function useInbox(uklad: "web" | "telefon") {
   // Przy wejściu i po powrocie do karty przeglądarki (kropka na dzwonku)
   React.useEffect(() => {
     const telefon = window.matchMedia?.("(max-width: 799px)").matches ?? false;
-    if (telefon !== (uklad === "telefon")) return;
+    if (uklad !== "strona" && telefon !== (uklad === "telefon")) return;
     const odswiez = () => {
       if (document.visibilityState === "visible") void wczytaj();
     };

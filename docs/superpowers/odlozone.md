@@ -269,3 +269,8 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 
 - „Pomoc i opinie” na telefonie bez „Centrum pomocy” (aplikacja nie ma artykułów) i bez skrótów klawiszowych.
 - Wyciszenie rekordów i odnowień w centrum powiadomień: makieta pokazuje więcej rodzajów niż aplikacja zapisuje (nawyk, blok, odnowienie).
+- Przegląd cz. 3: indeks Ustawień przez `usePushDevice` zapisuje urządzenie przy każdym wejściu (także na desktopie).
+- Przegląd cz. 3: po zwężeniu okna z desktopu dzwonek na Dziś nie ma kropki do powrotu do karty.
+- Przegląd cz. 3: opinia obiecuje „model telefonu”, a wysyła przeglądarkę i system.
+- Przegląd cz. 3: „Odczytaj” bez opisu dostępności; „Wstecz” na nowych ekranach dokłada wpis do historii.
+- Przegląd cz. 3: arkusz „Nowa strona” nie zatrzymuje fokusu; `/powiadomienia` na desktopie ma układ telefonu.

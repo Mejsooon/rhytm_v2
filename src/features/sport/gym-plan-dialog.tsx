@@ -68,6 +68,8 @@ export function GymPlanDialog({
   const [doG, setDo] = useState(hhmm(minuty(od0) + (item?.durationMin || DOMYSLNY_CZAS)));
   const [wKalendarzu, setWKalendarzu] = useState(item?.showInCalendar ?? true);
   const [zapis, setZapis] = useState(false);
+  // Zamierzona długość: przycięcie do północy nie może jej zmniejszyć na stałe
+  const [zamiar, setZamiar] = useState(item?.durationMin || DOMYSLNY_CZAS);
   // Wybrana długość nie zmieściła się przed północą (koniec stoi na 23:59)
   const [przyciete, setPrzyciete] = useState(minuty(od0) + (item?.durationMin || DOMYSLNY_CZAS) > 1439);
 
@@ -79,9 +81,8 @@ export function GymPlanDialog({
 
   // Zmiana początku zachowuje długość
   function zmienOd(v: string) {
-    const dl = dlugosc > 0 ? dlugosc : DOMYSLNY_CZAS;
-    setDo(hhmm(minuty(v) + dl));
-    setPrzyciete(minuty(v) + dl > 1439);
+    setDo(hhmm(minuty(v) + zamiar));
+    setPrzyciete(minuty(v) + zamiar > 1439);
     setOd(v);
   }
 
@@ -225,6 +226,7 @@ export function GymPlanDialog({
             onChange={(v) => {
               setDo(v);
               setPrzyciete(false);
+              if (minuty(v) > minuty(od)) setZamiar(minuty(v) - minuty(od));
             }}
             clock={clock}
           />
@@ -236,6 +238,7 @@ export function GymPlanDialog({
           <Chip key={c} selected={dlugosc === c} onClick={() => {
               setDo(hhmm(minuty(od) + c));
               setPrzyciete(minuty(od) + c > 1439);
+              setZamiar(c);
             }}>
             {c} min
           </Chip>

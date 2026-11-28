@@ -29,6 +29,17 @@ export function MHelp({ email }: { email: string }) {
   const [wysylanie, setWysylanie] = React.useState(false);
   const [wyslane, setWyslane] = React.useState(false);
   const wTrakcie = React.useRef(false);
+  // Next 16 trzyma ekran w pamięci (Activity): po udanym wysłaniu wyjście czyści formularz
+  const doWyczyszczenia = React.useRef(false);
+  React.useLayoutEffect(
+    () => () => {
+      if (!doWyczyszczenia.current) return;
+      doWyczyszczenia.current = false;
+      setWyslane(false);
+      setTekst("");
+    },
+    [],
+  );
 
   React.useEffect(() => {
     try {
@@ -72,7 +83,10 @@ export function MHelp({ email }: { email: string }) {
     wTrakcie.current = false;
     setWysylanie(false);
     // Przy błędzie treść zostaje w formularzu
-    if (wynik?.ok) setWyslane(true);
+    if (wynik?.ok) {
+      doWyczyszczenia.current = true;
+      setWyslane(true);
+    }
     else toast.error(wynik?.message ?? "Nie udało się wysłać. Spróbuj ponownie.");
   }
 

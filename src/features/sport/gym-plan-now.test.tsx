@@ -32,3 +32,15 @@ describe("GymPlanDialog — bieżąca godzina i północ", () => {
     expect(screen.queryByText("Koniec przycięty do 23:59.")).not.toBeInTheDocument();
   });
 });
+
+describe("GymPlanDialog — przycięta długość nie zostaje na stałe", () => {
+  it("po wybraniu szablonu o 15:00 trening znów ma 60 min", async () => {
+    render(
+      <GymPlanDialog templates={dane.templates} today={dane.today} clock="24" weekStart="mon" date={dane.today} start="23:20" now="23:20" templateId={null} item={null} onClose={vi.fn()} onStartNow={vi.fn()} onDelete={vi.fn()} />,
+    );
+    expect(screen.getByText("Koniec przycięty do 23:59.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: /Push/ }));
+    expect(screen.queryByText("Koniec przycięty do 23:59.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "60 min" })).toHaveAttribute("aria-pressed", "true");
+  });
+});
