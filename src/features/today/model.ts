@@ -382,7 +382,7 @@ export function todayTiles(input: {
   };
 }
 
-export type QuickKind = "block" | "run" | "habit";
+export type QuickKind = "block" | "run" | "gym" | "other" | "sleep" | "habit";
 
 // Chipy „Kiedy” w szybkim dodawaniu, zależnie od typu
 export function quickWhenOptions(
@@ -391,7 +391,7 @@ export function quickWhenOptions(
   nowMin: number,
   weekStartPref: "mon" | "sun",
 ): { label: string; date: IsoDate | null; startMin: number | null }[] {
-  if (kind === "habit") return [];
+  if (kind === "habit" || kind === "sleep") return [];
 
   const jutro = addDays(today, 1);
   // Pierwszy dzień NASTĘPNEGO tygodnia wg week_start
