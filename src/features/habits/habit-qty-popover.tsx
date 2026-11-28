@@ -70,7 +70,7 @@ export function HabitQtyPopover({
           {`Cel: ${formatQty(habit.goalQty)} ${habit.goalUnit}`}
         </span>
         <div className="flex items-center gap-1.5">
-          <Button type="button" icon aria-label="Mniej" onClick={() => zmien(-krok)}>
+          <Button type="button" icon className="max-[799px]:size-11" aria-label="Mniej" onClick={() => zmien(-krok)}>
             −
           </Button>
           <input
@@ -78,17 +78,17 @@ export function HabitQtyPopover({
             aria-label="Zrobiona ilość"
             value={tekst}
             onChange={(e) => setTekst(e.target.value)}
-            className="h-8 min-w-0 flex-1 rounded-md border border-input bg-white px-2 text-center text-sm tabular-nums outline-none focus-visible:shadow-focus"
+            className="h-8 max-[799px]:h-11 max-[799px]:text-base min-w-0 flex-1 rounded-md border border-input bg-white px-2 text-center text-sm tabular-nums outline-none focus-visible:shadow-focus"
           />
-          <Button type="button" icon aria-label="Więcej" onClick={() => zmien(krok)}>
+          <Button type="button" icon className="max-[799px]:size-11" aria-label="Więcej" onClick={() => zmien(krok)}>
             +
           </Button>
         </div>
         <div className="flex justify-between gap-2">
-          <Button type="button" size="sm" disabled={pending} onClick={() => void zapisz(habit.goalQty)}>
+          <Button type="button" size="sm" className="max-[799px]:h-11" disabled={pending} onClick={() => void zapisz(habit.goalQty)}>
             Cały cel
           </Button>
-          <Button type="submit" size="sm" variant="primary" disabled={!poprawna || pending}>
+          <Button type="submit" size="sm" className="max-[799px]:h-11" variant="primary" disabled={!poprawna || pending}>
             Zapisz
           </Button>
         </div>

@@ -4,9 +4,10 @@
 // szukaniem i awatarem, karta „Ten tydzień” (4 paski), „Nawyki na dziś” jako kafelki, „Plan dnia”
 // na całą dobę z przerwami oraz pływający „+” (szybkie dodawanie). Pusty dzień wg CMEmptyToday.
 // Stuknięcie bloku otwiera jego szczegóły (arkusz z kalendarza), a z nich edycję i usuwanie.
-import { useState } from "react";
+import { useState, Fragment } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { formatQty, HabitQtyPopover } from "@/features/habits/habit-qty-popover";
 import { ArrowDown, ArrowUp, CalendarDays, Check, Flame, Plus, Search } from "lucide-react";
 
 import { Avatar, Button, Card, StatusBadge } from "@/components/controls";
@@ -294,12 +295,13 @@ export function MToday({
             </button>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              {nawyki.map((h) => (
+              {nawyki.map((h) => {
+                const czesc = data.progress?.find((p) => p.habitId === h.id)?.qty ?? 0;
+                const kafel = (
                 <button
-                  key={h.id}
                   type="button"
                   aria-pressed={h.done}
-                  onClick={() => onToggleHabit(h.id)}
+                  onClick={h.goal ? undefined : () => onToggleHabit(h.id)}
                   // Odhaczony: ramka rgba(0,0,0,.24), tło rgba(0,0,0,.02)
                   className={`box-border flex min-h-[72px] cursor-pointer flex-col items-start gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid outline-none border px-3.5 py-3 text-left text-sm text-foreground shadow-[0_1px_2px_rgba(0,0,0,.04)] ${h.done ? "border-black/[.24] bg-black/[.02]" : "border-black/10 bg-white"}`}
                 >
@@ -322,8 +324,22 @@ export function MToday({
                     )}
                     {h.streakLabel}
                   </span>
+                  {h.goal && <span className="sr-only">{`${formatQty(h.done ? h.goal.qty : czesc)} z ${formatQty(h.goal.qty)} ${h.goal.unit}`}</span>}
                 </button>
-              ))}
+                );
+                return h.goal ? (
+                  <HabitQtyPopover
+                    key={h.id}
+                    habit={{ id: h.id, name: h.name, goalQty: h.goal.qty, goalUnit: h.goal.unit }}
+                    date={today}
+                    qty={czesc}
+                    done={h.done}
+                    trigger={kafel}
+                  />
+                ) : (
+                  <Fragment key={h.id}>{kafel}</Fragment>
+                );
+              })}
             </div>
           )}
         </section>

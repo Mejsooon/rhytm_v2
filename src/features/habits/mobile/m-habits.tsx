@@ -3,9 +3,11 @@
 // Ekran „Nawyki i sen” na telefonie wg CMHabits.dc.html: nagłówek z „+”, segment Nawyki / Sen.
 // Nawyki: pierścień dnia, lista z checkboxem (odhacza dziś przez wspólny store), heatmapa z zakresem.
 // Sen: ostatnia noc i średnia, wykres 14/30 dni ze stuknięciem słupka, „Dodaj wpis snu”.
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Flame, Moon, Plus } from "lucide-react";
+import { formatQty, HabitQtyPopover } from "../habit-qty-popover";
 
 import {
   Button,
@@ -279,12 +281,32 @@ export function MHabits({
                 const aktywny = canCheck(habit, today, today) || odhaczone;
                 return (
                   <div key={habit.id} className="m-row py-2">
+                    {habit.goalQty && aktywny ? (
+                      <HabitQtyPopover
+                        habit={{ id: habit.id, name: habit.name, goalQty: habit.goalQty, goalUnit: habit.goalUnit ?? "" }}
+                        date={today}
+                        qty={data.progress?.find((p) => p.habitId === habit.id)?.qty ?? 0}
+                        done={odhaczone}
+                        trigger={
+                          <button
+                            type="button"
+                            aria-label={`${habit.name}: ${formatQty(odhaczone ? habit.goalQty : (data.progress?.find((p) => p.habitId === habit.id)?.qty ?? 0))} z ${formatQty(habit.goalQty)} ${habit.goalUnit ?? ""}`}
+                            className="grid size-11 flex-none cursor-pointer place-items-center border-0 bg-transparent p-0 outline-none focus-visible:shadow-focus"
+                          >
+                            <span className={`box-border grid size-[18px] place-items-center rounded-sm border-[1.5px] ${odhaczone ? "border-foreground bg-foreground text-[#fafafa]" : "border-black/30"}`}>
+                              {odhaczone && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
+                            </span>
+                          </button>
+                        }
+                      />
+                    ) : (
                     <Checkbox
                       checked={odhaczone}
                       ariaLabel={habit.name}
                       disabled={!aktywny}
                       onChange={() => onToggle(habit.id, today)}
                     />
+                    )}
                     <Link
                       href={`/nawyki/${habit.id}`}
                       className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-foreground no-underline"
