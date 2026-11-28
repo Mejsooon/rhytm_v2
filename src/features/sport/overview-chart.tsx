@@ -4,20 +4,13 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-import { Button, Card, Segment, StatusBadge, type BadgeTone } from "@/components/controls";
-import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
-import { isoWeekNumber } from "@/features/calendar/view-range";
+import { Button, Card, Segment, StatusBadge } from "@/components/controls";
+import { type IsoDate } from "@/components/controls/calendar-math";
 import { cn } from "@/lib/utils";
-import type { SportProfile } from "./load-sport";
-import { formatPace, plPlural, type SportItem } from "./model";
-import { barInfo, metric, periodRange, shiftPeriod, stats, wZakresie, type Filtr, type Okres } from "./overview-model";
+import type { SportItem } from "./model";
+import { periodRange, periodSummary, shiftPeriod, type Dane, type Filtr, type Okres } from "./overview-model";
 
 const liczba = (n: number) => n.toLocaleString("pl-PL", { maximumFractionDigits: 1 });
-const czas = (s: number) => {
-  const h = Math.floor(s / 3600);
-  const m = Math.round((s % 3600) / 60);
-  return h > 0 ? `${h} h ${String(m).padStart(2, "0")} min` : `${m} min`;
-};
 
 export function OverviewChart({
   items,
@@ -26,8 +19,7 @@ export function OverviewChart({
   okres,
   kotwica,
   onChange,
-  profile,
-  volume,
+  dane,
 }: {
   // Aktywności po filtrze
   items: SportItem[];
@@ -36,86 +28,18 @@ export function OverviewChart({
   okres: Okres;
   kotwica: IsoDate;
   onChange: (okres: Okres, kotwica: IsoDate) => void;
-  profile: SportProfile;
-  // Objętość i liczba serii treningu siłowego
-  volume: (item: SportItem) => { kg: number; sets: number };
+  dane: Dane;
 }) {
   const [dymek, setDymek] = useState<number | null>(null);
+  const { profile } = dane;
   const zakres = periodRange(okres, kotwica, profile.weekStart);
-  const poprzedni = periodRange(okres, shiftPeriod(okres, kotwica, -1), profile.weekStart);
-  const wOkresie = wZakresie(items, zakres.from, zakres.to);
-  const przedtemWpisy = wZakresie(items, poprzedni.from, poprzedni.to);
-  const biezacy = zakres.from <= today && today <= zakres.to;
   const maWczesniejsze = items.some((i) => i.date < zakres.from);
-
+  const { razem, jednostka, zmiana, kafle, slupki } = periodSummary(items, filtr, okres, kotwica, today, dane);
   const wKm = filtr === "all" || filtr === "run";
-  const razem = metric(wOkresie, filtr);
-  const przedtem = metric(przedtemWpisy, filtr);
-  const plan = metric(wOkresie.filter((i) => i.date >= today), filtr, true);
-  const s = stats(wOkresie);
-  const wykonane = wOkresie.filter((i) => !i.planned);
-
-  const nazwaPoprzedniego =
-    okres === "miesiac"
-      ? MIESIACE[Number(poprzedni.from.slice(5, 7)) - 1]
-      : okres === "rok"
-        ? poprzedni.from.slice(0, 4)
-        : `tydz. ${isoWeekNumber(poprzedni.bins[3].from)}`;
-
-  // Plakietka obok dużej liczby: plan, porównanie procentowe albo (siłownia, inne) objętość / różnica
-  let zmiana: { tekst: string; tone: BadgeTone };
-  if (filtr === "gym") {
-    zmiana = { tekst: `${liczba(Math.round(wykonane.reduce((a, i) => a + volume(i).kg, 0)))} kg objętości`, tone: "gray" };
-  } else if (biezacy && razem === 0 && plan > 0) {
-    zmiana = { tekst: wKm ? `plan ${liczba(plan)} km` : `${liczba(plan)} w planie`, tone: "gray" };
-  } else if (przedtem === 0) {
-    zmiana = { tekst: "brak porównania", tone: "gray" };
-  } else if (wKm) {
-    const procent = Math.round(((razem - przedtem) / przedtem) * 100);
-    zmiana = { tekst: `${procent > 0 ? "+" : ""}${procent}% vs ${nazwaPoprzedniego}`, tone: procent > 0 ? "green" : procent < 0 ? "orange" : "gray" };
-  } else {
-    const roznica = razem - przedtem;
-    zmiana = { tekst: `${roznica > 0 ? "+" : ""}${roznica} vs ${nazwaPoprzedniego}`, tone: "gray" };
-  }
-
-  const trudnosci = wykonane.flatMap((i) => (i.difficulty !== null ? [i.difficulty] : []));
-  const trudnosc = trudnosci.length ? `${liczba(trudnosci.reduce((a, b) => a + b, 0) / trudnosci.length)}/10` : "—";
-  const ile = new Map<string, number>();
-  for (const i of wykonane) ile.set(i.title, (ile.get(i.title) ?? 0) + 1);
-  const najczesciej = [...ile].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "—";
-  const kafle =
-    filtr === "gym"
-      ? [
-          ["Serie", String(wykonane.reduce((a, i) => a + volume(i).sets, 0))],
-          ["Czas", czas(s.totalS)],
-          ["Objętość / trening", wykonane.length ? `${liczba(Math.round(wykonane.reduce((a, i) => a + volume(i).kg, 0) / wykonane.length))} kg` : "—"],
-          ["Śr. trudność", trudnosc],
-        ]
-      : filtr === "other"
-        ? [["Aktywności", String(s.other)], ["Czas", czas(s.totalS)], ["Najczęściej", najczesciej], ["Śr. trudność", trudnosc]]
-        : [
-            ["Biegi", String(s.runs)],
-            ["Śr. tempo", s.paceS !== null ? `${formatPace(s.paceS)} /km` : "—"],
-            ["Czas", czas(s.totalS)],
-            ["Siłownia", plPlural(s.gym, "trening", "treningi", "treningów")],
-          ];
-
-  const slupki = zakres.bins.map((b) => {
-    const wpisy = wZakresie(items, b.from, b.to);
-    const trwa = b.from <= today && today <= b.to;
-    return {
-      label: b.label,
-      done: metric(wpisy, filtr),
-      plan: metric(wpisy.filter((i) => i.date >= today), filtr, true),
-      trwa,
-      opis: barInfo(wpisy, filtr, today, trwa),
-    };
-  });
   // Linia celu km: w miesiącu cel tygodnia, w roku przeliczony na miesiąc
   const cel = wKm && profile.kmGoalOn && okres !== "tydzien" ? (okres === "rok" ? Math.round((profile.weeklyKmGoal * 52) / 12) : profile.weeklyKmGoal) : null;
   const max = Math.max(1, (cel ?? 0) * 1.1, ...slupki.map((b) => Math.max(b.done, b.plan)));
   const wysokosc = (v: number) => (v / max) * 150;
-  const jednostka = wKm ? "km" : filtr === "gym" ? "treningi siłowe" : "inne aktywności";
   const wOkresieTekst =
     okres === "miesiac" ? `w miesiącu` : okres === "rok" ? `w ${zakres.title}` : "w tygodniu";
 
