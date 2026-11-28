@@ -258,3 +258,6 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Formularz innej aktywności i okno planowania mają pola webu, nie układ karta w kartę z `CMActivityForm` / `CMGymPlan`.
 - Pusty stan to webowy `SportEmpty` (dwa teksty różnią się od `CMSportEmpty`).
 - Kalendarz i karta okresu bez strzałek ‹ › (jak makieta).
+- Przegląd: stuknięcie zaplanowanej siłowni w kalendarzu telefonu od razu ją zaczyna, także z przyszłego dnia (tak jak makieta).
+- Przegląd: „Rozpocznij teraz” bierze godzinę z szablonu, nie bieżącą (było już w webie).
+- Przegląd: inna aktywność nazwana „Bieg” albo „Siłownia” dubluje klucz w legendzie kalendarza telefonu.

@@ -146,7 +146,8 @@ export function SportView({
     : (newRun?.start ?? godzinaTeraz());
   function zamknijBieg() {
     setZamknietyBieg(kluczBiegu);
-    router.replace(`/sport?miesiac=${month}`, { scroll: false });
+    // Telefon nie ma strzałek miesiąca, więc wraca na bieżący
+    router.replace(`/sport?miesiac=${biegNaTelefonie ? today.slice(0, 7) : month}`, { scroll: false });
   }
 
   const zaznacz = useCallback((klucz: string | null) => {
@@ -220,7 +221,7 @@ export function SportView({
     wyczyszczonyKlucz.current = item.key;
     setWybrany(null);
     if (item.kind === "other") {
-      router.replace(`/sport?miesiac=${month}`, { scroll: false });
+      router.replace(`/sport?miesiac=${today.slice(0, 7)}`, { scroll: false });
       setAktywnosc(item);
     } else if (item.kind === "run" && item.sessionId) {
       router.replace(`/sport?miesiac=${month}&bieg=${item.sessionId}`, {
@@ -229,7 +230,7 @@ export function SportView({
     } else if (item.sessionId) {
       router.replace(`/sport/trening/${item.sessionId}`);
     } else {
-      router.replace(`/sport?miesiac=${month}`, { scroll: false });
+      router.replace(`/sport?miesiac=${today.slice(0, 7)}`, { scroll: false });
       void rozpocznijSilownie({
         date: item.date,
         start: `${String(Math.floor(item.startMin / 60)).padStart(2, "0")}:${String(item.startMin % 60).padStart(2, "0")}`,

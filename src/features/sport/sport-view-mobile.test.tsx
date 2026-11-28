@@ -221,4 +221,17 @@ describe("SportView na telefonie", () => {
     rerender(<SportView data={dane} selectedKey={klucz} newGym={null} />);
     expect(replace).toHaveBeenCalledTimes(2);
   });
+
+  it("telefon wraca na bieżący miesiąc po zamknięciu biegu i innej aktywności z innego miesiąca", async () => {
+    ustawTelefon(true);
+    const dane = daneSportu({ month: "2026-09" });
+    const { unmount } = render(<SportView data={dane} selectedKey={null} newGym={null} runId={BIEG} />);
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Edytuj bieg" })).getByRole("button", { name: "Anuluj" }));
+    expect(replace).toHaveBeenLastCalledWith("/sport?miesiac=2026-11", { scroll: false });
+    unmount();
+
+    const tenis = { ...dane.items[1], kind: "other" as const, title: "Tenis", runKind: null };
+    render(<SportView data={{ ...dane, items: [tenis], recent: [tenis] }} selectedKey={tenis.key} newGym={null} />);
+    expect(replace).toHaveBeenLastCalledWith("/sport?miesiac=2026-11", { scroll: false });
+  });
 });
