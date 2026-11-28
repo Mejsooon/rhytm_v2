@@ -32,8 +32,8 @@ html body .btn{background:#fff;color:var(--foreground);border-color:var(--input)
 html body .btn:hover{background:#fafafa}
 html body .btnp{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 1px 2px rgba(38,38,38,.24)}
 html body .btnp:hover{background:#3a3a3a}
-html body .btnd{background:var(--destructive);color:#fff;border-color:var(--destructive);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 1px 2px rgba(239,68,68,.24)}
-html body .btnd:hover{background:#f05252}
+html body .btnd{background:#dc2626;color:#fff;border-color:#dc2626;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 1px 2px rgba(239,68,68,.24)}
+html body .btnd:hover{background:#b91c1c}
 html body .btndo{background:#fff;color:var(--destructive-foreground);border-color:var(--input);box-shadow:var(--shadow-xs5)}
 html body .btndo:hover{border-color:rgba(239,68,68,.32);background:rgba(239,68,68,.04)}
 html body .btns{background:var(--muted);color:var(--foreground)}
@@ -54,7 +54,7 @@ html body :is(a,button,input,textarea,select):focus-visible{outline:none;box-sha
 html body .inp,html body .dd{display:block;width:100%;box-sizing:border-box;height:32px;padding:0 11px;border:1px solid var(--input);border-radius:var(--radius);background:#fff;background-clip:padding-box;box-shadow:var(--shadow-xs5);font:inherit;font-size:14px;color:var(--foreground);outline:none;transition:box-shadow .15s,border-color .15s}
 html body textarea.inp{height:auto;padding:7px 11px;line-height:1.5;resize:vertical}
 html body .dd{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;text-align:left;font-weight:400}
-html body .inp::placeholder{color:rgba(104,104,104,.72)}
+html body .inp::placeholder{color:#737373}
 html body .inp:focus,html body .dd[aria-expanded="true"]{border-color:var(--ring);box-shadow:0 0 0 3px rgba(163,163,163,.24)}
 html body .inp[aria-invalid="true"]{border-color:rgba(239,68,68,.36)}
 html body .inp[aria-invalid="true"]:focus{box-shadow:0 0 0 3px rgba(239,68,68,.16)}

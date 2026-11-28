@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Telefon — Podopieczny: Sport z planem od trenera (COSS UI)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+/* CM-BASE — wspólne dodatki mobilne COSS. Ten blok ma być IDENTYCZNY w każdym pliku CM*.
+   Wszystko inne bierzemy z arkusza coss/coss.css (klasy .btn/.btnp/.btng/.btns/.btnd/.btndo,
+   .inp/.igroup/.dd, .fld/.lbl/.hint/.err, .cbx/.sw/input[type=checkbox|radio], .seg/.tabs/.chip/.dot, .bdg.*,
+   .card/.card-h/.card-t/.card-d/.card-p/.foot, .frame>.inner, .sep, .pop/.mi/.mi-sep/.mi-lbl, .backdrop, .dlg*,
+   .toast, .alert.*, .kbd, .prog, .avatar, .empty/.empty-ic, .num, .muted, .h-title). */
+
+/* Ekran telefonu */
+html body .m-screen{position:relative;width:390px;height:844px;overflow:hidden;background:#fff;color:var(--foreground);font-size:14px}
+html body .m-status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600}
+html body .m-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:0 12px 0 16px;border-bottom:1px solid var(--border);background:#fff}
+html body .m-title{margin:0;font-size:18px;font-weight:600;letter-spacing:-.011em}
+html body .m-body{padding:16px}
+
+/* Cele dotykowe ≥44 px na telefonie (nadpisują rozmiary webowe arkusza) */
+html body .m-screen :is(.btn,.btnp,.btnd,.btng,.btns,.btndo){height:44px}
+html body .m-screen :is(.btn,.btnp,.btnd,.btng,.btns,.btndo).ic{width:44px}
+html body .m-screen :is(.inp,.dd,.igroup){height:44px;font-size:16px}
+html body .m-screen textarea.inp{height:auto}
+html body .m-screen .seg :is(a,button){height:40px}
+html body .m-screen .chip{height:36px}
+html body .m-screen .mi{min-height:44px}
+html body .m-hit{position:relative}
+html body .m-hit::before{content:"";position:absolute;inset:-14px}
+
+/* Wiersz listy (ustawienia, strony, wyniki wyszukiwania) */
+html body .m-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;border-bottom:1px solid var(--border);text-decoration:none;color:inherit}
+html body .m-row:last-child{border-bottom:0}
+
+/* Arkusz od dołu = .dlg przyklejony do dołu */
+html body .m-sheet{position:absolute;left:0;right:0;bottom:0;border-radius:16px 16px 0 0;max-height:88%;overflow:auto}
+html body .m-grab{width:36px;height:4px;border-radius:2px;background:rgba(0,0,0,.14);margin:8px auto 0}
+
+/* Krok +/− */
+html body .m-step{display:inline-flex;align-items:center;border:1px solid var(--input);border-radius:var(--radius);box-shadow:var(--shadow-xs5);overflow:hidden}
+html body .m-step button{width:44px;height:44px;padding:0;border:0;background:#fff;font:inherit;font-size:18px;line-height:1;display:grid;place-items:center;cursor:pointer;color:var(--foreground)}
+html body .m-step span{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
+
+/* Przycisk pływający (FAB) — nad paskiem zakładek */
+html body .m-fab{position:absolute;right:16px;bottom:84px;width:56px;height:56px;border-radius:16px;border:1px solid var(--primary);background:var(--primary);color:var(--primary-foreground);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 8px 16px -4px rgba(38,38,38,.32);cursor:pointer}
+
+body{margin:0;background:#ffffff}
+html body .av{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;font-size:12px;font-weight:600;color:#262626}
+html body .ch-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px 4px}
+html body .bub{max-width:78%;padding:9px 12px;border-radius:14px;line-height:1.4;font-size:14px}
+html body .bub.me{align-self:flex-end;background:#262626;color:#fff;border-bottom-right-radius:4px}
+html body .bub.th{align-self:flex-start;background:#f4f4f5;border-bottom-left-radius:4px}
+html body .tcard{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:#fff;text-decoration:none;color:inherit;max-width:80%}
+html body .wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+html body .wkd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;border-radius:10px;border:0;background:none;font:inherit;font-size:11px;color:var(--muted-foreground);cursor:pointer}
+html body .wkd[aria-pressed="true"]{background:rgba(0,0,0,.05);color:var(--foreground)}
+html body .dot2{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;border:1px dashed rgba(0,0,0,.18);color:var(--foreground)}
+html body .dot2.done{background:#dcfce7;border:1px solid #86efac;color:#15803d}
+html body .dot2.plan{background:#fff;border:1px solid rgba(0,0,0,.18)}
+html body .dot2.miss{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
+html body .coach-b{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:600;white-space:nowrap}
+</style>
+</helmet>
+<div class="m-screen" style="display: flex; flex-direction: column">
+  <div class="m-status"><span>9:41</span><span></span></div>
+  <header class="m-head" style="flex: none"><div style="flex: 1; min-width: 0"><div class="lbl">Tydzień 47 · 16–22.11</div><h1 class="m-title">Sport</h1></div><a href="CMTrChat.dc.html" class="btng ic" aria-label="Napisz do trenera" style="position: relative"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span style="position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: #ef4444"></span></a></header>
+  <div class="seg" role="group" aria-label="Widok" style="display: flex; flex: none; margin: 12px 16px 4px"><a href="CMSport.dc.html" style="flex: 1">Przegląd</a><button type="button" aria-pressed="true" style="flex: 1">Plan od trenera</button><a href="CMWorkoutTemplates.dc.html" style="flex: 1">Szablony</a></div>
+  <div style="flex: 1; overflow-y: auto; padding: 12px 16px 96px; display: flex; flex-direction: column; gap: 14px">
+    <div class="card" style="padding: 12px 14px; flex-direction: row; align-items: center; gap: 12px"><span class="av" style="background: #e0f2fe">MK</span><span style="flex: 1; min-width: 0"><span style="display: flex; align-items: center; gap: 6px; font-weight: 600">Siła 8 tyg. <span class="coach-b">od trenera</span></span><span class="hint">Marek Kowal · tydz. 3 z 8 · do 27.12</span></span></div>
+    <div class="card" style="padding: 12px"><div style="display: flex; justify-content: space-between; margin-bottom: 8px"><b style="font-size: 14px; font-weight: 600">Ten tydzień</b><span class="hint num">2 z 4 wykonane</span></div>
+      <div class="wk"><sc-for list="{{week}}" as="w" hint-placeholder-count="7"><button type="button" class="wkd" aria-pressed="{{w.p}}" onClick="{{w.pick}}"><span>{{w.d}}</span><span class="{{w.cls}}">{{w.n}}</span></button></sc-for></div>
+    </div>
+    <sc-if value="{{hasDay}}" hint-placeholder-val="{{true}}">
+      <div class="card" style="padding: 14px; gap: 10px">
+        <div style="display: flex; align-items: flex-start; gap: 10px"><span style="flex: 1; min-width: 0"><span class="lbl">{{dDate}}</span><span style="display: flex; align-items: center; gap: 6px; font-size: 18px; font-weight: 600">{{dT}}</span><span class="hint">{{dSub}}</span></span><span class="{{dBadgeCls}}">{{dBadge}}</span></div>
+        <div style="display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: #f0f9ff"><span class="av" style="background: #e0f2fe">MK</span><span style="font-size: 13px; line-height: 1.45"><b style="font-weight: 600">Marek:</b> {{dNote}}</span></div>
+        <div style="padding: 0; margin: 0 -14px"><sc-for list="{{ex}}" as="e" hint-placeholder-count="5"><div class="m-row" style="min-height: 52px"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{e.n}}</span><span class="hint num">{{e.s}} · {{e.k}} · przerwa {{e.r}}</span></span></div></sc-for></div>
+        <sc-if value="{{canStart}}" hint-placeholder-val="{{true}}"><a href="CMTrGym.dc.html" class="btnp" style="width: 100%">Rozpocznij trening</a></sc-if>
+        <sc-if value="{{isDone}}" hint-placeholder-val="{{false}}"><a href="CMGymSummary.dc.html" class="btn" style="width: 100%">Zobacz podsumowanie</a></sc-if>
+      </div>
+      <div class="lbl" style="margin: 0 4px -6px">Komentarze · {{cN}}</div>
+      <div class="card" style="padding: 4px 0"><sc-for list="{{cm}}" as="c" hint-placeholder-count="2"><div class="m-row" style="align-items: flex-start; padding-top: 10px; padding-bottom: 10px"><span class="av" style="{{c.avS}}">{{c.i}}</span><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 13px"><b style="font-weight: 600">{{c.who}}</b> <span class="hint">{{c.time}}</span></span><span style="display: block; line-height: 1.45">{{c.t}}</span></span></div></sc-for>
+        <div class="m-row" style="gap: 8px; padding-top: 8px; padding-bottom: 8px"><input class="inp" type="text" placeholder="Napisz komentarz…" value="{{draft}}" onInput="{{onDraft}}" style="flex: 1"><button type="button" class="btnp ic" aria-label="Wyślij" onClick="{{send}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg></button></div></div>
+    </sc-if>
+    <sc-if value="{{rest}}" hint-placeholder-val="{{false}}"><div class="card" style="padding: 24px; align-items: center; text-align: center; gap: 4px"><b style="font-weight: 600">Dzień odpoczynku</b><span class="hint">Marek nic nie zaplanował. Możesz dodać własną aktywność.</span></div></sc-if>
+  </div>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="CMTabBar" active="sport" hint-size="390px,64px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const MK = { i: 'MK', avS: 'background:#e0f2fe', who: 'Marek' }, ME = { i: 'M', avS: 'background:#e5e5e5', who: 'Ty' };
+    const D = [
+      ['pn', '16', 'done', 'Nogi A', 'pn 16.11 · wykonany', '58 min · 15/15 serii', 'Przysiad do równoległej, wykroki z hantlami 10 kg.', [['Przysiad', '4 × 5', '70 kg', '2:30'], ['Rumuński martwy ciąg', '3 × 8', '50 kg', '2:00'], ['Wykroki', '3 × 10 / noga', '10 kg', '1:30']], [[MK, 'pn 20:05', 'Super robota, przysiad wygląda coraz pewniej 👊']]],
+      ['wt', '17', 'done', 'Push A', 'wt 17.11 · wykonany', '52 min · 14/15 serii · rekord', 'W tym tygodniu +2,5 kg na wyciskaniu. Ostatnia seria może być ciężka — to OK.', [['Wyciskanie na ławce', '4 × 5', '50 kg', '2:30'], ['Wyciskanie hantli na skosie', '3 × 10', '16 kg', '1:30'], ['Wyciskanie żołnierskie', '3 × 8', '25 kg', '1:30']], [[ME, '8:32', 'Ostatnia seria ciężka, zabrakło jednego powtórzenia.'], [MK, '9:10', 'Spoko, w czwartek zostajemy na 50 kg.']]],
+      ['śr', '18', 'rest'],
+      ['cz', '19', 'plan', 'Pull A', 'czw 19.11 · 18:00', '5 ćwiczeń · ok. 55 min', 'Podciąganie z gumą, jeśli 5 nie wejdzie. Wiosłowanie bez szarpania.', [['Podciąganie', '4 × 5', 'guma', '2:00'], ['Wiosłowanie sztangą', '3 × 8', '40 kg', '1:30'], ['Face pull', '3 × 15', '15 kg', '1:00'], ['Uginanie hantlami', '3 × 10', '10 kg', '1:00'], ['Plank', '3 × 45 s', '—', '1:00']], []],
+      ['pt', '20', 'rest'],
+      ['sb', '21', 'plan', 'Bieg spokojny 6 km', 'sob 21.11', 'tempo 6:00–6:20 /km', 'Spokojnie, tętno do 150. To ma być luźne.', [['Bieg', '6 km', '6:00–6:20 /km', '—']], []],
+      ['nd', '22', 'rest']
+    ];
+    const sel = st.d === undefined ? 3 : st.d;
+    const day = D[sel];
+    const extra = (st.added || {})[sel] || [];
+    const cm = day[8] ? day[8].concat(extra.map((t) => [ME, 'teraz', t])) : [];
+    const kind = day[2];
+    return {
+      week: D.map((d, i) => ({ d: d[0], n: d[1], p: i === sel ? 'true' : 'false', pick: () => this.setState({ d: i }), cls: 'dot2 num' + (d[2] === 'done' ? ' done' : d[2] === 'plan' ? ' plan' : '') })),
+      hasDay: kind !== 'rest', rest: kind === 'rest',
+      dT: day[3] || '', dDate: day[4] || '', dSub: day[5] || '', dNote: day[6] || '',
+      dBadge: kind === 'done' ? '✓ wykonany' : 'od trenera', dBadgeCls: kind === 'done' ? 'bdg ok' : 'coach-b',
+      ex: (day[7] || []).map((e) => ({ n: e[0], s: e[1], k: e[2], r: e[3] })),
+      canStart: kind === 'plan', isDone: kind === 'done',
+      cm: cm.map((c) => ({ i: c[0].i, avS: c[0].avS, who: c[0].who, time: c[1], t: c[2] })), cN: cm.length,
+      draft: st.draft || '', onDraft: (e) => this.setState({ draft: e.target.value }),
+      send: () => { const t = (st.draft || '').trim(); if (!t) return; const a = Object.assign({}, st.added || {}); a[sel] = (a[sel] || []).concat([t]); this.setState({ added: a, draft: '' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

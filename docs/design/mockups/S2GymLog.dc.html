@@ -12,7 +12,7 @@
 <style>
 body{margin:0;background:#ffffff}
 .sg{display:grid;grid-template-columns:48px minmax(0,1fr) 96px 96px 40px 32px;align-items:center;gap:10px}
-.sh{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#8a8a8a;padding:0 24px 6px}
+.sh{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#737373;padding:0 24px 6px}
 .sr{padding:6px 24px;border-top:1px solid rgba(0,0,0,.05)}
 .sr[data-done="1"]{background:rgba(21,128,61,.06)}
 .cell{width:100%;height:32px;box-sizing:border-box;border:1px solid rgba(0,0,0,.1);border-radius:8px;background:#fff;font:inherit;font-size:14px;text-align:center;font-variant-numeric:tabular-nums;color:#262626;outline:none}
@@ -21,7 +21,7 @@ body{margin:0;background:#ffffff}
 .tick{width:32px;height:32px;border-radius:8px;border:1px solid rgba(0,0,0,.12);background:#fff;display:grid;place-items:center;cursor:pointer;color:#a3a3a3;padding:0}
 .tick[aria-pressed="true"]{background:#15803d;border-color:#15803d;color:#fff}
 .stype{width:28px;height:28px;border-radius:8px;border:0;background:rgba(0,0,0,.04);font:inherit;font-size:13px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
-.prev{font-size:13px;color:#8a8a8a;font-variant-numeric:tabular-nums;cursor:pointer;border:0;background:transparent;font-family:inherit;text-align:left;padding:0}
+.prev{font-size:13px;color:#737373;font-variant-numeric:tabular-nums;cursor:pointer;border:0;background:transparent;font-family:inherit;text-align:left;padding:0}
 .prev:hover{color:#262626;text-decoration:underline}
 .chipx{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;border:1px solid rgba(0,0,0,.1);background:#fff;font:inherit;font-size:12px;font-weight:500;color:#404040;cursor:pointer}
 .noteIn{width:100%;border:0;outline:none;background:transparent;font:inherit;font-size:13px;color:#525252;padding:0}
@@ -132,7 +132,7 @@ body{margin:0;background:#ffffff}
       <div role="dialog" aria-modal="true" aria-labelledby="pk-t" class="dlg" style="position: fixed; z-index: 41; left: calc(50% + 120px); top: 72px; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); overflow: hidden; display: flex; flex-direction: column; max-height: calc(100vh - 120px)">
         <div class="dlg-h"><div><h2 id="pk-t" class="dlg-t">Dodaj ćwiczenie</h2></div><button type="button" class="btng ic sm" aria-label="Zamknij" onClick="{{closePick}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
         <div style="padding: 0 20px 12px; display: flex; flex-direction: column; gap: 10px">
-          <div style="position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8a8a8a" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%)"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input class="inp" type="text" placeholder="Szukaj ćwiczenia…" aria-label="Szukaj ćwiczenia" value="{{q}}" onChange="{{onQ}}" style="padding-left: 34px; width: 100%; box-sizing: border-box"></div>
+          <div style="position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#737373" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%)"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input class="inp" type="text" placeholder="Szukaj ćwiczenia…" aria-label="Szukaj ćwiczenia" value="{{q}}" onChange="{{onQ}}" style="padding-left: 34px; width: 100%; box-sizing: border-box"></div>
           <div class="mchips" role="group" aria-label="Partia mięśni"><sc-for list="{{musc}}" as="m" hint-placeholder-count="7"><button type="button" class="mch" aria-pressed="{{m.p}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div>
         </div>
         <div style="border-top: 1px solid rgba(0,0,0,.08); overflow-y: auto; height: 380px; padding: 6px 0">
