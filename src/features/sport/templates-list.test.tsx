@@ -72,11 +72,9 @@ describe("TemplatesList", () => {
     expect(
       screen.getAllByRole("heading", { name: "Szablony treningów" }),
     ).toHaveLength(2);
-    expect(
-      screen.getByText(
-        "Gotowa lista ćwiczeń i serii. „Rozpocznij” tworzy trening, a wyniki z ostatniego razu widać w kolumnie „Poprzednio”.",
-      ),
-    ).toBeInTheDocument();
+    // Dwie końcówki zdania: webowa i z CMWorkoutTemplates, przełączane klasami 800 px
+    expect(screen.getByText(/widać w kolumnie „Poprzednio”/)).toHaveClass("max-[799px]:hidden");
+    expect(screen.getByText(/z ciężarami z ostatniego razu/)).toHaveClass("min-[800px]:hidden");
     expect(webNowy()).toHaveAttribute("href", "/sport/szablony/nowy");
   });
 

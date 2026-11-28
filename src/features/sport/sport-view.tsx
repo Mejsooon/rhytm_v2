@@ -27,6 +27,7 @@ import { stats } from "./overview-model";
 import { DeleteSessionDialog } from "./delete-session-dialog";
 import { MRunNew } from "./mobile/m-run-new";
 import { MSport } from "./mobile/m-sport";
+import { MSportAdd } from "./mobile/m-sport-add";
 import type { RunRequest } from "./item-popover";
 import { cn } from "@/lib/utils";
 import type { SportMonthData } from "./load-sport";
@@ -145,7 +146,8 @@ export function SportView({
     : (newRun?.start ?? godzinaTeraz());
   function zamknijBieg() {
     setZamknietyBieg(kluczBiegu);
-    router.replace(`/sport?miesiac=${month}`, { scroll: false });
+    // Telefon nie ma strzałek miesiąca, więc wraca na bieżący
+    router.replace(`/sport?miesiac=${biegNaTelefonie ? today.slice(0, 7) : month}`, { scroll: false });
   }
 
   const zaznacz = useCallback((klucz: string | null) => {
@@ -177,7 +179,7 @@ export function SportView({
 
   // Trening siłowy (pusty albo z szablonu) → ekran treningu. Akcja jest idempotentna dla szablonu i dnia;
   // blokada chroni pusty trening przed podwójnym kliknięciem.
-  // Okno planowania siłowni (tylko web): nowy plan albo nowy termin zaplanowanego treningu
+  // Okno planowania siłowni: nowy plan albo nowy termin zaplanowanego treningu
   const [planSilowni, setPlanSilowni] = useState<{
     date: IsoDate;
     start: string;
@@ -218,14 +220,17 @@ export function SportView({
   function otworzWybranyNaTelefonie(item: SportItem) {
     wyczyszczonyKlucz.current = item.key;
     setWybrany(null);
-    if (item.kind === "run" && item.sessionId) {
+    if (item.kind === "other") {
+      router.replace(`/sport?miesiac=${today.slice(0, 7)}`, { scroll: false });
+      setAktywnosc(item);
+    } else if (item.kind === "run" && item.sessionId) {
       router.replace(`/sport?miesiac=${month}&bieg=${item.sessionId}`, {
         scroll: false,
       });
     } else if (item.sessionId) {
       router.replace(`/sport/trening/${item.sessionId}`);
     } else {
-      router.replace(`/sport?miesiac=${month}`, { scroll: false });
+      router.replace(`/sport?miesiac=${today.slice(0, 7)}`, { scroll: false });
       void rozpocznijSilownie({
         date: item.date,
         start: `${String(Math.floor(item.startMin / 60)).padStart(2, "0")}:${String(item.startMin % 60).padStart(2, "0")}`,
@@ -269,6 +274,9 @@ export function SportView({
       }
     })();
   }, [nowyData, nowyStart, profile.timezone, month, router]);
+
+  // Arkusz „Dodaj aktywność” na telefonie: dzień, dla którego dodajemy; null = zamknięty
+  const [dodawanie, setDodawanie] = useState<IsoDate | null>(null);
 
   // Okno innej aktywności: undefined = zamknięte, null = nowa (w dniu z kalendarza albo dziś)
   const [dzienAktywnosci, setDzienAktywnosci] = useState<IsoDate | null>(null);
@@ -326,24 +334,19 @@ export function SportView({
       >
         <MSport
           data={data}
+          items={wszystkie}
           selectedKey={selectedKey}
-          onNewRun={() => otworzBieg({ date: today, start: godzinaTeraz() })}
-          onNewGym={(templateId) => {
-            // Jak w dymku „+ Trening siłowy”: szablon startuje o swojej godzinie, pusty — teraz
-            const szablon = data.templates.find((t) => t.id === templateId);
-            void rozpocznijSilownie(
-              szablon
-                ? {
-                    date: today,
-                    start: szablon.start_time.slice(0, 5),
-                    templateId: szablon.id,
-                  }
-                : { date: today, start: godzinaTeraz() },
-            );
-          }}
-          onOpenRun={otworzBieg}
-          onStartGym={(input) => void rozpocznijSilownie(input)}
+          onAdd={(dzien) => setDodawanie(dzien ?? today)}
+          onOpen={otworzZPrzegladu}
+          onDelete={setDoUsuniecia}
+          onReschedule={(i) => planuj(i.date, i.templateId, i)}
           onSelected={otworzWybranyNaTelefonie}
+          onStartEmpty={() => void rozpocznijSilownie({ date: today, start: godzinaTeraz() })}
+          onNewRun={() => otworzBieg({ date: today, start: godzinaTeraz() })}
+          onNewActivity={() => {
+            setDzienAktywnosci(null);
+            setAktywnosc(null);
+          }}
         />
       </div>
       <div
@@ -590,6 +593,25 @@ export function SportView({
         </div>
       </div>
 
+      {dodawanie !== null && (
+        <MSportAdd
+          templates={data.templates}
+          onClose={() => setDodawanie(null)}
+          onRun={() => {
+            setDodawanie(null);
+            otworzBieg({ date: dodawanie, start: godzinaTeraz() });
+          }}
+          onGym={(templateId) => {
+            setDodawanie(null);
+            planuj(dodawanie, templateId);
+          }}
+          onActivity={() => {
+            setDodawanie(null);
+            setDzienAktywnosci(dodawanie);
+            setAktywnosc(null);
+          }}
+        />
+      )}
       {planSilowni && (
         <GymPlanDialog
           templates={data.templates}
@@ -635,6 +657,7 @@ export function SportView({
           start={godzinaAktywnosci(aktywnosc) ?? godzinaTeraz()}
           profile={profile}
           kinds={data.activityKinds ?? []}
+          recent={[...new Set(data.recent.filter((i) => i.kind === "other").map((i) => i.title))].slice(0, 3)}
           onDelete={(item) => {
             setAktywnosc(undefined);
             setDoUsuniecia(item);

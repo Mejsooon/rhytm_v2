@@ -12,18 +12,16 @@ import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-rang
 import { cn } from "@/lib/utils";
 import type { SessionSets, SportProfile, TemplateWithItems } from "./load-sport";
 import {
-  epley1rm,
   formatDuration,
   formatKm,
   formatPace,
   formatVolume,
-  plPlural,
   sessionVolume,
   type ExerciseRow,
   type SportItem,
 } from "./model";
 import { OverviewChart } from "./overview-chart";
-import { periodRange, runRecords, stats, weekStartOf, wZakresie, type Filtr, type Okres, type Rekord } from "./overview-model";
+import { activityDetails, periodRange, sportRecords, stats, weekStartOf, wZakresie, type Filtr, type Okres } from "./overview-model";
 
 const DNI = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
 const KOLOR = { run: "#c2410c", gym: "#404040", other: "#7c3aed" };
@@ -89,49 +87,12 @@ export function SportOverview({
     tygodnie.set(t, [...(tygodnie.get(t) ?? []), i]);
   }
 
+  const dane = { exercises, setsHistory, templates, profile };
   const zMasaCiala = new Set(exercises.filter((e) => e.bodyweight).map((e) => e.id));
-  const serieSesji = (i: SportItem) => setsHistory.find((x) => x.sessionId === i.sessionId)?.sets ?? [];
-  function objetoscSesji(i: SportItem) {
-    const serie = serieSesji(i);
-    return { kg: sessionVolume(serie, zMasaCiala, profile.weightKg), sets: serie.length };
-  }
-  const nazwy = new Map(exercises.map((e) => [e.id, e.name]));
-
   // Rozwinięte szczegóły wiersza (S2Sport „adet”)
   function szczegoly(i: SportItem) {
-    const dystans = i.distanceKm !== null ? `${formatKm(i.distanceKm)} km` : "—";
-    const kcal = i.kcal !== null ? `≈ ${i.kcal}` : "—";
+    const { pola, cwiczenia, akcja } = activityDetails(i, dane);
     const trudnosc = i.difficulty !== null ? `${i.difficulty}/10` : "—";
-    const trwanie = i.durationS !== null ? formatDuration(i.durationS) : formatDuration(i.durationMin * 60);
-    const szablon = i.templateId ? templates.find((t) => t.id === i.templateId) : undefined;
-    let pola: [string, string][];
-    let cwiczenia: { n: string; v: string }[] = [];
-    let akcja: string;
-    if (i.kind === "run") {
-      pola = i.planned
-        ? [["Plan", dystans], ["Start", godzina(i.startMin)], ["Kcal", "—"]]
-        : [["Dystans", dystans], ["Czas", trwanie], ["Tempo", i.distanceKm && i.durationS ? `${formatPace(i.durationS / i.distanceKm)} /km` : "—"], ["Kcal", kcal]];
-      akcja = i.planned ? "Uzupełnij dane" : "Edytuj bieg";
-    } else if (i.kind === "other") {
-      pola = i.planned
-        ? [["Start", godzina(i.startMin)], ["Plan", dystans], ["Rodzaj", "inna aktywność"], ["Kcal", "—"]]
-        : [["Czas", trwanie], i.distanceKm !== null ? ["Dystans", dystans] : ["Trudność", trudnosc], ["Kcal", kcal], ["Start", godzina(i.startMin)]];
-      akcja = i.planned ? "Uzupełnij dane" : "Edytuj aktywność";
-    } else {
-      const serie = serieSesji(i);
-      const ids = [...new Set(serie.map((x) => x.exercise_id))];
-      cwiczenia = serie.length
-        ? ids.map((id) => {
-            const jej = serie.filter((x) => x.exercise_id === id && x.done);
-            const naj = jej.sort((a, b) => (b.weight_kg ?? 0) - (a.weight_kg ?? 0) || (b.reps ?? 0) - (a.reps ?? 0))[0];
-            return { n: nazwy.get(id) ?? "", v: i.planned || !naj ? "jak ostatnio" : `${naj.weight_kg !== null ? liczba(naj.weight_kg) : "mc"} × ${naj.reps ?? "—"}` };
-          })
-        : (szablon?.items ?? []).map((p) => ({ n: p.exerciseName, v: "jak ostatnio" }));
-      pola = i.planned
-        ? [["Szablon", szablon?.name ?? "—"], ["Start", godzina(i.startMin)], ["Ćwiczenia", String(cwiczenia.length)], ["Serie", String(serie.length || (szablon?.items.reduce((a, p) => a + p.sets_count, 0) ?? 0))]]
-        : [["Objętość", `${formatVolume(objetoscSesji(i).kg)} kg`], ["Serie", plPlural(serie.length, "seria", "serie", "serii")], ["Czas", trwanie], ["Trudność", trudnosc]];
-      akcja = i.planned ? "Rozpocznij trening" : "Otwórz trening";
-    }
     return (
       <div data-testid="szczegoly" className="flex flex-col gap-3 border-t border-border bg-black/[.02] px-6 py-3.5 pl-[68px]">
         <div className="grid grid-cols-4 gap-3">
@@ -202,24 +163,7 @@ export function SportOverview({
     .filter((i) => i.planned && i.date >= today)
     .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin))[0];
 
-  // Rekordy: biegi i trasy, potem dwa najwyższe szacowane 1RM
-  const silowe: (Rekord & { kg: number })[] = [];
-  for (const cw of exercises) {
-    let naj: (Rekord & { kg: number }) | null = null;
-    for (const sesja of setsHistory.filter((x) => x.completed)) {
-      for (const seria of sesja.sets) {
-        if (seria.exercise_id !== cw.id || !seria.done || !seria.weight_kg || !seria.reps || seria.set_type === "W" || seria.set_type === "D") continue;
-        const kg = epley1rm(seria.weight_kg, seria.reps);
-        if (!naj || kg > naj.kg) {
-          naj = { key: cw.id, label: `${cw.name} · 1RM`, value: `${liczba(kg)} kg`, date: sesja.startLocal.slice(0, 10), kind: "gym", itemKey: `s:${sesja.sessionId}`, kg };
-        }
-      }
-    }
-    if (naj) silowe.push(naj);
-  }
-  const rekordy: Rekord[] = [...runRecords(items, formatDuration), ...silowe.sort((a, b) => b.kg - a.kg).slice(0, 2)].filter(
-    (r) => filtr === "all" || r.kind === filtr,
-  );
+  const rekordy = sportRecords(items, dane).filter((r) => filtr === "all" || r.kind === filtr);
   const rekordoweKlucze = new Set(rekordy.map((r) => r.itemKey));
 
   return (
@@ -232,8 +176,7 @@ export function SportOverview({
           okres={okres}
           kotwica={kotwica}
           onChange={(o, k) => setWidok({ okres: o, kotwica: k })}
-          profile={profile}
-          volume={objetoscSesji}
+          dane={dane}
         />
 
         <Card className="overflow-hidden">

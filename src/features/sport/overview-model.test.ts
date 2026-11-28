@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { SportItem } from "./model";
-import { metric, periodRange, runRecords, shiftPeriod, stats } from "./overview-model";
+import { activityDetails, metric, periodRange, periodSummary, runRecords, shiftPeriod, sportRecords, stats } from "./overview-model";
+import { daneSportu, SESJA_PUSH, WYCISKANIE } from "./sport-test-data";
 
 function wpis(over: Partial<SportItem>): SportItem {
   return {
@@ -52,5 +53,47 @@ describe("runRecords", () => {
       ["Najdłuższy bieg", "16,0 km"],
       ["Rower · najdłuższa trasa", "42,0 km"],
     ]);
+  });
+});
+
+describe("wspólne liczenie przeglądu (web i telefon)", () => {
+  const dane = daneSportu();
+
+  it("bieg bez dystansu i czasu pokazuje „—”", () => {
+    const s = activityDetails(wpis({ distanceKm: null, durationS: null }), dane);
+    expect(s.pola).toContainEqual(["Dystans", "—"]);
+    expect(s.pola).toContainEqual(["Tempo", "—"]);
+    expect(s.akcja).toBe("Edytuj bieg");
+  });
+
+  it("zaplanowana siłownia z szablonu bez sesji bierze ćwiczenia z szablonu", () => {
+    const plan = dane.items.find((i) => i.sessionId === null)!;
+    const s = activityDetails(plan, dane);
+    expect(s.cwiczenia).toEqual([
+      { n: "Wyciskanie na ławce", v: "jak ostatnio" },
+      { n: "Pompki na poręczach", v: "jak ostatnio" },
+    ]);
+    expect(s.akcja).toBe("Rozpocznij trening");
+  });
+
+  it("rekordy siłowe: bez rozgrzewki i drop setów, najwyżej dwa", () => {
+    const [push] = dane.setsHistory.filter((x) => x.sessionId === SESJA_PUSH);
+    const ciezka = { ...push.sets[0], weight_kg: 200, reps: 5 };
+    const setsHistory = [{ ...push, sets: [...push.sets, { ...ciezka, set_type: "W" }, { ...ciezka, set_type: "D" }] }];
+    const exercises = [...dane.exercises, { ...dane.exercises[0], id: "e3", name: "Przysiad" }, { ...dane.exercises[0], id: "e4", name: "Martwy ciąg" }];
+    const wiecej = [{ ...setsHistory[0], sets: [...setsHistory[0].sets, { ...ciezka, exercise_id: "e3", weight_kg: 100 }, { ...ciezka, exercise_id: "e4", weight_kg: 120 }] }];
+    const silowe = sportRecords([], { ...dane, exercises, setsHistory: wiecej }).filter((r) => r.kind === "gym");
+    expect(silowe.map((r) => r.label)).toEqual(["Martwy ciąg · 1RM", "Przysiad · 1RM"]);
+    const jedno = sportRecords([], { ...dane, setsHistory }).find((r) => r.key === WYCISKANIE)!;
+    expect(jedno.value).toBe("84,5 kg");
+  });
+
+  it("pusty poprzedni okres: „brak porównania”", () => {
+    const s = periodSummary([wpis({})], "all", "miesiac", "2026-11-17", "2026-11-17", dane);
+    expect(s.title).toBe("Listopad 2026");
+    expect(s.razem).toBe(10);
+    expect(s.zmiana.tekst).toBe("brak porównania");
+    expect(s.kafle[0]).toEqual(["Biegi", "1"]);
+    expect(s.slupki).toHaveLength(6);
   });
 });

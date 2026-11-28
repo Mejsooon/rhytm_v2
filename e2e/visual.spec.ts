@@ -685,10 +685,11 @@ test.describe("ekrany z sesją", () => {
       await expect(page.getByRole("dialog")).toBeHidden();
     } else {
       const m = page.getByTestId("m-sport");
-      await expect(m.getByRole("heading", { name: "Ostatnie" })).toBeVisible();
+      await expect(m.getByRole("region", { name: "Aktywności" })).toBeVisible();
       await zrzut(page, "sport", projekt);
 
-      await m.getByRole("button", { name: "Bieg", exact: true }).click();
+      await m.getByRole("button", { name: "Dodaj aktywność" }).click();
+      await page.getByRole("dialog", { name: "Dodaj aktywność" }).getByRole("button", { name: /^Bieg/ }).click();
       await expect(
         page.getByRole("dialog", { name: "Nowy bieg" }),
       ).toBeVisible();

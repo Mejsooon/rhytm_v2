@@ -48,50 +48,44 @@ describe("SportView na telefonie", () => {
     );
   });
 
-  it("„Bieg” przechodzi na adres nowego biegu (ten sam co web)", async () => {
+  const dodaj = async () => {
     render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    await userEvent.click(
-      within(telefon()).getByRole("button", { name: "Bieg" }),
-    );
+    await userEvent.click(within(telefon()).getByRole("button", { name: "Dodaj aktywność" }));
+    return screen.getByRole("dialog", { name: "Dodaj aktywność" });
+  };
+
+  it("„+” → „Bieg” przechodzi na adres nowego biegu (ten sam co web)", async () => {
+    const arkusz = await dodaj();
+    await userEvent.click(within(arkusz).getByRole("button", { name: /^Bieg/ }));
     expect(push).toHaveBeenCalledWith(
-      expect.stringMatching(
-        /^\/sport\?miesiac=2026-11&nowy=bieg&data=2026-11-17&godzina=\d\d:\d\d$/,
-      ),
+      expect.stringMatching(/^\/sport\?miesiac=2026-11&nowy=bieg&data=2026-11-17&godzina=\d\d:\d\d$/),
       { scroll: false },
     );
   });
 
-  it("„Trening” → „Pusty trening” tworzy trening na dziś i otwiera ekran treningu", async () => {
-    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    await userEvent.click(
-      within(telefon()).getByRole("button", { name: "Trening" }),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Pusty trening" }),
-    );
-    expect(createGymSession).toHaveBeenCalledWith({
-      date: "2026-11-17",
-      start: expect.stringMatching(/^\d\d:\d\d$/),
-    });
-    expect(push).toHaveBeenCalledWith("/sport/trening/nowa-sesja");
+  it("czip szablonu otwiera planowanie z tym szablonem i nie startuje treningu", async () => {
+    const arkusz = await dodaj();
+    await userEvent.click(within(arkusz).getByRole("button", { name: "Push" }));
+    const okno = screen.getByRole("dialog", { name: "Zaplanuj trening siłowy" });
+    expect(within(okno).getByRole("radio", { name: /Push/ })).toBeChecked();
+    expect(createGymSession).not.toHaveBeenCalled();
   });
 
-  it("„Trening” → szablon startuje wystąpienie z dziś o godzinie szablonu", async () => {
-    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    await userEvent.click(
-      within(telefon()).getByRole("button", { name: "Trening" }),
-    );
-    await userEvent.click(
-      within(screen.getByRole("dialog", { name: "Nowy trening" })).getByRole(
-        "button",
-        { name: "Push" },
-      ),
-    );
-    expect(createGymSession).toHaveBeenCalledWith({
-      date: "2026-11-17",
-      start: "15:00",
-      templateId: SZABLON_PUSH,
-    });
+  it("„Inna aktywność” otwiera okno aktywności", async () => {
+    const arkusz = await dodaj();
+    await userEvent.click(within(arkusz).getByRole("button", { name: /^Inna aktywność/ }));
+    expect(screen.queryByRole("dialog", { name: "Dodaj aktywność" })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: /aktywno/i })).toBeInTheDocument();
+  });
+
+  it("?wybrany= innej aktywności otwiera jej okno raz i czyści adres", () => {
+    ustawTelefon(true);
+    const dane = daneSportu();
+    const tenis = { ...dane.items[1], kind: "other" as const, title: "Tenis", runKind: null };
+    render(<SportView data={{ ...dane, items: [tenis], recent: [tenis] }} selectedKey={tenis.key} newGym={null} />);
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith("/sport?miesiac=2026-11", { scroll: false });
+    expect(screen.getByRole("dialog", { name: /aktywno/i })).toBeInTheDocument();
   });
 
   it("?nowy=bieg poniżej 800 px otwiera arkusz MRunNew zamiast okna web", async () => {
@@ -150,16 +144,6 @@ describe("SportView na telefonie", () => {
     expect(
       within(okno).getByRole("button", { name: "Zapisz bieg" }),
     ).toBeInTheDocument();
-  });
-
-  it("„Ostatnie” na telefonie: bieg otwiera adres okna biegu", async () => {
-    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    await userEvent.click(
-      within(telefon()).getByRole("button", { name: /Długi bieg · 12,0 km/ }),
-    );
-    expect(push).toHaveBeenCalledWith(`/sport?miesiac=2026-11&bieg=${BIEG}`, {
-      scroll: false,
-    });
   });
 
   it("?wybrany=s:{bieg} na telefonie otwiera arkusz tego biegu (adres ?bieg=)", () => {
@@ -238,25 +222,16 @@ describe("SportView na telefonie", () => {
     expect(replace).toHaveBeenCalledTimes(2);
   });
 
-  it("„Zaplanowane” na telefonie: plan biegu otwiera okno biegu, szablon startuje trening", async () => {
-    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    const lista = within(telefon()).getByRole("region", {
-      name: "Zaplanowane",
-    });
-    await userEvent.click(
-      within(lista).getByRole("button", { name: /Spokojny · 10,0 km/ }),
-    );
-    expect(push).toHaveBeenCalledWith(
-      "/sport?miesiac=2026-11&bieg=a1000000-0000-4000-8000-000000000017",
-      { scroll: false },
-    );
-    await userEvent.click(
-      within(lista).getByRole("button", { name: /Siłownia — Push/ }),
-    );
-    expect(createGymSession).toHaveBeenCalledWith({
-      date: "2026-11-19",
-      start: "15:00",
-      templateId: SZABLON_PUSH,
-    });
+  it("telefon wraca na bieżący miesiąc po zamknięciu biegu i innej aktywności z innego miesiąca", async () => {
+    ustawTelefon(true);
+    const dane = daneSportu({ month: "2026-09" });
+    const { unmount } = render(<SportView data={dane} selectedKey={null} newGym={null} runId={BIEG} />);
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Edytuj bieg" })).getByRole("button", { name: "Anuluj" }));
+    expect(replace).toHaveBeenLastCalledWith("/sport?miesiac=2026-11", { scroll: false });
+    unmount();
+
+    const tenis = { ...dane.items[1], kind: "other" as const, title: "Tenis", runKind: null };
+    render(<SportView data={{ ...dane, items: [tenis], recent: [tenis] }} selectedKey={tenis.key} newGym={null} />);
+    expect(replace).toHaveBeenLastCalledWith("/sport?miesiac=2026-11", { scroll: false });
   });
 });
