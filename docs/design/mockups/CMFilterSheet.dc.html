@@ -57,9 +57,9 @@ html body button.m-row.row-btn{width:100%;border:0;background:none;font:inherit;
   <header class="m-head" style="padding:0 8px"><span class="btng ic" aria-hidden="true"></span><div style="flex:1"></div></header>
   <div class="m-body" style="opacity:.45;display:flex;flex-direction:column;gap:12px" aria-hidden="true"><div style="height:28px;width:60%;border-radius:8px;background:rgba(0,0,0,.08)"></div><div class="card" style="height:90px"></div><div class="card" style="height:300px"></div></div>
   <a href="CMEditor.dc.html" class="backdrop" aria-label="Zamknij"></a>
-  <div class="dlg m-sheet" role="dialog" aria-label="Filtr i sortowanie" style="padding-bottom:20px">
+  <div class="dlg m-sheet" role="dialog" aria-label="Filtr, sortowanie i grupowanie" style="padding-bottom:20px">
     <div class="m-grab" aria-hidden="true"></div>
-    <div class="dlg-h" style="align-items:center;padding:4px 12px 8px;border-bottom:1px solid var(--border)"><button type="button" class="btng" style="color:var(--muted-foreground)" onClick="{{clear}}">Wyczyść</button><h2 class="dlg-t" style="flex:1;text-align:center">Filtr i sortowanie</h2><a href="CMEditor.dc.html" class="btnp">Gotowe</a></div>
+    <div class="dlg-h" style="align-items:center;padding:4px 12px 8px;border-bottom:1px solid var(--border)"><button type="button" class="btng" style="color:var(--muted-foreground)" onClick="{{clear}}">Wyczyść</button><h2 class="dlg-t" style="flex:1;text-align:center">Filtr i widok</h2><a href="CMEditor.dc.html" class="btnp">Gotowe</a></div>
     <div style="padding:16px;display:flex;flex-direction:column;gap:16px">
       <div class="fld"><span class="lbl">Filtr</span>
         <sc-if value="{{none}}" hint-placeholder-val="{{false}}"><p class="hint" style="margin:0">Brak warunków. Tabela pokazuje wszystkie wiersze.</p></sc-if>
@@ -72,6 +72,10 @@ html body button.m-row.row-btn{width:100%;border:0;background:none;font:inherit;
         <button type="button" class="btn" style="border-style:dashed">+ Dodaj sortowanie</button>
         <button type="button" class="btng" style="align-self:flex-start;padding:0 4px">Zapisz jako domyślny</button>
       </div>
+      <div class="fld"><span class="lbl">Grupuj według</span>
+        <div class="card" style="padding:4px 0"><sc-for list="{{groups}}" as="g" hint-placeholder-count="6"><button type="button" role="menuitemradio" aria-checked="{{g.on}}" class="m-row" style="width:100%;border-left:0;border-right:0;border-top:0;background:none;font:inherit;text-align:left" onClick="{{g.pick}}"><span style="flex:1">{{g.l}}</span><span class="hint">{{g.how}}</span><sc-if value="{{g.onB}}" hint-placeholder-val="{{false}}"><span style="font-weight:600">✓</span></sc-if></button></sc-for></div>
+        <span class="hint">Grupować można po każdej kolumnie oprócz Sekretu. Ocena od najwyższej, data po miesiącach.</span>
+      </div>
     </div>
   </div>
 </div>
@@ -82,10 +86,13 @@ class Component extends DCLogic {
     const S = this.state || {};
     const conds = S.conds || [['Status', 'jest', 'Czytam']];
     const dir = S.dir || 'asc';
+    const grp = S.grp === undefined ? 'status' : S.grp;
+    const G = [['', 'Bez grupowania', ''], ['title', 'Tytuł', 'po wartości'], ['author', 'Autor', 'po wartości'], ['status', 'Status', 'jak opcje'], ['rating', 'Ocena', 'od najwyższej'], ['date', 'Przeczytana', 'po miesiącach']];
     return {
+      groups: G.map((g) => ({ l: g[1], how: g[2], on: g[0] === grp ? 'true' : 'false', onB: g[0] === grp, pick: () => this.setState({ grp: g[0] }) })),
       none: !conds.length,
       conds: conds.map((c, i) => ({ f: c[0], op: c[1], v: c[2], del: () => this.setState({ conds: conds.filter((_, j) => j !== i) }) })),
-      add: () => this.setState({ conds: conds.concat([['Ocena', '≥', '4']]) }), clear: () => this.setState({ conds: [] }),
+      add: () => this.setState({ conds: conds.concat([['Ocena', '≥', '4']]) }), clear: () => this.setState({ conds: [], grp: '' }),
       dirs: [['asc', 'Rosnąco'], ['desc', 'Malejąco']].map((d) => ({ t: d[1], p: d[0] === dir ? 'true' : 'false', pick: () => this.setState({ dir: d[0] }) }))
     };
   }
