@@ -292,7 +292,9 @@ describe("MQuickAdd", () => {
     await user.click(screen.getByRole("button", { name: "Zaplanuj trening" }));
     expect(createGymSession).toHaveBeenCalledWith({ date: "2026-11-18", start: "18:00", templateId: "t1" });
     await user.click(screen.getByRole("button", { name: "Rozpocznij teraz" }));
-    expect(createGymSession).toHaveBeenLastCalledWith({ date: "2026-11-17", start: "10:15", templateId: "t1" });
+    expect(createGymSession).toHaveBeenLastCalledWith({ date: "2026-11-17", start: "10:20", templateId: "t1" });
+    // „Rozpocznij teraz” stoi w stopce, pod przyciskiem głównym (CMQuickAdd)
+    expect(screen.getByRole("button", { name: "Rozpocznij teraz" }).parentElement).toBe(screen.getByRole("button", { name: "Zaplanuj trening" }).parentElement);
     expect(push).toHaveBeenCalledWith("/sport/trening/s9");
   });
 
