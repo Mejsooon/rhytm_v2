@@ -268,3 +268,7 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Godziny z Ustawień działają w widoku dnia; tydzień na telefonie nie ma osi godzin.
 - `m-sleep-sheet.test` „równe godziny” bywa za wolny pod pełnym obciążeniem (limit 5 s).
 - `CMFilterSheet`: sama makieta łamie wiersz warunku w pion.
+- Przegląd cz. 2: kolumny liczbowe mają w „Grupuj według” dopisek „po przedziałach”, a grupują po wartości.
+- Przegląd cz. 2: grupowanie po ukrytej kolumnie pokazuje w arkuszu „Bez grupowania”; brak podpowiedzi pod listą.
+- Przegląd cz. 2: „Rozpocznij teraz” w szybkim dodawaniu jest w treści, nie w stopce, i zaokrągla godzinę do kwadransa (web: co do minuty).
+- Przegląd cz. 2: „Archiwizuj nawyk” na telefonie nie blokuje podwójnego stuknięcia; „Przywróć nawyk” bez komunikatu.

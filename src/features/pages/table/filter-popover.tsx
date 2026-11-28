@@ -367,6 +367,8 @@ export function FilterPopover({
             onClick: () => {
               setSzkice({});
               wyslij([]);
+              // Makieta czyści też grupowanie
+              if (group?.value) group.onChange(null);
             },
           }}
           phoneSubmit={

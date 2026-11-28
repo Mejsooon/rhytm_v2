@@ -82,8 +82,10 @@ export function MQuickAdd({
 
   // Wybrany szablon albo rodzaj aktywności (po nazwie); zmiana typu wraca do pierwszej opcji
   const [opcja, setOpcja] = useState("");
-  const [zasnalem, setZasnalem] = useState("23:40");
-  const [wstalem, setWstalem] = useState("07:10");
+  // Dzisiejszy wpis (jak pełne okno snu), żeby zapis nie nadpisał prawdziwych godzin domyślnymi
+  const dzisiejszySen = sleepLogs.find((l) => l.date === today);
+  const [zasnalem, setZasnalem] = useState(dzisiejszySen?.sleptAt.slice(0, 5) ?? "23:40");
+  const [wstalem, setWstalem] = useState(dzisiejszySen?.wokeAt.slice(0, 5) ?? "07:10");
   const opcjeTypu =
     rodzaj === "gym"
       ? [...templates.map((t) => ({ nazwa: t.name, kolor: null as string | null })), { nazwa: "Pusty", kolor: null }]
@@ -281,8 +283,8 @@ export function MQuickAdd({
       {rodzaj === "sleep" && (
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-2 gap-3">
-            <TextField label="Zasnąłem" inputMode="numeric" className="tabular-nums" value={zasnalem} onChange={(e) => setZasnalem(e.target.value)} />
-            <TextField label="Wstałem" inputMode="numeric" className="tabular-nums" value={wstalem} onChange={(e) => setWstalem(e.target.value)} />
+            <TextField label="Zasnąłem" inputMode="text" className="tabular-nums" value={zasnalem} onChange={(e) => setZasnalem(e.target.value)} />
+            <TextField label="Wstałem" inputMode="text" className="tabular-nums" value={wstalem} onChange={(e) => setWstalem(e.target.value)} />
           </div>
           <span className="text-xs text-muted-foreground tabular-nums">
             {dlugoscSnu > 0 ? `Długość: ${Math.floor(dlugoscSnu / 60)} h ${String(dlugoscSnu % 60).padStart(2, "0")} min · noc ${noc}` : "Podaj godziny, np. 23:40 i 07:10."}

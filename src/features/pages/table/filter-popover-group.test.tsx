@@ -47,3 +47,11 @@ describe("arkusz „Filtr i widok” — grupowanie", () => {
     expect(screen.getByRole("radio", { name: "Bez grupowania" })).toBeChecked();
   });
 });
+
+describe("„Wyczyść” w arkuszu (CMFilterSheet)", () => {
+  it("zdejmuje też grupowanie", async () => {
+    const onChange = pokaz("a");
+    await userEvent.click(screen.getByRole("button", { name: "Wyczyść" }));
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+});
