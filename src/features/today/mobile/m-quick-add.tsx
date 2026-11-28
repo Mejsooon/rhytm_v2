@@ -179,13 +179,13 @@ export function MQuickAdd({
     router.refresh();
   }
 
-  // „Rozpocznij teraz”: sesja od bieżącego kwadransa i od razu dziennik
+  // „Rozpocznij teraz”: sesja od bieżącej minuty (jak web) i od razu dziennik
   async function rozpocznij() {
     if (zapisuje.current) return;
     zapisuje.current = true;
     setPending(true);
     setBlad("");
-    const wynik = await createGymSession({ date: today, start: hhmm(nowMin - (nowMin % 15)), templateId: templates.find((t) => t.name === wybranaOpcja)?.id }).catch(() => null);
+    const wynik = await createGymSession({ date: today, start: hhmm(nowMin), templateId: templates.find((t) => t.name === wybranaOpcja)?.id }).catch(() => null);
     zapisuje.current = false;
     setPending(false);
     if (wynik?.ok && wynik.id) {
@@ -212,6 +212,7 @@ export function MQuickAdd({
       title="Szybko dodaj"
       phoneHeader="close"
       footer={
+        <>
         <Button
           variant="primary"
           disabled={!mozeDodac}
@@ -220,6 +221,12 @@ export function MQuickAdd({
         >
           {opis.przycisk}
         </Button>
+          {rodzaj === "gym" && (
+            <Button className="h-11 w-full" disabled={pending} onClick={() => void rozpocznij()}>
+              Rozpocznij teraz
+            </Button>
+          )}
+        </>
       }
     >
       <div role="radiogroup" aria-label="Rodzaj" className="flex flex-none gap-2 overflow-x-auto px-0.5 py-1">
@@ -348,9 +355,6 @@ export function MQuickAdd({
 
       {rodzaj === "gym" && (
         <>
-          <Button className="h-11 flex-none" disabled={pending} onClick={() => void rozpocznij()}>
-            Rozpocznij teraz
-          </Button>
           <Link href="/sport/szablony" onClick={onClose} className={LINK}>
             <PenLine aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
             <span className="flex-1">Szablony treningów</span>

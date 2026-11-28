@@ -7,6 +7,7 @@
 import { useState, Fragment } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { MInboxBell } from "@/features/notifications/mobile/m-inbox";
 import { formatQty, HabitQtyPopover } from "@/features/habits/habit-qty-popover";
 import { ArrowDown, ArrowUp, CalendarDays, Check, Flame, Plus, Search } from "lucide-react";
 
@@ -189,6 +190,7 @@ export function MToday({
         >
           <Search size={20} aria-hidden="true" />
         </Link>
+        <MInboxBell />
         <Link
           href="/ustawienia"
           aria-label="Konto i ustawienia"

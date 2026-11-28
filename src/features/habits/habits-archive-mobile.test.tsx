@@ -2,7 +2,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { setHabitArchived, push } = vi.hoisted(() => ({ setHabitArchived: vi.fn(), push: vi.fn() }));
+const { setHabitArchived, push, toastOk } = vi.hoisted(() => ({ setHabitArchived: vi.fn(), push: vi.fn(), toastOk: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: toastOk, error: vi.fn() } }));
 vi.mock("./actions", () => ({ setHabitArchived, deleteHabit: vi.fn(), deleteHabitNote: vi.fn(), saveHabitNote: vi.fn(), setHabitCheck: vi.fn(), updateHabit: vi.fn(), createHabit: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push, replace: vi.fn() }) }));
 
@@ -53,5 +54,22 @@ describe("nowe konto na telefonie (CMHabitsEmpty)", () => {
     expect(telefon.getByRole("heading", { name: "Dodaj pierwszy nawyk albo wpis snu" })).toBeInTheDocument();
     expect(telefon.getByRole("region", { name: "Co tu zobaczysz" })).toBeInTheDocument();
     expect(telefon.getByRole("button", { name: "Zapisz sen" })).toBeInTheDocument();
+  });
+});
+
+describe("archiwizacja na telefonie — podwójne stuknięcie i przywrócenie", () => {
+  it("drugie stuknięcie nie wysyła drugiego zapisu", async () => {
+    setHabitArchived.mockReturnValue(new Promise(() => {}));
+    render(<MHabitDetail data={dane as unknown as HabitDetailData} />);
+    await userEvent.dblClick(screen.getByRole("button", { name: "Archiwizuj nawyk" }));
+    expect(setHabitArchived).toHaveBeenCalledTimes(1);
+  });
+
+  it("przywrócenie daje komunikat", async () => {
+    const stary = { ...nawyk, schedules: [...nawyk.schedules, { validFrom: "2026-11-10", type: "paused" as const, weekdays: [], timesPerWeek: null }] };
+    render(<MHabitDetail data={{ ...dane, habits: [stary] } as unknown as HabitDetailData} />);
+    await userEvent.click(screen.getByRole("button", { name: "Przywróć nawyk" }));
+    expect(setHabitArchived).toHaveBeenCalledWith("h1", false);
+    expect(toastOk).toHaveBeenCalledWith("Przywrócono „Woda” — jest znów na liście nawyków.");
   });
 });

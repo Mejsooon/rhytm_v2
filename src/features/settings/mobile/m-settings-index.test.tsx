@@ -1,5 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const stan = vi.hoisted(() => ({ push: "wylaczony", sejf: "zablokowany" }));
+vi.mock("@/features/notifications/use-push-device", () => ({ usePushDevice: () => ({ stan: stan.push }) }));
+vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => ({ status: stan.sejf }) }));
 
 vi.mock("@/features/auth/actions", () => ({ signOut: vi.fn() }));
 vi.mock("@/components/shell/sidebar-toggle", () => ({ SidebarToggle: () => null }));
@@ -52,5 +56,32 @@ describe("MSettingsIndex", () => {
     expect(wyloguj.closest("form")).not.toBeNull();
     expect(screen.getByText("rhytm 0.1.0")).toBeInTheDocument();
     expect(container.firstElementChild).toHaveClass("min-[800px]:hidden");
+  });
+});
+
+describe("MSettingsIndex — układ CMSettings", () => {
+  beforeEach(() => {
+    stan.push = "wylaczony";
+    stan.sejf = "zablokowany";
+  });
+
+  it("grupy „Konto” i „Moduły”, „Pomoc i opinie”, bez „Plan i płatności”", () => {
+    pokaz();
+    expect(screen.getByText("Konto")).toBeInTheDocument();
+    expect(screen.getByText("Moduły")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Pomoc i opinie/ })).toHaveAttribute("href", "/ustawienia/pomoc");
+    expect(screen.queryByText("Plan i płatności")).not.toBeInTheDocument();
+  });
+
+  it("plakietki tylko przy włączonym pushu i odblokowanym sejfie", () => {
+    const { unmount } = pokaz();
+    expect(screen.queryByText("wł.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Odblokowany")).not.toBeInTheDocument();
+    unmount();
+    stan.push = "wlaczony";
+    stan.sejf = "odblokowany";
+    pokaz();
+    expect(screen.getByText("wł.")).toBeInTheDocument();
+    expect(screen.getByText("Odblokowany")).toBeInTheDocument();
   });
 });

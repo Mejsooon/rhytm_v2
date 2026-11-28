@@ -152,3 +152,11 @@ describe("MSport — kalendarz", () => {
     expect(within(siatka).getByTestId("m-naglowek-dni").firstElementChild).toHaveTextContent("nd");
   });
 });
+
+describe("MSport — legenda", () => {
+  it("inna aktywność nazwana „Bieg” nie dubluje wpisu", async () => {
+    pokaz([...dane.items, { ...tenis, title: "Bieg" }]);
+    await userEvent.click(screen.getByRole("radio", { name: "Kalendarz" }));
+    expect(within(screen.getByRole("region", { name: "Listopad 2026" })).getAllByText("Bieg")).toHaveLength(1);
+  });
+});

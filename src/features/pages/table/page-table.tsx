@@ -758,7 +758,7 @@ export function PageTable({
                             ? "od najwyższej"
                             : f.type === "date" || f.type === "renewal"
                               ? "po miesiącach"
-                              : f.type === "number" || f.type === "recurring"
+                              : f.type === "recurring"
                                 ? "po przedziałach"
                                 : "po wartości",
                     })),

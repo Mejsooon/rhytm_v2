@@ -130,7 +130,6 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Przegląd końcowy (odłożone): M1 utrata szkicu przy zamknięciu karty w 600 ms; M4 rerender całej tabeli przy zapisie komórki (memo); pozostałe Minor z final-review kroku 2; onBlur odpina przy alt-tab; dwie identyczne karty przy edycji po treści.
 
 ## Strony 2.0 krok 3 (Hasła i onboarding) — odłożone drobne uwagi (stan 2026-11-23)
-- A1: na telefonie `/hasla` nie zaznacza zakładki „Strony” w dolnym pasku (`tab-bar.tsx`). Do Etapu 3 (telefon).
 - A4: brak testu pgTAP warunku wstępnego migracji (przerwanie przy polu Sekret poza modułem); „dwie karty naraz” sprawdzone tylko sekwencyjnie (`ensure_passwords_page` ma blokadę doradczą i unikalny indeks).
 - B4: brak strażnika `page_rows`: właściciel przez bezpośrednie API może przenieść wiersz z modułu (`block_id`) albo wpisać jawny string pod pole Hasło. Obrona w głąb: wyzwalacz na `page_rows` (zakaz zmiany `block_id` przy stronie systemowej, kształt `SecretValue` pod polem secret).
 - B5: warunek wstępny migracji pomija pola Sekret na stronach Passwords w koszu; po przywróceniu z kosza byłby Sekret poza modułem. Na produkcji takich stron nie ma.
@@ -191,7 +190,6 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 ## Telefon / strony (24.11, z przeglądu gałęzi)
 
 - Filtr: „Zapisz jako domyślny” stoi w sekcji Sortowanie, a zapisuje tylko filtr; etykieta „Filtruj” → „Filtr i sortowanie” przeskakuje po hydratacji (matchMedia).
-- Nowa strona (telefon): fokus nie trafia do arkusza.
 - `table-cell.tsx`: subskrypcja `matchMedia` w każdej komórce — wystarczy w komórce Wyboru.
 - Wybór w komórce: cykl nie wraca do pustej wartości (czyści arkusz wiersza).
 - `column-menu.tsx`: `aria-haspopup="menu"` także gdy otwiera arkusz; ikona typu 14 px zamiast 12; nierówne wcięcia.
@@ -259,8 +257,6 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Pusty stan to webowy `SportEmpty` (dwa teksty różnią się od `CMSportEmpty`).
 - Kalendarz i karta okresu bez strzałek ‹ › (jak makieta).
 - Przegląd: stuknięcie zaplanowanej siłowni w kalendarzu telefonu od razu ją zaczyna, także z przyszłego dnia (tak jak makieta).
-- Przegląd: „Rozpocznij teraz” bierze godzinę z szablonu, nie bieżącą (było już w webie).
-- Przegląd: inna aktywność nazwana „Bieg” albo „Siłownia” dubluje klucz w legendzie kalendarza telefonu.
 
 ## Telefon, część 2: codzienne ekrany (28.11)
 
@@ -268,7 +264,13 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Godziny z Ustawień działają w widoku dnia; tydzień na telefonie nie ma osi godzin.
 - `m-sleep-sheet.test` „równe godziny” bywa za wolny pod pełnym obciążeniem (limit 5 s).
 - `CMFilterSheet`: sama makieta łamie wiersz warunku w pion.
-- Przegląd cz. 2: kolumny liczbowe mają w „Grupuj według” dopisek „po przedziałach”, a grupują po wartości.
-- Przegląd cz. 2: grupowanie po ukrytej kolumnie pokazuje w arkuszu „Bez grupowania”; brak podpowiedzi pod listą.
-- Przegląd cz. 2: „Rozpocznij teraz” w szybkim dodawaniu jest w treści, nie w stopce, i zaokrągla godzinę do kwadransa (web: co do minuty).
-- Przegląd cz. 2: „Archiwizuj nawyk” na telefonie nie blokuje podwójnego stuknięcia; „Przywróć nawyk” bez komunikatu.
+
+## Telefon, część 3 (29.11)
+
+- „Pomoc i opinie” na telefonie bez „Centrum pomocy” (aplikacja nie ma artykułów) i bez skrótów klawiszowych.
+- Wyciszenie rekordów i odnowień w centrum powiadomień: makieta pokazuje więcej rodzajów niż aplikacja zapisuje (nawyk, blok, odnowienie).
+- Przegląd cz. 3: indeks Ustawień przez `usePushDevice` zapisuje urządzenie przy każdym wejściu (także na desktopie).
+- Przegląd cz. 3: po zwężeniu okna z desktopu dzwonek na Dziś nie ma kropki do powrotu do karty.
+- Przegląd cz. 3: opinia obiecuje „model telefonu”, a wysyła przeglądarkę i system.
+- Przegląd cz. 3: „Odczytaj” bez opisu dostępności; „Wstecz” na nowych ekranach dokłada wpis do historii.
+- Przegląd cz. 3: arkusz „Nowa strona” nie zatrzymuje fokusu; `/powiadomienia` na desktopie ma układ telefonu.

@@ -38,6 +38,7 @@ export function GymPlanDialog({
   weekStart,
   date,
   start,
+  now = start,
   templateId = null,
   item = null,
   onClose,
@@ -51,6 +52,8 @@ export function GymPlanDialog({
   // Wartości startowe nowego planu
   date: IsoDate;
   start: string;
+  // Bieżąca godzina „HH:MM” dla „Rozpocznij teraz”
+  now?: string;
   templateId?: string | null;
   // Zaplanowany trening do przeniesienia (sesja albo wystąpienie szablonu); null = nowy
   item?: SportItem | null;
@@ -65,6 +68,10 @@ export function GymPlanDialog({
   const [doG, setDo] = useState(hhmm(minuty(od0) + (item?.durationMin || DOMYSLNY_CZAS)));
   const [wKalendarzu, setWKalendarzu] = useState(item?.showInCalendar ?? true);
   const [zapis, setZapis] = useState(false);
+  // Zamierzona długość: przycięcie do północy nie może jej zmniejszyć na stałe
+  const [zamiar, setZamiar] = useState(item?.durationMin || DOMYSLNY_CZAS);
+  // Wybrana długość nie zmieściła się przed północą (koniec stoi na 23:59)
+  const [przyciete, setPrzyciete] = useState(minuty(od0) + (item?.durationMin || DOMYSLNY_CZAS) > 1439);
 
   const jutro = addDays(today, 1);
   const wybor = dzien === today ? "dzis" : dzien === jutro ? "jutro" : "inny";
@@ -74,7 +81,8 @@ export function GymPlanDialog({
 
   // Zmiana początku zachowuje długość
   function zmienOd(v: string) {
-    setDo(hhmm(minuty(v) + (dlugosc > 0 ? dlugosc : DOMYSLNY_CZAS)));
+    setDo(hhmm(minuty(v) + zamiar));
+    setPrzyciete(minuty(v) + zamiar > 1439);
     setOd(v);
   }
 
@@ -143,7 +151,7 @@ export function GymPlanDialog({
               <Button
                 onClick={() => {
                   onClose();
-                  onStartNow({ date: today, start, templateId: szablon ?? undefined });
+                  onStartNow({ date: today, start: now, templateId: szablon ?? undefined });
                 }}
               >
                 Rozpocznij teraz
@@ -212,17 +220,31 @@ export function GymPlanDialog({
         </div>
         <div className="flex flex-col gap-1.5 text-[13px] font-medium">
           <span>Do</span>
-          <TimePicker ariaLabel="Do" value={doG} onChange={setDo} clock={clock} />
+          <TimePicker
+            ariaLabel="Do"
+            value={doG}
+            onChange={(v) => {
+              setDo(v);
+              setPrzyciete(false);
+              if (minuty(v) > minuty(od)) setZamiar(minuty(v) - minuty(od));
+            }}
+            clock={clock}
+          />
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-muted-foreground">Długość:</span>
         {CZASY.map((c) => (
-          <Chip key={c} selected={dlugosc === c} onClick={() => setDo(hhmm(minuty(od) + c))}>
+          <Chip key={c} selected={dlugosc === c} onClick={() => {
+              setDo(hhmm(minuty(od) + c));
+              setPrzyciete(minuty(od) + c > 1439);
+              setZamiar(c);
+            }}>
             {c} min
           </Chip>
         ))}
       </div>
+      {przyciete && !zle && <p className="m-0 text-xs text-warning-foreground">Koniec przycięty do 23:59.</p>}
       {zle && (
         <p role="alert" className="m-0 text-xs text-destructive-foreground">
           Koniec musi być po początku.
@@ -237,7 +259,7 @@ export function GymPlanDialog({
           className="h-11 flex-none min-[800px]:hidden"
           onClick={() => {
             onClose();
-            onStartNow({ date: today, start, templateId: szablon ?? undefined });
+            onStartNow({ date: today, start: now, templateId: szablon ?? undefined });
           }}
         >
           Rozpocznij teraz

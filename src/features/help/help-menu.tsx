@@ -34,13 +34,13 @@ const SKROTY: [string, string][] = [
 ];
 
 // „Co nowego”: dopisuj na górze przy większych zmianach
-const NOWOSCI = [
+export const NOWOSCI = [
   { data: "27.11.2026", tytul: "Kosz i nowe Ustawienia", opis: "Przywracanie usuniętych stron i wierszy, ustawienia sejfu." },
   { data: "24.11.2026", tytul: "Subskrypcje z odnowieniami w kalendarzu", opis: "Nowy szablon strony. Przypomnienie dzień przed odnowieniem." },
   { data: "22.11.2026", tytul: "Strony 2.0", opis: "Filtr, sortowanie, karty i podsumowania w każdej tabeli." },
   { data: "16.11.2026", tytul: "Hasła w zaszyfrowanym sejfie", opis: "Szyfrowanie w przeglądarce hasłem głównym." },
 ];
-const KLUCZ_NOWOSCI = "rhytm_nowosci";
+export const KLUCZ_NOWOSCI = "rhytm_nowosci";
 
 const wPolu = (cel: EventTarget | null) =>
   cel instanceof HTMLElement && cel.closest("input, textarea, select, [contenteditable='true']") !== null;

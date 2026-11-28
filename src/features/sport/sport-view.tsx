@@ -620,6 +620,7 @@ export function SportView({
           weekStart={profile.weekStart}
           date={planSilowni.date}
           start={planSilowni.start}
+          now={godzinaTeraz()}
           templateId={planSilowni.templateId}
           item={planSilowni.item}
           onClose={() => setPlanSilowni(null)}

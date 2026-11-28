@@ -38,7 +38,7 @@ export function MSportCalendar({
   const naglowek = profile.weekStart === "mon" ? SKROTY : [SKROTY[6], ...SKROTY.slice(0, 6)];
   const wiersze = monthGrid(month, profile.weekStart).filter((w) => w.some((d) => d.startsWith(month)));
   const dnia = (d: IsoDate) => items.filter((i) => i.date === d);
-  const inne = new Map(items.filter((i) => i.kind === "other" && i.date.startsWith(month)).map((i) => [i.title, kolor(i)]));
+  const inne = new Map(items.filter((i) => i.kind === "other" && i.date.startsWith(month) && i.title !== "Bieg" && i.title !== "Siłownia").map((i) => [i.title, kolor(i)]));
   const legenda: [string, string][] = [["Bieg", BIEG], ["Siłownia", SILA], ...inne];
 
   return (
