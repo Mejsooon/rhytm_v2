@@ -437,6 +437,28 @@ test.describe("ustawienia: układ telefonu", () => {
   });
 });
 
+test.describe("telefon: powiadomienia i pomoc", () => {
+  test.use({ actionTimeout: 10_000 });
+  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+
+  test("dzwonek → pusty stan; Ustawienia → Pomoc i opinie → wysłanie", async ({ page }, info) => {
+    test.skip(!info.project.name.includes("mobile"), "tylko układ telefonu");
+    await zalozKontoNawykow(page, info.project.name);
+
+    await page.goto("/dzis");
+    await page.getByTestId("m-dzis").getByRole("link", { name: "Powiadomienia" }).click();
+    await expect(page).toHaveURL(/\/powiadomienia$/);
+    await expect(page.getByText("Nie masz jeszcze powiadomień")).toBeVisible();
+
+    await page.goto("/ustawienia");
+    await page.getByRole("link", { name: /Pomoc i opinie/ }).click();
+    await expect(page).toHaveURL(/\/ustawienia\/pomoc$/);
+    await page.getByRole("textbox").fill("Działa na telefonie");
+    await page.getByRole("button", { name: "Wyślij" }).click();
+    await expect(page.getByText(/Dzięki, dostaliśmy to/)).toBeVisible();
+  });
+});
+
 test.describe("ustawienia: powiadomienia", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
