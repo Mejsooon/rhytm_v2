@@ -801,6 +801,8 @@ export function CalendarView({
               clock={data.profile.clock}
               tasks={data.tasks}
               renewals={odnowienia}
+              fromHour={warstwy.fromHour}
+              toHour={warstwy.toHour}
               onAdd={dodajNaTelefonie}
               onBlockClick={setWybranyTel}
               onRenewalClick={setOdnowienieTel}

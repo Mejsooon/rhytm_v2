@@ -874,7 +874,7 @@ test.describe("ekrany z sesją", () => {
       // Telefon: arkusz „Filtr i sortowanie” (CMFilterSheet) i menu strony (CMPageMenu)
       await page.getByRole("button", { name: "Filtr i sortowanie" }).click();
       await expect(
-        page.getByRole("dialog", { name: "Filtr i sortowanie" }),
+        page.getByRole("dialog", { name: "Filtr i widok" }),
       ).toBeVisible();
       await zrzut(page, "strony-filtr-arkusz", projekt);
       await page.getByRole("button", { name: "Gotowe" }).click();

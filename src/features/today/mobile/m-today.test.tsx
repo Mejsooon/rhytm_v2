@@ -458,3 +458,28 @@ describe("MToday", () => {
     expect(onQuickAdd).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("MToday — porównanie tygodnia (CMToday)", () => {
+  it("pokazuje zmianę wobec poprzedniego tygodnia, a bez danych nic", () => {
+    render(<TodayView data={dane()} name="Mejson" />);
+    expect(within(screen.getByTestId("m-pasek-Bieg")).getByText("+18,4 km vs tydz. 46")).toBeInTheDocument();
+    expect(within(screen.getByTestId("m-pasek-Sen")).queryByText(/vs tydz|bez zmian/)).not.toBeInTheDocument();
+  });
+});
+
+describe("MToday — nawyk z celem „Ilość”", () => {
+  it("stuknięcie otwiera okienko zamiast odhaczać całość", async () => {
+    const d = dane();
+    d.habits = [{ ...nawyk("h1", "Woda", codziennie), goalQty: 2, goalUnit: "l" }];
+    d.checks = new Map();
+    d.progress = [{ habitId: "h1", qty: 1 }];
+    render(<TodayView data={d} name="Mejson" />);
+    const kafel = within(screen.getByTestId("m-dzis")).getByRole("button", { name: /Woda.*1 z 2 l/ });
+    await userEvent.click(kafel);
+    expect(screen.getByRole("dialog", { name: "Ilość: Woda" })).toBeInTheDocument();
+    expect(setHabitCheck).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Ilość: Woda" })).not.toBeInTheDocument();
+  });
+});
+

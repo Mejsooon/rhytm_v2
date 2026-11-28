@@ -1,3 +1,4 @@
+import { adminClient } from "./helpers/konto";
 import { expect, test, type Page } from "@playwright/test";
 
 import { poZapisie } from "./helpers/kalendarz";
@@ -237,6 +238,28 @@ test.describe("nawyki i sen (telefon)", () => {
 
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "mobile", "układ telefonu");
+  });
+
+  test("cel „Ilość”: „Cały cel” odhacza; archiwizacja i przywrócenie", async ({ page }, info) => {
+    const userId = await zalozKontoNawykow(page, info.project.name);
+    await zasiejNawyk(userId, { name: "Woda" });
+    const { error } = await adminClient().from("habits").update({ goal_qty: 2, goal_unit: "l" }).eq("user_id", userId);
+    expect(error).toBeNull();
+    await page.goto("/nawyki");
+    const m = page.getByTestId("m-nawyki");
+
+    await m.getByRole("button", { name: "Woda: 0 z 2 l" }).click();
+    const zapis = poZapisie(page);
+    await page.getByRole("dialog", { name: "Ilość: Woda" }).getByRole("button", { name: "Cały cel" }).click();
+    await zapis;
+    await expect(m.getByRole("button", { name: "Woda: 2 z 2 l" })).toBeVisible();
+
+    await m.getByRole("link", { name: /Woda/ }).click();
+    await page.getByRole("button", { name: "Archiwizuj nawyk" }).click();
+    await expect(page).toHaveURL(/\/nawyki$/);
+    await page.goto("/nawyki/archiwum");
+    await page.getByRole("button", { name: "Przywróć" }).click();
+    await expect(page.getByText("Archiwum jest puste.")).toBeVisible();
   });
 
   test("segment „Sen” → „Dodaj wpis snu” → −/+ → Zapisz → słupek; „Nawyki” → duży checkbox → pierścień „1 z 1”", async ({

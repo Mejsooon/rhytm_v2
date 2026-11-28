@@ -180,7 +180,7 @@ describe("filtr i sortowanie na telefonie (CMFilterSheet)", () => {
     const user = userEvent.setup();
     render(<PageTable block={stronaTestowa("books", "Books", BOOKS).blocks[0]} today={DZIS} />);
     await user.click(screen.getByRole("button", { name: "Filtr i sortowanie" }));
-    const arkusz = await screen.findByRole("dialog", { name: "Filtr i sortowanie" });
+    const arkusz = await screen.findByRole("dialog", { name: "Filtr i widok" });
     expect(within(arkusz).getByText("Brak warunków. Tabela pokazuje wszystkie wiersze.")).toBeInTheDocument();
     expect(within(arkusz).getByText("Sortowanie")).toBeInTheDocument();
     expect(within(arkusz).getByRole("button", { name: "Dodaj sortowanie" })).toBeInTheDocument();
@@ -190,7 +190,7 @@ describe("filtr i sortowanie na telefonie (CMFilterSheet)", () => {
     const user = userEvent.setup();
     render(<PageTable block={stronaTestowa("books", "Books", BOOKS).blocks[0]} today={DZIS} />);
     await user.click(screen.getByRole("button", { name: "Filtr i sortowanie" }));
-    const arkusz = await screen.findByRole("dialog", { name: "Filtr i sortowanie" });
+    const arkusz = await screen.findByRole("dialog", { name: "Filtr i widok" });
     const przed = within(arkusz).queryAllByRole("radio", { name: "Rosnąco" }).length;
     await user.click(within(arkusz).getByRole("button", { name: "Dodaj sortowanie" }));
     expect(within(arkusz).getAllByRole("radio", { name: "Rosnąco" })).toHaveLength(przed + 1);
@@ -203,9 +203,9 @@ describe("filtr i sortowanie na telefonie (CMFilterSheet)", () => {
     const user = userEvent.setup();
     render(<PageTable block={stronaTestowa("books", "Books", BOOKS).blocks[0]} today={DZIS} />);
     await user.click(screen.getByRole("button", { name: "Filtr i sortowanie" }));
-    const arkusz = await screen.findByRole("dialog", { name: "Filtr i sortowanie" });
+    const arkusz = await screen.findByRole("dialog", { name: "Filtr i widok" });
     await user.click(within(arkusz).getByRole("button", { name: "Gotowe" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filtr i sortowanie" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filtr i widok" })).toBeNull());
   });
 });
 

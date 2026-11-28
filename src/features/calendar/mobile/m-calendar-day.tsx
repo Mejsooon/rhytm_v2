@@ -1,7 +1,7 @@
 "use client";
 
 // Dzień na telefonie wg CMCalendarDay.dc.html: pasek tygodnia z kropkami, wiersz z datą, oś całej doby
-// (56 px na godzinę, start przewinięty do 07:00 albo do trwającego bloku), linia „teraz”,
+// (56 px na godzinę, zakres z Ustawień, start przewinięty do 07:00 albo do trwającego bloku), linia „teraz”,
 // stuknięcie pustego miejsca i pływający „+” dodają blok.
 // Pasek tygodnia i wiersz z datą stoją w miejscu; oś wypełnia resztę ekranu do dolnego paska
 // (flex) i tylko ona się przewija.
@@ -45,6 +45,8 @@ export function MCalendarDay({
   onAdd,
   onBlockClick,
   onRenewalClick,
+  fromHour = 0,
+  toHour = 24,
 }: {
   date: IsoDate;
   today: IsoDate;
@@ -65,6 +67,9 @@ export function MCalendarDay({
   onBlockClick: (key: string) => void;
   // Stuknięcie plakietki odnowienia (klucz); arkusz podglądu otwiera rodzic
   onRenewalClick?: (key: string) => void;
+  // Zakres osi z Ustawień kalendarza; wpisy poza nim go rozszerzają (jak siatka webu)
+  fromHour?: number;
+  toHour?: number;
 }) {
   const osRef = useRef<HTMLDivElement>(null);
   const dniTygodnia = viewRange("tydzien", date, weekStart).days;
@@ -73,7 +78,11 @@ export function MCalendarDay({
   const odnowieniaDnia = renewals.filter((r) => r.date === date);
   // Bloki i treningi dzielą szerokość przy nakładaniu
   const uklad = layoutDay([...dnia, ...treningi]);
-  const linia = nowLine({ date: today, minutes: nowMinutes }, date);
+  const wpisy = [...dnia, ...treningi];
+  const od = Math.min(fromHour, ...wpisy.map((w) => Math.floor(w.startMin / 60)));
+  const doGodziny = Math.max(toHour, ...wpisy.map((w) => Math.ceil(Math.min(w.startMin + w.durationMin, 1440) / 60)));
+  const teraz = nowLine({ date: today, minutes: nowMinutes }, date);
+  const linia = teraz !== null && teraz >= od * 60 && teraz <= doGodziny * 60 ? teraz : null;
 
   const [, miesiac, numerDnia] = date.split("-").map(Number);
   const tytul = `${DNI_PELNE[weekdayOf(date)]}, ${numerDnia} ${MIESIACE_DOP[miesiac - 1]}`;
@@ -143,10 +152,8 @@ export function MCalendarDay({
             (o) => o.startMin <= linia && linia < o.startMin + o.durationMin,
           );
     os.scrollTop = trwajacy
-      ? Math.round(
-          (trwajacy.startMin / 60) * WYSOKOSC_GODZINY - WYSOKOSC_GODZINY / 2,
-        )
-      : 7 * WYSOKOSC_GODZINY;
+      ? Math.max(0, Math.round((trwajacy.startMin / 60 - od) * WYSOKOSC_GODZINY - WYSOKOSC_GODZINY / 2))
+      : Math.max(0, 7 - od) * WYSOKOSC_GODZINY;
     // Tylko przy wejściu na dzień: późniejsze zmiany danych nie mogą odsuwać przewiniętej osi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
@@ -252,12 +259,12 @@ export function MCalendarDay({
         // Wypełnia resztę ekranu; dolny odstęp 96 px, żeby pływający „+” nie zasłaniał ostatniej godziny
         className="min-h-0 flex-1 overflow-y-auto px-4 pt-2.5 pb-24"
       >
-        <div className="relative" style={{ height: 24 * WYSOKOSC_GODZINY }}>
-          {Array.from({ length: 24 }, (_, godzina) => (
+        <div className="relative" style={{ height: (doGodziny - od) * WYSOKOSC_GODZINY }}>
+          {Array.from({ length: doGodziny - od }, (_, i) => od + i).map((godzina) => (
             <div
               key={godzina}
               className="absolute inset-x-0 flex items-start gap-2"
-              style={{ top: godzina * WYSOKOSC_GODZINY }}
+              style={{ top: (godzina - od) * WYSOKOSC_GODZINY }}
             >
               <span className="w-10 -translate-y-[7px] text-right text-[11px] whitespace-nowrap text-muted-foreground tabular-nums">
                 {formatClockTime(godzina, 0, clock)}
@@ -275,7 +282,7 @@ export function MCalendarDay({
               const gora = e.currentTarget.getBoundingClientRect().top;
               const minuty =
                 Math.floor(((e.clientY - gora) / WYSOKOSC_GODZINY) * 2) * 30;
-              onAdd(date, Math.min(Math.max(minuty, 0), 23 * 60 + 30));
+              onAdd(date, Math.min(od * 60 + Math.max(minuty, 0), 23 * 60 + 30));
             }}
           />
 
@@ -302,7 +309,7 @@ export function MCalendarDay({
                 onClick={() => onBlockClick(o.key)}
                 className="absolute z-[2] box-border cursor-pointer rounded-[10px] px-2.5 text-left text-foreground"
                 style={{
-                  top: (o.startMin / 60) * WYSOKOSC_GODZINY + 1,
+                  top: (o.startMin / 60 - od) * WYSOKOSC_GODZINY + 1,
                   height: wysokosc,
                   left: `calc(52px + (100% - 56px) * ${kolumna / kolumn})`,
                   width: `calc((100% - 56px) / ${kolumn})`,
@@ -363,7 +370,7 @@ export function MCalendarDay({
                 data-planned={i.planned || undefined}
                 className={`absolute z-[2] box-border rounded-[10px] px-2.5 text-left text-foreground outline-none focus-visible:shadow-focus ${i.planned ? "bg-background" : ""}`}
                 style={{
-                  top: (i.startMin / 60) * WYSOKOSC_GODZINY + 1,
+                  top: (i.startMin / 60 - od) * WYSOKOSC_GODZINY + 1,
                   height: wysokosc,
                   left: `calc(52px + (100% - 56px) * ${kolumna / kolumn})`,
                   width: `calc((100% - 56px) / ${kolumn})`,
@@ -398,7 +405,7 @@ export function MCalendarDay({
               data-testid="linia-teraz"
               aria-hidden="true"
               className="pointer-events-none absolute right-0 left-[42px] z-[3] h-0.5 bg-destructive"
-              style={{ top: (linia / 60) * WYSOKOSC_GODZINY }}
+              style={{ top: (linia / 60 - od) * WYSOKOSC_GODZINY }}
             >
               <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-destructive" />
             </div>

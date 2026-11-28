@@ -302,6 +302,10 @@ export function TodayView({
           nowMin={teraz}
           weekStart={profile.weekStart}
           categories={data.categories}
+          templates={data.templates}
+          kinds={activityKinds(data.activityKinds)}
+          sleepLogs={data.sleepLogs}
+          onFullActivity={() => setOkno("aktywnosc")}
           onClose={() => setSzybkieDodawanie(false)}
         />
       )}

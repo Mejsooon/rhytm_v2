@@ -743,6 +743,27 @@ export function PageTable({
                 // Telefon: sortowanie w tym samym arkuszu co filtr (zapis od razu do bieżącego widoku)
                 sort={widok.sort}
                 onSortChange={(sort) => void store.patchView({ sort })}
+                group={{
+                  value: widok.group_by ?? null,
+                  // Jak w menu „Grupuj”: widoczne kolumny poza Sekretem
+                  options: fields
+                    .filter((f) => f.type !== "secret" && !widok.hidden_field_ids.includes(f.id))
+                    .map((f) => ({
+                      id: f.id,
+                      label: f.name,
+                      how:
+                        f.type === "select" || f.type === "status" || f.type === "checkbox"
+                          ? "jak opcje"
+                          : f.type === "rating"
+                            ? "od najwyższej"
+                            : f.type === "date" || f.type === "renewal"
+                              ? "po miesiącach"
+                              : f.type === "number" || f.type === "recurring"
+                                ? "po przedziałach"
+                                : "po wartości",
+                    })),
+                  onChange: (id) => void store.setGroupBy(id),
+                }}
               />
             }
             menu={

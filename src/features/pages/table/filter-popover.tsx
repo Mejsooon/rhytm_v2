@@ -64,7 +64,7 @@ function czyTelefon() {
 // Filtr tabeli. Web (S2Table): menu z opcjami pól Wybór i Status do odhaczenia (warunek „in”), „Wyczyść”
 // i „Zapisz jako widok”. Inne warunki (z gotowych widoków albo telefonu) działają dalej i liczą się w plakietce.
 // Każda zmiana działa od razu — wywołujący zapisuje ją w bieżącym widoku.
-// Telefon (CMFilterSheet): przycisk „Filtr i sortowanie” 44 px i arkusz „Wyczyść · Filtr i sortowanie · Gotowe”
+// Telefon (CMFilterSheet): przycisk „Filtr i sortowanie” 44 px i arkusz „Wyczyść · Filtr i widok · Gotowe”
 // z kreatorem warunków, sortowaniem (pole + „Rosnąco / Malejąco”) i „Zapisz jako widok”.
 export function FilterPopover({
   fields,
@@ -80,6 +80,7 @@ export function FilterPopover({
   triggerClassName,
   sort,
   onSortChange,
+  group,
 }: {
   fields: PageField[];
   filters: FilterCond[];
@@ -98,6 +99,8 @@ export function FilterPopover({
   // Telefon: klucze sortowania tabeli i ich zmiana (zapis od razu, jak w menu „⋯” tabeli); bez nich arkusz nie ma sekcji sortowania
   sort?: SortKey[];
   onSortChange?: (sort: SortKey[]) => void;
+  // Telefon (CMFilterSheet): „Grupuj według” w tym samym arkuszu
+  group?: { value: string | null; options: { id: string; label: string; how: string }[]; onChange: (id: string | null) => void };
 }) {
   const telefon = React.useSyncExternalStore(
     (wywolaj) => (typeof window.matchMedia === "function" ? subskrybujTelefon(wywolaj) : () => {}),
@@ -357,13 +360,15 @@ export function FilterPopover({
         <FormDialog
           open={open}
           onOpenChange={zmienOtwarcie}
-          title="Filtr i sortowanie"
+          title="Filtr i widok"
           phoneHeader="actions"
           phoneCancel={{
             label: "Wyczyść",
             onClick: () => {
               setSzkice({});
               wyslij([]);
+              // Makieta czyści też grupowanie
+              if (group?.value) group.onChange(null);
             },
           }}
           phoneSubmit={
@@ -440,6 +445,32 @@ export function FilterPopover({
                   Zapisz jako widok
                 </Button>
               )}
+            </div>
+          )}
+          {group && (
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Grupuj według</span>
+              <Card className="overflow-hidden">
+                <div role="radiogroup" aria-label="Grupuj według">
+                  {[{ id: null, label: "Bez grupowania", how: "" }, ...group.options].map((g) => {
+                    const wybrane = g.id === (group.options.some((o) => o.id === group.value) ? group.value : null);
+                    return (
+                      <button
+                        key={g.id ?? "bez"}
+                        type="button"
+                        role="radio"
+                        aria-checked={wybrane}
+                        onClick={() => group.onChange(g.id)}
+                        className="m-row flex min-h-11 w-full cursor-pointer items-center gap-3 border-x-0 border-t-0 bg-transparent text-left text-sm text-foreground outline-none focus-visible:shadow-focus-inset"
+                      >
+                        <span className="min-w-0 flex-1 truncate">{g.label}</span>
+                        <span className="flex-none text-xs text-muted-foreground">{g.how}</span>
+                        <span aria-hidden="true" className="w-4 flex-none text-right">{wybrane ? "✓" : ""}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Card>
             </div>
           )}
         </FormDialog>

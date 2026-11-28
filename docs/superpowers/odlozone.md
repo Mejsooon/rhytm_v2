@@ -261,3 +261,14 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Przegląd: stuknięcie zaplanowanej siłowni w kalendarzu telefonu od razu ją zaczyna, także z przyszłego dnia (tak jak makieta).
 - Przegląd: „Rozpocznij teraz” bierze godzinę z szablonu, nie bieżącą (było już w webie).
 - Przegląd: inna aktywność nazwana „Bieg” albo „Siłownia” dubluje klucz w legendzie kalendarza telefonu.
+
+## Telefon, część 2: codzienne ekrany (28.11)
+
+- Cel „Ilość” tworzy się i zmienia tylko w webie (`CMHabitNew` nie ma pola).
+- Godziny z Ustawień działają w widoku dnia; tydzień na telefonie nie ma osi godzin.
+- `m-sleep-sheet.test` „równe godziny” bywa za wolny pod pełnym obciążeniem (limit 5 s).
+- `CMFilterSheet`: sama makieta łamie wiersz warunku w pion.
+- Przegląd cz. 2: kolumny liczbowe mają w „Grupuj według” dopisek „po przedziałach”, a grupują po wartości.
+- Przegląd cz. 2: grupowanie po ukrytej kolumnie pokazuje w arkuszu „Bez grupowania”; brak podpowiedzi pod listą.
+- Przegląd cz. 2: „Rozpocznij teraz” w szybkim dodawaniu jest w treści, nie w stopce, i zaokrągla godzinę do kwadransa (web: co do minuty).
+- Przegląd cz. 2: „Archiwizuj nawyk” na telefonie nie blokuje podwójnego stuknięcia; „Przywróć nawyk” bez komunikatu.
