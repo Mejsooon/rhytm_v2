@@ -40,7 +40,10 @@ test.describe("sport (web)", () => {
       .eq("type", "gym");
     expect(data).toHaveLength(1);
     expect(data![0].start_local.slice(0, 10)).toBe(przesunDate(dzisWarszawa(), 1));
-    expect(Date.parse(data![0].end_local!) - Date.parse(data![0].start_local)).toBe(90 * 60_000);
+    // Start to bieżąca godzina, a okno przycina koniec do 23:59, więc późnym wieczorem trening jest krótszy
+    const start = data![0].start_local;
+    const doPolnocy = 1439 - (Number(start.slice(11, 13)) * 60 + Number(start.slice(14, 16)));
+    expect(Date.parse(data![0].end_local!) - Date.parse(start)).toBe(Math.min(90, doPolnocy) * 60_000);
     expect(data![0].completed).toBe(false);
   });
 
