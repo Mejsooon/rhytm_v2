@@ -252,3 +252,9 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Okno planowania: z Dziś, ⌘K, szablonów i telefonu trening nadal startuje od razu.
 - Karta szablonu w oknie planowania bez szacowanego czasu („~55 min” w makiecie).
 - Kwoty w grupach tabeli w „zł”, jak reszta tabeli, nie w walucie profilu.
+
+## Telefon, część 1: Sport (28.11)
+
+- Formularz innej aktywności i okno planowania mają pola webu, nie układ karta w kartę z `CMActivityForm` / `CMGymPlan`.
+- Pusty stan to webowy `SportEmpty` (dwa teksty różnią się od `CMSportEmpty`).
+- Kalendarz i karta okresu bez strzałek ‹ › (jak makieta).

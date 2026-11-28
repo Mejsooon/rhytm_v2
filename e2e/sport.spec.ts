@@ -289,7 +289,7 @@ test.describe("sport (telefon)", () => {
     test.skip(info.project.name !== "mobile", "układ telefonu");
   });
 
-  test("„Bieg” → −/+ → Zapisz → „Ostatnie”; „Trening” → duży checkbox → pasek postępu", async ({
+  test("„+” → bieg → „Aktywności”; szablon → planowanie → „Rozpocznij teraz” → pasek postępu", async ({
     page,
   }, info) => {
     const userId = await zalozKontoNawykow(page, info.project.name);
@@ -301,7 +301,9 @@ test.describe("sport (telefon)", () => {
 
     await page.goto("/sport");
     const m = page.getByTestId("m-sport");
-    await m.getByRole("button", { name: "Bieg", exact: true }).click();
+    const dodaj = page.getByRole("dialog", { name: "Dodaj aktywność" });
+    await m.getByRole("button", { name: "Dodaj aktywność" }).click();
+    await dodaj.getByRole("button", { name: /^Bieg/ }).click();
     const arkusz = page.getByRole("dialog", { name: "Nowy bieg" });
     // Start z makiety: 10,0 km i 52:00
     const dystans = arkusz.getByLabel("Dystans (km)");
@@ -319,13 +321,15 @@ test.describe("sport (telefon)", () => {
     await zapis;
     await expect(arkusz).toBeHidden();
     await expect(
-      m
-        .getByRole("region", { name: "Ostatnie" })
-        .getByText("Spokojny · 10,5 km"),
+      m.getByRole("region", { name: "Aktywności" }).getByRole("button", { name: /Spokojny.*10,5 km/ }),
     ).toBeVisible();
 
-    await m.getByRole("button", { name: "Trening", exact: true }).click();
-    await page.getByRole("button", { name: "Push", exact: true }).click();
+    await m.getByRole("button", { name: "Dodaj aktywność" }).click();
+    await dodaj.getByRole("button", { name: "Push", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Zaplanuj trening siłowy" })
+      .getByRole("button", { name: "Rozpocznij teraz" })
+      .click();
     await expect(page).toHaveURL(/\/sport\/trening\/[0-9a-f-]+$/);
     const trening = page.getByTestId("gym");
     await expect(
