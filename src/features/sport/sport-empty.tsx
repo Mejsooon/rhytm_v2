@@ -11,7 +11,7 @@ const CO_ZOBACZYSZ = [
 
 export function SportEmpty({ onGym, onRun, onActivity }: { onGym: () => void; onRun: () => void; onActivity: () => void }) {
   return (
-    <div className="mx-auto flex w-[520px] max-w-full flex-col gap-[18px] py-12">
+    <div className="mx-auto flex w-[520px] max-w-full flex-col gap-[18px] py-12 max-[799px]:py-6">
       <span aria-hidden="true" className="grid size-10 place-items-center rounded-[10px] bg-black/[.04] text-soft-foreground">
         <Activity size={18} />
       </span>
@@ -19,7 +19,7 @@ export function SportEmpty({ onGym, onRun, onActivity }: { onGym: () => void; on
       <p className="m-0 leading-[1.55] text-muted-foreground">
         Zapisz bieg, trening siłowy albo inną aktywność. Statystyki, rekordy i kalendarz sportu pojawią się po pierwszym wpisie.
       </p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 max-[799px]:flex-col max-[799px]:[&>button]:h-11">
         <Button variant="primary" onClick={onGym}>
           Rozpocznij trening siłowy
         </Button>
