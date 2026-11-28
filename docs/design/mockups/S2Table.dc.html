@@ -238,7 +238,7 @@ html body .frame.ov,html body .frame.ov>.inner{overflow:visible !important}
                     <sc-if value="{{c.canRename}}" hint-placeholder-val="{{true}}"><button type="button" role="menuitem" class="opt" onClick="{{c.startRename}}">Zmień nazwę</button></sc-if>
                     <button type="button" role="menuitem" class="opt" onClick="{{c.sortAsc}}">Sortuj rosnąco</button>
                     <button type="button" role="menuitem" class="opt" onClick="{{c.sortDesc}}">Sortuj malejąco</button>
-                    <sc-if value="{{c.isSel}}" hint-placeholder-val="{{false}}"><button type="button" role="menuitem" class="opt" onClick="{{c.filterBy}}">Filtruj po tym polu</button><button type="button" role="menuitem" class="opt" onClick="{{c.groupByThis}}">Grupuj po tym polu</button></sc-if>
+                    <sc-if value="{{c.isSel}}" hint-placeholder-val="{{false}}"><button type="button" role="menuitem" class="opt" onClick="{{c.filterBy}}">Filtruj po tym polu</button></sc-if><sc-if value="{{c.canGroup}}" hint-placeholder-val="{{true}}"><button type="button" role="menuitem" class="opt" onClick="{{c.groupByThis}}">Grupuj po tym polu</button></sc-if>
                     <div class="mi-sep"></div>
                     <div class="mlbl">Podsumowanie w stopce</div>
                     <sc-for list="{{c.sumOpts}}" as="o" hint-placeholder-count="3"><button type="button" role="menuitemradio" aria-checked="{{o.on}}" class="opt" onClick="{{o.pick}}"><span>{{o.l}}</span><sc-if value="{{o.onB}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left: auto"><path d="M20 6 9 17l-5-5"></path></svg></sc-if></button></sc-for>
@@ -825,7 +825,28 @@ class Component extends DCLogic {
     let counter = 0;
     let groups;
     if (groupBy) {
-      groups = OPTS[groupBy].map((o) => ({ name: o[0], cls: o[1], rows: sorted.filter((r) => r[groupBy] === o[0]) })).filter((g) => g.rows.length).map((g) => {
+      // Grupowanie po dowolnej kolumnie (poza Sekretem): wybór — kolejność opcji; reszta — wartości z wierszy
+      const gc = colByK[groupBy] || { type: 'text' };
+      const MIES = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
+      const gKey = (r) => {
+        const v = r[groupBy];
+        if (gc.type === 'stars') return v ? ['★'.repeat(v) + ' ' + v, -v] : ['Bez oceny', 1];
+        if (gc.type === 'date') return v ? [MIES[Number(v.slice(5, 7)) - 1] + ' ' + v.slice(0, 4), -Number(v.slice(0, 7).replace('-', ''))] : ['Bez daty', 1];
+        if (gc.type === 'check') return v ? ['Zaznaczone', 0] : ['Niezaznaczone', 1];
+        if (gc.type === 'money') { const n = Number(String(v || '').replace(',', '.')); return !v ? ['Bez kwoty', 9] : n < 20 ? ['do 20 zł', 0] : n < 50 ? ['20–50 zł', 1] : ['50 zł i więcej', 2]; }
+        return v ? [String(v), String(v).toLowerCase()] : ['Puste', '\uffff'];
+      };
+      let gl;
+      if (gc.type === 'sel') {
+        gl = OPTS[groupBy].map((o) => ({ name: o[0], cls: o[1], rows: sorted.filter((r) => r[groupBy] === o[0]) }));
+        const pusteSel = sorted.filter((r) => !r[groupBy]);
+        if (pusteSel.length) gl.push({ name: 'Puste', cls: 'bdg out', rows: pusteSel });
+      } else {
+        const byName = {};
+        sorted.forEach((r) => { const k = gKey(r); if (!byName[k[0]]) byName[k[0]] = { name: k[0], ord: k[1], cls: 'bdg sec', rows: [] }; byName[k[0]].rows.push(r); });
+        gl = Object.values(byName).sort((a, b) => (a.ord < b.ord ? -1 : a.ord > b.ord ? 1 : 0));
+      }
+      groups = gl.filter((g) => g.rows.length).map((g) => {
         const open = !closed[g.name];
         return {
           hasHead: true, name: g.name, cls: g.cls, n: g.rows.length,
@@ -878,7 +899,7 @@ class Component extends DCLogic {
     const selIds = R.filter((r) => sel[r.id]).map((r) => r.id);
     const nSel = selIds.length;
     const allOn = visIds.length > 0 && visIds.every((id) => sel[id]);
-    const bulkF = groupBy || (selFields[0] || {}).k;
+    const bulkF = (groupBy && colByK[groupBy] && colByK[groupBy].type === 'sel') ? groupBy : (selFields[0] || {}).k;
     const N = K.noun;
 
     // Menu paska narzędzi
@@ -1135,7 +1156,7 @@ class Component extends DCLogic {
       mGroup: menu === 'group', mGroupE: menu === 'group' ? 'true' : 'false', openGroup: openM('group'),
       groupCls: 'tb' + (groupBy ? ' on' : ''),
       groupLbl: groupBy ? 'Grupuj: ' + colByK[groupBy].l : 'Grupuj',
-      groupOpts: [{ k: '', l: 'Bez grupowania' }].concat(selFields.map((c) => ({ k: c.k, l: c.l }))).map((o) => ({ l: o.l, on: (groupBy || '') === o.k ? 'true' : 'false', onB: (groupBy || '') === o.k, pick: () => this.setState({ groupBy: o.k, menu: null }) })),
+      groupOpts: [{ k: '', l: 'Bez grupowania' }].concat(COLS.filter((c) => c.type !== 'secret' && !hiddenCols[c.k]).map((c) => ({ k: c.k, l: c.l }))).map((o) => ({ l: o.l, on: (groupBy || '') === o.k ? 'true' : 'false', onB: (groupBy || '') === o.k, pick: () => this.setState({ groupBy: o.k, menu: null }) })),
       mFilter: menu === 'filter', mFilterE: menu === 'filter' ? 'true' : 'false', openFilter: openM('filter'),
       filterCls: 'tb' + (nFilter ? ' on' : ''), hasFilter: nFilter > 0, filterN: nFilter,
       filterSecs: selFields.map((c) => ({
@@ -1170,7 +1191,7 @@ class Component extends DCLogic {
           startRename: () => this.setState({ colRename: c.l }),
           sortAsc: () => this.setState({ sort: { k: c.k, dir: 1 }, menu: null }),
           sortDesc: () => this.setState({ sort: { k: c.k, dir: -1 }, menu: null }),
-          isSel: c.type === 'sel',
+          isSel: c.type === 'sel', canGroup: c.type !== 'secret',
           filterBy: () => this.setState({ menu: 'filter' }),
           groupByThis: () => this.setState({ groupBy: c.k, menu: null }),
           sumOpts: sumOptsFor(c).map((o) => ({ l: o[1], on: (SUMS[c.k] || '') === o[0] ? 'true' : 'false', onB: (SUMS[c.k] || '') === o[0], pick: () => this.setState({ sums: Object.assign({}, SUMS, { [c.k]: o[0] }) }) })),

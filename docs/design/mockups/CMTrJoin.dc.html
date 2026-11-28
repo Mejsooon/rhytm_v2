@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Telefon — Podopieczny: zaproszenie od trenera (COSS UI)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+/* CM-BASE — wspólne dodatki mobilne COSS. Ten blok ma być IDENTYCZNY w każdym pliku CM*.
+   Wszystko inne bierzemy z arkusza coss/coss.css (klasy .btn/.btnp/.btng/.btns/.btnd/.btndo,
+   .inp/.igroup/.dd, .fld/.lbl/.hint/.err, .cbx/.sw/input[type=checkbox|radio], .seg/.tabs/.chip/.dot, .bdg.*,
+   .card/.card-h/.card-t/.card-d/.card-p/.foot, .frame>.inner, .sep, .pop/.mi/.mi-sep/.mi-lbl, .backdrop, .dlg*,
+   .toast, .alert.*, .kbd, .prog, .avatar, .empty/.empty-ic, .num, .muted, .h-title). */
+
+/* Ekran telefonu */
+html body .m-screen{position:relative;width:390px;height:844px;overflow:hidden;background:#fff;color:var(--foreground);font-size:14px}
+html body .m-status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600}
+html body .m-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:0 12px 0 16px;border-bottom:1px solid var(--border);background:#fff}
+html body .m-title{margin:0;font-size:18px;font-weight:600;letter-spacing:-.011em}
+html body .m-body{padding:16px}
+
+/* Cele dotykowe ≥44 px na telefonie (nadpisują rozmiary webowe arkusza) */
+html body .m-screen :is(.btn,.btnp,.btnd,.btng,.btns,.btndo){height:44px}
+html body .m-screen :is(.btn,.btnp,.btnd,.btng,.btns,.btndo).ic{width:44px}
+html body .m-screen :is(.inp,.dd,.igroup){height:44px;font-size:16px}
+html body .m-screen textarea.inp{height:auto}
+html body .m-screen .seg :is(a,button){height:40px}
+html body .m-screen .chip{height:36px}
+html body .m-screen .mi{min-height:44px}
+html body .m-hit{position:relative}
+html body .m-hit::before{content:"";position:absolute;inset:-14px}
+
+/* Wiersz listy (ustawienia, strony, wyniki wyszukiwania) */
+html body .m-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;border-bottom:1px solid var(--border);text-decoration:none;color:inherit}
+html body .m-row:last-child{border-bottom:0}
+
+/* Arkusz od dołu = .dlg przyklejony do dołu */
+html body .m-sheet{position:absolute;left:0;right:0;bottom:0;border-radius:16px 16px 0 0;max-height:88%;overflow:auto}
+html body .m-grab{width:36px;height:4px;border-radius:2px;background:rgba(0,0,0,.14);margin:8px auto 0}
+
+/* Krok +/− */
+html body .m-step{display:inline-flex;align-items:center;border:1px solid var(--input);border-radius:var(--radius);box-shadow:var(--shadow-xs5);overflow:hidden}
+html body .m-step button{width:44px;height:44px;padding:0;border:0;background:#fff;font:inherit;font-size:18px;line-height:1;display:grid;place-items:center;cursor:pointer;color:var(--foreground)}
+html body .m-step span{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
+
+/* Przycisk pływający (FAB) — nad paskiem zakładek */
+html body .m-fab{position:absolute;right:16px;bottom:84px;width:56px;height:56px;border-radius:16px;border:1px solid var(--primary);background:var(--primary);color:var(--primary-foreground);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 8px 16px -4px rgba(38,38,38,.32);cursor:pointer}
+
+body{margin:0;background:#ffffff}
+html body .av{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;font-size:12px;font-weight:600;color:#262626}
+html body .ch-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px 4px}
+html body .bub{max-width:78%;padding:9px 12px;border-radius:14px;line-height:1.4;font-size:14px}
+html body .bub.me{align-self:flex-end;background:#262626;color:#fff;border-bottom-right-radius:4px}
+html body .bub.th{align-self:flex-start;background:#f4f4f5;border-bottom-left-radius:4px}
+html body .tcard{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:#fff;text-decoration:none;color:inherit;max-width:80%}
+html body .wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+html body .wkd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;border-radius:10px;border:0;background:none;font:inherit;font-size:11px;color:var(--muted-foreground);cursor:pointer}
+html body .wkd[aria-pressed="true"]{background:rgba(0,0,0,.05);color:var(--foreground)}
+html body .dot2{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;border:1px dashed rgba(0,0,0,.18);color:var(--foreground)}
+html body .dot2.done{background:#dcfce7;border:1px solid #86efac;color:#15803d}
+html body .dot2.plan{background:#fff;border:1px solid rgba(0,0,0,.18)}
+html body .dot2.miss{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
+html body .coach-b{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:600;white-space:nowrap}
+</style>
+</helmet>
+<div class="m-screen" style="display: flex; flex-direction: column">
+  <div class="m-status"><span>9:41</span><span></span></div>
+  <div style="flex: 1; overflow-y: auto; padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 16px">
+    <sc-if value="{{pending}}" hint-placeholder-val="{{true}}">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding-top: 8px"><span class="av" style="background: #e0f2fe; width: 64px; height: 64px; font-size: 20px">MK</span><h1 class="m-title" style="font-size: 20px">Marek Kowal chce zostać Twoim trenerem</h1><span class="hint">Trener personalny · siła, bieganie</span></div>
+      <div class="card" style="padding: 12px 14px; line-height: 1.5; font-size: 14px">„Cześć! Zapraszam do rhytm — tu będę wrzucał Twój plan i komentował treningi.”</div>
+      <div class="lbl" style="margin: 0 4px -8px">Co udostępnisz Markowi</div>
+      <div class="card" style="padding: 4px 0">
+        <div class="m-row" style="min-height: 60px"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">Treningi i aktywności</span><span class="hint">Zobaczy je, doda nowe i skomentuje</span></span><span class="bdg sec">wymagane</span></div>
+        <div class="m-row" style="min-height: 60px"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">Sen</span><span class="hint">Pomaga dobrać obciążenie do regeneracji</span></span><button type="button" class="sw m-hit" role="switch" aria-checked="{{sleep}}" aria-label="Udostępnij sen" onClick="{{t_sleep}}"></button></div>
+        <div class="m-row" style="min-height: 60px"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">Kalendarz, nawyki, strony, hasła</span><span class="hint">Zostają tylko dla Ciebie</span></span><span class="bdg out">nigdy</span></div>
+      </div>
+      <div class="alert ok" style="padding: 10px 12px; font-size: 13px">Na czas współpracy masz rhytm Pro za darmo.</div>
+      <span class="hint" style="text-align: center">Zmienisz to w Ustawienia → Trener.</span>
+      <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px"><button type="button" class="btnp" style="width: 100%" onClick="{{accept}}">Akceptuj i dołącz</button><a href="CMToday.dc.html" class="btng" style="width: 100%; justify-content: center">Odrzuć</a></div>
+    </sc-if>
+    <sc-if value="{{joined}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding-top: 48px"><span class="aic" style="background: #f0fdf4; color: #15803d; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><h1 class="m-title" style="font-size: 20px">Połączono z Markiem</h1><p class="muted" style="margin: 0; line-height: 1.5">{{doneTxt}}</p></div>
+      <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px"><a href="CMTrSport.dc.html" class="btnp" style="width: 100%">Przejdź do Sportu</a><a href="CMTrChat.dc.html" class="btn" style="width: 100%">Napisz do Marka</a></div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const sl = st.sleep === undefined ? true : st.sleep;
+    return {
+      sleep: sl ? 'true' : 'false', t_sleep: () => this.setState({ sleep: !sl }),
+      pending: !st.ok, joined: !!st.ok, accept: () => this.setState({ ok: true }),
+      doneTxt: 'Udostępniasz: treningi' + (sl ? ' i sen' : '') + '. Gdy Marek przypisze plan, zobaczysz go w Sporcie z plakietką „od trenera”.'
+    };
+  }
+}
+</script>
+</body>
+</html>
