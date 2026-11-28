@@ -239,7 +239,7 @@ test.describe("Dziś (telefon)", () => {
       .getByRole("button", { name: "Jutro", exact: true });
     await chipJutro.click();
     await expect(chipJutro).toHaveAttribute("aria-pressed", "true");
-    await arkusz.getByRole("button", { name: "Dodaj", exact: true }).click();
+    await arkusz.getByRole("button", { name: "Dodaj blok", exact: true }).click();
 
     await expect(arkusz).toBeHidden();
     await expect(page.getByText("Dodano", { exact: true })).toBeVisible();
@@ -253,6 +253,15 @@ test.describe("Dziś (telefon)", () => {
         return data ?? [];
       })
       .toEqual([{ start_local: `${jutro}T09:00:00`, duration_min: 60 }]);
+  });
+
+  test("„+” → Siłownia → „Rozpocznij teraz” otwiera dziennik", async ({ page }, info) => {
+    await zalozPelneDzis(page, info.project.name);
+    await page.getByTestId("m-dzis").getByRole("button", { name: "Szybko dodaj" }).click();
+    const arkusz = page.getByRole("dialog", { name: "Szybko dodaj" });
+    await arkusz.getByRole("radio", { name: "Siłownia" }).click();
+    await arkusz.getByRole("button", { name: "Rozpocznij teraz" }).click();
+    await expect(page).toHaveURL(/\/sport\/trening\/[0-9a-f-]+$/);
   });
 
   test("nawyk odhaczony na Dziś → kafelek „Czytanie” wciśnięty, licznik „1 / 1”, także po odświeżeniu", async ({

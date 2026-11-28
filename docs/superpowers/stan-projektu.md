@@ -35,7 +35,7 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 
 ## W toku
 
-- **Pakiet Telefon (od 2026-11-28), 3 części:** 1 Sport (gałąź `feat/telefon-sport`, spec `specs/2026-11-28-telefon-sport-design.md`) — scalona 28.11, bez migracji, czeka na sprawdzenie; 2 codzienne ekrany (Dziś, Kalendarz, Nawyki i sen, tabele); 3 reszta (Ustawienia, powiadomienia, nowe ekrany, onboarding, odłożone uwagi).
+- **Pakiet Telefon (od 2026-11-28), 3 części:** 1 Sport (gałąź `feat/telefon-sport`, spec `specs/2026-11-28-telefon-sport-design.md`) — scalona 28.11, bez migracji, czeka na sprawdzenie; 2 codzienne ekrany (Dziś, Kalendarz, Nawyki i sen, tabele; gałąź `feat/telefon-codzienne`) — zbudowana, czeka na CI i „scal do main”; 3 reszta (Ustawienia, powiadomienia, nowe ekrany, onboarding, odłożone uwagi).
 
 - **Poprawki webu (28.11, gałąź `feat/web-poprawki`):** kontrast, grupowanie po dowolnej kolumnie, planowanie treningu siłowego (spec `specs/2026-11-28-web-poprawki-design.md`); scalone 28.11, bez migracji; czeka na sprawdzenie. Następny w serii: Telefon — na sygnał Mejsona.
 
