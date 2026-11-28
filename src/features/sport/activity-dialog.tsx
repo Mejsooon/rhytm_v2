@@ -38,6 +38,7 @@ export function ActivityDialog({
   kinds,
   onClose,
   onDelete,
+  recent = [],
 }: {
   // Aktywność do edycji; null = nowa
   item: SportItem | null;
@@ -48,6 +49,8 @@ export function ActivityDialog({
   kinds: ActivityKindRow[];
   onClose: () => void;
   onDelete?: (item: SportItem) => void;
+  // Ostatnio używane rodzaje (lista wyboru na telefonie)
+  recent?: string[];
 }) {
   const rodzaje = activityKinds(kinds);
   const [rodzaj, setRodzaj] = useState(item?.title ?? "Tenis");
@@ -68,6 +71,10 @@ export function ActivityDialog({
   const [wKalendarzu, setWKalendarzu] = useState(item?.showInCalendar ?? true);
   const [blad, setBlad] = useState("");
   const [pending, setPending] = useState(false);
+  // Telefon (CMActivityNew): nowa aktywność zaczyna od pełnoekranowej listy rodzajów
+  const [telefon] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 799px)").matches);
+  const [wybieranie, setWybieranie] = useState(telefon && !item);
+  const [swoja, setSwoja] = useState({ name: "", hasDistance: false });
 
   const znany = rodzaje.find((k) => k.name === rodzaj);
   const nazwa = wlasny ? wlasny.name : rodzaj;
@@ -110,6 +117,68 @@ export function ActivityDialog({
 
   const chip = "inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-full border bg-white px-3 text-[13px] font-medium outline-none focus-visible:shadow-focus max-[799px]:h-10";
 
+  function wybierz(name: string) {
+    setWlasny(null);
+    setRodzaj(name);
+    setKolor(null);
+    setWybieranie(false);
+  }
+
+  if (wybieranie) {
+    const wiersz = (k: (typeof rodzaje)[number]) => (
+      <button
+        key={k.name}
+        type="button"
+        aria-pressed={!wlasny && k.name === rodzaj}
+        onClick={() => wybierz(k.name)}
+        className="flex min-h-[52px] w-full flex-none cursor-pointer items-center gap-3 border-0 border-b border-solid border-border bg-transparent px-1 text-left text-[15px] text-foreground outline-none focus-visible:shadow-focus-inset aria-pressed:bg-black/[.03]"
+      >
+        <span aria-hidden="true" className="size-3 flex-none rounded-full" style={{ background: k.color }} />
+        <span className="flex-1">{k.name}</span>
+        {k.hasDistance && <span className="text-xs text-muted-foreground">z dystansem</span>}
+      </button>
+    );
+    const ostatnie = szukaj.trim() ? [] : recent.flatMap((n) => rodzaje.filter((k) => k.name === n));
+    const reszta = pasujace.filter((k) => !ostatnie.includes(k));
+    const grupa = "pt-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase";
+    return (
+      <FormDialog open onOpenChange={(o) => !o && onClose()} title="Wybierz rodzaj" contentClassName="max-[799px]:h-full max-[799px]:max-h-full">
+        <input
+          type="search"
+          aria-label="Szukaj rodzaju aktywności"
+          placeholder="Szukaj: tenis, rower, pole dance…"
+          className={cn(FIELD, "h-11 flex-none text-base")}
+          value={szukaj}
+          onChange={(e) => setSzukaj(e.target.value)}
+        />
+        <div className="flex flex-col">
+          {ostatnie.length > 0 && (
+            <>
+              <div className={grupa}>Ostatnio</div>
+              {ostatnie.map(wiersz)}
+            </>
+          )}
+          <div className={grupa}>{szukaj.trim() ? "Wyniki" : "Wszystkie"}</div>
+          {reszta.map(wiersz)}
+          {reszta.length === 0 && <p className="m-0 py-3 text-muted-foreground">Nie ma takiego rodzaju.</p>}
+        </div>
+        <TextField label="Własny rodzaj" placeholder="np. Kalistenika" maxLength={40} autoComplete="off" value={swoja.name} onChange={(e) => setSwoja({ ...swoja, name: e.target.value })} />
+        <Checkbox checked={swoja.hasDistance} onChange={(hasDistance) => setSwoja({ ...swoja, hasDistance })} label="Mierz dystans (km)" />
+        <Button
+          className="h-11 w-full flex-none"
+          disabled={!swoja.name.trim()}
+          onClick={() => {
+            setWlasny({ name: swoja.name.trim(), hasDistance: swoja.hasDistance });
+            setKolor(null);
+            setWybieranie(false);
+          }}
+        >
+          Dodaj własny rodzaj
+        </Button>
+      </FormDialog>
+    );
+  }
+
   return (
     <FormDialog
       open
@@ -140,47 +209,59 @@ export function ActivityDialog({
         </>
       }
     >
-      <TextField
-        label="Rodzaj aktywności"
-        placeholder="Szukaj: tenis, rower, pole dance…"
-        autoComplete="off"
-        value={szukaj}
-        onChange={(e) => setSzukaj(e.target.value)}
-      />
-      <div role="group" aria-label="Rodzaje" className="flex flex-wrap gap-1.5">
-        {pasujace.map((k) => {
-          const wybrany = !wlasny && k.name === rodzaj;
-          return (
+      {telefon && !item ? (
+        <div className="flex items-center gap-2.5">
+          <span aria-hidden="true" className="size-3 flex-none rounded-full" style={{ background: wybranyKolor }} />
+          <b className="min-w-0 flex-1 truncate text-base font-semibold">{nazwa}</b>
+          <Button className="h-11" onClick={() => setWybieranie(true)}>
+            Zmień
+          </Button>
+        </div>
+      ) : (
+        <>
+          <TextField
+            label="Rodzaj aktywności"
+            placeholder="Szukaj: tenis, rower, pole dance…"
+            autoComplete="off"
+            value={szukaj}
+            onChange={(e) => setSzukaj(e.target.value)}
+          />
+          <div role="group" aria-label="Rodzaje" className="flex flex-wrap gap-1.5">
+            {pasujace.map((k) => {
+              const wybrany = !wlasny && k.name === rodzaj;
+              return (
+                <button
+                  key={k.name}
+                  type="button"
+                  aria-pressed={wybrany}
+                  onClick={() => {
+                    setWlasny(null);
+                    setRodzaj(k.name);
+                    setKolor(null);
+                  }}
+                  className={cn(chip, wybrany ? "border-2" : "border-input")}
+                  style={wybrany ? { borderColor: wybranyKolor, background: `${wybranyKolor}14` } : undefined}
+                >
+                  <span aria-hidden="true" className="size-2 rounded-full" style={{ background: wybrany ? wybranyKolor : k.color }} />
+                  {k.name}
+                </button>
+              );
+            })}
             <button
-              key={k.name}
               type="button"
-              aria-pressed={wybrany}
+              aria-pressed={wlasny !== null}
               onClick={() => {
-                setWlasny(null);
-                setRodzaj(k.name);
+                setWlasny({ name: szukaj.trim() || "Własny", hasDistance: false });
                 setKolor(null);
               }}
-              className={cn(chip, wybrany ? "border-2" : "border-input")}
-              style={wybrany ? { borderColor: wybranyKolor, background: `${wybranyKolor}14` } : undefined}
+              className={cn(chip, "border-dashed border-input text-muted-foreground")}
             >
-              <span aria-hidden="true" className="size-2 rounded-full" style={{ background: wybrany ? wybranyKolor : k.color }} />
-              {k.name}
+              <Plus size={14} aria-hidden="true" />
+              {szukaj.trim() && pasujace.length === 0 ? `Dodaj „${szukaj.trim()}”` : "Własny rodzaj"}
             </button>
-          );
-        })}
-        <button
-          type="button"
-          aria-pressed={wlasny !== null}
-          onClick={() => {
-            setWlasny({ name: szukaj.trim() || "Własny", hasDistance: false });
-            setKolor(null);
-          }}
-          className={cn(chip, "border-dashed border-input text-muted-foreground")}
-        >
-          <Plus size={14} aria-hidden="true" />
-          {szukaj.trim() && pasujace.length === 0 ? `Dodaj „${szukaj.trim()}”` : "Własny rodzaj"}
-        </button>
-      </div>
+          </div>
+        </>
+      )}
       {wlasny && (
         <div className="flex flex-wrap items-end gap-3">
           <TextField

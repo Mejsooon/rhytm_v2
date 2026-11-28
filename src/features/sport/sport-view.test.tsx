@@ -214,7 +214,7 @@ describe("SportView", () => {
     const okno = screen.getByRole("dialog", { name: "Zaplanuj trening siłowy" });
     expect(createGymSession).not.toHaveBeenCalled();
     expect(within(okno).getByRole("radio", { name: /Pusty/ })).toHaveAttribute("aria-checked", "true");
-    await userEvent.click(within(okno).getByRole("button", { name: "Rozpocznij teraz" }));
+    await userEvent.click(within(okno).getAllByRole("button", { name: "Rozpocznij teraz" }).at(-1)!);
     expect(createGymSession).toHaveBeenCalledWith({
       date: "2026-11-17",
       start: expect.stringMatching(/^\d\d:(00|15|30|45)$/),

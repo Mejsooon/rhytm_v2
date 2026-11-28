@@ -656,6 +656,7 @@ export function SportView({
           start={godzinaAktywnosci(aktywnosc) ?? godzinaTeraz()}
           profile={profile}
           kinds={data.activityKinds ?? []}
+          recent={[...new Set(data.recent.filter((i) => i.kind === "other").map((i) => i.title))].slice(0, 3)}
           onDelete={(item) => {
             setAktywnosc(undefined);
             setDoUsuniecia(item);

@@ -42,7 +42,7 @@ describe("GymPlanDialog", () => {
     await user.click(screen.getByRole("radio", { name: "Jutro" }));
     expect(screen.queryByRole("button", { name: "Rozpocznij teraz" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "90 min" }));
-    await user.click(screen.getByRole("button", { name: "Zaplanuj" }));
+    await user.click(screen.getAllByRole("button", { name: "Zaplanuj" }).at(-1)!);
     expect(planGymSession).toHaveBeenCalledWith({
       sessionId: undefined,
       templateId: undefined,
