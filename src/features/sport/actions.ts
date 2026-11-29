@@ -34,6 +34,7 @@ import {
   templateInputSchema,
   templateNameSchema,
 } from "./schemas";
+import { limitResult } from "@/features/plan/limits";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const BRAK_TRENINGU = "Nie znaleziono treningu.";
@@ -1242,7 +1243,7 @@ export async function saveTemplate(
       .insert({ ...pola, user_id: user.id })
       .select("id")
       .single();
-    if (error || !nowy) return { ok: false, message: BLAD_ZAPISU };
+    if (error || !nowy) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
     templateId = nowy.id;
   }
 
@@ -1382,7 +1383,7 @@ export async function saveSessionAsTemplate(
     })
     .select("id")
     .single();
-  if (error || !nowy) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !nowy) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
 
   const { error: bladPozycji } = await supabase
     .from("workout_template_items")

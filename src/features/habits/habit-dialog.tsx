@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { createHabit, updateHabit } from "./actions";
 import { activeVersion, type Habit, type ScheduleType } from "./model";
 import { describeSchedule } from "./text";
+import { showLimit } from "@/features/plan/limits";
 
 const TRYBY: { value: ScheduleType; label: string }[] = [
   { value: "daily", label: "Codziennie" },
@@ -174,6 +175,7 @@ function HabitForm({
       zapisuje.current = false;
       setPending(false);
       setBlad(wynik.message);
+      showLimit(wynik);
       return;
     }
     onOpenChange(false);

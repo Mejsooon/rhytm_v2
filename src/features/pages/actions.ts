@@ -35,6 +35,7 @@ import {
   type TemplateKey,
 } from "./templates";
 import { z } from "zod";
+import { limitResult, type LimitKind } from "@/features/plan/limits";
 
 const BRAK_STRONY = "Nie znaleziono strony.";
 const BRAK_BLOKU = "Nie znaleziono bloku.";
@@ -46,7 +47,7 @@ const SEKRET_TYP = "Nie można zmienić typu pola Sekret.";
 const SEKRET_TYLKO_HASLA = "Pole Sekret jest dostępne tylko na stronie Hasła.";
 
 // code: stale_generation = zapis Sekretu z inną generacją sejfu (klient blokuje sejf po kodzie, nie po treści)
-type Blad = { ok: false; message: string; code?: "stale_generation" };
+type Blad = { ok: false; message: string; code?: "stale_generation"; limit?: LimitKind };
 
 const szablonSchema = z.enum(TEMPLATE_KEYS);
 
@@ -66,7 +67,7 @@ export async function createBlankPage(): Promise<{ ok: true; id: string } | Blad
     p_template_key: null,
     p_blocks: [],
   });
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   revalidatePath("/", "layout");
   return { ok: true, id: data };
 }
@@ -95,7 +96,7 @@ export async function createPageFromTemplate(
     p_template_key: klucz.data,
     p_blocks: buildTemplateBlocks(klucz.data, () => crypto.randomUUID()) as unknown as Json,
   });
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   revalidatePath("/", "layout");
   return { ok: true, id: data };
 }
@@ -219,7 +220,7 @@ export async function duplicatePage(id: string): Promise<{ ok: true; id: string 
   if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
 
   const { data, error } = await supabase.rpc("duplicate_page", { p_page_id: id });
-  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   revalidatePath("/", "layout");
   return { ok: true, id: data };
 }
@@ -297,7 +298,7 @@ export async function restorePage(id: string, naKoniec = false): Promise<{ ok: t
     .update(position === undefined ? { deleted_at: null } : { deleted_at: null, position })
     .eq("id", id)
     .eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   revalidatePath("/", "layout");
   return { ok: true };
 }

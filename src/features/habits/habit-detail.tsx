@@ -44,6 +44,7 @@ import {
 import { cn } from "@/lib/utils";
 import { setHabitArchived } from "./actions";
 import { describeSchedule, streakLabel } from "./text";
+import { showLimit } from "@/features/plan/limits";
 
 // „12 dni” → wartość „12” i jednostka „dni” (jednostka mniejszą czcionką jak „razy” w makiecie)
 function wartoscSerii(seria: { value: number; unit: "days" | "weeks" }) {
@@ -61,12 +62,12 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
   async function archiwizuj(czy: boolean) {
     const wynik = await setHabitArchived(habit.id, czy).catch(() => null);
     if (!wynik?.ok) {
-      toast.error(wynik?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
+      if (!showLimit(wynik)) toast.error(wynik?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
       return;
     }
     setUsuwanie(false);
     toast.success(czy ? "Nawyk zarchiwizowany. Historia zostaje." : "Nawyk przywrócony.", {
-      action: { label: "Cofnij", onClick: () => void setHabitArchived(habit.id, !czy) },
+      action: { label: "Cofnij", onClick: () => void setHabitArchived(habit.id, !czy).then(showLimit) },
     });
   }
 

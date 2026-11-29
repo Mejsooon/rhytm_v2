@@ -26,6 +26,7 @@ import type { ActivityKind } from "@/features/sport/activities";
 import { saveActivity } from "@/features/sport/activity-actions";
 import type { ActionResult } from "@/lib/action-result";
 import { parseQuickRun, quickWhenOptions, type QuickKind } from "../model";
+import { showLimit } from "@/features/plan/limits";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
@@ -171,6 +172,7 @@ export function MQuickAdd({
     setPending(false);
     if (!wynik.ok) {
       setBlad(wynik.message);
+      showLimit(wynik);
       return;
     }
     onClose();

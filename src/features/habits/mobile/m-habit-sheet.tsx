@@ -22,6 +22,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import { createHabit, updateHabit } from "../actions";
 import { activeVersion, type Habit, type ScheduleType } from "../model";
+import { showLimit } from "@/features/plan/limits";
 
 const TRYBY: { value: ScheduleType; label: string }[] = [
   { value: "daily", label: "Codziennie" },
@@ -142,6 +143,7 @@ export function MHabitSheet({
       zapisuje.current = false;
       setPending(false);
       setBlad(wynik.message);
+      showLimit(wynik);
       return;
     }
     onDone();

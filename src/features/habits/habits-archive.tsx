@@ -12,6 +12,7 @@ import { DeleteHabitDialog } from "./delete-habit-dialog";
 import type { HabitsPageData } from "./load-habits";
 import { archivedSince, longestStreak, totalChecks, type Checks } from "./model";
 import { streakLabel } from "./text";
+import { showLimit } from "@/features/plan/limits";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
@@ -32,7 +33,7 @@ export function HabitsArchive({ data }: { data: HabitsPageData }) {
   async function przywroc(id: string, name: string) {
     const wynik = await setHabitArchived(id, false).catch(() => null);
     if (wynik?.ok) toast.success(`Przywrócono „${name}” — jest znów na liście nawyków.`);
-    else toast.error(wynik?.message ?? BLAD_ZAPISU);
+    else if (!showLimit(wynik)) toast.error(wynik?.message ?? BLAD_ZAPISU);
   }
 
   return (

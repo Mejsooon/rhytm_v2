@@ -34,6 +34,7 @@ import {
   type HistorySession,
 } from "./model";
 import { isTempId, useGymStore, type DraftField, type GymExercise, type GymStore } from "./use-gym-store";
+import { showLimit } from "@/features/plan/limits";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 export const DNI = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
@@ -113,7 +114,7 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
     try {
       const wynik = await akcja();
       if (wynik.ok) return true;
-      toast.error(wynik.message);
+      if (!showLimit(wynik)) toast.error(wynik.message);
     } catch {
       toast.error(BLAD_ZAPISU);
     }

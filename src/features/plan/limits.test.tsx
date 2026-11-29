@@ -1,0 +1,28 @@
+import { act, render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { LimitDialog } from "./limit-dialog";
+import { limitResult, showLimit } from "./limits";
+
+describe("limity planu Free", () => {
+  it("rozpoznaje błąd limitu z bazy, inne błędy pomija", () => {
+    expect(limitResult({ message: "limit_free:habits" })).toEqual({
+      ok: false,
+      message: "Masz już 10 z 10 nawyków",
+      limit: "habits",
+    });
+    expect(limitResult({ message: "duplicate key value" })).toBeNull();
+    expect(limitResult(null)).toBeNull();
+  });
+
+  it("showLimit otwiera okno z tytułem i linkiem do planu", () => {
+    render(<LimitDialog />);
+    expect(showLimit({ ok: true })).toBe(false);
+    act(() => {
+      showLimit(limitResult({ message: "limit_free:pages" }));
+    });
+    expect(screen.getByRole("dialog", { name: "Masz już 5 z 5 stron" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Przejdź na Pro" }).getAttribute("href")).toBe("/ustawienia/plan");
+    expect(screen.getByRole("button", { name: "Nie teraz" })).toBeTruthy();
+  });
+});

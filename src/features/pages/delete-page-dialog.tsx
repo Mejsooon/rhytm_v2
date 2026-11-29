@@ -8,6 +8,7 @@ import { countPageRows, deletePage, restorePage } from "./actions";
 import { rowsForm, rowsLabel } from "./rows-label";
 import { BLAD_ZAPISU } from "./messages";
 import type { PageSummary } from "./load-pages";
+import { showLimit } from "@/features/plan/limits";
 
 // Potwierdzenie usunięcia strony (PageMenu.dc.html, „Po kliknięciu „Usuń stronę””).
 // Liczba wierszy czyta się na świeżo przy otwarciu (licznik z listy stron bywa nieaktualny).
@@ -80,7 +81,9 @@ export function DeletePageDialog({
         onClick: async () => {
           let przywrocono = false;
           try {
-            przywrocono = (await restorePage(page.id)).ok;
+            const wynik = await restorePage(page.id);
+            if (showLimit(wynik)) return;
+            przywrocono = wynik.ok;
           } catch {
             przywrocono = false;
           }

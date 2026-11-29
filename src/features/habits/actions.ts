@@ -26,6 +26,7 @@ import {
   noteTextSchema,
   sleepInputSchema,
 } from "./schemas";
+import { limitResult } from "@/features/plan/limits";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const BRAK_NAWYKU = "Nie znaleziono nawyku.";
@@ -105,7 +106,7 @@ export async function createHabit(
     })
     .select("id")
     .single();
-  if (error || !nawyk) return { ok: false, message: BLAD_ZAPISU };
+  if (error || !nawyk) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
 
   // Pierwsza wersja harmonogramu obowiązuje od dziś
   const { error: bladWersji } = await supabase.from("habit_schedules").insert({
@@ -485,10 +486,10 @@ export async function setHabitArchived(
       .delete()
       .eq("habit_id", habitId)
       .eq("valid_from", dzis);
-    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   } else {
     const { error } = await zapisz(wersja(dzis, poprzednia.type));
-    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   }
 
   revalidateHabits();

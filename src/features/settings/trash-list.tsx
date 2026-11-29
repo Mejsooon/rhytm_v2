@@ -15,6 +15,7 @@ import {
 } from "@/features/pages/actions";
 import { BLAD_ZAPISU } from "@/features/pages/messages";
 import { rowsForm } from "@/features/pages/rows-label";
+import { showLimit } from "@/features/plan/limits";
 
 const DZIEN_MS = 24 * 60 * 60 * 1000;
 
@@ -77,7 +78,7 @@ export function TrashList({
       return;
     }
     setZdjete((z) => new Set([...z].filter((id) => id !== p.id)));
-    toast.error(BLAD_ZAPISU);
+    if (!showLimit(wynik)) toast.error(BLAD_ZAPISU);
   }
 
   if (loadError) {

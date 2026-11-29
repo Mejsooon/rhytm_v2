@@ -31,6 +31,7 @@ import { PageIcon } from "./page-icon";
 import { BLAD_ZAPISU } from "./messages";
 import type { PageSummary } from "./load-pages";
 import type { PagesStore } from "./use-pages-store";
+import { showLimit } from "@/features/plan/limits";
 
 const POZYCJA = MENU_ITEM;
 // Telefon (CMPageMenu): pozycja to .m-row 44 px bez ikon, z linią pod spodem
@@ -105,7 +106,7 @@ export function PageMenu({
       wynik = null;
     }
     if (!wynik || !wynik.ok) {
-      toast.error(BLAD_ZAPISU);
+      if (!showLimit(wynik)) toast.error(BLAD_ZAPISU);
       return;
     }
     router.push(`/strony/${wynik.id}`);

@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { AppSidebar } from "./app-sidebar";
 import { SidebarStateProvider } from "./sidebar-state";
 import { TabBar } from "./tab-bar";
+import { LimitDialog } from "@/features/plan/limit-dialog";
 
 // Czyta użytkownika i profil, a potem układa sidebar + <main> + dolny pasek.
 // Dane zależą od ciasteczek, więc (cacheComponents) komponent musi stać w Suspense.
@@ -77,6 +78,7 @@ async function Powloka({
         </main>
         <TabBar />
         <CommandMenu />
+        <LimitDialog />
       </SidebarStateProvider>
     </VaultProvider>
   );
