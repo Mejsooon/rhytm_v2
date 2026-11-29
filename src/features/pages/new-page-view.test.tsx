@@ -41,7 +41,7 @@ describe("NewPageView", () => {
   it("podtytuł z makiety powiązany z oknem jako opis", () => {
     render(<NewPageView />);
     expect(screen.getByRole("dialog", { name: "Nowa strona" })).toHaveAccessibleDescription(
-      "Szablon tworzy stronę z gotową tabelą. Pola, widoki i karty zmienisz później.",
+      "Szablon tworzy stronę z gotową tabelą. Pola i widoki zmienisz później.",
     );
   });
 

@@ -287,6 +287,7 @@ export function EditorView({ data, pages }: { data: LoadedPage; pages?: PageSumm
                             title={sciezka}
                             fields={api.fields}
                             rows={api.rows}
+                            allRows={api.allRows}
                             today={data.today}
                             menu={
                               <PageMenu

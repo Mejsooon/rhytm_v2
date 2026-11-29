@@ -34,13 +34,13 @@ describe("ikony szablonów", () => {
 });
 
 describe("bloki nowej strony z szablonu", () => {
-  it("books: sama tabela z polami, kartami i stopką — opis szablonu stoi w nagłówku strony (S2Table), nie w bloku", () => {
+  it("books: sama tabela z polami i stopką, bez kart — opis szablonu stoi w nagłówku strony (S2Table), nie w bloku", () => {
     const bloki = buildTemplateBlocks("books", seqId());
     expect(bloki).toHaveLength(1);
     expect(bloki[0].type).toBe("table");
     expect(bloki[0].fields).toHaveLength(5);
     const settings = bloki[0].content.settings as TableSettings;
-    expect(settings.pinned_cards).toHaveLength(3);
+    expect(settings.pinned_cards).toEqual([]);
     expect(Object.keys(settings.column_summaries)).toHaveLength(3);
   });
 
@@ -70,7 +70,7 @@ describe("S2NewPage: krótki opis karty i „Dodatkowo”", () => {
     expect(TEMPLATES.projects.extra).toBe("Terminy trafią do kalendarza głównego.\nWidok Tablica z kolumnami statusów.");
     expect(TEMPLATES.websites.extra).toBe("");
     expect(TEMPLATES.subscriptions.extra).toBe(
-      "Karty: miesięcznie, rocznie i najbliższe odnowienie.\nOdnowienia w kalendarzu i przypomnienie dzień wcześniej.\nSuma miesięczna w stopce tabeli.",
+      "Karty: miesięcznie, rocznie, najbliższe odnowienie i aktywne.\nOdnowienia w kalendarzu i przypomnienie dzień wcześniej.\nSuma miesięczna w stopce tabeli.",
     );
   });
 });
@@ -128,30 +128,18 @@ describe("buildTemplateBlocks", () => {
           expect(opcjeId.has(sm.where.option_id)).toBe(true);
         }
       }
-      for (const c of settings.pinned_cards) {
-        expect(polaId.has(c.field_id)).toBe(true);
-        if (c.date_field_id) expect(polaId.has(c.date_field_id)).toBe(true);
-        if (c.title_field_id) expect(polaId.has(c.title_field_id)).toBe(true);
-        if (c.option_id) expect(opcjeId.has(c.option_id)).toBe(true);
-        if (c.done_option_id) expect(opcjeId.has(c.done_option_id)).toBe(true);
-      }
       // Id bloku, pól i opcji są unikalne
       const wszystkie = [blok.id, ...polaId, ...opcjeId];
       expect(new Set(wszystkie).size).toBe(wszystkie.length);
     },
   );
 
-  it("books: sort status, data (malejąco) i karty z szablonu", () => {
+  it("books: sort status, data (malejąco)", () => {
     const blok = buildTemplateBlocks("books", seqId()).find((b) => b.type === "table")!;
     const settings = blok.content.settings as TableSettings;
     expect(settings.sort.map((s) => [blok.fields.find((f) => f.id === s.field_id)?.name, s.dir])).toEqual([
       ["Status", "asc"],
       ["Przeczytana", "desc"],
-    ]);
-    expect(settings.pinned_cards.map((c) => c.label)).toEqual([
-      "Przeczytane w {year}",
-      "Czytam teraz",
-      "Średnia ocena",
     ]);
   });
 
@@ -274,13 +262,9 @@ describe("szablon Subscriptions", () => {
     expect(kat.options?.find((o) => o.id === kat.default_option)?.label).toBe("Inne");
   });
 
-  it("karty, sort i stopki wskazują id pól", () => {
+  it("sort i stopki wskazują id pól", () => {
     const { pole, settings } = zbuduj();
-    expect(settings.pinned_cards).toEqual([
-      { label: "Σ miesięcznie", field_id: pole("Kwota cykliczna").id, aggregation: "sum_month" },
-      { label: "Σ rocznie", field_id: pole("Kwota cykliczna").id, aggregation: "sum_year" },
-      { label: "Najbliższe odnowienie", field_id: pole("Data odnowienia").id, aggregation: "next_renewal" },
-    ]);
+    expect(settings.pinned_cards).toEqual([]);
     expect(settings.sort).toEqual([{ field_id: pole("Data odnowienia").id, dir: "asc" }]);
     expect(settings.column_summaries[pole("Kwota cykliczna").id]).toEqual({ kind: "sum_month" });
     expect(settings.column_summaries[pole("Data odnowienia").id]).toEqual({ kind: "in_calendar" });

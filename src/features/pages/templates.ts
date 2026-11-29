@@ -2,7 +2,7 @@
 // Pola, opcje i kolory pochodzą z makiet Books / Projects / Websites.
 import { PALETA } from "./fields";
 import type { FieldConfig, FieldType, PageField } from "./fields";
-import type { ColumnSummary, FilterCond, PinnedCard, SortKey, StoredTableSettings, TableView } from "./table-model";
+import type { ColumnSummary, FilterCond, SortKey, StoredTableSettings, TableView } from "./table-model";
 
 export const TEMPLATE_KEYS = ["empty", "books", "projects", "websites", "subscriptions"] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
@@ -27,18 +27,6 @@ export type TemplateField = {
   // default_option to klucz opcji szablonu, a cycle_field_id i active_field_id to klucze pól szablonu;
   // buildTemplateBlocks zamienia je na prawdziwe id
   config?: Omit<FieldConfig, "options"> & { options?: TemplateOption[] };
-};
-
-// Karta w szablonie wskazuje pola i opcje po kluczach
-export type TemplateCard = {
-  label: string;
-  field: string;
-  aggregation: PinnedCard["aggregation"];
-  option?: string;
-  date_field?: string;
-  title_field?: string;
-  done_option?: string;
-  unit?: [string, string, string];
 };
 
 // Widok szablonu: filtry po kluczach pól; option to klucze opcji (op in / not_in), value to liczba dni albo tekst.
@@ -66,7 +54,8 @@ export type TemplateConfig = {
   // „Dodatkowo” w oknie „Nowa strona” (S2NewPage): linie oddzielone \n; pusty tekst = bez sekcji
   extra: string;
   fields: TemplateField[];
-  cards: TemplateCard[];
+  // Opcja Statusu, która znaczy „zrobione” (jej terminy nie są pilne)
+  doneOption?: { field: string; option: string };
   sort: { field: string; dir: "asc" | "desc" }[];
   // Opis pod tabelą po liczbie wierszy (S2Table, `foot`): licznik opcji z odmianą albo suma miesięczna Kwoty
   footer: { field: string; kind: "count_option" | "sum_month"; option?: string; unit?: [string, string, string] } | null;
@@ -100,7 +89,6 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     fields: [
       { key: "name", name: "Nazwa", type: "text", is_title: true, config: { empty_label: "Bez tytułu" } },
     ],
-    cards: [],
     sort: [],
     footer: null,
     groupSummary: null,
@@ -146,18 +134,6 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
       },
       { key: "rating", name: "Ocena", type: "rating" },
       { key: "date", name: "Przeczytana", type: "date" },
-    ],
-    cards: [
-      {
-        label: "Przeczytane w {year}",
-        field: "status",
-        aggregation: "count_option_in_year",
-        option: "read",
-        date_field: "date",
-        unit: ["książka", "książki", "książek"],
-      },
-      { label: "Czytam teraz", field: "status", aggregation: "count_option", option: "reading" },
-      { label: "Średnia ocena", field: "rating", aggregation: "avg" },
     ],
     sort: [
       { field: "status", dir: "asc" },
@@ -223,18 +199,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
       { key: "due", name: "Termin", type: "date", config: { show_in_calendar: true } },
       { key: "repo", name: "Repo", type: "url" },
     ],
-    cards: [
-      { label: "W toku", field: "status", aggregation: "count_option", option: "wip" },
-      {
-        label: "Najbliższy termin",
-        field: "status",
-        aggregation: "nearest_date",
-        date_field: "due",
-        title_field: "name",
-        done_option: "done",
-      },
-      { label: "Zrobione", field: "status", aggregation: "count_option_of_total", option: "done" },
-    ],
+    doneOption: { field: "status", option: "done" },
     sort: [{ field: "due", dir: "asc" }],
     footer: { field: "status", kind: "count_option", option: "wip", unit: ["w toku", "w toku", "w toku"] },
     groupSummary: { field: "due", kind: "nearest", label: "najbliższy termin", skip: "done" },
@@ -295,11 +260,6 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
         },
       },
     ],
-    cards: [
-      { label: "Na żywo", field: "status", aggregation: "count_option", option: "live" },
-      { label: "W budowie", field: "status", aggregation: "count_option", option: "building" },
-      { label: "Klienci", field: "client", aggregation: "count_distinct" },
-    ],
     sort: [],
     footer: { field: "status", kind: "count_option", option: "live", unit: ["na żywo", "na żywo", "na żywo"] },
     groupSummary: null,
@@ -330,7 +290,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     board: "cat",
     collapsed: [],
     extra:
-      "Karty: miesięcznie, rocznie i najbliższe odnowienie.\nOdnowienia w kalendarzu i przypomnienie dzień wcześniej.\nSuma miesięczna w stopce tabeli.",
+      "Karty: miesięcznie, rocznie, najbliższe odnowienie i aktywne.\nOdnowienia w kalendarzu i przypomnienie dzień wcześniej.\nSuma miesięczna w stopce tabeli.",
     fields: [
       { key: "name", name: "Nazwa", type: "text", is_title: true, config: { empty_label: "Bez nazwy" } },
       { key: "price", name: "Kwota cykliczna", type: "recurring", config: { default_cycle: "month" } },
@@ -358,11 +318,6 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
         },
       },
       { key: "active", name: "Aktywna", type: "checkbox", config: { default_checked: true } },
-    ],
-    cards: [
-      { label: "Σ miesięcznie", field: "price", aggregation: "sum_month" },
-      { label: "Σ rocznie", field: "price", aggregation: "sum_year" },
-      { label: "Najbliższe odnowienie", field: "renewal", aggregation: "next_renewal" },
     ],
     sort: [{ field: "renewal", dir: "asc" }],
     footer: { field: "price", kind: "sum_month" },
@@ -574,21 +529,12 @@ export function buildTemplateBlocks(key: TemplateKey, newId: () => string): Crea
     }
     column_summaries[idPola[k]] = wpis;
   }
-  const pinned_cards: PinnedCard[] = tpl.cards.map((c) => {
-    const card: PinnedCard = { label: c.label, field_id: idPola[c.field], aggregation: c.aggregation };
-    if (c.option) card.option_id = idOpcji[`${c.field}.${c.option}`];
-    if (c.date_field) card.date_field_id = idPola[c.date_field];
-    if (c.title_field) card.title_field_id = idPola[c.title_field];
-    if (c.done_option) card.done_option_id = idOpcji[`${c.field}.${c.done_option}`];
-    if (c.unit) card.unit = c.unit;
-    return card;
-  });
   const settings: StoredTableSettings = {
     sort,
     filters: [],
     hidden_field_ids: [],
     column_summaries,
-    pinned_cards,
+    pinned_cards: [],
     column_widths: {},
   };
 

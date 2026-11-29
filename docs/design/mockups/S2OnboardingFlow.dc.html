@@ -191,8 +191,8 @@ class Component extends DCLogic {
     if (U.studia) cats.push('Studia'); if (U.praca) cats.push('Praca'); if (U.firma) cats.push('Projekty'); if (U.dom) cats.push('Dom');
     if (U.run || U.gym || U.oth) cats.push('Sport');
     if (!cats.length) cats.push('Dom');
-    const mods = ['Dziś', 'Kalendarz'].concat(U.run || U.gym || U.oth ? ['Sport'] : []).concat(U.habits || U.sleep ? ['Nawyki i sen'] : []).concat(U.pass ? ['Hasła'] : []);
-    const pages = [].concat(U.subs ? ['Subskrypcje'] : []).concat(U.proj || U.firma ? ['Projekty'] : []).concat(U.books ? ['Książki'] : []);
+    const mods = ['Dziś', 'Kalendarz'].concat(U.run || U.gym || U.oth ? ['Sport'] : []).concat(U.habits || U.sleep ? ['Nawyki i sen'] : []).concat(U.subs ? ['Subskrypcje'] : []).concat(U.pass ? ['Hasła'] : []);
+    const pages = [].concat(U.proj || U.firma ? ['Projekty'] : []).concat(U.books ? ['Książki'] : []);
     // krok 3 — kalendarz
     const CALS = [['google', 'G', 'Google Calendar', 'Najczęściej używany', 'background:#fff;border:1px solid rgba(0,0,0,.12);color:#4285f4']];
     const SUB = [['pryw', 'Prywatny', '#4285f4', '6 w tym tygodniu'], ['uczelnia', 'Uczelnia — plan zajęć', '#0b8043', '11 w tym tygodniu'], ['urodziny', 'Urodziny', '#8e24aa', '1 w tym tygodniu']];

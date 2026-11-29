@@ -86,10 +86,6 @@ function wiersz(tekst: string) {
   return tr;
 }
 
-function karta(etykieta: string) {
-  return screen.getByText(etykieta, { selector: "div" }).parentElement as HTMLElement;
-}
-
 function tytuly() {
   return screen
     .getAllByRole("row")
@@ -125,7 +121,7 @@ describe("PageTable", () => {
   });
 
   describe("blok z szablonu (Review Focus 1)", () => {
-    it("buildTemplateBlocks(„books”)[0] pokazuje trzy karty i stopkę", () => {
+    it("buildTemplateBlocks(„books”)[0] pokazuje widoki i stopkę, bez kart", () => {
       let n = 0;
       const b = buildTemplateBlocks("books", () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`)[0];
       expect(b.type).toBe("table");
@@ -138,8 +134,7 @@ describe("PageTable", () => {
         rows: [],
       };
       render(<PageTable block={block} today={TODAY} />);
-      // Trzy karty i przycisk „Karta” na końcu rzędu
-      expect(screen.getByTestId("przypiete-karty").children).toHaveLength(4);
+      expect(screen.queryByTestId("karta")).not.toBeInTheDocument();
       expect(screen.getByRole("group", { name: "Zapisane widoki" })).toBeInTheDocument();
       expect(screen.getByText("0 wierszy")).toBeInTheDocument();
     });
@@ -170,7 +165,7 @@ describe("PageTable", () => {
       expect(screen.getByRole("button", { name: "Sortuj" })).toBeInTheDocument();
     });
 
-    it("„⋯” (S2TableMenu): Nowa kolumna, Dodaj kartę statystyki, Importuj z CSV…, Eksportuj całą tabelę (CSV), Usuń tabelę", async () => {
+    it("„⋯” (S2TableMenu): Nowa kolumna, Importuj z CSV…, Eksportuj całą tabelę (CSV), Usuń tabelę", async () => {
       const user = userEvent.setup();
       const usun = vi.fn();
       render(<PageTable block={blok("books", BOOKS)} today={TODAY} onRemove={usun} />);
@@ -178,7 +173,6 @@ describe("PageTable", () => {
       const menu = await screen.findByRole("menu", { name: "Menu tabeli" });
       expect(within(menu).getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
         "Nowa kolumna",
-        "Dodaj kartę statystyki",
         "Importuj z CSV…",
         "Eksportuj całą tabelę (CSV)",
         "Usuń tabelę",
@@ -271,14 +265,6 @@ describe("PageTable", () => {
       });
     });
 
-    it("„⋯” → „Dodaj kartę statystyki” otwiera okno karty", async () => {
-      const user = userEvent.setup();
-      render(<PageTable block={blok("books", BOOKS)} today={TODAY} />);
-      await user.click(screen.getByRole("button", { name: "Menu tabeli" }));
-      await user.click(screen.getByRole("menuitem", { name: "Dodaj kartę statystyki" }));
-      expect(await screen.findByRole("dialog", { name: /karta/i })).toBeInTheDocument();
-    });
-
     it("„⋯” → „Nowa kolumna” otwiera okno „Nowe pole”", async () => {
       const user = userEvent.setup();
       render(<PageTable block={blok("books", BOOKS)} today={TODAY} />);
@@ -289,36 +275,20 @@ describe("PageTable", () => {
   });
 
   describe("karty", () => {
-    it("Books: przeczytane w roku, czytam teraz, średnia ocena", () => {
-      render(<PageTable block={blok("books", BOOKS)} today={TODAY} />);
-      expect(karta("Przeczytane w 2026").textContent).toContain("6 książek");
-      expect(karta("Czytam teraz").textContent).toContain("2");
-      expect(karta("Średnia ocena").textContent).toContain("4,1 / 5");
-    });
-
-    it("Projects: najbliższy termin czerwony przy ≤ 7 dniach i „Zrobione 1 / 8”", () => {
-      render(<PageTable block={blok("projects", PROJECTS)} today={TODAY} />);
-      const termin = karta("Najbliższy termin");
-      expect(termin.textContent).toContain("Projekt z baz danych — drony");
-      expect(within(termin).getByText("za 5 dni")).toHaveClass("text-destructive-foreground");
-      expect(karta("Zrobione").textContent).toContain("1 / 8");
-    });
-
-    it("zrobiony termin w wierszu nie jest pilny (opcja „zrobione” z karty terminu)", () => {
-      render(<PageTable block={blok("projects", [{ Nazwa: "Gotowe", Status: "Zrobione", Termin: "2026-11-16" }])} today={TODAY} />);
+    it("zrobiony termin w wierszu nie jest pilny (opcja „zrobione” z szablonu Projektów)", () => {
+      render(<PageTable block={blok("projects", [{ Nazwa: "Gotowe", Status: "Zrobione", Termin: "2026-11-16" }])} today={TODAY} templateKey="projects" />);
       expect(within(wiersz("Gotowe")).getByText("jutro")).not.toHaveClass("text-destructive-foreground");
     });
 
-    it("Pusta strona: bez kart", () => {
-      render(<PageTable block={blok("empty", [{ Nazwa: "A" }])} today={TODAY} />);
-      expect(screen.queryAllByTestId("karta")).toHaveLength(0);
-      // Przycisk dodawania karty jest widoczny także bez kart
-      expect(screen.getByRole("button", { name: "Dodaj kartę" })).toBeInTheDocument();
+    it("poza Subskrypcjami nad tabelą nie ma kart ani przycisku dodawania", () => {
+      render(<PageTable block={blok("books", BOOKS)} today={TODAY} templateKey="books" />);
+      expect(screen.queryByTestId("karta")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Dodaj kartę" })).not.toBeInTheDocument();
     });
   });
 
   describe("filtr", () => {
-    it("warunek zawęża tabelę i karty i od razu zapisuje settings.filters", async () => {
+    it("warunek zawęża tabelę i od razu zapisuje settings.filters", async () => {
       const user = userEvent.setup();
       const b = blok("books", BOOKS);
       render(<PageTable block={b} today={TODAY} />);
@@ -326,7 +296,6 @@ describe("PageTable", () => {
       const filtr = await screen.findByRole("dialog", { name: "Filtr" });
       await user.click(within(filtr).getByRole("checkbox", { name: "Przeczytane" }));
       expect(tytuly()).toHaveLength(7);
-      expect(karta("Czytam teraz").textContent).toContain("0");
       expect(screen.getByRole("button", { name: "Filtruj · 1" })).toBeInTheDocument();
       expect(actions.saveTableSettings).toHaveBeenLastCalledWith(b.id, {
         filters: [expect.objectContaining({ op: "in" })],
@@ -555,14 +524,13 @@ describe("PageTable", () => {
         return { b, status, przeczytane };
       }
 
-      it("„Przeczytane”: puste wartości wierszy, bez karty, podsumowań i warunku filtra", async () => {
+      it("„Przeczytane”: puste wartości wierszy, bez podsumowań i warunku filtra", async () => {
         const user = userEvent.setup();
         const { b, status, przeczytane } = booksZFiltrem();
         const data = b.fields.find((f) => f.name === "Przeczytana")!;
         const wierszeZOpcja = b.rows.filter((r) => r.values[status.id] === przeczytane).map((r) => r.id);
         render(<PageTable block={b} today={TODAY} />);
         expect(screen.getByRole("button", { name: "Filtruj · 1" })).toBeInTheDocument();
-        expect(karta("Przeczytane w 2026")).toBeInTheDocument();
 
         const menu = await otworzMenu(user, "Status");
         await user.click(within(menu).getByRole("button", { name: "Usuń opcję Przeczytane" }));
@@ -571,11 +539,10 @@ describe("PageTable", () => {
         expect(wierszeZOpcja).toHaveLength(7);
         expect(actions.updateRow).toHaveBeenCalledTimes(7);
         for (const id of wierszeZOpcja) expect(actions.updateRow).toHaveBeenCalledWith(id, { [status.id]: null });
-        // Ustawienia: bez warunku filtra, karty liczącej opcję i podsumowań na niej (Status i „w roku” z where)
+        // Ustawienia: bez warunku filtra, podsumowań na niej (Status i „w roku” z where)
         const [blokId, zmiany] = actions.saveTableSettings.mock.calls[0];
         expect(blokId).toBe(b.id);
         expect(zmiany.filters).toEqual([]);
-        expect(zmiany.pinned_cards.map((c: { label: string }) => c.label)).toEqual(["Czytam teraz", "Średnia ocena"]);
         expect(zmiany.column_summaries[status.id]).toBeUndefined();
         expect(zmiany.column_summaries[data.id]).toBeUndefined();
         // Pole: bez opcji
@@ -584,7 +551,6 @@ describe("PageTable", () => {
         expect(patch.config.options.map((o: { id: string }) => o.id)).not.toContain(przeczytane);
 
         // Widok od razu
-        expect(screen.queryByText("Przeczytane w 2026", { selector: "div" })).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Filtruj" })).toBeInTheDocument();
         expect(within(wiersz("Deep Work")).queryByText("Przeczytane")).not.toBeInTheDocument();
         const stopka = screen.getAllByRole("row").at(-1) as HTMLElement;
@@ -608,7 +574,7 @@ describe("PageTable", () => {
         expect(tytuly()).toHaveLength(11);
       });
 
-      it("błąd zapisu cofa wszystko: wartości, kartę, podsumowania, filtr i opcję", async () => {
+      it("błąd zapisu cofa wszystko: wartości, podsumowania, filtr i opcję", async () => {
         actions.updateField.mockResolvedValue({ ok: false, message: "x" });
         const user = userEvent.setup();
         const { b } = booksZFiltrem();
@@ -617,7 +583,6 @@ describe("PageTable", () => {
         await user.click(within(menu).getByRole("button", { name: "Usuń opcję Przeczytane" }));
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie."));
         expect(within(menu).getByRole("button", { name: "Usuń opcję Przeczytane" })).toBeInTheDocument();
-        expect(karta("Przeczytane w 2026")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Filtruj · 1" })).toBeInTheDocument();
         expect(within(wiersz("Deep Work")).getByText("Przeczytane")).toBeInTheDocument();
         const stopka = screen.getAllByRole("row").at(-1) as HTMLElement;
@@ -822,7 +787,6 @@ describe("PageTable", () => {
       render(<PageTable block={blok("books", BOOKS)} today={TODAY} />);
       await user.click(within(wiersz("Atomic Habits")).getByRole("button", { name: "Usuń wiersz" }));
       expect(screen.queryByDisplayValue("Atomic Habits")).not.toBeInTheDocument();
-      expect(karta("Czytam teraz").textContent).toContain("1");
       expect(actions.deleteRow).toHaveBeenCalledWith("row-1");
       await waitFor(() => expect(toast).toHaveBeenCalledWith("Usunięto", expect.anything()));
       const opcje = toast.mock.calls[0][1] as { action: { label: string; onClick: () => Promise<void> } };
@@ -1092,75 +1056,6 @@ describe("PageTable", () => {
     });
   });
 
-  describe("okno karty", () => {
-    it("„Dodaj kartę” zapisuje nową kartę na końcu listy", async () => {
-      const user = userEvent.setup();
-      const b = blok("books", BOOKS);
-      render(<PageTable block={b} today={TODAY} />);
-      await user.click(screen.getByRole("button", { name: "Dodaj kartę" }));
-      const okno = screen.getByRole("dialog");
-      await user.click(within(within(okno).getByRole("radiogroup", { name: "Kolumna" })).getByRole("radio", { name: "Autor" }));
-      await user.click(within(okno).getByRole("button", { name: "Dodaj kartę" }));
-      const [blokId, zmiany] = actions.saveTableSettings.mock.calls[0];
-      expect(blokId).toBe(b.id);
-      expect(zmiany.pinned_cards).toHaveLength(4);
-      expect(zmiany.pinned_cards[3]).toMatchObject({ label: "Autor", aggregation: "count_distinct" });
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
-
-    it("„Edytuj kartę” podmienia kartę pod indeksem i zachowuje szerokość", async () => {
-      const user = userEvent.setup();
-      const b = blok("books", BOOKS);
-      (b.content.settings as { pinned_cards: { width?: number }[] }).pinned_cards[1].width = 300;
-      render(<PageTable block={b} today={TODAY} />);
-      const menuKarty = screen.getAllByRole("button", { name: "Menu karty" })[1];
-      await user.click(menuKarty);
-      await user.click(screen.getByRole("menuitem", { name: "Edytuj kartę" }));
-      const okno = screen.getByRole("dialog");
-      expect(within(okno).getByRole("heading", { name: "Edytuj kartę" })).toBeInTheDocument();
-      await user.clear(within(okno).getByLabelText("Napis"));
-      await user.type(within(okno).getByLabelText("Napis"), "Moja ocena");
-      await user.click(within(okno).getByRole("button", { name: "Zapisz" }));
-      const [, zmiany] = actions.saveTableSettings.mock.calls[0];
-      expect(zmiany.pinned_cards).toHaveLength(3);
-      expect(zmiany.pinned_cards[1]).toMatchObject({ label: "Moja ocena", width: 300 });
-    });
-
-    it("lista kart zmieniona przy otwartym oknie: zapis trafia w edytowaną kartę, a usuniętej nie dodaje", async () => {
-      const user = userEvent.setup();
-      const b = blok("books", BOOKS);
-      const ustawienia = b.content.settings as { pinned_cards: { label: string }[] };
-      const { rerender } = render(<PageTable block={b} today={TODAY} />);
-      await user.click(screen.getAllByRole("button", { name: "Menu karty" })[1]);
-      await user.click(screen.getByRole("menuitem", { name: "Edytuj kartę" }));
-      // Odświeżenie z serwera przy otwartym oknie: bez pierwszej karty, nowe obiekty
-      const bezPierwszej = JSON.parse(JSON.stringify(ustawienia.pinned_cards.slice(1)));
-      rerender(
-        <PageTable block={{ ...b, content: { ...b.content, settings: { ...ustawienia, pinned_cards: bezPierwszej } } }} today={TODAY} />,
-      );
-      const okno = screen.getByRole("dialog");
-      await user.clear(within(okno).getByLabelText("Napis"));
-      await user.type(within(okno).getByLabelText("Napis"), "Moja ocena");
-      await user.click(within(okno).getByRole("button", { name: "Zapisz" }));
-      const [, zmiany] = actions.saveTableSettings.mock.calls[0];
-      expect(zmiany.pinned_cards).toHaveLength(2);
-      expect(zmiany.pinned_cards[0]).toMatchObject({ label: "Moja ocena" });
-      expect(zmiany.pinned_cards[1]).toEqual(bezPierwszej[1]);
-
-      // Edytowana karta znika przy otwartym oknie: „Zapisz” niczego nie dodaje
-      actions.saveTableSettings.mockClear();
-      await user.click(screen.getAllByRole("button", { name: "Menu karty" })[1]);
-      await user.click(screen.getByRole("menuitem", { name: "Edytuj kartę" }));
-      const tylkoPierwsza = JSON.parse(JSON.stringify(ustawienia.pinned_cards.slice(0, 1)));
-      rerender(
-        <PageTable block={{ ...b, content: { ...b.content, settings: { ...ustawienia, pinned_cards: tylkoPierwsza } } }} today={TODAY} />,
-      );
-      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Zapisz" }));
-      expect(actions.saveTableSettings).not.toHaveBeenCalled();
-      expect(toast.error).toHaveBeenCalledWith("Tej karty już nie ma.");
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
-  });
   describe("moduł Hasła", () => {
     // Szyfrogramy w poprawnym kształcie; „tekst jawny” zwraca atrapa decrypt
     const IV = btoa("iv-dwanascie");
@@ -1235,7 +1130,6 @@ describe("PageTable", () => {
       const suma = Array.from(tabela.querySelectorAll("col")).reduce((a, c) => a + (parseInt(c.style.width) || 0), 0);
       expect(tabela.style.getPropertyValue("--szerokosc-tabeli")).toBe(`${suma - 76 + 56}px`);
       expect(screen.getByRole("button", { name: "Nowy wiersz" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Dodaj kartę" })).toBeInTheDocument();
     });
 
     it("menu kolumny modułu jest zablokowane: bez „Usuń pole”, z „Ukryj kolumnę”", async () => {
@@ -1506,8 +1400,6 @@ describe("PageTable", () => {
       expect(screen.queryByRole("textbox", { name: "Serwis" })).not.toBeInTheDocument();
       expect(screen.getByText("GitHub")).toBeInTheDocument();
       expect(screen.getAllByText("zablokowane")).toHaveLength(2);
-      // Karty i sort zostają
-      expect(screen.getByRole("button", { name: "Dodaj kartę" })).toBeInTheDocument();
     });
 
     it("renderPhone: układ telefonu dostaje wiersze, pola i akcje tego samego magazynu, a tabela webu chowa się na telefonie", () => {
@@ -1709,10 +1601,9 @@ describe("PageTable", () => {
       expect(within(wiersz("Netflix")).getByText("za 6 dni")).toHaveClass("bg-warning-soft");
     });
 
-    it("odznaczenie „Aktywna” i zmiana cyklu przeliczają stopkę i karty", async () => {
+    it("odznaczenie „Aktywna” i zmiana cyklu przeliczają stopkę", async () => {
       const user = userEvent.setup();
       render(<PageTable block={blok("subscriptions", SUBSKRYPCJE)} today={TODAY} />);
-      expect(screen.getByText("63,83")).toBeInTheDocument();
       await user.click(within(wiersz("Netflix")).getByRole("checkbox", { name: "Aktywna" }));
       // Został sam Strava: 249,99 / 12
       expect(within(stopka()).getByText("Σ 20,83 zł / mies.")).toBeInTheDocument();
@@ -1722,8 +1613,8 @@ describe("PageTable", () => {
       expect(within(wiersz("Strava")).getByRole("button", { name: "Cykl: mies. (kliknij, aby zmienić)" })).toBeInTheDocument();
     });
 
-    it("karty: Σ 63,83 zł, Σ 765,99 zł i link najbliższego odnowienia do tygodnia w kalendarzu", () => {
-      render(<PageTable block={blok("subscriptions", SUBSKRYPCJE)} today={TODAY} />);
+    it("karty modułu: 63,83 zł, 765,99 zł i link najbliższego odnowienia do tygodnia w kalendarzu", () => {
+      render(<PageTable block={blok("subscriptions", SUBSKRYPCJE)} today={TODAY} templateKey="subscriptions" />);
       const karty = screen.getAllByTestId("karta");
       expect(karty[0]).toHaveTextContent("63,83 zł");
       expect(karty[1]).toHaveTextContent("765,99 zł");

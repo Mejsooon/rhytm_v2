@@ -136,7 +136,7 @@ describe("filtr tabeli", () => {
     expect(tytuly()).toHaveLength(5);
   });
 
-  it("karty i podsumowania liczą się z wierszy po filtrze", async () => {
+  it("podsumowania liczą się z wierszy po filtrze", async () => {
     const user = userEvent.setup();
     render(<PageTable block={(stronaTestowa("books", "Books", BOOKS)).blocks[0]} today={DZIS} />);
     const filtr = await otworzFiltr(user);
@@ -144,7 +144,6 @@ describe("filtr tabeli", () => {
     // Średnia ocena ze stopki: (4 + 5 + 3) / 3
     const stopka = screen.getAllByRole("row").at(-1) as HTMLElement;
     expect(within(stopka).getByText("śr. 4,0")).toBeInTheDocument();
-    expect(screen.getByText("Czytam teraz", { selector: "div" }).parentElement?.textContent).toContain("0");
   });
 
   it("„Wyczyść” czyści filtr i od razu zapisuje settings.filters", async () => {

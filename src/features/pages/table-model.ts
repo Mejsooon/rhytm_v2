@@ -4,7 +4,6 @@ import {
   formatMoney,
   formatValue,
   isRecurringValue,
-  isUrgent,
   monthlyAmount,
   nextRenewal,
   normalizeValue,
@@ -427,11 +426,11 @@ export function summarize(
 }
 
 export function computeCard(
-  card: PinnedCard,
+  card: { label: string; field_id: string; aggregation: "sum_month" | "sum_year" | "next_renewal" },
   fields: PageField[],
   rows: PageRow[],
   today: string,
-): { label: string; value: string; sub: string; urgent?: boolean; date?: string } {
+): { label: string; value: string; sub: string; urgent?: boolean; date?: string; rowId?: string } {
   const label = card.label.replace("{year}", today.slice(0, 4));
   const brak = { label, value: "—", sub: "" };
   const field = fields.find((f) => f.id === card.field_id);
@@ -439,59 +438,6 @@ export function computeCard(
   const zywe = rows.filter((r) => r.deletedAt === null);
 
   switch (card.aggregation) {
-    case "count_option": {
-      const n = zywe.filter(
-        (r) => normalizeValue(field, r.values[field.id]) === card.option_id,
-      ).length;
-      return { label, value: String(n), sub: "" };
-    }
-    case "count_option_of_total": {
-      const n = zywe.filter(
-        (r) => normalizeValue(field, r.values[field.id]) === card.option_id,
-      ).length;
-      return { label, value: `${n} / ${zywe.length}`, sub: "" };
-    }
-    case "count_option_in_year": {
-      const dateField = fields.find((f) => f.id === card.date_field_id);
-      if (!dateField) return brak;
-      const rok = today.slice(0, 4);
-      const n = zywe.filter((r) => {
-        if (normalizeValue(field, r.values[field.id]) !== card.option_id) return false;
-        const d = normalizeValue(dateField, r.values[dateField.id]);
-        return typeof d === "string" && d.slice(0, 4) === rok;
-      }).length;
-      const sub = card.unit ? odmien(n, ...card.unit).replace(/^\d+ /, "") : "";
-      return { label, value: String(n), sub };
-    }
-    case "avg": {
-      const liczby = zywe
-        .map((r) => normalizeValue(field, r.values[field.id]))
-        .filter((v): v is number => typeof v === "number");
-      if (liczby.length === 0) return brak;
-      const srednia = liczby.reduce((s, n) => s + n, 0) / liczby.length;
-      return { label, value: liczba(srednia, 1), sub: field.type === "rating" ? "/ 5" : "" };
-    }
-    case "nearest_date": {
-      const dateField = fields.find((f) => f.id === card.date_field_id);
-      const titleField = fields.find((f) => f.id === card.title_field_id);
-      if (!dateField || !titleField) return brak;
-      // Najbliższy termin dziś lub później wśród wierszy, które nie są zrobione
-      let najblizszy: { row: PageRow; data: string } | null = null;
-      for (const r of zywe) {
-        const d = normalizeValue(dateField, r.values[dateField.id]);
-        if (typeof d !== "string" || d < today) continue;
-        if (normalizeValue(field, r.values[field.id]) === card.done_option_id) continue;
-        if (najblizszy === null || d < najblizszy.data) najblizszy = { row: r, data: d };
-      }
-      if (najblizszy === null) return { label, value: "Brak terminów", sub: "" };
-      const nazwa = normalizeValue(titleField, najblizszy.row.values[titleField.id]);
-      return {
-        label,
-        value: typeof nazwa === "string" ? nazwa : (titleField.config.empty_label ?? ""),
-        sub: relativeDue(najblizszy.data, today).text,
-        urgent: isUrgent(najblizszy.data, today, false),
-      };
-    }
     case "sum_month":
     case "sum_year": {
       // Aktywność według pierwszego pola Data odnowienia, które bierze cykl z tej kwoty
@@ -528,17 +474,8 @@ export function computeCard(
         sub: dni.text,
         urgent: dni.days <= 10,
         date: najblizszy.data,
+        rowId: najblizszy.row.id,
       };
-    }
-    case "count_distinct": {
-      const rozne = new Set<string>();
-      for (const r of zywe) {
-        const v = normalizeValue(field, r.values[field.id]);
-        if (v === null) continue;
-        rozne.add(String(v).trim().toLowerCase());
-      }
-      rozne.delete("");
-      return { label, value: String(rozne.size), sub: "" };
     }
   }
 }

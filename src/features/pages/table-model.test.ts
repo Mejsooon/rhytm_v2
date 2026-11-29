@@ -218,17 +218,16 @@ describe("visibleRows: filtr", () => {
 });
 
 describe("rows with deletedAt are excluded", () => {
-  it("visibleRows, summarize i computeCard pomijają usunięte wiersze", () => {
+  it("visibleRows i summarize pomijają usunięte wiersze", () => {
     const k = ksiazki();
     const rows = k.rows.map((r) => (r.id === "r3" ? { ...r, deletedAt: "2026-11-14T10:00:00Z" } : r));
     expect(visibleRows(k.fields, rows, bezUstawien).map((r) => r.id)).not.toContain("r3");
     expect(summarize(k.pole("Tytuł"), rows, { kind: "count" }, TODAY, [])).toBe("10 wierszy");
-    expect(computeCard(k.settings.pinned_cards[0], k.fields, rows, TODAY).value).toBe("5");
   });
 });
 
 describe("ignores settings for missing fields", () => {
-  it("sort, filtr, podsumowanie i karta z nieistniejącym field_id", () => {
+  it("sort i filtr z nieistniejącym field_id", () => {
     const k = ksiazki();
     const zepsute: TableSettings = {
       ...bezUstawien,
@@ -236,20 +235,6 @@ describe("ignores settings for missing fields", () => {
       filters: [{ field_id: "nie-ma", op: "checked" }],
     };
     expect(visibleRows(k.fields, k.rows, zepsute).map((r) => r.id)).toEqual(k.rows.map((r) => r.id));
-    const karta = computeCard(
-      { label: "X", field_id: "nie-ma", aggregation: "count_option", option_id: "a" },
-      k.fields,
-      k.rows,
-      TODAY,
-    );
-    expect(karta.value).toBe("—");
-    const bezDaty = computeCard(
-      { ...k.settings.pinned_cards[0], date_field_id: "nie-ma" },
-      k.fields,
-      k.rows,
-      TODAY,
-    );
-    expect(bezDaty.value).toBe("—");
   });
 });
 
@@ -364,104 +349,6 @@ describe("stopki z szablonów (teksty z makiet)", () => {
     ];
     expect(stopka(t, "URL", rows)).toBe("2 linki");
     expect(stopka(t, "Status", rows)).toBe("1 na żywo");
-  });
-});
-
-describe("computeCard: Books", () => {
-  it("Przeczytane w bieżącym roku, Czytam teraz, Średnia ocena", () => {
-    const k = ksiazki();
-    const [przeczytane, czytam, srednia] = k.settings.pinned_cards.map((c) =>
-      computeCard(c, k.fields, k.rows, TODAY),
-    );
-    expect(przeczytane).toEqual({ label: "Przeczytane w 2026", value: "6", sub: "książek" });
-    expect(czytam).toMatchObject({ label: "Czytam teraz", value: "2" });
-    expect(srednia).toEqual({ label: "Średnia ocena", value: "4,1", sub: "/ 5" });
-  });
-
-  it("etykieta bierze rok z „dziś”", () => {
-    const k = ksiazki();
-    expect(computeCard(k.settings.pinned_cards[0], k.fields, k.rows, "2027-01-02").label).toBe(
-      "Przeczytane w 2027",
-    );
-  });
-
-  it("średnia bez ocen to „—”", () => {
-    const k = ksiazki();
-    expect(computeCard(k.settings.pinned_cards[2], k.fields, [], TODAY).value).toBe("—");
-  });
-});
-
-describe("computeCard: Projects", () => {
-  function projekty() {
-    const t = szablon("projects");
-    const w = (i: number, name: string, status: string, due: string | null) =>
-      wiersz(i, {
-        [t.pole("Nazwa").id]: name,
-        [t.pole("Status").id]: t.opcja("Status", status),
-        [t.pole("Termin").id]: due,
-      });
-    const rows = [
-      w(1, "Projekt z baz danych", "W toku", "2026-11-20"),
-      w(2, "rhytm v3", "W toku", "2026-12-15"),
-      w(3, "Strona Fanaberia", "W toku", "2026-11-30"),
-      w(4, "LeetRepeat", "Wstrzymane", null),
-      w(5, "NetScope", "Do zrobienia", "2027-02-15"),
-      w(6, "Stary", "Do zrobienia", "2026-11-01"),
-      w(7, "Chainlock", "Do zrobienia", null),
-      w(8, "rhytm v2", "Zrobione", "2026-11-16"),
-    ];
-    return { ...t, rows };
-  }
-
-  it("Najbliższy termin: nazwa, relativeDue i urgent przy <= 7 dni", () => {
-    const p = projekty();
-    const karta = computeCard(p.settings.pinned_cards[1], p.fields, p.rows, TODAY);
-    expect(karta).toEqual({
-      label: "Najbliższy termin",
-      value: "Projekt z baz danych",
-      sub: "za 5 dni",
-      urgent: true,
-    });
-  });
-
-  it("Najbliższy termin pomija Zrobione i minione, nieurgentny gdy dalej niż 7 dni", () => {
-    const p = projekty();
-    const rows = p.rows.filter((r) => r.id !== "r1");
-    const karta = computeCard(p.settings.pinned_cards[1], p.fields, rows, TODAY);
-    expect(karta.value).toBe("Strona Fanaberia");
-    expect(karta.sub).toBe("za 15 dni");
-    expect(karta.urgent).toBe(false);
-    const brak = computeCard(p.settings.pinned_cards[1], p.fields, [], TODAY);
-    expect(brak.value).toBe("Brak terminów");
-  });
-
-  it("W toku i Zrobione jako „x / N”", () => {
-    const p = projekty();
-    expect(computeCard(p.settings.pinned_cards[0], p.fields, p.rows, TODAY).value).toBe("3");
-    expect(computeCard(p.settings.pinned_cards[2], p.fields, p.rows, TODAY).value).toBe("1 / 8");
-  });
-});
-
-describe("computeCard: Websites", () => {
-  it("Klienci to liczba różnych niepustych", () => {
-    const t = szablon("websites");
-    const klient = t.pole("Klient").id;
-    const rows = [
-      wiersz(1, { [klient]: "Fanaberia" }),
-      wiersz(2, { [klient]: "ja" }),
-      wiersz(3, { [klient]: "ja" }),
-      wiersz(4, { [klient]: "" }),
-      wiersz(5, {}),
-    ];
-    const karta = computeCard(t.settings.pinned_cards[2], t.fields, rows, TODAY);
-    expect(karta).toEqual({ label: "Klienci", value: "2", sub: "" });
-  });
-
-  it("Klienci łączy zapisy różniące się wielkością liter", () => {
-    const t = szablon("websites");
-    const klient = t.pole("Klient").id;
-    const rows = [wiersz(1, { [klient]: "Fanaberia" }), wiersz(2, { [klient]: "fanaberia" })];
-    expect(computeCard(t.settings.pinned_cards[2], t.fields, rows, TODAY).value).toBe("1");
   });
 });
 
@@ -667,7 +554,12 @@ describe("Subscriptions: summarize", () => {
 });
 
 describe("Subscriptions: computeCard", () => {
-  const karta = (k: ReturnType<typeof subskrypcje>, i: number) => k.settings.pinned_cards[i];
+  const karta = (k: ReturnType<typeof subskrypcje>, i: number) =>
+    [
+      { label: "Σ miesięcznie", field_id: k.pole("Kwota cykliczna").id, aggregation: "sum_month" as const },
+      { label: "Σ rocznie", field_id: k.pole("Kwota cykliczna").id, aggregation: "sum_year" as const },
+      { label: "Najbliższe odnowienie", field_id: k.pole("Data odnowienia").id, aggregation: "next_renewal" as const },
+    ][i];
 
   it("sum_month i sum_year z szarym „zł”", () => {
     const k = subskrypcje();
@@ -677,7 +569,7 @@ describe("Subscriptions: computeCard", () => {
 
   it("next_renewal pomija nieaktywny wiersz i zwraca tytuł, czas, pilność i datę", () => {
     const k = subskrypcje();
-    expect(computeCard(karta(k, 2), k.fields, k.rows, "2026-11-15")).toEqual({
+    expect(computeCard(karta(k, 2), k.fields, k.rows, "2026-11-15")).toMatchObject({
       label: "Najbliższe odnowienie",
       value: "Netflix",
       sub: "za 6 dni",

@@ -937,31 +937,6 @@ test.describe("ekrany z sesją", () => {
         page.getByRole("textbox", { name: "Szukaj lub dodaj opcję" }),
       ).toHaveCount(0);
 
-      // Menu karty (S2CardMenu) na pierwszej karcie
-      const karta = page.getByTestId("karta").first();
-      await karta.hover();
-      await karta.getByRole("button", { name: "Menu karty" }).click();
-      await expect(
-        page.getByRole("menu", { name: "Menu karty" }),
-      ).toBeVisible();
-      await zrzut(page, "strony-menu-karty", projekt);
-      await page.keyboard.press("Escape");
-      await expect(page.getByRole("menu", { name: "Menu karty" })).toHaveCount(
-        0,
-      );
-
-      // Okno nowej karty (S2CardDialog)
-      await page
-        .getByRole("button", { name: "Dodaj kartę", exact: true })
-        .click();
-      await expect(
-        page.getByRole("dialog", { name: "Nowa karta" }),
-      ).toBeVisible();
-      await zrzut(page, "strony-okno-karty", projekt);
-      await page.keyboard.press("Escape");
-      await expect(
-        page.getByRole("dialog", { name: "Nowa karta" }),
-      ).toHaveCount(0);
     }
 
     // Edytor z tabelą (EmptyPage / MEditor). Na webie „Nowa strona” prowadzi do wyboru szablonu,
@@ -1136,7 +1111,7 @@ test.describe("ekrany z sesją", () => {
       throw new Error(`Nie udało się zasiać wierszy: ${error.message}`);
     await page.reload();
     if (projekt === "mobile") {
-      // CMSubs: trzy wiersze listy (jeden anulowany), sumy i pasek „Najbliżej”
+      // CMSubs: trzy wiersze listy (jeden anulowany), 4 karty w siatce 2×2
       await expect(page.getByText("3 z 3 subskrypcji").filter({ visible: true })).toBeVisible();
       await zrzut(page, "strony-subscriptions", projekt);
       // CMRowEdit: arkusz wiersza Netflix (kwota z cyklem, kalendarz odnowienia, kategoria, „Aktywna”)
@@ -1146,7 +1121,7 @@ test.describe("ekrany z sesją", () => {
       return;
     }
     await expect(page.locator("tbody tr:has(input)")).toHaveCount(3);
-    await expect(page.getByTestId("karta")).toHaveCount(3);
+    await expect(page.getByTestId("karta").filter({ visible: true })).toHaveCount(4);
     await zrzut(page, "strony-subscriptions", projekt);
 
     // Okno „Nowe pole” z wybraną Kwotą cykliczną (S2AddField)

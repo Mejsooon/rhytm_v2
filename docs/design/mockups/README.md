@@ -12,6 +12,9 @@ arkuszem `coss/coss.css`. Stare pliki bez prefiksu `C` (web i `M*`) to **archiwu
 z warstwami i panelem dnia, nowy Sport z „Dodaj aktywność”, Plan Free/Pro, kosz, import CSV), „Mobile Design”
 (`CM*`) i „Trener — propozycje” (`Tr*`, jeszcze nie do wdrożenia). Lista różnic: dziennik `docs/superpowers/dziennik/2026-11-26.md`.
 
+**2026-11-29: odświeżona strona „Web Design”** (7 plików; lista różnic w dzienniku 29.11). `S2CardDialog` i `S2CardMenu`
+nie ma już na tej stronie kanwy — to archiwum.
+
 Ekrany C* są kopiowane z kanwy etapami: każdy etap przejścia na COSS (spec
 `docs/superpowers/specs/2026-11-20-coss-ui-design.md`) dokłada makiety, których potrzebuje.
 
