@@ -145,7 +145,7 @@ html body section.card,html body .card{flex-shrink:0}
 </div>
 
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}, "tab": {"editor": "enum", "options": ["ov", "cal"], "default": "ov"}, "add": {"editor": "boolean", "default": false}}'>
+<script type="text/x-dc" data-dc-script data-props='{"pole": {"editor": "boolean", "default": false}, "$preview": {"width": 390, "height": 844}, "tab": {"editor": "enum", "options": ["ov", "cal"], "default": "ov"}, "add": {"editor": "boolean", "default": false}}'>
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = { tab: props && props.tab === 'cal' ? 'cal' : 'ov', f: 'all', per: 'month', tip: null, sel: null, day: 17, gone: {}, toast: null, add: !!(props && props.add) }; }
   renderVals() {
@@ -158,23 +158,26 @@ class Component extends DCLogic {
     const BASE = [
       [1, 'run', 'Spokojny', 8.0, '6:02', '48:16', '5/10', 0, '', '', '09:00', 0, ''],
       [3, 'run', 'Rozruch', 6.0, '5:55', '35:30', '4/10', 0, '', '', '17:00', 0, ''],
-      [4, 'gym', 'Pull', 0, '', '1:24:00', '7/10', 0, '5 640 kg', '15 serii', '16:00', 0, ''],
-      [5, 'oth', 'Pole dance', 0, '', '1:00:00', '6/10', 0, '≈ 360 kcal', '', '19:00', 0, 'Nowa figura: ayesha z pomocą.'],
-      [6, 'gym', 'Pull', 0, '', '1:28:00', '7/10', 0, '5 980 kg', '15 serii', '16:00', 0, ''],
+      [4, 'gym', 'Nogi', 0, '', '1:05:00', '7/10', 0, '5 740 kg', '9 serii', '16:00', 0, ''],
+      [5, 'gym', 'Push', 0, '', '1:02:00', '7/10', 0, '4 040 kg', '13 serii', '16:00', 1, ''],
+      [5, 'oth', 'Pole dance', 0, '', '1:00:00', '6/10', 0, '≈ 360 kcal', '', '20:00', 0, 'Nowa figura: ayesha z pomocą.'],
+      [6, 'gym', 'Pull', 0, '', '1:28:00', '7/10', 0, '5 158 kg', '12 serii', '16:00', 1, ''],
       [8, 'run', 'Spokojny', 10.0, '5:58', '59:40', '5/10', 0, '', '', '10:00', 0, ''],
       [10, 'run', 'Interwały 6 × 400 m', 6.4, '5:18', '33:55', '9/10', 0, '', '', '17:00', 0, '6 × 400 m, przerwa 90 s.'],
-      [12, 'gym', 'Push', 0, '', '1:31:00', '8/10', 0, '6 420 kg', '16 serii', '16:00', 1, 'Nowy rekord w wyciskaniu: 72,5 × 5.'],
+      [12, 'gym', 'Push', 0, '', '1:02:00', '8/10', 0, '4 322,5 kg', '13 serii', '16:00', 1, 'Nowy rekord w wyciskaniu: 72,5 × 5.'],
       [13, 'oth', 'Tenis', 0, '', '1:15:00', '6/10', 0, '≈ 655 kcal', '', '18:00', 0, 'Z Kubą, 6:4 4:6. Serwis do poprawy.'],
       [15, 'run', 'Długi bieg', 12.0, '5:51', '1:10:12', '7/10', 0, '', '', '09:00', 1, 'Ostatnie 2 km mocniej, nogi dobrze.'],
       [17, 'run', 'Bieg 10 km', 10, '', '', '', 1, '', '', '16:00', 0, ''],
-      [19, 'gym', 'Push', 0, '', '', '', 1, '', '13 serii', '15:00', 0, ''],
-      [20, 'oth', 'Rower', 25, '', '', '', 1, '', '', '14:00', 0, ''],
+      [19, 'gym', 'Push', 0, '', '', '', 1, '', '13 serii', '16:00', 0, ''],
+      [20, 'oth', 'Rower', 25, '', '', '', 1, '', '', '16:00', 0, ''],
       [21, 'run', 'Długi bieg', 14, '', '', '', 1, '', '', '10:00', 0, '']
     ];
     const gone = S.gone || {};
     const ALL = BASE.filter((x) => !gone[x[0]]);
-    const f = S.f || 'all';
-    const L = ALL.filter((x) => f === 'all' || x[1] === f);
+    // wariant „Twój sport = tylko Pole dance”: domyślny filtr i lista tylko z tą aktywnością
+    const pole = this.props.pole === true || this.props.pole === 'true';
+    const f = S.f || (pole ? 'oth' : 'all');
+    const L = ALL.filter((x) => f === 'all' || (x[1] === f && (!pole || f !== 'oth' || x[2] === 'Pole dance')));
     const DOW = ['nd', 'pn', 'wt', 'śr', 'czw', 'pt', 'sob'];
     const dIdx = (d) => new Date(Date.UTC(2026, 10, d)).getUTCDay();
     const p2 = (n) => String(n).padStart(2, '0');
@@ -186,8 +189,8 @@ class Component extends DCLogic {
     const per = S.per || 'month';
     const PD = {
       week: { title: '16–22 lis', l: ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'], run: [0, 0, 0, 0, 0, 0, 0], gym: [0, 0, 0, 0, 0, 0, 0], oth: [0, 0, 0, 0, 0, 0, 0], ghostRun: { i: 1, v: 10 }, prev: '9–15 lis: 18,4 km' },
-      month: { title: 'Listopad 2026', l: ['t44', 't45', 't46', 't47', 't48'], run: [8, 16, 18.4, 0, 0], gym: [0, 2, 1, 0, 0], oth: [0, 1, 1, 0, 0], ghostRun: { i: 3, v: 24 }, prev: '+18% vs październik' },
-      year: { title: '2026', l: ['s', 'l', 'm', 'k', 'm', 'c', 'l', 's', 'w', 'p', 'l', 'g'], run: [62, 58, 71, 80, 92, 85, 76, 88, 95, 104, 42.4, 0], gym: [6, 7, 8, 8, 9, 6, 5, 7, 8, 8, 3, 0], oth: [0, 0, 1, 2, 3, 4, 5, 4, 3, 3, 2, 0], ghostRun: null, prev: '+21% vs 2025' }
+      month: { title: 'Listopad 2026', l: ['t44', 't45', 't46', 't47', 't48'], run: [8, 16, 18.4, 0, 0], gym: [0, 3, 1, 0, 0], oth: pole ? [0, 1, 0, 0, 0] : [0, 1, 1, 0, 0], ghostRun: { i: 3, v: 24 }, prev: '+18% vs październik' },
+      year: { title: '2026', l: ['s', 'l', 'm', 'k', 'm', 'c', 'l', 's', 'w', 'p', 'l', 'g'], run: [62, 58, 71, 80, 92, 85, 76, 88, 37.4, 35.9, 42.4, 0], gym: [8, 7, 8, 7, 8, 7, 6, 8, 6, 8, 4, 0], oth: [0, 0, 1, 2, 3, 4, 4, 4, 2, 3, 2, 0], ghostRun: null, prev: '+3% vs 2025' }
     }[per];
     const metric = f === 'gym' ? 'gym' : f === 'oth' ? 'oth' : 'run';
     const vals = PD[metric];
@@ -204,9 +207,9 @@ class Component extends DCLogic {
     });
     const tipTxt = tipI !== null && tipI !== undefined && tipI < vals.length ? PD.l[tipI] + ': ' + (metric === 'run' ? km1(vals[tipI]) + ' km' : pl(vals[tipI], 'trening', 'treningi', 'treningów')) : '';
     const doneN = L.filter((x) => !x[7]);
-    const stats = per === 'week' ? (metric === 'run' ? [{ k: 'Biegi', v: '0 z 2' }, { k: 'Śr. tempo', v: '—' }, { k: 'Czas', v: '0 min' }, { k: 'Siłownia', v: '0 z 1' }] : metric === 'gym' ? [{ k: 'Serie', v: '0 z 13' }, { k: 'Objętość', v: '0 kg' }, { k: 'Rekordy', v: '—' }, { k: 'W planie', v: 'czw · Push' }] : [{ k: 'Aktywności', v: '0' }, { k: 'Czas', v: '0 min' }, { k: 'W planie', v: 'pt · Rower' }, { k: 'Śr. trudność', v: '—' }]) : metric === 'run' ? [{ k: 'Biegi', v: String(doneN.filter((x) => x[1] === 'run').length) }, { k: 'Śr. tempo', v: '5:49 /km' }, { k: 'Czas', v: '4 h 08 min' }, { k: 'Siłownia', v: pl(ALL.filter((x) => x[1] === 'gym' && !x[7]).length, 'trening', 'treningi', 'treningów') }]
-      : metric === 'gym' ? [{ k: 'Serie', v: '46' }, { k: 'Objętość', v: '18 040 kg' }, { k: 'Rekordy', v: '1' }, { k: 'Śr. trudność', v: '7,3/10' }]
-      : [{ k: 'Aktywności', v: String(doneN.length) }, { k: 'Czas', v: '2 h 15 min' }, { k: 'Najczęściej', v: 'Tenis' }, { k: 'Śr. trudność', v: '6/10' }];
+    const stats = per === 'week' ? (metric === 'run' ? [{ k: 'Biegi', v: '0 z 2' }, { k: 'Śr. tempo', v: '—' }, { k: 'Czas', v: '0 min' }, { k: 'Siłownia', v: '0 z 1' }] : metric === 'gym' ? [{ k: 'Serie', v: '0 z 13' }, { k: 'Objętość', v: '0 kg' }, { k: 'Rekordy', v: '—' }, { k: 'W planie', v: 'czw · Push' }] : [{ k: 'Aktywności', v: '0' }, { k: 'Czas', v: '0 min' }, { k: 'W planie', v: 'pt · Rower' }, { k: 'Śr. trudność', v: '—' }]) : metric === 'run' ? [{ k: 'Biegi', v: per === 'year' ? '98' : String(doneN.filter((x) => x[1] === 'run').length) }, { k: 'Śr. tempo', v: per === 'year' ? '5:52 /km' : '5:50 /km' }, { k: 'Czas', v: per === 'year' ? '71 h' : '4 h 08 min' }, { k: 'Siłownia', v: per === 'year' ? '77 treningów' : pl(ALL.filter((x) => x[1] === 'gym' && !x[7]).length, 'trening', 'treningi', 'treningów') }]
+      : metric === 'gym' ? (per === 'year' ? [{ k: 'Serie', v: '788' }, { k: 'Objętość', v: '327 981,5 kg' }, { k: 'Rekordy', v: '—' }, { k: 'Śr. trudność', v: '7,0/10' }] : [{ k: 'Serie', v: '47' }, { k: 'Objętość', v: '19 260,5 kg' }, { k: 'Rekordy', v: '3' }, { k: 'Śr. trudność', v: '7,3/10' }])
+      : [{ k: 'Aktywności', v: String(doneN.length) }, { k: 'Czas', v: pole ? '1 h' : per === 'year' ? '37 h 00 min' : '2 h 15 min' }, { k: 'Najczęściej', v: pole ? 'Pole dance' : per === 'year' ? 'Rower' : 'Tenis' }, { k: 'Śr. trudność', v: '6/10' }];
     const perV = { title: PD.title, big: metric === 'run' ? km1(sum) : String(sum), unit: metric === 'run' ? 'km' : metric === 'gym' ? 'treningi siłowe' : 'inne aktywności',
       delta: per === 'week' ? (metric === 'run' ? 'plan 24 km' : 'w toku') : PD.prev, dC: per === 'week' ? 'bdg sec' : 'bdg ok', stats, bars,
       lblS: 'display:grid;gap:6px;font-size:11px;color:#686868;margin-top:-6px;grid-template-columns:repeat(' + vals.length + ',minmax(0,1fr))' };
@@ -245,9 +248,9 @@ class Component extends DCLogic {
     const PRS = [
       { t: '10 km', v: '58:04', d: '15.11.2026', c: RUN, k: 'run', n: 1, href: 'CMRunNew.dc.html' },
       { t: 'Najdłuższy bieg', v: '16,0 km', d: '27.09.2026', c: RUN, k: 'run', href: 'CMRunNew.dc.html' },
-      { t: 'Wyciskanie · 1RM', v: '82,5 kg', d: '12.11.2026', c: GYM, k: 'gym', n: 1, href: 'CMExerciseDetail.dc.html' },
-      { t: 'Martwy ciąg · 1RM', v: '131 kg', d: '06.11.2026', c: GYM, k: 'gym', href: 'CMExerciseDetail.dc.html' },
-      { t: 'Rower · najdłuższa trasa', v: '42,0 km', d: '04.10.2026', c: SPC['Rower'], k: 'oth', href: 'CMActivityNew.dc.html' }
+      { t: 'Wyciskanie · 1RM', v: '84,5 kg', d: '12.11.2026', c: GYM, k: 'gym', n: 1, href: 'CMExerciseDetail.dc.html' },
+      { t: 'Martwy ciąg · 1RM', v: '128,5 kg', d: '06.11.2026', c: GYM, k: 'gym', href: 'CMExerciseDetail.dc.html' },
+      { t: 'Rower · najdłuższa trasa', v: '42,0 km', d: '03.10.2026', c: SPC['Rower'], k: 'oth', href: 'CMActivityNew.dc.html' }
     ];
     const prs = PRS.filter((r) => f === 'all' || r.k === f).map((r) => ({ t: r.t, v: r.v, d: r.d, isNew: !!r.n, href: r.href, dot: 'width:8px;height:8px;border-radius:50%;flex:none;background:' + r.c }));
     // kalendarz
@@ -263,7 +266,7 @@ class Component extends DCLogic {
     }
     const dayItems = L.filter((x) => x[0] === day);
     const toast = S.toast;
-    const FL = [['all', 'Wszystko', null], ['run', 'Bieg', RUN], ['gym', 'Siłownia', GYM], ['oth', 'Inne', '#7c3aed']];
+    const FL = pole ? [['oth', 'Pole dance', '#db2777'], ['all', 'Wszystko', null]] : [['all', 'Wszystko', null], ['run', 'Bieg', RUN], ['gym', 'Siłownia', GYM], ['oth', 'Inne', '#7c3aed']];
     return {
       headLbl: (S.tab || 'ov') === 'cal' ? 'Kalendarz treningów' : 'Listopad · ' + km1(ALL.filter((x) => x[1] === 'run' && !x[7]).reduce((a, x) => a + x[3], 0)) + ' km biegu',
       tabs: [['ov', 'Przegląd'], ['cal', 'Kalendarz']].map((x) => ({ t: x[1], p: (S.tab || 'ov') === x[0] ? 'true' : 'false', pick: () => this.setState({ tab: x[0] }) })),

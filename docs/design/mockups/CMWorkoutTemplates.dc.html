@@ -89,7 +89,7 @@ class Component extends DCLogic {
   renderVals() {
     const S = this.state || {};
     const DN = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'], days = S.days || [0, 3];
-    const T = [['Push', ['Wyciskanie na ławce', 'Wyciskanie żołnierskie', 'Pompki na poręczach', 'Wznosy bokiem', 'Francuskie wyciskanie'], 'pn, czw · 17:00'], ['Pull', ['Martwy ciąg', 'Podciąganie', 'Wiosłowanie sztangą', 'Face pull', 'Uginanie hantli'], 'wt · 17:00'], ['Nogi', ['Przysiad', 'Wykroki', 'Hip thrust', 'Plank'], 'bez stałego dnia']];
+    const T = [['Push', ['Wyciskanie na ławce', 'Wyciskanie hantli skos', 'Pompki na poręczach', 'Wznosy bokiem'], 'czw · 16:00'], ['Pull', ['Martwy ciąg', 'Podciąganie', 'Wiosłowanie sztangą', 'Face pull'], 'pt · 16:00'], ['Nogi', ['Przysiad ze sztangą', 'Prasa nożna', 'Wykroki z hantlami'], 'bez stałego dnia']];
     const n = (x) => x + (x === 1 ? ' ćwiczenie' : x < 5 ? ' ćwiczenia' : ' ćwiczeń');
     return {
       tpls: T.map((t) => ({ name: t[0], count: n(t[1].length), ex: t[1].join(' · '), when: t[2], go: () => { try { sessionStorage.setItem('rh-gym', t[0]); } catch (e) {} } })),

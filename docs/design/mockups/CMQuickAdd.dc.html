@@ -55,7 +55,7 @@ html body .m-fab{position:absolute;right:16px;bottom:84px;width:56px;height:56px
 </helmet>
 <div class="m-screen" style="background:#fafafa">
   <div class="m-status"><span>9:41</span><span></span></div>
-  <header class="m-head" style="background:transparent;border-bottom:0"><div style="flex:1"><div class="hint num">Niedziela · 15 listopada</div><h1 class="m-title">Dziś</h1></div></header>
+  <header class="m-head" style="background:transparent;border-bottom:0"><div style="flex:1"><div class="hint num">Wtorek · 17 listopada</div><h1 class="m-title">Dziś</h1></div></header>
   <div style="padding:12px 16px;display:flex;flex-direction:column;gap:16px;opacity:.5"><div class="card" style="height:150px"></div><div class="card" style="height:220px"></div></div>
   <a href="CMToday.dc.html" aria-label="Zamknij" class="backdrop"></a>
   <div role="dialog" aria-label="Szybko dodaj" class="dlg m-sheet" style="border-bottom:0">
@@ -69,9 +69,9 @@ html body .m-fab{position:absolute;right:16px;bottom:84px;width:56px;height:56px
           <div style="display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px"><sc-for list="{{opts}}" as="o" hint-placeholder-count="4"><button type="button" class="chip" style="flex:none;white-space:nowrap" aria-pressed="{{o.p}}" onClick="{{o.pick}}"><span style="{{o.dot}}"></span>{{o.t}}</button></sc-for></div>
         </div></sc-if>
         <sc-if value="{{isSleep}}" hint-placeholder-val="{{false}}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <label class="fld" style="font-weight:400"><span class="lbl">Zasnąłem</span><input class="inp num" type="text" value="23:40"></label>
-          <label class="fld" style="font-weight:400"><span class="lbl">Wstałem</span><input class="inp num" type="text" value="07:10"></label>
-        </div><span class="hint num">Długość: 7 h 30 min · noc 14/15.11</span></sc-if>
+          <label class="fld" style="font-weight:400"><span class="lbl">Zasnąłem</span><input class="inp num" type="text" value="23:48"></label>
+          <label class="fld" style="font-weight:400"><span class="lbl">Wstałem</span><input class="inp num" type="text" value="07:00"></label>
+        </div><span class="hint num">Długość: 7 h 12 min · noc 16/17.11</span></sc-if>
         <sc-if value="{{hasWhen}}" hint-placeholder-val="{{true}}"><div style="display:flex;flex-direction:column;gap:8px"><span class="lbl">Kiedy</span>
           <div style="display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px"><sc-for list="{{whens}}" as="w" hint-placeholder-count="4"><button type="button" class="chip" style="flex:none;white-space:nowrap" aria-pressed="{{w.p}}" onClick="{{w.pick}}">{{w.t}}</button></sc-for></div>
         </div></sc-if>

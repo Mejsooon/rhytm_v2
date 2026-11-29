@@ -73,9 +73,9 @@ class Component extends DCLogic {
   componentDidMount() { try { sessionStorage.setItem('rh-from', 'S2SettingsCalendar.dc.html'); sessionStorage.removeItem('rh-from-sub'); } catch (e) {} }
   renderVals() {
     const S = this.state || {};
-    const BASE = [['Studia', '#0070f3', 14], ['Projekty', '#15803d', 9], ['Praca', '#7c3aed', 6], ['Sport', '#c2410c', 8], ['Dom', '#a16207', 3]];
+    const BASE = [['Studia', '#0070f3', 7], ['Projekty', '#15803d', 3], ['Praca', '#7c3aed', 2], ['Sport', '#c2410c', 0], ['Dom', '#a16207', 2]];
     const cats = S.cats || BASE;
-    const PAL = [['Niebieski', '#0070f3'], ['Zielony', '#15803d'], ['Fioletowy', '#7c3aed'], ['Pomarańczowy', '#c2410c'], ['Złoty', '#a16207'], ['Różowy', '#db2777']];
+    const PAL = [['Niebieski', '#0070f3'], ['Zielony', '#15803d'], ['Fioletowy', '#7c3aed'], ['Pomarańczowy', '#c2410c'], ['Czerwony', '#b91c1c'], ['Morski', '#0e7490'], ['Musztardowy', '#a16207'], ['Grafitowy', '#525252']];
     const h = (n) => String(n).padStart(2, '0') + ':00';
     const from = S.from == null ? 7 : S.from, to = S.to == null ? 23 : S.to;
     const OPEN = S.dd || null;

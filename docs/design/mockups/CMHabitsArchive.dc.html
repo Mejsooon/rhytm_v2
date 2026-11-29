@@ -71,7 +71,7 @@ body{margin:0;background:#ffffff}
 class Component extends DCLogic {
   renderVals() {
     const st = this.state || {};
-    const H = [['med', 'Medytacja 10 min', 'zarchiwizowany 02.11 · najdłuższa seria 21 dni'], ['ang', 'Angielski 15 min', 'zarchiwizowany 18.10 · najdłuższa seria 9 dni'], ['zim', 'Zimny prysznic', 'zarchiwizowany 01.09 · najdłuższa seria 14 dni']];
+    const H = [['med', 'Medytacja 10 min', 'zarchiwizowany 02.11 · najdłuższa seria 19 dni'], ['ang', 'Angielski 15 min', 'zarchiwizowany 18.10 · najdłuższa seria 4 dni'], ['zim', 'Zimny prysznic', 'zarchiwizowany 01.09 · najdłuższa seria 10 dni']];
     const gone = st.gone || {};
     const left = H.filter((h) => !gone[h[0]]);
     const ask = H.find((h) => h[0] === st.ask);

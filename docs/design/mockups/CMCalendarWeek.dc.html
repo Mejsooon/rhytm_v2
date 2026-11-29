@@ -55,7 +55,7 @@ body{margin:0;background:#ffffff}
 </helmet>
 <div class="m-screen" style="display: flex; flex-direction: column">
 
-  <header class="m-head" style="flex: none; padding-top: 4px; padding-bottom: 4px"><div style="flex: 1; min-width: 0"><div class="lbl">2026 · tydzień 46</div><h1 class="m-title">9–15 listopada</h1></div><a href="CMSearch.dc.html" class="btng ic" aria-label="Szukaj"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></a><a href="CMNewEntry.dc.html" class="btng ic" aria-label="Nowy wpis"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a></header>
+  <header class="m-head" style="flex: none; padding-top: 4px; padding-bottom: 4px"><div style="flex: 1; min-width: 0"><div class="lbl">2026 · tydzień 47</div><h1 class="m-title">16–22 listopada</h1></div><a href="CMSearch.dc.html" class="btng ic" aria-label="Szukaj"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></a><a href="CMNewEntry.dc.html" class="btng ic" aria-label="Nowy wpis"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a></header>
   <nav class="seg" aria-label="Widok kalendarza" style="display: flex; flex: none; margin: 12px 16px 8px"><a href="CMCalendarDay.dc.html" style="flex: 1">Dzień</a><a href="CMCalendarWeek.dc.html" aria-current="page" style="flex: 1">Tydzień</a><a href="CMCalendarMonth.dc.html" style="flex: 1">Miesiąc</a></nav>
   <div style="flex: 1; overflow-y: auto; padding: 8px 16px 100px; display: flex; flex-direction: column; gap: 18px">
     <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
@@ -74,24 +74,25 @@ body{margin:0;background:#ffffff}
 <script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
 class Component extends DCLogic {
   renderVals() {
-    const CAT = { own: '#15803d', uni: '#3b82f6', sport: '#f59e0b', work: '#8b5cf6', life: '#eab308' };
+    const CAT = { own: '#15803d', uni: '#0070f3', sport: '#c2410c', work: '#7c3aed', life: '#a16207' };
+    // tydzień 16–22.11 z konta testowego (te same bloki i treningi co S2Calendar)
     const DAYS = {
-      9: [[7, 0.5, 'Poranna rutyna', 'life'], [10, 2, 'Systemy operacyjne — wykład', 'uni'], [14, 1.5, 'Strona Fanaberia', 'work'], [18, 1, 'Siłownia — Push', 'sport']],
-      10: [[8, 1.5, 'Bazy danych — lab', 'uni'], [12, 2, 'rhytm — kod', 'own'], [17, 1, 'Bieg 6 km', 'sport']],
-      11: [[9, 3, 'Strona Fanaberia', 'work'], [15, 1.5, 'C# — ćwiczenia', 'uni'], [19, 1, 'Angielski', 'life']],
-      12: [[7, 0.5, 'Poranna rutyna', 'life'], [10, 2, 'rhytm — kod', 'own'], [18, 1.5, 'Siłownia — Pull', 'sport']],
-      13: [[10, 1.5, 'Wstęp do cyberbezpieczeństwa', 'uni'], [13, 2, 'NetScope — research', 'own'], [17, 1, 'Bieg interwały', 'sport']],
-      14: [[9, 1, 'Zakupy', 'life'], [11, 3, 'Strona Fanaberia — klient', 'work'], [16, 2, 'Długi bieg 14 km', 'sport']],
-      15: [[8, 0.5, 'Poranna rutyna', 'life'], [10.5, 2, 'rhytm — kod', 'own'], [16, 1, 'Bieg 10 km', 'sport'], [19, 1, 'Bazy danych — projekt', 'uni']]
+      16: [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']],
+      17: [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni'], [16, 1, 'Bieg 10 km', 'sport']],
+      18: [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']],
+      19: [[8, 1.5, 'Bazy danych', 'uni'], [16, 1, 'Push', 'sport'], [19, 1, 'Sprzątanie', 'life']],
+      20: [[10, 2, 'NetScope — research', 'own'], [12, 0.75, 'Fryzjer', 'life'], [14, 1, 'Strona klienta', 'work'], [16, 1.5, 'Rower', 'sport']],
+      21: [[10, 1.5, 'Długi bieg', 'sport']],
+      22: [[18, 1, 'Plan tygodnia', 'own']]
     };
     const WD = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'];
-    const REN = { 12: [['Spotify', '23,99 zł']], 14: [['Netflix', '43,00 zł']] };
-    const fmt = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + (h % 1 ? '30' : '00');
+    const REN = { 18: [['Netflix', '43,00 zł']] };
+    const fmt = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
     return {
-      days: [9, 10, 11, 12, 13, 14, 15].map((n, i) => ({
+      days: [16, 17, 18, 19, 20, 21, 22].map((n, i) => ({
         n, wd: WD[i],
         badgeS: 'width:44px;height:52px;flex:none;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;' + 'background:var(--accent);color:var(--foreground)',
-        numS: n === 15 ? 'display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:28px;height:28px;padding:0;border-radius:50%;background:#dc2626;color:#ffffff;font-size:16px;font-weight:600;line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums' : 'font-size:18px;font-weight:500',
+        numS: n === 17 ? 'display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:28px;height:28px;padding:0;border-radius:50%;background:#dc2626;color:#ffffff;font-size:16px;font-weight:600;line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums' : 'font-size:18px;font-weight:500',
         // odnowienia subskrypcji pierwsze na liście dnia, z przerywaną ramką (T13)
         items: (REN[n] || []).map((r) => ({ t: '↻ ' + r[0], time: r[1], href: 'CMRenewalSheet.dc.html',
           s: 'display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border-radius:10px;box-sizing:border-box;color:inherit;text-decoration:none;background:#fff;border:1px dashed rgba(0,0,0,.24)' })).concat(DAYS[n].map((b) => ({ t: b[2], time: fmt(b[0]), href: 'CMBlockDetail.dc.html',

@@ -91,7 +91,7 @@ class Component extends DCLogic {
     const K = S.k || { block: true, renew: true, hab: true };
     const quiet = S.quiet ?? true;
     const D = S.d || { a: true, b: true };
-    const H = S.h || { a: '20:30', b: '21:00', c: null, d: '22:30' };
+    const H = S.h || { a: '21:30', b: '20:30', c: '20:00', d: '22:45' };
     const KINDS = [['block', 'Start bloku w kalendarzu', '5 minut przed rozpoczęciem bloku'], ['renew', 'Odnowienia subskrypcji', 'Dzień przed odnowieniem, o 9:00'], ['hab', 'Przypomnienia o nawykach', 'O godzinie ustawionej przy nawyku']];
     const DEV = [['a', 'Safari · iPhone', 'to urządzenie · włączone 24.11.2026'], ['b', 'Chrome · Parrot OS', 'włączone 12.11.2026']];
     const HAB = [['a', 'Czytanie 20 min'], ['b', 'Rozciąganie'], ['c', 'Woda 2 l'], ['d', 'Bez telefonu po 23:00']];

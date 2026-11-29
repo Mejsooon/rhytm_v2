@@ -59,7 +59,7 @@ html body .quality-opt[aria-pressed="true"]{border-color:rgba(21,128,61,.4);back
 
   <header class="m-head" style="flex: none; padding: 0 8px"><a href="CMHabits.dc.html" class="btng" style="color: var(--muted-foreground)">Anuluj</a><h1 class="m-title" style="flex: 1; text-align: center; font-size: 16px">Wpis snu</h1><a href="CMHabits.dc.html" class="btnp">Zapisz</a></header>
   <div style="flex: 1; overflow-y: auto; padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 20px">
-    <div style="text-align: center"><div class="lbl">Noc 14 → 15 listopada</div><div class="num" style="font-size: 48px; font-weight: 600; letter-spacing: -.02em; margin-top: 6px">{{dur}}</div><div class="hint" style="font-size: 13px">{{verdict}}</div></div>
+    <div style="text-align: center"><div class="lbl">Noc 16 → 17 listopada</div><div class="num" style="font-size: 48px; font-weight: 600; letter-spacing: -.02em; margin-top: 6px">{{dur}}</div><div class="hint" style="font-size: 13px">{{verdict}}</div></div>
     <div class="card">
       <div class="m-row"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#686868" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg><span style="flex: 1">Zasnąłem</span><span class="m-step"><button type="button" aria-label="Wcześniej" onClick="{{aM}}">−</button><span>{{a}}</span><button type="button" aria-label="Później" onClick="{{aP}}">+</button></span></div>
       <div class="m-row"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#686868" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2"></path></svg><span style="flex: 1">Wstałem</span><span class="m-step"><button type="button" aria-label="Wcześniej" onClick="{{bM}}">−</button><span>{{b}}</span><button type="button" aria-label="Później" onClick="{{bP}}">+</button></span></div>
@@ -74,10 +74,10 @@ html body .quality-opt[aria-pressed="true"]{border-color:rgba(21,128,61,.4);back
 class Component extends DCLogic {
   renderVals() {
     const S = this.state || {};
-    const a = S.a ?? (23 * 60 + 45), b = S.b ?? (7 * 60);
+    const a = S.a ?? (23 * 60 + 48), b = S.b ?? (7 * 60);
     const hm = (m) => { const x = ((m % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
     const d = ((b - a) % 1440 + 1440) % 1440;
-    const q = S.q || 4, tags = S.tags || ['Trening'];
+    const q = S.q || 4, tags = S.tags || ['Ekran w łóżku'];
     const Q = ['Źle', 'Słabo', 'OK', 'Dobrze', 'Super'];
     return {
       a: hm(a), b: hm(b), dur: Math.floor(d / 60) + ':' + String(d % 60).padStart(2, '0'),

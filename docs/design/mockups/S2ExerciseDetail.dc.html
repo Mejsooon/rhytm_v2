@@ -98,8 +98,8 @@ body{margin:0;background:#ffffff}
           <section class="card">
             <div class="card-h" style="flex-direction: row; align-items: center; justify-content: space-between; padding-bottom: 12px"><h2 class="card-t">Następny trening</h2><span class="bdg sec">zaplanowany</span></div>
             <div style="padding: 0 24px 20px; display: flex; flex-direction: column; gap: 14px">
-              <div><div style="font-weight: 500">Push</div><div class="hint num" style="margin-top: 2px">czwartek, 19 listopada · 15:00</div></div>
-              <div style="border: 1px solid rgba(0,0,0,.08); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px"><div style="min-width: 0"><div class="hint" style="font-size: 12px">Cel na ostatnią serię</div><div class="num" style="font-weight: 600; margin-top: 2px">72,5 × 6</div></div><span class="hint num" style="text-align: right">ostatnio 72,5 × 5<br>+1 powtórzenie</span></div>
+              <div><div style="font-weight: 500">Push</div><div class="hint num" style="margin-top: 2px">czwartek, 19 listopada · 16:00</div></div>
+              <div style="border: 1px solid rgba(0,0,0,.08); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px"><div style="min-width: 0"><div class="hint" style="font-size: 12px">Cel na ostatnią serię</div><div class="num" style="font-weight: 600; margin-top: 2px">72,5 × 5</div></div><span class="hint num" style="text-align: right">ostatnio 72,5 × 4<br>+1 powtórzenie</span></div>
               <a href="S2GymLog.dc.html" class="btnp" style="justify-content: center" onClick="{{goPush}}">Rozpocznij trening</a>
             </div>
           </section>
@@ -123,18 +123,19 @@ class Component extends DCLogic {
     const m = S.m || 'rm';
     const r = S.r || '8';
     // [data krótka, dzień tyg., serie [kg, powt.], szac. 1RM]
+    // serie robocze z konta testowego (rozgrzewka W nie liczy się do 1RM ani objętości); 1RM = Epley, jak w aplikacji
     const RAW = [
-      ['03.09', 'czw', [[55, 12], [60, 7], [60, 6]], 71.0],
-      ['10.09', 'czw', [[55, 10], [60, 8], [60, 7]], 72.0],
-      ['17.09', 'czw', [[55, 10], [60, 8], [62.5, 6]], 72.5],
-      ['24.09', 'czw', [[55, 10], [62.5, 7], [62.5, 6]], 73.5],
-      ['01.10', 'czw', [[57.5, 10], [62.5, 8], [65, 5], [65, 5]], 74.5],
-      ['08.10', 'czw', [[57.5, 10], [65, 6], [65, 6], [65, 5]], 76.0],
-      ['15.10', 'czw', [[57.5, 10], [65, 6], [67.5, 5], [67.5, 5]], 77.5],
-      ['22.10', 'czw', [[60, 10], [67.5, 6], [67.5, 6], [67.5, 5]], 79.0],
-      ['29.10', 'czw', [[60, 10], [67.5, 6], [70, 5], [75, 2]], 80.5],
-      ['05.11', 'czw', [[60, 10], [70, 6], [70, 5], [70, 5]], 82.0],
-      ['12.11', 'czw', [[60, 10], [70, 6], [72.5, 5], [72.5, 4]], 82.5]
+      ['03.09', 'czw', [[60, 7], [60, 6]], 74.0],
+      ['10.09', 'czw', [[60, 8], [60, 7]], 76.0],
+      ['17.09', 'czw', [[60, 8], [62.5, 6]], 76.0],
+      ['24.09', 'czw', [[62.5, 7], [62.5, 6]], 77.0],
+      ['01.10', 'czw', [[62.5, 8], [65, 5], [65, 5]], 79.0],
+      ['08.10', 'czw', [[65, 6], [65, 6], [65, 5]], 78.0],
+      ['15.10', 'czw', [[65, 6], [67.5, 5], [67.5, 5]], 79.0],
+      ['22.10', 'czw', [[67.5, 6], [67.5, 6], [67.5, 5]], 81.0],
+      ['29.10', 'czw', [[67.5, 6], [70, 5], [75, 2]], 81.5],
+      ['05.11', 'czw', [[70, 6], [70, 5], [70, 5]], 84.0],
+      ['12.11', 'czw', [[70, 6], [72.5, 5], [72.5, 4]], 84.5]
     ];
     const wf = (w) => (w % 1 ? w.toFixed(1).replace('.', ',') : String(w));
     const sp = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');

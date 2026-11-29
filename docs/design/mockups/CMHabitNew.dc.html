@@ -64,7 +64,7 @@ body{margin:0;background:#ffffff}
     <div class="card">
       <div class="m-row"><span style="flex: 1">Przypomnienie</span><button type="button" class="sw m-hit" role="switch" aria-checked="{{rem}}" aria-label="Przypomnienie" onClick="{{toggleRem}}"></button></div>
       <sc-if value="{{remOn}}" hint-placeholder-val="{{true}}"><div class="m-row" style="flex-wrap: wrap; gap: 8px; padding-top: 10px; padding-bottom: 10px"><sc-for list="{{times2}}" as="t" hint-placeholder-count="4"><button type="button" class="chip num m-hit" aria-pressed="{{t.p}}" onClick="{{t.pick}}">{{t.t}}</button></sc-for></div></sc-if>
-      <div class="m-row"><span style="flex: 1">Pokazuj na ekranie Dziś</span><button type="button" class="sw m-hit" role="switch" aria-checked="{{today}}" aria-label="Pokazuj na ekranie Dziś" onClick="{{toggleToday}}"></button></div>
+      <div class="m-row" style="min-height: 56px"><span style="flex: 1; min-width: 0"><span style="display: block">Pokazuj na ekranie Dziś</span><span class="hint" style="{{todayHintS}}">{{todayHint}}</span></span><button type="button" class="sw m-hit" role="switch" aria-checked="{{today}}" aria-label="Pokazuj na ekranie Dziś" onClick="{{toggleToday}}"></button></div>
     </div>
     <p class="hint" style="margin: 0; line-height: 1.5; font-size: 13px">{{summary}}</p>
   </div>
@@ -79,7 +79,7 @@ class Component extends DCLogic {
     const WD = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'];
     const FULL = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
     const times = S.times || 3, at = S.at || '07:30';
-    const rem = S.rem !== false, td = S.td !== false;
+    const rem = S.rem !== false, td = S.td === true;
     const when = freq === 'daily' ? 'codziennie' : freq === 'times' ? times + '× w tygodniu' : (sel.length ? sel.slice().sort().map((i) => WD[i]).join(', ') : 'brak dni');
     return {
       freqs: [['daily', 'Codziennie'], ['days', 'Wybrane dni'], ['times', 'X w tyg.']].map((f) => ({ t: f[1], p: f[0] === freq ? 'true' : 'false', pick: () => this.setState({ freq: f[0] }) })),
@@ -88,7 +88,9 @@ class Component extends DCLogic {
         pick: () => this.setState({ days: on ? sel.filter((x) => x !== i) : sel.concat([i]) }) }; }),
       times, tMinus: () => this.setState({ times: Math.max(1, times - 1) }), tPlus: () => this.setState({ times: Math.min(7, times + 1) }),
       rem: rem ? 'true' : 'false', remOn: rem, toggleRem: () => this.setState({ rem: !rem }),
-      today: td ? 'true' : 'false', toggleToday: () => this.setState({ td: !td }),
+      // na Dziś najwyżej 5 nawyków; konto testowe ma już 5
+      today: td ? 'true' : 'false', toggleToday: () => { if (td) this.setState({ td: false, full: false }); else this.setState({ full: true }); },
+      todayHint: S.full ? 'Na Dziś jest już 5 z 5. Wyłącz któryś w Nawykach.' : 'Najwyżej 5 nawyków · teraz 5 z 5', todayHintS: S.full ? 'color:#c2410c' : '',
       times2: ['07:30', '12:00', '18:00', '21:00'].map((t) => ({ t, p: t === at ? 'true' : 'false', pick: () => this.setState({ at: t }) })),
       summary: 'Nawyk: ' + when + (rem ? ', przypomnienie o ' + at : ', bez przypomnienia') + '.'
     };

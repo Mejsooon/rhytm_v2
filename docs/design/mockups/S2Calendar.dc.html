@@ -364,9 +364,9 @@ class Component extends DCLogic {
     let s = {};
     if (o === 'newblock') s = { dlg: { mode: 'new', date: '2026-11-17', from: '10:00', to: '12:30', t: 'rhytm — kod', c: 'Projekty', note: 'Najpierw migracje, potem UI.', remind: true, rep: 'weekly', wd: { 1: true } } };
     if (o === 'scope') s = { scope: { mode: 'edit', id: 'p3_2026-11-17', ser: 'p3', date: '2026-11-17', t: 'rhytm — kod', recTxt: 'co tydzień we wtorki', change: 'nowa godzina 11:00–13:30', patch: { s: 11, e: 13.5 }, choice: 'one' } };
-    if (o === 'delete') s = { confirmDel: { id: 'p5_2026-11-17', t: 'Bieg 10 km', when: 'wt 17.11 · 16:00–17:00' } };
-    if (o === 'category') s = { catDlg: { name: 'Angielski', color: '#db2777' } };
-    if (o === 'renewal') s = { renew: 'Netflix|2026-11-21' };
+    if (o === 'delete') s = { confirmDel: { id: 'p13_2026-11-20', t: 'Fryzjer', when: 'pt 20.11 · 12:00–12:45' } };
+    if (o === 'category') s = { catDlg: { name: 'Angielski', color: '#0e7490' } };
+    if (o === 'renewal') s = { renew: 'Netflix|2026-11-18' };
     this.state = s;
   }
   renderVals() {
@@ -436,7 +436,8 @@ class Component extends DCLogic {
 
     // Dane
     const CATS = st.cats || [['Studia', '#0070f3'], ['Projekty', '#15803d'], ['Praca', '#7c3aed'], ['Sport', '#c2410c'], ['Dom', '#a16207']];
-    const PALETTE = ['#0070f3', '#15803d', '#7c3aed', '#c2410c', '#a16207', '#db2777', '#0891b2', '#4d7c0f', '#525252'];
+    // 8 kolorów kategorii jak w aplikacji (src/features/categories/colors.ts)
+    const PALETTE = ['#0070f3', '#15803d', '#7c3aed', '#c2410c', '#b91c1c', '#0e7490', '#a16207', '#525252'];
     const LOC = ['w poniedziałki', 'we wtorki', 'w środy', 'w czwartki', 'w piątki', 'w soboty', 'w niedziele'];
     const recName = (r) => r.length === 7 ? 'codziennie' : (r.join(',') === '0,1,2,3,4' ? 'w dni robocze' : 'co tydzień ' + r.map((i) => LOC[i]).join(', '));
     const COL = {}; CATS.forEach((c) => { COL[c[0]] = c[1]; });
@@ -446,19 +447,61 @@ class Component extends DCLogic {
       { w: 1, s: 8, e: 9.5, t: 'Matematyka — ćwiczenia', c: 'Studia', tk: ['Lista 4', 'Powtórka do kolokwium'], today: [true, true] },
       { w: 1, s: 10, e: 12.5, t: 'rhytm — kod', c: 'Projekty', tk: ['Migracja tabel stron', 'Szablony w kodzie', 'Okno „+ Pole”', 'Testy e2e'], today: [true, true, false, false] },
       { w: 1, s: 13, e: 14.5, t: 'Wykład — bazy danych', c: 'Studia', tk: ['Notatki z wykładu', 'Zadanie z normalizacji', 'Rozdział 5'] },
-      { w: 1, s: 16, e: 17, t: 'Bieg 10 km', c: 'Sport', tk: [], once: '2026-11-17' },
       { w: 2, s: 9, e: 11, t: 'Strona klienta', c: 'Praca', tk: ['Galeria zdjęć', 'Formularz kontaktu'] },
       { w: 2, s: 9.5, e: 10.5, t: 'Konsultacje — matematyka', c: 'Studia', tk: [] },
       { w: 2, s: 18, e: 19.5, t: 'Bazy danych', c: 'Studia', tk: [] },
       { w: 3, s: 8, e: 9.5, t: 'Bazy danych', c: 'Studia', tk: [] },
-      { w: 3, s: 15, e: 16.5, t: 'Siłownia — push', c: 'Sport', tk: [] },
       { w: 3, s: 19, e: 20, t: 'Sprzątanie', c: 'Dom', tk: [] },
       { w: 4, s: 10, e: 12, t: 'NetScope — research', c: 'Projekty', tk: ['Porównać GUI do nmapa', 'Lista funkcji SOFT'] },
       { w: 4, s: 14, e: 15, t: 'Strona klienta', c: 'Praca', tk: [] },
-      { w: 5, s: 10, e: 11.5, t: 'Długi bieg', c: 'Sport', tk: [], plan: true },
-      { w: 6, s: 18, e: 19, t: 'Plan tygodnia', c: 'Projekty', tk: [] }
+      { w: 6, s: 18, e: 19, t: 'Plan tygodnia', c: 'Projekty', tk: [] },
+      { w: 4, s: 12, e: 12.75, t: 'Fryzjer', c: 'Dom', tk: [], once: '2026-11-20' },
+      // treningi z modułu Sport (konto testowe, wrzesień–listopad 2026), w kalendarzu tylko do odczytu
+      { once: '2026-09-01', s: 9.0, e: 9.7956, t: 'Spokojny', c: 'Sport', tk: [] },
+      { once: '2026-09-03', s: 16.0, e: 17.0333, t: 'Push', c: 'Sport', tk: [] },
+      { once: '2026-09-10', s: 16.0, e: 17.0333, t: 'Push', c: 'Sport', tk: [] },
+      { once: '2026-09-11', s: 16.0, e: 17.1667, t: 'Pull', c: 'Sport', tk: [] },
+      { once: '2026-09-13', s: 9.0, e: 9.6258, t: 'Spokojny', c: 'Sport', tk: [] },
+      { once: '2026-09-17', s: 16.0, e: 17.0333, t: 'Push', c: 'Sport', tk: [] },
+      { once: '2026-09-19', s: 18.0, e: 19.25, t: 'Tenis', c: 'Sport', tk: [] },
+      { once: '2026-09-20', s: 9.0, e: 9.6903, t: 'Spokojny', c: 'Sport', tk: [] },
+      { once: '2026-09-24', s: 16.0, e: 17.0333, t: 'Push', c: 'Sport', tk: [] },
+      { once: '2026-09-25', s: 16.0, e: 17.1667, t: 'Pull', c: 'Sport', tk: [] },
+      { once: '2026-09-26', s: 10.0, e: 11.6667, t: 'Rower', c: 'Sport', tk: [] },
+      { once: '2026-09-27', s: 9.0, e: 10.6356, t: 'Długi bieg', c: 'Sport', tk: [] },
+      { once: '2026-10-01', s: 16.0, e: 17.0333, t: 'Push', c: 'Sport', tk: [] },
+      { once: '2026-10-02', s: 16.0, e: 17.1667, t: 'Pull', c: 'Sport', tk: [] },
+      { once: '2026-10-03', s: 10.0, e: 12.0, t: 'Rower', c: 'Sport', tk: [] },
+      { once: '2026-10-04', s: 9.0, e: 9.9447, t: 'Spokojny', c: 'Sport', tk: [] },
+      { once: '2026-10-08', s: 16.0, e: 17.0333, t: 'Push', c: 'Sport', tk: [] },
+      { once: '2026-10-11', s: 9.0, e: 9.7756, t: 'Spokojny', c: 'Sport', tk: [] },
+      { once: '2026-10-13', s: 9.0, e: 9.4772, t: 'Spokojny', c: 'Sport', tk: [] },
+      { once: '2026-10-15', s: 16.0, e: 17.0333, t: 'Push', c: 'Sport', tk: [] },
+      { once: '2026-10-16', s: 16.0, e: 17.1667, t: 'Pull', c: 'Sport', tk: [] },
+      { once: '2026-10-16', s: 18.0, e: 19.25, t: 'Tenis', c: 'Sport', tk: [] },
+      { once: '2026-10-18', s: 9.0, e: 9.5369, t: 'Spokojny', c: 'Sport', tk: [] },
+      { once: '2026-10-22', s: 16.0, e: 17.0333, t: 'Push', c: 'Sport', tk: [] },
+      { once: '2026-10-24', s: 10.0, e: 11.5833, t: 'Rower', c: 'Sport', tk: [] },
+      { once: '2026-10-25', s: 9.0, e: 9.8353, t: 'Spokojny', c: 'Sport', tk: [] },
+      { once: '2026-10-29', s: 16.0, e: 17.0333, t: 'Push', c: 'Sport', tk: [] },
+      { once: '2026-10-30', s: 16.0, e: 17.1667, t: 'Pull', c: 'Sport', tk: [] },
+      { once: '2026-11-01', s: 9.0, e: 9.8044, t: 'Spokojny', c: 'Sport', tk: [] },
+      { once: '2026-11-03', s: 17.0, e: 17.5917, t: 'Rozruch', c: 'Sport', tk: [] },
+      { once: '2026-11-04', s: 16.0, e: 17.0833, t: 'Nogi', c: 'Sport', tk: [] },
+      { once: '2026-11-05', s: 16.0, e: 17.0333, t: 'Push', c: 'Sport', tk: [] },
+      { once: '2026-11-05', s: 20.0, e: 21.0, t: 'Pole dance', c: 'Sport', tk: [] },
+      { once: '2026-11-06', s: 16.0, e: 17.4667, t: 'Pull', c: 'Sport', tk: [] },
+      { once: '2026-11-08', s: 10.0, e: 10.9944, t: 'Spokojny', c: 'Sport', tk: [] },
+      { once: '2026-11-10', s: 17.0, e: 17.5653, t: 'Interwały 6 × 400 m', c: 'Sport', tk: [] },
+      { once: '2026-11-12', s: 16.0, e: 17.0333, t: 'Push', c: 'Sport', tk: [] },
+      { once: '2026-11-13', s: 18.0, e: 19.25, t: 'Tenis', c: 'Sport', tk: [] },
+      { once: '2026-11-15', s: 9.0, e: 10.17, t: 'Długi bieg', c: 'Sport', tk: [] },
+      { once: '2026-11-17', s: 16.0, e: 17.0, t: 'Bieg 10 km', c: 'Sport', tk: [], plan: true },
+      { once: '2026-11-19', s: 16.0, e: 17.0, t: 'Push', c: 'Sport', tk: [], plan: true },
+      { once: '2026-11-20', s: 16.0, e: 17.5, t: 'Rower', c: 'Sport', tk: [], plan: true },
+      { once: '2026-11-21', s: 10.0, e: 11.5, t: 'Długi bieg', c: 'Sport', tk: [], plan: true }
     ];
-    const SUBS = [['Netflix', '43,00', 'mies.', '2026-11-21', 'Rozrywka'], ['YouTube Premium', '29,99', 'mies.', '2026-11-24', 'Rozrywka'], ['iCloud+', '4,99', 'mies.', '2026-11-28', 'Chmura'], ['Siłownia — karnet', '129,00', 'mies.', '2026-12-01', 'Zdrowie'], ['Spotify', '23,99', 'mies.', '2026-12-02', 'Rozrywka'], ['Claude Pro', '99,00', 'mies.', '2026-12-05', 'Praca'], ['GitHub Copilot', '40,00', 'mies.', '2026-12-08', 'Praca'], ['Google One 2 TB', '46,99', 'mies.', '2026-12-12', 'Chmura'], ['Strava', '249,99', 'rok', '2027-02-10', 'Sport'], ['Framer Mini', '600,00', 'rok', '2027-03-14', 'Praca'], ['Duolingo Super', '239,99', 'rok', '2027-04-20', 'Nauka'], ['Domena .photo', '120,00', 'rok', '2027-06-09', 'Praca']];
+    const SUBS = [['Netflix', '43,00', 'mies.', '2026-11-18', 'Rozrywka'], ['YouTube Premium', '29,99', 'mies.', '2026-11-24', 'Rozrywka'], ['iCloud+', '4,99', 'mies.', '2026-12-15', 'Chmura'], ['Siłownia — karnet', '129,00', 'mies.', '2026-12-01', 'Zdrowie'], ['Spotify', '23,99', 'mies.', '2026-12-02', 'Rozrywka'], ['Claude Pro', '99,00', 'mies.', '2026-12-05', 'Praca'], ['GitHub Copilot', '40,00', 'mies.', '2026-12-08', 'Praca'], ['Google One 2 TB', '46,99', 'mies.', '2026-12-12', 'Chmura'], ['Strava', '249,99', 'rok', '2027-02-10', 'Sport'], ['Framer Mini', '600,00', 'rok', '2027-03-14', 'Praca'], ['Duolingo Super', '239,99', 'rok', '2027-04-20', 'Nauka'], ['Domena .photo', '120,00', 'rok', '2027-06-09', 'Praca']];
     const series = st.series || [], sdel = st.sdel || [];
 
     const blocksOn = (k) => {

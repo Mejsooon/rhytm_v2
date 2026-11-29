@@ -92,7 +92,7 @@ html body .plan-block{display:flex;align-items:center;gap:12px;min-height:56px;p
     </section>
 
     <section aria-labelledby="hab-title" style="display:flex;flex-direction:column;gap:8px">
-      <div style="display:flex;align-items:baseline;justify-content:space-between"><h2 id="hab-title" class="card-t">Nawyki na dziś</h2><span class="hint num">{{habDone}} / {{habAll}}</span></div>
+      <div style="display:flex;align-items:baseline;justify-content:space-between"><h2 id="hab-title" class="card-t">Nawyki na dziś</h2><span style="display:flex;align-items:center;gap:8px"><span class="hint num">{{habDone}} / {{habAll}}</span><a href="CMHabits.dc.html" class="btng sm" style="text-decoration:none">Więcej</a></span></div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><sc-for list="{{habits}}" as="h" hint-placeholder-count="5"><button type="button" aria-pressed="{{h.on}}" class="htile" style="{{h.tileS}}" onClick="{{h.toggle}}"><span style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%"><span style="font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{h.t}}</span><span class="hcbx" style="{{h.cbxS}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span></span><span class="num" style="display:flex;align-items:center;gap:4px;font-size:12px;color:{{h.streakC}}"><sc-if value="{{h.hasStreak}}" hint-placeholder-val="{{true}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg></sc-if>{{h.streak}}</span></button></sc-for></div>
     </section>
 
@@ -104,7 +104,7 @@ html body .plan-block{display:flex;align-items:center;gap:12px;min-height:56px;p
         <div class="gap"><span class="hint num">09:30</span><span class="num">30 min wolne</span></div>
         <div class="hr-row"><span class="hint num" style="padding-top:8px">10:00</span><div><a href="CMBlockDetail.dc.html" class="blk" style="background:#f0fdf4;border:1px solid rgba(21,128,61,.3);box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(21,128,61,.35)"><span><b style="font-weight:500">rhytm — kod</b> <span class="bdg ok">Teraz</span><br><span class="hint">10:00–12:30 · Projekty</span></span><span class="bdg sec num">2/4</span></a></div></div>
         <div class="gap"><span class="hint num">12:30</span><span class="num">30 min wolne</span></div>
-        <div class="hr-row"><span class="hint num" style="padding-top:8px">13:00</span><div><a href="CMBlockDetail.dc.html" class="blk" style="background:#eff6ff;border:1px solid rgba(59,130,246,.28)"><span><b style="font-weight:500">Wykład — bazy danych</b><br><span class="hint">13:00–14:30 · Studia</span></span><span class="bdg sec num">0/1</span></a></div></div>
+        <div class="hr-row"><span class="hint num" style="padding-top:8px">13:00</span><div><a href="CMBlockDetail.dc.html" class="blk" style="background:#eff6ff;border:1px solid rgba(59,130,246,.28)"><span><b style="font-weight:500">Wykład — bazy danych</b><br><span class="hint">13:00–14:30 · Studia</span></span><span class="bdg sec num">0/3</span></a></div></div>
         <div class="gap"><span class="hint num">14:30</span><span class="num">1 h 30 min wolne</span></div>
         <div class="hr-row"><span class="hint num" style="padding-top:8px">16:00</span><div><a href="CMSport.dc.html" class="blk" style="background:#fff7ed;border:1px solid rgba(194,65,12,.25)"><span><b style="font-weight:500">Bieg 10 km</b><br><span class="hint">16:00–17:00 · Sport</span></span><span class="bdg sec">plan</span></a></div></div>
         <div class="gap gap-big"><span class="hint num">17:00</span><span class="num">7 h wolne</span></div>
@@ -116,25 +116,30 @@ html body .plan-block{display:flex;align-items:center;gap:12px;min-height:56px;p
   <div style="position:absolute;left:0;right:0;bottom:0"><dc-import name="CMTabBar" active="today" hint-size="390px,64px"></dc-import></div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"pole": {"editor": "boolean", "default": false}, "$preview": {"width": 390, "height": 844}}'>
 class Component extends DCLogic {
   renderVals() {
     const S = this.state || {};
-    const H = S.h || { w: true, r: true, e: false, m: false, s: false };
+    const pole = this.props.pole === true || this.props.pole === 'true'; // wariant „Twój sport = tylko Pole dance”
+    const H = S.h || { w: true, r: true, t: false, p: false, b: true };
     // Nazwa, passa (liczba, jednostka): jak „Nawyki na dziś” na webie (S2Today).
-    const HAB = [['w', 'Woda 2 l', 6, 'd'], ['r', 'Czytanie 20 min', 3, 'd'], ['e', 'Angielski', 2, 't'], ['m', 'Medytacja', 0, 'd'], ['s', 'Rozciąganie', 2, 'd']];
+    // zaplanowane na dziś (wt 17.11); seria bez dzisiejszego odhaczenia — jak todayHabits w aplikacji
+    const HAB = [['w', 'Woda 2 l', 11, 'd'], ['r', 'Czytanie 20 min', 5, 'd'], ['t', 'Bez telefonu po 23:00', 1, 'd'], ['p', 'Suplementy', 21, 'd'], ['b', 'Bez słodyczy', 1, 'd']];
     const passa = (n, u) => n === 0 ? 'zacznij passę' : u === 't' ? n + ' tyg. z rzędu' : n === 1 ? '1 dzień z rzędu' : n + ' dni z rzędu';
     return {
-      week: [
-        { label: 'Treningi', value: '2', unit: '/ 4', barS: 'width:50%', right: 'jeszcze 2', tr: '↑ +1 vs tydz. 46', k: 'up' },
-        { label: 'Bieg', value: '10', unit: '/ 25 km', barS: 'width:40%', right: 'jeszcze 15 km', tr: '↓ −4 km vs tydz. 46', k: 'dn' },
-        { label: 'Nawyki', value: '78 %', unit: 'dni z celem', barS: 'width:78%', right: '2 z 5 dziś', tr: '↑ +6 pkt', k: 'up' },
-        { label: 'Sen', value: '7:25', unit: '/ 8:00 śr.', barS: 'width:93%', right: '1 z 2 nocy ≥ cel', tr: 'bez zmian', k: 'eq' }
-      ].map((w) => Object.assign({}, w, { trS: 'font-size:12px;font-weight:500;padding:2px 8px;border-radius:999px;white-space:nowrap;' + (w.k === 'up' ? 'background:#f0fdf4;color:#15803d' : w.k === 'dn' ? 'background:#fff7ed;color:#c2410c' : 'background:rgba(0,0,0,.04);color:#686868') })),
+      week: (pole ? [
+        { label: 'Pole dance', value: '0', unit: '/ 2 sesje', barS: 'width:0%', right: 'jeszcze 2', tr: 'bez zmian', k: 'eq' }
+      ] : []).concat([
+        { label: 'Treningi', value: '0', unit: '/ 4', barS: 'width:0%', right: 'jeszcze 4', tr: '↓ −1 vs tydz. 46', k: 'dn' },
+        { label: 'Bieg', value: '0', unit: '/ 25 km', barS: 'width:0%', right: 'jeszcze 25 km', tr: '↓ −6,4 km vs tydz. 46', k: 'dn' },
+        { label: 'Nawyki', value: '80 %', unit: 'dni z celem', barS: 'width:80%', right: '3 z 5 dziś', tr: '↓ −3 pkt', k: 'dn' },
+        { label: 'Sen', value: '7:25', unit: '/ 8:00 śr.', barS: 'width:93%', right: '0 z 2 nocy ≥ cel', tr: '↑ +4 min', k: 'up' }
+      ].filter((w) => !pole || (w.label !== 'Treningi' && w.label !== 'Bieg'))).map((w) => Object.assign({}, w, { trS: 'font-size:12px;font-weight:500;padding:2px 8px;border-radius:999px;white-space:nowrap;' + (w.k === 'up' ? 'background:#f0fdf4;color:#15803d' : w.k === 'dn' ? 'background:#fff7ed;color:#c2410c' : 'background:rgba(0,0,0,.04);color:#686868') })),
       habits: HAB.map((x) => {
         const on = !!H[x[0]];
-        return { t: x[1], on: on ? 'true' : 'false', streak: passa(x[2], x[3]), hasStreak: x[2] > 0,
-          streakC: x[2] >= 3 ? '#c2410c' : '#686868',
+        const n = x[2] + (on ? 1 : 0);
+        return { t: x[1], on: on ? 'true' : 'false', streak: passa(n, x[3]), hasStreak: n > 0,
+          streakC: n >= 3 ? '#c2410c' : '#686868',
           tileS: on ? 'border-color:rgba(0,0,0,.24);background:rgba(0,0,0,.02)' : '',
           cbxS: on ? 'background:#262626;border-color:#262626;color:#fafafa' : 'color:transparent',
           toggle: () => this.setState({ h: Object.assign({}, H, { [x[0]]: !on }) }) };

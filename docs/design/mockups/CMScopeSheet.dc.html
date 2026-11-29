@@ -54,13 +54,13 @@ html body button.m-row.row-btn{width:100%;border:0;background:none;font:inherit;
 </style>
 </helmet>
 <div class="m-screen">
-  <header class="m-head" style="padding-top:4px;padding-bottom:4px"><div style="flex:1"><div class="lbl">2026 · tydzień 46</div><h1 class="m-title">Listopad</h1></div></header>
+  <header class="m-head" style="padding-top:4px;padding-bottom:4px"><div style="flex:1"><div class="lbl">2026 · tydzień 47</div><h1 class="m-title">Listopad</h1></div></header>
   <div class="m-body" style="opacity:.45;display:flex;flex-direction:column;gap:16px" aria-hidden="true"><div class="card" style="height:64px"></div><div class="card" style="height:400px"></div></div>
   <a href="CMCalendarDay.dc.html" class="backdrop" aria-label="Zamknij"></a>
   <div class="dlg m-sheet" role="dialog" aria-label="Zmieniasz blok, który się powtarza" style="padding-bottom:20px">
     <div class="m-grab" aria-hidden="true"></div>
     <div style="padding:12px 16px 0;display:flex;flex-direction:column;gap:14px">
-      <div><h2 style="margin:0;font-size:20px;font-weight:600">{{title}}</h2><p class="muted num" style="margin:4px 0 0">„Bieg 10 km” · co tydzień w niedziele · {{what}}</p></div>
+      <div><h2 style="margin:0;font-size:20px;font-weight:600">{{title}}</h2><p class="muted num" style="margin:4px 0 0">„rhytm — kod” · co tydzień we wtorki · {{what}}</p></div>
       <div class="card" role="radiogroup" aria-label="Zakres zmiany"><sc-for list="{{opts}}" as="o" hint-placeholder-count="3"><label class="m-row" style="min-height:64px;align-items:flex-start;padding-top:12px;padding-bottom:12px;cursor:pointer"><input type="radio" name="zakres" checked="{{o.on}}" onChange="{{o.pick}}" style="margin-top:2px"><span style="flex:1;min-width:0"><span style="display:block;font-weight:500">{{o.t}}</span><span class="hint">{{o.d}}</span></span></label></sc-for></div>
       <sc-if value="{{del}}" hint-placeholder-val="{{false}}"><p class="hint" style="margin:0">Usunięte wystąpienia znikną razem z zadaniami.</p></sc-if>
       <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:10px"><a href="CMCalendarDay.dc.html" class="btn">Anuluj</a><a href="CMCalendarDay.dc.html" class="{{okC}}">{{ok}}</a></div>
@@ -74,10 +74,10 @@ class Component extends DCLogic {
     const S = this.state || {};
     const del = this.props.usuwanie ?? false;
     const pick = S.pick || 'one';
-    const O = [['one', 'Tylko to wystąpienie', 'nd 15.11 · 16:00–17:00. Inne tygodnie zostają bez zmian.'], ['next', 'To i następne', 'Od 15.11 w przód. Wcześniejsze wystąpienia zostają.'], ['all', 'Wszystkie wystąpienia', del ? 'Usunie całą serię, także przeszłe tygodnie.' : 'Zmieni całą serię, także przeszłe tygodnie.']];
+    const O = [['one', 'Tylko to wystąpienie', 'wt 17.11 · 10:00–12:30. Inne tygodnie zostają bez zmian.'], ['next', 'To i następne', 'Od 17.11 w przód. Wcześniejsze wystąpienia zostają.'], ['all', 'Wszystkie wystąpienia', del ? 'Usunie całą serię, także przeszłe tygodnie.' : 'Zmieni całą serię, także przeszłe tygodnie.']];
     return {
       del, title: del ? 'Usuwasz blok, który się powtarza' : 'Zmieniasz blok, który się powtarza',
-      what: del ? 'usunięcie' : 'przesunięcie na 17:00–18:00',
+      what: del ? 'usunięcie' : 'nowa godzina 11:00–13:30',
       opts: O.map((o) => ({ t: o[1], d: o[2], on: o[0] === pick, pick: () => this.setState({ pick: o[0] }) })),
       ok: del ? 'Usuń' : 'Zapisz zmianę', okC: del ? 'btnd' : 'btnp'
     };

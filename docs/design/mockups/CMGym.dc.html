@@ -380,7 +380,7 @@ class Component extends DCLogic {
       restPlus: () => this.setState({ rest: Object.assign({}, R, { end: R.end + 15000, total: Math.max(R.total, rLeft + 15) }) }),
       restSkip: () => this.setState({ rest: null }),
       title: tplName, isReady: !live, isLive: live, isEmpty: EX.length === 0,
-      subline: (S.tpl === 'Push' ? 'czw 19.11.2026 · w planie na 15:00 · ' : 'wt 17.11.2026 · ') + (S.tpl === 'Pusty' ? 'pusty trening' : 'z szablonu „' + S.tpl + '”') + (live ? ' · start ' + new Date(S.t0).toTimeString().slice(0, 5) : ''),
+      subline: (S.tpl === 'Push' ? 'czw 19.11.2026 · w planie na 16:00 · ' : 'wt 17.11.2026 · ') + (S.tpl === 'Pusty' ? 'pusty trening' : 'z szablonu „' + S.tpl + '”') + (live ? ' · start ' + new Date(S.t0).toTimeString().slice(0, 5) : ''),
       readyT: S.tpl === 'Pusty' ? 'Pusty trening — dodaj ćwiczenia i zaczynaj' : 'Gotowy na ' + S.tpl + '? ' + pl2(EX.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń') + ' · ' + pl2(all, 'seria', 'serie', 'serii'),
       start: () => { const t = Date.now(); this.setState({ phase: 'live', t0: t, now: t }); },
       elapsed: hms(el), elapsedBig: live ? hms(el) : '—',
