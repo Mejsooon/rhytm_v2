@@ -303,9 +303,9 @@ test.describe("strony", () => {
     await zalozKontoStron(page, info.project.name);
     await utworzSubscriptions(page);
 
-    const sumaMiesieczna = page.getByTestId("karta").filter({ hasText: "Miesięcznie łącznie" });
-    const sumaRoczna = page.getByTestId("karta").filter({ hasText: "Rocznie łącznie" });
-    const najblizsze = page.getByTestId("karta").filter({ hasText: "Najbliższe odnowienie" });
+    const sumaMiesieczna = page.getByTestId("karta").filter({ hasText: "Miesięcznie łącznie" }).filter({ visible: true });
+    const sumaRoczna = page.getByTestId("karta").filter({ hasText: "Rocznie łącznie" }).filter({ visible: true });
+    const najblizsze = page.getByTestId("karta").filter({ hasText: "Najbliższe odnowienie" }).filter({ visible: true });
 
     // „Nowy wiersz”: nazwa „Netflix” (Enter zapisuje od razu), potem kwota 43 (zapis przy pisaniu)
     await page.getByRole("button", { name: "Nowy wiersz", exact: true }).last().click();
@@ -689,7 +689,7 @@ test.describe("strony", () => {
     // Dwa układy są w DOM, więc zawężamy do widocznych
     const miesiecznie = page.getByText("Miesięcznie", { exact: true }).filter({ visible: true }).locator("..");
     await expect(miesiecznie).toContainText("0,00 zł");
-    await expect(page.getByText("Brak odnowień").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Najbliższe odnowienie", { exact: true }).filter({ visible: true }).locator("..")).toContainText("brak");
 
     await page.getByRole("button", { name: "Nowy wiersz" }).filter({ visible: true }).click();
     const arkusz = page.getByRole("dialog", { name: "Nowy wiersz" });
