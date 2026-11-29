@@ -28,15 +28,12 @@ beforeEach(() => {
 });
 
 describe("archiwum nawyków na telefonie", () => {
-  const lista = (wArchiwum: number) =>
-    render(<MHabits data={dane as never} checks={new Map()} wArchiwum={wArchiwum} initialTab={null} onToggle={vi.fn()} onNewHabit={vi.fn()} onNewSleep={vi.fn()} />);
+  const lista = () =>
+    render(<MHabits data={dane as never} checks={new Map()} initialTab={null} onToggle={vi.fn()} onNewHabit={vi.fn()} onNewSleep={vi.fn()} />);
 
-  it("„Archiwum” w nagłówku tylko, gdy coś w nim jest", () => {
-    const { unmount } = lista(2);
+  it("„Archiwum” w nagłówku zawsze, także gdy jest puste (CMHabits)", () => {
+    lista();
     expect(screen.getByRole("link", { name: "Archiwum" })).toHaveAttribute("href", "/nawyki/archiwum");
-    unmount();
-    lista(0);
-    expect(screen.queryByRole("link", { name: "Archiwum" })).not.toBeInTheDocument();
   });
 
   it("„Archiwizuj nawyk” w szczegółach archiwizuje i wraca na listę", async () => {

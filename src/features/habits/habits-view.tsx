@@ -139,7 +139,6 @@ export function HabitsView({
         <MHabits
           data={{ ...data, habits: aktywne }}
           checks={checks}
-          wArchiwum={wArchiwum}
           initialTab={initialTab}
           onToggle={(habitId, date) => void toggle(habitId, date)}
           onNewHabit={() => onNewHabit(true)}
@@ -157,11 +156,10 @@ export function HabitsView({
           webOnly
           webAction={
             <>
-              {wArchiwum > 0 && (
-                <Button variant="ghost" asChild>
-                  <Link href="/nawyki/archiwum">{`Archiwum (${wArchiwum})`}</Link>
-                </Button>
-              )}
+              {/* Zawsze widoczne (S2Habits); liczba tylko, gdy coś jest w archiwum */}
+              <Button variant="ghost" asChild>
+                <Link href="/nawyki/archiwum">{wArchiwum > 0 ? `Archiwum (${wArchiwum})` : "Archiwum"}</Link>
+              </Button>
               {/* Ikona księżyca zamiast „+”; nazwa dostępna zostaje „+ Wpis snu” (e2e, testy) */}
               <Button aria-label="+ Wpis snu" onClick={() => onNewSleep()}>
                 <Moon size={16} aria-hidden="true" />
