@@ -345,6 +345,14 @@ begin
       and (p.template_key = 'passwords' or old.config ->> 'system' = 'true' or old.is_title)
       and exists (select 1 from auth.users as u where u.id = p.user_id)
   ) then
+    -- Hasła zachowują dotychczasowy komunikat
+    if exists (
+      select 1 from public.page_blocks as b
+      join public.pages as p on p.id = b.page_id
+      where b.id = old.block_id and p.template_key = 'passwords'
+    ) then
+      raise exception 'Kolumn modułu Hasła nie można usuwać';
+    end if;
     raise exception 'Tej kolumny modułu nie można usunąć';
   end if;
   return old;
