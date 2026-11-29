@@ -35,6 +35,8 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 
 ## W toku
 
+- **Pakiet Plan Free/Pro (od 2026-11-29, gałąź `feat/plan-pro`):** spec `specs/2026-11-29-plan-free-pro-design.md`, czeka na akceptację Mejsona.
+
 - **Pakiet Telefon (od 2026-11-28), 3 części:** 1 Sport (gałąź `feat/telefon-sport`, spec `specs/2026-11-28-telefon-sport-design.md`) — scalona 28.11, bez migracji, czeka na sprawdzenie; 2 codzienne ekrany (Dziś, Kalendarz, Nawyki i sen, tabele; gałąź `feat/telefon-codzienne`) — scalona 28.11, bez migracji, czeka na sprawdzenie; 3 reszta (powiadomienia, pomoc, indeks Ustawień, odczuwalne uwagi; gałąź `feat/telefon-reszta`) — scalona 29.11, bez migracji, czeka na sprawdzenie. Pakiet Telefon zbudowany w całości; następny w serii: Plan Free/Pro, na sygnał Mejsona.
 
 - **Poprawki webu (28.11, gałąź `feat/web-poprawki`):** kontrast, grupowanie po dowolnej kolumnie, planowanie treningu siłowego (spec `specs/2026-11-28-web-poprawki-design.md`); scalone 28.11, bez migracji; czeka na sprawdzenie. Następny w serii: Telefon — na sygnał Mejsona.
@@ -49,7 +51,7 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 
 - **Filtr tabeli jak w makiecie:** scalony do `main`.
 
-- **Porządek i captcha (2026-11-27):** `feat/martwy-kod` i `feat/captcha-w-supabase` scalone do `main`. Do zrobienia przez Mejsona po wdrożeniu: włączyć CAPTCHA (Turnstile) w panelu Supabase.
+- **Porządek i captcha (2026-11-27):** `feat/martwy-kod` i `feat/captcha-w-supabase` scalone do `main`. Do zrobienia przez Mejsona po wdrożeniu: CAPTCHA (Turnstile) w Supabase włączona przez Mejsona (29.11).
 
 - **Nowe makiety (2026-11-26):** kanwa „Rhytm Design” mocno zmieniona przez Mejsona (95 ekranów zmienionych, 79 nowych, sekcja Trener). Kopie w `docs/design/mockups` na gałęzi `docs/makiety-2026-11-26`, różnice w dzienniku 26.11. Seria „nowe makiety” w toku. **Pakiet 1 Tabele v3** scalony do `main` (`05063b0`) (spec `specs/2026-11-26-tabele-v3-design.md`, plan `plans/2026-11-26-tabele-v3.md`); migracja `20261130100000_szablony_po_polsku.sql` do uruchomienia przez Mejsona.
 
