@@ -744,6 +744,7 @@ export type Database = {
           onboarded_at: string | null;
           onboarding_step: number;
           pending_pages: string[] | null;
+          plan: string;
           referral_other: string | null;
           referral_source: string | null;
           roles: string[] | null;
@@ -783,6 +784,7 @@ export type Database = {
           onboarded_at?: string | null;
           onboarding_step?: number;
           pending_pages?: string[] | null;
+          plan?: string;
           referral_other?: string | null;
           referral_source?: string | null;
           roles?: string[] | null;
@@ -822,6 +824,7 @@ export type Database = {
           onboarded_at?: string | null;
           onboarding_step?: number;
           pending_pages?: string[] | null;
+          plan?: string;
           referral_other?: string | null;
           referral_source?: string | null;
           roles?: string[] | null;
