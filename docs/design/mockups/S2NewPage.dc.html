@@ -93,7 +93,7 @@ body{margin:0;background:#ffffff;overflow:hidden}
 class Component extends DCLogic {
   renderVals() {
     const S = this.state || {};
-    const picked = S.picked || 'books';
+    const picked = S.picked || 'empty';
     const q = S.q || '';
     const IC = { text: 'Aa', sel: '◉', date: '31', stars: '★', money: 'zł', check: '✓', url: '↗' };
     const TN = { text: 'Tekst', sel: 'Wybór', date: 'Data', stars: 'Ocena', money: 'Kwota cykliczna', check: 'Checkbox', url: 'Link' };
@@ -111,7 +111,7 @@ class Component extends DCLogic {
         fields: [['Nazwa', 'text'], ['URL', 'url'], ['Klient', 'text'], ['Status', 'sel'], ['Hosting', 'sel']],
         views: ['Wszystkie', 'Na żywo', 'W budowie', 'Dla klientów'], group: 'Status', extras: [] }
     ];
-    const sel = list.find((t) => t.id === picked) || list[2];
+    const sel = list.find((t) => t.id === picked) || list[0];
     const shown = list.filter((t) => !q.trim() || (t.name + ' ' + t.desc).toLowerCase().includes(q.trim().toLowerCase()));
     const nameV = S.name != null ? S.name : (sel.id === 'empty' ? '' : sel.name);
     return {
