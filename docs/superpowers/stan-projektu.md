@@ -35,7 +35,7 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 
 ## W toku
 
-- **Pakiet Plan Free/Pro (od 2026-11-29, gałąź `feat/plan-pro`):** spec `specs/2026-11-29-plan-free-pro-design.md`, zbudowany; czeka na CI, migrację `20261209100000_plan_free_pro.sql` (Mejson) i scalenie.
+- **Pakiet Plan Free/Pro (od 2026-11-29, gałąź `feat/plan-pro`):** spec `specs/2026-11-29-plan-free-pro-design.md`, scalony 29.11, migracja `20261209100000_plan_free_pro.sql` na produkcji; czeka na sprawdzenie. Następny w serii: Trener, po decyzji Mejsona.
 
 - **Pakiet Telefon (od 2026-11-28), 3 części:** 1 Sport (gałąź `feat/telefon-sport`, spec `specs/2026-11-28-telefon-sport-design.md`) — scalona 28.11, bez migracji, czeka na sprawdzenie; 2 codzienne ekrany (Dziś, Kalendarz, Nawyki i sen, tabele; gałąź `feat/telefon-codzienne`) — scalona 28.11, bez migracji, czeka na sprawdzenie; 3 reszta (powiadomienia, pomoc, indeks Ustawień, odczuwalne uwagi; gałąź `feat/telefon-reszta`) — scalona 29.11, bez migracji, czeka na sprawdzenie. Pakiet Telefon zbudowany w całości; następny w serii: Plan Free/Pro, na sygnał Mejsona.
 
