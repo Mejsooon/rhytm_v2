@@ -32,6 +32,8 @@ import { NotificationsTab } from "@/features/notifications/notifications-card";
 import { describeUserAgent } from "@/lib/user-agent";
 import { safeTimezone, timezoneOptions } from "@/lib/time/timezones";
 import { createClient } from "@/lib/supabase/server";
+import { loadPlan, loadUsage } from "@/features/plan/load-plan";
+import { PlanView } from "@/features/plan/plan-view";
 
 // Karty Profil i Cele z zapisanymi wartościami (dane zależą od ciasteczek → connection + Suspense)
 async function Ogolne() {
@@ -297,6 +299,29 @@ async function Powiadomienia() {
   );
 }
 
+// Plakietka Free / Pro przy zakładce (czytana osobno, żeby nawigacja nie czekała na profil)
+async function Zakladki({ active }: { active: SettingsTabSlug }) {
+  await connection();
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return <SettingsTabs active={active} plan={user ? await loadPlan(supabase, user.id) : undefined} />;
+}
+
+// Plan i płatności: plan z profilu i wykorzystanie limitów
+async function PlanIPlatnosci() {
+  await connection();
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  const [plan, usage] = await Promise.all([loadPlan(supabase, user.id), loadUsage(supabase, user.id)]);
+  return <PlanView plan={plan ?? "free"} usage={usage} />;
+}
+
 // Karty Widok i Kategorie (kategorie w kolejności z bazy) (dane zależą od ciasteczek → connection + Suspense)
 async function Kalendarz() {
   await connection();
@@ -343,7 +368,9 @@ export default async function ZakladkaPage({
         phoneCenterTitle
       />
       <div className="flex w-full max-w-[1100px] items-start gap-8 px-6 py-7 max-[799px]:flex-col max-[799px]:items-stretch max-[799px]:gap-4 max-[799px]:px-4 max-[799px]:pt-4 max-[799px]:pb-6">
-        <SettingsTabs active={tab.slug as SettingsTabSlug} />
+        <Suspense fallback={<SettingsTabs active={tab.slug as SettingsTabSlug} />}>
+          <Zakladki active={tab.slug as SettingsTabSlug} />
+        </Suspense>
         <div className="flex min-w-0 max-w-[840px] flex-1 flex-col gap-6 max-[799px]:w-full max-[799px]:gap-4">
           <div className="max-[799px]:hidden">
             <h2 className="m-0 text-2xl font-semibold tracking-[-0.02em]">
@@ -358,6 +385,10 @@ export default async function ZakladkaPage({
           ) : tab.slug === "konto" ? (
             <Suspense fallback={null}>
               <Konto searchParams={searchParams} />
+            </Suspense>
+          ) : tab.slug === "plan" ? (
+            <Suspense fallback={null}>
+              <PlanIPlatnosci />
             </Suspense>
           ) : tab.slug === "kalendarz" ? (
             <Suspense fallback={null}>

@@ -33,6 +33,7 @@ import { deleteTemplate, saveTemplate } from "./actions";
 import { ExercisePicker } from "./exercise-picker";
 import type { SportProfile, TemplateWithItems } from "./load-sport";
 import { formatRest, parseRest, plPlural, type ExerciseRow } from "./model";
+import { showLimit } from "@/features/plan/limits";
 
 export type TemplateEditorData = {
   profile: SportProfile;
@@ -153,6 +154,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
         return;
       }
       setBlad(wynik.message);
+      showLimit(wynik);
     } catch {
       setBlad(BLAD_ZAPISU);
     }
@@ -172,6 +174,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
         return;
       }
       setBlad(wynik.message);
+      showLimit(wynik);
     } catch {
       setBlad(BLAD_ZAPISU);
     }

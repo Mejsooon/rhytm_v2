@@ -18,6 +18,7 @@ import type { ActivityKind } from "@/features/sport/activities";
 import { saveActivity } from "@/features/sport/activity-actions";
 import type { ActionResult } from "@/lib/action-result";
 import { parseQuickAdd, type QuickAdd } from "./quick-add";
+import { showLimit } from "@/features/plan/limits";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const PRZYKLADY = [
@@ -148,6 +149,7 @@ export function QuickAddDialog({
     setPending(false);
     if (!wynik.ok) {
       setBlad(wynik.message);
+      showLimit(wynik);
       return;
     }
     toast.success("Dodano");

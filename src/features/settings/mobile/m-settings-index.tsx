@@ -20,11 +20,13 @@ export function MSettingsIndex({
   email,
   avatarUrl,
   version,
+  plan,
 }: {
   name: string;
   email: string;
   avatarUrl: string | null;
   version: string;
+  plan?: "free" | "pro";
 }) {
   // Plakietki stanu tylko z tego, co wie przeglądarka
   const push = usePushDevice();
@@ -86,6 +88,7 @@ export function MSettingsIndex({
                       <span className="block font-medium">{tab.label}</span>
                       <span className="text-xs text-muted-foreground">{tab.phoneHint}</span>
                     </span>
+                    {tab.slug === "plan" && plan && <StatusBadge tone="gray">{plan === "pro" ? "Pro" : "Free"}</StatusBadge>}
                     {tab.slug === "powiadomienia" && push.stan === "wlaczony" && <StatusBadge tone="gray">wł.</StatusBadge>}
                     {tab.slug === "sejf" && sejf.status === "odblokowany" && <StatusBadge tone="green">Odblokowany</StatusBadge>}
                     <ChevronRight aria-hidden="true" className="size-4 flex-none text-faint-foreground" strokeWidth={2} />

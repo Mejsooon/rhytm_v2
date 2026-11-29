@@ -1,10 +1,11 @@
 import { Fragment } from "react";
 import Link from "next/link";
 
+import { StatusBadge } from "@/components/controls";
 import { cn } from "@/lib/utils";
 
 export const SETTINGS_TABS: readonly {
-  slug: "ogolne" | "konto" | "sejf" | "powiadomienia" | "kalendarz";
+  slug: "ogolne" | "konto" | "plan" | "sejf" | "powiadomienia" | "kalendarz";
   // Nagłówek grupy w nawigacji (S2Settings): „Konto” albo „Moduły”
   group: "Konto" | "Moduły";
   label: string;
@@ -25,6 +26,13 @@ export const SETTINGS_TABS: readonly {
     label: "Konto i bezpieczeństwo",
     description: "E-mail, hasło, zalogowane urządzenia i Twoje dane.",
     phoneHint: "Hasło, sesje, eksport, usunięcie konta",
+  },
+  {
+    slug: "plan",
+    group: "Konto",
+    label: "Plan i płatności",
+    description: "Twój plan i wykorzystanie limitów.",
+    phoneHint: "Free i Pro, limity",
   },
   {
     slug: "powiadomienia",
@@ -53,7 +61,7 @@ export type SettingsTabSlug = (typeof SETTINGS_TABS)[number]["slug"];
 
 // Zakładki ustawień: kolumna po lewej na webie. Na telefonie ukryte — zakładki są wierszami indeksu /ustawienia
 // (MSettingsIndex), a każda zakładka to podstrona z przyciskiem „Wstecz”
-export function SettingsTabs({ active }: { active: SettingsTabSlug }) {
+export function SettingsTabs({ active, plan }: { active: SettingsTabSlug; plan?: "free" | "pro" }) {
   return (
     <nav
       aria-label="Sekcje ustawień"
@@ -72,13 +80,16 @@ export function SettingsTabs({ active }: { active: SettingsTabSlug }) {
             href={`/ustawienia/${tab.slug}`}
             aria-current={aktywna ? "page" : undefined}
             className={cn(
-              "flex items-center rounded-lg px-2.5 whitespace-nowrap font-medium no-underline min-[800px]:h-8",
+              "flex items-center justify-between gap-2 rounded-lg px-2.5 whitespace-nowrap font-medium no-underline min-[800px]:h-8",
               aktywna
                 ? "bg-active text-foreground"
                 : "text-muted-foreground hover:bg-hover hover:text-foreground",
             )}
           >
             {tab.label}
+            {tab.slug === "plan" && plan && (
+              <StatusBadge tone="gray">{plan === "pro" ? "Pro" : "Free"}</StatusBadge>
+            )}
           </Link>
           </Fragment>
         );

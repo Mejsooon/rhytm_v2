@@ -42,6 +42,7 @@ describe("MSettingsIndex", () => {
     expect(hrefy).toEqual([
       "/ustawienia/ogolne",
       "/ustawienia/konto",
+      "/ustawienia/plan",
       "/ustawienia/powiadomienia",
       "/ustawienia/kalendarz",
       "/ustawienia/sejf",
@@ -65,12 +66,12 @@ describe("MSettingsIndex — układ CMSettings", () => {
     stan.sejf = "zablokowany";
   });
 
-  it("grupy „Konto” i „Moduły”, „Pomoc i opinie”, bez „Plan i płatności”", () => {
+  it("grupy „Konto” i „Moduły”, „Pomoc i opinie”, z „Plan i płatności”", () => {
     pokaz();
     expect(screen.getByText("Konto")).toBeInTheDocument();
     expect(screen.getByText("Moduły")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Pomoc i opinie/ })).toHaveAttribute("href", "/ustawienia/pomoc");
-    expect(screen.queryByText("Plan i płatności")).not.toBeInTheDocument();
+    expect(screen.getByText("Plan i płatności")).toBeInTheDocument();
   });
 
   it("plakietki tylko przy włączonym pushu i odblokowanym sejfie", () => {

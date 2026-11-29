@@ -30,6 +30,7 @@ import {
 import { describeSchedule, streakLabel } from "../text";
 import { setHabitArchived } from "../actions";
 import { MHabitSheet } from "./m-habit-sheet";
+import { showLimit } from "@/features/plan/limits";
 
 export function MHabitDetail({ data }: { data: HabitDetailData }) {
   const habit = data.habits[0];
@@ -46,14 +47,14 @@ export function MHabitDetail({ data }: { data: HabitDetailData }) {
     const wynik = await setHabitArchived(habit.id, !zarchiwizowany).catch(() => null);
     zapisuje.current = false;
     if (!wynik?.ok) {
-      toast.error(wynik?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
+      if (!showLimit(wynik)) toast.error(wynik?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
       return;
     }
     if (zarchiwizowany) {
       toast.success(`Przywrócono „${habit.name}” — jest znów na liście nawyków.`);
       return;
     }
-    toast.success(`Zarchiwizowano „${habit.name}”. Historia zostaje.`, { action: { label: "Cofnij", onClick: () => void setHabitArchived(habit.id, false) } });
+    toast.success(`Zarchiwizowano „${habit.name}”. Historia zostaje.`, { action: { label: "Cofnij", onClick: () => void setHabitArchived(habit.id, false).then(showLimit) } });
     router.push("/nawyki");
   }
 

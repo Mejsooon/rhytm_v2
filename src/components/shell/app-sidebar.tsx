@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { Plus, Search, Settings } from "lucide-react";
 
 import { RhytmLogo } from "@/components/brand/rhytm-logo";
-import { Button, FIELD, Kbd } from "@/components/controls";
+import { Button, FIELD, Kbd, StatusBadge } from "@/components/controls";
 import type { PageSummary } from "@/features/pages/load-pages";
 import { PageIcon } from "@/features/pages/page-icon";
 import { PageMenu } from "@/features/pages/page-menu";
@@ -19,6 +19,7 @@ import { AccountPopover, type SidebarUser } from "./account-popover";
 import { NAV_MODULES } from "./nav-items";
 import { useSidebarState } from "./sidebar-state";
 import { SidebarToggle } from "./sidebar-toggle";
+import { LIMITS } from "@/features/plan/limits";
 
 // Pozycja .sb-i z coss.css: 32 px, promień 8 px, 14 px / 500
 const POZYCJA =
@@ -43,9 +44,11 @@ const KRESKA_SZYNY = "my-1.5 h-px w-6 flex-none bg-black/[.08]";
 export function AppSidebar({
   user,
   pages = [],
+  plan,
 }: {
   user: SidebarUser;
   pages?: PageSummary[];
+  plan?: "free" | "pro";
 }) {
   const sciezka = usePathname();
   const { collapsed } = useSidebarState();
@@ -426,6 +429,33 @@ export function AppSidebar({
       </Link>
 
       <div className="min-h-6 flex-1" />
+      {/* Karta planu (S2Sidebar) */}
+      {plan === "free" && (
+        <div className="mb-2 flex flex-col gap-2 rounded-xl border border-border bg-white p-3 shadow-card">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-semibold">Plan Free</span>
+            <StatusBadge tone="gray">{`${strony.length} / ${LIMITS.pages} stron`}</StatusBadge>
+          </div>
+          <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-black/[.06]">
+            <span
+              className="block h-full rounded-full bg-foreground"
+              style={{ width: `${Math.min(100, (strony.length / LIMITS.pages) * 100)}%` }}
+            />
+          </div>
+          <Button asChild size="sm">
+            <Link href="/ustawienia/plan">Przejdź na Pro</Link>
+          </Button>
+        </div>
+      )}
+      {plan === "pro" && (
+        <Link
+          href="/ustawienia/plan"
+          className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-border bg-white px-3 py-2.5 text-inherit no-underline shadow-card"
+        >
+          <span className="text-[13px] font-semibold">rhytm Pro</span>
+          <StatusBadge tone="green">aktywny</StatusBadge>
+        </Link>
+      )}
       <HelpMenu email={user.email} />
       {/* Web prowadzi wprost do „Ogólne” (/ustawienia to na telefonie indeks), ale aktywna jest każda podstrona /ustawienia */}
       <Link

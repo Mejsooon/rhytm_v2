@@ -13,6 +13,7 @@ import { BLAD_ZAPISU } from "./messages";
 import { MNewPage } from "./mobile/m-new-page";
 import { PageIcon } from "./page-icon";
 import { TEMPLATES, type TemplateKey } from "./templates";
+import { showLimit } from "@/features/plan/limits";
 
 // Wybór szablonu nowej strony (S2NewPage.dc.html): okno .dlg 880 px nad przyciemnionym tłem,
 // po lewej nazwa strony i karty szablonów, po prawej „Co powstanie” (pola, widoki, grupowanie, „Dodatkowo”)
@@ -82,7 +83,7 @@ export function NewPageView() {
     }
     if (!wynik || !wynik.ok) {
       setTrwa(false);
-      toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
+      if (!showLimit(wynik)) toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
       return;
     }
     router.push(`/strony/${wynik.id}`);

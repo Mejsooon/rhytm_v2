@@ -26,6 +26,7 @@ import { sleepMinutes } from "./sleep";
 import { SleepDialog } from "./sleep-dialog";
 import { formatDuration } from "./text";
 import { useHabitsStore } from "./use-habits-store";
+import { showLimit } from "@/features/plan/limits";
 
 // Indeks 0 = poniedziałek
 const DNI_TYGODNIA = [
@@ -101,7 +102,7 @@ export function HabitsView({
       return;
     }
     toast.success(`Zarchiwizowano „${name}”. Historia zostaje.`, {
-      action: { label: "Cofnij", onClick: () => void setHabitArchived(id, false) },
+      action: { label: "Cofnij", onClick: () => void setHabitArchived(id, false).then(showLimit) },
     });
   }
 

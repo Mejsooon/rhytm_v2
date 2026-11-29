@@ -30,6 +30,7 @@ const pusty: ProfileRow = {
   onboarded_at: null,
   onboarding_step: 1,
   pending_pages: null,
+  plan: "free",
   referral_other: null,
   referral_source: null,
   roles: null,

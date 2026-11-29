@@ -34,6 +34,7 @@ import {
   sessionVolume,
   type GymSetRow,
 } from "./model";
+import { showLimit } from "@/features/plan/limits";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const DNI_DLUGIE = ["", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
@@ -117,7 +118,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
     try {
       const wynik = await akcja();
       if (wynik.ok) return wynik;
-      toast.error(wynik.message);
+      if (!showLimit(wynik)) toast.error(wynik.message);
     } catch {
       toast.error(BLAD_ZAPISU);
     } finally {

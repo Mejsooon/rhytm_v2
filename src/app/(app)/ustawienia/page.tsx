@@ -9,6 +9,7 @@ import { MSettingsIndex } from "@/features/settings/mobile/m-settings-index";
 import { createClient } from "@/lib/supabase/server";
 
 import pakiet from "../../../../package.json";
+import { loadPlan } from "@/features/plan/load-plan";
 
 // Dane profilu zależą od ciasteczek → connection + Suspense
 async function IndeksTelefonu() {
@@ -24,6 +25,7 @@ async function IndeksTelefonu() {
     .select("display_name, avatar_path")
     .eq("user_id", user.id)
     .maybeSingle();
+  const plan = await loadPlan(supabase, user.id);
   const email = user.email ?? "";
   return (
     <MSettingsIndex
@@ -31,6 +33,7 @@ async function IndeksTelefonu() {
       email={email}
       avatarUrl={await getAvatarUrl(supabase, profil?.avatar_path)}
       version={pakiet.version}
+      plan={plan}
     />
   );
 }

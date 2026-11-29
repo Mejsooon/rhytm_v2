@@ -11,6 +11,8 @@ import { createClient } from "@/lib/supabase/server";
 import { AppSidebar } from "./app-sidebar";
 import { SidebarStateProvider } from "./sidebar-state";
 import { TabBar } from "./tab-bar";
+import { LimitDialog } from "@/features/plan/limit-dialog";
+import { loadPlan } from "@/features/plan/load-plan";
 
 // Czyta użytkownika i profil, a potem układa sidebar + <main> + dolny pasek.
 // Dane zależą od ciasteczek, więc (cacheComponents) komponent musi stać w Suspense.
@@ -61,6 +63,7 @@ async function Powloka({
   const avatarUrl = await getAvatarUrl(supabase, profil?.avatar_path);
   // Lista stron do sidebara (przy okazji zakłada strony z onboardingu)
   const strony = await loadPages();
+  const plan = await loadPlan(supabase, user.id);
   // Stan paska bocznego z ciasteczka — czytany na serwerze, żeby schowany pasek nie mignął po odświeżeniu
   const schowany = (await cookies()).get("rhytm_sidebar")?.value === "collapsed";
 
@@ -70,6 +73,7 @@ async function Powloka({
         <AppSidebar
           user={{ displayName, email, avatarUrl }}
           pages={strony}
+          plan={plan}
         />
         {/* Telefon: odstęp na dolny pasek i boczne wcięcia ekranu (notch w poziomie) */}
         <main className="flex min-w-0 flex-1 flex-col pb-(--tabbar-h) max-[799px]:pr-[env(safe-area-inset-right)] max-[799px]:pl-[env(safe-area-inset-left)] min-[800px]:pb-0">
@@ -77,6 +81,7 @@ async function Powloka({
         </main>
         <TabBar />
         <CommandMenu />
+        <LimitDialog />
       </SidebarStateProvider>
     </VaultProvider>
   );
