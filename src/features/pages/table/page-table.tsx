@@ -36,19 +36,18 @@ import { TypeChangeDialog } from "../editor/type-change-dialog";
 import type { LoadedBlock } from "../load-page";
 import { TEMPLATES, templateSummaries, type TemplateKey } from "../templates";
 import { rowsForm, rowsLabel } from "../rows-label";
-import { summarize, visibleRows, type PageRow, type PinnedCard } from "../table-model";
+import { summarize, visibleRows, type PageRow, type TableSettings } from "../table-model";
 import { toCsv } from "../csv";
 import { effectiveView, groupRows, searchRows, viewCount } from "../table-views";
 import { AddFieldDialog } from "./add-field-dialog";
 import { BoardView } from "./board-view";
 import { BulkBar } from "./bulk-bar";
-import { CardDialog } from "./card-dialog";
 import { ColumnMenu } from "./column-menu";
 import { CsvImportDialog } from "./csv-import-dialog";
 import { FilterPopover } from "./filter-popover";
 import { MRowSheet } from "./mobile/m-row-sheet";
 import { OptionBadge } from "./option-badge";
-import { PinnedCards } from "./pinned-cards";
+import { SubscriptionCards } from "./subscription-cards";
 import { SummaryCell } from "./summary-cell";
 import { TableCell } from "./table-cell";
 import { PRZYCISK_PASKA, PRZYCISK_PASKA_ON, TableToolbar } from "./table-toolbar";
@@ -77,6 +76,8 @@ export type PhoneTableApi = {
   fields: PageField[];
   // Wiersze po filtrze modułu (wyszukiwarka i Kategoria), bez usuniętych
   rows: PageRow[];
+  // Wszystkie żywe wiersze, bez filtrów (karty Subskrypcji)
+  allRows: PageRow[];
   readOnly: boolean;
   createOption: (field: PageField, label: string) => Promise<string | null>;
   removeOption: (field: PageField, optionId: string) => Promise<boolean>;
@@ -108,6 +109,22 @@ const AKCJA_WIERSZA =
 
 // Pozycja menu „⋯”; wyłączona: opacity .64
 const POZYCJA = cn(MENU_ITEM, "disabled:cursor-not-allowed disabled:opacity-[.64] disabled:hover:bg-transparent");
+
+function zrobioneOpcje(
+  settings: TableSettings,
+  fields: PageField[],
+  templateKey: TemplateKey | "passwords" | null,
+): { fieldId: string; optionId: string } | null {
+  const karta = settings.pinned_cards.find((c) => c.aggregation === "nearest_date");
+  if (karta?.done_option_id !== undefined) return { fieldId: karta.field_id, optionId: karta.done_option_id };
+  const szablon = templateKey && templateKey !== "passwords" ? TEMPLATES[templateKey] : null;
+  if (!szablon?.doneOption) return null;
+  const pole = szablon.fields.find((f) => f.key === szablon.doneOption?.field);
+  const etykieta = pole?.config?.options?.find((o) => o.key === szablon.doneOption?.option)?.label;
+  const kolumna = fields.find((f) => f.type === "status" && f.name === pole?.name);
+  const opcja = kolumna?.config.options?.find((o) => o.label === etykieta);
+  return kolumna && opcja ? { fieldId: kolumna.id, optionId: opcja.id } : null;
+}
 
 // Jeden blok tabeli (S2Table.dc.html): przypięte karty, zakładki widoków („Wszystkie” i zapisane widoki),
 // pasek narzędzi (Tabela/Tablica, Grupuj, Filtruj, sort, Pola, szukajka, menu „⋯”), ramka z tabelą (zaznaczanie i „#”,
@@ -257,9 +274,6 @@ export function PageTable({
   const [przeciaganie, setPrzeciaganie] = React.useState<{ id: string; szer: number } | null>(null);
   const start = React.useRef<{ pointerId: number; x: number; szer: number; aktualna: number } | null>(null);
 
-  // Okno karty: karta null = nowa karta, inaczej edycja tej karty (obiekt z chwili otwarcia, nie indeks —
-  // lista może się zmienić przy otwartym oknie, np. „Cofnij” usunięcia karty)
-  const [oknoKarty, setOknoKarty] = React.useState<{ karta: PinnedCard | null } | null>(null);
   // Okno resetu sejfu z menu „⋯” modułu Hasła
   const [resetSejfu, setResetSejfu] = React.useState(false);
   // „Nowa kolumna” z menu „⋯” otwiera okno pola przy „+” w nagłówku
@@ -305,12 +319,9 @@ export function PageTable({
   }, [przypiety, zywe, wedlugUstawien]);
   // Filtr działa od razu i zapisuje się w bieżącym widoku (jak sort, grupowanie i pola)
   const filtry = widok.filters;
-  // Opcja „zrobione” z karty najbliższego terminu (zrobione terminy nie są pilne)
-  const kartaTerminu = settings.pinned_cards.find((c) => c.aggregation === "nearest_date");
-  const zrobione =
-    kartaTerminu?.done_option_id !== undefined
-      ? { fieldId: kartaTerminu.field_id, optionId: kartaTerminu.done_option_id }
-      : null;
+  // Opcja „zrobione” (zrobione terminy nie są pilne): starsze strony mają ją w dawnej karcie terminu,
+  // nowe biorą z szablonu po nazwie kolumny i opcji
+  const zrobione = zrobioneOpcje(settings, fields, templateKey);
 
   // Zaznaczone wiersze (id). Zmiana widoku, filtrów albo szukanej frazy czyści zaznaczenie, zamknięty sejf też.
   const [zaznaczone, setZaznaczone] = React.useState<string[]>([]);
@@ -610,6 +621,7 @@ export function PageTable({
           <UkladTelefonu render={renderPhone} api={{
             fields,
             rows: wierszeTelefonu,
+            allRows: zywe,
             readOnly: tylkoOdczyt,
             createOption: store.createOption,
             removeOption: store.removeOption,
@@ -626,16 +638,7 @@ export function PageTable({
         </div>
       )}
       <div className={cn("flex min-w-0 flex-col gap-3", renderPhone && "max-[799px]:hidden")}>
-        <PinnedCards
-          cards={settings.pinned_cards}
-          fields={fields}
-          rows={widoczneWiersze}
-          today={today}
-          onChange={(next) => void store.patchSettings({ pinned_cards: next })}
-          onAdd={() => setOknoKarty({ karta: null })}
-          onEdit={(index) => setOknoKarty({ karta: settings.pinned_cards[index] ?? null })}
-        />
-        {/* Okno karty montujemy dopiero po otwarciu, żeby każde zaczynało od stanu startowego */}
+        {templateKey === "subscriptions" && <SubscriptionCards fields={fields} rows={zywe} today={today} />}
         {importCsvOtwarty && (
           <CsvImportDialog
             open
@@ -649,45 +652,6 @@ export function PageTable({
             onImported={() => router.refresh()}
           />
         )}
-        {oknoKarty && (
-          <CardDialog
-            open
-            tableName={store.tableName}
-            fields={fields}
-            rows={widoczneWiersze}
-            today={today}
-            initial={oknoKarty.karta}
-            onCancel={() => setOknoKarty(null)}
-            onSave={(karta) => {
-              const edytowana = oknoKarty.karta;
-              // Nowa karta na końcu listy
-              if (edytowana === null) {
-                void store.patchSettings({ pinned_cards: [...settings.pinned_cards, karta] });
-                setOknoKarty(null);
-                return;
-              }
-              // Edycja: karta szukana w aktualnej liście — ten sam obiekt, a po odświeżeniu z serwera
-              // (nowe obiekty) karta o tej samej treści
-              let index = settings.pinned_cards.indexOf(edytowana);
-              if (index === -1) {
-                const tresc = JSON.stringify(edytowana);
-                index = settings.pinned_cards.findIndex((c) => JSON.stringify(c) === tresc);
-              }
-              // Karty już nie ma (usunięta przy otwartym oknie): nie dodajemy jej z powrotem
-              if (index === -1) {
-                toast.error("Tej karty już nie ma.");
-                setOknoKarty(null);
-                return;
-              }
-              void store.patchSettings({
-                pinned_cards: settings.pinned_cards.map((c, j) => (j === index ? karta : c)),
-              });
-              setOknoKarty(null);
-            }}
-          />
-        )}
-
-
         {/* S2Table: zakładki widoków po lewej, pasek narzędzi po prawej, linia pod spodem */}
         <div className="mt-1 flex flex-wrap items-end justify-between gap-2 border-b border-black/[.08]">
           <ViewTabs
@@ -813,17 +777,6 @@ export function PageTable({
                         className={POZYCJA}
                       >
                         Nowa kolumna
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setMenuTabeli(false);
-                          setOknoKarty({ karta: null });
-                        }}
-                        className={POZYCJA}
-                      >
-                        Dodaj kartę statystyki
                       </button>
                     </>
                   )}

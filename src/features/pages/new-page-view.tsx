@@ -126,7 +126,7 @@ export function NewPageView() {
             </h2>
             {/* .dlg-d: opis okna, 14 px, kolor muted, 4 px od tytułu */}
             <p id="np-desc" className="mt-1 mb-0 text-sm text-muted-foreground">
-              Szablon tworzy stronę z gotową tabelą. Pola, widoki i karty zmienisz później.
+              Szablon tworzy stronę z gotową tabelą. Pola i widoki zmienisz później.
             </p>
           </div>
           <Button variant="ghost" size="sm" icon aria-label="Zamknij" onClick={() => router.back()}>

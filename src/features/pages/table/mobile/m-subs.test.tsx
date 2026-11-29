@@ -62,20 +62,20 @@ describe("MSubs (CMSubs)", () => {
     expect(within(rocznie).getByText("903,87 zł")).toBeInTheDocument();
   });
 
-  it("pasek „Najbliżej”: aktywny wiersz z najwcześniejszym odnowieniem, kwota i czas", () => {
+  it("karta „Najbliższe odnowienie”: aktywny wiersz z najwcześniejszym odnowieniem, czas i kwota", () => {
     widok();
-    expect(screen.getByText(/Najbliżej:/)).toHaveTextContent("Najbliżej: Netflix · 43,00 zł");
-    // Plakietka z czasem (ostrzegawcza, pomarańczowa)
-    const plakietka = screen.getAllByText("za 3 dni").find((e) => e.className.includes("bg-warning-soft"));
-    expect(plakietka).toBeDefined();
+    const karta = screen.getByText("Najbliższe odnowienie").parentElement!;
+    expect(karta).toHaveTextContent("Netflix");
+    expect(karta).toHaveTextContent("za 3 dni · 43,00 zł");
   });
 
-  it("bez aktywnych wierszy z datą: „Brak odnowień” i bez plakietki", () => {
+
+  it("bez aktywnych wierszy: karta odnowienia „—”, „Aktywne” 0 z liczby wierszy", () => {
     widok(WIERSZE.map((w) => ({ ...w, Aktywna: false })));
-    expect(screen.getByText("Brak odnowień")).toBeInTheDocument();
-    expect(screen.queryByText(/Najbliżej:/)).not.toBeInTheDocument();
-    expect(document.querySelector(".bg-warning-soft")).toBeNull();
+    expect(screen.getByText("Najbliższe odnowienie").parentElement).toHaveTextContent("—brak");
+    expect(screen.getByText("Aktywne").parentElement).toHaveTextContent("Aktywne0z 4 w tabeli");
   });
+
 
   it("lista jest posortowana po następnym odnowieniu (anulowana też stoi wg daty)", () => {
     widok();
@@ -126,12 +126,12 @@ describe("MSubs (CMSubs)", () => {
     expect(nazwyListy()).toHaveLength(4);
   });
 
-  it("filtr nie zmienia sum ani paska „Najbliżej”", async () => {
+  it("filtr nie zmienia kart", async () => {
     const user = userEvent.setup();
     widok();
     await user.click(screen.getByRole("radio", { name: "Roczne" }));
     expect(screen.getByText("75,32 zł")).toBeInTheDocument();
-    expect(screen.getByText(/Najbliżej:/)).toHaveTextContent("Netflix");
+    expect(screen.getByText("Najbliższe odnowienie").parentElement).toHaveTextContent("Netflix");
   });
 
   it("stuknięcie wiersza otwiera arkusz tego wiersza", async () => {

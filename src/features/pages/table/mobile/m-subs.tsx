@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, Plus } from "lucide-react";
+import { ChevronLeft, Plus } from "lucide-react";
 
 import { Avatar, Button, Card, Segment, StatusBadge, type IsoDate } from "@/components/controls";
 import { cn } from "@/lib/utils";
@@ -17,20 +17,21 @@ import {
   type Cycle,
   type PageField,
 } from "../../fields";
-import { computeCard, type PageRow } from "../../table-model";
+import type { PageRow } from "../../table-model";
 import { OptionBadge } from "../option-badge";
+import { SubscriptionCards } from "../subscription-cards";
 
 type Filtr = "all" | "month" | "year";
 
 // Strona Subscriptions na telefonie (CMSubs.dc.html): nagłówek ze „Strony” i „Nowy wiersz”, tytuł 24 px,
-// karty „Miesięcznie” i „Rocznie”, pasek „Najbliżej”, segment „Filtr” i lista posortowana po następnym odnowieniu.
-// Dane to te same wiersze i pola co tabela webu (PageTable → renderPhone). Sumy liczy `computeCard` (sum_month /
-// sum_year, tylko aktywne wiersze), a następne odnowienie, cykl i aktywność wiersza te same funkcje modelu
+// 4 stałe karty w siatce 2×2, segment „Filtr” i lista posortowana po następnym odnowieniu.
+// Dane to te same wiersze i pola co tabela webu (PageTable → renderPhone). Karty liczy `subscriptionCards`, a następne odnowienie, cykl i aktywność wiersza te same funkcje modelu
 // co tabela i kalendarz (`nextRenewal`, `rowCycle`, `rowActive`, `relativeDue`). Filtr to tymczasowy stan klienta.
 export function MSubs({
   title,
   fields,
   rows,
+  allRows = rows,
   today,
   menu,
   onNewRow,
@@ -40,6 +41,8 @@ export function MSubs({
   fields: PageField[];
   // Wiersze po filtrze i sorcie tabeli, bez usuniętych
   rows: PageRow[];
+  // Wszystkie wiersze (karty liczą bez filtrów)
+  allRows?: PageRow[];
   today: IsoDate;
   // Przycisk „Więcej” (menu strony: nazwa, ikona, kolejność, kosz) między odstępem a „Nowy wiersz”
   menu?: React.ReactNode;
@@ -52,14 +55,6 @@ export function MSubs({
   const odnowieniePole = fields.find((f) => f.type === "renewal");
   const tytulowe = fields.find((f) => f.isTitle);
   const kategoriaPole = fields.find((f) => f.type === "select" || f.type === "status");
-
-  // Sumy z modelu kart (aktywne wiersze według „Tylko gdy zaznaczone” pola Data odnowienia)
-  const sumaMiesiac = kwotaPole
-    ? computeCard({ label: "", field_id: kwotaPole.id, aggregation: "sum_month" }, fields, rows, today)
-    : null;
-  const sumaRok = kwotaPole
-    ? computeCard({ label: "", field_id: kwotaPole.id, aggregation: "sum_year" }, fields, rows, today)
-    : null;
 
   // Jedna pozycja listy: wszystko, co wiersz pokazuje, liczone funkcjami modelu
   const pozycje = rows.map((wiersz) => {
@@ -97,9 +92,6 @@ export function MSubs({
     .slice()
     .sort((a, b) => (a.nastepne === null ? (b.nastepne === null ? 0 : 1) : b.nastepne === null ? -1 : a.nastepne < b.nastepne ? -1 : a.nastepne > b.nastepne ? 1 : 0));
   const lista = posortowane.filter((p) => filtr === "all" || p.cykl === filtr);
-  // Najbliższe odnowienie: pierwszy aktywny wiersz z datą (jak karta „Najbliższe odnowienie”)
-  const najblizszy = posortowane.find((p) => p.aktywny && p.nastepne !== null) ?? null;
-
   return (
     <div className="-mx-4 -mt-2 flex flex-col">
       <header className="m-head border-b-0 px-2">
@@ -118,42 +110,7 @@ export function MSubs({
       <div className="flex flex-col gap-4 px-4 pb-6">
         <h1 className="m-0 text-2xl font-semibold tracking-[-0.011em]">{title}</h1>
 
-        {/* Dwie karty sum: .lbl + 20/600 */}
-        <div className="grid grid-cols-2 gap-3">
-          <Card className="px-4 py-3.5">
-            <div className="text-xs font-medium text-muted-foreground">Miesięcznie</div>
-            <div className="mt-1.5 text-xl font-semibold tracking-[-0.02em] tabular-nums">
-              {sumaMiesiac ? `${sumaMiesiac.value} zł` : "—"}
-            </div>
-          </Card>
-          <Card className="px-4 py-3.5">
-            <div className="text-xs font-medium text-muted-foreground">Rocznie</div>
-            <div className="mt-1.5 text-xl font-semibold tracking-[-0.02em] tabular-nums">
-              {sumaRok ? `${sumaRok.value} zł` : "—"}
-            </div>
-          </Card>
-        </div>
-
-        {/* Pasek „Najbliżej”: ikona kalendarza, nazwa i kwota, plakietka z czasem do odnowienia */}
-        <Card className="flex-row items-center gap-3 bg-black/[.025] px-3.5 py-3">
-          <CalendarDays size={18} aria-hidden="true" className="flex-none text-muted-foreground" />
-          {najblizszy === null || najblizszy.czas === null ? (
-            <span className="flex-1 text-sm">Brak odnowień</span>
-          ) : (
-            <>
-              <span className="min-w-0 flex-1 text-sm">
-                Najbliżej:{" "}
-                <b className="font-semibold">
-                  {najblizszy.nazwa}
-                  {najblizszy.kwota && ` · ${formatMoney(najblizszy.kwota.amount)} zł`}
-                </b>
-              </span>
-              <StatusBadge tone="orange" className="flex-none tabular-nums">
-                {najblizszy.czas.text}
-              </StatusBadge>
-            </>
-          )}
-        </Card>
+        <SubscriptionCards fields={fields} rows={allRows} today={today} phone />
 
         <Segment
           ariaLabel="Filtr"

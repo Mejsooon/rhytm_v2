@@ -484,7 +484,7 @@ describe("EditorView", () => {
     expect(within(naglowekKsiazek).getByRole("button", { name: "Nowa książka" })).toBeInTheDocument();
   });
 
-  it("strona z szablonu Books (dawna, z blokiem tekstu) pokazuje blok tekstu i tabelę z kartami", () => {
+  it("strona z szablonu Books (dawna, z blokiem tekstu) pokazuje blok tekstu i tabelę", () => {
     let n = 0;
     const [tabela] = buildTemplateBlocks("books", () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`);
     const d = stronaTestowa("books", "Books", [{ Tytuł: "Diuna", Status: "Czytam" }]);
@@ -494,8 +494,7 @@ describe("EditorView", () => {
     ];
     render(<EditorView data={{ ...d, blocks: bloki }} />);
     expect(screen.getByRole("textbox", { name: "Akapit" })).toHaveValue("Co czytam");
-    // Trzy karty i przycisk „Karta” na końcu rzędu
-    expect(screen.getByTestId("przypiete-karty").children).toHaveLength(4);
+    expect(screen.queryByTestId("karta")).not.toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Zapisane widoki" })).toBeInTheDocument();
     expect(screen.getByRole("row", { name: /Diuna/ })).toBeInTheDocument();
   });

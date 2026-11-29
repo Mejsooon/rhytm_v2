@@ -140,3 +140,8 @@ Inne:
   Każda platforma dostaje swój.
 - `CMNewPage` nadal wspomina „Karta: liczba przeczytanych w tym roku” przy Książkach — pomijam (decyzja 1).
 - `done_option_id` istniejących stron Projektów migracja przepisuje do ustawień kolumny daty.
+
+## Decyzje Mejsona (29.11)
+- Moduł przejmuje najstarszą stronę z szablonu tylko, gdy pasuje (jedna tabela z potrzebnymi kolumnami); inaczej zostaje zwykłą stroną i powstaje nowy moduł.
+- Moduł ma stałą nazwę „Subskrypcje” i ikonę portfela.
+- Claude sam scala 3 PR po zielonym CI (pakiet 3 po migracji Mejsona).

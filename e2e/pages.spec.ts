@@ -59,10 +59,6 @@ test.describe("strony", () => {
     await zapisStatusu;
     await expect(status).toHaveText("Czytam");
 
-    // Karta „Czytam teraz” liczy się na żywo
-    const karta = page.getByTestId("karta").filter({ hasText: "Czytam teraz" });
-    await expect(karta).toHaveText(/Czytam teraz\s*1/);
-
     // Ocena: czwarta gwiazdka w komórce
     const gwiazdka = wiersz.getByRole("button", { name: "Ocena 4 na 5" });
     const zapisOceny = page.waitForResponse(AKCJA_SERWERA);
@@ -77,13 +73,11 @@ test.describe("strony", () => {
     await wiersz.hover();
     await wiersz.getByRole("button", { name: "Usuń wiersz" }).click();
     await expect(wiersz).toHaveCount(0);
-    await expect(karta).toHaveText(/Czytam teraz\s*0/);
     // „Cofnij” pojawia się dopiero po zapisanym usunięciu
     await page.getByRole("button", { name: "Cofnij" }).click();
     await expect(wiersz).toHaveCount(1);
     await expect(tytul).toHaveValue("Diuna");
     await expect(status).toHaveText("Czytam");
-    await expect(karta).toHaveText(/Czytam teraz\s*1/);
   });
 
   // Cztery książki w różnych statusach (zasiew przez API administratora) i odświeżenie strony
@@ -309,8 +303,8 @@ test.describe("strony", () => {
     await zalozKontoStron(page, info.project.name);
     await utworzSubscriptions(page);
 
-    const sumaMiesieczna = page.getByTestId("karta").filter({ hasText: "Σ miesięcznie" });
-    const sumaRoczna = page.getByTestId("karta").filter({ hasText: "Σ rocznie" });
+    const sumaMiesieczna = page.getByTestId("karta").filter({ hasText: "Miesięcznie łącznie" });
+    const sumaRoczna = page.getByTestId("karta").filter({ hasText: "Rocznie łącznie" });
     const najblizsze = page.getByTestId("karta").filter({ hasText: "Najbliższe odnowienie" });
 
     // „Nowy wiersz”: nazwa „Netflix” (Enter zapisuje od razu), potem kwota 43 (zapis przy pisaniu)
@@ -346,12 +340,12 @@ test.describe("strony", () => {
     await expect(sumaRoczna).toContainText("0,00");
     await expect(wiersz.getByText("anulowana")).toBeVisible();
 
-    // Data odnowienia „Dziś”: wiersz nieaktywny, więc karta mówi „Brak odnowień”
+    // Data odnowienia „Dziś”: wiersz nieaktywny, więc karta pokazuje „brak”
     await wiersz.getByRole("button", { name: /^Data odnowienia: / }).click();
     const zapisDaty = page.waitForResponse(AKCJA_SERWERA);
     await page.getByRole("button", { name: "Dziś", exact: true }).click();
     await zapisDaty;
-    await expect(najblizsze).toContainText("Brak odnowień");
+    await expect(najblizsze).toContainText("brak");
 
     // Po zaznaczeniu „Aktywna” karta pokazuje Netflix i „dziś”
     const zapisPonowny = page.waitForResponse(AKCJA_SERWERA);
@@ -518,56 +512,6 @@ test.describe("strony", () => {
 
     await page.reload();
     await expect(uchwyt).toHaveAttribute("aria-valuenow", "240");
-  });
-
-  test("karty: „Dodaj kartę” → „Czytam teraz” widoczna po przeładowaniu", async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
-    await zalozKontoStron(page, info.project.name);
-    await utworzBooks(page);
-
-    // Szablon ma już kartę „Czytam teraz”: najpierw ją usuwamy z menu karty
-    const karta = page.getByTestId("karta").filter({ hasText: "Czytam teraz" });
-    await expect(karta).toHaveCount(1);
-    await karta.hover();
-    await karta.getByRole("button", { name: "Menu karty" }).click();
-    const usuniecie = page.waitForResponse(AKCJA_SERWERA);
-    await page
-      .getByRole("menu", { name: "Menu karty" })
-      .getByRole("menuitem", { name: "Usuń kartę" })
-      .click();
-    await usuniecie;
-    await expect(karta).toHaveCount(0);
-
-    // „Dodaj kartę” → kolumna Status, „Liczba wierszy z opcją”, opcja Czytam, napis
-    await page.getByRole("button", { name: "Dodaj kartę", exact: true }).click();
-    const okno = page.getByRole("dialog", { name: "Nowa karta" });
-    await expect(okno).toBeVisible();
-    await okno
-      .getByRole("radiogroup", { name: "Kolumna" })
-      .getByRole("radio", { name: "Status" })
-      .click();
-    await okno
-      .getByRole("radiogroup", { name: "Co policzyć" })
-      .getByRole("radio", { name: /Liczba wierszy z opcją/ })
-      .click();
-    await okno
-      .getByRole("radiogroup", { name: "Opcja" })
-      .getByRole("radio", { name: "Czytam", exact: true })
-      .click();
-    await okno.getByRole("textbox", { name: "Napis" }).fill("Czytam teraz");
-    await expect(okno.getByTestId("podglad-karty")).toHaveText(
-      /Czytam teraz\s*0/,
-    );
-    const dodanie = page.waitForResponse(AKCJA_SERWERA);
-    await okno.getByRole("button", { name: "Dodaj kartę", exact: true }).click();
-    await dodanie;
-    await expect(okno).toHaveCount(0);
-    await expect(karta).toHaveText(/Czytam teraz\s*0/);
-
-    await page.reload();
-    await expect(karta).toHaveText(/Czytam teraz\s*0/);
   });
 
   test("„Nowa strona” w pasku bocznym otwiera okno wyboru szablonu", async ({
