@@ -74,8 +74,8 @@ html body button.m-row.row-btn{width:100%;border:0;background:none;font:inherit;
 class Component extends DCLogic {
   renderVals() {
     const S = this.state || {};
-    const T = [['empty', 'Pusta strona', 'Bez tabeli. Tabelę, listę albo nagłówek wstawisz, wpisując „/”.', [], ''], ['subs', 'Subskrypcje', 'Twoje subskrypcje i ich odnowienia.', ['Nazwa', 'Kwota cykliczna', 'Data odnowienia', 'Kategoria', 'Aktywna'], 'Terminy trafią do kalendarza głównego. Karty: Σ miesięcznie, Σ rocznie, najbliższe odnowienie.'], ['proj', 'Projekty', 'Projekty na studia, własne i dla klientów.', ['Nazwa', 'Status', 'Termin', 'Repo', 'Obszar'], 'Terminy trafią do kalendarza głównego.'], ['books', 'Książki', 'Co czytam, co przeczytałem i co chcę przeczytać.', ['Tytuł', 'Autor', 'Status', 'Ocena', 'Przeczytana'], 'Karta: liczba przeczytanych w tym roku.'], ['web', 'Strony WWW', 'Strony klientów: URL, klient, status.', ['Nazwa', 'URL', 'Klient', 'Status', 'Hosting'], '']];
-    const tp = S.tp || 'subs', cur = T.find((t) => t[0] === tp);
+    const T = [['empty', 'Pusta strona', 'Bez tabeli. Tabelę, listę albo nagłówek wstawisz, wpisując „/”.', [], ''], ['proj', 'Projekty', 'Projekty na studia, własne i dla klientów.', ['Nazwa', 'Status', 'Termin', 'Repo', 'Obszar'], 'Terminy trafią do kalendarza głównego.'], ['books', 'Książki', 'Co czytam, co przeczytałem i co chcę przeczytać.', ['Tytuł', 'Autor', 'Status', 'Ocena', 'Przeczytana'], 'Karta: liczba przeczytanych w tym roku.'], ['web', 'Strony WWW', 'Strony klientów: URL, klient, status.', ['Nazwa', 'URL', 'Klient', 'Status', 'Hosting'], '']];
+    const tp = S.tp || 'proj', cur = T.find((t) => t[0] === tp);
     return {
       name: S.name ?? cur[1], setName: (e) => this.setState({ name: e.target.value }),
       tpls: T.map((t) => ({ t: t[1], d: t[2], on: t[0] === tp, p: t[0] === tp ? 'true' : 'false', s: t[0] === tp ? 'background:rgba(0,0,0,.03)' : '', pick: () => this.setState({ tp: t[0], name: t[0] === 'empty' ? '' : t[1] }) })),
