@@ -65,7 +65,7 @@ html body .m-screen .card :is(.card-h,.card-p,.foot,.m-row){padding-left:16px;pa
     </section>
     <section class="card" style="{{offS}}">
       <div class="card-h"><h2 class="card-t">Rodzaje</h2></div>
-      <div style="padding:4px 0"><sc-for list="{{kinds}}" as="k" hint-placeholder-count="3"><div class="m-row" style="min-height:60px"><span style="flex:1;min-width:0"><span style="display:block;font-weight:500">{{k.t}}</span><span class="hint">{{k.d}}</span></span><button type="button" class="sw m-hit" role="switch" aria-checked="{{k.on}}" aria-label="{{k.t}}" onClick="{{k.toggle}}"></button></div></sc-for></div>
+      <div style="padding:4px 0"><sc-for list="{{kinds}}" as="k" hint-placeholder-count="7"><div class="m-row" style="min-height:60px"><span style="flex:1;min-width:0"><span style="display:block;font-weight:500">{{k.t}}</span><span class="hint">{{k.d}}</span></span><button type="button" class="sw m-hit" role="switch" aria-checked="{{k.on}}" aria-label="{{k.t}}" onClick="{{k.toggle}}"></button></div></sc-for></div>
     </section>
     <section class="card" style="{{offS}}">
       <div class="m-row" style="min-height:60px"><span style="flex:1;min-width:0"><span style="display:block;font-weight:500">Cicha noc</span><span class="hint">Bez powiadomień {{quietTxt}}</span></span><button type="button" class="sw m-hit" role="switch" aria-checked="{{quiet}}" aria-label="Cicha noc" onClick="{{quietToggle}}"></button></div>
@@ -88,11 +88,11 @@ class Component extends DCLogic {
   renderVals() {
     const S = this.state || {};
     const push = S.push ?? true;
-    const K = S.k || { block: true, renew: true, hab: true };
+    const K = S.k || { block: true, renew: true, hab: true, sport: true, rec: true, streak: true, renewed: false };
     const quiet = S.quiet ?? true;
     const D = S.d || { a: true, b: true };
     const H = S.h || { a: '21:30', b: '20:30', c: '20:00', d: '22:45' };
-    const KINDS = [['block', 'Start bloku w kalendarzu', '5 minut przed rozpoczęciem bloku'], ['renew', 'Odnowienia subskrypcji', 'Dzień przed odnowieniem, o 9:00'], ['hab', 'Przypomnienia o nawykach', 'O godzinie ustawionej przy nawyku']];
+    const KINDS = [['block', 'Start bloku w kalendarzu', '5 minut przed rozpoczęciem bloku'], ['renew', 'Odnowienia subskrypcji', 'Dzień przed odnowieniem, o 9:00'], ['hab', 'Przypomnienia o nawykach', 'O godzinie ustawionej przy nawyku'], ['sport', 'Trening w planie', 'Rano o 8:00 w dniu zaplanowanego treningu'], ['rec', 'Nowe rekordy', 'Po zapisaniu treningu, w którym padł rekord'], ['streak', 'Serie nawyków', 'Przy 7, 10, 14, 21 i 30 dniach, potem co 30'], ['renewed', 'Odnowione subskrypcje', 'W dniu odnowienia']];
     const DEV = [['a', 'Safari · iPhone', 'to urządzenie · włączone 24.11.2026'], ['b', 'Chrome · Parrot OS', 'włączone 12.11.2026']];
     const HAB = [['a', 'Czytanie 20 min'], ['b', 'Rozciąganie'], ['c', 'Woda 2 l'], ['d', 'Bez telefonu po 23:00']];
     const anyDev = push && DEV.some((d) => D[d[0]]);

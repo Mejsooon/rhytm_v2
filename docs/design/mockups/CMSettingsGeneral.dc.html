@@ -140,7 +140,7 @@ class Component extends DCLogic {
         sub: !x[3] ? 'nie śledzę' : x[4] === null ? (x[0] === 'gym' ? 'liczy się do celu treningów' : 'bez osobnego celu') : x[5] + ' na tydzień',
         hasGoal: x[3] && x[4] !== null, goal: String(x[4] ?? ''), minusLbl: 'Mniej: ' + x[1], plusLbl: 'Więcej: ' + x[1],
         down: () => setSp(x[0], 4, Math.max(1, (x[4] || 1) - 1)), up: () => setSp(x[0], 4, (x[4] || 0) + 1) })),
-      spMsg: SP.some((x) => x[3]) ? 'Aktywność z celem dostaje własny kafelek na Dziś.' : 'Nic nie zaznaczone — na Dziś zostaną Nawyki i Sen.', spMsgS: '',
+      spMsg: SP.some((x) => x[3]) ? 'Aktywność z celem dostaje własny kafelek na Dziś.' : 'Nic nie zaznaczone — na Dziś zostaną same Nawyki i Sen.', spMsgS: '',
       tr, trOn: trOn ? 'true' : 'false', trToggle: () => this.setState({ trOn: !trOn }), trDown: () => this.setState({ tr: Math.max(1, tr - 1) }), trUp: () => this.setState({ tr: Math.min(14, tr + 1) }),
       km, kmOn: kmOn ? 'true' : 'false', kmToggle: () => this.setState({ kmOn: !kmOn }), kmDown: () => this.setState({ km: Math.max(1, km - 1) }), kmUp: () => this.setState({ km: Math.min(250, km + 1) }),
       curs: ['PLN', 'EUR', 'USD'].map((t) => ({ t, p: t === cur ? 'true' : 'false', pick: () => this.setState({ cur: t }) })),
