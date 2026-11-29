@@ -5,6 +5,8 @@ select plan(9);
 -- więc strony testowe wstawiamy tu i wołamy tę samą funkcję (jako właściciel, bez RLS).
 insert into auth.users (id, email)
 values ('00000000-0000-0000-0000-0000000000d1', 'szablony@test.pl');
+-- Plan Pro: test wstawia więcej stron niż limit Free
+update public.profiles set plan = 'pro';
 
 insert into public.pages (id, user_id, title, template_key, deleted_at)
 values

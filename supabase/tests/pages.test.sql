@@ -7,6 +7,9 @@ values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.pl'),
   ('00000000-0000-0000-0000-00000000000b', 'b@test.pl');
 
+-- Plan Pro: test tworzy więcej stron niż limit Free
+update public.profiles set plan = 'pro';
+
 update public.profiles set pending_pages = '{Subscriptions,Books}', onboarded_at = now()
 where user_id = '00000000-0000-0000-0000-00000000000a';
 -- B jeszcze w kreatorze: claim nie może zdjąć nazw przed końcem onboardingu.
