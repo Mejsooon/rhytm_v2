@@ -303,9 +303,9 @@ test.describe("strony", () => {
     await zalozKontoStron(page, info.project.name);
     await utworzSubscriptions(page);
 
-    const sumaMiesieczna = page.getByTestId("karta").filter({ hasText: "Miesięcznie łącznie" });
-    const sumaRoczna = page.getByTestId("karta").filter({ hasText: "Rocznie łącznie" });
-    const najblizsze = page.getByTestId("karta").filter({ hasText: "Najbliższe odnowienie" });
+    const sumaMiesieczna = page.getByTestId("karta").filter({ hasText: "Miesięcznie łącznie" }).filter({ visible: true });
+    const sumaRoczna = page.getByTestId("karta").filter({ hasText: "Rocznie łącznie" }).filter({ visible: true });
+    const najblizsze = page.getByTestId("karta").filter({ hasText: "Najbliższe odnowienie" }).filter({ visible: true });
 
     // „Nowy wiersz”: nazwa „Netflix” (Enter zapisuje od razu), potem kwota 43 (zapis przy pisaniu)
     await page.getByRole("button", { name: "Nowy wiersz", exact: true }).last().click();

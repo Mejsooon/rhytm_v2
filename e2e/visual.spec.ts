@@ -1122,7 +1122,7 @@ test.describe("ekrany z sesją", () => {
       return;
     }
     await expect(page.locator("tbody tr:has(input)")).toHaveCount(3);
-    await expect(page.getByTestId("karta")).toHaveCount(4);
+    await expect(page.getByTestId("karta").filter({ visible: true })).toHaveCount(4);
     await zrzut(page, "strony-subscriptions", projekt);
 
     // Okno „Nowe pole” z wybraną Kwotą cykliczną (S2AddField)
