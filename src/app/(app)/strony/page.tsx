@@ -4,12 +4,13 @@ import { connection } from "next/server";
 import { EmptyModule, ModuleHeader } from "@/components/shell/module-header";
 import { loadPages } from "@/features/pages/load-pages";
 import { MPages } from "@/features/pages/mobile/m-pages";
+import { subscriptionsSummary } from "@/features/subscriptions/load-subscriptions";
 
 // Bez przekierowania: serwer nie zna szerokości ekranu (web/telefon rozdziela sam CSS).
 // Telefon zawsze pokazuje listę stron (MPages), web — nagłówek i podpowiedź (lista żyje w sidebarze).
 async function Strony() {
   await connection();
-  const strony = await loadPages();
+  const [strony, subskrypcje] = await Promise.all([loadPages(), subscriptionsSummary()]);
 
   return (
     <>
@@ -21,7 +22,7 @@ async function Strony() {
             : "Wybierz stronę z listy po lewej."}
         </EmptyModule>
       </div>
-      <MPages pages={strony} />
+      <MPages pages={strony} subskrypcje={subskrypcje} />
     </>
   );
 }

@@ -21,7 +21,7 @@ const KROKI: { k: FirstStepKey; title: string; sub: string; cta: string; href?: 
   { k: "nawyk", title: "Utwórz pierwszy nawyk", sub: "Codziennie albo w wybrane dni tygodnia.", cta: "Nowy nawyk" },
   { k: "trening", title: "Zapisz trening", sub: "Bieg albo siłownia. Pojawi się też w kalendarzu.", cta: "Nowy bieg" },
   { k: "push", title: "Włącz powiadomienia", sub: "Przypomnienia nawyków, start bloku, odnowienia.", cta: "Włącz", href: "/ustawienia/powiadomienia" },
-  { k: "strona", title: "Utwórz stronę z szablonu", sub: "Książki, Subskrypcje, Projekty albo pusta strona.", cta: "Wybierz szablon", href: "/strony/nowa" },
+  { k: "strona", title: "Utwórz stronę z szablonu", sub: "Książki, Projekty albo pusta strona.", cta: "Wybierz szablon", href: "/strony/nowa" },
 ];
 
 export function FirstSteps({

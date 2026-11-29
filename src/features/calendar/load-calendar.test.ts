@@ -522,7 +522,6 @@ describe("loadRenewals", () => {
     expect(pierwsze.eq).toHaveBeenCalledWith("type", "renewal");
     expect(pierwsze.is).toHaveBeenCalledWith("page_blocks.deleted_at", null);
     expect(pierwsze.is).toHaveBeenCalledWith("page_blocks.pages.deleted_at", null);
-    expect(pierwsze.eq).toHaveBeenCalledWith("page_blocks.pages.is_system", false);
     expect(wiersze.is).toHaveBeenCalledWith("deleted_at", null);
   });
 

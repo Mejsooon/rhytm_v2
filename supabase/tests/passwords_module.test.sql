@@ -15,7 +15,7 @@ select has_column('public', 'pages', 'is_system', 'pages.is_system istnieje');
 select ok((select c.column_default = 'false' and c.is_nullable = 'NO' from information_schema.columns as c
   where c.table_schema = 'public' and c.table_name = 'pages' and c.column_name = 'is_system'), 'is_system not null, domyślnie false');
 select ok((select i.indexdef like 'CREATE UNIQUE INDEX%WHERE is_system' from pg_indexes as i
-  where i.schemaname = 'public' and i.indexname = 'pages_one_system_per_user'), 'unikalny indeks jednej strony systemowej na użytkownika');
+  where i.schemaname = 'public' and i.indexname = 'pages_one_system_per_module'), 'unikalny indeks jednej strony systemowej na użytkownika');
 select ok(has_function_privilege('authenticated', 'public.ensure_passwords_page()', 'execute'),
   'authenticated wykonuje ensure_passwords_page');
 select is(has_function_privilege('anon', 'public.ensure_passwords_page()', 'execute'), false,

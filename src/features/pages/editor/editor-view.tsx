@@ -356,7 +356,7 @@ export function EditorView({ data, pages }: { data: LoadedPage; pages?: PageSumm
                 <span className="flex-1">
                   <b className="block font-medium">Wolisz gotowca?</b>
                   <span className="text-[13px] text-muted-foreground">
-                    Subskrypcje, Książki, Projekty albo Strony WWW z gotową tabelą i widokami.
+                    Książki, Projekty albo Strony WWW z gotową tabelą i widokami.
                   </span>
                 </span>
                 <Button size="xs" asChild>

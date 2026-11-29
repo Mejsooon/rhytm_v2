@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronRight, Lock, Plus, Search, Settings } from "lucide-react";
+import { ChevronRight, Lock, Plus, Search, Wallet, Settings } from "lucide-react";
 
 import { Button, Card } from "@/components/controls";
 import { useVault } from "@/features/vault/vault-provider";
@@ -16,7 +16,7 @@ import { rowsLabel } from "../rows-label";
 const IKONA_WIERSZA =
   "grid size-10 flex-none place-items-center rounded-[10px] border border-border bg-white shadow-xs";
 
-export function MPages({ pages }: { pages: PageSummary[] }) {
+export function MPages({ pages, subskrypcje }: { pages: PageSummary[]; subskrypcje?: string }) {
   const sejf = useVault();
   const [fraza, setFraza] = React.useState("");
 
@@ -25,7 +25,8 @@ export function MPages({ pages }: { pages: PageSummary[] }) {
     const tytul = p.title.trim() === "" ? "Bez tytułu" : p.title;
     return szukane === "" || tytul.toLowerCase().includes(szukane);
   });
-  // Moduł Hasła zawsze na górze listy (poza sekcjami stron); fraza „has…” go zostawia
+  // Moduły zawsze na górze listy (poza sekcjami stron); fraza „has…” / „sub…” je zostawia
+  const pokazSubskrypcje = szukane === "" || "subskrypcje".includes(szukane);
   const pokazHasla = szukane === "" || "hasła".includes(szukane);
   const ulubione = pasujace.filter((p) => p.favorite);
   const pozostale = pasujace.filter((p) => !p.favorite);
@@ -81,8 +82,23 @@ export function MPages({ pages }: { pages: PageSummary[] }) {
           />
         </label>
 
-        {pokazHasla && (
-          <Card className="overflow-hidden">
+        {(pokazSubskrypcje || pokazHasla) && (
+          <section>
+            <div className="mb-2 text-xs font-medium text-muted-foreground">Moduły</div>
+            <Card className="overflow-hidden">
+            {pokazSubskrypcje && (
+              <Link href="/subskrypcje" className="m-row py-2 hover:bg-panel">
+                <span aria-hidden="true" className={`${IKONA_WIERSZA} text-success`}>
+                  <Wallet size={18} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">Subskrypcje</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">{subskrypcje ?? "odnowienia i koszty"}</span>
+                </span>
+                <ChevronRight size={16} aria-hidden="true" className="flex-none text-faint-foreground" />
+              </Link>
+            )}
+            {pokazHasla && (
             <Link href="/hasla" className="m-row py-2 hover:bg-panel">
               <span aria-hidden="true" className={`${IKONA_WIERSZA} text-warning-foreground`}>
                 <Lock size={18} />
@@ -93,7 +109,9 @@ export function MPages({ pages }: { pages: PageSummary[] }) {
               </span>
               <ChevronRight size={16} aria-hidden="true" className="flex-none text-faint-foreground" />
             </Link>
-          </Card>
+            )}
+            </Card>
+          </section>
         )}
 
         {sekcje.map(
@@ -106,7 +124,7 @@ export function MPages({ pages }: { pages: PageSummary[] }) {
                     <Link key={strona.id} href={`/strony/${strona.id}`} className="m-row py-2 hover:bg-panel">
                       <span
                         aria-hidden="true"
-                        className={`${IKONA_WIERSZA} ${strona.templateKey === "subscriptions" ? "text-success" : "text-muted-foreground"}`}
+                        className={`${IKONA_WIERSZA} text-muted-foreground`}
                       >
                         <PageIcon icon={strona.icon} size={18} />
                       </span>
@@ -128,7 +146,7 @@ export function MPages({ pages }: { pages: PageSummary[] }) {
             ),
         )}
 
-        {szukane !== "" && pasujace.length === 0 && !pokazHasla && (
+        {szukane !== "" && pasujace.length === 0 && !pokazHasla && !pokazSubskrypcje && (
           <p className="m-0 text-center text-[13px] text-muted-foreground">Nic nie znaleziono.</p>
         )}
 

@@ -299,7 +299,7 @@ describe("EditorView", () => {
     }
     const karta = screen.getByText("Wolisz gotowca?").closest("div")!;
     expect(karta).toHaveClass("border-dashed", "max-w-[560px]");
-    expect(within(karta).getByText("Subskrypcje, Książki, Projekty albo Strony WWW z gotową tabelą i widokami.")).toBeInTheDocument();
+    expect(within(karta).getByText("Książki, Projekty albo Strony WWW z gotową tabelą i widokami.")).toBeInTheDocument();
     expect(within(karta).getByRole("link", { name: "Użyj szablonu →" })).toHaveAttribute("href", "/strony/nowa");
     await user.click(screen.getByRole("button", { name: /Tekst/ }));
     await waitFor(() => expect(screen.queryByText("albo zacznij od:")).toBeNull());

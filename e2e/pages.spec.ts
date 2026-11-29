@@ -685,7 +685,7 @@ test.describe("strony", () => {
     await zalozKontoStron(page, info.project.name);
     await utworzSubscriptions(page);
 
-    await expect(page.getByRole("heading", { name: "Subskrypcje", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Subskrypcje", level: 1 }).filter({ visible: true }).first()).toBeVisible();
     // Dwa układy są w DOM, więc zawężamy do widocznych
     const miesiecznie = page.getByText("Miesięcznie", { exact: true }).filter({ visible: true }).locator("..");
     await expect(miesiecznie).toContainText("0,00 zł");
@@ -731,7 +731,9 @@ test.describe("strony", () => {
     // „Nowa strona” (nagłówek telefonu) prowadzi do wyboru szablonu; pusty szablon tworzy pustą stronę
     await page.getByRole("link", { name: "Nowa strona" }).first().click();
     await expect(page).toHaveURL(/\/strony\/nowa$/);
-    // Telefon: arkusz „Nowa strona” z paskiem „Anuluj · Nowa strona · Utwórz”; domyślnie pusta strona
+    // Telefon: arkusz „Nowa strona” z paskiem „Anuluj · Nowa strona · Utwórz”; domyślnie Projekty
+    // Telefon domyślnie zaznacza Projekty
+    await page.getByRole("button", { name: /^Pusta strona/ }).click();
     await page.getByRole("button", { name: "Utwórz", exact: true }).click();
     await expect(page).toHaveURL(/\/strony\/[0-9a-f-]{36}$/);
     await expect(

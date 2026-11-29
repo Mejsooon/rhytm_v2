@@ -17,11 +17,11 @@ import { formatClockTime, safeTimezone } from "@/lib/time/timezones";
 
 // Wyszukiwanie globalne (ekran /szukaj): strony i wiersze tabel, bloki kalendarza, nawyki, sport.
 // Tylko dane zalogowanego użytkownika (RLS + jawny filtr user_id). Sejf: nigdy pola Sekret
-// ani wiersze strony systemowej (Hasła) — te wiersze nie są nawet pobierane.
+// ani wiersze modułu Hasła — te wiersze nie są nawet pobierane.
 
 export type SearchItem = { title: string; meta: string; href: string };
 export type SearchGroup = {
-  title: "Strony" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen";
+  title: "Moduły" | "Strony" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen";
   items: SearchItem[];
 };
 export type SearchResult =
@@ -68,7 +68,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
       // Strony (także systemowa — Hasła — ale wyłącznie po tytule i bez licznika wierszy)
       supabase
         .from("pages")
-        .select("id, title, is_system, page_blocks(page_rows(count))")
+        .select("id, title, is_system, template_key, page_blocks(page_rows(count))")
         .eq("user_id", user.id)
         .is("deleted_at", null)
         .is("page_blocks.deleted_at", null)
@@ -80,14 +80,13 @@ export async function searchAll(q: string): Promise<SearchResult> {
       supabase
         .from("page_fields")
         .select(
-          "id, block_id, page_blocks!inner(id, page_id, deleted_at, pages!inner(id, title, is_system, deleted_at))",
+          "id, block_id, page_blocks!inner(id, page_id, deleted_at, pages!inner(id, title, is_system, template_key, deleted_at))",
         )
         .eq("user_id", user.id)
         .eq("is_title", true)
         .neq("type", "secret")
         .is("page_blocks.deleted_at", null)
-        .is("page_blocks.pages.deleted_at", null)
-        .eq("page_blocks.pages.is_system", false),
+        .is("page_blocks.pages.deleted_at", null),
       supabase
         .from("blocks")
         .select("*, block_exceptions(*)")
@@ -139,7 +138,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
   // Krok 2 (zależny od kroku 1): wiersze po polach tytułowych oraz odhaczenia znalezionych nawyków
   // Strona systemowa jest odrzucana jeszcze raz po stronie serwera aplikacji (obrona w głąb)
   const pola = (polaWynik.data ?? []).filter(
-    (p) => p.page_blocks && p.page_blocks.pages && !p.page_blocks.pages.is_system,
+    (p) => p.page_blocks && p.page_blocks.pages && p.page_blocks.pages.template_key !== "passwords",
   );
   const idPolTytulowych = pola.map((p) => p.id);
   const idBlokow = [...new Set(pola.map((p) => p.block_id))];
@@ -187,9 +186,10 @@ export async function searchAll(q: string): Promise<SearchResult> {
   // ---------- Strony, osobno wiersze tabel ----------
   const elementyStron: SearchItem[] = [];
   const elementyWierszy: SearchItem[] = [];
+  const elementyModulow: SearchItem[] = [];
   for (const s of stronyWynik.data ?? []) {
     if (s.is_system) {
-      elementyStron.push({ title: s.title, meta: "moduł", href: "/hasla" });
+      elementyModulow.push({ title: s.title, meta: "moduł", href: s.template_key === "subscriptions" ? "/subskrypcje" : "/hasla" });
       continue;
     }
     const wiersze = (s.page_blocks ?? []).reduce(
@@ -218,9 +218,10 @@ export async function searchAll(q: string): Promise<SearchResult> {
     elementyWierszy.push({
       title: tytul,
       meta: `w ${strona.title.trim() === "" ? "Bez tytułu" : strona.title}`,
-      href: `/strony/${strona.id}`,
+      href: strona.template_key === "subscriptions" && strona.is_system ? "/subskrypcje" : `/strony/${strona.id}`,
     });
   }
+  if (elementyModulow.length > 0) grupy.push({ title: "Moduły", items: elementyModulow });
   if (elementyStron.length > 0) {
     grupy.push({ title: "Strony", items: elementyStron.slice(0, LIMIT) });
   }

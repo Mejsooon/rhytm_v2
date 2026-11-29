@@ -109,6 +109,8 @@ export function ColumnMenu({
   onRemoveOption?: (optionId: string) => void;
   locked?: boolean;
 }) {
+  // Stała kolumna modułu Subskrypcje: nazwę można zmienić, typu i istnienia nie
+  const staly = field.config.system === true;
   const [podmenu, setPodmenu] = React.useState<"typ" | "podsumowanie" | "cykl" | "aktywne" | "domyslnyCykl" | null>(null);
   // Strona otwarcia podmenu: w lewo, gdy menu stoi przy prawej krawędzi okna
   const [wLewo, setWLewo] = React.useState(false);
@@ -502,7 +504,7 @@ export function ColumnMenu({
 
   const blokUsun = (
     <>
-        {!locked && (
+        {!locked && !staly && (
           <>
             <div className={MENU_SEPARATOR} />
             <button
@@ -590,7 +592,7 @@ export function ColumnMenu({
               type="button"
               role="menuitem"
               // Typu Sekret nie zmienia się w żadną stronę
-              disabled={field.isTitle || field.type === "secret"}
+              disabled={field.isTitle || field.type === "secret" || staly}
               aria-label={`Typ: ${meta.label} ›`}
               aria-haspopup="menu"
               aria-expanded={podmenu === "typ"}
@@ -707,7 +709,7 @@ export function ColumnMenu({
                     <Chip
                       key={t}
                       selected={t === field.type}
-                      disabled={field.isTitle || field.type === "secret"}
+                      disabled={field.isTitle || field.type === "secret" || staly}
                       onClick={() => {
                         if (t === field.type) return;
                         wykonaj(() => onPickType(t));
@@ -741,7 +743,7 @@ export function ColumnMenu({
             {blokPodsumowanie}
             {blokUkryj}
           </div>
-          {!locked && (
+          {!locked && !staly && (
             <Button variant="destructive-outline" disabled={field.isTitle} onClick={() => wykonaj(onDelete)}>
               Usuń kolumnę
             </Button>

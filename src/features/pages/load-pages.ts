@@ -10,6 +10,7 @@ import {
   TEMPLATES,
   type TemplateKey,
 } from "./templates";
+import { ensureSubscriptionsPage } from "@/features/subscriptions/load-subscriptions";
 
 export type PageSummary = {
   id: string;
@@ -39,12 +40,16 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
     const klucz = PENDING_TO_TEMPLATE[nazwa];
     if (!klucz) continue;
     const szablon = TEMPLATES[klucz];
-    const { error: bladTworzenia } = await supabase.rpc("create_page", {
-      p_title: szablon.name,
-      p_icon: szablon.icon,
-      p_template_key: klucz,
-      p_blocks: buildTemplateBlocks(klucz, () => crypto.randomUUID()) as unknown as Json,
-    });
+    // Subskrypcje to wbudowany moduł, nie zwykła strona
+    const { error: bladTworzenia } =
+      klucz === "subscriptions"
+        ? await ensureSubscriptionsPage(supabase)
+        : await supabase.rpc("create_page", {
+            p_title: szablon.name,
+            p_icon: szablon.icon,
+            p_template_key: klucz,
+            p_blocks: buildTemplateBlocks(klucz, () => crypto.randomUUID()) as unknown as Json,
+          });
     if (bladTworzenia) {
       // Nazwa jest już zdjęta z pending_pages, więc wracamy ją tam, żeby następny render spróbował ponownie
       console.error("Nie udało się utworzyć strony z onboardingu", nazwa, bladTworzenia);

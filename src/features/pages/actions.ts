@@ -1202,14 +1202,14 @@ export async function importCsvRows(
   // Strona systemowa (Hasła) ma stałe kolumny i nie przyjmuje importu
   const { data: strona, error: bladStrony } = await supabase
     .from("pages")
-    .select("is_system")
+    .select("is_system, template_key")
     .eq("id", blok.page_id)
     .eq("user_id", user.id)
     .is("deleted_at", null)
     .maybeSingle();
   if (bladStrony) return { ok: false, message: BLAD_ZAPISU };
   if (!strona) return { ok: false, message: BRAK_STRONY };
-  if (strona.is_system) return { ok: false, message: IMPORT_HASLA };
+  if (strona.is_system && strona.template_key === "passwords") return { ok: false, message: IMPORT_HASLA };
 
   const { data: istniejace, error: bladPol } = await supabase
     .from("page_fields")

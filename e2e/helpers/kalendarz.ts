@@ -6,7 +6,7 @@ import {
   uniqueEmail,
 } from "./konto";
 import { expect, type Page } from "@playwright/test";
-import { utworzSubscriptions } from "./strony";
+import { idSubskrypcji, utworzSubscriptions } from "./strony";
 
 // Stały tydzień testów: poniedziałek 11.01.2027, wtorek 12.01, kolejny wtorek 19.01.
 // Daty są w przyszłości i niezależne od „dziś”, więc testy nie zależą od zegara.
@@ -142,7 +142,7 @@ export async function zasiejOdnowienie(
   },
 ) {
   await utworzSubscriptions(page);
-  const pageId = page.url().split("/").at(-1)!;
+  const pageId = await idSubskrypcji(userId);
   const admin = adminClient();
   const { data: blok, error: bladBloku } = await admin
     .from("page_blocks")

@@ -85,10 +85,10 @@ export function MNewPage({
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium text-muted-foreground">Szablon</span>
             <span className="-mt-0.5 text-xs text-muted-foreground">
-              Szablon wstawia zwykłą stronę z gotową tabelą i kartami. Wszystko zmienisz później.
+              Szablon wstawia zwykłą stronę z gotową tabelą. Wszystko zmienisz później.
             </span>
             <Card role="group" aria-label="Szablon" className="mt-1.5 overflow-hidden">
-              {TEMPLATE_KEYS.map((klucz) => {
+              {TEMPLATE_KEYS.filter((k) => k !== "subscriptions").map((klucz) => {
                 const t = TEMPLATES[klucz];
                 const zaznaczony = klucz === selected;
                 return (

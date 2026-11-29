@@ -119,15 +119,19 @@ describe("MPages", () => {
     expect(within(screen.getByRole("link", { name: /Hasła/ })).getByText("sejf · odblokowany")).toBeInTheDocument();
   });
 
-  it("szukajka ma 44 px i pole 16 px; ikona Subscriptions jest zielona", () => {
-    render(<MPages pages={[strona("s", "Subscriptions", { templateKey: "subscriptions", rowCount: 7 })]} />);
+  it("szukajka ma 44 px i pole 16 px; Subskrypcje są w „Modułach” z zieloną ikoną", () => {
+    render(<MPages pages={STRONY} subskrypcje="7 wierszy · 195,30 zł/mies." />);
     const pole = screen.getByRole("searchbox", { name: "Szukaj stron" });
     expect(pole).toHaveAttribute("placeholder", "Szukaj stron");
     expect(pole).toHaveClass("text-base");
     expect(pole.closest("label")).toHaveClass("h-11");
-    const kafelek = screen.getByRole("link", { name: /Subscriptions/ }).querySelector("[data-page-icon]")!.parentElement!;
-    expect(kafelek).toHaveClass("text-success");
+    expect(screen.getByText("Moduły")).toBeInTheDocument();
+    const wiersz = screen.getByRole("link", { name: /Subskrypcje/ });
+    expect(wiersz).toHaveAttribute("href", "/subskrypcje");
+    expect(wiersz).toHaveTextContent("7 wierszy · 195,30 zł/mies.");
+    expect(wiersz.firstElementChild).toHaveClass("text-success");
   });
+
 
   it("⚙ prowadzi do /ustawienia", () => {
     render(<MPages pages={STRONY} />);

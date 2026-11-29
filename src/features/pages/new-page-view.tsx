@@ -29,8 +29,9 @@ function czyTelefon() {
   return typeof window.matchMedia === "function" && window.matchMedia("(max-width: 799px)").matches;
 }
 
-// Kolejność kart jak w makiecie: Pusta strona na całą szerokość, potem Subskrypcje, Książki, Projekty, Strony WWW
-const KOLEJNOSC: TemplateKey[] = ["empty", "subscriptions", "books", "projects", "websites"];
+// Kolejność kart jak w makiecie: Pusta strona na całą szerokość, potem Książki, Projekty, Strony WWW
+// (Subskrypcje to wbudowany moduł, nie szablon do wyboru)
+const KOLEJNOSC: TemplateKey[] = ["empty", "books", "projects", "websites"];
 // Znaki i nazwy typów pól z makiety (S2NewPage: IC i TN); reszta typów z FIELD_TYPE_META
 const ZNAK_TYPU: Partial<Record<FieldType, string>> = {
   select: "◉",
@@ -49,7 +50,9 @@ export function NewPageView() {
     czyTelefon,
     (): boolean | null => null,
   );
-  const [wybrany, setWybrany] = React.useState<TemplateKey>("empty");
+  const [wybor, setWybrany] = React.useState<TemplateKey | null>(null);
+  // Domyślny szablon: web — pusta strona, telefon — Projekty (CMNewPage)
+  const wybrany: TemplateKey = wybor ?? (telefon ? "projects" : "empty");
   const [fraza, setFraza] = React.useState("");
   // Nazwa wpisana przez użytkownika; bez niej pole pokazuje nazwę szablonu (pusta strona: bez nazwy, „Bez tytułu”)
   const [nazwaWlasna, setNazwaWlasna] = React.useState<string | null>(null);

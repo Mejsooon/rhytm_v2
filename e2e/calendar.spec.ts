@@ -328,7 +328,7 @@ test.describe("kalendarz (web)", () => {
   test("odnowienie subskrypcji w kalendarzu", async ({ page }, info) => {
     const { userId } = await zalozKontoKalendarza(page, info.project.name);
     // Stały tydzień testów (środa 13.01.2027, w przyszłości), więc wynik nie zależy od dnia ani pory
-    const idStrony = await zasiejOdnowienie(page, userId, {
+    await zasiejOdnowienie(page, userId, {
       title: "Netflix",
       amount: 43,
       date: SRODA,
@@ -343,7 +343,7 @@ test.describe("kalendarz (web)", () => {
     await expect(dymek).toContainText("Odnowienie · Subskrypcje");
     await expect(dymek).toContainText("13.02.2027");
     await dymek.getByRole("link", { name: "Otwórz w Subskrypcje" }).click();
-    await expect(page).toHaveURL(new RegExp(`/strony/${idStrony}$`));
+    await expect(page).toHaveURL(/\/subskrypcje$/);
 
     // Warstwa „Odnowienia” chowa wpis i zapisuje się na koncie
     await page.goto(TYDZIEN);
@@ -370,7 +370,7 @@ test.describe("kalendarz (telefon)", () => {
     page,
   }, info) => {
     const { userId } = await zalozKontoKalendarza(page, info.project.name);
-    const idStrony = await zasiejOdnowienie(page, userId, {
+    await zasiejOdnowienie(page, userId, {
       title: "Netflix",
       amount: 43,
       date: SRODA,
@@ -386,7 +386,7 @@ test.describe("kalendarz (telefon)", () => {
     await expect(arkusz).toContainText("13.02.2027");
     await expect(arkusz).toContainText("Tylko podgląd");
     await arkusz.getByRole("link", { name: "Otwórz w Subskrypcje" }).click();
-    await expect(page).toHaveURL(new RegExp(`/strony/${idStrony}$`));
+    await expect(page).toHaveURL(/\/subskrypcje$/);
 
     // Miesiąc: kropka odnowienia w komórce 13 stycznia
     await page.goto(`/kalendarz?widok=miesiac&data=${SRODA}`);
