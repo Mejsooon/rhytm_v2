@@ -568,6 +568,7 @@ test.describe("plan Free", () => {
     await expect(okno).toBeVisible();
     await okno.getByRole("link", { name: "Przejdź na Pro" }).click();
     await expect(page).toHaveURL(/\/ustawienia\/plan$/);
-    await expect(page.getByText("5 / 5")).toBeVisible();
+    // exact: karta w pasku bocznym ma „5 / 5 stron”
+    await expect(page.getByText("5 / 5", { exact: true })).toBeVisible();
   });
 });
