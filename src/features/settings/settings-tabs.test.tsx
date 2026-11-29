@@ -4,17 +4,18 @@ import { describe, expect, it } from "vitest";
 import { SETTINGS_TABS, SettingsTabs } from "./settings-tabs";
 
 describe("SettingsTabs", () => {
-  it("ma 5 zakładek z właściwymi adresami", () => {
+  it("ma 6 zakładek z właściwymi adresami", () => {
     expect(SETTINGS_TABS.map((t) => t.slug)).toEqual([
       "ogolne",
       "konto",
+      "plan",
       "powiadomienia",
       "kalendarz",
       "sejf",
     ]);
     render(<SettingsTabs active="ogolne" />);
     const nav = screen.getByRole("navigation", { name: "Sekcje ustawień" });
-    expect(nav.querySelectorAll("a")).toHaveLength(5);
+    expect(nav.querySelectorAll("a")).toHaveLength(6);
     expect(
       screen.getByRole("link", { name: "Konto i bezpieczeństwo" }),
     ).toHaveAttribute("href", "/ustawienia/konto");

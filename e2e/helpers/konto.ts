@@ -78,6 +78,10 @@ async function createUser(
   if (error || !data.user)
     throw new Error(`Nie udało się założyć konta testowego: ${error?.message}`);
 
+  // Konta testowe są na Pro, żeby limity Free nie przeszkadzały innym testom (test limitu przestawia na Free)
+  const { error: bladPlanu } = await admin.from("profiles").update({ plan: "pro" }).eq("user_id", data.user.id);
+  if (bladPlanu) throw new Error(`Nie udało się ustawić planu: ${bladPlanu.message}`);
+
   if (allSteps) {
     const { error: blad } = await admin
       .from("profiles")

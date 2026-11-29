@@ -79,7 +79,7 @@ describe("AppShell", () => {
       error: null,
     });
     await expect(powloka()).resolves.toBeTruthy();
-    expect(select).toHaveBeenCalledTimes(1);
+    expect(select).toHaveBeenCalledTimes(2); // profil i osobno plan
   });
 
   it("stara baza (42703) → drugie zapytanie bez kolumny, bez przekierowania", async () => {
