@@ -70,6 +70,7 @@ body{margin:0;background:#fafafa}
           <sc-if value="{{s2}}" hint-placeholder-val="{{false}}">
             <div><h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.02em">Do czego użyjesz rhytm?</h1><p class="muted" style="margin: 6px 0 0">Zaznacz wszystko, co pasuje. Ułożymy z tego kategorie, moduły i strony.</p></div>
             <sc-for list="{{groups}}" as="g" hint-placeholder-count="3"><div><div class="grp">{{g.t}}</div><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{g.items}}" as="u" hint-placeholder-count="4"><button type="button" class="uc" aria-pressed="{{u.p}}" onClick="{{u.toggle}}">{{u.t}}</button></sc-for></div></div></sc-for>
+            <sc-if value="{{othOn}}" hint-placeholder-val="{{false}}"><div style="border: 1px solid rgba(0,0,0,.08); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px"><span style="font-weight: 500">Jakie inne sporty? <span class="hint">· każdy możesz śledzić osobno</span></span><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{othList}}" as="x" hint-placeholder-count="6"><button type="button" class="uc" aria-pressed="{{x.p}}" onClick="{{x.toggle}}">{{x.t}}</button></sc-for></div><div style="display: flex; gap: 8px"><input class="gin" type="text" placeholder="Inny — wpisz nazwę" value="{{othDraft}}" onChange="{{othOnDraft}}" aria-label="Nazwa innego sportu" style="flex: 1; min-width: 0; text-align: left"><button type="button" class="btn sm" onClick="{{othAdd}}">Dodaj</button></div></div></sc-if>
             <sc-if value="{{hasGoals}}" hint-placeholder-val="{{true}}">
               <div style="border: 1px solid rgba(0,0,0,.08); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
                 <span style="font-weight: 500">Cele na tydzień <span class="hint">· zmienisz je w każdej chwili</span></span>
@@ -152,7 +153,7 @@ body{margin:0;background:#fafafa}
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"step":{"editor":"int","default":1,"min":1,"max":5},"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"pole":{"editor":"boolean","default":false},"step":{"editor":"int","default":1,"min":1,"max":5},"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -160,7 +161,8 @@ class Component extends DCLogic {
     // stan „po drodze”: kolejne kroki pokazujemy z wypełnionymi poprzednimi
     this.state = {
       step: st, name: 'Mejson', tz: 'Europe/Warsaw', week: 'pn', clock: '24', setOpen: false,
-      uses: { studia: true, run: true, gym: true, habits: true, sleep: true, pass: true },
+      uses: props && (props.pole === true || props.pole === 'true') ? { oth: true, habits: true, sleep: true } : { studia: true, run: true, gym: true, oth: true, habits: true, sleep: true, pass: true },
+      oths: props && (props.pole === true || props.pole === 'true') ? ['Pole dance'] : ['Tenis'],
       goals: { run: '25', gym: '3', sleep: '8' },
       cal: st >= 4 ? 'google' : null, sub: { pryw: true, uczelnia: true, urodziny: false },
       blocks: st >= 5 ? [{ id: 'b1', s: '08:00', e: '09:30', t: 'Zajęcia', c: 'Studia' }, { id: 'b2', s: '17:00', e: '18:00', t: 'Bieg 8 km', c: 'Sport' }] : [],
@@ -173,7 +175,7 @@ class Component extends DCLogic {
     const U = S.uses || {};
     const nm = (S.name || '').trim();
     const initials = (nm || 'Ty').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-    const CAT = { Studia: '#3b82f6', Praca: '#8b5cf6', Projekty: '#15803d', Dom: '#eab308', Sport: '#f59e0b' };
+    const CAT = { Studia: '#0070f3', Praca: '#7c3aed', Projekty: '#15803d', Dom: '#a16207', Sport: '#c2410c' };
     const dot = (c, n) => 'width:' + (n || 8) + 'px;height:' + (n || 8) + 'px;border-radius:50%;flex:none;display:inline-block;background:' + c;
     const T = ['Profil', 'Do czego', 'Kalendarz', 'Pierwszy dzień', 'Przypomnienia'];
     const go = (n) => this.setState({ step: n });
@@ -186,7 +188,11 @@ class Component extends DCLogic {
     const togU = (k) => this.setState({ uses: Object.assign({}, (this.state || {}).uses, { [k]: !((this.state || {}).uses || {})[k] }) });
     const G = S.goals || {};
     const setGoal = (k) => (e) => this.setState({ goals: Object.assign({}, (this.state || {}).goals, { [k]: e.target.value }) });
-    const goals = [U.run ? { t: 'Bieganie', v: G.run, u: 'km', on: setGoal('run') } : null, U.gym ? { t: 'Siłownia', v: G.gym, u: 'treningi', on: setGoal('gym') } : null, U.sleep ? { t: 'Sen', v: G.sleep, u: 'h na noc', on: setGoal('sleep') } : null].filter(Boolean);
+    // „Inne sporty” → które? Wybrane trafiają do Ustawienia › Twój sport i dostają własny kafelek na Dziś
+    const OTH = ['Pole dance', 'Tenis', 'Rower', 'Joga', 'Pływanie', 'Wspinaczka'];
+    const OS = S.oths || [];
+    const togO = (t) => this.setState({ oths: OS.indexOf(t) >= 0 ? OS.filter((x) => x !== t) : OS.concat([t]) });
+    const goals = [U.run ? { t: 'Bieganie', v: G.run, u: 'km', on: setGoal('run') } : null, U.gym ? { t: 'Siłownia', v: G.gym, u: 'treningi', on: setGoal('gym') } : null].concat(U.oth ? OS.map((t) => ({ t, v: G['o:' + t] || '2', u: 'sesje', on: setGoal('o:' + t) })) : []).concat([U.sleep ? { t: 'Sen', v: G.sleep, u: 'h na noc', on: setGoal('sleep') } : null]).filter(Boolean);
     const cats = [];
     if (U.studia) cats.push('Studia'); if (U.praca) cats.push('Praca'); if (U.firma) cats.push('Projekty'); if (U.dom) cats.push('Dom');
     if (U.run || U.gym || U.oth) cats.push('Sport');
@@ -200,7 +206,7 @@ class Component extends DCLogic {
     const EXT = [['10:00', '11:30', 'Wykład — Systemy operacyjne', 'uczelnia'], ['13:00', '13:30', 'Dentysta', 'pryw']];
     // krok 4 — bloki
     const SUG = [U.studia ? ['08:00', '09:30', 'Zajęcia', 'Studia'] : null, U.studia ? ['18:30', '20:00', 'Nauka do kolokwium', 'Studia'] : null, U.praca ? ['09:00', '17:00', 'Praca', 'Praca'] : null, U.firma ? ['14:00', '16:00', 'Projekt klienta', 'Projekty'] : null,
-      U.dom ? ['20:00', '20:30', 'Zakupy i pranie', 'Dom'] : null, U.run ? ['17:00', '18:00', 'Bieg 8 km', 'Sport'] : null, U.gym ? ['16:00', '17:30', 'Siłownia — Push', 'Sport'] : null, U.oth ? ['19:00', '20:00', 'Tenis', 'Sport'] : null].filter(Boolean);
+      U.dom ? ['20:00', '20:30', 'Zakupy i pranie', 'Dom'] : null, U.run ? ['17:00', '18:00', 'Bieg 8 km', 'Sport'] : null, U.gym ? ['16:00', '17:30', 'Siłownia — Push', 'Sport'] : null, U.oth ? ['19:00', '20:00', (S.oths || [])[0] || 'Tenis', 'Sport'] : null].filter(Boolean);
     const B = S.blocks || [];
     const has = (t) => B.some((b) => b.t === t);
     const upB = (id, p) => this.setState({ blocks: (this.state || {}).blocks.map((b) => (b.id === id ? Object.assign({}, b, p) : b)) });
@@ -227,6 +233,9 @@ class Component extends DCLogic {
       tzs: [['Europe/Warsaw', 'Warszawa'], ['Europe/London', 'Londyn'], ['America/New_York', 'Nowy Jork']].map((x) => ({ t: x[1], p: S.tz === x[0] ? 'true' : 'false', pick: () => this.setState({ tz: x[0] }) })),
       weeks: [['pn', 'Poniedziałek'], ['nd', 'Niedziela']].map((x) => ({ t: x[1], p: S.week === x[0] ? 'true' : 'false', pick: () => this.setState({ week: x[0] }) })),
       clocks: [['24', '24 h · 14:30'], ['12', '12 h · 2:30 PM']].map((x) => ({ t: x[1], p: S.clock === x[0] ? 'true' : 'false', pick: () => this.setState({ clock: x[0] }) })),
+      othOn: !!U.oth, othList: OTH.concat(OS.filter((t) => OTH.indexOf(t) < 0)).map((t) => ({ t, p: OS.indexOf(t) >= 0 ? 'true' : 'false', toggle: () => togO(t) })),
+      othDraft: S.othDraft || '', othOnDraft: (e) => this.setState({ othDraft: e.target.value }),
+      othAdd: () => { const t = (S.othDraft || '').trim(); if (t && OS.indexOf(t) < 0) this.setState({ oths: OS.concat([t]), othDraft: '' }); },
       groups: GR.map((g) => ({ t: g[0], items: g[1].map((x) => ({ t: x[1], p: U[x[0]] ? 'true' : 'false', toggle: () => togU(x[0]) })) })),
       hasGoals: goals.length > 0, goals,
       cals: CALS.map((c) => { const on = S.cal === c[0]; return { t: c[2], d: on ? 'Połączono · mejson@gmail.com' : c[3], l: c[1], ls: c[4], p: on ? 'true' : 'false', b: on ? 'Rozłącz' : 'Połącz', bc: on ? 'btn sm' : 'btnp sm', pick: () => this.setState({ cal: on ? null : c[0] }) }; }),

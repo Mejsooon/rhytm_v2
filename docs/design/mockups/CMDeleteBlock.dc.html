@@ -54,7 +54,7 @@ html body button.m-row.row-btn{width:100%;border:0;background:none;font:inherit;
 </style>
 </helmet>
 <div class="m-screen">
-  <header class="m-head" style="padding-top:4px;padding-bottom:4px"><div style="flex:1"><div class="lbl">2026 · tydzień 46</div><h1 class="m-title">Listopad</h1></div></header>
+  <header class="m-head" style="padding-top:4px;padding-bottom:4px"><div style="flex:1"><div class="lbl">2026 · tydzień 47</div><h1 class="m-title">Listopad</h1></div></header>
   <div class="m-body" style="opacity:.45;display:flex;flex-direction:column;gap:16px" aria-hidden="true"><div class="card" style="height:64px"></div><div class="card" style="height:400px"></div></div>
   <a href="CMCalendarDay.dc.html" class="backdrop" aria-label="Zamknij"></a>
   <div class="dlg m-sheet" role="dialog" aria-label="Usunąć blok?" style="padding-bottom:20px">
@@ -74,10 +74,10 @@ class Component extends DCLogic {
     const S = this.state || {};
     const rec = this.props.cykliczny ?? true;
     const pick = S.pick || 'one';
-    const O = [['one', 'Tylko to wystąpienie', 'nd 15.11. Inne tygodnie zostają.'], ['next', 'To i następne', 'Od 15.11 w przód. Wcześniejsze wystąpienia zostają.'], ['all', 'Wszystkie wystąpienia', 'Cała seria, także przeszłe tygodnie.']];
+    const O = [['one', 'Tylko to wystąpienie', 'wt 17.11. Inne tygodnie zostają.'], ['next', 'To i następne', 'Od 17.11 w przód. Wcześniejsze wystąpienia zostają.'], ['all', 'Wszystkie wystąpienia', 'Cała seria, także przeszłe tygodnie.']];
     return {
       rec,
-      sub: rec ? '„Bieg 10 km” · co tydzień w niedziele · 16:00–17:00' : '„Matematyka — ćwiczenia” · nd 15.11 · 13:00–14:30',
+      sub: rec ? '„rhytm — kod” · co tydzień we wtorki · 10:00–12:30' : '„Fryzjer” · pt 20.11 · 12:00–12:45',
       opts: O.map((o) => ({ t: o[1], d: o[2], on: o[0] === pick, pick: () => this.setState({ pick: o[0] }) })),
       note: rec ? 'Usunięte wystąpienia znikną razem z zadaniami.' : 'Blok zniknie z kalendarza razem z zadaniami.'
     };

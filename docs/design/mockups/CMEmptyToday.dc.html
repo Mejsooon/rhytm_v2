@@ -108,9 +108,9 @@ html body .plan-block{display:flex;align-items:center;gap:12px;min-height:56px;p
 class Component extends DCLogic {
   renderVals() {
     const S = this.state || {};
-    const H = S.h || { w: true, r: true, e: false, m: false, s: false };
+    const H = S.h || { w: true, r: true, t: false, p: false, b: true };
     // Nazwa, passa (liczba, jednostka): jak „Nawyki na dziś” na webie (S2Today).
-    const HAB = [['w', 'Woda 2 l', 6, 'd'], ['r', 'Czytanie 20 min', 3, 'd'], ['e', 'Angielski', 2, 't'], ['m', 'Medytacja', 0, 'd'], ['s', 'Rozciąganie', 2, 'd']];
+    const HAB = [['w', 'Woda 2 l', 11, 'd'], ['r', 'Czytanie 20 min', 5, 'd'], ['t', 'Bez telefonu po 23:00', 1, 'd'], ['p', 'Suplementy', 21, 'd'], ['b', 'Bez słodyczy', 1, 'd']];
     const passa = (n, u) => n === 0 ? 'zacznij passę' : u === 't' ? n + ' tyg. z rzędu' : n === 1 ? '1 dzień z rzędu' : n + ' dni z rzędu';
     return {
       week: [
@@ -121,8 +121,9 @@ class Component extends DCLogic {
       ],
       habits: HAB.map((x) => {
         const on = !!H[x[0]];
-        return { t: x[1], on: on ? 'true' : 'false', streak: passa(x[2], x[3]), hasStreak: x[2] > 0,
-          streakC: x[2] >= 3 ? '#c2410c' : '#686868',
+        const n = x[2] + (on ? 1 : 0);
+        return { t: x[1], on: on ? 'true' : 'false', streak: passa(n, x[3]), hasStreak: n > 0,
+          streakC: n >= 3 ? '#c2410c' : '#686868',
           tileS: on ? 'border-color:rgba(0,0,0,.24);background:rgba(0,0,0,.02)' : '',
           cbxS: on ? 'background:#262626;border-color:#262626;color:#fafafa' : 'color:transparent',
           toggle: () => this.setState({ h: Object.assign({}, H, { [x[0]]: !on }) }) };

@@ -63,7 +63,7 @@ body{margin:0;background:#ffffff}
 class Component extends DCLogic {
   renderVals() {
     const st = this.state || {};
-    const H = [['med', 'Medytacja 10 min', 'zarchiwizowany 02.11 · najdłuższa seria 21 dni · 64 odhaczenia'], ['ang', 'Angielski 15 min', 'zarchiwizowany 18.10 · najdłuższa seria 9 dni · 31 odhaczeń'], ['zim', 'Zimny prysznic', 'zarchiwizowany 01.09 · najdłuższa seria 14 dni · 40 odhaczeń']];
+    const H = [['med', 'Medytacja 10 min', 'zarchiwizowany 02.11 · najdłuższa seria 19 dni · 78 odhaczeń'], ['ang', 'Angielski 15 min', 'zarchiwizowany 18.10 · najdłuższa seria 4 dni · 44 odhaczenia'], ['zim', 'Zimny prysznic', 'zarchiwizowany 01.09 · najdłuższa seria 10 dni · 62 odhaczenia']];
     const gone = st.gone || {};
     const left = H.filter((h) => !gone[h[0]]);
     const act = (h, t) => this.setState({ gone: Object.assign({}, gone, { [h[0]]: t }), last: h[0], toast: t === 'r' ? 'Przywrócono „' + h[1] + '” — jest znów na liście nawyków.' : 'Usunięto „' + h[1] + '” z historią.' });

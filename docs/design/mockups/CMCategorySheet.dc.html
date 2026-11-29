@@ -54,7 +54,7 @@ html body button.m-row.row-btn{width:100%;border:0;background:none;font:inherit;
 </style>
 </helmet>
 <div class="m-screen">
-  <header class="m-head" style="padding-top:4px;padding-bottom:4px"><div style="flex:1"><div class="lbl">2026 · tydzień 46</div><h1 class="m-title">Listopad</h1></div></header>
+  <header class="m-head" style="padding-top:4px;padding-bottom:4px"><div style="flex:1"><div class="lbl">2026 · tydzień 47</div><h1 class="m-title">Listopad</h1></div></header>
   <div class="m-body" style="opacity:.45;display:flex;flex-direction:column;gap:16px" aria-hidden="true"><div class="card" style="height:64px"></div><div class="card" style="height:400px"></div></div>
   <a href="CMCalendarDay.dc.html" class="backdrop" aria-label="Zamknij"></a>
   <div class="dlg m-sheet" role="dialog" aria-label="Nowa kategoria" style="padding-bottom:20px">
@@ -75,7 +75,8 @@ html body button.m-row.row-btn{width:100%;border:0;background:none;font:inherit;
 class Component extends DCLogic {
   renderVals() {
     const S = this.state || {};
-    const C = [['Czerwony', '#dc2626', false], ['Pomarańczowy', '#ea580c', false], ['Musztardowy', '#a16207', true], ['Zielony', '#15803d', true], ['Morski', '#0f766e', false], ['Niebieski', '#3b82f6', true], ['Fioletowy', '#8b5cf6', true], ['Grafitowy', '#525252', false]];
+    // 8 kolorów jak w aplikacji; zajęte: Studia, Projekty, Praca, Sport, Dom
+    const C = [['Niebieski', '#0070f3', true], ['Zielony', '#15803d', true], ['Fioletowy', '#7c3aed', true], ['Pomarańczowy', '#c2410c', true], ['Czerwony', '#b91c1c', false], ['Morski', '#0e7490', false], ['Musztardowy', '#a16207', true], ['Grafitowy', '#525252', false]];
     const col = S.col || 'Morski', name = S.name ?? 'Angielski';
     const hex = C.find((c) => c[0] === col)[1];
     return {

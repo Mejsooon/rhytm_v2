@@ -67,8 +67,8 @@ class Component extends DCLogic {
     const ex = (name, sets, reps, rest) => ({ id: name, name, sets, reps, rest: rest || '2:00' });
     const SEED = [
       { id: 't1', name: 'Push', last: 'czw 12.11', days: [3], ex: [ex('Wyciskanie na ławce', 4, '5–6', '3:00'), ex('Wyciskanie hantli skos', 3, '8–10'), ex('Pompki na poręczach', 3, '10–12'), ex('Wznosy bokiem', 3, '12–15', '1:30')] },
-      { id: 't2', name: 'Pull', last: 'pt 06.11', days: [4], ex: [ex('Martwy ciąg', 3, '5', '3:00'), ex('Podciąganie', 3, '6–8'), ex('Wiosłowanie sztangą', 3, '8–10'), ex('Face pull', 3, '12–15', '1:30'), ex('Uginanie hantli', 3, '10–12', '1:30')] },
-      { id: 't3', name: 'Nogi', last: '—', days: [], ex: [ex('Przysiad', 4, '5–6', '3:00'), ex('Wykroki', 3, '10'), ex('Prostowanie nóg', 3, '12–15', '1:30'), ex('Łydki', 4, '15', '1:00')] }
+      { id: 't2', name: 'Pull', last: 'pt 06.11', days: [4], ex: [ex('Martwy ciąg', 3, '5', '3:00'), ex('Podciąganie', 3, '6–8'), ex('Wiosłowanie sztangą', 3, '8–10'), ex('Face pull', 2, '12–15', '1:30')] },
+      { id: 't3', name: 'Nogi', last: 'śr 04.11', days: [], ex: [ex('Przysiad ze sztangą', 3, '5–6', '3:00'), ex('Prasa nożna', 3, '8–10'), ex('Wykroki z hantlami', 2, '10')] }
     ];
     const T = S.list || SEED;
     const D = S.draft || null;

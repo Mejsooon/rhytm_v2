@@ -596,9 +596,9 @@ class Component extends DCLogic {
         newRow: { name: '', price: '0,00', cycle: 'mies.', date: '', cat: 'Inne', active: true },
         tabs: [['all', 'Wszystkie', () => true], ['on', 'Aktywne', (r) => r.active], ['soon', 'Odnowienie w 14 dni', (r) => r.active && r.date && daysTo(r.date) >= 0 && daysTo(r.date) <= 14], ['off', 'Wstrzymane', (r) => !r.active]],
         rows: [
-          { id: 1, name: 'Netflix', price: '43,00', cycle: 'mies.', date: '2026-11-21', cat: 'Rozrywka', active: true },
+          { id: 1, name: 'Netflix', price: '43,00', cycle: 'mies.', date: '2026-11-18', cat: 'Rozrywka', active: true },
           { id: 2, name: 'YouTube Premium', price: '29,99', cycle: 'mies.', date: '2026-11-24', cat: 'Rozrywka', active: true },
-          { id: 3, name: 'iCloud+', price: '4,99', cycle: 'mies.', date: '2026-11-28', cat: 'Chmura', active: true },
+          { id: 3, name: 'iCloud+', price: '4,99', cycle: 'mies.', date: '2026-12-15', cat: 'Chmura', active: true },
           { id: 4, name: 'Siłownia — karnet', price: '129,00', cycle: 'mies.', date: '2026-12-01', cat: 'Zdrowie', active: true },
           { id: 5, name: 'Spotify', price: '23,99', cycle: 'mies.', date: '2026-12-02', cat: 'Rozrywka', active: true },
           { id: 6, name: 'Claude Pro', price: '99,00', cycle: 'mies.', date: '2026-12-05', cat: 'Praca', active: true },
@@ -632,16 +632,16 @@ class Component extends DCLogic {
         newRow: { service: '', login: '', plain: '', url: '', cat: 'Prywatne', note: '' },
         tabs: [['all', 'Wszystkie', () => true], ['work', 'Praca', (r) => r.cat === 'Praca'], ['uni', 'Studia', (r) => r.cat === 'Studia'], ['priv', 'Prywatne', (r) => r.cat === 'Prywatne']],
         rows: [
-          { id: 1, service: 'GitHub', login: 'mejsooon', plain: 'gh-[TWOJE HASŁO]', url: 'github.com', cat: 'Praca', note: 'kody 2FA w menedżerze' },
-          { id: 2, service: 'Supabase', login: 'mejson@…', plain: 'sb-[TWOJE HASŁO]', url: 'supabase.com', cat: 'Praca', note: '' },
-          { id: 3, service: 'Vercel', login: 'mejson@…', plain: 'vc-[TWOJE HASŁO]', url: 'vercel.com', cat: 'Praca', note: '' },
-          { id: 4, service: 'Uczelnia', login: 's000000', plain: 'us-[TWOJE HASŁO]', url: '[ADRES]', cat: 'Studia', note: 'PIN do legitymacji' },
-          { id: 5, service: 'Framer', login: 'mejson@…', plain: 'fr-[TWOJE HASŁO]', url: 'framer.com', cat: 'Praca', note: '' },
-          { id: 6, service: 'OVH', login: 'mejson@…', plain: 'ov-[TWOJE HASŁO]', url: 'ovh.pl', cat: 'Praca', note: 'domena rhytm.pl' },
-          { id: 7, service: 'Moodle', login: 's000000', plain: 'md-[TWOJE HASŁO]', url: '[ADRES]', cat: 'Studia', note: '' },
-          { id: 8, service: 'Spotify', login: 'mejson@…', plain: 'sp-[TWOJE HASŁO]', url: 'spotify.com', cat: 'Prywatne', note: '' },
-          { id: 9, service: 'Strava', login: 'mejson@…', plain: 'st-[TWOJE HASŁO]', url: 'strava.com', cat: 'Prywatne', note: '' },
-          { id: 10, service: 'Netflix', login: 'mejson@…', plain: 'nf-[TWOJE HASŁO]', url: 'netflix.com', cat: 'Prywatne', note: 'konto współdzielone' }
+          { id: 1, service: 'GitHub', login: 'mejsooon', plain: 'Gh_42!xTr8w', url: 'github.com', cat: 'Praca', note: 'kody 2FA w menedżerze' },
+          { id: 2, service: 'Supabase', login: 'mejson@example.com', plain: 'Sb#9vK2pQx7', url: 'supabase.com', cat: 'Praca', note: '' },
+          { id: 3, service: 'Vercel', login: 'mejson@example.com', plain: 'Vc!4mR8tZw2', url: 'vercel.com', cat: 'Praca', note: '' },
+          { id: 4, service: 'Uczelnia', login: 's123456', plain: 'Uczelnia#2026', url: 'usos.uczelnia.pl', cat: 'Studia', note: 'PIN do legitymacji 4821' },
+          { id: 5, service: 'Framer', login: 'mejson@example.com', plain: 'Fr4mer!Site', url: 'framer.com', cat: 'Praca', note: '' },
+          { id: 6, service: 'OVH', login: 'mejson@example.com', plain: 'Ov#7hLq3!Dm', url: 'ovh.pl', cat: 'Praca', note: 'domena rhytm.pl' },
+          { id: 7, service: 'Moodle', login: 's123456', plain: 'Md_2026!kurs', url: 'moodle.uczelnia.pl', cat: 'Studia', note: '' },
+          { id: 8, service: 'Spotify', login: 'mejson@example.com', plain: 'Sp0t!fy_mix9', url: 'spotify.com', cat: 'Prywatne', note: '' },
+          { id: 9, service: 'Strava', login: 'mejson@example.com', plain: 'Str4va#run10', url: 'strava.com', cat: 'Prywatne', note: '' },
+          { id: 10, service: 'Netflix', login: 'mejson@example.com', plain: 'Nf!x2026_kanapa', url: 'netflix.com', cat: 'Prywatne', note: 'konto współdzielone' }
         ],
         stats: () => [], gsum: (rows) => { const n = rows.filter((r) => r.note).length; return n ? n + ' ' + (n === 1 ? 'z notatką' : 'z notatkami') : ''; },
         foot: () => 'sekrety nie są przeszukiwane'
@@ -668,9 +668,9 @@ class Component extends DCLogic {
         tabs: [['all', 'Wszystkie', () => true], ['live', 'Na żywo', (r) => r.status === 'Na żywo'], ['work', 'W budowie', (r) => r.status === 'W budowie'], ['cli', 'Dla klientów', (r) => r.client && r.client !== 'ja']],
         rows: [
           { id: 1, name: 'Fanaberia', url: 'fanaberia.photo', client: 'Fanaberia', status: 'Na żywo', host: 'Framer' },
-          { id: 2, name: 'Portfolio', url: '[TWOJA-DOMENA].dev', client: 'ja', status: 'W budowie', host: 'Next.js' },
+          { id: 2, name: 'Portfolio', url: 'mejson.dev', client: 'ja', status: 'W budowie', host: 'Next.js' },
           { id: 3, name: 'rhytm', url: 'rhytm-delta.vercel.app', client: 'ja', status: 'Na żywo', host: 'Vercel' },
-          { id: 4, name: 'Strona klienta #2', url: '[ADRES]', client: '[KLIENT]', status: 'Wycena', host: 'Framer' },
+          { id: 4, name: 'Kwiaciarnia Lena', url: 'kwiaciarnia-lena.pl', client: 'Kwiaciarnia Lena', status: 'Wycena', host: 'Framer' },
           { id: 5, name: 'rhytm — landing', url: 'rhytm.pl', client: 'ja', status: 'W budowie', host: 'Framer' }
         ],
         stats: (R) => [

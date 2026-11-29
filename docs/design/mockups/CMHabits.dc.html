@@ -55,15 +55,15 @@ body{margin:0;background:#ffffff}
 </helmet>
 <div class="m-screen" style="display: flex; flex-direction: column">
 
-  <header class="m-head" style="flex: none; padding-top: 4px; padding-bottom: 4px"><div style="flex: 1; min-width: 0"><div class="lbl">Niedziela · 15 listopada</div><h1 class="m-title">Nawyki i sen</h1></div><a href="CMHabitsArchive.dc.html" class="btng" style="color: var(--muted-foreground)">Archiwum</a><a href="CMHabitNew.dc.html" class="btng ic" aria-label="Nowy nawyk"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a></header>
+  <header class="m-head" style="flex: none; padding-top: 4px; padding-bottom: 4px"><div style="flex: 1; min-width: 0"><div class="lbl">Wtorek · 17 listopada</div><h1 class="m-title">Nawyki i sen</h1></div><a href="CMHabitsArchive.dc.html" class="btng" style="color: var(--muted-foreground)">Archiwum</a><a href="CMHabitNew.dc.html" class="btng ic" aria-label="Nowy nawyk"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a></header>
   <div class="seg" role="group" aria-label="Widok" style="display: flex; flex: none; margin: 12px 16px 8px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{t.p}}" onClick="{{t.pick}}" style="flex: 1">{{t.t}}</button></sc-for></div>
   <div style="flex: 1; overflow-y: auto; padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 16px">
     <sc-if value="{{showHab}}" hint-placeholder-val="{{true}}">
       <div class="card" style="padding: 14px; flex-direction: row; align-items: center; gap: 14px">
         <svg width="56" height="56" viewBox="0 0 36 36" role="img" aria-label="{{ringLabel}}"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(0,0,0,.06)" stroke-width="4"></circle><circle cx="18" cy="18" r="15" fill="none" stroke="#15803d" stroke-width="4" stroke-linecap="round" stroke-dasharray="{{dash}}" transform="rotate(-90 18 18)"></circle></svg>
-        <div style="flex: 1"><div class="num" style="font-size: 18px; font-weight: 600">{{doneTxt}}</div><div class="hint" style="margin-top: 2px">Najdłuższa seria: Woda 2 l · 12 dni</div></div>
+        <div style="flex: 1"><div class="num" style="font-size: 18px; font-weight: 600">{{doneTxt}}</div><div class="hint" style="margin-top: 2px">Najdłuższa seria: Suplementy · 21 dni</div></div>
       </div>
-      <div class="card"><sc-for list="{{habits}}" as="h" hint-placeholder-count="5"><div class="m-row" style="padding-top: 8px; padding-bottom: 8px"><button type="button" class="cbx m-hit" role="checkbox" aria-checked="{{h.on}}" aria-label="{{h.t}}" onClick="{{h.toggle}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button><a href="CMHabitDetail.dc.html" style="flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{h.t}}</span><span style="display: flex; align-items: center; gap: 6px; margin-top: 4px"><span class="hint">{{h.freq}}</span><span class="bdg sec num"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>seria {{h.streak}}</span></span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a></div></sc-for></div>
+      <div class="card"><sc-for list="{{habits}}" as="h" hint-placeholder-count="6"><div class="m-row" style="padding-top: 8px; padding-bottom: 8px"><button type="button" class="cbx m-hit" role="checkbox" aria-checked="{{h.on}}" aria-label="{{h.t}}" onClick="{{h.toggle}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button><a href="CMHabitDetail.dc.html" style="flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{h.t}}</span><span style="display: flex; align-items: center; gap: 6px; margin-top: 4px"><span class="hint">{{h.freq}}</span><span class="bdg sec num"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>seria {{h.streak}}</span></span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a></div></sc-for></div>
       <section class="card" style="padding: 14px">
         <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px"><h2 class="card-t" style="font-size: 15px">{{rngTitle}}</h2><span class="hint num">{{hovTxt}}</span></div>
         <div class="seg" role="group" aria-label="Zakres heatmapy" style="display: flex; margin-bottom: 10px"><sc-for list="{{rngs}}" as="r" hint-placeholder-count="4"><button type="button" style="flex: 1; padding: 0 4px" aria-pressed="{{r.p}}" onClick="{{r.pick}}">{{r.t}}</button></sc-for></div>
@@ -77,7 +77,7 @@ body{margin:0;background:#ffffff}
     <sc-if value="{{showSleep}}" hint-placeholder-val="{{false}}">
       <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
         <div class="card" style="padding: 14px"><div class="lbl">Ostatnia noc</div><div class="num" style="font-size: 24px; font-weight: 600; letter-spacing: -.02em; margin-top: 6px">7:12<span class="muted" style="font-size: 14px; font-weight: 400"> h</span></div><div class="hint num" style="margin-top: 2px">23:48 → 07:00</div></div>
-        <div class="card" style="padding: 14px"><div class="lbl">Średnio {{rangeTxt}}</div><div class="num" style="font-size: 24px; font-weight: 600; letter-spacing: -.02em; margin-top: 6px">{{avg}}<span class="muted" style="font-size: 14px; font-weight: 400"> h</span></div><div class="hint num" style="margin-top: 2px">cel 7:30</div></div>
+        <div class="card" style="padding: 14px"><div class="lbl">Średnio {{rangeTxt}}</div><div class="num" style="font-size: 24px; font-weight: 600; letter-spacing: -.02em; margin-top: 6px">{{avg}}<span class="muted" style="font-size: 14px; font-weight: 400"> h</span></div><div class="hint num" style="margin-top: 2px">cel 8:00</div></div>
       </div>
       <section class="card" style="padding: 14px">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px"><h2 class="card-t" style="font-size: 15px">Sen</h2><div class="seg" style="width: 150px"><sc-for list="{{ranges}}" as="r" hint-placeholder-count="2"><button type="button" aria-pressed="{{r.p}}" onClick="{{r.pick}}" style="flex: 1">{{r.t}}</button></sc-for></div></div>
@@ -97,51 +97,56 @@ body{margin:0;background:#ffffff}
 <script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
 class Component extends DCLogic {
   renderVals() {
+    // dane z konta testowego (te same co S2Habits): [klucz, nazwa, harmonogram, seria bez dziś, zaplanowany dziś]
     const HAB = [
-      ['w', 'Woda 2 l', 'Codziennie', 12, [1,1,1,1,1,1,0,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,0,1,1,1]],
-      ['r', 'Czytanie 20 min', 'Codziennie', 5, [1,0,1,1,1,0,1,1,1,1,0,0,1,1,1,0,1,1,0,1,1,1,1,0,0,1,1,1]],
-      ['e', 'Angielski', '4× w tygodniu', 2, [1,0,1,0,1,0,0,1,0,1,0,1,0,0,1,1,0,1,0,0,0,1,0,1,0,1,0,0]],
-      ['m', 'Medytacja', 'Codziennie', 3, [0,0,1,0,1,1,0,0,1,1,0,1,0,0,1,1,1,0,0,1,0,0,1,0,1,1,1,0]],
-      ['s', 'Rozciąganie', 'Pn, Śr, Pt', 0, [1,0,1,0,1,0,0,1,0,0,0,1,0,0,1,0,1,0,1,0,0,0,0,1,0,1,0,0]]
+      ['w', 'Woda 2 l', 'Codziennie', 11, 1],
+      ['r', 'Czytanie 20 min', 'Codziennie', 5, 1],
+      ['s', 'Rozciąganie', 'Pn, Śr, Pt, Nd', 3, 0],
+      ['t', 'Bez telefonu po 23:00', 'Codziennie', 1, 1],
+      ['p', 'Suplementy', 'Codziennie', 21, 1],
+      ['b', 'Bez słodyczy', 'Pn–Pt', 1, 1]
     ];
+    // dzień po dniu od 25.11.2025 do 17.11.2026: dwie cyfry — zrobione, zaplanowane
+    const DAYS = '0000000000000022222222222222122222222222222222222222222222222222222222222222221222222212221222221222222212222222122222122222221222222222122212222222122212221212222222122222222222222222222222221233333333333333332333333323333333233333333333333333233313333333333333333323333333333333333333233323333333233333332333332333232333333323333323232333331323333313332333333323333333333333233323333323233333333323333333343444443424444444244444342434243444444444444434444444444444443434144444444444443444444424444445355545353555555555353555555646664646666656466646564656566656555545355555454545455555354555554545455555354555554545454545564545554635555546466645455666353555554434445544243455442455445656555635664445465546455644456635';
     const S = this.state || {};
     const tab = S.tab || 'hab';
-    const T = S.done || { w: true, r: true };
-    const done = HAB.filter((h) => T[h[0]]).length;
-    const per = [];
-    for (let i = 0; i < 28; i++) per.push(HAB.filter((h) => h[4][i]).length);
-    per[27] = done;
-    // 0 → puste, 1–2 → jasny, 3–4 → średni, 5 → pełny (jak heatmapa w COSS)
+    const T = S.done || { w: true, r: true, b: true };
+    const live = HAB.filter((h) => h[4]);
+    const done = live.filter((h) => T[h[0]]).length;
+    // 0 → puste, do 40% → jasny, do 80% → średni, więcej → pełny (jak heatmapa na webie)
     const shade = ['rgba(0,0,0,.05)', '#bbe5cc', '#bbe5cc', '#86c99f', '#86c99f', '#15803d'];
     const hov = S.hov;
     const range = S.range || 14;
-    const SLEEP = [7.2, 6.5, 7.8, 6.9, 7.4, 8.1, 7.0, 6.2, 7.5, 7.7, 6.8, 7.3, 8.4, 7.2, 6.6, 7.9, 7.1, 6.4, 7.6, 7.0, 8.0, 7.3, 6.9, 7.5, 7.8, 6.7, 7.4, 7.1, 7.6, 7.2];
+    const SLEEP = [480, 504, 455, 438, 469, 542, 494, 483, 464, 427, 458, 468, 532, 466, 516, 485, 458, 427, 523, 537, 485, 409, 472, 503, 488, 439, 515, 546, 458, 432].map((m) => m / 60);
     const sl = SLEEP.slice(-range);
-    const hm = (h) => Math.floor(h) + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
-    const dayLbl = (back) => { const d = new Date(Date.UTC(2026, 10, 15 - back)); return String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
+    const hm = (h) => { const m = Math.round(h * 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
+    const dayLbl = (back) => { const d = new Date(Date.UTC(2026, 10, 17 - back)); return String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
     const avg = sl.reduce((a, b) => a + b, 0) / sl.length;
     const sb = S.sb;
     const rng = (this.state || {}).rng || '30';
     const RNG = [['30', '30 dni', 'Ostatnie 30 dni'], ['90', '3 mies.', 'Ostatnie 3 miesiące'], ['180', '6 mies.', 'Ostatnie 6 miesięcy'], ['365', 'Rok', 'Ostatni rok']];
     const nDays = rng === '90' ? 91 : rng === '180' ? 182 : 28;
-    const gen = (back) => { if (back === 0) return done; if (back < 28) return per[27 - back]; const x = Math.sin(back * 12.9898) * 43758.5453; const r = x - Math.floor(x); return r < 0.08 ? 0 : r < 0.25 ? 1 : r < 0.45 ? 2 : r < 0.7 ? 3 : r < 0.9 ? 4 : 5; };
+    // [zrobione, zaplanowane] dnia sprzed `back` dni (0 = dziś)
+    const day = (back) => { if (back === 0) return [done, live.length]; const i = 358 - back; return i < 0 ? [0, 0] : [+DAYS[i * 2], +DAYS[i * 2 + 1]]; };
+    const lvl = (x) => { if (!x[1] || !x[0]) return 0; const p = x[0] / x[1]; return p <= 0.4 ? 1 : p <= 0.8 ? 3 : 5; };
     const heatCells = [];
-    for (let i = 0; i < nDays; i++) { const back = nDays - 1 - i, n = gen(back); heatCells.push({ label: dayLbl(back) + ': ' + n + ' z 5 nawyków', pick: () => this.setState({ hov: back }),
-      s: 'aspect-ratio:1;border:0;padding:0;cursor:pointer;width:100%;border-radius:' + (nDays > 28 ? (nDays > 100 ? '2px' : '3px') : '8px') + ';background:' + shade[n] + (hov === back ? ';box-shadow:0 0 0 1.5px #fff,0 0 0 3px #262626' : '') }); }
+    for (let i = 0; i < nDays; i++) { const back = nDays - 1 - i, x = day(back); heatCells.push({ label: dayLbl(back) + ': ' + (x[1] ? x[0] + ' z ' + x[1] + ' nawyków' : 'bez planu'), pick: () => this.setState({ hov: back }),
+      s: 'aspect-ratio:1;border:0;padding:0;cursor:pointer;width:100%;border-radius:' + (nDays > 28 ? (nDays > 100 ? '2px' : '3px') : '8px') + ';background:' + shade[lvl(x)] + (hov === back ? ';box-shadow:0 0 0 1.5px #fff,0 0 0 3px #262626' : '') }); }
     const heatS = nDays === 28 ? 'display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px' : 'display:grid;grid-template-rows:repeat(7,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:' + (nDays > 100 ? '2px' : '3px');
     const MN = ['gru', 'sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis'];
-    const MP = [64, 70, 58, 66, 72, 61, 55, 68, 74, 79, 81, 76];
+    // średni % dnia w miesiącu (grudzień 2025 – listopad 2026), z danych powyżej
+    const MP = [98, 85, 88, 94, 93, 85, 85, 92, 83, 86, 84, 84];
     const months = MN.map((m, i) => { const v = MP[i], n = v >= 78 ? 5 : v >= 70 ? 4 : v >= 62 ? 3 : 1; const key = 'm' + i; return { m: m + (i === 11 ? ' (trwa)' : ''), v: v + ' %', label: m + ': ' + v + ' % dni z celem', pick: () => this.setState({ hov: key }),
       s: 'display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border-radius:10px;border:0;cursor:pointer;font:inherit;text-align:left;color:' + (n >= 4 ? '#fff' : '#262626') + ';background:' + shade[n] + (hov === key ? ';box-shadow:0 0 0 2px #fff,0 0 0 4px #262626' : '') }; });
-    const hovTxt = hov == null ? (rng === '365' ? 'stuknij miesiąc' : 'stuknij dzień') : typeof hov === 'string' ? MN[+hov.slice(1)] + ' · ' + MP[+hov.slice(1)] + ' % dni z celem' : dayLbl(hov) + ' · ' + gen(hov) + '/5';
+    const hovTxt = hov == null ? (rng === '365' ? 'stuknij miesiąc' : 'stuknij dzień') : typeof hov === 'string' ? MN[+hov.slice(1)] + ' · ' + MP[+hov.slice(1)] + ' % dni z celem' : dayLbl(hov) + ' · ' + day(hov)[0] + '/' + day(hov)[1];
     const rngVals = { rngTitle: RNG.find((r) => r[0] === rng)[2], rngs: RNG.map((r) => ({ t: r[1], p: r[0] === rng ? 'true' : 'false', pick: () => this.setState({ rng: r[0], hov: null }) })) };
     return Object.assign(rngVals, {
       tabs: [['hab', 'Nawyki'], ['sleep', 'Sen']].map((x) => ({ t: x[1], p: x[0] === tab ? 'true' : 'false', pick: () => this.setState({ tab: x[0] }) })),
       showHab: tab === 'hab', showSleep: tab === 'sleep',
-      habits: HAB.map((h) => ({ t: h[1], freq: h[2], streak: (h[3] + (T[h[0]] ? 1 : 0)) + ' dni', on: T[h[0]] ? 'true' : 'false',
-        toggle: () => this.setState({ done: Object.assign({}, T, { [h[0]]: !T[h[0]] }) }) })),
-      doneTxt: done + ' z ' + HAB.length + ' zrobione dziś', ringLabel: done + ' z ' + HAB.length + ' nawyków',
-      dash: (done / HAB.length * 94.2).toFixed(1) + ' 94.2',
+      habits: HAB.map((h) => { const n = h[3] + (h[4] && T[h[0]] ? 1 : 0); return { t: h[1], freq: h[2], streak: n === 1 ? '1 dzień' : n + ' dni', on: T[h[0]] ? 'true' : 'false',
+        toggle: () => { if (h[4]) this.setState({ done: Object.assign({}, T, { [h[0]]: !T[h[0]] }) }); } }; }),
+      doneTxt: done + ' z ' + live.length + ' zrobione dziś', ringLabel: done + ' z ' + live.length + ' nawyków',
+      dash: (done / live.length * 94.2).toFixed(1) + ' 94.2',
       heat: heatCells, heatS, isDays: rng === '30', isWeeks: rng === '90' || rng === '180', notYear: rng !== '365', isYear: rng === '365', months, wkFirst: rng === '90' ? dayLbl(nDays - 1) : rng === '180' ? dayLbl(nDays - 1) : '',
       hovTxt,
       legend: [0, 1, 3, 5].map((n) => ({ s: 'width:12px;height:12px;border-radius:3px;background:' + shade[n] })),
@@ -150,7 +155,7 @@ class Component extends DCLogic {
       firstLbl: dayLbl(range - 1),
       barTxt: sb == null ? 'Stuknij słupek, żeby zobaczyć szczegóły' : dayLbl(range - 1 - sb) + ' · ' + hm(sl[sb]) + ' h',
       bars: sl.map((v, i) => ({ label: dayLbl(range - 1 - i) + ': ' + hm(v) + ' h', pick: () => this.setState({ sb: i }),
-        s: 'flex:1;border:0;padding:0;cursor:pointer;border-radius:4px 4px 0 0;height:' + Math.round((v - 4) / 5 * 140) + 'px;background:' + (v >= 7.5 ? '#15803d' : v >= 6.8 ? '#bbe5cc' : 'rgba(0,0,0,.12)') + (sb === i ? ';box-shadow:0 0 0 2px #262626' : '') }))
+        s: 'flex:1;border:0;padding:0;cursor:pointer;border-radius:4px 4px 0 0;height:' + Math.round((v - 4) / 5 * 140) + 'px;background:' + (v >= 8 ? '#15803d' : 'rgba(0,0,0,.12)') + (sb === i ? ';box-shadow:0 0 0 2px #262626' : '') }))
     });
   }
 }

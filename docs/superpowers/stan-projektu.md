@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-11-26 (odświeżone makiety z kanwy).
+Ostatnia aktualizacja: 2026-11-29 (makiety po zmianach z Cowork).
 
 ## Czym jest rhytm
 
@@ -89,3 +89,9 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
   - e2e w `e2e/`, helpery w `e2e/helpers/`;
   - `e2e/visual.spec.ts` robi zrzuty do porównania z makietami;
   - pgTAP w `supabase/tests/`.
+
+## Następne (od 2026-11-29)
+
+- Pakiety 1–4 z opisu `zmiany-29-11-dla-claude-code-v2.md` (w Pobranych Mejsona), każdy osobną gałęzią i PR: limit 5 nawyków na Dziś i „Więcej”, „Twój sport” (migracja), nowe powiadomienia, drobne poprawki. Makiety są już w `docs/design/mockups`.
+- Potem Trener, po decyzji Mejsona.
+- Ten plik nie opisuje prac z 27–29.11; szczegóły są w dzienniku.

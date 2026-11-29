@@ -63,7 +63,7 @@ body{margin:0;background:#ffffff}
 class Component extends DCLogic {
   renderVals() {
     const st = this.state || {};
-    const R = [['a', 'Strony WWW', 'strona · usunięta 20.11 · zostało 26 dni'], ['b', 'Disney+', 'wiersz w Subskrypcje · usunięty 23.11 · zostało 29 dni']];
+    const R = [['a', 'Lista zakupów', 'strona · usunięta 10.11 · zostały 23 dni'], ['b', 'HBO Max', 'wiersz w Subskrypcje · usunięty 15.11 · zostało 28 dni']];
     const g = st.g || {};
     const left = R.filter((r) => !g[r[0]]);
     return {

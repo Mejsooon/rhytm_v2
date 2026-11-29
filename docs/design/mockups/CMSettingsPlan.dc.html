@@ -88,7 +88,7 @@ class Component extends DCLogic {
   renderVals() {
     const S = this.state || {};
     const yr = S.per !== 'm';
-    const U = [['Strony', 3, 5], ['Nawyki', 4, 10], ['Szablony treningów', 3, 3]];
+    const U = [['Strony', 4, 5], ['Nawyki', 6, 10], ['Szablony treningów', 3, 3]];
     return {
       usage: U.map((u) => ({ t: u[0], v: u[1] + ' / ' + u[2], full: u[1] >= u[2], vs: u[1] >= u[2] ? 'color:#b45309;font-weight:600' : '', bar: 'height:100%;border-radius:999px;background:' + (u[1] >= u[2] ? '#f59e0b' : '#262626') + ';width:' + Math.round(u[1] / u[2] * 100) + '%' })),
       periods: [['m', 'Miesięcznie'], ['y', 'Rocznie']].map((p) => ({ t: p[1], p: (p[0] === 'y') === yr ? 'true' : 'false', pick: () => this.setState({ per: p[0] }) })),

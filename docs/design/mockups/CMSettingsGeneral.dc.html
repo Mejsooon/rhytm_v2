@@ -73,7 +73,6 @@ html body .m-screen .card :is(.card-h,.card-p,.foot,.m-row){padding-left:16px;pa
         <div class="m-row" style="min-height:60px"><span style="flex:1">Cel snu</span><span class="m-step"><button type="button" aria-label="Krócej" onClick="{{sleepDown}}">−</button><span class="num">{{sleep}}</span><button type="button" aria-label="Dłużej" onClick="{{sleepUp}}">+</button></span></div>
         <div class="m-row" style="min-height:60px"><span style="flex:1">Pora snu</span><input class="inp num" type="text" value="23:00" aria-label="Pora snu" style="width:96px;text-align:center"></div>
         <div class="m-row" style="min-height:60px"><button type="button" class="sw m-hit" role="switch" aria-checked="{{trOn}}" aria-label="Treningi w tygodniu" onClick="{{trToggle}}"></button><span style="flex:1;min-width:0"><span style="display:block">Treningi</span><span class="hint">na tydzień</span></span><span class="m-step"><button type="button" aria-label="Mniej treningów" onClick="{{trDown}}">−</button><span class="num">{{tr}}</span><button type="button" aria-label="Więcej treningów" onClick="{{trUp}}">+</button></span></div>
-        <div class="m-row" style="min-height:60px"><button type="button" class="sw m-hit" role="switch" aria-checked="{{kmOn}}" aria-label="Kilometry biegu w tygodniu" onClick="{{kmToggle}}"></button><span style="flex:1;min-width:0"><span style="display:block">Bieg</span><span class="hint">km na tydzień</span></span><span class="m-step"><button type="button" aria-label="Mniej kilometrów" onClick="{{kmDown}}">−</button><span class="num">{{km}}</span><button type="button" aria-label="Więcej kilometrów" onClick="{{kmUp}}">+</button></span></div>
       </div>
       <div class="card-p" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:4px">
         <label class="fld">Waga (kg)<input class="inp num" type="text" inputMode="decimal" placeholder="np. 75" value="78"></label>
@@ -88,14 +87,22 @@ html body .m-screen .card :is(.card-h,.card-p,.foot,.m-row){padding-left:16px;pa
       <div class="foot"><span class="hint" style="flex:1;{{msgS}}">{{msg}}</span><button type="button" class="btnp" onClick="{{save}}">Zapisz</button></div>
     </section>
     <section class="card">
+      <div class="card-h"><h2 class="card-t">Twój sport</h2><p class="card-d">Co trenujesz. Od tego zależą kafelki na Dziś i filtr w Sporcie.</p></div>
+      <div style="padding:4px 0">
+        <sc-for list="{{sp}}" as="a" hint-placeholder-count="5"><div class="m-row" style="min-height:60px"><button type="button" class="sw m-hit" role="switch" aria-checked="{{a.on}}" aria-label="{{a.lbl}}" onClick="{{a.toggle}}"></button><span style="width:10px;height:10px;border-radius:50%;flex:none;{{a.dotS}}"></span><span style="flex:1;min-width:0"><span style="display:block">{{a.name}}</span><span class="hint">{{a.sub}}</span></span><sc-if value="{{a.hasGoal}}" hint-placeholder-val="{{true}}"><span class="m-step"><button type="button" aria-label="{{a.minusLbl}}" onClick="{{a.down}}">−</button><span class="num">{{a.goal}}</span><button type="button" aria-label="{{a.plusLbl}}" onClick="{{a.up}}">+</button></span></sc-if></div></sc-for>
+        <div class="m-row" style="min-height:56px;gap:8px"><input class="inp" type="text" placeholder="Np. joga, pływanie" aria-label="Nazwa własnej aktywności" style="flex:1;min-width:0"><button type="button" class="btn">Dodaj</button></div>
+      </div>
+      <div class="card-p" style="padding-top:0"><span class="hint" style="{{spMsgS}}">{{spMsg}}</span></div>
+    </section>
+    <section class="card">
       <div class="card-h" style="display:flex;align-items:center;gap:8px"><h2 class="card-t" style="flex:1">Kategorie kalendarza</h2><button type="button" class="btng" style="padding:0 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Dodaj</button></div>
       <div style="padding:4px 0"><sc-for list="{{cats}}" as="c" hint-placeholder-count="5"><div class="m-row"><span style="{{c.dot}}" aria-hidden="true"></span><span style="flex:1">{{c.t}}</span><button type="button" class="btng ic" aria-label="{{c.up}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"></path></svg></button><button type="button" class="btng ic" aria-label="{{c.edit}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button></div></sc-for></div>
     </section>
     <section class="card">
       <div class="card-h"><h2 class="card-t">Kosz</h2><p class="card-d">Usunięte strony i wiersze znikają na dobre po 30 dniach.</p></div>
       <div style="padding:4px 0">
-        <div class="m-row" style="min-height:56px"><span style="flex:1;min-width:0"><span style="display:block;font-weight:500">Strony WWW</span><span class="hint num">strona · usunięta 20.11 · zostało 26 dni</span></span><button type="button" class="btn">Przywróć</button></div>
-        <div class="m-row" style="min-height:56px"><span style="flex:1;min-width:0"><span style="display:block;font-weight:500">Disney+</span><span class="hint num">wiersz w Subskrypcje · zostało 29 dni</span></span><button type="button" class="btn">Przywróć</button></div>
+        <div class="m-row" style="min-height:56px"><span style="flex:1;min-width:0"><span style="display:block;font-weight:500">Lista zakupów</span><span class="hint num">strona · usunięta 10.11 · zostały 23 dni</span></span><button type="button" class="btn">Przywróć</button></div>
+        <div class="m-row" style="min-height:56px"><span style="flex:1;min-width:0"><span style="display:block;font-weight:500">HBO Max</span><span class="hint num">wiersz w Subskrypcje · usunięty 15.11 · zostało 28 dni</span></span><button type="button" class="btn">Przywróć</button></div>
       </div>
     </section>
     <section class="card">
@@ -115,14 +122,25 @@ class Component extends DCLogic {
   renderVals() {
     const S = this.state || {};
     const sl = S.sl ?? 480, tr = S.tr ?? 3, km = S.km ?? 25;
+    // Twój sport (jak S2Settings): [klucz, nazwa, kolor, śledzone, cel/tydz. (null = bez celu), jednostka]
+    const pole = this.props.pole === 'true';
+    const SP0 = pole ? [['run', 'Bieg', '#f59e0b', false, null, 'km'], ['gym', 'Siłownia', '#525252', false, null, ''], ['pole', 'Pole dance', '#db2777', true, 2, 'sesje']]
+      : [['run', 'Bieg', '#f59e0b', true, 25, 'km'], ['gym', 'Siłownia', '#525252', true, null, ''], ['tenis', 'Tenis', '#65a30d', true, null, 'sesje'], ['rower', 'Rower', '#0891b2', true, null, 'sesje'], ['pole', 'Pole dance', '#db2777', true, null, 'sesje']];
+    const SP = S.sp || SP0;
+    const setSp = (k, i, v) => this.setState({ sp: SP.map((x) => x[0] === k ? x.map((y, j) => (j === i ? v : y)) : x) });
     const trOn = S.trOn ?? true, kmOn = S.kmOn ?? true;
     const cur = S.cur || 'PLN', wk = S.wk || 'pn';
     const hm = (m) => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
-    const CATS = [['Studia', '#3b82f6'], ['Praca', '#8b5cf6'], ['Projekty', '#15803d'], ['Sport', '#f59e0b'], ['Dom', '#a16207']];
+    const CATS = [['Studia', '#0070f3'], ['Projekty', '#15803d'], ['Praca', '#7c3aed'], ['Sport', '#c2410c'], ['Dom', '#a16207']];
     const word = S.word || '', ok = word.trim().toUpperCase() === 'USUŃ';
     const delOpen = !!S.delOpen;
     return {
       sleep: hm(sl), sleepDown: () => this.setState({ sl: Math.max(300, sl - 15) }), sleepUp: () => this.setState({ sl: Math.min(720, sl + 15) }),
+      sp: SP.map((x) => ({ name: x[1], lbl: 'Śledzę: ' + x[1], on: x[3] ? 'true' : 'false', toggle: () => setSp(x[0], 3, !x[3]), dotS: 'background:' + x[2] + (x[3] ? '' : ';opacity:.35'),
+        sub: !x[3] ? 'nie śledzę' : x[4] === null ? (x[0] === 'gym' ? 'liczy się do celu treningów' : 'bez osobnego celu') : x[5] + ' na tydzień',
+        hasGoal: x[3] && x[4] !== null, goal: String(x[4] ?? ''), minusLbl: 'Mniej: ' + x[1], plusLbl: 'Więcej: ' + x[1],
+        down: () => setSp(x[0], 4, Math.max(1, (x[4] || 1) - 1)), up: () => setSp(x[0], 4, (x[4] || 0) + 1) })),
+      spMsg: SP.some((x) => x[3]) ? 'Aktywność z celem dostaje własny kafelek na Dziś.' : 'Nic nie zaznaczone — na Dziś zostaną same Nawyki i Sen.', spMsgS: '',
       tr, trOn: trOn ? 'true' : 'false', trToggle: () => this.setState({ trOn: !trOn }), trDown: () => this.setState({ tr: Math.max(1, tr - 1) }), trUp: () => this.setState({ tr: Math.min(14, tr + 1) }),
       km, kmOn: kmOn ? 'true' : 'false', kmToggle: () => this.setState({ kmOn: !kmOn }), kmDown: () => this.setState({ km: Math.max(1, km - 1) }), kmUp: () => this.setState({ km: Math.min(250, km + 1) }),
       curs: ['PLN', 'EUR', 'USD'].map((t) => ({ t, p: t === cur ? 'true' : 'false', pick: () => this.setState({ cur: t }) })),
