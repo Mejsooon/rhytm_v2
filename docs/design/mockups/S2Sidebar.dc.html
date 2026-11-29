@@ -34,6 +34,7 @@ body{margin:0}
   <a href="S2Calendar.dc.html" style="{{s.kalendarz}}" onMouseEnter="{{en.kalendarz}}" onMouseLeave="{{lv}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Kalendarz</a>
   <a href="S2Sport.dc.html" style="{{s.sport}}" onMouseEnter="{{en.sport}}" onMouseLeave="{{lv}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>Sport</a>
   <a href="S2Habits.dc.html" style="{{s.nawyki}}" onMouseEnter="{{en.nawyki}}" onMouseLeave="{{lv}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="m8 12 3 3 5-6"></path></svg>Nawyki i sen</a>
+  <a href="S2Main.dc.html" style="{{s.subs}}" onMouseEnter="{{en.subs}}" onMouseLeave="{{lv}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg>Subskrypcje</a>
   <a href="S2Passwords.dc.html" style="{{s.hasla}}" onMouseEnter="{{en.hasla}}" onMouseLeave="{{lv}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Hasła</a>
 
   <sc-if value="{{hasFav}}" hint-placeholder-val="{{false}}">
@@ -173,7 +174,7 @@ class Component extends DCLogic {
     const ON = 'background:rgba(0,0,0,.05);color:#262626;';
     const HOV = 'background:rgba(0,0,0,.04);color:#262626;';
     const OFF = 'color:rgba(38,38,38,.68);';
-    const keys = ['dzis', 'kalendarz', 'sport', 'nawyki', 'hasla', 'pomoc', 'ustawienia'];
+    const keys = ['dzis', 'kalendarz', 'sport', 'nawyki', 'subs', 'hasla', 'pomoc', 'ustawienia'];
     const s = {};
     const en = {};
     keys.forEach((k) => {
@@ -183,7 +184,6 @@ class Component extends DCLogic {
 
     // Strony: kolejność, nazwy, ikony, ulubione i kosz żyją w stanie, jak w aplikacji.
     const START = [
-      { k: 'subs', href: 'S2Main.dc.html', name: 'Subskrypcje', lock: false, rows: 13, icon: { kind: 'icon', v: 'wallet' } },
       { k: 'books', href: 'S2Books.dc.html', name: 'Książki', lock: false, rows: 11, icon: { kind: 'icon', v: 'book-open' } },
       { k: 'projects', href: 'S2Projects.dc.html', name: 'Projekty', lock: false, rows: 8, icon: { kind: 'icon', v: 'rocket' } },
       { k: 'websites', href: 'S2Websites.dc.html', name: 'Strony WWW', lock: false, rows: 4, icon: { kind: 'icon', v: 'globe' } },

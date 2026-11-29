@@ -27,7 +27,7 @@ body{margin:0;background:#ffffff;overflow:hidden}
   <div aria-hidden="true" class="backdrop" style="position: absolute; z-index: 40"></div>
   <div role="dialog" aria-modal="true" aria-labelledby="np-t" class="dlg" style="position: absolute; z-index: 41; left: 50%; top: 64px; transform: translateX(-50%); width: min(880px, calc(100% - 32px))">
     <div class="dlg-h">
-      <div><h2 id="np-t" class="dlg-t">Nowa strona</h2><p class="dlg-d">Szablon tworzy stronę z gotową tabelą. Pola, widoki i karty zmienisz później.</p></div>
+      <div><h2 id="np-t" class="dlg-t">Nowa strona</h2><p class="dlg-d">Szablon tworzy stronę z gotową tabelą. Pola i widoki zmienisz później.</p></div>
       <a href="S2Main.dc.html" class="btng ic sm" aria-label="Zamknij"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></a>
     </div>
     <div class="dlg-b" style="padding: 0">
@@ -99,10 +99,6 @@ class Component extends DCLogic {
     const TN = { text: 'Tekst', sel: 'Wybór', date: 'Data', stars: 'Ocena', money: 'Kwota cykliczna', check: 'Checkbox', url: 'Link' };
     const list = [
       { id: 'empty', icon: 'file-text', name: 'Pusta strona', desc: 'Zacznij od zera', href: 'S2EmptyPage.dc.html', fields: [], views: [], group: '', extras: [] },
-      { id: 'subs', icon: 'wallet', name: 'Subskrypcje', desc: 'Twoje subskrypcje', href: 'S2Main.dc.html',
-        fields: [['Nazwa', 'text'], ['Kwota', 'money'], ['Cykl', 'sel'], ['Odnowienie', 'date'], ['Kategoria', 'sel'], ['Aktywna', 'check']],
-        views: ['Wszystkie', 'Aktywne', 'Odnowienie w 14 dni', 'Wstrzymane'], group: 'Kategoria',
-        extras: ['Karty: miesięcznie, rocznie i najbliższe odnowienie.', 'Odnowienia w kalendarzu i przypomnienie dzień wcześniej.', 'Suma miesięczna w stopce tabeli.'] },
       { id: 'books', icon: 'book-open', name: 'Książki', desc: 'Twoje książki', href: 'S2Books.dc.html',
         fields: [['Tytuł', 'text'], ['Autor', 'text'], ['Status', 'sel'], ['Ocena', 'stars'], ['Przeczytana', 'date']],
         views: ['Wszystkie', 'Czytam', 'Do przeczytania', 'Przeczytane w 2026'], group: 'Status',

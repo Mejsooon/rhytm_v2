@@ -108,19 +108,8 @@ html body .frame.ov,html body .frame.ov>.inner{overflow:visible !important}
       <div style="{{cardGridS}}">
         <sc-for list="{{cards}}" as="s" hint-placeholder-count="3">
           <div class="stat kc"><span class="hint">{{s.l}}</span><b class="num" style="font-size: 20px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.v}}</b><span class="hint" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.sub}}</span>
-            <button type="button" class="btng ic xs kact" aria-label="{{s.menuLbl}}" aria-haspopup="menu" aria-expanded="{{s.menuE}}" onClick="{{s.toggleMenu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
-            <sc-if value="{{s.menuOpen}}" hint-placeholder-val="{{false}}">
-              <div role="menu" aria-label="{{s.menuLbl}}" class="pop menu" style="top: 40px; right: 8px; min-width: 200px">
-                <button type="button" role="menuitem" class="opt" onClick="{{s.edit}}">Edytuj kartę</button>
-                <button type="button" role="menuitem" class="opt" disabled="{{s.firstB}}" onClick="{{s.left}}" style="{{s.leftS}}">Przesuń w lewo</button>
-                <button type="button" role="menuitem" class="opt" disabled="{{s.lastB}}" onClick="{{s.right}}" style="{{s.rightS}}">Przesuń w prawo</button>
-                <div class="mi-sep"></div>
-                <button type="button" role="menuitem" class="opt" onClick="{{s.del}}" style="color: #dc2626">Usuń kartę</button>
-              </div>
-            </sc-if>
           </div>
         </sc-for>
-        <sc-if value="{{canAddCard}}" hint-placeholder-val="{{false}}"><button type="button" class="addcard" onClick="{{openCardDlg}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Karta</button></sc-if>
       </div>
       </sc-if>
 
@@ -201,14 +190,13 @@ html body .frame.ov,html body .frame.ov>.inner{overflow:visible !important}
             <button type="button" class="btng ic xs" aria-label="Menu tabeli" aria-haspopup="menu" aria-expanded="{{mTableE}}" onClick="{{openTable}}" style="width: 30px; height: 30px"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
             <sc-if value="{{mTable}}" hint-placeholder-val="{{false}}">
               <div role="menu" aria-label="Menu tabeli" class="pop menu" style="right: 0; min-width: 240px">
-                <sc-if value="{{notFixed}}" hint-placeholder-val="{{true}}"><button type="button" role="menuitem" class="opt" onClick="{{openAddField}}">Nowa kolumna</button>
-                <button type="button" role="menuitem" class="opt" onClick="{{openCardDlg}}">Dodaj kartę statystyki</button></sc-if>
+                <sc-if value="{{notFixed}}" hint-placeholder-val="{{true}}"><button type="button" role="menuitem" class="opt" onClick="{{openAddField}}">Nowa kolumna</button></sc-if>
                 <sc-if value="{{isFixed}}" hint-placeholder-val="{{false}}"><p class="hint" style="margin: 4px 8px 6px; font-size: 12px">Kolumny modułu Hasła są stałe.</p></sc-if>
                 <div class="mi-sep"></div>
                 <a href="S2ImportCSV.dc.html" role="menuitem" class="opt" style="text-decoration: none; color: inherit">Importuj z CSV…</a>
                 <button type="button" role="menuitem" class="opt" onClick="{{exportAll}}">Eksportuj całą tabelę (CSV)</button>
                 <div class="mi-sep"></div>
-                <sc-if value="{{notFixed}}" hint-placeholder-val="{{true}}"><button type="button" role="menuitem" class="opt" onClick="{{askDelTable}}" style="color: #dc2626">Usuń tabelę</button></sc-if>
+                <sc-if value="{{canDelTable}}" hint-placeholder-val="{{true}}"><button type="button" role="menuitem" class="opt" onClick="{{askDelTable}}" style="color: #dc2626">Usuń tabelę</button></sc-if>
                 <sc-if value="{{isVault}}" hint-placeholder-val="{{false}}"><button type="button" role="menuitem" class="opt" onClick="{{openReset}}" style="color: #dc2626">Zresetuj sejf…</button></sc-if>
               </div>
             </sc-if>
@@ -925,6 +913,7 @@ class Component extends DCLogic {
       const l = cd.label || autoLabel(cd);
       if (!c) return { l, v: '—', sub: 'kolumna usunięta' };
       const vals = R.map((r) => r[c.k]);
+      if (cd.agg === 'active') { const n = live.length; return { l, v: String(n), sub: 'z ' + R.length + ' ' + plural(R.length, ['subskrypcji', 'subskrypcji', 'subskrypcji']) + ' w tabeli' }; }
       if (cd.agg === 'count') return { l, v: String(R.length), sub: plural(R.length, N) };
       if (cd.agg === 'filled') { const n = vals.filter((v) => v !== '' && v !== null && v !== undefined && v !== 0 && v !== false).length; return { l, v: String(n), sub: 'z ' + R.length + ' ' + plural(R.length, N) }; }
       if (cd.agg === 'countval') { const n = R.filter((r) => r[c.k] === cd.val).length; return { l, v: String(n), sub: '„' + cd.val + '” w kolumnie ' + c.l }; }
@@ -937,7 +926,7 @@ class Component extends DCLogic {
       if (cd.agg === 'year') { const n = vals.filter((v) => (v || '').startsWith('2026')).length; return { l, v: String(n), sub: 'w 2026' }; }
       return { l, v: '—', sub: '' };
     };
-    const CARDS = st.cards || (kind === 'subs' ? [{ id: 'c1', col: 'price', agg: 'summonth', label: 'Miesięcznie łącznie' }, { id: 'c2', col: 'price', agg: 'sumyear', label: 'Rocznie łącznie' }, { id: 'c3', col: 'date', agg: 'next', label: 'Najbliższe odnowienie' }] : []);
+    const CARDS = kind === 'subs' ? [{ id: 'c1', col: 'price', agg: 'summonth', label: 'Miesięcznie łącznie' }, { id: 'c2', col: 'price', agg: 'sumyear', label: 'Rocznie łącznie' }, { id: 'c3', col: 'date', agg: 'next', label: 'Najbliższe odnowienie' }, { id: 'c4', col: 'price', agg: 'active', label: 'Aktywne' }] : [];
     const reqP = this.props.cardReq || '';
     let cardDlg = st.cardDlg || null;
     if (!cardDlg && reqP && reqP !== st.seenReq) { const c0 = COLS.find((c) => c.type === 'money' || c.type === 'stars' || c.type === 'number' || c.type === 'date') || COLS[0]; cardDlg = { col: c0.k, agg: aggsFor(c0)[0][0], label: '', val: '' }; }
@@ -1024,8 +1013,8 @@ class Component extends DCLogic {
       railPages: [['subs', 'Subskrypcje', 'wallet', 'S2Main.dc.html'], ['books', 'Książki', 'book-open', 'S2Books.dc.html'], ['projects', 'Projekty', 'rocket', 'S2Projects.dc.html'], ['websites', 'Strony WWW', 'globe', 'S2Websites.dc.html']].map((p) => ({ l: p[1], icon: { kind: 'icon', v: p[2] }, href: p[3], cls: p[0] === kind ? 'on' : '' })),
 
       hasCards: CARDS.length > 0 || false,
-      cardGridS: 'display:grid;grid-template-columns:repeat(' + (Math.min(4, CARDS.length + (CARDS.length < 4 ? 1 : 0)) || 1) + ',minmax(0,1fr));gap:12px',
-      canAddCard: CARDS.length < 4,
+      cardGridS: 'display:grid;grid-template-columns:repeat(' + (CARDS.length || 1) + ',minmax(0,1fr));gap:12px',
+      canAddCard: false,
       cards: CARDS.map((cd, i) => {
         const open = menu === 'card' && st.cardMenu === cd.id;
         const mv = (d) => { const a = CARDS.slice(); const t = a[i]; a[i] = a[i + d]; a[i + d] = t; this.setState({ cards: a, menu: null }); };
@@ -1099,7 +1088,7 @@ class Component extends DCLogic {
         if (e.key === 'Enter') { const v = (st.colRename || '').trim(); if (v) this.setState({ cols: COLS.map((c) => c.k === colMenu ? Object.assign({}, c, { l: v }) : c), colRename: null, menu: null }); }
         if (e.key === 'Escape') this.setState({ colRename: null });
       },
-      crumbRoot: K.vault ? 'Moduły' : 'Strony',
+      crumbRoot: K.vault || kind === 'subs' ? 'Moduły' : 'Strony', canDelTable: !K.fixed && kind !== 'subs',
       isVault: !!K.vault, isFixed: !!K.fixed, notFixed: !K.fixed, hasBoard: !K.noBoard,
       showLockBtn: !!K.vault && !locked, lockNow: () => this.setState({ locked: true, shown: {}, menu: null, sel: {} }),
       lockedB: locked, lockedA: locked ? 'true' : 'false',

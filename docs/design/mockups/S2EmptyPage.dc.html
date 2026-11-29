@@ -91,7 +91,7 @@ body{margin:0;background:#ffffff}
               <sc-for list="{{quick}}" as="qk" hint-placeholder-count="4"><button type="button" class="qchip" onClick="{{qk.pick}}"><span class="sic" style="width: 22px; height: 22px; font-size: 11px; border-radius: 6px">{{qk.icon}}</span>{{qk.label}}</button></sc-for>
             </div>
             <div style="margin-top: 16px; display: flex; align-items: center; gap: 10px; padding: 14px 16px; border: 1px dashed rgba(0,0,0,.16); border-radius: 12px; max-width: 560px">
-              <span style="flex: 1"><b style="font-weight: 500; display: block">Wolisz gotowca?</b><span class="hint">Subskrypcje, Książki, Projekty albo Strony WWW z gotową tabelą i widokami.</span></span>
+              <span style="flex: 1"><b style="font-weight: 500; display: block">Wolisz gotowca?</b><span class="hint">Książki, Projekty albo Strony WWW z gotową tabelą i widokami.</span></span>
               <a href="S2NewPage.dc.html" class="btn xs" style="text-decoration: none">Użyj szablonu →</a>
             </div>
           </div>
@@ -117,8 +117,7 @@ class Component extends DCLogic {
       { k: 'todo', icon: '✓', label: 'Lista zadań', desc: 'Punkty do odhaczenia', kw: 'lista zadania todo checkbox' },
       { k: 'h', icon: 'H', label: 'Nagłówek', desc: 'Tytuł sekcji', kw: 'naglowek nagłówek heading tytul' },
       { k: 'p', icon: '¶', label: 'Tekst', desc: 'Zwykły akapit', kw: 'tekst text akapit' },
-      { k: 'div', icon: '—', label: 'Separator', desc: 'Pozioma linia', kw: 'separator linia divider' },
-      { k: 'card', icon: 'Σ', label: 'Karta podsumowania', desc: 'Suma, średnia lub liczba z kolumny tabeli', kw: 'karta podsumowanie statystyka suma srednia średnia liczba card stat' }
+      { k: 'div', icon: '—', label: 'Separator', desc: 'Pozioma linia', kw: 'separator linia divider' }
     ];
     const q = cmd.charAt(0) === '/' ? cmd.slice(1).trim().toLowerCase() : null;
     const found = q === null ? [] : DEFS.filter((d) => !q || (d.label.toLowerCase() + ' ' + d.kw).includes(q));
