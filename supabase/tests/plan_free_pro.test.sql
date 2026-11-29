@@ -1,5 +1,5 @@
 begin;
-select plan(17);
+select plan(18);
 
 insert into auth.users (id, email, raw_user_meta_data)
 values ('00000000-0000-0000-0000-00000000000a', 'a@test.pl', '{"display_name":"A"}');
@@ -96,6 +96,15 @@ update public.profiles set plan = 'free' where user_id = '00000000-0000-0000-000
 set local role authenticated;
 select lives_ok($$update public.pages set title = 'po' where title = 's7'$$, 'ponad limitem edycja działa');
 
+-- Usunięcie konta na Free z zarchiwizowanym nawykiem i kompletem aktywnych przechodzi
 reset role;
+insert into public.habit_schedules (habit_id, user_id, valid_from, schedule_type)
+select h.id, h.user_id, date '2026-11-25', 'paused' from public.habits as h where h.name = 'n3';
+select set_config('request.jwt.claims', '', true);
+select lives_ok(
+  $$delete from auth.users where id = '00000000-0000-0000-0000-00000000000a'$$,
+  'usunięcie konta nie trafia na limit'
+);
+
 select * from finish();
 rollback;

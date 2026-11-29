@@ -118,6 +118,10 @@ declare
   v_wiersz public.habit_schedules;
   v_bedzie boolean;
 begin
+  -- Kasowanie bez użytkownika to usuwanie konta (kaskada może zdjąć wersje przed nawykiem): nie blokujemy
+  if tg_op = 'DELETE' and auth.uid() is null then
+    return old;
+  end if;
   if tg_op = 'DELETE' then v_wiersz := old; else v_wiersz := new; end if;
 
   -- Kaskada po usunięciu nawyku (nawyku już nie ma) przechodzi zawsze; aktywny nawyk niczego nie dokłada

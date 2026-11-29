@@ -3,12 +3,14 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Browser } from "@playwright/test";
 
 import {
+  adminClient,
   createConfirmedUser,
   logInViaForm,
   randomPassword,
   uniqueEmail,
 } from "./helpers/konto";
 import { latestLinkFor } from "./helpers/mailpit";
+import { zalozKontoStron, zasiejPustaStrone } from "./helpers/strony";
 import { zalozKontoNawykow, zasiejNawyk } from "./helpers/nawyki";
 
 test.describe("ustawienia ogólne", () => {
@@ -546,5 +548,26 @@ test.describe("ustawienia: powiadomienia", () => {
         .filter({ visible: true })
         .first(),
     ).toBeVisible();
+  });
+});
+
+test.describe("plan Free", () => {
+  test.use({ actionTimeout: 10_000 });
+  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+
+  test("6. strona pokazuje okno limitu, a z niego przechodzi się do planu", async ({ page }, info) => {
+    const userId = await zalozKontoStron(page, info.project.name);
+    for (let nr = 1; nr <= 5; nr++) await zasiejPustaStrone(userId, `s${nr}`);
+    // Konta testowe są na Pro; tu wracamy na Free
+    const { error } = await adminClient().from("profiles").update({ plan: "free" }).eq("user_id", userId);
+    expect(error).toBeNull();
+
+    await page.goto("/strony/nowa");
+    await page.getByRole("button", { name: /^Utwórz( stronę)?$/ }).click();
+    const okno = page.getByRole("dialog", { name: "Masz już 5 z 5 stron" });
+    await expect(okno).toBeVisible();
+    await okno.getByRole("link", { name: "Przejdź na Pro" }).click();
+    await expect(page).toHaveURL(/\/ustawienia\/plan$/);
+    await expect(page.getByText("5 / 5")).toBeVisible();
   });
 });

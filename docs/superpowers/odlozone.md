@@ -274,3 +274,5 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Przegląd cz. 3: opinia obiecuje „model telefonu”, a wysyła przeglądarkę i system.
 - Przegląd cz. 3: „Odczytaj” bez opisu dostępności; „Wstecz” na nowych ekranach dokłada wpis do historii.
 - Przegląd cz. 3: arkusz „Nowa strona” nie zatrzymuje fokusu; `/powiadomienia` na desktopie ma układ telefonu.
+
+- Plan Free/Pro: przy limicie szablonów `saveTemplate` zdąży założyć nowe ćwiczenia, zanim baza odrzuci szablon.
