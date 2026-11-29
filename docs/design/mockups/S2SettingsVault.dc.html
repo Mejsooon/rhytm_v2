@@ -52,14 +52,14 @@ body{margin:0;background:#ffffff}
           <div class="card-h"><div><h2 class="card-t">Blokada i schowek</h2><p class="card-d">Sejf blokuje się sam — hasło główne nigdy nie opuszcza urządzenia.</p></div></div>
           <div class="card-p" style="padding-top: 0; padding-bottom: 6px">
             <div class="nrow"><div><div style="font-weight: 500">Automatyczna blokada</div><div class="muted" style="font-size: 13px">{{autoSub}}</div></div><div role="group" aria-label="Automatyczna blokada" class="seg"><sc-for list="{{autos}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.p}}" onClick="{{o.pick}}">{{o.t}}</button></sc-for></div></div>
-            <div class="nrow"><div><div style="font-weight: 500">Blokuj po zamknięciu karty</div><div class="muted" style="font-size: 13px">Po powrocie trzeba wpisać hasło główne</div></div><button type="button" class="sw" role="switch" aria-checked="{{tab}}" aria-label="Blokuj po zamknięciu karty" onClick="{{tabT}}"></button></div>
+            <div class="nrow"><div><div style="font-weight: 500">Blokada po zamknięciu karty</div><div class="muted" style="font-size: 13px">Po powrocie trzeba wpisać hasło główne</div></div><span class="bdg sec">Zawsze włączona</span></div>
             <div class="nrow"><div><div style="font-weight: 500">Czyść schowek</div><div class="muted" style="font-size: 13px">Skopiowane hasło znika ze schowka po 30 s</div></div><button type="button" class="sw" role="switch" aria-checked="{{clip}}" aria-label="Czyść schowek" onClick="{{clipT}}"></button></div>
-            <div class="nrow" style="border-bottom: 0"><div><div style="font-weight: 500">Pytaj o hasło przy podglądzie</div><div class="muted" style="font-size: 13px">Także gdy sejf jest odblokowany</div></div><button type="button" class="sw" role="switch" aria-checked="{{ask}}" aria-label="Pytaj o hasło przy podglądzie" onClick="{{askT}}"></button></div>
+            <div class="nrow" style="border-bottom: 0"><div><div style="font-weight: 500">Pytaj o hasło przy podglądzie</div><div class="muted" style="font-size: 13px">Także gdy sejf jest odblokowany; dotyczy też kopiowania</div></div><button type="button" class="sw" role="switch" aria-checked="{{ask}}" aria-label="Pytaj o hasło przy podglądzie" onClick="{{askT}}"></button></div>
           </div>
           <div class="foot"><span role="status" style="{{msgS}}">{{msg}}</span></div>
         </section>
         <section class="card">
-          <div class="card-h"><div><h2 class="card-t">Zmień hasło główne</h2><p class="card-d">Inne niż hasło do konta. Sejf zostanie zaszyfrowany ponownie.</p></div></div>
+          <div class="card-h"><div><h2 class="card-t">Zmień hasło główne</h2><p class="card-d">Inne niż hasło do konta. Zapisane sekrety zostają bez zmian.</p></div></div>
           <div class="card-p" style="display: flex; flex-direction: column; gap: 14px">
             <label class="fld">Obecne hasło główne<input class="inp" type="password" autocomplete="current-password" value="{{cur}}" onChange="{{onCur}}"></label>
             <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
@@ -74,7 +74,7 @@ body{margin:0;background:#ffffff}
           <div class="card-p" style="padding-top: 0"><div class="nrow" style="border-bottom: 0"><div><div class="num" style="font-weight: 500; letter-spacing: .04em">{{key}}</div><div class="muted" style="font-size: 13px">{{keySub}}</div></div><span style="display: flex; gap: 8px"><button type="button" class="btng sm" onClick="{{keyToggle}}">{{keyBtn}}</button><button type="button" class="btn sm" onClick="{{keyDl}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"></path></svg>Pobierz .txt</button><button type="button" class="btn sm" onClick="{{keyNew}}">Wygeneruj nowy</button></span></div></div>
         </section>
         <section class="card" style="border-color: rgba(239,68,68,.24)">
-          <div class="card-h" style="padding-bottom: 20px"><div><h2 class="card-t">Zresetuj sejf</h2><p class="card-d">Gdy nie masz ani hasła głównego, ani klucza odzyskiwania. Usuwa wszystkie hasła z sejfu.</p></div></div>
+          <div class="card-h" style="padding-bottom: 20px"><div><h2 class="card-t">Zresetuj sejf</h2><p class="card-d">Gdy nie masz ani hasła głównego, ani klucza odzyskiwania. Usuwa wszystkie sekrety; serwisy, loginy i URL-e zostają.</p></div></div>
           <div class="foot" style="justify-content: flex-end; background: rgba(239,68,68,.04); border-top-color: rgba(239,68,68,.16)"><a href="S2VaultReset.dc.html" class="btnd">Zresetuj sejf…</a></div>
         </section>
       </div>
