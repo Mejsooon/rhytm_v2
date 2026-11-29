@@ -66,7 +66,6 @@ export function MHabits({
   onToggle,
   onNewHabit,
   onNewSleep,
-  wArchiwum = 0,
 }: {
   data: HabitsPageData;
   // Odhaczenia ze store (z optymistycznymi zmianami)
@@ -76,8 +75,6 @@ export function MHabits({
   onNewHabit: () => void;
   // Wpis snu z datą pobudki (arkusz sam znajdzie wpis z tego dnia)
   onNewSleep: (date: IsoDate) => void;
-  // Ile nawyków leży w archiwum (link w nagłówku)
-  wArchiwum?: number;
 }) {
   const { today, weekStart, habits } = data;
   const [zakladka, setZakladka] = useState<"nawyki" | "sen">(
@@ -191,11 +188,9 @@ export function MHabits({
           </div>
           <h1 className="m-title">Nawyki i sen</h1>
         </div>
-        {wArchiwum > 0 && (
-          <Link href="/nawyki/archiwum" className="inline-flex h-11 flex-none items-center rounded-md px-3 text-sm font-medium text-muted-foreground no-underline">
-            Archiwum
-          </Link>
-        )}
+        <Link href="/nawyki/archiwum" className="inline-flex h-11 flex-none items-center rounded-md px-3 text-sm font-medium text-muted-foreground no-underline">
+          Archiwum
+        </Link>
         <Button
           variant="ghost"
           icon
