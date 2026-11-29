@@ -233,3 +233,16 @@ describe("HabitsView", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("usuwanie nawyku z listy", () => {
+  it("okno ostrzega o historii i ma „Archiwizuj”", async () => {
+    const user = userEvent.setup();
+    render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
+    await user.click(screen.getByRole("button", { name: "Więcej: Woda 2 l" }));
+    await user.click(screen.getByRole("button", { name: "Usuń nawyk" }));
+    const okno = screen.getByRole("alertdialog", { name: /Usunąć nawyk/ });
+    expect(okno).toHaveTextContent("Zniknie też historia: 1 odhaczeń i notatki.");
+    expect(within(okno).getByRole("button", { name: "Archiwizuj" })).toBeInTheDocument();
+    expect(within(okno).getByRole("button", { name: "Usuń na zawsze" })).toBeInTheDocument();
+  });
+});

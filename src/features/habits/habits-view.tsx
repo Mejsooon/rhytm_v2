@@ -227,6 +227,11 @@ export function HabitsView({
         <DeleteHabitDialog
           habitId={usuwany.id}
           name={usuwany.name}
+          history={{ checks: data.checks.filter((c) => c.habitId === usuwany.id).length }}
+          onArchive={async () => {
+            await archiwizuj(usuwany.id, usuwany.name);
+            setUsuwany(null);
+          }}
           open
           onOpenChange={(o) => !o && setUsuwany(null)}
           onDeleted={() => setUsuwany(null)}
