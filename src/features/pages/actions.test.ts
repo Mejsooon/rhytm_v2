@@ -740,7 +740,7 @@ describe("importCsvRows", () => {
   });
 
   it("odmawia dla bloku strony systemowej (Hasła)", async () => {
-    tables.pages = fakeTable({ single: { is_system: true } });
+    tables.pages = fakeTable({ single: { is_system: true, template_key: "passwords" } });
     const w = await importCsvRows(BLOK, [], [{ [POLE_TYTUL]: "x" }]);
     expect(w.ok).toBe(false);
     expect(tables.page_rows.insert).not.toHaveBeenCalled();

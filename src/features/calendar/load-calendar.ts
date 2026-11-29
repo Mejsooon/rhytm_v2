@@ -344,13 +344,12 @@ export async function loadRenewals(
   const polaRes = await supabase
     .from("page_fields")
     .select(
-      "id, block_id, name, config, page_blocks!inner(id, page_id, deleted_at, pages!inner(id, title, deleted_at, is_system))",
+      "id, block_id, name, config, page_blocks!inner(id, page_id, deleted_at, pages!inner(id, title, deleted_at, template_key))",
     )
     .eq("user_id", userId)
     .eq("type", "renewal")
     .is("page_blocks.deleted_at", null)
-    .is("page_blocks.pages.deleted_at", null)
-    .eq("page_blocks.pages.is_system", false);
+    .is("page_blocks.pages.deleted_at", null);
   if (polaRes.error) throw new Error(polaRes.error.message);
 
   type PoleOdnowienia = {

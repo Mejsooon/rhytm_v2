@@ -26,7 +26,6 @@ describe("NewPageView", () => {
     const karty = within(lista).getAllByRole("radio");
     expect(karty.map((k) => k.textContent)).toEqual([
       "Pusta stronaZacznij od zera",
-      "SubskrypcjeTwoje subskrypcje",
       "KsiążkiTwoje książki",
       "ProjektyTwoje projekty",
       "Strony WWWTwoje strony WWW",
@@ -75,24 +74,15 @@ describe("NewPageView", () => {
     expect(within(panel).getByText("Średnia ocena w stopce tabeli.")).toBeInTheDocument();
   });
 
-  it("Subskrypcje: typy inteligentne i trzy linie „Dodatkowo”; Strony WWW bez „Dodatkowo”", async () => {
+  it("Subskrypcji nie ma wśród szablonów (to moduł); Strony WWW bez „Dodatkowo”", async () => {
     const user = userEvent.setup();
     render(<NewPageView />);
-    await user.click(screen.getByRole("radio", { name: /Subskrypcje/ }));
-    const panel = screen.getByRole("complementary", { name: "Co powstanie" });
-    expect(within(panel).getAllByTestId("pole-szablonu").map((w) => w.textContent)).toEqual([
-      "AaNazwaTekst",
-      "złKwota cyklicznaKwota cykliczna",
-      "31Data odnowieniaData odnowienia",
-      "◉KategoriaWybór",
-      "✓AktywnaCheckbox",
-    ]);
-    expect(within(panel).getByText("Grupowanie: Kategoria")).toBeInTheDocument();
-    expect(within(panel).getByText("Suma miesięczna w stopce tabeli.")).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Subskrypcje/ })).toBeNull();
     await user.click(screen.getByRole("radio", { name: /Strony WWW/ }));
     expect(within(screen.getByRole("complementary", { name: "Co powstanie" })).queryByText("Dodatkowo")).toBeNull();
     expect(screen.getByText("↗", { selector: "span" })).toBeInTheDocument();
   });
+
 
   it("nazwa wpisana przez użytkownika trafia do nagłówka panelu; zmiana szablonu przywraca jego nazwę", async () => {
     const user = userEvent.setup();
@@ -118,7 +108,7 @@ describe("NewPageView", () => {
     expect(screen.getByText(/Brak szablonu „xyz”\./)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Pokaż wszystkie" }));
     expect(szukaj).toHaveValue("");
-    expect(screen.getAllByRole("radio")).toHaveLength(5);
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
   });
 
   it("„Utwórz stronę” woła createPageFromTemplate(key, nazwa) i przechodzi do strony", async () => {
@@ -198,16 +188,17 @@ describe("NewPageView: telefon (CMNewPage)", () => {
     expect(within(arkusz).getByRole("button", { name: "Utwórz" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Utwórz stronę" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Szukaj szablonu" })).toBeNull();
-    expect(within(arkusz).getByText("Szablon wstawia zwykłą stronę z gotową tabelą i kartami. Wszystko zmienisz później.")).toBeInTheDocument();
+    expect(within(arkusz).getByText("Szablon wstawia zwykłą stronę z gotową tabelą. Wszystko zmienisz później.")).toBeInTheDocument();
   });
 
   it("lista szablonów z opisami i aria-pressed; wybór podpowiada nazwę i pola", async () => {
     const user = userEvent.setup();
     render(<NewPageView />);
     const lista = screen.getByRole("group", { name: "Szablon" });
-    expect(within(lista).getByRole("button", { name: /Pusta strona/ })).toHaveAttribute("aria-pressed", "true");
+    // Na telefonie domyślne są Projekty
+    expect(within(lista).getByRole("button", { name: /Projekty/ })).toHaveAttribute("aria-pressed", "true");
     expect(within(lista).getByText("Zacznij od zera")).toBeInTheDocument();
-    expect(screen.getByText("bez pól")).toBeInTheDocument();
+    expect(within(lista).queryByRole("button", { name: /Subskrypcje/ })).toBeNull();
     await user.click(within(lista).getByRole("button", { name: /Książki/ }));
     expect(within(lista).getByRole("button", { name: /Książki/ })).toHaveAttribute("aria-pressed", "true");
     expect(within(lista).getByRole("button", { name: /Książki/ }).className).toContain("bg-black/[.03]");
@@ -219,6 +210,7 @@ describe("NewPageView: telefon (CMNewPage)", () => {
     expect(screen.getByText("Średnia ocena w stopce tabeli.")).toBeInTheDocument();
     expect(screen.queryByText("bez pól")).toBeNull();
   });
+
 
   it("„Utwórz” woła createPageFromTemplate(key, nazwa) i przechodzi do strony; „Anuluj” wraca", async () => {
     const user = userEvent.setup();
@@ -237,6 +229,7 @@ describe("NewPageView: telefon (CMNewPage)", () => {
   it("Pusta strona na telefonie też bez nazwy („Bez tytułu”): createPageFromTemplate('empty', '')", async () => {
     const user = userEvent.setup();
     render(<NewPageView />);
+    await user.click(screen.getByRole("button", { name: /Pusta strona/ }));
     expect(screen.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue("");
     await user.click(screen.getByRole("button", { name: "Utwórz" }));
     await waitFor(() => expect(createPageFromTemplate).toHaveBeenCalledWith("empty", ""));

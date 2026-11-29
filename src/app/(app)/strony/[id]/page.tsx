@@ -13,8 +13,8 @@ async function Strona({ params }: { params: Promise<{ id: string }> }) {
   const [dane, strony] = await Promise.all([loadPage(id), loadPages()]);
   if (!dane) notFound();
 
-  // Strona systemowa to moduł Hasła — ma własny adres
-  if (dane.page.isSystem) redirect("/hasla");
+  // Strony systemowe to moduły (Subskrypcje, Hasła) — mają własne adresy
+  if (dane.page.isSystem) redirect(dane.page.templateKey === "subscriptions" ? "/subskrypcje" : "/hasla");
   return <EditorView data={dane} pages={strony} />;
 }
 

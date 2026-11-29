@@ -91,7 +91,7 @@ describe("searchAll", () => {
     }
   });
 
-  it("nie przeszukuje Sekretu ani strony systemowej", async () => {
+  it("nie przeszukuje Sekretu ani modułu Hasła", async () => {
     tables.page_fields = fakeTable({
       data: [
         {
@@ -103,12 +103,11 @@ describe("searchAll", () => {
         {
           id: POLE_SYS,
           block_id: BLOK_SYS,
-          page_blocks: { id: BLOK_SYS, page_id: STRONA_SYS, pages: { id: STRONA_SYS, title: "Hasła", is_system: true } },
+          page_blocks: { id: BLOK_SYS, page_id: STRONA_SYS, pages: { id: STRONA_SYS, title: "Hasła", is_system: true, template_key: "passwords" } },
         },
       ],
     });
     await searchAll("git");
-    expect(tables.page_fields.eq).toHaveBeenCalledWith("page_blocks.pages.is_system", false);
     expect(tables.page_fields.neq).toHaveBeenCalledWith("type", "secret");
     expect(tables.page_rows.in).toHaveBeenCalledWith("block_id", [BLOK_TAB]);
     const filtr = tables.page_rows.or.mock.calls[0][0] as string;
@@ -200,12 +199,12 @@ describe("searchAll", () => {
     expect(wynik).toEqual({
       ok: true,
       groups: [
+        { title: "Moduły", items: [{ title: "Hasła", meta: "moduł", href: "/hasla" }] },
         {
           title: "Strony",
           items: [
             { title: "Books", meta: "11 wierszy", href: `/strony/${STRONA}` },
             { title: "Pusta", meta: "pusta strona", href: "/strony/p2" },
-            { title: "Hasła", meta: "moduł", href: "/hasla" },
           ],
         },
         { title: "Wiersze stron", items: [{ title: "Dune", meta: "w Books", href: `/strony/${STRONA}` }] },

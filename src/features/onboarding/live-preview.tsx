@@ -41,7 +41,8 @@ export function LivePreview({
     day: "numeric",
     month: "long",
   }).format(now);
-  const strony = pagesForUses(draft.uses);
+  // Subskrypcje to moduł, więc nie ma ich na liście stron
+  const strony = pagesForUses(draft.uses).filter((s) => s !== "Subscriptions");
   const godzina = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, draft.clock);
   const bloki = draft.blocks
     .filter((b) => b.saved || blockValid(b))
@@ -70,7 +71,7 @@ export function LivePreview({
           </div>
           <div data-testid="pv-pages" className={cn("mt-1 py-1", step === 2 && OBRYS)}>
             <div className="px-2 pt-2 pb-1 text-[11px] font-medium text-muted-foreground">Moduły</div>
-            {["Dziś", "Kalendarz", "Sport", "Nawyki i sen", "Hasła"].map((m, i) => (
+            {["Dziś", "Kalendarz", "Sport", "Nawyki i sen", ...(pagesForUses(draft.uses).includes("Subscriptions") ? ["Subskrypcje"] : []), "Hasła"].map((m, i) => (
               <div key={m} className={cn("flex h-7 items-center rounded-[8px] px-2 font-medium", i === 0 ? "bg-black/[.05]" : "text-soft-foreground")}>
                 {m}
               </div>

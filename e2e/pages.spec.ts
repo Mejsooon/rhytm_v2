@@ -689,7 +689,7 @@ test.describe("strony", () => {
     // Dwa układy są w DOM, więc zawężamy do widocznych
     const miesiecznie = page.getByText("Miesięcznie", { exact: true }).filter({ visible: true }).locator("..");
     await expect(miesiecznie).toContainText("0,00 zł");
-    await expect(page.getByText("Brak odnowień").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("Najbliższe odnowienie", { exact: true }).filter({ visible: true }).locator("..")).toContainText("brak");
 
     await page.getByRole("button", { name: "Nowy wiersz" }).filter({ visible: true }).click();
     const arkusz = page.getByRole("dialog", { name: "Nowy wiersz" });

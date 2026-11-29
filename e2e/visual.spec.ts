@@ -25,6 +25,7 @@ import {
 import {
   utworzBooks,
   utworzProjekty,
+  idSubskrypcji,
   utworzSubscriptions,
   zalozKontoStron,
   zasiejPustaStrone,
@@ -1039,7 +1040,7 @@ test.describe("ekrany z sesją", () => {
     await utworzSubscriptions(page);
 
     // Kilka wierszy zasiewamy przez API administratora (wartości po id pól), bo tabela wstawia je po jednym
-    const idStrony = page.url().split("/").at(-1)!;
+    const idStrony = await idSubskrypcji(userId);
     const admin = adminClient();
     const { data: blok } = await admin
       .from("page_blocks")

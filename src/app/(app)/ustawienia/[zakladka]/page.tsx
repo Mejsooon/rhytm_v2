@@ -201,7 +201,8 @@ async function Sejf() {
     .eq("user_id", user.id)
     .is("deleted_at", null)
     .is("page_blocks.deleted_at", null)
-    .eq("page_blocks.pages.is_system", true);
+    .eq("page_blocks.pages.is_system", true)
+    .eq("page_blocks.pages.template_key", "passwords");
   return <VaultCard liczbaHasel={error ? undefined : (count ?? 0)} />;
 }
 

@@ -33,6 +33,7 @@ const PRZEJDZ: [string, string, string][] = [
   ["Kalendarz", "", "/kalendarz"],
   ["Sport", "", "/sport"],
   ["Nawyki i sen", "", "/nawyki"],
+  ["Subskrypcje", "", "/subskrypcje"],
   ["Hasła", "sejf", "/hasla"],
   ["Archiwum nawyków", "", "/nawyki/archiwum"],
   ["Kosz", "usunięte strony · 30 dni", "/ustawienia/kosz"],

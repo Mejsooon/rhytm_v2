@@ -44,22 +44,23 @@ export async function utworzBooks(page: Page): Promise<void> {
   );
 }
 
-// Strona z szablonu Subscriptions założona przez /strony/nowa (karta „Subskrypcje” → „Utwórz stronę”)
+// Moduł Subskrypcje: pierwsze wejście na /subskrypcje zakłada go z szablonu
 export async function utworzSubscriptions(page: Page): Promise<void> {
-  await page.goto("/strony/nowa");
-  // Web (S2NewPage): karty szablonów to radio; telefon (CMNewPage): przyciski z aria-pressed
-  await page
-    .getByRole("radio", { name: /^Subskrypcje/ })
-    .or(page.getByRole("button", { name: /^Subskrypcje/ }))
-    .click();
-  await page.getByRole("button", { name: /^Utwórz( stronę)?$/ }).click();
-  await expect(page).toHaveURL(/\/strony\/[0-9a-f-]{36}$/);
-  // Web: pole „Nazwa strony”. Telefon (CMSubs): własny ekran z nagłówkiem h1, bez pola nazwy
-  const nazwa = page.getByRole("textbox", { name: "Nazwa strony" });
-  await expect(
-    nazwa.or(page.getByRole("heading", { name: "Subskrypcje", level: 1 })).first(),
-  ).toBeVisible();
-  if (await nazwa.isVisible()) await expect(nazwa).toHaveValue("Subskrypcje");
+  await page.goto("/subskrypcje");
+  await expect(page.getByRole("heading", { name: "Subskrypcje", level: 1 }).filter({ visible: true })).toBeVisible();
+}
+
+// Id strony systemowej modułu (do zasiewania wierszy przez API administratora)
+export async function idSubskrypcji(userId: string): Promise<string> {
+  const { data, error } = await adminClient()
+    .from("pages")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("template_key", "subscriptions")
+    .eq("is_system", true)
+    .single();
+  if (error || !data) throw new Error(`Brak modułu Subskrypcje: ${error?.message}`);
+  return data.id;
 }
 
 // Pusta strona edytora bloków (bez szablonu i bez bloków), jak dawne „Nowa strona” z paska.

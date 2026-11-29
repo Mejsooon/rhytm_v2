@@ -1285,6 +1285,10 @@ export type Database = {
         Args: { p_page_id: string };
         Returns: string;
       };
+      ensure_subscriptions_page: {
+        Args: { p_blocks: Json };
+        Returns: string;
+      };
       ensure_passwords_page: {
         Args: Record<PropertyKey, never>;
         Returns: string;
