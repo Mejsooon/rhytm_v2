@@ -47,7 +47,8 @@ export async function utworzBooks(page: Page): Promise<void> {
 // Moduł Subskrypcje: pierwsze wejście na /subskrypcje zakłada go z szablonu
 export async function utworzSubscriptions(page: Page): Promise<void> {
   await page.goto("/subskrypcje");
-  await expect(page.getByRole("heading", { name: "Subskrypcje", level: 1 }).filter({ visible: true })).toBeVisible();
+  // Web ma tytuł także w pasku nagłówka, więc bierzemy pierwszy
+  await expect(page.getByRole("heading", { name: "Subskrypcje", level: 1 }).filter({ visible: true }).first()).toBeVisible();
 }
 
 // Id strony systemowej modułu (do zasiewania wierszy przez API administratora)

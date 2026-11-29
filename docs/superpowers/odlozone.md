@@ -278,3 +278,5 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Plan Free/Pro: przy limicie szablonów `saveTemplate` zdąży założyć nowe ćwiczenia, zanim baza odrzuci szablon.
 
 - Subskrypcje-moduł: `PinnedCard`, `pinned_cards` w schemacie i `use-table-store` zostają dla zgodności danych (UI ich nie czyta, poza „zrobione” w starych stronach Projektów).
+
+- Niestabilny e2e: `[web] today.spec.ts:89` (kafelek nawyku) padł raz w PR 24, w drugim przebiegu przeszedł.

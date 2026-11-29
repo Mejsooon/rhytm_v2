@@ -949,6 +949,8 @@ test.describe("ekrany z sesją", () => {
       await page.goto("/strony");
       await page.getByRole("link", { name: "Nowa strona" }).first().click();
       await expect(page).toHaveURL(/\/strony\/nowa$/);
+      // Telefon domyślnie zaznacza Projekty
+      await page.getByRole("button", { name: /^Pusta strona/ }).click();
       await page.getByRole("button", { name: "Utwórz", exact: true }).click();
     }
     await expect(page).toHaveURL(/\/strony\/[0-9a-f-]{36}$/);
