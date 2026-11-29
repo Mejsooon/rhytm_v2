@@ -23,7 +23,8 @@ export function DeleteHabitDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   // Ile historii zniknie (web); bez tego krótszy opis (telefon)
-  history?: { checks: number; notes: number };
+  // Bez liczby notatek (lista ich nie wczytuje) piszemy po prostu „i notatki”
+  history?: { checks: number; notes?: number };
   onArchive?: () => void | Promise<void>;
   // Dokąd przejść po usunięciu; onDeleted zamyka okno, gdy zostajemy na tej samej stronie
   after?: string;
@@ -65,7 +66,7 @@ export function DeleteHabitDialog({
       title={`Usunąć nawyk „${name}”?`}
       description={
         history
-          ? `Zniknie też historia: ${history.checks} odhaczeń i ${history.notes} notatek. Jeśli chcesz tylko przestać go śledzić, wybierz Archiwizuj.`
+          ? `Zniknie też historia: ${history.checks} odhaczeń i ${history.notes === undefined ? "notatki" : `${history.notes} notatek`}. Jeśli chcesz tylko przestać go śledzić, wybierz Archiwizuj.`
           : "Historia odhaczeń i notatki zostaną usunięte."
       }
       extra={onArchive ? { label: "Archiwizuj", onClick: onArchive } : undefined}
