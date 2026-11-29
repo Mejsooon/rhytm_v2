@@ -35,7 +35,7 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 
 ## W toku
 
-- **Zmiany przed Trenerem (od 2026-11-29):** makiety „Web Design” odświeżone na `docs/makiety-2026-11-29` (Subskrypcje jako moduł, koniec kart statystyk użytkownika); wdrożenie wg `specs/2026-11-29-subskrypcje-modul-design.md`: karty (PR 23), potem moduł z migracją `20261210100000_subskrypcje_modul.sql`.
+- **Zmiany przed Trenerem (od 2026-11-29):** makiety „Web Design” odświeżone na `docs/makiety-2026-11-29` (Subskrypcje jako moduł, koniec kart statystyk użytkownika); wdrożenie wg `specs/2026-11-29-subskrypcje-modul-design.md`: karty (PR 23) i moduł (PR 24, migracja `20261210100000_subskrypcje_modul.sql` na produkcji) scalone 29.11; czeka na sprawdzenie.
 
 - **Pakiet Plan Free/Pro (od 2026-11-29, gałąź `feat/plan-pro`):** spec `specs/2026-11-29-plan-free-pro-design.md`, scalony 29.11, migracja `20261209100000_plan_free_pro.sql` na produkcji; czeka na sprawdzenie. Następny w serii: Trener, po decyzji Mejsona.
 
