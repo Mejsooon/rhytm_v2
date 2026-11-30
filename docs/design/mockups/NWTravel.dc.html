@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Podróże (Northwind)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.utabs{display:flex;flex-wrap:wrap;gap:20px;border-bottom:1px solid rgba(0,0,0,.08)}
+.utabs button{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 2px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;color:#52525b;cursor:pointer}
+.utabs button .cnt{font-size:12px;color:#6b6b73;font-variant-numeric:tabular-nums}
+.utabs button[aria-selected="true"]{color:#18181b}
+.utabs button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:#18181b}
+.srch{display:flex;align-items:center;gap:8px;width:240px;height:32px;padding:0 10px;box-sizing:border-box;border:1px solid rgba(0,0,0,.42);border-radius:8px;color:#6b6b73}
+.srch input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:#18181b}
+.srch:focus-within{box-shadow:0 0 0 2px #fff,0 0 0 4px #6b6b73}
+.tg{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:13px;color:#27272a;cursor:pointer;white-space:nowrap}
+.tg:hover{background:#fafafa}
+.tg[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.bar{display:block;height:6px;border-radius:999px;background:#f4f4f5;overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:999px}
+.ck{width:18px;height:18px;border-radius:5px;border:1.5px solid rgba(0,0,0,.35);display:grid;place-items:center;color:transparent;box-sizing:border-box;flex:none}
+[aria-pressed="true"] .ck,[aria-checked="true"] .ck{background:#3f7350;border-color:#3f7350;color:#fff}
+.tv{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;align-items:start}
+.trip{display:flex;align-items:center;gap:12px;width:100%;padding:10px;border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:#18181b}
+.trip:hover{border-color:rgba(0,0,0,.2)}
+.trip[aria-pressed="true"]{border-color:#18181b;box-shadow:inset 0 0 0 1px #18181b}
+.trip .th{width:52px;height:52px;border-radius:10px;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px}
+.trip .nm{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.trip .nm b{font-weight:600}
+.trip .nm small{font-size:13px;color:#6b6b73}
+.hero{position:relative;height:200px;border-radius:12px 12px 0 0;padding:22px 24px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;color:#fff;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.18) 1px,transparent 1px);background-size:18px 18px}
+.hero>*{position:relative}
+.hero h2{margin:0;font-size:40px;line-height:44px;font-weight:700;letter-spacing:-.03em}
+.hero .cd{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;background:rgba(255,255,255,.92);color:#18181b;font-size:13px;font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid rgba(0,0,0,.07)}
+.facts div{padding:14px 20px;display:flex;flex-direction:column;gap:6px}
+.facts div+div{border-left:1px solid rgba(0,0,0,.07)}
+.facts small{font-size:12px;color:#6b6b73}
+.facts b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.day{display:grid;grid-template-columns:110px minmax(0,1fr);gap:16px;padding:14px 0;border-top:1px solid rgba(0,0,0,.06)}
+.day:first-child{border-top:0}
+.day h4{margin:0;font-size:14px;font-weight:600}
+.day .dt{font-size:12px;color:#6b6b73}
+.it{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;font-size:14px;padding:3px 0}
+.it .tm{color:#6b6b73;font-variant-numeric:tabular-nums}
+.bk{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 16px;border:1px solid rgba(0,0,0,.08);border-radius:12px}
+.bk .ic{width:40px;height:40px;border-radius:10px;display:grid;place-items:center}
+.bk .code{font-family:ui-monospace,Menlo,monospace;font-size:13px;padding:4px 8px;border-radius:6px;background:#f4f4f5;letter-spacing:.05em}
+.pk{display:flex;align-items:center;gap:10px;width:100%;padding:7px 0;border:0;background:transparent;font:inherit;font-size:14px;text-align:left;cursor:pointer;color:#18181b}
+.pk[aria-checked="true"] .nm{color:#a1a1aa;text-decoration:line-through}
+.pk-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 24px}
+.nw{position:relative}
+.ovl{position:absolute;inset:0;z-index:40;isolation:isolate}
+.ovl .backdrop{position:absolute;inset:0}
+.dx{position:absolute;z-index:2;left:calc(50% + 120px);top:64px;transform:translateX(-50%);width:min(620px,calc(100% - 32px))}
+.dx .dlg-b{gap:16px}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.r3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:13px;font-weight:400;color:#27272a;cursor:pointer;white-space:nowrap}
+.opt[aria-checked="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.sws{display:flex;gap:8px;align-items:center;height:32px}
+.swc{width:24px;height:24px;border-radius:7px;border:0;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.swc[aria-checked="true"]{box-shadow:0 0 0 2px #fff,0 0 0 4px #18181b}
+.pvw{border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden}
+.pvw-h{padding:8px 12px;background:#fafafa;border-bottom:1px solid rgba(0,0,0,.06);font-size:12px;font-weight:500;color:#6b6b73}
+.pvw-b{padding:12px;display:flex;align-items:center;gap:12px;font-size:14px}
+.ferr{font-size:12px;color:#b91c1c;font-weight:400}
+.amt-big{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border:1px solid rgba(0,0,0,.12);border-radius:12px;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.amt-big input{flex:1;min-width:0;border:0;outline:0;font:inherit;background:transparent;color:#18181b}
+.amt-big:focus-within{border-color:#a3a3a3;box-shadow:0 0 0 3px rgba(163,163,163,.24)}
+.ingr{display:grid;grid-template-columns:minmax(0,1fr) 80px 80px auto;gap:6px}
+.inglist{display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.08);border-radius:10px;overflow:hidden}
+.inglist div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;font-size:14px;border-top:1px solid rgba(0,0,0,.05)}
+.inglist div:first-child{border-top:0}
+</style>
+</helmet>
+<div class="nw">
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="travel" bell="{{false}}" min-height="1200" hint-size="100%,1200px"></dc-import></div>
+  <main id="tresc" tabindex="-1" class="nw-main">
+    <header class="nw-top">
+      <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><span>Moduły</span><span aria-hidden="true">/</span><b>Podróże</b></nav>
+      <div class="nw-actions"><a href="NWCalendar.dc.html" class="btn">Pokaż w kalendarzu</a></div>
+    </header>
+    <div class="nw-page" style="gap: 20px">
+      <div class="nw-head">
+        <div><h1>Podróże</h1><p>Plan wyjazdu, rezerwacje i lista do spakowania w jednym miejscu. Wyjazd pojawia się w kalendarzu.</p></div>
+      </div>
+      <div class="tv">
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <div class="seg" role="group" aria-label="Wyjazdy" style="display: flex"><sc-for list="{{when}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.p}}" onClick="{{x.pick}}" style="flex: 1">{{x.t}}</button></sc-for></div>
+          <sc-for list="{{trips}}" as="t" hint-placeholder-count="3"><button type="button" class="trip" aria-pressed="{{t.p}}" onClick="{{t.pick}}"><span class="th" style="{{t.bg}}" aria-hidden="true">{{t.ini}}</span><span class="nm"><b>{{t.t}}</b><small>{{t.d}}</small></span><span class="{{t.pc}}">{{t.badge}}</span></button></sc-for>
+          <button type="button" class="btn" style="justify-content: center" onClick="{{dl.show}}" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Nowy wyjazd</button>
+        </div>
+        <section class="nw-card" aria-labelledby="trip-t">
+          <div class="hero" style="{{T.bg}}">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start"><span class="cd"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2"></path></svg>{{T.cd}}</span><span style="font-size: 13px; opacity: .9">{{T.country}}</span></div>
+            <div><h2 id="trip-t">{{T.t}}</h2><span style="font-size: 15px; opacity: .9">{{T.d}}</span></div>
+          </div>
+          <div class="facts"><sc-for list="{{T.facts}}" as="f" hint-placeholder-count="4"><div><small>{{f.l}}</small><b>{{f.v}}</b><sc-if value="{{f.hasBar}}" hint-placeholder-val="{{false}}"><span class="bar" aria-hidden="true"><i style="{{f.barS}}"></i></span></sc-if></div></sc-for></div>
+          <div style="padding: 0 20px"><div class="utabs" role="tablist" aria-label="Szczegóły wyjazdu"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{t.p}}" onClick="{{t.pick}}">{{t.t}}<span class="cnt">{{t.n}}</span></button></sc-for></div></div>
+          <div style="padding: 8px 20px 20px">
+            <sc-if value="{{tPlan}}" hint-placeholder-val="{{true}}"><sc-if value="{{T.noPlan}}" hint-placeholder-val="{{false}}"><div class="hint" style="margin-top: 14px; padding: 28px; text-align: center; border: 1px dashed rgba(0,0,0,.15); border-radius: 12px; font-size: 14px">Plan jest pusty. Dodaj pierwszy dzień, a punkty planu trafią do kalendarza.</div></sc-if><sc-for list="{{T.days}}" as="d" hint-placeholder-count="3"><div class="day"><div><h4>{{d.t}}</h4><span class="dt">{{d.dt}}</span></div><div><sc-for list="{{d.items}}" as="i" hint-placeholder-count="3"><div class="it"><span class="tm">{{i.tm}}</span><span>{{i.t}}</span></div></sc-for></div></div></sc-for></sc-if>
+            <sc-if value="{{tBook}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; gap: 10px; padding-top: 12px"><sc-if value="{{T.noBooks}}" hint-placeholder-val="{{false}}"><div class="hint" style="padding: 28px; text-align: center; border: 1px dashed rgba(0,0,0,.15); border-radius: 12px; font-size: 14px">Brak rezerwacji. Dodaj lot albo nocleg z kodem potwierdzenia.</div></sc-if><sc-for list="{{T.books}}" as="b" hint-placeholder-count="3"><div class="bk"><span class="ic" style="{{b.icS}}"><sc-if value="{{b.isPlane}}" hint-placeholder-val="{{true}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"></path></svg></sc-if><sc-if value="{{b.isBed}}" hint-placeholder-val="{{false}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"></path></svg></sc-if></span><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><b style="font-weight: 600">{{b.t}}</b><span class="hint" style="font-size: 13px">{{b.d}}</span></span><span style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px"><span class="code">{{b.code}}</span><span class="hint" style="font-size: 12px">{{b.price}}</span></span></div></sc-for></div></sc-if>
+            <sc-if value="{{tPack}}" hint-placeholder-val="{{false}}">
+              <div style="display: flex; align-items: center; gap: 12px; padding: 14px 0 6px"><span class="bar" style="flex: 1" aria-hidden="true"><i style="{{packBar}}"></i></span><span class="nw-num" style="font-size: 13px; color: #3f3f46">{{packTxt}}</span></div>
+              <div class="pk-g"><sc-for list="{{pack}}" as="g" hint-placeholder-count="3"><div><div style="font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #8a8a93; margin: 10px 0 4px">{{g.t}}</div><sc-for list="{{g.items}}" as="i" hint-placeholder-count="4"><button type="button" class="pk" role="checkbox" aria-checked="{{i.on}}" onClick="{{i.toggle}}"><span class="ck" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span><span class="nm">{{i.t}}</span></button></sc-for></div></sc-for></div>
+              <div style="display: flex; gap: 8px; margin-top: 14px; max-width: 420px"><input class="inp" type="text" placeholder="Dodaj rzecz, np. Ładowarka" aria-label="Nowa rzecz do spakowania" value="{{draft}}" onChange="{{onDraft}}" style="flex: 1"><button type="button" class="btn" onClick="{{addItem}}">Dodaj</button></div>
+            </sc-if>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <sc-if value="{{dl.open}}" hint-placeholder-val="{{false}}"><div class="ovl" onKeyDown="{{dl.key}}">
+    <div class="backdrop" onClick="{{dl.close}}"></div>
+    <div role="dialog" aria-modal="true" aria-labelledby="dx-t" class="dlg dx">
+      <div class="dlg-h"><div style="display: flex; gap: 12px; align-items: center"><span class="nw-ic" style="{{dl.icS}}" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"></path></svg></span><div><h2 id="dx-t" class="dlg-t">Nowy wyjazd</h2><p class="dlg-d">Daty trafią do kalendarza jako wydarzenie na cały dzień.</p></div></div><button type="button" class="btng ic sm" aria-label="Zamknij" onClick="{{dl.close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+      <div class="dlg-b">
+        <div class="r2"><label class="fld">Dokąd<input class="inp" type="text" placeholder="np. Barcelona" value="{{dl.t}}" onChange="{{dl.onT}}" aria-invalid="{{dl.nameInv}}"><sc-if value="{{dl.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{dl.nameErrTxt}}</span></sc-if></label><label class="fld">Kraj<input class="inp" type="text" placeholder="np. Hiszpania" value="{{dl.country}}" onChange="{{dl.onCountry}}"></label></div>
+        <div class="r2"><label class="fld">Od<input class="inp nw-num" type="text" placeholder="dd.mm.rrrr" value="{{dl.from}}" onChange="{{dl.onFrom}}" aria-invalid="{{dl.dateInv}}"></label><label class="fld">Do<input class="inp nw-num" type="text" placeholder="dd.mm.rrrr" value="{{dl.to}}" onChange="{{dl.onTo}}" aria-invalid="{{dl.dateInv}}"></label></div>
+        <sc-if value="{{dl.dateErr}}" hint-placeholder-val="{{false}}"><span class="ferr" style="margin-top: -8px">Wpisz daty jako dd.mm.rrrr, a powrót nie wcześniej niż wyjazd.</span></sc-if>
+        <div class="r2"><div class="fld"><span>Osoby</span><span class="srv" style="display: inline-flex; align-items: center; gap: 4px; border: 1px solid rgba(0,0,0,.12); border-radius: 10px; padding: 2px; align-self: flex-start"><button type="button" class="btng ic sm" aria-label="Mniej osób" onClick="{{dl.less}}">−</button><b class="nw-num" style="min-width: 40px; text-align: center; font-weight: 500" aria-live="polite">{{dl.people}}</b><button type="button" class="btng ic sm" aria-label="Więcej osób" onClick="{{dl.more}}">+</button></span></div><label class="fld">Budżet (zł)<input class="inp nw-num" type="text" inputMode="numeric" value="{{dl.budget}}" onChange="{{dl.onBudget}}"></label></div>
+        <div class="fld"><span>Kolor</span><div class="sws" role="radiogroup" aria-label="Kolor"><sc-for list="{{dl.cols}}" as="c" hint-placeholder-count="6"><button type="button" class="swc" role="radio" aria-checked="{{c.p}}" aria-label="{{c.l}}" style="{{c.s}}" onClick="{{c.pick}}"></button></sc-for></div></div>
+        <label style="display: flex; align-items: center; gap: 10px; font-size: 14px"><button type="button" class="sw" role="switch" aria-checked="{{dl.calA}}" aria-label="Dodaj do kalendarza" onClick="{{dl.toggleCal}}"></button>Dodaj do kalendarza</label>
+        <div class="pvw"><div class="pvw-h">Podgląd</div><div class="pvw-b"><span style="{{dl.pvTh}}">{{dl.pvIni}}</span><div style="display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1"><b style="font-weight: 600">{{dl.pvT}}</b><span class="hint" style="font-size: 13px">{{dl.pvD}}</span></div><span class="pill lime">{{dl.pvBadge}}</span></div></div>
+      </div>
+      <div class="dlg-f"><sc-if value="{{dl.err}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert" style="margin-right: auto">{{dl.errTxt}}</span></sc-if><button type="button" class="btn" onClick="{{dl.close}}">Anuluj</button><button type="button" class="btnp" onClick="{{dl.save}}">Utwórz wyjazd</button></div>
+    </div>
+  </div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const TR = [
+      { id: 'lis', t: 'Lizbona', country: 'Portugalia', d: '12 – 16 lutego 2027', days: 74, up: true, bg: ['#f59e0b', '#c2410c'], ini: 'LIS', people: 2, budget: [1850, 3000], nights: 4,
+        plan: [['Dzień 1', 'pt 12.02', [['10:20', 'Przylot, transfer metrem do Baixa'], ['15:00', 'Zameldowanie, spacer po Alfamie'], ['20:00', 'Kolacja: Time Out Market']]], ['Dzień 2', 'sb 13.02', [['09:00', 'Belém: klasztor Hieronimitów'], ['13:00', 'Pastéis de Belém'], ['17:30', 'Zachód słońca w Miradouro da Senhora do Monte']]], ['Dzień 3', 'nd 14.02', [['10:00', 'Pociąg do Sintry'], ['12:00', 'Pałac Pena'], ['19:00', 'Powrót do Lizbony']]]],
+        books: [['plane', 'Lot WAW → LIS', 'pt 12.02 · 06:40 – 10:20 · bagaż podręczny', 'K7XQ2P', '1 140 zł / 2 os.'], ['bed', 'Apartament w Alfamie', '12.02 – 16.02 · 4 noce · zameldowanie od 15:00', 'BK-48211', '1 360 zł'], ['plane', 'Lot LIS → WAW', 'wt 16.02 · 18:55 – 00:35', 'K7XQ2P', 'w cenie']] },
+      { id: 'tat', t: 'Tatry', country: 'Polska', d: '21 – 23 marca 2027', days: 111, up: true, bg: ['#4d7c0f', '#14532d'], ini: 'TAT', people: 4, budget: [380, 900], nights: 2,
+        plan: [['Dzień 1', 'pt 21.03', [['16:00', 'Wyjazd z Lublina'], ['22:00', 'Zakopane, zameldowanie']]], ['Dzień 2', 'sb 22.03', [['07:00', 'Kasprowy Wierch'], ['15:00', 'Termy']]]],
+        books: [['bed', 'Pensjonat pod Giewontem', '21.03 – 23.03 · 2 noce', 'ZK-1093', '380 zł / os.']] },
+      { id: 'ber', t: 'Berlin', country: 'Niemcy', d: '3 – 5 października 2026', days: -56, up: false, bg: ['#475569', '#0f172a'], ini: 'BER', people: 2, budget: [1420, 1500], nights: 2,
+        plan: [['Dzień 1', 'sb 3.10', [['11:00', 'East Side Gallery']]]], books: [['plane', 'Pociąg Warszawa → Berlin', '3.10 · 06:15 – 11:47', 'PKP-77120', '298 zł']] }
+    ];
+    TR.push(...(st.added || []));
+    const when = st.when || 'up';
+    const list = TR.filter((t) => t.up === (when === 'up'));
+    const T = TR.find((t) => t.id === st.sel && t.up === (when === 'up')) || list[0];
+    const tab = st.tab || 'plan';
+    const PACK = { 'Dokumenty': ['Dowód osobisty', 'Karta EKUZ', 'Bilety w telefonie'], 'Ubrania': ['Kurtka przeciwdeszczowa', 'Wygodne buty', 'Strój do biegania'], 'Elektronika': ['Ładowarka', 'Powerbank', 'Słuchawki'] };
+    const extra = (st.extra || {})[T.id] || [];
+    const chk = (st.chk || {})[T.id] || { 'Dowód osobisty': true, 'Bilety w telefonie': true, 'Ładowarka': true };
+    const groups = Object.keys(PACK).map((g) => ({ t: g, items: PACK[g].concat(g === 'Elektronika' ? [] : []).concat(g === 'Ubrania' ? extra : []) }));
+    const all = groups.reduce((a, g) => a.concat(g.items), []);
+    const n = all.filter((x) => chk[x]).length;
+    const zl = (v) => v.toLocaleString('pl-PL').replace(/\u00a0/g, ' ') + ' zł';
+    const IC = { plane: ['#eff6ff', '#1d4ed8', ''], bed: ['#f1f6f2', '#2f5239', ''] };
+    const dl = (() => {
+      const F = st.dl || null;
+      const up = (p) => this.setState({ dl: Object.assign({}, this.state.dl, p) });
+      const on = (k) => (e) => up({ [k]: e.target.value });
+      const close = () => this.setState({ dl: null });
+      const f = F || {};
+      const COLS = [['#f59e0b', '#c2410c', 'Pomarańczowy'], ['#4d7c0f', '#14532d', 'Zielony'], ['#38bdf8', '#1d4ed8', 'Niebieski'], ['#f472b6', '#9d174d', 'Różowy'], ['#475569', '#0f172a', 'Grafit']];
+      const t = (f.t || '').trim();
+      const pd = (s) => { const m = String(s || '').trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/); if (!m) return null; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getMonth() === +m[2] - 1 ? d : null; };
+      const a = pd(f.from), b = pd(f.to);
+      const okD = !!a && !!b && b >= a;
+      const nights = okD ? Math.round((b - a) / 864e5) : 0;
+      const days = okD ? Math.round((a - new Date(2026, 10, 30)) / 864e5) : 0;
+      const MIES = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+      const dTxt = okD ? (a.getMonth() === b.getMonth() ? a.getDate() + ' – ' + b.getDate() + ' ' + MIES[b.getMonth()] + ' ' + b.getFullYear() : a.getDate() + ' ' + MIES[a.getMonth()] + ' – ' + b.getDate() + ' ' + MIES[b.getMonth()] + ' ' + b.getFullYear()) : 'daty do ustalenia';
+      const col = COLS[f.col || 0];
+      const ppl = f.people || 2;
+      return {
+        open: !!F, show: () => this.setState({ dl: { t: '', country: '', from: '', to: '', people: 2, budget: '2000', col: 0, cal: true } }), close,
+        key: (e) => { if (e.key === 'Escape') close(); }, icS: 'background:#eff6ff;color:#1d4ed8',
+        t: f.t || '', onT: on('t'), country: f.country || '', onCountry: on('country'), from: f.from || '', onFrom: on('from'), to: f.to || '', onTo: on('to'),
+        nameErr: !!f.tried && !t, nameInv: f.tried && !t ? 'true' : 'false', nameErrTxt: 'Wpisz cel podróży.',
+        dateErr: !!f.tried && !okD, dateInv: f.tried && !okD ? 'true' : 'false',
+        people: String(ppl), less: () => up({ people: Math.max(1, ppl - 1) }), more: () => up({ people: Math.min(20, ppl + 1) }),
+        budget: f.budget || '', onBudget: on('budget'),
+        cols: COLS.map((c, i) => ({ l: c[2], p: (f.col || 0) === i ? 'true' : 'false', s: 'background:linear-gradient(135deg,' + c[0] + ',' + c[1] + ')', pick: () => up({ col: i }) })),
+        calA: f.cal ? 'true' : 'false', toggleCal: () => up({ cal: !f.cal }),
+        pvTh: 'width:44px;height:44px;border-radius:10px;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;background:linear-gradient(135deg,' + col[0] + ',' + col[1] + ')',
+        pvIni: (t || 'NOW').slice(0, 3).toUpperCase(), pvT: t || 'Cel podróży', pvD: dTxt + (okD ? ' · ' + nights + (nights === 1 ? ' noc' : nights < 5 ? ' noce' : ' nocy') : ''), pvBadge: okD ? (days >= 0 ? 'za ' + days + ' dni' : 'minął') : 'nowy',
+        err: false, errTxt: '',
+        save: () => {
+          if (!t || !okD) { up({ tried: true }); return; }
+          const id = 'u' + Date.now();
+          this.setState({ added: (st.added || []).concat([{ id, t, country: (f.country || '').trim() || '—', d: dTxt, days, up: days >= 0, bg: [col[0], col[1]], ini: t.slice(0, 3).toUpperCase(), people: ppl, budget: [0, Math.round(parseFloat(f.budget) || 0) || 1], nights, plan: [], books: [] }]), dl: null, sel: id, when: days >= 0 ? 'up' : 'past', tab: 'plan' });
+        }
+      };
+    })();
+    return { dl,
+      when: [['up', 'Nadchodzące'], ['past', 'Minione']].map((x) => ({ t: x[1], p: when === x[0] ? 'true' : 'false', pick: () => this.setState({ when: x[0], sel: null }) })),
+      trips: list.map((t) => ({ t: t.t, d: t.d, ini: t.ini, bg: 'background:linear-gradient(135deg,' + t.bg[0] + ',' + t.bg[1] + ')', p: t.id === T.id ? 'true' : 'false', pick: () => this.setState({ sel: t.id }), badge: t.up ? 'za ' + t.days + ' dni' : 'minął', pc: t.up ? 'pill lime' : 'pill eq' })),
+      T: {
+        t: T.t, d: T.d + ' · ' + T.nights + (T.nights === 1 ? ' noc' : T.nights < 5 ? ' noce' : ' nocy'), country: T.country, bg: 'background:linear-gradient(135deg,' + T.bg[0] + ' 0%,' + T.bg[1] + ' 100%)',
+        cd: T.up ? 'za ' + T.days + ' dni' : 'wyjazd zakończony',
+        facts: [['Budżet', zl(T.budget[0]) + ' / ' + zl(T.budget[1]), true, T.budget[0] / T.budget[1]], ['Osoby', String(T.people), false, 0], ['Noclegi', T.nights + ' ' + (T.nights < 5 ? 'noce' : 'nocy'), false, 0], ['Rezerwacje', T.books.length + ' potwierdzone', false, 0]].map((f) => ({ l: f[0], v: f[1], hasBar: f[2], barS: 'width:' + Math.round(f[3] * 100) + '%;background:' + (f[3] > 0.9 ? '#eab308' : '#6b9a78') })),
+        noPlan: T.plan.length === 0, noBooks: T.books.length === 0,
+        days: T.plan.map((d) => ({ t: d[0], dt: d[1], items: d[2].map((i) => ({ tm: i[0], t: i[1] })) })),
+        books: T.books.map((b) => ({ t: b[1], d: b[2], code: b[3], price: b[4], icS: 'background:' + IC[b[0]][0] + ';color:' + IC[b[0]][1], isPlane: b[0] === 'plane', isBed: b[0] === 'bed' }))
+      },
+      tabs: [['plan', 'Plan', T.plan.length + ' dni'], ['book', 'Rezerwacje', String(T.books.length)], ['pack', 'Do spakowania', n + '/' + all.length]].map((x) => ({ t: x[1], n: x[2], p: tab === x[0] ? 'true' : 'false', pick: () => this.setState({ tab: x[0] }) })),
+      tPlan: tab === 'plan', tBook: tab === 'book', tPack: tab === 'pack',
+      pack: groups.map((g) => ({ t: g.t, items: g.items.map((x) => ({ t: x, on: chk[x] ? 'true' : 'false', toggle: () => this.setState({ chk: Object.assign({}, st.chk || {}, { [T.id]: Object.assign({}, chk, { [x]: !chk[x] }) }) }) })) })),
+      packBar: 'width:' + Math.round(n / all.length * 100) + '%;background:#3f7350', packTxt: 'Spakowane ' + n + ' z ' + all.length,
+      draft: st.draft || '', onDraft: (e) => this.setState({ draft: e.target.value }),
+      addItem: () => { const v = (st.draft || '').trim(); if (!v) return; this.setState({ extra: Object.assign({}, st.extra || {}, { [T.id]: extra.concat([v]) }), draft: '' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

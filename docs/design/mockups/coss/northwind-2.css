@@ -1,0 +1,92 @@
+/* rhytm — Northwind 2: komponenty nowych ekranów (Dziś, Sport, Subskrypcje). Ładowany po COSS, a11y i motywie Northwind. */
+html body .nw{display:flex;flex-wrap:wrap;min-height:1000px;background:#fff;color:#18181b;font-family:"Inter",system-ui,sans-serif;font-size:14px}
+html body .nw-sidecol{flex:0 0 240px;background:#fafafa;border-right:1px solid rgba(0,0,0,.07);box-sizing:border-box}
+@media (max-width:800px){html body .nw-sidecol{flex:1 1 100%;border-right:0;border-bottom:1px solid rgba(0,0,0,.07)}}
+html body .nw-main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column}
+html body .nw-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:8px 24px;box-sizing:border-box;border-bottom:1px solid rgba(0,0,0,.07)}
+html body .nw-crumb{display:flex;align-items:center;gap:8px;color:#6b6b73;font-size:14px}
+html body .nw-crumb a{color:#6b6b73;text-decoration:none}
+html body .nw-crumb b{color:#18181b;font-weight:500}
+html body .nw-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+html body .nw-page{display:flex;flex-direction:column;gap:20px;padding:24px 24px 40px;box-sizing:border-box;width:100%;max-width:1400px}
+html body .nw-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px}
+html body .nw-head h1{margin:0;font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.015em}
+html body .nw-head p{margin:2px 0 0;color:#6b6b73}
+html body .nw-card{border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff;box-sizing:border-box;min-width:0}
+html body .nw-card-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px 0}
+html body .nw-card-h h2{margin:0;font-size:15px;font-weight:600}
+html body .nw-card-h a,html body .nw-more{color:#52525b;text-decoration:none;font-size:14px}
+html body .nw-card-h a:hover,html body .nw-more:hover{color:#18181b;text-decoration:underline}
+html body .nw-sec{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;font-weight:600}
+html body .nw-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:6px;background:#f4f4f5;color:#52525b;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+/* liczby i zmiany */
+html body .nw-num{font-variant-numeric:tabular-nums}
+html body .nw-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+html body .nw-kpi{display:flex;flex-direction:column;gap:6px;padding:16px 20px;min-width:0}
+html body .nw-kpi+.nw-kpi{border-left:1px solid rgba(0,0,0,.07)}
+html body .nw-kpi-l{font-size:13px;color:#6b6b73}
+html body .nw-kpi-v{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+html body .nw-kpi-v b{font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+html body .nw-kpi-v small{font-size:14px;color:#6b6b73;font-weight:400}
+html body .pill{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+html body .pill.up{background:#e3ede5;color:#2f5239}
+html body .pill.dn{background:#fef6e0;color:#92400e}
+html body .pill.eq{background:#f4f4f5;color:#52525b}
+html body .pill.lime{background:#fde68a;color:#713f12}
+html body .pill.lime::before,html body .st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+/* statusy */
+html body .st{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap}
+html body .st.ok{background:#ecfdf3;color:#15803d}
+html body .st.run{background:#eff6ff;color:#1d4ed8}
+html body .st.warn{background:#fef6e0;color:#92400e}
+html body .st.bad{background:#fef2f2;color:#b91c1c}
+html body .st.idle{background:#f4f4f5;color:#52525b}
+html body .st.vio{background:#f1f6f2;color:#2f5239}
+/* tabela */
+html body .nwt-wrap{border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow-x:auto;background:#fff}
+html body .nwt{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+html body .nwt th{height:40px;padding:0 12px;text-align:left;font-size:13px;font-weight:500;color:#52525b;white-space:nowrap;border-bottom:1px solid rgba(0,0,0,.08);background:#fff}
+html body .nwt th .thi{display:inline-flex;align-items:center;gap:6px}
+html body .nwt th svg{color:#a1a1aa}
+html body .nwt td{height:44px;padding:0 12px;border-bottom:1px solid rgba(0,0,0,.06);white-space:nowrap}
+html body .nwt th+th,html body .nwt td+td{border-left:1px solid rgba(0,0,0,.05)}
+html body .nwt tr:last-child>td{border-bottom:0}
+html body .nwt tbody tr:hover>td{background:#fafafa}
+html body .nwt tr[aria-selected="true"]>td{background:#f1f6f2}
+html body .nwt .r{text-align:right;font-variant-numeric:tabular-nums}
+html body .nwt .ck{width:20px;padding:0 10px 0 14px}
+html body .nw-name{display:inline-flex;align-items:center;gap:10px;color:#18181b;text-decoration:underline;text-decoration-color:rgba(0,0,0,.25);text-underline-offset:3px;font-weight:500}
+html body .nw-name:hover{text-decoration-color:#18181b}
+html body .nw-ic{width:24px;height:24px;flex:none;border-radius:6px;display:inline-grid;place-items:center;font-size:12px;font-weight:600;text-decoration:none}
+html body .mbar{display:inline-block;width:64px;height:4px;border-radius:2px;background:#e3ede5;vertical-align:middle;overflow:hidden}
+html body .mbar>span{display:block;height:100%;border-radius:2px;background:#6b9a78}
+html body .mbar.bad>span{background:#ea580c}
+/* dolny pasek widoków */
+html body .nw-views{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-top:1px solid rgba(0,0,0,.07)}
+html body .nw-views nav{display:flex;flex-wrap:wrap;gap:4px}
+html body .nw-views a,html body .nw-views button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#52525b;font:inherit;font-size:14px;text-decoration:none;cursor:pointer}
+html body .nw-views [aria-current="page"],html body .nw-views [aria-pressed="true"]{background:#f4f4f5;color:#18181b;font-weight:500}
+/* pływający pasek zaznaczenia */
+html body .nw-bulk{position:sticky;bottom:16px;align-self:center;display:flex;align-items:center;gap:4px;padding:6px 8px 6px 14px;border-radius:12px;background:#18181b;color:#fafafa;box-shadow:0 12px 32px -8px rgba(0,0,0,.35);font-size:14px;z-index:20}
+html body .nw-bulk button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#fafafa;font:inherit;cursor:pointer}
+html body .nw-bulk button:hover{background:rgba(255,255,255,.1)}
+html body .nw-bulk .del{color:#fca5a5}
+html body .nw-bulk .sep{width:1px;height:18px;background:rgba(255,255,255,.18);margin:0 6px}
+/* lista z kropkami / feed */
+html body .nw-feed{list-style:none;margin:0;padding:8px 20px 12px}
+html body .nw-feed li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid rgba(0,0,0,.06)}
+html body .nw-feed li:last-child{border-bottom:0}
+html body .nw-dotic{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;margin-top:1px}
+/* chipy */
+html body .nw-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid rgba(0,0,0,.1);border-radius:8px;background:#fff;font:inherit;font-size:13px;font-weight:500;color:#18181b;cursor:pointer}
+html body .nw-chip[aria-pressed="true"]{background:#f1f6f2;border-color:#a7c4ae;color:#2f5239}
+/* karty siatki */
+html body .nw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+html body .nw-tile{display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff;min-width:0}
+html body .nw-tile-b{display:flex;flex-direction:column;gap:10px;padding:14px 16px;flex:1}
+html body .nw-tile-f{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 16px;border-top:1px solid rgba(0,0,0,.06)}
+html body .nw-logo{width:32px;height:32px;flex:none;border-radius:8px;border:1px solid rgba(0,0,0,.08);display:grid;place-items:center;font-size:14px;font-weight:700;background:#fff}
+html body .nw-banner{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:8px;background:#fef6e0;color:#92400e;font-size:13px}
+html body .nw-stats{display:flex;flex-wrap:wrap;gap:8px 24px;color:#6b6b73;font-size:14px}
+html body .nw-stats b{color:#18181b;font-weight:600;margin-left:6px;font-variant-numeric:tabular-nums}
+@media (max-width:900px){html body .nw-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}html body .nw-kpi:nth-child(3){border-left:0}}

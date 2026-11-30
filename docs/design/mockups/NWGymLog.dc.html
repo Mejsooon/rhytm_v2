@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Trening siłowy</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.gl{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.gl-aside{position:sticky;top:16px;display:flex;flex-direction:column;gap:16px}
+.exc{border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff}
+.exh{display:flex;align-items:center;gap:10px;padding:14px 16px 8px}
+.exh a.nw-name{font-size:15px;font-weight:600}
+.exn{display:flex;align-items:center;gap:8px;padding:0 16px 12px}
+.set{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+.set th{height:34px;padding:0 10px;text-align:left;font-size:12px;font-weight:500;color:#6b6b73;border-top:1px solid rgba(0,0,0,.07);border-bottom:1px solid rgba(0,0,0,.07);background:#fafafa;white-space:nowrap}
+.set th+th,.set td+td{border-left:1px solid rgba(0,0,0,.05)}
+.set td{height:46px;padding:0 10px;border-bottom:1px solid rgba(0,0,0,.05)}
+.set tr[data-done="1"] td{background:#fefce8}
+.set .c{text-align:center}
+.cell{width:100%;max-width:96px;height:32px;box-sizing:border-box;border:1px solid rgba(0,0,0,.12);border-radius:8px;background:#fff;font:inherit;font-size:14px;text-align:center;font-variant-numeric:tabular-nums;color:#18181b;outline:none}
+.cell:focus{border-color:#18181b;box-shadow:0 0 0 3px rgba(0,0,0,.06)}
+.cell::placeholder{color:#8a8a92}
+.set tr[data-done="1"] .cell{background:transparent;border-color:transparent;font-weight:600}
+.tick{width:30px;height:30px;border-radius:8px;border:1.5px solid rgba(0,0,0,.42);background:#fff;display:grid;place-items:center;cursor:pointer;color:transparent;padding:0;margin:0 auto}
+.tick:hover{color:#a1a1aa}
+.tick[aria-pressed="true"]{background:#fde68a;border-color:#ca8a04;color:#713f12}
+.stype{width:28px;height:26px;border-radius:7px;border:0;background:#f4f4f5;font:inherit;font-size:13px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums;color:#3f3f46}
+.prev{font-size:13px;color:#6b6b73;font-variant-numeric:tabular-nums;cursor:pointer;border:0;background:transparent;font-family:inherit;text-align:left;padding:0}
+.prev:hover{color:#18181b;text-decoration:underline}
+.rchip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:7px;border:1px solid rgba(0,0,0,.1);background:#fff;font:inherit;font-size:12px;font-weight:500;color:#3f3f46;cursor:pointer;font-variant-numeric:tabular-nums}
+.noteIn{flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;font-size:13px;color:#52525b;padding:0}
+.noteIn::placeholder{color:#8a8a92}
+.del{opacity:0}
+.set tr:hover .del,.del:focus-visible{opacity:1}
+.addset{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:40px;border:0;border-top:1px solid rgba(0,0,0,.06);background:transparent;border-radius:0 0 12px 12px;font:inherit;font-size:13px;font-weight:500;color:#52525b;cursor:pointer}
+.addset:hover{background:#fafafa;color:#18181b}
+.plan{display:flex;flex-direction:column}
+.plan li{display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid rgba(0,0,0,.06);list-style:none;font-size:14px}
+.plan li:first-child{border-top:0}
+.hbars{display:flex;align-items:flex-end;gap:8px;height:120px;padding:0 16px}
+.hbars>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;min-width:0}
+.hbars i{display:block;width:100%;border-radius:4px 4px 2px 2px}
+.hbars span{font-size:11px;color:#6b6b73;white-space:nowrap}
+.live{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;background:#fef3c7;font-size:13px;font-weight:500;color:#713f12}
+.live i{width:7px;height:7px;border-radius:50%;background:#ca8a04;display:block;animation:pl 1.4s ease-in-out infinite}
+@keyframes pl{50%{opacity:.25}}
+.ready{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:12px;background:#fefce8;border:1px solid #fde68a}
+.ready .rk{width:36px;height:36px;border-radius:10px;background:#18181b;color:#fde68a;display:grid;place-items:center;flex:none}
+.restbar{position:fixed;left:calc(50% + 120px);bottom:24px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:6px;padding:6px 8px 6px 14px;border-radius:12px;background:#18181b;color:#fafafa;box-shadow:0 12px 32px -8px rgba(0,0,0,.35)}
+.restbar button{height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#fafafa;font:inherit;font-size:13px;cursor:pointer}
+.restbar button:hover{background:rgba(255,255,255,.1)}
+.restbar .go{background:#fde68a;color:#18181b;font-weight:500}
+.restbar .go:hover{background:#facc15}
+.restbar .sep{width:1px;height:18px;background:rgba(255,255,255,.18);margin:0 4px}
+.lrow{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:8px 20px;border:0;background:transparent;font:inherit;text-align:left;cursor:pointer;color:#18181b}
+.lrow:hover{background:#fafafa}
+.lrow[aria-checked="true"]{background:#fefce8}
+.lrow[aria-disabled="true"]{cursor:default;opacity:.6}
+.lrow[aria-disabled="true"]:hover{background:transparent}
+.lic{width:32px;height:32px;border-radius:9px;background:#f4f4f5;display:grid;place-items:center;font-size:12px;font-weight:600;color:#52525b;flex:none}
+.lck{width:18px;height:18px;border-radius:5px;border:1.5px solid rgba(0,0,0,.35);display:grid;place-items:center;color:transparent;flex:none;box-sizing:border-box}
+.lrow[aria-checked="true"] .lck{background:#18181b;border-color:#18181b;color:#fde68a}
+.mchips{display:flex;gap:6px;flex-wrap:wrap}
+.mch{height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(0,0,0,.1);background:#fff;font:inherit;font-size:13px;color:#3f3f46;cursor:pointer}
+.mch[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.tyo{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid rgba(0,0,0,.1);border-radius:10px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:#18181b}
+.tyo[aria-checked="true"]{border-color:#18181b;box-shadow:inset 0 0 0 1px #18181b}
+.tyo .rd{width:16px;height:16px;border-radius:50%;border:1.5px solid rgba(0,0,0,.3);box-sizing:border-box;flex:none}
+.tyo[aria-checked="true"] .rd{border:5px solid #18181b}
+.menu{position:absolute;top:calc(100% + 4px);right:0;z-index:30;padding:4px;min-width:200px;display:flex;flex-direction:column}
+.opt{display:flex;align-items:center;gap:8px;min-height:32px;padding:0 8px;border-radius:6px;border:0;background:transparent;font:inherit;font-size:14px;color:#18181b;cursor:pointer;text-align:left;width:100%;box-sizing:border-box}
+.opt:hover{background:#f4f4f5}
+.msep{height:1px;background:rgba(0,0,0,.08);margin:4px -4px}
+.flbl{font-size:13px;font-weight:500;color:#3f3f46;margin-bottom:6px;display:block}
+@media (max-width:1180px){.gl{grid-template-columns:1fr}.gl-aside{position:static}}
+</style>
+</helmet>
+<div class="nw" style="min-height: 1500px">
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="sport" min-height="1500" hint-size="100%,1500px"></dc-import></div>
+  <main id="tresc" tabindex="-1" class="nw-main" style="position: relative">
+    <header class="nw-top">
+      <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><a href="NWSport.dc.html">Sport</a><span aria-hidden="true">/</span><b>{{title}}</b></nav>
+      <div class="nw-actions">
+        <a href="NWWorkoutTemplates.dc.html" class="btng">Szablony</a>
+        <sc-if value="{{isReady}}" hint-placeholder-val="{{true}}"><button type="button" class="btnp" onClick="{{start}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"></path></svg>Rozpocznij trening</button></sc-if>
+        <sc-if value="{{isLive}}" hint-placeholder-val="{{false}}"><span class="live" role="status"><i></i>Trwa · <span class="nw-num">{{elapsed}}</span></span><button type="button" class="btng" onClick="{{askDiscard}}">Odrzuć</button><button type="button" class="btnp" onClick="{{askFinish}}">Zakończ trening</button></sc-if>
+      </div>
+    </header>
+
+    <div class="nw-page" style="padding-bottom: 96px">
+      <div class="nw-head">
+        <div><h1>{{title}}</h1><p class="nw-num">{{subline}}</p></div>
+        <sc-if value="{{isReady}}" hint-placeholder-val="{{true}}"><div class="seg" role="group" aria-label="Szablon treningu"><sc-for list="{{tpls}}" as="t" hint-placeholder-count="4"><button type="button" aria-pressed="{{t.p}}" onClick="{{t.pick}}">{{t.t}}</button></sc-for></div></sc-if>
+      </div>
+
+      <section class="nw-card nw-kpis" aria-label="Podsumowanie treningu">
+        <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4"><div class="nw-kpi"><span class="nw-kpi-l">{{k.l}}</span><span class="nw-kpi-v"><b>{{k.v}}</b><small>{{k.u}}</small><span class="{{k.pc}}">{{k.d}}</span></span></div></sc-for>
+      </section>
+
+      <sc-if value="{{isReady}}" hint-placeholder-val="{{true}}">
+        <div class="ready">
+          <span class="rk"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"></path></svg></span>
+          <div style="flex: 1; min-width: 0"><div style="font-weight: 600">{{readyT}}</div><div class="hint" style="margin-top: 2px">Sprawdź plan, popraw ciężary albo zmień szablon. Czas ruszy po „Rozpocznij” albo po odhaczeniu pierwszej serii.</div></div>
+          <button type="button" class="btnp" onClick="{{start}}">Rozpocznij</button>
+        </div>
+      </sc-if>
+
+      <div class="gl">
+        <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+          <sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+            <div class="exc" style="padding: 48px 24px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px"><b style="font-weight: 600">Pusty trening</b><span class="hint">Dodaj pierwsze ćwiczenie, żeby zacząć zapisywać serie.</span><button type="button" class="btnp" onClick="{{openPick}}">Dodaj ćwiczenie</button></div>
+          </sc-if>
+
+          <sc-for list="{{ex}}" as="e" hint-placeholder-count="3">
+            <section class="exc" aria-labelledby="{{e.domId}}">
+              <div class="exh">
+                <span class="nw-ic" style="{{e.icS}}" aria-hidden="true">{{e.ini}}</span>
+                <a href="NWExerciseDetail.dc.html" class="nw-name" id="{{e.domId}}">{{e.name}}</a>
+                <sc-if value="{{e.hasTy}}" hint-placeholder-val="{{false}}"><span class="st vio">{{e.tyLbl}}</span></sc-if>
+                <sc-if value="{{e.hasPr}}" hint-placeholder-val="{{false}}"><span class="pill lime">nowy rekord</span></sc-if>
+                <span style="margin-left: auto; display: inline-flex; align-items: center; gap: 8px">
+                  <span class="{{e.stC}}">{{e.stT}}</span>
+                  <span class="hint nw-num">{{e.meta}}</span>
+                  <span style="position: relative; display: block"><button type="button" class="btng ic sm" aria-label="{{e.menuLbl}}" aria-haspopup="menu" aria-expanded="{{e.menuE}}" onClick="{{e.toggleMenu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button><sc-if value="{{e.menuOn}}" hint-placeholder-val="{{false}}"><div role="menu" aria-label="{{e.menuLbl}}" class="pop menu"><a role="menuitem" class="opt" href="NWExerciseDetail.dc.html">Historia i rekordy</a><button type="button" role="menuitem" class="opt" onClick="{{e.edit}}">Edytuj ćwiczenie</button><div class="msep"></div><button type="button" role="menuitem" class="opt" onClick="{{e.remove}}" style="color: #b91c1c">Usuń z treningu</button></div></sc-if></span>
+                </span>
+              </div>
+              <div class="exn">
+                <input class="noteIn" type="text" aria-label="{{e.noteLbl}}" placeholder="Dodaj notatkę…" value="{{e.note}}" onChange="{{e.onNote}}">
+                <button type="button" class="rchip" onClick="{{e.restCycle}}" aria-label="{{e.restLbl}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2M9 2h6"></path></svg>Przerwa {{e.rest}}</button>
+              </div>
+              <table class="set">
+                <thead><tr><th style="width: 56px">Seria</th><th>Poprzednio</th><th class="c" style="width: 110px">{{e.colA}}</th><th class="c" style="width: 110px">{{e.colB}}</th><th class="c" style="width: 56px"><span aria-hidden="true">✓</span><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Zrobione</span></th><th style="width: 40px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Usuń</span></th></tr></thead>
+                <tbody>
+                  <sc-for list="{{e.sets}}" as="s" hint-placeholder-count="4"><tr data-done="{{s.dn}}">
+                    <td><button type="button" class="stype" onClick="{{s.cycleType}}" aria-label="{{s.typeLbl}}" style="{{s.typeS}}">{{s.lbl}}</button></td>
+                    <td><button type="button" class="prev" onClick="{{s.usePrev}}" aria-label="{{s.prevLbl}}">{{s.prev}}</button></td>
+                    <td class="c"><sc-if value="{{s.hasA}}" hint-placeholder-val="{{true}}"><input class="cell" type="text" inputMode="decimal" aria-label="{{s.kgLbl}}" value="{{s.kg}}" placeholder="{{s.kgPh}}" onChange="{{s.onKg}}"></sc-if><sc-if value="{{s.noA}}" hint-placeholder-val="{{false}}"><span class="hint">—</span></sc-if></td>
+                    <td class="c"><input class="cell" type="text" inputMode="text" aria-label="{{s.repsLbl}}" value="{{s.reps}}" placeholder="{{s.repsPh}}" onChange="{{s.onReps}}"></td>
+                    <td class="c"><button type="button" class="tick" aria-pressed="{{s.dp}}" aria-label="{{s.doneLbl}}" onClick="{{s.toggle}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button></td>
+                    <td class="c"><button type="button" class="btng ic xs del" aria-label="{{s.delLbl}}" onClick="{{s.del}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></td>
+                  </tr></sc-for>
+                </tbody>
+              </table>
+              <button type="button" class="addset" onClick="{{e.addSet}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Dodaj serię</button>
+            </section>
+          </sc-for>
+
+          <button type="button" class="btn" onClick="{{openPick}}" style="justify-content: center; height: 42px; border-style: dashed"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Dodaj ćwiczenie</button>
+          <p class="hint" style="margin: 0">„Poprzednio” to ta sama seria z ostatniego treningu — kliknij, żeby ją skopiować. Literka serii zmienia jej typ (R rozgrzewka, D drop set, F do upadku). Odhaczenie serii uruchamia przerwę.</p>
+        </div>
+
+        <aside class="gl-aside" aria-label="Plan i historia">
+          <section class="nw-card" aria-labelledby="pl-t">
+            <div class="nw-card-h"><h2 id="pl-t">Plan treningu</h2><span class="hint">{{planTxt}}</span></div>
+            <ul class="plan" style="margin: 10px 0 0; padding: 0">
+              <sc-for list="{{ex}}" as="e" hint-placeholder-count="4"><li>
+                <span class="nw-ic" style="{{e.icS}}" aria-hidden="true">{{e.ini}}</span>
+                <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{e.name}}</span>
+                <span class="mbar" aria-hidden="true" style="width: 40px"><span style="{{e.barS}}"></span></span>
+                <span class="hint nw-num" style="min-width: 28px; text-align: right">{{e.pctTxt}}</span>
+              </li></sc-for>
+            </ul>
+          </section>
+          <sc-if value="{{hasHist}}" hint-placeholder-val="{{true}}">
+            <section class="nw-card" aria-labelledby="hs-t" style="padding-bottom: 14px">
+              <div class="nw-card-h"><h2 id="hs-t">Objętość · {{title}}</h2></div>
+              <p class="hint" style="margin: 4px 16px 14px">{{histTxt}}</p>
+              <div class="hbars" role="img" aria-label="{{histAria}}"><sc-for list="{{hist}}" as="h" hint-placeholder-count="7"><div><i style="{{h.s}}"></i><span>{{h.t}}</span></div></sc-for></div>
+            </section>
+          </sc-if>
+          <section class="nw-card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+            <b style="font-weight: 600; font-size: 14px">Skróty</b>
+            <a href="NWGymSummary.dc.html" class="nw-name" style="font-size: 14px">Podsumowanie ostatniego treningu →</a>
+            <a href="NWExerciseDetail.dc.html" class="nw-name" style="font-size: 14px">Wyciskanie na ławce — rekordy →</a>
+          </section>
+        </aside>
+      </div>
+    </div>
+
+    <sc-if value="{{restOn}}" hint-placeholder-val="{{false}}">
+      <div role="status" class="restbar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fde68a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2M9 2h6"></path></svg>
+        <span style="font-size: 13px; color: #d4d4d8">{{restLbl2}}</span><b class="nw-num" style="font-size: 18px; font-weight: 600; min-width: 44px">{{restTxt}}</b>
+        <span style="width: 110px; height: 4px; border-radius: 999px; background: rgba(255,255,255,.15); overflow: hidden; display: block; margin: 0 6px"><span style="{{restBar}}"></span></span>
+        <span class="sep"></span>
+        <button type="button" onClick="{{restMinus}}">−15 s</button>
+        <button type="button" onClick="{{restPlus}}">+15 s</button>
+        <button type="button" class="go" onClick="{{restSkip}}">Pomiń</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{pickOn}}" hint-placeholder-val="{{false}}">
+      <div aria-hidden="true" class="backdrop" style="position: fixed; z-index: 40" onClick="{{closePick}}"></div>
+      <div role="dialog" aria-modal="true" aria-labelledby="pk-t" class="dlg" style="position: fixed; z-index: 41; left: calc(50% + 120px); top: 72px; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); overflow: hidden; display: flex; flex-direction: column; max-height: calc(100vh - 120px)">
+        <div class="dlg-h"><div><h2 id="pk-t" class="dlg-t">Dodaj ćwiczenie</h2><p class="dlg-d">Zaznacz jedno lub kilka — dodam je z 3 seriami.</p></div><button type="button" class="btng ic sm" aria-label="Zamknij" onClick="{{closePick}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+        <div style="padding: 0 20px 12px; display: flex; flex-direction: column; gap: 10px">
+          <div style="position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b6b73" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%)"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input class="inp" type="text" placeholder="Szukaj ćwiczenia…" aria-label="Szukaj ćwiczenia" value="{{q}}" onChange="{{onQ}}" style="padding-left: 34px; width: 100%; box-sizing: border-box"></div>
+          <div class="mchips" role="group" aria-label="Partia mięśni"><sc-for list="{{musc}}" as="m" hint-placeholder-count="7"><button type="button" class="mch" aria-pressed="{{m.p}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div>
+        </div>
+        <div style="border-top: 1px solid rgba(0,0,0,.08); overflow-y: auto; height: 380px; padding: 6px 0">
+          <sc-for list="{{lib}}" as="l" hint-placeholder-count="8">
+            <button type="button" class="lrow" role="checkbox" aria-checked="{{l.ck}}" aria-disabled="{{l.dis}}" onClick="{{l.toggle}}">
+              <span class="lic">{{l.ini}}</span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{l.n}}</span><span class="hint nw-num" style="display: block; margin-top: 1px; white-space: nowrap">{{l.sub}}</span></span>
+              <sc-if value="{{l.inW}}" hint-placeholder-val="{{false}}"><span class="st idle">w treningu</span></sc-if>
+              <sc-if value="{{l.canCk}}" hint-placeholder-val="{{true}}"><span class="lck"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span></sc-if>
+            </button>
+          </sc-for>
+          <sc-if value="{{noRes}}" hint-placeholder-val="{{false}}">
+            <div style="padding: 40px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px"><span class="hint">{{noResTxt}}</span><button type="button" class="btn sm" onClick="{{createQ}}">{{createTxt}}</button></div>
+          </sc-if>
+        </div>
+        <div class="dlg-f" style="border-top: 1px solid rgba(0,0,0,.08); justify-content: space-between"><button type="button" class="btng sm" onClick="{{newForm}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Własne ćwiczenie</button><div style="display: flex; gap: 8px; align-items: center"><span class="hint">{{selTxt}}</span><button type="button" class="btng" onClick="{{closePick}}">Anuluj</button><button type="button" class="btnp" onClick="{{addSel}}" aria-disabled="{{addDis}}" style="{{addS}}">{{addTxt}}</button></div></div>
+      </div>
+    </sc-if>
+    <sc-if value="{{formOn}}" hint-placeholder-val="{{false}}">
+      <div aria-hidden="true" class="backdrop" style="position: fixed; z-index: 42" onClick="{{fm.cancel}}"></div>
+      <div role="dialog" aria-modal="true" aria-labelledby="fm-t" class="dlg" style="position: fixed; z-index: 43; left: calc(50% + 120px); top: 56px; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); overflow: hidden; display: flex; flex-direction: column; max-height: calc(100vh - 88px)">
+        <div class="dlg-h"><div><h2 id="fm-t" class="dlg-t">{{fm.title}}</h2></div><button type="button" class="btng ic sm" aria-label="Zamknij" onClick="{{fm.cancel}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+        <div style="padding: 0 20px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px">
+          <label class="fld">Nazwa<input class="inp" type="text" value="{{fm.name}}" onChange="{{fm.onName}}" placeholder="np. Rozciąganie"></label>
+          <div><span class="flbl">Rodzaj pomiaru</span>
+            <div role="radiogroup" aria-label="Rodzaj pomiaru" style="display: flex; flex-direction: column; gap: 6px">
+              <sc-for list="{{fm.types}}" as="t" hint-placeholder-count="5"><button type="button" role="radio" class="tyo" aria-checked="{{t.ck}}" onClick="{{t.pick}}"><span class="rd"></span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{t.t}}</span><span class="hint" style="display: block; margin-top: 1px">{{t.d}}</span></span><span class="st idle nw-num">{{t.cols}}</span></button></sc-for>
+            </div>
+            <sc-if value="{{fm.warn}}" hint-placeholder-val="{{false}}"><p class="nw-banner" style="margin: 8px 0 0">Zmiana rodzaju wyczyści serie wpisane w tym treningu.</p></sc-if>
+          </div>
+          <div><span class="flbl">Partia mięśni</span><div class="mchips"><sc-for list="{{fm.musc}}" as="m" hint-placeholder-count="8"><button type="button" class="mch" aria-pressed="{{m.p}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div></div>
+          <div><span class="flbl">Sprzęt</span><div class="mchips"><sc-for list="{{fm.eqs}}" as="m" hint-placeholder-count="8"><button type="button" class="mch" aria-pressed="{{m.p}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div></div>
+        </div>
+        <div class="dlg-f" style="border-top: 1px solid rgba(0,0,0,.08)"><button type="button" class="btng" onClick="{{fm.cancel}}">Anuluj</button><button type="button" class="btnp" onClick="{{fm.save}}" aria-disabled="{{fm.dis}}" style="{{fm.saveS}}">{{fm.saveTxt}}</button></div>
+      </div>
+    </sc-if>
+    <sc-if value="{{finOn}}" hint-placeholder-val="{{false}}">
+      <div aria-hidden="true" class="backdrop" style="position: fixed; z-index: 44" onClick="{{closeFin}}"></div>
+      <div role="dialog" aria-modal="true" aria-labelledby="fin-t" class="dlg" style="position: fixed; z-index: 45; left: calc(50% + 120px); top: 72px; transform: translateX(-50%); width: min(480px, calc(100% - 32px))">
+        <div class="dlg-h"><div><h2 id="fin-t" class="dlg-t">Zakończyć trening?</h2><p class="dlg-d">{{finD}}</p></div><button type="button" class="btng ic sm" aria-label="Wróć do treningu" onClick="{{closeFin}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+        <div class="dlg-b">
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid rgba(0,0,0,.08); border-radius: 10px; overflow: hidden"><sc-for list="{{finStats}}" as="f" hint-placeholder-count="3"><div style="{{f.s}}"><div class="hint" style="font-size: 12px">{{f.k}}</div><div class="nw-num" style="font-weight: 600; font-size: 18px; margin-top: 2px">{{f.v}}</div></div></sc-for></div>
+          <sc-if value="{{finPr}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: center; gap: 8px; font-size: 14px"><span class="pill lime">nowy rekord</span>Wyciskanie na ławce · 72,5 × 5</div></sc-if>
+          <sc-if value="{{finLeft}}" hint-placeholder-val="{{false}}"><p class="nw-banner" style="margin: 0">{{finLeftTxt}}</p></sc-if>
+          <div class="fld"><span>Jak było? <span class="hint">trudność 1–10</span></span><div role="radiogroup" aria-label="Trudność" style="display: flex; flex-wrap: wrap; gap: 4px"><sc-for list="{{finDots}}" as="d" hint-placeholder-count="10"><button type="button" role="radio" aria-checked="{{d.on}}" onClick="{{d.pick}}" style="{{d.s}}">{{d.n}}</button></sc-for></div></div>
+          <label class="fld"><span>Notatka <span class="hint">opcjonalnie</span></span><input class="inp" type="text" placeholder="samopoczucie, co poprawić"></label>
+          <sc-if value="{{canTpl}}" hint-placeholder-val="{{false}}"><label style="display: flex; gap: 10px; align-items: center; font-size: 14px; cursor: pointer"><input type="checkbox" checked="{{saveTpl}}" onChange="{{toggleTpl}}">Zapisz jako szablon</label></sc-if>
+        </div>
+        <div class="dlg-f"><button type="button" class="btng" onClick="{{closeFin}}">Wróć do treningu</button><a href="NWGymSummary.dc.html" class="btnp" aria-disabled="{{finDis}}" style="{{finS}}">Zapisz trening</a></div>
+      </div>
+    </sc-if>
+    <sc-if value="{{discOn}}" hint-placeholder-val="{{false}}">
+      <div aria-hidden="true" class="backdrop" style="position: fixed; z-index: 44" onClick="{{closeDisc}}"></div>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="dc-t" class="dlg" style="position: fixed; z-index: 45; left: calc(50% + 120px); top: 120px; transform: translateX(-50%); width: min(420px, calc(100% - 32px))">
+        <div class="dlg-h"><div><h2 id="dc-t" class="dlg-t">Odrzucić trening?</h2><p class="dlg-d">Wpisane serie i czas nie zostaną zapisane.</p></div></div>
+        <div class="dlg-f"><button type="button" class="btng" onClick="{{closeDisc}}">Wróć</button><a href="NWSport.dc.html" class="btnd">Odrzuć trening</a></div>
+      </div>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    let tpl = 'Push';
+    try { tpl = sessionStorage.getItem('rh-gym') || 'Push'; } catch (e) {}
+    if (['Push', 'Pull', 'Nogi', 'Pusty'].indexOf(tpl) < 0) tpl = 'Push';
+    this.state = {
+      tpl, phase: 'ready', t0: 0, now: Date.now(), fin: false, disc: false, diff: 7, saveTpl: false,
+      rest: null, pick: false, q: '', mu: 'Wszystkie', sel: [], form: null, menu: null, custom: [], ovr: {},
+      ex: this.mk(tpl)
+    };
+  }
+  mk(tpl) {
+    let n = 0;
+    const st = (t, pk, pr) => ({ id: tpl + 's' + (n++), t, kg: '', reps: '', d: false, pk, pr });
+    const TPL = {
+      Push: [
+        { id: 'e1', type: 'wr', name: 'Wyciskanie na ławce', note: 'Łopatki ściągnięte, stopy płasko.', rest: 120, sets: [st('W', '40 × 10'), st('N', '70 × 6'), st('N', '72,5 × 5', 1), st('N', '72,5 × 4')] },
+        { id: 'e2', type: 'wr', name: 'Wyciskanie hantli skos', note: '', rest: 90, sets: [st('N', '26 × 10'), st('N', '26 × 9'), st('N', '24 × 10')] },
+        { id: 'e3', type: 'bw', name: 'Pompki na poręczach', note: '', rest: 90, sets: [st('N', '10'), st('N', '9'), st('N', '8')] },
+        { id: 'e4', type: 'wr', name: 'Wznosy bokiem', note: '', rest: 60, sets: [st('N', '10 × 15'), st('N', '10 × 14'), st('D', '6 × 20')] }
+      ],
+      Pull: [
+        { id: 'e1', type: 'wr', name: 'Martwy ciąg', note: 'Pas od serii roboczych.', rest: 180, sets: [st('W', '60 × 8'), st('N', '110 × 5'), st('N', '110 × 5'), st('N', '110 × 4')] },
+        { id: 'e2', type: 'bw', name: 'Podciąganie', note: '', rest: 120, sets: [st('N', '8'), st('N', '7'), st('N', '6')] },
+        { id: 'e3', type: 'wr', name: 'Wiosłowanie sztangą', note: '', rest: 90, sets: [st('N', '60 × 8'), st('N', '60 × 8'), st('N', '60 × 7')] },
+        { id: 'e4', type: 'wr', name: 'Face pull', note: '', rest: 60, sets: [st('N', '20 × 15'), st('N', '20 × 15')] }
+      ],
+      Nogi: [
+        { id: 'e1', type: 'wr', name: 'Przysiad ze sztangą', note: '', rest: 180, sets: [st('W', '40 × 10'), st('N', '80 × 6'), st('N', '80 × 6'), st('N', '80 × 5')] },
+        { id: 'e2', type: 'wr', name: 'Prasa nożna', note: '', rest: 120, sets: [st('N', '140 × 10'), st('N', '140 × 10'), st('N', '140 × 9')] },
+        { id: 'e3', type: 'wr', name: 'Wykroki z hantlami', note: '', rest: 90, sets: [st('N', '16 × 10'), st('N', '16 × 10')] },
+        { id: 'e4', type: 'dur', name: 'Plank', note: '', rest: 60, sets: [st('N', '1:00'), st('N', '0:50')] }
+      ],
+      Pusty: []
+    };
+    return TPL[tpl] || TPL.Push;
+  }
+  componentDidMount() {
+    this._iv = setInterval(() => { const st = this.state || {}; if (st.phase === 'live' || st.rest) this.setState({ now: Date.now() }); }, 1000);
+  }
+  componentWillUnmount() { if (this._iv) clearInterval(this._iv); }
+  renderVals() {
+    const S = this.state;
+    const EX = S.ex;
+    const pl2 = (n, a, b, c) => n + ' ' + (n === 1 ? a : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? b : c);
+    const num = (v) => { const x = parseFloat(String(v || '').replace(',', '.')); return isNaN(x) ? 0 : x; };
+    const fmtS = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    const save = (ex, extra) => this.setState(Object.assign({ ex }, extra || {}));
+    const updE = (id, fn) => save(EX.map((e) => (e.id === id ? fn(e) : e)));
+    const updS = (eid, sid, patch, extra) => save(EX.map((e) => e.id === eid ? Object.assign({}, e, { sets: e.sets.map((s) => s.id === sid ? Object.assign({}, s, patch) : s) }) : e), extra);
+    let vol = 0, dn = 0, all = 0;
+    const TYPES = { W: ['R', 'rozgrzewkowa', 'background:rgba(245,158,11,.14);color:#b45309'], N: [null, 'robocza', ''], D: ['D', 'drop set', 'background:rgba(124,58,237,.12);color:#3f7350'], F: ['F', 'do upadku', 'background:rgba(220,38,38,.1);color:#b91c1c'] };
+    const ORDER = ['N', 'W', 'D', 'F'];
+    const LIB = [
+      ['Wyciskanie na ławce', 'Klatka', 'Sztanga', '72,5 × 5'], ['Wyciskanie hantli skos', 'Klatka', 'Hantle', '26 × 10'], ['Rozpiętki na bramie', 'Klatka', 'Wyciąg', '15 × 12'], ['Pompki na poręczach', 'Klatka', 'Masa ciała', '10', 'bw'],
+      ['Wyciskanie żołnierskie', 'Barki', 'Sztanga', '40 × 8'], ['Wznosy bokiem', 'Barki', 'Hantle', '10 × 15'], ['Face pull', 'Barki', 'Wyciąg', '20 × 15'],
+      ['Prostowanie ramion na wyciągu', 'Ramiona', 'Wyciąg', '25 × 12'], ['Francuskie wyciskanie', 'Ramiona', 'Sztanga łamana', '25 × 10'], ['Uginanie ramion ze sztangą', 'Ramiona', 'Sztanga', '30 × 10'],
+      ['Podciąganie', 'Plecy', 'Masa ciała', '8', 'bw'], ['Wiosłowanie sztangą', 'Plecy', 'Sztanga', '60 × 8'], ['Ściąganie drążka', 'Plecy', 'Wyciąg', '55 × 10'], ['Martwy ciąg', 'Plecy', 'Sztanga', '110 × 5'],
+      ['Przysiad ze sztangą', 'Nogi', 'Sztanga', '80 × 6'], ['Wykroki z hantlami', 'Nogi', 'Hantle', '16 × 10'], ['Prasa nożna', 'Nogi', 'Maszyna', '140 × 10'],
+      ['Plank', 'Brzuch', 'Masa ciała', '1:00', 'dur'], ['Unoszenie nóg w zwisie', 'Brzuch', 'Masa ciała', '12', 'bw']
+    ].map((x) => [x[0], x[1], x[2], x[3], x[4] || 'wr', false]).concat((S.custom || []).map((x) => x.concat([true]))).map((x) => { const o = (S.ovr || {})[x[0]]; return o ? [o.name, o.mu, o.eq, x[3], o.type, x[5], x[0]] : x.concat([x[0]]); });
+    // [nazwa, partia, sprzęt, ostatnio, rodzaj, własne, nazwa pierwotna]
+    const TY = { wr: ['Ciężar i powtórzenia', 'np. wyciskanie, przysiad, wiosłowanie', 'kg', 'Powt.'], bw: ['Masa ciała', 'np. pompki, podciąganie, dipy', null, 'Powt.'], wbw: ['Masa ciała z obciążeniem', 'np. podciąganie z obciążeniem', '+kg', 'Powt.'], dur: ['Czas', 'np. plank, rozciąganie, mobilizacja', null, 'Czas'], dist: ['Dystans i czas', 'np. rower, wioślarz, spacer farmera', 'km', 'Czas'] };
+    const prevOf = (ty, pk) => { if (!pk) return '—'; const P = pk.split(' × '); return ty === 'dist' ? P[0] + ' km · ' + (P[1] || '') : ty === 'wbw' ? '+' + pk : TY[ty][2] ? pk : (ty === 'bw' ? P[P.length - 1] + ' powt.' : P[P.length - 1]); };
+
+    const ex = EX.map((e) => {
+      let wn = 0;
+      const ty = e.type || 'wr', two = !!TY[ty][2], kgVol = ty === 'wr' || ty === 'wbw';
+      const sets = e.sets.map((s) => {
+        all++; if (s.d) { dn++; if (kgVol) vol += num(s.kg) * num(s.reps); }
+        const T = TYPES[s.t] || TYPES.N;
+        if (s.t === 'N') wn++;
+        const lbl = T[0] || String(wn);
+        const P0 = (s.pk || '').split(' × ');
+        const P = two ? P0 : ['', P0[P0.length - 1]];
+        const name = e.name + ', seria ' + lbl;
+        return {
+          lbl, dn: s.d ? '1' : '0', dp: s.d ? 'true' : 'false', kg: s.kg, reps: s.reps, kgPh: P[0] || (ty === 'dist' ? '0,0' : ''), repsPh: P[1] || (ty === 'dur' || ty === 'dist' ? '0:30' : ''),
+          hasA: two, noA: !two, prev: prevOf(ty, s.pk), prevLbl: 'Wpisz poprzedni wynik ' + (s.pk || '') + ' do serii ' + lbl,
+          typeLbl: 'Typ serii: ' + T[1] + ' — zmień', typeS: T[2] || '',
+          kgLbl: name + ' — ' + (TY[ty][2] || ''), repsLbl: name + ' — ' + (ty === 'dur' || ty === 'dist' ? 'czas' : 'powtórzenia'), doneLbl: (s.d ? 'Cofnij: ' : 'Zrobione: ') + name, delLbl: 'Usuń ' + name,
+          onKg: (ev) => updS(e.id, s.id, { kg: ev.target.value }), onReps: (ev) => updS(e.id, s.id, { reps: ev.target.value }),
+          usePrev: () => updS(e.id, s.id, { kg: P[0] || '', reps: P[1] || '' }),
+          cycleType: () => updS(e.id, s.id, { t: ORDER[(ORDER.indexOf(s.t) + 1) % ORDER.length] }),
+          toggle: () => {
+            const nd = !s.d;
+            const fill = nd && !s.reps && (!two || !s.kg) ? { kg: P[0] || '', reps: P[1] || '' } : {};
+            const nowT = Date.now(); const live = (this.state || {}).phase === 'live' ? {} : { phase: 'live', t0: nowT, now: nowT };
+            updS(e.id, s.id, Object.assign({ d: nd }, fill), nd ? Object.assign({ rest: { end: nowT + e.rest * 1000, total: e.rest }, now: nowT }, live) : {});
+          },
+          del: () => updE(e.id, (x) => Object.assign({}, x, { sets: x.sets.filter((y) => y.id !== s.id) }))
+        };
+      });
+      const doneN = e.sets.filter((s) => s.d).length;
+      return {
+        domId: 'ex-' + e.id, ini: e.name.split(' ').filter((w) => w.length > 2).slice(0, 2).map((w) => w[0]).join('').toUpperCase(),
+        icS: ['background:#f1f6f2;color:#2f5239', 'background:#eff6ff;color:#1d4ed8', 'background:#fef3c7;color:#713f12', 'background:#fef6e0;color:#92400e'][EX.indexOf(e) % 4],
+        stT: !e.sets.length ? 'Bez serii' : doneN === e.sets.length ? 'Gotowe' : doneN ? 'W toku' : 'Czeka', stC: !e.sets.length ? 'st idle' : doneN === e.sets.length ? 'st ok' : doneN ? 'st run' : 'st idle',
+        barS: 'width:' + Math.round(doneN / Math.max(1, e.sets.length) * 100) + '%', pctTxt: doneN + '/' + e.sets.length,
+        colA: TY[ty][2] || '', colB: TY[ty][3], hasTy: ty !== 'wr', tyLbl: TY[ty][0],
+        menuOn: S.menu === e.id, menuE: S.menu === e.id ? 'true' : 'false', toggleMenu: () => this.setState({ menu: (this.state || {}).menu === e.id ? null : e.id }),
+        edit: () => { const x = LIB.filter((y) => y[0] === e.name)[0] || [e.name, 'Inne', 'Inne', '', ty, true, e.name]; this.setState({ menu: null, form: { mode: 'edit', eid: e.id, orig: x[6], own: x[5], name: x[0], mu: x[1], eq: x[2], type: ty, type0: ty } }); },
+        remove: () => this.setState({ menu: null, ex: (this.state || {}).ex.filter((y) => y.id !== e.id) }),
+        name: e.name, note: e.note, sets, hasPr: e.sets.some((s) => s.pr && s.d),
+        meta: doneN + ' / ' + e.sets.length + ' serii', menuLbl: 'Więcej: ' + e.name, noteLbl: 'Notatka: ' + e.name,
+        rest: fmtS(e.rest), restLbl: 'Przerwa po serii ' + fmtS(e.rest) + ' — zmień',
+        restCycle: () => updE(e.id, (x) => Object.assign({}, x, { rest: [60, 90, 120, 180][([60, 90, 120, 180].indexOf(x.rest) + 1) % 4] })),
+        onNote: (ev) => updE(e.id, (x) => Object.assign({}, x, { note: ev.target.value })),
+        addSet: () => updE(e.id, (x) => { const last = x.sets[x.sets.length - 1]; return Object.assign({}, x, { sets: x.sets.concat([{ id: 's' + Date.now(), t: 'N', kg: '', reps: '', d: false, pk: last ? (last.reps && (!two || last.kg) ? (two ? last.kg + ' × ' : '') + last.reps : last.pk) : '' }]) }); })
+      };
+    });
+    const R = S.rest;
+    const rLeft = R ? Math.ceil((R.end - (S.now || Date.now())) / 1000) : 0;
+    const live = S.phase === 'live';
+    const el = live ? Math.max(0, Math.floor(((S.now || Date.now()) - S.t0) / 1000)) : 0;
+    const hms = (x) => Math.floor(x / 3600) + ':' + String(Math.floor(x / 60) % 60).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+    const tplName = S.tpl === 'Pusty' ? 'Trening' : S.tpl;
+    const MU = ['Wszystkie', 'Klatka', 'Plecy', 'Barki', 'Ramiona', 'Nogi', 'Brzuch'];
+    const q = (S.q || '').trim().toLowerCase(), mu = S.mu || 'Wszystkie', sel = S.sel || [];
+    const inWorkout = EX.map((e) => e.name);
+    const found = LIB.filter((x) => (mu === 'Wszystkie' || x[1] === mu) && (!q || x[0].toLowerCase().indexOf(q) >= 0));
+    const lib = found.map((x) => {
+      const inW = inWorkout.indexOf(x[0]) >= 0, ck = sel.indexOf(x[0]) >= 0;
+      return { n: x[0], ini: x[0].split(' ').filter((w) => w.length > 2).slice(0, 2).map((w) => w[0]).join('').toUpperCase(), sub: x[1] + ' · ' + x[2] + (x[4] !== 'wr' && !(x[4] === 'bw' && x[2] === 'Masa ciała') ? ' · ' + TY[x[4]][0].toLowerCase() : '') + (x[3] ? ' · ostatnio ' + prevOf(x[4], x[3]) : ' · jeszcze nie robione'),
+        inW, canCk: !inW, ck: ck ? 'true' : 'false', dis: inW ? 'true' : 'false',
+        toggle: () => { if (inW) return; const cur = (this.state || {}).sel || []; this.setState({ sel: cur.indexOf(x[0]) >= 0 ? cur.filter((y) => y !== x[0]) : cur.concat([x[0]]) }); } };
+    });
+    const qRaw0 = (S.q || '').trim(); const qRaw = qRaw0 ? qRaw0[0].toUpperCase() + qRaw0.slice(1) : '';
+    const F = S.form;
+    const setF = (patch) => this.setState({ form: Object.assign({}, (this.state || {}).form, patch) });
+    let fm = { title: '', name: '', types: [], musc: [], eqs: [], warn: false, dis: 'true', saveS: '', saveTxt: '', onName: () => {}, cancel: () => {}, save: () => {} };
+    if (F) {
+      const nm = (F.name || '').trim();
+      const exists = LIB.some((y) => y[0].toLowerCase() === nm.toLowerCase() && y[6] !== F.orig);
+      const ok = nm.length > 0 && !exists;
+      const tgt = F.mode === 'edit' ? EX.filter((y) => y.id === F.eid)[0] : null;
+      fm = {
+        title: F.mode === 'edit' ? 'Edytuj ćwiczenie' : 'Nowe ćwiczenie', name: F.name || '',
+        onName: (ev) => setF({ name: ev.target.value }),
+        types: Object.keys(TY).map((k) => ({ t: TY[k][0], d: TY[k][1], cols: TY[k][2] ? TY[k][2] + ' · ' + TY[k][3] : TY[k][3], ck: F.type === k ? 'true' : 'false', pick: () => setF({ type: k }) })),
+        warn: !!tgt && F.type !== F.type0 && tgt.sets.some((x) => x.kg || x.reps),
+        musc: ['Klatka', 'Plecy', 'Barki', 'Ramiona', 'Nogi', 'Brzuch', 'Inne'].map((m) => ({ t: m, p: F.mu === m ? 'true' : 'false', pick: () => setF({ mu: m }) })),
+        eqs: ['Sztanga', 'Hantle', 'Kettlebell', 'Wyciąg', 'Maszyna', 'Masa ciała', 'Guma', 'Brak / inne'].map((m) => ({ t: m, p: F.eq === m ? 'true' : 'false', pick: () => setF({ eq: m }) })),
+        dis: ok ? 'false' : 'true', saveS: ok ? '' : 'opacity:.45;pointer-events:none',
+        saveTxt: exists ? 'Taka nazwa już istnieje' : F.mode === 'edit' ? 'Zapisz zmiany' : 'Utwórz ćwiczenie',
+        cancel: () => this.setState({ form: null }),
+        save: () => {
+          if (!ok) return;
+          const st = this.state || {};
+          if (F.mode === 'new') {
+            this.setState({ form: null, custom: (st.custom || []).concat([[nm, F.mu, F.eq, '', F.type]]), sel: (st.sel || []).concat([nm]), q: '', mu: 'Wszystkie' });
+            return;
+          }
+          const ovr = Object.assign({}, st.ovr || {});
+          let custom = st.custom || [];
+          if (F.own) custom = custom.map((y) => (y[0] === F.orig ? [nm, F.mu, F.eq, y[3], F.type] : y));
+          else ovr[F.orig] = { name: nm, mu: F.mu, eq: F.eq, type: F.type };
+          const changed = F.type !== F.type0;
+          const ex2 = st.ex.map((y) => (y.id === F.eid ? Object.assign({}, y, { name: nm, type: F.type, sets: changed ? y.sets.map((z) => Object.assign({}, z, { kg: '', reps: '', d: false, pk: '' })) : y.sets }) : y));
+          this.setState({ form: null, custom, ovr, ex: ex2 });
+        }
+      };
+    }
+    const addSel = () => {
+      const st = this.state || {}; const cur = st.sel || [];
+      if (!cur.length) return;
+      const t = Date.now();
+      const add = cur.map((name, i) => { const x = LIB.filter((y) => y[0] === name)[0] || [name, '', '', '', 'wr']; return { id: 'e' + t + i, type: x[4], name, note: '', rest: 90, sets: [0, 1, 2].map((k) => ({ id: 's' + t + i + k, t: 'N', kg: '', reps: '', d: false, pk: x[3] })) }; });
+      this.setState({ ex: st.ex.concat(add), pick: false, sel: [], q: '', mu: 'Wszystkie' });
+    };
+    const HIST = { Push: [['08.10', 4210], ['15.10', 4380], ['22.10', 4400], ['29.10', 4690], ['05.11', 4610], ['12.11', 4820]], Pull: [['09.10', 5120], ['16.10', 5300], ['23.10', 5240], ['30.10', 5480], ['06.11', 5610]], Nogi: [['07.10', 6900], ['21.10', 7150], ['04.11', 7420]], Pusty: [] }[S.tpl] || [];
+    const lastV = HIST.length ? HIST[HIST.length - 1][1] : 0;
+    const vR = Math.round(vol);
+    const fmtK = (x) => x.toLocaleString('pl-PL').replace(/\s/g, '\u00a0');
+    const vMax = Math.max(vR, ...HIST.map((h) => h[1]), 1);
+    const prN = EX.reduce((a, e) => a + e.sets.filter((x) => x.pr && x.d).length, 0);
+    const prAll = EX.reduce((a, e) => a + e.sets.filter((x) => x.pr).length, 0);
+    const kpis = [
+      ['Czas', live ? hms(el) : '0:00:00', '', live ? 'trwa' : 'nie rozpoczęto', live ? 'pill lime' : 'pill eq'],
+      ['Objętość', fmtK(vR), 'kg', lastV ? (vR >= lastV ? '+' + fmtK(vR - lastV) + ' vs ostatnio' : Math.round(vR / lastV * 100) + '% ostatniego') : 'pierwszy raz', lastV && vR >= lastV ? 'pill up' : 'pill eq'],
+      ['Serie', String(dn), '/ ' + all, Math.round(dn / Math.max(1, all) * 100) + '%', dn && dn === all ? 'pill up' : 'pill eq'],
+      ['Rekordy', String(prN), '', prN ? 'nowy rekord' : prAll ? 'rekord w zasięgu' : 'bez rekordu', prN ? 'pill up' : prAll ? 'pill lime' : 'pill eq']
+    ].map((k) => ({ l: k[0], v: k[1], u: k[2], d: k[3], pc: k[4] }));
+    const hist = HIST.map((h) => ({ t: h[0], v: fmtK(h[1]), s: 'height:' + Math.round(h[1] / vMax * 100) + '%;background:#a7c4ae' })).concat(HIST.length ? [{ t: 'dziś', v: fmtK(vR), s: 'height:' + Math.max(2, Math.round(vR / vMax * 100)) + '%;background:' + (vR ? '#facc15' : 'rgba(0,0,0,.08)') }] : []);
+    return {
+      tpls: ['Push', 'Pull', 'Nogi', 'Pusty'].map((t) => ({ t: t === 'Pusty' ? 'Pusty' : t, p: S.tpl === t ? 'true' : 'false', pick: () => { if ((this.state || {}).phase === 'live') return; try { sessionStorage.setItem('rh-gym', t); } catch (e) {} this.setState({ tpl: t, ex: this.mk(t), rest: null, menu: null }); } })),
+      kpis, hist, hasHist: HIST.length > 0, histTxt: HIST.length ? 'Ostatnio ' + HIST[HIST.length - 1][0] + ': ' + fmtK(lastV) + ' kg' : '',
+      histAria: 'Objętość ostatnich treningów ' + S.tpl + ': ' + HIST.map((h) => h[0] + ' ' + fmtK(h[1]) + ' kg').join(', ') + '; dziś ' + fmtK(vR) + ' kg.',
+      exN: EX.length, planTxt: pl2(EX.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń') + ' · ' + pl2(all, 'seria', 'serie', 'serii'),
+      ex,
+      vol: Math.round(vol).toLocaleString('pl-PL').replace(/ /g, ' ') + ' kg', setsTxt: dn + ' / ' + all,
+      progS: 'height:100%;border-radius:999px;background:#15803d;width:' + Math.round(dn / Math.max(1, all) * 100) + '%;transition:width 200ms',
+      restOn: !!R && rLeft > -5, restTxt: R ? (rLeft > 0 ? fmtS(rLeft) : '0:00') : '', restLbl2: R && rLeft <= 0 ? 'Koniec przerwy — czas na serię' : 'Przerwa',
+      restBar: R ? 'display:block;height:100%;background:' + (rLeft <= 0 ? '#facc15' : '#fde68a') + ';width:' + Math.round(Math.max(0, rLeft) / R.total * 100) + '%;transition:width 1s linear' : '',
+      restMinus: () => this.setState({ rest: Object.assign({}, R, { end: R.end - 15000 }) }),
+      restPlus: () => this.setState({ rest: Object.assign({}, R, { end: R.end + 15000, total: Math.max(R.total, rLeft + 15) }) }),
+      restSkip: () => this.setState({ rest: null }),
+      title: tplName, isReady: !live, isLive: live, isEmpty: EX.length === 0,
+      subline: (S.tpl === 'Push' ? 'czw 19.11.2026 · w planie na 16:00 · ' : 'wt 17.11.2026 · ') + (S.tpl === 'Pusty' ? 'pusty trening' : 'z szablonu „' + S.tpl + '”') + (live ? ' · start ' + new Date(S.t0).toTimeString().slice(0, 5) : ''),
+      readyT: S.tpl === 'Pusty' ? 'Pusty trening — dodaj ćwiczenia i zaczynaj' : 'Gotowy na ' + S.tpl + '? ' + pl2(EX.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń') + ' · ' + pl2(all, 'seria', 'serie', 'serii'),
+      start: () => { const t = Date.now(); this.setState({ phase: 'live', t0: t, now: t }); },
+      elapsed: hms(el), elapsedBig: live ? hms(el) : '—',
+      askFinish: () => this.setState({ fin: true }), closeFin: () => this.setState({ fin: false }), finOn: !!S.fin,
+      finD: tplName + ' · ' + hms(el),
+      finStats: [['Czas', hms(el)], ['Objętość', Math.round(vol).toLocaleString('pl-PL').replace(/ /g, ' ') + ' kg'], ['Serie', dn + ' / ' + all]].map((x, i) => ({ k: x[0], v: x[1], s: 'padding:10px 14px;' + (i ? 'border-left:1px solid rgba(0,0,0,.08)' : '') })),
+      finPr: EX.some((e) => e.sets.some((x) => x.pr && x.d)),
+      finLeft: dn < all, finLeftTxt: pl2(all - dn, 'nieodhaczona seria zostanie pominięta', 'nieodhaczone serie zostaną pominięte', 'nieodhaczonych serii zostanie pominiętych') + '.',
+      finDis: dn ? 'false' : 'true', finS: dn ? '' : 'opacity:.45;pointer-events:none',
+      finDots: [1,2,3,4,5,6,7,8,9,10].map((k) => { const c = (x) => x >= 8 ? '#ef4444' : x >= 5 ? '#f59e0b' : '#15803d'; const d = S.diff; return { n: String(k), on: k === d ? 'true' : 'false', pick: () => this.setState({ diff: k }),
+        s: 'width:32px;height:32px;border-radius:10px;font:inherit;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;cursor:pointer;' + (k === d ? 'background:' + c(k) + ';color:#fff;border:1px solid ' + c(k) : k < d ? 'background:' + c(d) + '18;color:#404040;border:1px solid ' + c(d) + '30' : 'background:#fff;color:#404040;border:1px solid rgba(0,0,0,.1)') }; }),
+      canTpl: S.tpl === 'Pusty', saveTpl: !!S.saveTpl, toggleTpl: () => this.setState({ saveTpl: !(this.state || {}).saveTpl }),
+      askDiscard: () => this.setState({ disc: true }), closeDisc: () => this.setState({ disc: false }), discOn: !!S.disc,
+      openPick: () => this.setState({ pick: true }), pickOn: !!S.pick, closePick: () => this.setState({ pick: false, sel: [], q: '', mu: 'Wszystkie' }),
+      q: S.q || '', onQ: (ev) => this.setState({ q: ev.target.value }),
+      musc: MU.map((m) => ({ t: m, p: mu === m ? 'true' : 'false', pick: () => this.setState({ mu: m }) })),
+      lib, noRes: found.length === 0, noResTxt: 'Brak ćwiczeń pasujących do „' + qRaw + '”', createTxt: 'Utwórz „' + qRaw + '”',
+      createQ: () => this.setState({ form: { mode: 'new', name: qRaw, mu: mu === 'Wszystkie' ? 'Inne' : mu, eq: 'Brak / inne', type: 'wr' } }),
+      newForm: () => this.setState({ form: { mode: 'new', name: qRaw, mu: mu === 'Wszystkie' ? 'Inne' : mu, eq: 'Brak / inne', type: 'wr' } }),
+      formOn: !!S.form, fm,
+      selTxt: sel.length ? 'Zaznaczone: ' + sel.length : 'Zaznacz jedno lub więcej',
+      addSel, addDis: sel.length ? 'false' : 'true', addS: sel.length ? '' : 'opacity:.45;pointer-events:none',
+      addTxt: sel.length > 1 ? 'Dodaj ' + sel.length + (sel.length % 10 >= 2 && sel.length % 10 <= 4 && (sel.length % 100 < 10 || sel.length % 100 >= 20) ? ' ćwiczenia' : ' ćwiczeń') : 'Dodaj ćwiczenie'
+    };
+  }
+}
+</script>
+</body>
+</html>

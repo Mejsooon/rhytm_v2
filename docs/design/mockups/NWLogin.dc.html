@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Logowanie (COSS UI)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.lx{min-height:900px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:#fff;color:#18181b;font-family:'Inter',system-ui,sans-serif;font-size:14px}
+.lx-l{display:flex;flex-direction:column;min-width:0}
+.lx-hd{display:flex;align-items:center;justify-content:space-between;padding:20px 32px}
+.lx-brand{display:flex;align-items:center;gap:8px}
+.lx-logo{width:26px;height:26px;border-radius:7px;background:#18181b;display:inline-grid;place-items:center;flex:none}
+.lx-word{font-weight:600;letter-spacing:-.03em;font-size:16px}
+.lx-c{flex:1;display:flex;align-items:center;justify-content:center;padding:24px}
+.lx-f{width:100%;max-width:360px;display:flex;flex-direction:column;gap:16px}
+.lx-f h1{margin:0;font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.02em}
+.lx-sub{margin:-8px 0 4px;color:#6b6b73;font-size:14px;line-height:1.5}
+.lx-or{display:flex;align-items:center;gap:12px;color:#8a8a93;font-size:12px}
+.lx-or i{flex:1;height:1px;background:rgba(0,0,0,.08)}
+.lx-ft{display:flex;justify-content:space-between;padding:20px 32px;color:#8a8a93;font-size:12px}
+.lx-ft a{color:inherit}
+@media (max-width:1100px){.lx{grid-template-columns:1fr}.lx-r{display:none}}
+.wk-h{display:grid;gap:0;font-size:12px;color:#6b6b73;border-bottom:1px solid rgba(0,0,0,.07);padding:8px 0}
+.wk-h .wk-today{color:#18181b;font-weight:600}
+.wk-h .wk-today::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#eab308;margin-left:6px;vertical-align:middle}
+.wk-b{display:grid;position:relative;background-image:linear-gradient(rgba(0,0,0,.05) 1px,transparent 1px);background-size:100% var(--hh,44px)}
+.wk-t{position:relative}
+.wk-t span{position:absolute;left:0;font-size:11px;color:#a1a1aa;font-variant-numeric:tabular-nums}
+.wk-col{position:relative;border-left:1px solid rgba(0,0,0,.05)}
+.wk-blk{position:absolute;left:3px;right:3px;border-radius:6px;border-left:3px solid;padding:4px 6px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:1px;font-size:11px;line-height:14px}
+.wk-blk b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk-blk span{opacity:.75;font-variant-numeric:tabular-nums}
+.lx-r{margin:12px;border-radius:20px;background:#f1f6f2;position:relative;overflow:hidden;display:flex;flex-direction:column;padding:48px 0 0 48px;box-sizing:border-box}
+.lx-r::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(63,115,80,.18) 1px,transparent 1px);background-size:20px 20px;-webkit-mask-image:linear-gradient(180deg,#000,transparent 70%);mask-image:linear-gradient(180deg,#000,transparent 70%)}
+.pa-copy{position:relative;max-width:440px}
+.pa-copy h2{margin:14px 0 0;font-size:32px;line-height:38px;font-weight:600;letter-spacing:-.03em;color:#18181b}
+.pa-copy p{margin:10px 0 0;color:#52525b;font-size:15px;line-height:1.55}
+.pa-win{position:relative;margin-top:40px;width:900px;background:#fff;border-radius:14px 0 0 0;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 30px 60px -24px rgba(47,82,57,.35);overflow:hidden;--hh:44px}
+.pa-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(0,0,0,.06);font-size:13px}
+.pa-bar i{width:9px;height:9px;border-radius:50%;background:#e4e4e7;display:inline-block}
+.pa-bar b{font-weight:600;margin-left:8px}
+.pa-chip{position:absolute;display:flex;align-items:center;gap:10px;padding:10px 14px 10px 10px;background:#fff;border-radius:12px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 16px 32px -12px rgba(0,0,0,.25);font-size:13px;z-index:2}
+.pa-chip .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex:none}
+.pa-chip small{display:block;color:#6b6b73;font-size:12px}
+.pa-chip b{font-weight:600}
+.au-l{display:flex;flex-direction:column;min-width:0;background:#fff}
+.au-l form.card,.au-l .card{border:0;box-shadow:none;background:transparent}
+.au-l .card-h,.au-l .card-p,.au-l .foot{padding-left:0;padding-right:0}
+.au-l .foot{background:transparent;border-top:0}
+.au-l{display:flex;flex-direction:column;min-width:0}
+</style>
+</helmet>
+<div class="lx">
+<div class="au-l">
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 20px 32px">
+    <div style="display: flex; align-items: center; gap: 8px"><span role="img" aria-label="rhytm" style="width: 26px; height: 26px; border-radius: 7px; background: #18181b; display: inline-grid; place-items: center; flex: none"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="18" y="4" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect><rect x="32" y="4" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="4" y="18" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect><rect x="18" y="18" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="32" y="18" width="11" height="11" rx="3" fill="#facc15"></rect><rect x="4" y="32" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="18" y="32" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="32" y="32" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect></svg></span><span style="font-weight: 600; letter-spacing: -0.03em; font-size: 16px">rhytm</span></div>
+    <a href="NWRegister.dc.html" class="btn">Załóż konto</a>
+  </header>
+
+  <div style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px">
+    <form class="card" style="width: 100%; max-width: 380px">
+      <div class="card-h" style="flex-direction: column; align-items: stretch; gap: 0; padding-top: 28px">
+        <h1 style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.015em">Zaloguj się do Rhytm</h1>
+        <p class="card-d">Plan treningowy, który wie, jak wygląda Twój tydzień.</p>
+      </div>
+      <div class="card-p" style="display: flex; flex-direction: column; gap: 16px; padding-bottom: 28px">
+        <a href="NWToday.dc.html" class="btn lg" style="width: 100%"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true" style="opacity: 1"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"></path><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"></path><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"></path><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"></path></svg>Kontynuuj z Google</a>
+        <div style="display: flex; align-items: center; gap: 12px; color: #686868; font-size: 12px"><span class="sep" style="flex: 1"></span>lub e-mailem<span class="sep" style="flex: 1"></span></div>
+        <label class="fld">E-mail<input class="inp" type="email" placeholder="ty@example.com" autocomplete="email" value="{{email}}" onChange="{{onEmail}}" style="{{inpS}}" aria-invalid="{{inv}}" aria-describedby="login-err"></label>
+        <div class="fld">
+          <span style="display: flex; justify-content: space-between; align-items: center"><label for="cl-pw">Hasło</label><a href="NWForgot.dc.html" style="font-weight: 400; color: #686868; font-size: 13px">Nie pamiętasz hasła?</a></span>
+          <span class="igroup" style="padding-right: 3px"><input id="cl-pw" type="{{pwType}}" value="hasło-przykładowe" autocomplete="current-password" aria-invalid="{{inv}}" aria-describedby="login-err"><button type="button" class="btng ic xs" aria-label="{{pwLbl}}" aria-pressed="{{pwShown}}" onClick="{{togglePw}}" style="color: #686868"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></button></span>
+        </div>
+        <div class="alert ok" style="align-items: center; padding: 10px 12px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+          <span style="flex: 1">Weryfikacja zakończona</span>
+          <span class="bdg out">Turnstile</span>
+        </div>
+        <sc-if value="{{isErr}}" hint-placeholder-val="{{false}}"><div id="login-err" role="alert" style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; font-size: 13px; line-height: 1.45"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4M12 16h.01"></path></svg><span>{{errTxt}}</span></div></sc-if>
+        <sc-if value="{{isLocked}}" hint-placeholder-val="{{false}}"><span class="btnp lg" aria-disabled="true" style="width: 100%; opacity: .5; cursor: not-allowed">Spróbuj ponownie za {{lockT}}</span></sc-if>
+        <sc-if value="{{notLocked}}" hint-placeholder-val="{{true}}"><a href="NWToday.dc.html" class="btnp lg" style="width: 100%" onClick="{{tryLogin}}">Zaloguj się</a></sc-if>
+        <p style="margin: 0; text-align: center; color: #686868">Nie masz konta? <a href="NWRegister.dc.html" style="color: #262626; font-weight: 500">Zarejestruj się</a></p>
+      </div>
+    </form>
+  </div>
+</div>
+  <aside class="lx-r" aria-label="Podgląd aplikacji rhytm">
+    <div class="pa-copy"><span class="pill lime">Kalendarz bloków</span><h2>Tydzień, który sam się układa.</h2><p>Bloki czasu, treningi, nawyki i sen w jednym widoku.</p></div>
+    <div class="pa-win" aria-hidden="true">
+      <div class="pa-bar"><i></i><i></i><i></i><b>Kalendarz</b><span class="hint">16 – 22 lis 2026</span></div>
+      <div style="padding: 0 12px"><div class="wk-h" style="grid-template-columns:44px repeat(7,116px)"><span></span><span class="">pn 16</span><span class="wk-today">wt 17</span><span class="">śr 18</span><span class="">cz 19</span><span class="">pt 20</span><span class="">sb 21</span><span class="">nd 22</span></div><div class="wk-b" style="height:572px;grid-template-columns:44px repeat(7,116px)"><div class="wk-t"><span style="top:37px">08:00</span><span style="top:81px">09:00</span><span style="top:125px">10:00</span><span style="top:169px">11:00</span><span style="top:213px">12:00</span><span style="top:257px">13:00</span><span style="top:301px">14:00</span><span style="top:345px">15:00</span><span style="top:389px">16:00</span><span style="top:433px">17:00</span><span style="top:477px">18:00</span><span style="top:521px">19:00</span></div><div class="wk-col"><div class="wk-blk" style="top:1px;height:19px;background:#fef3c7;color:#713f12;border-left-color:#eab308"><b>Poranna rutyna</b></div><div class="wk-blk" style="top:133px;height:107px;background:#e3ede5;color:#2f5239;border-left-color:#3f7350"><b>rhytm — kod</b><span>10:00</span></div><div class="wk-blk" style="top:265px;height:63px;background:#eff6ff;color:#1d4ed8;border-left-color:#3b82f6"><b>Wykład SO</b><span>13:00</span></div><div class="wk-blk" style="top:441px;height:41px;background:#fff1e8;color:#9a3412;border-left-color:#ea580c"><b>Siłownia</b><span>17:00</span></div></div><div class="wk-col"><div class="wk-blk" style="top:1px;height:19px;background:#fef3c7;color:#713f12;border-left-color:#eab308"><b>Poranna rutyna</b></div><div class="wk-blk" style="top:89px;height:63px;background:#eff6ff;color:#1d4ed8;border-left-color:#3b82f6"><b>Bazy danych</b><span>09:00</span></div><div class="wk-blk" style="top:221px;height:85px;background:#e3ede5;color:#2f5239;border-left-color:#3f7350"><b>rhytm — kod</b><span>12:00</span></div><div class="wk-blk" style="top:397px;height:41px;background:#fff1e8;color:#9a3412;border-left-color:#ea580c"><b>Bieg 10 km</b><span>16:00</span></div></div><div class="wk-col"><div class="wk-blk" style="top:1px;height:19px;background:#fef3c7;color:#713f12;border-left-color:#eab308"><b>Poranna rutyna</b></div><div class="wk-blk" style="top:45px;height:85px;background:#eff6ff;color:#1d4ed8;border-left-color:#3b82f6"><b>Matematyka</b><span>08:00</span></div><div class="wk-blk" style="top:177px;height:129px;background:#f4f4f5;color:#3f3f46;border-left-color:#a1a1aa"><b>Framer — klient</b><span>11:00</span></div><div class="wk-blk" style="top:485px;height:63px;background:#eff6ff;color:#1d4ed8;border-left-color:#3b82f6"><b>Nauka</b><span>18:00</span></div></div><div class="wk-col"><div class="wk-blk" style="top:1px;height:19px;background:#fef3c7;color:#713f12;border-left-color:#eab308"><b>Poranna rutyna</b></div><div class="wk-blk" style="top:133px;height:63px;background:#eff6ff;color:#1d4ed8;border-left-color:#3b82f6"><b>Wykład C#</b><span>10:00</span></div><div class="wk-blk" style="top:265px;height:85px;background:#e3ede5;color:#2f5239;border-left-color:#3f7350"><b>rhytm — kod</b><span>13:00</span></div><div class="wk-blk" style="top:441px;height:41px;background:#fff1e8;color:#9a3412;border-left-color:#ea580c"><b>Siłownia</b><span>17:00</span></div></div><div class="wk-col"><div class="wk-blk" style="top:45px;height:63px;background:#eff6ff;color:#1d4ed8;border-left-color:#3b82f6"><b>Cyberbezp.</b><span>08:00</span></div><div class="wk-blk" style="top:177px;height:85px;background:#f4f4f5;color:#3f3f46;border-left-color:#a1a1aa"><b>Framer — klient</b><span>11:00</span></div><div class="wk-blk" style="top:397px;height:41px;background:#fff1e8;color:#9a3412;border-left-color:#ea580c"><b>Bieg 6 km</b><span>16:00</span></div></div><div class="wk-col"><div class="wk-blk" style="top:89px;height:85px;background:#fff1e8;color:#9a3412;border-left-color:#ea580c"><b>Długi bieg</b><span>09:00</span></div><div class="wk-blk" style="top:265px;height:85px;background:#e3ede5;color:#2f5239;border-left-color:#3f7350"><b>rhytm — kod</b><span>13:00</span></div></div><div class="wk-col"><div class="wk-blk" style="top:133px;height:63px;background:#fef3c7;color:#713f12;border-left-color:#eab308"><b>Plan tygodnia</b><span>10:00</span></div><div class="wk-blk" style="top:221px;height:41px;background:#fff1e8;color:#9a3412;border-left-color:#ea580c"><b>Rozciąganie</b><span>12:00</span></div></div></div></div>
+    </div>
+    <div class="pa-chip" style="left: 36px; top: 470px" aria-hidden="true"><span class="ic" style="background: #fff1e8; color: #c2410c"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg></span><span><b>Bieg 10 km zakończony</b><small>52:14 · tempo 5:13 /km</small></span></div>
+    <div class="pa-chip" style="right: 40px; top: 300px" aria-hidden="true"><span class="ic" style="background: #e3ede5; color: #2f5239"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span><b>Woda 2 l</b><small>seria 12 dni</small></span></div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900},"err":{"editor":"enum","options":["","bad","locked"],"default":""}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const shown = !!(this.state && this.state.pw);
+    // Stany z propa: err = złe hasło (zostały 2 próby), locked = 5 błędnych prób → blokada na 15 min
+    const st = this.state || {};
+    const mode = st.mode || this.props.err || '';
+    const em = st.email === undefined ? (mode ? 'mejson@example.com' : '') : st.email;
+    const emBad = !!st.tried && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em);
+    const isErr = mode === 'bad' || mode === 'locked' || emBad;
+    return {
+      email: em, onEmail: (e) => this.setState({ email: e.target.value }),
+      inpS: isErr ? 'border-color:#fca5a5;box-shadow:0 0 0 3px rgba(239,68,68,.12)' : '',
+      isErr, inv: isErr ? 'true' : 'false', isLocked: mode === 'locked', notLocked: mode !== 'locked', lockT: '14:52',
+      errTxt: emBad ? (em ? 'To nie wygląda na adres e-mail — sprawdź, czy jest w nim @ i domena.' : 'Wpisz adres e-mail, na który założyłeś konto.') : mode === 'locked' ? 'Za dużo nieudanych prób. Logowanie na to konto jest zablokowane na 15 minut — możesz też zresetować hasło.' : 'Nieprawidłowy e-mail lub hasło. Zostały 2 próby, potem logowanie zablokuje się na 15 minut.',
+      tryLogin: (e) => { if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { if (e && e.preventDefault) e.preventDefault(); this.setState({ tried: true }); } },
+      pwType: shown ? 'text' : 'password',
+      pwShown: shown ? 'true' : 'false',
+      pwLbl: shown ? 'Ukryj hasło' : 'Pokaż hasło',
+      togglePw: () => this.setState({ pw: !shown })
+    };
+  }
+}
+</script>
+</body>
+</html>

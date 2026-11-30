@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Szukaj (COSS UI)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#ffffff}
+.ck-wrap{position:relative;height:900px;overflow:hidden;font-family:'Inter',system-ui,sans-serif}
+.ck-bg{position:absolute;inset:0;pointer-events:none;z-index:0;isolation:isolate}
+.ck-it{min-height:44px;text-decoration:none;border-radius:8px;gap:10px}
+.ck-it.on{background:#fefce8;box-shadow:inset 2px 0 0 #eab308}
+.ck-ic{width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex:none;background:#f4f4f5;color:#52525b}
+.ck-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.ck-t b{background:#fde68a;color:#18181b;border-radius:3px;padding:0 1px}
+.ck-t b:empty{display:none}
+.ck-m{white-space:nowrap;color:#6b6b73}
+.ck-dlg{border-radius:16px;box-shadow:0 30px 60px -18px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.06)}
+.ck-sc{display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid rgba(0,0,0,.06);overflow-x:auto}
+.ck-sc button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(0,0,0,.1);background:#fff;font:inherit;font-size:13px;font-weight:500;color:#3f3f46;cursor:pointer;white-space:nowrap}
+.ck-sc button .c{font-size:12px;color:#6b6b73;font-weight:400}
+.ck-sc button[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.ck-sc button[aria-pressed="true"] .c{color:#d4d4d8}
+.ck-g{display:flex;justify-content:space-between;align-items:center;padding:10px 8px 4px;font-size:12px;font-weight:500;color:#6b6b73}
+</style>
+</helmet>
+<div class="ck-wrap">
+  <div class="ck-bg" aria-hidden="true"><dc-import name="NWToday" hint-size="100%,1000px"></dc-import></div>
+  <a href="NWToday.dc.html" aria-label="Zamknij" class="backdrop"></a>
+  <div role="dialog" aria-modal="true" aria-label="Szukaj" class="dlg ck-dlg" style="position: absolute; left: calc(50% + 120px); top: 96px; transform: translateX(-50%); width: min(680px, calc(100% - 32px)); overflow: hidden">
+    <label style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid rgba(0,0,0,.06); color: #6b6b73">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      <input type="text" value="{{q}}" onChange="{{onQ}}" onKeyDown="{{onKey}}" aria-label="Szukaj" placeholder="Szukaj stron, bloków, treningów i akcji…" style="flex: 1; border: 0; outline: none; font: inherit; font-size: 17px; color: #18181b; background: none">
+      <span class="kbd">esc</span>
+    </label>
+    <div class="ck-sc" role="group" aria-label="Zakres wyszukiwania"><sc-for list="{{scopes}}" as="s" hint-placeholder-count="5"><button type="button" aria-pressed="{{s.p}}" onClick="{{s.pick}}">{{s.t}}<span class="c">{{s.n}}</span></button></sc-for></div>
+    <div role="listbox" aria-label="Wyniki" style="padding: 4px 8px 8px; max-height: 440px; overflow: auto; box-sizing: border-box">
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <div class="ck-g"><span>{{g.name}}</span><span class="nw-num">{{g.n}}</span></div>
+        <sc-for list="{{g.items}}" as="it" hint-placeholder-count="2">
+          <a href="{{it.href}}" class="{{it.cls}}" role="option" aria-selected="{{it.sel}}" onMouseEnter="{{it.enter}}" onClick="{{it.click}}">
+            <span class="ck-ic" style="{{it.icS}}">{{it.ic}}</span>
+            <span class="ck-t">{{it.a}}<b style="font-weight: 600">{{it.b}}</b>{{it.c}}</span>
+            <span class="hint num ck-m">{{it.meta}}</span>
+            <sc-if value="{{it.hasKey}}" hint-placeholder-val="{{false}}"><span class="kbd">{{it.key}}</span></sc-if>
+            <sc-if value="{{it.first}}" hint-placeholder-val="{{false}}"><span class="kbd">↵</span></sc-if>
+          </a>
+        </sc-for>
+      </sc-for>
+      <sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div class="empty"><span class="empty-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></span><span style="font-weight: 500">Brak wyników</span></div></sc-if>
+    </div>
+    <div style="display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-top: 1px solid rgba(0,0,0,.06); background: #fafafa; font-size: 12px; color: #6b6b73; white-space: nowrap">
+      <span style="display: flex; align-items: center; gap: 4px"><span class="kbd">↑</span><span class="kbd">↓</span> wybierz</span><span style="display: flex; align-items: center; gap: 4px"><span class="kbd">↵</span> otwórz</span><span style="margin-left: auto; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>hasła nie są przeszukiwane</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { q: 'spo', sel: 0 }; }
+  renderVals() {
+    const raw = this.state.q;
+    const q = raw.trim().toLowerCase();
+    const I = (c, bg) => 'background:' + bg + ';color:' + c;
+    const RUN = I('#92400e', '#fef6e0'), GYM = I('#3f3f46', '#f4f4f5'), HAB = I('#2f5239', '#f1f6f2'), MOD = I('#15803d', '#ecfdf3'), PAGE = I('#1d4ed8', '#eff6ff'), CAL = I('#713f12', '#fef3c7'), ADD = I('#fde68a', '#18181b');
+    const gym = (t) => () => { try { sessionStorage.setItem('rh-gym', t); } catch (e) {} };
+    // [grupa, nazwa, opis, cel, litera ikony, styl ikony, skrót, akcja]
+    const DATA = [
+      ['Moduły', 'Subskrypcje', '13 wierszy', 'NWMain.dc.html', '$', MOD],
+      ['Strony', 'Książki', '11 wierszy', 'NWBooks.dc.html', 'K', PAGE],
+      ['Strony', 'Projekty', '8 wierszy', 'NWProjects.dc.html', 'P', PAGE],
+      ['Strony', 'Strony WWW', '5 wierszy', 'NWWebsites.dc.html', 'W', PAGE],
+      ['Wiersze stron', 'Spotify', 'Subskrypcje · 23,99 zł / mies.', 'NWMain.dc.html', '$', MOD],
+      ['Wiersze stron', 'Netflix', 'Subskrypcje · 43,00 zł / mies.', 'NWMain.dc.html', '$', MOD],
+      ['Wiersze stron', 'Atomic Habits', 'Książki · czytam', 'NWBooks.dc.html', 'K', PAGE],
+      ['Kalendarz', 'rhytm — kod', 'dziś 10:00–12:30', 'NWCalendar.dc.html', '▦', CAL],
+      ['Kalendarz', 'Wykład — bazy danych', 'dziś 13:00–14:30', 'NWCalendar.dc.html', '▦', CAL],
+      ['Sport', 'Bieg 10 km', 'dziś 16:00 · zaplanowany', 'NWSport.dc.html', 'B', RUN],
+      ['Sport', 'Szablon Push', 'siłownia · 4 ćwiczenia', 'NWGymLog.dc.html', 'S', GYM, '', gym('Push')],
+      ['Sport', 'Szablon Pull', 'siłownia · 4 ćwiczenia', 'NWGymLog.dc.html', 'S', GYM, '', gym('Pull')],
+      ['Sport', 'Wyciskanie na ławce', 'ćwiczenie · historia i rekordy', 'NWExerciseDetail.dc.html', 'S', GYM],
+      ['Sport', 'Tenis', 'inny sport · pt 13.11', 'NWSport.dc.html', 'T', I('#713f12', '#fef3c7')],
+      ['Sport', 'Pole dance', 'inny sport · czw 05.11', 'NWSport.dc.html', 'P', I('#9d174d', '#fdf2f8')],
+      ['Nawyki i sen', 'Woda 2 l', 'nawyk · seria 12 dni', 'NWHabitDetail.dc.html', 'N', HAB],
+      ['Nawyki i sen', 'Czytanie 20 min', 'nawyk · seria 6 dni', 'NWHabitDetail.dc.html', 'N', HAB],
+      ['Przejdź do', 'Dziś', '', 'NWToday.dc.html', '→', ''],
+      ['Przejdź do', 'Kalendarz', '', 'NWCalendar.dc.html', '→', ''],
+      ['Przejdź do', 'Sport', '', 'NWSport.dc.html', '→', ''],
+      ['Przejdź do', 'Nawyki i sen', '', 'NWHabits.dc.html', '→', ''],
+      ['Przejdź do', 'Hasła', 'sejf', 'NWPasswords.dc.html', '→', ''],
+      ['Przejdź do', 'Archiwum nawyków', '3 nawyki', 'NWHabitsArchive.dc.html', '→', ''],
+      ['Przejdź do', 'Kosz', 'usunięte strony · 30 dni', 'NWTrash.dc.html', '→', ''],
+      ['Przejdź do', 'Ustawienia', '', 'NWSettings.dc.html', '→', ''],
+      ['Przejdź do', 'Pomoc i skróty', '', 'NWHelp.dc.html', '→', '']
+    ];
+    const ACT = [
+      ['Akcje', 'Nowy blok', '', 'NWBlockDialog.dc.html', '+', '', 'B'],
+      ['Akcje', 'Rozpocznij trening', 'siłownia', 'NWGymLog.dc.html', '+', '', '', gym('Pusty')],
+      ['Akcje', 'Zapisz bieg', '', 'NWRunDialog.dc.html', '+', ''],
+      ['Akcje', 'Dodaj inny sport', 'tenis, rower…', 'NWActivityDialog.dc.html', '+', ''],
+      ['Akcje', 'Zapisz sen', '', 'NWSleepDialog.dc.html', '+', ''],
+      ['Akcje', 'Nowy nawyk', '', 'NWHabitDialog.dc.html', '+', '']
+    ];
+    const RECENT = ['Spotify', 'Szablon Push', 'Woda 2 l', 'rhytm — kod'];
+    const match = (r) => (r[1] + ' ' + r[2]).toLowerCase().indexOf(q) >= 0;
+    let rows;
+    if (!q) {
+      rows = DATA.filter((r) => RECENT.indexOf(r[1]) >= 0).map((r) => ['Ostatnio'].concat(r.slice(1)))
+        .concat([['Akcje', 'Szybko dodaj…', 'bieg, blok, sen…', 'NWQuickAdd.dc.html', '+', ADD, 'Ctrl ⇧ K']], ACT.slice(0, 4));
+    } else {
+      const qa = ['Akcje', 'Szybko dodaj „' + raw.trim() + '”', '', 'NWQuickAdd.dc.html', '+', ADD, 'Ctrl ⇧ K', () => { try { sessionStorage.setItem('rh-qa', raw.trim()); } catch (e) {} }];
+      rows = DATA.filter(match).concat(ACT.filter(match), [qa]);
+    }
+    const SC = { all: () => true, pages: (r) => ['Moduły', 'Strony', 'Wiersze stron'].indexOf(r[0]) >= 0, sport: (r) => r[0] === 'Sport', hab: (r) => r[0] === 'Nawyki i sen', act: (r) => r[0] === 'Akcje' };
+    const scope = this.state.scope || 'all';
+    const base = rows;
+    rows = !q && scope !== 'all' ? DATA.concat(ACT).filter(SC[scope]) : rows.filter(SC[scope]);
+    const n = rows.length;
+    const sel = Math.min(this.state.sel, Math.max(n - 1, 0));
+    const groups = [];
+    rows.forEach((r, i) => {
+      let g = groups.find((x) => x.name === r[0]);
+      if (!g) { g = { name: r[0], items: [] }; groups.push(g); }
+      const idx = q ? r[1].toLowerCase().indexOf(q) : -1;
+      const has = idx >= 0;
+      const on = i === sel;
+      g.items.push({
+        a: has ? r[1].slice(0, idx) : r[1], b: has ? r[1].slice(idx, idx + q.length) : '', c: has ? r[1].slice(idx + q.length) : '',
+        meta: r[2], href: r[3], ic: r[4], icS: r[5] || '', key: r[6] || '', hasKey: !!r[6],
+        click: r[7] || (() => {}),
+        sel: on ? 'true' : 'false', first: on, cls: 'mi ck-it' + (on ? ' on' : ''), enter: () => this.setState({ sel: i })
+      });
+    });
+    groups.forEach((g) => { g.n = String(g.items.length); });
+    return {
+      scopes: [['all', 'Wszystko'], ['pages', 'Strony'], ['sport', 'Sport'], ['hab', 'Nawyki'], ['act', 'Akcje']].map((x) => ({ t: x[1], n: String(base.filter(SC[x[0]]).length), p: x[0] === scope ? 'true' : 'false', pick: () => this.setState({ scope: x[0], sel: 0 }) })),
+      q: raw, groups, empty: n === 0,
+      onQ: (e) => this.setState({ q: e.target.value, sel: 0 }),
+      onKey: (e) => {
+        if (e.key === 'ArrowDown') { e.preventDefault(); this.setState({ sel: (sel + 1) % n }); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); this.setState({ sel: (sel - 1 + n) % n }); }
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Kursy (Northwind)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.utabs{display:flex;flex-wrap:wrap;gap:20px;border-bottom:1px solid rgba(0,0,0,.08)}
+.utabs button{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 2px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;color:#52525b;cursor:pointer}
+.utabs button .cnt{font-size:12px;color:#6b6b73;font-variant-numeric:tabular-nums}
+.utabs button[aria-selected="true"]{color:#18181b}
+.utabs button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:#18181b}
+.srch{display:flex;align-items:center;gap:8px;width:240px;height:32px;padding:0 10px;box-sizing:border-box;border:1px solid rgba(0,0,0,.42);border-radius:8px;color:#6b6b73}
+.srch input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:#18181b}
+.srch:focus-within{box-shadow:0 0 0 2px #fff,0 0 0 4px #6b6b73}
+.tg{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:13px;color:#27272a;cursor:pointer;white-space:nowrap}
+.tg:hover{background:#fafafa}
+.tg[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.bar{display:block;height:6px;border-radius:999px;background:#f4f4f5;overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:999px}
+.cr{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.crs{display:grid;grid-template-columns:44px minmax(0,1fr) 200px auto;gap:16px;align-items:center;padding:16px 20px;border-top:1px solid rgba(0,0,0,.06)}
+.crs:first-child{border-top:0}
+.crs .lgo{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:14px;color:#fff}
+.crs .nm{display:flex;flex-direction:column;gap:3px;min-width:0}
+.crs .nm b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crs .nm small{font-size:13px;color:#6b6b73}
+.crs .pr{display:flex;flex-direction:column;gap:6px;font-size:12px;color:#52525b}
+.wk{display:flex;align-items:flex-end;gap:8px;height:110px;padding:0 20px}
+.wk div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.wk i{width:100%;border-radius:4px 4px 2px 2px;display:block}
+.wk small{font-size:11px;color:#6b6b73}
+.cert{display:flex;align-items:center;gap:12px;padding:10px 20px;border-top:1px solid rgba(0,0,0,.06);font-size:14px}
+.cert .ic{width:32px;height:32px;border-radius:8px;background:#fef3c7;color:#713f12;display:grid;place-items:center;flex:none}
+.dl{display:flex;justify-content:space-between;gap:12px;padding:10px 20px;border-top:1px solid rgba(0,0,0,.06);font-size:14px}
+.nw{position:relative}
+.ovl{position:absolute;inset:0;z-index:40;isolation:isolate}
+.ovl .backdrop{position:absolute;inset:0}
+.dx{position:absolute;z-index:2;left:calc(50% + 120px);top:64px;transform:translateX(-50%);width:min(620px,calc(100% - 32px))}
+.dx .dlg-b{gap:16px}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.r3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:13px;font-weight:400;color:#27272a;cursor:pointer;white-space:nowrap}
+.opt[aria-checked="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.sws{display:flex;gap:8px;align-items:center;height:32px}
+.swc{width:24px;height:24px;border-radius:7px;border:0;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.swc[aria-checked="true"]{box-shadow:0 0 0 2px #fff,0 0 0 4px #18181b}
+.pvw{border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden}
+.pvw-h{padding:8px 12px;background:#fafafa;border-bottom:1px solid rgba(0,0,0,.06);font-size:12px;font-weight:500;color:#6b6b73}
+.pvw-b{padding:12px;display:flex;align-items:center;gap:12px;font-size:14px}
+.ferr{font-size:12px;color:#b91c1c;font-weight:400}
+.amt-big{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border:1px solid rgba(0,0,0,.12);border-radius:12px;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.amt-big input{flex:1;min-width:0;border:0;outline:0;font:inherit;background:transparent;color:#18181b}
+.amt-big:focus-within{border-color:#a3a3a3;box-shadow:0 0 0 3px rgba(163,163,163,.24)}
+.ingr{display:grid;grid-template-columns:minmax(0,1fr) 80px 80px auto;gap:6px}
+.inglist{display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.08);border-radius:10px;overflow:hidden}
+.inglist div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;font-size:14px;border-top:1px solid rgba(0,0,0,.05)}
+.inglist div:first-child{border-top:0}
+</style>
+</helmet>
+<div class="nw">
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="courses" bell="{{false}}" min-height="1200" hint-size="100%,1200px"></dc-import></div>
+  <main id="tresc" tabindex="-1" class="nw-main">
+    <header class="nw-top">
+      <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><span>Moduły</span><span aria-hidden="true">/</span><b>Kursy</b></nav>
+      <div class="nw-actions"><button type="button" class="btnp" onClick="{{dl.show}}" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Dodaj kurs</button></div>
+    </header>
+    <div class="nw-page" style="gap: 20px">
+      <div class="nw-head">
+        <div><h1>Kursy</h1><p>Kursy online, postęp i certyfikaty. Czas nauki liczy się z bloków w kalendarzu.</p></div>
+      </div>
+      <section class="nw-card" aria-label="Podsumowanie"><div class="nw-kpis"><sc-for list="{{kpis}}" as="k" hint-placeholder-count="4"><div class="nw-kpi"><span class="nw-kpi-l">{{k.l}}</span><span class="nw-kpi-v"><b>{{k.v}}</b><small>{{k.u}}</small><span class="{{k.pc}}">{{k.d}}</span></span></div></sc-for></div></section>
+      <div class="cr">
+        <div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+          <div class="utabs" role="tablist" aria-label="Status kursów"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{t.p}}" onClick="{{t.pick}}">{{t.t}}<span class="cnt">{{t.n}}</span></button></sc-for></div>
+          <section class="nw-card" aria-label="Lista kursów">
+            <sc-for list="{{items}}" as="c" hint-placeholder-count="5">
+              <div class="crs">
+                <span class="lgo" style="{{c.lgS}}" aria-hidden="true">{{c.ini}}</span>
+                <span class="nm"><b>{{c.t}}</b><small>{{c.src}}</small><small style="color: #3f3f46">{{c.next}}</small></span>
+                <span class="pr"><span class="bar" aria-hidden="true"><i style="{{c.barS}}"></i></span><span class="nw-num">{{c.prog}}</span></span>
+                <span><sc-if value="{{c.active}}" hint-placeholder-val="{{true}}"><button type="button" class="btn sm" onClick="{{c.done}}" aria-label="{{c.doneL}}">Ukończ lekcję</button></sc-if><sc-if value="{{c.plan}}" hint-placeholder-val="{{false}}"><button type="button" class="btn sm" onClick="{{c.start}}">Zacznij</button></sc-if><sc-if value="{{c.fin}}" hint-placeholder-val="{{false}}"><span class="pill up">ukończony</span></sc-if></span>
+              </div>
+            </sc-for>
+          </section>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 16px">
+          <section class="nw-card" aria-labelledby="goal-t">
+            <div class="nw-card-h"><h2 id="goal-t" class="nw-sec">Cel tygodnia</h2><span class="nw-num" style="font-weight: 600">{{wkTxt}}</span></div>
+            <div style="padding: 8px 20px 14px"><span class="bar" aria-hidden="true"><i style="{{wkBar}}"></i></span></div>
+            <div class="wk" role="img" aria-label="{{wkAria}}"><sc-for list="{{wk}}" as="d" hint-placeholder-count="7"><div><i style="{{d.s}}"></i><small>{{d.l}}</small></div></sc-for></div>
+            <p class="hint" style="margin: 0; padding: 12px 20px 16px; font-size: 13px">Liczy się czas w blokach z kategorią Kursy.</p>
+          </section>
+          <section class="nw-card" aria-labelledby="dl-t">
+            <div class="nw-card-h" style="padding-bottom: 8px"><h2 id="dl-t" class="nw-sec">Terminy</h2></div>
+            <sc-for list="{{dls}}" as="d" hint-placeholder-count="3"><div class="dl"><span>{{d.t}}</span><span class="{{d.pc}}">{{d.d}}</span></div></sc-for>
+          </section>
+          <section class="nw-card" aria-labelledby="ce-t" style="padding-bottom: 6px">
+            <div class="nw-card-h" style="padding-bottom: 8px"><h2 id="ce-t" class="nw-sec">Certyfikaty <span class="nw-count">{{certN}}</span></h2></div>
+            <sc-for list="{{certs}}" as="c" hint-placeholder-count="2"><div class="cert"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="6"></circle><path d="M15.5 13 17 22l-5-3-5 3 1.5-9"></path></svg></span><span style="display: flex; flex-direction: column; min-width: 0"><b style="font-weight: 500">{{c.t}}</b><small class="hint">{{c.d}}</small></span></div></sc-for>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+  <sc-if value="{{dl.open}}" hint-placeholder-val="{{false}}"><div class="ovl" onKeyDown="{{dl.key}}">
+    <div class="backdrop" onClick="{{dl.close}}"></div>
+    <div role="dialog" aria-modal="true" aria-labelledby="dx-t" class="dlg dx">
+      <div class="dlg-h"><div style="display: flex; gap: 12px; align-items: center"><span class="nw-ic" style="{{dl.icS}}" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5zM6 12v5c3 3 9 3 12 0v-5"></path></svg></span><div><h2 id="dx-t" class="dlg-t">Dodaj kurs</h2><p class="dlg-d">Postęp liczymy w lekcjach, czas nauki z bloków w kalendarzu.</p></div></div><button type="button" class="btng ic sm" aria-label="Zamknij" onClick="{{dl.close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+      <div class="dlg-b">
+        <label class="fld">Nazwa kursu<input class="inp" type="text" placeholder="np. Pre Security" value="{{dl.t}}" onChange="{{dl.onT}}" aria-invalid="{{dl.nameInv}}"><sc-if value="{{dl.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{dl.nameErrTxt}}</span></sc-if></label>
+        <div class="fld"><span>Platforma</span><div class="opts" role="radiogroup" aria-label="Platforma"><sc-for list="{{dl.plats}}" as="g" hint-placeholder-count="4"><button type="button" class="opt" role="radio" aria-checked="{{g.p}}" onClick="{{g.pick}}">{{g.t}}</button></sc-for></div></div>
+        <div class="r2"><label class="fld">Liczba lekcji<input class="inp nw-num" type="text" inputMode="numeric" value="{{dl.tot}}" onChange="{{dl.onTot}}"></label><label class="fld"><span style="display: flex; gap: 6px; align-items: baseline">Ukończ do<span class="hint">opcjonalnie</span></span><input class="inp nw-num" type="text" placeholder="np. 31.01.2027" value="{{dl.due}}" onChange="{{dl.onDue}}"></label></div>
+        <div class="fld"><span>Status</span><div class="seg" role="radiogroup" aria-label="Status" style="align-self: flex-start"><sc-for list="{{dl.stats}}" as="s" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{s.p}}" aria-pressed="{{s.p}}" onClick="{{s.pick}}">{{s.t}}</button></sc-for></div></div>
+        <label style="display: flex; align-items: center; gap: 10px; font-size: 14px"><button type="button" class="sw" role="switch" aria-checked="{{dl.blkA}}" aria-label="Zaplanuj bloki nauki" onClick="{{dl.toggleBlk}}"></button><span style="display: flex; flex-direction: column; gap: 2px"><span>Zaplanuj bloki nauki w kalendarzu</span><span class="hint">2 × 45 min w tygodniu, przesuniesz je w Kalendarzu</span></span></label>
+        <div class="pvw"><div class="pvw-h">Podgląd</div><div class="pvw-b"><span style="{{dl.pvLg}}">{{dl.pvIni}}</span><div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1"><b style="font-weight: 600">{{dl.pvT}}</b><span class="hint" style="font-size: 13px">{{dl.pvSrc}}</span><span class="bar" aria-hidden="true" style="max-width: 220px"><i style="width: 0"></i></span></div><span class="{{dl.pvPc}}">{{dl.pvStat}}</span></div></div>
+      </div>
+      <div class="dlg-f"><sc-if value="{{dl.err}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert" style="margin-right: auto">{{dl.errTxt}}</span></sc-if><button type="button" class="btn" onClick="{{dl.close}}">Anuluj</button><button type="button" class="btnp" onClick="{{dl.save}}">Dodaj kurs</button></div>
+    </div>
+  </div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const C = [
+      { id: 'jpt', t: 'Jr Penetration Tester', src: 'TryHackMe · ścieżka', ini: 'TH', col: '#b91c1c', done: 14, tot: 32, st: 'active', nx: 'Następna: Burp Suite — podstawy' },
+      { id: 'py', t: 'Python od podstaw', src: 'Udemy · 22 h wideo', ini: 'PY', col: '#1d4ed8', done: 41, tot: 64, st: 'active', nx: 'Następna: Słowniki i zbiory' },
+      { id: 'net', t: 'Sieci komputerowe — CCNA 1', src: 'Cisco NetAcad', ini: 'CC', col: '#0e7490', done: 6, tot: 17, st: 'active', nx: 'Następna: Adresacja IPv4' },
+      { id: 'fr', t: 'Framer dla projektantów', src: 'Framer Academy', ini: 'FR', col: '#18181b', done: 0, tot: 12, st: 'plan', nx: 'Zaplanowany na grudzień' },
+      { id: 'mat', t: 'Matematyka dyskretna', src: 'YouTube · playlista', ini: 'MD', col: '#6366f1', done: 0, tot: 20, st: 'plan', nx: 'Przed kolokwium' },
+      { id: 'lin', t: 'Linux Fundamentals', src: 'TryHackMe · moduł', ini: 'TH', col: '#b91c1c', done: 9, tot: 9, st: 'fin', nx: 'Ukończony 3.11.2026' },
+      { id: 'git', t: 'Git i GitHub', src: 'Udemy · 6 h wideo', ini: 'GT', col: '#ea580c', done: 18, tot: 18, st: 'fin', nx: 'Ukończony 14.10.2026' }
+    ];
+    C.push(...(st.added || []));
+    const D = st.d || {}; const S = st.s || {};
+    const full = C.map((c) => { const done = D[c.id] !== undefined ? D[c.id] : c.done; const s = S[c.id] || (done >= c.tot ? 'fin' : c.st); return Object.assign({}, c, { done, s }); });
+    const tab = st.tab || 'active';
+    const vis = full.filter((c) => c.s === tab);
+    const H = [1.5, 0.5, 1.5, 0, 0, 0, 0];
+    const extra = Object.keys(D).reduce((a, k) => a + Math.max(0, D[k] - (C.find((c) => c.id === k) || {}).done), 0) * 0.5;
+    const hrs = H.reduce((a, b) => a + b, 0) + extra;
+    const goal = 5;
+    const fmt = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
+    const dl = (() => {
+      const F = st.dl || null;
+      const up = (p) => this.setState({ dl: Object.assign({}, this.state.dl, p) });
+      const on = (k) => (e) => up({ [k]: e.target.value });
+      const close = () => this.setState({ dl: null });
+      const f = F || {};
+      const PL = { 'Udemy': ['UD', '#a435f0'], 'TryHackMe': ['TH', '#b91c1c'], 'Coursera': ['CO', '#1d4ed8'], 'Cisco NetAcad': ['CC', '#0e7490'], 'YouTube': ['YT', '#dc2626'], 'Inna': ['KU', '#52525b'] };
+      const t = (f.t || '').trim();
+      const tot = Math.max(1, parseInt(f.tot, 10) || 0);
+      const pl = PL[f.plat || 'Udemy'];
+      const ini = f.plat === 'Inna' ? (t || 'KU').slice(0, 2).toUpperCase() : pl[0];
+      return {
+        open: !!F, show: () => this.setState({ dl: { t: '', plat: 'Udemy', tot: '20', due: '', st: 'plan', blk: true } }), close,
+        key: (e) => { if (e.key === 'Escape') close(); }, icS: 'background:#f1f6f2;color:#2f5239',
+        t: f.t || '', onT: on('t'), nameErr: !!f.tried && !t, nameInv: f.tried && !t ? 'true' : 'false', nameErrTxt: 'Wpisz nazwę kursu.',
+        plats: Object.keys(PL).map((g) => ({ t: g, p: (f.plat || 'Udemy') === g ? 'true' : 'false', pick: () => up({ plat: g }) })),
+        tot: f.tot || '', onTot: on('tot'), due: f.due || '', onDue: on('due'),
+        stats: [['plan', 'Planowany'], ['active', 'Zaczynam teraz']].map((x) => ({ t: x[1], p: f.st === x[0] ? 'true' : 'false', pick: () => up({ st: x[0] }) })),
+        blkA: f.blk ? 'true' : 'false', toggleBlk: () => up({ blk: !f.blk }),
+        pvLg: 'width:44px;height:44px;border-radius:10px;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:14px;background:' + pl[1], pvIni: ini,
+        pvT: t || 'Nazwa kursu', pvSrc: (f.plat || 'Udemy') + ' · ' + tot + ' lekcji' + ((f.due || '').trim() ? ' · do ' + f.due.trim() : ''),
+        pvStat: f.st === 'active' ? 'w trakcie' : 'planowany', pvPc: f.st === 'active' ? 'pill up' : 'pill eq',
+        err: false, errTxt: '',
+        save: () => {
+          if (!t) { up({ tried: true }); return; }
+          const id = 'u' + Date.now();
+          this.setState({ added: (st.added || []).concat([{ id, t, src: (f.plat || 'Udemy') + ' · ' + tot + ' lekcji', ini, col: pl[1], done: 0, tot, st: f.st, nx: f.st === 'active' ? 'Następna: lekcja 1' : ((f.due || '').trim() ? 'Plan: ukończyć do ' + f.due.trim() : 'Zaplanowany') }]), dl: null, tab: f.st });
+        }
+      };
+    })();
+    return { dl,
+      kpis: [['W trakcie', String(full.filter((c) => c.s === 'active').length), 'kursy', '', 'pill eq'], ['Ukończone lekcje', String(full.reduce((a, c) => a + c.done, 0)), 'łącznie', '+' + (8 + Math.round(extra * 2)) + ' w tym tyg.', 'pill up'], ['Nauka w tym tygodniu', fmt(hrs), 'h / ' + goal + ' h', Math.round(hrs / goal * 100) + '%', hrs >= goal ? 'pill up' : 'pill eq'], ['Certyfikaty', String(full.filter((c) => c.s === 'fin').length), 'zdobyte', '', 'pill eq']].map((x) => ({ l: x[0], v: x[1], u: x[2], d: x[3], pc: x[3] ? x[4] : 'hint' })),
+      tabs: [['active', 'W trakcie'], ['plan', 'Planowane'], ['fin', 'Ukończone']].map((x) => ({ t: x[1], n: String(full.filter((c) => c.s === x[0]).length), p: tab === x[0] ? 'true' : 'false', pick: () => this.setState({ tab: x[0] }) })),
+      items: vis.map((c) => ({
+        t: c.t, src: c.src, ini: c.ini, lgS: 'background:' + c.col, next: c.s === 'fin' ? c.nx : c.done >= c.tot ? 'Wszystkie lekcje ukończone' : c.nx,
+        barS: 'width:' + Math.round(c.done / c.tot * 100) + '%;background:' + (c.s === 'fin' ? '#3f7350' : '#6b9a78'), prog: 'Lekcja ' + c.done + ' z ' + c.tot + ' · ' + Math.round(c.done / c.tot * 100) + '%',
+        active: c.s === 'active', plan: c.s === 'plan', fin: c.s === 'fin', doneL: 'Ukończ lekcję: ' + c.t,
+        done: () => this.setState({ d: Object.assign({}, D, { [c.id]: Math.min(c.tot, c.done + 1) }) }),
+        start: () => this.setState({ s: Object.assign({}, S, { [c.id]: 'active' }) })
+      })),
+      wkTxt: fmt(hrs) + ' / ' + goal + ' h', wkBar: 'width:' + Math.min(100, Math.round(hrs / goal * 100)) + '%;background:' + (hrs >= goal ? '#3f7350' : '#eab308'),
+      wkAria: 'Godziny nauki w tym tygodniu: ' + fmt(hrs) + ' z ' + goal,
+      wk: ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'].map((l, i) => { const v = H[i] + (i === 3 ? extra : 0); return { l, s: 'height:' + Math.max(3, v / 2.5 * 100) + '%;background:' + (i > 3 ? '#e4e4e7' : i === 3 ? '#facc15' : '#6b9a78') }; }),
+      dls: [['Kolokwium z matematyki', 'za 6 dni', 'pill dn'], ['CCNA 1 — test modułu 3', 'za 12 dni', 'pill eq'], ['TryHackMe — seria dni', '23 dni', 'pill up']].map((x) => ({ t: x[0], d: x[1], pc: x[2] })),
+      certs: full.filter((c) => c.s === 'fin').map((c) => ({ t: c.t, d: c.src.split(' · ')[0] + ' · ' + c.nx.replace('Ukończony ', '') })), certN: String(full.filter((c) => c.s === 'fin').length)
+    };
+  }
+}
+</script>
+</body>
+</html>
