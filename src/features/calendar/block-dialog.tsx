@@ -435,7 +435,7 @@ export function BlockDialog({
                     className={cn(
                       "size-9 cursor-pointer rounded-md border bg-clip-padding text-[13px] font-medium outline-none focus-visible:shadow-focus disabled:cursor-default max-[799px]:size-11",
                       wybrany
-                        ? "border-primary bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_1px_2px_rgba(38,38,38,.24)]"
+                        ? "border-primary bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_1px_2px_rgba(24,24,27,.24)]"
                         : "border-input bg-white text-soft-foreground shadow-xs",
                     )}
                   >

@@ -53,6 +53,11 @@ describe("Segment", () => {
     );
   });
 
+  it("szary tor z promieniem 9 px", () => {
+    render(<Wrapper />);
+    expect(screen.getByRole("radiogroup")).toHaveClass("bg-subtle", "rounded-[9px]");
+  });
+
   it("strzałki zmieniają wybór", async () => {
     const onChange = vi.fn();
     render(<Wrapper onChange={onChange} />);

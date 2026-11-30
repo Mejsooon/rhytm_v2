@@ -126,7 +126,7 @@ export function MCalendarMonth({
                 aria-label={`${d} ${MIESIACE_DOP[m - 1]}`}
                 aria-pressed={aktywny}
                 onClick={() => setWybrany(dzien)}
-                className={`flex h-[46px] cursor-pointer flex-col items-center justify-center gap-[3px] rounded-[10px] border-0 ${
+                className={`flex h-[46px] cursor-pointer flex-col items-center justify-center gap-[3px] rounded-md border-0 ${
                   aktywny
                     ? "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.16)]"
                     : "bg-transparent text-foreground"
@@ -180,7 +180,7 @@ export function MCalendarMonth({
             key={r.key}
             type="button"
             onClick={() => onRenewalClick?.(r.key)}
-            className="box-border flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-[10px] border border-dashed border-black/[.24] bg-white px-3 text-left text-foreground"
+            className="box-border flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-md border border-dashed border-black/[.24] bg-white px-3 text-left text-foreground"
           >
             <span className="w-[42px] flex-none text-xs text-muted-foreground">cały dzień</span>
             <span className="min-w-0 flex-1 truncate text-sm font-medium">{`↻ ${r.title}${r.amount !== null ? ` · ${formatMoney(r.amount)} zł` : ""}`}</span>
@@ -195,7 +195,7 @@ export function MCalendarMonth({
                 key={i.key}
                 href={sportItemHref(i)}
                 data-planned={i.planned || undefined}
-                className={`box-border flex min-h-12 w-full items-center gap-2.5 rounded-[10px] px-3 text-left text-foreground no-underline outline-none focus-visible:shadow-focus ${i.planned ? "bg-background" : ""}`}
+                className={`box-border flex min-h-12 w-full items-center gap-2.5 rounded-md px-3 text-left text-foreground no-underline outline-none focus-visible:shadow-focus ${i.planned ? "bg-background" : ""}`}
                 style={{
                   background: i.planned ? undefined : `${SPORT_COLOR}12`,
                   border: i.planned
@@ -224,7 +224,7 @@ export function MCalendarMonth({
               key={o.key}
               type="button"
               onClick={() => onBlockClick(o.key)}
-              className="box-border flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-3 text-left text-foreground"
+              className="box-border flex min-h-12 w-full cursor-pointer items-center gap-2.5 rounded-md px-3 text-left text-foreground"
               style={{
                 background: `${kolor}12`,
                 border: `1px solid ${kolor}4d`,

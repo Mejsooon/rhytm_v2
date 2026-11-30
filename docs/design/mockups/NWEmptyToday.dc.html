@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Dziś, nowe konto</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.fs{display:grid;grid-template-columns:320px minmax(0,1fr)}
+.fs-l{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 20px 20px;border-right:1px solid rgba(0,0,0,.07)}
+.fs-l .ttl{align-self:stretch;display:flex;flex-direction:column;gap:2px}
+.ring{position:relative;width:176px;height:176px;margin:6px 0 2px}
+.ring .v{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.ring .rv{font-size:40px;line-height:40px;font-weight:600;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#18181b}
+.ring .rt{font-style:normal;font-size:20px;line-height:20px;font-weight:600;color:#a1a1aa;margin-left:3px}
+.fs-list{list-style:none;margin:0;padding:0}
+.fs-row{display:flex;align-items:center;gap:14px;padding:14px 20px;border-top:1px solid rgba(0,0,0,.06)}
+.fs-row:first-child{border-top:0}
+.fs-ck{width:18px;height:18px;flex:none;border-radius:5px;display:grid;place-items:center;padding:0;cursor:pointer;box-sizing:border-box}
+.fs-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.fs-sub{font-size:13px;color:#6b6b73}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:32px 20px}
+.empty-ic{width:40px;height:40px;border-radius:10px;background:#f1f6f2;color:#3f7350;display:grid;place-items:center;margin-bottom:6px}
+.empty-t{font-weight:600;color:#18181b}
+.empty-d{font-size:14px;color:#6b6b73;max-width:420px;line-height:1.5}
+.mini{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px 20px 20px}
+.cards3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.hid{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-radius:12px;background:#fafafa;border:1px solid rgba(0,0,0,.07);font-size:14px;color:#52525b}
+@media (max-width:1100px){.fs{grid-template-columns:1fr}.fs-l{border-right:0;border-bottom:1px solid rgba(0,0,0,.07)}.cards3{grid-template-columns:1fr}}
+</style>
+</helmet>
+<div class="nw">
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="dzis" bell="{{false}}" min-height="1300" hint-size="100%,1300px"></dc-import></div>
+  <main id="tresc" tabindex="-1" class="nw-main">
+    <header class="nw-top">
+      <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><b>Dziś</b></nav>
+      <div class="nw-actions">
+        <span class="hint" style="display: inline-flex; align-items: center; gap: 6px; margin-right: 4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2"></path></svg>16:20 · Warszawa</span>
+        <a href="NWCalendar.dc.html" class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 10h18M8 3v4M16 3v4"></path></svg>16 – 22 lis</a>
+        <a href="NWBlockDialog.dc.html" class="btnp"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Dodaj blok</a>
+      </div>
+    </header>
+
+    <div class="nw-page">
+      <div class="nw-head">
+        <div><h1>Cześć, Mejson</h1><p>Wtorek, 17 listopada · kilka kroków i „Dziś” zacznie pokazywać Twój tydzień</p></div>
+      </div>
+
+      <sc-if value="{{showList}}" hint-placeholder-val="{{true}}">
+      <section class="nw-card fs" aria-labelledby="fs-t">
+        <div class="fs-l">
+          <div class="ttl">
+            <span style="display: flex; align-items: center; gap: 8px"><h2 id="fs-t" style="margin: 0; font-size: 15px; font-weight: 600">Pierwsze kroki</h2><span class="pill lime">nowe konto</span></span>
+            <span class="hint">Zajmie to około 5 minut</span>
+          </div>
+          <div class="ring">
+            <svg width="176" height="176" viewBox="0 0 176 176" role="progressbar" aria-label="Postęp pierwszych kroków" aria-valuemin="0" aria-valuemax="5" aria-valuenow="{{doneCount}}">
+              <circle cx="88" cy="88" r="74" fill="none" stroke="#f4f4f5" stroke-width="12"></circle>
+              <circle cx="88" cy="88" r="74" fill="none" stroke="#3f7350" stroke-width="12" stroke-linecap="round" pathLength="100" stroke-dasharray="{{dash}}" transform="rotate(-90 88 88)"></circle>
+            </svg>
+            <div class="v" aria-hidden="true"><b class="rv">{{doneCount}}</b><i class="rt">/ 5</i></div>
+          </div>
+          <p class="muted" style="margin: 0; text-align: center; font-size: 13px; line-height: 1.45">{{note}}</p>
+          <button type="button" class="btng sm" onClick="{{hide}}">Ukryj listę</button>
+        </div>
+        <ul class="fs-list">
+          <sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
+            <li class="fs-row">
+              <button type="button" class="fs-ck" style="{{s.boxS}}" aria-pressed="{{s.pressed}}" aria-label="{{s.aria}}" onClick="{{s.toggle}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></button>
+              <span class="nw-ic" style="{{s.icS}}" aria-hidden="true">{{s.ini}}</span>
+              <span class="fs-txt"><b style="{{s.titleS}}">{{s.title}}</b><span class="fs-sub">{{s.sub}}</span></span>
+              <sc-if value="{{s.todo}}" hint-placeholder-val="{{true}}"><a href="{{s.href}}" class="btn sm">{{s.cta}}</a></sc-if>
+              <sc-if value="{{s.done}}" hint-placeholder-val="{{false}}"><span class="pill up">Zrobione</span></sc-if>
+            </li>
+          </sc-for>
+        </ul>
+      </section>
+      </sc-if>
+      <sc-if value="{{hidden}}" hint-placeholder-val="{{false}}">
+        <div role="status" class="hid"><span>Lista „Pierwsze kroki” jest ukryta. Wrócisz do niej z menu Pomoc i opinie.</span><button type="button" class="btn sm" onClick="{{show}}">Pokaż</button></div>
+      </sc-if>
+
+      <section class="nw-card" aria-labelledby="wk-t">
+        <div class="nw-card-h"><h2 id="wk-t" class="nw-sec">Ten tydzień</h2><span class="hint">pn 16 – nd 22 lis</span></div>
+        <div class="nw-kpis" style="margin-top: 8px; border-top: 1px solid rgba(0,0,0,.07)">
+          <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4"><div class="nw-kpi"><span class="nw-kpi-l">{{k.l}}</span><span class="nw-kpi-v"><b style="font-size: 22px; font-weight: 600; color: #a1a1aa">—</b><small>{{k.u}}</small><span class="pill eq">brak danych</span></span></div></sc-for>
+        </div>
+        <p class="hint" style="margin: 0; padding: 12px 20px 16px; border-top: 1px solid rgba(0,0,0,.07)">Statystyki pojawią się po pierwszym treningu albo wpisie snu, z porównaniem do poprzedniego tygodnia.</p>
+      </section>
+
+      <section aria-labelledby="plan-t" style="display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+          <h2 id="plan-t" class="nw-sec">Plan dnia <span class="nw-count">0</span></h2>
+          <a href="NWCalendar.dc.html" class="btn sm">Otwórz kalendarz</a>
+        </div>
+        <div class="nw-card empty">
+          <span class="empty-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 10h18M8 3v4M16 3v4"></path></svg></span>
+          <span class="empty-t">Brak bloków na dziś</span>
+          <span class="empty-d">Blok to czas na zadania, np. „Matematyka 8:00–9:30” z listą rzeczy do zrobienia.</span>
+          <a href="NWBlockDialog.dc.html" class="btnp sm" style="margin-top: 8px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Dodaj pierwszy blok</a>
+        </div>
+      </section>
+
+      <div class="cards3">
+        <section class="nw-card" aria-labelledby="feed-t">
+          <div class="nw-card-h"><h2 id="feed-t" class="nw-sec">Ostatnio</h2></div>
+          <div class="mini"><span class="empty-t" style="font-weight: 500">Nic się jeszcze nie wydarzyło</span><span class="fs-sub">Tu zobaczysz zakończone bloki, treningi i wpisy snu.</span></div>
+        </section>
+        <section class="nw-card" aria-labelledby="subs-t">
+          <div class="nw-card-h"><h2 id="subs-t" class="nw-sec">Subskrypcje miesięcznie</h2></div>
+          <div class="mini"><b class="nw-num" style="font-size: 26px; font-weight: 600; letter-spacing: -.02em; color: #a1a1aa">0,00 zł</b><span class="fs-sub">Dodaj subskrypcje, a przypomnimy o odnowieniach.</span><a href="NWMain.dc.html" class="btn sm" style="margin-top: 4px">Dodaj subskrypcję</a></div>
+        </section>
+        <section class="nw-card" aria-labelledby="hab-t">
+          <div class="nw-card-h"><h2 id="hab-t" class="nw-sec">Nawyki na dziś</h2></div>
+          <div class="mini"><span class="empty-t" style="font-weight: 500">Brak nawyków</span><span class="fs-sub">Codziennie albo w wybrane dni tygodnia.</span><a href="NWHabitDialog.dc.html" class="btn sm" style="margin-top: 4px">Dodaj nawyk</a></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const done = st.done || { profil: true };
+    const LIST = [
+      { k: 'profil', ini: 'PR', ic: ['#f4f4f5', '#3f3f46'], title: 'Uzupełnij profil', sub: 'Nazwa, waga i wzrost do liczenia kcal biegów.', cta: 'Otwórz', href: 'NWSettings.dc.html' },
+      { k: 'blok', ini: 'BL', ic: ['#eff6ff', '#1d4ed8'], title: 'Dodaj pierwszy blok w kalendarzu', sub: 'Zaplanuj czas i wpisz zadania na ten blok.', cta: 'Dodaj blok', href: 'NWBlockDialog.dc.html' },
+      { k: 'nawyk', ini: 'NA', ic: ['#f1f6f2', '#2f5239'], title: 'Utwórz pierwszy nawyk', sub: 'Codziennie albo w wybrane dni tygodnia.', cta: 'Dodaj nawyk', href: 'NWHabitDialog.dc.html' },
+      { k: 'trening', ini: 'TR', ic: ['#fff1e8', '#c2410c'], title: 'Zapisz trening', sub: 'Bieg albo siłownia. Pojawi się też w kalendarzu.', cta: 'Zapisz bieg', href: 'NWRunDialog.dc.html' },
+      { k: 'push', ini: 'PO', ic: ['#fef6e0', '#92400e'], title: 'Włącz powiadomienia', sub: 'Przypomnienia nawyków, start bloku, odnowienia.', cta: 'Włącz', href: 'NWSettingsNotifications.dc.html' }
+    ];
+    const n = LIST.filter((s) => done[s.k]).length;
+    const left = 5 - n;
+    return {
+      doneCount: n,
+      dash: (n / 5 * 100).toFixed(1) + ' 100',
+      note: left === 0 ? 'Gotowe. Możesz ukryć tę listę.' : 'Jeszcze ' + left + (left === 1 ? ' krok' : left < 5 ? ' kroki' : ' kroków') + ' i „Dziś” pokaże Twój tydzień.',
+      showList: !st.hidden,
+      hidden: !!st.hidden,
+      hide: () => this.setState({ hidden: true }),
+      show: () => this.setState({ hidden: false }),
+      kpis: [['Treningi', '/ 4'], ['Bieg', '/ 25 km'], ['Nawyki', '% dni'], ['Sen', 'śr. / 8:00']].map((k) => ({ l: k[0], u: k[1] })),
+      steps: LIST.map((s) => {
+        const d = !!done[s.k];
+        return Object.assign({}, s, {
+          done: d,
+          todo: !d,
+          pressed: d ? 'true' : 'false',
+          aria: (d ? 'Odznacz: ' : 'Oznacz jako zrobione: ') + s.title,
+          icS: 'background:' + s.ic[0] + ';color:' + s.ic[1],
+          boxS: d ? 'background:#3f7350;border:0;color:#fff' : 'background:#fff;border:1.5px solid rgba(0,0,0,.42);color:transparent',
+          titleS: 'font-weight:500;' + (d ? 'color:#a1a1aa;text-decoration:line-through' : 'color:#18181b'),
+          toggle: () => {
+            const nd = Object.assign({}, done);
+            nd[s.k] = !d;
+            this.setState({ done: nd });
+          }
+        });
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

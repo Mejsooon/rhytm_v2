@@ -78,7 +78,7 @@ export function MNewPage({
               maxLength={200}
               placeholder="Bez tytułu"
               onChange={(e) => onNameChange(e.target.value)}
-              className="block h-11 w-full min-w-0 rounded-md border border-input bg-white bg-clip-padding px-[11px] text-base font-normal text-foreground shadow-xs outline-none transition-[box-shadow,border-color] duration-150 placeholder:text-faint-foreground focus:border-ring focus:shadow-halo"
+              className="block h-11 w-full min-w-0 rounded-md border border-field-border bg-white bg-clip-padding px-[11px] text-base font-normal text-foreground shadow-xs outline-none transition-[box-shadow,border-color] duration-150 placeholder:text-faint-foreground focus:border-ring focus:shadow-halo"
             />
           </label>
 

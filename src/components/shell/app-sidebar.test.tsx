@@ -167,10 +167,10 @@ describe("AppSidebar", () => {
     expect(linki[0].compareDocumentPosition(linki[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(linki[1].compareDocumentPosition(linki[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(linki[0]).toHaveAttribute("aria-current", "page");
-    // .sb-i z coss.css: aktywna bg-black/5, pozostałe tekst rgba(38,38,38,.72)
+    // .sb-i z coss.css: aktywna bg-black/5, pozostałe tekst rgba(24,24,27,.72)
     expect(linki[0]).toHaveClass("bg-black/5", "h-8", "rounded-[8px]");
     expect(linki[1]).not.toHaveClass("bg-black/5");
-    expect(linki[1]).toHaveClass("text-[rgba(38,38,38,.72)]");
+    expect(linki[1]).toHaveClass("text-[rgba(24,24,27,.72)]");
   });
 
   it.each(["Dodaj stronę", "Nowa strona"])("„%s” to link do wyboru szablonu i nie tworzy strony", async (nazwa) => {

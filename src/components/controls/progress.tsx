@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// .prog z coss.css: tor 6 px, wypełnienie zielone (success) jak na makietach COSS
+// .prog z coss.css: tor 6 px, wypełnienie w kolorze danych (Northwind)
 export function Progress({
   value,
   max = 100,
@@ -14,7 +14,7 @@ export function Progress({
   max?: number;
   ariaLabel: string;
   className?: string;
-  // Własny kolor wypełnienia (np. #f59e0b z makiety CMSport); domyślnie zielony
+  // Własny kolor wypełnienia (np. #f59e0b z makiety CMSport); domyślnie kolor danych
   color?: string;
 }) {
   // max <= 0 daje 0%, żeby nie wyszło NaN
@@ -29,7 +29,7 @@ export function Progress({
       className={cn("h-1.5 overflow-hidden rounded-full bg-muted", className)}
     >
       <div
-        className={cn("h-full", !color && "bg-success")}
+        className={cn("h-full", !color && "bg-data")}
         style={{ width: `${procent}%`, ...(color && { background: color }) }}
       />
     </div>

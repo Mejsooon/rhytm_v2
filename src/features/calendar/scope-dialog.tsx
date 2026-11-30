@@ -157,7 +157,7 @@ export function ScopeDialog({
               checked={wybrany === o.value}
               disabled={o.wylaczona}
               onChange={() => setWybrany(o.value)}
-              className="m-0 mt-0.5 size-4 flex-none cursor-pointer appearance-none rounded-full border border-input bg-white shadow-xs outline-none checked:border-[5px] checked:border-primary focus-visible:shadow-focus disabled:cursor-not-allowed"
+              className="m-0 mt-0.5 size-4 flex-none cursor-pointer appearance-none rounded-full border border-field-border bg-white shadow-xs outline-none checked:border-[5px] checked:border-primary focus-visible:shadow-focus disabled:cursor-not-allowed"
             />
             <span className="min-w-0 flex-1">
               <span className="block font-medium">{o.tytul}</span>

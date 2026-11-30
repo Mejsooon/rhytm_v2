@@ -14,7 +14,7 @@ export function Ikona({ item }: { item: SportItem }) {
   const Znak = item.kind === "run" ? Activity : item.kind === "gym" ? Dumbbell : CircleDot;
   const k = kolor(item);
   return (
-    <span aria-hidden="true" className="grid size-10 flex-none place-items-center rounded-[10px]" style={{ background: `${k}1f`, color: k }}>
+    <span aria-hidden="true" className="grid size-10 flex-none place-items-center rounded-md" style={{ background: `${k}1f`, color: k }}>
       <Znak size={18} />
     </span>
   );

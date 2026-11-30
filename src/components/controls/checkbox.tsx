@@ -38,7 +38,7 @@ export function Checkbox({
           "relative inline-flex size-4 flex-none cursor-pointer items-center justify-center rounded-[4px] border p-0 shadow-xs transition-[box-shadow,background-color] duration-150 outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-[.64] disabled:shadow-none max-[799px]:before:absolute max-[799px]:before:-inset-3.5 max-[799px]:before:content-['']",
           checked
             ? "border-primary bg-primary text-primary-foreground"
-            : "border-input bg-white text-transparent",
+            : "border-field-border bg-white text-transparent",
           className,
         )}
       >

@@ -4,6 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 import { Checkbox } from "./checkbox";
 
 describe("Checkbox", () => {
+  it("niezaznaczony ma obrys 3:1, zaznaczony ciemne wypełnienie", () => {
+    const { rerender } = render(<Checkbox checked={false} onChange={() => {}} ariaLabel="X" />);
+    expect(screen.getByRole("checkbox")).toHaveClass("border-field-border");
+    rerender(<Checkbox checked onChange={() => {}} ariaLabel="X" />);
+    expect(screen.getByRole("checkbox")).toHaveClass("border-primary", "bg-primary");
+  });
+
   it("klik woła onChange(!checked); aria-checked odzwierciedla stan", async () => {
     const onChange = vi.fn();
     const { rerender } = render(

@@ -208,7 +208,7 @@ export function AddFieldDialog({
       <div className="flex w-[min(660px,calc(100vw-48px))] flex-wrap">
         <div className="flex flex-[1_1_230px] flex-col gap-px border-r border-black/[.08] bg-panel p-2">
           {/* .igroup: pole z ikoną lupy */}
-          <div className="mb-1 flex h-8 items-center gap-2 rounded-md border border-input bg-white px-[11px] text-muted-foreground shadow-xs focus-within:border-ring focus-within:shadow-halo max-[799px]:h-11">
+          <div className="mb-1 flex h-8 items-center gap-2 rounded-md border border-field-border bg-white px-[11px] text-muted-foreground shadow-xs focus-within:border-ring focus-within:shadow-halo max-[799px]:h-11">
             <Search size={16} aria-hidden="true" className="flex-none" />
             <input
               type="text"

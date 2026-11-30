@@ -280,3 +280,9 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Subskrypcje-moduł: `PinnedCard`, `pinned_cards` w schemacie i `use-table-store` zostają dla zgodności danych (UI ich nie czyta, poza „zrobione” w starych stronach Projektów).
 
 - Niestabilny e2e: `[web] today.spec.ts:89` (kafelek nawyku) padł raz w PR 24, w drugim przebiegu przeszedł.
+
+## Northwind, etap 0 (przegląd 2026-11-30)
+- Kropka statusu na plakietkach, które nie są statusem: „szyfr.” (column-menu), „z masą ciała” (exercise-detail), „cel X h” (sleep-card), kategoria (m-renewal-sheet), add-field-dialog, „TO” (devices-card), „✓ zakończony” (gym-summary).
+- Pasek postępu #6b9a78 na torze ma ok. 2,95:1 (wartość z makiety).
+- Stare resztki: cień FAB `rgba(38,38,38,…)`, cień przycisku primary skopiowany w block-dialog i habit-dialog, komentarze o #686868 i półprzezroczystej zieleni.
+- `main` z `tabIndex=-1`: klik obok podglądu odnowienia nie oddaje fokusu na wpis.

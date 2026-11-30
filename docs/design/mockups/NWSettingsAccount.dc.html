@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Konto i bezpieczeństwo (COSS UI)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#ffffff}
+.snav-l{display:block;padding:14px 10px 4px;font-size:12px;font-weight:500;color:#737373}
+.snav a{display:flex;align-items:center;justify-content:space-between;height:32px;padding:0 10px;border-radius:8px;color:#3f3f46;text-decoration:none;font-weight:500}
+.snav a:hover{background:rgba(0,0,0,.04);color:#262626}
+.snav a[aria-current="page"]{background:#fff;color:#18181b;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.05)}
+.nrow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid rgba(0,0,0,.06)}
+.nrow:last-child{border-bottom:0}
+[aria-disabled="true"]{opacity:.45;pointer-events:none}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid rgba(0,0,0,.12);border-top-color:#262626;animation:sp .7s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.st-page{max-width:1120px}
+.st-tabs{display:flex;flex-wrap:wrap;gap:22px;border-bottom:1px solid rgba(0,0,0,.08);margin-top:-4px}
+.st-tabs a{position:relative;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 2px;font-size:14px;font-weight:500;color:#52525b;text-decoration:none;white-space:nowrap}
+.st-tabs a svg{color:#a1a1aa}
+.st-tabs a:hover{color:#18181b}
+.st-tabs a[aria-current="page"]{color:#18181b}
+.st-tabs a[aria-current="page"] svg{color:#18181b}
+.st-tabs a[aria-current="page"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:#18181b}
+.st-body{display:flex;flex-direction:column;gap:0;min-width:0}
+.st-body>h2.st-h{margin:20px 0 0;font-size:16px;font-weight:600}
+.st-body section.card:has(>.card-h){display:grid;grid-template-columns:260px minmax(0,1fr);column-gap:40px;row-gap:0;align-items:start;border:0;border-top:1px solid rgba(0,0,0,.07);border-radius:0;box-shadow:none;background:transparent;padding:28px 0;overflow:visible}
+.st-body section.card:has(>.card-h):first-of-type{border-top:0}
+.st-body section.card:has(>.card-h)>.card-h{grid-column:1;grid-row:1/span 6;padding:0;border:0;background:transparent}
+.st-body section.card:has(>.card-h)>.card-h .card-t{font-size:15px}
+.st-body section.card:has(>.card-h)>:not(.card-h){grid-column:2;min-width:0}
+.st-body section.card:has(>.card-h)>.card-p{border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff}
+.st-body section.card:has(>.card-h)>.card-p:has(+.foot){border-bottom-left-radius:0;border-bottom-right-radius:0}
+.st-body section.card:has(>.card-h)>.card-p+.foot{border:1px solid rgba(0,0,0,.08);border-top:0;border-radius:0 0 12px 12px;background:#fafafa}
+.st-body section.card:has(>.card-h)>.card-h+.foot{border:1px solid rgba(0,0,0,.08);border-radius:12px;background:#fff}
+.st-body section.card:not(:has(>.card-h)){margin:20px 0 8px}
+.st-body section.card:has(>.card-h)>.card-h{display:flex;flex-direction:column !important;align-items:flex-start !important;justify-content:flex-start !important;gap:12px}
+.st-body section.card:has(>.card-h):not(:has(>:nth-child(2))){display:block}
+.st-body section.card:has(>.card-h):not(:has(>:nth-child(2)))>.card-h{flex-direction:row !important;align-items:center !important;justify-content:space-between !important}
+@media (max-width:1100px){.st-body section.card:has(>.card-h){grid-template-columns:1fr;row-gap:14px}.st-body section.card:has(>.card-h)>.card-h{grid-row:auto}}
+.dz-ic{width:32px;height:32px;border-radius:8px;background:#fef2f2;color:#b91c1c;display:grid;place-items:center;flex:none}
+.dz-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden}
+.dz-steps li{display:flex;flex-direction:column;gap:4px;padding:14px 16px;position:relative}
+.dz-steps li+li{border-left:1px solid rgba(0,0,0,.07)}
+.dz-steps li::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:#e4e4e7}
+.dz-steps li:first-child::before{background:#18181b}
+.dz-steps li.end::before{background:#ef4444}
+.dz-when{font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;color:#6b6b73}
+.dz-steps li.end .dz-when{color:#b91c1c}
+.dz-steps b{font-weight:600;font-size:14px}
+.dz-what{font-size:13px;line-height:1.45;color:#52525b}
+.dz-tip{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#fafafa;font-size:13px;color:#3f3f46}
+@media (max-width:900px){.dz-steps{grid-template-columns:1fr}.dz-steps li+li{border-left:0;border-top:1px solid rgba(0,0,0,.07)}}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1400px; font-family: 'Inter', system-ui, sans-serif">
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="ustawienia" min-height="1400" hint-size="100%,1400px"></dc-import></div>
+  <main id="tresc" tabindex="-1" class="main">
+    <header class="nw-top">
+      <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><span>Ustawienia</span><span aria-hidden="true">/</span><b>Konto i bezpieczeństwo</b></nav>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center"></div>
+    </header>
+    <div class="nw-page st-page">
+      <div class="nw-head"><div><h1>Ustawienia</h1><p>E-mail, hasło, zalogowane urządzenia i Twoje dane.</p></div><span class="hint" style="align-self: flex-end">Zmiany zapisują się automatycznie</span></div>
+      <nav aria-label="Sekcje ustawień" class="st-tabs"><a href="NWSettings.dc.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 12h2M18 12h2M12 4v2M12 18v2"></path></svg>Ogólne</a><a href="NWSettingsAccount.dc.html" aria-current="page"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path></svg>Konto i bezpieczeństwo</a><a href="NWSettingsPlan.dc.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v12H3zM3 11h18M7 15h4"></path></svg>Plan i płatności<span class="st idle">Free</span></a><a href="NWSettingsNotifications.dc.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"></path></svg>Powiadomienia</a><a href="NWSettingsCalendar.dc.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"></path></svg>Kalendarz</a><a href="NWSettingsVault.dc.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"></path></svg>Sejf</a></nav>
+      <div class="st-body">
+        <h2 class="st-h" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Konto i bezpieczeństwo</h2>
+        <section class="card">
+          <div class="card-h"><div><h2 class="card-t">E-mail</h2><p class="card-d">Na ten adres logujesz się i dostajesz przypomnienia.</p></div></div>
+          <div class="card-p" style="padding-top: 0">
+            <div class="nrow" style="border-bottom: 0"><div><div style="font-weight: 500; display: flex; align-items: center; gap: 8px">mejson@example.com <span class="bdg ok">Potwierdzony</span></div><div class="muted" style="font-size: 13px">{{mailLine}}</div></div><sc-if value="{{mailIdle}}" hint-placeholder-val="{{true}}"><button type="button" class="btn" onClick="{{mailOpen}}">Zmień e-mail</button></sc-if>
+              <sc-if value="{{mailEditing}}" hint-placeholder-val="{{false}}"><div style="flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start"><label style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 4px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Nowy e-mail</span><input class="inp" type="email" value="{{mail}}" onChange="{{onMail}}" placeholder="nowy@adres.pl" autocomplete="email" aria-invalid="{{mailInv}}"><sc-if value="{{mailErr}}" hint-placeholder-val="{{false}}"><span class="err">To nie wygląda na adres e-mail.</span></sc-if></label><button type="button" class="btnp" onClick="{{mailSend}}">Wyślij link</button><button type="button" class="btng" onClick="{{mailCancel}}">Anuluj</button></div></sc-if></div>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-h"><div><h2 class="card-t">Zmień hasło do konta</h2><p class="card-d">Hasło do konta nie otwiera sejfu.</p></div></div>
+          <div class="card-p" style="display: flex; flex-direction: column; gap: 14px">
+            <label class="fld">Obecne hasło<input class="inp" type="password" autocomplete="current-password" value="{{cur}}" onChange="{{onCur}}"></label>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+              <label class="fld">Nowe hasło<input class="inp" type="password" autocomplete="new-password" value="{{nw}}" onChange="{{onNw}}"><span style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 2px"><sc-for list="{{bars}}" as="b" hint-placeholder-count="4"><span style="{{b.s}}"></span></sc-for></span><span class="hint">{{strength}}</span></label>
+              <label class="fld">Powtórz<input class="inp" type="password" autocomplete="new-password" value="{{rep}}" onChange="{{onRep}}" aria-invalid="{{repInv}}"><span class="{{repC}}">{{repTxt}}</span></label>
+            </div>
+          </div>
+          <div class="foot" style="justify-content: space-between"><span style="{{pwMsgS}}">{{pwMsg}}</span><button type="button" class="btnp" onClick="{{pwSave}}" aria-disabled="{{pwDis}}">Zmień hasło</button></div>
+        </section>
+        <section class="card">
+          <div class="card-h" style="flex-direction: row; align-items: center; justify-content: space-between"><div><h2 class="card-t">Sesje</h2><p class="card-d">{{sessCount}}</p></div><button type="button" class="btn sm" onClick="{{logoutAll}}" aria-disabled="{{allDis}}">Wyloguj wszystkie inne</button></div>
+          <div class="card-p" style="padding-top: 0">
+            <div class="nrow"><div style="display: flex; gap: 12px; align-items: center"><span class="avatar" style="width: 32px; height: 32px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg></span><div><div style="font-weight: 500">Chrome · Parrot OS</div><div class="muted" style="font-size: 13px">Polska · teraz · ta sesja</div></div></div><span class="bdg ok">Aktualna</span></div>
+            <sc-for list="{{sessions}}" as="s" hint-placeholder-count="2"><div class="nrow"><div style="display: flex; gap: 12px; align-items: center"><span class="avatar" style="width: 32px; height: 32px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"></rect><path d="M12 18h.01"></path></svg></span><div><div style="font-weight: 500">{{s.t}}</div><div class="muted" style="font-size: 13px">{{s.m}}</div></div></div><button type="button" class="btng sm" onClick="{{s.out}}">Wyloguj</button></div></sc-for>
+            <p class="muted" style="margin: 0; padding: 14px 0 4px; font-size: 13px">„Wyloguj wszystkie inne” kończy sesje na wszystkich pozostałych urządzeniach i przeglądarkach. Tu zostaniesz zalogowany.</p>
+          </div>
+          <sc-if value="{{sessMsg}}" hint-placeholder-val="{{false}}"><div class="card-p" style="padding-top: 0"><div role="status" class="alert ok" style="font-size: 13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg><span>{{sessMsgTxt}}</span></div></div></sc-if>
+        </section>
+        <section class="card">
+          <div class="card-h" style="padding-bottom: 20px"><div><h2 class="card-t">Eksport danych</h2><p class="card-d">Wszystkie moduły i strony jako JSON. Sekrety zostają zaszyfrowane.</p></div></div>
+          <div class="foot" style="justify-content: space-between"><span style="display: inline-flex; align-items: center; gap: 8px"><sc-if value="{{busy}}" hint-placeholder-val="{{false}}"><span class="spin" aria-hidden="true"></span></sc-if><span class="num" style="{{expS}}">{{expTxt}}</span></span><button type="button" class="btn" onClick="{{exportNow}}" aria-disabled="{{busyS}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"></path></svg>{{expBtn}}</button></div>
+        </section>
+        <section class="card" style="border-color: rgba(239,68,68,.24)">
+          <div class="card-h" style="padding-bottom: 16px"><div style="display: flex; gap: 12px; align-items: flex-start"><span class="dz-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"></path></svg></span><div><h2 class="card-t">Usuń konto</h2><p class="card-d">Masz 30 dni na zmianę decyzji. Potem danych nie da się odzyskać.</p></div></div></div>
+          <div class="card-p" style="display: flex; flex-direction: column; gap: 14px">
+            <ol class="dz-steps" aria-label="Co się stanie po usunięciu konta">
+              <li><span class="dz-when">Od razu</span><b>Konto wyłączone</b><span class="dz-what">Wylogujemy Cię wszędzie i usuniemy zdjęcie profilowe.</span></li>
+              <li><span class="dz-when">Przez 30 dni</span><b>Możesz wrócić</b><span class="dz-what">Zaloguj się, a konto wróci z wszystkimi danymi.</span></li>
+              <li class="end"><span class="dz-when">Po 30 dniach</span><b>Usunięcie na stałe</b><span class="dz-what">Strony, sejf i dane modułów znikną bez możliwości odzyskania.</span></li>
+            </ol>
+            <p class="muted" style="margin: 0; font-size: 13px">Eksport danych pobierzesz wyżej, w sekcji „Eksport danych”.</p>
+          </div>
+          <sc-if value="{{delIdle}}" hint-placeholder-val="{{true}}"><div class="foot" style="justify-content: flex-end; background: rgba(239,68,68,.04); border-top-color: rgba(239,68,68,.16)"><button type="button" class="btnd" onClick="{{delOpen}}">Usuń konto</button></div></sc-if>
+          <sc-if value="{{delAsk}}" hint-placeholder-val="{{false}}"><div class="foot" style="align-items: flex-end; background: rgba(239,68,68,.04); border-top-color: rgba(239,68,68,.16)"><label class="fld" style="flex: 1 1 240px; color: #b91c1c"><span>Wpisz <span class="kbd" style="background: #fff; color: #b91c1c; box-shadow: inset 0 0 0 1px rgba(239,68,68,.24)">USUŃ</span>, żeby potwierdzić</span><input class="inp" type="text" value="{{delTxt}}" onChange="{{onDel}}" placeholder="USUŃ" autocomplete="off"></label><span style="display: flex; gap: 8px"><button type="button" class="btng" onClick="{{delCancel}}">Anuluj</button><a href="NWAccountDeletion.dc.html" class="btnd" aria-disabled="{{delDis}}" style="{{delS}}">Usuń konto</a></span></div></sc-if>
+        </section>
+      </div>
+    </div>
+  </main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  componentDidMount() { try { sessionStorage.setItem('rh-from', 'NWSettingsAccount.dc.html'); sessionStorage.removeItem('rh-from-sub'); } catch (e) {} }
+  renderVals() {
+    const S = this.state || {};
+    const cur = S.cur || '', nw = S.nw || '', rep = S.rep || '';
+    const score = (nw.length >= 10 ? 1 : 0) + (/[A-Z]/.test(nw) ? 1 : 0) + (/[0-9]/.test(nw) ? 1 : 0) + (/[^A-Za-z0-9]/.test(nw) ? 1 : 0);
+    const col = ['rgba(0,0,0,.08)', '#ef4444', '#f59e0b', '#eab308', '#15803d'][score];
+    const match = !!rep && rep === nw;
+    const ok = !!cur && nw.length >= 10 && match && nw !== cur;
+    const why = !cur ? 'Wpisz obecne hasło.' : nw.length < 10 ? 'Nowe hasło: min. 10 znaków.' : nw === cur ? 'Nowe hasło musi różnić się od obecnego.' : !match ? 'Hasła muszą być takie same.' : 'Gotowe — wylogujemy inne urządzenia.';
+    const SESS = [['ip', 'Safari · iPhone', 'wczoraj 21:14'], ['mac', 'Firefox · Windows 11', 'Lublin · 12.11 08:02']];
+    const out = S.out || {};
+    const left = SESS.filter((s) => !out[s[0]]);
+    const pl = (n) => n === 1 ? '1 aktywna sesja' : n + (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? ' aktywne sesje' : ' aktywnych sesji');
+    const mailState = S.mail || 'idle', mail = S.mailTxt || '';
+    const mailRe = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+    const mailErr = !!S.mailTried && !mailRe.test(mail);
+    const delTxt = S.delTxt || '', delOk = delTxt.trim().toUpperCase() === 'USUŃ';
+    return {
+      mailIdle: mailState !== 'edit', mailEditing: mailState === 'edit', mail, mailErr, mailInv: mailErr ? 'true' : 'false',
+      mailLine: mailState === 'sent' ? 'Wysłaliśmy link potwierdzający na ' + S.mailTo + ' — zmiana po kliknięciu' : 'Zmiana wymaga potwierdzenia na nowym adresie',
+      mailOpen: () => this.setState({ mail: 'edit', mailTxt: '', mailTried: false }),
+      onMail: (e) => this.setState({ mailTxt: e.target.value }),
+      mailSend: () => { if (mailRe.test(mail)) this.setState({ mail: 'sent', mailTo: mail }); else this.setState({ mailTried: true }); },
+      mailCancel: () => this.setState({ mail: 'idle' }),
+      delIdle: !S.del, delAsk: !!S.del, delTxt,
+      delOpen: () => this.setState({ del: true, delTxt: '' }), delCancel: () => this.setState({ del: false }),
+      onDel: (e) => this.setState({ delTxt: e.target.value }),
+      delDis: delOk ? 'false' : 'true', delS: delOk ? '' : 'opacity:.64;pointer-events:none;box-shadow:none',
+      cur, nw, rep,
+      onCur: (e) => this.setState({ cur: e.target.value, pwDone: false }), onNw: (e) => this.setState({ nw: e.target.value, pwDone: false }), onRep: (e) => this.setState({ rep: e.target.value, pwDone: false }),
+      bars: [0, 1, 2, 3].map((i) => ({ s: 'height:4px;border-radius:2px;background:' + (i < score ? col : 'rgba(0,0,0,.08)') })),
+      strength: nw ? ['Za krótkie', 'Słabe', 'Średnie', 'Dobre', 'Mocne'][score] + ' hasło' : '10+ znaków, litery i cyfry',
+      repTxt: !rep ? ' ' : match ? 'Hasła są takie same ✓' : 'Hasła się różnią', repC: !rep ? 'hint' : match ? 'ok' : 'err', repInv: rep && !match ? 'true' : 'false',
+      pwDis: ok ? 'false' : 'true',
+      pwSave: () => { if (ok) this.setState({ cur: '', nw: '', rep: '', pwDone: true, out: { ip: true, mac: true } }); },
+      pwMsg: S.pwDone ? 'Hasło zmienione ✓ Inne urządzenia zostały wylogowane.' : (cur || nw || rep ? why : 'Min. 10 znaków. Wylogujemy inne urządzenia.'),
+      pwMsgS: 'font-size:13px;color:' + (S.pwDone || ok ? '#15803d' : '#686868'),
+      sessions: left.map((s) => ({ t: s[1], m: s[2], out: () => this.setState({ out: Object.assign({}, out, { [s[0]]: true }), sessMsgTxt: 'Wylogowano: ' + s[1] }) })),
+      allDis: left.length ? 'false' : 'true', sessCount: pl(left.length + 1),
+      logoutAll: () => this.setState({ out: { ip: true, mac: true }, sessMsgTxt: 'Wylogowano wszystkie inne urządzenia ✓' }),
+      sessMsg: !!S.sessMsgTxt, sessMsgTxt: S.sessMsgTxt || '',
+      busy: S.exp === 'busy', busyS: S.exp === 'busy' ? 'true' : 'false',
+      expTxt: S.exp === 'busy' ? 'przygotowuję plik…' : S.exp === 'done' ? 'rhytm-export-2026-11-16.json · 2,4 MB · pobrano' : 'ostatni eksport: nigdy',
+      expS: 'font-size:13px;color:' + (S.exp === 'done' ? '#15803d' : '#686868'),
+      expBtn: S.exp === 'done' ? 'Pobierz ponownie' : 'Pobierz .json',
+      exportNow: () => { this.setState({ exp: 'busy' }); setTimeout(() => this.setState({ exp: 'done' }), 900); }
+    };
+  }
+}
+</script>
+</body>
+</html>

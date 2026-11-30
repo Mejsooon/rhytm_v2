@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Przepisy (Northwind)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.utabs{display:flex;flex-wrap:wrap;gap:20px;border-bottom:1px solid rgba(0,0,0,.08)}
+.utabs button{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 2px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;color:#52525b;cursor:pointer}
+.utabs button .cnt{font-size:12px;color:#6b6b73;font-variant-numeric:tabular-nums}
+.utabs button[aria-selected="true"]{color:#18181b}
+.utabs button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:#18181b}
+.srch{display:flex;align-items:center;gap:8px;width:240px;height:32px;padding:0 10px;box-sizing:border-box;border:1px solid rgba(0,0,0,.42);border-radius:8px;color:#6b6b73}
+.srch input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:#18181b}
+.srch:focus-within{box-shadow:0 0 0 2px #fff,0 0 0 4px #6b6b73}
+.tg{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:13px;color:#27272a;cursor:pointer;white-space:nowrap}
+.tg:hover{background:#fafafa}
+.tg[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.bar{display:block;height:6px;border-radius:999px;background:#f4f4f5;overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:999px}
+.ck{width:18px;height:18px;border-radius:5px;border:1.5px solid rgba(0,0,0,.35);display:grid;place-items:center;color:transparent;box-sizing:border-box;flex:none}
+[aria-pressed="true"] .ck,[aria-checked="true"] .ck{background:#3f7350;border-color:#3f7350;color:#fff}
+.rc{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+.rc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.rcd{display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden;background:#fff;padding:0;font:inherit;text-align:left;cursor:pointer;color:#18181b}
+.rcd:hover{border-color:rgba(0,0,0,.2)}
+.rcd[aria-pressed="true"]{border-color:#18181b;box-shadow:inset 0 0 0 1px #18181b}
+.rc-img{height:120px;position:relative;display:flex;align-items:flex-end;padding:10px;box-sizing:border-box}
+.rc-img::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.35) 1.5px,transparent 1.5px);background-size:14px 14px}
+.rc-img .t{position:relative;font-size:11px;font-weight:600;height:20px;padding:0 7px;border-radius:6px;background:rgba(255,255,255,.85);display:inline-flex;align-items:center;color:#18181b}
+.rcd .b{padding:12px;display:flex;flex-direction:column;gap:6px}
+.rcd .b b{font-weight:600;font-size:15px;line-height:1.3}
+.rcd .m{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:#6b6b73;align-items:center}
+.rcd .m i{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;font-style:normal}
+.mac{display:flex;height:6px;border-radius:999px;overflow:hidden;gap:2px}
+.mac i{display:block}
+.det{position:sticky;top:16px;display:flex;flex-direction:column;overflow:hidden}
+.det-img{height:150px;position:relative;display:flex;align-items:flex-end;padding:16px 20px;box-sizing:border-box;color:#fff}
+.det-img h2{position:relative;margin:0;font-size:22px;line-height:26px;font-weight:700;letter-spacing:-.02em}
+.det-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.45))}
+.det-img h2{z-index:1}
+.mk{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid rgba(0,0,0,.07)}
+.mk div{padding:12px 16px;display:flex;flex-direction:column;gap:2px}
+.mk div+div{border-left:1px solid rgba(0,0,0,.07)}
+.mk small{font-size:12px;color:#6b6b73}
+.mk b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.ing{display:flex;align-items:center;gap:10px;width:100%;padding:7px 0;border:0;background:transparent;font:inherit;font-size:14px;text-align:left;cursor:pointer;color:#18181b}
+.ing[aria-checked="true"] .nm{color:#a1a1aa;text-decoration:line-through}
+.ing .q{margin-left:auto;font-variant-numeric:tabular-nums;color:#52525b}
+.stp{display:grid;grid-template-columns:24px 1fr;gap:10px;font-size:14px;line-height:1.5;color:#3f3f46}
+.stp b{width:22px;height:22px;border-radius:50%;background:#f4f4f5;display:grid;place-items:center;font-size:12px;font-weight:600;color:#18181b}
+.srv{display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(0,0,0,.12);border-radius:8px;padding:2px}
+.srv b{min-width:64px;text-align:center;font-size:13px;font-weight:500}
+.nw{position:relative}
+.ovl{position:absolute;inset:0;z-index:40;isolation:isolate}
+.ovl .backdrop{position:absolute;inset:0}
+.dx{position:absolute;z-index:2;left:calc(50% + 120px);top:64px;transform:translateX(-50%);width:min(620px,calc(100% - 32px))}
+.dx .dlg-b{gap:16px}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.r3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:13px;font-weight:400;color:#27272a;cursor:pointer;white-space:nowrap}
+.opt[aria-checked="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.sws{display:flex;gap:8px;align-items:center;height:32px}
+.swc{width:24px;height:24px;border-radius:7px;border:0;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.swc[aria-checked="true"]{box-shadow:0 0 0 2px #fff,0 0 0 4px #18181b}
+.pvw{border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden}
+.pvw-h{padding:8px 12px;background:#fafafa;border-bottom:1px solid rgba(0,0,0,.06);font-size:12px;font-weight:500;color:#6b6b73}
+.pvw-b{padding:12px;display:flex;align-items:center;gap:12px;font-size:14px}
+.ferr{font-size:12px;color:#b91c1c;font-weight:400}
+.amt-big{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border:1px solid rgba(0,0,0,.12);border-radius:12px;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.amt-big input{flex:1;min-width:0;border:0;outline:0;font:inherit;background:transparent;color:#18181b}
+.amt-big:focus-within{border-color:#a3a3a3;box-shadow:0 0 0 3px rgba(163,163,163,.24)}
+.ingr{display:grid;grid-template-columns:minmax(0,1fr) 80px 80px auto;gap:6px}
+.inglist{display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.08);border-radius:10px;overflow:hidden}
+.inglist div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;font-size:14px;border-top:1px solid rgba(0,0,0,.05)}
+.inglist div:first-child{border-top:0}
+.mac{display:flex;height:6px;border-radius:999px;overflow:hidden;gap:2px}
+</style>
+</helmet>
+<div class="nw">
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="recipes" bell="{{false}}" min-height="1200" hint-size="100%,1200px"></dc-import></div>
+  <main id="tresc" tabindex="-1" class="nw-main">
+    <header class="nw-top">
+      <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><span>Moduły</span><span aria-hidden="true">/</span><b>Przepisy</b></nav>
+      <div class="nw-actions"><button type="button" class="btnp" onClick="{{dl.show}}" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Nowy przepis</button></div>
+    </header>
+    <div class="nw-page" style="gap: 20px">
+      <div class="nw-head">
+        <div><h1>Przepisy</h1><p>Ulubione przepisy z kaloriami i makro. Dodaj danie do planu dnia jako blok.</p></div>
+        <div class="nw-actions"><label class="srch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"></path></svg><input type="search" placeholder="Szukaj przepisu" aria-label="Szukaj przepisu" value="{{q}}" onChange="{{onQ}}"></label></div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px" role="group" aria-label="Filtr"><sc-for list="{{tags}}" as="x" hint-placeholder-count="6"><button type="button" class="tg" aria-pressed="{{x.p}}" onClick="{{x.pick}}">{{x.t}}</button></sc-for></div>
+      <div class="rc">
+        <div class="rc-grid">
+          <sc-for list="{{items}}" as="r" hint-placeholder-count="9">
+            <button type="button" class="rcd" aria-pressed="{{r.p}}" onClick="{{r.pick}}">
+              <span class="rc-img" style="{{r.bg}}" aria-hidden="true"><span class="t">{{r.tag}}</span></span>
+              <span class="b"><b>{{r.t}}</b><span class="m"><i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2"></path></svg>{{r.time}}</i><i><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-9-1 2-2 3-4 3 0-2 0-4-2-6-1 4-4 7-4 12 0 4 3 7 7 7z"></path></svg>{{r.kcal}}</i><i>{{r.prot}}</i></span><span class="mac" aria-hidden="true"><i style="{{r.mP}}"></i><i style="{{r.mF}}"></i><i style="{{r.mC}}"></i></span></span>
+            </button>
+          </sc-for>
+          <sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div class="hint" style="grid-column: 1 / -1; padding: 40px; text-align: center; border: 1px dashed rgba(0,0,0,.15); border-radius: 12px">Brak przepisów dla tego filtra.</div></sc-if>
+        </div>
+        <section class="nw-card det" aria-labelledby="det-t">
+          <div class="det-img" style="{{d.bg}}"><h2 id="det-t">{{d.t}}</h2></div>
+          <div class="mk"><sc-for list="{{d.mk}}" as="m" hint-placeholder-count="4"><div><small>{{m.l}}</small><b>{{m.v}}</b></div></sc-for></div>
+          <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid rgba(0,0,0,.07)">
+            <div style="display: flex; align-items: center; justify-content: space-between"><b style="font-weight: 600">Składniki</b><span class="srv"><button type="button" class="btng ic xs" aria-label="Mniej porcji" onClick="{{d.less}}">−</button><b aria-live="polite">{{d.srv}}</b><button type="button" class="btng ic xs" aria-label="Więcej porcji" onClick="{{d.more}}">+</button></span></div>
+            <div><sc-for list="{{d.ing}}" as="i" hint-placeholder-count="5"><button type="button" class="ing" role="checkbox" aria-checked="{{i.on}}" onClick="{{i.toggle}}"><span class="ck" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span><span class="nm">{{i.t}}</span><span class="q">{{i.q}}</span></button></sc-for></div>
+          </div>
+          <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 10px">
+            <b style="font-weight: 600">Przygotowanie</b>
+            <sc-for list="{{d.steps}}" as="s" hint-placeholder-count="3"><div class="stp"><b>{{s.n}}</b><span>{{s.t}}</span></div></sc-for>
+          </div>
+          <div style="display: flex; gap: 8px; padding: 14px 20px; border-top: 1px solid rgba(0,0,0,.07); background: #fafafa">
+            <button type="button" class="btnp" style="flex: 1; justify-content: center" onClick="{{d.plan}}">{{d.planTxt}}</button>
+            <button type="button" class="btn" aria-pressed="{{d.fav}}" onClick="{{d.favT}}">{{d.favTxt}}</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <sc-if value="{{dl.open}}" hint-placeholder-val="{{false}}"><div class="ovl" onKeyDown="{{dl.key}}">
+    <div class="backdrop" onClick="{{dl.close}}"></div>
+    <div role="dialog" aria-modal="true" aria-labelledby="dx-t" class="dlg dx">
+      <div class="dlg-h"><div style="display: flex; gap: 12px; align-items: center"><span class="nw-ic" style="{{dl.icS}}" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"></path></svg></span><div><h2 id="dx-t" class="dlg-t">Nowy przepis</h2><p class="dlg-d">Makro wpisujesz na jedną porcję, kalorie liczą się same.</p></div></div><button type="button" class="btng ic sm" aria-label="Zamknij" onClick="{{dl.close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+      <div class="dlg-b">
+        <label class="fld">Nazwa<input class="inp" type="text" placeholder="np. Omlet ze szpinakiem" value="{{dl.t}}" onChange="{{dl.onT}}" aria-invalid="{{dl.nameInv}}"><sc-if value="{{dl.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{dl.nameErrTxt}}</span></sc-if></label>
+        <div class="fld"><span>Posiłek</span><div class="opts" role="radiogroup" aria-label="Posiłek"><sc-for list="{{dl.tags}}" as="g" hint-placeholder-count="4"><button type="button" class="opt" role="radio" aria-checked="{{g.p}}" onClick="{{g.pick}}">{{g.t}}</button></sc-for></div></div>
+        <div class="r3"><label class="fld">Czas (min)<input class="inp nw-num" type="text" inputMode="numeric" value="{{dl.time}}" onChange="{{dl.onTime}}"></label><label class="fld">Białko (g)<input class="inp nw-num" type="text" inputMode="numeric" value="{{dl.p}}" onChange="{{dl.onP}}"></label><label class="fld">Tłuszcz (g)<input class="inp nw-num" type="text" inputMode="numeric" value="{{dl.f}}" onChange="{{dl.onF}}"></label></div>
+        <div class="r3"><label class="fld">Węgle (g)<input class="inp nw-num" type="text" inputMode="numeric" value="{{dl.c}}" onChange="{{dl.onC}}"></label><div class="fld"><span>Kalorie</span><span class="inp nw-num" style="display: flex; align-items: center; background: #fafafa; font-weight: 600"><span>{{dl.kcal}} kcal</span></span></div><div class="fld"><span>Kolor</span><div class="sws" role="radiogroup" aria-label="Kolor"><sc-for list="{{dl.cols}}" as="c" hint-placeholder-count="6"><button type="button" class="swc" role="radio" aria-checked="{{c.p}}" aria-label="{{c.l}}" style="{{c.s}}" onClick="{{c.pick}}"></button></sc-for></div></div></div>
+        <div class="fld"><span>Składniki <span class="hint">· {{dl.ingN}}</span></span>
+          <sc-if value="{{dl.hasIng}}" hint-placeholder-val="{{false}}"><div class="inglist"><sc-for list="{{dl.ing}}" as="i" hint-placeholder-count="2"><div><span>{{i.t}}</span><span style="display: flex; align-items: center; gap: 6px"><span class="hint nw-num" style="font-size: 13px">{{i.q}}</span><button type="button" class="btng ic xs" aria-label="{{i.dl}}" onClick="{{i.del}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></span></div></sc-for></div></sc-if>
+          <div class="ingr"><input class="inp" type="text" placeholder="Składnik" aria-label="Nazwa składnika" value="{{dl.iN}}" onChange="{{dl.onIN}}"><input class="inp nw-num" type="text" placeholder="Ilość" aria-label="Ilość" value="{{dl.iQ}}" onChange="{{dl.onIQ}}"><select class="inp" aria-label="Jednostka" onChange="{{dl.onIU}}"><sc-for list="{{dl.units}}" as="u" hint-placeholder-count="4"><option value="{{u.v}}" selected="{{u.sel}}">{{u.v}}</option></sc-for></select><button type="button" class="btn" onClick="{{dl.addIng}}">Dodaj</button></div>
+        </div>
+        <label class="fld"><span style="display: flex; gap: 6px; align-items: baseline">Kroki<span class="hint">każdy w nowej linii</span></span><textarea class="inp" rows="3" placeholder="Rozgrzej patelnię…" value="{{dl.st}}" onChange="{{dl.onSt}}"></textarea></label>
+        <div class="pvw"><div class="pvw-h">Podgląd</div><div class="pvw-b"><span style="{{dl.pvImg}}"></span><div style="display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1"><b style="font-weight: 600">{{dl.pvT}}</b><span class="hint" style="font-size: 12px">{{dl.pvMeta}}</span><span class="mac" aria-hidden="true"><i style="{{dl.mP}}"></i><i style="{{dl.mF}}"></i><i style="{{dl.mC}}"></i></span></div></div></div>
+      </div>
+      <div class="dlg-f"><sc-if value="{{dl.err}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert" style="margin-right: auto">{{dl.errTxt}}</span></sc-if><button type="button" class="btn" onClick="{{dl.close}}">Anuluj</button><button type="button" class="btnp" onClick="{{dl.save}}">Zapisz przepis</button></div>
+    </div>
+  </div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const R = [
+      { id: 'ow', t: 'Owsianka proteinowa z bananem', tag: 'Śniadanie', time: 10, kcal: 520, p: 38, f: 12, c: 66, col: ['#fde68a', '#f59e0b'], ing: [['Płatki owsiane', 70, 'g'], ['Mleko 2%', 250, 'ml'], ['Odżywka białkowa', 30, 'g'], ['Banan', 1, 'szt.'], ['Masło orzechowe', 10, 'g']], st: ['Zagotuj mleko i wsyp płatki, gotuj 3 minuty.', 'Zdejmij z ognia i wmieszaj odżywkę.', 'Dodaj pokrojonego banana i masło orzechowe.'] },
+      { id: 'kur', t: 'Kurczak teriyaki z ryżem', tag: 'Obiad', time: 30, kcal: 640, p: 48, f: 14, c: 78, col: ['#fed7aa', '#c2410c'], ing: [['Pierś z kurczaka', 180, 'g'], ['Ryż jaśminowy', 80, 'g'], ['Sos teriyaki', 30, 'ml'], ['Brokuł', 150, 'g'], ['Sezam', 5, 'g']], st: ['Ugotuj ryż według opakowania.', 'Pokrój kurczaka w kostkę i podsmaż 6–7 minut.', 'Dodaj sos i brokuł, duś 5 minut pod przykryciem.', 'Podawaj z ryżem i posyp sezamem.'] },
+      { id: 'skyr', t: 'Skyr z owocami i granolą', tag: 'Przekąska', time: 5, kcal: 310, p: 24, f: 6, c: 40, col: ['#e9d5ff', '#7c3aed'], ing: [['Skyr naturalny', 200, 'g'], ['Borówki', 80, 'g'], ['Granola', 30, 'g'], ['Miód', 5, 'g']], st: ['Przełóż skyr do miski.', 'Dodaj owoce i granolę, polej miodem.'] },
+      { id: 'mak', t: 'Makaron z tuńczykiem i pomidorami', tag: 'Obiad', time: 20, kcal: 590, p: 39, f: 13, c: 76, col: ['#fecaca', '#b91c1c'], ing: [['Makaron pełnoziarnisty', 90, 'g'], ['Tuńczyk w sosie własnym', 1, 'puszka'], ['Pomidory krojone', 200, 'g'], ['Czosnek', 2, 'ząbki'], ['Oliwa', 10, 'ml']], st: ['Ugotuj makaron al dente.', 'Na oliwie podsmaż czosnek, dodaj pomidory i duś 8 minut.', 'Wmieszaj tuńczyka i makaron.'] },
+      { id: 'jaj', t: 'Jajecznica na maśle z awokado', tag: 'Śniadanie', time: 10, kcal: 480, p: 26, f: 36, c: 12, col: ['#d9f99d', '#4d7c0f'], ing: [['Jajka', 3, 'szt.'], ['Masło', 10, 'g'], ['Awokado', 0.5, 'szt.'], ['Chleb żytni', 1, 'kromka']], st: ['Rozpuść masło na małym ogniu.', 'Wbij jajka i mieszaj powoli do ścięcia.', 'Podawaj z awokado i chlebem.'] },
+      { id: 'bow', t: 'Bowl z łososiem', tag: 'Kolacja', time: 25, kcal: 610, p: 36, f: 24, c: 58, col: ['#bae6fd', '#0369a1'], ing: [['Łosoś', 150, 'g'], ['Ryż do sushi', 70, 'g'], ['Edamame', 60, 'g'], ['Ogórek', 0.5, 'szt.'], ['Sos sojowy', 15, 'ml']], st: ['Ugotuj ryż i lekko ostudź.', 'Upiecz łososia 12 minut w 200°C.', 'Ułóż składniki w misce i polej sosem.'] }
+    ];
+    R.push(...(st.added || []));
+    const tag = st.tag || 'Wszystkie'; const q = (st.q || '').toLowerCase();
+    const vis = R.filter((r) => (tag === 'Wszystkie' || (tag === 'Wysokobiałkowe' ? r.p >= 35 : r.tag === tag)) && (!q || r.t.toLowerCase().indexOf(q) >= 0));
+    const sel = R.find((r) => r.id === st.sel) || vis[0] || R[0];
+    const srv = (st.srv || {})[sel.id] || 1;
+    const chk = (st.chk || {})[sel.id] || {};
+    const fav = !!(st.fav || {})[sel.id];
+    const bg = (r) => 'background:linear-gradient(135deg,' + r.col[0] + ' 0%,' + r.col[1] + ' 100%)';
+    const tot = (r) => r.p * 4 + r.f * 9 + r.c * 4;
+    const mac = (r) => ({ mP: 'flex:' + r.p * 4 + ';background:#3f7350', mF: 'flex:' + r.f * 9 + ';background:#eab308', mC: 'flex:' + r.c * 4 + ';background:#a7c4ae' });
+    const fmt = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
+    const setO = (k, v) => this.setState({ [k]: Object.assign({}, st[k] || {}, v) });
+    const dl = (() => {
+      const F = st.dl || null;
+      const up = (p) => this.setState({ dl: Object.assign({}, this.state.dl, p) });
+      const on = (k) => (e) => up({ [k]: e.target.value });
+      const close = () => this.setState({ dl: null });
+      const f = F || {};
+      const COLS = [['#fde68a', '#f59e0b', 'Żółty'], ['#fed7aa', '#c2410c', 'Pomarańczowy'], ['#fecaca', '#b91c1c', 'Czerwony'], ['#d9f99d', '#4d7c0f', 'Zielony'], ['#bae6fd', '#0369a1', 'Niebieski'], ['#e9d5ff', '#7c3aed', 'Fioletowy']];
+      const n = (v) => Math.max(0, parseFloat(String(v || '').replace(',', '.')) || 0);
+      const P = n(f.p), Fa = n(f.f), Cw = n(f.c);
+      const kcal = Math.round(P * 4 + Fa * 9 + Cw * 4);
+      const t = (f.t || '').trim();
+      const ing = f.ing || [];
+      const col = COLS[f.col || 0];
+      const tot = Math.max(1, P * 4 + Fa * 9 + Cw * 4);
+      return {
+        open: !!F, show: () => this.setState({ dl: { t: '', tag: 'Obiad', time: '20', p: '30', f: '15', c: '50', col: 0, ing: [], iN: '', iQ: '', iU: 'g', st: '' } }), close,
+        key: (e) => { if (e.key === 'Escape') close(); }, icS: 'background:#fef3c7;color:#713f12',
+        t: f.t || '', onT: on('t'), nameErr: !!f.tried && !t, nameInv: f.tried && !t ? 'true' : 'false', nameErrTxt: 'Nazwij przepis.',
+        tags: ['Śniadanie', 'Obiad', 'Kolacja', 'Przekąska'].map((g) => ({ t: g, p: f.tag === g ? 'true' : 'false', pick: () => up({ tag: g }) })),
+        time: f.time || '', onTime: on('time'), p: f.p || '', onP: on('p'), f: f.f || '', onF: on('f'), c: f.c || '', onC: on('c'), kcal,
+        cols: COLS.map((c, i) => ({ l: c[2], p: (f.col || 0) === i ? 'true' : 'false', s: 'background:linear-gradient(135deg,' + c[0] + ',' + c[1] + ')', pick: () => up({ col: i }) })),
+        ingN: ing.length ? ing.length + (ing.length === 1 ? ' składnik' : ing.length < 5 ? ' składniki' : ' składników') : 'brak',
+        hasIng: ing.length > 0, ing: ing.map((x, i) => ({ t: x[0], q: x[1] + ' ' + x[2], dl: 'Usuń ' + x[0], del: () => up({ ing: ing.filter((_, j) => j !== i) }) })),
+        iN: f.iN || '', onIN: on('iN'), iQ: f.iQ || '', onIQ: on('iQ'), onIU: on('iU'),
+        units: ['g', 'ml', 'szt.', 'łyżka'].map((v) => ({ v, sel: (f.iU || 'g') === v })),
+        addIng: () => { const nm = (f.iN || '').trim(); if (!nm) return; up({ ing: ing.concat([[nm, n(f.iQ) || 1, f.iU || 'g']]), iN: '', iQ: '' }); },
+        st: f.st || '', onSt: on('st'),
+        pvImg: 'width:64px;height:64px;border-radius:10px;flex:none;background:linear-gradient(135deg,' + col[0] + ',' + col[1] + ')',
+        pvT: t || 'Nazwa przepisu', pvMeta: f.tag + ' · ' + (f.time || '?') + ' min · ' + kcal + ' kcal · ' + P + ' g białka',
+        mP: 'flex:' + (P * 4 / tot) + ';background:#3f7350', mF: 'flex:' + (Fa * 9 / tot) + ';background:#eab308', mC: 'flex:' + (Cw * 4 / tot) + ';background:#a7c4ae',
+        err: false, errTxt: '',
+        save: () => {
+          if (!t) { up({ tried: true }); return; }
+          const id = 'u' + Date.now();
+          const steps = String(f.st || '').split('\n').map((x) => x.trim()).filter(Boolean);
+          this.setState({ added: (st.added || []).concat([{ id, t, tag: f.tag, time: Math.round(n(f.time)) || 15, kcal, p: P, f: Fa, c: Cw, col: [col[0], col[1]], ing: ing.length ? ing : [['Składniki dodasz później', 1, '']], st: steps.length ? steps : ['Kroki dodasz później.'] }]), dl: null, sel: id, tag: 'Wszystkie', q: '' });
+        }
+      };
+    })();
+    return { dl,
+      q: st.q || '', onQ: (e) => this.setState({ q: e.target.value }),
+      tags: ['Wszystkie', 'Śniadanie', 'Obiad', 'Kolacja', 'Przekąska', 'Wysokobiałkowe'].map((t) => ({ t, p: tag === t ? 'true' : 'false', pick: () => this.setState({ tag: t }) })),
+      items: vis.map((r) => Object.assign({ t: r.t, tag: r.tag, bg: bg(r), time: r.time + ' min', kcal: r.kcal + ' kcal', prot: r.p + ' g białka', p: r.id === sel.id ? 'true' : 'false', pick: () => this.setState({ sel: r.id }) }, mac(r))),
+      empty: vis.length === 0,
+      d: {
+        t: sel.t, bg: bg(sel), srv: srv + (srv === 1 ? ' porcja' : srv < 5 ? ' porcje' : ' porcji'),
+        mk: [['Kalorie', sel.kcal * srv + ''], ['Białko', sel.p * srv + ' g'], ['Tłuszcz', sel.f * srv + ' g'], ['Węgle', sel.c * srv + ' g']].map((m) => ({ l: m[0], v: m[1] })),
+        less: () => setO('srv', { [sel.id]: Math.max(1, srv - 1) }), more: () => setO('srv', { [sel.id]: Math.min(6, srv + 1) }),
+        ing: sel.ing.map((x, i) => ({ t: x[0], q: fmt(x[1] * srv) + ' ' + x[2], on: chk[i] ? 'true' : 'false', toggle: () => setO('chk', { [sel.id]: Object.assign({}, chk, { [i]: !chk[i] }) }) })),
+        steps: sel.st.map((t, i) => ({ n: String(i + 1), t })),
+        planTxt: (st.planned || {})[sel.id] ? 'Dodano do planu na dziś' : 'Dodaj do planu dnia · ' + sel.time + ' min', plan: () => setO('planned', { [sel.id]: true }),
+        fav: fav ? 'true' : 'false', favTxt: fav ? 'W ulubionych' : 'Do ulubionych', favT: () => setO('fav', { [sel.id]: !fav })
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

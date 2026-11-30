@@ -690,7 +690,7 @@ describe("TableCell: Subscriptions", () => {
       render(
         wTabeli(odnowienie, subskrypcja({ k: { amount: 37.99, cycle: "month" }, o: "2026-11-24", a: false }), vi.fn()),
       );
-      expect(screen.getByText("anulowana")).toHaveClass("bg-muted");
+      expect(screen.getByText("anulowana")).toHaveClass("bg-subtle");
       expect(screen.queryByText("za 9 dni")).not.toBeInTheDocument();
     });
 

@@ -3,20 +3,20 @@
 /* Tailwind nie skanuje docs/: przykłady klas w planach (np. `bg-[var(...)]`) dawały błędny CSS i `next dev` padał */
 @source not "../../docs";
 
-/* Tokeny COSS UI (makiety docs/design/mockups/coss/coss.css) — tylko jasny motyw */
+/* Tokeny COSS UI w motywie Northwind (docs/design/mockups/coss/northwind.css) — tylko jasny motyw */
 :root {
   --background: #ffffff;
-  --foreground: #262626;
+  --foreground: #18181b;
   --card: #ffffff;
-  --card-foreground: #262626;
+  --card-foreground: #18181b;
   --popover: #ffffff;
-  --popover-foreground: #262626;
-  --primary: #262626;
-  --primary-hover: #3a3a3a;
+  --popover-foreground: #18181b;
+  --primary: #18181b;
+  --primary-hover: #27272a;
   --primary-foreground: #fafafa;
-  --soft-foreground: rgba(38, 38, 38, .8);
-  --muted-foreground: #686868;
-  --meta: #686868;
+  --soft-foreground: rgba(24, 24, 27, .8);
+  --muted-foreground: #6b6b73;
+  --meta: #6b6b73;
   --faint-foreground: #737373;
   --muted: rgba(0, 0, 0, .04);
   --accent: rgba(0, 0, 0, .04);
@@ -25,36 +25,48 @@
   --active: rgba(0, 0, 0, .06);
   --panel: #fafafa;
   --sidebar: #fafafa;
-  --accent-foreground: #262626;
-  --secondary-foreground: #262626;
-  --border: rgba(0, 0, 0, .08);
+  --accent-foreground: #18181b;
+  --secondary-foreground: #18181b;
+  --border: rgba(0, 0, 0, .07);
   --border-soft: rgba(0, 0, 0, .06);
-  --sidebar-border: rgba(0, 0, 0, .06);
+  --sidebar-border: rgba(0, 0, 0, .07);
   --input: rgba(0, 0, 0, .1);
   --border-strong: rgba(0, 0, 0, .16);
-  --ring: #a3a3a3;
+  --ring: #6b6b73;
   --destructive: #ef4444;
   --destructive-hover: #f05252;
   --destructive-strong: #dc2626;
   --destructive-foreground: #b91c1c;
-  --destructive-soft: rgba(239, 68, 68, .08);
+  --destructive-soft: #fef2f2;
   --destructive-border: rgba(239, 68, 68, .24);
   --success: #15803d;
   --accent-brand: #15803d;
-  --success-soft: rgba(21, 128, 61, .08);
+  --success-soft: #ecfdf3;
   --success-border: rgba(21, 128, 61, .24);
   --info: #3b82f6;
   --info-foreground: #1d4ed8;
-  --info-soft: rgba(59, 130, 246, .08);
+  --info-soft: #eff6ff;
   --info-border: rgba(59, 130, 246, .24);
   --warning: #f59e0b;
-  --warning-foreground: #b45309;
-  --warning-soft: rgba(245, 158, 11, .08);
+  --warning-foreground: #92400e;
+  --warning-soft: #fef6e0;
   --warning-border: rgba(245, 158, 11, .28);
+  /* Motyw Northwind (docs/design/mockups/coss/northwind.css, northwind-2.css, a11y.css):
+     dane, limonkowy akcent, zieleń marki i obrys pól 3:1 (WCAG 1.4.11) */
+  --subtle: #f4f4f5;
+  --field-border: rgba(0, 0, 0, .42);
+  --data: #6b9a78;
+  --data-soft: #c9dccd;
+  --lime: #fde68a;
+  --lime-foreground: #713f12;
+  --brand: #3f7350;
+  --brand-soft: #f1f6f2;
+  --brand-foreground: #2f5239;
+  --brand-border: #a7c4ae;
   /* Poziomy heatmapy nawyków (CHabits.dc.html): 1 → jasna zieleń, 2 → średnia (stonowana #86c99f zamiast #4ade80 z makiety — decyzja 2026-11-20); 0 = active, 3 = success */
   --heat-1: #bbe5cc;
   --heat-2: #86c99f;
-  --radius: 10px;
+  --radius: 8px;
   /* Dolny pasek telefonu (MTabBar.dc.html): 56 px treści + dolny odstęp, co najmniej 8 px,
      a na iPhonie tyle, ile wymaga pasek gestów. Ta sama wartość odsuwa treść <main> i przyciski FAB. */
   --tabbar-h: calc(56px + max(8px, env(safe-area-inset-bottom)));
@@ -116,6 +128,16 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-warning-soft: var(--warning-soft);
   --color-warning-border: var(--warning-border);
+  --color-subtle: var(--subtle);
+  --color-field-border: var(--field-border);
+  --color-data: var(--data);
+  --color-data-soft: var(--data-soft);
+  --color-lime: var(--lime);
+  --color-lime-foreground: var(--lime-foreground);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-border: var(--brand-border);
   --color-heat-1: var(--heat-1);
   --color-heat-2: var(--heat-2);
 
@@ -128,8 +150,8 @@
   /* Cienie COSS */
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, .05);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, .06), 0 4px 6px -4px rgba(0, 0, 0, .06);
-  --shadow-btn: 0 1px 2px rgba(0, 0, 0, .05), inset 0 -1px 0 rgba(0, 0, 0, .04);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, .05), inset 0 -1px 0 rgba(0, 0, 0, .04);
+  --shadow-btn: 0 1px 2px rgba(0, 0, 0, .04);
+  --shadow-card: 0 0 #0000;
   --shadow-focus: 0 0 0 2px #fff, 0 0 0 4px var(--ring);
   --shadow-focus-inset: inset 0 0 0 2px var(--ring);
   --shadow-halo: 0 0 0 3px color-mix(in srgb, var(--ring) 24%, transparent);
@@ -150,6 +172,16 @@
     color: var(--foreground);
     font-family: var(--font-sans);
     font-feature-settings: "cv11";
+  }
+}
+
+/* Ograniczony ruch, gdy system o to prosi (WCAG 2.3.3, coss/a11y.css) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

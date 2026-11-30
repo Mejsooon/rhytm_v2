@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Dziś (Northwind)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.hero{display:grid;grid-template-columns:320px minmax(0,1fr)}
+.hero-l{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 20px 20px;border-right:1px solid rgba(0,0,0,.07)}
+.hero-l .ttl{align-self:stretch;display:flex;flex-direction:column;gap:2px}
+.gauge{position:relative;width:200px;height:214px;margin-top:4px}
+.gauge .v{position:absolute;left:25px;top:50px;width:150px;height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1}
+.gauge .v .pv,.gauge .v .pv *{font-size:48px;line-height:48px;font-weight:600;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#18181b}
+.gauge .v .n{display:inline-flex;align-items:baseline;justify-content:center;gap:2px}
+.gauge .v .n{color:#18181b}
+.gauge .v .pc{font-style:normal;font-size:22px;line-height:22px;font-weight:600;color:#52525b}
+.gauge .v div{font-size:12px;line-height:15px;color:#6b6b73;margin-top:4px;white-space:nowrap;text-align:center}
+.gauge .pill{position:absolute;left:50%;bottom:0;transform:translateX(-50%)}
+.chart{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr);gap:8px;padding:8px 20px 0}
+.ylab{display:flex;flex-direction:column;justify-content:space-between;height:180px;font-size:12px;color:#6b6b73;text-align:right;font-variant-numeric:tabular-nums}
+.plot{position:relative;height:180px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;border-bottom:1px solid rgba(0,0,0,.08)}
+.grid{position:absolute;left:0;right:0;border-top:1px dashed rgba(0,0,0,.07)}
+.day{position:relative;display:flex;align-items:flex-end;justify-content:center;gap:5px;height:100%}
+.bucket{position:relative;width:10px;border-radius:3px 3px 1px 1px}
+.skipdot{position:absolute;left:50%;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:#ea580c;box-shadow:0 0 0 2px #fff}
+.avg{position:absolute;left:0;right:0;border-top:1.5px dashed #eab308;z-index:1}
+.avg span{position:absolute;right:0;top:-12px;background:#fde68a;color:#713f12;font-size:12px;font-weight:600;padding:2px 6px;border-radius:6px}
+.xlab{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:6px 0 0 44px;padding-right:20px;font-size:12px;color:#6b6b73;text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:12px 20px 16px;font-size:13px;color:#52525b}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.cards3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.stack{display:flex;gap:3px;height:8px;margin:14px 20px 6px}
+.stack span{border-radius:2px}
+.lrow{display:flex;align-items:center;justify-content:space-between;padding:7px 20px;font-size:14px}
+.lrow span{display:flex;align-items:center;gap:8px;color:#3f3f46}
+.lrow i{width:8px;height:8px;border-radius:2px;display:inline-block}
+@media (max-width:1100px){.hero{grid-template-columns:1fr}.hero-l{border-right:0;border-bottom:1px solid rgba(0,0,0,.07)}.cards3{grid-template-columns:1fr}}
+</style>
+</helmet>
+<div class="nw">
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="dzis" bell="{{false}}" min-height="1300" hint-size="100%,1300px"></dc-import></div>
+  <main id="tresc" tabindex="-1" class="nw-main" onKeyDown="{{escKey}}">
+    <header class="nw-top">
+      <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><b>Dziś</b></nav>
+      <div class="nw-actions">
+        <span class="hint" style="display: inline-flex; align-items: center; gap: 6px; margin-right: 4px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2"></path></svg>16:20 · Warszawa</span>
+        <a href="NWCalendar.dc.html" class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM3 10h18M8 3v4M16 3v4"></path></svg>16 – 22 lis</a>
+        <span style="position: relative; display: inline-flex">
+          <a href="NWBlockDialog.dc.html" class="btnp" style="border-top-right-radius: 0; border-bottom-right-radius: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Dodaj blok</a>
+          <button type="button" class="btnp ic" aria-label="Więcej sposobów dodawania" aria-haspopup="menu" aria-expanded="{{menuE}}" onClick="{{toggleMenu}}" style="border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid rgba(255,255,255,.18)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <sc-if value="{{menuOn}}" hint-placeholder-val="{{false}}"><div role="menu" aria-label="Dodaj" class="pop" style="position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 260px; padding: 4px; display: flex; flex-direction: column">
+            <a role="menuitem" class="mi" href="NWQuickAdd.dc.html">Szybko dodaj…<span class="kbd" style="margin-left: auto">Ctrl ⇧ K</span></a>
+            <div class="mi-sep"></div>
+            <a role="menuitem" class="mi" href="NWRunDialog.dc.html">Zapisz bieg</a>
+            <a role="menuitem" class="mi" href="NWGymLog.dc.html">Rozpocznij trening na siłowni</a>
+            <a role="menuitem" class="mi" href="NWActivityDialog.dc.html">Inny sport</a>
+            <div class="mi-sep"></div>
+            <a role="menuitem" class="mi" href="NWSleepDialog.dc.html">Zapisz sen</a>
+            <a role="menuitem" class="mi" href="NWHabitDialog.dc.html">Dodaj nawyk</a>
+          </div></sc-if>
+        </span>
+      </div>
+    </header>
+
+    <div class="nw-page">
+      <div class="nw-head">
+        <div><h1>Dziś</h1><p>Wtorek, 17 listopada · 7 bloków w planie · 1 pominięty</p></div>
+        <div class="seg" role="group" aria-label="Zakres podsumowania"><sc-for list="{{ranges}}" as="r" hint-placeholder-count="2"><button type="button" aria-pressed="{{r.p}}" onClick="{{r.pick}}">{{r.t}}</button></sc-for></div>
+      </div>
+
+      <section class="nw-card hero" aria-labelledby="sum-t">
+        <div class="hero-l">
+          <div class="ttl">
+            <span style="display: flex; align-items: center; gap: 8px"><h2 id="sum-t" style="margin: 0; font-size: 15px; font-weight: 600">{{S.title}}</h2><span class="pill lime">w toku</span></span>
+            <span class="hint num">{{S.range}}</span>
+          </div>
+          <div class="gauge">
+            <svg width="200" height="188" viewBox="0 0 200 188" role="img" aria-label="{{S.aria}}">
+                            <circle cx="100" cy="100" r="80" fill="none" stroke="#f4f4f5" stroke-width="14" stroke-linecap="round" pathLength="100" stroke-dasharray="83.3 100" transform="rotate(120 100 100)"></circle>
+              <circle cx="100" cy="100" r="80" fill="none" stroke="{{S.arcC}}" stroke-width="14" stroke-linecap="round" pathLength="100" stroke-dasharray="{{S.dash}}" transform="rotate(120 100 100)"></circle>
+              <circle cx="100" cy="100" r="62" fill="none" stroke="rgba(0,0,0,.08)" stroke-width="1" stroke-dasharray="1.5 4"></circle>
+              <circle cx="{{S.ex}}" cy="{{S.ey}}" r="5" fill="#fff" stroke="{{S.dotC}}" stroke-width="3"></circle>
+            </svg>
+            <div class="v" aria-hidden="true"><span class="n"><b class="pv">{{S.pct}}</b><i class="pc">%</i></span></div>
+            <span class="pill lime" style="height: 22px">{{S.delta}}</span>
+          </div>
+          <p class="muted" style="margin: 4px 0 0; text-align: center; font-size: 13px; line-height: 1.45">{{S.note}}</p>
+          <a href="NWCalendar.dc.html" style="font-size: 13px; color: #18181b; text-underline-offset: 3px">Zobacz pominięte bloki</a>
+        </div>
+        <div style="min-width: 0; display: flex; flex-direction: column">
+          <div class="nw-kpis" style="border-bottom: 1px solid rgba(0,0,0,.07)">
+            <sc-for list="{{S.kpis}}" as="k" hint-placeholder-count="4"><div class="nw-kpi"><span class="nw-kpi-l">{{k.l}}</span><span class="nw-kpi-v"><b>{{k.v}}</b><small>{{k.u}}</small><span class="{{k.pc}}">{{k.d}}</span></span></div></sc-for>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px 4px"><span style="font-weight: 500">Godziny w blokach</span><span class="hint">rano · popołudnie · wieczór</span></div>
+          <div class="chart" role="img" aria-label="{{chartAria}}">
+            <div class="ylab" aria-hidden="true"><span>4 h</span><span>3 h</span><span>2 h</span><span>1 h</span><span>0</span></div>
+            <div class="plot" aria-hidden="true">
+              <div class="grid" style="top: 25%"></div><div class="grid" style="top: 50%"></div><div class="grid" style="top: 75%"></div>
+              <div class="avg" style="{{avgS}}"><span>śr. 2,1 h</span></div>
+              <sc-for list="{{days}}" as="d" hint-placeholder-count="7"><div class="day"><sc-for list="{{d.b}}" as="b" hint-placeholder-count="3"><div class="bucket" style="{{b.s}}"><sc-if value="{{b.skip}}" hint-placeholder-val="{{false}}"><span class="skipdot" style="top: -14px"></span></sc-if></div></sc-for></div></sc-for>
+            </div>
+          </div>
+          <div class="xlab" aria-hidden="true"><sc-for list="{{days}}" as="d" hint-placeholder-count="7"><span style="{{d.ls}}">{{d.l}}</span></sc-for></div>
+          <div class="legend"><span><i style="background: #6b9a78"></i>Zrobione</span><span><i style="background: #ea580c"></i>Pominięte</span><span class="hint">Jasne słupki to plan na resztę tygodnia</span></div>
+        </div>
+      </section>
+
+      <section aria-labelledby="plan-t" style="display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+          <h2 id="plan-t" class="nw-sec">Plan dnia <span class="nw-count">{{rowCount}}</span></h2>
+          <div class="nw-actions">
+            <button type="button" class="btng sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4"></path></svg>Filtruj</button>
+            <button type="button" class="btng sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"></path></svg>Sortuj</button>
+            <a href="NWCalendar.dc.html" class="btn sm">Otwórz kalendarz</a>
+          </div>
+        </div>
+        <div class="nwt-wrap">
+          <table class="nwt">
+            <thead><tr>
+              <th class="ck"><input type="checkbox" aria-label="Zaznacz wszystkie bloki" checked="{{allOn}}" onChange="{{toggleAll}}"></th>
+              <th><span class="thi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16"></path></svg>Blok</span></th>
+              <th><span class="thi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"></path></svg>Status</span></th>
+              <th><span class="thi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01"></path></svg>Kategoria</span></th>
+              <th><span class="thi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2"></path></svg>Godziny</span></th>
+              <th><span class="thi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Zadania</span></th>
+              <th class="r"><span class="thi">Czas</span></th>
+              <th><span class="thi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path></svg>Przypomnienie</span></th>
+            </tr></thead>
+            <tbody>
+              <sc-for list="{{rows}}" as="r" hint-placeholder-count="7"><tr aria-selected="{{r.sel}}">
+                <td class="ck"><input type="checkbox" aria-label="{{r.ckLbl}}" checked="{{r.on}}" onChange="{{r.toggle}}"></td>
+                <td><a href="NWCalendarDay.dc.html" class="nw-name"><span class="nw-ic" style="{{r.icS}}" aria-hidden="true">{{r.ini}}</span>{{r.t}}</a></td>
+                <td><span class="{{r.stC}}">{{r.st}}</span></td>
+                <td><span style="display: inline-flex; align-items: center; gap: 8px"><span style="{{r.catS}}" aria-hidden="true"></span>{{r.cat}}</span></td>
+                <td class="nw-num">{{r.time}}</td>
+                <td><span style="display: inline-flex; align-items: center; gap: 10px"><span class="nw-num" style="min-width: 28px">{{r.tasks}}</span><span class="mbar" aria-hidden="true"><span style="{{r.barS}}"></span></span></span></td>
+                <td class="r">{{r.dur}}</td>
+                <td class="hint">{{r.rem}}</td>
+              </tr></sc-for>
+            </tbody>
+          </table>
+        </div>
+        <sc-if value="{{anySel}}" hint-placeholder-val="{{false}}">
+          <div class="nw-bulk" role="toolbar" aria-label="Akcje dla zaznaczonych bloków"><span class="nw-num">{{selTxt}}</span><span class="sep"></span><button type="button">Przesuń na jutro</button><button type="button">Duplikuj</button><button type="button" class="del">Usuń</button><button type="button" aria-label="Odznacz wszystkie" onClick="{{clearSel}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+        </sc-if>
+      </section>
+
+      <div class="cards3">
+        <section class="nw-card" aria-labelledby="feed-t">
+          <div class="nw-card-h"><h2 id="feed-t">Ostatnio</h2><a href="NWNotifications.dc.html">Wszystko</a></div>
+          <ul class="nw-feed">
+            <li><span class="nw-dotic" style="background: #eff6ff; color: #1d4ed8"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg></span><div style="flex: 1; min-width: 0"><div style="display: flex; justify-content: space-between; gap: 8px"><b style="font-weight: 500">Bieg 10 km</b><span class="hint num">teraz</span></div><div class="hint" style="font-size: 13px">W toku · 6,1 km, tempo 5:52 /km</div></div></li>
+            <li><span class="nw-dotic" style="background: #ecfdf3; color: #15803d"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span><div style="flex: 1; min-width: 0"><div style="display: flex; justify-content: space-between; gap: 8px"><b style="font-weight: 500">Wykład — Systemy operacyjne</b><span class="hint num">2 h</span></div><div class="hint" style="font-size: 13px">Zakończony · dodano notatkę</div></div></li>
+            <li><span class="nw-dotic" style="background: #ecfdf3; color: #15803d"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span><div style="flex: 1; min-width: 0"><div style="display: flex; justify-content: space-between; gap: 8px"><b style="font-weight: 500">rhytm — kod</b><span class="hint num">4 h</span></div><div class="hint" style="font-size: 13px">4 z 5 zadań · „Migracje” przeniesione na jutro</div></div></li>
+            <li><span class="nw-dotic" style="background: #fef2f2; color: #b91c1c"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></span><div style="flex: 1; min-width: 0"><div style="display: flex; justify-content: space-between; gap: 8px"><b style="font-weight: 500">Rozciąganie</b><span class="hint num">9 h</span></div><div class="hint" style="font-size: 13px">Pominięte · przesunięte na jutro 07:30</div></div></li>
+            <li><span class="nw-dotic" style="background: #f1f6f2; color: #3f7350"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"></path></svg></span><div style="flex: 1; min-width: 0"><div style="display: flex; justify-content: space-between; gap: 8px"><b style="font-weight: 500">Sen 7:40</b><span class="hint num">10 h</span></div><div class="hint" style="font-size: 13px">Zaśnięcie 23:10 · pobudka 06:50</div></div></li>
+          </ul>
+        </section>
+
+        <section class="nw-card" aria-labelledby="subs-t">
+          <div class="nw-card-h"><h2 id="subs-t">Subskrypcje miesięcznie</h2><a href="NWMain.dc.html">Szczegóły</a></div>
+          <div style="padding: 14px 20px 0; display: flex; align-items: baseline; gap: 8px"><b class="nw-num" style="font-size: 26px; font-weight: 600; letter-spacing: -.02em">517,79 zł</b><span class="hint">≈ 6 213 zł rocznie</span></div>
+          <div class="stack" role="img" aria-label="Praca 199,00 zł, Zdrowie 129,00 zł, Rozrywka 96,98 zł, pozostałe 92,81 zł"><span style="flex: 199; background: #18181b"></span><span style="flex: 129; background: #6b9a78"></span><span style="flex: 97; background: #a7c4ae"></span><span style="flex: 93; background: #facc15"></span></div>
+          <div class="lrow"><span><i style="background: #18181b"></i>Praca</span><b class="nw-num" style="font-weight: 500">199,00 zł</b></div>
+          <div class="lrow"><span><i style="background: #6b9a78"></i>Zdrowie</span><b class="nw-num" style="font-weight: 500">129,00 zł</b></div>
+          <div class="lrow"><span><i style="background: #a7c4ae"></i>Rozrywka</span><b class="nw-num" style="font-weight: 500">96,98 zł</b></div>
+          <div style="padding: 10px 20px 18px"><div class="nw-banner"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2"></path></svg>Jutro odnowienie: Netflix · 43,00 zł</div></div>
+        </section>
+
+        <section class="nw-card" aria-labelledby="hab-t">
+          <div class="nw-card-h"><h2 id="hab-t">Nawyki na dziś</h2><a href="NWHabits.dc.html">Wszystkie</a></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 20px 8px">
+            <sc-for list="{{habits}}" as="h" hint-placeholder-count="5"><button type="button" class="nw-chip" aria-pressed="{{h.p}}" onClick="{{h.toggle}}"><span style="{{h.boxS}}" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"></path></svg></span>{{h.t}}</button></sc-for>
+          </div>
+          <p class="hint" style="margin: 0; padding: 4px 20px 18px">{{habTxt}}</p>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const range = st.range || 'week';
+    const pole = this.props.pole === true || this.props.pole === 'true';
+    const SUM = {
+      week: { title: 'Ten tydzień', range: 'pn 16 – nd 22 lis · stan na wtorek 16:20', pct: 85, delta: '+6 pkt vs pn–wt tyg. 46',
+        note: 'Zrobione 11 z 13 bloków. 1 pominięty, 1 w toku.',
+        kpis: [['Treningi', '0', '/ 4', 'jak pn–wt', 'pill eq'], ['Bieg', '0', '/ 25 km', 'dziś 10 km', 'pill eq'], ['Nawyki', '80', '% dni', '−3 pkt', 'pill dn'], ['Sen', '7:25', 'śr. / 8:00', '+4 min', 'pill up']] },
+      month: { title: 'Listopad', range: '1 – 30 lis · stan na 17 lis', pct: 81, delta: '+4 pkt vs 1–17 paź',
+        note: 'Zrobione 96 z 118 bloków. 9 pominiętych.',
+        kpis: [['Treningi', '9', '/ 16', '+2', 'pill up'], ['Bieg', '42,3', '/ 100 km', '+8,1 km', 'pill up'], ['Nawyki', '78', '% dni', '+5 pkt', 'pill up'], ['Sen', '7:31', 'śr. / 8:00', '−6 min', 'pill dn']] }
+    }[range];
+    const a = (120 + 300 * SUM.pct / 100) * Math.PI / 180;
+    if (pole) SUM.kpis = [['Pole dance', '0', '/ 2 sesje', 'jak pn–wt', 'pill eq']].concat(SUM.kpis.slice(1).filter((k) => k[0] !== 'Bieg')).concat([['Kroki', '6 240', 'dziś', '+12%', 'pill up']]);
+    const S = Object.assign({}, SUM, {
+      dash: (83.3 * SUM.pct / 100).toFixed(1) + ' 100',
+      // kolor łuku zależy od wyniku: < 50% terakota, 50–79% masło, od 80% szałwia
+      arcC: SUM.pct >= 80 ? '#3f7350' : SUM.pct >= 50 ? '#eab308' : '#d9734e', dotC: SUM.pct >= 80 ? '#2f5239' : SUM.pct >= 50 ? '#ca8a04' : '#b4472a',
+      ex: (100 + 80 * Math.cos(a)).toFixed(1), ey: (100 + 80 * Math.sin(a)).toFixed(1),
+      aria: SUM.pct + '% bloków wykonanych, ' + SUM.delta,
+      kpis: SUM.kpis.map((k) => ({ l: k[0], v: k[1], u: k[2], d: k[3], pc: k[4] }))
+    });
+    const ranges = [['week', 'Tydzień'], ['month', 'Miesiąc']].map((r) => ({ t: r[1], p: r[0] === range ? 'true' : 'false', pick: () => this.setState({ range: r[0] }) }));
+
+    // godziny w blokach: [rano, popołudnie, wieczór]; plan = jasny słupek; skip = pominięty blok
+    const D = [
+      ['pn 16', [1.5, 2.5, 2.0], [0, 0, 0], 'done'],
+      ['wt 17', [3.0, 2.5, 2.0], [1, 0, 0], 'today'],
+      ['śr 18', [2.5, 3.0, 1.5], [0, 0, 0], 'plan'],
+      ['cz 19', [2.0, 2.5, 2.0], [0, 0, 0], 'plan'],
+      ['pt 20', [3.0, 2.0, 1.0], [0, 0, 0], 'plan'],
+      ['sb 21', [1.0, 2.0, 0.5], [0, 0, 0], 'plan'],
+      ['nd 22', [1.5, 1.0, 1.0], [0, 0, 0], 'plan']
+    ];
+    const days = D.map((d) => ({
+      l: d[0], ls: d[3] === 'today' ? 'color:#18181b;font-weight:600' : '',
+      b: d[1].map((h, i) => {
+        const planned = d[3] === 'plan' || (d[3] === 'today' && i === 2);
+        const live = d[3] === 'today' && i === 1;
+        return { skip: !!d[2][i], s: 'height:' + (h / 4 * 100) + '%;background:' + (planned ? '#c9dccd' : live ? 'repeating-linear-gradient(135deg,#6b9a78 0 4px,#6b9a78 4px 8px)' : '#6b9a78') };
+      })
+    }));
+    const chartAria = 'Godziny w blokach w tym tygodniu: poniedziałek 6 h zrobione, wtorek 7,5 h (w tym 0,5 h pominięte), od środy plan od 3,5 do 7 h dziennie. Średnio 2,1 h na porę dnia.';
+
+    const R = [
+      ['Poranna rutyna', 'PR', '#fef6e0', '#92400e', 'Zrobiony', 'st ok', 'Dom', '#a16207', '07:00–07:30', [3, 3], '30 min', '—'],
+      ['Rozciąganie', 'RO', '#fef2f2', '#b91c1c', 'Pominięty', 'st bad', 'Sport', '#c2410c', '07:30–07:45', [0, 1], '15 min', 'push 07:25'],
+      ['rhytm — kod', 'RK', '#ecfdf3', '#15803d', 'Zrobiony', 'st ok', 'Projekty', '#15803d', '10:00–12:30', [4, 5], '2 h 30 min', 'push 09:50'],
+      ['Wykład — Systemy operacyjne', 'WS', '#eff6ff', '#1d4ed8', 'Zrobiony', 'st ok', 'Studia · Google', '#1d4ed8', '13:00–14:30', [0, 0], '1 h 30 min', '—'],
+      ['Bieg 10 km', 'BI', '#eff6ff', '#1d4ed8', 'W toku', 'st run', 'Sport', '#c2410c', '16:00–17:00', [0, 0], '1 h', 'push 15:45'],
+      ['Nauka do kolokwium', 'NK', '#f1f6f2', '#2f5239', 'Zaplanowany', 'st idle', 'Studia', '#1d4ed8', '18:30–20:00', [0, 4], '1 h 30 min', 'push 18:20'],
+      ['Czytanie', 'CZ', '#f4f4f5', '#3f3f46', 'Zaplanowany', 'st idle', 'Dom', '#a16207', '21:30–22:00', [0, 1], '30 min', '—']
+    ];
+    const sel = st.sel || {};
+    const rows = R.map((r, i) => {
+      const on = !!sel[i];
+      const tot = r[9][1];
+      return {
+        t: r[0], ini: r[1], icS: 'background:' + r[2] + ';color:' + r[3], st: r[4], stC: r[5], cat: r[6],
+        catS: 'width:8px;height:8px;border-radius:50%;background:' + r[7], time: r[8],
+        tasks: tot ? r[9][0] + '/' + tot : '—', barS: 'width:' + (tot ? Math.round(r[9][0] / tot * 100) : 0) + '%',
+        dur: r[10], rem: r[11], on, sel: on ? 'true' : 'false', ckLbl: 'Zaznacz blok ' + r[0],
+        toggle: () => this.setState({ sel: Object.assign({}, sel, { [i]: !on }) })
+      };
+    });
+    const n = rows.filter((r) => r.on).length;
+    const HB = [['Woda 2 l', true], ['Czytanie 20 min', false], ['Bez telefonu po 23:00', false], ['Suplementy', true], ['Bez słodyczy', true]];
+    const hd = st.hab || {};
+    const habits = HB.map((h, i) => {
+      const done = hd[i] === undefined ? h[1] : hd[i];
+      return { t: h[0], p: done ? 'true' : 'false', boxS: 'width:16px;height:16px;border-radius:5px;display:grid;place-items:center;' + (done ? 'background:#3f7350;color:#fff' : 'border:1.5px solid rgba(0,0,0,.42);color:transparent'),
+        toggle: () => this.setState({ hab: Object.assign({}, hd, { [i]: !done }) }) };
+    });
+    const doneN = habits.filter((h) => h.p === 'true').length;
+    return {
+      S, ranges, days, chartAria,
+      menuOn: !!st.menu, menuE: st.menu ? 'true' : 'false', toggleMenu: () => this.setState({ menu: !st.menu }),
+      escKey: (e) => { if (e.key === 'Escape' && st.menu) this.setState({ menu: false }); }, avgS: 'bottom:' + (2.1 / 4 * 100) + '%',
+      rows, rowCount: rows.length, anySel: n > 0, selTxt: n + (n === 1 ? ' zaznaczony' : ' zaznaczone'), allOn: n === rows.length,
+      toggleAll: () => this.setState({ sel: n === rows.length ? {} : Object.fromEntries(rows.map((r, i) => [i, true])) }),
+      clearSel: () => this.setState({ sel: {} }),
+      habits, habTxt: doneN + ' z 5 zrobione · Woda 2 l: seria 12 dni'
+    };
+  }
+}
+</script>
+</body>
+</html>

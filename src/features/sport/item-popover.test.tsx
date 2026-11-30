@@ -52,7 +52,7 @@ describe("ItemPopover", () => {
 
   it("odznaka SIŁA jest szara", () => {
     const sila = wyrenderuj("s:a1000000-0000-4000-8000-000000000012");
-    expect(within(sila.dymek).getByText("SIŁA")).toHaveClass("bg-muted");
+    expect(within(sila.dymek).getByText("SIŁA")).toHaveClass("bg-subtle");
   });
 
   it("bieg wykonany: Dystans / Czas / Tempo / Kcal / Trudność / Godzina i „Edytuj”", async () => {

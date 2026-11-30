@@ -50,7 +50,7 @@ export function WeekCard({
             className="grid min-h-12 grid-cols-[110px_minmax(0,1fr)_150px_150px_110px] items-center gap-4 border-t border-black/[.06] first:border-t-0"
           >
             <span className="font-medium">{b.label}</span>
-            {/* .bar: 8 px, tło rgba(0,0,0,.06), wypełnienie #262626 */}
+            {/* .bar: 8 px, tło rgba(0,0,0,.06), wypełnienie #18181b */}
             <div
               role="progressbar"
               aria-label={b.label}
@@ -79,7 +79,7 @@ export function WeekCard({
               {b.delta && (
                 <StatusBadge
                   tone={b.delta.dir === "up" ? "green" : b.delta.dir === "down" ? "orange" : "gray"}
-                  className="gap-1 tabular-nums"
+                  className="gap-1 tabular-nums before:hidden"
                 >
                   {b.delta.dir === "up" && <ChevronUp size={12} aria-hidden="true" />}
                   {b.delta.dir === "down" && <ChevronDown size={12} aria-hidden="true" />}

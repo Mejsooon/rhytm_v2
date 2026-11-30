@@ -287,7 +287,7 @@ export function ActivityDialog({
             aria-label={`Kolor ${c}`}
             aria-pressed={c === wybranyKolor}
             onClick={() => setKolor(c)}
-            className="grid size-[26px] cursor-pointer place-items-center rounded-full border-0 text-white outline-none focus-visible:shadow-focus aria-pressed:shadow-[0_0_0_2px_#fff,0_0_0_4px_#262626]"
+            className="grid size-[26px] cursor-pointer place-items-center rounded-full border-0 text-white outline-none focus-visible:shadow-focus aria-pressed:shadow-[0_0_0_2px_#fff,0_0_0_4px_#18181b]"
             style={{ background: c }}
           >
             {c === wybranyKolor && <Check size={14} strokeWidth={3} aria-hidden="true" />}
@@ -358,7 +358,7 @@ export function ActivityDialog({
               type="button"
               aria-pressed={trudnosc === n}
               onClick={() => setTrudnosc(trudnosc === n ? null : n)}
-              className="size-8 cursor-pointer rounded-[10px] border border-input bg-white text-[13px] font-medium tabular-nums outline-none focus-visible:shadow-focus aria-pressed:border-warning aria-pressed:bg-warning aria-pressed:text-white"
+              className="size-8 cursor-pointer rounded-md border border-input bg-white text-[13px] font-medium tabular-nums outline-none focus-visible:shadow-focus aria-pressed:border-warning aria-pressed:bg-warning aria-pressed:text-white"
             >
               {n}
             </button>

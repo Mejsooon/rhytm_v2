@@ -261,7 +261,7 @@ export function MToday({
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-xs text-muted-foreground tabular-nums">{b.right}</span>
                   {b.delta && (
-                    <StatusBadge tone={b.delta.dir === "up" ? "green" : b.delta.dir === "down" ? "orange" : "gray"} className="gap-1 tabular-nums">
+                    <StatusBadge tone={b.delta.dir === "up" ? "green" : b.delta.dir === "down" ? "orange" : "gray"} className="gap-1 tabular-nums before:hidden">
                       {b.delta.dir === "up" && <ArrowUp size={12} aria-hidden="true" />}
                       {b.delta.dir === "down" && <ArrowDown size={12} aria-hidden="true" />}
                       {b.delta.text}
@@ -313,7 +313,7 @@ export function MToday({
                     </span>
                     <span
                       aria-hidden="true"
-                      className={`box-border grid size-[18px] shrink-0 place-items-center rounded-sm border-[1.5px] ${h.done ? "border-foreground bg-foreground text-[#fafafa]" : "border-black/30"}`}
+                      className={`box-border grid size-[18px] shrink-0 place-items-center rounded-sm border-[1.5px] ${h.done ? "border-foreground bg-foreground text-[#fafafa]" : "border-field-border"}`}
                     >
                       {h.done && <Check size={14} strokeWidth={2.5} />}
                     </span>

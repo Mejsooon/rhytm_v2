@@ -265,7 +265,7 @@ export function CsvImportDialog({
 
       {krok === 2 && (
         <>
-          <div className="flex items-center gap-2.5 rounded-[10px] bg-black/[.035] px-3 py-2.5">
+          <div className="flex items-center gap-2.5 rounded-md bg-black/[.035] px-3 py-2.5">
             <span className="inline-flex size-[30px] flex-none items-center justify-center rounded-[9px] bg-white">
               <Layers size={14} aria-hidden="true" />
             </span>

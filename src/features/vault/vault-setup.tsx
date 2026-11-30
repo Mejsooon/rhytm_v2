@@ -134,7 +134,7 @@ export function VaultSetup({ onCancel, ekran = false }: { onCancel: () => void; 
 
       <div className="flex flex-col gap-4 px-6 pb-5">
         {/* Ostrzeżenie (#fff7ed / #9a3412) przed polami */}
-        <div className="flex items-start gap-2 rounded-[10px] bg-[#fff7ed] px-3 py-2.5 text-[13px] leading-[1.45] text-[#9a3412]">
+        <div className="flex items-start gap-2 rounded-md bg-[#fff7ed] px-3 py-2.5 text-[13px] leading-[1.45] text-[#9a3412]">
           <TriangleAlert aria-hidden="true" className="mt-px size-4 flex-none" />
           <span>
             Użyj innego hasła niż do konta. Zapomnianego hasła głównego <b>nie da się odzyskać</b>.

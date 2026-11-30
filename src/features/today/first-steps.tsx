@@ -105,7 +105,7 @@ export function FirstSteps({
                       () => setReczne((r) => ({ ...r, [s.k]: jest })),
                     );
                   }}
-                  className={`grid size-5 flex-none cursor-pointer place-items-center rounded-full border p-0 outline-none focus-visible:shadow-focus ${jest ? "border-success bg-success text-white" : "border-input bg-white"}`}
+                  className={`grid size-5 flex-none cursor-pointer place-items-center rounded-full border p-0 outline-none focus-visible:shadow-focus ${jest ? "border-success bg-success text-white" : "border-field-border bg-white"}`}
                 >
                   {jest && <Check size={12} aria-hidden="true" />}
                 </button>

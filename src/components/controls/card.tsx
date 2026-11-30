@@ -2,12 +2,12 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// .card z coss.css: ramka, promień 16 px, cień xs + wewnętrzna linia u dołu
+// .card z motywu Northwind: cienka ramka, promień 12 px, bez cienia
 export function Card({ className, children, ...div }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "relative flex flex-col rounded-xl border border-border bg-white bg-clip-padding shadow-card",
+        "relative flex flex-col rounded-lg border border-border bg-white bg-clip-padding shadow-card",
         className,
       )}
       {...div}
@@ -69,7 +69,7 @@ export function CardFooter({ className, children, ...div }: React.ComponentProps
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2.5 border-t border-border bg-black/[.025] px-6 py-3.5 rounded-b-[15px]",
+        "flex flex-wrap items-center justify-between gap-2.5 border-t border-border bg-panel px-6 py-3.5 rounded-b-[11px]",
         className,
       )}
       {...div}

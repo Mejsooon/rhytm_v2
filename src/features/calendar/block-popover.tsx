@@ -180,7 +180,7 @@ export function BlockDetails({
                     checked={t.done}
                     disabled={tymczasowe}
                     onChange={() => przelacz(t)}
-                    className="peer m-0 size-4 flex-none cursor-pointer appearance-none rounded-[4px] border border-input bg-white shadow-xs outline-none checked:border-primary checked:bg-primary focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-[.64]"
+                    className="peer m-0 size-4 flex-none cursor-pointer appearance-none rounded-[4px] border border-field-border bg-white shadow-xs outline-none checked:border-primary checked:bg-primary focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-[.64]"
                   />
                   <CheckIcon
                     aria-hidden="true"
@@ -207,7 +207,7 @@ export function BlockDetails({
           );
         })}
         {/* .igroup 30 px z ikoną + */}
-        <label className="mt-0.5 flex h-[30px] items-center gap-2 rounded-md border border-input bg-white bg-clip-padding px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo max-[799px]:h-11">
+        <label className="mt-0.5 flex h-[30px] items-center gap-2 rounded-md border border-field-border bg-white bg-clip-padding px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo max-[799px]:h-11">
           <Plus size={14} aria-hidden="true" className="flex-none" />
           <input
             type="text"

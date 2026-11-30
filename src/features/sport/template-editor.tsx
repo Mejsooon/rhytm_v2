@@ -363,7 +363,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
                     {/* Serie −/+ w jednej ramce (30 px) jak w makiecie */}
                     <span
                       data-testid="stepper-serii"
-                      className="inline-flex h-[30px] max-[799px]:h-11 items-center justify-self-start overflow-hidden rounded-md border border-input bg-white shadow-xs"
+                      className="inline-flex h-[30px] max-[799px]:h-11 items-center justify-self-start overflow-hidden rounded-md border border-field-border bg-white shadow-xs"
                     >
                       <Button
                         variant="ghost"

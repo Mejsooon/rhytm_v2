@@ -121,7 +121,7 @@ export function SearchView() {
       {/* Nagłówek telefonu: m-head bez ramki; web: samo pole z odstępem */}
       <header className="m-head gap-2 border-b-0 bg-transparent pr-2 pl-4 min-[800px]:min-h-0 min-[800px]:justify-start min-[800px]:px-6 min-[800px]:pt-4">
         {/* .igroup 44 px: lupa + pole 16 px */}
-        <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-input bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo min-[800px]:max-w-[480px] min-[800px]:flex-none min-[800px]:basis-full">
+        <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-field-border bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo min-[800px]:max-w-[480px] min-[800px]:flex-none min-[800px]:basis-full">
           <Search size={18} aria-hidden="true" className="flex-none" />
           <input
             ref={poleRef}

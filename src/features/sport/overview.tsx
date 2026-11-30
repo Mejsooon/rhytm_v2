@@ -34,7 +34,7 @@ function Ikona({ item }: { item: SportItem }) {
   const Znak = item.kind === "run" ? Footprints : item.kind === "gym" ? Dumbbell : Activity;
   const kolor = kolorWpisu(item);
   return (
-    <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-[10px]" style={{ background: `${kolor}14`, color: kolor }}>
+    <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-md" style={{ background: `${kolor}14`, color: kolor }}>
       <Znak size={16} />
     </span>
   );

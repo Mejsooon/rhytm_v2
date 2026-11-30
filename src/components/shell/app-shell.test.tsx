@@ -1,3 +1,4 @@
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { getUser, maybeSingle, select } = vi.hoisted(() => ({
@@ -39,6 +40,8 @@ vi.mock("./sidebar-state", () => ({
     children,
 }));
 vi.mock("./tab-bar", () => ({ TabBar: () => null }));
+vi.mock("@/features/search/command-menu", () => ({ CommandMenu: () => null }));
+vi.mock("@/features/plan/limit-dialog", () => ({ LimitDialog: () => null }));
 
 import { AppShell } from "./app-shell";
 
@@ -91,5 +94,18 @@ describe("AppShell", () => {
       });
     await expect(powloka()).resolves.toBeTruthy();
     expect(select).toHaveBeenNthCalledWith(2, "display_name, avatar_path");
+  });
+
+  it("„Przejdź do treści” prowadzi do <main>, widoczny tylko po fokusie", async () => {
+    maybeSingle.mockResolvedValue({
+      data: { display_name: "Ala", avatar_path: null, deletion_requested_at: null },
+      error: null,
+    });
+    render(await powloka());
+    const link = screen.getByRole("link", { name: "Przejdź do treści" });
+    expect(link).toHaveAttribute("href", "#tresc");
+    expect(link).toHaveClass("sr-only", "focus:not-sr-only");
+    expect(screen.getByRole("main")).toHaveAttribute("id", "tresc");
+    expect(screen.getByRole("main")).toHaveAttribute("tabindex", "-1");
   });
 });

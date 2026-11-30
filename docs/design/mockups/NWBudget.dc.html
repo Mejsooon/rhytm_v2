@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Budżet (Northwind)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.utabs{display:flex;flex-wrap:wrap;gap:20px;border-bottom:1px solid rgba(0,0,0,.08)}
+.utabs button{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 2px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;color:#52525b;cursor:pointer}
+.utabs button .cnt{font-size:12px;color:#6b6b73;font-variant-numeric:tabular-nums}
+.utabs button[aria-selected="true"]{color:#18181b}
+.utabs button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:#18181b}
+.srch{display:flex;align-items:center;gap:8px;width:240px;height:32px;padding:0 10px;box-sizing:border-box;border:1px solid rgba(0,0,0,.42);border-radius:8px;color:#6b6b73}
+.srch input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:#18181b}
+.srch:focus-within{box-shadow:0 0 0 2px #fff,0 0 0 4px #6b6b73}
+.tg{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:13px;color:#27272a;cursor:pointer;white-space:nowrap}
+.tg:hover{background:#fafafa}
+.tg[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.bar{display:block;height:6px;border-radius:999px;background:#f4f4f5;overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:999px}
+.mon{display:inline-flex;align-items:center;gap:4px}
+.mon b{min-width:120px;text-align:center;font-weight:600}
+.b2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px}
+.cat{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:10px 20px;border:0;border-top:1px solid rgba(0,0,0,.05);background:transparent;font:inherit;text-align:left;cursor:pointer}
+.cat:hover{background:#fafafa}
+.cat[aria-pressed="true"]{background:#f1f6f2}
+.cat .nm{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cat .amt{font-size:13px;color:#52525b;font-variant-numeric:tabular-nums;text-align:right}
+.cdot{width:10px;height:10px;border-radius:3px;display:block}
+.chart{display:flex;align-items:flex-end;gap:4px;height:170px;padding:0 20px;border-bottom:1px solid rgba(0,0,0,.07);position:relative}
+.chart i{flex:1;border-radius:3px 3px 1px 1px;display:block}
+.lim{position:absolute;left:20px;right:20px;border-top:1.5px dashed #eab308}
+.lim b{position:absolute;right:0;top:-20px;font-size:11px;font-weight:600;background:#fde68a;color:#713f12;padding:1px 6px;border-radius:5px}
+.addrow{display:grid;grid-template-columns:minmax(0,2fr) 130px 160px auto;gap:8px;padding:12px 16px;border-bottom:1px solid rgba(0,0,0,.07);background:#fafafa}
+.amt-in{color:#15803d}
+.amt-out{color:#18181b}
+.rel{position:relative}
+.cell{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-height:28px;margin:-4px -8px;padding:4px 8px;border:0;border-radius:6px;background:transparent;font:inherit;font-size:inherit;color:inherit;text-align:left;cursor:text}
+.cell:hover{background:#f4f4f5;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.cell.pick{cursor:pointer}
+.cell .chev{opacity:0;transition:opacity .15s}
+.cell:hover .chev,.cell[aria-expanded="true"] .chev{opacity:.6}
+.cin{display:block;width:calc(100% + 16px);height:30px;box-sizing:border-box;margin:-5px -8px;padding:0 8px;border:1px solid #a3a3a3;border-radius:6px;font:inherit;font-size:14px;box-shadow:0 0 0 3px rgba(163,163,163,.24);outline:none;background:#fff}
+td.r .cin{text-align:right}
+.cpop{position:absolute;left:4px;top:calc(100% - 4px);z-index:20;width:230px;padding:4px;display:flex;flex-direction:column}
+.rpop{position:absolute;right:8px;top:calc(100% - 4px);z-index:20;width:170px;padding:4px;display:flex;flex-direction:column}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.nw{position:relative}
+.ovl{position:absolute;inset:0;z-index:40;isolation:isolate}
+.ovl .backdrop{position:absolute;inset:0}
+.dx{position:absolute;z-index:2;left:calc(50% + 120px);top:64px;transform:translateX(-50%);width:min(620px,calc(100% - 32px))}
+.dx .dlg-b{gap:16px}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.r3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:13px;font-weight:400;color:#27272a;cursor:pointer;white-space:nowrap}
+.opt[aria-checked="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.sws{display:flex;gap:8px;align-items:center;height:32px}
+.swc{width:24px;height:24px;border-radius:7px;border:0;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.swc[aria-checked="true"]{box-shadow:0 0 0 2px #fff,0 0 0 4px #18181b}
+.pvw{border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden}
+.pvw-h{padding:8px 12px;background:#fafafa;border-bottom:1px solid rgba(0,0,0,.06);font-size:12px;font-weight:500;color:#6b6b73}
+.pvw-b{padding:12px;display:flex;align-items:center;gap:12px;font-size:14px}
+.ferr{font-size:12px;color:#b91c1c;font-weight:400}
+.amt-big{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border:1px solid rgba(0,0,0,.12);border-radius:12px;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.amt-big input{flex:1;min-width:0;border:0;outline:0;font:inherit;background:transparent;color:#18181b}
+.amt-big:focus-within{border-color:#a3a3a3;box-shadow:0 0 0 3px rgba(163,163,163,.24)}
+.ingr{display:grid;grid-template-columns:minmax(0,1fr) 80px 80px auto;gap:6px}
+.inglist{display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.08);border-radius:10px;overflow:hidden}
+.inglist div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;font-size:14px;border-top:1px solid rgba(0,0,0,.05)}
+.inglist div:first-child{border-top:0}
+</style>
+</helmet>
+<div class="nw">
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="budget" bell="{{false}}" min-height="1400" hint-size="100%,1400px"></dc-import></div>
+  <main id="tresc" tabindex="-1" class="nw-main">
+    <header class="nw-top">
+      <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><span>Moduły</span><span aria-hidden="true">/</span><b>Budżet</b></nav>
+      <div class="nw-actions"><a href="NWImportCSV.dc.html" class="btn">Importuj wyciąg</a></div>
+    </header>
+    <div class="nw-page" style="gap: 20px">
+      <div class="nw-head">
+        <div><h1>Budżet</h1><p>Wydatki i przychody w miesiącu. Kliknij kategorię, żeby zobaczyć jej transakcje.</p></div>
+        <div class="nw-actions">
+          <div class="mon"><button type="button" class="btng ic sm" aria-label="Poprzedni miesiąc" onClick="{{prevM}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button><b aria-live="polite">{{mName}}</b><button type="button" class="btng ic sm" aria-label="Następny miesiąc" onClick="{{nextM}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></div>
+          <button type="button" class="btnp" onClick="{{dl.show}}" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Dodaj transakcję</button>
+        </div>
+      </div>
+      <section class="nw-card" aria-label="Podsumowanie miesiąca"><div class="nw-kpis"><sc-for list="{{kpis}}" as="k" hint-placeholder-count="4"><div class="nw-kpi"><span class="nw-kpi-l">{{k.l}}</span><span class="nw-kpi-v"><b>{{k.v}}</b><span class="{{k.pc}}">{{k.d}}</span></span></div></sc-for></div></section>
+      <div class="b2">
+        <section class="nw-card" aria-labelledby="cat-t" style="padding-bottom: 8px">
+          <div class="nw-card-h" style="padding-bottom: 10px"><h2 id="cat-t" class="nw-sec">Budżety kategorii</h2><sc-if value="{{hasCat}}" hint-placeholder-val="{{false}}"><button type="button" class="btng sm" onClick="{{clearCat}}">Pokaż wszystkie</button></sc-if></div>
+          <sc-for list="{{cats}}" as="c" hint-placeholder-count="6"><button type="button" class="cat" aria-pressed="{{c.p}}" onClick="{{c.pick}}"><i class="cdot" style="{{c.dotS}}" aria-hidden="true"></i><span class="nm"><b style="font-weight: 500">{{c.t}}</b><span class="bar" aria-hidden="true"><i style="{{c.barS}}"></i></span></span><span class="amt"><b style="font-weight: 500; color: #18181b">{{c.spent}}</b> / {{c.lim}}<br><small style="{{c.leftS}}">{{c.left}}</small></span></button></sc-for>
+        </section>
+        <section class="nw-card" aria-labelledby="day-t">
+          <div class="nw-card-h"><h2 id="day-t" class="nw-sec">Wydatki dziennie</h2><span class="hint">{{chartSub}}</span></div>
+          <div style="padding: 28px 0 0">
+            <div class="chart" role="img" aria-label="{{chartAria}}"><div class="lim" style="{{limS}}"><b>{{limTxt}}</b></div><sc-for list="{{days}}" as="d" hint-placeholder-count="30"><i style="{{d.s}}"></i></sc-for></div>
+            <div style="display: flex; justify-content: space-between; padding: 6px 20px 0; font-size: 12px; color: #6b6b73"><span>1</span><span>8</span><span>15</span><span>22</span><span>30</span></div>
+          </div>
+          <div style="display: flex; gap: 16px; padding: 14px 20px 18px; font-size: 13px; color: #52525b"><span style="display: inline-flex; align-items: center; gap: 6px"><i class="cdot" style="background: #6b9a78"></i>w limicie</span><span style="display: inline-flex; align-items: center; gap: 6px"><i class="cdot" style="background: #d9734e"></i>powyżej dziennego limitu</span><span style="display: inline-flex; align-items: center; gap: 6px"><i class="cdot" style="background: #e4e4e7"></i>reszta miesiąca</span></div>
+        </section>
+      </div>
+      <section aria-labelledby="tx-t" style="display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px"><h2 id="tx-t" class="nw-sec">{{txTitle}} <span class="nw-count">{{txN}}</span></h2><span class="hint" style="font-size: 13px">Kliknij komórkę, żeby ją zmienić. Enter zapisuje, Esc anuluje.</span></div>
+        <div class="nwt-wrap">
+          <table class="nwt" onKeyDown="{{tblKey}}">
+            <thead><tr><th>Data</th><th>Opis</th><th>Kategoria</th><th>Konto</th><th class="r">Kwota</th><th><span class="sr-only">Akcje</span></th></tr></thead>
+            <tbody><sc-for list="{{tx}}" as="t" hint-placeholder-count="8"><tr aria-selected="{{t.sel}}"><td class="nw-num hint"><sc-if value="{{t.edD}}" hint-placeholder-val="{{false}}"><input class="cin" type="text" value="{{cv}}" onChange="{{onCv}}" onKeyDown="{{cellKey}}" onBlur="{{commit}}" aria-label="Data" autofocus></sc-if><sc-if value="{{t.shD}}" hint-placeholder-val="{{true}}"><button type="button" class="cell" onClick="{{t.eD}}" aria-label="{{t.lD}}">{{t.d}}</button></sc-if></td><td class=""><sc-if value="{{t.edT}}" hint-placeholder-val="{{false}}"><input class="cin" type="text" value="{{cv}}" onChange="{{onCv}}" onKeyDown="{{cellKey}}" onBlur="{{commit}}" aria-label="Opis" autofocus></sc-if><sc-if value="{{t.shT}}" hint-placeholder-val="{{true}}"><button type="button" class="cell" onClick="{{t.eT}}" aria-label="{{t.lT}}"><b style="font-weight: 500">{{t.desc}}</b></button></sc-if></td><td class="rel"><button type="button" class="cell pick" onClick="{{t.eC}}" aria-haspopup="listbox" aria-expanded="{{t.cOpenA}}" aria-label="{{t.lC}}"><i class="cdot" style="{{t.dotS}}"></i>{{t.cat}}<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><sc-if value="{{t.cOpen}}" hint-placeholder-val="{{false}}"><div class="pop cpop" role="listbox" aria-label="Kategoria"><sc-for list="{{catPick}}" as="o" hint-placeholder-count="7"><button type="button" class="mi" role="option" aria-selected="{{o.sel}}" onClick="{{o.pick}}"><i class="cdot" style="{{o.dotS}}"></i>{{o.t}}</button></sc-for></div></sc-if></td><td class="rel hint"><button type="button" class="cell pick" onClick="{{t.eA}}" aria-haspopup="listbox" aria-expanded="{{t.aOpenA}}" aria-label="{{t.lA}}">{{t.acc}}<svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><sc-if value="{{t.aOpen}}" hint-placeholder-val="{{false}}"><div class="pop cpop" role="listbox" aria-label="Konto" style="width: 180px"><sc-for list="{{accPick}}" as="o" hint-placeholder-count="2"><button type="button" class="mi" role="option" aria-selected="{{o.sel}}" onClick="{{o.pick}}">{{o.t}}</button></sc-for></div></sc-if></td><td class="r nw-num"><sc-if value="{{t.edM}}" hint-placeholder-val="{{false}}"><input class="cin" type="text" value="{{cv}}" onChange="{{onCv}}" onKeyDown="{{cellKey}}" onBlur="{{commit}}" aria-label="Kwota" autofocus></sc-if><sc-if value="{{t.shM}}" hint-placeholder-val="{{true}}"><button type="button" class="cell" onClick="{{t.eM}}" aria-label="{{t.lM}}"><b style="{{t.amtS}}">{{t.amt}}</b></button></sc-if></td><td class="rel r" style="width: 44px"><button type="button" class="btng ic xs" aria-label="{{t.lMenu}}" aria-haspopup="menu" aria-expanded="{{t.mOpenA}}" onClick="{{t.menuT}}" style="color: #6b6b73"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button><sc-if value="{{t.mOpen}}" hint-placeholder-val="{{false}}"><div class="pop rpop" role="menu"><button type="button" role="menuitem" class="mi" onClick="{{t.edit}}">Edytuj…</button><button type="button" role="menuitem" class="mi" onClick="{{t.dup}}">Duplikuj</button><div class="mi-sep"></div><button type="button" role="menuitem" class="mi bad" onClick="{{t.del}}">Usuń</button></div></sc-if></td></tr></sc-for></tbody>
+          </table>
+        </div>
+        <sc-if value="{{hasUndo}}" hint-placeholder-val="{{false}}"><div class="nw-bulk" role="status"><span>{{undoTxt}}</span><span class="sep"></span><button type="button" onClick="{{undo}}">Cofnij</button><button type="button" aria-label="Zamknij" onClick="{{undoX}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div></sc-if>
+      </section>
+    </div>
+  </main>
+  <sc-if value="{{dl.open}}" hint-placeholder-val="{{false}}"><div class="ovl" onKeyDown="{{dl.key}}">
+    <div class="backdrop" onClick="{{dl.close}}"></div>
+    <div role="dialog" aria-modal="true" aria-labelledby="dx-t" class="dlg dx">
+      <div class="dlg-h"><div style="display: flex; gap: 12px; align-items: center"><span class="nw-ic" style="{{dl.icS}}" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg></span><div><h2 id="dx-t" class="dlg-t">{{dl.title}}</h2><p class="dlg-d">{{dl.sub}}</p></div></div><button type="button" class="btng ic sm" aria-label="Zamknij" onClick="{{dl.close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+      <div class="dlg-b">
+        <div class="seg" role="radiogroup" aria-label="Typ transakcji" style="align-self: flex-start"><sc-for list="{{dl.kinds}}" as="x" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{x.p}}" aria-pressed="{{x.p}}" onClick="{{x.pick}}">{{x.t}}</button></sc-for></div>
+        <label class="fld">Kwota<span class="amt-big"><span style="{{dl.signS}}">{{dl.sign}}</span><input type="text" inputMode="decimal" placeholder="0,00" value="{{dl.amt}}" onChange="{{dl.onAmt}}" aria-invalid="{{dl.amtInv}}" aria-label="Kwota"><span style="font-size: 16px; color: #6b6b73; font-weight: 500">zł</span></span><sc-if value="{{dl.amtErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz kwotę większą od zera.</span></sc-if></label>
+        <label class="fld">Opis<input class="inp" type="text" placeholder="{{dl.ph}}" value="{{dl.desc}}" onChange="{{dl.onDesc}}" aria-invalid="{{dl.nameInv}}"><sc-if value="{{dl.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{dl.nameErrTxt}}</span></sc-if></label>
+        <sc-if value="{{dl.isOut}}" hint-placeholder-val="{{true}}"><div class="fld"><span>Kategoria</span><div class="opts" role="radiogroup" aria-label="Kategoria"><sc-for list="{{dl.cats}}" as="c" hint-placeholder-count="4"><button type="button" class="opt" role="radio" aria-checked="{{c.p}}" onClick="{{c.pick}}">{{c.t}}</button></sc-for></div></div></sc-if>
+        <div class="r2"><div class="fld"><span>Data</span><div class="seg" role="radiogroup" aria-label="Data" style="align-self: flex-start"><sc-for list="{{dl.days}}" as="d" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{d.p}}" aria-pressed="{{d.p}}" onClick="{{d.pick}}">{{d.t}}</button></sc-for></div></div><div class="fld"><span>Konto</span><div class="seg" role="radiogroup" aria-label="Konto" style="align-self: flex-start"><sc-for list="{{dl.accs}}" as="a" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{a.p}}" aria-pressed="{{a.p}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div></div>
+        <div class="pvw"><div class="pvw-h">Podgląd</div><div class="pvw-b" style="flex-direction: column; align-items: stretch; gap: 10px"><div style="display: flex; align-items: center; gap: 10px"><span class="hint nw-num">{{dl.pvDate}}</span><b style="font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{dl.pvDesc}}</b><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #52525b"><i style="{{dl.pvDot}}"></i>{{dl.pvCat}}</span><b class="nw-num" style="{{dl.pvAmtS}}">{{dl.pvAmt}}</b></div><sc-if value="{{dl.isOut}}" hint-placeholder-val="{{true}}"><div style="display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid rgba(0,0,0,.06)"><span style="display: flex; justify-content: space-between; font-size: 13px"><span>Budżet: {{dl.pvCat}}</span><span class="nw-num" style="{{dl.pvLeftS}}">{{dl.pvLeft}}</span></span><span class="bar" aria-hidden="true"><i style="{{dl.pvBar}}"></i></span></div></sc-if></div></div>
+      </div>
+      <div class="dlg-f"><sc-if value="{{dl.err}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert" style="margin-right: auto">{{dl.errTxt}}</span></sc-if><button type="button" class="btn" onClick="{{dl.close}}">Anuluj</button><button type="button" class="btnp" onClick="{{dl.save}}">{{dl.saveTxt}}</button></div>
+    </div>
+  </div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const zl = (n) => (n < 0 ? '−' : '') + Math.abs(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' zł';
+    const MONTHS = ['Październik 2026', 'Listopad 2026', 'Grudzień 2026'];
+    const mi = st.m === undefined ? 1 : st.m;
+    const k = [0.92, 1, 0.38][mi];
+    const CATS = [
+      ['food', 'Jedzenie i zakupy', '#3f7350', 1000, 864], ['trans', 'Transport', '#1d4ed8', 250, 182], ['fun', 'Rozrywka', '#a16207', 200, 236],
+      ['subs', 'Subskrypcje', '#ca8a04', 220, 199], ['sport', 'Sport i zdrowie', '#c2410c', 300, 145], ['uni', 'Studia', '#6366f1', 150, 64]
+    ];
+    const ORIG = [
+      ['28.11', 'Biedronka', 'food', 'Konto osobiste', -86.4], ['27.11', 'Zlecenie Framer, strona fotografki', 'inc', 'Konto osobiste', 1200], ['27.11', 'Bilet miesięczny MPK', 'trans', 'Konto osobiste', -99],
+      ['26.11', 'Kino, Diuna', 'fun', 'Karta', -38], ['25.11', 'Siłownia, karnet', 'sport', 'Karta', -129], ['24.11', 'Lidl', 'food', 'Karta', -142.7], ['22.11', 'Netflix', 'subs', 'Karta', -43],
+      ['21.11', 'Książka do matematyki', 'uni', 'Karta', -64], ['20.11', 'Pizza ze znajomymi', 'fun', 'Karta', -58], ['18.11', 'Orlen', 'trans', 'Karta', -83], ['15.11', 'Stypendium', 'inc', 'Konto osobiste', 900]
+    ].map((t, i) => t.concat(['b' + i]));
+    const ED = st.ed || {}; const DEL = st.del || {};
+    const base = (st.added || []).concat(ORIG).filter((t) => !DEL[t[5]]).map((t) => ED[t[5]] || t);
+    const outIn = (L, c0) => L.filter((t) => t[2] === c0).reduce((a, t) => a - t[4], 0);
+    const cat = st.cat || null;
+    const CI = Object.fromEntries(CATS.map((c) => [c[0], c]));
+    const spentOf = (c) => Math.round(c[4] * k) + outIn(base, c[0]) - outIn(ORIG, c[0]);
+    const spent = CATS.reduce((a, c) => a + spentOf(c), 0);
+    const pos = (L) => L.filter((t) => t[4] > 0).reduce((a, t) => a + t[4], 0);
+    const inc = Math.round(2100 * (mi === 2 ? 0.45 : 1)) + pos(base) - pos(ORIG);
+    const left = inc - spent;
+    const D = [42, 18, 95, 30, 0, 64, 120, 22, 48, 0, 76, 35, 140, 28, 55, 90, 12, 0, 66, 58, 210, 99, 44, 142, 129, 38, 182, 86, 0, 0];
+    const today = mi === 1 ? 28 : mi === 0 ? 31 : 9;
+    const dayLim = 2120 / 30;
+    const maxV = 220;
+    const txs = base.filter((t) => !cat || t[2] === cat);
+    const cell = st.cell || null;
+    const setRow = (id, fn) => {
+      const cur = base.find((x) => x[5] === id); if (!cur) return;
+      const r = cur.slice(); fn(r);
+      if (String(id).charAt(0) === 'u') this.setState({ added: (st.added || []).map((x) => (x[5] === id ? r : x)), cell: null });
+      else this.setState({ ed: Object.assign({}, ED, { [id]: r }), cell: null });
+    };
+    const commit = () => {
+      if (!cell || ['d', 't', 'm'].indexOf(cell.col) < 0) return;
+      const v = String(st.cv || '').trim();
+      if (cell.col === 't') { if (!v) return this.setState({ cell: null }); setRow(cell.id, (r) => { r[1] = v; }); }
+      if (cell.col === 'd') { if (!/^\d{1,2}\.\d{1,2}$/.test(v)) return this.setState({ cell: null }); setRow(cell.id, (r) => { r[0] = v; }); }
+      if (cell.col === 'm') { const a = parseFloat(v.replace(/\s/g, '').replace(',', '.')); if (!(a > 0)) return this.setState({ cell: null }); setRow(cell.id, (r) => { r[4] = r[4] > 0 ? a : -a; }); }
+    };
+    const dl = (() => {
+      const F = st.dl || null;
+      const up = (p) => this.setState({ dl: Object.assign({}, this.state.dl, p) });
+      const on = (k) => (e) => up({ [k]: e.target.value });
+      const close = () => this.setState({ dl: null });
+      const f = F || {};
+      const out = f.kind !== 'in';
+      const a = parseFloat(String(f.amt || '').replace(',', '.')) || 0;
+      const desc = (f.desc || '').trim();
+      const c = CI[f.cat || 'food'];
+      const before = spentOf(c); const after = before + (out ? a : 0); const p = after / c[3];
+      return {
+        open: !!F, show: () => this.setState({ dl: { kind: 'out', amt: '', desc: '', cat: 'food', day: 'dzis', acc: 'Karta' }, menu: null, cell: null }), close,
+        title: f.editId ? 'Edytuj transakcję' : 'Dodaj transakcję', sub: f.editId ? 'Zmiany od razu przeliczą budżety kategorii.' : 'Wydatek albo przychód w tym miesiącu.', saveTxt: f.editId ? 'Zapisz zmiany' : 'Dodaj transakcję',
+        key: (e) => { if (e.key === 'Escape') close(); }, icS: 'background:#fef3c7;color:#713f12',
+        kinds: [['out', 'Wydatek'], ['in', 'Przychód']].map((x) => ({ t: x[1], p: (f.kind || 'out') === x[0] ? 'true' : 'false', pick: () => up({ kind: x[0] }) })),
+        sign: out ? '−' : '+', signS: 'color:' + (out ? '#18181b' : '#15803d'),
+        amt: f.amt || '', onAmt: on('amt'), amtErr: !!f.tried && !(a > 0), amtInv: f.tried && !(a > 0) ? 'true' : 'false',
+        desc: f.desc || '', onDesc: on('desc'), ph: out ? 'np. Biedronka' : 'np. Zlecenie Framer',
+        nameErr: !!f.tried && !desc, nameInv: f.tried && !desc ? 'true' : 'false', nameErrTxt: 'Dodaj krótki opis.',
+        isOut: out, cats: CATS.map((x) => ({ t: x[1], p: (f.cat || 'food') === x[0] ? 'true' : 'false', pick: () => up({ cat: x[0] }) })),
+        days: [['dzis', 'Dziś'], ['wcz', 'Wczoraj']].map((x) => ({ t: x[1], p: f.day === x[0] ? 'true' : 'false', pick: () => up({ day: x[0] }) })),
+        accs: [['Karta', 'Karta'], ['Konto osobiste', 'Konto']].map((x) => ({ t: x[1], p: f.acc === x[0] ? 'true' : 'false', pick: () => up({ acc: x[0] }) })),
+        pvDate: f.day === 'wcz' ? '29.11' : f.day === 'dzis' ? '30.11' : (f.date || '30.11'), pvDesc: desc || 'Opis', pvCat: out ? c[1] : 'Przychód', pvDot: 'display:inline-block;width:8px;height:8px;border-radius:2px;background:' + (out ? c[2] : '#15803d'),
+        pvAmt: (out ? '' : '+') + zl(out ? -a : a), pvAmtS: 'font-weight:600;color:' + (out ? '#18181b' : '#15803d'),
+        pvLeft: zl(after) + ' / ' + zl(c[3]) + (p > 1 ? ' · przekroczony' : ''), pvLeftS: 'color:' + (p > 1 ? '#b91c1c' : '#52525b'),
+        pvBar: 'width:' + Math.min(100, Math.round(p * 100)) + '%;background:' + (p > 1 ? '#d9734e' : p > 0.8 ? '#eab308' : '#6b9a78'),
+        err: false, errTxt: '',
+        save: () => {
+          if (!desc || !(a > 0)) { up({ tried: true }); return; }
+          const row = [f.day === 'wcz' ? '29.11' : f.day === 'dzis' ? '30.11' : (f.date || '30.11'), desc, out ? (f.cat || 'food') : 'inc', f.acc, out ? -a : a];
+          if (f.editId) { row.push(f.editId); if (String(f.editId).charAt(0) === 'u') this.setState({ added: (st.added || []).map((x) => (x[5] === f.editId ? row : x)), dl: null }); else this.setState({ ed: Object.assign({}, st.ed || {}, { [f.editId]: row }), dl: null }); return; }
+          row.push('u' + Date.now());
+          this.setState({ added: [row].concat(st.added || []), dl: null, m: 1 });
+        }
+      };
+    })();
+    return { dl,
+      mName: MONTHS[mi], prevM: () => this.setState({ m: Math.max(0, mi - 1) }), nextM: () => this.setState({ m: Math.min(2, mi + 1) }),
+      kpis: [['Przychody', zl(inc), mi === 1 ? '+300 zł vs paź.' : 'jak w zeszłym mies.', mi === 1 ? 'pill up' : 'pill eq'], ['Wydatki', zl(spent), Math.round(spent / 2120 * 100) + '% planu', spent > 2120 ? 'pill dn' : 'pill eq'], ['Zostaje', zl(left), left >= 0 ? 'na plusie' : 'na minusie', left >= 0 ? 'pill up' : 'pill dn'], ['Odłożone', Math.max(0, Math.round(left / inc * 100)) + '%', 'cel 25%', left / inc >= 0.25 ? 'pill up' : 'pill eq']].map((x) => ({ l: x[0], v: x[1], d: x[2], pc: x[3] })),
+      hasCat: !!cat, clearCat: () => this.setState({ cat: null }),
+      cats: CATS.map((c) => {
+        const s = spentOf(c); const p = s / c[3];
+        return { t: c[1], p: cat === c[0] ? 'true' : 'false', pick: () => this.setState({ cat: cat === c[0] ? null : c[0] }), dotS: 'background:' + c[2],
+          barS: 'width:' + Math.min(100, Math.round(p * 100)) + '%;background:' + (p > 1 ? '#d9734e' : p > 0.8 ? '#eab308' : '#6b9a78'),
+          spent: zl(s), lim: zl(c[3]), left: p > 1 ? 'przekroczony o ' + zl(s - c[3]) : 'zostało ' + zl(c[3] - s), leftS: 'font-size:12px;color:' + (p > 1 ? '#b91c1c' : '#6b6b73') };
+      }),
+      chartSub: 'limit dzienny ' + zl(dayLim), limS: 'bottom:' + (dayLim / maxV * 100) + '%', limTxt: zl(dayLim),
+      chartAria: 'Wydatki dzienne w miesiącu. ' + D.slice(0, today).filter((v) => v > dayLim).length + ' dni powyżej limitu dziennego.',
+      days: D.map((v, i) => ({ s: 'height:' + Math.max(2, Math.round(v * k) / maxV * 100) + '%;background:' + (i >= today ? '#e4e4e7' : v * k > dayLim ? '#d9734e' : '#6b9a78') })),
+      txTitle: cat ? 'Transakcje: ' + CI[cat][1] : 'Wszystkie transakcje', txN: String(txs.length),
+      tx: txs.map((t) => {
+        const id = t[5]; const isIn = t[4] > 0; const ce = cell && cell.id === id ? cell.col : null;
+        const startT = (col, v) => () => this.setState({ cell: { id, col }, cv: v, menu: null });
+        return { d: t[0], desc: t[1], cat: isIn ? 'Przychód' : CI[t[2]][1], dotS: 'background:' + (isIn ? '#15803d' : CI[t[2]][2]), acc: t[3], amt: (isIn ? '+' : '') + zl(t[4]), amtS: 'font-weight:500;color:' + (isIn ? '#15803d' : '#18181b'),
+          sel: ce || st.menu === id ? 'true' : 'false',
+          edD: ce === 'd', shD: ce !== 'd', eD: startT('d', t[0]), lD: 'Data: ' + t[0] + '. Kliknij, żeby zmienić',
+          edT: ce === 't', shT: ce !== 't', eT: startT('t', t[1]), lT: 'Opis: ' + t[1] + '. Kliknij, żeby zmienić',
+          edM: ce === 'm', shM: ce !== 'm', eM: startT('m', Math.abs(t[4]).toFixed(2).replace('.', ',')), lM: 'Kwota: ' + zl(t[4]) + '. Kliknij, żeby zmienić',
+          cOpen: ce === 'c', cOpenA: ce === 'c' ? 'true' : 'false', eC: () => this.setState({ cell: ce === 'c' ? null : { id, col: 'c' }, menu: null }), lC: 'Kategoria: ' + (isIn ? 'Przychód' : CI[t[2]][1]),
+          aOpen: ce === 'a', aOpenA: ce === 'a' ? 'true' : 'false', eA: () => this.setState({ cell: ce === 'a' ? null : { id, col: 'a' }, menu: null }), lA: 'Konto: ' + t[3],
+          mOpen: st.menu === id, mOpenA: st.menu === id ? 'true' : 'false', menuT: () => this.setState({ menu: st.menu === id ? null : id, cell: null }), lMenu: 'Więcej opcji: ' + t[1],
+          edit: () => this.setState({ menu: null, dl: { editId: id, kind: isIn ? 'in' : 'out', amt: Math.abs(t[4]).toFixed(2).replace('.', ','), desc: t[1], cat: isIn ? 'food' : t[2], day: t[0] === '29.11' ? 'wcz' : t[0] === '30.11' ? 'dzis' : 'inna', date: t[0], acc: t[3] } }),
+          dup: () => this.setState({ menu: null, added: [[t[0], t[1], t[2], t[3], t[4], 'u' + Date.now()]].concat(st.added || []) }),
+          del: () => this.setState({ menu: null, del: Object.assign({}, DEL, { [id]: true }), undoId: id, undoTxt: 'Usunięto „' + t[1] + '”' }) };
+      }),
+      catPick: cell && cell.col === 'c' ? (() => { const t = base.find((x) => x[5] === cell.id); return CATS.map((c) => ({ t: c[1], dotS: 'background:' + c[2], sel: t && t[2] === c[0] ? 'true' : 'false', pick: () => setRow(cell.id, (r) => { r[2] = c[0]; if (r[4] > 0) r[4] = -r[4]; }) })).concat([{ t: 'Przychód', dotS: 'background:#15803d', sel: t && t[2] === 'inc' ? 'true' : 'false', pick: () => setRow(cell.id, (r) => { r[2] = 'inc'; r[4] = Math.abs(r[4]); }) }]); })() : [],
+      accPick: cell && cell.col === 'a' ? (() => { const t = base.find((x) => x[5] === cell.id); return ['Karta', 'Konto osobiste'].map((a) => ({ t: a, sel: t && t[3] === a ? 'true' : 'false', pick: () => setRow(cell.id, (r) => { r[3] = a; }) })); })() : [],
+      cv: st.cv || '', onCv: (e) => this.setState({ cv: e.target.value }),
+      commit, cellKey: (e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') this.setState({ cell: null }); },
+      tblKey: (e) => { if (e.key === 'Escape' && (st.menu || (cell && (cell.col === 'c' || cell.col === 'a')))) this.setState({ menu: null, cell: null }); },
+      hasUndo: !!st.undoId && !!DEL[st.undoId], undoTxt: st.undoTxt || '',
+      undo: () => { const d = Object.assign({}, DEL); delete d[st.undoId]; this.setState({ del: d, undoId: null }); }, undoX: () => this.setState({ undoId: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -44,8 +44,8 @@ export function ExerciseChart({ points, format }: { points: ChartPoint[]; format
           </div>
         ))}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true" className="absolute inset-0 block overflow-visible">
-          <polygon points={`${x(0)},100 ${linia} ${x(n - 1)},100`} fill="rgba(38,38,38,.05)" />
-          <polyline points={linia} fill="none" stroke="#262626" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          <polygon points={`${x(0)},100 ${linia} ${x(n - 1)},100`} fill="rgba(24,24,27,.05)" />
+          <polyline points={linia} fill="none" stroke="#18181b" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         </svg>
         {tip !== null && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 border-l border-black/15" style={{ left: `${x(tip)}%` }} />}
         {points.map((p, i) => (
@@ -55,7 +55,7 @@ export function ExerciseChart({ points, format }: { points: ChartPoint[]; format
             aria-hidden="true"
             className={cn(
               "pointer-events-none absolute box-border -translate-x-1/2 -translate-y-1/2 rounded-full border-2",
-              i === n - 1 ? "border-white bg-success shadow-[0_0_0_1px_var(--success)]" : "border-[#262626] bg-white",
+              i === n - 1 ? "border-white bg-success shadow-[0_0_0_1px_var(--success)]" : "border-foreground bg-white",
               tip === i ? "size-2.5" : i === n - 1 ? "size-[9px]" : "size-[7px]",
             )}
             style={{ left: `${x(i)}%`, top: `${y(p.value)}%` }}
@@ -80,7 +80,7 @@ export function ExerciseChart({ points, format }: { points: ChartPoint[]; format
         {tip !== null && (
           <div
             role="tooltip"
-            className="pointer-events-none absolute top-0 z-10 rounded-[10px] border border-border bg-white px-3 py-2 whitespace-nowrap shadow-lg"
+            className="pointer-events-none absolute top-0 z-10 rounded-md border border-border bg-white px-3 py-2 whitespace-nowrap shadow-lg"
             style={{ left: `${x(tip)}%`, transform: x(tip) > 75 ? "translateX(calc(-100% - 12px))" : "translateX(12px)" }}
           >
             <div className="text-xs text-muted-foreground tabular-nums">{points[tip].date}</div>

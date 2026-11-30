@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Onboarding (Northwind)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.ob{min-height:900px;height:900px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:#fff;color:#18181b;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:1.45}
+.ob-l{display:flex;flex-direction:column;min-width:0;min-height:0}
+.ob-hd{display:flex;align-items:center;justify-content:space-between;padding:20px 32px}
+.ob-brand{display:flex;align-items:center;gap:8px}
+.ob-logo{width:26px;height:26px;border-radius:7px;background:#18181b;display:inline-grid;place-items:center;flex:none}
+.ob-word{font-weight:600;letter-spacing:-.03em;font-size:16px}
+.ob-c{flex:1;min-height:0;overflow-y:auto;display:flex;justify-content:center;padding:28px 32px}
+.ob-f{width:100%;max-width:470px;display:flex;flex-direction:column;gap:18px;margin:auto 0}
+.ob-seg{display:flex;gap:6px}
+.ob-seg button{flex:1;height:14px;padding:5px 0;border:0;background:transparent;cursor:pointer}
+.ob-seg button::before{content:"";display:block;height:4px;border-radius:999px;background:#e4e4e7}
+.ob-seg button[data-s="done"]::before,.ob-seg button[data-s="cur"]::before{background:#18181b}
+.ob-kick{font-size:13px;color:#6b6b73;margin-top:-6px}
+.ob-f h1{margin:0;font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.025em}
+.ob-sub{margin:-8px 0 0;color:#6b6b73;font-size:14px;line-height:1.5}
+.ob-nav{display:flex;align-items:center;gap:8px;padding:16px 32px;border-top:1px solid rgba(0,0,0,.06)}
+.grp{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#8a8a93;margin-bottom:8px}
+.uc{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:13px;color:#27272a;cursor:pointer;white-space:nowrap}
+.uc:hover{background:#fafafa}
+.oadd{display:flex;gap:6px;align-items:center}
+.oin{flex:1;min-width:0;height:32px;padding:0 10px;border-radius:8px;border:1px solid rgba(0,0,0,.14);font:inherit;font-size:13px;background:#fff}
+.oin:focus{outline:2px solid #6b9a78;outline-offset:1px;border-color:transparent}
+.uc[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.mods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.fixed{display:flex;flex-wrap:wrap;gap:6px}
+.fixed span{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;background:#f1f6f2;color:#2f5239;font-size:13px;font-weight:500}
+.mod{position:relative;display:flex;align-items:center;gap:8px;padding:9px 10px;min-width:0;white-space:nowrap;border-radius:12px;border:1px solid rgba(0,0,0,.1);background:#fff;font:inherit;font-size:14px;color:#18181b;cursor:pointer;text-align:left}
+.mod:hover{background:#fafafa}
+.mod .ic{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;flex:none;color:#fff;font-size:12px;font-weight:700}
+.mod .nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mod .ck{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;display:none;place-items:center;box-sizing:border-box;box-shadow:0 0 0 2px #fff}
+.mod[aria-pressed="true"]{border-color:#18181b;box-shadow:inset 0 0 0 1px #18181b}
+.mod[aria-pressed="true"] .ck{display:grid;background:#18181b;color:#fde68a}
+.box{border:1px solid rgba(0,0,0,.08);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.cc{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid rgba(0,0,0,.1);border-radius:12px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:#18181b}
+.cc[aria-pressed="true"]{border-color:#18181b;box-shadow:inset 0 0 0 1px #18181b}
+.glg{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.sg{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px dashed rgba(0,0,0,.25);background:#fff;font:inherit;font-size:13px;color:#3f3f46;cursor:pointer}
+.sg:hover{border-style:solid;background:#fafafa}
+.brow{display:grid;grid-template-columns:8px 64px 14px 64px minmax(0,1fr) 28px;align-items:center;gap:8px;padding:8px 10px;border:1px solid rgba(0,0,0,.08);border-radius:10px;background:#fff}
+.tin{width:100%;height:30px;box-sizing:border-box;border:1px solid rgba(0,0,0,.1);border-radius:8px;font:inherit;font-size:13px;text-align:center;font-variant-numeric:tabular-nums;outline:none}
+.tin:focus,.gin:focus{border-color:#18181b}
+.gin{width:56px;height:30px;box-sizing:border-box;border:1px solid rgba(0,0,0,.12);border-radius:8px;font:inherit;font-size:13px;text-align:center;outline:none;font-variant-numeric:tabular-nums}
+.ob-r{margin:12px;border-radius:20px;position:relative;overflow:hidden;background:#f1f6f2}
+.ob-r::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(63,115,80,.16) 1px,transparent 1px);background-size:20px 20px}
+.pv-cap{position:absolute;left:56px;top:46px;display:flex;align-items:center;gap:8px;font-size:13px;color:#2f5239}
+.pv{position:absolute;left:56px;top:96px;width:860px;height:700px;background:#fff;border-radius:14px 0 0 14px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 40px 80px -30px rgba(47,82,57,.4);display:grid;grid-template-columns:210px minmax(0,1fr);overflow:hidden;font-size:12px}
+.pv-side{background:#fafafa;border-right:1px solid rgba(0,0,0,.06);padding:12px;display:flex;flex-direction:column;gap:2px}
+.pv-me{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px;margin-bottom:4px}
+.pv-av{width:26px;height:26px;border-radius:7px;background:#18181b;color:#fde68a;display:grid;place-items:center;font-weight:700;font-size:11px;flex:none}
+.pv-it{display:flex;align-items:center;gap:8px;height:26px;padding:0 6px;border-radius:6px;color:#3f3f46}
+.pv-it i{width:14px;height:14px;border-radius:4px;background:#e4e4e7;display:inline-block;flex:none}
+.pv-it.on{background:#f1f1f2;color:#18181b;font-weight:500}
+.pv-it.new{box-shadow:0 0 0 2px #facc15;background:#fff;animation:pvpop .35s ease-out}
+@keyframes pvpop{from{transform:translateX(-8px);opacity:0}to{transform:none;opacity:1}}
+.pv-grp{margin:10px 6px 2px;font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#a1a1aa}
+.pv-box{border-radius:10px;padding:4px;margin:-4px;transition:box-shadow .2s}
+.pv-main{padding:22px 26px;display:flex;flex-direction:column;gap:16px;min-width:0;position:relative}
+.pv-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.pv-hi{border-radius:10px;padding:6px 8px;margin:-6px -8px}
+.pv-hi h3{margin:0;font-size:22px;font-weight:600;letter-spacing:-.02em}
+.pv-hi p{margin:4px 0 0;font-size:12px;color:#6b6b73}
+.pv-bell{margin-left:auto;width:28px;height:28px;border-radius:8px;border:1px solid rgba(0,0,0,.08);display:grid;place-items:center;color:#3f3f46;flex:none}
+.pv-cats{display:flex;flex-wrap:wrap;gap:6px;border-radius:10px;padding:4px;margin:-4px}
+.pv-cat{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;background:#f4f4f5;font-size:12px}
+.pv-day{border:1px solid rgba(0,0,0,.07);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.pv-day header{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.pv-row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center}
+.pv-blk{display:flex;align-items:center;justify-content:space-between;gap:8px;height:34px;padding:0 10px;border-radius:8px;border-left:3px solid;box-sizing:border-box}
+.pv-blk b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-sk{border-radius:12px;border:1px solid rgba(0,0,0,.06);padding:14px;display:flex;flex-direction:column;gap:8px}
+.pv-sk .l{display:block;height:8px;border-radius:4px;background:#f4f4f5}
+.spot{box-shadow:0 0 0 2px #facc15,0 0 0 7px rgba(250,204,21,.25);background:#fff}
+.pv-toast{position:absolute;left:150px;top:300px;width:250px;background:#18181b;color:#fafafa;border-radius:12px;padding:12px 14px;box-shadow:0 16px 32px -12px rgba(0,0,0,.4);display:flex;gap:10px;z-index:3}
+.pv-toast .ti{width:28px;height:28px;border-radius:8px;background:#fde68a;color:#713f12;display:grid;place-items:center;flex:none}
+.pv-toast small{display:block;color:#a1a1aa;font-size:12px;margin-top:2px}
+@media (max-width:1100px){.ob{grid-template-columns:1fr}.ob-r{display:none}}
+</style>
+</helmet>
+<div class="ob">
+  <div class="ob-l">
+    <header class="ob-hd">
+      <div class="ob-brand"><span role="img" aria-label="rhytm" class="ob-logo"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="18" y="4" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect><rect x="32" y="4" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="4" y="18" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect><rect x="18" y="18" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="32" y="18" width="11" height="11" rx="3" fill="#facc15"></rect><rect x="4" y="32" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="18" y="32" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="32" y="32" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect></svg></span><span class="ob-word">rhytm</span></div>
+      <a href="NWLogin.dc.html" class="btng sm" style="color: #6b6b73">Wyloguj</a>
+    </header>
+    <div class="ob-c">
+      <div class="ob-f">
+        <nav class="ob-seg" aria-label="Kroki konfiguracji"><sc-for list="{{steps}}" as="x" hint-placeholder-count="5"><button type="button" data-s="{{x.st}}" aria-current="{{x.cur}}" aria-label="{{x.lbl}}" onClick="{{x.go}}"></button></sc-for></nav>
+        <span class="ob-kick">{{progTxt}}</span>
+
+        <sc-if value="{{s1}}" hint-placeholder-val="{{true}}">
+          <h1>Jak mamy się do Ciebie zwracać?</h1>
+          <p class="ob-sub">Imię zobaczysz w powitaniu na ekranie „Dziś”. Resztę wykryliśmy sami.</p>
+          <label class="fld">Imię lub pseudonim<input class="inp" type="text" value="{{name}}" onChange="{{onName}}" autocomplete="nickname"></label>
+          <div style="border: 1px solid rgba(0,0,0,.08); border-radius: 12px; overflow: hidden">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px">
+              <span style="width: 28px; height: 28px; border-radius: 8px; background: #e3ede5; color: #2f5239; display: grid; place-items: center; flex: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
+              <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Wykryte z przeglądarki</b><span class="hint">{{detTxt}}</span></span>
+              <button type="button" class="btn sm" aria-expanded="{{setExp}}" onClick="{{toggleSet}}">{{setBtn}}</button>
+            </div>
+            <sc-if value="{{setOpen}}" hint-placeholder-val="{{false}}">
+              <div style="padding: 14px; display: flex; flex-direction: column; gap: 12px; border-top: 1px solid rgba(0,0,0,.08)">
+                <div class="fld"><span>Strefa czasowa</span><div class="seg" role="radiogroup" aria-label="Strefa czasowa" style="display: flex"><sc-for list="{{tzs}}" as="z" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{z.p}}" aria-pressed="{{z.p}}" onClick="{{z.pick}}" style="flex: 1">{{z.t}}</button></sc-for></div></div>
+                <div class="fld"><span>Tydzień zaczyna się od</span><div class="seg" role="radiogroup" aria-label="Początek tygodnia" style="display: flex"><sc-for list="{{weeks}}" as="z" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{z.p}}" aria-pressed="{{z.p}}" onClick="{{z.pick}}" style="flex: 1">{{z.t}}</button></sc-for></div></div>
+                <div class="fld"><span>Format godziny</span><div class="seg" role="radiogroup" aria-label="Format godziny" style="display: flex"><sc-for list="{{clocks}}" as="z" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{z.p}}" aria-pressed="{{z.p}}" onClick="{{z.pick}}" style="flex: 1">{{z.t}}</button></sc-for></div></div>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{s2}}" hint-placeholder-val="{{false}}">
+          <h1>Dodaj moduły</h1>
+          <p class="ob-sub">Podstawy są zawsze w aplikacji. Moduły dodasz albo schowasz w każdej chwili, przyciskiem „+” w pasku bocznym.</p>
+          <div><div class="grp">Zawsze w aplikacji</div><div class="fixed"><span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Dziś</span><span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Kalendarz</span><span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Sport</span><span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Nawyki i sen</span><span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Subskrypcje</span></div></div>
+          <div><div class="grp">Moduły do wyboru <span style="text-transform: none; letter-spacing: 0; font-weight: 400">· {{modCnt}}</span></div><div class="mods" role="group" aria-label="Moduły"><sc-for list="{{opts}}" as="o" hint-placeholder-count="9"><button type="button" class="mod" aria-pressed="{{o.p}}" onClick="{{o.toggle}}"><span class="ic" style="{{o.c}}" aria-hidden="true">{{o.i}}</span><span class="nm">{{o.t}}</span><span class="ck" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"></path></svg></span></button></sc-for></div></div>
+          <sc-if value="{{sportOn}}" hint-placeholder-val="{{true}}">
+            <div class="box">
+              <span style="font-weight: 500">Jakie sporty?</span>
+              <div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{sports}}" as="u" hint-placeholder-count="3"><button type="button" class="uc" aria-pressed="{{u.p}}" onClick="{{u.toggle}}">{{u.t}}</button></sc-for><sc-if value="{{othOn}}" hint-placeholder-val="{{false}}"><sc-for list="{{othList}}" as="x" hint-placeholder-count="4"><button type="button" class="uc" aria-pressed="{{x.p}}" onClick="{{x.toggle}}">{{x.t}}</button></sc-for></sc-if></div>
+              <sc-if value="{{othOn}}" hint-placeholder-val="{{false}}"><form class="oadd" onSubmit="{{othAdd}}"><input class="oin" type="text" placeholder="Twój sport, np. wspinaczka" aria-label="Dodaj własny sport" value="{{othDraft}}" onInput="{{othOnDraft}}"><button type="submit" class="btn sm" disabled="{{othDis}}">Dodaj</button></form></sc-if>
+              <sc-if value="{{hasGoals}}" hint-placeholder-val="{{true}}"><div style="display: flex; flex-wrap: wrap; gap: 8px 16px; padding-top: 8px; border-top: 1px solid rgba(0,0,0,.06)"><sc-for list="{{goals}}" as="o" hint-placeholder-count="2"><label style="display: flex; align-items: center; gap: 8px"><span>{{o.t}}</span><input class="gin" type="text" inputMode="decimal" value="{{o.v}}" onChange="{{o.on}}" aria-label="{{o.al}}"><span class="hint">{{o.u}}</span></label></sc-for></div></sc-if>
+            </div>
+          </sc-if>
+          <div><div class="grp">Twój tydzień to głównie</div><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{weekUses}}" as="u" hint-placeholder-count="4"><button type="button" class="uc" aria-pressed="{{u.p}}" onClick="{{u.toggle}}">{{u.t}}</button></sc-for></div></div>
+        </sc-if>
+
+        <sc-if value="{{s3}}" hint-placeholder-val="{{false}}">
+          <h1>Masz już kalendarz?</h1>
+          <p class="ob-sub">Pokażemy Twoje wydarzenia obok bloków, żeby nic się nie nakładało. Tylko do odczytu, niczego nie zmienimy.</p>
+          <div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{cals}}" as="c" hint-placeholder-count="1"><button type="button" class="cc" aria-pressed="{{c.p}}" onClick="{{c.pick}}"><span class="glg" style="{{c.ls}}">{{c.l}}</span><span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">{{c.t}}</b><span class="hint">{{c.d}}</span></span><span class="{{c.bc}}">{{c.b}}</span></button></sc-for></div>
+          <sc-if value="{{calOn}}" hint-placeholder-val="{{false}}">
+            <div class="box">
+              <span class="hint">Które kalendarze pokazać?</span>
+              <sc-for list="{{subcals}}" as="k" hint-placeholder-count="3"><label style="display: flex; align-items: center; gap: 10px; cursor: pointer"><input type="checkbox" checked="{{k.on}}" onChange="{{k.toggle}}"><span style="{{k.dot}}"></span><span style="flex: 1">{{k.t}}</span><span class="hint num">{{k.n}}</span></label></sc-for>
+            </div>
+          </sc-if>
+          <p class="hint" style="margin: 0">Bez połączenia też wszystko działa. Kalendarz podłączysz później w Ustawieniach › Kalendarz.</p>
+        </sc-if>
+
+        <sc-if value="{{s4}}" hint-placeholder-val="{{false}}">
+          <h1>Zaplanuj dzisiaj</h1>
+          <p class="ob-sub">Dodaj 2–3 bloki na dziś. Tak działa rhytm: dzień ułożony z bloków, a zadania w środku.</p>
+          <div><div class="grp">Podpowiedzi</div><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{sugs}}" as="x" hint-placeholder-count="4"><button type="button" class="sg" onClick="{{x.add}}"><span style="{{x.dot}}"></span>{{x.t}}</button></sc-for><sc-if value="{{noSugs}}" hint-placeholder-val="{{false}}"><span class="hint">Wszystkie podpowiedzi dodane.</span></sc-if></div></div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <sc-for list="{{blocks}}" as="b" hint-placeholder-count="2"><div class="brow"><span style="{{b.dot}}"></span><input class="tin" type="text" value="{{b.s}}" onChange="{{b.onS}}" aria-label="{{b.sl}}"><span class="hint" style="text-align: center">–</span><input class="tin" type="text" value="{{b.e}}" onChange="{{b.onE}}" aria-label="{{b.el}}"><b style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500">{{b.t}}</b><button type="button" class="btng ic xs" aria-label="{{b.dl}}" onClick="{{b.del}}" style="color: #737373"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div></sc-for>
+            <sc-if value="{{noBlocks}}" hint-placeholder-val="{{false}}"><div class="hint" style="padding: 18px; border: 1px dashed rgba(0,0,0,.15); border-radius: 10px; text-align: center">Kliknij podpowiedź albo wpisz własny blok poniżej.</div></sc-if>
+          </div>
+          <div style="display: flex; gap: 8px"><input class="inp" type="text" aria-label="Własny blok" placeholder="Własny blok, np. Nauka angielskiego" value="{{own}}" onChange="{{onOwn}}" style="flex: 1"><button type="button" class="btn" onClick="{{addOwn}}" aria-disabled="{{ownDis}}" style="{{ownS}}">Dodaj</button></div>
+        </sc-if>
+
+        <sc-if value="{{s5}}" hint-placeholder-val="{{false}}">
+          <h1>Przypomnienia</h1>
+          <p class="ob-sub">Damy znać przed blokiem, nie musisz pilnować zegarka.</p>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid rgba(0,0,0,.1); border-radius: 12px">
+            <span style="flex: 1"><b style="display: block; font-weight: 500">Powiadomienia w przeglądarce</b><span class="hint">{{permTxt}}</span></span>
+            <sc-if value="{{permOff}}" hint-placeholder-val="{{true}}"><button type="button" class="btnp sm" onClick="{{allow}}">Zezwól</button></sc-if><sc-if value="{{permOn}}" hint-placeholder-val="{{false}}"><span class="pill up">Włączone</span></sc-if>
+          </div>
+          <div style="border: 1px solid rgba(0,0,0,.1); border-radius: 12px; padding: 0 14px">
+            <sc-for list="{{rems}}" as="r" hint-placeholder-count="3"><label style="{{r.rs}}"><span style="flex: 1"><b style="display: block; font-weight: 500">{{r.t}}</b><span class="hint">{{r.w}}</span></span><button type="button" class="sw" role="switch" aria-checked="{{r.on}}" onClick="{{r.toggle}}" aria-label="{{r.t}}"></button></label></sc-for>
+          </div>
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-weight: 500">Skąd o nas wiesz?</span><span class="hint">opcjonalnie</span></div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px"><sc-for list="{{srcs}}" as="x" hint-placeholder-count="8"><button type="button" class="uc" aria-pressed="{{x.p}}" onClick="{{x.pick}}" style="height: 30px">{{x.t}}</button></sc-for></div>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+    <div class="ob-nav">
+      <sc-if value="{{hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btng" onClick="{{back}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>Wstecz</button></sc-if>
+      <span style="flex: 1"></span>
+      <sc-if value="{{canSkip}}" hint-placeholder-val="{{false}}"><button type="button" class="btng" onClick="{{skip}}" style="color: #6b6b73">Pomiń</button></sc-if>
+      <sc-if value="{{notLast}}" hint-placeholder-val="{{true}}"><button type="button" class="btnp" onClick="{{next}}" aria-disabled="{{nextDis}}" style="{{nextS}}">{{nextTxt}}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></sc-if>
+      <sc-if value="{{isLast}}" hint-placeholder-val="{{false}}"><a href="NWEmptyToday.dc.html" class="btnp">Zacznij korzystać<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a></sc-if>
+    </div>
+  </div>
+
+  <aside class="ob-r" aria-label="Podgląd: tak będzie wyglądać Twoja aplikacja">
+    <div class="pv-cap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>{{pv.cap}}</div>
+    <div class="pv" aria-hidden="true">
+      <div class="pv-side">
+        <div class="{{pv.cMe}}"><span class="pv-av">{{initials}}</span><span style="min-width: 0"><b style="display: block; font-weight: 600; font-size: 13px">{{pvName}}</b><span class="hint" style="font-size: 11px">{{pv.tz}}</span></span><span class="{{pv.cBell}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"></path></svg></span></div>
+        <div class="pv-it on"><i style="background: #fde68a"></i>Dziś</div><div class="pv-it"><i></i>Kalendarz</div><div class="pv-it"><i style="background: #ea580c"></i>Sport</div><div class="pv-it"><i style="background: #3f7350"></i>Nawyki i sen</div><div class="pv-it"><i style="background: #ca8a04"></i>Subskrypcje</div>
+        <div class="{{pv.cSide}}">
+          <div class="pv-grp">Moduły</div>
+          <sc-for list="{{pv.mods}}" as="m" hint-placeholder-count="4"><div class="{{m.cls}}"><i style="{{m.c}}"></i>{{m.t}}</div></sc-for>
+          <sc-if value="{{pv.noMods}}" hint-placeholder-val="{{false}}"><div class="hint" style="padding: 4px 6px; font-size: 11px">Brak dodatkowych modułów</div></sc-if>
+        </div>
+      </div>
+      <div class="pv-main">
+        <div class="pv-top"><div class="{{pv.cHi}}"><h3>{{pv.hello}}</h3><p>{{pv.sub}}</p></div></div>
+        <div class="{{pv.cCats}}"><sc-for list="{{pv.cats}}" as="c" hint-placeholder-count="3"><span class="pv-cat"><i style="{{c.dot}}"></i>{{c.t}}</span></sc-for></div>
+        <div class="{{pv.cDay}}">
+          <header><b style="font-size: 13px; font-weight: 600">Plan dnia</b><span class="hint">{{pv.cnt}}</span></header>
+          <sc-for list="{{pv.rows}}" as="r" hint-placeholder-count="3"><div class="pv-row"><span class="hint num">{{r.time}}</span><div class="pv-blk" style="{{r.s}}"><b>{{r.t}}</b><span class="hint" style="font-size: 11px">{{r.tag}}</span></div></div></sc-for>
+          <sc-if value="{{pv.empty}}" hint-placeholder-val="{{false}}"><div class="hint" style="padding: 22px 8px; text-align: center; border: 1px dashed rgba(0,0,0,.12); border-radius: 10px">Pusty dzień. W kroku 4 dodasz pierwsze bloki.</div></sc-if>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px"><div class="pv-sk" style="height: 90px"><span class="l" style="width: 45%"></span><span class="l" style="width: 80%"></span></div><div class="pv-sk" style="height: 90px"><span class="l" style="width: 35%"></span><span class="l" style="width: 70%"></span></div></div>
+        <sc-if value="{{pv.toast}}" hint-placeholder-val="{{false}}"><div class="pv-toast"><span class="ti"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path></svg></span><span><b style="font-weight: 600">{{pv.toastT}}</b><small>{{pv.toastD}}</small></span></div></sc-if>
+      </div>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"pole":{"editor":"boolean","default":false},"step":{"editor":"int","default":1,"min":1,"max":5},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const st = Math.min(5, Math.max(1, Number((props && props.step) || 1)));
+    const pole = props && (props.pole === true || props.pole === 'true');
+    // stan „po drodze”: kolejne kroki pokazujemy z wypełnionymi poprzednimi
+    this.state = {
+      step: st, name: 'Mejson', tz: 'Europe/Warsaw', week: 'pn', clock: '24', setOpen: false,
+      uses: pole ? { oth: true } : { studia: true, run: true, gym: true, pass: true, proj: true },
+      oths: pole ? ['Pole dance'] : [],
+      goals: { run: '25', gym: '3' },
+      cal: st >= 4 ? 'google' : null, sub: { pryw: true, uczelnia: true, urodziny: false },
+      blocks: st >= 5 ? [{ id: 'b1', s: '08:00', e: '09:30', t: 'Zajęcia', c: 'Studia' }, { id: 'b2', s: '17:00', e: '18:00', t: 'Bieg 8 km', c: 'Sport' }] : [],
+      own: '', perm: false, rem: { before: true, renew: true, habits: false }, src: null, last: null
+    };
+  }
+  renderVals() {
+    const S = this.state;
+    const step = S.step;
+    const U = S.uses || {};
+    const nm = (S.name || '').trim();
+    const initials = (nm || 'Ty').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+    const CAT = { Studia: '#1d4ed8', Praca: '#3f7350', Projekty: '#15803d', Dom: '#a16207', Sport: '#c2410c' };
+    const BG = { Studia: '#eff6ff', Praca: '#e3ede5', Projekty: '#ecfdf3', Dom: '#fef6e0', Sport: '#fff1e8' };
+    const dot = (c, n) => 'width:' + (n || 8) + 'px;height:' + (n || 8) + 'px;border-radius:50%;flex:none;display:inline-block;background:' + c;
+    const T = ['Profil', 'Moduły', 'Kalendarz', 'Pierwszy dzień', 'Przypomnienia'];
+    const go = (n) => this.setState({ step: n });
+    const setU = (p, last) => this.setState({ uses: Object.assign({}, (this.state || {}).uses, p), last: last === undefined ? (this.state || {}).last : last });
+    const sportOn = !!(U.run || U.gym || U.oth);
+    // krok 2 — moduły (kafelki)
+    // Dziś, Kalendarz, Sport, Nawyki i sen oraz Subskrypcje są zawsze. Do wyboru są tylko moduły.
+    const MODS = [
+      ['pass', 'Hasła', '#18181b', 'H'], ['books', 'Książki', '#a16207', 'K'], ['proj', 'Projekty', '#15803d', 'P'],
+      ['web', 'Strony WWW', '#0369a1', 'W'], ['films', 'Filmy i seriale', '#7f1d1d', 'F'], ['budget', 'Budżet', '#ca8a04', 'B'],
+      ['recipes', 'Przepisy', '#c2410c', 'P'], ['travel', 'Podróże', '#1d4ed8', 'P'], ['courses', 'Kursy', '#6366f1', 'K']
+    ];
+    const isOn = (k) => !!U[k];
+    const togMod = (k) => setU({ [k]: !U[k] }, U[k] ? null : k);
+    const G = S.goals || {};
+    const setGoal = (k) => (e) => this.setState({ goals: Object.assign({}, (this.state || {}).goals, { [k]: e.target.value }) });
+    const OTH = ['Pole dance', 'Tenis', 'Rower', 'Joga', 'Pływanie', 'Wspinaczka'];
+    const OS = S.oths || [];
+    const togO = (t) => this.setState({ oths: OS.indexOf(t) >= 0 ? OS.filter((x) => x !== t) : OS.concat([t]) });
+    const goals = [U.run ? { t: 'Bieganie', v: G.run, u: 'km / tydz.', on: setGoal('run') } : null, U.gym ? { t: 'Siłownia', v: G.gym, u: 'treningi', on: setGoal('gym') } : null].concat(U.oth ? OS.map((t) => ({ t, v: G['o:' + t] || '2', u: 'sesje', on: setGoal('o:' + t) })) : []).filter(Boolean).map((g) => Object.assign(g, { al: 'Cel tygodniowy: ' + g.t }));
+    const cats = [];
+    if (U.studia) cats.push('Studia'); if (U.praca) cats.push('Praca'); if (U.firma) cats.push('Projekty'); if (U.dom) cats.push('Dom');
+    if (sportOn) cats.push('Sport');
+    if (!cats.length) cats.push('Dom');
+    const modList = MODS.filter((m) => isOn(m[0]));
+    // krok 3 — kalendarz
+    const CALS = [['google', 'G', 'Google Calendar', 'Najczęściej używany', 'background:#fff;border:1px solid rgba(0,0,0,.12);color:#4285f4']];
+    const SUB = [['pryw', 'Prywatny', '#4285f4', '6 w tym tygodniu'], ['uczelnia', 'Uczelnia — plan zajęć', '#0b8043', '11 w tym tygodniu'], ['urodziny', 'Urodziny', '#8e24aa', '1 w tym tygodniu']];
+    const subOn = S.sub || {};
+    const EXT = [['10:00', '11:30', 'Wykład — Systemy operacyjne', 'uczelnia'], ['13:00', '13:30', 'Dentysta', 'pryw']];
+    // krok 4 — bloki
+    const SUG = [U.studia ? ['08:00', '09:30', 'Zajęcia', 'Studia'] : null, U.studia ? ['18:30', '20:00', 'Nauka do kolokwium', 'Studia'] : null, U.praca ? ['09:00', '17:00', 'Praca', 'Praca'] : null, U.firma ? ['14:00', '16:00', 'Projekt klienta', 'Projekty'] : null,
+      U.dom ? ['20:00', '20:30', 'Zakupy i pranie', 'Dom'] : null, U.run ? ['17:00', '18:00', 'Bieg 8 km', 'Sport'] : null, U.gym ? ['16:00', '17:30', 'Siłownia — Push', 'Sport'] : null, U.oth ? ['19:00', '20:00', OS[0] || 'Trening', 'Sport'] : null].filter(Boolean);
+    const B = S.blocks || [];
+    const has = (t) => B.some((b) => b.t === t);
+    const upB = (id, p) => this.setState({ blocks: (this.state || {}).blocks.map((b) => (b.id === id ? Object.assign({}, b, p) : b)) });
+    const ownT = (S.own || '').trim();
+    // krok 5
+    const R = S.rem || {};
+    const REMS = [['before', 'Przed blokiem', '10 min wcześniej'], ['renew', 'Odnowienie subskrypcji', 'Dzień wcześniej, o 9:00'], ['habits', 'Nawyki', 'O godzinie ustawionej przy nawyku']];
+    const SRC = ['Od znajomego', 'Uczelnia', 'TikTok', 'Instagram', 'YouTube', 'Wyszukiwarka', 'ChatGPT / AI', 'Inne'];
+    // podgląd
+    const t12 = (x) => { if (S.clock !== '12') return x; const p = x.split(':'); const h = +p[0]; return ((h % 12) || 12) + ':' + p[1] + (h < 12 ? ' AM' : ' PM'); };
+    const rows = [];
+    if (S.cal) EXT.filter((x) => subOn[x[3]]).forEach((x) => rows.push({ k: x[0], time: t12(x[0]), t: x[2], tag: 'Google', s: 'background:#f4f4f5;border-left-color:#a1a1aa;color:#3f3f46' }));
+    B.forEach((b) => rows.push({ k: b.s, time: t12(b.s), t: b.t, tag: b.c, s: 'background:' + BG[b.c] + ';border-left-color:' + CAT[b.c] + ';color:#18181b' }));
+    rows.sort((a, b) => a.k.localeCompare(b.k));
+    const firstB = B.slice().sort((a, b) => a.s.localeCompare(b.s))[0];
+    const nextOk = step !== 1 || nm.length > 0;
+    const sp = (base, on) => base + (on ? ' spot' : '');
+    const CAP = ['Podgląd zmienia się, gdy wpisujesz', 'Pasek boczny buduje się z Twoich wyborów', 'Wydarzenia z kalendarza trafią do planu dnia', 'Tak będzie wyglądał Twój dzisiejszy plan', 'Przypomnienie przyjdzie przed pierwszym blokiem'];
+    return {
+      progTxt: 'Krok ' + step + ' z 5 · ' + T[step - 1],
+      steps: T.map((t, i) => ({ st: i + 1 === step ? 'cur' : i + 1 < step ? 'done' : 'todo', cur: i + 1 === step ? 'step' : 'false', lbl: 'Krok ' + (i + 1) + ': ' + t, go: () => go(i + 1) })),
+      s1: step === 1, s2: step === 2, s3: step === 3, s4: step === 4, s5: step === 5,
+      initials, name: S.name, onName: (e) => this.setState({ name: e.target.value }), pvName: nm || 'Ty',
+      detTxt: (S.tz === 'Europe/Warsaw' ? 'Warszawa (UTC+1)' : S.tz === 'Europe/London' ? 'Londyn (UTC+0)' : 'Nowy Jork (UTC−5)') + ' · tydzień od ' + (S.week === 'pn' ? 'poniedziałku' : 'niedzieli') + ' · zegar ' + (S.clock === '24' ? '24 h' : '12 h'),
+      setOpen: !!S.setOpen, setExp: S.setOpen ? 'true' : 'false', setBtn: S.setOpen ? 'Gotowe' : 'Zmień', toggleSet: () => this.setState({ setOpen: !(this.state || {}).setOpen }),
+      tzs: [['Europe/Warsaw', 'Warszawa'], ['Europe/London', 'Londyn'], ['America/New_York', 'Nowy Jork']].map((x) => ({ t: x[1], p: S.tz === x[0] ? 'true' : 'false', pick: () => this.setState({ tz: x[0] }) })),
+      weeks: [['pn', 'Poniedziałek'], ['nd', 'Niedziela']].map((x) => ({ t: x[1], p: S.week === x[0] ? 'true' : 'false', pick: () => this.setState({ week: x[0] }) })),
+      clocks: [['24', '24 h · 14:30'], ['12', '12 h · 2:30 PM']].map((x) => ({ t: x[1], p: S.clock === x[0] ? 'true' : 'false', pick: () => this.setState({ clock: x[0] }) })),
+      opts: MODS.map((m) => ({ t: m[1], i: m[3], c: 'background:' + m[2], p: isOn(m[0]) ? 'true' : 'false', toggle: () => togMod(m[0]) })),
+      sportOn: true, modCnt: modList.length ? 'wybrane ' + modList.length : 'żaden nie wybrany', sports: [['run', 'Bieganie'], ['gym', 'Siłownia'], ['oth', 'Inne sporty']].map((x) => ({ t: x[1], p: U[x[0]] ? 'true' : 'false', toggle: () => setU({ [x[0]]: !U[x[0]] }) })),
+      othDraft: S.othDraft || '', othDis: (S.othDraft || '').trim() ? null : 'true',
+      othOnDraft: (e) => this.setState({ othDraft: e.target.value }),
+      othAdd: (e) => { if (e && e.preventDefault) e.preventDefault(); const t = (S.othDraft || '').trim(); if (!t) return; const nm = t.charAt(0).toUpperCase() + t.slice(1); this.setState({ oths: OS.indexOf(nm) >= 0 ? OS : OS.concat([nm]), othDraft: '' }); },
+      othOn: !!U.oth, othList: OTH.concat(OS.filter((t) => OTH.indexOf(t) < 0)).map((t) => ({ t, p: OS.indexOf(t) >= 0 ? 'true' : 'false', toggle: () => togO(t) })),
+      hasGoals: goals.length > 0, goals,
+      weekUses: [['studia', 'Studia'], ['praca', 'Praca'], ['firma', 'Klienci i zlecenia'], ['dom', 'Dom i sprawy']].map((x) => ({ t: x[1], p: U[x[0]] ? 'true' : 'false', toggle: () => setU({ [x[0]]: !U[x[0]] }) })),
+      cals: CALS.map((c) => { const on = S.cal === c[0]; return { t: c[2], d: on ? 'Połączono · mejson@gmail.com' : c[3], l: c[1], ls: c[4], p: on ? 'true' : 'false', b: on ? 'Rozłącz' : 'Połącz', bc: on ? 'btn sm' : 'btnp sm', pick: () => this.setState({ cal: on ? null : c[0] }) }; }),
+      calOn: !!S.cal,
+      subcals: SUB.map((k) => ({ t: k[1], n: k[3], on: !!subOn[k[0]], dot: dot(k[2]), toggle: () => this.setState({ sub: Object.assign({}, (this.state || {}).sub, { [k[0]]: !((this.state || {}).sub || {})[k[0]] }) }) })),
+      sugs: SUG.filter((x) => !has(x[2])).map((x) => ({ t: x[2] + ' · ' + t12(x[0]), dot: dot(CAT[x[3]]), add: () => this.setState({ blocks: ((this.state || {}).blocks || []).concat([{ id: 'b' + Date.now(), s: x[0], e: x[1], t: x[2], c: x[3] }]) }) })),
+      noSugs: SUG.filter((x) => !has(x[2])).length === 0,
+      blocks: B.slice().sort((a, b) => a.s.localeCompare(b.s)).map((b) => ({ s: b.s, e: b.e, t: b.t, dot: dot(CAT[b.c]), sl: b.t + ' — początek', el: b.t + ' — koniec', dl: 'Usuń ' + b.t,
+        onS: (e) => upB(b.id, { s: e.target.value }), onE: (e) => upB(b.id, { e: e.target.value }), del: () => this.setState({ blocks: (this.state || {}).blocks.filter((x) => x.id !== b.id) }) })),
+      noBlocks: B.length === 0,
+      own: S.own, onOwn: (e) => this.setState({ own: e.target.value }),
+      ownDis: ownT ? 'false' : 'true', ownS: ownT ? '' : 'opacity:.45;pointer-events:none',
+      addOwn: () => { if (!ownT) return; this.setState({ own: '', blocks: ((this.state || {}).blocks || []).concat([{ id: 'b' + Date.now(), s: '20:30', e: '21:30', t: ownT, c: cats[0] }]) }); },
+      permOff: !S.perm, permOn: !!S.perm, permTxt: S.perm ? 'Przeglądarka pozwoliła na powiadomienia' : 'Przeglądarka zapyta o zgodę', allow: () => this.setState({ perm: true }),
+      rems: REMS.map((r, i) => ({ t: r[1], w: r[2], on: R[r[0]] ? 'true' : 'false', rs: 'display:flex;align-items:center;gap:12px;min-height:56px;' + (i < REMS.length - 1 ? 'border-bottom:1px solid rgba(0,0,0,.08)' : ''), toggle: () => this.setState({ rem: Object.assign({}, (this.state || {}).rem, { [r[0]]: !((this.state || {}).rem || {})[r[0]] }) }) })),
+      srcs: SRC.map((x) => ({ t: x, p: S.src === x ? 'true' : 'false', pick: () => this.setState({ src: (this.state || {}).src === x ? null : x }) })),
+      hasBack: step > 1, back: () => go(step - 1),
+      canSkip: step === 3 || step === 4, skip: () => go(step + 1),
+      notLast: step < 5, isLast: step === 5,
+      next: () => { if (nextOk) go(step + 1); }, nextDis: nextOk ? 'false' : 'true', nextS: nextOk ? '' : 'opacity:.45;pointer-events:none',
+      nextTxt: step === 3 && !S.cal ? 'Dalej bez kalendarza' : 'Dalej',
+      pv: {
+        cap: CAP[step - 1],
+        tz: S.tz === 'Europe/Warsaw' ? 'Warszawa' : S.tz === 'Europe/London' ? 'Londyn' : 'Nowy Jork',
+        hello: 'Cześć, ' + (nm || 'Ty'), sub: 'wtorek, 17 listopada · tydzień od ' + (S.week === 'pn' ? 'pon.' : 'niedz.') + ' · ' + (S.clock === '24' ? '24 h' : '12 h'),
+        mods: modList.map((m) => ({ t: m[1], c: 'background:' + m[2], cls: 'pv-it' + (step === 2 && m[0] === S.last ? ' new' : '') })),
+        noMods: modList.length === 0,
+        cats: cats.map((c) => ({ t: c, dot: dot(CAT[c], 7) })),
+        rows, empty: rows.length === 0, cnt: rows.length ? rows.length + (rows.length === 1 ? ' pozycja' : rows.length < 5 ? ' pozycje' : ' pozycji') : 'pusto',
+        cMe: sp('pv-me', step === 1), cHi: sp('pv-hi', step === 1), cSide: sp('pv-box', step === 2), cCats: sp('pv-cats', step === 2),
+        cDay: sp('pv-day', step === 3 || step === 4), cBell: sp('pv-bell', step === 5),
+        toast: step === 5 && !!S.perm && !!R.before && !!firstB,
+        toastT: firstB ? 'Za 10 min · ' + firstB.t : '', toastD: firstB ? 'Start o ' + t12(firstB.s) : ''
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import { Chip } from "./chip";
 
 describe("Chip", () => {
-  it("domyślnie zaznaczony ma szare tło (bg-muted)", () => {
+  it("domyślnie zaznaczony ma zielone tło marki", () => {
     render(<Chip selected>Pn</Chip>);
     const chip = screen.getByRole("button", { name: "Pn" });
     expect(chip).toHaveAttribute("aria-pressed", "true");
-    expect(chip).toHaveClass("bg-muted");
+    expect(chip).toHaveClass("bg-brand-soft", "border-brand-border", "text-brand-foreground");
     expect(chip).not.toHaveClass("bg-primary");
     expect(chip).not.toHaveClass("bg-white");
   });
@@ -57,7 +57,7 @@ describe("Chip", () => {
       expect(chip.className).not.toContain("disabled:hover:");
       expect(chip.className).not.toMatch(/(^|\s)hover:bg-/);
     }
-    expect(wybrany).toHaveClass("enabled:hover:bg-muted");
+    expect(wybrany).toHaveClass("enabled:hover:bg-brand-soft");
     expect(zwykly).toHaveClass("enabled:hover:bg-panel");
     expect(pelny).toHaveClass("enabled:hover:bg-primary-hover");
   });

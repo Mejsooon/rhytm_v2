@@ -9,7 +9,7 @@ import type { TemplateWithItems } from "../load-sport";
 
 const WIERSZ =
   "flex min-h-14 w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-1 py-2 text-left text-sm text-foreground outline-none focus-visible:shadow-focus";
-const KAFEL = "grid size-10 flex-none place-items-center rounded-[10px]";
+const KAFEL = "grid size-10 flex-none place-items-center rounded-md";
 
 export function MSportAdd({
   templates,
@@ -53,7 +53,7 @@ export function MSportAdd({
                 key={t.id}
                 type="button"
                 onClick={() => onGym(t.id)}
-                className="h-11 cursor-pointer rounded-[10px] border border-border bg-white px-3.5 text-sm font-medium text-foreground outline-none focus-visible:shadow-focus"
+                className="h-11 cursor-pointer rounded-md border border-border bg-white px-3.5 text-sm font-medium text-foreground outline-none focus-visible:shadow-focus"
               >
                 {t.name}
               </button>

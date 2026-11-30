@@ -14,7 +14,7 @@ import { rowsLabel } from "../rows-label";
 // „Hasła” (stały moduł) na górze. Dopisek: „N wierszy” albo „pusta strona” (strona bez tabeli).
 // „Nowa strona” prowadzi do wyboru szablonu (/strony/nowa). Szukajka zostaje lokalnym filtrem stron (T15).
 const IKONA_WIERSZA =
-  "grid size-10 flex-none place-items-center rounded-[10px] border border-border bg-white shadow-xs";
+  "grid size-10 flex-none place-items-center rounded-md border border-border bg-white shadow-xs";
 
 export function MPages({ pages, subskrypcje }: { pages: PageSummary[]; subskrypcje?: string }) {
   const sejf = useVault();
@@ -70,7 +70,7 @@ export function MPages({ pages, subskrypcje }: { pages: PageSummary[]; subskrypc
 
       <div className="flex flex-1 flex-col gap-4 px-4 pt-3 pb-6">
         {/* .igroup 44 px: ikona + pole 16 px */}
-        <label className="flex h-11 items-center gap-2 rounded-md border border-input bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo">
+        <label className="flex h-11 items-center gap-2 rounded-md border border-field-border bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo">
           <Search size={18} aria-hidden="true" className="flex-none" />
           <input
             type="search"

@@ -290,10 +290,10 @@ describe("HabitDetail", () => {
     // Odznaki .bdg.sec.lg z ikonami (kalendarz, dzwonek) i .bdg.out.lg dla „od”
     const podtytul = screen.getByTestId("web-podtytul");
     const harmonogram = within(podtytul).getByText("pn, śr, pt, nd");
-    expect(harmonogram).toHaveClass("bg-muted", "h-[22px]");
+    expect(harmonogram).toHaveClass("bg-subtle", "h-[22px]");
     expect(harmonogram.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     const przypomnienie = within(podtytul).getByText("przypomnienie 20:30");
-    expect(przypomnienie).toHaveClass("bg-muted", "h-[22px]");
+    expect(przypomnienie).toHaveClass("bg-subtle", "h-[22px]");
     expect(przypomnienie.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     const od = within(podtytul).getByText("od 01.10.2026");
     expect(od).toHaveClass("border-input", "bg-white", "h-[22px]");
@@ -303,7 +303,7 @@ describe("HabitDetail", () => {
     expect(etykieta.className).toContain("font-medium");
     expect(etykieta.className).not.toContain("uppercase");
     const kafelek = etykieta.parentElement as HTMLElement;
-    expect(kafelek.className).toContain("rounded-xl");
+    expect(kafelek.className).toContain("rounded-lg");
     expect(kafelek.className).toContain("shadow-card");
     const wartosc = etykieta.nextElementSibling as HTMLElement;
     expect(wartosc.className).toContain("text-[26px]");
@@ -327,7 +327,7 @@ describe("HabitDetail", () => {
     );
     // stopka .foot z ikoną informacji
     expect(dopisek.className).toContain("text-xs");
-    expect(dopisek.parentElement?.className).toContain("bg-black/[.025]");
+    expect(dopisek.parentElement?.className).toContain("bg-panel");
     expect(dopisek.parentElement?.querySelector("svg")).not.toBeNull();
     expect(screen.getByText("od 01.11.2026").className).toContain(
       "tabular-nums",

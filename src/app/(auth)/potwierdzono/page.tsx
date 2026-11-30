@@ -18,7 +18,7 @@ export default function PotwierdzonoPage() {
     >
       {/* Telefon: karta `.empty` (m-auth-card), ikona w neutralnym kafelku z zielonym „ptaszkiem” */}
       <div className="flex flex-col items-center gap-4 text-center max-[799px]:m-auth-card max-[799px]:gap-2 max-[799px]:px-5 max-[799px]:py-7">
-        <span className="flex size-10 items-center justify-center rounded-[10px] border border-success-border bg-success-soft text-success shadow-xs max-[799px]:border-border max-[799px]:bg-white">
+        <span className="flex size-10 items-center justify-center rounded-md border border-success-border bg-success-soft text-success shadow-xs max-[799px]:border-border max-[799px]:bg-white">
           <Check aria-hidden="true" className="size-5" strokeWidth={2} />
         </span>
         <h1 className="m-0 text-xl font-semibold max-[799px]:mt-2 max-[799px]:text-lg max-[799px]:tracking-[-0.011em]">

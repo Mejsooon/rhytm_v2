@@ -33,6 +33,13 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
   - **Pakiet poprawek** (merge `feeece8`): kalendarz według makiet, ciemny tekst w kolumnach, URL jak tekst, „Pusta strona” bez tabeli.
   - **Krok 3** (merge `a69a5b1`): Hasła jako moduł systemowy `/hasla` (strona `is_system`, stałe kolumny, przy zamkniętym sejfie sama karta „Odblokuj sejf”), nowy onboarding. Plan: `plans/2026-11-23-strony-2-krok-3.md`. Migracja `20261125100000_passwords_module.sql` wykonana na produkcji.
 
+## Przebudowa „Northwind” (od 2026-11-30, gałąź `docs/makiety-northwind`, PR 30)
+
+- Makiety `NW*`/`MN*` pobrane; projekt `specs/2026-11-30-northwind-design.md`. Spec zaakceptowany; plan etapu 0: `plans/2026-11-30-northwind-etap-0-fundament.md`.
+- Zastępuje listę „Następne (od 2026-11-29)” niżej.
+
+- Etap 0 (Fundament) scalony 30.11 (PR 31, z makietami i projektem z PR 30); bez migracji; czeka na sprawdzenie. Dalej: etap 1 (powłoka i katalog modułów), na sygnał Mejsona.
+
 ## W toku
 
 - **Zmiany przed Trenerem (od 2026-11-29):** makiety „Web Design” odświeżone na `docs/makiety-2026-11-29` (Subskrypcje jako moduł, koniec kart statystyk użytkownika); wdrożenie wg `specs/2026-11-29-subskrypcje-modul-design.md`: karty (PR 23) i moduł (PR 24, migracja `20261210100000_subskrypcje_modul.sql` na produkcji) scalone 29.11; czeka na sprawdzenie.

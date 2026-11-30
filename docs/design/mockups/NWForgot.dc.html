@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Reset hasła (COSS UI)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.au{min-height:900px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:#fff;color:#18181b;font-family:'Inter',system-ui,sans-serif;font-size:14px}
+.au-l{display:flex;flex-direction:column;min-width:0;background:#fff}
+.au-l form.card,.au-l .card{border:0;box-shadow:none;background:transparent}
+.au-l .card-h,.au-l .card-p,.au-l .foot{padding-left:0;padding-right:0}
+.au-l .foot{background:transparent;border-top:0}
+.lx-r{margin:12px;border-radius:20px;background:#f1f6f2;position:relative;overflow:hidden;display:flex;flex-direction:column;padding:48px 0 0 48px;box-sizing:border-box}
+.lx-r::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(63,115,80,.18) 1px,transparent 1px);background-size:20px 20px;-webkit-mask-image:linear-gradient(180deg,#000,transparent 70%);mask-image:linear-gradient(180deg,#000,transparent 70%)}
+.pa-copy{position:relative;max-width:440px}
+.pa-copy h2{margin:14px 0 0;font-size:32px;line-height:38px;font-weight:600;letter-spacing:-.03em;color:#18181b}
+.pa-copy p{margin:10px 0 0;color:#52525b;font-size:15px;line-height:1.55}
+.pa-win{position:relative;margin-top:40px;width:900px;background:#fff;border-radius:14px 0 0 0;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 30px 60px -24px rgba(47,82,57,.35);overflow:hidden;--hh:44px}
+.pa-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(0,0,0,.06);font-size:13px}
+.pa-bar i{width:9px;height:9px;border-radius:50%;background:#e4e4e7;display:inline-block}
+.pa-bar b{font-weight:600;margin-left:8px}
+.pa-chip{position:absolute;display:flex;align-items:center;gap:10px;padding:10px 14px 10px 10px;background:#fff;border-radius:12px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 16px 32px -12px rgba(0,0,0,.25);font-size:13px;z-index:2}
+.pa-chip .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex:none}
+.pa-chip small{display:block;color:#6b6b73;font-size:12px}
+.pa-chip b{font-weight:600}
+.fg-stage{position:relative;margin:auto 48px auto 0;padding-bottom:40px;display:flex;flex-direction:column;gap:14px}
+.fg-win{background:#fff;border-radius:14px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 30px 60px -24px rgba(47,82,57,.35);overflow:hidden}
+.fg-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(0,0,0,.06);font-size:13px}
+.fg-bar i{width:9px;height:9px;border-radius:50%;background:#e4e4e7;display:inline-block}
+.fg-row{display:grid;grid-template-columns:28px 120px minmax(0,1fr) 48px;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid rgba(0,0,0,.05);font-size:13px;color:#a1a1aa}
+.fg-row .l{display:block;height:8px;border-radius:4px;background:#f4f4f5}
+.fg-row.new{background:#fefce8;color:#18181b;box-shadow:inset 3px 0 0 #facc15}
+.fg-row.new b{font-weight:600}
+.fg-av{width:28px;height:28px;border-radius:50%;background:#f4f4f5;display:block}
+.fg-mail{padding:22px 24px;display:flex;flex-direction:column;gap:14px;font-size:14px;color:#3f3f46;line-height:1.55}
+.fg-mail h3{margin:0;font-size:20px;font-weight:600;letter-spacing:-.02em;color:#18181b}
+.fg-from{display:flex;align-items:center;gap:10px;font-size:13px}
+.fg-from small{display:block;color:#8a8a93;font-size:12px}
+.fg-btn{align-self:flex-start;display:inline-flex;align-items:center;height:38px;padding:0 16px;border-radius:9px;background:#18181b;color:#fff;font-weight:500;font-size:14px}
+.fg-ft{font-size:12px;color:#8a8a93;border-top:1px solid rgba(0,0,0,.06);padding-top:12px}
+.fg-dev{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid rgba(0,0,0,.05);font-size:13px}
+.fg-dev .ic{width:32px;height:32px;border-radius:8px;background:#f4f4f5;display:grid;place-items:center;flex:none;color:#3f3f46}
+.fg-dev small{display:block;color:#8a8a93;font-size:12px}
+.fg-dev .r{margin-left:auto}
+.fg-note{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:12px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.06);font-size:13px;color:#3f3f46}
+.fg-note .ic{width:32px;height:32px;border-radius:8px;background:#e3ede5;color:#2f5239;display:grid;place-items:center;flex:none}
+.fg-note b{display:block;color:#18181b;font-weight:600}
+.fg-chip{position:absolute;right:-12px;top:-18px;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:#18181b;color:#fef3c7;font-size:12px;font-weight:500;box-shadow:0 12px 24px -10px rgba(0,0,0,.4);z-index:2}
+.au{height:900px}
+.lx-r{max-height:876px;box-sizing:border-box}
+@media (max-width:1100px){.au{grid-template-columns:1fr;height:auto}.lx-r{display:none}}
+</style>
+</helmet>
+<div class="au">
+<div class="au-l">
+  <header style="display: flex; align-items: center; justify-content: space-between; padding: 20px 32px">
+    <div style="display: flex; align-items: center; gap: 8px"><span role="img" aria-label="rhytm" style="width: 26px; height: 26px; border-radius: 7px; background: #18181b; display: inline-grid; place-items: center; flex: none"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="18" y="4" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect><rect x="32" y="4" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="4" y="18" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect><rect x="18" y="18" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="32" y="18" width="11" height="11" rx="3" fill="#facc15"></rect><rect x="4" y="32" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="18" y="32" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="32" y="32" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect></svg></span><span style="font-weight: 600; letter-spacing: -0.03em; font-size: 16px">rhytm</span></div>
+    <span class="bdg sec lg num">krok {{stepNo}} / 3</span>
+  </header>
+
+  <div style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px">
+    <div style="width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 12px">
+      <div role="progressbar" aria-label="Postęp" aria-valuemin="1" aria-valuemax="3" aria-valuenow="{{stepNo}}" style="display: flex; gap: 4px"><sc-for list="{{steps}}" as="s" hint-placeholder-count="3"><span style="{{s}}"></span></sc-for></div>
+      <sc-if value="{{s1}}" hint-placeholder-val="{{true}}">
+        <form class="card">
+          <div class="card-h" style="flex-direction: column; align-items: stretch; gap: 0; padding-top: 28px"><h1 style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.015em">Nie pamiętasz hasła?</h1><p class="card-d">Podaj e-mail konta, a wyślemy link do ustawienia nowego hasła.</p></div>
+          <div class="card-p" style="display: flex; flex-direction: column; gap: 16px">
+            <label class="fld">E-mail<input class="inp" type="email" placeholder="ty@example.com" autocomplete="email" value="{{email}}" onChange="{{onEmail}}" aria-invalid="{{emInv}}" aria-describedby="fg-err"></label>
+            <sc-if value="{{emErr}}" hint-placeholder-val="{{false}}"><span id="fg-err" class="err" style="margin-top: -8px">Wpisz poprawny adres e-mail.</span></sc-if>
+            <button type="button" class="btnp lg" style="width: 100%" onClick="{{toS2}}">Wyślij link</button>
+          </div>
+          <div class="foot" style="justify-content: center"><a href="NWLogin.dc.html" class="btng sm" style="color: #686868"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>Wróć do logowania</a></div>
+        </form>
+      </sc-if>
+      <sc-if value="{{s2}}" hint-placeholder-val="{{false}}">
+        <div class="card">
+          <div class="empty" style="padding: 32px 28px">
+            <span class="empty-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></span>
+            <h1 style="margin: 8px 0 0; font-size: 18px; font-weight: 600">Sprawdź skrzynkę</h1>
+            <p class="muted" style="margin: 0; line-height: 1.5">Jeśli konto z tym adresem istnieje, wysłaliśmy link. Ten sam komunikat widzi każdy, więc nikt nie sprawdzi, czy masz konto.</p>
+            <button type="button" class="btnp" onClick="{{toS3}}" style="margin-top: 8px">Otwórz link (podgląd)</button>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{s3}}" hint-placeholder-val="{{false}}">
+        <form class="card">
+          <div class="card-h" style="flex-direction: column; align-items: stretch; gap: 0; padding-top: 28px"><h1 style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.015em">Ustaw nowe hasło</h1><p class="card-d">Po zmianie wylogujemy Cię z innych urządzeń.</p></div>
+          <div class="card-p" style="display: flex; flex-direction: column; gap: 16px; padding-bottom: 28px">
+            <label class="fld">Nowe hasło<input class="inp" type="password" autocomplete="new-password" value="{{p1}}" onChange="{{onP1}}"></label>
+            <div style="display: flex; gap: 4px; margin-top: -8px" aria-hidden="true"><sc-for list="{{bars}}" as="b" hint-placeholder-count="4"><span style="{{b}}"></span></sc-for></div>
+            <span class="hint" style="margin-top: -10px; font-size: 12px">{{strTxt}}</span>
+            <label class="fld">Powtórz hasło<input class="inp" type="password" autocomplete="new-password" value="{{p2}}" onChange="{{onP2}}" aria-invalid="{{misInv}}" aria-describedby="fg-mis"></label>
+            <sc-if value="{{mis}}" hint-placeholder-val="{{false}}"><span id="fg-mis" class="err" style="margin-top: -8px">{{misTxt}}</span></sc-if>
+            <div class="alert info"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path></svg><span style="line-height: 1.5">Hasło do konta nie otwiera sejfu. Sejf ma osobne hasło główne.</span></div>
+            <a href="NWLogin.dc.html" class="btnp lg" style="width: 100%" onClick="{{save}}">Zapisz i zaloguj się</a>
+          </div>
+        </form>
+      </sc-if>
+    </div>
+  </div>
+</div>
+  <aside class="lx-r" aria-label="Jak działa reset hasła">
+    <sc-if value="{{s1}}" hint-placeholder-val="{{true}}">
+      <div class="pa-copy"><span class="pill lime">reset hasła</span><h2>Zdarza się każdemu.</h2><p>Wyślemy link na Twój e-mail. Działa godzinę i tylko raz.</p></div>
+      <div class="fg-stage" aria-hidden="true">
+        <div class="fg-chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2"></path></svg> Link ważny 60 min</div>
+        <div class="fg-win"><div class="fg-bar"><i></i><i></i><i></i><b style="margin-left: 8px">Skrzynka odbiorcza</b></div>
+          <div class="fg-row new"><span><span style="width:28px;height:28px;border-radius:8px;background:#18181b;display:grid;place-items:center;flex:none"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="32" y="18" width="11" height="11" rx="3" fill="#facc15"></rect><rect x="18" y="32" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="18" y="4" width="11" height="11" rx="3" fill="#fafafa" opacity=".4"></rect><rect x="4" y="32" width="11" height="11" rx="3" fill="#fafafa" opacity=".4"></rect></svg></span></span><b>rhytm</b><span><b>Ustaw nowe hasło</b> · link do resetu hasła…</span><span style="font-size: 12px">teraz</span></div>
+          <div class="fg-row"><span class="fg-av"></span><span class="l"></span><span class="l" style="width:70%"></span><span class="l"></span></div><div class="fg-row"><span class="fg-av"></span><span class="l"></span><span class="l" style="width:70%"></span><span class="l"></span></div><div class="fg-row"><span class="fg-av"></span><span class="l"></span><span class="l" style="width:70%"></span><span class="l"></span></div><div class="fg-row"><span class="fg-av"></span><span class="l"></span><span class="l" style="width:70%"></span><span class="l"></span></div><div class="fg-row"><span class="fg-av"></span><span class="l"></span><span class="l" style="width:70%"></span><span class="l"></span></div>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{s2}}" hint-placeholder-val="{{false}}">
+      <div class="pa-copy"><span class="pill lime">sprawdź skrzynkę</span><h2>Mail już leci.</h2><p>Kliknij przycisk w wiadomości. Nie widzisz jej? Zajrzyj do spamu albo do zakładki Oferty.</p></div>
+      <div class="fg-stage" aria-hidden="true">
+        <div class="fg-chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2"></path></svg> wygasa o 16:20</div>
+        <div class="fg-win"><div class="fg-bar"><i></i><i></i><i></i><b style="margin-left: 8px">Ustaw nowe hasło</b></div>
+          <div class="fg-mail">
+            <div class="fg-from"><span style="width:28px;height:28px;border-radius:8px;background:#18181b;display:grid;place-items:center;flex:none"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="32" y="18" width="11" height="11" rx="3" fill="#facc15"></rect><rect x="18" y="32" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="18" y="4" width="11" height="11" rx="3" fill="#fafafa" opacity=".4"></rect><rect x="4" y="32" width="11" height="11" rx="3" fill="#fafafa" opacity=".4"></rect></svg></span><span><b style="color: #18181b">rhytm</b><small>do: mejson@example.com</small></span></div>
+            <h3>Ustaw nowe hasło</h3>
+            <span>Ktoś (pewnie Ty) poprosił o reset hasła do rhytm. Kliknij przycisk, żeby ustawić nowe.</span>
+            <span class="fg-btn">Ustaw nowe hasło</span>
+            <span class="fg-ft">Jeśli to nie Ty, zignoruj tę wiadomość. Twoje hasło się nie zmieni.</span>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{s3}}" hint-placeholder-val="{{false}}">
+      <div class="pa-copy"><span class="pill lime">ostatni krok</span><h2>Nowe hasło, czyste konto.</h2><p>Po zmianie wylogujemy Cię z pozostałych urządzeń.</p></div>
+      <div class="fg-stage" aria-hidden="true">
+        <div class="fg-win"><div class="fg-bar"><i></i><i></i><i></i><b style="margin-left: 8px">Zalogowane urządzenia</b></div>
+          <div class="fg-dev"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M2 20h20"></path></svg></span><span><b>MacBook · Chrome</b><small>Lublin · to urządzenie</small></span><span class="r pill up">zostaje</span></div>
+          <div class="fg-dev"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"></rect><path d="M11 18h2"></path></svg></span><span><b>iPhone · Safari</b><small>Lublin · 2 h temu</small></span><span class="r pill eq">wyloguje się</span></div>
+          <div class="fg-dev"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M2 20h20"></path></svg></span><span><b>Windows · Edge</b><small>Warszawa · 5 dni temu</small></span><span class="r pill eq">wyloguje się</span></div>
+        </div>
+        <div class="fg-note"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span><span><b>Sejf z hasłami bez zmian</b>Otworzysz go jak dotąd, swoim hasłem głównym.</span></div>
+      </div>
+    </sc-if>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { step: 1 }; }
+  renderVals() {
+    const st = this.state || {};
+    const s = st.step;
+    const p1 = st.p1 || '', p2 = st.p2 || '';
+    const emErr = !!st.tried1 && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(st.email || '');
+    const sc = !p1 ? 0 : 1 + (p1.length >= 10 ? 1 : 0) + (/[0-9]/.test(p1) && /[a-zA-Z]/.test(p1) ? 1 : 0) + (p1.length >= 14 || /[^A-Za-z0-9]/.test(p1) ? 1 : 0);
+    const mis = !!st.tried3 && (p1.length < 10 || p1 !== p2);
+    return {
+      stepNo: s, s1: s === 1, s2: s === 2, s3: s === 3,
+      steps: [1, 2, 3].map((i) => 'flex:1;height:4px;border-radius:999px;background:' + (i <= s ? '#18181b' : 'rgba(0,0,0,.08)')),
+      email: st.email || '', onEmail: (e) => this.setState({ email: e.target.value }), emErr, emInv: emErr ? 'true' : 'false',
+      p1, p2, onP1: (e) => this.setState({ p1: e.target.value }), onP2: (e) => this.setState({ p2: e.target.value }),
+      bars: [0, 1, 2, 3].map((i) => 'flex:1;height:5px;border-radius:999px;background:' + (i < sc ? ['#ef4444', '#f59e0b', '#eab308', '#ca8a04'][sc - 1] : 'rgba(0,0,0,.07)')),
+      strTxt: !p1 ? 'Min. 10 znaków, litery i cyfry.' : ['Bardzo słabe', 'Słabe', 'Dobre', 'Mocne'][Math.max(0, sc - 1)] + ' hasło',
+      mis, misInv: mis ? 'true' : 'false', misTxt: p1.length < 10 ? 'Hasło musi mieć co najmniej 10 znaków.' : 'Hasła się różnią.',
+      save: (e) => { if (p1.length < 10 || p1 !== p2) { if (e && e.preventDefault) e.preventDefault(); this.setState({ tried3: true }); } },
+      toS2: () => { if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(st.email || '')) { this.setState({ tried1: true }); return; } this.setState({ step: 2 }); },
+      toS3: () => this.setState({ step: 3 })
+    };
+  }
+}
+</script>
+</body>
+</html>

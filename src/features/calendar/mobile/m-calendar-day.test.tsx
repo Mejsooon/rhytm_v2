@@ -336,7 +336,7 @@ describe("MCalendarDay — podgląd treningów", () => {
     expect(within(pasek).queryByRole("button", { name: /Inne/ })).toBeNull();
     // Plakietka: szara (sec) z przerywaną ramką; przycisk ma pole dotyku 44 px (m-hit: ±14 px wokół 18 px)
     expect(netflix).toHaveClass("m-hit");
-    expect(netflix.firstElementChild).toHaveClass("border-dashed", "bg-muted");
+    expect(netflix.firstElementChild).toHaveClass("border-dashed", "bg-subtle");
     await userEvent.click(netflix);
     expect(onRenewalClick).toHaveBeenCalledWith("f-ren:r1:2026-11-21");
   });

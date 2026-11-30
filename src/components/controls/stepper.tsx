@@ -35,11 +35,11 @@ export function Stepper({
       role="group"
       aria-label={ariaLabel}
       className={cn(
-        "flex items-center gap-1.5 max-[799px]:inline-flex max-[799px]:gap-0 max-[799px]:overflow-hidden max-[799px]:rounded-md max-[799px]:border max-[799px]:border-input max-[799px]:shadow-xs",
+        "flex items-center gap-1.5 max-[799px]:inline-flex max-[799px]:gap-0 max-[799px]:overflow-hidden max-[799px]:rounded-md max-[799px]:border max-[799px]:border-field-border max-[799px]:shadow-xs",
         wide === true &&
-          "h-8 w-full gap-0 overflow-hidden rounded-md border border-input bg-white shadow-xs max-[799px]:flex max-[799px]:h-auto",
+          "h-8 w-full gap-0 overflow-hidden rounded-md border border-field-border bg-white shadow-xs max-[799px]:flex max-[799px]:h-auto",
         wide === "web" &&
-          "min-[800px]:h-8 min-[800px]:w-full min-[800px]:gap-0 min-[800px]:overflow-hidden min-[800px]:rounded-md min-[800px]:border min-[800px]:border-input min-[800px]:bg-white min-[800px]:shadow-xs",
+          "min-[800px]:h-8 min-[800px]:w-full min-[800px]:gap-0 min-[800px]:overflow-hidden min-[800px]:rounded-md min-[800px]:border min-[800px]:border-field-border min-[800px]:bg-white min-[800px]:shadow-xs",
       )}
     >
       <Button
@@ -62,7 +62,7 @@ export function Stepper({
       <span
         className={cn(
           // Czcionka mono tylko dla zwykłego wariantu (szeroki ma font-sans)
-          `inline-flex h-7 min-w-16 items-center justify-center rounded-md border border-input bg-white px-3 ${mono ? "font-mono " : ""}text-sm text-foreground shadow-xs max-[799px]:h-11 max-[799px]:min-w-12 max-[799px]:rounded-none max-[799px]:border-0 max-[799px]:px-2 max-[799px]:font-sans max-[799px]:tabular-nums max-[799px]:shadow-none`,
+          `inline-flex h-7 min-w-16 items-center justify-center rounded-md border border-field-border bg-white px-3 ${mono ? "font-mono " : ""}text-sm text-foreground shadow-xs max-[799px]:h-11 max-[799px]:min-w-12 max-[799px]:rounded-none max-[799px]:border-0 max-[799px]:px-2 max-[799px]:font-sans max-[799px]:tabular-nums max-[799px]:shadow-none`,
           wide === true &&
             "h-full min-w-0 flex-1 rounded-none border-0 px-2 font-sans tabular-nums shadow-none max-[799px]:h-11",
           wide === "web" &&

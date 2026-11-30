@@ -22,7 +22,7 @@ const ETYKIETA = "px-2 pb-1 text-xs font-medium text-muted-foreground";
 function Wiersz({
   nazwa,
   dopisek,
-  kolor = "#262626",
+  kolor = "#18181b",
   wlaczony,
   onToggle,
 }: {
@@ -42,7 +42,7 @@ function Wiersz({
       <span
         aria-hidden="true"
         className="box-border grid size-4 flex-none place-items-center rounded-[4px] text-white"
-        style={wlaczony ? { background: kolor } : { border: "1.5px solid #a3a3a3" }}
+        style={wlaczony ? { background: kolor } : { border: "1.5px solid var(--field-border)" }}
       >
         {wlaczony && <Check strokeWidth={3.5} className="size-[11px]" />}
       </span>

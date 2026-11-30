@@ -118,7 +118,7 @@ export function BoardView({
               aria-label={k.label}
               // .kcol; kolumna pod przeciąganą kartą dostaje obrys 2 px
               className="flex min-h-[120px] min-w-0 flex-col gap-2 rounded-xl bg-[#fafafa] p-2.5"
-              style={nadKolumna === k.key ? { boxShadow: "inset 0 0 0 2px #262626" } : undefined}
+              style={nadKolumna === k.key ? { boxShadow: "inset 0 0 0 2px #18181b" } : undefined}
               onDragOver={(e) => {
                 if (!przeciagana) return;
                 e.preventDefault();
@@ -232,7 +232,7 @@ export function BoardView({
                     }}
                     // .kcard
                     className={cn(
-                      "group/karta relative flex flex-col gap-2 rounded-[10px] border border-black/10 bg-white px-3 py-2.5 text-sm shadow-[0_1px_2px_rgba(0,0,0,.04)]",
+                      "group/karta relative flex flex-col gap-2 rounded-md border border-black/10 bg-white px-3 py-2.5 text-sm shadow-[0_1px_2px_rgba(0,0,0,.04)]",
                       moznaPrzenosic && "cursor-grab",
                     )}
                     style={{ opacity: przeciagana === r.id ? 0.45 : nieaktywna ? 0.6 : undefined }}

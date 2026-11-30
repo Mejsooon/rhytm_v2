@@ -598,7 +598,7 @@ export function MBlockSheet({
               <div key={klucz} className="m-row">
                 <span
                   aria-hidden="true"
-                  className="size-4 flex-none rounded-[4px] border border-input bg-white shadow-xs"
+                  className="size-4 flex-none rounded-[4px] border border-field-border bg-white shadow-xs"
                 />
                 <span className="min-w-0 flex-1 break-words">{tytul}</span>
                 <Button

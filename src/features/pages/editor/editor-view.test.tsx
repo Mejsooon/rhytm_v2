@@ -249,7 +249,7 @@ describe("EditorView", () => {
     }
     expect(screen.getByRole("combobox", { name: "Nowy blok" })).toHaveClass("text-soft-foreground");
     expect(screen.getAllByRole("button", { name: "Usuń blok" })[0].parentElement).toHaveClass("pr-9");
-    expect(screen.getAllByRole("button", { name: "Usuń blok" })[0]).toHaveClass("w-6", "h-6", "rounded-[8px]");
+    expect(screen.getAllByRole("button", { name: "Usuń blok" })[0]).toHaveClass("w-6", "h-6", "rounded-[6px]");
     // Separator: linia 1 px w kolorze border
     expect(container.querySelector("hr")).toHaveClass("h-px", "bg-border");
     // Przycisk „+” to ikona w .btn.ic.sm

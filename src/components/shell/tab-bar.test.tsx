@@ -78,7 +78,7 @@ describe("TabBar", () => {
     const aktywna = screen.getByRole("link", { name: "Sport" });
     expect(aktywna).toHaveClass("min-h-11", "rounded-[8px]", "font-medium", "gap-[3px]", "bg-black/5", "text-foreground");
     const nieaktywna = screen.getByRole("link", { name: "Dziś" });
-    expect(nieaktywna).toHaveClass("min-h-11", "text-[rgba(38,38,38,.68)]");
+    expect(nieaktywna).toHaveClass("min-h-11", "text-[rgba(24,24,27,.68)]");
     expect(nieaktywna).not.toHaveClass("bg-black/5");
     const ikona = aktywna.querySelector("svg")!;
     expect(ikona).toHaveAttribute("width", "20");

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Wpis snu (COSS UI)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#ffffff;overflow:hidden}
+
+</style>
+</helmet>
+<div style="position: relative; height: 100vh; min-height: 1000px; overflow: hidden; font-family: 'Inter', system-ui, sans-serif">
+  <dc-import name="NWHabits" min-height="1000" hint-size="100%,1000px"></dc-import>
+  <div aria-hidden="true" class="backdrop" style="position: absolute; z-index: 40"></div>
+  <div role="dialog" aria-modal="true" aria-labelledby="sl-t" class="dlg" style="position: absolute; z-index: 41; left: calc(50% + 120px); top: 72px; transform: translateX(-50%); width: min(600px, calc(100% - 32px)); overflow: visible">
+    <div class="dlg-h" style="align-items: flex-start"><div style="display: flex; gap: 12px; align-items: center"><span class="nw-ic" style="background: #f1f6f2; color: #2f5239" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"></path></svg></span><div><h2 id="sl-t" class="dlg-t">Wpis snu</h2><p class="dlg-d">{{nightTxt}}</p></div></div><a href="NWHabits.dc.html" class="btng ic sm" aria-label="Zamknij"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></a></div>
+    <div class="dlg-b" style="gap: 18px">
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+        <div class="fld"><span>Data pobudki</span><span style="position: relative; display: block"><button type="button" class="dd num" onClick="{{dpSl.toggle}}" aria-haspopup="dialog" aria-expanded="{{dpSl.exp}}" aria-label="Data pobudki"><span style="display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: #686868; flex: none"><path d="M8 2v3"></path><path d="M16 2v3"></path><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18"></path></svg>{{dpSl.txt}}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#686868" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><sc-if value="{{dpSl.open}}" hint-placeholder-val="{{false}}"><div role="dialog" aria-label="Wybierz datę" class="pop" style="position: absolute; top: calc(100% + 4px); left: 0; z-index: 60; width: 280px; box-sizing: border-box; padding: 10px; display: flex; flex-direction: column; gap: 6px; font-weight: 400" onClick="{{dpSl.stop}}"><div style="display: flex; align-items: center; justify-content: space-between; padding: 0 2px 4px"><b style="font-size: 14px; font-weight: 600">{{dpSl.title}}</b><span style="display: flex; gap: 2px"><button type="button" class="btng ic xs" aria-label="Poprzedni miesiąc" onClick="{{dpSl.prev}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button><button type="button" class="btng ic xs" aria-label="Następny miesiąc" onClick="{{dpSl.next}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></span></div><div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; font-size: 12px; font-weight: 500; color: #686868; text-align: center"><span>pn</span><span>wt</span><span>śr</span><span>cz</span><span>pt</span><span>sb</span><span>nd</span></div><div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px"><sc-for list="{{dpSl.days}}" as="dpd" hint-placeholder-count="42"><button type="button" aria-label="{{dpd.aria}}" aria-pressed="{{dpd.p}}" onClick="{{dpd.pick}}" style="{{dpd.s}}">{{dpd.n}}</button></sc-for></div><div style="display: flex; justify-content: space-between; border-top: 1px solid rgba(0,0,0,.08); padding-top: 8px; margin-top: 2px"><button type="button" class="btng xs" onClick="{{dpSl.today}}">Dziś</button><button type="button" class="btn xs" onClick="{{dpSl.close}}">Zamknij</button></div></div></sc-if></span></div>
+        <label class="fld">Zaśnięcie<span class="igroup nw-num"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg><input type="text" value="{{from}}" onChange="{{onFrom}}" aria-invalid="{{fromInv}}" aria-describedby="sl-err"></span></label>
+        <label class="fld">Pobudka<span class="igroup nw-num"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg><input type="text" value="{{to}}" onChange="{{onTo}}" aria-invalid="{{toInv}}" aria-describedby="sl-err"></span></label>
+      </div>
+      <sc-if value="{{timeErr}}" hint-placeholder-val="{{false}}"><span id="sl-err" class="err" style="margin-top: -10px">Wpisz godziny w formacie GG:MM, np. 23:30.</span></sc-if>
+      <div style="display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px; align-items: center; border: 1px solid rgba(0,0,0,.08); border-radius: 12px; padding: 14px 16px">
+        <div style="position: relative; width: 160px; height: 92px">
+          <svg width="160" height="92" viewBox="0 0 160 92" aria-hidden="true"><path d="M14 84a66 66 0 0 1 132 0" fill="none" stroke="#f4f4f5" stroke-width="12" stroke-linecap="round"></path><path d="M14 84a66 66 0 0 1 132 0" fill="none" stroke="{{arcC}}" stroke-width="12" stroke-linecap="round" stroke-dasharray="{{arcD}}"></path></svg>
+          <div style="position: absolute; left: 0; right: 0; bottom: 0; text-align: center"><b class="nw-num" style="display: block; font-size: 24px; font-weight: 600; letter-spacing: -.02em">{{dur}}</b><span class="hint" style="font-size: 12px">cel 8:00</span></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+          <span class="{{goalPc}}" style="align-self: flex-start">{{goalTxt}}</span>
+          <div style="display: flex; align-items: flex-end; gap: 5px; height: 56px" role="img" aria-label="{{wkAria}}"><sc-for list="{{wk}}" as="w" hint-placeholder-count="7"><span style="{{w}}"></span></sc-for></div>
+          <span class="hint" style="font-size: 12px">ostatnie 7 nocy · ta noc na limonkowo</span>
+        </div>
+      </div>
+      <div class="fld">Samopoczucie po pobudce
+        <div role="radiogroup" aria-label="Samopoczucie" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; font-weight: 400"><sc-for list="{{moods}}" as="m" hint-placeholder-count="5"><button type="button" role="radio" aria-checked="{{m.on}}" onClick="{{m.pick}}" style="{{m.s}}"><span class="nw-num" style="font-size: 15px; font-weight: 600">{{m.n}}</span><span style="font-size: 12px">{{m.l}}</span></button></sc-for></div>
+      </div>
+      <div class="fld">Co mogło wpłynąć
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; font-weight: 400"><sc-for list="{{tags}}" as="t" hint-placeholder-count="5"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.toggle}}" style="{{t.s}}">{{t.n}}</button></sc-for></div>
+      </div>
+      <label class="fld"><span>Notatka <span class="hint">opcjonalnie</span></span><input class="inp" type="text" placeholder="np. kawa po 18:00" value="{{note}}" onChange="{{onNote}}"></label>
+    </div>
+    <div class="dlg-f" style="justify-content: space-between"><span class="hint" style="font-size: 12px">Zapis trafi do wykresu snu</span><span style="display: flex; gap: 8px"><a href="NWHabits.dc.html" class="btng">Anuluj</a><a href="NWHabits.dc.html" class="btnp" onClick="{{save}}" aria-disabled="{{saveDis}}" style="{{saveS}}">Zapisz sen</a></span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { date: '2026-11-17', from: '23:48', to: '07:00', mood: 4, tags: ['Ekran w łóżku'] }; }
+  renderVals() {
+    const mkDP = (key, val, set, force, onClose) => {
+      const ST = this.state || {};
+      const TD = '2026-11-17';
+      const MN = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
+      const DWS = ['pn', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'];
+      const v0 = val || TD;
+      const open = force ? true : ST.dpOpen === key;
+      const view = (ST.dpKey === key && ST.dpView) || v0.slice(0, 7);
+      const y = +view.slice(0, 4), m = +view.slice(5, 7);
+      const first = Date.UTC(y, m - 1, 1), lead = (new Date(first).getUTCDay() + 6) % 7;
+      const shut = () => { this.setState({ dpOpen: null, dpView: null, dpKey: null }); if (onClose) onClose(); };
+      const pd = (x) => String(x).padStart(2, '0');
+      const vd = new Date(Date.UTC(+v0.slice(0, 4), +v0.slice(5, 7) - 1, +v0.slice(8, 10)));
+      return {
+        open, exp: open ? 'true' : 'false',
+        txt: val ? DWS[(vd.getUTCDay() + 6) % 7] + ', ' + pd(vd.getUTCDate()) + '.' + pd(vd.getUTCMonth() + 1) + '.' + vd.getUTCFullYear() : 'Wybierz datę',
+        toggle: () => this.setState({ dpOpen: open ? null : key, dpView: null, dpKey: null }),
+        title: MN[m - 1] + ' ' + y,
+        prev: () => { const d = new Date(Date.UTC(y, m - 2, 1)); this.setState({ dpKey: key, dpView: d.toISOString().slice(0, 7) }); },
+        next: () => { const d = new Date(Date.UTC(y, m, 1)); this.setState({ dpKey: key, dpView: d.toISOString().slice(0, 7) }); },
+        stop: (e) => { if (e && e.stopPropagation) e.stopPropagation(); },
+        today: () => { set(TD); shut(); }, close: shut,
+        days: Array.from({ length: 42 }, (_, i) => {
+          const d = new Date(first + (i - lead) * 86400000), k = d.toISOString().slice(0, 10);
+          const inM = d.getUTCMonth() === m - 1, sel = k === val, td = k === TD;
+          return { n: String(d.getUTCDate()), aria: DWS[(d.getUTCDay() + 6) % 7] + ' ' + d.getUTCDate() + '.' + pd(d.getUTCMonth() + 1), p: sel ? 'true' : 'false',
+            s: 'height:32px;border-radius:8px;border:0;padding:0;font:inherit;font-size:13px;font-variant-numeric:tabular-nums;cursor:pointer;' + (sel ? 'background:#18181b;color:#fde68a;font-weight:600' : td ? 'background:#fff;color:#262626;font-weight:600;box-shadow:inset 0 0 0 1px #18181b' : 'background:transparent;color:' + (inM ? '#262626' : '#b5b5b5')),
+            pick: () => { set(k); shut(); } };
+        })
+      };
+    };
+    const toM = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t.trim()); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+    const a = toM(this.state.from), b = toM(this.state.to);
+    const ok = a !== null && b !== null;
+    const mins = ok ? ((b - a + 1440) % 1440) : 0;
+    const pct = Math.min(100, Math.round(mins / 480 * 100));
+    const diff = 480 - mins;
+    return {
+      dpSl: mkDP('sleep', this.state.date, (k) => this.setState({ date: k })),
+      from: this.state.from, to: this.state.to,
+      onFrom: (e) => this.setState({ from: e.target.value }), onTo: (e) => this.setState({ to: e.target.value }),
+      dur: ok ? Math.floor(mins / 60) + ':' + String(mins % 60).padStart(2, '0') : '—',
+      fromInv: a === null ? 'true' : 'false', toInv: b === null ? 'true' : 'false', timeErr: !ok,
+      arcC: mins >= 480 ? '#3f7350' : '#6b9a78', arcD: (pct / 100 * 207.3).toFixed(1) + ' 999',
+      goalPc: !ok ? 'pill eq' : diff > 0 ? 'pill dn' : 'pill up',
+      nightTxt: (() => { const DW = ['niedzieli', 'poniedziałku', 'wtorku', 'środy', 'czwartku', 'piątku', 'soboty']; const DW2 = ['niedzielę', 'poniedziałek', 'wtorek', 'środę', 'czwartek', 'piątek', 'sobotę']; const d = new Date(this.state.date + 'T12:00:00Z'); const p = new Date(d.getTime() - 86400000); return 'Noc z ' + DW[p.getUTCDay()] + ' na ' + DW2[d.getUTCDay()]; })(),
+      wk: [455, 438, 469, 542, 494, 483, ok ? mins : 0].map((v, i) => 'flex:1;border-radius:3px 3px 1px 1px;height:' + Math.max(4, Math.round(v / 600 * 100)) + '%;background:' + (i === 6 ? '#facc15' : v >= 480 ? '#6b9a78' : '#a7c4ae')),
+      wkAria: 'Ostatnie 7 nocy: 7:35, 7:18, 7:49, 9:02, 8:14, 8:03 i ta noc ' + (ok ? Math.floor(mins / 60) + ':' + String(mins % 60).padStart(2, '0') : 'bez danych') + '.',
+      note: this.state.note || '', onNote: (e) => this.setState({ note: e.target.value }),
+      saveDis: ok ? 'false' : 'true', saveS: ok ? '' : 'opacity:.45;pointer-events:none',
+      save: (e) => { if (!ok && e && e.preventDefault) e.preventDefault(); },
+      goalTxt: !ok ? 'brak danych' : diff > 0 ? pct + '% celu · brakuje ' + diff + ' min' : 'cel osiągnięty' + (diff < 0 ? ' · +' + (-diff) + ' min' : ''),
+      moods: ['Źle', 'Słabo', 'OK', 'Dobrze', 'Super'].map((l, i) => { const n = i + 1; const on = this.state.mood === n; return { n: String(n), l, on: on ? 'true' : 'false', pick: () => this.setState({ mood: on ? null : n }), s: 'height:52px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:inherit;cursor:pointer;' + (on ? 'background:#18181b;color:#fde68a;border:1px solid #18181b' : 'background:#fff;color:#3f3f46;border:1px solid rgba(0,0,0,.1)') }; }),
+      tags: ['Kawa po 16', 'Ekran w łóżku', 'Trening', 'Alkohol', 'Stres'].map((n) => { const on = this.state.tags.includes(n); return { n, on: on ? 'true' : 'false', toggle: () => this.setState({ tags: on ? this.state.tags.filter((x) => x !== n) : this.state.tags.concat(n) }), s: 'height:30px;padding:0 12px;border-radius:8px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;' + (on ? 'background:#fef3c7;color:#713f12;border:1px solid #facc15' : 'background:#fff;color:#3f3f46;border:1px solid rgba(0,0,0,.1)') }; })
+    };
+  }
+}
+</script>
+</body>
+</html>

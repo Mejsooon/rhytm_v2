@@ -137,7 +137,7 @@ export function MHelp({ email }: { email: string }) {
                 value={tekst}
                 onChange={(e) => setTekst(e.target.value)}
                 placeholder="Opisz, co się stało albo czego brakuje"
-                className="box-border w-full rounded-[10px] border border-input bg-white px-3 py-2.5 text-base font-normal outline-none focus-visible:shadow-focus"
+                className="box-border w-full rounded-md border border-field-border bg-white px-3 py-2.5 text-base font-normal outline-none focus-visible:shadow-focus"
               />
             </label>
             <span className="text-xs text-muted-foreground">Dołączymy ekran, model telefonu i wersję aplikacji.</span>

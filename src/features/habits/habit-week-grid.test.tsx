@@ -143,7 +143,7 @@ describe("HabitWeekGrid", () => {
     // „seria” (sr-only) → napis z liczbą → odznaka
     const seria = within(wiersz("Woda 2 l")).getByText(/^seria/).parentElement
       ?.parentElement as HTMLElement;
-    expect(seria).toHaveClass("bg-muted");
+    expect(seria).toHaveClass("bg-subtle");
     expect(seria?.querySelector("svg")).not.toBeNull();
     // Długa nazwa skraca się wielokropkiem
     expect(screen.getByRole("link", { name: "Woda 2 l" })).toHaveClass(

@@ -28,8 +28,8 @@ export function SidebarToggle({ placement }: { placement: "sidebar" | "rail" }) 
         aria-label={etykieta}
         title={`${etykieta} · ${skrot}`}
         onClick={toggle}
-        // .rail button: 36 px, promień 8 px, kolor rgba(38,38,38,.68), najechanie tło 4%
-        className="grid size-9 cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent p-0 text-[rgba(38,38,38,.68)] outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus"
+        // .rail button: 36 px, promień 8 px, kolor rgba(24,24,27,.68), najechanie tło 4%
+        className="grid size-9 cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent p-0 text-[rgba(24,24,27,.68)] outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus"
       >
         <Ikona size={16} aria-hidden="true" />
       </button>

@@ -66,7 +66,7 @@ export function MSportCalendar({
                 aria-label={wpisy.length ? `${dopelniacz(d)}: ${wpisy.map((i) => i.title).join(", ")}` : dopelniacz(d)}
                 onClick={() => setWybrany(d)}
                 className={cn(
-                  "flex h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] border-0 bg-transparent p-0 outline-none focus-visible:shadow-focus disabled:cursor-default",
+                  "flex h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border-0 bg-transparent p-0 outline-none focus-visible:shadow-focus disabled:cursor-default",
                   wMiesiacu && d === dzien && "bg-black/[.05]",
                 )}
               >

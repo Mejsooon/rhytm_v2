@@ -67,7 +67,7 @@ export function IconPicker({
       </div>
 
       {/* .igroup: lupa i pole w jednej ramce */}
-      <label className="box-border flex h-8 items-center gap-2 rounded-md border border-input bg-white bg-clip-padding px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo max-[799px]:h-11">
+      <label className="box-border flex h-8 items-center gap-2 rounded-md border border-field-border bg-white bg-clip-padding px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo max-[799px]:h-11">
         <Search size={16} aria-hidden="true" className="flex-none" />
         <input
           type="text"

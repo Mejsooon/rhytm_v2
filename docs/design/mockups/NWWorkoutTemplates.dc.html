@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Szablony treningów (Northwind)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.utabs{display:flex;flex-wrap:wrap;gap:20px;border-bottom:1px solid rgba(0,0,0,.08)}
+.utabs button{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 2px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;color:#52525b;cursor:pointer}
+.utabs button .cnt{font-size:12px;color:#6b6b73;font-variant-numeric:tabular-nums}
+.utabs button[aria-selected="true"]{color:#18181b}
+.utabs button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:#18181b}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.week>div{display:flex;flex-direction:column;gap:6px;padding:12px 14px;min-height:64px}
+.week>div+div{border-left:1px solid rgba(0,0,0,.06)}
+.week .d{font-size:12px;font-weight:500;color:#6b6b73}
+.week .d.today{color:#18181b}
+.wchip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:600;align-self:flex-start}
+.tx{display:flex;flex-direction:column}
+.tx li{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;list-style:none}
+.tx li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3f3f46}
+.tmenu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;width:200px;padding:4px;display:flex;flex-direction:column}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.days{display:flex;gap:6px;flex-wrap:wrap}
+.days button{width:44px;height:32px;border-radius:8px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:13px;font-weight:500;color:#3f3f46;cursor:pointer}
+.days button[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fde68a}
+.stp{display:inline-flex;align-items:center;border:1px solid rgba(0,0,0,.12);border-radius:8px;overflow:hidden;height:30px}
+.stp button{width:28px;height:100%;border:0;background:#fff;font:inherit;font-size:15px;color:#3f3f46;cursor:pointer}
+.stp button:hover{background:#f4f4f5}
+.stp b{min-width:26px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;font-size:14px}
+.cin{width:84px;height:30px;box-sizing:border-box;border:1px solid rgba(0,0,0,.12);border-radius:8px;background:#fff;font:inherit;font-size:14px;text-align:center;font-variant-numeric:tabular-nums;color:#18181b;outline:none}
+.cin:focus{border-color:#18181b;box-shadow:0 0 0 3px rgba(0,0,0,.06)}
+.lrow{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:8px 16px;border:0;background:transparent;font:inherit;text-align:left;cursor:pointer;color:#18181b;font-size:14px}
+.lrow:hover{background:#fefce8}
+.lrow .plus{margin-left:auto;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:#f4f4f5;color:#3f3f46;flex:none}
+.lrow:hover .plus{background:#fde68a;color:#713f12}
+.mvb{width:26px;height:26px;border-radius:7px;border:0;background:transparent;display:grid;place-items:center;color:#52525b;cursor:pointer;padding:0}
+.mvb:hover{background:#f4f4f5}
+.mvb[aria-disabled="true"]{opacity:.3;cursor:not-allowed}
+@media (max-width:1180px){.ed{grid-template-columns:1fr}}
+</style>
+</helmet>
+<div class="nw" style="min-height: 1000px">
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="sport" min-height="1000" hint-size="100%,1000px"></dc-import></div>
+  <main id="tresc" tabindex="-1" class="nw-main" onKeyDown="{{escKey}}">
+    <header class="nw-top">
+      <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><a href="NWSport.dc.html">Sport</a><span aria-hidden="true">/</span><sc-if value="{{isList}}" hint-placeholder-val="{{true}}"><b>Szablony treningów</b></sc-if><sc-if value="{{isEdit}}" hint-placeholder-val="{{false}}"><button type="button" class="btng sm" onClick="{{cancel}}" style="height: 24px; padding: 0 4px">Szablony treningów</button><span aria-hidden="true">/</span><b>{{crumb}}</b></sc-if></nav>
+      <div class="nw-actions">
+        <sc-if value="{{isList}}" hint-placeholder-val="{{true}}"><a href="NWGymLog.dc.html" class="btn">Pusty trening</a><button type="button" class="btnp" onClick="{{newT}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Nowy szablon</button></sc-if>
+        <sc-if value="{{isEdit}}" hint-placeholder-val="{{false}}"><button type="button" class="btng" onClick="{{cancel}}">Anuluj</button><button type="button" class="btnp" onClick="{{saveT}}">Zapisz szablon</button></sc-if>
+      </div>
+    </header>
+
+    <sc-if value="{{isList}}" hint-placeholder-val="{{true}}">
+      <div class="nw-page">
+        <div class="nw-head">
+          <div><h1>Szablony treningów</h1><p>{{listSub}}</p></div>
+          <div style="position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b6b73" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%)"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input class="inp" type="search" placeholder="Szukaj szablonu lub ćwiczenia" aria-label="Szukaj szablonu lub ćwiczenia" value="{{sq}}" onChange="{{onSq}}" style="padding-left: 34px; width: 280px"></div>
+        </div>
+
+        <section class="nw-card" aria-labelledby="wk-t">
+          <div class="nw-card-h"><h2 id="wk-t">Plan tygodnia</h2><span class="hint">Dni przypisane w szablonach · dziś czwartek</span></div>
+          <div class="week" style="margin-top: 10px; border-top: 1px solid rgba(0,0,0,.06)">
+            <sc-for list="{{week}}" as="w" hint-placeholder-count="7"><div><span class="{{w.dc}}">{{w.d}}</span><sc-for list="{{w.items}}" as="i" hint-placeholder-count="1"><span class="wchip" style="{{i.s}}">{{i.t}}</span></sc-for><sc-if value="{{w.rest}}" hint-placeholder-val="{{false}}"><span class="hint" style="font-size: 12px">wolne</span></sc-if></div></sc-for>
+          </div>
+        </section>
+
+        <div class="utabs" role="tablist" aria-label="Filtr szablonów"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{t.p}}" onClick="{{t.pick}}">{{t.t}}<span class="cnt">{{t.n}}</span></button></sc-for></div>
+
+        <sc-if value="{{flash}}" hint-placeholder-val="{{false}}"><div role="status" class="nw-banner" style="background: #fefce8; color: #713f12; justify-content: space-between"><span>{{flashTxt}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" class="btn xs" onClick="{{undo}}">Cofnij</button></sc-if></div></sc-if>
+
+        <div class="nw-grid" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
+          <sc-for list="{{cards}}" as="c" hint-placeholder-count="3">
+            <article class="nw-tile" aria-labelledby="{{c.hid}}">
+              <div class="nw-tile-b">
+                <div style="display: flex; align-items: center; gap: 10px">
+                  <span class="nw-ic" style="{{c.icS}}" aria-hidden="true">{{c.ini}}</span>
+                  <div style="flex: 1; min-width: 0"><h3 id="{{c.hid}}" style="margin: 0; font-size: 15px; font-weight: 600">{{c.name}}</h3><span class="hint" style="font-size: 12px">{{c.meta}}</span></div>
+                  <span style="position: relative; display: block"><button type="button" class="btng ic sm" aria-label="{{c.menuLbl}}" aria-haspopup="menu" aria-expanded="{{c.menuE}}" onClick="{{c.menu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button>
+                    <sc-if value="{{c.menuOn}}" hint-placeholder-val="{{false}}"><div role="menu" aria-label="{{c.menuLbl}}" class="pop tmenu"><button type="button" role="menuitem" class="mi" onClick="{{c.edit}}">Edytuj</button><button type="button" role="menuitem" class="mi" onClick="{{c.dup}}">Duplikuj</button><div class="mi-sep"></div><button type="button" role="menuitem" class="mi bad" onClick="{{c.del}}">Usuń szablon</button></div></sc-if>
+                  </span>
+                </div>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap"><span class="{{c.dayC}}">{{c.dayT}}</span><span class="st idle">{{c.estT}}</span></div>
+                <ul class="tx" style="margin: 0; padding: 0">
+                  <sc-for list="{{c.ex}}" as="x" hint-placeholder-count="4"><li><span>{{x.n}}</span><span class="hint nw-num">{{x.m}}</span></li></sc-for>
+                  <sc-if value="{{c.more}}" hint-placeholder-val="{{false}}"><li><span class="hint">{{c.moreT}}</span></li></sc-if>
+                </ul>
+              </div>
+              <div class="nw-tile-f"><span class="hint" style="font-size: 12px">{{c.last}}</span><div style="display: flex; gap: 6px"><button type="button" class="btng sm" onClick="{{c.edit}}">Edytuj</button><a href="NWGymLog.dc.html" class="btnp sm" onClick="{{c.go}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"></path></svg>Zacznij</a></div></div>
+            </article>
+          </sc-for>
+          <button type="button" onClick="{{newT}}" class="nw-tile" style="border-style: dashed; align-items: center; justify-content: center; min-height: 220px; gap: 8px; font: inherit; color: #52525b; cursor: pointer; background: #fafafa"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><b style="font-weight: 600; color: #18181b">Nowy szablon</b><span class="hint" style="font-size: 13px">np. Full body, Góra / Dół</span></button>
+        </div>
+        <sc-if value="{{noCards}}" hint-placeholder-val="{{false}}"><p class="hint" style="margin: 0">{{noCardsTxt}}</p></sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isEdit}}" hint-placeholder-val="{{false}}">
+      <div class="nw-page">
+        <div class="nw-head">
+          <div><h1>{{editTitle}}</h1><p class="nw-num">{{editMeta}}</p></div>
+          <sc-if value="{{canDelete}}" hint-placeholder-val="{{false}}"><button type="button" class="btng" onClick="{{delT}}" style="color: #b91c1c">Usuń szablon</button></sc-if>
+        </div>
+        <div class="ed">
+          <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+            <section class="nw-card" style="padding: 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 24px; align-items: end">
+              <label class="fld" style="margin: 0">Nazwa szablonu<input class="inp" type="text" value="{{d.name}}" onChange="{{onName}}" placeholder="np. Push" aria-invalid="{{nameInv}}" aria-describedby="nm-err"></label>
+              <div><span style="display: block; font-size: 13px; font-weight: 500; color: #3f3f46; margin-bottom: 6px">Dni w tygodniu</span><div class="days" role="group" aria-label="Dni w tygodniu"><sc-for list="{{days}}" as="w" hint-placeholder-count="7"><button type="button" aria-pressed="{{w.p}}" onClick="{{w.pick}}">{{w.t}}</button></sc-for></div></div>
+              <sc-if value="{{nameErr}}" hint-placeholder-val="{{false}}"><p id="nm-err" style="margin: -8px 0 0; font-size: 13px; color: #b91c1c">Wpisz nazwę szablonu.</p></sc-if>
+            </section>
+
+            <div class="nwt-wrap">
+              <table class="nwt">
+                <thead><tr><th style="width: 36px">#</th><th>Ćwiczenie</th><th>Serie</th><th>Powtórzenia</th><th>Przerwa</th><th style="width: 96px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Kolejność i usuwanie</span></th></tr></thead>
+                <tbody>
+                  <sc-for list="{{rows}}" as="r" hint-placeholder-count="4"><tr>
+                    <td class="hint nw-num">{{r.n}}</td>
+                    <td><span class="nw-name"><span class="nw-ic" style="{{r.icS}}" aria-hidden="true">{{r.ini}}</span>{{r.name}}</span></td>
+                    <td><span class="stp"><button type="button" aria-label="{{r.lessLbl}}" onClick="{{r.less}}">−</button><b>{{r.sets}}</b><button type="button" aria-label="{{r.moreLbl}}" onClick="{{r.more}}">+</button></span></td>
+                    <td><input class="cin" type="text" aria-label="{{r.repsLbl}}" value="{{r.reps}}" onChange="{{r.onReps}}"></td>
+                    <td><input class="cin" type="text" aria-label="{{r.restLbl}}" value="{{r.rest}}" onChange="{{r.onRest}}"></td>
+                    <td><span style="display: inline-flex; gap: 2px"><button type="button" class="mvb" aria-label="{{r.upLbl}}" aria-disabled="{{r.upDis}}" onClick="{{r.up}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"></path></svg></button><button type="button" class="mvb" aria-label="{{r.downLbl}}" aria-disabled="{{r.downDis}}" onClick="{{r.down}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><button type="button" class="mvb" aria-label="{{r.delLbl}}" onClick="{{r.del}}" style="color: #b91c1c"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></span></td>
+                  </tr></sc-for>
+                </tbody>
+              </table>
+              <sc-if value="{{noRows}}" hint-placeholder-val="{{false}}"><div style="padding: 32px 20px; text-align: center; border-top: 1px solid rgba(0,0,0,.06)"><b style="font-weight: 600">Brak ćwiczeń</b><p class="hint" style="margin: 4px 0 0">{{noRowsTxt}}</p></div></sc-if>
+            </div>
+            <p class="hint" style="margin: 0">Powtórzenia możesz wpisać jako zakres (8–10). Przerwa w formacie m:ss — od niej liczy się minutnik w treningu.</p>
+          </div>
+
+          <aside style="display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px">
+            <section class="nw-card" aria-labelledby="sm-t" style="padding-bottom: 4px">
+              <div class="nw-card-h"><h2 id="sm-t">Podsumowanie</h2></div>
+              <div class="nw-stats" style="flex-direction: column; gap: 8px; padding: 12px 20px 14px"><span>Ćwiczenia<b>{{sumEx}}</b></span><span>Serie<b>{{sumSets}}</b></span><span>Szacowany czas<b>{{sumTime}}</b></span><span>Dni<b>{{sumDays}}</b></span></div>
+            </section>
+            <section class="nw-card" aria-labelledby="lb-t" style="overflow: hidden">
+              <div class="nw-card-h"><h2 id="lb-t">Dodaj ćwiczenie</h2></div>
+              <div style="padding: 10px 16px"><input class="inp" type="search" placeholder="Szukaj lub wpisz własne…" aria-label="Szukaj ćwiczenia" value="{{q}}" onChange="{{onQ}}" onKeyDown="{{qKey}}" style="width: 100%; box-sizing: border-box"></div>
+              <div style="max-height: 340px; overflow-y: auto; border-top: 1px solid rgba(0,0,0,.06); padding: 4px 0">
+                <sc-for list="{{lib}}" as="l" hint-placeholder-count="8"><button type="button" class="lrow" onClick="{{l.pick}}" aria-label="{{l.lbl}}"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{l.t}}</span><span class="hint" style="font-size: 12px">{{l.m}}</span></span><span class="plus" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span></button></sc-for>
+                <sc-if value="{{custom}}" hint-placeholder-val="{{false}}"><button type="button" class="lrow" onClick="{{addCustom}}"><span style="flex: 1">Dodaj własne: <b>{{q}}</b></span><span class="plus" aria-hidden="true">+</span></button></sc-if>
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const S = this.state || {};
+    const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const ex = (name, sets, reps, rest) => ({ id: name, name, sets, reps, rest: rest || '2:00' });
+    const SEED = [
+      { id: 't1', name: 'Push', last: 'czw 12.11', n: 14, days: [3], ex: [ex('Wyciskanie na ławce', 4, '5–6', '3:00'), ex('Wyciskanie hantli skos', 3, '8–10'), ex('Pompki na poręczach', 3, '10–12'), ex('Wznosy bokiem', 3, '12–15', '1:30')] },
+      { id: 't2', name: 'Pull', last: 'pt 06.11', n: 11, days: [0], ex: [ex('Martwy ciąg', 3, '5', '3:00'), ex('Podciąganie', 3, '6–8'), ex('Wiosłowanie sztangą', 3, '8–10'), ex('Face pull', 2, '12–15', '1:30')] },
+      { id: 't3', name: 'Nogi', last: 'śr 04.11', n: 6, days: [], ex: [ex('Przysiad ze sztangą', 3, '5–6', '3:00'), ex('Prasa nożna', 3, '8–10'), ex('Wykroki z hantlami', 2, '10')] }
+    ];
+    const T = S.list || SEED;
+    const D = S.draft || null;
+    const pl = (n, a, b, c) => n + ' ' + (n === 1 ? a : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? b : c);
+    const WD = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'];
+    const WDL = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
+    const COL = ['background:#f1f6f2;color:#2f5239', 'background:#eff6ff;color:#1d4ed8', 'background:#fef3c7;color:#713f12', 'background:#fef6e0;color:#92400e', 'background:#ecfdf3;color:#15803d'];
+    const colOf = (t) => COL[Math.max(0, T.findIndex((x) => x.id === t.id)) % COL.length];
+    const ini = (s) => (s || '?').split(' ').filter((w) => w.length > 2).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || s.slice(0, 2).toUpperCase();
+    const secs = (r) => { const p = String(r || '').split(':'); return p.length === 2 ? (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0) : (parseInt(r, 10) || 0) * 60; };
+    const est = (t) => { const s = t.ex.reduce((a, e) => a + e.sets * (45 + secs(e.rest)), 0) + 300; return '~' + Math.round(s / 60 / 5) * 5 + ' min'; };
+    const open = (t) => this.setState({ draft: JSON.parse(JSON.stringify(t)), isNew: false, q: '', tried: false, flash: '', menu: null });
+    const tab = S.tab || 'all';
+    const sq = (S.sq || '').trim().toLowerCase();
+    const inTab = (t) => tab === 'all' || (tab === 'plan' ? t.days.length > 0 : t.days.length === 0);
+    const vis = T.filter((t) => inTab(t) && (!sq || (t.name + ' ' + t.ex.map((e) => e.name).join(' ')).toLowerCase().indexOf(sq) >= 0));
+    const menu = S.menu || null;
+    const out = {
+      isList: !D, isEdit: !!D,
+      newT: () => this.setState({ draft: { id: 'n' + nid(), name: '', last: '—', n: 0, days: [], ex: [] }, isNew: true, q: '', tried: false, flash: '', menu: null }),
+      flash: !!S.flash, flashTxt: S.flash || '', canUndo: !!S.undoList, undo: () => this.setState({ list: S.undoList, undoList: null, flash: '' }),
+      listSub: pl(T.length, 'szablon', 'szablony', 'szablonów') + ' · ' + pl(T.reduce((a, t) => a + t.n, 0), 'trening', 'treningi', 'treningów') + ' zrobionych z szablonów',
+      sq: S.sq || '', onSq: (ev) => this.setState({ sq: ev.target.value }),
+      tabs: [['all', 'Wszystkie', T.length], ['plan', 'W planie tygodnia', T.filter((t) => t.days.length).length], ['free', 'Bez dnia', T.filter((t) => !t.days.length).length]].map((x) => ({ t: x[1], n: String(x[2]), p: tab === x[0] ? 'true' : 'false', pick: () => this.setState({ tab: x[0] }) })),
+      week: WD.map((w, i) => { const it = T.filter((t) => t.days.indexOf(i) >= 0); return { d: w + (i === 3 ? ' · dziś' : ''), dc: i === 3 ? 'd today' : 'd', rest: !it.length, items: it.map((t) => ({ t: t.name, s: colOf(t) })) }; }),
+      noCards: vis.length === 0, noCardsTxt: sq ? 'Brak szablonów pasujących do „' + (S.sq || '').trim() + '”.' : 'Brak szablonów w tym widoku.',
+      escKey: (e) => { if (e.key === 'Escape' && menu) this.setState({ menu: null }); },
+      cards: vis.map((t) => {
+        const shown = t.ex.slice(0, 4);
+        return {
+          name: t.name, hid: 'tp-' + t.id, ini: ini(t.name), icS: colOf(t),
+          meta: pl(t.ex.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń') + ' · ' + pl(t.ex.reduce((a, e) => a + e.sets, 0), 'seria', 'serie', 'serii'),
+          dayT: t.days.length ? t.days.slice().sort().map((i) => WDL[i]).join(', ') : 'bez stałego dnia', dayC: t.days.length ? 'st ok' : 'st idle', estT: est(t),
+          ex: shown.length ? shown.map((e) => ({ n: e.name, m: e.sets + ' × ' + e.reps })) : [{ n: 'Brak ćwiczeń', m: '' }],
+          more: t.ex.length > 4, moreT: '+ ' + pl(t.ex.length - 4, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń'),
+          last: t.n ? 'ostatnio ' + t.last + ' · ' + t.n + '×' : 'jeszcze nie robiony',
+          menuOn: menu === t.id, menuE: menu === t.id ? 'true' : 'false', menuLbl: 'Akcje szablonu ' + t.name,
+          menu: () => this.setState({ menu: menu === t.id ? null : t.id }),
+          edit: () => open(t),
+          dup: () => { const c = JSON.parse(JSON.stringify(t)); c.id = 'n' + nid(); c.name = t.name + ' (kopia)'; c.days = []; c.n = 0; c.last = '—'; const i = T.indexOf(t); const L = T.slice(); L.splice(i + 1, 0, c); this.setState({ list: L, menu: null, undoList: T, flash: 'Zduplikowano „' + t.name + '”.' }); },
+          del: () => this.setState({ list: T.filter((x) => x.id !== t.id), menu: null, undoList: T, flash: 'Usunięto szablon „' + t.name + '”.' }),
+          go: () => { try { sessionStorage.setItem('rh-gym', ['Push', 'Pull', 'Nogi'].indexOf(t.name) >= 0 ? t.name : 'Push'); } catch (e) {} }
+        };
+      })
+    };
+    if (!D) return out;
+    const setD = (patch, extra) => this.setState(Object.assign({ draft: Object.assign({}, D, patch) }, extra || {}));
+    const setEx = (i, patch) => setD({ ex: D.ex.map((e, j) => (j === i ? Object.assign({}, e, patch) : e)) });
+    const move = (i, dir) => { const j = i + dir; if (j < 0 || j >= D.ex.length) return; const a = D.ex.slice(); const t = a[i]; a[i] = a[j]; a[j] = t; setD({ ex: a }); };
+    const valid = !!D.name.trim() && D.ex.length > 0;
+    const LIB = [['Wyciskanie na ławce', 'klatka · sztanga'], ['Wyciskanie hantli skos', 'klatka · hantle'], ['Wyciskanie żołnierskie', 'barki · sztanga'], ['Wznosy bokiem', 'barki · hantle'], ['Rozpiętki na wyciągu', 'klatka · wyciąg'], ['Pompki na poręczach', 'triceps · masa ciała'], ['Francuskie wyciskanie', 'triceps · sztanga łamana'], ['Przysiad ze sztangą', 'nogi · sztanga'], ['Martwy ciąg', 'plecy · sztanga'], ['Podciąganie', 'plecy · masa ciała'], ['Wiosłowanie sztangą', 'plecy · sztanga'], ['Face pull', 'barki · wyciąg'], ['Uginanie hantli', 'biceps · hantle'], ['Wykroki z hantlami', 'nogi · hantle'], ['Prasa nożna', 'nogi · maszyna'], ['Hip thrust', 'pośladki · sztanga'], ['Plank', 'brzuch · czas']];
+    const q = S.q || '', ql = q.trim().toLowerCase();
+    const have = D.ex.map((e) => e.name.toLowerCase());
+    const lib = LIB.filter((l) => have.indexOf(l[0].toLowerCase()) < 0 && (!ql || (l[0] + ' ' + l[1]).toLowerCase().indexOf(ql) >= 0));
+    const addEx = (name) => setD({ ex: D.ex.concat([{ id: nid(), name, sets: 3, reps: '8–10', rest: '2:00' }]) }, { q: '', tried: false });
+    const nameErr = !!S.tried && !D.name.trim();
+    const sets = D.ex.reduce((a, e) => a + e.sets, 0);
+    return Object.assign(out, {
+      d: D, crumb: S.isNew ? 'Nowy szablon' : D.name || 'bez nazwy',
+      editTitle: S.isNew ? 'Nowy szablon' : 'Edytuj szablon',
+      editMeta: pl(D.ex.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń') + ' · ' + pl(sets, 'seria', 'serie', 'serii') + ' · ' + est(D),
+      onName: (e) => setD({ name: e.target.value }), nameErr, nameInv: nameErr ? 'true' : 'false',
+      days: WD.map((w, i) => { const on = D.days.indexOf(i) >= 0; return { t: w, p: on ? 'true' : 'false', pick: () => setD({ days: on ? D.days.filter((x) => x !== i) : D.days.concat([i]) }) }; }),
+      rows: D.ex.map((e, i) => ({ n: i + 1, name: e.name, ini: ini(e.name), icS: COL[i % COL.length], sets: e.sets, reps: e.reps, rest: e.rest,
+        lessLbl: e.name + ': mniej serii', moreLbl: e.name + ': więcej serii', repsLbl: e.name + ': powtórzenia', restLbl: e.name + ': przerwa', upLbl: 'Przesuń ' + e.name + ' w górę', downLbl: 'Przesuń ' + e.name + ' w dół', delLbl: 'Usuń ' + e.name,
+        less: () => setEx(i, { sets: Math.max(1, e.sets - 1) }), more: () => setEx(i, { sets: Math.min(10, e.sets + 1) }),
+        onReps: (ev) => setEx(i, { reps: ev.target.value }), onRest: (ev) => setEx(i, { rest: ev.target.value }),
+        up: () => move(i, -1), down: () => move(i, 1), upDis: i === 0 ? 'true' : 'false', downDis: i === D.ex.length - 1 ? 'true' : 'false',
+        del: () => setD({ ex: D.ex.filter((_, j) => j !== i) }) })),
+      noRows: !D.ex.length, noRowsTxt: S.tried ? 'Dodaj co najmniej jedno ćwiczenie z listy po prawej.' : 'Wybierz ćwiczenia z listy po prawej albo wpisz własne.',
+      sumEx: String(D.ex.length), sumSets: String(sets), sumTime: est(D), sumDays: D.days.length ? D.days.slice().sort().map((i) => WD[i]).join(', ') : '—',
+      q, onQ: (ev) => this.setState({ q: ev.target.value }),
+      qKey: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); const v = (ev.target.value || '').trim(); if (!v) return; if (lib[0] && lib[0][0].toLowerCase().indexOf(v.toLowerCase()) >= 0) addEx(lib[0][0]); else addEx(v); } },
+      lib: lib.map((l) => ({ t: l[0], m: l[1], lbl: 'Dodaj ' + l[0], pick: () => addEx(l[0]) })),
+      custom: !!ql && !LIB.some((l) => l[0].toLowerCase() === ql), addCustom: () => addEx(q.trim()),
+      saveT: () => {
+        if (!valid) { this.setState({ tried: true }); return; }
+        const t = Object.assign({}, D, { name: D.name.trim() });
+        const exists = T.some((x) => x.id === t.id);
+        this.setState({ list: exists ? T.map((x) => (x.id === t.id ? t : x)) : T.concat([t]), draft: null, undoList: null, flash: (exists ? 'Zapisano zmiany w szablonie „' : 'Dodano szablon „') + t.name + '”.' });
+      },
+      cancel: () => this.setState({ draft: null }),
+      canDelete: !S.isNew,
+      delT: () => this.setState({ list: T.filter((x) => x.id !== D.id), draft: null, undoList: T, flash: 'Usunięto szablon „' + D.name + '”.' })
+    });
+  }
+}
+</script>
+</body>
+</html>

@@ -13,7 +13,7 @@ import {
 } from "./model";
 
 // Zielony obrys podświetlanej części podglądu (HI z makiety)
-const OBRYS = "rounded-[10px] shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--success)]";
+const OBRYS = "rounded-md shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--success)]";
 
 const NAZWY_STRON = { Subscriptions: "Subskrypcje", Projects: "Projekty", Books: "Książki" };
 

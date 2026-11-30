@@ -80,7 +80,7 @@ export function CheckInbox({
       {/* Kafelek ikony 40 px (.empty-ic z makiet); w resecie na telefonie zielony „ptaszek” zamiast koperty */}
       <span
         className={cn(
-          "flex size-10 items-center justify-center rounded-[10px] border border-border bg-white text-muted-foreground shadow-xs",
+          "flex size-10 items-center justify-center rounded-md border border-border bg-white text-muted-foreground shadow-xs",
           reset && "max-[799px]:text-success",
         )}
       >

@@ -31,7 +31,7 @@ export function TabBar() {
               "flex min-h-11 flex-col items-center justify-center gap-[3px] rounded-[8px] font-medium no-underline",
               aktywna
                 ? "bg-black/5 text-foreground"
-                : "text-[rgba(38,38,38,.68)] hover:bg-black/4 hover:text-foreground",
+                : "text-[rgba(24,24,27,.68)] hover:bg-black/4 hover:text-foreground",
             )}
           >
             <Ikona size={20} strokeWidth={2} aria-hidden="true" />

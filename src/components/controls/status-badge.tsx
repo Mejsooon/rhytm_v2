@@ -6,20 +6,22 @@ export type BadgeTone =
   "green" | "orange" | "blue" | "red" | "gray" | "outline" | "dark";
 
 // Tony wg .bdg z coss.css: green → .ok, orange → .warn, blue → .info, red → .bad,
-// gray → .sec, outline → .out, dark → domyślny ciemny
+// gray → .sec, outline → .out, dark → domyślny ciemny.
+// Northwind: tony kolorowe to statusy i mają kropkę w kolorze tekstu
+const KROPKA = "before:content-[''] before:size-1.5 before:flex-none before:rounded-full before:bg-current";
 const TONY: Record<BadgeTone, string> = {
-  green: "bg-success-soft text-success",
-  orange: "bg-warning-soft text-warning-foreground",
-  blue: "bg-info-soft text-info-foreground",
-  red: "bg-destructive-soft text-destructive-foreground",
-  gray: "bg-muted text-foreground",
+  green: `bg-success-soft text-success ${KROPKA}`,
+  orange: `bg-warning-soft text-warning-foreground ${KROPKA}`,
+  blue: `bg-info-soft text-info-foreground ${KROPKA}`,
+  red: `bg-destructive-soft text-destructive-foreground ${KROPKA}`,
+  gray: "bg-subtle text-foreground",
   outline: "border-input bg-white text-foreground",
   dark: "bg-primary text-primary-foreground",
 };
 
-// Rozmiary: sm 18 px, lg 22 px
+// Rozmiary: sm 20 px, lg 22 px
 const ROZMIARY = {
-  sm: "h-[18px] px-[5px] text-xs",
+  sm: "h-5 px-[7px] text-xs",
   lg: "h-[22px] px-[7px] text-[13px]",
 };
 
@@ -37,7 +39,7 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex min-w-[18px] items-center justify-center gap-1 rounded-sm border border-transparent leading-none font-medium whitespace-nowrap",
+        "inline-flex min-w-[18px] items-center justify-center gap-[5px] rounded-sm border border-transparent leading-none font-medium whitespace-nowrap",
         ROZMIARY[size],
         TONY[tone],
         className,

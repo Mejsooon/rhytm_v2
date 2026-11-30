@@ -172,7 +172,7 @@ export function MRowSheet({
           return (
             <div key={f.id} className="flex flex-col gap-1.5 text-[13px] font-medium">
               <span>{f.name}</span>
-              <div className="flex h-11 items-center rounded-md border border-input bg-white shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo">
+              <div className="flex h-11 items-center rounded-md border border-field-border bg-white shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo">
                 {/* Bez atrybutu name; atrybuty data-* wyłączają 1Password, LastPass, Bitwarden i inne menedżery */}
                 <input
                   type={maskaCss || pokazany ? "text" : "password"}
@@ -380,7 +380,7 @@ export function MRowSheet({
                           zaznaczona && !dzis && "bg-primary font-semibold text-primary-foreground",
                           dzis &&
                             "relative size-8 self-center justify-self-center rounded-full bg-[#dc2626] font-semibold text-white before:absolute before:-inset-1.5 before:content-['']",
-                          dzis && zaznaczona && "shadow-[0_0_0_2px_#fff,0_0_0_4px_#262626]",
+                          dzis && zaznaczona && "shadow-[0_0_0_2px_#fff,0_0_0_4px_#18181b]",
                         )}
                       >
                         {Number(c.date.slice(8, 10))}
@@ -415,7 +415,7 @@ export function MRowSheet({
             <div key={f.id} className="grid grid-cols-[minmax(0,1fr)_150px] items-end gap-2.5">
               <label className="flex flex-col gap-1.5 text-[13px] font-medium text-foreground">
                 {f.name}
-                <span className="flex h-11 items-center gap-2 rounded-md border border-input bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo">
+                <span className="flex h-11 items-center gap-2 rounded-md border border-field-border bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo">
                   <input
                     type="text"
                     inputMode="decimal"

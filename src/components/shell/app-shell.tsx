@@ -70,13 +70,20 @@ async function Powloka({
   return (
     <VaultProvider>
       <SidebarStateProvider initialCollapsed={schowany}>
+        {/* WCAG 2.4.1: skok nad pasek boczny, widoczny tylko po fokusie z klawiatury */}
+        <a
+          href="#tresc"
+          className="sr-only rounded-md bg-primary text-sm font-medium text-primary-foreground no-underline focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[200] focus:px-3 focus:py-2"
+        >
+          Przejdź do treści
+        </a>
         <AppSidebar
           user={{ displayName, email, avatarUrl }}
           pages={strony}
           plan={plan}
         />
         {/* Telefon: odstęp na dolny pasek i boczne wcięcia ekranu (notch w poziomie) */}
-        <main className="flex min-w-0 flex-1 flex-col pb-(--tabbar-h) max-[799px]:pr-[env(safe-area-inset-right)] max-[799px]:pl-[env(safe-area-inset-left)] min-[800px]:pb-0">
+        <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none pb-(--tabbar-h) max-[799px]:pr-[env(safe-area-inset-right)] max-[799px]:pl-[env(safe-area-inset-left)] min-[800px]:pb-0">
           {children}
         </main>
         <TabBar />

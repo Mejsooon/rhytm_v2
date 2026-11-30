@@ -239,7 +239,7 @@ describe("CategoriesCard", () => {
   it("systemowa jako StatusBadge", () => {
     render(<CategoriesCard categories={kategorie} />);
     const odznaka = within(wiersz("Sport")).getByText("systemowa");
-    expect(odznaka).toHaveClass("bg-muted", "font-medium", "rounded-sm");
+    expect(odznaka).toHaveClass("bg-subtle", "font-medium", "rounded-sm");
     expect(odznaka.className).not.toContain("font-mono");
   });
 

@@ -71,7 +71,7 @@ export function MInbox() {
                 onClick={() => otworz(w)}
                 className="flex w-full cursor-pointer gap-3 border-0 border-b border-solid border-border bg-transparent px-4 py-3 text-left text-sm text-foreground outline-none focus-visible:bg-panel"
               >
-                <span aria-hidden="true" className={cn("grid size-9 flex-none place-items-center rounded-[10px]", klasa)}>
+                <span aria-hidden="true" className={cn("grid size-9 flex-none place-items-center rounded-md", klasa)}>
                   <Ikona size={18} />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">

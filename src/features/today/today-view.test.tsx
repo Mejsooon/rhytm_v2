@@ -193,7 +193,7 @@ describe("TodayView", () => {
     // CToday: odznaka .bdg.sec.lg.num z datą i .hint.num z numerem tygodnia
     expect(web.getByText("wtorek · 17.11.2026")).toHaveClass(
       "h-[22px]",
-      "bg-muted",
+      "bg-subtle",
       "tabular-nums",
     );
     expect(web.getByText("tydz. 47")).toHaveClass(

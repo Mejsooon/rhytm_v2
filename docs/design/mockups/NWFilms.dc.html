@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Filmy i seriale (Northwind)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+<link rel="stylesheet" href="coss/a11y.css">
+<link rel="stylesheet" href="coss/northwind.css">
+<link rel="stylesheet" href="coss/northwind-2.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.utabs{display:flex;flex-wrap:wrap;gap:20px;border-bottom:1px solid rgba(0,0,0,.08)}
+.utabs button{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 2px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;color:#52525b;cursor:pointer}
+.utabs button .cnt{font-size:12px;color:#6b6b73;font-variant-numeric:tabular-nums}
+.utabs button[aria-selected="true"]{color:#18181b}
+.utabs button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:#18181b}
+.srch{display:flex;align-items:center;gap:8px;width:240px;height:32px;padding:0 10px;box-sizing:border-box;border:1px solid rgba(0,0,0,.42);border-radius:8px;color:#6b6b73}
+.srch input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:#18181b}
+.srch:focus-within{box-shadow:0 0 0 2px #fff,0 0 0 4px #6b6b73}
+.tg{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:13px;color:#27272a;cursor:pointer;white-space:nowrap}
+.tg:hover{background:#fafafa}
+.tg[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.bar{display:block;height:6px;border-radius:999px;background:#f4f4f5;overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:999px}
+.ck{width:18px;height:18px;border-radius:5px;border:1.5px solid rgba(0,0,0,.35);display:grid;place-items:center;color:transparent;box-sizing:border-box;flex:none}
+[aria-pressed="true"] .ck,[aria-checked="true"] .ck{background:#3f7350;border-color:#3f7350;color:#fff}
+.fm-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.fm{display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden;background:#fff;min-width:0}
+.fm-post{position:relative;aspect-ratio:4/5;display:flex;flex-direction:column;justify-content:flex-end;padding:14px;box-sizing:border-box;color:#fff;overflow:hidden}
+.fm-post::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.55));pointer-events:none}
+.fm-post .tt{position:relative;z-index:1;font-size:20px;line-height:23px;font-weight:700;letter-spacing:-.02em}
+.fm-post .yr{position:relative;z-index:1;font-size:12px;opacity:.85;margin-top:4px}
+.fm-type{position:absolute;left:10px;top:10px;z-index:1;height:20px;padding:0 7px;border-radius:6px;background:rgba(0,0,0,.45);color:#fff;font-size:11px;font-weight:600;display:inline-flex;align-items:center}
+.fm-b{display:flex;flex-direction:column;gap:8px;padding:12px}
+.fm-b .meta{font-size:13px;color:#6b6b73}
+.stars{display:flex;gap:2px}
+.stars button{width:22px;height:22px;padding:0;border:0;background:transparent;cursor:pointer;color:#d4d4d8;display:grid;place-items:center}
+.stars button[aria-pressed="true"]{color:#eab308}
+.fm-ep{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.now{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:20px;align-items:center;padding:16px 20px}
+.now-post{height:150px;border-radius:10px;display:flex;align-items:flex-end;padding:10px;box-sizing:border-box;color:#fff;font-weight:700;font-size:15px;line-height:18px}
+.nw{position:relative}
+.ovl{position:absolute;inset:0;z-index:40;isolation:isolate}
+.ovl .backdrop{position:absolute;inset:0}
+.dx{position:absolute;z-index:2;left:calc(50% + 120px);top:64px;transform:translateX(-50%);width:min(620px,calc(100% - 32px))}
+.dx .dlg-b{gap:16px}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.r3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px;border-radius:999px;border:1px solid rgba(0,0,0,.12);background:#fff;font:inherit;font-size:13px;font-weight:400;color:#27272a;cursor:pointer;white-space:nowrap}
+.opt[aria-checked="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.sws{display:flex;gap:8px;align-items:center;height:32px}
+.swc{width:24px;height:24px;border-radius:7px;border:0;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.swc[aria-checked="true"]{box-shadow:0 0 0 2px #fff,0 0 0 4px #18181b}
+.pvw{border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden}
+.pvw-h{padding:8px 12px;background:#fafafa;border-bottom:1px solid rgba(0,0,0,.06);font-size:12px;font-weight:500;color:#6b6b73}
+.pvw-b{padding:12px;display:flex;align-items:center;gap:12px;font-size:14px}
+.ferr{font-size:12px;color:#b91c1c;font-weight:400}
+.amt-big{display:flex;align-items:center;gap:8px;height:48px;padding:0 14px;border:1px solid rgba(0,0,0,.12);border-radius:12px;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.amt-big input{flex:1;min-width:0;border:0;outline:0;font:inherit;background:transparent;color:#18181b}
+.amt-big:focus-within{border-color:#a3a3a3;box-shadow:0 0 0 3px rgba(163,163,163,.24)}
+.ingr{display:grid;grid-template-columns:minmax(0,1fr) 80px 80px auto;gap:6px}
+.inglist{display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.08);border-radius:10px;overflow:hidden}
+.inglist div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;font-size:14px;border-top:1px solid rgba(0,0,0,.05)}
+.inglist div:first-child{border-top:0}
+</style>
+</helmet>
+<div class="nw">
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="films" bell="{{false}}" min-height="1600" hint-size="100%,1600px"></dc-import></div>
+  <main id="tresc" tabindex="-1" class="nw-main">
+    <header class="nw-top">
+      <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><span>Moduły</span><span aria-hidden="true">/</span><b>Filmy i seriale</b></nav>
+      <div class="nw-actions"><button type="button" class="btnp" onClick="{{dl.show}}" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Dodaj tytuł</button></div>
+    </header>
+    <div class="nw-page" style="gap: 20px">
+      <div class="nw-head">
+        <div><h1>Filmy i seriale</h1><p>Co oglądasz, co chcesz obejrzeć i jak oceniasz. Odcinki odhaczasz jednym kliknięciem.</p></div>
+        <div class="nw-actions">
+          <div class="seg" role="group" aria-label="Rodzaj"><sc-for list="{{types}}" as="x" hint-placeholder-count="3"><button type="button" aria-pressed="{{x.p}}" onClick="{{x.pick}}">{{x.t}}</button></sc-for></div>
+          <label class="srch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"></path></svg><input type="search" placeholder="Szukaj tytułu" aria-label="Szukaj tytułu" value="{{q}}" onChange="{{onQ}}"></label>
+        </div>
+      </div>
+      <div class="nw-stats" role="list" aria-label="Podsumowanie"><sc-for list="{{stats}}" as="x" hint-placeholder-count="4"><span role="listitem">{{x.k}}<b>{{x.v}}</b></span></sc-for></div>
+
+      <sc-if value="{{hasNow}}" hint-placeholder-val="{{true}}">
+      <section class="nw-card now" aria-labelledby="now-t">
+        <div class="now-post" style="{{now.bg}}" aria-hidden="true">{{now.t}}</div>
+        <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+          <span class="pill lime" style="align-self: flex-start">teraz oglądasz</span>
+          <h2 id="now-t" style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em">{{now.t}}</h2>
+          <span class="hint">{{now.meta}}</span>
+          <span class="bar" style="max-width: 420px" aria-hidden="true"><i style="{{now.barS}}"></i></span>
+          <span class="nw-num" style="font-size: 13px; color: #3f3f46">{{now.ep}}</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end">
+          <button type="button" class="btnp" onClick="{{now.plus}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Obejrzany odcinek</button>
+          <span class="hint" style="font-size: 12px">{{now.next}}</span>
+        </div>
+      </section>
+      </sc-if>
+
+      <div class="utabs" role="tablist" aria-label="Status"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{t.p}}" onClick="{{t.pick}}">{{t.t}}<span class="cnt">{{t.n}}</span></button></sc-for></div>
+
+      <div class="fm-grid">
+        <sc-for list="{{items}}" as="m" hint-placeholder-count="10">
+          <article class="fm">
+            <div class="fm-post" style="{{m.bg}}"><span class="fm-type">{{m.type}}</span><span class="tt">{{m.t}}</span><span class="yr">{{m.y}}</span></div>
+            <div class="fm-b">
+              <span class="meta">{{m.meta}}</span>
+              <sc-if value="{{m.isWatch}}" hint-placeholder-val="{{true}}"><button type="button" class="btn sm" onClick="{{m.start}}" style="align-self: flex-start">Zacznij oglądać</button></sc-if>
+              <sc-if value="{{m.isNow}}" hint-placeholder-val="{{false}}"><span class="bar" aria-hidden="true"><i style="{{m.barS}}"></i></span><div class="fm-ep"><span class="nw-num">{{m.ep}}</span><button type="button" class="btn sm" onClick="{{m.plus}}" aria-label="{{m.plusL}}">+1</button></div></sc-if>
+              <sc-if value="{{m.isDone}}" hint-placeholder-val="{{false}}"><div class="stars" role="group" aria-label="{{m.rateL}}"><sc-for list="{{m.stars}}" as="s" hint-placeholder-count="5"><button type="button" aria-pressed="{{s.p}}" aria-label="{{s.l}}" onClick="{{s.pick}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"></path></svg></button></sc-for></div></sc-if>
+            </div>
+          </article>
+        </sc-for>
+      </div>
+      <sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div class="nw-card" style="padding: 40px; text-align: center; color: #6b6b73">Nic tu nie pasuje do filtra.</div></sc-if>
+    </div>
+  </main>
+  <sc-if value="{{dl.open}}" hint-placeholder-val="{{false}}"><div class="ovl" onKeyDown="{{dl.key}}">
+    <div class="backdrop" onClick="{{dl.close}}"></div>
+    <div role="dialog" aria-modal="true" aria-labelledby="dx-t" class="dlg dx">
+      <div class="dlg-h"><div style="display: flex; gap: 12px; align-items: center"><span class="nw-ic" style="{{dl.icS}}" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"></path></svg></span><div><h2 id="dx-t" class="dlg-t">Dodaj tytuł</h2><p class="dlg-d">Film albo serial do listy.</p></div></div><button type="button" class="btng ic sm" aria-label="Zamknij" onClick="{{dl.close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+      <div class="dlg-b">
+        <div class="seg" role="radiogroup" aria-label="Rodzaj" style="align-self: flex-start"><sc-for list="{{dl.types}}" as="x" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{x.p}}" aria-pressed="{{x.p}}" onClick="{{x.pick}}">{{x.t}}</button></sc-for></div>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 12px"><label class="fld">Tytuł<input class="inp" type="text" placeholder="np. Diuna" value="{{dl.t}}" onChange="{{dl.onT}}" aria-invalid="{{dl.nameInv}}"><sc-if value="{{dl.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{dl.nameErrTxt}}</span></sc-if></label><label class="fld">Rok<input class="inp nw-num" type="text" inputMode="numeric" value="{{dl.y}}" onChange="{{dl.onY}}"></label></div>
+        <div class="fld"><span>Gatunek</span><div class="opts" role="radiogroup" aria-label="Gatunek"><sc-for list="{{dl.genres}}" as="g" hint-placeholder-count="4"><button type="button" class="opt" role="radio" aria-checked="{{g.p}}" onClick="{{g.pick}}">{{g.t}}</button></sc-for></div></div>
+        <div class="fld"><span>Status</span><div class="seg" role="radiogroup" aria-label="Status" style="align-self: flex-start"><sc-for list="{{dl.stats}}" as="s" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{s.p}}" aria-pressed="{{s.p}}" onClick="{{s.pick}}">{{s.t}}</button></sc-for></div></div>
+        <sc-if value="{{dl.isSerial}}" hint-placeholder-val="{{false}}"><div class="r2"><label class="fld">Sezon<input class="inp nw-num" type="text" inputMode="numeric" value="{{dl.s}}" onChange="{{dl.onS}}"></label><label class="fld">Odcinków w sezonie<input class="inp nw-num" type="text" inputMode="numeric" value="{{dl.n}}" onChange="{{dl.onN}}"></label></div></sc-if>
+        <sc-if value="{{dl.isDone}}" hint-placeholder-val="{{false}}"><div class="fld"><span>Twoja ocena</span><div class="stars" role="radiogroup" aria-label="Ocena"><sc-for list="{{dl.stars}}" as="r" hint-placeholder-count="5"><button type="button" role="radio" aria-checked="{{r.p}}" aria-pressed="{{r.p}}" aria-label="{{r.l}}" onClick="{{r.pick}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"></path></svg></button></sc-for></div></div></sc-if>
+        <div class="fld"><span>Kolor okładki</span><div class="sws" role="radiogroup" aria-label="Kolor"><sc-for list="{{dl.cols}}" as="c" hint-placeholder-count="6"><button type="button" class="swc" role="radio" aria-checked="{{c.p}}" aria-label="{{c.l}}" style="{{c.s}}" onClick="{{c.pick}}"></button></sc-for></div></div>
+        <div class="pvw"><div class="pvw-h">Podgląd</div><div class="pvw-b"><div style="{{dl.pvS}}"><span style="font-size: 10px; font-weight: 600; opacity: .85">{{dl.pvType}}</span><b style="font-size: 14px; line-height: 17px">{{dl.pvT}}</b></div><div style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><b style="font-weight: 600">{{dl.pvT}}</b><span class="hint" style="font-size: 13px">{{dl.pvMeta}}</span><span class="pill eq" style="align-self: flex-start">{{dl.pvStat}}</span></div></div></div>
+      </div>
+      <div class="dlg-f"><sc-if value="{{dl.err}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert" style="margin-right: auto">{{dl.errTxt}}</span></sc-if><button type="button" class="btn" onClick="{{dl.close}}">Anuluj</button><button type="button" class="btnp" onClick="{{dl.save}}">Dodaj do listy</button></div>
+    </div>
+  </div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const D = [
+      { id: 'sev', t: 'Severance', y: '2025', type: 'serial', g: 'Thriller', st: 'now', ep: [2, 6, 10], c: ['#1e3a5f', '#4b7bb0'] },
+      { id: 'tl', t: 'The Last of Us', y: '2025', type: 'serial', g: 'Dramat', st: 'now', ep: [2, 3, 7], c: ['#3f3a24', '#8a7d45'] },
+      { id: 'dune', t: 'Diuna: Część druga', y: '2024', type: 'film', g: 'Sci-fi', st: 'done', r: 5, c: ['#8a4b1e', '#e0a15b'] },
+      { id: 'opp', t: 'Oppenheimer', y: '2023', type: 'film', g: 'Biograficzny', st: 'done', r: 4, c: ['#3a1a10', '#c2410c'] },
+      { id: 'mr', t: 'Mr. Robot', y: '2015', type: 'serial', g: 'Thriller', st: 'done', ep: [4, 13, 13], r: 5, c: ['#111', '#7f1d1d'] },
+      { id: 'blk', t: 'Black Mirror', y: '2025', type: 'serial', g: 'Sci-fi', st: 'watch', ep: [7, 0, 6], c: ['#0f172a', '#475569'] },
+      { id: 'f1', t: 'F1', y: '2025', type: 'film', g: 'Sportowy', st: 'watch', c: ['#7f1d1d', '#ef4444'] },
+      { id: 'top', t: 'Top Gun: Maverick', y: '2022', type: 'film', g: 'Akcja', st: 'done', r: 4, c: ['#1e3a8a', '#f59e0b'] },
+      { id: 'sho', t: 'Shōgun', y: '2024', type: 'serial', g: 'Historyczny', st: 'watch', ep: [1, 0, 10], c: ['#3b0d0d', '#a16207'] },
+      { id: 'int', t: 'Interstellar', y: '2014', type: 'film', g: 'Sci-fi', st: 'watch', c: ['#0b1324', '#64748b'] },
+      { id: 'bb', t: 'Breaking Bad', y: '2008', type: 'serial', g: 'Kryminał', st: 'done', ep: [5, 16, 16], r: 5, c: ['#14532d', '#ca8a04'] },
+      { id: 'pd', t: 'Perfect Days', y: '2023', type: 'film', g: 'Dramat', st: 'watch', c: ['#365314', '#a3a37a'] }
+    ];
+    D.push(...(st.added || []));
+    const S = st.s || {}; const E = st.e || {}; const R = st.r || {};
+    const tab = st.tab || 'all'; const type = st.type || 'all'; const q = (st.q || '').toLowerCase();
+    const full = D.map((d) => { const ep = E[d.id] || d.ep; const status = S[d.id] || d.st; return Object.assign({}, d, { status, ep, rr: R[d.id] !== undefined ? R[d.id] : (d.r || 0) }); });
+    const set = (k, v) => this.setState({ [k]: Object.assign({}, st[k] || {}, v) });
+    const plus = (d) => { const e = d.ep.slice(); if (e[1] < e[2]) { e[1]++; set('e', { [d.id]: e }); } else { set('s', { [d.id]: 'done' }); } };
+    const epTxt = (d) => 'S' + d.ep[0] + ' · odc. ' + d.ep[1] + ' z ' + d.ep[2];
+    const vis = full.filter((d) => (tab === 'all' || d.status === tab) && (type === 'all' || d.type === type) && (!q || d.t.toLowerCase().indexOf(q) >= 0));
+    const nowS = full.find((d) => d.status === 'now' && d.type === 'serial');
+    const bg = (d) => 'background:linear-gradient(160deg,' + d.c[1] + ' 0%,' + d.c[0] + ' 100%)';
+    const done = full.filter((d) => d.status === 'done');
+    const avg = done.length ? (done.reduce((a, d) => a + d.rr, 0) / done.length) : 0;
+    const dl = (() => {
+      const F = st.dl || null;
+      const up = (p) => this.setState({ dl: Object.assign({}, this.state.dl, p) });
+      const on = (k) => (e) => up({ [k]: e.target.value });
+      const close = () => this.setState({ dl: null });
+      const GEN = ['Akcja', 'Dramat', 'Komedia', 'Sci-fi', 'Thriller', 'Animacja', 'Dokument'];
+      const COLS = [['#1e3a5f', '#4b7bb0', 'Granatowy'], ['#7f1d1d', '#ef4444', 'Czerwony'], ['#8a4b1e', '#e0a15b', 'Piaskowy'], ['#14532d', '#6b9a78', 'Szałwia'], ['#3b0764', '#a78bfa', 'Fiolet'], ['#111', '#52525b', 'Grafit']];
+      const f = F || {};
+      const ser = f.type === 'serial';
+      const t = (f.t || '').trim();
+      const col = COLS[f.c || 0];
+      const STL = { watch: 'Do obejrzenia', now: 'Oglądam', done: 'Obejrzane' };
+      return {
+        open: !!F, show: () => this.setState({ dl: { type: 'film', t: '', y: '2026', g: 'Dramat', st: 'watch', s: '1', n: '8', r: 0, c: 0 } }), close,
+        key: (e) => { if (e.key === 'Escape') close(); }, icS: 'background:#f1f6f2;color:#2f5239',
+        types: [['film', 'Film'], ['serial', 'Serial']].map((x) => ({ t: x[1], p: f.type === x[0] ? 'true' : 'false', pick: () => up({ type: x[0] }) })),
+        t: f.t || '', onT: on('t'), y: f.y || '', onY: on('y'), s: f.s || '', onS: on('s'), n: f.n || '', onN: on('n'),
+        nameErr: !!f.tried && !t, nameInv: f.tried && !t ? 'true' : 'false', nameErrTxt: 'Wpisz tytuł.',
+        genres: GEN.map((g) => ({ t: g, p: f.g === g ? 'true' : 'false', pick: () => up({ g }) })),
+        stats: Object.keys(STL).map((k) => ({ t: STL[k], p: f.st === k ? 'true' : 'false', pick: () => up({ st: k }) })),
+        isSerial: ser, isDone: f.st === 'done',
+        stars: [1, 2, 3, 4, 5].map((n) => ({ l: n + ' z 5', p: n <= (f.r || 0) ? 'true' : 'false', pick: () => up({ r: n }) })),
+        cols: COLS.map((c, i) => ({ l: c[2], p: (f.c || 0) === i ? 'true' : 'false', s: 'background:linear-gradient(160deg,' + c[1] + ',' + c[0] + ')', pick: () => up({ c: i }) })),
+        pvS: 'width:64px;height:84px;border-radius:8px;flex:none;display:flex;flex-direction:column;justify-content:space-between;padding:6px;box-sizing:border-box;color:#fff;background:linear-gradient(160deg,' + col[1] + ',' + col[0] + ')',
+        pvType: ser ? 'Serial' : 'Film', pvT: t || 'Tytuł', pvMeta: (f.y || '—') + ' · ' + (ser ? 'Serial' : 'Film') + ' · ' + f.g + (ser ? ' · S' + (f.s || 1) + ', ' + (f.n || '?') + ' odc.' : ''),
+        pvStat: STL[f.st] + (f.st === 'done' && f.r ? ' · ' + f.r + '/5' : ''),
+        err: false, errTxt: '',
+        save: () => {
+          if (!t) { up({ tried: true }); return; }
+          const id = 'u' + Date.now();
+          const ep = ser ? [Math.max(1, +f.s || 1), f.st === 'done' ? Math.max(1, +f.n || 1) : 0, Math.max(1, +f.n || 1)] : undefined;
+          this.setState({ added: (st.added || []).concat([{ id, t, y: f.y || '2026', type: f.type, g: f.g, st: f.st, ep, r: f.r || 0, c: [col[0], col[1]] }]), dl: null, tab: 'all' });
+        }
+      };
+    })();
+    return { dl,
+      types: [['all', 'Wszystko'], ['film', 'Filmy'], ['serial', 'Seriale']].map((x) => ({ t: x[1], p: type === x[0] ? 'true' : 'false', pick: () => this.setState({ type: x[0] }) })),
+      q: st.q || '', onQ: (e) => this.setState({ q: e.target.value }),
+      stats: [['Obejrzane w 2026', String(done.length + 19)], ['Średnia ocena', avg.toFixed(1).replace('.', ',') + ' / 5'], ['Do obejrzenia', String(full.filter((d) => d.status === 'watch').length)], ['Przed ekranem w tym mies.', '14 h']].map((x) => ({ k: x[0], v: x[1] })),
+      hasNow: !!nowS,
+      now: nowS ? { t: nowS.t, bg: bg(nowS), meta: nowS.y + ' · Serial · ' + nowS.g, ep: epTxt(nowS), barS: 'width:' + Math.round(nowS.ep[1] / nowS.ep[2] * 100) + '%;background:#3f7350', plus: () => plus(nowS), next: nowS.ep[1] < nowS.ep[2] ? 'Następny: odcinek ' + (nowS.ep[1] + 1) : 'Ostatni odcinek sezonu' } : {},
+      tabs: [['all', 'Wszystkie'], ['now', 'Oglądam'], ['watch', 'Do obejrzenia'], ['done', 'Obejrzane']].map((x) => ({ t: x[1], n: String(full.filter((d) => x[0] === 'all' || d.status === x[0]).length), p: tab === x[0] ? 'true' : 'false', pick: () => this.setState({ tab: x[0] }) })),
+      items: vis.map((d) => ({
+        t: d.t, y: d.y, type: d.type === 'film' ? 'Film' : 'Serial', bg: bg(d), meta: d.g + (d.type === 'film' ? ' · film' : ' · ' + d.ep[2] + ' odc. w sezonie'),
+        isWatch: d.status === 'watch', isNow: d.status === 'now', isDone: d.status === 'done',
+        start: () => { set('s', { [d.id]: d.type === 'film' ? 'done' : 'now' }); if (d.type === 'serial' && !d.ep) set('e', { [d.id]: [1, 1, 8] }); },
+        ep: d.ep ? epTxt(d) : '', barS: d.ep ? 'width:' + Math.round(d.ep[1] / d.ep[2] * 100) + '%;background:#3f7350' : '', plus: () => plus(d), plusL: 'Obejrzany kolejny odcinek: ' + d.t,
+        rateL: 'Ocena: ' + d.t, stars: [1, 2, 3, 4, 5].map((n) => ({ p: n <= d.rr ? 'true' : 'false', l: n + ' z 5', pick: () => set('r', { [d.id]: n }) }))
+      })),
+      empty: vis.length === 0
+    };
+  }
+}
+</script>
+</body>
+</html>
