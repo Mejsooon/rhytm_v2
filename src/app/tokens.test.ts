@@ -153,3 +153,14 @@ describe("tokeny globals.css", () => {
     expect(css.split("/*").length).toBe(css.split("*/").length);
   });
 });
+
+// Ręcznie stylowane checkboxy, radia i pola poza kontrolkami: obrys ≥ 3:1 (WCAG 1.4.11)
+it("ręczne checkboxy i pola mają obrys 3:1, a błąd sejfu pełną czerwień", () => {
+  const czytaj = (p: string) => readFileSync(join(process.cwd(), "src/features", p), "utf8");
+  for (const p of ["today/today-habits.tsx", "today/mobile/m-today.tsx", "habits/mobile/m-habits.tsx", "sport/gym-dialogs.tsx"]) {
+    expect(czytaj(p), p).not.toMatch(/border-black/(20|25|30)(?!d)/);
+    expect(czytaj(p), p).toContain("border-field-border");
+  }
+  expect(czytaj("calendar/calendar-panel.tsx")).toContain("1.5px solid var(--field-border)");
+  expect(czytaj("vault/vault-unlock-card.tsx")).toContain("has-[input[aria-invalid=true]]:border-destructive-strong");
+});

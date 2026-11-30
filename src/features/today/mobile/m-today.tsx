@@ -313,7 +313,7 @@ export function MToday({
                     </span>
                     <span
                       aria-hidden="true"
-                      className={`box-border grid size-[18px] shrink-0 place-items-center rounded-sm border-[1.5px] ${h.done ? "border-foreground bg-foreground text-[#fafafa]" : "border-black/30"}`}
+                      className={`box-border grid size-[18px] shrink-0 place-items-center rounded-sm border-[1.5px] ${h.done ? "border-foreground bg-foreground text-[#fafafa]" : "border-field-border"}`}
                     >
                       {h.done && <Check size={14} strokeWidth={2.5} />}
                     </span>

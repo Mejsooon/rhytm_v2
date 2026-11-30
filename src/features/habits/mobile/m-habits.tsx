@@ -296,7 +296,7 @@ export function MHabits({
                             aria-label={`${habit.name}: ${formatQty(odhaczone ? habit.goalQty : (data.progress?.find((p) => p.habitId === habit.id)?.qty ?? 0))} z ${formatQty(habit.goalQty)} ${habit.goalUnit ?? ""}`}
                             className="grid size-11 flex-none cursor-pointer place-items-center border-0 bg-transparent p-0 outline-none focus-visible:shadow-focus"
                           >
-                            <span className={`box-border grid size-[18px] place-items-center rounded-sm border-[1.5px] ${odhaczone ? "border-foreground bg-foreground text-[#fafafa]" : "border-black/30"}`}>
+                            <span className={`box-border grid size-[18px] place-items-center rounded-sm border-[1.5px] ${odhaczone ? "border-foreground bg-foreground text-[#fafafa]" : "border-field-border"}`}>
                               {odhaczone && <Check size={14} strokeWidth={2.5} aria-hidden="true" />}
                             </span>
                           </button>

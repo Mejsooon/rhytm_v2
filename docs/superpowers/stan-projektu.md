@@ -38,6 +38,8 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 - Makiety `NW*`/`MN*` pobrane; projekt `specs/2026-11-30-northwind-design.md`. Spec zaakceptowany; plan etapu 0: `plans/2026-11-30-northwind-etap-0-fundament.md`.
 - Zastępuje listę „Następne (od 2026-11-29)” niżej.
 
+- Etap 0 (Fundament): gałąź `feat/northwind-fundament`, czeka na „scal do main”. Dalej: etap 1 (powłoka i katalog modułów).
+
 ## W toku
 
 - **Zmiany przed Trenerem (od 2026-11-29):** makiety „Web Design” odświeżone na `docs/makiety-2026-11-29` (Subskrypcje jako moduł, koniec kart statystyk użytkownika); wdrożenie wg `specs/2026-11-29-subskrypcje-modul-design.md`: karty (PR 23) i moduł (PR 24, migracja `20261210100000_subskrypcje_modul.sql` na produkcji) scalone 29.11; czeka na sprawdzenie.

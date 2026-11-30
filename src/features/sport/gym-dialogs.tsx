@@ -186,7 +186,7 @@ export function ExercisePickDialog({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "grid size-[18px] flex-none place-items-center rounded-[5px] border-[1.5px] border-black/20 text-white",
+                    "grid size-[18px] flex-none place-items-center rounded-[5px] border-[1.5px] border-field-border text-white",
                     zaznaczone && "border-primary bg-primary",
                   )}
                 >
@@ -284,7 +284,7 @@ export function ExerciseFormDialog({
                   f.kind === k && "border-primary shadow-[inset_0_0_0_1px_var(--primary)]",
                 )}
               >
-                <span aria-hidden="true" className={cn("size-4 flex-none rounded-full border-[1.5px] border-black/25", f.kind === k && "border-[5px] border-primary")} />
+                <span aria-hidden="true" className={cn("size-4 flex-none rounded-full border-[1.5px] border-field-border", f.kind === k && "border-[5px] border-primary")} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{r.label}</span>
                   <span className="block text-xs text-muted-foreground">{r.hint}</span>
