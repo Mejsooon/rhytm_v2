@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Dziś — wariant C: skupienie</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="coss/coss.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#fff}
+.pg{padding:24px;display:flex;flex-direction:column;gap:24px;width:100%;box-sizing:border-box}
+.sec{display:flex;flex-direction:column;gap:12px;min-width:0}
+.sh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ck{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 8px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:14px;color:#262626;cursor:pointer;text-align:left;transition:background-color .15s,transform .1s}
+.ck:hover{background:rgba(0,0,0,.04)}.ck:active{transform:scale(.99)}
+.bx{width:18px;height:18px;flex:none;border-radius:6px;border:1.5px solid rgba(0,0,0,.3);box-sizing:border-box;display:grid;place-items:center}
+.ck .bx svg{opacity:0}.ck[aria-pressed="true"] .bx{background:#262626;border-color:#262626}.ck[aria-pressed="true"] .bx svg{opacity:1}
+.task[aria-pressed="true"] .tx{color:#686868;text-decoration:line-through}
+.lnk{display:grid;align-items:center;gap:12px;text-decoration:none;color:#262626;transition:background-color .15s}
+.lnk:hover{background:rgba(0,0,0,.03);color:#262626}
+.dot3{width:8px;height:8px;border-radius:50%;flex:none}
+.bar{height:6px;border-radius:999px;background:rgba(0,0,0,.06);overflow:hidden}.bar>span{display:block;height:100%;border-radius:999px;background:#262626}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.col{width:100%;max-width:640px;margin:0 auto;padding:48px 24px;box-sizing:border-box;display:flex;flex-direction:column;gap:40px}
+.col .task{min-height:52px;font-size:16px}
+.lt{grid-template-columns:96px minmax(0,1fr) auto;min-height:48px;padding:0 8px;border-top:1px solid rgba(0,0,0,.06)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips .ck{width:auto;min-height:40px;padding:0 14px 0 10px;border:1px solid rgba(0,0,0,.1);border-radius:999px}
+.chips .ck[aria-pressed="true"]{background:rgba(0,0,0,.04);border-color:rgba(0,0,0,.24)}
+.chips .hint{display:none}.chips .bx{border-radius:50%}
+.sum{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;border-top:1px solid rgba(0,0,0,.08);padding-top:16px}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1000px; font-family: 'Inter', system-ui, sans-serif">
+  <div class="sb-col"><dc-import name="S2Sidebar" active="dzis" min-height="1000" hint-size="100%,1000px"></dc-import></div>
+  <main class="main">
+    <header class="topbar">
+      <div style="display: flex; align-items: baseline; gap: 10px"><h1 class="h-title">Dziś</h1><span class="muted num">wtorek, 17.11 · tydz. 47</span></div>
+      <div style="display: flex; gap: 8px"><a href="S2QuickAdd.dc.html" class="btn">Szybko dodaj <span class="kbd">⌘⇧K</span></a><a href="S2BlockDialog.dc.html" class="btnp"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Nowy blok</a></div>
+    </header>
+    <div class="col">
+      <section class="sec" aria-labelledby="now" style="gap: 16px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span class="num" style="color: #15803d; font-weight: 500">Teraz · 10:00–12:30 · zostało 1 h 20 min</span>
+          <h2 id="now" style="margin: 0; font-size: 40px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1">rhytm — kod</h2>
+        </div>
+        <div class="bar" role="progressbar" aria-label="Zadania zrobione" aria-valuemin="0" aria-valuemax="4" aria-valuenow="{{tDone}}"><span style="{{tBar}}"></span></div>
+        <div style="margin: 0 -8px"><sc-for list="{{tasks}}" as="k" hint-placeholder-count="4"><button type="button" class="ck task" aria-pressed="{{k.on}}" onClick="{{k.go}}"><span class="bx"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="tx">{{k.t}}</span></button></sc-for></div>
+      </section>
+      <section class="sec" aria-labelledby="nxt">
+        <h2 id="nxt" class="card-t">Potem</h2>
+        <div>
+          <a href="S2Calendar.dc.html" class="lnk lt"><span class="hint num">13:00–14:30</span><span style="display: flex; align-items: center; gap: 10px"><span class="dot3" style="background: #3b82f6"></span>Wykład — bazy danych</span><span class="hint num">0/3</span></a>
+          <a href="S2Calendar.dc.html" class="lnk lt"><span class="hint num">16:00–17:00</span><span style="display: flex; align-items: center; gap: 10px"><span class="dot3" style="background: #c2410c"></span>Bieg 10 km</span><span class="hint num">plan</span></a>
+        </div>
+      </section>
+      <section class="sec" aria-labelledby="hab">
+        <div class="sh"><h2 id="hab" class="card-t">Nawyki na dziś</h2><span class="hint num">{{hDone}} / 5 · <a href="S2Habits.dc.html">Więcej</a></span></div>
+        <div class="chips"><sc-for list="{{habits}}" as="h" hint-placeholder-count="5"><button type="button" class="ck" aria-pressed="{{h.on}}" onClick="{{h.go}}"><span class="bx"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fafafa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span style="flex: 1; min-width: 0">{{h.t}}</span><span class="hint num">{{h.s}}</span></button></sc-for></div>
+      </section>
+      <section class="sum" aria-label="Ten tydzień">
+        <span class="num"><span class="hint">Treningi</span><br><b style="font-size: 18px; font-weight: 600">0</b> <span class="hint">/ 4</span></span>
+        <span class="num"><span class="hint">Bieg</span><br><b style="font-size: 18px; font-weight: 600">0</b> <span class="hint">/ 25 km</span></span>
+        <span class="num"><span class="hint">Nawyki</span><br><b style="font-size: 18px; font-weight: 600">80 %</b> <span class="hint">dni z celem</span></span>
+        <span class="num"><span class="hint">Sen</span><br><b style="font-size: 18px; font-weight: 600">7:25</b> <span class="hint">/ 8:00 śr.</span></span>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const S = this.state || {};
+    const tasks = S.tasks || [true, true, false, false];
+    const habits = S.habits || [true, true, false, false, true];
+    const T = ['Migracja tabel stron', 'Szablony w kodzie', 'Okno „+ Pole”', 'Testy e2e'];
+    const H = [['Woda 2 l', '12 dni z rzędu'], ['Czytanie 20 min', '6 dni z rzędu'], ['Bez telefonu po 23:00', '1 dzień z rzędu'], ['Suplementy', '21 dni z rzędu'], ['Bez słodyczy', '2 dni z rzędu']];
+    const flip = (key, list, i) => () => { const n = list.slice(); n[i] = !n[i]; this.setState({ [key]: n }); };
+    const tDone = tasks.filter(Boolean).length;
+    return {
+      tasks: T.map((t, i) => ({ t, on: tasks[i] ? 'true' : 'false', go: flip('tasks', tasks, i) })),
+      habits: H.map((h, i) => ({ t: h[0], s: h[1], on: habits[i] ? 'true' : 'false', go: flip('habits', habits, i) })),
+      tDone, tBar: 'width:' + (tDone * 25) + '%',
+      hDone: habits.filter(Boolean).length
+    };
+  }
+}
+</script>
+</body>
+</html>
