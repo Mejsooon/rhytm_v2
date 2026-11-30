@@ -35,7 +35,7 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 
 ## Przebudowa „Northwind” (od 2026-11-30, gałąź `docs/makiety-northwind`, PR 30)
 
-- Makiety `NW*`/`MN*` pobrane; projekt `specs/2026-11-30-northwind-design.md` czeka na akceptację Mejsona. Potem plan etapu 0.
+- Makiety `NW*`/`MN*` pobrane; projekt `specs/2026-11-30-northwind-design.md`. Spec zaakceptowany; plan etapu 0: `plans/2026-11-30-northwind-etap-0-fundament.md`.
 - Zastępuje listę „Następne (od 2026-11-29)” niżej.
 
 ## W toku
