@@ -128,14 +128,14 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
               type="button"
               aria-label="Pomoc i opinie"
               title="Pomoc i opinie"
-              className="grid size-9 flex-none cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-[rgba(38,38,38,.68)] outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus"
+              className="grid size-9 flex-none cursor-pointer place-items-center rounded-[8px] border-0 bg-transparent text-[rgba(24,24,27,.68)] outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus"
             >
               <CircleHelp size={16} aria-hidden="true" />
             </button>
           ) : (
             <button
               type="button"
-              className="flex h-8 flex-none cursor-pointer items-center gap-2 rounded-[8px] border-0 bg-transparent px-2 text-left text-sm font-medium text-[rgba(38,38,38,.72)] outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus"
+              className="flex h-8 flex-none cursor-pointer items-center gap-2 rounded-[8px] border-0 bg-transparent px-2 text-left text-sm font-medium text-[rgba(24,24,27,.72)] outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus"
             >
               <CircleHelp size={16} aria-hidden="true" />
               Pomoc i opinie

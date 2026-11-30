@@ -171,7 +171,7 @@ export function ExercisePickDialog({
                 jest && "cursor-default opacity-55",
               )}
             >
-              <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-[10px] bg-black/[.05] text-xs font-semibold text-soft-foreground">
+              <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-md bg-black/[.05] text-xs font-semibold text-soft-foreground">
                 {inicjaly(p.name)}
               </span>
               <span className="min-w-0 flex-1">
@@ -280,7 +280,7 @@ export function ExerciseFormDialog({
                 aria-checked={f.kind === k}
                 onClick={() => setF({ ...f, kind: k })}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-[10px] border border-border bg-white px-3 py-2.5 text-left outline-none focus-visible:shadow-focus",
+                  "flex w-full items-center gap-3 rounded-md border border-border bg-white px-3 py-2.5 text-left outline-none focus-visible:shadow-focus",
                   f.kind === k && "border-primary shadow-[inset_0_0_0_1px_var(--primary)]",
                 )}
               >
@@ -351,7 +351,7 @@ export function FinishDialog({
         </>
       }
     >
-      <div className="grid flex-none grid-cols-3 divide-x divide-border overflow-hidden rounded-[10px] border border-border">
+      <div className="grid flex-none grid-cols-3 divide-x divide-border overflow-hidden rounded-md border border-border">
         {stats.map(([k, v]) => (
           <div key={k} className="px-3.5 py-2.5">
             <div className="text-xs text-muted-foreground">{k}</div>
@@ -382,7 +382,7 @@ export function FinishDialog({
               role="radio"
               aria-checked={trudnosc === n}
               onClick={() => setTrudnosc(trudnosc === n ? null : n)}
-              className="h-8 rounded-[10px] border border-border bg-white p-0 text-[13px] font-medium tabular-nums outline-none focus-visible:shadow-focus"
+              className="h-8 rounded-md border border-border bg-white p-0 text-[13px] font-medium tabular-nums outline-none focus-visible:shadow-focus"
               style={trudnosc === n ? { background: kolorTrudnosci(n), borderColor: kolorTrudnosci(n), color: "#fff" } : undefined}
             >
               {n}
@@ -422,7 +422,7 @@ export function RestBar({ rest, onChange, onClose }: { rest: Rest; onChange: (r:
   return (
     <div
       role="status"
-      className="fixed inset-x-3 bottom-[88px] z-40 flex items-center gap-2.5 rounded-2xl bg-[#262626] py-2.5 pr-2.5 pl-4 text-[#fafafa] shadow-xl min-[800px]:inset-x-auto min-[800px]:bottom-6 min-[800px]:left-1/2 min-[800px]:-translate-x-1/2 min-[800px]:rounded-[14px]"
+      className="fixed inset-x-3 bottom-[88px] z-40 flex items-center gap-2.5 rounded-2xl bg-foreground py-2.5 pr-2.5 pl-4 text-[#fafafa] shadow-xl min-[800px]:inset-x-auto min-[800px]:bottom-6 min-[800px]:left-1/2 min-[800px]:-translate-x-1/2 min-[800px]:rounded-[14px]"
     >
       <Timer size={16} aria-hidden="true" className="flex-none" />
       <div className="min-w-0 flex-1 min-[800px]:flex min-[800px]:items-center min-[800px]:gap-3">
@@ -443,7 +443,7 @@ export function RestBar({ rest, onChange, onClose }: { rest: Rest; onChange: (r:
       <button type="button" aria-label="Wydłuż przerwę o 15 s" onClick={() => przesun(15)} className={przycisk}>
         +15 s
       </button>
-      <button type="button" onClick={onClose} className={cn(przycisk, "bg-[#fafafa] font-medium text-[#262626]")}>
+      <button type="button" onClick={onClose} className={cn(przycisk, "bg-[#fafafa] font-medium text-foreground")}>
         Pomiń
       </button>
     </div>

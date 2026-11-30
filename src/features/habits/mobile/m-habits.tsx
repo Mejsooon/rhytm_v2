@@ -44,10 +44,10 @@ const ODCIENIE = ["rgba(0,0,0,.05)", "#bbe5cc", "#86c99f", "#15803d"];
 const SLUPEK_CEL = "#15803d";
 const SLUPEK_BLISKO = "#bbe5cc";
 const SLUPEK_MALO = "rgba(0,0,0,.12)";
-const OBRYS_WYBRANEGO = "0 0 0 2px #fff, 0 0 0 4px #262626";
+const OBRYS_WYBRANEGO = "0 0 0 2px #fff, 0 0 0 4px #18181b";
 // Obrys wybranego dnia w zwartej heatmapie (kwadraty 12 px, odstęp 2 px)
-const OBRYS_WYBRANEGO_ZWARTY = "0 0 0 1px #fff, 0 0 0 2px #262626";
-const OBRYS_SLUPKA = "0 0 0 2px #262626";
+const OBRYS_WYBRANEGO_ZWARTY = "0 0 0 1px #fff, 0 0 0 2px #18181b";
+const OBRYS_SLUPKA = "0 0 0 2px #18181b";
 // Zakresy heatmapy jak przełącznik z makiety: wartość → tygodnie, etykieta i tytuł karty
 const ZAKRESY_HEATMAPY = [
   { value: "30", weeks: 4, label: "30 dni", title: "Ostatnie 30 dni" },

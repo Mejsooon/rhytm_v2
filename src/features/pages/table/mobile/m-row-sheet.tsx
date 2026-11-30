@@ -380,7 +380,7 @@ export function MRowSheet({
                           zaznaczona && !dzis && "bg-primary font-semibold text-primary-foreground",
                           dzis &&
                             "relative size-8 self-center justify-self-center rounded-full bg-[#dc2626] font-semibold text-white before:absolute before:-inset-1.5 before:content-['']",
-                          dzis && zaznaczona && "shadow-[0_0_0_2px_#fff,0_0_0_4px_#262626]",
+                          dzis && zaznaczona && "shadow-[0_0_0_2px_#fff,0_0_0_4px_#18181b]",
                         )}
                       >
                         {Number(c.date.slice(8, 10))}

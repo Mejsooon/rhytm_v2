@@ -24,8 +24,8 @@ import { LIMITS } from "@/features/plan/limits";
 // Pozycja .sb-i z coss.css: 32 px, promień 8 px, 14 px / 500
 const POZYCJA =
   "flex h-8 items-center gap-2 rounded-[8px] px-2 text-sm font-medium no-underline transition-colors outline-none focus-visible:shadow-focus";
-// Nieaktywna pozycja: tekst rgba(38,38,38,.72), najechanie bg rgba(0,0,0,.04)
-const POZYCJA_ZWYKLA = "text-[rgba(38,38,38,.72)] hover:bg-black/[.04] hover:text-foreground";
+// Nieaktywna pozycja: tekst rgba(24,24,27,.72), najechanie bg rgba(0,0,0,.04)
+const POZYCJA_ZWYKLA = "text-[rgba(24,24,27,.72)] hover:bg-black/[.04] hover:text-foreground";
 // Nagłówek grupy .sb-g
 const GRUPA = "text-xs font-medium text-muted-foreground";
 
@@ -138,7 +138,7 @@ export function AppSidebar({
       POZYCJA_SZYNY,
       aktywna(href)
         ? "bg-black/5 text-foreground"
-        : "text-[rgba(38,38,38,.68)] hover:bg-black/[.04] hover:text-foreground",
+        : "text-[rgba(24,24,27,.68)] hover:bg-black/[.04] hover:text-foreground",
     );
 
   if (collapsed) {

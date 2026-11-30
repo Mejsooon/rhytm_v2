@@ -21,7 +21,7 @@ export function LinkExpired({ type }: { type: "signup" | "recovery" }) {
   return (
     <div className="flex flex-col items-center gap-4 text-center max-[799px]:m-auth-card max-[799px]:gap-2 max-[799px]:px-5 max-[799px]:py-7">
       {/* Web: czerwony wykrzyknik; telefon: zegar w kolorze ostrzeżenia (.empty-ic z makiety) */}
-      <span className="flex size-10 items-center justify-center rounded-[10px] border border-destructive-border bg-destructive-soft text-destructive-foreground shadow-xs max-[799px]:border-border max-[799px]:bg-white max-[799px]:text-warning-foreground">
+      <span className="flex size-10 items-center justify-center rounded-md border border-destructive-border bg-destructive-soft text-destructive-foreground shadow-xs max-[799px]:border-border max-[799px]:bg-white max-[799px]:text-warning-foreground">
         <CircleAlert
           aria-hidden="true"
           className="size-5 max-[799px]:hidden"

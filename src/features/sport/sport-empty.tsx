@@ -12,7 +12,7 @@ const CO_ZOBACZYSZ = [
 export function SportEmpty({ onGym, onRun, onActivity }: { onGym: () => void; onRun: () => void; onActivity: () => void }) {
   return (
     <div className="mx-auto flex w-[520px] max-w-full flex-col gap-[18px] py-12 max-[799px]:py-6">
-      <span aria-hidden="true" className="grid size-10 place-items-center rounded-[10px] bg-black/[.04] text-soft-foreground">
+      <span aria-hidden="true" className="grid size-10 place-items-center rounded-md bg-black/[.04] text-soft-foreground">
         <Activity size={18} />
       </span>
       <h2 className="m-0 text-xl font-semibold tracking-[-0.015em]">Zacznij od pierwszego treningu</h2>

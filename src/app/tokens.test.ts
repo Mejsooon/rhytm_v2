@@ -9,15 +9,15 @@ const tokeny: Record<string, string> = {
   background: "#ffffff",
   card: "#ffffff",
   popover: "#ffffff",
-  foreground: "#262626",
-  "card-foreground": "#262626",
-  "popover-foreground": "#262626",
-  primary: "#262626",
-  "primary-hover": "#3a3a3a",
+  foreground: "#18181b",
+  "card-foreground": "#18181b",
+  "popover-foreground": "#18181b",
+  primary: "#18181b",
+  "primary-hover": "#27272a",
   "primary-foreground": "#fafafa",
-  "soft-foreground": "rgba(38,38,38,.8)",
-  "muted-foreground": "#686868",
-  meta: "#686868",
+  "soft-foreground": "rgba(24,24,27,.8)",
+  "muted-foreground": "#6b6b73",
+  meta: "#6b6b73",
   "faint-foreground": "#737373",
   muted: "rgba(0,0,0,.04)",
   accent: "rgba(0,0,0,.04)",
@@ -26,32 +26,42 @@ const tokeny: Record<string, string> = {
   active: "rgba(0,0,0,.06)",
   panel: "#fafafa",
   sidebar: "#fafafa",
-  "accent-foreground": "#262626",
-  "secondary-foreground": "#262626",
-  border: "rgba(0,0,0,.08)",
+  "accent-foreground": "#18181b",
+  "secondary-foreground": "#18181b",
+  border: "rgba(0,0,0,.07)",
   "border-soft": "rgba(0,0,0,.06)",
-  "sidebar-border": "rgba(0,0,0,.06)",
+  "sidebar-border": "rgba(0,0,0,.07)",
   input: "rgba(0,0,0,.1)",
   "border-strong": "rgba(0,0,0,.16)",
-  ring: "#a3a3a3",
+  ring: "#6b6b73",
   destructive: "#ef4444",
   "destructive-hover": "#f05252",
   "destructive-strong": "#dc2626",
   "destructive-foreground": "#b91c1c",
-  "destructive-soft": "rgba(239,68,68,.08)",
+  "destructive-soft": "#fef2f2",
   "destructive-border": "rgba(239,68,68,.24)",
   success: "#15803d",
   "accent-brand": "#15803d",
-  "success-soft": "rgba(21,128,61,.08)",
+  "success-soft": "#ecfdf3",
   "success-border": "rgba(21,128,61,.24)",
   info: "#3b82f6",
   "info-foreground": "#1d4ed8",
-  "info-soft": "rgba(59,130,246,.08)",
+  "info-soft": "#eff6ff",
   "info-border": "rgba(59,130,246,.24)",
   warning: "#f59e0b",
-  "warning-foreground": "#b45309",
-  "warning-soft": "rgba(245,158,11,.08)",
+  "warning-foreground": "#92400e",
+  "warning-soft": "#fef6e0",
   "warning-border": "rgba(245,158,11,.28)",
+  subtle: "#f4f4f5",
+  "field-border": "rgba(0,0,0,.42)",
+  data: "#6b9a78",
+  "data-soft": "#c9dccd",
+  lime: "#fde68a",
+  "lime-foreground": "#713f12",
+  brand: "#3f7350",
+  "brand-soft": "#f1f6f2",
+  "brand-foreground": "#2f5239",
+  "brand-border": "#a7c4ae",
 };
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/,/g, ",\\s*");
@@ -62,7 +72,7 @@ describe("tokeny globals.css", () => {
     for (const [nazwa, wartosc] of Object.entries(tokeny)) {
       expect(css, nazwa).toMatch(new RegExp(`--${nazwa}:\\s*${esc(wartosc)};`));
     }
-    expect(css).toMatch(/--radius:\s*10px;/);
+    expect(css).toMatch(/--radius:\s*8px;/);
   });
 
   it("poziomy heatmapy: heat-1 jasna, heat-2 stonowana zieleń (decyzja 2026-11-20)", () => {
@@ -81,8 +91,8 @@ describe("tokeny globals.css", () => {
     expect(css).toContain("--radius-xl: 16px");
     expect(css).toContain("--shadow-xs: 0 1px 2px rgba(0, 0, 0, .05)");
     expect(css).toMatch(/--shadow-lg:\s*0 10px 15px -3px rgba\(0, 0, 0, \.06\),\s*0 4px 6px -4px rgba\(0, 0, 0, \.06\)/);
-    expect(css).toContain("--shadow-btn: 0 1px 2px rgba(0, 0, 0, .05), inset 0 -1px 0 rgba(0, 0, 0, .04)");
-    expect(css).toContain("--shadow-card: 0 1px 2px rgba(0, 0, 0, .05), inset 0 -1px 0 rgba(0, 0, 0, .04)");
+    expect(css).toContain("--shadow-btn: 0 1px 2px rgba(0, 0, 0, .04)");
+    expect(css).toContain("--shadow-card: 0 0 #0000");
     expect(css).toContain("--shadow-focus: 0 0 0 2px #fff, 0 0 0 4px var(--ring)");
     expect(css).toContain("--shadow-focus-inset: inset 0 0 0 2px var(--ring)");
     expect(css).toContain("--shadow-halo: 0 0 0 3px color-mix(in srgb, var(--ring) 24%, transparent)");
@@ -95,6 +105,10 @@ describe("tokeny globals.css", () => {
     expect(css).toMatch(
       /--tabbar-h:\s*calc\(56px \+ max\(8px, env\(safe-area-inset-bottom\)\)\)/,
     );
+  });
+
+  it("ograniczony ruch, gdy system o to prosi", () => {
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*animation-duration:\s*\.01ms !important[\s\S]*transition-duration:\s*\.01ms !important/);
   });
 
   it("nie ma ciemnego motywu", () => {

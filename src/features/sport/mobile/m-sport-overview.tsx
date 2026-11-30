@@ -165,7 +165,7 @@ export function MSportOverview({
                   style={{
                     height: `${((duch ? b.plan : b.done) / max) * 100}%`,
                     minHeight: b.done > 0 || duch ? 3 : 0,
-                    background: duch ? undefined : b.trwa ? "#262626" : slupek === i ? kolorSlupka : `${kolorSlupka}99`,
+                    background: duch ? undefined : b.trwa ? "#18181b" : slupek === i ? kolorSlupka : `${kolorSlupka}99`,
                   }}
                 />
               </button>
@@ -203,7 +203,7 @@ export function MSportOverview({
                     !wpis && "bg-black/[.04] text-faint-foreground",
                     wpis && !wpis.planned && "text-white",
                     wpis?.planned && "border-[1.5px] border-dashed",
-                    d === today && "shadow-[0_0_0_2px_#fff,0_0_0_3.5px_#262626]",
+                    d === today && "shadow-[0_0_0_2px_#fff,0_0_0_3.5px_#18181b]",
                   )}
                   style={wpis ? (wpis.planned ? { borderColor: kolor(wpis) } : { background: kolor(wpis) }) : undefined}
                 >

@@ -16,7 +16,7 @@ type Size = "xs" | "sm" | "md" | "lg";
 const WARIANTY: Record<Variant, string> = {
   // hover zachowuje jasny tekst, także gdy przycisk jest linkiem <a>
   primary:
-    "bg-primary text-primary-foreground border-primary shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_1px_2px_rgba(38,38,38,.24)] hover:bg-primary-hover hover:text-primary-foreground",
+    "bg-primary text-primary-foreground border-primary shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_1px_2px_rgba(24,24,27,.24)] hover:bg-primary-hover hover:text-primary-foreground",
   secondary:
     "bg-white text-foreground border-input bg-clip-padding shadow-btn hover:bg-panel hover:text-foreground",
   soft: "bg-muted text-foreground border-transparent hover:bg-black/[.07] hover:text-foreground",

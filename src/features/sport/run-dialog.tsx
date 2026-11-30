@@ -295,7 +295,7 @@ export function RunDialog({
                 aria-pressed={trudnosc === n}
                 onClick={() => setTrudnosc(trudnosc === n ? null : n)}
                 className={cn(
-                  "size-8 cursor-pointer rounded-[10px] border text-[13px] font-medium tabular-nums outline-none focus-visible:shadow-focus",
+                  "size-8 cursor-pointer rounded-md border text-[13px] font-medium tabular-nums outline-none focus-visible:shadow-focus",
                   stan,
                 )}
               >

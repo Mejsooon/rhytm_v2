@@ -71,7 +71,7 @@ export function TodayHabits({
             >
               <span className="flex w-full items-center justify-between gap-2">
                 <span className="min-w-0 truncate font-medium">{h.name}</span>
-                {/* .hcbx: 18 px, promień 6 px, ramka 1,5 px rgba(0,0,0,.3); odhaczone #262626 */}
+                {/* .hcbx: 18 px, promień 6 px, ramka 1,5 px rgba(0,0,0,.3); odhaczone #18181b */}
                 <span
                   aria-hidden="true"
                   className={`box-border grid size-[18px] shrink-0 place-items-center rounded-sm border-[1.5px] ${h.done ? "border-foreground bg-foreground text-[#fafafa]" : "border-black/30"}`}

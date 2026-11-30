@@ -91,7 +91,7 @@ export function VaultResetDialog({
     >
       {/* Jedna karta z dwoma wierszami: web (S2VaultReset) siatka 140 px | reszta, telefon (CMVaultReset) wiersze 48 px
           z etykietą po lewej i wartością po prawej */}
-      <div className="grid grid-cols-[140px_1fr] gap-x-3 gap-y-2 rounded-[10px] border border-black/[.08] p-3 text-sm max-[799px]:flex max-[799px]:flex-col max-[799px]:gap-0 max-[799px]:overflow-hidden max-[799px]:rounded-xl max-[799px]:border-border max-[799px]:px-0 max-[799px]:py-1">
+      <div className="grid grid-cols-[140px_1fr] gap-x-3 gap-y-2 rounded-md border border-black/[.08] p-3 text-sm max-[799px]:flex max-[799px]:flex-col max-[799px]:gap-0 max-[799px]:overflow-hidden max-[799px]:rounded-xl max-[799px]:border-border max-[799px]:px-0 max-[799px]:py-1">
         <div className="contents max-[799px]:flex max-[799px]:min-h-12 max-[799px]:items-center max-[799px]:gap-3 max-[799px]:px-4">
           <div className="text-[13px] text-muted-foreground max-[799px]:flex-1 max-[799px]:text-sm max-[799px]:text-foreground">
             Zostanie usunięte

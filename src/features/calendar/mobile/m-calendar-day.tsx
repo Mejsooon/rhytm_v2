@@ -307,7 +307,7 @@ export function MCalendarDay({
                 key={o.key}
                 type="button"
                 onClick={() => onBlockClick(o.key)}
-                className="absolute z-[2] box-border cursor-pointer rounded-[10px] px-2.5 text-left text-foreground"
+                className="absolute z-[2] box-border cursor-pointer rounded-md px-2.5 text-left text-foreground"
                 style={{
                   top: (o.startMin / 60 - od) * WYSOKOSC_GODZINY + 1,
                   height: wysokosc,
@@ -368,7 +368,7 @@ export function MCalendarDay({
                 key={i.key}
                 href={sportItemHref(i)}
                 data-planned={i.planned || undefined}
-                className={`absolute z-[2] box-border rounded-[10px] px-2.5 text-left text-foreground outline-none focus-visible:shadow-focus ${i.planned ? "bg-background" : ""}`}
+                className={`absolute z-[2] box-border rounded-md px-2.5 text-left text-foreground outline-none focus-visible:shadow-focus ${i.planned ? "bg-background" : ""}`}
                 style={{
                   top: (i.startMin / 60 - od) * WYSOKOSC_GODZINY + 1,
                   height: wysokosc,

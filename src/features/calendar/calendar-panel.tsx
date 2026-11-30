@@ -22,7 +22,7 @@ const ETYKIETA = "px-2 pb-1 text-xs font-medium text-muted-foreground";
 function Wiersz({
   nazwa,
   dopisek,
-  kolor = "#262626",
+  kolor = "#18181b",
   wlaczony,
   onToggle,
 }: {

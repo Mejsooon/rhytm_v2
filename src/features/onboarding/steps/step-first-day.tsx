@@ -77,7 +77,7 @@ export function StepFirstDay({
 
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {blocks.map((b, i) => (
-          <li key={`${i}|${b.title}`} className="flex flex-wrap items-center gap-2 rounded-[10px] border border-border px-2.5 py-2">
+          <li key={`${i}|${b.title}`} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-2.5 py-2">
             <Kropka kolor={CATEGORY_COLORS[b.category]} />
             {(["start", "end"] as const).map((pole) => (
               <input

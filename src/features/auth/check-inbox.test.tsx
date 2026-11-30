@@ -150,7 +150,7 @@ describe("CheckInbox", () => {
     const { container } = render(<CheckInbox onResend={sukces} />);
     expect(container.querySelector("svg")?.parentElement).toHaveClass(
       "size-10",
-      "rounded-[10px]",
+      "rounded-md",
     );
     uplyw(1);
     expect(container.querySelector(".font-mono")).toBeNull();

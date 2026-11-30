@@ -128,7 +128,7 @@ export function MEditor({
           onKeyDown={przyKlawiszu}
           placeholder="Wpisz „/”, aby wstawić blok"
           aria-label="Nowy blok"
-          className="box-border w-full min-w-0 rounded-md border-0 bg-transparent py-2.5 font-[inherit] text-base text-soft-foreground outline-none placeholder:text-faint-foreground focus:bg-black/[.02] focus:shadow-[0_0_0_2px_rgba(38,38,38,.08)]"
+          className="box-border w-full min-w-0 rounded-md border-0 bg-transparent py-2.5 font-[inherit] text-base text-soft-foreground outline-none placeholder:text-faint-foreground focus:bg-black/[.02] focus:shadow-[0_0_0_2px_rgba(24,24,27,.08)]"
         />
       </div>
 

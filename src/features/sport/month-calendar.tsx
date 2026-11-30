@@ -107,7 +107,7 @@ export function MonthCalendar({
       >
         <div
           data-testid="naglowek-dni"
-          className="grid grid-cols-[repeat(7,minmax(0,1fr))_92px] rounded-t-[10px] border-b border-border text-xs font-medium text-muted-foreground"
+          className="grid grid-cols-[repeat(7,minmax(0,1fr))_92px] rounded-t-md border-b border-border text-xs font-medium text-muted-foreground"
         >
           {(profile.weekStart === "mon" ? NAGLOWEK_PON : NAGLOWEK_ND).map(
             (d, i) => (

@@ -180,7 +180,7 @@ export function GymPlanDialog({
                   if (t && !item) zmienOd(t.start_time.slice(0, 5));
                 }}
                 className={cn(
-                  "flex cursor-pointer flex-col items-start gap-0.5 rounded-[10px] border border-input bg-white px-3 py-2.5 text-left outline-none focus-visible:shadow-focus max-[799px]:h-11 max-[799px]:max-w-full max-[799px]:justify-center",
+                  "flex cursor-pointer flex-col items-start gap-0.5 rounded-md border border-input bg-white px-3 py-2.5 text-left outline-none focus-visible:shadow-focus max-[799px]:h-11 max-[799px]:max-w-full max-[799px]:justify-center",
                   on && "border-primary shadow-[0_0_0_1px_var(--primary)] max-[799px]:bg-primary max-[799px]:text-white",
                 )}
               >

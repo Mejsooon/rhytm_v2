@@ -55,7 +55,7 @@ export function BulkBar({
     <div
       role="toolbar"
       aria-label="Akcje dla zaznaczonych"
-      className="fixed bottom-6 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-1 rounded-xl bg-[#262626] p-1.5 text-[13px] text-[#fafafa] shadow-[0_8px_24px_rgba(0,0,0,.2)]"
+      className="fixed bottom-6 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-1 rounded-xl bg-foreground p-1.5 text-[13px] text-[#fafafa] shadow-[0_8px_24px_rgba(0,0,0,.2)]"
     >
       <span className="pr-2 pl-2.5 font-medium tabular-nums">{tekst}</span>
       <span aria-hidden="true" className={KRESKA} />

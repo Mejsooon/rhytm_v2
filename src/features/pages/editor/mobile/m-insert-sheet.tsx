@@ -97,7 +97,7 @@ export function MInsertSheet({
             >
               <span
                 aria-hidden="true"
-                className="flex size-10 flex-none items-center justify-center rounded-[10px] border border-border bg-white text-sm font-semibold text-[#525252] shadow-xs"
+                className="flex size-10 flex-none items-center justify-center rounded-md border border-border bg-white text-sm font-semibold text-[#525252] shadow-xs"
               >
                 {p.icon}
               </span>

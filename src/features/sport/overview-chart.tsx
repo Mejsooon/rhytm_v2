@@ -104,13 +104,13 @@ export function OverviewChart({
                 className={cn(
                   "mx-auto block w-full max-w-[56px] cursor-default rounded-t-[6px] rounded-b-[2px] border-0 p-0 outline-none",
                   duch && "box-border border-[1.5px] border-dashed border-[#a3a3a3] bg-black/[.02]",
-                  dymek === i && "shadow-[0_0_0_2px_#fff,0_0_0_3.5px_#262626]",
+                  dymek === i && "shadow-[0_0_0_2px_#fff,0_0_0_3.5px_#18181b]",
                 )}
                 style={{
                   height: wysokosc(duch ? b.plan : b.done),
                   minHeight: b.done > 0 || duch ? 3 : 0,
                   // Bieżący okres ciemny, osiągnięty cel zielony, reszta jasna
-                  background: duch ? undefined : b.trwa ? "#262626" : cel !== null && b.done >= cel ? "#15803d" : "rgba(0,0,0,.12)",
+                  background: duch ? undefined : b.trwa ? "#18181b" : cel !== null && b.done >= cel ? "#15803d" : "rgba(0,0,0,.12)",
                 }}
               />
             </div>

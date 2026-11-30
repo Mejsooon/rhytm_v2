@@ -18,7 +18,7 @@ export const PLAKIETKA =
   "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-md bg-muted px-[5px] text-xs leading-none font-medium text-foreground tabular-nums";
 
 // Segment (.seg): szare tło, wybrany przycisk to biała pigułka
-const SEGMENT = "inline-flex gap-0.5 rounded-[10px] bg-black/[.05] p-[3px]";
+const SEGMENT = "inline-flex gap-0.5 rounded-md bg-black/[.05] p-[3px]";
 const SEGMENT_PRZYCISK =
   "inline-flex h-[26px] cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border-0 bg-transparent px-2.5 font-[inherit] text-[13px] font-medium text-muted-foreground outline-none focus-visible:shadow-focus aria-pressed:bg-white aria-pressed:text-foreground aria-pressed:shadow-[0_1px_2px_rgba(0,0,0,.08)]";
 

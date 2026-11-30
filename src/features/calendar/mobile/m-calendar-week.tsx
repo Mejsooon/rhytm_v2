@@ -104,7 +104,7 @@ export function MCalendarWeek({
                   key={r.key}
                   type="button"
                   onClick={() => onRenewalClick?.(r.key)}
-                  className="box-border flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[10px] border border-dashed border-black/[.24] bg-white px-2.5 text-left text-foreground"
+                  className="box-border flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md border border-dashed border-black/[.24] bg-white px-2.5 text-left text-foreground"
                 >
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{`↻ ${r.title}`}</span>
                   {r.amount !== null && (
@@ -126,7 +126,7 @@ export function MCalendarWeek({
                       key={i.key}
                       href={sportItemHref(i)}
                       data-planned={i.planned || undefined}
-                      className={`box-border flex min-h-11 w-full items-center gap-2 rounded-[10px] px-2.5 text-left text-foreground no-underline outline-none focus-visible:shadow-focus ${i.planned ? "bg-background" : ""}`}
+                      className={`box-border flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 text-left text-foreground no-underline outline-none focus-visible:shadow-focus ${i.planned ? "bg-background" : ""}`}
                       style={{
                         background: i.planned ? undefined : `${SPORT_COLOR}12`,
                         border: i.planned
@@ -156,7 +156,7 @@ export function MCalendarWeek({
                     key={o.key}
                     type="button"
                     onClick={() => onBlockClick(o.key)}
-                    className="box-border flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[10px] px-2.5 text-left text-foreground"
+                    className="box-border flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2.5 text-left text-foreground"
                     style={{
                       background: `${kolor}12`,
                       border: `1px solid ${kolor}4d`,

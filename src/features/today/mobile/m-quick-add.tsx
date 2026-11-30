@@ -243,7 +243,7 @@ export function MQuickAdd({
               setOpcja("");
               setBlad("");
             }}
-            className="flex h-11 flex-none cursor-pointer items-center gap-1.5 rounded-[10px] border border-border bg-white px-3.5 text-sm font-medium text-foreground outline-none focus-visible:shadow-focus aria-checked:bg-muted"
+            className="flex h-11 flex-none cursor-pointer items-center gap-1.5 rounded-md border border-border bg-white px-3.5 text-sm font-medium text-foreground outline-none focus-visible:shadow-focus aria-checked:bg-muted"
           >
             {x.kolor && <span aria-hidden="true" className="size-2 rounded-full" style={{ background: x.kolor }} />}
             {x.label}
@@ -279,7 +279,7 @@ export function MQuickAdd({
                 type="button"
                 aria-pressed={o.nazwa === wybranaOpcja}
                 onClick={() => setOpcja(o.nazwa)}
-                className="flex h-11 cursor-pointer items-center gap-1.5 rounded-[10px] border border-border bg-white px-3.5 text-sm font-medium text-foreground outline-none focus-visible:shadow-focus aria-pressed:bg-muted"
+                className="flex h-11 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-white px-3.5 text-sm font-medium text-foreground outline-none focus-visible:shadow-focus aria-pressed:bg-muted"
               >
                 {o.kolor && <span aria-hidden="true" className="size-2 rounded-full" style={{ background: o.kolor }} />}
                 {o.nazwa}

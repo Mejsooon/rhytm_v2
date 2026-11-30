@@ -43,7 +43,7 @@ export function RhytmLogo({
             width={11}
             height={11}
             rx={3}
-            // Ciemne kwadraty: kolor foreground (#262626); akcent zostaje zielony
+            // Ciemne kwadraty: kolor foreground (#18181b); akcent zostaje zielony
             fill={k.accent ? AKCENT : undefined}
             className={k.accent ? undefined : "fill-foreground"}
             opacity={k.opacity}

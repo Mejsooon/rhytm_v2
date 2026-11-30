@@ -14,7 +14,7 @@ import { rowsLabel } from "../rows-label";
 // „Hasła” (stały moduł) na górze. Dopisek: „N wierszy” albo „pusta strona” (strona bez tabeli).
 // „Nowa strona” prowadzi do wyboru szablonu (/strony/nowa). Szukajka zostaje lokalnym filtrem stron (T15).
 const IKONA_WIERSZA =
-  "grid size-10 flex-none place-items-center rounded-[10px] border border-border bg-white shadow-xs";
+  "grid size-10 flex-none place-items-center rounded-md border border-border bg-white shadow-xs";
 
 export function MPages({ pages, subskrypcje }: { pages: PageSummary[]; subskrypcje?: string }) {
   const sejf = useVault();

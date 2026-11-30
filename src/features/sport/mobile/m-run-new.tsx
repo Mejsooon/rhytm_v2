@@ -395,7 +395,7 @@ export function MRunNew({
                       // Ponowne stuknięcie czyści (trudność jest opcjonalna)
                       onClick={() => setTrudnosc(trudnosc === n ? null : n)}
                       style={styl}
-                      className="h-11 min-w-0 cursor-pointer rounded-[10px] border border-black/10 bg-white p-0 text-[13px] font-medium text-soft-foreground tabular-nums shadow-xs outline-none focus-visible:shadow-focus"
+                      className="h-11 min-w-0 cursor-pointer rounded-md border border-black/10 bg-white p-0 text-[13px] font-medium text-soft-foreground tabular-nums shadow-xs outline-none focus-visible:shadow-focus"
                     >
                       {n}
                     </button>

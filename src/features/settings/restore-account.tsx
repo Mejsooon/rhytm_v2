@@ -66,7 +66,7 @@ export function RestoreAccount({
 
   return (
     <div className="flex flex-col items-center gap-4 text-center max-[799px]:mt-6">
-      <span className="flex size-10 items-center justify-center rounded-[10px] border border-destructive-border bg-destructive-soft text-destructive-foreground shadow-xs">
+      <span className="flex size-10 items-center justify-center rounded-md border border-destructive-border bg-destructive-soft text-destructive-foreground shadow-xs">
         <Clock aria-hidden="true" className="size-5" strokeWidth={2} />
       </span>
       <h1 className="m-0 text-xl font-semibold">Konto czeka na usunięcie</h1>

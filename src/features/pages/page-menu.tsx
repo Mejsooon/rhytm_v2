@@ -184,7 +184,7 @@ export function PageMenu({
           <div className="flex items-center gap-2.5 px-4 pt-1 pb-2.5">
             <span
               aria-hidden="true"
-              className="grid size-9 flex-none place-items-center rounded-[10px] border border-border bg-white text-muted-foreground shadow-xs"
+              className="grid size-9 flex-none place-items-center rounded-md border border-border bg-white text-muted-foreground shadow-xs"
             >
               <PageIcon icon={page.icon} size={18} />
             </span>
