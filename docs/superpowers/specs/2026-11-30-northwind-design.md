@@ -20,14 +20,16 @@ opisem w sprawach wyglądu i zachowań (trzeba czytać też skrypt makiety, nie 
 ## Decyzje Mejsona (2026-11-30)
 
 - Zakres: wszystko, etapami, łącznie z nowymi modułami.
-- Nie da się tworzyć nowych stron. Użytkownik dodaje tylko moduły wbudowane w aplikację.
+- Zostają tylko gotowe moduły wbudowane w aplikację. Puste i własne strony, edytor stron i kreator „Nowa strona”
+  usuwamy całkowicie.
 - Każdy etap: PR, zielone CI, scalenie po „scal do main”; następny na sygnał Mejsona.
 
 ## Decyzje Claude'a (do poprawienia przy czytaniu)
 
 | Decyzja | Koszt pomyłki |
 |---|---|
-| Istniejące własne strony i ich edytor zostają (nic nie jest usuwane), widoczne pod „Moduły”. | Usunięcie ich później to osobna migracja. |
+| Edytor znika też ze stron modułów: bloki tekstowe nad i pod tabelą są usuwane razem z nim. | Treści po migracji nie da się odzyskać. |
+| Na koncie może być jeden moduł każdego rodzaju; drugiego nie da się przywrócić z kosza. | Mały: dziś duplikaty są tylko w koszu. |
 | Wyłączenie modułu ukrywa go, danych nie kasuje. | Mały. |
 | Status bloku bez nowej kolumny: przyszły = Zaplanowany; trwający = W toku; miniony z zadaniami i żadnym zrobionym = Pominięty; reszta minionych = Zrobiony. | Jeśli status ma być klikany ręcznie, dochodzi migracja i przerobienie Dziś. |
 | „Wysiłek” treningu to istniejąca „trudność” 1–10. | Mały. |
@@ -44,7 +46,7 @@ Każdy etap obejmuje web i telefon, testy jednostkowe, e2e i porównanie ze zrzu
 | Nr | Etap | Zawartość | Makiety | Migracja |
 |---|---|---|---|---|
 | 0 | Fundament | Tokeny Northwind w `globals.css` (zieleń danych, limonkowy akcent, promień 8 px), kontrolki (przyciski, karty, plakietki, przełączniki, segmenty, tabele, pola), poprawki a11y (obramowania ≥ 3:1, „Przejdź do treści”, ograniczony ruch). | `coss/*.css` | nie |
-| 1 | Powłoka i katalog modułów | Pasek boczny (liczniki, „Moduły” z „+”, przypięte nawyki, karta planu), górny pasek z okruszkami; telefon: zakładka „Więcej” zamiast „Strony”, zarządzanie modułami; blokada nowych stron w UI i w bazie. | `NWSidebar*`, `NWPageMenu`, `MNTabBar`, `MNMore`, `MNModules` | tak: ukrywanie modułu, jeden moduł każdego rodzaju, przypinanie nawyków, odmowa pustej strony |
+| 1 | Powłoka i katalog modułów | Pasek boczny (liczniki, „Moduły” z „+”, przypięte nawyki, karta planu), górny pasek z okruszkami; telefon: zakładka „Więcej” zamiast „Strony”, zarządzanie modułami; usunięcie edytora, pustych stron i kreatora „Nowa strona” (UI i baza). | `NWSidebar*`, `NWPageMenu`, `MNTabBar`, `MNMore`, `MNModules` | tak: ukrywanie modułu, jeden moduł każdego rodzaju, przypinanie nawyków, odmowa i **usunięcie** pustych i własnych stron |
 | 2 | Dziś | Wskaźnik tygodnia, kafelki, „Godziny w blokach”, tabela „Plan dnia” ze statusami, „Ostatnio”, subskrypcje, nawyki na dziś (limit 5 + „Więcej”), Tydzień/Miesiąc, pusty stan, szybkie dodawanie. | `NWToday*`, `NWEmptyToday`, `NWQuickAdd`, `MN*` jw. | tak: „Twój sport” i cele |
 | 3 | Kalendarz | Tydzień, dzień, miesiąc, panel boczny z warstwami, okna bloku, zakresu, kategorii, usuwania, odnowienia. | `NWCalendar*`, `NWBlockDialog`, `MNCalendar*` | nie |
 | 4 | Nawyki i sen | Kafelki, tabela nawyków, wykres snu (czas i pory, 14/30 nocy), heatmapa z zakresami, szczegóły, archiwum, puste stany. | `NWHabit*`, `NWSleepDialog` | nie |
@@ -63,7 +65,9 @@ danych). Do ich czasu moduł nie pojawia się w katalogu.
 ## Ograniczenia
 
 - Tylko istniejące zależności i kontrolki z `@/components/controls`; Next.js 16 według `node_modules/next/dist/docs/`.
-- Żaden etap nie usuwa danych użytkownika.
+- Dane usuwa tylko migracja etapu 1: puste i własne strony oraz bloki tekstowe. Mejson potwierdza przed uruchomieniem.
+  Stan produkcji 2026-11-30: puste i własne strony są wyłącznie w koszu (11 stron, 4 wiersze, 2 bloki tekstowe);
+  na aktywnej stronie Projekty jest 1 blok tekstowy (42 znaki). Przed migracją policzyć jeszcze raz.
 - Etapy 0, 1 i 12 są ryzykowne (dużo plików, baza, pieniądze): wykonawca i recenzent; reszta z jednym przeglądem gałęzi.
 
 ## Do rozstrzygnięcia w planach etapów
