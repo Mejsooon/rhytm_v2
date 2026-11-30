@@ -163,7 +163,7 @@ export function NewPageView() {
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-medium text-muted-foreground">Szablony</span>
               {/* .igroup 220 × 32 px */}
-              <label className="flex h-8 w-[220px] items-center gap-2 rounded-md border border-input bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo">
+              <label className="flex h-8 w-[220px] items-center gap-2 rounded-md border border-field-border bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo">
                 <Search size={14} aria-hidden="true" />
                 <input
                   type="text"

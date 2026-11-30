@@ -12,7 +12,7 @@ const POZYCJA =
   "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-2 text-left text-sm text-foreground outline-none hover:bg-accent focus-visible:bg-accent";
 // Pole wyszukiwania i nazwy z makiety (.inp: 30 px, 13 px)
 const POLE =
-  "h-[30px] w-full rounded-md border border-input bg-white px-2.5 text-[13px] outline-none focus-visible:shadow-focus";
+  "h-[30px] w-full rounded-md border border-field-border bg-white px-2.5 text-[13px] outline-none focus-visible:shadow-focus";
 
 // Treść okienka opcji komórki Select i Status (S2Books.dc.html, funkcja tsel): lista z wyszukiwaniem
 // i tworzeniem opcji oraz panel „Edycja opcji” (nazwa, kolor, usunięcie). Zapis opcji idzie przez

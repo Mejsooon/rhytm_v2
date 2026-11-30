@@ -70,7 +70,7 @@ export function TimePicker({
           disabled={disabled}
           className={cn(
             // .igroup: ramka input, promień 10 px, cień xs, ikona muted, tekst sans z cyframi tabelarycznymi
-            "inline-flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-md border border-input bg-white bg-clip-padding px-[11px] text-left text-sm text-foreground tabular-nums shadow-xs outline-none transition-[box-shadow,border-color] duration-150 focus-visible:shadow-focus aria-expanded:border-ring aria-expanded:shadow-halo disabled:cursor-not-allowed disabled:opacity-[.64] disabled:shadow-none max-[799px]:h-11",
+            "inline-flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-md border border-field-border bg-white bg-clip-padding px-[11px] text-left text-sm text-foreground tabular-nums shadow-xs outline-none transition-[box-shadow,border-color] duration-150 focus-visible:shadow-focus aria-expanded:border-ring aria-expanded:shadow-halo disabled:cursor-not-allowed disabled:opacity-[.64] disabled:shadow-none max-[799px]:h-11",
             className,
           )}
         >

@@ -97,7 +97,7 @@ export function MCategorySheet({
             setDotkniete(true);
           }}
           onBlur={() => setDotkniete(true)}
-          className="h-11 w-full rounded-md border border-input bg-white bg-clip-padding px-3 text-base font-normal shadow-xs outline-none placeholder:text-faint-foreground focus-visible:border-ring focus-visible:shadow-halo"
+          className="h-11 w-full rounded-md border border-field-border bg-white bg-clip-padding px-3 text-base font-normal shadow-xs outline-none placeholder:text-faint-foreground focus-visible:border-ring focus-visible:shadow-halo"
         />
       </label>
       {dotkniete && pusta && (

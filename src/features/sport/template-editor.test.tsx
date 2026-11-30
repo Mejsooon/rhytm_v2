@@ -208,7 +208,7 @@ describe("TemplateEditor — wygląd COSS", () => {
       "max-[799px]:h-11",
       "rounded-md",
       "border",
-      "border-input",
+      "border-field-border",
       "overflow-hidden",
     );
     expect(screen.getByRole("button", { name: `Usuń ${WYC}` })).toHaveClass(

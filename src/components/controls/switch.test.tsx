@@ -20,7 +20,7 @@ describe("Switch", () => {
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
   });
 
-  it("checked ma bg-primary, rozmiar h-5 w-9", () => {
+  it("checked: ciemny tor z limonkową gałką, wyłączony tor 3:1, rozmiar h-5 w-9", () => {
     const { rerender } = render(
       <Switch checked onChange={() => {}} ariaLabel="X" />,
     );
@@ -28,6 +28,11 @@ describe("Switch", () => {
     expect(sw).toHaveClass("bg-primary", "h-5", "w-9");
     rerender(<Switch checked={false} onChange={() => {}} ariaLabel="X" />);
     expect(screen.getByRole("switch")).not.toHaveClass("bg-primary");
+    expect(screen.getByRole("switch")).toHaveClass("bg-field-border");
+    expect(screen.getByRole("switch").firstElementChild).toHaveClass("bg-white");
+    rerender(<Switch checked disabled onChange={() => {}} ariaLabel="X" />);
+    expect(screen.getByRole("switch").firstElementChild).toHaveClass("bg-lime");
+    expect(screen.getByRole("switch")).toHaveClass("opacity-[.64]");
   });
 
   it("disabled nie woła onChange", async () => {

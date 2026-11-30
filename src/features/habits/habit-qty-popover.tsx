@@ -78,7 +78,7 @@ export function HabitQtyPopover({
             aria-label="Zrobiona ilość"
             value={tekst}
             onChange={(e) => setTekst(e.target.value)}
-            className="h-8 max-[799px]:h-11 max-[799px]:text-base min-w-0 flex-1 rounded-md border border-input bg-white px-2 text-center text-sm tabular-nums outline-none focus-visible:shadow-focus"
+            className="h-8 max-[799px]:h-11 max-[799px]:text-base min-w-0 flex-1 rounded-md border border-field-border bg-white px-2 text-center text-sm tabular-nums outline-none focus-visible:shadow-focus"
           />
           <Button type="button" icon className="max-[799px]:size-11" aria-label="Więcej" onClick={() => zmien(krok)}>
             +

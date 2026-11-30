@@ -212,7 +212,7 @@ describe("TimePicker — wyzwalacz", () => {
     expect(przycisk).toHaveClass(
       "h-8",
       "gap-2",
-      "border-input",
+      "border-field-border",
       "rounded-md",
       "shadow-xs",
       "px-[11px]",

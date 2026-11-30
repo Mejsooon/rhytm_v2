@@ -141,7 +141,7 @@ export function VaultUnlockCard({ ekran = false }: { ekran?: boolean }) {
         <div className="flex flex-col gap-1.5 text-[13px] font-medium">
           <label htmlFor={`${id}-haslo`}>Hasło główne</label>
           {/* .igroup: ikona i pole w jednej ramce */}
-          <div className="flex h-8 items-center gap-2 rounded-md border border-input bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo has-[input[aria-invalid=true]]:border-destructive/[.36] max-[799px]:h-11">
+          <div className="flex h-8 items-center gap-2 rounded-md border border-field-border bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo has-[input[aria-invalid=true]]:border-destructive/[.36] max-[799px]:h-11">
             <Lock aria-hidden="true" className="size-4 flex-none" />
             <input
               id={`${id}-haslo`}

@@ -246,7 +246,7 @@ export function TableToolbar({
             placeholder="Szukaj…"
             value={query}
             onChange={(e) => onQuery(e.target.value)}
-            className="h-[30px] w-[170px] min-w-0 rounded-md border border-input bg-white bg-clip-padding pr-2 pl-[30px] text-[13px] text-foreground shadow-xs outline-none placeholder:text-faint-foreground focus:border-ring focus:shadow-halo max-[799px]:h-11 max-[799px]:w-[200px] max-[799px]:text-base"
+            className="h-[30px] w-[170px] min-w-0 rounded-md border border-field-border bg-white bg-clip-padding pr-2 pl-[30px] text-[13px] text-foreground shadow-xs outline-none placeholder:text-faint-foreground focus:border-ring focus:shadow-halo max-[799px]:h-11 max-[799px]:w-[200px] max-[799px]:text-base"
           />
         </label>
       )}

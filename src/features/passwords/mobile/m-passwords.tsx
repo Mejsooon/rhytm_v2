@@ -104,7 +104,7 @@ function SzczegolyHasla({
           <React.Fragment key={pole.id}>
             <span className="text-xs font-medium text-muted-foreground">{etykieta}</span>
             {/* .igroup bez prawego paddingu: maska albo tekst, oczko i (hasło) kopiowanie, wszystko 44 px */}
-            <div className="flex h-11 items-center rounded-md border border-input bg-white pl-[11px] shadow-xs">
+            <div className="flex h-11 items-center rounded-md border border-field-border bg-white pl-[11px] shadow-xs">
               {pusty ? (
                 <span className="min-w-0 flex-1 text-faint-foreground">—</span>
               ) : tekst === false || !isSecretValue(surowa) ? (
@@ -299,7 +299,7 @@ export function MPasswords({
         </div>
 
         {/* .igroup 44 px: ikona + pole 16 px; szuka po Serwisie i Loginie (sekretów nie przeszukuje) */}
-        <label className="flex h-11 items-center gap-2 rounded-md border border-input bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo">
+        <label className="flex h-11 items-center gap-2 rounded-md border border-field-border bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo">
           <Search size={18} aria-hidden="true" className="flex-none" />
           <input
             type="search"

@@ -447,7 +447,7 @@ export function MRunNew({
                 placeholder="Jak poszło?"
                 value={notatka}
                 onChange={(e) => setNotatka(e.target.value)}
-                className="box-border w-full resize-none rounded-md border border-input bg-white px-[11px] py-[7px] text-base leading-normal font-normal text-foreground shadow-xs outline-none placeholder:text-faint-foreground focus:border-ring focus:shadow-halo"
+                className="box-border w-full resize-none rounded-md border border-field-border bg-white px-[11px] py-[7px] text-base leading-normal font-normal text-foreground shadow-xs outline-none placeholder:text-faint-foreground focus:border-ring focus:shadow-halo"
               />
             </label>
             {bledy.note && (
