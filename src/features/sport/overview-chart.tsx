@@ -71,7 +71,7 @@ export function OverviewChart({
           {liczba(razem)}
         </b>
         <span className="text-muted-foreground">{`${jednostka} ${wOkresieTekst}`}</span>
-        <StatusBadge tone={zmiana.tone} className="ml-1 tabular-nums">
+        <StatusBadge tone={zmiana.tone} className="ml-1 tabular-nums before:hidden">
           {zmiana.tekst}
         </StatusBadge>
       </div>

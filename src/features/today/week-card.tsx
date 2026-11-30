@@ -79,7 +79,7 @@ export function WeekCard({
               {b.delta && (
                 <StatusBadge
                   tone={b.delta.dir === "up" ? "green" : b.delta.dir === "down" ? "orange" : "gray"}
-                  className="gap-1 tabular-nums"
+                  className="gap-1 tabular-nums before:hidden"
                 >
                   {b.delta.dir === "up" && <ChevronUp size={12} aria-hidden="true" />}
                   {b.delta.dir === "down" && <ChevronDown size={12} aria-hidden="true" />}

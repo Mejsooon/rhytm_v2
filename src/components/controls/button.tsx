@@ -16,7 +16,7 @@ type Size = "xs" | "sm" | "md" | "lg";
 const WARIANTY: Record<Variant, string> = {
   // hover zachowuje jasny tekst, także gdy przycisk jest linkiem <a>
   primary:
-    "bg-primary text-primary-foreground border-primary shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_1px_2px_rgba(24,24,27,.24)] hover:bg-primary-hover hover:text-primary-foreground",
+    "bg-primary text-primary-foreground border-primary shadow-[0_1px_2px_rgba(0,0,0,.18)] hover:bg-primary-hover hover:text-primary-foreground",
   secondary:
     "bg-white text-foreground border-input bg-clip-padding shadow-btn hover:bg-panel hover:text-foreground",
   soft: "bg-muted text-foreground border-transparent hover:bg-black/[.07] hover:text-foreground",
@@ -30,7 +30,7 @@ const WARIANTY: Record<Variant, string> = {
 
 // Wysokości 24/28/32/36 px; na telefonie (<800 px) sm 40 px, md/lg 44 px, xs bez zmian
 const ROZMIARY: Record<Size, string> = {
-  xs: "h-6 gap-1 rounded-[8px] px-[7px] text-xs",
+  xs: "h-6 gap-1 rounded-[6px] px-[7px] text-xs",
   sm: "h-7 gap-1.5 px-[9px] max-[799px]:h-10",
   md: "h-8 gap-2 px-[11px] max-[799px]:h-11",
   lg: "h-9 gap-2 px-[13px] max-[799px]:h-11",

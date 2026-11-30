@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// Chip wg .chip z coss.css (28 px, na telefonie 36 px); zaznaczony = szare tło.
+// Chip wg .chip z coss.css (28 px, na telefonie 36 px); zaznaczony = zielone tło marki (Northwind).
 // variant="solid": zaznaczony chip wypełniony ciemnym kolorem (jak .bdg), np. dni w szablonach treningów
 export function Chip({
   selected = false,
@@ -47,7 +47,7 @@ export function Chip({
           : "border-input",
         selected &&
           variant === "outline" &&
-          "border-black/[.18] bg-muted shadow-none enabled:hover:bg-muted",
+          "border-brand-border bg-brand-soft text-brand-foreground shadow-none enabled:hover:bg-brand-soft",
         selected &&
           variant === "solid" &&
           "border-primary bg-primary text-primary-foreground shadow-none enabled:hover:bg-primary-hover",

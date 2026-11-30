@@ -9,6 +9,7 @@ describe("Button", () => {
       "bg-primary",
       "text-primary-foreground",
       "border-primary",
+      "shadow-[0_1px_2px_rgba(0,0,0,.18)]",
     );
   });
 

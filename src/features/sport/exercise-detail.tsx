@@ -330,7 +330,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                       </b>
                       <span className="text-muted-foreground">{m.unit}</span>
                       {roznica !== null && (
-                        <StatusBadge tone={roznica >= 0 ? "green" : "orange"} className="ml-1 tabular-nums">
+                        <StatusBadge tone={roznica >= 0 ? "green" : "orange"} className="ml-1 tabular-nums before:hidden">
                           {`${zeZnakiem(roznica, m.format)} ${wZakresieTxt}`}
                         </StatusBadge>
                       )}

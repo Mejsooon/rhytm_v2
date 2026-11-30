@@ -126,7 +126,7 @@ export function MExerciseDetail({
                 </span>
                 <span className="text-[13px] text-muted-foreground">{unit}</span>
                 {zmiana && (
-                  <StatusBadge tone={zmiana.dodatnia ? "green" : "orange"} className="ml-auto tabular-nums">
+                  <StatusBadge tone={zmiana.dodatnia ? "green" : "orange"} className="ml-auto tabular-nums before:hidden">
                     {zmiana.tekst}
                   </StatusBadge>
                 )}

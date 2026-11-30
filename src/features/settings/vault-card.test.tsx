@@ -223,7 +223,7 @@ describe("VaultCard", () => {
     zSejfem();
     await zamontuj();
     for (const id of ["karta-sejf", "karta-sejf-haslo", "karta-sejf-strefa"]) {
-      expect(screen.getByTestId(id)).toHaveClass("rounded-xl", "shadow-card");
+      expect(screen.getByTestId(id)).toHaveClass("rounded-lg", "shadow-card");
     }
   });
 

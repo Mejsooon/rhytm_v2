@@ -191,7 +191,7 @@ describe("TemplateEditor — wygląd COSS", () => {
     expect(dodaj).toHaveTextContent("Ćwiczenie");
     const wiersz = screen.getAllByTestId("wiersz-cwiczenia")[0];
     // Numer w szarej odznace, długa nazwa ćwiczenia ucinana
-    expect(within(wiersz).getByText("1")).toHaveClass("bg-muted");
+    expect(within(wiersz).getByText("1")).toHaveClass("bg-subtle");
     expect(within(wiersz).getByText(WYC)).toHaveClass("truncate", "min-w-0");
     // Pola powtórzeń i przerwy 30 px
     expect(screen.getByLabelText(`${WYC}: powtórzenia`)).toHaveClass(

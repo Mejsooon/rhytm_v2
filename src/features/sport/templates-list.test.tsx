@@ -151,7 +151,7 @@ describe("TemplatesList", () => {
     const push_ = karta("Push");
     expect(push_).toHaveClass("rounded-xl", "border-border", "shadow-card");
     expect(within(push_).getByText("ostatnio: czw 12.11")).toHaveClass(
-      "bg-muted",
+      "bg-subtle",
       "tabular-nums",
     );
     expect(

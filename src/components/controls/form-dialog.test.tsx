@@ -39,7 +39,7 @@ describe("FormDialog", () => {
     );
     const stopka = screen.getByRole("button", { name: "Zapisz" })
       .parentElement as HTMLElement;
-    expect(stopka).toHaveClass("border-t", "bg-black/[.025]");
+    expect(stopka).toHaveClass("border-t", "bg-panel");
   });
 
   it("✕ jak .btng.ic.sm z makiet: 28 px bez ramki, ikona X, na telefonie cel 44 px", () => {
@@ -63,13 +63,13 @@ describe("FormDialog", () => {
     expect(zamknij).not.toHaveTextContent("✕");
   });
 
-  it("okno ma promień 16 px", () => {
+  it("okno ma promień 14 px", () => {
     render(
       <FormDialog open onOpenChange={() => {}} title="X">
         <p>Treść</p>
       </FormDialog>,
     );
-    expect(screen.getByRole("dialog", { name: "X" })).toHaveClass("rounded-xl");
+    expect(screen.getByRole("dialog", { name: "X" })).toHaveClass("rounded-[14px]");
   });
 
   it("zamknięte nie renderuje okna", () => {
@@ -194,7 +194,7 @@ describe("FormDialog — arkusz telefonu (CM)", () => {
       web(
         screen.getByRole("button", { name: "Zapisz" }).parentElement as Element,
       ),
-    ).toEqual(["min-[800px]:rounded-b-[15px]"]);
+    ).toEqual(["min-[800px]:rounded-b-[13px]"]);
   });
 });
 

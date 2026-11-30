@@ -16,7 +16,7 @@ describe("AuthShell", () => {
     render(<AuthShell headerNote="krok 1 / 3">treść</AuthShell>);
     const nota = screen.getByText("krok 1 / 3");
     expect(nota).not.toHaveClass("font-mono");
-    expect(nota).toHaveClass("bg-muted", "text-foreground", "h-[22px]", "tabular-nums");
+    expect(nota).toHaveClass("bg-subtle", "text-foreground", "h-[22px]", "tabular-nums");
   });
 
   it("akcja nagłówka jako przycisk outline 32 px", () => {
@@ -33,7 +33,7 @@ describe("AuthShell", () => {
   it("karta: ramka, promień i cień z tokenów", () => {
     render(<AuthShell>treść</AuthShell>);
     const karta = screen.getByText("treść");
-    expect(karta).toHaveClass("rounded-xl", "border-border", "shadow-card");
+    expect(karta).toHaveClass("rounded-lg", "border-border", "shadow-card");
     expect(karta.className).not.toContain("rgba(");
     // Padding jak w makietach: 24 px poziomo, 28 px pionowo
     expect(karta).toHaveClass("px-6", "py-7");

@@ -9,8 +9,8 @@ describe("Progress", () => {
     const bar = screen.getByRole("progressbar", { name: "Zadania" });
     expect(bar).toHaveAttribute("aria-valuenow", "2");
     expect((bar.firstElementChild as HTMLElement).style.width).toBe("50%");
-    // Wypełnienie zielone jak na makietach COSS
-    expect(bar.firstElementChild).toHaveClass("bg-success");
+    // Wypełnienie w kolorze danych (Northwind)
+    expect(bar.firstElementChild).toHaveClass("bg-data");
   });
 
   it("przy max 0 szerokość to 0% bez NaN", () => {
@@ -23,7 +23,7 @@ describe("Progress", () => {
     render(<Progress value={1} max={2} ariaLabel="Km" color="#f59e0b" />);
     const fill = screen.getByRole("progressbar", { name: "Km" })
       .firstElementChild as HTMLElement;
-    expect(fill).not.toHaveClass("bg-success");
+    expect(fill).not.toHaveClass("bg-data");
     expect(fill.style.background).toBe("rgb(245, 158, 11)");
   });
 });
