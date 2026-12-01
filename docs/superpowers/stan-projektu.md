@@ -9,7 +9,7 @@ Aplikacja Mejsona do organizacji życia. Moduły:
 - **Kalendarz:** bloki czasu z zadaniami.
 - **Sport:** biegi, siłownia, szablony treningów.
 - **Nawyki i sen:** heatmapa i dziennik snu.
-- **Strony:** tabele jak w Notion, szablony Books, Projects i Websites.
+- **Moduły z katalogu (Książki, Projekty, Strony WWW):** tabele z szablonów.
 - **Hasła:** sejf zero-knowledge.
 - **Onboarding i ustawienia.**
 
