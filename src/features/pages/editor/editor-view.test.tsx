@@ -58,6 +58,7 @@ function dane(bloki: LoadedBlock[], title = "", icon = ""): LoadedPage {
       title,
       icon,
       favorite: false,
+      hidden: false,
       templateKey: null,
       position: 0,
       rowCount: 0,

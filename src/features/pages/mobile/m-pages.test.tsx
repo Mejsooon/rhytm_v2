@@ -9,7 +9,7 @@ import type { PageSummary } from "../load-pages";
 import { MPages } from "./m-pages";
 
 function strona(id: string, title: string, reszta: Partial<PageSummary> = {}): PageSummary {
-  return { id, title, icon: "▦", favorite: false, templateKey: "books", position: 0, rowCount: 0, ...reszta };
+  return { id, title, icon: "▦", favorite: false, hidden: false, templateKey: "books", position: 0, rowCount: 0, ...reszta };
 }
 
 const STRONY = [

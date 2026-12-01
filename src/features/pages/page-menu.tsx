@@ -2,11 +2,9 @@
 
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { toast } from "sonner";
 import {
   ChevronLeft,
   ChevronRight,
-  Copy,
   Ellipsis,
   Pencil,
   Smile,
@@ -24,14 +22,11 @@ import {
   MENU_SEPARATOR,
 } from "@/components/controls";
 import { cn } from "@/lib/utils";
-import { duplicatePage } from "./actions";
 import { DeletePageDialog } from "./delete-page-dialog";
 import { IconPicker } from "./icon-picker";
 import { PageIcon } from "./page-icon";
-import { BLAD_ZAPISU } from "./messages";
 import type { PageSummary } from "./load-pages";
 import type { PagesStore } from "./use-pages-store";
-import { showLimit } from "@/features/plan/limits";
 
 const POZYCJA = MENU_ITEM;
 // Telefon (CMPageMenu): pozycja to .m-row 44 px bez ikon, z linią pod spodem
@@ -97,29 +92,13 @@ export function PageMenu({
     void store.reorder(ids);
   }
 
-  async function duplikuj() {
-    zmienOtwarcie(false);
-    let wynik: Awaited<ReturnType<typeof duplicatePage>> | null = null;
-    try {
-      wynik = await duplicatePage(page.id);
-    } catch {
-      wynik = null;
-    }
-    if (!wynik || !wynik.ok) {
-      if (!showLimit(wynik)) toast.error(BLAD_ZAPISU);
-      return;
-    }
-    router.push(`/strony/${wynik.id}`);
-  }
-
   // Ikony pozycji: tylko web (lucide, muted-foreground); arkusz telefonu ma same napisy jak CMPageMenu
   const ikony = sheet
-    ? { nazwa: null, ikona: null, dalej: null, duplikuj: null, usun: null, ulubione: null, wstecz: "←" }
+    ? { nazwa: null, ikona: null, dalej: null, usun: null, ulubione: null, wstecz: "←" }
     : {
         nazwa: <Pencil size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
         ikona: <Smile size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
         dalej: <ChevronRight size={14} aria-hidden="true" className="flex-none text-muted-foreground" />,
-        duplikuj: <Copy size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
         ulubione: <Star size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
         usun: <Trash2 size={16} aria-hidden="true" className="flex-none" />,
         wstecz: <ChevronLeft size={16} aria-hidden="true" />,
@@ -219,10 +198,6 @@ export function PageMenu({
           {ikony.ikona}
           <span className="flex-1">Zmień ikonę</span>
           {ikony.dalej}
-        </button>
-        <button type="button" role="menuitem" className={pozycja} onClick={duplikuj}>
-          {ikony.duplikuj}
-          <span className="flex-1">Duplikuj</span>
         </button>
         {/* Tylko arkusz (telefon); makieta nie ma tej pozycji, ale telefon nie ma innego sposobu na zmianę kolejności */}
         {sheet && (

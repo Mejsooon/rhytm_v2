@@ -22,7 +22,6 @@ vi.mock("@/features/pages/actions", () => ({
   setPageIcon: vi.fn(),
   setFavorite,
   movePage,
-  duplicatePage: vi.fn(),
   deletePage: vi.fn(),
   restorePage: vi.fn(),
 }));
@@ -53,6 +52,7 @@ function strona(id: string, title: string, position: number, reszta: Partial<Pag
     title,
     icon: "▦",
     favorite: false,
+    hidden: false,
     templateKey: null,
     position,
     rowCount: 0,
@@ -418,7 +418,6 @@ describe("AppSidebar", () => {
     expect(within(menu).getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
       "Zmień nazwęF2",
       "Zmień ikonę",
-      "Duplikuj",
       "Dodaj do ulubionych",
       "Usuń stronę",
     ]);

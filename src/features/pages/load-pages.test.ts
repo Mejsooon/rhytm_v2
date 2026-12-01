@@ -29,6 +29,7 @@ beforeEach(() => {
           title: "Books",
           icon: "▦",
           favorite: true,
+          hidden: false,
           template_key: "books",
           position: 0,
           page_blocks: [{ page_rows: [{ count: 3 }] }, { page_rows: [{ count: 2 }] }],
@@ -38,6 +39,7 @@ beforeEach(() => {
           title: "",
           icon: "▦",
           favorite: false,
+          hidden: true,
           template_key: null,
           position: 1,
           page_blocks: [{ page_rows: [{ count: 0 }] }],
@@ -138,18 +140,22 @@ describe("loadPages", () => {
     rpc.mockResolvedValue({ data: [], error: null });
     const strony = await loadPages();
     expect(strony).toEqual([
-      { id: STRONA, title: "Books", icon: "▦", favorite: true, templateKey: "books", position: 0, rowCount: 5 },
+      { id: STRONA, title: "Books", icon: "▦", favorite: true, hidden: false, templateKey: "books", position: 0, rowCount: 5 },
       {
         id: "a1000000-0000-4000-8000-000000000002",
         title: "",
         icon: "▦",
         favorite: false,
+        hidden: true,
         templateKey: null,
         position: 1,
         rowCount: 0,
       },
     ]);
     expect(tables.pages.is).toHaveBeenCalledWith("deleted_at", null);
+    // Ukryte moduły też wracają — filtruje je dopiero widok
+    expect(tables.pages.select).toHaveBeenCalledWith(expect.stringContaining("hidden"));
+    expect(tables.pages.eq).not.toHaveBeenCalledWith("hidden", expect.anything());
   });
 
   it("bez sesji zwraca pustą listę bez zapytań", async () => {

@@ -7,7 +7,15 @@ import type { Json } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
 import { isSecretValue } from "@/features/vault/crypto";
 import { normalizeValue } from "./fields";
-import { BLAD_ZAPISU, IMPORT_HASLA, SEJF_ZABLOKOWANY, SEJF_ZMIENIL_SIE, SEKRET_ZA_DLUGI } from "./messages";
+import { CATALOG } from "./catalog";
+import {
+  BLAD_ZAPISU,
+  IMPORT_HASLA,
+  MODUL_JUZ_JEST,
+  SEJF_ZABLOKOWANY,
+  SEJF_ZMIENIL_SIE,
+  SEKRET_ZA_DLUGI,
+} from "./messages";
 import type { CellValue, FieldConfig, FieldOption, FieldType, PageField } from "./fields";
 import type { BlockType, LoadedBlock } from "./load-page";
 import {
@@ -99,6 +107,63 @@ export async function createPageFromTemplate(
   if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   revalidatePath("/", "layout");
   return { ok: true, id: data };
+}
+
+// Dodanie modułu z katalogu: ukryty wraca na swoje miejsce, brakujący powstaje z szablonu na końcu listy
+export async function addModule(
+  key: (typeof CATALOG)[number]["key"],
+): Promise<{ ok: true; id: string } | Blad> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  if (!CATALOG.some((m) => m.key === key)) return { ok: false, message: BLAD_ZAPISU };
+
+  const { data: jest, error: bladOdczytu } = await supabase
+    .from("pages")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("template_key", key)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
+
+  if (jest) {
+    const { error } = await supabase.from("pages").update({ hidden: false }).eq("id", jest.id).eq("user_id", user.id);
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+    revalidatePath("/", "layout");
+    return { ok: true, id: jest.id };
+  }
+
+  const { data, error } = await supabase.rpc("create_page", {
+    p_title: TEMPLATES[key].name,
+    p_icon: TEMPLATES[key].icon,
+    p_template_key: key,
+    p_blocks: buildTemplateBlocks(key, () => crypto.randomUUID()) as unknown as Json,
+  });
+  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  revalidatePath("/", "layout");
+  return { ok: true, id: data };
+}
+
+// Ukrycie modułu (przełącznik na telefonie): dane zostają, bez limitu czasu
+export async function setModuleHidden(id: string, hidden: boolean): Promise<{ ok: true } | Blad> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  if (!idSchema.safeParse(id).success || !z.boolean().safeParse(hidden).success) {
+    return { ok: false, message: BLAD_ZAPISU };
+  }
+
+  const { error } = await supabase.from("pages").update({ hidden }).eq("id", id).eq("user_id", user.id);
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 export async function renamePage(id: string, title: string): Promise<{ ok: true } | Blad> {
@@ -209,22 +274,6 @@ export async function movePage(
   return { ok: true };
 }
 
-export async function duplicatePage(id: string): Promise<{ ok: true; id: string } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const idOk = idSchema.safeParse(id);
-  if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
-
-  const { data, error } = await supabase.rpc("duplicate_page", { p_page_id: id });
-  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
-  revalidatePath("/", "layout");
-  return { ok: true, id: data };
-}
-
 // Usunięcie to deleted_at = now(); „Cofnij” woła restorePage
 export async function deletePage(id: string): Promise<{ ok: true } | Blad> {
   const supabase = await createClient();
@@ -298,6 +347,8 @@ export async function restorePage(id: string, naKoniec = false): Promise<{ ok: t
     .update(position === undefined ? { deleted_at: null } : { deleted_at: null, position })
     .eq("id", id)
     .eq("user_id", user.id);
+  // 23505: indeks pages_one_module_per_kind — żywy moduł tego rodzaju już jest
+  if (error?.code === "23505") return { ok: false, message: MODUL_JUZ_JEST };
   if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   revalidatePath("/", "layout");
   return { ok: true };

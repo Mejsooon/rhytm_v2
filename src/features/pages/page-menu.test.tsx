@@ -12,7 +12,6 @@ const {
   restorePage,
   setPageIcon,
   setFavorite,
-  duplicatePage,
   countPageRows,
   renamePage,
 } = vi.hoisted(() => ({
@@ -25,7 +24,6 @@ const {
     restorePage: vi.fn(),
     setPageIcon: vi.fn(),
     setFavorite: vi.fn(),
-    duplicatePage: vi.fn(),
     renamePage: vi.fn(),
   }));
 vi.mock("next/navigation", () => ({
@@ -39,7 +37,6 @@ vi.mock("./actions", () => ({
   restorePage,
   setPageIcon,
   setFavorite,
-  duplicatePage,
   countPageRows,
   renamePage,
 }));
@@ -49,7 +46,7 @@ import { PageMenu } from "./page-menu";
 import { usePagesStore } from "./use-pages-store";
 
 function strona(id: string, title: string, reszta: Partial<PageSummary> = {}): PageSummary {
-  return { id, title, icon: "▤", favorite: false, templateKey: "books", position: 0, rowCount: 11, ...reszta };
+  return { id, title, icon: "▤", favorite: false, hidden: false, templateKey: "books", position: 0, rowCount: 11, ...reszta };
 }
 
 const POCZATKOWE = [strona("a", "Alfa"), strona("b", "Books"), strona("c", "Gamma")];
@@ -85,17 +82,17 @@ describe("PageMenu", () => {
     restorePage.mockResolvedValue({ ok: true });
     setPageIcon.mockResolvedValue({ ok: true });
     setFavorite.mockResolvedValue({ ok: true });
-    duplicatePage.mockResolvedValue({ ok: true, id: "kopia" });
     renamePage.mockResolvedValue({ ok: true });
   });
 
   it("pokazuje pozycje z makiety i „Dodaj do ulubionych” (nazwa bez „★”)", async () => {
     await otworz();
     const menu = screen.getByRole("menu", { name: "Strona Books" });
-    for (const nazwa of ["Zmień nazwę", "Zmień ikonę", "Duplikuj", "Dodaj do ulubionych", "Usuń stronę"]) {
+    for (const nazwa of ["Zmień nazwę", "Zmień ikonę", "Dodaj do ulubionych", "Usuń stronę"]) {
       expect(within(menu).getByRole("menuitem", { name: new RegExp(nazwa) })).toBeInTheDocument();
     }
     expect(within(menu).getByText("F2")).toBeInTheDocument();
+    expect(within(menu).queryByRole("menuitem", { name: /Duplikuj/ })).toBeNull();
     // Na webie kolejność zmienia się przeciąganiem w sidebarze
     expect(within(menu).queryByText("Przenieś wyżej / niżej")).toBeNull();
     expect(screen.queryByRole("button", { name: "Przenieś wyżej" })).toBeNull();
@@ -188,13 +185,6 @@ describe("PageMenu", () => {
     const user = await otworz();
     await user.click(screen.getByRole("menuitem", { name: "Dodaj do ulubionych" }));
     expect(setFavorite).toHaveBeenCalledWith("b", true);
-  });
-
-  it("Duplikuj tworzy kopię i przechodzi do niej", async () => {
-    const user = await otworz();
-    await user.click(screen.getByRole("menuitem", { name: /Duplikuj/ }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/strony/kopia"));
-    expect(duplicatePage).toHaveBeenCalledWith("b");
   });
 
   it("„Usuń stronę” pyta o potwierdzenie; po „Usuń” woła deletePage, toast z „Cofnij”, wraca na /strony", async () => {
@@ -293,6 +283,17 @@ describe("PageMenu", () => {
     restorePage.mockRejectedValue(new Error("sieć"));
     await opcje.action.onClick();
     expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie.");
+  });
+
+  it("„Cofnij”, gdy moduł tego rodzaju już jest: toast mówi dlaczego", async () => {
+    const komunikat = "Masz już ten moduł. Usuń obecny, żeby przywrócić ten z kosza.";
+    restorePage.mockResolvedValue({ ok: false, message: komunikat });
+    const user = await otworz();
+    await user.click(screen.getByRole("menuitem", { name: /Usuń stronę/ }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Usuń" }));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    await (toast.mock.calls[0][1] as { action: { onClick: () => Promise<void> } }).action.onClick();
+    expect(toast.error).toHaveBeenCalledWith(komunikat);
   });
 
   it("odmiana w potwierdzeniu: 1 wiersz, 2 wiersze trafią, 12 wierszy", async () => {

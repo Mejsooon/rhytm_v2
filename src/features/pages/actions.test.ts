@@ -23,6 +23,9 @@ import {
   addRow,
   createBlankPage,
   createPageFromTemplate,
+  addModule,
+  restorePage,
+  setModuleHidden,
   deleteField,
   deletePage,
   deleteRow,
@@ -94,6 +97,8 @@ afterEach(() => {
 describe("bez sesji", () => {
   it.each([
     ["createBlankPage", () => createBlankPage()],
+    ["addModule", () => addModule("books")],
+    ["setModuleHidden", () => setModuleHidden(STRONA, true)],
     ["createPageFromTemplate", () => createPageFromTemplate("books", "")],
     ["deleteRow", () => deleteRow(WIERSZ)],
     ["updateRow", () => updateRow(WIERSZ, {})],
@@ -170,6 +175,70 @@ describe("strony", () => {
     expect(await deletePage(STRONA)).toEqual({ ok: true });
     expect(tables.pages.update).toHaveBeenCalledWith({ deleted_at: "2026-11-19T10:00:00.000Z" });
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+});
+
+describe("moduły z katalogu", () => {
+  it("addModule: ukryty moduł tylko odkrywa (update hidden=false), bez create_page", async () => {
+    tables.pages = fakeTable({ single: { id: STRONA } });
+    expect(await addModule("books")).toEqual({ ok: true, id: STRONA });
+    expect(tables.pages.eq).toHaveBeenCalledWith("template_key", "books");
+    expect(tables.pages.is).toHaveBeenCalledWith("deleted_at", null);
+    expect(tables.pages.update).toHaveBeenCalledWith({ hidden: false });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("addModule: bez modułu woła create_page z nazwą, ikoną i blokami szablonu", async () => {
+    tables.pages = fakeTable({ single: null });
+    expect(await addModule("projects")).toEqual({ ok: true, id: STRONA });
+    expect(rpc).toHaveBeenCalledWith("create_page", {
+      p_title: "Projekty",
+      p_icon: "lucide:rocket",
+      p_template_key: "projects",
+      p_blocks: [expect.objectContaining({ type: "table" })],
+    });
+    expect(tables.pages.update).not.toHaveBeenCalled();
+  });
+
+  it("addModule: limit planu Free wraca jako limit pages", async () => {
+    tables.pages = fakeTable({ single: null });
+    rpc.mockResolvedValue({ data: null, error: { message: "limit_free:pages" } });
+    expect(await addModule("books")).toMatchObject({ ok: false, limit: "pages" });
+  });
+
+  it("addModule: klucz spoza katalogu → ok: false bez zapytań", async () => {
+    expect((await addModule("subscriptions" as never)).ok).toBe(false);
+    expect(from).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("addModule: błąd odczytu nie tworzy modułu", async () => {
+    tables.pages = fakeTable({ error: { message: "x" } });
+    expect((await addModule("books")).ok).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("setModuleHidden zapisuje hidden tylko na własnej stronie", async () => {
+    expect(await setModuleHidden(STRONA, true)).toEqual({ ok: true });
+    expect(tables.pages.update).toHaveBeenCalledWith({ hidden: true });
+    expect(tables.pages.eq).toHaveBeenCalledWith("id", STRONA);
+    expect(tables.pages.eq).toHaveBeenCalledWith("user_id", "u1");
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("setModuleHidden odrzuca złe dane bez zapytania", async () => {
+    expect((await setModuleHidden("x", true)).ok).toBe(false);
+    expect((await setModuleHidden(STRONA, "tak" as never)).ok).toBe(false);
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("restorePage: moduł tego rodzaju już jest (23505) → czytelny komunikat", async () => {
+    tables.pages = fakeTable({ error: { code: "23505", message: "duplicate key" } });
+    expect(await restorePage(STRONA)).toEqual({
+      ok: false,
+      message: "Masz już ten moduł. Usuń obecny, żeby przywrócić ten z kosza.",
+    });
   });
 });
 

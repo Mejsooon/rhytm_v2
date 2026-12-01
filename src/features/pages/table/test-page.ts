@@ -52,6 +52,7 @@ export function stronaTestowa(
       title,
       icon: "▦",
       favorite: false,
+      hidden: false,
       templateKey: key,
       position: 0,
       rowCount: rows.length,
