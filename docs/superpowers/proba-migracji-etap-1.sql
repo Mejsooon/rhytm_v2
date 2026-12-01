@@ -16,8 +16,8 @@
 --   (select count(*) from public.page_rows as r join public.page_blocks as b on b.id = r.block_id join public.pages as p on p.id = b.page_id where p.template_key = 'passwords') as wiersze_hasel,
 --   (select count(*) from public.page_rows as r join public.page_blocks as b on b.id = r.block_id join public.pages as p on p.id = b.page_id where p.template_key = 'subscriptions') as wiersze_subskrypcji;
 --
--- KROK 2: uruchom cały ten plik. Wynik kontroli to jeden wiersz z tymi samymi kolumnami, policzony po migracji
--- i przed `rollback`. Oczekiwane: strony_puste i bloki_nie_tabela = 0; żywe moduły, strony systemowe,
+-- KROK 2: uruchom cały ten plik. Wynik kontroli (te same liczby, po migracji) pojawi się w komunikacie błędu
+-- „PRÓBA OK (wycofane): …” — to zamierzone: błąd wycofuje transakcję. Oczekiwane: strony_puste i bloki_nie_tabela = 0; żywe moduły, strony systemowe,
 -- wiersze Haseł i Subskrypcji — tak samo jak w kroku 1 (moduły bez szablonu znikają, więc nie są tu liczone).
 -- Gdy migracja przerwie się wyjątkiem (np. dwa żywe moduły tego samego rodzaju), transakcja i tak się wycofa.
 
@@ -155,17 +155,27 @@ $$;
 drop function public.duplicate_page(uuid);
 -- ===== Koniec treści migracji =====
 
--- Kontrola po migracji (te same kolumny co w kroku 1)
-select
-  (select count(*) from public.pages as p where p.template_key is null or p.template_key = 'empty') as strony_puste_oczekiwane_0,
-  (select count(*) from public.page_blocks as b where b.type <> 'table') as bloki_nie_tabela_oczekiwane_0,
-  (select count(*) from public.pages as p where p.deleted_at is null and p.template_key = 'books') as zywe_books,
-  (select count(*) from public.pages as p where p.deleted_at is null and p.template_key = 'projects') as zywe_projects,
-  (select count(*) from public.pages as p where p.deleted_at is null and p.template_key = 'websites') as zywe_websites,
-  (select count(*) from public.pages as p where p.deleted_at is null and p.template_key = 'subscriptions') as zywe_subscriptions,
-  (select count(*) from public.pages as p where p.deleted_at is null and p.template_key = 'passwords') as zywe_passwords,
-  (select count(*) from public.pages as p where p.is_system) as strony_systemowe,
-  (select count(*) from public.page_rows as r join public.page_blocks as b on b.id = r.block_id join public.pages as p on p.id = b.page_id where p.template_key = 'passwords') as wiersze_hasel,
-  (select count(*) from public.page_rows as r join public.page_blocks as b on b.id = r.block_id join public.pages as p on p.id = b.page_id where p.template_key = 'subscriptions') as wiersze_subskrypcji;
+-- Kontrola po migracji (te same liczby co w kroku 1). Edytor Supabase pokazuje tylko wynik OSTATNIEGO polecenia,
+-- więc liczby wychodzą w komunikacie błędu „PRÓBA OK”; błąd wycofuje całą transakcję (nic nie zostaje zapisane).
+do $$
+declare
+  v_wynik text;
+begin
+  select format(
+    'PRÓBA OK (wycofane): strony_puste=%s (ma być 0), bloki_nie_tabela=%s (ma być 0), zywe_books=%s, zywe_projects=%s, zywe_websites=%s, zywe_subscriptions=%s, zywe_passwords=%s, strony_systemowe=%s, wiersze_hasel=%s, wiersze_subskrypcji=%s',
+    (select count(*) from public.pages as p where p.template_key is null or p.template_key = 'empty'),
+    (select count(*) from public.page_blocks as b where b.type <> 'table'),
+    (select count(*) from public.pages as p where p.deleted_at is null and p.template_key = 'books'),
+    (select count(*) from public.pages as p where p.deleted_at is null and p.template_key = 'projects'),
+    (select count(*) from public.pages as p where p.deleted_at is null and p.template_key = 'websites'),
+    (select count(*) from public.pages as p where p.deleted_at is null and p.template_key = 'subscriptions'),
+    (select count(*) from public.pages as p where p.deleted_at is null and p.template_key = 'passwords'),
+    (select count(*) from public.pages as p where p.is_system),
+    (select count(*) from public.page_rows as r join public.page_blocks as b on b.id = r.block_id join public.pages as p on p.id = b.page_id where p.template_key = 'passwords'),
+    (select count(*) from public.page_rows as r join public.page_blocks as b on b.id = r.block_id join public.pages as p on p.id = b.page_id where p.template_key = 'subscriptions')
+  ) into v_wynik;
+  raise exception '%', v_wynik;
+end;
+$$;
 
 rollback;
