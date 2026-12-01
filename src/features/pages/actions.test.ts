@@ -19,10 +19,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/cache", () => ({ revalidatePath }));
 
 import {
-  addBlock,
   addRow,
-  createBlankPage,
-  createPageFromTemplate,
+  addModule,
+  restorePage,
+  setModuleHidden,
   deleteField,
   deletePage,
   deleteRow,
@@ -44,7 +44,6 @@ import {
   setPageIcon,
   updateBlockContent,
 } from "./actions";
-import { buildTemplateBlocks } from "./templates";
 
 const STRONA = "a1000000-0000-4000-8000-000000000001";
 const BLOK = "a2000000-0000-4000-8000-000000000001";
@@ -93,8 +92,8 @@ afterEach(() => {
 
 describe("bez sesji", () => {
   it.each([
-    ["createBlankPage", () => createBlankPage()],
-    ["createPageFromTemplate", () => createPageFromTemplate("books", "")],
+    ["addModule", () => addModule("books")],
+    ["setModuleHidden", () => setModuleHidden(STRONA, true)],
     ["deleteRow", () => deleteRow(WIERSZ)],
     ["updateRow", () => updateRow(WIERSZ, {})],
     ["deleteRows", () => deleteRows([WIERSZ])],
@@ -110,66 +109,82 @@ describe("bez sesji", () => {
 });
 
 describe("strony", () => {
-  it("createBlankPage woła create_page bez szablonu i bez bloków", async () => {
-    const w = await createBlankPage();
-    expect(w).toEqual({ ok: true, id: STRONA });
-    expect(rpc).toHaveBeenCalledWith("create_page", {
-      p_title: "",
-      p_icon: "",
-      p_template_key: null,
-      p_blocks: [],
-    });
-    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
-  });
-
-  it("createPageFromTemplate('books', '') bierze nazwę szablonu i bloki z buildTemplateBlocks", async () => {
-    let n = 0;
-    vi.spyOn(crypto, "randomUUID").mockImplementation(
-      () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}` as `${string}-${string}-${string}-${string}-${string}`,
-    );
-    const w = await createPageFromTemplate("books", "  ");
-    expect(w).toEqual({ ok: true, id: STRONA });
-    let m = 0;
-    const oczekiwane = buildTemplateBlocks(
-      "books",
-      () => `00000000-0000-4000-8000-${String(++m).padStart(12, "0")}`,
-    );
-    expect(rpc).toHaveBeenCalledWith("create_page", {
-      p_title: "Książki",
-      p_icon: "lucide:book-open",
-      p_template_key: "books",
-      p_blocks: oczekiwane,
-    });
-  });
-
-  it("createPageFromTemplate('empty', '') tworzy stronę „Bez tytułu” bez ikony i bez bloków (S2EmptyPage)", async () => {
-    await createPageFromTemplate("empty", "");
-    expect(rpc).toHaveBeenCalledWith("create_page", {
-      p_title: "",
-      p_icon: "",
-      p_template_key: "empty",
-      p_blocks: [],
-    });
-  });
-
-  it("createPageFromTemplate zostawia własny tytuł", async () => {
-    await createPageFromTemplate("projects", "Moje projekty");
-    expect(rpc.mock.calls[0][1]).toMatchObject({ p_title: "Moje projekty", p_template_key: "projects" });
-  });
-
   it("zod odrzuca tytuł strony dłuższy niż 200 znaków", async () => {
     const w = await renamePage(STRONA, "x".repeat(201));
     expect(w.ok).toBe(false);
     expect(tables.pages.update).not.toHaveBeenCalled();
-    const s = await createPageFromTemplate("books", "x".repeat(201));
-    expect(s.ok).toBe(false);
-    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("deletePage ustawia deleted_at i odświeża sidebar", async () => {
     expect(await deletePage(STRONA)).toEqual({ ok: true });
     expect(tables.pages.update).toHaveBeenCalledWith({ deleted_at: "2026-11-19T10:00:00.000Z" });
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+});
+
+describe("moduły z katalogu", () => {
+  it("addModule: ukryty moduł tylko odkrywa (update hidden=false), bez create_page", async () => {
+    tables.pages = fakeTable({ single: { id: STRONA } });
+    expect(await addModule("books")).toEqual({ ok: true, id: STRONA });
+    expect(tables.pages.eq).toHaveBeenCalledWith("template_key", "books");
+    expect(tables.pages.is).toHaveBeenCalledWith("deleted_at", null);
+    expect(tables.pages.update).toHaveBeenCalledWith({ hidden: false });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("addModule: bez modułu woła create_page z nazwą, ikoną i blokami szablonu", async () => {
+    tables.pages = fakeTable({ single: null });
+    expect(await addModule("projects")).toEqual({ ok: true, id: STRONA });
+    expect(rpc).toHaveBeenCalledWith("create_page", {
+      p_title: "Projekty",
+      p_icon: "lucide:rocket",
+      p_template_key: "projects",
+      p_blocks: [expect.objectContaining({ type: "table" })],
+    });
+    expect(tables.pages.update).not.toHaveBeenCalled();
+  });
+
+  it("addModule: limit planu Free wraca jako limit pages", async () => {
+    tables.pages = fakeTable({ single: null });
+    rpc.mockResolvedValue({ data: null, error: { message: "limit_free:pages" } });
+    expect(await addModule("books")).toMatchObject({ ok: false, limit: "pages" });
+  });
+
+  it("addModule: klucz spoza katalogu → ok: false bez zapytań", async () => {
+    expect((await addModule("subscriptions" as never)).ok).toBe(false);
+    expect(from).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("addModule: błąd odczytu nie tworzy modułu", async () => {
+    tables.pages = fakeTable({ error: { message: "x" } });
+    expect((await addModule("books")).ok).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("setModuleHidden zapisuje hidden tylko na własnej stronie", async () => {
+    expect(await setModuleHidden(STRONA, true)).toEqual({ ok: true });
+    expect(tables.pages.update).toHaveBeenCalledWith({ hidden: true });
+    expect(tables.pages.eq).toHaveBeenCalledWith("id", STRONA);
+    expect(tables.pages.eq).toHaveBeenCalledWith("user_id", "u1");
+    // Hasła i Subskrypcje (strony systemowe) są stałe: zapytanie ich nie dotyka
+    expect(tables.pages.eq).toHaveBeenCalledWith("is_system", false);
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("setModuleHidden odrzuca złe dane bez zapytania", async () => {
+    expect((await setModuleHidden("x", true)).ok).toBe(false);
+    expect((await setModuleHidden(STRONA, "tak" as never)).ok).toBe(false);
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("restorePage: moduł tego rodzaju już jest (23505) → czytelny komunikat", async () => {
+    tables.pages = fakeTable({ error: { code: "23505", message: "duplicate key" } });
+    expect(await restorePage(STRONA)).toEqual({
+      ok: false,
+      message: "Masz już ten moduł (może być ukryty na ekranie Moduły). Usuń obecny, żeby przywrócić ten z kosza.",
+    });
   });
 });
 
@@ -353,23 +368,6 @@ describe("bloki i ustawienia", () => {
   it("setFavorite odrzuca nie-boolean", async () => {
     expect((await setFavorite(STRONA, "tak" as unknown as boolean)).ok).toBe(false);
     expect(tables.pages.update).not.toHaveBeenCalled();
-  });
-
-  it("addBlock('table') wstawia blok, pola i dwa wiersze", async () => {
-    tables.page_blocks = fakeTable({ single: null });
-    tables.page_rows = fakeTable({
-      data: [
-        { id: WIERSZ, values: {}, position: 0, deleted_at: null },
-        { id: STRONA, values: {}, position: 1, deleted_at: null },
-      ],
-    });
-    const w = await addBlock(STRONA, "table");
-    expect(w.ok).toBe(true);
-    if (!w.ok) return;
-    expect(w.block.type).toBe("table");
-    expect(w.block.fields.map((f) => f.name)).toEqual(["Nazwa", "Status", "Data"]);
-    expect(w.block.rows).toHaveLength(2);
-    expect(tables.page_fields.insert).toHaveBeenCalledTimes(1);
   });
 
   it("saveTableSettings scala patch z istniejącymi ustawieniami", async () => {

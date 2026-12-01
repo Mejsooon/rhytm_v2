@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-11-29 (makiety po zmianach z Cowork).
+Ostatnia aktualizacja: 2026-12-01 (Northwind etap 1, zadania 1–7).
 
 ## Czym jest rhytm
 
@@ -9,7 +9,7 @@ Aplikacja Mejsona do organizacji życia. Moduły:
 - **Kalendarz:** bloki czasu z zadaniami.
 - **Sport:** biegi, siłownia, szablony treningów.
 - **Nawyki i sen:** heatmapa i dziennik snu.
-- **Strony:** tabele jak w Notion, szablony Books, Projects i Websites.
+- **Moduły z katalogu (Książki, Projekty, Strony WWW):** tabele z szablonów.
 - **Hasła:** sejf zero-knowledge.
 - **Onboarding i ustawienia.**
 
@@ -38,7 +38,7 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 - Makiety `NW*`/`MN*` pobrane; projekt `specs/2026-11-30-northwind-design.md`. Spec zaakceptowany; plan etapu 0: `plans/2026-11-30-northwind-etap-0-fundament.md`.
 - Zastępuje listę „Następne (od 2026-11-29)” niżej.
 
-- Etap 0 (Fundament) scalony 30.11 (PR 31, z makietami i projektem z PR 30); bez migracji; czeka na sprawdzenie. Dalej: etap 1 (powłoka i katalog modułów), na sygnał Mejsona.
+- Etap 0 (Fundament) scalony 30.11 (PR 31, z makietami i projektem z PR 30); bez migracji; czeka na sprawdzenie. Etap 1 (powłoka i katalog modułów) scalony 1.12 (PR 32), migracja `20261211100000_katalog_modulow.sql` wykonana na produkcji; czeka na sprawdzenie. Dalej: etap 2 (Dziś), na sygnał Mejsona. Plan: `plans/2026-12-01-northwind-etap-1-powloka.md`. Zadania 1–7 zrobione (migracja `20261211100000_katalog_modulow.sql` usuwa strony bez szablonu i bloki nie-tabelowe; e2e przepisane na katalog modułów, nieuruchomione lokalnie). Dalej: PR, policzenie danych do usunięcia na produkcji, `db push` przez Mejsona, potem scalenie po „scal do main”.
 
 ## W toku
 

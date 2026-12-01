@@ -101,7 +101,7 @@ describe("MPasswords", () => {
     const user = userEvent.setup();
     stan();
     const { props } = widok();
-    expect(screen.getByRole("link", { name: "Strony" })).toHaveAttribute("href", "/strony");
+    expect(screen.getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
     expect(screen.getByRole("heading", { level: 1, name: "Hasła" })).toBeInTheDocument();
     expect(screen.getByText("odblokowany · auto-blokada za 4:52")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Zablokuj sejf" }));

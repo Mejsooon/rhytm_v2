@@ -6,9 +6,13 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Import CSV wysyła do 5 000 wierszy jedną akcją serwera (plik do 1 MB, po rozbiciu na wartości więcej)
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
-  // Zakładka „Kategorie kalendarza” to teraz „Kalendarz”
+  // Zakładka „Kategorie kalendarza” to teraz „Kalendarz”; lista stron i kreator „Nowa strona” to teraz „Więcej”
   async redirects() {
-    return [{ source: "/ustawienia/kategorie", destination: "/ustawienia/kalendarz", permanent: true }];
+    return [
+      { source: "/ustawienia/kategorie", destination: "/ustawienia/kalendarz", permanent: true },
+      { source: "/strony", destination: "/wiecej", permanent: true },
+      { source: "/strony/nowa", destination: "/wiecej", permanent: true },
+    ];
   },
   // Service worker powiadomień push: zawsze świeży (bez cache), żeby poprawki docierały od razu
   async headers() {

@@ -9,6 +9,8 @@ const {
   createHabit,
   updateHabit,
   saveSleepLog,
+  setHabitPinned,
+  toastSuccess,
 } = vi.hoisted(() => ({
   replace: vi.fn(),
   toastError: vi.fn(),
@@ -16,14 +18,17 @@ const {
   createHabit: vi.fn(),
   updateHabit: vi.fn(),
   saveSleepLog: vi.fn(),
+  setHabitPinned: vi.fn(),
+  toastSuccess: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
-vi.mock("sonner", () => ({ toast: { error: toastError } }));
+vi.mock("sonner", () => ({ toast: { error: toastError, success: toastSuccess } }));
 vi.mock("./actions", () => ({
   setHabitCheck,
   createHabit,
   updateHabit,
   saveSleepLog,
+  setHabitPinned,
 }));
 // Drzewo telefonu (w DOM obok webu) ma własne testy; tu sprawdzamy web
 vi.mock("./mobile/m-habits", () => ({ MHabits: () => null }));
@@ -244,5 +249,32 @@ describe("usuwanie nawyku z listy", () => {
     expect(okno).toHaveTextContent("Zniknie też historia: 1 odhaczeń i notatki.");
     expect(within(okno).getByRole("button", { name: "Archiwizuj" })).toBeInTheDocument();
     expect(within(okno).getByRole("button", { name: "Usuń na zawsze" })).toBeInTheDocument();
+  });
+});
+
+describe("przypinanie nawyku w pasku bocznym", () => {
+  it("menu nawyku ma „Przypnij w pasku bocznym” po „Edytuj”; klik przypina i pokazuje komunikat", async () => {
+    setHabitPinned.mockResolvedValue({ ok: true });
+    const user = userEvent.setup();
+    render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
+    await user.click(screen.getByRole("button", { name: "Więcej: Woda 2 l" }));
+    const edytuj = screen.getByRole("button", { name: "Edytuj" });
+    const przypnij = screen.getByRole("button", { name: "Przypnij w pasku bocznym" });
+    expect(edytuj.compareDocumentPosition(przypnij) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(przypnij);
+    expect(setHabitPinned).toHaveBeenCalledWith("h1", true);
+    expect(toastSuccess).toHaveBeenCalledWith("Przypięto „Woda 2 l”");
+  });
+
+  it("przypięty nawyk ma „Odepnij z paska bocznego”", async () => {
+    setHabitPinned.mockResolvedValue({ ok: true });
+    const user = userEvent.setup();
+    const d = dane();
+    d.habits[0] = { ...d.habits[0], pinned: true };
+    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
+    await user.click(screen.getByRole("button", { name: "Więcej: Woda 2 l" }));
+    await user.click(screen.getByRole("button", { name: "Odepnij z paska bocznego" }));
+    expect(setHabitPinned).toHaveBeenCalledWith("h1", false);
+    expect(toastSuccess).toHaveBeenCalledWith("Odpięto „Woda 2 l”");
   });
 });

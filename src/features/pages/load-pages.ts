@@ -17,6 +17,8 @@ export type PageSummary = {
   title: string;
   icon: string;
   favorite: boolean;
+  // Moduł ukryty przełącznikiem — loadPages też go zwraca
+  hidden: boolean;
   templateKey: TemplateKey | null;
   position: number;
   // Niewykasowane wiersze w niewykasowanych tabelach strony (0 bez tabel)
@@ -50,7 +52,8 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
             p_template_key: klucz,
             p_blocks: buildTemplateBlocks(klucz, () => crypto.randomUUID()) as unknown as Json,
           });
-    if (bladTworzenia) {
+    // 23505: moduł tego rodzaju już jest (jeden żywy na konto), więc cel onboardingu osiągnięty
+    if (bladTworzenia && bladTworzenia.code !== "23505") {
       // Nazwa jest już zdjęta z pending_pages, więc wracamy ją tam, żeby następny render spróbował ponownie
       console.error("Nie udało się utworzyć strony z onboardingu", nazwa, bladTworzenia);
       const { data: profil, error: bladProfilu } = await supabase
@@ -73,7 +76,7 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
   // Jedno zapytanie: strony z licznikiem wierszy (filtry na osadzonych zasobach tną usunięte bloki i wiersze)
   const { data, error } = await supabase
     .from("pages")
-    .select("id, title, icon, favorite, template_key, position, page_blocks(page_rows(count))")
+    .select("id, title, icon, favorite, hidden, template_key, position, page_blocks(page_rows(count))")
     .eq("user_id", user.id)
     .is("deleted_at", null)
     // Strona systemowa (moduł Hasła) nie należy do listy stron
@@ -88,6 +91,7 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
     title: s.title,
     icon: s.icon,
     favorite: s.favorite,
+    hidden: s.hidden,
     templateKey: (TEMPLATE_KEYS as readonly string[]).includes(s.template_key ?? "")
       ? (s.template_key as TemplateKey)
       : null,

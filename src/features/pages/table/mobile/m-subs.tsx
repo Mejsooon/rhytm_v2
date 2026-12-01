@@ -23,7 +23,7 @@ import { SubscriptionCards } from "../subscription-cards";
 
 type Filtr = "all" | "month" | "year";
 
-// Strona Subscriptions na telefonie (CMSubs.dc.html): nagłówek ze „Strony” i „Nowy wiersz”, tytuł 24 px,
+// Strona Subscriptions na telefonie (CMSubs.dc.html): nagłówek ze „Wstecz” (do /wiecej) i „Nowy wiersz”, tytuł 24 px,
 // 4 stałe karty w siatce 2×2, segment „Filtr” i lista posortowana po następnym odnowieniu.
 // Dane to te same wiersze i pola co tabela webu (PageTable → renderPhone). Karty liczy `subscriptionCards`, a następne odnowienie, cykl i aktywność wiersza te same funkcje modelu
 // co tabela i kalendarz (`nextRenewal`, `rowCycle`, `rowActive`, `relativeDue`). Filtr to tymczasowy stan klienta.
@@ -96,7 +96,7 @@ export function MSubs({
     <div className="-mx-4 -mt-2 flex flex-col">
       <header className="m-head border-b-0 px-2">
         <Button variant="ghost" icon asChild>
-          <Link href="/strony" aria-label="Strony">
+          <Link href="/wiecej" aria-label="Wstecz">
             <ChevronLeft size={20} aria-hidden="true" />
           </Link>
         </Button>

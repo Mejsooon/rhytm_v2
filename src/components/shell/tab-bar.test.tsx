@@ -11,77 +11,48 @@ describe("TabBar", () => {
     sciezka = "/dzis";
   });
 
-  it("ma 5 pozycji w kolejności Dziś, Kalendarz, Sport, Nawyki, Strony", () => {
+  it("ma 5 pozycji w kolejności Dziś, Kalendarz, Sport, Nawyki, Więcej (MNTabBar)", () => {
     render(<TabBar />);
     const linki = screen.getAllByRole("link");
-    expect(linki.map((l) => l.textContent)).toEqual([
-      "Dziś",
-      "Kalendarz",
-      "Sport",
-      "Nawyki",
-      "Strony",
-    ]);
-    expect(screen.getByRole("link", { name: "Strony" })).toHaveAttribute(
-      "href",
-      "/strony",
-    );
+    expect(linki.map((l) => l.textContent)).toEqual(["Dziś", "Kalendarz", "Sport", "Nawyki", "Więcej"]);
+    expect(screen.getByRole("link", { name: "Więcej" })).toHaveAttribute("href", "/wiecej");
   });
 
-  it("oznacza aktywną pozycję aria-current na /strony", () => {
-    sciezka = "/strony";
-    render(<TabBar />);
-    expect(screen.getByRole("link", { name: "Strony" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(screen.getByRole("link", { name: "Dziś" })).not.toHaveAttribute(
-      "aria-current",
-    );
-  });
-
-  it("wysokość z --tabbar-h (56 px + max(8 px, safe-area)), bez sztywnych 84 px", () => {
-    render(<TabBar />);
-    const pasek = screen.getByRole("navigation", { name: "Moduły" });
-    expect(pasek.className).toContain("h-(--tabbar-h)");
-    expect(pasek.className).toContain(
-      "pb-[max(8px,env(safe-area-inset-bottom))]",
-    );
-    expect(pasek.className).not.toContain("84px");
-    // Poziomo: boczne wcięcia ekranu (notch)
-    expect(pasek.className).toContain(
-      "pl-[max(6px,env(safe-area-inset-left))]",
-    );
-    expect(pasek.className).toContain(
-      "pr-[max(6px,env(safe-area-inset-right))]",
-    );
-  });
-
-  it("A1: /hasla i /hasla/... zaznaczają „Strony” (Hasła nie mają zakładki)", () => {
-    for (const s of ["/hasla", "/hasla/nowe"]) {
+  it("„Więcej” jest aktywne na /wiecej, /hasla, /subskrypcje, /strony/*, /ustawienia*", () => {
+    for (const s of ["/wiecej", "/wiecej/moduly", "/hasla", "/subskrypcje", "/strony/abc", "/ustawienia", "/ustawienia/kosz"]) {
       sciezka = s;
       const { unmount } = render(<TabBar />);
-      expect(screen.getByRole("link", { name: "Strony" })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByRole("link", { name: "Więcej" })).toHaveAttribute("aria-current", "page");
       expect(screen.getAllByRole("link").filter((l) => l.hasAttribute("aria-current"))).toHaveLength(1);
       unmount();
     }
     // Sam prefiks bez ukośnika nie łapie innych tras
     sciezka = "/haslaxyz";
     render(<TabBar />);
-    expect(screen.getByRole("link", { name: "Strony" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Więcej" })).not.toHaveAttribute("aria-current");
   });
 
-  it("wygląd według CMTabBar: tło --sidebar, zakładki 44 px, aktywna z tłem, ikony 20 px", () => {
+  it("wysokość z --tabbar-h (56 px + max(8 px, safe-area)) i boczne wcięcia ekranu", () => {
+    render(<TabBar />);
+    const pasek = screen.getByRole("navigation", { name: "Główne sekcje" });
+    expect(pasek.className).toContain("h-(--tabbar-h)");
+    expect(pasek.className).toContain("pb-[max(8px,env(safe-area-inset-bottom))]");
+    expect(pasek.className).toContain("pl-[max(8px,env(safe-area-inset-left))]");
+    expect(pasek.className).toContain("pr-[max(8px,env(safe-area-inset-right))]");
+  });
+
+  it("wygląd według MNTabBar: aktywna ikona na limonkowym tle 52×30, ikony 22 px", () => {
     sciezka = "/sport";
     render(<TabBar />);
-    const pasek = screen.getByRole("navigation", { name: "Moduły" });
-    expect(pasek).toHaveClass("bg-sidebar", "border-sidebar-border", "gap-0.5", "pt-1.5", "text-[11px]");
+    const pasek = screen.getByRole("navigation", { name: "Główne sekcje" });
+    expect(pasek).toHaveClass("bg-white/94", "backdrop-blur-[12px]", "border-black/7");
     const aktywna = screen.getByRole("link", { name: "Sport" });
-    expect(aktywna).toHaveClass("min-h-11", "rounded-[8px]", "font-medium", "gap-[3px]", "bg-black/5", "text-foreground");
+    expect(aktywna).toHaveClass("font-semibold", "text-foreground");
+    expect(aktywna.querySelector("i")).toHaveClass("h-[30px]", "w-[52px]", "rounded-full", "bg-lime");
     const nieaktywna = screen.getByRole("link", { name: "Dziś" });
-    expect(nieaktywna).toHaveClass("min-h-11", "text-[rgba(24,24,27,.68)]");
-    expect(nieaktywna).not.toHaveClass("bg-black/5");
+    expect(nieaktywna).toHaveClass("font-medium", "text-[#71717a]");
+    expect(nieaktywna.querySelector("i")).not.toHaveClass("bg-lime");
     const ikona = aktywna.querySelector("svg")!;
-    expect(ikona).toHaveAttribute("width", "20");
-    expect(ikona).toHaveAttribute("height", "20");
+    expect(ikona).toHaveAttribute("width", "22");
   });
 });

@@ -28,7 +28,6 @@ const SKROTY: [string, string][] = [
   ["Szukaj", "⌘K"],
   ["Szybkie dodawanie", "⌘⇧K"],
   ["Schowaj pasek boczny", "⌘\\"],
-  ["Wstaw blok na stronie", "/"],
   ["Zmień nazwę strony", "F2"],
   ["Ta lista", "?"],
 ];
@@ -135,7 +134,7 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
           ) : (
             <button
               type="button"
-              className="flex h-8 flex-none cursor-pointer items-center gap-2 rounded-[8px] border-0 bg-transparent px-2 text-left text-sm font-medium text-[rgba(24,24,27,.72)] outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus"
+              className="flex h-8 flex-none cursor-pointer items-center gap-2.5 rounded-[8px] border-0 bg-transparent px-2 text-left text-sm font-medium text-[#3f3f46] outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus"
             >
               <CircleHelp size={16} aria-hidden="true" />
               Pomoc i opinie

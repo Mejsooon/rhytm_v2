@@ -1,13 +1,12 @@
 import * as React from "react";
 import Link from "next/link";
-import { ChevronLeft, Settings } from "lucide-react";
+import { ChevronLeft, House, Settings } from "lucide-react";
 
 import { Button } from "@/components/controls";
 import { cn } from "@/lib/utils";
 
 // Nagłówek modułu. Oba warianty są w DOM, przełącza je wyłącznie CSS (800 px):
-// - web: .topbar z coss.css; moduły (bez webParent) pokazują sam tytuł .h-title
-//   (18 px / 600), strony z webParent okruszki .crumb („Strony / Books”),
+// - web: .nw-top z okruszkami „⌂ rhytm / [webParent /] tytuł” (tytuł to h1, 14 px / 500),
 // - telefon: .m-head z makiet CM* (CMPages, CMCalendarWeek, CMSettings, CMGym):
 //   [Wstecz] [.lbl nad .m-title] [akcje po prawej], wszystkie przyciski 44 px.
 //
@@ -15,7 +14,7 @@ import { cn } from "@/lib/utils";
 //   phoneTitle        inny tytuł niż na webie
 //   phoneLabel        .lbl nad tytułem (12 px, 500, muted), np. „Twoje tabele i notatki”
 //   phoneBack         { href, label } → link 44 px ze strzałką w lewo przed tytułem;
-//                     label to dostępna nazwa („Wstecz”, „Strony”)
+//                     label to dostępna nazwa („Wstecz”, „Ustawienia”)
 //   phoneCenterTitle  tytuł na środku (CMSettings, CMGym); bez akcji po prawej
 //                     wstawia pusty 44 px, żeby tytuł był naprawdę na środku
 //   phoneActions      węzły po prawej; każdy przycisk 44 px, najprościej
@@ -41,7 +40,7 @@ export function ModuleHeader({
   phoneOnly = false,
 }: {
   title: string;
-  // Pierwszy człon okruszków na webie („Ustawienia / Ogólne”); bez niego web pokazuje sam tytuł
+  // Człon okruszków między „rhytm” a tytułem („Moduły”, „Ustawienia”)
   webParent?: string;
   // Inny tytuł na telefonie (np. „Ustawienia” zamiast nazwy zakładki)
   phoneTitle?: string;
@@ -67,24 +66,27 @@ export function ModuleHeader({
   const maAkcje = phoneSettingsLink || phoneActions != null;
   return (
     <>
-      {/* .topbar: min-height 36 px liczone bez paddingu (box-content), padding 10px 24px */}
+      {/* .nw-top i .nw-crumb z northwind-2.css: wysokość 52 px (z paddingiem i ramką) */}
       {!phoneOnly && (
-        <header className="box-content flex min-h-9 flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-2.5 max-[799px]:hidden">
+        <header className="flex min-h-[52px] flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-2 max-[799px]:hidden">
           <div className="flex flex-wrap items-center gap-2.5">
-            {webParent ? (
-              // .crumb: rodzic muted 14 px, ukośnik, tytuł 14 px / 500
-              <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                <span>{webParent}</span> <span>/</span>{" "}
-                <h1 className="m-0 text-sm font-medium text-foreground">
-                  {title}
-                </h1>
-              </div>
-            ) : (
-              // .h-title: sam tytuł modułu, bez „Moduły /”
-              <h1 className="m-0 text-lg font-semibold tracking-[-0.011em]">
-                {title}
-              </h1>
-            )}
+            <nav aria-label="Okruszki" className="flex items-center gap-2 text-sm text-muted-foreground">
+              <House size={16} aria-hidden="true" />
+              <Link
+                href="/dzis"
+                className="rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus"
+              >
+                rhytm
+              </Link>
+              <span aria-hidden="true">/</span>
+              {webParent && (
+                <>
+                  <span>{webParent}</span>
+                  <span aria-hidden="true">/</span>
+                </>
+              )}
+              <h1 className="m-0 text-sm font-medium text-foreground">{title}</h1>
+            </nav>
             {webMeta}
           </div>
           {webAction && (

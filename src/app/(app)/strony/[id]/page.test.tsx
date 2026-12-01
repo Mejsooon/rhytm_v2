@@ -15,9 +15,9 @@ vi.mock("next/navigation", () => ({ notFound, redirect }));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("@/features/pages/load-page", () => ({ loadPage }));
 vi.mock("@/features/pages/load-pages", () => ({ loadPages }));
-vi.mock("@/features/pages/editor/editor-view", () => ({ EditorView: () => null }));
+vi.mock("@/features/pages/module-view", () => ({ ModuleView: () => null }));
 
-import { EditorView } from "@/features/pages/editor/editor-view";
+import { ModuleView } from "@/features/pages/module-view";
 import StronaPage from "./page";
 
 // Strona opakowuje dane w Suspense; wywołujemy wewnętrzny komponent serwerowy wprost
@@ -67,20 +67,26 @@ describe("/strony/[id] (Review Focus 4)", () => {
     expect(redirect).toHaveBeenCalledWith("/hasla");
   });
 
-  it("strony z pozostałych szablonów i bez szablonu idą do EditorView", async () => {
-    for (const klucz of ["books", "projects", "websites", "empty", null]) {
+  it("moduły z katalogu idą do ModuleView", async () => {
+    for (const klucz of ["books", "projects", "websites"]) {
       loadPage.mockResolvedValue(dane(klucz));
-      expect((await wyrenderujWewnetrzny("p1")).type).toBe(EditorView);
+      expect((await wyrenderujWewnetrzny("p1")).type).toBe(ModuleView);
     }
   });
 
-  it("zwykła strona zawsze idzie do EditorView (Sekret istnieje tylko w module Hasła)", async () => {
-    loadPage.mockResolvedValue(dane("books", [tabela("secret")]));
-    expect((await wyrenderujWewnetrzny("p1")).type).toBe(EditorView);
+  it("ukryty moduł otwarty po adresie też idzie do ModuleView", async () => {
+    const d = dane("books");
+    loadPage.mockResolvedValue({ ...d, page: { ...d.page, hidden: true } });
+    expect((await wyrenderujWewnetrzny("p1")).type).toBe(ModuleView);
   });
 
-  it("strona Books z tabelą bez pola Sekret idzie do EditorView", async () => {
+  it("moduł zawsze idzie do ModuleView (Sekret istnieje tylko w module Hasła)", async () => {
+    loadPage.mockResolvedValue(dane("books", [tabela("secret")]));
+    expect((await wyrenderujWewnetrzny("p1")).type).toBe(ModuleView);
+  });
+
+  it("strona Books z tabelą bez pola Sekret idzie do ModuleView", async () => {
     loadPage.mockResolvedValue(dane("books", [tabela("text")]));
-    expect((await wyrenderujWewnetrzny("p1")).type).toBe(EditorView);
+    expect((await wyrenderujWewnetrzny("p1")).type).toBe(ModuleView);
   });
 });

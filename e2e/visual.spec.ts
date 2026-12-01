@@ -28,7 +28,6 @@ import {
   idSubskrypcji,
   utworzSubscriptions,
   zalozKontoStron,
-  zasiejPustaStrone,
   zasiejWiersze,
 } from "./helpers/strony";
 import {
@@ -855,18 +854,26 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "hasla-reset", projekt);
   });
 
-  test("zrzuty /strony (makiety S2NewPage, S2EmptyPage, S2Books, S2ColumnMenu, S2FilterPopover, S2TableMenu, S2PageMenu, S2SidebarCollapsed, S2CardMenu, S2CardDialog, MPages, MEditor; telefon: CMPages, CMNewPage, CMEditor, CMPageMenu, CMFilterSheet, CMCardSheet, CMRowEdit)", async ({
+  test("zrzuty modułów (makiety NWSidebar, S2Books, S2ColumnMenu, S2FilterPopover, S2TableMenu, S2PageMenu, S2SidebarCollapsed, MNMore, MNModules; telefon: CMPageMenu, CMFilterSheet)", async ({
     page,
   }, info) => {
     const projekt = info.project.name;
-    const userId = await zalozKontoStron(page, projekt);
+    await zalozKontoStron(page, projekt);
 
-    // Wybór szablonu (NewPage)
-    await page.goto("/strony/nowa");
-    await expect(
-      page.getByRole("heading", { name: "Nowa strona", level: 2 }),
-    ).toBeVisible();
-    await zrzut(page, "strony-nowa", projekt);
+    // Katalog modułów: web „+” przy „Moduły” (NWSidebar), telefon ekran Moduły przed dodaniem (MNModules)
+    if (projekt === "web") {
+      await page
+        .getByRole("navigation", { name: "Główna nawigacja", exact: true })
+        .getByRole("button", { name: "Dodaj moduł" })
+        .click();
+      await expect(page.getByRole("menu", { name: "Dostępne moduły" })).toBeVisible();
+      await zrzut(page, "moduly-dodaj", projekt);
+      await page.keyboard.press("Escape");
+    } else {
+      await page.goto("/wiecej/moduly");
+      await expect(page.getByRole("list", { name: "Do dodania" })).toBeVisible();
+      await zrzut(page, "moduly-puste", projekt);
+    }
 
     // Strona z szablonu Books (Books, ColumnMenu, FilterPopover)
     await utworzBooks(page);
@@ -940,53 +947,14 @@ test.describe("ekrany z sesją", () => {
 
     }
 
-    // Edytor z tabelą (EmptyPage / MEditor). Na webie „Nowa strona” prowadzi do wyboru szablonu,
-    // więc pustą stronę edytora zakładamy przez API; telefon ma przycisk „Nowa strona” na liście
-    if (projekt === "web") {
-      const idStrony = await zasiejPustaStrone(userId);
-      await page.goto(`/strony/${idStrony}`);
-    } else {
-      await page.goto("/strony");
-      await page.getByRole("link", { name: "Nowa strona" }).first().click();
-      await expect(page).toHaveURL(/\/strony\/nowa$/);
-      // Telefon domyślnie zaznacza Projekty
-      await page.getByRole("button", { name: /^Pusta strona/ }).click();
-      await page.getByRole("button", { name: "Utwórz", exact: true }).click();
-    }
-    await expect(page).toHaveURL(/\/strony\/[0-9a-f-]{36}$/);
-    // Pusta strona przed pierwszym blokiem (S2EmptyPage): szybki start na webie, „Wstaw tabelę” na telefonie
-    if (projekt === "web")
-      await expect(page.getByText("albo zacznij od:")).toBeVisible();
-    else
-      await expect(
-        page.getByRole("button", { name: "Wstaw tabelę" }),
-      ).toBeVisible();
-    await zrzut(page, "strony-pusta", projekt);
-    if (projekt === "web") {
-      await page.getByLabel("Nazwa strony").fill("Plan tygodnia");
-      await page.getByLabel("Nazwa strony").blur();
-      await page.getByRole("combobox", { name: "Nowy blok" }).fill("/tab");
-      await page.getByRole("combobox", { name: "Nowy blok" }).press("Enter");
-      await expect(page.getByRole("group", { name: "Zapisane widoki" })).toBeVisible();
-    } else {
-      await page.getByRole("button", { name: "Wstaw tabelę" }).click();
-      await expect(page.getByRole("group", { name: "Zapisane widoki" })).toBeVisible();
-    }
-    // Kolumny pojawiają się po odpowiedzi serwera (do tego czasu blok ma tymczasowe id)
-    // 3 pola + nagłówek z przyciskiem „+” (Dodaj kolumnę); na webie także zaznaczanie i „#” (S2Table),
-    // na telefonie te kolumny są ukryte
-    await expect(page.getByRole("columnheader")).toHaveCount(projekt === "web" ? 6 : 4, {
-      timeout: 20_000,
-    });
-    await zrzut(page, "strony-edytor", projekt);
-
-    // Lista stron na telefonie (MPages); na webie to samo trasa pokazuje stronę z sidebarem
-    await page.goto("/strony");
-    if (projekt === "mobile")
-      await expect(
-        page.getByRole("heading", { name: "Strony", level: 1 }),
-      ).toBeVisible();
-    await zrzut(page, "strony-lista", projekt);
+    // Ekran „Więcej” (MNMore) i „Moduły” z włączonym modułem (MNModules); na webie w wąskiej kolumnie
+    await page.goto("/wiecej");
+    // W treści: na webie pasek boczny ma własny link „Książki”
+    await expect(page.locator("main").getByRole("link", { name: /^Książki/ })).toBeVisible();
+    await zrzut(page, "wiecej", projekt);
+    await page.goto("/wiecej/moduly");
+    await expect(page.getByRole("switch", { name: "Książki" })).toBeVisible();
+    await zrzut(page, "wiecej-moduly", projekt);
 
     // Strona Kosza (S2Trash)
     await page.goto("/ustawienia/kosz");

@@ -164,13 +164,13 @@ describe("PasswordsView", () => {
     expect(screen.getByRole("button", { name: "Nowe hasło", hidden: true })).toBeDisabled();
   });
 
-  it("telefon, zablokowany: pełny ekran „Sejf jest zablokowany” z linkiem „Strony”, okno i nakładka webu chowane CSS", () => {
+  it("telefon, zablokowany: pełny ekran „Sejf jest zablokowany” z linkiem „Wstecz”, okno i nakładka webu chowane CSS", () => {
     vault.state = { status: "zablokowany", remainingMs: 0 };
     const { container } = pokaz();
     const ekran = screen.getByRole("heading", { level: 1, name: "Sejf jest zablokowany" });
     const telefon = ekran.closest(".min-\\[800px\\]\\:hidden")!;
     expect(telefon).not.toBeNull();
-    expect(within(telefon as HTMLElement).getByRole("link", { name: "Strony" })).toHaveAttribute("href", "/strony");
+    expect(within(telefon as HTMLElement).getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
     expect(within(telefon as HTMLElement).getByLabelText("Hasło główne")).toHaveAttribute("autocomplete", "current-password");
     // Opakowanie webu (tabela, nagłówek) chowa się na telefonie, a nakładka i okno webu też
     expect(screen.getByTestId("tabela").closest("[inert]")).toHaveClass("max-[799px]:hidden");
@@ -233,10 +233,10 @@ describe("PasswordsView", () => {
     pokaz();
     const ekran = screen.getAllByRole("form", { name: "Ustaw hasło główne sejfu" }).find((f) => f.closest(".min-\\[800px\\]\\:hidden"))!;
     expect(ekran).toBeDefined();
-    expect(within(ekran).getByRole("link", { name: "Anuluj" })).toHaveAttribute("href", "/strony");
-    // Nagłówek telefonu: link „Strony” i wyśrodkowane „Hasła”
+    expect(within(ekran).getByRole("link", { name: "Anuluj" })).toHaveAttribute("href", "/wiecej");
+    // Nagłówek telefonu: link „Wstecz” i wyśrodkowane „Hasła”
     const naglowek = document.querySelector("header.m-head")!;
-    expect(within(naglowek as HTMLElement).getByRole("link", { name: "Strony" })).toHaveAttribute("href", "/strony");
+    expect(within(naglowek as HTMLElement).getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
     expect(within(naglowek as HTMLElement).getByRole("heading", { level: 1, name: "Hasła" })).toBeInTheDocument();
   });
 
@@ -272,7 +272,7 @@ describe("PasswordsView", () => {
     // Web ma swój „Nowe hasło” w nagłówku; telefon w MPasswords
     const telefon = screen.getAllByRole("button", { name: "Nowe hasło" }).map((b) => b.closest(".min-\\[800px\\]\\:hidden")).find((e) => e !== null) as HTMLElement;
     expect(telefon).toBeTruthy();
-    expect(within(telefon).getByRole("link", { name: "Strony" })).toHaveAttribute("href", "/strony");
+    expect(within(telefon).getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
     expect(within(telefon).getByText("odblokowany · auto-blokada za 2:00")).toBeInTheDocument();
     expect(within(telefon).getAllByRole("button", { expanded: false }).filter((b) => b.hasAttribute("aria-controls"))).toHaveLength(3);
     // ModuleHeader odblokowanego sejfu ma tylko nagłówek webu (telefon ma swój w MPasswords)
@@ -316,10 +316,10 @@ describe("PasswordsView", () => {
     expect(screen.queryByRole("dialog", { name: "Odblokuj sejf" })).not.toBeInTheDocument();
   });
 
-  it("telefon, ładowanie: sam nagłówek z linkiem „Strony”, bez ekranu „zablokowany” ani pola hasła", () => {
+  it("telefon, ładowanie: sam nagłówek z linkiem „Wstecz”, bez ekranu „zablokowany” ani pola hasła", () => {
     vault.state = { status: "ladowanie", remainingMs: 0 };
     pokaz();
-    expect(screen.getByRole("link", { name: "Strony" })).toHaveAttribute("href", "/strony");
+    expect(screen.getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
     expect(screen.queryByRole("heading", { name: "Sejf jest zablokowany" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Hasło główne")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Odblokuj" })).not.toBeInTheDocument();

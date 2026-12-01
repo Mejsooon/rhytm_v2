@@ -441,7 +441,7 @@ test.describe("sejf", () => {
 
     await zalozKontoStron(page, info.project.name);
 
-    // Ustawianie sejfu: pełny ekran (CMVaultSetup) z linkiem „Anuluj” do listy stron
+    // Ustawianie sejfu: pełny ekran (CMVaultSetup) z linkiem „Anuluj” do ekranu „Więcej”
     await page.goto("/hasla");
     const ustawianie = page.getByRole("form", {
       name: "Ustaw hasło główne sejfu",
@@ -452,7 +452,7 @@ test.describe("sejf", () => {
     ).toBeVisible();
     await expect(
       ustawianie.getByRole("link", { name: "Anuluj" }),
-    ).toHaveAttribute("href", "/strony");
+    ).toHaveAttribute("href", "/wiecej");
     await expect(
       ustawianie.getByRole("button", { name: "Utwórz sejf" }),
     ).toBeDisabled();

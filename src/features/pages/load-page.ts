@@ -40,7 +40,7 @@ export async function loadPage(id: string): Promise<LoadedPage | null> {
   const [stronaRes, profilRes, blokiRes] = await Promise.all([
     supabase
       .from("pages")
-      .select("id, title, icon, favorite, template_key, position, created_at, is_system")
+      .select("id, title, icon, favorite, hidden, template_key, position, created_at, is_system")
       .eq("id", id)
       .eq("user_id", user.id)
       .is("deleted_at", null)
@@ -126,6 +126,7 @@ export async function loadPage(id: string): Promise<LoadedPage | null> {
       title: strona.title,
       icon: strona.icon,
       favorite: strona.favorite,
+      hidden: strona.hidden,
       templateKey: (TEMPLATE_KEYS as readonly string[]).includes(strona.template_key ?? "")
         ? (strona.template_key as TemplateKey)
         : null,

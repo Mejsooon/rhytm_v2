@@ -14,8 +14,8 @@ values
 -- Dane A w kilku tabelach (kaskada) i nawyk B (musi zostać).
 insert into public.categories (user_id, name, color, position)
 values ('00000000-0000-0000-0000-0000000000a2', 'Praca', '#3b82f6', 0);
-insert into public.pages (id, user_id, title)
-values ('a2000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a2', 'Strona A');
+insert into public.pages (id, user_id, title, template_key)
+values ('a2000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a2', 'Strona A', 'books');
 insert into public.habits (id, user_id, name)
 values
   ('a2000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000a2', 'Nawyk A'),

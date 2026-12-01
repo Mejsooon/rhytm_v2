@@ -20,11 +20,11 @@ test.describe("konto", () => {
         page.getByRole("navigation", { name: "Główna nawigacja" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("navigation", { name: "Moduły" }),
+        page.getByRole("navigation", { name: "Główne sekcje" }),
       ).toBeHidden();
     } else {
       await expect(
-        page.getByRole("navigation", { name: "Moduły" }),
+        page.getByRole("navigation", { name: "Główne sekcje" }),
       ).toBeVisible();
       await expect(
         page.getByRole("navigation", { name: "Główna nawigacja" }),

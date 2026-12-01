@@ -28,20 +28,34 @@ export async function zalozKontoStron(
   return userId;
 }
 
-// Strona z szablonu Książki założona przez /strony/nowa (karta „Książki” → „Utwórz stronę”)
-export async function utworzBooks(page: Page): Promise<void> {
-  await page.goto("/strony/nowa");
-  // Web (S2NewPage): karty szablonów to radio; telefon (CMNewPage): przyciski z aria-pressed
-  await page
-    .getByRole("radio", { name: /^Książki/ })
-    .or(page.getByRole("button", { name: /^Książki/ }))
-    .click();
-  await page.getByRole("button", { name: /^Utwórz( stronę)?$/ }).click();
+// Moduł z katalogu dodany jak przez użytkownika i otwarty: web „+” przy „Moduły” w pasku bocznym,
+// telefon „Dodaj” na ekranie /wiecej/moduly, potem wiersz modułu na /wiecej
+async function dodajModul(page: Page, nazwa: "Książki" | "Projekty"): Promise<void> {
+  if ((page.viewportSize()?.width ?? 0) >= 800) {
+    await page.goto("/dzis");
+    const pasek = page.getByRole("navigation", { name: "Główna nawigacja", exact: true });
+    await pasek.getByRole("button", { name: "Dodaj moduł" }).click();
+    // Pozycja menu: nazwa i opis rodzaju
+    await page.getByRole("menuitem", { name: new RegExp(`^${nazwa}`) }).click();
+    // Nowy wiersz w pasku przychodzi z serwera po zapisie
+    await pasek.getByRole("link", { name: nazwa, exact: true }).click();
+  } else {
+    await page.goto("/wiecej/moduly");
+    await page.getByRole("button", { name: `Dodaj: ${nazwa}` }).click();
+    // Dodany moduł przechodzi do „Włączone” (przełącznik z nazwą modułu)
+    await expect(page.getByRole("switch", { name: nazwa })).toBeVisible();
+    await page.goto("/wiecej");
+    // Nazwa wiersza to tytuł i „N wierszy”
+    await page.getByRole("link", { name: new RegExp(`^${nazwa}`) }).click();
+  }
   await expect(page).toHaveURL(/\/strony\/[0-9a-f-]{36}$/);
   // Tytuł jest polem „Nazwa strony” na webie i telefonie (h1 jest tylko w nagłówku webowym)
-  await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue(
-    "Książki",
-  );
+  await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue(nazwa);
+}
+
+// Moduł Książki dodany z katalogu i otwarty
+export async function utworzBooks(page: Page): Promise<void> {
+  await dodajModul(page, "Książki");
 }
 
 // Moduł Subskrypcje: pierwsze wejście na /subskrypcje zakłada go z szablonu
@@ -64,34 +78,26 @@ export async function idSubskrypcji(userId: string): Promise<string> {
   return data.id;
 }
 
-// Pusta strona edytora bloków (bez szablonu i bez bloków), jak dawne „Nowa strona” z paska.
-// Na webie pasek prowadzi teraz do wyboru szablonu, więc pustą stronę zakładamy przez API administratora.
-export async function zasiejPustaStrone(
+// Strona bez bloków przez API administratora (np. do limitu planu). Rodzaj jest wymagany (katalog modułów),
+// a books, projects i websites mogą mieć tylko po jednym żywym module na konto.
+export async function zasiejStrone(
   userId: string,
+  rodzaj: "books" | "projects" | "websites" | "subscriptions",
   tytul = "",
 ): Promise<string> {
   const { data, error } = await adminClient()
     .from("pages")
-    .insert({ user_id: userId, title: tytul, icon: "" })
+    .insert({ user_id: userId, title: tytul, icon: "", template_key: rodzaj })
     .select("id")
     .single();
   if (error || !data)
-    throw new Error(`Nie udało się zasiać pustej strony: ${error?.message}`);
+    throw new Error(`Nie udało się zasiać strony: ${error?.message}`);
   return data.id as string;
 }
 
-// Strona z szablonu Projekty założona przez /strony/nowa (karta „Projekty” → „Utwórz stronę”)
+// Moduł Projekty dodany z katalogu i otwarty
 export async function utworzProjekty(page: Page): Promise<void> {
-  await page.goto("/strony/nowa");
-  await page
-    .getByRole("radio", { name: /^Projekty/ })
-    .or(page.getByRole("button", { name: /^Projekty/ }))
-    .click();
-  await page.getByRole("button", { name: /^Utwórz( stronę)?$/ }).click();
-  await expect(page).toHaveURL(/\/strony\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue(
-    "Projekty",
-  );
+  await dodajModul(page, "Projekty");
 }
 
 // Pola i opcje bloku tabeli strony (po nazwie) i zasiew wierszy przez API administratora:

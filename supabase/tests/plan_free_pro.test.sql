@@ -19,16 +19,16 @@ select throws_ok(
 );
 
 -- Strony: 5 mieści się, 6. nie
-insert into public.pages (title, icon, position) select 's' || n, '', n from generate_series(1, 5) as n;
+insert into public.pages (title, icon, position, template_key) select 's' || n, '', n, 'subscriptions' from generate_series(1, 5) as n;
 select throws_ok(
-  $$insert into public.pages (title, icon, position) values ('s6', '', 6)$$,
+  $$insert into public.pages (title, icon, position, template_key) values ('s6', '', 6, 'subscriptions')$$,
   'P0001', 'limit_free:pages', '6. strona odrzucona'
 );
 select lives_ok($$select public.ensure_passwords_page()$$, 'strona Hasła przy 5 stronach powstaje');
 select lives_ok($$update public.pages set title = 'inna' where title = 's1'$$, 'edycja przy pełnym limicie działa');
 
 update public.pages set deleted_at = now() where title = 's1' or title = 'inna';
-insert into public.pages (title, icon, position) values ('s6', '', 6);
+insert into public.pages (title, icon, position, template_key) values ('s6', '', 6, 'subscriptions');
 select throws_ok(
   $$update public.pages set deleted_at = null where title = 'inna'$$,
   'P0001', 'limit_free:pages', 'przywrócenie z kosza ponad limit odrzucone'
@@ -80,7 +80,7 @@ reset role;
 update public.profiles set plan = 'pro' where user_id = '00000000-0000-0000-0000-00000000000a';
 set local role authenticated;
 
-select lives_ok($$insert into public.pages (title, icon, position) values ('s7', '', 7)$$, 'Pro: 6. strona');
+select lives_ok($$insert into public.pages (title, icon, position, template_key) values ('s7', '', 7, 'subscriptions')$$, 'Pro: 6. strona');
 select lives_ok(
   $$insert into public.habits (user_id, name) values ('00000000-0000-0000-0000-00000000000a', 'n12')$$,
   'Pro: 11. nawyk'

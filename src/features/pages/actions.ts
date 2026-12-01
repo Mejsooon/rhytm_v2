@@ -7,12 +7,18 @@ import type { Json } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
 import { isSecretValue } from "@/features/vault/crypto";
 import { normalizeValue } from "./fields";
-import { BLAD_ZAPISU, IMPORT_HASLA, SEJF_ZABLOKOWANY, SEJF_ZMIENIL_SIE, SEKRET_ZA_DLUGI } from "./messages";
+import { CATALOG } from "./catalog";
+import {
+  BLAD_ZAPISU,
+  IMPORT_HASLA,
+  MODUL_JUZ_JEST,
+  SEJF_ZABLOKOWANY,
+  SEJF_ZMIENIL_SIE,
+  SEKRET_ZA_DLUGI,
+} from "./messages";
 import type { CellValue, FieldConfig, FieldOption, FieldType, PageField } from "./fields";
-import type { BlockType, LoadedBlock } from "./load-page";
 import {
   blockContentSchema,
-  blockTypeSchema,
   fieldConfigSchema,
   fieldNameSchema,
   fieldTypeSchema,
@@ -27,13 +33,7 @@ import {
   tableSettingsPatchSchema,
 } from "./schemas";
 import type { PageRow, TableSettings } from "./table-model";
-import {
-  buildTemplateBlocks,
-  NEW_TABLE_BLOCK,
-  TEMPLATE_KEYS,
-  TEMPLATES,
-  type TemplateKey,
-} from "./templates";
+import { buildTemplateBlocks, TEMPLATES } from "./templates";
 import { z } from "zod";
 import { limitResult, type LimitKind } from "@/features/plan/limits";
 
@@ -49,33 +49,11 @@ const SEKRET_TYLKO_HASLA = "Pole Sekret jest dostępne tylko na stronie Hasła."
 // code: stale_generation = zapis Sekretu z inną generacją sejfu (klient blokuje sejf po kodzie, nie po treści)
 type Blad = { ok: false; message: string; code?: "stale_generation"; limit?: LimitKind };
 
-const szablonSchema = z.enum(TEMPLATE_KEYS);
-
 // ---------- Strony ----------
 
-// Pusta strona edytora (template_key null, tytuł ''); w sidebarze wyświetla się jako „Bez tytułu”
-export async function createBlankPage(): Promise<{ ok: true; id: string } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const { data, error } = await supabase.rpc("create_page", {
-    p_title: "",
-    p_icon: "",
-    p_template_key: null,
-    p_blocks: [],
-  });
-  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
-  revalidatePath("/", "layout");
-  return { ok: true, id: data };
-}
-
-// Strona-tabela z szablonu; pusty tytuł → nazwa szablonu (pusta strona: bez nazwy i bez ikony)
-export async function createPageFromTemplate(
-  key: TemplateKey,
-  title: string,
+// Dodanie modułu z katalogu: ukryty wraca na swoje miejsce, brakujący powstaje z szablonu na końcu listy
+export async function addModule(
+  key: (typeof CATALOG)[number]["key"],
 ): Promise<{ ok: true; id: string } | Blad> {
   const supabase = await createClient();
   const {
@@ -83,22 +61,57 @@ export async function createPageFromTemplate(
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const klucz = szablonSchema.safeParse(key);
-  const tytul = pageTitleSchema.safeParse(title);
-  if (!klucz.success) return { ok: false, message: BLAD_ZAPISU };
-  if (!tytul.success) return { ok: false, message: tytul.error.issues[0].message };
+  if (!CATALOG.some((m) => m.key === key)) return { ok: false, message: BLAD_ZAPISU };
 
-  const szablon = TEMPLATES[klucz.data];
+  const { data: jest, error: bladOdczytu } = await supabase
+    .from("pages")
+    .select("id")
+    .eq("user_id", user.id)
+    .eq("template_key", key)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
+
+  if (jest) {
+    const { error } = await supabase.from("pages").update({ hidden: false }).eq("id", jest.id).eq("user_id", user.id);
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+    revalidatePath("/", "layout");
+    return { ok: true, id: jest.id };
+  }
+
   const { data, error } = await supabase.rpc("create_page", {
-    // Pusta strona bez nazwy zostaje „Bez tytułu” i bez ikony (S2EmptyPage: „Dodaj ikonę”)
-    p_title: tytul.data.trim() !== "" ? tytul.data.trim() : klucz.data === "empty" ? "" : szablon.name,
-    p_icon: klucz.data === "empty" ? "" : szablon.icon,
-    p_template_key: klucz.data,
-    p_blocks: buildTemplateBlocks(klucz.data, () => crypto.randomUUID()) as unknown as Json,
+    p_title: TEMPLATES[key].name,
+    p_icon: TEMPLATES[key].icon,
+    p_template_key: key,
+    p_blocks: buildTemplateBlocks(key, () => crypto.randomUUID()) as unknown as Json,
   });
   if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   revalidatePath("/", "layout");
   return { ok: true, id: data };
+}
+
+// Ukrycie modułu (przełącznik na telefonie): dane zostają, bez limitu czasu
+export async function setModuleHidden(id: string, hidden: boolean): Promise<{ ok: true } | Blad> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  if (!idSchema.safeParse(id).success || !z.boolean().safeParse(hidden).success) {
+    return { ok: false, message: BLAD_ZAPISU };
+  }
+
+  // Hasła i Subskrypcje (strony systemowe) są stałe — ich nie ukrywamy
+  const { error } = await supabase
+    .from("pages")
+    .update({ hidden })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("is_system", false);
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 export async function renamePage(id: string, title: string): Promise<{ ok: true } | Blad> {
@@ -209,22 +222,6 @@ export async function movePage(
   return { ok: true };
 }
 
-export async function duplicatePage(id: string): Promise<{ ok: true; id: string } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const idOk = idSchema.safeParse(id);
-  if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
-
-  const { data, error } = await supabase.rpc("duplicate_page", { p_page_id: id });
-  if (error || !data) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
-  revalidatePath("/", "layout");
-  return { ok: true, id: data };
-}
-
 // Usunięcie to deleted_at = now(); „Cofnij” woła restorePage
 export async function deletePage(id: string): Promise<{ ok: true } | Blad> {
   const supabase = await createClient();
@@ -298,6 +295,8 @@ export async function restorePage(id: string, naKoniec = false): Promise<{ ok: t
     .update(position === undefined ? { deleted_at: null } : { deleted_at: null, position })
     .eq("id", id)
     .eq("user_id", user.id);
+  // 23505: indeks pages_one_module_per_kind — żywy moduł tego rodzaju już jest
+  if (error?.code === "23505") return { ok: false, message: MODUL_JUZ_JEST };
   if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   revalidatePath("/", "layout");
   return { ok: true };
@@ -348,143 +347,6 @@ export async function deleteRowForever(id: string): Promise<{ ok: true } | Blad>
 
 // ---------- Bloki ----------
 
-// Nowy blok na końcu strony; tabela z NEW_TABLE_BLOCK (pola + dwa puste wiersze)
-export async function addBlock(
-  pageId: string,
-  type: BlockType,
-  text?: string,
-): Promise<{ ok: true; block: LoadedBlock } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const idOk = idSchema.safeParse(pageId);
-  const typ = blockTypeSchema.safeParse(type);
-  const tekst = z.string().max(10000).optional().safeParse(text);
-  if (!idOk.success || !typ.success || !tekst.success) {
-    return { ok: false, message: BLAD_ZAPISU };
-  }
-
-  const { data: strona, error: bladStrony } = await supabase
-    .from("pages")
-    .select("id")
-    .eq("id", pageId)
-    .eq("user_id", user.id)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (bladStrony) return { ok: false, message: BLAD_ZAPISU };
-  if (!strona) return { ok: false, message: BRAK_STRONY };
-
-  const { data: ostatni, error: bladPozycji } = await supabase
-    .from("page_blocks")
-    .select("position")
-    .eq("page_id", pageId)
-    .order("position", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (bladPozycji) return { ok: false, message: BLAD_ZAPISU };
-  const position = (ostatni?.position ?? -1) + 1;
-
-  let content: Record<string, unknown> = {};
-  if (typ.data === "text" || typ.data === "heading") content = { text: tekst.data ?? "" };
-  if (typ.data === "todo") content = { text: tekst.data ?? "", done: false };
-
-  // Blok tabeli: pola i wiersze z szablonu NEW_TABLE_BLOCK
-  if (typ.data === "table") {
-    const tabela = NEW_TABLE_BLOCK(() => crypto.randomUUID());
-    const { error: bladBloku } = await supabase.from("page_blocks").insert({
-      id: tabela.id,
-      page_id: pageId,
-      user_id: user.id,
-      type: "table",
-      position,
-      content: tabela.content as Json,
-    });
-    if (bladBloku) return { ok: false, message: BLAD_ZAPISU };
-
-    const { error: bladPol } = await supabase.from("page_fields").insert(
-      tabela.fields.map((f, i) => ({
-        id: f.id,
-        block_id: tabela.id,
-        user_id: user.id,
-        name: f.name,
-        type: f.type,
-        config: f.config as Json,
-        position: i,
-        is_title: f.is_title,
-      })),
-    );
-    const { data: wiersze, error: bladWierszy } = bladPol
-      ? { data: null, error: bladPol }
-      : await supabase
-          .from("page_rows")
-          .insert(
-            tabela.rows.map((w, i) => ({
-              block_id: tabela.id,
-              user_id: user.id,
-              values: w.values as Json,
-              position: i,
-            })),
-          )
-          .select("id, values, position, deleted_at");
-    if (bladPol || bladWierszy) {
-      // Nie zostawiamy bloku bez pól (kaskada usuwa też pola i wiersze)
-      await supabase.from("page_blocks").delete().eq("id", tabela.id);
-      return { ok: false, message: BLAD_ZAPISU };
-    }
-
-    return {
-      ok: true,
-      block: {
-        id: tabela.id,
-        type: "table",
-        position,
-        content: tabela.content,
-        fields: tabela.fields.map((f, i) => ({
-          id: f.id,
-          name: f.name,
-          type: f.type,
-          config: f.config,
-          position: i,
-          isTitle: f.is_title,
-        })),
-        rows: (wiersze ?? []).map((w) => ({
-          id: w.id,
-          values: (w.values ?? {}) as Record<string, unknown>,
-          position: w.position,
-          deletedAt: w.deleted_at,
-        })),
-      },
-    };
-  }
-
-  const { data: blok, error } = await supabase
-    .from("page_blocks")
-    .insert({
-      page_id: pageId,
-      user_id: user.id,
-      type: typ.data,
-      position,
-      content: content as Json,
-    })
-    .select("id, position, content")
-    .single();
-  if (error || !blok) return { ok: false, message: BLAD_ZAPISU };
-  return {
-    ok: true,
-    block: {
-      id: blok.id,
-      type: typ.data,
-      position: blok.position,
-      content: (blok.content ?? {}) as Record<string, unknown>,
-      fields: [],
-      rows: [],
-    },
-  };
-}
-
 // Zawartość bloku; w tabeli ustawienia (settings) zmienia tylko saveTableSettings,
 // więc zostają te z bazy, a nie z (możliwie nieaktualnego) klienta
 export async function updateBlockContent(
@@ -520,44 +382,6 @@ export async function updateBlockContent(
   const { error } = await supabase
     .from("page_blocks")
     .update({ content: nowa as Json })
-    .eq("id", blockId)
-    .eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  return { ok: true };
-}
-
-export async function deleteBlock(blockId: string): Promise<{ ok: true } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const idOk = idSchema.safeParse(blockId);
-  if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
-
-  const { error } = await supabase
-    .from("page_blocks")
-    .update({ deleted_at: new Date().toISOString() })
-    .eq("id", blockId)
-    .eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  return { ok: true };
-}
-
-export async function restoreBlock(blockId: string): Promise<{ ok: true } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const idOk = idSchema.safeParse(blockId);
-  if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
-
-  const { error } = await supabase
-    .from("page_blocks")
-    .update({ deleted_at: null })
     .eq("id", blockId)
     .eq("user_id", user.id);
   if (error) return { ok: false, message: BLAD_ZAPISU };
@@ -1034,7 +858,7 @@ export async function duplicateRows(
   if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
   if (!zrodla || zrodla.length === 0) return { ok: false, message: BRAK_WIERSZA };
 
-  // Bloki źródeł (i ich strony) muszą być żywe — jak przy addBlock
+  // Bloki źródeł (i ich strony) muszą być żywe
   const blokiIds = [...new Set(zrodla.map((z) => z.block_id))];
   const { data: zywe, error: bladBlokow } = await supabase
     .from("page_blocks")

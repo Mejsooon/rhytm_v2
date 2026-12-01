@@ -21,7 +21,7 @@ import { formatClockTime, safeTimezone } from "@/lib/time/timezones";
 
 export type SearchItem = { title: string; meta: string; href: string };
 export type SearchGroup = {
-  title: "Moduły" | "Strony" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen";
+  title: "Moduły" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen";
   items: SearchItem[];
 };
 export type SearchResult =
@@ -65,11 +65,12 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .select("timezone, week_start, clock")
         .eq("user_id", user.id)
         .maybeSingle(),
-      // Strony (także systemowa — Hasła — ale wyłącznie po tytule i bez licznika wierszy)
+      // Moduły: z katalogu i systemowe (Hasła — wyłącznie po tytule i bez licznika wierszy); bez ukrytych
       supabase
         .from("pages")
-        .select("id, title, is_system, template_key, page_blocks(page_rows(count))")
+        .select("id, title, is_system, hidden, template_key, page_blocks(page_rows(count))")
         .eq("user_id", user.id)
+        .eq("hidden", false)
         .is("deleted_at", null)
         .is("page_blocks.deleted_at", null)
         .is("page_blocks.page_rows.deleted_at", null)
@@ -183,8 +184,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
 
   const grupy: SearchGroup[] = [];
 
-  // ---------- Strony, osobno wiersze tabel ----------
-  const elementyStron: SearchItem[] = [];
+  // ---------- Moduły, osobno wiersze tabel ----------
   const elementyWierszy: SearchItem[] = [];
   const elementyModulow: SearchItem[] = [];
   for (const s of stronyWynik.data ?? []) {
@@ -196,9 +196,9 @@ export async function searchAll(q: string): Promise<SearchResult> {
       (suma, b) => suma + (b.page_rows ?? []).reduce((n, r) => n + (r.count ?? 0), 0),
       0,
     );
-    elementyStron.push({
+    elementyModulow.push({
       title: s.title.trim() === "" ? "Bez tytułu" : s.title,
-      meta: wiersze === 0 ? "pusta strona" : rowsLabel(wiersze),
+      meta: rowsLabel(wiersze),
       href: `/strony/${s.id}`,
     });
   }
@@ -221,10 +221,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
       href: strona.template_key === "subscriptions" && strona.is_system ? "/subskrypcje" : `/strony/${strona.id}`,
     });
   }
-  if (elementyModulow.length > 0) grupy.push({ title: "Moduły", items: elementyModulow });
-  if (elementyStron.length > 0) {
-    grupy.push({ title: "Strony", items: elementyStron.slice(0, LIMIT) });
-  }
+  if (elementyModulow.length > 0) grupy.push({ title: "Moduły", items: elementyModulow.slice(0, LIMIT) });
   if (elementyWierszy.length > 0) grupy.push({ title: "Wiersze stron", items: elementyWierszy });
 
   // ---------- Kalendarz: najbliższe wystąpienie bloku, a bez przyszłego — ostatnie ----------

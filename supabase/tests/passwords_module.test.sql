@@ -1,5 +1,5 @@
 begin;
-select plan(72);
+select plan(71);
 
 -- Użytkownicy: C (strona systemowa przez ensure), D (pasujący stary układ), E (inny układ), F (dwie strony), G (bez stron).
 insert into auth.users (id, email)
@@ -62,7 +62,7 @@ select set_config('test.f_notatka', (select f.id::text from public.page_fields a
   where f.block_id = current_setting('test.sys_block')::uuid and f.name = 'Notatka'), true);
 
 -- Zwykła strona C do testów Sekretu poza modułem.
-select set_config('test.reg', public.create_page('Zwykła', '', null,
+select set_config('test.reg', public.create_page('Zwykła', '', 'projects',
   '[{"type":"table","content":{"name":"","settings":{}},"fields":[{"name":"Nazwa","type":"text","config":{},"is_title":true},{"name":"Opis","type":"text","config":{}}],"rows":[]}]'::jsonb)::text, true);
 select set_config('test.reg_block', (select b.id::text from public.page_blocks as b where b.page_id = current_setting('test.reg')::uuid), true);
 select set_config('test.reg_field', (select f.id::text from public.page_fields as f
@@ -73,7 +73,7 @@ select throws_ok(
   format('insert into public.page_fields (block_id, name, type) values (%L, ''X'', ''secret'')', current_setting('test.reg_block')),
   'P0001', 'Pole Sekret jest dostępne tylko w module Hasła', 'pole Sekret na zwykłej stronie odrzucone');
 select throws_ok(
-  $$select public.create_page('S', '', null, '[{"type":"table","content":{},"fields":[{"name":"T","type":"text","is_title":true},{"name":"H","type":"secret"}],"rows":[]}]'::jsonb)$$,
+  $$select public.create_page('S', '', 'books', '[{"type":"table","content":{},"fields":[{"name":"T","type":"text","is_title":true},{"name":"H","type":"secret"}],"rows":[]}]'::jsonb)$$,
   'P0001', 'Pole Sekret jest dostępne tylko w module Hasła', 'create_page z polem Sekret odrzucone');
 select throws_ok(
   format('update public.page_fields set type = ''secret'' where id = %L', current_setting('test.reg_field')),
@@ -156,7 +156,7 @@ select lives_ok(
 
 -- Blok strony systemowej.
 select throws_ok(
-  format('insert into public.page_blocks (page_id, type) values (%L, ''text'')', current_setting('test.sys')),
+  format('insert into public.page_blocks (page_id, type) values (%L, ''table'')', current_setting('test.sys')),
   'P0001', 'Do strony Hasła nie można dodawać bloków', 'dodanie bloku do strony systemowej odrzucone');
 select throws_ok(
   format('update public.page_blocks set deleted_at = now() where id = %L', current_setting('test.sys_block')),
@@ -176,7 +176,7 @@ select throws_ok(
   format('insert into public.page_fields (block_id, name, type) values (%L, ''X'', ''secret'')', current_setting('test.sys_block')),
   null, null, 'D nie doda pola Sekret do modułu C');
 select throws_ok(
-  format('insert into public.page_blocks (page_id, type) values (%L, ''text'')', current_setting('test.sys')),
+  format('insert into public.page_blocks (page_id, type) values (%L, ''table'')', current_setting('test.sys')),
   null, null, 'D nie doda bloku do strony Hasła C');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000c","role":"authenticated"}', true);
 select lives_ok(
@@ -185,9 +185,6 @@ select lives_ok(
   'ustawienia bloku modułu można zmienić');
 
 -- RPC stron odmawiają dla strony systemowej.
-select throws_ok(
-  format('select public.duplicate_page(%L)', current_setting('test.sys')),
-  'P0001', 'Strony Hasła nie można zduplikować', 'duplicate_page odrzucone');
 select throws_ok(
   format('select public.reorder_pages(array[%L, %L]::uuid[])', current_setting('test.reg'), current_setting('test.sys')),
   'P0001', 'Strony Hasła nie można przenosić', 'reorder_pages ze stroną systemową odrzucone');

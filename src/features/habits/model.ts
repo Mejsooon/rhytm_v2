@@ -24,6 +24,8 @@ export type Habit = {
   // Cel ilościowy („2 l”); oba puste = „Zrobione / nie”
   goalQty?: number | null;
   goalUnit?: string | null;
+  // Przypięty w pasku bocznym (web)
+  pinned?: boolean;
 };
 
 export type Checks = Map<string /* habitId */, Set<IsoDate>>;

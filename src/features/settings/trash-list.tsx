@@ -13,7 +13,7 @@ import {
   restoreRow,
   type TrashData,
 } from "@/features/pages/actions";
-import { BLAD_ZAPISU } from "@/features/pages/messages";
+import { BLAD_ZAPISU, MODUL_JUZ_JEST } from "@/features/pages/messages";
 import { rowsForm } from "@/features/pages/rows-label";
 import { showLimit } from "@/features/plan/limits";
 
@@ -70,7 +70,7 @@ export function TrashList({
     .sort((a, b) => b.kiedy.localeCompare(a.kiedy))
     .filter((p) => !zdjete.has(p.id));
 
-  async function wykonaj(p: Pozycja, akcja: () => Promise<{ ok: boolean }>, sukces: string) {
+  async function wykonaj(p: Pozycja, akcja: () => Promise<{ ok: boolean; message?: string }>, sukces: string) {
     setZdjete((z) => new Set(z).add(p.id));
     const wynik = await akcja().catch(() => null);
     if (wynik?.ok) {
@@ -78,7 +78,7 @@ export function TrashList({
       return;
     }
     setZdjete((z) => new Set([...z].filter((id) => id !== p.id)));
-    if (!showLimit(wynik)) toast.error(BLAD_ZAPISU);
+    if (!showLimit(wynik)) toast.error(wynik?.message === MODUL_JUZ_JEST ? MODUL_JUZ_JEST : BLAD_ZAPISU);
   }
 
   if (loadError) {

@@ -63,6 +63,16 @@ describe("TrashList", () => {
     expect(toastError).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie.");
   });
 
+  it("przywrócenie modułu, który już jest: toast mówi dlaczego", async () => {
+    const komunikat = "Masz już ten moduł (może być ukryty na ekranie Moduły). Usuń obecny, żeby przywrócić ten z kosza.";
+    restorePage.mockResolvedValue({ ok: false, message: komunikat });
+    const user = userEvent.setup();
+    render(<TrashList pages={strony} rows={[]} />);
+    await user.click(wiersz("Books").getByRole("button", { name: "Przywróć" }));
+    expect(await screen.findByRole("listitem", { name: "Books" })).toBeInTheDocument();
+    expect(toastError).toHaveBeenCalledWith(komunikat);
+  });
+
   it("błąd odczytu zamiast pustego kosza", () => {
     render(<TrashList pages={[]} rows={[]} loadError />);
     expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się wczytać kosza.");

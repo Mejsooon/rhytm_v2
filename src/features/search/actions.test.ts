@@ -136,7 +136,7 @@ describe("searchAll", () => {
     expect(filtr).toBe(`values->>${POLE}.ilike."%a,\\"b)%"`);
   });
 
-  it("grupy: strony, wiersze, kalendarz, sport (z szablonami i ćwiczeniami), nawyki; puste pomijane", async () => {
+  it("grupy: moduły (systemowe i z katalogu z licznikiem wierszy), wiersze, kalendarz, sport (z szablonami i ćwiczeniami), nawyki; puste pomijane", async () => {
     tables.pages = fakeTable({
       data: [
         { id: STRONA, title: "Books", is_system: false, page_blocks: [{ page_rows: [{ count: 11 }] }] },
@@ -199,12 +199,12 @@ describe("searchAll", () => {
     expect(wynik).toEqual({
       ok: true,
       groups: [
-        { title: "Moduły", items: [{ title: "Hasła", meta: "moduł", href: "/hasla" }] },
         {
-          title: "Strony",
+          title: "Moduły",
           items: [
             { title: "Books", meta: "11 wierszy", href: `/strony/${STRONA}` },
-            { title: "Pusta", meta: "pusta strona", href: "/strony/p2" },
+            { title: "Pusta", meta: "0 wierszy", href: "/strony/p2" },
+            { title: "Hasła", meta: "moduł", href: "/hasla" },
           ],
         },
         { title: "Wiersze stron", items: [{ title: "Dune", meta: "w Books", href: `/strony/${STRONA}` }] },
@@ -228,7 +228,13 @@ describe("searchAll", () => {
     });
   });
 
-  it("wynik grupy Strony nie przekracza 5 pozycji", async () => {
+  it("ukryte moduły nie trafiają do wyników (filtr w zapytaniu)", async () => {
+    await searchAll("ksi");
+    expect(tables.pages.select).toHaveBeenCalledWith(expect.stringContaining("hidden"));
+    expect(tables.pages.eq).toHaveBeenCalledWith("hidden", false);
+  });
+
+  it("wynik grupy Moduły nie przekracza 5 pozycji", async () => {
     const strony = Array.from({ length: 5 }, (_, i) => ({
       id: `p${i}`,
       title: `Strona ${i}`,

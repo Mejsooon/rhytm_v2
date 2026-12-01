@@ -32,7 +32,7 @@ import {
   type FieldType,
   type PageField,
 } from "../fields";
-import { TypeChangeDialog } from "../editor/type-change-dialog";
+import { TypeChangeDialog } from "./type-change-dialog";
 import type { LoadedBlock } from "../load-page";
 import { TEMPLATES, templateSummaries, type TemplateKey } from "../templates";
 import { rowsForm, rowsLabel } from "../rows-label";
@@ -131,7 +131,7 @@ function zrobioneOpcje(
 // menu kolumn, „+” dodające pole, zwijane grupy, wiersze z komórkami edytowanymi wprost jak w Notion, kosz po najechaniu,
 // puste stany, podsumowania kolumn) i stopką ramki („Nowy wiersz” i „11 książek · …”) oraz pasek akcji zaznaczonych.
 // Na telefonie dotknięcie wiersza otwiera arkusz.
-// Działa tylko na danych bloku — bez tytułu strony. `onRemove` (z edytora) usuwa cały blok tabeli.
+// Działa tylko na danych bloku — bez tytułu strony.
 // `module="passwords"` (moduł Hasła, S2Passwords.dc.html): stałe kolumny (menu kolumny zablokowane, bez „+”
 // dodającego kolumnę), kolumna „Akcje” z oczkiem i „Kopiuj hasło”, a przy zamkniętym sejfie cała tabela
 // jest tylko do odczytu (bez „Nowy wiersz”, kosza i arkusza). Tekst jawny żyje tylko w komórkach i arkuszu.
@@ -139,7 +139,6 @@ function zrobioneOpcje(
 export function PageTable({
   block,
   today,
-  onRemove,
   module,
   templateKey = null,
   renderPhone,
@@ -151,7 +150,6 @@ export function PageTable({
 }: {
   block: LoadedBlock;
   today: IsoDate;
-  onRemove?: () => void;
   module?: "passwords";
   // Szablon strony bloku (strona Haseł: "passwords"); tabela bez zapisanych widoków dostaje te z szablonu
   templateKey?: TemplateKey | "passwords" | null;
@@ -444,7 +442,11 @@ export function PageTable({
   // bez szablonu pierwsze podsumowanie kolumny (bez samej liczby wierszy, którą już mówi rzeczownik), bez „Σ”
   const tekstStopki = React.useMemo(() => {
     const rzeczownik: [string, string, string] =
-      templateKey === "passwords" ? ["hasło", "hasła", "haseł"] : TEMPLATES[templateKey ?? "empty"].noun;
+      templateKey === "passwords"
+        ? ["hasło", "hasła", "haseł"]
+        : templateKey
+          ? TEMPLATES[templateKey].noun
+          : ["wiersz", "wiersze", "wierszy"];
     const forma = rowsForm(widoczneWiersze.length);
     const sz = podsumowaniaSzablonu.footer;
     const poleSzablonu = sz ? fields.find((f) => f.id === sz.field_id) : undefined;
@@ -807,20 +809,7 @@ export function PageTable({
                   >
                     Eksportuj całą tabelę (CSV)
                   </button>
-                  {((!modul && onRemove) || modul) && <div className={MENU_SEPARATOR} />}
-                  {!modul && onRemove && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuTabeli(false);
-                        onRemove();
-                      }}
-                      className={cn(POZYCJA, MENU_ITEM_DANGER)}
-                    >
-                      Usuń tabelę
-                    </button>
-                  )}
+                  {modul && <div className={MENU_SEPARATOR} />}
                   {modul && (
                     <button
                       type="button"

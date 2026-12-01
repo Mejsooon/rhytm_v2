@@ -1,0 +1,185 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { fakeTable } from "@/test-utils/fake-supabase";
+
+const { loadCalendar, expandOccurrences } = vi.hoisted(() => ({
+  loadCalendar: vi.fn(),
+  expandOccurrences: vi.fn(),
+}));
+vi.mock("@/features/calendar/load-calendar", () => ({ loadCalendar }));
+vi.mock("@/features/calendar/occurrences", () => ({ expandOccurrences }));
+
+import { loadSidebar } from "./load-sidebar";
+
+// 2026-12-03 12:00 UTC (czwartek)
+const TERAZ = new Date("2026-12-03T12:00:00Z");
+
+function nawyk(id: string, name: string, reszta: Record<string, unknown> = {}) {
+  return {
+    id,
+    name,
+    remind_at: null,
+    show_on_today: true,
+    created_at: "2026-11-01T00:00:00Z",
+    goal_qty: null,
+    goal_unit: null,
+    pinned: false,
+    ...reszta,
+  };
+}
+
+function wersja(habitId: string, type: string, validFrom = "2026-11-01") {
+  return { habit_id: habitId, valid_from: validFrom, schedule_type: type, weekdays: [], times_per_week: type === "times_per_week" ? 3 : null };
+}
+
+function baza(tabele: Record<string, ReturnType<typeof fakeTable>>) {
+  const pusta = fakeTable({ data: [], single: null });
+  return { from: vi.fn((t: string) => tabele[t] ?? pusta) };
+}
+
+describe("loadSidebar", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    loadCalendar.mockResolvedValue({ blocks: [], exceptions: [], sport: [] });
+    expandOccurrences.mockReturnValue([]);
+  });
+
+  it("nowe konto: bez liczników i bez przypiętych nawyków (zera ukryte)", async () => {
+    const wynik = await loadSidebar(baza({}) as never, "u1", TERAZ);
+    expect(wynik).toEqual({ counts: {}, pinned: [] });
+  });
+
+  it("„dziś” i tydzień liczy w strefie profilu", async () => {
+    // Kiritimati to UTC+14: 3.12 12:00 UTC to już 4.12; tydzień od poniedziałku do niedzieli 6.12
+    const profil = fakeTable({ single: { timezone: "Pacific/Kiritimati", week_start: "mon", clock: "24" } });
+    const odhaczenia = fakeTable({ data: [] });
+    await loadSidebar(baza({ profiles: profil, habit_checks: odhaczenia }) as never, "u1", TERAZ);
+    expect(loadCalendar).toHaveBeenCalledWith(
+      expect.anything(),
+      "u1",
+      { from: "2026-12-04", to: "2026-12-06" },
+      { timezone: "Pacific/Kiritimati", weekStart: "mon", clock: "24" },
+      "2026-12-04",
+      { wszystkieTreningi: true },
+    );
+    expect(odhaczenia.gte).toHaveBeenCalledWith("date", "2026-12-01");
+    expect(odhaczenia.lte).toHaveBeenCalledWith("date", "2026-12-04");
+  });
+
+  it("Kalendarz = wystąpienia dziś, Sport = nieukończone treningi do końca tygodnia", async () => {
+    expandOccurrences.mockReturnValue([{}, {}, {}]);
+    loadCalendar.mockResolvedValue({
+      blocks: [],
+      exceptions: [],
+      sport: [
+        { date: "2026-12-03", planned: true },
+        { date: "2026-12-05", planned: true },
+        { date: "2026-12-04", planned: false },
+      ],
+    });
+    const { counts } = await loadSidebar(baza({}) as never, "u1", TERAZ);
+    expect(expandOccurrences).toHaveBeenCalledWith([], [], "2026-12-03", "2026-12-03");
+    expect(counts.kalendarz).toBe(3);
+    expect(counts.sport).toBe(2);
+  });
+
+  it("Nawyki = zrobione/należne dziś; nawyk z archiwum się nie liczy", async () => {
+    const { counts } = await loadSidebar(
+      baza({
+        habits: fakeTable({ data: [nawyk("a", "Woda"), nawyk("b", "Czytanie"), nawyk("c", "Stary")] }),
+        habit_schedules: fakeTable({
+          data: [wersja("a", "daily"), wersja("b", "daily"), wersja("c", "daily"), wersja("c", "paused", "2026-11-20")],
+        }),
+        habit_checks: fakeTable({ data: [{ habit_id: "a", date: "2026-12-03" }] }),
+      }) as never,
+      "u1",
+      TERAZ,
+    );
+    expect(counts.nawyki).toBe("1/2");
+  });
+
+  it("przypięte: % zaplanowanych dni miesiąca do dziś; bez planu 0% (bez dzielenia przez zero)", async () => {
+    const { pinned } = await loadSidebar(
+      baza({
+        habits: fakeTable({
+          data: [
+            nawyk("a", "Woda 2 l", { pinned: true }),
+            nawyk("b", "Bieganie", { pinned: true }),
+            nawyk("c", "Nieprzypięty"),
+            nawyk("d", "W archiwum", { pinned: true }),
+          ],
+        }),
+        habit_schedules: fakeTable({
+          data: [wersja("a", "daily"), wersja("b", "times_per_week"), wersja("c", "daily"), wersja("d", "paused")],
+        }),
+        // 1–3 grudnia: Woda odhaczona 2 z 3 dni; listopad się nie liczy
+        habit_checks: fakeTable({
+          data: [
+            { habit_id: "a", date: "2026-12-01" },
+            { habit_id: "a", date: "2026-12-03" },
+          ],
+        }),
+      }) as never,
+      "u1",
+      TERAZ,
+    );
+    expect(pinned).toEqual([
+      { id: "a", name: "Woda 2 l", percent: 67 },
+      { id: "b", name: "Bieganie", percent: 0 },
+    ]);
+  });
+
+  it("Subskrypcje = aktywne wiersze, Hasła = liczba wpisów (tabele stron systemowych)", async () => {
+    const strony = fakeTable({
+      data: [
+        { id: "s", template_key: "subscriptions" },
+        { id: "p", template_key: "passwords" },
+      ],
+    });
+    const wiersze = fakeTable({
+      data: [
+        { block_id: "bs", values: { "f-akt": true } },
+        { block_id: "bs", values: { "f-akt": false } },
+        { block_id: "bs", values: { "f-akt": true } },
+        { block_id: "bp", values: {} },
+        { block_id: "bp", values: {} },
+      ],
+    });
+    const { counts } = await loadSidebar(
+      baza({
+        pages: strony,
+        page_blocks: fakeTable({ data: [{ id: "bs", page_id: "s" }, { id: "bp", page_id: "p" }] }),
+        page_fields: fakeTable({
+          data: [
+            { id: "f-akt", block_id: "bs", type: "checkbox", config: {} },
+            { id: "f-odn", block_id: "bs", type: "renewal", config: { active_field_id: "f-akt" } },
+          ],
+        }),
+        page_rows: wiersze,
+      }) as never,
+      "u1",
+      TERAZ,
+    );
+    expect(strony.eq).toHaveBeenCalledWith("is_system", true);
+    expect(strony.is).toHaveBeenCalledWith("deleted_at", null);
+    expect(wiersze.is).toHaveBeenCalledWith("deleted_at", null);
+    expect(counts.subskrypcje).toBe(2);
+    expect(counts.hasla).toBe(2);
+  });
+
+  it("błąd odczytu chowa tylko swój licznik", async () => {
+    loadCalendar.mockRejectedValue(new Error("x"));
+    const { counts, pinned } = await loadSidebar(
+      baza({
+        habits: fakeTable({ error: { message: "x" } }),
+        pages: fakeTable({ data: [{ id: "p", template_key: "passwords" }] }),
+        page_blocks: fakeTable({ data: [{ id: "bp", page_id: "p" }] }),
+        page_rows: fakeTable({ data: [{ block_id: "bp", values: {} }] }),
+      }) as never,
+      "u1",
+      TERAZ,
+    );
+    expect(counts).toEqual({ hasla: 1 });
+    expect(pinned).toEqual([]);
+  });
+});

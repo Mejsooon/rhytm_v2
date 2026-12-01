@@ -59,6 +59,7 @@ export function mapHabits(
       schedules,
       goalQty: h.goal_qty == null ? null : Number(h.goal_qty),
       goalUnit: h.goal_unit ?? null,
+      pinned: h.pinned ?? false,
     };
   });
 }

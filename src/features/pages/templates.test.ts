@@ -3,7 +3,6 @@ import { PALETA } from "./fields";
 import {
   buildTemplateBlocks,
   LEGACY_TEMPLATE_TITLES,
-  NEW_TABLE_BLOCK,
   PENDING_TO_TEMPLATE,
   TEMPLATE_KEYS,
   TEMPLATES,
@@ -22,8 +21,6 @@ function seqId() {
 
 describe("ikony szablonów", () => {
   it("ikony w formacie lucide:<nazwa>, wszystkie parsują się do nazwy Lucide", () => {
-    // S2NewPage: Pusta strona ma ikonę dokumentu (sama strona powstaje bez ikony — „Dodaj ikonę”)
-    expect(TEMPLATES.empty.icon).toBe("lucide:file-text");
     expect(TEMPLATES.books.icon).toBe("lucide:book-open");
     expect(TEMPLATES.projects.icon).toBe("lucide:rocket");
     expect(TEMPLATES.websites.icon).toBe("lucide:globe");
@@ -48,31 +45,6 @@ describe("bloki nowej strony z szablonu", () => {
     expect(buildTemplateBlocks(key, seqId()).map((b) => b.type)).toEqual(["table"]);
   });
 
-  it("empty: strona bez żadnych bloków (decyzja po kroku 2 — szybki start w edytorze)", () => {
-    expect(buildTemplateBlocks("empty", seqId())).toEqual([]);
-  });
-});
-
-describe("S2NewPage: krótki opis karty i „Dodatkowo”", () => {
-  it("hint to podpis karty szablonu z makiety", () => {
-    expect(TEMPLATE_KEYS.map((k) => TEMPLATES[k].hint)).toEqual([
-      "Zacznij od zera",
-      "Twoje książki",
-      "Twoje projekty",
-      "Twoje strony WWW",
-      "Twoje subskrypcje",
-    ]);
-  });
-
-  it("extra to linie „Dodatkowo” z makiety", () => {
-    expect(TEMPLATES.empty.extra).toBe("");
-    expect(TEMPLATES.books.extra).toBe("Średnia ocena w stopce tabeli.");
-    expect(TEMPLATES.projects.extra).toBe("Terminy trafią do kalendarza głównego.\nWidok Tablica z kolumnami statusów.");
-    expect(TEMPLATES.websites.extra).toBe("");
-    expect(TEMPLATES.subscriptions.extra).toBe(
-      "Karty: miesięcznie, rocznie, najbliższe odnowienie i aktywne.\nOdnowienia w kalendarzu i przypomnienie dzień wcześniej.\nSuma miesięczna w stopce tabeli.",
-    );
-  });
 });
 
 describe("buildTemplateBlocks", () => {
@@ -178,23 +150,8 @@ describe("buildTemplateBlocks", () => {
   });
 });
 
-describe("NEW_TABLE_BLOCK", () => {
-  it("Nazwa, Status (3 opcje), Data i dwa puste wiersze", () => {
-    const blok = NEW_TABLE_BLOCK(seqId());
-    expect(blok.fields.map((f) => [f.name, f.type, f.is_title])).toEqual([
-      ["Nazwa", "text", true],
-      ["Status", "status", false],
-      ["Data", "date", false],
-    ]);
-    expect(blok.fields[1].config.options?.map((o) => o.label)).toEqual(["Do zrobienia", "W toku", "Zrobione"]);
-    expect(blok.rows).toEqual([{ values: {} }, { values: {} }]);
-  });
-});
-
 describe("TEMPLATES i PENDING_TO_TEMPLATE", () => {
-  it("teksty z NewPage", () => {
-    expect(TEMPLATES.empty.name).toBe("Pusta strona");
-    expect(TEMPLATES.empty.desc).toBe("Zacznij od zera");
+  it("opisy modułów", () => {
     expect(TEMPLATES.books.desc).toBe("Twoje książki: czytane, przeczytane i na później.");
     expect(TEMPLATES.projects.desc).toBe("Projekty na studia, własne i dla klientów.");
     expect(TEMPLATES.websites.desc).toBe("Strony, które zbudowałeś albo budujesz dla klientów.");
@@ -212,7 +169,7 @@ describe("TEMPLATES i PENDING_TO_TEMPLATE", () => {
 
 describe("Hasła to moduł, nie szablon", () => {
   it("TEMPLATE_KEYS nie zawiera passwords", () => {
-    expect(TEMPLATE_KEYS).toEqual(["empty", "books", "projects", "websites", "subscriptions"]);
+    expect(TEMPLATE_KEYS).toEqual(["books", "projects", "websites", "subscriptions"]);
   });
 });
 
@@ -301,7 +258,6 @@ describe("szablony po polsku", () => {
       newLabel: "Nowa subskrypcja",
       noun: ["subskrypcja", "subskrypcje", "subskrypcji"],
     });
-    expect(TEMPLATES.empty).toMatchObject({ newLabel: "Nowy wiersz", noun: ["wiersz", "wiersze", "wierszy"] });
   });
 
   it("stare angielskie tytuły do migracji", () => {
@@ -459,9 +415,8 @@ describe("templateSummaries (S2Table: opis pod tabelą i podsumowanie grupy)", (
     expect(www.group).toBeNull();
   });
 
-  it("brak szablonu, pusta strona, Hasła albo brakujące pole / opcja: null", () => {
+  it("brak szablonu, Hasła albo brakujące pole / opcja: null", () => {
     expect(templateSummaries(null, [])).toEqual({ footer: null, group: null });
-    expect(templateSummaries("empty", [])).toEqual({ footer: null, group: null });
     expect(templateSummaries("passwords", [])).toEqual({ footer: null, group: null });
     const bezStatusu = polaSzablonu("books").filter((f) => f.name !== "Status");
     expect(templateSummaries("books", bezStatusu).footer).toBeNull();

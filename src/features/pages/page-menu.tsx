@@ -2,11 +2,11 @@
 
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { toast } from "sonner";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Copy,
+  ChevronUp,
   Ellipsis,
   Pencil,
   Smile,
@@ -24,14 +24,11 @@ import {
   MENU_SEPARATOR,
 } from "@/components/controls";
 import { cn } from "@/lib/utils";
-import { duplicatePage } from "./actions";
 import { DeletePageDialog } from "./delete-page-dialog";
 import { IconPicker } from "./icon-picker";
 import { PageIcon } from "./page-icon";
-import { BLAD_ZAPISU } from "./messages";
 import type { PageSummary } from "./load-pages";
 import type { PagesStore } from "./use-pages-store";
-import { showLimit } from "@/features/plan/limits";
 
 const POZYCJA = MENU_ITEM;
 // Telefon (CMPageMenu): pozycja to .m-row 44 px bez ikon, z linią pod spodem
@@ -44,7 +41,7 @@ const SKROT = "ml-auto text-xs tracking-[0.06em] text-muted-foreground";
 // (w nagłówku strony go nie ma), z `sheet` arkusz od dołu (telefon,
 // CMPageMenu.dc.html: pozycje .m-row 44 px bez ikon).
 // Web ma ikony lucide 16 px jak makieta.
-// Na webie kolejność zmienia się przeciąganiem w sidebarze, więc „Przenieś wyżej / niżej” jest tylko w arkuszu.
+// Kolejność: na webie „Przenieś w górę / w dół” (NWSidebar, obok przeciągania — WCAG 2.5.7), w arkuszu strzałki.
 // `pages` to cała lista w kolejności (dla „Przenieś wyżej / niżej”), `store` — optymistyczne zmiany.
 export function PageMenu({
   page,
@@ -76,8 +73,9 @@ export function PageMenu({
   const [usuwanie, setUsuwanie] = React.useState(false);
 
   const tytul = page.title.trim() === "" ? "Bez tytułu" : page.title;
-  // „Przenieś wyżej / niżej” działa w obrębie sekcji strony (Ulubione albo pozostałe), jak listy na telefonie
-  const sekcja = pages.filter((p) => p.favorite === page.favorite);
+  // „Przenieś wyżej / niżej” działa w obrębie sekcji strony (Ulubione albo pozostałe), jak listy na telefonie;
+  // ukryte moduły pomijamy, żeby przesunięcie zawsze było widać
+  const sekcja = pages.filter((p) => p.favorite === page.favorite && !p.hidden);
   const indeks = sekcja.findIndex((p) => p.id === page.id);
 
   function zmienOtwarcie(nowe: boolean) {
@@ -97,29 +95,13 @@ export function PageMenu({
     void store.reorder(ids);
   }
 
-  async function duplikuj() {
-    zmienOtwarcie(false);
-    let wynik: Awaited<ReturnType<typeof duplicatePage>> | null = null;
-    try {
-      wynik = await duplicatePage(page.id);
-    } catch {
-      wynik = null;
-    }
-    if (!wynik || !wynik.ok) {
-      if (!showLimit(wynik)) toast.error(BLAD_ZAPISU);
-      return;
-    }
-    router.push(`/strony/${wynik.id}`);
-  }
-
   // Ikony pozycji: tylko web (lucide, muted-foreground); arkusz telefonu ma same napisy jak CMPageMenu
   const ikony = sheet
-    ? { nazwa: null, ikona: null, dalej: null, duplikuj: null, usun: null, ulubione: null, wstecz: "←" }
+    ? { nazwa: null, ikona: null, dalej: null, usun: null, ulubione: null, wstecz: "←" }
     : {
         nazwa: <Pencil size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
         ikona: <Smile size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
         dalej: <ChevronRight size={14} aria-hidden="true" className="flex-none text-muted-foreground" />,
-        duplikuj: <Copy size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
         ulubione: <Star size={16} aria-hidden="true" className="flex-none text-muted-foreground" />,
         usun: <Trash2 size={16} aria-hidden="true" className="flex-none" />,
         wstecz: <ChevronLeft size={16} aria-hidden="true" />,
@@ -220,10 +202,6 @@ export function PageMenu({
           <span className="flex-1">Zmień ikonę</span>
           {ikony.dalej}
         </button>
-        <button type="button" role="menuitem" className={pozycja} onClick={duplikuj}>
-          {ikony.duplikuj}
-          <span className="flex-1">Duplikuj</span>
-        </button>
         {/* Tylko arkusz (telefon); makieta nie ma tej pozycji, ale telefon nie ma innego sposobu na zmianę kolejności */}
         {sheet && (
           <div className="m-row min-h-11 px-4">
@@ -263,6 +241,30 @@ export function PageMenu({
             {page.favorite ? "Usuń z ulubionych" : "Dodaj do ulubionych"}
           </span>
         </button>
+        {!sheet &&
+          (
+            [
+              ["Przenieś w górę", ChevronUp, -1, indeks <= 0],
+              ["Przenieś w dół", ChevronDown, 1, indeks < 0 || indeks >= sekcja.length - 1],
+            ] as const
+          ).map(([nazwa, Ikona, kierunek, wylaczone]) => (
+            <button
+              key={nazwa}
+              type="button"
+              role="menuitem"
+              // aria-disabled (nie disabled): pozycja zostaje w kolejności klawiatury, jak w makiecie
+              aria-disabled={wylaczone}
+              className={cn(POZYCJA, "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}
+              onClick={() => {
+                if (wylaczone) return;
+                zmienOtwarcie(false);
+                przenies(kierunek);
+              }}
+            >
+              <Ikona size={16} aria-hidden="true" className="flex-none text-muted-foreground" />
+              <span className="flex-1">{nazwa}</span>
+            </button>
+          ))}
         {!sheet && <div className={MENU_SEPARATOR} />}
         <button
           type="button"
@@ -321,10 +323,10 @@ export function PageMenu({
         page={page}
         open={usuwanie}
         onOpenChange={setUsuwanie}
-        // Usuwana strona jest otwarta: przechodzimy na /strony, zanim wróci odpowiedź. Nawigacja wypiera
+        // Usuwana strona jest otwarta: przechodzimy na /wiecej, zanim wróci odpowiedź. Nawigacja wypiera
         // trwającą akcję z kolejki routera, więc odświeżona trasa (404 usuniętej strony) się nie pokaże
         onDeleteStart={() => {
-          if (sciezka === `/strony/${page.id}`) router.replace("/strony");
+          if (sciezka === `/strony/${page.id}`) router.replace("/wiecej");
         }}
         onDeleted={() => store.removeLocal(page.id)}
       />

@@ -1,16 +1,16 @@
-// Szablony stron-tabel (NewPage) i dane wstawiane do RPC create_page.
+// Szablony modułów (tabele) i dane wstawiane do RPC create_page.
 // Pola, opcje i kolory pochodzą z makiet Books / Projects / Websites.
 import { PALETA } from "./fields";
 import type { FieldConfig, FieldType, PageField } from "./fields";
 import type { ColumnSummary, FilterCond, SortKey, StoredTableSettings, TableView } from "./table-model";
 
-export const TEMPLATE_KEYS = ["empty", "books", "projects", "websites", "subscriptions"] as const;
+export const TEMPLATE_KEYS = ["books", "projects", "websites", "subscriptions"] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
 // Dokładnie kształt jsonb, który przyjmuje create_page(p_title, p_icon, p_template_key, p_blocks)
 export type CreatePageBlock = {
   id: string;
-  type: "text" | "heading" | "todo" | "divider" | "table";
+  type: "table";
   content: Record<string, unknown>;
   fields: { id: string; name: string; type: FieldType; config: FieldConfig; is_title: boolean }[];
   rows: { values: Record<string, unknown> }[];
@@ -41,8 +41,6 @@ export type TemplateConfig = {
   icon: string;
   // Opis pod tytułem strony (S2Table)
   desc: string;
-  // Krótki podpis karty szablonu w oknie „Nowa strona” (S2NewPage)
-  hint: string;
   // Tekst przycisku „Nowy …” i odmiana rzeczownika do licznika wierszy (1 / 2–4 / 5+)
   newLabel: string;
   noun: [string, string, string];
@@ -51,8 +49,6 @@ export type TemplateConfig = {
   group: string | null;
   board: string | null;
   collapsed: string[];
-  // „Dodatkowo” w oknie „Nowa strona” (S2NewPage): linie oddzielone \n; pusty tekst = bez sekcji
-  extra: string;
   fields: TemplateField[];
   // Opcja Statusu, która znaczy „zrobione” (jej terminy nie są pilne)
   doneOption?: { field: string; option: string };
@@ -73,32 +69,10 @@ const POMARANCZ = PALETA[3];
 const SZARY = PALETA[7];
 
 export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
-  empty: {
-    name: "Pusta strona",
-    // Ikona karty w oknie „Nowa strona”; sama pusta strona powstaje bez ikony (S2EmptyPage: „Dodaj ikonę”)
-    icon: "lucide:file-text",
-    desc: "Zacznij od zera",
-    hint: "Zacznij od zera",
-    newLabel: "Nowy wiersz",
-    noun: ["wiersz", "wiersze", "wierszy"],
-    views: [],
-    group: null,
-    board: null,
-    collapsed: [],
-    extra: "",
-    fields: [
-      { key: "name", name: "Nazwa", type: "text", is_title: true, config: { empty_label: "Bez tytułu" } },
-    ],
-    sort: [],
-    footer: null,
-    groupSummary: null,
-    summaries: {},
-  },
   books: {
     name: "Książki",
     icon: "lucide:book-open",
     desc: "Twoje książki: czytane, przeczytane i na później.",
-    hint: "Twoje książki",
     newLabel: "Nowa książka",
     noun: ["książka", "książki", "książek"],
     views: [
@@ -115,7 +89,6 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     group: "status",
     board: "status",
     collapsed: [],
-    extra: "Średnia ocena w stopce tabeli.",
     fields: [
       { key: "title", name: "Tytuł", type: "text", is_title: true, config: { empty_label: "Bez tytułu" } },
       { key: "author", name: "Autor", type: "text" },
@@ -155,7 +128,6 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     name: "Projekty",
     icon: "lucide:rocket",
     desc: "Projekty na studia, własne i dla klientów.",
-    hint: "Twoje projekty",
     newLabel: "Nowy projekt",
     noun: ["projekt", "projekty", "projektów"],
     views: [
@@ -165,7 +137,6 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     group: "status",
     board: "status",
     collapsed: ["done"],
-    extra: "Terminy trafią do kalendarza głównego.\nWidok Tablica z kolumnami statusów.",
     fields: [
       { key: "name", name: "Nazwa", type: "text", is_title: true, config: { empty_label: "Bez nazwy" } },
       {
@@ -213,7 +184,6 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     name: "Strony WWW",
     icon: "lucide:globe",
     desc: "Strony, które zbudowałeś albo budujesz dla klientów.",
-    hint: "Twoje strony WWW",
     newLabel: "Nowa strona",
     noun: ["strona", "strony", "stron"],
     views: [
@@ -224,7 +194,6 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     group: "status",
     board: "status",
     collapsed: [],
-    extra: "",
     fields: [
       { key: "name", name: "Nazwa", type: "text", is_title: true, config: { empty_label: "Bez nazwy" } },
       { key: "url", name: "URL", type: "url" },
@@ -272,7 +241,6 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     name: "Subskrypcje",
     icon: "lucide:wallet",
     desc: "Twoje subskrypcje i ich odnowienia.",
-    hint: "Twoje subskrypcje",
     newLabel: "Nowa subskrypcja",
     noun: ["subskrypcja", "subskrypcje", "subskrypcji"],
     views: [
@@ -289,8 +257,6 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     group: "cat",
     board: "cat",
     collapsed: [],
-    extra:
-      "Karty: miesięcznie, rocznie, najbliższe odnowienie i aktywne.\nOdnowienia w kalendarzu i przypomnienie dzień wcześniej.\nSuma miesięczna w stopce tabeli.",
     fields: [
       { key: "name", name: "Nazwa", type: "text", is_title: true, config: { empty_label: "Bez nazwy" } },
       { key: "price", name: "Kwota cykliczna", type: "recurring", config: { default_cycle: "month" } },
@@ -336,15 +302,6 @@ export const LEGACY_TEMPLATE_TITLES: Record<"books" | "projects" | "websites" | 
   projects: "Projects",
   websites: "Websites",
   subscriptions: "Subscriptions",
-};
-
-// Dawne zdania pod tytułem (blok tekstu na początku strony z szablonu, przed Tabelami v3). Edytor ukrywa taki
-// niezmieniony blok, bo opis szablonu stoi teraz pod tytułem (S2Table); zmieniony tekst zostaje
-export const LEGACY_TEMPLATE_INTROS: Record<"books" | "projects" | "websites" | "subscriptions", string> = {
-  books: "Co czytam, co przeczytałem i co chcę przeczytać.",
-  projects: "Projekty na studia, własne i dla klientów.",
-  websites: "Strony klientów: URL, klient, status.",
-  subscriptions: "Twoje subskrypcje i ich odnowienia.",
 };
 
 // Widoki Haseł (S2Passwords: zakładki po Kategorii); strona systemowa nie ma szablonu w TEMPLATES
@@ -538,44 +495,7 @@ export function buildTemplateBlocks(key: TemplateKey, newId: () => string): Crea
     column_widths: {},
   };
 
-  // Pusta strona: bez bloków — edytor pokazuje szybki start „albo zacznij od:” (decyzja po kroku 2)
-  if (key === "empty") return [];
-
   // Sama tabela: opis szablonu stoi pod tytułem strony (S2Table), nie w bloku tekstu
   return [{ id: newId(), type: "table", content: { name: tpl.name, settings }, fields, rows: [] }];
 }
 
-// Nowa tabela z menu „/” (spec 6.8): Nazwa, Status (Wybór), Data i dwa puste wiersze
-export function NEW_TABLE_BLOCK(newId: () => string): CreatePageBlock {
-  const settings: StoredTableSettings = {
-    sort: [],
-    filters: [],
-    hidden_field_ids: [],
-    column_summaries: {},
-    pinned_cards: [],
-    column_widths: {},
-  };
-  return {
-    id: newId(),
-    type: "table",
-    content: { name: "", settings },
-    fields: [
-      { id: newId(), name: "Nazwa", type: "text", config: { empty_label: "Bez tytułu" }, is_title: true },
-      {
-        id: newId(),
-        name: "Status",
-        type: "status",
-        config: {
-          options: [
-            { id: newId(), label: "Do zrobienia", color: SZARY },
-            { id: newId(), label: "W toku", color: NIEBIESKI },
-            { id: newId(), label: "Zrobione", color: ZIELONY },
-          ],
-        },
-        is_title: false,
-      },
-      { id: newId(), name: "Data", type: "date", config: {}, is_title: false },
-    ],
-    rows: [{ values: {} }, { values: {} }],
-  };
-}

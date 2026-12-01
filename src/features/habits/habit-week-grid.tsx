@@ -48,6 +48,7 @@ export function HabitWeekGrid({
   onEdit,
   onArchive,
   onDelete,
+  onPin,
 }: {
   habits: Habit[];
   checks: Checks;
@@ -60,6 +61,7 @@ export function HabitWeekGrid({
   onEdit?: (habitId: string) => void;
   onArchive?: (habit: Habit) => void;
   onDelete?: (habit: Habit) => void;
+  onPin?: (habit: Habit) => void;
 }) {
   const [wszystkie, setWszystkie] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
@@ -257,6 +259,8 @@ export function HabitWeekGrid({
                   {(
                     [
                       ["Edytuj", () => onEdit?.(habit.id), ""],
+                      // NWHabits: przypięcie w pasku bocznym
+                      [habit.pinned ? "Odepnij z paska bocznego" : "Przypnij w pasku bocznym", () => onPin?.(habit), ""],
                       ["Archiwizuj", () => onArchive?.(habit), ""],
                       ["Usuń nawyk", () => onDelete?.(habit), MENU_ITEM_DANGER],
                     ] as const

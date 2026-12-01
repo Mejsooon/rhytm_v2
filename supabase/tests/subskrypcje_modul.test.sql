@@ -10,8 +10,7 @@ insert into public.pages (id, user_id, title, icon, template_key, position) valu
   ('00000000-0000-0000-0000-00000000a001', '00000000-0000-0000-0000-00000000000a', 'Moje opłaty', '', 'subscriptions', 0),
   ('00000000-0000-0000-0000-00000000b001', '00000000-0000-0000-0000-00000000000b', 'Przerobiona', '', 'subscriptions', 0);
 insert into public.page_blocks (id, user_id, page_id, type, position, content) values
-  ('00000000-0000-0000-0000-00000000a002', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000a001', 'text', 0, '{"text":"Twoje subskrypcje i ich odnowienia."}'),
-  ('00000000-0000-0000-0000-00000000a003', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000a001', 'table', 1, '{}'),
+  ('00000000-0000-0000-0000-00000000a003', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000a001', 'table', 0, '{}'),
   ('00000000-0000-0000-0000-00000000b003', '00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000b001', 'table', 0, '{}');
 insert into public.page_fields (id, user_id, block_id, name, type, config, position, is_title) values
   ('00000000-0000-0000-0000-00000000af01', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000a003', 'Nazwa', 'text', '{}', 0, true),
@@ -57,7 +56,7 @@ select throws_ok($$delete from public.pages where id = '00000000-0000-0000-0000-
 
 -- B: 5 zwykłych stron (limit Free pełny), przerobiona nie pasuje → powstaje nowy moduł
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
-insert into public.pages (title, icon, position) select 's' || n, '', n from generate_series(1, 4) as n;
+insert into public.pages (title, icon, position, template_key) select 's' || n, '', n, 'subscriptions' from generate_series(1, 4) as n;
 select lives_ok($$select public.ensure_subscriptions_page(current_setting('test.bloki')::jsonb)$$, 'moduł powstaje mimo pełnego limitu');
 select results_eq(
   $$select p.is_system from public.pages as p where p.id = '00000000-0000-0000-0000-00000000b001'$$,
@@ -68,7 +67,7 @@ select is(
    join public.pages as p on p.id = b.page_id
    where p.user_id = '00000000-0000-0000-0000-00000000000b' and p.is_system and f.config ->> 'system' = 'true'),
   3, 'nowy moduł ma 3 stałe kolumny');
-select throws_ok($$insert into public.pages (title, icon, position) values ('s6', '', 6)$$,
+select throws_ok($$insert into public.pages (title, icon, position, template_key) values ('s6', '', 6, 'subscriptions')$$,
   'P0001', 'limit_free:pages', 'limit liczy zwykłe strony, nie moduły');
 
 -- Usunięcie konta z modułem przechodzi

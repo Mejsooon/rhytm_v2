@@ -817,12 +817,9 @@ describe("useTableStore", () => {
       expect(result.current.settings.views).toEqual([]);
     });
 
-    it("bez szablonu, na pustej stronie i bez opcji templateKey: bez zapisu", async () => {
+    it("bez szablonu i bez opcji templateKey: bez zapisu", async () => {
       const b = blok();
-      const { rerender } = renderHook(({ k }: { k: "empty" | null }) => useTableStore(b, undefined, k), {
-        initialProps: { k: null as "empty" | null },
-      });
-      rerender({ k: "empty" });
+      renderHook(() => useTableStore(b, undefined, null));
       await act(async () => {});
       expect(actions.saveTableSettings).not.toHaveBeenCalled();
     });

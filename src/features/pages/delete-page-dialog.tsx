@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/controls";
 import { countPageRows, deletePage, restorePage } from "./actions";
 import { rowsForm, rowsLabel } from "./rows-label";
-import { BLAD_ZAPISU } from "./messages";
+import { BLAD_ZAPISU, MODUL_JUZ_JEST } from "./messages";
 import type { PageSummary } from "./load-pages";
 import { showLimit } from "@/features/plan/limits";
 
@@ -79,15 +79,13 @@ export function DeletePageDialog({
       action: {
         label: "Cofnij",
         onClick: async () => {
-          let przywrocono = false;
           try {
             const wynik = await restorePage(page.id);
-            if (showLimit(wynik)) return;
-            przywrocono = wynik.ok;
+            if (wynik.ok || showLimit(wynik)) return;
+            toast.error(wynik.message === MODUL_JUZ_JEST ? MODUL_JUZ_JEST : BLAD_ZAPISU);
           } catch {
-            przywrocono = false;
+            toast.error(BLAD_ZAPISU);
           }
-          if (!przywrocono) toast.error(BLAD_ZAPISU);
         },
       },
     });
