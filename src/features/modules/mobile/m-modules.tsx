@@ -42,9 +42,9 @@ export function MModules({ pages }: { pages: PageSummary[] }) {
   const [zajete, setZajete] = React.useState(false);
   const [komunikat, setKomunikat] = React.useState("");
   const [fokus, setFokus] = React.useState<string | null>(null);
-  const przeciaganie = React.useRef<{ id: string; y: number; h: number; start: string[]; ids: string[] } | null>(
-    null,
-  );
+  // Odpięcie nasłuchu okna trwającego przeciągania (także przy odmontowaniu)
+  const odepnij = React.useRef<(() => void) | null>(null);
+  React.useEffect(() => () => odepnij.current?.(), []);
 
   // Przestawiony wiersz zmienia miejsce w DOM — fokus wraca na jego uchwyt
   React.useEffect(() => {
@@ -55,15 +55,22 @@ export function MModules({ pages }: { pages: PageSummary[] }) {
   const wlaczone = kolejnosc.map((id) => pages.find((p) => p.id === id)).filter((p) => p !== undefined);
   const doDodania = CATALOG.filter((m) => !pages.some((p) => p.templateKey === m.key && !p.hidden));
 
-  function zapisz(ids: string[]) {
+  // Zapis kolejności; błąd cofa widok do poprzedniej
+  function zapisz(ids: string[], poprzednie: string[]) {
     setKolejnosc(ids);
-    // Pełna lista: ukryte na końcu, żeby ich pozycje nie dublowały się z włączonymi
-    const ukryte = pages.filter((p) => p.hidden).map((p) => p.id);
-    void reorderPages([...ids, ...ukryte])
+    // Pełna lista: ukryte zostają na swoich miejscach (jak na webie), włączone wchodzą w kolejne wolne
+    let k = 0;
+    const pelna = pages.map((p) => (p.hidden ? p.id : ids[k++]));
+    void reorderPages(pelna)
       .then((w) => {
-        if (!w.ok) toast.error(w.message);
+        if (w.ok) return;
+        setKolejnosc(poprzednie);
+        toast.error(w.message);
       })
-      .catch(() => toast.error(BLAD));
+      .catch(() => {
+        setKolejnosc(poprzednie);
+        toast.error(BLAD);
+      });
   }
 
   function przesun(ids: string[], id: string, o: number): string[] {
@@ -136,32 +143,40 @@ export function MModules({ pages }: { pages: PageSummary[] }) {
                     if (nowe === kolejnosc) return;
                     setFokus(p.id);
                     setKomunikat(`${nazwa}: pozycja ${nowe.indexOf(p.id) + 1} z ${nowe.length}`);
-                    zapisz(nowe);
+                    zapisz(nowe, kolejnosc);
                   }}
                   onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                    if (e.button !== 0) return;
+                    odepnij.current?.();
+                    // Nasłuch na oknie, nie capture: React przenosi przeciągany <li> w DOM i przeglądarka gubi capture
                     const h = e.currentTarget.closest("li")?.getBoundingClientRect().height || 56;
-                    przeciaganie.current = { id: p.id, y: e.clientY, h, start: kolejnosc, ids: kolejnosc };
-                  }}
-                  onPointerMove={(e) => {
-                    const d = przeciaganie.current;
-                    if (!d) return;
-                    const krok = Math.round((e.clientY - d.y) / d.h);
-                    if (krok === 0) return;
-                    const nowe = przesun(d.ids, d.id, krok);
-                    d.y += (nowe.indexOf(d.id) - d.ids.indexOf(d.id)) * d.h;
-                    d.ids = nowe;
-                    setKolejnosc(nowe);
-                  }}
-                  onPointerUp={() => {
-                    const d = przeciaganie.current;
-                    przeciaganie.current = null;
-                    if (d && d.ids.join() !== d.start.join()) zapisz(d.ids);
-                  }}
-                  onPointerCancel={() => {
-                    const d = przeciaganie.current;
-                    przeciaganie.current = null;
-                    if (d) setKolejnosc(d.start);
+                    const start = kolejnosc;
+                    const d = { y: e.clientY, ids: start };
+                    const ruch = (ev: PointerEvent) => {
+                      const krok = Math.round((ev.clientY - d.y) / h);
+                      if (krok === 0) return;
+                      const nowe = przesun(d.ids, p.id, krok);
+                      d.y += (nowe.indexOf(p.id) - d.ids.indexOf(p.id)) * h;
+                      d.ids = nowe;
+                      setKolejnosc(nowe);
+                    };
+                    const koniec = () => {
+                      odepnij.current?.();
+                      if (d.ids.join() !== start.join()) zapisz(d.ids, start);
+                    };
+                    const anuluj = () => {
+                      odepnij.current?.();
+                      setKolejnosc(start);
+                    };
+                    window.addEventListener("pointermove", ruch);
+                    window.addEventListener("pointerup", koniec);
+                    window.addEventListener("pointercancel", anuluj);
+                    odepnij.current = () => {
+                      window.removeEventListener("pointermove", ruch);
+                      window.removeEventListener("pointerup", koniec);
+                      window.removeEventListener("pointercancel", anuluj);
+                      odepnij.current = null;
+                    };
                   }}
                 >
                   <List size={18} aria-hidden="true" />

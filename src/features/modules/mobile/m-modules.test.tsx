@@ -104,14 +104,57 @@ describe("MModules", () => {
     expect(reorderPages).not.toHaveBeenCalled();
   });
 
-  it("przeciąganie uchwytu (zdarzenia wskaźnika) przestawia moduł i zapisuje po puszczeniu", () => {
+  it("przeciąganie w dół (ruch i puszczenie na oknie) przestawia moduł i zapisuje po puszczeniu", () => {
     render(<MModules pages={STRONY} />);
     const uchwyt = screen.getByRole("button", { name: "Zmień kolejność: Projekty" });
-    fireEvent.pointerDown(uchwyt, { clientY: 100, pointerId: 1 });
-    fireEvent.pointerMove(uchwyt, { clientY: 160, pointerId: 1 });
+    fireEvent.pointerDown(uchwyt, { clientY: 100, pointerId: 1, button: 0 });
+    // Przeciągany <li> zmienia miejsce w DOM i gubi capture — zdarzenia przychodzą na okno
+    fireEvent.pointerMove(window, { clientY: 160, pointerId: 1 });
+    const wiersze = within(screen.getByRole("list", { name: "Włączone moduły" })).getAllByRole("listitem");
+    expect(wiersze.map((w) => w.querySelector("b")?.textContent)).toEqual(["Hasła", "Książki", "Projekty"]);
     expect(reorderPages).not.toHaveBeenCalled();
-    fireEvent.pointerUp(uchwyt, { clientY: 160, pointerId: 1 });
+    fireEvent.pointerUp(window, { clientY: 160, pointerId: 1 });
     expect(reorderPages).toHaveBeenCalledWith(["b", "p", "w"]);
+    // Po puszczeniu nasłuch odpięty: kolejny ruch nic nie zmienia
+    fireEvent.pointerMove(window, { clientY: 400, pointerId: 1 });
+    fireEvent.pointerUp(window, { clientY: 400, pointerId: 1 });
+    expect(reorderPages).toHaveBeenCalledTimes(1);
+  });
+
+  it("przeciąganie prawym przyciskiem nic nie robi", () => {
+    render(<MModules pages={STRONY} />);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Zmień kolejność: Projekty" }), { clientY: 100, button: 2 });
+    fireEvent.pointerMove(window, { clientY: 160 });
+    fireEvent.pointerUp(window, { clientY: 160 });
+    expect(reorderPages).not.toHaveBeenCalled();
+  });
+
+  it("ukryte moduły zostają na swoich miejscach w zapisywanej kolejności (jak na webie)", () => {
+    const strony = [
+      strona("p", "Projekty", { templateKey: "projects", position: 0 }),
+      strona("w", "Strony WWW", { templateKey: "websites", hidden: true, position: 1 }),
+      strona("b", "Książki", { templateKey: "books", position: 2 }),
+    ];
+    render(<MModules pages={strony} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Zmień kolejność: Książki" }), { key: "ArrowUp" });
+    expect(reorderPages).toHaveBeenCalledWith(["b", "w", "p"]);
+  });
+
+  it("błąd zapisu kolejności (odpowiedź albo wyjątek) cofa widok i pokazuje toast", async () => {
+    const kolejnosc = () =>
+      within(screen.getByRole("list", { name: "Włączone moduły" }))
+        .getAllByRole("listitem")
+        .map((w) => w.querySelector("b")?.textContent);
+    reorderPages.mockResolvedValueOnce({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." });
+    render(<MModules pages={STRONY} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Zmień kolejność: Książki" }), { key: "ArrowUp" });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie."));
+    expect(kolejnosc()).toEqual(["Hasła", "Projekty", "Książki"]);
+
+    reorderPages.mockRejectedValueOnce(new Error("sieć"));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Zmień kolejność: Książki" }), { key: "ArrowUp" });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    expect(kolejnosc()).toEqual(["Hasła", "Projekty", "Książki"]);
   });
 
   it("na webie ta sama treść w wąskiej kolumnie", () => {
