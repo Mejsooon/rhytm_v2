@@ -46,7 +46,7 @@ const PROJECTS = [
 ];
 
 // Blok z szablonu w układzie Tablica (ustawienia „Wszystkich”), z dodatkowymi ustawieniami
-function blok(key: TemplateKey, wiersze: Record<string, unknown>[], ustawienia: Record<string, unknown> = {}): LoadedBlock {
+function blok(key: TemplateKey | null, wiersze: Record<string, unknown>[], ustawienia: Record<string, unknown> = {}): LoadedBlock {
   const b = stronaTestowa(key, "Strona", wiersze).blocks[0];
   return {
     ...b,
@@ -116,7 +116,7 @@ describe("Tablica (kanban)", () => {
   });
 
   it("bez szablonu: pierwsze pole Wyboru albo Statusu", () => {
-    const b = blok("empty", []);
+    const b = blok(null, []);
     const zPolem: LoadedBlock = {
       ...b,
       fields: [
@@ -132,7 +132,7 @@ describe("Tablica (kanban)", () => {
 
   it("bez pola Wyboru i Statusu: komunikat i przycisk dodania pola", async () => {
     const user = userEvent.setup();
-    render(<PageTable block={blok("empty", [])} today={TODAY} />);
+    render(<PageTable block={blok(null, [])} today={TODAY} />);
     expect(screen.queryAllByRole("region")).toHaveLength(0);
     expect(screen.getByText("Tablica potrzebuje pola Wybór albo Status.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "+ Pole" }));

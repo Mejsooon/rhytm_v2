@@ -22,8 +22,6 @@ export const fieldNameSchema = z
   .min(1, "Podaj nazwę pola.")
   .max(60, "Nazwa pola może mieć maksymalnie 60 znaków.");
 
-export const blockTypeSchema = z.enum(["text", "heading", "todo", "divider", "table"]);
-
 export const fieldTypeSchema = z.enum([
   "text",
   "number",

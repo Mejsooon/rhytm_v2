@@ -165,24 +165,20 @@ describe("PageTable", () => {
       expect(screen.getByRole("button", { name: "Sortuj" })).toBeInTheDocument();
     });
 
-    it("„⋯” (S2TableMenu): Nowa kolumna, Importuj z CSV…, Eksportuj całą tabelę (CSV), Usuń tabelę", async () => {
+    it("„⋯” (S2TableMenu): Nowa kolumna, Importuj z CSV…, Eksportuj całą tabelę (CSV), bez „Usuń tabelę”", async () => {
       const user = userEvent.setup();
-      const usun = vi.fn();
-      render(<PageTable block={blok("books", BOOKS)} today={TODAY} onRemove={usun} />);
+      render(<PageTable block={blok("books", BOOKS)} today={TODAY} />);
       await user.click(screen.getByRole("button", { name: "Menu tabeli" }));
       const menu = await screen.findByRole("menu", { name: "Menu tabeli" });
       expect(within(menu).getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
         "Nowa kolumna",
         "Importuj z CSV…",
         "Eksportuj całą tabelę (CSV)",
-        "Usuń tabelę",
       ]);
       expect(within(menu).getByRole("menuitem", { name: "Importuj z CSV…" })).toBeEnabled();
-      await user.click(within(menu).getByRole("menuitem", { name: "Usuń tabelę" }));
-      expect(usun).toHaveBeenCalledTimes(1);
     });
 
-    it("„⋯”: bez onRemove nie ma „Usuń tabelę”; CSV woła przekazane funkcje", async () => {
+    it("„⋯”: CSV woła przekazane funkcje", async () => {
       const user = userEvent.setup();
       const importuj = vi.fn();
       const eksportuj = vi.fn();
@@ -2073,7 +2069,7 @@ describe("PageTable", () => {
 
     it("ponad 500 zaznaczonych: toast „Maksymalnie 500 wierszy naraz” bez wołania akcji i bez znikania wierszy", async () => {
       const user = userEvent.setup();
-      const b = stronaTestowa("empty", "Strona", Array.from({ length: 501 }, (_, i) => ({ Nazwa: `w${i}` }))).blocks[0];
+      const b = stronaTestowa(null, "Strona", Array.from({ length: 501 }, (_, i) => ({ Nazwa: `w${i}` }))).blocks[0];
       render(<PageTable block={b} today={TODAY} />);
       await user.click(screen.getByRole("checkbox", { name: "Zaznacz wszystkie widoczne" }));
       await user.click(screen.getByRole("button", { name: "Usuń" }));

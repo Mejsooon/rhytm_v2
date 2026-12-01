@@ -850,7 +850,7 @@ export function useTableStore(
   const widokiSzablonuRef = useRef(false);
   useEffect(() => {
     if (widokiSzablonuRef.current) return;
-    if (templateKey === null || templateKey === "empty") return;
+    if (templateKey === null) return;
     const surowaUstawienia = (block.content.settings ?? {}) as Record<string, unknown>;
     if ("views" in surowaUstawienia) return;
     widokiSzablonuRef.current = true;

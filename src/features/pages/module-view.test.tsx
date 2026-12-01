@@ -1,0 +1,127 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const actions = vi.hoisted(() => ({
+  renamePage: vi.fn(),
+  setPageIcon: vi.fn(),
+  setFavorite: vi.fn(),
+  reorderPages: vi.fn(),
+  deletePage: vi.fn(),
+  restorePage: vi.fn(),
+  countPageRows: vi.fn(),
+  updateBlockContent: vi.fn(),
+  addField: vi.fn(),
+  addRow: vi.fn(),
+  changeFieldType: vi.fn(),
+  deleteField: vi.fn(),
+  deleteRow: vi.fn(),
+  reorderFields: vi.fn(),
+  restoreRow: vi.fn(),
+  updateField: vi.fn(),
+  updateRow: vi.fn(),
+  saveTableSettings: vi.fn(),
+}));
+const { toast } = vi.hoisted(() => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/strony/p1",
+  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+vi.mock("sonner", () => ({ toast }));
+vi.mock("./actions", () => actions);
+vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => ({ status: "ladowanie" }) }));
+
+import { stronaTestowa } from "./table/test-page";
+import { ModuleView } from "./module-view";
+
+// Nagłówek telefonu (.m-head), ukryty od 800 px
+function naglowekTelefonu() {
+  return screen.getAllByRole("banner").find((h) => h.className.includes("min-[800px]:hidden"));
+}
+
+describe("ModuleView", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    for (const a of Object.values(actions)) a.mockResolvedValue({ ok: true });
+  });
+
+  it("Książki: tytuł, opis szablonu, tabela i „Nowa książka”; bez edytora bloków", () => {
+    render(<ModuleView data={stronaTestowa("books", "Książki", [{ Tytuł: "Diuna", Status: "Czytam" }])} />);
+    expect(screen.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue("Książki");
+    expect(screen.getByText("Twoje książki: czytane, przeczytane i na później.")).toBeInTheDocument();
+    expect(screen.getAllByRole("table").length).toBeGreaterThan(0);
+    const web = screen.getAllByRole("banner")[0];
+    expect(within(web).getByRole("button", { name: "Nowa książka" })).toBeInTheDocument();
+    expect(web.textContent).toContain("Moduły");
+    expect(screen.queryByRole("combobox", { name: "Nowy blok" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Nowy blok" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Usuń blok" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Szablony" })).toBeNull();
+    expect(screen.queryByText("Dodaj stronę")).toBeNull();
+    expect(screen.queryByText("albo zacznij od:")).toBeNull();
+  });
+
+  it("„Nowa książka” dodaje wiersz do tabeli", async () => {
+    const user = userEvent.setup();
+    actions.addRow.mockImplementation(async (_b: string, values: Record<string, unknown>) => ({
+      ok: true,
+      row: { id: "srv-w", values, position: 9, deletedAt: null },
+    }));
+    render(<ModuleView data={stronaTestowa("books", "Książki", [])} />);
+    await user.click(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: "Nowa książka" }));
+    await waitFor(() => expect(actions.addRow).toHaveBeenCalledWith("blok-1", expect.any(Object)));
+  });
+
+  it("menu tabeli nie ma „Usuń tabelę”", async () => {
+    const user = userEvent.setup();
+    render(<ModuleView data={stronaTestowa("books", "Książki", [])} />);
+    await user.click(screen.getByRole("button", { name: "Menu tabeli" }));
+    const menu = await screen.findByRole("menu", { name: "Menu tabeli" });
+    expect(within(menu).queryByRole("menuitem", { name: "Usuń tabelę" })).toBeNull();
+  });
+
+  it("tytuł zapisuje się po utracie fokusu, a błąd przywraca poprzedni", async () => {
+    const user = userEvent.setup();
+    render(<ModuleView data={stronaTestowa("projects", "Projekty", [])} />);
+    const pole = screen.getByRole("textbox", { name: "Nazwa strony" });
+    await user.type(pole, "!");
+    await user.tab();
+    await waitFor(() => expect(actions.renamePage).toHaveBeenCalledWith("p1", "Projekty!"));
+
+    actions.renamePage.mockResolvedValue({ ok: false, message: "x" });
+    await user.type(pole, "?");
+    await user.tab();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(pole).toHaveValue("Projekty!");
+  });
+
+  it("telefon: nagłówek z „Wstecz” do /wiecej i menu modułu", async () => {
+    const user = userEvent.setup();
+    render(<ModuleView data={stronaTestowa("books", "Książki", [{ Tytuł: "Diuna" }])} />);
+    const naglowek = naglowekTelefonu()!;
+    expect(within(naglowek).getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
+    await user.click(within(naglowek).getByRole("button", { name: "Więcej" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText("Zmień nazwę")).toBeInTheDocument();
+  });
+
+  it("Subskrypcje na telefonie dalej mają ekran MSubs (bez nagłówka modułu)", () => {
+    render(
+      <ModuleView
+        data={stronaTestowa("subscriptions", "Subskrypcje", [
+          { Nazwa: "Netflix", "Kwota cykliczna": { amount: 43, cycle: "month" }, "Data odnowienia": "2026-11-21", Kategoria: "Rozrywka", Aktywna: true },
+        ])}
+      />,
+    );
+    expect(screen.getByRole("radiogroup", { name: "Filtr" })).toBeInTheDocument();
+    expect(screen.getByText("Miesięcznie")).toBeInTheDocument();
+    expect(naglowekTelefonu()).toBeUndefined();
+  });
+
+  it("ukryty moduł otwarty po adresie wygląda jak zwykły", () => {
+    const d = stronaTestowa("websites", "Strony WWW", []);
+    render(<ModuleView data={{ ...d, page: { ...d.page, hidden: true } }} />);
+    expect(screen.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue("Strony WWW");
+    expect(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: "Nowa strona" })).toBeInTheDocument();
+  });
+});

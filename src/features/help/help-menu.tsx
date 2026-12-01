@@ -28,7 +28,6 @@ const SKROTY: [string, string][] = [
   ["Szukaj", "⌘K"],
   ["Szybkie dodawanie", "⌘⇧K"],
   ["Schowaj pasek boczny", "⌘\\"],
-  ["Wstaw blok na stronie", "/"],
   ["Zmień nazwę strony", "F2"],
   ["Ta lista", "?"],
 ];

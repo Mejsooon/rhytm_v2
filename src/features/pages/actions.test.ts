@@ -19,10 +19,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/cache", () => ({ revalidatePath }));
 
 import {
-  addBlock,
   addRow,
-  createBlankPage,
-  createPageFromTemplate,
   addModule,
   restorePage,
   setModuleHidden,
@@ -47,7 +44,6 @@ import {
   setPageIcon,
   updateBlockContent,
 } from "./actions";
-import { buildTemplateBlocks } from "./templates";
 
 const STRONA = "a1000000-0000-4000-8000-000000000001";
 const BLOK = "a2000000-0000-4000-8000-000000000001";
@@ -96,10 +92,8 @@ afterEach(() => {
 
 describe("bez sesji", () => {
   it.each([
-    ["createBlankPage", () => createBlankPage()],
     ["addModule", () => addModule("books")],
     ["setModuleHidden", () => setModuleHidden(STRONA, true)],
-    ["createPageFromTemplate", () => createPageFromTemplate("books", "")],
     ["deleteRow", () => deleteRow(WIERSZ)],
     ["updateRow", () => updateRow(WIERSZ, {})],
     ["deleteRows", () => deleteRows([WIERSZ])],
@@ -115,60 +109,10 @@ describe("bez sesji", () => {
 });
 
 describe("strony", () => {
-  it("createBlankPage woła create_page bez szablonu i bez bloków", async () => {
-    const w = await createBlankPage();
-    expect(w).toEqual({ ok: true, id: STRONA });
-    expect(rpc).toHaveBeenCalledWith("create_page", {
-      p_title: "",
-      p_icon: "",
-      p_template_key: null,
-      p_blocks: [],
-    });
-    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
-  });
-
-  it("createPageFromTemplate('books', '') bierze nazwę szablonu i bloki z buildTemplateBlocks", async () => {
-    let n = 0;
-    vi.spyOn(crypto, "randomUUID").mockImplementation(
-      () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}` as `${string}-${string}-${string}-${string}-${string}`,
-    );
-    const w = await createPageFromTemplate("books", "  ");
-    expect(w).toEqual({ ok: true, id: STRONA });
-    let m = 0;
-    const oczekiwane = buildTemplateBlocks(
-      "books",
-      () => `00000000-0000-4000-8000-${String(++m).padStart(12, "0")}`,
-    );
-    expect(rpc).toHaveBeenCalledWith("create_page", {
-      p_title: "Książki",
-      p_icon: "lucide:book-open",
-      p_template_key: "books",
-      p_blocks: oczekiwane,
-    });
-  });
-
-  it("createPageFromTemplate('empty', '') tworzy stronę „Bez tytułu” bez ikony i bez bloków (S2EmptyPage)", async () => {
-    await createPageFromTemplate("empty", "");
-    expect(rpc).toHaveBeenCalledWith("create_page", {
-      p_title: "",
-      p_icon: "",
-      p_template_key: "empty",
-      p_blocks: [],
-    });
-  });
-
-  it("createPageFromTemplate zostawia własny tytuł", async () => {
-    await createPageFromTemplate("projects", "Moje projekty");
-    expect(rpc.mock.calls[0][1]).toMatchObject({ p_title: "Moje projekty", p_template_key: "projects" });
-  });
-
   it("zod odrzuca tytuł strony dłuższy niż 200 znaków", async () => {
     const w = await renamePage(STRONA, "x".repeat(201));
     expect(w.ok).toBe(false);
     expect(tables.pages.update).not.toHaveBeenCalled();
-    const s = await createPageFromTemplate("books", "x".repeat(201));
-    expect(s.ok).toBe(false);
-    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("deletePage ustawia deleted_at i odświeża sidebar", async () => {
@@ -422,23 +366,6 @@ describe("bloki i ustawienia", () => {
   it("setFavorite odrzuca nie-boolean", async () => {
     expect((await setFavorite(STRONA, "tak" as unknown as boolean)).ok).toBe(false);
     expect(tables.pages.update).not.toHaveBeenCalled();
-  });
-
-  it("addBlock('table') wstawia blok, pola i dwa wiersze", async () => {
-    tables.page_blocks = fakeTable({ single: null });
-    tables.page_rows = fakeTable({
-      data: [
-        { id: WIERSZ, values: {}, position: 0, deleted_at: null },
-        { id: STRONA, values: {}, position: 1, deleted_at: null },
-      ],
-    });
-    const w = await addBlock(STRONA, "table");
-    expect(w.ok).toBe(true);
-    if (!w.ok) return;
-    expect(w.block.type).toBe("table");
-    expect(w.block.fields.map((f) => f.name)).toEqual(["Nazwa", "Status", "Data"]);
-    expect(w.block.rows).toHaveLength(2);
-    expect(tables.page_fields.insert).toHaveBeenCalledTimes(1);
   });
 
   it("saveTableSettings scala patch z istniejącymi ustawieniami", async () => {

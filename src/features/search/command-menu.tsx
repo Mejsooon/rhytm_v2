@@ -47,7 +47,7 @@ const AKCJE: Pozycja[] = [
   { grupa: "Akcje", title: "Dodaj aktywność", meta: "tenis, rower…", akcja: "aktywnosc" },
   { grupa: "Akcje", title: "Zapisz sen", href: "/nawyki?nowy=sen" },
   { grupa: "Akcje", title: "Nowy nawyk", akcja: "nawyk" },
-  { grupa: "Akcje", title: "Nowa strona", href: "/strony/nowa" },
+  { grupa: "Akcje", title: "Dodaj moduł", href: "/wiecej/moduly" },
 ];
 
 const IKONY: Record<string, [string, string]> = {

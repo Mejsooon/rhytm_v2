@@ -2,20 +2,21 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
-import { EditorView } from "@/features/pages/editor/editor-view";
+import { ModuleView } from "@/features/pages/module-view";
 import { loadPage } from "@/features/pages/load-page";
 import { loadPages } from "@/features/pages/load-pages";
 
 async function Strona({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  // Lista stron (dla menu strony na telefonie) — loadPages jest w cache() razem z layoutem
+  // Lista stron (dla menu modułu na telefonie) — loadPages jest w cache() razem z layoutem
   const [dane, strony] = await Promise.all([loadPage(id), loadPages()]);
   if (!dane) notFound();
 
   // Strony systemowe to moduły (Subskrypcje, Hasła) — mają własne adresy
   if (dane.page.isSystem) redirect(dane.page.templateKey === "subscriptions" ? "/subskrypcje" : "/hasla");
-  return <EditorView data={dane} pages={strony} />;
+  // Ukryty moduł otwarty po adresie działa normalnie (ukrycie dotyczy tylko list)
+  return <ModuleView data={dane} pages={strony} />;
 }
 
 export default function StronaPage({ params }: { params: Promise<{ id: string }> }) {

@@ -133,7 +133,7 @@ export function MPages({ pages, subskrypcje }: { pages: PageSummary[]; subskrypc
                           {strona.title.trim() === "" ? "Bez tytułu" : strona.title}
                         </span>
                         <span className="text-xs text-muted-foreground tabular-nums">
-                          {(strona.templateKey === null || strona.templateKey === "empty") && strona.rowCount === 0
+                          {strona.templateKey === null && strona.rowCount === 0
                             ? "pusta strona"
                             : rowsLabel(strona.rowCount)}
                         </span>

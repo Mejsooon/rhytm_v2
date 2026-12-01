@@ -48,7 +48,7 @@ describe("SearchView", () => {
     expect(screen.getByRole("link", { name: "Nowy blok" })).toHaveAttribute("href", "/dzis?szybko=blok");
     expect(screen.getByRole("link", { name: "Zapisz bieg" })).toHaveAttribute("href", "/sport?nowy=bieg");
     expect(screen.getByRole("link", { name: "Wpis snu" })).toHaveAttribute("href", "/nawyki?nowy=sen");
-    expect(screen.getByRole("link", { name: "Nowa strona" })).toHaveAttribute("href", "/strony/nowa");
+    expect(screen.getByRole("link", { name: "Dodaj moduł" })).toHaveAttribute("href", "/wiecej/moduly");
     expect(screen.queryByText("Ostatnio")).not.toBeInTheDocument();
   });
 

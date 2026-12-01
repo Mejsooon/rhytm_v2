@@ -30,7 +30,7 @@ const SZYBKIE_AKCJE = [
   { href: "/dzis?szybko=blok", etykieta: "Nowy blok", ikona: Plus },
   { href: "/sport?nowy=bieg", etykieta: "Zapisz bieg", ikona: Pencil },
   { href: "/nawyki?nowy=sen", etykieta: "Wpis snu", ikona: Moon },
-  { href: "/strony/nowa", etykieta: "Nowa strona", ikona: Table2 },
+  { href: "/wiecej/moduly", etykieta: "Dodaj moduł", ikona: Table2 },
 ];
 
 export function SearchView() {

@@ -15,14 +15,14 @@ export const SUBSKRYPCJE: Record<string, unknown>[] = [
 
 // Strona z szablonu z wierszami podanymi po nazwach pól i etykietach opcji
 export function stronaTestowa(
-  key: TemplateKey,
+  key: TemplateKey | null,
   title: string,
   wiersze: Record<string, unknown>[],
 ): LoadedPage {
   let n = 0;
-  // „Pusta strona” nie ma już tabeli: w testach jej odpowiednik to tabela z samym polem „Nazwa”
+  // Bez szablonu (null): sama tabela z polem „Nazwa”
   const b =
-    key === "empty"
+    key === null
       ? {
           content: { name: "", settings: { sort: [], filters: [], hidden_field_ids: [], column_summaries: {}, pinned_cards: [], column_widths: {} } },
           fields: [{ id: "00000000-0000-4000-8000-000000000001", name: "Nazwa", type: "text" as const, config: { empty_label: "Bez tytułu" } as FieldConfig, is_title: true }],
