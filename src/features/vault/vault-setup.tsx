@@ -107,7 +107,7 @@ export function VaultSetup({ onCancel, ekran = false }: { onCancel: () => void; 
           Utwórz sejf
         </Button>
         <Button variant="ghost" asChild className="w-full">
-          <Link href="/strony">Anuluj</Link>
+          <Link href="/wiecej">Anuluj</Link>
         </Button>
       </form>
     );

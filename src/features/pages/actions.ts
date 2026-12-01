@@ -102,7 +102,13 @@ export async function setModuleHidden(id: string, hidden: boolean): Promise<{ ok
     return { ok: false, message: BLAD_ZAPISU };
   }
 
-  const { error } = await supabase.from("pages").update({ hidden }).eq("id", id).eq("user_id", user.id);
+  // Hasła i Subskrypcje (strony systemowe) są stałe — ich nie ukrywamy
+  const { error } = await supabase
+    .from("pages")
+    .update({ hidden })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .eq("is_system", false);
   if (error) return { ok: false, message: BLAD_ZAPISU };
   revalidatePath("/", "layout");
   return { ok: true };

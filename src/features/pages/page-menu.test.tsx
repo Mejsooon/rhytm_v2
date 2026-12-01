@@ -187,7 +187,7 @@ describe("PageMenu", () => {
     expect(setFavorite).toHaveBeenCalledWith("b", true);
   });
 
-  it("„Usuń stronę” pyta o potwierdzenie; po „Usuń” woła deletePage, toast z „Cofnij”, wraca na /strony", async () => {
+  it("„Usuń stronę” pyta o potwierdzenie; po „Usuń” woła deletePage, toast z „Cofnij”, wraca na /wiecej", async () => {
     const user = await otworz();
     await user.click(screen.getByRole("menuitem", { name: /Usuń stronę/ }));
 
@@ -200,7 +200,7 @@ describe("PageMenu", () => {
 
     await user.click(within(okno).getByRole("button", { name: "Usuń" }));
     await waitFor(() => expect(deletePage).toHaveBeenCalledWith("b"));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/strony"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/wiecej"));
     await waitFor(() => expect(screen.getByTestId("kolejnosc")).toHaveTextContent("a,c"));
 
     expect(toast).toHaveBeenCalledWith(
@@ -230,7 +230,7 @@ describe("PageMenu", () => {
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Usuń" }));
     expect(deletePage).toHaveBeenCalledWith("b");
     // Odpowiedź (z odświeżoną trasą usuniętej strony) jeszcze nie wróciła, a nawigacja już ruszyła
-    expect(replace).toHaveBeenCalledWith("/strony");
+    expect(replace).toHaveBeenCalledWith("/wiecej");
     expect(toast).not.toHaveBeenCalled();
     zakoncz({ ok: true });
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Usunięto", expect.anything()));

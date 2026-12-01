@@ -1,17 +1,17 @@
 import {
   Activity,
   Calendar,
+  LayoutGrid,
   Lock,
   Sun,
   SquareCheck,
-  Table,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 
 export type ModuleKey = "dzis" | "kalendarz" | "sport" | "nawyki" | "subskrypcje" | "hasla";
-// Dolny pasek telefonu nie ma Haseł: moduł jest na górze listy stron (MPages)
-export type TabKey = Exclude<ModuleKey, "hasla" | "subskrypcje"> | "strony";
+// Dolny pasek telefonu nie ma Haseł ani Subskrypcji: są na ekranie „Więcej” (MNMore)
+export type TabKey = Exclude<ModuleKey, "hasla" | "subskrypcje"> | "wiecej";
 
 // Moduły w pasku bocznym (web, NWSidebar): Dziś…Subskrypcje na górze z licznikami, Hasła pierwsze pod „Moduły”;
 // na szynie (NWSidebarCollapsed) Hasła przy modułach stałych, Subskrypcje przed modułami z katalogu
@@ -29,9 +29,9 @@ export const NAV_MODULES: {
   { key: "hasla", label: "Hasła", href: "/hasla", icon: Lock },
 ];
 
-// Pozycje dolnego paska (telefon) — etykiety i ikony z CMTabBar.dc.html.
+// Pozycje dolnego paska (telefon) — etykiety i ikony z MNTabBar.dc.html.
 // alsoActive: inne prefiksy tras, na których zakładka też jest zaznaczona
-// (Hasła i Subskrypcje nie mają zakładki — leżą na liście stron, więc ich adresy zaznaczają „Strony”).
+// (Hasła, Subskrypcje, moduły z katalogu i Ustawienia są na ekranie „Więcej”).
 export const TAB_ITEMS: {
   key: TabKey;
   label: string;
@@ -43,5 +43,11 @@ export const TAB_ITEMS: {
   { key: "kalendarz", label: "Kalendarz", href: "/kalendarz", icon: Calendar },
   { key: "sport", label: "Sport", href: "/sport", icon: Activity },
   { key: "nawyki", label: "Nawyki", href: "/nawyki", icon: SquareCheck },
-  { key: "strony", label: "Strony", href: "/strony", icon: Table, alsoActive: ["/hasla", "/subskrypcje"] },
+  {
+    key: "wiecej",
+    label: "Więcej",
+    href: "/wiecej",
+    icon: LayoutGrid,
+    alsoActive: ["/hasla", "/subskrypcje", "/strony", "/ustawienia"],
+  },
 ];

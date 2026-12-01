@@ -168,6 +168,8 @@ describe("moduły z katalogu", () => {
     expect(tables.pages.update).toHaveBeenCalledWith({ hidden: true });
     expect(tables.pages.eq).toHaveBeenCalledWith("id", STRONA);
     expect(tables.pages.eq).toHaveBeenCalledWith("user_id", "u1");
+    // Hasła i Subskrypcje (strony systemowe) są stałe: zapytanie ich nie dotyka
+    expect(tables.pages.eq).toHaveBeenCalledWith("is_system", false);
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
   });
 

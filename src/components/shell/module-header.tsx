@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 //   phoneTitle        inny tytuł niż na webie
 //   phoneLabel        .lbl nad tytułem (12 px, 500, muted), np. „Twoje tabele i notatki”
 //   phoneBack         { href, label } → link 44 px ze strzałką w lewo przed tytułem;
-//                     label to dostępna nazwa („Wstecz”, „Strony”)
+//                     label to dostępna nazwa („Wstecz”, „Ustawienia”)
 //   phoneCenterTitle  tytuł na środku (CMSettings, CMGym); bez akcji po prawej
 //                     wstawia pusty 44 px, żeby tytuł był naprawdę na środku
 //   phoneActions      węzły po prawej; każdy przycisk 44 px, najprościej

@@ -109,7 +109,7 @@ describe("VaultSetup", () => {
   });
 
   describe("ekran telefonu (CMVaultSetup)", () => {
-    it("teksty makiety: tytuł, opis, ostrzeżenie, zgoda; pola new-password; „Anuluj” to link do /strony", () => {
+    it("teksty makiety: tytuł, opis, ostrzeżenie, zgoda; pola new-password; „Anuluj” to link do /wiecej", () => {
       render(<VaultSetup ekran onCancel={() => {}} />);
       expect(screen.getByRole("heading", { level: 2, name: "Ustaw hasło główne sejfu" })).toBeInTheDocument();
       expect(screen.getByRole("form", { name: "Ustaw hasło główne sejfu" })).toBeInTheDocument();
@@ -123,7 +123,7 @@ describe("VaultSetup", () => {
         expect(pole).toHaveAttribute("autocomplete", "new-password");
         expect(pole).not.toHaveAttribute("name");
       }
-      expect(screen.getByRole("link", { name: "Anuluj" })).toHaveAttribute("href", "/strony");
+      expect(screen.getByRole("link", { name: "Anuluj" })).toHaveAttribute("href", "/wiecej");
       expect(screen.getByRole("button", { name: "Utwórz sejf" })).toBeDisabled();
     });
 

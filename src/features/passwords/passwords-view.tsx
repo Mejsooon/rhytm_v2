@@ -25,7 +25,7 @@ import { MPasswords } from "./mobile/m-passwords";
 //   fokus w „Hasło główne”, Esc z dowolnego miejsca zamyka; po „Anuluj” przycisk „Ustaw hasło główne”);
 //   telefon (CMVaultSetup): pełny ekran poza opakowaniem treści, a „Anuluj” prowadzi do listy stron,
 // - ladowanie: sama głowa strony, bez tabeli i bez nakładki (nie mignie tabela przed sprawdzeniem sejfu),
-// - telefon (CMVault, CMPasswords): przy „ladowanie” sam nagłówek z linkiem „Strony”, przy zablokowanym sejfie pełny
+// - telefon (CMVault, CMPasswords): przy „ladowanie” sam nagłówek z linkiem „Wstecz”, przy zablokowanym sejfie pełny
 //   ekran „Sejf jest zablokowany” (bez tabeli pod rozmyciem), przy odblokowanym lista-akordeon `MPasswords` z tego samego
 //   magazynu co tabela (prop `renderPhone`). Układy webu i telefonu są oba w DOM, przełącza je CSS (800 px),
 // - zablokowany (S2Vault): tabela tylko do odczytu (sekrety jako „zablokowane”) pod rozmyciem, a na środku okno
@@ -78,12 +78,12 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
 
   return (
     <div className="relative flex min-w-0 flex-1 flex-col">
-      {/* Telefon (CMVault): nagłówek z linkiem „Strony” bez tytułu i, przy zablokowanym sejfie, pełny ekran odblokowania */}
+      {/* Telefon (CMVault): nagłówek z linkiem „Wstecz” bez tytułu i, przy zablokowanym sejfie, pełny ekran odblokowania */}
       {telefonBezTresci && (
         <div className="flex min-h-0 flex-1 flex-col min-[800px]:hidden">
           <header className="m-head px-2">
             <Button variant="ghost" icon asChild>
-              <Link href="/strony" aria-label="Strony">
+              <Link href="/wiecej" aria-label="Wstecz">
                 <ChevronLeft size={20} aria-hidden="true" />
               </Link>
             </Button>
@@ -93,11 +93,11 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
           {zablokowany && <VaultUnlockCard ekran />}
         </div>
       )}
-      {/* Telefon, ustawianie hasła głównego (CMVaultSetup): nagłówek „Hasła” z linkiem „Strony” i pełny ekran,
+      {/* Telefon, ustawianie hasła głównego (CMVaultSetup): nagłówek „Hasła” z linkiem „Wstecz” i pełny ekran,
           poza opakowaniem, które jest wtedy `inert` pod oknem webu */}
       {ustawianie && (
         <div className="flex min-h-0 flex-1 flex-col min-[800px]:hidden">
-          <ModuleHeader title="Hasła" phoneOnly phoneBack={{ href: "/strony", label: "Strony" }} phoneCenterTitle />
+          <ModuleHeader title="Hasła" phoneOnly phoneBack={{ href: "/wiecej", label: "Wstecz" }} phoneCenterTitle />
           <div className="px-4 py-4">
             <VaultSetup ekran onCancel={() => setAnulowano(true)} />
           </div>
@@ -117,7 +117,7 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
           title="Hasła"
           webParent="Moduły"
           webOnly={odblokowany || telefonBezTresci || ustawianie}
-          phoneBack={{ href: "/strony", label: "Strony" }}
+          phoneBack={{ href: "/wiecej", label: "Wstecz" }}
           phoneCenterTitle
           webAction={
             <>

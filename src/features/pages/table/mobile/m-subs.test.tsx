@@ -44,10 +44,10 @@ function nazwyListy(): string[] {
 }
 
 describe("MSubs (CMSubs)", () => {
-  it("nagłówek: link „Strony”, „Nowy wiersz” otwiera pusty arkusz, tytuł 24 px", async () => {
+  it("nagłówek: link „Wstecz”, „Nowy wiersz” otwiera pusty arkusz, tytuł 24 px", async () => {
     const user = userEvent.setup();
     const { onNewRow } = widok();
-    expect(screen.getByRole("link", { name: "Strony" })).toHaveAttribute("href", "/strony");
+    expect(screen.getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
     expect(screen.getByRole("heading", { level: 1, name: "Subscriptions" })).toHaveClass("text-2xl");
     await user.click(screen.getByRole("button", { name: "Nowy wiersz" }));
     expect(onNewRow).toHaveBeenCalledTimes(1);

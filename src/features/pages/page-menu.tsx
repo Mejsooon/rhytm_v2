@@ -323,10 +323,10 @@ export function PageMenu({
         page={page}
         open={usuwanie}
         onOpenChange={setUsuwanie}
-        // Usuwana strona jest otwarta: przechodzimy na /strony, zanim wróci odpowiedź. Nawigacja wypiera
+        // Usuwana strona jest otwarta: przechodzimy na /wiecej, zanim wróci odpowiedź. Nawigacja wypiera
         // trwającą akcję z kolejki routera, więc odświeżona trasa (404 usuniętej strony) się nie pokaże
         onDeleteStart={() => {
-          if (sciezka === `/strony/${page.id}`) router.replace("/strony");
+          if (sciezka === `/strony/${page.id}`) router.replace("/wiecej");
         }}
         onDeleted={() => store.removeLocal(page.id)}
       />

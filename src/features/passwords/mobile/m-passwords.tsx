@@ -269,7 +269,7 @@ export function MPasswords({
     <div className="flex flex-col">
       <header className="m-head px-2">
         <Button variant="ghost" icon asChild>
-          <Link href="/strony" aria-label="Strony">
+          <Link href="/wiecej" aria-label="Wstecz">
             <ChevronLeft size={20} aria-hidden="true" />
           </Link>
         </Button>
