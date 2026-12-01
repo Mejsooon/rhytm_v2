@@ -38,15 +38,14 @@ import { MToday } from "./mobile/m-today";
 import {
   blockStats,
   blocksCountLabel,
-  dayBlocksFrom,
   hoursByPeriod,
-  rangeSummary,
   recentFeed,
   todayHabits,
 } from "./model";
 import { QuickAddDialog } from "./quick-add-dialog";
 import { takeQuickRequest, type QuickAction } from "./quick-request";
 import { TodayHabits } from "./today-habits";
+import { todaySummaries } from "./today-model";
 import { useTodayStore } from "./use-today-store";
 import { timezoneOptions } from "@/lib/time/timezones";
 import { RecentCard } from "./recent-card";
@@ -58,14 +57,11 @@ import { SummaryCard, weekRangeLabel } from "./summary-card";
 export function TodayView({
   data: daneSerwera,
   name,
-  avatarUrl = null,
   openOnLoad = null,
   subscriptions = null,
 }: {
   data: TodayData;
   name: string;
-  // Podpisany adres zdjęcia profilu (awatar na telefonie); null → inicjał
-  avatarUrl?: string | null;
   // ?szybko=… (⌘K, skróty, ekran Szukaj): od razu otwiera okno. „blok” na telefonie to arkusz
   // szybkiego dodawania, na webie okno „Nowy blok”
   openOnLoad?: QuickAction | null;
@@ -255,6 +251,13 @@ export function TodayView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openOnLoad]);
 
+  // Krok z listy „Pierwsze kroki” bez własnej strony otwiera okno na Dziś
+  function otworzKrok(krok: "blok" | "nawyk" | "trening") {
+    if (krok === "blok") otworzNowyBlok();
+    else if (krok === "nawyk") setNowyNawyk(true);
+    else setOkno("bieg");
+  }
+
   const oknoBloku = nowyBlok && (
     <BlockDialog
       mode="create"
@@ -281,25 +284,7 @@ export function TodayView({
   const [, miesiac, dzienMiesiaca] = today.split("-");
 
   // Postęp zadań z optymistycznych danych: klik zadania od razu zmienia statusy i podsumowanie
-  const bloki = dayBlocksFrom(data.occurrences, data.tasks);
-  const wspolne = {
-    today,
-    nowMin: teraz,
-    weekStartDate: data.weekStartDate,
-    items: bloki,
-    sportItems: data.sportItems,
-    habits: data.habits,
-    checks: data.checks,
-    sleepLogs: data.sleepLogs,
-    sleepGoalMin: profile.sleepGoalMin,
-    tracked: data.tracked,
-    kmGoalOn: profile.kmGoalOn,
-    weeklyKmGoal: profile.weeklyKmGoal,
-    workoutsGoalOn: profile.workoutsGoalOn,
-    weeklyWorkoutsGoal: profile.weeklyWorkoutsGoal,
-  };
-  const podsumowanieTyg = rangeSummary({ ...wspolne, range: "week" });
-  const podsumowanieMies = rangeSummary({ ...wspolne, range: "month" });
+  const { blocks: bloki, week: podsumowanieTyg, month: podsumowanieMies } = todaySummaries(data, teraz);
   const godziny = hoursByPeriod({ weekStartDate: data.weekStartDate, today, nowMin: teraz, items: bloki });
   const ostatnio = recentFeed({
     today,
@@ -321,13 +306,18 @@ export function TodayView({
     <>
       <div
         data-testid="m-dzis"
-        className="flex min-w-0 flex-1 flex-col bg-[#fafafa] min-[800px]:hidden"
+        className="flex min-w-0 flex-1 flex-col bg-white min-[800px]:hidden"
       >
         <MToday
           data={data}
           nowMin={teraz}
           name={name}
-          avatarUrl={avatarUrl}
+          noweKonto={noweKonto}
+          firstSteps={
+            <FirstStepsSlot show={listaKrokow}>
+              <FirstSteps compact done={data.firstSteps.done} onOpen={otworzKrok} />
+            </FirstStepsSlot>
+          }
           applyOptimistic={applyOptimistic}
           onToggleHabit={(habitId) => void toggleHabit(habitId, today)}
           onQuickAdd={() => setSzybkieDodawanie(true)}
@@ -392,14 +382,7 @@ export function TodayView({
           )}
           {/* Po ukryciu lista zostaje w drzewie, żeby pokazać pasek z „Pokaż” */}
           <FirstStepsSlot show={listaKrokow}>
-            <FirstSteps
-              done={data.firstSteps.done}
-              onOpen={(krok) => {
-                if (krok === "blok") otworzNowyBlok();
-                else if (krok === "nawyk") setNowyNawyk(true);
-                else setOkno("bieg");
-              }}
-            />
+            <FirstSteps done={data.firstSteps.done} onOpen={otworzKrok} />
           </FirstStepsSlot>
 
           {/* 1. Cele tygodnia (4 paski) */}

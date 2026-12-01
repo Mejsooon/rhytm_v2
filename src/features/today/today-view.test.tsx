@@ -393,9 +393,9 @@ describe("TodayView", () => {
     expect(within(wierszBloku).getByText("1/1")).toBeInTheDocument();
     // Telefon liczy z tych samych danych: blok w planie dnia też ma 1/1
     expect(
-      within(screen.getByTestId("m-dzis")).getByRole("button", {
-        name: /rhytm — kod/,
-      }),
+      within(
+        within(screen.getByTestId("m-dzis")).getByRole("region", { name: "Plan dnia" }),
+      ).getByRole("button", { name: /rhytm — kod/ }),
     ).toHaveTextContent("1/1");
   });
 
@@ -426,23 +426,24 @@ describe("TodayView", () => {
     const tel = within(screen.getByTestId("m-dzis"));
     const blok = () => web.getByRole("button", { name: /rhytm — kod/ }).closest("tr")!;
     expect(within(blok()).getByText("W toku")).toBeInTheDocument();
-    const blokTel = () => tel.getByRole("button", { name: /rhytm — kod/ });
-    expect(within(blokTel()).getByText("Teraz")).toBeInTheDocument();
+    const blokTel = () =>
+      within(tel.getByRole("region", { name: "Plan dnia" })).getByRole("button", { name: /rhytm — kod/ }).closest("li")!;
+    expect(within(blokTel()).getByText("teraz")).toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(14_999);
     });
-    expect(within(blokTel()).getByText("Teraz")).toBeInTheDocument();
+    expect(within(blokTel()).getByText("teraz")).toBeInTheDocument();
     act(() => {
       vi.advanceTimersByTime(1);
     });
     expect(within(blok()).getByText("W toku")).toBeInTheDocument();
-    expect(within(blokTel()).getByText("Teraz")).toBeInTheDocument();
+    expect(within(blokTel()).getByText("teraz")).toBeInTheDocument();
     act(() => {
       vi.advanceTimersByTime(60_000);
     });
     expect(within(blok()).queryByText("W toku")).not.toBeInTheDocument();
-    expect(within(blokTel()).queryByText("Teraz")).not.toBeInTheDocument();
+    expect(within(blokTel()).queryByText("teraz")).not.toBeInTheDocument();
     expect(refresh).not.toHaveBeenCalled();
 
     // Przeskok za północ (Warszawa): następny tik widzi inny dzień → jedno odświeżenie

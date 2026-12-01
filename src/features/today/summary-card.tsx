@@ -29,7 +29,7 @@ const PILL: Record<Kpi["tone"], string> = {
 };
 
 // Łuk 300°: < 50% terakota, 50–79% żółty, od 80% zieleń marki (kolor + kropka na końcu)
-function arcColors(pct: number) {
+export function arcColors(pct: number) {
   return pct >= 80
     ? { arc: "#3f7350", dot: "#2f5239" }
     : pct >= 50

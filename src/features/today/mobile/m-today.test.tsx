@@ -230,242 +230,219 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+function propsMToday(d: TodayData, nadpisz: Partial<React.ComponentProps<typeof MToday>> = {}) {
+  return {
+    data: d,
+    nowMin: d.nowMin,
+    name: "Mejson",
+    applyOptimistic: vi.fn(),
+    onToggleHabit: vi.fn(),
+    onQuickAdd: vi.fn(),
+    onNewHabit: vi.fn(),
+    ...nadpisz,
+  };
+}
+
+// Dzisiejsze wystąpienia są też w oknie danych (podsumowanie i pasek dni liczą z `occurrences`)
+function zOknem(d: TodayData): TodayData {
+  return { ...d, occurrences: d.occurrencesToday };
+}
+
 describe("MToday", () => {
   it("drzewa web i telefonu są rozdzielone wyłącznie klasami 800 px", () => {
     render(<TodayView data={dane()} name="Mejson" />);
-    expect(screen.getByTestId("m-dzis").className).toContain(
-      "min-[800px]:hidden",
-    );
-    expect(screen.getByTestId("web-dzis").className).toContain(
-      "max-[799px]:hidden",
-    );
+    expect(screen.getByTestId("m-dzis").className).toContain("min-[800px]:hidden");
+    expect(screen.getByTestId("web-dzis").className).toContain("max-[799px]:hidden");
   });
 
-  it("tło ekranu #fafafa i przezroczysty nagłówek bez ramki", () => {
-    render(<TodayView data={dane()} name="Mejson" />);
-    const naglowek = telefon().getByRole("banner");
-    expect(naglowek.className).toContain("bg-transparent");
-    expect(naglowek.className).toContain("border-b-0");
-    expect(naglowek.parentElement?.className).toContain("bg-[#fafafa]");
-  });
-
-  it("nagłówek: data „Wtorek · 17 listopada”, tytuł „Dziś”, szukaj → /szukaj, awatar z inicjałem → /ustawienia (indeks)", () => {
-    render(<TodayView data={dane()} name="Mejson" />);
+  it("nagłówek: „Wtorek, 17 lis”, powitanie z liczbą bloków, szukaj i powiadomienia", () => {
+    render(<TodayView data={zOknem(dane())} name="Mejson" />);
     const t = telefon();
-    expect(t.getByText("Wtorek · 17 listopada")).toBeInTheDocument();
-    expect(t.getByRole("heading", { name: "Dziś" })).toBeInTheDocument();
+    expect(t.getByRole("heading", { level: 1, name: "Wtorek, 17 lis" })).toBeInTheDocument();
+    expect(t.getByText("Dzień dobry, Mejson · 1 z 2 bloków")).toBeInTheDocument();
     const szukaj = t.getByRole("link", { name: "Szukaj" });
     expect(szukaj).toHaveAttribute("href", "/szukaj");
     expect(szukaj.className).toContain("size-11");
-    const konto = t.getByRole("link", { name: "Konto i ustawienia" });
-    expect(konto).toHaveAttribute("href", "/ustawienia");
-    expect(konto.className).toContain("size-11");
-    expect(konto).toHaveTextContent("M");
+    expect(t.getByRole("link", { name: /Powiadomienia/ })).toHaveAttribute("href", "/powiadomienia");
   });
 
-  it("awatar ze zdjęciem z profilu", () => {
-    render(
-      <TodayView
-        data={dane()}
-        name="Mejson"
-        avatarUrl="https://x.test/a.png"
-      />,
-    );
-    const konto = telefon().getByRole("link", { name: "Konto i ustawienia" });
-    expect(konto.querySelector("img")).toHaveAttribute(
-      "src",
-      "https://x.test/a.png",
-    );
+  it("pasek dni tygodnia: siedem linków do dnia w kalendarzu, dziś zaznaczony", () => {
+    render(<TodayView data={zOknem(dane())} name="Mejson" />);
+    const dni = within(telefon().getByRole("group", { name: "Tydzień" })).getAllByRole("link");
+    expect(dni).toHaveLength(7);
+    expect(dni[1]).toHaveAttribute("aria-current", "date");
+    expect(dni[1]).toHaveAttribute("href", "/kalendarz?widok=dzien&data=2026-11-17");
+    expect(dni[1]).toHaveTextContent("wt17");
   });
 
-  it("„Ten tydzień”: zakres dni i cztery paski z wartościami", () => {
-    render(<TodayView data={dane()} name="Mejson" />);
-    const sekcja = telefon().getByRole("region", { name: "Ten tydzień" });
-    expect(within(sekcja).getByText("pn 16 – nd 22.11")).toBeInTheDocument();
-    expect(
-      within(sekcja)
-        .getAllByRole("progressbar")
-        .map((p) => p.getAttribute("aria-label")),
-    ).toEqual(["Treningi", "Bieg", "Nawyki", "Sen"]);
-    // Bieg: 18,4 z 25 km → zostało 6,6
-    expect(within(sekcja).getByText("18,4")).toBeInTheDocument();
-    expect(within(sekcja).getByText("/ 25 km")).toBeInTheDocument();
-    expect(within(sekcja).getByText("jeszcze 6,6 km")).toBeInTheDocument();
-    // Sen: 23:30 → 06:42 = 7:12
-    expect(within(sekcja).getByText("7:12")).toBeInTheDocument();
+  it("karta „w toku”: trwający blok z pozostałym czasem otwiera szczegóły", async () => {
+    render(<TodayView data={zOknem(dane())} name="Mejson" />);
+    const karta = telefon().getAllByRole("button").find((b) => b.textContent?.includes("w toku") && b.textContent?.includes("zostało"))!;
+    expect(karta).toHaveTextContent("zostało 70 min");
+    expect(karta).toHaveTextContent("rhytm — kod");
+    await userEvent.click(karta);
+    expect(await screen.findByRole("dialog", { name: "Szczegóły bloku" })).toBeInTheDocument();
   });
 
-  it("„Nawyki na dziś”: kafelki z aria-pressed, serią i licznikiem", () => {
-    render(<TodayView data={dane()} name="Mejson" />);
-    const sekcja = telefon().getByRole("region", { name: "Nawyki na dziś" });
-    const kafelki = within(sekcja).getAllByRole("button");
-    expect(kafelki.map((k) => k.textContent)).toEqual([
-      "Woda 2 l3 dni z rzędu",
-      "Angielskizacznij passę",
-      "Rozciąganiezacznij passę",
+  it("podsumowanie: procent, cztery kafelki; „Miesiąc” zmienia tytuł", async () => {
+    render(<TodayView data={zOknem(dane())} name="Mejson" />);
+    const t = telefon();
+    expect(t.getByRole("heading", { name: "Ten tydzień" })).toBeInTheDocument();
+    expect(t.getByRole("img", { name: "50% bloków zrobione" })).toBeInTheDocument();
+    expect(t.getAllByTestId("m-kafelek").map((k) => k.textContent?.split(/\d|—/)[0])).toEqual(["Treningi", "Bieg", "Nawyki", "Sen"]);
+    await userEvent.click(t.getByRole("radio", { name: "Miesiąc" }));
+    expect(t.getByRole("heading", { name: "Listopad" })).toBeInTheDocument();
+  });
+
+  it("kafelek Bieg pokazuje kilometry i cel, Sen średnią i cel", () => {
+    render(<TodayView data={zOknem(dane())} name="Mejson" />);
+    const kafelki = telefon().getAllByTestId("m-kafelek");
+    expect(kafelki[1]).toHaveTextContent("Bieg18,4/ 25 km");
+    expect(kafelki[3]).toHaveTextContent("Sen7:12śr. / 8:00");
+  });
+
+  it("plan dnia: oś czasu ze statusami (zrobiony, teraz, zaplanowany) i szczegółem pod nazwą", () => {
+    render(<TodayView data={zOknem(dane())} name="Mejson" />);
+    const plan = telefon().getByRole("region", { name: "Plan dnia" });
+    expect(within(plan).getAllByRole("listitem").map((l) => l.textContent)).toEqual([
+      "08:00Poranna rutynaBez kategorii · 30 min",
+      "09:30rhytm — kodWłasne · w toku · 1/2 zadańteraz",
+      "16:00Bieg 10 kmSport · 1 h",
+      "19:00Bazy danych — projektStudia · 0/1 zadań",
     ]);
-    expect(kafelki[0]).toHaveAttribute("aria-pressed", "true");
-    expect(kafelki[2]).toHaveAttribute("aria-pressed", "false");
-    // Odhaczone dziś: Woda i Angielski
-    expect(within(sekcja).getByText("2 / 3")).toBeInTheDocument();
+    // Znaczniki statusu po prawej (dostępne jako obrazki z opisem)
+    expect(within(plan).getAllByRole("img").map((i) => i.getAttribute("aria-label"))).toEqual([
+      "Zrobiony",
+      "Zaplanowany",
+      "Zaplanowany",
+    ]);
+    expect(within(plan).getByText("4")).toBeInTheDocument();
+    expect(within(plan).getByRole("link", { name: "Kalendarz" })).toHaveAttribute("href", "/kalendarz?widok=dzien");
   });
 
-  it("odhaczenie nawyku zmienia od razu kafelek i licznik; błąd cofa i pokazuje toast", async () => {
-    let zakoncz: (v: { ok: boolean }) => void = () => {};
-    setHabitCheck.mockReturnValue(
-      new Promise((r) => {
-        zakoncz = r;
-      }),
-    );
+  it("pominięty blok (zadania, żadne zrobione, po czasie) jest przekreślony i przygaszony", () => {
+    const d = zOknem(dane());
+    d.nowMin = 21 * 60;
+    render(<TodayView data={d} name="Mejson" />);
+    const wiersz = within(telefon().getByRole("region", { name: "Plan dnia" })).getByText("Bazy danych — projekt").closest("li")!;
+    expect(wiersz).toHaveTextContent("pominięty");
+    expect(wiersz.className).toContain("opacity-55");
+    expect(within(wiersz).getByText("Bazy danych — projekt")).toHaveClass("line-through");
+  });
+
+  it("„Nawyki dziś”: wiersze z kółkiem, serią i licznikiem „x/y”", () => {
     render(<TodayView data={dane()} name="Mejson" />);
-    const sekcja = telefon().getByRole("region", { name: "Nawyki na dziś" });
-    const kafelek = within(sekcja).getByRole("button", { name: /Rozciąganie/ });
-    await userEvent.click(kafelek);
+    const sekcja = telefon().getByRole("region", { name: "Nawyki dziś" });
+    const kolka = within(sekcja).getAllByRole("button");
+    expect(kolka.map((k) => k.getAttribute("aria-label"))).toEqual(["Woda 2 l", "Angielski", "Rozciąganie"]);
+    expect(kolka[0]).toHaveAttribute("aria-pressed", "true");
+    expect(kolka[2]).toHaveAttribute("aria-pressed", "false");
+    expect(within(sekcja).getByText("seria 3")).toBeInTheDocument();
+    // Odhaczone dziś: Woda i Angielski
+    expect(within(sekcja).getByText("2/3")).toBeInTheDocument();
+    expect(within(sekcja).getByRole("link", { name: "Wszystkie" })).toHaveAttribute("href", "/nawyki");
+  });
+
+  it("odhaczenie nawyku zmienia od razu kółko i licznik; błąd cofa i pokazuje toast", async () => {
+    let zakoncz: (v: { ok: boolean }) => void = () => {};
+    setHabitCheck.mockReturnValue(new Promise((r) => { zakoncz = r; }));
+    render(<TodayView data={dane()} name="Mejson" />);
+    const sekcja = telefon().getByRole("region", { name: "Nawyki dziś" });
+    const kolko = within(sekcja).getByRole("button", { name: "Rozciąganie" });
+    await userEvent.click(kolko);
     expect(setHabitCheck).toHaveBeenCalledWith("h3", "2026-11-17", true);
-    expect(kafelek).toHaveAttribute("aria-pressed", "true");
-    expect(within(sekcja).getByText("3 / 3")).toBeInTheDocument();
-    expect(within(sekcja).getByText("1 dzień z rzędu")).toBeInTheDocument();
+    expect(kolko).toHaveAttribute("aria-pressed", "true");
+    expect(within(sekcja).getByText("3/3")).toBeInTheDocument();
+    expect(within(sekcja).getByText("seria 1")).toBeInTheDocument();
 
     zakoncz({ ok: false });
-    await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(
-        "Nie udało się zapisać. Spróbuj ponownie.",
-      ),
-    );
-    expect(kafelek).toHaveAttribute("aria-pressed", "false");
-    expect(within(sekcja).getByText("2 / 3")).toBeInTheDocument();
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie."));
+    expect(kolko).toHaveAttribute("aria-pressed", "false");
+    expect(within(sekcja).getByText("2/3")).toBeInTheDocument();
   });
 
-  it("plan dnia: licznik wpisów, przerwy, wpisy po godzinie z kategorią, „Teraz” i „x/y”", () => {
+  it("więcej niż pięć nawyków: pięć wierszy i „Pokaż wszystkie (n)”", async () => {
+    const d = dane();
+    d.habits = Array.from({ length: 7 }, (_, i) => nawyk(`x${i}`, `Nawyk ${i + 1}`, codziennie));
+    d.checks = new Map();
+    render(<TodayView data={d} name="Mejson" />);
+    const sekcja = telefon().getByRole("region", { name: "Nawyki dziś" });
+    expect(within(sekcja).queryByRole("button", { name: "Nawyk 6" })).not.toBeInTheDocument();
+    await userEvent.click(within(sekcja).getByRole("button", { name: "Pokaż wszystkie (7)" }));
+    expect(within(sekcja).getByRole("button", { name: "Nawyk 7" })).toBeInTheDocument();
+  });
+
+  it("karta snu z ostatniej nocy prowadzi do Nawyków", () => {
     render(<TodayView data={dane()} name="Mejson" />);
-    const plan = telefon().getByRole("region", { name: "Plan dnia" });
-    expect(within(plan).getByText("00:00–24:00 · 4 bloki")).toBeInTheDocument();
-    // Przerwa przed pierwszym wpisem: 00:00–08:00
-    expect(within(plan).getByText("8 h wolne")).toBeInTheDocument();
-    const blok = within(plan).getByRole("button", { name: /rhytm — kod/ });
-    // 09:30–11:30, teraz 10:20 → trwa
-    expect(blok).toHaveTextContent("Teraz");
-    expect(blok).toHaveTextContent("09:30–11:30 · Własne");
-    expect(blok).toHaveTextContent("1/2");
-    expect(blok.className).toContain("min-h-11");
-    expect(
-      within(plan).getByRole("button", { name: /Poranna rutyna/ }),
-    ).toHaveTextContent("08:00–08:30 · Bez kategorii");
-    // Trening prowadzi do Sportu
-    const bieg = within(plan).getByRole("link", { name: /Bieg 10 km/ });
-    expect(bieg).toHaveAttribute("href", "/sport?miesiac=2026-11&wybrany=s:s2");
-    expect(bieg).toHaveTextContent("plan");
+    const karta = telefon().getByRole("link", { name: /Sen: 7:12/ });
+    expect(karta).toHaveAttribute("href", "/nawyki");
+    expect(karta).toHaveTextContent("23:30 → 06:42");
   });
 
   it("stuknięcie bloku otwiera szczegóły; zadania odhaczają się optymistycznie, a błąd cofa zmianę", async () => {
     toggleTask.mockResolvedValue({ ok: false, message: "x" });
     render(<TodayView data={dane()} name="Mejson" />);
     const plan = telefon().getByRole("region", { name: "Plan dnia" });
-    await userEvent.click(
-      within(plan).getByRole("button", { name: /rhytm — kod/ }),
-    );
-    const szczegoly = await screen.findByRole("dialog", {
-      name: "Szczegóły bloku",
-    });
+    await userEvent.click(within(plan).getByRole("button", { name: /rhytm — kod/ }));
+    const szczegoly = await screen.findByRole("dialog", { name: "Szczegóły bloku" });
     expect(within(szczegoly).getByText("Zadania · 1 z 2")).toBeInTheDocument();
-    const testy = within(szczegoly).getByRole("checkbox", {
-      name: "Testy RLS",
-    });
+    const testy = within(szczegoly).getByRole("checkbox", { name: "Testy RLS" });
     expect(testy).toHaveAttribute("aria-checked", "false");
     await userEvent.click(testy);
     expect(toggleTask).toHaveBeenCalledWith({ id: "t2", done: true });
-    await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(
-        "Nie udało się zapisać. Spróbuj ponownie.",
-      ),
-    );
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie."));
     expect(testy).toHaveAttribute("aria-checked", "false");
   });
 
   it("„Edytuj” w szczegółach otwiera arkusz bloku w trybie edycji", async () => {
     render(<TodayView data={dane()} name="Mejson" />);
     const plan = telefon().getByRole("region", { name: "Plan dnia" });
-    await userEvent.click(
-      within(plan).getByRole("button", { name: /rhytm — kod/ }),
-    );
-    const szczegoly = await screen.findByRole("dialog", {
-      name: "Szczegóły bloku",
-    });
-    await userEvent.click(
-      within(szczegoly).getByRole("button", { name: "Edytuj" }),
-    );
+    await userEvent.click(within(plan).getByRole("button", { name: /rhytm — kod/ }));
+    const szczegoly = await screen.findByRole("dialog", { name: "Szczegóły bloku" });
+    await userEvent.click(within(szczegoly).getByRole("button", { name: "Edytuj" }));
     const arkusz = await screen.findByRole("dialog", { name: "Edytuj blok" });
     expect(within(arkusz).getByDisplayValue("rhytm — kod")).toBeInTheDocument();
-    await userEvent.click(
-      within(arkusz).getAllByRole("button", { name: "Anuluj" })[0],
-    );
+    await userEvent.click(within(arkusz).getAllByRole("button", { name: "Anuluj" })[0]);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("pusty dzień (CMEmptyToday): „Nie masz jeszcze bloków na dziś.”, „Dodaj pierwszy blok” i „Utwórz nowy nawyk”", async () => {
+  it("pusty dzień: „Nie masz jeszcze bloków na dziś.”, „Dodaj pierwszy blok” i „Dodaj nawyk”", async () => {
     const d = dane();
     d.occurrencesToday = [];
     d.sportItems = [];
     d.habits = [];
     d.tasks = [];
     const onNewHabit = vi.fn();
-    render(
-      <MToday
-        data={d}
-        nowMin={d.nowMin}
-        name="Mejson"
-        avatarUrl={null}
-        applyOptimistic={vi.fn()}
-        onToggleHabit={vi.fn()}
-        onQuickAdd={vi.fn()}
-        onNewHabit={onNewHabit}
-      />,
-    );
-    expect(
-      screen.getByText("Nie masz jeszcze bloków na dziś."),
-    ).toBeInTheDocument();
-    expect(screen.getByText("00:00–24:00 · 0 bloków")).toBeInTheDocument();
-    expect(screen.getByText("00:00–24:00 · 24 h wolne")).toBeInTheDocument();
-    expect(screen.getByText("0 / 0")).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Utwórz nowy nawyk" }),
-    );
+    render(<MToday {...propsMToday(d, { onNewHabit })} />);
+    expect(screen.getByText("Nie masz jeszcze bloków na dziś.")).toBeInTheDocument();
+    expect(screen.getByText("Brak nawyków")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
     expect(onNewHabit).toHaveBeenCalledTimes(1);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Dodaj pierwszy blok" }),
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj pierwszy blok" }));
+    expect(await screen.findByRole("dialog", { name: "Nowy blok" })).toBeInTheDocument();
+  });
+
+  it("nowe konto (MNEmptyToday): powitanie, lista kroków zamiast statystyk i nawyków", () => {
+    const d = dane();
+    d.occurrencesToday = d.occurrencesToday.slice(2);
+    render(
+      <MToday {...propsMToday(d, { noweKonto: true, firstSteps: <section aria-label="Pierwsze kroki">kroki</section> })} />,
     );
-    expect(
-      await screen.findByRole("dialog", { name: "Nowy blok" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Cześć, Mejson!" })).toBeInTheDocument();
+    expect(screen.getByText("Zacznijmy od podstaw.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Pierwsze kroki" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Ten tydzień" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Nawyki dziś" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Reszta dnia jest wolna/)).toBeInTheDocument();
   });
 
   it("pływający „+” (Szybko dodaj) woła onQuickAdd", async () => {
     const onQuickAdd = vi.fn();
-    const d = dane();
-    render(
-      <MToday
-        data={d}
-        nowMin={d.nowMin}
-        name="Mejson"
-        avatarUrl={null}
-        applyOptimistic={vi.fn()}
-        onToggleHabit={vi.fn()}
-        onQuickAdd={onQuickAdd}
-        onNewHabit={vi.fn()}
-      />,
-    );
+    render(<MToday {...propsMToday(dane(), { onQuickAdd })} />);
     const plus = screen.getByRole("button", { name: "Szybko dodaj" });
     expect(plus.className).toContain("m-fab");
     await userEvent.click(plus);
     expect(onQuickAdd).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("MToday — porównanie tygodnia (CMToday)", () => {
-  it("pokazuje zmianę wobec poprzedniego tygodnia, a bez danych nic", () => {
-    render(<TodayView data={dane()} name="Mejson" />);
-    expect(within(screen.getByTestId("m-pasek-Bieg")).getByText("+18,4 km vs tydz. 46")).toBeInTheDocument();
-    expect(within(screen.getByTestId("m-pasek-Sen")).queryByText(/vs tydz|bez zmian/)).not.toBeInTheDocument();
   });
 });
 
@@ -476,12 +453,11 @@ describe("MToday — nawyk z celem „Ilość”", () => {
     d.checks = new Map();
     d.progress = [{ habitId: "h1", qty: 1 }];
     render(<TodayView data={d} name="Mejson" />);
-    const kafel = within(screen.getByTestId("m-dzis")).getByRole("button", { name: /Woda.*1 z 2 l/ });
-    await userEvent.click(kafel);
+    const kolko = within(screen.getByTestId("m-dzis")).getByRole("button", { name: "Woda" });
+    await userEvent.click(kolko);
     expect(screen.getByRole("dialog", { name: "Ilość: Woda" })).toBeInTheDocument();
     expect(setHabitCheck).not.toHaveBeenCalled();
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Ilość: Woda" })).not.toBeInTheDocument();
   });
 });
-

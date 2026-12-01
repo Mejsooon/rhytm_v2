@@ -32,7 +32,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { TodayData } from "./load-today";
 import { runBulk, type BulkKind } from "./day-plan-bulk";
-import { dayPlan, planItemStatus, type BlockStatus, type PlanItem } from "./model";
+import { dayPlan, durationLabel, planItemStatus, type BlockStatus, type PlanItem } from "./model";
 import type { TodayChange } from "./use-today-store";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -61,13 +61,6 @@ function inicjaly(tytul: string): string {
   }
   const litery = slowa.length > 1 ? slowa[0][0] + slowa[1][0] : (slowa[0] ?? tytul).slice(0, 2);
   return litery.toUpperCase();
-}
-
-// 30 → „30 min”, 60 → „1 h”, 150 → „2 h 30 min”
-function czas(min: number): string {
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return `${h > 0 ? `${h} h` : ""}${h > 0 && m > 0 ? " " : ""}${m > 0 ? `${m} min` : ""}`;
 }
 
 type Okno =
@@ -360,7 +353,7 @@ export function DayPlan({
                         <span className="text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td className="px-3 text-right tabular-nums">{czas(p.endMin - p.startMin)}</td>
+                    <td className="px-3 text-right tabular-nums">{durationLabel(p.endMin - p.startMin)}</td>
                     <td className="px-3 text-xs text-muted-foreground">
                       {p.occurrence?.remind ? "włączone" : "—"}
                     </td>

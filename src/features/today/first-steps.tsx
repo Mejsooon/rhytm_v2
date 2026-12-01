@@ -4,7 +4,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button, Card } from "@/components/controls";
@@ -29,9 +29,12 @@ const KROKI: { k: FirstStepKey; ini: string; ton: string; title: string; sub: st
 export function FirstSteps({
   done,
   onOpen,
+  compact = false,
 }: {
   done: Record<FirstStepKey, boolean>;
   onOpen: (krok: "blok" | "nawyk" | "trening") => void;
+  // Telefon (MNEmptyToday): jedna kolumna, pasek postępu i wiersze ze strzałką
+  compact?: boolean;
 }) {
   const router = useRouter();
   // Ręczne kliknięcia widać od razu; po odświeżeniu przychodzą już z serwera
@@ -73,6 +76,71 @@ export function FirstSteps({
     );
   }
   if (ile === KROKI.length) return null;
+
+  if (compact) {
+    return (
+      <section aria-labelledby="pierwsze-kroki-m" className="flex flex-col gap-2.5 rounded-2xl border border-black/[.08] bg-brand-soft p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="pierwsze-kroki-m" className="m-0 text-[17px] font-semibold tracking-[-0.01em]">
+            Pierwsze kroki
+          </h2>
+          <button type="button" onClick={() => ukryj(true)} className="cursor-pointer border-0 bg-transparent p-0 text-sm font-medium text-brand">
+            Ukryj
+          </button>
+        </div>
+        <p className="m-0 text-[13px] text-muted-foreground">{`${ile} z ${KROKI.length} zrobione · ok. 4 minuty`}</p>
+        <div role="progressbar" aria-label="Postęp pierwszych kroków" aria-valuemin={0} aria-valuemax={KROKI.length} aria-valuenow={ile} className="h-1.5 overflow-hidden rounded-full bg-white">
+          <span className="block h-full rounded-full bg-data" style={{ width: `${Math.round((ile / KROKI.length) * 100)}%` }} />
+        </div>
+        <ul className="m-0 flex list-none flex-col overflow-hidden rounded-[14px] border border-black/[.06] bg-white p-0">
+          {KROKI.map((s) => {
+            const jest = zrobione(s.k);
+            const tresc = (
+              <>
+                <span aria-hidden="true" className={`grid size-9 flex-none place-items-center rounded-[10px] text-xs font-bold ${s.ton}`}>
+                  {s.ini}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className={`block text-[15px] font-medium ${jest ? "text-[#a1a1aa] line-through" : ""}`}>{s.title}</span>
+                  <span className="block truncate text-[13px] text-muted-foreground">{s.sub}</span>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" className="flex-none text-[#a1a1aa]" />
+              </>
+            );
+            const klasy = "flex min-h-14 min-w-0 flex-1 items-center gap-3 border-0 bg-white py-2 pr-3 text-left text-foreground no-underline";
+            return (
+              <li key={s.k} className="flex items-center border-b border-black/[.06] pl-3.5 last:border-b-0">
+                <button
+                  type="button"
+                  aria-pressed={jest}
+                  aria-label={`${jest ? "Odznacz" : "Oznacz jako zrobione"}: ${s.title}`}
+                  onClick={() => {
+                    setReczne((r) => ({ ...r, [s.k]: !jest }));
+                    void zapisz(
+                      () => setFirstStep(s.k, !jest),
+                      () => setReczne((r) => ({ ...r, [s.k]: jest })),
+                    );
+                  }}
+                  className={`mr-3 grid size-6 flex-none cursor-pointer place-items-center rounded-full border-[1.5px] p-0 ${jest ? "border-brand bg-brand text-white" : "border-field-border bg-white"}`}
+                >
+                  {jest && <Check size={13} aria-hidden="true" />}
+                </button>
+                {s.href ? (
+                  <Link href={s.href} className={klasy}>
+                    {tresc}
+                  </Link>
+                ) : (
+                  <button type="button" onClick={() => onOpen(s.k as "blok" | "nawyk" | "trening")} className={`${klasy} cursor-pointer`}>
+                    {tresc}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+  }
 
   const zostalo = KROKI.length - ile;
   const notatka = `Jeszcze ${zostalo} ${zostalo === 1 ? "krok" : zostalo < 5 ? "kroki" : "kroków"} i „Dziś” pokaże Twój tydzień.`;
