@@ -62,16 +62,19 @@ async function Powloka({
   const displayName =
     profil?.display_name?.trim() || email.split("@")[0] || "Konto";
 
-  const avatarUrl = await getAvatarUrl(supabase, profil?.avatar_path);
-  // Lista stron do sidebara (przy okazji zakłada strony z onboardingu)
-  const strony = await loadPages();
-  const [plan, pasek] = await Promise.all([
+  // Wszystko naraz, żeby treść nie czekała na kaskadę odczytów paska
+  const [avatarUrl, strony, plan, pasek, wszystkieUzycia] = await Promise.all([
+    getAvatarUrl(supabase, profil?.avatar_path),
+    // Lista stron do sidebara (przy okazji zakłada strony z onboardingu)
+    loadPages(),
     loadPlan(supabase, user.id),
     // Liczniki to dodatek: nieoczekiwany błąd nie może zatrzymać całej aplikacji
     loadSidebar(supabase, user.id).catch(() => ({ counts: {}, pinned: [] })),
+    // Limity startują od razu (plan jeszcze nieznany); błąd odczytu = karta bez limitu
+    loadUsage(supabase, user.id).catch(() => null),
   ]);
-  // Karta Free: limit najbliższy wyczerpania (przy remisie pierwszy z LIMITS); błąd odczytu = karta bez limitu
-  const uzycie = plan === "free" ? await loadUsage(supabase, user.id).catch(() => null) : null;
+  // Karta Free: limit najbliższy wyczerpania (przy remisie pierwszy z LIMITS); Pro i nieznany plan — bez limitu
+  const uzycie = plan === "free" ? wszystkieUzycia : null;
   const limit = uzycie
     ? (Object.keys(LIMITS) as LimitKind[])
         .map((kind) => ({ kind, used: uzycie[kind] }))

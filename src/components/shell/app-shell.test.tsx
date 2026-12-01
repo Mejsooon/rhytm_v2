@@ -138,4 +138,14 @@ describe("AppShell", () => {
     render(await powloka());
     expect((AppSidebar.mock.calls[0][0] as Record<string, unknown>).limit).toBeUndefined();
   });
+
+  it("Pro: wynik limitów (czytany równolegle) jest pomijany", async () => {
+    maybeSingle
+      .mockResolvedValueOnce({ data: { display_name: "Ala", avatar_path: null, deletion_requested_at: null }, error: null })
+      .mockResolvedValueOnce({ data: { plan: "pro" }, error: null });
+    render(await powloka());
+    const props = AppSidebar.mock.calls[0][0] as Record<string, unknown>;
+    expect(props.plan).toBe("pro");
+    expect(props.limit).toBeUndefined();
+  });
 });
