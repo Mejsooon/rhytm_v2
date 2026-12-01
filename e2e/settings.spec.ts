@@ -448,7 +448,7 @@ test.describe("telefon: powiadomienia i pomoc", () => {
     await zalozKontoNawykow(page, info.project.name);
 
     await page.goto("/dzis");
-    await page.getByTestId("m-dzis").getByRole("link", { name: "Powiadomienia" }).click();
+    await page.getByTestId("m-dzis").getByRole("link", { name: "Powiadomienia", exact: true }).click();
     await expect(page).toHaveURL(/\/powiadomienia$/);
     await expect(page.getByText("Nie masz jeszcze powiadomień")).toBeVisible();
 
