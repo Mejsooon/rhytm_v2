@@ -306,7 +306,7 @@ test.describe("Dziś: nawyki na dziś (web)", () => {
     test.skip(info.project.name !== "web", "układ webowy");
   });
 
-  test("nowe konto: „Nowy nawyk” z Pierwszych kroków → okno → zapis → kafelek „zacznij passę” → klik odhacza", async ({
+  test("nowe konto: „Dodaj nawyk” z Pierwszych kroków → okno → zapis → chip nawyku → klik odhacza", async ({
     page,
   }, info) => {
     await zalozKontoNawykow(page, info.project.name);
@@ -317,7 +317,8 @@ test.describe("Dziś: nawyki na dziś (web)", () => {
 
     await page
       .getByTestId("web-dzis")
-      .getByRole("button", { name: "Nowy nawyk", exact: true })
+      .getByRole("button", { name: "Dodaj nawyk", exact: true })
+      .first()
       .click();
     const okno = page.getByRole("dialog", { name: "Nowy nawyk" });
     await okno.getByLabel("Nazwa").fill("Woda");
@@ -325,14 +326,13 @@ test.describe("Dziś: nawyki na dziś (web)", () => {
     await expect(okno).toBeHidden();
 
     const woda = nawyki.getByRole("button", { name: /Woda/ });
-    await expect(woda).toContainText("zacznij passę");
     await expect(woda).toHaveAttribute("aria-pressed", "false");
-    await expect(nawyki).toContainText("0 / 1");
+    await expect(nawyki).toContainText("0 z 1 zrobione");
 
     const zapis = poZapisie(page);
     await woda.click();
     await expect(woda).toHaveAttribute("aria-pressed", "true");
-    await expect(nawyki).toContainText("1 / 1");
+    await expect(nawyki).toContainText("1 z 1 zrobione");
     await zapis;
   });
 });

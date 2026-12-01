@@ -53,18 +53,19 @@ test.describe("Dziś (web)", () => {
     ).toBeVisible();
 
     const lista = web.getByTestId("plan-dnia-lista");
-    // Wykonany trening na liście planu dnia: link do jego podglądu na /sport z odznaką „zrobione”
+    // Wykonany trening w tabeli planu dnia: link do jego podglądu na /sport, w wierszu status „Zrobiony”
     const trening = lista.getByRole("link", { name: /Spokojny/ });
     await expect(trening).toHaveAttribute(
       "href",
       /^\/sport\?miesiac=\d{4}-\d{2}&wybrany=/,
     );
-    await expect(trening).toContainText("zrobione");
+    await expect(trening.locator("xpath=ancestor::tr")).toContainText("Zrobiony");
 
-    // Blok po kluczu wystąpienia (przy otwartym dymku też dostępny)
+    // Blok po kluczu wystąpienia (przy otwartym dymku też dostępny); postęp zadań jest w jego wierszu
     const blok = lista.locator(`[data-occurrence-key^="${blokId}"]`);
+    const wierszBloku = blok.locator("xpath=ancestor::tr");
     await expect(blok).toContainText("Matematyka");
-    await expect(blok).toContainText("0/2");
+    await expect(wierszBloku).toContainText("0/2");
 
     await blok.click();
     const dymek = page.getByRole("dialog", { name: "Szczegóły bloku" });
@@ -73,11 +74,11 @@ test.describe("Dziś (web)", () => {
     const zapis = poZapisie(page);
     await dymek.getByRole("checkbox", { name: "Powtórka wzorów" }).check();
     await expect(dymek).toContainText("1 z 2");
-    await expect(blok).toContainText("1/2");
+    await expect(wierszBloku).toContainText("1/2");
     await zapis;
 
     await page.reload();
-    await expect(blok).toContainText("1/2");
+    await expect(wierszBloku).toContainText("1/2");
     await blok.click();
     await expect(
       page
@@ -86,7 +87,7 @@ test.describe("Dziś (web)", () => {
     ).toBeChecked();
   });
 
-  test("kafelek nawyku „Czytanie” → odhaczony, licznik „1 / 1”, także po odświeżeniu", async ({
+  test("chip nawyku „Czytanie” → odhaczony, podpis „1 z 1 zrobione”, także po odświeżeniu", async ({
     page,
   }, info) => {
     await zalozPelneDzis(page, info.project.name);
@@ -94,32 +95,28 @@ test.describe("Dziś (web)", () => {
     const nawyki = web.getByRole("region", { name: "Nawyki na dziś" });
     const czytanie = nawyki.getByRole("button", { name: /Czytanie/ });
     await expect(czytanie).toHaveAttribute("aria-pressed", "false");
-    await expect(nawyki).toContainText("0 / 1");
+    await expect(nawyki).toContainText("0 z 1 zrobione");
 
     const zapis = poZapisie(page);
     await czytanie.click();
     await expect(czytanie).toHaveAttribute("aria-pressed", "true");
-    await expect(nawyki).toContainText("1 / 1");
+    await expect(nawyki).toContainText("1 z 1 zrobione");
     await zapis;
 
     await page.reload();
     await expect(czytanie).toHaveAttribute("aria-pressed", "true");
-    await expect(nawyki).toContainText("1 / 1");
+    await expect(nawyki).toContainText("1 z 1 zrobione");
   });
 
-  test("klik w przerwę po ostatnim bloku → „Nowy blok” od 12:00 → zapis → blok na liście i w bazie", async ({
+  test("„Dodaj blok” → okno → zapis → blok w tabeli planu i w bazie", async ({
     page,
   }, info) => {
     const { userId } = await zalozPelneDzis(page, info.project.name);
     const web = page.getByTestId("web-dzis");
     const lista = web.getByTestId("plan-dnia-lista");
 
-    // Ostatnia przerwa zaczyna się o 11:30 (koniec „Matematyki”) → blok od pełnej godziny w górę
-    await lista.getByRole("button", { name: /wolne, dodaj blok/ }).last().click();
+    await web.getByRole("button", { name: "Dodaj blok", exact: true }).click();
     const okno = page.getByRole("dialog", { name: "Nowy blok" });
-    await expect(okno.getByRole("button", { name: "Od" })).toHaveText(
-      /12:00/,
-    );
     await okno.getByLabel("Tytuł").fill("Algebra");
     await okno.getByRole("button", { name: "Zapisz blok" }).click();
     await expect(okno).toBeHidden();
@@ -128,14 +125,36 @@ test.describe("Dziś (web)", () => {
       .poll(async () => {
         const { data } = await adminClient()
           .from("blocks")
-          .select("start_local, duration_min")
+          .select("duration_min")
           .eq("user_id", userId)
           .eq("title", "Algebra");
         return data ?? [];
       })
-      .toEqual([
-        { start_local: `${dzisWarszawa()}T12:00:00`, duration_min: 60 },
-      ]);
+      .toEqual([{ duration_min: 60 }]);
+  });
+
+  test("zaznaczenie bloku w tabeli → „Przesuń na jutro” → blok znika z dzisiejszego planu", async ({
+    page,
+  }, info) => {
+    await zalozPelneDzis(page, info.project.name);
+    const web = page.getByTestId("web-dzis");
+    const lista = web.getByTestId("plan-dnia-lista");
+
+    await expect(lista).toContainText("Matematyka");
+    await lista.getByRole("checkbox", { name: "Zaznacz blok Matematyka" }).click();
+    const pasek = web.getByRole("toolbar", { name: "Akcje dla zaznaczonych bloków" });
+    await expect(pasek).toContainText("1 zaznaczony");
+    await pasek.getByRole("button", { name: "Przesuń na jutro" }).click();
+    await expect(lista).not.toContainText("Matematyka");
+  });
+
+  test("przełącznik „Miesiąc” w podsumowaniu zmienia tytuł karty", async ({ page }, info) => {
+    await zalozPelneDzis(page, info.project.name);
+    const web = page.getByTestId("web-dzis");
+    await expect(web.getByRole("heading", { name: "Ten tydzień" })).toBeVisible();
+    await web.getByRole("radio", { name: "Miesiąc" }).click();
+    await expect(web.getByRole("heading", { name: "Ten tydzień" })).toBeHidden();
+    await expect(web.getByRole("img", { name: /bloków wykonanych|Brak bloków/ })).toBeVisible();
   });
 });
 
@@ -264,25 +283,25 @@ test.describe("Dziś (telefon)", () => {
     await expect(page).toHaveURL(/\/sport\/trening\/[0-9a-f-]+$/);
   });
 
-  test("nawyk odhaczony na Dziś → kafelek „Czytanie” wciśnięty, licznik „1 / 1”, także po odświeżeniu", async ({
+  test("nawyk odhaczony na Dziś → kółko „Czytanie” wciśnięte, licznik „1/1”, także po odświeżeniu", async ({
     page,
   }, info) => {
     await zalozPelneDzis(page, info.project.name);
     const m = page.getByTestId("m-dzis");
-    // Sekcja „Nawyki na dziś” z kafelkami (aria-pressed) i licznikiem „x / y”
-    const nawyki = m.getByRole("region", { name: "Nawyki na dziś" });
-    const czytanie = nawyki.getByRole("button", { name: /Czytanie/ });
+    // Sekcja „Nawyki dziś” z kółkami (aria-pressed) i licznikiem „x/y”
+    const nawyki = m.getByRole("region", { name: "Nawyki dziś" });
+    const czytanie = nawyki.getByRole("button", { name: "Czytanie" });
     await expect(czytanie).toHaveAttribute("aria-pressed", "false");
-    await expect(nawyki).toContainText("0 / 1");
+    await expect(nawyki).toContainText("0/1");
 
     const zapis = poZapisie(page);
     await czytanie.click();
     await expect(czytanie).toHaveAttribute("aria-pressed", "true");
-    await expect(nawyki).toContainText("1 / 1");
+    await expect(nawyki).toContainText("1/1");
     await zapis;
 
     await page.reload();
     await expect(czytanie).toHaveAttribute("aria-pressed", "true");
-    await expect(nawyki).toContainText("1 / 1");
+    await expect(nawyki).toContainText("1/1");
   });
 });

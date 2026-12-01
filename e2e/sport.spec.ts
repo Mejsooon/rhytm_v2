@@ -85,13 +85,13 @@ test.describe("sport (web)", () => {
     await expect(page).toHaveURL(/\/sport\?miesiac=.*&wybrany=s:/);
     await expect(page.getByRole("dialog", { name: "Spokojny" })).toBeVisible();
 
-    // Dziś: wykonany bieg na liście planu dnia z odznaką „zrobione”, link do /sport
+    // Dziś: wykonany bieg w tabeli planu dnia ze statusem „Zrobiony”, link do /sport
     await page.goto("/dzis");
     const trening = page
       .getByTestId("web-dzis")
       .getByTestId("plan-dnia-lista")
       .getByRole("link", { name: /Spokojny/ });
-    await expect(trening).toContainText("zrobione");
+    await expect(trening.locator("xpath=ancestor::tr")).toContainText("Zrobiony");
     await expect(trening).toHaveAttribute(
       "href",
       new RegExp(`^/sport\\?miesiac=${dzis.slice(0, 7)}&wybrany=s:`),
