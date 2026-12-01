@@ -756,6 +756,25 @@ export function blockStatus(o: {
   return o.tasksTotal > 0 && o.tasksDone === 0 ? "skipped" : "done";
 }
 
+// Status wiersza „Planu dnia”: blok jak blockStatus; trening wykonany = zrobiony, zaplanowany:
+// przed startem zaplanowany, w trakcie w toku, po czasie bez zapisu pominięty
+export function planItemStatus(p: PlanItem, today: IsoDate, nowMin: number): BlockStatus {
+  if (p.kind === "block") {
+    return blockStatus({
+      day: today,
+      today,
+      startMin: p.startMin,
+      durationMin: p.endMin - p.startMin,
+      nowMin,
+      tasksDone: p.tasksDone,
+      tasksTotal: p.tasksTotal,
+    });
+  }
+  if (!p.planned) return "done";
+  if (nowMin < p.startMin) return "planned";
+  return nowMin < p.endMin ? "running" : "skipped";
+}
+
 // Wystąpienie bloku z postępem zadań (wejście funkcji ekranu Dziś)
 export type DayBlock = {
   day: IsoDate;
