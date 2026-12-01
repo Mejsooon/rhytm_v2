@@ -766,6 +766,22 @@ export type DayBlock = {
   title: string;
 };
 
+// Wystąpienia bloków z postępem zadań. Zadania wystąpienia są przypięte do ORYGINALNEJ daty
+// (ostatnie 10 znaków klucza), a nie do daty po przesunięciu.
+export function dayBlocksFrom(occurrences: Occurrence[], tasks: TaskRow[]): DayBlock[] {
+  return occurrences.map((o) => {
+    const postep = occurrenceProgress(tasks, o.blockId, o.key.slice(-10) as IsoDate);
+    return {
+      day: o.date,
+      startMin: o.startMin,
+      durationMin: o.durationMin,
+      tasksDone: postep.done,
+      tasksTotal: postep.total,
+      title: o.title,
+    };
+  });
+}
+
 function statusOf(b: DayBlock, today: IsoDate, nowMin: number): BlockStatus {
   return blockStatus({ ...b, today, nowMin });
 }
@@ -816,7 +832,7 @@ function daysInMonth(date: IsoDate): number {
   return new Date(Date.UTC(r, m, 0)).getUTCDate();
 }
 
-function monthBounds(date: IsoDate): { from: IsoDate; to: IsoDate } {
+export function monthBounds(date: IsoDate): { from: IsoDate; to: IsoDate } {
   const [r, m] = date.split("-");
   return { from: `${r}-${m}-01` as IsoDate, to: `${r}-${m}-${String(daysInMonth(date)).padStart(2, "0")}` as IsoDate };
 }

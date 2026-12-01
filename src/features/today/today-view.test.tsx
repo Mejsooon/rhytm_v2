@@ -105,6 +105,8 @@ function dane(): TodayData {
     habits: [],
     checks: new Map(),
     sleepLogs: [],
+    occurrences: [],
+    tracked: { run: { on: true, goal: null }, gym: { on: true, goal: null } },
     sportItems: [],
   };
 }

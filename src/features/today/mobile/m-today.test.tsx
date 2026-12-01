@@ -191,6 +191,8 @@ function dane(): TodayData {
         feeling: null,
       } as TodayData["sleepLogs"][number],
     ],
+    occurrences: [],
+    tracked: { run: { on: true, goal: null }, gym: { on: true, goal: null } },
     sportItems: [
       // Wykonany bieg 18,4 km w poniedziałek
       trening({

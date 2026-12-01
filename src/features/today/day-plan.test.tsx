@@ -119,6 +119,8 @@ function dane(nadpisz: Partial<TodayData> = {}): TodayData {
     nowMin: 10 * 60 + 20,
     weekStartDate: "2026-11-16",
     blocks: [],
+    occurrences: [],
+    tracked: { run: { on: true, goal: null }, gym: { on: true, goal: null } },
     occurrencesToday: [
       wystapienie("b1", 8 * 60, 90, "Matematyka"),
       wystapienie("b2", 10 * 60, 150, "rhytm — kod"),

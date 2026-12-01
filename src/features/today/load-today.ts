@@ -26,7 +26,12 @@ import type { TaskRow } from "@/features/tasks/model";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import { firstStepsDone, type FirstStepKey } from "./first-steps-model";
-import { weekStart } from "./model";
+import {
+  monthBounds,
+  trackedWithDefaults,
+  weekStart,
+  type TrackedSports,
+} from "./model";
 
 type HabitRow = Database["public"]["Tables"]["habits"]["Row"];
 type ScheduleRow = Database["public"]["Tables"]["habit_schedules"]["Row"];
@@ -67,8 +72,12 @@ export type TodayData = {
   blocks: BlockRow[];
   occurrencesToday: Occurrence[];
   categories: CategoryRow[];
-  // Zadania tygodnia
+  // Zadania okna danych (poprzedni i bieżący miesiąc oraz tydzień)
   tasks: TaskRow[];
+  // Wystąpienia bloków okna danych; postęp zadań dokłada dayBlocksFrom z (optymistycznych) zadań
+  occurrences: Occurrence[];
+  // „Twój sport”: co śledzi użytkownik (z domyślnymi)
+  tracked: TrackedSports;
   habits: Habit[];
   checks: Checks;
   // Dzisiejszy częściowy postęp nawyków ilościowych
@@ -88,7 +97,7 @@ export async function loadToday(
   const { data: p, error: blad } = await supabase
     .from("profiles")
     .select(
-      "timezone, week_start, clock, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, calendar_from_hour, calendar_to_hour, weight_kg, height_cm, first_steps, first_steps_hidden",
+      "timezone, week_start, clock, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, calendar_from_hour, calendar_to_hour, weight_kg, height_cm, first_steps, first_steps_hidden, tracked_sports",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -116,8 +125,13 @@ export async function loadToday(
   const nowMin = minutesNow(timezone, now);
   const weekStartDate = weekStart(today, startTygodnia);
   const koniecTygodnia = addDays(weekStartDate, 6);
-  // Treningi i sen także z poprzedniego tygodnia (porównanie w karcie „Ten tydzień”)
-  const odPoprzedniego = addDays(weekStartDate, -7);
+  // Okno danych: od początku poprzedniego miesiąca (albo tygodnia, gdy wcześniejszy) do końca
+  // bieżącego miesiąca (albo tygodnia) — podsumowanie „Tydzień”/„Miesiąc” porównuje z poprzednim okresem
+  const miesiac = monthBounds(today);
+  const poprzedniMiesiac = monthBounds(addDays(miesiac.from, -1));
+  const tydzienPoprz = addDays(weekStartDate, -7);
+  const odPoprzedniego = tydzienPoprz < poprzedniMiesiac.from ? tydzienPoprz : poprzedniMiesiac.from;
+  const koniecOkna = koniecTygodnia > miesiac.to ? koniecTygodnia : miesiac.to;
 
   const [
     kalendarz,
@@ -133,7 +147,7 @@ export async function loadToday(
     loadCalendar(
       supabase,
       userId,
-      { from: odPoprzedniego, to: koniecTygodnia },
+      { from: odPoprzedniego, to: koniecOkna },
       {
         timezone,
         weekStart: startTygodnia,
@@ -240,6 +254,13 @@ export async function loadToday(
     ),
     categories: kalendarz.categories,
     tasks,
+    occurrences: expandOccurrences(
+      kalendarz.blocks,
+      kalendarz.exceptions,
+      odPoprzedniego,
+      koniecOkna,
+    ),
+    tracked: trackedWithDefaults(p?.tracked_sports),
     habits: mapHabits(
       (nawykiRes.data ?? []) as HabitRow[],
       (wersjeRes.data ?? []) as ScheduleRow[],

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { SleepLog } from "@/features/habits/sleep";
+import type { Occurrence } from "@/features/calendar/occurrences";
 import type { SportItem } from "@/features/sport/model";
+import type { TaskRow } from "@/features/tasks/model";
 import {
   blockStats,
   blockStatus,
+  dayBlocksFrom,
   hoursByPeriod,
   rangeSummary,
   recentFeed,
@@ -232,5 +235,33 @@ describe("recentFeed", () => {
     });
     expect(f.map((x) => x.kind)).toEqual(["run", "sleep"]);
     expect(f[1]).toMatchObject({ title: "Sen 7:40", detail: "Zaśnięcie 23:10 · pobudka 06:50" });
+  });
+});
+
+describe("dayBlocksFrom", () => {
+  const wyst = (date: string, key: string): Occurrence => ({
+    key,
+    blockId: "b1",
+    date: d(date),
+    startMin: 540,
+    durationMin: 90,
+    title: "Nauka",
+    categoryId: null,
+    note: null,
+    remind: false,
+    recurring: false,
+    recurrence: null,
+    modified: false,
+  });
+  const zad = (done: boolean, occ: string) =>
+    ({ id: Math.random().toString(), block_id: "b1", occurrence_date: occ, done }) as unknown as TaskRow;
+  it("postęp zadań liczy się po oryginalnej dacie wystąpienia, także po przesunięciu", () => {
+    const wynik = dayBlocksFrom(
+      [wyst("2026-11-04", "b1:2026-11-03")],
+      [zad(true, "2026-11-03"), zad(false, "2026-11-03"), zad(true, "2026-11-04")],
+    );
+    expect(wynik).toEqual([
+      { day: "2026-11-04", startMin: 540, durationMin: 90, tasksDone: 1, tasksTotal: 2, title: "Nauka" },
+    ]);
   });
 });

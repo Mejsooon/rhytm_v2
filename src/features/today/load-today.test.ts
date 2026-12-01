@@ -111,7 +111,7 @@ describe("loadToday", () => {
     expect(wynik.weekStartDate).toBe("2026-11-15");
   });
 
-  it("zakresy zapytań to tydzień (pn–nd), a każde zapytanie jest filtrowane user_id", async () => {
+  it("zakresy zapytań to poprzedni i bieżący miesiąc plus tydzień, a każde zapytanie jest filtrowane user_id", async () => {
     const { supabase, zapytania } = klient({ profiles: [PROFIL] });
     await loadToday(supabase, "u1", TERAZ);
 
@@ -127,13 +127,68 @@ describe("loadToday", () => {
     expect(sen.gte).toHaveBeenCalledWith("date", "2026-09-20");
     expect(sen.lte).toHaveBeenCalledWith("date", "2026-11-22");
     const blokiTydzien = zapytania.filter((z) => z.tabela === "blocks")[0].q;
+    // Okno: od początku poprzedniego miesiąca do końca bieżącego (podsumowanie „Miesiąc”)
     expect(blokiTydzien.lte).toHaveBeenCalledWith(
       "start_local",
-      "2026-11-22T23:59:59",
+      "2026-11-30T23:59:59",
+    );
+    expect(blokiTydzien.or).toHaveBeenCalledWith(
+      "recurrence.not.is.null,start_local.gte.2026-10-01T00:00:00",
     );
   });
 
-  it("zadania: tylko z tygodnia (jedno zapytanie, bez zaległych i bez daty)", async () => {
+  it("zwraca śledzone sporty z domyślnymi i z profilu", async () => {
+    const { supabase } = klient({ profiles: [PROFIL] });
+    const domyslne = await loadToday(supabase, "u1", TERAZ);
+    expect(domyslne.tracked).toEqual({
+      run: { on: true, goal: null },
+      gym: { on: true, goal: null },
+    });
+    const { supabase: s2 } = klient({
+      profiles: [{ single: { ...PROFIL.single, tracked_sports: { "pole dance": { on: true, goal: 2 }, run: { on: false, goal: null } } } }],
+    });
+    const wlasne = await loadToday(s2, "u1", TERAZ);
+    expect(wlasne.tracked.run.on).toBe(false);
+    expect(wlasne.tracked["pole dance"]).toEqual({ on: true, goal: 2 });
+  });
+
+  it("occurrences: wystąpienia bloków z całego okna danych", async () => {
+    const { supabase } = klient({
+      profiles: [PROFIL],
+      blocks: [
+        {
+          data: [
+            {
+              id: "b1",
+              user_id: "u1",
+              title: "Nauka",
+              start_local: "2026-11-03T09:00:00",
+              duration_min: 90,
+              category_id: null,
+              note: null,
+              recurrence: null,
+              remind: false,
+              timezone: "Europe/Warsaw",
+              created_at: null,
+              updated_at: null,
+            },
+          ],
+        },
+      ],
+      tasks: [
+        {
+          data: [
+            zadanie({ id: "z1", block_id: "b1", occurrence_date: "2026-11-03", due_date: "2026-11-03", done: true }),
+            zadanie({ id: "z2", block_id: "b1", occurrence_date: "2026-11-03", due_date: "2026-11-03", done: false }),
+          ],
+        },
+      ],
+    });
+    const wynik = await loadToday(supabase, "u1", TERAZ);
+    expect(wynik.occurrences.map((o) => [o.blockId, o.date])).toEqual([["b1", "2026-11-03"]]);
+  });
+
+  it("zadania: jedno zapytanie, bez zaległych i bez daty", async () => {
     const { supabase, zapytania } = klient({
       profiles: [PROFIL],
       tasks: [
