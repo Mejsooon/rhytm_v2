@@ -481,7 +481,7 @@ test.describe("kalendarz (telefon)", () => {
     // Oś dnia wypełnia ekran: kończy się nad dolnym paskiem, strona się nie przewija
     const os = (await page.getByTestId("m-os-dnia").boundingBox())!;
     const pasek = (await page
-      .getByRole("navigation", { name: "Moduły" })
+      .getByRole("navigation", { name: "Główne sekcje" })
       .boundingBox())!;
     expect(Math.round(os.y + os.height)).toBeLessThanOrEqual(
       Math.round(pasek.y) + 1,

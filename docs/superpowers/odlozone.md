@@ -286,3 +286,13 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Pasek postępu #6b9a78 na torze ma ok. 2,95:1 (wartość z makiety).
 - Stare resztki: cień FAB `rgba(38,38,38,…)`, cień przycisku primary skopiowany w block-dialog i habit-dialog, komentarze o #686868 i półprzezroczystej zieleni.
 - `main` z `tabIndex=-1`: klik obok podglądu odnowienia nie oddaje fokusu na wpis.
+
+## Northwind, etap 1 (powłoka i katalog modułów, 2026-12-01)
+- `create_page` pozwala na niesystemowe strony 'passwords'/'subscriptions' (bez limitu jednego); e2e limitu Free z tego korzysta.
+- Onboarding: 23505 z `create_page` wraca nazwę do `pending_pages` i ponawia przy każdym renderze; równoległe dodanie tego samego modułu → „Nie udało się zapisać”; test `addModule` bez asercji `user_id`.
+- Brak testu zmiany ikony i „bez tabeli brak przycisku”; na telefonie dodatkowe tabele starej strony Subskrypcji pod MSubs.
+- Pasek boczny: wartości wpisów sejfu czytane tylko dla liczby (load-sidebar ~124); drugi odczyt profilu; odświeżanie liczników po akcjach niesprawdzone w e2e; `aria-label` na `span`; fokus po błędzie w „+”; chevron „Przypięte nawyki” bez zwijania; brak testu `week_start=sun`; `setModuleHidden` przyjmuje strony systemowe.
+- Na renderze zakładającym strony z onboardingu karta Free może policzyć mniej modułów (`loadUsage` równolegle z `loadPages`).
+- Ręczne paski bez nowych okruszków: templates-list, template-editor, exercise-detail, habit-detail, not-found (etapy 4–7); długa nazwa modułu bez spacji może rozpychać okruszki; `h1` wewnątrz `nav`.
+- Telefon „Moduły”: brak filtra `pointerId` w przeciąganiu; nakładające się zapisy kolejności; uchwyt i „Dodaj” < 44 px; przełącznik bez natychmiastowej reakcji; brak auto-przewijania; okruszek „Więcej” nie jest linkiem; karta Pro także na Pro; stare nazwy testów i komentarze o `/strony`; `/wiecej` czyta `loadSidebar` drugi raz; `catch` może połknąć redirect.
+- Do decyzji Mejsona: logo `RhytmLogo` zamiast ciemnego kafelka z makiety; „Pomoc i opinie” jako menu, nie link; przypinanie nawyku tylko z listy nawyków (bez szczegółów i telefonu); strzałki kolejności tylko z klawiatury (WCAG 2.5.7 bez widocznych przycisków); Hasła bez przełącznika (makieta ma); `Switch` 36×20 zamiast 51×31.

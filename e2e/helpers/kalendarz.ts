@@ -128,7 +128,7 @@ export function poZapisie(page: Page) {
   return page.waitForResponse((odp) => odp.request().method() === "POST");
 }
 
-// Strona Subscriptions założona przez /strony/nowa i jej wiersz zasiany przez API administratora
+// Moduł Subskrypcje założony przy pierwszym wejściu na /subskrypcje i jego wiersz zasiany przez API administratora
 // (wartości po id pól: Nazwa, Kwota cykliczna, Data odnowienia = kotwica serii, Aktywna); zwraca id strony
 export async function zasiejOdnowienie(
   page: Page,

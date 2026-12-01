@@ -130,7 +130,7 @@ test.describe("powłoka aplikacji", () => {
     await logInViaForm(page, email, haslo);
     await expect(page).toHaveURL(/\/dzis$/);
 
-    const pasek = page.getByRole("navigation", { name: "Moduły" });
+    const pasek = page.getByRole("navigation", { name: "Główne sekcje" });
     await expect(pasek).toBeVisible();
     await expect(pasek.getByRole("link", { name: "Dziś" })).toHaveAttribute(
       "aria-current",

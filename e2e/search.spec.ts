@@ -140,7 +140,8 @@ test.describe("szukaj", () => {
     const okno = page.getByRole("dialog", { name: "Szukaj" });
     await page
       .getByRole("navigation", { name: "Główna nawigacja" })
-      .getByRole("button", { name: /Szukaj…/ })
+      // Pozycja „Szukaj” z klawiszem „Ctrl K” w nazwie
+      .getByRole("button", { name: /^Szukaj/ })
       .click();
     await expect(okno).toBeVisible();
     await page.keyboard.press("Escape");

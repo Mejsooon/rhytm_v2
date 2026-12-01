@@ -9,11 +9,10 @@ import {
   utworzProjekty,
   utworzSubscriptions,
   zalozKontoStron,
-  zasiejPustaStrone,
   zasiejWiersze,
 } from "./helpers/strony";
 
-// Silnik stron: strona z szablonu Books, edytor z tabelą, kosz i telefon.
+// Moduły z katalogu: Books z tabelą, dodawanie z „+”, kosz i telefon (Więcej, Moduły).
 // Tabela edytuje się wprost w komórkach. Zmiany widać od razu, a zapis to akcja serwera Next.
 // Gdy liczy się kolejność zapisów albo jest potem przeładowanie, czekamy na odpowiedź tej jednej akcji
 // (AKCJA_SERWERA); gdzie wystarczy, czekamy na stan widoku.
@@ -355,18 +354,15 @@ test.describe("strony", () => {
     await expect(najblizsze).toContainText("dziś");
   });
 
-  test("Subscriptions: pole „Kwota cykliczna” z „+” i stopka „Suma / mies.”", async ({ page }, info) => {
+  test("pole „Kwota cykliczna” z „+” i stopka „Suma / mies.”", async ({ page }, info) => {
     test.skip(info.project.name !== "web", "układ webowy");
     const userId = await zalozKontoStron(page, info.project.name);
 
-    // Pusta strona z tabelą z menu „/” (3 pola i nagłówek z „+”)
-    const idStrony = await zasiejPustaStrone(userId, "Wydatki");
-    await page.goto(`/strony/${idStrony}`);
-    await page.getByRole("combobox", { name: "Nowy blok" }).fill("/tab");
-    await page.getByRole("combobox", { name: "Nowy blok" }).press("Enter");
-    await expect(page.getByRole("group", { name: "Zapisane widoki" })).toBeVisible();
-    // 3 pola, „+” oraz zaznaczanie i „#” (S2Table)
-    await expect(page.getByRole("columnheader")).toHaveCount(6, { timeout: 20_000 });
+    // Moduł Książki z jednym wierszem (nowe pole dostaje wartość w tym wierszu)
+    await utworzBooks(page);
+    await zasiejWiersze(userId, page.url().split("/").at(-1)!, [{ Tytuł: "Diuna" }]);
+    await page.reload();
+    await expect(page.locator("tbody tr:has(input)")).toHaveCount(1);
 
     // „+” → okno „Nowe pole” → grupa „Inteligentne” → Kwota cykliczna (domyślna nazwa „Cena”)
     await page.getByRole("button", { name: "Dodaj kolumnę" }).click();
@@ -378,8 +374,7 @@ test.describe("strony", () => {
     await okno.getByRole("button", { name: "Dodaj pole" }).click();
     await dodanie;
     const naglowek = page.getByRole("columnheader");
-    await expect(naglowek).toHaveCount(7, { timeout: 20_000 });
-    await expect(naglowek.getByRole("button", { name: "Cena", exact: true })).toBeVisible();
+    await expect(naglowek.getByRole("button", { name: "Cena", exact: true })).toBeVisible({ timeout: 20_000 });
 
     // Kwota 43 w pierwszym wierszu, podsumowanie „Suma / mies.” → stopka „Σ 43,00 zł / mies.”
     const kwota = page.locator("tbody tr:has(input)").first().getByRole("textbox", { name: "Cena", exact: true });
@@ -514,77 +509,50 @@ test.describe("strony", () => {
     await expect(uchwyt).toHaveAttribute("aria-valuenow", "240");
   });
 
-  test("„Nowa strona” w pasku bocznym otwiera okno wyboru szablonu", async ({
+  test("„+” przy „Moduły” w pasku bocznym dodaje moduł z katalogu", async ({
     page,
   }, info) => {
     test.skip(info.project.name !== "web", "układ webowy");
     await zalozKontoStron(page, info.project.name);
 
-    await page
-      .getByRole("navigation", { name: "Główna nawigacja", exact: true })
-      .getByRole("link", { name: "Nowa strona", exact: true })
-      .click();
-    await expect(page).toHaveURL(/\/strony\/nowa$/);
-    const okno = page.getByRole("dialog", { name: "Nowa strona" });
-    await expect(okno).toBeVisible();
-    // S2NewPage: karty szablonów po polsku (radio), domyślnie Pusta strona
-    await expect(
-      okno.getByRole("radio", { name: /^Książki/ }),
-    ).toBeVisible();
-    await expect(
-      okno.getByRole("radio", { name: /^Pusta strona/ }),
-    ).toHaveAttribute("aria-checked", "true");
-    await expect(
-      okno.getByRole("button", { name: "Utwórz stronę" }),
-    ).toBeVisible();
+    const pasek = page.getByRole("navigation", { name: "Główna nawigacja", exact: true });
+    const plus = pasek.getByRole("button", { name: "Dodaj moduł" });
+    const menu = page.getByRole("menu", { name: "Dostępne moduły" });
+    await plus.click();
+    // Katalog: trzy rodzaje, pozycja ma nazwę i opis
+    await expect(menu.getByRole("menuitem")).toHaveCount(3);
+    for (const nazwa of [/^Książki/, /^Projekty/, /^Strony WWW/])
+      await expect(menu.getByRole("menuitem", { name: nazwa })).toBeVisible();
+
+    await menu.getByRole("menuitem", { name: /^Projekty/ }).click();
+    await expect(menu).toHaveCount(0);
+    const projekty = pasek.getByRole("link", { name: "Projekty", exact: true });
+    await expect(projekty).toBeVisible();
+
+    // Dodany moduł znika z katalogu i zostaje po odświeżeniu
+    await page.reload();
+    await expect(projekty).toBeVisible();
+    await plus.click();
+    await expect(menu.getByRole("menuitem")).toHaveCount(2);
+    await expect(menu.getByRole("menuitem", { name: /^Projekty/ })).toHaveCount(0);
   });
 
-  test("edytor: tabela z „/tab”, zmiana typu kolumny Status → Tekst → Liczba, stopka sumy", async ({
+  test("tabela modułu: zmiana typu kolumny Autor Tekst → Liczba, stopka sumy", async ({
     page,
   }, info) => {
     test.skip(info.project.name !== "web", "układ webowy");
-    const userId = await zalozKontoStron(page, info.project.name);
+    await zalozKontoStron(page, info.project.name);
+    await utworzBooks(page);
 
-    // Pusta strona edytora (na webie „Nowa strona” prowadzi do wyboru szablonu)
-    const idStrony = await zasiejPustaStrone(userId, "Plan");
-    await page.goto(`/strony/${idStrony}`);
-    await expect(page.getByLabel("Nazwa strony")).toHaveValue("Plan");
-
-    await page.getByRole("combobox", { name: "Nowy blok" }).fill("/tab");
-    await page.getByRole("combobox", { name: "Nowy blok" }).press("Enter");
-    await expect(page.getByRole("group", { name: "Zapisane widoki" })).toBeVisible();
-
-    // Kolumny pojawiają się po odpowiedzi serwera (do tego czasu blok ma tymczasowe id):
-    // zaznaczanie, „#”, 3 pola + nagłówek z przyciskiem „+” (Dodaj kolumnę)
-    await expect(page.getByRole("columnheader")).toHaveCount(6, {
-      timeout: 20_000,
-    });
-    // Nowa tabela ma dwa puste wiersze
     const wiersze = page.locator("tbody tr:has(input)");
-    await expect(wiersze).toHaveCount(2);
+    await expect(wiersze).toHaveCount(0);
     const naglowek = page.getByRole("columnheader");
-    const menuKolumny = page.getByRole("dialog", { name: "Kolumna Status" });
+    const menuKolumny = page.getByRole("dialog", { name: "Kolumna Autor" });
 
-    // Status → Tekst przez menu kolumny („Typ”): puste wiersze, więc bez potwierdzenia i bez strat
-    await naglowek.getByRole("button", { name: "Status", exact: true }).click();
-    await menuKolumny.getByRole("menuitem", { name: /^Typ:/ }).click();
-    const zmianaNaTekst = page.waitForResponse(AKCJA_SERWERA);
-    await page
-      .getByRole("menu", { name: "Typ pola" })
-      .getByRole("menuitem", { name: "Tekst", exact: true })
-      .click();
-    await zmianaNaTekst;
-    await expect(
-      page.getByRole("dialog", { name: "Zmienić typ pola?" }),
-    ).toHaveCount(0);
-    await expect(menuKolumny).toHaveCount(0);
-
-    // „Nowy wiersz” → trzeci wiersz; w jego komórce Status wpisujemy „5” i Enter
+    // „Nowy wiersz”; w jego komórce Autor wpisujemy „5” i Enter
     await page.getByRole("button", { name: "Nowy wiersz", exact: true }).last().click();
-    await expect(wiersze).toHaveCount(3);
-    const komorka = wiersze
-      .nth(2)
-      .getByRole("textbox", { name: "Status", exact: true });
+    await expect(wiersze).toHaveCount(1);
+    const komorka = wiersze.first().getByRole("textbox", { name: "Autor", exact: true });
     const zapisKomorki = page.waitForResponse(AKCJA_SERWERA);
     await komorka.fill("5");
     await komorka.press("Enter");
@@ -592,7 +560,7 @@ test.describe("strony", () => {
     await expect(komorka).toHaveValue("5");
 
     // Typ Liczba, podsumowanie „Suma” → stopka pokazuje 5
-    await naglowek.getByRole("button", { name: "Status", exact: true }).click();
+    await naglowek.getByRole("button", { name: "Autor", exact: true }).click();
     await menuKolumny.getByRole("menuitem", { name: /^Typ:/ }).click();
     const zmianaNaLiczbe = page.waitForResponse(AKCJA_SERWERA);
     await page
@@ -601,7 +569,7 @@ test.describe("strony", () => {
       .click();
     await zmianaNaLiczbe;
     await expect(menuKolumny).toHaveCount(0);
-    await naglowek.getByRole("button", { name: "Status", exact: true }).click();
+    await naglowek.getByRole("button", { name: "Autor", exact: true }).click();
     await menuKolumny.getByRole("menuitem", { name: /^Podsumowanie/ }).click();
     await page
       .getByRole("menu", { name: "Podsumowanie" })
@@ -660,11 +628,10 @@ test.describe("strony", () => {
     await pozycja.getByRole("button", { name: "Przywróć" }).click();
     await expect(page.getByText("Kosz jest pusty.")).toBeVisible();
 
-    await page.goto("/strony/nowa");
+    await page.goto("/dzis");
     await expect(wSidebarze).toBeVisible();
 
-    // Ponownie do kosza i „Usuń na zawsze” (/strony/nowa trzyma otwarte okno, więc najpierw inny ekran)
-    await page.goto("/dzis");
+    // Ponownie do kosza i „Usuń na zawsze”
     await page.getByRole("button", { name: "Menu strony Książki", exact: true }).click();
     await page.getByRole("menuitem", { name: "Usuń stronę" }).click();
     await potwierdzenie.getByRole("button", { name: "Usuń", exact: true }).click();
@@ -718,37 +685,92 @@ test.describe("strony", () => {
     await expect(miesiecznie).toContainText("3,63 zł");
   });
 
-  test("telefon 390 px: lista /strony, „Nowa strona” otwiera edytor z paskiem skrótów", async ({
+  test("/strony i /strony/nowa prowadzą do ekranu „Więcej”", async ({ page }, info) => {
+    await zalozKontoStron(page, info.project.name);
+    await page.goto("/strony/nowa");
+    await expect(page).toHaveURL(/\/wiecej$/);
+    await page.goto("/strony");
+    await expect(page).toHaveURL(/\/wiecej$/);
+  });
+
+  test("telefon 390 px: moduł dodany na ekranie Moduły, ukryty przełącznikiem i przywrócony", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "mobile", "układ telefonu");
+    const userId = await zalozKontoStron(page, info.project.name);
+    // Żywe moduły Książki w bazie (ukrycie nie usuwa, przywrócenie nie zakłada nowego)
+    const stan = async () => {
+      const { data, error } = await adminClient()
+        .from("pages")
+        .select("id, hidden")
+        .eq("user_id", userId)
+        .eq("template_key", "books")
+        .is("deleted_at", null);
+      if (error) throw error;
+      return data;
+    };
+
+    await page.goto("/wiecej/moduly");
+    const dodaj = page.getByRole("button", { name: "Dodaj: Książki" });
+    const przelacznik = page.getByRole("switch", { name: "Książki" });
+    await dodaj.click();
+    await expect(przelacznik).toHaveAttribute("aria-checked", "true");
+    await expect.poll(async () => (await stan()).length).toBe(1);
+    const [{ id }] = await stan();
+
+    // Przełącznik ukrywa moduł: wraca do „Do dodania”, znika z „Więcej”, dane zostają
+    await przelacznik.click();
+    await expect(dodaj).toBeVisible();
+    await expect(przelacznik).toHaveCount(0);
+    await expect.poll(stan).toEqual([{ id, hidden: true }]);
+    await page.goto("/wiecej");
+    await expect(page.getByRole("link", { name: /^Hasła/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Książki/ })).toHaveCount(0);
+
+    // „Dodaj” przywraca ten sam moduł
+    await page.goto("/wiecej/moduly");
+    await dodaj.click();
+    await expect(przelacznik).toHaveAttribute("aria-checked", "true");
+    await expect.poll(stan).toEqual([{ id, hidden: false }]);
+    await page.goto("/wiecej");
+    await expect(page.getByRole("link", { name: /^Książki/ })).toHaveAttribute("href", `/strony/${id}`);
+  });
+
+  test("telefon 390 px: przeciągnięcie modułu w dół za uchwyt zmienia kolejność na stałe", async ({
     page,
   }, info) => {
     test.skip(info.project.name !== "mobile", "układ telefonu");
     await zalozKontoStron(page, info.project.name);
 
-    await page.goto("/strony");
-    await expect(
-      page.getByRole("heading", { name: "Strony", level: 1 }),
-    ).toBeVisible();
-    // „Nowa strona” (nagłówek telefonu) prowadzi do wyboru szablonu; pusty szablon tworzy pustą stronę
-    await page.getByRole("link", { name: "Nowa strona" }).first().click();
-    await expect(page).toHaveURL(/\/strony\/nowa$/);
-    // Telefon: arkusz „Nowa strona” z paskiem „Anuluj · Nowa strona · Utwórz”; domyślnie Projekty
-    // Telefon domyślnie zaznacza Projekty
-    await page.getByRole("button", { name: /^Pusta strona/ }).click();
-    await page.getByRole("button", { name: "Utwórz", exact: true }).click();
-    await expect(page).toHaveURL(/\/strony\/[0-9a-f-]{36}$/);
-    await expect(
-      page.getByRole("button", { name: "Wstaw tabelę" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Wstaw zadanie" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Wstaw nagłówek" }),
-    ).toBeVisible();
+    // Trzy moduły; każdy kolejny dopiero po zapisie poprzedniego (przyciski są zablokowane w trakcie)
+    await page.goto("/wiecej/moduly");
+    for (const nazwa of ["Książki", "Projekty", "Strony WWW"]) {
+      await page.getByRole("button", { name: `Dodaj: ${nazwa}` }).click();
+      await expect(page.getByRole("switch", { name: nazwa })).toBeVisible();
+    }
+    const lista = page.getByRole("list", { name: "Włączone moduły" });
+    // Nazwy wierszy: Hasła (stałe, pierwsze) i trzy moduły w bieżącej kolejności
+    const nazwy = lista.locator("li b");
+    await expect(nazwy).toHaveCount(4);
+    const [, a, b, c] = await nazwy.allTextContents();
 
-    // Strona pojawia się na liście
-    await page.goto("/strony");
-    // Pusta strona bez nazwy to „Bez tytułu” (jak na webie)
-    await expect(page.getByRole("link", { name: /Bez tytułu/ }).first()).toBeVisible();
+    // Uchwyt pierwszego modułu w dół o dwa wiersze (prawdziwe zdarzenia wskaźnika)
+    const uchwyt = lista.getByRole("button", { name: `Zmień kolejność: ${a}` });
+    const ramka = (await uchwyt.boundingBox())!;
+    const wysokosc = (await lista.getByRole("listitem").nth(1).boundingBox())!.height;
+    const x = ramka.x + ramka.width / 2;
+    const y = ramka.y + ramka.height / 2;
+    const zapis = page.waitForResponse(AKCJA_SERWERA);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + wysokosc, { steps: 5 });
+    await page.mouse.move(x, y + 2 * wysokosc, { steps: 5 });
+    await page.mouse.up();
+    await zapis;
+    await expect(nazwy).toHaveText(["Hasła", b, c, a]);
+
+    // Kolejność z bazy po odświeżeniu
+    await page.reload();
+    await expect(nazwy).toHaveText(["Hasła", b, c, a]);
   });
 });

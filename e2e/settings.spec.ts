@@ -10,7 +10,7 @@ import {
   uniqueEmail,
 } from "./helpers/konto";
 import { latestLinkFor } from "./helpers/mailpit";
-import { zalozKontoStron, zasiejPustaStrone } from "./helpers/strony";
+import { utworzSubscriptions, zalozKontoStron, zasiejStrone } from "./helpers/strony";
 import { zalozKontoNawykow, zasiejNawyk } from "./helpers/nawyki";
 
 test.describe("ustawienia ogólne", () => {
@@ -555,20 +555,35 @@ test.describe("plan Free", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test("6. strona pokazuje okno limitu, a z niego przechodzi się do planu", async ({ page }, info) => {
+  test("6. moduł pokazuje okno limitu, a z niego przechodzi się do planu", async ({ page }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
-    for (let nr = 1; nr <= 5; nr++) await zasiejPustaStrone(userId, `s${nr}`);
+    // Pięć stron: katalog pozwala na jeden moduł danego rodzaju, więc trzy to niesystemowe Subskrypcje.
+    // Systemowa strona Subskrypcji powstaje wcześniej, żeby żadna z nich nie została przejęta jako moduł.
+    await utworzSubscriptions(page);
+    await zasiejStrone(userId, "projects", "s1");
+    await zasiejStrone(userId, "websites", "s2");
+    for (let nr = 3; nr <= 5; nr++) await zasiejStrone(userId, "subscriptions", `s${nr}`);
     // Konta testowe są na Pro; tu wracamy na Free
     const { error } = await adminClient().from("profiles").update({ plan: "free" }).eq("user_id", userId);
     expect(error).toBeNull();
 
-    await page.goto("/strony/nowa");
-    await page.getByRole("button", { name: /^Utwórz( stronę)?$/ }).click();
+    // Szósty moduł: web „+” w pasku bocznym, telefon „Dodaj” na ekranie Moduły
+    if (info.project.name === "web") {
+      await page.goto("/dzis");
+      await page
+        .getByRole("navigation", { name: "Główna nawigacja", exact: true })
+        .getByRole("button", { name: "Dodaj moduł" })
+        .click();
+      await page.getByRole("menuitem", { name: /^Książki/ }).click();
+    } else {
+      await page.goto("/wiecej/moduly");
+      await page.getByRole("button", { name: "Dodaj: Książki" }).click();
+    }
     const okno = page.getByRole("dialog", { name: "Masz już 5 z 5 stron" });
     await expect(okno).toBeVisible();
     await okno.getByRole("link", { name: "Przejdź na Pro" }).click();
     await expect(page).toHaveURL(/\/ustawienia\/plan$/);
-    // exact: karta w pasku bocznym ma „5 / 5 stron”
-    await expect(page.getByText("5 / 5", { exact: true })).toBeVisible();
+    // W treści: karta planu w pasku bocznym (web) też ma „5 / 5”
+    await expect(page.locator("main").getByText("5 / 5", { exact: true })).toBeVisible();
   });
 });
