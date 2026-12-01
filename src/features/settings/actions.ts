@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import { goalsSchema, profileSchema } from "@/features/profile/schemas";
 import { createClient } from "@/lib/supabase/server";
@@ -87,6 +88,42 @@ export async function saveGoals(input: {
   const { error } = await supabase
     .from("profiles")
     .update(pora === undefined ? parsed.data : { ...parsed.data, sleep_bedtime: pora })
+    .eq("user_id", user.id);
+  if (error) return { ok: false, errors: { form: BLAD_ZAPISU } };
+
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+const sportySchema = z
+  .record(
+    z.string().min(1).max(40),
+    z.object({
+      on: z.boolean(),
+      goal: z.number().int().min(1).max(14).nullable(),
+    }),
+  )
+  .refine((s) => Object.values(s).some((w) => w.on), {
+    message: "Zaznacz co najmniej jeden sport.",
+  });
+
+// „Twój sport”: śledzone sporty i cele sesji w tygodniu (klucz: run, gym albo nazwa małymi literami)
+export async function saveTrackedSports(
+  input: Record<string, { on: boolean; goal: number | null }>,
+): Promise<SaveResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  const parsed = sportySchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, errors: { form: parsed.error.issues[0]?.message ?? BLAD_ZAPISU } };
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ tracked_sports: parsed.data })
     .eq("user_id", user.id);
   if (error) return { ok: false, errors: { form: BLAD_ZAPISU } };
 

@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { removeAvatar, saveAvatar, saveGoals, saveProfile } from "./actions";
+import { removeAvatar, saveAvatar, saveGoals, saveProfile, saveTrackedSports } from "./actions";
 
 const profil = {
   display_name: "  Ala  ",
@@ -258,5 +258,47 @@ describe("ustawienia: akcje", () => {
       getUser.mockResolvedValue({ data: { user: null } });
       await expect(removeAvatar()).rejects.toThrow("REDIRECT:/logowanie");
     });
+  });
+});
+
+describe("saveTrackedSports", () => {
+  const update = vi.fn();
+  const eq = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
+    from.mockReturnValue({ update });
+    update.mockReturnValue({ eq });
+    eq.mockResolvedValue({ error: null });
+  });
+
+  it("zapisuje śledzone sporty i odświeża layout", async () => {
+    const sporty = { run: { on: true, goal: null }, "pole dance": { on: true, goal: 2 } };
+    expect(await saveTrackedSports(sporty)).toEqual({ ok: true });
+    expect(from).toHaveBeenCalledWith("profiles");
+    expect(update).toHaveBeenCalledWith({ tracked_sports: sporty });
+    expect(eq).toHaveBeenCalledWith("user_id", "u1");
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("odrzuca zaznaczenie bez żadnego sportu", async () => {
+    const wynik = await saveTrackedSports({ run: { on: false, goal: null }, gym: { on: false, goal: null } });
+    expect(wynik).toEqual({ ok: false, errors: { form: "Zaznacz co najmniej jeden sport." } });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("odrzuca cel 0 i 15", async () => {
+    for (const goal of [0, 15]) {
+      const wynik = await saveTrackedSports({ tenis: { on: true, goal } });
+      expect(wynik.ok).toBe(false);
+    }
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("odrzuca zbyt długą nazwę sportu", async () => {
+    const wynik = await saveTrackedSports({ ["x".repeat(41)]: { on: true, goal: null } });
+    expect(wynik.ok).toBe(false);
+    expect(update).not.toHaveBeenCalled();
   });
 });
