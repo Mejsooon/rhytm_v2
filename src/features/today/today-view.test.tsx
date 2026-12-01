@@ -186,38 +186,30 @@ describe("TodayView — ?szybko=blok", () => {
 });
 
 describe("TodayView", () => {
-  it("pełny widok: nagłówek: sam tytuł „Dziś” (bez „Moduły /”) z odznaką „wtorek · 17.11.2026” i „tydz. 47” oraz karta „Ten tydzień”", () => {
+  it("pełny widok: okruszki z „Dziś”, zegar i zakres tygodnia na pasku, opis dnia i karta „Ten tydzień”", () => {
     render(<TodayView data={dane()} name="Mejson" />);
     // Drzewo web (telefon ma własne testy w mobile/m-today.test.tsx)
     const web = within(screen.getByTestId("web-dzis"));
     expect(web.getByRole("heading", { name: "Dziś" })).toBeInTheDocument();
     expect(web.queryByText("Moduły")).not.toBeInTheDocument();
-    // CToday: odznaka .bdg.sec.lg.num z datą i .hint.num z numerem tygodnia
-    expect(web.getByText("wtorek · 17.11.2026")).toHaveClass(
-      "h-[22px]",
-      "bg-subtle",
-      "tabular-nums",
-    );
-    expect(web.getByText("tydz. 47")).toHaveClass(
-      "text-xs",
-      "text-muted-foreground",
-      "tabular-nums",
-    );
-    expect(
-      web.getByRole("heading", { name: "Ten tydzień" }),
-    ).toBeInTheDocument();
-    // Kolejność sekcji jak w S2Today: Ten tydzień, Nawyki na dziś, Plan dnia
+    // Pasek górny (.nw-top): godzina z miastem, zakres tygodnia jako link do kalendarza
+    expect(web.getByText("10:20 · Warszawa")).toBeInTheDocument();
+    expect(web.getByRole("link", { name: "16 – 22 lis" })).toHaveAttribute("href", "/kalendarz");
+    expect(web.getByRole("button", { name: "Dodaj blok" })).toBeInTheDocument();
+    // Opis dnia nad kartą podsumowania
+    expect(web.getByText("Wtorek, 17 listopada · 0 bloków w planie")).toBeInTheDocument();
+    expect(web.getByRole("heading", { name: "Ten tydzień" })).toBeInTheDocument();
+    expect(web.getByRole("img", { name: /bloków wykonanych|Brak bloków do podsumowania/ })).toBeInTheDocument();
+    // Kolejność sekcji: podsumowanie, nawyki na dziś, plan dnia
     expect(
       web.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
     ).toEqual(["Ten tydzień", "Nawyki na dziś", "Plan dnia"]);
-    // Ten tydzień: 4 paski (cel km 25 włączony, treningi bez celu)
-    expect(
-      web.getAllByTestId("wiersz-tygodnia").map((w) => w.textContent),
-    ).toEqual([
-      "Treningi0bez zmian—",
-      "Bieg0 / 25 kmbez zmianjeszcze 25 km",
-      "Nawyki0 % dni z celem—",
-      "Sen— / 8:00 śr.brak wpisów",
+    // Kafelki: Treningi, Bieg (domyślnie śledzone), Nawyki, Sen
+    expect(web.getAllByTestId("kafelek").map((k) => k.textContent?.slice(0, 7))).toEqual([
+      "Trening",
+      "Bieg0/ ",
+      "Nawyki—",
+      "Sen—śr.",
     ]);
     expect(screen.queryByText(/Witaj w rhytm/)).not.toBeInTheDocument();
   });
@@ -305,7 +297,7 @@ describe("TodayView", () => {
   it("„Nowy blok” otwiera okno bloku na dziś, na najbliższą pełną godzinę, a zapis odświeża stronę", async () => {
     createBlock.mockResolvedValue({ ok: true, id: "b9" });
     render(<TodayView data={dane()} name="Mejson" />);
-    await userEvent.click(screen.getByRole("button", { name: "Nowy blok" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
     expect(
       within(okno).getByRole("button", { name: "Dzień" }),
@@ -337,7 +329,7 @@ describe("TodayView", () => {
     // Strona wczytana o 10:20, kliknięcie o 14:05
     vi.setSystemTime(new Date("2026-11-17T13:05:00Z"));
     render(<TodayView data={dane()} name="Mejson" />);
-    await userEvent.click(screen.getByRole("button", { name: "Nowy blok" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
     expect(within(okno).getByRole("button", { name: "Od" })).toHaveTextContent(
       "15:00",
@@ -347,7 +339,7 @@ describe("TodayView", () => {
   it("„Nowy blok” w stanie pustym też otwiera okno, Anuluj zamyka bez odświeżania", async () => {
     render(<TodayView data={dane()} name="Mejson" />);
     await userEvent.click(
-      screen.getAllByRole("button", { name: "Nowy blok" })[0],
+      screen.getAllByRole("button", { name: "Dodaj blok" })[0],
     );
     await screen.findByRole("dialog", { name: "Nowy blok" });
     await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));

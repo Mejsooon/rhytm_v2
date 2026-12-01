@@ -4,8 +4,9 @@
 // Web: nagłówek z „Nowy blok”, karta „Ten tydzień”, „Nawyki na dziś” i plan dnia.
 // Telefon: MToday (makieta CMToday, wariant F). Oba drzewa są w DOM, przełącza je wyłącznie CSS (800 px).
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, Plus } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -13,7 +14,6 @@ import {
   Button,
   Kbd,
   MENU_ITEM,
-  StatusBadge,
 } from "@/components/controls";
 import { todayIso } from "@/components/controls/calendar-math";
 import { ModuleHeader } from "@/components/shell/module-header";
@@ -22,8 +22,8 @@ import {
   type BlockDialogInitial,
 } from "@/features/calendar/block-dialog";
 import { minutesNow } from "@/features/calendar/load-calendar";
-import { DNI_PELNE } from "@/features/calendar/mobile/pl";
-import { weekdayOf } from "@/features/calendar/view-range";
+import { DNI_PELNE, MIESIACE_DOP } from "@/features/calendar/mobile/pl";
+import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { HabitDialog } from "@/features/habits/habit-dialog";
 import { SleepDialog } from "@/features/habits/sleep-dialog";
 import { createGymSession } from "@/features/sport/actions";
@@ -35,12 +35,20 @@ import { FirstSteps } from "./first-steps";
 import type { TodayData } from "./load-today";
 import { MQuickAdd } from "./mobile/m-quick-add";
 import { MToday } from "./mobile/m-today";
-import { isoWeekNumber, todayHabits, weekBars } from "./model";
+import {
+  blockStats,
+  blocksCountLabel,
+  dayBlocksFrom,
+  hoursByPeriod,
+  rangeSummary,
+  todayHabits,
+} from "./model";
 import { QuickAddDialog } from "./quick-add-dialog";
 import { takeQuickRequest, type QuickAction } from "./quick-request";
 import { TodayHabits } from "./today-habits";
 import { useTodayStore } from "./use-today-store";
-import { WeekCard } from "./week-card";
+import { timezoneOptions } from "@/lib/time/timezones";
+import { SummaryCard } from "./summary-card";
 
 export function TodayView({
   data: daneSerwera,
@@ -149,12 +157,18 @@ export function TodayView({
     ["Nowy nawyk", () => setNowyNawyk(true)],
   ];
 
+  // Zegar i miasto ze strefy profilu (pasek górny), zakres tygodnia z linkiem do kalendarza
+  const miasto =
+    timezoneOptions(new Date(), timezone).find((o) => o.value === timezone)?.city ??
+    timezone.split("/").pop()!.replace(/_/g, " ");
+  const zegar = `${String(Math.floor(teraz / 60)).padStart(2, "0")}:${String(teraz % 60).padStart(2, "0")}`;
+
   const przyciskNowyBlok = (
     // .btnp z S2Today: przycisk dzielony „Nowy blok” + strzałka z menu
     <div className="flex">
       <Button variant="primary" size="md" onClick={otworzNowyBlok} className="rounded-r-none">
         <Plus size={16} aria-hidden="true" />
-        Nowy blok
+        Dodaj blok
       </Button>
       <ActionPopover
         open={menu}
@@ -256,27 +270,36 @@ export function TodayView({
   const noweKonto = listaKrokow && !data.hasStats;
 
   const dzien = weekdayOf(today);
-  const [rok, miesiac, dzienMiesiaca] = today.split("-");
+  const [, miesiac, dzienMiesiaca] = today.split("-");
 
-  const paski = weekBars({
+  // Postęp zadań z optymistycznych danych: klik zadania od razu zmienia statusy i podsumowanie
+  const bloki = dayBlocksFrom(data.occurrences, data.tasks);
+  const wspolne = {
     today,
     nowMin: teraz,
     weekStartDate: data.weekStartDate,
-    tasks: data.tasks,
+    items: bloki,
+    sportItems: data.sportItems,
     habits: data.habits,
     checks: data.checks,
     sleepLogs: data.sleepLogs,
     sleepGoalMin: profile.sleepGoalMin,
-    sportItems: data.sportItems,
+    tracked: data.tracked,
     kmGoalOn: profile.kmGoalOn,
     weeklyKmGoal: profile.weeklyKmGoal,
     workoutsGoalOn: profile.workoutsGoalOn,
     weeklyWorkoutsGoal: profile.weeklyWorkoutsGoal,
-  });
-
-  // „wtorek · 17.11.2026” w odznace i „tydz. 47” obok — tydzień ISO także przy tygodniu od niedzieli
-  const dataNaglowka = `${DNI_PELNE[dzien].toLowerCase()} · ${dzienMiesiaca}.${miesiac}.${rok}`;
-  const tydzien = `tydz. ${isoWeekNumber(today)}`;
+  };
+  const podsumowanieTyg = rangeSummary({ ...wspolne, range: "week" });
+  const podsumowanieMies = rangeSummary({ ...wspolne, range: "month" });
+  const godziny = hoursByPeriod({ weekStartDate: data.weekStartDate, today, nowMin: teraz, items: bloki });
+  const dzisiejsze = blockStats(bloki.filter((b) => b.day === today), today, teraz);
+  const planDzis = bloki.filter((b) => b.day === today).length;
+  const opisDnia =
+    `${DNI_PELNE[dzien]}, ${Number(dzienMiesiaca)} ${MIESIACE_DOP[Number(miesiac) - 1]} · ${blocksCountLabel(planDzis)} w planie` +
+    (dzisiejsze.skipped > 0 ? ` · ${dzisiejsze.skipped} pominięty` : "");
+  const koniecTygodnia = addDays(data.weekStartDate, 6);
+  const zakresTygodnia = `${Number(data.weekStartDate.slice(8))} – ${Number(koniecTygodnia.slice(8))} ${["sty","lut","mar","kwi","maj","cze","lip","sie","wrz","paź","lis","gru"][Number(koniecTygodnia.slice(5, 7)) - 1]}`;
 
   return (
     <>
@@ -314,31 +337,31 @@ export function TodayView({
         data-testid="web-dzis"
         className="flex min-w-0 flex-1 flex-col max-[799px]:hidden"
       >
-        {/* Nagłówek web (.topbar z CToday): sam tytuł „Dziś”, odznaka z datą, „tydz. N”, „Nowy blok” */}
+        {/* Pasek górny web (.nw-top z NWToday): okruszki, zegar ze strefą, zakres tygodnia i „Dodaj blok” */}
         <ModuleHeader
           title="Dziś"
           webOnly
-          webMeta={
+          webAction={
             <>
-              <StatusBadge tone="gray" size="lg" className="tabular-nums">
-                {dataNaglowka}
-              </StatusBadge>
-              {!noweKonto && (
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {tydzien}
-                </span>
+              <span className="mr-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                <Clock size={16} aria-hidden="true" />
+                {`${zegar} · ${miasto}`}
+              </span>
+              <Button asChild variant="secondary" size="md">
+                <Link href="/kalendarz">
+                  <CalendarDays size={16} aria-hidden="true" />
+                  {zakresTygodnia}
+                </Link>
+              </Button>
+              {noweKonto ? (
+                <Button variant="primary" size="md" onClick={otworzNowyBlok}>
+                  <Plus size={16} aria-hidden="true" />
+                  Dodaj blok
+                </Button>
+              ) : (
+                przyciskNowyBlok
               )}
             </>
-          }
-          webAction={
-            noweKonto ? (
-              <Button variant="primary" size="md" onClick={otworzNowyBlok}>
-                <Plus size={16} aria-hidden="true" />
-                Nowy blok
-              </Button>
-            ) : (
-              przyciskNowyBlok
-            )
           }
         />
 
@@ -365,7 +388,14 @@ export function TodayView({
 
           {/* 1. Cele tygodnia (4 paski) */}
           {data.hasStats ? (
-            <WeekCard bars={paski} weekStartDate={data.weekStartDate} />
+            <SummaryCard
+              week={podsumowanieTyg}
+              month={podsumowanieMies}
+              hours={godziny}
+              today={today}
+              nowMin={teraz}
+              lead={opisDnia}
+            />
           ) : (
             <section aria-labelledby="ten-tydzien" className="flex flex-col gap-3">
               <h2 id="ten-tydzien" className="m-0 text-base leading-[1.3] font-semibold">
