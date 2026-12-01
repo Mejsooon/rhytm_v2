@@ -33,7 +33,7 @@ const PRZYKLADY = [
 const TYPY: Record<QuickAdd["type"], { nazwa: string; zapisz: string; kolor: string; opis: string }> = {
   run: { nazwa: "Bieg", zapisz: "Zapisz bieg", kolor: "bg-[rgba(245,158,11,.14)] text-[#b45309]", opis: "Zapiszemy jako zaplanowany bieg w Sporcie i w kalendarzu. Czas i tempo uzupełnisz po treningu." },
   gym: { nazwa: "Siłownia", zapisz: "Zaplanuj trening", kolor: "bg-black/[.06] text-[#404040]", opis: "Zaplanujemy trening. W dniu treningu klikniesz Rozpocznij i odhaczysz serie." },
-  other: { nazwa: "Aktywność", zapisz: "Zapisz aktywność", kolor: "bg-black/[.06] text-[#404040]", opis: "Zapiszemy jako aktywność w Sporcie, w jej kolorze." },
+  other: { nazwa: "Aktywność", zapisz: "Zapisz trening", kolor: "bg-black/[.06] text-[#404040]", opis: "Zapiszemy jako trening w Sporcie, w jej kolorze." },
   sleep: { nazwa: "Sen", zapisz: "Zapisz sen", kolor: "bg-[rgba(79,70,229,.1)] text-[#4338ca]", opis: "Zapiszemy jako ostatnią noc w Nawykach i śnie." },
   habit: { nazwa: "Nawyk", zapisz: "Dodaj nawyk", kolor: "bg-success-soft text-success", opis: "Dodamy nowy nawyk do odhaczania na ekranie Dziś." },
   block: { nazwa: "Blok", zapisz: "Zapisz blok", kolor: "bg-black/[.05] text-muted-foreground", opis: "Zapiszemy jako blok w kalendarzu. Kategorię i zadania dodasz w dymku bloku." },
@@ -208,7 +208,9 @@ export function QuickAddDialog({
                     </div>
                   ))}
                 </dl>
-                <p className="m-0 text-[13px] text-muted-foreground">{typ.opis}</p>
+                <p className="m-0 text-[13px] text-muted-foreground">
+                  {p.type === "other" && p.activity ? `Zapiszemy jako trening „${p.activity.name}” w Sporcie, w jej kolorze.` : typ.opis}
+                </p>
               </>
             )}
             {blad && (
@@ -226,7 +228,7 @@ export function QuickAddDialog({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-border bg-muted/50 px-6 py-4">
+          <div className="flex items-center justify-between gap-3 border-t border-border bg-panel px-6 py-4">
             <Button type="button" onClick={() => onFullForm(p.type)}>
               Otwórz pełny formularz
             </Button>

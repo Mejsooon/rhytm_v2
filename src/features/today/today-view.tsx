@@ -52,7 +52,8 @@ import { timezoneOptions } from "@/lib/time/timezones";
 import { RecentCard } from "./recent-card";
 import { SubscriptionsCard } from "./subscriptions-card";
 import type { TodaySubscriptions } from "./subscriptions-summary";
-import { SummaryCard } from "./summary-card";
+import { EmptyWeekCard } from "./empty-week-card";
+import { SummaryCard, weekRangeLabel } from "./summary-card";
 
 export function TodayView({
   data: daneSerwera,
@@ -385,7 +386,7 @@ export function TodayView({
             <div>
               <h2 className="m-0 text-xl font-semibold">{`Cześć, ${name}`}</h2>
               <p className="m-0 mt-1 text-muted-foreground">
-                Kilka kroków i „Dziś” zacznie pokazywać Twój tydzień.
+                {`${DNI_PELNE[dzien]}, ${Number(dzienMiesiaca)} ${MIESIACE_DOP[Number(miesiac) - 1]} · kilka kroków i „Dziś” zacznie pokazywać Twój tydzień`}
               </p>
             </div>
           )}
@@ -412,18 +413,7 @@ export function TodayView({
               lead={opisDnia}
             />
           ) : (
-            <section aria-labelledby="ten-tydzien" className="flex flex-col gap-3">
-              <h2 id="ten-tydzien" className="m-0 text-base leading-[1.3] font-semibold">
-                Ten tydzień
-              </h2>
-              <div className="rounded-lg border border-dashed border-black/[.14] p-5">
-                <b className="font-medium">Tu pojawią się Twoje statystyki</b>
-                <p className="m-0 mt-1 text-muted-foreground">
-                  Treningi, kilometry, nawyki i sen, z porównaniem do poprzedniego tygodnia.
-                  Wystarczy pierwszy trening albo wpis snu.
-                </p>
-              </div>
-            </section>
+            <EmptyWeekCard kpis={podsumowanieTyg.kpis} range={weekRangeLabel(data.weekStartDate, koniecTygodnia)} />
           )}
 
           {/* 2. Plan dnia (tabela) */}

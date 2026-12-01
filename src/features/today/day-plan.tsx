@@ -8,7 +8,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { ArrowUpDown, Check, ListFilter, X } from "lucide-react";
+import { ArrowUpDown, CalendarDays, Check, ListFilter, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -249,14 +249,18 @@ export function DayPlan({
         </div>
       </div>
       {plan.length === 0 ? (
-        <div className="flex flex-col items-start gap-2.5 rounded-lg border border-dashed border-black/[.14] p-5">
-          <div>
-            <b className="font-medium">Brak bloków na dziś</b>
-            <p className="m-0 mt-1 text-muted-foreground">
-              Blok to czas na zadania, np. „Matematyka 8:00–9:30” z listą rzeczy do zrobienia.
-            </p>
-          </div>
-          <Button onClick={onNewBlock}>Dodaj pierwszy blok</Button>
+        <div className="flex flex-col items-center gap-1.5 rounded-lg border border-border bg-white px-5 py-9 text-center">
+          <span aria-hidden="true" className="mb-1 grid size-12 place-items-center rounded-xl bg-brand-soft text-brand">
+            <CalendarDays size={20} />
+          </span>
+          <b className="font-medium">Brak bloków na dziś</b>
+          <p className="m-0 max-w-[340px] text-muted-foreground">
+            Blok to czas na zadania, np. „Matematyka 8:00–9:30” z listą rzeczy do zrobienia.
+          </p>
+          <Button variant="primary" className="mt-2" onClick={onNewBlock}>
+            <Plus size={14} aria-hidden="true" />
+            Dodaj pierwszy blok
+          </Button>
         </div>
       ) : (
         <div data-testid="plan-dnia-lista" className="overflow-x-auto rounded-lg border border-border bg-white">

@@ -225,11 +225,12 @@ describe("TodayView", () => {
     render(<TodayView data={d} name="Mejson" />);
     const web = within(screen.getByTestId("web-dzis"));
     expect(web.getByRole("heading", { name: "Cześć, Mejson" })).toBeInTheDocument();
-    expect(web.getByText("1 z 6 zrobione")).toBeInTheDocument();
+    expect(web.getByText(/1 z 6 zrobione/)).toBeInTheDocument();
     // Krok modułu: na webie i telefonie ten sam ekran „Moduły”
     expect(web.getByText("Dodaj moduł")).toBeInTheDocument();
     expect(web.getByRole("link", { name: "Wybierz moduł" })).toHaveAttribute("href", "/wiecej/moduly");
-    expect(web.getByText("Tu pojawią się Twoje statystyki")).toBeInTheDocument();
+    expect(web.getByText(/Statystyki pojawią się po pierwszym treningu albo wpisie snu/)).toBeInTheDocument();
+    expect(web.getAllByText("brak danych")).toHaveLength(4);
     expect(web.getByText("Brak bloków na dziś")).toBeInTheDocument();
     expect(web.getByText("Brak nawyków")).toBeInTheDocument();
     expect(web.getByText("Nic się jeszcze nie wydarzyło")).toBeInTheDocument();

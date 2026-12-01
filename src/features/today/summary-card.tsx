@@ -16,6 +16,11 @@ import type { DayHours, Kpi, RangeSummary } from "./model";
 const MIESIACE_MIANOWNIK = ["Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec", "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"];
 const MIESIACE_SKROT = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 
+// „pn 16 – nd 22 lis”
+export function weekRangeLabel(od: IsoDate, doo: IsoDate): string {
+  return `${DNI_SKROT[weekdayOf(od)]} ${Number(od.slice(8))} – ${DNI_SKROT[weekdayOf(doo)]} ${Number(doo.slice(8))} ${MIESIACE_SKROT[Number(doo.slice(5, 7)) - 1]}`;
+}
+
 const POLE = "text-xs text-muted-foreground tabular-nums";
 const PILL: Record<Kpi["tone"], string> = {
   up: "bg-[#e3ede5] text-brand-foreground",
@@ -92,7 +97,7 @@ export function SummaryCard({
   const doo = s.range.to;
   const zakresTekst =
     zakres === "week"
-      ? `${DNI_SKROT[weekdayOf(od)]} ${Number(od.slice(8))} – ${DNI_SKROT[weekdayOf(doo)]} ${Number(doo.slice(8))} ${MIESIACE_SKROT[Number(doo.slice(5, 7)) - 1]} · stan na ${DNI_PELNE[weekdayOf(today)].toLowerCase()} ${hm}`
+      ? `${weekRangeLabel(od, doo)} · stan na ${DNI_PELNE[weekdayOf(today)].toLowerCase()} ${hm}`
       : `1 – ${Number(doo.slice(8))} ${MIESIACE_SKROT[Number(doo.slice(5, 7)) - 1]} · stan na ${dzien} ${MIESIACE_SKROT[miesiac - 1]}`;
   const odniesienie =
     zakres === "week" ? `tyg. ${isoWeekNumber(s.prev.from)}` : MIESIACE_SKROT[Number(s.prev.from.slice(5, 7)) - 1];
