@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { ModuleHeader } from "@/components/shell/module-header";
-import { getAvatarUrl } from "@/features/profile/avatar-url";
+import { loadTodaySubscriptions } from "@/features/today/load-subscriptions-card";
 import { loadToday } from "@/features/today/load-today";
 import { QUICK_ACTIONS } from "@/features/today/quick-request";
 import { TodayView } from "@/features/today/today-view";
@@ -20,14 +20,14 @@ async function Dzis({ searchParams }: { searchParams: Parametry }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const dane = await loadToday(supabase, user.id);
+  const [dane, subskrypcje] = await Promise.all([
+    loadToday(supabase, user.id),
+    loadTodaySubscriptions(),
+  ]);
   const name =
     dane.profile.displayName?.trim() ||
     (user.email ?? "").split("@")[0] ||
     "Konto";
-
-  // Awatar na telefonie: podpisany adres zdjęcia z profilu (brak → inicjał)
-  const avatarUrl = await getAvatarUrl(supabase, dane.profile.avatarPath);
 
   // ?szybko=… (⌘K, skróty, ekran Szukaj) — otwiera wybrane okno od razu
   const parametry = await searchParams;
@@ -37,8 +37,8 @@ async function Dzis({ searchParams }: { searchParams: Parametry }) {
     <TodayView
       data={dane}
       name={name}
-      avatarUrl={avatarUrl}
       openOnLoad={szybko}
+      subscriptions={subskrypcje}
     />
   );
 }

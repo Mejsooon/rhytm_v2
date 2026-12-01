@@ -744,6 +744,7 @@ export type Database = {
           deletion_requested_at: string | null;
           first_steps: Json;
           first_steps_hidden: boolean;
+          tracked_sports: Json;
           display_name: string | null;
           goals: string[] | null;
           height_cm: number | null;
@@ -784,6 +785,7 @@ export type Database = {
           deletion_requested_at?: string | null;
           first_steps?: Json;
           first_steps_hidden?: boolean;
+          tracked_sports?: Json;
           display_name?: string | null;
           goals?: string[] | null;
           height_cm?: number | null;
@@ -824,6 +826,7 @@ export type Database = {
           deletion_requested_at?: string | null;
           first_steps?: Json;
           first_steps_hidden?: boolean;
+          tracked_sports?: Json;
           display_name?: string | null;
           goals?: string[] | null;
           height_cm?: number | null;

@@ -9,6 +9,7 @@ const pusty: ProfileRow = {
   avatar_path: null,
   first_steps: {},
   first_steps_hidden: false,
+  tracked_sports: {},
   sleep_bedtime: "23:00:00",
   vault_lock_min: 5,
   vault_clear_clipboard: true,

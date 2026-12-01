@@ -296,3 +296,14 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Ręczne paski bez nowych okruszków: templates-list, template-editor, exercise-detail, habit-detail, not-found (etapy 4–7); długa nazwa modułu bez spacji może rozpychać okruszki; `h1` wewnątrz `nav`.
 - Telefon „Moduły”: brak filtra `pointerId` w przeciąganiu; nakładające się zapisy kolejności; uchwyt i „Dodaj” < 44 px; przełącznik bez natychmiastowej reakcji; brak auto-przewijania; okruszek „Więcej” nie jest linkiem; karta Pro także na Pro; stare nazwy testów i komentarze o `/strony`; `/wiecej` czyta `loadSidebar` drugi raz; `catch` może połknąć redirect.
 - Do decyzji Mejsona: logo `RhytmLogo` zamiast ciemnego kafelka z makiety; „Pomoc i opinie” jako menu, nie link; przypinanie nawyku tylko z listy nawyków (bez szczegółów i telefonu); strzałki kolejności tylko z klawiatury (WCAG 2.5.7 bez widocznych przycisków); Hasła bez przełącznika (makieta ma); `Switch` 36×20 zamiast 51×31.
+
+## Northwind, etap 2 (Dziś, 2026-12-01)
+- Arkusz „Szybko dodaj” na telefonie (`MQuickAdd`) nie jest przebudowany wg `MNQuickAdd` (jedno pole z „Rozpoznane z tekstu”, zakładki Blok/Zadanie/Nawyk/Trening); zadania istnieją tylko w blokach.
+- Kolumna „Przypomnienie” w planie dnia: „włączone”/„—”; makieta pokazuje „push 07:25” (wymaga zapisu wyprzedzenia przypomnienia w bloku).
+- Kafelek „Kroki” z `NWTodayPole` pominięty (aplikacja nie ma danych o krokach).
+- Akcje zbiorcze planu dnia bez optymizmu (odświeżenie po akcjach) i bez zaznaczania treningów.
+- `Pierwsze kroki` na telefonie i na webie to dwa osobne stany lokalne (oba drzewa w DOM); ukrycie w jednym widać w drugim dopiero po odświeżeniu.
+- Karta Subskrypcji na Dziś czyta stronę modułu osobnym zapytaniem `loadPage` (poza `Promise.all` w `loadToday`).
+- Okno danych `loadToday` obejmuje dwa miesiące bloków i zadań przy każdym wejściu na Dziś (do pomiaru, gdy będzie wolno).
+- Nowy własny sport z karty „Twój sport” to klucz w `tracked_sports` bez wiersza `activity_kinds` (powstaje przy pierwszym zapisie aktywności).
+- Przegląd gałęzi (Minor): numer tygodnia „vs tyg. N” przy tygodniu od niedzieli (brać środek tygodnia); sen z 60 dni pomija noc przy porównaniu miesiąca 31. dnia; „bez zmian” zamiast „brak porównania” w kafelkach Nawyki i Sen bez danych z poprzedniego okresu; kafelek własnego sportu bez celu „0 / 0 sesje” i odmiana „sesje/pominięty”; porównanie końca miesiąca (31.03 vs 28.02); `aria-selected` na `<tr>` i `role=toolbar` bez strzałek; `loadTodaySubscriptions` połyka błąd bazy; `todaySummaries` i `dayPlan` liczone podwójnie (web i telefon).

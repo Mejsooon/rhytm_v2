@@ -14,6 +14,9 @@ import { CategoriesCard } from "@/features/settings/categories-card";
 import { DeleteAccountCard } from "@/features/settings/delete-account-card";
 import { ExportCard } from "@/features/settings/export-card";
 import { GoalsCard } from "@/features/settings/goals-card";
+import { SportCard } from "@/features/settings/sport-card";
+import { activityKinds } from "@/features/sport/activities";
+import { trackedWithDefaults } from "@/features/today/model";
 import { PasswordCard } from "@/features/settings/password-card";
 import { ProfileCard } from "@/features/settings/profile-card";
 import { SessionsCard } from "@/features/settings/sessions-card";
@@ -47,10 +50,17 @@ async function Ogolne() {
   const { data: profil } = await supabase
     .from("profiles")
     .select(
-      "display_name, avatar_path, timezone, weight_kg, height_cm, sleep_goal_min, workouts_goal_on, km_goal_on, weekly_workouts_goal, weekly_km_goal, currency, week_start, sleep_bedtime",
+      "display_name, avatar_path, timezone, weight_kg, height_cm, sleep_goal_min, workouts_goal_on, km_goal_on, weekly_workouts_goal, weekly_km_goal, currency, week_start, sleep_bedtime, tracked_sports",
     )
     .eq("user_id", user.id)
     .maybeSingle();
+
+  // Własne rodzaje aktywności (karta „Twój sport” dokłada je do wbudowanych)
+  const { data: rodzaje } = await supabase
+    .from("activity_kinds")
+    .select("name, color, has_distance")
+    .eq("user_id", user.id)
+    .order("name");
 
   // Podpisany adres zdjęcia (null → inicjały)
   const avatarUrl = await getAvatarUrl(supabase, profil?.avatar_path);
@@ -95,6 +105,10 @@ async function Ogolne() {
               : "PLN",
           week: profil?.week_start === "sun" ? "sun" : "mon",
         }}
+      />
+      <SportCard
+        saved={trackedWithDefaults(profil?.tracked_sports)}
+        kinds={activityKinds(rodzaje ?? []).map((k) => ({ name: k.name, color: k.color }))}
       />
       <Card data-testid="karta-kosz">
         <CardHeader className="pb-5">
