@@ -237,7 +237,7 @@ export async function loadToday(
         strona: strony,
       }),
     },
-    hasStats: treningi || noce || odhaczenia.length > 0,
+    hasStats: bloki || treningi || noce || odhaczenia.length > 0,
     profile,
     progress,
     templates: szablonyRes.data ?? [],

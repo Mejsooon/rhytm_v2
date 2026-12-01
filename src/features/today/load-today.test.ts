@@ -137,6 +137,13 @@ describe("loadToday", () => {
     );
   });
 
+  it("hasStats: konto z samymi blokami też ma statystyki (web i telefon pokazują to samo)", async () => {
+    const { supabase } = klient({ profiles: [PROFIL], blocks: [{ data: [] }, { count: 3 }] });
+    expect((await loadToday(supabase, "u1", TERAZ)).hasStats).toBe(true);
+    const { supabase: pusty } = klient({ profiles: [PROFIL] });
+    expect((await loadToday(pusty, "u1", TERAZ)).hasStats).toBe(false);
+  });
+
   it("zwraca śledzone sporty z domyślnymi i z profilu", async () => {
     const { supabase } = klient({ profiles: [PROFIL] });
     const domyslne = await loadToday(supabase, "u1", TERAZ);

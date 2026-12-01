@@ -5,10 +5,13 @@ import { weekdayOf } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import type { Bucket, DayHours } from "./model";
 
-const MAX_H = 4;
+// Oś zaczyna się od 4 h i rośnie co 4 h, gdy któraś pora dnia ma więcej godzin
+const BAZA_H = 4;
 const godz = (h: number) => `${String(Math.round(h * 10) / 10).replace(".", ",")} h`;
 
 export function HoursChart({ days, averageH }: { days: DayHours[]; averageH: number }) {
+  const najwyzszy = Math.max(averageH, ...days.flatMap((d) => [d.morning, d.afternoon, d.evening].map((b) => b.doneH + b.plannedH)));
+  const maxH = BAZA_H * Math.ceil(najwyzszy / BAZA_H) || BAZA_H;
   const opis = days
     .map((d) => {
       const razem = [d.morning, d.afternoon, d.evening].reduce((s, b) => s + b.doneH + b.plannedH, 0);
@@ -30,10 +33,9 @@ export function HoursChart({ days, averageH }: { days: DayHours[]; averageH: num
         className="grid grid-cols-[36px_minmax(0,1fr)] gap-2 px-5 pt-2"
       >
         <div aria-hidden="true" className="flex h-[180px] flex-col justify-between text-right text-xs text-muted-foreground tabular-nums">
-          <span>4 h</span>
-          <span>3 h</span>
-          <span>2 h</span>
-          <span>1 h</span>
+          {[4, 3, 2, 1].map((k) => (
+            <span key={k}>{`${(maxH * k) / 4} h`}</span>
+          ))}
           <span>0</span>
         </div>
         <div aria-hidden="true" className="relative grid h-[180px] grid-cols-7 gap-2 border-b border-black/[.08]">
@@ -43,7 +45,7 @@ export function HoursChart({ days, averageH }: { days: DayHours[]; averageH: num
           <div
             data-testid="srednia"
             className="absolute inset-x-0 z-[1] border-t-[1.5px] border-dashed border-[#eab308]"
-            style={{ bottom: `${(averageH / MAX_H) * 100}%` }}
+            style={{ bottom: `${(averageH / maxH) * 100}%` }}
           >
             <span className="absolute -top-3 right-0 rounded-md bg-lime px-1.5 py-0.5 text-xs font-semibold text-lime-foreground">
               śr. {godz(averageH)}
@@ -52,7 +54,7 @@ export function HoursChart({ days, averageH }: { days: DayHours[]; averageH: num
           {days.map((d) => (
             <div key={d.day} className="relative flex h-full items-end justify-center gap-[5px]">
               {pory.map((p) => (
-                <BucketBar key={p} b={d[p]} />
+                <BucketBar key={p} b={d[p]} maxH={maxH} />
               ))}
             </div>
           ))}
@@ -80,10 +82,10 @@ export function HoursChart({ days, averageH }: { days: DayHours[]; averageH: num
   );
 }
 
-function BucketBar({ b }: { b: Bucket }) {
+function BucketBar({ b, maxH }: { b: Bucket; maxH: number }) {
   const razem = b.doneH + b.plannedH;
   return (
-    <div className="relative flex w-2.5 flex-col-reverse overflow-visible rounded-t-[3px] rounded-b-[1px]" style={{ height: `${(razem / MAX_H) * 100}%` }}>
+    <div className="relative flex w-2.5 flex-col-reverse overflow-visible rounded-t-[3px] rounded-b-[1px]" style={{ height: `${(razem / maxH) * 100}%` }}>
       {b.doneH > 0 && <div className="bg-data" style={{ flex: b.doneH }} />}
       {b.plannedH > 0 && <div className="bg-data-soft" style={{ flex: b.plannedH }} />}
       {b.skipped && (

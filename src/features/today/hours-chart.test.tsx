@@ -38,4 +38,14 @@ describe("HoursChart", () => {
     expect(screen.getByText("wt 17")).toHaveClass("font-semibold");
     expect(screen.getByText("pn 16")).not.toHaveClass("font-semibold");
   });
+
+  it("słupek wyższy niż 4 h skaluje oś zamiast wychodzić poza wykres", () => {
+    const dlugi = dni.map((x, i) => (i === 2 ? { ...x, morning: { doneH: 5, plannedH: 0, skipped: false } } : x));
+    const { container } = render(<HoursChart days={dlugi} averageH={0.5} />);
+    expect(screen.getByText("8 h")).toBeInTheDocument();
+    expect(screen.queryByText("4 h", { selector: "span" })).toBeInTheDocument();
+    const wysokosci = [...container.querySelectorAll<HTMLElement>("div[style*='height']")].map((e) => parseFloat(e.style.height));
+    expect(Math.max(...wysokosci.filter((h) => h < 200))).toBeLessThanOrEqual(100);
+    expect(screen.getByTestId("srednia")).toHaveStyle({ bottom: "6.25%" });
+  });
 });
