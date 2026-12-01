@@ -27,7 +27,7 @@ beforeEach(() => {
   sessionStorage.clear();
   searchAll.mockResolvedValue({
     ok: true,
-    groups: [{ title: "Strony", items: [{ title: "Subskrypcje", meta: "13 wierszy", href: "/strony/s1" }] }],
+    groups: [{ title: "Moduły", items: [{ title: "Subskrypcje", meta: "13 wierszy", href: "/strony/s1" }] }],
   });
 });
 afterEach(() => vi.useRealTimers());

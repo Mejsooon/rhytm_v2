@@ -166,20 +166,22 @@ export function MMore({
           ))}
         </ul>
 
-        {/* .mn-c.butter: karta planu */}
-        <Link
-          href="/ustawienia/plan"
-          className="flex items-center gap-3 rounded-2xl border border-lime bg-[#fefbea] px-4 py-3.5 text-inherit no-underline outline-none focus-visible:shadow-focus"
-        >
-          <span aria-hidden="true" className={cn(KAFELEK, "bg-[#facc15] text-[#422006]")}>
-            <Star size={16} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <b className="block font-semibold">rhytm Pro</b>
-            <span className="text-[13px] text-lime-foreground">Bez limitów modułów i historia ponad 90 dni</span>
-          </span>
-          <ChevronRight size={18} aria-hidden="true" className="flex-none text-[#a16207]" />
-        </Link>
+        {/* .mn-c.butter: karta planu — przy Pro jej nie ma */}
+        {plan !== "pro" && (
+          <Link
+            href="/ustawienia/plan"
+            className="flex items-center gap-3 rounded-2xl border border-lime bg-[#fefbea] px-4 py-3.5 text-inherit no-underline outline-none focus-visible:shadow-focus"
+          >
+            <span aria-hidden="true" className={cn(KAFELEK, "bg-[#facc15] text-[#422006]")}>
+              <Star size={16} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <b className="block font-semibold">rhytm Pro</b>
+              <span className="text-[13px] text-lime-foreground">Bez limitów modułów i historia ponad 90 dni</span>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" className="flex-none text-[#a16207]" />
+          </Link>
+        )}
       </div>
     </div>
   );

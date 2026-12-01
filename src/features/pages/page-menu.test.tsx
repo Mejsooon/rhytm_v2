@@ -286,7 +286,7 @@ describe("PageMenu", () => {
   });
 
   it("„Cofnij”, gdy moduł tego rodzaju już jest: toast mówi dlaczego", async () => {
-    const komunikat = "Masz już ten moduł. Usuń obecny, żeby przywrócić ten z kosza.";
+    const komunikat = "Masz już ten moduł (może być ukryty na ekranie Moduły). Usuń obecny, żeby przywrócić ten z kosza.";
     restorePage.mockResolvedValue({ ok: false, message: komunikat });
     const user = await otworz();
     await user.click(screen.getByRole("menuitem", { name: /Usuń stronę/ }));

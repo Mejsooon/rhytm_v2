@@ -52,7 +52,8 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
             p_template_key: klucz,
             p_blocks: buildTemplateBlocks(klucz, () => crypto.randomUUID()) as unknown as Json,
           });
-    if (bladTworzenia) {
+    // 23505: moduł tego rodzaju już jest (jeden żywy na konto), więc cel onboardingu osiągnięty
+    if (bladTworzenia && bladTworzenia.code !== "23505") {
       // Nazwa jest już zdjęta z pending_pages, więc wracamy ją tam, żeby następny render spróbował ponownie
       console.error("Nie udało się utworzyć strony z onboardingu", nazwa, bladTworzenia);
       const { data: profil, error: bladProfilu } = await supabase

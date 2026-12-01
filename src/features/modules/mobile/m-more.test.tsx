@@ -59,6 +59,11 @@ describe("MMore", () => {
     expect(screen.getByRole("link", { name: /rhytm Pro/ })).toHaveAttribute("href", "/ustawienia/plan");
   });
 
+  it("karta „rhytm Pro” znika przy planie Pro", () => {
+    render(<MMore user={UZYTKOWNIK} plan="pro" pages={[]} counts={{}} />);
+    expect(screen.queryByRole("link", { name: /rhytm Pro/ })).not.toBeInTheDocument();
+  });
+
   it("odmiana: 1 hasło, 2 hasła, 1 aktywna, 3 aktywne", () => {
     const { rerender } = render(<MMore user={UZYTKOWNIK} plan="free" pages={[]} counts={{ hasla: 1, subskrypcje: 1 }} />);
     expect(screen.getByRole("link", { name: /Hasła/ })).toHaveTextContent("1 hasło");

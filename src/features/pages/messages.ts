@@ -2,7 +2,7 @@
 export const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
 // Przywrócenie z kosza modułu, którego rodzaj ma już żywą stronę (jeden moduł rodzaju na koncie)
-export const MODUL_JUZ_JEST = "Masz już ten moduł. Usuń obecny, żeby przywrócić ten z kosza.";
+export const MODUL_JUZ_JEST = "Masz już ten moduł (może być ukryty na ekranie Moduły). Usuń obecny, żeby przywrócić ten z kosza.";
 
 // Zapis Sekretu odrzucony, bo sejf ma już inną generację (zmiana w innej karcie)
 export const SEJF_ZMIENIL_SIE = "Sejf zmienił się w innej karcie. Odblokuj go ponownie.";

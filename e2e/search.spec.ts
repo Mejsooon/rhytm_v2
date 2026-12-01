@@ -72,7 +72,7 @@ test.describe("szukaj", () => {
     if (bladGithub) throw new Error(`Nie udało się zasiać wiersza Haseł: ${bladGithub.message}`);
 
     await page.goto("/szukaj");
-    // Treść modułu: pasek boczny na webie ma własne linki „Kalendarz”, „Strony” i „Hasła”
+    // Treść modułu: pasek boczny na webie ma własne linki, np. „Kalendarz” i „Hasła”
     const tresc = page.locator("main");
     const poleSzukaj = tresc.getByRole("searchbox", { name: "Szukaj" });
     await expect(poleSzukaj).toBeVisible();

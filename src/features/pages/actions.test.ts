@@ -183,7 +183,7 @@ describe("moduły z katalogu", () => {
     tables.pages = fakeTable({ error: { code: "23505", message: "duplicate key" } });
     expect(await restorePage(STRONA)).toEqual({
       ok: false,
-      message: "Masz już ten moduł. Usuń obecny, żeby przywrócić ten z kosza.",
+      message: "Masz już ten moduł (może być ukryty na ekranie Moduły). Usuń obecny, żeby przywrócić ten z kosza.",
     });
   });
 });
