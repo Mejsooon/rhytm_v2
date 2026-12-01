@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ModuleHeader } from "./module-header";
@@ -12,24 +12,32 @@ describe("ModuleHeader", () => {
       name: "Kalendarz",
     });
     expect(naglowki).toHaveLength(2);
-    // Web: .topbar z samym tytułem .h-title (bez „Moduły /”) — h1 w nagłówku ukrytym na telefonie
+    // Web: .nw-top z okruszkami „⌂ rhytm / Kalendarz” — h1 w nagłówku ukrytym na telefonie
     const web = naglowki.find((h) =>
       h.closest("header")?.classList.contains("max-[799px]:hidden"),
     );
     expect(web).toBeDefined();
-    expect(web).toHaveClass("text-lg", "font-semibold", "tracking-[-0.011em]");
-    expect(web!.closest("header")).toHaveClass("border-b", "border-border", "px-6", "py-2.5", "min-h-9");
-    expect(web!.closest("header")).not.toHaveTextContent("Moduły");
-    expect(web!.closest("header")).not.toHaveTextContent("/");
+    expect(web).toHaveClass("text-sm", "font-medium", "text-foreground");
+    const naglowek = web!.closest("header")!;
+    expect(naglowek).toHaveClass("min-h-[52px]", "border-b", "border-border", "px-6", "py-2");
+    expect(naglowek).toHaveTextContent("rhytm/Kalendarz");
+    expect(naglowek).not.toHaveTextContent("Moduły");
+
+    const okruszki = within(naglowek).getByRole("navigation", { name: "Okruszki" });
+    expect(okruszki).toHaveClass("gap-2", "text-sm", "text-muted-foreground");
+    // Ikona domu, potem link do Dziś; telefon nie ma ani jednego, ani drugiego
+    expect(okruszki.firstElementChild?.tagName.toLowerCase()).toBe("svg");
+    expect(screen.getAllByRole("link", { name: "rhytm" })).toHaveLength(1);
+    expect(within(okruszki).getByRole("link", { name: "rhytm" })).toHaveAttribute("href", "/dzis");
   });
 
-  it("z webParent pokazuje okruszki jak .crumb (CPageMenu): „Strony / Books”", () => {
-    render(<ModuleHeader title="Books" webParent="Strony" />);
+  it("webParent stoi między „rhytm” a tytułem: „rhytm / Moduły / Books”", () => {
+    render(<ModuleHeader title="Books" webParent="Moduły" />);
     const web = screen
       .getAllByRole("heading", { level: 1, name: "Books" })
       .find((h) => h.closest("header")?.classList.contains("max-[799px]:hidden"));
     expect(web).toHaveClass("text-sm", "font-medium", "text-foreground");
-    expect(web!.closest("header")).toHaveTextContent("Strony / Books");
+    expect(web!.closest("header")).toHaveTextContent("rhytm/Moduły/Books");
   });
 
   it("webMeta stoi tuż za tytułem, a webAction po prawej (CToday)", () => {
@@ -44,8 +52,8 @@ describe("ModuleHeader", () => {
     const h1 = screen
       .getAllByRole("heading", { level: 1, name: "Dziś" })
       .find((h) => h.closest("header")?.classList.contains("max-[799px]:hidden"))!;
-    // Ta sama lewa grupa co tytuł; przycisk poza nią
-    expect(meta.parentElement).toBe(h1.parentElement);
+    // Ta sama lewa grupa co okruszki; przycisk poza nią
+    expect(meta.parentElement).toBe(h1.closest("nav")!.parentElement);
     expect(meta.parentElement).not.toContainElement(
       screen.getByRole("button", { name: "Nowy blok" }),
     );
