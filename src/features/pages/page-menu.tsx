@@ -3,8 +3,10 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Ellipsis,
   Pencil,
   Smile,
@@ -39,7 +41,7 @@ const SKROT = "ml-auto text-xs tracking-[0.06em] text-muted-foreground";
 // (w nagłówku strony go nie ma), z `sheet` arkusz od dołu (telefon,
 // CMPageMenu.dc.html: pozycje .m-row 44 px bez ikon).
 // Web ma ikony lucide 16 px jak makieta.
-// Na webie kolejność zmienia się przeciąganiem w sidebarze, więc „Przenieś wyżej / niżej” jest tylko w arkuszu.
+// Kolejność: na webie „Przenieś w górę / w dół” (NWSidebar, obok przeciągania — WCAG 2.5.7), w arkuszu strzałki.
 // `pages` to cała lista w kolejności (dla „Przenieś wyżej / niżej”), `store` — optymistyczne zmiany.
 export function PageMenu({
   page,
@@ -71,8 +73,9 @@ export function PageMenu({
   const [usuwanie, setUsuwanie] = React.useState(false);
 
   const tytul = page.title.trim() === "" ? "Bez tytułu" : page.title;
-  // „Przenieś wyżej / niżej” działa w obrębie sekcji strony (Ulubione albo pozostałe), jak listy na telefonie
-  const sekcja = pages.filter((p) => p.favorite === page.favorite);
+  // „Przenieś wyżej / niżej” działa w obrębie sekcji strony (Ulubione albo pozostałe), jak listy na telefonie;
+  // ukryte moduły pomijamy, żeby przesunięcie zawsze było widać
+  const sekcja = pages.filter((p) => p.favorite === page.favorite && !p.hidden);
   const indeks = sekcja.findIndex((p) => p.id === page.id);
 
   function zmienOtwarcie(nowe: boolean) {
@@ -238,6 +241,30 @@ export function PageMenu({
             {page.favorite ? "Usuń z ulubionych" : "Dodaj do ulubionych"}
           </span>
         </button>
+        {!sheet &&
+          (
+            [
+              ["Przenieś w górę", ChevronUp, -1, indeks <= 0],
+              ["Przenieś w dół", ChevronDown, 1, indeks < 0 || indeks >= sekcja.length - 1],
+            ] as const
+          ).map(([nazwa, Ikona, kierunek, wylaczone]) => (
+            <button
+              key={nazwa}
+              type="button"
+              role="menuitem"
+              // aria-disabled (nie disabled): pozycja zostaje w kolejności klawiatury, jak w makiecie
+              aria-disabled={wylaczone}
+              className={cn(POZYCJA, "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}
+              onClick={() => {
+                if (wylaczone) return;
+                zmienOtwarcie(false);
+                przenies(kierunek);
+              }}
+            >
+              <Ikona size={16} aria-hidden="true" className="flex-none text-muted-foreground" />
+              <span className="flex-1">{nazwa}</span>
+            </button>
+          ))}
         {!sheet && <div className={MENU_SEPARATOR} />}
         <button
           type="button"

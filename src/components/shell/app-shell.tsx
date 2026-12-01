@@ -9,10 +9,12 @@ import { CommandMenu } from "@/features/search/command-menu";
 import { VaultProvider } from "@/features/vault/vault-provider";
 import { createClient } from "@/lib/supabase/server";
 import { AppSidebar } from "./app-sidebar";
+import { loadSidebar } from "./load-sidebar";
 import { SidebarStateProvider } from "./sidebar-state";
 import { TabBar } from "./tab-bar";
 import { LimitDialog } from "@/features/plan/limit-dialog";
-import { loadPlan } from "@/features/plan/load-plan";
+import { LIMITS, type LimitKind } from "@/features/plan/limits";
+import { loadPlan, loadUsage } from "@/features/plan/load-plan";
 
 // Czyta użytkownika i profil, a potem układa sidebar + <main> + dolny pasek.
 // Dane zależą od ciasteczek, więc (cacheComponents) komponent musi stać w Suspense.
@@ -63,7 +65,18 @@ async function Powloka({
   const avatarUrl = await getAvatarUrl(supabase, profil?.avatar_path);
   // Lista stron do sidebara (przy okazji zakłada strony z onboardingu)
   const strony = await loadPages();
-  const plan = await loadPlan(supabase, user.id);
+  const [plan, pasek] = await Promise.all([
+    loadPlan(supabase, user.id),
+    // Liczniki to dodatek: nieoczekiwany błąd nie może zatrzymać całej aplikacji
+    loadSidebar(supabase, user.id).catch(() => ({ counts: {}, pinned: [] })),
+  ]);
+  // Karta Free: limit najbliższy wyczerpania (przy remisie pierwszy z LIMITS); błąd odczytu = karta bez limitu
+  const uzycie = plan === "free" ? await loadUsage(supabase, user.id).catch(() => null) : null;
+  const limit = uzycie
+    ? (Object.keys(LIMITS) as LimitKind[])
+        .map((kind) => ({ kind, used: uzycie[kind] }))
+        .reduce((a, b) => (b.used / LIMITS[b.kind] > a.used / LIMITS[a.kind] ? b : a))
+    : undefined;
   // Stan paska bocznego z ciasteczka — czytany na serwerze, żeby schowany pasek nie mignął po odświeżeniu
   const schowany = (await cookies()).get("rhytm_sidebar")?.value === "collapsed";
 
@@ -81,6 +94,9 @@ async function Powloka({
           user={{ displayName, email, avatarUrl }}
           pages={strony}
           plan={plan}
+          counts={pasek.counts}
+          pinned={pasek.pinned}
+          limit={limit}
         />
         {/* Telefon: odstęp na dolny pasek i boczne wcięcia ekranu (notch w poziomie) */}
         <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none pb-(--tabbar-h) max-[799px]:pr-[env(safe-area-inset-right)] max-[799px]:pl-[env(safe-area-inset-left)] min-[800px]:pb-0">

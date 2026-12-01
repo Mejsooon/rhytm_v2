@@ -1,10 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getUser, maybeSingle, select } = vi.hoisted(() => ({
+const { getUser, maybeSingle, select, AppSidebar, loadSidebar, loadUsage } = vi.hoisted(() => ({
   getUser: vi.fn(),
   maybeSingle: vi.fn(),
   select: vi.fn(),
+  AppSidebar: vi.fn((props: unknown) => (void props, null)),
+  loadSidebar: vi.fn(),
+  loadUsage: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
@@ -34,7 +37,12 @@ vi.mock("@/features/profile/avatar-url", () => ({
 vi.mock("@/features/vault/vault-provider", () => ({
   VaultProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("./app-sidebar", () => ({ AppSidebar: () => null }));
+vi.mock("./app-sidebar", () => ({ AppSidebar }));
+vi.mock("./load-sidebar", () => ({ loadSidebar }));
+vi.mock("@/features/plan/load-plan", async (oryginal) => ({
+  ...(await oryginal<typeof import("@/features/plan/load-plan")>()),
+  loadUsage,
+}));
 vi.mock("./sidebar-state", () => ({
   SidebarStateProvider: ({ children }: { children: React.ReactNode }) =>
     children,
@@ -55,6 +63,8 @@ async function powloka() {
 describe("AppShell", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    loadSidebar.mockResolvedValue({ counts: { kalendarz: 2 }, pinned: [] });
+    loadUsage.mockResolvedValue({ pages: 2, habits: 9, templates: 1 });
     getUser.mockResolvedValue({
       data: { user: { id: "u1", email: "ala@example.com" } },
     });
@@ -107,5 +117,25 @@ describe("AppShell", () => {
     expect(link).toHaveClass("sr-only", "focus:not-sr-only");
     expect(screen.getByRole("main")).toHaveAttribute("id", "tresc");
     expect(screen.getByRole("main")).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("pasek dostaje liczniki i na Free limit najbliższy wyczerpania (nawyki 9 / 10)", async () => {
+    maybeSingle
+      .mockResolvedValueOnce({ data: { display_name: "Ala", avatar_path: null, deletion_requested_at: null }, error: null })
+      .mockResolvedValueOnce({ data: { plan: "free" }, error: null });
+    render(await powloka());
+    const props = AppSidebar.mock.calls[0][0] as Record<string, unknown>;
+    expect(props.counts).toEqual({ kalendarz: 2 });
+    expect(props.plan).toBe("free");
+    expect(props.limit).toEqual({ kind: "habits", used: 9 });
+  });
+
+  it("błąd odczytu limitów nie psuje powłoki: karta bez limitu", async () => {
+    maybeSingle
+      .mockResolvedValueOnce({ data: { display_name: "Ala", avatar_path: null, deletion_requested_at: null }, error: null })
+      .mockResolvedValueOnce({ data: { plan: "free" }, error: null });
+    loadUsage.mockRejectedValue(new Error("x"));
+    render(await powloka());
+    expect((AppSidebar.mock.calls[0][0] as Record<string, unknown>).limit).toBeUndefined();
   });
 });

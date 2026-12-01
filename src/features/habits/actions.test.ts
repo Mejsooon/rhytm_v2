@@ -23,6 +23,7 @@ import {
   deleteHabit,
   saveSleepLog,
   setHabitCheck,
+  setHabitPinned,
   updateHabit,
 } from "./actions";
 
@@ -365,6 +366,24 @@ describe("deleteHabit", () => {
   it("nieprawidłowe id → ok: false", async () => {
     expect((await deleteHabit("x")).ok).toBe(false);
     expect(tables.habits.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("setHabitPinned", () => {
+  it("zapisuje pinned u własnego nawyku i odświeża powłokę (pasek boczny)", async () => {
+    expect(await setHabitPinned(NAWYK, true)).toEqual({ ok: true });
+    expect(tables.habits.update).toHaveBeenCalledWith({ pinned: true });
+    expect(tables.habits.eq).toHaveBeenCalledWith("id", NAWYK);
+    expect(tables.habits.eq).toHaveBeenCalledWith("user_id", "u1");
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("brak nawyku → ok: false; złe dane → bez zapisu", async () => {
+    tables.habits = fakeTable({ data: [] });
+    expect(await setHabitPinned(NAWYK, false)).toEqual({ ok: false, message: BRAK });
+    expect((await setHabitPinned("x", true)).ok).toBe(false);
+    expect((await setHabitPinned(NAWYK, "tak" as never)).ok).toBe(false);
+    expect(tables.habits.update).toHaveBeenCalledTimes(1);
   });
 });
 

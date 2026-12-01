@@ -11,7 +11,7 @@ import { Button } from "@/components/controls";
 import { ModuleHeader } from "@/components/shell/module-header";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { weekdayOf } from "@/features/calendar/view-range";
-import { setHabitArchived } from "./actions";
+import { setHabitArchived, setHabitPinned } from "./actions";
 import { DeleteHabitDialog } from "./delete-habit-dialog";
 import { HabitDialog } from "./habit-dialog";
 import { HabitHeatmap } from "./habit-heatmap";
@@ -21,7 +21,7 @@ import { MHabitSheet } from "./mobile/m-habit-sheet";
 import { MHabits } from "./mobile/m-habits";
 import { MSleepSheet } from "./mobile/m-sleep-sheet";
 import { SleepCard } from "./sleep-card";
-import { archivedSince, dayStats } from "./model";
+import { archivedSince, dayStats, type Habit } from "./model";
 import { sleepMinutes } from "./sleep";
 import { SleepDialog } from "./sleep-dialog";
 import { formatDuration } from "./text";
@@ -104,6 +104,15 @@ export function HabitsView({
     toast.success(`Zarchiwizowano „${name}”. Historia zostaje.`, {
       action: { label: "Cofnij", onClick: () => void setHabitArchived(id, false).then(showLimit) },
     });
+  }
+
+  async function przypnij(h: Habit) {
+    const wynik = await setHabitPinned(h.id, !h.pinned).catch(() => null);
+    if (!wynik?.ok) {
+      toast.error(wynik?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
+      return;
+    }
+    toast.success(`${h.pinned ? "Odpięto" : "Przypięto"} „${h.name}”`);
   }
 
   // „Wtorek, 17 listopada · 3 z 8 nawyków zrobione dziś · ostatnia noc 7:12 snu”
@@ -192,6 +201,7 @@ export function HabitsView({
                 onEdit={setEdytowany}
                 onArchive={(h) => void archiwizuj(h.id, h.name)}
                 onDelete={setUsuwany}
+                onPin={(h) => void przypnij(h)}
               />
               <SleepCard
                 sleepLogs={data.sleepLogs}

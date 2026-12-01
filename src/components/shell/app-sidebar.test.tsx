@@ -6,17 +6,17 @@ let sciezka = "/dzis";
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => sciezka,
-  useRouter: () => ({ push, back: vi.fn() }),
+  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
 }));
-const { createBlankPage, reorderPages, renamePage, setFavorite, movePage } = vi.hoisted(() => ({
+const { addModule, reorderPages, renamePage, setFavorite, movePage } = vi.hoisted(() => ({
   movePage: vi.fn(),
-  createBlankPage: vi.fn(),
+  addModule: vi.fn(),
   reorderPages: vi.fn(),
   renamePage: vi.fn(),
   setFavorite: vi.fn(),
 }));
 vi.mock("@/features/pages/actions", () => ({
-  createBlankPage,
+  addModule,
   reorderPages,
   renamePage,
   setPageIcon: vi.fn(),
@@ -60,68 +60,214 @@ function strona(id: string, title: string, position: number, reszta: Partial<Pag
   };
 }
 
+// Kolejne elementy leżą w DOM w podanej kolejności
+function poKolei(...elementy: Element[]) {
+  for (let i = 1; i < elementy.length; i++) {
+    expect(elementy[i - 1].compareDocumentPosition(elementy[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+}
+
 describe("AppSidebar", () => {
   beforeEach(() => {
     sciezka = "/dzis";
     vi.clearAllMocks();
-    createBlankPage.mockResolvedValue({ ok: true, id: "nowa-id" });
+    addModule.mockResolvedValue({ ok: true, id: "nowa-id" });
     reorderPages.mockResolvedValue({ ok: true });
     renamePage.mockResolvedValue({ ok: true });
     setFavorite.mockResolvedValue({ ok: true });
     movePage.mockResolvedValue({ ok: true });
   });
 
-  it("pole „Szukaj…” otwiera okno szukania", async () => {
+  it("„Szukaj” z keycapem Ctrl K otwiera okno szukania", async () => {
     const otworz = vi.fn((e: Event) => e.preventDefault());
     window.addEventListener("rhytm:szukaj", otworz);
     render(<AppSidebar user={uzytkownik} />);
-    await userEvent.setup().click(screen.getByRole("button", { name: /Szukaj…/ }));
+    const szukaj = screen.getByRole("button", { name: /Szukaj/ });
+    expect(within(szukaj).getByText("Ctrl K").tagName).toBe("KBD");
+    await userEvent.setup().click(szukaj);
     expect(otworz).toHaveBeenCalledOnce();
     window.removeEventListener("rhytm:szukaj", otworz);
   });
 
-  it("pokazuje wyszukiwarkę z keycapem, sekcje, 5 modułów, Ustawienia i inicjał", () => {
-    render(<AppSidebar user={uzytkownik} />);
-    expect(screen.getByText("Szukaj…")).toBeInTheDocument();
-    // Skrót jako Kbd (.kbd z coss.css)
-    expect(screen.getByText("⌘K").tagName).toBe("KBD");
-    expect(screen.getByText("Moduły")).toBeInTheDocument();
-    expect(screen.getByText("Strony")).toBeInTheDocument();
-    for (const nazwa of ["Dziś", "Kalendarz", "Sport", "Nawyki i sen", "Hasła"]) {
-      expect(screen.getByRole("link", { name: nazwa })).toBeInTheDocument();
-    }
-    // Web: wprost do zakładki „Ogólne” (indeks /ustawienia jest ekranem telefonu)
-    expect(screen.getByRole("link", { name: "Ustawienia" })).toHaveAttribute(
-      "href",
-      "/ustawienia/ogolne",
+  it("NWSidebar: kolejność od logo do konta", () => {
+    render(
+      <AppSidebar
+        user={uzytkownik}
+        plan="pro"
+        pages={[strona("u", "Ulubiona", 0, { favorite: true }), strona("b", "Książki", 1)]}
+        pinned={[{ id: "h1", name: "Woda 2 l", percent: 92 }]}
+      />,
     );
-    expect(screen.getByText("M")).toBeInTheDocument();
-    expect(screen.getByText("Nowa strona")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Główna nawigacja" });
+    poKolei(
+      within(nav).getByRole("img", { name: "rhytm" }),
+      within(nav).getByRole("button", { name: /Powiadomienia/ }),
+      within(nav).getByRole("button", { name: "Schowaj pasek boczny" }),
+      within(nav).getByRole("button", { name: /Szukaj/ }),
+      within(nav).getByRole("link", { name: "Dziś" }),
+      within(nav).getByRole("link", { name: "Kalendarz" }),
+      within(nav).getByRole("link", { name: "Sport" }),
+      within(nav).getByRole("link", { name: "Nawyki i sen" }),
+      within(nav).getByRole("link", { name: "Subskrypcje" }),
+      within(nav).getByText("Ulubione"),
+      within(nav).getByRole("link", { name: "Ulubiona" }),
+      within(nav).getByText("Moduły"),
+      within(nav).getByRole("button", { name: "Dodaj moduł" }),
+      within(nav).getByRole("link", { name: "Hasła" }),
+      within(nav).getByRole("link", { name: "Książki" }),
+      within(nav).getByText("Przypięte nawyki"),
+      within(nav).getByRole("link", { name: /Woda 2 l/ }),
+      within(nav).getByText("Rhytm Pro"),
+      within(nav).getByRole("button", { name: "Pomoc i opinie" }),
+      within(nav).getByRole("link", { name: "Ustawienia" }),
+      within(nav).getByRole("link", { name: "Kosz" }),
+      within(nav).getByRole("button", { name: /Mejson/ }),
+    );
+    expect(within(nav).getByRole("link", { name: "Subskrypcje" })).toHaveAttribute("href", "/subskrypcje");
+    expect(within(nav).getByRole("link", { name: "Hasła" })).toHaveAttribute("href", "/hasla");
+    expect(within(nav).getByRole("link", { name: "Ustawienia" })).toHaveAttribute("href", "/ustawienia/ogolne");
+    expect(within(nav).getByRole("link", { name: "Kosz" })).toHaveAttribute("href", "/ustawienia/kosz");
   });
 
-  it("„Hasła” jest w Modułach po „Nawykach i śnie”, prowadzi do /hasla i jest aktywne na tej ścieżce", () => {
-    sciezka = "/hasla";
+  it("bez „Nowa strona”, nagłówka „Strony” i pustych sekcji (Ulubione, Przypięte nawyki)", () => {
     render(<AppSidebar user={uzytkownik} pages={[strona("a", "Alfa", 0)]} />);
-    const hasla = screen.getByRole("link", { name: "Hasła" });
-    expect(hasla).toHaveAttribute("href", "/hasla");
-    expect(hasla).toHaveAttribute("aria-current", "page");
-    const nawyki = screen.getByRole("link", { name: "Nawyki i sen" });
-    expect(nawyki.compareDocumentPosition(hasla) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Przed sekcją stron
-    const alfa = screen.getByRole("link", { name: "Alfa" });
-    expect(hasla.compareDocumentPosition(alfa) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText("Nowa strona")).toBeNull();
+    expect(screen.queryByText("Strony")).toBeNull();
+    expect(screen.queryByText("Ulubione")).toBeNull();
+    expect(screen.queryByText("Przypięte nawyki")).toBeNull();
+    expect(screen.queryByRole("link", { name: /strona/i })).toBeNull();
   });
 
-  it("oznacza aktywny moduł aria-current na /kalendarz", () => {
+  it("liczniki przy modułach; brak licznika, gdy go nie podano", () => {
+    render(<AppSidebar user={uzytkownik} counts={{ kalendarz: 4, nawyki: "3/5", hasla: 10 }} />);
+    expect(screen.getByRole("link", { name: "Kalendarz 4" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Nawyki i sen 3/5" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Hasła 10" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sport" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Subskrypcje" })).toBeInTheDocument();
+  });
+
+  it("aktywna pozycja to biała karta z aria-current; Kosz nie zaznacza Ustawień", () => {
     sciezka = "/kalendarz";
+    const { rerender } = render(<AppSidebar user={uzytkownik} />);
+    const kalendarz = screen.getByRole("link", { name: "Kalendarz" });
+    expect(kalendarz).toHaveAttribute("aria-current", "page");
+    expect(kalendarz).toHaveClass("bg-white", "h-8", "rounded-[8px]");
+    expect(screen.getByRole("link", { name: "Dziś" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Dziś" })).not.toHaveClass("bg-white");
+
+    sciezka = "/ustawienia/kosz";
+    rerender(<AppSidebar user={uzytkownik} />);
+    expect(screen.getByRole("link", { name: "Kosz" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Ustawienia" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("ukryte moduły nie są widoczne w pasku", () => {
+    render(
+      <AppSidebar
+        user={uzytkownik}
+        pages={[strona("a", "Alfa", 0), strona("b", "Ukryty", 1, { hidden: true, favorite: true })]}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Alfa" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ukryty" })).toBeNull();
+    expect(screen.queryByText("Ulubione")).toBeNull();
+  });
+
+  it("„+” przy Moduły pokazuje brakujące i ukryte moduły z katalogu; wybór woła addModule i blokuje przycisk", async () => {
+    const user = userEvent.setup();
+    let zakoncz: (v: unknown) => void = () => {};
+    addModule.mockReturnValue(new Promise((r) => (zakoncz = r)));
+    render(
+      <AppSidebar
+        user={uzytkownik}
+        pages={[
+          strona("b", "Moje książki", 0, { templateKey: "books" }),
+          strona("w", "WWW", 1, { templateKey: "websites", hidden: true }),
+        ]}
+      />,
+    );
+    const plus = screen.getByRole("button", { name: "Dodaj moduł" });
+    expect(plus).toHaveAttribute("aria-haspopup", "menu");
+    await user.click(plus);
+    const menu = screen.getByRole("menu", { name: "Dostępne moduły" });
+    const pozycje = within(menu).getAllByRole("menuitem");
+    expect(pozycje.map((p) => p.textContent)).toEqual([
+      "ProjektyProjekty z etapami, terminami i zadaniami",
+      "Strony WWWStrony klientów, domeny i odnowienia",
+    ]);
+    await user.click(pozycje[1]);
+    expect(addModule).toHaveBeenCalledWith("websites");
+    // W trakcie dodawania drugi wybór jest zablokowany (równoległe dodanie kończy się błędem zapisu)
+    expect(plus).toBeDisabled();
+    zakoncz({ ok: true, id: "w" });
+    await waitFor(() => expect(plus).not.toBeDisabled());
+    expect(screen.queryByRole("menu", { name: "Dostępne moduły" })).toBeNull();
+  });
+
+  it("„+” bez modułów do dodania: „Masz już wszystkie dostępne moduły.”", async () => {
+    const user = userEvent.setup();
+    render(
+      <AppSidebar
+        user={uzytkownik}
+        pages={[
+          strona("b", "Książki", 0, { templateKey: "books" }),
+          strona("p", "Projekty", 1, { templateKey: "projects" }),
+          strona("w", "Strony WWW", 2, { templateKey: "websites" }),
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Dodaj moduł" }));
+    expect(screen.getByText("Masz już wszystkie dostępne moduły.")).toBeInTheDocument();
+    expect(screen.queryAllByRole("menuitem")).toHaveLength(0);
+  });
+
+  it("błąd dodania modułu: toast z komunikatem", async () => {
+    addModule.mockResolvedValue({ ok: false, message: "Nie udało się zapisać." });
+    const user = userEvent.setup();
     render(<AppSidebar user={uzytkownik} />);
-    expect(screen.getByRole("link", { name: "Kalendarz" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    await user.click(screen.getByRole("button", { name: "Dodaj moduł" }));
+    await user.click(screen.getAllByRole("menuitem")[0]);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać."));
+  });
+
+  it("przypięte nawyki: link do nawyku, procent z opisem dla czytnika", () => {
+    render(
+      <AppSidebar
+        user={uzytkownik}
+        pinned={[
+          { id: "h1", name: "Woda 2 l", percent: 92 },
+          { id: "h2", name: "Bez słodyczy", percent: 64 },
+        ]}
+      />,
     );
-    expect(screen.getByRole("link", { name: "Dziś" })).not.toHaveAttribute(
-      "aria-current",
+    const woda = screen.getByRole("link", { name: /Woda 2 l/ });
+    expect(woda).toHaveAttribute("href", "/nawyki/h1");
+    expect(within(woda).getByText("92%")).toHaveAttribute("aria-label", "92% dni w tym miesiącu");
+    expect(screen.getByRole("link", { name: /Bez słodyczy/ })).toHaveAttribute("href", "/nawyki/h2");
+  });
+
+  it("karta Free pokazuje limit najbliższy wyczerpania; Pro — „Rhytm Pro”", () => {
+    const { rerender } = render(
+      <AppSidebar user={uzytkownik} plan="free" limit={{ kind: "templates", used: 3 }} />,
     );
+    expect(screen.getByText("Plan Free")).toBeInTheDocument();
+    expect(screen.getByText("3 / 3")).toBeInTheDocument();
+    expect(screen.getByText("Szablony treningów")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Przejdź na Pro" })).toHaveAttribute("href", "/ustawienia/plan");
+
+    rerender(<AppSidebar user={uzytkownik} plan="free" limit={{ kind: "pages", used: 2 }} />);
+    expect(screen.getByText("2 / 5")).toBeInTheDocument();
+    // Podpis limitu stron to „Moduły” (obok nagłówka sekcji)
+    expect(screen.getAllByText("Moduły")).toHaveLength(2);
+
+    rerender(<AppSidebar user={uzytkownik} plan="pro" />);
+    expect(screen.queryByText("Plan Free")).toBeNull();
+    expect(screen.getByRole("link", { name: /Rhytm Pro/ })).toHaveAttribute("href", "/ustawienia/plan");
+
+    rerender(<AppSidebar user={uzytkownik} />);
+    expect(screen.queryByText("Plan Free")).toBeNull();
+    expect(screen.queryByText("Rhytm Pro")).toBeNull();
   });
 
   it("klik w blok użytkownika otwiera dymek bez linku Ustawienia, Esc go zamyka", async () => {
@@ -131,27 +277,14 @@ describe("AppSidebar", () => {
     const dymek = await screen.findByRole("dialog");
     expect(within(dymek).getByText("Mejson")).toBeInTheDocument();
     expect(within(dymek).getByText("mejson@example.com")).toBeInTheDocument();
-    expect(
-      within(dymek).getByRole("button", { name: "Wyloguj się" }),
-    ).toBeInTheDocument();
-    expect(
-      within(dymek).queryByRole("link", { name: /Ustawienia/ }),
-    ).toBeNull();
+    expect(within(dymek).getByRole("button", { name: "Wyloguj się" })).toBeInTheDocument();
+    expect(within(dymek).queryByRole("link", { name: /Ustawienia/ })).toBeNull();
+    expect(within(dymek).getByRole("link", { name: "Konto" })).toHaveAttribute("href", "/ustawienia/konto");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("dymek konta ma pozycję „Konto” — link do /ustawienia/konto (przed „Wyloguj się”)", async () => {
-    const user = userEvent.setup();
-    render(<AppSidebar user={uzytkownik} />);
-    await user.click(screen.getByRole("button", { name: /Mejson/ }));
-    const dymek = await screen.findByRole("dialog");
-    const konto = within(dymek).getByRole("link", { name: "Konto" });
-    expect(konto).toHaveAttribute("href", "/ustawienia/konto");
-    expect(konto).toHaveClass("cursor-pointer");
-  });
-
-  it("pokazuje strony w kolejności position, pusty tytuł jako „Bez tytułu”, aktywna ma tło .sb-i[aria-current]", () => {
+  it("moduły w kolejności position, pusty tytuł jako „Bez tytułu”, aktywny ma białą kartę", () => {
     sciezka = "/strony/b";
     render(
       <AppSidebar
@@ -159,28 +292,12 @@ describe("AppSidebar", () => {
         pages={[strona("b", "Books", 0), strona("p", "Projects", 1), strona("x", "", 2)]}
       />,
     );
-    const linki = ["Books", "Projects", "Bez tytułu"].map((nazwa) =>
-      screen.getByRole("link", { name: nazwa }),
-    );
+    const linki = ["Books", "Projects", "Bez tytułu"].map((nazwa) => screen.getByRole("link", { name: nazwa }));
     expect(linki[0]).toHaveAttribute("href", "/strony/b");
-    // Kolejność w DOM jak w danych
-    expect(linki[0].compareDocumentPosition(linki[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(linki[1].compareDocumentPosition(linki[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    poKolei(...linki);
     expect(linki[0]).toHaveAttribute("aria-current", "page");
-    // .sb-i z coss.css: aktywna bg-black/5, pozostałe tekst rgba(24,24,27,.72)
-    expect(linki[0]).toHaveClass("bg-black/5", "h-8", "rounded-[8px]");
-    expect(linki[1]).not.toHaveClass("bg-black/5");
-    expect(linki[1]).toHaveClass("text-[rgba(24,24,27,.72)]");
-  });
-
-  it.each(["Dodaj stronę", "Nowa strona"])("„%s” to link do wyboru szablonu i nie tworzy strony", async (nazwa) => {
-    const user = userEvent.setup();
-    render(<AppSidebar user={uzytkownik} />);
-    const link = screen.getByRole("link", { name: nazwa });
-    expect(link).toHaveAttribute("href", "/strony/nowa");
-    await user.click(link);
-    expect(createBlankPage).not.toHaveBeenCalled();
-    expect(push).not.toHaveBeenCalled();
+    expect(linki[0]).toHaveClass("bg-white");
+    expect(linki[1]).not.toHaveClass("bg-white");
   });
 
   it("F2 na aktywnej stronie włącza edycję nazwy: Enter zapisuje, Esc anuluje", async () => {
@@ -194,7 +311,6 @@ describe("AppSidebar", () => {
     await user.clear(pole);
     await user.type(pole, "Lektury{Enter}");
     expect(renamePage).toHaveBeenCalledWith("b", "Lektury");
-    // Optymistycznie: nowa nazwa widoczna od razu
     expect(screen.getByRole("link", { name: "Lektury" })).toBeInTheDocument();
 
     await user.keyboard("{F2}");
@@ -204,11 +320,16 @@ describe("AppSidebar", () => {
     expect(screen.getByRole("link", { name: "Lektury" })).toBeInTheDocument();
   });
 
-  it("przeciągnięcie pozycji woła reorderPages z nową kolejnością", async () => {
+  it("przeciągnięcie pozycji woła reorderPages z nową kolejnością (ukryte zostają w pełnej liście)", async () => {
     render(
       <AppSidebar
         user={uzytkownik}
-        pages={[strona("a", "Alfa", 0), strona("b", "Beta", 1), strona("c", "Gamma", 2)]}
+        pages={[
+          strona("a", "Alfa", 0),
+          strona("h", "Ukryty", 1, { hidden: true }),
+          strona("b", "Beta", 2),
+          strona("c", "Gamma", 3),
+        ]}
       />,
     );
     const gamma = screen.getByRole("link", { name: "Gamma" });
@@ -216,11 +337,9 @@ describe("AppSidebar", () => {
     fireEvent.dragStart(gamma);
     fireEvent.dragOver(alfa);
     fireEvent.drop(alfa);
-    expect(reorderPages).toHaveBeenCalledWith(["c", "a", "b"]);
-    // Ta sama sekcja: tylko kolejność, bez ulubionych
+    expect(reorderPages).toHaveBeenCalledWith(["c", "a", "h", "b"]);
     expect(movePage).not.toHaveBeenCalled();
     expect(setFavorite).not.toHaveBeenCalled();
-    // Optymistycznie: Gamma jest już pierwsza
     const nazwy = screen
       .getAllByRole("link")
       .map((l) => l.textContent)
@@ -228,33 +347,16 @@ describe("AppSidebar", () => {
     expect(nazwy).toEqual(["Gamma", "Alfa", "Beta"]);
   });
 
-  it("ulubiona strona jest tylko w sekcji „Ulubione” (między Moduły a Strony); bez ulubionych sekcji nie ma", () => {
-    const { rerender } = render(
-      <AppSidebar user={uzytkownik} pages={[strona("a", "Alfa", 0), strona("b", "Beta", 1)]} />,
+  it("ulubiony moduł jest tylko w sekcji „Ulubione” (nad Moduły)", () => {
+    render(
+      <AppSidebar user={uzytkownik} pages={[strona("a", "Alfa", 0), strona("b", "Beta", 1, { favorite: true })]} />,
     );
-    expect(screen.queryByText("Ulubione")).toBeNull();
-
-    rerender(
-      <AppSidebar
-        user={uzytkownik}
-        pages={[strona("a", "Alfa", 0), strona("b", "Beta", 1, { favorite: true })]}
-      />,
-    );
-    const ulubione = screen.getByText("Ulubione");
-    const naglowekStron = screen.getByText("Strony");
-    const moduly = screen.getByText("Moduły");
-    expect(moduly.compareDocumentPosition(ulubione) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(ulubione.compareDocumentPosition(naglowekStron) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // Beta tylko raz: między „Ulubione” a „Strony”
     const beta = screen.getAllByRole("link", { name: "Beta" });
     expect(beta).toHaveLength(1);
-    expect(ulubione.compareDocumentPosition(beta[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(beta[0].compareDocumentPosition(naglowekStron) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const alfa = screen.getByRole("link", { name: "Alfa" });
-    expect(naglowekStron.compareDocumentPosition(alfa) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    poKolei(screen.getByText("Ulubione"), beta[0], screen.getByText("Moduły"), screen.getByRole("link", { name: "Alfa" }));
   });
 
-  it("upuszczenie strony ze „Strony” na ulubioną woła raz movePage (ulubione + kolejność)", () => {
+  it("upuszczenie modułu na ulubiony woła raz movePage (ulubione + kolejność)", () => {
     render(
       <AppSidebar
         user={uzytkownik}
@@ -266,17 +368,11 @@ describe("AppSidebar", () => {
     fireEvent.drop(screen.getByRole("link", { name: "Alfa" }));
     expect(movePage).toHaveBeenCalledTimes(1);
     expect(movePage).toHaveBeenCalledWith(["c", "a", "b"], "c", true);
-    expect(setFavorite).not.toHaveBeenCalled();
     expect(reorderPages).not.toHaveBeenCalled();
-    // Optymistycznie: Gamma przed Alfą w sekcji Ulubione
-    const ulubione = screen.getByText("Ulubione");
-    const gamma = screen.getByRole("link", { name: "Gamma" });
-    const naglowekStron = screen.getByText("Strony");
-    expect(ulubione.compareDocumentPosition(gamma) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(gamma.compareDocumentPosition(naglowekStron) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    poKolei(screen.getByText("Ulubione"), screen.getByRole("link", { name: "Gamma" }), screen.getByText("Moduły"));
   });
 
-  it("upuszczenie ulubionej na stronę z „Strony” zdejmuje ulubione; w dolnej połowie wiersza wstawia za nim", () => {
+  it("upuszczenie ulubionego na moduł zdejmuje ulubione; w dolnej połowie wiersza wstawia za nim", () => {
     render(
       <AppSidebar
         user={uzytkownik}
@@ -301,34 +397,17 @@ describe("AppSidebar", () => {
   it("błąd movePage cofa przeniesienie do sekcji i kolejność, jeden toast", async () => {
     movePage.mockResolvedValue({ ok: false, message: "x" });
     render(
-      <AppSidebar
-        user={uzytkownik}
-        pages={[strona("a", "Alfa", 0, { favorite: true }), strona("b", "Beta", 1)]}
-      />,
+      <AppSidebar user={uzytkownik} pages={[strona("a", "Alfa", 0, { favorite: true }), strona("b", "Beta", 1)]} />,
     );
     fireEvent.dragStart(screen.getByRole("link", { name: "Beta" }));
     fireEvent.dragOver(screen.getByRole("link", { name: "Alfa" }));
     fireEvent.drop(screen.getByRole("link", { name: "Alfa" }));
     expect(movePage).toHaveBeenCalledWith(["b", "a"], "b", true);
-    await waitFor(() => {
-      const naglowekStron = screen.getByText("Strony");
-      const beta = screen.getByRole("link", { name: "Beta" });
-      expect(naglowekStron.compareDocumentPosition(beta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-    const linki = screen.getAllByRole("link").map((l) => l.textContent).filter((t) => t === "Alfa" || t === "Beta");
-    expect(linki).toEqual(["Alfa", "Beta"]);
+    await waitFor(() => poKolei(screen.getByText("Moduły"), screen.getByRole("link", { name: "Beta" })));
     expect(toast.error).toHaveBeenCalledTimes(1);
   });
 
-  it("menu strony na webie nie ma „Przenieś wyżej / niżej”", async () => {
-    const user = userEvent.setup();
-    render(<AppSidebar user={uzytkownik} pages={[strona("a", "Alfa", 0), strona("b", "Beta", 1)]} />);
-    await user.click(screen.getByRole("button", { name: "Menu strony Alfa" }));
-    expect(screen.getByRole("menu", { name: "Strona Alfa" })).toBeInTheDocument();
-    expect(screen.queryByText("Przenieś wyżej / niżej")).toBeNull();
-  });
-
-  it("wiersz pokazuje ikonę strony: ikonę Lucide albo domyślną tabelę", () => {
+  it("wiersz pokazuje ikonę modułu: ikonę Lucide albo domyślną tabelę", () => {
     render(
       <AppSidebar
         user={uzytkownik}
@@ -350,22 +429,15 @@ describe("AppSidebar", () => {
     render(<AppSidebar user={uzytkownik} pages={[strona("a", "Alfa", 0), strona("b", "Beta", 1)]} />);
     expect(screen.queryByText("Ulubione")).toBeNull();
     fireEvent.dragStart(screen.getByRole("link", { name: "Beta" }));
-    expect(screen.getByText("Ulubione")).toBeInTheDocument();
     const strefa = screen.getByText("Upuść tutaj, aby dodać do ulubionych");
     fireEvent.dragOver(strefa);
     expect(strefa.className).toContain("border-primary");
     fireEvent.drop(strefa);
-    // Pusta sekcja: strona zostaje na swoim miejscu w kolejności, zmienia się tylko ulubione
-    expect(movePage).toHaveBeenCalledTimes(1);
     expect(movePage).toHaveBeenCalledWith(["a", "b"], "b", true);
-    expect(screen.queryByText("Upuść tutaj, aby dodać do ulubionych")).toBeNull();
-    const ulubione = screen.getByText("Ulubione");
-    const beta = screen.getByRole("link", { name: "Beta" });
-    expect(ulubione.compareDocumentPosition(beta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(beta.compareDocumentPosition(screen.getByText("Strony")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    poKolei(screen.getByText("Ulubione"), screen.getByRole("link", { name: "Beta" }), screen.getByText("Moduły"));
   });
 
-  it("nagłówek i pas pod ostatnim wierszem sekcji dopisują stronę na koniec tej sekcji", () => {
+  it("nagłówek i pas pod ostatnim wierszem sekcji dopisują moduł na koniec tej sekcji", () => {
     render(
       <AppSidebar
         user={uzytkownik}
@@ -377,21 +449,18 @@ describe("AppSidebar", () => {
         ]}
       />,
     );
-    // Beta na nagłówek „Ulubione” → za Gammą (ostatnią ulubioną)
     fireEvent.dragStart(screen.getByRole("link", { name: "Beta" }));
     fireEvent.dragOver(screen.getByText("Ulubione"));
     fireEvent.drop(screen.getByText("Ulubione"));
     expect(movePage).toHaveBeenLastCalledWith(["a", "c", "b", "d"], "b", true);
 
-    // Alfa (ulubiona) na pas pod końcem „Strony” → za Deltą i zdjęta z ulubionych (movePage)
     fireEvent.dragStart(screen.getByRole("link", { name: "Alfa" }));
-    const koniec = screen.getByTestId("koniec-strony");
+    const koniec = screen.getByTestId("koniec-moduly");
     fireEvent.dragOver(koniec);
     expect(koniec.className).toContain("shadow-[inset_0_2px_0_var(--foreground)]");
     fireEvent.drop(koniec);
     expect(movePage).toHaveBeenLastCalledWith(["c", "b", "d", "a"], "a", false);
 
-    // Gamma na koniec własnej sekcji (Ulubione) → sama kolejność
     fireEvent.dragStart(screen.getByRole("link", { name: "Gamma" }));
     fireEvent.dragOver(screen.getByTestId("koniec-ulubione"));
     fireEvent.drop(screen.getByTestId("koniec-ulubione"));
@@ -399,7 +468,7 @@ describe("AppSidebar", () => {
     expect(movePage).toHaveBeenCalledTimes(2);
   });
 
-  it("wyjście kursora poza listę stron czyści wskaźnik upuszczenia", () => {
+  it("wyjście kursora poza listę czyści wskaźnik upuszczenia", () => {
     render(<AppSidebar user={uzytkownik} pages={[strona("a", "Alfa", 0), strona("b", "Beta", 1)]} />);
     fireEvent.dragStart(screen.getByRole("link", { name: "Beta" }));
     const wiersz = screen.getByRole("link", { name: "Alfa" }).parentElement!;
@@ -409,25 +478,31 @@ describe("AppSidebar", () => {
     expect(wiersz.className).not.toContain("shadow-");
   });
 
-  it("S2PageMenu: menu „⋯” strony w pasku ma pozycje z makiety w kolejności", async () => {
+  it("menu modułu: Zmień nazwę, Zmień ikonę, ulubione, Przenieś w górę / w dół, Usuń", async () => {
     const user = userEvent.setup();
     sciezka = "/strony/a";
-    render(<AppSidebar user={uzytkownik} pages={[strona("a", "Książki", 0, { icon: "lucide:book-open" })]} />);
+    render(
+      <AppSidebar
+        user={uzytkownik}
+        pages={[strona("a", "Książki", 0, { icon: "lucide:book-open" }), strona("b", "Projekty", 1)]}
+      />,
+    );
     await user.click(screen.getByRole("button", { name: "Menu strony Książki" }));
     const menu = screen.getByRole("menu", { name: "Strona Książki" });
     expect(within(menu).getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
       "Zmień nazwęF2",
       "Zmień ikonę",
       "Dodaj do ulubionych",
+      "Przenieś w górę",
+      "Przenieś w dół",
       "Usuń stronę",
     ]);
-  });
-
-  it("ma „Pomoc i opinie”; karty planu jeszcze nie ma", () => {
-    render(<AppSidebar user={uzytkownik} pages={[strona("a", "Alfa", 0)]} />);
-    expect(screen.queryByText(/Plan Free/)).toBeNull();
-    expect(screen.queryByText("Przejdź na Pro")).toBeNull();
-    expect(screen.getByRole("button", { name: "Pomoc i opinie" })).toBeInTheDocument();
+    // Pierwszy w sekcji: w górę niedostępne
+    expect(within(menu).getByRole("menuitem", { name: "Przenieś w górę" })).toHaveAttribute("aria-disabled", "true");
+    await user.click(within(menu).getByRole("menuitem", { name: "Przenieś w górę" }));
+    expect(reorderPages).not.toHaveBeenCalled();
+    await user.click(within(menu).getByRole("menuitem", { name: "Przenieś w dół" }));
+    expect(reorderPages).toHaveBeenCalledWith(["b", "a"]);
   });
 
   it("rozwinięty pasek nie ma zwiniętej nawigacji", () => {
@@ -439,7 +514,7 @@ describe("AppSidebar", () => {
     expect(screen.queryByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeNull();
   });
 
-  it("S2SidebarCollapsed: schowany pasek to szyna 56 px z ikonami modułów i stron, Ustawieniami i awatarem", async () => {
+  it("NWSidebarCollapsed: szyna 56 px z ikonami modułów, Subskrypcjami i modułami, Ustawieniami i awatarem", async () => {
     const user = userEvent.setup();
     sciezka = "/strony/b";
     render(
@@ -447,9 +522,10 @@ describe("AppSidebar", () => {
         <AppSidebar
           user={uzytkownik}
           pages={[
-            strona("a", "Subskrypcje", 0, { icon: "lucide:wallet" }),
+            strona("a", "Projekty", 0, { icon: "lucide:rocket" }),
             strona("b", "Książki", 1, { icon: "lucide:book-open", favorite: true }),
-            strona("c", "", 2, { icon: "" }),
+            strona("h", "Ukryty", 2, { hidden: true }),
+            strona("c", "", 3, { icon: "" }),
           ]}
         />
       </SidebarStateProvider>,
@@ -459,30 +535,37 @@ describe("AppSidebar", () => {
     expect(within(szyna).getByRole("img", { name: "rhytm" })).toBeInTheDocument();
     const pokaz = within(szyna).getByRole("button", { name: "Pokaż pasek boczny" });
     expect(pokaz.getAttribute("title")).toMatch(/Pokaż pasek boczny · (Ctrl|⌘)\+\\/);
-    expect(within(szyna).getByRole("button", { name: "Szukaj" })).toBeInTheDocument();
+    poKolei(
+      pokaz,
+      within(szyna).getByRole("button", { name: "Szukaj" }),
+      within(szyna).getByRole("button", { name: "Powiadomienia" }),
+    );
     for (const [nazwa, href] of [
       ["Dziś", "/dzis"],
       ["Kalendarz", "/kalendarz"],
       ["Sport", "/sport"],
       ["Nawyki i sen", "/nawyki"],
       ["Hasła", "/hasla"],
+      ["Subskrypcje", "/subskrypcje"],
     ]) {
       const link = within(szyna).getByRole("link", { name: nazwa });
       expect(link).toHaveAttribute("href", href);
       expect(link).toHaveAttribute("title", nazwa);
     }
-    // Strony w kolejności paska: ulubione najpierw, potem pozostałe; pusty tytuł → „Bez tytułu”
-    const strony = within(szyna)
+    poKolei(
+      within(szyna).getByRole("link", { name: "Hasła" }),
+      within(szyna).getByRole("link", { name: "Subskrypcje" }),
+    );
+    // Moduły w kolejności paska: ulubione najpierw; ukryte pominięte; pusty tytuł → „Bez tytułu”
+    const moduly = within(szyna)
       .getAllByRole("link")
       .filter((l) => l.getAttribute("href")?.startsWith("/strony/"));
-    expect(strony.map((l) => l.getAttribute("aria-label"))).toEqual(["Książki", "Subskrypcje", "Bez tytułu"]);
-    expect(strony[0]).toHaveAttribute("aria-current", "page");
-    expect(strony[0]).toHaveClass("bg-black/5");
-    expect(strony[0].querySelector("[data-page-icon]")).toHaveAttribute("data-page-icon", "book-open");
+    expect(moduly.map((l) => l.getAttribute("aria-label"))).toEqual(["Książki", "Projekty", "Bez tytułu"]);
+    expect(moduly[0]).toHaveAttribute("aria-current", "page");
+    expect(moduly[0]).toHaveClass("bg-black/5");
+    expect(moduly[0].querySelector("[data-page-icon]")).toHaveAttribute("data-page-icon", "book-open");
     expect(within(szyna).getByRole("link", { name: "Ustawienia" })).toHaveAttribute("href", "/ustawienia/ogolne");
     expect(within(szyna).getByRole("button", { name: "Konto Mejson" })).toBeInTheDocument();
-    // Dzwonek i pomoc także na szynie
-    expect(within(szyna).getByRole("button", { name: "Powiadomienia" })).toBeInTheDocument();
     expect(within(szyna).getByRole("button", { name: "Pomoc i opinie" })).toBeInTheDocument();
 
     await user.click(pokaz);

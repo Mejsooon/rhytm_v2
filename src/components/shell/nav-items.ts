@@ -13,7 +13,8 @@ export type ModuleKey = "dzis" | "kalendarz" | "sport" | "nawyki" | "subskrypcje
 // Dolny pasek telefonu nie ma Haseł: moduł jest na górze listy stron (MPages)
 export type TabKey = Exclude<ModuleKey, "hasla" | "subskrypcje"> | "strony";
 
-// Moduły w sidebarze (web) — ikony i etykiety z Sidebar.dc.html
+// Moduły w pasku bocznym (web, NWSidebar): Dziś…Subskrypcje na górze z licznikami, Hasła pierwsze pod „Moduły”;
+// na szynie (NWSidebarCollapsed) Hasła przy modułach stałych, Subskrypcje przed modułami z katalogu
 export const NAV_MODULES: {
   key: ModuleKey;
   label: string;
@@ -24,7 +25,6 @@ export const NAV_MODULES: {
   { key: "kalendarz", label: "Kalendarz", href: "/kalendarz", icon: Calendar },
   { key: "sport", label: "Sport", href: "/sport", icon: Activity },
   { key: "nawyki", label: "Nawyki i sen", href: "/nawyki", icon: SquareCheck },
-  // Moduły (S2Sidebar.dc.html): po „Nawykach i śnie” Subskrypcje, potem Hasła
   { key: "subskrypcje", label: "Subskrypcje", href: "/subskrypcje", icon: Wallet },
   { key: "hasla", label: "Hasła", href: "/hasla", icon: Lock },
 ];

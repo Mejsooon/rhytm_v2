@@ -271,6 +271,30 @@ export async function deleteHabit(id: string): Promise<ActionResult> {
   return { ok: true };
 }
 
+// Przypięcie w pasku bocznym (web); pasek jest w powłoce, więc odświeżamy cały układ
+export async function setHabitPinned(id: string, pinned: boolean): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  if (!idSchema.safeParse(id).success || typeof pinned !== "boolean")
+    return { ok: false, message: BLAD_ZAPISU };
+
+  const { data, error } = await supabase
+    .from("habits")
+    .update({ pinned })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .select("id");
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (!data || data.length === 0) return { ok: false, message: BRAK_NAWYKU };
+
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 export async function setHabitCheck(
   habitId: string,
   date: IsoDate,
