@@ -38,7 +38,7 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 - Makiety `NW*`/`MN*` pobrane; projekt `specs/2026-11-30-northwind-design.md`. Spec zaakceptowany; plan etapu 0: `plans/2026-11-30-northwind-etap-0-fundament.md`.
 - Zastępuje listę „Następne (od 2026-11-29)” niżej.
 
-- Etap 0 (Fundament) scalony 30.11 (PR 31, z makietami i projektem z PR 30); bez migracji; czeka na sprawdzenie. Dalej: etap 1 (powłoka i katalog modułów), na sygnał Mejsona.
+- Etap 0 (Fundament) scalony 30.11 (PR 31, z makietami i projektem z PR 30); bez migracji; czeka na sprawdzenie. Etap 1 (powłoka i katalog modułów) w toku od 1.12: gałąź `feat/northwind-powloka`, plan `plans/2026-12-01-northwind-etap-1-powloka.md`.
 
 ## W toku
 
