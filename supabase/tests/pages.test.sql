@@ -1,5 +1,5 @@
 begin;
-select plan(57);
+select plan(50);
 
 -- Użytkownicy A i B (profile tworzy trigger po rejestracji).
 insert into auth.users (id, email)
@@ -49,15 +49,15 @@ select is((select count(*) from public.page_rows as r join public.page_blocks as
     and r.user_id = '00000000-0000-0000-0000-00000000000a'), 1::bigint, 'create_page tworzy wiersz z user_id A');
 
 -- Id z klienta: blok i pole z podanym id, ustawienia wskazują to pole.
-select public.create_page('Z id', '', null,
-  '[{"id":"b1000000-0000-0000-0000-00000000000a","type":"table","content":{"settings":{"sort":[{"field_id":"f1000000-0000-0000-0000-00000000000a","dir":"asc"}]}},"fields":[{"id":"f1000000-0000-0000-0000-00000000000a","name":"Nazwa","type":"text","config":{},"is_title":true}],"rows":[]}]'::jsonb);
+select set_config('test.page_z', public.create_page('Z id', '', 'projects',
+  '[{"id":"b1000000-0000-0000-0000-00000000000a","type":"table","content":{"settings":{"sort":[{"field_id":"f1000000-0000-0000-0000-00000000000a","dir":"asc"}]}},"fields":[{"id":"f1000000-0000-0000-0000-00000000000a","name":"Nazwa","type":"text","config":{},"is_title":true}],"rows":[]}]'::jsonb)::text, true);
 select is((select count(*) from public.page_fields where id = 'f1000000-0000-0000-0000-00000000000a'), 1::bigint,
   'create_page używa id pola z klienta');
 
 -- Pozycja: druga strona trafia za pierwszą.
 select is((select position from public.pages where title = 'Z id'), 1, 'nowa strona na końcu listy');
 
--- Wiersz z wartością do testów duplikatu i zmiany typu.
+-- Wiersz z wartością do testów zmiany typu.
 select set_config('test.block_a', (select id::text from public.page_blocks where page_id = current_setting('test.page_a')::uuid), true);
 select set_config('test.field_a', (select id::text from public.page_fields where block_id = current_setting('test.block_a')::uuid), true);
 select set_config('test.row_a', (select id::text from public.page_rows where block_id = current_setting('test.block_a')::uuid), true);
@@ -71,25 +71,6 @@ select is(public.claim_pending_pages(array['Books', 'Projects', 'Websites']), '{
 select is((select pending_pages from public.profiles where user_id = '00000000-0000-0000-0000-00000000000a'),
   '{Subscriptions}'::text[], 'profil zachowuje resztę');
 select is(public.claim_pending_pages(array['Books', 'Projects', 'Websites']), '{}'::text[], 'drugie wywołanie zwraca pustą tablicę');
-
--- duplicate_page
-select set_config('test.page_copy', public.duplicate_page(current_setting('test.page_a')::uuid)::text, true);
-select is((select title from public.pages where id = current_setting('test.page_copy')::uuid), 'Books (kopia)', 'kopia ma tytuł z dopiskiem');
-select is((select position from public.pages where id = current_setting('test.page_copy')::uuid), 1, 'kopia zaraz za oryginałem');
-select is((select position from public.pages where title = 'Z id'), 2, 'późniejsza strona przesunięta o 1');
-select ok((select r.values ? f.id::text
-  from public.page_rows as r
-  join public.page_blocks as b on b.id = r.block_id
-  join public.page_fields as f on f.block_id = b.id
-  where b.page_id = current_setting('test.page_copy')::uuid), 'values kopii używają id nowego pola');
-select ok((select not (r.values ? current_setting('test.field_a'))
-  from public.page_rows as r
-  join public.page_blocks as b on b.id = r.block_id
-  where b.page_id = current_setting('test.page_copy')::uuid), 'values kopii nie mają starego id pola');
-select ok((select b.content::text like '%' || f.id::text || '%' and b.content::text not like '%' || current_setting('test.field_a') || '%'
-  from public.page_blocks as b
-  join public.page_fields as f on f.block_id = b.id
-  where b.page_id = current_setting('test.page_copy')::uuid), 'ustawienia bloku kopii wskazują nowe pole');
 
 -- Drugie pole (nie tytułowe) do testów zmiany typu i usuwania.
 select set_config('test.field_b', gen_random_uuid()::text, true);
@@ -153,21 +134,15 @@ select ok((select b.content::text not like '%' || current_setting('test.field_b'
 select is((select jsonb_array_length(b.content -> 'settings' -> 'sort') from public.page_blocks as b
   where b.id = current_setting('test.block_a')::uuid), 1, 'delete_field zostawia sort po innym polu');
 
--- duplicate_page strony bez tytułu
-select set_config('test.page_blank', public.create_page('', '', null, '[]'::jsonb)::text, true);
-select set_config('test.page_blank_copy', public.duplicate_page(current_setting('test.page_blank')::uuid)::text, true);
-select is((select title from public.pages where id = current_setting('test.page_blank_copy')::uuid),
-  'Bez tytułu (kopia)', 'kopia strony bez tytułu to „Bez tytułu (kopia)”');
-
--- move_page: ulubione i kolejność naraz (oryginał Books ląduje za kopią i w ulubionych)
+-- move_page: ulubione i kolejność naraz (Books ląduje za „Z id” i w ulubionych)
 select public.move_page(
-  array[current_setting('test.page_copy')::uuid, current_setting('test.page_a')::uuid],
+  array[current_setting('test.page_z')::uuid, current_setting('test.page_a')::uuid],
   current_setting('test.page_a')::uuid, true);
 select is((select p.favorite from public.pages as p where p.id = current_setting('test.page_a')::uuid), true,
   'move_page ustawia ulubione');
 select is((select array_agg(p.id order by p.position) from public.pages as p
-  where p.id in (current_setting('test.page_a')::uuid, current_setting('test.page_copy')::uuid)),
-  array[current_setting('test.page_copy')::uuid, current_setting('test.page_a')::uuid],
+  where p.id in (current_setting('test.page_a')::uuid, current_setting('test.page_z')::uuid)),
+  array[current_setting('test.page_z')::uuid, current_setting('test.page_a')::uuid],
   'move_page zmienia kolejność');
 
 -- Od teraz jako zalogowany B.
@@ -187,7 +162,7 @@ select is((select count(*) from del), 0::bigint, 'B nie usuwa strony A');
 select public.move_page(array[current_setting('test.page_a')::uuid], current_setting('test.page_a')::uuid, false);
 
 select throws_ok(
-  format('insert into public.page_blocks (page_id, type) values (%L, ''text'')', current_setting('test.page_a')),
+  format('insert into public.page_blocks (page_id, type) values (%L, ''table'')', current_setting('test.page_a')),
   '42501', null, 'B nie dodaje bloku do strony A');
 select throws_ok(
   format('insert into public.page_rows (block_id) values (%L)', current_setting('test.block_a')),
@@ -197,8 +172,8 @@ select throws_ok(
 reset role;
 
 -- Ikona: nowa strona bez podanej ikony ma pustą (domyślna tabela w aplikacji).
-insert into public.pages (id, user_id, title)
-values ('d3000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'bez ikony');
+insert into public.pages (id, user_id, title, template_key)
+values ('d3000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'bez ikony', 'subscriptions');
 select is((select p.icon from public.pages as p where p.id = 'd3000000-0000-0000-0000-00000000000a'), '',
   'domyślna ikona strony to pusty tekst');
 select lives_ok(
@@ -211,10 +186,10 @@ select throws_ok(
 select is((select p.favorite from public.pages as p where p.id = current_setting('test.page_a')::uuid), true,
   'B nie zmienia ulubionych strony A przez move_page');
 
-insert into public.pages (id, user_id, title, deleted_at)
+insert into public.pages (id, user_id, title, template_key, deleted_at)
 values
-  ('d1000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'stara', now() - interval '31 days'),
-  ('d2000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'świeża', now() - interval '29 days');
+  ('d1000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'stara', 'websites', now() - interval '31 days'),
+  ('d2000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'świeża', 'websites', now() - interval '29 days');
 select public.purge_trash();
 select is((select count(*) from public.pages where id in ('d1000000-0000-0000-0000-00000000000a', 'd2000000-0000-0000-0000-00000000000a')),
   1::bigint, 'purge_trash usuwa tylko strony starsze niż 30 dni');
@@ -231,7 +206,7 @@ select lives_ok(
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 -- Strona powstaje w osobnym zapytaniu (jak wyżej), bo snapshot zapytania nie widzi wiersza dodanego przez funkcję w tym samym zapytaniu.
-select set_config('test.page_no_icon', public.create_page('X', null, null, '[]'::jsonb)::text, true);
+select set_config('test.page_no_icon', public.create_page('X', null, 'websites', '[]'::jsonb)::text, true);
 select is((select p.icon from public.pages as p where p.id = current_setting('test.page_no_icon')::uuid), '',
   'create_page bez ikony → pusta');
 reset role;

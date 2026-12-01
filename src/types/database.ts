@@ -444,6 +444,7 @@ export type Database = {
           goal_unit: string | null;
           id: string;
           name: string;
+          pinned: boolean;
           remind_at: string | null;
           show_on_today: boolean;
           user_id: string;
@@ -454,6 +455,7 @@ export type Database = {
           goal_unit?: string | null;
           id?: string;
           name: string;
+          pinned?: boolean;
           remind_at?: string | null;
           show_on_today?: boolean;
           user_id: string;
@@ -464,6 +466,7 @@ export type Database = {
           goal_unit?: string | null;
           id?: string;
           name?: string;
+          pinned?: boolean;
           remind_at?: string | null;
           show_on_today?: boolean;
           user_id?: string;
@@ -673,11 +676,12 @@ export type Database = {
           created_at: string | null;
           deleted_at: string | null;
           favorite: boolean;
+          hidden: boolean;
           icon: string;
           id: string;
           is_system: boolean;
           position: number;
-          template_key: string | null;
+          template_key: string;
           title: string;
           user_id: string;
         };
@@ -685,11 +689,12 @@ export type Database = {
           created_at?: string | null;
           deleted_at?: string | null;
           favorite?: boolean;
+          hidden?: boolean;
           icon?: string;
           id?: string;
           is_system?: boolean;
           position?: number;
-          template_key?: string | null;
+          template_key: string;
           title?: string;
           user_id?: string;
         };
@@ -697,11 +702,12 @@ export type Database = {
           created_at?: string | null;
           deleted_at?: string | null;
           favorite?: boolean;
+          hidden?: boolean;
           icon?: string;
           id?: string;
           is_system?: boolean;
           position?: number;
-          template_key?: string | null;
+          template_key?: string;
           title?: string;
           user_id?: string;
         };
@@ -1280,10 +1286,6 @@ export type Database = {
       dispatch_notifications: {
         Args: Record<PropertyKey, never>;
         Returns: number;
-      };
-      duplicate_page: {
-        Args: { p_page_id: string };
-        Returns: string;
       };
       ensure_subscriptions_page: {
         Args: { p_blocks: Json };

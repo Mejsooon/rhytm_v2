@@ -37,7 +37,7 @@ select set_config('test.f_serwis', (select f.id::text from public.page_fields as
 select set_config('test.f_haslo', (select f.id::text from public.page_fields as f
   where f.block_id = current_setting('test.sys_block')::uuid and f.name = 'Hasło'), true);
 
-select set_config('test.reg', public.create_page('Zwykła', '', null,
+select set_config('test.reg', public.create_page('Zwykła', '', 'projects',
   '[{"type":"table","content":{"name":"","settings":{}},"fields":[{"name":"Nazwa","type":"text","config":{},"is_title":true}],"rows":[]},
     {"type":"table","content":{"name":"","settings":{}},"fields":[{"name":"Nazwa","type":"text","config":{},"is_title":true}],"rows":[]}]'::jsonb)::text, true);
 select set_config('test.reg_block1', (select b.id::text from public.page_blocks as b
