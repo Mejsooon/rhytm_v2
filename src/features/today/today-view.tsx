@@ -41,6 +41,7 @@ import {
   dayBlocksFrom,
   hoursByPeriod,
   rangeSummary,
+  recentFeed,
   todayHabits,
 } from "./model";
 import { QuickAddDialog } from "./quick-add-dialog";
@@ -48,6 +49,9 @@ import { takeQuickRequest, type QuickAction } from "./quick-request";
 import { TodayHabits } from "./today-habits";
 import { useTodayStore } from "./use-today-store";
 import { timezoneOptions } from "@/lib/time/timezones";
+import { RecentCard } from "./recent-card";
+import { SubscriptionsCard } from "./subscriptions-card";
+import type { TodaySubscriptions } from "./subscriptions-summary";
 import { SummaryCard } from "./summary-card";
 
 export function TodayView({
@@ -55,6 +59,7 @@ export function TodayView({
   name,
   avatarUrl = null,
   openOnLoad = null,
+  subscriptions = null,
 }: {
   data: TodayData;
   name: string;
@@ -63,6 +68,8 @@ export function TodayView({
   // ?szybko=… (⌘K, skróty, ekran Szukaj): od razu otwiera okno. „blok” na telefonie to arkusz
   // szybkiego dodawania, na webie okno „Nowy blok”
   openOnLoad?: QuickAction | null;
+  // Karta „Subskrypcje miesięcznie”: dane, „empty” (moduł bez aktywnych) albo null (moduł ukryty / brak)
+  subscriptions?: TodaySubscriptions | "empty" | null;
 }) {
   const router = useRouter();
   // Dane z optymistycznymi zmianami: plan dnia („x/y”) liczy się z tych samych zadań co dymek
@@ -293,6 +300,14 @@ export function TodayView({
   const podsumowanieTyg = rangeSummary({ ...wspolne, range: "week" });
   const podsumowanieMies = rangeSummary({ ...wspolne, range: "month" });
   const godziny = hoursByPeriod({ weekStartDate: data.weekStartDate, today, nowMin: teraz, items: bloki });
+  const ostatnio = recentFeed({
+    today,
+    nowMin: teraz,
+    limit: 5,
+    items: bloki,
+    sportItems: data.sportItems,
+    sleepLogs: data.sleepLogs,
+  });
   const dzisiejsze = blockStats(bloki.filter((b) => b.day === today), today, teraz);
   const planDzis = bloki.filter((b) => b.day === today).length;
   const opisDnia =
@@ -411,8 +426,20 @@ export function TodayView({
             </section>
           )}
 
-          {/* 2. Nawyki na dziś (kafelki z passą) */}
-          {!(noweKonto && data.habits.length === 0) && (
+          {/* 2. Plan dnia (tabela) */}
+          <DayPlan
+            data={data}
+            nowMin={teraz}
+            applyOptimistic={applyOptimistic}
+            onNewBlock={otworzNowyBlok}
+          />
+
+          {/* 3. Ostatnio, Subskrypcje miesięcznie, Nawyki na dziś */}
+          <div
+            className={`grid gap-4 max-[1100px]:grid-cols-1 ${subscriptions === null ? "grid-cols-2" : "grid-cols-3"}`}
+          >
+            <RecentCard items={ostatnio} />
+            {subscriptions !== null && <SubscriptionsCard summary={subscriptions} today={today} />}
             <TodayHabits
               habits={todayHabits({
                 today,
@@ -425,15 +452,7 @@ export function TodayView({
               today={today}
               progress={data.progress}
             />
-          )}
-
-          {/* 3. Plan dnia (lista w godzinach aktywnych) */}
-          <DayPlan
-            data={data}
-            nowMin={teraz}
-            applyOptimistic={applyOptimistic}
-            onNewBlock={otworzNowyBlok}
-          />
+          </div>
         </div>
       </div>
 

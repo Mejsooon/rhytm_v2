@@ -1,13 +1,24 @@
-// „Nawyki na dziś” wg S2Today: siatka kafelków (zawsze 4 kolumny, jak w makiecie). Kafelek to przycisk
-// aria-pressed z nazwą, polem odhaczenia i passą. Bez nawyków na dziś jeden przerywany kafelek
-// „Utwórz nowy nawyk” (S2EmptyToday). Lista przychodzi gotowa z `todayHabits` (model.ts).
-import { Fragment } from "react";
-import { Check, Flame, Plus } from "lucide-react";
+// „Nawyki na dziś” wg NWToday: karta z chipami (aria-pressed), maksymalnie 5 i „Więcej”, podpis
+// „3 z 5 zrobione · Woda 2 l: seria 12 dni”. Bez nawyków na dziś: „Brak nawyków” i „Dodaj nawyk”.
+// Lista przychodzi gotowa z `todayHabits` (model.ts).
+import { Fragment, useState } from "react";
+import Link from "next/link";
+import { Check } from "lucide-react";
 
+import { Button } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { HabitQtyPopover } from "@/features/habits/habit-qty-popover";
+import { cn } from "@/lib/utils";
 
 import type { TodayHabit } from "./model";
+
+const LIMIT = 5;
+
+function seria(h: TodayHabit): string {
+  const n = h.streak.value;
+  const jednostka = h.streak.unit === "days" ? (n === 1 ? "dzień" : "dni") : "tyg.";
+  return `${h.name}: seria ${n} ${jednostka}`;
+}
 
 export function TodayHabits({
   habits,
@@ -22,87 +33,88 @@ export function TodayHabits({
   today?: IsoDate;
   progress?: Array<{ habitId: string; qty: number }>;
 }) {
+  const [wszystkie, setWszystkie] = useState(false);
   const odhaczone = habits.filter((h) => h.done).length;
-
-  // .htile: kolumna, odstęp 8 px, padding 14/16, promień 12 px, ramka rgba(0,0,0,.1), cień xs
-  const kafelek =
-    "flex cursor-pointer flex-col items-start gap-2 rounded-lg border border-black/10 bg-white px-4 py-3.5 text-left text-sm leading-[normal] text-foreground shadow-[0_1px_2px_rgba(0,0,0,.04)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid";
+  const widoczne = wszystkie ? habits : habits.slice(0, LIMIT);
+  // Najdłuższa passa (tygodnie liczą się jako 7 dni)
+  const najlepszy = habits
+    .filter((h) => h.streak.value >= 1)
+    .sort((a, b) => b.streak.value * (b.streak.unit === "weeks" ? 7 : 1) - a.streak.value * (a.streak.unit === "weeks" ? 7 : 1))[0];
 
   return (
-    <section aria-labelledby="nawyki-na-dzis" className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between">
-        {/* .card-t */}
-        <h2
-          id="nawyki-na-dzis"
-          className="m-0 text-base leading-[1.3] font-semibold"
-        >
-          Nawyki na dziś
-        </h2>
-        {/* Licznik „odhaczone / wszystkie” tylko przy nawykach na dziś */}
-        {habits.length > 0 && (
-          <span
-            data-testid="licznik-nawykow"
-            className="text-xs text-muted-foreground tabular-nums"
-          >
-            {`${odhaczone} / ${habits.length}`}
-          </span>
-        )}
+    <section aria-labelledby="nawyki-na-dzis" className="min-w-0 rounded-lg border border-border bg-white">
+      <div className="flex items-center justify-between gap-3 px-5 pt-4">
+        <h2 id="nawyki-na-dzis" className="m-0 text-[15px] font-semibold">Nawyki na dziś</h2>
+        <Link href="/nawyki" className="text-sm text-[#52525b] no-underline hover:text-foreground hover:underline">
+          Wszystkie
+        </Link>
       </div>
-      <div className="grid grid-cols-4 gap-3">
-        {habits.length === 0 ? (
-          // Przerywana ramka, bez cienia, treść w rzędzie na środku, min. 74 px, szary tekst
-          <button
-            type="button"
-            onClick={onCreate}
-            className={`${kafelek} min-h-[74px] flex-row items-center justify-center border-dashed text-muted-foreground shadow-none hover:bg-[#fafafa]`}
-          >
-            <Plus size={16} aria-hidden="true" />
-            Utwórz nowy nawyk
-          </button>
-        ) : (
-          habits.map((h) => {
-            const przycisk = (
-            <button
-              type="button"
-              aria-pressed={h.done}
-              onClick={h.goal ? undefined : () => onToggle(h.id)}
-              // Odhaczony: ramka rgba(0,0,0,.24), tło rgba(0,0,0,.02)
-              className={`${kafelek} ${h.done ? "border-black/[.24] bg-black/[.02]" : "hover:bg-[#fafafa]"}`}
-            >
-              <span className="flex w-full items-center justify-between gap-2">
-                <span className="min-w-0 truncate font-medium">{h.name}</span>
-                {/* .hcbx: 18 px, promień 6 px, ramka 1,5 px rgba(0,0,0,.3); odhaczone #18181b */}
-                <span
-                  aria-hidden="true"
-                  className={`box-border grid size-[18px] shrink-0 place-items-center rounded-sm border-[1.5px] ${h.done ? "border-foreground bg-foreground text-[#fafafa]" : "border-field-border"}`}
+      {habits.length === 0 ? (
+        <div className="flex flex-col items-start gap-2.5 px-5 pt-4 pb-5">
+          <div>
+            <b className="font-medium">Brak nawyków</b>
+            <p className="m-0 mt-1 text-muted-foreground">Codziennie albo w wybrane dni tygodnia.</p>
+          </div>
+          <Button variant="secondary" onClick={onCreate}>Dodaj nawyk</Button>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2 px-5 pt-4 pb-2">
+            {widoczne.map((h) => {
+              const chip = (
+                <button
+                  type="button"
+                  aria-pressed={h.done}
+                  onClick={h.goal ? undefined : () => onToggle(h.id)}
+                  className={cn(
+                    "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
+                    h.done
+                      ? "border-brand-border bg-brand-soft text-brand-foreground"
+                      : "border-black/10 bg-white text-foreground hover:bg-subtle",
+                  )}
                 >
-                  {h.done && <Check size={14} strokeWidth={2.5} />}
-                </span>
-              </span>
-              {/* .hint: passa; od 3 płomień i tekst #c2410c */}
-              <span
-                className={`inline-flex items-center gap-1 text-xs ${h.hot ? "text-[#c2410c]" : "text-muted-foreground"}`}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "grid size-4 place-items-center rounded-[5px]",
+                      h.done ? "bg-brand text-white" : "border-[1.5px] border-field-border text-transparent",
+                    )}
+                  >
+                    <Check size={10} strokeWidth={3.5} />
+                  </span>
+                  {h.name}
+                </button>
+              );
+              return h.goal && today ? (
+                <HabitQtyPopover
+                  key={h.id}
+                  habit={{ id: h.id, name: h.name, goalQty: h.goal.qty, goalUnit: h.goal.unit }}
+                  date={today}
+                  qty={progress.find((p) => p.habitId === h.id)?.qty ?? 0}
+                  done={h.done}
+                  trigger={chip}
+                />
+              ) : (
+                <Fragment key={h.id}>{chip}</Fragment>
+              );
+            })}
+            {habits.length > LIMIT && (
+              <button
+                type="button"
+                aria-expanded={wszystkie}
+                onClick={() => setWszystkie((w) => !w)}
+                className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-transparent bg-transparent px-2.5 text-[13px] font-medium text-[#52525b] outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
               >
-                {h.streak.value >= 1 && <Flame size={14} aria-hidden="true" />}
-                {h.streakLabel}
-              </span>
-            </button>
-            );
-            return h.goal && today ? (
-              <HabitQtyPopover
-                key={h.id}
-                habit={{ id: h.id, name: h.name, goalQty: h.goal.qty, goalUnit: h.goal.unit }}
-                date={today}
-                qty={progress.find((p) => p.habitId === h.id)?.qty ?? 0}
-                done={h.done}
-                trigger={przycisk}
-              />
-            ) : (
-              <Fragment key={h.id}>{przycisk}</Fragment>
-            );
-          })
-        )}
-      </div>
+                {wszystkie ? "Mniej" : `Więcej (${habits.length - LIMIT})`}
+              </button>
+            )}
+          </div>
+          <p data-testid="licznik-nawykow" className="m-0 px-5 pt-1 pb-[18px] text-xs text-muted-foreground tabular-nums">
+            {`${odhaczone} z ${habits.length} zrobione`}
+            {najlepszy ? ` · ${seria(najlepszy)}` : ""}
+          </p>
+        </>
+      )}
     </section>
   );
 }

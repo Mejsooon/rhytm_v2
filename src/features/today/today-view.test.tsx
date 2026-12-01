@@ -200,10 +200,10 @@ describe("TodayView", () => {
     expect(web.getByText("Wtorek, 17 listopada · 0 bloków w planie")).toBeInTheDocument();
     expect(web.getByRole("heading", { name: "Ten tydzień" })).toBeInTheDocument();
     expect(web.getByRole("img", { name: /bloków wykonanych|Brak bloków do podsumowania/ })).toBeInTheDocument();
-    // Kolejność sekcji: podsumowanie, nawyki na dziś, plan dnia
+    // Kolejność sekcji: podsumowanie, plan dnia, karty Ostatnio / Nawyki na dziś (Subskrypcje bez danych nie ma)
     expect(
       web.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
-    ).toEqual(["Ten tydzień", "Nawyki na dziś", "Plan dnia0"]);
+    ).toEqual(["Ten tydzień", "Plan dnia0", "Ostatnio", "Nawyki na dziś"]);
     // Kafelki: Treningi, Bieg (domyślnie śledzone), Nawyki, Sen
     expect(web.getAllByTestId("kafelek").map((k) => k.textContent?.slice(0, 7))).toEqual([
       "Trening",
@@ -214,7 +214,7 @@ describe("TodayView", () => {
     expect(screen.queryByText(/Witaj w rhytm/)).not.toBeInTheDocument();
   });
 
-  it("nowe konto: powitanie, „Pierwsze kroki”, puste karty, bez nawyków i menu", () => {
+  it("nowe konto: powitanie, „Pierwsze kroki”, puste karty (Brak nawyków, Nic się jeszcze nie wydarzyło) i bez menu", () => {
     const d = dane();
     d.tasks = [];
     d.hasStats = false;
@@ -231,7 +231,8 @@ describe("TodayView", () => {
     expect(web.getByRole("link", { name: "Wybierz moduł" })).toHaveAttribute("href", "/wiecej/moduly");
     expect(web.getByText("Tu pojawią się Twoje statystyki")).toBeInTheDocument();
     expect(web.getByText("Brak bloków na dziś")).toBeInTheDocument();
-    expect(web.queryByRole("heading", { name: "Nawyki na dziś" })).not.toBeInTheDocument();
+    expect(web.getByText("Brak nawyków")).toBeInTheDocument();
+    expect(web.getByText("Nic się jeszcze nie wydarzyło")).toBeInTheDocument();
     expect(web.queryByRole("button", { name: "Więcej sposobów dodawania" })).not.toBeInTheDocument();
     expect(web.queryByText("tydz. 47")).not.toBeInTheDocument();
   });
@@ -248,30 +249,29 @@ describe("TodayView", () => {
     expect(screen.getByRole("dialog", { name: "Szybkie dodawanie" })).toBeInTheDocument();
   });
 
-  it("nawyk na dziś: klik odhacza od razu (kafelek, licznik, pasek „Nawyki”), błąd nie występuje", async () => {
+  it("nawyk na dziś: klik odhacza od razu (chip, licznik, pasek „Nawyki”), błąd nie występuje", async () => {
     setHabitCheck.mockResolvedValue({ ok: true });
     const d = dane();
     d.habits = [nawyk("h1", "Czytanie"), nawyk("h2", "Woda 2 l")];
     render(<TodayView data={d} name="Mejson" />);
     const web = within(screen.getByTestId("web-dzis"));
-    expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("0 / 2");
+    expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("0 z 2 zrobione");
     const czytanie = web.getByRole("button", { name: /Czytanie/ });
     expect(czytanie).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(czytanie);
     expect(setHabitCheck).toHaveBeenCalledWith("h1", "2026-11-17", true);
     expect(czytanie).toHaveAttribute("aria-pressed", "true");
-    expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("1 / 2");
-    expect(czytanie).toHaveTextContent("1 dzień z rzędu");
+    expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("1 z 2 zrobione · Czytanie: seria 1 dzień");
   });
 
-  it("nawyki są, ale żaden nie przypada na dziś: kafelek „Utwórz nowy nawyk” otwiera okno, zamknięcie odświeża", async () => {
+  it("nawyki są, ale żaden nie przypada na dziś: „Dodaj nawyk” otwiera okno, zamknięcie odświeża", async () => {
     const d = dane();
     d.habits = [{ ...nawyk("h1", "Ukryty"), showOnToday: false }];
     render(<TodayView data={d} name="Mejson" />);
     const web = within(screen.getByTestId("web-dzis"));
     expect(web.queryByTestId("licznik-nawykow")).not.toBeInTheDocument();
     await userEvent.click(
-      web.getByRole("button", { name: "Utwórz nowy nawyk" }),
+      web.getByRole("button", { name: "Dodaj nawyk" }),
     );
     const okno = await screen.findByRole("dialog", { name: "Nowy nawyk" });
     await userEvent.click(within(okno).getByRole("button", { name: "Anuluj" }));
