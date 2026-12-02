@@ -318,3 +318,4 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Kolumny `profiles.calendar_from_hour` i `calendar_to_hour` są nieużywane od usunięcia ustawienia „Godziny siatki” (2026-12-02); do usunięcia osobną migracją.
 - Limit 5 nawyków na Dziś pilnuje tylko okno w widoku Nawyki; serwer, okna z Dziś i szczegółów nie (etap 4).
 - Kafelek „Najdłuższa seria” porównuje surowe dni i tygodnie; role=status w heatmapie i karcie snu ogłasza każde najechanie; nazwa przycisku ilościowego bez „dziś nie w planie”; „0 z 0” w opisie wykresu tygodniowego (etap 4).
+- Etap 5 (Sport, web): wariant „Twój sport: X” (potrzebuje śledzonych sportów w profilu); przycisk „Pusty trening” i etykieta „Zacznij” na liście szablonów; akcje zbiorcze zaznaczenia w tabeli; „Cofnij” po „Pomiń”.

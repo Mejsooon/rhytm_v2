@@ -101,9 +101,9 @@ describe("MSport — przegląd", () => {
   it("nowe konto: pusty stan z trzema przyciskami", async () => {
     pokaz([], daneSportu({ items: [], recent: [], templates: [], setsHistory: [] }));
     expect(screen.getByText("Zacznij od pierwszego treningu")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Rozpocznij trening siłowy" }));
+    await userEvent.click(screen.getByRole("button", { name: "Rozpocznij trening na siłowni" }));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
-    await userEvent.click(screen.getByRole("button", { name: "Inna aktywność" }));
+    await userEvent.click(screen.getByRole("button", { name: "Inny sport" }));
     expect(fn.onStartEmpty).toHaveBeenCalled();
     expect(fn.onNewRun).toHaveBeenCalled();
     expect(fn.onNewActivity).toHaveBeenCalled();

@@ -38,7 +38,7 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 - Makiety `NW*`/`MN*` pobrane; projekt `specs/2026-11-30-northwind-design.md`. Spec zaakceptowany; plan etapu 0: `plans/2026-11-30-northwind-etap-0-fundament.md`.
 - Zastępuje listę „Następne (od 2026-11-29)” niżej.
 
-- **Etap 5 (Sport), część 1 (web i migracja)** zaplanowany: gałąź `feat/northwind-sport`, plan `plans/2026-12-02-northwind-etap-5-sport-web.md` (9 zadań, migracja do uruchomienia przez Mejsona); część 2 (telefon) osobnym PR.
+- **Etap 5 (Sport), część 1 (web i migracja)** zbudowany na gałęzi `feat/northwind-sport` (plan `plans/2026-12-02-northwind-etap-5-sport-web.md`, 9 zadań); migrację `20261213100000_sport_northwind.sql` uruchamia Mejson (`pnpm exec supabase db push --remote`) przed scaleniem; po przeglądzie gałęzi i zielonym CI czeka na „scal do main”. Część 2 (telefon) osobnym PR.
 - **Etap 4 (Nawyki i sen)** scalony 2.12 (PR 37, `d49ff95`), poprawka kolorów karty Sen i heatmapy: PR 38 (`de44255`); bez migracji; czeka na sprawdzenie. Telefon zawężony do jednego ekranu (reszta MNHabit* do osobnego pakietu). Dalej: etap 5 (Sport), gałąź `feat/northwind-sport`.
 - **Etap 3 (Kalendarz)** scalony 2.12 (PR 34, `a22e322`), poprawki: PR 35 (cała doba, bez ustawienia „Godziny siatki”, `8864668`), PR 36 (bez ramki „Brak bloków w tym dniu”, `76a3973`); bez migracji; czeka na sprawdzenie.
 - **Etap 2 (Dziś)** scalony 1.12 (PR 33, `07990c2`), migracja `20261212100000_twoj_sport.sql` wykonana na produkcji; czeka na sprawdzenie.
