@@ -46,6 +46,8 @@ export function HabitsArchive({ data }: { data: HabitsPageData }) {
         <span className="w-11" />
       </header>
       <header className="flex min-h-14 items-center gap-1.5 border-b border-border px-6 text-sm text-muted-foreground max-[799px]:hidden">
+        <span>rhytm</span>
+        <span>/</span>
         <Link href="/nawyki" className="text-muted-foreground no-underline hover:text-foreground">
           Nawyki i sen
         </Link>

@@ -350,14 +350,14 @@ function HabitsEmpty({
   onNewSleep: () => void;
 }) {
   return (
-    <div className="mx-auto flex max-w-[640px] flex-col items-center gap-4 px-6 py-16 text-center">
+    <div className="flex max-w-[640px] flex-col items-start gap-4 px-6 py-16 text-left">
       <h2 className="m-0 text-xl font-semibold">Dodaj pierwszy nawyk albo wpis snu</h2>
       <p className="m-0 text-muted-foreground">
         Nawyki odhaczasz na ekranie Dziś. Sen zapisujesz rano — wystarczą godziny zaśnięcia i wstania.
       </p>
       <div className="flex gap-2">
         <Button variant="primary" onClick={onNewHabit}>
-          Nowy nawyk
+          Dodaj nawyk
         </Button>
         <Button onClick={onNewSleep}>Zapisz sen</Button>
       </div>

@@ -41,7 +41,7 @@ test.describe("nawyki i sen (web)", () => {
     const web = page.getByTestId("web-nawyki");
 
     // Na nowym koncie przycisk jest w nagłówku i w pustym stanie
-    await web.getByRole("button", { name: "Nowy nawyk", exact: true }).first().click();
+    await web.getByRole("button", { name: "Dodaj nawyk", exact: true }).first().click();
     const okno = page.getByRole("dialog", { name: "Nowy nawyk" });
     await okno.getByLabel("Nazwa").fill("Woda 2 l");
     // Domyślny harmonogram to „Codziennie”
@@ -193,10 +193,10 @@ test.describe("nawyki: archiwum i ilość (web)", () => {
 
     await web.getByRole("button", { name: "Więcej: Medytacja" }).click();
     await page.getByRole("button", { name: "Archiwizuj" }).click();
-    await expect(web.getByRole("link", { name: "Archiwum (1)" })).toBeVisible();
+    await expect(web.getByRole("link", { name: /^Archiwums*1$/ })).toBeVisible();
     await expect(web.getByRole("link", { name: "Medytacja" })).toHaveCount(0);
 
-    await web.getByRole("link", { name: "Archiwum (1)" }).click();
+    await web.getByRole("link", { name: /^Archiwums*1$/ }).click();
     await expect(page).toHaveURL(/\/nawyki\/archiwum$/);
     await page.getByRole("button", { name: "Przywróć" }).filter({ visible: true }).click();
     await expect(page.getByText("Archiwum jest puste.")).toBeVisible();
@@ -210,7 +210,7 @@ test.describe("nawyki: archiwum i ilość (web)", () => {
     await zalozKontoNawykow(page, info.project.name);
     await page.goto("/nawyki");
     const web = page.getByTestId("web-nawyki");
-    await web.getByRole("button", { name: "Nowy nawyk", exact: true }).first().click();
+    await web.getByRole("button", { name: "Dodaj nawyk", exact: true }).first().click();
     const okno = page.getByRole("dialog", { name: "Nowy nawyk" });
     await okno.getByLabel("Nazwa").fill("Woda");
     await okno.getByRole("radio", { name: "Ilość" }).click();

@@ -15,6 +15,7 @@ import {
 import {
   Button,
   Card,
+  Segment,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -34,6 +35,10 @@ import type { HabitDetailData } from "./load-habits";
 import { MHabitDetail } from "./mobile/m-habit-detail";
 import {
   archivedSince,
+  habitColor,
+  habitInitials,
+  isPlanned,
+  weeklyRates,
   currentStreak,
   longestStreak,
   scheduleOn,
@@ -42,7 +47,7 @@ import {
   type Checks,
 } from "./model";
 import { cn } from "@/lib/utils";
-import { setHabitArchived } from "./actions";
+import { setHabitArchived, setHabitPinned } from "./actions";
 import { describeSchedule, streakLabel } from "./text";
 import { showLimit } from "@/features/plan/limits";
 
@@ -57,6 +62,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
   const [edycja, setEdycja] = useState(false);
   const [usuwanie, setUsuwanie] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [zakres, setZakres] = useState<"30" | "all">("30");
   const zArchiwum = archivedSince(habit, data.today) !== null;
 
   async function archiwizuj(czy: boolean) {
@@ -69,6 +75,13 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
     toast.success(czy ? "Nawyk zarchiwizowany. Historia zostaje." : "Nawyk przywrócony.", {
       action: { label: "Cofnij", onClick: () => void setHabitArchived(habit.id, !czy).then(showLimit) },
     });
+  }
+
+  async function przypnij(czy: boolean) {
+    const wynik = await setHabitPinned(habit.id, czy).catch(() => null);
+    if (!wynik?.ok) {
+      if (!showLimit(wynik)) toast.error(wynik?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
+    }
   }
 
   const dniOdhaczone = new Set(
@@ -109,8 +122,31 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
       wartosc: skutecznosc === null ? "—" : `${skutecznosc}%`,
       jednostka: "",
     },
-    { etykieta: "Łącznie", wartosc: String(lacznie), jednostka: "razy" },
+    zakres === "30"
+      ? {
+          etykieta: "W tym miesiącu",
+          wartosc: String([...dniOdhaczone].filter((d) => d.slice(0, 7) === data.today.slice(0, 7)).length),
+          jednostka: "razy",
+        }
+      : { etykieta: "Łącznie", wartosc: String(lacznie), jednostka: "razy" },
   ];
+
+  const kolor = habitColor(habit.name);
+  const tygodnie = weeklyRates(habit, checks, data.today, data.weekStart, 8);
+
+  // Następny dzień z harmonogramu: dziś, jeśli jest w planie i niezrobiony, inaczej najbliższy w ciągu 14 dni
+  let nastepny: string | null = null;
+  let dzisWPlanie = false;
+  for (let i = 0; i <= 14; i++) {
+    const d = addDays(data.today, i);
+    if (!isPlanned(habit, d)) continue;
+    if (i === 0) {
+      dzisWPlanie = true;
+      if (dniOdhaczone.has(d)) continue;
+    }
+    nastepny = d;
+    break;
+  }
 
   // Historia: od najnowszej; zakres kończy się dzień przed początkiem następnej wersji
   const historia = [...habit.schedules]
@@ -142,6 +178,8 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
         {/* .topbar z coss.css: okruszki .crumb (rodzic jako link, nazwa skracana wielokropkiem) i akcje */}
         <header className="box-content flex min-h-9 flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-2.5">
           <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+            <span>rhytm</span>
+            <span>/</span>{" "}
             <Link
               href="/nawyki"
               className="flex-none rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus"
@@ -176,6 +214,16 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
                 className={MENU_ITEM}
                 onClick={() => {
                   setMenu(false);
+                  void przypnij(!habit.showOnToday);
+                }}
+              >
+                {habit.showOnToday ? "Odepnij" : "Przypnij"}
+              </button>
+              <button
+                type="button"
+                className={MENU_ITEM}
+                onClick={() => {
+                  setMenu(false);
                   void archiwizuj(!zArchiwum);
                 }}
               >
@@ -196,7 +244,15 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
         </header>
 
         <div className="box-border flex w-full max-w-[1100px] flex-col gap-6 px-6 py-7">
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <span
+              aria-hidden="true"
+              className="flex size-11 flex-none items-center justify-center rounded-xl text-sm font-semibold"
+              style={{ background: kolor.bg, color: kolor.fg }}
+            >
+              {habitInitials(habit.name)}
+            </span>
+            <div className="min-w-0">
             <h1 className="m-0 truncate text-2xl font-semibold tracking-[-0.02em]">
               {habit.name}
             </h1>
@@ -222,8 +278,24 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
                   {`od ${formatDatePl(pierwszaData)}`}
                 </StatusBadge>
               )}
+              {habit.showOnToday && (
+                <StatusBadge tone="outline" size="lg">
+                  w pasku bocznym
+                </StatusBadge>
+              )}
+            </div>
             </div>
           </div>
+
+          <Segment
+            ariaLabel="Zakres statystyk"
+            value={zakres}
+            onChange={setZakres}
+            options={[
+              { value: "30", label: "30 dni" },
+              { value: "all", label: "Od początku" },
+            ]}
+          />
 
           {/* Kafelki statystyk: osobne karty .card, etykieta .lbl, wartość 26 px / 600 */}
           <div className="grid grid-cols-4 gap-3">
@@ -258,6 +330,40 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
               <HabitNotes habitId={habit.id} notes={data.notes} />
             </div>
 
+            <div className="flex min-w-0 flex-col gap-6">
+            <Card className="px-6 py-5">
+              <h2 className="m-0 text-base font-semibold">Skuteczność tygodniowa</h2>
+              <div
+                role="img"
+                aria-label={`Skuteczność tygodniowa, 8 tygodni: ${tygodnie.map((t) => `${t.done} z ${t.target}`).join(", ")}`}
+                className="mt-4 flex h-24 items-end gap-2"
+              >
+                {tygodnie.map((t, i) => (
+                  <span
+                    key={t.from}
+                    className="flex-1 rounded-t-[4px]"
+                    style={{
+                      height: `${t.target > 0 ? Math.max(6, Math.round((Math.min(t.done, t.target) / t.target) * 100)) : 6}%`,
+                      background: i === tygodnie.length - 1 ? "#facc15" : "var(--success)",
+                    }}
+                  />
+                ))}
+              </div>
+              <p className="m-0 mt-2 text-xs text-muted-foreground">Ostatnie 8 tygodni · bieżący na żółto</p>
+            </Card>
+
+            <Card className="px-6 py-5">
+              <h2 className="m-0 text-base font-semibold">Następny raz</h2>
+              <p className="m-0 mt-2 text-[15px] font-medium">
+                {nastepny ? formatDatePl(nastepny) : "Brak w planie"}
+              </p>
+              {!dzisWPlanie && (
+                <p className="m-0 mt-1 text-xs text-muted-foreground">
+                  Dziś nie ma go w planie — seria się nie psuje.
+                </p>
+              )}
+            </Card>
+
             {/* .card z nagłówkiem .card-h, wierszami i stopką .foot z ikoną informacji */}
             <section className="relative flex min-w-0 flex-col rounded-xl border border-border bg-white bg-clip-padding shadow-card">
               <CardHeader className="pb-3.5">
@@ -276,9 +382,9 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
                       <div className="mt-0.5 font-medium">{w.opis}</div>
                     </div>
                     {/* .bdg.ok przy wersji obowiązującej dziś */}
-                    {w.aktualna && (
-                      <StatusBadge tone="green">Aktualny</StatusBadge>
-                    )}
+                    <StatusBadge tone={w.aktualna ? "green" : "gray"}>
+                      {w.aktualna ? "Aktualny" : "Poprzedni"}
+                    </StatusBadge>
                   </div>
                 ))}
               </div>
@@ -292,6 +398,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
                 </span>
               </CardFooter>
             </section>
+            </div>
           </div>
         </div>
 
