@@ -214,10 +214,10 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
                 className={MENU_ITEM}
                 onClick={() => {
                   setMenu(false);
-                  void przypnij(!habit.showOnToday);
+                  void przypnij(!habit.pinned);
                 }}
               >
-                {habit.showOnToday ? "Odepnij" : "Przypnij"}
+                {habit.pinned ? "Odepnij" : "Przypnij"}
               </button>
               <button
                 type="button"
@@ -278,7 +278,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
                   {`od ${formatDatePl(pierwszaData)}`}
                 </StatusBadge>
               )}
-              {habit.showOnToday && (
+              {habit.pinned && (
                 <StatusBadge tone="outline" size="lg">
                   w pasku bocznym
                 </StatusBadge>

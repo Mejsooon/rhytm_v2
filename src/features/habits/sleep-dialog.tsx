@@ -269,7 +269,7 @@ function SleepForm({
               key={i}
               className="flex-1 rounded-t-[3px]"
               style={{
-                height: `${Math.max(4, Math.round(((m ?? 0) / 600) * 100))}%`,
+                height: `${Math.min(100, Math.max(4, Math.round(((m ?? 0) / 600) * 100)))}%`,
                 background: i === 6 ? "#facc15" : m !== null && m >= goalMin ? "#6b9a78" : "#a7c4ae",
               }}
             />

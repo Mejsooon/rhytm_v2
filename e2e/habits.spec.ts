@@ -57,14 +57,14 @@ test.describe("nawyki i sen (web)", () => {
     await expect(
       web.getByRole("button", { name: "Cofnij odhaczenie: Woda 2 l" }),
     ).toBeVisible();
-    await expect(web.getByText("1/1 dziś", { exact: true })).toBeVisible();
+    await expect(web.getByText(/1 z 1 dziś/)).toBeVisible();
     await zapis;
 
     await page.reload();
     await expect(
       web.getByRole("button", { name: "Cofnij odhaczenie: Woda 2 l" }),
     ).toBeVisible();
-    await expect(web.getByText("1/1 dziś", { exact: true })).toBeVisible();
+    await expect(web.getByText(/1 z 1 dziś/)).toBeVisible();
   });
 
   test("zmiana na „Wybrane dni” dodaje drugą pozycję w historii harmonogramu", async ({
@@ -132,7 +132,7 @@ test.describe("nawyki i sen (web)", () => {
     await expect(okno.getByText("7:30", { exact: true })).toBeVisible();
     await okno.getByRole("button", { name: "Zapisz sen", exact: true }).click();
     await expect(okno).toBeHidden();
-    await expect(kartaSnu.locator("b").getByText("7:30", { exact: true })).toBeVisible();
+    await expect(kartaSnu.getByText("Ostatnia noc").locator("xpath=..").getByText("7:30", { exact: true })).toBeVisible();
 
     // Drugi wpis na dziś: okno startuje z zapisanymi godzinami i zapisuje zmianę w tym samym wpisie
     await web.getByRole("button", { name: "+ Wpis snu" }).click();
@@ -144,7 +144,7 @@ test.describe("nawyki i sen (web)", () => {
     await drugie.getByRole("button", { name: "Zapisz sen", exact: true }).click();
     // Błąd zapisu zostawiłby okno otwarte z komunikatem, więc zamknięcie oznacza brak błędu
     await expect(drugie).toBeHidden();
-    await expect(kartaSnu.locator("b").getByText("8:00", { exact: true })).toBeVisible();
+    await expect(kartaSnu.getByText("Ostatnia noc").locator("xpath=..").getByText("8:00", { exact: true })).toBeVisible();
 
     // Nadal jeden wpis (jeden na dzień), z nową godziną
     const wpisy = await wpisySnu(userId);
@@ -206,7 +206,7 @@ test.describe("nawyki: archiwum i ilość (web)", () => {
     await page.goto("/nawyki");
     const web = page.getByTestId("web-nawyki");
 
-    await web.getByRole("button", { name: "Więcej: Medytacja" }).click();
+    await web.getByRole("button", { name: "Akcje nawyku Medytacja" }).click();
     await page.getByRole("button", { name: "Archiwizuj" }).click();
     await expect(web.getByRole("link", { name: /^Archiwum\s*1$/ })).toBeVisible();
     await expect(web.getByRole("link", { name: "Medytacja" })).toHaveCount(0);
@@ -238,12 +238,12 @@ test.describe("nawyki: archiwum i ilość (web)", () => {
     const dymek = page.getByRole("dialog", { name: "Ilość: Woda" });
     await dymek.getByLabel("Zrobiona ilość").fill("1");
     await dymek.getByRole("button", { name: "Zapisz" }).click();
-    await expect(web.getByText("0/1 dziś")).toBeVisible();
+    await expect(web.getByText(/0 z 1 dziś/)).toBeVisible();
 
     await web.getByRole("button", { name: "Woda: 1 z 2 l" }).click();
     await dymek.getByRole("button", { name: "Cały cel" }).click();
     await expect(web.getByRole("button", { name: "Woda: 2 z 2 l" })).toBeVisible();
-    await expect(web.getByText("1/1 dziś")).toBeVisible();
+    await expect(web.getByText(/1 z 1 dziś/)).toBeVisible();
   });
 });
 

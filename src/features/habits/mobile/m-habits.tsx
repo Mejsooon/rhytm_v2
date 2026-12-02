@@ -443,8 +443,7 @@ export function MHabits({
           </>
         )}
 
-        {(
-          <div ref={kartaSnu} className="flex scroll-mt-4 flex-col gap-4">
+        <div ref={kartaSnu} className="flex scroll-mt-4 flex-col gap-4">
             <div className="grid grid-cols-2 gap-3">
               <Card>
                 {ostatnia ? (
@@ -594,7 +593,6 @@ export function MHabits({
               Dodaj wpis snu
             </Button>
           </div>
-        )}
       </div>
     </div>
   );

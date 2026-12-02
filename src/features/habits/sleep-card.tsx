@@ -135,7 +135,7 @@ export function SleepCard({
   // Linia statusu pod wykresem (jak w makiecie); dymek zostaje dla fokusu klawiatury
   const status =
     wybrany && wybrany.minutes !== null && wpisy.get(wybrany.date)
-      ? `Noc na ${krotko(wybrany.date)}: ${wpisy.get(wybrany.date)!.sleptAt} → ${wpisy.get(wybrany.date)!.wokeAt} · ${formatDuration(wybrany.minutes)} · ${goalMin - wybrany.minutes > 0 ? `${goalMin - wybrany.minutes} min do celu` : "cel osiągnięty"}`
+      ? `Noc na ${krotko(wybrany.date)}: ${formatClockTime(Number(wpisy.get(wybrany.date)!.sleptAt.slice(0, 2)), Number(wpisy.get(wybrany.date)!.sleptAt.slice(3, 5)), clock)} → ${formatClockTime(Number(wpisy.get(wybrany.date)!.wokeAt.slice(0, 2)), Number(wpisy.get(wybrany.date)!.wokeAt.slice(3, 5)), clock)} · ${formatDuration(wybrany.minutes)} · ${goalMin - wybrany.minutes > 0 ? `${goalMin - wybrany.minutes} min do celu` : "cel osiągnięty"}`
       : "Najedź na słupek, żeby zobaczyć noc.";
 
   return (
@@ -222,7 +222,7 @@ export function SleepCard({
               <ChartTooltip anchor={najechany.el}>
                 <div className="font-semibold tabular-nums">{dymekData}</div>
                 <div className="mt-0.5 text-muted-foreground tabular-nums">
-                  {`${wpisy.get(wybrany.date)!.sleptAt} → ${wpisy.get(wybrany.date)!.wokeAt} · ${formatDuration(wybrany.minutes)} h`}
+                  {`${formatClockTime(Number(wpisy.get(wybrany.date)!.sleptAt.slice(0, 2)), Number(wpisy.get(wybrany.date)!.sleptAt.slice(3, 5)), clock)} → ${formatClockTime(Number(wpisy.get(wybrany.date)!.wokeAt.slice(0, 2)), Number(wpisy.get(wybrany.date)!.wokeAt.slice(3, 5)), clock)} · ${formatDuration(wybrany.minutes)} h`}
                 </div>
               </ChartTooltip>
             )}

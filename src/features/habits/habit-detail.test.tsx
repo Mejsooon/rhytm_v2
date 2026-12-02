@@ -97,7 +97,6 @@ describe("HabitDetail", () => {
       "pn, śr, pt, nd",
       "przypomnienie 20:30",
       "od 01.10.2026",
-      "w pasku bocznym",
     ]);
   });
 
@@ -411,5 +410,14 @@ describe("HabitDetail (Northwind)", () => {
     render(<HabitDetail data={dane()} />);
     expect(screen.getByText("rhytm")).toBeInTheDocument();
     expect(screen.getByText("Poprzedni")).toBeInTheDocument();
+  });
+
+  it("przypięcie: plakietka i menu czytają pole „pinned”, nie „showOnToday”", async () => {
+    const d = dane();
+    d.habits[0].pinned = true;
+    render(<HabitDetail data={d} />);
+    expect(within(screen.getByTestId("web-podtytul")).getByText("w pasku bocznym")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Więcej akcji" }));
+    expect(screen.getByRole("button", { name: "Odepnij" })).toBeInTheDocument();
   });
 });

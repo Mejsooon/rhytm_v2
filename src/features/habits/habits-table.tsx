@@ -22,7 +22,7 @@ import {
   type Habit,
   type WeekDayState,
 } from "./model";
-import { describeSchedule } from "./text";
+import { describeSchedule, streakLabel } from "./text";
 
 const KWADRAT: Record<WeekDayState, string> = {
   done: "bg-[#3f7350]",
@@ -164,7 +164,7 @@ export function HabitsTable({
                 </td>
                 <td className="px-3 py-2.5 text-right tabular-nums">
                   <b className="font-semibold">{seria.value}</b>{" "}
-                  <span className="text-xs text-muted-foreground">{seria.unit === "weeks" ? "tyg." : "dni"}</span>
+                  <span className="text-xs text-muted-foreground">{streakLabel(seria).split(" ").slice(1).join(" ")}</span>
                 </td>
                 <td className="px-3 py-2.5">
                   <span className="inline-flex items-center gap-2.5">

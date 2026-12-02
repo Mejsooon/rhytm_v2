@@ -507,6 +507,8 @@ function dniZCelem(habits: Habit[], checks: Checks, od: IsoDate, doo: IsoDate, t
   for (let d = od; d <= doo && d <= today; d = addDays(d, 1)) {
     const c = dayStats(habits, checks, d, today);
     if (c.percent === null) continue;
+    // Dzisiejszy, jeszcze trwający dzień liczy się dopiero z kompletem
+    if (d === today && c.percent !== 100) continue;
     plan++;
     if (c.percent === 100) cel++;
   }
