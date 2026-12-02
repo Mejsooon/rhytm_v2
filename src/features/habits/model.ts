@@ -41,7 +41,7 @@ type WeekStart = "mon" | "sun";
 type Streak = { value: number; unit: "days" | "weeks" };
 
 // Pierwszy dzień tygodnia, w którym leży `date`
-function startOfWeek(date: IsoDate, weekStart: WeekStart): IsoDate {
+export function startOfWeek(date: IsoDate, weekStart: WeekStart): IsoDate {
   const dzien = weekdayOf(date); // 1 = pn … 7 = nd
   const cofnij = weekStart === "mon" ? dzien - 1 : dzien % 7;
   return addDays(date, -cofnij);
@@ -406,4 +406,190 @@ export function heatmapWeeks(
 // Liczba wszystkich odhaczeń nawyku
 export function totalChecks(habitId: string, checks: Checks): number {
   return checks.get(habitId)?.size ?? 0;
+}
+
+// ── Northwind: kolory, ostatnie 7 dni, skuteczność tygodniowa, kafelki ──
+
+// Pary kolorów ikon nawyków (paleta z NWHabitDialog): tło, litery, kropka
+export const HABIT_COLORS = [
+  { bg: "#f1f6f2", fg: "#2f5239", dot: "#6b9a78" },
+  { bg: "#eff6ff", fg: "#1d4ed8", dot: "#3b82f6" },
+  { bg: "#fef3c7", fg: "#713f12", dot: "#eab308" },
+  { bg: "#ecfdf3", fg: "#15803d", dot: "#22c55e" },
+  { bg: "#fef6e0", fg: "#92400e", dot: "#f59e0b" },
+  { bg: "#f4f4f5", fg: "#3f3f46", dot: "#71717a" },
+];
+
+// Kolor liczony z nazwy (bez kolumny w bazie): ta sama nazwa → ten sam kolor
+export function habitColor(name: string): (typeof HABIT_COLORS)[number] {
+  let suma = 0;
+  for (const znak of name.trim().toLowerCase()) suma += znak.codePointAt(0) ?? 0;
+  return HABIT_COLORS[suma % HABIT_COLORS.length];
+}
+
+// Inicjały: pierwsze litery dwóch pierwszych słów (gdy oba zaczynają się od litery i mają > 2 znaki), inaczej dwie pierwsze litery
+export function habitInitials(name: string): string {
+  const nazwa = name.trim();
+  if (nazwa === "") return "?";
+  const slowa = nazwa.split(/\s+/);
+  const slowo = (w: string | undefined) => !!w && w.length > 2 && /^\p{L}/u.test(w);
+  if (slowo(slowa[0]) && slowo(slowa[1])) return (slowa[0][0] + slowa[1][0]).toUpperCase();
+  return nazwa.slice(0, 2).toUpperCase();
+}
+
+// done = odhaczony; missed = zaplanowany i niezrobiony (przeszłość); future = zaplanowany na dziś, jeszcze do zrobienia;
+// off = poza harmonogramem (nie psuje serii)
+export type WeekDayState = "done" | "missed" | "off" | "future";
+
+export function lastSevenDays(habit: Habit, checks: Checks, today: IsoDate): WeekDayState[] {
+  const odhaczone = checks.get(habit.id);
+  const wynik: WeekDayState[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = addDays(today, -i);
+    if (odhaczone?.has(d)) wynik.push("done");
+    else if (!isPlanned(habit, d)) wynik.push("off");
+    else wynik.push(d === today ? "future" : "missed");
+  }
+  return wynik;
+}
+
+// Ostatnie `weeks` tygodni (najstarszy pierwszy, ostatni = bieżący): odhaczenia i cel tygodnia
+export function weeklyRates(
+  habit: Habit,
+  checks: Checks,
+  today: IsoDate,
+  weekStart: WeekStart,
+  weeks: number,
+): { from: IsoDate; done: number; target: number }[] {
+  const odhaczone = checks.get(habit.id) ?? new Set<IsoDate>();
+  const biezacy = startOfWeek(today, weekStart);
+  const wynik: { from: IsoDate; done: number; target: number }[] = [];
+  for (let w = weeks - 1; w >= 0; w--) {
+    const start = addDays(biezacy, -7 * w);
+    const koniec = addDays(start, 6);
+    let done = 0;
+    for (let d = start; d <= koniec && d <= today; d = addDays(d, 1)) {
+      if (odhaczone.has(d)) done++;
+    }
+    const v = scheduleOn(habit, koniec > today ? today : koniec) ?? scheduleOn(habit, start);
+    let target = 0;
+    if (v?.type === "times_per_week") target = v.timesPerWeek ?? 0;
+    else if (v && v.type !== "paused") {
+      for (let d = start; d <= koniec; d = addDays(d, 1)) if (isPlanned(habit, d)) target++;
+    }
+    wynik.push({ from: start, done, target });
+  }
+  return wynik;
+}
+
+export type HabitsKpi = {
+  label: string;
+  value: string;
+  unit: string;
+  delta: string;
+  tone: "up" | "dn" | "eq";
+};
+
+const MIANOWNIK = ["Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec", "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"];
+
+function hm(min: number): string {
+  return `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
+}
+
+function znak(n: number): string {
+  return n > 0 ? "+" : n < 0 ? "−" : "";
+}
+
+// % dni z planem, w których zrobiono wszystko, w [od, do] (do ≤ dziś); null bez dni z planem
+function dniZCelem(habits: Habit[], checks: Checks, od: IsoDate, doo: IsoDate, today: IsoDate): number | null {
+  let plan = 0;
+  let cel = 0;
+  for (let d = od; d <= doo && d <= today; d = addDays(d, 1)) {
+    const c = dayStats(habits, checks, d, today);
+    if (c.percent === null) continue;
+    // Dzisiejszy, jeszcze trwający dzień liczy się dopiero z kompletem
+    if (d === today && c.percent !== 100) continue;
+    plan++;
+    if (c.percent === 100) cel++;
+  }
+  return plan === 0 ? null : Math.round((cel / plan) * 100);
+}
+
+// Cztery kafelki ekranu Nawyki i sen: Dziś, Najdłuższa seria, tydzień/miesiąc, Śr. sen
+export function habitsKpis(args: {
+  habits: Habit[];
+  checks: Checks;
+  today: IsoDate;
+  weekStart: WeekStart;
+  range: "week" | "month";
+  avgSleepMin: number | null;
+  prevAvgSleepMin: number | null;
+  goalMin: number;
+}): HabitsKpi[] {
+  const { habits, checks, today, weekStart, range, avgSleepMin, prevAvgSleepMin, goalMin } = args;
+
+  const dzis = dayStats(habits, checks, today, today);
+  const kafelekDzis: HabitsKpi =
+    dzis.planned === 0
+      ? { label: "Dziś", value: "—", unit: "zrobione", delta: "brak danych", tone: "eq" }
+      : {
+          label: "Dziś",
+          value: `${dzis.done}/${dzis.planned}`,
+          unit: "zrobione",
+          delta: dzis.done === dzis.planned ? "komplet" : `zostało ${dzis.planned - dzis.done}`,
+          tone: dzis.done === dzis.planned ? "up" : "eq",
+        };
+
+  let best: { name: string; value: number; unit: "days" | "weeks"; current: number } | null = null;
+  for (const h of habits) {
+    const l = longestStreak(h, checks, today, weekStart);
+    if (l.value > 0 && (best === null || l.value > best.value)) {
+      best = { name: h.name, value: l.value, unit: l.unit, current: currentStreak(h, checks, today, weekStart).value };
+    }
+  }
+  const kafelekSeria: HabitsKpi = best
+    ? {
+        label: "Najdłuższa seria",
+        value: String(best.value),
+        unit: `${best.unit === "days" ? "dni" : "tyg."} · ${best.name}`,
+        delta: best.current === best.value ? "trwa" : `teraz ${best.current}`,
+        tone: best.current === best.value ? "up" : "eq",
+      }
+    : { label: "Najdłuższa seria", value: "—", unit: "", delta: "brak danych", tone: "eq" };
+
+  const [, m] = today.split("-").map(Number);
+  const startTygodnia = startOfWeek(today, weekStart);
+  const biezacy =
+    range === "week"
+      ? dniZCelem(habits, checks, startTygodnia, today, today)
+      : dniZCelem(habits, checks, `${today.slice(0, 7)}-01`, today, today);
+  const poprzedni =
+    range === "week"
+      ? dniZCelem(habits, checks, addDays(startTygodnia, -7), addDays(startTygodnia, -1), today)
+      : (() => {
+          const koniec = addDays(`${today.slice(0, 7)}-01`, -1);
+          return dniZCelem(habits, checks, `${koniec.slice(0, 7)}-01`, koniec, today);
+        })();
+  const roznica = biezacy !== null && poprzedni !== null ? biezacy - poprzedni : null;
+  const kafelekOkres: HabitsKpi = {
+    label: range === "week" ? "Ten tydzień" : MIANOWNIK[m - 1],
+    value: biezacy === null ? "—" : String(biezacy),
+    unit: "% dni z celem",
+    delta: roznica === null ? "brak porównania" : `${znak(roznica) || ""}${Math.abs(roznica)} pkt`,
+    tone: roznica === null || roznica === 0 ? "eq" : roznica > 0 ? "up" : "dn",
+  };
+
+  const rozSen = avgSleepMin !== null && prevAvgSleepMin !== null ? Math.round(avgSleepMin - prevAvgSleepMin) : null;
+  const kafelekSen: HabitsKpi =
+    avgSleepMin === null
+      ? { label: "Śr. sen", value: "—", unit: "", delta: "brak danych", tone: "eq" }
+      : {
+          label: "Śr. sen",
+          value: hm(avgSleepMin),
+          unit: `/ ${hm(goalMin)}`,
+          delta: rozSen === null ? "brak porównania" : `${znak(rozSen) || ""}${Math.abs(rozSen)} min`,
+          tone: rozSen === null || rozSen === 0 ? "eq" : rozSen > 0 ? "up" : "dn",
+        };
+
+  return [kafelekDzis, kafelekSeria, kafelekOkres, kafelekSen];
 }

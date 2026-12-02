@@ -43,13 +43,24 @@ function wyrenderuj() {
 }
 
 describe("HabitHeatmap", () => {
-  it("domyślnie rok: 52 kolumny tygodni", () => {
+  it("domyślnie 3 mies.: 13 kolumn tygodni, rok daje 52", async () => {
     wyrenderuj();
-    expect(screen.getByRole("radio", { name: "Rok" })).toHaveAttribute(
+    expect(screen.getByRole("radio", { name: "3 mies." })).toHaveAttribute(
       "aria-checked",
       "true",
     );
+    expect(document.querySelectorAll("[data-heat-cell]")).toHaveLength(13 * 7);
+    await userEvent.click(screen.getByRole("radio", { name: "Rok" }));
     expect(document.querySelectorAll("[data-heat-cell]")).toHaveLength(52 * 7);
+  });
+
+  it("podpis zakresu, linia statusu i brak NaN", async () => {
+    wyrenderuj();
+    expect(screen.getByRole("status")).toHaveTextContent("Najedź na dzień, żeby zobaczyć szczegóły.");
+    expect(screen.getByText(/^Ostatnie 13 tygodni · śr\. /)).toBeInTheDocument();
+    await userEvent.hover(document.querySelectorAll("[data-heat-cell]")[40]);
+    expect(screen.getByRole("status")).toHaveTextContent(/\d{2}\.\d{2}|\d{1,2} /);
+    expect(document.body).not.toHaveTextContent("NaN");
   });
 
   it("3 i 6 mies. pokazują 13 i 26 kolumn", async () => {

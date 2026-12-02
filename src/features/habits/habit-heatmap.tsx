@@ -29,20 +29,6 @@ import {
 type Tryb = "miesiac" | "13" | "26" | "52";
 
 const SKROTY_DNI = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
-const MIESIACE_KROTKO = [
-  "sty",
-  "lut",
-  "mar",
-  "kwi",
-  "maj",
-  "cze",
-  "lip",
-  "sie",
-  "wrz",
-  "paź",
-  "lis",
-  "gru",
-];
 const MAKS_WSTECZ = 12; // miesięcy
 
 // Kolor komórki i treść dymka; przyszłość bez dymka.
@@ -98,7 +84,7 @@ export function HabitHeatmap({
   today: IsoDate;
   weekStart: "mon" | "sun";
 }) {
-  const [tryb, setTryb] = useState<Tryb>("52");
+  const [tryb, setTryb] = useState<Tryb>("13");
   const [wstecz, setWstecz] = useState(0); // ile miesięcy przed bieżącym
   // Komórka pod myszą albo z fokusem: data, element (do pozycji dymka) i jej wygląd
   const [najechany, setNajechany] = useState<{
@@ -139,13 +125,19 @@ export function HabitHeatmap({
           today,
           weekStart,
         );
-  const pierwszyDzien = tygodnie[0]?.[0]?.date ?? today;
+  // Średnia z dni z planem (bez przyszłości i dni bez planu) — do podpisu pod mapą
+  const komorkiZakresu = tryb === "miesiac" ? komorkiMiesiaca.flatMap((c) => (c ? [c] : [])) : tygodnie.flat();
+  const zPlanem = komorkiZakresu.filter((c) => c.percent !== null);
+  const srednia = zPlanem.length === 0 ? null : Math.round(zPlanem.reduce((a, c) => a + (c.percent ?? 0), 0) / zPlanem.length);
   const zakresTekst =
     tryb === "miesiac"
-      ? "najedź na dzień, żeby zobaczyć szczegóły"
-      : `${MIESIACE_KROTKO[Number(pierwszyDzien.slice(5, 7)) - 1]} ${pierwszyDzien.slice(0, 4)} → ${
-          MIESIACE_KROTKO[miesiacDzis - 1]
-        } ${rokDzis}`;
+      ? `${monthTitlePl(rok, miesiac0)} · śr. ${srednia === null ? "—" : `${srednia}%`}`
+      : `Ostatnie ${tryb} tygodni · śr. ${srednia === null ? "—" : `${srednia}%`}`;
+  const status = najechany
+    ? najechany.w.tekst === null
+      ? `${najechany.w.data} · jeszcze przed Tobą`
+      : `${najechany.w.data}: ${najechany.w.tekst}`
+    : "Najedź na dzień, żeby zobaczyć szczegóły.";
 
   return (
     // .card jako <section> (te same klasy co Card)
@@ -319,7 +311,8 @@ export function HabitHeatmap({
           </ChartTooltip>
         )}
 
-        <div className="mt-3.5 flex items-center justify-between text-xs text-muted-foreground">
+        <p role="status" className="m-0 mt-2 min-h-5 text-xs text-muted-foreground">{status}</p>
+        <div className="mt-2.5 flex items-center justify-between text-xs text-muted-foreground">
           <span>{zakresTekst}</span>
           {/* Legenda poziomów: te same kolory co komórki */}
           <span className="flex items-center gap-1">

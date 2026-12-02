@@ -110,8 +110,10 @@ describe("HabitDetail", () => {
     expect(within(podtytul).getByText("od 01.10.2026")).toBeInTheDocument();
   });
 
-  it("kafelki: seria, najdłuższa seria, 30 dni i łącznie", () => {
+  it("kafelki: seria, najdłuższa seria, 30 dni i łącznie", async () => {
     render(<HabitDetail data={dane()} />);
+    expect(screen.getByText("W tym miesiącu")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Od początku" }));
     const kafelek = (nazwa: string) =>
       screen.getByText(nazwa).parentElement as HTMLElement;
     // 16.11 zrobione, 14.11 (sb, poza planem) pomijane, 13.11 (pt) nieodhaczone → seria 1 dzień
@@ -285,8 +287,9 @@ describe("HabitDetail", () => {
     expect(tytul.className).toContain("truncate");
   });
 
-  it("podtytuł jak .hint, kafelki jako osobne karty .card", () => {
+  it("podtytuł jak .hint, kafelki jako osobne karty .card", async () => {
     render(<HabitDetail data={dane()} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Od początku" }));
     // Odznaki .bdg.sec.lg z ikonami (kalendarz, dzwonek) i .bdg.out.lg dla „od”
     const podtytul = screen.getByTestId("web-podtytul");
     const harmonogram = within(podtytul).getByText("pn, śr, pt, nd");
@@ -390,5 +393,31 @@ describe("HabitDetail", () => {
     expect(
       within(okno).getByRole("button", { name: "Anuluj" }).className,
     ).toContain("bg-transparent");
+  });
+});
+
+describe("HabitDetail (Northwind)", () => {
+  it("karty „Skuteczność tygodniowa” (8 tygodni) i „Następny raz”", () => {
+    render(<HabitDetail data={dane()} />);
+    expect(
+      screen.getByRole("img", { name: /^Skuteczność tygodniowa, 8 tygodni:/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Następny raz" })).toBeInTheDocument();
+    expect(screen.queryByText(/Zrobiłem dziś dodatkowo/)).toBeNull();
+  });
+
+  it("okruszki zaczynają się od „rhytm”, a historia oznacza poprzednią wersję", () => {
+    render(<HabitDetail data={dane()} />);
+    expect(screen.getByText("rhytm")).toBeInTheDocument();
+    expect(screen.getByText("Poprzedni")).toBeInTheDocument();
+  });
+
+  it("przypięcie: plakietka i menu czytają pole „pinned”, nie „showOnToday”", async () => {
+    const d = dane();
+    d.habits[0].pinned = true;
+    render(<HabitDetail data={d} />);
+    expect(within(screen.getByTestId("web-podtytul")).getByText("w pasku bocznym")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Więcej akcji" }));
+    expect(screen.getByRole("button", { name: "Odepnij" })).toBeInTheDocument();
   });
 });

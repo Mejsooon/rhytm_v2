@@ -353,3 +353,24 @@ describe("HabitDialog", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("HabitDialog (Northwind): limit 5 na Dziś", () => {
+  it("przy pełnym Dziś przełącznik się nie włącza, a podpowiedź to wyjaśnia", async () => {
+    render(
+      <HabitDialog
+        open
+        onOpenChange={vi.fn()}
+        habit={NAWYK}
+        weekStart="mon"
+        clock="24"
+        today="2026-11-17"
+        naDzisTeraz={5}
+      />,
+    );
+    const przelacznik = screen.getByRole("switch", { name: "Pokazuj na ekranie Dziś" });
+    expect(przelacznik).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(przelacznik);
+    expect(przelacznik).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByText(/Na Dziś jest już 5 z 5 nawyków/)).toBeInTheDocument();
+  });
+});

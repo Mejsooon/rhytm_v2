@@ -18,7 +18,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import { createHabit, updateHabit } from "./actions";
-import { activeVersion, type Habit, type ScheduleType } from "./model";
+import { activeVersion, habitColor, habitInitials, type Habit, type ScheduleType } from "./model";
 import { describeSchedule } from "./text";
 import { showLimit } from "@/features/plan/limits";
 
@@ -49,6 +49,7 @@ export function HabitDialog({
   weekStart,
   clock,
   today,
+  naDzisTeraz = 0,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -57,6 +58,8 @@ export function HabitDialog({
   weekStart: "mon" | "sun";
   clock: "24" | "12";
   today: IsoDate;
+  // Ile innych nawyków jest już pokazywanych na Dziś (limit 5)
+  naDzisTeraz?: number;
 }) {
   // Formularz montujemy dopiero przy otwarciu, więc każde otwarcie zaczyna od świeżych wartości
   if (!open) return null;
@@ -67,9 +70,12 @@ export function HabitDialog({
       weekStart={weekStart}
       clock={clock}
       today={today}
+      naDzisTeraz={naDzisTeraz}
     />
   );
 }
+
+const LIMIT_DZIS = 5;
 
 function HabitForm({
   onOpenChange,
@@ -77,12 +83,14 @@ function HabitForm({
   weekStart,
   clock,
   today,
+  naDzisTeraz,
 }: {
   onOpenChange: (open: boolean) => void;
   habit?: Habit;
   weekStart: "mon" | "sun";
   clock: "24" | "12";
   today: IsoDate;
+  naDzisTeraz: number;
 }) {
   // Edycja: wartości z wersji obowiązującej dziś (gdy wszystkie są z przyszłości — pierwsza)
   const wersja = habit
@@ -99,7 +107,9 @@ function HabitForm({
     habit ? habit.remindAt !== null : false,
   );
   const [godzina, setGodzina] = useState(habit?.remindAt ?? "20:30");
-  const [naDzis, setNaDzis] = useState(habit?.showOnToday ?? true);
+  const [naDzis, setNaDzis] = useState(habit?.showOnToday ?? naDzisTeraz < LIMIT_DZIS);
+  const [pelneDzis, setPelneDzis] = useState(false);
+  const kolor = habitColor(name);
   const [cel, setCel] = useState<"zrobione" | "ilosc">(habit?.goalQty ? "ilosc" : "zrobione");
   const [ilosc, setIlosc] = useState(habit?.goalQty ? String(habit.goalQty).replace(".", ",") : "");
   const [jednostka, setJednostka] = useState(habit?.goalUnit ?? "");
@@ -187,8 +197,12 @@ function HabitForm({
       wide
       onOpenChange={zmienOtwarcie}
       title={habit ? "Edytuj nawyk" : "Nowy nawyk"}
+      description="Pojawi się w tabeli nawyków i na ekranie Dziś."
       footer={
         <>
+          {!blad && !habit && (
+            <span className="mr-auto text-xs text-muted-foreground">Seria zaczyna się od pierwszego odhaczenia</span>
+          )}
           {blad && (
             <p role="alert" className="mr-auto text-xs text-destructive-foreground">
               {blad}
@@ -317,10 +331,71 @@ function HabitForm({
       <div className="flex items-center gap-2.5 text-[13px]">
         <Switch
           checked={naDzis}
-          onChange={setNaDzis}
+          onChange={(v) => {
+            // Limit 5 na Dziś: przełącznik nie włącza się, a podpowiedź wyjaśnia dlaczego
+            if (v && !naDzis && naDzisTeraz >= LIMIT_DZIS) {
+              setPelneDzis(true);
+              return;
+            }
+            setPelneDzis(false);
+            setNaDzis(v);
+          }}
           ariaLabel="Pokazuj na ekranie Dziś"
         />
-        <span>Pokazuj na ekranie Dziś</span>
+        <span className="flex flex-col gap-0.5">
+          <span>Pokazuj na ekranie Dziś</span>
+          <span className={cn("text-xs text-muted-foreground", pelneDzis && "text-[#c2410c]")}>
+            {pelneDzis
+              ? `Na Dziś jest już ${LIMIT_DZIS} z ${LIMIT_DZIS} nawyków. Wyłącz któryś w Nawykach i sen, żeby dodać ten.`
+              : `Najwyżej ${LIMIT_DZIS} nawyków · teraz ${naDzisTeraz + (naDzis ? 1 : 0)} z ${LIMIT_DZIS}`}
+          </span>
+        </span>
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-black/[.08]">
+        <div className="border-b border-black/[.06] bg-[#fafafa] px-3 py-2 text-xs font-medium text-muted-foreground">
+          Podgląd w tabeli nawyków
+        </div>
+        <div className="flex items-center gap-3 px-3 py-2.5 text-sm">
+          <span aria-hidden="true" className="size-[22px] flex-none rounded-[7px] border-[1.5px] border-black/[.42]" />
+          <span className="flex min-w-0 flex-1 items-center gap-2 font-medium">
+            <span
+              aria-hidden="true"
+              className="grid size-7 flex-none place-items-center rounded-lg text-xs font-semibold"
+              style={{ background: kolor.bg, color: kolor.fg }}
+            >
+              {habitInitials(name)}
+            </span>
+            <span className="truncate">{nazwa || "Nazwa nawyku"}</span>
+          </span>
+          <span
+            className={cn(
+              "inline-flex h-5 items-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap",
+              tryb === "daily" || (tryb === "weekdays" && dni.length === 7) ? "bg-subtle text-[#52525b]" : "bg-[#f1f6f2] text-[#2f5239]",
+            )}
+          >
+            {tryb === "daily" || (tryb === "weekdays" && dni.length === 7)
+              ? "Codziennie"
+              : tryb === "weekdays"
+                ? describeSchedule({ validFrom: today, type: "weekdays", weekdays: dni, timesPerWeek: null }).replaceAll(", ", " · ")
+                : `${razy}× w tygodniu`}
+          </span>
+          <span aria-hidden="true" className="inline-flex gap-[3px]">
+            {[1, 2, 3, 4, 5, 6, 7].map((n) => {
+              const planowany = tryb === "daily" || tryb === "times_per_week" || dni.includes(n);
+              return (
+                <i
+                  key={n}
+                  className="inline-block size-3 rounded-[3px]"
+                  style={planowany ? { background: kolor.bg, boxShadow: `inset 0 0 0 1px ${kolor.dot}66` } : { boxShadow: "inset 0 0 0 1px rgba(0,0,0,.12)" }}
+                />
+              );
+            })}
+          </span>
+          <span className="w-[74px] text-right text-xs text-muted-foreground tabular-nums">
+            {przypomnienie ? `push ${godzina}` : "—"}
+          </span>
+        </div>
       </div>
     </FormDialog>
   );

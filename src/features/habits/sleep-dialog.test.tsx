@@ -138,10 +138,10 @@ describe("SleepDialog", () => {
       screen.getByRole("dialog", { name: "Wpis snu" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Noc z soboty na niedzielę")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Zasnąłem" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: "Zaśnięcie" })).toHaveTextContent(
       "23:00",
     );
-    expect(screen.getByRole("button", { name: "Wstałem" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: "Pobudka" })).toHaveTextContent(
       "07:00",
     );
     expect(screen.getByText("8:00")).toBeInTheDocument();
@@ -160,7 +160,7 @@ describe("SleepDialog", () => {
 
   it("godziny w formacie 12 h", () => {
     wyrenderuj({ existing: LOGI[1], clock: "12" });
-    expect(screen.getByRole("button", { name: "Zasnąłem" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: "Zaśnięcie" })).toHaveTextContent(
       "11:48 PM",
     );
   });
@@ -170,10 +170,10 @@ describe("SleepDialog", () => {
     wyrenderuj({ existing: LOGI[1] });
     await u.click(screen.getByRole("button", { name: "Data pobudki" }));
     await u.click(screen.getByRole("button", { name: "16" }));
-    expect(screen.getByRole("button", { name: "Zasnąłem" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: "Zaśnięcie" })).toHaveTextContent(
       "22:30",
     );
-    expect(screen.getByRole("button", { name: "Wstałem" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: "Pobudka" })).toHaveTextContent(
       "06:30",
     );
     expect(screen.getByRole("radio", { name: /Super/ })).toBeChecked();
@@ -193,10 +193,10 @@ describe("SleepDialog", () => {
     await u.click(screen.getByRole("radio", { name: /Dobrze/ }));
     await u.click(screen.getByRole("button", { name: "Data pobudki" }));
     await u.click(screen.getByRole("button", { name: "15" }));
-    expect(screen.getByRole("button", { name: "Zasnąłem" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: "Zaśnięcie" })).toHaveTextContent(
       "23:00",
     );
-    expect(screen.getByRole("button", { name: "Wstałem" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: "Pobudka" })).toHaveTextContent(
       "07:00",
     );
     expect(
@@ -267,7 +267,7 @@ describe("SleepDialog", () => {
     await u.click(screen.getByRole("radio", { name: /OK/ }));
     await u.click(screen.getByRole("button", { name: "Trening" }));
     await u.type(screen.getByLabelText(/Notatka/), "kawa po 18");
-    await u.click(screen.getByRole("button", { name: "Zapisz" }));
+    await u.click(screen.getByRole("button", { name: "Zapisz sen" }));
     await waitFor(() =>
       expect(saveSleepLog).toHaveBeenCalledWith({
         date: "2026-11-15",
@@ -285,7 +285,7 @@ describe("SleepDialog", () => {
     const u = userEvent.setup();
     saveSleepLog.mockResolvedValue({ ok: true });
     wyrenderuj({ date: "2026-11-15" });
-    await u.click(screen.getByRole("button", { name: "Zapisz" }));
+    await u.click(screen.getByRole("button", { name: "Zapisz sen" }));
     await waitFor(() =>
       expect(saveSleepLog).toHaveBeenCalledWith(
         expect.objectContaining({ feeling: null, tags: [], note: null }),
@@ -298,7 +298,7 @@ describe("SleepDialog", () => {
     let zakoncz!: (v: { ok: false; message: string }) => void;
     saveSleepLog.mockReturnValue(new Promise((r) => (zakoncz = r)));
     const { onOpenChange } = wyrenderuj({ existing: LOGI[1] });
-    await u.click(screen.getByRole("button", { name: "Zapisz" }));
+    await u.click(screen.getByRole("button", { name: "Zapisz sen" }));
     expect(screen.getByRole("button", { name: "Anuluj" })).toBeDisabled();
     await u.keyboard("{Escape}");
     expect(onOpenChange).not.toHaveBeenCalled();

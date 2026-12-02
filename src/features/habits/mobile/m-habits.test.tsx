@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -130,20 +130,14 @@ describe("MHabits — zakładka Nawyki", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Nawyki i sen" }),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Nowy nawyk" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
     expect(onNewHabit).toHaveBeenCalled();
   });
 
-  it("segment Nawyki / Sen, domyślnie Nawyki", () => {
+  it("jeden ekran: karta Sen jest pod nawykami, bez zakładek", () => {
     wyrenderuj();
-    const segment = screen.getByRole("radiogroup", { name: "Widok" });
-    expect(
-      within(segment).getByRole("radio", { name: "Nawyki" }),
-    ).toHaveAttribute("aria-checked", "true");
-    expect(within(segment).getByRole("radio", { name: "Sen" })).toHaveAttribute(
-      "aria-checked",
-      "false",
-    );
+    expect(screen.queryByRole("radiogroup", { name: "Widok" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sen" })).toBeInTheDocument();
   });
 
   it("pierścień „x z y zrobione dziś” z dayStats (X/tydz. liczy się po odhaczeniu)", () => {
@@ -270,18 +264,15 @@ describe("MHabits — zakładka Nawyki", () => {
 });
 
 describe("MHabits — zakładka Sen", () => {
-  it("?tab=sen startuje na zakładce Sen", () => {
+  it("?tab=sen przewija do karty Sen", () => {
+    const przewin = vi.fn();
+    Element.prototype.scrollIntoView = przewin;
     wyrenderuj({ initialTab: "sen" });
-    expect(screen.getByRole("radio", { name: "Sen" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    expect(screen.queryByText("Ostatnie 30 dni")).not.toBeInTheDocument();
+    expect(przewin).toHaveBeenCalled();
   });
 
   it("Ostatnia noc: czas, godziny i samopoczucie; Średnio 14 dni i cel", async () => {
     wyrenderuj();
-    await userEvent.click(screen.getByRole("radio", { name: "Sen" }));
     const ostatnia = screen.getByRole("button", { name: /Ostatnia noc/ });
     expect(ostatnia).toHaveTextContent("7:12");
     expect(ostatnia).toHaveTextContent("23:48 → 07:00 · Dobrze");
@@ -311,7 +302,7 @@ describe("MHabits — zakładka Sen", () => {
       screen.queryByText("Stuknij słupek, żeby zobaczyć szczegóły"),
     ).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("radio", { name: "30 dni" }));
+    await userEvent.click(screen.getAllByRole("radio", { name: "30 dni" }).at(-1)!);
     expect(document.querySelectorAll("[data-sleep-bar]")).toHaveLength(30);
     expect(screen.getByText("Średnio 30 dni")).toBeInTheDocument();
     // Zmiana zakresu czyści wybór

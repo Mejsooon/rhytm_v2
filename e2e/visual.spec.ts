@@ -562,7 +562,7 @@ test.describe("ekrany z sesją", () => {
       await zrzut(page, "nawyki", projekt);
 
       await web
-        .getByRole("button", { name: "Nowy nawyk", exact: true })
+        .getByRole("button", { name: "Dodaj nawyk", exact: true })
         .click();
       await expect(
         page.getByRole("dialog", { name: "Nowy nawyk" }),
@@ -591,7 +591,7 @@ test.describe("ekrany z sesją", () => {
       await expect(m.getByRole("checkbox", { name: "Woda 2 l" })).toBeVisible();
       await zrzut(page, "nawyki", projekt);
 
-      await m.getByRole("button", { name: "Nowy nawyk", exact: true }).click();
+      await m.getByRole("button", { name: "Dodaj nawyk", exact: true }).click();
       await expect(
         page.getByRole("dialog", { name: "Nowy nawyk" }),
       ).toBeVisible();
@@ -599,7 +599,7 @@ test.describe("ekrany z sesją", () => {
       await page.getByRole("button", { name: "Anuluj" }).click();
       await expect(page.getByRole("dialog")).toBeHidden();
 
-      await m.getByRole("radio", { name: "Sen" }).click();
+      await m.getByRole("button", { name: "Dodaj wpis snu" }).scrollIntoViewIfNeeded();
       await expect(
         m.getByRole("button", { name: "Dodaj wpis snu" }),
       ).toBeVisible();
