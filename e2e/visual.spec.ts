@@ -685,11 +685,11 @@ test.describe("ekrany z sesją", () => {
       await expect(page.getByRole("dialog")).toBeHidden();
     } else {
       const m = page.getByTestId("m-sport");
-      await expect(m.getByRole("region", { name: "Aktywności" })).toBeVisible();
+      await expect(m.getByRole("heading", { name: "Sport", level: 1 })).toBeVisible();
       await zrzut(page, "sport", projekt);
 
-      await m.getByRole("button", { name: "Dodaj aktywność" }).click();
-      await page.getByRole("dialog", { name: "Dodaj aktywność" }).getByRole("button", { name: /^Bieg/ }).click();
+      await m.getByRole("button", { name: "Dodaj trening" }).click();
+      await page.getByRole("dialog", { name: "Dodaj trening" }).getByRole("button", { name: /^Bieg/ }).click();
       await expect(
         page.getByRole("dialog", { name: "Nowy bieg" }),
       ).toBeVisible();
@@ -700,17 +700,21 @@ test.describe("ekrany z sesją", () => {
 
     // Trening siłowy (GymLog / MGym)
     await page.goto(`/sport/trening/${trening}`);
+    // Telefon (MNGym): tytuł w pasku zamiast nagłówka h1
     await expect(
-      page
-        .getByTestId("gym")
-        .getByRole("heading", { name: "Push", level: 1 }),
+      projekt === "web"
+        ? page.getByTestId("gym").getByRole("heading", { name: "Push", level: 1 })
+        : page.getByTestId("gym-tytul"),
     ).toBeVisible();
     await zrzut(page, "sport-trening", projekt);
 
     // Szablony: lista i edytor (jedno drzewo, nagłówek telefonu osobno); szczegóły ćwiczenia (osobne układy web i telefon, widoczny jeden)
     await page.goto("/sport/szablony");
     await expect(
-      page.getByRole("heading", { name: "Szablony treningów", level: 1 }),
+      page.getByRole("heading", {
+        name: projekt === "web" ? "Szablony treningów" : "Szablony",
+        level: 1,
+      }),
     ).toBeVisible();
     await zrzut(page, "sport-szablony", projekt);
 
