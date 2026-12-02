@@ -101,6 +101,21 @@ test.describe("nawyki i sen (web)", () => {
     ).toHaveCount(1);
   });
 
+  test("„Pory snu”: po wpisie 23:30 → 07:00 widać statystykę „Średnio zasypiasz”", async ({
+    page,
+  }, info) => {
+    await zalozKontoNawykow(page, info.project.name);
+    await page.goto("/nawyki");
+    const web = page.getByTestId("web-nawyki");
+    await web.getByRole("button", { name: "+ Wpis snu" }).click();
+    const okno = page.getByRole("dialog", { name: "Wpis snu" });
+    await ustawGodzine(page, "Zaśnięcie", "23", "30");
+    await okno.getByRole("button", { name: "Zapisz sen", exact: true }).click();
+    await expect(okno).toBeHidden();
+    await web.getByRole("radio", { name: "Pory snu" }).click();
+    await expect(web.getByText("Średnio zasypiasz")).toBeVisible();
+  });
+
   test("„+ Wpis snu” 23:30 → 07:00 daje „Ostatnia noc” 7:30; drugi wpis na ten sam dzień edytuje pierwszy", async ({
     page,
   }, info) => {
