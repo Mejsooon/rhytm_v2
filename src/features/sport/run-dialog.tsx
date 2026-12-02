@@ -7,13 +7,13 @@ import { useState } from "react";
 import {
   Button,
   DatePicker,
-  FIELD,
-  FormDialog,
+    FormDialog,
   Switch,
   TextField,
   TimePicker,
   type IsoDate,
 } from "@/components/controls";
+import { addDays } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import { saveRun, type RunInput } from "./actions";
 import type { SportProfile } from "./load-sport";
@@ -49,6 +49,8 @@ export function RunDialog({
   date,
   start,
   profile,
+  week = null,
+  avgPaceS = null,
   onClose,
 }: {
   // Bieg do edycji; null = nowy bieg
@@ -57,6 +59,10 @@ export function RunDialog({
   date: IsoDate;
   start: string;
   profile: SportProfile;
+  // Kafelek „Tydzień po zapisie”: początek tygodnia, dotychczasowe km i cel (null = bez celu km)
+  week?: { from: IsoDate; km: number; goal: number | null } | null;
+  // Średnie tempo (s/km) do porównania w kafelku Tempo
+  avgPaceS?: number | null;
   onClose: () => void;
 }) {
   const [kind, setKind] = useState<RunKind>(item?.runKind ?? "easy");
@@ -87,6 +93,29 @@ export function RunDialog({
   const naZywo = km !== null && km > 0 && sekundy !== null && sekundy > 0;
   const tempo = naZywo ? `${formatPace(paceSPerKm(km, sekundy))} /km` : "—";
   const kcalNaZywo = naZywo ? runKcal(km, sekundy, profile.weightKg) : null;
+
+  // Tempo względem średniej: „−12 s vs śr. 5:52” (zielone, gdy szybciej)
+  const tempoS = naZywo ? paceSPerKm(km, sekundy) : null;
+  const roznica =
+    tempoS !== null && avgPaceS !== null ? Math.round(tempoS - avgPaceS) : null;
+  // Tydzień po zapisie: bez własnego biegu (przy edycji), tylko gdy wybrany dzień jest w tym tygodniu
+  const wTygodniu =
+    week !== null && dzien !== null && dzien >= week.from && dzien <= addDays(week.from, 6);
+  const wlasneKm =
+    item !== null && !item.planned && week !== null && item.date >= week.from && item.date <= addDays(week.from, 6)
+      ? (item.distanceKm ?? 0)
+      : 0;
+  const tydzienKm =
+    wTygodniu && week !== null ? Math.round((week.km - wlasneKm + (naZywo ? km : 0)) * 10) / 10 : null;
+  const celKm = week?.goal ?? null;
+  // Blok w kalendarzu: start i koniec liczone z czasu
+  const koniecBloku =
+    naZywo && /^\d\d:\d\d$/.test(godzina)
+      ? (() => {
+          const m = (Number(godzina.slice(0, 2)) * 60 + Number(godzina.slice(3, 5)) + Math.round(sekundy / 60)) % 1440;
+          return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+        })()
+      : null;
 
   const plan = item !== null && item.planned;
   const tytul =
@@ -151,6 +180,11 @@ export function RunDialog({
               {blad}
             </p>
           )}
+          {!blad && (
+            <span className="mr-auto text-xs text-muted-foreground max-[799px]:hidden">
+              Kcal liczone z wagi w profilu
+            </span>
+          )}
           <Button variant="ghost" onClick={onClose}>
             Anuluj
           </Button>
@@ -166,11 +200,11 @@ export function RunDialog({
     >
       <div className="flex flex-col gap-1.5 text-[13px] font-medium">
         Rodzaj biegu
-        {/* Tor .seg: szare tło, wybrany rodzaj to biała pigułka z cieniem (aria-pressed jak dotąd) */}
+        {/* Osobne chipy: wybrany rodzaj to ciemna pigułka (aria-pressed) */}
         <div
           role="group"
           aria-label="Rodzaj biegu"
-          className="inline-flex max-w-full flex-wrap gap-0.5 self-start rounded-md bg-muted p-0.5 font-normal"
+          className="flex max-w-full flex-wrap gap-2 font-normal"
         >
           {RODZAJE.map((r) => (
             <button
@@ -179,10 +213,10 @@ export function RunDialog({
               aria-pressed={kind === r.kind}
               onClick={() => setKind(r.kind)}
               className={cn(
-                "inline-flex h-7 cursor-pointer items-center justify-center rounded-[8px] border-0 px-2.5 text-sm font-medium whitespace-nowrap outline-none focus-visible:shadow-focus max-[799px]:h-10",
+                "inline-flex h-8 cursor-pointer items-center justify-center rounded-md border px-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:shadow-focus max-[799px]:h-10",
                 kind === r.kind
-                  ? "bg-white text-foreground shadow-[0_1px_2px_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.05)]"
-                  : "bg-transparent text-muted-foreground hover:text-foreground",
+                  ? "border-foreground bg-foreground text-[#fde68a]"
+                  : "border-input bg-white text-soft-foreground hover:bg-accent",
               )}
             >
               {r.label}
@@ -191,7 +225,7 @@ export function RunDialog({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3 max-[799px]:grid-cols-1">
+      <div className="grid grid-cols-4 gap-3 max-[799px]:grid-cols-1">
         <div className="flex flex-col gap-1.5 text-[13px] font-medium">
           Data
           <DatePicker
@@ -224,9 +258,6 @@ export function RunDialog({
           error={bledy.distanceKm}
           onChange={(e) => setDystans(e.target.value)}
         />
-      </div>
-
-      <div className="grid grid-cols-3 gap-3 max-[799px]:grid-cols-1">
         <TextField
           label="Czas"
           className="tabular-nums"
@@ -236,29 +267,52 @@ export function RunDialog({
           error={bledy.durationS}
           onChange={(e) => setCzas(e.target.value)}
         />
-        <div className="flex flex-col gap-1.5 text-[13px] font-medium">
-          Tempo
-          <div
-            data-testid="tempo"
-            className={cn(
-              FIELD,
-              "flex items-center bg-black/[.025] tabular-nums shadow-none",
-            )}
-          >
+      </div>
+
+      {/* Kafelki na żywo: tempo, kcal, tydzień po zapisie */}
+      <div className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border max-[799px]:grid-cols-1 max-[799px]:divide-x-0 max-[799px]:divide-y">
+        <div className="flex flex-col gap-1 p-3">
+          <span className="text-xs text-muted-foreground">Tempo</span>
+          <b data-testid="tempo" className="text-xl font-semibold tabular-nums">
             {tempo}
-          </div>
+          </b>
+          {roznica !== null && avgPaceS !== null && (
+            <span
+              className={cn(
+                "w-fit rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums",
+                roznica <= 0 ? "bg-success/10 text-success" : "bg-warning/10 text-warning-foreground",
+              )}
+            >
+              {`${roznica <= 0 ? "−" : "+"}${Math.abs(roznica)} s vs śr. ${formatPace(avgPaceS)}`}
+            </span>
+          )}
         </div>
-        <div className="flex flex-col gap-1.5 text-[13px] font-medium">
-          Kcal
-          <div
-            data-testid="kcal"
-            className={cn(
-              FIELD,
-              "flex items-center bg-black/[.025] tabular-nums shadow-none",
-            )}
-          >
+        <div className="flex flex-col gap-1 p-3">
+          <span className="text-xs text-muted-foreground">Kcal</span>
+          <b data-testid="kcal" className="text-xl font-semibold tabular-nums">
             {kcalNaZywo !== null ? `≈ ${kcalNaZywo}` : "—"}
-          </div>
+          </b>
+          {profile.weightKg !== null && (
+            <span className="text-xs text-muted-foreground">{`z wagi ${profile.weightKg} kg`}</span>
+          )}
+        </div>
+        <div className="flex flex-col gap-1 p-3">
+          <span className="text-xs text-muted-foreground">Tydzień po zapisie</span>
+          <b data-testid="tydzien" className="text-xl font-semibold tabular-nums">
+            {tydzienKm === null
+              ? "—"
+              : celKm !== null
+                ? `${formatKm(tydzienKm)} / ${celKm} km`
+                : `${formatKm(tydzienKm)} km`}
+          </b>
+          {tydzienKm !== null && celKm !== null && (
+            <div className="h-1 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-[#f5b301]"
+                style={{ width: `${Math.min(100, (tydzienKm / celKm) * 100)}%` }}
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -333,12 +387,13 @@ export function RunDialog({
           onChange={setWKalendarzu}
           ariaLabel="Pokaż w kalendarzu głównym jako blok"
         />
-        Pokaż w kalendarzu głównym jako blok
+        <div className="flex flex-col">
+          Pokaż w kalendarzu głównym jako blok
+          {koniecBloku !== null && (
+            <span className="text-xs text-muted-foreground">{`Blok ${godzina}–${koniecBloku} w kategorii Sport`}</span>
+          )}
+        </div>
       </div>
-
-      <p className="m-0 text-xs text-muted-foreground">
-        Kcal z wagi w profilu. Bez czasu bieg zapisze się jako plan.
-      </p>
     </FormDialog>
   );
 }

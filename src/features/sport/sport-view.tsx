@@ -26,7 +26,8 @@ import { MSport } from "./mobile/m-sport";
 import { MSportAdd } from "./mobile/m-sport-add";
 import type { RunRequest } from "./item-popover";
 import type { SportMonthData } from "./load-sport";
-import type { SportItem } from "./model";
+import { weekStats, type SportItem } from "./model";
+import { weekStartOf } from "./overview-model";
 import { BIEG, MonthCalendar, SILA } from "./month-calendar";
 import { RunDialog } from "./run-dialog";
 
@@ -279,6 +280,12 @@ export function SportView({
     ...data.items.filter((i) => i.sessionId === null),
   ];
   // ?wybrany= prowadzi do dymka w kalendarzu
+  // Kafelki okna biegu: bieżący tydzień i średnie tempo ze zrobionych biegów
+  const tydzienOd = weekStartOf(today, profile.weekStart);
+  const staty = weekStats(wszystkie, tydzienOd);
+  const zrobioneBiegi = wszystkie.filter((i) => i.kind === "run" && !i.planned && i.distanceKm && i.durationS);
+  const sumaKm = zrobioneBiegi.reduce((a, i) => a + (i.distanceKm ?? 0), 0);
+  const sredniaTempo = sumaKm > 0 ? zrobioneBiegi.reduce((a, i) => a + (i.durationS ?? 0), 0) / sumaKm : null;
   const [tryb, setTryb] = useState<"list" | "calendar">(selectedKey ? "calendar" : "list");
   const [doZmianyTerminu, setDoZmianyTerminu] = useState<SportItem | null>(null);
 
@@ -514,6 +521,8 @@ export function SportView({
           date={dataBiegu}
           start={startBiegu}
           profile={profile}
+          week={{ from: tydzienOd, km: staty.km, goal: profile.kmGoalOn && profile.weeklyKmGoal > 0 ? profile.weeklyKmGoal : null }}
+          avgPaceS={sredniaTempo}
           onClose={zamknijBieg}
         />
       )}

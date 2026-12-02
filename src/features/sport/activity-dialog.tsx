@@ -1,6 +1,6 @@
 "use client";
 
-// Okno „Nowa aktywność” (S2ActivityDialog): rodzaj z szukaniem i własnym, kolor rodzaju, status,
+// Okno „Inny sport” (NWActivityDialog): rodzaj z szukaniem i własnym, kolor rodzaju, status,
 // termin, czas, dystans (tylko rodzaje z dystansem), kcal na żywo, trudność i notatka.
 import { useState } from "react";
 import { Check, Plus } from "lucide-react";
@@ -185,7 +185,7 @@ export function ActivityDialog({
       onOpenChange={(otwarte) => {
         if (!otwarte) onClose();
       }}
-      title={item ? "Edytuj aktywność" : "Nowa aktywność"}
+      title={item ? "Edytuj aktywność" : "Inny sport"}
       description="Wszystko poza biegiem i siłownią: tenis, rower, joga, pole dance…"
       wide
       footer={
@@ -220,7 +220,7 @@ export function ActivityDialog({
       ) : (
         <>
           <TextField
-            label="Rodzaj aktywności"
+            label="Sport"
             placeholder="Szukaj: tenis, rower, pole dance…"
             autoComplete="off"
             value={szukaj}
@@ -367,8 +367,12 @@ export function ActivityDialog({
       </div>
 
       <TextField
-        label="Notatka"
-        placeholder="co ćwiczyłeś, samopoczucie"
+        label={
+          <>
+            Notatka <span className="text-xs font-normal text-muted-foreground">opcjonalnie</span>
+          </>
+        }
+        placeholder="z kim, wynik, jak szło"
         autoComplete="off"
         value={notatka}
         onChange={(e) => setNotatka(e.target.value)}

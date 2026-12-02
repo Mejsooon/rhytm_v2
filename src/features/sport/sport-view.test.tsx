@@ -234,7 +234,7 @@ describe("SportView", () => {
     renderuj(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
     await userEvent.click(screen.getByRole("button", { name: "Dodaj trening" }));
     await userEvent.click(screen.getByRole("button", { name: /pusty trening/i }));
-    const okno = screen.getByRole("dialog", { name: "Zaplanuj trening siłowy" });
+    const okno = screen.getByRole("dialog", { name: "Zaplanuj trening na siłowni" });
     expect(createGymSession).not.toHaveBeenCalled();
     expect(within(okno).getByRole("radio", { name: /Pusty/ })).toHaveAttribute("aria-checked", "true");
     await userEvent.click(within(okno).getAllByRole("button", { name: "Rozpocznij teraz" }).at(-1)!);

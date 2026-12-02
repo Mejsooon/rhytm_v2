@@ -26,7 +26,7 @@ test.describe("sport (web)", () => {
 
     await web.getByRole("button", { name: "Dodaj aktywność" }).click();
     await page.getByRole("button", { name: "Pusty", exact: true }).click();
-    const okno = page.getByRole("dialog", { name: "Zaplanuj trening siłowy" });
+    const okno = page.getByRole("dialog", { name: "Zaplanuj trening na siłowni" });
     await okno.getByRole("radio", { name: "Jutro" }).click();
     await okno.getByRole("button", { name: "90 min" }).click();
     await okno.getByRole("button", { name: "Zaplanuj" }).click();
@@ -330,7 +330,7 @@ test.describe("sport (telefon)", () => {
     await m.getByRole("button", { name: "Dodaj aktywność" }).click();
     await dodaj.getByRole("button", { name: "Push", exact: true }).click();
     await page
-      .getByRole("dialog", { name: "Zaplanuj trening siłowy" })
+      .getByRole("dialog", { name: "Zaplanuj trening na siłowni" })
       .getByRole("button", { name: "Rozpocznij teraz" })
       .click();
     await expect(page).toHaveURL(/\/sport\/trening\/[0-9a-f-]+$/);

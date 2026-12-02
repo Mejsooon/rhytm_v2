@@ -1,6 +1,6 @@
 "use client";
 
-// Okno „Zaplanuj trening siłowy” / „Zmień termin treningu” (S2GymPlan, S2GymPlanEdit).
+// Okno „Zaplanuj trening na siłowni” / „Zmień termin treningu” (S2GymPlan, S2GymPlanEdit).
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -115,9 +115,11 @@ export function GymPlanDialog({
       open
       wide
       onOpenChange={(o) => !o && onClose()}
-      title={item ? "Zmień termin treningu" : "Zaplanuj trening siłowy"}
+      title={item ? "Zmień termin treningu" : "Zaplanuj trening na siłowni"}
       description={
-        item ? item.title : "Trening pojawi się w kalendarzu sportu i — jeśli chcesz — w kalendarzu głównym."
+        item
+          ? `${item.title} · zaplanowany na ${item.date.slice(8, 10)}.${item.date.slice(5, 7)} · ${hhmm(item.startMin)}–${hhmm(item.startMin + (item.durationMin || DOMYSLNY_CZAS))}`
+          : "Trening pojawi się w kalendarzu sportu i — jeśli chcesz — w kalendarzu głównym."
       }
       phoneHeader="actions"
       phoneCancel={{ label: "Anuluj", onClick: onClose }}
@@ -244,6 +246,11 @@ export function GymPlanDialog({
           </Chip>
         ))}
       </div>
+      {!zle && (
+        <p className="m-0 -mt-1 text-right text-xs text-muted-foreground">
+          {`Czas trwania: ${dlugosc >= 60 ? `${Math.floor(dlugosc / 60)} h${dlugosc % 60 ? ` ${dlugosc % 60} min` : ""}` : `${dlugosc} min`}`}
+        </p>
+      )}
       {przyciete && !zle && <p className="m-0 text-xs text-warning-foreground">Koniec przycięty do 23:59.</p>}
       {zle && (
         <p role="alert" className="m-0 text-xs text-destructive-foreground">
