@@ -118,7 +118,7 @@ describe("HabitHeatmap", () => {
     // Poziomy z makiety: 2 z 3 (67%) → średnia zieleń
     expect(
       screen.getByLabelText("17.11.2026 · 2 z 3 nawyków").className,
-    ).toContain("bg-heat-2");
+    ).toContain("bg-[#a7c4ae]");
   });
 
   it("komórka heatmapy ma widoczny fokus niezależny od zaznaczenia", async () => {

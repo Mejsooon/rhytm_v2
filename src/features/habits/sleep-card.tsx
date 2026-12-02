@@ -1,11 +1,12 @@
 "use client";
 
 // Karta „Sen”: ostatnia noc i wykres słupkowy z linią celu (CHabits.dc.html, karta „Sen”)
+import { MoonIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Button, CardHeader, CardTitle, Segment, StatusBadge } from "@/components/controls";
+import { Button, CardHeader, CardTitle, Segment } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { weekdayOf } from "@/features/calendar/view-range";
+import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { ChartTooltip } from "./chart-tooltip";
@@ -20,7 +21,7 @@ import {
 } from "./sleep";
 import { formatDuration } from "./text";
 
-const WYSOKOSC = 150; // px, wysokość wykresu
+const WYSOKOSC = 170; // px, wysokość wykresu
 // Skróty dni tygodnia jak w DatePicker (pn = 1 … nd = 7 z weekdayOf, liczone w UTC)
 const DNI_TYGODNIA = ["pn", "wt", "śr", "czw", "pt", "sob", "nd"];
 
@@ -73,7 +74,7 @@ export function SleepCard({
     goalMin,
   );
   // Skala jak w makiecie: cel 8 h na 8/9 wysokości, chyba że któraś noc była dłuższa
-  let skala = (goalMin * 9) / 8;
+  let skala = (goalMin * 5) / 4;
   for (const b of bars)
     if (b.minutes !== null && b.minutes > skala) skala = b.minutes;
   const liniaCelu = Math.round((goalMin / skala) * WYSOKOSC);
@@ -192,7 +193,7 @@ export function SleepCard({
                   <span key={h}>{zegar(h * 60)}</span>
                 ))}
               </div>
-              <div className={cn("flex flex-1", zakres === "30" ? "gap-[3px]" : "gap-[5px]")} style={{ height: WYSOKOSC }} onMouseLeave={() => setNajechany(null)}>
+              <div className={cn("flex flex-1", zakres === "30" ? "gap-[3px]" : "gap-1")} style={{ height: WYSOKOSC }} onMouseLeave={() => setNajechany(null)}>
                 {bars.map((b, k) => {
                   const w = wpisy.get(b.date);
                   return (
@@ -205,7 +206,7 @@ export function SleepCard({
                           onMouseEnter={(e) => setNajechany({ k, el: e.currentTarget })}
                           onFocus={(e) => setNajechany({ k, el: e.currentTarget })}
                           onBlur={() => setNajechany(null)}
-                          className={cn("absolute inset-x-0 rounded-[4px] outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid", inSleepWindow(w.sleptAt, bedtime) ? "bg-success" : "bg-border-strong")}
+                          className={cn("absolute inset-x-0 rounded-[4px] outline-none focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid", inSleepWindow(w.sleptAt, bedtime) ? "bg-[#6b9a78]" : "bg-[#a7c4ae]")}
                           style={{
                             top: `${Math.min(96, Math.max(0, ((bedtimeOffset(w.sleptAt) - OS_OD) / OS) * 100))}%`,
                             height: `${Math.min(100, (b.minutes / OS) * 100)}%`,
@@ -232,19 +233,19 @@ export function SleepCard({
         <div
           className={cn(
             "relative mt-auto flex items-end border-b border-border",
-            zakres === "30" ? "gap-[3px]" : "gap-[5px]",
+            zakres === "30" ? "gap-[3px]" : "gap-1",
           )}
           style={{ height: WYSOKOSC }}
           onMouseLeave={() => setNajechany(null)}
         >
           {/* Linia celu (przerywana) z podpisem */}
           <div
-            className="absolute right-0 left-0 border-t border-dashed border-success"
+            className="absolute right-0 left-0 border-t-[1.5px] border-dashed border-[#eab308]"
             style={{ bottom: liniaCelu }}
           />
           {/* Podpis celu jako odznaka .bdg.ok tuż nad linią; nieprzezroczyste tło (bg-card) pod półprzezroczystym zielonym, by tekst był czytelny nad słupkiem */}
-          <span className="absolute right-0 flex rounded-sm bg-card" style={{ bottom: liniaCelu + 5 }}>
-            <StatusBadge tone="green">cel {celTekst} h</StatusBadge>
+          <span className="absolute right-0 rounded-md bg-[#fde68a] px-1.5 py-0.5 text-xs font-semibold text-[#713f12]" style={{ bottom: liniaCelu - 2 }}>
+            cel {celTekst} h
           </span>
 
           {bars.map((b, k) => {
@@ -266,8 +267,8 @@ export function SleepCard({
                 onBlur={() => setNajechany(null)}
                 // Zaznaczenie (mysz/fokus) to pierścień w style, a fokus klawiatury osobny obrys
                 className={cn(
-                  "flex-1 cursor-default rounded-t-[4px] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  b.met ? "bg-success" : "bg-border-strong",
+                  "flex-1 cursor-default rounded-t-[3px] rounded-b-[1px] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                  b.met ? "bg-[#6b9a78]" : "bg-[#a7c4ae]",
                 )}
                 style={{
                   height: wysokosc,
@@ -300,9 +301,15 @@ export function SleepCard({
         <div className="flex items-center justify-between gap-3 rounded-[10px] bg-[#f1f6f2] px-3 py-2.5 text-xs text-muted-foreground tabular-nums">
           {ostatnia && minutyOstatniej !== null ? (
             <>
-              <span>
-                <span>Ostatnia noc</span> <b className="text-sm font-semibold text-foreground">{formatDuration(minutyOstatniej)}</b>{" "}
-                <span>{`${godziny}${ostatnia.feeling == null ? "" : ` · samopoczucie ${ostatnia.feeling}/5`}`}</span>
+              <span aria-hidden="true" className="grid size-[30px] flex-none place-items-center rounded-lg bg-white text-[#3f7350]">
+                <MoonIcon className="size-4" />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <b className="text-sm font-semibold text-foreground">{`Ostatnia noc · ${krotko(addDays(ostatnia.date, -1)).slice(0, 2)}/${krotko(ostatnia.date)}`}</b>
+                <span className="text-[13px]">
+                  {godziny} · <b className="font-semibold text-foreground">{formatDuration(minutyOstatniej)}</b>
+                  {ostatnia.feeling == null ? "" : ` · samopoczucie ${ostatnia.feeling}/5`}
+                </span>
               </span>
               {onOpenLast && (
                 <Button size="sm" aria-label="Edytuj ostatnią noc" onClick={() => onOpenLast(ostatnia)}>
