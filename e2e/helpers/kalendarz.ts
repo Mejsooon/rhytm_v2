@@ -105,9 +105,10 @@ export async function zasiejZadanie(
   if (error) throw new Error(`Nie udało się zasiać zadania: ${error.message}`);
 }
 
-// Czeka na siatkę (cała doba o stałej wysokości godziny, przewinięta do 07:00 przy montażu)
+// Czeka, aż siatka (cała doba o stałej wysokości godziny) zrobi początkowe przewinięcie do 07:00.
+// Klik czy przeciągnięcie przed tym trafiłoby w inną godzinę, a pomiar ramek bloków byłby przesunięty.
 export async function czekajNaSiatke(page: Page) {
-  await expect(page.getByTestId("przewijanie")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByTestId("przewijanie")).toHaveAttribute("data-gotowa", "true", { timeout: 10_000 });
 }
 
 // Wysokość godziny w px: kolumna dnia ma zawsze pełne 24 godziny

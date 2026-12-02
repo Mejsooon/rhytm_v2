@@ -134,6 +134,8 @@ export function TimeGrid({
       trwajacy && days.includes(today) ? trwajacy.startMin : GODZINA_STARTOWA * 60;
     if (przewijanie.current) {
       przewijanie.current.scrollTop = Math.max(0, (odMinuty / 60) * wysokoscGodziny);
+      // Testy e2e czekają na to przewinięcie: klik czy przeciągnięcie przed nim trafiłby w inną godzinę
+      przewijanie.current.dataset.gotowa = "true";
     }
     // Tylko przy montażu i zmianie dni/wariantu — nie przewijamy na każdy upływ minuty
     // eslint-disable-next-line react-hooks/exhaustive-deps

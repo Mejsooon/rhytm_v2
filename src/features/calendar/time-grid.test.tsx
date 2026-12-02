@@ -341,7 +341,8 @@ describe("TimeGrid", () => {
     expect(screen.getByTestId("kolumna-2026-11-17").style.height).toBe(`${24 * 48}px`);
     expect(screen.getByText("07:00")).toBeInTheDocument();
     expect(screen.getByText("23:00")).toBeInTheDocument();
-    expect(screen.getByTestId("przewijanie")).not.toHaveAttribute("data-gotowa");
+    // Znacznik gotowości dla e2e: ustawiany po początkowym przewinięciu
+    expect(screen.getByTestId("przewijanie")).toHaveAttribute("data-gotowa", "true");
   });
 
   it("widok dnia: godzina ma 52 px, a start przewinięcia to 07:00", () => {
