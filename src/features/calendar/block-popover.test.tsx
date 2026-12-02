@@ -125,7 +125,7 @@ describe("BlockPopover", () => {
   it("wygląd .pop z CToday: bez paddingu, Edytuj secondary, Usuń destructive-outline, pole .igroup", () => {
     wyrenderuj();
     const dymek = screen.getByRole("dialog", { name: "Szczegóły bloku" });
-    expect(dymek).toHaveClass("rounded-lg", "border-border", "p-0", "shadow-lg");
+    expect(dymek).toHaveClass("rounded-[14px]", "border-border", "p-0", "shadow-lg");
     expect(screen.getByRole("button", { name: "Edytuj" })).toHaveClass("h-7", "border-input", "bg-white");
     expect(screen.getByRole("button", { name: "Usuń" })).toHaveClass("h-7", "text-destructive-foreground");
     // Stopka na szarym tle (web)
