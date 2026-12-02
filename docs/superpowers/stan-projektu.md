@@ -38,7 +38,9 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 - Makiety `NW*`/`MN*` pobrane; projekt `specs/2026-11-30-northwind-design.md`. Spec zaakceptowany; plan etapu 0: `plans/2026-11-30-northwind-etap-0-fundament.md`.
 - Zastępuje listę „Następne (od 2026-11-29)” niżej.
 
-- **Etap 2 (Dziś)** w toku: gałąź `feat/northwind-dzis`, plan `plans/2026-12-01-northwind-etap-2-dzis.md`, wszystkie 9 zadań zrobione; migracja `20261212100000_twoj_sport.sql` czeka na uruchomienie przez Mejsona (`pnpm exec supabase db push --remote`), scalenie po „migracja przeszła” i „scal do main”.
+- **Etap 4 (Nawyki i sen)** w toku: gałąź `feat/northwind-nawyki`, plan `plans/2026-12-02-northwind-etap-4-nawyki-i-sen.md` (8 zadań, bez migracji); czeka na wybór sposobu wykonania.
+- **Etap 3 (Kalendarz)** scalony 2.12 (PR 34, `a22e322`), poprawki: PR 35 (cała doba, bez ustawienia „Godziny siatki”, `8864668`), PR 36 (bez ramki „Brak bloków w tym dniu”, `76a3973`); bez migracji; czeka na sprawdzenie.
+- **Etap 2 (Dziś)** scalony 1.12 (PR 33, `07990c2`), migracja `20261212100000_twoj_sport.sql` wykonana na produkcji; czeka na sprawdzenie.
 - Etap 0 (Fundament) scalony 30.11 (PR 31, z makietami i projektem z PR 30); bez migracji; czeka na sprawdzenie. Etap 1 (powłoka i katalog modułów) scalony 1.12 (PR 32), migracja `20261211100000_katalog_modulow.sql` wykonana na produkcji; czeka na sprawdzenie. Dalej: etap 2 (Dziś), na sygnał Mejsona. Plan: `plans/2026-12-01-northwind-etap-1-powloka.md`. Zadania 1–7 zrobione (migracja `20261211100000_katalog_modulow.sql` usuwa strony bez szablonu i bloki nie-tabelowe; e2e przepisane na katalog modułów, nieuruchomione lokalnie). Dalej: PR, policzenie danych do usunięcia na produkcji, `db push` przez Mejsona, potem scalenie po „scal do main”.
 
 ## W toku
