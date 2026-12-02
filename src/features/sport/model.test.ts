@@ -436,6 +436,7 @@ describe("templateOccurrences", () => {
 describe("sessionItems", () => {
   const sesja = (o: Partial<SessionRow>): SessionRow => ({
     started_at: null,
+    skipped_at: null,
     id: "s1",
     user_id: "u",
     type: "run",

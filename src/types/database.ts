@@ -991,9 +991,37 @@ export type Database = {
         };
         Relationships: [];
       };
+      sport_views: {
+        Row: {
+          created_at: string;
+          filter: Json;
+          id: string;
+          name: string;
+          position: number;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          filter?: Json;
+          id?: string;
+          name: string;
+          position?: number;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          filter?: Json;
+          id?: string;
+          name?: string;
+          position?: number;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       sport_sessions: {
         Row: {
           started_at: string | null;
+          skipped_at: string | null;
           completed: boolean;
           created_at: string | null;
           difficulty: number | null;
@@ -1010,6 +1038,7 @@ export type Database = {
         };
         Insert: {
           started_at?: string | null;
+          skipped_at?: string | null;
           completed?: boolean;
           created_at?: string | null;
           difficulty?: number | null;
@@ -1026,6 +1055,7 @@ export type Database = {
         };
         Update: {
           started_at?: string | null;
+          skipped_at?: string | null;
           completed?: boolean;
           created_at?: string | null;
           difficulty?: number | null;
