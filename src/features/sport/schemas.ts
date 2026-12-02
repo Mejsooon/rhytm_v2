@@ -81,6 +81,32 @@ export const gymPlanSchema = z
   })
   .refine((v) => v.end > v.start, { message: "Koniec musi być po początku.", path: ["end"] });
 
+// Okno „Zmień termin treningu” dla biegu i innego sportu
+export const rescheduleSchema = z
+  .object({
+    id: idSchema,
+    date: isoDateSchema,
+    start: godzina,
+    end: godzina,
+    showInCalendar: z.boolean(),
+  })
+  .refine((v) => v.end > v.start, { message: "Koniec musi być po początku.", path: ["end"] });
+
+// Zapisany widok listy Sportu: nazwa 1–40 znaków i filtr (lustro sport_views z migracji)
+export const sportViewSchema = z.object({
+  name: z.string().trim().min(1, "Podaj nazwę widoku.").max(40, "Nazwa może mieć maksymalnie 40 znaków."),
+  filter: z.object({
+    kind: z.enum(["all", "run", "gym", "other", "planned"]),
+    status: z.enum(["planned", "in_progress", "done", "skipped"]).nullable(),
+    query: z.string().max(100),
+    sort: z.object({
+      by: z.enum(["date", "title", "distance", "duration", "effort"]),
+      dir: z.enum(["asc", "desc"]),
+    }),
+    scope: z.enum(["week", "records"]).optional(),
+  }),
+});
+
 export const exerciseNameSchema = z
   .string()
   .trim()
