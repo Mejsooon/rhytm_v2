@@ -109,7 +109,7 @@ describe("HabitsView na telefonie", () => {
   it("„+” na telefonie otwiera arkusz (Zapisz w nagłówku), nie okno web", async () => {
     render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
     await userEvent.click(
-      within(telefon()).getByRole("button", { name: "Nowy nawyk" }),
+      within(telefon()).getByRole("button", { name: "Dodaj nawyk" }),
     );
     const okno = screen.getByRole("dialog", { name: "Nowy nawyk" });
     expect(

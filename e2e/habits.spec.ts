@@ -270,7 +270,6 @@ test.describe("nawyki i sen (telefon)", () => {
     await page.goto("/nawyki");
     const m = page.getByTestId("m-nawyki");
 
-    await m.getByRole("radio", { name: "Sen" }).click();
     await m.getByRole("button", { name: "Dodaj wpis snu" }).click();
     const arkusz = page.getByRole("dialog", { name: "Wpis snu" });
     // 23:00 → 22:45 (−) i 07:00 → 07:15 (+): razem 8:30
@@ -285,7 +284,6 @@ test.describe("nawyki i sen (telefon)", () => {
     await expect(m.getByRole("button", { name: /· 8:30 h$/ })).toHaveCount(1);
     await expect(m.getByRole("button", { name: /· 8:30 h$/ })).toBeVisible();
 
-    await m.getByRole("radio", { name: "Nawyki" }).click();
     const zapis = poZapisie(page);
     await m.getByRole("checkbox", { name: "Czytanie" }).click();
     await expect(m.getByRole("checkbox", { name: "Czytanie" })).toHaveAttribute(

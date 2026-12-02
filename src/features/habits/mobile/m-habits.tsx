@@ -77,9 +77,11 @@ export function MHabits({
   onNewSleep: (date: IsoDate) => void;
 }) {
   const { today, weekStart, habits } = data;
-  const [zakladka, setZakladka] = useState<"nawyki" | "sen">(
-    initialTab === "sen" ? "sen" : "nawyki",
-  );
+  // Jeden przewijany ekran (Northwind): ?tab=sen przewija do karty Sen
+  const kartaSnu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (initialTab === "sen") kartaSnu.current?.scrollIntoView?.({ block: "start" });
+  }, [initialTab]);
   // Stuknięty dzień heatmapy i słupek snu
   const [dzien, setDzien] = useState<IsoDate | null>(null);
   const [zakres, setZakres] = useState<"14" | "30">("14");
@@ -139,7 +141,7 @@ export function MHabits({
     if (ramkaHeatmapy.current) {
       ramkaHeatmapy.current.scrollLeft = ramkaHeatmapy.current.scrollWidth;
     }
-  }, [zwarty, zakresHeatmapy, zakladka]);
+  }, [zwarty, zakresHeatmapy]);
 
   // ——— Sen ———
   // Ostatnia noc = wpis z najpóźniejszą datą (nie z przyszłości), jak SleepCard
@@ -194,27 +196,15 @@ export function MHabits({
         <Button
           variant="ghost"
           icon
-          aria-label="Nowy nawyk"
+          aria-label="Dodaj nawyk"
           onClick={onNewHabit}
         >
           <Plus size={20} aria-hidden="true" />
         </Button>
       </header>
 
-      <div className="mx-4 mt-3 mb-2">
-        <Segment
-          ariaLabel="Widok"
-          value={zakladka}
-          onChange={setZakladka}
-          options={[
-            { value: "nawyki", label: "Nawyki" },
-            { value: "sen", label: "Sen" },
-          ]}
-        />
-      </div>
-
       <div className="flex flex-col gap-4 px-4 pt-1 pb-6">
-        {zakladka === "nawyki" && habits.length === 0 && (
+        {habits.length === 0 && (
           // Stan pusty jak na webie
           <Card className="items-center gap-3 px-4 py-12 text-center">
             <p className="m-0 text-sm text-muted-foreground">
@@ -226,7 +216,7 @@ export function MHabits({
           </Card>
         )}
 
-        {zakladka === "nawyki" && habits.length > 0 && (
+        {habits.length > 0 && (
           <>
             {/* Pierścień dnia (jest w makiecie) */}
             <Card className="flex-row items-center gap-3.5 p-3.5">
@@ -453,8 +443,8 @@ export function MHabits({
           </>
         )}
 
-        {zakladka === "sen" && (
-          <>
+        {(
+          <div ref={kartaSnu} className="flex scroll-mt-4 flex-col gap-4">
             <div className="grid grid-cols-2 gap-3">
               <Card>
                 {ostatnia ? (
@@ -603,7 +593,7 @@ export function MHabits({
               <Moon size={18} aria-hidden="true" />
               Dodaj wpis snu
             </Button>
-          </>
+          </div>
         )}
       </div>
     </div>
