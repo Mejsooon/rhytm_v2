@@ -70,6 +70,7 @@ export function MBlockSheet({
   tasks = [],
   applyOptimistic,
   onDone,
+  onScheduleDelete,
 }: {
   mode: "create" | "edit";
   initial: BlockDialogInitial;
@@ -83,6 +84,8 @@ export function MBlockSheet({
   applyOptimistic?: ApplyOptimistic;
   // Zamknięcie arkusza: po zapisie albo po „Anuluj”
   onDone: () => void;
+  // Odroczone usunięcie z „Cofnij” (5 s): widok ukrywa blok i sam woła akcję; bez tego usuwamy od razu
+  onScheduleDelete?: (o: Occurrence, zakres: Scope) => void;
 }) {
   const [krok, setKrok] = useState<"formularz" | "zakres" | "usuwanie">(
     "formularz",
@@ -331,6 +334,7 @@ export function MBlockSheet({
         clock={clock}
         onDeleted={onDone}
         onCancel={() => setKrok("formularz")}
+        onSchedule={onScheduleDelete && ((zakres) => onScheduleDelete(doUsuniecia, zakres))}
       />
     );
   }
@@ -693,6 +697,7 @@ export function MBlockSheet({
           clock={clock}
           onDeleted={onDone}
           onCancel={() => setKrok("formularz")}
+          onSchedule={onScheduleDelete && ((zakres) => onScheduleDelete(doUsuniecia, zakres))}
         />
       )}
     </>

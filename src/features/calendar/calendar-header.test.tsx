@@ -29,11 +29,11 @@ describe("CalendarHeader", () => {
   it("pokazuje tytuł miesiąca i etykietę tygodnia", () => {
     wyrenderuj();
     expect(
-      screen.getByRole("heading", { name: "Listopad 2026" }),
+      screen.getByRole("heading", { level: 2, name: "Listopad 2026" }),
     ).toBeInTheDocument();
-    // Numer tygodnia w pasku web (obok tytułu h1), nie w nagłówku telefonu
+    // Numer tygodnia w pasku web (obok tytułu), nie w nagłówku telefonu
     const pasekWeb = screen
-      .getByRole("heading", { level: 1 })
+      .getByRole("heading", { level: 2, name: "Listopad 2026" })
       .closest("header")!;
     expect(within(pasekWeb).getByText("tydz. 47 · 16–22 listopada")).toBeInTheDocument();
   });
@@ -61,7 +61,7 @@ describe("CalendarHeader", () => {
   it("widok dnia: tytuł z dniem tygodnia i podtytuł „N z M bloków”", () => {
     wyrenderuj({ view: "dzien", date: "2026-11-17", subtitle: "2 z 5 bloków" });
     expect(
-      screen.getByRole("heading", { level: 1, name: "Wtorek, 17 listopada" }),
+      screen.getByRole("heading", { level: 2, name: "Wtorek, 17 listopada" }),
     ).toBeInTheDocument();
     expect(screen.getByText("2 z 5 bloków")).toBeInTheDocument();
   });
@@ -69,18 +69,19 @@ describe("CalendarHeader", () => {
   it("widok miesiąca: tytuł miesiąca i podtytuł z liczbą wpisów", () => {
     wyrenderuj({ view: "miesiac", subtitle: "3 wpisy widoczne" });
     expect(
-      screen.getByRole("heading", { level: 1, name: "Listopad 2026" }),
+      screen.getByRole("heading", { level: 2, name: "Listopad 2026" }),
     ).toBeInTheDocument();
     expect(screen.getByText("3 wpisy widoczne")).toBeInTheDocument();
   });
 
-  it("jeden pasek: bez okruszków i bez menu „Kategorie”, z przyciskiem panelu", () => {
+  it("pasek górny z okruszkami „Kalendarz”, „Ustawienia kalendarza” i „Dodaj blok”; pasek narzędzi z przyciskiem panelu", () => {
     wyrenderuj();
-    expect(screen.queryByText("Pokaż")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Panel kalendarza" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { level: 1, name: "Kalendarz" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ustawienia kalendarza" })).toHaveAttribute("href", "/ustawienia/kalendarz");
+    expect(screen.getByRole("button", { name: "Schowaj panel kalendarza" })).toHaveAttribute("aria-pressed", "true");
     // Telefon w tygodniu: bez „Kategorie” (jak w makiecie)
     expect(screen.queryByRole("button", { name: /Kategorie/ })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Nowy blok" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Dodaj blok" })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Nowy wpis" })).toHaveLength(1);
   });
 
@@ -88,7 +89,7 @@ describe("CalendarHeader", () => {
     wyrenderuj({ weekStart: "sun" }); // 15–21.11, środa 18.11 w tygodniu 47
     // Numer tygodnia w pasku web (obok tytułu h1), nie w nagłówku telefonu
     const pasekWeb = screen
-      .getByRole("heading", { level: 1 })
+      .getByRole("heading", { level: 2, name: "Listopad 2026" })
       .closest("header")!;
     expect(within(pasekWeb).getByText("tydz. 47 · 15–21 listopada")).toBeInTheDocument();
     expect(
@@ -99,10 +100,10 @@ describe("CalendarHeader", () => {
     ).toHaveAttribute("href", "/kalendarz?widok=tydzien&data=2026-11-11");
   });
 
-  it("Nowy blok woła callback", async () => {
+  it("Dodaj blok woła callback", async () => {
     const { onNewBlock } = wyrenderuj();
     await userEvent.click(
-      screen.getAllByRole("button", { name: "Nowy blok" })[0],
+      screen.getAllByRole("button", { name: "Dodaj blok" })[0],
     );
     expect(onNewBlock).toHaveBeenCalledTimes(1);
   });
@@ -124,6 +125,9 @@ describe("CalendarHeader", () => {
     expect(
       screen.queryByRole("button", { name: "Następny dzień" }),
     ).not.toBeInTheDocument();
+    // Dzień: nazwa miesiąca i pod nią „rok · tydzień N” (MNCalendarDay)
+    expect(screen.getByRole("heading", { level: 2, name: "Listopad" })).toBeInTheDocument();
+    expect(screen.getByText("2026 · tydzień 47")).toBeInTheDocument();
     // Telefon: „Szukaj” to link do /szukaj, a „Kategorie” otwiera okno
     expect(screen.getByRole("link", { name: "Szukaj" })).toHaveAttribute(
       "href",
@@ -179,12 +183,14 @@ describe("CalendarHeader", () => {
     );
   });
 
-  it("przycisk panelu woła onTogglePanel, a Nowy blok to .btnp z ikoną", async () => {
+  it("przycisk panelu woła onTogglePanel i zmienia nazwę, a Dodaj blok to przycisk główny z ikoną", async () => {
     const onTogglePanel = vi.fn();
-    render(<CalendarHeader view="tydzien" date="2026-11-18" today="2026-11-17" weekStart="mon" onTogglePanel={onTogglePanel} />);
-    await userEvent.click(screen.getByRole("button", { name: "Panel kalendarza" }));
+    render(<CalendarHeader view="tydzien" date="2026-11-18" today="2026-11-17" weekStart="mon" panelOpen={false} onTogglePanel={onTogglePanel} />);
+    const panel = screen.getByRole("button", { name: "Pokaż panel kalendarza" });
+    expect(panel).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(panel);
     expect(onTogglePanel).toHaveBeenCalled();
-    const nowy = screen.getAllByRole("button", { name: "Nowy blok" })[0];
+    const nowy = screen.getAllByRole("button", { name: "Dodaj blok" })[0];
     expect(nowy.className).toContain("bg-primary");
     expect(nowy.querySelector("svg")).not.toBeNull();
   });

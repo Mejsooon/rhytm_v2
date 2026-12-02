@@ -124,10 +124,17 @@ export function BlockDetails({
     <div className="flex flex-col gap-3.5 text-sm">
       <div className="flex items-start gap-2.5 min-[800px]:px-4 min-[800px]:pt-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          {/* .cp-cat: kapsułka kategorii z kropką, tło i tekst w kolorze kategorii */}
+          <span
+            className="inline-flex h-6 w-fit items-center gap-1.5 rounded-[7px] px-2 text-xs font-semibold"
+            style={{
+              background: `${category?.color ?? "#a3a3a3"}1a`,
+              color: category?.color ?? "#525252",
+            }}
+          >
             <span
               aria-hidden="true"
-              className="size-2 flex-none rounded-full"
+              className="size-[7px] flex-none rounded-full"
               style={{ background: category?.color ?? "#a3a3a3" }}
             />
             {category?.name ?? "Bez kategorii"}
@@ -236,7 +243,7 @@ export function BlockDetails({
         </div>
       )}
 
-      <div className="flex items-center gap-2 border-t border-border pt-3 min-[800px]:rounded-b-[11px] min-[800px]:bg-black/[.025] min-[800px]:px-4 min-[800px]:pb-3">
+      <div className="flex items-center gap-2 border-t border-border pt-3 min-[800px]:rounded-b-[13px] min-[800px]:bg-[#fafafa] min-[800px]:px-4 min-[800px]:pb-3">
         <Button size="sm" onClick={onEdit} className="max-[799px]:h-11">
           Edytuj
         </Button>
@@ -302,7 +309,7 @@ export function BlockPopover({
           if (anchor.isConnected) anchor.focus();
         }}
         // .pop: promień 12 px, ramka border, cień shadow-lg, bez paddingu (sekcje mają własny)
-        className="max-h-(--radix-popover-content-available-height) w-[340px] overflow-y-auto rounded-lg border-border p-0 shadow-lg"
+        className="max-h-(--radix-popover-content-available-height) w-[310px] overflow-y-auto rounded-[14px] border-border p-0 shadow-lg"
       >
         <BlockDetails {...reszta} onClose={onClose} />
       </PopoverContent>

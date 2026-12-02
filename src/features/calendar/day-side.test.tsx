@@ -66,8 +66,17 @@ describe("DaySide („Plan dnia”)", () => {
     expect(onBlockClick).toHaveBeenCalledWith("Rano:2026-11-17", expect.any(HTMLElement));
   });
 
-  it("pusty dzień ma podpowiedź", () => {
+  it("pusty dzień: podpowiedź, „Zadania” jako myślnik i „Dodaj blok”", async () => {
+    const onAddBlock = vi.fn();
+    render(<DaySide occurrences={[]} tasks={[]} categories={[]} clock="24" onBlockClick={vi.fn()} onAddBlock={onAddBlock} />);
+    expect(screen.getByText("Brak bloków na ten dzień. Dodaj pierwszy albo kliknij w wolne miejsce siatki.")).toBeInTheDocument();
+    expect(screen.getByTestId("liczba-Zadania")).toHaveTextContent("—");
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
+    expect(onAddBlock).toHaveBeenCalled();
+  });
+
+  it("bez onAddBlock pusty dzień ma samą podpowiedź", () => {
     render(<DaySide occurrences={[]} tasks={[]} categories={[]} clock="24" onBlockClick={vi.fn()} />);
-    expect(screen.getByText("Brak bloków. Kliknij w siatkę, żeby dodać pierwszy.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dodaj blok" })).not.toBeInTheDocument();
   });
 });

@@ -190,11 +190,8 @@ export function TimeGrid({
         aria-haspopup="dialog"
         title={`Odnowienie ze strony ${r.pageTitle} — tylko podgląd`}
         onClick={(e) => onRenewalClick?.(r, e.currentTarget)}
-        className="box-border flex w-full min-w-0 cursor-pointer items-center gap-1 overflow-hidden rounded-[6px] border border-dashed bg-white px-1.5 py-[3px] text-left text-xs font-medium whitespace-nowrap text-[#404040] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        style={{
-          borderColor: otwarte ? "rgba(0,0,0,.4)" : "rgba(0,0,0,.24)",
-          boxShadow: otwarte ? "0 0 0 2px rgba(0,0,0,.08)" : undefined,
-        }}
+        className="box-border flex w-full min-w-0 cursor-pointer items-center gap-1 overflow-hidden rounded-[6px] border-0 bg-[#fff7ed] px-1.5 py-[3px] text-left text-xs font-medium whitespace-nowrap text-[#9a3412] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        style={{ boxShadow: otwarte ? "0 0 0 2px rgba(154,52,18,.24)" : undefined }}
       >
         <Repeat size={12} aria-hidden="true" className="flex-none" />
         <span className="min-w-0 truncate">
@@ -245,18 +242,16 @@ export function TimeGrid({
                     <div
                       key={dzien}
                       data-testid={`naglowek-${dzien}`}
-                      className="flex items-center gap-1.5 border-l border-border-soft px-2.5 pt-2 pb-1.5"
+                      className="flex flex-col items-center gap-0.5 border-l border-border-soft py-2"
                     >
                       <span className="text-xs font-medium text-muted-foreground">
                         {DNI_KROTKO[weekdayOf(dzien)]}
                       </span>
                       <span
                         data-dzis={jestDzis || undefined}
-                        className={
-                          jestDzis
-                            ? "inline-flex size-6 items-center justify-center rounded-full bg-destructive-strong text-[13px] leading-none font-semibold tracking-normal text-white tabular-nums"
-                            : "text-[13px] font-semibold"
-                        }
+                        className={`grid size-8 place-items-center rounded-[9px] text-lg leading-none font-semibold tracking-[-0.02em] tabular-nums ${
+                          jestDzis ? "bg-foreground text-[#fde68a]" : dzien < today ? "text-[#737373]" : "text-foreground"
+                        }`}
                       >
                         {Number(dzien.split("-")[2])}
                       </span>
@@ -303,7 +298,7 @@ export function TimeGrid({
                   data-dzis={days[0] === today || undefined}
                   className={
                     days[0] === today
-                      ? "inline-flex size-6 items-center justify-center rounded-full bg-destructive-strong text-[13px] leading-none font-semibold tracking-normal text-white tabular-nums"
+                      ? "inline-flex size-6 items-center justify-center rounded-md bg-foreground text-[13px] leading-none font-semibold tracking-normal text-[#fde68a] tabular-nums"
                       : "text-[13px] font-semibold"
                   }
                 >
@@ -514,12 +509,13 @@ export function TimeGrid({
                           }
                           title={`${o.title} ${godzinyBloku}`}
                           // Fokus jako outline z odstępem: inline boxShadow zaznaczenia nie może go zasłonić
-                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch overflow-hidden text-left text-foreground outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${variant === "week" ? `rounded-[8px] px-2 ${kompakt ? "justify-center py-0" : "py-1"}` : `rounded-md px-3 ${kompakt ? "justify-center py-0" : "py-[7px]"}`}`}
+                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch overflow-hidden text-left text-foreground outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${variant === "week" ? `rounded-[6px] px-2 ${kompakt ? "justify-center py-0" : "py-1"}` : `rounded-md px-3 ${kompakt ? "justify-center py-0" : "py-[7px]"}`}`}
                           style={{
-                            // CCalendar: tło kolor+12, ramka 1 px kolor+4d, bez paska po lewej;
+                            // NWCalendar: tło kolor+12, ramka 1 px rgba(0,0,0,.07), pasek 3 px w kolorze kategorii;
                             // zaznaczony ma pierścień 2 px biały + 4 px kolor+66
                             background: `${kolor}12`,
-                            border: `1px solid ${kolor}4d`,
+                            border: "1px solid rgba(0,0,0,.07)",
+                            borderLeft: `3px solid ${kolor}`,
                             ...(ciasny
                               ? { borderTopWidth: 0, borderBottomWidth: 0 }
                               : {}),
@@ -613,14 +609,15 @@ export function TimeGrid({
                           data-planned={i.planned || undefined}
                           draggable={false}
                           title={`${i.title} ${godzinyTreningu}`}
-                          className={`box-border flex h-full w-full flex-col items-stretch overflow-hidden text-left text-foreground outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${i.planned ? "bg-background" : ""} ${variant === "week" ? `rounded-[8px] px-2 ${kompakt ? "justify-center py-0" : "py-1"}` : `rounded-md px-3 ${kompakt ? "justify-center py-0" : "py-[7px]"}`}`}
+                          className={`box-border flex h-full w-full flex-col items-stretch overflow-hidden text-left text-foreground outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${i.planned ? "bg-background" : ""} ${variant === "week" ? `rounded-[6px] px-2 ${kompakt ? "justify-center py-0" : "py-1"}` : `rounded-md px-3 ${kompakt ? "justify-center py-0" : "py-[7px]"}`}`}
                           style={{
                             ...(i.planned
                               ? {}
                               : { background: `${SPORT_COLOR}12` }),
                             border: i.planned
-                              ? `1px dashed ${SPORT_COLOR}`
-                              : `1px solid ${SPORT_COLOR}4d`,
+                              ? `1px dashed ${SPORT_COLOR}99`
+                              : "1px solid rgba(0,0,0,.07)",
+                            borderLeft: `3px ${i.planned ? "dashed" : "solid"} ${SPORT_COLOR}`,
                             ...(ciasny
                               ? { borderTopWidth: 0, borderBottomWidth: 0 }
                               : {}),

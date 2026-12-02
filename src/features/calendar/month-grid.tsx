@@ -114,11 +114,11 @@ export function MonthGrid({
             const weekend = weekdayOf(dzien) >= 6;
             const wpisy = poDniach.get(dzien) ?? [];
             const kiedy = `${String(d).padStart(2, "0")}.${String(m).padStart(2, "0")}`;
-            // Numer w kółku 24 px (size-6); dziś czerwone kółko, dni spoza miesiąca wyszarzone
+            // Numer w kwadracie 24 px (size-6); dziś ciemny kwadrat z żółtym numerem, dni spoza miesiąca wyszarzone
             const numerKlasy = !wMiesiacu
               ? "text-faint-foreground"
               : dzien === today
-                ? "bg-destructive-strong font-semibold text-white"
+                ? "bg-foreground font-semibold text-[#fde68a]"
                 : "font-medium text-foreground";
 
             return (
@@ -147,7 +147,7 @@ export function MonthGrid({
               >
                 <span
                   data-testid={`numer-${dzien}`}
-                  className={`mb-2 inline-flex size-6 items-center justify-center rounded-full text-xs leading-none tracking-normal tabular-nums ${numerKlasy}`}
+                  className={`mb-2 inline-flex size-6 items-center justify-center rounded-[7px] text-xs leading-none tracking-normal tabular-nums ${numerKlasy}`}
                 >
                   {d}
                 </span>

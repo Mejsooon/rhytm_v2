@@ -58,6 +58,7 @@ import {
 } from "./scope";
 import { TimeGrid } from "./time-grid";
 import { useCalendarStore, type CalendarChange } from "./use-calendar-store";
+import { isHiddenByJob, useDeferredDelete } from "./use-deferred-delete";
 import { viewRange, type CalendarView } from "./view-range";
 
 function godzina(minuty: number): string {
@@ -146,6 +147,10 @@ export function CalendarView({
     [daneSerwera, odnowieniaSerwera],
   );
   const { data, applyOptimistic } = useCalendarStore(wejscie);
+  // Usunięcie bloku z „Cofnij” przez 5 s: blok znika od razu, akcja rusza po czasie
+  const odroczone = useDeferredDelete({
+    commit: (j) => changeOccurrence({ blockId: j.blockId, date: j.date, scope: j.scope, delete: true }),
+  });
   const { weekStart } = data.profile;
 
   // Zegar: start z wartości serwera (bez rozjazdu hydracji), potem co minutę w strefie profilu.
@@ -240,12 +245,11 @@ export function CalendarView({
   const ukryte = new Set(
     data.categories.filter((k) => k.hidden).map((k) => k.id),
   );
-  const widoczne = wystapienia.filter(
-    (o) => !o.categoryId || !ukryte.has(o.categoryId),
-  );
-  const widoczneTel = wystapieniaTel.filter(
-    (o) => !o.categoryId || !ukryte.has(o.categoryId),
-  );
+  const widocznyBlok = (o: Occurrence) =>
+    (!o.categoryId || !ukryte.has(o.categoryId)) &&
+    !odroczone.hidden.some((j) => isHiddenByJob(o, j));
+  const widoczne = wystapienia.filter(widocznyBlok);
+  const widoczneTel = wystapieniaTel.filter(widocznyBlok);
   // Warstwa „Treningi” chowa tylko wpisy z modułu Sport, nie bloki
   const treningi = warstwy.showSport ? data.sport : [];
 
@@ -640,6 +644,42 @@ export function CalendarView({
     />
   );
 
+  // Usunięcie z „Cofnij”: blok znika od razu, akcja rusza po 5 s (dymek, arkusz szczegółów i arkusz edycji)
+  function planujUsuniecie(o: Occurrence, zakres: Scope) {
+    const oryginalna = o.key.slice(o.blockId.length + 1) as IsoDate;
+    const dzien = `${oryginalna.slice(8, 10)}.${oryginalna.slice(5, 7)}`;
+    odroczone.schedule(
+      { id: `${o.key}:${zakres}:${Date.now()}`, blockId: o.blockId, date: oryginalna, scope: zakres },
+      zakres === "all" && !o.recurrence
+        ? `Usunięto „${o.title}”`
+        : zakres === "all"
+          ? `Usunięto wszystkie „${o.title}”`
+          : zakres === "following"
+            ? `Usunięto „${o.title}” od ${dzien}`
+            : `Usunięto „${o.title}” z ${dzien}`,
+    );
+  }
+
+  // Dziś (w widoku dnia: wybrany dzień) i najbliższa pełna godzina, 60 min; po 23:00 zostaje 23:00
+  function nowyBlokDzis() {
+    setWybrany(null);
+    const start = Math.min((Math.floor(nowMinutes / 60) + 1) * 60, 23 * 60);
+    setOkno({
+      typ: "blok",
+      mode: "create",
+      initial: {
+        title: "",
+        categoryId: null,
+        date: view === "dzien" ? date : today,
+        startMin: start,
+        durationMin: Math.min(warstwy.blockMin, 1440 - start),
+        recurrence: null,
+        note: "",
+        remind: true,
+      },
+    });
+  }
+
   return (
     <>
       <div
@@ -677,27 +717,7 @@ export function CalendarView({
               Math.min((Math.floor(nowMinutes / 60) + 1) * 60, 23 * 60),
             )
           }
-          // Dziś (w widoku dnia: wybrany dzień) i najbliższa pełna godzina, 60 min; po 23:00 zostaje 23:00
-          onNewBlock={() => {
-            setWybrany(null);
-            setOkno({
-              typ: "blok",
-              mode: "create",
-              initial: {
-                title: "",
-                categoryId: null,
-                date: view === "dzien" ? date : today,
-                startMin: Math.min(
-                  (Math.floor(nowMinutes / 60) + 1) * 60,
-                  23 * 60,
-                ),
-                durationMin: Math.min(warstwy.blockMin, 1440 - Math.min((Math.floor(nowMinutes / 60) + 1) * 60, 23 * 60)),
-                recurrence: null,
-                note: "",
-                remind: true,
-              },
-            });
-          }}
+          onNewBlock={nowyBlokDzis}
         />
         <div className="flex min-h-0 flex-1 max-[799px]:hidden">
         {panel && (
@@ -734,6 +754,7 @@ export function CalendarView({
               tasks={data.tasks}
               categories={data.categories}
               clock={data.profile.clock}
+              onAddBlock={nowyBlokDzis}
               onBlockClick={(key) => {
                 setOdnowienie(null);
                 setWybrany((w) => (w === key ? null : key));
@@ -959,6 +980,7 @@ export function CalendarView({
           tasks={data.tasks}
           applyOptimistic={applyOptimistic}
           onDone={zamknijOknoBloku}
+          onScheduleDelete={planujUsuniecie}
         />
       )}
       {okno?.typ === "blok" && !okno.tel && (
@@ -1042,6 +1064,7 @@ export function CalendarView({
           clock={data.profile.clock}
           onDeleted={() => setOkno(null)}
           onCancel={() => setOkno(null)}
+          onSchedule={(zakres) => planujUsuniecie(okno.occurrence, zakres)}
         />
       )}
     </>

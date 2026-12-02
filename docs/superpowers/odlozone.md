@@ -307,3 +307,11 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Okno danych `loadToday` obejmuje dwa miesiące bloków i zadań przy każdym wejściu na Dziś (do pomiaru, gdy będzie wolno).
 - Nowy własny sport z karty „Twój sport” to klucz w `tracked_sports` bez wiersza `activity_kinds` (powstaje przy pierwszym zapisie aktywności).
 - Przegląd gałęzi (Minor): numer tygodnia „vs tyg. N” przy tygodniu od niedzieli (brać środek tygodnia); sen z 60 dni pomija noc przy porównaniu miesiąca 31. dnia; „bez zmian” zamiast „brak porównania” w kafelkach Nawyki i Sen bez danych z poprzedniego okresu; kafelek własnego sportu bez celu „0 / 0 sesje” i odmiana „sesje/pominięty”; porównanie końca miesiąca (31.03 vs 28.02); `aria-selected` na `<tr>` i `role=toolbar` bez strzałek; `loadTodaySubscriptions` połyka błąd bazy; `todaySummaries` i `dayPlan` liczone podwójnie (web i telefon).
+
+## Northwind, etap 3 (Kalendarz, 2026-12-02)
+- Usunięcie bloku w Dziś (tabela planu, telefon) jest natychmiastowe; „Cofnij” przez 5 s działa tylko w kalendarzu.
+- Linia „Powtarza się …” z dymku bloku w makiecie jest w stopce jako plakietka (bez zdania w nagłówku).
+- Wiersz „cały dzień” i nagłówki weekendu w siatce bez tła `#fafafa` (kolumny mają).
+- Warstwa Google, przycisk „Zrobione”, wybór wyprzedzenia przypomnienia (5/10 min) poza zakresem.
+- Przegląd (Minor): ukryte po sukcesie usunięcia zostają ukryte do przeładowania (Activity); liczniki dnia i pusty stan siatki liczą blok czekający na usunięcie; rok w nagłówku dnia na telefonie z `date` zamiast ze środka tygodnia (1.01.2027 → „tydzień 53”); blokada podwójnego usunięcia pomijana na ścieżce `onSchedule`; 4+ nakładających się bloków w wąskiej kolumnie zachodzą na sąsiada.
+- Zamknięcie karty w trakcie 5 s „Cofnij”: zwykły fetch może zostać przerwany (potrzebny route handler z `keepalive`); blok może wrócić po ponownym otwarciu.
