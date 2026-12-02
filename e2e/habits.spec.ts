@@ -193,10 +193,10 @@ test.describe("nawyki: archiwum i ilość (web)", () => {
 
     await web.getByRole("button", { name: "Więcej: Medytacja" }).click();
     await page.getByRole("button", { name: "Archiwizuj" }).click();
-    await expect(web.getByRole("link", { name: /^Archiwums*1$/ })).toBeVisible();
+    await expect(web.getByRole("link", { name: /^Archiwum\s*1$/ })).toBeVisible();
     await expect(web.getByRole("link", { name: "Medytacja" })).toHaveCount(0);
 
-    await web.getByRole("link", { name: /^Archiwums*1$/ }).click();
+    await web.getByRole("link", { name: /^Archiwum\s*1$/ }).click();
     await expect(page).toHaveURL(/\/nawyki\/archiwum$/);
     await page.getByRole("button", { name: "Przywróć" }).filter({ visible: true }).click();
     await expect(page.getByText("Archiwum jest puste.")).toBeVisible();
