@@ -176,10 +176,10 @@ export function CalendarHeader({
         {/* Nagłówek telefonu wg CM*: dzień „Listopad” + „tydz. N”, tydzień etykieta + zakres dni, miesiąc etykieta roku + nazwa */}
         <header className="m-head">
           {mobileView === "dzien" ? (
-            <div className="flex min-w-0 flex-1 items-baseline gap-2">
+            <div className="min-w-0 flex-1">
               <h2 className="m-title">{miesiacWielka}</h2>
-              <span className="text-xs font-medium text-muted-foreground">
-                {`tydz. ${isoWeekNumber(date)}`}
+              <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                {`${rok} · tydzień ${isoWeekNumber(dniTygodnia[3])}`}
               </span>
             </div>
           ) : mobileView === "tydzien" ? (

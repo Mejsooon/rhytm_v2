@@ -125,6 +125,9 @@ describe("CalendarHeader", () => {
     expect(
       screen.queryByRole("button", { name: "Następny dzień" }),
     ).not.toBeInTheDocument();
+    // Dzień: nazwa miesiąca i pod nią „rok · tydzień N” (MNCalendarDay)
+    expect(screen.getByRole("heading", { level: 2, name: "Listopad" })).toBeInTheDocument();
+    expect(screen.getByText("2026 · tydzień 47")).toBeInTheDocument();
     // Telefon: „Szukaj” to link do /szukaj, a „Kategorie” otwiera okno
     expect(screen.getByRole("link", { name: "Szukaj" })).toHaveAttribute(
       "href",
