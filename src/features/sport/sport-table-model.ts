@@ -2,6 +2,7 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { MIESIACE } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
+import type { TrackedSports } from "@/features/today/model";
 import type { SportProfile } from "./load-sport";
 import { formatDuration, formatKm, formatPace, formatVolume, plPlural, sessionVolume, weekStats, type SportItem } from "./model";
 import { sportRecords, stats, weekStartOf, wZakresie, type Dane, type Filtr, type Rekord } from "./overview-model";
@@ -196,6 +197,30 @@ export function tableCells(i: SportItem, dane: Dane, today: IsoDate) {
     effort: i.difficulty,
     note: i.note?.trim() || "—",
   };
+}
+
+// Wariant „Twój sport” na telefonie: dokładnie jeden włączony sport i nie jest to bieg ani siłownia
+export function ownSport(tracked: TrackedSports | undefined): string | null {
+  if (!tracked) return null;
+  const wlaczone = Object.entries(tracked).filter(([, w]) => w.on).map(([k]) => k);
+  return wlaczone.length === 1 && wlaczone[0] !== "run" && wlaczone[0] !== "gym" ? wlaczone[0] : null;
+}
+
+// Podtytuł telefonu (MNSport): „Listopad: 42,4 km · 4 siłownie · 2 inne”
+export function phoneSubline(items: SportItem[], today: IsoDate): string {
+  const s = stats(wZakresie(items, `${today.slice(0, 7)}-01`, `${today.slice(0, 7)}-31`));
+  const miesiac = MIESIACE[Number(today.slice(5, 7)) - 1];
+  return [
+    `${miesiac.charAt(0).toUpperCase()}${miesiac.slice(1)}: ${formatKm(s.km)} km`,
+    ...(s.gym ? [plPlural(s.gym, "siłownia", "siłownie", "siłowni")] : []),
+    ...(s.other ? [plPlural(s.other, "inny", "inne", "innych")] : []),
+  ].join(" · ");
+}
+
+// Wykonane treningi bieżącego miesiąca: km biegu, liczba i łączny czas
+export function monthTotals(items: SportItem[], today: IsoDate): { km: number; done: number; durationS: number } {
+  const s = stats(wZakresie(items, `${today.slice(0, 7)}-01`, `${today.slice(0, 7)}-31`));
+  return { km: s.km, done: s.runs + s.gym + s.other, durationS: s.totalS };
 }
 
 // „Listopad: 42,4 km biegu · 4 treningi na siłowni · 2 inne sporty · 3 rekordy”
