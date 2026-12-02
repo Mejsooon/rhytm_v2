@@ -615,7 +615,6 @@ export function CalendarView({
       variant={view === "dzien" ? "day" : "week"}
       blockMin={warstwy.blockMin}
       timeZone={data.profile.timezone}
-      totalCount={view === "dzien" ? wystapienia.length : undefined}
       selectedKey={wybrany}
       // Ponowny klik w ten sam blok zamyka dymek; blok zamyka dymek odnowienia
       onBlockClick={(key) => {

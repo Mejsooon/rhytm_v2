@@ -399,7 +399,6 @@ describe("TimeGrid", () => {
     wyrenderuj({
       days: ["2026-11-17"],
       variant: "day",
-      totalCount: 3,
       occurrences: [wystapienie({ title: "Algebra" })],
     });
     const naglowek = screen.getByTestId("naglowek-2026-11-17");
@@ -413,14 +412,13 @@ describe("TimeGrid", () => {
     );
   });
 
-  it("pusty dzień pokazuje ramkę z „Dodaj blok”, który otwiera nowy blok na ten dzień", async () => {
-    const { onSlotClick } = wyrenderuj({
+  it("pusty dzień w widoku dnia nie ma ramki „Brak bloków w tym dniu” ani przycisku „Dodaj blok” w siatce", () => {
+    wyrenderuj({
       days: ["2026-11-17"],
       variant: "day",
     });
-    expect(screen.getByText(/Brak bloków w tym dniu\./)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
-    expect(onSlotClick).toHaveBeenCalledWith("2026-11-17", 480);
+    expect(screen.queryByText(/Brak bloków w tym dniu/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dodaj blok" })).not.toBeInTheDocument();
   });
 
   it("krótkie bloki (15 i 30 min) mają widoczny tytuł i atrybut title", () => {
@@ -512,13 +510,6 @@ describe("TimeGrid", () => {
     expect(
       screen.getByRole("button", { name: /Trzy kwadranse/ }),
     ).toHaveTextContent("10:00–10:45 · Studia");
-  });
-
-  it("gdy filtry ukryły wszystkie bloki dnia, nie ma ramki pustego dnia", () => {
-    wyrenderuj({ days: ["2026-11-17"], variant: "day", totalCount: 2 });
-    expect(
-      screen.queryByText(/Brak bloków w tym dniu\./),
-    ).not.toBeInTheDocument();
   });
 
   it("w trakcie przeciągania po pustej siatce pokazuje podgląd zakresu, a puszczenie wywołuje onRangeDrag", () => {
@@ -624,16 +615,12 @@ describe("TimeGrid", () => {
       expect(onSlotClick).not.toHaveBeenCalled();
     });
 
-    it("dzień z samym treningiem nie pokazuje „Brak bloków”", () => {
+    it("dzień z samym treningiem pokazuje go w siatce", () => {
       wyrenderuj({
         days: ["2026-11-17"],
         variant: "day",
-        totalCount: 0,
         sport: [trening()],
       });
-      expect(
-        screen.queryByText(/Brak bloków w tym dniu\./),
-      ).not.toBeInTheDocument();
       expect(screen.getByRole("link", { name: /Spokojny/ })).toHaveTextContent(
         "07:00–07:58 · Sport",
       );
