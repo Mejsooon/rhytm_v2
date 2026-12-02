@@ -700,11 +700,12 @@ test.describe("ekrany z sesją", () => {
 
     // Trening siłowy (GymLog / MGym)
     await page.goto(`/sport/trening/${trening}`);
-    // Telefon (MNGym): tytuł w pasku zamiast nagłówka h1
+    // Zasiany trening jest zakończony: telefon pokazuje podsumowanie (MNGymSummary) z nagłówkiem „Push zrobiony!”
     await expect(
-      projekt === "web"
-        ? page.getByTestId("gym").getByRole("heading", { name: "Push", level: 1 })
-        : page.getByTestId("gym-tytul"),
+      page.getByTestId("gym").getByRole("heading", {
+        name: projekt === "web" ? "Push" : "Push zrobiony!",
+        level: 1,
+      }),
     ).toBeVisible();
     await zrzut(page, "sport-trening", projekt);
 
