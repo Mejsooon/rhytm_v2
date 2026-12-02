@@ -188,6 +188,12 @@ describe("MSport — kalendarz treningów (MNSportCalendar)", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Sport" })).toBeInTheDocument();
   });
 
+  it("powrót z innego miesiąca wraca też do bieżącego miesiąca (/sport)", async () => {
+    pokaz(wszystko, { ...dane, month: "2026-12" });
+    await userEvent.click(screen.getByRole("button", { name: "Kalendarz treningów" }));
+    expect(screen.getByRole("link", { name: "Wróć do listy" })).toHaveAttribute("href", "/sport");
+  });
+
   it("plan ma żółtą kropkę, pominięty czerwoną; legenda ze statusami", async () => {
     const pominiety = bieg("a1000000-0000-4000-8000-000000000016", "2026-11-16", { title: "Spokojny", planned: true });
     const siatka = await kalendarz(dane, [...wszystko, pominiety]);

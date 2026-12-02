@@ -96,12 +96,14 @@ export function ActivityDialog({
   const kcal = activityKcal(wlasny ? 5 : (znany?.met ?? 5), sekundy, profile.weightKg);
   const pasujace = rodzaje.filter((k) => k.name.toLowerCase().includes(szukaj.trim().toLowerCase()));
 
-  // Telefon nie ma przełącznika statusu: termin później niż teraz (w strefie profilu) to plan
+  // Telefon nie ma przełącznika statusu: termin później niż teraz (w strefie profilu) to plan.
+  // Wyjątek: miniony plan zostaje planem, dopóki nie włączysz „Zrobione” (inaczej poprawka notatki oznaczyłaby go)
   const pozniej =
     dzien !== null &&
     (dzien > todayIso(profile.timezone) ||
       (dzien === todayIso(profile.timezone) && Number(godzina.slice(0, 2)) * 60 + Number(godzina.slice(3, 5)) > minutesNow(profile.timezone)));
-  const zrobiona = telefon ? !pozniej : wykonana;
+  const minionyPlan = item !== null && item.planned && !pozniej;
+  const zrobiona = telefon ? (minionyPlan ? wykonana : !pozniej) : wykonana;
 
   async function zapisz() {
     if (pending) return;
@@ -333,6 +335,12 @@ export function ActivityDialog({
                         {n}
                       </button>
                     ))}
+                  </div>
+                )}
+                {minionyPlan && (
+                  <div className={wiersz}>
+                    <span className="flex-1 text-[15px]">Zrobione</span>
+                    <Switch checked={wykonana} onChange={setWykonana} ariaLabel="Zrobione" />
                   </div>
                 )}
                 <div className={wiersz}>

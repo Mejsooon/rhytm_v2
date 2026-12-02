@@ -154,6 +154,15 @@ describe("MRunNew", () => {
     );
   });
 
+  it("termin, który w chwili zapisu jest później niż teraz, zapisuje się jako plan bez czasu startowego", async () => {
+    pokaz(null, "2026-11-17", "17:45");
+    expect(czas()).toHaveValue("52:00");
+    // Teraz cofa się do 16:00 — 17:45 jest już w przyszłości (jak po zmianie dnia lub godziny na później)
+    vi.setSystemTime(new Date("2026-11-17T15:00:00Z"));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(saveRun).toHaveBeenCalledWith(expect.objectContaining({ start: "17:45", durationS: null }));
+  });
+
   it("bieg dziś o wcześniejszej godzinie ma czas z makiety", () => {
     pokaz(null, "2026-11-17", "17:45");
     expect(czas()).toHaveValue("52:00");

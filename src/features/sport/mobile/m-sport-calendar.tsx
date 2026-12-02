@@ -77,9 +77,18 @@ export function MSportCalendar({
   return (
     <div className="flex flex-col">
       <header className="grid grid-cols-[44px_1fr_44px] items-center px-2 py-1">
-        <Button variant="ghost" icon aria-label="Wróć do listy" className="size-11" onClick={onBack}>
-          <ChevronLeft size={22} aria-hidden="true" />
-        </Button>
+        {/* Z innego miesiąca wracamy też na /sport: lista liczy plany z wczytanego miesiąca */}
+        {month === today.slice(0, 7) ? (
+          <Button variant="ghost" icon aria-label="Wróć do listy" className="size-11" onClick={onBack}>
+            <ChevronLeft size={22} aria-hidden="true" />
+          </Button>
+        ) : (
+          <Button asChild variant="ghost" icon className="size-11">
+            <Link href="/sport" aria-label="Wróć do listy" onClick={onBack}>
+              <ChevronLeft size={22} aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
         <h1 className="m-0 text-center text-[17px] font-semibold">Kalendarz treningów</h1>
         <Button variant="ghost" icon aria-label="Dodaj trening" className="size-11" onClick={() => onAdd(dzien)}>
           <Plus size={22} aria-hidden="true" />

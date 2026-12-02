@@ -84,6 +84,20 @@ describe("nowa aktywność na telefonie (MNActivityForm)", () => {
     expect(screen.getByRole("textbox", { name: "Dystans (km)" })).toBeInTheDocument();
   });
 
+  it("edycja minionego planu: zostaje planem, dopóki nie włączysz „Zrobione”", async () => {
+    const plan = { ...dane.items[1], kind: "other" as const, title: "Tenis", runKind: null, planned: true };
+    const pokazPlan = () =>
+      render(<ActivityDialog item={plan} date={plan.date} start="08:00" profile={dane.profile} kinds={[]} onClose={vi.fn()} />);
+    const { unmount } = pokazPlan();
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(saveActivity).toHaveBeenLastCalledWith(expect.objectContaining({ done: false })));
+    unmount();
+    pokazPlan();
+    await userEvent.click(screen.getByRole("switch", { name: "Zrobione" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(saveActivity).toHaveBeenLastCalledWith(expect.objectContaining({ done: true })));
+  });
+
   it("edycja: tytuł „Edytuj aktywność” i „Usuń aktywność”", async () => {
     const onDelete = vi.fn();
     const tenis = { ...dane.items[1], kind: "other" as const, title: "Tenis", runKind: null };

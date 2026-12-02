@@ -64,10 +64,11 @@ export function TemplatesList({
   const [startuje, setStartuje] = useState<string | null>(null);
   // Telefon: „Zaplanuj” otwiera okno planu z tym szablonem
   const [planuje, setPlanuje] = useState<TemplateWithItems | null>(null);
-  async function rozpocznij(templateId: string, startTime: string) {
+  // templateId undefined = pusty trening („Pusty” w oknie planowania)
+  async function rozpocznij(templateId: string | undefined, startTime: string) {
     if (tworzy.current) return;
     tworzy.current = true;
-    setStartuje(templateId);
+    setStartuje(templateId ?? "");
     try {
       const wynik = await createGymSession({
         date: data.today,
@@ -342,7 +343,7 @@ export function TemplatesList({
           start={planuje.start_time.slice(0, 5)}
           templateId={planuje.id}
           onClose={() => setPlanuje(null)}
-          onStartNow={(input) => void rozpocznij(input.templateId ?? planuje.id, input.start)}
+          onStartNow={(input) => void rozpocznij(input.templateId, input.start)}
           onDelete={() => setPlanuje(null)}
         />
       )}

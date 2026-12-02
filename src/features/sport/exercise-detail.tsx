@@ -4,7 +4,7 @@
 // „Następny trening” z celem i rekordy. Ćwiczenia na czas i dystans mają ten sam układ z innymi liczbami.
 // Web: powyżej 800 px. Telefon: poniżej 800 px osobny układ z CMExerciseDetail (mobile/m-exercise-detail.tsx)
 // na tych samych danych; oba drzewa są w DOM, przełącza je CSS.
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -39,6 +39,13 @@ const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const DNI_8_TYG = 56;
 // Zakresy: web 8 tyg. / wszystko, telefon 1 mies. / 3 mies. / rok (MNExerciseDetail)
 const DNI_ZAKRESU = { "8t": DNI_8_TYG, "1m": 30, "3m": 91, rok: 365 };
+// Telefon wg media query; serwer i hydratacja widzą web (migawka false), potem React przełącza bez błędu
+const ZAPYTANIE_TELEFON = "(max-width: 799px)";
+const sluchajTelefonu = (zmiana: () => void) => {
+  const mq = typeof window.matchMedia === "function" ? window.matchMedia(ZAPYTANIE_TELEFON) : null;
+  mq?.addEventListener?.("change", zmiana);
+  return () => mq?.removeEventListener?.("change", zmiana);
+};
 const ZAKRES_TXT = { "8t": "w 8 tyg.", all: "od początku", "1m": "w miesiąc", "3m": "w 3 mies.", rok: "w rok" };
 // Wiersz historii jak .hrow z makiety
 const WIERSZ = "grid grid-cols-[88px_minmax(0,1fr)_88px_88px_64px_16px] items-center gap-3 px-6 whitespace-nowrap";
@@ -49,10 +56,14 @@ const kg = (v: number) => v.toFixed(1).replace(".", ",");
 export function ExerciseDetail({ data }: { data: ExerciseData }) {
   const router = useRouter();
   const { exercise, today, profile } = data;
-  // Telefon zaczyna od „3 mies.” (makieta); układy przełącza CSS, więc wybór zakresu jest wspólny
-  const [zakres, setZakres] = useState<"8t" | "all" | ZakresTelefonu>(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 799px)").matches ? "3m" : "8t",
+  // Telefon zaczyna od „3 mies.” (makieta), web od „8 tyg.”; wybrany zakres jest wspólny dla obu układów
+  const telefon = useSyncExternalStore(
+    sluchajTelefonu,
+    () => typeof window.matchMedia === "function" && window.matchMedia(ZAPYTANIE_TELEFON).matches,
+    () => false,
   );
+  const [wybranyZakres, setZakres] = useState<"8t" | "all" | ZakresTelefonu | null>(null);
+  const zakres = wybranyZakres ?? (telefon ? "3m" : "8t");
   const [miara, setMiara] = useState(0);
   const [otwarta, setOtwarta] = useState<string | null>(null);
   const [wszystkie, setWszystkie] = useState(false);

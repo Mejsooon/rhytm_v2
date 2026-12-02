@@ -103,13 +103,17 @@ export function MRunNew({
   async function zapisz() {
     if (zapisuje.current) return;
     // Zły zapis łapiemy przed serwerem (wspólne z RunDialog); zakresy (0 km, > 24 h) sprawdza saveRun
+    // Nowy bieg z terminem później niż teraz (np. po zmianie dnia lub godziny) to plan: bez czasu startowego
+    const pozniej =
+      dzien !== null &&
+      (dzien > today || (dzien === today && Number(godzina.slice(0, 2)) * 60 + Number(godzina.slice(3, 5)) > minutesNow(profile.timezone)));
     const formularz = runFormInput({
       id: item?.sessionId ?? null,
       kind,
       date: dzien,
       start: godzina,
       distanceText: dystans,
-      durationText: czas,
+      durationText: item === null && pozniej ? "" : czas,
       difficulty: wysilek,
       note: notatka,
       showInCalendar: wKalendarzu,

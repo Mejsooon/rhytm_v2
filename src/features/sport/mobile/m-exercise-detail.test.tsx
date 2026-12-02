@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { refresh, push, renameExercise, setExerciseBodyweight, createGymSession, toastError } = vi.hoisted(() => ({
@@ -80,6 +81,11 @@ describe("MExerciseDetail (telefon, MNExerciseDetail)", () => {
     expect(kafel("Najwięcej powt.")).toHaveTextContent("60× 12");
     expect(kafel("Objętość / trening")).toHaveTextContent(/kg$/);
     expect(kafel("Wykonano")).toHaveTextContent("5razy");
+  });
+
+  it("render serwera ma zakres webu (8 tyg.), żeby hydratacja na telefonie się zgadzała", () => {
+    // matchMedia z beforeEach mówi „telefon”, ale serwer go nie zna
+    expect(renderToString(<ExerciseDetail data={dane()} />)).toContain("w 8 tyg.");
   });
 
   it("zakres 1 mies. / Rok zmienia kafle; stuknięcie punktu pokazuje trening", async () => {

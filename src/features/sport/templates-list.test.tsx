@@ -110,6 +110,15 @@ describe("TemplatesList", () => {
     expect(within(push_).getByText("2 ćwiczenia · 7 serii · Cz")).toHaveClass("max-[799px]:hidden");
   });
 
+  it("„Zaplanuj” → „Pusty” → „Rozpocznij teraz” startuje pusty trening, nie szablon", async () => {
+    render(<TemplatesList data={dane()} flash={null} />);
+    await userEvent.click(within(karta("Push")).getByRole("button", { name: "Zaplanuj" }));
+    const okno = screen.getByRole("dialog", { name: /Zaplanuj trening/ });
+    await userEvent.click(within(okno).getByRole("radio", { name: /^Pusty/ }));
+    await userEvent.click(within(okno).getAllByRole("button", { name: "Rozpocznij teraz" })[0]);
+    expect(createGymSession).toHaveBeenCalledWith(expect.objectContaining({ templateId: undefined }));
+  });
+
   it("karta: „ostatnio”, liczba ćwiczeń i serii, dni, lista ćwiczeń, „Edytuj”", () => {
     render(<TemplatesList data={dane()} flash={null} />);
     const push_ = karta("Push");
