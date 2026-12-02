@@ -97,7 +97,11 @@ export const sportViewSchema = z.object({
   name: z.string().trim().min(1, "Podaj nazwę widoku.").max(40, "Nazwa może mieć maksymalnie 40 znaków."),
   filter: z.object({
     kind: z.enum(["all", "run", "gym", "other", "planned"]),
-    status: z.enum(["planned", "in_progress", "done", "skipped"]).nullable(),
+    statuses: z.array(z.enum(["planned", "in_progress", "done", "skipped"])).max(4),
+    minEffort: z.number().int().min(0).max(10),
+    range: z.enum(["all", "week", "30"]),
+    onlyRecords: z.boolean(),
+    onlyNotes: z.boolean(),
     query: z.string().max(100),
     sort: z.object({
       by: z.enum(["date", "title", "distance", "duration", "effort"]),

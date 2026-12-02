@@ -22,6 +22,7 @@ import {
 } from "./model";
 import type { ActivityKindRow } from "./activities";
 import { idSchema } from "./schemas";
+import type { SportViewFilter } from "./sport-table-model";
 
 export type SportProfile = {
   timezone: string;
@@ -49,6 +50,8 @@ export type SessionSets = {
 export type TemplateItemWithName = TemplateItemRow & { exerciseName: string };
 export type TemplateWithItems = TemplateRow & { items: TemplateItemWithName[] };
 
+export type SavedSportView = { id: string; name: string; filter: SportViewFilter };
+
 export type SportMonthData = {
   today: IsoDate;
   month: string; // 'YYYY-MM' faktycznie pokazany (zły parametr → bieżący miesiąc)
@@ -60,6 +63,8 @@ export type SportMonthData = {
   templates: TemplateWithItems[];
   // Własne rodzaje innych aktywności i zmienione kolory
   activityKinds?: ActivityKindRow[];
+  // Zapisane widoki listy treningów (sport_views)
+  views?: SavedSportView[];
 };
 
 export type WorkoutData = {
@@ -283,6 +288,7 @@ export async function loadSportMonth(
     setsHistory,
     ostatnieInneRes,
     rodzajeRes,
+    widokiRes,
   ] = await Promise.all([
     supabase
       .from("sport_sessions")
@@ -341,6 +347,7 @@ export async function loadSportMonth(
       .order("start_local", { ascending: false })
       .limit(10),
     supabase.from("activity_kinds").select("name, color, has_distance").eq("user_id", userId).order("name"),
+    supabase.from("sport_views").select("id, name, filter").eq("user_id", userId).order("created_at", { ascending: true }),
   ]);
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pusty ekran
   for (const wynik of [
@@ -353,6 +360,7 @@ export async function loadSportMonth(
     cwiczeniaRes,
     ostatnieInneRes,
     rodzajeRes,
+    widokiRes,
   ]) {
     if (wynik.error) throw new Error(wynik.error.message);
   }
@@ -423,6 +431,7 @@ export async function loadSportMonth(
     exercises,
     setsHistory,
     activityKinds: rodzaje,
+    views: (widokiRes.data ?? []) as SavedSportView[],
     templates: joinTemplates(
       szablony,
       (pozycjeRes.data ?? []) as TemplateItemRow[],

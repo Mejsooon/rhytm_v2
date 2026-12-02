@@ -10,6 +10,10 @@ const {
   deleteSession,
   skipTemplateOccurrence,
   saveRun,
+  saveSportView,
+  deleteSportView,
+  startSession,
+  skipSession,
 } = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
@@ -18,9 +22,15 @@ const {
   deleteSession: vi.fn(),
   skipTemplateOccurrence: vi.fn(),
   saveRun: vi.fn(),
+  saveSportView: vi.fn(),
+  deleteSportView: vi.fn(),
+  startSession: vi.fn(),
+  skipSession: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
-vi.mock("sonner", () => ({ toast: { error: toastError } }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, refresh: vi.fn() }) }));
+vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
+vi.mock("./view-actions", () => ({ saveSportView, deleteSportView }));
+vi.mock("./session-actions", () => ({ startSession, skipSession, rescheduleSession: vi.fn() }));
 vi.mock("./actions", () => ({
   createGymSession,
   deleteSession,
@@ -38,78 +48,91 @@ beforeEach(() => vi.clearAllMocks());
 
 const kalendarz = () => screen.getByTestId("kalendarz-sportu");
 
-// Kalendarz i dymki są w zakładce „Kalendarz”
+// Kalendarz i dymki są w widoku „Kalendarz”
 function renderuj(ui: Parameters<typeof render>[0]) {
   const wynik = render(ui);
-  fireEvent.click(screen.getByRole("tab", { name: "Kalendarz", hidden: true }));
+  fireEvent.click(screen.getByRole("radio", { name: "Kalendarz", hidden: true }));
   return wynik;
 }
-// „Bieg” z menu „Dodaj aktywność”
+// „Bieg” z menu „Dodaj trening”
 async function nowyBieg() {
-  await userEvent.click(screen.getByRole("button", { name: "Dodaj aktywność" }));
-  await userEvent.click(screen.getByRole("button", { name: "Bieg" }));
+  await userEvent.click(screen.getByRole("button", { name: "Dodaj trening" }));
+  await userEvent.click(screen.getByRole("button", { name: /^Bieg/ }));
 }
 
 describe("SportView", () => {
-  it("nagłówek: ‹ Dziś ›, tytuł z miesiącem, filtr i przyciski", () => {
+  it("nagłówek: Szablony, Kalendarz i Dodaj trening, strzałki miesiąca w kalendarzu", () => {
     renderuj(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    expect(screen.getByRole("tab", { name: "Przegląd" })).toBeInTheDocument();
     expect(screen.getByText("listopad 2026")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Poprzedni" })).toHaveAttribute(
-      "href",
-      "/sport?miesiac=2026-10",
-    );
-    expect(screen.getByRole("link", { name: "Następny" })).toHaveAttribute(
-      "href",
-      "/sport?miesiac=2026-12",
-    );
-    expect(screen.getByRole("link", { name: "Dziś" })).toHaveAttribute(
-      "href",
-      "/sport?miesiac=2026-11",
-    );
-    // „Szablony” przed „Dodaj aktywność”
+    expect(screen.getByRole("link", { name: "Poprzedni" })).toHaveAttribute("href", "/sport?miesiac=2026-10");
+    expect(screen.getByRole("link", { name: "Następny" })).toHaveAttribute("href", "/sport?miesiac=2026-12");
+    expect(screen.getByRole("link", { name: "Dziś" })).toHaveAttribute("href", "/sport?miesiac=2026-11");
+    // „Szablony” przed „Dodaj trening”
     const szablony = screen.getByRole("link", { name: "Szablony" });
     expect(szablony).toHaveAttribute("href", "/sport/szablony");
     expect(
-      szablony.compareDocumentPosition(
-        screen.getByRole("button", { name: "Dodaj aktywność" }),
-      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+      szablony.compareDocumentPosition(screen.getByRole("button", { name: "Dodaj trening" })) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(
-      screen.getByRole("radiogroup", { name: "Aktywność" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Widok" })).toBeInTheDocument();
     expect(screen.getByText("Zaplanowany, bez danych")).toBeInTheDocument();
   });
 
-  it("filtr „Bieg” chowa treningi siłowe w kalendarzu", async () => {
+  it("zakładka „Bieg” chowa treningi siłowe w kalendarzu", async () => {
     renderuj(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
     expect(within(kalendarz()).getByRole("button", { name: "Push, czw 12.11" })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("radio", { name: "Bieg" }));
+    await userEvent.click(screen.getByRole("tab", { name: /^Bieg/ }));
     expect(within(kalendarz()).queryByRole("button", { name: "Push, czw 12.11" })).not.toBeInTheDocument();
     expect(within(kalendarz()).queryByRole("button", { name: "Push, czw 19.11" })).not.toBeInTheDocument();
     // Σ tydz. liczy tylko widoczne treningi
     expect(screen.getByTestId("suma-2026-11-09")).toHaveTextContent("2 tr.");
   });
 
-  it("przegląd: lista tygodniami, filtr i klik w bieg", async () => {
+  it("lista: metryki, trzy karty, zakładki rodzaju z licznikami i tabela", async () => {
     render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    const lista = () => screen.getByRole("region", { name: "Aktywności" });
-    expect(within(lista()).getAllByText("Push").length).toBeGreaterThan(0);
-    await userEvent.click(screen.getByRole("radio", { name: "Bieg" }));
-    expect(within(lista()).queryByText("Push")).not.toBeInTheDocument();
-    await userEvent.click(within(lista()).getAllByRole("button", { name: /Długi bieg/ })[0]);
-    // Wiersz rozwija szczegóły, a przycisk w nich otwiera okno biegu
-    const panel = screen.getByTestId("szczegoly");
-    await userEvent.click(within(panel).getByRole("button", { name: /Edytuj bieg|Uzupełnij dane/ }));
+    expect(screen.getByRole("list", { name: "Podsumowanie" })).toHaveTextContent("Ten tydzień");
+    expect(screen.getByRole("heading", { name: "Cel tygodnia" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Następny trening" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Rekordy" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Wszystkie/ })).toHaveAttribute("aria-selected", "true");
+    const tabela = screen.getByRole("table");
+    expect(within(tabela).getAllByText("Push").length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole("tab", { name: /^Bieg/ }));
+    expect(within(screen.getByRole("table")).queryByText("Push")).not.toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("table")).getAllByRole("button", { name: "Długi bieg" })[0]);
     expect(push).toHaveBeenLastCalledWith(expect.stringContaining("&bieg="), { scroll: false });
   });
 
-  it("przegląd: dymek słupka i wyłączona strzałka w przyszłość", async () => {
+  it("szukanie zawęża tabelę, a zakładka widoku „Ten tydzień” liczy wiersze", async () => {
     render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    expect(screen.getByRole("button", { name: "Następny okres" })).toBeDisabled();
-    fireEvent.focus(screen.getAllByRole("button", { name: /^tydz. 46:/ })[0]);
-    expect(screen.getByRole("tooltip")).toHaveTextContent("km");
+    await userEvent.type(screen.getByRole("textbox", { name: "Szukaj treningów" }), "pull");
+    const tabela = screen.getByRole("table");
+    expect(within(tabela).queryByText("Push")).not.toBeInTheDocument();
+    expect(within(tabela).getAllByText("Pull").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /^Ten tydzień/ })).toBeInTheDocument();
+  });
+
+  it("Nowy widok zapisuje szukanie jako zakładkę, a usunięcie ją zdejmuje", async () => {
+    saveSportView.mockResolvedValue({ ok: true, id: "w1" });
+    deleteSportView.mockResolvedValue({ ok: true });
+    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Szukaj treningów" }), "pull");
+    await userEvent.click(screen.getByRole("button", { name: /Nowy widok/ }));
+    await userEvent.type(screen.getByLabelText("Nazwa widoku"), "Moje pull");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz widok" }));
+    expect(saveSportView).toHaveBeenCalledWith({ name: "Moje pull", filter: expect.objectContaining({ query: "pull" }) });
+    expect(await screen.findByRole("button", { name: /^Moje pull/ })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Menu widoku Moje pull" }));
+    await userEvent.click(screen.getByRole("button", { name: "Usuń widok" }));
+    expect(deleteSportView).toHaveBeenCalledWith("w1");
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Moje pull/ })).toBeNull());
+  });
+
+  it("„Pomiń” w tabeli pomija zaplanowany trening z szablonu", async () => {
+    skipTemplateOccurrence.mockResolvedValue({ ok: true });
+    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
+    await userEvent.click(within(screen.getByRole("table")).getAllByRole("button", { name: "Pomiń: Push" })[0]);
+    expect(skipTemplateOccurrence).toHaveBeenCalledWith(SZABLON_PUSH, expect.stringMatching(/^2026-/));
   });
 
   it("`?wybrany=` otwiera dymek", () => {
@@ -176,7 +199,7 @@ describe("SportView", () => {
         newGym={null}
       />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Rozpocznij" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Rozpocznij" }));
     expect(createGymSession).toHaveBeenCalledWith({
       date: "2026-11-19",
       start: "15:00",
@@ -199,7 +222,7 @@ describe("SportView", () => {
         newGym={null}
       />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Rozpocznij" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Rozpocznij" }));
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith("Nie znaleziono szablonu."),
     );
@@ -209,8 +232,8 @@ describe("SportView", () => {
   it("„Dodaj aktywność” → szablon otwiera okno planowania; „Rozpocznij teraz” startuje trening", async () => {
     createGymSession.mockResolvedValue({ ok: true, id: "pusta" });
     renderuj(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    await userEvent.click(screen.getByRole("button", { name: "Dodaj aktywność" }));
-    await userEvent.click(screen.getByRole("button", { name: "Pusty" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj trening" }));
+    await userEvent.click(screen.getByRole("button", { name: /pusty trening/i }));
     const okno = screen.getByRole("dialog", { name: "Zaplanuj trening siłowy" });
     expect(createGymSession).not.toHaveBeenCalled();
     expect(within(okno).getByRole("radio", { name: /Pusty/ })).toHaveAttribute("aria-checked", "true");

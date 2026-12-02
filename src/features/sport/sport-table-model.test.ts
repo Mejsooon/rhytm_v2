@@ -3,6 +3,9 @@ import type { SportItem } from "./model";
 import type { SportProfile } from "./load-sport";
 import {
   BUILTIN_VIEWS,
+  activeFilterCount,
+  sportSubline,
+  tableCells,
   applyView,
   headlineStats,
   nextTraining,
@@ -51,7 +54,11 @@ const dane = { exercises: [], setsHistory: [], templates: [], profile: profil };
 
 const domyslny: SportViewFilter = {
   kind: "all",
-  status: null,
+  statuses: [],
+  minEffort: 0,
+  range: "all",
+  onlyRecords: false,
+  onlyNotes: false,
   query: "",
   sort: { by: "date", dir: "asc" },
 };
@@ -115,8 +122,19 @@ describe("applyView", () => {
     const rekordy = BUILTIN_VIEWS.find((v) => v.name === "Rekordy")!;
     expect(applyView(lista, rekordy.filter, { ...ctx, recordKeys: new Set(["d"]) }).map((i) => i.key)).toEqual(["d"]);
   });
+  it("minimalny wysiłek, tylko z notatką, tylko z rekordem i zakres 30 dni", () => {
+    const l = [
+      poz({ key: "x", difficulty: 8, note: "mocno", date: "2026-11-30" }),
+      poz({ key: "y", difficulty: 4, note: "  ", date: "2026-11-29" }),
+      poz({ key: "z", difficulty: null, date: "2026-09-01" }),
+    ];
+    expect(applyView(l, { ...domyslny, minEffort: 7 }, ctx).map((i) => i.key)).toEqual(["x"]);
+    expect(applyView(l, { ...domyslny, onlyNotes: true }, ctx).map((i) => i.key)).toEqual(["x"]);
+    expect(applyView(l, { ...domyslny, onlyRecords: true }, { ...ctx, recordKeys: new Set(["y"]) }).map((i) => i.key)).toEqual(["y"]);
+    expect(applyView(l, { ...domyslny, range: "30" }, ctx).map((i) => i.key)).toEqual(["y", "x"]);
+  });
   it("filtr statusu", () => {
-    expect(applyView(lista, { ...domyslny, status: "planned" }, ctx).map((i) => i.key)).toEqual(["c"]);
+    expect(applyView(lista, { ...domyslny, statuses: ["planned"] }, ctx).map((i) => i.key)).toEqual(["c"]);
   });
 });
 
@@ -193,5 +211,36 @@ describe("recentRecords", () => {
     const wynik = recentRecords(lista, dane, 2);
     expect(wynik).toHaveLength(2);
     expect(wynik[0].date >= wynik[1].date).toBe(true);
+  });
+});
+
+describe("activeFilterCount", () => {
+  it("liczy tylko włączone grupy filtrów", () => {
+    expect(activeFilterCount(domyslny)).toBe(0);
+    expect(activeFilterCount({ ...domyslny, statuses: ["done", "skipped"], minEffort: 7, onlyNotes: true })).toBe(3);
+  });
+});
+
+describe("tableCells", () => {
+  it("bieg: dystans, tempo, czas, wysiłek", () => {
+    const c = tableCells(poz({ distanceKm: 12, durationS: 4212, difficulty: 7, note: "dobrze" }), dane, DZIS);
+    expect(c).toMatchObject({ status: "done", dist: "12,0 km", pace: "5:51 /km", time: "1:10:12", effort: 7, note: "dobrze" });
+  });
+  it("plan bez danych daje kreski", () => {
+    const c = tableCells(poz({ planned: true, date: "2026-12-10", kind: "gym" }), dane, DZIS);
+    expect(c).toMatchObject({ status: "planned", dist: "—", pace: "—", time: "—", effort: null, note: "—" });
+  });
+  it("inny sport z kcal", () => {
+    expect(tableCells(poz({ kind: "other", kcal: 655, durationS: 4500 }), dane, DZIS).dist).toBe("≈ 655 kcal");
+  });
+});
+
+describe("sportSubline", () => {
+  it("składa podtytuł z miesiąca", () => {
+    const l = [poz({ key: "1", date: "2026-12-01", distanceKm: 10, durationS: 3000 }), poz({ key: "2", kind: "gym", date: "2026-12-01" })];
+    expect(sportSubline(l, DZIS, 3)).toBe("Grudzień: 10,0 km biegu · 1 trening na siłowni · 3 rekordy");
+  });
+  it("bez rekordów i bez innych sportów pomija te części", () => {
+    expect(sportSubline([], DZIS, 0)).toBe("Grudzień: 0,0 km biegu · 0 treningów na siłowni");
   });
 });

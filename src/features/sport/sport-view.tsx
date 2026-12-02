@@ -9,33 +9,26 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  ActionPopover,
-  Button,
-  MENU_ITEM,
-  Segment,
-} from "@/components/controls";
+import { Button } from "@/components/controls";
 import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
-import { ModuleHeader } from "@/components/shell/module-header";
 import { minutesNow } from "@/features/calendar/load-calendar";
 import { GymPlanDialog } from "./gym-plan-dialog";
-import { createGymSession, type GymSessionInput } from "./actions";
+import { createGymSession, skipTemplateOccurrence, type GymSessionInput } from "./actions";
+import { RescheduleDialog } from "./reschedule-dialog";
+import { skipSession, startSession } from "./session-actions";
+import { SportAddMenu } from "./sport-add-menu";
+import { SportWeb } from "./sport-web";
 import { ActivityDialog } from "./activity-dialog";
-import { SportOverview } from "./overview";
 import { SportEmpty } from "./sport-empty";
-import { stats } from "./overview-model";
 import { DeleteSessionDialog } from "./delete-session-dialog";
 import { MRunNew } from "./mobile/m-run-new";
 import { MSport } from "./mobile/m-sport";
 import { MSportAdd } from "./mobile/m-sport-add";
 import type { RunRequest } from "./item-popover";
-import { cn } from "@/lib/utils";
 import type { SportMonthData } from "./load-sport";
-import { plPlural, type SportItem } from "./model";
+import type { SportItem } from "./model";
 import { BIEG, MonthCalendar, SILA } from "./month-calendar";
 import { RunDialog } from "./run-dialog";
-
-type Filtr = "all" | "run" | "gym" | "other";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
@@ -65,11 +58,9 @@ export function SportView({
   const router = useRouter();
   const { profile, month, today } = data;
 
-  const [filtr, setFiltr] = useState<Filtr>("all");
   const [wybrany, setWybrany] = useState<string | null>(selectedKey);
   const [dodaj, setDodaj] = useState<IsoDate | null>(null);
   const [doUsuniecia, setDoUsuniecia] = useState<SportItem | null>(null);
-  const [menuSilowni, setMenuSilowni] = useState(false);
 
   // Nowe dane z serwera (Next 16 Activity trzyma trasę w pamięci — stan ustawiany w renderze):
   // `wybrany` w adresie otwiera swój dymek (także przy ponownym wejściu z kalendarza), a inny miesiąc zamyka dymki.
@@ -188,7 +179,6 @@ export function SportView({
   } | null>(null);
   function planuj(date: IsoDate, templateId: string | null = null, item: SportItem | null = null) {
     const szablon = data.templates.find((t) => t.id === templateId);
-    setMenuSilowni(false);
     setWybrany(null);
     setDodaj(null);
     setPlanSilowni({ date, start: szablon ? szablon.start_time.slice(0, 5) : godzinaTeraz(), templateId, item });
@@ -198,7 +188,6 @@ export function SportView({
   async function rozpocznijSilownie(input: GymSessionInput) {
     if (tworzy.current) return;
     tworzy.current = true;
-    setMenuSilowni(false);
     try {
       const wynik = await createGymSession(input);
       if (wynik.ok && wynik.id) {
@@ -284,28 +273,19 @@ export function SportView({
   const godzinaAktywnosci = (i: SportItem | null | undefined) =>
     i ? `${String(Math.floor(i.startMin / 60)).padStart(2, "0")}:${String(i.startMin % 60).padStart(2, "0")}` : null;
 
-  // Filtr działa na kalendarz i „Ostatnie treningi”
-  const widoczne =
-    filtr === "all" ? data.items : data.items.filter((i) => i.kind === filtr);
   // Przegląd: wszystkie sesje plus wystąpienia szablonów (te nie mają jeszcze sesji)
   const wszystkie = [
     ...(all ?? [...new Map([...data.items, ...data.recent].map((i) => [i.key, i])).values()].filter((i) => i.sessionId !== null)),
     ...data.items.filter((i) => i.sessionId === null),
   ];
   // ?wybrany= prowadzi do dymka w kalendarzu
-  const [zakladka, setZakladka] = useState<"przeglad" | "kalendarz">(selectedKey ? "kalendarz" : "przeglad");
-  const wMiesiacu = stats(wszystkie.filter((i) => i.date.slice(0, 7) === today.slice(0, 7)));
-  const dzisPlan = wszystkie.find((i) => i.planned && i.date === today);
-  const podtytul = [
-    `${MIESIACE[Number(today.slice(5, 7)) - 1]}: ${wMiesiacu.km.toLocaleString("pl-PL", { maximumFractionDigits: 1 })} km biegu`,
-    plPlural(wMiesiacu.runs, "bieg", "biegi", "biegów"),
-    plPlural(wMiesiacu.gym, "trening siłowy", "treningi siłowe", "treningów siłowych"),
-    ...(wMiesiacu.other ? [plPlural(wMiesiacu.other, "inna aktywność", "inne aktywności", "innych aktywności")] : []),
-    ...(dzisPlan ? [`dziś w planie ${dzisPlan.title}`] : []),
-  ].join(" · ");
+  const [tryb, setTryb] = useState<"list" | "calendar">(selectedKey ? "calendar" : "list");
+  const [doZmianyTerminu, setDoZmianyTerminu] = useState<SportItem | null>(null);
 
   // Nowe konto: nic nie zapisane i żadnego szablonu w planie
   const pusto = wszystkie.length === 0 && data.templates.length === 0;
+
+  const godzinaZMinut = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
   function otworzZPrzegladu(item: SportItem) {
     const start = `${String(Math.floor(item.startMin / 60)).padStart(2, "0")}:${String(item.startMin % 60).padStart(2, "0")}`;
@@ -313,6 +293,40 @@ export function SportView({
     else if (item.kind === "run" && item.sessionId) otworzBieg({ sessionId: item.sessionId });
     else if (item.sessionId) router.push(`/sport/trening/${item.sessionId}`);
     else void rozpocznijSilownie({ date: item.date, start, templateId: item.templateId ?? undefined });
+  }
+
+  // „Rozpocznij”: siłownia otwiera dziennik, bieg i inny sport dostają status „W toku”
+  async function rozpocznij(item: SportItem) {
+    if (item.sessionId === null) {
+      void rozpocznijSilownie({ date: item.date, start: godzinaZMinut(item.startMin), templateId: item.templateId ?? undefined });
+      return;
+    }
+    const wynik = await startSession(item.sessionId).catch(() => null);
+    if (!wynik?.ok) {
+      toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
+      return;
+    }
+    if (item.kind === "gym") router.push(`/sport/trening/${item.sessionId}`);
+    else {
+      toast.success(`Rozpoczęto „${item.title}”`);
+      router.refresh();
+    }
+  }
+
+  // „Pomiń”: sesja dostaje skipped_at, wystąpienie szablonu trafia do template_skips
+  async function pomin(item: SportItem) {
+    const wynik = await (item.sessionId !== null
+      ? skipSession(item.sessionId)
+      : skipTemplateOccurrence(item.templateId ?? "", item.date)
+    ).catch(() => null);
+    if (wynik?.ok) toast.success(`Pominięto „${item.title}”`);
+    else toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
+  }
+
+  // „Zmień termin”: siłownia ma własne okno, bieg i inny sport — krótkie okno terminu
+  function zmienTermin(item: SportItem) {
+    if (item.kind === "gym") planuj(item.date, item.templateId, item);
+    else setDoZmianyTerminu(item);
   }
 
   // Sąsiednie miesiące dla ‹ ›
@@ -349,249 +363,114 @@ export function SportView({
           }}
         />
       </div>
-      <div
-        data-testid="web-sport"
-        className="flex min-w-0 flex-col max-[799px]:hidden"
-      >
-        {/* .topbar z CSport: tytuł modułu i akcje (.btn, .btn, .btnp — 32 px) */}
-        <ModuleHeader
-          title="Sport"
-          webOnly
-          webAction={
-            <>
-              <Button asChild>
-                <Link href="/sport/szablony">Szablony</Link>
-              </Button>
-              <ActionPopover
-                open={menuSilowni}
-                onOpenChange={setMenuSilowni}
-                align="end"
-                width={260}
-                className="p-1"
-                trigger={<Button variant="primary">Dodaj aktywność</Button>}
-              >
-                <div className="flex flex-col p-0.5">
-                  {(
-                    [
-                      ["Bieg", "dystans, czas, tempo", "B", "bg-[rgba(245,158,11,.14)] text-[#b45309]", () => otworzBieg({ date: today, start: godzinaTeraz() })],
-                      ["Trening siłowy", "pusty albo z szablonu:", "S", "bg-black/[.06] text-soft-foreground", () => planuj(today)],
-                    ] as const
-                  ).map(([nazwa, opis, znak, kolor, akcja]) => (
-                    <button
-                      key={nazwa}
-                      type="button"
-                      aria-label={nazwa}
-                      className={cn(MENU_ITEM, "h-auto gap-2.5 py-1.5")}
-                      onClick={() => {
-                        setMenuSilowni(false);
-                        akcja();
-                      }}
-                    >
-                      <span aria-hidden="true" className={cn("grid size-7 flex-none place-items-center rounded-[8px] text-xs font-semibold", kolor)}>
-                        {znak}
-                      </span>
-                      <span className="flex flex-col text-left">
-                        <span className="font-medium">{nazwa}</span>
-                        <span className="text-xs text-muted-foreground">{opis}</span>
-                      </span>
-                    </button>
-                  ))}
-                  <div className="flex flex-wrap gap-1.5 py-1 pr-2 pl-[46px]">
-                    {[...data.templates, null].map((t) => (
-                      <button
-                        key={t?.id ?? "pusty"}
-                        type="button"
-                        onClick={() => planuj(today, t?.id ?? null)}
-                        className="h-7 cursor-pointer rounded-full border border-input bg-white px-2.5 text-xs font-medium outline-none hover:bg-accent focus-visible:shadow-focus"
-                      >
-                        {t?.name ?? "Pusty"}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Inna aktywność"
-                    className={cn(MENU_ITEM, "h-auto gap-2.5 py-1.5")}
-                    onClick={() => {
-                      setMenuSilowni(false);
-                      setAktywnosc(null);
-                    }}
-                  >
-                    <span aria-hidden="true" className="grid size-7 flex-none place-items-center rounded-[8px] bg-[#7c3aed1a] text-xs font-semibold text-[#6d28d9]">
-                      I
-                    </span>
-                    <span className="flex flex-col text-left">
-                      <span className="font-medium">Inna aktywność</span>
-                      <span className="text-xs text-muted-foreground">tenis, rower, joga, pole dance…</span>
-                    </span>
-                  </button>
-                </div>
-              </ActionPopover>
-            </>
-          }
-        />
-
-        <div className="box-border flex w-full flex-col gap-5 px-6 pt-5 pb-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <div className="text-2xl font-semibold tracking-[-0.02em]">Sport</div>
-              <p className="m-0 mt-1 text-muted-foreground">{podtytul}</p>
-            </div>
-            <Segment
-              ariaLabel="Aktywność"
-              value={filtr}
-              onChange={(v) => {
-                setFiltr(v);
-                setWybrany(null);
-                setDodaj(null);
-              }}
-              options={[
-                { value: "all", label: "Wszystko" },
-                { value: "run", label: "Bieg" },
-                { value: "gym", label: "Siłownia" },
-                { value: "other", label: "Inne" },
-              ]}
-            />
-          </div>
-          <div role="tablist" aria-label="Widok sportu" className="flex gap-5 border-b border-border">
-            {([["przeglad", "Przegląd"], ["kalendarz", "Kalendarz"]] as const).map(([klucz, nazwa]) => (
-              <button
-                key={klucz}
-                type="button"
-                role="tab"
-                aria-selected={zakladka === klucz}
-                onClick={() => {
-                  if (zakladka === klucz) return;
-                  setZakladka(klucz);
-                  setWybrany(null);
-                  setDodaj(null);
-                }}
-                className="-mb-px cursor-pointer border-0 border-b-2 border-solid border-transparent bg-transparent px-0 pb-2 text-sm font-medium text-muted-foreground outline-none focus-visible:shadow-focus aria-selected:border-primary aria-selected:text-foreground"
-              >
-                {nazwa}
-              </button>
-            ))}
-          </div>
-
-          {pusto && (
+      <SportWeb
+        items={wszystkie}
+        dane={{ exercises: data.exercises, setsHistory: data.setsHistory, templates: data.templates, profile }}
+        today={today}
+        savedViews={data.views ?? []}
+        mode={tryb}
+        onMode={(m) => {
+          if (m === tryb) return;
+          setTryb(m);
+          setWybrany(null);
+          setDodaj(null);
+        }}
+        addMenu={
+          <SportAddMenu
+            templates={data.templates}
+            onRun={() => otworzBieg({ date: today, start: godzinaTeraz() })}
+            onEmptyGym={() => planuj(today)}
+            onTemplate={(id) => planuj(today, id)}
+            onActivity={() => setAktywnosc(null)}
+            onPlan={() => planuj(today)}
+          />
+        }
+        onOpen={otworzZPrzegladu}
+        onStart={(i) => void rozpocznij(i)}
+        onSkip={(i) => void pomin(i)}
+        onReschedule={zmienTermin}
+        onDelete={setDoUsuniecia}
+        empty={
+          pusto ? (
             <SportEmpty
               onGym={() => void rozpocznijSilownie({ date: today, start: godzinaTeraz() })}
               onRun={() => otworzBieg({ date: today, start: godzinaTeraz() })}
               onActivity={() => setAktywnosc(null)}
             />
-          )}
-
-          {!pusto && zakladka === "przeglad" && (
-            <SportOverview
-              items={wszystkie}
-              filtr={filtr}
-              today={today}
-              initialDate={month === today.slice(0, 7) ? today : `${month}-01`}
-              profile={profile}
-              exercises={data.exercises}
-              setsHistory={data.setsHistory}
-              templates={data.templates}
-              onOpen={otworzZPrzegladu}
-              onReschedule={(i) => planuj(i.date, i.templateId, i)}
-              onDelete={setDoUsuniecia}
-              onResetFilter={() => setFiltr("all")}
-            />
-          )}
-
-          {!pusto && zakladka === "kalendarz" && (
-            <>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="inline-flex">
-                <Button
-                  asChild
-                  icon
-                  className="rounded-r-none focus-visible:z-10"
-                >
-                  <Link
-                    href={`/sport?miesiac=${poprzedni}`}
-                    aria-label="Poprzedni"
-                  >
-                    <ChevronLeft size={16} aria-hidden="true" />
-                  </Link>
-                </Button>
-                <Button
-                  asChild
-                  className="-ml-px rounded-none focus-visible:z-10"
-                >
-                  <Link href={`/sport?miesiac=${today.slice(0, 7)}`}>Dziś</Link>
-                </Button>
-                <Button
-                  asChild
-                  icon
-                  className="-ml-px rounded-l-none focus-visible:z-10"
-                >
-                  <Link
-                    href={`/sport?miesiac=${nastepny}`}
-                    aria-label="Następny"
-                  >
-                    <ChevronRight size={16} aria-hidden="true" />
-                  </Link>
-                </Button>
+          ) : null
+        }
+        onOpenRecord={(r) => {
+          const i = wszystkie.find((x) => x.key === r.itemKey);
+          if (i) otworzZPrzegladu(i);
+        }}
+        calendar={(widoczne) => (
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="inline-flex">
+                  <Button asChild icon className="rounded-r-none focus-visible:z-10">
+                    <Link href={`/sport?miesiac=${poprzedni}`} aria-label="Poprzedni">
+                      <ChevronLeft size={16} aria-hidden="true" />
+                    </Link>
+                  </Button>
+                  <Button asChild className="-ml-px rounded-none focus-visible:z-10">
+                    <Link href={`/sport?miesiac=${today.slice(0, 7)}`}>Dziś</Link>
+                  </Button>
+                  <Button asChild icon className="-ml-px rounded-l-none focus-visible:z-10">
+                    <Link href={`/sport?miesiac=${nastepny}`} aria-label="Następny">
+                      <ChevronRight size={16} aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </div>
+                <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">{`${MIESIACE[mies - 1]} ${rok}`}</span>
               </div>
-              <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">
-                {`${MIESIACE[mies - 1]} ${rok}`}
+            </div>
+
+            <MonthCalendar
+              data={data}
+              items={widoczne.filter((i) => data.items.some((x) => x.key === i.key))}
+              selectedKey={wybrany}
+              onOpenActivity={(item, dzien) => {
+                setWybrany(null);
+                setDodaj(null);
+                setDzienAktywnosci(dzien);
+                setAktywnosc(item);
+              }}
+              addDate={dodaj}
+              onSelect={zaznacz}
+              onAddDay={dodajWDniu}
+              onOpenRun={otworzBieg}
+              onStartGym={(input) => void rozpocznijSilownie(input)}
+              onPlanGym={(date, templateId) => planuj(date, templateId)}
+              onReschedule={zmienTermin}
+              onDelete={setDoUsuniecia}
+              suspended={doUsuniecia !== null}
+            />
+
+            {/* Legenda z makiety: kropki 8 px w kolorach danych (te same stałe co chipy kalendarza) */}
+            <div className="-mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full" style={{ background: BIEG }} />
+                Bieg
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full" style={{ background: SILA }} />
+                Siłownia
+              </span>
+              {[...new Map(data.items.filter((i) => i.kind === "other").map((i) => [i.title, i.color])).entries()].map(([nazwa, kolor]) => (
+                <span key={nazwa} className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-full" style={{ background: kolor }} />
+                  {nazwa}
+                </span>
+              ))}
+              <span className="flex items-center gap-1.5">
+                <span className="box-border h-2.5 w-3 rounded-[3px] border border-dashed border-muted-foreground" />
+                Zaplanowany, bez danych
               </span>
             </div>
-          </div>
-
-          <MonthCalendar
-            data={data}
-            items={widoczne}
-            selectedKey={wybrany}
-            onOpenActivity={(item, dzien) => {
-              setWybrany(null);
-              setDodaj(null);
-              setDzienAktywnosci(dzien);
-              setAktywnosc(item);
-            }}
-            addDate={dodaj}
-            onSelect={zaznacz}
-            onAddDay={dodajWDniu}
-            onOpenRun={otworzBieg}
-            onStartGym={(input) => void rozpocznijSilownie(input)}
-            onPlanGym={(date, templateId) => planuj(date, templateId)}
-            onReschedule={(i) => planuj(i.date, i.templateId, i)}
-            onDelete={setDoUsuniecia}
-            suspended={doUsuniecia !== null}
-          />
-
-          {/* Legenda z makiety: kropki 8 px w kolorach danych (te same stałe co chipy kalendarza) */}
-          <div className="-mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <span
-                className="size-2 rounded-full"
-                style={{ background: BIEG }}
-              />
-              Bieg
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span
-                className="size-2 rounded-full"
-                style={{ background: SILA }}
-              />
-              Siłownia
-            </span>
-            {[...new Map(data.items.filter((i) => i.kind === "other").map((i) => [i.title, i.color])).entries()].map(([nazwa, kolor]) => (
-              <span key={nazwa} className="flex items-center gap-1.5">
-                <span className="size-2 rounded-full" style={{ background: kolor }} />
-                {nazwa}
-              </span>
-            ))}
-            <span className="flex items-center gap-1.5">
-              <span className="box-border h-2.5 w-3 rounded-[3px] border border-dashed border-muted-foreground" />
-              Zaplanowany, bez danych
-            </span>
-          </div>
-            </>
-          )}
-        </div>
-      </div>
+          </>
+        )}
+      />
 
       {dodawanie !== null && (
         <MSportAdd
@@ -667,6 +546,16 @@ export function SportView({
             setAktywnosc(undefined);
             setDzienAktywnosci(null);
           }}
+        />
+      )}
+
+      {doZmianyTerminu && (
+        <RescheduleDialog
+          item={doZmianyTerminu}
+          today={today}
+          clock={profile.clock}
+          weekStart={profile.weekStart}
+          onClose={() => setDoZmianyTerminu(null)}
         />
       )}
 

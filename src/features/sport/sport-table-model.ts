@@ -3,7 +3,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { MIESIACE } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import type { SportProfile } from "./load-sport";
-import { formatKm, sessionVolume, weekStats, type SportItem } from "./model";
+import { formatDuration, formatKm, formatPace, formatVolume, plPlural, sessionVolume, weekStats, type SportItem } from "./model";
 import { sportRecords, stats, weekStartOf, wZakresie, type Dane, type Filtr, type Rekord } from "./overview-model";
 
 export type SportStatus = "planned" | "in_progress" | "done" | "skipped";
@@ -18,17 +18,31 @@ export function sportStatus(item: SportItem, today: IsoDate): SportStatus {
 
 export type SportViewFilter = {
   kind: Filtr | "planned";
-  status: SportStatus | null;
+  // Statusy do pokazania (puste = wszystkie)
+  statuses: SportStatus[];
+  // Najniższy wysiłek (trudność 1–10); 0 = bez ograniczenia
+  minEffort: number;
+  range: "all" | "week" | "30";
+  onlyRecords: boolean;
+  onlyNotes: boolean;
   query: string;
   sort: { by: "date" | "title" | "distance" | "duration" | "effort"; dir: "asc" | "desc" };
   // Widoki wbudowane; zapisane widoki użytkownika go nie mają
   scope?: "week" | "records";
 };
 
+const BEZ_FILTRA: Pick<SportViewFilter, "statuses" | "minEffort" | "range" | "onlyRecords" | "onlyNotes"> = {
+  statuses: [],
+  minEffort: 0,
+  range: "all",
+  onlyRecords: false,
+  onlyNotes: false,
+};
+
 export const BUILTIN_VIEWS: { id: string; name: string; filter: SportViewFilter }[] = [
-  { id: "all", name: "Wszystkie treningi", filter: { kind: "all", status: null, query: "", sort: { by: "date", dir: "desc" } } },
-  { id: "week", name: "Ten tydzień", filter: { kind: "all", status: null, query: "", sort: { by: "date", dir: "asc" }, scope: "week" } },
-  { id: "records", name: "Rekordy", filter: { kind: "all", status: null, query: "", sort: { by: "date", dir: "desc" }, scope: "records" } },
+  { id: "all", name: "Wszystkie treningi", filter: { kind: "all", ...BEZ_FILTRA, query: "", sort: { by: "date", dir: "desc" } } },
+  { id: "week", name: "Ten tydzień", filter: { kind: "all", ...BEZ_FILTRA, query: "", sort: { by: "date", dir: "asc" }, scope: "week" } },
+  { id: "records", name: "Rekordy", filter: { kind: "all", ...BEZ_FILTRA, query: "", sort: { by: "date", dir: "desc" }, scope: "records" } },
 ];
 
 // Małe litery bez ogonków (ł nie rozkłada się w NFD)
@@ -46,7 +60,12 @@ export function applyView(
 
   const lista = items.filter((i) => {
     if (filter.kind === "planned" ? !i.planned : filter.kind !== "all" && i.kind !== filter.kind) return false;
-    if (filter.status && sportStatus(i, ctx.today) !== filter.status) return false;
+    if (filter.statuses.length > 0 && !filter.statuses.includes(sportStatus(i, ctx.today))) return false;
+    if (filter.minEffort > 0 && (i.difficulty ?? 0) < filter.minEffort) return false;
+    if (filter.range === "week" && (i.date < odTygodnia || i.date > doTygodnia)) return false;
+    if (filter.range === "30" && (i.planned || i.date > ctx.today || i.date < addDays(ctx.today, -29))) return false;
+    if (filter.onlyRecords && !ctx.recordKeys?.has(i.key)) return false;
+    if (filter.onlyNotes && !i.note?.trim()) return false;
     if (zapytanie && !prosty(i.title).includes(zapytanie)) return false;
     if (filter.scope === "week" && (i.date < odTygodnia || i.date > doTygodnia)) return false;
     if (filter.scope === "records" && !ctx.recordKeys?.has(i.key)) return false;
@@ -149,4 +168,44 @@ export function headlineStats(items: SportItem[], dane: Dane, today: IsoDate) {
     gymVolumeKg,
     skipped: miesiac.filter((i) => sportStatus(i, today) === "skipped").length,
   };
+}
+
+// Liczba aktywnych filtrów (plakietka na „Filtruj”)
+export const activeFilterCount = (f: SportViewFilter) =>
+  (f.statuses.length > 0 ? 1 : 0) + (f.minEffort > 0 ? 1 : 0) + (f.range !== "all" ? 1 : 0) + (f.onlyRecords ? 1 : 0) + (f.onlyNotes ? 1 : 0);
+
+// Komórki wiersza tabeli: dystans lub objętość / kcal, tempo lub serie, czas, wysiłek, notatka
+export function tableCells(i: SportItem, dane: Dane, today: IsoDate) {
+  const status = sportStatus(i, today);
+  const serie = dane.setsHistory.find((x) => x.sessionId === i.sessionId)?.sets ?? [];
+  const zMasaCiala = new Set(dane.exercises.filter((e) => e.bodyweight).map((e) => e.id));
+  const wykonany = status === "done";
+  let dist = "—";
+  let pace = "—";
+  if (i.distanceKm !== null) dist = `${formatKm(i.distanceKm)} km`;
+  else if (i.kind === "gym" && wykonany && serie.length > 0) dist = `${formatVolume(sessionVolume(serie, zMasaCiala, dane.profile.weightKg))} kg`;
+  else if (i.kind === "other" && wykonany && i.kcal !== null) dist = `≈ ${i.kcal} kcal`;
+  if (i.kind === "run" && i.distanceKm && i.durationS) pace = `${formatPace(i.durationS / i.distanceKm)} /km`;
+  else if (i.kind === "gym" && serie.length > 0) pace = plPlural(serie.length, "seria", "serie", "serii");
+  return {
+    status,
+    dist,
+    pace,
+    time: i.durationS !== null ? formatDuration(i.durationS) : "—",
+    effort: i.difficulty,
+    note: i.note?.trim() || "—",
+  };
+}
+
+// „Listopad: 42,4 km biegu · 4 treningi na siłowni · 2 inne sporty · 3 rekordy”
+export function sportSubline(items: SportItem[], today: IsoDate, recordCount: number): string {
+  const od = `${today.slice(0, 7)}-01`;
+  const s = stats(wZakresie(items, od, `${today.slice(0, 7)}-31`));
+  const miesiac = MIESIACE[Number(today.slice(5, 7)) - 1];
+  return [
+    `${miesiac.charAt(0).toUpperCase()}${miesiac.slice(1)}: ${formatKm(s.km)} km biegu`,
+    plPlural(s.gym, "trening na siłowni", "treningi na siłowni", "treningów na siłowni"),
+    ...(s.other ? [plPlural(s.other, "inny sport", "inne sporty", "innych sportów")] : []),
+    ...(recordCount ? [plPlural(recordCount, "rekord", "rekordy", "rekordów")] : []),
+  ].join(" · ");
 }

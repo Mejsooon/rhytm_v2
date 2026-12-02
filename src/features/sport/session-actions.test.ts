@@ -29,7 +29,11 @@ let tables: Record<string, Fake>;
 
 const filtr = {
   kind: "run" as const,
-  status: null,
+  statuses: [] as never[],
+  minEffort: 0,
+  range: "all" as const,
+  onlyRecords: false,
+  onlyNotes: false,
   query: "",
   sort: { by: "date" as const, dir: "desc" as const },
 };
