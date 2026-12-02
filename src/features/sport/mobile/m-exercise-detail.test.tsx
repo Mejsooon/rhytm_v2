@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { refresh, push, renameExercise, setExerciseBodyweight, createGymSession, toastError } = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -51,32 +51,43 @@ function dane(zmiany: Partial<ExerciseData> = {}): ExerciseData {
 // Układ telefonu jest w DOM obok webu
 const t = () => within(screen.getByTestId("m-cwiczenie"));
 const region = (name: string) => within(t().getByRole("region", { name }));
+const kafel = (k: string) => region("Liczby").getByText(k).parentElement;
 
 beforeEach(() => {
   vi.clearAllMocks();
   renameExercise.mockResolvedValue({ ok: true });
   setExerciseBodyweight.mockResolvedValue({ ok: true });
   createGymSession.mockResolvedValue({ ok: true, id: "nowa" });
+  window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
+});
+afterEach(() => {
+  delete (window as { matchMedia?: unknown }).matchMedia;
 });
 
-describe("MExerciseDetail (telefon)", () => {
-  it("nagłówek, opis i cztery liczby", () => {
+describe("MExerciseDetail (telefon, MNExerciseDetail)", () => {
+  it("nagłówek, czipy, karta „Szacowany 1RM” ze zmianą i cztery kafle", () => {
     render(<ExerciseDetail data={dane()} />);
     expect(screen.getByTestId("m-cwiczenie")).toHaveClass("min-[800px]:hidden");
     expect(t().getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/sport");
     expect(t().getByRole("heading", { name: "Wyciskanie na ławce", level: 1 })).toBeInTheDocument();
-    expect(t().getByText(/Klatka.*w szablonie „Push”/)).toBeInTheDocument();
-    for (const k of ["Szac. 1RM", "Treningi", "Serie robocze", "Objętość"]) {
-      expect(region("Liczby").getByText(k)).toBeInTheDocument();
-    }
+    expect(within(t().getByRole("list", { name: "Cechy" })).getAllByRole("listitem").map((c) => c.textContent)).toEqual(["Klatka", "Sztanga", "Push"]);
+    const wykres = region("Wykres");
+    expect(wykres.getByText("Szacowany 1RM")).toBeInTheDocument();
+    expect(wykres.getByTestId("m-liczba")).toHaveTextContent(/kg$/);
+    expect(wykres.getByTestId("m-zmiana")).toHaveTextContent(/^\+/);
+    expect(wykres.getByRole("radio", { name: "3 mies." })).toHaveAttribute("aria-checked", "true");
+    expect(kafel("Najcięższa seria")).toHaveTextContent("72,5× 5");
+    expect(kafel("Najwięcej powt.")).toHaveTextContent("60× 12");
+    expect(kafel("Objętość / trening")).toHaveTextContent(/kg$/);
+    expect(kafel("Wykonano")).toHaveTextContent("5razy");
   });
 
-  it("przełącznik miary zmienia dużą liczbę; stuknięcie słupka pokazuje trening", async () => {
+  it("zakres 1 mies. / Rok zmienia kafle; stuknięcie punktu pokazuje trening", async () => {
     render(<ExerciseDetail data={dane()} />);
-    const duza = () => region("Wykres").getByTestId("m-liczba").textContent;
-    const rm = duza();
-    await userEvent.click(region("Wykres").getByRole("radio", { name: "Objętość" }));
-    expect(duza()).not.toBe(rm);
+    await userEvent.click(region("Wykres").getByRole("radio", { name: "1 mies." }));
+    expect(kafel("Wykonano")).toHaveTextContent("3razy");
+    await userEvent.click(region("Wykres").getByRole("radio", { name: "Rok" }));
+    expect(kafel("Wykonano")).toHaveTextContent("5razy");
     await userEvent.click(region("Wykres").getByRole("button", { name: /^czw 05\.11/ }));
     expect(region("Wykres").getByText(/^czw 05\.11\.2026 ·/)).toBeInTheDocument();
   });
@@ -89,21 +100,23 @@ describe("MExerciseDetail (telefon)", () => {
     expect(createGymSession).toHaveBeenCalledWith({ date: "2026-11-19", start: "15:00", templateId: SZABLON_PUSH });
   });
 
-  it("„Historia”: cztery od najnowszej, „Pokaż wszystkie”, rozwinięcie z tabelą serii", async () => {
+  it("„Historia”: dzień z nazwą treningu, „Pokaż wszystkie”, rozwinięcie z tabelą serii", async () => {
     render(<ExerciseDetail data={dane()} />);
     const h = region("Historia");
-    expect(h.queryByText("czw 10.09")).not.toBeInTheDocument();
+    expect(h.getByText("wt 17.11 · Push")).toBeInTheDocument();
+    expect(h.queryByText("czw 10.09 · Push")).not.toBeInTheDocument();
     await userEvent.click(h.getByRole("button", { name: "Pokaż wszystkie (5)" }));
-    expect(h.getByText("czw 10.09")).toBeInTheDocument();
+    expect(h.getByText("czw 10.09 · Push")).toBeInTheDocument();
     await userEvent.click(h.getByRole("button", { name: /czw 05\.11/ }));
     expect(h.getByRole("table")).toBeInTheDocument();
     expect(h.getByRole("link", { name: "Otwórz trening" })).toHaveAttribute("href", "/sport/trening/sc");
   });
 
-  it("ćwiczenie na czas: „Najdłuższa seria” z czasem", () => {
+  it("ćwiczenie na czas: duża liczba z czasem", () => {
     const d = dane();
     const seria = { ...seriaTreningu("p1", "sp", WYCISKANIE, 1, 1, null, 0, true), reps: null, duration_s: 90 };
     render(<ExerciseDetail data={dane({ exercise: { ...d.exercise, kind: "dur" }, history: [sesja("sp", "2026-11-12", [seria])] })} />);
+    expect(region("Wykres").getByText("Najdłuższa seria")).toBeInTheDocument();
     expect(region("Wykres").getByTestId("m-liczba")).toHaveTextContent("1:30");
   });
 

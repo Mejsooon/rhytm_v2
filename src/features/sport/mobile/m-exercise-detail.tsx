@@ -1,9 +1,9 @@
 "use client";
 
-// Szczegóły ćwiczenia na telefonie wg CMExerciseDetail: opis, cztery liczby, wykres z wyborem miary,
-// „Następny trening”, rozwijana „Historia” i „Rekordy”. Wszystko liczy ExerciseDetail (to samo co web);
-// tu tylko wygląd. „Z masą ciała” i „Zmień nazwę” nie mają miejsca w makiecie: ołówek w nagłówku
-// i wiersz na dole.
+// Szczegóły ćwiczenia na telefonie wg MNExerciseDetail: czipy (mięsień, sprzęt, szablon), karta z główną
+// miarą (1RM), zmianą i wykresem liniowym, zakres 1 mies. / 3 mies. / Rok, cztery kafle i „Historia”.
+// Wszystko liczy ExerciseDetail (to samo co web); tu tylko wygląd. Poza makietą zostają „Następny trening”,
+// „Rekordy”, „Z masą ciała” i ołówek „Zmień nazwę”, żeby telefon nie tracił funkcji.
 import { useState } from "react";
 import Link from "next/link";
 import { PencilIcon } from "lucide-react";
@@ -17,23 +17,26 @@ export type PunktWykresu = { id: string; label: string; date: string; value: num
 
 export type WierszHistorii = {
   id: string;
-  dzien: string; // „czw 12.11”
+  dzien: string; // „czw 12.11 · Push”
   serie: string;
   wynik: string;
   rekord: boolean;
   tabela: string[][]; // wiersze: seria i komórki w kolejności `kolumny`
 };
 
+export type ZakresTelefonu = "1m" | "3m" | "rok";
+
+const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
+
 export function MExerciseDetail({
   nazwa,
-  podtytul,
-  liczby,
-  miary,
-  miara,
-  onMiara,
+  czipy,
+  etykieta,
+  kafle,
+  zakres,
+  onZakres,
   punkty,
   format,
-  unit,
   zmiana,
   nastepny,
   kolumny,
@@ -45,14 +48,13 @@ export function MExerciseDetail({
   onRename,
 }: {
   nazwa: string;
-  podtytul: string;
-  liczby: { k: string; v: string; sub: string; tone: string }[];
-  miary: { value: string; label: string }[];
-  miara: string;
-  onMiara: (value: string) => void;
+  czipy: string[];
+  etykieta: string;
+  kafle: { k: string; v: string; small: string }[];
+  zakres: ZakresTelefonu;
+  onZakres: (z: ZakresTelefonu) => void;
   punkty: PunktWykresu[];
   format: (v: number) => string;
-  unit: string;
   zmiana: { tekst: string; dodatnia: boolean } | null;
   nastepny: {
     opis: string;
@@ -76,9 +78,12 @@ export function MExerciseDetail({
   const wartosci = punkty.map((p) => p.value);
   const max = Math.max(0, ...wartosci);
   const min = Math.min(max, ...wartosci);
-  // Dół osi poniżej minimum, żeby było widać postęp (jak w makiecie)
-  const dol = Math.max(0, min - (max - min) * 0.35);
   const ostatni = punkty.at(-1);
+  // Linia w polu 326×120 jak w makiecie: x równo co punkt, y od 15 (max) do 100 (min)
+  const x = (i: number) => (punkty.length < 2 ? 163 : (i / (punkty.length - 1)) * 326);
+  const y = (v: number) => (max === min ? 57 : 100 - ((v - min) / (max - min)) * 85);
+  // Etykiety miesięcy pod wykresem: kolejne miesiące punktów („dd.mm”)
+  const miesiace = [...new Set(punkty.map((p) => MIESIACE[Number(p.label.slice(3, 5)) - 1]))];
 
   return (
     <div data-testid="m-cwiczenie" className="flex min-w-0 flex-col min-[800px]:hidden">
@@ -94,67 +99,101 @@ export function MExerciseDetail({
         }
       />
       <div className="flex flex-col gap-4 px-4 pt-3 pb-6">
-        <p className="m-0 text-xs text-muted-foreground tabular-nums">{podtytul}</p>
+        {czipy.length > 0 && (
+          <ul aria-label="Cechy" className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {czipy.map((c, i) => (
+              <li
+                key={c}
+                className={cn("rounded-full border px-3 py-1 text-[13px]", i === 0 ? "border-foreground bg-foreground text-background" : "border-border text-foreground")}
+              >
+                {c}
+              </li>
+            ))}
+          </ul>
+        )}
 
-        <Card className="grid grid-cols-2 overflow-hidden" role="region" aria-label="Liczby">
-          {liczby.map((l, i) => (
-            <div key={l.k} className={cn("flex min-w-0 flex-col px-3.5 py-2.5", i % 2 === 0 && "border-r border-border", i > 1 && "border-t border-border")}>
-              <span className="text-xs text-muted-foreground">{l.k}</span>
-              <b className="text-lg font-semibold tabular-nums">{l.v}</b>
-              <span className={cn("text-xs text-muted-foreground tabular-nums", l.tone)}>{l.sub}</span>
-            </div>
-          ))}
-        </Card>
-
-        <Card className="flex flex-col gap-3 px-4 py-3.5" role="region" aria-label="Wykres">
-          <Segment
-            ariaLabel="Miara"
-            value={miara}
-            onChange={(v) => {
-              onMiara(v);
-              setTip(null);
-            }}
-            options={miary}
-          />
+        <Card className="flex flex-col gap-2.5 px-4 py-3.5" role="region" aria-label="Wykres">
+          <div className="flex items-start justify-between gap-2">
+            <span className="min-w-0">
+              <span className="block text-xs text-muted-foreground">{etykieta}</span>
+              {ostatni && (
+                <b data-testid="m-liczba" className="block text-[30px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">
+                  {format(ostatni.value)}
+                </b>
+              )}
+            </span>
+            {zmiana && (
+              <span data-testid="m-zmiana" className="flex-none">
+                <StatusBadge tone={zmiana.dodatnia ? "green" : "orange"} className="tabular-nums before:hidden">
+                  {zmiana.tekst}
+                </StatusBadge>
+              </span>
+            )}
+          </div>
           {!ostatni ? (
             <p className="m-0 text-sm text-muted-foreground">Brak danych w tym okresie.</p>
           ) : (
             <>
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span data-testid="m-liczba" className="text-[30px] leading-none font-semibold tracking-[-0.02em] tabular-nums">
-                  {format(ostatni.value)}
-                </span>
-                <span className="text-[13px] text-muted-foreground">{unit}</span>
-                {zmiana && (
-                  <StatusBadge tone={zmiana.dodatnia ? "green" : "orange"} className="ml-auto tabular-nums before:hidden">
-                    {zmiana.tekst}
-                  </StatusBadge>
-                )}
-              </div>
-              <div className="flex h-[120px] items-end gap-1.5 border-b border-border">
+              <div className="relative h-[120px]">
+                <svg width="100%" height="120" viewBox="0 0 326 120" preserveAspectRatio="none" aria-hidden="true" className="block overflow-visible">
+                  <polyline
+                    points={punkty.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")}
+                    fill="none"
+                    stroke="#3f7350"
+                    strokeWidth="2.5"
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+                {/* Punkty jako przyciski (dymek z treningiem), poza SVG, żeby nie rozciągało kółek */}
                 {punkty.map((p, i) => (
                   <button
                     key={p.id}
                     type="button"
                     aria-label={`${p.date.replace(/\.\d{4}$/, "")}: ${format(p.value)}`}
                     onClick={() => setTip(tip === i ? null : i)}
-                    className="flex h-full min-w-0 flex-1 cursor-pointer items-end border-0 bg-transparent p-0 outline-none focus-visible:shadow-focus"
+                    className="absolute grid size-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 outline-none focus-visible:shadow-focus"
+                    style={{ left: `${(x(i) / 326) * 100}%`, top: `${(y(p.value) / 120) * 100}%` }}
                   >
-                    <span
-                      className={cn("block w-full rounded-t-[4px] rounded-b-[1px]", i === punkty.length - 1 ? "bg-[#15803d]" : i === tip ? "bg-primary" : "bg-black/[.14]")}
-                      style={{ height: `${max === dol ? 100 : Math.max(3, Math.round(((p.value - dol) / (max - dol)) * 100))}%` }}
-                    />
+                    <span className={cn("block rounded-full", i === punkty.length - 1 ? "size-2 bg-foreground" : i === tip ? "size-2 bg-primary" : "size-[5px] bg-[#3f7350]")} />
                   </button>
                 ))}
               </div>
               <div className="flex justify-between gap-2 text-[11px] text-muted-foreground tabular-nums">
-                <span>{punkty[0].label}</span>
-                <span className="min-w-0 truncate">{tip !== null && punkty[tip] ? `${punkty[tip].date} · ${format(punkty[tip].value)}` : ""}</span>
-                <span>{ostatni.label}</span>
+                {tip !== null && punkty[tip] ? (
+                  <span className="min-w-0 truncate">{`${punkty[tip].date} · ${format(punkty[tip].value)}`}</span>
+                ) : (
+                  miesiace.map((m) => <span key={m}>{m}</span>)
+                )}
               </div>
             </>
           )}
+          <Segment
+            ariaLabel="Zakres"
+            value={zakres}
+            onChange={(v) => {
+              onZakres(v);
+              setTip(null);
+            }}
+            options={[
+              { value: "1m", label: "1 mies." },
+              { value: "3m", label: "3 mies." },
+              { value: "rok", label: "Rok" },
+            ]}
+          />
         </Card>
+
+        <div className="grid grid-cols-2 gap-2.5" role="region" aria-label="Liczby">
+          {kafle.map((k) => (
+            <div key={k.k} className="flex min-w-0 flex-col gap-0.5 rounded-[14px] border border-border px-3.5 py-3">
+              <span className="text-xs text-muted-foreground">{k.k}</span>
+              <b className="text-[22px] font-bold tracking-[-0.02em] tabular-nums">
+                {k.v}
+                {k.small && <small className="ml-[3px] text-[13px] font-medium tracking-normal text-muted-foreground">{k.small}</small>}
+              </b>
+            </div>
+          ))}
+        </div>
 
         {nastepny && (
           <Card className="flex flex-col gap-3 px-4 py-3.5" role="region" aria-label="Następny trening">

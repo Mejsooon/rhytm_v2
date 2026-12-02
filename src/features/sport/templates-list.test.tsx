@@ -68,13 +68,10 @@ describe("TemplatesList", () => {
       "href",
       "/sport",
     );
-    // Dwa nagłówki w DOM: web (h1 w treści) i telefon (.m-head); CSS pokazuje jeden
-    expect(
-      screen.getAllByRole("heading", { name: "Szablony treningów" }),
-    ).toHaveLength(2);
-    // Dwie końcówki zdania: webowa i z CMWorkoutTemplates, przełączane klasami 800 px
-    expect(screen.getByText(/widać w kolumnie „Poprzednio”/)).toHaveClass("max-[799px]:hidden");
-    expect(screen.getByText(/z ciężarami z ostatniego razu/)).toHaveClass("min-[800px]:hidden");
+    // Web: h1 w treści; telefon (.m-head): „Szablony” jak w MNWorkoutTemplates
+    expect(screen.getByRole("heading", { name: "Szablony treningów" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Szablony" })).toBeInTheDocument();
+    expect(screen.getByText(/widać w kolumnie „Poprzednio”/).closest("p")).toHaveClass("max-[799px]:hidden");
     expect(webNowy()).toHaveAttribute("href", "/sport/szablony/nowy");
   });
 
@@ -98,31 +95,19 @@ describe("TemplatesList", () => {
     ).toHaveClass("max-[799px]:hidden");
   });
 
-  it("telefon: karta ma liczbę ćwiczeń, listę ćwiczeń, dni z godziną i stopkę Edytuj / Rozpocznij", () => {
+  it("telefon (MNWorkoutTemplates): liczba szablonów, mięśnie, serie, „ostatnio”, Rozpocznij / Zaplanuj", async () => {
     render(<TemplatesList data={dane()} flash={null} />);
+    expect(screen.getByText("2 szablony siłowni")).toHaveClass("min-[800px]:hidden");
     const push_ = karta("Push");
-    // Odznaka z liczbą ćwiczeń i opis widoczne tylko na telefonie
-    expect(within(push_).getByText("2 ćwiczenia")).toHaveClass(
-      "hidden",
-      "max-[799px]:inline-flex",
-    );
-    expect(
-      within(push_).getByText("Wyciskanie na ławce · Pompki na poręczach"),
-    ).toHaveClass("hidden", "max-[799px]:block");
-    expect(within(push_).getByText(/^czw · \d{1,2}:\d{2}/)).toHaveClass(
-      "max-[799px]:block",
-    );
-    expect(
-      within(karta("Nogi")).getByText("bez stałego dnia"),
-    ).toBeInTheDocument();
-    // Stopka: Edytuj po lewej (kolejność odwrócona na telefonie), tło i linia
-    expect(
-      within(push_).getByRole("button", { name: "Rozpocznij" }).parentElement,
-    ).toHaveClass("max-[799px]:flex-row-reverse", "max-[799px]:border-t");
-    // Web: odznaki ćwiczeń i meta chowają się na telefonie
-    expect(within(push_).getByText("2 ćwiczenia · 7 serii · Cz")).toHaveClass(
-      "max-[799px]:hidden",
-    );
+    expect(within(push_).getByTestId("tel-opis")).toHaveTextContent(/ · 2 ćwiczenia$/);
+    expect(within(push_).getByText("7 serii")).toBeInTheDocument();
+    expect(within(push_).getByText("ostatnio czw 12.11")).toBeInTheDocument();
+    expect(within(karta("Nogi")).getByText("nieużywany")).toBeInTheDocument();
+    expect(within(push_).getByRole("link", { name: "Edytuj: Push" })).toHaveAttribute("href", `/sport/szablony/${SZABLON_PUSH}`);
+    await userEvent.click(within(push_).getByRole("button", { name: "Zaplanuj" }));
+    expect(screen.getByRole("dialog", { name: /Zaplanuj trening/ })).toBeInTheDocument();
+    // Web: meta i odznaki ćwiczeń chowają się na telefonie
+    expect(within(push_).getByText("2 ćwiczenia · 7 serii · Cz")).toHaveClass("max-[799px]:hidden");
   });
 
   it("karta: „ostatnio”, liczba ćwiczeń i serii, dni, lista ćwiczeń, „Edytuj”", () => {
@@ -157,14 +142,14 @@ describe("TemplatesList", () => {
     expect(
       within(push_).getByText("Wyciskanie na ławce").closest("span.rounded-sm"),
     ).toHaveClass("bg-white", "border-input");
-    // Rozpocznij = primary sm, Edytuj = secondary sm; na telefonie 44 px
+    // Rozpocznij = primary sm (na telefonie 44 px), Edytuj = secondary sm tylko na webie
     expect(
       within(push_).getByRole("button", { name: "Rozpocznij" }),
     ).toHaveClass("bg-primary", "h-7", "max-[799px]:h-11");
     expect(within(push_).getByRole("link", { name: "Edytuj" })).toHaveClass(
       "bg-white",
       "h-7",
-      "max-[799px]:h-11",
+      "max-[799px]:hidden",
     );
     // „Nowy szablon” w nagłówku = primary md (32 px)
     expect(webNowy()).toHaveClass("bg-primary", "h-8");

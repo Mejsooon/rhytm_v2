@@ -18,7 +18,7 @@ import { createGymSession, renameExercise, setExerciseBodyweight } from "./actio
 import { ExerciseChart } from "./exercise-chart";
 import { exerciseRecords, exerciseSessions, metrics, nextGoal, type ExerciseSession } from "./exercise-stats";
 import { exerciseCatalog } from "./gym-dialogs";
-import { MExerciseDetail } from "./mobile/m-exercise-detail";
+import { MExerciseDetail, type ZakresTelefonu } from "./mobile/m-exercise-detail";
 import type { ExerciseData } from "./load-sport";
 import {
   EXERCISE_KINDS,
@@ -37,6 +37,9 @@ import {
 const DNI = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const DNI_8_TYG = 56;
+// Zakresy: web 8 tyg. / wszystko, telefon 1 mies. / 3 mies. / rok (MNExerciseDetail)
+const DNI_ZAKRESU = { "8t": DNI_8_TYG, "1m": 30, "3m": 91, rok: 365 };
+const ZAKRES_TXT = { "8t": "w 8 tyg.", all: "od początku", "1m": "w miesiąc", "3m": "w 3 mies.", rok: "w rok" };
 // Wiersz historii jak .hrow z makiety
 const WIERSZ = "grid grid-cols-[88px_minmax(0,1fr)_88px_88px_64px_16px] items-center gap-3 px-6 whitespace-nowrap";
 
@@ -46,7 +49,10 @@ const kg = (v: number) => v.toFixed(1).replace(".", ",");
 export function ExerciseDetail({ data }: { data: ExerciseData }) {
   const router = useRouter();
   const { exercise, today, profile } = data;
-  const [zakres, setZakres] = useState<"8t" | "all">("8t");
+  // Telefon zaczyna od „3 mies.” (makieta); układy przełącza CSS, więc wybór zakresu jest wspólny
+  const [zakres, setZakres] = useState<"8t" | "all" | ZakresTelefonu>(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 799px)").matches ? "3m" : "8t",
+  );
   const [miara, setMiara] = useState(0);
   const [otwarta, setOtwarta] = useState<string | null>(null);
   const [wszystkie, setWszystkie] = useState(false);
@@ -72,7 +78,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
 
   const wszystkieSesje = exerciseSessions(data.history, exercise.id, rodzaj, profile.weightKg);
   const wiersze = [...wszystkieSesje].reverse();
-  const wZakresie = zakres === "all" ? wszystkieSesje : wszystkieSesje.filter((s) => s.day > addDays(today, -DNI_8_TYG));
+  const wZakresie = zakres === "all" ? wszystkieSesje : wszystkieSesje.filter((s) => s.day > addDays(today, -DNI_ZAKRESU[zakres]));
 
   const rokDzis = today.slice(0, 4);
   const dataPelna = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
@@ -103,7 +109,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
   });
   const ostatni = punkty.at(-1)?.value ?? null;
   const roznica = ostatni === null || punkty.length < 2 ? null : ostatni - punkty[0].value;
-  const wZakresieTxt = zakres === "8t" ? "w 8 tyg." : "od początku";
+  const wZakresieTxt = ZAKRES_TXT[zakres];
   const zeZnakiem = (v: number, format: (x: number) => string) => `${v >= 0 ? "+" : "−"}${format(Math.abs(v))}`;
 
   // Cztery liczby z wybranego zakresu
@@ -141,6 +147,20 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
     { k: zCiezarem ? "Serie robocze" : "Serie", v: String(serie), sub: `${formatKg(Math.round(naTrening(serie) * 10) / 10)} na trening`, tone: "" },
     { ...razem, tone: "" },
   ];
+
+  // Cztery kafle telefonu (MNExerciseDetail); bez ciężaru te same liczby co na webie
+  const robocze = wZakresie.flatMap((s) => s.working);
+  const najciezsza = robocze.reduce<GymSetRow | null>((a, x) => (a === null || (x.weight_kg ?? 0) > (a.weight_kg ?? 0) ? x : a), null);
+  const najwiecejPowt = robocze.reduce<GymSetRow | null>((a, x) => (a === null || (x.reps ?? 0) > (a.reps ?? 0) ? x : a), null);
+  const bw = isBodyweightKind(rodzaj);
+  const kafle = zCiezarem
+    ? [
+        { k: "Najcięższa seria", v: najciezsza ? formatKg(najciezsza.weight_kg, bw) : "—", small: najciezsza ? `× ${najciezsza.reps}` : "" },
+        { k: "Najwięcej powt.", v: najwiecejPowt ? formatKg(najwiecejPowt.weight_kg, bw) : "—", small: najwiecejPowt ? `× ${najwiecejPowt.reps}` : "" },
+        { k: "Objętość / trening", v: formatVolume(Math.round(naTrening(suma((s) => s.volume)))), small: "kg" },
+        { k: "Wykonano", v: String(liczbaTreningow), small: "razy" },
+      ]
+    : liczby.map((l) => ({ k: l.k, v: l.v, small: "" }));
 
   const rekordy = exerciseRecords(wszystkieSesje, rodzaj);
   const cel = nextGoal(wszystkieSesje.at(-1), data.repsText, rodzaj);
@@ -504,15 +524,14 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
 
       <MExerciseDetail
         nazwa={exercise.name}
-        podtytul={podtytul}
-        liczby={liczby}
-        miary={dostepne.map((x) => ({ value: x.key, label: x.label.replace(" seria", "") }))}
-        miara={m.key}
-        onMiara={(v) => setMiara(dostepne.findIndex((x) => x.key === v))}
+        czipy={[meta?.group, meta?.equipment, data.templateName].filter((c): c is string => !!c)}
+        etykieta={m.label === "Szac. 1RM" ? "Szacowany 1RM" : m.label}
+        kafle={kafle}
+        zakres={zakres === "1m" || zakres === "rok" ? zakres : "3m"}
+        onZakres={setZakres}
         punkty={punkty}
         format={m.format}
-        unit={m.unit}
-        zmiana={roznica === null ? null : { tekst: `${zeZnakiem(roznica, m.format)} ${wZakresieTxt}`, dodatnia: roznica >= 0 }}
+        zmiana={roznica === null ? null : { tekst: zeZnakiem(roznica, m.format), dodatnia: roznica >= 0 }}
         nastepny={
           nastepny
             ? {
@@ -527,7 +546,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
         kolumny={kolumny}
         historia={wiersze.map((s) => ({
           id: s.id,
-          dzien: etykietaDnia(s.day),
+          dzien: `${etykietaDnia(s.day)} · ${s.title}`,
           serie: s.sets.map(seriaTxt).join(" · "),
           wynik: wynikSesji(s),
           rekord: s.record,
