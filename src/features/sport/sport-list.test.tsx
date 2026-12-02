@@ -58,6 +58,13 @@ function tabela(items: SportItem[], over: Partial<Parameters<typeof SportTable>[
 }
 
 describe("SportTable", () => {
+  it("wiersz „W toku” nie ma „Pomiń” ani „Zmień termin”, które serwer odrzuca", () => {
+    tabela([poz({ planned: true, title: "Rower", date: TODAY, startedAt: "2026-12-02T07:00:00Z" })]);
+    expect(screen.queryByRole("button", { name: "Pomiń: Rower" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Zmień termin: Rower" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Rozpocznij: Rower" })).toBeNull();
+  });
+
   it("wiersz wykonanego biegu: status, dystans, tempo, czas, wysiłek i notatka", () => {
     tabela([poz({})]);
     const wiersz = screen.getByRole("row", { name: /Długi bieg/ });

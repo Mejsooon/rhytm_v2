@@ -112,6 +112,14 @@ describe("SportView", () => {
     expect(screen.getByRole("button", { name: /^Ten tydzień/ })).toBeInTheDocument();
   });
 
+  it("zmiana zakładki widoku zachowuje wpisane szukanie", async () => {
+    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
+    const pole = screen.getByRole("textbox", { name: "Szukaj treningów" });
+    await userEvent.type(pole, "pull");
+    await userEvent.click(screen.getByRole("button", { name: /^Ten tydzień/ }));
+    expect(pole).toHaveValue("pull");
+  });
+
   it("Nowy widok zapisuje szukanie jako zakładkę, a usunięcie ją zdejmuje", async () => {
     saveSportView.mockResolvedValue({ ok: true, id: "w1" });
     deleteSportView.mockResolvedValue({ ok: true });

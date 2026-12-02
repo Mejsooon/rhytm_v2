@@ -66,7 +66,7 @@ export function SportTable({
         <tbody>
           {items.map((i) => {
             const c = tableCells(i, dane, today);
-            const plan = c.status === "planned" || c.status === "in_progress";
+            const plan = c.status === "planned";
             return (
               <tr
                 key={i.key}

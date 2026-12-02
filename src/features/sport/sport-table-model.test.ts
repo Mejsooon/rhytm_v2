@@ -82,8 +82,20 @@ describe("sportStatus", () => {
   it("skipped_at wygrywa z planned i in_progress", () => {
     expect(sportStatus(poz({ planned: true, date: "2026-12-05", skippedAt: "2026-12-02T08:00:00Z" }), DZIS)).toBe("skipped");
   });
+  it("rozpoczęty trening starszy niż doba to skipped, wczorajszy dalej in_progress", () => {
+    expect(sportStatus(poz({ planned: true, date: "2026-11-29", startedAt: "2026-11-29T07:00:00Z" }), DZIS)).toBe("skipped");
+    expect(sportStatus(poz({ planned: true, date: "2026-12-01", startedAt: "2026-12-01T07:00:00Z" }), DZIS)).toBe("in_progress");
+  });
   it("wystąpienie szablonu w przyszłości to planned", () => {
     expect(sportStatus(poz({ key: "t:a:2026-12-04", sessionId: null, templateId: "a", planned: true, date: "2026-12-04", kind: "gym" }), DZIS)).toBe("planned");
+  });
+});
+
+describe("nextTraining i „W toku”", () => {
+  it("trening w toku nie jest „Następnym” (nie da się go pominąć ani przenieść)", () => {
+    const wToku = poz({ key: "a", planned: true, date: DZIS, startedAt: "2026-12-02T07:00:00Z" });
+    const dalej = poz({ key: "b", planned: true, date: "2026-12-04" });
+    expect(nextTraining([wToku, dalej], DZIS)?.key).toBe("b");
   });
 });
 

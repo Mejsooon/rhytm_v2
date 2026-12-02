@@ -12,7 +12,8 @@ export type SportStatus = "planned" | "in_progress" | "done" | "skipped";
 export function sportStatus(item: SportItem, today: IsoDate): SportStatus {
   if (!item.planned) return "done";
   if (item.skippedAt) return "skipped";
-  if (item.startedAt) return "in_progress";
+  // Rozpoczęty, ale zapomniany (starszy niż doba) trening nie wisi w toku w nieskończoność
+  if (item.startedAt && item.date >= addDays(today, -1)) return "in_progress";
   return item.date < today ? "skipped" : "planned";
 }
 
@@ -132,7 +133,7 @@ export function weekGoalProgress(
 // Najbliższy zaplanowany trening od dziś (bez pominiętych)
 export function nextTraining(items: SportItem[], today: IsoDate): SportItem | null {
   const plan = items
-    .filter((i) => i.planned && i.date >= today && sportStatus(i, today) !== "skipped")
+    .filter((i) => i.planned && i.date >= today && sportStatus(i, today) === "planned")
     .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin));
   return plan[0] ?? null;
 }

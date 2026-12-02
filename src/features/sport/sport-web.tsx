@@ -135,7 +135,7 @@ export function SportWeb({
     const f = wbudowany?.filter ?? zapisany?.filter;
     if (!f) return;
     setActiveView(id);
-    setFilter({ ...f, scope: f.scope });
+    setFilter({ ...f, scope: f.scope, query: f.query || filter.query });
     setSelected(new Set());
   }
 

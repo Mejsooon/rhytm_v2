@@ -886,6 +886,15 @@ describe("planGymSession — zmiana treningu", () => {
     expect((tables.sport_sessions as Fake).update).not.toHaveBeenCalled();
   });
 
+  it("zmiana terminu zdejmuje pominięcie", async () => {
+    tables.sport_sessions = fakeTable({
+      data: [{ id: SESJA }],
+      single: { template_id: SZABLON, template_date: "2026-11-19", started_at: null, completed: false },
+    });
+    await planGymSession(plan);
+    expect((tables.sport_sessions as Fake).update).toHaveBeenCalledWith(expect.objectContaining({ skipped_at: null }));
+  });
+
   it("na pusty: pomija dawne wystąpienie, kasuje puste serie i zapisuje nowy termin", async () => {
     tables.sport_sessions = fakeTable({
       data: [{ id: SESJA }],
