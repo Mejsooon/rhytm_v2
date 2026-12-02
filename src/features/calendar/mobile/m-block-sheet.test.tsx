@@ -447,6 +447,30 @@ describe("MBlockSheet", () => {
     });
   });
 
+  it("z onScheduleDelete „Usuń blok” nie woła akcji, tylko przekazuje wystąpienie i zakres (Cofnij 5 s)", async () => {
+    const onScheduleDelete = vi.fn();
+    const onDone = vi.fn();
+    render(
+      <MBlockSheet
+        mode="edit"
+        initial={{ ...NOWY, title: "Algebra", blockId: "b2", occurrenceDate: "2026-11-17", recurrence: null }}
+        categories={KATEGORIE}
+        clock="24"
+        weekStart="mon"
+        today="2026-11-17"
+        onDone={onDone}
+        onScheduleDelete={onScheduleDelete}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Usuń blok" }));
+    const okno = await screen.findByRole("alertdialog", { name: "Usunąć blok?" });
+    expect(okno).toHaveTextContent("Przez 5 sekund możesz cofnąć.");
+    await userEvent.click(screen.getByRole("button", { name: "Usuń" }));
+    expect(onScheduleDelete).toHaveBeenCalledWith(expect.objectContaining({ blockId: "b2", key: "b2:2026-11-17" }), "all");
+    expect(onDone).toHaveBeenCalled();
+    expect(changeOccurrence).not.toHaveBeenCalled();
+  });
+
   it("„Usuń blok” cyklicznego otwiera okno zakresu; „Anuluj” wraca do arkusza", async () => {
     wyrenderuj("edit", CYKLICZNY);
     await userEvent.click(screen.getByRole("button", { name: "Usuń blok" }));

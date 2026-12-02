@@ -44,7 +44,7 @@ vi.mock("@/features/tasks/actions", () => ({
   toggleTask: vi.fn(),
   deleteTask: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: Object.assign(toastShow, { error: toastError }) }));
+vi.mock("sonner", () => ({ toast: Object.assign(toastShow, { error: toastError, dismiss: vi.fn() }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 
 // Układ telefonu (te same bloki w DOM) ma własny plik testów; tu sprawdzamy web

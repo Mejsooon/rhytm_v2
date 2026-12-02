@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { toast } = vi.hoisted(() => {
-  const toast = Object.assign(vi.fn(), { error: vi.fn() });
+  const toast = Object.assign(vi.fn<(...args: unknown[]) => string | number>(() => "toast-1"), { error: vi.fn(), dismiss: vi.fn() });
   return { toast };
 });
 vi.mock("sonner", () => ({ toast }));
@@ -51,7 +51,7 @@ describe("useDeferredDelete", () => {
   it("toast z „Cofnij” trwa tyle co odliczanie; Cofnij przed upływem anuluje akcję i przywraca blok", async () => {
     const { result } = hook();
     act(() => result.current.schedule(job("a"), "Usunięto „Fryzjer”"));
-    const [tekst, opcje] = toast.mock.calls[0];
+    const [tekst, opcje] = toast.mock.calls[0] as unknown as [string, { duration: number; action: { label: string; onClick: () => void } }];
     expect(tekst).toBe("Usunięto „Fryzjer”");
     expect(opcje).toMatchObject({ duration: 5000, action: { label: "Cofnij" } });
     act(() => opcje.action.onClick());
@@ -69,7 +69,7 @@ describe("useDeferredDelete", () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
     act(() => result.current.schedule(job("b", { blockId: "b2" }), "B"));
-    act(() => toast.mock.calls[0][1].action.onClick());
+    act(() => (toast.mock.calls[0] as unknown as [string, { action: { onClick: () => void } }])[1].action.onClick());
     expect(result.current.hidden.map((j) => j.id)).toEqual(["b"]);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
@@ -108,6 +108,21 @@ describe("useDeferredDelete", () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
     expect(onCommitted).toHaveBeenCalledWith(job("a"));
+  });
+
+  it("po wykonaniu usunięcia (upływ czasu albo flush) toast z „Cofnij” jest zamykany, żeby nie dało się kliknąć za późno", async () => {
+    const { result } = hook();
+    act(() => result.current.schedule(job("a"), "A"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(toast.dismiss).toHaveBeenCalledWith("toast-1");
+    toast.dismiss.mockClear();
+    act(() => result.current.schedule(job("b"), "B"));
+    await act(async () => {
+      await result.current.flush();
+    });
+    expect(toast.dismiss).toHaveBeenCalledWith("toast-1");
   });
 
   it("flush wykonuje oczekujące od razu i nic nie odpala drugi raz", async () => {

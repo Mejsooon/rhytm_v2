@@ -644,6 +644,22 @@ export function CalendarView({
     />
   );
 
+  // Usunięcie z „Cofnij”: blok znika od razu, akcja rusza po 5 s (dymek, arkusz szczegółów i arkusz edycji)
+  function planujUsuniecie(o: Occurrence, zakres: Scope) {
+    const oryginalna = o.key.slice(o.blockId.length + 1) as IsoDate;
+    const dzien = `${oryginalna.slice(8, 10)}.${oryginalna.slice(5, 7)}`;
+    odroczone.schedule(
+      { id: `${o.key}:${zakres}:${Date.now()}`, blockId: o.blockId, date: oryginalna, scope: zakres },
+      zakres === "all" && !o.recurrence
+        ? `Usunięto „${o.title}”`
+        : zakres === "all"
+          ? `Usunięto wszystkie „${o.title}”`
+          : zakres === "following"
+            ? `Usunięto „${o.title}” od ${dzien}`
+            : `Usunięto „${o.title}” z ${dzien}`,
+    );
+  }
+
   // Dziś (w widoku dnia: wybrany dzień) i najbliższa pełna godzina, 60 min; po 23:00 zostaje 23:00
   function nowyBlokDzis() {
     setWybrany(null);
@@ -964,6 +980,7 @@ export function CalendarView({
           tasks={data.tasks}
           applyOptimistic={applyOptimistic}
           onDone={zamknijOknoBloku}
+          onScheduleDelete={planujUsuniecie}
         />
       )}
       {okno?.typ === "blok" && !okno.tel && (
@@ -1047,21 +1064,7 @@ export function CalendarView({
           clock={data.profile.clock}
           onDeleted={() => setOkno(null)}
           onCancel={() => setOkno(null)}
-          onSchedule={(zakres) => {
-            const o = okno.occurrence;
-            const oryginalna = o.key.slice(o.blockId.length + 1) as IsoDate;
-            const dzien = `${oryginalna.slice(8, 10)}.${oryginalna.slice(5, 7)}`;
-            odroczone.schedule(
-              { id: `${o.key}:${zakres}:${Date.now()}`, blockId: o.blockId, date: oryginalna, scope: zakres },
-              zakres === "all" && !o.recurrence
-                ? `Usunięto „${o.title}”`
-                : zakres === "all"
-                  ? `Usunięto wszystkie „${o.title}”`
-                  : zakres === "following"
-                    ? `Usunięto „${o.title}” od ${dzien}`
-                    : `Usunięto „${o.title}” z ${dzien}`,
-            );
-          }}
+          onSchedule={(zakres) => planujUsuniecie(okno.occurrence, zakres)}
         />
       )}
     </>

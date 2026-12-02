@@ -40,7 +40,9 @@ export function useDeferredDelete({
 }) {
   // Ukryte: oczekujące na akcję i już wykonane (po odświeżeniu danych ich wystąpień i tak nie ma)
   const [hidden, setHidden] = useState<DeleteJob[]>([]);
-  const czeka = useRef(new Map<string, { job: DeleteJob; timer: ReturnType<typeof setTimeout> }>());
+  const czeka = useRef(
+    new Map<string, { job: DeleteJob; timer: ReturnType<typeof setTimeout>; toastId: string | number }>(),
+  );
   const commitRef = useRef(commit);
   const onCommittedRef = useRef(onCommitted);
   useEffect(() => {
@@ -53,6 +55,8 @@ export function useDeferredDelete({
     if (!wpis) return;
     clearTimeout(wpis.timer);
     czeka.current.delete(id);
+    // Toast z „Cofnij” znika razem z wykonaniem usunięcia (sonner wstrzymuje odliczanie przy najechaniu)
+    toast.dismiss(wpis.toastId);
     let wynik: ActionResult;
     try {
       wynik = await commitRef.current(wpis.job);
@@ -79,11 +83,11 @@ export function useDeferredDelete({
     (job: DeleteJob, label: string) => {
       setHidden((h) => [...h, job]);
       const timer = setTimeout(() => void run(job.id), delayMs);
-      czeka.current.set(job.id, { job, timer });
-      toast(label, {
+      const toastId = toast(label, {
         duration: delayMs,
         action: { label: "Cofnij", onClick: () => undo(job.id) },
       });
+      czeka.current.set(job.id, { job, timer, toastId });
     },
     [delayMs, run, undo],
   );
