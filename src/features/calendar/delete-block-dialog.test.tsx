@@ -160,4 +160,17 @@ describe("DeleteBlockDialog", () => {
     ).toBeInTheDocument();
     expect(onDeleted).not.toHaveBeenCalled();
   });
+
+  it("z onSchedule: „Usuń” nie woła akcji, tylko przekazuje zakres rodzicowi i zamyka okno", async () => {
+    const onDeleted = vi.fn();
+    const onSchedule = vi.fn();
+    render(
+      <DeleteBlockDialog occurrence={wystapienie()} clock="24" onDeleted={onDeleted} onCancel={vi.fn()} onSchedule={onSchedule} />,
+    );
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Przez 5 sekund możesz cofnąć.");
+    await userEvent.click(screen.getByRole("button", { name: "Usuń" }));
+    expect(onSchedule).toHaveBeenCalledWith("all");
+    expect(onDeleted).toHaveBeenCalled();
+    expect(changeOccurrence).not.toHaveBeenCalled();
+  });
 });

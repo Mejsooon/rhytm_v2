@@ -13,6 +13,7 @@ const {
   setCategoryHidden,
   createCategory,
   toastError,
+  toastShow,
   push,
   replace,
   createBlock,
@@ -20,6 +21,7 @@ const {
   updateField,
   saveCalendarSettings,
 } = vi.hoisted(() => ({
+  toastShow: vi.fn(),
   updateField: vi.fn(),
   saveCalendarSettings: vi.fn(),
   setCategoryHidden: vi.fn(),
@@ -42,7 +44,7 @@ vi.mock("@/features/tasks/actions", () => ({
   toggleTask: vi.fn(),
   deleteTask: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: { error: toastError } }));
+vi.mock("sonner", () => ({ toast: Object.assign(toastShow, { error: toastError }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 
 // Układ telefonu (te same bloki w DOM) ma własny plik testów; tu sprawdzamy web
@@ -305,9 +307,7 @@ describe("CalendarView", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("„Usuń” w dymku bloku jednorazowego pyta „Usunąć blok?” i usuwa po „Usuń”", async () => {
-    changeOccurrence.mockResolvedValue({ ok: true });
-    wyrenderuj();
+  async function usunAlgebre() {
     await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
     await userEvent.click(
       within(screen.getByRole("dialog", { name: "Szczegóły bloku" })).getByRole(
@@ -318,16 +318,33 @@ describe("CalendarView", () => {
     const okno = await screen.findByRole("alertdialog", {
       name: "Usunąć blok?",
     });
+    expect(okno).toHaveTextContent("Przez 5 sekund możesz cofnąć.");
     await userEvent.click(within(okno).getByRole("button", { name: "Usuń" }));
+  }
+
+  it("„Usuń” w dymku bloku jednorazowego: blok znika od razu, akcja rusza dopiero po zamknięciu widoku (flush) albo po 5 s", async () => {
+    changeOccurrence.mockResolvedValue({ ok: true });
+    const { unmount } = wyrenderuj();
+    await usunAlgebre();
+    expect(changeOccurrence).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /^Algebra/ })).not.toBeInTheDocument();
+    expect(toastShow).toHaveBeenCalledWith("Usunięto „Algebra”", expect.objectContaining({ duration: 5000 }));
+    unmount();
     expect(changeOccurrence).toHaveBeenCalledWith({
       blockId: "b1",
       date: "2026-11-18",
       scope: "all",
       delete: true,
     });
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
+  });
+
+  it("„Cofnij” w toaście przywraca blok i nie woła akcji", async () => {
+    const { unmount } = wyrenderuj();
+    await usunAlgebre();
+    act(() => toastShow.mock.calls[0][1].action.onClick());
+    expect(screen.getByRole("button", { name: /^Algebra/ })).toBeInTheDocument();
+    unmount();
+    expect(changeOccurrence).not.toHaveBeenCalled();
   });
 });
 

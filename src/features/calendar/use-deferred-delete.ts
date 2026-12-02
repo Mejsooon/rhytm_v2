@@ -1,0 +1,109 @@
+"use client";
+
+// Odroczone usunięcie bloku z „Cofnij” (makiety NWDeleteBlockDialog / MNDeleteBlock: „Przez 5 sekund możesz cofnąć”).
+// Blok znika od razu, akcja serwera rusza po `delayMs` albo przy zamknięciu karty i odmontowaniu widoku.
+// Cofnięcie przed upływem czasu anuluje akcję. Błąd akcji przywraca blok i pokazuje toast.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+
+import type { IsoDate } from "@/components/controls/calendar-math";
+import type { ActionResult } from "@/lib/action-result";
+import type { Occurrence } from "./occurrences";
+import type { Scope } from "./scope";
+
+export type DeleteJob = {
+  id: string;
+  blockId: string;
+  // Oryginalna data wystąpienia (z klucza), od której liczy się zakres
+  date: IsoDate;
+  scope: Scope;
+};
+
+const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+
+// Czy wystąpienie jest objęte zadaniem usunięcia (zakres „to”, „to i następne”, „wszystkie”)
+export function isHiddenByJob(o: Occurrence, j: DeleteJob): boolean {
+  if (o.blockId !== j.blockId) return false;
+  const oryginalna = o.key.slice(o.blockId.length + 1);
+  if (j.scope === "all") return true;
+  return j.scope === "following" ? oryginalna >= j.date : oryginalna === j.date;
+}
+
+export function useDeferredDelete({
+  delayMs = 5000,
+  commit,
+  onCommitted,
+}: {
+  delayMs?: number;
+  commit: (job: DeleteJob) => Promise<ActionResult>;
+  onCommitted?: (job: DeleteJob) => void;
+}) {
+  // Ukryte: oczekujące na akcję i już wykonane (po odświeżeniu danych ich wystąpień i tak nie ma)
+  const [hidden, setHidden] = useState<DeleteJob[]>([]);
+  const czeka = useRef(new Map<string, { job: DeleteJob; timer: ReturnType<typeof setTimeout> }>());
+  const commitRef = useRef(commit);
+  const onCommittedRef = useRef(onCommitted);
+  useEffect(() => {
+    commitRef.current = commit;
+    onCommittedRef.current = onCommitted;
+  });
+
+  const run = useCallback(async (id: string) => {
+    const wpis = czeka.current.get(id);
+    if (!wpis) return;
+    clearTimeout(wpis.timer);
+    czeka.current.delete(id);
+    let wynik: ActionResult;
+    try {
+      wynik = await commitRef.current(wpis.job);
+    } catch {
+      wynik = { ok: false, message: BLAD_ZAPISU };
+    }
+    if (!wynik.ok) {
+      setHidden((h) => h.filter((j) => j.id !== id));
+      toast.error(wynik.message || BLAD_ZAPISU);
+      return;
+    }
+    onCommittedRef.current?.(wpis.job);
+  }, []);
+
+  const undo = useCallback((id: string) => {
+    const wpis = czeka.current.get(id);
+    if (!wpis) return;
+    clearTimeout(wpis.timer);
+    czeka.current.delete(id);
+    setHidden((h) => h.filter((j) => j.id !== id));
+  }, []);
+
+  const schedule = useCallback(
+    (job: DeleteJob, label: string) => {
+      setHidden((h) => [...h, job]);
+      const timer = setTimeout(() => void run(job.id), delayMs);
+      czeka.current.set(job.id, { job, timer });
+      toast(label, {
+        duration: delayMs,
+        action: { label: "Cofnij", onClick: () => undo(job.id) },
+      });
+    },
+    [delayMs, run, undo],
+  );
+
+  const flush = useCallback(
+    async () => {
+      await Promise.all([...czeka.current.keys()].map((id) => run(id)));
+    },
+    [run],
+  );
+
+  // Zamknięcie karty i odmontowanie widoku wykonują oczekujące usunięcia od razu
+  useEffect(() => {
+    const naZamkniecie = () => void flush();
+    window.addEventListener("pagehide", naZamkniecie);
+    return () => {
+      window.removeEventListener("pagehide", naZamkniecie);
+      void flush();
+    };
+  }, [flush]);
+
+  return { hidden, schedule, undo, flush };
+}

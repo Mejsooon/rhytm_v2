@@ -21,11 +21,14 @@ export function DeleteBlockDialog({
   clock,
   onDeleted,
   onCancel,
+  onSchedule,
 }: {
   occurrence: Occurrence;
   clock: "24" | "12";
   onDeleted: () => void;
   onCancel: () => void;
+  // Odroczone usunięcie z „Cofnij” (5 s): rodzic ukrywa blok i sam woła akcję; bez tego usuwamy od razu
+  onSchedule?: (zakres: Scope) => void;
 }) {
   const [pending, setPending] = useState(false);
   const [blad, setBlad] = useState("");
@@ -36,6 +39,11 @@ export function DeleteBlockDialog({
   const dataOryginalna = o.key.slice(o.blockId.length + 1);
 
   async function usun(zakres: Scope) {
+    if (onSchedule) {
+      onSchedule(zakres);
+      onDeleted();
+      return;
+    }
     if (usuwa.current) return;
     usuwa.current = true;
     setPending(true);
@@ -94,6 +102,7 @@ export function DeleteBlockDialog({
       onConfirm={() => usun("all")}
     >
       Zadania bloku, jeśli są, zostaną usunięte razem z nim.
+      {onSchedule && " Przez 5 sekund możesz cofnąć."}
     </ConfirmDialog>
   );
 }
