@@ -162,3 +162,46 @@ export function sleepRegularity(times: string[]): number | null {
 export function inSleepWindow(sleptAt: string, bedtime: string): boolean {
   return Math.abs(bedtimeOffset(sleptAt) - bedtimeOffset(bedtime)) <= 30;
 }
+
+// Słupki „Pory snu”: początek (minuty od południa, jak bedtimeOffset) i długość; brak wpisu = null
+export function sleepTimeBars(
+  logs: SleepLog[],
+  today: IsoDate,
+  days: 14 | 30,
+): { date: IsoDate; startMin: number | null; minutes: number | null }[] {
+  const poDacie = new Map<IsoDate, SleepLog>();
+  for (const log of logs) if (!poDacie.has(log.date)) poDacie.set(log.date, log);
+  const wynik: { date: IsoDate; startMin: number | null; minutes: number | null }[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const date = addDays(today, -i);
+    const log = poDacie.get(date);
+    const minutes = log ? sleepMinutes(log.sleptAt, log.wokeAt) : null;
+    wynik.push({ date, startMin: log && minutes !== null ? bedtimeOffset(log.sleptAt) : null, minutes });
+  }
+  return wynik;
+}
+
+// Podsumowanie okna: średnia, noce z celem, regularność oraz średnie godziny zaśnięcia i pobudki (minuty od północy)
+export function sleepSummary(
+  logs: SleepLog[],
+  today: IsoDate,
+  days: 14 | 30,
+  goalMin: number,
+): {
+  avg: number | null;
+  metGoal: number;
+  nights: number;
+  regularity: number | null;
+  avgSleptAt: number | null;
+  avgWokeAt: number | null;
+} {
+  const { avg, metGoal, bars } = sleepStats(logs, today, days, goalMin);
+  const poDacie = new Map<IsoDate, SleepLog>();
+  for (const log of logs) if (!poDacie.has(log.date)) poDacie.set(log.date, log);
+  const zasniecia = bars.flatMap((b) => (b.minutes !== null && poDacie.has(b.date) ? [poDacie.get(b.date)!.sleptAt] : []));
+  const regularity = sleepRegularity(zasniecia);
+  const srOffset = zasniecia.length === 0 ? null : zasniecia.map(bedtimeOffset).reduce((a, b) => a + b, 0) / zasniecia.length;
+  const avgSleptAt = srOffset === null ? null : Math.round((srOffset + 720) % 1440);
+  const avgWokeAt = avgSleptAt === null || avg === null ? null : (avgSleptAt + avg) % 1440;
+  return { avg, metGoal, nights: zasniecia.length, regularity, avgSleptAt, avgWokeAt };
+}
