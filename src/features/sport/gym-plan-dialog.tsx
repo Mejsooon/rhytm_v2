@@ -14,7 +14,8 @@ import {
   TimePicker,
   type IsoDate,
 } from "@/components/controls";
-import { addDays } from "@/features/calendar/view-range";
+import { addDays, weekdayOf } from "@/features/calendar/view-range";
+import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { planGymSession, type GymSessionInput } from "./actions";
 import type { TemplateWithItems } from "./load-sport";
@@ -23,6 +24,8 @@ import type { SportItem } from "./model";
 const CZASY = [45, 60, 75, 90];
 const DOMYSLNY_CZAS = 60;
 const BLAD = "Nie udało się zapisać. Spróbuj ponownie.";
+// Skróty dni z makiety (weekdayOf: 1 = poniedziałek … 7 = niedziela)
+const DNI_KR = ["", "pn", "wt", "śr", "cz", "pt", "sb", "nd"];
 
 const minuty = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 // Do 23:59 — trening nie przechodzi przez północ
@@ -72,6 +75,8 @@ export function GymPlanDialog({
   const [zamiar, setZamiar] = useState(item?.durationMin || DOMYSLNY_CZAS);
   // Wybrana długość nie zmieściła się przed północą (koniec stoi na 23:59)
   const [przyciete, setPrzyciete] = useState(minuty(od0) + (item?.durationMin || DOMYSLNY_CZAS) > 1439);
+  // Telefon (MNGymPlan / MNGymPlanEdit): osobny układ, stały na czas otwarcia okna
+  const [telefon] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 799px)").matches);
 
   const jutro = addDays(today, 1);
   const wybor = dzien === today ? "dzis" : dzien === jutro ? "jutro" : "inny";
@@ -108,6 +113,151 @@ export function GymPlanDialog({
     } else {
       toast.error(wynik?.message ?? BLAD);
     }
+  }
+
+  if (telefon) {
+    // Pasek 7 dni tygodnia z wybranym dniem (początek tygodnia z profilu); inny tydzień — kalendarzyk niżej
+    const baza = dzien ?? date;
+    const poczatek = addDays(baza, weekStart === "mon" ? 1 - weekdayOf(baza) : -(weekdayOf(baza) % 7));
+    const tydzien = Array.from({ length: 7 }, (_, i) => addDays(poczatek, i));
+    const krotko = (d: IsoDate) => `${DNI_KR[weekdayOf(d)]} ${d.slice(8, 10)}.${d.slice(5, 7)}`;
+    const zegar = (t: string) => formatClockTime(Math.floor(minuty(t) / 60), minuty(t) % 60, clock);
+    const byloOd = item ? hhmm(item.startMin) : "";
+    const glowny = !dzien
+      ? "Wybierz dzień"
+      : item
+        ? `Przenieś na ${krotko(dzien)}, ${zegar(od)}`
+        : `Zaplanuj ${wybrany?.name ?? "trening"} · ${krotko(dzien)}`;
+    return (
+      <FormDialog open onOpenChange={(o) => !o && onClose()} title={item ? "Zmień termin" : "Zaplanuj trening"}>
+        {item ? (
+          <div className="flex items-center gap-3 rounded-2xl border border-border bg-white p-3">
+            <span aria-hidden="true" className="grid size-10 flex-none place-items-center rounded-xl bg-[#f4f4f5] font-semibold text-[#3f3f46]">
+              S
+            </span>
+            <span className="min-w-0 flex-1">
+              <b className="block font-semibold">{item.title}</b>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {`było: ${krotko(item.date)} · ${zegar(byloOd)}–${zegar(hhmm(item.startMin + (item.durationMin || DOMYSLNY_CZAS)))}`}
+              </span>
+            </span>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <span className="text-[13px] text-muted-foreground">Szablon</span>
+            <div role="radiogroup" aria-label="Szablon" className="flex flex-wrap gap-2">
+              {[...templates, null].map((t) => {
+                const on = (t?.id ?? null) === (wybrany?.id ?? null);
+                return (
+                  <button
+                    key={t?.id ?? "pusty"}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => {
+                      setSzablon(t?.id ?? null);
+                      if (t) zmienOd(t.start_time.slice(0, 5));
+                    }}
+                    className={cn(
+                      "h-11 max-w-full cursor-pointer truncate rounded-full border border-border bg-white px-4 text-[15px] font-medium text-foreground outline-none focus-visible:shadow-focus",
+                      on && "border-[#18181b] bg-[#18181b] text-white",
+                    )}
+                  >
+                    {t?.name ?? "Pusty"}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-2">
+          {!item && <span className="text-[13px] text-muted-foreground">Dzień</span>}
+          <div role="group" aria-label={item ? "Nowy dzień" : "Dzień"} className="grid grid-cols-7 gap-1">
+            {tydzien.map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={d === dzien}
+                aria-label={`${DNI_KR[weekdayOf(d)]} ${Number(d.slice(8, 10))}`}
+                onClick={() => setDzien(d)}
+                className={cn(
+                  "flex h-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-border bg-white p-0 text-foreground outline-none focus-visible:shadow-focus",
+                  d === dzien && "border-[#18181b] bg-[#18181b] text-white",
+                )}
+              >
+                <span className="text-xs opacity-70">{DNI_KR[weekdayOf(d)]}</span>
+                <b className="text-base font-semibold tabular-nums">{Number(d.slice(8, 10))}</b>
+              </button>
+            ))}
+          </div>
+          <DatePicker ariaLabel="Data treningu" value={dzien} onChange={setDzien} today={today} weekStart={weekStart} />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          {!item && <span className="text-[13px] text-muted-foreground">Godziny</span>}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <TimePicker ariaLabel="Od" value={od} onChange={zmienOd} clock={clock} />
+            <span aria-hidden="true" className="text-[#a1a1aa]">
+              –
+            </span>
+            <TimePicker
+              ariaLabel="Do"
+              value={doG}
+              onChange={(v) => {
+                setDo(v);
+                setPrzyciete(false);
+                if (minuty(v) > minuty(od)) setZamiar(minuty(v) - minuty(od));
+              }}
+              clock={clock}
+            />
+            {!zle && (
+              <span className="text-xs text-muted-foreground">
+                {dlugosc >= 60 ? `${Math.floor(dlugosc / 60)} h${dlugosc % 60 ? ` ${dlugosc % 60} min` : ""}` : `${dlugosc} min`}
+              </span>
+            )}
+          </div>
+          {przyciete && !zle && <p className="m-0 text-xs text-warning-foreground">Koniec przycięty do 23:59.</p>}
+          {zle && (
+            <p role="alert" className="m-0 text-xs text-destructive-foreground">
+              Koniec musi być po początku.
+            </p>
+          )}
+        </div>
+
+        <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2.5 text-[15px]">
+          Pokaż w kalendarzu głównym
+          <Switch checked={wKalendarzu} onChange={setWKalendarzu} ariaLabel="Pokaż w kalendarzu głównym" />
+        </label>
+
+        <Button variant="primary" className="h-12 w-full flex-none justify-center text-[15px]" disabled={!dzien || zle || zapis} onClick={() => void zapisz()}>
+          {glowny}
+        </Button>
+        {!item && dzien === today && (
+          <Button
+            className="h-11 w-full flex-none justify-center"
+            onClick={() => {
+              onClose();
+              onStartNow({ date: today, start: now, templateId: szablon ?? undefined });
+            }}
+          >
+            Rozpocznij teraz
+          </Button>
+        )}
+        {item && (
+          <Button
+            variant="ghost"
+            className="h-11 w-full flex-none justify-center text-destructive-foreground"
+            onClick={() => {
+              onClose();
+              onDelete(item);
+            }}
+          >
+            Usuń trening
+          </Button>
+        )}
+      </FormDialog>
+    );
   }
 
   return (

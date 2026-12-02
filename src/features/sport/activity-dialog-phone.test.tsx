@@ -4,12 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { saveActivity } = vi.hoisted(() => ({ saveActivity: vi.fn() }));
 vi.mock("./activity-actions", () => ({ saveActivity }));
-vi.mock("./actions", () => ({ planGymSession: vi.fn() }));
 
 import { todayIso } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { ActivityDialog } from "./activity-dialog";
-import { GymPlanDialog } from "./gym-plan-dialog";
 import { daneSportu } from "./sport-test-data";
 
 const dane = daneSportu();
@@ -93,16 +91,5 @@ describe("nowa aktywność na telefonie (MNActivityForm)", () => {
     expect(screen.getByRole("dialog", { name: "Edytuj aktywność" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Usuń aktywność" }));
     expect(onDelete).toHaveBeenCalledWith(tenis);
-  });
-});
-
-describe("planowanie siłowni na telefonie (CMGymPlan)", () => {
-  it("nagłówek „Anuluj” i „Zaplanuj”, „Rozpocznij teraz” w treści", () => {
-    render(
-      <GymPlanDialog templates={dane.templates} today={dane.today} clock="24" weekStart="mon" date={dane.today} start="17:00" templateId={null} item={null} onClose={vi.fn()} onStartNow={vi.fn()} onDelete={vi.fn()} />,
-    );
-    // Nagłówek telefonu i stopka webu (przełączane klasami) — po dwa przyciski
-    expect(screen.getAllByRole("button", { name: "Zaplanuj" })).toHaveLength(2);
-    expect(screen.getAllByRole("button", { name: "Rozpocznij teraz" })).toHaveLength(2);
   });
 });
