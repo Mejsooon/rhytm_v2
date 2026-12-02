@@ -13,6 +13,7 @@ import {
   zasiejOdnowienie,
   zasiejZadanie,
 } from "./helpers/kalendarz";
+import { adminClient } from "./helpers/konto";
 
 // Wszystkie testy pracują na stałym tygodniu (pn 11.01.2027, wt 12.01), niezależnym od „dziś”.
 const TYDZIEN = `/kalendarz?widok=tydzien&data=${WTOREK}`;
@@ -173,6 +174,44 @@ test.describe("kalendarz (web)", () => {
     ).toBeVisible();
   });
 
+  test("usunięcie bloku: znika od razu, „Cofnij” w ciągu 5 s przywraca go, a w bazie zostaje", async ({
+    page,
+  }, info) => {
+    const { userId } = await zalozKontoKalendarza(page, info.project.name);
+    await zasiejBlok(userId, { title: "Fryzjer", date: WTOREK, startMin: 600 });
+    await page.goto(TYDZIEN);
+
+    await blok(page, "Fryzjer").click();
+    await page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("button", { name: "Usuń" }).click();
+    await page.getByRole("alertdialog", { name: "Usunąć blok?" }).getByRole("button", { name: "Usuń" }).click();
+    await expect(blok(page, "Fryzjer")).toBeHidden();
+    await page.getByRole("button", { name: "Cofnij" }).click();
+    await expect(blok(page, "Fryzjer")).toBeVisible();
+    // Po odliczeniu nic się nie usunęło
+    await page.waitForTimeout(5500);
+    const { data } = await adminClient().from("blocks").select("id").eq("user_id", userId).eq("title", "Fryzjer");
+    expect(data).toHaveLength(1);
+  });
+
+  test("usunięcie bloku bez cofnięcia: po 5 s bloku nie ma w bazie", async ({
+    page,
+  }, info) => {
+    const { userId } = await zalozKontoKalendarza(page, info.project.name);
+    await zasiejBlok(userId, { title: "Zakupy", date: WTOREK, startMin: 600 });
+    await page.goto(TYDZIEN);
+
+    await blok(page, "Zakupy").click();
+    await page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("button", { name: "Usuń" }).click();
+    await page.getByRole("alertdialog", { name: "Usunąć blok?" }).getByRole("button", { name: "Usuń" }).click();
+    await expect(blok(page, "Zakupy")).toBeHidden();
+    await expect
+      .poll(async () => {
+        const { data } = await adminClient().from("blocks").select("id").eq("user_id", userId).eq("title", "Zakupy");
+        return data ?? [];
+      }, { timeout: 15_000 })
+      .toHaveLength(0);
+  });
+
   test("ukrycie kategorii w panelu chowa bloki i zostaje po odświeżeniu; „+ Kategoria” dodaje kategorię", async ({
     page,
   }, info) => {
@@ -307,7 +346,7 @@ test.describe("kalendarz (web)", () => {
 
     await page.goto(`/kalendarz?widok=dzien&data=${WTOREK}`);
     await expect(
-      page.getByRole("heading", { level: 1, name: "Wtorek, 12 stycznia" }),
+      page.getByRole("heading", { level: 2, name: "Wtorek, 12 stycznia" }),
     ).toBeVisible();
     await expect(page.getByText("1 z 1 bloków")).toBeVisible();
     // Blok stoi w siatce i na liście „Planu dnia”, więc szukamy w siatce
@@ -321,7 +360,7 @@ test.describe("kalendarz (web)", () => {
     await page.getByRole("button", { name: "13 stycznia" }).click();
     await expect(page).toHaveURL(new RegExp(`data=${SRODA}`));
     await expect(
-      page.getByRole("heading", { level: 1, name: "Środa, 13 stycznia" }),
+      page.getByRole("heading", { level: 2, name: "Środa, 13 stycznia" }),
     ).toBeVisible();
   });
 
