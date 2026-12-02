@@ -55,7 +55,6 @@ export function TimeGrid({
   today,
   nowMinutes,
   variant,
-  totalCount,
   selectedKey,
   activeSlot,
   onSlotAnchor,
@@ -80,8 +79,6 @@ export function TimeGrid({
   today: IsoDate;
   nowMinutes: number;
   variant: "week" | "day";
-  // Widok dnia: ile bloków ma dzień łącznie (z ukrytymi kategoriami); 0 pokazuje „Brak bloków”
-  totalCount?: number;
   // Klucz wystąpienia z otwartym dymkiem: blok dostaje pierścień zaznaczenia
   selectedKey?: string | null;
   // Slot, dla którego jest otwarty dymek „Nowy wpis”: duch zostaje na nim mimo ruchu myszy
@@ -629,25 +626,6 @@ export function TimeGrid({
                     );
                   })}
                 </div>
-
-                {variant === "day" &&
-                  dnia.length === 0 &&
-                  treningi.length === 0 &&
-                  (totalCount ?? 0) === 0 && (
-                    <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="absolute top-40 right-4 left-2 rounded-lg border border-dashed border-input bg-white p-6 text-center text-muted-foreground"
-                    >
-                      Brak bloków w tym dniu.{" "}
-                      <button
-                        type="button"
-                        onClick={() => onSlotClick(dzien, 8 * 60)}
-                        className="cursor-pointer text-foreground underline hover:text-black"
-                      >
-                        Dodaj blok
-                      </button>
-                    </div>
-                  )}
 
                 {linia !== null && (
                   <>
