@@ -15,6 +15,7 @@ import {
   sleepMinutes,
   sleepRegularity,
   sleepStats,
+  sleepSummary,
   type SleepLog,
 } from "./sleep";
 import { formatDuration } from "./text";
@@ -117,6 +118,26 @@ export function SleepCard({
     dymekTekst = `${formatDuration(wybrany.minutes)} h snu · ${cel}`;
   }
 
+  const podsumowanie = sleepSummary(sleepLogs, today, zakres === "14" ? 14 : 30, goalMin);
+  const brakDoCelu = podsumowanie.avg === null ? null : goalMin - podsumowanie.avg;
+  const statystyki: { etykieta: string; wartosc: string; dopisek: string; ton: "up" | "dn" | "eq" }[] =
+    widok === "pory"
+      ? [
+          { etykieta: "Średnio zasypiasz", wartosc: podsumowanie.avgSleptAt === null ? "—" : zegar(podsumowanie.avgSleptAt), dopisek: `plan ${zegar(porMin)}`, ton: podsumowanie.avgSleptAt !== null && bedtimeOffset(`${String(Math.floor(podsumowanie.avgSleptAt / 60)).padStart(2, "0")}:${String(podsumowanie.avgSleptAt % 60).padStart(2, "0")}`) <= bedtimeOffset(bedtime) ? "up" : "eq" },
+          { etykieta: "Średnio wstajesz", wartosc: podsumowanie.avgWokeAt === null ? "—" : zegar(podsumowanie.avgWokeAt), dopisek: "", ton: "eq" },
+          { etykieta: "Regularność", wartosc: podsumowanie.regularity === null ? "—" : `±${podsumowanie.regularity} min`, dopisek: podsumowanie.regularity === null ? "" : podsumowanie.regularity <= 25 ? "stała pora" : "rozjeżdża się", ton: podsumowanie.regularity !== null && podsumowanie.regularity <= 25 ? "up" : "dn" },
+        ]
+      : [
+          { etykieta: "Średnio", wartosc: avg === null ? "—" : formatDuration(avg), dopisek: brakDoCelu === null ? "" : brakDoCelu <= 0 ? `cel ${formatDuration(goalMin)} ✓` : `${brakDoCelu} min do celu`, ton: brakDoCelu !== null && brakDoCelu <= 0 ? "up" : "dn" },
+          { etykieta: "Cel osiągnięty", wartosc: `${metGoal} / ${bars.length}`, dopisek: `${Math.round((metGoal / bars.length) * 100)}% nocy`, ton: metGoal / bars.length >= 0.5 ? "up" : "eq" },
+          { etykieta: "Regularność", wartosc: regularnosc === null ? "—" : `±${regularnosc} min`, dopisek: "pora zasypiania", ton: regularnosc !== null && regularnosc <= 25 ? "up" : "dn" },
+        ];
+  // Linia statusu pod wykresem (jak w makiecie); dymek zostaje dla fokusu klawiatury
+  const status =
+    wybrany && wybrany.minutes !== null && wpisy.get(wybrany.date)
+      ? `Noc na ${krotko(wybrany.date)}: ${wpisy.get(wybrany.date)!.sleptAt} → ${wpisy.get(wybrany.date)!.wokeAt} · ${formatDuration(wybrany.minutes)} · ${goalMin - wybrany.minutes > 0 ? `${goalMin - wybrany.minutes} min do celu` : "cel osiągnięty"}`
+      : "Najedź na słupek, żeby zobaczyć noc.";
+
   return (
     // Klasy .card (jak Card), ale jako <section> — e2e szuka sekcji po nagłówku
     <section className="relative flex flex-col rounded-xl border border-border bg-white bg-clip-padding shadow-card">
@@ -130,52 +151,36 @@ export function SleepCard({
             setNajechany(null);
           }}
           options={[
-            { value: "14", label: "14 dni" },
-            { value: "30", label: "30 dni" },
+            { value: "14", label: "14 nocy" },
+            { value: "30", label: "30 nocy" },
           ]}
         />
       </CardHeader>
 
       <div className="flex flex-1 flex-col gap-4 px-6 pt-4 pb-5">
-        <div className="flex flex-wrap gap-7">
-          {[
-            ["Średnio", avg === null ? "—" : formatDuration(avg), `/ ${formatDuration(goalMin)}`],
-            ["Cel osiągnięty", `${metGoal} z ${bars.length} nocy`, ""],
-            ["Regularność", regularnosc === null ? "—" : `±${regularnosc} min`, ""],
-          ].map(([etykieta, wartosc, dopisek]) => (
-            <div key={etykieta}>
-              <div className="text-xs font-medium text-muted-foreground">{etykieta}</div>
-              <div className="mt-1 text-lg font-semibold tabular-nums">
-                {wartosc}
-                {dopisek && <span className="ml-1 text-xs font-normal text-muted-foreground">{dopisek}</span>}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div role="tablist" aria-label="Widok wykresu snu" className="flex gap-4 border-b border-border">
-          {(
-            [
-              ["czas", "Czas snu"],
-              ["pory", "Pory snu"],
-            ] as const
-          ).map(([v, nazwa]) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={widok === v}
-              onClick={() => {
-                setWidok(v);
-                setNajechany(null);
-              }}
-              className={cn(
-                "-mb-px cursor-pointer border-0 border-b-2 bg-transparent px-0 pb-2 text-[13px] font-medium outline-none focus-visible:shadow-focus",
-                widok === v ? "border-foreground text-foreground" : "border-transparent text-muted-foreground",
+        <Segment
+          ariaLabel="Widok snu"
+          value={widok}
+          onChange={(v) => {
+            setWidok(v);
+            setNajechany(null);
+          }}
+          options={[
+            { value: "czas", label: "Czas snu" },
+            { value: "pory", label: "Pory snu" },
+          ]}
+        />
+        <div role="list" aria-label="Statystyki snu" className="grid grid-cols-3 gap-2">
+          {statystyki.map((x) => (
+            <div key={x.etykieta} role="listitem" className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-xs text-muted-foreground">{x.etykieta}</span>
+              <b className="text-[22px] leading-[1.2] font-semibold tracking-[-0.02em] tabular-nums">{x.wartosc}</b>
+              {x.dopisek && (
+                <small className={cn("inline-flex h-5 items-center self-start rounded-md px-1.5 text-xs font-medium", x.ton === "up" ? "bg-[#e3ede5] text-brand-foreground" : x.ton === "dn" ? "bg-warning-soft text-warning-foreground" : "bg-subtle text-[#52525b]")}>
+                  {x.dopisek}
+                </small>
               )}
-            >
-              {nazwa}
-            </button>
+            </div>
           ))}
         </div>
 
@@ -291,7 +296,8 @@ export function SleepCard({
           </>
         )}
 
-        <div className="flex items-center justify-between gap-3 border-t border-border pt-3.5 text-xs text-muted-foreground tabular-nums">
+        <p role="status" className="m-0 min-h-5 text-xs text-muted-foreground">{status}</p>
+        <div className="flex items-center justify-between gap-3 rounded-[10px] bg-[#f1f6f2] px-3 py-2.5 text-xs text-muted-foreground tabular-nums">
           {ostatnia && minutyOstatniej !== null ? (
             <>
               <span>

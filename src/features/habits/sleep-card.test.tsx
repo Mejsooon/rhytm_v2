@@ -48,7 +48,7 @@ describe("SleepCard", () => {
       <SleepCard sleepLogs={SEN} today="2026-11-17" goalMin={480} clock="24" />,
     );
     expect(slupki()).toHaveLength(14);
-    await userEvent.click(screen.getByRole("radio", { name: "30 dni" }));
+    await userEvent.click(screen.getByRole("radio", { name: "30 nocy" }));
     expect(slupki()).toHaveLength(30);
   });
 
@@ -74,9 +74,9 @@ describe("SleepCard", () => {
       <SleepCard sleepLogs={SEN} today="2026-11-17" goalMin={480} clock="24" bedtime="23:00" />,
     );
     expect(screen.getByText("7:51")).toBeInTheDocument();
-    expect(screen.getByText("1 z 14 nocy")).toBeInTheDocument();
+    expect(screen.getByText("1 / 14")).toBeInTheDocument();
     expect(screen.getByText("±24 min")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("tab", { name: "Pory snu" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Pory snu" }));
     expect(screen.getByText("Okno snu 23:00–07:00")).toBeInTheDocument();
     expect(screen.getByLabelText("16.11 · 23:00–07:30").className).toContain("bg-success");
     expect(screen.getByLabelText("17.11 · 23:48–07:00").className).toContain("bg-border-strong");
@@ -174,5 +174,33 @@ describe("SleepCard", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent(
       "nd 15.11 · 8:00 h snu · cel osiągnięty",
     );
+  });
+});
+
+describe("SleepCard (Northwind)", () => {
+  const karta = () => <SleepCard sleepLogs={SEN} today="2026-11-17" goalMin={480} clock="24" />;
+
+  it("linia statusu: podpowiedź, a po najechaniu opis nocy", () => {
+    render(karta());
+    expect(screen.getByRole("status")).toHaveTextContent("Najedź na słupek, żeby zobaczyć noc.");
+    fireEvent.mouseEnter(screen.getByLabelText("17.11 · 7:12"));
+    expect(screen.getByRole("status")).toHaveTextContent("Noc na 17.11: 23:48 → 07:00 · 7:12 · 48 min do celu");
+  });
+
+  it("„Pory snu” mają statystyki zasypiania, wstawania i regularności", async () => {
+    render(karta());
+    await userEvent.click(screen.getByRole("radio", { name: "Pory snu" }));
+    const lista = screen.getByRole("list", { name: "Statystyki snu" });
+    expect(lista).toHaveTextContent("Średnio zasypiasz");
+    expect(lista).toHaveTextContent("plan 23:00");
+    expect(lista).toHaveTextContent("Średnio wstajesz");
+    expect(lista).toHaveTextContent("Regularność");
+  });
+
+  it("bez wpisów: kreski zamiast liczb, bez NaN", async () => {
+    render(<SleepCard sleepLogs={[]} today="2026-11-17" goalMin={480} clock="24" />);
+    expect(screen.getByRole("list", { name: "Statystyki snu" })).not.toHaveTextContent("NaN");
+    await userEvent.click(screen.getByRole("radio", { name: "Pory snu" }));
+    expect(screen.getByRole("list", { name: "Statystyki snu" })).not.toHaveTextContent("NaN");
   });
 });
