@@ -113,9 +113,9 @@ test.describe("nawyki i sen (web)", () => {
 
     await web.getByRole("button", { name: "+ Wpis snu" }).click();
     const okno = page.getByRole("dialog", { name: "Wpis snu" });
-    await ustawGodzine(page, "Zasnąłem", "23", "30");
+    await ustawGodzine(page, "Zaśnięcie", "23", "30");
     await expect(okno.getByText("7:30", { exact: true })).toBeVisible();
-    await okno.getByRole("button", { name: "Zapisz", exact: true }).click();
+    await okno.getByRole("button", { name: "Zapisz sen", exact: true }).click();
     await expect(okno).toBeHidden();
     await expect(kartaSnu.locator("b").getByText("7:30", { exact: true })).toBeVisible();
 
@@ -123,10 +123,10 @@ test.describe("nawyki i sen (web)", () => {
     await web.getByRole("button", { name: "+ Wpis snu" }).click();
     const drugie = page.getByRole("dialog", { name: "Wpis snu" });
     await expect(
-      page.getByRole("button", { name: "Zasnąłem", exact: true }),
+      page.getByRole("button", { name: "Zaśnięcie", exact: true }),
     ).toHaveText("23:30");
-    await ustawGodzine(page, "Zasnąłem", "23", "00");
-    await drugie.getByRole("button", { name: "Zapisz", exact: true }).click();
+    await ustawGodzine(page, "Zaśnięcie", "23", "00");
+    await drugie.getByRole("button", { name: "Zapisz sen", exact: true }).click();
     // Błąd zapisu zostawiłby okno otwarte z komunikatem, więc zamknięcie oznacza brak błędu
     await expect(drugie).toBeHidden();
     await expect(kartaSnu.locator("b").getByText("8:00", { exact: true })).toBeVisible();

@@ -162,13 +162,15 @@ function SleepForm({
       description={nightTitle(date).web}
       footer={
         <>
-          {blad && (
+          {blad ? (
             <p
               role="alert"
               className="mr-auto text-xs text-destructive-foreground"
             >
               {blad}
             </p>
+          ) : (
+            <span className="mr-auto text-xs text-muted-foreground">Zapis trafi do wykresu snu</span>
           )}
           <Button
             variant="ghost"
@@ -178,7 +180,7 @@ function SleepForm({
             Anuluj
           </Button>
           <Button variant="primary" disabled={!mozeZapisac} onClick={zapisz}>
-            Zapisz
+            Zapisz sen
           </Button>
         </>
       }
@@ -199,19 +201,19 @@ function SleepForm({
           />
         </div>
         <div className="flex flex-col items-start gap-1.5 text-[13px] font-medium">
-          Zasnąłem
+          Zaśnięcie
           <TimePicker
             clock={clock}
-            ariaLabel="Zasnąłem"
+            ariaLabel="Zaśnięcie"
             value={sleptAt}
             onChange={setSleptAt}
           />
         </div>
         <div className="flex flex-col items-start gap-1.5 text-[13px] font-medium">
-          Wstałem
+          Pobudka
           <TimePicker
             clock={clock}
-            ariaLabel="Wstałem"
+            ariaLabel="Pobudka"
             value={wokeAt}
             onChange={setWokeAt}
           />
@@ -254,6 +256,26 @@ function SleepForm({
             </>
           )}
         </div>
+      </div>
+
+      {/* Ostatnie 7 nocy: wcześniejsze z wpisów, ta noc (bieżąca wartość z okna) na żółto */}
+      <div className="flex flex-col gap-1.5">
+        <div role="img" aria-label={`Ostatnie 7 nocy; ta noc ${minuty === null ? "bez danych" : formatDuration(minuty)}.`} className="flex h-14 items-end gap-[5px]">
+          {[...[6, 5, 4, 3, 2, 1].map((n) => {
+            const w = logs.find((l) => l.date === addDays(date, -n));
+            return w ? sleepMinutes(w.sleptAt, w.wokeAt) : null;
+          }), minuty].map((m, i) => (
+            <span
+              key={i}
+              className="flex-1 rounded-t-[3px]"
+              style={{
+                height: `${Math.max(4, Math.round(((m ?? 0) / 600) * 100))}%`,
+                background: i === 6 ? "#facc15" : m !== null && m >= goalMin ? "#6b9a78" : "#a7c4ae",
+              }}
+            />
+          ))}
+        </div>
+        <span className="text-xs text-muted-foreground">ostatnie 7 nocy · ta noc na żółto</span>
       </div>
 
       <div className="flex flex-col gap-1.5 text-[13px] font-medium">

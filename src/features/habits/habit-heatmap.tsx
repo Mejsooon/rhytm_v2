@@ -29,20 +29,6 @@ import {
 type Tryb = "miesiac" | "13" | "26" | "52";
 
 const SKROTY_DNI = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
-const MIESIACE_KROTKO = [
-  "sty",
-  "lut",
-  "mar",
-  "kwi",
-  "maj",
-  "cze",
-  "lip",
-  "sie",
-  "wrz",
-  "paź",
-  "lis",
-  "gru",
-];
 const MAKS_WSTECZ = 12; // miesięcy
 
 // Kolor komórki i treść dymka; przyszłość bez dymka.
@@ -139,7 +125,6 @@ export function HabitHeatmap({
           today,
           weekStart,
         );
-  const pierwszyDzien = tygodnie[0]?.[0]?.date ?? today;
   // Średnia z dni z planem (bez przyszłości i dni bez planu) — do podpisu pod mapą
   const komorkiZakresu = tryb === "miesiac" ? komorkiMiesiaca.flatMap((c) => (c ? [c] : [])) : tygodnie.flat();
   const zPlanem = komorkiZakresu.filter((c) => c.percent !== null);

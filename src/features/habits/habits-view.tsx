@@ -279,6 +279,7 @@ export function HabitsView({
           weekStart={data.weekStart}
           clock={data.clock}
           today={data.today}
+          naDzisTeraz={aktywne.filter((h) => h.showOnToday && h.id !== edytowany).length}
         />
       )}
       {usuwany && (
@@ -310,6 +311,7 @@ export function HabitsView({
         weekStart={data.weekStart}
         clock={data.clock}
         today={data.today}
+        naDzisTeraz={aktywne.filter((h) => h.showOnToday).length}
       />
       {otwarteOkno?.rodzaj === "sen" && otwarteOkno.tel && (
         <MSleepSheet

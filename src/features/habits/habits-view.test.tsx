@@ -184,7 +184,7 @@ describe("HabitsView", () => {
     ];
     render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
     await userEvent.click(screen.getByRole("button", { name: "+ Wpis snu" }));
-    expect(screen.getByRole("button", { name: "Zasnąłem" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: "Zaśnięcie" })).toHaveTextContent(
       "23:48",
     );
   });
@@ -208,7 +208,7 @@ describe("HabitsView", () => {
     expect(
       screen.getByText("Noc z niedzieli na poniedziałek"),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Zasnąłem" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: "Zaśnięcie" })).toHaveTextContent(
       "22:30",
     );
   });
