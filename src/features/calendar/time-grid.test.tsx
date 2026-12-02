@@ -238,20 +238,19 @@ describe("TimeGrid", () => {
     expect(screen.getByTestId("blok-b1:2026-11-10")).toHaveTextContent("1/1");
   });
 
-  it("blok tygodnia bez paska, ramka 4d", () => {
+  it("blok tygodnia: tło koloru, cienka ramka i pasek 3 px w kolorze kategorii", () => {
     wyrenderuj({
       categories: [{ ...kategorie[0], color: "#3b82f6" }],
       occurrences: [wystapienie({})],
     });
     const blok = screen.getByRole("button", { name: /Blok/ });
-    // Tło kolor+12, ramka 1 px kolor+4d ze wszystkich stron, bez paska po lewej i bez cienia inset
+    // Tło kolor+12, ramka 1 px rgba(0,0,0,.07), lewy pasek 3 px w kolorze i bez cienia inset
     expect(blok.style.background).toMatch(
       /#3b82f612|rgba\(59, 130, 246, 0\.07\d*\)/,
     );
-    expect(blok.style.border).toMatch(
-      /1px solid (#3b82f64d|rgba\(59, 130, 246, 0\.3\d*\))/,
-    );
-    expect(blok.style.borderLeftWidth).toBe("1px");
+    expect(blok.style.borderTop).toMatch(/1px solid rgba\(0, 0, 0, 0\.07\)/);
+    expect(blok.style.borderLeft).toMatch(/3px solid (#3b82f6|rgb\(59, 130, 246\))/);
+    expect(blok).toHaveClass("rounded-[6px]");
     expect(blok.style.boxShadow).not.toContain("inset");
   });
 
@@ -345,13 +344,15 @@ describe("TimeGrid", () => {
     expect(screen.getByTestId("przewijanie").scrollTop).toBe(14 * 48);
   });
 
-  it("w tygodniu ma nagłówki dni, dziś: numer w czerwonym kółku i ledwo szare tło kolumny", () => {
+  it("w tygodniu ma nagłówki dni, dziś: numer w ciemnym kwadracie z żółtą cyfrą i ledwo szare tło kolumny", () => {
     wyrenderuj();
     const dzis = screen
       .getByTestId("naglowek-2026-11-17")
       .querySelector("[data-dzis]");
     expect(dzis).toHaveTextContent("17");
-    expect(dzis).toHaveClass("bg-destructive-strong", "size-6", "text-white");
+    expect(dzis).toHaveClass("bg-foreground", "text-[#fde68a]", "size-8");
+    // Minione dni mają przygaszony numer, przyszłe zwykły
+    expect(screen.getByTestId("naglowek-2026-11-16").querySelector("span:last-child")).toHaveClass("text-[#737373]");
     expect(
       screen.getByTestId("naglowek-2026-11-18").querySelector("[data-dzis]"),
     ).toBeNull();
@@ -389,7 +390,7 @@ describe("TimeGrid", () => {
     const naglowek = screen.getByTestId("naglowek-2026-11-17");
     expect(naglowek).toHaveTextContent("17wt");
     expect(naglowek.querySelector("[data-dzis]")).toHaveClass(
-      "bg-destructive-strong",
+      "bg-foreground",
       "size-6",
     );
     expect(screen.getByTestId("blok-b1:2026-11-17")).toHaveTextContent(
@@ -551,12 +552,11 @@ describe("TimeGrid", () => {
     it("bieg wykonany jest pełny w kolorze Sportu, plan z szablonu ma przerywaną ramkę", () => {
       wyrenderuj({ sport: [trening(), planZSzablonu()] });
       const bieg = screen.getByRole("link", { name: /Spokojny/ });
-      expect(bieg.style.border).toMatch(
-        /1px solid rgba\(194, 65, 12, 0\.3\d*\)/,
-      );
+      expect(bieg.style.borderTop).toMatch(/1px solid rgba\(0, 0, 0, 0\.07\)/);
+      expect(bieg.style.borderLeft).toMatch(/3px solid rgb\(194, 65, 12\)/);
       expect(bieg).not.toHaveAttribute("data-planned");
       const plan = screen.getByRole("link", { name: /Push/ });
-      expect(plan.style.border).toBe("1px dashed rgb(194, 65, 12)");
+      expect(plan.style.borderTop).toMatch(/1px dashed rgba\(194, 65, 12, 0\.6\d*\)/);
       expect(plan).toHaveAttribute("data-planned", "true");
       expect(plan).toHaveTextContent("18:30–20:00");
       // 18:30 w tygodniu (48 px / h) i 1,5 h
@@ -654,7 +654,7 @@ describe("TimeGrid: odnowienia subskrypcji", () => {
       "Odnowienie ze strony Subscriptions — tylko podgląd",
     );
     expect(wpis).toHaveAttribute("aria-expanded", "false");
-    expect(wpis).toHaveClass("border-dashed", "w-full");
+    expect(wpis).toHaveClass("bg-[#fff7ed]", "text-[#9a3412]", "w-full");
     expect(
       within(screen.getByTestId("caly-dzien-2026-11-20")).queryByRole("button"),
     ).toBeNull();
@@ -662,15 +662,14 @@ describe("TimeGrid: odnowienia subskrypcji", () => {
     expect(onRenewalClick).toHaveBeenCalledWith(NETFLIX, wpis);
   });
 
-  it("bez kwoty sam tytuł; otwarte ma ramkę .4 i cień", () => {
+  it("bez kwoty sam tytuł; otwarte ma pierścień w kolorze odnowień", () => {
     wyrenderuj({
       renewals: [{ ...NETFLIX, amount: null }],
       openRenewalKey: NETFLIX.key,
     });
     const wpis = screen.getByRole("button", { name: "Netflix" });
     expect(wpis).toHaveAttribute("aria-expanded", "true");
-    expect(wpis.style.borderColor).toBe("rgba(0, 0, 0, 0.4)");
-    expect(wpis.style.boxShadow).toBe("rgba(0, 0, 0, 0.08) 0px 0px 0px 2px");
+    expect(wpis.style.boxShadow).toBe("rgba(154, 52, 18, 0.24) 0px 0px 0px 2px");
   });
 
   it("dzień: wpis w wierszu „cały dzień” za numerem i nazwą dnia", () => {
