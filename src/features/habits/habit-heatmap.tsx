@@ -61,10 +61,10 @@ function wyglad(
     cell.percent === 0
       ? "bg-active text-soft-foreground"
       : cell.percent <= 40
-        ? "bg-heat-1 text-soft-foreground"
+        ? "bg-[#e3ede5] text-soft-foreground"
         : cell.percent <= 80
-          ? "bg-heat-2 text-soft-foreground"
-          : "bg-success text-white";
+          ? "bg-[#a7c4ae] text-soft-foreground"
+          : "bg-[#3f7350] text-white";
   return {
     kolor,
     data,
@@ -318,9 +318,9 @@ export function HabitHeatmap({
           <span className="flex items-center gap-1">
             mniej
             <span className="size-3 rounded-[3px] bg-active" />
-            <span className="size-3 rounded-[3px] bg-heat-1" />
-            <span className="size-3 rounded-[3px] bg-heat-2" />
-            <span className="size-3 rounded-[3px] bg-success" />
+            <span className="size-3 rounded-[3px] bg-[#e3ede5]" />
+            <span className="size-3 rounded-[3px] bg-[#a7c4ae]" />
+            <span className="size-3 rounded-[3px] bg-[#3f7350]" />
             więcej
           </span>
         </div>

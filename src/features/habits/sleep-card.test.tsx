@@ -31,9 +31,9 @@ describe("SleepCard", () => {
     render(
       <SleepCard sleepLogs={SEN} today="2026-11-17" goalMin={480} clock="24" />,
     );
-    expect(screen.getByText("Ostatnia noc")).toBeInTheDocument();
+    expect(screen.getByText("Ostatnia noc · 16/17.11")).toBeInTheDocument();
     expect(screen.getByText("7:12")).toBeInTheDocument();
-    expect(screen.getByText("23:48 → 07:00 · samopoczucie 4/5")).toBeInTheDocument();
+    expect(screen.getByText(/23:48 → 07:00 ·/)).toHaveTextContent("23:48 → 07:00 · 7:12 · samopoczucie 4/5");
   });
 
   it("zegar 12 h zmienia format godzin", () => {
@@ -58,8 +58,8 @@ describe("SleepCard", () => {
     );
     const powyzej = screen.getByLabelText("16.11 · 8:30");
     const ponizej = screen.getByLabelText("17.11 · 7:12");
-    expect(powyzej.className).toContain("bg-success");
-    expect(ponizej.className).toContain("bg-border-strong");
+    expect(powyzej.className).toContain("bg-[#6b9a78]");
+    expect(ponizej.className).toContain("bg-[#a7c4ae]");
     fireEvent.mouseEnter(powyzej);
     // Dzień tygodnia + data, potem czas i stan celu (CHabits.dc.html)
     expect(screen.getByRole("tooltip")).toHaveTextContent(
@@ -78,8 +78,8 @@ describe("SleepCard", () => {
     expect(screen.getByText("±24 min")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Pory snu" }));
     expect(screen.getByText("Okno snu 23:00–07:00")).toBeInTheDocument();
-    expect(screen.getByLabelText("16.11 · 23:00–07:30").className).toContain("bg-success");
-    expect(screen.getByLabelText("17.11 · 23:48–07:00").className).toContain("bg-border-strong");
+    expect(screen.getByLabelText("16.11 · 23:00–07:30").className).toContain("bg-[#6b9a78]");
+    expect(screen.getByLabelText("17.11 · 23:48–07:00").className).toContain("bg-[#a7c4ae]");
   });
 
   it("karta snu bez wpisów pokazuje stan pusty", () => {
@@ -108,11 +108,9 @@ describe("SleepCard", () => {
     expect(karta).toHaveClass("rounded-xl", "border-border", "shadow-card", "bg-clip-padding");
     expect(screen.getByRole("heading", { name: "Sen" })).toHaveClass("text-base", "font-semibold");
     // Podpis celu jako odznaka .bdg.ok
-    expect(screen.getByText("cel 8 h")).toHaveClass("bg-success-soft", "text-success", "rounded-sm");
-    // Nieprzezroczysta podkładka pod odznaką, by tekst był czytelny nad słupkiem
-    expect(screen.getByText("cel 8 h").parentElement).toHaveClass("bg-card");
-    // Słupki z zaokrągleniem 4 px u góry
-    expect(screen.getByLabelText("17.11 · 7:12")).toHaveClass("rounded-t-[4px]");
+    expect(screen.getByText("cel 8 h")).toHaveClass("bg-[#fde68a]", "text-[#713f12]", "rounded-md");
+    // Słupki z zaokrągleniem 3 px u góry
+    expect(screen.getByLabelText("17.11 · 7:12")).toHaveClass("rounded-t-[3px]");
     // Oś dat bez mono
     expect(screen.getByText("17.11").parentElement).toHaveClass("text-[11px]", "tabular-nums");
   });
