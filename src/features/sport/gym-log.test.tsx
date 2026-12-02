@@ -16,7 +16,8 @@ const akcje = vi.hoisted(() => ({
   updateExercise: vi.fn(),
   saveSessionAsTemplate: vi.fn(),
 }));
-const { push, toastError } = vi.hoisted(() => ({ push: vi.fn(), toastError: vi.fn() }));
+const { push, toastError, setSessionDifficulty } = vi.hoisted(() => ({ push: vi.fn(), toastError: vi.fn(), setSessionDifficulty: vi.fn() }));
+vi.mock("./session-actions", () => ({ setSessionDifficulty }));
 vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("./actions", () => akcje);
@@ -34,6 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   for (const a of Object.values(akcje)) a.mockResolvedValue({ ok: true });
   akcje.copyWorkout.mockResolvedValue({ ok: true, id: "kopia" });
+  setSessionDifficulty.mockResolvedValue({ ok: true });
   window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
 });
 
@@ -68,6 +70,29 @@ describe("dziennik przed startem i w trakcie", () => {
     expect(screen.getByText("Przerwa", { selector: "span.truncate" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Pomiń" }));
     expect(screen.queryByRole("button", { name: "Pomiń" })).not.toBeInTheDocument();
+  });
+
+  it("telefon (MNGym): tytuł w nagłówku, licznik „trwa”, serie i kg, „ostatnio” w karcie", async () => {
+    render(<GymView data={daneTreningu()} />);
+    const pasek = screen.getByTestId("gym-telefon");
+    expect(pasek).toHaveTextContent("przed startem");
+    expect(pasek).toHaveTextContent("3/6serie");
+    expect(pasek).toHaveTextContent("1 202,5kg");
+    expect(screen.getByTestId("gym-tytul")).toHaveTextContent("Push");
+    expect(within(karta(WYC)).getByText("ostatnio 70 × 5")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Rozpocznij" }));
+    expect(pasek).toHaveTextContent(/0:0\dtrwa/);
+  });
+
+  it("telefon: przerwa „z …”, „+30 s” wydłuża", async () => {
+    const d = daneTreningu();
+    d.sets = d.sets.map((s) => (s.id === "w2" ? { ...s, done: false } : s));
+    render(<GymView data={d} />);
+    await userEvent.click(within(wiersz(2)).getByRole("button", { name: `${WYC}, seria 2 zrobiona` }));
+    const przerwa = screen.getByRole("status", { name: "Przerwa" });
+    expect(przerwa).toHaveTextContent("z 01:30");
+    await userEvent.click(within(przerwa).getByRole("button", { name: "Wydłuż przerwę o 30 s" }));
+    expect(przerwa).toHaveTextContent("z 02:00");
   });
 
   it("karta liczb ma cztery pola, a panel boczny plan treningu i objętość", () => {
@@ -191,6 +216,28 @@ describe("zakończony trening", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Powtórz trening" })[0]);
     expect(akcje.copyWorkout).toHaveBeenCalledWith(SESJA, undefined);
     expect(push).toHaveBeenCalledWith("/sport/trening/kopia");
+  });
+
+  it("telefon (MNGymSummary): „Push zrobiony!”, kafle, rekord, lista z objętością", () => {
+    render(<GymView data={zakonczony()} />);
+    const tel = screen.getByTestId("podsumowanie-telefon");
+    expect(within(tel).getByRole("heading", { name: "Push zrobiony!" })).toBeInTheDocument();
+    expect(within(tel).getByTestId("tel-Wysiłek")).toHaveTextContent("7 / 10");
+    expect(within(tel).getByTestId("tel-Serie")).toHaveTextContent("3");
+    expect(within(tel).getByText("rekord")).toBeInTheDocument();
+    expect(within(tel).getByRole("link", { name: new RegExp(WYC) })).toHaveTextContent(/serie · najlepsza/);
+  });
+
+  it("telefon: „Jak się czułeś?” zapisuje trudność 8 / 5 / 3", async () => {
+    render(<GymView data={zakonczony()} />);
+    const tel = screen.getByTestId("podsumowanie-telefon");
+    const grupa = within(tel).getByRole("radiogroup", { name: "Jak się czułeś?" });
+    expect(within(grupa).getByRole("radio", { name: "Ciężko" })).toBeChecked();
+    await userEvent.click(within(grupa).getByRole("radio", { name: "Lekko" }));
+    expect(setSessionDifficulty).toHaveBeenCalledWith(SESJA, 3);
+    expect(within(tel).getByTestId("tel-Wysiłek")).toHaveTextContent("3 / 10");
+    await userEvent.click(within(tel).getByRole("button", { name: "Zapisz trening" }));
+    expect(push).toHaveBeenCalledWith("/sport?miesiac=2026-11");
   });
 
   it("„Edytuj” otwiera dziennik z „Gotowe”, bez licznika", async () => {

@@ -40,9 +40,9 @@ import { showLimit } from "@/features/plan/limits";
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 export const DNI = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
 const PRZERWY = [60, 90, 120, 180];
-// Seria · Poprzednio · A · B · ✓ · ✕ (telefon bez ✕, jak w CMGym)
+// Seria · Poprzednio · A · B · ✓ · ✕ (telefon jak MNGym: Seria · A · B · ✓, „ostatnio” nad tabelą)
 const KOLUMNY =
-  "grid grid-cols-[34px_minmax(0,1fr)_62px_62px_40px] items-center gap-1.5 px-3 min-[800px]:grid-cols-[48px_minmax(0,1fr)_96px_96px_40px_32px] min-[800px]:gap-2.5 min-[800px]:px-6";
+  "grid grid-cols-[34px_minmax(0,1fr)_minmax(0,1fr)_44px] items-center gap-1.5 px-3 min-[800px]:grid-cols-[48px_minmax(0,1fr)_96px_96px_40px_32px] min-[800px]:gap-2.5 min-[800px]:px-6";
 const POLE =
   "box-border h-9 w-full min-w-0 rounded-lg border border-black/10 bg-white px-1 text-center text-base tabular-nums outline-none placeholder:text-faint-foreground focus:border-primary disabled:opacity-60 min-[800px]:h-8 min-[800px]:text-sm";
 const KOLOR_TYPU: Record<string, string> = {
@@ -86,7 +86,10 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
     const zegar = setInterval(odczytaj, 1000);
     return () => clearInterval(zegar);
   }, [trwa]);
-  const czas = trwa && teraz !== null ? licznikTekst(Math.max(0, Math.floor((teraz - start) / 1000))) : "—";
+  const sekundy = trwa && teraz !== null ? Math.max(0, Math.floor((teraz - start) / 1000)) : null;
+  const czas = sekundy !== null ? licznikTekst(sekundy) : "—";
+  // Telefon: „42:18”, od godziny „1:02:05”
+  const czasKrotki = sekundy === null ? "—" : sekundy < 3600 ? `${Math.floor(sekundy / 60)}:${String(sekundy % 60).padStart(2, "0")}` : czas;
 
   const data10 = session.start_local.slice(0, 10);
   const [rok, mm, dd] = data10.split("-");
@@ -183,7 +186,12 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
       Gotowe
     </Button>
   ) : trwa ? (
-    <Button variant="primary" onClick={() => setOkno("koniec")}>
+    <Button
+      variant="primary"
+      onClick={() => setOkno("koniec")}
+      // Telefon: zielony napis jak w nagłówku MNGym
+      className="max-[799px]:h-11 max-[799px]:border-0 max-[799px]:bg-transparent max-[799px]:px-2 max-[799px]:text-base max-[799px]:font-semibold max-[799px]:text-[#3f7350] max-[799px]:shadow-none"
+    >
       Zakończ<span className="max-[799px]:hidden"> trening</span>
     </Button>
   ) : (
@@ -214,8 +222,12 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
           <span className="truncate font-medium text-foreground">{`${session.title} · ${dzien} ${dd}.${mm}`}</span>
         </nav>
         <div className="flex min-w-0 flex-1 items-center justify-center gap-2 min-[800px]:justify-end">
+          {/* Telefon (MNGym): w nagłówku nazwa treningu, licznik niżej */}
+          <span data-testid="gym-tytul" className="truncate text-[17px] font-semibold min-[800px]:hidden">
+            {session.title}
+          </span>
           {trwa && (
-            <span role="status" className="flex items-center gap-1.5 text-[13px] font-medium text-success">
+            <span role="status" className="flex items-center gap-1.5 text-[13px] font-medium text-success max-[799px]:hidden">
               <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-success" />
               <span className="max-[799px]:hidden">Trwa ·</span>
               <span className="tabular-nums">{czas}</span>
@@ -227,13 +239,29 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
 
       <div className="box-border grid w-full max-w-[1280px] items-start gap-6 p-3 pb-28 min-[800px]:p-6 min-[800px]:pb-24 min-[1100px]:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex min-w-0 flex-col gap-3 min-[800px]:gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <div data-testid="gym-telefon" className="flex items-center justify-between gap-3 px-1 min-[800px]:hidden">
+          <span className="flex items-baseline gap-1.5">
+            <b className="text-[30px] font-bold tracking-[-0.02em] tabular-nums">{trwa ? czasKrotki : "—"}</b>
+            <span className="text-xs text-muted-foreground">{trwa ? "trwa" : edycja ? "zakończony" : "przed startem"}</span>
+          </span>
+          <span className="flex gap-3.5 text-right">
+            <span className="flex flex-col">
+              <b className="tabular-nums">{`${sklep.doneCount}/${sklep.totalCount}`}</b>
+              <span className="text-xs text-muted-foreground">serie</span>
+            </span>
+            <span className="flex flex-col">
+              <b className="tabular-nums">{formatVolume(sklep.volume)}</b>
+              <span className="text-xs text-muted-foreground">kg</span>
+            </span>
+          </span>
+        </div>
+        <div className="flex flex-wrap items-end justify-between gap-3 max-[799px]:hidden">
           <div className="min-w-0">
             <h1 className="m-0 text-xl font-semibold tracking-[-0.02em] min-[800px]:text-2xl">{session.title}</h1>
             <p className="m-0 mt-1 text-muted-foreground tabular-nums">{podtytul}</p>
           </div>
         </div>
-        <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-white shadow-card min-[800px]:grid-cols-4">
+        <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-white shadow-card max-[799px]:hidden min-[800px]:grid-cols-4">
           {(
             [
               ["Czas", czas, "czas", stanCzasu],
@@ -251,7 +279,7 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
             </div>
           ))}
         </div>
-        <Progress value={sklep.doneCount} max={Math.max(1, sklep.totalCount)} ariaLabel="Postęp serii" className="h-1 flex-none" />
+        <Progress value={sklep.doneCount} max={Math.max(1, sklep.totalCount)} ariaLabel="Postęp serii" className="h-1 flex-none max-[799px]:hidden" />
 
         {!edycja && !trwa && sklep.exercises.length > 0 && (
           <div className="flex items-center gap-4 rounded-xl border border-dashed border-black/[.18] bg-black/[.015] px-4 py-3.5 min-[800px]:px-5 min-[800px]:py-4">
@@ -436,6 +464,9 @@ function ExerciseCard({
   const poprzednie = previousSets(data.history, data.session.id, exercise.id);
   const planPowt = firstReps(data.templateItems.find((i) => i.exercise_id === exercise.id)?.reps_text ?? "");
   const etykiety = setLabels(exercise.sets);
+  // Telefon: ostatnia seria z poprzedniego treningu („ostatnio 72,5 × 5”)
+  const ostatnioSeria = poprzednie.at(-1);
+  const ostatnio = ostatnioSeria ? formatSet(ostatnioSeria, exercise.kind) : null;
 
   function zapisz(meta: { note?: string; rest_s?: number }) {
     updateExercise(exercise.id, meta).then(
@@ -542,6 +573,7 @@ function ExerciseCard({
           </button>
         </ActionPopover>
       </div>
+      {ostatnio && <span className="px-3 text-xs text-muted-foreground tabular-nums min-[800px]:hidden">{`ostatnio ${ostatnio}`}</span>}
       <div className="flex items-center gap-2 px-3 pt-1 pb-3 min-[800px]:px-6">
         <input
           type="text"
@@ -574,7 +606,7 @@ function ExerciseCard({
       </div>
       <div className={cn(KOLUMNY, "pb-1.5 text-[11px] font-semibold tracking-[.04em] text-muted-foreground uppercase")}>
         <span>Seria</span>
-        <span>Poprzednio</span>
+        <span className="max-[799px]:hidden">Poprzednio</span>
         <span className="text-center">{rodzaj.a}</span>
         <span className="text-center">{rodzaj.b}</span>
         <span className="text-center">✓</span>
@@ -614,7 +646,7 @@ function ExerciseCard({
               disabled={!poprzednio || isTempId(s.id)}
               aria-label={poprzednio ? `Wpisz poprzedni wynik ${poprzednio} do: ${etykieta}` : `${etykieta} — brak poprzedniego wyniku`}
               onClick={() => void store.update(s.id, kopia)}
-              className="min-w-0 truncate border-0 bg-transparent p-0 text-left text-[13px] text-muted-foreground tabular-nums outline-none enabled:hover:text-foreground enabled:hover:underline focus-visible:shadow-focus"
+              className="min-w-0 truncate border-0 bg-transparent p-0 text-left text-[13px] text-muted-foreground tabular-nums outline-none enabled:hover:text-foreground enabled:hover:underline focus-visible:shadow-focus max-[799px]:hidden"
             >
               {poprzednio ?? "—"}
             </button>

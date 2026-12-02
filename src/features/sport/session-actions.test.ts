@@ -19,7 +19,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("./actions", () => ({ startWorkout }));
 
-import { rescheduleSession, skipSession, startSession } from "./session-actions";
+import { rescheduleSession, setSessionDifficulty, skipSession, startSession } from "./session-actions";
 import { deleteSportView, saveSportView } from "./view-actions";
 
 const SESJA = "b1000000-0000-4000-8000-000000000001";
@@ -124,6 +124,24 @@ describe("rescheduleSession", () => {
   it("brak pasującego wiersza zwraca błąd", async () => {
     tables.sport_sessions = fakeTable({ data: [] });
     expect(await rescheduleSession({ id: SESJA, date: "2026-12-05", start: "07:00", end: "08:00", showInCalendar: true })).toMatchObject({ ok: false });
+  });
+});
+
+describe("setSessionDifficulty", () => {
+  it("zapisuje trudność zakończonego treningu", async () => {
+    expect(await setSessionDifficulty(SESJA, 8)).toEqual({ ok: true });
+    const t = tables.sport_sessions;
+    expect(t.update).toHaveBeenCalledWith({ difficulty: 8 });
+    expect(t.eq).toHaveBeenCalledWith("completed", true);
+    expect(t.eq).toHaveBeenCalledWith("user_id", "u1");
+  });
+  it("trudność spoza 1–10 jest odrzucona bez zapytania", async () => {
+    expect(await setSessionDifficulty(SESJA, 11)).toMatchObject({ ok: false });
+    expect(from).not.toHaveBeenCalled();
+  });
+  it("brak pasującego wiersza zwraca błąd", async () => {
+    tables.sport_sessions = fakeTable({ data: [] });
+    expect(await setSessionDifficulty(SESJA, 5)).toMatchObject({ ok: false });
   });
 });
 
