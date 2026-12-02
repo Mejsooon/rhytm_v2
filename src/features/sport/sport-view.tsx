@@ -542,6 +542,7 @@ export function SportView({
           start={startBiegu}
           today={today}
           profile={profile}
+          week={{ from: tydzienOd, km: staty.km, goal: profile.kmGoalOn && profile.weeklyKmGoal > 0 ? profile.weeklyKmGoal : null }}
           onClose={zamknijBieg}
         />
       )}
