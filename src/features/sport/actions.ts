@@ -502,6 +502,8 @@ export async function planGymSession(input: z.input<typeof gymPlanSchema>): Prom
       start_local: `${dane.date}T${dane.start}:00`,
       end_local: `${dane.date}T${dane.end}:00`,
       show_in_calendar: dane.showInCalendar,
+      // Nowy termin cofa wcześniejsze „Pomiń”
+      skipped_at: null,
     })
     .eq("id", id)
     .eq("user_id", user.id)

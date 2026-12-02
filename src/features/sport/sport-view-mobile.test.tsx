@@ -66,7 +66,7 @@ describe("SportView na telefonie", () => {
   it("czip szablonu otwiera planowanie z tym szablonem i nie startuje treningu", async () => {
     const arkusz = await dodaj();
     await userEvent.click(within(arkusz).getByRole("button", { name: "Push" }));
-    const okno = screen.getByRole("dialog", { name: "Zaplanuj trening siłowy" });
+    const okno = screen.getByRole("dialog", { name: "Zaplanuj trening na siłowni" });
     expect(within(okno).getByRole("radio", { name: /Push/ })).toBeChecked();
     expect(createGymSession).not.toHaveBeenCalled();
   });
@@ -75,7 +75,7 @@ describe("SportView na telefonie", () => {
     const arkusz = await dodaj();
     await userEvent.click(within(arkusz).getByRole("button", { name: /^Inna aktywność/ }));
     expect(screen.queryByRole("dialog", { name: "Dodaj aktywność" })).not.toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: /aktywno/i })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: /aktywno|inny sport/i })).toBeInTheDocument();
   });
 
   it("?wybrany= innej aktywności otwiera jej okno raz i czyści adres", () => {

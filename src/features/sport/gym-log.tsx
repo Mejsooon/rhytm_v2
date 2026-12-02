@@ -28,6 +28,7 @@ import {
   plPlural,
   previousSets,
   recordSetIds,
+  sessionVolume,
   SET_TYPES,
   setLabels,
   type GymSetRow,
@@ -108,6 +109,17 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
     return s ? [{ exerciseId: e.id, tekst: `${e.name} · ${formatSet(s, e.kind) ?? ""}` }] : [];
   });
   const powrot = `/sport?miesiac=${data10.slice(0, 7)}`;
+
+  // Panel boczny: objętość poprzednich zakończonych treningów i porównanie z ostatnim
+  const zMasaCiala = new Set(data.exercises.filter((e) => e.bodyweight).map((e) => e.id));
+  const objetosci = data.history
+    .filter((h) => h.completed && h.sessionId !== session.id)
+    .slice(-6)
+    .map((h) => ({ id: h.sessionId, dzien: `${h.startLocal.slice(8, 10)}.${h.startLocal.slice(5, 7)}`, kg: sessionVolume(h.sets, zMasaCiala, profile.weightKg) }));
+  const ostatnia = objetosci.at(-1) ?? null;
+  const procentOstatniego = ostatnia && ostatnia.kg > 0 ? Math.round((sklep.volume / ostatnia.kg) * 100) : null;
+  const maksObjetosc = Math.max(1, sklep.volume, ...objetosci.map((o) => o.kg));
+  const stanCzasu = edycja ? "zakończony" : trwa ? "w toku" : "nie rozpoczęto";
 
   // Akcja z komunikatem błędu; true = poszło
   async function wyslij(akcja: () => Promise<ActionResult>): Promise<boolean> {
@@ -213,28 +225,31 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
         <div className="flex flex-none items-center gap-2">{przyciski}</div>
       </header>
 
-      <div className="box-border flex w-full max-w-[960px] flex-col gap-3 p-3 pb-28 min-[800px]:gap-4 min-[800px]:p-6 min-[800px]:pb-24">
+      <div className="box-border grid w-full max-w-[1280px] items-start gap-6 p-3 pb-28 min-[800px]:p-6 min-[800px]:pb-24 min-[1100px]:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex min-w-0 flex-col gap-3 min-[800px]:gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <h1 className="m-0 text-xl font-semibold tracking-[-0.02em] min-[800px]:text-2xl">{session.title}</h1>
             <p className="m-0 mt-1 text-muted-foreground tabular-nums">{podtytul}</p>
           </div>
-          <div className="grid grid-cols-3 gap-4 max-[799px]:w-full min-[800px]:flex min-[800px]:gap-7">
-            {(
-              [
-                ["Czas", czas, "czas"],
-                ["Objętość", `${formatVolume(sklep.volume)} kg`, "objetosc"],
-                ["Serie", `${sklep.doneCount} / ${sklep.totalCount}`, "serie"],
-              ] as const
-            ).map(([k, v, id]) => (
-              <div key={id} className="flex flex-col gap-0.5">
-                <span className="text-xs text-muted-foreground">{k}</span>
-                <b data-testid={id} className="text-lg font-semibold tabular-nums">
-                  {v}
-                </b>
-              </div>
-            ))}
-          </div>
+        </div>
+        <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-white shadow-card min-[800px]:grid-cols-4">
+          {(
+            [
+              ["Czas", czas, "czas", stanCzasu],
+              ["Objętość", `${formatVolume(sklep.volume)} kg`, "objetosc", procentOstatniego === null ? null : `${procentOstatniego}% ostatniego`],
+              ["Serie", `${sklep.doneCount} / ${sklep.totalCount}`, "serie", null],
+              ["Rekordy", String(rekordy.length), "rekordy", rekordy.length > 0 ? "nowe rekordy" : "rekord w zasięgu"],
+            ] as const
+          ).map(([k, v, id, dopisek]) => (
+            <div key={id} className="flex flex-col gap-1 p-3 min-[800px]:p-4 max-[799px]:last:hidden">
+              <span className="text-xs text-muted-foreground">{k}</span>
+              <b data-testid={id} className="text-lg font-semibold tabular-nums min-[800px]:text-2xl">
+                {v}
+              </b>
+              {dopisek && <span className="w-fit rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground max-[799px]:hidden">{dopisek}</span>}
+            </div>
+          ))}
         </div>
         <Progress value={sklep.doneCount} max={Math.max(1, sklep.totalCount)} ariaLabel="Postęp serii" className="h-1 flex-none" />
 
@@ -309,6 +324,37 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
         <p className="m-0 text-xs text-muted-foreground">
           „Poprzednio” to ta sama seria z ostatniego treningu — kliknij, żeby ją skopiować. Odhaczenie serii uruchamia przerwę.
         </p>
+      </div>
+
+      <aside aria-label="Panel treningu" className="flex flex-col gap-4 max-[1099px]:hidden">
+        <Card className="p-4">
+          <div className="flex items-baseline justify-between">
+            <h2 className="m-0 text-sm font-semibold">Plan treningu</h2>
+            <span className="text-xs text-muted-foreground">{`${plPlural(sklep.exercises.length, "ćwiczenie", "ćwiczenia", "ćwiczeń")} · ${plPlural(sklep.totalCount, "seria", "serie", "serii")}`}</span>
+          </div>
+          <ul className="m-0 mt-2 flex list-none flex-col p-0">
+            {sklep.exercises.map((e) => (
+              <li key={e.id} className="flex items-center gap-2 border-t border-border py-2 first:border-t-0">
+                <span className="min-w-0 flex-1 truncate">{e.name}</span>
+                <Progress value={e.sets.filter((x) => x.done).length} max={Math.max(1, e.sets.length)} ariaLabel={`Postęp: ${e.name}`} className="h-1 w-10 flex-none" />
+                <span className="text-xs text-muted-foreground tabular-nums">{`${e.sets.filter((x) => x.done).length}/${e.sets.length}`}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card className="p-4">
+          <h2 className="m-0 text-sm font-semibold">{`Objętość · ${session.title}`}</h2>
+          <p className="m-0 mt-0.5 text-xs text-muted-foreground">{ostatnia ? `Ostatnio ${ostatnia.dzien}: ${formatVolume(ostatnia.kg)} kg` : "To pierwszy trening z historii."}</p>
+          <div className="mt-3 flex h-[100px] items-end gap-2" aria-hidden="true">
+            {[...objetosci, { id: "dzis", dzien: "dziś", kg: sklep.volume }].map((o) => (
+              <div key={o.id} className="flex flex-1 flex-col items-center justify-end gap-1">
+                <div className="w-full rounded-sm bg-success/40" style={{ height: `${Math.max(2, (o.kg / maksObjetosc) * 80)}px` }} />
+                <span className="text-[10px] text-muted-foreground">{o.dzien}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </aside>
       </div>
 
       {przerwa && <RestBar rest={przerwa} onChange={setPrzerwa} onClose={zamknijPrzerwe} />}

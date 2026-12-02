@@ -72,6 +72,7 @@ export function daneTreningu(zmiany: Partial<WorkoutData> = {}): WorkoutData {
       created_at: null,
       difficulty: null,
       started_at: null,
+      skipped_at: null,
     },
     templateName: "Push",
     templateItems: [],

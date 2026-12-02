@@ -54,33 +54,34 @@ describe("RunDialog", () => {
     );
   });
 
-  it("rodzaj biegu to tor .seg: wybrany jako biała pigułka, reszta bez tła", () => {
+  it("rodzaj biegu to osobne chipy: wybrany ciemny, reszta biała z ramką", () => {
     wyrenderuj();
-    expect(screen.getByRole("group", { name: "Rodzaj biegu" })).toHaveClass(
-      "bg-muted",
-      "rounded-md",
-    );
     expect(screen.getByRole("button", { name: "Spokojny" })).toHaveClass(
-      "bg-white",
-      "shadow-[0_1px_2px_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.05)]",
+      "bg-foreground",
+      "border-foreground",
     );
     expect(screen.getByRole("button", { name: "Tempo" })).toHaveClass(
-      "bg-transparent",
-      "text-muted-foreground",
+      "bg-white",
+      "border-input",
     );
   });
 
-  it("tempo i kcal to szare pola odczytu w rozmiarze pola (32 px, 44 px na telefonie)", () => {
-    wyrenderuj();
-    for (const id of ["tempo", "kcal"]) {
-      expect(screen.getByTestId(id)).toHaveClass(
-        "h-8",
-        "max-[799px]:h-11",
-        "bg-black/[.025]",
-        "shadow-none",
-        "tabular-nums",
-      );
-    }
+  it("kafelki: tempo z różnicą do średniej, kcal z wagą, tydzień po zapisie z celem", async () => {
+    wyrenderuj({ avgPaceS: 352, week: { from: "2026-11-16", km: 18.5, goal: 30 } });
+    expect(screen.getByTestId("tydzien")).toHaveTextContent("18,5 / 30 km");
+    await userEvent.type(screen.getByLabelText("Dystans (km)"), "10");
+    await userEvent.type(screen.getByLabelText("Czas"), "56:40");
+    expect(screen.getByTestId("tempo")).toHaveTextContent("5:40 /km");
+    expect(screen.getByText("−12 s vs śr. 5:52")).toBeInTheDocument();
+    expect(screen.getByText("z wagi 72 kg")).toBeInTheDocument();
+    expect(screen.getByTestId("tydzien")).toHaveTextContent("28,5 / 30 km");
+    expect(screen.getByText("Blok 16:00–16:57 w kategorii Sport")).toBeInTheDocument();
+    expect(screen.getByText("Kcal liczone z wagi w profilu")).toBeInTheDocument();
+  });
+
+  it("dzień poza tygodniem kafelka nie liczy tygodnia", () => {
+    wyrenderuj({ week: { from: "2026-11-02", km: 18.5, goal: 30 } });
+    expect(screen.getByTestId("tydzien")).toHaveTextContent("—");
   });
 
   it("trudność: wybrana ma kolor skali, niższe wartości jej odcień, wyższe są białe", async () => {

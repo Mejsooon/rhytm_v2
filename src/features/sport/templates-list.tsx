@@ -7,15 +7,17 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CircleCheckIcon, PlusIcon } from "lucide-react";
+import { CircleCheckIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button, StatusBadge } from "@/components/controls";
+import { weekdayOf } from "@/features/calendar/view-range";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { formatClockTime } from "@/lib/time/timezones";
 import { createGymSession } from "./actions";
 import type { TemplatesData } from "./load-sport";
 import { formatLastUsed, plPlural } from "./model";
+import { cn } from "@/lib/utils";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 // Dni w meta karty jak chipy edytora (1 = pn … 7 = nd)
@@ -45,6 +47,18 @@ export function TemplatesList({
   useEffect(() => {
     if (flash) router.replace("/sport/szablony", { scroll: false });
   }, [flash, router]);
+
+  // Web (NWWorkoutTemplates): wyszukiwarka, zakładki i pasek „Plan tygodnia” z dniami przypisanymi w szablonach
+  const [szukaj, setSzukaj] = useState("");
+  const [zakladka, setZakladka] = useState<"wszystkie" | "plan" | "bez">("wszystkie");
+  const fraza = szukaj.trim().toLowerCase();
+  const wPlanie = data.templates.filter((t) => t.weekdays.length > 0);
+  const bezDnia = data.templates.filter((t) => t.weekdays.length === 0);
+  const widoczne = (zakladka === "plan" ? wPlanie : zakladka === "bez" ? bezDnia : data.templates).filter(
+    (t) => fraza === "" || t.name.toLowerCase().includes(fraza) || t.items.some((i) => i.exerciseName.toLowerCase().includes(fraza)),
+  );
+  const dzisDzien = weekdayOf(data.today);
+  const kolejnoscDni = data.profile.weekStart === "mon" ? [1, 2, 3, 4, 5, 6, 7] : [7, 1, 2, 3, 4, 5, 6];
 
   // „Rozpocznij” = wystąpienie szablonu z dziś (akcja idempotentna). W trakcie wszystkie „Rozpocznij” są
   // zablokowane, a kliknięty ma aria-busy; ref chroni przed podwójnym kliknięciem przed ponownym renderem.
@@ -128,6 +142,70 @@ export function TemplatesList({
           </p>
         </div>
 
+        <div className="flex flex-col gap-4 max-[799px]:hidden">
+          <label className="flex h-9 max-w-sm items-center gap-2 rounded-lg border border-input bg-white px-3 text-muted-foreground shadow-xs focus-within:border-primary">
+            <SearchIcon aria-hidden="true" className="size-4 flex-none" />
+            <input
+              type="search"
+              aria-label="Szukaj szablonu lub ćwiczenia"
+              placeholder="Szukaj szablonu lub ćwiczenia"
+              value={szukaj}
+              onChange={(e) => setSzukaj(e.target.value)}
+              className="min-w-0 flex-1 border-0 bg-transparent text-sm text-foreground outline-none placeholder:text-faint-foreground"
+            />
+          </label>
+          <section aria-label="Plan tygodnia" className="rounded-xl border border-border bg-white shadow-card">
+            <div className="flex items-baseline justify-between px-6 pt-4 pb-3">
+              <h2 className="m-0 text-base font-semibold">Plan tygodnia</h2>
+              <span className="text-xs text-muted-foreground">Dni przypisane w szablonach</span>
+            </div>
+            <div className="grid grid-cols-7 border-t border-border">
+              {kolejnoscDni.map((d) => {
+                const szablony = data.templates.filter((t) => t.weekdays.includes(d));
+                return (
+                  <div key={d} className="flex min-h-[72px] flex-col gap-1.5 border-l border-border px-4 py-3 first:border-l-0">
+                    <span className={cn("text-xs text-muted-foreground", d === dzisDzien && "font-semibold text-foreground")}>
+                      {d === dzisDzien ? `${DNI[d]} · dziś` : DNI[d]}
+                    </span>
+                    {szablony.length === 0 ? (
+                      <span className="text-xs text-faint-foreground">wolne</span>
+                    ) : (
+                      szablony.map((t) => (
+                        <span key={t.id} className="w-fit rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium">
+                          {t.name}
+                        </span>
+                      ))
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+          <div role="tablist" aria-label="Filtr szablonów" className="flex gap-5 border-b border-border">
+            {(
+              [
+                ["wszystkie", "Wszystkie", data.templates.length],
+                ["plan", "W planie tygodnia", wPlanie.length],
+                ["bez", "Bez dnia", bezDnia.length],
+              ] as const
+            ).map(([klucz, nazwa, ile]) => (
+              <button
+                key={klucz}
+                type="button"
+                role="tab"
+                aria-selected={zakladka === klucz}
+                onClick={() => setZakladka(klucz)}
+                className={cn(
+                  "-mb-px cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-0.5 pb-2.5 text-sm text-muted-foreground outline-none focus-visible:shadow-focus",
+                  zakladka === klucz && "border-foreground font-semibold text-foreground",
+                )}
+              >
+                {nazwa} <span className="text-xs">{ile}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         {komunikat && (
           // .alert.ok: zielona ramka, ikona i delikatne tło
           <div
@@ -143,7 +221,7 @@ export function TemplatesList({
         )}
 
         <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4 max-[799px]:grid-cols-1 max-[799px]:gap-3.5">
-          {data.templates.map((t) => {
+          {widoczne.map((t) => {
             const naglowekId = `szablon-${t.id}`;
             const serie = t.items.reduce((a, i) => a + i.sets_count, 0);
             const dni = [...t.weekdays].sort((a, b) => a - b);

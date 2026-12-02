@@ -176,7 +176,30 @@ describe("TemplatesList", () => {
       "Bardzo długa nazwa szablonu treningowego dla całego tygodnia";
     d.templates[0] = { ...d.templates[0], name: dluga };
     render(<TemplatesList data={d} flash={null} />);
-    expect(screen.getByText(dluga)).toHaveClass("min-w-0", "truncate");
+    const kartaNazwa = screen
+      .getAllByText(dluga)
+      .find((el) => el.classList.contains("truncate")) as HTMLElement;
+    expect(kartaNazwa).toHaveClass("min-w-0", "truncate");
+  });
+
+  it("pasek „Plan tygodnia” pokazuje szablon w jego dniu, a pozostałe dni jako wolne", () => {
+    render(<TemplatesList data={dane()} flash={null} />);
+    const plan = screen.getByRole("region", { name: "Plan tygodnia" });
+    expect(within(plan).getByText("Wt · dziś")).toBeInTheDocument();
+    expect(within(plan).getByText("Push")).toBeInTheDocument();
+    expect(within(plan).getAllByText("wolne")).toHaveLength(6);
+  });
+
+  it("zakładki liczą szablony i filtrują; wyszukiwarka szuka po nazwie i ćwiczeniu", async () => {
+    render(<TemplatesList data={dane()} flash={null} />);
+    expect(screen.getByRole("tab", { name: /Wszystkie\s*2/ })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("tab", { name: /Bez dnia\s*1/ }));
+    expect(screen.getByRole("region", { name: "Nogi" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Push" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: /Wszystkie/ }));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Szukaj szablonu lub ćwiczenia" }), "nog");
+    expect(screen.getByRole("region", { name: "Nogi" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Push" })).not.toBeInTheDocument();
   });
 
   it("długa nazwa ćwiczenia w karcie szablonu ma truncate", () => {

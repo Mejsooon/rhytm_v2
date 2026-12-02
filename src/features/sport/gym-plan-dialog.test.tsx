@@ -36,6 +36,32 @@ beforeEach(() => {
 });
 
 describe("GymPlanDialog", () => {
+  it("nowy plan: tytuł z makiety i czas trwania pod długością", async () => {
+    const user = userEvent.setup();
+    pokaz();
+    expect(screen.getByRole("dialog", { name: "Zaplanuj trening na siłowni" })).toBeVisible();
+    expect(screen.getByText("Czas trwania: 1 h")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "45 min" }));
+    expect(screen.getByText("Czas trwania: 45 min")).toBeInTheDocument();
+  });
+
+  it("zmiana terminu: podtytuł z dniem i godzinami", () => {
+    const item = {
+      key: "s:1",
+      kind: "gym",
+      title: "Pull",
+      date: "2026-12-03",
+      startMin: 18 * 60,
+      durationMin: 60,
+      sessionId: "s1",
+      templateId: null,
+      planned: true,
+      showInCalendar: true,
+    } as unknown as SportItem;
+    pokaz({ item });
+    expect(screen.getByText("Pull · zaplanowany na 03.12 · 18:00–19:00")).toBeInTheDocument();
+  });
+
   it("jutro, 90 min → zapis z końcem; „Rozpocznij teraz” znika poza dzisiejszym dniem", async () => {
     const user = userEvent.setup();
     pokaz();

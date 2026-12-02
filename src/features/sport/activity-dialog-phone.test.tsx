@@ -27,7 +27,7 @@ describe("nowa aktywność na telefonie (CMActivityNew)", () => {
     expect(screen.getByRole("dialog", { name: "Wybierz rodzaj" })).toBeInTheDocument();
     expect(screen.getByText("Ostatnio")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^Rower/ }));
-    expect(screen.getByRole("dialog", { name: "Nowa aktywność" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Inny sport" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Zmień" }));
     expect(screen.getByRole("dialog", { name: "Wybierz rodzaj" })).toBeInTheDocument();
   });

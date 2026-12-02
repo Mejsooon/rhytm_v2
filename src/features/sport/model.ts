@@ -50,6 +50,9 @@ export type SportItem = {
   difficulty: number | null;
   runKind: RunKind | null;
   note: string | null;
+  // Znaczniki z sport_sessions (brak dla wystąpień szablonu); status liczy sportStatus
+  startedAt?: string | null;
+  skippedAt?: string | null;
 };
 
 const dwie = (n: number) => String(n).padStart(2, "0");
@@ -446,6 +449,8 @@ export function sessionItems(
       ...(kind === "other" && { color: kolory.get(s.title.toLowerCase()) ?? ACTIVITY_COLORS[0] }),
       runKind: bieg ? (bieg.kind as RunKind) : null,
       note: s.note,
+      startedAt: s.started_at,
+      skippedAt: s.skipped_at,
     };
   });
 }
