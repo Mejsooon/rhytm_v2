@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, PanelLeft, Plus, Search } from "lucide-react";
 
 import { Button, Segment } from "@/components/controls";
+import { ModuleHeader } from "@/components/shell/module-header";
 import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
 import { CategorySheet } from "./category-filters";
 import type { CategoryRow, RenewalSource } from "./load-calendar";
@@ -120,40 +121,55 @@ export function CalendarHeader({
 
   return (
     <>
-      <header className="flex flex-none flex-wrap items-center gap-x-3.5 gap-y-2.5 border-b border-border px-4 py-2.5 max-[799px]:hidden">
-        <div className="flex items-center gap-1.5">
+      {/* Pasek górny web (.nw-top z NWCalendar): okruszki, „Ustawienia kalendarza” i „Dodaj blok” */}
+      <ModuleHeader
+        title="Kalendarz"
+        webOnly
+        webAction={
+          <>
+            <Button asChild variant="secondary" size="md">
+              <Link href="/ustawienia/kalendarz">Ustawienia kalendarza</Link>
+            </Button>
+            <Button variant="primary" size="md" onClick={onNewBlock}>
+              <Plus size={16} aria-hidden="true" />
+              Dodaj blok
+            </Button>
+          </>
+        }
+      />
+      {/* Pasek narzędzi: panel, Dziś, strzałki, tytuł z podtytułem i segment widoków */}
+      <header className="flex flex-none flex-wrap items-center justify-between gap-x-3.5 gap-y-2.5 border-b border-border px-6 py-3.5 max-[799px]:hidden">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button
             variant="ghost"
+            size="sm"
             icon
-            aria-label="Panel kalendarza"
+            aria-label={panelOpen ? "Schowaj panel kalendarza" : "Pokaż panel kalendarza"}
             aria-pressed={panelOpen}
             onClick={onTogglePanel}
+            className="text-muted-foreground"
           >
             <PanelLeft size={16} aria-hidden="true" />
           </Button>
-          <Button asChild size="sm">
+          <Button asChild variant="secondary" size="sm">
             <Link href={adres(view, today)}>Dziś</Link>
           </Button>
-          <Button asChild variant="ghost" size="sm" icon>
-            <Link href={adres(view, shiftDate(view, date, -1))} aria-label={`Poprzedni ${OKRES[view]}`}>
-              <ChevronLeft size={16} aria-hidden="true" />
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm" icon>
-            <Link href={adres(view, shiftDate(view, date, 1))} aria-label={`Następny ${OKRES[view]}`}>
-              <ChevronRight size={16} aria-hidden="true" />
-            </Link>
-          </Button>
-          <h1 className="ml-2 text-lg font-semibold">{tytul}</h1>
-          {podtytul && <span className="text-xs text-muted-foreground tabular-nums">{podtytul}</span>}
+          <span className="inline-flex">
+            <Button asChild variant="ghost" size="sm" icon>
+              <Link href={adres(view, shiftDate(view, date, -1))} aria-label={`Poprzedni ${OKRES[view]}`}>
+                <ChevronLeft size={16} aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm" icon>
+              <Link href={adres(view, shiftDate(view, date, 1))} aria-label={`Następny ${OKRES[view]}`}>
+                <ChevronRight size={16} aria-hidden="true" />
+              </Link>
+            </Button>
+          </span>
+          <h2 className="m-0 ml-1 text-xl leading-7 font-semibold tracking-[-0.015em] whitespace-nowrap">{tytul}</h2>
+          {podtytul && <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{podtytul}</span>}
         </div>
-        <div className="ml-auto flex items-center gap-2">
-          {segment(view)}
-          <Button variant="primary" onClick={onNewBlock}>
-            <Plus size={16} aria-hidden="true" />
-            Nowy blok
-          </Button>
-        </div>
+        {segment(view)}
       </header>
 
       <div className="flex-none min-[800px]:hidden">

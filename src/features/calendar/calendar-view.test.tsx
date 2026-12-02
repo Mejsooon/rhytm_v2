@@ -237,7 +237,7 @@ describe("CalendarView", () => {
   it("„Nowy blok” z nagłówka bierze dziś i najbliższą pełną godzinę na 60 min", async () => {
     wyrenderuj();
     await userEvent.click(
-      screen.getAllByRole("button", { name: "Nowy blok" })[0],
+      screen.getAllByRole("button", { name: "Dodaj blok" })[0],
     );
     const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
     // today = 2026-11-17, nowMinutes = 600 (10:00) -> 11:00–12:00
@@ -255,14 +255,14 @@ describe("CalendarView", () => {
   it("Anuluj i ✕ zamykają okno bloku bez zmiany adresu", async () => {
     wyrenderuj();
     await userEvent.click(
-      screen.getAllByRole("button", { name: "Nowy blok" })[0],
+      screen.getAllByRole("button", { name: "Dodaj blok" })[0],
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "Anuluj" }),
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await userEvent.click(
-      screen.getAllByRole("button", { name: "Nowy blok" })[0],
+      screen.getAllByRole("button", { name: "Dodaj blok" })[0],
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "Zamknij" }),

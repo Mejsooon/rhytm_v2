@@ -383,8 +383,8 @@ describe("CalendarView na telefonie", () => {
         data={dane()}
       />,
     );
-    // Jedyny przycisk nowego bloku to „Nowy blok” na webie; telefon ma pływający „Dodaj blok”
-    expect(screen.getAllByRole("button", { name: "Nowy blok" })).toHaveLength(
+    // Jedyny przycisk „Dodaj blok” to ten w pasku górnym webu; telefon ma pływający „Nowy wpis”
+    expect(screen.getAllByRole("button", { name: "Dodaj blok" })).toHaveLength(
       1,
     );
     expect(

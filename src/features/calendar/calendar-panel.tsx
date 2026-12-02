@@ -94,12 +94,12 @@ export function CalendarPanel({
   const naglowki = weekStart === "mon" ? DNI_PN : [DNI_PN[6], ...DNI_PN.slice(0, 6)];
   const tydzien = view === "tydzien" ? viewRange("tydzien", date, weekStart) : null;
   const tytul = `${MIESIACE[m0].charAt(0).toUpperCase()}${MIESIACE[m0].slice(1)} ${pokazany.getUTCFullYear()}`;
-  const kolumny = { gridTemplateColumns: `${weekNumbers ? "20px " : ""}repeat(7, minmax(0, 1fr))` };
+  const kolumny = { gridTemplateColumns: `${weekNumbers ? "22px " : ""}repeat(7, minmax(0, 1fr))` };
 
   return (
     <aside
       aria-label="Panel kalendarza"
-      className="flex w-[232px] flex-none flex-col gap-5 overflow-y-auto border-r border-border px-3 py-4 max-[799px]:hidden"
+      className="flex w-[232px] flex-none flex-col gap-5 overflow-y-auto border-r border-border bg-[#fcfcfc] px-3 py-4 max-[799px]:hidden"
     >
       <section aria-label={tytul}>
         <div className="flex items-center justify-between px-1 pb-2">
@@ -137,6 +137,9 @@ export function CalendarPanel({
             const dzis = k.date === today;
             const wybrany = view === "dzien" && k.date === date;
             const wTygodniu = tydzien !== null && k.date >= tydzien.from && k.date <= tydzien.to;
+            // Pasek zaznaczonego tygodnia: zaokrąglone końce (pierwszy i ostatni dzień zakresu)
+            const poczatek = wTygodniu && k.date === tydzien!.from;
+            const koniec = wTygodniu && k.date === tydzien!.to;
             return [
               weekNumbers && i % 7 === 0 && (
                 <span key={`t-${k.date}`} className="text-[11px] text-faint-foreground">
@@ -150,11 +153,14 @@ export function CalendarPanel({
                 aria-current={dzis ? "date" : undefined}
                 onClick={() => onPick(k.date)}
                 className={cn(
-                  "h-7 cursor-pointer rounded-[8px] border-0 bg-transparent p-0 outline-none hover:bg-muted focus-visible:shadow-focus",
+                  "h-[26px] cursor-pointer rounded-md border-0 bg-transparent p-0 outline-none hover:bg-black/5 focus-visible:shadow-focus",
                   k.inMonth ? "text-foreground" : "text-faint-foreground",
-                  wTygodniu && "bg-black/5",
-                  wybrany && "bg-black/5 font-semibold",
-                  dzis && "bg-primary font-semibold text-primary-foreground hover:bg-primary",
+                  wTygodniu && "rounded-none bg-subtle font-medium text-foreground hover:bg-[#e4e4e7]",
+                  poczatek && "rounded-l-[7px]",
+                  koniec && "rounded-r-[7px]",
+                  wybrany && "bg-subtle font-semibold",
+                  dzis && "rounded-[7px] bg-foreground font-semibold text-[#fde68a] hover:bg-foreground",
+                  dzis && wTygodniu && "shadow-[inset_0_0_0_2px_#f4f4f5]",
                 )}
               >
                 {d}

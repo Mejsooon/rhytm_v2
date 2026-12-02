@@ -54,4 +54,23 @@ describe("CalendarPanel", () => {
     wyrenderuj();
     expect(screen.getByText("24,5 h")).toBeInTheDocument();
   });
+
+  it("mini kalendarz: tydzień jako pasek z zaokrąglonymi końcami, dziś w ciemnym kwadracie z żółtym numerem", () => {
+    wyrenderuj();
+    const mini = screen.getByRole("region", { name: "Listopad 2026" });
+    const dzien = (n: string) => within(mini).getByRole("button", { name: n });
+    expect(dzien("16 listopada")).toHaveClass("bg-subtle", "rounded-l-[7px]");
+    expect(dzien("18 listopada")).toHaveClass("bg-subtle");
+    expect(dzien("18 listopada")).not.toHaveClass("rounded-l-[7px]", "rounded-r-[7px]");
+    expect(dzien("22 listopada")).toHaveClass("rounded-r-[7px]");
+    expect(dzien("17 listopada")).toHaveClass("bg-foreground", "text-[#fde68a]");
+    expect(dzien("10 listopada")).not.toHaveClass("bg-subtle");
+  });
+
+  it("panel ma tło #fcfcfc i podpisane sekcje Kategorie i Warstwy", () => {
+    wyrenderuj();
+    expect(screen.getByRole("complementary", { name: "Panel kalendarza" })).toHaveClass("bg-[#fcfcfc]");
+    expect(screen.getByRole("region", { name: "Kategorie" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Warstwy" })).toBeInTheDocument();
+  });
 });
