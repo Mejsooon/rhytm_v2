@@ -359,8 +359,10 @@ export function SportView({
           selectedKey={selectedKey}
           onAdd={(dzien) => setDodawanie(dzien ?? today)}
           onOpen={otworzZPrzegladu}
+          onStart={(i) => void rozpocznij(i)}
+          onSkip={(i) => void pomin(i)}
           onDelete={setDoUsuniecia}
-          onReschedule={(i) => planuj(i.date, i.templateId, i)}
+          onReschedule={zmienTermin}
           onSelected={otworzWybranyNaTelefonie}
           onStartEmpty={() => void rozpocznijSilownie({ date: today, start: godzinaTeraz() })}
           onNewRun={() => otworzBieg({ date: today, start: godzinaTeraz() })}
@@ -487,9 +489,15 @@ export function SportView({
             setDodawanie(null);
             otworzBieg({ date: dodawanie, start: godzinaTeraz() });
           }}
+          // Dziś trening startuje od razu (MNSportAdd → MNGym); inny dzień z kalendarza idzie do planu
           onGym={(templateId) => {
             setDodawanie(null);
-            planuj(dodawanie, templateId);
+            if (dodawanie === today) void rozpocznijSilownie({ date: today, start: godzinaTeraz(), templateId: templateId ?? undefined });
+            else planuj(dodawanie, templateId);
+          }}
+          onPlan={() => {
+            setDodawanie(null);
+            planuj(dodawanie);
           }}
           onActivity={() => {
             setDodawanie(null);
