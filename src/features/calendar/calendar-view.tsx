@@ -644,6 +644,26 @@ export function CalendarView({
     />
   );
 
+  // Dziś (w widoku dnia: wybrany dzień) i najbliższa pełna godzina, 60 min; po 23:00 zostaje 23:00
+  function nowyBlokDzis() {
+    setWybrany(null);
+    const start = Math.min((Math.floor(nowMinutes / 60) + 1) * 60, 23 * 60);
+    setOkno({
+      typ: "blok",
+      mode: "create",
+      initial: {
+        title: "",
+        categoryId: null,
+        date: view === "dzien" ? date : today,
+        startMin: start,
+        durationMin: Math.min(warstwy.blockMin, 1440 - start),
+        recurrence: null,
+        note: "",
+        remind: true,
+      },
+    });
+  }
+
   return (
     <>
       <div
@@ -681,27 +701,7 @@ export function CalendarView({
               Math.min((Math.floor(nowMinutes / 60) + 1) * 60, 23 * 60),
             )
           }
-          // Dziś (w widoku dnia: wybrany dzień) i najbliższa pełna godzina, 60 min; po 23:00 zostaje 23:00
-          onNewBlock={() => {
-            setWybrany(null);
-            setOkno({
-              typ: "blok",
-              mode: "create",
-              initial: {
-                title: "",
-                categoryId: null,
-                date: view === "dzien" ? date : today,
-                startMin: Math.min(
-                  (Math.floor(nowMinutes / 60) + 1) * 60,
-                  23 * 60,
-                ),
-                durationMin: Math.min(warstwy.blockMin, 1440 - Math.min((Math.floor(nowMinutes / 60) + 1) * 60, 23 * 60)),
-                recurrence: null,
-                note: "",
-                remind: true,
-              },
-            });
-          }}
+          onNewBlock={nowyBlokDzis}
         />
         <div className="flex min-h-0 flex-1 max-[799px]:hidden">
         {panel && (
@@ -738,6 +738,7 @@ export function CalendarView({
               tasks={data.tasks}
               categories={data.categories}
               clock={data.profile.clock}
+              onAddBlock={nowyBlokDzis}
               onBlockClick={(key) => {
                 setOdnowienie(null);
                 setWybrany((w) => (w === key ? null : key));

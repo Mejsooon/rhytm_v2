@@ -78,12 +78,12 @@ describe("MonthGrid", () => {
     expect(screen.getAllByTestId(/^komorka-/)).toHaveLength(42);
   });
 
-  it("numer dzisiaj to czerwone kółko size-6, komórka ma min. 124 px", () => {
+  it("numer dzisiaj to ciemny kwadrat size-6 z żółtym numerem, komórka ma min. 124 px", () => {
     wyrenderuj([]);
     const dzis = screen.getByTestId("numer-2026-11-17");
-    expect(dzis).toHaveClass("bg-destructive-strong", "size-6", "text-white");
+    expect(dzis).toHaveClass("bg-foreground", "size-6", "text-[#fde68a]");
     expect(screen.getByTestId("numer-2026-11-18")).not.toHaveClass(
-      "bg-destructive-strong",
+      "bg-foreground",
     );
     expect(screen.getByTestId("komorka-2026-11-17")).toHaveClass(
       "min-h-[124px]",
@@ -215,7 +215,7 @@ describe("MonthGrid", () => {
   it("wyróżnia dziś i szarzy dni spoza miesiąca", () => {
     wyrenderuj([]);
     expect(screen.getByTestId("numer-2026-11-17").className).toContain(
-      "bg-destructive-strong",
+      "bg-foreground",
     );
     expect(screen.getByTestId("numer-2026-10-26").className).toContain(
       "text-faint-foreground",

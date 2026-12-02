@@ -2,7 +2,9 @@
 
 // Prawa kolumna widoku dnia (S2Calendar, „Plan dnia”): trzy liczby i lista bloków dnia.
 // Klik w pozycję otwiera ten sam dymek co blok w siatce.
-import { Card } from "@/components/controls";
+import { Plus } from "lucide-react";
+
+import { Button, Card } from "@/components/controls";
 import { formatClockTime } from "@/lib/time/timezones";
 import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
 import type { CategoryRow } from "./load-calendar";
@@ -14,6 +16,7 @@ export function DaySide({
   categories,
   clock,
   onBlockClick,
+  onAddBlock,
 }: {
   // Widoczne wystąpienia pokazanego dnia
   occurrences: Occurrence[];
@@ -21,6 +24,8 @@ export function DaySide({
   categories: CategoryRow[];
   clock: "24" | "12";
   onBlockClick: (key: string, anchor: HTMLElement) => void;
+  // „Dodaj blok” w pustym dniu (bez niego sama podpowiedź)
+  onAddBlock?: () => void;
 }) {
   const pozycje = [...occurrences]
     .sort((a, b) => a.startMin - b.startMin)
@@ -32,7 +37,7 @@ export function DaySide({
   const liczby = [
     ["Bloki", String(pozycje.length)],
     ["Godziny", (minuty / 60).toLocaleString("pl-PL", { maximumFractionDigits: 1 })],
-    ["Zadania", `${zrobione}/${wszystkie}`],
+    ["Zadania", wszystkie > 0 ? `${zrobione}/${wszystkie}` : "—"],
   ];
 
   return (
@@ -72,7 +77,17 @@ export function DaySide({
           </button>
         ))}
         {pozycje.length === 0 && (
-          <p className="m-0 px-2.5 py-2 text-xs text-muted-foreground">Brak bloków. Kliknij w siatkę, żeby dodać pierwszy.</p>
+          <div className="flex flex-col items-start gap-2.5 px-2.5 py-2">
+            <p className="m-0 text-[13px] text-muted-foreground">
+              Brak bloków na ten dzień. Dodaj pierwszy albo kliknij w wolne miejsce siatki.
+            </p>
+            {onAddBlock && (
+              <Button size="sm" onClick={onAddBlock}>
+                <Plus size={14} aria-hidden="true" />
+                Dodaj blok
+              </Button>
+            )}
+          </div>
         )}
       </div>
     </aside>
