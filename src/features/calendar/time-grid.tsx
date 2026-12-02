@@ -2,10 +2,9 @@
 
 // Siatka godzin dla widoku tygodnia i dnia (web) wg CCalendar.dc.html i CCalendarDay.dc.html.
 // Siatka sama jest przewijanym elementem i wypełnia wysokość rodzica; nagłówek dni i „cały dzień”
-// są przyklejone u góry. Cała doba 00–24, przewinięta przy montażu do 06:00 albo do trwającego bloku.
-// Z `fromHour`/`toHour` (ustawienia kalendarza) widać tylko ten zakres, rozciągnięty na wysokość ekranu;
-// blok spoza zakresu go rozszerza. Kolumny zostają pełne (24 h) i są przycięte, więc matematyka kliknięć
-// i przeciągania liczy minuty od północy.
+// są przyklejone u góry. Cała doba 00–24 o stałej wysokości godziny (tydzień 48 px, dzień 52 px),
+// przewinięta przy montażu do 07:00 albo do trwającego bloku. Matematyka kliknięć i przeciągania liczy
+// minuty od północy.
 // Pozycje bloków to czas ścienny (startMin), więc nie zależą od stref.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -32,8 +31,8 @@ import { weekdayOf } from "./view-range";
 const GODZINA = { week: 48, day: 52 };
 // Blok bez kategorii
 const KOLOR_BRAK = "#a3a3a3";
-// Niżej niż tyle px na godzinę siatka się przewija zamiast ściskać
-const MIN_GODZINA = 28;
+// Przy montażu siatka przewija się do tej godziny (gdy nie trwa żaden blok)
+const GODZINA_STARTOWA = 7;
 
 // „GMT+1” dla strefy w pokazanym dniu
 function przesuniecie(strefa: string, dzien: IsoDate): string {
@@ -67,8 +66,6 @@ export function TimeGrid({
   renewals = [],
   openRenewalKey = null,
   onRenewalClick,
-  fromHour = 0,
-  toHour = 24,
   timeZone,
   blockMin = 60,
 }: {
@@ -101,34 +98,14 @@ export function TimeGrid({
   renewals?: RenewalItem[];
   openRenewalKey?: string | null;
   onRenewalClick?: (item: RenewalItem, anchorEl: HTMLElement) => void;
-  fromHour?: number;
-  toHour?: number;
   // Strefa profilu do etykiety „GMT+1” w rogu siatki
   timeZone?: string;
   // Domyślna długość nowego bloku (duch pod kursorem)
   blockMin?: number;
 }) {
-  const wpisy = [...occurrences, ...sport].filter((w) => days.includes(w.date));
-  const od = Math.min(fromHour, ...wpisy.map((w) => Math.floor(w.startMin / 60)));
-  const doGodziny = Math.max(toHour, ...wpisy.map((w) => Math.ceil(Math.min(w.startMin + w.durationMin, 1440) / 60)));
   const przewijanie = useRef<HTMLDivElement>(null);
-  const naglowek = useRef<HTMLDivElement>(null);
-  // Zmierzona wysokość godziny; 0 = brak pomiaru (serwer, testy) albo cała doba bez rozciągania
-  const [zmierzona, setZmierzona] = useState(0);
-  const rozciagaj = od > 0 || doGodziny < 24;
-  useEffect(() => {
-    const kontener = przewijanie.current;
-    if (!rozciagaj || !kontener || typeof ResizeObserver === "undefined") return;
-    const mierz = () => {
-      const wolne = kontener.clientHeight - (naglowek.current?.offsetHeight ?? 0);
-      setZmierzona(wolne > 0 ? Math.max(wolne / (doGodziny - od), MIN_GODZINA) : 0);
-    };
-    mierz();
-    const obserwator = new ResizeObserver(mierz);
-    obserwator.observe(kontener);
-    return () => obserwator.disconnect();
-  }, [rozciagaj, od, doGodziny]);
-  const wysokoscGodziny = (rozciagaj && zmierzona) || GODZINA[variant];
+  // Cała doba 00–24 o stałej wysokości godziny; siatka się przewija
+  const wysokoscGodziny = GODZINA[variant];
   const wysokoscSiatki = 24 * wysokoscGodziny;
   const szerokoscEtykiet = variant === "week" ? 56 : 64;
   const kolumny = `${szerokoscEtykiet}px repeat(${days.length}, minmax(0, 1fr))`;
@@ -145,7 +122,7 @@ export function TimeGrid({
     onBlock: onBlockDrag,
   });
 
-  // Przy montażu: do trwającego bloku z dzisiejszej kolumny, a gdy go nie ma — do 06:00
+  // Przy montażu: do trwającego bloku z dzisiejszej kolumny, a gdy go nie ma — do 07:00
   useEffect(() => {
     const trwajacy = occurrences.find(
       (o) =>
@@ -154,9 +131,9 @@ export function TimeGrid({
         nowMinutes < o.startMin + o.durationMin,
     );
     const odMinuty =
-      trwajacy && days.includes(today) ? trwajacy.startMin : 6 * 60;
+      trwajacy && days.includes(today) ? trwajacy.startMin : GODZINA_STARTOWA * 60;
     if (przewijanie.current) {
-      przewijanie.current.scrollTop = Math.max(0, (odMinuty / 60 - od) * wysokoscGodziny);
+      przewijanie.current.scrollTop = Math.max(0, (odMinuty / 60) * wysokoscGodziny);
     }
     // Tylko przy montażu i zmianie dni/wariantu — nie przewijamy na każdy upływ minuty
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -210,8 +187,6 @@ export function TimeGrid({
     <div
       ref={przewijanie}
       data-testid="przewijanie"
-      // Testy e2e czekają, aż wysokość godziny będzie zmierzona
-      data-gotowa={!rozciagaj || zmierzona > 0}
       className={`min-h-0 min-w-0 flex-1 overflow-auto${podglad ? " select-none" : ""}`}
       // Kursor całej siatki podczas gestu
       style={
@@ -228,7 +203,7 @@ export function TimeGrid({
       }
     >
       <div className={variant === "week" ? "min-w-[760px]" : ""}>
-        <div ref={naglowek} className="sticky top-0 z-20 border-b border-border bg-background">
+        <div className="sticky top-0 z-20 border-b border-border bg-background">
           {variant === "week" ? (
             <>
               {/* Nagłówki dni; dziś: numer w ciemnym kółku */}
@@ -320,8 +295,7 @@ export function TimeGrid({
           )}
         </div>
 
-        <div className="flow-root overflow-clip" style={{ height: (doGodziny - od) * wysokoscGodziny }}>
-        <div className="grid" style={{ gridTemplateColumns: kolumny, marginTop: -od * wysokoscGodziny }}>
+        <div className="grid" style={{ gridTemplateColumns: kolumny }}>
           <div>
             {godziny.map((h) => (
               <div
@@ -702,7 +676,6 @@ export function TimeGrid({
               </div>
             );
           })}
-        </div>
         </div>
       </div>
     </div>

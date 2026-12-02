@@ -331,12 +331,26 @@ describe("TimeGrid", () => {
     expect(screen.getByText("+ 10:00–11:00")).toBeInTheDocument();
   });
 
-  it("przewija siatkę na montażu do 06:00", () => {
+  it("przewija siatkę na montażu do 07:00", () => {
     wyrenderuj();
-    expect(screen.getByTestId("przewijanie").scrollTop).toBe(6 * 48);
+    expect(screen.getByTestId("przewijanie").scrollTop).toBe(7 * 48);
   });
 
-  it("przewija do trwającego bloku zamiast do 06:00", () => {
+  it("cała doba ma stałą wysokość godziny (tydzień 48 px, dzień 52 px) i przewija się, zamiast rozciągać się na ekran", () => {
+    wyrenderuj();
+    expect(screen.getByTestId("kolumna-2026-11-17").style.height).toBe(`${24 * 48}px`);
+    expect(screen.getByText("07:00")).toBeInTheDocument();
+    expect(screen.getByText("23:00")).toBeInTheDocument();
+    expect(screen.getByTestId("przewijanie")).not.toHaveAttribute("data-gotowa");
+  });
+
+  it("widok dnia: godzina ma 52 px, a start przewinięcia to 07:00", () => {
+    wyrenderuj({ days: ["2026-11-17"], variant: "day" });
+    expect(screen.getByTestId("kolumna-2026-11-17").style.height).toBe(`${24 * 52}px`);
+    expect(screen.getByTestId("przewijanie").scrollTop).toBe(7 * 52);
+  });
+
+  it("przewija do trwającego bloku zamiast do 07:00", () => {
     wyrenderuj({
       nowMinutes: 14 * 60 + 30,
       occurrences: [wystapienie({ startMin: 14 * 60, durationMin: 120 })],

@@ -45,8 +45,6 @@ export function MCalendarDay({
   onAdd,
   onBlockClick,
   onRenewalClick,
-  fromHour = 0,
-  toHour = 24,
 }: {
   date: IsoDate;
   today: IsoDate;
@@ -67,9 +65,6 @@ export function MCalendarDay({
   onBlockClick: (key: string) => void;
   // Stuknięcie plakietki odnowienia (klucz); arkusz podglądu otwiera rodzic
   onRenewalClick?: (key: string) => void;
-  // Zakres osi z Ustawień kalendarza; wpisy poza nim go rozszerzają (jak siatka webu)
-  fromHour?: number;
-  toHour?: number;
 }) {
   const osRef = useRef<HTMLDivElement>(null);
   const dniTygodnia = viewRange("tydzien", date, weekStart).days;
@@ -78,9 +73,9 @@ export function MCalendarDay({
   const odnowieniaDnia = renewals.filter((r) => r.date === date);
   // Bloki i treningi dzielą szerokość przy nakładaniu
   const uklad = layoutDay([...dnia, ...treningi]);
-  const wpisy = [...dnia, ...treningi];
-  const od = Math.min(fromHour, ...wpisy.map((w) => Math.floor(w.startMin / 60)));
-  const doGodziny = Math.max(toHour, ...wpisy.map((w) => Math.ceil(Math.min(w.startMin + w.durationMin, 1440) / 60)));
+  // Oś obejmuje całą dobę i przewija się do 07:00 (jak siatka webu)
+  const od = 0;
+  const doGodziny = 24;
   const teraz = nowLine({ date: today, minutes: nowMinutes }, date);
   const linia = teraz !== null && teraz >= od * 60 && teraz <= doGodziny * 60 ? teraz : null;
 

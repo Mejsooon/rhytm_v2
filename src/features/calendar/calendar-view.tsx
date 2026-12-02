@@ -613,8 +613,6 @@ export function CalendarView({
       today={today}
       nowMinutes={nowMinutes}
       variant={view === "dzien" ? "day" : "week"}
-      fromHour={warstwy.fromHour}
-      toHour={warstwy.toHour}
       blockMin={warstwy.blockMin}
       timeZone={data.profile.timezone}
       totalCount={view === "dzien" ? wystapienia.length : undefined}
@@ -822,8 +820,6 @@ export function CalendarView({
               clock={data.profile.clock}
               tasks={data.tasks}
               renewals={odnowienia}
-              fromHour={warstwy.fromHour}
-              toHour={warstwy.toHour}
               onAdd={dodajNaTelefonie}
               onBlockClick={setWybranyTel}
               onRenewalClick={setOdnowienieTel}

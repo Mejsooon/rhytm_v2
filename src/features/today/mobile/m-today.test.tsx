@@ -97,8 +97,6 @@ function dane(): TodayData {
       weeklyKmGoal: 25,
       workoutsGoalOn: false,
       weeklyWorkoutsGoal: 3,
-      fromHour: 7,
-      toHour: 23,
       weightKg: null,
     },
     today: "2026-11-17",

@@ -53,9 +53,6 @@ export type TodayData = {
     weeklyKmGoal: number;
     workoutsGoalOn: boolean;
     weeklyWorkoutsGoal: number;
-    // Godziny aktywne planu dnia (Ustawienia → Kalendarz)
-    fromHour: number;
-    toHour: number;
     // Waga do liczenia kcal w oknach biegu i aktywności
     weightKg: number | null;
   };
@@ -97,7 +94,7 @@ export async function loadToday(
   const { data: p, error: blad } = await supabase
     .from("profiles")
     .select(
-      "timezone, week_start, clock, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, calendar_from_hour, calendar_to_hour, weight_kg, height_cm, first_steps, first_steps_hidden, tracked_sports",
+      "timezone, week_start, clock, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, height_cm, first_steps, first_steps_hidden, tracked_sports",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -116,8 +113,6 @@ export async function loadToday(
     weeklyKmGoal: p?.weekly_km_goal ?? DOMYSLNY_CEL_KM,
     workoutsGoalOn: p?.workouts_goal_on ?? false,
     weeklyWorkoutsGoal: p?.weekly_workouts_goal ?? DOMYSLNY_CEL_TRENINGOW,
-    fromHour: p?.calendar_from_hour ?? 7,
-    toHour: p?.calendar_to_hour ?? 23,
     weightKg: p?.weight_kg ?? null,
   };
 
