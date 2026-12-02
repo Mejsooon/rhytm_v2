@@ -129,7 +129,7 @@ describe("BlockPopover", () => {
     expect(screen.getByRole("button", { name: "Edytuj" })).toHaveClass("h-7", "border-input", "bg-white");
     expect(screen.getByRole("button", { name: "Usuń" })).toHaveClass("h-7", "text-destructive-foreground");
     // Stopka na szarym tle (web)
-    expect(screen.getByRole("button", { name: "Edytuj" }).parentElement).toHaveClass("min-[800px]:bg-black/[.025]");
+    expect(screen.getByRole("button", { name: "Edytuj" }).parentElement).toHaveClass("min-[800px]:bg-[#fafafa]");
     expect(screen.getByLabelText("Nowe zadanie").closest("label")).toHaveClass("h-[30px]", "border-field-border", "focus-within:border-ring");
     // Pasek postępu .prog (6 px, wypełnienie primary)
     expect(screen.getByRole("progressbar")).toHaveClass("h-1.5", "rounded-full", "bg-muted");
