@@ -70,6 +70,17 @@ describe("dziennik przed startem i w trakcie", () => {
     expect(screen.queryByRole("button", { name: "Pomiń" })).not.toBeInTheDocument();
   });
 
+  it("karta liczb ma cztery pola, a panel boczny plan treningu i objętość", () => {
+    render(<GymView data={daneTreningu()} />);
+    expect(screen.getByTestId("czas")).toBeInTheDocument();
+    expect(screen.getByTestId("rekordy")).toBeInTheDocument();
+    expect(screen.getByText("nie rozpoczęto")).toBeInTheDocument();
+    const panel = screen.getByRole("complementary", { name: "Panel treningu" });
+    expect(within(panel).getByRole("heading", { name: "Plan treningu" })).toBeInTheDocument();
+    expect(within(panel).getByText(WYC)).toBeInTheDocument();
+    expect(within(panel).getByRole("heading", { name: /^Objętość · / })).toBeInTheDocument();
+  });
+
   it("klik w numer serii zmienia typ; rozgrzewka wypada z objętości", async () => {
     render(<GymView data={daneTreningu()} />);
     await userEvent.click(within(wiersz(1)).getByRole("button", { name: /typ: robocza/ }));
