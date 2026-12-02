@@ -94,17 +94,14 @@ describe("HabitsView", () => {
       screen.getByRole("button", { name: "+ Wpis snu" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Nowy nawyk" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "+ Nowy nawyk" }),
+      screen.getByRole("button", { name: "Dodaj nawyk" }),
     ).toBeInTheDocument();
   });
 
-  it("przyciski z ikonami: księżyc przy „Wpis snu”, plus przy „Nowy nawyk” (bez widocznego „+”)", () => {
+  it("przyciski z ikonami: księżyc przy „Wpis snu”, plus przy „Dodaj nawyk” (bez widocznego „+”)", () => {
     render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
     const web = screen.getByTestId("web-nawyki");
-    for (const nazwa of ["+ Wpis snu", "Nowy nawyk", "+ Nowy nawyk"]) {
+    for (const nazwa of ["+ Wpis snu", "Dodaj nawyk"]) {
       const przycisk = within(web).getByRole("button", { name: nazwa });
       const ikona = przycisk.querySelector("svg");
       expect(ikona, nazwa).toHaveAttribute("aria-hidden", "true");
@@ -115,7 +112,7 @@ describe("HabitsView", () => {
       within(web).getByRole("button", { name: "+ Wpis snu" }).querySelector("svg"),
     ).toHaveClass("lucide-moon");
     expect(
-      within(web).getByRole("button", { name: "+ Nowy nawyk" }).querySelector("svg"),
+      within(web).getByRole("button", { name: "Dodaj nawyk" }).querySelector("svg"),
     ).toHaveClass("lucide-plus");
   });
 
@@ -123,15 +120,15 @@ describe("HabitsView", () => {
     let zakoncz!: (v: { ok: true }) => void;
     setHabitCheck.mockReturnValue(new Promise((r) => (zakoncz = r)));
     render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
-    expect(screen.getByText("1/2 dziś")).toBeInTheDocument();
+    expect(screen.getByText("Odhaczasz też na ekranie Dziś · 1 z 2 dziś")).toBeInTheDocument();
 
     await userEvent.click(
-      screen.getByRole("button", { name: /^Czytanie 20 min · 17\.11/ }),
+      screen.getByRole("button", { name: "Odhacz dziś: Czytanie 20 min" }),
     );
-    expect(screen.getByText("2/2 dziś")).toBeInTheDocument();
+    expect(screen.getByText("Odhaczasz też na ekranie Dziś · 2 z 2 dziś")).toBeInTheDocument();
     expect(setHabitCheck).toHaveBeenCalledWith("h2", "2026-11-17", true);
     await act(async () => zakoncz({ ok: true }));
-    expect(screen.getByText("2/2 dziś")).toBeInTheDocument();
+    expect(screen.getByText("Odhaczasz też na ekranie Dziś · 2 z 2 dziś")).toBeInTheDocument();
   });
 
   it("błąd akcji cofa odhaczenie i woła toast", async () => {
@@ -140,7 +137,7 @@ describe("HabitsView", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Odhacz dziś: Czytanie 20 min" }),
     );
-    expect(screen.getByText("1/2 dziś")).toBeInTheDocument();
+    expect(screen.getByText("Odhaczasz też na ekranie Dziś · 1 z 2 dziś")).toBeInTheDocument();
     expect(toastError).toHaveBeenCalledWith(
       "Nie udało się zapisać. Spróbuj ponownie.",
     );
@@ -148,7 +145,7 @@ describe("HabitsView", () => {
 
   it("Nowy nawyk otwiera okno nawyku, a Anuluj je zamyka", async () => {
     render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
-    await userEvent.click(screen.getByRole("button", { name: "Nowy nawyk" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
     expect(
       screen.getByRole("dialog", { name: "Nowy nawyk" }),
     ).toBeInTheDocument();
@@ -243,7 +240,7 @@ describe("usuwanie nawyku z listy", () => {
   it("okno ostrzega o historii i ma „Archiwizuj”", async () => {
     const user = userEvent.setup();
     render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
-    await user.click(screen.getByRole("button", { name: "Więcej: Woda 2 l" }));
+    await user.click(screen.getByRole("button", { name: "Akcje nawyku Woda 2 l" }));
     await user.click(screen.getByRole("button", { name: "Usuń nawyk" }));
     const okno = screen.getByRole("alertdialog", { name: /Usunąć nawyk/ });
     expect(okno).toHaveTextContent("Zniknie też historia: 1 odhaczeń i notatki.");
@@ -257,7 +254,7 @@ describe("przypinanie nawyku w pasku bocznym", () => {
     setHabitPinned.mockResolvedValue({ ok: true });
     const user = userEvent.setup();
     render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
-    await user.click(screen.getByRole("button", { name: "Więcej: Woda 2 l" }));
+    await user.click(screen.getByRole("button", { name: "Akcje nawyku Woda 2 l" }));
     const edytuj = screen.getByRole("button", { name: "Edytuj" });
     const przypnij = screen.getByRole("button", { name: "Przypnij w pasku bocznym" });
     expect(edytuj.compareDocumentPosition(przypnij) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -272,7 +269,7 @@ describe("przypinanie nawyku w pasku bocznym", () => {
     const d = dane();
     d.habits[0] = { ...d.habits[0], pinned: true };
     render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
-    await user.click(screen.getByRole("button", { name: "Więcej: Woda 2 l" }));
+    await user.click(screen.getByRole("button", { name: "Akcje nawyku Woda 2 l" }));
     await user.click(screen.getByRole("button", { name: "Odepnij z paska bocznego" }));
     expect(setHabitPinned).toHaveBeenCalledWith("h1", false);
     expect(toastSuccess).toHaveBeenCalledWith("Odpięto „Woda 2 l”");

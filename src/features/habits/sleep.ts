@@ -205,3 +205,13 @@ export function sleepSummary(
   const avgWokeAt = avgSleptAt === null || avg === null ? null : (avgSleptAt + avg) % 1440;
   return { avg, metGoal, nights: zasniecia.length, regularity, avgSleptAt, avgWokeAt };
 }
+
+// Średnia długość snu z wpisów w [od, do] (daty włącznie); null bez wpisów
+export function averageSleep(logs: SleepLog[], od: IsoDate, doo: IsoDate): number | null {
+  const minuty = logs.flatMap((l) => {
+    if (l.date < od || l.date > doo) return [];
+    const m = sleepMinutes(l.sleptAt, l.wokeAt);
+    return m === null ? [] : [m];
+  });
+  return minuty.length === 0 ? null : Math.round(minuty.reduce((a, b) => a + b, 0) / minuty.length);
+}

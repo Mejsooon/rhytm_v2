@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Moon, Plus } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/controls";
+import { Button, Segment } from "@/components/controls";
 import { ModuleHeader } from "@/components/shell/module-header";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { weekdayOf } from "@/features/calendar/view-range";
@@ -15,14 +15,16 @@ import { setHabitArchived, setHabitPinned } from "./actions";
 import { DeleteHabitDialog } from "./delete-habit-dialog";
 import { HabitDialog } from "./habit-dialog";
 import { HabitHeatmap } from "./habit-heatmap";
-import { HabitWeekGrid } from "./habit-week-grid";
+import { HabitsKpis } from "./habits-kpis";
+import { HabitsTable } from "./habits-table";
 import type { HabitsPageData } from "./load-habits";
 import { MHabitSheet } from "./mobile/m-habit-sheet";
 import { MHabits } from "./mobile/m-habits";
 import { MSleepSheet } from "./mobile/m-sleep-sheet";
 import { SleepCard } from "./sleep-card";
-import { archivedSince, dayStats, type Habit } from "./model";
-import { sleepMinutes } from "./sleep";
+import { archivedSince, dayStats, habitsKpis, type Habit } from "./model";
+import { addDays } from "@/features/calendar/view-range";
+import { averageSleep, sleepMinutes } from "./sleep";
 import { SleepDialog } from "./sleep-dialog";
 import { formatDuration } from "./text";
 import { useHabitsStore } from "./use-habits-store";
@@ -126,6 +128,18 @@ export function HabitsView({
     `${dzis.done} z ${dzis.planned} nawyków zrobione dziś`,
     ...(minutyNocy === null ? [] : [`ostatnia noc ${formatDuration(minutyNocy)} snu`]),
   ].join(" · ");
+  const [zakres, setZakres] = useState<"week" | "month">("week");
+  const dni = zakres === "week" ? 7 : 30;
+  const kpis = habitsKpis({
+    habits: aktywne,
+    checks,
+    today: data.today,
+    weekStart: data.weekStart,
+    range: zakres,
+    avgSleepMin: averageSleep(data.sleepLogs, addDays(data.today, -(dni - 1)), data.today),
+    prevAvgSleepMin: averageSleep(data.sleepLogs, addDays(data.today, -(2 * dni - 1)), addDays(data.today, -dni)),
+    goalMin: data.sleepGoalMin,
+  });
   const noweKonto = data.habits.length === 0 && data.sleepLogs.length === 0;
 
   // Oba układy są w DOM; przełącza je wyłącznie CSS (800 px)
@@ -167,7 +181,7 @@ export function HabitsView({
             <>
               {/* Zawsze widoczne (S2Habits); liczba tylko, gdy coś jest w archiwum */}
               <Button variant="ghost" asChild>
-                <Link href="/nawyki/archiwum">{wArchiwum > 0 ? `Archiwum (${wArchiwum})` : "Archiwum"}</Link>
+                <Link href="/nawyki/archiwum">Archiwum{wArchiwum > 0 && <span className="ml-1.5 inline-flex h-5 items-center rounded-md bg-subtle px-1.5 text-xs font-medium text-[#52525b] tabular-nums">{wArchiwum}</span>}</Link>
               </Button>
               {/* Ikona księżyca zamiast „+”; nazwa dostępna zostaje „+ Wpis snu” (e2e, testy) */}
               <Button aria-label="+ Wpis snu" onClick={() => onNewSleep()}>
@@ -176,7 +190,7 @@ export function HabitsView({
               </Button>
               <Button variant="primary" onClick={() => onNewHabit()}>
                 <Plus size={16} aria-hidden="true" />
-                Nowy nawyk
+                Dodaj nawyk
               </Button>
             </>
           }
@@ -187,22 +201,57 @@ export function HabitsView({
         ) : (
           <div className="box-border flex w-full flex-col gap-6 p-6">
             {/* Tytuł „Nawyki i sen” jest w nagłówku modułu */}
-            <p className="m-0 text-muted-foreground tabular-nums">{podtytul}</p>
-
-            <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-stretch gap-6">
-              <HabitWeekGrid
-                habits={aktywne}
-                checks={checks}
-                progress={data.progress ?? []}
-                today={data.today}
-                weekStart={data.weekStart}
-                onToggle={(habitId, date) => void toggle(habitId, date)}
-                onNewHabit={() => onNewHabit()}
-                onEdit={setEdytowany}
-                onArchive={(h) => void archiwizuj(h.id, h.name)}
-                onDelete={setUsuwany}
-                onPin={(h) => void przypnij(h)}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="m-0 text-muted-foreground tabular-nums">{podtytul}</p>
+              <Segment
+                ariaLabel="Zakres podsumowania"
+                value={zakres}
+                onChange={setZakres}
+                options={[
+                  { value: "week", label: "Tydzień" },
+                  { value: "month", label: "Miesiąc" },
+                ]}
               />
+            </div>
+
+            <HabitsKpis items={kpis} />
+
+            <section aria-labelledby="hab-t" className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="hab-t" className="m-0 flex items-center gap-2 text-[15px] font-semibold">
+                  Nawyki
+                  <span className="inline-flex h-5 items-center rounded-md bg-subtle px-1.5 text-xs font-medium text-[#52525b] tabular-nums">
+                    {aktywne.length}
+                  </span>
+                </h2>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {`Odhaczasz też na ekranie Dziś · ${dzis.done} z ${dzis.planned} dziś`}
+                </span>
+              </div>
+              {aktywne.length === 0 ? (
+                <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-white px-6 py-12 text-center">
+                  <p className="m-0 text-sm text-muted-foreground">Nie masz jeszcze nawyków.</p>
+                  <Button variant="primary" size="sm" onClick={() => onNewHabit()}>
+                    Dodaj pierwszy nawyk
+                  </Button>
+                </div>
+              ) : (
+                <HabitsTable
+                  habits={aktywne}
+                  checks={checks}
+                  progress={data.progress ?? []}
+                  today={data.today}
+                  weekStart={data.weekStart}
+                  onToggle={(habitId, date) => void toggle(habitId, date)}
+                  onEdit={setEdytowany}
+                  onArchive={(h) => void archiwizuj(h.id, h.name)}
+                  onDelete={setUsuwany}
+                  onPin={(h) => void przypnij(h)}
+                />
+              )}
+            </section>
+
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-4 max-[1100px]:grid-cols-1">
               <SleepCard
                 sleepLogs={data.sleepLogs}
                 today={data.today}
@@ -211,14 +260,13 @@ export function HabitsView({
                 clock={data.clock}
                 onOpenLast={(log) => onNewSleep(log.date)}
               />
+              <HabitHeatmap
+                habits={data.habits}
+                checks={checks}
+                today={data.today}
+                weekStart={data.weekStart}
+              />
             </div>
-
-            <HabitHeatmap
-              habits={data.habits}
-              checks={checks}
-              today={data.today}
-              weekStart={data.weekStart}
-            />
           </div>
         )}
       </div>
