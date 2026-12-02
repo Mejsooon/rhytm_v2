@@ -12,7 +12,6 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-  Dropdown,
   Segment,
   Switch,
 } from "@/components/controls";
@@ -24,12 +23,6 @@ const OPIS_WIDOKU = {
   tydzien: "Pn–Nd z godzinami",
   miesiac: "Cały miesiąc, bez godzin",
 } as const;
-
-const godziny = (od: number, doG: number) =>
-  Array.from({ length: doG - od + 1 }, (_, i) => ({
-    value: String(od + i),
-    label: `${String(od + i).padStart(2, "0")}:00`,
-  }));
 
 function Wiersz({ nazwa, opis, children }: { nazwa: string; opis: string; children: React.ReactNode }) {
   return (
@@ -86,27 +79,6 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
               { value: "miesiac", label: "Miesiąc" },
             ]}
           />
-        </Wiersz>
-        <Wiersz nazwa="Godziny siatki" opis="Siatka zawsze wypełnia całą wysokość ekranu">
-          <div className="flex items-center gap-2">
-            <Dropdown
-              variant="select"
-              ariaLabel="Siatka od"
-              width={120}
-              value={String(stan.fromHour)}
-              onChange={(v) => void zapisz({ fromHour: Number(v), toHour: stan.toHour })}
-              options={godziny(0, stan.toHour - 4)}
-            />
-            <span aria-hidden="true">–</span>
-            <Dropdown
-              variant="select"
-              ariaLabel="Siatka do"
-              width={120}
-              value={String(stan.toHour)}
-              onChange={(v) => void zapisz({ fromHour: stan.fromHour, toHour: Number(v) })}
-              options={godziny(stan.fromHour + 4, 24)}
-            />
-          </div>
         </Wiersz>
         <Wiersz nazwa="Domyślna długość bloku" opis="Po kliknięciu w pustą godzinę">
           <Segment

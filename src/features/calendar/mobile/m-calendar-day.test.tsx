@@ -352,33 +352,30 @@ describe("MCalendarDay — podgląd treningów", () => {
   });
 });
 
-describe("MCalendarDay — godziny z Ustawień", () => {
+describe("MCalendarDay — cała doba", () => {
   const os = () => within(screen.getByTestId("m-os-dnia"));
 
-  it("pokazuje tylko ustawiony zakres", () => {
-    wyrenderuj({ fromHour: 7, toHour: 23 });
-    expect(os().getByText("07:00")).toBeInTheDocument();
-    expect(os().getByText("22:00")).toBeInTheDocument();
-    expect(os().queryByText("06:00")).not.toBeInTheDocument();
-    expect(os().queryByText("23:00")).not.toBeInTheDocument();
+  it("oś ma całą dobę 00–23 i przewija się do 07:00", () => {
+    wyrenderuj();
+    expect(os().getByText("00:00")).toBeInTheDocument();
+    expect(os().getByText("23:00")).toBeInTheDocument();
+    expect(screen.getByTestId("m-os-dnia").scrollTop).toBe(7 * 56);
   });
 
-  it("blok przed zakresem rozszerza oś i jest widoczny", () => {
-    wyrenderuj({ fromHour: 7, toHour: 23, occurrences: [wystapienie("w:2026-11-18", "2026-11-18", 5 * 60, 60, "Wcześnie", null)] });
-    expect(os().getByText("05:00")).toBeInTheDocument();
-    expect(os().getByRole("button", { name: /Wcześnie/ }).style.top).toBe("1px");
+  it("blok o 05:00 jest widoczny na osi bez rozszerzania zakresu", () => {
+    wyrenderuj({ occurrences: [wystapienie("w:2026-11-18", "2026-11-18", 5 * 60, 60, "Wcześnie", null)] });
+    expect(os().getByRole("button", { name: /Wcześnie/ }).style.top).toBe(`${5 * 56 + 1}px`);
   });
 
-  it("stuknięcie osi liczy godzinę od początku zakresu", () => {
+  it("stuknięcie osi liczy godzinę od północy", () => {
     const onAdd = vi.fn();
-    wyrenderuj({ fromHour: 7, toHour: 23, onAdd });
+    wyrenderuj({ onAdd });
     fireEvent.click(screen.getByRole("button", { name: "Dodaj wpis w wolnym miejscu" }), { clientY: 112 });
-    expect(onAdd).toHaveBeenCalledWith("2026-11-18", 9 * 60);
+    expect(onAdd).toHaveBeenCalledWith("2026-11-18", 2 * 60);
   });
 
-  it("linia „teraz” poza zakresem się nie rysuje", () => {
-    wyrenderuj({ today: "2026-11-18", nowMinutes: 5 * 60, fromHour: 7, toHour: 23, occurrences: [] });
-    expect(screen.queryByTestId("linia-teraz")).not.toBeInTheDocument();
+  it("linia „teraz” o 05:00 jest rysowana", () => {
+    wyrenderuj({ today: "2026-11-18", nowMinutes: 5 * 60, occurrences: [] });
+    expect(screen.getByTestId("linia-teraz")).toBeInTheDocument();
   });
 });
-

@@ -26,4 +26,10 @@ describe("CalendarSettingsCard", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Nie udało się."));
     expect(screen.getByRole("switch", { name: "Numery tygodni" })).toHaveAttribute("aria-checked", "true");
   });
+
+  it("nie ma ustawienia godzin siatki: kalendarz pokazuje całą dobę z przewijaniem", () => {
+    render(<CalendarSettingsCard settings={DOMYSLNE_USTAWIENIA} />);
+    expect(screen.queryByText("Godziny siatki")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Siatka od" })).not.toBeInTheDocument();
+  });
 });

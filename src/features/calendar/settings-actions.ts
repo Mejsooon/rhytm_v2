@@ -13,8 +13,6 @@ const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const schemat = z
   .object({
     view: z.enum(["dzien", "tydzien", "miesiac"]),
-    fromHour: z.number().int().min(0).max(20),
-    toHour: z.number().int().min(4).max(24),
     blockMin: z.union([z.literal(30), z.literal(60), z.literal(90)]),
     weekNumbers: z.boolean(),
     showSport: z.boolean(),
@@ -22,7 +20,7 @@ const schemat = z
   })
   .partial();
 
-// Zapisuje tylko podane pola; zakres godzin pilnuje też ograniczenie w bazie
+// Zapisuje tylko podane pola
 export async function saveCalendarSettings(patch: Partial<CalendarSettings>): Promise<ActionResult> {
   const supabase = await createClient();
   const {
@@ -38,8 +36,6 @@ export async function saveCalendarSettings(patch: Partial<CalendarSettings>): Pr
     .from("profiles")
     .update({
       ...(p.view !== undefined && { calendar_view: WIDOK_W_BAZIE[p.view] }),
-      ...(p.fromHour !== undefined && { calendar_from_hour: p.fromHour }),
-      ...(p.toHour !== undefined && { calendar_to_hour: p.toHour }),
       ...(p.blockMin !== undefined && { calendar_block_min: p.blockMin }),
       ...(p.weekNumbers !== undefined && { calendar_week_numbers: p.weekNumbers }),
       ...(p.showSport !== undefined && { calendar_show_sport: p.showSport }),

@@ -89,8 +89,6 @@ describe("loadToday", () => {
       weeklyKmGoal: 30,
       workoutsGoalOn: true,
       weeklyWorkoutsGoal: 3,
-      fromHour: 7,
-      toHour: 23,
       weightKg: null,
     });
   });

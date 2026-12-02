@@ -105,8 +105,8 @@ export async function zasiejZadanie(
   if (error) throw new Error(`Nie udało się zasiać zadania: ${error.message}`);
 }
 
-// Czeka, aż siatka zmierzy wysokość godziny (ustawienie 07–23 rozciągnięte na ekran). Klik przed tym
-// trafiłby w inną godzinę, a pomiar ramek bloków byłby przesunięty.
+// Czeka, aż siatka (cała doba o stałej wysokości godziny) zrobi początkowe przewinięcie do 07:00.
+// Klik czy przeciągnięcie przed tym trafiłoby w inną godzinę, a pomiar ramek bloków byłby przesunięty.
 export async function czekajNaSiatke(page: Page) {
   await expect(page.getByTestId("przewijanie")).toHaveAttribute("data-gotowa", "true", { timeout: 10_000 });
 }

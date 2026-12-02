@@ -315,3 +315,4 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Warstwa Google, przycisk „Zrobione”, wybór wyprzedzenia przypomnienia (5/10 min) poza zakresem.
 - Przegląd (Minor): ukryte po sukcesie usunięcia zostają ukryte do przeładowania (Activity); liczniki dnia i pusty stan siatki liczą blok czekający na usunięcie; rok w nagłówku dnia na telefonie z `date` zamiast ze środka tygodnia (1.01.2027 → „tydzień 53”); blokada podwójnego usunięcia pomijana na ścieżce `onSchedule`; 4+ nakładających się bloków w wąskiej kolumnie zachodzą na sąsiada.
 - Zamknięcie karty w trakcie 5 s „Cofnij”: zwykły fetch może zostać przerwany (potrzebny route handler z `keepalive`); blok może wrócić po ponownym otwarciu.
+- Kolumny `profiles.calendar_from_hour` i `calendar_to_hour` są nieużywane od usunięcia ustawienia „Godziny siatki” (2026-12-02); do usunięcia osobną migracją.
