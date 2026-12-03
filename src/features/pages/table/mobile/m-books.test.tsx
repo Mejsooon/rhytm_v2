@@ -237,4 +237,13 @@ describe("MBooks (MNBooks)", () => {
     await act(async () => rozwiaz(nowy));
     expect(plus).toBeEnabled();
   });
+
+  it("Więcej → Filtr otwiera arkusz filtra z licznikiem książek", async () => {
+    const user = userEvent.setup();
+    widok();
+    await user.click(screen.getByRole("button", { name: "Więcej" }));
+    await user.click(screen.getByRole("button", { name: /^Filtr/ }));
+    const arkusz = screen.getByRole("dialog", { name: "Filtr" });
+    expect(within(arkusz).getByRole("button", { name: /^Pokaż/ })).toHaveTextContent("Pokaż 6 książek");
+  });
 });

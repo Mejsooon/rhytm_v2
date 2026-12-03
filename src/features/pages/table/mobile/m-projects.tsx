@@ -12,6 +12,7 @@ import { groupRows } from "../../table-views";
 import { TEMPLATES } from "../../templates";
 import type { PhoneTableApi } from "../page-table";
 import { MRowDetail, RZECZOWNIK } from "./m-row-detail";
+import { MFilterSheet } from "./m-filter-sheet";
 import { MTableMenu } from "./m-table-menu";
 
 // Plakietki z makiety: Status (.st run / idle / warn / ok) i Obszar (.pill); klucze to klucze opcji szablonu
@@ -56,6 +57,7 @@ export function MProjects({
   board: PhoneTableApi["board"];
 }) {
   const [menu, setMenu] = React.useState(false);
+  const [arkuszFiltra, setArkuszFiltra] = React.useState(false);
   const [uklad, setUklad] = React.useState<"list" | "board">("list");
   const [szukaj, setSzukaj] = React.useState("");
   const [wybrany, setWybrany] = React.useState<string | null>(null);
@@ -303,9 +305,11 @@ export function MProjects({
         title={title}
         api={api}
         onClose={() => setMenu(false)}
+        onFilter={() => setArkuszFiltra(true)}
         onHide={onHide}
         pageMenu={pageMenu}
       />
+      <MFilterSheet open={arkuszFiltra} api={api} noun="projektów" today={today} onClose={() => setArkuszFiltra(false)} />
     </div>
   );
 }

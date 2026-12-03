@@ -258,6 +258,14 @@ describe("FilterPopover — nowe operatory", () => {
     await waitFor(() => expect(filtry()[0].value).toBe(30));
   });
 
+  it("data „w ostatnich dniach” (z telefonu): pole liczby z domyślnym 30", async () => {
+    const user = userEvent.setup();
+    render(<Filtr start={[{ field_id: pole("Przeczytana").id, op: "before" }]} />);
+    await wybierz(user, "Operator warunku 1", "w ostatnich dniach");
+    expect(filtry()[0]).toEqual({ field_id: pole("Przeczytana").id, op: "last_days", value: 30 });
+    expect(screen.getByRole("spinbutton", { name: "Wartość warunku 1" })).toHaveValue(30);
+  });
+
   it("data „w tym roku”: bez pola wartości, wartość wyczyszczona", async () => {
     const user = userEvent.setup();
     render(<Filtr start={[{ field_id: pole("Przeczytana").id, op: "before", value: "2026-01-01" }]} />);
@@ -303,7 +311,7 @@ describe("FilterPopover — nowe operatory", () => {
       within(screen.getByRole("listbox", { name: "Operator warunku 1" }))
         .getAllByRole("option")
         .map((o) => o.textContent),
-    ).toEqual(["przed✓", "po", "w ciągu dni", "w tym roku", "jest puste"]);
+    ).toEqual(["przed✓", "po", "w ciągu dni", "w ostatnich dniach", "w tym roku", "jest puste"]);
   });
 });
 

@@ -12,6 +12,7 @@ import { groupRows } from "../../table-views";
 import { TEMPLATES } from "../../templates";
 import type { PhoneTableApi } from "../page-table";
 import { MRowDetail, RZECZOWNIK } from "./m-row-detail";
+import { MFilterSheet } from "./m-filter-sheet";
 import { MTableMenu } from "./m-table-menu";
 
 type Filtr = "all" | "reading" | "want" | "year";
@@ -50,6 +51,7 @@ export function MBooks({
   pageMenu?: (open: boolean, onClose: () => void) => React.ReactNode;
 }) {
   const [menu, setMenu] = React.useState(false);
+  const [arkuszFiltra, setArkuszFiltra] = React.useState(false);
   const [filtr, setFiltr] = React.useState<Filtr>("all");
   const [szukaj, setSzukaj] = React.useState("");
   const [wybrany, setWybrany] = React.useState<string | null>(null);
@@ -329,9 +331,11 @@ export function MBooks({
         title={title}
         api={api}
         onClose={() => setMenu(false)}
+        onFilter={() => setArkuszFiltra(true)}
         onHide={onHide}
         pageMenu={pageMenu}
       />
+      <MFilterSheet open={arkuszFiltra} api={api} noun="książek" today={today} onClose={() => setArkuszFiltra(false)} />
     </div>
   );
 }

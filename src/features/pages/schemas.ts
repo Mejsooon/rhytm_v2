@@ -82,6 +82,7 @@ const filterCond = z.object({
     "empty",
     "not_empty",
     "within_days",
+    "last_days",
     "this_year",
     "not_in",
     "not_equals",

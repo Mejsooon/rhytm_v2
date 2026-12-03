@@ -41,6 +41,7 @@ const NAZWY_OPERATOROW: Record<FilterCond["op"], string> = {
   empty: "jest puste",
   not_empty: "nie jest puste",
   within_days: "w ciągu dni",
+  last_days: "w ostatnich dniach",
   this_year: "w tym roku",
   not_in: "nie jest żadnym z",
   not_equals: "nie jest równe",
@@ -216,8 +217,11 @@ export function FilterPopover({
                       value={c.op}
                       onChange={(op) => {
                         setSzkice({});
-                        // Nowy operator zaczyna od pustej wartości; „w ciągu dni” od 14 dni
-                        zmien(i, { op: op as FilterCond["op"], value: op === "within_days" ? 14 : undefined });
+                        // Nowy operator zaczyna od pustej wartości; „w ciągu dni” od 14 dni, „w ostatnich dniach” od 30
+                        zmien(i, {
+                          op: op as FilterCond["op"],
+                          value: op === "within_days" ? 14 : op === "last_days" ? 30 : undefined,
+                        });
                       }}
                       options={operatory.map((op) => ({ value: op, label: NAZWY_OPERATOROW[op] }))}
                     />
@@ -260,8 +264,8 @@ export function FilterPopover({
                         );
                       })}
                     </div>
-                  ) : c.op === "within_days" ? (
-                    // Liczba dni od dziś (co najmniej 1); puste pole zostawia poprzednią wartość w warunku
+                  ) : c.op === "within_days" || c.op === "last_days" ? (
+                    // Liczba dni od dziś albo wstecz (co najmniej 1); puste pole zostawia poprzednią wartość w warunku
                     <div className="flex items-center gap-2">
                       <input
                         type="number"

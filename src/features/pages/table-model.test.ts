@@ -97,7 +97,7 @@ describe("operatorsFor", () => {
     expect(operatorsFor("rating")).toEqual(["gte", "lte", "empty"]);
     expect(operatorsFor("text")).toEqual(["contains", "not_equals", "empty"]);
     expect(operatorsFor("url")).toEqual(["contains", "not_equals", "empty"]);
-    expect(operatorsFor("date")).toEqual(["before", "after", "within_days", "this_year", "empty"]);
+    expect(operatorsFor("date")).toEqual(["before", "after", "within_days", "last_days", "this_year", "empty"]);
     expect(operatorsFor("recurring")).toEqual(["gte", "lte", "empty"]);
     expect(operatorsFor("renewal")).toEqual(["before", "after", "within_days", "this_year", "empty"]);
   });
@@ -638,6 +638,18 @@ describe("nowe operatory filtrów", () => {
     ];
     const wynik = visibleRows([data], rows, bezUstawien, [{ field_id: "d", op: "within_days", value: 14 }], dzis);
     expect(wynik.map((r) => r.id)).toEqual(["r1", "r4"]);
+  });
+
+  it("last_days 30: dziś-30..dziś tak, wcześniej i przyszłość nie", () => {
+    const rows = [
+      wiersz(1, { d: "2026-11-17" }),
+      wiersz(2, { d: "2026-10-18" }),
+      wiersz(3, { d: "2026-10-17" }),
+      wiersz(4, { d: "2026-11-18" }),
+      wiersz(5, {}),
+    ];
+    const wynik = visibleRows([data], rows, bezUstawien, [{ field_id: "d", op: "last_days", value: 30 }], dzis);
+    expect(wynik.map((r) => r.id)).toEqual(["r1", "r2"]);
   });
 
   it("this_year: rok daty równy rokowi dziś", () => {

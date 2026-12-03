@@ -11,6 +11,7 @@ import { rowsForm } from "../../rows-label";
 import { TEMPLATES } from "../../templates";
 import type { PhoneTableApi } from "../page-table";
 import { MRowDetail, RZECZOWNIK } from "./m-row-detail";
+import { MFilterSheet } from "./m-filter-sheet";
 import { MTableMenu } from "./m-table-menu";
 
 // Plakietki Statusu z makiety (.st ok / run / warn / idle); klucze to klucze opcji szablonu
@@ -43,6 +44,7 @@ export function MWebsites({
   pageMenu?: (open: boolean, onClose: () => void) => React.ReactNode;
 }) {
   const [menu, setMenu] = React.useState(false);
+  const [arkuszFiltra, setArkuszFiltra] = React.useState(false);
   const [szukaj, setSzukaj] = React.useState("");
   const [wybrany, setWybrany] = React.useState<string | null>(null);
   // „+” wyłączony, dopóki addRow trwa: podwójne stuknięcie nie doda dwóch wierszy
@@ -216,9 +218,11 @@ export function MWebsites({
         title={title}
         api={api}
         onClose={() => setMenu(false)}
+        onFilter={() => setArkuszFiltra(true)}
         onHide={onHide}
         pageMenu={pageMenu}
       />
+      <MFilterSheet open={arkuszFiltra} api={api} noun="stron" today={today} onClose={() => setArkuszFiltra(false)} />
     </div>
   );
 }

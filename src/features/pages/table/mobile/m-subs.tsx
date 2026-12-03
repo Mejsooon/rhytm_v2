@@ -11,6 +11,7 @@ import { formatMoney, monthlyAmount } from "../../fields";
 import { rowsForm } from "../../rows-label";
 import type { PhoneTableApi } from "../page-table";
 import { MRowDetail } from "./m-row-detail";
+import { MFilterSheet } from "./m-filter-sheet";
 import { MTableMenu } from "./m-table-menu";
 
 // Kolory kategorii z makiety, po kolejności opcji pola Kategoria (Rozrywka, Chmura, Zdrowie, Praca, Sport, …)
@@ -40,6 +41,7 @@ export function MSubs({
   pageMenu?: (open: boolean, onClose: () => void) => React.ReactNode;
 }) {
   const [menu, setMenu] = React.useState(false);
+  const [arkuszFiltra, setArkuszFiltra] = React.useState(false);
   const [okres, setOkres] = React.useState<"month" | "year">("month");
   const [kat, setKat] = React.useState<string | null>(null);
   const [wybrany, setWybrany] = React.useState<string | null>(null);
@@ -305,9 +307,11 @@ export function MSubs({
         title={title}
         api={api}
         onClose={() => setMenu(false)}
+        onFilter={() => setArkuszFiltra(true)}
         onHide={onHide}
         pageMenu={pageMenu}
       />
+      <MFilterSheet open={arkuszFiltra} api={api} noun="subskrypcji" today={today} onClose={() => setArkuszFiltra(false)} />
     </div>
   );
 }

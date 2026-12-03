@@ -40,6 +40,8 @@ export type FilterCond = {
     | "not_empty"
     // Data od dziś do dziś+N dni (value: liczba dni)
     | "within_days"
+    // Data od dziś-N dni do dziś (value: liczba dni)
+    | "last_days"
     // Rok daty równy rokowi dziś
     | "this_year"
     // Wybór spoza listy value
@@ -163,6 +165,8 @@ export function operatorsFor(type: FieldType): FilterCond["op"][] {
     case "url":
       return ["contains", "not_equals", "empty"];
     case "date":
+      return ["before", "after", "within_days", "last_days", "this_year", "empty"];
+    // Data odnowienia liczy się od następnego odnowienia (zawsze od dziś), więc bez „w ostatnich dniach”
     case "renewal":
       return ["before", "after", "within_days", "this_year", "empty"];
     case "recurring":
@@ -176,7 +180,7 @@ export function operatorsFor(type: FieldType): FilterCond["op"][] {
 export function visibleRows(
   fields: PageField[],
   rows: PageRow[],
-  settings: TableSettings,
+  settings: Pick<TableSettings, "filters" | "sort">,
   extraFilters: FilterCond[] | null = null,
   // Dziś (RRRR-MM-DD): Data odnowienia filtruje i sortuje po następnym odnowieniu; bez niego po kotwicy
   today: string | null = null,
@@ -227,6 +231,13 @@ export function visibleRows(
           const [r, m, d] = today.split("-").map(Number);
           const koniec = new Date(Date.UTC(r, m - 1, d + Math.trunc(cond.value))).toISOString().slice(0, 10);
           return v >= today && v <= koniec;
+        }
+        case "last_days": {
+          if (typeof cond.value !== "number" || !Number.isFinite(cond.value) || today === null) return true;
+          if (typeof v !== "string") return false;
+          const [r, m, d] = today.split("-").map(Number);
+          const poczatek = new Date(Date.UTC(r, m - 1, d - Math.trunc(cond.value))).toISOString().slice(0, 10);
+          return v >= poczatek && v <= today;
         }
         case "this_year": {
           if (today === null) return true;
