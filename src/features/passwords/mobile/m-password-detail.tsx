@@ -126,10 +126,12 @@ export function MPasswordDetail({
   const adres = tekstPola(urlPole).replace(/^https?:\/\//i, "").replace(/\/$/, "");
   const podpis = [adres, kategoria].filter(Boolean).join(" · ");
 
-  // „Zmienione”: dni od updatedAt do dziś, w miesiącach i latach od 30 dni
+  // „Zmienione”: dni od updatedAt do dziś, w miesiącach i latach od 30 dni. Dzień zmiany liczymy w strefie Warszawy
+  // (jak `api.today`), a nie z daty UTC; 'en-CA' daje format YYYY-MM-DD
   let zmienione = "—";
   if (row.updatedAt) {
-    const dni = Math.max(0, Math.floor((Date.parse(api.today) - Date.parse(row.updatedAt.slice(0, 10))) / 864e5));
+    const dzienZmiany = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date(row.updatedAt));
+    const dni = Math.max(0, Math.floor((Date.parse(api.today) - Date.parse(dzienZmiany)) / 864e5));
     const mies = Math.floor(dni / 30);
     const lata = Math.floor(dni / 365);
     zmienione =

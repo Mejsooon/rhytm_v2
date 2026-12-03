@@ -164,6 +164,15 @@ describe("MPasswordDetail", () => {
     expect(screen.getByText("Zmienione").parentElement?.parentElement).toHaveTextContent("—");
   });
 
+  it("„Zmienione” liczy dzień w strefie Warszawy: 23:30 UTC to już następny dzień", () => {
+    stan();
+    widok({
+      row: { ...GOOGLE, updatedAt: "2026-11-16T23:30:00Z" },
+      api: { updateCell: vi.fn(async () => true), planClipboardClear: vi.fn(() => true), today: "2026-11-17" as const },
+    });
+    expect(screen.getByText("dziś")).toBeInTheDocument();
+  });
+
   it("kopiowanie hasła: odszyfrowuje, zapisuje do schowka i planuje czyszczenie, bez odsłaniania", async () => {
     const user = userEvent.setup();
     stan();
