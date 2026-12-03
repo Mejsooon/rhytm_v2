@@ -170,12 +170,12 @@ export function MRowDetail({
                 } else if (TEKSTOWE.includes(f.type) && ed === f.id) {
                   wartosc = poleEdycji(f);
                 } else if ((f.type === "select" || f.type === "status") && ed === f.id) {
-                  // Lista opcji: wybór zapisuje i zamyka; stuknięcie zaznaczonej czyści wartość
+                  // Lista opcji: wybór zapisuje i zamyka (zaznaczona opcja zostaje, jak w makiecie)
                   const v = normalizeValue(f, surowa);
                   wartosc = (
                     <span className="flex flex-wrap justify-end gap-1.5 py-2">
                       {(f.config.options ?? []).map((o) => (
-                        <Chip key={o.id} selected={v === o.id} onClick={() => zapisz(f, v === o.id ? null : o.id)} className="max-[799px]:h-8">
+                        <Chip key={o.id} selected={v === o.id} onClick={() => zapisz(f, o.id)} className="max-[799px]:h-8">
                           {o.label}
                         </Chip>
                       ))}
@@ -206,7 +206,7 @@ export function MRowDetail({
                           aria-pressed={k <= ocena}
                           onClick={() => zapisz(f, ocena === k ? null : k)}
                           className={cn(
-                            "size-9 cursor-pointer border-0 bg-transparent p-0 text-xl leading-none",
+                            "size-11 cursor-pointer border-0 bg-transparent p-0 text-xl leading-none",
                             k <= ocena ? "text-foreground" : "text-faint-foreground",
                           )}
                         >
@@ -272,7 +272,10 @@ export function MRowDetail({
               </button>
               <button
                 type="button"
-                onClick={() => void api.duplicateRow(row)}
+                // Po udanej kopii arkusz wraca do listy (makieta)
+                onClick={async () => {
+                  if (await api.duplicateRow(row)) onClose();
+                }}
                 className="inline-flex h-[50px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-[14px] border border-black/[.12] bg-white text-base font-semibold text-foreground"
               >
                 <Copy aria-hidden="true" className="size-[18px]" /> Duplikuj

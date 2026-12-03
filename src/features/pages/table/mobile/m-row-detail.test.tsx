@@ -75,11 +75,22 @@ describe("MRowDetail (MNRowEdit)", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("„Duplikuj” woła duplicateRow", async () => {
+  it("stuknięcie zaznaczonej opcji zostawia wartość (nie czyści)", async () => {
     const user = userEvent.setup();
-    const { api, blok } = widok();
+    const { api, blok, pole } = widok();
+    await user.click(screen.getByRole("button", { name: "Status: Na żywo" }));
+    await user.click(screen.getByRole("button", { name: "Na żywo" }));
+    const opcja = pole("Status").config.options!.find((o) => o.label === "Na żywo")!;
+    expect(api.updateCell).toHaveBeenCalledWith(blok.rows[0], pole("Status"), opcja.id);
+    expect(api.updateCell).not.toHaveBeenCalledWith(blok.rows[0], pole("Status"), null);
+  });
+
+  it("„Duplikuj” woła duplicateRow i zamyka arkusz po udanej kopii", async () => {
+    const user = userEvent.setup();
+    const { api, blok, onClose } = widok();
     await user.click(screen.getByRole("button", { name: "Duplikuj" }));
     expect(api.duplicateRow).toHaveBeenCalledWith(blok.rows[0]);
+    expect(onClose).toHaveBeenCalled();
   });
 
   it("readOnly: bez edycji, podpisu i przycisków", async () => {
