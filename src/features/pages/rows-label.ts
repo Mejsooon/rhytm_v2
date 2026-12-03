@@ -15,3 +15,11 @@ export function rowsLabel(n: number): string {
   if (forma === "few") return `${n} wiersze`;
   return `${n} wierszy`;
 }
+
+// Odmiana „N kolumn” (1 kolumna, 2–4 kolumny, 5+ kolumn)
+export function columnsLabel(n: number): string {
+  const forma = rowsForm(n);
+  if (forma === "one") return `${n} kolumna`;
+  if (forma === "few") return `${n} kolumny`;
+  return `${n} kolumn`;
+}

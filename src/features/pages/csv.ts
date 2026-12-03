@@ -6,6 +6,11 @@ import type { PageRow } from "./table-model";
 // Limit rozmiaru pliku importu (sprawdza interfejs przed wczytaniem)
 export const CSV_MAX_BYTES = 1_048_576;
 
+// Limit wierszy jednego importu (jak w akcji serwera)
+const MAX_WIERSZY = 5000;
+// Szacowany rozmiar danych jednego importu (wiersze + nowe pola + nowe opcje), powyżej którego Server Action by odrzuciła żądanie
+const MAX_BAJTOW_IMPORTU = 3.8 * 1024 * 1024;
+
 // Limit opcji pola wyboru (jak w fieldConfigSchema)
 const MAX_OPCJI = 100;
 
@@ -50,14 +55,17 @@ export function parseCsv(text: string): { header: string[]; rows: string[][] } {
   // Separator z pierwszej linii (poza cudzysłowami): więcej „;” niż „,” → „;”
   let przecinki = 0;
   let sredniki = 0;
+  let taby = 0;
   let wCudzyslowie = false;
   for (const z of tekst) {
     if (z === '"') wCudzyslowie = !wCudzyslowie;
     else if (!wCudzyslowie && (z === "\n" || z === "\r")) break;
     else if (!wCudzyslowie && z === ",") przecinki++;
     else if (!wCudzyslowie && z === ";") sredniki++;
+    else if (!wCudzyslowie && z === "\t") taby++;
   }
-  const sep = sredniki > przecinki ? ";" : ",";
+  // TSV: tabulatorów więcej niż „,” i „;”
+  const sep = taby > przecinki && taby > sredniki ? "\t" : sredniki > przecinki ? ";" : ",";
 
   const wszystkie: string[][] = [];
   let wiersz: string[] = [];
@@ -93,6 +101,39 @@ export function parseCsv(text: string): { header: string[]; rows: string[][] } {
   }
   if (wszystkie.length === 0) return { header: [], rows: [] };
   return { header: wszystkie[0], rows: wszystkie.slice(1) };
+}
+
+// Wczytany plik importu (web i telefon): parser i limit wierszy jak w akcji serwera; błąd to tekst dla użytkownika
+export function readCsvImport(
+  text: string,
+): { ok: true; header: string[]; rows: string[][] } | { ok: false; message: string } {
+  const wynik = parseCsv(text);
+  if (wynik.rows.length === 0) return { ok: false, message: "Plik nie ma wierszy z danymi." };
+  if (wynik.rows.length > MAX_WIERSZY) return { ok: false, message: "Plik ma więcej niż 5 000 wierszy." };
+  return { ok: true, header: wynik.header, rows: wynik.rows };
+}
+
+// Pole tytułowe tabeli przy imporcie: isTitle albo pierwsze pole tekstowe
+export function csvTitleField(fields: PageField[]): PageField | undefined {
+  return fields.find((f) => f.isTitle) ?? (fields[0]?.type === "text" ? fields[0] : undefined);
+}
+
+// Przykład wartości kolumny: pierwsza niepusta komórka
+export function csvExample(rows: string[][], column: number): string {
+  return rows.find((w) => (w[column] ?? "").trim() !== "")?.[column] ?? "";
+}
+
+// Nowe pola z mapowania i ocena rozmiaru: Server Action ma limit ciała żądania (ok. 4 MB), za duży import
+// dostaje czytelny komunikat zamiast ogólnego błędu
+export function csvImportPayload(
+  mapping: CsvMapping,
+  rows: Record<string, unknown>[],
+  newOptions: Record<string, FieldOption[]>,
+): { newFields: { name: string; type: FieldType }[]; tooBig: boolean } {
+  const newFields: { name: string; type: FieldType }[] = [];
+  for (const m of mapping) if (m.target.kind === "new") newFields.push({ name: m.target.name, type: m.target.type });
+  const rozmiar = new TextEncoder().encode(JSON.stringify([rows, newFields, newOptions])).length;
+  return { newFields, tooBig: rozmiar > MAX_BAJTOW_IMPORTU };
 }
 
 export function suggestMapping(header: string[], fields: PageField[]): CsvMapping {

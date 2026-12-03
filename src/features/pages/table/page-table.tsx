@@ -33,9 +33,11 @@ import {
   relativeDue,
   rowActive,
   type FieldConfig,
+  type FieldOption,
   type FieldType,
   type PageField,
 } from "../fields";
+import { importCsvRows } from "../actions";
 import { TypeChangeDialog } from "./type-change-dialog";
 import type { LoadedBlock } from "../load-page";
 import { moduleKpis } from "../module-kpis";
@@ -90,6 +92,12 @@ export type PhoneTableApi = {
   setGroupBy: (fieldId: string | null) => Promise<boolean>;
   // Nowa kolumna na końcu (store.addField); false przy błędzie (toast pokazany)
   addField: (input: { name: string; type: FieldType; config: FieldConfig }) => Promise<boolean>;
+  // Import CSV tą samą akcją co web (importCsvRows), potem toast i odświeżenie wierszy; false przy błędzie (toast pokazany)
+  importCsv: (
+    newFields: { name: string; type: FieldType }[],
+    rows: Record<string, unknown>[],
+    newOptions: Record<string, FieldOption[]>,
+  ) => Promise<boolean>;
   readOnly: boolean;
   createOption: (field: PageField, label: string) => Promise<string | null>;
   removeOption: (field: PageField, optionId: string) => Promise<boolean>;
@@ -766,6 +774,21 @@ export function PageTable({
             patchView: store.patchView,
             setGroupBy: store.setGroupBy,
             addField: store.addField,
+            importCsv: async (nowePola, wiersze, opcje) => {
+              try {
+                const wynik = await importCsvRows(block.id, nowePola, wiersze, opcje);
+                if (!wynik.ok) {
+                  toast.error(wynik.message);
+                  return false;
+                }
+                toast(`Zaimportowano ${rowsLabel(wynik.count)}`);
+                router.refresh();
+                return true;
+              } catch {
+                toast.error("Nie udało się zaimportować pliku.");
+                return false;
+              }
+            },
             readOnly: tylkoOdczyt,
             createOption: store.createOption,
             removeOption: store.removeOption,

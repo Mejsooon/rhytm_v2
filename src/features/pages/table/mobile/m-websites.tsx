@@ -12,6 +12,7 @@ import { TEMPLATES } from "../../templates";
 import type { PhoneTableApi } from "../page-table";
 import { MRowDetail, RZECZOWNIK } from "./m-row-detail";
 import { MAddField } from "./m-add-field";
+import { MImportCsv } from "./m-import-csv";
 import { MFilterSheet } from "./m-filter-sheet";
 import { MTableMenu } from "./m-table-menu";
 
@@ -37,7 +38,7 @@ export function MWebsites({
   title: string;
   api: Pick<
     PhoneTableApi,
-    "fields" | "rows" | "allRows" | "view" | "patchView" | "setGroupBy" | "addField" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
+    "fields" | "rows" | "allRows" | "view" | "patchView" | "setGroupBy" | "addField" | "importCsv" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
   >;
   today: IsoDate;
   // Menu tabeli (MTableMenu): ukrycie modułu i menu strony (nazwa, ikona, usunięcie); bez nich wierszy nie ma
@@ -47,6 +48,7 @@ export function MWebsites({
   const [menu, setMenu] = React.useState(false);
   const [arkuszFiltra, setArkuszFiltra] = React.useState(false);
   const [nowaKolumna, setNowaKolumna] = React.useState(false);
+  const [importCsv, setImportCsv] = React.useState(false);
   const [szukaj, setSzukaj] = React.useState("");
   const [wybrany, setWybrany] = React.useState<string | null>(null);
   // „+” wyłączony, dopóki addRow trwa: podwójne stuknięcie nie doda dwóch wierszy
@@ -222,11 +224,13 @@ export function MWebsites({
         onClose={() => setMenu(false)}
         onFilter={() => setArkuszFiltra(true)}
         onAddField={() => setNowaKolumna(true)}
+        onImport={() => setImportCsv(true)}
         onHide={onHide}
         pageMenu={pageMenu}
       />
       <MFilterSheet open={arkuszFiltra} api={api} noun={["stronę", "strony", "stron"]} today={today} onClose={() => setArkuszFiltra(false)} />
       <MAddField open={nowaKolumna} api={api} onClose={() => setNowaKolumna(false)} />
+      <MImportCsv open={importCsv} api={api} title={title} noun={["stronę", "strony", "stron"]} onClose={() => setImportCsv(false)} />
     </div>
   );
 }

@@ -6,25 +6,22 @@ import { Check, ChevronDown, Layers } from "lucide-react";
 import { Button, FIELD, FormDialog, Switch } from "@/components/controls";
 import { cn } from "@/lib/utils";
 import { importCsvRows } from "../actions";
-import { csvToValues, CSV_MAX_BYTES, parseCsv, suggestMapping, type CsvMapping } from "../csv";
+import {
+  csvExample,
+  csvImportPayload,
+  csvTitleField,
+  csvToValues,
+  CSV_MAX_BYTES,
+  readCsvImport,
+  suggestMapping,
+  type CsvMapping,
+} from "../csv";
 import { FIELD_TYPE_META, type FieldType, type PageField } from "../fields";
-import { rowsForm, rowsLabel } from "../rows-label";
+import { columnsLabel, rowsForm, rowsLabel } from "../rows-label";
 import type { PageRow } from "../table-model";
 
 // Typy, jakie można nadać nowemu polu z kolumny pliku (bez Sekretu i pól liczących)
 const TYPY_NOWEGO: FieldType[] = ["text", "number", "date", "checkbox", "url", "select", "status", "rating"];
-
-// Limit wierszy jednego importu (jak w akcji serwera)
-const MAX_WIERSZY = 5000;
-// Szacowany rozmiar danych jednego importu (wiersze + nowe pola + nowe opcje), powyżej którego Server Action by odrzuciła żądanie
-const MAX_BAJTOW_IMPORTU = 3.8 * 1024 * 1024;
-
-function kolumnLabel(n: number) {
-  const forma = rowsForm(n);
-  if (forma === "one") return `${n} kolumna`;
-  if (forma === "few") return `${n} kolumny`;
-  return `${n} kolumn`;
-}
 
 // Import z CSV (S2ImportCSV / S2ImportCSVMap): krok 1 „Plik” (wybór albo upuszczenie pliku), krok 2 „Kolumny”
 // (kolumna pliku → pole tabeli / nowe pole z typem / „Nie importuj”, przełącznik pomijania duplikatów po tytule).
@@ -68,13 +65,9 @@ export function CsvImportDialog({
       setBlad("Plik jest większy niż 1 MB.");
       return;
     }
-    const wynik = parseCsv(await plik.text());
-    if (wynik.rows.length === 0) {
-      setBlad("Plik nie ma wierszy z danymi.");
-      return;
-    }
-    if (wynik.rows.length > MAX_WIERSZY) {
-      setBlad("Plik ma więcej niż 5 000 wierszy.");
+    const wynik = readCsvImport(await plik.text());
+    if (!wynik.ok) {
+      setBlad(wynik.message);
       return;
     }
     setNazwaPliku(plik.name);
@@ -90,7 +83,7 @@ export function CsvImportDialog({
     () => (krok === 2 ? csvToValues(wiersze, mapowanie, fields) : null),
     [krok, wiersze, mapowanie, fields],
   );
-  const poleTytulu = fields.find((f) => f.isTitle) ?? (fields[0]?.type === "text" ? fields[0] : undefined);
+  const poleTytulu = csvTitleField(fields);
   const tytulZmapowany = !!poleTytulu && mapowanie.some((m) => m.target.kind === "field" && m.target.field_id === poleTytulu.id);
   const istniejace = React.useMemo(
     () =>
@@ -115,11 +108,8 @@ export function CsvImportDialog({
     zapisRef.current = true;
     setZapisuje(true);
     setBlad(null);
-    const nowePola: { name: string; type: FieldType }[] = [];
-    for (const m of mapowanie) if (m.target.kind === "new") nowePola.push({ name: m.target.name, type: m.target.type });
-    // Server Action ma limit ciała żądania (ok. 4 MB): za duży import dostaje czytelny komunikat zamiast ogólnego błędu
-    const rozmiar = new TextEncoder().encode(JSON.stringify([doZapisu, nowePola, wynikKonwersji.newOptions])).length;
-    if (rozmiar > MAX_BAJTOW_IMPORTU) {
+    const { newFields: nowePola, tooBig } = csvImportPayload(mapowanie, doZapisu, wynikKonwersji.newOptions);
+    if (tooBig) {
       setBlad("Plik jest za duży do zaimportowania naraz — podziel go na mniejsze części.");
       zapisRef.current = false;
       setZapisuje(false);
@@ -163,7 +153,7 @@ export function CsvImportDialog({
       footer={
         <>
           <span className="text-xs text-muted-foreground">
-            {krok === 2 ? `${rowsLabel(wiersze.length)} · ${zaimportowaneKolumny} z ${kolumnLabel(naglowek.length)}` : ""}
+            {krok === 2 ? `${rowsLabel(wiersze.length)} · ${zaimportowaneKolumny} z ${columnsLabel(naglowek.length)}` : ""}
           </span>
           <span className="flex items-center gap-2">
             {krok < 3 && (
@@ -272,7 +262,7 @@ export function CsvImportDialog({
             <span className="min-w-0 flex-1">
               <b className="block truncate font-medium">{nazwaPliku}</b>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {rowsLabel(wiersze.length)} · {kolumnLabel(naglowek.length)}
+                {rowsLabel(wiersze.length)} · {columnsLabel(naglowek.length)}
               </span>
             </span>
             <Button size="sm" variant="ghost" disabled={zapisuje} onClick={() => setKrok(1)}>
@@ -282,7 +272,7 @@ export function CsvImportDialog({
           <span className="text-xs font-medium text-muted-foreground">Dopasuj kolumny z pliku do pól tabeli {tableName}</span>
           <div className="overflow-hidden rounded-xl border border-border">
             {mapowanie.map((m, i) => {
-              const przyklad = wiersze.find((w) => (w[i] ?? "").trim() !== "")?.[i] ?? "";
+              const przyklad = csvExample(wiersze, i);
               const wartosc = m.target.kind === "field" ? `field:${m.target.field_id}` : m.target.kind === "new" ? `new:${m.target.type}` : "skip";
               const nazwaKolumny = naglowek[i]?.trim() || `Kolumna ${i + 1}`;
               return (

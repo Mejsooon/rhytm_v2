@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { csvToValues, parseCsv, suggestMapping, toCsv, type CsvMapping } from "./csv";
+import {
+  csvExample,
+  csvImportPayload,
+  csvTitleField,
+  csvToValues,
+  parseCsv,
+  readCsvImport,
+  suggestMapping,
+  toCsv,
+  type CsvMapping,
+} from "./csv";
 import type { PageField } from "./fields";
 import type { PageRow } from "./table-model";
 
@@ -118,6 +128,44 @@ describe("parseCsv", () => {
   });
   it("pusty tekst daje pusty nagłówek", () => {
     expect(parseCsv("")).toEqual({ header: [], rows: [] });
+  });
+  it("rozpoznaje tabulator (TSV)", () => {
+    expect(parseCsv("a\tb\tc,d\n1\t2\t3,4\n")).toEqual({ header: ["a", "b", "c,d"], rows: [["1", "2", "3,4"]] });
+  });
+});
+
+describe("readCsvImport", () => {
+  it("pusty plik albo sam nagłówek daje komunikat", () => {
+    expect(readCsvImport("")).toEqual({ ok: false, message: "Plik nie ma wierszy z danymi." });
+    expect(readCsvImport("a,b\n")).toEqual({ ok: false, message: "Plik nie ma wierszy z danymi." });
+  });
+  it("więcej niż 5 000 wierszy daje komunikat", () => {
+    expect(readCsvImport("a\n" + "x\n".repeat(5001))).toEqual({ ok: false, message: "Plik ma więcej niż 5 000 wierszy." });
+  });
+  it("poprawny plik zwraca nagłówek i wiersze", () => {
+    expect(readCsvImport("a,b\n1,2\n")).toEqual({ ok: true, header: ["a", "b"], rows: [["1", "2"]] });
+  });
+});
+
+describe("csvTitleField, csvExample, csvImportPayload", () => {
+  it("pole tytułu: isTitle, a bez niego pierwsze pole tekstowe", () => {
+    const t = { ...pole("t", "Tytuł", "text"), isTitle: true };
+    expect(csvTitleField([pole("a", "A", "text"), t])).toBe(t);
+    expect(csvTitleField([pole("a", "A", "text")])?.id).toBe("a");
+    expect(csvTitleField([pole("n", "N", "number")])).toBeUndefined();
+  });
+  it("przykład: pierwsza niepusta wartość kolumny", () => {
+    expect(csvExample([["", "x"], ["a", ""], ["b", "y"]], 0)).toBe("a");
+    expect(csvExample([[""]], 0)).toBe("");
+  });
+  it("ładunek: nowe pola z mapowania i flaga za dużego importu", () => {
+    const mapowanie: CsvMapping = [
+      { column: 0, target: { kind: "field", field_id: "t" } },
+      { column: 1, target: { kind: "new", name: "ISBN", type: "text" } },
+      { column: 2, target: { kind: "skip" } },
+    ];
+    expect(csvImportPayload(mapowanie, [{ t: "A" }], {})).toEqual({ newFields: [{ name: "ISBN", type: "text" }], tooBig: false });
+    expect(csvImportPayload(mapowanie, [{ t: "x".repeat(4_000_000) }], {}).tooBig).toBe(true);
   });
 });
 

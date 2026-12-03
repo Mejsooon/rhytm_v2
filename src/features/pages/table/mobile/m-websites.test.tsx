@@ -38,6 +38,7 @@ function widok(
     patchView: vi.fn(async () => true),
     setGroupBy: vi.fn(async () => true),
     addField: vi.fn(async () => true),
+    importCsv: vi.fn(async () => true),
     allRows: blok.rows,
     readOnly: false,
     addRow: vi.fn(async () => nowy),
