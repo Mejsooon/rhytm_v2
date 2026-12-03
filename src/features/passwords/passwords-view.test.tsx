@@ -113,7 +113,7 @@ describe("PasswordsView", () => {
     tabela.readOnly = false;
   });
 
-  it("odblokowany (S2Passwords): okruszki „Moduły / Hasła”, „Zablokuj teraz”, „Nowe hasło”, plakietka i opis, tabela modułu", async () => {
+  it("odblokowany (S2Passwords): okruszki „Moduły / Hasła”, „Zablokuj teraz”, „Dodaj hasło”, plakietka i opis, tabela modułu", async () => {
     const user = userEvent.setup();
     pokaz();
     const naglowek = screen.getByText("Moduły").closest("header")!;
@@ -127,7 +127,7 @@ describe("PasswordsView", () => {
     expect(screen.queryByText("Kolumny modułu są stałe")).not.toBeInTheDocument();
     expect(screen.getByTestId("tabela")).toHaveAttribute("data-module", "passwords");
     expect(screen.queryByRole("heading", { name: "Odblokuj sejf" })).not.toBeInTheDocument();
-    await user.click(within(naglowek).getByRole("button", { name: "Nowe hasło" }));
+    await user.click(within(naglowek).getByRole("button", { name: "Dodaj hasło" }));
     expect(tabela.newRow).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole("button", { name: "Zablokuj teraz" }));
     expect(vault.lock).toHaveBeenCalledTimes(1);
@@ -157,11 +157,11 @@ describe("PasswordsView", () => {
     const nakladka = container.querySelector(".backdrop-blur-\\[3px\\]");
     expect(nakladka).not.toBeNull();
     expect(nakladka).toHaveAttribute("aria-hidden", "true");
-    // Brak wiersza tytułu i opisu (S2Vault); okruszki zostają pod rozmyciem, „Nowe hasło” wyłączone
+    // Brak wiersza tytułu i opisu (S2Vault); okruszki zostają pod rozmyciem, „Dodaj hasło” wyłączone
     expect(screen.queryByText("Hasła", { selector: "p" })).not.toBeInTheDocument();
     expect(screen.queryByText("Odblokowany · blokada po 5 min")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Zablokuj teraz", hidden: true })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Nowe hasło", hidden: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Dodaj hasło", hidden: true })).toBeDisabled();
   });
 
   it("telefon, zablokowany: pełny ekran „Sejf jest zablokowany” z linkiem „Wstecz”, okno i nakładka webu chowane CSS", () => {
@@ -212,8 +212,8 @@ describe("PasswordsView", () => {
     const tresc = screen.getByTestId("tabela").closest("[inert]");
     expect(tresc).not.toBeNull();
     expect(tresc).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByRole("button", { name: "Nowe hasło", hidden: true }).closest("[inert]")).toBe(tresc);
-    expect(screen.getByRole("button", { name: "Nowe hasło", hidden: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Dodaj hasło", hidden: true }).closest("[inert]")).toBe(tresc);
+    expect(screen.getByRole("button", { name: "Dodaj hasło", hidden: true })).toBeDisabled();
     expect(okno.closest("[inert]")).toBeNull();
     expect(screen.getAllByRole("form", { name: "Ustaw hasło główne sejfu" }).every((f) => f.closest("[inert]") === null)).toBe(true);
     await user.click(within(okno).getByRole("button", { name: "Anuluj" }));
@@ -269,7 +269,7 @@ describe("PasswordsView", () => {
     const user = userEvent.setup();
     const { container } = pokaz();
     // Lista telefonu w układzie widocznym tylko na telefonie, z własnym nagłówkiem (Strony, Zablokuj sejf, Nowe hasło)
-    // Web ma swój „Nowe hasło” w nagłówku; telefon w MPasswords
+    // Web ma swój „Dodaj hasło” w nagłówku; telefon w MPasswords
     const telefon = screen.getAllByRole("button", { name: "Nowe hasło" }).map((b) => b.closest(".min-\\[800px\\]\\:hidden")).find((e) => e !== null) as HTMLElement;
     expect(telefon).toBeTruthy();
     expect(within(telefon).getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
@@ -302,8 +302,8 @@ describe("PasswordsView", () => {
   it("telefon, nieobsługiwany i zablokowany: bez listy telefonu (hasła tylko po odblokowaniu)", () => {
     vault.state = { status: "zablokowany", remainingMs: 0 };
     pokaz();
-    // Został tylko wyłączony „Nowe hasło” nagłówka webu (pod nakładką)
-    expect(screen.getAllByRole("button", { name: "Nowe hasło", hidden: true })).toHaveLength(1);
+    // Został tylko wyłączony „Dodaj hasło” nagłówka webu (pod nakładką)
+    expect(screen.getAllByRole("button", { name: "Dodaj hasło", hidden: true })).toHaveLength(1);
     expect(screen.queryByRole("searchbox", { name: "Szukaj haseł", hidden: true })).not.toBeInTheDocument();
   });
 

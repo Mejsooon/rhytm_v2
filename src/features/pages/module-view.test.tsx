@@ -45,13 +45,13 @@ describe("ModuleView", () => {
     for (const a of Object.values(actions)) a.mockResolvedValue({ ok: true });
   });
 
-  it("Książki: tytuł, opis szablonu, tabela i „Nowa książka”; bez edytora bloków", () => {
+  it("Książki: tytuł, opis szablonu, tabela i „Dodaj książkę”; bez edytora bloków", () => {
     render(<ModuleView data={stronaTestowa("books", "Książki", [{ Tytuł: "Diuna", Status: "Czytam" }])} />);
     expect(screen.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue("Książki");
     expect(screen.getByText("Twoje książki: czytane, przeczytane i na później.")).toBeInTheDocument();
     expect(screen.getAllByRole("table").length).toBeGreaterThan(0);
     const web = screen.getAllByRole("banner")[0];
-    expect(within(web).getByRole("button", { name: "Nowa książka" })).toBeInTheDocument();
+    expect(within(web).getByRole("button", { name: "Dodaj książkę" })).toBeInTheDocument();
     expect(web.textContent).toContain("Moduły");
     expect(screen.queryByRole("combobox", { name: "Nowy blok" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Nowy blok" })).toBeNull();
@@ -61,14 +61,14 @@ describe("ModuleView", () => {
     expect(screen.queryByText("albo zacznij od:")).toBeNull();
   });
 
-  it("„Nowa książka” dodaje wiersz do tabeli", async () => {
+  it("„Dodaj książkę” dodaje wiersz do tabeli", async () => {
     const user = userEvent.setup();
     actions.addRow.mockImplementation(async (_b: string, values: Record<string, unknown>) => ({
       ok: true,
       row: { id: "srv-w", values, position: 9, deletedAt: null },
     }));
     render(<ModuleView data={stronaTestowa("books", "Książki", [])} />);
-    await user.click(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: "Nowa książka" }));
+    await user.click(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: "Dodaj książkę" }));
     await waitFor(() => expect(actions.addRow).toHaveBeenCalledWith("blok-1", expect.any(Object)));
   });
 
@@ -122,6 +122,6 @@ describe("ModuleView", () => {
     const d = stronaTestowa("websites", "Strony WWW", []);
     render(<ModuleView data={{ ...d, page: { ...d.page, hidden: true } }} />);
     expect(screen.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue("Strony WWW");
-    expect(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: "Nowa strona" })).toBeInTheDocument();
+    expect(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: "Dodaj stronę" })).toBeInTheDocument();
   });
 });

@@ -19,6 +19,7 @@ import {
   type IsoDate,
 } from "@/components/controls";
 import { SCHOWEK_MS } from "@/features/vault/clipboard-timeout";
+import { isSecretValue } from "@/features/vault/crypto";
 import { VaultResetDialog } from "@/features/vault/vault-reset-dialog";
 import { useVault } from "@/features/vault/vault-provider";
 import { cn } from "@/lib/utils";
@@ -162,7 +163,7 @@ export function PageTable({
   // wynik funkcji widać poniżej 800 px, a tabelę webu (z paskiem, kartami i „Nowy wiersz”) tylko od 800 px.
   // Arkusz wiersza (MRowSheet) i okna zostają wspólne.
   renderPhone?: (api: PhoneTableApi) => React.ReactNode;
-  // Przycisk główny w nagłówku strony („Nowa książka”): tabela wpisuje tu funkcję dodającą wiersz jak „Nowy wiersz”
+  // Przycisk główny w nagłówku strony („Dodaj książkę”): tabela wpisuje tu funkcję dodającą wiersz jak „Nowy wiersz”
   newRowRef?: React.RefObject<(() => void) | null>;
   // Tytuł strony: nazwa pobieranego pliku CSV i tabeli w oknie importu (bez niego: nazwa tabeli)
   title?: string;
@@ -207,7 +208,30 @@ export function PageTable({
   const tylkoOdczyt = modul && !odblokowany;
 
   // Kafelki nad tabelą (NWTable KPIS) i okno celu rocznego Książek (klik w pierwszy kafelek)
-  const kafelki = moduleKpis(templateKey, fields, rows, today, { yearGoal: settings.year_goal });
+  // Hasła: kondycja z odszyfrowanego pola „Hasło”, tylko przy otwartym sejfie. Wynik pamiętamy razem z wierszami,
+  // z których powstał; po blokadzie albo zmianie wierszy stary wynik się nie liczy.
+  const [hasla, setHasla] = React.useState<{ dla: PageRow[]; plain: (string | null)[] } | null>(null);
+  const decrypt = vault.decrypt;
+  // Id pola „Hasło” (pola są sortowane przy każdym renderze, więc efekt zależy od id, nie od listy)
+  const poleHasla = (fields.find((f) => f.type === "secret" && f.name === "Hasło") ?? fields.find((f) => f.type === "secret"))?.id;
+  React.useEffect(() => {
+    if (!modul || !odblokowany) return;
+    const zywe = rows.filter((r) => r.deletedAt === null);
+    let anulowane = false;
+    void Promise.all(
+      zywe.map((r) => {
+        const v = poleHasla ? r.values[poleHasla] : null;
+        return isSecretValue(v) ? decrypt(v).catch(() => null) : Promise.resolve(null);
+      }),
+    ).then((plain) => {
+      if (!anulowane) setHasla({ dla: rows, plain });
+    });
+    return () => {
+      anulowane = true;
+    };
+  }, [modul, odblokowany, poleHasla, rows, decrypt]);
+  const plain = modul && odblokowany && hasla?.dla === rows ? hasla.plain : undefined;
+  const kafelki = moduleKpis(modul ? "passwords" : templateKey, fields, rows, today, { yearGoal: settings.year_goal, plain });
   const [cel, setCel] = React.useState<{ tekst: string; blad: string | null } | null>(null);
   const zapiszCel = async () => {
     if (!cel) return;

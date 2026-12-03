@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { MPasswords } from "./mobile/m-passwords";
 
 // Ekran modułu Hasła (S2Passwords / S2Vault / S2VaultSetup.dc.html — warianty S2Table kind="passwords"):
-// nagłówek z okruszkami „Moduły / Hasła”, „Zablokuj teraz” (tylko odblokowany) i „Nowe hasło”; pod nim tytuł
+// nagłówek z okruszkami „Moduły / Hasła”, „Zablokuj teraz” (tylko odblokowany) i „Dodaj hasło”; pod nim tytuł
 // „Hasła” z plakietką „Odblokowany · blokada po 5 min” i opis. Dalej zwykła tabela strony (zakładki widoków
 // Praca / Studia / Prywatne, pasek z szukajką, grupowanie po Kategorii) w trybie modułu: stałe kolumny,
 // w menu „⋯” „Zresetuj sejf…”, stopka „N haseł · sekrety nie są przeszukiwane”. Stan sejfu:
@@ -48,7 +48,7 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
   // Telefon: tymczasowe zawężanie listy — fraza i id wybranej opcji Kategorii (null = „Wszystkie”)
   const [fraza, setFraza] = React.useState("");
   const [kategoriaId, setKategoriaId] = React.useState<string | null>(null);
-  // „Nowe hasło” w nagłówku webu dodaje wiersz tą samą drogą co „Nowy wiersz” tabeli
+  // „Dodaj hasło” w nagłówku webu dodaje wiersz tą samą drogą co „Nowy wiersz” tabeli
   const nowyWierszRef = React.useRef<(() => void) | null>(null);
 
   const odblokowany = vault.status === "odblokowany";
@@ -112,7 +112,7 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
         className={cn("flex min-w-0 flex-1 flex-col", (telefonBezTresci || ustawianie) && "max-[799px]:hidden")}
       >
         {/* Telefon ma własny nagłówek: w MPasswords (odblokowany: „Zablokuj sejf”, „Nowe hasło”) albo na ekranie
-            ładowania i blokady powyżej. Web (S2Passwords .topbar): „Zablokuj teraz” i główny „Nowe hasło” */}
+            ładowania i blokady powyżej. Web (S2Passwords .topbar): „Zablokuj teraz” i główny „Dodaj hasło” */}
         <ModuleHeader
           title="Hasła"
           webParent="Moduły"
@@ -129,7 +129,7 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
               )}
               <Button variant="primary" disabled={!odblokowany} onClick={() => nowyWierszRef.current?.()}>
                 <Plus aria-hidden="true" className="size-4" />
-                Nowe hasło
+                Dodaj hasło
               </Button>
             </>
           }

@@ -1135,6 +1135,21 @@ describe("PageTable", () => {
       vi.unstubAllGlobals();
     });
 
+    it("kafelki kondycji tylko przy otwartym sejfie, liczone z odszyfrowanych haseł", async () => {
+      stanSejfu("odblokowany");
+      const { rerender } = render(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
+      const pas = await screen.findByRole("region", { name: "Podsumowanie" });
+      // „jawne-haslo-A” ma 13 znaków, ale bez znaku specjalnego i cyfry: słabe
+      expect(pas).toHaveTextContent("Hasła12 zaszyfrowane pola");
+      expect(pas).toHaveTextContent("Słabe hasła1do zmiany");
+      expect(pas).toHaveTextContent("Kondycja sejfu0%słaba");
+      // Jedno odszyfrowanie na wiersz, bez pętli renderów
+      expect(vault.state.decrypt).toHaveBeenCalledTimes(1);
+      stanSejfu("zablokowany");
+      rerender(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
+      expect(screen.queryByRole("region", { name: "Podsumowanie" })).toBeNull();
+    });
+
     it("odblokowany: kolumna „Akcje”, plakietki „szyfr.”, bez „+” dodającego kolumnę", () => {
       stanSejfu("odblokowany");
       render(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
