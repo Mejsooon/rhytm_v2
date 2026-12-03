@@ -19,7 +19,14 @@ const WIERSZE: Record<string, unknown>[] = [
   { Nazwa: "Projekt z baz danych — drony", Status: "W toku", Obszar: "Studia", Termin: "2026-11-20" },
 ];
 
-function widok(wiersze: Record<string, unknown>[] = WIERSZE, board: React.ReactNode = <div>TABLICA WEBU</div>) {
+function widok(
+  wiersze: Record<string, unknown>[] = WIERSZE,
+  board: React.ComponentProps<typeof MProjects>["board"] = (onOpen) => (
+    <button type="button" onClick={() => onOpen({ id: "row-4", values: {}, position: 3, deletedAt: null })}>
+      TABLICA WEBU
+    </button>
+  ),
+) {
   const strona = stronaTestowa("projects", "Projekty", wiersze);
   const blok = strona.blocks.find((b) => b.type === "table")!;
   const nowy = { id: "row-nowy", values: {}, position: 99, deletedAt: null };
@@ -71,6 +78,11 @@ describe("MProjects (MNProjects)", () => {
     expect(screen.getByText("Mejsooon/leetrepeat")).toBeInTheDocument();
   });
 
+  it("repo bez protokołu: github.com/mejson/rhytm → mejson/rhytm", () => {
+    widok([{ Nazwa: "rhytm", Repo: "github.com/mejson/rhytm" }]);
+    expect(screen.getByText("mejson/rhytm")).toBeInTheDocument();
+  });
+
   it("pilny termin (≤ 3 dni) pomarańczowy, dalszy nie", () => {
     widok();
     expect(screen.getByText("do 20.11 · za 3 dni")).toHaveClass("text-[#92400e]");
@@ -113,6 +125,14 @@ describe("MProjects (MNProjects)", () => {
     expect(screen.queryByText("Strona Fanaberia")).not.toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "Lista" }));
     expect(screen.getByText("Strona Fanaberia")).toBeInTheDocument();
+  });
+
+  it("karta Tablicy otwiera ten sam arkusz Projekt co Lista", async () => {
+    const user = userEvent.setup();
+    widok();
+    await user.click(screen.getByRole("radio", { name: "Tablica" }));
+    await user.click(screen.getByRole("button", { name: "TABLICA WEBU" }));
+    expect(screen.getByRole("dialog", { name: "Projekt" })).toBeInTheDocument();
   });
 
   it("bez tablicy (brak pola Statusu) nie ma przełącznika", () => {

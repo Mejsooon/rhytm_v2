@@ -98,8 +98,9 @@ export type PhoneTableApi = {
   deleteRow: (row: PageRow) => Promise<boolean>;
   duplicateRow: (row: PageRow) => Promise<boolean>;
   today: IsoDate;
-  // Tablica webu (BoardView) dla przełącznika „Tablica” na telefonie; null bez pola Wyboru albo Statusu
-  board: React.ReactNode;
+  // Tablica webu (BoardView) z wierszy telefonu dla przełącznika „Tablica”; karta woła onOpen (arkusz telefonu).
+  // null bez pola Wyboru albo Statusu
+  board: ((onOpen: (row: PageRow) => void) => React.ReactNode) | null;
   // Hasło trafiło do schowka (bez tekstu): tabela planuje czyszczenie po 30 s tym samym mechanizmem co komórki webu.
   // Zwraca false, gdy sejf zablokował się albo tabela zniknęła w trakcie zapisu (schowek wyczyszczony od razu).
   planClipboardClear: () => boolean;
@@ -459,12 +460,12 @@ export function PageTable({
   // Podsumowanie w nagłówku grupy (klucz grupy → tekst). Szablon: średnia ocena „śr. ocena 4,1”, suma miesięczna
   // „96,98 zł / mies.” albo „najbliższy termin: nazwa · za 4 dni”. Bez szablonu: pierwsza widoczna kolumna
   // z podsumowaniem (poza polem grupy i samą liczbą wierszy), bez „Σ” i bez „—”.
-  const sumyGrup = React.useMemo(() => {
+  // Funkcja, bo tablica telefonu liczy podsumowania z własnych wierszy (bez zakładki i szukajki webu)
+  const sumyDla = (grupyPodsumowan: typeof grupy, grupowanePo: string | null) => {
     const wynik = new Map<string, string>();
     const sz = podsumowaniaSzablonu.group;
     const poleSzablonu = sz ? fields.find((f) => f.id === sz.field_id) : undefined;
     const ukryteGr = new Set(effectiveView(settings).hidden_field_ids);
-    const grupowanePo = tablica && poleTablicy ? poleTablicy.id : effectiveView(settings).group_by;
     const poleOgolne = fields.find((f) => {
       const p = settings.column_summaries[f.id];
       return !ukryteGr.has(f.id) && f.id !== grupowanePo && p !== undefined && p.kind !== "none" && p.kind !== "count";
@@ -511,7 +512,8 @@ export function PageTable({
       wynik.set(g.key, tekst);
     }
     return wynik;
-  }, [grupyPodsumowan, tablica, poleTablicy, podsumowaniaSzablonu, fields, settings, today, templateKey]);
+  };
+  const sumyGrup = sumyDla(grupyPodsumowan, tablica && poleTablicy ? poleTablicy.id : effectiveView(settings).group_by);
   // Stopka pod tabelą (S2Table foot): „11 książek · 2 w trakcie” — rzeczownik szablonu i opis szablonu;
   // bez szablonu pierwsze podsumowanie kolumny (bez samej liczby wierszy, którą już mówi rzeczownik), bez „Σ”
   const tekstStopki = React.useMemo(() => {
@@ -695,18 +697,18 @@ export function PageTable({
         ? (edytowany.values[tytulowe.id] as string)
         : (tytulowe?.config.empty_label ?? "Bez tytułu");
 
-  // Tablica webu; ten sam węzeł dostaje telefon Projektów (MProjects, przełącznik „Tablica”)
-  const tablicaWezel = (
+  // Tablica webu; telefon Projektów (MProjects, przełącznik „Tablica”) rysuje ją ze swoimi wierszami i arkuszem
+  const tablicaDla = (wiersze: PageRow[], sumy: Map<string, string>, onOpen: (r: PageRow) => void) => (
     <BoardView
       fields={fields}
       // Pole „Repo” szablonu Projektów nie trafia na kartę (S2Table: c.k !== 'repo')
       visibleFields={widocznePola.filter((f) => f.id !== poleRepoTablicy?.id)}
-      rows={widoczneWiersze}
+      rows={wiersze}
       boardField={poleTablicy}
       today={today}
       readOnly={tylkoOdczyt}
       passwords={modul}
-      summaries={sumyGrup}
+      summaries={sumy}
       adding={dodawanie}
       addField={
         modul ? undefined : (
@@ -723,10 +725,7 @@ export function PageTable({
         if (poleTablicy) void store.updateCell(r, poleTablicy, wartosc);
       }}
       onAdd={(wartosc) => void dodajNaTablicy(wartosc)}
-      onOpen={(r) => {
-        setWArkuszu(true);
-        void store.startEdit(r);
-      }}
+      onOpen={onOpen}
       newCardId={nowaKarta}
       onNameNew={(r, nazwa) => {
         setNowaKarta(null);
@@ -769,7 +768,10 @@ export function PageTable({
             deleteRow: (r) => store.removeRow(r),
             duplicateRow: (r) => store.duplicateRows([r.id]),
             today,
-            board: poleTablicy ? tablicaWezel : null,
+            // Wiersze telefonu (bez zakładki i szukajki webu); szukajka MProjects tablicy nie zawęża
+            board: poleTablicy
+              ? (onOpen) => tablicaDla(wierszeTelefonu, sumyDla(groupRows(fields, wierszeTelefonu, poleTablicy.id), poleTablicy.id), onOpen)
+              : null,
             planClipboardClear: () => zaplanujSchowek(),
           }} />
         </div>
@@ -1016,7 +1018,11 @@ export function PageTable({
         {resetSejfu && <VaultResetDialog open onOpenChange={(o) => setResetSejfu(o)} />}
 
         {/* Układ Tablica (S2Table, .kboard) zamiast ramki z tabelą */}
-        {tablica && tablicaWezel}
+        {tablica &&
+          tablicaDla(widoczneWiersze, sumyGrup, (r) => {
+            setWArkuszu(true);
+            void store.startEdit(r);
+          })}
 
         {/* .frame > .inner: ramka 1,5 px, promień 12 px; tabela przewija się poziomo, gdy kolumny się nie mieszczą,
             a stopka „Nowy wiersz” z liczbą wierszy stoi pod nią w tej samej ramce */}

@@ -1535,6 +1535,30 @@ describe("PageTable", () => {
       expect(api.rows.map((r) => r.id)).toEqual(["row-1", "row-2"]);
     });
 
+    it("renderPhone: tablica telefonu z wierszy telefonu (bez zakładki webu), karta otwiera arkusz telefonu", async () => {
+      const user = userEvent.setup();
+      const b = blok("projects", [
+        { Nazwa: "Aktywny", Status: "W toku" },
+        { Nazwa: "Skończony", Status: "Zrobione" },
+      ]);
+      const widoki = templateViews("projects", b.fields, 2026);
+      // Web ma aktywną zakładkę „W toku”, więc „Skończony” znika z webu, ale nie z telefonu
+      b.content = { ...b.content, settings: { ...(b.content.settings as object), views: widoki, active_view_id: widoki[0].id } };
+      const onOpen = vi.fn();
+      render(
+        <PageTable
+          block={b}
+          today={TODAY}
+          templateKey="projects"
+          renderPhone={(api) => <div data-testid="telefon">{api.board?.(onOpen)}</div>}
+        />,
+      );
+      const telefon = screen.getByTestId("telefon");
+      expect(within(telefon).getByRole("article", { name: "Skończony" })).toBeInTheDocument();
+      await user.click(within(telefon).getByRole("article", { name: "Aktywny" }));
+      expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "row-1" }));
+    });
+
     it("renderPhone: „editRow” i „newRow” otwierają arkusz wiersza (istniejący i pusty szkic)", async () => {
       stanSejfu("odblokowany");
       let api: { rows: unknown[]; editRow: (r: never) => void; newRow: () => void } | null = null;

@@ -29,7 +29,8 @@ const KOLEJNOSC = ["wip", "todo", "paused", "done"];
 // Moduł Projekty na telefonie (MNProjects.dc.html): nagłówek („Wstecz”, menu, czarny „+”), tytuł z podpisem,
 // szukajka, przełącznik Lista / Tablica. Lista to jedna karta: nazwa, plakietki Statusu i Obszaru, po prawej termin
 // („do 20.11 · za 3 dni”, pomarańczowy gdy ≤ 3 dni i niezrobiony), bez terminu repo albo „bez terminu”.
-// Tablica to tablica webu z PageTable (`board`, null bez pola Statusu: wtedy bez przełącznika).
+// Tablica to tablica webu z PageTable (`board`, null bez pola Statusu: wtedy bez przełącznika); jej karta otwiera
+// ten sam arkusz MRowDetail co Lista.
 // Pola i opcje szablonu szukamy po nazwie, typie i etykiecie jak MBooks.
 export function MProjects({
   title,
@@ -42,7 +43,7 @@ export function MProjects({
   api: Pick<PhoneTableApi, "fields" | "allRows" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow">;
   today: IsoDate;
   menu?: React.ReactNode;
-  board: React.ReactNode;
+  board: PhoneTableApi["board"];
 }) {
   const [uklad, setUklad] = React.useState<"list" | "board">("list");
   const [szukaj, setSzukaj] = React.useState("");
@@ -78,7 +79,7 @@ export function MProjects({
       status: statusPole ? opcja("status", statusPole, normalizeValue(statusPole, wiersz.values[statusPole.id])) : null,
       obszar: obszarPole ? opcja("area", obszarPole, normalizeValue(obszarPole, wiersz.values[obszarPole.id])) : null,
       termin: typeof t === "string" && t !== "" ? t : null,
-      repo: typeof r === "string" ? r.trim().replace(/^https?:\/\/(www\.)?(github\.com\/)?/, "") : "",
+      repo: typeof r === "string" ? r.trim().replace(/^(https?:\/\/)?(www\.)?(github\.com\/)?/, "") : "",
     };
   });
 
@@ -158,7 +159,7 @@ export function MProjects({
         )}
 
         {uklad === "board" && board !== null ? (
-          <div className="-mx-4 overflow-x-auto px-4">{board}</div>
+          <div className="-mx-4 overflow-x-auto px-4">{board((r) => setWybrany(r.id))}</div>
         ) : widoczne.length === 0 ? (
           <p className="m-0 text-center text-xs text-muted-foreground">
             {R.length === 0 ? "Brak projektów. Dodaj pierwszy przyciskiem +." : "Brak projektów dla tej frazy."}
@@ -170,6 +171,7 @@ export function MProjects({
               let prawa = p.repo || "bez terminu";
               let pilny = false;
               if (p.termin) {
+                // Własny zapis zamiast relativeDue: inne słowa („za 3 dni”, „5 dni temu”) i część względna tylko do 14 dni
                 const [r, m, d] = p.termin.split("-");
                 const dni = Math.round((Date.parse(p.termin) - Date.parse(today)) / 864e5);
                 const wzgledny =
