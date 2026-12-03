@@ -24,13 +24,15 @@ import { MProjects } from "./table/mobile/m-projects";
 import { MWebsites } from "./table/mobile/m-websites";
 import { MSubs } from "./table/mobile/m-subs";
 
-// Przycisk „Więcej” w nagłówku telefonu: kwadrat 44 px jak .btng.ic z makiety
+// Przycisk „Więcej” (PageMenu) w nagłówku telefonu tabeli bez szablonu: kwadrat 44 px jak .btng.ic z makiety
 const PRZYCISK_WIECEJ =
   "inline-flex size-11 flex-none cursor-pointer items-center justify-center rounded-md border border-transparent bg-transparent p-0 font-[inherit] text-foreground hover:bg-accent";
 
 // Moduł z katalogu (Książki, Projekty, Strony WWW, Subskrypcje) wg S2Table: nagłówek z przyciskiem „Nowa …”,
 // tytuł 24 px (ikona zmienia się po najechaniu), opis szablonu i tabele. Bloków innych niż tabela już nie ma.
-// Telefon: nagłówek .m-head z „Wstecz” do /wiecej i menu modułu; moduły z katalogu mają własne ekrany (MNBooks, MNProjects, MNWebsites, Subskrypcje), ogólny nagłówek zostaje dla tabel bez szablonu.
+// Telefon: moduły z katalogu mają własne ekrany (MNBooks, MNProjects, MNWebsites, Subskrypcje) z „Więcej” → menu tabeli
+// (MTableMenu), a menu strony otwiera się z niego. Tabela bez szablonu ma ogólny nagłówek .m-head z „Wstecz” do /wiecej
+// i „Więcej” → PageMenu.
 // `pages` — cała lista stron dla „Przenieś wyżej / niżej” w menu modułu na telefonie.
 export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSummary[] }) {
   const { page } = data;
@@ -136,10 +138,15 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
     />
   );
   // „Ukryj moduł” w menu tabeli: ten sam zapis co przełącznik w Więcej → Moduły, potem ekran główny.
-  // Strony systemowej (Subskrypcje) nie da się ukryć, więc nie ma tej pozycji
+  // Strony systemowej (Subskrypcje) nie da się ukryć, a ukryty moduł otwarty po adresie już jest ukryty: bez pozycji
   const router = useRouter();
+  // Jedno ukrycie naraz: drugie stuknięcie w trakcie zapisu nic nie robi (jak m-modules)
+  const ukrywaRef = React.useRef(false);
   async function ukryjModul() {
+    if (ukrywaRef.current) return;
+    ukrywaRef.current = true;
     const wynik = await setModuleHidden(page.id, true).catch(() => null);
+    ukrywaRef.current = false;
     if (!wynik?.ok) {
       toast.error(wynik?.message ?? BLAD_ZAPISU);
       return;
@@ -147,7 +154,7 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
     toast("Moduł ukryty. Wróci w Więcej → Moduły.");
     router.push("/");
   }
-  const ukryj = page.isSystem ? undefined : ukryjModul;
+  const ukryj = page.isSystem || page.hidden ? undefined : ukryjModul;
 
   return (
     <>

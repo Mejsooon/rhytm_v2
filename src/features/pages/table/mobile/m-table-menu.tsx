@@ -38,7 +38,7 @@ const dalej = <ChevronRight size={18} aria-hidden="true" className="flex-none te
 // Menu tabeli na telefonie (MNTableMenu.dc.html): arkusz z tytułem modułu i ✕, grupy Sortuj / Grupuj / Filtr,
 // Kolumny / Nowa kolumna / Import z CSV i Kosz / Ukryj moduł. Sortuj, Grupuj i Kolumny otwierają podarkusz w tym
 // samym oknie; zmiany idą od razu do aktywnego widoku (`patchView`, `setGroupBy`), jak pasek tabeli na webie.
-// Filtr, Nowa kolumna i Import wołają obsługę ekranu; bez niej wiersza nie ma. Na końcu „Nazwa, ikona i usunięcie
+// Filtr, Nowa kolumna i Import zamykają menu i wołają obsługę ekranu (jego arkusz); bez obsługi wiersza nie ma. Na końcu „Nazwa, ikona i usunięcie
 // strony” (makieta go nie ma): zamyka menu i otwiera menu strony (`pageMenu`), które rysujemy zawsze obok arkusza,
 // żeby jego okno usuwania przetrwało zamknięcie menu.
 export function MTableMenu({
@@ -183,15 +183,24 @@ export function MTableMenu({
               view.filters.length === 0
                 ? "Brak"
                 : `${view.filters.length} ${formaFiltrow === "one" ? "aktywny" : formaFiltrow === "few" ? "aktywne" : "aktywnych"}`,
-              onFilter,
+              () => {
+                zamknij();
+                onFilter();
+              },
             )}
         </div>
         <div className={GRUPA}>
           {wiersz(<LayoutGrid size={16} />, "Kolumny", `${fields.length - ukryte.length} z ${fields.length}`, () =>
             setPod("kolumny"),
           )}
-          {!api.readOnly && onAddField && wiersz(<Plus size={16} />, "Nowa kolumna", null, onAddField)}
-          {!api.readOnly && onImport && wiersz(<Upload size={16} />, "Import z CSV", null, onImport)}
+          {!api.readOnly && onAddField && wiersz(<Plus size={16} />, "Nowa kolumna", null, () => {
+              zamknij();
+              onAddField();
+            })}
+          {!api.readOnly && onImport && wiersz(<Upload size={16} />, "Import z CSV", null, () => {
+              zamknij();
+              onImport();
+            })}
         </div>
         <div className={GRUPA}>
           <Link href="/ustawienia/kosz" className={WIERSZ}>

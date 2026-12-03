@@ -51,13 +51,15 @@ describe("MTableMenu (MNTableMenu)", () => {
   it("bez widoku: sort i grupa „Brak”, filtr „Brak” (z obsługą filtra)", async () => {
     const user = userEvent.setup();
     const onFilter = vi.fn();
-    menu({ onFilter }, {});
+    const { onClose } = menu({ onFilter }, {});
     expect(wiersz("Sortuj")).toHaveTextContent("Brak");
     expect(wiersz("Grupuj")).toHaveTextContent("Brak");
     expect(wiersz("Filtr")).toHaveTextContent("Brak");
     expect(wiersz("Kolumny")).toHaveTextContent("6 z 6");
     await user.click(wiersz("Filtr"));
     expect(onFilter).toHaveBeenCalled();
+    // Menu zamyka się samo, ekran otwiera tylko swój arkusz
+    expect(onClose).toHaveBeenCalled();
   });
 
   it("Filtr: odmiana liczby aktywnych", () => {
@@ -94,6 +96,17 @@ describe("MTableMenu (MNTableMenu)", () => {
     expect(api.patchView).toHaveBeenLastCalledWith({ sort: [] });
   });
 
+  it("Sortuj: stuknięcie pola sortowanego rosnąco ustawia malejąco", async () => {
+    const user = userEvent.setup();
+    const blok = stronaTestowa("books", "Książki", []).blocks.find((b) => b.type === "table")!;
+    const tytul = blok.fields.find((f) => f.name === "Tytuł")!;
+    const { api } = menu({}, { sort: [{ field_id: tytul.id, dir: "asc" }] });
+    expect(wiersz("Sortuj")).toHaveTextContent("Tytuł ↑");
+    await user.click(wiersz("Sortuj"));
+    await user.click(screen.getByRole("menuitemradio", { name: /Tytuł/ }));
+    expect(api.patchView).toHaveBeenLastCalledWith({ sort: [{ field_id: tytul.id, dir: "desc" }] });
+  });
+
   it("Grupuj: pola Wyboru i Statusu oraz „Brak”", async () => {
     const user = userEvent.setup();
     const { api, pole } = menu({}, {});
@@ -124,11 +137,13 @@ describe("MTableMenu (MNTableMenu)", () => {
     const user = userEvent.setup();
     const onAddField = vi.fn();
     const onImport = vi.fn();
-    menu({ onAddField, onImport, trashCount: 3 });
+    const { onClose } = menu({ onAddField, onImport, trashCount: 3 });
     await user.click(wiersz("Nowa kolumna"));
+    expect(onClose).toHaveBeenCalledTimes(1);
     await user.click(wiersz("Import z CSV"));
     expect(onAddField).toHaveBeenCalled();
     expect(onImport).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("link", { name: /^Kosz/ })).toHaveTextContent("3");
   });
 

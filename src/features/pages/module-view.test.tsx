@@ -164,6 +164,39 @@ describe("ModuleView", () => {
     expect(toast).toHaveBeenCalledWith("Moduł ukryty. Wróci w Więcej → Moduły.");
   });
 
+  it("telefon, Książki: błąd ukrycia pokazuje toast błędu i zostaje na stronie", async () => {
+    const user = userEvent.setup();
+    actions.setModuleHidden.mockResolvedValue({ ok: false, message: "Nie udało się" });
+    render(<ModuleView data={stronaTestowa("books", "Książki", [])} />);
+    await user.click(screen.getByRole("button", { name: "Więcej" }));
+    await user.click(await screen.findByRole("button", { name: /^Ukryj moduł/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nie udało się"));
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("telefon, Książki: dwa szybkie stuknięcia „Ukryj moduł” ukrywają raz", async () => {
+    const user = userEvent.setup();
+    let koniec: (v: { ok: true }) => void = () => {};
+    actions.setModuleHidden.mockImplementation(() => new Promise((r) => (koniec = r)));
+    render(<ModuleView data={stronaTestowa("books", "Książki", [])} />);
+    await user.click(screen.getByRole("button", { name: "Więcej" }));
+    const ukryj = await screen.findByRole("button", { name: /^Ukryj moduł/ });
+    await user.click(ukryj);
+    await user.click(ukryj);
+    koniec({ ok: true });
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+    expect(actions.setModuleHidden).toHaveBeenCalledTimes(1);
+  });
+
+  it("telefon: ukryty moduł otwarty po adresie nie ma „Ukryj moduł”", async () => {
+    const user = userEvent.setup();
+    const d = stronaTestowa("books", "Książki", []);
+    render(<ModuleView data={{ ...d, page: { ...d.page, hidden: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Więcej" }));
+    await screen.findByRole("dialog", { name: "Książki" });
+    expect(screen.queryByRole("button", { name: /^Ukryj moduł/ })).toBeNull();
+  });
+
   it("telefon, Książki: „Nazwa, ikona i usunięcie strony” otwiera menu strony", async () => {
     const user = userEvent.setup();
     render(<ModuleView data={stronaTestowa("books", "Książki", [])} />);
