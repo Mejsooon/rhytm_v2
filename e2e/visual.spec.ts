@@ -818,13 +818,13 @@ test.describe("ekrany z sesją", () => {
       return;
     }
 
-    // Telefon: lista (CMPasswords) z jednym hasłem dodanym przez „Nowe hasło” (arkusz wiersza)
+    // Telefon: lista (MNPasswords) z jednym hasłem dodanym przez „Dodaj hasło” (arkusz wiersza)
     await expect(
-      page.getByText(/^odblokowany · auto-blokada za /),
+      page.getByText(/^Sejf odblokowany · zablokuje się za /),
     ).toBeVisible({
       timeout: 20_000,
     });
-    await page.getByRole("button", { name: "Nowe hasło" }).click();
+    await page.getByRole("button", { name: "Dodaj hasło" }).filter({ visible: true }).click();
     const arkusz = page.getByRole("dialog", { name: "Nowy wiersz" });
     await expect(arkusz).toBeVisible();
     await arkusz.getByLabel("Serwis", { exact: true }).fill("GitHub");
@@ -839,10 +839,13 @@ test.describe("ekrany z sesją", () => {
     await page.waitForLoadState("networkidle");
     await zrzut(page, "hasla-lista", projekt);
 
-    // Rozwinięty wiersz (hasło pod maską, oczko, kopiowanie, „Edytuj”)
+    // Szczegóły (MNPasswordDetail: hasło pod maską, oczko, kopiowanie, generator, „Edytuj”)
     await wierszTelefonu.click();
-    await expect(wierszTelefonu).toHaveAttribute("aria-expanded", "true");
-    await zrzut(page, "hasla-rozwiniete", projekt);
+    const szczegoly = page.getByRole("dialog", { name: "Hasło" });
+    await expect(szczegoly.getByText("nigdzie ✓")).toBeVisible();
+    await zrzut(page, "hasla-szczegoly", projekt);
+    await szczegoly.getByRole("button", { name: "Zamknij" }).click();
+    await expect(szczegoly).toHaveCount(0);
 
     // Zablokowany sejf (CMVault) i reset (CMVaultReset)
     await page.getByRole("button", { name: "Zablokuj sejf" }).click();

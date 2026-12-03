@@ -26,13 +26,13 @@ import { MPasswords } from "./mobile/m-passwords";
 //   telefon (CMVaultSetup): pełny ekran poza opakowaniem treści, a „Anuluj” prowadzi do listy stron,
 // - ladowanie: sama głowa strony, bez tabeli i bez nakładki (nie mignie tabela przed sprawdzeniem sejfu),
 // - telefon (CMVault, CMPasswords): przy „ladowanie” sam nagłówek z linkiem „Wstecz”, przy zablokowanym sejfie pełny
-//   ekran „Sejf jest zablokowany” (bez tabeli pod rozmyciem), przy odblokowanym lista-akordeon `MPasswords` z tego samego
+//   ekran „Sejf jest zablokowany” (bez tabeli pod rozmyciem), przy odblokowanym lista `MPasswords` (MNPasswords) z tego samego
 //   magazynu co tabela (prop `renderPhone`). Układy webu i telefonu są oba w DOM, przełącza je CSS (800 px),
 // - zablokowany (S2Vault): tabela tylko do odczytu (sekrety jako „zablokowane”) pod rozmyciem, a na środku okno
 //   „Odblokuj sejf”; treść pod nakładką jest `inert` i `aria-hidden`, a wiersza tytułu nie ma (decyzja C1),
 // - odblokowany: tabela edytowalna,
 // - nieobslugiwany: baner z komunikatem i tabela tylko do odczytu.
-// Szukajka i chipy Kategorii telefonu to tymczasowy stan klienta (nie jest zapisywany); zawężają tylko listę telefonu,
+// Szukajka i chipy Kategorii telefonu to stan MPasswords (nie jest zapisywany); zawężają tylko listę telefonu,
 // po jawnych kolumnach Serwis, Login i URL (sekretów nie przeszukują). Web szuka szukajką paska tabeli.
 export function PasswordsView({ data }: { data: LoadedPage }) {
   const vault = useVault();
@@ -45,9 +45,6 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
     if (vault.status !== "brak") setAnulowano(false);
   }
 
-  // Telefon: tymczasowe zawężanie listy — fraza i id wybranej opcji Kategorii (null = „Wszystkie”)
-  const [fraza, setFraza] = React.useState("");
-  const [kategoriaId, setKategoriaId] = React.useState<string | null>(null);
   // „Dodaj hasło” w nagłówku webu dodaje wiersz tą samą drogą co „Nowy wiersz” tabeli
   const nowyWierszRef = React.useRef<(() => void) | null>(null);
 
@@ -111,7 +108,7 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
         aria-hidden={podOknem ? "true" : undefined}
         className={cn("flex min-w-0 flex-1 flex-col", (telefonBezTresci || ustawianie) && "max-[799px]:hidden")}
       >
-        {/* Telefon ma własny nagłówek: w MPasswords (odblokowany: „Zablokuj sejf”, „Nowe hasło”) albo na ekranie
+        {/* Telefon ma własny nagłówek: w MPasswords (odblokowany: „Zablokuj sejf”, „Dodaj hasło”) albo na ekranie
             ładowania i blokady powyżej. Web (S2Passwords .topbar): „Zablokuj teraz” i główny „Dodaj hasło” */}
         <ModuleHeader
           title="Hasła"
@@ -189,41 +186,9 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
                   templateKey="passwords"
                   title="Hasła"
                   newRowRef={nowyWierszRef}
-                  // Telefon (CMPasswords): lista z tego samego magazynu co tabela, zawężona szukajką i chipami
-                  // Kategorii telefonu (tylko jawne kolumny); poza odblokowanym sejfem nic
-                  renderPhone={(api) => {
-                    if (!odblokowany) return null;
-                    const kategoria = api.fields.find((f) => f.name === "Kategoria" && f.type === "select");
-                    // Wybrana opcja usunięta: chipy wracają do „Wszystkie”
-                    const wybrana = kategoria?.config.options?.some((o) => o.id === kategoriaId) ? kategoriaId : null;
-                    const szukana = fraza.trim().toLowerCase();
-                    const jawne = ["Serwis", "Login", "URL"]
-                      .map((nazwa) => api.fields.find((f) => f.name === nazwa && f.type !== "secret"))
-                      .filter((f) => f !== undefined);
-                    const wiersze = api.rows.filter((w) => {
-                      if (wybrana && kategoria && w.values[kategoria.id] !== wybrana) return false;
-                      if (szukana === "") return true;
-                      return jawne.some((pole) => {
-                        const wartosc = w.values[pole.id];
-                        return typeof wartosc === "string" && wartosc.toLowerCase().includes(szukana);
-                      });
-                    });
-                    return (
-                      <MPasswords
-                        fields={api.fields}
-                        rows={wiersze}
-                        fraza={fraza}
-                        onFraza={setFraza}
-                        kategoriaId={kategoriaId}
-                        onKategoria={setKategoriaId}
-                        onNewRow={api.newRow}
-                        onEditRow={api.editRow}
-                        onCreateOption={api.createOption}
-                        onRemoveOption={api.removeOption}
-                        planClipboardClear={api.planClipboardClear}
-                      />
-                    );
-                  }}
+                  // Telefon (MNPasswords): lista z tego samego magazynu co tabela; poza odblokowanym sejfem nic
+                  // (odmontowanie zrzuca stan listy i szczegółów)
+                  renderPhone={(api) => (odblokowany ? <MPasswords api={api} /> : null)}
                 />
               </div>
             )}

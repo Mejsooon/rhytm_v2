@@ -15,12 +15,15 @@ import { MPasswords } from "./m-passwords";
 
 const IV = btoa("iv-dwanascie");
 const SZYFR_GOOGLE = { v: 1, g: 1, iv: IV, ct: btoa("szyfrogram-google-1") };
-const SZYFR_NOTATKA = { v: 1, g: 1, iv: IV, ct: btoa("szyfrogram-notatka-1") };
 const SZYFR_GITHUB = { v: 1, g: 1, iv: IV, ct: btoa("szyfrogram-github-1") };
+const SZYFR_POCZTA = { v: 1, g: 1, iv: IV, ct: btoa("szyfrogram-poczta-1") };
 const JAWNE: Record<string, string> = {
+  // Mocne: 12 znaków, cyfra i symbol
   [SZYFR_GOOGLE.ct]: "k7#Vq2!mLp9z",
-  [SZYFR_NOTATKA.ct]: "Kody zapasowe w sejfie",
+  // Słabe: 11 znaków
   [SZYFR_GITHUB.ct]: "Gh_42!xTr8w",
+  // Słabe: bez symbolu
+  [SZYFR_POCZTA.ct]: "haslo1234567",
 };
 
 const POLA: PageField[] = [
@@ -47,7 +50,7 @@ const POLA: PageField[] = [
 const WIERSZE: PageRow[] = [
   {
     id: "r1",
-    values: { "f-serwis": "Google", "f-login": "mejson@example.com", "f-haslo": SZYFR_GOOGLE, "f-url": "accounts.google.com", "f-kat": "k-prywatne", "f-notatka": SZYFR_NOTATKA },
+    values: { "f-serwis": "Google", "f-login": "mejson@example.com", "f-haslo": SZYFR_GOOGLE, "f-url": "accounts.google.com", "f-kat": "k-prywatne" },
     position: 0,
     deletedAt: null,
   },
@@ -57,36 +60,33 @@ const WIERSZE: PageRow[] = [
     position: 1,
     deletedAt: null,
   },
+  { id: "r3", values: { "f-serwis": "Poczta", "f-login": "anna", "f-haslo": SZYFR_POCZTA, "f-kat": "k-praca" }, position: 2, deletedAt: null },
 ];
 
 function stan(status = "odblokowany") {
   const decrypt = vi.fn(async (v: { ct: string }) => JAWNE[v.ct] ?? null);
-  vault.state = { status, remainingMs: 292_000, decrypt, lock: vi.fn(), confirmReveal: async () => true };
+  vault.state = { status, remainingMs: 292_000, decrypt, encrypt: vi.fn(), lock: vi.fn(), confirmReveal: async () => true };
   return decrypt;
 }
 
-function widok(opcje: Partial<React.ComponentProps<typeof MPasswords>> = {}) {
-  const props = {
+function widok(rows: PageRow[] = WIERSZE) {
+  const api = {
     fields: POLA,
-    rows: WIERSZE,
-    fraza: "",
-    onFraza: vi.fn(),
-    kategoriaId: null,
-    onKategoria: vi.fn(),
-    onNewRow: vi.fn(),
-    onEditRow: vi.fn(),
-    onCreateOption: vi.fn(),
-    onRemoveOption: vi.fn(),
+    rows,
+    readOnly: false,
+    createOption: vi.fn(async () => "k-nowa"),
+    removeOption: vi.fn(async () => true),
+    newRow: vi.fn(),
+    editRow: vi.fn(),
+    updateCell: vi.fn(async () => true),
     planClipboardClear: vi.fn(() => true),
-    ...opcje,
+    today: "2026-12-03" as const,
   };
-  const wynik = render(<MPasswords {...props} />);
-  return { ...wynik, props, rerenderWidok: () => wynik.rerender(<MPasswords {...props} />) };
+  const wynik = render(<MPasswords api={api} />);
+  return { ...wynik, api, rerenderWidok: () => wynik.rerender(<MPasswords api={api} />) };
 }
 
-function wiersz(nazwa: RegExp) {
-  return screen.getByRole("button", { name: nazwa });
-}
+const baner = () => screen.queryByText(/są słabe|jest słabe|jest słabych/)?.parentElement ?? null;
 
 describe("MPasswords", () => {
   beforeEach(() => {
@@ -97,289 +97,142 @@ describe("MPasswords", () => {
     vi.unstubAllGlobals();
   });
 
-  it("nagłówek: Strony, Zablokuj sejf i Nowe hasło; tytuł, plakietka z odliczaniem i lista zwinięta", async () => {
+  it("nagłówek: Wstecz, Zablokuj sejf i Dodaj hasło; tytuł i podpis z odliczaniem", async () => {
     const user = userEvent.setup();
     stan();
-    const { props } = widok();
+    const { api } = widok();
     expect(screen.getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
     expect(screen.getByRole("heading", { level: 1, name: "Hasła" })).toBeInTheDocument();
-    expect(screen.getByText("odblokowany · auto-blokada za 4:52")).toBeInTheDocument();
+    expect(screen.getByText("Sejf odblokowany · zablokuje się za 4:52")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Zablokuj sejf" }));
-    expect((vault.state.lock as ReturnType<typeof vi.fn>)).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole("button", { name: "Nowe hasło" }));
-    expect(props.onNewRow).toHaveBeenCalledTimes(1);
-    expect(wiersz(/Google/)).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Hasło")).not.toBeInTheDocument();
+    expect(vault.state.lock as ReturnType<typeof vi.fn>).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Dodaj hasło" }));
+    expect(api.newRow).toHaveBeenCalledTimes(1);
   });
 
-  it("rozwinięcie nie odszyfrowuje niczego: hasło i notatka są pod maską", async () => {
-    const user = userEvent.setup();
-    const decrypt = stan();
-    widok();
-    await user.click(wiersz(/Google/));
-    expect(wiersz(/Google/)).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Hasło")).toBeInTheDocument();
-    expect(screen.getByText("Notatka")).toBeInTheDocument();
-    expect(screen.getAllByText("••••••••••")).toHaveLength(2);
-    expect(decrypt).not.toHaveBeenCalled();
-    expect(screen.queryByText("k7#Vq2!mLp9z")).not.toBeInTheDocument();
-  });
-
-  it("„Pokaż hasło” odszyfrowuje i pokazuje tekst, „Ukryj hasło” go chowa", async () => {
-    const user = userEvent.setup();
-    const decrypt = stan();
-    widok();
-    await user.click(wiersz(/Google/));
-    await user.click(screen.getByRole("button", { name: "Pokaż hasło" }));
-    expect(decrypt).toHaveBeenCalledTimes(1);
-    expect(decrypt).toHaveBeenCalledWith(SZYFR_GOOGLE);
-    expect(await screen.findByText("k7#Vq2!mLp9z")).toHaveAttribute("translate", "no");
-    // Notatka nadal pod maską: oczko hasła jej nie odsłania
-    expect(screen.queryByText("Kody zapasowe w sejfie")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Ukryj hasło" }));
-    expect(screen.queryByText("k7#Vq2!mLp9z")).not.toBeInTheDocument();
-  });
-
-  it("oczko nie ma aria-pressed (nazwa „Pokaż/Ukryj” niesie stan)", async () => {
-    const user = userEvent.setup();
-    stan();
-    widok();
-    await user.click(wiersz(/Google/));
-    expect(screen.getByRole("button", { name: "Pokaż hasło" })).not.toHaveAttribute("aria-pressed");
-    await user.click(screen.getByRole("button", { name: "Pokaż hasło" }));
-    await screen.findByText("k7#Vq2!mLp9z");
-    expect(screen.getByRole("button", { name: "Ukryj hasło" })).not.toHaveAttribute("aria-pressed");
-  });
-
-  it("„Pokaż” odrzuca wynik, gdy szyfrogram zmienił się w trakcie odszyfrowywania", async () => {
-    const user = userEvent.setup();
-    const decrypt = stan();
-    let koniec: (t: string) => void = () => {};
-    decrypt.mockImplementationOnce(() => new Promise<string>((r) => (koniec = r)));
-    const { props, rerender } = widok();
-    await user.click(wiersz(/Google/));
-    await user.click(screen.getByRole("button", { name: "Pokaż hasło" }));
-    // Zapis z arkusza podmienia szyfrogram, zanim wolne odszyfrowanie starego się skończy
-    const nowy = [{ ...WIERSZE[0], values: { ...WIERSZE[0].values, "f-haslo": { ...SZYFR_GITHUB } } }, WIERSZE[1]];
-    rerender(<MPasswords {...props} rows={nowy} />);
-    await act(async () => koniec("k7#Vq2!mLp9z"));
-    expect(screen.queryByText("k7#Vq2!mLp9z")).not.toBeInTheDocument();
-    expect(screen.getAllByText("••••••••••").length).toBeGreaterThan(0);
-  });
-
-  it("zmiana układu przez próg 800 px zwija rozwinięty wiersz i zrzuca tekst jawny", async () => {
-    const user = userEvent.setup();
-    stan();
-    let zmiana: () => void = () => {};
-    vi.stubGlobal("matchMedia", (zapytanie: string) => ({
-      matches: false,
-      media: zapytanie,
-      addEventListener: (_: string, f: () => void) => (zmiana = f),
-      removeEventListener: vi.fn(),
-    }));
-    widok();
-    await user.click(wiersz(/Google/));
-    await user.click(screen.getByRole("button", { name: "Pokaż hasło" }));
-    expect(await screen.findByText("k7#Vq2!mLp9z")).toBeInTheDocument();
-    act(() => zmiana());
-    expect(screen.queryByText("k7#Vq2!mLp9z")).not.toBeInTheDocument();
-    expect(wiersz(/Google/)).toHaveAttribute("aria-expanded", "false");
-  });
-
-  it("notatka ma własne „Pokaż notatkę”", async () => {
-    const user = userEvent.setup();
-    const decrypt = stan();
-    widok();
-    await user.click(wiersz(/Google/));
-    await user.click(screen.getByRole("button", { name: "Pokaż notatkę" }));
-    expect(decrypt).toHaveBeenCalledWith(SZYFR_NOTATKA);
-    expect(await screen.findByText("Kody zapasowe w sejfie")).toBeInTheDocument();
-    expect(screen.queryByText("k7#Vq2!mLp9z")).not.toBeInTheDocument();
-  });
-
-  it("zwinięcie czyści tekst jawny: po ponownym rozwinięciu znów maska", async () => {
-    const user = userEvent.setup();
-    stan();
-    widok();
-    await user.click(wiersz(/Google/));
-    await user.click(screen.getByRole("button", { name: "Pokaż hasło" }));
-    expect(await screen.findByText("k7#Vq2!mLp9z")).toBeInTheDocument();
-    await user.click(wiersz(/Google/));
-    expect(screen.queryByText("k7#Vq2!mLp9z")).not.toBeInTheDocument();
-    await user.click(wiersz(/Google/));
-    expect(screen.queryByText("k7#Vq2!mLp9z")).not.toBeInTheDocument();
-    expect(screen.getAllByText("••••••••••")).toHaveLength(2);
-  });
-
-  it("jedno rozwinięcie naraz: otwarcie drugiego wiersza zwija pierwszy i czyści jego tekst", async () => {
-    const user = userEvent.setup();
-    stan();
-    widok();
-    await user.click(wiersz(/Google/));
-    await user.click(screen.getByRole("button", { name: "Pokaż hasło" }));
-    expect(await screen.findByText("k7#Vq2!mLp9z")).toBeInTheDocument();
-    await user.click(wiersz(/GitHub/));
-    expect(wiersz(/Google/)).toHaveAttribute("aria-expanded", "false");
-    expect(wiersz(/GitHub/)).toHaveAttribute("aria-expanded", "true");
-    expect(screen.queryByText("k7#Vq2!mLp9z")).not.toBeInTheDocument();
-    // GitHub nie ma notatki: pole pominięte
-    expect(screen.queryByText("Notatka")).not.toBeInTheDocument();
-  });
-
-  it("blokada sejfu czyści odsłonięty tekst", async () => {
-    const user = userEvent.setup();
+  it("podpis odlicza razem z remainingMs", () => {
     stan();
     const { rerenderWidok } = widok();
-    await user.click(wiersz(/Google/));
-    await user.click(screen.getByRole("button", { name: "Pokaż hasło" }));
-    expect(await screen.findByText("k7#Vq2!mLp9z")).toBeInTheDocument();
-    stan("zablokowany");
+    vault.state = { ...vault.state, remainingMs: 61_000 };
     rerenderWidok();
-    expect(screen.queryByText("k7#Vq2!mLp9z")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Pokaż hasło" })).toBeDisabled();
+    expect(screen.getByText("Sejf odblokowany · zablokuje się za 1:01")).toBeInTheDocument();
   });
 
-  it("nowy szyfrogram hasła (zapis z arkusza) zrzuca odsłonięty tekst", async () => {
+  it("baner słabych haseł: liczba i nazwy; „Popraw” otwiera szczegóły pierwszego słabego", async () => {
     const user = userEvent.setup();
     stan();
-    const { props, rerender } = widok();
-    await user.click(wiersz(/Google/));
-    await user.click(screen.getByRole("button", { name: "Pokaż hasło" }));
-    expect(await screen.findByText("k7#Vq2!mLp9z")).toBeInTheDocument();
-    const nowy = [{ ...WIERSZE[0], values: { ...WIERSZE[0].values, "f-haslo": { ...SZYFR_GITHUB } } }, WIERSZE[1]];
-    rerender(<MPasswords {...props} rows={nowy} />);
-    expect(screen.queryByText("k7#Vq2!mLp9z")).not.toBeInTheDocument();
+    widok();
+    expect(await screen.findByText("2 hasła są słabe")).toBeInTheDocument();
+    expect(baner()).toHaveTextContent("2 hasła są słabe · GitHub, Poczta");
+    await user.click(screen.getByRole("button", { name: "Popraw" }));
+    const arkusz = screen.getByRole("dialog", { name: "Hasło" });
+    expect(within(arkusz).getByText("GitHub")).toBeInTheDocument();
   });
 
-  it("kopiowanie: odszyfrowuje, zapisuje do schowka, planuje czyszczenie i pokazuje dopisek, który znika po 30 s", async () => {
+  it("bez słabych haseł i przy zablokowanym sejfie baneru nie ma", async () => {
+    const decrypt = stan();
+    const { unmount } = widok([WIERSZE[0]]);
+    await act(async () => {});
+    expect(decrypt).toHaveBeenCalled();
+    expect(baner()).toBeNull();
+    unmount();
+    const zablokowany = stan("zablokowany");
+    widok();
+    await act(async () => {});
+    expect(zablokowany).not.toHaveBeenCalled();
+    expect(baner()).toBeNull();
+    expect(screen.getByText("Sejf zablokowany")).toBeInTheDocument();
+  });
+
+  it("wiersz: serwis i „login · kategoria”; kopiowanie pokazuje ✓ na 2 s i planuje czyszczenie schowka", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const decrypt = stan();
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-    const { props } = widok();
-    await user.click(wiersz(/Google/));
-    await user.click(screen.getByRole("button", { name: "Kopiuj hasło" }));
+    const { api } = widok();
+    expect(screen.getByText("mejson@example.com · Prywatne")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Kopiuj hasło: Google" }));
     expect(decrypt).toHaveBeenCalledWith(SZYFR_GOOGLE);
     expect(writeText).toHaveBeenCalledWith("k7#Vq2!mLp9z");
-    expect(props.planClipboardClear).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText("Skopiowano · schowek wyczyści się za 30 s")).toBeInTheDocument();
-    // Kopiowanie nie odsłania hasła na ekranie
+    expect(api.planClipboardClear).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole("button", { name: "Skopiowano hasło: Google" })).toBeInTheDocument();
+    expect(toast).toHaveBeenCalledWith("Skopiowano — schowek wyczyści się za 30 s");
     expect(screen.queryByText("k7#Vq2!mLp9z")).not.toBeInTheDocument();
     act(() => {
-      vi.advanceTimersByTime(30_000);
+      vi.advanceTimersByTime(2_000);
     });
-    expect(screen.queryByText("Skopiowano · schowek wyczyści się za 30 s")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Kopiuj hasło: Google" })).toBeInTheDocument();
   });
 
-  it("kopiowanie zablokowane w trakcie odszyfrowywania: nic nie trafia do schowka", async () => {
-    const user = userEvent.setup();
-    const decrypt = stan();
-    let odblokuj: (t: string) => void = () => {};
-    decrypt.mockImplementationOnce(() => new Promise<string>((r) => (odblokuj = r)));
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-    const { rerenderWidok, props } = widok();
-    await user.click(wiersz(/Google/));
-    await user.click(screen.getByRole("button", { name: "Kopiuj hasło" }));
-    const zablokowany = { ...vault.state, status: "zablokowany" };
-    vault.state = zablokowany;
-    rerenderWidok();
-    await act(async () => odblokuj("k7#Vq2!mLp9z"));
-    expect(writeText).not.toHaveBeenCalled();
-    expect(props.planClipboardClear).not.toHaveBeenCalled();
-  });
-
-  it("nieudany zapis do schowka: toast błędu, bez planu czyszczenia i dopisku", async () => {
+  it("nieudany zapis do schowka: toast błędu, bez planu czyszczenia i bez ✓", async () => {
     const user = userEvent.setup();
     stan();
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error("x")) } });
-    const { props } = widok();
-    await user.click(wiersz(/Google/));
-    await user.click(screen.getByRole("button", { name: "Kopiuj hasło" }));
+    const { api } = widok();
+    await user.click(screen.getByRole("button", { name: "Kopiuj hasło: Google" }));
     expect(toast.error).toHaveBeenCalledWith("Nie udało się skopiować.");
-    expect(props.planClipboardClear).not.toHaveBeenCalled();
-    expect(screen.queryByText(/Skopiowano/)).not.toBeInTheDocument();
+    expect(api.planClipboardClear).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Skopiowano hasło: Google" })).not.toBeInTheDocument();
   });
 
-  it("URL jest linkiem (adres bez schematu dostaje https://), pusty URL i pusta notatka są pomijane", async () => {
+  it("chipy Kategorii z liczbami zawężają listę; szukajka szuka po jawnych polach", async () => {
     const user = userEvent.setup();
-    stan();
-    widok({
-      rows: [
-        WIERSZE[0],
-        { id: "r3", values: { "f-serwis": "Poczta", "f-login": "anna", "f-haslo": SZYFR_GITHUB }, position: 2, deletedAt: null },
-      ],
-    });
-    await user.click(wiersz(/Google/));
-    const link = screen.getByRole("link", { name: "accounts.google.com" });
-    expect(link).toHaveAttribute("href", "https://accounts.google.com");
-    expect(link).toHaveAttribute("rel", "noopener noreferrer");
-    await user.click(wiersz(/Poczta/));
-    expect(screen.queryByText("URL")).not.toBeInTheDocument();
-    expect(screen.queryByText("Notatka")).not.toBeInTheDocument();
-  });
-
-  it("wiersz pokazuje Serwis, Login i plakietkę kategorii", () => {
     stan();
     widok();
-    const g = wiersz(/Google/);
-    expect(within(g).getByText("mejson@example.com")).toBeInTheDocument();
-    expect(within(g).getByText("Prywatne")).toBeInTheDocument();
-    expect(within(wiersz(/GitHub/)).getByText("Praca")).toBeInTheDocument();
-  });
-
-  it("„Edytuj” otwiera arkusz wiersza z tym wierszem", async () => {
-    const user = userEvent.setup();
-    stan();
-    const { props } = widok();
-    await user.click(wiersz(/GitHub/));
-    await user.click(screen.getByRole("button", { name: "Edytuj" }));
-    expect(props.onEditRow).toHaveBeenCalledWith(WIERSZE[1]);
-  });
-
-  it("szukajka: pole bez atrybutu name, z atrybutami przeciw menedżerom haseł; wpisanie woła onFraza", async () => {
-    const user = userEvent.setup();
-    stan();
-    const { props } = widok();
-    const pole = screen.getByRole("searchbox", { name: "Szukaj haseł" });
+    expect(screen.getByRole("button", { name: "Wszystkie 3" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("button", { name: "Praca 2" }));
+    expect(screen.queryByRole("button", { name: /^Google/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^GitHub/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Wszystkie 3" }));
+    const pole = screen.getByRole("searchbox", { name: "Szukaj w sejfie" });
     expect(pole).not.toHaveAttribute("name");
     expect(pole).toHaveAttribute("data-1p-ignore");
-    expect(pole).toHaveAttribute("autocomplete", "off");
-    await user.type(pole, "g");
-    expect(props.onFraza).toHaveBeenCalledWith("g");
+    await user.type(pole, "anna");
+    expect(screen.getByRole("button", { name: /^Poczta/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Google/ })).not.toBeInTheDocument();
   });
 
-  it("chipy Kategorii: „Wszystkie” + opcje z aria-pressed; wybór woła onKategoria", async () => {
+  it("„Edytuj kategorie” zostaje obok chipów", async () => {
     const user = userEvent.setup();
     stan();
-    const { props } = widok({ kategoriaId: "k-praca" });
-    expect(screen.getByRole("button", { name: "Praca" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Wszystkie" })).toHaveAttribute("aria-pressed", "false");
-    await user.click(screen.getByRole("button", { name: "Wszystkie" }));
-    expect(props.onKategoria).toHaveBeenCalledWith(null);
-    await user.click(screen.getByRole("button", { name: "Prywatne" }));
-    expect(props.onKategoria).toHaveBeenCalledWith("k-prywatne");
-  });
-
-  it("bez opcji Kategorii chipów nie ma, ale „Opcje kategorii” zostaje (da się dodać pierwszą)", async () => {
-    const user = userEvent.setup();
-    stan();
-    const pola = POLA.map((f) => (f.id === "f-kat" ? { ...f, config: { options: [] } } : f));
-    const { props } = widok({ fields: pola });
-    expect(screen.queryByRole("button", { name: "Wszystkie" })).not.toBeInTheDocument();
+    const { api } = widok();
     await user.click(screen.getByRole("button", { name: "Edytuj kategorie" }));
     await user.type(screen.getByRole("textbox", { name: "Nowa kategoria" }), "Bank");
     await user.click(screen.getByRole("button", { name: "Dodaj" }));
-    expect(props.onCreateOption).toHaveBeenCalledWith(expect.objectContaining({ id: "f-kat" }), "Bank");
+    expect(api.createOption).toHaveBeenCalledWith(expect.objectContaining({ id: "f-kat" }), "Bank");
   });
 
-  it("pusta lista: „Brak haseł…”, a przy zawężeniu „Nic nie znaleziono.”", () => {
+  it("stuknięcie wiersza otwiera szczegóły; „Edytuj” zamyka je i otwiera arkusz wiersza", async () => {
+    const user = userEvent.setup();
     stan();
-    const { unmount } = widok({ rows: [] });
+    const { api } = widok();
+    await user.click(screen.getByRole("button", { name: /^GitHub/ }));
+    const arkusz = screen.getByRole("dialog", { name: "Hasło" });
+    await user.click(within(arkusz).getByRole("button", { name: "Edytuj" }));
+    expect(api.editRow).toHaveBeenCalledWith(WIERSZE[1]);
+    expect(screen.queryByRole("dialog", { name: "Hasło" })).not.toBeInTheDocument();
+  });
+
+  it("blokada sejfu zamyka szczegóły", async () => {
+    const user = userEvent.setup();
+    stan();
+    const { rerenderWidok } = widok();
+    await user.click(screen.getByRole("button", { name: /^Google/ }));
+    expect(screen.getByRole("dialog", { name: "Hasło" })).toBeInTheDocument();
+    stan("zablokowany");
+    act(() => rerenderWidok());
+    expect(screen.queryByRole("dialog", { name: "Hasło" })).not.toBeInTheDocument();
+  });
+
+  it("pusta lista: „Brak haseł…”, a przy zawężeniu „Nic nie znaleziono.”", async () => {
+    const user = userEvent.setup();
+    stan();
+    const { unmount } = widok([]);
     expect(screen.getByText("Brak haseł. Dodaj pierwsze przyciskiem +.")).toBeInTheDocument();
     unmount();
-    widok({ rows: [], fraza: "xyz" });
+    widok();
+    await user.type(screen.getByRole("searchbox", { name: "Szukaj w sejfie" }), "xyz");
     expect(screen.getByText("Nic nie znaleziono.")).toBeInTheDocument();
   });
 });

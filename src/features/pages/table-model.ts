@@ -19,6 +19,8 @@ export type PageRow = {
   values: Record<string, unknown>;
   position: number;
   deletedAt: string | null;
+  // Ostatnia zmiana wiersza (page_rows.updated_at); brak w wierszach tworzonych po stronie klienta
+  updatedAt?: string | null;
 };
 
 export type SortKey = { field_id: string; dir: "asc" | "desc" };
