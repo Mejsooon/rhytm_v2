@@ -187,7 +187,7 @@ describe("szablon Subscriptions", () => {
     expect(TEMPLATES.subscriptions).toMatchObject({
       name: "Subskrypcje",
       icon: "lucide:wallet",
-      desc: "Twoje subskrypcje i ich odnowienia.",
+      desc: "Stałe płatności i odnowienia. Odnowienia pokazujemy w kalendarzu dzień wcześniej.",
     });
     expect(bloki).toHaveLength(1);
     expect(tabela.fields.map((f) => [f.name, f.type])).toEqual([
@@ -250,12 +250,12 @@ function polaSzablonu(key: "books" | "projects" | "websites" | "subscriptions"):
 
 describe("szablony po polsku", () => {
   it("nazwy, opisy, tekst przycisku i rzeczownik z makiety S2Table", () => {
-    expect(TEMPLATES.books).toMatchObject({ name: "Książki", newLabel: "Nowa książka", noun: ["książka", "książki", "książek"] });
-    expect(TEMPLATES.projects).toMatchObject({ name: "Projekty", newLabel: "Nowy projekt", noun: ["projekt", "projekty", "projektów"] });
-    expect(TEMPLATES.websites).toMatchObject({ name: "Strony WWW", newLabel: "Nowa strona", noun: ["strona", "strony", "stron"] });
+    expect(TEMPLATES.books).toMatchObject({ name: "Książki", newLabel: "Dodaj książkę", noun: ["książka", "książki", "książek"] });
+    expect(TEMPLATES.projects).toMatchObject({ name: "Projekty", newLabel: "Dodaj projekt", noun: ["projekt", "projekty", "projektów"] });
+    expect(TEMPLATES.websites).toMatchObject({ name: "Strony WWW", newLabel: "Dodaj stronę", noun: ["strona", "strony", "stron"] });
     expect(TEMPLATES.subscriptions).toMatchObject({
       name: "Subskrypcje",
-      newLabel: "Nowa subskrypcja",
+      newLabel: "Dodaj subskrypcję",
       noun: ["subskrypcja", "subskrypcje", "subskrypcji"],
     });
   });

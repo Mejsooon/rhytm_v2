@@ -283,6 +283,36 @@ describe("PageTable", () => {
     });
   });
 
+  describe("kafelki nad tabelą (NWTable KPIS)", () => {
+    it("Książki: cztery kafelki, klik w cel otwiera okno i zapisuje year_goal", async () => {
+      render(<PageTable block={blok("books", BOOKS)} today={TODAY} templateKey="books" />);
+      const pas = screen.getByRole("region", { name: "Podsumowanie" });
+      expect(within(pas).getAllByTestId("kafelek")).toHaveLength(4);
+      expect(pas).toHaveTextContent("Przeczytane w 20266/ 12cel roczny 50%");
+      await userEvent.click(within(pas).getByRole("button", { name: /Ustaw cel roczny/ }));
+      const okno = await screen.findByRole("dialog", { name: "Cel roczny" });
+      const pole = within(okno).getByLabelText("Cel na rok");
+      await userEvent.clear(pole);
+      await userEvent.click(within(okno).getByRole("button", { name: "Zapisz" }));
+      expect(within(okno).getByText("Wpisz liczbę od 1 do 1000.")).toBeInTheDocument();
+      expect(actions.saveTableSettings).not.toHaveBeenCalledWith(expect.anything(), { year_goal: expect.anything() });
+      await userEvent.type(pole, "20");
+      await userEvent.click(within(okno).getByRole("button", { name: "Zapisz" }));
+      expect(actions.saveTableSettings).toHaveBeenCalledWith(expect.any(String), { year_goal: 20 });
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Cel roczny" })).not.toBeInTheDocument());
+      expect(pas).toHaveTextContent("/ 20");
+    });
+
+    it("Projekty mają kafelki bez akcji; tabela bez szablonu nie ma paska", () => {
+      const { unmount } = render(<PageTable block={blok("projects", PROJECTS)} today={TODAY} templateKey="projects" />);
+      expect(screen.getByRole("region", { name: "Podsumowanie" })).toHaveTextContent("W toku3z 8aktywne");
+      expect(within(screen.getByRole("region", { name: "Podsumowanie" })).queryByRole("button")).toBeNull();
+      unmount();
+      render(<PageTable block={stronaTestowa(null, "Pusta", [{ Nazwa: "a" }]).blocks[0]} today={TODAY} templateKey={null} />);
+      expect(screen.queryByRole("region", { name: "Podsumowanie" })).toBeNull();
+    });
+  });
+
   describe("filtr", () => {
     it("warunek zawęża tabelę i od razu zapisuje settings.filters", async () => {
       const user = userEvent.setup();
@@ -1103,6 +1133,33 @@ describe("PageTable", () => {
     afterEach(() => {
       vi.useRealTimers();
       vi.unstubAllGlobals();
+    });
+
+    it("kafelki kondycji tylko przy otwartym sejfie, liczone z odszyfrowanych haseł", async () => {
+      stanSejfu("odblokowany");
+      const { rerender } = render(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
+      const pas = await screen.findByRole("region", { name: "Podsumowanie" });
+      // „jawne-haslo-A” ma 13 znaków, ale bez znaku specjalnego i cyfry: słabe
+      expect(pas).toHaveTextContent("Hasła12 zaszyfrowane pola");
+      expect(pas).toHaveTextContent("Słabe hasła1do zmiany");
+      expect(pas).toHaveTextContent("Kondycja sejfu0%słaba");
+      // Jedno odszyfrowanie na wiersz, bez pętli renderów
+      expect(vault.state.decrypt).toHaveBeenCalledTimes(1);
+      stanSejfu("zablokowany");
+      rerender(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
+      expect(screen.queryByRole("region", { name: "Podsumowanie" })).toBeNull();
+    });
+
+    it("blokada sejfu zapomina odszyfrowane hasła: po ponownym otwarciu nic nie wraca przed nowym odszyfrowaniem", async () => {
+      stanSejfu("odblokowany");
+      const { rerender } = render(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
+      expect(await screen.findByRole("region", { name: "Podsumowanie" })).toHaveTextContent("Słabe hasła1");
+      stanSejfu("zablokowany");
+      rerender(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
+      stanSejfu("odblokowany");
+      vault.state.decrypt = vi.fn(() => new Promise<string>(() => {}));
+      rerender(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
+      expect(screen.queryByRole("region", { name: "Podsumowanie" })).toBeNull();
     });
 
     it("odblokowany: kolumna „Akcje”, plakietki „szyfr.”, bez „+” dodającego kolumnę", () => {

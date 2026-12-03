@@ -771,8 +771,8 @@ test.describe("ekrany z sesją", () => {
         timeout: 20_000,
       });
 
-      // Wiersz z hasłem (S2Passwords: odblokowany) z „Nowe hasło” w nagłówku
-      await page.getByRole("button", { name: "Nowe hasło", exact: true }).click();
+      // Wiersz z hasłem (S2Passwords: odblokowany) z „Dodaj hasło” w nagłówku
+      await page.getByRole("button", { name: "Dodaj hasło", exact: true }).click();
       const wiersz = page.locator("tbody tr:has(input)");
       await expect(wiersz).toHaveCount(1);
       const serwis = wiersz.getByRole("textbox", {
@@ -1096,6 +1096,10 @@ test.describe("ekrany z sesją", () => {
       await zrzut(page, "strony-subscriptions-wiersz", projekt);
       return;
     }
+    // Web startuje w widoku „Karty” (NWMain): trzy kafelki w grupach
+    await expect(page.getByRole("article")).toHaveCount(3);
+    await zrzut(page, "strony-subscriptions-karty", projekt);
+    await page.getByRole("radio", { name: "Tabela" }).click();
     await expect(page.locator("tbody tr:has(input)")).toHaveCount(3);
     await expect(page.getByTestId("karta").filter({ visible: true })).toHaveCount(4);
     await zrzut(page, "strony-subscriptions", projekt);

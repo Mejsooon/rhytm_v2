@@ -93,7 +93,7 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
   const sciezka = tytul.trim() === "" ? "Bez tytułu" : tytul;
   const szablon = page.templateKey ? TEMPLATES[page.templateKey] : null;
   const tabele = data.blocks.filter((b) => b.type === "table").sort((a, b) => a.position - b.position);
-  // Przycisk główny nagłówka (S2Books: „Nowa książka”) dodaje wiersz do pierwszej tabeli modułu
+  // Przycisk główny nagłówka (NWBooks: „Dodaj książkę”) dodaje wiersz do pierwszej tabeli modułu
   const pierwszaTabela = tabele[0];
   const nowyWierszRef = React.useRef<(() => void) | null>(null);
   // Subskrypcje na telefonie (CMSubs): tabela z polami Kwota cykliczna i Data odnowienia ma własny ekran

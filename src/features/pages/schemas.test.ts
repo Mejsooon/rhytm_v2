@@ -37,3 +37,12 @@ describe("importOptionsSchema", () => {
     expect(importOptionsSchema.safeParse({ "new:0": [{ id: "o", label: "A", color: "#15803d" }] }).success).toBe(true);
   });
 });
+
+describe("tableSettingsPatchSchema: year_goal", () => {
+  it("liczba całkowita od 1 do 1000", () => {
+    expect(tableSettingsPatchSchema.safeParse({ year_goal: 24 }).success).toBe(true);
+    expect(tableSettingsPatchSchema.safeParse({ year_goal: 0 }).success).toBe(false);
+    expect(tableSettingsPatchSchema.safeParse({ year_goal: 1001 }).success).toBe(false);
+    expect(tableSettingsPatchSchema.safeParse({ year_goal: 2.5 }).success).toBe(false);
+  });
+});

@@ -31,6 +31,7 @@ const bezUstawien: TableSettings = {
   group_by: null,
   layout: "table",
   collapsed_groups: {},
+  year_goal: null,
 };
 
 // Szablon z id pól i opcji, jak po create_page

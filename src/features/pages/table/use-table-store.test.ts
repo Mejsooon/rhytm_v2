@@ -817,6 +817,17 @@ describe("useTableStore", () => {
       expect(result.current.settings.views).toEqual([]);
     });
 
+    it("year_goal: brak w ustawieniach = null; setYearGoal zapisuje patch", async () => {
+      const b = blok();
+      const { result } = renderHook(() => useTableStore(b, undefined, null));
+      expect(result.current.settings.year_goal).toBeNull();
+      await act(async () => {
+        await result.current.setYearGoal(20);
+      });
+      expect(actions.saveTableSettings).toHaveBeenCalledWith(b.id, { year_goal: 20 });
+      expect(result.current.settings.year_goal).toBe(20);
+    });
+
     it("bez szablonu i bez opcji templateKey: bez zapisu", async () => {
       const b = blok();
       renderHook(() => useTableStore(b, undefined, null));

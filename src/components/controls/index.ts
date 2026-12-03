@@ -33,3 +33,4 @@ export { Kbd } from "./kbd";
 export { Avatar } from "./avatar";
 export { Progress } from "./progress";
 export { EmptyState } from "./empty-state";
+export { KpiStrip, type KpiItem } from "./kpi-strip";

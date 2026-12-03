@@ -297,10 +297,34 @@ test.describe("strony", () => {
     await expect(wiersze).toHaveCount(4);
   });
 
+  test("Books: cel roczny z kafelka „Przeczytane” zostaje po odświeżeniu", async ({ page }, info) => {
+    test.skip(info.project.name !== "web", "układ webowy");
+    await zalozKontoStron(page, info.project.name);
+    await utworzBooks(page);
+
+    const kafelek = page.getByRole("button", { name: /^Ustaw cel roczny: Przeczytane w \d{4}/ });
+    await expect(kafelek).toContainText("/ 12");
+    await kafelek.click();
+    const okno = page.getByRole("dialog", { name: "Cel roczny" });
+    await okno.getByRole("textbox", { name: "Cel na rok" }).fill("0");
+    await okno.getByRole("button", { name: "Zapisz" }).click();
+    await expect(okno.getByText("Wpisz liczbę od 1 do 1000.")).toBeVisible();
+    await okno.getByRole("textbox", { name: "Cel na rok" }).fill("20");
+    const zapis = page.waitForResponse(AKCJA_SERWERA);
+    await okno.getByRole("button", { name: "Zapisz" }).click();
+    await zapis;
+    await expect(okno).toBeHidden();
+    await expect(kafelek).toContainText("/ 20");
+    await page.reload();
+    await expect(kafelek).toContainText("/ 20");
+  });
+
   test("Subscriptions: szablon, kwota, cykl, sumy", async ({ page }, info) => {
     test.skip(info.project.name !== "web", "układ webowy");
     await zalozKontoStron(page, info.project.name);
     await utworzSubscriptions(page);
+    // Moduł startuje w widoku „Karty” (NWMain); pełna tabela jest pod „Tabela”
+    await page.getByRole("radio", { name: "Tabela" }).click();
 
     const sumaMiesieczna = page.getByTestId("karta").filter({ hasText: "Miesięcznie łącznie" }).filter({ visible: true });
     const sumaRoczna = page.getByTestId("karta").filter({ hasText: "Rocznie łącznie" }).filter({ visible: true });

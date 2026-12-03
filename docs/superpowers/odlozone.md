@@ -328,3 +328,21 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Przerwa w siłowni bez „dalej 72,5×5”; szablony bez „ok. N min” (baza nie zna czasu trwania szablonu).
 - Ćwiczenie na telefonie: zakres wspólny z webem (po zmianie szerokości okna web może pokazać „3 mies.” bez przycisku tego zakresu).
 - Przegląd (Minor): szybkie stuknięcia „Jak się czułeś?” mogą cofnąć widok do starej wartości przy błędzie pierwszego zapisu; pasek dni w planie siłowni pozwala wybrać miniony dzień tygodnia (od razu „pominięty”); wybrany sport wskakuje na pierwszy kafel (kafle się przesuwają); etykiety miesięcy wykresu „Rok” łączą ten sam miesiąc z dwóch lat; akcje przesunięcia wiersza listy są przed wierszem w kolejności fokusu.
+
+## Northwind, etap 6 część 1 (Moduły web, 2026-12-03)
+- „Tabela” w Subskrypcjach bez wspólnej góry z Kartami (pasek, liczby, zakładki, przełącznik kalendarza) jak w `NWMain`; filtr i fraza z Kart nie przechodzą do tabeli.
+- Wybór Karty/Tabela niezapamiętany (ryzyko hydracji przy `localStorage`).
+- Okno „Dodaj subskrypcję”:
+  - cena przyjmuje „Infinity” i „1e3”, a odrzuca „1.234,50”;
+  - pola okna pochodzą z danych serwera, nie z magazynu (kategoria dodana chwilę wcześniej w Tabeli nie pojawi się w oknie);
+  - brak toastu „Dodano” z „Cofnij”;
+  - Enter niczego nie wysyła;
+  - tabela bez Kwoty cyklicznej wymaga ceny, a potem ją pomija.
+- Kafelki Subskrypcji:
+  - szybki podwójny klik „Wstrzymaj” daje dwa toasty;
+  - filtr kategorii działa po etykiecie, a nie po id opcji;
+  - `SubscriptionCards` i `BulkBar` renderują się w ukrytej tabeli pod Kartami.
+- Cel roczny Książek (`year_goal`) nie jest związany z rokiem, więc przechodzi na następny.
+- `setYearGoal` nie czeka na zapis szablonu widoków (`poZapisieSzablonu`); przy równoczesnym zapisie jeden z nich może zginąć (wąski wyścig).
+- Średnia ocena Książek liczy oceny 0 (makieta tylko > 0).
+- Kafelki Haseł odszyfrowują wszystkie wiersze przy każdej zmianie wierszy.

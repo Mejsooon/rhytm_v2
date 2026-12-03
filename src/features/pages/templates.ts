@@ -73,7 +73,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     name: "Książki",
     icon: "lucide:book-open",
     desc: "Twoje książki: czytane, przeczytane i na później.",
-    newLabel: "Nowa książka",
+    newLabel: "Dodaj książkę",
     noun: ["książka", "książki", "książek"],
     views: [
       { name: "Czytam", filters: [{ field: "status", op: "in", option: ["reading"] }] },
@@ -128,7 +128,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     name: "Projekty",
     icon: "lucide:rocket",
     desc: "Projekty na studia, własne i dla klientów.",
-    newLabel: "Nowy projekt",
+    newLabel: "Dodaj projekt",
     noun: ["projekt", "projekty", "projektów"],
     views: [
       { name: "W toku", filters: [{ field: "status", op: "in", option: ["wip"] }] },
@@ -184,7 +184,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
     name: "Strony WWW",
     icon: "lucide:globe",
     desc: "Strony, które zbudowałeś albo budujesz dla klientów.",
-    newLabel: "Nowa strona",
+    newLabel: "Dodaj stronę",
     noun: ["strona", "strony", "stron"],
     views: [
       { name: "Na żywo", filters: [{ field: "status", op: "in", option: ["live"] }] },
@@ -240,8 +240,8 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
   subscriptions: {
     name: "Subskrypcje",
     icon: "lucide:wallet",
-    desc: "Twoje subskrypcje i ich odnowienia.",
-    newLabel: "Nowa subskrypcja",
+    desc: "Stałe płatności i odnowienia. Odnowienia pokazujemy w kalendarzu dzień wcześniej.",
+    newLabel: "Dodaj subskrypcję",
     noun: ["subskrypcja", "subskrypcje", "subskrypcji"],
     views: [
       { name: "Aktywne", filters: [{ field: "active", op: "checked" }] },

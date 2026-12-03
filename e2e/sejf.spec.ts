@@ -144,8 +144,8 @@ test.describe("sejf", () => {
     ).toHaveCount(0);
     sprawdzZadania();
 
-    // „Nowe hasło” w nagłówku zakłada wiersz na serwerze; kursor trafia do komórki Serwis
-    await page.getByRole("button", { name: "Nowe hasło", exact: true }).click();
+    // „Dodaj hasło” w nagłówku zakłada wiersz na serwerze; kursor trafia do komórki Serwis
+    await page.getByRole("button", { name: "Dodaj hasło", exact: true }).click();
     const wiersz = page.locator("tbody tr:has(input)");
     await expect(wiersz).toHaveCount(1);
     await expect(
