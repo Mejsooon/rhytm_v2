@@ -29,7 +29,7 @@ const PRZYCISK_WIECEJ =
 
 // Moduł z katalogu (Książki, Projekty, Strony WWW, Subskrypcje) wg S2Table: nagłówek z przyciskiem „Nowa …”,
 // tytuł 24 px (ikona zmienia się po najechaniu), opis szablonu i tabele. Bloków innych niż tabela już nie ma.
-// Telefon: nagłówek .m-head z „Wstecz” do /wiecej i menu modułu; Subskrypcje (CMSubs) i Książki (MNBooks) mają własny ekran.
+// Telefon: nagłówek .m-head z „Wstecz” do /wiecej i menu modułu; moduły z katalogu mają własne ekrany (MNBooks, MNProjects, MNWebsites, Subskrypcje), ogólny nagłówek zostaje dla tabel bez szablonu.
 // `pages` — cała lista stron dla „Przenieś wyżej / niżej” w menu modułu na telefonie.
 export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSummary[] }) {
   const { page } = data;
