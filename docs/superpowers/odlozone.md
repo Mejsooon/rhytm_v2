@@ -320,3 +320,11 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Kafelek „Najdłuższa seria” porównuje surowe dni i tygodnie; role=status w heatmapie i karcie snu ogłasza każde najechanie; nazwa przycisku ilościowego bez „dziś nie w planie”; „0 z 0” w opisie wykresu tygodniowego (etap 4).
 - Etap 5 (Sport, web): wariant „Twój sport: X” (kolumna `tracked_sports` już jest; wymaga wczytania do profilu Sportu i wariantu nagłówka); przycisk „Pusty trening” i etykieta „Zacznij” na liście szablonów; akcje zbiorcze zaznaczenia w tabeli; „Cofnij” po „Pomiń”.
 - Etap 5 (przegląd gałęzi): pominięta sesja (`skipped_at`) nadal widoczna w kalendarzu głównym i na Dziś; pominięte i minione wystąpienia szablonu znikają z tabeli Sportu zamiast stać jako „Pominięty” (`templateOccurrences` zaczyna od dziś); brak „Cofnij” po „Usuń trening” i „Usuń trening” w oknie „Zmień termin” dla biegu / innego sportu; e2e „Dodaj trening → Bieg → Zrobiony”, „Pomiń”, „Nowy widok”; zapisany `filter` z bazy bez walidacji (jeden zły jsonb wysypie /sport); stopka „1–0 z 16”; przy starcie 23:59 koniec terminu 23:59; limit 20 widoków w wyścigu; pgTAP bez testu RLS dla SELECT i kaskady.
+
+## Northwind, etap 5 część 2 (Sport na telefonie, 2026-12-02)
+- Bieg: Trasa i Buty (decyzja Mejsona, brak miejsca w bazie).
+- Plan siłowni: „Powtarzaj”, przypomnienie, sprawdzanie kolizji w kalendarzu, „Ten i następne w serii” (decyzja Mejsona).
+- „Twój sport” na webie (telefon zrobiony).
+- Przerwa w siłowni bez „dalej 72,5×5”; szablony bez „ok. N min” (baza nie zna czasu trwania szablonu).
+- Ćwiczenie na telefonie: zakres wspólny z webem (po zmianie szerokości okna web może pokazać „3 mies.” bez przycisku tego zakresu).
+- Przegląd (Minor): szybkie stuknięcia „Jak się czułeś?” mogą cofnąć widok do starej wartości przy błędzie pierwszego zapisu; pasek dni w planie siłowni pozwala wybrać miniony dzień tygodnia (od razu „pominięty”); wybrany sport wskakuje na pierwszy kafel (kafle się przesuwają); etykiety miesięcy wykresu „Rok” łączą ten sam miesiąc z dwóch lat; akcje przesunięcia wiersza listy są przed wierszem w kolejności fokusu.

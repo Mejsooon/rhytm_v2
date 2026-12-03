@@ -220,6 +220,8 @@ describe("loadSportMonth", () => {
       weeklyWorkoutsGoal: 3,
       kmGoalOn: false,
       weeklyKmGoal: 30,
+      // Brak tracked_sports w profilu = bieg i siłownia włączone
+      tracked: { run: { on: true, goal: null }, gym: { on: true, goal: null } },
     });
   });
 

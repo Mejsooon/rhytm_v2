@@ -50,8 +50,8 @@ describe("SportView na telefonie", () => {
 
   const dodaj = async () => {
     render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    await userEvent.click(within(telefon()).getByRole("button", { name: "Dodaj aktywność" }));
-    return screen.getByRole("dialog", { name: "Dodaj aktywność" });
+    await userEvent.click(within(telefon()).getByRole("button", { name: "Dodaj trening" }));
+    return screen.getByRole("dialog", { name: "Dodaj trening" });
   };
 
   it("„+” → „Bieg” przechodzi na adres nowego biegu (ten sam co web)", async () => {
@@ -63,18 +63,24 @@ describe("SportView na telefonie", () => {
     );
   });
 
-  it("czip szablonu otwiera planowanie z tym szablonem i nie startuje treningu", async () => {
+  it("czip szablonu dziś startuje trening z tym szablonem (MNSportAdd → MNGym)", async () => {
     const arkusz = await dodaj();
     await userEvent.click(within(arkusz).getByRole("button", { name: "Push" }));
-    const okno = screen.getByRole("dialog", { name: "Zaplanuj trening na siłowni" });
-    expect(within(okno).getByRole("radio", { name: /Push/ })).toBeChecked();
+    await waitFor(() => expect(createGymSession).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-17", templateId: SZABLON_PUSH })));
+    expect(push).toHaveBeenCalledWith("/sport/trening/nowa-sesja");
+  });
+
+  it("„Zaplanuj trening” otwiera planowanie i nie startuje treningu", async () => {
+    const arkusz = await dodaj();
+    await userEvent.click(within(arkusz).getByRole("button", { name: /^Zaplanuj trening/ }));
+    expect(screen.getByRole("dialog", { name: "Zaplanuj trening na siłowni" })).toBeInTheDocument();
     expect(createGymSession).not.toHaveBeenCalled();
   });
 
-  it("„Inna aktywność” otwiera okno aktywności", async () => {
+  it("„Inny sport” otwiera okno aktywności", async () => {
     const arkusz = await dodaj();
-    await userEvent.click(within(arkusz).getByRole("button", { name: /^Inna aktywność/ }));
-    expect(screen.queryByRole("dialog", { name: "Dodaj aktywność" })).not.toBeInTheDocument();
+    await userEvent.click(within(arkusz).getByRole("button", { name: /^Inny sport/ }));
+    expect(screen.queryByRole("dialog", { name: "Dodaj trening" })).not.toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: /aktywno|inny sport/i })).toBeInTheDocument();
   });
 

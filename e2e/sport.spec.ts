@@ -292,7 +292,7 @@ test.describe("sport (telefon)", () => {
     test.skip(info.project.name !== "mobile", "układ telefonu");
   });
 
-  test("„+” → bieg → „Aktywności”; szablon → planowanie → „Rozpocznij teraz” → pasek postępu", async ({
+  test("„Dodaj trening” → bieg → lista miesiąca; szablon dziś → trening startuje → licznik serii", async ({
     page,
   }, info) => {
     const userId = await zalozKontoNawykow(page, info.project.name);
@@ -304,48 +304,27 @@ test.describe("sport (telefon)", () => {
 
     await page.goto("/sport");
     const m = page.getByTestId("m-sport");
-    const dodaj = page.getByRole("dialog", { name: "Dodaj aktywność" });
-    await m.getByRole("button", { name: "Dodaj aktywność" }).click();
+    const dodaj = page.getByRole("dialog", { name: "Dodaj trening" });
+    await m.getByRole("button", { name: "Dodaj trening" }).click();
     await dodaj.getByRole("button", { name: /^Bieg/ }).click();
+    // Pełny ekran MNRunNew: kafle Dystans i Czas
     const arkusz = page.getByRole("dialog", { name: "Nowy bieg" });
-    // Start z makiety: 10,0 km i 52:00
-    const dystans = arkusz.getByLabel("Dystans (km)");
-    await expect(dystans).toHaveValue("10,0");
-    await arkusz.getByRole("button", { name: "Więcej" }).click();
-    await arkusz.getByRole("button", { name: "Więcej" }).click();
-    await arkusz.getByRole("button", { name: "Mniej" }).click();
-    await expect(dystans).toHaveValue("10,5");
-    await arkusz.getByRole("button", { name: "Dłużej" }).click();
-    await expect(arkusz.getByLabel("Czas", { exact: true })).toHaveValue(
-      "53:00",
-    );
+    await arkusz.getByLabel("Dystans (km)").fill("10,5");
+    await arkusz.getByLabel("Czas", { exact: true }).fill("53:00");
     const zapis = poZapisie(page);
     await arkusz.getByRole("button", { name: "Zapisz", exact: true }).click();
     await zapis;
     await expect(arkusz).toBeHidden();
-    await expect(
-      m.getByRole("region", { name: "Aktywności" }).getByRole("button", { name: /Spokojny.*10,5 km/ }),
-    ).toBeVisible();
+    await expect(m.getByRole("button", { name: /^Spokojny/ })).toBeVisible();
 
-    await m.getByRole("button", { name: "Dodaj aktywność" }).click();
+    // Szablon z okna „Dodaj trening” dziś startuje trening od razu (MNSportAdd → MNGym)
+    await m.getByRole("button", { name: "Dodaj trening" }).click();
     await dodaj.getByRole("button", { name: "Push", exact: true }).click();
-    await page
-      .getByRole("dialog", { name: "Zaplanuj trening na siłowni" })
-      .getByRole("button", { name: "Rozpocznij teraz" })
-      .click();
     await expect(page).toHaveURL(/\/sport\/trening\/[0-9a-f-]+$/);
     const trening = page.getByTestId("gym");
-    await expect(
-      trening
-        .getByRole("progressbar", { name: "Postęp serii" })
-        .locator(":scope > div"),
-    ).toHaveAttribute("style", /width: 0%/);
+    const pasek = trening.getByTestId("gym-telefon");
+    await expect(pasek).toContainText("0/2");
     await trening.getByRole("button", { name: "Wyciskanie, seria 1 zrobiona" }).click();
-    await expect(
-      trening
-        .getByRole("progressbar", { name: "Postęp serii" })
-        .locator(":scope > div"),
-    ).toHaveAttribute("style", /width: 50%/);
-    await expect(trening.getByTestId("serie")).toHaveText("1 / 2");
+    await expect(pasek).toContainText("1/2");
   });
 });

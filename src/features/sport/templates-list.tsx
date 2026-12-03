@@ -7,23 +7,21 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CircleCheckIcon, PlusIcon, SearchIcon } from "lucide-react";
+import { CircleCheckIcon, EllipsisIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button, StatusBadge } from "@/components/controls";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { ModuleHeader } from "@/components/shell/module-header";
-import { formatClockTime } from "@/lib/time/timezones";
 import { createGymSession } from "./actions";
-import type { TemplatesData } from "./load-sport";
+import { GymPlanDialog } from "./gym-plan-dialog";
+import type { TemplatesData, TemplateWithItems } from "./load-sport";
 import { formatLastUsed, plPlural } from "./model";
 import { cn } from "@/lib/utils";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 // Dni w meta karty jak chipy edytora (1 = pn … 7 = nd)
 const DNI = ["", "Pn", "Wt", "Śr", "Cz", "Pt", "Sb", "Nd"];
-// Dni w opisie karty na telefonie (CMWorkoutTemplates: „pn, czw · 17:00”)
-const DNI_TELEFON = ["", "pn", "wt", "śr", "czw", "pt", "sob", "nd"];
 
 export function TemplatesList({
   data,
@@ -64,10 +62,13 @@ export function TemplatesList({
   // zablokowane, a kliknięty ma aria-busy; ref chroni przed podwójnym kliknięciem przed ponownym renderem.
   const tworzy = useRef(false);
   const [startuje, setStartuje] = useState<string | null>(null);
-  async function rozpocznij(templateId: string, startTime: string) {
+  // Telefon: „Zaplanuj” otwiera okno planu z tym szablonem
+  const [planuje, setPlanuje] = useState<TemplateWithItems | null>(null);
+  // templateId undefined = pusty trening („Pusty” w oknie planowania)
+  async function rozpocznij(templateId: string | undefined, startTime: string) {
     if (tworzy.current) return;
     tworzy.current = true;
-    setStartuje(templateId);
+    setStartuje(templateId ?? "");
     try {
       const wynik = await createGymSession({
         date: data.today,
@@ -92,6 +93,7 @@ export function TemplatesList({
       {/* Telefon: .m-head z CMWorkoutTemplates (wstecz do Sportu, tytuł na środku, „Nowy szablon”) */}
       <ModuleHeader
         title="Szablony treningów"
+        phoneTitle="Szablony"
         phoneOnly
         phoneCenterTitle
         phoneBack={{ href: "/sport", label: "Wstecz" }}
@@ -135,10 +137,11 @@ export function TemplatesList({
           <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em] max-[799px]:hidden">
             Szablony treningów
           </h1>
-          <p className="m-0 mt-1.5 text-sm text-muted-foreground max-[799px]:mt-0 max-[799px]:text-xs">
-            Gotowa lista ćwiczeń i serii. „Rozpocznij” tworzy trening
-            <span className="max-[799px]:hidden">, a wyniki z ostatniego razu widać w kolumnie „Poprzednio”.</span>
-            <span className="min-[800px]:hidden"> z ciężarami z ostatniego razu.</span>
+          <p className="m-0 mt-1.5 text-sm text-muted-foreground max-[799px]:hidden">
+            Gotowa lista ćwiczeń i serii. „Rozpocznij” tworzy trening, a wyniki z ostatniego razu widać w kolumnie „Poprzednio”.
+          </p>
+          <p className="m-0 text-[15px] text-muted-foreground min-[800px]:hidden">
+            {plPlural(data.templates.length, "szablon siłowni", "szablony siłowni", "szablonów siłowni")}
           </p>
         </div>
 
@@ -226,15 +229,16 @@ export function TemplatesList({
             const serie = t.items.reduce((a, i) => a + i.sets_count, 0);
             const dni = [...t.weekdays].sort((a, b) => a - b);
             const meta = `${plPlural(t.items.length, "ćwiczenie", "ćwiczenia", "ćwiczeń")} · ${plPlural(serie, "seria", "serie", "serii")}${dni.length ? ` · ${dni.map((d) => DNI[d]).join(", ")}` : ""}`;
-            // Telefon: „pn, czw · 17:00” albo „bez stałego dnia”
-            const godzinaStartu = formatClockTime(
-              Number(t.start_time.slice(0, 2)),
-              Number(t.start_time.slice(3, 5)),
-              data.profile.clock,
-            );
-            const kiedy = dni.length
-              ? `${dni.map((d) => DNI_TELEFON[d]).join(", ")} · ${godzinaStartu}`
-              : "bez stałego dnia";
+            // Telefon (MNWorkoutTemplates): „Klatka, barki, triceps · 6 ćwiczeń”
+            const miesnie = [
+              ...new Set(
+                t.items.flatMap((i) => {
+                  const g = data.exercises.find((e) => e.id === i.exercise_id)?.muscle_group;
+                  return g ? [g.charAt(0).toUpperCase() + g.slice(1)] : [];
+                }),
+              ),
+            ];
+            const opis = [miesnie.join(", "), plPlural(t.items.length, "ćwiczenie", "ćwiczenia", "ćwiczeń")].filter(Boolean).join(" · ");
             return (
               <section
                 key={t.id}
@@ -255,29 +259,26 @@ export function TemplatesList({
                   >
                     {`ostatnio: ${formatLastUsed(t.last_used_at, data.profile.timezone)}`}
                   </StatusBadge>
-                  <StatusBadge
-                    tone="gray"
-                    className="hidden shrink-0 tabular-nums max-[799px]:inline-flex"
-                  >
-                    {plPlural(
-                      t.items.length,
-                      "ćwiczenie",
-                      "ćwiczenia",
-                      "ćwiczeń",
-                    )}
-                  </StatusBadge>
+                  <Button variant="ghost" icon asChild className="-mr-2 flex-none min-[800px]:hidden">
+                    <Link href={`/sport/szablony/${t.id}`} aria-label={`Edytuj: ${t.name}`}>
+                      <EllipsisIcon aria-hidden="true" className="size-5" />
+                    </Link>
+                  </Button>
                 </div>
-                <div className="flex flex-1 flex-col gap-2 px-6 pt-2 max-[799px]:gap-1.5 max-[799px]:pb-4">
+                <div className="flex flex-1 flex-col gap-2 px-6 pt-2 max-[799px]:gap-2.5 max-[799px]:px-4">
                   <span className="text-xs text-muted-foreground tabular-nums max-[799px]:hidden">
                     {meta}
                   </span>
-                  <span className="hidden text-[13px] text-muted-foreground max-[799px]:block">
-                    {t.items.length
-                      ? t.items.map((i) => i.exerciseName).join(" · ")
-                      : "Szablon bez ćwiczeń"}
+                  <span data-testid="tel-opis" className="text-[15px] text-muted-foreground min-[800px]:hidden">
+                    {opis}
                   </span>
-                  <span className="hidden text-xs text-muted-foreground tabular-nums max-[799px]:block">
-                    {kiedy}
+                  <span className="flex flex-wrap gap-1.5 min-[800px]:hidden">
+                    <StatusBadge tone="outline" className="tabular-nums">
+                      {plPlural(serie, "seria", "serie", "serii")}
+                    </StatusBadge>
+                    <StatusBadge tone="outline" className="tabular-nums">
+                      {t.last_used_at ? `ostatnio ${formatLastUsed(t.last_used_at, data.profile.timezone)}` : "nieużywany"}
+                    </StatusBadge>
                   </span>
                   <div className="flex flex-wrap gap-1 max-[799px]:hidden">
                     {t.items.length ? (
@@ -297,23 +298,22 @@ export function TemplatesList({
                     )}
                   </div>
                 </div>
-                {/* Telefon: .foot — „Edytuj” po lewej (ghost), „Rozpocznij” po prawej */}
-                <div className="flex gap-2 px-6 pt-4 pb-5 max-[799px]:flex-row-reverse max-[799px]:justify-between max-[799px]:rounded-b-[15px] max-[799px]:border-t max-[799px]:border-border max-[799px]:bg-black/[.025] max-[799px]:py-3.5">
+                {/* Telefon (MNWorkoutTemplates): „Rozpocznij” i „Zaplanuj” po połowie; „Edytuj” pod „⋯” */}
+                <div className="flex gap-2 px-6 pt-4 pb-5 max-[799px]:px-4 max-[799px]:pt-3 max-[799px]:pb-4">
                   <Button
                     variant="primary"
                     size="sm"
-                    className="max-[799px]:h-11"
+                    className="max-[799px]:h-11 max-[799px]:flex-1 max-[799px]:justify-center"
                     disabled={startuje !== null}
                     aria-busy={startuje === t.id ? true : undefined}
                     onClick={() => void rozpocznij(t.id, t.start_time)}
                   >
                     Rozpocznij
                   </Button>
-                  <Button
-                    asChild
-                    size="sm"
-                    className="max-[799px]:h-11 max-[799px]:border-transparent max-[799px]:bg-transparent max-[799px]:text-muted-foreground max-[799px]:shadow-none"
-                  >
+                  <Button size="sm" className="h-11 flex-1 justify-center min-[800px]:hidden" onClick={() => setPlanuje(t)}>
+                    Zaplanuj
+                  </Button>
+                  <Button asChild size="sm" className="max-[799px]:hidden">
                     <Link href={`/sport/szablony/${t.id}`}>Edytuj</Link>
                   </Button>
                 </div>
@@ -333,6 +333,20 @@ export function TemplatesList({
           </Link>
         </div>
       </div>
+      {planuje && (
+        <GymPlanDialog
+          templates={data.templates}
+          today={data.today}
+          clock={data.profile.clock}
+          weekStart={data.profile.weekStart}
+          date={data.today}
+          start={planuje.start_time.slice(0, 5)}
+          templateId={planuje.id}
+          onClose={() => setPlanuje(null)}
+          onStartNow={(input) => void rozpocznij(input.templateId, input.start)}
+          onDelete={() => setPlanuje(null)}
+        />
+      )}
     </div>
   );
 }

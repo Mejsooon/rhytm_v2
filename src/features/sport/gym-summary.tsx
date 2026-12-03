@@ -6,15 +6,16 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, Copy, Dumbbell, Layers, MoreHorizontal, Pencil, Trophy, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, Dumbbell, Layers, MoreHorizontal, Pencil, Trophy, X } from "lucide-react";
 
-import { ActionPopover, Button, Card, DatePicker, FormDialog, MENU_ITEM, MENU_ITEM_DANGER, MENU_SEPARATOR, StatusBadge, TextField, type IsoDate } from "@/components/controls";
+import { ActionPopover, Button, Card, DatePicker, FormDialog, MENU_ITEM, MENU_ITEM_DANGER, MENU_SEPARATOR, Segment, StatusBadge, TextField, type IsoDate } from "@/components/controls";
 import { weekdayOf } from "@/features/calendar/view-range";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { copyWorkout, saveSessionAsTemplate } from "./actions";
 import { DeleteSessionDialog } from "./delete-session-dialog";
+import { setSessionDifficulty } from "./session-actions";
 import { DNI, historiaZTreningiem } from "./gym-log";
 import type { WorkoutData } from "./load-sport";
 import {
@@ -47,6 +48,21 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
   const [nazwa, setNazwa] = useState(session.title);
   const [dzienKopii, setDzienKopii] = useState<IsoDate | null>(data.today);
   const [czeka, setCzeka] = useState(false);
+  // „Jak się czułeś?” zapisuje od razu; po błędzie wraca poprzednia wartość
+  const [trudnosc, setTrudnosc] = useState(session.difficulty);
+
+  async function ustawTrudnosc(nowa: number) {
+    const bylo = trudnosc;
+    setTrudnosc(nowa);
+    try {
+      const wynik = await setSessionDifficulty(session.id, nowa);
+      if (wynik.ok) return;
+      toast.error(wynik.message);
+    } catch {
+      toast.error(BLAD_ZAPISU);
+    }
+    setTrudnosc(bylo);
+  }
 
   const data10 = session.start_local.slice(0, 10);
   const [rok, mm, dd] = data10.split("-");
@@ -82,11 +98,14 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
     const rekordowe = recordSetIds(historia, id, bw, profile.weightKg);
     const rekord = serie.find((s) => rekordowe.has(s.id)) ?? null;
     const kg = rekord ? effectiveKg(rekord.weight_kg, bw, profile.weightKg) : null;
+    // Najcięższa seria (przy równym ciężarze więcej powtórzeń) — „najlepsza 75 × 5” na telefonie
+    const najlepsza = [...serie].sort((a, b) => (b.weight_kg ?? 0) - (a.weight_kg ?? 0) || (b.reps ?? 0) - (a.reps ?? 0))[0];
     return {
       id,
       name: e?.name ?? "",
       kind,
       serie,
+      najlepsza: najlepsza ? formatSet(najlepsza, kind) : null,
       wszystkich: wszystkie.length,
       plan: pozycja ? `plan ${pozycja.sets_count} × ${pozycja.reps_text}` : null,
       zgodne: pozycja ? serie.filter((s) => cel === null || (s.reps ?? 0) >= cel).length : 0,
@@ -205,7 +224,83 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
         </Button>
       </header>
 
-      <div className="box-border grid w-full items-start gap-4 p-4 min-[800px]:p-6 min-[1100px]:grid-cols-[minmax(0,1fr)_340px] min-[1100px]:gap-6">
+      {/* Telefon (MNGymSummary) */}
+      <div data-testid="podsumowanie-telefon" className="flex flex-col gap-4 p-4 min-[800px]:hidden">
+        <div className="flex flex-col items-center gap-2 py-1.5 text-center">
+          <span aria-hidden="true" className="grid size-16 place-items-center rounded-full bg-[#d9f99d] text-[#3f6212]">
+            <Check size={30} strokeWidth={2.5} />
+          </span>
+          <h1 className="m-0 text-[28px] font-bold tracking-[-0.025em]">{`${session.title} zrobiony!`}</h1>
+          <span className="text-[15px] text-muted-foreground tabular-nums">{`${DNI[weekdayOf(data10)]} ${dd}.${mm} · ${godziny}`}</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          {(
+            [
+              ["Czas", czas],
+              ["Objętość", `${formatVolume(objetosc(zrobione))} kg`],
+              ["Serie", String(zrobione.length)],
+              ["Wysiłek", trudnosc === null ? "—" : `${trudnosc} / 10`],
+            ] as const
+          ).map(([k, v]) => (
+            <div key={k} className="flex min-w-0 flex-col gap-1 rounded-2xl border border-border bg-white px-4 py-3">
+              <span className="text-xs text-muted-foreground">{k}</span>
+              <b data-testid={`tel-${k}`} className="text-2xl font-bold tracking-[-0.02em] tabular-nums">
+                {v}
+              </b>
+            </div>
+          ))}
+        </div>
+        {rekordy.map((c) => (
+          <div key={c.id} className="flex items-center gap-3 rounded-2xl border border-[#fde68a] bg-[#fefbeb] px-4 py-3">
+            <span className="rounded-full bg-[#d9f99d] px-2 py-0.5 text-xs font-semibold text-[#3f6212]">rekord</span>
+            <span className="min-w-0 flex-1">
+              <b className="block font-semibold">{c.name}</b>
+              <span className="block text-xs text-[#713f12] tabular-nums">
+                {[c.rekord?.roznica ? `+${formatKg(c.rekord.roznica)} kg` : null, c.rekord?.opis].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+          </div>
+        ))}
+        <div className="overflow-hidden rounded-2xl border border-border bg-white">
+          {cwiczenia.map((c) => (
+            <Link
+              key={c.id}
+              href={`/sport/cwiczenia/${c.id}`}
+              className="flex min-h-14 items-center gap-3 border-b border-black/[.06] px-3.5 py-2.5 text-foreground no-underline outline-none last:border-b-0 focus-visible:shadow-focus-inset"
+            >
+              <span className="min-w-0 flex-1">
+                <b className="block font-medium">{c.name}</b>
+                <span className="block text-[13px] text-muted-foreground tabular-nums">
+                  {[plPlural(c.serie.length, "seria", "serie", "serii"), c.najlepsza ? `najlepsza ${c.najlepsza}` : null].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              <span className="text-[15px] tabular-nums">{`${formatVolume(objetosc(c.serie))} kg`}</span>
+              <ChevronRight size={18} aria-hidden="true" className="flex-none text-[#a1a1aa]" />
+            </Link>
+          ))}
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] text-muted-foreground">Jak się czułeś?</span>
+          <Segment
+            ariaLabel="Jak się czułeś?"
+            value={trudnosc === null ? "" : trudnosc >= 7 ? "8" : trudnosc >= 4 ? "5" : "3"}
+            onChange={(v) => void ustawTrudnosc(Number(v))}
+            options={[
+              { value: "8", label: "Ciężko" },
+              { value: "5", label: "Dobrze" },
+              { value: "3", label: "Lekko" },
+            ]}
+          />
+        </div>
+        <Button variant="primary" className="h-12 w-full justify-center" onClick={() => router.push(powrot)}>
+          Zapisz trening
+        </Button>
+        <Button className="h-12 w-full justify-center" disabled={czeka} onClick={() => setOkno("szablon")}>
+          Zapisz jako szablon
+        </Button>
+      </div>
+
+      <div className="box-border grid w-full items-start gap-4 p-4 max-[799px]:hidden min-[800px]:p-6 min-[1100px]:grid-cols-[minmax(0,1fr)_340px] min-[1100px]:gap-6">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <span aria-hidden="true" className="grid size-11 flex-none place-items-center rounded-[9px] bg-black/[.06] text-soft-foreground max-[799px]:hidden">

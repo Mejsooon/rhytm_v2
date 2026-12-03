@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { todayIso } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
+import { trackedWithDefaults, type TrackedSports } from "@/features/today/model";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import {
@@ -33,6 +34,8 @@ export type SportProfile = {
   weeklyWorkoutsGoal: number;
   kmGoalOn: boolean;
   weeklyKmGoal: number;
+  // „Twój sport” z ustawień (brak = bieg i siłownia włączone)
+  tracked?: TrackedSports;
 };
 
 // Jedna sesja siłowa z jej seriami — wejście dla recordSetIds, „+2,5 kg vs ostatnio”,
@@ -115,7 +118,7 @@ export async function loadSportProfile(
   const { data, error } = await supabase
     .from("profiles")
     .select(
-      "timezone, week_start, clock, weight_kg, workouts_goal_on, weekly_workouts_goal, km_goal_on, weekly_km_goal",
+      "timezone, week_start, clock, weight_kg, workouts_goal_on, weekly_workouts_goal, km_goal_on, weekly_km_goal, tracked_sports",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -129,6 +132,7 @@ export async function loadSportProfile(
     weeklyWorkoutsGoal: data?.weekly_workouts_goal ?? DOMYSLNY_CEL_TRENINGOW,
     kmGoalOn: data?.km_goal_on ?? true,
     weeklyKmGoal: data?.weekly_km_goal ?? DOMYSLNY_CEL_KM,
+    tracked: trackedWithDefaults(data?.tracked_sports),
   };
 }
 

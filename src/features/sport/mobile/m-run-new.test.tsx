@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { saveRun } = vi.hoisted(() => ({ saveRun: vi.fn() }));
 vi.mock("../actions", () => ({ saveRun }));
 
-import { runKcal, type SportItem } from "../model";
+import type { SportItem } from "../model";
 import { bieg, daneSportu } from "../sport-test-data";
 import { MRunNew } from "./m-run-new";
 
@@ -47,7 +47,7 @@ afterEach(() => {
 });
 
 describe("MRunNew", () => {
-  it("nagłówek Anuluj / Nowy bieg / Zapisz, wartości z makiety i tempo liczone", async () => {
+  it("nagłówek ‹ / Nowy bieg / Zapisz, wartości z makiety i tempo liczone", async () => {
     const okno = pokaz();
     expect(okno).toHaveAccessibleName("Nowy bieg");
     expect(within(okno).getByRole("button", { name: "Zapisz" })).toBeVisible();
@@ -55,58 +55,24 @@ describe("MRunNew", () => {
     expect(czas()).toHaveValue("52:00");
     // 3120 s / 10 km = 5:12
     expect(tempo()).toHaveTextContent("5:12 /km");
-    expect(screen.getByRole("button", { name: "Spokojny" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(screen.getByRole("radio", { name: "Spokojny" })).toBeChecked();
     await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("chipy rodzaju", async () => {
+  it("segment rodzaju z makiety: Spokojny / Długi / Interwały / Tempo", async () => {
     pokaz();
-    expect(
-      screen
-        .getAllByRole("button", { pressed: false })
-        .map((b) => b.textContent),
-    ).toEqual(
-      expect.arrayContaining(["Tempo", "Interwały", "Długi", "Zawody"]),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Interwały" }));
-    expect(screen.getByRole("button", { name: "Interwały" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(screen.getByRole("button", { name: "Spokojny" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    const segment = screen.getByRole("radiogroup", { name: "Rodzaj biegu" });
+    expect(within(segment).getAllByRole("radio").map((r) => r.textContent)).toEqual(["Spokojny", "Długi", "Interwały", "Tempo"]);
+    await userEvent.click(screen.getByRole("radio", { name: "Interwały" }));
+    expect(screen.getByRole("radio", { name: "Interwały" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Spokojny" })).not.toBeChecked();
   });
 
-  it("−/+ dystansu (0,5 km) i czasu (1 min) przeliczają tempo", async () => {
-    pokaz();
-    await userEvent.click(screen.getByRole("button", { name: "Więcej" }));
-    expect(dystans()).toHaveValue("10,5");
-    await userEvent.click(screen.getByRole("button", { name: "Mniej" }));
-    await userEvent.click(screen.getByRole("button", { name: "Mniej" }));
-    expect(dystans()).toHaveValue("9,5");
-    await userEvent.click(screen.getByRole("button", { name: "Dłużej" }));
-    expect(czas()).toHaveValue("53:00");
-    await userEvent.click(screen.getByRole("button", { name: "Krócej" }));
-    await userEvent.click(screen.getByRole("button", { name: "Krócej" }));
-    expect(czas()).toHaveValue("51:00");
-    // 3060 / 9,5 = 322,1 → 5:22
-    expect(tempo()).toHaveTextContent("5:22 /km");
+  it("edycja zawodów dokłada „Zawody” do segmentu", () => {
+    pokaz(bieg(ID, "2026-11-15", { runKind: "race", distanceKm: 10, durationS: 2700 }), "2026-11-15", "09:00");
+    expect(screen.getByRole("radio", { name: "Zawody" })).toBeChecked();
   });
-
-  it("dolne granice: 0,5 km i 1 minuta", async () => {
-    pokaz({ ...bieg(ID, "2026-11-15"), distanceKm: 0.5, durationS: 60 });
-    await userEvent.click(screen.getByRole("button", { name: "Mniej" }));
-    await userEvent.click(screen.getByRole("button", { name: "Krócej" }));
-    expect(dystans()).toHaveValue("0,5");
-    expect(czas()).toHaveValue("01:00");
-  });
-
   it("wartości można wpisać; zły zapis daje „—” zamiast tempa", async () => {
     pokaz();
     await userEvent.clear(dystans());
@@ -120,32 +86,15 @@ describe("MRunNew", () => {
     expect(tempo()).toHaveTextContent("—");
   });
 
-  it("trudność 1–10 z opisem wg progów makiety", async () => {
+  it("wysiłek RPE 1–10 z opisem; ponowne stuknięcie czyści", async () => {
     pokaz();
-    expect(screen.getByText("Trudność")).toBeInTheDocument();
-    const opisy: [number, string][] = [
-      [1, "lekko"],
-      [3, "lekko"],
-      [4, "umiarkowanie"],
-      [6, "umiarkowanie"],
-      [7, "ciężko"],
-      [8, "ciężko"],
-      [9, "maksymalnie"],
-      [10, "maksymalnie"],
-    ];
-    for (const [n, opis] of opisy) {
-      await userEvent.click(
-        screen.getByRole("button", { name: `Trudność ${n} z 10` }),
-      );
-      expect(screen.getByText(`Trudność · ${opis}`)).toBeInTheDocument();
-    }
-    // Ponowne stuknięcie czyści (trudność jest opcjonalna)
-    await userEvent.click(
-      screen.getByRole("button", { name: "Trudność 10 z 10" }),
-    );
-    expect(screen.getByText("Trudność")).toBeInTheDocument();
+    expect(screen.getByText("Wysiłek (RPE)")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Wysiłek 7 z 10" }));
+    expect(screen.getByRole("button", { name: "Wysiłek 7 z 10" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("· 7 = mocno, ale do utrzymania")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Wysiłek 7 z 10" }));
+    expect(screen.queryByText(/= mocno/)).not.toBeInTheDocument();
   });
-
   it("dzień i godzina, przełącznik kalendarza i notatka", async () => {
     pokaz();
     expect(screen.getByRole("button", { name: /Data/ })).toBeInTheDocument();
@@ -158,10 +107,8 @@ describe("MRunNew", () => {
 
   it("Zapisz wysyła bieg i zamyka", async () => {
     pokaz();
-    await userEvent.click(screen.getByRole("button", { name: "Tempo" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Trudność 7 z 10" }),
-    );
+    await userEvent.click(screen.getByRole("radio", { name: "Tempo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Wysiłek 7 z 10" }));
     await userEvent.click(
       screen.getByRole("switch", { name: "Pokaż w kalendarzu głównym" }),
     );
@@ -207,14 +154,17 @@ describe("MRunNew", () => {
     );
   });
 
-  it("bieg dziś o wcześniejszej godzinie ma czas z makiety", () => {
+  it("termin, który w chwili zapisu jest później niż teraz, zapisuje się jako plan bez czasu startowego", async () => {
     pokaz(null, "2026-11-17", "17:45");
     expect(czas()).toHaveValue("52:00");
+    // Teraz cofa się do 16:00 — 17:45 jest już w przyszłości (jak po zmianie dnia lub godziny na później)
+    vi.setSystemTime(new Date("2026-11-17T15:00:00Z"));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(saveRun).toHaveBeenCalledWith(expect.objectContaining({ start: "17:45", durationS: null }));
   });
 
-  it("puste pole czasu: „+” wpisuje wartość z makiety", async () => {
-    pokaz(null, "2026-11-20");
-    await userEvent.click(screen.getByRole("button", { name: "Dłużej" }));
+  it("bieg dziś o wcześniejszej godzinie ma czas z makiety", () => {
+    pokaz(null, "2026-11-17", "17:45");
     expect(czas()).toHaveValue("52:00");
   });
 
@@ -276,11 +226,8 @@ describe("MRunNew", () => {
     expect(okno).toHaveAccessibleName("Edytuj bieg");
     expect(dystans()).toHaveValue("12,0");
     expect(czas()).toHaveValue("1:10:12");
-    expect(screen.getByRole("button", { name: "Długi" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(screen.getByText("Trudność · ciężko")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Długi" })).toBeChecked();
+    expect(screen.getByText("· 7 = mocno, ale do utrzymania")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     expect(saveRun).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -304,29 +251,15 @@ describe("MRunNew", () => {
     expect(czas()).toHaveValue("");
   });
 
-  it("kcal liczone jak na webie z wagi w profilu; bez dystansu „—”", async () => {
-    pokaz();
-    // 10 km w 52:00 przy wadze z profilu (runKcal)
-    const oczekiwane = runKcal(10, 3120, profil.weightKg);
-    expect(oczekiwane).not.toBeNull();
-    expect(screen.getByTestId("kcal")).toHaveTextContent(String(oczekiwane));
-    await userEvent.clear(dystans());
-    expect(screen.getByTestId("kcal")).toHaveTextContent("—");
+  it("„Po zapisie cel tygodnia” dolicza wykonany bieg z tego tygodnia", async () => {
+    render(<MRunNew item={null} date="2026-11-17" start="16:00" today="2026-11-17" profile={profil} week={{ from: "2026-11-16", km: 6.1, goal: 25 }} onClose={onClose} />);
+    expect(screen.getByTestId("tydzien")).toHaveTextContent("Po zapisie cel tygodnia: 16,1 / 25 km.");
+    // Bez czasu to plan — nie dolicza km
+    await userEvent.clear(czas());
+    expect(screen.getByTestId("tydzien")).toHaveTextContent("6,1 / 25 km");
   });
 
-  it("trudność w kolorach skali z makiety: wybrany pełny kolor, niższe z przezroczystością", async () => {
-    pokaz();
-    const przycisk = (n: number) =>
-      screen.getByRole("button", { name: `Trudność ${n} z 10` });
-    await userEvent.click(przycisk(6));
-    // 6 → bursztyn #f59e0b, tekst biały
-    expect(przycisk(6).style.background).toBe("rgb(245, 158, 11)");
-    expect(przycisk(6).style.color).toBe("rgb(255, 255, 255)");
-    expect(przycisk(3).style.background).toBe("rgba(245, 158, 11, 0.094)");
-    expect(przycisk(8).style.background).toBe("");
-    await userEvent.click(przycisk(9));
-    expect(przycisk(9).style.background).toBe("rgb(239, 68, 68)");
-    await userEvent.click(przycisk(2));
-    expect(przycisk(2).style.background).toBe("rgb(21, 128, 61)");
-  });
-});
+  it("bez celu km albo poza tygodniem brak stopki celu", () => {
+    render(<MRunNew item={null} date="2026-11-10" start="16:00" today="2026-11-17" profile={profil} week={{ from: "2026-11-16", km: 6.1, goal: 25 }} onClose={onClose} />);
+    expect(screen.queryByTestId("tydzien")).not.toBeInTheDocument();
+  });});
