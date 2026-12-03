@@ -114,7 +114,7 @@ describe("ModuleView", () => {
         ])}
       />,
     );
-    expect(screen.getByRole("radiogroup", { name: "Filtr" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Okres" })).toBeInTheDocument();
     expect(screen.getByText("Miesięcznie")).toBeInTheDocument();
     expect(naglowekTelefonu()).toBeUndefined();
   });

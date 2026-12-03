@@ -668,8 +668,8 @@ test.describe("strony", () => {
     await expect(page.getByText("Kosz jest pusty.")).toBeVisible();
   });
 
-  // CMSubs i CMRowEdit (Subscriptions): ekran telefonu z tego samego magazynu co tabela, nowy wiersz w arkuszu
-  test("telefon 390 px: Subscriptions — ekran CMSubs, wiersz dodany w arkuszu (kwota, cykl, data), suma w karcie „Miesięcznie”", async ({
+  // MNSubs i MNSubAdd (Subskrypcje): ekran telefonu z tego samego magazynu co tabela, nowa subskrypcja w arkuszu
+  test("telefon 390 px: Subskrypcje — ekran MNSubs, subskrypcja dodana w arkuszu „Nowa subskrypcja”, suma miesięczna", async ({
     page,
   }, info) => {
     test.skip(info.project.name !== "mobile", "układ telefonu");
@@ -678,35 +678,38 @@ test.describe("strony", () => {
 
     await expect(page.getByRole("heading", { name: "Subskrypcje", level: 1 }).filter({ visible: true }).first()).toBeVisible();
     // Dwa układy są w DOM, więc zawężamy do widocznych
-    const miesiecznie = page.getByText("Miesięcznie", { exact: true }).filter({ visible: true }).locator("..");
-    await expect(miesiecznie).toContainText("0,00 zł");
-    await expect(page.getByText("Najbliższe odnowienie", { exact: true }).filter({ visible: true }).locator("..")).toContainText("brak");
+    const suma = page.locator("section").filter({ hasText: "Miesięcznie" }).filter({ visible: true });
+    await expect(suma).toContainText("0,00 zł");
 
-    await page.getByRole("button", { name: "Nowy wiersz" }).filter({ visible: true }).click();
-    const arkusz = page.getByRole("dialog", { name: "Nowy wiersz" });
-    await arkusz.getByRole("textbox", { name: "Nazwa", exact: true }).fill("Netflix");
-    await arkusz.getByRole("textbox", { name: "Kwota cykliczna", exact: true }).fill("43,5");
-    // Data odnowienia: piętnasty dzień następnego miesiąca (kalendarz otwiera się na bieżącym miesiącu)
-    const data = arkusz.getByRole("group", { name: "Data odnowienia" });
-    await data.getByRole("button", { name: "Następny miesiąc" }).click();
-    await data.getByRole("button", { name: /^15 \D+ \d{4}$/ }).click();
-    await arkusz.getByRole("button", { name: "Zapisz", exact: true }).click();
+    // Czarny „+” otwiera arkusz; zły format ceny daje błąd i nic nie zapisuje
+    await page.getByRole("button", { name: "Dodaj subskrypcję" }).filter({ visible: true }).click();
+    const arkusz = page.getByRole("dialog", { name: "Nowa subskrypcja" });
+    await arkusz.getByLabel("Nazwa", { exact: true }).fill("Netflix");
+    await arkusz.getByLabel("Cena", { exact: true }).fill("1e3");
+    await arkusz.getByRole("button", { name: "Dodaj subskrypcję" }).click();
+    await expect(arkusz.getByText("Podaj cenę większą od zera, np. 29,99.")).toBeVisible();
+    await arkusz.getByLabel("Cena", { exact: true }).fill("43,5");
+    await arkusz.getByRole("button", { name: "Dodaj subskrypcję" }).click();
     await expect(arkusz).toBeHidden();
 
     // Wiersz na liście i suma w karcie
-    const wiersz = page.getByRole("button", { name: /Netflix/ }).filter({ visible: true });
-    await expect(wiersz).toContainText("43,50 zł/m");
-    await expect(miesiecznie).toContainText("43,50 zł");
-    await expect(page.getByText("1 z 1 subskrypcji").filter({ visible: true })).toBeVisible();
+    const lista = page.getByRole("group", { name: "Lista subskrypcji" }).filter({ visible: true });
+    await expect(lista.getByRole("button", { name: /Netflix/ })).toContainText("43,50 zł/ mies.");
+    await expect(suma).toContainText("43,50 zł");
+    await expect(page.getByText("1 aktywna", { exact: true }).filter({ visible: true })).toBeVisible();
 
-    // Cykl „rok” w arkuszu: 43,50 zł rocznie to 3,63 zł miesięcznie (zaokrąglone do grosza)
-    await wiersz.click();
-    const edycja = page.getByRole("dialog", { name: "Netflix" });
-    await edycja.getByRole("radio", { name: "rok" }).click();
-    await edycja.getByRole("button", { name: "Zapisz", exact: true }).click();
-    await expect(edycja).toBeHidden();
-    await expect(wiersz).toContainText("43,50 zł/r");
-    await expect(miesiecznie).toContainText("3,63 zł");
+    // Cykl „Co rok”: 12,00 zł rocznie to 1,00 zł miesięcznie; przełącznik „Rok” pokazuje 43,50 × 12 + 12,00 = 534,00 zł
+    await page.getByRole("button", { name: "Dodaj subskrypcję" }).filter({ visible: true }).click();
+    await arkusz.getByLabel("Nazwa", { exact: true }).fill("Domena");
+    await arkusz.getByLabel("Cena", { exact: true }).fill("12");
+    await arkusz.getByRole("radio", { name: "Co rok" }).click();
+    await arkusz.getByRole("button", { name: "Dodaj subskrypcję" }).click();
+    await expect(arkusz).toBeHidden();
+    await expect(lista.getByRole("button", { name: /Domena/ })).toContainText("12,00 zł/ rok");
+    await expect(suma).toContainText("44,50 zł");
+    await suma.getByRole("radio", { name: "Rok" }).click();
+    await expect(suma).toContainText("Rocznie");
+    await expect(suma).toContainText("534,00 zł");
   });
 
   test("/strony i /strony/nowa prowadzą do ekranu „Więcej”", async ({ page }, info) => {

@@ -1,180 +1,265 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { ChevronLeft, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 
-import { Avatar, Button, Card, Segment, StatusBadge, type IsoDate } from "@/components/controls";
+import { Segment, type IsoDate } from "@/components/controls";
+import { subscriptionTiles, subsStats } from "@/features/subscriptions/tiles-model";
+import { MSubAdd } from "@/features/subscriptions/m-sub-add";
 import { cn } from "@/lib/utils";
-import {
-  formatMoney,
-  isRecurringValue,
-  nextRenewal,
-  normalizeValue,
-  relativeDue,
-  rowActive,
-  rowCycle,
-  type Cycle,
-  type PageField,
-} from "../../fields";
-import type { PageRow } from "../../table-model";
-import { OptionBadge } from "../option-badge";
-import { SubscriptionCards } from "../subscription-cards";
+import { formatMoney, monthlyAmount } from "../../fields";
+import { rowsForm } from "../../rows-label";
+import type { PhoneTableApi } from "../page-table";
+import { MRowDetail } from "./m-row-detail";
 
-type Filtr = "all" | "month" | "year";
+// Kolory kategorii z makiety, po kolejności opcji pola Kategoria (Rozrywka, Chmura, Zdrowie, Praca, Sport, …)
+const KOLORY = ["#7f1d1d", "#1d4ed8", "#3f7350", "#c2410c", "#ea580c", "#6366f1", "#71717a"];
+const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 
-// Strona Subscriptions na telefonie (CMSubs.dc.html): nagłówek ze „Wstecz” (do /wiecej) i „Nowy wiersz”, tytuł 24 px,
-// 4 stałe karty w siatce 2×2, segment „Filtr” i lista posortowana po następnym odnowieniu.
-// Dane to te same wiersze i pola co tabela webu (PageTable → renderPhone). Karty liczy `subscriptionCards`, a następne odnowienie, cykl i aktywność wiersza te same funkcje modelu
-// co tabela i kalendarz (`nextRenewal`, `rowCycle`, `rowActive`, `relativeDue`). Filtr to tymczasowy stan klienta.
+// Moduł Subskrypcje na telefonie (MNSubs.dc.html): duży tytuł z czarnym „+” (bez „Wstecz”, jak w makiecie),
+// podpis z liczbą aktywnych, karta sumy (Miesiąc / Rok, pasek i legenda kategorii), poziomo przewijana kolejka
+// najbliższych odnowień, chipy kategorii i lista. Kafelki i sumy liczy model webu (`subscriptionTiles`, `subsStats`).
+// Stuknięcie wiersza albo karty kolejki otwiera MRowDetail, „+” arkusz MSubAdd.
 export function MSubs({
   title,
-  fields,
-  rows,
-  allRows = rows,
+  api,
   today,
   menu,
-  onNewRow,
-  onEditRow,
 }: {
   title: string;
-  fields: PageField[];
-  // Wiersze po filtrze i sorcie tabeli, bez usuniętych
-  rows: PageRow[];
-  // Wszystkie wiersze (karty liczą bez filtrów)
-  allRows?: PageRow[];
+  api: Pick<PhoneTableApi, "fields" | "allRows" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow">;
   today: IsoDate;
-  // Przycisk „Więcej” (menu strony: nazwa, ikona, kolejność, kosz) między odstępem a „Nowy wiersz”
+  // Menu modułu (nazwa, ikona, kosz) obok „+”; makieta go nie rysuje, ale bez niego telefon traci te akcje
   menu?: React.ReactNode;
-  onNewRow: () => void;
-  onEditRow: (row: PageRow) => void;
 }) {
-  const [filtr, setFiltr] = React.useState<Filtr>("all");
+  const [okres, setOkres] = React.useState<"month" | "year">("month");
+  const [kat, setKat] = React.useState<string | null>(null);
+  const [wybrany, setWybrany] = React.useState<string | null>(null);
+  const [dodawanie, setDodawanie] = React.useState(false);
 
-  const kwotaPole = fields.find((f) => f.type === "recurring");
-  const odnowieniePole = fields.find((f) => f.type === "renewal");
-  const tytulowe = fields.find((f) => f.isTitle);
-  const kategoriaPole = fields.find((f) => f.type === "select" || f.type === "status");
+  const { fields } = api;
+  const kafle = subscriptionTiles(fields, api.allRows, today);
+  const staty = subsStats(kafle);
+  const opcje = fields.find((f) => f.type === "select")?.config.options ?? [];
+  const kolor = (kategoria: string | null) => {
+    const i = opcje.findIndex((o) => o.label === kategoria);
+    return i < 0 ? "#18181b" : KOLORY[i % KOLORY.length];
+  };
+  const forma = rowsForm(staty.active);
+  const rok = okres === "year";
 
-  // Jedna pozycja listy: wszystko, co wiersz pokazuje, liczone funkcjami modelu
-  const pozycje = rows.map((wiersz) => {
-    const nazwaSurowa = tytulowe ? normalizeValue(tytulowe, wiersz.values[tytulowe.id]) : null;
-    const nazwa =
-      typeof nazwaSurowa === "string" && nazwaSurowa.trim() !== ""
-        ? nazwaSurowa
-        : (tytulowe?.config.empty_label ?? "Bez nazwy");
-    const kwota = kwotaPole ? normalizeValue(kwotaPole, wiersz.values[kwotaPole.id]) : null;
-    const kotwica = odnowieniePole ? normalizeValue(odnowieniePole, wiersz.values[odnowieniePole.id]) : null;
-    const cykl: Cycle = odnowieniePole
-      ? rowCycle(odnowieniePole, fields, wiersz.values)
-      : isRecurringValue(kwota)
-        ? kwota.cycle
-        : "month";
-    const aktywny = odnowieniePole ? rowActive(odnowieniePole, fields, wiersz.values) : true;
-    const nastepne = odnowieniePole && typeof kotwica === "string" ? nextRenewal(kotwica, cykl, today) : null;
-    const czas = nastepne === null ? null : relativeDue(nastepne, today);
-    const opcjaId = kategoriaPole ? normalizeValue(kategoriaPole, wiersz.values[kategoriaPole.id]) : null;
-    const kategoria = (kategoriaPole?.config.options ?? []).find((o) => o.id === opcjaId);
-    return {
-      wiersz,
-      nazwa,
-      kwota: isRecurringValue(kwota) ? kwota : null,
-      cykl,
-      aktywny,
-      nastepne,
-      czas,
-      kategoria,
-    };
-  });
+  // Pasek i legenda: suma aktywnych w kategorii (w wybranym okresie); bez kategorii osobno
+  const kategorie = [...opcje.map((o) => o.label as string | null), null]
+    .map((k) => ({
+      nazwa: k,
+      suma: kafle
+        .filter((t) => t.active && t.category === k && t.amount)
+        .reduce((a, t) => a + monthlyAmount(t.amount!) * (rok ? 12 : 1), 0),
+    }))
+    .filter((k) => k.suma > 0);
 
-  // Sort po następnym odnowieniu (bez daty na końcu); remis zostawia kolejność tabeli
-  const posortowane = pozycje
-    .slice()
-    .sort((a, b) => (a.nastepne === null ? (b.nastepne === null ? 0 : 1) : b.nastepne === null ? -1 : a.nastepne < b.nastepne ? -1 : a.nastepne > b.nastepne ? 1 : 0));
-  const lista = posortowane.filter((p) => filtr === "all" || p.cykl === filtr);
+  const kolejka = kafle
+    .filter((t) => t.active && t.next !== null && (t.days ?? -1) >= 0)
+    .sort((a, b) => (a.next! < b.next! ? -1 : a.next! > b.next! ? 1 : 0))
+    .slice(0, 6);
+
+  const chipy = opcje
+    .map((o) => ({ nazwa: o.label, n: kafle.filter((t) => t.category === o.label).length }))
+    .filter((c) => c.n > 0);
+  // Aktywne po następnym odnowieniu (bez daty na końcu), wstrzymane na końcu listy
+  const lista = kafle
+    .filter((t) => kat === null || t.category === kat)
+    .sort((a, b) =>
+      a.active !== b.active ? (a.active ? -1 : 1) : a.next === b.next ? 0 : a.next === null ? 1 : b.next === null ? -1 : a.next < b.next ? -1 : 1,
+    );
+
+  const wiersz = wybrany === null ? null : (api.allRows.find((r) => r.id === wybrany && r.deletedAt === null) ?? null);
+
+  const kiedy = (days: number, next: string) =>
+    days === 0 ? "dziś" : days === 1 ? "jutro" : days <= 7 ? `za ${days} dni` : `${Number(next.slice(8, 10))} ${MIESIACE[Number(next.slice(5, 7)) - 1]}`;
+
+  // Chip 36 px jak w makiecie; pseudo-element poszerza pole dotyku do 44 px
+  const chip = (wartosc: string | null, etykieta: string, n: number) => (
+    <button
+      key={etykieta}
+      type="button"
+      aria-pressed={kat === wartosc}
+      onClick={() => setKat(wartosc)}
+      className={cn(
+        "relative inline-flex h-9 flex-none after:absolute after:-inset-y-1 after:inset-x-0 after:content-[''] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 font-[inherit] text-sm font-medium whitespace-nowrap",
+        kat === wartosc ? "border-[#18181b] bg-[#18181b] text-white" : "border-black/12 bg-white text-[#27272a]",
+      )}
+    >
+      {etykieta} <span className={kat === wartosc ? "text-[#d4d4d8]" : "text-[#a1a1aa]"}>{n}</span>
+    </button>
+  );
+
   return (
-    <div className="-mx-4 -mt-2 flex flex-col">
-      <header className="m-head border-b-0 px-2">
-        <Button variant="ghost" icon asChild>
-          <Link href="/wiecej" aria-label="Wstecz">
-            <ChevronLeft size={20} aria-hidden="true" />
-          </Link>
-        </Button>
-        <div className="flex-1" />
-        {menu}
-        <Button variant="ghost" icon aria-label="Nowy wiersz" onClick={onNewRow}>
-          <Plus size={20} aria-hidden="true" />
-        </Button>
-      </header>
+    <div className="-mx-4 -mt-2 flex flex-col bg-[#fafafa]">
+      {/* .mn-lt: duży tytuł z podpisem i czarny „+” po prawej */}
+      <div className="flex items-end justify-between gap-2.5 px-4 pt-3 pb-3">
+        <div className="min-w-0">
+          <h1 className="m-0 text-[30px] leading-9 font-bold tracking-[-.025em]">{title}</h1>
+          <p className="mt-0.5 mb-0 text-sm text-[#6b6b73]">
+            {`${staty.active} ${forma === "one" ? "aktywna" : forma === "few" ? "aktywne" : "aktywnych"}`}
+          </p>
+        </div>
+        <div className="flex gap-1 pb-0.5">
+          {menu}
+          <button
+            type="button"
+            aria-label="Dodaj subskrypcję"
+            disabled={api.readOnly}
+            onClick={() => setDodawanie(true)}
+            className="grid size-11 flex-none cursor-pointer place-items-center rounded-xl border-0 bg-[#18181b] text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Plus size={22} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
 
       <div className="flex flex-col gap-4 px-4 pb-6">
-        <h1 className="m-0 text-2xl font-semibold tracking-[-0.011em]">{title}</h1>
+        {/* Karta sumy */}
+        <section className="flex flex-col gap-3 rounded-2xl border border-black/8 bg-white px-4 py-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] text-[#6b6b73]">{rok ? "Rocznie" : "Miesięcznie"}</span>
+            <div className="w-[150px]">
+              <Segment
+                ariaLabel="Okres"
+                fill
+                value={okres}
+                onChange={setOkres}
+                options={[
+                  { value: "month", label: "Miesiąc" },
+                  { value: "year", label: "Rok" },
+                ]}
+              />
+            </div>
+          </div>
+          <b className="text-[34px] leading-[1.1] font-bold tracking-[-.025em] tabular-nums">
+            {`${formatMoney(rok ? staty.yearly : staty.monthly)} zł`}
+          </b>
+          {kategorie.length > 0 && (
+            <>
+              <div data-testid="pasek" aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+                {kategorie.map((k) => (
+                  <i key={k.nazwa ?? "-"} style={{ flex: k.suma, background: kolor(k.nazwa) }} />
+                ))}
+              </div>
+              <div data-testid="legenda" className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-[#6b6b73]">
+                {kategorie
+                  .slice()
+                  .sort((a, b) => b.suma - a.suma)
+                  .map((k) => (
+                    <span key={k.nazwa ?? "-"} className="flex items-center gap-[5px]">
+                      <span className="inline-block size-2 flex-none rounded-full" style={{ background: kolor(k.nazwa) }} />
+                      {`${k.nazwa ?? "Bez kategorii"} ${Math.round(k.suma).toLocaleString("pl-PL")} zł`}
+                    </span>
+                  ))}
+              </div>
+            </>
+          )}
+        </section>
 
-        <SubscriptionCards fields={fields} rows={allRows} today={today} phone />
+        {kolejka.length > 0 && (
+          <section aria-labelledby="subs-kolejka" className="flex flex-col gap-2.5">
+            <h2 id="subs-kolejka" className="m-0 text-[17px] font-semibold tracking-[-.01em]">
+              Najbliższe odnowienia
+            </h2>
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
+              {kolejka.map((t) => (
+                <button
+                  key={t.row.id}
+                  type="button"
+                  onClick={() => setWybrany(t.row.id)}
+                  className="flex w-[150px] flex-none cursor-pointer flex-col items-start gap-2 rounded-2xl border border-black/8 bg-white p-3 text-left font-[inherit] text-inherit"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="grid size-[30px] place-items-center rounded-[9px] text-xs font-bold text-white"
+                    style={{ background: kolor(t.category) }}
+                  >
+                    {t.ini.charAt(0)}
+                  </span>
+                  <b className="w-full truncate font-semibold">{t.name}</b>
+                  <span className="text-xs text-[#6b6b73] tabular-nums">
+                    {`${kiedy(t.days!, t.next!)} · ${t.amount ? `${formatMoney(t.amount.amount)} zł` : "—"}`}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
-        <Segment
-          ariaLabel="Filtr"
-          value={filtr}
-          onChange={setFiltr}
-          options={[
-            { value: "all", label: "Wszystkie" },
-            { value: "month", label: "Miesięczne" },
-            { value: "year", label: "Roczne" },
-          ]}
-        />
+        {chipy.length > 0 && (
+          <div className="-mx-4 -my-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
+            {chip(null, "Wszystkie", kafle.length)}
+            {chipy.map((c) => chip(c.nazwa, c.nazwa, c.n))}
+          </div>
+        )}
 
         {lista.length === 0 ? (
           <p className="m-0 text-center text-xs text-muted-foreground">
-            {rows.length === 0 ? "Brak subskrypcji. Dodaj pierwszą przyciskiem +." : "Brak subskrypcji w tym filtrze."}
+            {kafle.length === 0 ? "Brak subskrypcji. Dodaj pierwszą przyciskiem +." : "Brak subskrypcji w tej kategorii."}
           </p>
         ) : (
-          <Card className="overflow-hidden">
-            {lista.map((p) => (
-              <button
-                key={p.wiersz.id}
-                type="button"
-                onClick={() => onEditRow(p.wiersz)}
-                className={cn(
-                  "m-row w-full cursor-pointer bg-transparent py-2.5 text-left font-[inherit] hover:bg-black/[.02]",
-                  !p.aktywny && "opacity-55",
-                )}
-              >
-                <Avatar initials={p.nazwa.charAt(0).toUpperCase()} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{p.nazwa}</span>
-                  <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                    {p.nastepne === null || p.czas === null ? (
-                      <span>brak daty</span>
-                    ) : (
-                      <>
-                        <span>{`${p.nastepne.slice(8, 10)}.${p.nastepne.slice(5, 7)}`}</span>
-                        <span aria-hidden="true">·</span>
-                        {p.aktywny ? (
-                          // Do 7 dni na czerwono (--destructive-foreground), jak w makiecie
-                          <span className={cn(p.czas.days <= 7 && "text-destructive-foreground")}>{p.czas.text}</span>
-                        ) : (
-                          <StatusBadge tone="gray">anulowana</StatusBadge>
-                        )}
-                      </>
-                    )}
+          // .mn-grp / .mn-r
+          <div role="group" aria-label="Lista subskrypcji" className="overflow-hidden rounded-2xl border border-black/8 bg-white">
+            {lista.map((t) => {
+              const data = t.next
+                ? `${t.next.slice(8, 10)}.${t.next.slice(5, 7)}${t.next.slice(0, 4) === today.slice(0, 4) ? "" : `.${t.next.slice(0, 4)}`}`
+                : null;
+              const stan = !t.active ? "wstrzymana" : data ? `odnowienie ${data}` : "brak daty";
+              return (
+                <button
+                  key={t.row.id}
+                  type="button"
+                  onClick={() => setWybrany(t.row.id)}
+                  className={cn(
+                    "flex min-h-14 w-full cursor-pointer items-center gap-3 border-0 border-b border-black/6 bg-white px-3.5 py-2.5 text-left font-[inherit] text-inherit last:border-b-0 hover:bg-[#fafafa]",
+                    !t.active && "opacity-55",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="grid size-[30px] flex-none place-items-center rounded-[9px] text-xs font-bold text-white"
+                    style={{ background: kolor(t.category) }}
+                  >
+                    {t.ini.charAt(0)}
                   </span>
-                </span>
-                <span className="flex flex-none flex-col items-end gap-1">
-                  <span className="font-semibold tabular-nums">
-                    {p.kwota ? `${formatMoney(p.kwota.amount)} zł/${p.kwota.cycle === "year" ? "r" : "m"}` : "—"}
+                  <span className="flex min-w-0 flex-1 flex-col gap-px">
+                    <b className="truncate text-[15px] font-medium">{t.name}</b>
+                    <span className="truncate text-[13px] text-[#6b6b73]">{t.category ? `${t.category} · ${stan}` : stan}</span>
                   </span>
-                  {p.kategoria && <OptionBadge option={p.kategoria} />}
-                </span>
-              </button>
-            ))}
-          </Card>
+                  <span className="flex flex-none flex-col items-end">
+                    <span className="font-semibold text-[#18181b] tabular-nums">{t.amount ? `${formatMoney(t.amount.amount)} zł` : "—"}</span>
+                    {t.amount && <span className="text-xs text-[#6b6b73]">{t.amount.cycle === "year" ? "/ rok" : "/ mies."}</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         )}
-
-        <div className="text-center text-xs text-muted-foreground tabular-nums">
-          {/* „N z M subskrypcji”: po „z” zawsze dopełniacz liczby mnogiej */}
-          {`${lista.length} z ${rows.length} subskrypcji`}
-        </div>
       </div>
+
+      <MRowDetail
+        open={wiersz !== null}
+        noun="Subskrypcja"
+        row={wiersz}
+        fields={fields}
+        readOnly={api.readOnly}
+        today={today}
+        onClose={() => setWybrany(null)}
+        api={api}
+      />
+      {dodawanie && (
+        <MSubAdd
+          fields={fields}
+          today={today}
+          onClose={() => setDodawanie(false)}
+          onSave={async (values) => (await api.addRow(values)) !== null}
+        />
+      )}
     </div>
   );
 }

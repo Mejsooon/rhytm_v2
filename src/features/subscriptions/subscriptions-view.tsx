@@ -14,7 +14,7 @@ import { SubscriptionTiles } from "./subscription-tiles";
 
 // Ekran modułu Subskrypcje (NWMain): okruszki „rhytm / Subskrypcje”, „Importuj z CSV” i „Dodaj subskrypcję”
 // (okno), tytuł i opis, przełącznik Karty / Tabela. „Karty” (domyślny) to kafelki w grupach; „Tabela” to pełna
-// tabela strony (widoki, kolumny, zaznaczanie). Telefon bez zmian (CMSubs).
+// tabela strony (widoki, kolumny, zaznaczanie). Telefon: ekran MNSubs.
 export function SubscriptionsView({ data }: { data: LoadedPage }) {
   const blok = data.blocks.find((b) => b.type === "table");
   const dodajRef = React.useRef<((values: Record<string, unknown>) => Promise<boolean>) | null>(null);
@@ -66,17 +66,7 @@ export function SubscriptionsView({ data }: { data: LoadedPage }) {
             addRowRef={dodajRef}
             importRef={importRef}
             renderWeb={widok === "karty" ? (api) => <SubscriptionTiles api={api} today={data.today} leading={przelacznik} /> : undefined}
-            renderPhone={(api) => (
-              <MSubs
-                title={szablon.name}
-                fields={api.fields}
-                rows={api.rows}
-                allRows={api.allRows}
-                today={data.today}
-                onNewRow={api.newRow}
-                onEditRow={api.editRow}
-              />
-            )}
+            renderPhone={(api) => <MSubs title={szablon.name} api={api} today={data.today} />}
           />
         )}
         {dodawanie && blok && (

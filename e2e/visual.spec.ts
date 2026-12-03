@@ -999,8 +999,8 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "strony-projekty-tablica", projekt);
   });
 
-  // Web: tabela i okno „Nowe pole”; telefon: ekran CMSubs i arkusz wiersza (CMRowEdit)
-  test("zrzuty /strony Subscriptions (makiety S2Main, S2AddField; telefon: CMSubs, CMRowEdit)", async ({
+  // Web: tabela i okno „Nowe pole”; telefon: ekran MNSubs, arkusz wiersza i arkusz „Nowa subskrypcja”
+  test("zrzuty /strony Subscriptions (makiety S2Main, S2AddField; telefon: MNSubs, MNSubAdd)", async ({
     page,
   }, info) => {
     const projekt = info.project.name;
@@ -1080,13 +1080,22 @@ test.describe("ekrany z sesją", () => {
       throw new Error(`Nie udało się zasiać wierszy: ${error.message}`);
     await page.reload();
     if (projekt === "mobile") {
-      // CMSubs: trzy wiersze listy (jeden anulowany), 4 karty w siatce 2×2
-      await expect(page.getByText("3 z 3 subskrypcji").filter({ visible: true })).toBeVisible();
+      // MNSubs: trzy wiersze listy (jeden wstrzymany), dwie aktywne
+      const lista = page.getByRole("group", { name: "Lista subskrypcji" }).filter({ visible: true });
+      await expect(lista.getByRole("button")).toHaveCount(3);
+      await expect(page.getByText("2 aktywne", { exact: true }).filter({ visible: true })).toBeVisible();
       await zrzut(page, "strony-subscriptions", projekt);
-      // CMRowEdit: arkusz wiersza Netflix (kwota z cyklem, kalendarz odnowienia, kategoria, „Aktywna”)
-      await page.getByRole("button", { name: /Netflix/ }).filter({ visible: true }).click();
-      await expect(page.getByRole("dialog", { name: "Netflix" })).toBeVisible();
+      // Arkusz wiersza Netflix (MRowDetail „Subskrypcja”)
+      await lista.getByRole("button", { name: /Netflix/ }).click();
+      const arkusz = page.getByRole("dialog", { name: "Subskrypcja" });
+      await expect(arkusz).toContainText("Netflix");
       await zrzut(page, "strony-subscriptions-wiersz", projekt);
+      await arkusz.getByRole("button", { name: "Zamknij" }).click();
+      await expect(arkusz).toBeHidden();
+      // MNSubAdd: arkusz „Nowa subskrypcja”
+      await page.getByRole("button", { name: "Dodaj subskrypcję" }).filter({ visible: true }).click();
+      await expect(page.getByRole("dialog", { name: "Nowa subskrypcja" })).toBeVisible();
+      await zrzut(page, "strony-subscriptions-nowa", projekt);
       return;
     }
     // Web startuje w widoku „Karty” (NWMain): trzy kafelki w grupach

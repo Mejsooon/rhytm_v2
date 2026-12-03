@@ -99,7 +99,7 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
   // Przycisk główny nagłówka (NWBooks: „Dodaj książkę”) dodaje wiersz do pierwszej tabeli modułu
   const pierwszaTabela = tabele[0];
   const nowyWierszRef = React.useRef<(() => void) | null>(null);
-  // Subskrypcje na telefonie (CMSubs): tabela z polami Kwota cykliczna i Data odnowienia ma własny ekran
+  // Subskrypcje na telefonie (MNSubs): tabela z polami Kwota cykliczna i Data odnowienia ma własny ekran
   const blokSubs =
     page.templateKey === "subscriptions"
       ? tabele.find((b) => b.fields.some((f) => f.type === "recurring") && b.fields.some((f) => f.type === "renewal"))
@@ -210,15 +210,13 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
             templateKey={page.templateKey}
             title={sciezka}
             newRowRef={b === pierwszaTabela ? nowyWierszRef : undefined}
-            // Telefon, Subskrypcje: ekran CMSubs z tego samego magazynu co tabela
+            // Telefon, Subskrypcje: ekran MNSubs z tego samego magazynu co tabela
             renderPhone={
               b === blokSubs
                 ? (api) => (
                     <MSubs
                       title={sciezka}
-                      fields={api.fields}
-                      rows={api.rows}
-                      allRows={api.allRows}
+                      api={api}
                       today={data.today}
                       menu={
                         <PageMenu
@@ -228,12 +226,10 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
                           onRename={przyZmianieNazwy}
                           sheet
                           triggerLabel="Więcej"
-                          meta={rowsLabel(api.rows.length)}
+                          meta={rowsLabel(api.allRows.length)}
                           triggerClassName={PRZYCISK_WIECEJ}
                         />
                       }
-                      onNewRow={api.newRow}
-                      onEditRow={api.editRow}
                     />
                   )
                 : b === blokBooks
