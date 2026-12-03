@@ -35,7 +35,7 @@ describe("bloki nowej strony z szablonu", () => {
     const bloki = buildTemplateBlocks("books", seqId());
     expect(bloki).toHaveLength(1);
     expect(bloki[0].type).toBe("table");
-    expect(bloki[0].fields).toHaveLength(5);
+    expect(bloki[0].fields).toHaveLength(6);
     const settings = bloki[0].content.settings as TableSettings;
     expect(settings.pinned_cards).toEqual([]);
     expect(Object.keys(settings.column_summaries)).toHaveLength(3);
@@ -73,9 +73,11 @@ describe("buildTemplateBlocks", () => {
       ["Tytuł", "text", true],
       ["Autor", "text", false],
       ["Status", "status", false],
+      ["Postęp", "number", false],
       ["Ocena", "rating", false],
       ["Przeczytana", "date", false],
     ]);
+    expect(blok.fields[3].config).toEqual({ number_format: "percent" });
     expect(blok.fields[2].config.options?.map((o) => [o.label, o.color])).toEqual([
       ["Czytam", "#0070f3"],
       ["Przeczytane", "#15803d"],

@@ -634,7 +634,7 @@ describe("useTableStore", () => {
         wynik = await p;
       });
       expect(wynik).toBe(false);
-      expect(result.current.fields.map((f) => f.name)).toEqual(["Tytuł", "Autor", "Status", "Gwiazdki", "Przeczytana"]);
+      expect(result.current.fields.map((f) => f.name)).toEqual(["Tytuł", "Autor", "Status", "Postęp", "Gwiazdki", "Przeczytana"]);
       expect(toast.error).toHaveBeenCalledWith(BLAD_ZAPISU);
     });
 

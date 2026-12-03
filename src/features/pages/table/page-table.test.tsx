@@ -644,7 +644,7 @@ describe("PageTable", () => {
       await user.clear(within(okno).getByRole("textbox", { name: "Szukaj typu" }));
       await user.click(within(okno).getByRole("button", { name: "Dodaj pole" }));
       expect(actions.addField).toHaveBeenCalledWith(b.id, expect.objectContaining({ name: "Notatka", type: "text" }));
-      await waitFor(() => expect(screen.getAllByRole("columnheader")[7].textContent).toContain("Notatka"));
+      await waitFor(() => expect(screen.getAllByRole("columnheader")[8].textContent).toContain("Notatka"));
     });
   });
 
