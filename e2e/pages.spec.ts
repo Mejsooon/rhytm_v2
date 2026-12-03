@@ -668,6 +668,49 @@ test.describe("strony", () => {
     await expect(page.getByText("Kosz jest pusty.")).toBeVisible();
   });
 
+  // MNBooks i MRowDetail (Książki): „+” zakłada wiersz i otwiera arkusz, pola zapisują się od razu
+  test("telefon 390 px: Książki — „+”, tytuł w arkuszu, Status „Czytam” i Postęp 40 → wiersz w grupie Czytam z 40%", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "mobile", "układ telefonu");
+    await zalozKontoStron(page, info.project.name);
+    await utworzBooks(page);
+    await expect(page.getByText("Brak książek. Dodaj pierwszą przyciskiem +.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Dodaj", exact: true }).filter({ visible: true }).click();
+    const arkusz = page.getByRole("dialog", { name: "Książka" });
+    await expect(arkusz).toBeVisible();
+
+    // Tytuł: stuknięcie zmienia go w pole, Enter zapisuje
+    await arkusz.getByRole("button", { name: "Bez tytułu" }).click();
+    const tytul = arkusz.getByRole("textbox", { name: "Tytuł", exact: true });
+    await tytul.fill("Diuna");
+    await tytul.press("Enter");
+    await expect(arkusz.getByRole("button", { name: "Diuna" })).toBeVisible();
+
+    // Status: lista opcji, wybór zapisuje i zamyka
+    await arkusz.getByRole("button", { name: /^Status: / }).click();
+    await arkusz.getByRole("button", { name: "Czytam", exact: true }).click();
+    await expect(arkusz.getByRole("button", { name: "Status: Czytam" })).toBeVisible();
+
+    // Postęp: pole liczby
+    await arkusz.getByRole("button", { name: /^Postęp: / }).click();
+    const postep = arkusz.getByRole("textbox", { name: "Postęp", exact: true });
+    await postep.fill("40");
+    await postep.press("Enter");
+    await expect(arkusz.getByRole("button", { name: "Postęp: 40%" })).toBeVisible();
+    await arkusz.getByRole("button", { name: "Zamknij" }).click();
+    await expect(arkusz).toBeHidden();
+
+    // Grupa „Czytam” (plakietka z nazwą statusu) z wierszem i postępem; także po odświeżeniu
+    const czytam = page.locator("section").filter({ has: page.getByText("Czytam", { exact: true }) }).filter({ visible: true });
+    await expect(czytam.getByRole("button", { name: /Diuna/ })).toContainText("40%");
+    // Trzy zapisy (tytuł, Status, Postęp) muszą dojść przed odświeżeniem
+    await page.waitForLoadState("networkidle");
+    await page.reload();
+    await expect(czytam.getByRole("button", { name: /Diuna/ })).toContainText("40%");
+  });
+
   // MNSubs i MNSubAdd (Subskrypcje): ekran telefonu z tego samego magazynu co tabela, nowa subskrypcja w arkuszu
   test("telefon 390 px: Subskrypcje — ekran MNSubs, subskrypcja dodana w arkuszu „Nowa subskrypcja”, suma miesięczna", async ({
     page,

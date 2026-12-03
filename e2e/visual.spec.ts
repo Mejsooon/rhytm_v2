@@ -25,6 +25,7 @@ import {
 import {
   utworzBooks,
   utworzProjekty,
+  utworzWebsites,
   idSubskrypcji,
   utworzSubscriptions,
   zalozKontoStron,
@@ -739,7 +740,7 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "kalendarz-sport", projekt);
   });
 
-  test("zrzuty /hasla (makiety S2VaultSetup, S2Passwords, S2Vault; telefon: CMVaultSetup, CMPasswords, CMVault, CMVaultReset)", async ({
+  test("zrzuty /hasla (makiety S2VaultSetup, S2Passwords, S2Vault; telefon: CMVaultSetup, MNPasswords, MNPasswordDetail, CMVault, CMVaultReset)", async ({
     page,
   }, info) => {
     // PBKDF2 przy ustawieniu sejfu
@@ -964,12 +965,15 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "ustawienia-kosz", projekt);
   });
 
-  // Strony z szablonów z danymi: Książki (S2Books) i Projekty (S2Projects, także Tablica)
-  test("zrzuty /strony Książki i Projekty z wierszami (makiety S2Books, S2Projects)", async ({
+  // Strony z szablonów z danymi: Książki (S2Books), Projekty (S2Projects, także Tablica) i Strony WWW;
+  // telefon: własne ekrany modułów (MNBooks, MNProjects, MNWebsites)
+  test("zrzuty /strony Książki, Projekty i Strony WWW z wierszami (makiety S2Books, S2Projects; telefon: MNBooks, MNProjects, MNWebsites)", async ({
     page,
   }, info) => {
     const projekt = info.project.name;
-    test.skip(projekt !== "web", "układ webowy (telefon ma zrzut listy w teście /strony)");
+    // Telefon: wiersz listy to przycisk z nazwą (oba układy są w DOM, więc tylko widoczne)
+    const wierszTelefonu = (nazwa: string) =>
+      page.getByRole("button", { name: new RegExp(nazwa) }).filter({ visible: true });
     const userId = await zalozKontoStron(page, projekt);
 
     await utworzBooks(page);
@@ -981,7 +985,8 @@ test.describe("ekrany z sesją", () => {
       { Tytuł: "Clean Code", Autor: "Robert C. Martin", Status: "Chcę przeczytać", Ocena: 0 },
     ]);
     await page.reload();
-    await expect(page.locator("tbody tr:has(input)")).toHaveCount(4);
+    if (projekt === "mobile") await expect(wierszTelefonu("Atomic Habits")).toBeVisible();
+    else await expect(page.locator("tbody tr:has(input)")).toHaveCount(4);
     await zrzut(page, "strony-ksiazki-dane", projekt);
 
     await utworzProjekty(page);
@@ -992,14 +997,30 @@ test.describe("ekrany z sesją", () => {
       { Nazwa: "Strona Fanaberii", Status: "Zrobione", Obszar: "Klient", Termin: "2026-11-07" },
     ]);
     await page.reload();
-    // Grupa „Zrobione” jest zwinięta (szablon), więc widać dwa wiersze
-    await expect(page.locator("tbody tr:has(input)")).toHaveCount(2);
-    await zrzut(page, "strony-projekty", projekt);
-    await page.getByRole("button", { name: "Tablica", exact: true }).click();
-    await expect(
-      page.getByRole("article", { name: "Projekt z baz danych" }),
-    ).toBeVisible();
-    await zrzut(page, "strony-projekty-tablica", projekt);
+    if (projekt === "mobile") {
+      await expect(wierszTelefonu("Projekt z baz danych")).toBeVisible();
+      await zrzut(page, "strony-projekty", projekt);
+    } else {
+      // Grupa „Zrobione” jest zwinięta (szablon), więc widać dwa wiersze
+      await expect(page.locator("tbody tr:has(input)")).toHaveCount(2);
+      await zrzut(page, "strony-projekty", projekt);
+      await page.getByRole("button", { name: "Tablica", exact: true }).click();
+      await expect(
+        page.getByRole("article", { name: "Projekt z baz danych" }),
+      ).toBeVisible();
+      await zrzut(page, "strony-projekty-tablica", projekt);
+    }
+
+    await utworzWebsites(page);
+    const idStron = page.url().split("/").at(-1)!;
+    await zasiejWiersze(userId, idStron, [
+      { Nazwa: "rhytm", URL: "https://rhytm.app", Klient: "ja", Status: "Na żywo", Hosting: "Vercel" },
+      { Nazwa: "Fanaberia", URL: "https://fanaberia.pl", Klient: "Fanaberia", Status: "W budowie", Hosting: "Framer" },
+    ]);
+    await page.reload();
+    if (projekt === "mobile") await expect(wierszTelefonu("Fanaberia")).toBeVisible();
+    else await expect(page.locator("tbody tr:has(input)")).toHaveCount(2);
+    await zrzut(page, "strony-websites", projekt);
   });
 
   // Web: tabela i okno „Nowe pole”; telefon: ekran MNSubs, arkusz wiersza i arkusz „Nowa subskrypcja”

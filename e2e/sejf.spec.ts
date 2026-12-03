@@ -551,11 +551,19 @@ test.describe("sejf", () => {
     await page.waitForLoadState("networkidle");
     sprawdzZadania();
 
-    // Zablokuj sejf: pełny ekran „Sejf jest zablokowany”, jawnego tekstu nie ma
-    await page.getByRole("button", { name: "Zablokuj sejf" }).click();
+    // Odsłonięte hasło w szczegółach, potem blokada: arkusz się zamyka, a tekst jawny znika z DOM
+    await wiersz.click();
+    await szczegoly.getByRole("button", { name: "Pokaż hasło" }).click();
+    await expect(page.getByText(haslo, { exact: true })).toBeVisible();
+
+    // Zablokuj sejf: pełny ekran „Sejf jest zablokowany”, jawnego tekstu nie ma.
+    // Przycisk leży pod arkuszem (Radix ukrywa resztę strony przed dotykiem i czytnikiem), więc kliknięcie
+    // wysyłamy wprost; tak samo blokuje się sejf po upływie czasu przy otwartych szczegółach
+    await page.locator('button[aria-label="Zablokuj sejf"]').dispatchEvent("click");
     await expect(
       page.getByRole("heading", { name: "Sejf jest zablokowany", level: 1 }),
     ).toBeVisible();
+    await expect(szczegoly).toHaveCount(0);
     await expect(page.getByText(haslo, { exact: true })).toHaveCount(0);
     await expect(page.getByText(notatka, { exact: true })).toHaveCount(0);
     await expect(page.getByText("Odblokuj biometrią")).toHaveCount(0);
