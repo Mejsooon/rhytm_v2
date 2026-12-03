@@ -27,6 +27,7 @@ import {
   deletePage,
   deleteRow,
   deleteRows,
+  emptyTrash,
   duplicateRows,
   importCsvRows,
   movePage,
@@ -482,6 +483,36 @@ describe("loadTrash", () => {
         { id: STRONA, title: "Bez tytułu", pageTitle: "Books", templateKey: null, deletedAt: "2026-11-19T08:00:00Z" },
       ],
     });
+  });
+});
+
+describe("emptyTrash", () => {
+  it("usuwa na stałe tylko usunięte wiersze i strony użytkownika, jedno odświeżenie", async () => {
+    const w = await emptyTrash();
+    expect(w).toEqual({ ok: true });
+    for (const t of [tables.page_rows, tables.pages]) {
+      expect(t.delete).toHaveBeenCalledTimes(1);
+      expect(t.eq).toHaveBeenCalledWith("user_id", "u1");
+      // żywe dane (deleted_at is null) nie pasują do filtra
+      expect(t.not).toHaveBeenCalledWith("deleted_at", "is", null);
+      expect(t.update).not.toHaveBeenCalled();
+      expect(t.limit).not.toHaveBeenCalled();
+    }
+    expect(revalidatePath).toHaveBeenCalledTimes(1);
+  });
+
+  it("błąd usuwania wierszy: strony zostają, bez odświeżenia", async () => {
+    tables.page_rows = fakeTable({ error: { message: "x" } });
+    const w = await emptyTrash();
+    expect(w).toEqual({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." });
+    expect(tables.pages.delete).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("bez sesji przekierowuje na /logowanie", async () => {
+    getUser.mockResolvedValue({ data: { user: null } });
+    await expect(emptyTrash()).rejects.toThrow("REDIRECT:/logowanie");
+    expect(tables.pages.delete).not.toHaveBeenCalled();
   });
 });
 

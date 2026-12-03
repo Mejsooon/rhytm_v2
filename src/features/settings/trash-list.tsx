@@ -11,6 +11,7 @@ import { ModuleHeader } from "@/components/shell/module-header";
 import {
   deletePageForever,
   deleteRowForever,
+  emptyTrash,
   restorePage,
   restoreRow,
   type TrashData,
@@ -49,12 +50,12 @@ export function TrashList({
   const [usuwana, setUsuwana] = React.useState<Pozycja | null>(null);
   const [oproznij, setOproznij] = React.useState(false);
 
-  // „usunięta 20.11 · zostało 26 dni” (N = 30 − pełne dni od usunięcia, minimum 0)
+  // „usunięta 20.11 · zostało 26 dni” (N = 30 − pełne dni od usunięcia, minimum 0; „został 1 dzień”, „zostały 2 dni”)
   function kiedy(deletedAt: string, slowo: string): string {
     const data = new Date(deletedAt);
     const dzien = new Intl.DateTimeFormat("pl-PL", { day: "2-digit", month: "2-digit", timeZone }).format(data);
     const dni = Math.max(0, 30 - Math.floor((teraz - data.getTime()) / DZIEN_MS));
-    return `${slowo} ${dzien} · zostało ${dni} ${rowsForm(dni) === "one" ? "dzień" : "dni"}`;
+    return `${slowo} ${dzien} · ${{ one: "został", few: "zostały", many: "zostało" }[rowsForm(dni)]} ${dni} ${rowsForm(dni) === "one" ? "dzień" : "dni"}`;
   }
   const nazwaStrony = (t: string) => (t.trim() === "" ? "Bez tytułu" : t);
 
@@ -70,7 +71,7 @@ export function TrashList({
           ? "wczoraj"
           : new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "2-digit", timeZone }).format(data);
     const dni = Math.max(0, 30 - Math.floor((teraz - data.getTime()) / DZIEN_MS));
-    return `usunięto ${dzien} · zostało ${dni} ${rowsForm(dni) === "one" ? "dzień" : "dni"}`;
+    return `usunięto ${dzien} · ${{ one: "został", few: "zostały", many: "zostało" }[rowsForm(dni)]} ${dni} ${rowsForm(dni) === "one" ? "dzień" : "dni"}`;
   }
 
   const pozycje: Pozycja[] = [
@@ -89,7 +90,8 @@ export function TrashList({
       strona: false,
       kiedy: w.deletedAt,
       opis: `wiersz w ${nazwaStrony(w.pageTitle)} · ${kiedy(w.deletedAt, "usunięty")}`,
-      telefon: `${RZECZOWNIK[w.templateKey as TemplateKey] ?? "Wiersz"}: ${w.title}`,
+      // MNTrash: wiersz Stron WWW to „Strona: …” (arkusz wiersza mówi „Strona WWW”)
+      telefon: `${w.templateKey === "websites" ? "Strona" : (RZECZOWNIK[w.templateKey as TemplateKey] ?? "Wiersz")}: ${w.title}`,
       podpis: `${nazwaStrony(w.pageTitle)} · ${kiedyTelefon(w.deletedAt)}`,
     })),
   ]
@@ -107,20 +109,15 @@ export function TrashList({
     if (!showLimit(wynik)) toast.error(wynik?.message === MODUL_JUZ_JEST ? MODUL_JUZ_JEST : BLAD_ZAPISU);
   }
 
-  // „Opróżnij” (telefon): te same akcje co „Usuń na zawsze”, jeden toast na całość
+  // „Opróżnij” (telefon): jedna akcja serwera; po sukcesie lista pusta, przy błędzie zostaje stan z serwera
   async function oproznijKosz() {
-    const wszystkie = pozycje;
     setOproznij(false);
-    setZdjete((z) => new Set([...z, ...wszystkie.map((p) => p.id)]));
-    const wyniki = await Promise.all(
-      wszystkie.map((p) => (p.strona ? deletePageForever(p.id) : deleteRowForever(p.id)).catch(() => null)),
-    );
-    const nieudane = wszystkie.filter((_, i) => !wyniki[i]?.ok).map((p) => p.id);
-    if (nieudane.length === 0) {
+    const wynik = await emptyTrash().catch(() => null);
+    if (wynik?.ok) {
+      setZdjete(new Set(pozycje.map((p) => p.id)));
       toast.success("Kosz opróżniony.");
       return;
     }
-    setZdjete((z) => new Set([...z].filter((id) => !nieudane.includes(id))));
     toast.error(BLAD_ZAPISU);
   }
 

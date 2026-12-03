@@ -345,6 +345,33 @@ export async function deleteRowForever(id: string): Promise<{ ok: true } | Blad>
   return { ok: true };
 }
 
+// „Opróżnij” (kosz na telefonie): jedną akcją usuwa na stałe wszystkie usunięte wiersze i strony użytkownika
+// (strona kaskadą zabiera bloki, pola i wiersze), bez limitu listy kosza i z jednym odświeżeniem.
+// Bloki nie mają miękkiego usuwania, więc usunięty wiersz jest w koszu albo w usuniętej stronie.
+export async function emptyTrash(): Promise<{ ok: true } | Blad> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  const { error: bladWierszy } = await supabase
+    .from("page_rows")
+    .delete()
+    .eq("user_id", user.id)
+    .not("deleted_at", "is", null);
+  if (bladWierszy) return { ok: false, message: BLAD_ZAPISU };
+  const { error: bladStron } = await supabase
+    .from("pages")
+    .delete()
+    .eq("user_id", user.id)
+    .not("deleted_at", "is", null);
+  // Wiersze już zniknęły, więc odświeżamy także przy błędzie stron (lista zgodna z serwerem)
+  revalidatePath("/", "layout");
+  if (bladStron) return { ok: false, message: BLAD_ZAPISU };
+  return { ok: true };
+}
+
 // ---------- Bloki ----------
 
 // Zawartość bloku; w tabeli ustawienia (settings) zmienia tylko saveTableSettings,

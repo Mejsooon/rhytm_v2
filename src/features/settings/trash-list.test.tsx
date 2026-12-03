@@ -2,14 +2,15 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { restorePage, restoreRow, deletePageForever, deleteRowForever, toastError } = vi.hoisted(() => ({
+const { restorePage, restoreRow, deletePageForever, deleteRowForever, emptyTrash, toastError } = vi.hoisted(() => ({
   restorePage: vi.fn(),
   restoreRow: vi.fn(),
   deletePageForever: vi.fn(),
   deleteRowForever: vi.fn(),
+  emptyTrash: vi.fn(),
   toastError: vi.fn(),
 }));
-vi.mock("@/features/pages/actions", () => ({ restorePage, restoreRow, deletePageForever, deleteRowForever }));
+vi.mock("@/features/pages/actions", () => ({ restorePage, restoreRow, deletePageForever, deleteRowForever, emptyTrash }));
 vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
 
 import { TrashList } from "./trash-list";
@@ -23,7 +24,7 @@ describe("TrashList", () => {
     vi.clearAllMocks();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-19T12:00:00Z"));
-    for (const f of [restorePage, restoreRow, deletePageForever, deleteRowForever]) f.mockResolvedValue({ ok: true });
+    for (const f of [restorePage, restoreRow, deletePageForever, deleteRowForever, emptyTrash]) f.mockResolvedValue({ ok: true });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -90,7 +91,7 @@ describe("TrashList — telefon", () => {
     vi.clearAllMocks();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-19T12:00:00Z"));
-    for (const f of [restorePage, restoreRow, deletePageForever, deleteRowForever]) f.mockResolvedValue({ ok: true });
+    for (const f of [restorePage, restoreRow, deletePageForever, deleteRowForever, emptyTrash]) f.mockResolvedValue({ ok: true });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -102,7 +103,7 @@ describe("TrashList — telefon", () => {
     expect(screen.getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
   });
 
-  it("odmiana: zostało 1 dzień, 2 dni, 5 dni; moduł bez rzeczownika to „Wiersz”", () => {
+  it("odmiana: został 1 dzień, zostały 2 i 22 dni, zostało 5 dni; rzeczowniki modułów", () => {
     render(
       <TrashList
         pages={[]}
@@ -110,12 +111,18 @@ describe("TrashList — telefon", () => {
           { id: "a", title: "A", pageTitle: "Budżet", templateKey: null, deletedAt: "2026-10-21T10:00:00Z" },
           { id: "b", title: "B", pageTitle: "Budżet", templateKey: null, deletedAt: "2026-10-22T10:00:00Z" },
           { id: "c", title: "C", pageTitle: "Budżet", templateKey: null, deletedAt: "2026-10-25T10:00:00Z" },
+          { id: "d", title: "Netflix", pageTitle: "Subskrypcje", templateKey: "subscriptions", deletedAt: "2026-11-11T10:00:00Z" },
+          { id: "e", title: "Kwiaciarnia Ola", pageTitle: "Strony WWW", templateKey: "websites", deletedAt: "2026-11-11T10:00:00Z" },
         ]}
       />,
     );
-    expect(telefon("Wiersz: A").getByText("Budżet · usunięto 21.10 · zostało 1 dzień")).toBeInTheDocument();
-    expect(telefon("Wiersz: B").getByText("Budżet · usunięto 22.10 · zostało 2 dni")).toBeInTheDocument();
+    expect(telefon("Wiersz: A").getByText("Budżet · usunięto 21.10 · został 1 dzień")).toBeInTheDocument();
+    expect(telefon("Wiersz: B").getByText("Budżet · usunięto 22.10 · zostały 2 dni")).toBeInTheDocument();
     expect(telefon("Wiersz: C").getByText("Budżet · usunięto 25.10 · zostało 5 dni")).toBeInTheDocument();
+    expect(telefon("Subskrypcja: Netflix").getByText("Subskrypcje · usunięto 11.11 · zostały 22 dni")).toBeInTheDocument();
+    expect(telefon("Strona: Kwiaciarnia Ola")).toBeTruthy();
+    // web: ta sama zgoda liczebnika
+    expect(screen.getByText("wiersz w Budżet · usunięty 21.10 · został 1 dzień")).toBeInTheDocument();
   });
 
   it("„Przywróć” woła tę samą akcję co web", async () => {
@@ -127,29 +134,29 @@ describe("TrashList — telefon", () => {
     expect(restorePage).toHaveBeenCalledWith("p1", true);
   });
 
-  it("„Opróżnij” usuwa wszystko dopiero po potwierdzeniu", async () => {
+  it("„Opróżnij” woła jedną akcję dopiero po potwierdzeniu", async () => {
     const user = userEvent.setup();
     render(<TrashList pages={strona} rows={ksiazka} />);
     await user.click(screen.getByRole("button", { name: "Opróżnij" }));
     const okno = screen.getByRole("alertdialog");
     expect(okno).toHaveTextContent("Opróżnić kosz?");
+    expect(emptyTrash).not.toHaveBeenCalled();
+    await user.click(within(okno).getByRole("button", { name: "Opróżnij" }));
+    expect(emptyTrash).toHaveBeenCalledTimes(1);
     expect(deletePageForever).not.toHaveBeenCalled();
     expect(deleteRowForever).not.toHaveBeenCalled();
-    await user.click(within(okno).getByRole("button", { name: "Opróżnij" }));
-    expect(deletePageForever).toHaveBeenCalledWith("p1");
-    expect(deleteRowForever).toHaveBeenCalledWith("w1");
     expect(await screen.findByText("Kosz jest pusty.")).toBeInTheDocument();
   });
 
-  it("„Opróżnij” przy błędzie zostawia nieusunięte i pokazuje toast", async () => {
-    deleteRowForever.mockResolvedValue({ ok: false });
+  it("„Opróżnij” przy błędzie zostawia listę i pokazuje toast", async () => {
+    emptyTrash.mockResolvedValue({ ok: false });
     const user = userEvent.setup();
     render(<TrashList pages={strona} rows={ksiazka} />);
     await user.click(screen.getByRole("button", { name: "Opróżnij" }));
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Opróżnij" }));
-    expect(await screen.findByRole("group", { name: "Książka: Clean Architecture" })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Strona: Notatki" })).toBeNull();
     expect(toastError).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie.");
+    expect(screen.getByRole("group", { name: "Książka: Clean Architecture" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Strona: Notatki" })).toBeInTheDocument();
   });
 
   it("pusty kosz: bez „Opróżnij”", () => {

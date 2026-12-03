@@ -16,6 +16,7 @@ export const RZECZOWNIK: Partial<Record<TemplateKey, string>> = {
   books: "Książka",
   projects: "Projekt",
   websites: "Strona WWW",
+  subscriptions: "Subskrypcja",
 };
 
 // Pola edytowane wprost w polu tekstowym (Enter / Escape / blur kończy i zapisuje)
