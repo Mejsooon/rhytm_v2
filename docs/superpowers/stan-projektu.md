@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-03 (Northwind etap 6 część 1 zrobiona, PR, czeka na „scal do main”).
+Ostatnia aktualizacja: 2026-12-03 (Northwind etap 6 część 1 scalona, czeka na sprawdzenie).
 
 ## Czym jest rhytm
 
@@ -38,7 +38,7 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 - Makiety `NW*`/`MN*` pobrane; projekt `specs/2026-11-30-northwind-design.md`. Spec zaakceptowany; plan etapu 0: `plans/2026-11-30-northwind-etap-0-fundament.md`.
 - Zastępuje listę „Następne (od 2026-11-29)” niżej.
 
-- **Etap 6 (Moduły), część 1 (web)** zrobiona (przegląd gałęzi, testy lokalne zielone), PR czeka na CI i „scal do main”; gałąź `feat/northwind-moduly`. Plan: `plans/2026-12-03-northwind-etap-6-moduly-web.md` (kafelki nad tabelą, cel roczny w `year_goal` bez migracji, Karty Subskrypcji). Część 2: telefon.
+- **Etap 6 (Moduły), część 1 (web)** scalona 3.12 (`cb84ece`, PR 41), bez migracji; czeka na sprawdzenie. Gałąź `feat/northwind-moduly`. Plan: `plans/2026-12-03-northwind-etap-6-moduly-web.md` (kafelki nad tabelą, cel roczny w `year_goal` bez migracji, Karty Subskrypcji). Część 2: telefon.
 - **Etap 5 (Sport), część 2 (telefon)** scalona 3.12 (`4c139ec`, PR 40), bez migracji (plan `plans/2026-12-02-northwind-etap-5-sport-telefon.md`). Decyzje Mejsona 2.12: bez Trasy i Butów, plan siłowni tylko w układzie makiety, „Jak się czułeś?” jako trudność 8/5/3, „Twój sport” na telefonie w tym pakiecie.
 - **Etap 5 (Sport), część 1 (web i migracja)** scalona 2.12 (`9e0403f`); migracja `20261213100000_sport_northwind.sql` na produkcji (puścił Mejson).
 - **Etap 4 (Nawyki i sen)** scalony 2.12 (PR 37, `d49ff95`), poprawka kolorów karty Sen i heatmapy: PR 38 (`de44255`); bez migracji; czeka na sprawdzenie. Telefon zawężony do jednego ekranu (reszta MNHabit* do osobnego pakietu). Dalej: etap 5 (Sport), gałąź `feat/northwind-sport`.
