@@ -74,6 +74,18 @@ describe("useTableStore", () => {
       expect(result.current.rows[0].values[autor.id]).toBe("J. Clear");
     });
 
+    it("udany zapis odświeża updatedAt wiersza", async () => {
+      const b = blok();
+      const autor = b.fields.find((f) => f.name === "Autor")!;
+      const { result } = renderHook(() => useTableStore(b));
+      const przed = Date.now();
+      await act(async () => {
+        await result.current.updateCell(result.current.rows[0], autor, "J. Clear");
+      });
+      expect(Date.parse(result.current.rows[0].updatedAt ?? "")).toBeGreaterThanOrEqual(przed);
+      expect(result.current.rows[1].updatedAt ?? null).toBe(b.rows[1].updatedAt ?? null);
+    });
+
     it("pusty tytuł zapisuje empty_label", async () => {
       const b = blok();
       const tytul = b.fields.find((f) => f.isTitle)!;

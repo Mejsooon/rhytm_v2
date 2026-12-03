@@ -188,7 +188,7 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
                   newRowRef={nowyWierszRef}
                   // Telefon (MNPasswords): lista z tego samego magazynu co tabela; poza odblokowanym sejfem nic
                   // (odmontowanie zrzuca stan listy i szczegółów)
-                  renderPhone={(api) => (odblokowany ? <MPasswords api={api} /> : null)}
+                  renderPhone={(api) => (odblokowany ? <MPasswords api={api} timezone={data.timezone} /> : null)}
                 />
               </div>
             )}

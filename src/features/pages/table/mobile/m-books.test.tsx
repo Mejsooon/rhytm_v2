@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -63,7 +63,7 @@ describe("MBooks (MNBooks)", () => {
   it("cele dotyku: Wstecz i „+” 44 px, chipy z polem 44 px", () => {
     widok();
     expect(screen.getByRole("link", { name: "Wstecz" })).toHaveClass("max-[799px]:w-11");
-    expect(screen.getByRole("button", { name: "Dodaj" })).toHaveClass("size-11");
+    expect(screen.getByRole("button", { name: "Dodaj książkę" })).toHaveClass("size-11");
     expect(screen.getByRole("button", { name: "Wszystkie" })).toHaveClass("after:-inset-y-1");
   });
 
@@ -131,10 +131,24 @@ describe("MBooks (MNBooks)", () => {
   it("„+” woła addRow i otwiera arkusz", async () => {
     const user = userEvent.setup();
     const { api, rerender, nowy } = widok();
-    await user.click(screen.getByRole("button", { name: "Dodaj" }));
+    await user.click(screen.getByRole("button", { name: "Dodaj książkę" }));
     expect(api.addRow).toHaveBeenCalledTimes(1);
     // Magazyn dopisuje nowy wiersz do allRows: arkusz otwiera się na nim
     rerender(<MBooks title="Książki" api={{ ...api, allRows: [...api.allRows, nowy] }} today={DZIS} />);
     expect(screen.getByRole("dialog", { name: "Książka" })).toBeInTheDocument();
+  });
+
+  it("„+” jest wyłączony, dopóki addRow trwa (podwójne stuknięcie nie dodaje dwóch książek)", async () => {
+    const user = userEvent.setup();
+    const { api, nowy } = widok();
+    let rozwiaz!: (v: typeof nowy) => void;
+    api.addRow.mockImplementationOnce(() => new Promise((r) => (rozwiaz = r)));
+    const plus = screen.getByRole("button", { name: "Dodaj książkę" });
+    await user.click(plus);
+    await user.click(plus);
+    expect(api.addRow).toHaveBeenCalledTimes(1);
+    expect(plus).toBeDisabled();
+    await act(async () => rozwiaz(nowy));
+    expect(plus).toBeEnabled();
   });
 });

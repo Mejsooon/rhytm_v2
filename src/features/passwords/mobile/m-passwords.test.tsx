@@ -82,8 +82,8 @@ function widok(rows: PageRow[] = WIERSZE) {
     planClipboardClear: vi.fn(() => true),
     today: "2026-12-03" as const,
   };
-  const wynik = render(<MPasswords api={api} />);
-  return { ...wynik, api, rerenderWidok: () => wynik.rerender(<MPasswords api={api} />) };
+  const wynik = render(<MPasswords api={api} timezone="Europe/Warsaw" />);
+  return { ...wynik, api, rerenderWidok: () => wynik.rerender(<MPasswords api={api} timezone="Europe/Warsaw" />) };
 }
 
 const baner = () => screen.queryByText(/są słabe|jest słabe|jest słabych/)?.parentElement ?? null;

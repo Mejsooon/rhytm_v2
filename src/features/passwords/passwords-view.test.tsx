@@ -95,6 +95,7 @@ const DANE = {
   page: { id: "p", title: "Hasła", icon: "lock", favorite: false, templateKey: "passwords", position: 0, rowCount: 0, createdAt: "", isSystem: true },
   blocks: [{ id: "b", type: "table", position: 0, content: {}, fields: [], rows: [] }],
   today: "2026-11-23",
+  timezone: "Europe/Warsaw",
   currency: "PLN",
 } as unknown as LoadedPage;
 

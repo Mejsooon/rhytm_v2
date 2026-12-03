@@ -677,7 +677,7 @@ test.describe("strony", () => {
     await utworzBooks(page);
     await expect(page.getByText("Brak książek. Dodaj pierwszą przyciskiem +.")).toBeVisible();
 
-    await page.getByRole("button", { name: "Dodaj", exact: true }).filter({ visible: true }).click();
+    await page.getByRole("button", { name: "Dodaj książkę", exact: true }).filter({ visible: true }).click();
     const arkusz = page.getByRole("dialog", { name: "Książka" });
     await expect(arkusz).toBeVisible();
 

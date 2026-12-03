@@ -119,6 +119,19 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
   const dopisek = `${rowsLabel(wiersze)} · ${pola} ${formaPol === "one" ? "pole" : formaPol === "few" ? "pola" : "pól"}`;
   // Fokus wraca na przycisk menu dopiero po zamknięciu arkusza, więc przenosimy go chwilę później
   const przyZmianieNazwy = () => setTimeout(() => tytulRef.current?.focus(), 50);
+  // Menu „Więcej” w nagłówku ekranów telefonu (MNSubs, MNBooks, MNProjects, MNWebsites); n = liczba wierszy
+  const menuTelefonu = (n: number) => (
+    <PageMenu
+      page={stronaWMenu}
+      pages={pagesStore.pages}
+      store={pagesStore}
+      onRename={przyZmianieNazwy}
+      sheet
+      triggerLabel="Więcej"
+      meta={rowsLabel(n)}
+      triggerClassName={PRZYCISK_WIECEJ}
+    />
+  );
 
   return (
     <>
@@ -218,18 +231,7 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
                       title={sciezka}
                       api={api}
                       today={data.today}
-                      menu={
-                        <PageMenu
-                          page={stronaWMenu}
-                          pages={pagesStore.pages}
-                          store={pagesStore}
-                          onRename={przyZmianieNazwy}
-                          sheet
-                          triggerLabel="Więcej"
-                          meta={rowsLabel(api.allRows.length)}
-                          triggerClassName={PRZYCISK_WIECEJ}
-                        />
-                      }
+                      menu={menuTelefonu(api.allRows.length)}
                     />
                   )
                 : b === blokBooks
@@ -238,18 +240,7 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
                         title={sciezka}
                         api={api}
                         today={data.today}
-                        menu={
-                          <PageMenu
-                            page={stronaWMenu}
-                            pages={pagesStore.pages}
-                            store={pagesStore}
-                            onRename={przyZmianieNazwy}
-                            sheet
-                            triggerLabel="Więcej"
-                            meta={rowsLabel(api.allRows.length)}
-                            triggerClassName={PRZYCISK_WIECEJ}
-                          />
-                        }
+                        menu={menuTelefonu(api.allRows.length)}
                       />
                     )
                   : b === blokProjects
@@ -259,18 +250,7 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
                           api={api}
                           today={data.today}
                           board={api.board}
-                          menu={
-                            <PageMenu
-                              page={stronaWMenu}
-                              pages={pagesStore.pages}
-                              store={pagesStore}
-                              onRename={przyZmianieNazwy}
-                              sheet
-                              triggerLabel="Więcej"
-                              meta={rowsLabel(api.allRows.length)}
-                              triggerClassName={PRZYCISK_WIECEJ}
-                            />
-                          }
+                          menu={menuTelefonu(api.allRows.length)}
                         />
                       )
                     : b === blokWebsites
@@ -279,18 +259,7 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
                             title={sciezka}
                             api={api}
                             today={data.today}
-                            menu={
-                              <PageMenu
-                                page={stronaWMenu}
-                                pages={pagesStore.pages}
-                                store={pagesStore}
-                                onRename={przyZmianieNazwy}
-                                sheet
-                                triggerLabel="Więcej"
-                                meta={rowsLabel(api.allRows.length)}
-                                triggerClassName={PRZYCISK_WIECEJ}
-                              />
-                            }
+                            menu={menuTelefonu(api.allRows.length)}
                           />
                         )
                       : undefined

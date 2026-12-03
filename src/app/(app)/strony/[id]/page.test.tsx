@@ -46,6 +46,7 @@ function dane(templateKey: string | null, blocks: unknown[] = [], isSystem = fal
     page: { id: "p1", title: "Strona", icon: "", favorite: false, templateKey, position: 0, rowCount: 0, createdAt: "", isSystem },
     blocks,
     today: "2026-11-23",
+    timezone: "Europe/Warsaw",
     currency: "PLN",
   };
 }

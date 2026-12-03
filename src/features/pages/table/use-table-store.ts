@@ -393,7 +393,12 @@ export function useTableStore(
     wToku.n -= 1;
     if (wToku.n === 0) wierszeWToku.current.delete(row.id);
     const zatwierdzona = wToku.zatwierdzone[field.id];
-    if (udane) wToku.zatwierdzone[field.id] = v;
+    if (udane) {
+      wToku.zatwierdzone[field.id] = v;
+      // „Zmienione” (np. w szczegółach hasła) odświeża się od razu, bez czekania na dane z serwera
+      const teraz = new Date().toISOString();
+      setRows((l) => l.map((r) => (r.id === row.id ? { ...r, updatedAt: teraz } : r)));
+    }
     if (!udane) {
       // Inne zapisy tego wiersza w toku nie przywrócą odrzuconej wartości z danych serwera
       if (wToku.n > 0 && Object.is(wToku.zmiany[field.id], v)) wToku.zmiany[field.id] = zatwierdzona;

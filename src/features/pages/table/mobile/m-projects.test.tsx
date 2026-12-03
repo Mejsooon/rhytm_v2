@@ -52,7 +52,7 @@ describe("MProjects (MNProjects)", () => {
     expect(screen.getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
     expect(screen.getByRole("heading", { level: 1, name: "Projekty" })).toBeInTheDocument();
     expect(screen.getByText("6 projektów · 3 w toku")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Dodaj" })).toHaveClass("size-11");
+    expect(screen.getByRole("button", { name: "Dodaj projekt" })).toHaveClass("size-11");
   });
 
   it("odmiana podpisu: 1 projekt, 2 projekty", () => {
@@ -150,7 +150,7 @@ describe("MProjects (MNProjects)", () => {
   it("„+” woła addRow i otwiera arkusz", async () => {
     const user = userEvent.setup();
     const { api, rerender, nowy, board } = widok();
-    await user.click(screen.getByRole("button", { name: "Dodaj" }));
+    await user.click(screen.getByRole("button", { name: "Dodaj projekt" }));
     expect(api.addRow).toHaveBeenCalledTimes(1);
     rerender(<MProjects title="Projekty" api={{ ...api, allRows: [...api.allRows, nowy] }} today={DZIS} board={board} />);
     expect(screen.getByRole("dialog", { name: "Projekt" })).toBeInTheDocument();

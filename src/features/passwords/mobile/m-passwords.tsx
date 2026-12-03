@@ -24,11 +24,14 @@ const KOLORY = ["#18181b", "#15803d", "#1d4ed8", "#0369a1", "#1e3a8a", "#7f1d1d"
 // sprawdzenie słabych haseł zostawia tylko id wierszy.
 export function MPasswords({
   api,
+  timezone,
 }: {
   api: Pick<
     PhoneTableApi,
     "fields" | "rows" | "readOnly" | "createOption" | "removeOption" | "newRow" | "editRow" | "updateCell" | "planClipboardClear" | "today"
   >;
+  // Strefa z profilu do „Zmienione” w szczegółach
+  timezone: string;
 }) {
   const vault = useVault();
   const decrypt = vault.decrypt;
@@ -316,6 +319,7 @@ export function MPasswords({
             api.editRow(wiersz);
           }}
           api={api}
+          timezone={timezone}
         />
       )}
     </div>

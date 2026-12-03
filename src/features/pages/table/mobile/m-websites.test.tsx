@@ -43,7 +43,7 @@ describe("MWebsites (MNWebsites)", () => {
     expect(screen.getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
     expect(screen.getByRole("heading", { level: 1, name: "Strony WWW" })).toBeInTheDocument();
     expect(screen.getByText("5 stron · 2 na żywo")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Dodaj" })).toHaveClass("size-11");
+    expect(screen.getByRole("button", { name: "Dodaj stronę" })).toHaveClass("size-11");
   });
 
   it("odmiana podpisu: 1 strona, 2 strony, 22 strony", () => {
@@ -101,7 +101,7 @@ describe("MWebsites (MNWebsites)", () => {
   it("„+” woła addRow i otwiera arkusz", async () => {
     const user = userEvent.setup();
     const { api, rerender, nowy } = widok();
-    await user.click(screen.getByRole("button", { name: "Dodaj" }));
+    await user.click(screen.getByRole("button", { name: "Dodaj stronę" }));
     expect(api.addRow).toHaveBeenCalledTimes(1);
     rerender(<MWebsites title="Strony WWW" api={{ ...api, allRows: [...api.allRows, nowy] }} today={DZIS} />);
     expect(screen.getByRole("dialog", { name: "Strona WWW" })).toBeInTheDocument();

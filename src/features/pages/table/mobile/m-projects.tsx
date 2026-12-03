@@ -48,6 +48,8 @@ export function MProjects({
   const [uklad, setUklad] = React.useState<"list" | "board">("list");
   const [szukaj, setSzukaj] = React.useState("");
   const [wybrany, setWybrany] = React.useState<string | null>(null);
+  // „+” wyłączony, dopóki addRow trwa: podwójne stuknięcie nie doda dwóch wierszy
+  const [dodaje, setDodaje] = React.useState(false);
 
   const { fields } = api;
   const R = api.allRows.filter((r) => r.deletedAt === null);
@@ -100,8 +102,14 @@ export function MProjects({
   const wiersz = wybrany === null ? null : (R.find((r) => r.id === wybrany) ?? null);
 
   async function dodaj() {
-    const nowy = await api.addRow();
-    if (nowy) setWybrany(nowy.id);
+    if (dodaje) return;
+    setDodaje(true);
+    try {
+      const nowy = await api.addRow();
+      if (nowy) setWybrany(nowy.id);
+    } finally {
+      setDodaje(false);
+    }
   }
 
   return (
@@ -116,8 +124,8 @@ export function MProjects({
         {menu}
         <button
           type="button"
-          aria-label="Dodaj"
-          disabled={api.readOnly}
+          aria-label="Dodaj projekt"
+          disabled={api.readOnly || dodaje}
           onClick={() => void dodaj()}
           className="grid size-11 flex-none cursor-pointer place-items-center rounded-xl border-0 bg-[#18181b] text-white disabled:cursor-not-allowed disabled:opacity-50"
         >

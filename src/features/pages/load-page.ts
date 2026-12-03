@@ -23,6 +23,8 @@ export type LoadedPage = {
   page: PageSummary & { createdAt: string; isSystem: boolean };
   blocks: LoadedBlock[];
   today: IsoDate;
+  // Strefa z profilu (po safeTimezone), z której wyliczono `today`
+  timezone: string;
   currency: string;
 };
 
@@ -140,6 +142,7 @@ export async function loadPage(id: string): Promise<LoadedPage | null> {
     },
     blocks,
     today: todayIso(timezone),
+    timezone,
     currency: profilRes.data?.currency || "PLN",
   };
 }

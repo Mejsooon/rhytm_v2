@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { FormDialog, StatusBadge } from "@/components/controls";
 import type { PageField } from "@/features/pages/fields";
+import { rowsForm } from "@/features/pages/rows-label";
 import type { PhoneTableApi } from "@/features/pages/table/page-table";
 import type { PageRow } from "@/features/pages/table-model";
 import { isSecretValue } from "@/features/vault/crypto";
@@ -35,6 +36,7 @@ export function MPasswordDetail({
   onClose,
   onEdit,
   api,
+  timezone,
 }: {
   row: PageRow;
   fields: PageField[];
@@ -42,6 +44,8 @@ export function MPasswordDetail({
   onClose: () => void;
   onEdit: () => void;
   api: Pick<PhoneTableApi, "updateCell" | "planClipboardClear" | "today">;
+  // Strefa z profilu (ta sama, z której wyliczono `api.today`)
+  timezone: string;
 }) {
   const vault = useVault();
   const decrypt = vault.decrypt;
@@ -126,16 +130,17 @@ export function MPasswordDetail({
   const adres = tekstPola(urlPole).replace(/^https?:\/\//i, "").replace(/\/$/, "");
   const podpis = [adres, kategoria].filter(Boolean).join(" · ");
 
-  // „Zmienione”: dni od updatedAt do dziś, w miesiącach i latach od 30 dni. Dzień zmiany liczymy w strefie Warszawy
-  // (jak `api.today`), a nie z daty UTC; 'en-CA' daje format YYYY-MM-DD
+  // „Zmienione”: dni od updatedAt do dziś, w miesiącach i latach od 30 dni. Dzień zmiany liczymy w strefie użytkownika
+  // z profilu (tej samej co `api.today`), a nie z daty UTC; 'en-CA' daje format YYYY-MM-DD
   let zmienione = "—";
   if (row.updatedAt) {
-    const dzienZmiany = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date(row.updatedAt));
+    const dzienZmiany = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date(row.updatedAt));
     const dni = Math.max(0, Math.floor((Date.parse(api.today) - Date.parse(dzienZmiany)) / 864e5));
     const mies = Math.floor(dni / 30);
     const lata = Math.floor(dni / 365);
+    const formaLat = rowsForm(lata);
     zmienione =
-      dni === 0 ? "dziś" : dni === 1 ? "wczoraj" : dni < 30 ? `${dni} dni temu` : lata < 1 ? `${mies} mies. temu` : `${lata} ${lata === 1 ? "rok" : lata % 10 >= 2 && lata % 10 <= 4 && (lata % 100 < 12 || lata % 100 > 14) ? "lata" : "lat"} temu`;
+      dni === 0 ? "dziś" : dni === 1 ? "wczoraj" : dni < 30 ? `${dni} dni temu` : lata < 1 ? `${mies} mies. temu` : `${lata} ${formaLat === "one" ? "rok" : formaLat === "few" ? "lata" : "lat"} temu`;
   }
 
   async function kopiuj() {
@@ -162,9 +167,13 @@ export function MPasswordDetail({
     if (!hasloPole || zapis || wygenerowane === "") return;
     setZapis(true);
     try {
+      // Stary szyfrogram (nigdy tekst jawny) do „Cofnij”
+      const stary = row.values[hasloPole.id];
       const szyfrogram = await vault.encrypt(wygenerowane);
       if (statusRef.current !== "odblokowany") return;
-      if (await api.updateCell(row, hasloPole, szyfrogram)) toast("Zapisano nowe hasło");
+      if (await api.updateCell(row, hasloPole, szyfrogram)) {
+        toast("Zapisano nowe hasło", { action: { label: "Cofnij", onClick: () => void api.updateCell(row, hasloPole, stary) } });
+      }
     } catch {
       toast.error("Nie zapisano. Sejf musi być odblokowany.");
     } finally {

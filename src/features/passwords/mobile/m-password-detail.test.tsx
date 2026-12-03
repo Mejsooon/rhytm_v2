@@ -68,6 +68,7 @@ function widok(opcje: Partial<React.ComponentProps<typeof MPasswordDetail>> = {}
     onClose: vi.fn(),
     onEdit: vi.fn(),
     api: { updateCell: vi.fn(async () => true), planClipboardClear: vi.fn(() => true), today: "2026-12-03" as const },
+    timezone: "Europe/Warsaw",
     ...opcje,
   };
   const wynik = render(<MPasswordDetail {...props} />);
@@ -143,7 +144,18 @@ describe("MPasswordDetail", () => {
     expect(props.api.updateCell).toHaveBeenCalledWith(GOOGLE, POLA[2], SZYFR_NOWY);
     // Tekst jawny nie trafia do zapisu
     expect(props.api.updateCell).not.toHaveBeenCalledWith(expect.anything(), expect.anything(), wygenerowane);
-    expect(toast).toHaveBeenCalledWith("Zapisano nowe hasło");
+    expect(toast).toHaveBeenCalledWith("Zapisano nowe hasło", expect.objectContaining({ action: expect.anything() }));
+  });
+
+  it("„Cofnij” w toaście po „Użyj” zapisuje z powrotem stary szyfrogram", async () => {
+    const user = userEvent.setup();
+    stan();
+    const { props } = widok();
+    await user.click(screen.getByRole("button", { name: "Użyj" }));
+    const opcje = toast.mock.calls[0][1] as { action: { label: string; onClick: () => void } };
+    expect(opcje.action.label).toBe("Cofnij");
+    opcje.action.onClick();
+    expect(props.api.updateCell).toHaveBeenLastCalledWith(GOOGLE, POLA[2], SZYFR_GOOGLE);
   });
 
   it("„Używane też w” znajduje serwis z tym samym hasłem, a bez duplikatu pokazuje „nigdzie ✓”", async () => {
@@ -164,13 +176,33 @@ describe("MPasswordDetail", () => {
     expect(screen.getByText("Zmienione").parentElement?.parentElement).toHaveTextContent("—");
   });
 
-  it("„Zmienione” liczy dzień w strefie Warszawy: 23:30 UTC to już następny dzień", () => {
+  it("„Zmienione” liczy dzień w strefie użytkownika: w Warszawie 23:30 UTC to już następny dzień", () => {
     stan();
     widok({
       row: { ...GOOGLE, updatedAt: "2026-11-16T23:30:00Z" },
       api: { updateCell: vi.fn(async () => true), planClipboardClear: vi.fn(() => true), today: "2026-11-17" as const },
+      timezone: "Europe/Warsaw",
     });
     expect(screen.getByText("dziś")).toBeInTheDocument();
+  });
+
+  it("„Zmienione” w strefie America/New_York: 03:30 UTC to jeszcze poprzedni dzień", () => {
+    stan();
+    widok({
+      row: { ...GOOGLE, updatedAt: "2026-11-17T03:30:00Z" },
+      api: { updateCell: vi.fn(async () => true), planClipboardClear: vi.fn(() => true), today: "2026-11-17" as const },
+      timezone: "America/New_York",
+    });
+    expect(screen.getByText("wczoraj")).toBeInTheDocument();
+  });
+
+  it("„Zmienione” w latach odmienia się jak w reszcie aplikacji", () => {
+    stan();
+    const { unmount } = widok({ row: { ...GOOGLE, updatedAt: "2024-11-01T10:00:00Z" } });
+    expect(screen.getByText("2 lata temu")).toBeInTheDocument();
+    unmount();
+    widok({ row: { ...GOOGLE, updatedAt: "2021-11-01T10:00:00Z" } });
+    expect(screen.getByText("5 lat temu")).toBeInTheDocument();
   });
 
   it("kopiowanie hasła: odszyfrowuje, zapisuje do schowka i planuje czyszczenie, bez odsłaniania", async () => {
