@@ -49,8 +49,12 @@ async function dodajModul(page: Page, nazwa: "Książki" | "Projekty"): Promise<
     await page.getByRole("link", { name: new RegExp(`^${nazwa}`) }).click();
   }
   await expect(page).toHaveURL(/\/strony\/[0-9a-f-]{36}$/);
-  // Tytuł jest polem „Nazwa strony” na webie i telefonie (h1 jest tylko w nagłówku webowym)
-  await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue(nazwa);
+  // Tytuł to pole „Nazwa strony”; Książki na telefonie mają własny ekran (MNBooks) z tytułem h1, a pole jest ukryte
+  if (nazwa === "Książki" && (page.viewportSize()?.width ?? 0) < 800) {
+    await expect(page.getByRole("heading", { level: 1, name: nazwa }).filter({ visible: true }).first()).toBeVisible();
+  } else {
+    await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue(nazwa);
+  }
 }
 
 // Moduł Książki dodany z katalogu i otwarty

@@ -33,8 +33,8 @@ function widok(wiersze: Record<string, unknown>[] = WIERSZE, bezPostepu = false)
     duplicateRow: vi.fn(async () => true),
     editRow: vi.fn(),
   };
-  render(<MBooks title="Książki" api={api} today={DZIS} />);
-  return { api, blok };
+  const { rerender } = render(<MBooks title="Książki" api={api} today={DZIS} />);
+  return { api, blok, rerender, nowy };
 }
 
 const tytuly = () => screen.getAllByRole("button").map((b) => b.querySelector("b")?.textContent).filter(Boolean);
@@ -60,6 +60,13 @@ describe("MBooks (MNBooks)", () => {
     expect(screen.getByText("5 książek · 5 przeczytanych w 2026")).toBeInTheDocument();
   });
 
+  it("cele dotyku: Wstecz i „+” 44 px, chipy z polem 44 px", () => {
+    widok();
+    expect(screen.getByRole("link", { name: "Wstecz" })).toHaveClass("max-[799px]:w-11");
+    expect(screen.getByRole("button", { name: "Dodaj" })).toHaveClass("size-11");
+    expect(screen.getByRole("button", { name: "Wszystkie" })).toHaveClass("after:-inset-y-1");
+  });
+
   it("grupy w kolejności Czytam, Przeczytane (data malejąco), Chcę przeczytać", () => {
     widok();
     expect(tytuly()).toEqual(["Atomic Habits", "Hacking", "Psychologia pieniędzy", "Deep Work", "Diuna", "Clean Code"]);
@@ -75,6 +82,9 @@ describe("MBooks (MNBooks)", () => {
     expect(screen.getByRole("button", { name: "Czytam 2" })).toHaveAttribute("aria-pressed", "true");
     await user.click(screen.getByRole("button", { name: "Do przeczytania 1" }));
     expect(tytuly()).toEqual(["Clean Code"]);
+    // Chip roku: przeczytane w bieżącym roku (Diuna z 2025 odpada)
+    await user.click(screen.getByRole("button", { name: "2026 2" }));
+    expect(tytuly()).toEqual(["Psychologia pieniędzy", "Deep Work"]);
     await user.click(screen.getByRole("button", { name: "Wszystkie" }));
     expect(tytuly()).toHaveLength(6);
   });
@@ -120,8 +130,11 @@ describe("MBooks (MNBooks)", () => {
 
   it("„+” woła addRow i otwiera arkusz", async () => {
     const user = userEvent.setup();
-    const { api } = widok();
+    const { api, rerender, nowy } = widok();
     await user.click(screen.getByRole("button", { name: "Dodaj" }));
     expect(api.addRow).toHaveBeenCalledTimes(1);
+    // Magazyn dopisuje nowy wiersz do allRows: arkusz otwiera się na nim
+    rerender(<MBooks title="Książki" api={{ ...api, allRows: [...api.allRows, nowy] }} today={DZIS} />);
+    expect(screen.getByRole("dialog", { name: "Książka" })).toBeInTheDocument();
   });
 });

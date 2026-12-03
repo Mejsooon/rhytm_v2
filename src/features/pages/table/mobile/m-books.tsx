@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ChevronLeft, Plus, Search } from "lucide-react";
 
-import type { IsoDate } from "@/components/controls";
+import { Button, type IsoDate } from "@/components/controls";
 import { cn } from "@/lib/utils";
 import { normalizeValue } from "../../fields";
 import { rowsForm } from "../../rows-label";
@@ -12,7 +12,7 @@ import { TEMPLATES } from "../../templates";
 import type { PhoneTableApi } from "../page-table";
 import { MRowDetail, RZECZOWNIK } from "./m-row-detail";
 
-type Filtr = "all" | "reading" | "want";
+type Filtr = "all" | "reading" | "want" | "year";
 
 // Plakietka statusu (.st run / ok / idle z makiety)
 const TON = {
@@ -95,7 +95,7 @@ export function MBooks({
   const fraza = szukaj.trim().toLowerCase();
   const widoczne = pozycje.filter(
     (p) =>
-      (filtr === "all" || p.status === filtr) &&
+      (filtr === "all" || (filtr === "year" ? p.status === "read" && !!p.data?.startsWith(rok) : p.status === filtr)) &&
       (fraza === "" || p.tytul.toLowerCase().includes(fraza) || p.autor.toLowerCase().includes(fraza)),
   );
   // Grupy w kolejności makiety; wiersze bez statusu na końcu, żeby nie znikały
@@ -120,13 +120,14 @@ export function MBooks({
     if (nowy) setWybrany(nowy.id);
   }
 
+  // Chip 36 px jak w makiecie; pseudo-element poszerza pole dotyku do 44 px
   const chip = (wartosc: Filtr, etykieta: string, n?: number) => (
     <button
       type="button"
       aria-pressed={filtr === wartosc}
       onClick={() => setFiltr(wartosc)}
       className={cn(
-        "inline-flex h-9 flex-none cursor-pointer items-center gap-1.5 rounded-full border px-3.5 font-[inherit] text-sm font-medium whitespace-nowrap",
+        "relative inline-flex h-9 flex-none after:absolute after:-inset-y-1 after:inset-x-0 after:content-[''] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 font-[inherit] text-sm font-medium whitespace-nowrap",
         filtr === wartosc ? "border-[#18181b] bg-[#18181b] text-white" : "border-black/12 bg-white text-[#27272a]",
       )}
     >
@@ -139,13 +140,11 @@ export function MBooks({
   return (
     <div className="-mx-4 -mt-2 flex flex-col bg-[#fafafa]">
       <header className="m-head border-b-0 px-2">
-        <Link
-          href="/wiecej"
-          aria-label="Wstecz"
-          className="grid size-10 flex-none place-items-center rounded-xl text-[#18181b] hover:bg-[#f4f4f5]"
-        >
-          <ChevronLeft size={22} aria-hidden="true" />
-        </Link>
+        <Button variant="ghost" icon asChild>
+          <Link href="/wiecej" aria-label="Wstecz">
+            <ChevronLeft size={20} aria-hidden="true" />
+          </Link>
+        </Button>
         <div className="flex-1" />
         {menu}
         <button
@@ -153,7 +152,7 @@ export function MBooks({
           aria-label="Dodaj"
           disabled={api.readOnly}
           onClick={() => void dodaj()}
-          className="grid size-10 flex-none cursor-pointer place-items-center rounded-xl border-0 bg-[#18181b] text-white disabled:cursor-not-allowed disabled:opacity-50"
+          className="grid size-11 flex-none cursor-pointer place-items-center rounded-xl border-0 bg-[#18181b] text-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Plus size={22} aria-hidden="true" />
         </button>
@@ -186,6 +185,7 @@ export function MBooks({
           {chip("all", "Wszystkie")}
           {chip("reading", "Czytam", ile("reading"))}
           {chip("want", "Do przeczytania", ile("want"))}
+          {chip("year", rok, wRoku.length)}
         </div>
 
         {/* .mn-kp: dwie karty */}
