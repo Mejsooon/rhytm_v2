@@ -1,0 +1,281 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { ChevronLeft, Plus, Search } from "lucide-react";
+
+import type { IsoDate } from "@/components/controls";
+import { cn } from "@/lib/utils";
+import { normalizeValue } from "../../fields";
+import { rowsForm } from "../../rows-label";
+import { TEMPLATES } from "../../templates";
+import type { PhoneTableApi } from "../page-table";
+import { MRowDetail, RZECZOWNIK } from "./m-row-detail";
+
+type Filtr = "all" | "reading" | "want";
+
+// Plakietka statusu (.st run / ok / idle z makiety)
+const TON = {
+  reading: "bg-[#eff6ff] text-[#1d4ed8]",
+  read: "bg-[#ecfdf3] text-[#15803d]",
+  want: "bg-[#f4f4f5] text-[#52525b]",
+  none: "bg-[#f4f4f5] text-[#52525b]",
+};
+// Kolory okładek z makiety; okładka dostaje kolor z prostego hasha tytułu
+const OKLADKI = ["#1d4ed8", "#7f1d1d", "#3f7350", "#a16207", "#18181b", "#c2410c", "#6366f1", "#0e7490"];
+
+// Moduł Książki na telefonie (MNBooks.dc.html): nagłówek („Wstecz”, menu, czarny „+”), tytuł z podpisem, szukajka,
+// chipy, dwie karty (przeczytane w roku, średnia ocena) i grupy według Statusu. Pola i opcje szablonu szukamy
+// po nazwie, typie i etykiecie jak `moduleKpis`, więc przemianowane albo brakujące pole (Postęp) niczego nie psuje.
+// Stuknięcie wiersza i „+” otwierają arkusz MRowDetail; wiersz bierzemy z `api.allRows` przy każdym renderze.
+export function MBooks({
+  title,
+  api,
+  today,
+  menu,
+}: {
+  title: string;
+  api: Pick<PhoneTableApi, "fields" | "allRows" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow">;
+  today: IsoDate;
+  menu?: React.ReactNode;
+}) {
+  const [filtr, setFiltr] = React.useState<Filtr>("all");
+  const [szukaj, setSzukaj] = React.useState("");
+  const [wybrany, setWybrany] = React.useState<string | null>(null);
+
+  const { fields } = api;
+  const R = api.allRows.filter((r) => r.deletedAt === null);
+  const tpl = TEMPLATES.books;
+  const pole = (k: string) => {
+    const t = tpl.fields.find((f) => f.key === k);
+    return t ? fields.find((p) => p.name === t.name && p.type === t.type) : undefined;
+  };
+  const tytulPole = fields.find((f) => f.isTitle);
+  const autorPole = pole("author");
+  const statusPole = pole("status");
+  const postepPole = pole("progress");
+  const ocenaPole = pole("rating");
+  const dataPole = pole("date");
+  // Klucz opcji szablonu (reading / read / want) → id opcji w prawdziwym polu
+  const idOpcji = (klucz: string) => {
+    const etykieta = tpl.fields.find((f) => f.key === "status")?.config?.options?.find((o) => o.key === klucz)?.label;
+    return statusPole?.config.options?.find((o) => o.label === etykieta)?.id;
+  };
+  const rok = today.slice(0, 4);
+
+  const pozycje = R.map((wiersz) => {
+    const t = tytulPole ? normalizeValue(tytulPole, wiersz.values[tytulPole.id]) : null;
+    const tytul = typeof t === "string" && t.trim() !== "" ? t : (tytulPole?.config.empty_label ?? "Bez tytułu");
+    const a = autorPole ? normalizeValue(autorPole, wiersz.values[autorPole.id]) : null;
+    const s = statusPole ? normalizeValue(statusPole, wiersz.values[statusPole.id]) : null;
+    const status = (["reading", "read", "want"] as const).find((k) => idOpcji(k) !== undefined && idOpcji(k) === s) ?? "none";
+    const p = postepPole ? normalizeValue(postepPole, wiersz.values[postepPole.id]) : null;
+    const o = ocenaPole ? normalizeValue(ocenaPole, wiersz.values[ocenaPole.id]) : null;
+    const d = dataPole ? normalizeValue(dataPole, wiersz.values[dataPole.id]) : null;
+    return {
+      wiersz,
+      tytul,
+      autor: typeof a === "string" ? a.trim() : "",
+      status,
+      postep: typeof p === "number" ? Math.max(0, Math.min(100, p)) : null,
+      ocena: typeof o === "number" && o > 0 ? Math.round(o) : null,
+      data: typeof d === "string" ? d : null,
+    };
+  });
+
+  const wRoku = pozycje.filter((p) => p.status === "read" && p.data?.startsWith(rok));
+  const ostatnia = wRoku.slice().sort((a, b) => (a.data! < b.data! ? 1 : a.data! > b.data! ? -1 : 0))[0];
+  const oceny = pozycje.flatMap((p) => (p.ocena === null ? [] : [p.ocena]));
+  const srednia = oceny.length ? (oceny.reduce((a, v) => a + v, 0) / oceny.length).toFixed(1).replace(".", ",") : "—";
+  const formaKsiazek = rowsForm(R.length);
+  const formaPrzeczytanych = rowsForm(wRoku.length);
+  const formaOcen = rowsForm(oceny.length);
+  const ile = (k: string) => pozycje.filter((p) => p.status === k).length;
+
+  const fraza = szukaj.trim().toLowerCase();
+  const widoczne = pozycje.filter(
+    (p) =>
+      (filtr === "all" || p.status === filtr) &&
+      (fraza === "" || p.tytul.toLowerCase().includes(fraza) || p.autor.toLowerCase().includes(fraza)),
+  );
+  // Grupy w kolejności makiety; wiersze bez statusu na końcu, żeby nie znikały
+  const grupy = [
+    { klucz: "reading" as const, nazwa: "Czytam" },
+    { klucz: "read" as const, nazwa: "Przeczytane" },
+    { klucz: "want" as const, nazwa: "Chcę przeczytać" },
+    { klucz: "none" as const, nazwa: "Bez statusu" },
+  ]
+    .map((g) => {
+      const lista = widoczne.filter((p) => p.status === g.klucz);
+      // Przeczytane: najnowsza data na górze, bez daty na końcu
+      if (g.klucz === "read") lista.sort((a, b) => (a.data === b.data ? 0 : a.data === null ? 1 : b.data === null ? -1 : a.data < b.data ? 1 : -1));
+      return { ...g, lista };
+    })
+    .filter((g) => g.lista.length > 0);
+
+  const wiersz = wybrany === null ? null : (R.find((r) => r.id === wybrany) ?? null);
+
+  async function dodaj() {
+    const nowy = await api.addRow();
+    if (nowy) setWybrany(nowy.id);
+  }
+
+  const chip = (wartosc: Filtr, etykieta: string, n?: number) => (
+    <button
+      type="button"
+      aria-pressed={filtr === wartosc}
+      onClick={() => setFiltr(wartosc)}
+      className={cn(
+        "inline-flex h-9 flex-none cursor-pointer items-center gap-1.5 rounded-full border px-3.5 font-[inherit] text-sm font-medium whitespace-nowrap",
+        filtr === wartosc ? "border-[#18181b] bg-[#18181b] text-white" : "border-black/12 bg-white text-[#27272a]",
+      )}
+    >
+      {etykieta}
+      {n !== undefined && " "}
+      {n !== undefined && <span className={filtr === wartosc ? "text-[#d4d4d8]" : "text-[#a1a1aa]"}>{n}</span>}
+    </button>
+  );
+
+  return (
+    <div className="-mx-4 -mt-2 flex flex-col bg-[#fafafa]">
+      <header className="m-head border-b-0 px-2">
+        <Link
+          href="/wiecej"
+          aria-label="Wstecz"
+          className="grid size-10 flex-none place-items-center rounded-xl text-[#18181b] hover:bg-[#f4f4f5]"
+        >
+          <ChevronLeft size={22} aria-hidden="true" />
+        </Link>
+        <div className="flex-1" />
+        {menu}
+        <button
+          type="button"
+          aria-label="Dodaj"
+          disabled={api.readOnly}
+          onClick={() => void dodaj()}
+          className="grid size-10 flex-none cursor-pointer place-items-center rounded-xl border-0 bg-[#18181b] text-white disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Plus size={22} aria-hidden="true" />
+        </button>
+      </header>
+
+      {/* .mn-lt: duży tytuł z podpisem */}
+      <div className="px-4 pt-1 pb-3">
+        <h1 className="m-0 text-[30px] leading-9 font-bold tracking-[-.025em]">{title}</h1>
+        <p className="mt-0.5 mb-0 text-sm text-[#6b6b73]">
+          {`${R.length} ${formaKsiazek === "one" ? "książka" : formaKsiazek === "few" ? "książki" : "książek"} · ${wRoku.length} ${
+            formaPrzeczytanych === "one" ? "przeczytana" : formaPrzeczytanych === "few" ? "przeczytane" : "przeczytanych"
+          } w ${rok}`}
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-4 px-4 pb-6">
+        <label className="flex h-[42px] min-w-0 items-center gap-2 rounded-xl bg-[#f4f4f5] px-3 text-base text-[#71717a]">
+          <Search size={18} aria-hidden="true" />
+          <input
+            type="search"
+            value={szukaj}
+            onChange={(e) => setSzukaj(e.target.value)}
+            placeholder="Szukaj w książkach"
+            aria-label="Szukaj w książkach"
+            className="min-w-0 flex-1 border-0 bg-transparent font-[inherit] text-[#18181b] outline-none"
+          />
+        </label>
+
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
+          {chip("all", "Wszystkie")}
+          {chip("reading", "Czytam", ile("reading"))}
+          {chip("want", "Do przeczytania", ile("want"))}
+        </div>
+
+        {/* .mn-kp: dwie karty */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <div className="flex min-w-0 flex-col gap-0.5 rounded-[14px] border border-black/8 bg-white px-3.5 py-3">
+            <span className="text-xs text-[#6b6b73]">{`Przeczytane w ${rok}`}</span>
+            <b className="text-[22px] font-bold tracking-[-.02em] tabular-nums">{wRoku.length}</b>
+            {ostatnia && <span className="truncate text-xs text-[#6b6b73]">{`ostatnia: ${ostatnia.tytul}`}</span>}
+          </div>
+          <div className="flex min-w-0 flex-col gap-0.5 rounded-[14px] border border-black/8 bg-white px-3.5 py-3">
+            <span className="text-xs text-[#6b6b73]">Średnia ocena</span>
+            <b className="text-[22px] font-bold tracking-[-.02em] tabular-nums">
+              <span>{srednia}</span>
+              <small className="ml-[3px] text-[13px] font-medium tracking-normal text-[#6b6b73]">/ 5</small>
+            </b>
+            <span className="text-xs text-[#6b6b73]">{`${oceny.length} ${formaOcen === "one" ? "ocena" : formaOcen === "few" ? "oceny" : "ocen"}`}</span>
+          </div>
+        </div>
+
+        {grupy.length === 0 && (
+          <p className="m-0 text-center text-xs text-muted-foreground">
+            {R.length === 0 ? "Brak książek. Dodaj pierwszą przyciskiem +." : "Brak książek w tym filtrze."}
+          </p>
+        )}
+
+        {grupy.map((g) => (
+          <section key={g.klucz} className="flex flex-col gap-2.5">
+            <div className="flex items-center gap-2">
+              <span className={cn("inline-flex h-[22px] items-center rounded-md px-[7px] text-xs font-medium whitespace-nowrap", TON[g.klucz])}>
+                {g.nazwa}
+              </span>
+              <span className="text-xs text-[#6b6b73]">{g.lista.length}</span>
+            </div>
+            {/* .mn-grp / .mn-r */}
+            <div className="overflow-hidden rounded-2xl border border-black/8 bg-white">
+              {g.lista.map((p) => {
+                const hash = [...p.tytul].reduce((h, z) => (h * 31 + z.charCodeAt(0)) % 9973, 0);
+                const dzien = p.data ? `${Number(p.data.slice(8, 10))}.${p.data.slice(5, 7)}` : null;
+                const podpis = p.status === "read" && dzien ? [p.autor, dzien].filter(Boolean).join(" · ") : p.autor;
+                return (
+                  <button
+                    key={p.wiersz.id}
+                    type="button"
+                    onClick={() => setWybrany(p.wiersz.id)}
+                    className="flex min-h-14 w-full cursor-pointer items-center gap-3 border-0 border-b border-black/6 bg-white px-3.5 py-2.5 text-left font-[inherit] text-inherit last:border-b-0 hover:bg-[#fafafa]"
+                  >
+                    {/* .bk-cv: okładka z pierwszą literą */}
+                    <span
+                      aria-hidden="true"
+                      className="grid h-12 w-[34px] flex-none place-items-center rounded-[5px_7px_7px_5px] text-[15px] font-bold text-white shadow-[inset_3px_0_0_rgba(0,0,0,.18)]"
+                      style={{ background: OKLADKI[hash % OKLADKI.length] }}
+                    >
+                      {p.tytul.charAt(0).toUpperCase()}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-px">
+                      <b className="truncate text-[15px] font-medium">{p.tytul}</b>
+                      {podpis && <span className="truncate text-[13px] text-[#6b6b73]">{podpis}</span>}
+                      {p.status === "reading" && p.postep !== null && (
+                        <span data-testid="postep" className="mt-1 block h-1.5 w-[120px] overflow-hidden rounded-full bg-[#f4f4f5]">
+                          <i className="block h-full rounded-full bg-[#6b9a78]" style={{ width: `${p.postep}%` }} />
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex items-center gap-1 text-sm whitespace-nowrap text-[#6b6b73]">
+                      {p.status === "reading" && p.postep !== null && <span className="text-xs tabular-nums">{`${p.postep}%`}</span>}
+                      {p.status === "read" && p.ocena !== null && (
+                        <span role="img" aria-label={`${p.ocena} na 5`} className="text-[13px] tracking-[1px] text-[#ca8a04]">
+                          {"★".repeat(Math.min(5, p.ocena))}
+                          <span className="text-[#e4e4e7]">{"★".repeat(Math.max(0, 5 - p.ocena))}</span>
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+
+      <MRowDetail
+        open={wiersz !== null}
+        noun={RZECZOWNIK.books ?? title}
+        row={wiersz}
+        fields={fields}
+        readOnly={api.readOnly}
+        today={today}
+        onClose={() => setWybrany(null)}
+        api={api}
+      />
+    </div>
+  );
+}

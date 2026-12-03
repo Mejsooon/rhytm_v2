@@ -884,7 +884,8 @@ test.describe("ekrany z sesją", () => {
     await utworzBooks(page);
     await zrzut(page, "strony-books", projekt);
     if (projekt !== "web") {
-      // Telefon: arkusz „Filtr i sortowanie” (CMFilterSheet) i menu strony (CMPageMenu)
+      // Telefon: Książki mają własny ekran (MNBooks), więc arkusz „Filtr i sortowanie” (CMFilterSheet) na Projektach
+      await utworzProjekty(page);
       await page.getByRole("button", { name: "Filtr i sortowanie" }).click();
       await expect(
         page.getByRole("dialog", { name: "Filtr i widok" }),
