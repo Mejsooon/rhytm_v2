@@ -95,9 +95,10 @@ describe("ModuleView", () => {
     expect(pole).toHaveValue("Projekty!");
   });
 
+  // Wszystkie moduły z katalogu mają własne ekrany telefonu; ogólny nagłówek został tylko tabeli bez szablonu
   it("telefon: nagłówek z „Wstecz” do /wiecej i menu modułu", async () => {
     const user = userEvent.setup();
-    render(<ModuleView data={stronaTestowa("websites", "Strony WWW", [{ Nazwa: "Rhytm" }])} />);
+    render(<ModuleView data={stronaTestowa(null, "Moja tabela", [{ Nazwa: "Rhytm" }])} />);
     const naglowek = naglowekTelefonu()!;
     expect(within(naglowek).getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
     await user.click(within(naglowek).getByRole("button", { name: "Więcej" }));
@@ -131,6 +132,14 @@ describe("ModuleView", () => {
     // Ten sam tekst ma stopka tabeli webu
     expect(screen.getAllByText("1 projekt · 1 w toku").length).toBeGreaterThan(0);
     expect(screen.getByRole("radio", { name: "Tablica" })).toBeInTheDocument();
+    expect(naglowekTelefonu()).toBeUndefined();
+  });
+
+  it("Strony WWW na telefonie mają ekran MWebsites (bez nagłówka modułu)", () => {
+    render(<ModuleView data={stronaTestowa("websites", "Strony WWW", [{ Nazwa: "Rhytm", Status: "Na żywo" }])} />);
+    expect(screen.getByRole("searchbox", { name: "Szukaj stron" })).toBeInTheDocument();
+    // Ten sam tekst ma stopka tabeli webu
+    expect(screen.getAllByText("1 strona · 1 na żywo").length).toBeGreaterThan(0);
     expect(naglowekTelefonu()).toBeUndefined();
   });
 

@@ -20,6 +20,7 @@ import { TEMPLATES } from "./templates";
 import { PageTable } from "./table/page-table";
 import { MBooks } from "./table/mobile/m-books";
 import { MProjects } from "./table/mobile/m-projects";
+import { MWebsites } from "./table/mobile/m-websites";
 import { MSubs } from "./table/mobile/m-subs";
 
 // Przycisk „Więcej” w nagłówku telefonu: kwadrat 44 px jak .btng.ic z makiety
@@ -107,7 +108,9 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
   const blokBooks = page.templateKey === "books" ? pierwszaTabela : undefined;
   // Projekty na telefonie (MNProjects): pierwsza tabela modułu ma własny ekran z Listą i Tablicą
   const blokProjects = page.templateKey === "projects" ? pierwszaTabela : undefined;
-  const wlasnyEkran = blokSubs ?? blokBooks ?? blokProjects;
+  // Strony WWW na telefonie (MNWebsites): pierwsza tabela modułu ma własny ekran
+  const blokWebsites = page.templateKey === "websites" ? pierwszaTabela : undefined;
+  const wlasnyEkran = blokSubs ?? blokBooks ?? blokProjects ?? blokWebsites;
 
   // Dopisek w arkuszu menu modułu: wiersze i pola wszystkich tabel
   const wiersze = tabele.reduce((suma, b) => suma + b.rows.filter((r) => r.deletedAt === null).length, 0);
@@ -274,7 +277,27 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
                           }
                         />
                       )
-                    : undefined
+                    : b === blokWebsites
+                      ? (api) => (
+                          <MWebsites
+                            title={sciezka}
+                            api={api}
+                            today={data.today}
+                            menu={
+                              <PageMenu
+                                page={stronaWMenu}
+                                pages={pagesStore.pages}
+                                store={pagesStore}
+                                onRename={przyZmianieNazwy}
+                                sheet
+                                triggerLabel="Więcej"
+                                meta={rowsLabel(api.allRows.length)}
+                                triggerClassName={PRZYCISK_WIECEJ}
+                              />
+                            }
+                          />
+                        )
+                      : undefined
             }
           />
         ))}
