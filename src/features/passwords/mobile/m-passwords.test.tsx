@@ -70,10 +70,11 @@ function stan(status = "odblokowany") {
   return decrypt;
 }
 
-function widok(rows: PageRow[] = WIERSZE, view: Partial<PhoneTableApi["view"]> = {}) {
+function widok(rows: PageRow[] = WIERSZE, view: Partial<PhoneTableApi["view"]> = {}, allRows: PageRow[] = rows) {
   const api = {
     fields: POLA,
     rows,
+    allRows,
     view: { name: "Wszystkie", filters: [], sort: [], groupBy: null, hiddenFieldIds: [], ...view },
     patchView: vi.fn(async () => true),
     readOnly: false,
@@ -233,6 +234,29 @@ describe("MPasswords", () => {
     widok([WIERSZE[2], WIERSZE[0]], { sort: [{ field_id: "f-serwis", dir: "desc" }] });
     const nazwy = screen.getAllByRole("button").flatMap((b) => b.querySelector("b")?.textContent ?? []);
     expect(nazwy).toEqual(["Poczta", "Google"]);
+  });
+
+  it("filtr widoku: lista z rows, a baner, chipy i „Używane też w” ze wszystkich wierszy", async () => {
+    const user = userEvent.setup();
+    stan();
+    // Widok pokazuje tylko Google; GitHub i Poczta (słabe) są poza nim
+    widok([WIERSZE[0]], { filters: [{ field_id: "f-serwis", op: "contains", value: "Google" }] }, WIERSZE);
+    expect(await screen.findByText("2 hasła są słabe")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Wszystkie 3" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Praca 2" })).toBeInTheDocument();
+    // „Popraw” otwiera GitHub, choć nie ma go na liście
+    await user.click(screen.getByRole("button", { name: "Popraw" }));
+    expect(within(screen.getByRole("dialog", { name: "Hasło" })).getByText("GitHub")).toBeInTheDocument();
+  });
+
+  it("filtr widoku: szczegóły widzą to samo hasło w wierszu spoza widoku („Używane też w”)", async () => {
+    const user = userEvent.setup();
+    stan();
+    const kopia: PageRow = { id: "r4", values: { "f-serwis": "Google Workspace", "f-haslo": SZYFR_GOOGLE }, position: 3, deletedAt: null };
+    widok([WIERSZE[0]], { filters: [{ field_id: "f-serwis", op: "not_equals", value: "Google Workspace" }] }, [...WIERSZE, kopia]);
+    await user.click(screen.getByRole("button", { name: /^Google/ }));
+    const arkusz = screen.getByRole("dialog", { name: "Hasło" });
+    expect(await within(arkusz).findByText("Google Workspace")).toBeInTheDocument();
   });
 
   it("pusty wynik przy filtrze widoku: „Brak wyników” i „Wyczyść filtr”", async () => {

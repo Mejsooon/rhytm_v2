@@ -20,8 +20,8 @@ const KOLORY = ["#18181b", "#15803d", "#1d4ed8", "#0369a1", "#1e3a8a", "#7f1d1d"
 // Moduł Hasła na telefonie (MNPasswords.dc.html): nagłówek („Wstecz”, „Zablokuj sejf”, czarny „+”), tytuł z podpisem
 // i odliczaniem do blokady, szukajka „Szukaj w sejfie” (tylko jawne pola), chipy Kategorii z liczbami, żółty baner
 // słabych haseł (reguła jak w `moduleKpis`) i lista z kopiowaniem hasła. Stuknięcie wiersza otwiera MPasswordDetail.
-// Dane i akcje z PageTable (`renderPhone`, jeden magazyn z tabelą webu); `rows` to wiersze aktywnego widoku. Teksty jawne nie trafiają do stanu listy:
-// sprawdzenie słabych haseł zostawia tylko id wierszy.
+// Dane i akcje z PageTable (`renderPhone`, jeden magazyn z tabelą webu); `rows` to wiersze aktywnego widoku.
+// Teksty jawne nie trafiają do stanu listy: sprawdzenie słabych haseł zostawia tylko id wierszy.
 export function MPasswords({
   api,
   timezone,
@@ -30,6 +30,7 @@ export function MPasswords({
     PhoneTableApi,
     | "fields"
     | "rows"
+    | "allRows"
     | "view"
     | "patchView"
     | "readOnly"
@@ -60,7 +61,8 @@ export function MPasswords({
     statusRef.current = vault.status;
   }, [vault.status]);
 
-  const { fields, rows } = api;
+  // `rows` (aktywny widok) tylko dla listy; baner, chipy, szukanie wiersza i szczegóły widzą wszystkie hasła
+  const { fields, rows, allRows } = api;
   const tytulowe = fields.find((f) => f.isTitle);
   const loginPole = fields.find((f) => f.name === "Login");
   const hasloPole = fields.find((f) => f.name === "Hasło" && f.type === "secret");
@@ -93,7 +95,7 @@ export function MPasswords({
 
   // Słabe hasła: odszyfrowujemy pole „Hasło” każdego wiersza przy otwartym sejfie. Klucz jako tekst, bo listy pól
   // i wierszy są nowe przy każdym renderze.
-  const klucz = JSON.stringify(hasloPole ? rows.map((r) => [r.id, r.values[hasloPole.id] ?? null]) : []);
+  const klucz = JSON.stringify(hasloPole ? allRows.map((r) => [r.id, r.values[hasloPole.id] ?? null]) : []);
   React.useEffect(() => {
     if (!odblokowany) return;
     const hasla = JSON.parse(klucz) as [string, unknown][];
@@ -120,7 +122,7 @@ export function MPasswords({
 
   const tekst = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   const nazwa = (id: string) => {
-    const r = rows.find((w) => w.id === id);
+    const r = allRows.find((w) => w.id === id);
     return (r && tytulowe && tekst(r.values[tytulowe.id])) || (tytulowe?.config.empty_label ?? "Bez nazwy");
   };
 
@@ -137,10 +139,10 @@ export function MPasswords({
   );
   const zawezone = fraza !== "" || wybrana !== null;
 
-  const wiersz = wybrany === null ? null : (rows.find((r) => r.id === wybrany) ?? null);
+  const wiersz = wybrany === null ? null : (allRows.find((r) => r.id === wybrany) ?? null);
 
   async function kopiuj(id: string) {
-    const r = rows.find((w) => w.id === id);
+    const r = allRows.find((w) => w.id === id);
     const surowa = r && hasloPole ? r.values[hasloPole.id] : undefined;
     if (!isSecretValue(surowa) || !(await vault.confirmReveal())) return;
     // Tekst jawny żyje tylko w tej funkcji (nie trafia do stanu)
@@ -232,8 +234,8 @@ export function MPasswords({
 
         {kategoriaPole && (
           <div className="-mx-4 -my-1 flex items-center gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
-            {opcje.length > 0 && chip(null, "Wszystkie", rows.length)}
-            {opcje.map((o) => chip(o.id, o.label, rows.filter((w) => w.values[kategoriaPole.id] === o.id).length))}
+            {opcje.length > 0 && chip(null, "Wszystkie", allRows.length)}
+            {opcje.map((o) => chip(o.id, o.label, allRows.filter((w) => w.values[kategoriaPole.id] === o.id).length))}
             <div className="flex-none">
               <CategoriesPopover
                 phone
@@ -334,7 +336,7 @@ export function MPasswords({
         <MPasswordDetail
           row={wiersz}
           fields={fields}
-          allRows={rows}
+          allRows={allRows}
           onClose={() => setWybrany(null)}
           onEdit={() => {
             setWybrany(null);

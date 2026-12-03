@@ -74,19 +74,18 @@ export function MSubs({
     .sort((a, b) => b.n - a.n);
   // Kategoria, która straciła ostatni wiersz, nie ma już chipa: wracamy do „Wszystkie”
   const aktywnyKat = chipy.some((c) => c.nazwa === kat) ? kat : null;
-  // Aktywne po następnym odnowieniu (bez daty na końcu), wstrzymane na końcu listy; przy sorcie widoku jego kolejność
+  // Wstrzymane zawsze na końcu listy; aktywne po następnym odnowieniu (bez daty na końcu), a przy sorcie widoku
+  // (szablon ma sort po odnowieniu) w kolejności api.rows
   const poId = new Map(kafle.map((t) => [t.row.id, t]));
   const lista = api.rows
     .flatMap((r) => poId.get(r.id) ?? [])
     .filter((t) => aktywnyKat === null || t.category === aktywnyKat)
     .sort((a, b) =>
-      api.view.sort.length > 0
-        ? 0
-        : a.active !== b.active
-          ? a.active
-            ? -1
-            : 1
-          : a.next === b.next
+      a.active !== b.active
+        ? a.active
+          ? -1
+          : 1
+        : api.view.sort.length > 0 || a.next === b.next
             ? 0
             : a.next === null
               ? 1

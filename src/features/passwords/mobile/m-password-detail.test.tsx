@@ -67,7 +67,12 @@ function widok(opcje: Partial<React.ComponentProps<typeof MPasswordDetail>> = {}
     allRows: [GOOGLE, GITHUB],
     onClose: vi.fn(),
     onEdit: vi.fn(),
-    api: { updateCell: vi.fn(async () => true), planClipboardClear: vi.fn(() => true), today: "2026-12-03" as const },
+    api: {
+      view: { name: "Wszystkie", filters: [], sort: [], groupBy: null, hiddenFieldIds: [] as string[] },
+      updateCell: vi.fn(async () => true),
+      planClipboardClear: vi.fn(() => true),
+      today: "2026-12-03" as const,
+    },
     timezone: "Europe/Warsaw",
     ...opcje,
   };
@@ -167,6 +172,24 @@ describe("MPasswordDetail", () => {
     expect(await screen.findByText("nigdzie ✓")).toBeInTheDocument();
   });
 
+  it("pola ukryte w aktywnym widoku znikają (Login, URL, Notatka, Hasło), tytuł i Generator zostają", () => {
+    stan();
+    const api = {
+      view: { name: "W", filters: [], sort: [], groupBy: null, hiddenFieldIds: ["f-serwis", "f-login", "f-url", "f-notatka", "f-haslo"] },
+      updateCell: vi.fn(async () => true),
+      planClipboardClear: vi.fn(() => true),
+      today: "2026-12-03" as const,
+    };
+    widok({ api });
+    expect(screen.getByText("Google")).toBeInTheDocument();
+    expect(screen.getByText("Praca")).toBeInTheDocument();
+    expect(screen.queryByText("mejson@example.com")).not.toBeInTheDocument();
+    expect(screen.queryByText("Login")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pokaż notatkę" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pokaż hasło" })).not.toBeInTheDocument();
+    expect(screen.getByText("Generator")).toBeInTheDocument();
+  });
+
   it("„Zmienione” z updatedAt, a bez niego „—”", () => {
     stan();
     const { unmount } = widok();
@@ -180,7 +203,12 @@ describe("MPasswordDetail", () => {
     stan();
     widok({
       row: { ...GOOGLE, updatedAt: "2026-11-16T23:30:00Z" },
-      api: { updateCell: vi.fn(async () => true), planClipboardClear: vi.fn(() => true), today: "2026-11-17" as const },
+      api: {
+        view: { name: "Wszystkie", filters: [], sort: [], groupBy: null, hiddenFieldIds: [] },
+        updateCell: vi.fn(async () => true),
+        planClipboardClear: vi.fn(() => true),
+        today: "2026-11-17" as const,
+      },
       timezone: "Europe/Warsaw",
     });
     expect(screen.getByText("dziś")).toBeInTheDocument();
@@ -190,7 +218,12 @@ describe("MPasswordDetail", () => {
     stan();
     widok({
       row: { ...GOOGLE, updatedAt: "2026-11-17T03:30:00Z" },
-      api: { updateCell: vi.fn(async () => true), planClipboardClear: vi.fn(() => true), today: "2026-11-17" as const },
+      api: {
+        view: { name: "Wszystkie", filters: [], sort: [], groupBy: null, hiddenFieldIds: [] },
+        updateCell: vi.fn(async () => true),
+        planClipboardClear: vi.fn(() => true),
+        today: "2026-11-17" as const,
+      },
       timezone: "America/New_York",
     });
     expect(screen.getByText("wczoraj")).toBeInTheDocument();

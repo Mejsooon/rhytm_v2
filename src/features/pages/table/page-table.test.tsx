@@ -1501,7 +1501,8 @@ describe("PageTable", () => {
       expect(screen.getByRole("button", { name: /^Moje Przeczytane w 2024/ })).toBeInTheDocument();
     });
 
-    it("renderPhone: wiersze po filtrach AKTYWNEGO widoku (bez szukanej frazy) i ten widok w api.view", () => {
+    it("renderPhone: wiersze po filtrach AKTYWNEGO widoku (bez szukanej frazy) i ten widok w api.view", async () => {
+      const user = userEvent.setup();
       stanSejfu("odblokowany");
       const b = blokHasel();
       b.rows = [
@@ -1544,6 +1545,10 @@ describe("PageTable", () => {
       expect(typeof api.patchView).toBe("function");
       expect(typeof api.setGroupBy).toBe("function");
       expect(typeof api.addField).toBe("function");
+      // Szukajka webu nie zawęża wierszy telefonu
+      await user.type(screen.getByRole("searchbox", { name: "Szukaj" }), "zzz");
+      const poSzukaniu = renderPhone.mock.calls.at(-1)![0] as PhoneTableApi;
+      expect(poSzukaniu.rows.map((r) => r.id)).toEqual(["row-1"]);
     });
 
     it("renderPhone: tablica telefonu z wierszy aktywnego widoku, karta otwiera arkusz telefonu", async () => {

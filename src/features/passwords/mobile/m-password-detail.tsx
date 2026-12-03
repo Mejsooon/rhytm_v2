@@ -43,7 +43,7 @@ export function MPasswordDetail({
   allRows: PageRow[];
   onClose: () => void;
   onEdit: () => void;
-  api: Pick<PhoneTableApi, "updateCell" | "planClipboardClear" | "today">;
+  api: Pick<PhoneTableApi, "view" | "updateCell" | "planClipboardClear" | "today">;
   // Strefa z profilu (ta sama, z której wyliczono `api.today`)
   timezone: string;
 }) {
@@ -67,11 +67,13 @@ export function MPasswordDetail({
     surowaRef.current = row.values;
   }, [row.values]);
 
+  // Pola ukryte w aktywnym widoku nie pokazują się (jak w MRowDetail); tytuł zawsze, Generator zostaje bez pola Hasło
+  const ukryte = new Set(api.view.hiddenFieldIds);
   const tytulowe = fields.find((f) => f.isTitle);
   const loginPole = fields.find((f) => f.name === "Login");
   const hasloPole = fields.find((f) => f.name === "Hasło" && f.type === "secret");
   const notatkaPole = fields.find((f) => f.name === "Notatka" && f.type === "secret");
-  const urlPole = fields.find((f) => f.name === "URL" && f.type === "url");
+  const urlPole = fields.find((f) => f.name === "URL" && f.type === "url" && !ukryte.has(f.id));
   const kategoriaPole = fields.find((f) => f.name === "Kategoria" && f.type === "select");
 
   // Blokada sejfu albo nowy szyfrogram („Użyj”, zapis z arkusza) zrzucają odsłonięty tekst; blokada też generator
@@ -189,7 +191,9 @@ export function MPasswordDetail({
   const sekrety = [
     { pole: hasloPole, etykieta: "Hasło", pokazL: "Pokaż hasło", ukryjL: "Ukryj hasło", zKopiowaniem: true },
     { pole: notatkaPole, etykieta: "Notatka", pokazL: "Pokaż notatkę", ukryjL: "Ukryj notatkę", zKopiowaniem: false },
-  ].filter((s) => s.pole && (s.zKopiowaniem || isSecretValue(row.values[s.pole.id])));
+  ].filter((s) => s.pole && !ukryte.has(s.pole.id) && (s.zKopiowaniem || isSecretValue(row.values[s.pole.id])));
+
+  const pokazLogin = !(loginPole && ukryte.has(loginPole.id));
 
   return (
     <FormDialog
@@ -220,70 +224,74 @@ export function MPasswordDetail({
           </span>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-black/8 bg-white">
-          <div className={WIERSZ}>
-            <b className="flex-1 text-[15px] font-medium">Login</b>
-            <span className="min-w-0 truncate text-sm text-[#6b6b73]">{tekstPola(loginPole) || "—"}</span>
-          </div>
-          {sekrety.map(({ pole, etykieta, pokazL, ukryjL, zKopiowaniem }) => {
-            if (!pole) return null;
-            const surowa = row.values[pole.id];
-            const t = jawne[pole.id];
-            return (
-              <div key={pole.id} className={WIERSZ}>
-                <span className="flex min-w-0 flex-1 flex-col gap-px">
-                  <span className="text-[13px] text-[#6b6b73]">{etykieta}</span>
-                  {!isSecretValue(surowa) || t === false ? (
-                    <b className="truncate text-[15px] font-medium text-faint-foreground">{t === false ? "nie da się odczytać" : "—"}</b>
-                  ) : t !== undefined ? (
-                    // Odsłonięty tekst nie trafia do tłumacza przeglądarki
-                    <b translate="no" className="notranslate font-mono text-[15px] font-medium tracking-[.04em] break-all">
-                      {t}
-                    </b>
-                  ) : (
-                    <b className="truncate font-mono text-[15px] font-medium tracking-[.04em]">{MASKA}</b>
-                  )}
-                </span>
-                <button
-                  type="button"
-                  aria-label={t !== undefined ? ukryjL : pokazL}
-                  disabled={!isSecretValue(surowa) || !odblokowany}
-                  onClick={async () => {
-                    if (t !== undefined) {
-                      setJawne((m) => {
-                        const reszta = { ...m };
-                        delete reszta[pole.id];
-                        return reszta;
-                      });
-                      return;
-                    }
-                    if (!isSecretValue(surowa) || !(await vault.confirmReveal())) return;
-                    const jawny = await decrypt(surowa);
-                    if (statusRef.current !== "odblokowany") return;
-                    // Szyfrogram zmienił się w trakcie: wynik dotyczy starej wartości, odrzucamy go
-                    const aktualna = surowaRef.current[pole.id];
-                    if (!isSecretValue(aktualna) || aktualna.ct !== surowa.ct || aktualna.iv !== surowa.iv) return;
-                    setJawne((m) => ({ ...m, [pole.id]: jawny ?? false }));
-                  }}
-                  className={OCZKO}
-                >
-                  {t !== undefined ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
-                </button>
-                {zKopiowaniem && (
+        {(pokazLogin || sekrety.length > 0) && (
+          <div className="overflow-hidden rounded-2xl border border-black/8 bg-white">
+            {pokazLogin && (
+              <div className={WIERSZ}>
+                <b className="flex-1 text-[15px] font-medium">Login</b>
+                <span className="min-w-0 truncate text-sm text-[#6b6b73]">{tekstPola(loginPole) || "—"}</span>
+              </div>
+            )}
+            {sekrety.map(({ pole, etykieta, pokazL, ukryjL, zKopiowaniem }) => {
+              if (!pole) return null;
+              const surowa = row.values[pole.id];
+              const t = jawne[pole.id];
+              return (
+                <div key={pole.id} className={WIERSZ}>
+                  <span className="flex min-w-0 flex-1 flex-col gap-px">
+                    <span className="text-[13px] text-[#6b6b73]">{etykieta}</span>
+                    {!isSecretValue(surowa) || t === false ? (
+                      <b className="truncate text-[15px] font-medium text-faint-foreground">{t === false ? "nie da się odczytać" : "—"}</b>
+                    ) : t !== undefined ? (
+                      // Odsłonięty tekst nie trafia do tłumacza przeglądarki
+                      <b translate="no" className="notranslate font-mono text-[15px] font-medium tracking-[.04em] break-all">
+                        {t}
+                      </b>
+                    ) : (
+                      <b className="truncate font-mono text-[15px] font-medium tracking-[.04em]">{MASKA}</b>
+                    )}
+                  </span>
                   <button
                     type="button"
-                    aria-label="Kopiuj hasło"
+                    aria-label={t !== undefined ? ukryjL : pokazL}
                     disabled={!isSecretValue(surowa) || !odblokowany}
-                    onClick={() => void kopiuj()}
+                    onClick={async () => {
+                      if (t !== undefined) {
+                        setJawne((m) => {
+                          const reszta = { ...m };
+                          delete reszta[pole.id];
+                          return reszta;
+                        });
+                        return;
+                      }
+                      if (!isSecretValue(surowa) || !(await vault.confirmReveal())) return;
+                      const jawny = await decrypt(surowa);
+                      if (statusRef.current !== "odblokowany") return;
+                      // Szyfrogram zmienił się w trakcie: wynik dotyczy starej wartości, odrzucamy go
+                      const aktualna = surowaRef.current[pole.id];
+                      if (!isSecretValue(aktualna) || aktualna.ct !== surowa.ct || aktualna.iv !== surowa.iv) return;
+                      setJawne((m) => ({ ...m, [pole.id]: jawny ?? false }));
+                    }}
                     className={OCZKO}
                   >
-                    <Copy size={18} aria-hidden="true" />
+                    {t !== undefined ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
                   </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                  {zKopiowaniem && (
+                    <button
+                      type="button"
+                      aria-label="Kopiuj hasło"
+                      disabled={!isSecretValue(surowa) || !odblokowany}
+                      onClick={() => void kopiuj()}
+                      className={OCZKO}
+                    >
+                      <Copy size={18} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         <div className="flex flex-col gap-2.5 rounded-2xl border border-black/8 bg-white px-4 py-3.5">
           <div className="flex items-center justify-between gap-2">

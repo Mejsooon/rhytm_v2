@@ -194,10 +194,23 @@ describe("MSubs (MNSubs)", () => {
         view: { sort: [{ field_id: n.id, dir: "asc" }], filters: [{ field_id: n.id, op: "not_equals", value: "Netflix" }] },
       };
     });
-    expect(nazwyListy()).toEqual(["Claude", "Disney+", "Google One", "Spotify"]);
+    // Sort widoku w obrębie aktywnych; wstrzymany Disney+ zawsze na końcu
+    expect(nazwyListy()).toEqual(["Claude", "Google One", "Spotify", "Disney+"]);
     expect(screen.getByText("174,32 zł")).toBeInTheDocument();
     expect(screen.getByText("4 aktywne")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Wszystkie 5" })).toBeInTheDocument();
+  });
+
+  it("sort widoku z szablonu (odnowienie rosnąco): wstrzymane dalej na końcu listy", () => {
+    widok(WIERSZE, (fields, rows) => {
+      const odn = fields.find((f) => f.type === "renewal")!;
+      return {
+        // Kolejność api.rows po kotwicy odnowienia rosnąco (Disney+ w środku)
+        rows: rows.slice().sort((a, b) => String(a.values[odn.id]).localeCompare(String(b.values[odn.id]))),
+        view: { sort: [{ field_id: odn.id, dir: "asc" }] },
+      };
+    });
+    expect(nazwyListy()).toEqual(["Netflix", "Spotify", "Claude", "Google One", "Disney+"]);
   });
 
   it("pusty wynik przy filtrze widoku: „Brak wyników” i „Wyczyść filtr”", async () => {

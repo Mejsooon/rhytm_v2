@@ -75,6 +75,9 @@ vi.mock("@/features/pages/table/page-table", () => ({
         {renderPhone && <div className="min-[800px]:hidden">{renderPhone({
           fields: pola2,
           rows: wiersze,
+          allRows: wiersze,
+          view: { name: "Wszystkie", filters: [], sort: [], groupBy: null, hiddenFieldIds: [] },
+          patchView: async () => true,
           readOnly: tabela.readOnly,
           createOption: tabela.createOption,
           removeOption: tabela.removeOption,
