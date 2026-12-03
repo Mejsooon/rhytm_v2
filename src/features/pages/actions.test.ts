@@ -461,7 +461,7 @@ describe("loadTrash", () => {
           values: { [POLE_TYTUL]: "Dune" },
           deleted_at: "2026-11-19T09:00:00Z",
           page_blocks: {
-            pages: { title: "Books" },
+            pages: { title: "Books", template_key: "books" },
             page_fields: [{ id: POLE_TYTUL, is_title: true, config: {} }],
           },
         },
@@ -469,7 +469,7 @@ describe("loadTrash", () => {
           id: STRONA,
           values: {},
           deleted_at: "2026-11-19T08:00:00Z",
-          page_blocks: { pages: { title: "Books" }, page_fields: [{ id: POLE_TYTUL, is_title: true, config: {} }] },
+          page_blocks: { pages: { title: "Books", template_key: null }, page_fields: [{ id: POLE_TYTUL, is_title: true, config: {} }] },
         },
       ],
     });
@@ -478,8 +478,8 @@ describe("loadTrash", () => {
       ok: true,
       pages: [{ id: STRONA, title: "Stara", deletedAt: "2026-11-18T10:00:00Z" }],
       rows: [
-        { id: WIERSZ, title: "Dune", pageTitle: "Books", deletedAt: "2026-11-19T09:00:00Z" },
-        { id: STRONA, title: "Bez tytułu", pageTitle: "Books", deletedAt: "2026-11-19T08:00:00Z" },
+        { id: WIERSZ, title: "Dune", pageTitle: "Books", templateKey: "books", deletedAt: "2026-11-19T09:00:00Z" },
+        { id: STRONA, title: "Bez tytułu", pageTitle: "Books", templateKey: null, deletedAt: "2026-11-19T08:00:00Z" },
       ],
     });
   });

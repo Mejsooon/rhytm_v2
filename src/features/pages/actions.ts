@@ -1229,7 +1229,8 @@ export async function saveTableSettings(
 
 export type TrashData = {
   pages: { id: string; title: string; deletedAt: string }[];
-  rows: { id: string; title: string; pageTitle: string; deletedAt: string }[];
+  // templateKey modułu: rzeczownik wiersza w koszu na telefonie („Książka: …”)
+  rows: { id: string; title: string; pageTitle: string; templateKey: string | null; deletedAt: string }[];
 };
 
 // Usunięte strony oraz usunięte wiersze z żywych tabel żywych stron, od najnowszych
@@ -1250,7 +1251,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
     supabase
       .from("page_rows")
       .select(
-        "id, values, deleted_at, page_blocks!inner(deleted_at, pages!inner(title, deleted_at), page_fields(id, is_title, config))",
+        "id, values, deleted_at, page_blocks!inner(deleted_at, pages!inner(title, template_key, deleted_at), page_fields(id, is_title, config))",
       )
       .eq("user_id", user.id)
       .not("deleted_at", "is", null)
@@ -1278,6 +1279,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
         title:
           typeof wartosc === "string" && wartosc.trim() !== "" ? wartosc : BEZ_TYTULU,
         pageTitle: w.page_blocks.pages.title,
+        templateKey: w.page_blocks.pages.template_key,
         deletedAt: w.deleted_at ?? "",
       };
     }),

@@ -36,23 +36,21 @@ async function Kosz() {
 export default function KoszPage() {
   return (
     <>
-      <ModuleHeader
-        title="Kosz"
-        webParent="Ustawienia"
-        phoneBack={{ href: "/ustawienia", label: "Wstecz" }}
-        phoneCenterTitle
-      />
-      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-3 px-6 py-7 max-[799px]:px-4 max-[799px]:pt-4">
-        <div>
-          <h2 className="m-0 text-2xl font-semibold tracking-[-0.02em] max-[799px]:hidden">Kosz</h2>
+      {/* Nagłówek telefonu (z „Opróżnij”) rysuje TrashList; do czasu wczytania sam nagłówek bez akcji */}
+      <ModuleHeader title="Kosz" webParent="Ustawienia" webOnly />
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-3 px-6 py-7 max-[799px]:gap-4 max-[799px]:px-0 max-[799px]:pt-0 max-[799px]:pb-10">
+        <div className="max-[799px]:hidden">
+          <h2 className="m-0 text-2xl font-semibold tracking-[-0.02em]">Kosz</h2>
           <p className="m-0 mt-1 text-muted-foreground">
             Usunięte strony i wiersze tabel zostają tu 30 dni. Potem znikają na stałe.
           </p>
         </div>
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={<ModuleHeader title="Kosz" phoneOnly phoneBack={{ href: "/wiecej", label: "Wstecz" }} phoneCenterTitle />}
+        >
           <Kosz />
         </Suspense>
-        <p className="m-0 text-xs text-muted-foreground">
+        <p className="m-0 text-xs text-muted-foreground max-[799px]:hidden">
           Do kosza wchodzisz z Ustawienia → Ogólne albo z linku na stronie 404. Przywrócona strona wraca na koniec
           listy w pasku bocznym.
         </p>

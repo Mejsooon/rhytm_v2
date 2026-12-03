@@ -1,11 +1,13 @@
 "use client";
 
 // Lista kosza (S2Trash): „Przywróć” od razu, „Usuń na zawsze” po potwierdzeniu.
+// Telefon (MNTrash, <800 px): własny nagłówek z „Wstecz” i „Opróżnij”, podpis i jedna grupa wierszy.
 import * as React from "react";
 import { Layers } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button, Card, ConfirmDialog } from "@/components/controls";
+import { ModuleHeader } from "@/components/shell/module-header";
 import {
   deletePageForever,
   deleteRowForever,
@@ -15,11 +17,15 @@ import {
 } from "@/features/pages/actions";
 import { BLAD_ZAPISU, MODUL_JUZ_JEST } from "@/features/pages/messages";
 import { rowsForm } from "@/features/pages/rows-label";
+import { RZECZOWNIK } from "@/features/pages/table/mobile/m-row-detail";
+import type { TemplateKey } from "@/features/pages/templates";
 import { showLimit } from "@/features/plan/limits";
+import { cn } from "@/lib/utils";
 
 const DZIEN_MS = 24 * 60 * 60 * 1000;
 
-type Pozycja = { id: string; nazwa: string; strona: boolean; opis: string };
+// telefon: „Książka: Clean Architecture” i „Książki · usunięto wczoraj · zostało 29 dni”
+type Pozycja = { id: string; nazwa: string; strona: boolean; opis: string; telefon: string; podpis: string };
 
 export function TrashList({
   pages,
@@ -41,6 +47,7 @@ export function TrashList({
     setZdjete(new Set());
   }
   const [usuwana, setUsuwana] = React.useState<Pozycja | null>(null);
+  const [oproznij, setOproznij] = React.useState(false);
 
   // „usunięta 20.11 · zostało 26 dni” (N = 30 − pełne dni od usunięcia, minimum 0)
   function kiedy(deletedAt: string, slowo: string): string {
@@ -51,6 +58,21 @@ export function TrashList({
   }
   const nazwaStrony = (t: string) => (t.trim() === "" ? "Bez tytułu" : t);
 
+  // Telefon: „usunięto wczoraj · zostało 29 dni” albo „usunięto 9.11 · …” (dzień bez zera jak w MNTrash)
+  function kiedyTelefon(deletedAt: string): string {
+    const data = new Date(deletedAt);
+    const dzienISO = (t: number) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(t);
+    const kiedy = dzienISO(data.getTime());
+    const dzien =
+      kiedy === dzienISO(teraz)
+        ? "dziś"
+        : kiedy === dzienISO(teraz - DZIEN_MS)
+          ? "wczoraj"
+          : new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "2-digit", timeZone }).format(data);
+    const dni = Math.max(0, 30 - Math.floor((teraz - data.getTime()) / DZIEN_MS));
+    return `usunięto ${dzien} · zostało ${dni} ${rowsForm(dni) === "one" ? "dzień" : "dni"}`;
+  }
+
   const pozycje: Pozycja[] = [
     ...pages.map((s) => ({
       id: s.id,
@@ -58,6 +80,8 @@ export function TrashList({
       strona: true,
       kiedy: s.deletedAt,
       opis: `strona · ${kiedy(s.deletedAt, "usunięta")}`,
+      telefon: `Strona: ${nazwaStrony(s.title)}`,
+      podpis: `Strony · ${kiedyTelefon(s.deletedAt)}`,
     })),
     ...rows.map((w) => ({
       id: w.id,
@@ -65,6 +89,8 @@ export function TrashList({
       strona: false,
       kiedy: w.deletedAt,
       opis: `wiersz w ${nazwaStrony(w.pageTitle)} · ${kiedy(w.deletedAt, "usunięty")}`,
+      telefon: `${RZECZOWNIK[w.templateKey as TemplateKey] ?? "Wiersz"}: ${w.title}`,
+      podpis: `${nazwaStrony(w.pageTitle)} · ${kiedyTelefon(w.deletedAt)}`,
     })),
   ]
     .sort((a, b) => b.kiedy.localeCompare(a.kiedy))
@@ -81,16 +107,92 @@ export function TrashList({
     if (!showLimit(wynik)) toast.error(wynik?.message === MODUL_JUZ_JEST ? MODUL_JUZ_JEST : BLAD_ZAPISU);
   }
 
+  // „Opróżnij” (telefon): te same akcje co „Usuń na zawsze”, jeden toast na całość
+  async function oproznijKosz() {
+    const wszystkie = pozycje;
+    setOproznij(false);
+    setZdjete((z) => new Set([...z, ...wszystkie.map((p) => p.id)]));
+    const wyniki = await Promise.all(
+      wszystkie.map((p) => (p.strona ? deletePageForever(p.id) : deleteRowForever(p.id)).catch(() => null)),
+    );
+    const nieudane = wszystkie.filter((_, i) => !wyniki[i]?.ok).map((p) => p.id);
+    if (nieudane.length === 0) {
+      toast.success("Kosz opróżniony.");
+      return;
+    }
+    setZdjete((z) => new Set([...z].filter((id) => !nieudane.includes(id))));
+    toast.error(BLAD_ZAPISU);
+  }
+
+  const naglowekTelefonu = (
+    <ModuleHeader
+      title="Kosz"
+      phoneOnly
+      phoneBack={{ href: "/wiecej", label: "Wstecz" }}
+      phoneCenterTitle
+      phoneActions={
+        !loadError && pozycje.length > 0 ? (
+          <Button variant="ghost" className="text-destructive-foreground" onClick={() => setOproznij(true)}>
+            Opróżnij
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+
   if (loadError) {
     return (
-      <p role="alert" className="m-0 text-[13px] text-destructive-foreground">
-        Nie udało się wczytać kosza.
-      </p>
+      <>
+        {naglowekTelefonu}
+        <p role="alert" className="m-0 text-[13px] text-destructive-foreground max-[799px]:px-4">
+          Nie udało się wczytać kosza.
+        </p>
+      </>
     );
   }
 
   return (
-    <Card className="p-0">
+    <>
+    {naglowekTelefonu}
+    <p className="m-0 px-4 text-[13px] text-muted-foreground min-[800px]:hidden">
+      Elementy z kosza usuwamy na stałe po 30 dniach.
+    </p>
+    {/* Telefon: jedna grupa wierszy MNTrash (.mn-grp / .mn-r) */}
+    {pozycje.length > 0 && (
+      <div className="mx-4 overflow-hidden rounded-2xl border border-black/[.08] bg-white min-[800px]:hidden">
+        {pozycje.map((p) => (
+          <div
+            key={p.id}
+            role="group"
+            aria-label={p.telefon}
+            className="flex min-h-14 items-center gap-3 border-b border-black/[.06] px-3.5 py-2.5 last:border-b-0"
+          >
+            <span
+              aria-hidden="true"
+              className="grid size-[30px] flex-none place-items-center rounded-[9px] bg-[#f4f4f5] text-xs font-bold text-[#3f3f46]"
+            >
+              {p.telefon.charAt(0)}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-px">
+              <b className="truncate text-[15px] font-medium">{p.telefon}</b>
+              <span className="truncate text-[13px] text-muted-foreground tabular-nums">{p.podpis}</span>
+            </span>
+            <Button
+              onClick={() =>
+                void wykonaj(
+                  p,
+                  () => (p.strona ? restorePage(p.id, true) : restoreRow(p.id)),
+                  `Przywrócono „${p.nazwa}”.`,
+                )
+              }
+            >
+              Przywróć
+            </Button>
+          </div>
+        ))}
+      </div>
+    )}
+    <Card className={cn("p-0", pozycje.length > 0 ? "max-[799px]:hidden" : "max-[799px]:mx-4")}>
       {pozycje.length === 0 ? (
         <p className="m-0 px-4 py-4 text-muted-foreground">Kosz jest pusty.</p>
       ) : (
@@ -148,6 +250,15 @@ export function TrashList({
           );
         }}
       />
+      <ConfirmDialog
+        open={oproznij}
+        onOpenChange={setOproznij}
+        title="Opróżnić kosz?"
+        description={`Wszystko z kosza (${pozycje.length}) zniknie na stałe. Tego nie da się cofnąć.`}
+        confirmLabel="Opróżnij"
+        onConfirm={() => void oproznijKosz()}
+      />
     </Card>
+    </>
   );
 }
