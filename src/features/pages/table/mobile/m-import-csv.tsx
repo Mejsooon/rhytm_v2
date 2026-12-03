@@ -12,6 +12,8 @@ import type { PhoneTableApi } from "../page-table";
 // Limit pliku na telefonie (makieta: „do 5 MB”); za duży ładunek i tak zatrzyma csvImportPayload
 const MAX_BAJTOW = 5 * 1024 * 1024;
 
+const ZA_DUZY = "Plik jest za duży do zaimportowania naraz — podziel go na mniejsze części.";
+
 // .mn-bp: przycisk 50 px; aria-disabled zostawia go w kolejności fokusu
 const PRZYCISK =
   "inline-flex h-[50px] w-full flex-none cursor-pointer items-center justify-center rounded-[14px] border-0 bg-[#18181b] px-[18px] font-[inherit] text-base font-semibold whitespace-nowrap text-white aria-disabled:cursor-not-allowed aria-disabled:bg-[#e4e4e7] aria-disabled:text-[#a1a1aa]";
@@ -48,15 +50,15 @@ export function MImportCsv({
   const inputRef = React.useRef<HTMLInputElement>(null);
   // Synchroniczna blokada podwójnego zapisu (stan „zapisuje” zmienia się dopiero po rerenderze)
   const zapisRef = React.useRef(false);
-  // Każde otwarcie zaczyna od kroku 1 bez pliku
+  // Zamknięcie (też po udanym imporcie) zwalnia plik: zamknięty ekran nie trzyma wierszy ani nie konwertuje ich
+  // przy każdym renderze modułu; ponowne otwarcie zaczyna od kroku 1
   const [byloOtwarte, setByloOtwarte] = React.useState(open);
   if (byloOtwarte !== open) {
     setByloOtwarte(open);
-    if (open) {
-      setKrok(1);
-      setPlik(null);
-      setBlad(null);
-    }
+    setKrok(1);
+    setPlik(null);
+    setMapowanie([]);
+    setBlad(null);
   }
 
   async function wczytaj(f: File | undefined) {
@@ -75,8 +77,8 @@ export function MImportCsv({
   }
 
   const konwersja = React.useMemo(
-    () => (krok === 2 && plik ? csvToValues(plik.rows, mapowanie, api.fields) : null),
-    [krok, plik, mapowanie, api.fields],
+    () => (open && krok === 2 && plik ? csvToValues(plik.rows, mapowanie, api.fields) : null),
+    [open, krok, plik, mapowanie, api.fields],
   );
   const poleTytulu = csvTitleField(api.fields);
   const doZapisu = (konwersja?.rows ?? []).filter((w) => !poleTytulu || String(w[poleTytulu.id] ?? "").trim() !== "");
@@ -85,7 +87,7 @@ export function MImportCsv({
   async function importuj() {
     if (!konwersja || doZapisu.length === 0 || zapisRef.current) return;
     const { newFields, tooBig } = csvImportPayload(mapowanie, doZapisu, konwersja.newOptions);
-    if (tooBig) return setBlad("Plik jest za duży do zaimportowania naraz — podziel go na mniejsze części.");
+    if (tooBig) return setBlad(ZA_DUZY);
     zapisRef.current = true;
     setZapisuje(true);
     setBlad(null);
@@ -95,6 +97,16 @@ export function MImportCsv({
       zapisRef.current = false;
       setZapisuje(false);
     }
+  }
+
+  // „Dalej”: rozmiar ładunku liczony od razu (wszystkie wiersze, mapowanie z dopasowania), żeby za duży plik
+  // zatrzymał się w kroku 1, a nie dopiero przy „Importuj”
+  function dalej() {
+    if (!plik) return;
+    const wartosci = csvToValues(plik.rows, mapowanie, api.fields);
+    if (csvImportPayload(mapowanie, wartosci.rows, wartosci.newOptions).tooBig) return setBlad(ZA_DUZY);
+    setBlad(null);
+    setKrok(2);
   }
 
   function wstecz() {
@@ -147,7 +159,7 @@ export function MImportCsv({
               </p>
             </div>
 
-            {blad && (
+            {blad && krok === 1 && (
               <p role="alert" className="m-0 text-[13px] text-[#b91c1c]">
                 {blad}
               </p>
@@ -183,9 +195,7 @@ export function MImportCsv({
                 <button
                   type="button"
                   aria-disabled={!plik}
-                  onClick={() => {
-                    if (plik) setKrok(2);
-                  }}
+                  onClick={dalej}
                   className={PRZYCISK}
                 >
                   Dalej
@@ -263,6 +273,12 @@ export function MImportCsv({
 
           {krok === 2 && (
             <div className="absolute inset-x-0 bottom-0 z-[15] flex flex-col gap-2.5 bg-[linear-gradient(rgba(255,255,255,0),#fff_22%)] px-4 pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
+              {/* W kroku 2 błąd stoi nad przyciskiem, żeby nie zginął u góry przewiniętej listy */}
+              {blad && (
+                <p role="alert" className="m-0 text-[13px] text-[#b91c1c]">
+                  {blad}
+                </p>
+              )}
               <button
                 type="button"
                 aria-disabled={doZapisu.length === 0 || zapisuje}

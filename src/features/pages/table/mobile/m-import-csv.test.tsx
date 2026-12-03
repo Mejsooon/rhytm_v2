@@ -32,8 +32,11 @@ const CSV_KSIAZEK =
 function ekran() {
   const api = { fields: POLA, importCsv: vi.fn(async () => true) };
   const onClose = vi.fn();
-  render(<MImportCsv open api={api} title="Książki" noun={["książkę", "książki", "książek"]} onClose={onClose} />);
-  return { api, onClose };
+  const el = (open: boolean) => (
+    <MImportCsv open={open} api={api} title="Książki" noun={["książkę", "książki", "książek"]} onClose={onClose} />
+  );
+  const { rerender } = render(el(true));
+  return { api, onClose, zamknij: () => rerender(el(false)), otworz: () => rerender(el(true)) };
 }
 
 async function wybierz(user: ReturnType<typeof userEvent.setup>, f: File) {
@@ -107,6 +110,31 @@ describe("MImportCsv (MNImportCSV, MNImportCSVMap)", () => {
     await user.click(await screen.findByRole("button", { name: "Dalej" }));
     expect(screen.getByText("1 wiersz bez tytułu zostanie pominięty.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Importuj 1 książkę" })).toBeInTheDocument();
+  });
+
+  it("za duży ładunek zatrzymuje się na Dalej w kroku 1", async () => {
+    const user = userEvent.setup();
+    ekran();
+    // ok. 4,1 MB danych: plik mieści się w 5 MB, ale ładunek przekracza limit Server Action
+    const dlugi = "x".repeat(900);
+    await wybierz(user, plik(`Tytuł\n${Array.from({ length: 4600 }, (_, i) => `${dlugi}${i}`).join("\n")}\n`));
+    await user.click(await screen.findByRole("button", { name: "Dalej" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Plik jest za duży do zaimportowania naraz");
+    expect(screen.getByText("Krok 1 z 2")).toBeInTheDocument();
+  });
+
+  it("po udanym imporcie i zamknięciu ekran nie trzyma pliku; ponowne otwarcie to krok 1", async () => {
+    const user = userEvent.setup();
+    const { zamknij, otworz, onClose } = ekran();
+    await wybierz(user, plik(CSV_KSIAZEK));
+    await user.click(await screen.findByRole("button", { name: "Dalej" }));
+    await user.click(screen.getByRole("button", { name: "Importuj 181 książek" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    zamknij();
+    otworz();
+    expect(screen.getByText("Krok 1 z 2")).toBeInTheDocument();
+    expect(screen.queryByText("ksiazki.csv")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dalej" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("Wstecz w kroku 2 wraca do kroku 1 z plikiem; w kroku 1 zamyka", async () => {

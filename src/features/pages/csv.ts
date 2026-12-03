@@ -8,7 +8,8 @@ export const CSV_MAX_BYTES = 1_048_576;
 
 // Limit wierszy jednego importu (jak w akcji serwera)
 const MAX_WIERSZY = 5000;
-// Szacowany rozmiar danych jednego importu (wiersze + nowe pola + nowe opcje), powyżej którego Server Action by odrzuciła żądanie
+// Szacowany rozmiar danych jednego importu (wiersze + nowe pola + nowe opcje): Server Action odrzuca ciało powyżej
+// `serverActions.bodySizeLimit: "4mb"` z next.config.ts; 0,2 MB zapasu na resztę żądania
 const MAX_BAJTOW_IMPORTU = 3.8 * 1024 * 1024;
 
 // Limit opcji pola wyboru (jak w fieldConfigSchema)
@@ -123,7 +124,7 @@ export function csvExample(rows: string[][], column: number): string {
   return rows.find((w) => (w[column] ?? "").trim() !== "")?.[column] ?? "";
 }
 
-// Nowe pola z mapowania i ocena rozmiaru: Server Action ma limit ciała żądania (ok. 4 MB), za duży import
+// Nowe pola z mapowania i ocena rozmiaru: Server Action ma limit ciała żądania (4 MB, next.config.ts), za duży import
 // dostaje czytelny komunikat zamiast ogólnego błędu
 export function csvImportPayload(
   mapping: CsvMapping,
