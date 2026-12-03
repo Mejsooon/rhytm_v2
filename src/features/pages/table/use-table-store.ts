@@ -418,9 +418,9 @@ export function useTableStore(
   }
 
   // „+ Nowy” w tabeli: wiersz od razu na serwerze (z opcjami domyślnymi pól, jak addRowDraft),
-  // bez tymczasowego id. Zwraca id nowego wiersza albo null (toast pokazany).
+  // bez tymczasowego id. Zwraca nowy wiersz albo null (toast pokazany).
   // `initial`: wartości startowe ponad domyślnymi (np. „Dodaj” w kolumnie tablicy: opcja tej kolumny)
-  async function addRowInline(initial: Record<string, unknown> = {}): Promise<string | null> {
+  async function addRowInline(initial: Record<string, unknown> = {}): Promise<PageRow | null> {
     const values: Record<string, unknown> = {};
     for (const f of fields) {
       if (f.id.startsWith(PREFIKS_TYMCZASOWY)) continue;
@@ -444,13 +444,14 @@ export function useTableStore(
     const prawdziwy = wynik.row;
     // Odświeżenie danych mogło już dodać ten wiersz — bez duplikatów
     setRows((l) => (l.some((r) => r.id === prawdziwy.id) ? l : [...l, prawdziwy]));
-    return prawdziwy.id;
+    return prawdziwy;
   }
 
   // „Usuń”: wiersz od razu znika, toast „Usunięto” z „Cofnij” (restoreRow).
-  // `cicho`: bez toastu „Usunięto” (pusta nowa karta tablicy odrzucona przez Esc); błąd i tak pokazuje toast
-  async function removeRow(row: PageRow, cicho = false) {
-    if (row.id.startsWith(PREFIKS_TYMCZASOWY)) return;
+  // `cicho`: bez toastu „Usunięto” (pusta nowa karta tablicy odrzucona przez Esc); błąd i tak pokazuje toast.
+  // Zwraca false przy błędzie (wiersz wraca)
+  async function removeRow(row: PageRow, cicho = false): Promise<boolean> {
+    if (row.id.startsWith(PREFIKS_TYMCZASOWY)) return false;
     setEditing((e) => (e?.rowId === row.id ? null : e));
     setRows((l) => l.filter((r) => r.id !== row.id));
     let udane = false;
@@ -462,9 +463,9 @@ export function useTableStore(
     if (!udane) {
       setRows((l) => (l.some((r) => r.id === row.id) ? l : [...l, row]));
       toast.error(BLAD_ZAPISU);
-      return;
+      return false;
     }
-    if (cicho) return;
+    if (cicho) return true;
     toast("Usunięto", {
       action: {
         label: "Cofnij",
@@ -483,6 +484,7 @@ export function useTableStore(
         },
       },
     });
+    return true;
   }
 
   // „Usuń” z paska zaznaczonych: wiersze znikają od razu, toast „Usunięto N wierszy” z „Cofnij” (restoreRows).

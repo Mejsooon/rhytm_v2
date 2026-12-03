@@ -90,6 +90,14 @@ export type PhoneTableApi = {
   newRow: () => void;
   // „Edytuj”: arkusz wiersza z polami modułu
   editRow: (row: PageRow) => void;
+  // Zapis jednej komórki od razu (arkusz MRowDetail), jak store.updateCell
+  updateCell: (row: PageRow, field: PageField, value: unknown) => Promise<boolean>;
+  // Wiersz od razu na serwerze (jak „Nowy wiersz” na webie); null przy błędzie (toast pokazany)
+  addRow: (values?: Record<string, unknown>) => Promise<PageRow | null>;
+  // Miękkie usunięcie jak na webie: toast „Usunięto” z „Cofnij”
+  deleteRow: (row: PageRow) => Promise<boolean>;
+  duplicateRow: (row: PageRow) => Promise<boolean>;
+  today: IsoDate;
   // Hasło trafiło do schowka (bez tekstu): tabela planuje czyszczenie po 30 s tym samym mechanizmem co komórki webu.
   // Zwraca false, gdy sejf zablokował się albo tabela zniknęła w trakcie zapisu (schowek wyczyszczony od razu).
   planClipboardClear: () => boolean;
@@ -627,7 +635,7 @@ export function PageTable({
     setDodawanie(true);
     // Kolejność widoczna w chwili kliknięcia; nowy wiersz stanie na jej końcu, także gdy filtr go odrzuca
     const kolejnosc = widoczneWiersze.map((r) => r.id);
-    const id = await store.addRowInline();
+    const id = (await store.addRowInline())?.id ?? null;
     setDodawanie(false);
     if (id !== null) {
       setNowyId(id);
@@ -643,7 +651,7 @@ export function PageTable({
     if (!poleTablicy) return;
     setDodawanie(true);
     const kolejnosc = widoczneWiersze.map((r) => r.id);
-    const id = await store.addRowInline({ [poleTablicy.id]: wartosc });
+    const id = (await store.addRowInline({ [poleTablicy.id]: wartosc }))?.id ?? null;
     setDodawanie(false);
     if (id !== null) {
       setNowaKarta(id);
@@ -707,6 +715,11 @@ export function PageTable({
               setWArkuszu(true);
               void store.startEdit(r);
             },
+            updateCell: store.updateCell,
+            addRow: (values) => store.addRowInline(values),
+            deleteRow: (r) => store.removeRow(r),
+            duplicateRow: (r) => store.duplicateRows([r.id]),
+            today,
             planClipboardClear: () => zaplanujSchowek(),
           }} />
         </div>

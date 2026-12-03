@@ -378,7 +378,7 @@ describe("useTableStore", () => {
       const { result } = renderHook(() => useTableStore(b));
       let id: string | null | undefined;
       await act(async () => {
-        id = await result.current.addRowInline();
+        id = (await result.current.addRowInline())?.id ?? null;
       });
       expect(id).toBe("srv-1");
       expect(actions.addRow).toHaveBeenCalledWith(b.id, { [status.id]: status.config.default_option });
@@ -414,7 +414,7 @@ describe("useTableStore", () => {
       const { result } = renderHook(() => useTableStore(blok()));
       let id: string | null | undefined;
       await act(async () => {
-        id = await result.current.addRowInline();
+        id = (await result.current.addRowInline())?.id ?? null;
       });
       expect(id).toBeNull();
       expect(toast.error).toHaveBeenCalledWith(BLAD_ZAPISU);
