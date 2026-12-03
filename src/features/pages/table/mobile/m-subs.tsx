@@ -65,10 +65,14 @@ export function MSubs({
 
   const chipy = opcje
     .map((o) => ({ nazwa: o.label, n: kafle.filter((t) => t.category === o.label).length }))
-    .filter((c) => c.n > 0);
+    .filter((c) => c.n > 0)
+    // Najliczniejsze pierwsze (makieta); sort jest stabilny, więc remis zostawia kolejność opcji
+    .sort((a, b) => b.n - a.n);
+  // Kategoria, która straciła ostatni wiersz, nie ma już chipa: wracamy do „Wszystkie”
+  const aktywnyKat = chipy.some((c) => c.nazwa === kat) ? kat : null;
   // Aktywne po następnym odnowieniu (bez daty na końcu), wstrzymane na końcu listy
   const lista = kafle
-    .filter((t) => kat === null || t.category === kat)
+    .filter((t) => aktywnyKat === null || t.category === aktywnyKat)
     .sort((a, b) =>
       a.active !== b.active ? (a.active ? -1 : 1) : a.next === b.next ? 0 : a.next === null ? 1 : b.next === null ? -1 : a.next < b.next ? -1 : 1,
     );
@@ -83,14 +87,14 @@ export function MSubs({
     <button
       key={etykieta}
       type="button"
-      aria-pressed={kat === wartosc}
+      aria-pressed={aktywnyKat === wartosc}
       onClick={() => setKat(wartosc)}
       className={cn(
         "relative inline-flex h-9 flex-none after:absolute after:-inset-y-1 after:inset-x-0 after:content-[''] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 font-[inherit] text-sm font-medium whitespace-nowrap",
-        kat === wartosc ? "border-[#18181b] bg-[#18181b] text-white" : "border-black/12 bg-white text-[#27272a]",
+        aktywnyKat === wartosc ? "border-[#18181b] bg-[#18181b] text-white" : "border-black/12 bg-white text-[#27272a]",
       )}
     >
-      {etykieta} <span className={kat === wartosc ? "text-[#d4d4d8]" : "text-[#a1a1aa]"}>{n}</span>
+      {etykieta} <span className={aktywnyKat === wartosc ? "text-[#d4d4d8]" : "text-[#a1a1aa]"}>{n}</span>
     </button>
   );
 
@@ -120,7 +124,7 @@ export function MSubs({
 
       <div className="flex flex-col gap-4 px-4 pb-6">
         {/* Karta sumy */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-black/8 bg-white px-4 py-3.5">
+        <section aria-label="Suma subskrypcji" className="flex flex-col gap-3 rounded-2xl border border-black/8 bg-white px-4 py-3.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] text-[#6b6b73]">{rok ? "Rocznie" : "Miesięcznie"}</span>
             <div className="w-[150px]">

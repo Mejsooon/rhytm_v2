@@ -1701,7 +1701,7 @@ describe("PageTable", () => {
       );
     });
 
-    it("renderPhone poza modułem (CMSubs): układ telefonu z tego samego magazynu, tabela webu chowa się na telefonie, bez renderPhone tabela zostaje", () => {
+    it("renderPhone poza modułem (MNSubs): układ telefonu z tego samego magazynu, tabela webu chowa się na telefonie, bez renderPhone tabela zostaje", () => {
       const renderPhone = vi.fn((api: unknown) => (api ? <span>ekran subskrypcji</span> : null));
       const { unmount } = render(<PageTable block={blok("subscriptions", SUBSKRYPCJE)} today={TODAY} renderPhone={renderPhone} />);
       const api = renderPhone.mock.calls.at(-1)![0] as { rows: { id: string }[]; readOnly: boolean };

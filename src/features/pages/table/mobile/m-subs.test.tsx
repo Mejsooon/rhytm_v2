@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -31,8 +31,8 @@ function widok(wiersze: Record<string, unknown>[] = WIERSZE) {
     duplicateRow: vi.fn(async () => true),
     editRow: vi.fn(),
   };
-  render(<MSubs title="Subskrypcje" api={api} today={DZIS} />);
-  return { api, blok };
+  const { rerender } = render(<MSubs title="Subskrypcje" api={api} today={DZIS} />);
+  return { api, blok, rerender };
 }
 
 const lista = () => screen.getByRole("group", { name: "Lista subskrypcji" });
@@ -111,6 +111,31 @@ describe("MSubs (MNSubs)", () => {
     expect(nazwyListy()).toEqual(["Netflix", "Spotify", "Disney+"]);
     await user.click(screen.getByRole("button", { name: "Wszystkie 5" }));
     expect(nazwyListy()).toHaveLength(5);
+  });
+
+  it("chipy: od najliczniejszej kategorii, remis w kolejności opcji", () => {
+    // Praca 2 wyprzedza Chmurę 1, choć w opcjach Chmura jest wcześniej; Chmura i Sport po 1 w kolejności opcji
+    widok([
+      ...WIERSZE,
+      { Nazwa: "Copilot", "Kwota cykliczna": { amount: 40, cycle: "month" }, Kategoria: "Praca", Aktywna: true },
+      { Nazwa: "Strava", "Kwota cykliczna": { amount: 10, cycle: "month" }, Kategoria: "Sport", Aktywna: true },
+    ]);
+    const chipy = screen.getAllByRole("button", { pressed: false }).filter((b) => /^(Rozrywka|Chmura|Praca|Sport)/.test(b.textContent ?? ""));
+    expect(chipy.map((b) => b.textContent)).toEqual(["Rozrywka 3", "Praca 2", "Chmura 1", "Sport 1"]);
+  });
+
+  it("kategoria bez wierszy po zmianie danych wraca do „Wszystkie”", async () => {
+    const user = userEvent.setup();
+    const { api, blok, rerender } = widok();
+    await user.click(screen.getByRole("button", { name: "Praca 1" }));
+    expect(nazwyListy()).toEqual(["Claude"]);
+    // Claude znika (np. usunięty w arkuszu): chip Praca znika, lista pokazuje wszystko
+    act(() => {
+      rerender(<MSubs title="Subskrypcje" api={{ ...api, allRows: blok.rows.filter((r) => r.id !== "row-5") }} today={DZIS} />);
+    });
+    expect(screen.queryByRole("button", { name: /^Praca/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Wszystkie 4" })).toHaveAttribute("aria-pressed", "true");
+    expect(nazwyListy()).toHaveLength(4);
   });
 
   it("wiersz: kategoria i data odnowienia, kwota z „/ mies.” albo „/ rok”; wstrzymany wyszarzony", () => {

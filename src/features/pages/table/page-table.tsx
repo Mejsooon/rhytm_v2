@@ -183,7 +183,7 @@ export function PageTable({
   module?: "passwords";
   // Szablon strony bloku (strona Haseł: "passwords"); tabela bez zapisanych widoków dostaje te z szablonu
   templateKey?: TemplateKey | "passwords" | null;
-  // Układ telefonu z tego samego magazynu co tabela (moduł Hasła: CMPasswords; strona Subscriptions: CMSubs).
+  // Układ telefonu z tego samego magazynu co tabela (moduł Hasła: CMPasswords; moduł Subskrypcje: MNSubs).
   // Oba układy są w DOM:
   // wynik funkcji widać poniżej 800 px, a tabelę webu (z paskiem, kartami i „Nowy wiersz”) tylko od 800 px.
   // Arkusz wiersza (MRowSheet) i okna zostają wspólne.

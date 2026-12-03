@@ -678,7 +678,7 @@ test.describe("strony", () => {
 
     await expect(page.getByRole("heading", { name: "Subskrypcje", level: 1 }).filter({ visible: true }).first()).toBeVisible();
     // Dwa układy są w DOM, więc zawężamy do widocznych
-    const suma = page.locator("section").filter({ hasText: "Miesięcznie" }).filter({ visible: true });
+    const suma = page.getByRole("region", { name: "Suma subskrypcji" }).filter({ visible: true });
     await expect(suma).toContainText("0,00 zł");
 
     // Czarny „+” otwiera arkusz; zły format ceny daje błąd i nic nie zapisuje

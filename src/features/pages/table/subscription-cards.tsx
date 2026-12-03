@@ -12,9 +12,9 @@ const odmiana = (n: number) => {
   return n === 1 ? "aktywna" : d >= 2 && d <= 4 && (s < 12 || s > 14) ? "aktywne" : "aktywnych";
 };
 
-// 4 stałe karty modułu Subskrypcje (S2Table / CMSubs): zdefiniowane w kodzie, liczone ze wszystkich wierszy
+// 4 stałe karty modułu Subskrypcje (S2Table): zdefiniowane w kodzie, liczone ze wszystkich wierszy
 // (filtry i szukanie ich nie zmieniają); sumy i najbliższe odnowienie biorą tylko aktywne.
-export function subscriptionCards(fields: PageField[], rows: PageRow[], today: string, phone = false): Karta[] {
+export function subscriptionCards(fields: PageField[], rows: PageRow[], today: string): Karta[] {
   const zywe = rows.filter((r) => r.deletedAt === null);
   const kwota = fields.find((f) => f.type === "recurring");
   const odnowienie = fields.find((f) => f.type === "renewal");
@@ -32,7 +32,7 @@ export function subscriptionCards(fields: PageField[], rows: PageRow[], today: s
   const d = nastepne?.date;
   const podpisOdnowienia = d
     ? [
-        phone ? null : `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`,
+        `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`,
         nastepne.sub,
         isRecurringValue(cena) ? `${formatMoney(cena.amount)} zł` : null,
       ]
@@ -42,14 +42,14 @@ export function subscriptionCards(fields: PageField[], rows: PageRow[], today: s
 
   return [
     {
-      label: phone ? "Miesięcznie" : "Miesięcznie łącznie",
+      label: "Miesięcznie łącznie",
       value: suma("sum_month"),
       sub: `${aktywne} ${odmiana(aktywne)}`,
     },
     {
-      label: phone ? "Rocznie" : "Rocznie łącznie",
+      label: "Rocznie łącznie",
       value: suma("sum_year"),
-      sub: phone ? "miesięczne × 12" : "roczne liczone jako 1/12 na miesiąc",
+      sub: "roczne liczone jako 1/12 na miesiąc",
     },
     {
       label: "Najbliższe odnowienie",
@@ -60,34 +60,28 @@ export function subscriptionCards(fields: PageField[], rows: PageRow[], today: s
     {
       label: "Aktywne",
       value: String(aktywne),
-      sub: phone ? `z ${zywe.length} w tabeli` : `z ${zywe.length} subskrypcji w tabeli`,
+      sub: `z ${zywe.length} subskrypcji w tabeli`,
     },
   ];
 }
 
-// Web: rząd 4 równych kolumn; telefon: siatka 2×2. Każdy tekst w jednej linii z wielokropkiem.
+// Rząd 4 równych kolumn (tylko web). Każdy tekst w jednej linii z wielokropkiem.
 export function SubscriptionCards({
   fields,
   rows,
   today,
-  phone = false,
 }: {
   fields: PageField[];
   rows: PageRow[];
   today: string;
-  phone?: boolean;
 }) {
   return (
-    <div data-testid="karty-subskrypcji" className={phone ? "grid grid-cols-2 gap-3" : "grid grid-cols-4 gap-3"}>
-      {subscriptionCards(fields, rows, today, phone).map((k) => (
-        <Card key={k.label} data-testid="karta" className={phone ? "min-w-0 px-4 py-3.5" : "min-w-0 px-[18px] py-4"}>
+    <div data-testid="karty-subskrypcji" className="grid grid-cols-4 gap-3">
+      {subscriptionCards(fields, rows, today).map((k) => (
+        <Card key={k.label} data-testid="karta" className="min-w-0 px-[18px] py-4">
           <div className="truncate text-xs font-medium text-muted-foreground">{k.label}</div>
           <div
-            className={
-              phone
-                ? "mt-1.5 truncate text-xl font-semibold tracking-[-0.02em] tabular-nums"
-                : "mt-2 truncate text-[26px] font-semibold tracking-[-0.02em] tabular-nums"
-            }
+            className="mt-2 truncate text-[26px] font-semibold tracking-[-0.02em] tabular-nums"
           >
             {k.href ? (
               <Link href={k.href} className="rounded-sm text-inherit no-underline outline-none focus-visible:shadow-focus">
