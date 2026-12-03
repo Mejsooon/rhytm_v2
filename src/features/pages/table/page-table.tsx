@@ -97,6 +97,17 @@ export type PhoneTableApi = {
 
 // Układ telefonu modułu (prop `renderPhone`) jako osobny komponent: funkcja renderująca dostaje akcje oparte na
 // refach tabeli (schowek), więc wywołujemy ją tu, a nie w ciele PageTable
+// Własny układ webu zamiast tabeli (Subskrypcje: widok „Karty”); tabela zostaje zamontowana, ale ukryta
+export type WebTableApi = {
+  fields: PageField[];
+  // Wszystkie żywe wiersze, bez filtrów
+  allRows: PageRow[];
+  readOnly: boolean;
+  updateCell: (row: PageRow, field: PageField, value: unknown) => Promise<boolean>;
+  patchField: (field: PageField, patch: { config?: PageField["config"] }) => Promise<boolean>;
+  exportCsv: () => void;
+};
+
 function UkladTelefonu({
   render,
   api,
@@ -148,6 +159,9 @@ export function PageTable({
   templateKey = null,
   renderPhone,
   newRowRef,
+  addRowRef,
+  importRef,
+  renderWeb,
   title,
   onImportCsv,
   onExportCsv,
@@ -165,6 +179,12 @@ export function PageTable({
   renderPhone?: (api: PhoneTableApi) => React.ReactNode;
   // Przycisk główny w nagłówku strony („Dodaj książkę”): tabela wpisuje tu funkcję dodającą wiersz jak „Nowy wiersz”
   newRowRef?: React.RefObject<(() => void) | null>;
+  // Okno w nagłówku strony („Dodaj subskrypcję”): dodaje wiersz z gotowymi wartościami; true = zapisany
+  addRowRef?: React.RefObject<((values: Record<string, unknown>) => Promise<boolean>) | null>;
+  // „Importuj z CSV” w nagłówku strony otwiera okno importu tabeli
+  importRef?: React.RefObject<(() => void) | null>;
+  // Własny układ webu zamiast zakładek, paska i tabeli (Subskrypcje: „Karty”)
+  renderWeb?: (api: WebTableApi) => React.ReactNode;
   // Tytuł strony: nazwa pobieranego pliku CSV i tabeli w oknie importu (bez niego: nazwa tabeli)
   title?: string;
   // Własna obsługa CSV zamiast wbudowanej (import: okno „Importuj z CSV”, eksport: pobranie pliku)
@@ -645,6 +665,14 @@ export function PageTable({
       newRowRef.current = null;
     };
   });
+  React.useEffect(() => {
+    if (addRowRef) addRowRef.current = tylkoOdczyt ? null : async (values) => (await store.addRowInline(values)) !== null;
+    if (importRef) importRef.current = importujCsv ?? null;
+    return () => {
+      if (addRowRef) addRowRef.current = null;
+      if (importRef) importRef.current = null;
+    };
+  });
 
   const edytowany = editing?.rowId ? rows.find((r) => r.id === editing.rowId) : undefined;
   const tytulowe = fields.find((f) => f.isTitle);
@@ -682,6 +710,16 @@ export function PageTable({
         </div>
       )}
       <div className={cn("flex min-w-0 flex-col gap-3", renderPhone && "max-[799px]:hidden")}>
+        {renderWeb?.({
+          fields,
+          allRows: zywe,
+          readOnly: tylkoOdczyt,
+          updateCell: store.updateCell,
+          patchField: store.patchField,
+          exportCsv: eksportujCsv,
+        })}
+        {/* Przy własnym układzie webu tabela zostaje zamontowana (okna i stan), ale ukryta */}
+        <div hidden={renderWeb !== undefined} className="contents">
         {kafelki.length > 0 && (
           <KpiStrip
             items={kafelki}
@@ -1459,6 +1497,7 @@ export function PageTable({
             onClear={() => setZaznaczone([])}
           />
         )}
+        </div>
 
         {zmianaTypu && (
           <TypeChangeDialog
