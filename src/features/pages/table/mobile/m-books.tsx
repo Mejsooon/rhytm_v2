@@ -181,7 +181,7 @@ export function MBooks({
           />
         </label>
 
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
+        <div className="-mx-4 -my-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
           {chip("all", "Wszystkie")}
           {chip("reading", "Czytam", ile("reading"))}
           {chip("want", "Do przeczytania", ile("want"))}
