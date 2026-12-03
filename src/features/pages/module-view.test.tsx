@@ -95,9 +95,10 @@ describe("ModuleView", () => {
     expect(pole).toHaveValue("Projekty!");
   });
 
+  // Wszystkie moduły z katalogu mają własne ekrany telefonu; ogólny nagłówek został tylko tabeli bez szablonu
   it("telefon: nagłówek z „Wstecz” do /wiecej i menu modułu", async () => {
     const user = userEvent.setup();
-    render(<ModuleView data={stronaTestowa("books", "Książki", [{ Tytuł: "Diuna" }])} />);
+    render(<ModuleView data={stronaTestowa(null, "Moja tabela", [{ Nazwa: "Rhytm" }])} />);
     const naglowek = naglowekTelefonu()!;
     expect(within(naglowek).getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
     await user.click(within(naglowek).getByRole("button", { name: "Więcej" }));
@@ -113,8 +114,32 @@ describe("ModuleView", () => {
         ])}
       />,
     );
-    expect(screen.getByRole("radiogroup", { name: "Filtr" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Okres" })).toBeInTheDocument();
     expect(screen.getByText("Miesięcznie")).toBeInTheDocument();
+    expect(naglowekTelefonu()).toBeUndefined();
+  });
+
+  it("Książki na telefonie mają ekran MBooks (bez nagłówka modułu)", () => {
+    render(<ModuleView data={stronaTestowa("books", "Książki", [{ Tytuł: "Diuna", Status: "Czytam" }])} />);
+    expect(screen.getByRole("searchbox", { name: "Szukaj w książkach" })).toBeInTheDocument();
+    expect(screen.getByText("1 książka · 0 przeczytanych w 2026")).toBeInTheDocument();
+    expect(naglowekTelefonu()).toBeUndefined();
+  });
+
+  it("Projekty na telefonie mają ekran MProjects (bez nagłówka modułu)", () => {
+    render(<ModuleView data={stronaTestowa("projects", "Projekty", [{ Nazwa: "Rhytm", Status: "W toku" }])} />);
+    expect(screen.getByRole("searchbox", { name: "Szukaj w projektach" })).toBeInTheDocument();
+    // Ten sam tekst ma stopka tabeli webu
+    expect(screen.getAllByText("1 projekt · 1 w toku").length).toBeGreaterThan(0);
+    expect(screen.getByRole("radio", { name: "Tablica" })).toBeInTheDocument();
+    expect(naglowekTelefonu()).toBeUndefined();
+  });
+
+  it("Strony WWW na telefonie mają ekran MWebsites (bez nagłówka modułu)", () => {
+    render(<ModuleView data={stronaTestowa("websites", "Strony WWW", [{ Nazwa: "Rhytm", Status: "Na żywo" }])} />);
+    expect(screen.getByRole("searchbox", { name: "Szukaj stron" })).toBeInTheDocument();
+    // Ten sam tekst ma stopka tabeli webu
+    expect(screen.getAllByText("1 strona · 1 na żywo").length).toBeGreaterThan(0);
     expect(naglowekTelefonu()).toBeUndefined();
   });
 

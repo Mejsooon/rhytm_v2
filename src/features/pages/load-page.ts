@@ -23,6 +23,8 @@ export type LoadedPage = {
   page: PageSummary & { createdAt: string; isSystem: boolean };
   blocks: LoadedBlock[];
   today: IsoDate;
+  // Strefa z profilu (po safeTimezone), z której wyliczono `today`
+  timezone: string;
   currency: string;
 };
 
@@ -89,7 +91,7 @@ export async function loadPage(id: string): Promise<LoadedPage | null> {
     for (let od = 0; ; od += ROZMIAR_STRONY) {
       const { data: wiersze, error: bladWierszy } = await supabase
         .from("page_rows")
-        .select("id, block_id, values, position, deleted_at")
+        .select("id, block_id, values, position, deleted_at, updated_at")
         .in("block_id", idBlokow)
         .is("deleted_at", null)
         .order("position", { ascending: true })
@@ -103,6 +105,7 @@ export async function loadPage(id: string): Promise<LoadedPage | null> {
           values: (w.values ?? {}) as Record<string, unknown>,
           position: w.position,
           deletedAt: w.deleted_at,
+          updatedAt: w.updated_at,
         });
         wierszeWgBloku.set(w.block_id, lista);
       }
@@ -139,6 +142,7 @@ export async function loadPage(id: string): Promise<LoadedPage | null> {
     },
     blocks,
     today: todayIso(timezone),
+    timezone,
     currency: profilRes.data?.currency || "PLN",
   };
 }

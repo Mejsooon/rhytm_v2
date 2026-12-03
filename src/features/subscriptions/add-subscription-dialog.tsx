@@ -7,6 +7,9 @@ import * as React from "react";
 import { Button, Chip, DatePicker, FormDialog, Segment, TextField, type IsoDate } from "@/components/controls";
 import type { PageField } from "@/features/pages/fields";
 
+// Do 7 cyfr i najwyżej 2 miejsca po przecinku albo kropce (bez „1e3”, „Infinity”, minusa); ten sam wzór co MSubAdd
+const CENA = /^\d{1,7}([.,]\d{1,2})?$/;
+
 export function AddSubscriptionDialog({
   fields,
   today,
@@ -34,7 +37,8 @@ export function AddSubscriptionDialog({
   const [zapisuje, setZapisuje] = React.useState(false);
 
   const zapisz = async () => {
-    const kwotaLiczba = Number(cena.trim().replace(/\s/g, "").replace(",", "."));
+    const czysta = cena.replace(/\s/g, "");
+    const kwotaLiczba = CENA.test(czysta) ? Number(czysta.replace(",", ".")) : 0;
     if (!nazwa.trim()) return setBlad({ pole: "nazwa", tekst: "Podaj nazwę subskrypcji." });
     if (!(kwotaLiczba > 0)) return setBlad({ pole: "cena", tekst: "Podaj cenę większą od zera, np. 29,99." });
     const values: Record<string, unknown> = {};

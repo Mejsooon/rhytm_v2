@@ -25,11 +25,6 @@ describe("karty Subskrypcji", () => {
     expect(n.href).toMatch(/^\/kalendarz\?widok=tydzien&data=/);
   });
 
-  it("telefon ma krótsze etykiety i podpisy", () => {
-    const [m, r] = subscriptionCards(fields, rows, DZIS, true);
-    expect([m.label, r.label, r.sub]).toEqual(["Miesięcznie", "Rocznie", "miesięczne × 12"]);
-  });
-
   it("bez wierszy: zera i kreska, bez linku; karty bez żadnych przycisków", () => {
     render(<SubscriptionCards fields={fields} rows={[]} today={DZIS} />);
     expect(screen.getAllByTestId("karta")).toHaveLength(4);

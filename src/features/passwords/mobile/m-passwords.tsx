@@ -2,395 +2,326 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Copy, Eye, EyeOff, Lock, Plus, Search } from "lucide-react";
+import { AlertTriangle, Check, ChevronLeft, Copy, Lock, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 
-import { Avatar, Button, Card, Chip, StatusBadge } from "@/components/controls";
-import type { PageField } from "@/features/pages/fields";
-import { OptionBadge } from "@/features/pages/table/option-badge";
-import type { PageRow } from "@/features/pages/table-model";
+import { Button } from "@/components/controls";
+import { rowsForm } from "@/features/pages/rows-label";
+import type { PhoneTableApi } from "@/features/pages/table/page-table";
 import { isSecretValue } from "@/features/vault/crypto";
 import { useVault } from "@/features/vault/vault-provider";
-import { SCHOWEK_MS } from "@/features/vault/clipboard-timeout";
+import { cn } from "@/lib/utils";
 import { CategoriesPopover } from "../categories-popover";
+import { MPasswordDetail } from "./m-password-detail";
 
-const MASKA = "••••••••••";
+// Kolory inicjałów z makiety; serwis dostaje kolor z prostego hasha nazwy
+const KOLORY = ["#18181b", "#15803d", "#1d4ed8", "#0369a1", "#1e3a8a", "#7f1d1d", "#6366f1", "#c2410c"];
 
-// Rozwinięty wiersz hasła (CMPasswords): hasło i notatka jako zaszyfrowane pola z oczkiem, URL i „Edytuj”.
-// Tekst jawny żyje tylko w stanie tego komponentu. Komponent jest montowany dopiero po rozwinięciu wiersza,
-// więc zwinięcie (inny wiersz, ten sam wiersz) i odmontowanie widoku go zrzucają. Odszyfrowanie dopiero po
-// stuknięciu „Pokaż” albo „Kopiuj hasło” — samo rozwinięcie niczego nie odszyfrowuje.
-function SzczegolyHasla({
-  wiersz,
-  hasloPole,
-  notatkaPole,
-  urlPole,
-  onEdit,
-  planClipboardClear,
+// Moduł Hasła na telefonie (MNPasswords.dc.html): nagłówek („Wstecz”, „Zablokuj sejf”, czarny „+”), tytuł z podpisem
+// i odliczaniem do blokady, szukajka „Szukaj w sejfie” (tylko jawne pola), chipy Kategorii z liczbami, żółty baner
+// słabych haseł (reguła jak w `moduleKpis`) i lista z kopiowaniem hasła. Stuknięcie wiersza otwiera MPasswordDetail.
+// Dane i akcje z PageTable (`renderPhone`, jeden magazyn z tabelą webu). Teksty jawne nie trafiają do stanu listy:
+// sprawdzenie słabych haseł zostawia tylko id wierszy.
+export function MPasswords({
+  api,
+  timezone,
 }: {
-  wiersz: PageRow;
-  hasloPole: PageField | undefined;
-  notatkaPole: PageField | undefined;
-  urlPole: PageField | undefined;
-  onEdit: () => void;
-  planClipboardClear: () => boolean;
+  api: Pick<
+    PhoneTableApi,
+    "fields" | "rows" | "readOnly" | "createOption" | "removeOption" | "newRow" | "editRow" | "updateCell" | "planClipboardClear" | "today"
+  >;
+  // Strefa z profilu do „Zmienione” w szczegółach
+  timezone: string;
 }) {
   const vault = useVault();
   const decrypt = vault.decrypt;
   const odblokowany = vault.status === "odblokowany";
-  // Odszyfrowany tekst odsłoniętych sekretów (id pola → tekst; false = nie da się odczytać). Brak wpisu = maska.
-  const [jawne, setJawne] = React.useState<Record<string, string | false>>({});
-  const [skopiowano, setSkopiowano] = React.useState(false);
-  // Status widziany po await (po blokadzie nic nie trafia do stanu ani do schowka) i zamontowanie
+  const [szukaj, setSzukaj] = React.useState("");
+  const [kategoriaId, setKategoriaId] = React.useState<string | null>(null);
+  // Wiersz w szczegółach i wiersz ze świeżo skopiowanym hasłem (ikona ✓ na 2 s)
+  const [wybrany, setWybrany] = React.useState<string | null>(null);
+  const [skopiowany, setSkopiowany] = React.useState<string | null>(null);
+  // Id słabych haseł razem z kluczem wierszy, z których powstały (po zmianie wierszy stary wynik się nie liczy)
+  const [slabe, setSlabe] = React.useState<{ dla: string; ids: string[] } | null>(null);
+
   const statusRef = React.useRef(vault.status);
-  const zamontowany = React.useRef(true);
   React.useEffect(() => {
     statusRef.current = vault.status;
   }, [vault.status]);
-  React.useEffect(() => {
-    zamontowany.current = true;
-    return () => {
-      zamontowany.current = false;
-    };
-  }, []);
 
-  // Aktualne wartości wiersza widziane po await (do porównania szyfrogramu przed ustawieniem tekstu)
-  const surowaRef = React.useRef(wiersz.values);
-  React.useEffect(() => {
-    surowaRef.current = wiersz.values;
-  }, [wiersz.values]);
-
-  // Blokada sejfu albo nowy szyfrogram (zapis z arkusza) zrzucają odsłonięty tekst
-  const wartoscHasla = hasloPole ? wiersz.values[hasloPole.id] : undefined;
-  const wartoscNotatki = notatkaPole ? wiersz.values[notatkaPole.id] : undefined;
-  const [poprzednie, setPoprzednie] = React.useState({ status: vault.status, wartoscHasla, wartoscNotatki });
-  if (
-    poprzednie.status !== vault.status ||
-    poprzednie.wartoscHasla !== wartoscHasla ||
-    poprzednie.wartoscNotatki !== wartoscNotatki
-  ) {
-    setPoprzednie({ status: vault.status, wartoscHasla, wartoscNotatki });
-    setJawne({});
-    if (vault.status !== "odblokowany") setSkopiowano(false);
-  }
-
-  // Dopisek „Skopiowano” znika razem z czyszczeniem schowka
-  React.useEffect(() => {
-    if (!skopiowano) return;
-    const timer = setTimeout(() => setSkopiowano(false), SCHOWEK_MS);
-    return () => clearTimeout(timer);
-  }, [skopiowano]);
-
-  const sekrety = [
-    { pole: hasloPole, etykieta: "Hasło", pokaz: "Pokaż hasło", ukryj: "Ukryj hasło", kopiuj: true },
-    { pole: notatkaPole, etykieta: "Notatka", pokaz: "Pokaż notatkę", ukryj: "Ukryj notatkę", kopiuj: false },
-  ];
-  const adresUrl = urlPole ? wiersz.values[urlPole.id] : undefined;
-  const url = typeof adresUrl === "string" && adresUrl.trim() !== "" ? adresUrl.trim() : null;
-  // Jak w komórce webu: adres bez schematu dostaje https://
-  const href = url === null ? null : /^https?:\/\//i.test(url) ? url : `https://${url}`;
-
-  return (
-    <div className="flex flex-col gap-2 pr-3.5 pb-3.5 pl-[60px]">
-      {sekrety.map(({ pole, etykieta, pokaz, ukryj, kopiuj }) => {
-        if (!pole) return null;
-        const surowa = wiersz.values[pole.id];
-        const pusty = surowa === null || surowa === undefined;
-        // Pusta notatka (i pusty URL) są pomijane; puste hasło zostaje, bo to główne pole wiersza
-        if (pusty && !kopiuj) return null;
-        const tekst = jawne[pole.id];
-        const odslonieto = tekst !== undefined;
-        return (
-          <React.Fragment key={pole.id}>
-            <span className="text-xs font-medium text-muted-foreground">{etykieta}</span>
-            {/* .igroup bez prawego paddingu: maska albo tekst, oczko i (hasło) kopiowanie, wszystko 44 px */}
-            <div className="flex h-11 items-center rounded-md border border-field-border bg-white pl-[11px] shadow-xs">
-              {pusty ? (
-                <span className="min-w-0 flex-1 text-faint-foreground">—</span>
-              ) : tekst === false || !isSecretValue(surowa) ? (
-                <span className="min-w-0 flex-1 truncate text-destructive-foreground">nie da się odczytać</span>
-              ) : odslonieto ? (
-                // Odsłonięty tekst nie trafia do tłumacza przeglądarki
-                <span translate="no" className="notranslate min-w-0 flex-1 truncate tabular-nums text-foreground">
-                  {tekst}
-                </span>
-              ) : (
-                <span className="min-w-0 flex-1 truncate tracking-[.02em] tabular-nums text-foreground">{MASKA}</span>
-              )}
-              <Button
-                variant="ghost"
-                icon
-                aria-label={odslonieto ? ukryj : pokaz}
-                disabled={pusty || !odblokowany}
-                onClick={async () => {
-                  if (odslonieto) {
-                    setJawne((m) => {
-                      const reszta = { ...m };
-                      delete reszta[pole.id];
-                      return reszta;
-                    });
-                    return;
-                  }
-                  if (!isSecretValue(surowa) || !(await vault.confirmReveal())) return;
-                  // Odszyfrowanie lokalne dopiero teraz; tekst trafia tylko do stanu tego komponentu
-                  const t = await decrypt(surowa);
-                  if (statusRef.current !== "odblokowany" || !zamontowany.current) return;
-                  // Szyfrogram zmienił się w trakcie (zapis z arkusza): wynik dotyczy starej wartości, odrzucamy go
-                  const aktualna = surowaRef.current[pole.id];
-                  if (!isSecretValue(aktualna) || aktualna.ct !== surowa.ct || aktualna.iv !== surowa.iv) return;
-                  setJawne((m) => ({ ...m, [pole.id]: t ?? false }));
-                }}
-                className="text-muted-foreground"
-              >
-                {odslonieto ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}
-              </Button>
-              {kopiuj && (
-                <Button
-                  variant="ghost"
-                  icon
-                  aria-label="Kopiuj hasło"
-                  disabled={!isSecretValue(surowa) || !odblokowany}
-                  onClick={async () => {
-                    if (!isSecretValue(surowa) || !(await vault.confirmReveal())) return;
-                    // Odszyfrowanie lokalne; tekst jawny żyje tylko w tej funkcji (nie trafia do stanu)
-                    const t = await decrypt(surowa);
-                    // Blokada w trakcie odszyfrowywania: nic nie trafia do schowka
-                    if (statusRef.current !== "odblokowany") return;
-                    if (t === null) {
-                      toast.error("Nie udało się skopiować.");
-                      return;
-                    }
-                    try {
-                      await navigator.clipboard.writeText(t);
-                    } catch {
-                      toast.error("Nie udało się skopiować.");
-                      return;
-                    }
-                    // Tabela planuje czyszczenie schowka po 30 s (i czyści od razu, gdy sejf zablokował się w trakcie)
-                    if (!planClipboardClear()) return;
-                    if (zamontowany.current) setSkopiowano(true);
-                  }}
-                  className="text-muted-foreground"
-                >
-                  <Copy aria-hidden="true" size={18} />
-                </Button>
-              )}
-            </div>
-          </React.Fragment>
-        );
-      })}
-      {href !== null && (
-        <>
-          <span className="text-xs font-medium text-muted-foreground">URL</span>
-          <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-11 content-center text-sm break-all tabular-nums text-foreground underline underline-offset-2"
-          >
-            {url}
-          </a>
-        </>
-      )}
-      <div className="flex items-center gap-2">
-        <span role="status" className="flex-1 text-xs tabular-nums text-success">
-          {skopiowano ? "Skopiowano · schowek wyczyści się za 30 s" : ""}
-        </span>
-        <Button onClick={onEdit}>Edytuj</Button>
-      </div>
-    </div>
-  );
-}
-
-// Moduł Hasła na telefonie (CMPasswords.dc.html): nagłówek (Strony, „Zablokuj sejf”, „Nowe hasło”), tytuł,
-// plakietka z odliczaniem, wyszukiwarka, chipy Kategorii i lista-akordeon (jedno rozwinięcie naraz).
-// Dane i akcje dostaje od PageTable (jeden magazyn z tabelą webu); fraza i Kategoria są stanem widoku modułu,
-// a wiersze zawęża już PasswordsView (w `renderPhone`, po jawnych kolumnach). Teksty jawne: tylko w rozwiniętym wierszu (SzczegolyHasla).
-export function MPasswords({
-  fields,
-  rows,
-  fraza,
-  onFraza,
-  kategoriaId,
-  onKategoria,
-  onNewRow,
-  onEditRow,
-  onCreateOption,
-  onRemoveOption,
-  planClipboardClear,
-}: {
-  fields: PageField[];
-  // Wiersze po filtrze (wyszukiwarka i Kategoria)
-  rows: PageRow[];
-  fraza: string;
-  onFraza: (fraza: string) => void;
-  kategoriaId: string | null;
-  onKategoria: (id: string | null) => void;
-  onNewRow: () => void;
-  onEditRow: (row: PageRow) => void;
-  onCreateOption: (field: PageField, label: string) => Promise<unknown>;
-  onRemoveOption: (field: PageField, optionId: string) => Promise<unknown>;
-  planClipboardClear: () => boolean;
-}) {
-  const vault = useVault();
-  // Id rozwiniętego wiersza (jedno rozwinięcie naraz)
-  const [otwarty, setOtwarty] = React.useState<string | null>(null);
-  const baseId = React.useId();
-
+  const { fields, rows } = api;
   const tytulowe = fields.find((f) => f.isTitle);
   const loginPole = fields.find((f) => f.name === "Login");
   const hasloPole = fields.find((f) => f.name === "Hasło" && f.type === "secret");
-  const notatkaPole = fields.find((f) => f.name === "Notatka" && f.type === "secret");
-  const urlPole = fields.find((f) => f.name === "URL" && f.type === "url");
   const kategoriaPole = fields.find((f) => f.name === "Kategoria" && f.type === "select");
   const opcje = kategoriaPole?.config.options ?? [];
   const wybrana = opcje.some((o) => o.id === kategoriaId) ? kategoriaId : null;
+
+  // Blokada sejfu zamyka szczegóły i gasi ✓
+  if (!odblokowany && (wybrany !== null || skopiowany !== null)) {
+    setWybrany(null);
+    setSkopiowany(null);
+  }
+
+  // Zmiana układu (próg 800 px) zamyka szczegóły: arkusz jest w portalu, więc nie schowałby się z układem telefonu
+  React.useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const zapytanie = window.matchMedia("(min-width: 800px)");
+    if (typeof zapytanie?.addEventListener !== "function") return;
+    const zamknij = () => setWybrany(null);
+    zapytanie.addEventListener("change", zamknij);
+    return () => zapytanie.removeEventListener("change", zamknij);
+  }, []);
+
+  // ✓ po skopiowaniu znika po 2 s
+  React.useEffect(() => {
+    if (skopiowany === null) return;
+    const timer = setTimeout(() => setSkopiowany(null), 2_000);
+    return () => clearTimeout(timer);
+  }, [skopiowany]);
+
+  // Słabe hasła: odszyfrowujemy pole „Hasło” każdego wiersza przy otwartym sejfie. Klucz jako tekst, bo listy pól
+  // i wierszy są nowe przy każdym renderze.
+  const klucz = JSON.stringify(hasloPole ? rows.map((r) => [r.id, r.values[hasloPole.id] ?? null]) : []);
+  React.useEffect(() => {
+    if (!odblokowany) return;
+    const hasla = JSON.parse(klucz) as [string, unknown][];
+    let anulowane = false;
+    void Promise.all(hasla.map(([, v]) => (isSecretValue(v) ? decrypt(v).catch(() => null) : Promise.resolve(null)))).then(
+      (plain) => {
+        if (anulowane || statusRef.current !== "odblokowany") return;
+        // Ta sama reguła co kafelek „Słabe hasła” (module-kpis.ts); puste i nieczytelne pomijamy
+        const ids = hasla.flatMap(([id], i) => {
+          const p = plain[i];
+          return p !== null && (p.length < 12 || !/[^A-Za-z0-9]/.test(p) || !/[0-9]/.test(p)) ? [id] : [];
+        });
+        setSlabe({ dla: klucz, ids });
+      },
+    );
+    return () => {
+      anulowane = true;
+    };
+  }, [odblokowany, klucz, decrypt]);
 
   // Pozostały czas do blokady jako m:ss
   const sekundy = Math.max(0, Math.ceil(vault.remainingMs / 1000));
   const odliczanie = `${Math.floor(sekundy / 60)}:${String(sekundy % 60).padStart(2, "0")}`;
 
-  // Zmiana układu (próg 800 px) zwija rozwinięty wiersz, więc odsłonięty tekst nie zostaje w ukrytym układzie
-  React.useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const zapytanie = window.matchMedia("(min-width: 800px)");
-    if (typeof zapytanie?.addEventListener !== "function") return;
-    const zwin = () => setOtwarty(null);
-    zapytanie.addEventListener("change", zwin);
-    return () => zapytanie.removeEventListener("change", zwin);
-  }, []);
+  const tekst = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const nazwa = (id: string) => {
+    const r = rows.find((w) => w.id === id);
+    return (r && tytulowe && tekst(r.values[tytulowe.id])) || (tytulowe?.config.empty_label ?? "Bez nazwy");
+  };
 
-  // Rozwinięty wiersz, którego już nie ma na liście (filtr, usunięcie), się zwija
-  if (otwarty !== null && !rows.some((r) => r.id === otwarty)) setOtwarty(null);
+  const slabeIds = odblokowany && slabe?.dla === klucz ? slabe.ids : [];
+  const formaSlabych = rowsForm(slabeIds.length);
 
-  const zawezone = fraza.trim() !== "" || wybrana !== null;
+  // Szukajka po jawnych polach (Serwis, Login, URL); sekretów nie przeszukuje
+  const fraza = szukaj.trim().toLowerCase();
+  const jawne = fields.filter((f) => f.type !== "secret" && ["Serwis", "Login", "URL"].includes(f.name));
+  const widoczne = rows.filter(
+    (w) =>
+      (!wybrana || !kategoriaPole || w.values[kategoriaPole.id] === wybrana) &&
+      (fraza === "" || jawne.some((f) => tekst(w.values[f.id]).toLowerCase().includes(fraza))),
+  );
+  const zawezone = fraza !== "" || wybrana !== null;
+
+  const wiersz = wybrany === null ? null : (rows.find((r) => r.id === wybrany) ?? null);
+
+  async function kopiuj(id: string) {
+    const r = rows.find((w) => w.id === id);
+    const surowa = r && hasloPole ? r.values[hasloPole.id] : undefined;
+    if (!isSecretValue(surowa) || !(await vault.confirmReveal())) return;
+    // Tekst jawny żyje tylko w tej funkcji (nie trafia do stanu)
+    const t = await decrypt(surowa);
+    // Blokada w trakcie odszyfrowywania: nic nie trafia do schowka
+    if (statusRef.current !== "odblokowany") return;
+    if (t === null) {
+      toast.error("Nie udało się skopiować.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(t);
+    } catch {
+      toast.error("Nie udało się skopiować.");
+      return;
+    }
+    // Tabela czyści schowek po 30 s (i od razu, gdy sejf zablokował się w trakcie)
+    if (!api.planClipboardClear()) return;
+    setSkopiowany(id);
+    toast("Skopiowano — schowek wyczyści się za 30 s");
+  }
+
+  // Chip 36 px jak w makiecie; pseudo-element poszerza pole dotyku do 44 px
+  const chip = (id: string | null, etykieta: string, n: number) => (
+    <button
+      key={id ?? "wszystkie"}
+      type="button"
+      aria-pressed={wybrana === id}
+      onClick={() => setKategoriaId(id)}
+      className={cn(
+        "relative inline-flex h-9 flex-none cursor-pointer items-center gap-1.5 rounded-full border px-3.5 font-[inherit] text-sm font-medium whitespace-nowrap after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",
+        wybrana === id ? "border-[#18181b] bg-[#18181b] text-white" : "border-black/12 bg-white text-[#27272a]",
+      )}
+    >
+      {etykieta}{" "}
+      <span className={wybrana === id ? "text-[#d4d4d8]" : "text-[#a1a1aa]"}>{n}</span>
+    </button>
+  );
 
   return (
-    <div className="flex flex-col">
-      <header className="m-head px-2">
+    <div className="flex flex-col bg-[#fafafa]">
+      <header className="m-head border-b-0 px-2">
         <Button variant="ghost" icon asChild>
           <Link href="/wiecej" aria-label="Wstecz">
             <ChevronLeft size={20} aria-hidden="true" />
           </Link>
         </Button>
         <div className="flex-1" />
-        <Button
-          variant="ghost"
-          icon
-          aria-label="Zablokuj sejf"
-          onClick={vault.lock}
-          className="text-warning-foreground"
-        >
+        <Button variant="ghost" icon aria-label="Zablokuj sejf" onClick={vault.lock}>
           <Lock size={20} aria-hidden="true" />
         </Button>
-        <Button variant="ghost" icon aria-label="Nowe hasło" onClick={onNewRow}>
-          <Plus size={20} aria-hidden="true" />
-        </Button>
+        <button
+          type="button"
+          aria-label="Dodaj hasło"
+          disabled={api.readOnly}
+          onClick={api.newRow}
+          className="grid size-11 flex-none cursor-pointer place-items-center rounded-xl border-0 bg-[#18181b] text-white disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Plus size={22} aria-hidden="true" />
+        </button>
       </header>
 
-      <div className="flex flex-col gap-4 px-4 pt-5 pb-6">
-        <div>
-          <h1 className="m-0 text-2xl font-semibold tracking-[-0.011em]">Hasła</h1>
-          <div className="mt-2.5">
-            <StatusBadge tone="green" size="lg" className="tabular-nums">
-              odblokowany · auto-blokada za {odliczanie}
-            </StatusBadge>
-          </div>
-        </div>
+      {/* .mn-lt: duży tytuł z podpisem */}
+      <div className="px-4 pt-1 pb-3">
+        <h1 className="m-0 text-[30px] leading-9 font-bold tracking-[-.025em]">Hasła</h1>
+        <p className="mt-0.5 mb-0 text-sm text-[#6b6b73] tabular-nums">
+          {odblokowany ? `Sejf odblokowany · zablokuje się za ${odliczanie}` : "Sejf zablokowany"}
+        </p>
+      </div>
 
-        {/* .igroup 44 px: ikona + pole 16 px; szuka po Serwisie i Loginie (sekretów nie przeszukuje) */}
-        <label className="flex h-11 items-center gap-2 rounded-md border border-field-border bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo">
-          <Search size={18} aria-hidden="true" className="flex-none" />
+      <div className="flex flex-col gap-4 px-4 pb-6">
+        <label className="flex h-[42px] min-w-0 items-center gap-2 rounded-xl bg-[#f4f4f5] px-3 text-base text-[#71717a]">
+          <Search size={18} aria-hidden="true" />
           <input
             type="search"
-            // Bez atrybutu name; atrybuty data-* wyłączają 1Password, LastPass, Bitwarden i inne menedżery
-            // (szukajka nie ma być traktowana jak pole loginu). Samo hasło to tekst w ramce, nigdy pole formularza.
+            // Bez atrybutu name; atrybuty data-* wyłączają menedżery haseł (szukajka to nie pole loginu)
             autoComplete="off"
             data-1p-ignore=""
             data-lpignore="true"
             data-bwignore=""
             data-form-type="other"
-            value={fraza}
-            onChange={(e) => onFraza(e.target.value)}
-            placeholder="Szukaj"
-            aria-label="Szukaj haseł"
-            className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-base text-foreground outline-none placeholder:text-muted-foreground"
+            value={szukaj}
+            onChange={(e) => setSzukaj(e.target.value)}
+            placeholder="Szukaj w sejfie"
+            aria-label="Szukaj w sejfie"
+            className="min-w-0 flex-1 border-0 bg-transparent font-[inherit] text-[#18181b] outline-none"
           />
         </label>
 
         {kategoriaPole && (
-          <div className="flex min-h-11 items-center gap-2 overflow-x-auto">
-            {opcje.length > 0 &&
-              [{ id: null as string | null, label: "Wszystkie" }, ...opcje].map((o) => (
-                <Chip key={o.id ?? "wszystkie"} selected={wybrana === o.id} onClick={() => onKategoria(o.id)}>
-                  {o.label}
-                </Chip>
-              ))}
+          <div className="-mx-4 -my-1 flex items-center gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
+            {opcje.length > 0 && chip(null, "Wszystkie", rows.length)}
+            {opcje.map((o) => chip(o.id, o.label, rows.filter((w) => w.values[kategoriaPole.id] === o.id).length))}
             <div className="flex-none">
               <CategoriesPopover
                 phone
                 options={opcje}
-                readOnly={false}
-                onCreate={(etykieta) => onCreateOption(kategoriaPole, etykieta)}
-                onRemove={(id) => onRemoveOption(kategoriaPole, id)}
+                readOnly={api.readOnly}
+                onCreate={(etykieta) => api.createOption(kategoriaPole, etykieta)}
+                onRemove={(id) => api.removeOption(kategoriaPole, id)}
               />
             </div>
           </div>
         )}
 
-        {rows.length === 0 ? (
+        {/* .mn-c.butter: słabe hasła, tylko przy otwartym sejfie */}
+        {slabeIds.length > 0 && (
+          <div className="flex items-center gap-2.5 rounded-2xl border border-[#fde68a] bg-[#fefbea] px-3.5 py-1">
+            <span aria-hidden="true" className="grid size-[30px] flex-none place-items-center rounded-[9px] bg-[#facc15] text-[#422006]">
+              <AlertTriangle size={15} />
+            </span>
+            <span className="min-w-0 flex-1 py-2 text-sm text-[#713f12]">
+              <b>
+                {`${slabeIds.length} ${formaSlabych === "one" ? "hasło jest słabe" : formaSlabych === "few" ? "hasła są słabe" : "haseł jest słabych"}`}
+              </b>
+              {` · ${slabeIds.map(nazwa).join(", ")}`}
+            </span>
+            <button
+              type="button"
+              onClick={() => setWybrany(slabeIds[0])}
+              className="min-h-11 flex-none cursor-pointer border-0 bg-transparent px-1 font-[inherit] text-sm font-medium text-[#713f12]"
+            >
+              Popraw
+            </button>
+          </div>
+        )}
+
+        {widoczne.length === 0 ? (
           <p className="m-0 text-center text-[13px] text-muted-foreground">
             {zawezone ? "Nic nie znaleziono." : "Brak haseł. Dodaj pierwsze przyciskiem +."}
           </p>
         ) : (
-          <Card className="overflow-hidden">
-            {rows.map((wiersz) => {
-              const serwisSurowy = tytulowe ? wiersz.values[tytulowe.id] : undefined;
-              const serwis = typeof serwisSurowy === "string" && serwisSurowy.trim() !== "" ? serwisSurowy : (tytulowe?.config.empty_label ?? "Bez nazwy");
-              const loginSurowy = loginPole ? wiersz.values[loginPole.id] : undefined;
-              const login = typeof loginSurowy === "string" ? loginSurowy : "";
-              const kategoria = kategoriaPole ? opcje.find((o) => o.id === wiersz.values[kategoriaPole.id]) : undefined;
-              const rozwiniety = otwarty === wiersz.id;
+          // .mn-grp / .mn-r: wiersz to przycisk szczegółów i osobny przycisk kopiowania obok
+          <div className="overflow-hidden rounded-2xl border border-black/8 bg-white">
+            {widoczne.map((w) => {
+              const serwis = (tytulowe && tekst(w.values[tytulowe.id])) || (tytulowe?.config.empty_label ?? "Bez nazwy");
+              const kategoria = kategoriaPole ? opcje.find((o) => o.id === w.values[kategoriaPole.id])?.label : undefined;
+              const podpis = [loginPole ? tekst(w.values[loginPole.id]) : "", kategoria].filter(Boolean).join(" · ");
+              const hash = [...serwis].reduce((h, z) => (h * 31 + z.charCodeAt(0)) % 9973, 0);
+              const ok = skopiowany === w.id;
               return (
-                <div key={wiersz.id} className="border-b border-border last:border-b-0">
+                <div key={w.id} className="flex min-h-14 items-center border-b border-black/6 bg-white pr-1.5 last:border-b-0">
                   <button
                     type="button"
-                    aria-expanded={rozwiniety}
-                    aria-controls={`${baseId}-${wiersz.id}`}
-                    onClick={() => setOtwarty(rozwiniety ? null : wiersz.id)}
-                    className="m-row min-h-16 w-full cursor-pointer border-0 bg-transparent px-3.5 text-left font-[inherit] hover:bg-black/[.02]"
+                    onClick={() => setWybrany(w.id)}
+                    className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 border-0 bg-transparent py-2.5 pl-3.5 text-left font-[inherit] text-inherit"
                   >
-                    <Avatar initials={serwis.charAt(0).toUpperCase()} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{serwis}</span>
-                      <span className="block truncate text-[13px] text-muted-foreground tabular-nums">{login}</span>
-                    </span>
-                    {kategoria && <OptionBadge option={kategoria} />}
-                    <ChevronRight
-                      size={16}
+                    <span
                       aria-hidden="true"
-                      className={`flex-none text-faint-foreground transition-transform duration-150 ${rozwiniety ? "rotate-90" : ""}`}
-                    />
+                      className="grid size-9 flex-none place-items-center rounded-[10px] text-[13px] font-bold text-white"
+                      style={{ background: KOLORY[hash % KOLORY.length] }}
+                    >
+                      {serwis.charAt(0).toUpperCase()}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-px">
+                      <b className="truncate text-[15px] font-medium">{serwis}</b>
+                      {podpis && <span className="truncate text-[13px] text-[#6b6b73]">{podpis}</span>}
+                    </span>
                   </button>
-                  {/* Kontener zawsze w DOM (cel aria-controls); szczegóły montują się dopiero po rozwinięciu */}
-                  <div id={`${baseId}-${wiersz.id}`}>
-                    {rozwiniety && (
-                      <SzczegolyHasla
-                        wiersz={wiersz}
-                        hasloPole={hasloPole}
-                        notatkaPole={notatkaPole}
-                        urlPole={urlPole}
-                        onEdit={() => onEditRow(wiersz)}
-                        planClipboardClear={planClipboardClear}
-                      />
+                  <button
+                    type="button"
+                    aria-label={`${ok ? "Skopiowano hasło" : "Kopiuj hasło"}: ${serwis}`}
+                    disabled={!odblokowany || !hasloPole || !isSecretValue(w.values[hasloPole.id])}
+                    onClick={() => void kopiuj(w.id)}
+                    className={cn(
+                      "grid size-11 flex-none cursor-pointer place-items-center rounded-xl border-0 bg-transparent hover:bg-[#f4f4f5] disabled:cursor-not-allowed disabled:opacity-40",
+                      ok ? "text-[#15803d]" : "text-foreground",
                     )}
-                  </div>
+                  >
+                    {ok ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
+                  </button>
                 </div>
               );
             })}
-          </Card>
+          </div>
         )}
       </div>
+
+      {wiersz && odblokowany && (
+        <MPasswordDetail
+          row={wiersz}
+          fields={fields}
+          allRows={rows}
+          onClose={() => setWybrany(null)}
+          onEdit={() => {
+            setWybrany(null);
+            api.editRow(wiersz);
+          }}
+          api={api}
+          timezone={timezone}
+        />
+      )}
     </div>
   );
 }

@@ -95,6 +95,7 @@ const DANE = {
   page: { id: "p", title: "Hasła", icon: "lock", favorite: false, templateKey: "passwords", position: 0, rowCount: 0, createdAt: "", isSystem: true },
   blocks: [{ id: "b", type: "table", position: 0, content: {}, fields: [], rows: [] }],
   today: "2026-11-23",
+  timezone: "Europe/Warsaw",
   currency: "PLN",
 } as unknown as LoadedPage;
 
@@ -249,13 +250,13 @@ describe("PasswordsView", () => {
     expect(screen.queryByRole("heading", { name: "Odblokuj sejf" })).not.toBeInTheDocument();
   });
 
-  it("telefon: „Szukaj haseł” zawęża listę po Serwis, Login i URL i ignoruje sekrety", async () => {
+  it("telefon: „Szukaj w sejfie” zawęża listę po Serwis, Login i URL i ignoruje sekrety", async () => {
     const user = userEvent.setup();
     pokaz();
-    const telefon = screen.getAllByRole("button", { name: "Nowe hasło" }).map((b) => b.closest(".min-\\[800px\\]\\:hidden")).find((e) => e !== null) as HTMLElement;
-    const lista = () => within(telefon).queryAllByRole("button").filter((b) => b.hasAttribute("aria-controls")).map((b) => b.textContent);
+    const telefon = screen.getAllByRole("button", { name: "Dodaj hasło" }).map((b) => b.closest(".min-\\[800px\\]\\:hidden")).find((e) => e !== null) as HTMLElement;
+    const lista = () => within(telefon).queryAllByRole("button", { name: /^(GitHub|Bank|Poczta)/ }).filter((b) => !b.hasAttribute("aria-pressed")).map((b) => b.textContent);
     expect(lista()).toHaveLength(3);
-    const pole = within(telefon).getByRole("searchbox", { name: "Szukaj haseł" });
+    const pole = within(telefon).getByRole("searchbox", { name: "Szukaj w sejfie" });
     await user.type(pole, "MEJS");
     expect(lista()).toEqual([expect.stringContaining("GitHub")]);
     await user.clear(pole);
@@ -268,19 +269,20 @@ describe("PasswordsView", () => {
   it("telefon, odblokowany: lista MPasswords z tych samych wierszy co tabela; nagłówek webu bez nagłówka telefonu", async () => {
     const user = userEvent.setup();
     const { container } = pokaz();
-    // Lista telefonu w układzie widocznym tylko na telefonie, z własnym nagłówkiem (Strony, Zablokuj sejf, Nowe hasło)
+    // Lista telefonu w układzie widocznym tylko na telefonie, z własnym nagłówkiem (Wstecz, Zablokuj sejf, Dodaj hasło)
     // Web ma swój „Dodaj hasło” w nagłówku; telefon w MPasswords
-    const telefon = screen.getAllByRole("button", { name: "Nowe hasło" }).map((b) => b.closest(".min-\\[800px\\]\\:hidden")).find((e) => e !== null) as HTMLElement;
+    const telefon = screen.getAllByRole("button", { name: "Dodaj hasło" }).map((b) => b.closest(".min-\\[800px\\]\\:hidden")).find((e) => e !== null) as HTMLElement;
     expect(telefon).toBeTruthy();
     expect(within(telefon).getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
-    expect(within(telefon).getByText("odblokowany · auto-blokada za 2:00")).toBeInTheDocument();
-    expect(within(telefon).getAllByRole("button", { expanded: false }).filter((b) => b.hasAttribute("aria-controls"))).toHaveLength(3);
+    expect(within(telefon).getByText("Sejf odblokowany · zablokuje się za 2:00")).toBeInTheDocument();
+    expect(within(telefon).getAllByRole("button", { name: /^(GitHub|Bank|Poczta)/ }).filter((b) => !b.hasAttribute("aria-pressed"))).toHaveLength(3);
     // ModuleHeader odblokowanego sejfu ma tylko nagłówek webu (telefon ma swój w MPasswords)
     expect(container.querySelectorAll("header.m-head")).toHaveLength(1);
-    await user.click(within(telefon).getByRole("button", { name: "Nowe hasło" }));
+    await user.click(within(telefon).getByRole("button", { name: "Dodaj hasło" }));
     expect(tabela.newRow).toHaveBeenCalledTimes(1);
+    // Szczegóły (MPasswordDetail) są w portalu, poza układem telefonu
     await user.click(within(telefon).getByRole("button", { name: /^GitHub/ }));
-    await user.click(within(telefon).getByRole("button", { name: "Edytuj" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Hasło" })).getByRole("button", { name: "Edytuj" }));
     expect(tabela.editRow).toHaveBeenCalledWith(expect.objectContaining({ id: "r1" }));
     await user.click(within(telefon).getByRole("button", { name: "Zablokuj sejf" }));
     expect(vault.lock).toHaveBeenCalledTimes(1);
@@ -289,12 +291,12 @@ describe("PasswordsView", () => {
   it("telefon: chipy Kategorii zawężają listę telefonu i łączą się z szukajką; tabela webu dostaje wszystkie wiersze", async () => {
     const user = userEvent.setup();
     pokaz();
-    const telefon = screen.getAllByRole("button", { name: "Nowe hasło" }).map((b) => b.closest(".min-\\[800px\\]\\:hidden")).find((e) => e !== null) as HTMLElement;
-    const lista = () => within(telefon).queryAllByRole("button").filter((b) => b.hasAttribute("aria-controls")).map((b) => b.textContent);
-    await user.click(within(telefon).getByRole("button", { name: "Praca" }));
+    const telefon = screen.getAllByRole("button", { name: "Dodaj hasło" }).map((b) => b.closest(".min-\\[800px\\]\\:hidden")).find((e) => e !== null) as HTMLElement;
+    const lista = () => within(telefon).queryAllByRole("button", { name: /^(GitHub|Bank|Poczta)/ }).filter((b) => !b.hasAttribute("aria-pressed")).map((b) => b.textContent);
+    await user.click(within(telefon).getByRole("button", { name: /^Praca/ }));
     expect(lista()).toEqual([expect.stringContaining("GitHub")]);
-    expect(within(telefon).getByRole("button", { name: "Praca" })).toHaveAttribute("aria-pressed", "true");
-    await user.type(within(telefon).getByRole("searchbox", { name: "Szukaj haseł" }), "bank");
+    expect(within(telefon).getByRole("button", { name: /^Praca/ })).toHaveAttribute("aria-pressed", "true");
+    await user.type(within(telefon).getByRole("searchbox", { name: "Szukaj w sejfie" }), "bank");
     expect(lista()).toHaveLength(0);
     // Tabela webu (atrapa) nie jest zawężana stanem telefonu
     expect(within(screen.getByRole("list", { name: "Wiersze" })).getAllByRole("listitem")).toHaveLength(3);
@@ -304,7 +306,7 @@ describe("PasswordsView", () => {
     pokaz();
     // Został tylko wyłączony „Dodaj hasło” nagłówka webu (pod nakładką)
     expect(screen.getAllByRole("button", { name: "Dodaj hasło", hidden: true })).toHaveLength(1);
-    expect(screen.queryByRole("searchbox", { name: "Szukaj haseł", hidden: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("searchbox", { name: "Szukaj w sejfie", hidden: true })).not.toBeInTheDocument();
   });
 
   it("ładowanie sejfu: tabela ukryta, bez nakładki i okna odblokowania", () => {

@@ -467,15 +467,16 @@ test.describe("sejf", () => {
       .click();
     await ustawianie.getByRole("button", { name: "Utwórz sejf" }).click();
 
-    // Odblokowany: lista z plakietką odliczania (baner webu jest ukryty na telefonie)
-    await expect(page.getByText(/^odblokowany · auto-blokada za /).filter({ visible: true })).toBeVisible(
+    // Odblokowany: lista z podpisem i odliczaniem (baner webu jest ukryty na telefonie)
+    await expect(page.getByText(/^Sejf odblokowany · zablokuje się za /).filter({ visible: true })).toBeVisible(
       { timeout: 20_000 },
     );
     await expect(page.getByRole("heading", { name: "Hasła", level: 1 })).toBeVisible();
     await expect(page.getByText("Brak haseł. Dodaj pierwsze przyciskiem +.")).toBeVisible();
 
-    // „Nowe hasło” → arkusz wiersza: Serwis, Login, Hasło i Notatka (sekrety szyfrowane przed wysłaniem)
-    await page.getByRole("button", { name: "Nowe hasło" }).click();
+    // „Dodaj hasło” → arkusz wiersza: Serwis, Login, Hasło i Notatka (sekrety szyfrowane przed wysłaniem).
+    // Web ma swój „Dodaj hasło” w nagłówku (ukryty na telefonie)
+    await page.getByRole("button", { name: "Dodaj hasło" }).filter({ visible: true }).click();
     const arkusz = page.getByRole("dialog", { name: "Nowy wiersz" });
     await expect(arkusz).toBeVisible();
     await arkusz.getByLabel("Serwis", { exact: true }).fill(serwis);
@@ -489,44 +490,47 @@ test.describe("sejf", () => {
     await zapisWiersza;
     await expect(arkusz).toHaveCount(0);
 
-    // Lista: wiersz zwinięty; po rozwinięciu hasło i notatka pod maską, nic nie jest w DOM jako tekst jawny
-    const wiersz = page.getByRole("button", { name: new RegExp(serwis) });
-    await expect(wiersz).toHaveAttribute("aria-expanded", "false");
+    // Lista (MNPasswords): wiersz z serwisem; kopiowanie z listy pokazuje ✓, hasło nie pojawia się na ekranie
+    const wiersz = page.getByRole("button", { name: new RegExp(`^${serwis}`) });
+    await expect(wiersz).toBeVisible();
     await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: `Kopiuj hasło: ${serwis}` }).click();
+    await expect(page.getByRole("button", { name: `Skopiowano hasło: ${serwis}` })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(haslo);
+    await expect(page.getByText(haslo, { exact: true })).toHaveCount(0);
+
+    // Szczegóły (MNPasswordDetail): hasło i notatka pod maską, nic nie jest w DOM jako tekst jawny
     await wiersz.click();
-    await expect(wiersz).toHaveAttribute("aria-expanded", "true");
-    // Układ webu jest w DOM (display:none na telefonie): getByText/getByLabel widzą też jego elementy,
-    // więc w tym teście zawężamy do widocznych. Tutaj: tylko widoczne maski (tabela webu też je ma)
-    await expect(page.getByText("••••••••••").filter({ visible: true })).toHaveCount(2);
+    const szczegoly = page.getByRole("dialog", { name: "Hasło" });
+    await expect(szczegoly).toBeVisible();
+    await expect(szczegoly.getByText("••••••••••••", { exact: true })).toHaveCount(2);
     await expect(page.getByText(haslo, { exact: true })).toHaveCount(0);
     await expect(page.getByText(notatka, { exact: true })).toHaveCount(0);
+    await expect(szczegoly.getByText("nigdzie ✓")).toBeVisible();
 
     // „Pokaż hasło” / „Ukryj hasło” i „Pokaż notatkę”
-    await page.getByRole("button", { name: "Pokaż hasło" }).click();
+    await szczegoly.getByRole("button", { name: "Pokaż hasło" }).click();
     await expect(page.getByText(haslo, { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Ukryj hasło" }).click();
+    await szczegoly.getByRole("button", { name: "Ukryj hasło" }).click();
     await expect(page.getByText(haslo, { exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Pokaż notatkę" }).click();
+    await szczegoly.getByRole("button", { name: "Pokaż notatkę" }).click();
     await expect(page.getByText(notatka, { exact: true })).toBeVisible();
 
-    // „Kopiuj hasło”: schowek ma hasło, pod polem dopisek o czyszczeniu; hasło nie pojawia się na ekranie
-    await page.getByRole("button", { name: "Kopiuj hasło" }).click();
-    await expect(
-      page.getByText("Skopiowano · schowek wyczyści się za 30 s"),
-    ).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      haslo,
-    );
-    await expect(page.getByText(haslo, { exact: true })).toHaveCount(0);
+    // „Kopiuj hasło” w szczegółach: schowek ma hasło, toast mówi o czyszczeniu
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+    await szczegoly.getByRole("button", { name: "Kopiuj hasło" }).click();
+    await expect(page.getByText("Skopiowano — schowek wyczyści się za 30 s").first()).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(haslo);
 
-    // Zwinięcie czyści odsłoniętą notatkę
-    await wiersz.click();
-    await expect(wiersz).toHaveAttribute("aria-expanded", "false");
+    // Zamknięcie czyści odsłoniętą notatkę
+    await szczegoly.getByRole("button", { name: "Zamknij" }).click();
+    await expect(szczegoly).toHaveCount(0);
     await expect(page.getByText(notatka, { exact: true })).toHaveCount(0);
 
-    // „Edytuj”: arkusz z polem Hasło „zaszyfrowane” (puste), odszyfrowanie dopiero po fokusie
+    // „Edytuj” w szczegółach: arkusz z polem Hasło „zaszyfrowane” (puste), odszyfrowanie dopiero po fokusie
     await wiersz.click();
-    await page.getByRole("button", { name: "Edytuj", exact: true }).click();
+    await szczegoly.getByRole("button", { name: "Edytuj", exact: true }).click();
+    await expect(szczegoly).toHaveCount(0);
     const edycja = page.getByRole("dialog", { name: serwis });
     await expect(edycja).toBeVisible();
     const poleHasla = edycja.getByRole("textbox", { name: "Hasło", exact: true });
@@ -538,7 +542,7 @@ test.describe("sejf", () => {
     await expect(edycja).toHaveCount(0);
 
     // Wyszukiwanie po Loginie i chipy Kategorii (stan klienta, bez zapisu)
-    const szukaj = page.getByRole("searchbox", { name: "Szukaj haseł" });
+    const szukaj = page.getByRole("searchbox", { name: "Szukaj w sejfie" });
     await szukaj.fill("nie-ma-takiego-serwisu");
     await expect(page.getByText("Nic nie znaleziono.")).toBeVisible();
     await szukaj.fill(login.toUpperCase());
@@ -547,14 +551,19 @@ test.describe("sejf", () => {
     await page.waitForLoadState("networkidle");
     sprawdzZadania();
 
-    // Odsłoń hasło i zablokuj sejf: pełny ekran „Sejf jest zablokowany”, jawnego tekstu już nie ma
+    // Odsłonięte hasło w szczegółach, potem blokada: arkusz się zamyka, a tekst jawny znika z DOM
     await wiersz.click();
-    await page.getByRole("button", { name: "Pokaż hasło" }).click();
+    await szczegoly.getByRole("button", { name: "Pokaż hasło" }).click();
     await expect(page.getByText(haslo, { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Zablokuj sejf" }).click();
+
+    // Zablokuj sejf: pełny ekran „Sejf jest zablokowany”, jawnego tekstu nie ma.
+    // Przycisk leży pod arkuszem (Radix ukrywa resztę strony przed dotykiem i czytnikiem), więc kliknięcie
+    // wysyłamy wprost; tak samo blokuje się sejf po upływie czasu przy otwartych szczegółach
+    await page.locator('button[aria-label="Zablokuj sejf"]').dispatchEvent("click");
     await expect(
       page.getByRole("heading", { name: "Sejf jest zablokowany", level: 1 }),
     ).toBeVisible();
+    await expect(szczegoly).toHaveCount(0);
     await expect(page.getByText(haslo, { exact: true })).toHaveCount(0);
     await expect(page.getByText(notatka, { exact: true })).toHaveCount(0);
     await expect(page.getByText("Odblokuj biometrią")).toHaveCount(0);
@@ -571,7 +580,7 @@ test.describe("sejf", () => {
     });
     await page.getByLabel("Hasło główne", { exact: true }).filter({ visible: true }).fill(glowne);
     await page.getByRole("button", { name: "Odblokuj", exact: true }).click();
-    await expect(page.getByText(/^odblokowany · auto-blokada za /).filter({ visible: true })).toBeVisible(
+    await expect(page.getByText(/^Sejf odblokowany · zablokuje się za /).filter({ visible: true })).toBeVisible(
       { timeout: 20_000 },
     );
     await expect(wiersz).toBeVisible();
@@ -609,10 +618,10 @@ test.describe("sejf", () => {
       })
       .click();
     await nowe.getByRole("button", { name: "Utwórz sejf" }).click();
-    await expect(page.getByText(/^odblokowany · auto-blokada za /).filter({ visible: true })).toBeVisible(
+    await expect(page.getByText(/^Sejf odblokowany · zablokuje się za /).filter({ visible: true })).toBeVisible(
       { timeout: 20_000 },
     );
-    await expect(page.getByRole("button", { name: new RegExp(serwis) })).toBeVisible();
+    await expect(page.getByRole("button", { name: new RegExp(`^${serwis}`) })).toBeVisible();
     await expect(page.getByText(haslo, { exact: true })).toHaveCount(0);
 
     sprawdzZadania();

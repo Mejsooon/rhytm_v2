@@ -25,6 +25,7 @@ import {
 import {
   utworzBooks,
   utworzProjekty,
+  utworzWebsites,
   idSubskrypcji,
   utworzSubscriptions,
   zalozKontoStron,
@@ -739,7 +740,7 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "kalendarz-sport", projekt);
   });
 
-  test("zrzuty /hasla (makiety S2VaultSetup, S2Passwords, S2Vault; telefon: CMVaultSetup, CMPasswords, CMVault, CMVaultReset)", async ({
+  test("zrzuty /hasla (makiety S2VaultSetup, S2Passwords, S2Vault; telefon: CMVaultSetup, MNPasswords, MNPasswordDetail, CMVault, CMVaultReset)", async ({
     page,
   }, info) => {
     // PBKDF2 przy ustawieniu sejfu
@@ -818,13 +819,13 @@ test.describe("ekrany z sesją", () => {
       return;
     }
 
-    // Telefon: lista (CMPasswords) z jednym hasłem dodanym przez „Nowe hasło” (arkusz wiersza)
+    // Telefon: lista (MNPasswords) z jednym hasłem dodanym przez „Dodaj hasło” (arkusz wiersza)
     await expect(
-      page.getByText(/^odblokowany · auto-blokada za /),
+      page.getByText(/^Sejf odblokowany · zablokuje się za /),
     ).toBeVisible({
       timeout: 20_000,
     });
-    await page.getByRole("button", { name: "Nowe hasło" }).click();
+    await page.getByRole("button", { name: "Dodaj hasło" }).filter({ visible: true }).click();
     const arkusz = page.getByRole("dialog", { name: "Nowy wiersz" });
     await expect(arkusz).toBeVisible();
     await arkusz.getByLabel("Serwis", { exact: true }).fill("GitHub");
@@ -839,10 +840,13 @@ test.describe("ekrany z sesją", () => {
     await page.waitForLoadState("networkidle");
     await zrzut(page, "hasla-lista", projekt);
 
-    // Rozwinięty wiersz (hasło pod maską, oczko, kopiowanie, „Edytuj”)
+    // Szczegóły (MNPasswordDetail: hasło pod maską, oczko, kopiowanie, generator, „Edytuj”)
     await wierszTelefonu.click();
-    await expect(wierszTelefonu).toHaveAttribute("aria-expanded", "true");
-    await zrzut(page, "hasla-rozwiniete", projekt);
+    const szczegoly = page.getByRole("dialog", { name: "Hasło" });
+    await expect(szczegoly.getByText("nigdzie ✓")).toBeVisible();
+    await zrzut(page, "hasla-szczegoly", projekt);
+    await szczegoly.getByRole("button", { name: "Zamknij" }).click();
+    await expect(szczegoly).toHaveCount(0);
 
     // Zablokowany sejf (CMVault) i reset (CMVaultReset)
     await page.getByRole("button", { name: "Zablokuj sejf" }).click();
@@ -883,15 +887,8 @@ test.describe("ekrany z sesją", () => {
     // Strona z szablonu Books (Books, ColumnMenu, FilterPopover)
     await utworzBooks(page);
     await zrzut(page, "strony-books", projekt);
-    if (projekt !== "web") {
-      // Telefon: arkusz „Filtr i sortowanie” (CMFilterSheet) i menu strony (CMPageMenu)
-      await page.getByRole("button", { name: "Filtr i sortowanie" }).click();
-      await expect(
-        page.getByRole("dialog", { name: "Filtr i widok" }),
-      ).toBeVisible();
-      await zrzut(page, "strony-filtr-arkusz", projekt);
-      await page.getByRole("button", { name: "Gotowe" }).click();
-    }
+    // Telefon: Książki i Projekty mają własne ekrany (MNBooks, MNProjects), więc ogólny arkusz „Filtr i sortowanie”
+    // (CMFilterSheet) zostaje tylko w tabelach użytkownika; jego zrzut wróci z MNFilterSheet w części 2b
     if (projekt === "web") {
       await page
         .getByRole("columnheader")
@@ -968,12 +965,15 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "ustawienia-kosz", projekt);
   });
 
-  // Strony z szablonów z danymi: Książki (S2Books) i Projekty (S2Projects, także Tablica)
-  test("zrzuty /strony Książki i Projekty z wierszami (makiety S2Books, S2Projects)", async ({
+  // Strony z szablonów z danymi: Książki (S2Books), Projekty (S2Projects, także Tablica) i Strony WWW;
+  // telefon: własne ekrany modułów (MNBooks, MNProjects, MNWebsites)
+  test("zrzuty /strony Książki, Projekty i Strony WWW z wierszami (makiety S2Books, S2Projects; telefon: MNBooks, MNProjects, MNWebsites)", async ({
     page,
   }, info) => {
     const projekt = info.project.name;
-    test.skip(projekt !== "web", "układ webowy (telefon ma zrzut listy w teście /strony)");
+    // Telefon: wiersz listy to przycisk z nazwą (oba układy są w DOM, więc tylko widoczne)
+    const wierszTelefonu = (nazwa: string) =>
+      page.getByRole("button", { name: new RegExp(nazwa) }).filter({ visible: true });
     const userId = await zalozKontoStron(page, projekt);
 
     await utworzBooks(page);
@@ -985,7 +985,8 @@ test.describe("ekrany z sesją", () => {
       { Tytuł: "Clean Code", Autor: "Robert C. Martin", Status: "Chcę przeczytać", Ocena: 0 },
     ]);
     await page.reload();
-    await expect(page.locator("tbody tr:has(input)")).toHaveCount(4);
+    if (projekt === "mobile") await expect(wierszTelefonu("Atomic Habits")).toBeVisible();
+    else await expect(page.locator("tbody tr:has(input)")).toHaveCount(4);
     await zrzut(page, "strony-ksiazki-dane", projekt);
 
     await utworzProjekty(page);
@@ -996,18 +997,34 @@ test.describe("ekrany z sesją", () => {
       { Nazwa: "Strona Fanaberii", Status: "Zrobione", Obszar: "Klient", Termin: "2026-11-07" },
     ]);
     await page.reload();
-    // Grupa „Zrobione” jest zwinięta (szablon), więc widać dwa wiersze
-    await expect(page.locator("tbody tr:has(input)")).toHaveCount(2);
-    await zrzut(page, "strony-projekty", projekt);
-    await page.getByRole("button", { name: "Tablica", exact: true }).click();
-    await expect(
-      page.getByRole("article", { name: "Projekt z baz danych" }),
-    ).toBeVisible();
-    await zrzut(page, "strony-projekty-tablica", projekt);
+    if (projekt === "mobile") {
+      await expect(wierszTelefonu("Projekt z baz danych")).toBeVisible();
+      await zrzut(page, "strony-projekty", projekt);
+    } else {
+      // Grupa „Zrobione” jest zwinięta (szablon), więc widać dwa wiersze
+      await expect(page.locator("tbody tr:has(input)")).toHaveCount(2);
+      await zrzut(page, "strony-projekty", projekt);
+      await page.getByRole("button", { name: "Tablica", exact: true }).click();
+      await expect(
+        page.getByRole("article", { name: "Projekt z baz danych" }),
+      ).toBeVisible();
+      await zrzut(page, "strony-projekty-tablica", projekt);
+    }
+
+    await utworzWebsites(page);
+    const idStron = page.url().split("/").at(-1)!;
+    await zasiejWiersze(userId, idStron, [
+      { Nazwa: "rhytm", URL: "https://rhytm.app", Klient: "ja", Status: "Na żywo", Hosting: "Vercel" },
+      { Nazwa: "Fanaberia", URL: "https://fanaberia.pl", Klient: "Fanaberia", Status: "W budowie", Hosting: "Framer" },
+    ]);
+    await page.reload();
+    if (projekt === "mobile") await expect(wierszTelefonu("Fanaberia")).toBeVisible();
+    else await expect(page.locator("tbody tr:has(input)")).toHaveCount(2);
+    await zrzut(page, "strony-websites", projekt);
   });
 
-  // Web: tabela i okno „Nowe pole”; telefon: ekran CMSubs i arkusz wiersza (CMRowEdit)
-  test("zrzuty /strony Subscriptions (makiety S2Main, S2AddField; telefon: CMSubs, CMRowEdit)", async ({
+  // Web: tabela i okno „Nowe pole”; telefon: ekran MNSubs, arkusz wiersza i arkusz „Nowa subskrypcja”
+  test("zrzuty /strony Subscriptions (makiety S2Main, S2AddField; telefon: MNSubs, MNSubAdd)", async ({
     page,
   }, info) => {
     const projekt = info.project.name;
@@ -1087,13 +1104,22 @@ test.describe("ekrany z sesją", () => {
       throw new Error(`Nie udało się zasiać wierszy: ${error.message}`);
     await page.reload();
     if (projekt === "mobile") {
-      // CMSubs: trzy wiersze listy (jeden anulowany), 4 karty w siatce 2×2
-      await expect(page.getByText("3 z 3 subskrypcji").filter({ visible: true })).toBeVisible();
+      // MNSubs: trzy wiersze listy (jeden wstrzymany), dwie aktywne
+      const lista = page.getByRole("group", { name: "Lista subskrypcji" }).filter({ visible: true });
+      await expect(lista.getByRole("button")).toHaveCount(3);
+      await expect(page.getByText("2 aktywne", { exact: true }).filter({ visible: true })).toBeVisible();
       await zrzut(page, "strony-subscriptions", projekt);
-      // CMRowEdit: arkusz wiersza Netflix (kwota z cyklem, kalendarz odnowienia, kategoria, „Aktywna”)
-      await page.getByRole("button", { name: /Netflix/ }).filter({ visible: true }).click();
-      await expect(page.getByRole("dialog", { name: "Netflix" })).toBeVisible();
+      // Arkusz wiersza Netflix (MRowDetail „Subskrypcja”)
+      await lista.getByRole("button", { name: /Netflix/ }).click();
+      const arkusz = page.getByRole("dialog", { name: "Subskrypcja" });
+      await expect(arkusz).toContainText("Netflix");
       await zrzut(page, "strony-subscriptions-wiersz", projekt);
+      await arkusz.getByRole("button", { name: "Zamknij" }).click();
+      await expect(arkusz).toBeHidden();
+      // MNSubAdd: arkusz „Nowa subskrypcja”
+      await page.getByRole("button", { name: "Dodaj subskrypcję" }).filter({ visible: true }).click();
+      await expect(page.getByRole("dialog", { name: "Nowa subskrypcja" })).toBeVisible();
+      await zrzut(page, "strony-subscriptions-nowa", projekt);
       return;
     }
     // Web startuje w widoku „Karty” (NWMain): trzy kafelki w grupach

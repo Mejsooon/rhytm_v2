@@ -346,3 +346,14 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - `setYearGoal` nie czeka na zapis szablonu widoków (`poZapisieSzablonu`); przy równoczesnym zapisie jeden z nich może zginąć (wąski wyścig).
 - Średnia ocena Książek liczy oceny 0 (makieta tylko > 0).
 - Kafelki Haseł odszyfrowują wszystkie wiersze przy każdej zmianie wierszy.
+
+## Northwind, etap 6 część 2a (Moduły na telefonie, 2026-12-03)
+- Segment ma 40 px na telefonie (< 44) — kontrolka wspólna (MProjects, MSubs, MSubAdd).
+- Zbędny zewnętrzny `overflow-x` przy Tablicy Projektów na telefonie.
+- Tablica Projektów na telefonie bierze wiersze i ukryte pola z aktywnej zakładki webu, a Lista wszystkie wiersze; po zmianie rozmiaru `AddFieldDialog` montuje się dwa razy.
+- `MRowDetail` zostaje otwarty w portalu po przejściu na układ webu (zamyka się tylko arkusz Haseł).
+- Liczba „abc” w polu liczbowym czyści wartość (jak web); „Postęp” > 100 zapisuje się, pasek pokazuje 100%.
+- `sumyGrup` w `page-table.tsx` bez `useMemo` (tanie).
+- Subskrypcje na telefonie: wybrana kategoria jest tylko maskowana, nie czyszczona (powrót wiersza przywraca filtr); wiersze bez kategorii widać tylko we „Wszystkie”.
+- Hasła na telefonie: inicjał w szczegółach zawsze czarny (lista ma kolor); efekt zamknięcia przy blokadzie zależy od `onClose`; „Cofnij” po „Użyj” ustawia „Zmienione” na dziś; otwarcie szczegółów odszyfrowuje wszystkie wiersze (dla „Używane też w”).
+- e2e sejfu: blokada przy otwartym arkuszu klikana przez `dispatchEvent` (zastępuje automatyczną blokadę; wierniej: `page.clock`).

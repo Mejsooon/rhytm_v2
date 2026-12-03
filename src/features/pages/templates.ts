@@ -105,6 +105,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
           default_option: "want",
         },
       },
+      { key: "progress", name: "Postęp", type: "number", config: { number_format: "percent" } },
       { key: "rating", name: "Ocena", type: "rating" },
       { key: "date", name: "Przeczytana", type: "date" },
     ],

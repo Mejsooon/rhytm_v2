@@ -30,7 +30,7 @@ export async function zalozKontoStron(
 
 // Moduł z katalogu dodany jak przez użytkownika i otwarty: web „+” przy „Moduły” w pasku bocznym,
 // telefon „Dodaj” na ekranie /wiecej/moduly, potem wiersz modułu na /wiecej
-async function dodajModul(page: Page, nazwa: "Książki" | "Projekty"): Promise<void> {
+async function dodajModul(page: Page, nazwa: "Książki" | "Projekty" | "Strony WWW"): Promise<void> {
   if ((page.viewportSize()?.width ?? 0) >= 800) {
     await page.goto("/dzis");
     const pasek = page.getByRole("navigation", { name: "Główna nawigacja", exact: true });
@@ -49,8 +49,13 @@ async function dodajModul(page: Page, nazwa: "Książki" | "Projekty"): Promise<
     await page.getByRole("link", { name: new RegExp(`^${nazwa}`) }).click();
   }
   await expect(page).toHaveURL(/\/strony\/[0-9a-f-]{36}$/);
-  // Tytuł jest polem „Nazwa strony” na webie i telefonie (h1 jest tylko w nagłówku webowym)
-  await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue(nazwa);
+  // Tytuł to pole „Nazwa strony”; na telefonie moduły mają własne ekrany (MNBooks, MNProjects) z tytułem h1,
+  // a pole jest ukryte
+  if ((page.viewportSize()?.width ?? 0) < 800) {
+    await expect(page.getByRole("heading", { level: 1, name: nazwa }).filter({ visible: true }).first()).toBeVisible();
+  } else {
+    await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue(nazwa);
+  }
 }
 
 // Moduł Książki dodany z katalogu i otwarty
@@ -98,6 +103,11 @@ export async function zasiejStrone(
 // Moduł Projekty dodany z katalogu i otwarty
 export async function utworzProjekty(page: Page): Promise<void> {
   await dodajModul(page, "Projekty");
+}
+
+// Moduł Strony WWW dodany z katalogu i otwarty
+export async function utworzWebsites(page: Page): Promise<void> {
+  await dodajModul(page, "Strony WWW");
 }
 
 // Pola i opcje bloku tabeli strony (po nazwie) i zasiew wierszy przez API administratora:

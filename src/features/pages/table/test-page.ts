@@ -61,6 +61,7 @@ export function stronaTestowa(
     },
     blocks: [{ id: "blok-1", type: "table", position: 0, content: b.content, fields, rows }],
     today: DZIS,
+    timezone: "Europe/Warsaw",
     currency: "PLN",
   };
 }

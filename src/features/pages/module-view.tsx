@@ -18,6 +18,9 @@ import { BLAD_ZAPISU } from "./messages";
 import { rowsForm, rowsLabel } from "./rows-label";
 import { TEMPLATES } from "./templates";
 import { PageTable } from "./table/page-table";
+import { MBooks } from "./table/mobile/m-books";
+import { MProjects } from "./table/mobile/m-projects";
+import { MWebsites } from "./table/mobile/m-websites";
 import { MSubs } from "./table/mobile/m-subs";
 
 // Przycisk „Więcej” w nagłówku telefonu: kwadrat 44 px jak .btng.ic z makiety
@@ -26,7 +29,7 @@ const PRZYCISK_WIECEJ =
 
 // Moduł z katalogu (Książki, Projekty, Strony WWW, Subskrypcje) wg S2Table: nagłówek z przyciskiem „Nowa …”,
 // tytuł 24 px (ikona zmienia się po najechaniu), opis szablonu i tabele. Bloków innych niż tabela już nie ma.
-// Telefon: nagłówek .m-head z „Wstecz” do /wiecej i menu modułu; Subskrypcje mają własny ekran (CMSubs).
+// Telefon: nagłówek .m-head z „Wstecz” do /wiecej i menu modułu; moduły z katalogu mają własne ekrany (MNBooks, MNProjects, MNWebsites, Subskrypcje), ogólny nagłówek zostaje dla tabel bez szablonu.
 // `pages` — cała lista stron dla „Przenieś wyżej / niżej” w menu modułu na telefonie.
 export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSummary[] }) {
   const { page } = data;
@@ -96,11 +99,18 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
   // Przycisk główny nagłówka (NWBooks: „Dodaj książkę”) dodaje wiersz do pierwszej tabeli modułu
   const pierwszaTabela = tabele[0];
   const nowyWierszRef = React.useRef<(() => void) | null>(null);
-  // Subskrypcje na telefonie (CMSubs): tabela z polami Kwota cykliczna i Data odnowienia ma własny ekran
+  // Subskrypcje na telefonie (MNSubs): tabela z polami Kwota cykliczna i Data odnowienia ma własny ekran
   const blokSubs =
     page.templateKey === "subscriptions"
       ? tabele.find((b) => b.fields.some((f) => f.type === "recurring") && b.fields.some((f) => f.type === "renewal"))
       : undefined;
+  // Książki na telefonie (MNBooks): pierwsza tabela modułu ma własny ekran
+  const blokBooks = page.templateKey === "books" ? pierwszaTabela : undefined;
+  // Projekty na telefonie (MNProjects): pierwsza tabela modułu ma własny ekran z Listą i Tablicą
+  const blokProjects = page.templateKey === "projects" ? pierwszaTabela : undefined;
+  // Strony WWW na telefonie (MNWebsites): pierwsza tabela modułu ma własny ekran
+  const blokWebsites = page.templateKey === "websites" ? pierwszaTabela : undefined;
+  const wlasnyEkran = blokSubs ?? blokBooks ?? blokProjects ?? blokWebsites;
 
   // Dopisek w arkuszu menu modułu: wiersze i pola wszystkich tabel
   const wiersze = tabele.reduce((suma, b) => suma + b.rows.filter((r) => r.deletedAt === null).length, 0);
@@ -109,6 +119,19 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
   const dopisek = `${rowsLabel(wiersze)} · ${pola} ${formaPol === "one" ? "pole" : formaPol === "few" ? "pola" : "pól"}`;
   // Fokus wraca na przycisk menu dopiero po zamknięciu arkusza, więc przenosimy go chwilę później
   const przyZmianieNazwy = () => setTimeout(() => tytulRef.current?.focus(), 50);
+  // Menu „Więcej” w nagłówku ekranów telefonu (MNSubs, MNBooks, MNProjects, MNWebsites); n = liczba wierszy
+  const menuTelefonu = (n: number) => (
+    <PageMenu
+      page={stronaWMenu}
+      pages={pagesStore.pages}
+      store={pagesStore}
+      onRename={przyZmianieNazwy}
+      sheet
+      triggerLabel="Więcej"
+      meta={rowsLabel(n)}
+      triggerClassName={PRZYCISK_WIECEJ}
+    />
+  );
 
   return (
     <>
@@ -127,7 +150,7 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
           )
         }
       />
-      {!blokSubs && (
+      {!wlasnyEkran && (
         <header className="m-head flex-none px-2 min-[800px]:hidden">
           <Button variant="ghost" icon asChild>
             <Link href="/wiecej" aria-label="Wstecz">
@@ -150,7 +173,7 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
       {/* S2Table: 24 px dookoła, 16 px między sekcjami */}
       <div className="box-border flex w-full min-w-0 flex-col gap-3 px-6 pt-6 pb-40 max-[799px]:gap-2.5 max-[799px]:px-4 max-[799px]:pt-2 max-[799px]:pb-6 min-[800px]:gap-4">
         {/* Tytuł; grupa „tytul” pokazuje po najechaniu przycisk ikony. Telefon Subskrypcji: tytuł rysuje MSubs */}
-        <div className={`group/tytul relative flex flex-col ${blokSubs ? "max-[799px]:hidden" : ""}`}>
+        <div className={`group/tytul relative flex flex-col ${wlasnyEkran ? "max-[799px]:hidden" : ""}`}>
           {/* Nad tytułem, w odstępie od nagłówka — bez przesuwania układu S2Table */}
           <div className="absolute -top-6 left-0 max-[799px]:hidden">
             <ActionPopover
@@ -200,33 +223,46 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
             templateKey={page.templateKey}
             title={sciezka}
             newRowRef={b === pierwszaTabela ? nowyWierszRef : undefined}
-            // Telefon, Subskrypcje: ekran CMSubs z tego samego magazynu co tabela
+            // Telefon, Subskrypcje: ekran MNSubs z tego samego magazynu co tabela
             renderPhone={
               b === blokSubs
                 ? (api) => (
                     <MSubs
                       title={sciezka}
-                      fields={api.fields}
-                      rows={api.rows}
-                      allRows={api.allRows}
+                      api={api}
                       today={data.today}
-                      menu={
-                        <PageMenu
-                          page={stronaWMenu}
-                          pages={pagesStore.pages}
-                          store={pagesStore}
-                          onRename={przyZmianieNazwy}
-                          sheet
-                          triggerLabel="Więcej"
-                          meta={rowsLabel(api.rows.length)}
-                          triggerClassName={PRZYCISK_WIECEJ}
-                        />
-                      }
-                      onNewRow={api.newRow}
-                      onEditRow={api.editRow}
+                      menu={menuTelefonu(api.allRows.length)}
                     />
                   )
-                : undefined
+                : b === blokBooks
+                  ? (api) => (
+                      <MBooks
+                        title={sciezka}
+                        api={api}
+                        today={data.today}
+                        menu={menuTelefonu(api.allRows.length)}
+                      />
+                    )
+                  : b === blokProjects
+                    ? (api) => (
+                        <MProjects
+                          title={sciezka}
+                          api={api}
+                          today={data.today}
+                          board={api.board}
+                          menu={menuTelefonu(api.allRows.length)}
+                        />
+                      )
+                    : b === blokWebsites
+                      ? (api) => (
+                          <MWebsites
+                            title={sciezka}
+                            api={api}
+                            today={data.today}
+                            menu={menuTelefonu(api.allRows.length)}
+                          />
+                        )
+                      : undefined
             }
           />
         ))}

@@ -90,6 +90,17 @@ export type PhoneTableApi = {
   newRow: () => void;
   // „Edytuj”: arkusz wiersza z polami modułu
   editRow: (row: PageRow) => void;
+  // Zapis jednej komórki od razu (arkusz MRowDetail), jak store.updateCell
+  updateCell: (row: PageRow, field: PageField, value: unknown) => Promise<boolean>;
+  // Wiersz od razu na serwerze (jak „Nowy wiersz” na webie); null przy błędzie (toast pokazany)
+  addRow: (values?: Record<string, unknown>) => Promise<PageRow | null>;
+  // Miękkie usunięcie jak na webie: toast „Usunięto” z „Cofnij”
+  deleteRow: (row: PageRow) => Promise<boolean>;
+  duplicateRow: (row: PageRow) => Promise<boolean>;
+  today: IsoDate;
+  // Tablica webu (BoardView) z wierszy telefonu dla przełącznika „Tablica”; karta woła onOpen (arkusz telefonu).
+  // null bez pola Wyboru albo Statusu
+  board: ((onOpen: (row: PageRow) => void) => React.ReactNode) | null;
   // Hasło trafiło do schowka (bez tekstu): tabela planuje czyszczenie po 30 s tym samym mechanizmem co komórki webu.
   // Zwraca false, gdy sejf zablokował się albo tabela zniknęła w trakcie zapisu (schowek wyczyszczony od razu).
   planClipboardClear: () => boolean;
@@ -172,7 +183,7 @@ export function PageTable({
   module?: "passwords";
   // Szablon strony bloku (strona Haseł: "passwords"); tabela bez zapisanych widoków dostaje te z szablonu
   templateKey?: TemplateKey | "passwords" | null;
-  // Układ telefonu z tego samego magazynu co tabela (moduł Hasła: CMPasswords; strona Subscriptions: CMSubs).
+  // Układ telefonu z tego samego magazynu co tabela (moduł Hasła: CMPasswords; moduł Subskrypcje: MNSubs).
   // Oba układy są w DOM:
   // wynik funkcji widać poniżej 800 px, a tabelę webu (z paskiem, kartami i „Nowy wiersz”) tylko od 800 px.
   // Arkusz wiersza (MRowSheet) i okna zostają wspólne.
@@ -449,12 +460,12 @@ export function PageTable({
   // Podsumowanie w nagłówku grupy (klucz grupy → tekst). Szablon: średnia ocena „śr. ocena 4,1”, suma miesięczna
   // „96,98 zł / mies.” albo „najbliższy termin: nazwa · za 4 dni”. Bez szablonu: pierwsza widoczna kolumna
   // z podsumowaniem (poza polem grupy i samą liczbą wierszy), bez „Σ” i bez „—”.
-  const sumyGrup = React.useMemo(() => {
+  // Funkcja, bo tablica telefonu liczy podsumowania z własnych wierszy (bez zakładki i szukajki webu)
+  const sumyDla = (grupyPodsumowan: typeof grupy, grupowanePo: string | null) => {
     const wynik = new Map<string, string>();
     const sz = podsumowaniaSzablonu.group;
     const poleSzablonu = sz ? fields.find((f) => f.id === sz.field_id) : undefined;
     const ukryteGr = new Set(effectiveView(settings).hidden_field_ids);
-    const grupowanePo = tablica && poleTablicy ? poleTablicy.id : effectiveView(settings).group_by;
     const poleOgolne = fields.find((f) => {
       const p = settings.column_summaries[f.id];
       return !ukryteGr.has(f.id) && f.id !== grupowanePo && p !== undefined && p.kind !== "none" && p.kind !== "count";
@@ -501,7 +512,8 @@ export function PageTable({
       wynik.set(g.key, tekst);
     }
     return wynik;
-  }, [grupyPodsumowan, tablica, poleTablicy, podsumowaniaSzablonu, fields, settings, today, templateKey]);
+  };
+  const sumyGrup = sumyDla(grupyPodsumowan, tablica && poleTablicy ? poleTablicy.id : effectiveView(settings).group_by);
   // Stopka pod tabelą (S2Table foot): „11 książek · 2 w trakcie” — rzeczownik szablonu i opis szablonu;
   // bez szablonu pierwsze podsumowanie kolumny (bez samej liczby wierszy, którą już mówi rzeczownik), bez „Σ”
   const tekstStopki = React.useMemo(() => {
@@ -627,7 +639,7 @@ export function PageTable({
     setDodawanie(true);
     // Kolejność widoczna w chwili kliknięcia; nowy wiersz stanie na jej końcu, także gdy filtr go odrzuca
     const kolejnosc = widoczneWiersze.map((r) => r.id);
-    const id = await store.addRowInline();
+    const id = (await store.addRowInline())?.id ?? null;
     setDodawanie(false);
     if (id !== null) {
       setNowyId(id);
@@ -643,7 +655,7 @@ export function PageTable({
     if (!poleTablicy) return;
     setDodawanie(true);
     const kolejnosc = widoczneWiersze.map((r) => r.id);
-    const id = await store.addRowInline({ [poleTablicy.id]: wartosc });
+    const id = (await store.addRowInline({ [poleTablicy.id]: wartosc }))?.id ?? null;
     setDodawanie(false);
     if (id !== null) {
       setNowaKarta(id);
@@ -685,6 +697,50 @@ export function PageTable({
         ? (edytowany.values[tytulowe.id] as string)
         : (tytulowe?.config.empty_label ?? "Bez tytułu");
 
+  // Tablica webu; telefon Projektów (MProjects, przełącznik „Tablica”) rysuje ją ze swoimi wierszami i arkuszem
+  const tablicaDla = (wiersze: PageRow[], sumy: Map<string, string>, onOpen: (r: PageRow) => void) => (
+    <BoardView
+      fields={fields}
+      // Pole „Repo” szablonu Projektów nie trafia na kartę (S2Table: c.k !== 'repo')
+      visibleFields={widocznePola.filter((f) => f.id !== poleRepoTablicy?.id)}
+      rows={wiersze}
+      boardField={poleTablicy}
+      today={today}
+      readOnly={tylkoOdczyt}
+      passwords={modul}
+      summaries={sumy}
+      adding={dodawanie}
+      addField={
+        modul ? undefined : (
+          <AddFieldDialog
+            openRef={otworzNowePole}
+            allowSecret={false}
+            fields={fields}
+            onAdd={(input) => void store.addField(input)}
+          />
+        )
+      }
+      // Zapis z cofnięciem i toastem po błędzie (Review Focus 4) robi store.updateCell
+      onMove={(r, wartosc) => {
+        if (poleTablicy) void store.updateCell(r, poleTablicy, wartosc);
+      }}
+      onAdd={(wartosc) => void dodajNaTablicy(wartosc)}
+      onOpen={onOpen}
+      newCardId={nowaKarta}
+      onNameNew={(r, nazwa) => {
+        setNowaKarta(null);
+        setPrzypiety(null);
+        if (tytulowe) void store.updateCell(r, tytulowe, nazwa);
+      }}
+      // Pusta nowa karta znika po cichu (bez toastu „Usunięto”)
+      onDiscardNew={(r) => {
+        setNowaKarta(null);
+        setPrzypiety(null);
+        void store.removeRow(r, true);
+      }}
+    />
+  );
+
   // Licznik numerów wierszy (kolumna „#”) liczony w trakcie rysowania grup
   let numer = 0;
 
@@ -707,6 +763,15 @@ export function PageTable({
               setWArkuszu(true);
               void store.startEdit(r);
             },
+            updateCell: store.updateCell,
+            addRow: (values) => store.addRowInline(values),
+            deleteRow: (r) => store.removeRow(r),
+            duplicateRow: (r) => store.duplicateRows([r.id]),
+            today,
+            // Wiersze telefonu (bez zakładki i szukajki webu); szukajka MProjects tablicy nie zawęża
+            board: poleTablicy
+              ? (onOpen) => tablicaDla(wierszeTelefonu, sumyDla(groupRows(fields, wierszeTelefonu, poleTablicy.id), poleTablicy.id), onOpen)
+              : null,
             planClipboardClear: () => zaplanujSchowek(),
           }} />
         </div>
@@ -953,51 +1018,11 @@ export function PageTable({
         {resetSejfu && <VaultResetDialog open onOpenChange={(o) => setResetSejfu(o)} />}
 
         {/* Układ Tablica (S2Table, .kboard) zamiast ramki z tabelą */}
-        {tablica && (
-          <BoardView
-            fields={fields}
-            // Pole „Repo” szablonu Projektów nie trafia na kartę (S2Table: c.k !== 'repo')
-            visibleFields={widocznePola.filter((f) => f.id !== poleRepoTablicy?.id)}
-            rows={widoczneWiersze}
-            boardField={poleTablicy}
-            today={today}
-            readOnly={tylkoOdczyt}
-            passwords={modul}
-            summaries={sumyGrup}
-            adding={dodawanie}
-            addField={
-              modul ? undefined : (
-                <AddFieldDialog
-                  openRef={otworzNowePole}
-                  allowSecret={false}
-                  fields={fields}
-                  onAdd={(input) => void store.addField(input)}
-                />
-              )
-            }
-            // Zapis z cofnięciem i toastem po błędzie (Review Focus 4) robi store.updateCell
-            onMove={(r, wartosc) => {
-              if (poleTablicy) void store.updateCell(r, poleTablicy, wartosc);
-            }}
-            onAdd={(wartosc) => void dodajNaTablicy(wartosc)}
-            onOpen={(r) => {
-              setWArkuszu(true);
-              void store.startEdit(r);
-            }}
-            newCardId={nowaKarta}
-            onNameNew={(r, nazwa) => {
-              setNowaKarta(null);
-              setPrzypiety(null);
-              if (tytulowe) void store.updateCell(r, tytulowe, nazwa);
-            }}
-            // Pusta nowa karta znika po cichu (bez toastu „Usunięto”)
-            onDiscardNew={(r) => {
-              setNowaKarta(null);
-              setPrzypiety(null);
-              void store.removeRow(r, true);
-            }}
-          />
-        )}
+        {tablica &&
+          tablicaDla(widoczneWiersze, sumyGrup, (r) => {
+            setWArkuszu(true);
+            void store.startEdit(r);
+          })}
 
         {/* .frame > .inner: ramka 1,5 px, promień 12 px; tabela przewija się poziomo, gdy kolumny się nie mieszczą,
             a stopka „Nowy wiersz” z liczbą wierszy stoi pod nią w tej samej ramce */}

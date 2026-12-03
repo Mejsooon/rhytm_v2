@@ -107,6 +107,11 @@ describe("SubscriptionsView (NWMain)", () => {
     await userEvent.type(within(okno).getByLabelText("Nazwa"), "Spotify");
     await userEvent.click(within(okno).getByRole("button", { name: "Dodaj" }));
     expect(within(okno).getByText("Podaj cenę większą od zera, np. 29,99.")).toBeInTheDocument();
+    // Zapis wykładniczy to nie cena
+    await userEvent.type(within(okno).getByLabelText("Cena (zł)"), "1e3");
+    await userEvent.click(within(okno).getByRole("button", { name: "Dodaj" }));
+    expect(within(okno).getByText("Podaj cenę większą od zera, np. 29,99.")).toBeInTheDocument();
+    await userEvent.clear(within(okno).getByLabelText("Cena (zł)"));
     await userEvent.type(within(okno).getByLabelText("Cena (zł)"), "23,99");
     await userEvent.click(within(okno).getByRole("radio", { name: "Rocznie" }));
     await userEvent.click(within(okno).getByRole("button", { name: "Chmura" }));

@@ -644,7 +644,7 @@ describe("PageTable", () => {
       await user.clear(within(okno).getByRole("textbox", { name: "Szukaj typu" }));
       await user.click(within(okno).getByRole("button", { name: "Dodaj pole" }));
       expect(actions.addField).toHaveBeenCalledWith(b.id, expect.objectContaining({ name: "Notatka", type: "text" }));
-      await waitFor(() => expect(screen.getAllByRole("columnheader")[7].textContent).toContain("Notatka"));
+      await waitFor(() => expect(screen.getAllByRole("columnheader")[8].textContent).toContain("Notatka"));
     });
   });
 
@@ -1535,6 +1535,30 @@ describe("PageTable", () => {
       expect(api.rows.map((r) => r.id)).toEqual(["row-1", "row-2"]);
     });
 
+    it("renderPhone: tablica telefonu z wierszy telefonu (bez zakładki webu), karta otwiera arkusz telefonu", async () => {
+      const user = userEvent.setup();
+      const b = blok("projects", [
+        { Nazwa: "Aktywny", Status: "W toku" },
+        { Nazwa: "Skończony", Status: "Zrobione" },
+      ]);
+      const widoki = templateViews("projects", b.fields, 2026);
+      // Web ma aktywną zakładkę „W toku”, więc „Skończony” znika z webu, ale nie z telefonu
+      b.content = { ...b.content, settings: { ...(b.content.settings as object), views: widoki, active_view_id: widoki[0].id } };
+      const onOpen = vi.fn();
+      render(
+        <PageTable
+          block={b}
+          today={TODAY}
+          templateKey="projects"
+          renderPhone={(api) => <div data-testid="telefon">{api.board?.(onOpen)}</div>}
+        />,
+      );
+      const telefon = screen.getByTestId("telefon");
+      expect(within(telefon).getByRole("article", { name: "Skończony" })).toBeInTheDocument();
+      await user.click(within(telefon).getByRole("article", { name: "Aktywny" }));
+      expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "row-1" }));
+    });
+
     it("renderPhone: „editRow” i „newRow” otwierają arkusz wiersza (istniejący i pusty szkic)", async () => {
       stanSejfu("odblokowany");
       let api: { rows: unknown[]; editRow: (r: never) => void; newRow: () => void } | null = null;
@@ -1677,7 +1701,7 @@ describe("PageTable", () => {
       );
     });
 
-    it("renderPhone poza modułem (CMSubs): układ telefonu z tego samego magazynu, tabela webu chowa się na telefonie, bez renderPhone tabela zostaje", () => {
+    it("renderPhone poza modułem (MNSubs): układ telefonu z tego samego magazynu, tabela webu chowa się na telefonie, bez renderPhone tabela zostaje", () => {
       const renderPhone = vi.fn((api: unknown) => (api ? <span>ekran subskrypcji</span> : null));
       const { unmount } = render(<PageTable block={blok("subscriptions", SUBSKRYPCJE)} today={TODAY} renderPhone={renderPhone} />);
       const api = renderPhone.mock.calls.at(-1)![0] as { rows: { id: string }[]; readOnly: boolean };
