@@ -1,8 +1,11 @@
 import * as React from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import type { PageField } from "../../fields";
+import type { PageRow } from "../../table-model";
+import type { PhoneTableApi } from "../page-table";
 import { stronaTestowa } from "../test-page";
 import { MProjects } from "./m-projects";
 
@@ -19,6 +22,8 @@ const WIERSZE: Record<string, unknown>[] = [
   { Nazwa: "Projekt z baz danych — drony", Status: "W toku", Obszar: "Studia", Termin: "2026-11-20" },
 ];
 
+const BEZ_WIDOKU: PhoneTableApi["view"] = { name: "Wszystkie", filters: [], sort: [], groupBy: null, hiddenFieldIds: [] };
+
 function widok(
   wiersze: Record<string, unknown>[] = WIERSZE,
   board: React.ComponentProps<typeof MProjects>["board"] = (onOpen) => (
@@ -26,12 +31,18 @@ function widok(
       TABLICA WEBU
     </button>
   ),
+  // Wiersze aktywnego widoku (api.rows) i sam widok z pól i wierszy bloku
+  widokTelefonu?: (fields: PageField[], rows: PageRow[]) => { rows?: PageRow[]; view?: Partial<PhoneTableApi["view"]> },
 ) {
   const strona = stronaTestowa("projects", "Projekty", wiersze);
   const blok = strona.blocks.find((b) => b.type === "table")!;
+  const zmiana = widokTelefonu?.(blok.fields, blok.rows) ?? {};
   const nowy = { id: "row-nowy", values: {}, position: 99, deletedAt: null };
   const api = {
     fields: blok.fields,
+    rows: zmiana.rows ?? blok.rows,
+    view: { ...BEZ_WIDOKU, ...zmiana.view },
+    patchView: vi.fn(async () => true),
     allRows: blok.rows,
     readOnly: false,
     addRow: vi.fn(async () => nowy),
@@ -138,6 +149,55 @@ describe("MProjects (MNProjects)", () => {
   it("bez tablicy (brak pola Statusu) nie ma przełącznika", () => {
     widok(WIERSZE, null);
     expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+  });
+
+  it("lista z wierszy aktywnego widoku (filtr ukrywa), podpis dalej ze wszystkich", () => {
+    const nazwa = (f: PageField[], r: PageRow) => r.values[f.find((x) => x.isTitle)!.id];
+    widok(WIERSZE, undefined, (fields, rows) => ({
+      rows: rows.filter((r) => nazwa(fields, r) !== "rhytm v3"),
+      view: { filters: [{ field_id: fields[0].id, op: "not_equals", value: "rhytm v3" }] },
+    }));
+    expect(nazwy()).toEqual(["Projekt z baz danych — drony", "Strona Fanaberia", "NetScope", "Chainlock", "LeetRepeat"]);
+    expect(screen.getByText("6 projektów · 3 w toku")).toBeInTheDocument();
+  });
+
+  it("sort widoku zmienia kolejność w obrębie Statusu (bez własnego sortu po terminie)", () => {
+    widok(WIERSZE, undefined, (fields, rows) => {
+      const n = fields.find((f) => f.isTitle)!;
+      return {
+        rows: rows.slice().sort((a, b) => String(b.values[n.id]).localeCompare(String(a.values[n.id]))),
+        view: { sort: [{ field_id: n.id, dir: "desc" }] },
+      };
+    });
+    expect(nazwy()).toEqual(["Strona Fanaberia", "rhytm v3", "Projekt z baz danych — drony", "NetScope", "Chainlock", "LeetRepeat"]);
+  });
+
+  it("grupy według view.groupBy (Obszar), inaczej jedna lista po Statusie", () => {
+    widok(WIERSZE, undefined, (fields) => ({ view: { groupBy: fields.find((f) => f.name === "Obszar")!.id } }));
+    const sekcje = screen.getAllByRole("region");
+    expect(sekcje.map((s) => s.getAttribute("aria-label"))).toEqual(["Studia", "Własne", "Klient"]);
+    // W grupie ta sama kolejność co na liście: Status, potem termin
+    expect(within(sekcje[1]).getAllByRole("button").map((b) => b.querySelector("b")?.textContent)).toEqual([
+      "rhytm v3",
+      "NetScope",
+      "Chainlock",
+      "LeetRepeat",
+    ]);
+    cleanup();
+    widok(WIERSZE, undefined, (fields) => ({ view: { groupBy: fields.find((f) => f.name === "Termin")!.id } }));
+    expect(screen.queryAllByRole("region")).toHaveLength(0);
+    expect(nazwy()[0]).toBe("Projekt z baz danych — drony");
+  });
+
+  it("pusty wynik przy filtrze widoku: „Brak wyników” i „Wyczyść filtr”", async () => {
+    const user = userEvent.setup();
+    const { api } = widok(WIERSZE, undefined, (fields) => ({
+      rows: [],
+      view: { filters: [{ field_id: fields[0].id, op: "contains", value: "zzz" }] },
+    }));
+    expect(screen.getByText("Brak wyników")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Wyczyść filtr" }));
+    expect(api.patchView).toHaveBeenCalledWith({ filters: [] });
   });
 
   it("stuknięcie wiersza otwiera arkusz Projekt", async () => {

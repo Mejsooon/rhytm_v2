@@ -3,6 +3,9 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import type { PageField } from "../../fields";
+import type { PageRow } from "../../table-model";
+import type { PhoneTableApi } from "../page-table";
 import { stronaTestowa } from "../test-page";
 import { MSubs } from "./m-subs";
 
@@ -17,12 +20,22 @@ const WIERSZE: Record<string, unknown>[] = [
   { Nazwa: "Claude", "Kwota cykliczna": { amount: 99, cycle: "month" }, "Data odnowienia": "2026-12-05", Kategoria: "Praca", Aktywna: true },
 ];
 
-function widok(wiersze: Record<string, unknown>[] = WIERSZE) {
+const BEZ_WIDOKU: PhoneTableApi["view"] = { name: "Wszystkie", filters: [], sort: [], groupBy: null, hiddenFieldIds: [] };
+
+function widok(
+  wiersze: Record<string, unknown>[] = WIERSZE,
+  // Wiersze aktywnego widoku (api.rows) i sam widok z pól i wierszy bloku
+  widokTelefonu?: (fields: PageField[], rows: PageRow[]) => { rows?: PageRow[]; view?: Partial<PhoneTableApi["view"]> },
+) {
   const strona = stronaTestowa("subscriptions", "Subskrypcje", wiersze);
   const blok = strona.blocks.find((b) => b.type === "table")!;
+  const zmiana = widokTelefonu?.(blok.fields, blok.rows) ?? {};
   const nowy = { id: "row-nowy", values: {}, position: 99, deletedAt: null };
   const api = {
     fields: blok.fields,
+    rows: zmiana.rows ?? blok.rows,
+    view: { ...BEZ_WIDOKU, ...zmiana.view },
+    patchView: vi.fn(async () => true),
     allRows: blok.rows,
     readOnly: false,
     addRow: vi.fn(async () => nowy),
@@ -171,6 +184,31 @@ describe("MSubs (MNSubs)", () => {
     await user.click(within(arkusz).getByRole("button", { name: "Dodaj subskrypcję" }));
     expect(api.addRow).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog", { name: "Nowa subskrypcja" })).toBeNull();
+  });
+
+  it("lista z wierszy aktywnego widoku: filtr ukrywa, sort zmienia kolejność; suma, podpis i chipy ze wszystkich", () => {
+    widok(WIERSZE, (fields, rows) => {
+      const n = fields.find((f) => f.isTitle)!;
+      return {
+        rows: rows.filter((r) => r.values[n.id] !== "Netflix").sort((a, b) => String(a.values[n.id]).localeCompare(String(b.values[n.id]))),
+        view: { sort: [{ field_id: n.id, dir: "asc" }], filters: [{ field_id: n.id, op: "not_equals", value: "Netflix" }] },
+      };
+    });
+    expect(nazwyListy()).toEqual(["Claude", "Disney+", "Google One", "Spotify"]);
+    expect(screen.getByText("174,32 zł")).toBeInTheDocument();
+    expect(screen.getByText("4 aktywne")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Wszystkie 5" })).toBeInTheDocument();
+  });
+
+  it("pusty wynik przy filtrze widoku: „Brak wyników” i „Wyczyść filtr”", async () => {
+    const user = userEvent.setup();
+    const { api } = widok(WIERSZE, (fields) => ({
+      rows: [],
+      view: { filters: [{ field_id: fields[0].id, op: "contains", value: "zzz" }] },
+    }));
+    expect(screen.getByText("Brak wyników")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Wyczyść filtr" }));
+    expect(api.patchView).toHaveBeenCalledWith({ filters: [] });
   });
 
   it("brak wierszy: zachęta, suma 0,00 zł", () => {

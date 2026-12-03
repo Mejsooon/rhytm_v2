@@ -37,7 +37,7 @@ vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => vault.state 
 import { PALETA } from "../fields";
 import type { LoadedBlock } from "../load-page";
 import { buildTemplateBlocks, templateViews, type TemplateKey } from "../templates";
-import { PageTable } from "./page-table";
+import { PageTable, type PhoneTableApi } from "./page-table";
 import { stronaTestowa, SUBSKRYPCJE } from "./test-page";
 
 const TODAY = "2026-11-15";
@@ -1501,7 +1501,7 @@ describe("PageTable", () => {
       expect(screen.getByRole("button", { name: /^Moje Przeczytane w 2024/ })).toBeInTheDocument();
     });
 
-    it("renderPhone: wiersze po filtrach „Wszystkich”, bez aktywnego widoku webu i bez szukanej frazy", () => {
+    it("renderPhone: wiersze po filtrach AKTYWNEGO widoku (bez szukanej frazy) i ten widok w api.view", () => {
       stanSejfu("odblokowany");
       const b = blokHasel();
       b.rows = [
@@ -1530,19 +1530,30 @@ describe("PageTable", () => {
       };
       const renderPhone = vi.fn((api: unknown) => (api ? <span>lista telefonu</span> : null));
       render(<PageTable block={b} today={TODAY} module="passwords" renderPhone={renderPhone} />);
-      const api = renderPhone.mock.calls.at(-1)![0] as { rows: { id: string }[] };
-      // Widok webu zawęża do GitHub, a telefon dostaje wszystko poza odfiltrowanym w „Wszystkich”
-      expect(api.rows.map((r) => r.id)).toEqual(["row-1", "row-2"]);
+      const api = renderPhone.mock.calls.at(-1)![0] as PhoneTableApi;
+      // Aktywny widok zawęża do GitHub także na telefonie
+      expect(api.rows.map((r) => r.id)).toEqual(["row-1"]);
+      expect(api.allRows.map((r) => r.id)).toEqual(["row-1", "row-2", "row-3"]);
+      expect(api.view).toEqual({
+        name: "Tylko GitHub",
+        filters: [{ field_id: "f-serwis", op: "contains", value: "GitHub" }],
+        sort: [],
+        groupBy: null,
+        hiddenFieldIds: [],
+      });
+      expect(typeof api.patchView).toBe("function");
+      expect(typeof api.setGroupBy).toBe("function");
+      expect(typeof api.addField).toBe("function");
     });
 
-    it("renderPhone: tablica telefonu z wierszy telefonu (bez zakładki webu), karta otwiera arkusz telefonu", async () => {
+    it("renderPhone: tablica telefonu z wierszy aktywnego widoku, karta otwiera arkusz telefonu", async () => {
       const user = userEvent.setup();
       const b = blok("projects", [
         { Nazwa: "Aktywny", Status: "W toku" },
         { Nazwa: "Skończony", Status: "Zrobione" },
       ]);
       const widoki = templateViews("projects", b.fields, 2026);
-      // Web ma aktywną zakładkę „W toku”, więc „Skończony” znika z webu, ale nie z telefonu
+      // Aktywna zakładka „W toku”: „Skończony” znika z webu i z telefonu
       b.content = { ...b.content, settings: { ...(b.content.settings as object), views: widoki, active_view_id: widoki[0].id } };
       const onOpen = vi.fn();
       render(
@@ -1554,7 +1565,7 @@ describe("PageTable", () => {
         />,
       );
       const telefon = screen.getByTestId("telefon");
-      expect(within(telefon).getByRole("article", { name: "Skończony" })).toBeInTheDocument();
+      expect(within(telefon).queryByRole("article", { name: "Skończony" })).not.toBeInTheDocument();
       await user.click(within(telefon).getByRole("article", { name: "Aktywny" }));
       expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "row-1" }));
     });

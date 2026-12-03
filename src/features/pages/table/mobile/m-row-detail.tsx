@@ -43,7 +43,7 @@ export function MRowDetail({
   readOnly: boolean;
   today: IsoDate;
   onClose: () => void;
-  api: Pick<PhoneTableApi, "updateCell" | "deleteRow" | "duplicateRow" | "editRow">;
+  api: Pick<PhoneTableApi, "view" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow">;
 }) {
   // Edytowane pole (id) i jego szkic; ref chroni przed drugim zapisem (Enter, a potem blur znikającego pola)
   const [ed, setEd] = React.useState<string | null>(null);
@@ -159,7 +159,8 @@ export function MRowDetail({
 
           <div className="rounded-2xl border border-black/[.08] bg-white px-3.5">
             {fields
-              .filter((f) => !f.isTitle)
+              // Pola ukryte w aktywnym widoku znikają też tutaj (tytuł jest wyżej, zawsze)
+              .filter((f) => !f.isTitle && !api.view.hiddenFieldIds.includes(f.id))
               .map((f) => {
                 const surowa = row.values[f.id];
                 const tekst = f.type === "secret" ? (isSecretValue(surowa) ? "••••••••" : "") : formatValue(f, surowa);

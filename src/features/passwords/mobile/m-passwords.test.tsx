@@ -11,6 +11,7 @@ vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => vault.state 
 
 import type { PageField } from "@/features/pages/fields";
 import type { PageRow } from "@/features/pages/table-model";
+import type { PhoneTableApi } from "@/features/pages/table/page-table";
 import { MPasswords } from "./m-passwords";
 
 const IV = btoa("iv-dwanascie");
@@ -69,10 +70,12 @@ function stan(status = "odblokowany") {
   return decrypt;
 }
 
-function widok(rows: PageRow[] = WIERSZE) {
+function widok(rows: PageRow[] = WIERSZE, view: Partial<PhoneTableApi["view"]> = {}) {
   const api = {
     fields: POLA,
     rows,
+    view: { name: "Wszystkie", filters: [], sort: [], groupBy: null, hiddenFieldIds: [], ...view },
+    patchView: vi.fn(async () => true),
     readOnly: false,
     createOption: vi.fn(async () => "k-nowa"),
     removeOption: vi.fn(async () => true),
@@ -223,6 +226,22 @@ describe("MPasswords", () => {
     stan("zablokowany");
     act(() => rerenderWidok());
     expect(screen.queryByRole("dialog", { name: "Hasło" })).not.toBeInTheDocument();
+  });
+
+  it("lista w kolejności api.rows (sort aktywnego widoku)", () => {
+    stan();
+    widok([WIERSZE[2], WIERSZE[0]], { sort: [{ field_id: "f-serwis", dir: "desc" }] });
+    const nazwy = screen.getAllByRole("button").flatMap((b) => b.querySelector("b")?.textContent ?? []);
+    expect(nazwy).toEqual(["Poczta", "Google"]);
+  });
+
+  it("pusty wynik przy filtrze widoku: „Brak wyników” i „Wyczyść filtr”", async () => {
+    const user = userEvent.setup();
+    stan();
+    const { api } = widok([], { filters: [{ field_id: "f-serwis", op: "contains", value: "zzz" }] });
+    expect(screen.getByText("Brak wyników")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Wyczyść filtr" }));
+    expect(api.patchView).toHaveBeenCalledWith({ filters: [] });
   });
 
   it("pusta lista: „Brak haseł…”, a przy zawężeniu „Nic nie znaleziono.”", async () => {

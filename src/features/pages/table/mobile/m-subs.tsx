@@ -20,6 +20,7 @@ const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz",
 // podpis z liczbą aktywnych, karta sumy (Miesiąc / Rok, pasek i legenda kategorii), poziomo przewijana kolejka
 // najbliższych odnowień, chipy kategorii i lista. Kafelki i sumy liczy model webu (`subscriptionTiles`, `subsStats`).
 // Stuknięcie wiersza albo karty kolejki otwiera MRowDetail, „+” arkusz MSubAdd.
+// Lista to wiersze aktywnego widoku (`api.rows`: filtry i sort), suma, kolejka, podpis i chipy liczą wszystkie.
 export function MSubs({
   title,
   api,
@@ -27,7 +28,10 @@ export function MSubs({
   menu,
 }: {
   title: string;
-  api: Pick<PhoneTableApi, "fields" | "allRows" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow">;
+  api: Pick<
+    PhoneTableApi,
+    "fields" | "rows" | "allRows" | "view" | "patchView" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
+  >;
   today: IsoDate;
   // Menu modułu (nazwa, ikona, kosz) obok „+”; makieta go nie rysuje, ale bez niego telefon traci te akcje
   menu?: React.ReactNode;
@@ -70,11 +74,27 @@ export function MSubs({
     .sort((a, b) => b.n - a.n);
   // Kategoria, która straciła ostatni wiersz, nie ma już chipa: wracamy do „Wszystkie”
   const aktywnyKat = chipy.some((c) => c.nazwa === kat) ? kat : null;
-  // Aktywne po następnym odnowieniu (bez daty na końcu), wstrzymane na końcu listy
-  const lista = kafle
+  // Aktywne po następnym odnowieniu (bez daty na końcu), wstrzymane na końcu listy; przy sorcie widoku jego kolejność
+  const poId = new Map(kafle.map((t) => [t.row.id, t]));
+  const lista = api.rows
+    .flatMap((r) => poId.get(r.id) ?? [])
     .filter((t) => aktywnyKat === null || t.category === aktywnyKat)
     .sort((a, b) =>
-      a.active !== b.active ? (a.active ? -1 : 1) : a.next === b.next ? 0 : a.next === null ? 1 : b.next === null ? -1 : a.next < b.next ? -1 : 1,
+      api.view.sort.length > 0
+        ? 0
+        : a.active !== b.active
+          ? a.active
+            ? -1
+            : 1
+          : a.next === b.next
+            ? 0
+            : a.next === null
+              ? 1
+              : b.next === null
+                ? -1
+                : a.next < b.next
+                  ? -1
+                  : 1,
     );
 
   const wiersz = wybrany === null ? null : (api.allRows.find((r) => r.id === wybrany && r.deletedAt === null) ?? null);
@@ -202,7 +222,18 @@ export function MSubs({
           </div>
         )}
 
-        {lista.length === 0 ? (
+        {api.rows.length === 0 && api.view.filters.length > 0 ? (
+          <div className="flex flex-col items-center gap-2 py-2">
+            <p className="m-0 text-sm text-muted-foreground">Brak wyników</p>
+            <button
+              type="button"
+              onClick={() => void api.patchView({ filters: [] })}
+              className="min-h-11 cursor-pointer rounded-xl border border-black/12 bg-white px-4 font-[inherit] text-sm font-medium text-[#18181b]"
+            >
+              Wyczyść filtr
+            </button>
+          </div>
+        ) : lista.length === 0 ? (
           <p className="m-0 text-center text-xs text-muted-foreground">
             {kafle.length === 0 ? "Brak subskrypcji. Dodaj pierwszą przyciskiem +." : "Brak subskrypcji w tej kategorii."}
           </p>

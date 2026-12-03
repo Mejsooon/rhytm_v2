@@ -3,6 +3,9 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import type { PageField } from "../../fields";
+import type { PageRow } from "../../table-model";
+import type { PhoneTableApi } from "../page-table";
 import { stronaTestowa } from "../test-page";
 import { MBooks } from "./m-books";
 
@@ -18,14 +21,29 @@ const WIERSZE: Record<string, unknown>[] = [
   { Tytuł: "Clean Code", Autor: "Robert C. Martin", Status: "Chcę przeczytać", Ocena: 0 },
 ];
 
-function widok(wiersze: Record<string, unknown>[] = WIERSZE, bezPostepu = false) {
+const BEZ_WIDOKU: PhoneTableApi["view"] = { name: "Wszystkie", filters: [], sort: [], groupBy: null, hiddenFieldIds: [] };
+
+// `widokTelefonu` dostaje pola i wiersze bloku i zwraca wiersze aktywnego widoku (api.rows), sam widok i dodatkowe pola
+function widok(
+  wiersze: Record<string, unknown>[] = WIERSZE,
+  bezPostepu = false,
+  widokTelefonu?: (
+    fields: PageField[],
+    rows: PageRow[],
+  ) => { rows?: PageRow[]; allRows?: PageRow[]; view?: Partial<PhoneTableApi["view"]>; fields?: PageField[] },
+) {
   const strona = stronaTestowa("books", "Książki", wiersze);
   const blok = strona.blocks.find((b) => b.type === "table")!;
-  const fields = bezPostepu ? blok.fields.filter((f) => f.name !== "Postęp") : blok.fields;
+  const pola = bezPostepu ? blok.fields.filter((f) => f.name !== "Postęp") : blok.fields;
+  const zmiana = widokTelefonu?.(pola, blok.rows) ?? {};
+  const fields = zmiana.fields ?? pola;
   const nowy = { id: "row-nowy", values: {}, position: 99, deletedAt: null };
   const api = {
     fields,
-    allRows: blok.rows,
+    rows: zmiana.rows ?? blok.rows,
+    view: { ...BEZ_WIDOKU, ...zmiana.view },
+    patchView: vi.fn(async () => true),
+    allRows: zmiana.allRows ?? blok.rows,
     readOnly: false,
     addRow: vi.fn(async () => nowy),
     updateCell: vi.fn(async () => true),
@@ -136,6 +154,73 @@ describe("MBooks (MNBooks)", () => {
     // Magazyn dopisuje nowy wiersz do allRows: arkusz otwiera się na nim
     rerender(<MBooks title="Książki" api={{ ...api, allRows: [...api.allRows, nowy] }} today={DZIS} />);
     expect(screen.getByRole("dialog", { name: "Książka" })).toBeInTheDocument();
+  });
+
+  it("lista z wierszy aktywnego widoku (filtr ukrywa), liczniki dalej ze wszystkich", () => {
+    const tytulRow = (fields: PageField[], r: PageRow) => r.values[fields.find((f) => f.isTitle)!.id];
+    widok(WIERSZE, false, (fields, rows) => ({
+      rows: rows.filter((r) => tytulRow(fields, r) !== "Hacking"),
+      view: { filters: [{ field_id: fields[0].id, op: "not_equals", value: "Hacking" }] },
+    }));
+    expect(tytuly()).toEqual(["Atomic Habits", "Psychologia pieniędzy", "Deep Work", "Diuna", "Clean Code"]);
+    expect(screen.getByText("6 książek · 2 przeczytane w 2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Czytam 2" })).toBeInTheDocument();
+  });
+
+  it("sort widoku zmienia kolejność w grupie (Przeczytane bez własnego sortu po dacie)", () => {
+    widok(WIERSZE, false, (fields, rows) => {
+      const tytul = fields.find((f) => f.isTitle)!;
+      return {
+        rows: rows.slice().sort((a, b) => String(a.values[tytul.id]).localeCompare(String(b.values[tytul.id]))),
+        view: { sort: [{ field_id: tytul.id, dir: "asc" }] },
+      };
+    });
+    expect(tytuly()).toEqual(["Atomic Habits", "Hacking", "Deep Work", "Diuna", "Psychologia pieniędzy", "Clean Code"]);
+  });
+
+  it("grupy według view.groupBy, gdy to pole Wyboru; inne pole grupy zostawia grupy Statusu", () => {
+    const gatunek: PageField = {
+      id: "f-gatunek",
+      name: "Gatunek",
+      type: "select",
+      position: 99,
+      isTitle: false,
+      config: {
+        options: [
+          { id: "g-1", label: "Poradnik", color: "blue" },
+          { id: "g-2", label: "Powieść", color: "green" },
+        ],
+      },
+    };
+    const zGatunkiem = (fields: PageField[], rows: PageRow[]) => {
+      const tytul = fields.find((f) => f.isTitle)!;
+      const powiesci = ["Diuna", "Hacking"];
+      return rows.map((r) => ({ ...r, values: { ...r.values, [gatunek.id]: powiesci.includes(String(r.values[tytul.id])) ? "g-2" : r.values[tytul.id] === "Clean Code" ? null : "g-1" } }));
+    };
+    widok(WIERSZE, false, (fields, rows) => {
+      const wiersze = zGatunkiem(fields, rows);
+      return { fields: [...fields, gatunek], rows: wiersze, allRows: wiersze, view: { groupBy: gatunek.id } };
+    });
+    const sekcje = screen.getAllByRole("region");
+    expect(sekcje.map((s) => s.getAttribute("aria-label"))).toEqual(["Poradnik", "Powieść", "Bez wartości"]);
+    expect(within(sekcje[1]).getAllByRole("button").map((b) => b.querySelector("b")?.textContent)).toEqual(["Hacking", "Diuna"]);
+    cleanup();
+    // Grupa po polu tekstowym (Autor): zostają grupy Statusu
+    widok(WIERSZE, false, (fields) => ({ view: { groupBy: fields.find((f) => f.name === "Autor")!.id } }));
+    expect(screen.getAllByRole("region").map((s) => s.getAttribute("aria-label"))).toEqual(["Czytam", "Przeczytane", "Chcę przeczytać"]);
+  });
+
+  it("pusty wynik przy filtrze widoku: „Brak wyników” i „Wyczyść filtr” czyści filtry widoku", async () => {
+    const user = userEvent.setup();
+    const { api } = widok(WIERSZE, false, (fields) => ({
+      rows: [],
+      view: { filters: [{ field_id: fields[0].id, op: "contains", value: "zzz" }] },
+    }));
+    expect(screen.getByText("Brak wyników")).toBeInTheDocument();
+    const wyczysc = screen.getByRole("button", { name: "Wyczyść filtr" });
+    expect(wyczysc).toHaveClass("min-h-11");
+    await user.click(wyczysc);
+    expect(api.patchView).toHaveBeenCalledWith({ filters: [] });
   });
 
   it("„+” jest wyłączony, dopóki addRow trwa (podwójne stuknięcie nie dodaje dwóch książek)", async () => {

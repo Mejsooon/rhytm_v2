@@ -20,7 +20,7 @@ const KOLORY = ["#18181b", "#15803d", "#1d4ed8", "#0369a1", "#1e3a8a", "#7f1d1d"
 // Moduł Hasła na telefonie (MNPasswords.dc.html): nagłówek („Wstecz”, „Zablokuj sejf”, czarny „+”), tytuł z podpisem
 // i odliczaniem do blokady, szukajka „Szukaj w sejfie” (tylko jawne pola), chipy Kategorii z liczbami, żółty baner
 // słabych haseł (reguła jak w `moduleKpis`) i lista z kopiowaniem hasła. Stuknięcie wiersza otwiera MPasswordDetail.
-// Dane i akcje z PageTable (`renderPhone`, jeden magazyn z tabelą webu). Teksty jawne nie trafiają do stanu listy:
+// Dane i akcje z PageTable (`renderPhone`, jeden magazyn z tabelą webu); `rows` to wiersze aktywnego widoku. Teksty jawne nie trafiają do stanu listy:
 // sprawdzenie słabych haseł zostawia tylko id wierszy.
 export function MPasswords({
   api,
@@ -28,7 +28,18 @@ export function MPasswords({
 }: {
   api: Pick<
     PhoneTableApi,
-    "fields" | "rows" | "readOnly" | "createOption" | "removeOption" | "newRow" | "editRow" | "updateCell" | "planClipboardClear" | "today"
+    | "fields"
+    | "rows"
+    | "view"
+    | "patchView"
+    | "readOnly"
+    | "createOption"
+    | "removeOption"
+    | "newRow"
+    | "editRow"
+    | "updateCell"
+    | "planClipboardClear"
+    | "today"
   >;
   // Strefa z profilu do „Zmienione” w szczegółach
   timezone: string;
@@ -257,7 +268,18 @@ export function MPasswords({
           </div>
         )}
 
-        {widoczne.length === 0 ? (
+        {rows.length === 0 && api.view.filters.length > 0 ? (
+          <div className="flex flex-col items-center gap-2 py-2">
+            <p className="m-0 text-sm text-muted-foreground">Brak wyników</p>
+            <button
+              type="button"
+              onClick={() => void api.patchView({ filters: [] })}
+              className="min-h-11 cursor-pointer rounded-xl border border-black/12 bg-white px-4 font-[inherit] text-sm font-medium text-[#18181b]"
+            >
+              Wyczyść filtr
+            </button>
+          </div>
+        ) : widoczne.length === 0 ? (
           <p className="m-0 text-center text-[13px] text-muted-foreground">
             {zawezone ? "Nic nie znaleziono." : "Brak haseł. Dodaj pierwsze przyciskiem +."}
           </p>

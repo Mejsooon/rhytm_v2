@@ -22,7 +22,8 @@ const TON_STATUSU: Record<string, string> = {
 
 // Moduł Strony WWW na telefonie (MNWebsites.dc.html): nagłówek („Wstecz”, menu, czarny „+”), tytuł z podpisem,
 // szukajka i jedna karta: glob w szarym kwadracie, nazwa, „adres · klient · hosting”, po prawej plakietka Statusu.
-// Kolejność jak w tabeli (pozycja). Pola i opcje szablonu szukamy po nazwie, typie i etykiecie jak MBooks.
+// Lista to wiersze aktywnego widoku (`api.rows`: jego filtry i sort, bez sortu pozycja), podpis liczy wszystkie.
+// Pola i opcje szablonu szukamy po nazwie, typie i etykiecie jak MBooks.
 export function MWebsites({
   title,
   api,
@@ -30,7 +31,10 @@ export function MWebsites({
   menu,
 }: {
   title: string;
-  api: Pick<PhoneTableApi, "fields" | "allRows" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow">;
+  api: Pick<
+    PhoneTableApi,
+    "fields" | "rows" | "allRows" | "view" | "patchView" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
+  >;
   today: IsoDate;
   menu?: React.ReactNode;
 }) {
@@ -52,35 +56,34 @@ export function MWebsites({
   const statusPole = pole("status");
   const hostPole = pole("host");
 
-  const pozycje = R.slice()
-    .sort((a, b) => a.position - b.position)
-    .map((wiersz) => {
-      const n = nazwaPole ? normalizeValue(nazwaPole, wiersz.values[nazwaPole.id]) : null;
-      const u = urlPole ? normalizeValue(urlPole, wiersz.values[urlPole.id]) : null;
-      const k = klientPole ? normalizeValue(klientPole, wiersz.values[klientPole.id]) : null;
-      const s = statusPole ? normalizeValue(statusPole, wiersz.values[statusPole.id]) : null;
-      const h = hostPole ? normalizeValue(hostPole, wiersz.values[hostPole.id]) : null;
-      const opcjaStatusu = statusPole?.config.options?.find((o) => o.id === s);
-      return {
-        wiersz,
-        nazwa: typeof n === "string" && n.trim() !== "" ? n : (nazwaPole?.config.empty_label ?? "Bez nazwy"),
-        adres: typeof u === "string" ? u.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "") : "",
-        klient: typeof k === "string" ? k.trim() : "",
-        hosting: hostPole?.config.options?.find((o) => o.id === h)?.label ?? "",
-        status: opcjaStatusu
-          ? {
-              klucz: tpl.fields.find((f) => f.key === "status")?.config?.options?.find((o) => o.label === opcjaStatusu.label)?.key ?? "",
-              etykieta: opcjaStatusu.label,
-            }
-          : null,
-      };
-    });
+  const pozycje = R.map((wiersz) => {
+    const n = nazwaPole ? normalizeValue(nazwaPole, wiersz.values[nazwaPole.id]) : null;
+    const u = urlPole ? normalizeValue(urlPole, wiersz.values[urlPole.id]) : null;
+    const k = klientPole ? normalizeValue(klientPole, wiersz.values[klientPole.id]) : null;
+    const s = statusPole ? normalizeValue(statusPole, wiersz.values[statusPole.id]) : null;
+    const h = hostPole ? normalizeValue(hostPole, wiersz.values[hostPole.id]) : null;
+    const opcjaStatusu = statusPole?.config.options?.find((o) => o.id === s);
+    return {
+      wiersz,
+      nazwa: typeof n === "string" && n.trim() !== "" ? n : (nazwaPole?.config.empty_label ?? "Bez nazwy"),
+      adres: typeof u === "string" ? u.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "") : "",
+      klient: typeof k === "string" ? k.trim() : "",
+      hosting: hostPole?.config.options?.find((o) => o.id === h)?.label ?? "",
+      status: opcjaStatusu
+        ? {
+            klucz: tpl.fields.find((f) => f.key === "status")?.config?.options?.find((o) => o.label === opcjaStatusu.label)?.key ?? "",
+            etykieta: opcjaStatusu.label,
+          }
+        : null,
+    };
+  });
 
   const naZywo = pozycje.filter((p) => p.status?.klucz === "live").length;
   const forma = rowsForm(R.length);
 
   const fraza = szukaj.trim().toLowerCase();
-  const widoczne = pozycje.filter(
+  const poId = new Map(pozycje.map((p) => [p.wiersz.id, p]));
+  const widoczne = api.rows.flatMap((r) => poId.get(r.id) ?? []).filter(
     (p) => fraza === "" || p.nazwa.toLowerCase().includes(fraza) || p.adres.toLowerCase().includes(fraza),
   );
 
@@ -139,7 +142,18 @@ export function MWebsites({
           />
         </label>
 
-        {widoczne.length === 0 ? (
+        {api.rows.length === 0 && api.view.filters.length > 0 ? (
+          <div className="flex flex-col items-center gap-2 py-2">
+            <p className="m-0 text-sm text-muted-foreground">Brak wyników</p>
+            <button
+              type="button"
+              onClick={() => void api.patchView({ filters: [] })}
+              className="min-h-11 cursor-pointer rounded-xl border border-black/12 bg-white px-4 font-[inherit] text-sm font-medium text-[#18181b]"
+            >
+              Wyczyść filtr
+            </button>
+          </div>
+        ) : widoczne.length === 0 ? (
           <p className="m-0 text-center text-xs text-muted-foreground">
             {R.length === 0 ? "Brak stron. Dodaj pierwszą przyciskiem +." : "Brak stron dla tej frazy."}
           </p>

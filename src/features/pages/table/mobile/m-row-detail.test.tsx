@@ -8,12 +8,13 @@ import { MRowDetail } from "./m-row-detail";
 
 const DZIS = "2026-11-15";
 
-function widok(readOnly = false) {
+function widok(readOnly = false, ukryte: (pola: { id: string; name: string }[]) => string[] = () => []) {
   const strona = stronaTestowa("websites", "Strony WWW", [
     { Nazwa: "Fanaberia", Klient: "Fanaberia", Status: "Na żywo", Hosting: "Framer" },
   ]);
   const blok = strona.blocks.find((b) => b.type === "table")!;
   const api = {
+    view: { name: "Wszystkie", filters: [], sort: [], groupBy: null, hiddenFieldIds: ukryte(blok.fields) },
     updateCell: vi.fn(async () => true),
     deleteRow: vi.fn(async () => true),
     duplicateRow: vi.fn(async () => true),
@@ -91,6 +92,13 @@ describe("MRowDetail (MNRowEdit)", () => {
     await user.click(screen.getByRole("button", { name: "Duplikuj" }));
     expect(api.duplicateRow).toHaveBeenCalledWith(blok.rows[0]);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("nie pokazuje pól ukrytych w aktywnym widoku, tytuł zostaje", () => {
+    widok(false, (pola) => pola.filter((f) => f.name === "Klient" || f.name === "Nazwa").map((f) => f.id));
+    expect(screen.queryByText("Klient")).not.toBeInTheDocument();
+    expect(screen.getByText("Hosting")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fanaberia" })).toBeInTheDocument();
   });
 
   it("readOnly: bez edycji, podpisu i przycisków", async () => {

@@ -3,6 +3,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import type { PageField } from "../../fields";
+import type { PageRow } from "../../table-model";
+import type { PhoneTableApi } from "../page-table";
 import { stronaTestowa } from "../test-page";
 import { MWebsites } from "./m-websites";
 
@@ -17,12 +20,22 @@ const WIERSZE: Record<string, unknown>[] = [
   { Nazwa: "Kwiaciarnia Lena", URL: "https://kwiaciarnia-lena.pl", Klient: "Kwiaciarnia Lena", Status: "Wycena", Hosting: "Framer" },
 ];
 
-function widok(wiersze: Record<string, unknown>[] = WIERSZE) {
+const BEZ_WIDOKU: PhoneTableApi["view"] = { name: "Wszystkie", filters: [], sort: [], groupBy: null, hiddenFieldIds: [] };
+
+function widok(
+  wiersze: Record<string, unknown>[] = WIERSZE,
+  // Wiersze aktywnego widoku (api.rows) i sam widok z pól i wierszy bloku
+  widokTelefonu?: (fields: PageField[], rows: PageRow[]) => { rows?: PageRow[]; view?: Partial<PhoneTableApi["view"]> },
+) {
   const strona = stronaTestowa("websites", "Strony WWW", wiersze);
   const blok = strona.blocks.find((b) => b.type === "table")!;
+  const zmiana = widokTelefonu?.(blok.fields, blok.rows) ?? {};
   const nowy = { id: "row-nowy", values: {}, position: 99, deletedAt: null };
   const api = {
     fields: blok.fields,
+    rows: zmiana.rows ?? blok.rows,
+    view: { ...BEZ_WIDOKU, ...zmiana.view },
+    patchView: vi.fn(async () => true),
     allRows: blok.rows,
     readOnly: false,
     addRow: vi.fn(async () => nowy),
@@ -89,6 +102,29 @@ describe("MWebsites (MNWebsites)", () => {
     await user.clear(pole);
     await user.type(pole, "mejson.dev");
     expect(nazwy()).toEqual(["Portfolio"]);
+  });
+
+  it("lista z wierszy aktywnego widoku: filtr ukrywa, sort zmienia kolejność, podpis ze wszystkich", () => {
+    widok(WIERSZE, (fields, rows) => {
+      const n = fields.find((f) => f.isTitle)!;
+      return {
+        rows: rows.filter((r) => r.values[n.id] !== "rhytm").sort((a, b) => String(a.values[n.id]).localeCompare(String(b.values[n.id]))),
+        view: { sort: [{ field_id: n.id, dir: "asc" }], filters: [{ field_id: n.id, op: "not_equals", value: "rhytm" }] },
+      };
+    });
+    expect(nazwy()).toEqual(["Fanaberia", "Kwiaciarnia Lena", "Portfolio", "rhytm — landing"]);
+    expect(screen.getByText("5 stron · 2 na żywo")).toBeInTheDocument();
+  });
+
+  it("pusty wynik przy filtrze widoku: „Brak wyników” i „Wyczyść filtr”", async () => {
+    const user = userEvent.setup();
+    const { api } = widok(WIERSZE, (fields) => ({
+      rows: [],
+      view: { filters: [{ field_id: fields[0].id, op: "contains", value: "zzz" }] },
+    }));
+    expect(screen.getByText("Brak wyników")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Wyczyść filtr" }));
+    expect(api.patchView).toHaveBeenCalledWith({ filters: [] });
   });
 
   it("stuknięcie wiersza otwiera arkusz Strona WWW", async () => {

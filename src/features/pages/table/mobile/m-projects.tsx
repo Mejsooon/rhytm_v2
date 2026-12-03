@@ -8,6 +8,7 @@ import { Button, Segment, type IsoDate } from "@/components/controls";
 import { cn } from "@/lib/utils";
 import { normalizeValue } from "../../fields";
 import { rowsForm } from "../../rows-label";
+import { groupRows } from "../../table-views";
 import { TEMPLATES } from "../../templates";
 import type { PhoneTableApi } from "../page-table";
 import { MRowDetail, RZECZOWNIK } from "./m-row-detail";
@@ -32,6 +33,8 @@ const KOLEJNOSC = ["wip", "todo", "paused", "done"];
 // Tablica to tablica webu z PageTable (`board`, null bez pola Statusu: wtedy bez przełącznika); jej karta otwiera
 // ten sam arkusz MRowDetail co Lista.
 // Pola i opcje szablonu szukamy po nazwie, typie i etykiecie jak MBooks.
+// Lista i Tablica to wiersze aktywnego widoku (`api.rows`: filtry i sort), podpis liczy wszystkie. Grupa widoku
+// (pole Wyboru albo Statusu inne niż Status szablonu) dzieli listę na sekcje z szarymi plakietkami.
 export function MProjects({
   title,
   api,
@@ -40,7 +43,10 @@ export function MProjects({
   board,
 }: {
   title: string;
-  api: Pick<PhoneTableApi, "fields" | "allRows" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow">;
+  api: Pick<
+    PhoneTableApi,
+    "fields" | "rows" | "allRows" | "view" | "patchView" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
+  >;
   today: IsoDate;
   menu?: React.ReactNode;
   board: PhoneTableApi["board"];
@@ -89,15 +95,35 @@ export function MProjects({
   const forma = rowsForm(R.length);
 
   const fraza = szukaj.trim().toLowerCase();
-  // Status w kolejności makiety (bez statusu na końcu), w grupie termin rosnąco, bez terminu na końcu
+  // Status w kolejności makiety (bez statusu na końcu), w grupie termin rosnąco, bez terminu na końcu.
+  // Sort widoku zastępuje termin (sort tablicy jest stabilny, więc w Statusie zostaje kolejność api.rows).
   const miejsce = (k: string | undefined) => (k && KOLEJNOSC.includes(k) ? KOLEJNOSC.indexOf(k) : KOLEJNOSC.length);
-  const widoczne = pozycje
+  const poId = new Map(pozycje.map((p) => [p.wiersz.id, p]));
+  const widoczne = api.rows
+    .flatMap((r) => poId.get(r.id) ?? [])
     .filter((p) => fraza === "" || p.nazwa.toLowerCase().includes(fraza))
     .sort(
       (a, b) =>
         miejsce(a.status?.klucz) - miejsce(b.status?.klucz) ||
-        (a.termin === b.termin ? 0 : a.termin === null ? 1 : b.termin === null ? -1 : a.termin < b.termin ? -1 : 1),
+        (api.view.sort.length > 0 || a.termin === b.termin
+          ? 0
+          : a.termin === null
+            ? 1
+            : b.termin === null
+              ? -1
+              : a.termin < b.termin
+                ? -1
+                : 1),
     );
+  // Grupa aktywnego widoku: tylko pole Wyboru albo Statusu (Status szablonu to zwykła lista po Statusie)
+  const poleGrupy = fields.find(
+    (f) => f.id === api.view.groupBy && (f.type === "select" || f.type === "status") && f.id !== statusPole?.id,
+  );
+  const grupy = poleGrupy
+    ? groupRows(fields, widoczne.map((p) => p.wiersz), poleGrupy.id)
+        .map((g) => ({ klucz: g.key, nazwa: g.label, lista: g.rows.flatMap((r) => poId.get(r.id) ?? []) }))
+        .filter((g) => g.lista.length > 0)
+    : null;
 
   const wiersz = wybrany === null ? null : (R.find((r) => r.id === wybrany) ?? null);
 
@@ -111,6 +137,60 @@ export function MProjects({
       setDodaje(false);
     }
   }
+
+  // Wiersz listy (.mn-r): nazwa, plakietki Statusu i Obszaru, po prawej termin albo repo
+  const wierszListy = (p: (typeof widoczne)[number]) => {
+    let prawa = p.repo || "bez terminu";
+    let pilny = false;
+    if (p.termin) {
+      // Własny zapis zamiast relativeDue: inne słowa („za 3 dni”, „5 dni temu”) i część względna tylko do 14 dni
+      const [r, m, d] = p.termin.split("-");
+      const dni = Math.round((Date.parse(p.termin) - Date.parse(today)) / 864e5);
+      const wzgledny =
+        dni < 0 ? `${-dni} ${dni === -1 ? "dzień" : "dni"} temu` : dni === 0 ? "dziś" : dni === 1 ? "jutro" : `za ${dni} dni`;
+      prawa = `do ${Number(d)}.${m}${r === today.slice(0, 4) ? "" : `.${r}`}${dni <= 14 ? ` · ${wzgledny}` : ""}`;
+      pilny = dni <= 3 && p.status?.klucz !== "done";
+    }
+    return (
+      <button
+        key={p.wiersz.id}
+        type="button"
+        onClick={() => setWybrany(p.wiersz.id)}
+        className="flex min-h-14 w-full cursor-pointer items-start gap-3 border-0 border-b border-black/6 bg-white px-3.5 py-3 text-left font-[inherit] text-inherit last:border-b-0 hover:bg-[#fafafa]"
+      >
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <b className="truncate text-[15px] font-medium">{p.nazwa}</b>
+          {(p.status || p.obszar) && (
+            <span className="flex items-center gap-1.5">
+              {p.status && (
+                <span
+                  className={cn(
+                    "inline-flex h-[22px] items-center gap-[5px] rounded-md px-[7px] text-xs font-medium whitespace-nowrap before:size-1.5 before:flex-none before:rounded-full before:bg-current before:content-['']",
+                    TON_STATUSU[p.status.klucz] ?? TON_STATUSU.todo,
+                  )}
+                >
+                  {p.status.etykieta}
+                </span>
+              )}
+              {p.obszar && (
+                <span
+                  className={cn(
+                    "inline-flex h-5 items-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap",
+                    TON_OBSZARU[p.obszar.klucz] ?? "bg-[#f4f4f5] text-[#52525b]",
+                  )}
+                >
+                  {p.obszar.etykieta}
+                </span>
+              )}
+            </span>
+          )}
+        </span>
+        <span className={cn("pt-0.5 text-xs whitespace-nowrap", pilny ? "font-semibold text-[#92400e]" : "text-[#6b6b73]")}>
+          {prawa}
+        </span>
+      </button>
+    );
+  };
 
   return (
     <div className="-mx-4 -mt-2 flex flex-col bg-[#fafafa]">
@@ -168,66 +248,36 @@ export function MProjects({
 
         {uklad === "board" && board !== null ? (
           <div className="-mx-4 overflow-x-auto px-4">{board((r) => setWybrany(r.id))}</div>
+        ) : api.rows.length === 0 && api.view.filters.length > 0 ? (
+          <div className="flex flex-col items-center gap-2 py-2">
+            <p className="m-0 text-sm text-muted-foreground">Brak wyników</p>
+            <button
+              type="button"
+              onClick={() => void api.patchView({ filters: [] })}
+              className="min-h-11 cursor-pointer rounded-xl border border-black/12 bg-white px-4 font-[inherit] text-sm font-medium text-[#18181b]"
+            >
+              Wyczyść filtr
+            </button>
+          </div>
         ) : widoczne.length === 0 ? (
           <p className="m-0 text-center text-xs text-muted-foreground">
             {R.length === 0 ? "Brak projektów. Dodaj pierwszy przyciskiem +." : "Brak projektów dla tej frazy."}
           </p>
+        ) : grupy ? (
+          grupy.map((g) => (
+            <section key={g.klucz} aria-label={g.nazwa} className="flex flex-col gap-2.5">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex h-[22px] items-center rounded-md bg-[#f4f4f5] px-[7px] text-xs font-medium whitespace-nowrap text-[#52525b]">
+                  {g.nazwa}
+                </span>
+                <span className="text-xs text-[#6b6b73]">{g.lista.length}</span>
+              </div>
+              <div className="overflow-hidden rounded-2xl border border-black/8 bg-white">{g.lista.map(wierszListy)}</div>
+            </section>
+          ))
         ) : (
           // .mn-grp / .mn-r
-          <div className="overflow-hidden rounded-2xl border border-black/8 bg-white">
-            {widoczne.map((p) => {
-              let prawa = p.repo || "bez terminu";
-              let pilny = false;
-              if (p.termin) {
-                // Własny zapis zamiast relativeDue: inne słowa („za 3 dni”, „5 dni temu”) i część względna tylko do 14 dni
-                const [r, m, d] = p.termin.split("-");
-                const dni = Math.round((Date.parse(p.termin) - Date.parse(today)) / 864e5);
-                const wzgledny =
-                  dni < 0 ? `${-dni} ${dni === -1 ? "dzień" : "dni"} temu` : dni === 0 ? "dziś" : dni === 1 ? "jutro" : `za ${dni} dni`;
-                prawa = `do ${Number(d)}.${m}${r === today.slice(0, 4) ? "" : `.${r}`}${dni <= 14 ? ` · ${wzgledny}` : ""}`;
-                pilny = dni <= 3 && p.status?.klucz !== "done";
-              }
-              return (
-                <button
-                  key={p.wiersz.id}
-                  type="button"
-                  onClick={() => setWybrany(p.wiersz.id)}
-                  className="flex min-h-14 w-full cursor-pointer items-start gap-3 border-0 border-b border-black/6 bg-white px-3.5 py-3 text-left font-[inherit] text-inherit last:border-b-0 hover:bg-[#fafafa]"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <b className="truncate text-[15px] font-medium">{p.nazwa}</b>
-                    {(p.status || p.obszar) && (
-                      <span className="flex items-center gap-1.5">
-                        {p.status && (
-                          <span
-                            className={cn(
-                              "inline-flex h-[22px] items-center gap-[5px] rounded-md px-[7px] text-xs font-medium whitespace-nowrap before:size-1.5 before:flex-none before:rounded-full before:bg-current before:content-['']",
-                              TON_STATUSU[p.status.klucz] ?? TON_STATUSU.todo,
-                            )}
-                          >
-                            {p.status.etykieta}
-                          </span>
-                        )}
-                        {p.obszar && (
-                          <span
-                            className={cn(
-                              "inline-flex h-5 items-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap",
-                              TON_OBSZARU[p.obszar.klucz] ?? "bg-[#f4f4f5] text-[#52525b]",
-                            )}
-                          >
-                            {p.obszar.etykieta}
-                          </span>
-                        )}
-                      </span>
-                    )}
-                  </span>
-                  <span className={cn("pt-0.5 text-xs whitespace-nowrap", pilny ? "font-semibold text-[#92400e]" : "text-[#6b6b73]")}>
-                    {prawa}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <div className="overflow-hidden rounded-2xl border border-black/8 bg-white">{widoczne.map(wierszListy)}</div>
         )}
       </div>
 

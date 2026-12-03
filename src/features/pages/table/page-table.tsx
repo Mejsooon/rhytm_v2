@@ -41,7 +41,7 @@ import type { LoadedBlock } from "../load-page";
 import { moduleKpis } from "../module-kpis";
 import { TEMPLATES, templateSummaries, type TemplateKey } from "../templates";
 import { rowsForm, rowsLabel } from "../rows-label";
-import { summarize, visibleRows, type PageRow, type TableSettings } from "../table-model";
+import { summarize, visibleRows, type FilterCond, type PageRow, type SortKey, type TableSettings } from "../table-model";
 import { toCsv } from "../csv";
 import { effectiveView, groupRows, searchRows, viewCount } from "../table-views";
 import { AddFieldDialog } from "./add-field-dialog";
@@ -79,10 +79,17 @@ const RAMKA_PRZEWIJANA =
 // czyli jeden stan (bez drugiego wczytywania), oraz akcje magazynu i arkusza wiersza
 export type PhoneTableApi = {
   fields: PageField[];
-  // Wiersze po filtrze modułu (wyszukiwarka i Kategoria), bez usuniętych
+  // Wiersze po filtrach i sorcie aktywnego widoku (bez szukajki webu), bez usuniętych
   rows: PageRow[];
-  // Wszystkie żywe wiersze, bez filtrów (karty Subskrypcji)
+  // Wszystkie żywe wiersze, bez filtrów (liczniki i sumy modułów)
   allRows: PageRow[];
+  // Aktywny widok (zapisany albo „Wszystkie”)
+  view: { name: string; filters: FilterCond[]; sort: SortKey[]; groupBy: string | null; hiddenFieldIds: string[] };
+  // Zmiana aktywnego widoku (store.patchView)
+  patchView: (patch: Partial<{ filters: FilterCond[]; sort: SortKey[]; hidden_field_ids: string[] }>) => Promise<boolean>;
+  setGroupBy: (fieldId: string | null) => Promise<boolean>;
+  // Nowa kolumna na końcu (store.addField; błąd pokazuje toast)
+  addField: (input: { name: string; type: FieldType; config: FieldConfig }) => Promise<void>;
   readOnly: boolean;
   createOption: (field: PageField, label: string) => Promise<string | null>;
   removeOption: (field: PageField, optionId: string) => Promise<boolean>;
@@ -366,15 +373,12 @@ export function PageTable({
   const widocznePola = fields.filter((f) => !ukryte.has(f.id));
   // Widok wg filtra i sortu; przy przypiętym wierszu kolejność z chwili przypięcia (patrz `przypiety`)
   // Szukana fraza (stan klienta) zawęża wiersze po filtrach widoku; sekrety nie są przeszukiwane.
-  const wedlugUstawien = React.useMemo(() => {
+  // Telefon nie ma szukajki webu: dostaje wiersze po filtrach i sorcie aktywnego widoku (jak web, bez frazy)
+  const wierszeTelefonu = React.useMemo(() => {
     const v = effectiveView(settings);
-    return searchRows(fields, visibleRows(fields, rows, { ...settings, filters: v.filters, sort: v.sort }, null, today), store.query);
-  }, [fields, rows, settings, store.query, today]);
-  // Telefon (MSubs, MPasswords) nie zna zakładek webu ani szukajki: dostaje wiersze po samych filtrach i sorcie „Wszystkich”
-  const wierszeTelefonu = React.useMemo(
-    () => visibleRows(fields, rows, { ...settings, filters: settings.filters, sort: settings.sort }, null, today),
-    [fields, rows, settings, today],
-  );
+    return visibleRows(fields, rows, { ...settings, filters: v.filters, sort: v.sort }, null, today);
+  }, [fields, rows, settings, today]);
+  const wedlugUstawien = React.useMemo(() => searchRows(fields, wierszeTelefonu, store.query), [fields, wierszeTelefonu, store.query]);
   // Przypięty wiersz usunięty (kosz, odświeżenie): przypięcie znika, widok liczy się normalnie
   if (przypiety && !zywe.some((r) => r.id === przypiety.id)) setPrzypiety(null);
   const widoczneWiersze = React.useMemo(() => {
@@ -752,6 +756,16 @@ export function PageTable({
             fields,
             rows: wierszeTelefonu,
             allRows: zywe,
+            view: {
+              name: settings.views.find((v) => v.id === settings.active_view_id)?.name ?? "Wszystkie",
+              filters: widok.filters,
+              sort: widok.sort,
+              groupBy: widok.group_by,
+              hiddenFieldIds: widok.hidden_field_ids,
+            },
+            patchView: store.patchView,
+            setGroupBy: store.setGroupBy,
+            addField: store.addField,
             readOnly: tylkoOdczyt,
             createOption: store.createOption,
             removeOption: store.removeOption,
@@ -768,7 +782,7 @@ export function PageTable({
             deleteRow: (r) => store.removeRow(r),
             duplicateRow: (r) => store.duplicateRows([r.id]),
             today,
-            // Wiersze telefonu (bez zakładki i szukajki webu); szukajka MProjects tablicy nie zawęża
+            // Wiersze telefonu (aktywny widok, bez szukajki webu); szukajka MProjects tablicy nie zawęża
             board: poleTablicy
               ? (onOpen) => tablicaDla(wierszeTelefonu, sumyDla(groupRows(fields, wierszeTelefonu, poleTablicy.id), poleTablicy.id), onOpen)
               : null,

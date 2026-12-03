@@ -8,6 +8,7 @@ import { Button, type IsoDate } from "@/components/controls";
 import { cn } from "@/lib/utils";
 import { normalizeValue } from "../../fields";
 import { rowsForm } from "../../rows-label";
+import { groupRows } from "../../table-views";
 import { TEMPLATES } from "../../templates";
 import type { PhoneTableApi } from "../page-table";
 import { MRowDetail, RZECZOWNIK } from "./m-row-detail";
@@ -28,6 +29,8 @@ const OKLADKI = ["#1d4ed8", "#7f1d1d", "#3f7350", "#a16207", "#18181b", "#c2410c
 // chipy, dwie karty (przeczytane w roku, średnia ocena) i grupy według Statusu. Pola i opcje szablonu szukamy
 // po nazwie, typie i etykiecie jak `moduleKpis`, więc przemianowane albo brakujące pole (Postęp) niczego nie psuje.
 // Stuknięcie wiersza i „+” otwierają arkusz MRowDetail; wiersz bierzemy z `api.allRows` przy każdym renderze.
+// Lista to wiersze aktywnego widoku (`api.rows`: filtry i sort), podpis, chipy i karty liczą wszystkie. Grupa widoku
+// (pole Wyboru albo Statusu inne niż Status szablonu) zastępuje grupy Statusu; plakietki grup są wtedy szare.
 export function MBooks({
   title,
   api,
@@ -35,7 +38,10 @@ export function MBooks({
   menu,
 }: {
   title: string;
-  api: Pick<PhoneTableApi, "fields" | "allRows" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow">;
+  api: Pick<
+    PhoneTableApi,
+    "fields" | "rows" | "allRows" | "view" | "patchView" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
+  >;
   today: IsoDate;
   menu?: React.ReactNode;
 }) {
@@ -95,25 +101,39 @@ export function MBooks({
   const ile = (k: string) => pozycje.filter((p) => p.status === k).length;
 
   const fraza = szukaj.trim().toLowerCase();
-  const widoczne = pozycje.filter(
+  const poId = new Map(pozycje.map((p) => [p.wiersz.id, p]));
+  const widoczne = api.rows.flatMap((r) => poId.get(r.id) ?? []).filter(
     (p) =>
       (filtr === "all" || (filtr === "year" ? p.status === "read" && !!p.data?.startsWith(rok) : p.status === filtr)) &&
       (fraza === "" || p.tytul.toLowerCase().includes(fraza) || p.autor.toLowerCase().includes(fraza)),
   );
+  // Grupa aktywnego widoku: tylko pole Wyboru albo Statusu (inne niż Status szablonu, który dają grupy niżej)
+  const poleGrupy = fields.find(
+    (f) => f.id === api.view.groupBy && (f.type === "select" || f.type === "status") && f.id !== statusPole?.id,
+  );
   // Grupy w kolejności makiety; wiersze bez statusu na końcu, żeby nie znikały
-  const grupy = [
-    { klucz: "reading" as const, nazwa: "Czytam" },
-    { klucz: "read" as const, nazwa: "Przeczytane" },
-    { klucz: "want" as const, nazwa: "Chcę przeczytać" },
-    { klucz: "none" as const, nazwa: "Bez statusu" },
-  ]
-    .map((g) => {
-      const lista = widoczne.filter((p) => p.status === g.klucz);
-      // Przeczytane: najnowsza data na górze, bez daty na końcu
-      if (g.klucz === "read") lista.sort((a, b) => (a.data === b.data ? 0 : a.data === null ? 1 : b.data === null ? -1 : a.data < b.data ? 1 : -1));
-      return { ...g, lista };
-    })
-    .filter((g) => g.lista.length > 0);
+  const grupy = (
+    poleGrupy
+      ? groupRows(fields, widoczne.map((p) => p.wiersz), poleGrupy.id).map((g) => ({
+          klucz: g.key,
+          nazwa: g.label,
+          ton: TON.none,
+          lista: g.rows.flatMap((r) => poId.get(r.id) ?? []),
+        }))
+      : [
+          { klucz: "reading" as const, nazwa: "Czytam" },
+          { klucz: "read" as const, nazwa: "Przeczytane" },
+          { klucz: "want" as const, nazwa: "Chcę przeczytać" },
+          { klucz: "none" as const, nazwa: "Bez statusu" },
+        ].map((g) => {
+          const lista = widoczne.filter((p) => p.status === g.klucz);
+          // Przeczytane: najnowsza data na górze, bez daty na końcu (sort widoku ma pierwszeństwo)
+          if (g.klucz === "read" && api.view.sort.length === 0) {
+            lista.sort((a, b) => (a.data === b.data ? 0 : a.data === null ? 1 : b.data === null ? -1 : a.data < b.data ? 1 : -1));
+          }
+          return { ...g, ton: TON[g.klucz], lista };
+        })
+  ).filter((g) => g.lista.length > 0);
 
   const wiersz = wybrany === null ? null : (R.find((r) => r.id === wybrany) ?? null);
 
@@ -213,16 +233,29 @@ export function MBooks({
           </div>
         </div>
 
-        {grupy.length === 0 && (
-          <p className="m-0 text-center text-xs text-muted-foreground">
-            {R.length === 0 ? "Brak książek. Dodaj pierwszą przyciskiem +." : "Brak książek w tym filtrze."}
-          </p>
+        {api.rows.length === 0 && api.view.filters.length > 0 ? (
+          <div className="flex flex-col items-center gap-2 py-2">
+            <p className="m-0 text-sm text-muted-foreground">Brak wyników</p>
+            <button
+              type="button"
+              onClick={() => void api.patchView({ filters: [] })}
+              className="min-h-11 cursor-pointer rounded-xl border border-black/12 bg-white px-4 font-[inherit] text-sm font-medium text-[#18181b]"
+            >
+              Wyczyść filtr
+            </button>
+          </div>
+        ) : (
+          grupy.length === 0 && (
+            <p className="m-0 text-center text-xs text-muted-foreground">
+              {R.length === 0 ? "Brak książek. Dodaj pierwszą przyciskiem +." : "Brak książek w tym filtrze."}
+            </p>
+          )
         )}
 
         {grupy.map((g) => (
-          <section key={g.klucz} className="flex flex-col gap-2.5">
+          <section key={g.klucz} aria-label={g.nazwa} className="flex flex-col gap-2.5">
             <div className="flex items-center gap-2">
-              <span className={cn("inline-flex h-[22px] items-center rounded-md px-[7px] text-xs font-medium whitespace-nowrap", TON[g.klucz])}>
+              <span className={cn("inline-flex h-[22px] items-center rounded-md px-[7px] text-xs font-medium whitespace-nowrap", g.ton)}>
                 {g.nazwa}
               </span>
               <span className="text-xs text-[#6b6b73]">{g.lista.length}</span>
