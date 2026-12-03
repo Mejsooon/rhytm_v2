@@ -90,6 +90,7 @@ export function useTableStore(
       surowe.collapsed_groups && typeof surowe.collapsed_groups === "object" && !Array.isArray(surowe.collapsed_groups)
         ? surowe.collapsed_groups
         : {},
+    year_goal: typeof surowe.year_goal === "number" ? surowe.year_goal : null,
   };
 
   const [fields, setFields] = useState<PageField[]>(block.fields);
@@ -830,6 +831,9 @@ export function useTableStore(
   async function setLayout(layout: TableView["layout"]): Promise<boolean> {
     return patchView({ layout });
   }
+  async function setYearGoal(n: number): Promise<boolean> {
+    return patchSettings({ year_goal: n });
+  }
 
   // Zwinięcie / rozwinięcie grupy w bieżącym widoku (klucz widoku albo "all" dla „Wszystkich”)
   async function toggleGroup(key: string): Promise<boolean> {
@@ -1393,6 +1397,7 @@ export function useTableStore(
     deleteView,
     setGroupBy,
     setLayout,
+    setYearGoal,
     toggleGroup,
     startEdit,
     addRowDraft,

@@ -154,6 +154,7 @@ export function viewCount(fields: PageField[], rows: PageRow[], view: EffectiveV
     group_by: null,
     layout: "table",
     collapsed_groups: {},
+    year_goal: null,
   };
   return visibleRows(fields, rows, bezSortu, view.filters, today).length;
 }

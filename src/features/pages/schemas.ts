@@ -141,6 +141,8 @@ export const tableSettingsPatchSchema = z.object({
   active_view_id: z.string().min(1).max(64).nullable().optional(),
   group_by: z.string().min(1).max(64).nullable().optional(),
   layout: z.enum(["table", "board"]).optional(),
+  // Roczny cel modułu (Książki: „Przeczytane w roku / cel”)
+  year_goal: z.number().int().min(1).max(1000).optional(),
   // Zwinięte grupy: do 50 kluczy (widoki i „all”), do 200 wpisów w kluczu
   collapsed_groups: z
     .record(z.string().max(64), z.array(z.string().max(64)).max(200))

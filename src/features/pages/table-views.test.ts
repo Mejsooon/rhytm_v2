@@ -39,6 +39,7 @@ const ustawienia: TableSettings = {
   group_by: "s",
   layout: "board",
   collapsed_groups: {},
+  year_goal: null,
 };
 
 describe("effectiveView", () => {

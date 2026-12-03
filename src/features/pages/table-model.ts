@@ -114,6 +114,8 @@ export type TableSettings = {
   layout: "table" | "board";
   // id widoku albo "all" → klucze zwiniętych grup
   collapsed_groups: Record<string, string[]>;
+  // Roczny cel (Książki); null = domyślne 12
+  year_goal: number | null;
 };
 
 // Widok zapisany w ustawieniach tabeli (poza „Wszystkie”)
@@ -131,7 +133,7 @@ export type TableView = {
 // (brakujące klucze czytamy z domyślnymi wartościami)
 export type StoredTableSettings = Omit<
   TableSettings,
-  "views" | "active_view_id" | "group_by" | "layout" | "collapsed_groups"
+  "views" | "active_view_id" | "group_by" | "layout" | "collapsed_groups" | "year_goal"
 >;
 
 // Odmiana polska: 1 / 2-4 (poza 12-14) / reszta
