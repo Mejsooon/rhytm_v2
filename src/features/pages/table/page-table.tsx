@@ -270,6 +270,8 @@ export function PageTable({
   if (poprzedniStatus !== vault.status) {
     setPoprzedniStatus(vault.status);
     setOdsloniete([]);
+    // Odszyfrowane hasła kafelków też nie zostają w pamięci po blokadzie
+    setHasla(null);
   }
   // Zmiana układu (próg 800 px) chowa odsłonięte sekrety, żeby tekst nie zostawał w ukrytym układzie
   React.useEffect(() => {

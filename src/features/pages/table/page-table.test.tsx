@@ -1150,6 +1150,18 @@ describe("PageTable", () => {
       expect(screen.queryByRole("region", { name: "Podsumowanie" })).toBeNull();
     });
 
+    it("blokada sejfu zapomina odszyfrowane hasła: po ponownym otwarciu nic nie wraca przed nowym odszyfrowaniem", async () => {
+      stanSejfu("odblokowany");
+      const { rerender } = render(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
+      expect(await screen.findByRole("region", { name: "Podsumowanie" })).toHaveTextContent("Słabe hasła1");
+      stanSejfu("zablokowany");
+      rerender(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
+      stanSejfu("odblokowany");
+      vault.state.decrypt = vi.fn(() => new Promise<string>(() => {}));
+      rerender(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
+      expect(screen.queryByRole("region", { name: "Podsumowanie" })).toBeNull();
+    });
+
     it("odblokowany: kolumna „Akcje”, plakietki „szyfr.”, bez „+” dodającego kolumnę", () => {
       stanSejfu("odblokowany");
       render(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
