@@ -98,6 +98,8 @@ export type PhoneTableApi = {
   deleteRow: (row: PageRow) => Promise<boolean>;
   duplicateRow: (row: PageRow) => Promise<boolean>;
   today: IsoDate;
+  // Tablica webu (BoardView) dla przełącznika „Tablica” na telefonie; null bez pola Wyboru albo Statusu
+  board: React.ReactNode;
   // Hasło trafiło do schowka (bez tekstu): tabela planuje czyszczenie po 30 s tym samym mechanizmem co komórki webu.
   // Zwraca false, gdy sejf zablokował się albo tabela zniknęła w trakcie zapisu (schowek wyczyszczony od razu).
   planClipboardClear: () => boolean;
@@ -693,6 +695,53 @@ export function PageTable({
         ? (edytowany.values[tytulowe.id] as string)
         : (tytulowe?.config.empty_label ?? "Bez tytułu");
 
+  // Tablica webu; ten sam węzeł dostaje telefon Projektów (MProjects, przełącznik „Tablica”)
+  const tablicaWezel = (
+    <BoardView
+      fields={fields}
+      // Pole „Repo” szablonu Projektów nie trafia na kartę (S2Table: c.k !== 'repo')
+      visibleFields={widocznePola.filter((f) => f.id !== poleRepoTablicy?.id)}
+      rows={widoczneWiersze}
+      boardField={poleTablicy}
+      today={today}
+      readOnly={tylkoOdczyt}
+      passwords={modul}
+      summaries={sumyGrup}
+      adding={dodawanie}
+      addField={
+        modul ? undefined : (
+          <AddFieldDialog
+            openRef={otworzNowePole}
+            allowSecret={false}
+            fields={fields}
+            onAdd={(input) => void store.addField(input)}
+          />
+        )
+      }
+      // Zapis z cofnięciem i toastem po błędzie (Review Focus 4) robi store.updateCell
+      onMove={(r, wartosc) => {
+        if (poleTablicy) void store.updateCell(r, poleTablicy, wartosc);
+      }}
+      onAdd={(wartosc) => void dodajNaTablicy(wartosc)}
+      onOpen={(r) => {
+        setWArkuszu(true);
+        void store.startEdit(r);
+      }}
+      newCardId={nowaKarta}
+      onNameNew={(r, nazwa) => {
+        setNowaKarta(null);
+        setPrzypiety(null);
+        if (tytulowe) void store.updateCell(r, tytulowe, nazwa);
+      }}
+      // Pusta nowa karta znika po cichu (bez toastu „Usunięto”)
+      onDiscardNew={(r) => {
+        setNowaKarta(null);
+        setPrzypiety(null);
+        void store.removeRow(r, true);
+      }}
+    />
+  );
+
   // Licznik numerów wierszy (kolumna „#”) liczony w trakcie rysowania grup
   let numer = 0;
 
@@ -720,6 +769,7 @@ export function PageTable({
             deleteRow: (r) => store.removeRow(r),
             duplicateRow: (r) => store.duplicateRows([r.id]),
             today,
+            board: poleTablicy ? tablicaWezel : null,
             planClipboardClear: () => zaplanujSchowek(),
           }} />
         </div>
@@ -966,51 +1016,7 @@ export function PageTable({
         {resetSejfu && <VaultResetDialog open onOpenChange={(o) => setResetSejfu(o)} />}
 
         {/* Układ Tablica (S2Table, .kboard) zamiast ramki z tabelą */}
-        {tablica && (
-          <BoardView
-            fields={fields}
-            // Pole „Repo” szablonu Projektów nie trafia na kartę (S2Table: c.k !== 'repo')
-            visibleFields={widocznePola.filter((f) => f.id !== poleRepoTablicy?.id)}
-            rows={widoczneWiersze}
-            boardField={poleTablicy}
-            today={today}
-            readOnly={tylkoOdczyt}
-            passwords={modul}
-            summaries={sumyGrup}
-            adding={dodawanie}
-            addField={
-              modul ? undefined : (
-                <AddFieldDialog
-                  openRef={otworzNowePole}
-                  allowSecret={false}
-                  fields={fields}
-                  onAdd={(input) => void store.addField(input)}
-                />
-              )
-            }
-            // Zapis z cofnięciem i toastem po błędzie (Review Focus 4) robi store.updateCell
-            onMove={(r, wartosc) => {
-              if (poleTablicy) void store.updateCell(r, poleTablicy, wartosc);
-            }}
-            onAdd={(wartosc) => void dodajNaTablicy(wartosc)}
-            onOpen={(r) => {
-              setWArkuszu(true);
-              void store.startEdit(r);
-            }}
-            newCardId={nowaKarta}
-            onNameNew={(r, nazwa) => {
-              setNowaKarta(null);
-              setPrzypiety(null);
-              if (tytulowe) void store.updateCell(r, tytulowe, nazwa);
-            }}
-            // Pusta nowa karta znika po cichu (bez toastu „Usunięto”)
-            onDiscardNew={(r) => {
-              setNowaKarta(null);
-              setPrzypiety(null);
-              void store.removeRow(r, true);
-            }}
-          />
-        )}
+        {tablica && tablicaWezel}
 
         {/* .frame > .inner: ramka 1,5 px, promień 12 px; tabela przewija się poziomo, gdy kolumny się nie mieszczą,
             a stopka „Nowy wiersz” z liczbą wierszy stoi pod nią w tej samej ramce */}

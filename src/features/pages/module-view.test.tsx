@@ -97,7 +97,7 @@ describe("ModuleView", () => {
 
   it("telefon: nagłówek z „Wstecz” do /wiecej i menu modułu", async () => {
     const user = userEvent.setup();
-    render(<ModuleView data={stronaTestowa("projects", "Projekty", [{ Nazwa: "Rhytm" }])} />);
+    render(<ModuleView data={stronaTestowa("websites", "Strony WWW", [{ Nazwa: "Rhytm" }])} />);
     const naglowek = naglowekTelefonu()!;
     expect(within(naglowek).getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
     await user.click(within(naglowek).getByRole("button", { name: "Więcej" }));
@@ -122,6 +122,15 @@ describe("ModuleView", () => {
     render(<ModuleView data={stronaTestowa("books", "Książki", [{ Tytuł: "Diuna", Status: "Czytam" }])} />);
     expect(screen.getByRole("searchbox", { name: "Szukaj w książkach" })).toBeInTheDocument();
     expect(screen.getByText("1 książka · 0 przeczytanych w 2026")).toBeInTheDocument();
+    expect(naglowekTelefonu()).toBeUndefined();
+  });
+
+  it("Projekty na telefonie mają ekran MProjects (bez nagłówka modułu)", () => {
+    render(<ModuleView data={stronaTestowa("projects", "Projekty", [{ Nazwa: "Rhytm", Status: "W toku" }])} />);
+    expect(screen.getByRole("searchbox", { name: "Szukaj w projektach" })).toBeInTheDocument();
+    // Ten sam tekst ma stopka tabeli webu
+    expect(screen.getAllByText("1 projekt · 1 w toku").length).toBeGreaterThan(0);
+    expect(screen.getByRole("radio", { name: "Tablica" })).toBeInTheDocument();
     expect(naglowekTelefonu()).toBeUndefined();
   });
 

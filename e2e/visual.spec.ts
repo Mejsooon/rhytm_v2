@@ -883,16 +883,8 @@ test.describe("ekrany z sesją", () => {
     // Strona z szablonu Books (Books, ColumnMenu, FilterPopover)
     await utworzBooks(page);
     await zrzut(page, "strony-books", projekt);
-    if (projekt !== "web") {
-      // Telefon: Książki mają własny ekran (MNBooks), więc arkusz „Filtr i sortowanie” (CMFilterSheet) na Projektach
-      await utworzProjekty(page);
-      await page.getByRole("button", { name: "Filtr i sortowanie" }).click();
-      await expect(
-        page.getByRole("dialog", { name: "Filtr i widok" }),
-      ).toBeVisible();
-      await zrzut(page, "strony-filtr-arkusz", projekt);
-      await page.getByRole("button", { name: "Gotowe" }).click();
-    }
+    // Telefon: Książki i Projekty mają własne ekrany (MNBooks, MNProjects), więc ogólny arkusz „Filtr i sortowanie”
+    // (CMFilterSheet) zostaje tylko w tabelach użytkownika; jego zrzut wróci z MNFilterSheet w części 2b
     if (projekt === "web") {
       await page
         .getByRole("columnheader")
