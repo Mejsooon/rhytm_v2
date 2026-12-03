@@ -309,7 +309,7 @@ export function MProjects({
         onHide={onHide}
         pageMenu={pageMenu}
       />
-      <MFilterSheet open={arkuszFiltra} api={api} noun="projektów" today={today} onClose={() => setArkuszFiltra(false)} />
+      <MFilterSheet open={arkuszFiltra} api={api} noun={["projekt", "projekty", "projektów"]} today={today} onClose={() => setArkuszFiltra(false)} />
     </div>
   );
 }

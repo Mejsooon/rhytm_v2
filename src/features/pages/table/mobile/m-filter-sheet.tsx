@@ -41,8 +41,8 @@ export function MFilterSheet({
 }: {
   open: boolean;
   api: Pick<PhoneTableApi, "fields" | "allRows" | "view" | "patchView">;
-  // Dopełniacz liczby mnogiej do „Pokaż N …”, np. „książek”
-  noun: string;
+  // Biernik do „Pokaż N …” w trzech formach (1 / 2–4 / reszta i 0), np. książkę, książki, książek
+  noun: readonly [string, string, string];
   today: IsoDate;
   onClose: () => void;
 }) {
@@ -84,6 +84,7 @@ export function MFilterSheet({
 
   const wynik = visibleRows(api.fields, api.allRows, { filters: szkic, sort: [] }, null, today).length;
   const forma = rowsForm(szkic.length);
+  const formaWyniku = rowsForm(wynik);
 
   const segment = (f: PageField, opcje: { etykieta: string; warunek: FilterCond | null }[], obecny?: FilterCond) => (
     <div role="group" aria-label={f.name} className={SEGMENT}>
@@ -91,7 +92,12 @@ export function MFilterSheet({
         <button
           key={o.etykieta}
           type="button"
-          aria-pressed={o.warunek === null ? !obecny : obecny?.op === o.warunek.op && obecny.value === o.warunek.value}
+          // „Dowolna” / „Kiedykolwiek” tylko bez żadnego warunku na tym polu (obcy, np. gte 2 z webu, też się liczy)
+          aria-pressed={
+            o.warunek === null
+              ? !szkic.some((c) => c.field_id === f.id)
+              : obecny?.op === o.warunek.op && obecny.value === o.warunek.value
+          }
           onClick={() => ustaw(f, o.warunek)}
           className={SEGMENT_PRZYCISK}
         >
@@ -207,7 +213,7 @@ export function MFilterSheet({
             onClick={() => void zapisz(szkic)}
             className={cn(PRZYCISK, "flex-[2] bg-[#18181b] text-white")}
           >
-            {`Pokaż ${wynik} ${noun}`}
+            {`Pokaż ${wynik} ${noun[formaWyniku === "one" ? 0 : formaWyniku === "few" ? 1 : 2]}`}
           </button>
         </div>
       </div>

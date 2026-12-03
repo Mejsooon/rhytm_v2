@@ -311,7 +311,7 @@ export function MSubs({
         onHide={onHide}
         pageMenu={pageMenu}
       />
-      <MFilterSheet open={arkuszFiltra} api={api} noun="subskrypcji" today={today} onClose={() => setArkuszFiltra(false)} />
+      <MFilterSheet open={arkuszFiltra} api={api} noun={["subskrypcję", "subskrypcje", "subskrypcji"]} today={today} onClose={() => setArkuszFiltra(false)} />
     </div>
   );
 }

@@ -36,8 +36,12 @@ function arkusz(
     patchView: vi.fn(async () => true),
   };
   const onClose = vi.fn();
-  render(<MFilterSheet open api={api} noun="książek" today={DZIS} onClose={onClose} />);
-  return { api, pole, opcja, onClose };
+  const NOUN = ["książkę", "książki", "książek"] as const;
+  const { rerender } = render(<MFilterSheet open api={api} noun={NOUN} today={DZIS} onClose={onClose} />);
+  // Zamknięcie i ponowne otwarcie arkusza (ten sam widok)
+  const otworz = (open: boolean) =>
+    rerender(<MFilterSheet open={open} api={api} noun={NOUN} today={DZIS} onClose={onClose} />);
+  return { api, pole, opcja, onClose, otworz };
 }
 
 const pokaz = () => screen.getByRole("button", { name: /^Pokaż/ });
@@ -78,9 +82,15 @@ describe("MFilterSheet (MNFilterSheet)", () => {
     arkusz();
     expect(pokaz()).toHaveTextContent("Pokaż 6 książek");
     await user.click(screen.getByRole("button", { name: "Przeczytane" }));
-    expect(pokaz()).toHaveTextContent("Pokaż 3 książek");
+    expect(pokaz()).toHaveTextContent("Pokaż 3 książki");
     await user.click(screen.getByRole("button", { name: "Ostatnie 30 dni" }));
-    expect(pokaz()).toHaveTextContent("Pokaż 1 książek");
+    expect(pokaz()).toHaveTextContent("Pokaż 1 książkę");
+    await user.click(screen.getByRole("button", { name: "Kiedykolwiek" }));
+    await user.click(screen.getByRole("button", { name: "Czytam" }));
+    await user.click(screen.getByRole("button", { name: "Chcę przeczytać" }));
+    expect(pokaz()).toHaveTextContent("Pokaż 6 książek");
+    await user.click(screen.getByRole("button", { name: "Czytam" }));
+    expect(pokaz()).toHaveTextContent("Pokaż 4 książki");
   });
 
   it("obce warunki (tekst z webu) zostają przy zapisie i liczą się w plakietce", async () => {
@@ -102,7 +112,7 @@ describe("MFilterSheet (MNFilterSheet)", () => {
     expect(screen.getByRole("button", { name: "Czytam" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Dowolna" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Kiedykolwiek" })).toHaveAttribute("aria-pressed", "true");
-    expect(pokaz()).toHaveTextContent("Pokaż 2 książek");
+    expect(pokaz()).toHaveTextContent("Pokaż 2 książki");
   });
 
   it("„Wyczyść” zapisuje pusty filtr", async () => {
@@ -112,6 +122,48 @@ describe("MFilterSheet (MNFilterSheet)", () => {
     expect(api.patchView).toHaveBeenCalledTimes(1);
     expect(api.patchView).toHaveBeenCalledWith({ filters: [] });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("obcy warunek na polu segmentu: nic nie jest wciśnięte; obce gte 2 i not_in przeżywają edycję", async () => {
+    const user = userEvent.setup();
+    const { api, pole, opcja } = arkusz((p, o) => [
+      { field_id: p("Ocena").id, op: "gte", value: 2 },
+      { field_id: p("Przeczytana").id, op: "last_days", value: 7 },
+      { field_id: p("Status").id, op: "not_in", value: [o("Chcę przeczytać")] },
+    ]);
+    for (const n of ["Dowolna", "★ 3+", "★ 4+", "★ 5", "Kiedykolwiek", "W 2026", "Ostatnie 30 dni"]) {
+      expect(screen.getByRole("button", { name: n })).toHaveAttribute("aria-pressed", "false");
+    }
+    await user.click(screen.getByRole("button", { name: "★ 4+" }));
+    await user.click(screen.getByRole("button", { name: "Czytam" }));
+    expect(screen.getByRole("button", { name: "★ 4+" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(pokaz());
+    expect(api.patchView).toHaveBeenCalledWith({
+      filters: [
+        { field_id: pole("Ocena").id, op: "gte", value: 2 },
+        { field_id: pole("Przeczytana").id, op: "last_days", value: 7 },
+        { field_id: pole("Status").id, op: "not_in", value: [opcja("Chcę przeczytać")] },
+        { field_id: pole("Ocena").id, op: "gte", value: 4 },
+        { field_id: pole("Status").id, op: "in", value: [opcja("Czytam")] },
+      ],
+    });
+  });
+
+  it("zamknięcie bez zapisu odrzuca szkic; ponowne otwarcie pokazuje zapisany widok", async () => {
+    const user = userEvent.setup();
+    const { api, onClose, otworz } = arkusz((p) => [{ field_id: p("Ocena").id, op: "gte", value: 5 }]);
+    await user.click(screen.getByRole("button", { name: "★ 3+" }));
+    await user.click(screen.getByRole("button", { name: "Przeczytane" }));
+    // ✕ arkusza (FormDialog ma też własny „Zamknij” dla webu)
+    await user.click(screen.getAllByRole("button", { name: "Zamknij" })[0]);
+    expect(onClose).toHaveBeenCalled();
+    expect(api.patchView).not.toHaveBeenCalled();
+    otworz(false);
+    otworz(true);
+    expect(screen.getByRole("button", { name: "★ 5" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "★ 3+" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Przeczytane" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("1 aktywny")).toBeInTheDocument();
   });
 
   it("bez warunków nie ma plakietki", () => {

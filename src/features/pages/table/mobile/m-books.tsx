@@ -335,7 +335,7 @@ export function MBooks({
         onHide={onHide}
         pageMenu={pageMenu}
       />
-      <MFilterSheet open={arkuszFiltra} api={api} noun="książek" today={today} onClose={() => setArkuszFiltra(false)} />
+      <MFilterSheet open={arkuszFiltra} api={api} noun={["książkę", "książki", "książek"]} today={today} onClose={() => setArkuszFiltra(false)} />
     </div>
   );
 }

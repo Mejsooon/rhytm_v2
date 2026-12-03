@@ -222,7 +222,7 @@ export function MWebsites({
         onHide={onHide}
         pageMenu={pageMenu}
       />
-      <MFilterSheet open={arkuszFiltra} api={api} noun="stron" today={today} onClose={() => setArkuszFiltra(false)} />
+      <MFilterSheet open={arkuszFiltra} api={api} noun={["stronę", "strony", "stron"]} today={today} onClose={() => setArkuszFiltra(false)} />
     </div>
   );
 }
