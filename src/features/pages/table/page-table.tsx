@@ -88,8 +88,8 @@ export type PhoneTableApi = {
   // Zmiana aktywnego widoku (store.patchView)
   patchView: (patch: Partial<{ filters: FilterCond[]; sort: SortKey[]; hidden_field_ids: string[] }>) => Promise<boolean>;
   setGroupBy: (fieldId: string | null) => Promise<boolean>;
-  // Nowa kolumna na końcu (store.addField; błąd pokazuje toast)
-  addField: (input: { name: string; type: FieldType; config: FieldConfig }) => Promise<void>;
+  // Nowa kolumna na końcu (store.addField); false przy błędzie (toast pokazany)
+  addField: (input: { name: string; type: FieldType; config: FieldConfig }) => Promise<boolean>;
   readOnly: boolean;
   createOption: (field: PageField, label: string) => Promise<string | null>;
   removeOption: (field: PageField, optionId: string) => Promise<boolean>;

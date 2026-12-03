@@ -660,8 +660,8 @@ export function useTableStore(
     return true;
   }
 
-  // „Dodaj pole” w AddField: kolumna na końcu, do odpowiedzi serwera z tymczasowym id
-  async function addField(input: { name: string; type: FieldType; config: FieldConfig }) {
+  // „Dodaj pole” w AddField: kolumna na końcu, do odpowiedzi serwera z tymczasowym id; false przy błędzie (toast pokazany)
+  async function addField(input: { name: string; type: FieldType; config: FieldConfig }): Promise<boolean> {
     const tymczasoweId = `${PREFIKS_TYMCZASOWY}k${++licznik.current}`;
     const pozycja = fields.reduce((m, f) => Math.max(m, f.position), -1) + 1;
     setFields((l) => [
@@ -679,7 +679,7 @@ export function useTableStore(
     if (!wynik || !wynik.ok) {
       setFields((l) => l.filter((f) => f.id !== tymczasoweId));
       toast.error(BLAD_ZAPISU);
-      return;
+      return false;
     }
     const prawdziwe = wynik.field;
     setFields((l) => {
@@ -688,6 +688,7 @@ export function useTableStore(
         ? bezDuplikatu.map((f) => (f.id === tymczasoweId ? prawdziwe : f))
         : [...bezDuplikatu, prawdziwe];
     });
+    return true;
   }
 
   // Zmiana ustawień (sort, ukryte kolumny, podsumowania…): od razu lokalnie, błąd cofa te klucze

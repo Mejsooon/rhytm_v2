@@ -11,6 +11,7 @@ import { formatMoney, monthlyAmount } from "../../fields";
 import { rowsForm } from "../../rows-label";
 import type { PhoneTableApi } from "../page-table";
 import { MRowDetail } from "./m-row-detail";
+import { MAddField } from "./m-add-field";
 import { MFilterSheet } from "./m-filter-sheet";
 import { MTableMenu } from "./m-table-menu";
 
@@ -33,7 +34,7 @@ export function MSubs({
   title: string;
   api: Pick<
     PhoneTableApi,
-    "fields" | "rows" | "allRows" | "view" | "patchView" | "setGroupBy" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
+    "fields" | "rows" | "allRows" | "view" | "patchView" | "setGroupBy" | "addField" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
   >;
   today: IsoDate;
   // Menu tabeli (MTableMenu): ukrycie modułu i menu strony (nazwa, ikona, usunięcie); bez nich wierszy nie ma
@@ -42,6 +43,7 @@ export function MSubs({
 }) {
   const [menu, setMenu] = React.useState(false);
   const [arkuszFiltra, setArkuszFiltra] = React.useState(false);
+  const [nowaKolumna, setNowaKolumna] = React.useState(false);
   const [okres, setOkres] = React.useState<"month" | "year">("month");
   const [kat, setKat] = React.useState<string | null>(null);
   const [wybrany, setWybrany] = React.useState<string | null>(null);
@@ -308,10 +310,12 @@ export function MSubs({
         api={api}
         onClose={() => setMenu(false)}
         onFilter={() => setArkuszFiltra(true)}
+        onAddField={() => setNowaKolumna(true)}
         onHide={onHide}
         pageMenu={pageMenu}
       />
       <MFilterSheet open={arkuszFiltra} api={api} noun={["subskrypcję", "subskrypcje", "subskrypcji"]} today={today} onClose={() => setArkuszFiltra(false)} />
+      <MAddField open={nowaKolumna} api={api} onClose={() => setNowaKolumna(false)} />
     </div>
   );
 }

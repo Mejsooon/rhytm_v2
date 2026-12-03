@@ -12,6 +12,7 @@ import { groupRows } from "../../table-views";
 import { TEMPLATES } from "../../templates";
 import type { PhoneTableApi } from "../page-table";
 import { MRowDetail, RZECZOWNIK } from "./m-row-detail";
+import { MAddField } from "./m-add-field";
 import { MFilterSheet } from "./m-filter-sheet";
 import { MTableMenu } from "./m-table-menu";
 
@@ -43,7 +44,7 @@ export function MBooks({
   title: string;
   api: Pick<
     PhoneTableApi,
-    "fields" | "rows" | "allRows" | "view" | "patchView" | "setGroupBy" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
+    "fields" | "rows" | "allRows" | "view" | "patchView" | "setGroupBy" | "addField" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
   >;
   today: IsoDate;
   // Menu tabeli (MTableMenu): ukrycie modułu i menu strony (nazwa, ikona, usunięcie); bez nich wierszy nie ma
@@ -52,6 +53,7 @@ export function MBooks({
 }) {
   const [menu, setMenu] = React.useState(false);
   const [arkuszFiltra, setArkuszFiltra] = React.useState(false);
+  const [nowaKolumna, setNowaKolumna] = React.useState(false);
   const [filtr, setFiltr] = React.useState<Filtr>("all");
   const [szukaj, setSzukaj] = React.useState("");
   const [wybrany, setWybrany] = React.useState<string | null>(null);
@@ -332,10 +334,12 @@ export function MBooks({
         api={api}
         onClose={() => setMenu(false)}
         onFilter={() => setArkuszFiltra(true)}
+        onAddField={() => setNowaKolumna(true)}
         onHide={onHide}
         pageMenu={pageMenu}
       />
       <MFilterSheet open={arkuszFiltra} api={api} noun={["książkę", "książki", "książek"]} today={today} onClose={() => setArkuszFiltra(false)} />
+      <MAddField open={nowaKolumna} api={api} onClose={() => setNowaKolumna(false)} />
     </div>
   );
 }

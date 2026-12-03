@@ -44,6 +44,7 @@ function widok(
     view: { ...BEZ_WIDOKU, ...zmiana.view },
     patchView: vi.fn(async () => true),
     setGroupBy: vi.fn(async () => true),
+    addField: vi.fn(async () => true),
     allRows: zmiana.allRows ?? blok.rows,
     readOnly: false,
     addRow: vi.fn(async () => nowy),
@@ -245,5 +246,16 @@ describe("MBooks (MNBooks)", () => {
     await user.click(screen.getByRole("button", { name: /^Filtr/ }));
     const arkusz = screen.getByRole("dialog", { name: "Filtr" });
     expect(within(arkusz).getByRole("button", { name: /^Pokaż/ })).toHaveTextContent("Pokaż 6 książek");
+  });
+
+  it("Więcej → Nowa kolumna otwiera arkusz i zakłada pole przez api.addField", async () => {
+    const user = userEvent.setup();
+    const { api } = widok();
+    await user.click(screen.getByRole("button", { name: "Więcej" }));
+    await user.click(screen.getByRole("button", { name: /^Nowa kolumna/ }));
+    const arkusz = screen.getByRole("dialog", { name: "Nowa kolumna" });
+    await user.type(within(arkusz).getByLabelText("Nazwa kolumny"), "Gatunek");
+    await user.click(within(arkusz).getByRole("button", { name: "Dodaj kolumnę" }));
+    expect(api.addField).toHaveBeenCalledWith({ name: "Gatunek", type: "text", config: {} });
   });
 });
