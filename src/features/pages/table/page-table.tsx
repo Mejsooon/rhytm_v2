@@ -9,10 +9,13 @@ import {
   ActionPopover,
   Button,
   Checkbox,
+  FormDialog,
+  KpiStrip,
   MENU_ITEM,
   MENU_ITEM_DANGER,
   MENU_SEPARATOR,
   StatusBadge,
+  TextField,
   type IsoDate,
 } from "@/components/controls";
 import { SCHOWEK_MS } from "@/features/vault/clipboard-timeout";
@@ -34,6 +37,7 @@ import {
 } from "../fields";
 import { TypeChangeDialog } from "./type-change-dialog";
 import type { LoadedBlock } from "../load-page";
+import { moduleKpis } from "../module-kpis";
 import { TEMPLATES, templateSummaries, type TemplateKey } from "../templates";
 import { rowsForm, rowsLabel } from "../rows-label";
 import { summarize, visibleRows, type PageRow, type TableSettings } from "../table-model";
@@ -201,6 +205,20 @@ export function PageTable({
   const odblokowany = vault.status === "odblokowany";
   // Moduł przy zamkniętym sejfie: nic się nie edytuje
   const tylkoOdczyt = modul && !odblokowany;
+
+  // Kafelki nad tabelą (NWTable KPIS) i okno celu rocznego Książek (klik w pierwszy kafelek)
+  const kafelki = moduleKpis(templateKey, fields, rows, today, { yearGoal: settings.year_goal });
+  const [cel, setCel] = React.useState<{ tekst: string; blad: string | null } | null>(null);
+  const zapiszCel = async () => {
+    if (!cel) return;
+    const n = Number(cel.tekst.trim());
+    if (!/^\d+$/.test(cel.tekst.trim()) || n < 1 || n > 1000) {
+      setCel({ ...cel, blad: "Wpisz liczbę od 1 do 1000." });
+      return;
+    }
+    setCel(null);
+    await store.setYearGoal(n);
+  };
 
   // Wiersze z odsłoniętymi sekretami (oczko); same id, bez tekstu. Blokada sejfu chowa wszystko.
   const [odsloniete, setOdsloniete] = React.useState<string[]>([]);
@@ -640,6 +658,45 @@ export function PageTable({
         </div>
       )}
       <div className={cn("flex min-w-0 flex-col gap-3", renderPhone && "max-[799px]:hidden")}>
+        {kafelki.length > 0 && (
+          <KpiStrip
+            items={kafelki}
+            onItem={
+              templateKey === "books" && !tylkoOdczyt
+                ? { 0: { label: "Ustaw cel roczny", run: () => setCel({ tekst: String(settings.year_goal ?? 12), blad: null }) } }
+                : undefined
+            }
+          />
+        )}
+        {cel && (
+          <FormDialog
+            open
+            onOpenChange={(o) => !o && setCel(null)}
+            title="Cel roczny"
+            description={`Ile książek chcesz przeczytać w ${today.slice(0, 4)}?`}
+            footer={
+              <>
+                <Button variant="ghost" size="sm" onClick={() => setCel(null)}>
+                  Anuluj
+                </Button>
+                <Button variant="primary" size="sm" onClick={() => void zapiszCel()}>
+                  Zapisz
+                </Button>
+              </>
+            }
+          >
+            <TextField
+              label="Cel na rok"
+              inputMode="numeric"
+              value={cel.tekst}
+              error={cel.blad ?? undefined}
+              onChange={(e) => setCel({ tekst: e.target.value, blad: null })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void zapiszCel();
+              }}
+            />
+          </FormDialog>
+        )}
         {templateKey === "subscriptions" && <SubscriptionCards fields={fields} rows={zywe} today={today} />}
         {importCsvOtwarty && (
           <CsvImportDialog

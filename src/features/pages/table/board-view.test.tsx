@@ -62,7 +62,11 @@ function kolumna(nazwa: string) {
 }
 
 function kolumny() {
-  return screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
+  // Bez paska kafelków nad tabelą („Podsumowanie”)
+  return screen
+    .getAllByRole("region")
+    .map((r) => r.getAttribute("aria-label"))
+    .filter((n) => n !== "Podsumowanie");
 }
 
 function kartaTablicy(tytul: string) {
