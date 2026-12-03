@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronLeft, Globe, Plus, Search } from "lucide-react";
+import { ChevronLeft, Ellipsis, Globe, Plus, Search } from "lucide-react";
 
 import { Button, type IsoDate } from "@/components/controls";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { rowsForm } from "../../rows-label";
 import { TEMPLATES } from "../../templates";
 import type { PhoneTableApi } from "../page-table";
 import { MRowDetail, RZECZOWNIK } from "./m-row-detail";
+import { MTableMenu } from "./m-table-menu";
 
 // Plakietki Statusu z makiety (.st ok / run / warn / idle); klucze to klucze opcji szablonu
 const TON_STATUSU: Record<string, string> = {
@@ -28,16 +29,20 @@ export function MWebsites({
   title,
   api,
   today,
-  menu,
+  onHide,
+  pageMenu,
 }: {
   title: string;
   api: Pick<
     PhoneTableApi,
-    "fields" | "rows" | "allRows" | "view" | "patchView" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
+    "fields" | "rows" | "allRows" | "view" | "patchView" | "setGroupBy" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
   >;
   today: IsoDate;
-  menu?: React.ReactNode;
+  // Menu tabeli (MTableMenu): ukrycie modułu i menu strony (nazwa, ikona, usunięcie); bez nich wierszy nie ma
+  onHide?: () => void;
+  pageMenu?: (open: boolean, onClose: () => void) => React.ReactNode;
 }) {
+  const [menu, setMenu] = React.useState(false);
   const [szukaj, setSzukaj] = React.useState("");
   const [wybrany, setWybrany] = React.useState<string | null>(null);
   // „+” wyłączony, dopóki addRow trwa: podwójne stuknięcie nie doda dwóch wierszy
@@ -109,7 +114,9 @@ export function MWebsites({
           </Link>
         </Button>
         <div className="flex-1" />
-        {menu}
+        <Button variant="ghost" icon aria-label="Więcej" aria-haspopup="dialog" onClick={() => setMenu(true)}>
+          <Ellipsis size={20} aria-hidden="true" />
+        </Button>
         <button
           type="button"
           aria-label="Dodaj stronę"
@@ -203,6 +210,14 @@ export function MWebsites({
         today={today}
         onClose={() => setWybrany(null)}
         api={api}
+      />
+      <MTableMenu
+        open={menu}
+        title={title}
+        api={api}
+        onClose={() => setMenu(false)}
+        onHide={onHide}
+        pageMenu={pageMenu}
       />
     </div>
   );

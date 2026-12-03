@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronLeft, Plus, Search } from "lucide-react";
+import { ChevronLeft, Ellipsis, Plus, Search } from "lucide-react";
 
 import { Button, Segment, type IsoDate } from "@/components/controls";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ import { groupRows } from "../../table-views";
 import { TEMPLATES } from "../../templates";
 import type { PhoneTableApi } from "../page-table";
 import { MRowDetail, RZECZOWNIK } from "./m-row-detail";
+import { MTableMenu } from "./m-table-menu";
 
 // Plakietki z makiety: Status (.st run / idle / warn / ok) i Obszar (.pill); klucze to klucze opcji szablonu
 const TON_STATUSU: Record<string, string> = {
@@ -39,18 +40,22 @@ export function MProjects({
   title,
   api,
   today,
-  menu,
+  onHide,
+  pageMenu,
   board,
 }: {
   title: string;
   api: Pick<
     PhoneTableApi,
-    "fields" | "rows" | "allRows" | "view" | "patchView" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
+    "fields" | "rows" | "allRows" | "view" | "patchView" | "setGroupBy" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
   >;
   today: IsoDate;
-  menu?: React.ReactNode;
+  // Menu tabeli (MTableMenu): ukrycie modułu i menu strony (nazwa, ikona, usunięcie); bez nich wierszy nie ma
+  onHide?: () => void;
+  pageMenu?: (open: boolean, onClose: () => void) => React.ReactNode;
   board: PhoneTableApi["board"];
 }) {
+  const [menu, setMenu] = React.useState(false);
   const [uklad, setUklad] = React.useState<"list" | "board">("list");
   const [szukaj, setSzukaj] = React.useState("");
   const [wybrany, setWybrany] = React.useState<string | null>(null);
@@ -201,7 +206,9 @@ export function MProjects({
           </Link>
         </Button>
         <div className="flex-1" />
-        {menu}
+        <Button variant="ghost" icon aria-label="Więcej" aria-haspopup="dialog" onClick={() => setMenu(true)}>
+          <Ellipsis size={20} aria-hidden="true" />
+        </Button>
         <button
           type="button"
           aria-label="Dodaj projekt"
@@ -290,6 +297,14 @@ export function MProjects({
         today={today}
         onClose={() => setWybrany(null)}
         api={api}
+      />
+      <MTableMenu
+        open={menu}
+        title={title}
+        api={api}
+        onClose={() => setMenu(false)}
+        onHide={onHide}
+        pageMenu={pageMenu}
       />
     </div>
   );

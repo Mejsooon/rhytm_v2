@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChevronLeft, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { ActionPopover, Button } from "@/components/controls";
 import { ModuleHeader } from "@/components/shell/module-header";
-import { renamePage, setPageIcon } from "./actions";
+import { renamePage, setModuleHidden, setPageIcon } from "./actions";
 import { usePagesStore } from "./use-pages-store";
 import { IconPicker } from "./icon-picker";
 import { PageIcon } from "./page-icon";
@@ -119,19 +120,34 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
   const dopisek = `${rowsLabel(wiersze)} · ${pola} ${formaPol === "one" ? "pole" : formaPol === "few" ? "pola" : "pól"}`;
   // Fokus wraca na przycisk menu dopiero po zamknięciu arkusza, więc przenosimy go chwilę później
   const przyZmianieNazwy = () => setTimeout(() => tytulRef.current?.focus(), 50);
-  // Menu „Więcej” w nagłówku ekranów telefonu (MNSubs, MNBooks, MNProjects, MNWebsites); n = liczba wierszy
-  const menuTelefonu = (n: number) => (
+  // Menu strony w menu tabeli telefonu (MTableMenu, „Nazwa, ikona i usunięcie strony”); n = liczba wierszy
+  const menuStrony = (n: number, open: boolean, onClose: () => void) => (
     <PageMenu
       page={stronaWMenu}
       pages={pagesStore.pages}
       store={pagesStore}
       onRename={przyZmianieNazwy}
       sheet
-      triggerLabel="Więcej"
       meta={rowsLabel(n)}
-      triggerClassName={PRZYCISK_WIECEJ}
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
     />
   );
+  // „Ukryj moduł” w menu tabeli: ten sam zapis co przełącznik w Więcej → Moduły, potem ekran główny.
+  // Strony systemowej (Subskrypcje) nie da się ukryć, więc nie ma tej pozycji
+  const router = useRouter();
+  async function ukryjModul() {
+    const wynik = await setModuleHidden(page.id, true).catch(() => null);
+    if (!wynik?.ok) {
+      toast.error(wynik?.message ?? BLAD_ZAPISU);
+      return;
+    }
+    toast("Moduł ukryty. Wróci w Więcej → Moduły.");
+    router.push("/");
+  }
+  const ukryj = page.isSystem ? undefined : ukryjModul;
 
   return (
     <>
@@ -231,7 +247,8 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
                       title={sciezka}
                       api={api}
                       today={data.today}
-                      menu={menuTelefonu(api.allRows.length)}
+                      onHide={ukryj}
+                      pageMenu={(open, onClose) => menuStrony(api.allRows.length, open, onClose)}
                     />
                   )
                 : b === blokBooks
@@ -240,7 +257,8 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
                         title={sciezka}
                         api={api}
                         today={data.today}
-                        menu={menuTelefonu(api.allRows.length)}
+                        onHide={ukryj}
+                        pageMenu={(open, onClose) => menuStrony(api.allRows.length, open, onClose)}
                       />
                     )
                   : b === blokProjects
@@ -250,7 +268,8 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
                           api={api}
                           today={data.today}
                           board={api.board}
-                          menu={menuTelefonu(api.allRows.length)}
+                          onHide={ukryj}
+                          pageMenu={(open, onClose) => menuStrony(api.allRows.length, open, onClose)}
                         />
                       )
                     : b === blokWebsites
@@ -259,7 +278,8 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
                             title={sciezka}
                             api={api}
                             today={data.today}
-                            menu={menuTelefonu(api.allRows.length)}
+                            onHide={ukryj}
+                            pageMenu={(open, onClose) => menuStrony(api.allRows.length, open, onClose)}
                           />
                         )
                       : undefined

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const actions = vi.hoisted(() => ({
   renamePage: vi.fn(),
   setPageIcon: vi.fn(),
+  setModuleHidden: vi.fn(),
   setFavorite: vi.fn(),
   reorderPages: vi.fn(),
   deletePage: vi.fn(),
@@ -22,10 +23,11 @@ const actions = vi.hoisted(() => ({
   updateRow: vi.fn(),
   saveTableSettings: vi.fn(),
 }));
+const push = vi.hoisted(() => vi.fn());
 const { toast } = vi.hoisted(() => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/strony/p1",
-  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./actions", () => actions);
@@ -148,5 +150,36 @@ describe("ModuleView", () => {
     render(<ModuleView data={{ ...d, page: { ...d.page, hidden: true } }} />);
     expect(screen.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue("Strony WWW");
     expect(within(screen.getAllByRole("banner")[0]).getByRole("button", { name: "Dodaj stronę" })).toBeInTheDocument();
+  });
+
+  it("telefon, Książki: „Więcej” otwiera menu tabeli; „Ukryj moduł” ukrywa i wraca na ekran główny", async () => {
+    const user = userEvent.setup();
+    render(<ModuleView data={stronaTestowa("books", "Książki", [{ Tytuł: "Diuna", Status: "Czytam" }])} />);
+    await user.click(screen.getByRole("button", { name: "Więcej" }));
+    const menu = await screen.findByRole("dialog", { name: "Książki" });
+    expect(within(menu).getByRole("button", { name: /^Sortuj/ })).toBeInTheDocument();
+    await user.click(within(menu).getByRole("button", { name: /^Ukryj moduł/ }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+    expect(actions.setModuleHidden).toHaveBeenCalledWith("p1", true);
+    expect(toast).toHaveBeenCalledWith("Moduł ukryty. Wróci w Więcej → Moduły.");
+  });
+
+  it("telefon, Książki: „Nazwa, ikona i usunięcie strony” otwiera menu strony", async () => {
+    const user = userEvent.setup();
+    render(<ModuleView data={stronaTestowa("books", "Książki", [])} />);
+    await user.click(screen.getByRole("button", { name: "Więcej" }));
+    await user.click(await screen.findByRole("button", { name: "Nazwa, ikona i usunięcie strony" }));
+    const menu = await screen.findByRole("menu", { name: "Strona Książki" });
+    expect(within(menu).getByText("Zmień nazwę")).toBeInTheDocument();
+    expect(within(menu).getByText("Usuń stronę")).toBeInTheDocument();
+  });
+
+  it("telefon, Subskrypcje: menu tabeli bez „Ukryj moduł” (strona systemowa)", async () => {
+    const user = userEvent.setup();
+    const d = stronaTestowa("subscriptions", "Subskrypcje", []);
+    render(<ModuleView data={{ ...d, page: { ...d.page, isSystem: true } }} />);
+    await user.click(screen.getByRole("button", { name: "Więcej" }));
+    await screen.findByRole("dialog", { name: "Subskrypcje" });
+    expect(screen.queryByRole("button", { name: /^Ukryj moduł/ })).toBeNull();
   });
 });

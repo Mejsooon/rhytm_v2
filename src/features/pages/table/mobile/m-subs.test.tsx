@@ -36,6 +36,7 @@ function widok(
     rows: zmiana.rows ?? blok.rows,
     view: { ...BEZ_WIDOKU, ...zmiana.view },
     patchView: vi.fn(async () => true),
+    setGroupBy: vi.fn(async () => true),
     allRows: blok.rows,
     readOnly: false,
     addRow: vi.fn(async () => nowy),

@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Plus } from "lucide-react";
+import { Ellipsis, Plus } from "lucide-react";
 
-import { Segment, type IsoDate } from "@/components/controls";
+import { Button, Segment, type IsoDate } from "@/components/controls";
 import { subscriptionTiles, subsStats } from "@/features/subscriptions/tiles-model";
 import { MSubAdd } from "@/features/subscriptions/m-sub-add";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { formatMoney, monthlyAmount } from "../../fields";
 import { rowsForm } from "../../rows-label";
 import type { PhoneTableApi } from "../page-table";
 import { MRowDetail } from "./m-row-detail";
+import { MTableMenu } from "./m-table-menu";
 
 // Kolory kategorii z makiety, po kolejności opcji pola Kategoria (Rozrywka, Chmura, Zdrowie, Praca, Sport, …)
 const KOLORY = ["#7f1d1d", "#1d4ed8", "#3f7350", "#c2410c", "#ea580c", "#6366f1", "#71717a"];
@@ -25,17 +26,20 @@ export function MSubs({
   title,
   api,
   today,
-  menu,
+  onHide,
+  pageMenu,
 }: {
   title: string;
   api: Pick<
     PhoneTableApi,
-    "fields" | "rows" | "allRows" | "view" | "patchView" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
+    "fields" | "rows" | "allRows" | "view" | "patchView" | "setGroupBy" | "readOnly" | "addRow" | "updateCell" | "deleteRow" | "duplicateRow" | "editRow"
   >;
   today: IsoDate;
-  // Menu modułu (nazwa, ikona, kosz) obok „+”; makieta go nie rysuje, ale bez niego telefon traci te akcje
-  menu?: React.ReactNode;
+  // Menu tabeli (MTableMenu): ukrycie modułu i menu strony (nazwa, ikona, usunięcie); bez nich wierszy nie ma
+  onHide?: () => void;
+  pageMenu?: (open: boolean, onClose: () => void) => React.ReactNode;
 }) {
+  const [menu, setMenu] = React.useState(false);
   const [okres, setOkres] = React.useState<"month" | "year">("month");
   const [kat, setKat] = React.useState<string | null>(null);
   const [wybrany, setWybrany] = React.useState<string | null>(null);
@@ -128,7 +132,9 @@ export function MSubs({
           </p>
         </div>
         <div className="flex gap-1 pb-0.5">
-          {menu}
+          <Button variant="ghost" icon aria-label="Więcej" aria-haspopup="dialog" onClick={() => setMenu(true)}>
+            <Ellipsis size={20} aria-hidden="true" />
+          </Button>
           <button
             type="button"
             aria-label="Dodaj subskrypcję"
@@ -294,6 +300,14 @@ export function MSubs({
           onSave={async (values) => (await api.addRow(values)) !== null}
         />
       )}
+      <MTableMenu
+        open={menu}
+        title={title}
+        api={api}
+        onClose={() => setMenu(false)}
+        onHide={onHide}
+        pageMenu={pageMenu}
+      />
     </div>
   );
 }

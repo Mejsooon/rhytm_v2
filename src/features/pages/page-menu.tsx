@@ -52,6 +52,8 @@ export function PageMenu({
   triggerClassName,
   triggerLabel,
   meta,
+  open,
+  onOpenChange,
 }: {
   page: PageSummary;
   pages: PageSummary[];
@@ -63,10 +65,15 @@ export function PageMenu({
   triggerLabel?: string;
   // Telefon: dopisek pod nazwą w nagłówku arkusza, np. „11 wierszy · 5 pól”
   meta?: string;
+  // Arkusz sterowany z zewnątrz (MTableMenu, „Nazwa, ikona i usunięcie strony”): bez własnego przycisku
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const router = useRouter();
   const sciezka = usePathname();
-  const [otwarte, setOtwarte] = React.useState(false);
+  const [otwarteWlasne, setOtwarteWlasne] = React.useState(false);
+  const otwarte = open ?? otwarteWlasne;
+  const setOtwarte = onOpenChange ?? setOtwarteWlasne;
   const [widok, setWidok] = React.useState<"menu" | "ikony" | "nazwa">("menu");
   // Telefon: szkic nazwy w arkuszu „Zmień nazwę”
   const [szkicNazwy, setSzkicNazwy] = React.useState("");
@@ -301,7 +308,7 @@ export function PageMenu({
     <>
       {sheet ? (
         <>
-          {przycisk}
+          {open === undefined && przycisk}
           <FormDialog open={otwarte} onOpenChange={zmienOtwarcie} title={tytul}>
             {zawartosc}
           </FormDialog>
