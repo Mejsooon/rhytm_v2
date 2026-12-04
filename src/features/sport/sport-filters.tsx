@@ -28,7 +28,7 @@ const SORTY = [
 
 export function SportSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <label className="flex h-8 w-60 items-center gap-2 rounded-lg border border-field-border px-2.5 text-muted-foreground focus-within:shadow-focus">
+    <label className="flex h-8 w-60 items-center gap-2 rounded-lg border border-field-border bg-white px-2.5 text-muted-foreground focus-within:shadow-focus">
       <Search size={16} aria-hidden="true" />
       <input
         type="text"

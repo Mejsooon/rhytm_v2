@@ -28,7 +28,20 @@ export function KindIcon({ kind, className }: { kind: SportItem["kind"]; classNa
 }
 
 // „Ten tydzień 0 / 4”, „Bieg w listopadzie 42,4 km” …
-export function SportStatsRow({ stats }: { stats: { label: string; value: string }[] }) {
+// `tiles` (web, NWSport `.sh-k`): kafelki w siatce na #fafafa, etykieta nad wartością
+export function SportStatsRow({ stats, tiles = false }: { stats: { label: string; value: string }[]; tiles?: boolean }) {
+  if (tiles) {
+    return (
+      <div role="list" aria-label="Podsumowanie" className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] border-b border-black/[.07] bg-[#fafafa]">
+        {stats.map((s) => (
+          <div key={s.label} role="listitem" className="flex min-w-0 flex-col gap-1.5 px-5 py-4 [&+&]:border-l [&+&]:border-black/[.07]">
+            <span className="text-[13px] font-medium text-[#52525b]">{s.label}</span>
+            <b className="text-2xl leading-[30px] font-semibold tracking-[-0.02em] tabular-nums">{s.value}</b>
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
     <div role="list" aria-label="Podsumowanie" className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
       {stats.map((s) => (
@@ -43,16 +56,21 @@ export function SportStatsRow({ stats }: { stats: { label: string; value: string
 
 const KARTA = "flex min-h-[150px] flex-col gap-3 px-[18px] py-4";
 const NAGLOWEK = "m-0 text-sm font-semibold";
+// `bare`: sekcja bez ramki karty, do osadzenia w karcie podsumowania (NWSport `.sh-2 > section`)
+const SEKCJA = "flex min-w-0 flex-col gap-3 px-5 pt-4 pb-[18px]";
 
 export function GoalCard({
   goals,
   rangeLabel,
+  bare = false,
 }: {
   goals: ReturnType<typeof weekGoalProgress>;
   rangeLabel: string;
+  bare?: boolean;
 }) {
+  const Kontener = bare ? "section" : Card;
   return (
-    <Card className={KARTA} aria-labelledby="sport-cel">
+    <Kontener className={bare ? "flex flex-col gap-3.5" : KARTA} aria-labelledby="sport-cel">
       <div className="flex items-center justify-between gap-2">
         <h2 id="sport-cel" className={NAGLOWEK}>Cel tygodnia</h2>
         <span className="text-xs text-muted-foreground">{rangeLabel}</span>
@@ -67,7 +85,7 @@ export function GoalCard({
           <div key={g.label} className="flex flex-col gap-[5px]">
             <span className="flex justify-between text-sm">
               <span>{g.label === "Kilometry" ? "Bieg" : g.label}</span>
-              <b className="font-semibold tabular-nums">{`${String(g.done).replace(".", ",")} / ${g.goal}${jednostka}`}</b>
+              <b className={cn("font-semibold tabular-nums", bare && "text-brand-foreground")}>{`${String(g.done).replace(".", ",")} / ${g.goal}${jednostka}`}</b>
             </span>
             <span
               role="progressbar"
@@ -75,7 +93,7 @@ export function GoalCard({
               aria-valuenow={g.done}
               aria-valuemin={0}
               aria-valuemax={g.goal}
-              className="block h-1.5 overflow-hidden rounded-full bg-subtle"
+              className={cn("block overflow-hidden rounded-full", bare ? "h-2 bg-white" : "h-1.5 bg-subtle")}
             >
               <i className="block h-full rounded-full not-italic" style={{ width: `${procent}%`, background: procent >= 100 ? "#3f7350" : "#6b9a78" }} />
             </span>
@@ -83,7 +101,7 @@ export function GoalCard({
           </div>
         );
       })}
-    </Card>
+    </Kontener>
   );
 }
 
@@ -97,6 +115,7 @@ export function NextCard({
   onStart,
   onReschedule,
   onSkip,
+  bare = false,
 }: {
   item: SportItem | null;
   today: string;
@@ -105,9 +124,11 @@ export function NextCard({
   onStart: (i: SportItem) => void;
   onReschedule: (i: SportItem) => void;
   onSkip: (i: SportItem) => void;
+  bare?: boolean;
 }) {
+  const Kontener = bare ? "section" : Card;
   return (
-    <Card className={KARTA} aria-labelledby="sport-nastepny">
+    <Kontener className={bare ? SEKCJA : KARTA} aria-labelledby="sport-nastepny">
       <div className="flex items-center justify-between gap-2">
         <h2 id="sport-nastepny" className={NAGLOWEK}>Następny trening</h2>
         {item && (
@@ -137,7 +158,7 @@ export function NextCard({
       ) : (
         <p className="m-0 text-sm text-muted-foreground">Brak zaplanowanych treningów. Zaplanuj kolejny z menu „Dodaj trening”.</p>
       )}
-    </Card>
+    </Kontener>
   );
 }
 
@@ -147,13 +168,16 @@ export function RecordsCard({
   records,
   monthName,
   onOpen,
+  bare = false,
 }: {
   records: Rekord[];
   monthName: string;
   onOpen: (r: Rekord) => void;
+  bare?: boolean;
 }) {
+  const Kontener = bare ? "section" : Card;
   return (
-    <Card className={KARTA} aria-labelledby="sport-rekordy">
+    <Kontener className={bare ? SEKCJA : KARTA} aria-labelledby="sport-rekordy">
       <div className="flex items-center justify-between gap-2">
         <h2 id="sport-rekordy" className={NAGLOWEK}>Rekordy</h2>
         <span className="text-xs text-muted-foreground">{monthName}</span>
@@ -173,7 +197,7 @@ export function RecordsCard({
           <span className="text-xs text-muted-foreground tabular-nums">{`${Number(r.date.slice(8, 10))}.${r.date.slice(5, 7)}`}</span>
         </button>
       ))}
-    </Card>
+    </Kontener>
   );
 }
 

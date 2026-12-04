@@ -184,13 +184,13 @@ export function SportWeb({
       />
 
       {empty ? (
-        <div className="box-border flex w-full flex-col gap-4 px-6 pt-5 pb-6">{empty}</div>
+        <div className="box-border flex w-full flex-col gap-5 px-8 pt-[30px] pb-10">{empty}</div>
       ) : (
-      <div className="box-border flex w-full flex-col gap-4 px-6 pt-5 pb-6">
+      <div className="box-border flex w-full flex-col gap-5 px-8 pt-[30px] pb-10">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="text-2xl font-semibold tracking-[-0.02em]">Sport</div>
-            <p className="m-0 mt-1 text-muted-foreground">{sportSubline(items, today, rekordyMiesiaca.length)}</p>
+            <p className="m-0 mt-1 text-[#52525b]">{sportSubline(items, today, rekordyMiesiaca.length)}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Segment
@@ -208,13 +208,29 @@ export function SportWeb({
           </div>
         </div>
 
-        <SportStatsRow stats={statystyki} />
-
-        <div className="grid grid-cols-3 gap-4 max-[1100px]:grid-cols-1">
-          <GoalCard goals={cele} rangeLabel={zakresTygodnia} />
-          <NextCard item={nastepny} today={today} meta={metaNastepnego} onStart={onStart} onReschedule={onReschedule} onSkip={onSkip} />
-          <RecordsCard records={rekordyMiesiaca.slice(0, 3)} monthName={nazwaMiesiaca} onOpen={onOpenRecord} />
-        </div>
+        <section aria-label="Podsumowanie sportu" className="grid grid-cols-[304px_minmax(0,1fr)] overflow-hidden rounded-lg border border-border bg-white max-[1100px]:grid-cols-1">
+          <div className="flex flex-col gap-3.5 border-r border-black/[.07] bg-brand-soft px-6 py-5 max-[1100px]:border-r-0 max-[1100px]:border-b">
+            <GoalCard bare goals={cele} rangeLabel={zakresTygodnia} />
+            {/* W makiecie prowadzi do NWSportCalendar; tu przełącza widok Sportu */}
+            <a
+              href="#kalendarz"
+              onClick={(e) => {
+                e.preventDefault();
+                onMode("calendar");
+              }}
+              className="mt-auto text-[13px] text-brand-foreground underline underline-offset-[3px]"
+            >
+              Zobacz plan tygodnia
+            </a>
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <SportStatsRow tiles stats={statystyki} />
+            <div className="grid flex-1 grid-cols-2 max-[1100px]:grid-cols-1 [&>section+section]:border-l [&>section+section]:border-black/[.07] max-[1100px]:[&>section+section]:border-t max-[1100px]:[&>section+section]:border-l-0">
+              <NextCard bare item={nastepny} today={today} meta={metaNastepnego} onStart={onStart} onReschedule={onReschedule} onSkip={onSkip} />
+              <RecordsCard bare records={rekordyMiesiaca.slice(0, 3)} monthName={nazwaMiesiaca} onOpen={onOpenRecord} />
+            </div>
+          </div>
+        </section>
 
         <div role="tablist" aria-label="Rodzaj treningu" className="flex flex-wrap gap-5 border-b border-border">
           {RODZAJE.map((r) => (
