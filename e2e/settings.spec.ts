@@ -138,6 +138,35 @@ test.describe("ustawienia ogólne", () => {
       profil2.getByRole("button", { name: "Zapisz" }),
     ).toBeDisabled();
   });
+  test("Wygląd i region: format 12 h zapisuje się i zostaje po odświeżeniu (web)", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "web", "karta „Wygląd i region” jest tylko na webie");
+    const email = uniqueEmail(info.project.name);
+    const haslo = randomPassword();
+    const userId = await createConfirmedUser(email, haslo);
+    await logInViaForm(page, email, haslo);
+    await expect(page).toHaveURL(/\/dzis$/);
+
+    await page.goto("/ustawienia/ogolne");
+    const karta = page.getByTestId("karta-wyglad");
+    const g24 = karta.getByRole("radio", { name: "24 h", exact: true });
+    const g12 = karta.getByRole("radio", { name: "12 h", exact: true });
+    await expect(g24).toHaveAttribute("aria-checked", "true");
+
+    // Zapis bez „Zapisz”: wybór od razu wywołuje akcję, a karta pokazuje „Zapisano”
+    await g12.click();
+    await expect(karta.getByText("Zapisano", { exact: true })).toBeVisible();
+    await expect(g12).toHaveAttribute("aria-checked", "true");
+
+    await page.reload();
+    await expect(
+      page.getByTestId("karta-wyglad").getByRole("radio", { name: "12 h", exact: true }),
+    ).toHaveAttribute("aria-checked", "true");
+    const { data } = await adminClient().from("profiles").select("clock").eq("user_id", userId).single();
+    expect(data?.clock).toBe("12");
+  });
+
   test("karta E-mail: zmiana adresu przez linki na oba adresy", async ({
     page,
   }, info) => {

@@ -156,6 +156,33 @@ test.describe("szukaj", () => {
     await expect(okno).toHaveCount(0);
   });
 
+  test("web: ⌘K — zakres Sport zawęża listę, „Wszystko” ją przywraca", async ({ page }, info) => {
+    test.skip(info.project.name === "mobile", "zakresy są tylko w oknie ⌘K na webie");
+    await zalozKontoStron(page, info.project.name);
+    const okno = page.getByRole("dialog", { name: "Szukaj" });
+    await page
+      .getByRole("navigation", { name: "Główna nawigacja" })
+      .getByRole("button", { name: /^Szukaj/ })
+      .click();
+    await expect(okno).toBeVisible();
+    const zakresy = okno.getByRole("group", { name: "Zakres wyszukiwania" });
+    const opcje = okno.getByRole("listbox", { name: "Wyniki" }).getByRole("option");
+
+    // Pusta fraza, „Wszystko”: akcje, m.in. „Nowy blok”
+    await expect(zakresy.getByRole("button", { name: /^Wszystko/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(opcje.filter({ hasText: "Nowy blok" })).toHaveCount(1);
+
+    // „Sport” zostawia tylko przejście do Sportu
+    await zakresy.getByRole("button", { name: /^Sport/ }).click();
+    await expect(zakresy.getByRole("button", { name: /^Sport/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(opcje).toHaveCount(1);
+    await expect(opcje.first()).toContainText("Sport");
+    await expect(opcje.filter({ hasText: "Nowy blok" })).toHaveCount(0);
+
+    await zakresy.getByRole("button", { name: /^Wszystko/ }).click();
+    await expect(opcje.filter({ hasText: "Nowy blok" })).toHaveCount(1);
+  });
+
   test("web: „Pomoc i opinie” zapisuje opinię w bazie", async ({ page }, info) => {
     test.skip(info.project.name === "mobile", "pasek boczny jest tylko w web");
     await zalozKontoStron(page, info.project.name);
