@@ -4,6 +4,7 @@ import type { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { todayIso } from "@/components/controls/calendar-math";
@@ -16,6 +17,7 @@ import { EXERCISE_LIBRARY } from "./library";
 import { loadSetsHistory } from "./load-sport";
 import {
   effectiveKg,
+  epley1rm,
   formatKg,
   isBodyweightKind,
   kindOf,
@@ -996,42 +998,47 @@ export async function finishWorkout(
 
   // Rekordy jako powiadomienia — jak plakietki w podsumowaniu (recordSetIds); pierwszy wynik ćwiczenia nie jest
   // rekordem. Ponowne zakończenie pomijamy (bez duplikatu innego dnia). Best-effort: stara baza bez funkcji
-  // albo błąd odczytu nie psują zakończenia treningu.
+  // albo błąd odczytu nie psują zakończenia treningu; after() — zapis wraca, zanim zacznie się ta praca.
   if (!sesja.completed) {
-    try {
-      const { data: serieSesji, error: bladSerii } = await supabase
-        .from("gym_sets")
-        .select("exercise_id")
-        .eq("session_id", id)
-        .eq("user_id", user.id);
-      if (bladSerii) throw new Error(bladSerii.message);
-      const ids = [...new Set((serieSesji ?? []).map((s) => s.exercise_id))];
-      const historia = await loadSetsHistory(supabase, user.id, ids);
-      const tenTrening = historia.find((h) => h.sessionId === id)?.sets ?? [];
-      const { data: cwiczenia, error: bladCwiczen } = ids.length
-        ? await supabase.from("exercises").select("id, name, kind, bodyweight").eq("user_id", user.id).in("id", ids)
-        : { data: [], error: null };
-      if (bladCwiczen) throw new Error(bladCwiczen.message);
-      for (const e of cwiczenia ?? []) {
-        const bw = isBodyweightKind(kindOf(e));
-        const rekordowe = recordSetIds(historia, e.id, bw, profil.weightKg);
-        const rekord = tenTrening.find((s) => rekordowe.has(s.id));
-        const kg = rekord ? effectiveKg(rekord.weight_kg, bw, profil.weightKg) : null;
-        if (!rekord || kg === null) continue;
-        // „przysiad”, ale skrót „OHP” zostaje wielkimi literami
-        const nazwa = /^\p{Lu}\p{Lu}/u.test(e.name) ? e.name : e.name.charAt(0).toLocaleLowerCase("pl") + e.name.slice(1);
-        const { error: bladRpc } = await supabase.rpc("add_event_notification", {
-          p_kind: "record",
-          p_ref: `${id}:${e.id}`,
-          p_title: `Nowy rekord: ${nazwa}`,
-          p_body: `Sport · ${formatKg(kg)} kg × ${rekord.reps ?? 0}`,
-          p_url: "/sport",
-        });
-        if (bladRpc) console.error("add_event_notification (rekord):", bladRpc.message);
+    after(async () => {
+      try {
+        const { data: serieSesji, error: bladSerii } = await supabase
+          .from("gym_sets")
+          .select("exercise_id")
+          .eq("session_id", id)
+          .eq("user_id", user.id);
+        if (bladSerii) throw new Error(bladSerii.message);
+        const ids = [...new Set((serieSesji ?? []).map((s) => s.exercise_id))];
+        const historia = await loadSetsHistory(supabase, user.id, ids);
+        const tenTrening = historia.find((h) => h.sessionId === id)?.sets ?? [];
+        const { data: cwiczenia, error: bladCwiczen } = ids.length
+          ? await supabase.from("exercises").select("id, name, kind, bodyweight").eq("user_id", user.id).in("id", ids)
+          : { data: [], error: null };
+        if (bladCwiczen) throw new Error(bladCwiczen.message);
+        for (const e of cwiczenia ?? []) {
+          const bw = isBodyweightKind(kindOf(e));
+          const rekordowe = recordSetIds(historia, e.id, bw, profil.weightKg);
+          const rekord = tenTrening.find((s) => rekordowe.has(s.id));
+          const kg = rekord ? effectiveKg(rekord.weight_kg, bw, profil.weightKg) : null;
+          if (!rekord || kg === null) continue;
+          // „przysiad”, ale skrót „OHP” zostaje wielkimi literami
+          const nazwa = /^\p{Lu}\p{Lu}/u.test(e.name) ? e.name : e.name.charAt(0).toLocaleLowerCase("pl") + e.name.slice(1);
+          const { error: bladRpc } = await supabase.rpc("add_event_notification", {
+            p_kind: "record",
+            p_ref: `${id}:${e.id}`,
+            p_title: `Nowy rekord: ${nazwa}`,
+            // Jak w makiecie i podsumowaniu treningu: szacowany 1RM (Epley); bez powtórzeń sam ciężar
+            p_body: rekord.reps
+              ? `Sport · szacowany 1RM ${formatKg(epley1rm(kg, rekord.reps))} kg`
+              : `Sport · ${formatKg(kg)} kg`,
+            p_url: "/sport",
+          });
+          if (bladRpc) console.error("add_event_notification (rekord):", bladRpc.message);
+        }
+      } catch (e) {
+        console.error("Powiadomienie o rekordzie:", e);
       }
-    } catch (e) {
-      console.error("Powiadomienie o rekordzie:", e);
-    }
+    });
   }
 
   revalidateSport();

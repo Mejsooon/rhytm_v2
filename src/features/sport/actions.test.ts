@@ -18,6 +18,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("next/server", () => ({ after: (fn: () => unknown) => fn() }));
 
 import {
   addExercise,
@@ -529,6 +530,12 @@ describe("finishWorkout — powiadomienie o rekordzie", () => {
   const S2 = "e1000000-0000-4000-8000-000000000012";
   const S3 = "e1000000-0000-4000-8000-000000000013";
   const S4 = "e1000000-0000-4000-8000-000000000014";
+  // Praca w after() nie jest awaitowana przez akcję — czekamy, aż dokończy
+  const zakoncz = async () => {
+    const wynik = await finishWorkout(SESJA);
+    await new Promise((r) => setTimeout(r, 0));
+    return wynik;
+  };
   const trening = (serie: unknown[], completed = false) => {
     tables.gym_sets = fakeTable({ data: serie });
     tables.sport_sessions = fakeTable({
@@ -553,26 +560,26 @@ describe("finishWorkout — powiadomienie o rekordzie", () => {
       seria(S3, WCZESNIEJ, LAWKA, 60, 5),
       seria(S4, SESJA, LAWKA, 60, 8), // równy ciężar to nie rekord
     ]);
-    expect(await finishWorkout(SESJA)).toEqual({ ok: true });
+    expect(await zakoncz()).toEqual({ ok: true });
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith("add_event_notification", {
       p_kind: "record",
       p_ref: `${SESJA}:${PRZYSIAD}`,
       p_title: "Nowy rekord: przysiad",
-      p_body: "Sport · 80,5 kg × 3",
+      p_body: "Sport · szacowany 1RM 88,5 kg",
       p_url: "/sport",
     });
   });
 
   it("pierwsza sesja ćwiczenia → bez zdarzenia", async () => {
     trening([seria(S2, SESJA, PRZYSIAD, 80, 3)]);
-    expect(await finishWorkout(SESJA)).toEqual({ ok: true });
+    expect(await zakoncz()).toEqual({ ok: true });
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it("trening już zakończony (ponowne zakończenie) → bez zdarzenia", async () => {
     trening([seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5), seria(S2, SESJA, PRZYSIAD, 80, 3)], true);
-    expect(await finishWorkout(SESJA)).toEqual({ ok: true });
+    expect(await zakoncz()).toEqual({ ok: true });
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -580,7 +587,7 @@ describe("finishWorkout — powiadomienie o rekordzie", () => {
     const blad = vi.spyOn(console, "error").mockImplementation(() => {});
     rpc.mockResolvedValue({ data: null, error: { message: "function not found" } });
     trening([seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5), seria(S2, SESJA, PRZYSIAD, 80, 3)]);
-    expect(await finishWorkout(SESJA)).toEqual({ ok: true });
+    expect(await zakoncz()).toEqual({ ok: true });
     expect(blad).toHaveBeenCalled();
     blad.mockRestore();
   });
@@ -589,14 +596,15 @@ describe("finishWorkout — powiadomienie o rekordzie", () => {
     const blad = vi.spyOn(console, "error").mockImplementation(() => {});
     rpc.mockRejectedValue(new Error("sieć"));
     trening([seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5), seria(S2, SESJA, PRZYSIAD, 80, 3)]);
-    expect(await finishWorkout(SESJA)).toEqual({ ok: true });
+    expect(await zakoncz()).toEqual({ ok: true });
+    expect(blad).toHaveBeenCalled();
     blad.mockRestore();
   });
 
   it("RPC zwraca false → ok", async () => {
     rpc.mockResolvedValue({ data: false, error: null });
     trening([seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5), seria(S2, SESJA, PRZYSIAD, 80, 3)]);
-    expect(await finishWorkout(SESJA)).toEqual({ ok: true });
+    expect(await zakoncz()).toEqual({ ok: true });
     expect(rpc).toHaveBeenCalledTimes(1);
   });
 });
