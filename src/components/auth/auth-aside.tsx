@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 
 import { RhytmLogo } from "@/components/brand/rhytm-logo";
 import { StatusBadge } from "@/components/controls";
+import { rowsForm } from "@/features/pages/rows-label";
 import { cn } from "@/lib/utils";
 
 // Panel podglądu obok formularza kont (NWLogin / NWRegister, `.lx-r`): tylko web, ukrywany poniżej 1100 px.
@@ -346,16 +347,21 @@ export function AuthDevicesPreview() {
 }
 
 // Konto do usunięcia (NWAccountDeletion): wyszarzony kalendarz, karta z osią (daty DD.MM, pierwsza z „· dziś”)
-// i chip „Te dane znikną”. Oś bez „Przypomnienie na e-mail” (nie wysyłamy go) i bez licznika dni.
+// i chip „Te dane znikną”. Oś bez „Przypomnienie na e-mail” (nie wysyłamy go).
 export function AuthDeletionTimeline({
   requested,
   reminder,
   deletion,
+  daysLeft,
 }: {
   requested: string;
   reminder: string;
   deletion: string;
+  // Pozostałe dni do usunięcia (0–30); licznik i pasek upłyniętej części 30 dni
+  daysLeft: number;
 }) {
+  const dni = Math.min(30, Math.max(0, daysLeft));
+  const forma = rowsForm(dni);
   const punkty = [
     { data: requested, opis: "Zgłoszono usunięcie", kropka: "border-[#18181b] bg-[#18181b]" },
     { data: reminder, opis: "Ostatni tydzień na zmianę decyzji", kropka: "border-[#d4d4d8] bg-white" },
@@ -367,6 +373,21 @@ export function AuthDeletionTimeline({
         <AuthWeekPreview />
       </div>
       <div className="absolute top-[250px] left-12 z-[3] box-border w-[360px] rounded-2xl bg-white px-[22px] py-5 shadow-[0_0_0_1px_rgba(0,0,0,.06),0_30px_60px_-20px_rgba(0,0,0,.3)]">
+        <div className="flex items-baseline gap-2">
+          <b className="text-[56px] leading-none font-semibold tracking-[-0.05em] text-[#b91c1c] tabular-nums">
+            {dni}
+          </b>
+          <small className="text-[15px] text-[#52525b]">
+            {forma === "one" ? "dzień" : "dni"} do usunięcia
+          </small>
+        </div>
+        <div className="mt-3.5 mb-[18px] h-1.5 overflow-hidden rounded-full bg-[#fee2e2]">
+          <i
+            data-testid="deletion-bar"
+            className="block h-full rounded-full bg-[#b91c1c]"
+            style={{ width: `${((30 - dni) / 30) * 100}%` }}
+          />
+        </div>
         <ol className="m-0 flex list-none flex-col gap-3.5 p-0">
           {punkty.map((p) => (
             <li key={p.opis} className="grid grid-cols-[14px_1fr] items-start gap-3">

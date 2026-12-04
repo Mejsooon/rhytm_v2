@@ -93,7 +93,7 @@ describe("ilustracje resetu hasła", () => {
 describe("AuthDeletionTimeline", () => {
   it("trzy daty osi, bez przypomnienia na e-mail", () => {
     render(
-      <AuthDeletionTimeline requested="17.11 · dziś" reminder="10.12" deletion="17.12" />,
+      <AuthDeletionTimeline requested="17.11 · dziś" reminder="10.12" deletion="17.12" daysLeft={30} />,
     );
     expect(screen.getByText("17.11 · dziś")).toBeInTheDocument();
     expect(screen.getByText("Zgłoszono usunięcie")).toBeInTheDocument();
@@ -102,5 +102,20 @@ describe("AuthDeletionTimeline", () => {
     expect(screen.getByText("Usunięcie na stałe: konto, strony, sejf")).toBeInTheDocument();
     expect(screen.getByText("Te dane znikną 17.12")).toBeInTheDocument();
     expect(screen.queryByText(/Przypomnienie na e-mail/)).toBeNull();
+  });
+
+  it.each([
+    [30, "30", "dni do usunięcia", "0%"],
+    [1, "1", "dzień do usunięcia", "96.66666666666667%"],
+    [0, "0", "dni do usunięcia", "100%"],
+    [-3, "0", "dni do usunięcia", "100%"],
+    [45, "30", "dni do usunięcia", "0%"],
+  ])("licznik %i dni: %s, podpis i pasek", (dni, liczba, podpis, szerokosc) => {
+    render(
+      <AuthDeletionTimeline requested="a" reminder="b" deletion="c" daysLeft={dni} />,
+    );
+    expect(screen.getByText(liczba, { selector: "b" })).toBeInTheDocument();
+    expect(screen.getByText(podpis)).toBeInTheDocument();
+    expect(screen.getByTestId("deletion-bar")).toHaveStyle({ width: szerokosc });
   });
 });

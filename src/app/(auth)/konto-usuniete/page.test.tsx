@@ -113,6 +113,8 @@ describe("/konto-usuniete", () => {
     });
     render(await ekran());
     expect(screen.getByText("24.11 · dziś")).toBeInTheDocument();
+    // 30,65 dnia do usunięcia → licznik ścięty do 30
+    expect(screen.getByText("30", { selector: "b" })).toBeInTheDocument();
     vi.useRealTimers();
   });
 

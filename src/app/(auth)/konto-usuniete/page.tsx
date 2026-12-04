@@ -42,7 +42,8 @@ async function Ekran() {
     month: "2-digit",
     timeZone,
   });
-  const dzis = dzienMiesiac.format(new Date());
+  const teraz = new Date();
+  const dzis = dzienMiesiac.format(teraz);
   // Bez poprawnej daty prośby (błąd odczytu) panelu nie ma
   const zgloszenie = usuniecie === null ? "" : dzienMiesiac.format(new Date(requestedAt));
   const aside =
@@ -58,6 +59,7 @@ async function Ekran() {
           requested={zgloszenie === dzis ? `${zgloszenie} · dziś` : zgloszenie}
           reminder={dzienMiesiac.format(new Date(usuniecie - 7 * DZIEN_MS))}
           deletion={dzienMiesiac.format(new Date(usuniecie))}
+          daysLeft={Math.ceil((usuniecie - teraz.getTime()) / DZIEN_MS)}
         />
       </AuthAside>
     );

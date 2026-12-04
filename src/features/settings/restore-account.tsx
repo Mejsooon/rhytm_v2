@@ -155,18 +155,18 @@ export function RestoreAccount({
             <span className="min-[800px]:hidden">Pobierz dane (.json)</span>
           </a>
         </Button>
+        {/* Na webie „Wyloguj się” jest w nagłówku strony */}
+        <form action={signOut} className="w-full min-[800px]:hidden">
+          <Button
+            type="submit"
+            variant="ghost"
+            size="lg"
+            className="w-full leading-[1.21] max-[799px]:text-[15px]"
+          >
+            Wyloguj
+          </Button>
+        </form>
       </div>
-      {/* Na webie „Wyloguj się” jest w nagłówku strony */}
-      <form action={signOut} className="w-full min-[800px]:hidden">
-        <Button
-          type="submit"
-          variant="ghost"
-          size="lg"
-          className="w-full leading-[1.21] max-[799px]:text-[15px]"
-        >
-          Wyloguj
-        </Button>
-      </form>
     </div>
   );
 }
