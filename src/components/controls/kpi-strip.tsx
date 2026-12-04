@@ -1,7 +1,7 @@
 // Pasek kafelków podsumowania (Northwind `nw-kpis`): Nawyki i sen, moduły tabel. Kafelek z akcją jest przyciskiem.
 import { cn } from "@/lib/utils";
 
-export type KpiItem = { label: string; value: string; unit?: string; delta: string; tone: "up" | "dn" | "eq" | "lime"; bar?: number };
+export type KpiItem = { label: string; value: string; unit?: string; delta?: string; tone: "up" | "dn" | "eq" | "lime"; bar?: number };
 
 const PILL: Record<KpiItem["tone"], string> = {
   up: "bg-[#e3ede5] text-brand-foreground",
@@ -40,14 +40,16 @@ export function KpiStrip({
             <span className="flex flex-wrap items-center gap-2">
               <b className="text-2xl leading-[30px] font-semibold tracking-[-0.02em] tabular-nums">{k.value}</b>
               {k.unit && <small className="text-sm text-muted-foreground tabular-nums">{k.unit}</small>}
-              <span
-                className={cn(
-                  "inline-flex h-5 items-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap tabular-nums",
-                  PILL[k.tone],
-                )}
-              >
-                {k.delta}
-              </span>
+              {k.delta && (
+                <span
+                  className={cn(
+                    "inline-flex h-5 items-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap tabular-nums",
+                    PILL[k.tone],
+                  )}
+                >
+                  {k.delta}
+                </span>
+              )}
             </span>
             {k.bar !== undefined && (
               <span data-testid="kpi-pasek" className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-subtle">

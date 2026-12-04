@@ -49,4 +49,9 @@ describe("KpiStrip", () => {
     expect(pas).not.toHaveClass("rounded-lg");
     expect(pas.style.gridTemplateColumns).toBe("repeat(3, minmax(0px, 1fr))");
   });
+  it("bez delta: kafelek bez plakietki", () => {
+    render(<KpiStrip items={[{ label: "Łącznie", value: "5", unit: "razy", tone: "eq" }]} />);
+    const wartosc = screen.getByText("5").parentElement as HTMLElement;
+    expect(wartosc.children).toHaveLength(2);
+  });
 });

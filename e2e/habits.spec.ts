@@ -75,11 +75,8 @@ test.describe("nawyki i sen (web)", () => {
     await page.goto(`/nawyki/${id}`);
     const web = page.getByTestId("web-nawyk");
 
-    const historia = web
-      .locator("section")
-      .filter({
-        has: page.getByRole("heading", { name: "Historia harmonogramu" }),
-      });
+    // Karta harmonogramu (NWHabitDetail): bieżąca wersja w nagłówku, poprzednie po „Historia”
+    const historia = web.getByRole("region", { name: /^Harmonogram/ });
     await expect(historia).toContainText("codziennie");
     await expect(historia).not.toContainText("pn, śr, pt");
 
@@ -92,10 +89,11 @@ test.describe("nawyki i sen (web)", () => {
     await okno.getByRole("button", { name: "Zapisz", exact: true }).click();
     await expect(okno).toBeHidden();
 
-    // Nowa wersja od dziś na górze, stara („codziennie”) ze skończonym zakresem pod nią
+    // Nowa wersja od dziś w nagłówku, stara („codziennie”) ze skończonym zakresem po rozwinięciu
     await expect(historia).toContainText("pn, śr, pt");
+    await expect(historia.getByText(/^Harmonogram · od \d{2}\.\d{2}\.\d{4}$/)).toHaveCount(1);
+    await historia.getByRole("button", { name: "Historia" }).click();
     await expect(historia).toContainText("codziennie");
-    await expect(historia.getByText(/^od \d{2}\.\d{2}\.\d{4}$/)).toHaveCount(1);
     await expect(
       historia.getByText(/^\d{2}\.\d{2} – \d{2}\.\d{2}\.\d{4}$/),
     ).toHaveCount(1);
