@@ -66,7 +66,7 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
           <p className="m-0 leading-normal text-muted-foreground min-[800px]:mt-2.5 min-[800px]:max-w-[460px] min-[800px]:text-[15px] min-[800px]:leading-[1.55] min-[800px]:text-[#52525b]">
             Twoje dane są bezpieczne. Odśwież stronę za chwilę. Jeśli błąd wróci, zgłoś go, a dołączymy kod błędu.
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-2 min-[800px]:mt-[18px] min-[800px]:justify-start">
+          <div className={`flex flex-wrap items-center justify-center gap-2 min-[800px]:mt-[18px] min-[800px]:justify-start${kod ? "" : " max-[799px]:hidden"}`}>
             {kod && (
               <span className="inline-flex items-center gap-2 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums min-[800px]:h-[30px] min-[800px]:rounded-lg min-[800px]:bg-subtle min-[800px]:pr-1 min-[800px]:pl-2.5 min-[800px]:text-[13px] min-[800px]:font-normal min-[800px]:text-[#3f3f46]">
                 kod: {kod}

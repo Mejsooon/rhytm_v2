@@ -22,31 +22,40 @@ export function LoginForm({ oauthError = false }: { oauthError?: boolean }) {
   // E-mail trzymamy w stanie, bo React czyści pola formularza po wysłaniu akcji
   const [email, setEmail] = useState("");
 
-  // Błąd formatu e-maila sprawdzany po stronie klienta przed wysłaniem (NWLogin); serwer dalej waliduje po swojemu
-  const [bladEmail, setBladEmail] = useState<string>();
+  // Błąd sprawdzany po stronie klienta przed wysłaniem (NWLogin): e-mail albo puste hasło; serwer dalej waliduje po swojemu
+  const [bladKlienta, setBladKlienta] = useState<{ pole: "email" | "haslo"; tekst: string }>();
 
   const blad =
-    bladEmail ??
+    bladKlienta?.tekst ??
     (state.status === "error"
       ? state.message
       : oauthError
         ? "Nie udało się zalogować przez Google"
         : undefined);
-  const zleDane = state.status === "error" && state.fieldErrors?.haslo !== undefined;
+  const zleDane =
+    (state.status === "error" && state.fieldErrors?.haslo !== undefined) ||
+    bladKlienta?.pole === "haslo";
 
-  // Serwer przycina spacje wokół e-maila, więc sprawdzamy po trim. Przy błędzie nie wysyłamy akcji.
-  function sprawdzEmail(e: FormEvent<HTMLFormElement>) {
+  // Serwer przycina spacje wokół e-maila, więc sprawdzamy po trim. Przy błędzie nie wysyłamy akcji
+  // (puste hasło też zatrzymujemy tu, żeby nie zużywać tokenu Turnstile) i przenosimy fokus na pierwsze złe pole.
+  function sprawdzFormularz(e: FormEvent<HTMLFormElement>) {
     const adres = email.trim();
-    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adres)) {
-      setBladEmail(undefined);
-      return;
+    const form = e.currentTarget;
+    let blad: typeof bladKlienta;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adres)) {
+      blad = {
+        pole: "email",
+        tekst: adres
+          ? "To nie wygląda na adres e-mail. Sprawdź, czy ma @ i domenę."
+          : "Wpisz adres e-mail, na który założyłeś konto.",
+      };
+    } else if (!new FormData(form).get("password")) {
+      blad = { pole: "haslo", tekst: "Wpisz hasło." };
     }
+    setBladKlienta(blad);
+    if (!blad) return;
     e.preventDefault();
-    setBladEmail(
-      adres
-        ? "To nie wygląda na adres e-mail. Sprawdź, czy ma @ i domenę."
-        : "Wpisz adres e-mail, na który założyłeś konto.",
-    );
+    form.querySelector<HTMLInputElement>(`input[name="${blad.pole === "email" ? "email" : "password"}"]`)?.focus();
   }
 
   return (
@@ -86,7 +95,7 @@ export function LoginForm({ oauthError = false }: { oauthError?: boolean }) {
         <form
           action={formAction}
           noValidate
-          onSubmit={sprawdzEmail}
+          onSubmit={sprawdzFormularz}
           className="order-4 flex flex-col gap-4 max-[799px]:order-2"
         >
           <TextField
@@ -96,11 +105,14 @@ export function LoginForm({ oauthError = false }: { oauthError?: boolean }) {
             autoComplete="email"
             placeholder="ty@example.com"
             required
-            aria-invalid={zleDane || bladEmail !== undefined || undefined}
+            aria-invalid={bladKlienta?.pole === "email" || undefined}
             aria-describedby={blad ? "login-err" : undefined}
             className="leading-[1.21]"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setBladKlienta((b) => (b?.pole === "email" ? undefined : b));
+            }}
           />
 
           <PasswordInput
@@ -108,6 +120,7 @@ export function LoginForm({ oauthError = false }: { oauthError?: boolean }) {
             label="Hasło"
             autoComplete="current-password"
             invalid={zleDane}
+            onChange={() => setBladKlienta((b) => (b?.pole === "haslo" ? undefined : b))}
             rightLink={
               <Link
                 href="/reset-hasla"

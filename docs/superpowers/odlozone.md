@@ -414,10 +414,6 @@ Z przeglądów zadań 1-11 (ledger `.superpowers/sdd/2026-12-04-northwind-etap-7
 **Powiadomienia: serie nawyków (zadanie 3)**
 - Okno 400 dni w liczeniu serii: progi powyżej 400 dni nie odpalą.
 
-**Konto: logowanie (zadanie 5)**
-- `noValidate` także na telefonie: puste hasło idzie do serwera (zużywa token Turnstile), a komunikat e-maila na telefonie jest bez ramki.
-- Fokus nie wraca do pola e-mail po błędzie; błąd e-maila znika dopiero przy następnym wysłaniu.
-
 **Konto: reset i usunięcie (zadanie 6)**
 - Karta maila na resecie mówi „ważny 60 min” zamiast „wygasa o HH:MM”.
 - Środkowy punkt osi „Ostatni tydzień…” ma własny tekst (do potwierdzenia przez Mejsona).

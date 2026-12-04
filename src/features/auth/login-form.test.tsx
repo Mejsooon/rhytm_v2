@@ -159,6 +159,30 @@ describe("LoginForm", () => {
     expect(signIn).not.toHaveBeenCalled();
   });
 
+  it("puste hasło: błąd po stronie klienta, fokus na haśle, akcja nie wywołana; edycja czyści błąd", async () => {
+    const user = userEvent.setup();
+    vi.mocked(signIn).mockClear();
+    render(<LoginForm />);
+    await user.type(screen.getByLabelText("E-mail"), "a@b.pl");
+    await user.click(screen.getByRole("button", { name: "Zaloguj się" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Wpisz hasło.");
+    expect(screen.getByLabelText("Hasło")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Hasło")).toHaveFocus();
+    expect(signIn).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText("Hasło"), "x");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("zły e-mail: fokus na polu e-mail, a wpisywanie czyści błąd", async () => {
+    const user = userEvent.setup();
+    render(<LoginForm />);
+    await user.click(screen.getByRole("button", { name: "Zaloguj się" }));
+    expect(screen.getByLabelText("E-mail")).toHaveFocus();
+    await user.type(screen.getByLabelText("E-mail"), "a");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText("E-mail")).not.toHaveAttribute("aria-invalid");
+  });
+
   it("e-mail bez domeny: komunikat o formacie", async () => {
     const user = userEvent.setup();
     vi.mocked(signIn).mockClear();
