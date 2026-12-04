@@ -140,8 +140,8 @@ select is(public.add_event_notification('streak', 'h1:7', 'Woda: 7 dni z rzędu'
 select is(public.add_event_notification('streak', 'h1:7', 'Woda: 7 dni z rzędu', 'Nawyki · seria', '/nawyki/h1'),
   false, 'ta sama seria tego dnia drugi raz: bez wpisu');
 select results_eq(
-  $select n.user_id, n.ref, n.for_date from public.notifications as n where n.kind = 'streak'$,
-  $values ('00000000-0000-0000-0000-0000000008a1'::uuid, '00000000-0000-0000-0000-0000000008a1:h1:7'::text, (now() at time zone 'Europe/Warsaw')::date)$,
+  $$select n.user_id, n.ref, n.for_date from public.notifications as n where n.kind = 'streak'$$,
+  $$values ('00000000-0000-0000-0000-0000000008a1'::uuid, '00000000-0000-0000-0000-0000000008a1:h1:7'::text, (now() at time zone 'Europe/Warsaw')::date)$$,
   'wpis należy do wołającego, ref z prefiksem użytkownika, dzień w strefie profilu');
 select throws_ok(
   $$select public.add_event_notification('habit', 'h1', 't', 'b', '/nawyki')$$,
