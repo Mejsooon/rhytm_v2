@@ -4,7 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Activity, Bell, CalendarDays, CircleCheck, Flame, RefreshCw, Trophy } from "lucide-react";
+import { Activity, Bell, CalendarDays, CircleCheck, RefreshCw, Trophy } from "lucide-react";
 import { toast } from "sonner";
 
 import { ActionPopover, Button, StatusBadge } from "@/components/controls";
@@ -38,7 +38,8 @@ export const IKONY = {
   sport: { Ikona: Activity, klasa: "bg-black/[.04] text-foreground" },
   renewed: { Ikona: RefreshCw, klasa: "bg-[#fff7ed] text-[#c2410c]" },
   record: { Ikona: Trophy, klasa: "bg-[#f0fdf4] text-[#15803d]" },
-  streak: { Ikona: Flame, klasa: "bg-black/[.04] text-foreground" },
+  // Makieta NWNotifications: seria to wpis typu habit
+  streak: { Ikona: CircleCheck, klasa: "bg-black/[.04] text-foreground" },
 };
 // Rodzaj spoza listy (przyszły) dostaje dzwonek zamiast wyjątku
 export const ikonaRodzaju = (kind: string) =>

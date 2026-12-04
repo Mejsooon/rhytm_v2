@@ -310,6 +310,20 @@ describe("NotificationsTab — nowe rodzaje (web)", () => {
     expect(przelacznik("Nowe rekordy")).toHaveAttribute("aria-checked", "false");
   });
 
+  it("szybkie dwa przełączenia, drugi zapis pada → wraca stan z serwera, nie nieudany optymistyczny", async () => {
+    let koniec1!: (v: unknown) => void;
+    saveNotificationSettings
+      .mockImplementationOnce(() => new Promise((r) => (koniec1 = r))) // sport: czeka
+      .mockResolvedValueOnce({ ok: true }); // rekordy: udany
+    pokaz({ settings: { ...USTAWIENIA, extra: EXTRA } });
+    fireEvent.click(przelacznik("Trening w planie")); // true → false
+    fireEvent.click(przelacznik("Nowe rekordy")); // true → false, zapisane
+    await waitFor(() => expect(saveNotificationSettings).toHaveBeenCalledTimes(2));
+    await act(async () => koniec1({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." }));
+    expect(przelacznik("Trening w planie")).toHaveAttribute("aria-checked", "true");
+    expect(przelacznik("Nowe rekordy")).toHaveAttribute("aria-checked", "false");
+  });
+
   it("stara baza (extra: null): nowych wierszy nie ma, stare działają", () => {
     pokaz({ settings: { ...USTAWIENIA, extra: null } });
     for (const t of ["Trening w planie", "Nowe rekordy", "Serie nawyków", "Odnowione subskrypcje"])

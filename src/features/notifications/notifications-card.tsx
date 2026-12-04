@@ -161,11 +161,19 @@ export function NotificationsCard({
   const mozeTest = wlaczony && activeDevices > 0;
 
   // Zapis pola (albo pary godzin): od razu na ekranie, przy błędzie powrót do zapisanej wartości
+  // „extra” scalamy po podkluczach, żeby szybkie dwa przełączenia nie nadpisywały się przy zapisie i cofnięciu
   async function zapisz(
-    zmiana: Partial<NotificationSettings>,
+    zmiana: Omit<Partial<NotificationSettings>, "extra"> & {
+      extra?: Partial<NonNullable<NotificationSettings["extra"]>>;
+    },
     patch: Parameters<typeof saveNotificationSettings>[0],
   ) {
-    setWartosci((w) => ({ ...w, ...zmiana }));
+    const scal = (baza: NotificationSettings, zm: Partial<NotificationSettings>): NotificationSettings => ({
+      ...baza,
+      ...zm,
+      extra: zm.extra && baza.extra ? { ...baza.extra, ...zm.extra } : (zm.extra ?? baza.extra),
+    });
+    setWartosci((w) => scal(w, zmiana as Partial<NotificationSettings>));
     if (zmiana.habits !== undefined) onHabitsChange?.(zmiana.habits);
     let wynik: Awaited<ReturnType<typeof saveNotificationSettings>>;
     try {
@@ -174,15 +182,21 @@ export function NotificationsCard({
       wynik = { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
     }
     if (wynik.ok) {
-      zapisane.current = { ...zapisane.current, ...zmiana };
+      zapisane.current = scal(zapisane.current, zmiana as Partial<NotificationSettings>);
       return;
     }
     // Cofamy tylko pola tej zmiany (inne mogły się w międzyczasie zapisać)
     const cofniete: Partial<NotificationSettings> = {};
     for (const k of Object.keys(zmiana) as (keyof NotificationSettings)[]) {
+      if (k === "extra") continue;
       (cofniete as Record<string, unknown>)[k] = zapisane.current[k];
     }
-    setWartosci((w) => ({ ...w, ...cofniete }));
+    // Z „extra” wracają tylko podklucze tej zmiany
+    const extraZapisane = zapisane.current.extra;
+    const cofnieteExtra: Record<string, boolean> = {};
+    if (zmiana.extra && extraZapisane)
+      for (const k of Object.keys(zmiana.extra) as (keyof typeof extraZapisane)[]) cofnieteExtra[k] = extraZapisane[k];
+    setWartosci((w) => scal(w, { ...cofniete, ...(zmiana.extra ? { extra: cofnieteExtra as NonNullable<NotificationSettings["extra"]> } : {}) }));
     if (cofniete.habits !== undefined) onHabitsChange?.(cofniete.habits);
     setKomunikat({ ok: false, tekst: wynik.message });
   }
@@ -334,7 +348,7 @@ export function NotificationsCard({
                   ariaLabel={r.tytul}
                   onChange={(v) => {
                     setKomunikat(null);
-                    void zapisz({ extra: { ...extra, [r.klucz]: v } }, { [r.pole]: v });
+                    void zapisz({ extra: { [r.klucz]: v } }, { [r.pole]: v });
                   }}
                 />
               </div>

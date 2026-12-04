@@ -13,7 +13,7 @@ vi.mock("./inbox-actions", () => ({ markRead }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
-import { NotificationBell } from "./inbox";
+import { IKONY, NotificationBell } from "./inbox";
 
 const wpis = (id: string, title: string, createdAt: string, read: boolean) => ({
   id,
@@ -77,6 +77,10 @@ describe("NotificationBell", () => {
     render(<NotificationBell />);
     await user.click(screen.getByRole("button", { name: "Powiadomienia" }));
     expect(await screen.findByText("Nie masz jeszcze powiadomień")).toBeInTheDocument();
+  });
+
+  it("seria ma ikonę nawyku (makieta: type habit)", () => {
+    expect(IKONY.streak).toEqual(IKONY.habit);
   });
 
   it("pusty stan wspomina o nowych rekordach", async () => {
