@@ -108,39 +108,49 @@ describe("VaultSetup", () => {
     expect(screen.getByLabelText("Hasło główne")).toHaveFocus();
   });
 
-  describe("ekran telefonu (CMVaultSetup)", () => {
-    it("teksty makiety: tytuł, opis, ostrzeżenie, zgoda; pola new-password; „Anuluj” to link do /wiecej", () => {
+  describe("ekran telefonu (MNVaultSetup)", () => {
+    it("teksty makiety: tytuł i opis; bez klucza odzyskiwania i Face ID; pola new-password; „Dalej” nieaktywne", () => {
       render(<VaultSetup ekran onCancel={() => {}} />);
+      // Widoczne „Ustaw hasło główne”; nazwa dla czytnika jak na webie
       expect(screen.getByRole("heading", { level: 2, name: "Ustaw hasło główne sejfu" })).toBeInTheDocument();
       expect(screen.getByRole("form", { name: "Ustaw hasło główne sejfu" })).toBeInTheDocument();
-      expect(screen.getByText("Hasło główne szyfruje moduł Hasła i pola „Sekret” na Twoim urządzeniu.")).toBeInTheDocument();
-      expect(screen.getByText("Hasło tylko do sejfu!")).toBeInTheDocument();
-      expect(screen.getByText(/Nie używaj hasła do konta\. Nie da się go odzyskać\./)).toBeInTheDocument();
-      expect(screen.getByRole("checkbox", { name: "Rozumiem, że zapomnianego hasła głównego nie da się odzyskać." })).toBeInTheDocument();
+      expect(screen.getByText("To jedyny klucz do sejfu. Nie wyślemy go nigdzie i nie zresetujemy go e-mailem.")).toBeInTheDocument();
+      expect(screen.queryByText(/klucz odzyskiwania/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Face ID/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Anuluj" })).not.toBeInTheDocument();
       for (const nazwa of ["Hasło główne", "Powtórz"]) {
         const pole = screen.getByLabelText(nazwa);
         expect(pole).toHaveAttribute("type", "password");
         expect(pole).toHaveAttribute("autocomplete", "new-password");
         expect(pole).not.toHaveAttribute("name");
       }
-      expect(screen.getByRole("link", { name: "Anuluj" })).toHaveAttribute("href", "/wiecej");
-      expect(screen.getByRole("button", { name: "Utwórz sejf" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Dalej" })).toBeDisabled();
     });
 
-    it("miernik: 4 paski i podpis z tych samych progów co web; puste pole podaje wymaganie", async () => {
+    it("pasek kroków liczy prawdziwe kroki: ustawienie hasła to jedyny krok", () => {
+      render(<VaultSetup ekran onCancel={() => {}} />);
+      expect(document.querySelectorAll("[data-krok]")).toHaveLength(1);
+      expect(screen.queryByText(/Krok \d z \d/)).not.toBeInTheDocument();
+    });
+
+    it("pasek siły: 4 kreski i podpis z strength.ts; puste pole podaje wymaganie", async () => {
       const user = userEvent.setup();
       render(<VaultSetup ekran onCancel={() => {}} />);
       expect(screen.getByText("Min. „Mocne”, 12+ znaków.")).toBeInTheDocument();
-      expect(document.querySelectorAll("[data-segment]")).toHaveLength(4);
+      const kreski = () => [...document.querySelectorAll("[data-segment]")];
+      expect(kreski()).toHaveLength(4);
       const pole = screen.getByLabelText("Hasło główne");
       await user.type(pole, "abcdefghijk1");
       expect(screen.getByText("Średnie")).toBeInTheDocument();
+      expect(kreski().filter((k) => !k.classList.contains("bg-black/[.08]"))).toHaveLength(2);
       await user.clear(pole);
-      await user.type(pole, "abcdefghijL1");
-      expect(screen.getByText("Mocne")).toBeInTheDocument();
+      await user.type(pole, "kawa-Tatry-2027-rower");
+      expect(screen.getByText("Bardzo mocne")).toBeInTheDocument();
+      expect(kreski().filter((k) => !k.classList.contains("bg-black/[.08]"))).toHaveLength(4);
     });
 
-    it("„Hasła się różnią.”, a „Utwórz sejf” czeka na „Mocne”, zgodność i zgodę", async () => {
+    it("„Hasła się różnią.”, a „Dalej” czeka na „Mocne”, zgodność i zgodę", async () => {
       const user = userEvent.setup();
       render(<VaultSetup ekran onCancel={() => {}} />);
       await user.type(screen.getByLabelText("Hasło główne"), "Dobre-haslo-glowne-1");
@@ -148,19 +158,19 @@ describe("VaultSetup", () => {
       expect(screen.getByText("Hasła się różnią.")).toBeInTheDocument();
       await user.clear(screen.getByLabelText("Powtórz"));
       await user.type(screen.getByLabelText("Powtórz"), "Dobre-haslo-glowne-1");
-      expect(screen.getByRole("button", { name: "Utwórz sejf" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Dalej" })).toBeDisabled();
       await user.click(screen.getByRole("checkbox"));
-      expect(screen.getByRole("button", { name: "Utwórz sejf" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Dalej" })).toBeEnabled();
     });
 
-    it("wysłanie: setup dostaje hasło, pola są czyszczone, błąd z providera dosłownie", async () => {
+    it("„Dalej”: setup dostaje hasło, pola są czyszczone, błąd z providera dosłownie", async () => {
       const user = userEvent.setup();
       vault.setup.mockResolvedValue({ ok: false, message: "Nie udało się połączyć z sejfem. Spróbuj ponownie." });
       render(<VaultSetup ekran onCancel={() => {}} />);
       await user.type(screen.getByLabelText("Hasło główne"), "Dobre-haslo-glowne-1");
       await user.type(screen.getByLabelText("Powtórz"), "Dobre-haslo-glowne-1");
       await user.click(screen.getByRole("checkbox"));
-      await user.click(screen.getByRole("button", { name: "Utwórz sejf" }));
+      await user.click(screen.getByRole("button", { name: "Dalej" }));
       expect(vault.setup).toHaveBeenCalledWith("Dobre-haslo-glowne-1");
       expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się połączyć z sejfem. Spróbuj ponownie.");
       await waitFor(() => expect(screen.getByLabelText("Hasło główne")).toHaveValue(""));

@@ -1,12 +1,12 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Okno resetu sejfu odświeża dane strony routerem
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }), usePathname: () => "/hasla" }));
 
-const vault = vi.hoisted(() => ({ unlock: vi.fn() }));
-vi.mock("./vault-provider", () => ({ useVault: () => ({ status: "zablokowany", unlock: vault.unlock }) }));
+const vault = vi.hoisted(() => ({ unlock: vi.fn(), settings: undefined as unknown }));
+vi.mock("./vault-provider", () => ({ useVault: () => ({ status: "zablokowany", unlock: vault.unlock, settings: vault.settings }) }));
 vi.mock("./actions", () => ({ countSecrets: vi.fn().mockResolvedValue({ ok: true, count: 1 }) }));
 
 import { VaultUnlockCard } from "./vault-unlock-card";
@@ -61,23 +61,32 @@ describe("VaultUnlockCard", () => {
     expect(pole).toHaveAttribute("aria-describedby");
   });
 
-  describe("ekran telefonu (CMVault)", () => {
-    it("teksty z makiety bez biometrii, pole current-password, link do resetu", () => {
+  describe("ekran telefonu (MNVault)", () => {
+    afterEach(() => {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    });
+
+    it("teksty z makiety bez Face ID, pole current-password, link do resetu, czas blokady z ustawień", () => {
       render(<VaultUnlockCard ekran />);
       expect(screen.getByRole("heading", { level: 1, name: "Sejf jest zablokowany" })).toBeInTheDocument();
-      expect(
-        screen.getByText(
-          "Hasła są szyfrowane na urządzeniu. Klucz zostaje tylko w pamięci tej karty. Blokada po 5 min bezczynności.",
-        ),
-      ).toBeInTheDocument();
+      expect(screen.getByText("Zaszyfrowane na tym urządzeniu. Nawet my ich nie widzimy.")).toBeInTheDocument();
+      expect(screen.getByText("Sejf zablokuje się sam po 5 min bezczynności.")).toBeInTheDocument();
       const pole = screen.getByLabelText("Hasło główne");
       expect(pole).toHaveAttribute("type", "password");
       // Fokus po „Zablokuj sejf” ląduje w polu hasła (przycisk znika razem z listą)
       expect(pole).toHaveFocus();
       expect(pole).toHaveAttribute("autocomplete", "current-password");
       expect(pole.closest("form")!.querySelector('input[autocomplete="username"]')).toHaveAttribute("hidden");
-      expect(screen.queryByText(/biometri/i)).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Nie pamiętam hasła — zresetuj sejf" })).toBeInTheDocument();
+      expect(screen.queryByText(/Face ID|biometri/i)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Odblokuj" })).toHaveAttribute("type", "submit");
+      expect(screen.getByRole("button", { name: "Nie pamiętasz hasła głównego?" })).toBeInTheDocument();
+    });
+
+    it("czas blokady: 1 h z ustawień sejfu", () => {
+      vault.settings = { lockMin: 60, clearClipboard: true, askOnReveal: false };
+      render(<VaultUnlockCard ekran />);
+      expect(screen.getByText("Sejf zablokuje się sam po 1 h bezczynności.")).toBeInTheDocument();
+      vault.settings = undefined;
     });
 
     it("puste hasło: alert „Wpisz hasło główne.”, bez wywołania unlock", async () => {
@@ -89,22 +98,24 @@ describe("VaultUnlockCard", () => {
       expect(vault.unlock).not.toHaveBeenCalled();
     });
 
-    it("hasło idzie do unlock i pole jest czyszczone; zły wynik pokazuje komunikat", async () => {
+    it("„Odblokuj” woła unlock i czyści pole; złe hasło pokazuje dotychczasowy komunikat", async () => {
       const user = userEvent.setup();
       vault.unlock.mockResolvedValue({ ok: false, message: "Nieprawidłowe hasło główne." });
       render(<VaultUnlockCard ekran />);
       const pole = screen.getByLabelText("Hasło główne");
-      await user.type(pole, "zle-haslo{Enter}");
+      await user.type(pole, "zle-haslo");
+      await user.click(screen.getByRole("button", { name: "Odblokuj" }));
       expect(vault.unlock).toHaveBeenCalledWith("zle-haslo");
       expect(await screen.findByRole("alert")).toHaveTextContent("Nieprawidłowe hasło główne.");
       await waitFor(() => expect(pole).toHaveValue(""));
     });
 
-    it("link do resetu otwiera arkusz „Zresetować sejf?”", async () => {
+    it("„Nie pamiętasz hasła głównego?” otwiera pełny ekran „Reset sejfu”", async () => {
+      window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
       const user = userEvent.setup();
       render(<VaultUnlockCard ekran />);
-      await user.click(screen.getByRole("button", { name: "Nie pamiętam hasła — zresetuj sejf" }));
-      expect(await screen.findByRole("dialog", { name: "Zresetować sejf?" })).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Nie pamiętasz hasła głównego?" }));
+      expect(await screen.findByRole("dialog", { name: "Reset sejfu" })).toBeInTheDocument();
     });
   });
 });

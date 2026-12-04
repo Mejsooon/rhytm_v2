@@ -1,16 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { Lock } from "lucide-react";
+import { KeyRound, Lock } from "lucide-react";
 
-import { Button, EmptyState, TextField } from "@/components/controls";
+import { Button } from "@/components/controls";
 import { czasBlokady, DOMYSLNE_USTAWIENIA } from "./settings";
 import { VaultResetDialog } from "./vault-reset-dialog";
 import { useVault } from "./vault-provider";
 
 // Okno „Odblokuj sejf” (S2Vault.dc.html; pozycję i szerokość nadaje rodzic): hasło główne, „Odblokuj”, podpowiedź i link do resetu.
 // Hasło żyje tylko w stanie pola i jest czyszczone zaraz po wysłaniu.
-// `ekran` (telefon, CMVault.dc.html): zamiast karty pełny ekran — pusty stan z ikoną, pole, „Odblokuj” i link do resetu.
+// `ekran` (telefon, MNVault.dc.html): zamiast karty pełny ekran — kłódka, pole, „Odblokuj”, link do resetu i czas blokady.
 // Oba warianty mają tę samą logikę wysyłania; wybiera je rodzic (CSS przełącza układ przy 800 px).
 export function VaultUnlockCard({ ekran = false }: { ekran?: boolean }) {
   const { unlock, settings = DOMYSLNE_USTAWIENIA } = useVault();
@@ -39,11 +39,12 @@ export function VaultUnlockCard({ ekran = false }: { ekran?: boolean }) {
     });
   }
 
-  // Telefon: pełny ekran według CMVault (bez „Odblokuj biometrią” — aplikacja nie ma WebAuthn)
+  // Telefon: pełny ekran według MNVault (bez Face ID — aplikacja nie ma WebAuthn; liczby haseł nie pokazujemy,
+  // bo zablokowany sejf jej nie zna, a osobne zapytanie tylko dla napisu nie jest warte kosztu)
   if (ekran) {
     return (
       <form
-        className="flex min-h-0 flex-1 flex-col gap-[22px] overflow-y-auto p-6"
+        className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto px-4 pt-[30px] pb-10 text-center [&>*]:flex-none"
         onSubmit={wyslij}
       >
         {/* Ukryta nazwa użytkownika: menedżer haseł zapisze hasło główne pod osobnym wpisem, nie pod kontem */}
@@ -56,49 +57,52 @@ export function VaultUnlockCard({ ekran = false }: { ekran?: boolean }) {
           aria-hidden="true"
           tabIndex={-1}
         />
-        <EmptyState
-          className="gap-2 px-0 pt-6 pb-0"
-          icon={<Lock aria-hidden="true" className="size-[26px]" />}
-          iconClassName="size-14 rounded-[14px] text-foreground"
-          title="Sejf jest zablokowany"
-          titleAs="h1"
-          titleClassName="mt-1 text-2xl"
-          description={`Hasła są szyfrowane na urządzeniu. Klucz zostaje tylko w pamięci tej karty. Blokada po ${poIlu} bezczynności.`}
-          descriptionClassName="max-w-[290px] leading-normal"
-        />
-        <div className="flex flex-col gap-1.5">
-          <TextField
-            id={`${id}-haslo`}
-            label="Hasło główne"
-            type="password"
-            // Po „Zablokuj sejf” przycisk znika razem z listą: fokus ląduje w polu hasła na ekranie blokady
-            autoFocus
-            autoComplete="current-password"
-            placeholder="••••••••••"
-            value={haslo}
-            onChange={(e) => {
-              setHaslo(e.target.value);
-              setBlad(null);
-            }}
-            aria-invalid={blad ? true : undefined}
-            aria-describedby={blad ? `${id}-blad` : undefined}
-          />
+        <span aria-hidden="true" className="grid size-[84px] place-items-center rounded-[26px] bg-[#18181b] text-[#fde68a]">
+          <Lock className="size-9" />
+        </span>
+        <div>
+          <h1 className="m-0 text-[28px] font-bold tracking-[-.025em]">Sejf jest zablokowany</h1>
+          <p className="mx-0 mt-2 mb-0 text-[15px] text-[#52525b]">Zaszyfrowane na tym urządzeniu. Nawet my ich nie widzimy.</p>
+        </div>
+        <div className="mt-3 flex w-full flex-col gap-1.5 text-left">
+          {/* .mn-in: ikona klucza i pole 50 px w jednej ramce */}
+          <div className="flex h-[50px] w-full items-center gap-2.5 rounded-[14px] border border-black/[.14] bg-white px-3.5 text-foreground focus-within:border-[#6b9a78] focus-within:shadow-[0_0_0_3px_#e3ede5] has-[input[aria-invalid=true]]:border-[#dc2626]">
+            <KeyRound aria-hidden="true" className="size-[18px] flex-none" />
+            <input
+              id={`${id}-haslo`}
+              type="password"
+              aria-label="Hasło główne"
+              placeholder="Hasło główne"
+              // Po „Zablokuj sejf” przycisk znika razem z listą: fokus ląduje w polu hasła na ekranie blokady
+              autoFocus
+              autoComplete="current-password"
+              value={haslo}
+              onChange={(e) => {
+                setHaslo(e.target.value);
+                setBlad(null);
+              }}
+              aria-invalid={blad ? true : undefined}
+              aria-describedby={blad ? `${id}-blad` : undefined}
+              className="h-full w-0 min-w-0 flex-1 border-0 bg-transparent p-0 text-base outline-none"
+            />
+          </div>
           {blad && (
-            <p id={`${id}-blad`} role="alert" className="m-0 text-xs font-normal text-destructive-foreground">
+            <p id={`${id}-blad`} role="alert" className="m-0 text-[13px] text-[#b91c1c]">
               {blad}
             </p>
           )}
         </div>
-        <Button variant="primary" type="submit" disabled={trwa} className="w-full">
+        <Button variant="primary" type="submit" disabled={trwa} className="h-[50px] w-full rounded-[14px] text-base font-semibold max-[799px]:h-[50px]">
           Odblokuj
         </Button>
         <Button
           variant="ghost"
           onClick={() => setReset(true)}
-          className="self-center text-destructive-foreground hover:text-destructive-foreground"
+          className="mt-2 text-[15px] text-[#3f7350] hover:text-[#3f7350]"
         >
-          Nie pamiętam hasła — zresetuj sejf
+          Nie pamiętasz hasła głównego?
         </Button>
+        <span className="mt-auto text-xs text-[#6b6b73]">Sejf zablokuje się sam po {poIlu} bezczynności.</span>
         <VaultResetDialog open={reset} onOpenChange={setReset} />
       </form>
     );

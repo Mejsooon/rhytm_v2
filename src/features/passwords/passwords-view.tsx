@@ -23,7 +23,7 @@ import { MPasswords } from "./mobile/m-passwords";
 // w menu „⋯” „Zresetuj sejf…”, stopka „N haseł · sekrety nie są przeszukiwane”. Stan sejfu:
 // - brak: tabela tylko do odczytu, a nad nią przyciemnienie i okno ustawiania hasła głównego (treść pod nim `inert`,
 //   fokus w „Hasło główne”, Esc z dowolnego miejsca zamyka; po „Anuluj” przycisk „Ustaw hasło główne”);
-//   telefon (CMVaultSetup): pełny ekran poza opakowaniem treści, a „Anuluj” prowadzi do listy stron,
+//   telefon (MNVaultSetup): pełny ekran poza opakowaniem treści pod nagłówkiem „Nowy sejf” z „Wstecz” do Więcej,
 // - ladowanie: sama głowa strony, bez tabeli i bez nakładki (nie mignie tabela przed sprawdzeniem sejfu),
 // - telefon (CMVault, CMPasswords): przy „ladowanie” sam nagłówek z linkiem „Wstecz”, przy zablokowanym sejfie pełny
 //   ekran „Sejf jest zablokowany” (bez tabeli pod rozmyciem), przy odblokowanym lista `MPasswords` (MNPasswords) z tego samego
@@ -90,11 +90,11 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
           {zablokowany && <VaultUnlockCard ekran />}
         </div>
       )}
-      {/* Telefon, ustawianie hasła głównego (CMVaultSetup): nagłówek „Hasła” z linkiem „Wstecz” i pełny ekran,
+      {/* Telefon, ustawianie hasła głównego (MNVaultSetup): nagłówek „Nowy sejf” z linkiem „Wstecz” i pełny ekran,
           poza opakowaniem, które jest wtedy `inert` pod oknem webu */}
       {ustawianie && (
         <div className="flex min-h-0 flex-1 flex-col min-[800px]:hidden">
-          <ModuleHeader title="Hasła" phoneOnly phoneBack={{ href: "/wiecej", label: "Wstecz" }} phoneCenterTitle />
+          <ModuleHeader title="Nowy sejf" phoneOnly phoneBack={{ href: "/wiecej", label: "Wstecz" }} phoneCenterTitle />
           <div className="px-4 py-4">
             <VaultSetup ekran onCancel={() => setAnulowano(true)} />
           </div>

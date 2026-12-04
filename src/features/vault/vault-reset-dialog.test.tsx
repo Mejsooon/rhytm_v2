@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ reset: vi.fn(), countSecrets: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: m.refresh }) }));
@@ -79,5 +79,76 @@ describe("VaultResetDialog", () => {
     expect(await within(okno).findByText("4 sekrety")).toBeInTheDocument();
     expect(within(okno).getByText("serwisy, loginy, URL-e i kategorie")).toBeInTheDocument();
     expect(within(okno).getByText("4 sekrety").closest(".grid")).toHaveClass("grid-cols-[140px_1fr]");
+  });
+
+  describe("pełny ekran telefonu (MNVaultReset)", () => {
+    beforeEach(() => {
+      // Udajemy szerokość telefonu dla matchMedia (jsdom jej nie ma)
+      window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
+    });
+    afterEach(() => {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    });
+
+    it("„Reset sejfu” z „Wstecz”, bez sekcji klucza; karta „Nie pamiętasz hasła głównego?” i pole USUŃ", async () => {
+      const onOpenChange = vi.fn();
+      const user = userEvent.setup();
+      m.countSecrets.mockResolvedValue({ ok: true, count: 14 });
+      render(<VaultResetDialog open onOpenChange={onOpenChange} />);
+      expect(window.matchMedia).toHaveBeenCalledWith("(max-width: 799px)");
+      const ekran = await screen.findByRole("dialog", { name: "Reset sejfu" });
+      expect(screen.queryByRole("dialog", { name: "Zresetować sejf?" })).not.toBeInTheDocument();
+      expect(within(ekran).queryByText(/klucz/i)).not.toBeInTheDocument();
+      expect(within(ekran).getByText("Nie pamiętasz hasła głównego?")).toBeInTheDocument();
+      expect(within(ekran).getByText("Możesz wyczyścić sejf i zacząć od nowa.", { exact: false })).toBeInTheDocument();
+      expect(await within(ekran).findByText("14 sekretów zostanie usuniętych na zawsze.")).toBeInTheDocument();
+      expect(within(ekran).getByPlaceholderText("USUŃ").closest("label")).toHaveTextContent("Wpisz USUŃ, żeby potwierdzić");
+      await user.click(within(ekran).getByRole("button", { name: "Wstecz" }));
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    it("odmiana: 1 sekret zostanie usunięty, 4 sekrety zostaną usunięte, 0 sekretów zostanie usuniętych", async () => {
+      for (const [n, tekst] of [
+        [1, "1 sekret zostanie usunięty na zawsze."],
+        [4, "4 sekrety zostaną usunięte na zawsze."],
+        [0, "0 sekretów zostanie usuniętych na zawsze."],
+        [22, "22 sekrety zostaną usunięte na zawsze."],
+      ] as const) {
+        m.countSecrets.mockResolvedValue({ ok: true, count: n });
+        const { unmount } = render(<VaultResetDialog open onOpenChange={() => {}} />);
+        expect(await screen.findByText(tekst)).toBeInTheDocument();
+        unmount();
+      }
+    });
+
+    it("„Wyczyść sejf” nieaktywne bez USUŃ (także po RESETUJ), aktywne z USUŃ; woła reset, zamyka i odświeża", async () => {
+      const user = userEvent.setup();
+      const onOpenChange = vi.fn();
+      m.countSecrets.mockResolvedValue({ ok: true, count: 2 });
+      m.reset.mockResolvedValueOnce({ ok: false, message: "Nie udało się połączyć z sejfem. Spróbuj ponownie." });
+      m.reset.mockResolvedValueOnce({ ok: true, cleared: 2 });
+      render(<VaultResetDialog open onOpenChange={onOpenChange} />);
+      const ekran = await screen.findByRole("dialog", { name: "Reset sejfu" });
+      const przycisk = within(ekran).getByRole("button", { name: "Wyczyść sejf" });
+      expect(przycisk).toHaveAttribute("aria-disabled", "true");
+      await user.click(przycisk);
+      expect(m.reset).not.toHaveBeenCalled();
+      const pole = within(ekran).getByPlaceholderText("USUŃ");
+      await user.type(pole, "RESETUJ");
+      expect(przycisk).toHaveAttribute("aria-disabled", "true");
+      await user.clear(pole);
+      await user.type(pole, "USUN");
+      expect(przycisk).toHaveAttribute("aria-disabled", "true");
+      await user.clear(pole);
+      await user.type(pole, "USUŃ");
+      expect(przycisk).toHaveAttribute("aria-disabled", "false");
+      await user.click(przycisk);
+      expect(await within(ekran).findByRole("alert")).toHaveTextContent("Nie udało się połączyć z sejfem. Spróbuj ponownie.");
+      expect(onOpenChange).not.toHaveBeenCalledWith(false);
+      await user.click(przycisk);
+      await vi.waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+      expect(m.reset).toHaveBeenCalledTimes(2);
+      expect(m.refresh).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -232,16 +232,16 @@ describe("PasswordsView", () => {
     expect(screen.queryByRole("dialog", { name: "Ustaw hasło główne sejfu" })).not.toBeInTheDocument();
   });
 
-  it("telefon, brak sejfu: ekran ustawiania w układzie tylko dla telefonu, z nagłówkiem „Hasła” i linkiem „Anuluj” do /strony", () => {
+  it("telefon, brak sejfu (MNVaultSetup): ekran ustawiania w układzie tylko dla telefonu, z nagłówkiem „Nowy sejf” i „Wstecz” do /wiecej", () => {
     vault.state = { status: "brak", remainingMs: 0 };
     pokaz();
     const ekran = screen.getAllByRole("form", { name: "Ustaw hasło główne sejfu" }).find((f) => f.closest(".min-\\[800px\\]\\:hidden"))!;
     expect(ekran).toBeDefined();
-    expect(within(ekran).getByRole("link", { name: "Anuluj" })).toHaveAttribute("href", "/wiecej");
-    // Nagłówek telefonu: link „Wstecz” i wyśrodkowane „Hasła”
+    expect(within(ekran).getByRole("button", { name: "Dalej" })).toBeInTheDocument();
+    // Nagłówek telefonu: link „Wstecz” i wyśrodkowane „Nowy sejf”
     const naglowek = document.querySelector("header.m-head")!;
     expect(within(naglowek as HTMLElement).getByRole("link", { name: "Wstecz" })).toHaveAttribute("href", "/wiecej");
-    expect(within(naglowek as HTMLElement).getByRole("heading", { level: 1, name: "Hasła" })).toBeInTheDocument();
+    expect(within(naglowek as HTMLElement).getByRole("heading", { level: 1, name: "Nowy sejf" })).toBeInTheDocument();
   });
 
   it("nieobsługiwany: komunikat banera i tabela", () => {

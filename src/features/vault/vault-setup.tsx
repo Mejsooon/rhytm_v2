@@ -1,10 +1,9 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { Lock, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 
-import { Button, Checkbox, EmptyState, TextField } from "@/components/controls";
+import { Button, Checkbox, TextField } from "@/components/controls";
 import { cn } from "@/lib/utils";
 import { masterPasswordStrength, MASTER_MIN_STRENGTH } from "./strength";
 import { useVault } from "./vault-provider";
@@ -13,8 +12,8 @@ const ETYKIETY = ["Za krótkie", "Słabe", "Średnie", "Mocne", "Bardzo mocne"] 
 
 // Ustawienie hasła głównego sejfu (S2VaultSetup.dc.html) jako okno; pozycję i przyciemnienie nadaje rodzic.
 // Hasła istnieją tylko w stanie pól i są czyszczone zaraz po wysłaniu.
-// `ekran` (telefon, CMVaultSetup.dc.html): zamiast karty pełny ekran pod nagłówkiem „Hasła” — opis, ostrzeżenie,
-// pola 44 px, miernik, zgoda, „Utwórz sejf” i „Anuluj” (link do listy stron). Obie wersje mają tę samą logikę
+// `ekran` (telefon, MNVaultSetup.dc.html): pełny ekran pod nagłówkiem „Nowy sejf” — pasek kroków, tytuł i opis,
+// pola, pasek siły, zgoda i „Dalej” („Wstecz” jest w nagłówku). Obie wersje mają tę samą logikę
 // i te same progi (min. „Mocne”, 12+ znaków); wybiera je rodzic, a CSS przełącza układ przy 800 px.
 export function VaultSetup({ onCancel, ekran = false }: { onCancel: () => void; ekran?: boolean }) {
   const { setup } = useVault();
@@ -48,41 +47,44 @@ export function VaultSetup({ onCancel, ekran = false }: { onCancel: () => void; 
     });
   }
 
-  // Telefon: pełny ekran według CMVaultSetup
+  // Telefon: pełny ekran według MNVaultSetup (bez karty klucza odzyskiwania i przełącznika Face ID — tego jeszcze nie ma)
   if (ekran) {
     return (
-      <form aria-labelledby={`${id}-t`} className="flex flex-col gap-4 py-2 text-sm text-foreground" onSubmit={wyslij}>
+      <form aria-labelledby={`${id}-t`} className="flex flex-col gap-[18px] text-[15px] text-foreground" onSubmit={wyslij}>
         {/* Ukryta nazwa użytkownika: menedżer haseł zapisze hasło główne pod osobnym wpisem, nie pod kontem */}
         <input type="text" autoComplete="username" value="Sejf rhytm (hasło główne)" readOnly hidden aria-hidden="true" tabIndex={-1} />
-        <EmptyState
-          className="gap-2.5 p-0"
-          icon={<Lock aria-hidden="true" className="size-[22px]" />}
-          title="Ustaw hasło główne sejfu"
-          titleAs="h2"
-          titleId={`${id}-t`}
-          titleClassName="text-[22px]"
-          description="Hasło główne szyfruje moduł Hasła i pola „Sekret” na Twoim urządzeniu."
-        />
-        <div className="rounded-xl border border-warning-border bg-warning/[.05] px-3.5 py-3 text-[13px]">
-          <strong>Hasło tylko do sejfu!</strong> Nie używaj hasła do konta. Nie da się go odzyskać.
+        {/* .mn-ob: pasek kroków liczy prawdziwe kroki — ustawienie hasła głównego to jedyny krok */}
+        <div aria-hidden="true" className="flex gap-1.5">
+          <i data-krok="" className="h-1 flex-1 rounded-sm bg-[#18181b]" />
         </div>
-        <TextField
-          label="Hasło główne"
-          type="password"
-          autoComplete="new-password"
-          value={haslo}
-          onChange={(e) => setHaslo(e.target.value)}
-          aria-describedby={`${id}-sila`}
-        />
-        {/* Miernik: 4 paski 4 px tuż pod polem i podpis (puste pole: wymagania) */}
-        <div id={`${id}-sila`} className="-mt-2 flex flex-col gap-1.5">
-          <div className="grid grid-cols-4 gap-1" aria-hidden="true">
-            {[0, 1, 2, 3].map((i) => (
-              <span key={i} data-segment="" className={cn("h-1 rounded-sm", i < sila ? kolorPaska : "bg-black/[.08]")} />
-            ))}
-          </div>
-          <div aria-live="polite" className="text-xs text-muted-foreground">
-            {haslo === "" ? "Min. „Mocne”, 12+ znaków." : ETYKIETY[sila]}
+        <div>
+          {/* Nazwa dla czytnika jak na webie (nagłówek ekranu to „Nowy sejf”) */}
+          <h2 id={`${id}-t`} aria-label="Ustaw hasło główne sejfu" className="m-0 text-[26px] font-bold tracking-[-.02em]">
+            Ustaw hasło główne
+          </h2>
+          <p className="mx-0 mt-1.5 mb-0 text-[15px] text-[#6b6b73]">
+            To jedyny klucz do sejfu. Nie wyślemy go nigdzie i nie zresetujemy go e-mailem.
+          </p>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <TextField
+            label="Hasło główne"
+            type="password"
+            autoComplete="new-password"
+            value={haslo}
+            onChange={(e) => setHaslo(e.target.value)}
+            aria-describedby={`${id}-sila`}
+          />
+          {/* Pasek siły: 4 kreski pod polem i podpis z strength.ts (puste pole: wymaganie) */}
+          <div id={`${id}-sila`} className="flex flex-col gap-1.5">
+            <div className="flex gap-1" aria-hidden="true">
+              {[0, 1, 2, 3].map((i) => (
+                <span key={i} data-segment="" className={cn("h-1 flex-1 rounded-sm", i < sila ? kolorPaska : "bg-black/[.08]")} />
+              ))}
+            </div>
+            <div aria-live="polite" className={cn("text-xs", haslo === "" ? "text-muted-foreground" : kolorTekstu)}>
+              {haslo === "" ? "Min. „Mocne”, 12+ znaków." : ETYKIETY[sila]}
+            </div>
           </div>
         </div>
         <TextField
@@ -103,11 +105,8 @@ export function VaultSetup({ onCancel, ekran = false }: { onCancel: () => void; 
             {blad}
           </p>
         )}
-        <Button variant="primary" type="submit" disabled={!mozna} className="w-full">
-          Utwórz sejf
-        </Button>
-        <Button variant="ghost" asChild className="w-full">
-          <Link href="/wiecej">Anuluj</Link>
+        <Button variant="primary" type="submit" disabled={!mozna} className="h-[50px] w-full rounded-[14px] text-base font-semibold max-[799px]:h-[50px]">
+          Dalej
         </Button>
       </form>
     );

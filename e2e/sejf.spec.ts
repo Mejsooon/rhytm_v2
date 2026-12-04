@@ -441,20 +441,15 @@ test.describe("sejf", () => {
 
     await zalozKontoStron(page, info.project.name);
 
-    // Ustawianie sejfu: pełny ekran (CMVaultSetup) z linkiem „Anuluj” do ekranu „Więcej”
+    // Ustawianie sejfu: pełny ekran (MNVaultSetup) pod nagłówkiem „Nowy sejf” z „Wstecz” do ekranu „Więcej”
     await page.goto("/hasla");
     const ustawianie = page.getByRole("form", {
       name: "Ustaw hasło główne sejfu",
     });
     await expect(ustawianie).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Nowy sejf", level: 1 })).toBeVisible();
     await expect(
-      ustawianie.getByText("Hasło tylko do sejfu!", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      ustawianie.getByRole("link", { name: "Anuluj" }),
-    ).toHaveAttribute("href", "/wiecej");
-    await expect(
-      ustawianie.getByRole("button", { name: "Utwórz sejf" }),
+      ustawianie.getByRole("button", { name: "Dalej" }),
     ).toBeDisabled();
     await ustawianie.getByLabel("Hasło główne", { exact: true }).fill(glowne);
     await ustawianie.getByLabel("Powtórz", { exact: true }).fill(`${glowne}x`);
@@ -465,7 +460,7 @@ test.describe("sejf", () => {
         name: "Rozumiem, że zapomnianego hasła głównego nie da się odzyskać.",
       })
       .click();
-    await ustawianie.getByRole("button", { name: "Utwórz sejf" }).click();
+    await ustawianie.getByRole("button", { name: "Dalej" }).click();
 
     // Odblokowany: lista z podpisem i odliczaniem (baner webu jest ukryty na telefonie)
     await expect(page.getByText(/^Sejf odblokowany · zablokuje się za /).filter({ visible: true })).toBeVisible(
@@ -586,24 +581,22 @@ test.describe("sejf", () => {
     await expect(wiersz).toBeVisible();
     sprawdzZadania();
 
-    // Reset z ekranu blokady: arkusz „Zresetować sejf?” z liczbą sekretów (hasło i notatka)
+    // Reset z ekranu blokady: pełny ekran „Reset sejfu” (MNVaultReset) z liczbą sekretów (hasło i notatka)
     await page.getByRole("button", { name: "Zablokuj sejf" }).click();
     await page
-      .getByRole("button", { name: "Nie pamiętam hasła — zresetuj sejf" })
+      .getByRole("button", { name: "Nie pamiętasz hasła głównego?" })
       .click();
-    const reset = page.getByRole("dialog", { name: "Zresetować sejf?" });
+    const reset = page.getByRole("dialog", { name: "Reset sejfu" });
     await expect(reset).toBeVisible();
     await expect(
-      reset.getByText("Tej operacji nie da się cofnąć."),
+      reset.getByText("2 sekrety zostaną usunięte na zawsze.", { exact: true }),
     ).toBeVisible();
-    await expect(reset.getByText("2 sekrety", { exact: true })).toBeVisible();
-    await expect(reset.getByText("serwisy, loginy, URL-e")).toBeVisible();
     await expect(
-      reset.getByRole("button", { name: "Zresetuj sejf", exact: true }),
+      reset.getByRole("button", { name: "Wyczyść sejf", exact: true }),
     ).toHaveAttribute("aria-disabled", "true");
-    await reset.getByPlaceholder("RESETUJ").fill("RESETUJ");
+    await reset.getByPlaceholder("USUŃ").fill("USUŃ");
     await reset
-      .getByRole("button", { name: "Zresetuj sejf", exact: true })
+      .getByRole("button", { name: "Wyczyść sejf", exact: true })
       .click();
     await expect(reset).toHaveCount(0);
 
@@ -617,7 +610,7 @@ test.describe("sejf", () => {
         name: "Rozumiem, że zapomnianego hasła głównego nie da się odzyskać.",
       })
       .click();
-    await nowe.getByRole("button", { name: "Utwórz sejf" }).click();
+    await nowe.getByRole("button", { name: "Dalej" }).click();
     await expect(page.getByText(/^Sejf odblokowany · zablokuje się za /).filter({ visible: true })).toBeVisible(
       { timeout: 20_000 },
     );

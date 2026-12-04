@@ -740,7 +740,7 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "kalendarz-sport", projekt);
   });
 
-  test("zrzuty /hasla (makiety S2VaultSetup, S2Passwords, S2Vault; telefon: CMVaultSetup, MNPasswords, MNPasswordDetail, CMVault, CMVaultReset)", async ({
+  test("zrzuty /hasla (makiety S2VaultSetup, S2Passwords, S2Vault; telefon: MNVaultSetup, MNPasswords, MNPasswordDetail, MNVault, MNVaultReset)", async ({
     page,
   }, info) => {
     // PBKDF2 przy ustawieniu sejfu
@@ -748,7 +748,7 @@ test.describe("ekrany z sesją", () => {
     const projekt = info.project.name;
     await zalozKontoStron(page, projekt);
 
-    // Ustawianie hasła głównego (S2VaultSetup / CMVaultSetup)
+    // Ustawianie hasła głównego (S2VaultSetup / MNVaultSetup)
     await page.goto("/hasla");
     const ustawianie = page.getByRole("form", {
       name: "Ustaw hasło główne sejfu",
@@ -763,7 +763,8 @@ test.describe("ekrany z sesją", () => {
         name: "Rozumiem, że zapomnianego hasła głównego nie da się odzyskać.",
       })
       .click();
-    await ustawianie.getByRole("button", { name: "Utwórz sejf" }).click();
+    // Telefon (MNVaultSetup) ma „Dalej” zamiast „Utwórz sejf”
+    await ustawianie.getByRole("button", { name: projekt === "web" ? "Utwórz sejf" : "Dalej" }).click();
 
     if (projekt === "web") {
       await expect(
@@ -848,17 +849,17 @@ test.describe("ekrany z sesją", () => {
     await szczegoly.getByRole("button", { name: "Zamknij" }).click();
     await expect(szczegoly).toHaveCount(0);
 
-    // Zablokowany sejf (CMVault) i reset (CMVaultReset)
+    // Zablokowany sejf (MNVault) i reset (MNVaultReset, pełny ekran)
     await page.getByRole("button", { name: "Zablokuj sejf" }).click();
     await expect(
       page.getByRole("heading", { name: "Sejf jest zablokowany" }),
     ).toBeVisible();
     await zrzut(page, "hasla-zablokowane", projekt);
     await page
-      .getByRole("button", { name: "Nie pamiętam hasła — zresetuj sejf" })
+      .getByRole("button", { name: "Nie pamiętasz hasła głównego?" })
       .click();
     await expect(
-      page.getByRole("dialog", { name: "Zresetować sejf?" }),
+      page.getByRole("dialog", { name: "Reset sejfu" }),
     ).toBeVisible();
     await zrzut(page, "hasla-reset", projekt);
   });

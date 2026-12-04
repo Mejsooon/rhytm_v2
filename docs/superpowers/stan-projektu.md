@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-03 (Northwind etap 6 część 2a scalona, część 2b w toku).
+Ostatnia aktualizacja: 2026-12-04 (Northwind etap 6 część 2b wstrzymana — najpierw nowy redesign webu).
 
 ## Czym jest rhytm
 
@@ -38,7 +38,7 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 - Makiety `NW*`/`MN*` pobrane; projekt `specs/2026-11-30-northwind-design.md`. Spec zaakceptowany; plan etapu 0: `plans/2026-11-30-northwind-etap-0-fundament.md`.
 - Zastępuje listę „Następne (od 2026-11-29)” niżej.
 
-- **Etap 6 (Moduły), część 2b (telefon)** w toku na gałęzi `feat/northwind-moduly-telefon-2b`; plan `plans/2026-12-03-northwind-etap-6-moduly-telefon-2b.md` (menu tabeli, filtr, nowa kolumna, import CSV, kosz, sejf bez Face ID i klucza; bez migracji).
+- **Etap 6 (Moduły), część 2b (telefon)** w toku na gałęzi `feat/northwind-moduly-telefon-2b`; plan `plans/2026-12-03-northwind-etap-6-moduly-telefon-2b.md` (menu tabeli, filtr, nowa kolumna, import CSV, kosz, sejf bez Face ID i klucza; bez migracji). **Wstrzymana 2026-12-04** na prośbę Mejsona (nowy redesign webu ma pierwszeństwo). Zadania 1–6 gotowe i przejrzane (do `16902d4`); zadanie 7 (sejf) w commicie WIP, nieprzetestowane; zostały: dokończenie 7, zadanie 8 (e2e, zrzuty, dokumentacja), przegląd całej gałęzi, PR. Ledger SDD: `.superpowers/sdd/2026-12-03-northwind-etap-6-moduly-telefon-2b/progress.md` (lokalny, poza gitem).
 - **Etap 6 (Moduły), część 2a (telefon)** scalona 3.12 (`278daf3`, PR 42); migracja `20261214100000_ksiazki_postep.sql` na produkcji (puścił Mejson). Ekrany MNBooks, MNProjects, MNWebsites, MNSubs + MNSubAdd, MNPasswords + MNPasswordDetail, arkusz `MRowDetail`.
 - **Etap 6 (Moduły), część 1 (web)** scalona 3.12 (`cb84ece`, PR 41), bez migracji. Plan: `plans/2026-12-03-northwind-etap-6-moduly-web.md`.
 - **Etap 5 (Sport), część 2 (telefon)** scalona 3.12 (`4c139ec`, PR 40), bez migracji (plan `plans/2026-12-02-northwind-etap-5-sport-telefon.md`). Decyzje Mejsona 2.12: bez Trasy i Butów, plan siłowni tylko w układzie makiety, „Jak się czułeś?” jako trudność 8/5/3, „Twój sport” na telefonie w tym pakiecie.
