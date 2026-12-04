@@ -246,6 +246,7 @@ describe("saveRun — powiadomienie o rekordzie", () => {
     loadSportAll.mockResolvedValue([wpis(STARY, 9.9, 3000), wpis(SESJA, 10.2, 2900)]);
     await zapisz({ ...bieg, distanceKm: 10.2, durationS: 2900 });
     expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenCalledWith("add_event_notification", expect.objectContaining({ p_ref: `${SESJA}:km10`, p_title: "Nowy rekord: 10 km" }));
     expect(rpc).toHaveBeenCalledWith("add_event_notification", {
       p_kind: "record",
       p_ref: `${SESJA}:long`,
@@ -267,6 +268,30 @@ describe("saveRun — powiadomienie o rekordzie", () => {
     loadSportAll.mockResolvedValue([wpis(STARY, 10, 2900), wpis(SESJA, 10, 2900)]);
     await zapisz({ ...bieg, durationS: 2900 });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("edycja rekordowego biegu bez poprawy wyniku → bez zdarzenia", async () => {
+    tables.runs = fakeTable({ single: { weight_kg_snapshot: 70, distance_km: 10, duration_s: 2900 } });
+    loadSportAll.mockResolvedValue([wpis(STARY, 10, 3000), wpis(SESJA, 10, 2900)]);
+    expect(await zapisz({ ...bieg, id: SESJA, durationS: 2900, note: "nowa notatka" })).toEqual({ ok: true, id: SESJA });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("edycja poprawiająca własny wynik → zdarzenie", async () => {
+    tables.runs = fakeTable({ single: { weight_kg_snapshot: 70, distance_km: 10, duration_s: 2950 } });
+    loadSportAll.mockResolvedValue([wpis(STARY, 10, 3000), wpis(SESJA, 10, 2900)]);
+    await zapisz({ ...bieg, id: SESJA, durationS: 2900 });
+    // najdłuższy bieg bez zmiany (10 km), więc tylko 10 km
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("add_event_notification", expect.objectContaining({ p_ref: `${SESJA}:km10` }));
+  });
+
+  it("uzupełnienie zaplanowanego biegu → zdarzenie jak nowy bieg", async () => {
+    tables.runs = fakeTable({ single: { weight_kg_snapshot: null, distance_km: 10, duration_s: null } });
+    loadSportAll.mockResolvedValue([wpis(STARY, 10, 3000), wpis(SESJA, 10, 2900)]);
+    await zapisz({ ...bieg, id: SESJA, durationS: 2900 });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("add_event_notification", expect.objectContaining({ p_ref: `${SESJA}:km10` }));
   });
 
   it("bieg zaplanowany (bez czasu) → bez zdarzenia i bez odczytu", async () => {

@@ -77,6 +77,17 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
     completed: a.done,
     show_in_calendar: a.showInCalendar,
   };
+  // Stan sprzed edycji: powiadomienie o rekordzie tylko, gdy edycja go poprawia
+  let poprzedni: { completed: boolean; kind: string; distance_km: number | null } | null = null;
+  if (a.id) {
+    const [staraSesja, staraAktywnosc] = await Promise.all([
+      supabase.from("sport_sessions").select("completed").eq("id", a.id).eq("user_id", user.id).maybeSingle(),
+      supabase.from("activities").select("kind, distance_km").eq("session_id", a.id).eq("user_id", user.id).maybeSingle(),
+    ]);
+    if (staraSesja.error || staraAktywnosc.error) return { ok: false, message: BLAD_ZAPISU };
+    if (staraSesja.data && staraAktywnosc.data) poprzedni = { completed: staraSesja.data.completed, ...staraAktywnosc.data };
+  }
+
   let sessionId = a.id;
   if (sessionId) {
     const { data, error } = await supabase
@@ -117,7 +128,7 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
   }
 
   // Najdłuższa trasa rodzaju jako powiadomienie — jak saveRun (runRecords, klucz o:<rodzaj>, pierwszy wynik
-  // nie jest rekordem). Best-effort w after(): stara baza bez funkcji nie psuje zapisu.
+  // nie jest rekordem, edycja bez poprawy też nie). Best-effort w after(): stara baza bez funkcji nie psuje zapisu.
   if (a.done && dystans !== null) {
     const id = sessionId;
     after(async () => {
@@ -128,12 +139,22 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
         // Ta sesja na końcu: przy remisie rekord zostaje przy starszym wyniku
         const reszta = wpisy.filter((i) => i !== ten);
         const przed = new Set(runRecords(reszta, formatDuration).map((r) => r.key));
-        for (const r of runRecords([...reszta, ten], formatDuration)) {
+        // Wersja sprzed edycji jako osobny wpis: remis z nią (edycja bez poprawy) zostawia rekord przy niej
+        const stary = poprzedni && {
+          ...ten,
+          key: "poprzedni",
+          title: poprzedni.kind,
+          distanceKm: poprzedni.distance_km,
+          planned: !poprzedni.completed,
+        };
+        for (const r of runRecords([...reszta, ...(stary ? [stary] : []), ten], formatDuration)) {
           if (r.itemKey !== ten.key || !przed.has(r.key)) continue;
+          // „BJJ”, „CrossFit” — skrót albo wielka litera w pierwszym słowie zostaje
+          const nazwa = /\p{Lu}/u.test(r.label.split(" ")[0].slice(1)) ? r.label : r.label.charAt(0).toLocaleLowerCase("pl") + r.label.slice(1);
           const { error: bladRpc } = await supabase.rpc("add_event_notification", {
             p_kind: "record",
             p_ref: `${id}:${r.key}`,
-            p_title: `Nowy rekord: ${r.label.charAt(0).toLocaleLowerCase("pl")}${r.label.slice(1)}`,
+            p_title: `Nowy rekord: ${nazwa}`,
             p_body: `Sport · ${r.value}`,
             p_url: "/sport",
           });

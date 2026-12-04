@@ -222,6 +222,8 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
   let sessionId: string;
   // Waga z chwili biegu: przy edycji wykonanego biegu zostaje zapisana wcześniej
   let waga: number | null = null;
+  // Wynik biegu sprzed edycji: powiadomienie o rekordzie tylko, gdy edycja go poprawia
+  let poprzedni: { distance_km: number | null; duration_s: number | null } | null = null;
   if (dane.id) {
     const { data: zmienione, error } = await supabase
       .from("sport_sessions")
@@ -237,11 +239,12 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
 
     const { data: stary, error: bladBiegu } = await supabase
       .from("runs")
-      .select("weight_kg_snapshot")
+      .select("weight_kg_snapshot, distance_km, duration_s")
       .eq("session_id", sessionId)
       .maybeSingle();
     if (bladBiegu) return { ok: false, message: BLAD_ZAPISU };
     waga = stary?.weight_kg_snapshot ?? null;
+    poprzedni = stary;
   } else {
     const { data: nowa, error } = await supabase
       .from("sport_sessions")
@@ -284,8 +287,9 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
   }
 
   // Rekordy biegu jako powiadomienia — jak karta rekordów (runRecords); rekordem jest klucz, którego wynik należy
-  // do tej sesji i który miał wcześniejszy wynik. Ref sesja:klucz — baza nie powtórzy go tego samego dnia.
-  // Best-effort w after(): stara baza bez funkcji albo błąd odczytu nie psują zapisu.
+  // do tej sesji, bije inne biegi i własny wynik sprzed edycji, a klucz miał wcześniejszy wynik innego biegu.
+  // Ref sesja:klucz — baza nie powtórzy go tego samego dnia. Best-effort w after(): stara baza bez funkcji albo
+  // błąd odczytu nie psują zapisu.
   if (wykonany) {
     after(async () => {
       try {
@@ -295,12 +299,22 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
         // Ta sesja na końcu: przy remisie rekord zostaje przy starszym wyniku
         const reszta = wpisy.filter((i) => i !== ten);
         const przed = new Set(runRecords(reszta, formatDuration).map((r) => r.key));
-        for (const r of runRecords([...reszta, ten], formatDuration)) {
+        // Wersja sprzed edycji jako osobny wpis: remis z nią (edycja bez poprawy) zostawia rekord przy niej
+        const stary = poprzedni && {
+          ...ten,
+          key: "poprzedni",
+          distanceKm: poprzedni.distance_km,
+          durationS: poprzedni.duration_s,
+          planned: poprzedni.duration_s === null,
+        };
+        for (const r of runRecords([...reszta, ...(stary ? [stary] : []), ten], formatDuration)) {
           if (r.itemKey !== ten.key || !przed.has(r.key)) continue;
+          // „BJJ”, „CrossFit” — skrót albo wielka litera w pierwszym słowie zostaje
+          const nazwa = /\p{Lu}/u.test(r.label.split(" ")[0].slice(1)) ? r.label : r.label.charAt(0).toLocaleLowerCase("pl") + r.label.slice(1);
           const { error: bladRpc } = await supabase.rpc("add_event_notification", {
             p_kind: "record",
             p_ref: `${sessionId}:${r.key}`,
-            p_title: `Nowy rekord: ${r.label.charAt(0).toLocaleLowerCase("pl")}${r.label.slice(1)}`,
+            p_title: `Nowy rekord: ${nazwa}`,
             p_body: `Sport · ${r.value}`,
             p_url: "/sport",
           });
@@ -1052,8 +1066,8 @@ export async function finishWorkout(
           const rekord = tenTrening.find((s) => rekordowe.has(s.id));
           const kg = rekord ? effectiveKg(rekord.weight_kg, bw, profil.weightKg) : null;
           if (!rekord || kg === null) continue;
-          // „przysiad”, ale skrót „OHP” zostaje wielkimi literami
-          const nazwa = /^\p{Lu}\p{Lu}/u.test(e.name) ? e.name : e.name.charAt(0).toLocaleLowerCase("pl") + e.name.slice(1);
+          // „przysiad”, ale „OHP” czy „CrossFit” — skrót albo wielka litera w pierwszym słowie zostaje
+          const nazwa = /\p{Lu}/u.test(e.name.split(" ")[0].slice(1)) ? e.name : e.name.charAt(0).toLocaleLowerCase("pl") + e.name.slice(1);
           const { error: bladRpc } = await supabase.rpc("add_event_notification", {
             p_kind: "record",
             p_ref: `${id}:${e.id}`,
