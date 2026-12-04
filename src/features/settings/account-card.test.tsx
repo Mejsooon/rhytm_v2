@@ -32,7 +32,7 @@ describe("AccountCard", () => {
     render(<AccountCard {...bazowe} newEmail="nowy@example.com" />);
     expect(
       screen.getByText(
-        "Link potwierdzający wysłany na nowy@example.com",
+        "Wysłaliśmy link potwierdzający na nowy@example.com. Adres zmieni się po kliknięciu",
       ),
     ).toBeInTheDocument();
   });
@@ -74,7 +74,7 @@ describe("AccountCard", () => {
     await waitFor(() =>
       expect(
         screen.getByText(
-          "Link potwierdzający wysłany na nowy@example.com",
+          "Wysłaliśmy link potwierdzający na nowy@example.com. Adres zmieni się po kliknięciu",
         ),
       ).toBeInTheDocument(),
     );

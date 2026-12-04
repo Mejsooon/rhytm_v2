@@ -46,7 +46,7 @@ export function AccountCard({
 
   let podpis = "Zmiana wymaga potwierdzenia na nowym adresie";
   if (!hasPassword) podpis = "Konto Google — adres zmienisz w Google";
-  if (oczekujacy) podpis = `Link potwierdzający wysłany na ${oczekujacy}`;
+  if (oczekujacy) podpis = `Wysłaliśmy link potwierdzający na ${oczekujacy}. Adres zmieni się po kliknięciu`;
 
   async function wyslij() {
     setProbowal(true);

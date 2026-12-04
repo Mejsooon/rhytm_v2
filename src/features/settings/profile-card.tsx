@@ -152,7 +152,7 @@ export function ProfileCard({
         texts={{
           idle: "Waga i wzrost są opcjonalne.",
           dirty: "Masz niezapisane zmiany.",
-          saved: "Zapisano ✓",
+          saved: "Zapisano",
         }}
         formError={serverErrors.form}
         dirty={form.dirty}

@@ -46,7 +46,7 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
   }
   const [komunikat, setKomunikat] = useState("Zmiany zapisują się od razu.");
 
-  async function zapisz(patch: Partial<CalendarSettings>) {
+  async function zapisz(patch: Partial<CalendarSettings>, ok = "Zapisano") {
     const przed = stan;
     setStan({ ...przed, ...patch });
     let wynik;
@@ -56,7 +56,7 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
       wynik = { ok: false as const, message: "Nie udało się zapisać. Spróbuj ponownie." };
     }
     if (!wynik.ok) setStan(przed);
-    setKomunikat(wynik.ok ? "Zapisano" : wynik.message);
+    setKomunikat(wynik.ok ? ok : wynik.message);
   }
 
   return (
@@ -72,7 +72,7 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
           <Segment
             ariaLabel="Widok domyślny"
             value={stan.view}
-            onChange={(view) => void zapisz({ view })}
+            onChange={(view) => void zapisz({ view }, `Zapisano. Domyślny widok kalendarza: ${{ dzien: "dzień", tydzien: "tydzień", miesiac: "miesiąc" }[view]}`)}
             options={[
               { value: "dzien", label: "Dzień" },
               { value: "tydzien", label: "Tydzień" },
@@ -84,7 +84,7 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
           <Segment
             ariaLabel="Domyślna długość bloku"
             value={String(stan.blockMin)}
-            onChange={(v) => void zapisz({ blockMin: Number(v) as CalendarSettings["blockMin"] })}
+            onChange={(v) => void zapisz({ blockMin: Number(v) as CalendarSettings["blockMin"] }, `Zapisano. Nowy blok trwa ${{ 30: "30 min", 60: "1 h", 90: "1,5 h" }[Number(v) as 30 | 60 | 90]}`)}
             options={[
               { value: "30", label: "30 min" },
               { value: "60", label: "1 h" },

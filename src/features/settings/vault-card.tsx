@@ -157,9 +157,9 @@ function Blokada() {
   const { settings = DOMYSLNE_USTAWIENIA, saveSettings, status, confirmReveal } = useVault();
   const [komunikat, setKomunikat] = React.useState("Zmiany zapisują się od razu.");
 
-  async function zapisz(patch: Partial<VaultSettings>) {
+  async function zapisz(patch: Partial<VaultSettings>, ok = "Zapisano") {
     const wynik = await saveSettings(patch);
-    setKomunikat(wynik.ok ? "Zapisano" : wynik.message);
+    setKomunikat(wynik.ok ? ok : wynik.message);
   }
 
   const wiersz = (nazwa: string, opis: string, kontrolka: React.ReactNode) => (
@@ -187,7 +187,7 @@ function Blokada() {
           <Segment
             ariaLabel="Automatyczna blokada"
             value={String(settings.lockMin)}
-            onChange={(v) => void zapisz({ lockMin: Number(v) as VaultSettings["lockMin"] })}
+            onChange={(v) => void zapisz({ lockMin: Number(v) as VaultSettings["lockMin"] }, `Zapisano. Blokada po ${czasBlokady(Number(v))} bezczynności`)}
             options={([1, 5, 15, 60] as const).map((m) => ({ value: String(m), label: czasBlokady(m) }))}
           />,
         )}
