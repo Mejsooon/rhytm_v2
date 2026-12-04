@@ -64,7 +64,7 @@ export const REMINDERS: { key: ReminderKey; title: string; when: string }[] = [
 ];
 
 export const CATEGORY_COLORS = {
-  Studia: "#0070f3",
+  Studia: "#1d4ed8",
   Praca: "#7c3aed",
   Projekty: "#15803d",
   Sport: "#c2410c",

@@ -101,7 +101,7 @@ describe("saveOnboardingStep", () => {
     );
     expect(tables.profiles.update).toHaveBeenCalledWith({ referral_source: "uni", referral_other: null });
     expect(rpc).toHaveBeenCalledWith("complete_onboarding", {
-      p_categories: [{ name: "Studia", color: "#0070f3", is_system: false }],
+      p_categories: [{ name: "Studia", color: "#1d4ed8", is_system: false }],
     });
   });
 });

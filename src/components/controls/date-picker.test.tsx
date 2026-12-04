@@ -167,6 +167,26 @@ describe("DatePicker", () => {
   });
 });
 
+describe("DatePicker — kolory webu (NWCalendar)", () => {
+  it("dziś zielone, wybrany jasnozielony, dziś wybrane z pierścieniem (tylko od 800 px)", async () => {
+    const u = userEvent.setup();
+    ustaw("2026-11-20");
+    await u.click(screen.getByRole("button", { name: "Termin" }));
+    expect(screen.getByRole("button", { name: "16" })).toHaveClass("min-[800px]:bg-brand", "min-[800px]:text-white");
+    expect(screen.getByRole("button", { name: "20" })).toHaveClass("min-[800px]:bg-[#e3ede5]", "min-[800px]:text-brand-foreground");
+  });
+
+  it("dziś wybrane: zielone z pierścieniem", async () => {
+    const u = userEvent.setup();
+    ustaw("2026-11-16");
+    await u.click(screen.getByRole("button", { name: "Termin" }));
+    expect(screen.getByRole("button", { name: "16" })).toHaveClass(
+      "min-[800px]:bg-brand",
+      "min-[800px]:shadow-[0_0_0_2px_#fff,0_0_0_4px_#a7c4ae]",
+    );
+  });
+});
+
 describe("DatePicker — wygląd z makiet S2", () => {
   it("dymek ma 256 px, a dni spoza miesiąca nie są przyciskami", async () => {
     const u = userEvent.setup();

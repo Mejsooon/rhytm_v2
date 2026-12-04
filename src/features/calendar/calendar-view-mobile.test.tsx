@@ -51,7 +51,7 @@ function dane(): CalendarData {
       {
         id: "c1",
         name: "Studia",
-        color: "#0070f3",
+        color: "#1d4ed8",
         hidden: false,
         is_system: false,
         position: 1,

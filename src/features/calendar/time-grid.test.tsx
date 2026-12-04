@@ -365,7 +365,8 @@ describe("TimeGrid", () => {
       .getByTestId("naglowek-2026-11-17")
       .querySelector("[data-dzis]");
     expect(dzis).toHaveTextContent("17");
-    expect(dzis).toHaveClass("bg-foreground", "text-[#fde68a]", "size-8");
+    expect(dzis).toHaveClass("bg-brand", "text-white", "size-8");
+    expect(dzis).not.toHaveClass("text-[#fde68a]");
     // Minione dni mają przygaszony numer, przyszłe zwykły
     expect(screen.getByTestId("naglowek-2026-11-16").querySelector("span:last-child")).toHaveClass("text-[#737373]");
     expect(
@@ -404,7 +405,7 @@ describe("TimeGrid", () => {
     const naglowek = screen.getByTestId("naglowek-2026-11-17");
     expect(naglowek).toHaveTextContent("17wt");
     expect(naglowek.querySelector("[data-dzis]")).toHaveClass(
-      "bg-foreground",
+      "bg-brand",
       "size-6",
     );
     expect(screen.getByTestId("blok-b1:2026-11-17")).toHaveTextContent(

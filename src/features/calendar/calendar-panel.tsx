@@ -158,8 +158,9 @@ export function CalendarPanel({
                   wTygodniu && "rounded-none bg-subtle font-medium text-foreground hover:bg-[#e4e4e7]",
                   poczatek && "rounded-l-[7px]",
                   koniec && "rounded-r-[7px]",
-                  wybrany && "bg-subtle font-semibold",
-                  dzis && "rounded-[7px] bg-foreground font-semibold text-[#fde68a] hover:bg-foreground",
+                  wybrany && "bg-[#e3ede5] font-semibold text-brand-foreground",
+                  dzis && "rounded-[7px] bg-brand font-semibold text-white hover:bg-brand-foreground",
+                  dzis && wybrany && "shadow-[0_0_0_2px_#fff,0_0_0_4px_#a7c4ae]",
                   dzis && wTygodniu && "shadow-[inset_0_0_0_2px_#f4f4f5]",
                 )}
               >

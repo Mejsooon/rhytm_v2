@@ -18,7 +18,7 @@ import type { Occurrence } from "./occurrences";
 import { isoWeekNumber, weekdayOf } from "./view-range";
 
 const DNI_KROTKO = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
-const MAX_WPISOW = 3;
+const MAX_WPISOW = 4;
 // Kolor bloku bez kategorii — ten sam co w time-grid (tydzień, dzień)
 const KOLOR_BRAK = "#a3a3a3";
 
@@ -113,12 +113,14 @@ export function MonthGrid({
             const wMiesiacu = m - 1 === month0;
             const weekend = weekdayOf(dzien) >= 6;
             const wpisy = poDniach.get(dzien) ?? [];
+            // Do 4 wpisów w komórce; przy większej liczbie 3 wpisy i „+N więcej” (odnowienia liczą się jak wpisy)
+            const ile = wpisy.length > MAX_WPISOW ? MAX_WPISOW - 1 : wpisy.length;
             const kiedy = `${String(d).padStart(2, "0")}.${String(m).padStart(2, "0")}`;
-            // Numer w kwadracie 24 px (size-6); dziś ciemny kwadrat z żółtym numerem, dni spoza miesiąca wyszarzone
+            // Numer w kwadracie 24 px (size-6); dziś zielony kwadrat z białym numerem, dni spoza miesiąca wyszarzone
             const numerKlasy = !wMiesiacu
               ? "text-faint-foreground"
               : dzien === today
-                ? "bg-foreground font-semibold text-[#fde68a]"
+                ? "bg-brand font-semibold text-white"
                 : "font-medium text-foreground";
 
             return (
@@ -163,7 +165,7 @@ export function MonthGrid({
                 >
                   <Plus className="size-3.5" aria-hidden="true" />
                 </button>
-                {wpisy.slice(0, MAX_WPISOW).map((wpis) => {
+                {wpisy.slice(0, ile).map((wpis) => {
                   if (wpis.typ === "odnowienie") {
                     const r = wpis.r;
                     const otwarte = openRenewalKey === r.key;
@@ -243,13 +245,13 @@ export function MonthGrid({
                     </button>
                   );
                 })}
-                {wpisy.length > MAX_WPISOW && (
+                {wpisy.length > ile && (
                   <Link
                     href={`/kalendarz?widok=dzien&data=${dzien}`}
                     onClick={onMoreClick}
                     className="mt-[3px] block rounded-sm pl-1 text-[11px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:shadow-focus"
                   >
-                    {`+${wpisy.length - MAX_WPISOW} więcej`}
+                    {`+${wpisy.length - ile} więcej`}
                   </Link>
                 )}
               </div>

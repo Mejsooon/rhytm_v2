@@ -119,6 +119,15 @@ describe("updateCategory / setCategoryHidden / deleteCategory", () => {
     });
   });
 
+  it("updateCategory przyjmuje zapisany dawny kolor #0070f3", async () => {
+    const w = await updateCategory({
+      id: "c1000000-0000-4000-8000-000000000001",
+      name: "Studia",
+      color: "#0070f3",
+    });
+    expect(w.ok).toBe(true);
+  });
+
   it("updateCategory na systemowej → ok: false", async () => {
     kategorie = fakeTable({ data: [{ id: lista[2].id }], single: lista[2] });
     expect(
