@@ -14,10 +14,11 @@ import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import { EXERCISE_LIBRARY } from "./library";
-import { loadSetsHistory } from "./load-sport";
+import { loadSetsHistory, loadSportAll } from "./load-sport";
 import {
   effectiveKg,
   epley1rm,
+  formatDuration,
   formatKg,
   isBodyweightKind,
   kindOf,
@@ -27,6 +28,7 @@ import {
   type RunKind,
   type TemplateItemRow,
 } from "./model";
+import { runRecords } from "./overview-model";
 import {
   exerciseInputSchema,
   exerciseMetaSchema,
@@ -279,6 +281,35 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
       await supabase.from("sport_sessions").delete().eq("id", sessionId);
       return { ok: false, message: BLAD_ZAPISU };
     }
+  }
+
+  // Rekordy biegu jako powiadomienia — jak karta rekordów (runRecords); rekordem jest klucz, którego wynik należy
+  // do tej sesji i który miał wcześniejszy wynik. Ref sesja:klucz — baza nie powtórzy go tego samego dnia.
+  // Best-effort w after(): stara baza bez funkcji albo błąd odczytu nie psują zapisu.
+  if (wykonany) {
+    after(async () => {
+      try {
+        const wpisy = await loadSportAll(supabase, user.id);
+        const ten = wpisy.find((i) => i.key === `s:${sessionId}`);
+        if (!ten) return;
+        // Ta sesja na końcu: przy remisie rekord zostaje przy starszym wyniku
+        const reszta = wpisy.filter((i) => i !== ten);
+        const przed = new Set(runRecords(reszta, formatDuration).map((r) => r.key));
+        for (const r of runRecords([...reszta, ten], formatDuration)) {
+          if (r.itemKey !== ten.key || !przed.has(r.key)) continue;
+          const { error: bladRpc } = await supabase.rpc("add_event_notification", {
+            p_kind: "record",
+            p_ref: `${sessionId}:${r.key}`,
+            p_title: `Nowy rekord: ${r.label.charAt(0).toLocaleLowerCase("pl")}${r.label.slice(1)}`,
+            p_body: `Sport · ${r.value}`,
+            p_url: "/sport",
+          });
+          if (bladRpc) console.error("add_event_notification (rekord biegu):", bladRpc.message);
+        }
+      } catch (e) {
+        console.error("Powiadomienie o rekordzie biegu:", e);
+      }
+    });
   }
 
   revalidateSport();
