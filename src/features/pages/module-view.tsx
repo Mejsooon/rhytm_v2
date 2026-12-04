@@ -170,8 +170,8 @@ export function ModuleView({ data, pages }: { data: LoadedPage; pages?: PageSumm
           />
         </header>
       )}
-      {/* S2Table: 24 px dookoła, 16 px między sekcjami */}
-      <div className="box-border flex w-full min-w-0 flex-col gap-3 px-6 pt-6 pb-40 max-[799px]:gap-2.5 max-[799px]:px-4 max-[799px]:pt-2 max-[799px]:pb-6 min-[800px]:gap-4">
+      {/* S2Table: 24 px dookoła, 16 px między sekcjami; web (NWTable): 30 px 32 px, 20 px między sekcjami */}
+      <div className="box-border flex w-full min-w-0 flex-col gap-3 px-6 pt-6 pb-40 max-[799px]:gap-2.5 max-[799px]:px-4 max-[799px]:pt-2 max-[799px]:pb-6 min-[800px]:gap-5 min-[800px]:px-8 min-[800px]:pt-[30px]">
         {/* Tytuł; grupa „tytul” pokazuje po najechaniu przycisk ikony. Telefon Subskrypcji: tytuł rysuje MSubs */}
         <div className={`group/tytul relative flex flex-col ${wlasnyEkran ? "max-[799px]:hidden" : ""}`}>
           {/* Nad tytułem, w odstępie od nagłówka — bez przesuwania układu S2Table */}

@@ -129,7 +129,7 @@ export function PasswordCard({
     else if (nowe === obecne)
       komunikat = "Nowe hasło musi różnić się od obecnego.";
     else if (!zgodne) komunikat = "Hasła muszą być takie same.";
-    else komunikat = "Gotowe — wylogujemy inne urządzenia.";
+    else komunikat = "Gotowe. Wylogujemy inne urządzenia.";
   }
   if (zmienione)
     komunikat = "Hasło zmienione ✓ Inne urządzenia zostały wylogowane.";

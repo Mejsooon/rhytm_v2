@@ -23,7 +23,7 @@ export function HoursChart({ days, averageH }: { days: DayHours[]; averageH: num
 
   return (
     <div>
-      <div className="flex items-center justify-between px-5 pt-3.5 pb-1">
+      <div className="flex items-center justify-between px-5 pt-4 pb-1">
         <span className="font-medium">Godziny w blokach</span>
         <span className="text-xs text-muted-foreground">rano · popołudnie · wieczór</span>
       </div>

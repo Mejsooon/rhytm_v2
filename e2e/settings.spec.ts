@@ -48,7 +48,7 @@ test.describe("ustawienia ogólne", () => {
     await nazwa.fill("Nowa Nazwa");
     await expect(profil.getByText("Masz niezapisane zmiany.")).toBeVisible();
     await profil.getByRole("button", { name: "Zapisz" }).click();
-    await expect(profil.getByText("Zapisano ✓")).toBeVisible();
+    await expect(profil.getByText("Zapisano", { exact: true })).toBeVisible();
 
     // Po odświeżeniu nowa nazwa jest w polu, a na webie także w sidebarze
     await page.reload();
@@ -74,7 +74,7 @@ test.describe("ustawienia ogólne", () => {
     await expect(cele.getByText("8:15", { exact: true })).toBeVisible();
     await expect(cele.getByText("Masz niezapisane zmiany.")).toBeVisible();
     await cele.getByRole("button", { name: "Zapisz" }).click();
-    await expect(cele.getByText(/Zapisano ✓/)).toBeVisible();
+    await expect(cele.getByText(/Zapisano\. Cele/)).toBeVisible();
 
     await page.reload();
     // Po przeładowaniu streamowanie na chwilę zostawia ukrytą kopię karty — rola „group” pomija ukryte elementy
@@ -109,7 +109,7 @@ test.describe("ustawienia ogólne", () => {
     await expect(cele2.getByRole("button", { name: "Zapisz" })).toBeDisabled();
     await cele2.getByRole("textbox", { name: "Treningi w tygodniu" }).fill("5");
     await cele2.getByRole("button", { name: "Zapisz" }).click();
-    await expect(cele2.getByText(/Zapisano ✓/)).toBeVisible();
+    await expect(cele2.getByText(/Zapisano\. Cele/)).toBeVisible();
 
     await page.reload();
     const cele3 = page.getByTestId("karta-cele");
@@ -154,7 +154,7 @@ test.describe("ustawienia ogólne", () => {
     await karta.getByRole("button", { name: "Zmień e-mail" }).click();
     await karta.getByPlaceholder("nowy@adres.pl").fill(nowy);
     await karta.getByRole("button", { name: "Wyślij link" }).click();
-    await expect(karta.getByText(/Link potwierdzający wysłany na/)).toBeVisible();
+    await expect(karta.getByText(/Wysłaliśmy link potwierdzający na/)).toBeVisible();
     await expect(
       karta.getByText(
         "Kliknij link w obu wiadomościach: na obecnym i na nowym adresie.",

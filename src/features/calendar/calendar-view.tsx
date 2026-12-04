@@ -680,7 +680,7 @@ export function CalendarView({
   return (
     <>
       <div
-        className={`flex min-h-0 flex-col min-[800px]:h-dvh ${
+        className={`flex min-h-0 flex-col min-[800px]:h-dvh min-[800px]:bg-white ${
           widokTel === "dzien"
             ? "max-[799px]:h-[calc(100dvh-var(--tabbar-h))]"
             : ""

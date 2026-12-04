@@ -350,7 +350,7 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
           )}
         </div>
         <p className="m-0 text-xs text-muted-foreground">
-          „Poprzednio” to ta sama seria z ostatniego treningu — kliknij, żeby ją skopiować. Odhaczenie serii uruchamia przerwę.
+          „Poprzednio” to ta sama seria z ostatniego treningu. Kliknij, żeby ją skopiować. Odhaczenie serii uruchamia przerwę.
         </p>
       </div>
 
@@ -499,7 +499,7 @@ function ExerciseCard({
       <input
         type="text"
         inputMode={field === "time" ? "text" : "decimal"}
-        aria-label={`${etykieta} — ${nazwa}`}
+        aria-label={`${etykieta}, ${nazwa}`}
         placeholder={podpowiedz}
         disabled={isTempId(s.id)}
         value={store.drafts.get(s.id)?.[field] ?? wartosc}
@@ -591,7 +591,7 @@ function ExerciseCard({
         <button
           type="button"
           disabled={tymczasowe}
-          aria-label={`Przerwa po serii ${formatDuration(przerwa)} — zmień`}
+          aria-label={`Przerwa po serii ${formatDuration(przerwa)}, kliknij, żeby zmienić`}
           onClick={() => {
             const nowa = PRZERWY[(PRZERWY.indexOf(przerwa) + 1) % PRZERWY.length];
             setPrzerwa(nowa);
@@ -635,7 +635,7 @@ function ExerciseCard({
             <button
               type="button"
               disabled={isTempId(s.id)}
-              aria-label={`${etykieta} — typ: ${SET_TYPES[typ]?.name ?? "robocza"}, zmień`}
+              aria-label={`${etykieta}, typ: ${SET_TYPES[typ]?.name ?? "robocza"}, kliknij, żeby zmienić`}
               onClick={() => void store.update(s.id, { set_type: SET_TYPES[(typ + 1) % SET_TYPES.length].value })}
               className={cn("size-[30px] rounded-lg border-0 bg-black/[.04] text-[13px] font-semibold tabular-nums outline-none focus-visible:shadow-focus", KOLOR_TYPU[s.set_type])}
             >
@@ -644,7 +644,7 @@ function ExerciseCard({
             <button
               type="button"
               disabled={!poprzednio || isTempId(s.id)}
-              aria-label={poprzednio ? `Wpisz poprzedni wynik ${poprzednio} do: ${etykieta}` : `${etykieta} — brak poprzedniego wyniku`}
+              aria-label={poprzednio ? `Wpisz poprzedni wynik ${poprzednio} do: ${etykieta}` : `${etykieta}, brak poprzedniego wyniku`}
               onClick={() => void store.update(s.id, kopia)}
               className="min-w-0 truncate border-0 bg-transparent p-0 text-left text-[13px] text-muted-foreground tabular-nums outline-none enabled:hover:text-foreground enabled:hover:underline focus-visible:shadow-focus max-[799px]:hidden"
             >

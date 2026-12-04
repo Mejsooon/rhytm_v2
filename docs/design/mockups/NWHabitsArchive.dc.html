@@ -49,8 +49,8 @@ body{margin:0;background:#ffffff}
   <div class="nw-sidecol"><dc-import name="NWSidebar" active="nawyki" min-height="900" hint-size="100%,900px"></dc-import></div>
   <main id="tresc" tabindex="-1" class="main">
     <header class="nw-top"><nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><a href="NWHabits.dc.html" style="color: inherit; text-decoration: none">Nawyki i sen</a><span aria-hidden="true">/</span><b>Archiwum</b></nav></header>
-    <div style="padding: 28px 24px; max-width: 760px; width: 100%; box-sizing: border-box; margin: 0 auto; display: flex; flex-direction: column; gap: 16px">
-      <div><h1 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -.02em">Zarchiwizowane nawyki</h1><p class="muted" style="margin: 4px 0 0">Nie liczą się do limitu i nie przypominają. Historia zostaje — po przywróceniu seria liczy się dalej.</p></div>
+    <div style="padding: 30px 24px 40px; max-width: 1400px; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+      <div><h1 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -.02em">Zarchiwizowane nawyki</h1><p class="muted" style="margin: 4px 0 0">Nie liczą się do limitu i nie przypominają. Historia zostaje, a po przywróceniu seria liczy się dalej.</p></div>
       <section class="card" style="overflow: hidden">
         <sc-for list="{{rows}}" as="r" hint-placeholder-count="3"><div class="lrow" style="padding: 14px 16px"><span class="aic" style="background: rgba(0,0,0,.05); color: #686868"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div style="flex: 1; min-width: 0"><div style="font-weight: 500">{{r.n}}</div><div class="hint num">{{r.d}}</div></div><button type="button" class="btn sm" onClick="{{r.restore}}">Przywróć</button><button type="button" class="btng sm" style="color: #b91c1c" onClick="{{r.del}}">Usuń na zawsze</button></div></sc-for>
         <sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="padding: 36px; text-align: center" class="hint">Archiwum jest puste.</div></sc-if>
@@ -69,7 +69,7 @@ class Component extends DCLogic {
     const H = [['med', 'Medytacja 10 min', 'zarchiwizowany 02.11 · najdłuższa seria 19 dni · 78 odhaczeń'], ['ang', 'Angielski 15 min', 'zarchiwizowany 18.10 · najdłuższa seria 4 dni · 44 odhaczenia'], ['zim', 'Zimny prysznic', 'zarchiwizowany 01.09 · najdłuższa seria 10 dni · 62 odhaczenia']];
     const gone = st.gone || {};
     const left = H.filter((h) => !gone[h[0]]);
-    const act = (h, t) => this.setState({ gone: Object.assign({}, gone, { [h[0]]: t }), last: h[0], toast: t === 'r' ? 'Przywrócono „' + h[1] + '” — jest znów na liście nawyków.' : 'Usunięto „' + h[1] + '” z historią.' });
+    const act = (h, t) => this.setState({ gone: Object.assign({}, gone, { [h[0]]: t }), last: h[0], toast: t === 'r' ? 'Przywrócono „' + h[1] + '” na listę nawyków.' : 'Usunięto „' + h[1] + '” z historią.' });
     return {
       rows: left.map((h) => ({ n: h[1], d: h[2], restore: () => act(h, 'r'), del: () => act(h, 'd') })), empty: !left.length,
       toastOn: !!st.toast, toast: st.toast || '', undo: () => { const g = Object.assign({}, gone); delete g[st.last]; this.setState({ gone: g, toast: '' }); }

@@ -119,11 +119,11 @@ class Component extends DCLogic {
     const habOn = push && K.hab;
     return {
       pushOn: push ? 'true' : 'false', togglePush: () => this.setState({ push: !push, test: '' }),
-      pushSub: push ? 'Chrome · Parrot OS · włączone 12.11.2026' : 'Wyłączone — nie dostaniesz żadnych powiadomień na tym urządzeniu',
+      pushSub: push ? 'Chrome · Parrot OS · włączone 12.11.2026' : 'Wyłączone. Na tym urządzeniu nie dostaniesz żadnych powiadomień',
       kinds: KL.map((k) => ({ t: k[1], d: k[2], on: K[k[0]] && push ? 'true' : 'false', dis: push ? 'false' : 'true', rowS: push ? '' : 'opacity:.55',
         toggle: () => { if (push) this.setState({ k: Object.assign({}, K, { [k[0]]: !K[k[0]] }) }); } })),
       quietOn: quiet ? 'true' : 'false', quietOnB: quiet, toggleQuiet: () => this.setState({ quiet: !quiet }),
-      quietSub: quiet ? 'Bez powiadomień ' + qFrom + '–' + qTo : 'Wyłączona — powiadomienia przychodzą całą dobę',
+      quietSub: quiet ? 'Bez powiadomień ' + qFrom + '–' + qTo : 'Wyłączona. Powiadomienia przychodzą całą dobę',
       qf: mkTP('qf', qFrom, (v, done) => this.setState(Object.assign({ qFrom: v }, done ? { tp: null } : {}))),
       qt: mkTP('qt', qTo, (v, done) => this.setState(Object.assign({ qTo: v }, done ? { tp: null } : {}))),
       testDis: canTest ? 'false' : 'true',

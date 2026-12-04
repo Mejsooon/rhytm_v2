@@ -95,7 +95,7 @@ describe("ProfileCard", () => {
     expect(zapisz()).toBeDisabled();
   });
 
-  it("waga „72,5” → saveProfile z weight_kg: 72.5, potem „Zapisano ✓”", async () => {
+  it("waga „72,5” → saveProfile z weight_kg: 72.5, potem „Zapisano”", async () => {
     render(
       <ProfileCard
         saved={zapisane}
@@ -113,11 +113,11 @@ describe("ProfileCard", () => {
       weight_kg: 72.5,
       height_cm: null,
     });
-    expect(await screen.findByText("Zapisano ✓")).toBeInTheDocument();
+    expect(await screen.findByText("Zapisano")).toBeInTheDocument();
     expect(zapisz()).toBeDisabled();
   });
 
-  it("ponowna zmiana po zapisie chowa „Zapisano ✓”", async () => {
+  it("ponowna zmiana po zapisie chowa „Zapisano”", async () => {
     render(
       <ProfileCard
         saved={zapisane}
@@ -128,9 +128,9 @@ describe("ProfileCard", () => {
     );
     await userEvent.type(screen.getByLabelText("Wzrost (cm)"), "180");
     await userEvent.click(zapisz());
-    await screen.findByText("Zapisano ✓");
+    await screen.findByText("Zapisano");
     await userEvent.type(screen.getByLabelText("Wzrost (cm)"), "1");
-    expect(screen.queryByText("Zapisano ✓")).not.toBeInTheDocument();
+    expect(screen.queryByText("Zapisano")).not.toBeInTheDocument();
     expect(screen.getByText("Masz niezapisane zmiany.")).toBeInTheDocument();
   });
 
@@ -185,7 +185,7 @@ describe("ProfileCard", () => {
     await userEvent.type(screen.getByLabelText("Waga (kg)"), "70");
     await userEvent.click(zapisz());
     expect(await screen.findByText("Podaj liczbę 30–250.")).toBeInTheDocument();
-    expect(screen.queryByText("Zapisano ✓")).not.toBeInTheDocument();
+    expect(screen.queryByText("Zapisano")).not.toBeInTheDocument();
   });
 
   it("strefa czasowa: wyzwalacz pokazuje miasto i UTC", () => {

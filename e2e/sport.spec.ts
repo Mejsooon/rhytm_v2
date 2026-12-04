@@ -136,10 +136,10 @@ test.describe("sport (web)", () => {
 
     const trening = page.getByTestId("gym");
     // Serie z szablonu są puste (bez historii podpowiedź powtórzeń z „8–10”)
-    const kg1 = trening.getByLabel("Wyciskanie, seria 1 — ciężar");
-    const kg2 = trening.getByLabel("Wyciskanie, seria 2 — ciężar");
-    const powt1 = trening.getByLabel("Wyciskanie, seria 1 — powtórzenia");
-    const powt2 = trening.getByLabel("Wyciskanie, seria 2 — powtórzenia");
+    const kg1 = trening.getByLabel("Wyciskanie, seria 1, ciężar");
+    const kg2 = trening.getByLabel("Wyciskanie, seria 2, ciężar");
+    const powt1 = trening.getByLabel("Wyciskanie, seria 1, powtórzenia");
+    const powt2 = trening.getByLabel("Wyciskanie, seria 2, powtórzenia");
     await expect(kg1).toHaveValue("");
     await expect(powt1).toHaveValue("");
     await expect(powt1).toHaveAttribute("placeholder", "8");
@@ -193,9 +193,9 @@ test.describe("sport (web)", () => {
     // Next trzyma poprzednią trasę treningu ukrytą w DOM — bierzemy tylko widoczny ekran
     const drugi = page.getByTestId("gym").filter({ visible: true });
     // Puste serie, a „Poprzednio” z pierwszego treningu; odhaczenie wpisuje wynik
-    await expect(drugi.getByLabel("Wyciskanie, seria 1 — ciężar")).toHaveValue("");
+    await expect(drugi.getByLabel("Wyciskanie, seria 1, ciężar")).toHaveValue("");
     await drugi.getByRole("button", { name: "Wyciskanie, seria 1 zrobiona" }).click();
-    await expect(drugi.getByLabel("Wyciskanie, seria 1 — ciężar")).toHaveValue("60");
+    await expect(drugi.getByLabel("Wyciskanie, seria 1, ciężar")).toHaveValue("60");
     await expect(drugi.getByRole("button", { name: /Wpisz poprzedni wynik 62,5 × 8/ })).toBeVisible();
   });
 

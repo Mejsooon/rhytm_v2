@@ -25,7 +25,7 @@ describe("CategoryDialog", () => {
     const onSaved = vi.fn();
     render(
       <CategoryDialog
-        usedColors={["#0070f3"]}
+        usedColors={["#1d4ed8"]}
         onSaved={onSaved}
         onCancel={vi.fn()}
       />,
@@ -49,7 +49,7 @@ describe("CategoryDialog", () => {
   it("domyślnie wybiera pierwszy wolny kolor, zajęty zostaje do wyboru", async () => {
     render(
       <CategoryDialog
-        usedColors={["#0070f3"]}
+        usedColors={["#1d4ed8"]}
         onSaved={vi.fn()}
         onCancel={vi.fn()}
       />,

@@ -66,9 +66,9 @@ export function ModuleHeader({
   const maAkcje = phoneSettingsLink || phoneActions != null;
   return (
     <>
-      {/* .nw-top i .nw-crumb z northwind-2.css: wysokość 52 px (z paddingiem i ramką) */}
+      {/* .nw-top i .nw-crumb z northwind-2.css: wysokość 56 px, tło białe */}
       {!phoneOnly && (
-        <header className="flex min-h-[52px] flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-2 max-[799px]:hidden">
+        <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border bg-white px-8 py-2 max-[799px]:hidden">
           <div className="flex flex-wrap items-center gap-2.5">
             <nav aria-label="Okruszki" className="flex items-center gap-2 text-sm text-muted-foreground">
               <House size={16} aria-hidden="true" />

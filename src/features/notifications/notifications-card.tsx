@@ -112,7 +112,7 @@ const RODZAJE = [
 // Podpis przełącznika push dla stanów innych niż „włączony”
 const PODPISY: Record<Exclude<PushStan, "wlaczony">, string> = {
   ladowanie: "Sprawdzam to urządzenie…",
-  wylaczony: "Wyłączone — nie dostaniesz żadnych powiadomień na tym urządzeniu",
+  wylaczony: "Wyłączone. Na tym urządzeniu nie dostaniesz żadnych powiadomień",
   nieskonfigurowany: "Push nie jest jeszcze skonfigurowany",
   nieobslugiwany: "Ta przeglądarka nie obsługuje powiadomień push",
   "ios-instalacja": "Na iPhonie push działa po dodaniu rhytm do ekranu głównego",
@@ -319,7 +319,7 @@ export function NotificationsCard({
             <div className="text-[13px] text-muted-foreground">
               {wartosci.quiet
                 ? `Bez powiadomień ${wartosci.quietFrom}–${wartosci.quietTo}`
-                : "Wyłączona — powiadomienia przychodzą całą dobę"}
+                : "Wyłączona. Powiadomienia przychodzą całą dobę"}
             </div>
             {wartosci.quiet && rowneGodziny && (
               <div role="alert" className="text-[13px] text-destructive-foreground">

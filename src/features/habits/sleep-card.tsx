@@ -142,40 +142,43 @@ export function SleepCard({
   return (
     // Klasy .card (jak Card), ale jako <section> — e2e szuka sekcji po nagłówku
     <section className="relative flex flex-col rounded-xl border border-border bg-white bg-clip-padding shadow-card">
-      <CardHeader className="flex-wrap items-center">
+      {/* NWHabits: oba przełączniki w nagłówku karty, najpierw widok, potem zakres */}
+      <CardHeader className="flex-wrap items-center px-5 pb-1">
         <CardTitle as="h2">Sen</CardTitle>
-        <Segment
-          ariaLabel="Zakres snu"
-          value={zakres}
-          onChange={(v) => {
-            setZakres(v);
-            setNajechany(null);
-          }}
-          options={[
-            { value: "14", label: "14 nocy" },
-            { value: "30", label: "30 nocy" },
-          ]}
-        />
+        <span className="inline-flex flex-wrap gap-2">
+          <Segment
+            ariaLabel="Widok snu"
+            value={widok}
+            onChange={(v) => {
+              setWidok(v);
+              setNajechany(null);
+            }}
+            options={[
+              { value: "czas", label: "Czas snu" },
+              { value: "pory", label: "Pory snu" },
+            ]}
+          />
+          <Segment
+            ariaLabel="Zakres snu"
+            value={zakres}
+            onChange={(v) => {
+              setZakres(v);
+              setNajechany(null);
+            }}
+            options={[
+              { value: "14", label: "14 nocy" },
+              { value: "30", label: "30 nocy" },
+            ]}
+          />
+        </span>
       </CardHeader>
 
-      <div className="flex flex-1 flex-col gap-4 px-6 pt-4 pb-5">
-        <Segment
-          ariaLabel="Widok snu"
-          value={widok}
-          onChange={(v) => {
-            setWidok(v);
-            setNajechany(null);
-          }}
-          options={[
-            { value: "czas", label: "Czas snu" },
-            { value: "pory", label: "Pory snu" },
-          ]}
-        />
-        <div role="list" aria-label="Statystyki snu" className="grid grid-cols-3 gap-2">
+      <div className="flex flex-1 flex-col gap-4 px-5 pt-3.5 pb-5">
+        <div role="list" aria-label="Statystyki snu" className="-mx-5 grid grid-cols-3 gap-2 border-y border-black/[.07] bg-[#fafafa] px-5 py-3.5">
           {statystyki.map((x) => (
-            <div key={x.etykieta} role="listitem" className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-xs text-muted-foreground">{x.etykieta}</span>
-              <b className="text-[22px] leading-[1.2] font-semibold tracking-[-0.02em] tabular-nums">{x.wartosc}</b>
+            <div key={x.etykieta} role="listitem" className="flex min-w-0 flex-col gap-1">
+              <span className="text-[13px] font-medium text-[#52525b]">{x.etykieta}</span>
+              <b className="text-2xl leading-[1.2] font-semibold tracking-[-0.02em] tabular-nums">{x.wartosc}</b>
               {x.dopisek && (
                 <small className={cn("inline-flex h-5 items-center self-start rounded-md px-1.5 text-xs font-medium", x.ton === "up" ? "bg-[#e3ede5] text-brand-foreground" : x.ton === "dn" ? "bg-warning-soft text-warning-foreground" : "bg-subtle text-[#52525b]")}>
                   {x.dopisek}
@@ -298,10 +301,10 @@ export function SleepCard({
         )}
 
         <p role="status" className="m-0 min-h-5 text-xs text-muted-foreground">{status}</p>
-        <div className="flex items-center justify-between gap-3 rounded-[10px] bg-[#f1f6f2] px-3 py-2.5 text-xs text-muted-foreground tabular-nums">
+        <div className="flex items-center justify-between gap-3 rounded-[10px] border border-black/[.07] bg-[#fafafa] px-3 py-2.5 text-xs text-muted-foreground tabular-nums">
           {ostatnia && minutyOstatniej !== null ? (
             <>
-              <span aria-hidden="true" className="grid size-[30px] flex-none place-items-center rounded-lg bg-white text-[#3f7350]">
+              <span aria-hidden="true" className="grid size-[30px] flex-none place-items-center rounded-lg bg-brand-soft text-[#3f7350]">
                 <MoonIcon className="size-4" />
               </span>
               <span className="flex min-w-0 flex-1 flex-col">

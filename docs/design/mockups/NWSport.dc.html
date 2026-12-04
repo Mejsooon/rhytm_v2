@@ -32,17 +32,41 @@
 .sp-ico{width:22px;height:22px;border-radius:6px;background:#f4f4f5;display:grid;place-items:center;font-size:12px;color:#52525b;flex:none}
 
 body{margin:0;background:#fff}
+html body .nw-sidecol{background:#fff}
+html body .nw-main{background:#fafafa}
+html body .nw-top{min-height:56px;padding:8px 32px;background:#fff}
+html body .nw-page{padding:30px 32px 40px}
+html body .nw-head p{margin-top:4px;color:#52525b}
+html body .nwt th{height:42px;background:#f4f4f5}
+html body .nwt tr.plan>td:first-child{box-shadow:inset 3px 0 0 #a7c4ae}
+html body .nw-views{background:#fff}
+html body .nwt tr.live>td:first-child{box-shadow:inset 3px 0 0 #1d4ed8}
+.srch{background:#fff}
+.sh{display:grid;grid-template-columns:304px minmax(0,1fr);overflow:hidden}
+.sh-l{display:flex;flex-direction:column;gap:14px;padding:20px 24px;background:#f1f6f2;border-right:1px solid rgba(0,0,0,.07)}
+.sh-l .bar{background:#fff;height:8px}
+.sh-l .gl-t b{color:#2f5239}
+.sh-l a{font-size:13px;color:#2f5239;text-underline-offset:3px;margin-top:auto}
+.sh-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));background:#fafafa;border-bottom:1px solid rgba(0,0,0,.07)}
+.sh-k>div{display:flex;flex-direction:column;gap:6px;padding:16px 20px;min-width:0}
+.sh-k>div+div{border-left:1px solid rgba(0,0,0,.07)}
+.sh-k>div>span{font-size:13px;font-weight:500;color:#52525b}
+.sh-k b{font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.sh-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1}
+.sh-2>section{padding:16px 20px 18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.sh-2>section+section{border-left:1px solid rgba(0,0,0,.07)}
+@media (max-width:1100px){.sh{grid-template-columns:1fr}.sh-l{border-right:0;border-bottom:1px solid rgba(0,0,0,.07)}.sh-2{grid-template-columns:1fr}.sh-2>section+section{border-left:0;border-top:1px solid rgba(0,0,0,.07)}}
 .utabs{display:flex;flex-wrap:wrap;gap:20px;border-bottom:1px solid rgba(0,0,0,.08)}
 .utabs button{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 2px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;color:#52525b;cursor:pointer}
 .utabs button .cnt{font-size:12px;color:#6b6b73;font-variant-numeric:tabular-nums}
 .utabs button[aria-selected="true"]{color:#18181b}
-.utabs button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:#18181b}
+.utabs button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:#3f7350}
 .srch{display:flex;align-items:center;gap:8px;width:240px;height:32px;padding:0 10px;box-sizing:border-box;border:1px solid rgba(0,0,0,.42);border-radius:8px;color:#6b6b73}
 .srch input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:#18181b}
 .srch:focus-within{box-shadow:0 0 0 2px #fff,0 0 0 4px #6b6b73}
-.tbl-card{border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden}
+.tbl-card{border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden;background:#fff;position:relative}
 .tbl-card .nwt-wrap{border:0;border-radius:0}
-.cal{border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden}
+.cal{border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden;background:#fff}
 .cal-h,.cal-r{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 96px}
 .cal-h span{padding:10px 12px;font-size:13px;font-weight:500;color:#52525b;border-bottom:1px solid rgba(0,0,0,.08)}
 .cal-h span+span,.cal-r>div+div{border-left:1px solid rgba(0,0,0,.05)}
@@ -83,7 +107,7 @@ tr:hover .ra,.ra:focus-within{opacity:1}
 </style>
 </helmet>
 <div class="nw">
-  <div class="nw-sidecol"><dc-import name="NWSidebar" active="sport" bell="{{false}}" min-height="1180" hint-size="100%,1180px"></dc-import></div>
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="sport" bell="{{false}}" min-height="1240" hint-size="100%,1240px"></dc-import></div>
   <main id="tresc" tabindex="-1" class="nw-main" onKeyDown="{{escKey}}">
     <header class="nw-top">
       <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><b>Sport</b></nav>
@@ -102,7 +126,7 @@ tr:hover .ra,.ra:focus-within{opacity:1}
       </div>
     </header>
 
-    <div class="nw-page" style="gap: 16px">
+    <div class="nw-page" style="gap: 20px">
       <div class="nw-head">
         <div><h1>Sport</h1><p>{{subline}}</p></div>
         <div class="nw-actions">
@@ -128,27 +152,31 @@ tr:hover .ra,.ra:focus-within{opacity:1}
         </div>
       </div>
 
-      <div class="nw-stats" role="list" aria-label="Podsumowanie"><sc-for list="{{stats}}" as="x" hint-placeholder-count="5"><span role="listitem">{{x.k}}<b>{{x.v}}</b></span></sc-for></div>
-
-      <div class="sp3">
-        <section class="nw-card sp-c" aria-labelledby="goal-t">
+      <section class="nw-card sh" aria-label="Podsumowanie sportu">
+        <div class="sh-l">
           <div class="sp-ch"><h2 id="goal-t" class="nw-sec">Cel tygodnia</h2><span class="hint">16–22 lis</span></div>
           <sc-for list="{{goals}}" as="g" hint-placeholder-count="2"><div class="gl"><span class="gl-t"><span>{{g.t}}</span><b class="nw-num">{{g.v}}</b></span><span class="bar" aria-hidden="true"><i style="{{g.barS}}"></i></span><span class="hint" style="font-size: 12px">{{g.left}}</span></div></sc-for>
-        </section>
-        <section class="nw-card sp-c" aria-labelledby="next-t">
+          <a href="NWSportCalendar.dc.html">Zobacz plan tygodnia</a>
+        </div>
+        <div style="min-width: 0; display: flex; flex-direction: column">
+          <div class="sh-k" role="list" aria-label="Podsumowanie"><sc-for list="{{stats}}" as="x" hint-placeholder-count="5"><div role="listitem"><span>{{x.k}}</span><b>{{x.v}}</b></div></sc-for></div>
+          <div class="sh-2">
+            <section aria-labelledby="next-t">
           <div class="sp-ch"><h2 id="next-t" class="nw-sec">Następny trening</h2><span class="{{nx.pc}}">{{nx.when}}</span></div>
           <sc-if value="{{hasNx}}" hint-placeholder-val="{{true}}">
             <div style="display: flex; align-items: center; gap: 10px"><span class="nw-ic" style="{{nx.icS}}" aria-hidden="true">{{nx.ini}}</span><span style="display: flex; flex-direction: column; min-width: 0"><b style="font-weight: 600">{{nx.t}}</b><span class="hint" style="font-size: 13px">{{nx.meta}}</span></span></div>
             <div style="display: flex; gap: 6px; margin-top: auto"><a href="{{nx.href}}" class="btnp sm"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16l13-8z"></path></svg>Rozpocznij</a><a href="NWGymPlanEdit.dc.html" class="btn sm">Zmień termin</a><button type="button" class="btng sm" onClick="{{nx.skip}}">Pomiń</button></div>
           </sc-if>
           <sc-if value="{{noNx}}" hint-placeholder-val="{{false}}"><span class="hint">Brak zaplanowanych treningów. Zaplanuj kolejny z menu „Dodaj trening”.</span></sc-if>
-        </section>
-        <section class="nw-card sp-c" aria-labelledby="pr-t">
+            </section>
+            <section aria-labelledby="pr-t">
           <div class="sp-ch"><h2 id="pr-t" class="nw-sec">Rekordy</h2><span class="hint">listopad</span></div>
           <sc-for list="{{prs}}" as="r" hint-placeholder-count="3"><a href="{{r.href}}" class="prr"><span class="pill lime">{{r.k}}</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.t}}</span><span class="hint nw-num" style="font-size: 12px">{{r.d}}</span></a></sc-for>
           <sc-if value="{{noPr}}" hint-placeholder-val="{{false}}"><span class="hint">Jeszcze bez rekordów w tym miesiącu.</span></sc-if>
-        </section>
-      </div>
+            </section>
+          </div>
+        </div>
+      </section>
 
       <div class="utabs" role="tablist" aria-label="Rodzaj treningu"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{t.p}}" onClick="{{t.pick}}">{{t.t}}<span class="cnt">{{t.n}}</span></button></sc-for></div>
 
@@ -169,7 +197,7 @@ tr:hover .ra,.ra:focus-within{opacity:1}
               <th class="r"><span class="sr-only">Akcje</span></th>
             </tr></thead>
             <tbody>
-              <sc-for list="{{rows}}" as="r" hint-placeholder-count="10"><tr aria-selected="{{r.sel}}">
+              <sc-for list="{{rows}}" as="r" hint-placeholder-count="10"><tr aria-selected="{{r.sel}}" class="{{r.cls}}">
                 <td class="ck"><input type="checkbox" aria-label="{{r.ckLbl}}" checked="{{r.on}}" onChange="{{r.toggle}}"></td>
                 <td><span style="display: inline-flex; align-items: center; gap: 8px"><a href="{{r.href}}" class="nw-name"><span class="nw-ic" style="{{r.icS}}" aria-hidden="true">{{r.ini}}</span>{{r.t}}</a><sc-if value="{{r.pr}}" hint-placeholder-val="{{false}}"><span class="pill lime">rekord</span></sc-if></span></td>
                 <td><span class="{{r.stC}}">{{r.st}}</span></td>
@@ -214,7 +242,7 @@ tr:hover .ra,.ra:focus-within{opacity:1}
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
 class Component extends DCLogic {
   renderVals() {
     const st = this.state || {};
@@ -278,7 +306,7 @@ class Component extends DCLogic {
         st: ST[x[7]][0], stC: ST[x[7]][1], date: dw(x[0]) + ' ' + String(x[0]).padStart(2, '0') + '.11',
         dist: x[3] ? num(x[3].toFixed ? x[3].toFixed(1) : x[3]) + ' km' : (x[8] || '—'),
         pace: x[4] ? x[4] + ' /km' : (x[9] || '—'), time: x[5] || '—',
-        rpe: x[6] ? x[6] + '/10' : '—', barS: 'width:' + (x[6] ? x[6] * 10 : 0) + '%',
+        cls: x[7] === 'plan' ? 'plan' : x[7] === 'live' ? 'live' : '', rpe: x[6] ? x[6] + '/10' : '—', barS: 'width:' + (x[6] ? x[6] * 10 : 0) + '%',
         pr: x[10] === 1, note: x[11] || '—',
         on, sel: on ? 'true' : 'false', ckLbl: 'Zaznacz trening ' + x[2] + ' ' + x[0] + '.11',
         toggle: () => this.setState({ sel: Object.assign({}, sel, { [id]: !on }) }), id,

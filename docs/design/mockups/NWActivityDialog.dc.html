@@ -47,7 +47,7 @@ body{margin:0;background:#ffffff}
             <span class="hint">w kalendarzu i na liście</span>
           </div>
         </sc-if>
-        <sc-if value="{{noTypes}}" hint-placeholder-val="{{false}}"><span class="hint">Nie ma takiego rodzaju — dodaj go przyciskiem „{{ownTxt}}”.</span></sc-if>
+        <sc-if value="{{noTypes}}" hint-placeholder-val="{{false}}"><span class="hint">Nie ma takiego rodzaju. Dodaj go przyciskiem „{{ownTxt}}”.</span></sc-if>
       </div>
       <div class="fld">Status
         <div class="seg" role="radiogroup" aria-label="Status" style="align-self: flex-start"><sc-for list="{{stats}}" as="k" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{k.p}}" aria-pressed="{{k.p}}" onClick="{{k.pick}}">{{k.t}}</button></sc-for></div>

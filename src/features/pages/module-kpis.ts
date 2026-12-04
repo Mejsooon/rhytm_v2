@@ -1,11 +1,12 @@
 // Pasek czterech kafelków nad tabelą modułu (makieta NWTable, `KPIS`). Liczy wszystkie żywe wiersze
 // (filtry i szukanie go nie zmieniają). Pola i opcje szablonu szukamy po nazwie, typie i etykiecie,
 // więc przemianowane albo usunięte pole daje zera zamiast błędu.
+import type { KpiItem } from "@/components/controls/kpi-strip";
 import { normalizeValue, relativeDue, type PageField } from "./fields";
 import type { PageRow } from "./table-model";
 import { TEMPLATES, type TemplateKey } from "./templates";
 
-export type ModuleKpi = { label: string; value: string; unit?: string; delta: string; tone: "up" | "dn" | "eq" | "lime" };
+export type ModuleKpi = KpiItem;
 
 const odmiana = (n: number, [jeden, kilka, wiele]: [string, string, string]) => {
   const d = n % 10;
@@ -75,7 +76,7 @@ export function moduleKpis(
     const oceny = ocena ? R.map((r) => normalizeValue(ocena, r.values[ocena.id])).filter((v): v is number => typeof v === "number") : [];
     const srednia = oceny.length ? (oceny.reduce((a, v) => a + v, 0) / oceny.length).toFixed(1).replace(".", ",") : "—";
     return [
-      { label: `Przeczytane w ${rok}`, value: String(y), unit: `/ ${cel}`, delta: `cel roczny ${procent(y, cel)}`, tone: y >= cel ? "up" : "lime" },
+      { label: `Przeczytane w ${rok}`, value: String(y), unit: `/ ${cel}`, delta: `cel roczny ${procent(y, cel)}`, tone: y >= cel ? "up" : "eq", ...(cel > 0 && { bar: Math.round((y / cel) * 100) }) },
       { label: "Czytam teraz", value: String(zOpcja("status", "reading").length), delta: "w trakcie", tone: "eq" },
       { label: "Średnia ocena", value: srednia, unit: "/ 5", delta: `${oceny.length} ${odmiana(oceny.length, ["ocena", "oceny", "ocen"])}`, tone: "eq" },
       { label: "Do przeczytania", value: String(zOpcja("status", "want").length), delta: "na liście", tone: "eq" },

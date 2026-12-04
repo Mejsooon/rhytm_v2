@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { HabitMonth } from "./habit-month";
 import type { Habit, ScheduleVersion } from "./model";
@@ -78,7 +78,7 @@ describe("HabitMonth", () => {
         maxMonth="2026-11"
       />,
     );
-    const naglowek = Array.from(document.querySelectorAll(".mb-1 > span")).map(
+    const naglowek = Array.from(document.querySelectorAll(".mb-2 > span")).map(
       (e) => e.textContent,
     );
     expect(naglowek).toEqual(["nd", "pn", "wt", "śr", "cz", "pt", "sb"]);
@@ -214,5 +214,101 @@ describe("HabitMonth", () => {
     // 26.10 to poniedziałek przed 1.11 — zajmuje miejsce, ale go nie widać
     const sasiad = document.querySelector('[data-day="2026-10-31"]');
     expect(sasiad?.className).toContain("invisible");
+  });
+  describe("web: klikalny kalendarz (NWHabitDetail)", () => {
+    // Od 1.11 pn, śr, pt; dziś wt 17.11; zrobione 16.11, pominięte 13.11 (pt)
+    const pnSrPt = nawyk([
+      { validFrom: "2026-11-01", type: "weekdays", weekdays: [1, 3, 5], timesPerWeek: null },
+    ]);
+    function renderuj(onToggle?: (d: string) => void, phone = false) {
+      return render(
+        <HabitMonth
+          habit={pnSrPt}
+          checks={new Set(["2026-11-16"])}
+          today="2026-11-17"
+          weekStart="mon"
+          maxMonth="2026-11"
+          onToggle={onToggle}
+          phone={phone}
+        />,
+      );
+    }
+    const komorka = (d: string) => document.querySelector(`[data-day="${d}"]`) as HTMLElement;
+
+    it("klik w zrobiony i w pominięty dzień woła onToggle z datą", async () => {
+      const onToggle = vi.fn();
+      renderuj(onToggle);
+      const zrobiony = screen.getByRole("button", { name: "16 listopada 2026 · zrobione" });
+      expect(zrobiony).toHaveAttribute("aria-pressed", "true");
+      await userEvent.click(zrobiony);
+      expect(onToggle).toHaveBeenLastCalledWith("2026-11-16");
+      const pominiety = screen.getByRole("button", { name: "13 listopada 2026 · pominięte" });
+      expect(pominiety).toHaveAttribute("aria-pressed", "false");
+      await userEvent.click(pominiety);
+      expect(onToggle).toHaveBeenLastCalledWith("2026-11-13");
+    });
+
+    it("klawiatura: Enter i spacja na dniu przełączają", async () => {
+      const onToggle = vi.fn();
+      renderuj(onToggle);
+      komorka("2026-11-16").focus();
+      await userEvent.keyboard("{Enter}");
+      await userEvent.keyboard(" ");
+      expect(onToggle).toHaveBeenCalledTimes(2);
+    });
+
+    it("dzień przyszły, dzień bez nawyku i dzień innego miesiąca nie są przyciskami", () => {
+      renderuj(vi.fn());
+      expect(komorka("2026-11-18").tagName).toBe("SPAN"); // śr, przyszłość
+      expect(komorka("2026-11-10").tagName).toBe("SPAN"); // wt, poza planem
+      expect(komorka("2026-10-30").tagName).toBe("SPAN"); // poprzedni miesiąc
+      expect(komorka("2026-11-13").tagName).toBe("BUTTON");
+    });
+
+    it("bez onToggle i na telefonie żadna komórka nie jest przyciskiem", () => {
+      const { unmount } = renderuj();
+      expect(document.querySelectorAll("button[data-day]")).toHaveLength(0);
+      expect(screen.queryByText(/Kliknij zrobiony/)).toBeNull();
+      unmount();
+      renderuj(vi.fn(), true);
+      expect(document.querySelectorAll("button[data-day]")).toHaveLength(0);
+    });
+
+    it("style stanów, legenda i podpowiedź nad siatką", () => {
+      renderuj(vi.fn());
+      expect(komorka("2026-11-13")).toHaveClass("bg-[#fff7ed]", "text-[#9a3412]", "border-[#fdba74]");
+      expect(komorka("2026-11-16")).toHaveClass("bg-brand", "text-white", "h-11", "rounded-[9px]");
+      const bezNawyku = komorka("2026-11-10");
+      expect(bezNawyku).toHaveClass("bg-transparent", "border-transparent");
+      expect(komorka("2026-11-18")).toHaveClass("border-dashed", "border-black/30");
+      expect(komorka("2026-11-17")).toHaveClass("shadow-[0_0_0_2px_#fff,0_0_0_4px_#18181b]");
+      for (const t of ["zrobione", "pominięte", "przed Tobą", "sam numer = dzień bez nawyku"]) {
+        expect(screen.getByText(t)).toBeInTheDocument();
+      }
+      const podpowiedz = screen.getByText("Kliknij zrobiony lub pominięty dzień, żeby go poprawić.");
+      expect(
+        podpowiedz.compareDocumentPosition(komorka("2026-11-01")) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+  });
+});
+
+describe("HabitMonth: dzień częściowy", () => {
+  it("opis „częściowo”, dalej klikalny; odhaczony wygrywa z częściowym", async () => {
+    const onToggle = vi.fn();
+    render(
+      <HabitMonth
+        habit={nawyk([codziennie("2026-11-01")])}
+        checks={new Set(["2026-11-12"])}
+        partial={new Set(["2026-11-12", "2026-11-13"])}
+        today="2026-11-17"
+        weekStart="mon"
+        maxMonth="2026-11"
+        onToggle={onToggle}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "13 listopada 2026 · częściowo" }));
+    expect(onToggle).toHaveBeenCalledWith("2026-11-13");
+    expect(screen.getByRole("button", { name: "12 listopada 2026 · zrobione" })).toBeInTheDocument();
   });
 });

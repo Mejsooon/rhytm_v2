@@ -61,14 +61,14 @@ export function HabitsTable({
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs font-medium text-muted-foreground">
-            <th className="w-12 px-3 py-2.5"><span className="sr-only">Dziś</span></th>
-            <th className="px-3 py-2.5">Nawyk</th>
-            <th className="px-3 py-2.5">Harmonogram</th>
-            <th className="px-3 py-2.5">Ostatnie 7 dni</th>
-            <th className="px-3 py-2.5 text-right">Seria</th>
-            <th className="px-3 py-2.5">Skuteczność 30 dni</th>
-            <th className="px-3 py-2.5">Przypomnienie</th>
-            <th className="w-10 px-3 py-2.5"><span className="sr-only">Akcje</span></th>
+            <th className="h-[42px] w-12 bg-subtle px-3 py-2.5"><span className="sr-only">Dziś</span></th>
+            <th className="h-[42px] bg-subtle px-3 py-2.5">Nawyk</th>
+            <th className="h-[42px] bg-subtle px-3 py-2.5">Harmonogram</th>
+            <th className="h-[42px] bg-subtle px-3 py-2.5">Ostatnie 7 dni</th>
+            <th className="h-[42px] bg-subtle px-3 py-2.5 text-right">Seria</th>
+            <th className="h-[42px] bg-subtle px-3 py-2.5">Skuteczność 30 dni</th>
+            <th className="h-[42px] bg-subtle px-3 py-2.5">Przypomnienie</th>
+            <th className="h-[42px] w-10 bg-subtle px-3 py-2.5"><span className="sr-only">Akcje</span></th>
           </tr>
         </thead>
         <tbody>
@@ -95,7 +95,7 @@ export function HabitsTable({
                   ilosc
                     ? `${habit.name}: ${formatQty(odhaczoneDzis ? ilosc.goalQty : postepDzis)} z ${formatQty(ilosc.goalQty)} ${ilosc.goalUnit}`
                     : !aktywny
-                      ? `${habit.name} — dziś nie w planie`
+                      ? `${habit.name}, dziś nie w planie`
                       : odhaczoneDzis
                         ? `Cofnij odhaczenie: ${habit.name}`
                         : `Odhacz dziś: ${habit.name}`
@@ -115,18 +115,22 @@ export function HabitsTable({
             );
 
             return (
-              <tr key={habit.id} className="border-b border-black/[.06] last:border-b-0">
-                <td className="px-3 py-2.5">
+              // Nawyk spoza dzisiejszego planu (przycisk zablokowany) na szarym tle, jak tr.off w makiecie
+              <tr key={habit.id} className={cn("border-b border-black/[.06] last:border-b-0", !aktywny && "bg-[#fafafa]")}>
+                <td className="h-12 px-3 py-2.5">
                   {ilosc ? (
                     <HabitQtyPopover habit={ilosc} date={today} qty={postepDzis} done={odhaczoneDzis} trigger={przycisk} />
                   ) : (
                     przycisk
                   )}
                 </td>
-                <td className="max-w-[260px] px-3 py-2.5">
+                <td className="h-12 max-w-[260px] px-3 py-2.5">
                   <Link
                     href={`/nawyki/${habit.id}`}
-                    className="inline-flex max-w-full items-center gap-2.5 font-medium text-foreground no-underline outline-none hover:text-black focus-visible:rounded-sm focus-visible:shadow-focus"
+                    className={cn(
+                      "inline-flex max-w-full items-center gap-2.5 font-medium no-underline outline-none hover:text-black focus-visible:rounded-sm focus-visible:shadow-focus",
+                      aktywny ? "text-foreground" : "text-[#52525b]",
+                    )}
                   >
                     <span
                       aria-hidden="true"
@@ -138,7 +142,7 @@ export function HabitsTable({
                     <span className="truncate">{habit.name}</span>
                   </Link>
                 </td>
-                <td className="px-3 py-2.5">
+                <td className="h-12 px-3 py-2.5">
                   {wersja && (
                     <span
                       className={cn(
@@ -151,33 +155,46 @@ export function HabitsTable({
                     </span>
                   )}
                 </td>
-                <td className="px-3 py-2.5">
+                <td className="h-12 px-3 py-2.5">
                   <span
                     role="img"
                     aria-label={`Ostatnie 7 dni: ${siedem.filter((s) => s === "done").length} z ${siedem.filter((s) => s !== "off").length} zrobione`}
-                    className="inline-flex gap-[3px]"
+                    className="inline-flex gap-1"
                   >
                     {siedem.map((s, i) => (
-                      <i key={i} className={cn("inline-block size-3 rounded-[3px]", KWADRAT[s])} />
+                      <i key={i} className={cn("inline-block size-3.5 rounded-[4px]", KWADRAT[s])} />
                     ))}
                   </span>
                 </td>
-                <td className="px-3 py-2.5 text-right tabular-nums">
-                  <b className="font-semibold">{seria.value}</b>{" "}
-                  <span className="text-xs text-muted-foreground">{streakLabel(seria).split(" ").slice(1).join(" ")}</span>
+                <td className="h-12 px-3 py-2.5 text-right tabular-nums">
+                  {/* Seria od 7 jako plakietka limonkowa (.pill.lime), krótsza zwykłym tekstem (.hint.strk) */}
+                  <span
+                    className={
+                      seria.value >= 7
+                        ? "inline-flex h-5 items-center gap-1 rounded-md bg-lime px-1.5 text-xs font-medium whitespace-nowrap text-lime-foreground before:size-1.5 before:flex-none before:rounded-full before:bg-current"
+                        : "text-sm whitespace-nowrap text-muted-foreground [&>b]:text-foreground"
+                    }
+                  >
+                    <b className="font-semibold">{seria.value}</b> {streakLabel(seria).split(" ").slice(1).join(" ")}
+                  </span>
                 </td>
-                <td className="px-3 py-2.5">
+                <td className="h-12 px-3 py-2.5">
                   <span className="inline-flex items-center gap-2.5">
                     <span aria-hidden="true" className="h-1.5 w-20 overflow-hidden rounded-full bg-black/[.06]">
-                      <span className="block h-full rounded-full bg-[#3f7350]" style={{ width: `${skutecznosc ?? 0}%` }} />
+                      <span
+                        data-testid="skutecznosc"
+                        // Poniżej 60% kolor ostrzeżenia (.mbar.bad)
+                        className={cn("block h-full rounded-full", skutecznosc !== null && skutecznosc < 60 ? "bg-[#ea580c]" : "bg-[#3f7350]")}
+                        style={{ width: `${skutecznosc ?? 0}%` }}
+                      />
                     </span>
                     <span className="tabular-nums">{skutecznosc === null ? "—" : `${skutecznosc}%`}</span>
                   </span>
                 </td>
-                <td className="px-3 py-2.5 text-xs text-muted-foreground tabular-nums">
+                <td className="h-12 px-3 py-2.5 text-xs text-muted-foreground tabular-nums">
                   {habit.remindAt ? `push ${habit.remindAt}` : "—"}
                 </td>
-                <td className="px-3 py-2.5">
+                <td className="h-12 px-3 py-2.5">
                   <ActionPopover
                     open={menu === habit.id}
                     onOpenChange={(o) => setMenu(o ? habit.id : null)}

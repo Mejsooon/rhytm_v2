@@ -82,6 +82,15 @@ describe("AppShell", () => {
     await expect(powloka()).rejects.toThrow("REDIRECT:/konto-usuniete");
   });
 
+  it("treść ma jasnoszare tło na webie (#fafafa)", async () => {
+    maybeSingle.mockResolvedValue({
+      data: { display_name: "Ala", avatar_path: null, deletion_requested_at: null },
+      error: null,
+    });
+    const { container } = render(await powloka());
+    expect(container.querySelector("main#tresc")).toHaveClass("min-[800px]:bg-[#fafafa]");
+  });
+
   it("konto aktywne → powłoka się renderuje", async () => {
     maybeSingle.mockResolvedValue({
       data: {

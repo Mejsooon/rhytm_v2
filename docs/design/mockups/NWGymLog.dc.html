@@ -155,7 +155,7 @@ body{margin:0;background:#fff}
           </sc-for>
 
           <button type="button" class="btn" onClick="{{openPick}}" style="justify-content: center; height: 42px; border-style: dashed"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Dodaj ćwiczenie</button>
-          <p class="hint" style="margin: 0">„Poprzednio” to ta sama seria z ostatniego treningu — kliknij, żeby ją skopiować. Literka serii zmienia jej typ (R rozgrzewka, D drop set, F do upadku). Odhaczenie serii uruchamia przerwę.</p>
+          <p class="hint" style="margin: 0">„Poprzednio” to ta sama seria z ostatniego treningu. Kliknij, żeby ją skopiować. Literka serii zmienia jej typ (R rozgrzewka, D drop set, F do upadku). Odhaczenie serii uruchamia przerwę.</p>
         </div>
 
         <aside class="gl-aside" aria-label="Plan i historia">
@@ -200,7 +200,7 @@ body{margin:0;background:#fff}
     <sc-if value="{{pickOn}}" hint-placeholder-val="{{false}}">
       <div aria-hidden="true" class="backdrop" style="position: fixed; z-index: 40" onClick="{{closePick}}"></div>
       <div role="dialog" aria-modal="true" aria-labelledby="pk-t" class="dlg" style="position: fixed; z-index: 41; left: calc(50% + 120px); top: 72px; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); overflow: hidden; display: flex; flex-direction: column; max-height: calc(100vh - 120px)">
-        <div class="dlg-h"><div><h2 id="pk-t" class="dlg-t">Dodaj ćwiczenie</h2><p class="dlg-d">Zaznacz jedno lub kilka — dodam je z 3 seriami.</p></div><button type="button" class="btng ic sm" aria-label="Zamknij" onClick="{{closePick}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+        <div class="dlg-h"><div><h2 id="pk-t" class="dlg-t">Dodaj ćwiczenie</h2><p class="dlg-d">Zaznacz jedno lub kilka. Każde dodamy z 3 seriami.</p></div><button type="button" class="btng ic sm" aria-label="Zamknij" onClick="{{closePick}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
         <div style="padding: 0 20px 12px; display: flex; flex-direction: column; gap: 10px">
           <div style="position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b6b73" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%)"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input class="inp" type="text" placeholder="Szukaj ćwiczenia…" aria-label="Szukaj ćwiczenia" value="{{q}}" onChange="{{onQ}}" style="padding-left: 34px; width: 100%; box-sizing: border-box"></div>
           <div class="mchips" role="group" aria-label="Partia mięśni"><sc-for list="{{musc}}" as="m" hint-placeholder-count="7"><button type="button" class="mch" aria-pressed="{{m.p}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div>
@@ -346,7 +346,7 @@ class Component extends DCLogic {
         return {
           lbl, dn: s.d ? '1' : '0', dp: s.d ? 'true' : 'false', kg: s.kg, reps: s.reps, kgPh: P[0] || (ty === 'dist' ? '0,0' : ''), repsPh: P[1] || (ty === 'dur' || ty === 'dist' ? '0:30' : ''),
           hasA: two, noA: !two, prev: prevOf(ty, s.pk), prevLbl: 'Wpisz poprzedni wynik ' + (s.pk || '') + ' do serii ' + lbl,
-          typeLbl: 'Typ serii: ' + T[1] + ' — zmień', typeS: T[2] || '',
+          typeLbl: 'Typ serii: ' + T[1] + ', kliknij, żeby zmienić', typeS: T[2] || '',
           kgLbl: name + ' — ' + (TY[ty][2] || ''), repsLbl: name + ' — ' + (ty === 'dur' || ty === 'dist' ? 'czas' : 'powtórzenia'), doneLbl: (s.d ? 'Cofnij: ' : 'Zrobione: ') + name, delLbl: 'Usuń ' + name,
           onKg: (ev) => updS(e.id, s.id, { kg: ev.target.value }), onReps: (ev) => updS(e.id, s.id, { reps: ev.target.value }),
           usePrev: () => updS(e.id, s.id, { kg: P[0] || '', reps: P[1] || '' }),
@@ -372,7 +372,7 @@ class Component extends DCLogic {
         remove: () => this.setState({ menu: null, ex: (this.state || {}).ex.filter((y) => y.id !== e.id) }),
         name: e.name, note: e.note, sets, hasPr: e.sets.some((s) => s.pr && s.d),
         meta: doneN + ' / ' + e.sets.length + ' serii', menuLbl: 'Więcej: ' + e.name, noteLbl: 'Notatka: ' + e.name,
-        rest: fmtS(e.rest), restLbl: 'Przerwa po serii ' + fmtS(e.rest) + ' — zmień',
+        rest: fmtS(e.rest), restLbl: 'Przerwa po serii ' + fmtS(e.rest) + ', kliknij, żeby zmienić',
         restCycle: () => updE(e.id, (x) => Object.assign({}, x, { rest: [60, 90, 120, 180][([60, 90, 120, 180].indexOf(x.rest) + 1) % 4] })),
         onNote: (ev) => updE(e.id, (x) => Object.assign({}, x, { note: ev.target.value })),
         addSet: () => updE(e.id, (x) => { const last = x.sets[x.sets.length - 1]; return Object.assign({}, x, { sets: x.sets.concat([{ id: 's' + Date.now(), t: 'N', kg: '', reps: '', d: false, pk: last ? (last.reps && (!two || last.kg) ? (two ? last.kg + ' × ' : '') + last.reps : last.pk) : '' }]) }); })
@@ -459,14 +459,14 @@ class Component extends DCLogic {
       ex,
       vol: Math.round(vol).toLocaleString('pl-PL').replace(/ /g, ' ') + ' kg', setsTxt: dn + ' / ' + all,
       progS: 'height:100%;border-radius:999px;background:#15803d;width:' + Math.round(dn / Math.max(1, all) * 100) + '%;transition:width 200ms',
-      restOn: !!R && rLeft > -5, restTxt: R ? (rLeft > 0 ? fmtS(rLeft) : '0:00') : '', restLbl2: R && rLeft <= 0 ? 'Koniec przerwy — czas na serię' : 'Przerwa',
+      restOn: !!R && rLeft > -5, restTxt: R ? (rLeft > 0 ? fmtS(rLeft) : '0:00') : '', restLbl2: R && rLeft <= 0 ? 'Koniec przerwy, czas na serię' : 'Przerwa',
       restBar: R ? 'display:block;height:100%;background:' + (rLeft <= 0 ? '#facc15' : '#fde68a') + ';width:' + Math.round(Math.max(0, rLeft) / R.total * 100) + '%;transition:width 1s linear' : '',
       restMinus: () => this.setState({ rest: Object.assign({}, R, { end: R.end - 15000 }) }),
       restPlus: () => this.setState({ rest: Object.assign({}, R, { end: R.end + 15000, total: Math.max(R.total, rLeft + 15) }) }),
       restSkip: () => this.setState({ rest: null }),
       title: tplName, isReady: !live, isLive: live, isEmpty: EX.length === 0,
       subline: (S.tpl === 'Push' ? 'czw 19.11.2026 · w planie na 16:00 · ' : 'wt 17.11.2026 · ') + (S.tpl === 'Pusty' ? 'pusty trening' : 'z szablonu „' + S.tpl + '”') + (live ? ' · start ' + new Date(S.t0).toTimeString().slice(0, 5) : ''),
-      readyT: S.tpl === 'Pusty' ? 'Pusty trening — dodaj ćwiczenia i zaczynaj' : 'Gotowy na ' + S.tpl + '? ' + pl2(EX.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń') + ' · ' + pl2(all, 'seria', 'serie', 'serii'),
+      readyT: S.tpl === 'Pusty' ? 'Pusty trening. Dodaj ćwiczenia i zaczynaj' : 'Gotowy na ' + S.tpl + '? ' + pl2(EX.length, 'ćwiczenie', 'ćwiczenia', 'ćwiczeń') + ' · ' + pl2(all, 'seria', 'serie', 'serii'),
       start: () => { const t = Date.now(); this.setState({ phase: 'live', t0: t, now: t }); },
       elapsed: hms(el), elapsedBig: live ? hms(el) : '—',
       askFinish: () => this.setState({ fin: true }), closeFin: () => this.setState({ fin: false }), finOn: !!S.fin,

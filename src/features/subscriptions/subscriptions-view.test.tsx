@@ -57,15 +57,28 @@ describe("SubscriptionsView (NWMain)", () => {
 
   it("domyślnie Karty: liczby, grupy i kafelki; tabela ukryta", () => {
     pokaz();
-    expect(screen.getByRole("group", { name: "Podsumowanie" })).toHaveTextContent("Miesięcznie 47,99 zł");
-    expect(screen.getByRole("group", { name: "Podsumowanie" })).toHaveTextContent("Najbliższe odnowienie Netflix · jutro");
+    expect(screen.getByRole("region", { name: "Podsumowanie" })).toHaveTextContent("Miesięcznie47,99 zł");
+    expect(screen.getByRole("region", { name: "Podsumowanie" })).toHaveTextContent("Najbliższe odnowienieNetflix · jutro");
     expect(within(screen.getByRole("region", { name: "Odnowienia w 7 dni" })).getByRole("article", { name: "Netflix" })).toHaveTextContent(
       "Odnowienie jutro",
     );
     expect(within(screen.getByRole("region", { name: "Wstrzymane" })).getByRole("article", { name: "Disney+" })).toHaveTextContent(
-      "Wstrzymana — nie liczy się do sum",
+      "Wstrzymana, nie liczy się do sum",
     );
     expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("KPI jako karta z 4 kafelkami, a przełącznik „Odnowienia w kalendarzu” w wierszu zakładek", () => {
+    pokaz();
+    const kpi = screen.getByRole("region", { name: "Podsumowanie" });
+    const kafelki = within(kpi).getAllByTestId("kafelek");
+    expect(kafelki).toHaveLength(4);
+    expect(kafelki[0]).toHaveTextContent("Miesięcznie47,99 zł");
+    // bez plakietek (w KPI Subskrypcji jest tylko etykieta i wartość)
+    expect(within(kpi).queryByText("aktywne")).toBeNull();
+    const lista = screen.getByRole("tablist", { name: "Filtr subskrypcji" });
+    expect(lista.parentElement).toContainElement(screen.getByRole("switch", { name: "Odnowienia w kalendarzu" }));
+    expect(screen.getByRole("searchbox", { name: "Szukaj subskrypcji" })).toHaveClass("bg-white");
   });
 
   it("Wstrzymaj zapisuje Aktywna = nie i pokazuje toast z „Cofnij”", async () => {

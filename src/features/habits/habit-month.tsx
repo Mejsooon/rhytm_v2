@@ -1,6 +1,6 @@
 "use client";
 
-// Kalendarz miesiąca jednego nawyku (CHabitDetail.dc.html): zrobione / pominięte / szare / neutralne.
+// Kalendarz miesiąca jednego nawyku (NWHabitDetail.dc.html): zrobione / pominięte / szare / neutralne.
 // Używany na komputerze i na telefonie (CMHabitDetail, własny `minMonth`). Web i telefon to osobne bloki JSX.
 import { useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
@@ -8,27 +8,24 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import {
   Button,
   Card,
-  CardContent,
   CardHeader,
   CardTitle,
 } from "@/components/controls";
 import { buildMonthGrid, MIESIACE } from "@/components/controls/calendar-math";
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { isPlanned, scheduleOn, type Habit } from "./model";
+import { canCheck, isPlanned, scheduleOn, type Habit } from "./model";
 
 type StanDnia = "zrobione" | "pominiete" | "szare" | "neutralne" | "przyszlosc";
 
 const SKROTY_DNI = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
 
-// Web: komórki wg CHabitDetail.dc.html (ramka 1 px w każdym stanie). Makieta ma „off” białe dla obu,
-// ale „szare” (dzień bez nawyku) zostaje na szarym tle, żeby różniło się od „neutralne” i legenda była prawdziwa.
+// Web: komórki wg LOOK z NWHabitDetail.dc.html; dzień bez nawyku to „sam numer” (bez tła i ramki)
 const STYLE_STANU: Record<StanDnia, string> = {
-  zrobione: "border-success bg-success text-white",
-  pominiete:
-    "border-destructive/[.16] bg-destructive/10 text-destructive-foreground",
-  szare: "border-border bg-panel text-faint-foreground",
-  neutralne: "border-border bg-white text-faint-foreground",
-  przyszlosc: "border-dashed border-input bg-white text-faint-foreground",
+  zrobione: "border-brand bg-brand text-white",
+  pominiete: "border-[#fdba74] bg-[#fff7ed] text-[#9a3412]",
+  szare: "border-transparent bg-transparent text-[#8a8a92]",
+  neutralne: "border-black/[.06] bg-white text-[#8a8a92]",
+  przyszlosc: "border-dashed border-black/30 bg-white text-[#3f3f46]",
 };
 
 // Telefon (CMHabitDetail.dc.html): zrobione → zielone, przyszłość → przerywana ramka, reszta szara jak w renderVals;
@@ -84,6 +81,8 @@ export function HabitMonth({
   minMonth,
   maxMonth,
   phone = false,
+  onToggle,
+  partial,
 }: {
   habit: Habit;
   checks: Set<IsoDate>;
@@ -95,6 +94,10 @@ export function HabitMonth({
   maxMonth: string;
   // Wariant telefonu (CMHabitDetail.dc.html): osobny blok JSX, zamiast legendy podsumowanie miesiąca
   phone?: boolean;
+  // Web: klik w miniony dzień (zrobiony albo możliwy do odhaczenia) przełącza odhaczenie
+  onToggle?: (date: IsoDate) => void;
+  // Web: dni z częściowym postępem (nawyk ilościowy bez odhaczenia); klik odhacza cały cel
+  partial?: Set<IsoDate>;
 }) {
   const [miesiac, setMiesiac] = useState(maxMonth);
 
@@ -215,7 +218,7 @@ export function HabitMonth({
   }
 
   const naglowkiDni = (
-    <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-muted-foreground">
+    <div className="mb-2 grid grid-cols-7 gap-1.5 text-center text-xs font-medium text-[#6b6b73]">
       {naglowki.map((n) => (
         <span key={n}>{n}</span>
       ))}
@@ -223,32 +226,44 @@ export function HabitMonth({
   );
 
   const siatka = (
-    <div className="grid grid-cols-7 gap-1">
+    <div className="grid grid-cols-7 gap-1.5">
       {widoczne.map((k) => {
         const stan = stanDnia(k.date, k.inMonth);
         let wyglad = STYLE_STANU[stan];
         // Web: dzień spoza miesiąca przezroczysty, jaśniejsza cyfra (.out z makiety)
         if (!k.inMonth) {
-          wyglad = "border-transparent bg-transparent text-faint-foreground/50";
+          wyglad = "border-transparent bg-transparent text-[#c4c4c8]";
         }
-        return (
-          <span
+        const wlasciwosci = {
+          "data-day": k.date,
+          "data-state": stan,
+          "aria-label": `${dataSlownie(k.date)} · ${
+            k.inMonth && !checks.has(k.date) && partial?.has(k.date) ? "częściowo" : OPIS_STANU[stan]
+          }`,
+          // Dziś z pierścieniem (biała przerwa 2 px + obrys 2 px #18181b) jak w makiecie
+          className: `box-border flex h-11 items-center justify-center rounded-[9px] border p-0 font-[inherit] text-[13px] font-medium tabular-nums ${wyglad} ${
+            k.date === today ? "shadow-[0_0_0_2px_#fff,0_0_0_4px_#18181b]" : ""
+          }`,
+        };
+        // Klikalny: dzień tego miesiąca do dziś, odhaczony albo możliwy do odhaczenia (przyszłość i dzień bez nawyku nie)
+        const klikalny =
+          onToggle !== undefined &&
+          k.inMonth &&
+          k.date <= today &&
+          (checks.has(k.date) || canCheck(habit, k.date, today));
+        return klikalny ? (
+          <button
             key={k.date}
-            data-day={k.date}
-            data-state={stan}
-            aria-label={`${dataSlownie(k.date)} · ${OPIS_STANU[stan]}`}
-            // Web: dziś z pierścieniem (biała przerwa 2 px + obrys 2 px) — celowy dodatek z makiety CHabitDetail
-            // (wcześniej aplikacja nie wyróżniała dziś); tylko styl, bez zmian w treści i ARIA
-            style={
-              k.date === today
-                ? {
-                    boxShadow:
-                      "0 0 0 2px var(--background), 0 0 0 4px var(--foreground)",
-                  }
-                : undefined
-            }
-            className={`box-border flex h-10 items-center justify-center rounded-[8px] border text-[13px] font-medium tabular-nums ${wyglad}`}
+            type="button"
+            {...wlasciwosci}
+            aria-pressed={checks.has(k.date)}
+            onClick={() => onToggle?.(k.date)}
+            className={`${wlasciwosci.className} cursor-pointer outline-none focus-visible:shadow-focus`}
           >
+            {Number(k.date.slice(8))}
+          </button>
+        ) : (
+          <span key={k.date} {...wlasciwosci}>
             {Number(k.date.slice(8))}
           </span>
         );
@@ -256,10 +271,10 @@ export function HabitMonth({
     </div>
   );
 
-  // Web: .card z nagłówkiem .card-h (tytuł + ‹ › jako .btng.ic.sm) i treścią .card-p
+  // Web (NWHabitDetail): karta .nw-card, nagłówek .nw-card-h (20px 20px 4px), podpowiedź nad siatką i legenda
   return (
-    <section className="relative flex min-w-0 flex-col rounded-xl border border-border bg-white bg-clip-padding shadow-card">
-      <CardHeader className="items-center">
+    <section className="relative flex min-w-0 flex-col rounded-lg border border-border bg-white bg-clip-padding pb-[18px] shadow-card">
+      <CardHeader className="items-center px-5 pt-5 pb-1">
         <CardTitle as="h2">{tytul}</CardTitle>
         <span className="flex gap-0.5">
           <Button
@@ -284,22 +299,30 @@ export function HabitMonth({
           </Button>
         </span>
       </CardHeader>
-      <CardContent>
+      {onToggle && (
+        <p className="m-0 mx-5 mt-0.5 text-[13px] text-muted-foreground">
+          Kliknij zrobiony lub pominięty dzień, żeby go poprawić.
+        </p>
+      )}
+      <div className="px-5 pt-3.5">
         {naglowkiDni}
         {siatka}
-        {/* Legenda z makiety (teksty bez zmian) */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-3.5 text-xs text-muted-foreground">
+        <div className="mt-3.5 flex flex-wrap items-center gap-3.5 text-xs text-[#6b6b73]">
           <span className="flex items-center gap-1.5">
-            <span className="inline-block size-2.5 rounded-[3px] bg-success" />
+            <i className="block size-2.5 rounded-[3px] bg-brand" />
             zrobione
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="inline-block size-2.5 rounded-[3px] bg-destructive/[.14]" />
+            <i className="block size-2.5 rounded-[3px] bg-[#fff7ed] shadow-[inset_0_0_0_1px_#fdba74]" />
             pominięte
           </span>
-          <span>szare: dzień bez nawyku</span>
+          <span className="flex items-center gap-1.5">
+            <i className="block size-2.5 rounded-[3px] bg-white shadow-[inset_0_0_0_1px_rgba(0,0,0,.3)]" />
+            przed Tobą
+          </span>
+          <span>sam numer = dzień bez nawyku</span>
         </div>
-      </CardContent>
+      </div>
     </section>
   );
 }

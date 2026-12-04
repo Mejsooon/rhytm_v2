@@ -133,7 +133,7 @@ function HabitForm({
   if (tryb === "weekdays") {
     if (dni.length === 0) podsumowanie = "Wybierz przynajmniej jeden dzień.";
     else if (dni.length === 7)
-      podsumowanie = "Wszystkie dni — to to samo co „Codziennie”.";
+      podsumowanie = "Wszystkie dni, czyli to samo co „Codziennie”.";
     else
       podsumowanie = `${describeSchedule({ validFrom: today, type: "weekdays", weekdays: dni, timesPerWeek: null })}. Pozostałe dni nie psują serii.`;
   } else if (tryb === "times_per_week") {

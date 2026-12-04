@@ -183,6 +183,10 @@ export function DatePicker({
                 // Dziś: szare tło i pogrubienie (makiety S2), wybrany dzień: czarne tło
                 c.date === dzis && "bg-black/5 font-semibold",
                 c.date === value && "bg-primary font-semibold text-primary-foreground hover:bg-primary",
+                // Web (NWCalendar): dziś zielone, wybrany jasnozielony, dziś wybrane zielone z pierścieniem; telefon bez zmian
+                c.date === value && c.date !== dzis && "min-[800px]:bg-[#e3ede5] min-[800px]:text-brand-foreground min-[800px]:hover:bg-[#e3ede5]",
+                c.date === dzis && "min-[800px]:bg-brand min-[800px]:text-white min-[800px]:hover:bg-brand-foreground",
+                c.date === dzis && c.date === value && "min-[800px]:shadow-[0_0_0_2px_#fff,0_0_0_4px_#a7c4ae]",
               )}
             >
               {Number(c.date.slice(8))}

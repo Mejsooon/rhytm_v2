@@ -51,11 +51,11 @@ const AKCJE: Pozycja[] = [
 ];
 
 const IKONY: Record<string, [string, string]> = {
-  Kalendarz: ["▦", ""],
+  Kalendarz: ["▦", "min-[800px]:bg-[#eff6ff] min-[800px]:text-[#1d4ed8]"],
   Sport: ["", "bg-black/[.06] text-[#404040]"],
   "Nawyki i sen": ["N", "bg-success-soft text-success"],
   "Przejdź do": ["→", ""],
-  Akcje: ["+", ""],
+  Akcje: ["+", "min-[800px]:bg-[#e3ede5] min-[800px]:text-brand-foreground"],
 };
 
 function czytajOstatnie(): Pozycja[] {
@@ -210,7 +210,7 @@ function Wyniki({ zamknij }: { zamknij: () => void }) {
     return (
       <>
         {t.slice(0, i)}
-        <b className="font-semibold">{t.slice(i, i + male.length)}</b>
+        <b className="font-semibold min-[800px]:rounded-[3px] min-[800px]:px-px min-[800px]:bg-[#e3ede5] min-[800px]:text-brand-foreground">{t.slice(i, i + male.length)}</b>
         {t.slice(i + male.length)}
       </>
     );
@@ -257,7 +257,7 @@ function Wyniki({ zamknij }: { zamknij: () => void }) {
                 aria-selected={i === sel}
                 onMouseMove={() => setWybrany(i)}
                 onClick={() => otworz(p)}
-                className={cn("flex min-h-11 cursor-pointer items-center gap-2 rounded-sm px-2", i === sel && "bg-black/5")}
+                className={cn("flex min-h-11 cursor-pointer items-center gap-2 rounded-sm px-2", i === sel && "bg-black/5 min-[800px]:bg-[#e9f1eb] min-[800px]:shadow-[inset_2px_0_0_#3f7350]")}
               >
                 <span
                   aria-hidden="true"

@@ -189,6 +189,14 @@ describe("DayPlan", () => {
     expect(komorki.slice(1)).toEqual(["RKrhytm — kod", "W toku", "Projekty", "10:00–12:30", "1/3", "2 h 30 min", "—"]);
   });
 
+  it("wiersz „W toku” ma pasek #1d4ed8, pozostałe nie", () => {
+    render(<Plan d={dane()} />);
+    const wiersze = screen.getAllByTestId("wiersz-planu");
+    const wToku = wiersze.filter((w) => w.className.includes("#1d4ed8"));
+    expect(wToku).toHaveLength(1);
+    expect(wToku[0]).toHaveTextContent("W toku");
+  });
+
   it("status bloku: po czasie bez zadań zrobiony, z zadaniami bez zrobionych pominięty, przed startem zaplanowany", () => {
     const d = dane({
       nowMin: 13 * 60,

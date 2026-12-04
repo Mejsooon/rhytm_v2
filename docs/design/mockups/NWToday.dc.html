@@ -14,15 +14,26 @@
 <helmet>
 <style>
 body{margin:0;background:#fff}
-.hero{display:grid;grid-template-columns:320px minmax(0,1fr)}
-.hero-l{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 20px 20px;border-right:1px solid rgba(0,0,0,.07)}
+html body .nw-sidecol{background:#fff}
+html body .nw-main{background:#fafafa}
+html body .nw-top{min-height:56px;padding:8px 32px;background:#fff}
+html body .nw-page{padding:30px 32px 40px;gap:24px}
+html body .nw-head p{margin-top:4px;color:#52525b}
+html body .nw-kpis{background:#fafafa}
+html body .nw-kpi-l{font-weight:500;color:#52525b}
+html body .nw-card-h{padding:20px 20px 4px}
+html body .nw-card-h a{color:#2f5239}
+html body .nwt th{height:42px;background:#f4f4f5}
+html body .nwt tr.live>td:first-child{box-shadow:inset 3px 0 0 #1d4ed8}
+.hero{display:grid;grid-template-columns:304px minmax(0,1fr)}
+.hero-l{display:flex;flex-direction:column;align-items:center;gap:8px;padding:20px 24px;border-right:1px solid rgba(0,0,0,.07);background:#f1f6f2}
 .hero-l .ttl{align-self:stretch;display:flex;flex-direction:column;gap:2px}
 .gauge{position:relative;width:200px;height:214px;margin-top:4px}
 .gauge .v{position:absolute;left:25px;top:50px;width:150px;height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1}
-.gauge .v .pv,.gauge .v .pv *{font-size:48px;line-height:48px;font-weight:600;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#18181b}
+.gauge .v .pv,.gauge .v .pv *{font-size:48px;line-height:48px;font-weight:600;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#2f5239}
 .gauge .v .n{display:inline-flex;align-items:baseline;justify-content:center;gap:2px}
-.gauge .v .n{color:#18181b}
-.gauge .v .pc{font-style:normal;font-size:22px;line-height:22px;font-weight:600;color:#52525b}
+.gauge .v .n{color:#2f5239}
+.gauge .v .pc{font-style:normal;font-size:22px;line-height:22px;font-weight:600;color:#2f5239}
 .gauge .v div{font-size:12px;line-height:15px;color:#6b6b73;margin-top:4px;white-space:nowrap;text-align:center}
 .gauge .pill{position:absolute;left:50%;bottom:0;transform:translateX(-50%)}
 .chart{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr);gap:8px;padding:8px 20px 0}
@@ -47,7 +58,7 @@ body{margin:0;background:#fff}
 </style>
 </helmet>
 <div class="nw">
-  <div class="nw-sidecol"><dc-import name="NWSidebar" active="dzis" bell="{{false}}" min-height="1300" hint-size="100%,1300px"></dc-import></div>
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="dzis" bell="{{false}}" min-height="1350" hint-size="100%,1350px"></dc-import></div>
   <main id="tresc" tabindex="-1" class="nw-main" onKeyDown="{{escKey}}">
     <header class="nw-top">
       <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><b>Dziś</b></nav>
@@ -94,13 +105,13 @@ body{margin:0;background:#fff}
             <span class="pill lime" style="height: 22px">{{S.delta}}</span>
           </div>
           <p class="muted" style="margin: 4px 0 0; text-align: center; font-size: 13px; line-height: 1.45">{{S.note}}</p>
-          <a href="NWCalendar.dc.html" style="font-size: 13px; color: #18181b; text-underline-offset: 3px">Zobacz pominięte bloki</a>
+          <a href="NWCalendar.dc.html" style="font-size: 13px; color: #2f5239; text-underline-offset: 3px">Zobacz pominięte bloki</a>
         </div>
         <div style="min-width: 0; display: flex; flex-direction: column">
           <div class="nw-kpis" style="border-bottom: 1px solid rgba(0,0,0,.07)">
             <sc-for list="{{S.kpis}}" as="k" hint-placeholder-count="4"><div class="nw-kpi"><span class="nw-kpi-l">{{k.l}}</span><span class="nw-kpi-v"><b>{{k.v}}</b><small>{{k.u}}</small><span class="{{k.pc}}">{{k.d}}</span></span></div></sc-for>
           </div>
-          <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px 4px"><span style="font-weight: 500">Godziny w blokach</span><span class="hint">rano · popołudnie · wieczór</span></div>
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 4px"><span style="font-weight: 500">Godziny w blokach</span><span class="hint">rano · popołudnie · wieczór</span></div>
           <div class="chart" role="img" aria-label="{{chartAria}}">
             <div class="ylab" aria-hidden="true"><span>4 h</span><span>3 h</span><span>2 h</span><span>1 h</span><span>0</span></div>
             <div class="plot" aria-hidden="true">
@@ -136,7 +147,7 @@ body{margin:0;background:#fff}
               <th><span class="thi"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path></svg>Przypomnienie</span></th>
             </tr></thead>
             <tbody>
-              <sc-for list="{{rows}}" as="r" hint-placeholder-count="7"><tr aria-selected="{{r.sel}}">
+              <sc-for list="{{rows}}" as="r" hint-placeholder-count="7"><tr aria-selected="{{r.sel}}" class="{{r.cls}}">
                 <td class="ck"><input type="checkbox" aria-label="{{r.ckLbl}}" checked="{{r.on}}" onChange="{{r.toggle}}"></td>
                 <td><a href="NWCalendarDay.dc.html" class="nw-name"><span class="nw-ic" style="{{r.icS}}" aria-hidden="true">{{r.ini}}</span>{{r.t}}</a></td>
                 <td><span class="{{r.stC}}">{{r.st}}</span></td>
@@ -188,7 +199,7 @@ body{margin:0;background:#fff}
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1350}}'>
 class Component extends DCLogic {
   renderVals() {
     const st = this.state || {};
@@ -251,7 +262,7 @@ class Component extends DCLogic {
         t: r[0], ini: r[1], icS: 'background:' + r[2] + ';color:' + r[3], st: r[4], stC: r[5], cat: r[6],
         catS: 'width:8px;height:8px;border-radius:50%;background:' + r[7], time: r[8],
         tasks: tot ? r[9][0] + '/' + tot : '—', barS: 'width:' + (tot ? Math.round(r[9][0] / tot * 100) : 0) + '%',
-        dur: r[10], rem: r[11], on, sel: on ? 'true' : 'false', ckLbl: 'Zaznacz blok ' + r[0],
+        dur: r[10], rem: r[11], cls: r[4] === 'W toku' ? 'live' : '', on, sel: on ? 'true' : 'false', ckLbl: 'Zaznacz blok ' + r[0],
         toggle: () => this.setState({ sel: Object.assign({}, sel, { [i]: !on }) })
       };
     });

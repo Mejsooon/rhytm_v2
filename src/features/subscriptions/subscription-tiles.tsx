@@ -1,12 +1,12 @@
 "use client";
 
 // Widok „Karty” Subskrypcji (NWMain): pasek (przełącznik Karty/Tabela z rodzica, Filtruj, Eksportuj CSV, szukajka),
-// linia liczb z przełącznikiem „Odnowienia w kalendarzu”, zakładki i kafelki w grupach z „Wstrzymaj” / „Wznów”.
+// KPI jako karta, zakładki z przełącznikiem „Odnowienia w kalendarzu” w jednym wierszu i kafelki w grupach z „Wstrzymaj” / „Wznów”.
 import * as React from "react";
 import { Download, ListFilter, Search } from "lucide-react";
 import { toast } from "sonner";
 
-import { ActionPopover, Button, Checkbox, StatusBadge, Switch, type BadgeTone } from "@/components/controls";
+import { ActionPopover, Button, Checkbox, KpiStrip, StatusBadge, Switch, type BadgeTone } from "@/components/controls";
 import { formatMoney } from "@/features/pages/fields";
 import type { WebTableApi } from "@/features/pages/table/page-table";
 import { PLAKIETKA } from "@/features/pages/table/table-toolbar";
@@ -19,7 +19,7 @@ const ZAKLADKI: [SubsTab, string][] = [
   ["off", "Wstrzymane"],
 ];
 const ZAKLADKA =
-  "inline-flex h-9 cursor-pointer items-center gap-1.5 border-0 border-b-2 border-transparent bg-transparent px-0.5 font-[inherit] text-sm font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:shadow-focus aria-selected:border-b-foreground aria-selected:text-foreground";
+  "inline-flex h-9 cursor-pointer items-center gap-1.5 border-0 border-b-2 border-transparent bg-transparent px-0.5 font-[inherit] text-sm font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:shadow-focus aria-selected:border-b-brand aria-selected:text-foreground";
 
 const zl = (n: number) => `${formatMoney(n)} zł`;
 const ddmm = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
@@ -58,15 +58,15 @@ export function SubscriptionTiles({ api, today, leading }: { api: WebTableApi; t
     });
   };
 
-  const liczby: [string, string][] = [
-    ["Miesięcznie", zl(staty.monthly)],
-    ["Rocznie", zl(staty.yearly)],
-    ["Najbliższe odnowienie", staty.next ? `${staty.next.name} · ${kiedy(staty.next.days as number)}` : "—"],
-    ["Aktywne", String(staty.active)],
+  const liczby = [
+    { label: "Miesięcznie", value: zl(staty.monthly), tone: "eq" as const },
+    { label: "Rocznie", value: zl(staty.yearly), tone: "eq" as const },
+    { label: "Najbliższe odnowienie", value: staty.next ? `${staty.next.name} · ${kiedy(staty.next.days as number)}` : "—", tone: "eq" as const },
+    { label: "Aktywne", value: String(staty.active), tone: "eq" as const },
   ];
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4 min-[800px]:gap-5">
       <div className="flex flex-wrap items-center gap-2">
         {leading}
         <ActionPopover
@@ -123,28 +123,11 @@ export function SubscriptionTiles({ api, today, leading }: { api: WebTableApi; t
         </label>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div aria-label="Podsumowanie" role="group" className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted-foreground">
-          {liczby.map(([k, v]) => (
-            <span key={k}>
-              {k} <b className="font-semibold text-foreground tabular-nums">{v}</b>
-            </span>
-          ))}
-        </div>
-        {odnowienie && (
-          <span className="inline-flex items-center gap-2 text-sm">
-            <Switch
-              checked={odnowienie.config.show_in_calendar !== false}
-              disabled={api.readOnly}
-              ariaLabel="Odnowienia w kalendarzu"
-              onChange={(v) => void api.patchField(odnowienie, { config: { ...odnowienie.config, show_in_calendar: v } })}
-            />
-            Odnowienia w kalendarzu
-          </span>
-        )}
-      </div>
+      <KpiStrip items={liczby} />
 
-      <div role="tablist" aria-label="Filtr subskrypcji" className="flex flex-wrap gap-[18px] border-b border-black/[.08]">
+      {/* Zakładki i przełącznik w jednym wierszu, linia pod spodem (NWMain) */}
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-2 border-b border-black/[.08]">
+      <div role="tablist" aria-label="Filtr subskrypcji" className="-mb-px flex flex-1 flex-wrap gap-[18px]">
         {ZAKLADKI.map(([id, nazwa]) => (
           <button
             key={id}
@@ -160,6 +143,18 @@ export function SubscriptionTiles({ api, today, leading }: { api: WebTableApi; t
             </span>
           </button>
         ))}
+      </div>
+      {odnowienie && (
+        <span className="inline-flex items-center gap-2 pb-[9px] text-sm">
+          <Switch
+            checked={odnowienie.config.show_in_calendar !== false}
+            disabled={api.readOnly}
+            ariaLabel="Odnowienia w kalendarzu"
+            onChange={(v) => void api.patchField(odnowienie, { config: { ...odnowienie.config, show_in_calendar: v } })}
+          />
+          Odnowienia w kalendarzu
+        </span>
+      )}
       </div>
 
       {grupy.length === 0 && (
@@ -194,7 +189,7 @@ export function SubscriptionTiles({ api, today, leading }: { api: WebTableApi; t
                     </div>
                     <span className="text-[13px] text-muted-foreground tabular-nums">
                       {!t.active
-                        ? "Wstrzymana — nie liczy się do sum"
+                        ? "Wstrzymana, nie liczy się do sum"
                         : t.next
                           ? `Następne odnowienie ${ddmm(t.next)}${t.amount?.cycle === "year" ? ` · ≈ ${zl(t.amount.amount / 12)} / mies.` : ""}`
                           : "Bez daty odnowienia"}

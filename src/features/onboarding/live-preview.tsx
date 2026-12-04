@@ -60,7 +60,7 @@ export function LivePreview({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={avatarUrl} alt="" className="size-6 flex-none rounded-full object-cover" />
             ) : (
-              <span className="grid size-6 flex-none place-items-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground">
+              <span className="grid size-6 flex-none place-items-center rounded-full bg-primary text-[10px] font-medium text-primary-foreground min-[800px]:bg-[#e3ede5] min-[800px]:text-brand-foreground">
                 {inicjaly}
               </span>
             )}

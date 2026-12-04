@@ -28,6 +28,8 @@ export type HabitsPageData = {
 
 export type HabitDetailData = HabitsPageData & {
   notes: { id: string; date: IsoDate; text: string }[];
+  // Dni z częściowym postępem (nawyk ilościowy, bez odhaczenia) — opis w kalendarzu
+  partialDays?: IsoDate[];
 };
 
 const DOMYSLNY_CEL_SNU_MIN = 480;
@@ -204,7 +206,7 @@ export async function loadHabitDetail(
   if (error) throw new Error(error.message);
   if (!nawyk) return null;
 
-  const [wersjeRes, odhaczenia, notatkiRes, senRes] = await Promise.all([
+  const [wersjeRes, odhaczenia, notatkiRes, senRes, postepRes] = await Promise.all([
     supabase
       .from("habit_schedules")
       .select("*")
@@ -225,8 +227,16 @@ export async function loadHabitDetail(
       .eq("user_id", userId)
       .gte("date", odSnu)
       .order("date", { ascending: true }),
+    // Częściowy postęp ma tylko nawyk ilościowy
+    nawyk.goal_qty
+      ? supabase
+          .from("habit_progress")
+          .select("date, qty")
+          .eq("user_id", userId)
+          .eq("habit_id", habitId)
+      : { data: [], error: null },
   ]);
-  for (const wynik of [wersjeRes, notatkiRes, senRes]) {
+  for (const wynik of [wersjeRes, notatkiRes, senRes, postepRes]) {
     if (wynik.error) throw new Error(wynik.error.message);
   }
 
@@ -243,5 +253,6 @@ export async function loadHabitDetail(
       date: n.date,
       text: n.text,
     })),
+    partialDays: (postepRes.data ?? []).filter((w) => Number(w.qty) > 0).map((w) => w.date),
   };
 }

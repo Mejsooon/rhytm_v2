@@ -22,7 +22,7 @@ describe("limity planu Free", () => {
       showLimit(limitResult({ message: "limit_free:pages" }));
     });
     expect(screen.getByRole("dialog", { name: "Masz już 5 z 5 stron" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Przejdź na Pro" }).getAttribute("href")).toBe("/ustawienia/plan");
+    expect(screen.getByRole("link", { name: "Przejdź na Pro · 9,99 zł / mies." }).getAttribute("href")).toBe("/ustawienia/plan");
     expect(screen.getByRole("button", { name: "Nie teraz" })).toBeTruthy();
   });
 });

@@ -17,9 +17,6 @@ body{margin:0;background:#ffffff}
 .vtab{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 2px;margin-right:18px;border:0;border-bottom:2px solid transparent;background:transparent;font:inherit;font-size:14px;font-weight:500;color:#686868;cursor:pointer;white-space:nowrap}
 .vtab[aria-pressed="true"]{color:#262626;border-bottom-color:#262626}
 .vtab .c{font-size:12px;color:#737373}
-.seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:rgba(0,0,0,.05)}
-.seg button{height:26px;padding:0 10px;border:0;border-radius:7px;background:transparent;font:inherit;font-size:13px;font-weight:500;color:#686868;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.seg button[aria-pressed="true"]{background:#fff;color:#262626;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .tb{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;border:0;background:transparent;font:inherit;font-size:13px;font-weight:500;color:#686868;cursor:pointer;white-space:nowrap}
 .tb:hover{background:rgba(0,0,0,.04);color:#262626}
 .tb.on{background:rgba(0,0,0,.05);color:#262626}
@@ -117,6 +114,19 @@ html body .frame.ov,html body .frame.ov>.inner{overflow:visible !important}
 .opt.bad{color:#b91c1c}
 .cellinp.kb{position:static;transform:none;width:100%}
 .opt.bad:hover{background:rgba(239,68,68,.06)}
+/* nowy styl (jak Dziś / Sport) */
+html body .shell>.main{background:#fafafa}
+html body .nw-top{min-height:56px;padding:8px 32px;background:#fff}
+html body .nw-kpi-l{font-weight:500;color:#52525b}
+html body table.pt th{background:#f4f4f5;height:42px}
+html body .frame>.inner{border:1px solid rgba(0,0,0,.08)}
+.tb.on{background:#f1f6f2;color:#2f5239}
+.vtab[aria-pressed="true"]{border-bottom-color:#3f7350}
+.vtab[aria-pressed="true"] .c{background:#f4f4f5;color:#18181b}
+.addcard:hover{background:#f1f6f2;color:#2f5239}
+.seg button svg{flex:none}
+.gbar{display:block;height:6px;border-radius:999px;background:#f4f4f5;overflow:hidden;margin-top:2px}
+.gbar>i{display:block;height:100%;border-radius:999px;background:#6b9a78}
 </style>
 </helmet>
 <div class="{{rootCls}}" style="{{rootS}}">
@@ -125,7 +135,7 @@ html body .frame.ov,html body .frame.ov>.inner{overflow:visible !important}
   </sc-if>
   <sc-if value="{{showRail}}" hint-placeholder-val="{{false}}">
   <nav aria-label="Główna nawigacja (zwinięta)" class="rail" style="{{railS}}">
-    <span style="height: 40px; display: grid; place-items: center"><span role="img" aria-label="rhytm" style="width: 26px; height: 26px; border-radius: 7px; background: #18181b; display: inline-grid; place-items: center; flex: none"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="18" y="4" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect><rect x="32" y="4" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="4" y="18" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect><rect x="18" y="18" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="32" y="18" width="11" height="11" rx="3" fill="#facc15"></rect><rect x="4" y="32" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="18" y="32" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="32" y="32" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect></svg></span></span>
+    <span style="height: 40px; display: grid; place-items: center"><span role="img" aria-label="rhytm" style="width: 26px; height: 26px; display: inline-grid; place-items: center; flex: none"><svg width="26" height="26" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="11" height="11" rx="3" fill="#18181b"></rect><rect x="18" y="4" width="11" height="11" rx="3" fill="#3f7350"></rect><rect x="32" y="4" width="11" height="11" rx="3" fill="#c9dccd"></rect><rect x="4" y="18" width="11" height="11" rx="3" fill="#3f7350"></rect><rect x="18" y="18" width="11" height="11" rx="3" fill="#c9dccd"></rect><rect x="32" y="18" width="11" height="11" rx="3" fill="#fde68a"></rect><rect x="4" y="32" width="11" height="11" rx="3" fill="#c9dccd"></rect><rect x="18" y="32" width="11" height="11" rx="3" fill="#18181b"></rect><rect x="32" y="32" width="11" height="11" rx="3" fill="#3f7350"></rect></svg></span></span>
     <button type="button" aria-label="Pokaż pasek boczny (Ctrl+\\)" title="Pokaż pasek boczny · Ctrl+\\" onClick="{{expandRail}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M9 3v18"></path><path d="m14 9 3 3-3 3"></path></svg></button>
     <a href="NWCommandK.dc.html" aria-label="Szukaj" title="Szukaj · Ctrl K"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></a>
     <a href="NWNotifications.dc.html" aria-label="Powiadomienia" title="Powiadomienia" style="position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span aria-hidden="true" style="position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: #c2410c"></span></a>
@@ -168,7 +178,7 @@ html body .frame.ov,html body .frame.ov>.inner{overflow:visible !important}
       </div>
       </sc-if>
 
-      <sc-if value="{{hasKpis}}" hint-placeholder-val="{{false}}"><section class="nw-card nw-kpis" aria-label="Podsumowanie"><sc-for list="{{kpis}}" as="k" hint-placeholder-count="4"><div class="nw-kpi"><span class="nw-kpi-l">{{k.l}}</span><span class="nw-kpi-v"><b>{{k.v}}</b><small>{{k.u}}</small><span class="{{k.pc}}" style="max-width: 100%; overflow: hidden; text-overflow: ellipsis">{{k.d}}</span></span></div></sc-for></section></sc-if>
+      <sc-if value="{{hasKpis}}" hint-placeholder-val="{{false}}"><section class="nw-card nw-kpis" aria-label="Podsumowanie"><sc-for list="{{kpis}}" as="k" hint-placeholder-count="4"><div class="nw-kpi"><span class="nw-kpi-l">{{k.l}}</span><span class="nw-kpi-v"><b>{{k.v}}</b><small>{{k.u}}</small><span class="{{k.pc}}" style="max-width: 100%; overflow: hidden; text-overflow: ellipsis">{{k.d}}</span></span><sc-if value="{{k.hasBar}}" hint-placeholder-val="{{false}}"><span class="gbar" aria-hidden="true"><i style="{{k.barS}}"></i></span></sc-if></div></sc-for></section></sc-if>
 
       <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid rgba(0,0,0,.08)">
         <div role="group" aria-label="Zapisane widoki" style="display: flex; align-items: center; flex-wrap: wrap">
@@ -269,7 +279,6 @@ html body .frame.ov,html body .frame.ov>.inner{overflow:visible !important}
         </div>
       </sc-if>
       <sc-if value="{{tableOn}}" hint-placeholder-val="{{true}}">
-      <p class="hint" style="margin: 0 0 -4px; text-align: right; font-size: 13px">Kliknij komórkę, żeby ją zmienić. Enter zapisuje, Esc anuluje.</p>
       <div class="frame ov"><div class="inner" style="padding: 0">
         <table class="pt" onKeyDown="{{tblKey}}">
           <thead><tr>
@@ -359,6 +368,7 @@ html body .frame.ov,html body .frame.ov>.inner{overflow:visible !important}
         </table>
         <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; font-size: 13px; color: #686868">
           <button type="button" class="tb" style="margin-left: -10px" onClick="{{addRow}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Nowy wiersz</button>
+          <span class="hint" style="margin: 0 auto 0 12px">Kliknij komórkę, żeby ją zmienić. Enter zapisuje, Esc anuluje.</span>
           <span class="num">{{footer}}</span>
         </div>
       </div></div>
@@ -612,14 +622,14 @@ class Component extends DCLogic {
       books: {
         title: 'Książki', desc: 'Twoje książki: czytane, przeczytane i na później.', newLbl: 'Dodaj książkę', active: 'books',
         noun: ['książka', 'książki', 'książek'], main: 'title',
-        cols: [{ k: 'title', l: 'Tytuł', type: 'text', bold: true }, { k: 'author', l: 'Autor', type: 'text' }, { k: 'status', l: 'Status', type: 'sel' }, { k: 'rating', l: 'Ocena', type: 'stars' }, { k: 'date', l: 'Przeczytana', type: 'date' }],
+        cols: [{ k: 'title', l: 'Tytuł', type: 'text', bold: true }, { k: 'author', l: 'Autor', type: 'text' }, { k: 'status', l: 'Status', type: 'sel' }, { k: 'progress', l: 'Postęp', type: 'text' }, { k: 'rating', l: 'Ocena', type: 'stars' }, { k: 'date', l: 'Przeczytana', type: 'date' }],
         opts: { status: [['Czytam', 'bdg info'], ['Chcę przeczytać', 'bdg sec'], ['Przeczytane', 'bdg ok'], ['Porzucone', 'bdg warn']] },
         group: 'status', board: 'status', sort: { k: 'date', dir: -1 }, closed: {},
-        newRow: { title: '', author: '', status: 'Chcę przeczytać', rating: 0, date: '' },
+        newRow: { title: '', author: '', status: 'Chcę przeczytać', progress: '', rating: 0, date: '' },
         tabs: [['all', 'Wszystkie', () => true], ['now', 'Czytam', (r) => r.status === 'Czytam'], ['want', 'Do przeczytania', (r) => r.status === 'Chcę przeczytać'], ['y26', 'Przeczytane w 2026', (r) => r.status === 'Przeczytane' && (r.date || '').startsWith('2026')]],
         rows: [
-          { id: 1, title: 'Atomic Habits', author: 'James Clear', status: 'Czytam', rating: 0, date: '' },
-          { id: 2, title: 'Hacking: The Art of Exploitation', author: 'Jon Erickson', status: 'Czytam', rating: 0, date: '' },
+          { id: 1, title: 'Atomic Habits', author: 'James Clear', status: 'Czytam', progress: '142 / 320 str.', rating: 0, date: '' },
+          { id: 2, title: 'Hacking: The Art of Exploitation', author: 'Jon Erickson', status: 'Czytam', progress: '96 / 488 str.', rating: 0, date: '' },
           { id: 3, title: 'Psychologia pieniędzy', author: 'Morgan Housel', status: 'Przeczytane', rating: 5, date: '2026-11-02' },
           { id: 4, title: 'Deep Work', author: 'Cal Newport', status: 'Przeczytane', rating: 4, date: '2026-10-12' },
           { id: 5, title: 'Zero to One', author: 'Peter Thiel', status: 'Przeczytane', rating: 4, date: '2026-08-28' },
@@ -1079,7 +1089,7 @@ class Component extends DCLogic {
       const rated = R.filter((r) => Number(r.rating) > 0);
       const avg = rated.length ? rated.reduce((a, r) => a + Number(r.rating), 0) / rated.length : 0;
       const y = kpN((r) => r.status === 'Przeczytane' && (r.date || '').startsWith('2026'));
-      KPIS = [['Przeczytane w 2026', y, '/ 12', 'cel roczny ' + pctOf(y, 12), y >= 12 ? 'pill up' : 'pill lime'], ['Czytam teraz', kpN((r) => r.status === 'Czytam'), '', 'w trakcie', 'pill eq'], ['Średnia ocena', avg ? avg.toFixed(1).replace('.', ',') : '—', '/ 5', rated.length + ' ' + plural(rated.length, ['ocena', 'oceny', 'ocen']), 'pill eq'], ['Do przeczytania', kpN((r) => r.status === 'Chcę przeczytać'), '', 'na liście', 'pill eq']];
+      KPIS = [['Przeczytane w 2026', y, '/ 12', 'cel roczny ' + pctOf(y, 12), y >= 12 ? 'pill up' : 'pill eq', Math.round(y / 12 * 100)], ['Czytam teraz', kpN((r) => r.status === 'Czytam'), '', 'w trakcie', 'pill eq'], ['Średnia ocena', avg ? avg.toFixed(1).replace('.', ',') : '—', '/ 5', rated.length + ' ' + plural(rated.length, ['ocena', 'oceny', 'ocen']), 'pill eq'], ['Do przeczytania', kpN((r) => r.status === 'Chcę przeczytać'), '', 'na liście', 'pill eq']];
     } else if (kind === 'websites') {
       const clients = {}; R.forEach((r) => { if (r.client && r.client !== 'ja') clients[r.client] = 1; });
       const liveN = kpN((r) => r.status === 'Na żywo');
@@ -1091,7 +1101,7 @@ class Component extends DCLogic {
       const health = R.length ? Math.round((R.length - weak - dup) / R.length * 100) : 100;
       KPIS = [['Hasła', R.length, '', nSecrets + ' zaszyfrowanych pól', 'pill eq'], ['Kondycja sejfu', health + '%', '', health >= 80 ? 'dobra' : health >= 60 ? 'do poprawy' : 'słaba', health >= 80 ? 'pill up' : 'pill dn'], ['Słabe hasła', weak, '', weak ? 'do zmiany' : 'brak', weak ? 'pill dn' : 'pill up'], ['Powtórzone', dup, '', dup ? 'to samo hasło w kilku miejscach' : 'każde inne', dup ? 'pill dn' : 'pill up']];
     }
-    const kpis = KPIS.map((x) => ({ l: x[0], v: String(x[1]), u: x[2], d: x[3], pc: x[4] }));
+    const kpis = KPIS.map((x) => ({ l: x[0], v: String(x[1]), u: x[2], d: x[3], pc: x[4], hasBar: x[5] !== undefined, barS: 'width:' + Math.min(100, x[5] || 0) + '%' }));
 
     // Sidebar
     const embed = !!this.props.embed;
@@ -1103,7 +1113,7 @@ class Component extends DCLogic {
       mhCss: embed ? '0' : (this.props.minHeight ?? 1000) + 'px',
       padS: '',
       rootS: 'min-height:' + (embed ? '0' : (this.props.minHeight ?? 1000) + 'px') + ';font-family:Inter,system-ui,sans-serif' + (embed ? ';position:relative' : ''),
-      contentS: 'padding:' + (embed ? '0' : '24px') + ';width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:16px;' + (locked ? 'display:none;' : ''),
+      contentS: 'padding:' + (embed ? '0' : '30px 32px 40px') + ';width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:' + (embed ? '16px' : '20px') + ';' + (locked ? 'display:none;' : ''),
       railS: 'width: 56px; flex: none; box-sizing: border-box; background: #fafafa; border-right: 1px solid rgba(0,0,0,.06); padding: 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: ' + (this.props.minHeight ?? 1000) + 'px',
       tableEmpty: R.length === 0, filteredEmpty: R.length > 0, sbMenu: this.props.sidebarMenu ?? '',
       expandRail: () => this.setState({ expanded: true }),
@@ -1147,7 +1157,7 @@ class Component extends DCLogic {
       cdSave,
 
       mTable: menu === 'table', mTableE: menu === 'table' ? 'true' : 'false', openTable: () => this.setState({ menu: menu === 'table' ? null : 'table', pick: null }),
-      importCsv: () => { this.setState({ menu: null }); say('Wybierz plik .csv — kolumny dopasujemy po nazwach'); },
+      importCsv: () => { this.setState({ menu: null }); say('Wybierz plik .csv. Kolumny dopasujemy po nazwach'); },
       exportAll: () => { this.setState({ menu: null }); say('Wyeksportowano ' + R.length + ' ' + plural(R.length, ['wiersz', 'wiersze', 'wierszy']) + ' do ' + K.title.toLowerCase() + '.csv'); },
       askDelTable: () => this.setState({ menu: null, delTable: true }),
       delTableOn: !!st.delTable,

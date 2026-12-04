@@ -96,7 +96,7 @@ describe("PasswordCard — konto z hasłem", () => {
     expect(przycisk()).toHaveAttribute("aria-disabled", "true");
     wpisz(powtorz, "Nowe-Haslo-22");
     expect(screen.getByText("Hasła są takie same ✓")).toBeInTheDocument();
-    expect(stopka()).toHaveTextContent("Gotowe — wylogujemy inne urządzenia.");
+    expect(stopka()).toHaveTextContent("Gotowe. Wylogujemy inne urządzenia.");
     expect(przycisk()).toHaveAttribute("aria-disabled", "false");
   });
 

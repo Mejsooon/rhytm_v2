@@ -431,7 +431,7 @@ export function RestBar({ rest, onChange, onClose }: { rest: Rest; onChange: (r:
       </span>
       <div className="min-w-0 flex-1 min-[800px]:flex min-[800px]:items-center min-[800px]:gap-3">
         <div className="flex items-baseline gap-2">
-          <span className="truncate text-[13px] text-[#d4d4d4]">{koniec ? "Koniec przerwy — czas na serię" : "Przerwa"}</span>
+          <span className="truncate text-[13px] text-[#d4d4d4]">{koniec ? "Koniec przerwy, czas na serię" : "Przerwa"}</span>
           <b className="ml-auto text-lg font-semibold tabular-nums max-[799px]:ml-0">{formatDuration(Math.max(0, zostalo))}</b>
         </div>
         <span className="block text-xs text-[#a1a1aa] tabular-nums min-[800px]:hidden">{`z ${formatDuration(rest.total)}`}</span>

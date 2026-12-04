@@ -19,7 +19,7 @@ describe("ModuleHeader", () => {
     expect(web).toBeDefined();
     expect(web).toHaveClass("text-sm", "font-medium", "text-foreground");
     const naglowek = web!.closest("header")!;
-    expect(naglowek).toHaveClass("min-h-[52px]", "border-b", "border-border", "px-6", "py-2");
+    expect(naglowek).toHaveClass("min-h-14", "border-b", "border-border", "px-8", "py-2", "bg-white");
     expect(naglowek).toHaveTextContent("rhytm/Kalendarz");
     expect(naglowek).not.toHaveTextContent("Moduły");
 

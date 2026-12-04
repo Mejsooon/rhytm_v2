@@ -68,7 +68,7 @@ html body .chip[aria-pressed="true"]{background:#262626;color:#fff;border-color:
       <div style="display: flex; align-items: center; gap: 8px; margin-top: -6px"><span class="hint">Długość:</span><sc-for list="{{durs}}" as="d" hint-placeholder-count="4"><button type="button" class="chip" aria-pressed="{{d.p}}" onClick="{{d.pick}}">{{d.t}}</button></sc-for><span class="hint" style="margin-left: auto">{{lenTxt}}</span></div>
       <sc-if value="{{bad}}" hint-placeholder-val="{{false}}"><span id="gp-err" role="alert" style="font-size: 12px; color: #b91c1c; margin-top: -8px">Koniec musi być po początku.</span></sc-if>
       <label style="display: flex; gap: 10px; align-items: center; font-size: 14px; cursor: pointer"><button type="button" class="sw" role="switch" aria-checked="{{cal}}" onClick="{{toggleCal}}" aria-label="Pokaż w kalendarzu głównym"></button>Pokaż w kalendarzu głównym jako blok</label>
-      <p class="hint" style="margin: 0; line-height: 1.5">Godzinę zmienisz później w szczegółach treningu („Zmień termin”). Zaplanowany trening rozpoczniesz w jego dniu — licznik czasu startuje dopiero wtedy.</p>
+      <p class="hint" style="margin: 0; line-height: 1.5">Godzinę zmienisz później w szczegółach treningu („Zmień termin”). Zaplanowany trening rozpoczniesz w jego dniu. Licznik czasu ruszy dopiero wtedy.</p>
     </div>
     <div class="dlg-f" style="justify-content: space-between">
       <span><sc-if value="{{edit}}" hint-placeholder-val="{{false}}"><a href="NWSport.dc.html" class="btng" style="color: #b91c1c">Usuń trening</a></sc-if></span>
@@ -99,7 +99,7 @@ class Component extends DCLogic {
     const len = !bad ? tm - fm : 0;
     return {
       title: edit ? 'Zmień termin treningu' : 'Zaplanuj trening na siłowni',
-      desc: edit ? 'Pull · zaplanowany na czw 03.12 · 18:00–19:00' : 'Trening pojawi się w kalendarzu sportu i — jeśli chcesz — w kalendarzu głównym.',
+      desc: edit ? 'Pull · zaplanowany na czw 03.12 · 18:00–19:00' : 'Trening pojawi się w kalendarzu sportu, a jeśli chcesz, także w kalendarzu głównym.',
       tpls: T.map((x) => ({ t: x[1], sub: x[0] === 'empty' ? 'bez ćwiczeń' : x[3] + ' ćw. · ~' + x[2] + ' min', p: x[0] === tpl ? 'true' : 'false', pick: () => this.setState({ tpl: x[0], dur: x[2], to: undefined }) })),
       days: [['today', 'Dziś'], ['tomorrow', 'Jutro'], ['other', 'Inny dzień']].map((x) => ({ t: x[1], p: x[0] === day ? 'true' : 'false', pick: () => this.setState({ day: x[0] }) })),
       dateTxt: DAYS[day], isOther: day === 'other',

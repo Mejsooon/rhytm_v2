@@ -14,7 +14,30 @@
 <helmet>
 <style>
 body{margin:0;background:#fff}
-.hd{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+html body .nw-main{background:#fafafa}
+html body .nw-top{min-height:56px;padding:8px 32px;background:#fff}
+html body .nw-page{padding:30px 32px 40px}
+html body .nw-kpis{background:#fafafa;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid rgba(0,0,0,.07)}
+html body .nw-kpi-l{font-weight:500;color:#52525b}
+html body .nw-card-h{padding:20px 20px 4px}
+.hh{display:grid;grid-template-columns:304px minmax(0,1fr);overflow:hidden}
+.hh-l{display:flex;flex-direction:column;gap:14px;padding:20px 24px;background:#f1f6f2;border-right:1px solid rgba(0,0,0,.07)}
+.hh-l .ttl{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ring{position:relative;width:132px;height:132px;align-self:center}
+.ring .v{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.ring .v>b{font-size:32px;line-height:34px;font-weight:600;letter-spacing:-.03em;color:#2f5239;font-variant-numeric:tabular-nums}
+.ring .v>span{font-size:12px;color:#52525b}
+.nxt{display:flex;flex-direction:column;gap:10px;padding-top:14px;border-top:1px solid rgba(47,82,57,.14)}
+.w8{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px;padding:8px 20px 18px;flex:1;align-items:end}
+.w8>div{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.w8 .pc{font-size:12px;color:#52525b;font-variant-numeric:tabular-nums}
+.w8 .col{width:100%;max-width:56px;height:150px;border-radius:6px;background:#f4f4f5;display:flex;align-items:flex-end;overflow:hidden}
+.w8 .col>i{display:block;width:100%;border-radius:6px 6px 0 0}
+.w8 .dl{font-size:12px;color:#6b6b73;white-space:nowrap}
+.w8 .now .dl,.w8 .now .pc{color:#18181b;font-weight:600}
+.sch{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px}
+.hd{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+@media (max-width:1100px){.hd,.hh{grid-template-columns:1fr}.hh-l{border-right:0;border-bottom:1px solid rgba(0,0,0,.07)}}
 .mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .mgrid .wd{font-size:12px;font-weight:500;color:#6b6b73;text-align:center;padding-bottom:2px}
 .dc{height:44px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:inherit;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;box-sizing:border-box;padding:0}
@@ -30,14 +53,14 @@ body{margin:0;background:#fff}
 .menu .mi{white-space:nowrap}
 </style>
 </helmet>
-<div class="nw" style="min-height: 1000px; position: relative">
-  <div class="nw-sidecol"><dc-import name="NWSidebar" active="nawyki" min-height="1000" hint-size="100%,1000px"></dc-import></div>
+<div class="nw" style="min-height: 1230px; position: relative">
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="nawyki" min-height="1230" hint-size="100%,1230px"></dc-import></div>
   <main id="tresc" tabindex="-1" class="nw-main" style="position: relative" onKeyDown="{{escKey}}">
     <header class="nw-top">
       <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><a href="NWHabits.dc.html">Nawyki i sen</a><span aria-hidden="true">/</span><b>Rozciąganie</b></nav>
       <div class="nw-actions"><a href="NWHabitDialog.dc.html" class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>Edytuj</a><span style="position: relative; display: block"><button type="button" class="btn ic" aria-label="Więcej akcji" aria-haspopup="menu" aria-expanded="{{menuE}}" onClick="{{toggleMenu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle></svg></button><sc-if value="{{menuOpen}}" hint-placeholder-val="{{false}}"><div role="menu" aria-label="Więcej akcji" class="pop menu"><button type="button" role="menuitem" class="mi" onClick="{{togglePin}}">{{pinTxt}}</button><button type="button" role="menuitem" class="mi" onClick="{{archive}}">Archiwizuj</button><div class="mi-sep"></div><button type="button" role="menuitem" class="mi bad" onClick="{{askDel}}">Usuń nawyk…</button></div></sc-if></span></div>
     </header>
-    <div class="nw-page" style="gap: 16px">
+    <div class="nw-page" style="gap: 20px">
       <div class="nw-head">
         <div style="display: flex; gap: 14px; align-items: center">
           <span class="nw-ic" style="width: 44px; height: 44px; border-radius: 12px; font-size: 15px; background: #fef3c7; color: #713f12" aria-hidden="true">RO</span>
@@ -46,40 +69,52 @@ body{margin:0;background:#fff}
         <div class="seg" role="group" aria-label="Zakres"><sc-for list="{{ranges}}" as="r" hint-placeholder-count="2"><button type="button" aria-pressed="{{r.p}}" onClick="{{r.pick}}">{{r.t}}</button></sc-for></div>
       </div>
 
-      <section class="nw-card nw-kpis" aria-label="Podsumowanie nawyku"><sc-for list="{{kpis}}" as="k" hint-placeholder-count="4"><div class="nw-kpi"><span class="nw-kpi-l">{{k.l}}</span><span class="nw-kpi-v"><b>{{k.v}}</b><small>{{k.u}}</small><span class="{{k.pc}}">{{k.d}}</span></span></div></sc-for></section>
+      <section class="nw-card hh" aria-label="Podsumowanie nawyku">
+        <div class="hh-l">
+          <div class="ttl"><h2 class="nw-sec">Skuteczność</h2><span class="{{ring.pc}}">{{ring.tag}}</span></div>
+          <div class="ring">
+            <svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label="{{ring.aria}}">
+              <circle cx="66" cy="66" r="55" fill="none" stroke="#ffffff" stroke-width="11"></circle>
+              <circle cx="66" cy="66" r="55" fill="none" stroke="#3f7350" stroke-width="11" stroke-linecap="round" pathLength="100" stroke-dasharray="{{ring.dash}}" transform="rotate(-90 66 66)"></circle>
+            </svg>
+            <div class="v" aria-hidden="true"><b>{{ring.val}}</b><span>{{ring.sub}}</span></div>
+          </div>
+          <div class="nxt" aria-labelledby="nx-t">
+            <h3 id="nx-t" style="margin: 0; font-size: 13px; font-weight: 500; color: #52525b">Następny raz</h3>
+            <div style="display: flex; align-items: center; gap: 12px"><span style="width: 44px; height: 44px; border-radius: 12px; background: #18181b; color: #fde68a; display: grid; place-items: center; font-weight: 600; font-variant-numeric: tabular-nums; flex: none">18</span><span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 600">Środa, 18 listopada</b><span class="hint">przypomnienie o 07:25</span></span></div>
+            <p class="hint" style="margin: 0; font-size: 13px; color: #52525b">Dziś (wtorek) nie ma go w planie, więc seria się nie psuje.</p>
+            <button type="button" class="btn sm" onClick="{{extra}}" style="align-self: flex-start">{{extraTxt}}</button>
+          </div>
+        </div>
+        <div style="min-width: 0; display: flex; flex-direction: column">
+          <div class="nw-kpis"><sc-for list="{{kpis}}" as="k" hint-placeholder-count="3"><div class="nw-kpi"><span class="nw-kpi-l">{{k.l}}</span><span class="nw-kpi-v"><b>{{k.v}}</b><small>{{k.u}}</small><span class="{{k.pc}}">{{k.d}}</span></span></div></sc-for></div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 20px 4px"><span id="wb-t" style="font-weight: 500">Skuteczność tygodniowa</span><span class="hint">ostatnie 8 tygodni · cel 3 z 3</span></div>
+          <div class="w8" role="img" aria-label="{{wbAria}}"><sc-for list="{{weeks}}" as="w" hint-placeholder-count="8"><div class="{{w.c}}"><span class="pc">{{w.v}}</span><span class="col"><i style="{{w.s}}"></i></span><span class="dl">{{w.t}}</span></div></sc-for></div>
+        </div>
+      </section>
 
       <div class="hd">
-        <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
-          <section class="nw-card" aria-labelledby="mc-t" style="padding-bottom: 16px">
-            <div class="nw-card-h"><h2 id="mc-t">{{mLabel}}</h2><span style="display: flex; gap: 2px"><button type="button" class="btng ic sm" aria-label="Poprzedni miesiąc" onClick="{{prev}}" aria-disabled="{{prevDis}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button><button type="button" class="btng ic sm" aria-label="Następny miesiąc" onClick="{{next}}" aria-disabled="{{nextDis}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></span></div>
-            <div style="padding: 14px 20px 0">
-              <div class="mgrid"><span class="wd">pn</span><span class="wd">wt</span><span class="wd">śr</span><span class="wd">cz</span><span class="wd">pt</span><span class="wd">sb</span><span class="wd">nd</span><sc-for list="{{cells}}" as="c" hint-placeholder-count="42"><button type="button" class="dc" aria-label="{{c.lbl}}" aria-pressed="{{c.p}}" onClick="{{c.toggle}}" style="{{c.s}}">{{c.n}}</button></sc-for></div>
-              <div class="leg" style="margin-top: 14px"><span><i style="background: #3f7350"></i>zrobione</span><span><i style="background: #fdecec; box-shadow: inset 0 0 0 1px #f3b4b4"></i>pominięte</span><span><i style="background: #fafafa; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08)"></i>dzień bez nawyku</span><span><i style="background: #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2)"></i>przed Tobą</span><span class="hint" style="margin-left: auto">Kliknij zrobiony lub pominięty dzień, żeby go poprawić</span></div>
-            </div>
-          </section>
-          <section class="nw-card" aria-labelledby="wb-t" style="padding-bottom: 14px">
-            <div class="nw-card-h"><h2 id="wb-t">Skuteczność tygodniowa</h2><span class="hint">ostatnie 8 tygodni · cel 3 z 3</span></div>
-            <div class="wbars" role="img" aria-label="{{wbAria}}" style="margin-top: 14px"><sc-for list="{{weeks}}" as="w" hint-placeholder-count="8"><div><i style="{{w.s}}"></i><span>{{w.t}}</span></div></sc-for></div>
-          </section>
-        </div>
+        <section class="nw-card" aria-labelledby="mc-t" style="padding-bottom: 18px; min-width: 0">
+          <div class="nw-card-h"><h2 id="mc-t">{{mLabel}}</h2><span style="display: flex; gap: 2px"><button type="button" class="btng ic sm" aria-label="Poprzedni miesiąc" onClick="{{prev}}" aria-disabled="{{prevDis}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button><button type="button" class="btng ic sm" aria-label="Następny miesiąc" onClick="{{next}}" aria-disabled="{{nextDis}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button></span></div>
+          <p class="hint" style="margin: 2px 20px 0">Kliknij zrobiony lub pominięty dzień, żeby go poprawić.</p>
+          <div style="padding: 14px 20px 0">
+            <div class="mgrid"><span class="wd">pn</span><span class="wd">wt</span><span class="wd">śr</span><span class="wd">cz</span><span class="wd">pt</span><span class="wd">sb</span><span class="wd">nd</span><sc-for list="{{cells}}" as="c" hint-placeholder-count="42"><button type="button" class="dc" aria-label="{{c.lbl}}" aria-pressed="{{c.p}}" onClick="{{c.toggle}}" style="{{c.s}}">{{c.n}}</button></sc-for></div>
+            <div class="leg" style="margin-top: 14px"><span><i style="background: #3f7350"></i>zrobione</span><span><i style="background: #fff7ed; box-shadow: inset 0 0 0 1px #fdba74"></i>pominięte</span><span><i style="background: #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.3)"></i>przed Tobą</span><span>sam numer = dzień bez nawyku</span></div>
+          </div>
+        </section>
 
-        <aside style="display: flex; flex-direction: column; gap: 16px">
-          <section class="nw-card" style="padding: 16px 20px; display: flex; flex-direction: column; gap: 10px" aria-labelledby="nx-t">
-            <h2 id="nx-t" style="margin: 0; font-size: 15px; font-weight: 600">Następny raz</h2>
-            <div style="display: flex; align-items: center; gap: 12px"><span style="width: 44px; height: 44px; border-radius: 12px; background: #18181b; color: #fde68a; display: grid; place-items: center; font-weight: 600; font-variant-numeric: tabular-nums">18</span><span style="flex: 1"><b style="display: block; font-weight: 600">Środa, 18 listopada</b><span class="hint">przypomnienie o 07:25</span></span></div>
-            <p class="hint" style="margin: 0; font-size: 13px">Dziś (wtorek) nie ma go w planie — seria się nie psuje.</p>
-            <button type="button" class="btn sm" onClick="{{extra}}" style="align-self: flex-start">{{extraTxt}}</button>
-          </section>
+        <aside style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
           <section class="nw-card" aria-labelledby="nt-t" style="overflow: hidden">
             <div class="nw-card-h"><h2 id="nt-t">Notatki</h2><span class="nw-count">{{noteN}}</span></div>
             <div style="padding: 12px 20px"><input type="text" class="inp" value="{{draft}}" onChange="{{onDraft}}" onKeyDown="{{noteKey}}" placeholder="Dodaj notatkę i naciśnij Enter" aria-label="Dodaj notatkę" aria-describedby="nt-err" style="width: 100%; box-sizing: border-box"><sc-if value="{{hasErr}}" hint-placeholder-val="{{false}}"><p id="nt-err" role="alert" style="margin: 6px 0 0; font-size: 12px; color: #b91c1c">{{err}}</p></sc-if></div>
             <sc-for list="{{notes}}" as="nt" hint-placeholder-count="2"><div class="note"><span class="hint nw-num" style="flex: none; font-size: 12px; padding-top: 1px">{{nt.d}}</span><span style="min-width: 0; overflow-wrap: break-word">{{nt.t}}</span></div></sc-for>
           </section>
           <section class="nw-card" aria-labelledby="hs-t" style="overflow: hidden">
-            <div class="nw-card-h"><h2 id="hs-t">Historia harmonogramu</h2></div>
-            <div class="note" style="margin-top: 10px; justify-content: space-between; align-items: center"><span><span class="hint nw-num" style="display: block; font-size: 12px">od 01.11.2026</span><b style="font-weight: 500">pn · śr · pt</b></span><span class="st ok">aktualny</span></div>
-            <div class="note" style="justify-content: space-between; align-items: center"><span><span class="hint nw-num" style="display: block; font-size: 12px">01.10 – 31.10.2026</span><b style="font-weight: 500">3× w tygodniu</b></span><span class="st idle">poprzedni</span></div>
-            <p class="hint" style="margin: 0; padding: 10px 20px 14px; border-top: 1px solid rgba(0,0,0,.06); font-size: 12px">Zmiana harmonogramu nie przelicza przeszłych dni.</p>
+            <div class="sch"><span style="min-width: 0"><span id="hs-t" class="hint" style="display: block; font-size: 12px">Harmonogram · od 01.11.2026</span><b style="font-weight: 500">pn · śr · pt</b></span><button type="button" class="btng sm" aria-expanded="{{histE}}" onClick="{{toggleHist}}">{{histTxt}}</button></div>
+            <sc-if value="{{histOn}}" hint-placeholder-val="{{false}}">
+              <div class="note" style="justify-content: space-between; align-items: center"><span><span class="hint nw-num" style="display: block; font-size: 12px">01.10 – 31.10.2026</span><b style="font-weight: 500">3× w tygodniu</b></span><span class="st idle">poprzedni</span></div>
+              <p class="hint" style="margin: 0; padding: 10px 20px 14px; border-top: 1px solid rgba(0,0,0,.06); font-size: 12px">Zmiana harmonogramu nie przelicza przeszłych dni.</p>
+            </sc-if>
           </section>
         </aside>
       </div>
@@ -95,7 +130,7 @@ body{margin:0;background:#fff}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1230}}'>
 class Component extends DCLogic {
   constructor(p) { super(p); this.state = { st: {}, off: 0, notes: [{ d: '16.11', t: 'Po bieganiu idzie dużo łatwiej.' }, { d: '09.11', t: 'Pominąłem — za późno wróciłem z uczelni.' }], draft: '', err: '' }; }
   renderVals() {
@@ -108,7 +143,7 @@ class Component extends DCLogic {
     const lead = (first.getUTCDay() + 6) % 7;
     const MONF = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
     const st = S.st;
-    const LOOK = { done: 'background:#3f7350;color:#fff;border:0;cursor:pointer', skip: 'background:#fdecec;color:#9f1239;border:1px solid #f3b4b4;cursor:pointer', off: 'background:#fafafa;color:#8a8a92;border:1px solid rgba(0,0,0,.06);cursor:default', neutral: 'background:#fff;color:#8a8a92;border:1px solid rgba(0,0,0,.06);cursor:default', future: 'background:#fff;color:#3f3f46;border:1px dashed rgba(0,0,0,.2);cursor:default', out: 'background:transparent;color:#c4c4c8;border:0;cursor:default' };
+    const LOOK = { done: 'background:#3f7350;color:#fff;border:0;cursor:pointer', skip: 'background:#fff7ed;color:#9a3412;border:1px solid #fdba74;cursor:pointer', off: 'background:transparent;color:#8a8a92;border:0;cursor:default', neutral: 'background:#fff;color:#8a8a92;border:1px solid rgba(0,0,0,.06);cursor:default', future: 'background:#fff;color:#3f3f46;border:1px dashed rgba(0,0,0,.3);cursor:default', out: 'background:transparent;color:#c4c4c8;border:0;cursor:default' };
     const NAME = { done: 'zrobione', skip: 'pominięte', off: 'dzień bez nawyku', neutral: 'niezrobione', future: 'zaplanowane', out: 'inny miesiąc' };
     let novDone = 0, novSkip = 0;
     const cells = Array.from({ length: 42 }, (_, i) => {
@@ -140,15 +175,20 @@ class Component extends DCLogic {
     W[6][1] = ['13', '11', '9'].filter((n) => novState(+n) === 'done').length;
     W[7][1] = ['16'].filter((n) => novState(+n) === 'done').length;
     const noteKey = (e) => { if (e.key !== 'Enter' || e.shiftKey) return; e.preventDefault(); const t = (S.draft || '').trim(); if (!t) { this.setState({ err: 'Notatka jest pusta.' }); return; } if (t.length > 500) { this.setState({ err: 'Notatka może mieć maksymalnie 500 znaków.' }); return; } this.setState({ notes: [{ d: '17.11', t }].concat(S.notes), draft: '', err: '' }); };
+    const rv = range === '30' ? rate : Math.round((13 + doneNov) / (17 + sched.length) * 100);
+    const ring = { val: rv + '%', dash: rv + ' 100', sub: range === '30' ? '30 dni' : 'od 01.10',
+      tag: range === '30' ? (rate >= 71 ? '+8 pkt vs paź' : 'poniżej paź') : 'od początku', pc: range === '30' ? (rate >= 71 ? 'pill up' : 'pill dn') : 'pill eq',
+      aria: 'Skuteczność ' + rv + '%' };
     return {
+      ring, histOn: !!S.hist, histE: S.hist ? 'true' : 'false', histTxt: S.hist ? 'Ukryj historię' : 'Historia', toggleHist: () => this.setState({ hist: !S.hist }),
       ranges: [['30', '30 dni'], ['all', 'Od początku']].map((r) => ({ t: r[1], p: r[0] === range ? 'true' : 'false', pick: () => this.setState({ range: r[0] }) })),
       kpis: (range === '30'
         ? [['Obecna seria', String(streak), streak === 1 ? 'raz' : 'razy z rzędu', streak >= 3 ? 'w formie' : 'odbuduj', streak >= 3 ? 'pill up' : 'pill dn'], ['Najdłuższa seria', String(Math.max(6, streak)), 'razy', streak > 6 ? 'nowy rekord' : 'październik', streak > 6 ? 'pill up' : 'pill eq'], ['Skuteczność', String(rate), '%', rate >= 71 ? '+8 pkt vs październik' : 'poniżej października', rate >= 71 ? 'pill up' : 'pill dn'], ['W tym miesiącu', String(doneNov), 'z ' + sched.length, novSkip + ' pominięte', novSkip ? 'pill dn' : 'pill up']]
-        : [['Obecna seria', String(streak), 'razy z rzędu', 'od 13.11', 'pill eq'], ['Najdłuższa seria', String(Math.max(6, streak)), 'razy', streak > 6 ? 'nowy rekord' : 'październik', 'pill eq'], ['Skuteczność', String(Math.round((13 + doneNov) / (17 + sched.length) * 100)), '%', 'od 01.10', 'pill eq'], ['Łącznie', String(13 + doneNov), 'razy', '7 tygodni', 'pill lime']]).map((k) => ({ l: k[0], v: k[1], u: k[2], d: k[3], pc: k[4] })),
+        : [['Obecna seria', String(streak), 'razy z rzędu', 'od 13.11', 'pill eq'], ['Najdłuższa seria', String(Math.max(6, streak)), 'razy', streak > 6 ? 'nowy rekord' : 'październik', 'pill eq'], ['Skuteczność', String(Math.round((13 + doneNov) / (17 + sched.length) * 100)), '%', 'od 01.10', 'pill eq'], ['Łącznie', String(13 + doneNov), 'razy', '7 tygodni', 'pill lime']]).filter((k) => k[0] !== 'Skuteczność').map((k) => ({ l: k[0], v: k[1], u: k[2], d: k[3], pc: k[4] })),
       cells, mLabel: MONF[first.getUTCMonth()] + ' ' + first.getUTCFullYear(),
       prev: () => this.setState({ off: Math.max(-1, off - 1) }), next: () => this.setState({ off: Math.min(0, off + 1) }),
       prevDis: off <= -1 ? 'true' : 'false', nextDis: off >= 0 ? 'true' : 'false',
-      weeks: W.map((w, i) => ({ t: w[0], s: 'height:' + Math.max(4, Math.round(w[1] / 3 * 100)) + '%;background:' + (i === 7 ? '#facc15' : w[1] === 3 ? '#3f7350' : '#a7c4ae') })),
+      weeks: W.map((w, i) => ({ t: w[0], v: w[1] + '/3', c: i === 7 ? 'now' : '', s: 'height:' + Math.max(4, Math.round(w[1] / 3 * 100)) + '%;background:' + (i === 7 ? '#facc15' : w[1] === 3 ? '#3f7350' : w[1] === 2 ? '#6b9a78' : '#a7c4ae') })),
       wbAria: 'Skuteczność w ostatnich 8 tygodniach: ' + W.map((w) => w[0] + ' ' + w[1] + ' z 3').join(', ') + ' (bieżący tydzień w toku).',
       extra: () => this.setState({ extraOn: !S.extraOn }), extraTxt: S.extraOn ? 'Cofnij dodatkowe odhaczenie' : 'Zrobiłem dziś dodatkowo',
       notes: S.notes, noteN: String(S.notes.length), draft: S.draft, onDraft: (e) => this.setState({ draft: e.target.value, err: '' }), noteKey, hasErr: !!S.err, err: S.err,

@@ -168,7 +168,7 @@ export function SportCard({
         texts={{
           idle: "Zmiany odświeżą kafelki na ekranie Dziś.",
           dirty: "Masz niezapisane zmiany.",
-          saved: "Zapisano ✓ — kafelki na ekranie Dziś zaktualizowane",
+          saved: "Zapisano. Kafelki na Dziś są zaktualizowane.",
         }}
         formError={blad}
         dirty={dirty}

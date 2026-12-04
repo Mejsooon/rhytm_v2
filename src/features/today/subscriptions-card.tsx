@@ -28,7 +28,7 @@ export function SubscriptionsCard({
   if (summary === "empty") {
     return (
       <section aria-labelledby="subskrypcje" className="min-w-0 rounded-lg border border-border bg-white">
-        <div className="flex items-center justify-between gap-3 px-5 pt-4">
+        <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-1">
           <h2 id="subskrypcje" className="m-0 text-[15px] font-semibold">Subskrypcje miesięcznie</h2>
         </div>
         <div className="flex flex-col items-start gap-2.5 px-5 pt-3.5 pb-5">
@@ -54,9 +54,9 @@ export function SubscriptionsCard({
 
   return (
     <section aria-labelledby="subskrypcje" className="min-w-0 rounded-lg border border-border bg-white">
-      <div className="flex items-center justify-between gap-3 px-5 pt-4">
+      <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-1">
         <h2 id="subskrypcje" className="m-0 text-[15px] font-semibold">Subskrypcje miesięcznie</h2>
-        <Link href="/subskrypcje" className="text-sm text-[#52525b] no-underline hover:text-foreground hover:underline">
+        <Link href="/subskrypcje" className="text-sm text-brand-foreground no-underline hover:underline">
           Szczegóły
         </Link>
       </div>

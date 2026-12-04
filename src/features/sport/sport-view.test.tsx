@@ -103,6 +103,48 @@ describe("SportView", () => {
     expect(push).toHaveBeenLastCalledWith(expect.stringContaining("&bieg="), { scroll: false });
   });
 
+  it("jedna karta podsumowania: kolumna celu, link do kalendarza, pięć liczb, następny trening i rekordy", async () => {
+    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
+    const karta = screen.getByRole("region", { name: "Podsumowanie sportu" });
+    // Review Focus 1: 800-1100 px jedna kolumna bez poziomego przewijania
+    expect(karta.className).toContain("grid-cols-[304px_minmax(0,1fr)]");
+    expect(karta.className).toContain("max-[1100px]:grid-cols-1");
+    const kolejnosc = [
+      within(karta).getByRole("heading", { name: "Cel tygodnia" }),
+      within(karta).getByRole("link", { name: "Zobacz plan tygodnia" }),
+      within(karta).getByRole("list", { name: "Podsumowanie" }),
+      within(karta).getByRole("heading", { name: "Następny trening" }),
+      within(karta).getByRole("heading", { name: "Rekordy" }),
+    ];
+    for (let i = 1; i < kolejnosc.length; i++) {
+      expect(kolejnosc[i - 1].compareDocumentPosition(kolejnosc[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    expect(within(within(karta).getByRole("list", { name: "Podsumowanie" })).getAllByRole("listitem")).toHaveLength(5);
+    await userEvent.click(within(karta).getByRole("link", { name: "Zobacz plan tygodnia" }));
+    expect(screen.getByTestId("kalendarz-sportu")).toBeInTheDocument();
+  });
+
+  it("bez następnego treningu i bez rekordów karta pokazuje puste stany", () => {
+    const dane = daneSportu();
+    dane.items = dane.items.filter((i) => !i.planned);
+    render(<SportView data={dane} selectedKey={null} newGym={null} />);
+    const karta = screen.getByRole("region", { name: "Podsumowanie sportu" });
+    expect(within(karta).getByText(/Brak zaplanowanych treningów/)).toBeInTheDocument();
+    expect(within(karta).queryByRole("button", { name: "Rozpocznij" })).toBeNull();
+    expect(within(karta).getAllByRole("listitem")).toHaveLength(5);
+  });
+
+  it("wiersze: zaplanowany z paskiem #a7c4ae, trwający z #1d4ed8, zrobiony bez paska", () => {
+    const data = daneSportu();
+    const i = data.items.findIndex((x) => x.planned && x.date === "2026-11-17");
+    data.items[i] = { ...data.items[i], startedAt: "2026-11-17T16:00:00Z" };
+    render(<SportView data={data} selectedKey={null} newGym={null} />);
+    const wiersze = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    expect(wiersze.filter((w) => w.className.includes("#1d4ed8"))).toHaveLength(1);
+    expect(wiersze.filter((w) => w.className.includes("#a7c4ae")).length).toBeGreaterThan(0);
+    expect(wiersze.filter((w) => !/#1d4ed8|#a7c4ae/.test(w.className)).length).toBeGreaterThan(0);
+  });
+
   it("szukanie zawęża tabelę, a zakładka widoku „Ten tydzień” liczy wiersze", async () => {
     render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Szukaj treningów" }), "pull");

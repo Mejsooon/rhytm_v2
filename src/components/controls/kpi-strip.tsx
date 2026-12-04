@@ -1,7 +1,7 @@
 // Pasek kafelków podsumowania (Northwind `nw-kpis`): Nawyki i sen, moduły tabel. Kafelek z akcją jest przyciskiem.
 import { cn } from "@/lib/utils";
 
-export type KpiItem = { label: string; value: string; unit?: string; delta: string; tone: "up" | "dn" | "eq" | "lime" };
+export type KpiItem = { label: string; value: string; unit?: string; delta?: string; tone: "up" | "dn" | "eq" | "lime"; bar?: number };
 
 const PILL: Record<KpiItem["tone"], string> = {
   up: "bg-[#e3ede5] text-brand-foreground",
@@ -14,32 +14,48 @@ const PILL: Record<KpiItem["tone"], string> = {
 export function KpiStrip({
   items,
   onItem = {},
+  bare = false,
 }: {
   items: KpiItem[];
   onItem?: Partial<Record<number, { label: string; run: () => void }>>;
+  // Pasek wewnątrz karty „hero” (NWHabits): bez własnej ramki i regionu, tło #fafafa, kolumna na kafelek
+  bare?: boolean;
 }) {
+  const Tag = bare ? "div" : "section";
   return (
-    <section
-      aria-label="Podsumowanie"
-      className="grid grid-cols-4 rounded-lg border border-border bg-white max-[1100px]:grid-cols-2"
+    <Tag
+      aria-label={bare ? undefined : "Podsumowanie"}
+      className={
+        bare
+          ? "grid border-b border-black/[.07] bg-[#fafafa]"
+          : "grid grid-cols-4 rounded-lg border border-border bg-white max-[1100px]:grid-cols-2"
+      }
+      style={bare ? { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` } : undefined}
     >
       {items.map((k, i) => {
         const akcja = onItem[i];
         const tresc = (
           <>
-            <span className="text-[13px] text-muted-foreground">{k.label}</span>
+            <span className="text-[13px] text-muted-foreground min-[800px]:font-medium min-[800px]:text-[#52525b]">{k.label}</span>
             <span className="flex flex-wrap items-center gap-2">
               <b className="text-2xl leading-[30px] font-semibold tracking-[-0.02em] tabular-nums">{k.value}</b>
               {k.unit && <small className="text-sm text-muted-foreground tabular-nums">{k.unit}</small>}
-              <span
-                className={cn(
-                  "inline-flex h-5 items-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap tabular-nums",
-                  PILL[k.tone],
-                )}
-              >
-                {k.delta}
-              </span>
+              {k.delta && (
+                <span
+                  className={cn(
+                    "inline-flex h-5 items-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap tabular-nums",
+                    PILL[k.tone],
+                  )}
+                >
+                  {k.delta}
+                </span>
+              )}
             </span>
+            {k.bar !== undefined && (
+              <span data-testid="kpi-pasek" className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-subtle">
+                <i className="block h-full rounded-full bg-data" style={{ width: `${Math.max(0, Math.min(100, k.bar))}%` }} />
+              </span>
+            )}
           </>
         );
         const klasy = "flex min-w-0 flex-col gap-1.5 px-5 py-4 [&+&]:border-l [&+&]:border-black/[.07]";
@@ -63,6 +79,6 @@ export function KpiStrip({
           </div>
         );
       })}
-    </section>
+    </Tag>
   );
 }

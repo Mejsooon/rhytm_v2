@@ -62,15 +62,15 @@ import { ViewTabs } from "./view-tabs";
 // Nagłówek tabeli (.th): 40 px, ikona typu i nazwa; liczby do prawej
 // Telefon (th-cell z CMEditor): 44 px, tło .02, linia pod spodem .08 i prawa linia komórki
 const NAGLOWEK =
-  "h-10 border-b border-border px-3 font-medium whitespace-nowrap text-muted-foreground max-[799px]:h-11 max-[799px]:border-r max-[799px]:border-b-black/[.08] max-[799px]:border-r-border max-[799px]:bg-black/[.02]";
+  "h-10 border-b border-border px-3 font-medium min-[800px]:h-[42px] min-[800px]:bg-subtle whitespace-nowrap text-muted-foreground max-[799px]:h-11 max-[799px]:border-r max-[799px]:border-b-black/[.08] max-[799px]:border-r-border max-[799px]:bg-black/[.02]";
 
 // Uchwyt zmiany szerokości (.colrs): 8 px na prawej krawędzi nagłówka, niebieska kreska 2 px po najechaniu,
 // przy fokusie z klawiatury i w trakcie przeciągania (data-on); na telefonie bez uchwytu
 const UCHWYT_KOLUMNY =
   "absolute top-0 -right-1 bottom-0 z-[3] w-2 cursor-col-resize touch-none outline-none after:absolute after:top-1.5 after:bottom-1.5 after:left-[3px] after:w-0.5 after:rounded-sm after:bg-transparent after:transition-colors after:duration-[120ms] after:content-[''] group-hover/kol:after:bg-[rgba(59,130,246,.6)] focus-visible:after:bg-[rgba(59,130,246,.6)] data-[on=true]:after:bg-[rgba(59,130,246,.6)] max-[799px]:hidden";
 
-// Ramka tabeli (.frame): obramowanie 1,5 px, promień 12 px; w środku tabela z przewijaniem i stopka „Nowy wiersz”
-const RAMKA = "min-w-0 rounded-xl border-[1.5px] border-black/[.14] bg-white";
+// Ramka tabeli (.frame): obramowanie 1,5 px (web od 800 px: 1 px, rgba(0,0,0,.08)), promień 12 px; w środku tabela z przewijaniem i stopka „Nowy wiersz”
+const RAMKA = "min-w-0 rounded-xl border-[1.5px] border-black/[.14] bg-white min-[800px]:border min-[800px]:border-black/[.08]";
 // Poziome przewijanie tabeli z cienkim suwakiem (.tbl-wrap)
 const RAMKA_PRZEWIJANA =
   "overflow-x-auto overflow-y-hidden rounded-t-xl [scrollbar-color:rgba(0,0,0,.2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-white [&::-webkit-scrollbar-thumb]:bg-black/[.18] [&::-webkit-scrollbar-thumb:hover]:bg-black/30 [&::-webkit-scrollbar-track]:bg-transparent";
@@ -1482,6 +1482,11 @@ export function PageTable({
             </button>
           ) : (
             <span />
+          )}
+          {!tylkoOdczyt && (
+            <span className="mr-auto ml-3 text-[13px] max-[799px]:hidden">
+              Kliknij komórkę, żeby ją zmienić. Enter zapisuje, Esc anuluje.
+            </span>
           )}
           <span className="tabular-nums max-[799px]:hidden">{tekstStopki}</span>
           <StatusBadge tone="gray" className="min-[800px]:hidden">

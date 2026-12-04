@@ -138,7 +138,7 @@ export function CalendarHeader({
         }
       />
       {/* Pasek narzędzi: panel, Dziś, strzałki, tytuł z podtytułem i segment widoków */}
-      <header className="flex flex-none flex-wrap items-center justify-between gap-x-3.5 gap-y-2.5 border-b border-border px-6 py-3.5 max-[799px]:hidden">
+      <header className="flex flex-none flex-wrap items-center justify-between gap-x-3.5 gap-y-2.5 border-b border-border px-8 py-3.5 max-[799px]:hidden">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button
             variant="ghost"

@@ -50,15 +50,15 @@ export function SportTable({
       <table className="w-full min-w-[960px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-border text-left text-[13px] font-medium text-muted-foreground">
-            <th className="w-10 px-3 py-2.5">
+            <th className="h-[42px] w-10 bg-subtle px-3 py-2.5">
               <Checkbox ariaLabel="Zaznacz wszystkie widoczne treningi" checked={wszystkie} onChange={onToggleAll} />
             </th>
             {KOLUMNY.map((k) => (
-              <th key={k} className={cn("px-3 py-2.5 font-medium", PRAWE.has(k) && "text-right")}>
+              <th key={k} className={cn("h-[42px] bg-subtle px-3 py-2.5 font-medium", PRAWE.has(k) && "text-right")}>
                 {k}
               </th>
             ))}
-            <th className="w-[110px] px-3 py-2.5">
+            <th className="h-[42px] w-[110px] bg-subtle px-3 py-2.5">
               <span className="sr-only">Akcje</span>
             </th>
           </tr>
@@ -67,11 +67,16 @@ export function SportTable({
           {items.map((i) => {
             const c = tableCells(i, dane, today);
             const plan = c.status === "planned";
+            const wToku = c.status === "in_progress";
             return (
               <tr
                 key={i.key}
                 aria-selected={selected.has(i.key)}
-                className="group border-b border-border last:border-b-0 hover:bg-[#fafafa] aria-selected:bg-[#f7faf8]"
+                className={cn(
+                  "group border-b border-border last:border-b-0 hover:bg-[#fafafa] aria-selected:bg-[#f7faf8]",
+                  plan && "[&>td:first-child]:shadow-[inset_3px_0_0_#a7c4ae]",
+                  wToku && "[&>td:first-child]:shadow-[inset_3px_0_0_#1d4ed8]",
+                )}
               >
                 <td className={KOMORKA}>
                   <Checkbox

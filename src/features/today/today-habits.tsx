@@ -43,9 +43,9 @@ export function TodayHabits({
 
   return (
     <section aria-labelledby="nawyki-na-dzis" className="min-w-0 rounded-lg border border-border bg-white">
-      <div className="flex items-center justify-between gap-3 px-5 pt-4">
+      <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-1">
         <h2 id="nawyki-na-dzis" className="m-0 text-[15px] font-semibold">Nawyki na dziś</h2>
-        <Link href="/nawyki" className="text-sm text-[#52525b] no-underline hover:text-foreground hover:underline">
+        <Link href="/nawyki" className="text-sm text-brand-foreground no-underline hover:underline">
           Wszystkie
         </Link>
       </div>

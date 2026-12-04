@@ -30,6 +30,16 @@ describe("SportStatsRow", () => {
     const lista = screen.getByRole("list", { name: "Podsumowanie" });
     expect(lista).toHaveTextContent("Ten tydzień 0 / 4");
     expect(lista).toHaveTextContent("Pominięte 1");
+    // Telefon i stary wygląd: bez kafelków
+    expect(lista.className).toContain("flex flex-wrap gap-x-6");
+  });
+  it("tiles: kafelki w siatce auto-fit na #fafafa, etykieta nad wartością", () => {
+    render(<SportStatsRow tiles stats={[{ label: "Ten tydzień", value: "0 / 4" }, { label: "Pominięte", value: "1" }]} />);
+    const lista = screen.getByRole("list", { name: "Podsumowanie" });
+    expect(lista.className).toContain("grid-cols-[repeat(auto-fit,minmax(120px,1fr))]");
+    expect(lista.className).toContain("bg-[#fafafa]");
+    expect(lista).toHaveTextContent("Ten tydzień0 / 4");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 });
 
@@ -52,6 +62,12 @@ describe("GoalCard", () => {
   it("bez celu pokazuje podpowiedź", () => {
     render(<GoalCard rangeLabel="x" goals={[]} />);
     expect(screen.getByText(/Nie ustawiono celu tygodnia/)).toBeInTheDocument();
+  });
+  it("bare: bez ramki karty, biały pasek 8 px", () => {
+    render(<GoalCard bare rangeLabel="x" goals={[{ label: "Treningi", done: 1, goal: 4, remainingText: "jeszcze 3" }]} />);
+    expect(screen.getByRole("heading", { name: "Cel tygodnia" }).closest("section")?.className).not.toContain("border");
+    expect(screen.getByRole("progressbar").className).toContain("bg-white");
+    expect(screen.getByRole("progressbar").className).toContain("h-2");
   });
 });
 

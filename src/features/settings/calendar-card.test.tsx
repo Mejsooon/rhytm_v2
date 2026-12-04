@@ -16,7 +16,7 @@ describe("CalendarSettingsCard", () => {
     render(<CalendarSettingsCard settings={DOMYSLNE_USTAWIENIA} />);
     fireEvent.click(screen.getByRole("radio", { name: "Miesiąc" }));
     expect(zapis).toHaveBeenCalledWith({ view: "miesiac" });
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Zapisano"));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Zapisano. Domyślny widok kalendarza: miesiąc"));
   });
 
   it("po błędzie wraca poprzednia wartość", async () => {

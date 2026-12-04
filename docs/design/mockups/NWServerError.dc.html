@@ -64,7 +64,7 @@ body{margin:0;background:#ffffff}
       <div>
         <span class="er-big">500</span>
         <h1>Coś poszło nie tak po naszej stronie</h1>
-        <p class="lead">Twoje dane są bezpieczne. Spróbuj odświeżyć za chwilę — jeśli błąd wraca, zgłoś go, a dołączymy kod błędu.</p>
+        <p class="lead">Twoje dane są bezpieczne. Odśwież stronę za chwilę. Jeśli błąd wróci, zgłoś go, a dołączymy kod błędu.</p>
         <div style="display: flex; align-items: center; gap: 8px; margin-top: 18px; flex-wrap: wrap"><span class="er-code">kod: 7f3a-91c2<button type="button" class="btng xs" onClick="{{copy}}" aria-label="Kopiuj kod błędu">{{copyTxt}}</button></span><span role="status" class="hint">{{retryMsg}}</span></div>
         <div style="display: flex; gap: 8px; margin-top: 24px; flex-wrap: wrap"><sc-if value="{{notFixed}}" hint-placeholder-val="{{true}}"><button type="button" class="btnp" onClick="{{retry}}" aria-disabled="{{busyA}}" style="{{retryS}}">{{retryTxt}}</button></sc-if><sc-if value="{{fixed}}" hint-placeholder-val="{{false}}"><a href="NWToday.dc.html" class="btnp">Wróć do aplikacji</a></sc-if><a href="NWHelp.dc.html" class="btn">Zgłoś błąd</a><a href="NWToday.dc.html" class="btng">Wróć do Dziś</a></div>
       </div>
@@ -94,7 +94,7 @@ class Component extends DCLogic {
       fixed, notFixed: !fixed,
       busyA: busy ? 'true' : 'false', retryS: busy ? 'opacity:.6;cursor:progress' : '',
       retryTxt: busy ? 'Sprawdzam…' : 'Odśwież',
-      retryMsg: busy ? '' : n === 0 ? '' : fixed ? 'Usługi wróciły — możesz kontynuować.' : 'Nadal nie działa (próba ' + n + '). Spróbuj za chwilę.',
+      retryMsg: busy ? '' : n === 0 ? '' : fixed ? 'Usługi wróciły. Możesz kontynuować.' : 'Nadal nie działa (próba ' + n + '). Spróbuj za chwilę.',
       upd: fixed ? 'aktualizacja: teraz' : 'aktualizacja: 11:32',
       svc: [['Aplikacja', 'Działa', 'st ok'], ['Synchronizacja danych', sync[0], sync[1]], ['Logowanie', 'Działa', 'st ok'], ['Powiadomienia', 'Działa', 'st ok'], ['Kopie zapasowe', 'Działa', 'st ok']].map((x, i) => ({ t: x[0], s: i === 1 ? sync[0] : x[1], c: i === 1 ? sync[1] : x[2] }))
     };

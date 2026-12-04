@@ -46,7 +46,7 @@ export function LimitDialog() {
           </Button>
           <Button asChild variant="primary">
             <Link href="/ustawienia/plan" onClick={zamknij}>
-              Przejdź na Pro
+              Przejdź na Pro · 9,99 zł / mies.
             </Link>
           </Button>
         </>
@@ -75,7 +75,7 @@ export function LimitDialog() {
         </tbody>
       </table>
       <p className="m-0 text-xs text-muted-foreground">
-        Możesz też usunąć albo zarchiwizować coś, czego nie używasz — wtedy zwolni się miejsce.
+        Możesz też zwolnić miejsce: usuń albo zarchiwizuj coś, czego nie używasz.
       </p>
     </FormDialog>
   );

@@ -46,6 +46,15 @@ function karta(week = baza) {
 }
 
 describe("SummaryCard", () => {
+  it("lewa kolumna wskaźnika jest zielona, a liczba i link mają kolor marki (NWToday)", () => {
+    const { container } = karta();
+    const kolumna = container.querySelector(".grid")!.firstElementChild!;
+    expect(container.querySelector(".grid")).toHaveClass("grid-cols-[304px_minmax(0,1fr)]");
+    expect(kolumna).toHaveClass("bg-brand-soft", "px-6", "py-5", "gap-2");
+    expect(screen.getByText("85")).toHaveClass("text-brand-foreground");
+    expect(screen.getByRole("link", { name: "Zobacz pominięte bloki" })).toHaveClass("text-brand-foreground");
+  });
+
   it("wskaźnik ma opis dla czytników, procent i notatkę", () => {
     karta();
     expect(screen.getByRole("img", { name: "85% bloków wykonanych, +6 pkt vs tyg. 46" })).toBeInTheDocument();

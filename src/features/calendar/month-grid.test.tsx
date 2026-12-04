@@ -78,16 +78,29 @@ describe("MonthGrid", () => {
     expect(screen.getAllByTestId(/^komorka-/)).toHaveLength(42);
   });
 
-  it("numer dzisiaj to ciemny kwadrat size-6 z żółtym numerem, komórka ma min. 124 px", () => {
+  it("numer dzisiaj to zielony kwadrat size-6 z białym numerem, komórka ma min. 124 px", () => {
     wyrenderuj([]);
     const dzis = screen.getByTestId("numer-2026-11-17");
-    expect(dzis).toHaveClass("bg-foreground", "size-6", "text-[#fde68a]");
+    expect(dzis).toHaveClass("bg-brand", "size-6", "text-white");
+    expect(dzis).not.toHaveClass("text-[#fde68a]");
     expect(screen.getByTestId("numer-2026-11-18")).not.toHaveClass(
-      "bg-foreground",
+      "bg-brand",
     );
     expect(screen.getByTestId("komorka-2026-11-17")).toHaveClass(
       "min-h-[124px]",
     );
+  });
+
+  it("komórka z 4 wpisami pokazuje wszystkie 4 i bez „więcej”", () => {
+    const wpisy = [1, 2, 3, 4].map((i) =>
+      wystapienie(`b${i}`, "2026-11-18", 480 + i * 60),
+    );
+    wyrenderuj(wpisy);
+    const komorka = screen.getByTestId("komorka-2026-11-18");
+    expect(
+      within(komorka).getAllByRole("button", { name: /Wpis/ }),
+    ).toHaveLength(4);
+    expect(within(komorka).queryByRole("link", { name: /więcej/ })).toBeNull();
   });
 
   it("komórka z 5 wpisami pokazuje 3 i „+2 więcej”", () => {
@@ -215,7 +228,7 @@ describe("MonthGrid", () => {
   it("wyróżnia dziś i szarzy dni spoza miesiąca", () => {
     wyrenderuj([]);
     expect(screen.getByTestId("numer-2026-11-17").className).toContain(
-      "bg-foreground",
+      "bg-brand",
     );
     expect(screen.getByTestId("numer-2026-10-26").className).toContain(
       "text-faint-foreground",
@@ -255,23 +268,24 @@ describe("MonthGrid", () => {
       expect(onEntryClick).not.toHaveBeenCalled();
     });
 
-    it("trening liczy się do limitu 3 wpisów i stoi wg godziny", () => {
+    it("trening liczy się do limitu 4 wpisów i stoi wg godziny", () => {
       wyrenderuj(
         [
           wystapienie("a", "2026-11-17", 360),
           wystapienie("b", "2026-11-17", 480),
           wystapienie("c", "2026-11-17", 600),
+          wystapienie("d", "2026-11-17", 720),
         ],
         { sport: [trening()] },
       );
       const komorka = within(screen.getByTestId("komorka-2026-11-17"));
-      // 07:00 trening wchodzi między 06:00 a 08:00, ostatni blok trafia do „+1 więcej”
+      // 07:00 trening wchodzi między 06:00 a 08:00, dwa ostatnie bloki trafiają do „+2 więcej”
       expect(
         komorka.getAllByRole("button").map((b) => b.textContent),
       ).toContain("Wpis a");
       expect(komorka.getByRole("link", { name: "Spokojny" })).toBeVisible();
       expect(komorka.queryByText("Wpis c")).not.toBeInTheDocument();
-      expect(komorka.getByText("+1 więcej")).toBeInTheDocument();
+      expect(komorka.getByText("+2 więcej")).toBeInTheDocument();
     });
   });
 });
@@ -292,9 +306,9 @@ const NETFLIX: RenewalItem = {
 };
 
 describe("MonthGrid: odnowienia subskrypcji", () => {
-  it("„↻ Netflix” jest pierwszym wpisem dnia, a 4. wpis daje „+1 więcej”", async () => {
+  it("„↻ Netflix” jest pierwszym wpisem dnia, a 5. wpis daje „+2 więcej”", async () => {
     const onRenewalClick = vi.fn();
-    const wpisy = [1, 2, 3].map((i) =>
+    const wpisy = [1, 2, 3, 4].map((i) =>
       wystapienie(`b${i}`, "2026-11-21", 480 + i * 60),
     );
     wyrenderuj(wpisy, { renewals: [NETFLIX], onRenewalClick });
@@ -308,7 +322,7 @@ describe("MonthGrid: odnowienia subskrypcji", () => {
       "Wpis b2",
     ]);
     expect(
-      within(komorka).getByRole("link", { name: "+1 więcej" }),
+      within(komorka).getByRole("link", { name: "+2 więcej" }),
     ).toBeInTheDocument();
     // Styl wpisu bez kategorii: tło #a3a3a3 + 14, ramka + 4d
     expect(przyciski[0].style.backgroundColor).toBe("rgba(163, 163, 163, 0.08)");

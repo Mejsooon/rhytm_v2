@@ -224,7 +224,7 @@ export function TimeGrid({
                       <span
                         data-dzis={jestDzis || undefined}
                         className={`grid size-8 place-items-center rounded-[9px] text-lg leading-none font-semibold tracking-[-0.02em] tabular-nums ${
-                          jestDzis ? "bg-foreground text-[#fde68a]" : dzien < today ? "text-[#737373]" : "text-foreground"
+                          jestDzis ? "bg-brand text-white" : dzien < today ? "text-[#737373]" : "text-foreground"
                         }`}
                       >
                         {Number(dzien.split("-")[2])}
@@ -272,7 +272,7 @@ export function TimeGrid({
                   data-dzis={days[0] === today || undefined}
                   className={
                     days[0] === today
-                      ? "inline-flex size-6 items-center justify-center rounded-md bg-foreground text-[13px] leading-none font-semibold tracking-normal text-[#fde68a] tabular-nums"
+                      ? "inline-flex size-6 items-center justify-center rounded-md bg-brand text-[13px] leading-none font-semibold tracking-normal text-white tabular-nums"
                       : "text-[13px] font-semibold"
                   }
                 >

@@ -371,11 +371,11 @@ export function TodayView({
           }
         />
 
-        <div className="box-border flex w-full flex-col gap-6 p-6">
+        <div className="box-border flex w-full flex-col gap-6 px-8 pt-[30px] pb-10">
           {noweKonto && (
             <div>
               <h2 className="m-0 text-xl font-semibold">{`Cześć, ${name}`}</h2>
-              <p className="m-0 mt-1 text-muted-foreground">
+              <p className="m-0 mt-1 text-[#52525b]">
                 {`${DNI_PELNE[dzien]}, ${Number(dzienMiesiaca)} ${MIESIACE_DOP[Number(miesiac) - 1]} · kilka kroków i „Dziś” zacznie pokazywać Twój tydzień`}
               </p>
             </div>

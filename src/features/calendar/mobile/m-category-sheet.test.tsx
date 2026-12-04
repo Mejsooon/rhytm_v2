@@ -22,7 +22,7 @@ describe("MCategorySheet", () => {
   it("siatka 8 kolorów; domyślnie pierwszy wolny, zajęty wyblakły ale do wyboru", async () => {
     render(
       <MCategorySheet
-        usedColors={["#0070f3"]}
+        usedColors={["#1d4ed8"]}
         onSaved={vi.fn()}
         onCancel={vi.fn()}
       />,

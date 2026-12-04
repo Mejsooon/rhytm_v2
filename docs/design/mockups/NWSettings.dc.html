@@ -186,7 +186,7 @@ class Component extends DCLogic {
       pDis: pOk ? 'false' : 'true',
       pSave: () => { if (pOk) this.setState({ pSaved: P, p: null, pMsg: 'Zapisano' }); },
       pReset: () => this.setState({ p: null, pMsg: '' }),
-      pAuto: pDirty ? (pOk ? 'Zapisano' : 'Popraw zaznaczone pole — zapiszemy od razu po poprawie.') : 'Zmiany zapisują się od razu. Waga i wzrost są opcjonalne.',
+      pAuto: pDirty ? (pOk ? 'Zapisano' : 'Popraw zaznaczone pole. Zapiszemy je od razu po poprawce.') : 'Zmiany zapisują się od razu. Waga i wzrost są opcjonalne.',
       pAutoS: pDirty ? (pOk ? green : 'font-size:14px;color:#b91c1c') : grey,
       pMsg: S.pMsg || (pDirty ? 'Masz niezapisane zmiany.' : 'Waga i wzrost są opcjonalne.'), pMsgS: S.pMsg ? green : grey,
       g: Object.assign({}, G, { sleep: hm(G.sleep) }), goalErr, gDirty,
@@ -197,11 +197,11 @@ class Component extends DCLogic {
       spDraft: S.spDraft || '', spOnDraft: (e) => this.setState({ spDraft: e.target.value }),
       spAdd: () => { const t = (S.spDraft || '').trim(); if (t) this.setState({ sp: SP.concat([['x' + SP.length, t, 'inny sport', '#3f7350', true, '', 'sesje / tydz.']]), spDraft: '' }); },
       spDirty, spDis: spDirty && !spNone ? 'false' : 'true',
-      spSave: () => { if (spDirty) this.setState({ spSaved: SP, sp: null, spMsg: 'Zapisano — kafelki na Dziś zaktualizowane' }); },
+      spSave: () => { if (spDirty) this.setState({ spSaved: SP, sp: null, spMsg: 'Zapisano. Kafelki na Dziś są zaktualizowane.' }); },
       spReset: () => this.setState({ sp: null, spMsg: '' }),
-      spAuto: spNone ? 'Nic nie zaznaczone — na Dziś zostaną same Nawyki i Sen.' : spDirty ? 'Zapisano — kafelki na Dziś zaktualizowane' : 'Zmiany zapisują się od razu. Sport z celem dostaje własny kafelek na Dziś.',
+      spAuto: spNone ? 'Nic nie zaznaczono, więc na Dziś zostaną same Nawyki i Sen.' : spDirty ? 'Zapisano. Kafelki na Dziś są zaktualizowane.' : 'Zmiany zapisują się od razu. Sport z celem dostaje własny kafelek na Dziś.',
       spAutoS: spDirty && !spNone ? 'color:#15803d;font-weight:500' : 'color:#686868',
-      spMsg: S.spMsg || (spNone ? 'Nic nie zaznaczone — na Dziś zostaną same Nawyki i Sen.' : spDirty ? 'Masz niezapisane zmiany.' : 'Aktywność z celem dostaje własny kafelek na Dziś.'),
+      spMsg: S.spMsg || (spNone ? 'Nic nie zaznaczono, więc na Dziś zostaną same Nawyki i Sen.' : spDirty ? 'Masz niezapisane zmiany.' : 'Aktywność z celem dostaje własny kafelek na Dziś.'),
       spMsgS: S.spMsg ? 'color:#15803d' : 'color:#686868',
       tg: [['tr', 'Treningi w tygodniu']].map((t) => {
         const on = !!G[t[0] + 'On'];
@@ -212,17 +212,17 @@ class Component extends DCLogic {
       sleepM: () => this.setState({ g: Object.assign({}, G, { sleep: Math.max(300, G.sleep - 15) }), gMsg: '' }),
       sleepP: () => this.setState({ g: Object.assign({}, G, { sleep: Math.min(660, G.sleep + 15) }), gMsg: '' }),
       gDis: gOk ? 'false' : 'true',
-      gSave: () => { if (gOk) this.setState({ gSaved: G, g: null, gMsg: 'Zapisano — cele zaktualizowane na ekranie Dziś' }); },
+      gSave: () => { if (gOk) this.setState({ gSaved: G, g: null, gMsg: 'Zapisano. Cele na ekranie Dziś są zaktualizowane.' }); },
       gReset: () => this.setState({ g: null, gMsg: '' }),
-      gAuto: gDirty ? (gOk ? 'Zapisano — cele zaktualizowane na ekranie Dziś' : 'Popraw zaznaczone pole — zapiszemy od razu po poprawie.') : 'Zmiany zapisują się od razu. Waluta dotyczy pól „Kwota cykliczna”.',
+      gAuto: gDirty ? (gOk ? 'Zapisano. Cele na ekranie Dziś są zaktualizowane.' : 'Popraw zaznaczone pole. Zapiszemy je od razu po poprawce.') : 'Zmiany zapisują się od razu. Waluta dotyczy pól „Kwota cykliczna”.',
       gAutoS: gDirty ? (gOk ? green : 'font-size:14px;color:#b91c1c') : grey,
       gMsg: S.gMsg || (gDirty ? 'Masz niezapisane zmiany.' : 'Waluta dotyczy pól „Kwota cykliczna”.'), gMsgS: S.gMsg ? green : grey,
       themes: [['light', 'Jasny'], ['dark', 'Ciemny'], ['sys', 'Systemowy']].map((o) => ({ t: o[1], p: (S.theme || 'light') === o[0] ? 'true' : 'false', pick: () => this.setState({ theme: o[0] }) })),
-      themeSub: (S.theme || 'light') === 'sys' ? 'Jak w systemie — teraz jasny' : (S.theme === 'dark' ? 'Ciemne tło we wszystkich modułach' : 'Jasne tło we wszystkich modułach'),
+      themeSub: (S.theme || 'light') === 'sys' ? 'Jak w systemie (teraz jasny)' : (S.theme === 'dark' ? 'Ciemne tło we wszystkich modułach' : 'Jasne tło we wszystkich modułach'),
       clocks: [['24', '24 h'], ['12', '12 h']].map((o) => ({ t: o[1], p: (S.clock || '24') === o[0] ? 'true' : 'false', pick: () => this.setState({ clock: o[0] }) })),
       clockSub: (S.clock || '24') === '24' ? 'np. 14:30 – 15:45' : 'np. 2:30 PM – 3:45 PM',
       dates: [['pl', '17.11.2026'], ['iso', '2026-11-17']].map((o) => ({ t: o[1], p: (S.dfmt || 'pl') === o[0] ? 'true' : 'false', pick: () => this.setState({ dfmt: o[0] }) })),
-      dateSub: (S.dfmt || 'pl') === 'pl' ? 'Dzień, miesiąc, rok' : 'ISO — rok, miesiąc, dzień'
+      dateSub: (S.dfmt || 'pl') === 'pl' ? 'Dzień, miesiąc, rok' : 'ISO: rok, miesiąc, dzień'
     };
   }
 }

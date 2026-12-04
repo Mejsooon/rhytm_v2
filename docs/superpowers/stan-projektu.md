@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-03 (Northwind etap 6 część 2a zrobiona, PR; przed scaleniem Mejson puszcza migrację `20261214100000_ksiazki_postep.sql`).
+Ostatnia aktualizacja: 2026-12-04 (pakiet „Redesign webu” zrobiony na `feat/redesign-webu`, PR do otwarcia; część 2b telefonu wstrzymana).
 
 ## Czym jest rhytm
 
@@ -48,6 +48,9 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 - Etap 0 (Fundament) scalony 30.11 (PR 31, z makietami i projektem z PR 30); bez migracji; czeka na sprawdzenie. Etap 1 (powłoka i katalog modułów) scalony 1.12 (PR 32), migracja `20261211100000_katalog_modulow.sql` wykonana na produkcji; czeka na sprawdzenie. Dalej: etap 2 (Dziś), na sygnał Mejsona. Plan: `plans/2026-12-01-northwind-etap-1-powloka.md`. Zadania 1–7 zrobione (migracja `20261211100000_katalog_modulow.sql` usuwa strony bez szablonu i bloki nie-tabelowe; e2e przepisane na katalog modułów, nieuruchomione lokalnie). Dalej: PR, policzenie danych do usunięcia na produkcji, `db push` przez Mejsona, potem scalenie po „scal do main”.
 
 ## W toku
+
+- **Pakiet „Redesign webu” (od 2026-12-04, gałąź `feat/redesign-webu`):** zadania 1-12 zrobione, przegląd całej gałęzi zrobiony z jedną falą poprawek, testy lokalne zielone, bez migracji; PR do otwarcia, sprawdzenie przez Mejsona czeka, scalenie po zielonym CI i „scal do main”. Projekt: `specs/2026-12-04-redesign-webu.md`, plan: `plans/2026-12-04-redesign-webu.md`. Web dopasowany do odświeżonych makiet (logo i pasek boczny, zielony akcent, Dziś, Kalendarz, Sport, Nawyki i szczegóły nawyku, szybkie dodawanie, Książki i Subskrypcje, ⌘K, onboarding, Ustawienia); telefon zmienia się tylko w pięciu miejscach (logo, paleta kategorii, kolor „Studia”, ceny 9,99 zł, etykiety serii). Nowy test e2e: kalendarz w szczegółach nawyku. Do decyzji: dziennik `dziennik/2026-12-04.md`. Odłożone drobne: `odlozone.md`.
+- **Etap 6 część 2b (telefon) wstrzymana** na gałęzi `feat/northwind-moduly-telefon-2b`: zadania 1-6 zrobione, zadanie 7 jako commit WIP `fc7cb8c`. Wraca po „Redesignie webu”, na sygnał Mejsona.
 
 - **Zmiany przed Trenerem (od 2026-11-29):** makiety „Web Design” odświeżone na `docs/makiety-2026-11-29` (Subskrypcje jako moduł, koniec kart statystyk użytkownika); wdrożenie wg `specs/2026-11-29-subskrypcje-modul-design.md`: karty (PR 23) i moduł (PR 24, migracja `20261210100000_subskrypcje_modul.sql` na produkcji) scalone 29.11; czeka na sprawdzenie.
 

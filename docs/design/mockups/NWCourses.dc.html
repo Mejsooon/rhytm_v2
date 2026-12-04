@@ -66,6 +66,19 @@ body{margin:0;background:#fff}
 .inglist{display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.08);border-radius:10px;overflow:hidden}
 .inglist div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;font-size:14px;border-top:1px solid rgba(0,0,0,.05)}
 .inglist div:first-child{border-top:0}
+
+html body .nw-sidecol{background:#fff}
+html body .nw-main{background:#fafafa}
+html body .nw-top{min-height:56px;padding:8px 32px;background:#fff}
+html body .nw-page{padding:30px 32px 40px}
+html body .nw-head p{margin-top:4px;color:#52525b}
+html body .nw-kpi-l{font-weight:500;color:#52525b}
+html body .nwt th{height:42px;background:#f4f4f5}
+.utabs button[aria-selected="true"]::after{background:#3f7350}
+.srch{background:#fff}
+.cert .ic{background:#f1f6f2;color:#2f5239}
+.pr-t{display:flex;justify-content:space-between;gap:8px}
+.pr-t b{font-weight:600;color:#18181b}
 </style>
 </helmet>
 <div class="nw">
@@ -88,7 +101,7 @@ body{margin:0;background:#fff}
               <div class="crs">
                 <span class="lgo" style="{{c.lgS}}" aria-hidden="true">{{c.ini}}</span>
                 <span class="nm"><b>{{c.t}}</b><small>{{c.src}}</small><small style="color: #3f3f46">{{c.next}}</small></span>
-                <span class="pr"><span class="bar" aria-hidden="true"><i style="{{c.barS}}"></i></span><span class="nw-num">{{c.prog}}</span></span>
+                <span class="pr"><span class="bar" aria-hidden="true"><i style="{{c.barS}}"></i></span><span class="pr-t nw-num"><span>{{c.prog}}</span><b>{{c.pct}}</b></span></span>
                 <span><sc-if value="{{c.active}}" hint-placeholder-val="{{true}}"><button type="button" class="btn sm" onClick="{{c.done}}" aria-label="{{c.doneL}}">Ukończ lekcję</button></sc-if><sc-if value="{{c.plan}}" hint-placeholder-val="{{false}}"><button type="button" class="btn sm" onClick="{{c.start}}">Zacznij</button></sc-if><sc-if value="{{c.fin}}" hint-placeholder-val="{{false}}"><span class="pill up">ukończony</span></sc-if></span>
               </div>
             </sc-for>
@@ -188,7 +201,7 @@ class Component extends DCLogic {
       tabs: [['active', 'W trakcie'], ['plan', 'Planowane'], ['fin', 'Ukończone']].map((x) => ({ t: x[1], n: String(full.filter((c) => c.s === x[0]).length), p: tab === x[0] ? 'true' : 'false', pick: () => this.setState({ tab: x[0] }) })),
       items: vis.map((c) => ({
         t: c.t, src: c.src, ini: c.ini, lgS: 'background:' + c.col, next: c.s === 'fin' ? c.nx : c.done >= c.tot ? 'Wszystkie lekcje ukończone' : c.nx,
-        barS: 'width:' + Math.round(c.done / c.tot * 100) + '%;background:' + (c.s === 'fin' ? '#3f7350' : '#6b9a78'), prog: 'Lekcja ' + c.done + ' z ' + c.tot + ' · ' + Math.round(c.done / c.tot * 100) + '%',
+        barS: 'width:' + Math.round(c.done / c.tot * 100) + '%;background:' + (c.s === 'fin' ? '#3f7350' : '#6b9a78'), prog: 'Lekcja ' + c.done + ' z ' + c.tot, pct: Math.round(c.done / c.tot * 100) + '%',
         active: c.s === 'active', plan: c.s === 'plan', fin: c.s === 'fin', doneL: 'Ukończ lekcję: ' + c.t,
         done: () => this.setState({ d: Object.assign({}, D, { [c.id]: Math.min(c.tot, c.done + 1) }) }),
         start: () => this.setState({ s: Object.assign({}, S, { [c.id]: 'active' }) })

@@ -30,6 +30,7 @@ import type { Occurrence } from "@/features/calendar/occurrences";
 import { sportItemHref } from "@/features/sport/model";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
+import { cn } from "@/lib/utils";
 import type { TodayData } from "./load-today";
 import { runBulk, type BulkKind } from "./day-plan-bulk";
 import { dayPlan, durationLabel, planItemStatus, type BlockStatus, type PlanItem } from "./model";
@@ -259,8 +260,8 @@ export function DayPlan({
         <div data-testid="plan-dnia-lista" className="overflow-x-auto rounded-lg border border-border bg-white">
           <table className="w-full min-w-[820px] border-collapse text-sm">
             <thead>
-              <tr className="bg-panel text-left text-xs font-medium text-muted-foreground">
-                <th className="h-9 w-10 px-3">
+              <tr className="text-left text-xs font-medium text-muted-foreground">
+                <th className="h-[42px] w-10 bg-subtle px-3">
                   <Checkbox
                     checked={wszystkie}
                     ariaLabel="Zaznacz wszystkie bloki"
@@ -269,10 +270,10 @@ export function DayPlan({
                   />
                 </th>
                 {["Blok", "Status", "Kategoria", "Godziny", "Zadania"].map((n) => (
-                  <th key={n} className="h-9 px-3 font-medium">{n}</th>
+                  <th key={n} className="h-[42px] bg-subtle px-3 font-medium">{n}</th>
                 ))}
-                <th className="h-9 px-3 text-right font-medium">Czas</th>
-                <th className="h-9 px-3 font-medium">Przypomnienie</th>
+                <th className="h-[42px] bg-subtle px-3 text-right font-medium">Czas</th>
+                <th className="h-[42px] bg-subtle px-3 font-medium">Przypomnienie</th>
               </tr>
             </thead>
             <tbody>
@@ -294,7 +295,10 @@ export function DayPlan({
                     key={p.key}
                     data-testid="wiersz-planu"
                     aria-selected={jestZaznaczony}
-                    className="h-12 border-t border-black/[.06] aria-selected:bg-brand-soft"
+                    className={cn(
+                      "h-12 border-t border-black/[.06] aria-selected:bg-brand-soft",
+                      st === "running" && "[&>td:first-child]:shadow-[inset_3px_0_0_#1d4ed8]",
+                    )}
                   >
                     <td className="px-3">
                       {p.occurrence && (

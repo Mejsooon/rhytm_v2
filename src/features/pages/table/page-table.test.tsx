@@ -156,6 +156,10 @@ describe("PageTable", () => {
       const nowy = screen.getByRole("button", { name: "Nowy wiersz" });
       // „Nowy wiersz” stoi w stopce ramki pod tabelą, nie w wierszu tfoot
       expect(nowy.closest("table")).toBeNull();
+      // Podpowiedź jest w stopce obok „Nowy wiersz”, nie nad tabelą (makieta NWTable)
+      const podpowiedz = screen.getByText("Kliknij komórkę, żeby ją zmienić. Enter zapisuje, Esc anuluje.");
+      expect(podpowiedz.parentElement).toBe(nowy.parentElement);
+      expect(podpowiedz.closest("table")).toBeNull();
     });
 
     it("bez sortu przycisk sortowania to „Sortuj”", () => {
