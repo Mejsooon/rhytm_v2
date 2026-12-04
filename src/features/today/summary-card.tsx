@@ -117,7 +117,7 @@ export function SummaryCard({
   return (
     <section aria-labelledby="sum-t" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="m-0 text-muted-foreground">{lead}</p>
+        <p className="m-0 mt-1 text-[#52525b]">{lead}</p>
         <Segment
           ariaLabel="Zakres podsumowania"
           value={zakres}
@@ -150,12 +150,12 @@ export function SummaryCard({
         </div>
         <div className="flex min-w-0 flex-col">
           <div
-            className="grid border-b border-black/[.07]"
+            className="grid border-b border-black/[.07] bg-[#fafafa]"
             style={{ gridTemplateColumns: `repeat(${Math.min(s.kpis.length, 4)}, minmax(0, 1fr))` }}
           >
             {s.kpis.map((k) => (
               <div key={k.key} data-testid="kafelek" className="flex min-w-0 flex-col gap-1.5 px-5 py-4 [&+&]:border-l [&+&]:border-black/[.07]">
-                <span className="text-[13px] text-muted-foreground">{k.label}</span>
+                <span className="text-[13px] font-medium text-[#52525b]">{k.label}</span>
                 <span className="flex flex-wrap items-center gap-2">
                   <b className="text-2xl leading-[30px] font-semibold tracking-[-0.02em] tabular-nums">{k.value}</b>
                   <small className="text-sm text-muted-foreground">{k.unit}</small>
