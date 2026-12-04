@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import * as React from "react";
 
 import { Button, Dropdown, Segment, TextField } from "@/components/controls";
@@ -116,7 +117,7 @@ export function StepProfile({
 
   return (
     <>
-      <StepHeader title="Cześć! Jak mamy się do Ciebie zwracać?" subtitle="Imię zobaczysz na stronie Dziś. Resztę wykryliśmy sami." />
+      <StepHeader title="Jak mamy się do Ciebie zwracać?" subtitle="Imię zobaczysz w powitaniu na ekranie „Dziś”. Resztę wykryliśmy sami." />
 
       <div className="flex items-end gap-4">
         {avatarUrl ? (
@@ -159,6 +160,13 @@ export function StepProfile({
 
       <div className="flex flex-col gap-4 rounded-xl border border-border p-4">
         <div className="flex items-center gap-3">
+          {/* Zielony znacznik z NWOnboardingFlow (tylko web; telefon bez zmian) */}
+          <span
+            aria-hidden="true"
+            className="grid size-7 flex-none place-items-center rounded-[8px] bg-[#e3ede5] text-brand-foreground max-[799px]:hidden"
+          >
+            <Check className="size-3.5" strokeWidth={3} />
+          </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="font-medium">Wykryte z przeglądarki</span>
             <span className="text-xs text-muted-foreground tabular-nums">{wykryteTekst}</span>

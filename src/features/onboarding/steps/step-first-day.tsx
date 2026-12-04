@@ -1,6 +1,6 @@
 "use client";
 
-// Krok 3: „Zaplanuj dzisiaj” — podpowiedzi, godziny do poprawienia i własny blok (S2OnboardingFlow).
+// Krok 4: „Zaplanuj dzisiaj” — podpowiedzi, godziny do poprawienia i własny blok (S2OnboardingFlow).
 import * as React from "react";
 import { X } from "lucide-react";
 
@@ -31,7 +31,7 @@ export function StepFirstDay({
 }) {
   const [wlasny, setWlasny] = React.useState("");
   const { blocks } = draft;
-  const podpowiedzi = suggestions(draft.uses, blocks);
+  const podpowiedzi = suggestions(draft.uses, blocks, draft.otherSports);
   const pelno = blocks.length >= MAKS_BLOKOW;
 
   const dodaj = (b: DraftBlock) => {
@@ -107,7 +107,7 @@ export function StepFirstDay({
           </li>
         ))}
         {blocks.length === 0 && (
-          <li className="text-xs text-muted-foreground">Kliknij podpowiedź albo wpisz własny blok poniżej.</li>
+          <li className="text-xs text-muted-foreground min-[800px]:rounded-[10px] min-[800px]:border min-[800px]:border-dashed min-[800px]:border-black/15 min-[800px]:p-[18px] min-[800px]:text-center min-[800px]:text-[13px]">Kliknij podpowiedź albo wpisz własny blok poniżej.</li>
         )}
       </ul>
       {blocks.some((b) => !b.saved && !blockValid(b)) && (

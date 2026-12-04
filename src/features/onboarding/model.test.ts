@@ -45,6 +45,11 @@ describe("wybory", () => {
   it("podpowiedzi tylko z wyborów i bez już dodanych", () => {
     expect(suggestions(["studia", "run"], [blok]).map((b) => b.title)).toEqual(["Nauka do kolokwium", "Bieg 8 km"]);
   });
+
+  it("podpowiedź innego sportu: pierwszy wybrany albo „Trening”", () => {
+    expect(suggestions(["oth"], [], [{ name: "Pole dance", goal: 2 }, { name: "Joga", goal: 1 }]).map((b) => b.title)).toEqual(["Pole dance"]);
+    expect(suggestions(["oth"], [], []).map((b) => b.title)).toEqual(["Trening"]);
+  });
 });
 
 describe("godziny i „Dalej”", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 
@@ -155,36 +155,7 @@ export function OnboardingWizard({
   const mozeDalej = canContinue(step, draft) && !pending;
 
   return (
-    <div className="flex min-h-dvh flex-1 flex-col bg-panel text-sm leading-[1.45] text-foreground tabular-nums">
-      {/* Nagłówek web */}
-      <header className="flex h-16 flex-none items-center gap-2 px-6 max-[799px]:hidden">
-        <RhytmLogo size={26} withWordmark />
-        {/* Szara odznaka kroku (.bdg.sec.lg z COnboarding), „Wyloguj” jak .btng.sm */}
-        <nav aria-label="Kroki" className="mx-auto flex items-center gap-5">
-          {KROKI.map((k) => (
-            <button
-              key={k}
-              type="button"
-              aria-current={k === step ? "step" : undefined}
-              disabled={k > reached || pending}
-              onClick={() => router.push(`/onboarding/${k}`)}
-              className="flex cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-[13px] text-muted-foreground outline-none focus-visible:shadow-focus disabled:cursor-default aria-[current=step]:font-medium aria-[current=step]:text-foreground"
-            >
-              <span
-                className={cn(
-                  "grid size-[22px] place-items-center rounded-full text-xs font-semibold",
-                  k === step ? "bg-primary text-primary-foreground" : k < step ? "bg-success text-white" : "bg-black/[.06]",
-                )}
-              >
-                {k < step ? <Check aria-hidden="true" className="size-3" strokeWidth={3} /> : k}
-              </span>
-              {STEP_NAMES[k - 1]}
-            </button>
-          ))}
-        </nav>
-        <Wyloguj />
-      </header>
-
+    <div className="flex min-h-dvh flex-1 flex-col bg-panel text-sm leading-[1.45] text-foreground tabular-nums min-[800px]:h-dvh min-[800px]:bg-white">
       {/* Nagłówek telefon (CMOnboarding): m-head bez ramki i tła; „Wstecz” od kroku 2, w kroku 1 logo w polu 44 px;
           na środku szara plakietka kroku, po prawej „Wyloguj” */}
       <header className="m-head flex-none border-b-0 bg-transparent pr-3 pl-2 min-[800px]:hidden">
@@ -212,9 +183,10 @@ export function OnboardingWizard({
         <Wyloguj className="max-[799px]:h-11 max-[799px]:px-3" />
       </header>
 
-      <div className="flex min-h-0 flex-1 items-center justify-center max-[799px]:items-stretch min-[800px]:px-6 min-[800px]:pb-10">
-        <div className="flex h-full w-full max-w-[1120px] flex-col overflow-hidden max-[799px]:h-auto min-[800px]:h-[720px] min-[800px]:rounded-2xl min-[800px]:border min-[800px]:border-border min-[800px]:bg-white min-[800px]:bg-clip-padding min-[800px]:shadow-card">
-          {/* Pasek postępu (telefon); web ma kroki w nagłówku */}
+      {/* Web (NWOnboardingFlow .ob): dwie kolumny na całą stronę — kreator i podgląd; poniżej 1100 px bez podglądu */}
+      <div className="flex min-h-0 flex-1 items-center justify-center max-[799px]:items-stretch">
+        <div className="flex h-full w-full flex-col overflow-hidden max-[799px]:h-auto">
+          {/* Pasek postępu (telefon); web ma pasek kroków nad treścią */}
           <div
             role="progressbar"
             aria-label="Postęp onboardingu"
@@ -228,24 +200,50 @@ export function OnboardingWizard({
             ))}
           </div>
 
-          <div className="grid min-h-0 flex-1 grid-cols-[520px_1fr] max-[1100px]:grid-cols-1">
+          <div className="grid min-h-0 flex-1 grid-cols-2 max-[1100px]:grid-cols-1">
             <div className="flex min-h-0 flex-col">
+              {/* Nagłówek web (.ob-hd): logo i „Wyloguj” */}
+              <header className="flex flex-none items-center justify-between px-8 py-5 max-[799px]:hidden">
+                <RhytmLogo size={26} withWordmark />
+                <Wyloguj />
+              </header>
               {/* Bez paska przewijania (komentarz do makiety OnboardingGoals); kółko i gładzik dalej przewijają */}
-              <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-5 pt-4 pb-6 min-[800px]:gap-5 [scrollbar-width:none] min-[800px]:px-10 min-[800px]:pt-8 min-[800px]:pb-5 [&::-webkit-scrollbar]:hidden">
-                <Widok
-                  draft={draft}
-                  onChange={setDraft}
-                  userId={userId}
-                  avatarUrl={widocznyAvatar}
-                  onAvatarFile={ustawPodglad}
-                  firstVisit={firstVisit}
-                  now={now}
-                />
+              <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-5 pt-4 pb-6 [scrollbar-width:none] min-[800px]:px-8 min-[800px]:py-7 [&::-webkit-scrollbar]:hidden">
+                {/* Web: kolumna 470 px wyśrodkowana w pionie (.ob-f); na telefonie `contents`, więc układ bez zmian */}
+                <div className="contents min-[800px]:mx-auto min-[800px]:my-auto min-[800px]:flex min-[800px]:w-full min-[800px]:max-w-[470px] min-[800px]:flex-col min-[800px]:gap-[18px]">
+                  <nav aria-label="Kroki konfiguracji" className="flex gap-1.5 max-[799px]:hidden">
+                    {KROKI.map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        aria-label={`Krok ${k}: ${STEP_NAMES[k - 1]}`}
+                        aria-current={k === step ? "step" : undefined}
+                        disabled={k > reached || pending}
+                        onClick={() => router.push(`/onboarding/${k}`)}
+                        className="h-3.5 flex-1 cursor-pointer rounded-full border-0 bg-transparent px-0 py-[5px] outline-none focus-visible:shadow-focus disabled:cursor-default"
+                      >
+                        <span className={cn("block h-1 rounded-full", k <= step ? "bg-primary" : "bg-[#e4e4e7]")} />
+                      </button>
+                    ))}
+                  </nav>
+                  <span className="-mt-1.5 text-[13px] text-muted-foreground max-[799px]:hidden">
+                    {`Krok ${step} z 5 · ${STEP_NAMES[step - 1]}`}
+                  </span>
+                  <Widok
+                    draft={draft}
+                    onChange={setDraft}
+                    userId={userId}
+                    avatarUrl={widocznyAvatar}
+                    onAvatarFile={ustawPodglad}
+                    firstVisit={firstVisit}
+                    now={now}
+                  />
+                </div>
               </div>
 
               <div
                 data-testid="wizard-footer"
-                className="flex flex-none flex-col gap-2 border-t border-border bg-white px-5 pt-3 max-[799px]:sticky max-[799px]:bottom-0 max-[799px]:pb-[max(30px,env(safe-area-inset-bottom))] min-[800px]:flex-row min-[800px]:flex-wrap min-[800px]:items-center min-[800px]:bg-black/[.025] min-[800px]:px-10 min-[800px]:py-3.5"
+                className="flex flex-none flex-col gap-2 border-t border-border bg-white px-5 pt-3 max-[799px]:sticky max-[799px]:bottom-0 max-[799px]:pb-[max(30px,env(safe-area-inset-bottom))] min-[800px]:flex-row min-[800px]:flex-wrap min-[800px]:items-center min-[800px]:border-black/[.06] min-[800px]:px-8 min-[800px]:py-4"
               >
                 {/* Web: „Wstecz” w stopce; na telefonie jest w nagłówku */}
                 <Button
@@ -267,7 +265,7 @@ export function OnboardingWizard({
                     variant="ghost"
                     onClick={pomin}
                     disabled={pending}
-                    className="text-soft-foreground max-[799px]:order-2 max-[799px]:text-muted-foreground"
+                    className="text-muted-foreground max-[799px]:order-2"
                   >
                     Pomiń
                   </Button>
@@ -278,10 +276,10 @@ export function OnboardingWizard({
                   disabled={!mozeDalej}
                   className="max-[799px]:order-1 max-[799px]:w-full"
                 >
-                  {ostatni ? "Zacznij korzystać" : "Dalej"}
+                  {ostatni ? "Zacznij korzystać" : step === 3 ? "Dalej bez kalendarza" : "Dalej"}
                   <ChevronRight
                     aria-hidden="true"
-                    className={cn("size-4", ostatni && "hidden")}
+                    className={cn("size-4", ostatni && "max-[799px]:hidden")}
                     strokeWidth={2}
                   />
                 </Button>
@@ -296,14 +294,7 @@ export function OnboardingWizard({
               </div>
             </div>
 
-            <div className="relative overflow-hidden border-l border-border max-[1100px]:hidden">
-              <LivePreview
-                draft={draft}
-                step={step}
-                avatarUrl={widocznyAvatar}
-                now={now}
-              />
-            </div>
+            <LivePreview draft={draft} step={step} avatarUrl={widocznyAvatar} now={now} />
           </div>
         </div>
       </div>

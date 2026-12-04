@@ -47,21 +47,31 @@ beforeEach(() => {
 });
 
 describe("OnboardingWizard", () => {
-  it("puste imię blokuje „Dalej”; w nagłówku 5 kroków, dalsze niż zapisane nieaktywne", () => {
+  it("puste imię blokuje „Dalej”; pasek 5 kroków, dalsze niż zapisane nieaktywne", () => {
     const stopka = pokaz(1, { ...draft, name: "" }, 2);
     expect(stopka.getByRole("button", { name: "Dalej" })).toBeDisabled();
-    const kroki = within(screen.getByRole("navigation", { name: "Kroki" })).getAllByRole("button");
+    expect(screen.getByText("Krok 1 z 5 · Profil")).toBeInTheDocument();
+    const kroki = within(screen.getByRole("navigation", { name: "Kroki konfiguracji" })).getAllByRole("button");
+    expect(kroki.map((k) => k.getAttribute("aria-label"))).toEqual([
+      "Krok 1: Profil",
+      "Krok 2: Moduły",
+      "Krok 3: Kalendarz",
+      "Krok 4: Pierwszy dzień",
+      "Krok 5: Przypomnienia",
+    ]);
+    expect(kroki[0]).toHaveAttribute("aria-current", "step");
     expect(kroki.map((k) => k.hasAttribute("disabled"))).toEqual([false, false, true, true, true]);
   });
 
-  it("krok 2: pigułki i cel biegania; „Dalej” zapisuje i idzie do kroku 3", async () => {
+  it("krok 2: nagłówek „Krok 2 z 5 · Moduły”, cel biegania; „Dalej” zapisuje i idzie do kroku 3", async () => {
     const user = userEvent.setup();
     const stopka = pokaz(2);
-    expect(screen.queryByLabelText("Bieganie", { selector: "input" })).toBeNull();
+    expect(screen.getByText("Krok 2 z 5 · Moduły")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Cel tygodniowy: Bieganie")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Bieganie" }));
-    await user.clear(screen.getByLabelText("Bieganie", { selector: "input" }));
+    await user.clear(screen.getByLabelText("Cel tygodniowy: Bieganie"));
     expect(stopka.getByRole("button", { name: "Dalej" })).toBeDisabled();
-    await user.type(screen.getByLabelText("Bieganie", { selector: "input" }), "30");
+    await user.type(screen.getByLabelText("Cel tygodniowy: Bieganie"), "30");
     await user.click(stopka.getByRole("button", { name: "Dalej" }));
     expect(saveOnboardingStep).toHaveBeenCalledWith(2, expect.objectContaining({ weekly_km_goal: 30 }));
     expect(push).toHaveBeenCalledWith("/onboarding/3");
@@ -90,7 +100,16 @@ describe("OnboardingWizard", () => {
 
   it("krok 3 (Kalendarz): „Pomiń” zapisuje tylko postęp", async () => {
     const stopka = pokaz(3);
+    expect(screen.getByRole("heading", { level: 1, name: "Masz już kalendarz?" })).toBeInTheDocument();
     await userEvent.click(stopka.getByRole("button", { name: "Pomiń" }));
+    expect(saveOnboardingStep).toHaveBeenCalledWith(3, {});
+    expect(push).toHaveBeenCalledWith("/onboarding/4");
+  });
+
+  it("krok 3: „Dalej bez kalendarza” idzie do kroku 4", async () => {
+    const stopka = pokaz(3);
+    expect(stopka.queryByRole("button", { name: "Dalej" })).toBeNull();
+    await userEvent.click(stopka.getByRole("button", { name: "Dalej bez kalendarza" }));
     expect(saveOnboardingStep).toHaveBeenCalledWith(3, {});
     expect(push).toHaveBeenCalledWith("/onboarding/4");
   });

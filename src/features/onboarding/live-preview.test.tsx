@@ -23,23 +23,34 @@ const pokaz = (step: Step, d = draft) =>
   render(<LivePreview draft={d} step={step} avatarUrl={null} now={new Date("2026-11-17T09:00:00Z")} />);
 
 describe("LivePreview", () => {
-  it("pokazuje powitanie, kategorie, strony po polsku i bloki w wybranym zegarze", () => {
+  it("pokazuje powitanie, kategorie, stałe pozycje paska i bloki w wybranym zegarze", () => {
     pokaz(3);
-    expect(screen.getByText("Dzień dobry, Mejson")).toBeInTheDocument();
+    expect(screen.getByText("Wydarzenia z kalendarza trafią do planu dnia")).toBeInTheDocument();
+    expect(screen.getByText("Cześć, Mejson")).toBeInTheDocument();
+    expect(screen.getByText("Warszawa")).toBeInTheDocument();
     expect(screen.getByTestId("pv-cats")).toHaveTextContent("Studia");
-    expect(screen.getByTestId("pv-pages")).toHaveTextContent("Subskrypcje");
+    expect(screen.getByTestId("pv-side")).toHaveTextContent("DziśKalendarzSportNawyki i senSubskrypcje");
     expect(screen.getByTestId("pv-block")).toHaveTextContent("2:00 PM");
+    expect(screen.getByText("1 pozycja")).toBeInTheDocument();
     expect(screen.queryByTestId("pv-toast")).toBeNull();
   });
 
-  it("bez bloków: pusty dzień", () => {
+  it("krok 2: podpis, wybrane moduły w pasku albo „Brak dodatkowych modułów”; pusty dzień", () => {
     pokaz(2, { ...draft, blocks: [] });
+    expect(screen.getByText("Pasek boczny buduje się z Twoich wyborów")).toBeInTheDocument();
+    expect(screen.getByTestId("pv-mods")).toHaveTextContent("Brak dodatkowych modułów");
     expect(screen.getByText("Pusty dzień. W kroku 4 dodasz pierwsze bloki.")).toBeInTheDocument();
+    expect(screen.getByText("pusto")).toBeInTheDocument();
   });
 
-  it("awatar podglądu jest zielony na webie", () => {
+  it("wybrane moduły w kolejności z kafelków", () => {
+    pokaz(2, { ...draft, uses: ["web", "pass"] });
+    expect(screen.getByTestId("pv-mods")).toHaveTextContent("ModułyHasłaStrony WWW");
+  });
+
+  it("awatar podglądu jest zielony", () => {
     pokaz(1);
-    expect(screen.getByText("M")).toHaveClass("min-[800px]:bg-[#e3ede5]", "min-[800px]:text-brand-foreground");
+    expect(screen.getByText("M")).toHaveClass("bg-[#e3ede5]", "text-brand-foreground");
   });
 
   it("w kroku 5 ze zgodą pokazuje dymek przypomnienia", () => {

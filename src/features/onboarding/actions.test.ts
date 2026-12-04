@@ -61,6 +61,13 @@ describe("saveOnboardingStep", () => {
     expect(from).not.toHaveBeenCalled();
   });
 
+  it("po zakończeniu onboardingu (onboarded_at) nic nie zapisuje i wraca na Dziś", async () => {
+    tables.profiles = fakeTable({ single: { onboarded_at: "2026-11-27T10:00:00Z" } });
+    await expect(saveOnboardingStep(2, krok2)).rejects.toThrow("REDIRECT:/dzis");
+    expect(tables.profiles.update).not.toHaveBeenCalled();
+    expect(tables.activity_kinds.insert).not.toHaveBeenCalled();
+  });
+
   it("krok 2: wybory, strony (Subskrypcje zawsze) i tylko cele wybranych; postęp na 3", async () => {
     expect(await saveOnboardingStep(2, krok2)).toEqual({ ok: true });
     expect(tables.activity_kinds.insert).not.toHaveBeenCalled();

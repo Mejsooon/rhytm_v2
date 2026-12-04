@@ -232,18 +232,18 @@ test.describe("ekrany z sesją", () => {
     }
   });
 
-  test("zrzuty /onboarding/1–4 (makiety S2OnboardingFlow / CMOnboarding)", async ({
+  test("zrzuty /onboarding/1–5 (makiety NWOnboardingFlow / MNOnboardingFlow)", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
     const haslo = randomPassword();
     await createUserAtOnboardingEnd(email, haslo);
     await logInViaForm(page, email, haslo);
-    await expect(page).toHaveURL(/\/onboarding\/4$/);
-    for (const krok of [1, 2, 3, 4]) {
+    await expect(page).toHaveURL(/\/onboarding\/5$/);
+    for (const krok of [1, 2, 3, 4, 5]) {
       await page.goto(`/onboarding/${krok}`);
       await expect(
-        page.getByRole("button", { name: /^(Dalej|Zacznij korzystać)$/ }).locator("visible=true"),
+        page.getByRole("button", { name: /^(Dalej|Dalej bez kalendarza|Zacznij korzystać)$/ }).locator("visible=true"),
       ).toBeVisible();
       await zrzut(page, `onboarding-${krok}`, info.project.name);
     }

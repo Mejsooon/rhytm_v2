@@ -132,14 +132,18 @@ const PODPOWIEDZI: [UseKey, DraftBlock][] = [
   ["dom", { start: "20:00", end: "20:30", title: "Zakupy i pranie", category: "Dom" }],
   ["run", { start: "17:00", end: "18:00", title: "Bieg 8 km", category: "Sport" }],
   ["gym", { start: "16:00", end: "17:30", title: "Siłownia — Push", category: "Sport" }],
-  ["oth", { start: "19:00", end: "20:00", title: "Tenis", category: "Sport" }],
+  ["oth", { start: "19:00", end: "20:00", title: "Trening", category: "Sport" }],
 ];
 
-// Podpowiedzi z wyborów, bez tych, które już są na liście
-export function suggestions(uses: UseKey[], blocks: DraftBlock[]): DraftBlock[] {
-  return PODPOWIEDZI.filter(([k, b]) => uses.includes(k) && !blocks.some((x) => x.title === b.title)).map(
-    ([, b]) => b,
-  );
+// Podpowiedzi z wyborów, bez tych, które już są na liście; inny sport ma nazwę pierwszego wybranego
+export function suggestions(
+  uses: UseKey[],
+  blocks: DraftBlock[],
+  otherSports: OnboardingDraft["otherSports"] = [],
+): DraftBlock[] {
+  return PODPOWIEDZI.map(([k, b]) => [k, k === "oth" && otherSports[0] ? { ...b, title: otherSports[0].name } : b] as const)
+    .filter(([k, b]) => uses.includes(k) && !blocks.some((x) => x.title === b.title))
+    .map(([, b]) => b);
 }
 
 // „08:30” → 510; zły zapis → null

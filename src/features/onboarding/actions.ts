@@ -69,6 +69,15 @@ export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<
   }
   const blad = { ok: false as const, message: BLAD_ZAPISU };
 
+  // Karta otwarta przed zakończeniem onboardingu nie może nic nadpisać (np. przywrócić Subskrypcji z kosza)
+  const { data: stan, error: bladStanu } = await supabase
+    .from("profiles")
+    .select("onboarded_at")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (bladStanu) return blad;
+  if (stan?.onboarded_at) redirect("/dzis");
+
   if (step === 1) {
     const d = parsed.data as z.infer<(typeof onboardingStepSchemas)[1]>;
     // Avatar to dokładnie plik {user_id}/avatar.{ext} (bez podfolderów i "..")
