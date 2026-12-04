@@ -184,8 +184,8 @@ export function OnboardingWizard({
       </header>
 
       {/* Web (NWOnboardingFlow .ob): dwie kolumny na całą stronę — kreator i podgląd; poniżej 1100 px bez podglądu */}
-      <div className="flex min-h-0 flex-1 items-center justify-center max-[799px]:items-stretch">
-        <div className="flex h-full w-full flex-col overflow-hidden max-[799px]:h-auto">
+      <div className="flex min-h-0 flex-1 items-stretch justify-center">
+        <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden max-[799px]:flex-none">
           {/* Pasek postępu (telefon); web ma pasek kroków nad treścią */}
           <div
             role="progressbar"
