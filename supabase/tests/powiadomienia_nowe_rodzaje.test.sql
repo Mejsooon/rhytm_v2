@@ -1,5 +1,5 @@
 begin;
-select plan(36);
+select plan(39);
 
 -- Nowe rodzaje powiadomień: trening w planie (sesje i szablony), odnowione, rekord i seria.
 -- A: Europe/Warsaw, urządzenie włączone, rekordy wyłączone, odnowione włączone (reszta domyślna).
@@ -140,9 +140,9 @@ select is(public.add_event_notification('streak', 'h1:7', 'Woda: 7 dni z rzędu'
 select is(public.add_event_notification('streak', 'h1:7', 'Woda: 7 dni z rzędu', 'Nawyki · seria', '/nawyki/h1'),
   false, 'ta sama seria tego dnia drugi raz: bez wpisu');
 select results_eq(
-  $$select n.user_id, n.for_date from public.notifications as n where n.kind = 'streak'$$,
-  $$values ('00000000-0000-0000-0000-0000000008a1'::uuid, (now() at time zone 'Europe/Warsaw')::date)$$,
-  'wpis należy do wołającego, dzień w strefie profilu');
+  $select n.user_id, n.ref, n.for_date from public.notifications as n where n.kind = 'streak'$,
+  $values ('00000000-0000-0000-0000-0000000008a1'::uuid, '00000000-0000-0000-0000-0000000008a1:h1:7'::text, (now() at time zone 'Europe/Warsaw')::date)$,
+  'wpis należy do wołającego, ref z prefiksem użytkownika, dzień w strefie profilu');
 select throws_ok(
   $$select public.add_event_notification('habit', 'h1', 't', 'b', '/nawyki')$$,
   '22023', null, 'inne rodzaje odrzucone');
@@ -150,6 +150,10 @@ select is(public.add_event_notification('record', 'r:a1', 'Nowy rekord', 'Sport'
   false, 'rekordy wyłączone: bez wpisu');
 select is(public.add_event_notification('streak', 'h1:10', 'Woda', 'Nawyki', '//evil.example'),
   false, 'adres spoza aplikacji odrzucony');
+select is(public.add_event_notification('streak', 'h1:10', 'Woda', 'Nawyki', '/' || chr(92) || 'evil.example'),
+  false, 'adres z odwrotnym ukośnikiem odrzucony');
+select is(public.add_event_notification('streak', 'h1:10', 'Woda', 'Nawyki', '/nawyki' || chr(10)),
+  false, 'adres ze znakiem sterującym odrzucony');
 select throws_ok(
   $$insert into public.notifications (user_id, kind, ref, for_date, title, body, url)
     values ('00000000-0000-0000-0000-0000000008b1', 'streak', 'h9:7', '2026-12-03', 't', 'b', '/')$$,
@@ -158,6 +162,8 @@ select throws_ok(
 -- B: rekord i push z crona
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000008b1","role":"authenticated"}', true);
 select is((select count(*) from public.notifications as n where n.kind = 'streak'), 0::bigint, 'B nie widzi serii A');
+select is(public.add_event_notification('streak', 'h1:7', 'Bieganie: 7 dni z rzędu', 'Nawyki · seria', '/nawyki/h1'),
+  true, 'B z tym samym p_ref co A: własny wpis, bez blokady');
 select is(public.add_event_notification('record', 'r:b1', 'Nowy rekord: Przysiad 100 kg', 'Siłownia · rekord', '/sport'),
   true, 'B: rekord zapisany');
 
@@ -172,11 +178,11 @@ create temp table w6 as select * from public.claim_due_notifications(now());
 select results_eq(
   $$select w.endpoint, w.title, w.body, w.tag, w.url from w5 as w where w.kind = 'record'$$,
   $$values ('https://fcm.googleapis.com/fcm/send/b81'::text, 'Nowy rekord: Przysiad 100 kg'::text, 'Siłownia · rekord'::text,
-            'record-r:b1'::text, '/sport'::text)$$,
+            'record-00000000-0000-0000-0000-0000000008b1:r:b1'::text, '/sport'::text)$$,
   'rekord B idzie pushem');
-select is((select count(*) from public.push_log as pl where pl.kind = 'record' and pl.ref = 'r:b1'), 1::bigint,
+select is((select count(*) from public.push_log as pl where pl.kind = 'record' and pl.ref = '00000000-0000-0000-0000-0000000008b1:r:b1'), 1::bigint,
   'push_log: rekord zapisany');
-select is((select w.endpoint from w5 as w where w.kind = 'streak'), 'https://fcm.googleapis.com/fcm/send/a81',
+select is((select w.endpoint from w5 as w where w.tag = 'streak-00000000-0000-0000-0000-0000000008a1:h1:7'), 'https://fcm.googleapis.com/fcm/send/a81',
   'seria A idzie pushem na urządzenie A');
 select is((select count(*) from w6 as w where w.kind in ('record', 'streak')), 0::bigint,
   'drugie wywołanie nie wysyła zdarzeń drugi raz');

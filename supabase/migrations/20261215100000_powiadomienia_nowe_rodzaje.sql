@@ -448,6 +448,7 @@ as $$
       nt.for_date,
       nt.title,
       nt.body,
+      -- ref ma już prefiks użytkownika ('<user_id>:<p_ref>', add_event_notification)
       nt.kind || '-' || nt.ref as tag,
       nt.url,
       u.push
@@ -511,6 +512,7 @@ $$;
 -- 4. Zdarzenia z aplikacji: rekord i seria. Wpis zawsze dla zalogowanego (auth.uid()), nigdy dla innego konta.
 -- Zwraca true, gdy wpis powstał; false, gdy rodzaj jest wyłączony, dane są złe albo wpis już jest
 -- (unique (kind, ref, for_date): powtórne odhaczenie tego samego dnia nie dubluje serii).
+-- Format zapisanego refu: '<user_id>:<p_ref>' (p_ref do 100 znaków).
 create function public.add_event_notification(p_kind text, p_ref text, p_title text, p_body text, p_url text)
 returns boolean
 language plpgsql
@@ -530,9 +532,14 @@ begin
     raise exception 'Nieznany rodzaj powiadomienia' using errcode = '22023';
   end if;
 
-  -- Adres tylko wewnętrzny: „/…”, bez „//” i „/\” (przeglądarka czyta je jak inny serwer)
+  -- Adres tylko wewnętrzny: „/…”, bez „//”, bez odwrotnego ukośnika (chr(92); „/\host” przeglądarka czyta jak
+  -- inny serwer) i bez znaków sterujących (tab, nowa linia) w adresie i refie
   if p_ref is null or p_title is null or p_body is null or p_url is null
-    or p_url !~ '^/([^/\]|$)'
+    or left(p_url, 1) <> '/'
+    or left(p_url, 2) = '//'
+    or position(chr(92) in p_url) > 0
+    or p_url ~ '[[:cntrl:]]'
+    or p_ref ~ '[[:cntrl:]]'
     or length(p_ref) > 100 or length(p_title) > 200 or length(p_body) > 300 or length(p_url) > 300 then
     return false;
   end if;
@@ -556,7 +563,9 @@ begin
   end if;
 
   insert into public.notifications (user_id, kind, ref, for_date, title, body, url)
-  values (v_user, p_kind, p_ref, (now() at time zone v_strefa)::date, p_title, p_body, p_url)
+  -- Zapisany ref = '<user_id>:<p_ref>': klucz unikalności i push_log nie mają użytkownika, więc bez prefiksu
+  -- cudzy wpis z tym samym p_ref zablokowałby powiadomienie. Tag pusha w cronie: '<kind>-<user_id>:<p_ref>'.
+  values (v_user, p_kind, v_user::text || ':' || p_ref, (now() at time zone v_strefa)::date, p_title, p_body, p_url)
   on conflict (kind, ref, for_date) do nothing
   returning id into v_id;
 
