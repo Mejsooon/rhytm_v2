@@ -12,7 +12,7 @@ import type { EffectiveView } from "../table-views";
 // Przycisk paska (.tb z S2Table): 30 px, szary 13 px; „on” (aktywne grupowanie, filtr, ukryte pola) z tłem 5 %
 export const PRZYCISK_PASKA =
   "inline-flex h-[30px] flex-none cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 font-[inherit] text-[13px] font-medium whitespace-nowrap text-muted-foreground outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus aria-expanded:bg-black/[.04] aria-expanded:text-foreground";
-export const PRZYCISK_PASKA_ON = "bg-black/[.05] text-foreground";
+export const PRZYCISK_PASKA_ON = "bg-black/[.05] text-foreground min-[800px]:bg-brand-soft min-[800px]:text-brand-foreground";
 // Plakietka liczby przy przycisku (.bdg.sec)
 export const PLAKIETKA =
   "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-md bg-muted px-[5px] text-xs leading-none font-medium text-foreground tabular-nums";

@@ -97,7 +97,10 @@ export function ViewTabs({
               }}
               className={cn(ZAKLADKA, kropki ? "mr-0" : "mr-[18px]")}
             >
-              {t.name} <span className="text-xs text-[#a3a3a3] tabular-nums">{t.count}</span>
+              {t.name}{" "}
+              <span className={cn("text-xs text-[#a3a3a3] tabular-nums", aktywna && "min-[800px]:rounded-md min-[800px]:bg-subtle min-[800px]:px-1.5 min-[800px]:text-[#18181b]")}>
+                {t.count}
+              </span>
             </button>
             {kropki && (
               <ActionPopover

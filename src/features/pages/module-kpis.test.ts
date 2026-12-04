@@ -30,7 +30,7 @@ describe("moduleKpis", () => {
   it("Książki: przeczytane w roku z celem, czytam, średnia, do przeczytania", () => {
     const { fields, rows } = tabela("books", KSIAZKI);
     expect(moduleKpis("books", fields, rows, DZIS)).toEqual([
-      { label: "Przeczytane w 2026", value: "6", unit: "/ 12", delta: "cel roczny 50%", tone: "lime" },
+      { label: "Przeczytane w 2026", value: "6", unit: "/ 12", delta: "cel roczny 50%", tone: "eq", bar: 50 },
       { label: "Czytam teraz", value: "2", delta: "w trakcie", tone: "eq" },
       { label: "Średnia ocena", value: "4,1", unit: "/ 5", delta: "7 ocen", tone: "eq" },
       { label: "Do przeczytania", value: "2", delta: "na liście", tone: "eq" },
@@ -40,7 +40,7 @@ describe("moduleKpis", () => {
   it("Książki: własny cel, cel osiągnięty i brak ocen", () => {
     const { fields, rows } = tabela("books", KSIAZKI.slice(4, 6).map((w) => ({ ...w, Ocena: undefined })));
     const [przeczytane, , srednia] = moduleKpis("books", fields, rows, DZIS, { yearGoal: 2 });
-    expect(przeczytane).toMatchObject({ value: "2", unit: "/ 2", delta: "cel roczny 100%", tone: "up" });
+    expect(przeczytane).toMatchObject({ value: "2", unit: "/ 2", delta: "cel roczny 100%", tone: "up", bar: 100 });
     expect(srednia).toMatchObject({ value: "—", delta: "0 ocen" });
   });
 
