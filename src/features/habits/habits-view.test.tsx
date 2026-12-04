@@ -361,6 +361,37 @@ describe("karta „Dziś” (NWHabits, .hh)", () => {
     expect(dni[6]).toHaveTextContent("wt 17");
   });
 
+  it("odhaczony nawyk X/tydz.: pierścień i podtytuł z tych samych liczb, słupek równy komórce heatmapy", () => {
+    const d = dane();
+    d.habits.push({
+      id: "h3",
+      name: "Basen",
+      remindAt: null,
+      showOnToday: true,
+      createdAt: "",
+      schedules: [{ validFrom: "2026-11-01", type: "times_per_week" as const, weekdays: [], timesPerWeek: 3 }],
+    });
+    d.checks = [
+      { habitId: "h1", date: "2026-11-17" },
+      { habitId: "h3", date: "2026-11-17" },
+      { habitId: "h3", date: "2026-11-16" },
+    ];
+    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
+    const web = within(screen.getByTestId("web-nawyki"));
+    expect(web.getByText("Wtorek, 17 listopada · 2 z 3 nawyków zrobione dziś")).toBeInTheDocument();
+    expect(web.getByText("Odhaczasz też na ekranie Dziś · 2 z 3 dziś")).toBeInTheDocument();
+    const k = within(karta());
+    expect(k.getByRole("img", { name: "2 z 3 nawyków zrobione dziś" })).toBeInTheDocument();
+    expect(k.getByText("2/3")).toBeInTheDocument();
+    expect(k.getByText("zostało 1")).toBeInTheDocument();
+    expect(k.getByText("Jeszcze dziś: Czytanie 20 min.")).toBeInTheDocument();
+    // 16.11: tylko X/tydz. odhaczony → 1 z 3 = 33% na słupku i w heatmapie
+    expect(web.getByLabelText("16.11.2026 · 1 z 3 nawyków")).toBeInTheDocument();
+    const wykres = k.getByRole("img", { name: /^Odsetek zrobionych nawyków/ });
+    expect(wykres.getAttribute("aria-label")).toContain("pn 16 33%");
+    expect(wykres.querySelectorAll("i")[5]).toHaveStyle({ height: "33%" });
+  });
+
   it("3 kafelki KPI bez „Dziś” dla tygodnia i miesiąca", async () => {
     render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
     const k = within(karta());

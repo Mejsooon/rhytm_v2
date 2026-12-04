@@ -146,20 +146,18 @@ export function HabitsView({
   });
   const noweKonto = data.habits.length === 0 && data.sleepLogs.length === 0;
 
-  // Karta „Dziś” (NWHabits .hh): pierścień z nawyków zaplanowanych na dziś (X/tydz. się nie liczą)
-  const zaplanowaneDzis = aktywne.filter((h) => isPlanned(h, data.today));
-  const zostale = zaplanowaneDzis.filter((h) => !checks.get(h.id)?.has(data.today)).map((h) => h.name);
-  const pierscien = { zrobione: zaplanowaneDzis.length - zostale.length, doZrobienia: zaplanowaneDzis.length, zostale };
+  // Karta „Dziś” (NWHabits .hh): pierścień z tego samego `dzis` co podtytuł i „Odhaczasz też” (jak due/doneN
+  // w makiecie). Pozostałe = zaplanowane i nieodhaczone; X/tydz. wchodzi do dayStats tylko odhaczony, więc planned − done = zostale.
+  const zostale = aktywne.filter((h) => isPlanned(h, data.today) && !checks.get(h.id)?.has(data.today)).map((h) => h.name);
+  const pierscien = { zrobione: dzis.done, doZrobienia: dzis.planned, zostale };
   // Bez zaplanowanych: wypełnienie 0 i „komplet”, jak w skrypcie makiety
   const procentDzis = pierscien.doZrobienia === 0 ? 0 : Math.round((pierscien.zrobione / pierscien.doZrobienia) * 100);
-  // Dziś i 6 dni wstecz: % odhaczonych wśród zaplanowanych tego dnia; dzień bez planu = 0 %
+  // Dziś i 6 dni wstecz: ten sam % co komórka heatmapy (dayStats); dzień bez planu = 0 %
   const ostatnie7 = [6, 5, 4, 3, 2, 1, 0].map((wstecz) => {
     const d = addDays(data.today, -wstecz);
-    const plan = aktywne.filter((h) => isPlanned(h, d));
-    const zrobione = plan.filter((h) => checks.get(h.id)?.has(d)).length;
     return {
       etykieta: `${SKROTY_DNI[weekdayOf(d) - 1]} ${Number(d.slice(8, 10))}`,
-      procent: plan.length === 0 ? 0 : Math.round((zrobione / plan.length) * 100),
+      procent: dayStats(aktywne, checks, d, data.today).percent ?? 0,
       dzis: wstecz === 0,
     };
   });
@@ -262,7 +260,7 @@ export function HabitsView({
                       cy="74"
                       r="62"
                       fill="none"
-                      stroke="#3f7350"
+                      className="stroke-brand"
                       strokeWidth="12"
                       strokeLinecap="round"
                       pathLength={100}
