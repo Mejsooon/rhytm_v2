@@ -26,8 +26,9 @@ import { SidebarToggle } from "./sidebar-toggle";
 // Pozycja z NWSidebar: 32 px, odstęp 10 px, promień 8 px, 14 px / 500
 const POZYCJA =
   "flex h-8 items-center gap-2.5 rounded-[8px] px-2 text-sm font-medium no-underline transition-colors outline-none focus-visible:shadow-focus";
-// Aktywna pozycja to biała karta (northwind.css „aktywna pozycja jako biała karta”)
-const POZYCJA_AKTYWNA = "bg-white text-foreground shadow-[0_0_0_1px_rgba(0,0,0,.08),0_1px_2px_rgba(0,0,0,.05)]";
+// Aktywna pozycja: tło brand-soft, etykieta w kolorze brand-foreground (bez Kosza)
+const POZYCJA_AKTYWNA = "bg-brand-soft text-foreground";
+const ETYKIETA_AKTYWNA = "text-brand-foreground";
 // Nieaktywna: tekst #3f3f46, najechanie tło 4%
 const POZYCJA_ZWYKLA = "text-[#3f3f46] hover:bg-black/[.04] hover:text-foreground";
 // Nagłówek grupy .sb-g z odstępem 16 px
@@ -180,7 +181,7 @@ export function AppSidebar({
     return (
       <nav
         aria-label="Główna nawigacja (zwinięta)"
-        className="sticky top-0 flex h-dvh w-14 flex-none flex-col items-center gap-0.5 overflow-y-auto border-r border-border-soft bg-panel px-2.5 py-2 text-foreground max-[799px]:hidden"
+        className="sticky top-0 flex h-dvh w-14 flex-none flex-col items-center gap-0.5 overflow-y-auto border-r border-border-soft bg-white px-2.5 py-2 text-foreground max-[799px]:hidden"
       >
         <span className="grid h-10 flex-none place-items-center">
           <RhytmLogo size={22} />
@@ -320,7 +321,7 @@ export function AppSidebar({
             className={cn(klasaPozycji(aktywna(href)), "pr-8")}
           >
             <PageIcon icon={strona.icon} size={16} />
-            <span className="min-w-0 flex-1 truncate">{tytul}</span>
+            <span className={cn("min-w-0 flex-1 truncate", aktywna(href) && ETYKIETA_AKTYWNA)}>{tytul}</span>
           </Link>
         )}
         {edytowana !== strona.id && (
@@ -376,12 +377,11 @@ export function AppSidebar({
     <nav
       aria-label="Główna nawigacja"
       // Na telefonie nawigacja to dolny pasek
-      className="sticky top-0 hidden h-dvh w-[232px] flex-none flex-col gap-0.5 overflow-y-auto border-r border-border-soft bg-panel p-2 text-sm text-foreground min-[800px]:flex"
+      className="sticky top-0 hidden h-dvh w-[232px] flex-none flex-col gap-[3px] overflow-y-auto border-r border-border-soft bg-white px-2 py-3 text-sm text-foreground min-[800px]:flex"
     >
-      {/* Logo i nazwa 14 px / 600 w wierszu 40 px, dzwonek, zwijanie */}
-      <div className="flex h-10 items-center gap-2 px-2">
-        <RhytmLogo size={22} />
-        <span className="flex-1 text-sm font-semibold tracking-[-0.01em]">rhytm</span>
+      {/* Logo 26 px z wektorowym napisem w wierszu 48 px, dzwonek, zwijanie */}
+      <div className="flex h-12 items-center gap-2 pr-1 pl-2">
+        <RhytmLogo size={26} withWordmark className="flex-1" />
         <NotificationBell />
         <SidebarToggle placement="sidebar" />
       </div>
@@ -392,7 +392,7 @@ export function AppSidebar({
         onClick={openSearch}
         className={cn(
           POZYCJA,
-          "mt-0.5 mb-2 flex-none cursor-pointer border-0 bg-transparent text-left font-normal text-[#52525b] hover:bg-black/[.04] hover:text-foreground",
+          "mb-1.5 flex-none cursor-pointer border-0 bg-subtle text-left font-normal text-[#52525b] hover:bg-black/[.04] hover:text-foreground",
         )}
       >
         <Search size={16} aria-hidden="true" />
@@ -403,7 +403,7 @@ export function AppSidebar({
       {gorne.map(({ key, label, href, icon: Ikona }) => (
         <Link key={key} href={href} aria-current={aktywna(href) ? "page" : undefined} className={klasaPozycji(aktywna(href))}>
           <Ikona size={16} aria-hidden="true" />
-          {label}
+          <span className={aktywna(href) ? ETYKIETA_AKTYWNA : undefined}>{label}</span>
           {licznik(key) !== undefined && (
             <>
               {" "}
@@ -456,7 +456,7 @@ export function AppSidebar({
           className={klasaPozycji(aktywna(hasla.href))}
         >
           <hasla.icon size={16} aria-hidden="true" />
-          {hasla.label}
+          <span className={aktywna(hasla.href) ? ETYKIETA_AKTYWNA : undefined}>{hasla.label}</span>
           {counts.hasla !== undefined && (
             <>
               {" "}
@@ -489,7 +489,7 @@ export function AppSidebar({
                 >
                   <Check size={10} strokeWidth={3} />
                 </span>
-                <span className="min-w-0 flex-1 truncate">{h.name}</span>
+                <span className={cn("min-w-0 flex-1 truncate", aktywna(href) && ETYKIETA_AKTYWNA)}>{h.name}</span>
                 <span className={LICZNIK} aria-label={`${h.percent}% dni w tym miesiącu`}>
                   {`${h.percent}%`}
                 </span>
@@ -544,7 +544,7 @@ export function AppSidebar({
         className={klasaPozycji(ustawieniaAktywne)}
       >
         <Settings size={16} aria-hidden="true" />
-        Ustawienia
+        <span className={ustawieniaAktywne ? ETYKIETA_AKTYWNA : undefined}>Ustawienia</span>
       </Link>
       {/* Kosz zawsze czerwony; najechanie tło #fef2f2 */}
       <Link
@@ -554,7 +554,7 @@ export function AppSidebar({
           POZYCJA,
           "text-[#b91c1c]",
           aktywna("/ustawienia/kosz")
-            ? "bg-white shadow-[0_0_0_1px_rgba(0,0,0,.08),0_1px_2px_rgba(0,0,0,.05)]"
+            ? "bg-brand-soft"
             : "hover:bg-[#fef2f2]",
         )}
       >

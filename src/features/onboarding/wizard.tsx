@@ -158,7 +158,7 @@ export function OnboardingWizard({
     <div className="flex min-h-dvh flex-1 flex-col bg-panel text-sm leading-[1.45] text-foreground tabular-nums">
       {/* Nagłówek web */}
       <header className="flex h-16 flex-none items-center gap-2 px-6 max-[799px]:hidden">
-        <RhytmLogo size={24} withWordmark className="gap-2" />
+        <RhytmLogo size={26} withWordmark />
         {/* Szara odznaka kroku (.bdg.sec.lg z COnboarding), „Wyloguj” jak .btng.sm */}
         <nav aria-label="Kroki" className="mx-auto flex items-center gap-5">
           {KROKI.map((k) => (

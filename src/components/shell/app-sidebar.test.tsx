@@ -123,6 +123,8 @@ describe("AppSidebar", () => {
       within(nav).getByRole("link", { name: "Kosz" }),
       within(nav).getByRole("button", { name: /Mejson/ }),
     );
+    expect(nav).toHaveClass("bg-white");
+    expect(within(nav).getByRole("button", { name: /Szukaj/ })).toHaveClass("bg-subtle");
     expect(within(nav).getByRole("link", { name: "Subskrypcje" })).toHaveAttribute("href", "/subskrypcje");
     expect(within(nav).getByRole("link", { name: "Hasła" })).toHaveAttribute("href", "/hasla");
     expect(within(nav).getByRole("link", { name: "Ustawienia" })).toHaveAttribute("href", "/ustawienia/ogolne");
@@ -152,13 +154,18 @@ describe("AppSidebar", () => {
     const { rerender } = render(<AppSidebar user={uzytkownik} />);
     const kalendarz = screen.getByRole("link", { name: "Kalendarz" });
     expect(kalendarz).toHaveAttribute("aria-current", "page");
-    expect(kalendarz).toHaveClass("bg-white", "h-8", "rounded-[8px]");
+    expect(kalendarz).toHaveClass("bg-brand-soft", "h-8", "rounded-[8px]");
+    expect(kalendarz).not.toHaveClass("bg-white");
+    expect(within(kalendarz).getByText("Kalendarz")).toHaveClass("text-brand-foreground");
     expect(screen.getByRole("link", { name: "Dziś" })).not.toHaveAttribute("aria-current");
-    expect(screen.getByRole("link", { name: "Dziś" })).not.toHaveClass("bg-white");
+    expect(screen.getByRole("link", { name: "Dziś" })).not.toHaveClass("bg-brand-soft");
 
     sciezka = "/ustawienia/kosz";
     rerender(<AppSidebar user={uzytkownik} />);
-    expect(screen.getByRole("link", { name: "Kosz" })).toHaveAttribute("aria-current", "page");
+    const kosz = screen.getByRole("link", { name: "Kosz" });
+    expect(kosz).toHaveAttribute("aria-current", "page");
+    expect(kosz).toHaveClass("bg-brand-soft");
+    expect(within(kosz).getByText("Kosz")).not.toHaveClass("text-brand-foreground");
     expect(screen.getByRole("link", { name: "Ustawienia" })).not.toHaveAttribute("aria-current");
   });
 
@@ -296,8 +303,8 @@ describe("AppSidebar", () => {
     expect(linki[0]).toHaveAttribute("href", "/strony/b");
     poKolei(...linki);
     expect(linki[0]).toHaveAttribute("aria-current", "page");
-    expect(linki[0]).toHaveClass("bg-white");
-    expect(linki[1]).not.toHaveClass("bg-white");
+    expect(linki[0]).toHaveClass("bg-brand-soft");
+    expect(linki[1]).not.toHaveClass("bg-brand-soft");
   });
 
   it("F2 na aktywnej stronie włącza edycję nazwy: Enter zapisuje, Esc anuluje", async () => {

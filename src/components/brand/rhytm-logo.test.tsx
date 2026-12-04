@@ -3,25 +3,25 @@ import { describe, expect, it } from "vitest";
 import { RhytmLogo } from "./rhytm-logo";
 
 describe("RhytmLogo", () => {
-  it("rysuje 9 kwadratów, w tym dokładnie jeden akcentowy", () => {
+  it("rysuje 9 kwadratów z kolorami z makiety, bez krycia", () => {
     const { container } = render(<RhytmLogo />);
-    expect(container.querySelectorAll("rect")).toHaveLength(9);
-    expect(container.querySelectorAll('rect[fill="#15803d"]')).toHaveLength(1);
+    const kwadraty = [...container.querySelectorAll("rect")];
+    expect(kwadraty.map((k) => k.getAttribute("fill"))).toEqual([
+      "#18181b", "#3f7350", "#c9dccd", "#3f7350", "#c9dccd", "#fde68a", "#c9dccd", "#18181b", "#3f7350",
+    ]);
+    expect(container.querySelectorAll("rect[opacity]")).toHaveLength(0);
+    expect(screen.getByRole("img", { name: "rhytm" })).toBeInTheDocument();
   });
 
-  it("ciemne kwadraty mają kolor foreground (#18181b), nie #171717", () => {
+  it("bez withWordmark jest jeden svg", () => {
     const { container } = render(<RhytmLogo />);
-    expect(container.querySelectorAll("rect.fill-foreground")).toHaveLength(8);
-    expect(container.querySelectorAll('rect[fill="#171717"]')).toHaveLength(0);
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
   });
 
-  it("z withWordmark pokazuje napis rhytm", () => {
-    render(<RhytmLogo withWordmark />);
-    expect(screen.getByText("rhytm")).toBeInTheDocument();
-  });
-
-  it("bez withWordmark nie ma napisu", () => {
-    render(<RhytmLogo />);
-    expect(screen.queryByText("rhytm")).not.toBeInTheDocument();
+  it("z withWordmark dochodzi wektorowy napis z pięciu ścieżek", () => {
+    const { container } = render(<RhytmLogo withWordmark />);
+    const napis = container.querySelector('svg[viewBox="0 36 494 140"]');
+    expect(container.querySelectorAll("svg")).toHaveLength(2);
+    expect(napis?.querySelectorAll("path")).toHaveLength(5);
   });
 });

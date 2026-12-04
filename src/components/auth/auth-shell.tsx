@@ -37,7 +37,7 @@ export function AuthShell({
   return (
     <div className="flex min-h-dvh flex-1 flex-col bg-white text-sm leading-[1.21] text-foreground min-[800px]:bg-panel">
       <header className="flex items-center justify-between px-6 py-4 max-[799px]:hidden">
-        <RhytmLogo size={24} withWordmark className="gap-2" />
+        <RhytmLogo size={26} withWordmark />
         {headerAction && (
           <Button asChild variant="secondary" size="md">
             <Link href={headerAction.href}>{headerAction.label}</Link>
