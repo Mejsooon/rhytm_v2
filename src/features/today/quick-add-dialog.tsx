@@ -1,10 +1,10 @@
 "use client";
 
-// Okno „Szybko dodaj” wg S2QuickAdd: jedno pole, podgląd „Rozumiem to tak”, przykłady.
+// Okno „Szybko dodaj” wg S2QuickAdd: jedno pole, podgląd „Rozpoznane”, przykłady.
 // Enter zapisuje istniejącą akcją modułu, Esc zamyka.
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Info, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button, Chip, Kbd } from "@/components/controls";
@@ -96,7 +96,9 @@ export function QuickAddDialog({
           : "—"
         : p.endMin !== null && p.startMin !== null
           ? `${gg(p.startMin)}–${gg(p.endMin)}`
-          : gg(start);
+          : p.startMin !== null
+            ? gg(p.startMin)
+            : "—";
   const czwarta: [string, string] =
     p.type === "run"
       ? ["Dystans", p.distanceKm === null ? "—" : `${String(p.distanceKm).replace(".", ",")} km`]
@@ -107,6 +109,12 @@ export function QuickAddDialog({
           : ["Czas trwania", czas];
 
   const puste = tekst.trim() === "";
+  const etykietaGodzin = p.type === "sleep" ? "Od – do" : p.endMin !== null ? "Godziny" : "Godzina";
+  // Czego nie rozpoznano z tekstu (nawyk nie ma godziny)
+  const braki = [
+    ...(godziny === "—" && p.type !== "habit" ? [etykietaGodzin] : []),
+    ...(czwarta[1] === "—" ? [czwarta[0]] : []),
+  ].map((e) => e.toLowerCase());
 
   async function zapisz() {
     if (puste || zapisuje.current) return;
@@ -167,7 +175,7 @@ export function QuickAddDialog({
             void zapisz();
           }}
         >
-          <div className="flex items-center gap-3 border-b border-border px-4 py-3">
+          <div className="flex items-center gap-3 border-b border-border px-5 py-4">
             <Plus size={16} aria-hidden="true" className="text-success" />
             <input
               autoFocus
@@ -184,20 +192,20 @@ export function QuickAddDialog({
             <Kbd>esc</Kbd>
           </div>
 
-          <div className="flex flex-col gap-3 p-4">
+          <div className="flex flex-col gap-3 px-5 pt-4 pb-5">
             {!puste && (
               <>
-                <span className="text-xs font-medium text-muted-foreground">Rozumiem to tak</span>
-                <dl data-testid="rozumiem" className="m-0 grid grid-cols-4 divide-x divide-border rounded-lg border border-border">
+                <span className="text-xs font-medium text-muted-foreground">Rozpoznane</span>
+                <dl data-testid="rozumiem" className="m-0 grid grid-cols-4 divide-x divide-border overflow-hidden rounded-xl border border-border bg-[#fafafa]">
                   {[
                     ["Typ", p.type === "other" ? p.activity!.name : typ.nazwa],
                     ["Dzień", dzien],
-                    [p.type === "sleep" ? "Od – do" : p.endMin !== null ? "Godziny" : "Godzina", godziny],
+                    [etykietaGodzin, godziny],
                     czwarta,
                   ].map(([etykieta, wartosc], i) => (
-                    <div key={etykieta} className="px-3.5 py-2.5">
-                      <dt className="text-xs text-muted-foreground">{etykieta}</dt>
-                      <dd className="m-0 mt-1 flex items-center gap-2 text-base tabular-nums">
+                    <div key={etykieta} className="px-4 py-3.5">
+                      <dt className="text-[13px] font-medium text-[#52525b]">{etykieta}</dt>
+                      <dd className={`m-0 mt-1.5 flex items-center gap-2 text-base leading-[26px] tabular-nums ${wartosc === "—" ? "font-medium text-[#a1a1aa]" : ""}`}>
                         {i === 0 && (
                           <span aria-hidden="true" className={`grid size-6 flex-none place-items-center rounded-[6px] text-xs font-semibold ${typ.kolor}`}>
                             {wartosc[0]}
@@ -208,11 +216,19 @@ export function QuickAddDialog({
                     </div>
                   ))}
                 </dl>
-                <p className="m-0 text-[13px] text-muted-foreground">
+                <p className="m-0 flex items-start gap-2 rounded-[10px] bg-brand-soft px-3 py-2.5 text-[13px] leading-[1.45] text-brand-foreground">
+                  <Info size={15} aria-hidden="true" className="mt-0.5 flex-none" />
                   {p.type === "other" && p.activity ? `Zapiszemy jako trening „${p.activity.name}” w Sporcie, w jej kolorze.` : typ.opis}
                 </p>
+                {braki.length > 0 && (
+                  <p className="m-0 flex items-center gap-2 text-[13px] text-[#92400e]">
+                    <i aria-hidden="true" className="size-1.5 flex-none rounded-full bg-[#ea580c]" />
+                    {`Nie rozpoznano: ${braki.join(", ")}. Dopisz w tekście albo uzupełnij w pełnym formularzu.`}
+                  </p>
+                )}
               </>
             )}
+            {puste && <p className="m-0 pt-1.5 pb-0.5 text-sm leading-normal text-[#52525b]">Napisz, co chcesz dodać: bieg, trening, blok, sen albo nawyk. Dzień i godzinę rozpoznamy z tekstu.</p>}
             {blad && (
               <p role="alert" className="m-0 text-[13px] text-destructive-foreground">
                 {blad}
@@ -228,7 +244,7 @@ export function QuickAddDialog({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-border bg-panel px-6 py-4">
+          <div className="flex items-center justify-between gap-3 border-t border-border bg-panel px-5 py-3.5">
             <Button type="button" onClick={() => onFullForm(p.type)}>
               Otwórz pełny formularz
             </Button>
@@ -236,7 +252,7 @@ export function QuickAddDialog({
               <Kbd>↵</Kbd>
               <span className="text-xs text-muted-foreground">zapisz</span>
               <Button type="submit" variant="primary" disabled={puste || pending}>
-                {typ.zapisz}
+                {puste ? "Zapisz" : typ.zapisz}
               </Button>
             </div>
           </div>
