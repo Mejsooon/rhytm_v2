@@ -128,7 +128,7 @@ export function AppShell({
           // Gdy ciasteczko mówi „schowany” (data-sidebar ustawia skrypt w layoucie), szkielet ma szerokość szyny 56 px
           <div
             data-testid="sidebar-skeleton"
-            className="hidden w-[232px] flex-none border-r border-border-soft bg-white min-[800px]:block [html[data-sidebar=collapsed]_&]:w-14"
+            className="hidden w-[232px] flex-none border-r border-border-soft bg-white min-[800px]:block [html[data-sidebar=collapsed]_&]:w-14 [html[data-sidebar=collapsed]_&]:bg-panel"
           />
         }
       >

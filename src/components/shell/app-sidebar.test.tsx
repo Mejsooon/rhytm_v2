@@ -305,6 +305,7 @@ describe("AppSidebar", () => {
     expect(linki[0]).toHaveAttribute("aria-current", "page");
     expect(linki[0]).toHaveClass("bg-brand-soft");
     expect(linki[1]).not.toHaveClass("bg-brand-soft");
+    expect(within(linki[0]).getByText("Books")).not.toHaveClass("text-brand-foreground");
   });
 
   it("F2 na aktywnej stronie włącza edycję nazwy: Enter zapisuje, Esc anuluje", async () => {
@@ -538,7 +539,9 @@ describe("AppSidebar", () => {
       </SidebarStateProvider>,
     );
     const szyna = screen.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" });
-    expect(szyna).toHaveClass("w-14", "max-[799px]:hidden");
+    expect(szyna).toHaveClass("w-14", "max-[799px]:hidden", "bg-panel");
+    expect(szyna).not.toHaveClass("bg-white");
+    expect(within(szyna).getByRole("img", { name: "rhytm" })).toHaveAttribute("width", "26");
     expect(within(szyna).getByRole("img", { name: "rhytm" })).toBeInTheDocument();
     const pokaz = within(szyna).getByRole("button", { name: "Pokaż pasek boczny" });
     expect(pokaz.getAttribute("title")).toMatch(/Pokaż pasek boczny · (Ctrl|⌘)\+\\/);

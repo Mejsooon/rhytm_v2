@@ -181,10 +181,10 @@ export function AppSidebar({
     return (
       <nav
         aria-label="Główna nawigacja (zwinięta)"
-        className="sticky top-0 flex h-dvh w-14 flex-none flex-col items-center gap-0.5 overflow-y-auto border-r border-border-soft bg-white px-2.5 py-2 text-foreground max-[799px]:hidden"
+        className="sticky top-0 flex h-dvh w-14 flex-none flex-col items-center gap-0.5 overflow-y-auto border-r border-border-soft bg-panel px-2.5 py-2 text-foreground max-[799px]:hidden"
       >
         <span className="grid h-10 flex-none place-items-center">
-          <RhytmLogo size={22} />
+          <RhytmLogo size={26} />
         </span>
         <SidebarToggle placement="rail" />
         <button
@@ -321,7 +321,7 @@ export function AppSidebar({
             className={cn(klasaPozycji(aktywna(href)), "pr-8")}
           >
             <PageIcon icon={strona.icon} size={16} />
-            <span className={cn("min-w-0 flex-1 truncate", aktywna(href) && ETYKIETA_AKTYWNA)}>{tytul}</span>
+            <span className="min-w-0 flex-1 truncate">{tytul}</span>
           </Link>
         )}
         {edytowana !== strona.id && (
@@ -489,7 +489,7 @@ export function AppSidebar({
                 >
                   <Check size={10} strokeWidth={3} />
                 </span>
-                <span className={cn("min-w-0 flex-1 truncate", aktywna(href) && ETYKIETA_AKTYWNA)}>{h.name}</span>
+                <span className="min-w-0 flex-1 truncate">{h.name}</span>
                 <span className={LICZNIK} aria-label={`${h.percent}% dni w tym miesiącu`}>
                   {`${h.percent}%`}
                 </span>
