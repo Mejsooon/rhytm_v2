@@ -34,6 +34,8 @@ export type NotificationSettings = {
   quiet: boolean;
   quietFrom: string; // 'HH:MM'
   quietTo: string; // 'HH:MM'
+  // null = baza bez nowych kolumn (przed migracją) → bez czterech nowych wierszy, tylko web
+  extra?: { sport: boolean; records: boolean; streaks: boolean; renewed: boolean } | null;
 };
 
 // Wiersz .nrow: 14 px w pionie, linia rgba(0,0,0,.06) między wierszami, bez linii pod ostatnim
@@ -107,6 +109,14 @@ const RODZAJE = [
     tytul: "Odnowienia subskrypcji",
     opis: "Dzień przed odnowieniem, o 9:00",
   },
+] as const;
+
+// Nowe rodzaje (makieta NWSettingsNotifications): tylko web, po odnowieniach subskrypcji, w tej kolejności
+const NOWE_RODZAJE = [
+  { klucz: "sport", pole: "sport_enabled", tytul: "Trening w planie", opis: "Rano o 8:00 w dniu zaplanowanego treningu" },
+  { klucz: "records", pole: "records_enabled", tytul: "Nowe rekordy", opis: "Po zapisaniu treningu, w którym padł rekord" },
+  { klucz: "streaks", pole: "streaks_enabled", tytul: "Serie nawyków", opis: "Przy 7, 10, 14, 21 i 30 dniach, potem co 30" },
+  { klucz: "renewed", pole: "renewed_enabled", tytul: "Odnowione subskrypcje", opis: "W dniu odnowienia" },
 ] as const;
 
 // Podpis przełącznika push dla stanów innych niż „włączony”
@@ -309,6 +319,27 @@ export function NotificationsCard({
             />
           </div>
         ))}
+
+        {wartosci.extra &&
+          NOWE_RODZAJE.map((r) => {
+            const extra = wartosci.extra!;
+            return (
+              <div key={r.klucz} className={cn(WIERSZ, "max-[799px]:hidden")}>
+                <div>
+                  <div className="font-medium">{r.tytul}</div>
+                  <div className="text-[13px] text-muted-foreground">{r.opis}</div>
+                </div>
+                <Switch
+                  checked={extra[r.klucz]}
+                  ariaLabel={r.tytul}
+                  onChange={(v) => {
+                    setKomunikat(null);
+                    void zapisz({ extra: { ...extra, [r.klucz]: v } }, { [r.pole]: v });
+                  }}
+                />
+              </div>
+            );
+          })}
 
         <div className={cn(WIERSZ, "max-[799px]:flex-wrap")}>
           <div>

@@ -78,4 +78,30 @@ describe("NotificationBell", () => {
     await user.click(screen.getByRole("button", { name: "Powiadomienia" }));
     expect(await screen.findByText("Nie masz jeszcze powiadomień")).toBeInTheDocument();
   });
+
+  it("pusty stan wspomina o nowych rekordach", async () => {
+    loadInbox.mockResolvedValue({ timeZone: "Europe/Warsaw", items: [] });
+    const user = userEvent.setup();
+    render(<NotificationBell />);
+    await user.click(screen.getByRole("button", { name: "Powiadomienia" }));
+    expect(
+      await screen.findByText("Tu zobaczysz przypomnienia o blokach, nawykach, odnowieniach subskrypcji i nowe rekordy."),
+    ).toBeInTheDocument();
+  });
+
+  it("rekord ma zieloną ikonę, nieznany rodzaj nie wywraca listy", async () => {
+    loadInbox.mockResolvedValue({
+      timeZone: "Europe/Warsaw",
+      items: [
+        { ...wpis("r", "Nowy rekord: ławka", new Date().toISOString(), false), kind: "record" },
+        { ...wpis("n", "Coś nowego", new Date().toISOString(), false), kind: "przyszly" },
+      ],
+    });
+    const user = userEvent.setup();
+    render(<NotificationBell />);
+    await user.click(screen.getByRole("button", { name: "Powiadomienia" }));
+    const rekord = (await screen.findByText("Nowy rekord: ławka")).closest("button")!;
+    expect(rekord.querySelector("span[aria-hidden]")!.className).toContain("bg-[#f0fdf4]");
+    expect(screen.getByText("Coś nowego")).toBeInTheDocument();
+  });
 });

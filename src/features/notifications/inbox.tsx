@@ -4,7 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, CalendarDays, CircleCheck, RefreshCw } from "lucide-react";
+import { Activity, Bell, CalendarDays, CircleCheck, Flame, RefreshCw, Trophy } from "lucide-react";
 import { toast } from "sonner";
 
 import { ActionPopover, Button, StatusBadge } from "@/components/controls";
@@ -14,7 +14,7 @@ import { markRead } from "./inbox-actions";
 
 export type InboxItem = {
   id: string;
-  kind: "habit" | "block" | "renewal";
+  kind: "habit" | "block" | "renewal" | "sport" | "renewed" | "record" | "streak";
   title: string;
   body: string;
   url: string;
@@ -33,8 +33,16 @@ const loadInbox = (): Promise<Inbox | null> =>
 export const IKONY = {
   block: { Ikona: CalendarDays, klasa: "bg-black/[.04] text-foreground" },
   habit: { Ikona: CircleCheck, klasa: "bg-black/[.04] text-foreground" },
-  renewal: { Ikona: RefreshCw, klasa: "bg-warning-soft text-warning-foreground" },
+  renewal: { Ikona: RefreshCw, klasa: "bg-[#fff7ed] text-[#c2410c]" },
+  // Makieta NWNotifications: trening to ikona tętna (Activity), nie hantla z briefu
+  sport: { Ikona: Activity, klasa: "bg-black/[.04] text-foreground" },
+  renewed: { Ikona: RefreshCw, klasa: "bg-[#fff7ed] text-[#c2410c]" },
+  record: { Ikona: Trophy, klasa: "bg-[#f0fdf4] text-[#15803d]" },
+  streak: { Ikona: Flame, klasa: "bg-black/[.04] text-foreground" },
 };
+// Rodzaj spoza listy (przyszły) dostaje dzwonek zamiast wyjątku
+export const ikonaRodzaju = (kind: string) =>
+  Object.hasOwn(IKONY, kind) ? IKONY[kind as InboxItem["kind"]] : { Ikona: Bell, klasa: "bg-black/[.04] text-foreground" };
 
 // Dane centrum powiadomień, wspólne dla dzwonka web i telefonu. Każdy układ pyta serwer tylko na swojej szerokości.
 // „strona”: pełny ekran /powiadomienia, wczytuje na każdej szerokości
@@ -174,7 +182,7 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
           <React.Fragment key={grupa}>
             <div className="px-4 pt-3 pb-1.5 text-xs font-medium text-muted-foreground">{grupa}</div>
             {lista.map((w) => {
-              const { Ikona, klasa } = IKONY[w.kind];
+              const { Ikona, klasa } = ikonaRodzaju(w.kind);
               return (
                 <button
                   key={w.id}
@@ -207,7 +215,7 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
               <span className="text-xs text-muted-foreground">
                 {wszystkie.length > 0
                   ? "Nowe przypomnienia o blokach, nawykach i odnowieniach pojawią się tutaj."
-                  : "Tu zobaczysz przypomnienia o blokach, nawykach i odnowieniach subskrypcji."}
+                  : "Tu zobaczysz przypomnienia o blokach, nawykach, odnowieniach subskrypcji i nowe rekordy."}
               </span>
             </div>
           ) : (

@@ -229,7 +229,7 @@ async function Powiadomienia() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [profilRes, ustawieniaRes, urzadzeniaRes, nawykiRes, wersjeRes] =
+  const [profilRes, ustawieniaRes, extraRes, urzadzeniaRes, nawykiRes, wersjeRes] =
     await Promise.all([
       supabase
         .from("profiles")
@@ -241,6 +241,12 @@ async function Powiadomienia() {
         .select(
           "habits_enabled, before_block_min, renewals_enabled, quiet_enabled, quiet_from, quiet_to",
         )
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      // Nowe kolumny osobnym odczytem: na bazie sprzed migracji kończy się błędem (→ extra: null), a reszta działa
+      supabase
+        .from("notification_settings")
+        .select("sport_enabled, records_enabled, streaks_enabled, renewed_enabled")
         .eq("user_id", user.id)
         .maybeSingle(),
       // Bez kluczy urządzenia (p256dh, auth); endpoint tylko do rozpoznania tej przeglądarki („TO”)
@@ -305,6 +311,14 @@ async function Powiadomienia() {
         // kolumny time wracają jako 'HH:MM:SS'
         quietFrom: u?.quiet_from?.slice(0, 5) ?? "23:00",
         quietTo: u?.quiet_to?.slice(0, 5) ?? "07:00",
+        extra: extraRes.error
+          ? null
+          : {
+              sport: extraRes.data?.sport_enabled ?? true,
+              records: extraRes.data?.records_enabled ?? true,
+              streaks: extraRes.data?.streaks_enabled ?? true,
+              renewed: extraRes.data?.renewed_enabled ?? false,
+            },
       }}
       devices={urzadzenia}
       devicesLoadError={!!urzadzeniaRes.error}

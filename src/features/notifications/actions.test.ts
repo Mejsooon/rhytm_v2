@@ -280,6 +280,18 @@ describe("saveNotificationSettings", () => {
     );
   });
 
+  it("nowe przełączniki: boolean przechodzi, tekst jest odrzucany", async () => {
+    expect(await saveNotificationSettings({ sport_enabled: false })).toEqual({ ok: true });
+    expect(baza.upsert).toHaveBeenCalledWith(
+      { user_id: "u-1", sport_enabled: false },
+      { onConflict: "user_id" },
+    );
+    baza.upsert.mockClear();
+    const wynik = await saveNotificationSettings({ sport_enabled: "tak" as unknown as boolean });
+    expect(wynik.ok).toBe(false);
+    expect(baza.upsert).not.toHaveBeenCalled();
+  });
+
   it("before_block_min = 10 → odrzucone bez zapisu", async () => {
     const wynik = await saveNotificationSettings({
       before_block_min: 10 as unknown as 5,

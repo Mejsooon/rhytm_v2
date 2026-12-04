@@ -22,6 +22,10 @@ const ustawieniaSchema = z
     quiet_enabled: z.boolean(),
     quiet_from: godzina5,
     quiet_to: godzina5,
+    sport_enabled: z.boolean(),
+    records_enabled: z.boolean(),
+    streaks_enabled: z.boolean(),
+    renewed_enabled: z.boolean(),
   })
   .partial()
   .strict()
@@ -44,6 +48,10 @@ export async function saveNotificationSettings(
     quiet_enabled: boolean;
     quiet_from: string;
     quiet_to: string;
+    sport_enabled: boolean;
+    records_enabled: boolean;
+    streaks_enabled: boolean;
+    renewed_enabled: boolean;
   }>,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const parsed = ustawieniaSchema.safeParse(patch);
