@@ -184,6 +184,12 @@ describe("TodayView — ?szybko=blok", () => {
 });
 
 describe("TodayView", () => {
+  it("kontener strony web: odstępy 24 px i dopełnienie 32/30/40 jak w NWToday", () => {
+    render(<TodayView data={dane()} name="Mejson" />);
+    const strona = screen.getByTestId("web-dzis").querySelector(".box-border")!;
+    expect(strona).toHaveClass("gap-6", "px-8", "pt-[30px]", "pb-10");
+  });
+
   it("pełny widok: okruszki z „Dziś”, zegar i zakres tygodnia na pasku, opis dnia i karta „Ten tydzień”", () => {
     render(<TodayView data={dane()} name="Mejson" />);
     // Drzewo web (telefon ma własne testy w mobile/m-today.test.tsx)

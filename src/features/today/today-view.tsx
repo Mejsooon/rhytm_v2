@@ -371,7 +371,7 @@ export function TodayView({
           }
         />
 
-        <div className="box-border flex w-full flex-col gap-6 p-6">
+        <div className="box-border flex w-full flex-col gap-6 px-8 pt-[30px] pb-10">
           {noweKonto && (
             <div>
               <h2 className="m-0 text-xl font-semibold">{`Cześć, ${name}`}</h2>

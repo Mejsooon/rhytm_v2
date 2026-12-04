@@ -56,9 +56,9 @@ function Gauge({ percent, label }: { percent: number | null; label: string }) {
         <circle cx="100" cy="100" r="62" fill="none" stroke="rgba(0,0,0,.08)" strokeWidth="1" strokeDasharray="1.5 4" />
       </svg>
       <div aria-hidden="true" className="absolute top-[50px] left-[25px] flex h-[100px] w-[150px] flex-col items-center justify-center text-center leading-none">
-        <span className="inline-flex items-baseline justify-center gap-0.5 text-[48px] leading-[48px] font-semibold tracking-[-0.04em] text-foreground tabular-nums">
+        <span className="inline-flex items-baseline justify-center gap-0.5 text-[48px] leading-[48px] font-semibold tracking-[-0.04em] text-brand-foreground tabular-nums">
           {percent === null ? "—" : pct}
-          {percent !== null && <i className="text-[22px] leading-[22px] font-semibold text-[#52525b] not-italic">%</i>}
+          {percent !== null && <i className="text-[22px] leading-[22px] font-semibold text-brand-foreground not-italic">%</i>}
         </span>
       </div>
     </div>
@@ -128,8 +128,8 @@ export function SummaryCard({
           ]}
         />
       </div>
-      <div className="grid grid-cols-[320px_minmax(0,1fr)] rounded-lg border border-border bg-white max-[1100px]:grid-cols-1">
-        <div className="flex flex-col items-center gap-1.5 border-r border-black/[.07] px-5 pt-[18px] pb-5 max-[1100px]:border-r-0 max-[1100px]:border-b">
+      <div className="grid grid-cols-[304px_minmax(0,1fr)] rounded-lg border border-border bg-white max-[1100px]:grid-cols-1">
+        <div className="flex flex-col items-center gap-2 border-r border-black/[.07] bg-brand-soft px-6 py-5 max-[1100px]:border-r-0 max-[1100px]:border-b">
           <div className="flex flex-col gap-0.5 self-stretch">
             <span className="flex items-center gap-2">
               <h2 id="sum-t" className="m-0 text-[15px] font-semibold">{tytul}</h2>
@@ -144,7 +144,7 @@ export function SummaryCard({
             </span>
           </div>
           <p className="m-0 mt-1 text-center text-[13px] leading-[1.45] text-muted-foreground">{notatka}</p>
-          <Link href="/kalendarz" className="text-[13px] text-foreground underline-offset-[3px]">
+          <Link href="/kalendarz" className="text-[13px] text-brand-foreground underline-offset-[3px]">
             Zobacz pominięte bloki
           </Link>
         </div>

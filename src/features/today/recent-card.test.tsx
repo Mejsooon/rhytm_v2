@@ -10,6 +10,13 @@ const wpisy: FeedItem[] = [
 ];
 
 describe("RecentCard", () => {
+  it("nagłówek karty ma odstępy z NWToday, a link kolor marki", () => {
+    render(<RecentCard items={wpisy} />);
+    const link = screen.getByRole("link", { name: "Wszystko" });
+    expect(link).toHaveClass("text-brand-foreground");
+    expect(link.parentElement).toHaveClass("px-5", "pt-5", "pb-1");
+  });
+
   it("pokazuje wpisy z czasem i szczegółem oraz link „Wszystko” do powiadomień", () => {
     render(<RecentCard items={wpisy} />);
     expect(screen.getByRole("heading", { name: "Ostatnio" })).toBeInTheDocument();

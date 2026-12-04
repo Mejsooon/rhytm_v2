@@ -22,9 +22,9 @@ function ikona(i: FeedItem) {
 export function RecentCard({ items }: { items: FeedItem[] }) {
   return (
     <section aria-labelledby="ostatnio" className="min-w-0 rounded-lg border border-border bg-white">
-      <div className="flex items-center justify-between gap-3 px-5 pt-4">
+      <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-1">
         <h2 id="ostatnio" className="m-0 text-[15px] font-semibold">Ostatnio</h2>
-        <Link href="/powiadomienia" className="text-sm text-[#52525b] no-underline hover:text-foreground hover:underline">
+        <Link href="/powiadomienia" className="text-sm text-brand-foreground no-underline hover:underline">
           Wszystko
         </Link>
       </div>
