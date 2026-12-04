@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
+
 // Nagłówek kroku: telefon 24/32, web 28/34 (NWOnboardingFlow .ob-f h1); opis muted 14 px
-export function StepHeader({ title, subtitle }: { title: string; subtitle: string }) {
+export function StepHeader({ title, subtitle }: { title: string; subtitle: ReactNode }) {
   return (
     <div>
       <h1 className="m-0 text-2xl leading-8 font-semibold tracking-[-0.02em] min-[800px]:text-[28px] min-[800px]:leading-[34px] min-[800px]:tracking-[-0.025em]">

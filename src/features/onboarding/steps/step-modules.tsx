@@ -115,7 +115,17 @@ export function StepModules({
     <>
       <StepHeader
         title="Dodaj moduły"
-        subtitle="Podstawy są zawsze w aplikacji. Moduły dodasz albo schowasz w każdej chwili, przyciskiem „+” w pasku bocznym."
+        subtitle={
+          <>
+            {/* Web: NWOnboardingFlow; telefon: MNOnboardingFlow (na telefonie nie ma paska bocznego) */}
+            <span className="max-[799px]:hidden">
+              Podstawy są zawsze w aplikacji. Moduły dodasz albo schowasz w każdej chwili, przyciskiem „+” w pasku bocznym.
+            </span>
+            <span className="min-[800px]:hidden">
+              Podstawy są zawsze w aplikacji. Moduły dodasz albo schowasz w każdej chwili w zakładce „Więcej”.
+            </span>
+          </>
+        }
       />
 
       <div>

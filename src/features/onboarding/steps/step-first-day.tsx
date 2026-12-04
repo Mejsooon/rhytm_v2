@@ -77,20 +77,30 @@ export function StepFirstDay({
 
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {blocks.map((b, i) => (
-          <li key={`${i}|${b.title}`} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-2.5 py-2">
+          // Web: siatka wiersza z makiety (.brow), kreska między godzinami; telefon bez zmian (flex)
+          <li
+            key={`${i}|${b.title}`}
+            className="flex flex-wrap items-center gap-2 rounded-md border border-border px-2.5 py-2 min-[800px]:grid min-[800px]:grid-cols-[8px_64px_14px_64px_minmax(0,1fr)_auto] min-[800px]:rounded-[10px] min-[800px]:border-black/[.08]"
+          >
             <Kropka kolor={CATEGORY_COLORS[b.category]} />
             {(["start", "end"] as const).map((pole) => (
-              <input
-                key={pole}
-                value={b[pole]}
-                disabled={b.saved}
-                aria-label={`${b.title} — ${pole === "start" ? "początek" : "koniec"}`}
-                aria-invalid={(!b.saved && !blockValid(b)) || undefined}
-                onChange={(e) => zmien(i, { [pole]: e.target.value })}
-                className={cn(FIELD, "w-16 px-1 text-center tabular-nums")}
-              />
+              <React.Fragment key={pole}>
+                {pole === "end" && (
+                  <span aria-hidden="true" className="text-center text-xs text-muted-foreground max-[799px]:hidden">
+                    –
+                  </span>
+                )}
+                <input
+                  value={b[pole]}
+                  disabled={b.saved}
+                  aria-label={`${b.title} — ${pole === "start" ? "początek" : "koniec"}`}
+                  aria-invalid={(!b.saved && !blockValid(b)) || undefined}
+                  onChange={(e) => zmien(i, { [pole]: e.target.value })}
+                  className={cn(FIELD, "w-16 px-1 text-center tabular-nums")}
+                />
+              </React.Fragment>
             ))}
-            <span className="min-w-0 flex-1 truncate">{b.title}</span>
+            <span className="min-w-0 flex-1 truncate min-[800px]:font-medium">{b.title}</span>
             {b.saved ? (
               <span className="text-xs text-muted-foreground">w kalendarzu</span>
             ) : (

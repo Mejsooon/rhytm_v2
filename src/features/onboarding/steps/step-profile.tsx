@@ -117,7 +117,16 @@ export function StepProfile({
 
   return (
     <>
-      <StepHeader title="Jak mamy się do Ciebie zwracać?" subtitle="Imię zobaczysz w powitaniu na ekranie „Dziś”. Resztę wykryliśmy sami." />
+      <StepHeader
+        title="Jak mamy się do Ciebie zwracać?"
+        subtitle={
+          <>
+            {/* Web: NWOnboardingFlow; telefon: MNOnboardingFlow */}
+            <span className="max-[799px]:hidden">Imię zobaczysz w powitaniu na ekranie „Dziś”. Resztę wykryliśmy sami.</span>
+            <span className="min-[800px]:hidden">Imię zobaczysz w powitaniu na ekranie Dziś.</span>
+          </>
+        }
+      />
 
       <div className="flex items-end gap-4">
         {avatarUrl ? (
