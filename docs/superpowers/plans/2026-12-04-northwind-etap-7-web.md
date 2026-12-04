@@ -8,14 +8,14 @@
 
 **Tech Stack:** Next.js 16 (cacheComponents), React 19, Supabase (Postgres, pgTAP), Tailwind 4, `@/components/controls`, `lucide-react`, Vitest, Playwright.
 
-**Spec:** `docs/superpowers/specs/2026-12-04-northwind-etap-7-web.md` (tabela luk, onboarding, migracja, pytania, „Do decyzji”); makiety `docs/design/mockups/NW*.dc.html` (aliasy w specu).
+**Spec:** `docs/superpowers/specs/2026-12-04-northwind-etap-7-web.md` (tabela luk, onboarding, migracja, decyzje Mejsona, „Do decyzji”); makiety `docs/design/mockups/NW*.dc.html` (aliasy w specu).
 
-**Warunek startu:** odpowiedzi Mejsona na „Pytania do Mejsona przed startem” w specu. Plan zakłada rekomendowane odpowiedzi; inna odpowiedź zmienia zadania 3 (pyt. 4), 6–7 (pyt. 1, 2) i 9 (pyt. 3).
+**Decyzje Mejsona (2026-12-04):** w specu, sekcja „Decyzje Mejsona”: krok „Kalendarz” z kartą „wkrótce”, telefon z tymi samymi 5 krokami, widok Pro z „Anuluj subskrypcję” i oknem (potwierdzenie niczego nie anuluje, uczciwy toast), pełny zakres nowych powiadomień (rekordy też z biegów i aktywności, „Trening w planie” też z szablonów).
 
 ## Global Constraints
 
 - Makiety są wiążące; czytaj też skrypt makiety (`<script type="text/x-dc">`). Teksty z makiet i specu kopiuj dokładnie.
-- Telefon bez zmian: nie dotykaj `m-*.tsx` ani `mobile/`; we wspólnych komponentach tylko `min-[800px]:` albo blok `max-[799px]:hidden`. Wyjątki: model i treść kroków onboardingu (zadania 6–7) oraz ikony nowych rodzajów w `IKONY` (zadanie 2).
+- Telefon bez zmian: nie dotykaj `m-*.tsx` ani `mobile/`; we wspólnych komponentach tylko `min-[800px]:` albo blok `max-[799px]:hidden`. Wyjątki: model i treść kroków onboardingu (zadania 7–8) oraz ikony nowych rodzajów w `IKONY` (zadanie 2).
 - Kod płaski, bez funkcji pomocniczych skaczących po plikach; komentarze i teksty UI po polsku; odmiana liczebników przez istniejące wzorce (`rowsForm` w `src/features/pages/rows-label.ts`).
 - SQL: aliasy zawsze z jawnym `AS`; każda migracja z testem pgTAP w `supabase/tests/`.
 - Kontrolki z `@/components/controls`, ikony z `lucide-react`; bez nowych zależności.
@@ -28,10 +28,10 @@
 
 ## Review Focus
 
-1. Stara baza (bez migracji): Ustawienia → Powiadomienia renderują 3 rodzaje bez błędu, odhaczenie nawyku i zakończenie treningu zapisują się mimo braku `add_event_notification`; testy w zadaniach 2 i 3.
-2. Konto w połowie starego kreatora (`onboarding_step` 3 lub 4) wchodzi do nowego bez utraty bloków i bez przeskoku kroków; test w zadaniu 6.
-3. Szerokość 800–1100 px: ekrany konta bez panelu (jedna kolumna), 404/500 i sekcje Ustawień nie przewijają się w poziomie; testy klas w zadaniach 4, 8, 10.
-4. Strefa czasowa i północ w nowych CTE crona: trening o 08:00 w strefie profilu, odnowienie w dniu terminu, brak duplikatu przy drugim wywołaniu w tym samym oknie; test w zadaniu 1.
+1. Stara baza (bez migracji): Ustawienia → Powiadomienia renderują 3 rodzaje bez błędu, odhaczenie nawyku, zakończenie treningu, zapis biegu i aktywności zapisują się mimo braku `add_event_notification`; testy w zadaniach 2, 3 i 4.
+2. Konto w połowie starego kreatora (`onboarding_step` 3 lub 4) wchodzi do nowego bez utraty bloków i bez przeskoku kroków; test w zadaniu 7.
+3. Szerokość 800–1100 px: ekrany konta bez panelu (jedna kolumna), 404/500 i sekcje Ustawień nie przewijają się w poziomie; testy klas w zadaniach 5, 9, 11.
+4. Strefa czasowa i północ w nowych CTE crona: trening o 08:00 w strefie profilu, trening z szablonu tylko w dniu z `weekdays` (bez pominiętych i już utworzonych sesji), odnowienie w dniu terminu, brak duplikatu przy drugim wywołaniu w tym samym oknie; test w zadaniu 1.
 5. Powtórne odhaczenie tego samego dnia albo cofnięcie i ponowne odhaczenie nie tworzy drugiego powiadomienia o serii (`unique (kind, ref, for_date)`); test w zadaniu 3.
 
 ---
@@ -49,17 +49,20 @@
 - Produces (baza): `public.add_event_notification(p_kind text, p_ref text, p_title text, p_body text, p_url text) returns boolean` — `security definer`, `set search_path = ''`; `raise` gdy `auth.uid()` jest null albo `p_kind not in ('record','streak')`; `false` (bez wpisu), gdy rodzaj wyłączony (`coalesce(ns.records_enabled, true)` / `coalesce(ns.streaks_enabled, true)`), gdy `p_url` nie zaczyna się od `/`, albo gdy długości przekraczają: ref 100, title 200, body 300, url 300; `for_date` = `(now() at time zone <strefa profilu, zła → 'UTC'>)::date`; `insert … on conflict (kind, ref, for_date) do nothing`; `true`, gdy wiersz wstawiony. `revoke execute … from public, anon`; `grant execute … to authenticated`.
 - Produces (baza): `create or replace function public.claim_due_notifications(p_now timestamptz, p_push boolean default true)` — ta sama sygnatura i granty; ciało z `20261208100000_powiadomienia.sql` plus:
   - `uzytkownicy`: `coalesce(ns.sport_enabled, true) as sport_enabled`, `coalesce(ns.renewed_enabled, false) as renewed_enabled`;
-  - CTE `treningi` (kind `'sport'`, ref = id sesji, `for_date` = dzień lokalny, tytuł `'Dziś w planie: ' || left(s.title, 120)`, treść `'Sport · start ' || to_char(s.start_local, 'HH24:MI')`, tag `'sport-' || s.id`, url `'/sport'`): `sport_sessions as s` użytkownika z `sport_enabled`, `not s.completed`, `s.skipped_at is null`, `s.start_local::date = u.local_ts::date`, `u.local_ts` w [dzień + 08:00, dzień + 08:15);
+  - CTE `treningi` (kind `'sport'`, `for_date` = dzień lokalny, url `'/sport'`, tylko użytkownicy z `sport_enabled`, `u.local_ts` w [dzień + 08:00, dzień + 08:15)) jako `union all` dwóch źródeł — tak samo jak `templateItems` i `sessionItems` w `src/features/sport/model.ts`:
+    - zapisane sesje `sport_sessions as s` z `s.start_local::date = u.local_ts::date`, `s.skipped_at is null` i planem zależnym od typu: `run` → brak wiersza `runs` albo `runs.duration_s is null` (`left join public.runs as r on r.session_id = s.id`), `gym`/`other` → `not s.completed`; ref = `s.id::text`, tytuł `'Dziś w planie: ' || left(s.title, 120)`, treść `'Sport · start ' || to_char(s.start_local, 'HH24:MI')`, tag `'sport-' || s.id`;
+    - szablony `workout_templates as t` z `extract(isodow from u.local_ts)::smallint = any (t.weekdays)`, bez `template_skips as ts` na `(t.id, dzień)` i bez `sport_sessions` z `template_id = t.id and template_date = dzień`; ref = `'t:' || t.id`, tytuł `'Dziś w planie: ' || left(t.name, 120)`, treść `'Sport · start ' || to_char(t.start_time, 'HH24:MI')`, tag `'sport-t-' || t.id || '-' || dzień`;
   - odnowienia: `odnowienia_wiersze` liczone dla par `(kind, days)` = `('renewal', renewal_days_before)` przy `renewals_enabled` i `('renewed', 0)` przy `renewed_enabled` (`cross join lateral (values …) as r (kind, days)`); w `odnowienia` `r.kind as kind`, tytuł dla `renewed`: `'Odnowiono: ' || tytul.tekst`, treść `'Subskrypcje · ' || kwota` (bez kwoty: `'Subskrypcje'`); `renewal` bez zmian;
   - CTE `zdarzenia`: `notifications as nt` z `nt.kind in ('record','streak')`, `nt.created_at >= p_now - interval '15 minutes'`, bez wiersza w `push_log` o tym samym `(kind, ref, for_date)`; tag `nt.kind || '-' || nt.ref`, push wg `u.push`;
   - `nalezne` = dotychczasowe trzy + `treningi` + `zdarzenia`; w `lista` treść dla `'sport'` bez zmian.
 - Produces (TS): w `Database["public"]["Functions"]` wpis `add_event_notification: { Args: { p_kind: string; p_ref: string; p_title: string; p_body: string; p_url: string }; Returns: boolean }`.
 
-- [ ] **Step 1: Test pgTAP** `supabase/tests/powiadomienia_nowe_rodzaje.test.sql` (wzór: `powiadomienia.test.sql`; użytkownicy `…0008a1`, `…0008b1`, strefa `Europe/Warsaw`, B z włączonym urządzeniem), `plan(12)`:
+- [ ] **Step 1: Test pgTAP** `supabase/tests/powiadomienia_nowe_rodzaje.test.sql` (wzór: `powiadomienia.test.sql`; użytkownicy `…0008a1`, `…0008b1`, strefa `Europe/Warsaw`, B z włączonym urządzeniem), `plan(18)`:
   - `col_default_is` dla 4 kolumn (`true`, `true`, `true`, `false`);
   - `lives_ok` insertu do `notifications` z kind `'sport'` jako `postgres`; `throws_ok` z kind `'x'` → `23514`;
   - sesja A „Bieg 8 km” `start_local '2026-12-03 16:00'`, niezakończona; `claim_due_notifications('2026-12-03 07:05:00+00')` (08:05 w Warszawie) → w `notifications` A dokładnie `('sport', 'Dziś w planie: Bieg 8 km', 'Sport · start 16:00', '/sport')`; drugie wywołanie `07:06` → nadal 1 wpis;
-  - sesja zakończona (`completed = true`) tego dnia → brak wpisu; `sport_enabled = false` u B → brak wpisu B;
+  - sesja zakończona (`completed = true`) tego dnia → brak wpisu; bieg z `runs.duration_s` ustawionym → brak wpisu; bieg z `runs.duration_s is null` → wpis; `sport_enabled = false` u B → brak wpisu B;
+  - szablon A „Push” z `weekdays '{4}'`, `start_time '17:00'` (czwartek 2026-12-03) → wpis `('sport', 't:<id>', 'Dziś w planie: Push', 'Sport · start 17:00')`; ten sam szablon z wierszem `template_skips` na ten dzień albo z sesją `template_date = '2026-12-03'` → brak wpisu z ref `'t:<id>'`; w piątek → brak;
   - jako `authenticated` (A): `add_event_notification('streak', 'h1:7', 'Woda: 7 dni z rzędu', 'Nawyki · seria', '/nawyki/h1')` → `true`; drugi raz → `false`; `('habit', …)` → `throws_ok`; `records_enabled = false` u A → `('record', …)` zwraca `false`;
   - jako `anon`: `throws_ok` wywołania (`42501`);
   - B: `add_event_notification('record', …)` jako B, potem `claim_due_notifications(now())` jako `postgres` → wiersz z `kind = 'record'` w wyniku (push B), a `push_log` ma `('record', ref)`.
@@ -107,7 +110,7 @@
 
 - [ ] **Step 1: Testy**
   - `setHabitCheck(id, dzis, true)` gdy seria po odhaczeniu = 7 (nawyk dzienny, odhaczone 6 poprzednich dni) → RPC z `{ p_kind: "streak", p_ref: "<id>:7", p_title: "Woda 2 l: 7 dni z rzędu", p_body: "Nawyki · najdłuższa seria to N dni", p_url: "/nawyki/<id>" }` (N z `longestStreak`, z odmianą „dzień/dni”).
-  - Progi: 7, 10, 14, 21, 30, 60, 90 → RPC; 8, 31, 45 → brak RPC. Seria tygodniowa (X/tydz.) → brak RPC. `done: false` → brak RPC.
+  - Progi: 7, 10, 14, 21, 30, 60, 90 → RPC; 8, 31, 45 → brak RPC. Seria tygodniowa (X/tydz., `unit === "weeks"`) → brak RPC (makieta mówi o dniach; spec, „Do decyzji”). `done: false` → brak RPC.
   - RPC zwraca błąd (stara baza) → akcja zwraca `{ ok: true }`.
   - `finishWorkout` z serią cięższą niż wcześniejsze maksimum ćwiczenia → RPC `{ p_kind: "record", p_ref: "<sesja>:<ćwiczenie>", p_title: "Nowy rekord: <nazwa ćwiczenia małą literą>", p_body: "Sport · <kg> kg × <powtórzenia>", p_url: "/sport" }`; pierwsza sesja ćwiczenia → brak RPC; błąd RPC → `{ ok: true }`.
 - [ ] **Step 2:** testy — FAIL.
@@ -116,7 +119,26 @@
 - [ ] **Step 5:** `pnpm -s test`, `pnpm -s typecheck`, `pnpm -s lint` — PASS.
 - [ ] **Step 6: Commit** `feat(powiadomienia): seria nawyku i rekord siłowni jako zdarzenia`
 
-### Task 4: Ramka ekranów konta z panelem podglądu, logowanie i rejestracja
+### Task 4: Zdarzenia — rekordy biegów i aktywności z dystansem
+
+**Files:**
+- Modify: `src/features/sport/actions.ts` (`saveRun`), `src/features/sport/actions.test.ts`
+- Modify: `src/features/sport/activity-actions.ts` (`saveActivity`), `src/features/sport/activity-actions.test.ts`
+
+**Interfaces:**
+- Consumes: `add_event_notification` (zadanie 1), `runRecords(items, formatTime)`, `Rekord` (`src/features/sport/overview-model.ts`), `sessionItems(sessions, runs, activities, customKinds)` (`src/features/sport/model.ts`), formatowanie czasu jak w widoku rekordów (`grep -rn "runRecords(" src`).
+- Produces: brak nowych eksportów; RPC po udanym zapisie, błąd RPC → `console.error`, wynik akcji bez zmian.
+
+- [ ] **Step 1: Testy**
+  - `saveRun` zakończonego biegu 10,0 km w czasie krótszym niż dotychczasowy najlepszy 10 km → RPC `{ p_kind: "record", p_ref: "<sesja>:km10", p_title: "Nowy rekord: 10 km", p_body: "Sport · <czas>", p_url: "/sport" }`; najdłuższy bieg → `p_ref: "<sesja>:long"`, tytuł „Nowy rekord: najdłuższy bieg”, treść „Sport · <km> km”; dwa rekordy naraz → dwa RPC.
+  - Pierwszy bieg danego rekordu (brak wcześniejszego wyniku tego klucza) → brak RPC; bieg zaplanowany (bez czasu) → brak RPC; wynik gorszy albo równy → brak RPC; błąd RPC → `{ ok: true }` z dotychczasowymi polami wyniku.
+  - `saveActivity` „Rower” z dystansem dłuższym niż wcześniejsze maksimum „Rower” → RPC `p_ref: "<sesja>:o:Rower"`, tytuł „Nowy rekord: rower · najdłuższa trasa”; aktywność bez dystansu → brak RPC.
+- [ ] **Step 2:** testy — FAIL.
+- [ ] **Step 3:** wdroż: po zapisie dociągnij zakończone sesje użytkownika `run` i `other` z `runs` / `activities` (i `activity_kinds` dla kolorów, jak `load-sport.ts`), zbuduj `sessionItems`, policz `runRecords` dla listy bez zapisanej sesji i z nią; rekord = klucz `Rekord.key`, którego `itemKey === "s:<id zapisanej sesji>"` w drugim wyniku, a który istniał w pierwszym. Jedno RPC na klucz.
+- [ ] **Step 4:** `pnpm -s test`, `pnpm -s typecheck`, `pnpm -s lint` — PASS.
+- [ ] **Step 5: Commit** `feat(powiadomienia): rekordy biegów i aktywności jako zdarzenia`
+
+### Task 5: Ramka ekranów konta z panelem podglądu, logowanie i rejestracja
 
 **Files:**
 - Create: `src/components/auth/auth-aside.tsx`, `src/components/auth/auth-aside.test.tsx`
@@ -139,7 +161,7 @@
 - [ ] **Step 5:** `grep -rn "Zaloguj się do rhytm\|Wróć do swojego planu" e2e/` — selektory zgodne; `pnpm -s test`, `pnpm -s typecheck`, `pnpm -s lint` — PASS.
 - [ ] **Step 6: Commit** `feat(konto): panel podglądu na logowaniu i rejestracji, błędy pól z makiety`
 
-### Task 5: Reset hasła i konto do usunięcia z panelem
+### Task 6: Reset hasła i konto do usunięcia z panelem
 
 **Files:**
 - Modify: `src/features/auth/reset-steps.tsx`, `reset-steps.test.tsx`, `src/app/(auth)/nowe-haslo/page.tsx`
@@ -148,7 +170,7 @@
 - Modify: `src/components/auth/auth-shell.tsx`, `auth-shell.test.tsx` (`headerSlot`)
 
 **Interfaces:**
-- Consumes: `AuthAside`, `AuthShell({ aside })` z zadania 4.
+- Consumes: `AuthAside`, `AuthShell({ aside })` z zadania 5.
 - Produces: w `auth-aside.tsx` ilustracje `AuthInboxPreview()`, `AuthMailPreview()`, `AuthDevicesPreview()`, `AuthDeletionTimeline({ requested: string; reminder: string; deletion: string })` (daty `DD.MM`, pierwsza z dopiskiem „ · dziś”, gdy to dziś).
 
 - [ ] **Step 1: Testy**
@@ -160,7 +182,7 @@
 - [ ] **Step 4:** `grep -rn "Konto czeka na usunięcie\|Pobierz dane (.json)\|Wyloguj\"" e2e/` — popraw selektory; `pnpm -s test`, `pnpm -s typecheck`, `pnpm -s lint` — PASS.
 - [ ] **Step 5: Commit** `feat(konto): reset hasła i konto do usunięcia według makiet`
 
-### Task 6: Onboarding — model i zapis 5 kroków
+### Task 7: Onboarding — model i zapis 5 kroków
 
 **Files:**
 - Modify: `src/features/onboarding/model.ts`, `model.test.ts`
@@ -181,10 +203,10 @@
   - `load-draft.test.ts`: profil z `onboarding_step = 4` (stary kreator: był na „Przypomnieniach”) → strona prowadzi do kroku 4 (Pierwszy dzień), bloki dnia oznaczone `saved`.
 - [ ] **Step 2:** testy — FAIL.
 - [ ] **Step 3:** wdroż; strona `[krok]` przyjmuje `^[1-5]$`, „najdalej od kroku 4” dla starego kreatora zamień na „najdalej od kroku 5”, a w `onboarding/page.tsx` `Math.min(…, 4)` na `Math.min(…, 5)`.
-- [ ] **Step 4:** `pnpm -s test`, `pnpm -s typecheck`, `pnpm -s lint` — PASS (widoki naprawia zadanie 7; jeśli typecheck pada w `steps/*`, zadania 6 i 7 commitujesz razem).
+- [ ] **Step 4:** `pnpm -s test`, `pnpm -s typecheck`, `pnpm -s lint` — PASS (widoki naprawia zadanie 8; jeśli typecheck pada w `steps/*`, zadania 7 i 8 commitujesz razem).
 - [ ] **Step 5: Commit** `feat(onboarding): model i zapis 5 kroków`
 
-### Task 7: Onboarding — widoki kroków, nagłówek i podgląd
+### Task 8: Onboarding — widoki kroków, nagłówek i podgląd
 
 **Files:**
 - Modify: `src/features/onboarding/wizard.tsx`, `wizard.test.tsx`, `step-views.tsx`, `live-preview.tsx`, `live-preview.test.tsx`
@@ -193,7 +215,7 @@
 - Modify: `e2e/onboarding.spec.ts`
 
 **Interfaces:**
-- Consumes: model z zadania 6.
+- Consumes: model z zadania 7.
 - Produces: `STEP_VIEWS` z 5 wpisami w kolejności `STEP_NAMES`.
 
 - [ ] **Step 1: Testy**
@@ -207,7 +229,7 @@
 - [ ] **Step 5:** `pnpm -s test`, `pnpm -s typecheck`, `pnpm -s lint` — PASS.
 - [ ] **Step 6: Commit** `feat(onboarding): 5 kroków — moduły, kalendarz, podgląd`
 
-### Task 8: Ustawienia — układ z makiet, Ogólne, Konto, Kalendarz
+### Task 9: Ustawienia — układ z makiet, Ogólne, Konto, Kalendarz
 
 **Files:**
 - Modify: `src/features/settings/settings-tabs.tsx`, `settings-tabs.test.tsx`
@@ -237,7 +259,7 @@
 - [ ] **Step 4:** `grep -rn "Profil i cele aplikacji\|Sekcje ustawień\|\"Konto\"" e2e/` — popraw; `pnpm -s test`, `pnpm -s typecheck`, `pnpm -s lint` — PASS.
 - [ ] **Step 5: Commit** `feat(ustawienia): układ z makiet, wygląd i region, oś usunięcia konta, liczba bloków`
 
-### Task 9: Plan i płatności
+### Task 10: Plan i płatności
 
 **Files:**
 - Modify: `src/features/plan/plan-view.tsx`, `plan-view.test.tsx`
@@ -248,13 +270,14 @@
 - [ ] **Step 1: Testy**
   - Free: grupa „Okres rozliczenia” z przyciskami „Miesięcznie” (`aria-pressed="true"`) i „Rocznie” (z plakietką „2 mies. gratis”); po kliknięciu „Rocznie” cena „99,99 zł” „/ rok” i przycisk „Przejdź na Pro rocznie”; klik w przycisk → „Płatności będą dostępne wkrótce.”.
   - Free: karta „Metoda płatności” z „Karta albo BLIK, dodasz ją przy przejściu na Pro.” i „Brak zapisanej metody płatności.”; karta „Faktury” z „Do pobrania jako PDF. Dane do faktury podasz przy płatności.” i „Brak faktur”.
-  - Pro: „Obecny plan: rhytm Pro” z plakietką „aktywny”, wiersze „N · bez limitu”, karty „Metoda płatności” („Pobieramy płatność automatycznie w dniu odnowienia.” + „Brak zapisanej metody płatności.”) i „Faktury” („PDF z danymi podanymi przy płatności.” + „Brak faktur”); brak przycisku „Anuluj subskrypcję”.
+  - Pro: „Obecny plan: rhytm Pro” z plakietką „aktywny”, wiersze „N · bez limitu”, karty „Metoda płatności” („Płatności w rhytm nie są jeszcze aktywne. Pro działa bez opłat.” + „Brak zapisanej metody płatności.”) i „Faktury” („PDF z danymi podanymi przy płatności.” + „Brak faktur”); karta „Anuluj subskrypcję” z przyciskiem „Anuluj subskrypcję” i opisem „Płatności nie są jeszcze aktywne, więc nie ma czego anulować. Gdy ruszą, tu zrezygnujesz z Pro.”.
+  - Pro: klik „Anuluj subskrypcję” otwiera `ConfirmDialog` „Anulować Rhytm Pro?” z treścią „Płatności nie są jeszcze aktywne, więc niczego nie anulujemy. Pro zostaje na koncie bez opłat.” i przyciskami „Zostaję przy Pro” / „Anuluj subskrypcję”; potwierdzenie zamyka okno i pokazuje toast „Płatności nie są jeszcze aktywne. Nic nie zostało anulowane.”; żadna akcja serwera nie jest wołana, plan zostaje „pro”; „Zostaję przy Pro” zamyka okno bez toastu.
 - [ ] **Step 2:** testy — FAIL.
-- [ ] **Step 3:** wdroż (`Segment` z `@/components/controls`); karty jako sekcje w układzie z zadania 8 (`CardHeader` + treść).
+- [ ] **Step 3:** wdroż (`Segment`, `ConfirmDialog` z `@/components/controls`, `toast` z `sonner`); karty jako sekcje w układzie z zadania 9 (`CardHeader` + treść). Bez dat odnowienia i końca okresu z makiety (nie istnieją).
 - [ ] **Step 4:** `pnpm -s test`, `pnpm -s typecheck`, `pnpm -s lint` — PASS.
-- [ ] **Step 5: Commit** `feat(plan): okres rozliczenia, metoda płatności i faktury`
+- [ ] **Step 5: Commit** `feat(plan): okres rozliczenia, metoda płatności, faktury i okno anulowania Pro`
 
-### Task 10: ⌘K, pomoc, 404, 500 i pasek offline
+### Task 11: ⌘K, pomoc, 404, 500 i pasek offline
 
 **Files:**
 - Modify: `src/features/search/command-menu.tsx`, `command-menu.test.tsx`
@@ -283,13 +306,13 @@
 - [ ] **Step 4:** `grep -rn "Na Windows i Linux\|⌘K\"" e2e/ src/` — popraw; `pnpm -s test`, `pnpm -s typecheck`, `pnpm -s lint` — PASS.
 - [ ] **Step 5: Commit** `feat(web): ⌘K z zakresem, pomoc, 404 i 500 z makiet, pasek offline`
 
-### Task 11: e2e, zrzuty i dokumentacja
+### Task 12: e2e, zrzuty i dokumentacja
 
 **Files:**
 - Modify: `e2e/auth.spec.ts`, `e2e/settings.spec.ts`, `e2e/search.spec.ts`, `e2e/visual.spec.ts` (selektory po zmianach tekstów i struktur)
 - Modify: `docs/superpowers/dziennik/2026-12-04.md` (albo dzisiejszy plik), `docs/superpowers/stan-projektu.md`, `docs/superpowers/odlozone.md`
 
-- [ ] **Step 1:** dla każdego tekstu zmienionego w zadaniach 2–10 `grep -rn` w `e2e/`; popraw selektory (web i mobile — telefon ma te same teksty co przed etapem, poza krokami onboardingu).
+- [ ] **Step 1:** dla każdego tekstu zmienionego w zadaniach 2–11 `grep -rn` w `e2e/`; popraw selektory (web i mobile — telefon ma te same teksty co przed etapem, poza krokami onboardingu).
 - [ ] **Step 2:** nowy e2e (tylko web) w `e2e/settings.spec.ts`: „Ustawienia → Ogólne: format 12 h zapisuje się i zostaje po odświeżeniu”; w `e2e/search.spec.ts`: „⌘K: zakres Sport zawęża wyniki”.
 - [ ] **Step 3:** `PW_CHANNEL=chrome pnpm -s mockups:shots NWLogin NWForgot NWAccountDeletion NWOnboardingFlow NWSettings NWSettingsPlan NWSettingsNotifications NWCommandK NWNotFound NWServerError` — zrzuty do ręcznego porównania.
 - [ ] **Step 4:** dziennik (Co zrobione, Decyzje, Otwarte wątki, Błędy), `stan-projektu.md` (etap 7 web w toku/zrobiony, migracja `20261215100000_powiadomienia_nowe_rodzaje.sql` czeka na Mejsona **po** wdrożeniu), `odlozone.md` (sekcja „Northwind, etap 7 web (2026-12-04)” z uwagami z przeglądów). W dzienniku polecenie dla Mejsona: po scaleniu i wdrożeniu `pnpm exec supabase db push --remote`.

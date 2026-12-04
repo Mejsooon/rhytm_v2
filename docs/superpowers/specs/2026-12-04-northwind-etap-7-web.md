@@ -12,7 +12,7 @@ Etap 7 w tabeli `specs/2026-11-30-northwind-design.md`; zbiera rzeczy odłożone
 podpisy w Ustawieniach).
 
 **Poza zakresem:** telefon (`max-[799px]:`, komponenty `m-*`, katalogi `mobile/`) — bez zmian, z jednym wyjątkiem:
-wspólny model onboardingu (patrz pytanie 2) i ikony nowych rodzajów w centrum powiadomień (bez nich lista na telefonie
+wspólny model onboardingu (decyzja Mejsona 2) i ikony nowych rodzajów w centrum powiadomień (bez nich lista na telefonie
 by się wysypała). Ciemny motyw i wybór języka: osobny projekt. Offline: tylko pasek, bez kolejki zmian. Płatności:
 „wkrótce”. Klucz odzyskiwania i reset sejfu: osobny etap (decyzja Mejsona z 27.11). Licznik prób logowania: nie ma
 (decyzja Mejsona z 27.11).
@@ -44,7 +44,7 @@ by się wysypała). Ciemny motyw i wybór języka: osobny projekt. Offline: tylk
 | Ustawienia → Kalendarz | Widok, Kategorie | „Godziny siatki”; kategorie z liczbą bloków („7 bloków · kolor bloku zależy od kategorii”), po usunięciu „Cofnij” | liczba bloków przy kategorii (odmiana blok/bloki/bloków); „Godziny siatki” nie wraca (decyzja z PR 35); „Cofnij” po usunięciu pomijamy (usuwanie zostaje z oknem) |
 | Ustawienia → Sejf | stan, blokada, hasło główne | + klucz odzyskiwania, reset sejfu | bez zmian (osobny etap) |
 | Plan i płatności (Free) | karta planu, porównanie, „9,99 zł / mies.” | przełącznik „Miesięcznie / Rocznie · 2 mies. gratis” (9,99 zł / mies. ↔ 99,99 zł / rok, przycisk „Przejdź na Pro” ↔ „Przejdź na Pro rocznie”), karty „Metoda płatności” („Karta albo BLIK, dodasz ją przy przejściu na Pro.”, „Brak zapisanej metody płatności.”) i „Faktury” („Do pobrania jako PDF. Dane do faktury podasz przy płatności.”, „Brak faktur · Pojawią się tu po pierwszej płatności.”) | przełącznik i dwie karty |
-| Plan i płatności (Pro) | karta „Obecny plan: rhytm Pro”, wykorzystanie | + metoda płatności, faktury, „Anuluj subskrypcję” z oknem | patrz pytanie 3 |
+| Plan i płatności (Pro) | karta „Obecny plan: rhytm Pro”, wykorzystanie | + metoda płatności, faktury, „Anuluj subskrypcję” z oknem | karty i przycisk z oknem; potwierdzenie niczego nie anuluje (decyzja 3) |
 | Centrum powiadomień | Dziś/Wcześniej, filtr, ikony 3 rodzajów | 5 typów ikon (rekord `#f0fdf4`/`#15803d`, odnowienie `#fff7ed`/`#c2410c`); pusty: „Tu zobaczysz przypomnienia o blokach, nawykach, odnowieniach subskrypcji i nowe rekordy.” | ikony nowych rodzajów, tekst pustego stanu |
 | Pomoc | menu, skróty, co nowego, opinia | skróty z „Ctrl” i notką „Na macOS zamiast Ctrl użyj ⌘.” | teksty skrótów |
 | ⌘K | pole, grupy, akcje, stopka | wiersz zakresu pod polem: „Wszystko”, „Strony”, „Sport”, „Nawyki”, „Akcje” z licznikami (`aria-pressed`); liczba pozycji przy nagłówku grupy; kolorowe ikony grup (bieg `#fef6e0`/`#92400e`, siłownia `#f4f4f5`/`#3f3f46`, nawyk `#f1f6f2`/`#2f5239`, moduł `#ecfdf3`/`#15803d`, strona i kalendarz `#eff6ff`/`#1d4ed8`, akcja `#e3ede5`/`#2f5239`); w stopce „hasła nie są przeszukiwane” | wiersz zakresu, liczniki, kolory ikon, tekst stopki |
@@ -73,7 +73,7 @@ kroku, nie po numerze.
   (`{"on": true, "goal": N}`); cele biegu i siłowni jak dziś; cel snu znika z kreatora (zostaje domyślny 480).
 - **Krok 3 Kalendarz:** „Masz już kalendarz?” / „Pokażemy Twoje wydarzenia obok bloków, żeby nic się nie nakładało.
   Tylko do odczytu, niczego nie zmienimy.”; karta Google Calendar z plakietką „wkrótce” i nieaktywnym „Połącz”
-  (pytanie 1); „Bez połączenia też wszystko działa. Kalendarz podłączysz później w Ustawieniach › Kalendarz.”; przyciski
+  (decyzja Mejsona 1); „Bez połączenia też wszystko działa. Kalendarz podłączysz później w Ustawieniach › Kalendarz.”; przyciski
   „Pomiń” i „Dalej bez kalendarza”. Krok nic nie zapisuje poza postępem.
 - **Krok 4 Pierwszy dzień:** dzisiejszy krok 3 („Zaplanuj dzisiaj”, podpowiedzi, własny blok, „Pomiń”).
 - **Krok 5 Przypomnienia:** dzisiejszy krok 4 („Przed blokiem · 5 min wcześniej” zostaje, makieta ma 10 min —
@@ -97,22 +97,36 @@ Plik `supabase/migrations/20261215100000_powiadomienia_nowe_rodzaje.sql`, test `
    limity długości, `for_date` = dzisiejsza data w strefie profilu, `on conflict do nothing`; `execute` tylko dla
    `authenticated`. Zwraca `true`, gdy wpis powstał.
 4. `claim_due_notifications(timestamptz, boolean)` (`create or replace`, ta sama sygnatura) dostaje:
-   - **sport:** sesje `sport_sessions` niezakończone (`not completed`), niepominięte (`skipped_at is null`), z dniem
-     `start_local::date` = dziś lokalnie; okno [08:00, 08:15) czasu profilu; tytuł „Dziś w planie: {tytuł}”, treść
-     „Sport · start HH:MM”, adres `/sport`. Treningi „wirtualne” z szablonów (bez wiersza w `sport_sessions`) nie dostają
-     przypomnienia.
+   - **sport:** okno [08:00, 08:15) czasu profilu, tytuł „Dziś w planie: {nazwa}”, treść „Sport · start HH:MM”,
+     adres `/sport`. Dwa źródła, tak jak w `src/features/sport/model.ts` (`sessionItems`, `templateItems`):
+     zapisane sesje `sport_sessions` z dniem `start_local::date` = dziś, niepominięte (`skipped_at is null`), w planie
+     (bieg: brak wiersza `runs` albo `runs.duration_s is null`; siłownia i inne: `not completed`); oraz treningi
+     z szablonów bez wiersza: `workout_templates` z dzisiejszym dniem ISO w `weekdays`, bez `template_skips` na dziś
+     i bez sesji z `template_id` i `template_date` = dziś (godzina z `start_time`).
    - **renewed:** te same wiersze i to samo okno co odnowienia, termin = dziś (zamiast dziś + `renewal_days_before`);
      tytuł „Odnowiono: {nazwa}”, treść „Subskrypcje · {kwota}” (jak w odnowieniach).
    - **zdarzenia:** wpisy `record` i `streak` z `notifications` utworzone w ostatnich 15 minutach i bez wpisu
      w `push_log` idą do pusha na tych samych zasadach (urządzenie, cicha noc).
-5. Aplikacja tworzy zdarzenia: seria nawyku po odhaczeniu (`setHabitCheck`, progi 7, 10, 14, 21, 30, potem co 30,
-   tylko serie dniowe) i rekord siłowni po zakończeniu treningu (`finishWorkout`, `recordSetIds`). Błąd RPC nie psuje
-   zapisu (stara baza bez funkcji też).
+5. Aplikacja tworzy zdarzenia (funkcja SQL ich nie liczy, bo rekordy i serie mają logikę w TypeScripcie):
+   - seria nawyku po odhaczeniu (`setHabitCheck`, `currentStreak`): progi 7, 10, 14, 21, 30, potem co 30 dni, tylko
+     serie dniowe (nawyki codzienne i w wybrane dni); nawyki X/tydz. liczą serię w tygodniach i nie dostają
+     powiadomienia (makieta mówi tylko o dniach, „Do decyzji”);
+   - rekord siłowni po zakończeniu treningu (`finishWorkout`, `recordSetIds`: seria cięższa niż wcześniejsze maksimum
+     ćwiczenia);
+   - rekord biegu po zapisie biegu (`saveRun`) i najdłuższa trasa aktywności z dystansem po `saveActivity`
+     (`runRecords` z `src/features/sport/overview-model.ts`: najlepszy czas 5 km i 10 km, najdłuższy bieg, najdłuższa
+     trasa każdej aktywności); rekordem jest klucz, którego wynik należy do zapisanej sesji i który istniał już przed
+     zapisem (pierwszy wynik nie jest rekordem, jak w siłowni).
+
+   Błąd RPC nie psuje zapisu (stara baza bez funkcji też).
 
 **Kolejność wdrożenia:** kod najpierw, migracja potem. Obecna trasa `/api/cron/powiadomienia` odrzuca całą paczkę
 z nieznanym rodzajem, a obecna lista w aplikacji nie ma ikon dla nowych rodzajów, więc migracja przed kodem zgubiłaby
 pushe i wysypała centrum powiadomień. Kod tego etapu działa na starej bazie: nowe przełączniki chowa, gdy brak kolumn,
-a błąd RPC ignoruje. Po scaleniu i wdrożeniu na Vercel Mejson uruchamia `pnpm exec supabase db push --remote`.
+a błąd RPC (brak funkcji `add_event_notification`) ignoruje we wszystkich czterech akcjach (`setHabitCheck`,
+`finishWorkout`, `saveRun`, `saveActivity`). Przy pełnym zakresie kolejność nadal działa: nowe CTE (treningi z sesji
+i szablonów, odnowione, zdarzenia) czytają tylko istniejące tabele, a nowe rodzaje trafiają do trasy crona i centrum
+dopiero po migracji, gdy nowy kod już je rozumie. Po scaleniu i wdrożeniu na Vercel Mejson uruchamia `pnpm exec supabase db push --remote`.
 Migracja niczego nie usuwa.
 
 ## Ograniczenia
@@ -124,24 +138,17 @@ Migracja niczego nie usuwa.
 - Telefon bez zmian poza dwoma wyjątkami z „Poza zakresem”.
 - Lokalnie `pnpm -s test`, `pnpm -s typecheck`, `pnpm -s lint`; e2e i pgTAP tylko w CI.
 
-## Pytania do Mejsona przed startem
+## Decyzje Mejsona (2026-12-04)
 
-1. **Krok „Kalendarz” w onboardingu.** Aplikacja nie łączy się z Google Calendar. **(Rekomendowane)** Krok jest, karta
-   Google ma plakietkę „wkrótce” i nieaktywne „Połącz”, przycisk „Dalej bez kalendarza”. Inne: pominąć krok (4 kroki
-   zamiast 5) albo zbudować prawdziwe połączenie (OAuth Google, odczyt wydarzeń — osobny duży projekt). Koszt pomyłki:
-   mały; krok to jeden widok bez zapisu.
-2. **Onboarding na telefonie.** Kroki i model są wspólne dla webu i telefonu, a `MNOnboardingFlow` też ma 5 kroków.
-   **(Rekomendowane)** Telefon dostaje te same 5 kroków (treść), układ telefonu bez zmian. Inne: osobne stare kroki dla
-   telefonu do etapu telefonu (dwa komplety widoków i dwie numeracje kroków). Koszt pomyłki: średni; cofnięcie to
-   podwojenie widoków kroków.
-3. **Widok Pro bez płatności.** Pro nadaje się dziś ręcznie, nie ma Stripe ani faktur. **(Rekomendowane)** Widok Pro
-   pokazuje plan, wykorzystanie „bez limitu” i puste karty „Metoda płatności” i „Faktury”, bez „Anuluj subskrypcję”
-   (przycisk wróci z płatnościami). Inne: przycisk z oknem z makiety, który niczego nie anuluje. Koszt pomyłki: mały.
-4. **Zakres nowych powiadomień.** **(Rekomendowane)** Cztery rodzaje z uproszczeniami: „Trening w planie” tylko dla
-   zapisanych sesji (nie dla treningów z szablonu bez wiersza w bazie), „Nowe rekordy” tylko z siłowni (bez biegów),
-   „Serie nawyków” tylko dla nawyków dziennych i dni tygodnia (bez X/tydz.), „Odnowione subskrypcje” o godzinie
-   odnowień. Inne: dołożyć rekordy biegów i treningi z szablonów (więcej kodu w funkcji crona i w zapisie biegu).
-   Koszt pomyłki: średni; brakujące źródła to później osobna, mniejsza migracja.
+1. **Krok „Kalendarz” w onboardingu:** zostaje; karta Google Calendar z plakietką „wkrótce”, nieaktywne „Połącz”,
+   przycisk „Dalej bez kalendarza”.
+2. **Onboarding na telefonie:** te same 5 kroków (treść), układ telefonu bez zmian.
+3. **Plan Pro:** przycisk „Anuluj subskrypcję” i okno jak w makiecie, mimo że płatności nie działają. Okno mówi
+   prawdę: „Płatności nie są jeszcze aktywne, więc niczego nie anulujemy. Pro zostaje na koncie bez opłat.”;
+   potwierdzenie zamyka okno i pokazuje toast „Płatności nie są jeszcze aktywne. Nic nie zostało anulowane.”, bez
+   wywołania serwera. Bez dat odnowienia i końca okresu z makiety (nie istnieją).
+4. **Nowe powiadomienia w pełnym zakresie:** rekordy także z biegów (i najdłuższej trasy aktywności), „Trening
+   w planie” także dla treningów z szablonów bez wiersza w bazie, serie nawyków z progami z makiety.
 
 ## Do decyzji (rozstrzygnięte w projekcie, z kosztem pomyłki)
 
@@ -161,4 +168,8 @@ Migracja niczego nie usuwa.
 | Onboarding: cel snu znika z kreatora (makieta go nie ma); konto dostaje domyślne 8 h. | Mały. |
 | Zakładki Ustawień na webie bez grup „Konto”/„Moduły” (makieta ich nie ma); podkreślenie aktywnej `#18181b` z makiety, nie zielone. | Mały. |
 | Cztery nowe przełączniki rodzajów tylko na webie (`max-[799px]:hidden`); `MNSettingsNotifications` ma z nich tylko „Nowe rekordy”, więc telefon czeka na swój etap, a do tego czasu działa na wartościach domyślnych. | Mały. |
+| Okno „Anuluj subskrypcję” w Pro: potwierdzenie tylko zamyka okno i pokazuje toast „Płatności nie są jeszcze aktywne. Nic nie zostało anulowane.”; tekst okna zamiast daty końca okresu mówi, że płatności nie działają. Karta „Metoda płatności” w Pro: „Płatności w rhytm nie są jeszcze aktywne. Pro działa bez opłat.” zamiast „Pobieramy płatność automatycznie…”. | Mały; użytkownik nie jest wprowadzany w błąd, a po uruchomieniu płatności przycisk dostaje prawdziwą akcję. |
+| Seria nawyku X/tydz. (seria w tygodniach) bez powiadomienia; makieta podaje progi w dniach. | Mały; progi tygodniowe (np. 4, 8, 12 tygodni) to jedna gałąź w `setHabitCheck`, bez migracji. |
+| Rekord biegu lub aktywności liczy się dopiero wtedy, gdy klucz rekordu miał wcześniejszy wynik (pierwszy bieg 10 km nie daje powiadomienia), jak w siłowni. | Mały. |
+| Edycja starego biegu, która poprawia rekord, też daje powiadomienie (rekord liczony przy każdym `saveRun`). | Mały. |
 | Migracja po wdrożeniu kodu (nie przed), bo stara trasa crona odrzuca nieznane rodzaje. | Średni, jeśli kolejność zostanie odwrócona: pushe z jednej minuty przepadną. |
