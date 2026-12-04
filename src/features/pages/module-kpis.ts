@@ -76,7 +76,7 @@ export function moduleKpis(
     const oceny = ocena ? R.map((r) => normalizeValue(ocena, r.values[ocena.id])).filter((v): v is number => typeof v === "number") : [];
     const srednia = oceny.length ? (oceny.reduce((a, v) => a + v, 0) / oceny.length).toFixed(1).replace(".", ",") : "—";
     return [
-      { label: `Przeczytane w ${rok}`, value: String(y), unit: `/ ${cel}`, delta: `cel roczny ${procent(y, cel)}`, tone: y >= cel ? "up" : "eq", bar: Math.round((y / cel) * 100) },
+      { label: `Przeczytane w ${rok}`, value: String(y), unit: `/ ${cel}`, delta: `cel roczny ${procent(y, cel)}`, tone: y >= cel ? "up" : "eq", ...(cel > 0 && { bar: Math.round((y / cel) * 100) }) },
       { label: "Czytam teraz", value: String(zOpcja("status", "reading").length), delta: "w trakcie", tone: "eq" },
       { label: "Średnia ocena", value: srednia, unit: "/ 5", delta: `${oceny.length} ${odmiana(oceny.length, ["ocena", "oceny", "ocen"])}`, tone: "eq" },
       { label: "Do przeczytania", value: String(zOpcja("status", "want").length), delta: "na liście", tone: "eq" },

@@ -44,6 +44,12 @@ describe("moduleKpis", () => {
     expect(srednia).toMatchObject({ value: "—", delta: "0 ocen" });
   });
 
+  it("Książki: cel 0 nie daje paska ani NaN, a cel przekroczony ma pasek 200", () => {
+    const { fields, rows } = tabela("books", KSIAZKI.slice(4, 6));
+    expect(moduleKpis("books", fields, rows, DZIS, { yearGoal: 0 })[0]).not.toHaveProperty("bar");
+    expect(moduleKpis("books", fields, rows, DZIS, { yearGoal: 1 })[0]).toMatchObject({ tone: "up", bar: 200 });
+  });
+
   it("Książki: usunięte pole Status nie wywraca kafelków", () => {
     const { fields, rows } = tabela("books", KSIAZKI);
     const bezStatusu = fields.filter((f) => f.name !== "Status");

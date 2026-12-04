@@ -53,6 +53,12 @@ describe("TableToolbar", () => {
     expect(w.onGroupBy).toHaveBeenCalledWith(null);
   });
 
+  it("aktywny przycisk jest zielony na webie także po najechaniu i przy otwartym menu", () => {
+    renderuj({ group_by: pole("Status").id });
+    const klasy = screen.getByRole("button", { name: "Grupuj: Status" }).className;
+    for (const k of ["bg-brand-soft", "hover:bg-brand-soft", "aria-expanded:bg-brand-soft"]) expect(klasy).toContain(`min-[800px]:${k}`);
+  });
+
   it("bez grupowania przycisk to „Grupuj”", () => {
     renderuj();
     expect(screen.getByRole("button", { name: "Grupuj" })).toBeInTheDocument();
