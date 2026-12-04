@@ -133,7 +133,7 @@ class Component extends DCLogic {
     const col = ['rgba(0,0,0,.08)', '#ef4444', '#f59e0b', '#eab308', '#15803d'][score];
     const match = !!rep && rep === nw;
     const ok = !!cur && nw.length >= 10 && match && nw !== cur;
-    const why = !cur ? 'Wpisz obecne hasło.' : nw.length < 10 ? 'Nowe hasło: min. 10 znaków.' : nw === cur ? 'Nowe hasło musi różnić się od obecnego.' : !match ? 'Hasła muszą być takie same.' : 'Gotowe — wylogujemy inne urządzenia.';
+    const why = !cur ? 'Wpisz obecne hasło.' : nw.length < 10 ? 'Nowe hasło: min. 10 znaków.' : nw === cur ? 'Nowe hasło musi różnić się od obecnego.' : !match ? 'Hasła muszą być takie same.' : 'Gotowe. Wylogujemy inne urządzenia.';
     const SESS = [['ip', 'Safari · iPhone', 'wczoraj 21:14'], ['mac', 'Firefox · Windows 11', 'Lublin · 12.11 08:02']];
     const out = S.out || {};
     const left = SESS.filter((s) => !out[s[0]]);
@@ -144,7 +144,7 @@ class Component extends DCLogic {
     const delTxt = S.delTxt || '', delOk = delTxt.trim().toUpperCase() === 'USUŃ';
     return {
       mailIdle: mailState !== 'edit', mailEditing: mailState === 'edit', mail, mailErr, mailInv: mailErr ? 'true' : 'false',
-      mailLine: mailState === 'sent' ? 'Wysłaliśmy link potwierdzający na ' + S.mailTo + ' — zmiana po kliknięciu' : 'Zmiana wymaga potwierdzenia na nowym adresie',
+      mailLine: mailState === 'sent' ? 'Wysłaliśmy link potwierdzający na ' + S.mailTo + '. Adres zmieni się po kliknięciu' : 'Zmiana wymaga potwierdzenia na nowym adresie',
       mailOpen: () => this.setState({ mail: 'edit', mailTxt: '', mailTried: false }),
       onMail: (e) => this.setState({ mailTxt: e.target.value }),
       mailSend: () => { if (mailRe.test(mail)) this.setState({ mail: 'sent', mailTo: mail }); else this.setState({ mailTried: true }); },

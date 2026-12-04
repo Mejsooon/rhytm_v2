@@ -68,7 +68,7 @@ body{margin:0;background:#ffffff}
           <div class="card-h" style="flex-direction: row; align-items: center; justify-content: space-between; padding-bottom: 20px"><div style="display: flex; gap: 12px; align-items: center"><span class="avatar" style="width: 40px; height: 40px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span><div><h2 class="card-t" style="display: flex; align-items: center; gap: 8px">Sejf <span class="{{stC}}">{{stTxt}}</span></h2><p class="card-d">10 haseł · szyfrowanie AES-256 na Twoim urządzeniu</p></div></div><span style="display: flex; gap: 8px"><a href="NWPasswords.dc.html" class="btn sm">Otwórz Hasła</a><sc-if value="{{unlocked}}" hint-placeholder-val="{{true}}"><button type="button" class="btnp sm" onClick="{{lockNow}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>Zablokuj teraz</button></sc-if><sc-if value="{{locked}}" hint-placeholder-val="{{false}}"><a href="NWVault.dc.html" class="btnp sm">Odblokuj</a></sc-if></span></div>
         </section>
         <section class="card">
-          <div class="card-h"><div><h2 class="card-t">Blokada i schowek</h2><p class="card-d">Sejf blokuje się sam — hasło główne nigdy nie opuszcza urządzenia.</p></div></div>
+          <div class="card-h"><div><h2 class="card-t">Blokada i schowek</h2><p class="card-d">Sejf blokuje się sam. Hasło główne nigdy nie opuszcza urządzenia.</p></div></div>
           <div class="card-p" style="padding-top: 0; padding-bottom: 6px">
             <div class="nrow"><div><div style="font-weight: 500">Automatyczna blokada</div><div class="muted" style="font-size: 13px">{{autoSub}}</div></div><div role="group" aria-label="Automatyczna blokada" class="seg"><sc-for list="{{autos}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.p}}" onClick="{{o.pick}}">{{o.t}}</button></sc-for></div></div>
             <div class="nrow"><div><div style="font-weight: 500">Blokada po zamknięciu karty</div><div class="muted" style="font-size: 13px">Po powrocie trzeba wpisać hasło główne</div></div><span class="bdg sec">Zawsze włączona</span></div>
@@ -121,7 +121,7 @@ class Component extends DCLogic {
     return {
       locked, unlocked: !locked, stTxt: locked ? 'Zablokowany' : 'Odblokowany', stC: locked ? 'bdg sec' : 'bdg ok',
       lockNow: () => this.setState({ locked: true, msg: 'Sejf zablokowany' }),
-      autos: [[1, '1 min'], [5, '5 min'], [15, '15 min'], [60, '1 h']].map((o) => ({ t: o[1], p: auto === o[0] ? 'true' : 'false', pick: () => this.setState({ auto: o[0], msg: 'Zapisano — blokada po ' + o[1] + ' bezczynności' }) })),
+      autos: [[1, '1 min'], [5, '5 min'], [15, '15 min'], [60, '1 h']].map((o) => ({ t: o[1], p: auto === o[0] ? 'true' : 'false', pick: () => this.setState({ auto: o[0], msg: 'Zapisano. Blokada po ' + o[1] + ' bezczynności' }) })),
       autoSub: 'Po ' + (auto === 60 ? 'godzinie' : auto + ' min') + ' bez aktywności w module Hasła',
       tab, tabT, clip, clipT, ask, askT,
       msg: S.msg || 'Zmiany zapisują się od razu.', msgS: S.msg ? green : grey,
@@ -132,10 +132,10 @@ class Component extends DCLogic {
       repTxt: !rep ? ' ' : match ? 'Hasła są takie same ✓' : 'Hasła się różnią', repC: !rep ? 'hint' : match ? 'ok' : 'err', repInv: rep && !match ? 'true' : 'false',
       pwDis: ok ? 'false' : 'true',
       pwSave: () => { if (ok) this.setState({ cur: '', nw: '', rep: '', pwDone: true }); },
-      pwMsg: S.pwDone ? 'Hasło główne zmienione ✓ Klucz odzyskiwania nadal działa.' : (cur || nw || rep ? why : 'Nie da się go odzyskać — zapisz je w bezpiecznym miejscu.'),
+      pwMsg: S.pwDone ? 'Hasło główne zmienione ✓ Klucz odzyskiwania nadal działa.' : (cur || nw || rep ? why : 'Nie da się go odzyskać. Zapisz go w bezpiecznym miejscu.'),
       pwMsgS: S.pwDone || ok ? green : grey,
       key: S.keyShow ? key : 'RHYT-••••-••••-••••-' + key.slice(-4),
-      keySub: S.keyN ? 'Nowy klucz — stary przestał działać' + (S.keyDl ? ' · pobrano' : '') : 'Wygenerowany 15.11.2026' + (S.keyDl ? ' · pobrano' : ''),
+      keySub: S.keyN ? 'Nowy klucz. Stary przestał działać' + (S.keyDl ? ' · pobrano' : '') : 'Wygenerowany 15.11.2026' + (S.keyDl ? ' · pobrano' : ''),
       keyBtn: S.keyShow ? 'Ukryj' : 'Pokaż',
       keyToggle: () => this.setState({ keyShow: !S.keyShow }),
       keyDl: () => this.setState({ keyDl: true }),

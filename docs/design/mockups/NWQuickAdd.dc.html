@@ -17,43 +17,51 @@ body{margin:0;background:#ffffff}
 .qa-wrap{position:relative;height:900px;overflow:hidden;font-family:'Inter',system-ui,sans-serif}
 .qa-bg{position:absolute;inset:0;pointer-events:none;z-index:0;isolation:isolate}
 .qa-dlg{border-radius:16px;box-shadow:0 30px 60px -18px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.06)}
-.qa-grid{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden}
-.qa-cell{padding:12px 14px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.qa-grid{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden;background:#fafafa}
+.qa-cell{padding:14px 16px;min-width:0;display:flex;flex-direction:column;gap:6px}
 .qa-cell+.qa-cell{border-left:1px solid rgba(0,0,0,.07)}
-.qa-l{font-size:12px;color:#6b6b73}
-.qa-val{font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.qa-l{font-size:13px;font-weight:500;color:#52525b}
+.qa-val{font-size:16px;line-height:26px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .qa-typ{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .qa-ic{width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex:none}
 .qa-sec{font-size:12px;font-weight:500;color:#6b6b73}
 .qa-ex{display:inline-flex;align-items:center;height:30px;padding:0 11px;border-radius:8px;border:1px solid rgba(0,0,0,.1);background:#fff;font:inherit;font-size:13px;font-weight:500;color:#3f3f46;cursor:pointer;white-space:nowrap}
-.qa-ex[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fde68a}
-.qa-note{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:#fefce8;color:#713f12;font-size:13px;line-height:1.45}
+.qa-ex:hover{background:#fafafa}
+.qa-ex[aria-pressed="true"]{background:#f1f6f2;border-color:#a7c4ae;color:#2f5239}
+.qa-note{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:#f1f6f2;color:#2f5239;font-size:13px;line-height:1.45}
+.qa-miss{display:flex;gap:8px;align-items:center;font-size:13px;color:#92400e}
+.qa-miss>i{width:6px;height:6px;border-radius:50%;background:#ea580c;flex:none}
+.qa-empty{margin:0;padding:6px 0 2px;font-size:14px;color:#52525b;line-height:1.5}
 </style>
 </helmet>
 <div class="qa-wrap">
   <div class="qa-bg" aria-hidden="true"><dc-import name="NWToday" hint-size="100%,1000px"></dc-import></div>
   <a href="NWToday.dc.html" aria-label="Zamknij" class="backdrop"></a>
   <div role="dialog" aria-modal="true" aria-label="Szybkie dodawanie" class="dlg qa-dlg" style="position: absolute; left: calc(50% + 120px); top: 96px; transform: translateX(-50%); width: min(680px, calc(100% - 32px)); overflow: hidden">
-    <label style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid rgba(0,0,0,.06)">
+    <label style="display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid rgba(0,0,0,.07)">
       <span style="width: 28px; height: 28px; border-radius: 8px; background: #18181b; color: #fde68a; display: grid; place-items: center; flex: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span>
       <input type="text" value="{{q}}" onChange="{{onQ}}" aria-label="Co dodać?" placeholder="Np. bieg 10 km jutro 18:00" style="flex: 1; border: 0; outline: none; font: inherit; font-size: 17px; color: #18181b; background: none">
       <span class="kbd">esc</span>
     </label>
-    <div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
-      <div class="qa-sec">Rozumiem to tak</div>
+    <div style="padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 12px">
+      <sc-if value="{{hasQ}}" hint-placeholder-val="{{true}}">
+      <div class="qa-sec">Rozpoznane</div>
       <div class="qa-grid" role="status" aria-live="polite">
         <div class="qa-cell"><span class="qa-l">Typ</span><span class="qa-val"><span class="qa-typ"><span class="qa-ic" style="{{icS}}">{{icT}}</span>{{typ}}</span></span></div>
         <div class="qa-cell"><span class="qa-l">Dzień</span><span class="qa-val">{{day}}</span></div>
-        <div class="qa-cell"><span class="qa-l">{{tLbl}}</span><span class="qa-val">{{time}}</span></div>
-        <div class="qa-cell"><span class="qa-l">{{xLbl}}</span><span class="qa-val">{{xVal}}</span></div>
+        <div class="qa-cell"><span class="qa-l">{{tLbl}}</span><span class="qa-val" style="{{timeS}}">{{time}}</span></div>
+        <div class="qa-cell"><span class="qa-l">{{xLbl}}</span><span class="qa-val" style="{{xS}}">{{xVal}}</span></div>
       </div>
       <div class="qa-note"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M12 16v-4M12 8h.01"></path></svg><span>{{note}}</span></div>
+      <sc-if value="{{hasMiss}}" hint-placeholder-val="{{false}}"><div class="qa-miss"><i aria-hidden="true"></i><span>{{miss}}</span></div></sc-if>
+      </sc-if>
+      <sc-if value="{{noQ}}" hint-placeholder-val="{{false}}"><p class="qa-empty">Napisz, co chcesz dodać: bieg, trening, blok, sen albo nawyk. Dzień i godzinę rozpoznamy z tekstu.</p></sc-if>
       <div class="qa-sec" style="margin-top: 4px">Przykłady</div>
       <div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{ex}}" as="e" hint-placeholder-count="6"><button type="button" class="qa-ex" aria-pressed="{{e.p}}" onClick="{{e.pick}}">{{e.x}}</button></sc-for></div>
     </div>
-    <div class="dlg-f" style="justify-content: space-between">
+    <div class="dlg-f" style="justify-content: space-between; padding: 14px 20px">
       <a href="{{full}}" class="btn sm" onClick="{{go}}">Otwórz pełny formularz</a>
-      <span style="display: flex; align-items: center; gap: 10px"><span class="hint" style="display: flex; align-items: center; gap: 4px; white-space: nowrap"><span class="kbd">↵</span> zapisz</span><a href="{{after}}" class="btnp" onClick="{{go}}">{{save}}</a></span>
+      <span style="display: flex; align-items: center; gap: 10px"><span class="hint" style="display: flex; align-items: center; gap: 4px; white-space: nowrap"><span class="kbd">↵</span> zapisz</span><a href="{{after}}" class="btnp" aria-disabled="{{saveOff}}" onClick="{{go}}">{{save}}</a></span>
     </div>
   </div>
 </div>
@@ -97,9 +105,17 @@ class Component extends DCLogic {
     else if (/nawyk/.test(low)) t = ['Nawyk', 'N', ic('#2f5239', '#f1f6f2'), 'Przypomnienie', 'Powtarzanie', 'codziennie', 'Dodamy nowy nawyk do odhaczania na ekranie Dziś.', 'Dodaj nawyk', 'NWHabitDialog.dc.html', 'NWHabits.dc.html'];
     else t = ['Blok', '▦', ic('#713f12', '#fef3c7'), rng ? 'Godziny' : 'Godzina', 'Czas trwania', len, 'Zapiszemy jako blok w kalendarzu. Kategorię i zadania dodasz w dymku bloku.', 'Zapisz blok', 'NWBlockDialog.dc.html', 'NWCalendar.dc.html'];
     const ex = ['bieg 10 km jutro 18:00', 'siłownia push pt 17:00', 'tenis sob 10–12', 'blok nauka matma jutro 8–10', 'sen 23:40–7:10', 'nawyk woda 2 l'];
+    const hasQ = q.trim().length > 0;
+    const MUTE = 'color:#a1a1aa;font-weight:500';
+    const lack = [];
+    if (hasQ && time === '—' && t[0] !== 'Nawyk') lack.push(t[3].toLowerCase());
+    if (hasQ && t[5] === '—') lack.push(t[4].toLowerCase());
     return {
+      hasQ, noQ: !hasQ, saveOff: hasQ ? 'false' : 'true',
+      timeS: time === '—' ? MUTE : '', xS: t[5] === '—' ? MUTE : '',
+      hasMiss: lack.length > 0, miss: 'Nie rozpoznano: ' + lack.join(', ') + '. Dopisz w tekście albo uzupełnij w pełnym formularzu.',
       q, onQ: (e) => this.setState({ q: e.target.value }),
-      typ: t[0], day: t[0] === 'Sen' && day === 'dziś 17.11' ? 'noc 16/17.11' : day, icT: t[1], icS: t[2], tLbl: t[3], xLbl: t[4], xVal: t[5], note: t[6], save: t[7], full: t[8], after: t[9],
+      typ: t[0], day: t[0] === 'Sen' && day === 'dziś 17.11' ? 'noc 16/17.11' : day, icT: t[1], icS: t[2], tLbl: t[3], xLbl: t[4], xVal: t[5], note: t[6], save: hasQ ? t[7] : 'Zapisz', full: t[8], after: t[9],
       time,
       go: () => { if (t[0] === 'Siłownia') { try { sessionStorage.setItem('rh-gym', tpl || 'Pusty'); } catch (e) {} } },
       ex: ex.map((x) => ({ x, p: x === q ? 'true' : 'false', pick: () => this.setState({ q: x }) }))

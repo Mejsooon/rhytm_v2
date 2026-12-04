@@ -17,9 +17,7 @@ body{margin:0;background:#ffffff}
 .rail a,.rail button{width:36px;height:36px;display:grid;place-items:center;border-radius:8px;color:rgba(38,38,38,.68);border:0;background:transparent;cursor:pointer;padding:0}
 .rail a:hover,.rail button:hover{background:rgba(0,0,0,.04);color:#262626}
 .rail a.on{background:rgba(0,0,0,.05);color:#262626}
-.seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:rgba(0,0,0,.05)}
-.seg button{height:28px;padding:0 12px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:13px;font-weight:500;color:#686868;cursor:pointer}
-.seg button[aria-pressed="true"]{background:#fff;color:#262626;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+html body .nw-top{min-height:56px;padding:8px 32px}
 .mm{display:grid;grid-template-columns:22px repeat(7,minmax(0,1fr));gap:2px 0;font-size:12px;text-align:center}
 .mm>span,.mm>button{height:26px;display:grid;place-items:center;border-radius:6px;border:0;background:transparent;font:inherit;font-size:12px;color:#262626;padding:0;cursor:pointer}
 .mm>button:hover{background:rgba(0,0,0,.05)}
@@ -31,9 +29,9 @@ body{margin:0;background:#ffffff}
 .mm .inweek.we{border-radius:0 7px 7px 0}
 .mm .inweek.ws.we{border-radius:7px}
 .mm .inweek:hover{background:#e4e4e7}
-.mm .today{background:#18181b;color:#fde68a;font-weight:600;border-radius:7px}
+.mm .today{background:#3f7350;color:#fff;font-weight:600;border-radius:7px}
 .mm .inweek.today{box-shadow:inset 0 0 0 2px #f4f4f5}
-.mm .today:hover{background:#18181b}
+.mm .today:hover{background:#2f5239}
 .catrow{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:8px;border:0;background:transparent;font:inherit;font-size:14px;color:#262626;cursor:pointer;width:100%;text-align:left}
 .catrow:hover{background:rgba(0,0,0,.04)}
 .cb{width:16px;height:16px;border-radius:4px;display:grid;place-items:center;box-sizing:border-box;flex:none}
@@ -64,13 +62,14 @@ html body .tsk input:checked{background-color:#18181b;border-color:#18181b}
 .more:hover{color:#262626;text-decoration:underline}
 .ag{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:14px;color:#262626;cursor:pointer;text-align:left}
 .ag:hover{background:rgba(0,0,0,.04)}
+html body .shell>main.main{background:#fff}
 </style>
 </helmet>
 <div class="shell" style="height: 100vh; min-height: 760px; font-family: 'Inter', system-ui, sans-serif">
   <sc-if value="{{sbOpen}}" hint-placeholder-val="{{true}}"><div class="nw-sidecol"><dc-import name="NWSidebar" active="kalendarz" on-collapse="{{collapseSb}}" min-height="1000" hint-size="100%,1000px"></dc-import></div></sc-if>
   <sc-if value="{{sbRail}}" hint-placeholder-val="{{false}}">
   <nav aria-label="Główna nawigacja (zwinięta)" class="rail" style="{{railS}}">
-    <span style="height: 40px; display: grid; place-items: center"><span role="img" aria-label="rhytm" style="width: 26px; height: 26px; border-radius: 7px; background: #18181b; display: inline-grid; place-items: center; flex: none"><svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="18" y="4" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect><rect x="32" y="4" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="4" y="18" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect><rect x="18" y="18" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="32" y="18" width="11" height="11" rx="3" fill="#facc15"></rect><rect x="4" y="32" width="11" height="11" rx="3" fill="#fafafa" opacity="0.25"></rect><rect x="18" y="32" width="11" height="11" rx="3" fill="#fafafa"></rect><rect x="32" y="32" width="11" height="11" rx="3" fill="#fafafa" opacity="0.55"></rect></svg></span></span>
+    <span style="height: 40px; display: grid; place-items: center"><span role="img" aria-label="rhytm" style="width: 26px; height: 26px; display: inline-grid; place-items: center; flex: none"><svg width="26" height="26" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="11" height="11" rx="3" fill="#18181b"></rect><rect x="18" y="4" width="11" height="11" rx="3" fill="#3f7350"></rect><rect x="32" y="4" width="11" height="11" rx="3" fill="#c9dccd"></rect><rect x="4" y="18" width="11" height="11" rx="3" fill="#3f7350"></rect><rect x="18" y="18" width="11" height="11" rx="3" fill="#c9dccd"></rect><rect x="32" y="18" width="11" height="11" rx="3" fill="#fde68a"></rect><rect x="4" y="32" width="11" height="11" rx="3" fill="#c9dccd"></rect><rect x="18" y="32" width="11" height="11" rx="3" fill="#18181b"></rect><rect x="32" y="32" width="11" height="11" rx="3" fill="#3f7350"></rect></svg></span></span>
     <button type="button" aria-label="Pokaż pasek boczny (Ctrl+\\)" title="Pokaż pasek boczny · Ctrl+\\" onClick="{{expandRail}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M9 3v18"></path><path d="m14 9 3 3-3 3"></path></svg></button>
     <a href="NWCommandK.dc.html" aria-label="Szukaj" title="Szukaj · Ctrl K"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></a>
     <a href="NWNotifications.dc.html" aria-label="Powiadomienia" title="Powiadomienia" style="position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span aria-hidden="true" style="position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: #c2410c"></span></a>
@@ -93,7 +92,7 @@ html body .tsk input:checked{background-color:#18181b;border-color:#18181b}
       <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><b>Kalendarz</b></nav>
       <div class="nw-actions"><a href="NWSettingsCalendar.dc.html" class="btn">Ustawienia kalendarza</a><button type="button" class="btnp" onClick="{{newBlock}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Dodaj blok</button></div>
     </header>
-    <div class="nw-head" style="padding: 14px 24px; align-items: center; border-bottom: 1px solid rgba(0,0,0,.07)">
+    <div class="nw-head" style="padding: 14px 32px; align-items: center; border-bottom: 1px solid rgba(0,0,0,.07)">
       <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap">
         <button type="button" class="btng ic xs" aria-label="{{panelLbl}}" aria-pressed="{{panelPressed}}" onClick="{{togglePanel}}" style="color: #686868"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M9 3v18"></path></svg></button>
         <button type="button" class="btn xs" onClick="{{goToday}}">Dziś</button>
@@ -410,7 +409,7 @@ class Component extends DCLogic {
           const d = new Date(first + (i - lead) * 86400000), k = d.toISOString().slice(0, 10);
           const inM = d.getUTCMonth() === m - 1, sel = k === val, td = k === TD;
           return { n: String(d.getUTCDate()), aria: DWS[(d.getUTCDay() + 6) % 7] + ' ' + d.getUTCDate() + '.' + pd(d.getUTCMonth() + 1), p: sel ? 'true' : 'false',
-            s: 'height:32px;border-radius:8px;border:0;padding:0;font:inherit;font-size:13px;font-variant-numeric:tabular-nums;cursor:pointer;' + (sel ? 'background:#262626;color:#fafafa;font-weight:600' : td ? 'background:#fff;color:#262626;font-weight:600;box-shadow:inset 0 0 0 1px #262626' : 'background:transparent;color:' + (inM ? '#262626' : '#b5b5b5')),
+            s: 'height:32px;border-radius:8px;border:0;padding:0;font:inherit;font-size:13px;font-variant-numeric:tabular-nums;cursor:pointer;' + (td ? 'background:#3f7350;color:#fff;font-weight:600' + (sel ? ';box-shadow:0 0 0 2px #fff,0 0 0 4px #a7c4ae' : '') : sel ? 'background:#e3ede5;color:#2f5239;font-weight:600' : 'background:transparent;color:' + (inM ? '#262626' : '#b5b5b5')),
             pick: () => { set(k); shut(); } };
         })
       };
@@ -449,9 +448,9 @@ class Component extends DCLogic {
     const durTxt = (h) => (h >= 1 ? Math.floor(h) + ' h' : '') + (h % 1 ? (h >= 1 ? ' ' : '') + '30 min' : '');
 
     // Dane
-    const CATS = st.cats || [['Studia', '#0070f3'], ['Projekty', '#15803d'], ['Praca', '#3f7350'], ['Sport', '#c2410c'], ['Dom', '#a16207']];
+    const CATS = st.cats || [['Studia', '#1d4ed8'], ['Projekty', '#15803d'], ['Praca', '#3f7350'], ['Sport', '#c2410c'], ['Dom', '#a16207']];
     // 8 kolorów kategorii jak w aplikacji (src/features/categories/colors.ts)
-    const PALETTE = ['#0070f3', '#15803d', '#3f7350', '#c2410c', '#b91c1c', '#0e7490', '#a16207', '#525252'];
+    const PALETTE = ['#1d4ed8', '#15803d', '#3f7350', '#c2410c', '#b91c1c', '#0e7490', '#a16207', '#525252'];
     const LOC = ['w poniedziałki', 'we wtorki', 'w środy', 'w czwartki', 'w piątki', 'w soboty', 'w niedziele'];
     const recName = (r) => r.length === 7 ? 'codziennie' : (r.join(',') === '0,1,2,3,4' ? 'w dni robocze' : 'co tydzień ' + r.map((i) => LOC[i]).join(', '));
     const COL = {}; CATS.forEach((c) => { COL[c[0]] = c[1]; });
@@ -610,7 +609,7 @@ class Component extends DCLogic {
         numLbl: 'Otwórz dzień ' + DOWL[di] + ' ' + dNum(k) + ' ' + MG[mIdx(k)],
         openDay: () => this.setState({ view: 'day', anchor: k, sel: null, add: null }),
         headS: 'display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;border-left:1px solid rgba(0,0,0,.06);' + (weekend && view === 'week' ? 'background:#fafafa;' : ''),
-        numS: 'font-size:18px;font-weight:600;line-height:1;letter-spacing:-.02em;font-variant-numeric:proportional-nums;width:32px;height:32px;display:grid;place-items:center;border-radius:9px;' + (isToday ? 'background:#18181b;color:#fde68a' : (k < TODAY ? 'color:#737373' : 'color:#262626')),
+        numS: 'font-size:18px;font-weight:600;line-height:1;letter-spacing:-.02em;font-variant-numeric:proportional-nums;width:32px;height:32px;display:grid;place-items:center;border-radius:9px;' + (isToday ? 'background:#3f7350;color:#fff' : (k < TODAY ? 'color:#737373' : 'color:#262626')),
         allS: 'border-left:1px solid rgba(0,0,0,.06);padding:4px;display:flex;flex-direction:column;gap:2px;' + (weekend && view === 'week' ? 'background:#fafafa;' : ''),
         renew: renewOn(k, view === 'week' && idx >= 5, false),
         colS: 'position:relative;display:flex;flex-direction:column;min-height:0;cursor:copy;border-left:1px solid rgba(0,0,0,.06);' + (weekend && view === 'week' ? 'background:#fafafa;' : ''),
@@ -745,13 +744,14 @@ class Component extends DCLogic {
       const bs = blocksOn(k).filter(visible).sort((a, b) => a.s - b.s);
       if (inM) bs.forEach((b) => { totalH += b.e - b.s; });
       const rn = renewOn(k, i % 7 >= 5, true);
-      const max = Math.max(0, 4 - rn.length);
+      const cap = Math.max(0, 4 - rn.length);
+      const max = bs.length > cap ? Math.max(0, cap - 1) : cap;
       const open = () => this.setState({ view: 'day', anchor: k, sel: null, add: null });
       return {
         num: dNum(k),
         aria: 'Otwórz dzień ' + dNum(k) + ' ' + MG[mIdx(k)],
         s: (i % 7 === 6 ? 'border-right:0;' : '') + (dowOf(k) >= 5 ? 'background:#fafafa;' : '') + (inM ? '' : 'opacity:.5;'),
-        numS: 'font-size:13px;font-weight:500;width:26px;height:26px;display:grid;place-items:center;border-radius:7px;' + (k === TODAY ? 'background:#18181b;color:#fde68a' : 'color:' + (k < TODAY ? '#a3a3a3' : '#262626')),
+        numS: 'font-size:13px;font-weight:500;width:26px;height:26px;display:grid;place-items:center;border-radius:7px;' + (k === TODAY ? 'background:#3f7350;color:#fff' : 'color:' + (k < TODAY ? '#a3a3a3' : '#262626')),
         renew: rn,
         chips: bs.slice(0, max).map((b) => {
           const c = COL[b.c] || '#525252';

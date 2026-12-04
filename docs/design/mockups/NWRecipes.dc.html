@@ -85,6 +85,26 @@ body{margin:0;background:#fff}
 .inglist div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;font-size:14px;border-top:1px solid rgba(0,0,0,.05)}
 .inglist div:first-child{border-top:0}
 .mac{display:flex;height:6px;border-radius:999px;overflow:hidden;gap:2px}
+
+html body .nw-sidecol{background:#fff}
+html body .nw-main{background:#fafafa}
+html body .nw-top{min-height:56px;padding:8px 32px;background:#fff}
+html body .nw-page{padding:30px 32px 40px}
+html body .nw-head p{margin-top:4px;color:#52525b}
+html body .nw-kpi-l{font-weight:500;color:#52525b}
+html body .nwt th{height:42px;background:#f4f4f5}
+.utabs button[aria-selected="true"]::after{background:#3f7350}
+.srch{background:#fff}
+.rcd[aria-pressed="true"]{border-color:#3f7350;box-shadow:inset 0 0 0 1px #3f7350}
+.mk{background:#fafafa}
+.mk small{font-size:13px;font-weight:500;color:#52525b;display:inline-flex;align-items:center;gap:6px}
+.mdot{width:8px;height:8px;border-radius:2px;display:block;flex:none}
+.stp b{background:#f1f6f2;color:#2f5239}
+.det-m{position:relative;z-index:1;font-size:13px;font-weight:500;opacity:.92;margin-bottom:4px}
+.det-img{flex-direction:column;align-items:flex-start;justify-content:flex-end}
+.rc-cnt{margin-left:auto;font-size:13px;color:#6b6b73;font-variant-numeric:tabular-nums;align-self:center}
+.mac-l{display:flex;gap:14px;font-size:12px;color:#6b6b73;align-self:center}
+.mac-l span{display:inline-flex;align-items:center;gap:5px}
 </style>
 </helmet>
 <div class="nw">
@@ -99,7 +119,7 @@ body{margin:0;background:#fff}
         <div><h1>Przepisy</h1><p>Ulubione przepisy z kaloriami i makro. Dodaj danie do planu dnia jako blok.</p></div>
         <div class="nw-actions"><label class="srch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"></path></svg><input type="search" placeholder="Szukaj przepisu" aria-label="Szukaj przepisu" value="{{q}}" onChange="{{onQ}}"></label></div>
       </div>
-      <div style="display: flex; flex-wrap: wrap; gap: 6px" role="group" aria-label="Filtr"><sc-for list="{{tags}}" as="x" hint-placeholder-count="6"><button type="button" class="tg" aria-pressed="{{x.p}}" onClick="{{x.pick}}">{{x.t}}</button></sc-for></div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px" role="group" aria-label="Filtr"><sc-for list="{{tags}}" as="x" hint-placeholder-count="6"><button type="button" class="tg" aria-pressed="{{x.p}}" onClick="{{x.pick}}">{{x.t}}</button></sc-for><span class="rc-cnt">{{cnt}}</span><span class="mac-l" aria-hidden="true"><span><i class="mdot" style="background: #3f7350"></i>białko</span><span><i class="mdot" style="background: #d6a25e"></i>tłuszcz</span><span><i class="mdot" style="background: #a7c4ae"></i>węgle</span></span></div>
       <div class="rc">
         <div class="rc-grid">
           <sc-for list="{{items}}" as="r" hint-placeholder-count="9">
@@ -111,8 +131,8 @@ body{margin:0;background:#fff}
           <sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div class="hint" style="grid-column: 1 / -1; padding: 40px; text-align: center; border: 1px dashed rgba(0,0,0,.15); border-radius: 12px">Brak przepisów dla tego filtra.</div></sc-if>
         </div>
         <section class="nw-card det" aria-labelledby="det-t">
-          <div class="det-img" style="{{d.bg}}"><h2 id="det-t">{{d.t}}</h2></div>
-          <div class="mk"><sc-for list="{{d.mk}}" as="m" hint-placeholder-count="4"><div><small>{{m.l}}</small><b>{{m.v}}</b></div></sc-for></div>
+          <div class="det-img" style="{{d.bg}}"><span class="det-m">{{d.meta}}</span><h2 id="det-t">{{d.t}}</h2></div>
+          <div class="mk"><sc-for list="{{d.mk}}" as="m" hint-placeholder-count="4"><div><small><i class="mdot" style="{{m.ds}}" aria-hidden="true"></i>{{m.l}}</small><b>{{m.v}}</b></div></sc-for></div>
           <div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid rgba(0,0,0,.07)">
             <div style="display: flex; align-items: center; justify-content: space-between"><b style="font-weight: 600">Składniki</b><span class="srv"><button type="button" class="btng ic xs" aria-label="Mniej porcji" onClick="{{d.less}}">−</button><b aria-live="polite">{{d.srv}}</b><button type="button" class="btng ic xs" aria-label="Więcej porcji" onClick="{{d.more}}">+</button></span></div>
             <div><sc-for list="{{d.ing}}" as="i" hint-placeholder-count="5"><button type="button" class="ing" role="checkbox" aria-checked="{{i.on}}" onClick="{{i.toggle}}"><span class="ck" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span><span class="nm">{{i.t}}</span><span class="q">{{i.q}}</span></button></sc-for></div>
@@ -171,7 +191,7 @@ class Component extends DCLogic {
     const fav = !!(st.fav || {})[sel.id];
     const bg = (r) => 'background:linear-gradient(135deg,' + r.col[0] + ' 0%,' + r.col[1] + ' 100%)';
     const tot = (r) => r.p * 4 + r.f * 9 + r.c * 4;
-    const mac = (r) => ({ mP: 'flex:' + r.p * 4 + ';background:#3f7350', mF: 'flex:' + r.f * 9 + ';background:#eab308', mC: 'flex:' + r.c * 4 + ';background:#a7c4ae' });
+    const mac = (r) => ({ mP: 'flex:' + r.p * 4 + ';background:#3f7350', mF: 'flex:' + r.f * 9 + ';background:#d6a25e', mC: 'flex:' + r.c * 4 + ';background:#a7c4ae' });
     const fmt = (n) => (Math.round(n * 10) / 10).toString().replace('.', ',');
     const setO = (k, v) => this.setState({ [k]: Object.assign({}, st[k] || {}, v) });
     const dl = (() => {
@@ -203,7 +223,7 @@ class Component extends DCLogic {
         st: f.st || '', onSt: on('st'),
         pvImg: 'width:64px;height:64px;border-radius:10px;flex:none;background:linear-gradient(135deg,' + col[0] + ',' + col[1] + ')',
         pvT: t || 'Nazwa przepisu', pvMeta: f.tag + ' · ' + (f.time || '?') + ' min · ' + kcal + ' kcal · ' + P + ' g białka',
-        mP: 'flex:' + (P * 4 / tot) + ';background:#3f7350', mF: 'flex:' + (Fa * 9 / tot) + ';background:#eab308', mC: 'flex:' + (Cw * 4 / tot) + ';background:#a7c4ae',
+        mP: 'flex:' + (P * 4 / tot) + ';background:#3f7350', mF: 'flex:' + (Fa * 9 / tot) + ';background:#d6a25e', mC: 'flex:' + (Cw * 4 / tot) + ';background:#a7c4ae',
         err: false, errTxt: '',
         save: () => {
           if (!t) { up({ tried: true }); return; }
@@ -218,9 +238,10 @@ class Component extends DCLogic {
       tags: ['Wszystkie', 'Śniadanie', 'Obiad', 'Kolacja', 'Przekąska', 'Wysokobiałkowe'].map((t) => ({ t, p: tag === t ? 'true' : 'false', pick: () => this.setState({ tag: t }) })),
       items: vis.map((r) => Object.assign({ t: r.t, tag: r.tag, bg: bg(r), time: r.time + ' min', kcal: r.kcal + ' kcal', prot: r.p + ' g białka', p: r.id === sel.id ? 'true' : 'false', pick: () => this.setState({ sel: r.id }) }, mac(r))),
       empty: vis.length === 0,
+      cnt: vis.length + (vis.length === 1 ? ' przepis' : vis.length % 10 >= 2 && vis.length % 10 <= 4 && (vis.length < 10 || vis.length > 20) ? ' przepisy' : ' przepisów'),
       d: {
-        t: sel.t, bg: bg(sel), srv: srv + (srv === 1 ? ' porcja' : srv < 5 ? ' porcje' : ' porcji'),
-        mk: [['Kalorie', sel.kcal * srv + ''], ['Białko', sel.p * srv + ' g'], ['Tłuszcz', sel.f * srv + ' g'], ['Węgle', sel.c * srv + ' g']].map((m) => ({ l: m[0], v: m[1] })),
+        t: sel.t, bg: bg(sel), meta: sel.tag + ' · ' + sel.time + ' min', srv: srv + (srv === 1 ? ' porcja' : srv < 5 ? ' porcje' : ' porcji'),
+        mk: [['Kalorie', sel.kcal * srv + ''], ['Białko', sel.p * srv + ' g'], ['Tłuszcz', sel.f * srv + ' g'], ['Węgle', sel.c * srv + ' g']].map((m, i) => ({ l: m[0], v: m[1], ds: i === 0 ? 'display:none' : 'background:' + ['', '#3f7350', '#d6a25e', '#a7c4ae'][i] })),
         less: () => setO('srv', { [sel.id]: Math.max(1, srv - 1) }), more: () => setO('srv', { [sel.id]: Math.min(6, srv + 1) }),
         ing: sel.ing.map((x, i) => ({ t: x[0], q: fmt(x[1] * srv) + ' ' + x[2], on: chk[i] ? 'true' : 'false', toggle: () => setO('chk', { [sel.id]: Object.assign({}, chk, { [i]: !chk[i] }) }) })),
         steps: sel.st.map((t, i) => ({ n: String(i + 1), t })),

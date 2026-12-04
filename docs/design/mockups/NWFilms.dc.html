@@ -18,7 +18,7 @@ body{margin:0;background:#fff}
 .utabs button{position:relative;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 2px;border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;color:#52525b;cursor:pointer}
 .utabs button .cnt{font-size:12px;color:#6b6b73;font-variant-numeric:tabular-nums}
 .utabs button[aria-selected="true"]{color:#18181b}
-.utabs button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:#18181b}
+.utabs button[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;border-radius:2px;background:#3f7350}
 .srch{display:flex;align-items:center;gap:8px;width:240px;height:32px;padding:0 10px;box-sizing:border-box;border:1px solid rgba(0,0,0,.42);border-radius:8px;color:#6b6b73}
 .srch input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:14px;color:#18181b}
 .srch:focus-within{box-shadow:0 0 0 2px #fff,0 0 0 4px #6b6b73}
@@ -29,21 +29,44 @@ body{margin:0;background:#fff}
 .bar>i{display:block;height:100%;border-radius:999px}
 .ck{width:18px;height:18px;border-radius:5px;border:1.5px solid rgba(0,0,0,.35);display:grid;place-items:center;color:transparent;box-sizing:border-box;flex:none}
 [aria-pressed="true"] .ck,[aria-checked="true"] .ck{background:#3f7350;border-color:#3f7350;color:#fff}
-.fm-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.fm-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+@media (max-width:1200px){.fm-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:800px){.fm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .fm{display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.08);border-radius:12px;overflow:hidden;background:#fff;min-width:0}
-.fm-post{position:relative;aspect-ratio:4/5;display:flex;flex-direction:column;justify-content:flex-end;padding:14px;box-sizing:border-box;color:#fff;overflow:hidden}
+.fm-post{position:relative;aspect-ratio:4/3;display:flex;flex-direction:column;justify-content:flex-end;padding:12px;box-sizing:border-box;color:#fff;overflow:hidden}
 .fm-post::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.55));pointer-events:none}
-.fm-post .tt{position:relative;z-index:1;font-size:20px;line-height:23px;font-weight:700;letter-spacing:-.02em}
-.fm-post .yr{position:relative;z-index:1;font-size:12px;opacity:.85;margin-top:4px}
-.fm-type{position:absolute;left:10px;top:10px;z-index:1;height:20px;padding:0 7px;border-radius:6px;background:rgba(0,0,0,.45);color:#fff;font-size:11px;font-weight:600;display:inline-flex;align-items:center}
+.fm-post .tt{position:relative;z-index:1;font-size:15px;line-height:18px;font-weight:700;letter-spacing:-.01em}
+.fm-post .yr{position:relative;z-index:1;font-size:12px;opacity:.85;margin-top:2px}
+.fm-type{position:absolute;left:8px;top:8px;z-index:1;height:20px;padding:0 7px;border-radius:6px;background:rgba(0,0,0,.45);color:#fff;font-size:11px;font-weight:600;display:inline-flex;align-items:center}
 .fm-b{display:flex;flex-direction:column;gap:8px;padding:12px}
 .fm-b .meta{font-size:13px;color:#6b6b73}
 .stars{display:flex;gap:2px}
 .stars button{width:22px;height:22px;padding:0;border:0;background:transparent;cursor:pointer;color:#d4d4d8;display:grid;place-items:center}
-.stars button[aria-pressed="true"]{color:#eab308}
+.stars button{color:rgba(0,0,0,.18)}
+.stars button[aria-pressed="true"]{color:#d97706}
 .fm-ep{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
-.now{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:20px;align-items:center;padding:16px 20px}
-.now-post{height:150px;border-radius:10px;display:flex;align-items:flex-end;padding:10px;box-sizing:border-box;color:#fff;font-weight:700;font-size:15px;line-height:18px}
+.nowc{display:flex;flex-direction:column}
+.nowc-h{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid rgba(0,0,0,.07)}
+.nowc-h h2{margin:0;font-size:15px;font-weight:600}
+.nowc-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.nowr:nth-child(even){border-left:1px solid rgba(0,0,0,.07)}
+.nowr:nth-child(n+3){border-top:1px solid rgba(0,0,0,.07)}
+@media (max-width:1000px){.nowc-g{grid-template-columns:1fr}.nowr:nth-child(even){border-left:0}.nowr+.nowr{border-top:1px solid rgba(0,0,0,.07)}}
+.nowr{display:grid;grid-template-columns:60px minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 20px;min-width:0}
+.nowr-p{width:60px;height:80px;border-radius:8px}
+.nowr-i{display:flex;flex-direction:column;gap:6px;min-width:0}
+.nowr-t{font-size:16px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nowr-e{font-size:13px;color:#3f3f46;font-variant-numeric:tabular-nums}
+.grp-h{display:flex;align-items:baseline;gap:8px;margin:4px 0 -8px}
+.grp-h h2{margin:0;font-size:15px;font-weight:600}
+.grp-h span{font-size:13px;color:#6b6b73;font-variant-numeric:tabular-nums}
+html body .nw-sidecol{background:#fff}
+html body .nw-main{background:#fafafa}
+html body .nw-top{min-height:56px;padding:8px 32px;background:#fff}
+html body .nw-page{padding:30px 32px 40px}
+html body .nw-head p{margin-top:4px;color:#52525b}
+html body .nw-kpi-l{font-weight:500;color:#52525b}
+.srch{background:#fff}
 .nw{position:relative}
 .ovl{position:absolute;inset:0;z-index:40;isolation:isolate}
 .ovl .backdrop{position:absolute;inset:0}
@@ -71,7 +94,7 @@ body{margin:0;background:#fff}
 </style>
 </helmet>
 <div class="nw">
-  <div class="nw-sidecol"><dc-import name="NWSidebar" active="films" bell="{{false}}" min-height="1600" hint-size="100%,1600px"></dc-import></div>
+  <div class="nw-sidecol"><dc-import name="NWSidebar" active="films" bell="{{false}}" min-height="1160" hint-size="100%,1160px"></dc-import></div>
   <main id="tresc" tabindex="-1" class="nw-main">
     <header class="nw-top">
       <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><span>Moduły</span><span aria-hidden="true">/</span><b>Filmy i seriale</b></nav>
@@ -85,40 +108,44 @@ body{margin:0;background:#fff}
           <label class="srch"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"></path></svg><input type="search" placeholder="Szukaj tytułu" aria-label="Szukaj tytułu" value="{{q}}" onChange="{{onQ}}"></label>
         </div>
       </div>
-      <div class="nw-stats" role="list" aria-label="Podsumowanie"><sc-for list="{{stats}}" as="x" hint-placeholder-count="4"><span role="listitem">{{x.k}}<b>{{x.v}}</b></span></sc-for></div>
+      <section class="nw-card nw-kpis" aria-label="Podsumowanie"><sc-for list="{{stats}}" as="x" hint-placeholder-count="4"><div class="nw-kpi"><span class="nw-kpi-l">{{x.k}}</span><span class="nw-kpi-v"><b>{{x.v}}</b><small>{{x.u}}</small><span class="pill eq">{{x.d}}</span></span></div></sc-for></section>
+
+      <div class="utabs" role="tablist" aria-label="Status"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{t.p}}" onClick="{{t.pick}}">{{t.t}}<span class="cnt">{{t.n}}</span></button></sc-for></div>
 
       <sc-if value="{{hasNow}}" hint-placeholder-val="{{true}}">
-      <section class="nw-card now" aria-labelledby="now-t">
-        <div class="now-post" style="{{now.bg}}" aria-hidden="true">{{now.t}}</div>
-        <div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
-          <span class="pill lime" style="align-self: flex-start">teraz oglądasz</span>
-          <h2 id="now-t" style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em">{{now.t}}</h2>
-          <span class="hint">{{now.meta}}</span>
-          <span class="bar" style="max-width: 420px" aria-hidden="true"><i style="{{now.barS}}"></i></span>
-          <span class="nw-num" style="font-size: 13px; color: #3f3f46">{{now.ep}}</span>
-        </div>
-        <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-end">
-          <button type="button" class="btnp" onClick="{{now.plus}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Obejrzany odcinek</button>
-          <span class="hint" style="font-size: 12px">{{now.next}}</span>
+      <section class="nw-card nowc" aria-labelledby="now-t">
+        <div class="nowc-h"><h2 id="now-t">Oglądam teraz</h2><span class="pill lime">w toku</span></div>
+        <div class="nowc-g">
+          <sc-for list="{{nowList}}" as="n" hint-placeholder-count="2">
+            <div class="nowr">
+              <div class="nowr-p" style="{{n.bg}}" aria-hidden="true"></div>
+              <div class="nowr-i">
+                <span class="nowr-t">{{n.t}}</span>
+                <span class="hint" style="font-size: 13px">{{n.meta}}</span>
+                <sc-if value="{{n.isSerial}}" hint-placeholder-val="{{true}}"><span class="bar" aria-hidden="true"><i style="{{n.barS}}"></i></span><span class="nowr-e">{{n.ep}}</span></sc-if>
+              </div>
+              <button type="button" class="btn sm" onClick="{{n.plus}}" aria-label="{{n.plusL}}">{{n.btn}}</button>
+            </div>
+          </sc-for>
         </div>
       </section>
       </sc-if>
 
-      <div class="utabs" role="tablist" aria-label="Status"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{t.p}}" onClick="{{t.pick}}">{{t.t}}<span class="cnt">{{t.n}}</span></button></sc-for></div>
-
-      <div class="fm-grid">
-        <sc-for list="{{items}}" as="m" hint-placeholder-count="10">
-          <article class="fm">
-            <div class="fm-post" style="{{m.bg}}"><span class="fm-type">{{m.type}}</span><span class="tt">{{m.t}}</span><span class="yr">{{m.y}}</span></div>
-            <div class="fm-b">
-              <span class="meta">{{m.meta}}</span>
-              <sc-if value="{{m.isWatch}}" hint-placeholder-val="{{true}}"><button type="button" class="btn sm" onClick="{{m.start}}" style="align-self: flex-start">Zacznij oglądać</button></sc-if>
-              <sc-if value="{{m.isNow}}" hint-placeholder-val="{{false}}"><span class="bar" aria-hidden="true"><i style="{{m.barS}}"></i></span><div class="fm-ep"><span class="nw-num">{{m.ep}}</span><button type="button" class="btn sm" onClick="{{m.plus}}" aria-label="{{m.plusL}}">+1</button></div></sc-if>
-              <sc-if value="{{m.isDone}}" hint-placeholder-val="{{false}}"><div class="stars" role="group" aria-label="{{m.rateL}}"><sc-for list="{{m.stars}}" as="s" hint-placeholder-count="5"><button type="button" aria-pressed="{{s.p}}" aria-label="{{s.l}}" onClick="{{s.pick}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"></path></svg></button></sc-for></div></sc-if>
-            </div>
-          </article>
-        </sc-for>
-      </div>
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+        <sc-if value="{{g.hasH}}" hint-placeholder-val="{{true}}"><div class="grp-h"><h2>{{g.t}}</h2><span>{{g.n}}</span></div></sc-if>
+        <div class="fm-grid">
+          <sc-for list="{{g.items}}" as="m" hint-placeholder-count="5">
+            <article class="fm">
+              <div class="fm-post" style="{{m.bg}}"><span class="fm-type">{{m.type}}</span><span class="tt">{{m.t}}</span><span class="yr">{{m.y}}</span></div>
+              <div class="fm-b">
+                <span class="meta">{{m.meta}}</span>
+                <sc-if value="{{m.isWatch}}" hint-placeholder-val="{{true}}"><button type="button" class="btn sm" onClick="{{m.start}}" style="align-self: flex-start">{{m.startL}}</button></sc-if>
+                <sc-if value="{{m.isDone}}" hint-placeholder-val="{{false}}"><div class="stars" role="group" aria-label="{{m.rateL}}"><sc-for list="{{m.stars}}" as="s" hint-placeholder-count="5"><button type="button" aria-pressed="{{s.p}}" aria-label="{{s.l}}" onClick="{{s.pick}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"></path></svg></button></sc-for></div></sc-if>
+              </div>
+            </article>
+          </sc-for>
+        </div>
+      </sc-for>
       <sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div class="nw-card" style="padding: 40px; text-align: center; color: #6b6b73">Nic tu nie pasuje do filtra.</div></sc-if>
     </div>
   </main>
@@ -141,7 +168,7 @@ body{margin:0;background:#fff}
   </div></sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1160}}'>
 class Component extends DCLogic {
   renderVals() {
     const st = this.state || {};
@@ -167,10 +194,10 @@ class Component extends DCLogic {
     const plus = (d) => { const e = d.ep.slice(); if (e[1] < e[2]) { e[1]++; set('e', { [d.id]: e }); } else { set('s', { [d.id]: 'done' }); } };
     const epTxt = (d) => 'S' + d.ep[0] + ' · odc. ' + d.ep[1] + ' z ' + d.ep[2];
     const vis = full.filter((d) => (tab === 'all' || d.status === tab) && (type === 'all' || d.type === type) && (!q || d.t.toLowerCase().indexOf(q) >= 0));
-    const nowS = full.find((d) => d.status === 'now' && d.type === 'serial');
-    const bg = (d) => 'background:linear-gradient(160deg,' + d.c[1] + ' 0%,' + d.c[0] + ' 100%)';
+        const bg = (d) => 'background:linear-gradient(160deg,' + d.c[1] + ' 0%,' + d.c[0] + ' 100%)';
     const done = full.filter((d) => d.status === 'done');
-    const avg = done.length ? (done.reduce((a, d) => a + d.rr, 0) / done.length) : 0;
+    const rated = done.filter((d) => d.rr > 0);
+    const avg = rated.length ? (rated.reduce((a, d) => a + d.rr, 0) / rated.length) : 0;
     const dl = (() => {
       const F = st.dl || null;
       const up = (p) => this.setState({ dl: Object.assign({}, this.state.dl, p) });
@@ -209,18 +236,27 @@ class Component extends DCLogic {
     return { dl,
       types: [['all', 'Wszystko'], ['film', 'Filmy'], ['serial', 'Seriale']].map((x) => ({ t: x[1], p: type === x[0] ? 'true' : 'false', pick: () => this.setState({ type: x[0] }) })),
       q: st.q || '', onQ: (e) => this.setState({ q: e.target.value }),
-      stats: [['Obejrzane w 2026', String(done.length + 19)], ['Średnia ocena', avg.toFixed(1).replace('.', ',') + ' / 5'], ['Do obejrzenia', String(full.filter((d) => d.status === 'watch').length)], ['Przed ekranem w tym mies.', '14 h']].map((x) => ({ k: x[0], v: x[1] })),
-      hasNow: !!nowS,
-      now: nowS ? { t: nowS.t, bg: bg(nowS), meta: nowS.y + ' · Serial · ' + nowS.g, ep: epTxt(nowS), barS: 'width:' + Math.round(nowS.ep[1] / nowS.ep[2] * 100) + '%;background:#3f7350', plus: () => plus(nowS), next: nowS.ep[1] < nowS.ep[2] ? 'Następny: odcinek ' + (nowS.ep[1] + 1) : 'Ostatni odcinek sezonu' } : {},
-      tabs: [['all', 'Wszystkie'], ['now', 'Oglądam'], ['watch', 'Do obejrzenia'], ['done', 'Obejrzane']].map((x) => ({ t: x[1], n: String(full.filter((d) => x[0] === 'all' || d.status === x[0]).length), p: tab === x[0] ? 'true' : 'false', pick: () => this.setState({ tab: x[0] }) })),
-      items: vis.map((d) => ({
-        t: d.t, y: d.y, type: d.type === 'film' ? 'Film' : 'Serial', bg: bg(d), meta: d.g + (d.type === 'film' ? ' · film' : ' · ' + d.ep[2] + ' odc. w sezonie'),
-        isWatch: d.status === 'watch', isNow: d.status === 'now', isDone: d.status === 'done',
-        start: () => { set('s', { [d.id]: d.type === 'film' ? 'done' : 'now' }); if (d.type === 'serial' && !d.ep) set('e', { [d.id]: [1, 1, 8] }); },
-        ep: d.ep ? epTxt(d) : '', barS: d.ep ? 'width:' + Math.round(d.ep[1] / d.ep[2] * 100) + '%;background:#3f7350' : '', plus: () => plus(d), plusL: 'Obejrzany kolejny odcinek: ' + d.t,
-        rateL: 'Ocena: ' + d.t, stars: [1, 2, 3, 4, 5].map((n) => ({ p: n <= d.rr ? 'true' : 'false', l: n + ' z 5', pick: () => set('r', { [d.id]: n }) }))
+      stats: [['Obejrzane w 2026', String(done.length + 19), '', 'filmy i seriale'], ['Średnia ocena', avg.toFixed(1).replace('.', ','), '/ 5', rated.length + ' ocen'], ['Do obejrzenia', String(full.filter((d) => d.status === 'watch').length), '', 'na liście'], ['Przed ekranem', '14 h', '', 'w tym miesiącu']].map((x) => ({ k: x[0], v: x[1], u: x[2], d: x[3] })),
+      hasNow: (tab === 'all' || tab === 'now') && vis.some((d) => d.status === 'now'),
+      nowList: vis.filter((d) => d.status === 'now').map((d) => ({
+        t: d.t, bg: bg(d), isSerial: d.type === 'serial' && !!d.ep, meta: d.y + ' · ' + (d.type === 'film' ? 'Film' : 'Serial') + ' · ' + d.g,
+        ep: d.ep ? epTxt(d) + (d.ep[1] < d.ep[2] ? ' · następny: ' + (d.ep[1] + 1) : ' · ostatni w sezonie') : '',
+        barS: d.ep ? 'width:' + Math.round(d.ep[1] / d.ep[2] * 100) + '%;background:#3f7350' : '',
+        btn: d.type === 'serial' && d.ep ? (d.ep[1] < d.ep[2] ? '+1 odcinek' : 'Koniec sezonu') : 'Obejrzałem',
+        plus: () => (d.type === 'serial' && d.ep ? plus(d) : set('s', { [d.id]: 'done' })), plusL: (d.type === 'serial' ? 'Obejrzany kolejny odcinek: ' : 'Obejrzany film: ') + d.t
       })),
-      empty: vis.length === 0
+      tabs: [['all', 'Wszystkie'], ['now', 'Oglądam'], ['watch', 'Do obejrzenia'], ['done', 'Obejrzane']].map((x) => ({ t: x[1], n: String(full.filter((d) => x[0] === 'all' || d.status === x[0]).length), p: tab === x[0] ? 'true' : 'false', pick: () => this.setState({ tab: x[0] }) })),
+      groups: [['watch', 'Do obejrzenia'], ['done', 'Obejrzane']].filter((x) => tab === 'all' || tab === x[0]).map((x) => ({
+        hasH: tab === 'all', t: x[1], n: String(vis.filter((d) => d.status === x[0]).length),
+        items: vis.filter((d) => d.status === x[0]).map((d) => ({
+          t: d.t, y: d.y, type: d.type === 'film' ? 'Film' : 'Serial', bg: bg(d), meta: d.g,
+          isWatch: d.status === 'watch', isDone: d.status === 'done',
+          startL: d.type === 'film' ? 'Obejrzałem' : 'Zacznij oglądać',
+          start: () => { set('s', { [d.id]: d.type === 'film' ? 'done' : 'now' }); },
+          rateL: 'Ocena: ' + d.t, stars: [1, 2, 3, 4, 5].map((n) => ({ p: n <= d.rr ? 'true' : 'false', l: n + ' z 5', pick: () => set('r', { [d.id]: n }) }))
+        }))
+      })).filter((g) => g.items.length > 0),
+      empty: vis.filter((d) => tab !== 'now' || d.status === 'now').length === 0
     };
   }
 }

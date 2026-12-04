@@ -83,6 +83,24 @@ body{margin:0;background:#fff}
 .inglist{display:flex;flex-direction:column;border:1px solid rgba(0,0,0,.08);border-radius:10px;overflow:hidden}
 .inglist div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 6px 6px 12px;font-size:14px;border-top:1px solid rgba(0,0,0,.05)}
 .inglist div:first-child{border-top:0}
+
+html body .nw-sidecol{background:#fff}
+html body .nw-main{background:#fafafa}
+html body .nw-top{min-height:56px;padding:8px 32px;background:#fff}
+html body .nw-page{padding:30px 32px 40px}
+html body .nw-head p{margin-top:4px;color:#52525b}
+html body .nw-kpi-l{font-weight:500;color:#52525b}
+html body .nwt th{height:42px;background:#f4f4f5}
+.utabs button[aria-selected="true"]::after{background:#3f7350}
+.srch{background:#fff}
+.trip[aria-pressed="true"]{border-color:#3f7350;box-shadow:inset 0 0 0 1px #3f7350;background:#f1f6f2}
+.facts{background:#fafafa}
+.facts small{font-size:13px;font-weight:500;color:#52525b}
+.facts .bar{background:#e4e4e7}
+.day>div:last-child{border-left:2px solid #e4e4e7;padding-left:18px}
+.it{position:relative;padding:4px 0}
+.it::before{content:"";position:absolute;left:-25px;top:9px;width:8px;height:8px;border-radius:50%;background:#fff;border:2px solid #6b9a78}
+.it .tm{font-weight:500;color:#52525b}
 </style>
 </helmet>
 <div class="nw">
@@ -90,7 +108,7 @@ body{margin:0;background:#fff}
   <main id="tresc" tabindex="-1" class="nw-main">
     <header class="nw-top">
       <nav class="nw-crumb" aria-label="Okruszki"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><a href="NWToday.dc.html">rhytm</a><span aria-hidden="true">/</span><span>Moduły</span><span aria-hidden="true">/</span><b>Podróże</b></nav>
-      <div class="nw-actions"><a href="NWCalendar.dc.html" class="btn">Pokaż w kalendarzu</a></div>
+      <div class="nw-actions"><a href="NWCalendar.dc.html" class="btn">Pokaż w kalendarzu</a><button type="button" class="btnp" onClick="{{dl.show}}" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Nowy wyjazd</button></div>
     </header>
     <div class="nw-page" style="gap: 20px">
       <div class="nw-head">
@@ -100,7 +118,6 @@ body{margin:0;background:#fff}
         <div style="display: flex; flex-direction: column; gap: 12px">
           <div class="seg" role="group" aria-label="Wyjazdy" style="display: flex"><sc-for list="{{when}}" as="x" hint-placeholder-count="2"><button type="button" aria-pressed="{{x.p}}" onClick="{{x.pick}}" style="flex: 1">{{x.t}}</button></sc-for></div>
           <sc-for list="{{trips}}" as="t" hint-placeholder-count="3"><button type="button" class="trip" aria-pressed="{{t.p}}" onClick="{{t.pick}}"><span class="th" style="{{t.bg}}" aria-hidden="true">{{t.ini}}</span><span class="nm"><b>{{t.t}}</b><small>{{t.d}}</small></span><span class="{{t.pc}}">{{t.badge}}</span></button></sc-for>
-          <button type="button" class="btn" style="justify-content: center" onClick="{{dl.show}}" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Nowy wyjazd</button>
         </div>
         <section class="nw-card" aria-labelledby="trip-t">
           <div class="hero" style="{{T.bg}}">
@@ -206,11 +223,11 @@ class Component extends DCLogic {
     })();
     return { dl,
       when: [['up', 'Nadchodzące'], ['past', 'Minione']].map((x) => ({ t: x[1], p: when === x[0] ? 'true' : 'false', pick: () => this.setState({ when: x[0], sel: null }) })),
-      trips: list.map((t) => ({ t: t.t, d: t.d, ini: t.ini, bg: 'background:linear-gradient(135deg,' + t.bg[0] + ',' + t.bg[1] + ')', p: t.id === T.id ? 'true' : 'false', pick: () => this.setState({ sel: t.id }), badge: t.up ? 'za ' + t.days + ' dni' : 'minął', pc: t.up ? 'pill lime' : 'pill eq' })),
+      trips: list.map((t) => ({ t: t.t, d: t.d, ini: t.ini, bg: 'background:linear-gradient(135deg,' + t.bg[0] + ',' + t.bg[1] + ')', p: t.id === T.id ? 'true' : 'false', pick: () => this.setState({ sel: t.id }), badge: t.up ? 'za ' + t.days + ' dni' : 'minął', pc: t.up ? 'pill up' : 'pill eq' })),
       T: {
         t: T.t, d: T.d + ' · ' + T.nights + (T.nights === 1 ? ' noc' : T.nights < 5 ? ' noce' : ' nocy'), country: T.country, bg: 'background:linear-gradient(135deg,' + T.bg[0] + ' 0%,' + T.bg[1] + ' 100%)',
         cd: T.up ? 'za ' + T.days + ' dni' : 'wyjazd zakończony',
-        facts: [['Budżet', zl(T.budget[0]) + ' / ' + zl(T.budget[1]), true, T.budget[0] / T.budget[1]], ['Osoby', String(T.people), false, 0], ['Noclegi', T.nights + ' ' + (T.nights < 5 ? 'noce' : 'nocy'), false, 0], ['Rezerwacje', T.books.length + ' potwierdzone', false, 0]].map((f) => ({ l: f[0], v: f[1], hasBar: f[2], barS: 'width:' + Math.round(f[3] * 100) + '%;background:' + (f[3] > 0.9 ? '#eab308' : '#6b9a78') })),
+        facts: [['Budżet', zl(T.budget[0]) + ' / ' + zl(T.budget[1]), true, T.budget[0] / T.budget[1]], ['Osoby', String(T.people), false, 0], ['Noclegi', T.nights + ' ' + (T.nights < 5 ? 'noce' : 'nocy'), false, 0], ['Rezerwacje', T.books.length + ' potwierdzone', false, 0]].map((f) => ({ l: f[0], v: f[1], hasBar: f[2], barS: 'width:' + Math.round(f[3] * 100) + '%;background:' + (f[3] > 0.9 ? '#d97706' : '#6b9a78') })),
         noPlan: T.plan.length === 0, noBooks: T.books.length === 0,
         days: T.plan.map((d) => ({ t: d[0], dt: d[1], items: d[2].map((i) => ({ tm: i[0], t: i[1] })) })),
         books: T.books.map((b) => ({ t: b[1], d: b[2], code: b[3], price: b[4], icS: 'background:' + IC[b[0]][0] + ';color:' + IC[b[0]][1], isPlane: b[0] === 'plane', isBed: b[0] === 'bed' }))

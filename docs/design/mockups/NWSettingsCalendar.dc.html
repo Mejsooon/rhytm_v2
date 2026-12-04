@@ -77,7 +77,7 @@ body{margin:0;background:#ffffff}
         </section>
         <section class="card">
           <div class="card-h" style="flex-direction: row; align-items: center; justify-content: space-between"><div><h2 class="card-t">Kategorie</h2><p class="card-d">{{catCount}}</p></div><a href="NWCategoryDialog.dc.html" class="btn sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Dodaj kategorię</a></div>
-          <div class="card-p" style="padding-top: 0">
+          <div class="card-p" style="padding-top: 4px; padding-bottom: 4px">
             <sc-for list="{{cats}}" as="c" hint-placeholder-count="5"><div class="nrow" style="padding: 10px 0"><div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 240px"><span class="cdot" style="{{c.dot}}"></span><sc-if value="{{c.view}}" hint-placeholder-val="{{true}}"><span style="font-weight: 500">{{c.t}}</span><span class="muted num" style="font-size: 13px">{{c.n}}</span></sc-if><sc-if value="{{c.edit}}" hint-placeholder-val="{{false}}"><input class="inp" type="text" value="{{c.t}}" onChange="{{c.onName}}" aria-label="Nazwa kategorii" style="max-width: 220px"><span style="display: flex; gap: 4px"><sc-for list="{{c.pal}}" as="p" hint-placeholder-count="6"><button type="button" aria-label="{{p.lbl}}" aria-pressed="{{p.on}}" onClick="{{p.pick}}" style="{{p.s}}"></button></sc-for></span></sc-if></div><span style="display: flex; gap: 4px"><sc-if value="{{c.view}}" hint-placeholder-val="{{true}}"><button type="button" class="btng sm ic" aria-label="{{c.upLbl}}" onClick="{{c.up}}">↑</button><button type="button" class="btng sm ic" aria-label="{{c.downLbl}}" onClick="{{c.down}}">↓</button><button type="button" class="btn sm" onClick="{{c.hide}}">{{c.hideTxt}}</button><button type="button" class="btng sm ic" aria-label="{{c.editLbl}}" onClick="{{c.open}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path></svg></button><button type="button" class="btng sm ic" aria-label="{{c.delLbl}}" onClick="{{c.del}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button></sc-if><sc-if value="{{c.edit}}" hint-placeholder-val="{{false}}"><button type="button" class="btnp sm" onClick="{{c.done}}">Gotowe</button></sc-if></span></div></sc-for>
           </div>
           <sc-if value="{{undo}}" hint-placeholder-val="{{false}}"><div class="foot" style="justify-content: space-between"><span style="font-size: 13px; color: #686868">{{undoTxt}}</span><button type="button" class="btn sm" onClick="{{undoDo}}">Cofnij</button></div></sc-if>
@@ -108,12 +108,12 @@ class Component extends DCLogic {
     const view = S.view || 'week', len = S.len || 60;
     const plN = (n) => n === 1 ? 'blok' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'bloki' : 'bloków';
     return {
-      views: [['day', 'Dzień'], ['week', 'Tydzień'], ['month', 'Miesiąc']].map((o) => ({ t: o[1], p: view === o[0] ? 'true' : 'false', pick: () => this.setState({ view: o[0], msg: 'Zapisano — kalendarz otworzy się w widoku: ' + o[1].toLowerCase() }) })),
+      views: [['day', 'Dzień'], ['week', 'Tydzień'], ['month', 'Miesiąc']].map((o) => ({ t: o[1], p: view === o[0] ? 'true' : 'false', pick: () => this.setState({ view: o[0], msg: 'Zapisano. Domyślny widok kalendarza: ' + o[1].toLowerCase() }) })),
       viewSub: view === 'day' ? 'Jeden dzień z godzinami' : view === 'week' ? 'Pn–Nd z godzinami' : 'Cały miesiąc, bez godzin',
-      lens: [[30, '30 min'], [60, '1 h'], [90, '1,5 h']].map((o) => ({ t: o[1], p: len === o[0] ? 'true' : 'false', pick: () => this.setState({ len: o[0], msg: 'Zapisano — nowy blok trwa ' + o[1] }) })),
+      lens: [[30, '30 min'], [60, '1 h'], [90, '1,5 h']].map((o) => ({ t: o[1], p: len === o[0] ? 'true' : 'false', pick: () => this.setState({ len: o[0], msg: 'Zapisano. Nowy blok trwa ' + o[1] }) })),
       dd: {
-        from: mkDD('from', from, rng(0, to - 4), (v) => ({ from: v, msg: 'Zapisano — siatka ' + h(v) + '–' + h(to) })),
-        to: mkDD('to', to, rng(from + 4, 24), (v) => ({ to: v, msg: 'Zapisano — siatka ' + h(from) + '–' + h(v) }))
+        from: mkDD('from', from, rng(0, to - 4), (v) => ({ from: v, msg: 'Zapisano. Siatka ' + h(v) + '–' + h(to) })),
+        to: mkDD('to', to, rng(from + 4, 24), (v) => ({ to: v, msg: 'Zapisano. Siatka ' + h(from) + '–' + h(v) }))
       },
       renew: S.renew === false ? 'false' : 'true', renewT: () => this.setState({ renew: S.renew === false, msg: 'Zapisano' }),
       wk: S.wk ? 'true' : 'false', wkT: () => this.setState({ wk: !S.wk, msg: 'Zapisano' }),

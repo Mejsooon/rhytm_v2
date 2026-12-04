@@ -17,18 +17,18 @@ body{margin:0;background:#ffffff}
 .ck-wrap{position:relative;height:900px;overflow:hidden;font-family:'Inter',system-ui,sans-serif}
 .ck-bg{position:absolute;inset:0;pointer-events:none;z-index:0;isolation:isolate}
 .ck-it{min-height:44px;text-decoration:none;border-radius:8px;gap:10px}
-.ck-it.on{background:#fefce8;box-shadow:inset 2px 0 0 #eab308}
+html body .ck-it.on{background:#e9f1eb;box-shadow:inset 2px 0 0 #3f7350}
 .ck-ic{width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex:none;background:#f4f4f5;color:#52525b}
 .ck-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
-.ck-t b{background:#fde68a;color:#18181b;border-radius:3px;padding:0 1px}
+.ck-t b{background:#e3ede5;color:#2f5239;border-radius:3px;padding:0 1px}
 .ck-t b:empty{display:none}
 .ck-m{white-space:nowrap;color:#6b6b73}
 .ck-dlg{border-radius:16px;box-shadow:0 30px 60px -18px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.06)}
 .ck-sc{display:flex;gap:6px;padding:10px 16px;border-bottom:1px solid rgba(0,0,0,.06);overflow-x:auto}
 .ck-sc button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(0,0,0,.1);background:#fff;font:inherit;font-size:13px;font-weight:500;color:#3f3f46;cursor:pointer;white-space:nowrap}
 .ck-sc button .c{font-size:12px;color:#6b6b73;font-weight:400}
-.ck-sc button[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
-.ck-sc button[aria-pressed="true"] .c{color:#d4d4d8}
+.ck-sc button[aria-pressed="true"]{background:#f1f6f2;border-color:#a7c4ae;color:#2f5239}
+.ck-sc button[aria-pressed="true"] .c{color:#52705b}
 .ck-g{display:flex;justify-content:space-between;align-items:center;padding:10px 8px 4px;font-size:12px;font-weight:500;color:#6b6b73}
 </style>
 </helmet>
@@ -70,7 +70,7 @@ class Component extends DCLogic {
     const raw = this.state.q;
     const q = raw.trim().toLowerCase();
     const I = (c, bg) => 'background:' + bg + ';color:' + c;
-    const RUN = I('#92400e', '#fef6e0'), GYM = I('#3f3f46', '#f4f4f5'), HAB = I('#2f5239', '#f1f6f2'), MOD = I('#15803d', '#ecfdf3'), PAGE = I('#1d4ed8', '#eff6ff'), CAL = I('#713f12', '#fef3c7'), ADD = I('#fde68a', '#18181b');
+    const RUN = I('#92400e', '#fef6e0'), GYM = I('#3f3f46', '#f4f4f5'), HAB = I('#2f5239', '#f1f6f2'), MOD = I('#15803d', '#ecfdf3'), PAGE = I('#1d4ed8', '#eff6ff'), CAL = I('#1d4ed8', '#eff6ff'), ADD = I('#2f5239', '#e3ede5');
     const gym = (t) => () => { try { sessionStorage.setItem('rh-gym', t); } catch (e) {} };
     // [grupa, nazwa, opis, cel, litera ikony, styl ikony, skrót, akcja]
     const DATA = [

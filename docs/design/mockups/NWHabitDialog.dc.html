@@ -111,7 +111,7 @@ class Component extends DCLogic {
       days: DN.map((d, i) => ({ d, label: FULL[i], pressed: on.includes(i) ? 'true' : 'false',
         toggle: () => this.setState({ on: on.includes(i) ? (on.length > 1 ? on.filter((x) => x !== i) : on) : on.concat([i]).sort() }),
         s: 'width:36px;height:36px;border-radius:10px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;' + (on.includes(i) ? 'background:#18181b;color:#fde68a;border:1px solid #18181b' : 'background:#fff;color:#404040;border:1px solid rgba(0,0,0,.1);box-shadow:0 1px 2px rgba(0,0,0,.05)') })),
-      summary: m === 'daily' ? 'Codziennie. Seria liczona w dniach.' : m === 'days' ? (picked.length === 7 ? 'Wszystkie dni — to to samo co „Codziennie”.' : picked.join(', ') + '. Pozostałe dni nie psują serii.') : n + '× w tygodniu, dowolne dni. Seria liczona w tygodniach.',
+      summary: m === 'daily' ? 'Codziennie. Seria liczona w dniach.' : m === 'days' ? (picked.length === 7 ? 'Wszystkie dni, czyli to samo co „Codziennie”.' : picked.join(', ') + '. Pozostałe dni nie psują serii.') : n + '× w tygodniu, dowolne dni. Seria liczona w tygodniach.',
       remA: rem ? 'true' : 'false', time: this.state.time,
       toggleRem: () => this.setState({ rem: !rem, tp: false }),
       tpOpen: !!this.state.tp && rem, tpExp: this.state.tp && rem ? 'true' : 'false',

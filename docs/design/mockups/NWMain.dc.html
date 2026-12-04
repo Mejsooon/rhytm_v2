@@ -34,6 +34,8 @@ body{margin:0;background:#fff}
 .fpop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:260px;padding:8px;display:flex;flex-direction:column;gap:2px}
 .frow{display:flex;align-items:center;gap:10px;height:32px;padding:0 6px;border-radius:6px;font-size:14px;cursor:pointer}
 .frow:hover{background:#f4f4f5}
+.utabs button[aria-selected="true"]::after{background:#3f7350}
+.srch{background:#fff}
 </style>
 </helmet>
 <div class="nw">
@@ -47,7 +49,7 @@ body{margin:0;background:#fff}
       </div>
     </header>
 
-    <div class="nw-page" style="gap: 16px">
+    <div class="nw-page" style="gap: 20px">
       <div class="nw-head">
         <div><h1>Subskrypcje</h1><p>Stałe płatności i odnowienia. Odnowienia pokazujemy w kalendarzu dzień wcześniej.</p></div>
         <div class="nw-actions">
@@ -65,12 +67,9 @@ body{margin:0;background:#fff}
         </div>
       </div>
 
-      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
-        <div class="nw-stats" role="list" aria-label="Podsumowanie"><sc-for list="{{stats}}" as="x" hint-placeholder-count="4"><span role="listitem">{{x.k}}<b>{{x.v}}</b></span></sc-for></div>
-        <span class="calsw"><button type="button" class="sw" role="switch" aria-checked="{{calOn}}" aria-labelledby="calsw-l" onClick="{{toggleCal}}"></button><span id="calsw-l">Odnowienia w kalendarzu</span></span>
-      </div>
+      <section class="nw-card nw-kpis" aria-label="Podsumowanie"><sc-for list="{{stats}}" as="x" hint-placeholder-count="4"><div class="nw-kpi"><span class="nw-kpi-l">{{x.k}}</span><span class="nw-kpi-v"><b>{{x.v}}</b></span></div></sc-for></section>
 
-      <div class="utabs" role="tablist" aria-label="Filtr subskrypcji"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{t.p}}" onClick="{{t.pick}}">{{t.t}}<span class="cnt">{{t.n}}</span></button></sc-for></div>
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 20px; border-bottom: 1px solid rgba(0,0,0,.08)"><div class="utabs" style="flex: 1; border-bottom: 0; margin-bottom: -1px" role="tablist" aria-label="Filtr subskrypcji"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{t.p}}" onClick="{{t.pick}}">{{t.t}}<span class="cnt">{{t.n}}</span></button></sc-for></div><span class="calsw" style="padding-bottom: 9px"><button type="button" class="sw" role="switch" aria-checked="{{calOn}}" aria-labelledby="calsw-l" onClick="{{toggleCal}}"></button><span id="calsw-l">Odnowienia w kalendarzu</span></span></div>
 
       <sc-if value="{{isCards}}" hint-placeholder-val="{{true}}">
       <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
@@ -173,7 +172,7 @@ class Component extends DCLogic {
         name: x[1], cat: x[5], ini: x[1].replace(/[^A-Za-zĄĆĘŁŃÓŚŹŻ]/g, '').slice(0, 2), logoS: 'background:' + CAT[x[5]][0] + ';color:' + CAT[x[5]][1],
         st: !on ? 'Wstrzymana' : s ? 'Odnowienie ' + when : 'Aktywna', stC: !on ? 'st idle' : s ? 'st warn' : 'st ok',
         price: zl(x[2]), cycle: '/ ' + x[3],
-        line: on ? 'Następne odnowienie ' + x[4].slice(0, 5) + (x[3] === 'rok' ? ' · ≈ ' + zl(x[2] / 12) + ' / mies.' : '') : 'Wstrzymana — nie liczy się do sum',
+        line: on ? 'Następne odnowienie ' + x[4].slice(0, 5) + (x[3] === 'rok' ? ' · ≈ ' + zl(x[2] / 12) + ' / mies.' : '') : 'Wstrzymana, nie liczy się do sum',
         foot: on ? 'Pokazuj w kalendarzu' : 'Od 03.01 bez płatności',
         btn: on ? 'Wstrzymaj' : 'Wznów', btnC: on ? 'btn sm' : 'btnp sm',
         act: () => this.setState({ paused: Object.assign({}, paused, { [x[0]]: on }), toast: { t: (on ? 'Wstrzymano „' : 'Wznowiono „') + x[1] + '”', prev } })
