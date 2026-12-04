@@ -5,6 +5,7 @@ import { poZapisie } from "./helpers/kalendarz";
 import {
   dzisWarszawa,
   policzNawyki,
+  przesunDate,
   wpisySnu,
   zalozKontoNawykow,
   zasiejNawyk,
@@ -97,6 +98,45 @@ test.describe("nawyki i sen (web)", () => {
     await expect(
       historia.getByText(/^\d{2}\.\d{2} – \d{2}\.\d{2}\.\d{4}$/),
     ).toHaveCount(1);
+  });
+
+  test("szczegóły nawyku: klik w wczorajszy zrobiony dzień cofa odhaczenie, drugi klik przywraca", async ({
+    page,
+  }, info) => {
+    const userId = await zalozKontoNawykow(page, info.project.name);
+    const id = await zasiejNawyk(userId, { name: "Czytanie" });
+    const dzis = dzisWarszawa();
+    const wczoraj = przesunDate(dzis, -1);
+    const { error } = await adminClient()
+      .from("habit_checks")
+      .insert({ habit_id: id, user_id: userId, date: wczoraj });
+    expect(error).toBeNull();
+
+    // Kalendarz startuje na bieżącym miesiącu; gdy wczoraj to poprzedni miesiąc, cofamy się o jeden
+    const otworz = async () => {
+      await page.goto(`/nawyki/${id}`);
+      const web = page.getByTestId("web-nawyk");
+      if (wczoraj.slice(0, 7) !== dzis.slice(0, 7)) {
+        await web.getByRole("button", { name: "Poprzedni miesiąc" }).click();
+      }
+      return web.locator(`button[data-day="${wczoraj}"]`);
+    };
+
+    let komorka = await otworz();
+    await expect(komorka).toHaveAttribute("aria-pressed", "true");
+    const zapis = poZapisie(page);
+    await komorka.click();
+    await expect(komorka).toHaveAttribute("aria-pressed", "false");
+    await zapis;
+
+    // Po odświeżeniu nadal niezrobiony
+    komorka = await otworz();
+    await expect(komorka).toHaveAttribute("aria-pressed", "false");
+
+    const zapis2 = poZapisie(page);
+    await komorka.click();
+    await expect(komorka).toHaveAttribute("aria-pressed", "true");
+    await zapis2;
   });
 
   test("„Pory snu”: po wpisie 23:30 → 07:00 widać statystykę „Średnio zasypiasz”", async ({

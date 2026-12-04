@@ -357,3 +357,55 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - Subskrypcje na telefonie: wybrana kategoria jest tylko maskowana, nie czyszczona (powrót wiersza przywraca filtr); wiersze bez kategorii widać tylko we „Wszystkie”.
 - Hasła na telefonie: inicjał w szczegółach zawsze czarny (lista ma kolor); efekt zamknięcia przy blokadzie zależy od `onClose`; „Cofnij” po „Użyj” ustawia „Zmienione” na dziś; otwarcie szczegółów odszyfrowuje wszystkie wiersze (dla „Używane też w”).
 - e2e sejfu: blokada przy otwartym arkuszu klikana przez `dispatchEvent` (zastępuje automatyczną blokadę; wierniej: `page.clock`).
+
+## Redesign webu (2026-12-04)
+Z przeglądów zadań 1-11 (ledger `.superpowers/sdd/2026-12-04-redesign-webu/progress.md`, pełne listy w `task-N-review.md`).
+
+**Powłoka i wspólne kontrolki (zadania 1-2)**
+- Etykieta aktywnej pozycji (`ETYKIETA_AKTYWNA`) jest też na stronach i przypiętych nawykach, a w makiecie tylko na pozycjach `dzis`…`ustawienia`; do decyzji, czy zostawić spójnie.
+- `ETYKIETA_AKTYWNA` i `POZYCJA_AKTYWNA` to dwie stałe, a `aktywna(x) ? ETYKIETA_AKTYWNA : undefined` powtarza się w pięciu miejscach.
+- Pasek KPI bez semantyki a11y.
+- Kruche asercje `className` w testach kontrolek.
+
+**Plan i teksty (zadanie 3)**
+- Roczna cena 99,99 zł nigdzie nie jest widoczna (plan-view nie ma przełącznika rok/miesiąc).
+- Pozostałe „ — ” poza makietami (np. `delete-account-card`).
+
+**Dziś (zadanie 4)**
+- Kruche selektory `.grid` i `.box-border` w testach.
+- `.nw-head p` (`#52525b`, `mt-1`) zastosowane tylko na Dziś; reszta ekranów do sprawdzenia.
+
+**Kalendarz i kategorie (zadanie 5)**
+- Kategoria z zapisanym `#0070f3` otwiera się bez zaznaczonego kafelka koloru (web i telefon).
+- Limit komórki miesiąca liczy odnowienia jak wpisy (dwa odnowienia inaczej niż w makiecie).
+- Brak testu pickera z `#0070f3`.
+
+**Sport (zadanie 6)**
+- „Zobacz plan tygodnia” to `<a href>`, a nie `<button>` (Spacja nie działa).
+- Testy pustego stanu i `preventDefault` słabe.
+- Nieużywane gałęzie w `sport-cards`.
+
+**Nawyki (zadanie 7)**
+- Dosłowne kolory słupków zamiast tokenów.
+- Etykieta przycisku „X — dziś nie w planie” ma myślnik.
+- Brak zrzutów przy 1000 i 1280 px.
+
+**Szczegóły nawyku (zadanie 8)**
+- Po cofnięciu odhaczenia etykieta „częściowo” zostaje do odświeżenia.
+- Równoległe zapisy przy podwójnym kliknięciu (zachowanie store sprzed pakietu).
+
+**Szybkie dodawanie (zadanie 9)**
+- Linia „Nie rozpoznano” jest poza regionem live (jak w makiecie).
+- Etykiety nawyku i snu inne niż w makiecie (wg briefu).
+
+**Moduły: Książki, Subskrypcje, Kosz (zadanie 10)**
+- Podpowiedź w stopce tabeli bez `min-w-0`, zawijania ani skracania, może wyjść poza ramkę przy 800-1000 px (sprawdzić przy 800 px).
+- Test `queryByText("aktywne")` w Subskrypcjach prawie pusty (lepiej sprawdzać brak plakietki albo dokładnie etykietę i wartość kafelka).
+- Brak testów zielonego `PRZYCISK_PASKA_ON`, plakietki liczby przy aktywnej zakładce (`view-tabs.tsx`) i ramki 1 px (`RAMKA`).
+- Zakładki Subskrypcji nie mają plakietki liczby przy aktywnej, w odróżnieniu od `ViewTabs` (sprawdzić w `NWMain`).
+- Nowy kontener i lista zakładek w `subscription-tiles.tsx` bez przesunięcia wcięcia (formatowanie).
+- Testy zadania 10 nie szły czerwone najpierw.
+
+**⌘K, onboarding i Ustawienia (zadanie 11)**
+- Podświetlenie trafienia na aktywnym wierszu ⌘K prawie niewidoczne (jak w makiecie).
+- Teksty bez odpowiednika w makiecie (motyw, daty, anulowanie Pro, siatka) na etap 7 albo później.
