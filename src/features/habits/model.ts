@@ -358,26 +358,6 @@ export function weekProgress(
   return { done, target: v.timesPerWeek ?? 0 };
 }
 
-// Dni miesiąca 'YYYY-MM' z pustymi polami (null) przed 1., wyrównane do początku tygodnia
-export function heatmapMonth(
-  habits: Habit[],
-  checks: Checks,
-  monthIso: string,
-  today: IsoDate,
-  weekStart: WeekStart,
-): (DayCell | null)[] {
-  const pierwszy = `${monthIso}-01`;
-  const dzien = weekdayOf(pierwszy);
-  const puste = weekStart === "mon" ? dzien - 1 : dzien % 7;
-
-  const wynik: (DayCell | null)[] = [];
-  for (let i = 0; i < puste; i++) wynik.push(null);
-  for (let d = pierwszy; d.startsWith(monthIso); d = addDays(d, 1)) {
-    wynik.push(dayStats(habits, checks, d, today));
-  }
-  return wynik;
-}
-
 // Ostatnie `weeks` kolumn tygodni (po 7 dni) do bieżącego tygodnia włącznie
 export function heatmapWeeks(
   habits: Habit[],

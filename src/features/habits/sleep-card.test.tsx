@@ -201,4 +201,24 @@ describe("SleepCard (Northwind)", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Pory snu" }));
     expect(screen.getByRole("list", { name: "Statystyki snu" })).not.toHaveTextContent("NaN");
   });
+  it("NWHabits: przełączniki w nagłówku, statystyki w pasku #fafafa, „Ostatnia noc” biała z ramką", () => {
+    render(
+      <SleepCard sleepLogs={SEN} today="2026-11-17" goalMin={480} clock="24" />,
+    );
+    const naglowek = screen.getByRole("heading", { name: "Sen" }).parentElement!;
+    expect(naglowek).toContainElement(screen.getByRole("radiogroup", { name: "Widok snu" }));
+    expect(naglowek).toContainElement(screen.getByRole("radiogroup", { name: "Zakres snu" }));
+    // Widok przed zakresem, jak w makiecie
+    expect(
+      screen.getByRole("radiogroup", { name: "Widok snu" }).compareDocumentPosition(screen.getByRole("radiogroup", { name: "Zakres snu" })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const statystyki = screen.getByRole("list", { name: "Statystyki snu" });
+    expect(statystyki).toHaveClass("bg-[#fafafa]", "border-y", "border-black/[.07]");
+    expect(screen.getByText("Średnio")).toHaveClass("text-[13px]", "font-medium", "text-[#52525b]");
+    expect(screen.getByText("Średnio").nextElementSibling).toHaveClass("text-2xl");
+    const noc = screen.getByText("Ostatnia noc · 16/17.11").closest("div")!;
+    expect(noc).toHaveClass("bg-[#fafafa]", "border", "border-black/[.07]");
+    expect(noc.firstElementChild).toHaveClass("bg-brand-soft");
+  });
 });

@@ -4,7 +4,6 @@ import {
   canCheck,
   currentStreak,
   dayStats,
-  heatmapMonth,
   heatmapWeeks,
   isPlanned,
   last30Comparison,
@@ -488,24 +487,6 @@ describe("weekProgress / totalChecks", () => {
 describe("heatmapy", () => {
   const h = nawyk("a", [codziennie("2026-11-01")]);
   const checks: Checks = new Map([["a", new Set(["2026-11-01"])]]);
-
-  it("miesiąc: puste pola przed 1. zależnie od początku tygodnia", () => {
-    const pn = heatmapMonth([h], checks, "2026-11", DZIS, "mon");
-    expect(pn).toHaveLength(36);
-    expect(pn.slice(0, 6)).toEqual([null, null, null, null, null, null]);
-    expect(pn[6]).toEqual({
-      date: "2026-11-01",
-      done: 1,
-      planned: 1,
-      percent: 100,
-    });
-    expect(pn[35]?.date).toBe("2026-11-30");
-    expect(pn[35]?.percent).toBeNull(); // przyszłość
-
-    const nd = heatmapMonth([h], checks, "2026-11", DZIS, "sun");
-    expect(nd).toHaveLength(30);
-    expect(nd[0]?.date).toBe("2026-11-01");
-  });
 
   it("tygodnie: ciągłe daty przez zmianę czasu 25.10", () => {
     const kolumny = heatmapWeeks([h], checks, 4, "2026-10-27", "mon");

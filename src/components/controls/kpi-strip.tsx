@@ -14,14 +14,23 @@ const PILL: Record<KpiItem["tone"], string> = {
 export function KpiStrip({
   items,
   onItem = {},
+  bare = false,
 }: {
   items: KpiItem[];
   onItem?: Partial<Record<number, { label: string; run: () => void }>>;
+  // Pasek wewnątrz karty „hero” (NWHabits): bez własnej ramki i regionu, tło #fafafa, kolumna na kafelek
+  bare?: boolean;
 }) {
+  const Tag = bare ? "div" : "section";
   return (
-    <section
-      aria-label="Podsumowanie"
-      className="grid grid-cols-4 rounded-lg border border-border bg-white max-[1100px]:grid-cols-2"
+    <Tag
+      aria-label={bare ? undefined : "Podsumowanie"}
+      className={
+        bare
+          ? "grid border-b border-black/[.07] bg-[#fafafa]"
+          : "grid grid-cols-4 rounded-lg border border-border bg-white max-[1100px]:grid-cols-2"
+      }
+      style={bare ? { gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` } : undefined}
     >
       {items.map((k, i) => {
         const akcja = onItem[i];
@@ -68,6 +77,6 @@ export function KpiStrip({
           </div>
         );
       })}
-    </section>
+    </Tag>
   );
 }

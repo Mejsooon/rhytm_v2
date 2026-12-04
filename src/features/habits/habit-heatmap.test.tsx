@@ -43,14 +43,22 @@ function wyrenderuj() {
 }
 
 describe("HabitHeatmap", () => {
-  it("domyślnie 3 mies.: 13 kolumn tygodni, rok daje 52", async () => {
+  it("zakresy 3, 6 i 12 mies., bez „Miesiąc”", () => {
+    wyrenderuj();
+    const zakres = screen.getByRole("radiogroup", { name: "Zakres heatmapy" });
+    expect(Array.from(zakres.querySelectorAll("[role=radio]"), (r) => r.textContent)).toEqual(["3 mies.", "6 mies.", "12 mies."]);
+    expect(screen.queryByRole("radio", { name: "Miesiąc" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Poprzedni miesiąc" })).not.toBeInTheDocument();
+  });
+
+  it("domyślnie 3 mies.: 13 kolumn tygodni, 12 mies. daje 52", async () => {
     wyrenderuj();
     expect(screen.getByRole("radio", { name: "3 mies." })).toHaveAttribute(
       "aria-checked",
       "true",
     );
     expect(document.querySelectorAll("[data-heat-cell]")).toHaveLength(13 * 7);
-    await userEvent.click(screen.getByRole("radio", { name: "Rok" }));
+    await userEvent.click(screen.getByRole("radio", { name: "12 mies." }));
     expect(document.querySelectorAll("[data-heat-cell]")).toHaveLength(52 * 7);
   });
 
@@ -71,22 +79,8 @@ describe("HabitHeatmap", () => {
     expect(document.querySelectorAll("[data-heat-cell]")).toHaveLength(26 * 7);
   });
 
-  it("miesiąc: › wyłączony w bieżącym, ‹ wyłączony po 12 krokach", async () => {
-    wyrenderuj();
-    await userEvent.click(screen.getByRole("radio", { name: "Miesiąc" }));
-    expect(screen.getByText("listopad 2026")).toBeInTheDocument();
-    const wstecz = screen.getByRole("button", { name: "Poprzedni miesiąc" });
-    const dalej = screen.getByRole("button", { name: "Następny miesiąc" });
-    expect(dalej).toBeDisabled();
-    for (let i = 0; i < 12; i++) await userEvent.click(wstecz);
-    expect(screen.getByText("listopad 2025")).toBeInTheDocument();
-    expect(wstecz).toBeDisabled();
-    expect(dalej).toBeEnabled();
-  });
-
   it("dymek dnia: „x z y nawyków”, dzień bez planu jest szary", async () => {
     wyrenderuj();
-    await userEvent.click(screen.getByRole("radio", { name: "Miesiąc" }));
     const dzis = screen.getByLabelText("17.11.2026 · 2 z 3 nawyków");
     fireEvent.mouseEnter(dzis);
     expect(screen.getByRole("tooltip")).toHaveTextContent(
@@ -106,7 +100,6 @@ describe("HabitHeatmap", () => {
   it("dzień bez planu wygląda inaczej niż dzień z planem i 0%", async () => {
     // a, b, c codziennie od 10.11; 16.11: nic nie odhaczone (0%), 09.11: przed startem (bez planu)
     wyrenderuj();
-    await userEvent.click(screen.getByRole("radio", { name: "Miesiąc" }));
     const bezPlanu = screen.getByLabelText("09.11.2026 · brak zaplanowanych");
     const zero = screen.getByLabelText("16.11.2026 · 0 z 3 nawyków");
     expect(bezPlanu.className).toContain("bg-panel");
@@ -134,12 +127,6 @@ describe("HabitHeatmap", () => {
       "focus-visible:outline-ring",
     );
     expect(dzis.style.boxShadow).toContain("var(--foreground)");
-
-    await userEvent.click(screen.getByRole("radio", { name: "Miesiąc" }));
-    const dzien = screen.getByLabelText("17.11.2026 · 2 z 3 nawyków");
-    fireEvent.mouseEnter(dzien);
-    expect(dzien).toHaveClass("focus-visible:outline-ring", "focus-visible:outline-offset-4");
-    expect(dzien.style.boxShadow).toContain("var(--foreground)");
   });
 
   it("komórka dostaje fokus z klawiatury i wtedy pokazuje dymek", async () => {
@@ -155,12 +142,8 @@ describe("HabitHeatmap", () => {
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
-  it("fokus klawiatury: obrys komórek miesiąca z odstępem 4, tygodni z odstępem 1", async () => {
+  it("fokus klawiatury: obrys komórek tygodni z odstępem 1", () => {
     wyrenderuj();
     expect(screen.getAllByLabelText(/ · /)[0]).toHaveClass("focus-visible:outline-offset-1");
-    await userEvent.click(screen.getByRole("radio", { name: "Miesiąc" }));
-    expect(screen.getByLabelText("17.11.2026 · 2 z 3 nawyków")).toHaveClass(
-      "focus-visible:outline-offset-4",
-    );
   });
 });

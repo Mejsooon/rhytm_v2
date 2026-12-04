@@ -22,13 +22,14 @@ import { MHabitSheet } from "./mobile/m-habit-sheet";
 import { MHabits } from "./mobile/m-habits";
 import { MSleepSheet } from "./mobile/m-sleep-sheet";
 import { SleepCard } from "./sleep-card";
-import { archivedSince, dayStats, habitsKpis, type Habit } from "./model";
+import { archivedSince, dayStats, habitsKpis, isPlanned, type Habit } from "./model";
 import { addDays } from "@/features/calendar/view-range";
 import { averageSleep, sleepMinutes } from "./sleep";
 import { SleepDialog } from "./sleep-dialog";
 import { formatDuration } from "./text";
 import { useHabitsStore } from "./use-habits-store";
 import { showLimit } from "@/features/plan/limits";
+import { cn } from "@/lib/utils";
 
 // Indeks 0 = poniedziałek
 const DNI_TYGODNIA = [
@@ -40,6 +41,9 @@ const DNI_TYGODNIA = [
   "sobota",
   "niedziela",
 ];
+
+// Skróty dni do słupków „Ostatnie 7 dni” (makieta: „śr 11”); indeks 0 = poniedziałek
+const SKROTY_DNI = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
 
 const MIESIACE = ["stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "września", "października", "listopada", "grudnia"];
 
@@ -142,6 +146,24 @@ export function HabitsView({
   });
   const noweKonto = data.habits.length === 0 && data.sleepLogs.length === 0;
 
+  // Karta „Dziś” (NWHabits .hh): pierścień z nawyków zaplanowanych na dziś (X/tydz. się nie liczą)
+  const zaplanowaneDzis = aktywne.filter((h) => isPlanned(h, data.today));
+  const zostale = zaplanowaneDzis.filter((h) => !checks.get(h.id)?.has(data.today)).map((h) => h.name);
+  const pierscien = { zrobione: zaplanowaneDzis.length - zostale.length, doZrobienia: zaplanowaneDzis.length, zostale };
+  // Bez zaplanowanych: wypełnienie 0 i „komplet”, jak w skrypcie makiety
+  const procentDzis = pierscien.doZrobienia === 0 ? 0 : Math.round((pierscien.zrobione / pierscien.doZrobienia) * 100);
+  // Dziś i 6 dni wstecz: % odhaczonych wśród zaplanowanych tego dnia; dzień bez planu = 0 %
+  const ostatnie7 = [6, 5, 4, 3, 2, 1, 0].map((wstecz) => {
+    const d = addDays(data.today, -wstecz);
+    const plan = aktywne.filter((h) => isPlanned(h, d));
+    const zrobione = plan.filter((h) => checks.get(h.id)?.has(d)).length;
+    return {
+      etykieta: `${SKROTY_DNI[weekdayOf(d) - 1]} ${Number(d.slice(8, 10))}`,
+      procent: plan.length === 0 ? 0 : Math.round((zrobione / plan.length) * 100),
+      dzis: wstecz === 0,
+    };
+  });
+
   // Oba układy są w DOM; przełącza je wyłącznie CSS (800 px)
   return (
     <>
@@ -199,10 +221,10 @@ export function HabitsView({
         {noweKonto ? (
           <HabitsEmpty onNewHabit={() => onNewHabit()} onNewSleep={() => onNewSleep()} />
         ) : (
-          <div className="box-border flex w-full flex-col gap-6 p-6">
+          <div className="box-border flex w-full flex-col gap-6 px-8 pt-[30px] pb-10">
             {/* Tytuł „Nawyki i sen” jest w nagłówku modułu */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="m-0 text-muted-foreground tabular-nums">{podtytul}</p>
+              <p className="m-0 text-[#52525b] tabular-nums">{podtytul}</p>
               <Segment
                 ariaLabel="Zakres podsumowania"
                 value={zakres}
@@ -214,7 +236,80 @@ export function HabitsView({
               />
             </div>
 
-            <HabitsKpis items={kpis} />
+            <section
+              aria-label="Podsumowanie"
+              className="grid grid-cols-[304px_minmax(0,1fr)] overflow-hidden rounded-lg border border-border bg-white max-[1100px]:grid-cols-1"
+            >
+              <div className="flex flex-col items-center gap-2.5 border-r border-black/[.07] bg-brand-soft px-6 py-5 max-[1100px]:border-r-0 max-[1100px]:border-b">
+                <div className="flex items-center justify-between gap-2 self-stretch">
+                  <h2 className="m-0 text-[15px] font-semibold">Dziś</h2>
+                  <span
+                    className={cn(
+                      "inline-flex h-5 items-center gap-1 rounded-md px-1.5 text-xs font-medium whitespace-nowrap tabular-nums",
+                      zostale.length > 0
+                        ? "bg-lime text-lime-foreground before:size-1.5 before:flex-none before:rounded-full before:bg-current"
+                        : "bg-[#e3ede5] text-brand-foreground",
+                    )}
+                  >
+                    {zostale.length > 0 ? `zostało ${zostale.length}` : "komplet"}
+                  </span>
+                </div>
+                <div className="relative my-1 size-[148px]">
+                  <svg width="148" height="148" viewBox="0 0 148 148" role="img" aria-label={`${pierscien.zrobione} z ${pierscien.doZrobienia} nawyków zrobione dziś`}>
+                    <circle cx="74" cy="74" r="62" fill="none" stroke="#ffffff" strokeWidth="12" />
+                    <circle
+                      cx="74"
+                      cy="74"
+                      r="62"
+                      fill="none"
+                      stroke="#3f7350"
+                      strokeWidth="12"
+                      strokeLinecap="round"
+                      pathLength={100}
+                      strokeDasharray={`${procentDzis} 100`}
+                      transform="rotate(-90 74 74)"
+                    />
+                  </svg>
+                  <div aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center gap-0.5">
+                    <b className="text-[36px] leading-[38px] font-semibold tracking-[-0.03em] text-brand-foreground tabular-nums">
+                      {`${pierscien.zrobione}/${pierscien.doZrobienia}`}
+                    </b>
+                    <span className="text-xs text-[#52525b]">zrobione dziś</span>
+                  </div>
+                </div>
+                <p className="m-0 text-center text-[13px] leading-[1.45] text-[#52525b]">
+                  {zostale.length > 0 ? `Jeszcze dziś: ${zostale.join(", ")}.` : "Wszystkie dzisiejsze nawyki odhaczone."}
+                </p>
+              </div>
+              <div className="flex min-w-0 flex-col">
+                <HabitsKpis items={kpis.slice(1)} />
+                <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-1">
+                  <span className="font-medium">Ostatnie 7 dni</span>
+                  <span className="text-xs text-muted-foreground">% nawyków zrobionych danego dnia</span>
+                </div>
+                <div
+                  role="img"
+                  aria-label={`Odsetek zrobionych nawyków w ostatnich 7 dniach: ${ostatnie7.map((d) => `${d.etykieta} ${d.procent}%`).join(", ")}`}
+                  className="grid flex-1 grid-cols-7 items-end gap-3 px-5 pt-2 pb-[18px]"
+                >
+                  {ostatnie7.map((d) => (
+                    <div key={d.etykieta} className={cn("flex min-w-0 flex-col items-center gap-1.5 text-xs", d.dzis ? "font-semibold text-foreground" : "text-[#52525b]")}>
+                      <span className="tabular-nums">{`${d.procent}%`}</span>
+                      <span className="flex h-[84px] w-full max-w-14 items-end overflow-hidden rounded-md bg-subtle">
+                        <i
+                          className="block w-full rounded-t-md"
+                          style={{
+                            height: `${Math.max(d.procent, 4)}%`,
+                            background: d.procent >= 80 ? "#3f7350" : d.procent >= 50 ? "#6b9a78" : "#a7c4ae",
+                          }}
+                        />
+                      </span>
+                      <span className={d.dzis ? undefined : "text-[#6b6b73]"}>{d.etykieta}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
 
             <section aria-labelledby="hab-t" className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2">

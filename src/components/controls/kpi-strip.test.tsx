@@ -41,4 +41,12 @@ describe("KpiStrip", () => {
     expect(klik).toHaveBeenCalledTimes(1);
     expect(screen.getAllByRole("button")).toHaveLength(1);
   });
+  it("bare: bez regionu i ramki, tło #fafafa, kolumna na kafelek", () => {
+    const { container } = render(<KpiStrip bare items={[...ITEMS, ITEMS[1]]} />);
+    expect(screen.queryByRole("region")).toBeNull();
+    const pas = container.firstElementChild as HTMLElement;
+    expect(pas).toHaveClass("bg-[#fafafa]", "border-b");
+    expect(pas).not.toHaveClass("rounded-lg");
+    expect(pas.style.gridTemplateColumns).toBe("repeat(3, minmax(0px, 1fr))");
+  });
 });

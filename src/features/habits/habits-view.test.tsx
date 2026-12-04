@@ -275,3 +275,118 @@ describe("przypinanie nawyku w pasku bocznym", () => {
     expect(toastSuccess).toHaveBeenCalledWith("Odpięto „Woda 2 l”");
   });
 });
+
+describe("karta „Dziś” (NWHabits, .hh)", () => {
+  const codzienny = (id: string, name: string, validFrom = "2026-11-01") => ({
+    id,
+    name,
+    remindAt: null,
+    showOnToday: true,
+    createdAt: "",
+    schedules: [{ validFrom, type: "daily" as const, weekdays: [], timesPerWeek: null }],
+  });
+  const karta = () => within(screen.getByTestId("web-nawyki")).getByRole("region", { name: "Podsumowanie" });
+
+  it("2 z 3: pierścień, plakietka „zostało 1” i „Jeszcze dziś: …”", () => {
+    const d = dane();
+    d.habits.push(codzienny("h3", "Bieganie"));
+    d.checks = [{ habitId: "h1", date: "2026-11-17" }, { habitId: "h3", date: "2026-11-17" }];
+    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
+    const k = within(karta());
+    const pierscien = k.getByRole("img", { name: "2 z 3 nawyków zrobione dziś" });
+    expect(pierscien.querySelectorAll("circle")[1]).toHaveAttribute("stroke-dasharray", "67 100");
+    expect(k.getByText("2/3")).toBeInTheDocument();
+    expect(k.getByText("zostało 1")).toHaveClass("bg-lime");
+    expect(k.getByText("Jeszcze dziś: Czytanie 20 min.")).toBeInTheDocument();
+  });
+
+  it("3 z 3: „komplet” i „Wszystkie dzisiejsze nawyki odhaczone.”", () => {
+    const d = dane();
+    d.checks = [{ habitId: "h1", date: "2026-11-17" }, { habitId: "h2", date: "2026-11-17" }];
+    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
+    const k = within(karta());
+    expect(k.getByRole("img", { name: "2 z 2 nawyków zrobione dziś" })).toBeInTheDocument();
+    expect(k.getByText("komplet")).toHaveClass("bg-[#e3ede5]");
+    expect(k.getByText("Wszystkie dzisiejsze nawyki odhaczone.")).toBeInTheDocument();
+  });
+
+  it("zero nawyków na dziś: 0/0, wypełnienie 0, „komplet”, słupki 0% o wysokości 4%", () => {
+    const d = dane();
+    d.habits = [];
+    d.checks = [];
+    d.sleepLogs = [{ date: "2026-11-17", sleptAt: "23:00", wokeAt: "07:00", feeling: null, tags: [], note: null }];
+    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
+    const k = within(karta());
+    const pierscien = k.getByRole("img", { name: "0 z 0 nawyków zrobione dziś" });
+    expect(pierscien.querySelectorAll("circle")[1]).toHaveAttribute("stroke-dasharray", "0 100");
+    expect(k.getByText("0/0")).toBeInTheDocument();
+    expect(k.getByText("komplet")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent("NaN");
+    const slupki = k.getByRole("img", { name: /^Odsetek zrobionych nawyków/ }).querySelectorAll("i");
+    expect(slupki).toHaveLength(7);
+    for (const s of slupki) expect(s).toHaveStyle({ height: "4%" });
+  });
+
+  it("nawyk bez historii: wszystkie słupki 0% z minimalną wysokością 4%", () => {
+    const d = dane();
+    d.habits = [codzienny("n", "Nowy", "2026-11-17")];
+    d.checks = [];
+    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
+    const wykres = within(karta()).getByRole("img", { name: /^Odsetek zrobionych nawyków/ });
+    expect(wykres.getAttribute("aria-label")).toBe(
+      "Odsetek zrobionych nawyków w ostatnich 7 dniach: śr 11 0%, cz 12 0%, pt 13 0%, sb 14 0%, nd 15 0%, pn 16 0%, wt 17 0%",
+    );
+    for (const s of wykres.querySelectorAll("i")) {
+      expect(s).toHaveStyle({ height: "4%", background: "#a7c4ae" });
+    }
+  });
+
+  it("ostatnie 7 dni: kolory 100/50/0 %, dziś pogrubiony", () => {
+    const d = dane();
+    d.checks = [
+      { habitId: "h1", date: "2026-11-17" },
+      { habitId: "h2", date: "2026-11-17" },
+      { habitId: "h1", date: "2026-11-16" },
+    ];
+    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
+    const wykres = within(karta()).getByRole("img", { name: /^Odsetek zrobionych nawyków w ostatnich 7 dniach: / });
+    const slupki = wykres.querySelectorAll("i");
+    expect(slupki).toHaveLength(7);
+    expect(slupki[6]).toHaveStyle({ height: "100%", background: "#3f7350" });
+    expect(slupki[5]).toHaveStyle({ height: "50%", background: "#6b9a78" });
+    expect(slupki[4]).toHaveStyle({ height: "4%", background: "#a7c4ae" });
+    const dni = wykres.children;
+    expect(dni[6]).toHaveClass("font-semibold");
+    expect(dni[5]).not.toHaveClass("font-semibold");
+    expect(dni[6]).toHaveTextContent("wt 17");
+  });
+
+  it("3 kafelki KPI bez „Dziś” dla tygodnia i miesiąca", async () => {
+    render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
+    const k = within(karta());
+    expect(k.getAllByTestId("kafelek")).toHaveLength(3);
+    expect(k.queryByText("Dziś", { selector: "[data-testid=kafelek] *" })).not.toBeInTheDocument();
+    expect(k.getByText("Ten tydzień")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Miesiąc" }));
+    expect(k.getAllByTestId("kafelek")).toHaveLength(3);
+    expect(k.getByText("Listopad")).toBeInTheDocument();
+  });
+
+  it("karta ma dwie kolumny 304 px i jedną poniżej 1100 px; strona 24 px odstępu", () => {
+    render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
+    const k = karta();
+    expect(k).toHaveClass("grid-cols-[304px_minmax(0,1fr)]", "max-[1100px]:grid-cols-1");
+    expect(k.firstElementChild).toHaveClass("bg-brand-soft", "max-[1100px]:border-r-0");
+    expect(k.parentElement).toHaveClass("gap-6", "px-8", "pt-[30px]", "pb-10");
+  });
+});
+
+describe("archiwum na webie (NWHabitsArchive)", () => {
+  it("treść do 1400 px, bez centrowania, odstęp 20 px", async () => {
+    const { HabitsArchive } = await import("./habits-archive");
+    render(<HabitsArchive data={dane()} />);
+    const tresc = screen.getByRole("heading", { name: "Zarchiwizowane nawyki" }).parentElement!.parentElement!;
+    expect(tresc).toHaveClass("max-w-[1400px]", "pt-[30px]", "pb-10", "min-[800px]:gap-5");
+    expect(tresc).not.toHaveClass("mx-auto");
+  });
+});
