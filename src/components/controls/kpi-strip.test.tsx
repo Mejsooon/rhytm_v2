@@ -20,7 +20,7 @@ describe("KpiStrip", () => {
 
   it("etykieta kafelka ma grubość 500", () => {
     render(<KpiStrip items={ITEMS} />);
-    expect(screen.getByText("Czytam teraz")).toHaveClass("font-medium");
+    expect(screen.getByText("Czytam teraz")).toHaveClass("min-[800px]:font-medium", "min-[800px]:text-[#52525b]", "text-muted-foreground");
   });
 
   it("bar rysuje pasek o szerokości procentu (maks. 100%), bez bar paska brak", () => {
@@ -30,6 +30,8 @@ describe("KpiStrip", () => {
     expect((paski[0].firstElementChild as HTMLElement).style.width).toBe("50%");
     rerender(<KpiStrip items={[{ ...ITEMS[0], bar: 140 }]} />);
     expect((container.querySelector("[data-testid='kpi-pasek']")!.firstElementChild as HTMLElement).style.width).toBe("100%");
+    rerender(<KpiStrip items={[{ ...ITEMS[0], bar: -5 }]} />);
+    expect((container.querySelector("[data-testid='kpi-pasek']")!.firstElementChild as HTMLElement).style.width).toBe("0%");
   });
 
   it("kafelek z akcją jest przyciskiem", async () => {
