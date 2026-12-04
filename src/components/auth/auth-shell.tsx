@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 // Przełączanie wyłącznie klasami CSS — bez matchMedia, żeby hydratacja nie migotała.
 export function AuthShell({
   headerAction,
+  headerSlot,
   headerNote,
   footer,
   footerWebOnly = false,
@@ -23,6 +24,8 @@ export function AuthShell({
   children,
 }: {
   headerAction?: { href: string; label: string };
+  // Web: własna akcja w nagłówku zamiast `headerAction` (np. formularz „Wyloguj się”, NWAccountDeletion)
+  headerSlot?: ReactNode;
   // Web: szara odznaka po prawej zamiast akcji, np. „krok 1 / 3” (CForgot.dc.html)
   headerNote?: string;
   // Web: szary pasek stopki na dole karty (.foot z CForgot / CEmailConfirmed)
@@ -54,7 +57,8 @@ export function AuthShell({
         )}
       >
         <RhytmLogo size={26} withWordmark />
-        {headerAction && (
+        {headerSlot}
+        {!headerSlot && headerAction && (
           <Button asChild variant="secondary" size="md">
             <Link href={headerAction.href}>{headerAction.label}</Link>
           </Button>
@@ -133,6 +137,9 @@ export function AuthShell({
               <div
                 className={cn(
                   "-mx-6 -mb-7 flex items-center justify-center rounded-b-[15px] border-t border-border bg-black/[.025] px-6 py-3.5 text-center text-[13px] text-muted-foreground max-[799px]:mx-0 max-[799px]:mb-0 max-[799px]:mt-4 max-[799px]:rounded-none max-[799px]:border-0 max-[799px]:bg-transparent max-[799px]:p-0",
+                  // Z panelem stopka jest bez tła i ramki (.au-l .foot z makiety)
+                  aside &&
+                    "min-[800px]:mx-0 min-[800px]:mb-0 min-[800px]:border-0 min-[800px]:bg-transparent min-[800px]:p-0 min-[800px]:pt-1",
                   footerWebOnly && "max-[799px]:hidden",
                 )}
               >

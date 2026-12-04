@@ -5,6 +5,11 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 
+import {
+  AuthAside,
+  AuthInboxPreview,
+  AuthMailPreview,
+} from "@/components/auth/auth-aside";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { Button } from "@/components/controls/button";
@@ -45,6 +50,30 @@ export function ResetSteps() {
       headerNote={`krok ${krok} / 3`}
       progress={{ step: krok, total: 3 }}
       phoneBack="/logowanie"
+      // Panel zmienia się z krokiem (NWForgot); tylko web
+      aside={
+        krok === 1 ? (
+          <AuthAside
+            pill="reset hasła"
+            title="Zdarza się każdemu."
+            text="Wyślemy link na Twój e-mail. Działa godzinę i tylko raz."
+            label="Jak działa reset hasła"
+            stage
+          >
+            <AuthInboxPreview />
+          </AuthAside>
+        ) : (
+          <AuthAside
+            pill="sprawdź skrzynkę"
+            title="Mail już leci."
+            text="Kliknij przycisk w wiadomości. Nie widzisz jej? Zajrzyj do spamu albo do zakładki Oferty."
+            label="Jak działa reset hasła"
+            stage
+          >
+            <AuthMailPreview />
+          </AuthAside>
+        )
+      }
       // Stopka tylko na webie i tylko w kroku 1 (w kroku 2 „Wróć do logowania” jest przyciskiem w treści);
       // na telefonie strzałka „Wstecz” w nagłówku, więc bez pustego kontenera stopki
       footerWebOnly

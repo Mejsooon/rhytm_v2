@@ -1,7 +1,17 @@
-import { Activity, Check } from "lucide-react";
+import {
+  Activity,
+  Check,
+  Clock,
+  Laptop,
+  Lock,
+  Smartphone,
+  Trash2,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
+import { RhytmLogo } from "@/components/brand/rhytm-logo";
 import { StatusBadge } from "@/components/controls";
+import { cn } from "@/lib/utils";
 
 // Panel podglądu obok formularza kont (NWLogin / NWRegister, `.lx-r`): tylko web, ukrywany poniżej 1100 px.
 export function AuthAside({
@@ -9,30 +19,49 @@ export function AuthAside({
   title,
   text,
   label,
+  variant = "brand",
+  stage = false,
   children,
 }: {
   pill: string;
   title: string;
   text: string;
   label: string;
+  // neutral: szare tło i czerwona plakietka (usunięcie konta, NWAccountDeletion)
+  variant?: "brand" | "neutral";
+  // stage: ilustracja wyśrodkowana w pionie z prawym marginesem 48 px (reset hasła, `.fg-stage`)
+  stage?: boolean;
   children?: ReactNode;
 }) {
   return (
     <aside
       aria-label={label}
-      className="relative m-3 flex flex-col overflow-hidden rounded-[20px] bg-brand-soft pt-12 pl-12 max-[1100px]:hidden"
+      className={cn(
+        "relative m-3 flex flex-col overflow-hidden rounded-[20px] pt-12 pl-12 max-[1100px]:hidden",
+        variant === "neutral" ? "bg-subtle" : "bg-brand-soft",
+      )}
     >
       {/* Warstwa kropek, wygaszana ku dołowi */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(63,115,80,.18)_1px,transparent_1px)] bg-[length:20px_20px] [mask-image:linear-gradient(180deg,#000,transparent_70%)]"
+        className={cn(
+          "pointer-events-none absolute inset-0 bg-[length:20px_20px] [mask-image:linear-gradient(180deg,#000,transparent_70%)]",
+          variant === "neutral"
+            ? "bg-[radial-gradient(rgba(0,0,0,.12)_1px,transparent_1px)]"
+            : "bg-[radial-gradient(rgba(63,115,80,.18)_1px,transparent_1px)]",
+        )}
       />
       <div className="relative max-w-[440px]">
         {/* .pill.lime z makiety */}
         <StatusBadge
           tone="gray"
           size="lg"
-          className="bg-[#fde68a] text-[#713f12] before:size-1.5 before:flex-none before:rounded-full before:bg-current"
+          className={cn(
+            "before:size-1.5 before:flex-none before:rounded-full before:bg-current",
+            variant === "neutral"
+              ? "bg-[#fee2e2] text-[#991b1b]"
+              : "bg-[#fde68a] text-[#713f12]",
+          )}
         >
           {pill}
         </StatusBadge>
@@ -43,7 +72,12 @@ export function AuthAside({
           {text}
         </p>
       </div>
-      <div aria-hidden="true">{children}</div>
+      <div
+        aria-hidden="true"
+        className={stage ? "relative my-auto mr-12 flex flex-col gap-3.5 pb-10" : undefined}
+      >
+        {children}
+      </div>
     </aside>
   );
 }
@@ -170,6 +204,185 @@ export function AuthWeekPreview({ chips = [] }: { chips?: AuthChip[] }) {
           </span>
         </div>
       ))}
+    </>
+  );
+}
+
+const OKNO = "overflow-hidden rounded-[14px] bg-white shadow-[0_0_0_1px_rgba(0,0,0,.06),0_30px_60px_-24px_rgba(47,82,57,.35)]";
+const PASEK_OKNA = "flex items-center gap-2.5 border-b border-black/[.06] px-3.5 py-2.5 text-[13px]";
+
+function Kropki() {
+  return (
+    <>
+      <i className="inline-block size-[9px] rounded-full bg-[#e4e4e7]" />
+      <i className="inline-block size-[9px] rounded-full bg-[#e4e4e7]" />
+      <i className="inline-block size-[9px] rounded-full bg-[#e4e4e7]" />
+    </>
+  );
+}
+
+// Reset hasła, krok 1 (NWForgot `.fg-stage`): skrzynka odbiorcza z nową wiadomością od rhytm i chip ważności linku.
+export function AuthInboxPreview() {
+  return (
+    <>
+      <div className="absolute -top-[18px] -right-3 z-[2] flex items-center gap-2 rounded-[10px] bg-[#18181b] px-3 py-2 text-xs font-medium text-[#fef3c7] shadow-[0_12px_24px_-10px_rgba(0,0,0,.4)]">
+        <Clock className="size-4" strokeWidth={2} />
+        Link ważny 60 min
+      </div>
+      <div className={OKNO}>
+        <div className={PASEK_OKNA}>
+          <Kropki />
+          <b className="ml-2 font-semibold">Skrzynka odbiorcza</b>
+        </div>
+        <div className="grid grid-cols-[28px_120px_minmax(0,1fr)_48px] items-center gap-3 bg-[#fefce8] px-4 py-3 text-[13px] text-foreground shadow-[inset_3px_0_0_#facc15]">
+          <RhytmLogo size={28} />
+          <b className="font-semibold">rhytm</b>
+          <span>
+            <b className="font-semibold">Ustaw nowe hasło</b> · link do resetu hasła…
+          </span>
+          <span className="text-xs">teraz</span>
+        </div>
+        {Array.from({ length: 5 }, (_, i) => (
+          <div
+            key={i}
+            className="grid grid-cols-[28px_120px_minmax(0,1fr)_48px] items-center gap-3 border-t border-black/[.05] px-4 py-3"
+          >
+            <span className="block size-7 rounded-full bg-subtle" />
+            <span className="block h-2 rounded bg-subtle" />
+            <span className="block h-2 w-[70%] rounded bg-subtle" />
+            <span className="block h-2 rounded bg-subtle" />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// Reset hasła, krok 2: podgląd maila z przyciskiem. Adres odbiorcy to znacznik, nie dane użytkownika —
+// panel nie zdradza, czy konto istnieje.
+export function AuthMailPreview() {
+  return (
+    <>
+      <div className="absolute -top-[18px] -right-3 z-[2] flex items-center gap-2 rounded-[10px] bg-[#18181b] px-3 py-2 text-xs font-medium text-[#fef3c7] shadow-[0_12px_24px_-10px_rgba(0,0,0,.4)]">
+        <Clock className="size-4" strokeWidth={2} />
+        ważny 60 min
+      </div>
+      <div className={OKNO}>
+        <div className={PASEK_OKNA}>
+          <Kropki />
+          <b className="ml-2 font-semibold">Ustaw nowe hasło</b>
+        </div>
+        <div className="flex flex-col gap-3.5 px-6 py-[22px] text-sm leading-[1.55] text-[#3f3f46]">
+          <div className="flex items-center gap-2.5 text-[13px]">
+            <RhytmLogo size={28} />
+            <span>
+              <b className="font-semibold text-[#18181b]">rhytm</b>
+              <small className="block text-xs text-[#8a8a93]">do: ty@example.com</small>
+            </span>
+          </div>
+          <h3 className="m-0 text-xl font-semibold tracking-[-0.02em] text-[#18181b]">
+            Ustaw nowe hasło
+          </h3>
+          <span>
+            Ktoś (pewnie Ty) poprosił o reset hasła do rhytm. Kliknij przycisk, żeby ustawić nowe.
+          </span>
+          <span className="inline-flex h-[38px] items-center self-start rounded-[9px] bg-[#18181b] px-4 text-sm font-medium text-white">
+            Ustaw nowe hasło
+          </span>
+          <span className="border-t border-black/[.06] pt-3 text-xs text-[#8a8a93]">
+            Jeśli to nie Ty, zignoruj tę wiadomość. Twoje hasło się nie zmieni.
+          </span>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// Reset hasła, krok 3: urządzenia, z których wylogujemy po zmianie hasła, i notka o sejfie.
+export function AuthDevicesPreview() {
+  const urzadzenia = [
+    { Ikona: Laptop, nazwa: "MacBook · Chrome", opis: "Lublin · to urządzenie", zostaje: true },
+    { Ikona: Smartphone, nazwa: "iPhone · Safari", opis: "Lublin · 2 h temu", zostaje: false },
+    { Ikona: Laptop, nazwa: "Windows · Edge", opis: "Warszawa · 5 dni temu", zostaje: false },
+  ];
+  return (
+    <>
+      <div className={OKNO}>
+        <div className={PASEK_OKNA}>
+          <Kropki />
+          <b className="ml-2 font-semibold">Zalogowane urządzenia</b>
+        </div>
+        {urzadzenia.map(({ Ikona, nazwa, opis, zostaje }) => (
+          <div
+            key={nazwa}
+            className="flex items-center gap-3 border-t border-black/[.05] px-4 py-3 text-[13px] first:border-t-0"
+          >
+            <span className="grid size-8 flex-none place-items-center rounded-lg bg-subtle text-[#3f3f46]">
+              <Ikona className="size-4" strokeWidth={2} />
+            </span>
+            <span>
+              <b className="font-semibold">{nazwa}</b>
+              <small className="block text-xs text-[#8a8a93]">{opis}</small>
+            </span>
+            <span className="ml-auto">
+              <StatusBadge tone={zostaje ? "green" : "gray"}>
+                {zostaje ? "zostaje" : "wyloguje się"}
+              </StatusBadge>
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-3 rounded-xl bg-white px-4 py-3.5 text-[13px] text-[#3f3f46] shadow-[0_0_0_1px_rgba(0,0,0,.06)]">
+        <span className="grid size-8 flex-none place-items-center rounded-lg bg-[#e3ede5] text-[#2f5239]">
+          <Lock className="size-4" strokeWidth={2} />
+        </span>
+        <span>
+          <b className="block font-semibold text-[#18181b]">Sejf z hasłami bez zmian</b>
+          Otworzysz go jak dotąd, swoim hasłem głównym.
+        </span>
+      </div>
+    </>
+  );
+}
+
+// Konto do usunięcia (NWAccountDeletion): wyszarzony kalendarz, karta z osią (daty DD.MM, pierwsza z „· dziś”)
+// i chip „Te dane znikną”. Oś bez „Przypomnienie na e-mail” (nie wysyłamy go) i bez licznika dni.
+export function AuthDeletionTimeline({
+  requested,
+  reminder,
+  deletion,
+}: {
+  requested: string;
+  reminder: string;
+  deletion: string;
+}) {
+  const punkty = [
+    { data: requested, opis: "Zgłoszono usunięcie", kropka: "border-[#18181b] bg-[#18181b]" },
+    { data: reminder, opis: "Ostatni tydzień na zmianę decyzji", kropka: "border-[#d4d4d8] bg-white" },
+    { data: deletion, opis: "Usunięcie na stałe: konto, strony, sejf", kropka: "border-[#ef4444] bg-white" },
+  ];
+  return (
+    <>
+      <div className="opacity-50 grayscale">
+        <AuthWeekPreview />
+      </div>
+      <div className="absolute top-[250px] left-12 z-[3] box-border w-[360px] rounded-2xl bg-white px-[22px] py-5 shadow-[0_0_0_1px_rgba(0,0,0,.06),0_30px_60px_-20px_rgba(0,0,0,.3)]">
+        <ol className="m-0 flex list-none flex-col gap-3.5 p-0">
+          {punkty.map((p) => (
+            <li key={p.opis} className="grid grid-cols-[14px_1fr] items-start gap-3">
+              <i className={cn("mt-[5px] box-border size-2.5 rounded-full border-2", p.kropka)} />
+              <div>
+                <b className="block text-sm font-semibold">{p.data}</b>
+                <span className="text-[13px] text-[#6b6b73]">{p.opis}</span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="absolute right-7 bottom-7 z-[3] flex items-center gap-2 rounded-[10px] bg-white px-3 py-2 text-[13px] text-[#b91c1c] shadow-[0_0_0_1px_rgba(0,0,0,.06),0_12px_24px_-12px_rgba(0,0,0,.3)]">
+        <Trash2 className="size-3.5" strokeWidth={2} />
+        Te dane znikną {deletion}
+      </div>
     </>
   );
 }

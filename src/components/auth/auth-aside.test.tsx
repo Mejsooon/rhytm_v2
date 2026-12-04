@@ -1,7 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { AuthAside, AuthWeekPreview } from "./auth-aside";
+import {
+  AuthAside,
+  AuthDeletionTimeline,
+  AuthDevicesPreview,
+  AuthInboxPreview,
+  AuthMailPreview,
+  AuthWeekPreview,
+} from "./auth-aside";
 
 describe("AuthAside", () => {
   it("panel podglądu: tytuł h2, ukrywany poniżej 1100 px, ilustracja aria-hidden", () => {
@@ -45,5 +52,55 @@ describe("AuthWeekPreview", () => {
     expect(screen.getByText("19:00")).toBeInTheDocument();
     expect(screen.getByText("Woda 2 l")).toBeInTheDocument();
     expect(screen.getByText("seria 12 dni")).toBeInTheDocument();
+  });
+});
+
+describe("AuthAside warianty", () => {
+  it("neutralny panel (usunięcie konta) ma szare tło, a ilustracja stoi pośrodku", () => {
+    render(
+      <AuthAside pill="p" title="t" text="x" label="Panel" variant="neutral" stage>
+        <span>ilustracja</span>
+      </AuthAside>,
+    );
+    expect(screen.getByRole("complementary", { name: "Panel" })).toHaveClass(
+      "bg-subtle",
+    );
+    expect(screen.getByText("ilustracja").parentElement).toHaveClass("my-auto");
+  });
+});
+
+describe("ilustracje resetu hasła", () => {
+  it("skrzynka: wiadomość od rhytm i chip ważności", () => {
+    render(<AuthInboxPreview />);
+    expect(screen.getByText("Skrzynka odbiorcza")).toBeInTheDocument();
+    expect(screen.getByText("Link ważny 60 min")).toBeInTheDocument();
+  });
+
+  it("podgląd maila bez adresu użytkownika", () => {
+    render(<AuthMailPreview />);
+    expect(screen.getByText("Ktoś (pewnie Ty) poprosił o reset hasła do rhytm. Kliknij przycisk, żeby ustawić nowe.")).toBeInTheDocument();
+    expect(screen.getByText("do: ty@example.com")).toBeInTheDocument();
+  });
+
+  it("urządzenia: jedno zostaje, dwa się wylogują, sejf bez zmian", () => {
+    render(<AuthDevicesPreview />);
+    expect(screen.getByText("zostaje")).toBeInTheDocument();
+    expect(screen.getAllByText("wyloguje się")).toHaveLength(2);
+    expect(screen.getByText("Sejf z hasłami bez zmian")).toBeInTheDocument();
+  });
+});
+
+describe("AuthDeletionTimeline", () => {
+  it("trzy daty osi, bez przypomnienia na e-mail", () => {
+    render(
+      <AuthDeletionTimeline requested="17.11 · dziś" reminder="10.12" deletion="17.12" />,
+    );
+    expect(screen.getByText("17.11 · dziś")).toBeInTheDocument();
+    expect(screen.getByText("Zgłoszono usunięcie")).toBeInTheDocument();
+    expect(screen.getByText("10.12")).toBeInTheDocument();
+    expect(screen.getByText("17.12")).toBeInTheDocument();
+    expect(screen.getByText("Usunięcie na stałe: konto, strony, sejf")).toBeInTheDocument();
+    expect(screen.getByText("Te dane znikną 17.12")).toBeInTheDocument();
+    expect(screen.queryByText(/Przypomnienie na e-mail/)).toBeNull();
   });
 });

@@ -146,4 +146,27 @@ describe("ResetSteps", () => {
       screen.getByRole("link", { name: "Wróć do logowania" }).parentElement,
     ).toHaveClass("max-[799px]:hidden");
   });
+
+  it("panel (web): krok 1 „Zdarza się każdemu.”, po wysłaniu krok 2 „Mail już leci.”", async () => {
+    const user = userEvent.setup();
+    render(<ResetSteps />);
+    expect(
+      screen.getByRole("complementary", { name: "Jak działa reset hasła" }),
+    ).toHaveClass("max-[1100px]:hidden");
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Zdarza się każdemu." }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Link ważny 60 min")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("E-mail"), "ala@przyklad.pl");
+    await user.click(screen.getByRole("button", { name: "Wyślij link" }));
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Mail już leci." }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Zdarza się każdemu." }),
+    ).toBeNull();
+    // Panel nie zdradza, czy konto istnieje: ten sam podgląd maila dla każdego adresu
+    expect(screen.getByText("do: ty@example.com")).toBeInTheDocument();
+  });
 });

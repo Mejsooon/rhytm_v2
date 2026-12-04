@@ -137,4 +137,20 @@ describe("AuthShell", () => {
     expect(korzen.className).not.toContain("grid-cols-2");
     expect(screen.getByText("treść")).not.toHaveClass("min-[800px]:border-0");
   });
+
+  it("headerSlot zastępuje akcję nagłówka na webie", () => {
+    render(
+      <AuthShell
+        headerAction={{ href: "/x", label: "Akcja" }}
+        headerSlot={<button type="button">Wyloguj się</button>}
+      >
+        treść
+      </AuthShell>,
+    );
+    expect(screen.getByRole("button", { name: "Wyloguj się" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Akcja" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Wyloguj się" }).closest("header"),
+    ).toHaveClass("max-[799px]:hidden");
+  });
 });

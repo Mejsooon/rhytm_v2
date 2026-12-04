@@ -213,11 +213,16 @@ test.describe("ustawienia ogólne", () => {
     await logInViaForm(page, email, haslo);
     await expect(page).toHaveURL(/\/konto-usuniete$/);
     await expect(
-      page.getByRole("heading", { name: "Konto czeka na usunięcie" }),
+      // Web (NWAccountDeletion) i telefon mają różne tytuły; drugi jest ukryty klasą
+      page.getByRole("heading", {
+        name: /Konto (zaplanowane do usunięcia|czeka na usunięcie)/,
+      }),
     ).toBeVisible();
-    await expect(page.getByText(email.toLowerCase())).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Pobierz dane (.json)" }),
+      page.getByText(email.toLowerCase()).filter({ visible: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Eksport danych|Pobierz dane \(\.json\)/ }),
     ).toHaveAttribute("href", "/api/eksport");
     await page.goto("/ustawienia/ogolne");
     await expect(page).toHaveURL(/\/konto-usuniete$/);
