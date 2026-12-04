@@ -50,10 +50,28 @@ const AKCJE: Pozycja[] = [
   { grupa: "Akcje", title: "Dodaj moduł", href: "/wiecej/moduly" },
 ];
 
+// Zakresy wg SC z NWCommandK; „Przejdź do” i „Ostatnio” są tylko we „Wszystko”
+const ZAKRESY: [string, string][] = [
+  ["all", "Wszystko"],
+  ["pages", "Strony"],
+  ["sport", "Sport"],
+  ["hab", "Nawyki"],
+  ["act", "Akcje"],
+];
+const GRUPY_ZAKRESU: Record<string, string[] | null> = {
+  all: null,
+  pages: ["Moduły", "Wiersze stron"],
+  sport: ["Sport"],
+  hab: ["Nawyki i sen"],
+  act: ["Akcje"],
+};
+
 const IKONY: Record<string, [string, string]> = {
   Kalendarz: ["▦", "min-[800px]:bg-[#eff6ff] min-[800px]:text-[#1d4ed8]"],
-  Sport: ["", "bg-black/[.06] text-[#404040]"],
-  "Nawyki i sen": ["N", "bg-success-soft text-success"],
+  Sport: ["", "bg-black/[.06] text-[#404040] min-[800px]:bg-[#fef6e0] min-[800px]:text-[#92400e]"],
+  Moduły: ["", "min-[800px]:bg-[#ecfdf3] min-[800px]:text-[#15803d]"],
+  "Wiersze stron": ["", "min-[800px]:bg-[#ecfdf3] min-[800px]:text-[#15803d]"],
+  "Nawyki i sen": ["N", "bg-success-soft text-success min-[800px]:bg-brand-soft min-[800px]:text-brand-foreground"],
   "Przejdź do": ["→", ""],
   Akcje: ["+", "min-[800px]:bg-[#e3ede5] min-[800px]:text-brand-foreground"],
 };
@@ -125,6 +143,7 @@ function Wyniki({ zamknij }: { zamknij: () => void }) {
   // Wynik razem z frazą, dla której powstał (stary wynik nie udaje nowego)
   const [wynik, setWynik] = React.useState<{ fraza: string; grupy: SearchGroup[]; blad?: boolean } | null>(null);
   const [wybrany, setWybrany] = React.useState(0);
+  const [zakres, setZakres] = React.useState("all");
   const [ostatnie] = React.useState(czytajOstatnie);
   const ostatniaFraza = React.useRef("");
 
@@ -145,7 +164,7 @@ function Wyniki({ zamknij }: { zamknij: () => void }) {
   }, [przyciete]);
 
   const pasuje = (p: Pozycja) => `${p.title} ${p.meta ?? ""}`.toLowerCase().includes(male);
-  const pozycje: Pozycja[] =
+  const wszystkie: Pozycja[] =
     przyciete === ""
       ? [
           ...ostatnie.map((p) => ({ ...p, grupa: "Ostatnio" })),
@@ -158,13 +177,21 @@ function Wyniki({ zamknij }: { zamknij: () => void }) {
           ...AKCJE.filter(pasuje),
           { grupa: "Akcje", title: `Szybko dodaj „${przyciete}”`, akcja: "dodaj" as const, tekst: przyciete, skrot: "⌘⇧K" },
         ];
+  // Zakres zawęża listę; przy pustej frazie i zakresie ≠ „Wszystko” pokazuje wszystkie przejścia i akcje z zakresu
+  const grupyZakresu = GRUPY_ZAKRESU[zakres];
+  const pozycje: Pozycja[] =
+    przyciete === "" && grupyZakresu
+      ? [...PRZEJDZ.map(([title, meta, href]) => ({ grupa: "Przejdź do", title, meta, href })), ...AKCJE].filter((p) => grupyZakresu.includes(p.grupa))
+      : grupyZakresu
+        ? wszystkie.filter((p) => grupyZakresu.includes(p.grupa))
+        : wszystkie;
   const sel = Math.min(wybrany, Math.max(pozycje.length - 1, 0));
   // Czekamy na serwer: Enter nie może otworzyć akcji, zanim przyjdą wyniki
   const czeka = przyciete.length >= MIN_ZNAKOW && !aktualny;
   // „Brak wyników”: nic poza „Szybko dodaj”
   const komunikat = aktualny?.blad
     ? "Nie udało się wyszukać"
-    : przyciete !== "" && !czeka && pozycje.length === 1
+    : !czeka && (przyciete !== "" || pozycje.length === 0) && pozycje.every((p) => p.akcja === "dodaj")
       ? "Brak wyników"
       : null;
 
@@ -203,6 +230,9 @@ function Wyniki({ zamknij }: { zamknij: () => void }) {
     }
   }
 
+  const liczbyGrup = new Map<string, number>();
+  for (const p of pozycje) liczbyGrup.set(p.grupa, (liczbyGrup.get(p.grupa) ?? 0) + 1);
+
   // Trafiony fragment pogrubiony
   function tytul(t: string) {
     const i = male ? t.toLowerCase().indexOf(male) : -1;
@@ -240,6 +270,32 @@ function Wyniki({ zamknij }: { zamknij: () => void }) {
         />
         <Kbd>esc</Kbd>
       </div>
+      <div role="group" aria-label="Zakres wyszukiwania" className="flex flex-none gap-1.5 overflow-x-auto border-b border-border-soft px-4 py-2.5 max-[799px]:hidden">
+        {ZAKRESY.map(([klucz, nazwa]) => {
+          const licznik = GRUPY_ZAKRESU[klucz] ? wszystkie.filter((p) => GRUPY_ZAKRESU[klucz]?.includes(p.grupa)).length : wszystkie.length;
+          const wlaczony = klucz === zakres;
+          return (
+            <button
+              key={klucz}
+              type="button"
+              aria-pressed={wlaczony}
+              // Pole zostaje aktywne, żeby strzałki i Enter działały po zmianie zakresu
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setZakres(klucz);
+                setWybrany(0);
+              }}
+              className={cn(
+                "inline-flex h-7 flex-none cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-medium whitespace-nowrap",
+                wlaczony ? "border-brand-border bg-brand-soft text-brand-foreground" : "border-black/10 bg-white text-[#3f3f46]",
+              )}
+            >
+              {nazwa}
+              <span className={cn("text-xs font-normal", wlaczony ? "text-[#52705b]" : "text-[#6b6b73]")}>{licznik}</span>
+            </button>
+          );
+        })}
+      </div>
       <div id={listaId} role="listbox" aria-label="Wyniki" aria-busy={czeka} className="min-h-0 flex-1 overflow-y-auto p-1">
         {komunikat && <p className="m-0 px-2 py-3 text-center text-muted-foreground">{komunikat}</p>}
         {pozycje.map((p, i) => {
@@ -247,8 +303,9 @@ function Wyniki({ zamknij }: { zamknij: () => void }) {
           return (
             <React.Fragment key={`${i}|${p.grupa}|${p.title}`}>
               {pozycje[i - 1]?.grupa !== p.grupa && (
-                <div role="presentation" className={MENU_LABEL}>
+                <div role="presentation" className={cn(MENU_LABEL, "min-[800px]:flex min-[800px]:items-center min-[800px]:justify-between")}>
                   {p.grupa}
+                  <span className="tabular-nums max-[799px]:hidden">{liczbyGrup.get(p.grupa)}</span>
                 </div>
               )}
               <div

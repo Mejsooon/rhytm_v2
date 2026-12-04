@@ -78,6 +78,12 @@ describe("404", () => {
     );
   });
 
+  it("web: przycisk „Otwórz kosz” i karta „Czego szukasz?”", () => {
+    render(<NotFound />);
+    expect(screen.getByRole("link", { name: "Otwórz kosz" })).toHaveAttribute("href", "/ustawienia/kosz");
+    expect(screen.getByRole("heading", { name: "Czego szukasz?" })).toBeInTheDocument();
+  });
+
   it("gość: treść bez powłoki (requireUser=false)", () => {
     render(<NotFound />);
     expect(screen.getByTestId("powloka")).toHaveAttribute(

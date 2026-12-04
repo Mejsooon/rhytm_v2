@@ -1,6 +1,7 @@
 "use client";
 
-// Ekran 500 wg S2ServerError. Kod = error.digest, ten sam co w logach Vercel.
+// Ekran 500 wg NWServerError (web) i S2ServerError (telefon). Kod = error.digest, ten sam co w logach Vercel.
+// Do schowka trafia wyłącznie digest — nigdy komunikat ani stos błędu.
 import * as React from "react";
 import Link from "next/link";
 
@@ -9,7 +10,27 @@ import { FeedbackDialog } from "@/features/help/feedback-dialog";
 
 export function ServerError({ error, retry }: { error: unknown; retry: () => void }) {
   const [zgloszenie, setZgloszenie] = React.useState(false);
+  const [skopiowano, setSkopiowano] = React.useState(false);
+  const [sprawdzam, setSprawdzam] = React.useState(false);
+  const [proby, setProby] = React.useState(0);
   const kod = (error as { digest?: string } | null)?.digest;
+
+  function kopiuj() {
+    if (!kod) return;
+    void navigator.clipboard?.writeText(kod).catch(() => {});
+    setSkopiowano(true);
+  }
+
+  function odswiez() {
+    if (sprawdzam) return;
+    setSprawdzam(true);
+    retry();
+    // Jeśli błąd wróci, ekran zostaje: pokazujemy wynik próby
+    window.setTimeout(() => {
+      setSprawdzam(false);
+      setProby((n) => n + 1);
+    }, 900);
+  }
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
@@ -22,25 +43,38 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
           </b>
         </nav>
       </header>
-      <div className="flex flex-1 items-center justify-center px-6 py-12">
-        <div className="flex max-w-[440px] flex-col items-center gap-2 px-6 py-8 text-center">
-          <span className="text-[64px] leading-none font-semibold tracking-[-0.04em] text-foreground tabular-nums">
+      <div className="mx-auto flex w-full flex-1 items-center justify-center px-6 py-12 min-[800px]:max-w-[1180px] min-[800px]:justify-start min-[800px]:py-8 min-[1101px]:px-14 min-[1101px]:py-12">
+        <div className="flex max-w-[440px] flex-col items-center gap-2 px-6 py-8 text-center min-[800px]:block min-[800px]:max-w-none min-[800px]:p-0 min-[800px]:text-left">
+          <span className="text-[64px] leading-none font-semibold tracking-[-0.04em] text-foreground tabular-nums min-[800px]:inline-block min-[800px]:text-[96px] min-[800px]:tracking-[-0.05em] min-[800px]:bg-[linear-gradient(transparent_72%,#fde68a_72%,#fde68a_92%,transparent_92%)]">
             500
           </span>
-          <h1 className="m-0 mt-2 text-[22px] font-semibold tracking-[-0.015em]">
+          <h1 className="m-0 mt-2 text-[22px] font-semibold tracking-[-0.015em] min-[800px]:mt-[18px] min-[800px]:text-[26px] min-[800px]:leading-[34px] min-[800px]:tracking-[-0.02em]">
             Coś poszło nie tak po naszej stronie
           </h1>
-          <p className="m-0 leading-normal text-muted-foreground">
+          <p className="m-0 leading-normal text-muted-foreground min-[800px]:mt-2.5 min-[800px]:max-w-[460px] min-[800px]:text-[15px] min-[800px]:leading-[1.55] min-[800px]:text-[#52525b]">
             Twoje dane są bezpieczne. Odśwież stronę za chwilę. Jeśli błąd wróci, zgłoś go, a dołączymy kod błędu.
           </p>
-          {kod && (
-            <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-              kod: {kod}
+          <div className="flex flex-wrap items-center justify-center gap-2 min-[800px]:mt-[18px] min-[800px]:justify-start">
+            {kod && (
+              <span className="inline-flex items-center gap-2 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums min-[800px]:h-[30px] min-[800px]:rounded-lg min-[800px]:bg-subtle min-[800px]:pr-1 min-[800px]:pl-2.5 min-[800px]:text-[13px] min-[800px]:font-normal min-[800px]:text-[#3f3f46]">
+                kod: {kod}
+                <Button size="xs" variant="ghost" aria-label="Kopiuj kod błędu" onClick={kopiuj} className="max-[799px]:hidden">
+                  {skopiowano ? "Skopiowano" : "Kopiuj"}
+                </Button>
+              </span>
+            )}
+            <span role="status" className="text-sm text-muted-foreground">
+              {!sprawdzam && proby > 0 ? `Nadal nie działa (próba ${proby}). Spróbuj za chwilę.` : ""}
             </span>
-          )}
-          <div className="mt-3 flex flex-wrap justify-center gap-2">
-            <Button variant="primary" onClick={retry}>
-              Odśwież
+          </div>
+          <div className="mt-3 flex flex-wrap justify-center gap-2 min-[800px]:mt-6 min-[800px]:justify-start">
+            <Button
+              variant="primary"
+              onClick={odswiez}
+              aria-disabled={sprawdzam}
+              className={sprawdzam ? "cursor-progress opacity-60" : undefined}
+            >
+              {sprawdzam ? "Sprawdzam…" : "Odśwież"}
             </Button>
             <Button onClick={() => setZgloszenie(true)}>Zgłoś błąd</Button>
             <Button asChild variant="ghost">

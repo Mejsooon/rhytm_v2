@@ -25,9 +25,9 @@ import { FeedbackDialog, type FeedbackKind } from "./feedback-dialog";
 import { WERSJA } from "./version";
 
 const SKROTY: [string, string][] = [
-  ["Szukaj", "⌘K"],
-  ["Szybkie dodawanie", "⌘⇧K"],
-  ["Schowaj pasek boczny", "⌘\\"],
+  ["Szukaj", "Ctrl K"],
+  ["Szybkie dodawanie", "Ctrl ⇧ K"],
+  ["Schowaj pasek boczny", "Ctrl \\"],
   ["Zmień nazwę strony", "F2"],
   ["Ta lista", "?"],
 ];
@@ -186,7 +186,7 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
           open
           onOpenChange={(o) => !o && zamknij()}
           title="Skróty klawiszowe"
-          description="Na Windows i Linux zamiast ⌘ użyj Ctrl."
+          description="Na macOS zamiast Ctrl użyj ⌘."
           footer={stopka}
         >
           <dl className="m-0">
