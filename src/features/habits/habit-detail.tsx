@@ -359,7 +359,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
               </p>
               {!dzisWPlanie && (
                 <p className="m-0 mt-1 text-xs text-muted-foreground">
-                  Dziś nie ma go w planie — seria się nie psuje.
+                  Dziś nie ma go w planie. Seria się nie psuje.
                 </p>
               )}
             </Card>

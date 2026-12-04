@@ -32,7 +32,7 @@ export function HabitsArchive({ data }: { data: HabitsPageData }) {
 
   async function przywroc(id: string, name: string) {
     const wynik = await setHabitArchived(id, false).catch(() => null);
-    if (wynik?.ok) toast.success(`Przywrócono „${name}” — jest znów na liście nawyków.`);
+    if (wynik?.ok) toast.success(`Przywrócono „${name}” na listę nawyków.`);
     else if (!showLimit(wynik)) toast.error(wynik?.message ?? BLAD_ZAPISU);
   }
 
@@ -58,7 +58,7 @@ export function HabitsArchive({ data }: { data: HabitsPageData }) {
         <div>
           <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em] max-[799px]:hidden">Zarchiwizowane nawyki</h1>
           <p className="m-0 mt-1 text-muted-foreground">
-            Nie liczą się do limitu i nie przypominają. Historia zostaje — po przywróceniu seria liczy się dalej.
+            Nie liczą się do limitu i nie przypominają. Historia zostaje, a po przywróceniu seria liczy się dalej.
           </p>
         </div>
         <Card className="p-0">

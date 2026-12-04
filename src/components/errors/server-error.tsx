@@ -31,7 +31,7 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
             Coś poszło nie tak po naszej stronie
           </h1>
           <p className="m-0 leading-normal text-muted-foreground">
-            Twoje dane są bezpieczne. Spróbuj odświeżyć za chwilę — jeśli błąd wraca, zgłoś go, a dołączymy kod błędu.
+            Twoje dane są bezpieczne. Odśwież stronę za chwilę. Jeśli błąd wróci, zgłoś go, a dołączymy kod błędu.
           </p>
           {kod && (
             <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">

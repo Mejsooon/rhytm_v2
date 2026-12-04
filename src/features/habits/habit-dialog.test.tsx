@@ -134,7 +134,7 @@ describe("HabitDialog", () => {
       await u.click(screen.getByRole("button", { name: d }));
     }
     expect(
-      screen.getByText("Wszystkie dni — to to samo co „Codziennie”."),
+      screen.getByText("Wszystkie dni, czyli to samo co „Codziennie”."),
     ).toBeInTheDocument();
   });
 

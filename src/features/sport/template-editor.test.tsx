@@ -67,7 +67,7 @@ describe("TemplateEditor — nowy szablon", () => {
     ).toHaveLength(2);
     expect(screen.getByText("0 ćwiczeń · 0 serii")).toBeInTheDocument();
     expect(
-      screen.getByText("Brak ćwiczeń — dodaj pierwsze poniżej."),
+      screen.getByText("Brak ćwiczeń. Dodaj pierwsze poniżej."),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Usuń szablon" }),

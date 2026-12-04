@@ -177,7 +177,7 @@ function Blokada() {
       <CardHeader>
         <div>
           <CardTitle as="h2">Blokada i schowek</CardTitle>
-          <CardDescription>Sejf blokuje się sam — hasło główne nigdy nie opuszcza urządzenia.</CardDescription>
+          <CardDescription>Sejf blokuje się sam. Hasło główne nigdy nie opuszcza urządzenia.</CardDescription>
         </div>
       </CardHeader>
       <CardContent className="max-[799px]:px-4">
@@ -255,7 +255,7 @@ function ZmianaHasla() {
 
   const bladStopki = blad !== null && blad !== ZLE_HASLO;
   // Próg „Min. „Mocne”” odpowiada MASTER_MIN_STRENGTH = 3; zaktualizuj tekst przy zmianie progu
-  let komunikat = "Nie da się go odzyskać — zapisz je w bezpiecznym miejscu. Wymagane „Mocne”, 12+ znaków.";
+  let komunikat = "Nie da się go odzyskać. Zapisz go w bezpiecznym miejscu. Wymagane „Mocne”, 12+ znaków.";
   if (bladStopki) komunikat = blad;
   else if (zmieniono)
     komunikat =
@@ -368,7 +368,7 @@ function ZmianaHasla() {
             </div>
           </div>
           <p className="mt-3 mb-0 text-[13px] text-muted-foreground">
-            Zmiana hasła głównego nie zmienia klucza szyfrowania — stare kopie
+            Zmiana hasła głównego nie zmienia klucza szyfrowania, więc stare kopie
             zapasowe nadal otwiera stare hasło.
           </p>
         </CardContent>

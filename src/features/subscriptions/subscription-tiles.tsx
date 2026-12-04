@@ -194,7 +194,7 @@ export function SubscriptionTiles({ api, today, leading }: { api: WebTableApi; t
                     </div>
                     <span className="text-[13px] text-muted-foreground tabular-nums">
                       {!t.active
-                        ? "Wstrzymana — nie liczy się do sum"
+                        ? "Wstrzymana, nie liczy się do sum"
                         : t.next
                           ? `Następne odnowienie ${ddmm(t.next)}${t.amount?.cycle === "year" ? ` · ≈ ${zl(t.amount.amount / 12)} / mies.` : ""}`
                           : "Bez daty odnowienia"}

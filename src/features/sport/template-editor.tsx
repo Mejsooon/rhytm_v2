@@ -274,7 +274,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
               <span>
                 Dni tygodnia{" "}
                 <span className="text-xs font-normal text-muted-foreground">
-                  (opcjonalnie — pojawi się w kalendarzu Sport)
+                  (opcjonalnie, pojawi się w kalendarzu Sport)
                 </span>
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -471,7 +471,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
                   <DumbbellIcon aria-hidden="true" className="size-4" />
                 </span>
                 <p className="m-0 text-sm text-muted-foreground">
-                  Brak ćwiczeń — dodaj pierwsze poniżej.
+                  Brak ćwiczeń. Dodaj pierwsze poniżej.
                 </p>
               </div>
             )}

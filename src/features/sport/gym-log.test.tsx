@@ -180,7 +180,7 @@ describe("dziennik przed startem i w trakcie", () => {
     const d = daneTreningu();
     d.exercises = d.exercises.map((e) => (e.id === WYCISKANIE ? { ...e, kind: "dur" } : e));
     render(<GymView data={d} />);
-    const pole = within(wiersz(1)).getByRole("textbox", { name: `${WYC}, seria 1 — czas` });
+    const pole = within(wiersz(1)).getByRole("textbox", { name: `${WYC}, seria 1, czas` });
     await userEvent.type(pole, "1:30");
     await act(async () => pole.blur());
     expect(akcje.updateSet).toHaveBeenCalledWith("w1", { duration_s: 90 });

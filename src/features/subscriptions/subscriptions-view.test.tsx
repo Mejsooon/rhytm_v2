@@ -63,7 +63,7 @@ describe("SubscriptionsView (NWMain)", () => {
       "Odnowienie jutro",
     );
     expect(within(screen.getByRole("region", { name: "Wstrzymane" })).getByRole("article", { name: "Disney+" })).toHaveTextContent(
-      "Wstrzymana — nie liczy się do sum",
+      "Wstrzymana, nie liczy się do sum",
     );
     expect(screen.queryByRole("table")).toBeNull();
   });

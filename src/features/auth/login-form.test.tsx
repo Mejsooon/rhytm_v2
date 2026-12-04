@@ -110,7 +110,7 @@ describe("LoginForm", () => {
     expect(h1).toHaveClass("text-xl", "font-semibold");
     expect(h1).not.toHaveClass("text-[22px]");
     const opis = screen.getByText(
-      "Kalendarz, sport, nawyki i Twoje strony w jednym miejscu.",
+      "Wróć do swojego planu tygodnia.",
     ).parentElement;
     expect(opis).toHaveClass("text-muted-foreground");
   });

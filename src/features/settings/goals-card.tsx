@@ -251,7 +251,7 @@ export function GoalsCard({ saved }: { saved: GoalsValues }) {
         texts={{
           idle: "Waluta dotyczy pól „Kwota cykliczna”.",
           dirty: "Masz niezapisane zmiany.",
-          saved: "Zapisano ✓ — cele zaktualizowane na ekranie Dziś",
+          saved: "Zapisano. Cele na ekranie Dziś są zaktualizowane.",
         }}
         formError={serverErrors.form}
         dirty={form.dirty}

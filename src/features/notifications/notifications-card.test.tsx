@@ -77,7 +77,7 @@ describe("NotificationsTab — karta główna", () => {
 
   it.each([
     ["wlaczony", "Chrome · Linux · włączone 12.11.2026"],
-    ["wylaczony", "Wyłączone — nie dostaniesz żadnych powiadomień na tym urządzeniu"],
+    ["wylaczony", "Wyłączone. Na tym urządzeniu nie dostaniesz żadnych powiadomień"],
     ["nieskonfigurowany", "Push nie jest jeszcze skonfigurowany"],
     ["nieobslugiwany", "Ta przeglądarka nie obsługuje powiadomień push"],
     ["ios-instalacja", "Na iPhonie push działa po dodaniu rhytm do ekranu głównego"],
@@ -171,7 +171,7 @@ describe("NotificationsTab — karta główna", () => {
     expect(karta().getByText("Bez powiadomień 23:00–07:00")).toBeInTheDocument();
     fireEvent.click(przelacznik("Cicha noc"));
     expect(
-      karta().getByText("Wyłączona — powiadomienia przychodzą całą dobę"),
+      karta().getByText("Wyłączona. Powiadomienia przychodzą całą dobę"),
     ).toBeInTheDocument();
     expect(karta().queryByRole("button", { name: "Cicha noc od" })).toBeNull();
     await waitFor(() =>

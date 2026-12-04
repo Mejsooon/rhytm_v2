@@ -43,7 +43,7 @@ export function LoginForm({ oauthError = false }: { oauthError?: boolean }) {
           </h1>
           <p className="mt-1 mb-0 text-muted-foreground">
             <span className="max-[799px]:hidden">
-              Kalendarz, sport, nawyki i Twoje strony w jednym miejscu.
+              Wróć do swojego planu tygodnia.
             </span>
             <span className="min-[800px]:hidden">Zaloguj się do rhytm</span>
           </p>

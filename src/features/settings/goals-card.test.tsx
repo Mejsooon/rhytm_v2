@@ -80,7 +80,7 @@ describe("GoalsCard", () => {
     });
     expect(
       await screen.findByText(
-        "Zapisano ✓ — cele zaktualizowane na ekranie Dziś",
+        "Zapisano. Cele na ekranie Dziś są zaktualizowane.",
       ),
     ).toBeInTheDocument();
   });
@@ -186,7 +186,7 @@ describe("GoalsCard", () => {
     });
     expect(
       await screen.findByText(
-        "Zapisano ✓ — cele zaktualizowane na ekranie Dziś",
+        "Zapisano. Cele na ekranie Dziś są zaktualizowane.",
       ),
     ).toBeInTheDocument();
   });

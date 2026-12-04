@@ -103,7 +103,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
             </Card>
             <Card className="flex flex-col gap-4 border-foreground p-5">
               <b className="text-base font-semibold">rhytm Pro</b>
-              <div className="text-[28px] font-semibold tracking-[-0.02em]">Cena wkrótce</div>
+              <div className="text-[28px] font-semibold tracking-[-0.02em]">9,99 zł / mies.</div>
               <Button variant="primary" className="w-full" onClick={() => setWkrotce(true)}>
                 Przejdź na Pro
               </Button>

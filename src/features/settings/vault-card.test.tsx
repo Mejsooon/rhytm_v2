@@ -202,7 +202,7 @@ describe("VaultCard", () => {
       expect(pole).toHaveAttribute("autocomplete", ac);
     }
     expect(
-      screen.getByText("Zmiana hasła głównego nie zmienia klucza szyfrowania — stare kopie zapasowe nadal otwiera stare hasło."),
+      screen.getByText("Zmiana hasła głównego nie zmienia klucza szyfrowania, więc stare kopie zapasowe nadal otwiera stare hasło."),
     ).toBeInTheDocument();
     const pole = screen.getByLabelText("Obecne hasło główne");
     // Ukryta nazwa użytkownika: menedżer haseł zapisuje hasło główne pod osobnym wpisem, nie pod kontem

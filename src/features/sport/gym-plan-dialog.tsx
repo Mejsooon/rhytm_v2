@@ -269,7 +269,7 @@ export function GymPlanDialog({
       description={
         item
           ? `${item.title} · zaplanowany na ${item.date.slice(8, 10)}.${item.date.slice(5, 7)} · ${hhmm(item.startMin)}–${hhmm(item.startMin + (item.durationMin || DOMYSLNY_CZAS))}`
-          : "Trening pojawi się w kalendarzu sportu i — jeśli chcesz — w kalendarzu głównym."
+          : "Trening pojawi się w kalendarzu sportu, a jeśli chcesz, także w kalendarzu głównym."
       }
       phoneHeader="actions"
       phoneCancel={{ label: "Anuluj", onClick: onClose }}
@@ -435,8 +435,8 @@ export function GymPlanDialog({
         </Button>
       )}
       <p className="m-0 text-xs leading-normal text-muted-foreground max-[799px]:hidden">
-        Godzinę zmienisz później w szczegółach treningu („Zmień termin”). Zaplanowany trening rozpoczniesz w jego dniu —
-        licznik czasu startuje dopiero wtedy.
+        Godzinę zmienisz później w szczegółach treningu („Zmień termin”). Zaplanowany trening rozpoczniesz w jego dniu.
+        Licznik czasu ruszy dopiero wtedy.
       </p>
     </FormDialog>
   );
