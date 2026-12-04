@@ -17,10 +17,10 @@ const draft: OnboardingDraft = {
   timezone: "Europe/Warsaw",
   weekStart: "mon",
   clock: "24",
-  uses: ["studia", "subs"],
+  uses: ["studia"],
   weeklyWorkouts: 3,
   weeklyKm: 25,
-  sleepGoalMin: 480,
+  otherSports: [],
   blocks: [],
   source: null,
   notify: { perm: false, before: true, renew: true, habits: false },
@@ -47,11 +47,11 @@ beforeEach(() => {
 });
 
 describe("OnboardingWizard", () => {
-  it("puste imię blokuje „Dalej”; w nagłówku 4 kroki, dalsze niż zapisane nieaktywne", () => {
+  it("puste imię blokuje „Dalej”; w nagłówku 5 kroków, dalsze niż zapisane nieaktywne", () => {
     const stopka = pokaz(1, { ...draft, name: "" }, 2);
     expect(stopka.getByRole("button", { name: "Dalej" })).toBeDisabled();
     const kroki = within(screen.getByRole("navigation", { name: "Kroki" })).getAllByRole("button");
-    expect(kroki.map((k) => k.hasAttribute("disabled"))).toEqual([false, false, true, true]);
+    expect(kroki.map((k) => k.hasAttribute("disabled"))).toEqual([false, false, true, true, true]);
   });
 
   it("krok 2: pigułki i cel biegania; „Dalej” zapisuje i idzie do kroku 3", async () => {
@@ -67,13 +67,13 @@ describe("OnboardingWizard", () => {
     expect(push).toHaveBeenCalledWith("/onboarding/3");
   });
 
-  it("krok 3: podpowiedź i własny blok trafiają na listę i do zapisu", async () => {
+  it("krok 4: podpowiedź i własny blok trafiają na listę i do zapisu", async () => {
     const user = userEvent.setup();
-    const stopka = pokaz(3);
+    const stopka = pokaz(4);
     await user.click(screen.getByRole("button", { name: "Zajęcia · 08:00" }));
     await user.type(screen.getByLabelText("Własny blok"), "Angielski{Enter}");
     await user.click(stopka.getByRole("button", { name: "Dalej" }));
-    expect(saveOnboardingStep).toHaveBeenCalledWith(3, {
+    expect(saveOnboardingStep).toHaveBeenCalledWith(4, {
       blocks: [
         { title: "Zajęcia", category: "Studia", start_min: 480, end_min: 570 },
         { title: "Angielski", category: "Studia", start_min: 1230, end_min: 1290 },
@@ -81,20 +81,27 @@ describe("OnboardingWizard", () => {
     });
   });
 
-  it("krok 3: „Pomiń” nie zapisuje bloków", async () => {
+  it("krok 4: „Pomiń” nie zapisuje bloków", async () => {
+    const stopka = pokaz(4);
+    await userEvent.click(stopka.getByRole("button", { name: "Pomiń" }));
+    expect(saveOnboardingStep).toHaveBeenCalledWith(4, { blocks: [] });
+    expect(push).toHaveBeenCalledWith("/onboarding/5");
+  });
+
+  it("krok 3 (Kalendarz): „Pomiń” zapisuje tylko postęp", async () => {
     const stopka = pokaz(3);
     await userEvent.click(stopka.getByRole("button", { name: "Pomiń" }));
-    expect(saveOnboardingStep).toHaveBeenCalledWith(3, { blocks: [] });
+    expect(saveOnboardingStep).toHaveBeenCalledWith(3, {});
     expect(push).toHaveBeenCalledWith("/onboarding/4");
   });
 
-  it("krok 4: źródło, „Zacznij korzystać” zapisuje bez nawigacji (przekierowuje akcja)", async () => {
+  it("krok 5: źródło, „Zacznij korzystać” zapisuje bez nawigacji (przekierowuje akcja)", async () => {
     const user = userEvent.setup();
-    const stopka = pokaz(4);
+    const stopka = pokaz(5);
     expect(stopka.queryByRole("button", { name: "Pomiń" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Uczelnia" }));
     await user.click(stopka.getByRole("button", { name: "Zacznij korzystać" }));
-    expect(saveOnboardingStep).toHaveBeenCalledWith(4, {
+    expect(saveOnboardingStep).toHaveBeenCalledWith(5, {
       referral_source: "uni",
       push_enabled: false,
       before: true,

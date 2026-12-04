@@ -13,7 +13,7 @@ import { LivePreview } from "./live-preview";
 import { canContinue, STEP_NAMES, stepPayload, type OnboardingDraft, type Step } from "./model";
 import { STEP_VIEWS } from "./step-views";
 
-const KROKI = [1, 2, 3, 4] as const;
+const KROKI = [1, 2, 3, 4, 5] as const;
 
 function Wyloguj({ className }: { className?: string }) {
   return (
@@ -79,7 +79,7 @@ export function OnboardingWizard({
   const wToku = React.useRef(false);
 
   const pending = pendingStep === step;
-  const ostatni = step === 4;
+  const ostatni = step === 5;
   const blad = error?.step === step ? error.message : null;
 
   async function wykonaj(
@@ -134,7 +134,7 @@ export function OnboardingWizard({
     };
   }, []);
 
-  // Krok 4 zapisuje i kończy onboarding (akcja przekierowuje na Dziś)
+  // Krok 5 zapisuje i kończy onboarding (akcja przekierowuje na Dziś)
   function dalej() {
     void wykonaj(
       () => saveOnboardingStep(step, stepPayload(step, draft)),
@@ -142,9 +142,9 @@ export function OnboardingWizard({
     );
   }
 
-  // „Pomiń” w kroku 3: nie zapisujemy żadnych bloków
+  // „Pomiń” w krokach 3 (Kalendarz) i 4 (Pierwszy dzień): nie zapisujemy żadnych bloków
   function pomin() {
-    void wykonaj(() => saveOnboardingStep(3, { blocks: [] }), "/onboarding/4");
+    void wykonaj(() => saveOnboardingStep(step, stepPayload(step, { ...draft, blocks: [] })), `/onboarding/${step + 1}`);
   }
 
   function wstecz() {
@@ -205,7 +205,7 @@ export function OnboardingWizard({
         )}
         <span className="flex-1 text-center">
           <StatusBadge tone="gray" className="tabular-nums">
-            Krok {step} z 4
+            Krok {step} z 5
           </StatusBadge>
         </span>
         {/* Cel dotykowy 44 px (nadpisuje max-[799px]:h-10 z Button sm) */}
@@ -219,9 +219,9 @@ export function OnboardingWizard({
             role="progressbar"
             aria-label="Postęp onboardingu"
             aria-valuemin={1}
-            aria-valuemax={4}
+            aria-valuemax={5}
             aria-valuenow={step}
-            className="grid grid-cols-4 gap-1 px-4 pt-1 pb-2 min-[800px]:hidden"
+            className="grid grid-cols-5 gap-1 px-4 pt-1 pb-2 min-[800px]:hidden"
           >
             {KROKI.map((k) => (
               <span key={k} className={cn("h-1 rounded-full", k <= step ? "bg-primary" : "bg-border")} />
@@ -262,7 +262,7 @@ export function OnboardingWizard({
                   Wstecz
                 </Button>
                 <span className="flex-1 max-[799px]:hidden" />
-                {step === 3 && (
+                {(step === 3 || step === 4) && (
                   <Button
                     variant="ghost"
                     onClick={pomin}

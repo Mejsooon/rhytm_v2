@@ -23,6 +23,8 @@ export type StepViewProps = {
 export const STEP_VIEWS: Record<Step, (props: StepViewProps) => ReactNode> = {
   1: StepProfile,
   2: StepUses,
-  3: StepFirstDay,
-  4: StepReminders,
+  // Widok kroku Kalendarz dochodzi w zadaniu 8 (widoki 5 kroków)
+  3: () => null,
+  4: StepFirstDay,
+  5: StepReminders,
 };

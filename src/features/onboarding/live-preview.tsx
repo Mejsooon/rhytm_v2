@@ -15,7 +15,7 @@ import {
 // Zielony obrys podświetlanej części podglądu (HI z makiety)
 const OBRYS = "rounded-md shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--success)]";
 
-const NAZWY_STRON = { Subscriptions: "Subskrypcje", Projects: "Projekty", Books: "Książki" };
+const NAZWY_STRON = { Subscriptions: "Subskrypcje", Projects: "Projekty", Books: "Książki", Websites: "Strony WWW" };
 
 export function LivePreview({
   draft,
@@ -49,7 +49,7 @@ export function LivePreview({
     .map((b) => ({ ...b, od: toMinutes(b.start) ?? 0 }))
     .sort((a, b) => a.od - b.od);
   const pierwszy = bloki[0];
-  const dymek = step === 4 && draft.notify.perm && draft.notify.before && pierwszy;
+  const dymek = step === 5 && draft.notify.perm && draft.notify.before && pierwszy;
 
   return (
     <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-black/[.025] tabular-nums">
@@ -71,7 +71,7 @@ export function LivePreview({
           </div>
           <div data-testid="pv-pages" className={cn("mt-1 py-1", step === 2 && OBRYS)}>
             <div className="px-2 pt-2 pb-1 text-[11px] font-medium text-muted-foreground">Moduły</div>
-            {["Dziś", "Kalendarz", "Sport", "Nawyki i sen", ...(pagesForUses(draft.uses).includes("Subscriptions") ? ["Subskrypcje"] : []), "Hasła"].map((m, i) => (
+            {["Dziś", "Kalendarz", "Sport", "Nawyki i sen", "Subskrypcje", "Hasła"].map((m, i) => (
               <div key={m} className={cn("flex h-7 items-center rounded-[8px] px-2 font-medium", i === 0 ? "bg-black/[.05]" : "text-soft-foreground")}>
                 {m}
               </div>
@@ -99,7 +99,7 @@ export function LivePreview({
               </StatusBadge>
             ))}
           </div>
-          <div className={cn("mt-3 flex flex-col gap-1.5 p-1", step === 3 && OBRYS)}>
+          <div className={cn("mt-3 flex flex-col gap-1.5 p-1", (step === 3 || step === 4) && OBRYS)}>
             {bloki.map((b, i) => (
               <div key={`${i}|${b.title}`} data-testid="pv-block" className="flex items-stretch gap-2">
                 <span className="w-[54px] flex-none pt-2 text-xs text-muted-foreground">{godzina(b.od)}</span>
@@ -114,7 +114,7 @@ export function LivePreview({
               </div>
             ))}
             {bloki.length === 0 && (
-              <div className="py-2 text-xs text-muted-foreground">Pusty dzień. W kroku 3 dodasz pierwsze bloki.</div>
+              <div className="py-2 text-xs text-muted-foreground">Pusty dzień. W kroku 4 dodasz pierwsze bloki.</div>
             )}
           </div>
           {dymek && (

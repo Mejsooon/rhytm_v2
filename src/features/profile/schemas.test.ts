@@ -225,17 +225,35 @@ describe("onboardingStepSchemas", () => {
     ).toBe(false);
   });
   it("krok 2: odrzuca nieznany wybór i duplikaty", () => {
-    const baza = { weekly_km_goal: 25, weekly_workouts_goal: 3, sleep_goal_min: 480 };
+    const baza = { weekly_km_goal: 25, weekly_workouts_goal: 3 };
     expect(onboardingStepSchemas[2].safeParse({ ...baza, uses: ["run"] }).success).toBe(true);
     for (const uses of [["admin"], ["run", "run"]]) {
       expect(onboardingStepSchemas[2].safeParse({ ...baza, uses }).success).toBe(false);
     }
     expect(onboardingStepSchemas[2].safeParse({ ...baza, uses: [], weekly_km_goal: 301 }).success).toBe(false);
   });
-  it("krok 3: koniec po początku, najwyżej 12 bloków", () => {
+  it("krok 2: inne sporty — brak listy to pusta, cel 1–14, bez powtórzeń po małych literach", () => {
+    const baza = { uses: ["oth"], weekly_km_goal: 25, weekly_workouts_goal: 3 };
+    expect(onboardingStepSchemas[2].parse(baza).other_sports).toEqual([]);
+    expect(onboardingStepSchemas[2].parse({ ...baza, other_sports: [{ name: " Tenis ", goal: 2 }] }).other_sports).toEqual([
+      { name: "Tenis", goal: 2 },
+    ]);
+    for (const other_sports of [
+      [{ name: "Tenis", goal: 15 }],
+      [{ name: "", goal: 2 }],
+      [{ name: "Tenis", goal: 2 }, { name: "TENIS", goal: 2 }],
+    ]) {
+      expect(onboardingStepSchemas[2].safeParse({ ...baza, other_sports }).success).toBe(false);
+    }
+  });
+  it("krok 3 (Kalendarz): tylko pusty obiekt", () => {
+    expect(onboardingStepSchemas[3].safeParse({}).success).toBe(true);
+    expect(onboardingStepSchemas[3].safeParse({ blocks: [] }).success).toBe(false);
+  });
+  it("krok 4: koniec po początku, najwyżej 12 bloków", () => {
     const blok = { title: "A", category: "Dom", start_min: 600, end_min: 660 };
-    expect(onboardingStepSchemas[3].safeParse({ blocks: [blok] }).success).toBe(true);
-    expect(onboardingStepSchemas[3].safeParse({ blocks: [{ ...blok, end_min: 600 }] }).success).toBe(false);
-    expect(onboardingStepSchemas[3].safeParse({ blocks: Array(13).fill(blok) }).success).toBe(false);
+    expect(onboardingStepSchemas[4].safeParse({ blocks: [blok] }).success).toBe(true);
+    expect(onboardingStepSchemas[4].safeParse({ blocks: [{ ...blok, end_min: 600 }] }).success).toBe(false);
+    expect(onboardingStepSchemas[4].safeParse({ blocks: Array(13).fill(blok) }).success).toBe(false);
   });
 });

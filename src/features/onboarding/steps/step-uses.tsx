@@ -5,7 +5,7 @@ import * as React from "react";
 
 import { FIELD } from "@/components/controls";
 import { cn } from "@/lib/utils";
-import { kmOk, sleepOk, USE_GROUPS, workoutsOk, type OnboardingDraft, type UseKey } from "../model";
+import { kmOk, MODULE_OPTIONS, SPORT_OPTIONS, WEEK_USES, workoutsOk, type OnboardingDraft, type UseKey } from "../model";
 import { StepHeader } from "./step-header";
 
 const PIGULKA =
@@ -61,7 +61,13 @@ export function StepUses({
   const { uses } = draft;
   const przelacz = (k: UseKey) =>
     onChange({ ...draft, uses: uses.includes(k) ? uses.filter((u) => u !== k) : [...uses, k] });
-  const cele = uses.includes("run") || uses.includes("gym") || uses.includes("sleep");
+  const cele = uses.includes("run") || uses.includes("gym");
+  // Tymczasowe grupy z nowych list; pełny widok „Moduły” w zadaniu 8
+  const grupy: { title: string; items: readonly (readonly [UseKey, string])[] }[] = [
+    { title: "Plan dnia", items: WEEK_USES },
+    { title: "Ruch", items: SPORT_OPTIONS },
+    { title: "Reszta", items: MODULE_OPTIONS.map(([k, t]) => [k, t] as const) },
+  ];
 
   return (
     <>
@@ -69,7 +75,7 @@ export function StepUses({
         title="Do czego użyjesz rhytm?"
         subtitle="Zaznacz wszystko, co pasuje. Ułożymy z tego kategorie, moduły i strony."
       />
-      {USE_GROUPS.map((g) => (
+      {grupy.map((g) => (
         <div key={g.title} role="group" aria-label={g.title}>
           <div className="mb-2 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase">{g.title}</div>
           <div className="flex flex-wrap gap-2">
@@ -105,16 +111,6 @@ export function StepUses({
               zly={!workoutsOk(draft.weeklyWorkouts)}
               komunikat="Podaj liczbę 1–14."
               onWpis={(t) => onChange({ ...draft, weeklyWorkouts: liczba(t) })}
-            />
-          )}
-          {uses.includes("sleep") && (
-            <Cel
-              nazwa="Sen"
-              jednostka="h na noc"
-              poczatek={tekstLiczby(draft.sleepGoalMin / 60)}
-              zly={!sleepOk(draft.sleepGoalMin)}
-              komunikat="Od 5 do 11 h, co kwadrans."
-              onWpis={(t) => onChange({ ...draft, sleepGoalMin: liczba(t) * 60 })}
             />
           )}
         </div>

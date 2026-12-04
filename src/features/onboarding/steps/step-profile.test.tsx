@@ -24,7 +24,7 @@ const draft: OnboardingDraft = {
   uses: [],
   weeklyWorkouts: 3,
   weeklyKm: 25,
-  sleepGoalMin: 480,
+  otherSports: [],
   blocks: [],
   source: null,
   notify: { perm: false, before: true, renew: true, habits: false },

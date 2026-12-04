@@ -1,46 +1,47 @@
-// Model onboardingu w 4 krokach (S2OnboardingFlow, CMOnboarding bez kroku kalendarza): stałe i czysta logika.
+// Model onboardingu w 5 krokach (NWOnboardingFlow): stałe i czysta logika.
 
-export const STEP_NAMES = ["Profil", "Do czego", "Pierwszy dzień", "Przypomnienia"] as const;
+export const STEP_NAMES = ["Profil", "Moduły", "Kalendarz", "Pierwszy dzień", "Przypomnienia"] as const;
 
-export type Step = 1 | 2 | 3 | 4;
+export type Step = 1 | 2 | 3 | 4 | 5;
 
-export const USE_GROUPS = [
-  {
-    title: "Plan dnia",
-    items: [
-      ["studia", "Studia"],
-      ["praca", "Praca"],
-      ["firma", "Klienci i zlecenia"],
-      ["dom", "Dom i sprawy"],
-    ],
-  },
-  {
-    title: "Ruch",
-    items: [
-      ["run", "Bieganie"],
-      ["gym", "Siłownia"],
-      ["oth", "Inne sporty"],
-    ],
-  },
-  {
-    title: "Reszta",
-    items: [
-      ["habits", "Nawyki"],
-      ["sleep", "Sen"],
-      ["pass", "Hasła"],
-      ["subs", "Subskrypcje"],
-      ["proj", "Projekty"],
-      ["books", "Książki"],
-    ],
-  },
+// Zapisany onboarding_step → krok nowego kreatora. Stary kreator (4 kroki) wznawia od tego samego numeru:
+// jego krok 3 („Pierwszy dzień”) to teraz Kalendarz, a 4 („Przypomnienia”) to Pierwszy dzień z zapisanymi blokami.
+// Jeszcze starszy, dłuższy kreator (5–7) zaczyna najdalej od kroku 5.
+export const resumeStep = (zapisany: number) => Math.min(Math.max(zapisany, 1), 5) as Step;
+
+// Dziś, Kalendarz, Sport, Nawyki i sen oraz Subskrypcje są zawsze; do wyboru tylko istniejące moduły
+// [klucz, nazwa, kolor kafelka, litera]
+export const MODULE_OPTIONS = [
+  ["pass", "Hasła", "#18181b", "H"],
+  ["books", "Książki", "#a16207", "K"],
+  ["proj", "Projekty", "#15803d", "P"],
+  ["web", "Strony WWW", "#0369a1", "W"],
 ] as const;
 
-export type UseKey = (typeof USE_GROUPS)[number]["items"][number][0];
+export const SPORT_OPTIONS = [
+  ["run", "Bieganie"],
+  ["gym", "Siłownia"],
+  ["oth", "Inne sporty"],
+] as const;
 
-export const USE_KEYS = USE_GROUPS.flatMap((g) => g.items.map(([k]) => k as UseKey));
+export const OTHER_SPORTS = ["Pole dance", "Tenis", "Rower", "Joga", "Pływanie", "Wspinaczka"] as const;
+
+export const WEEK_USES = [
+  ["studia", "Studia"],
+  ["praca", "Praca"],
+  ["firma", "Klienci i zlecenia"],
+  ["dom", "Dom i sprawy"],
+] as const;
+
+export type UseKey =
+  | (typeof MODULE_OPTIONS)[number][0]
+  | (typeof SPORT_OPTIONS)[number][0]
+  | (typeof WEEK_USES)[number][0];
+
+export const USE_KEYS: UseKey[] = [...MODULE_OPTIONS, ...SPORT_OPTIONS, ...WEEK_USES].map(([k]) => k);
 
 // Nazwy w profiles.pending_pages (PENDING_TO_TEMPLATE w features/pages/templates.ts)
-export type PageKey = "Subscriptions" | "Projects" | "Books";
+export type PageKey = "Subscriptions" | "Projects" | "Books" | "Websites";
 
 export const SOURCES = [
   ["friend", "Od znajomego"],
@@ -92,7 +93,8 @@ export type OnboardingDraft = {
   uses: UseKey[];
   weeklyWorkouts: number;
   weeklyKm: number;
-  sleepGoalMin: number;
+  // Inne sporty z celem sesji w tygodniu (przy „Inne sporty”)
+  otherSports: { name: string; goal: number }[];
   blocks: DraftBlock[];
   source: SourceKey | null;
   notify: { perm: boolean } & Record<ReminderKey, boolean>;
@@ -114,10 +116,11 @@ export function categoriesForUses(
 }
 
 export function pagesForUses(uses: UseKey[]): PageKey[] {
-  const strony: PageKey[] = [];
-  if (ma(uses, "subs")) strony.push("Subscriptions");
+  // Subskrypcje są zawsze w aplikacji
+  const strony: PageKey[] = ["Subscriptions"];
   if (ma(uses, "proj", "firma")) strony.push("Projects");
   if (ma(uses, "books")) strony.push("Books");
+  if (ma(uses, "web")) strony.push("Websites");
   return strony;
 }
 
@@ -152,10 +155,9 @@ export const blockValid = (b: DraftBlock) => {
   return od !== null && doo !== null && doo > od;
 };
 
-// Cele: bieg 1–300 km (też ułamki), siłownia 1–14, sen 5–11 h co kwadrans
+// Cele: bieg 1–300 km (też ułamki), siłownia i każdy inny sport 1–14 sesji
 export const kmOk = (v: number) => Number.isFinite(v) && v >= 1 && v <= 300;
 export const workoutsOk = (v: number) => Number.isInteger(v) && v >= 1 && v <= 14;
-export const sleepOk = (min: number) => Number.isInteger(min) && min >= 300 && min <= 660 && min % 15 === 0;
 
 export function canContinue(step: Step, draft: OnboardingDraft): boolean {
   if (step === 1) return draft.name.trim() !== "";
@@ -163,10 +165,10 @@ export function canContinue(step: Step, draft: OnboardingDraft): boolean {
     return (
       (!draft.uses.includes("run") || kmOk(draft.weeklyKm)) &&
       (!draft.uses.includes("gym") || workoutsOk(draft.weeklyWorkouts)) &&
-      (!draft.uses.includes("sleep") || sleepOk(draft.sleepGoalMin))
+      (!draft.uses.includes("oth") || draft.otherSports.every((s) => s.name.trim() !== "" && workoutsOk(s.goal)))
     );
   }
-  if (step === 3) return draft.blocks.every((b) => b.saved || blockValid(b));
+  if (step === 4) return draft.blocks.every((b) => b.saved || blockValid(b));
   return true;
 }
 
@@ -187,9 +189,14 @@ export function stepPayload(step: Step, draft: OnboardingDraft) {
         // Niewybrany cel może mieć w polu cokolwiek, więc wysyłamy wartość domyślną (akcja jej nie zapisze)
         weekly_km_goal: kmOk(draft.weeklyKm) ? draft.weeklyKm : 25,
         weekly_workouts_goal: workoutsOk(draft.weeklyWorkouts) ? draft.weeklyWorkouts : 3,
-        sleep_goal_min: sleepOk(draft.sleepGoalMin) ? draft.sleepGoalMin : 480,
+        other_sports: draft.uses.includes("oth")
+          ? draft.otherSports.map((s) => ({ name: s.name.trim(), goal: s.goal }))
+          : [],
       };
     case 3:
+      // Kalendarz: tylko postęp
+      return {};
+    case 4:
       return {
         blocks: draft.blocks
           .filter((b) => !b.saved)
@@ -200,7 +207,7 @@ export function stepPayload(step: Step, draft: OnboardingDraft) {
             end_min: toMinutes(b.end) ?? 0,
           })),
       };
-    case 4:
+    case 5:
       return {
         referral_source: draft.source,
         push_enabled: draft.notify.perm,

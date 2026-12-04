@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { getAvatarUrl } from "@/features/profile/avatar-url";
 import { todayIso } from "@/components/controls/calendar-math";
 import { loadDraft } from "@/features/onboarding/load-draft";
-import type { CategoryName, DraftBlock, Step } from "@/features/onboarding/model";
+import { resumeStep, type CategoryName, type DraftBlock, type Step } from "@/features/onboarding/model";
 import { OnboardingWizard } from "@/features/onboarding/wizard";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -14,7 +14,7 @@ async function Krok({ params }: { params: Promise<{ krok: string }> }) {
   // Dane zależą od ciasteczek (cacheComponents) — czekamy na żądanie
   await connection();
   const { krok } = await params;
-  const step = /^[1-4]$/.test(krok) ? (Number(krok) as Step) : null;
+  const step = /^[1-5]$/.test(krok) ? (Number(krok) as Step) : null;
   if (step === null) notFound();
 
   const supabase = await createClient();
@@ -37,13 +37,13 @@ async function Krok({ params }: { params: Promise<{ krok: string }> }) {
   if (profil.onboarded_at) redirect("/dzis");
 
   // Nie wolno przeskoczyć kroków, których użytkownik jeszcze nie zapisał.
-  // Konto w połowie starego, dłuższego kreatora zaczyna najdalej od kroku 4.
-  const postep = Math.min(profil.onboarding_step, 4);
+  // Konto w połowie starego kreatora wznawia od zapisanego numeru, dłuższego — najdalej od kroku 5.
+  const postep = resumeStep(profil.onboarding_step);
   if (step > postep) redirect(`/onboarding/${postep}`);
 
   const avatarUrl = await getAvatarUrl(supabase, profil.avatar_path);
 
-  // Dzisiejsze bloki: krok 3 pokazuje je jako dodane
+  // Dzisiejsze bloki: krok 4 pokazuje je jako dodane
   const dzis = todayIso(safeTimezone(profil.timezone));
   const { data: bloki } = await supabase
     .from("blocks")
@@ -68,7 +68,7 @@ async function Krok({ params }: { params: Promise<{ krok: string }> }) {
   return (
     <OnboardingWizard
       step={step}
-      reached={postep as Step}
+      reached={postep}
       now={new Date()}
       initialDraft={loadDraft(profil, powiadomienia, zapisane)}
       avatarUrl={avatarUrl}

@@ -10,10 +10,10 @@ const draft: OnboardingDraft = {
   timezone: "Europe/Warsaw",
   weekStart: "mon",
   clock: "12",
-  uses: ["studia", "subs"],
+  uses: ["studia"],
   weeklyWorkouts: 3,
   weeklyKm: 25,
-  sleepGoalMin: 480,
+  otherSports: [],
   blocks: [{ title: "Zajęcia", start: "14:00", end: "15:00", category: "Studia" }],
   source: null,
   notify: { perm: true, before: true, renew: true, habits: false },
@@ -34,7 +34,7 @@ describe("LivePreview", () => {
 
   it("bez bloków: pusty dzień", () => {
     pokaz(2, { ...draft, blocks: [] });
-    expect(screen.getByText("Pusty dzień. W kroku 3 dodasz pierwsze bloki.")).toBeInTheDocument();
+    expect(screen.getByText("Pusty dzień. W kroku 4 dodasz pierwsze bloki.")).toBeInTheDocument();
   });
 
   it("awatar podglądu jest zielony na webie", () => {
@@ -42,8 +42,8 @@ describe("LivePreview", () => {
     expect(screen.getByText("M")).toHaveClass("min-[800px]:bg-[#e3ede5]", "min-[800px]:text-brand-foreground");
   });
 
-  it("w kroku 4 ze zgodą pokazuje dymek przypomnienia", () => {
-    pokaz(4);
+  it("w kroku 5 ze zgodą pokazuje dymek przypomnienia", () => {
+    pokaz(5);
     expect(screen.getByTestId("pv-toast")).toHaveTextContent("Za 5 min · Zajęcia");
   });
 });

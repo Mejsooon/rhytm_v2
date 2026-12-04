@@ -6,6 +6,7 @@ import {
   categoriesForUses,
   pagesForUses,
   stepPayload,
+  resumeStep,
   suggestions,
   toMinutes,
   type DraftBlock,
@@ -21,7 +22,7 @@ export const draft: OnboardingDraft = {
   uses: ["studia", "run"],
   weeklyWorkouts: 3,
   weeklyKm: 25,
-  sleepGoalMin: 480,
+  otherSports: [],
   blocks: [],
   source: null,
   notify: { perm: false, before: true, renew: true, habits: false },
@@ -35,9 +36,10 @@ describe("wybory", () => {
     expect(categoriesForUses(["books"]).map((k) => k.name)).toEqual(["Dom"]);
   });
 
-  it("strony: subskrypcje, projekty (także od klientów), książki", () => {
-    expect(pagesForUses(["subs", "firma", "books"])).toEqual(["Subscriptions", "Projects", "Books"]);
-    expect(pagesForUses(["run"])).toEqual([]);
+  it("strony: subskrypcje zawsze, projekty (także od klientów), książki, strony WWW", () => {
+    expect(pagesForUses([])).toEqual(["Subscriptions"]);
+    expect(pagesForUses(["firma", "books"])).toEqual(["Subscriptions", "Projects", "Books"]);
+    expect(pagesForUses(["web", "books"])).toEqual(expect.arrayContaining(["Websites", "Books"]));
   });
 
   it("podpowiedzi tylko z wyborów i bez już dodanych", () => {
@@ -56,13 +58,50 @@ describe("godziny i „Dalej”", () => {
     expect(canContinue(1, { ...draft, name: " " })).toBe(false);
     expect(canContinue(2, { ...draft, weeklyKm: Number.NaN })).toBe(false);
     expect(canContinue(2, { ...draft, uses: [], weeklyKm: Number.NaN })).toBe(true);
-    expect(canContinue(3, { ...draft, blocks: [{ ...blok, end: "07" }] })).toBe(false);
-    expect(canContinue(4, draft)).toBe(true);
+    expect(canContinue(3, draft)).toBe(true);
+    expect(canContinue(4, { ...draft, blocks: [{ ...blok, end: "07" }] })).toBe(false);
+    expect(canContinue(5, draft)).toBe(true);
   });
 
-  it("krok 3 wysyła tylko niezapisane bloki, w minutach", () => {
-    expect(stepPayload(3, { ...draft, blocks: [{ ...blok, saved: true }, blok] })).toEqual({
+  it("krok 2: cel innego sportu to liczba całkowita 1–14", () => {
+    const inne = { ...draft, uses: ["oth" as const] };
+    expect(canContinue(2, { ...inne, otherSports: [{ name: "Tenis", goal: 0 }] })).toBe(false);
+    expect(canContinue(2, { ...inne, otherSports: [{ name: "Tenis", goal: 2.5 }] })).toBe(false);
+    expect(canContinue(2, { ...inne, otherSports: [{ name: "Tenis", goal: 2 }] })).toBe(true);
+    // Bez „Inne sporty” lista nie przeszkadza
+    expect(canContinue(2, { ...draft, otherSports: [{ name: "Tenis", goal: 0 }] })).toBe(true);
+  });
+
+  it("krok 2: payload z innymi sportami tylko przy „Inne sporty”", () => {
+    const inne = { ...draft, otherSports: [{ name: "Tenis", goal: 2 }] };
+    expect(stepPayload(2, { ...inne, uses: ["oth"] })).toEqual({
+      uses: ["oth"],
+      weekly_km_goal: 25,
+      weekly_workouts_goal: 3,
+      other_sports: [{ name: "Tenis", goal: 2 }],
+    });
+    expect(stepPayload(2, inne)).toMatchObject({ other_sports: [] });
+    expect(stepPayload(3, draft)).toEqual({});
+  });
+
+  it("krok 4 wysyła tylko niezapisane bloki, w minutach; krok 5 przypomnienia", () => {
+    expect(stepPayload(5, draft)).toEqual({
+      referral_source: null,
+      push_enabled: false,
+      before: true,
+      renew: true,
+      habits: false,
+    });
+    expect(stepPayload(4, { ...draft, blocks: [{ ...blok, saved: true }, blok] })).toEqual({
       blocks: [{ title: "Zajęcia", category: "Studia", start_min: 480, end_min: 570 }],
     });
+  });
+});
+
+describe("wznawianie", () => {
+  it("zapisany krok starego kreatora (1–4) zostaje, dłuższy kreator i śmieci → 1–5", () => {
+    expect([1, 2, 3, 4].map(resumeStep)).toEqual([1, 2, 3, 4]);
+    expect([5, 7].map(resumeStep)).toEqual([5, 5]);
+    expect(resumeStep(0)).toBe(1);
   });
 });

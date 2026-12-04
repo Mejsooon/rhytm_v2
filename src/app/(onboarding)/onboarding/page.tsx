@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
+import { resumeStep } from "@/features/onboarding/model";
 import { createClient } from "@/lib/supabase/server";
 
 // Wznawianie: przekierowuje na zapisany krok (onboarding_step). Dane zależą od ciasteczek → Suspense.
@@ -19,7 +20,7 @@ async function PrzejdzDoKroku(): Promise<never> {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  redirect(`/onboarding/${Math.min(profil?.onboarding_step ?? 1, 4)}`);
+  redirect(`/onboarding/${resumeStep(profil?.onboarding_step ?? 1)}`);
 }
 
 export default function OnboardingPage() {
