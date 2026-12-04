@@ -46,7 +46,7 @@ export function LimitDialog() {
           </Button>
           <Button asChild variant="primary">
             <Link href="/ustawienia/plan" onClick={zamknij}>
-              Przejdź na Pro · 9,99 zł
+              Przejdź na Pro · 9,99 zł / mies.
             </Link>
           </Button>
         </>

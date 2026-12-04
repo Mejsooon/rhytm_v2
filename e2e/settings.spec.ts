@@ -74,7 +74,7 @@ test.describe("ustawienia ogólne", () => {
     await expect(cele.getByText("8:15", { exact: true })).toBeVisible();
     await expect(cele.getByText("Masz niezapisane zmiany.")).toBeVisible();
     await cele.getByRole("button", { name: "Zapisz" }).click();
-    await expect(cele.getByText(/Zapisano ✓/)).toBeVisible();
+    await expect(cele.getByText(/Zapisano\. Cele/)).toBeVisible();
 
     await page.reload();
     // Po przeładowaniu streamowanie na chwilę zostawia ukrytą kopię karty — rola „group” pomija ukryte elementy
@@ -109,7 +109,7 @@ test.describe("ustawienia ogólne", () => {
     await expect(cele2.getByRole("button", { name: "Zapisz" })).toBeDisabled();
     await cele2.getByRole("textbox", { name: "Treningi w tygodniu" }).fill("5");
     await cele2.getByRole("button", { name: "Zapisz" }).click();
-    await expect(cele2.getByText(/Zapisano ✓/)).toBeVisible();
+    await expect(cele2.getByText(/Zapisano\. Cele/)).toBeVisible();
 
     await page.reload();
     const cele3 = page.getByTestId("karta-cele");
