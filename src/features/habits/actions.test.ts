@@ -1,14 +1,15 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { getUser, from, revalidatePath } = vi.hoisted(() => ({
+const { getUser, from, rpc, revalidatePath } = vi.hoisted(() => ({
   getUser: vi.fn(),
   from: vi.fn(),
+  rpc: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser }, from }),
+  createClient: async () => ({ auth: { getUser }, from, rpc }),
 }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -63,6 +64,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-18T10:00:00Z")); // środa
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
+  rpc.mockResolvedValue({ data: true, error: null });
   tables = {
     profiles: fakeTable({ single: { timezone: "Europe/Warsaw" } }),
     habits: fakeTable({
@@ -456,6 +458,107 @@ describe("setHabitCheck", () => {
   it("odznaczenie jutra → ok: false", async () => {
     expect((await setHabitCheck(NAWYK, "2026-11-19", false)).ok).toBe(false);
     expect(tables.habit_checks.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("setHabitCheck — powiadomienie o serii", () => {
+  // Odhaczone `ile` dni z rzędu, kończąc na `koniec` (dziś to 2026-11-18)
+  const dni = (koniec: string, ile: number) =>
+    Array.from({ length: ile }, (_, i) => {
+      const d = new Date(`${koniec}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - i);
+      return { date: d.toISOString().slice(0, 10) };
+    });
+  const odhaczone = (wiersze: { date: string }[], od = "2026-01-01") => {
+    tables.habit_schedules = fakeTable({ data: [{ ...wersjaDaily, valid_from: od }] });
+    tables.habit_checks = fakeTable({ data: wiersze });
+  };
+  beforeEach(() => {
+    tables.habits = fakeTable({
+      data: [{ id: NAWYK }],
+      single: { id: NAWYK, name: "Woda 2 l", remind_at: null, show_on_today: true, created_at: null },
+    });
+  });
+
+  it("7 dni z rzędu → zdarzenie z najdłuższą serią z longestStreak", async () => {
+    // Wcześniejsza seria 20 dni (1–20.10), przerwa, teraz 7 dni (12–18.11)
+    odhaczone([...dni("2026-10-20", 20), ...dni("2026-11-18", 7)]);
+    expect(await setHabitCheck(NAWYK, "2026-11-18", true)).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledWith("add_event_notification", {
+      p_kind: "streak",
+      p_ref: `${NAWYK}:7`,
+      p_title: "Woda 2 l: 7 dni z rzędu",
+      p_body: "Nawyki · najdłuższa seria to 20 dni",
+      p_url: `/nawyki/${NAWYK}`,
+    });
+    // Odhaczenia z ostatnich 400 dni
+    expect(tables.habit_checks.gte).toHaveBeenCalledWith("date", "2025-10-14");
+  });
+
+  it.each([7, 10, 14, 21, 30, 60, 90])("próg %i → zdarzenie", async (ile) => {
+    odhaczone(dni("2026-11-18", ile), "2026-01-01");
+    await setHabitCheck(NAWYK, "2026-11-18", true);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc.mock.calls[0][1]).toMatchObject({
+      p_ref: `${NAWYK}:${ile}`,
+      p_title: `Woda 2 l: ${ile} dni z rzędu`,
+    });
+  });
+
+  it.each([1, 8, 31, 45])("%i dni → bez zdarzenia", async (ile) => {
+    odhaczone(dni("2026-11-18", ile));
+    await setHabitCheck(NAWYK, "2026-11-18", true);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("seria tygodniowa (X/tydz.) → bez zdarzenia", async () => {
+    tables.habit_schedules = fakeTable({
+      data: [{ ...wersjaDaily, schedule_type: "times_per_week", times_per_week: 1 }],
+    });
+    tables.habit_checks = fakeTable({ data: dni("2026-11-18", 60) });
+    await setHabitCheck(NAWYK, "2026-11-18", true);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("odznaczenie → bez zdarzenia", async () => {
+    odhaczone(dni("2026-11-18", 7));
+    await setHabitCheck(NAWYK, "2026-11-18", false);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("błąd RPC (stara baza) → zapis i tak ok", async () => {
+    const blad = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpc.mockResolvedValue({ data: null, error: { message: "function not found" } });
+    odhaczone(dni("2026-11-18", 7));
+    expect(await setHabitCheck(NAWYK, "2026-11-18", true)).toEqual({ ok: true });
+    expect(blad).toHaveBeenCalled();
+    blad.mockRestore();
+  });
+
+  it("RPC rzuca wyjątek → zapis i tak ok", async () => {
+    const blad = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpc.mockRejectedValue(new Error("sieć"));
+    odhaczone(dni("2026-11-18", 7));
+    expect(await setHabitCheck(NAWYK, "2026-11-18", true)).toEqual({ ok: true });
+    blad.mockRestore();
+  });
+
+  it("RPC zwraca false (już było / wyłączone) → ok", async () => {
+    rpc.mockResolvedValue({ data: false, error: null });
+    odhaczone(dni("2026-11-18", 7));
+    expect(await setHabitCheck(NAWYK, "2026-11-18", true)).toEqual({ ok: true });
+  });
+
+  it("błąd odczytu odhaczeń → bez zdarzenia, zapis ok", async () => {
+    tables.habit_checks = fakeTable({ error: { message: "x" } });
+    // upsert też dostałby błąd z tej atrapy, więc błąd tylko przy drugim zapytaniu
+    const ok = fakeTable();
+    const zly = fakeTable({ error: { message: "x" } });
+    from.mockImplementation((nazwa: string) =>
+      nazwa === "habit_checks" ? (ok.upsert.mock.calls.length ? zly : ok) : tables[nazwa],
+    );
+    expect(await setHabitCheck(NAWYK, "2026-11-18", true)).toEqual({ ok: true });
+    expect(rpc).not.toHaveBeenCalled();
   });
 });
 

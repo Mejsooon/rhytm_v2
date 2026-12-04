@@ -2,14 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 import { runKcal } from "./model";
 
-const { getUser, from, revalidatePath } = vi.hoisted(() => ({
+const { getUser, from, rpc, revalidatePath } = vi.hoisted(() => ({
   getUser: vi.fn(),
   from: vi.fn(),
+  rpc: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ auth: { getUser }, from }),
+  createClient: async () => ({ auth: { getUser }, from, rpc }),
 }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -69,6 +70,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-18T10:00:00Z")); // 11:00 w Warszawie
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
+  rpc.mockResolvedValue({ data: true, error: null });
   tables = {
     profiles: fakeTable({
       single: { timezone: "Europe/Warsaw", weight_kg: 70 },
@@ -514,6 +516,88 @@ describe("finishWorkout", () => {
       completed: true,
       end_local: "2026-11-16T00:30:00",
     });
+  });
+});
+
+describe("finishWorkout — powiadomienie o rekordzie", () => {
+  const WCZESNIEJ = "b1000000-0000-4000-8000-000000000002";
+  const seria = (id: string, session_id: string, exercise_id: string, weight_kg: number, reps: number) => ({
+    id, session_id, exercise_id, weight_kg, reps, set_no: 1, exercise_position: 0, done: true, set_type: "N",
+    duration_s: null, distance_km: null,
+  });
+  const S1 = "e1000000-0000-4000-8000-000000000011";
+  const S2 = "e1000000-0000-4000-8000-000000000012";
+  const S3 = "e1000000-0000-4000-8000-000000000013";
+  const S4 = "e1000000-0000-4000-8000-000000000014";
+  const trening = (serie: unknown[], completed = false) => {
+    tables.gym_sets = fakeTable({ data: serie });
+    tables.sport_sessions = fakeTable({
+      data: [
+        { id: WCZESNIEJ, start_local: "2026-11-10T17:00:00", title: "Push", completed: true },
+        { id: SESJA, start_local: "2026-11-18T09:30:00", title: "Push", completed: true },
+      ],
+      single: { id: SESJA, start_local: "2026-11-18T09:30:00", started_at: null, completed },
+    });
+    tables.exercises = fakeTable({
+      data: [
+        { id: PRZYSIAD, name: "Przysiad", kind: null, bodyweight: false },
+        { id: LAWKA, name: "Wyciskanie na ławce", kind: null, bodyweight: false },
+      ],
+    });
+  };
+
+  it("seria cięższa niż wcześniejsze maksimum → jedno zdarzenie na ćwiczenie", async () => {
+    trening([
+      seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5),
+      seria(S2, SESJA, PRZYSIAD, 80.5, 3),
+      seria(S3, WCZESNIEJ, LAWKA, 60, 5),
+      seria(S4, SESJA, LAWKA, 60, 8), // równy ciężar to nie rekord
+    ]);
+    expect(await finishWorkout(SESJA)).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("add_event_notification", {
+      p_kind: "record",
+      p_ref: `${SESJA}:${PRZYSIAD}`,
+      p_title: "Nowy rekord: przysiad",
+      p_body: "Sport · 80,5 kg × 3",
+      p_url: "/sport",
+    });
+  });
+
+  it("pierwsza sesja ćwiczenia → bez zdarzenia", async () => {
+    trening([seria(S2, SESJA, PRZYSIAD, 80, 3)]);
+    expect(await finishWorkout(SESJA)).toEqual({ ok: true });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("trening już zakończony (ponowne zakończenie) → bez zdarzenia", async () => {
+    trening([seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5), seria(S2, SESJA, PRZYSIAD, 80, 3)], true);
+    expect(await finishWorkout(SESJA)).toEqual({ ok: true });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("błąd RPC (stara baza) → zakończenie i tak ok", async () => {
+    const blad = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpc.mockResolvedValue({ data: null, error: { message: "function not found" } });
+    trening([seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5), seria(S2, SESJA, PRZYSIAD, 80, 3)]);
+    expect(await finishWorkout(SESJA)).toEqual({ ok: true });
+    expect(blad).toHaveBeenCalled();
+    blad.mockRestore();
+  });
+
+  it("RPC rzuca wyjątek → zakończenie i tak ok", async () => {
+    const blad = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpc.mockRejectedValue(new Error("sieć"));
+    trening([seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5), seria(S2, SESJA, PRZYSIAD, 80, 3)]);
+    expect(await finishWorkout(SESJA)).toEqual({ ok: true });
+    blad.mockRestore();
+  });
+
+  it("RPC zwraca false → ok", async () => {
+    rpc.mockResolvedValue({ data: false, error: null });
+    trening([seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5), seria(S2, SESJA, PRZYSIAD, 80, 3)]);
+    expect(await finishWorkout(SESJA)).toEqual({ ok: true });
+    expect(rpc).toHaveBeenCalledTimes(1);
   });
 });
 
