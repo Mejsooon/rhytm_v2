@@ -43,6 +43,14 @@ describe("CommandMenu", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("na webie wybrana opcja jest zielona, a trafienie w tytule ma zielone tło", async () => {
+    otworz();
+    fireEvent.change(pole(), { target: { value: "sub" } });
+    await czekaj();
+    expect(wybrana()).toHaveClass("min-[800px]:bg-[#e9f1eb]", "min-[800px]:shadow-[inset_2px_0_0_#3f7350]");
+    expect(wybrana().querySelector("b")).toHaveClass("min-[800px]:bg-[#e3ede5]", "min-[800px]:text-brand-foreground");
+  });
+
   it("Enter przed odpowiedzią serwera nic nie otwiera; potem otwiera wynik i zapamiętuje go", async () => {
     otworz();
     fireEvent.change(pole(), { target: { value: "sub" } });

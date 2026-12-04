@@ -37,6 +37,11 @@ describe("LivePreview", () => {
     expect(screen.getByText("Pusty dzień. W kroku 3 dodasz pierwsze bloki.")).toBeInTheDocument();
   });
 
+  it("awatar podglądu jest zielony na webie", () => {
+    pokaz(1);
+    expect(screen.getByText("M")).toHaveClass("min-[800px]:bg-[#e3ede5]", "min-[800px]:text-brand-foreground");
+  });
+
   it("w kroku 4 ze zgodą pokazuje dymek przypomnienia", () => {
     pokaz(4);
     expect(screen.getByTestId("pv-toast")).toHaveTextContent("Za 5 min · Zajęcia");

@@ -64,6 +64,11 @@ describe("CategoriesCard", () => {
     setCategoryHidden.mockResolvedValue({ ok: true });
   });
 
+  it("lista kategorii ma na webie ciaśniejszy padding karty", () => {
+    render(<CategoriesCard categories={kategorie} />);
+    expect(screen.getByRole("list").parentElement).toHaveClass("min-[800px]:py-1");
+  });
+
   it("pokazuje tytuł, opis i „+ Kategoria”", () => {
     render(<CategoriesCard categories={kategorie} />);
     expect(screen.getByText("Kategorie")).toBeInTheDocument();
