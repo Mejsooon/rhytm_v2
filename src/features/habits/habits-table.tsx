@@ -95,7 +95,7 @@ export function HabitsTable({
                   ilosc
                     ? `${habit.name}: ${formatQty(odhaczoneDzis ? ilosc.goalQty : postepDzis)} z ${formatQty(ilosc.goalQty)} ${ilosc.goalUnit}`
                     : !aktywny
-                      ? `${habit.name} — dziś nie w planie`
+                      ? `${habit.name}, dziś nie w planie`
                       : odhaczoneDzis
                         ? `Cofnij odhaczenie: ${habit.name}`
                         : `Odhacz dziś: ${habit.name}`

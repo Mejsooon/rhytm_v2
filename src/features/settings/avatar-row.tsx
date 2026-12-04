@@ -122,7 +122,7 @@ export function AvatarRow({
             {blad}
           </span>
         ) : zapisano ? (
-          <span className="text-sm text-success">Zapisano ✓</span>
+          <span className="text-sm text-success">Zapisano</span>
         ) : (
           <span className="text-sm text-muted-foreground">
             {maZdjecie

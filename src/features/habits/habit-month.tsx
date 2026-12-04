@@ -273,7 +273,7 @@ export function HabitMonth({
 
   // Web (NWHabitDetail): karta .nw-card, nagłówek .nw-card-h (20px 20px 4px), podpowiedź nad siatką i legenda
   return (
-    <section className="relative flex min-w-0 flex-col rounded-xl border border-border bg-white bg-clip-padding pb-[18px] shadow-card">
+    <section className="relative flex min-w-0 flex-col rounded-lg border border-border bg-white bg-clip-padding pb-[18px] shadow-card">
       <CardHeader className="items-center px-5 pt-5 pb-1">
         <CardTitle as="h2">{tytul}</CardTitle>
         <span className="flex gap-0.5">

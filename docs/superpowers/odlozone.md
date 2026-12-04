@@ -362,13 +362,13 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 Z przeglądów zadań 1-11 (ledger `.superpowers/sdd/2026-12-04-redesign-webu/progress.md`, pełne listy w `task-N-review.md`).
 
 **Powłoka i wspólne kontrolki (zadania 1-2)**
-- Etykieta aktywnej pozycji (`ETYKIETA_AKTYWNA`) jest też na stronach i przypiętych nawykach, a w makiecie tylko na pozycjach `dzis`…`ustawienia`; do decyzji, czy zostawić spójnie.
+- Etykieta aktywnej pozycji (`ETYKIETA_AKTYWNA`) po poprawce zadania 1 nie jest już na stronach ani przypiętych nawykach; zielona jest tylko na pozycjach modułów i „Hasła” (makieta: `dzis`…`ustawienia`). Do decyzji, czy „Hasła” też ma ją mieć.
 - `ETYKIETA_AKTYWNA` i `POZYCJA_AKTYWNA` to dwie stałe, a `aktywna(x) ? ETYKIETA_AKTYWNA : undefined` powtarza się w pięciu miejscach.
 - Pasek KPI bez semantyki a11y.
 - Kruche asercje `className` w testach kontrolek.
 
 **Plan i teksty (zadanie 3)**
-- Roczna cena 99,99 zł nigdzie nie jest widoczna (plan-view nie ma przełącznika rok/miesiąc).
+- Roczna cena 99,99 zł nigdzie nie jest widoczna (plan nie ma przełącznika rok/miesiąc); widać tylko 9,99 zł / mies.
 - Pozostałe „ — ” poza makietami (np. `delete-account-card`).
 
 **Dziś (zadanie 4)**
@@ -399,7 +399,6 @@ Z przeglądów zadań 1-11 (ledger `.superpowers/sdd/2026-12-04-redesign-webu/pr
 - Etykiety nawyku i snu inne niż w makiecie (wg briefu).
 
 **Moduły: Książki, Subskrypcje, Kosz (zadanie 10)**
-- Podpowiedź w stopce tabeli bez `min-w-0`, zawijania ani skracania, może wyjść poza ramkę przy 800-1000 px (sprawdzić przy 800 px).
 - Test `queryByText("aktywne")` w Subskrypcjach prawie pusty (lepiej sprawdzać brak plakietki albo dokładnie etykietę i wartość kafelka).
 - Brak testów zielonego `PRZYCISK_PASKA_ON`, plakietki liczby przy aktywnej zakładce (`view-tabs.tsx`) i ramki 1 px (`RAMKA`).
 - Zakładki Subskrypcji nie mają plakietki liczby przy aktywnej, w odróżnieniu od `ViewTabs` (sprawdzić w `NWMain`).

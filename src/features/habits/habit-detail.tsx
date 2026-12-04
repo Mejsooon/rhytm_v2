@@ -398,7 +398,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
           {/* Karta „hh”: lewa kolumna 304 px (pierścień i Następny raz), prawa: 3 kafelki i 8 tygodni */}
           <section
             aria-label="Podsumowanie nawyku"
-            className="grid grid-cols-[304px_minmax(0,1fr)] overflow-hidden rounded-xl border border-border bg-white max-[1100px]:grid-cols-1"
+            className="grid grid-cols-[304px_minmax(0,1fr)] overflow-hidden rounded-lg border border-border bg-white max-[1100px]:grid-cols-1"
           >
             <div className="flex flex-col gap-3.5 border-r border-black/[.07] bg-brand-soft px-6 py-5 max-[1100px]:border-r-0 max-[1100px]:border-b">
               <div className="flex items-center justify-between gap-2">
@@ -534,7 +534,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
               {/* Harmonogram: bieżąca wersja, „Historia” rozwija poprzednie */}
               <section
                 aria-labelledby="harmonogram-t"
-                className="relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-white bg-clip-padding shadow-card"
+                className="relative flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white bg-clip-padding shadow-card"
               >
                 <div className="flex items-center justify-between gap-2.5 px-5 py-3.5">
                   <span className="min-w-0">

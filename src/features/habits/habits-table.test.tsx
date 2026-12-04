@@ -33,7 +33,7 @@ describe("HabitsTable", () => {
   it("nawyk poza planem dziś ma zablokowany przycisk, bez przypomnienia pokazuje kreskę", () => {
     // 17.11 to wtorek; harmonogram tylko pn
     pokaz([nawyk("h2", "Rozciąganie", [{ validFrom: "2026-10-01", type: "weekdays", weekdays: [1], timesPerWeek: null }])]);
-    expect(screen.getByRole("button", { name: "Rozciąganie — dziś nie w planie" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Rozciąganie, dziś nie w planie" })).toBeDisabled();
     expect(within(screen.getByRole("row", { name: /Rozciąganie/ })).getAllByText("—").length).toBeGreaterThan(0);
   });
   it("wiersz spoza dzisiejszego planu na #fafafa z nazwą #52525b; komórki 48 px, kropki 14 px", () => {

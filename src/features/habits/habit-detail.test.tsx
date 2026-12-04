@@ -326,7 +326,7 @@ describe("HabitDetail", () => {
       const h = screen.getByRole("heading", { name: nazwa });
       expect(h.className).toContain("text-base");
       const karta = h.closest("section") as HTMLElement;
-      expect(karta.className).toContain("rounded-xl");
+      expect(karta.className).toContain("rounded-lg");
       expect(karta.className).toContain("shadow-card");
     }
     expect(screen.getByPlaceholderText("Dodaj notatkę").className).toContain(

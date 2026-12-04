@@ -157,7 +157,7 @@ export function HabitNotes({
   // Web: .card z nagłówkiem .card-h
   return (
     // .card z nagłówkiem .card-h i linią nad listą jak w „Historii harmonogramu”
-    <section className="relative flex min-w-0 flex-col rounded-xl border border-border bg-white bg-clip-padding shadow-card">
+    <section className="relative flex min-w-0 flex-col rounded-xl min-[800px]:rounded-lg border border-border bg-white bg-clip-padding shadow-card">
       <CardHeader className="pb-3.5">
         <CardTitle as="h2">Notatki</CardTitle>
       </CardHeader>

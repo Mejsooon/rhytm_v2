@@ -88,13 +88,13 @@ describe("AvatarRow", () => {
     expect(uploadAvatar).not.toHaveBeenCalled();
   });
 
-  it("udane wgranie → saveAvatar ze ścieżką, „Zapisano ✓”, podgląd lokalny, „Usuń”", async () => {
+  it("udane wgranie → saveAvatar ze ścieżką, „Zapisano”, podgląd lokalny, „Usuń”", async () => {
     const { container } = render(
       <AvatarRow userId="u1" avatarUrl={null} displayName="Mejson" />,
     );
     const f = plik();
     fireEvent.change(wejscie(), { target: { files: [f] } });
-    expect(await screen.findByText("Zapisano ✓")).toBeInTheDocument();
+    expect(await screen.findByText("Zapisano")).toBeInTheDocument();
     expect(uploadAvatar).toHaveBeenCalledWith(f, "u1");
     expect(saveAvatar).toHaveBeenCalledWith("u1/avatar.png");
     expect(container.querySelector("img")).toHaveAttribute(
@@ -194,7 +194,7 @@ describe("AvatarRow", () => {
       <AvatarRow userId="u1" avatarUrl={null} displayName="Mejson" />,
     );
     fireEvent.change(wejscie(), { target: { files: [plik()] } });
-    await screen.findByText("Zapisano ✓");
+    await screen.findByText("Zapisano");
     unmount();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:podglad");
   });

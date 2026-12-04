@@ -222,7 +222,7 @@ export function HabitsView({
           <div className="box-border flex w-full flex-col gap-6 px-8 pt-[30px] pb-10">
             {/* Tytuł „Nawyki i sen” jest w nagłówku modułu */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="m-0 text-[#52525b] tabular-nums">{podtytul}</p>
+              <p className="m-0 mt-1 text-[#52525b] tabular-nums">{podtytul}</p>
               <Segment
                 ariaLabel="Zakres podsumowania"
                 value={zakres}
