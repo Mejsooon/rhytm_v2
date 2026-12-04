@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -345,24 +345,25 @@ async function Powiadomienia() {
   );
 }
 
-// Plakietka Free / Pro przy zakładce (czytana osobno, żeby nawigacja nie czekała na profil)
-async function Zakladki({ active }: { active: SettingsTabSlug }) {
-  await connection();
+// Plan konta czytany raz na żądanie: plakietka zakładki, opis Plan i widok planu dzielą jeden odczyt
+const planKonta = cache(async () => {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  return <SettingsTabs active={active} plan={user ? await loadPlan(supabase, user.id) : undefined} />;
+  return user ? await loadPlan(supabase, user.id) : undefined;
+});
+
+// Plakietka Free / Pro przy zakładce (czytana osobno, żeby nawigacja nie czekała na profil)
+async function Zakladki({ active }: { active: SettingsTabSlug }) {
+  await connection();
+  return <SettingsTabs active={active} plan={await planKonta()} />;
 }
 
 // Opis zakładki Plan: wariant Pro albo Free zależnie od planu konta (reszta zakładek ma stały opis)
 async function OpisPlanu({ tab }: { tab: (typeof SETTINGS_TABS)[number] }) {
   await connection();
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const plan = user ? await loadPlan(supabase, user.id) : undefined;
+  const plan = await planKonta();
   return plan === "pro" && tab.descriptionPro ? tab.descriptionPro : tab.description;
 }
 
@@ -375,7 +376,7 @@ async function PlanIPlatnosci() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [plan, usage] = await Promise.all([loadPlan(supabase, user.id), loadUsage(supabase, user.id)]);
+  const [plan, usage] = await Promise.all([planKonta(), loadUsage(supabase, user.id)]);
   return <PlanView plan={plan ?? "free"} usage={usage} />;
 }
 
@@ -388,24 +389,33 @@ async function Kalendarz() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [{ data }, ustawienia, { data: bloki }] = await Promise.all([
+  const [{ data }, ustawienia] = await Promise.all([
     supabase
       .from("categories")
       .select("id, name, color, position, is_system, hidden")
       .eq("user_id", user.id)
       .order("position", { ascending: true }),
     loadCalendarSettings(supabase, user.id),
-    // Jedno zapytanie na wszystkie bloki użytkownika; liczymy po kategoriach w JS (bez N+1)
-    supabase.from("blocks").select("category_id").eq("user_id", user.id),
   ]);
+  // Jedno zapytanie „head” z licznikiem na kategorię, równolegle: bez pobierania wierszy, więc limit 1000 wierszy PostgREST nie zaniża liczby
+  const kategorie = data ?? [];
+  const liczniki = await Promise.all(
+    kategorie.map((k) =>
+      supabase
+        .from("blocks")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .eq("category_id", k.id),
+    ),
+  );
   const liczbaBlokow: Record<string, number> = {};
-  for (const b of bloki ?? []) {
-    if (b.category_id) liczbaBlokow[b.category_id] = (liczbaBlokow[b.category_id] ?? 0) + 1;
-  }
+  kategorie.forEach((k, i) => {
+    liczbaBlokow[k.id] = liczniki[i].count ?? 0;
+  });
   return (
     <>
       <CalendarSettingsCard settings={ustawienia} />
-      <CategoriesCard categories={data ?? []} blockCounts={liczbaBlokow} />
+      <CategoriesCard categories={kategorie} blockCounts={liczbaBlokow} />
     </>
   );
 }
@@ -435,10 +445,11 @@ export default async function ZakladkaPage({
         {/* .nw-head: tytuł i opis zakładki, po prawej podpis o automatycznym zapisie (tylko web) */}
         <div className="flex flex-wrap items-start justify-between gap-4 max-[799px]:hidden">
           <div>
-            <h1 className="m-0 text-xl leading-7 font-semibold tracking-[-0.015em]">Ustawienia</h1>
+            {/* h2: jedyny h1 strony to okruszki w ModuleHeader */}
+            <h2 className="m-0 text-xl leading-7 font-semibold tracking-[-0.015em]">Ustawienia</h2>
             <p className="m-0 mt-0.5 text-[#6b6b73]">
               {tab.slug === "plan" ? (
-                <Suspense fallback={tab.description}>
+                <Suspense fallback={" "}>
                   <OpisPlanu tab={tab} />
                 </Suspense>
               ) : (

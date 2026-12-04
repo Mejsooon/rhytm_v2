@@ -2,7 +2,7 @@
 
 // Karta „Wygląd i region” (NWSettings): tylko format godziny. Motyw, język i format daty to osobne projekty.
 // Zmiana zapisuje się od razu, błąd cofa wybór.
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Segment } from "@/components/controls";
 import { saveClock } from "./actions";
@@ -15,10 +15,11 @@ export function AppearanceCard({ clock }: { clock: "24" | "12" }) {
     setDla(clock);
     setStan(clock);
   }
+  // Ostatnia zapisana wartość: do niej wracamy po błędzie, także przy szybkim podwójnym kliknięciu
+  const zapisany = useRef(clock);
   const [komunikat, setKomunikat] = useState("");
 
   async function zapisz(nowy: "24" | "12") {
-    const przed = stan;
     setStan(nowy);
     setKomunikat("");
     let wynik;
@@ -27,7 +28,8 @@ export function AppearanceCard({ clock }: { clock: "24" | "12" }) {
     } catch {
       wynik = { ok: false as const, message: "Nie udało się zapisać. Spróbuj ponownie." };
     }
-    if (!wynik.ok) setStan(przed);
+    if (wynik.ok) zapisany.current = nowy;
+    else setStan(zapisany.current);
     setKomunikat(wynik.ok ? "Zapisano" : wynik.message);
   }
 

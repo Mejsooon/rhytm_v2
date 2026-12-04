@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { odczyty, tabele } = vi.hoisted(() => ({
   odczyty: {
     extra: { data: null, error: null } as { data: unknown; error: unknown },
-    bloki: [] as { category_id: string | null }[],
+    // Liczba bloków na kategorię z odpowiedzi „count”; wiersze celowo puste (head: true)
+    bloki: {} as Record<string, number>,
   },
   tabele: [] as string[],
 }));
@@ -14,14 +15,20 @@ function zapytanie(tabela: string) {
   tabele.push(tabela);
   let kolumny = "";
   const q: Record<string, unknown> = {};
+  let kategoria = "";
   const wynik = () => {
     if (tabela === "notification_settings" && kolumny.includes("sport_enabled")) return odczyty.extra;
     if (tabela === "notification_settings") return { data: null, error: null };
-    if (tabela === "blocks") return { data: odczyty.bloki, error: null };
+    if (tabela === "blocks") return { data: null, count: odczyty.bloki[kategoria] ?? 0, error: null };
+    if (tabela === "categories") return { data: [{ id: "a" }, { id: "b" }, { id: "c" }], error: null };
     if (tabela === "profiles") return { data: { timezone: "Europe/Warsaw" }, error: null };
     return { data: [], error: null };
   };
   for (const m of ["eq", "order", "is"]) q[m] = () => q;
+  q.eq = (kol: string, w: string) => {
+    if (kol === "category_id") kategoria = w;
+    return q;
+  };
   q.select = (k: string) => {
     kolumny = k;
     return q;
@@ -105,13 +112,8 @@ describe("/ustawienia/kalendarz — liczba bloków przy kategoriach", () => {
     tabele.length = 0;
   });
 
-  it("jedno zapytanie o bloki, zliczone po kategoriach (bloki bez kategorii pominięte)", async () => {
-    odczyty.bloki = [
-      { category_id: "a" },
-      { category_id: "b" },
-      { category_id: "b" },
-      { category_id: null },
-    ];
+  it("liczby bloków z odpowiedzi „count” (head), po jednym zapytaniu na kategorię", async () => {
+    odczyty.bloki = { a: 1, b: 2000 };
     const drzewo = await ZakladkaPage({
       params: Promise.resolve({ zakladka: "kalendarz" }),
       searchParams: Promise.resolve({}),
@@ -121,7 +123,7 @@ describe("/ustawienia/kalendarz — liczba bloków przy kategoriach", () => {
       children: ReactElement<{ blockCounts?: Record<string, number> }>[];
     }>;
     const karta = wynik.props.children.find((d) => d.type === CategoriesCard)!;
-    expect(karta.props.blockCounts).toEqual({ a: 1, b: 2 });
-    expect(tabele.filter((t) => t === "blocks")).toHaveLength(1);
+    expect(karta.props.blockCounts).toEqual({ a: 1, b: 2000, c: 0 });
+    expect(tabele.filter((t) => t === "blocks")).toHaveLength(3);
   });
 });
