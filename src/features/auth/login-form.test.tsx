@@ -146,4 +146,39 @@ describe("LoginForm", () => {
     // Separator „lub” 12 px bez nadpisań koloru telefonu
     expect(screen.getByText("lub")).toHaveClass("text-xs", "min-[800px]:hidden");
   });
+
+  it("pusty e-mail: komunikat z makiety, aria-invalid, akcja nie wywołana", async () => {
+    const user = userEvent.setup();
+    vi.mocked(signIn).mockClear();
+    render(<LoginForm />);
+    await user.click(screen.getByRole("button", { name: "Zaloguj się" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Wpisz adres e-mail, na który założyłeś konto.",
+    );
+    expect(screen.getByLabelText("E-mail")).toHaveAttribute("aria-invalid", "true");
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("e-mail bez domeny: komunikat o formacie", async () => {
+    const user = userEvent.setup();
+    vi.mocked(signIn).mockClear();
+    render(<LoginForm />);
+    await user.type(screen.getByLabelText("E-mail"), "mejson@");
+    await user.click(screen.getByRole("button", { name: "Zaloguj się" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "To nie wygląda na adres e-mail. Sprawdź, czy ma @ i domenę.",
+    );
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("błąd serwera: ramka z makiety z ikoną (web)", async () => {
+    const user = userEvent.setup();
+    render(<LoginForm />);
+    await user.type(screen.getByLabelText("E-mail"), "a@b.pl");
+    await user.type(screen.getByLabelText("Hasło"), "haslo12345");
+    await user.click(screen.getByRole("button", { name: "Zaloguj się" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveClass("min-[800px]:bg-[#fef2f2]", "min-[800px]:rounded-[10px]");
+    expect(alert.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
 });

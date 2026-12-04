@@ -113,4 +113,28 @@ describe("AuthShell", () => {
     );
     expect(screen.getByText("stopka")).toHaveClass("max-[799px]:hidden");
   });
+
+  it("z aside: dwie kolumny od 800 px, karta bez ramki i cienia, panel w prawej kolumnie", () => {
+    const { container } = render(
+      <AuthShell aside={<aside aria-label="panel">panel</aside>}>treść</AuthShell>,
+    );
+    const korzen = container.firstElementChild as HTMLElement;
+    expect(korzen).toHaveClass(
+      "min-[800px]:grid-cols-2",
+      "max-[1100px]:min-[800px]:grid-cols-1",
+      "min-[800px]:bg-white",
+    );
+    expect(korzen).not.toHaveClass("min-[800px]:bg-panel");
+    const karta = screen.getByText("treść");
+    expect(karta).toHaveClass("min-[800px]:border-0", "min-[800px]:shadow-none", "min-[800px]:px-0");
+    expect(screen.getByRole("complementary", { name: "panel" })).toBeInTheDocument();
+  });
+
+  it("bez aside: układ jak dotąd", () => {
+    const { container } = render(<AuthShell>treść</AuthShell>);
+    const korzen = container.firstElementChild as HTMLElement;
+    expect(korzen).toHaveClass("min-[800px]:bg-panel");
+    expect(korzen.className).not.toContain("grid-cols-2");
+    expect(screen.getByText("treść")).not.toHaveClass("min-[800px]:border-0");
+  });
 });

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Info } from "lucide-react";
 import { Suspense } from "react";
 
+import { AuthAside, AuthWeekPreview } from "@/components/auth/auth-aside";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LoginForm } from "@/features/auth/login-form";
 
@@ -41,7 +42,24 @@ async function Formularz({
 
 export default function LogowaniePage(props: PageProps<"/logowanie">) {
   return (
-    <AuthShell headerAction={{ href: "/rejestracja", label: "Załóż konto" }}>
+    <AuthShell
+      headerAction={{ href: "/rejestracja", label: "Załóż konto" }}
+      aside={
+        <AuthAside
+          pill="Kalendarz bloków"
+          title="Cały tydzień na jednym ekranie."
+          text="Bloki czasu, treningi, nawyki i sen razem w kalendarzu."
+          label="Podgląd aplikacji rhytm"
+        >
+          <AuthWeekPreview
+            chips={[
+              { t: "Bieg 10 km zakończony", s: "52:14 · tempo 5:13 /km", left: 36, top: 470 },
+              { t: "Woda 2 l", s: "seria 12 dni", right: 40, top: 300 },
+            ]}
+          />
+        </AuthAside>
+      }
+    >
       <Suspense fallback={null}>
         <Formularz searchParams={props.searchParams} />
       </Suspense>

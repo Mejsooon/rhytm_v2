@@ -1,7 +1,8 @@
 "use client";
 
+import { CircleAlert } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useState, type FormEvent } from "react";
 
 import { GoogleButton } from "@/components/auth/google-button";
 import { OrSeparator } from "@/components/auth/or-separator";
@@ -21,13 +22,32 @@ export function LoginForm({ oauthError = false }: { oauthError?: boolean }) {
   // E-mail trzymamy w stanie, bo React czyści pola formularza po wysłaniu akcji
   const [email, setEmail] = useState("");
 
+  // Błąd formatu e-maila sprawdzany po stronie klienta przed wysłaniem (NWLogin); serwer dalej waliduje po swojemu
+  const [bladEmail, setBladEmail] = useState<string>();
+
   const blad =
-    state.status === "error"
+    bladEmail ??
+    (state.status === "error"
       ? state.message
       : oauthError
         ? "Nie udało się zalogować przez Google"
-        : undefined;
+        : undefined);
   const zleDane = state.status === "error" && state.fieldErrors?.haslo !== undefined;
+
+  // Serwer przycina spacje wokół e-maila, więc sprawdzamy po trim. Przy błędzie nie wysyłamy akcji.
+  function sprawdzEmail(e: FormEvent<HTMLFormElement>) {
+    const adres = email.trim();
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adres)) {
+      setBladEmail(undefined);
+      return;
+    }
+    e.preventDefault();
+    setBladEmail(
+      adres
+        ? "To nie wygląda na adres e-mail. Sprawdź, czy ma @ i domenę."
+        : "Wpisz adres e-mail, na który założyłeś konto.",
+    );
+  }
 
   return (
     // Kontener: grupa karty (na telefonie `m-auth-card`, CMLogin) i stopka „Nie masz konta?” poza kartą.
@@ -65,6 +85,8 @@ export function LoginForm({ oauthError = false }: { oauthError?: boolean }) {
 
         <form
           action={formAction}
+          noValidate
+          onSubmit={sprawdzEmail}
           className="order-4 flex flex-col gap-4 max-[799px]:order-2"
         >
           <TextField
@@ -74,7 +96,8 @@ export function LoginForm({ oauthError = false }: { oauthError?: boolean }) {
             autoComplete="email"
             placeholder="ty@example.com"
             required
-            aria-invalid={zleDane || undefined}
+            aria-invalid={zleDane || bladEmail !== undefined || undefined}
+            aria-describedby={blad ? "login-err" : undefined}
             className="leading-[1.21]"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -100,10 +123,16 @@ export function LoginForm({ oauthError = false }: { oauthError?: boolean }) {
           <div className="flex flex-col gap-4">
             {blad && (
               <p
+                id="login-err"
                 role="alert"
-                className="m-0 text-[13px] text-destructive-foreground"
+                className="m-0 text-[13px] text-destructive-foreground min-[800px]:flex min-[800px]:items-start min-[800px]:gap-2.5 min-[800px]:rounded-[10px] min-[800px]:border min-[800px]:border-[#fecaca] min-[800px]:bg-[#fef2f2] min-[800px]:px-3 min-[800px]:py-2.5 min-[800px]:leading-[1.45] min-[800px]:text-[#991b1b]"
               >
-                {blad}
+                <CircleAlert
+                  aria-hidden="true"
+                  className="mt-px size-4 flex-none max-[799px]:hidden"
+                  strokeWidth={2}
+                />
+                <span>{blad}</span>
               </p>
             )}
             <Button

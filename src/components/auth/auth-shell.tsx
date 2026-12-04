@@ -19,6 +19,7 @@ export function AuthShell({
   footerWebOnly = false,
   progress,
   phoneBack,
+  aside,
   children,
 }: {
   headerAction?: { href: string; label: string };
@@ -32,11 +33,26 @@ export function AuthShell({
   progress?: { step: number; total: number };
   // Telefon: zamiast logo nagłówek ze strzałką „Wstecz” (CMRegister.dc.html)
   phoneBack?: string;
+  // Web: panel podglądu w prawej kolumnie (NWLogin / NWRegister); poniżej 1100 px chowa się sam, a układ ma jedną kolumnę
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh flex-1 flex-col bg-white text-sm leading-[1.21] text-foreground min-[800px]:bg-panel">
-      <header className="flex items-center justify-between px-6 py-4 max-[799px]:hidden">
+    <div
+      className={cn(
+        "flex min-h-dvh flex-1 flex-col bg-white text-sm leading-[1.21] text-foreground",
+        aside
+          ? "min-[800px]:grid min-[800px]:grid-cols-2 min-[800px]:bg-white max-[1100px]:min-[800px]:grid-cols-1"
+          : "min-[800px]:bg-panel",
+      )}
+    >
+      <div className="flex min-w-0 flex-1 flex-col">
+      <header
+        className={cn(
+          "flex items-center justify-between px-6 py-4 max-[799px]:hidden",
+          aside && "min-[800px]:px-8 min-[800px]:py-5",
+        )}
+      >
         <RhytmLogo size={26} withWordmark />
         {headerAction && (
           <Button asChild variant="secondary" size="md">
@@ -74,7 +90,8 @@ export function AuthShell({
       >
         <div
           className={cn(
-            "flex w-full flex-col gap-3 max-[799px]:flex-1 min-[800px]:max-w-[400px]",
+            "flex w-full flex-col gap-3 max-[799px]:flex-1",
+            aside ? "min-[800px]:max-w-[380px]" : "min-[800px]:max-w-[400px]",
             phoneBack ? "max-[799px]:gap-4" : "max-[799px]:gap-5",
           )}
         >
@@ -106,6 +123,9 @@ export function AuthShell({
               "box-border w-full gap-4 px-6 py-7",
               // Telefon: powłoka płaska (karta w formularzu, patrz komentarz na górze)
               "max-[799px]:flex-1 max-[799px]:gap-0 max-[799px]:rounded-none max-[799px]:border-0 max-[799px]:bg-transparent max-[799px]:p-0 max-[799px]:shadow-none",
+              // Z panelem karta jest bez ramki i cienia (.au-l .card z makiety)
+              aside &&
+                "min-[800px]:border-0 min-[800px]:bg-transparent min-[800px]:px-0 min-[800px]:shadow-none",
             )}
           >
             {children}
@@ -122,6 +142,8 @@ export function AuthShell({
           </Card>
         </div>
       </main>
+      </div>
+      {aside}
     </div>
   );
 }
