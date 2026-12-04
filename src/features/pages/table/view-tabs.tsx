@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 // Zakładka widoku (.vtab z S2Table): 36 px, kreska 2 px pod aktywną, liczba wierszy szara 12 px
 const ZAKLADKA =
-  "inline-flex h-9 cursor-pointer items-center gap-1.5 border-0 border-b-2 border-transparent bg-transparent px-0.5 font-[inherit] text-sm font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:shadow-focus aria-pressed:border-b-foreground aria-pressed:text-foreground";
+  "inline-flex h-9 cursor-pointer items-center gap-1.5 border-0 border-b-2 border-transparent bg-transparent px-0.5 font-[inherit] text-sm font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:shadow-focus aria-pressed:border-b-brand aria-pressed:text-foreground";
 
 // Zakładki widoków tabeli (S2Table, „Zapisane widoki”): „Wszystkie” (id null) i zapisane widoki z liczbą wierszy,
 // „+ Widok” na końcu. Aktywny zapisany widok ma „⋯” z menu: Zmień nazwę, Duplikuj widok, Usuń widok.

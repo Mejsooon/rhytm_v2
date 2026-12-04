@@ -103,6 +103,17 @@ describe("SportView", () => {
     expect(push).toHaveBeenLastCalledWith(expect.stringContaining("&bieg="), { scroll: false });
   });
 
+  it("wiersze: zaplanowany z paskiem #a7c4ae, trwający z #1d4ed8, zrobiony bez paska", () => {
+    const data = daneSportu();
+    const i = data.items.findIndex((x) => x.planned && x.date === "2026-11-17");
+    data.items[i] = { ...data.items[i], startedAt: "2026-11-17T16:00:00Z" };
+    render(<SportView data={data} selectedKey={null} newGym={null} />);
+    const wiersze = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    expect(wiersze.filter((w) => w.className.includes("#1d4ed8"))).toHaveLength(1);
+    expect(wiersze.filter((w) => w.className.includes("#a7c4ae")).length).toBeGreaterThan(0);
+    expect(wiersze.filter((w) => !/#1d4ed8|#a7c4ae/.test(w.className)).length).toBeGreaterThan(0);
+  });
+
   it("szukanie zawęża tabelę, a zakładka widoku „Ten tydzień” liczy wiersze", async () => {
     render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Szukaj treningów" }), "pull");

@@ -19,7 +19,7 @@ const ZAKLADKI: [SubsTab, string][] = [
   ["off", "Wstrzymane"],
 ];
 const ZAKLADKA =
-  "inline-flex h-9 cursor-pointer items-center gap-1.5 border-0 border-b-2 border-transparent bg-transparent px-0.5 font-[inherit] text-sm font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:shadow-focus aria-selected:border-b-foreground aria-selected:text-foreground";
+  "inline-flex h-9 cursor-pointer items-center gap-1.5 border-0 border-b-2 border-transparent bg-transparent px-0.5 font-[inherit] text-sm font-medium whitespace-nowrap text-muted-foreground outline-none focus-visible:shadow-focus aria-selected:border-b-brand aria-selected:text-foreground";
 
 const zl = (n: number) => `${formatMoney(n)} zł`;
 const ddmm = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;

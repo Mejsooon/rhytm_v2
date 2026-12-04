@@ -200,7 +200,7 @@ export function TemplatesList({
                 onClick={() => setZakladka(klucz)}
                 className={cn(
                   "-mb-px cursor-pointer border-0 border-b-2 border-transparent bg-transparent px-0.5 pb-2.5 text-sm text-muted-foreground outline-none focus-visible:shadow-focus",
-                  zakladka === klucz && "border-foreground font-semibold text-foreground",
+                  zakladka === klucz && "border-brand font-semibold text-foreground",
                 )}
               >
                 {nazwa} <span className="text-xs">{ile}</span>

@@ -62,7 +62,7 @@ import { ViewTabs } from "./view-tabs";
 // Nagłówek tabeli (.th): 40 px, ikona typu i nazwa; liczby do prawej
 // Telefon (th-cell z CMEditor): 44 px, tło .02, linia pod spodem .08 i prawa linia komórki
 const NAGLOWEK =
-  "h-10 border-b border-border px-3 font-medium whitespace-nowrap text-muted-foreground max-[799px]:h-11 max-[799px]:border-r max-[799px]:border-b-black/[.08] max-[799px]:border-r-border max-[799px]:bg-black/[.02]";
+  "h-10 border-b border-border px-3 font-medium min-[800px]:h-[42px] min-[800px]:bg-subtle whitespace-nowrap text-muted-foreground max-[799px]:h-11 max-[799px]:border-r max-[799px]:border-b-black/[.08] max-[799px]:border-r-border max-[799px]:bg-black/[.02]";
 
 // Uchwyt zmiany szerokości (.colrs): 8 px na prawej krawędzi nagłówka, niebieska kreska 2 px po najechaniu,
 // przy fokusie z klawiatury i w trakcie przeciągania (data-on); na telefonie bez uchwytu

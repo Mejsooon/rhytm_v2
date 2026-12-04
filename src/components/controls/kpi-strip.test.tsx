@@ -18,6 +18,20 @@ describe("KpiStrip", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("etykieta kafelka ma grubość 500", () => {
+    render(<KpiStrip items={ITEMS} />);
+    expect(screen.getByText("Czytam teraz")).toHaveClass("font-medium");
+  });
+
+  it("bar rysuje pasek o szerokości procentu (maks. 100%), bez bar paska brak", () => {
+    const { container, rerender } = render(<KpiStrip items={[{ ...ITEMS[0], bar: 50 }, ITEMS[1]]} />);
+    const paski = container.querySelectorAll<HTMLElement>("[data-testid='kpi-pasek']");
+    expect(paski).toHaveLength(1);
+    expect((paski[0].firstElementChild as HTMLElement).style.width).toBe("50%");
+    rerender(<KpiStrip items={[{ ...ITEMS[0], bar: 140 }]} />);
+    expect((container.querySelector("[data-testid='kpi-pasek']")!.firstElementChild as HTMLElement).style.width).toBe("100%");
+  });
+
   it("kafelek z akcją jest przyciskiem", async () => {
     const klik = vi.fn();
     render(<KpiStrip items={ITEMS} onItem={{ 0: { label: "Ustaw cel roczny", run: klik } }} />);

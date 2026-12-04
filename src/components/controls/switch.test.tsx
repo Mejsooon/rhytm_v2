@@ -35,6 +35,13 @@ describe("Switch", () => {
     expect(screen.getByRole("switch")).toHaveClass("opacity-[.64]");
   });
 
+  it("web: włączony na zielono (brand) z białą gałką, telefon bez zmian", () => {
+    render(<Switch checked onChange={() => {}} ariaLabel="X" />);
+    const sw = screen.getByRole("switch");
+    expect(sw).toHaveClass("bg-primary", "min-[800px]:bg-brand");
+    expect(sw.firstElementChild).toHaveClass("bg-lime", "min-[800px]:bg-white");
+  });
+
   it("disabled nie woła onChange", async () => {
     const onChange = vi.fn();
     render(

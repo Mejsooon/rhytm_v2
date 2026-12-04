@@ -226,7 +226,7 @@ export function SportWeb({
               onClick={() => zmien({ ...filter, kind: r.id })}
               className={cn(
                 "relative inline-flex h-[38px] cursor-pointer items-center gap-1.5 border-0 bg-transparent px-0.5 text-sm font-medium text-[#52525b] outline-none focus-visible:shadow-focus",
-                "aria-selected:text-foreground aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:-bottom-px aria-selected:after:h-0.5 aria-selected:after:rounded-sm aria-selected:after:bg-primary aria-selected:after:content-['']",
+                "aria-selected:text-foreground aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:-bottom-px aria-selected:after:h-0.5 aria-selected:after:rounded-sm aria-selected:after:bg-brand aria-selected:after:content-['']",
               )}
             >
               {r.label}

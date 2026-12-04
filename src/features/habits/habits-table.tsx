@@ -61,14 +61,14 @@ export function HabitsTable({
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs font-medium text-muted-foreground">
-            <th className="w-12 px-3 py-2.5"><span className="sr-only">Dziś</span></th>
-            <th className="px-3 py-2.5">Nawyk</th>
-            <th className="px-3 py-2.5">Harmonogram</th>
-            <th className="px-3 py-2.5">Ostatnie 7 dni</th>
-            <th className="px-3 py-2.5 text-right">Seria</th>
-            <th className="px-3 py-2.5">Skuteczność 30 dni</th>
-            <th className="px-3 py-2.5">Przypomnienie</th>
-            <th className="w-10 px-3 py-2.5"><span className="sr-only">Akcje</span></th>
+            <th className="h-[42px] w-12 bg-subtle px-3 py-2.5"><span className="sr-only">Dziś</span></th>
+            <th className="h-[42px] bg-subtle px-3 py-2.5">Nawyk</th>
+            <th className="h-[42px] bg-subtle px-3 py-2.5">Harmonogram</th>
+            <th className="h-[42px] bg-subtle px-3 py-2.5">Ostatnie 7 dni</th>
+            <th className="h-[42px] bg-subtle px-3 py-2.5 text-right">Seria</th>
+            <th className="h-[42px] bg-subtle px-3 py-2.5">Skuteczność 30 dni</th>
+            <th className="h-[42px] bg-subtle px-3 py-2.5">Przypomnienie</th>
+            <th className="h-[42px] w-10 bg-subtle px-3 py-2.5"><span className="sr-only">Akcje</span></th>
           </tr>
         </thead>
         <tbody>
