@@ -1,15 +1,17 @@
-import { Fragment } from "react";
 import Link from "next/link";
+import { Bell, Calendar, CreditCard, Lock, Shield, SlidersHorizontal } from "lucide-react";
 
 import { StatusBadge } from "@/components/controls";
 import { cn } from "@/lib/utils";
 
 export const SETTINGS_TABS: readonly {
   slug: "ogolne" | "konto" | "plan" | "sejf" | "powiadomienia" | "kalendarz";
-  // Nagłówek grupy w nawigacji (S2Settings): „Konto” albo „Moduły”
+  // Grupa tylko w indeksie telefonu (CMSettings); poziome zakładki weba (NWSettings) grup nie mają
   group: "Konto" | "Moduły";
   label: string;
   description: string;
+  // Opis dla konta Pro (tylko Plan i płatności)
+  descriptionPro?: string;
   // Opis pod nazwą w indeksie ustawień na telefonie (CMSettings, `.hint`)
   phoneHint: string;
 }[] = [
@@ -17,7 +19,7 @@ export const SETTINGS_TABS: readonly {
     slug: "ogolne",
     group: "Konto",
     label: "Ogólne",
-    description: "Profil i cele aplikacji.",
+    description: "Profil, cele oraz wygląd i region aplikacji.",
     phoneHint: "Profil, cele, kosz",
   },
   {
@@ -31,7 +33,8 @@ export const SETTINGS_TABS: readonly {
     slug: "plan",
     group: "Konto",
     label: "Plan i płatności",
-    description: "Twój plan i wykorzystanie limitów.",
+    description: "Twój plan, wykorzystanie limitów i faktury.",
+    descriptionPro: "Twój plan, metoda płatności i faktury.",
     phoneHint: "Free i Pro, limity",
   },
   {
@@ -52,46 +55,52 @@ export const SETTINGS_TABS: readonly {
     slug: "sejf",
     group: "Moduły",
     label: "Sejf",
-    description: "Blokada i hasło główne modułu Hasła.",
+    description: "Blokada, hasło główne i odzyskiwanie dostępu do modułu Hasła.",
     phoneHint: "Hasło główne do modułu Hasła",
   },
 ];
 
 export type SettingsTabSlug = (typeof SETTINGS_TABS)[number]["slug"];
 
-// Zakładki ustawień: kolumna po lewej na webie. Na telefonie ukryte — zakładki są wierszami indeksu /ustawienia
-// (MSettingsIndex), a każda zakładka to podstrona z przyciskiem „Wstecz”
+// Ikony zakładek z NWSettings (.st-tabs a svg: 15 px, szara; aktywna ciemna)
+const IKONY = {
+  ogolne: SlidersHorizontal,
+  konto: Shield,
+  plan: CreditCard,
+  powiadomienia: Bell,
+  kalendarz: Calendar,
+  sejf: Lock,
+};
+
+// Zakładki ustawień (NWSettings .st-tabs): poziomo nad treścią, aktywna z kreską 2 px. Na telefonie ukryte —
+// zakładki są wierszami indeksu /ustawienia (MSettingsIndex), a każda zakładka to podstrona z przyciskiem „Wstecz”
 export function SettingsTabs({ active, plan }: { active: SettingsTabSlug; plan?: "free" | "pro" }) {
   return (
     <nav
       aria-label="Sekcje ustawień"
-      className="flex flex-col gap-0.5 min-[800px]:w-[180px] min-[800px]:flex-none max-[799px]:hidden"
+      className="flex flex-wrap gap-[22px] border-b border-black/[.08] max-[799px]:hidden"
     >
-      {SETTINGS_TABS.map((tab, i) => {
+      {SETTINGS_TABS.map((tab) => {
         const aktywna = tab.slug === active;
+        const Ikona = IKONY[tab.slug];
         return (
-          <Fragment key={tab.slug}>
-            {SETTINGS_TABS[i - 1]?.group !== tab.group && (
-              <span className="px-2.5 pt-3 pb-1 text-xs font-medium text-muted-foreground first:pt-0">
-                {tab.group}
-              </span>
-            )}
           <Link
+            key={tab.slug}
             href={`/ustawienia/${tab.slug}`}
             aria-current={aktywna ? "page" : undefined}
             className={cn(
-              "flex items-center justify-between gap-2 rounded-lg px-2.5 whitespace-nowrap font-medium no-underline min-[800px]:h-8",
+              "relative inline-flex h-10 items-center gap-[7px] px-0.5 text-sm font-medium whitespace-nowrap no-underline",
               aktywna
-                ? "bg-active text-foreground"
-                : "text-muted-foreground hover:bg-hover hover:text-foreground",
+                ? "text-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-[2px] after:bg-foreground"
+                : "text-[#52525b] hover:text-foreground",
             )}
           >
+            <Ikona size={15} aria-hidden="true" className={aktywna ? undefined : "text-[#a1a1aa]"} />
             {tab.label}
             {tab.slug === "plan" && plan && (
               <StatusBadge tone="gray">{plan === "pro" ? "Pro" : "Free"}</StatusBadge>
             )}
           </Link>
-          </Fragment>
         );
       })}
     </nav>

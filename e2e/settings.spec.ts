@@ -192,7 +192,8 @@ test.describe("ustawienia ogólne", () => {
     await page.goto("/ustawienia/konto");
     const karta = page.getByTestId("karta-usun-konto").filter({ visible: true });
     await expect(
-      karta.getByText(/usunięte na stałe po 30 dniach/),
+      // Web ma krótki opis z makiety, telefon dłuższy; drugi jest ukryty klasą
+      karta.getByText(/Masz 30 dni na zmianę decyzji|usunięte na stałe po 30 dniach/).filter({ visible: true }),
     ).toBeVisible();
     await karta.getByRole("button", { name: "Usuń konto" }).click();
     const potwierdz = karta.getByRole("button", { name: "Usuń konto" });

@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 export function Card({ className, children, ...div }: React.ComponentProps<"div">) {
   return (
     <div
+      data-slot="card"
       className={cn(
         "relative flex flex-col rounded-lg border border-border bg-white bg-clip-padding shadow-card",
         className,
@@ -21,6 +22,7 @@ export function Card({ className, children, ...div }: React.ComponentProps<"div"
 export function CardHeader({ className, children, ...div }: React.ComponentProps<"div">) {
   return (
     <div
+      data-slot="card-header"
       className={cn("flex items-start justify-between gap-3 px-6 pt-5", className)}
       {...div}
     >

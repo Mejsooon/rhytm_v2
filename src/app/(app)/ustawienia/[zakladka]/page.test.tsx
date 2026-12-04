@@ -1,17 +1,23 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { odczyty } = vi.hoisted(() => ({
-  odczyty: { extra: { data: null, error: null } as { data: unknown; error: unknown } },
+const { odczyty, tabele } = vi.hoisted(() => ({
+  odczyty: {
+    extra: { data: null, error: null } as { data: unknown; error: unknown },
+    bloki: [] as { category_id: string | null }[],
+  },
+  tabele: [] as string[],
 }));
 
 // Łańcuch zapytania Supabase: kolumny z select() rozstrzygają, który odczyt to „extra”
 function zapytanie(tabela: string) {
+  tabele.push(tabela);
   let kolumny = "";
   const q: Record<string, unknown> = {};
   const wynik = () => {
     if (tabela === "notification_settings" && kolumny.includes("sport_enabled")) return odczyty.extra;
     if (tabela === "notification_settings") return { data: null, error: null };
+    if (tabela === "blocks") return { data: odczyty.bloki, error: null };
     if (tabela === "profiles") return { data: { timezone: "Europe/Warsaw" }, error: null };
     return { data: [], error: null };
   };
@@ -40,6 +46,7 @@ vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 
 import { NotificationsTab } from "@/features/notifications/notifications-card";
+import { CategoriesCard } from "@/features/settings/categories-card";
 import ZakladkaPage from "./page";
 
 // Szuka w drzewie elementu o danej nazwie funkcji (komponenty serwerowe strony nie są eksportowane)
@@ -89,5 +96,32 @@ describe("/ustawienia/powiadomienia — odczyt nowych kolumn", () => {
       error: null,
     };
     expect((await ustawienia()).extra).toEqual({ sport: false, records: true, streaks: false, renewed: true });
+  });
+});
+
+describe("/ustawienia/kalendarz — liczba bloków przy kategoriach", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    tabele.length = 0;
+  });
+
+  it("jedno zapytanie o bloki, zliczone po kategoriach (bloki bez kategorii pominięte)", async () => {
+    odczyty.bloki = [
+      { category_id: "a" },
+      { category_id: "b" },
+      { category_id: "b" },
+      { category_id: null },
+    ];
+    const drzewo = await ZakladkaPage({
+      params: Promise.resolve({ zakladka: "kalendarz" }),
+      searchParams: Promise.resolve({}),
+    });
+    const el = znajdz(drzewo, "Kalendarz")!;
+    const wynik = (await (el.type as (p: unknown) => Promise<ReactElement>)(el.props)) as ReactElement<{
+      children: ReactElement<{ blockCounts?: Record<string, number> }>[];
+    }>;
+    const karta = wynik.props.children.find((d) => d.type === CategoriesCard)!;
+    expect(karta.props.blockCounts).toEqual({ a: 1, b: 2 });
+    expect(tabele.filter((t) => t === "blocks")).toHaveLength(1);
   });
 });

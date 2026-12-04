@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { removeAvatar, saveAvatar, saveGoals, saveProfile, saveTrackedSports } from "./actions";
+import { removeAvatar, saveAvatar, saveClock, saveGoals, saveProfile, saveTrackedSports } from "./actions";
 
 const profil = {
   display_name: "  Ala  ",
@@ -72,6 +72,26 @@ describe("ustawienia: akcje", () => {
     });
     expect(eq).toHaveBeenCalledWith("user_id", "u1");
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("saveClock zapisuje format godziny i odświeża layout", async () => {
+    expect(await saveClock("12")).toEqual({ ok: true });
+    expect(from).toHaveBeenCalledWith("profiles");
+    expect(update).toHaveBeenCalledWith({ clock: "12" });
+    expect(eq).toHaveBeenCalledWith("user_id", "u1");
+    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("saveClock z nieznanym formatem → błąd walidacji, bez update", async () => {
+    const wynik = await saveClock("13" as never);
+    expect(wynik.ok).toBe(false);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("saveClock: błąd bazy → ok: false", async () => {
+    eq.mockResolvedValue({ error: { message: "x" } });
+    expect(await saveClock("24")).toEqual({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("saveProfile bez sesji → przekierowanie do logowania", async () => {

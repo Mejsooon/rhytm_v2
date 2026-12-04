@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { todayIso } from "@/components/controls/calendar-math";
 import { Button, Card, CardDescription, CardHeader, CardTitle } from "@/components/controls";
 import { ModuleHeader } from "@/components/shell/module-header";
+import { AppearanceCard } from "@/features/settings/appearance-card";
 import { AccountCard } from "@/features/settings/account-card";
 import { loadCalendarSettings } from "@/features/calendar/settings";
 import { CalendarSettingsCard } from "@/features/settings/calendar-card";
@@ -35,8 +36,23 @@ import { NotificationsTab } from "@/features/notifications/notifications-card";
 import { describeUserAgent } from "@/lib/user-agent";
 import { safeTimezone, timezoneOptions } from "@/lib/time/timezones";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 import { loadPlan, loadUsage } from "@/features/plan/load-plan";
 import { PlanView } from "@/features/plan/plan-view";
+
+// Układ sekcji na webie (NWSettings .st-body section.card:has(>.card-h)); telefon bez zmian (wszystko za min-[800px])
+const SEKCJE = [
+  // sekcja: kreska u góry zamiast ramki i cienia; do 1100 px jedna kolumna, wyżej tytuł 260 px i treść
+  "min-[800px]:[&>[data-slot=card]]:grid min-[800px]:[&>[data-slot=card]]:grid-cols-1 min-[800px]:[&>[data-slot=card]]:items-start min-[800px]:[&>[data-slot=card]]:gap-y-3.5 min-[800px]:[&>[data-slot=card]]:rounded-none min-[800px]:[&>[data-slot=card]]:border-0 min-[800px]:[&>[data-slot=card]]:border-t min-[800px]:[&>[data-slot=card]]:border-black/[.07] min-[800px]:[&>[data-slot=card]]:bg-transparent min-[800px]:[&>[data-slot=card]]:py-7 min-[800px]:[&>[data-slot=card]]:shadow-none min-[800px]:[&>[data-slot=card]:first-child]:border-t-0 min-[1101px]:[&>[data-slot=card]]:grid-cols-[260px_minmax(0,1fr)] min-[1101px]:[&>[data-slot=card]]:gap-x-10 min-[1101px]:[&>[data-slot=card]]:gap-y-0",
+  // nagłówek: bez paddingu, elementy jeden pod drugim, tytuł 15 px; w szerokim układzie w kolumnie 1 na wysokość sekcji
+  "min-[800px]:[&>[data-slot=card]>[data-slot=card-header]]:flex-col min-[800px]:[&>[data-slot=card]>[data-slot=card-header]]:gap-3 min-[800px]:[&>[data-slot=card]>[data-slot=card-header]]:p-0 min-[800px]:[&>[data-slot=card]>[data-slot=card-header]_h2]:text-[15px] min-[1101px]:[&>[data-slot=card]>[data-slot=card-header]]:col-start-1 min-[1101px]:[&>[data-slot=card]>[data-slot=card-header]]:row-span-6",
+  // reszta karty: biała ramka 12 px (w szerokim układzie w kolumnie 2); stopka dokleja się do niej od dołu
+  "min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])]:min-w-0 min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])]:rounded-xl min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])]:border min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])]:border-black/[.08] min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])]:bg-white min-[1101px]:[&>[data-slot=card]>:not([data-slot=card-header])]:col-start-2 min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header]):has(+:not([data-slot=card-header]))]:rounded-b-none min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])+:not([data-slot=card-header])]:rounded-t-none min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])+:not([data-slot=card-header])]:border-t-0 min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])+:not([data-slot=card-header])]:bg-[#fafafa]",
+  // karta tylko z nagłówkiem (Kosz): nagłówek w jednym wierszu z przyciskiem
+  "min-[800px]:[&>[data-slot=card]:not(:has(>:nth-child(2)))]:flex min-[800px]:[&>[data-slot=card]:not(:has(>:nth-child(2)))>[data-slot=card-header]]:w-full min-[800px]:[&>[data-slot=card]:not(:has(>:nth-child(2)))>[data-slot=card-header]]:flex-row min-[800px]:[&>[data-slot=card]:not(:has(>:nth-child(2)))>[data-slot=card-header]]:items-center min-[800px]:[&>[data-slot=card]:not(:has(>:nth-child(2)))>[data-slot=card-header]]:justify-between",
+  // elementy poza kartami (link do Konta, widok planu) z odstępem
+  "min-[800px]:[&>:not([data-slot=card])]:mt-5",
+].join(" ");
 
 // Karty Profil i Cele z zapisanymi wartościami (dane zależą od ciasteczek → connection + Suspense)
 async function Ogolne() {
@@ -50,7 +66,7 @@ async function Ogolne() {
   const { data: profil } = await supabase
     .from("profiles")
     .select(
-      "display_name, avatar_path, timezone, weight_kg, height_cm, sleep_goal_min, workouts_goal_on, km_goal_on, weekly_workouts_goal, weekly_km_goal, currency, week_start, sleep_bedtime, tracked_sports",
+      "display_name, avatar_path, timezone, weight_kg, height_cm, sleep_goal_min, workouts_goal_on, km_goal_on, weekly_workouts_goal, weekly_km_goal, currency, week_start, sleep_bedtime, tracked_sports, clock",
     )
     .eq("user_id", user.id)
     .maybeSingle();
@@ -110,6 +126,7 @@ async function Ogolne() {
         saved={trackedWithDefaults(profil?.tracked_sports)}
         kinds={activityKinds(rodzaje ?? []).map((k) => ({ name: k.name, color: k.color }))}
       />
+      <AppearanceCard clock={profil?.clock === "12" ? "12" : "24"} />
       <Card data-testid="karta-kosz">
         <CardHeader className="pb-5">
           <div>
@@ -338,6 +355,17 @@ async function Zakladki({ active }: { active: SettingsTabSlug }) {
   return <SettingsTabs active={active} plan={user ? await loadPlan(supabase, user.id) : undefined} />;
 }
 
+// Opis zakładki Plan: wariant Pro albo Free zależnie od planu konta (reszta zakładek ma stały opis)
+async function OpisPlanu({ tab }: { tab: (typeof SETTINGS_TABS)[number] }) {
+  await connection();
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const plan = user ? await loadPlan(supabase, user.id) : undefined;
+  return plan === "pro" && tab.descriptionPro ? tab.descriptionPro : tab.description;
+}
+
 // Plan i płatności: plan z profilu i wykorzystanie limitów
 async function PlanIPlatnosci() {
   await connection();
@@ -360,18 +388,24 @@ async function Kalendarz() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [{ data }, ustawienia] = await Promise.all([
+  const [{ data }, ustawienia, { data: bloki }] = await Promise.all([
     supabase
       .from("categories")
       .select("id, name, color, position, is_system, hidden")
       .eq("user_id", user.id)
       .order("position", { ascending: true }),
     loadCalendarSettings(supabase, user.id),
+    // Jedno zapytanie na wszystkie bloki użytkownika; liczymy po kategoriach w JS (bez N+1)
+    supabase.from("blocks").select("category_id").eq("user_id", user.id),
   ]);
+  const liczbaBlokow: Record<string, number> = {};
+  for (const b of bloki ?? []) {
+    if (b.category_id) liczbaBlokow[b.category_id] = (liczbaBlokow[b.category_id] ?? 0) + 1;
+  }
   return (
     <>
       <CalendarSettingsCard settings={ustawienia} />
-      <CategoriesCard categories={data ?? []} />
+      <CategoriesCard categories={data ?? []} blockCounts={liczbaBlokow} />
     </>
   );
 }
@@ -389,24 +423,37 @@ export default async function ZakladkaPage({
 
   return (
     <>
-      {/* Telefon (CMSettings*): „Wstecz” → indeks /ustawienia i nazwa zakładki na środku; web: okruszki */}
+      {/* Telefon (CMSettings*): „Wstecz” → indeks /ustawienia i nazwa zakładki na środku; web (NWSettings): okruszki
+          „rhytm / Ustawienia”, a nazwa zakładki jest w poziomych zakładkach */}
       <ModuleHeader
-        title={tab.label}
-        webParent="Ustawienia"
+        title="Ustawienia"
+        phoneTitle={tab.label}
         phoneBack={{ href: "/ustawienia", label: "Wstecz" }}
         phoneCenterTitle
       />
-      <div className="flex w-full max-w-[1100px] items-start gap-8 px-6 py-7 max-[799px]:flex-col max-[799px]:items-stretch max-[799px]:gap-4 max-[799px]:px-4 max-[799px]:pt-4 max-[799px]:pb-6">
+      <div className="flex w-full max-w-[1120px] flex-col gap-5 px-6 pt-6 pb-10 max-[799px]:gap-4 max-[799px]:px-4 max-[799px]:pt-4 max-[799px]:pb-6">
+        {/* .nw-head: tytuł i opis zakładki, po prawej podpis o automatycznym zapisie (tylko web) */}
+        <div className="flex flex-wrap items-start justify-between gap-4 max-[799px]:hidden">
+          <div>
+            <h1 className="m-0 text-xl leading-7 font-semibold tracking-[-0.015em]">Ustawienia</h1>
+            <p className="m-0 mt-0.5 text-[#6b6b73]">
+              {tab.slug === "plan" ? (
+                <Suspense fallback={tab.description}>
+                  <OpisPlanu tab={tab} />
+                </Suspense>
+              ) : (
+                tab.description
+              )}
+            </p>
+          </div>
+          <span className="self-end text-[13px] text-muted-foreground">Zmiany zapisują się automatycznie</span>
+        </div>
         <Suspense fallback={<SettingsTabs active={tab.slug as SettingsTabSlug} />}>
           <Zakladki active={tab.slug as SettingsTabSlug} />
         </Suspense>
-        <div className="flex min-w-0 max-w-[840px] flex-1 flex-col gap-6 max-[799px]:w-full max-[799px]:gap-4">
-          <div className="max-[799px]:hidden">
-            <h2 className="m-0 text-2xl font-semibold tracking-[-0.02em]">
-              {tab.label}
-            </h2>
-            <p className="m-0 mt-1 text-muted-foreground">{tab.description}</p>
-          </div>
+        {/* Web (NWSettings .st-body): sekcje w dwóch kolumnach (tytuł 260 px, treść w białej ramce), oddzielone kreską;
+            karty rozpoznajemy po data-slot. Poniżej 1100 px jedna kolumna. */}
+        <div className={cn("flex min-w-0 flex-col max-[799px]:w-full max-[799px]:gap-4", SEKCJE)}>
           {tab.slug === "ogolne" ? (
             <Suspense fallback={null}>
               <Ogolne />

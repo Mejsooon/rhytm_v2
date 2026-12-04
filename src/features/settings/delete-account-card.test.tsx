@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,6 +30,32 @@ describe("DeleteAccountCard", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Usuń konto" })).toBeEnabled();
     expect(screen.queryByPlaceholderText("USUŃ")).not.toBeInTheDocument();
+  });
+
+  it("trzy etapy: Od razu, Przez 30 dni, Po 30 dniach, i odsyłacz do eksportu", () => {
+    render(<DeleteAccountCard />);
+    const os = screen.getByRole("list", { name: "Co się stanie po usunięciu konta" });
+    const etapy = within(os).getAllByRole("listitem");
+    expect(etapy).toHaveLength(3);
+    expect(etapy[0]).toHaveTextContent("Od razu");
+    expect(etapy[0]).toHaveTextContent("Konto wyłączone");
+    expect(etapy[0]).toHaveTextContent("Wylogujemy Cię wszędzie i usuniemy zdjęcie profilowe.");
+    expect(etapy[1]).toHaveTextContent("Przez 30 dni");
+    expect(etapy[1]).toHaveTextContent("Możesz wrócić");
+    expect(etapy[1]).toHaveTextContent("Zaloguj się, a konto wróci z wszystkimi danymi.");
+    expect(etapy[2]).toHaveTextContent("Po 30 dniach");
+    expect(etapy[2]).toHaveTextContent("Usunięcie na stałe");
+    expect(etapy[2]).toHaveTextContent("Strony, sejf i dane modułów znikną bez możliwości odzyskania.");
+    expect(
+      screen.getByText("Eksport danych pobierzesz wyżej, w sekcji „Eksport danych”."),
+    ).toBeInTheDocument();
+  });
+
+  it("opis weba jak w makiecie (telefon zachowuje dłuższy)", () => {
+    render(<DeleteAccountCard />);
+    expect(
+      screen.getByText("Masz 30 dni na zmianę decyzji. Potem danych nie da się odzyskać."),
+    ).toHaveClass("max-[799px]:hidden");
   });
 
   it("„Usuń konto” → pole USUŃ; przycisk nieaktywny do wpisania słowa (także „usuń ” małymi literami)", async () => {

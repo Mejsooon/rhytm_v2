@@ -25,6 +25,7 @@ import {
   CategoryDialog,
   type NewCategory,
 } from "@/features/categories/category-dialog";
+import { rowsForm } from "@/features/pages/rows-label";
 import { cn } from "@/lib/utils";
 
 export type SettingsCategory = {
@@ -36,10 +37,19 @@ export type SettingsCategory = {
   hidden: boolean;
 };
 
+// „1 blok”, „3 bloki”, „7 bloków”, „1 kategoria”, „3 kategorie”, „7 kategorii”
+function odmiana(n: number, jeden: string, kilka: string, wiele: string) {
+  const forma = rowsForm(n);
+  return `${n} ${forma === "one" ? jeden : forma === "few" ? kilka : wiele}`;
+}
+
 export function CategoriesCard({
   categories,
+  blockCounts,
 }: {
   categories: SettingsCategory[];
+  // Liczba bloków kalendarza na kategorię (brak wpisu = 0)
+  blockCounts: Record<string, number>;
 }) {
   const [lista, setLista] = React.useState(categories);
   // Next 16 zachowuje stan trasy (Activity), więc po nowych danych z serwera stan lokalny trzeba zsynchronizować
@@ -155,7 +165,11 @@ export function CategoriesCard({
       <CardHeader>
         <div>
           <CardTitle as="h2">Kategorie</CardTitle>
-          <CardDescription>
+          {/* Web (NWSettingsCalendar): liczba kategorii; telefon zachowuje dotychczasowy opis */}
+          <CardDescription className="max-[799px]:hidden">
+            {odmiana(lista.length, "kategoria", "kategorie", "kategorii")} · kolor bloku zależy od kategorii
+          </CardDescription>
+          <CardDescription className="min-[800px]:hidden">
             Kolory i kolejność kategorii w kalendarzu.
           </CardDescription>
         </div>
@@ -195,6 +209,9 @@ export function CategoriesCard({
                     systemowa
                   </StatusBadge>
                 )}
+                <span className="flex-none text-[13px] text-muted-foreground tabular-nums max-[799px]:hidden">
+                  {odmiana(blockCounts[k.id] ?? 0, "blok", "bloki", "bloków")}
+                </span>
               </span>
 
               <span className="flex flex-none items-center gap-1.5 max-[799px]:w-full max-[799px]:justify-end">
