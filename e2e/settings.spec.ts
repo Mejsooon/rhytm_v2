@@ -138,6 +138,35 @@ test.describe("ustawienia ogólne", () => {
       profil2.getByRole("button", { name: "Zapisz" }),
     ).toBeDisabled();
   });
+  test("Wygląd i region: format 12 h zapisuje się i zostaje po odświeżeniu (web)", async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== "web", "karta „Wygląd i region” jest tylko na webie");
+    const email = uniqueEmail(info.project.name);
+    const haslo = randomPassword();
+    const userId = await createConfirmedUser(email, haslo);
+    await logInViaForm(page, email, haslo);
+    await expect(page).toHaveURL(/\/dzis$/);
+
+    await page.goto("/ustawienia/ogolne");
+    const karta = page.getByTestId("karta-wyglad");
+    const g24 = karta.getByRole("radio", { name: "24 h", exact: true });
+    const g12 = karta.getByRole("radio", { name: "12 h", exact: true });
+    await expect(g24).toHaveAttribute("aria-checked", "true");
+
+    // Zapis bez „Zapisz”: wybór od razu wywołuje akcję, a karta pokazuje „Zapisano”
+    await g12.click();
+    await expect(karta.getByText("Zapisano", { exact: true })).toBeVisible();
+    await expect(g12).toHaveAttribute("aria-checked", "true");
+
+    await page.reload();
+    await expect(
+      page.getByTestId("karta-wyglad").getByRole("radio", { name: "12 h", exact: true }),
+    ).toHaveAttribute("aria-checked", "true");
+    const { data } = await adminClient().from("profiles").select("clock").eq("user_id", userId).single();
+    expect(data?.clock).toBe("12");
+  });
+
   test("karta E-mail: zmiana adresu przez linki na oba adresy", async ({
     page,
   }, info) => {
@@ -192,7 +221,8 @@ test.describe("ustawienia ogólne", () => {
     await page.goto("/ustawienia/konto");
     const karta = page.getByTestId("karta-usun-konto").filter({ visible: true });
     await expect(
-      karta.getByText(/usunięte na stałe po 30 dniach/),
+      // Web ma krótki opis z makiety, telefon dłuższy; drugi jest ukryty klasą
+      karta.getByText(/Masz 30 dni na zmianę decyzji|usunięte na stałe po 30 dniach/).filter({ visible: true }),
     ).toBeVisible();
     await karta.getByRole("button", { name: "Usuń konto" }).click();
     const potwierdz = karta.getByRole("button", { name: "Usuń konto" });
@@ -213,11 +243,16 @@ test.describe("ustawienia ogólne", () => {
     await logInViaForm(page, email, haslo);
     await expect(page).toHaveURL(/\/konto-usuniete$/);
     await expect(
-      page.getByRole("heading", { name: "Konto czeka na usunięcie" }),
+      // Web (NWAccountDeletion) i telefon mają różne tytuły; drugi jest ukryty klasą
+      page.getByRole("heading", {
+        name: /Konto (zaplanowane do usunięcia|czeka na usunięcie)/,
+      }),
     ).toBeVisible();
-    await expect(page.getByText(email.toLowerCase())).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Pobierz dane (.json)" }),
+      page.getByText(email.toLowerCase()).filter({ visible: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Eksport danych|Pobierz dane \(\.json\)/ }),
     ).toHaveAttribute("href", "/api/eksport");
     await page.goto("/ustawienia/ogolne");
     await expect(page).toHaveURL(/\/konto-usuniete$/);

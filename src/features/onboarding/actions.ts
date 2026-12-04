@@ -6,14 +6,16 @@ import { z } from "zod";
 import { todayIso } from "@/components/controls/calendar-math";
 import { createBlock } from "@/features/calendar/actions";
 import { onboardingStepSchemas } from "@/features/profile/schemas";
+import { ACTIVITY_COLORS, activityKinds } from "@/features/sport/activities";
 import { createClient } from "@/lib/supabase/server";
+import type { Json } from "@/types/database";
 import { safeTimezone } from "@/lib/time/timezones";
 import { categoriesForUses, pagesForUses, type Step, type UseKey } from "./model";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
 // Numer kroku przychodzi z klienta, więc sprawdzamy go przed jakimkolwiek zapisem
-const krokSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
+const krokSchema = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]);
 
 export type StepResult = { ok: true } | { ok: false; message: string };
 
@@ -29,7 +31,7 @@ async function zalogowany() {
 }
 
 // Dopisuje brakujące kategorie z wyborów (po nazwie) i zwraca id po nazwie; null = błąd.
-// Bloki z kroku 3 potrzebują kategorii przed zakończeniem kreatora.
+// Bloki z kroku 4 potrzebują kategorii przed zakończeniem kreatora.
 async function zalozKategorie(supabase: Supabase, userId: string, uses: UseKey[]) {
   const { data: sa, error } = await supabase.from("categories").select("id, name, position").eq("user_id", userId);
   if (error) return null;
@@ -48,12 +50,12 @@ async function zalozKategorie(supabase: Supabase, userId: string, uses: UseKey[]
 }
 
 async function czytajProfil(supabase: Supabase, userId: string) {
-  const { data } = await supabase.from("profiles").select("roles, timezone").eq("user_id", userId).maybeSingle();
+  const { data } = await supabase.from("profiles").select("roles, timezone, pending_pages").eq("user_id", userId).maybeSingle();
   return data;
 }
 
 // Zapisuje jeden krok kreatora i podnosi postęp onboarding_step (nigdy go nie cofa).
-// Krok 4 kończy onboarding i przenosi na Dziś.
+// Krok 3 (Kalendarz) zapisuje tylko postęp; krok 5 kończy onboarding i przenosi na Dziś.
 export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<StepResult> {
   const krokParsed = krokSchema.safeParse(krok);
   if (!krokParsed.success) return { ok: false, message: BLAD_ZAPISU };
@@ -66,6 +68,15 @@ export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Sprawdź dane i spróbuj ponownie." };
   }
   const blad = { ok: false as const, message: BLAD_ZAPISU };
+
+  // Karta otwarta przed zakończeniem onboardingu nie może nic nadpisać (np. przywrócić Subskrypcji z kosza)
+  const { data: stan, error: bladStanu } = await supabase
+    .from("profiles")
+    .select("onboarded_at")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (bladStanu) return blad;
+  if (stan?.onboarded_at) redirect("/dzis");
 
   if (step === 1) {
     const d = parsed.data as z.infer<(typeof onboardingStepSchemas)[1]>;
@@ -80,6 +91,37 @@ export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<
     const uses = d.uses as UseKey[];
     const bieg = uses.includes("run");
     const silownia = uses.includes("gym");
+    // Inne sporty: brakujące rodzaje w activity_kinds (jeden na nazwę bez wielkości liter) i cele w tracked_sports.
+    // Ponowny zapis kroku nie dubluje rodzajów, a cel nadpisuje.
+    let sledzone: Record<string, unknown> | null = null;
+    if (d.other_sports.length > 0) {
+      const [rodzajeRes, profilRes] = await Promise.all([
+        supabase.from("activity_kinds").select("name").eq("user_id", user.id),
+        supabase.from("profiles").select("tracked_sports").eq("user_id", user.id).maybeSingle(),
+      ]);
+      if (rodzajeRes.error || profilRes.error || !profilRes.data) return blad;
+      const sa = new Set(rodzajeRes.data.map((k) => k.name.toLowerCase()));
+      const podstawowe = activityKinds([]);
+      const nowe = d.other_sports
+        .filter((s) => !sa.has(s.name.toLowerCase()))
+        .map((s, i) => {
+          const znany = podstawowe.find((k) => k.name.toLowerCase() === s.name.toLowerCase());
+          return {
+            user_id: user.id,
+            name: znany?.name ?? s.name,
+            color: znany?.color ?? ACTIVITY_COLORS[i % ACTIVITY_COLORS.length],
+            has_distance: znany?.hasDistance ?? false,
+          };
+        });
+      if (nowe.length > 0) {
+        const { error } = await supabase.from("activity_kinds").insert(nowe);
+        // 23505: ten sam rodzaj dodany równolegle (np. drugie kliknięcie), więc cel osiągnięty
+        if (error && error.code !== "23505") return blad;
+      }
+      const surowe = profilRes.data.tracked_sports;
+      sledzone = typeof surowe === "object" && surowe !== null && !Array.isArray(surowe) ? { ...surowe } : {};
+      for (const s of d.other_sports) sledzone[s.name.toLowerCase()] = { on: true, goal: s.goal };
+    }
     const { error } = await supabase
       .from("profiles")
       .update({
@@ -89,12 +131,12 @@ export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<
         ...(bieg || silownia ? { km_goal_on: bieg, workouts_goal_on: silownia } : {}),
         ...(bieg ? { weekly_km_goal: d.weekly_km_goal } : {}),
         ...(silownia ? { weekly_workouts_goal: d.weekly_workouts_goal } : {}),
-        ...(uses.includes("sleep") ? { sleep_goal_min: d.sleep_goal_min } : {}),
+        ...(sledzone ? { tracked_sports: sledzone as Json } : {}),
       })
       .eq("user_id", user.id);
     if (error) return blad;
-  } else if (step === 3) {
-    const d = parsed.data as z.infer<(typeof onboardingStepSchemas)[3]>;
+  } else if (step === 4) {
+    const d = parsed.data as z.infer<(typeof onboardingStepSchemas)[4]>;
     if (d.blocks.length > 0) {
       const profil = await czytajProfil(supabase, user.id);
       if (!profil) return blad;
@@ -126,8 +168,8 @@ export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<
         if (!wynik.ok) return wynik;
       }
     }
-  } else {
-    const d = parsed.data as z.infer<(typeof onboardingStepSchemas)[4]>;
+  } else if (step === 5) {
+    const d = parsed.data as z.infer<(typeof onboardingStepSchemas)[5]>;
     const { error } = await supabase.from("notification_settings").upsert(
       {
         user_id: user.id,
@@ -147,7 +189,7 @@ export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<
   }
 
   // Postęp: onboarding_step = step + 1, tylko gdy obecny jest mniejszy (bez cofania)
-  const nastepny = Math.min(step + 1, 4);
+  const nastepny = Math.min(step + 1, 5);
   const { error: bladPostepu } = await supabase
     .from("profiles")
     .update({ onboarding_step: nastepny })
@@ -155,7 +197,7 @@ export async function saveOnboardingStep(krok: Step, payload: unknown): Promise<
     .lt("onboarding_step", nastepny);
   if (bladPostepu) return blad;
 
-  if (step === 4) return completeOnboarding();
+  if (step === 5) return completeOnboarding();
   return { ok: true };
 }
 
@@ -167,6 +209,15 @@ async function completeOnboarding(): Promise<StepResult> {
   if (!profil) return { ok: false, message: BLAD_ZAPISU };
 
   const uses = (profil.roles ?? []) as UseKey[];
+  // Subskrypcje są zawsze; konto ze starego kreatora mogło ich nie wybrać w kroku 2
+  const strony = profil.pending_pages ?? [];
+  if (!strony.includes("Subscriptions")) {
+    const { error } = await supabase
+      .from("profiles")
+      .update({ pending_pages: [...strony, "Subscriptions"] })
+      .eq("user_id", user.id);
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+  }
   if (!(await zalozKategorie(supabase, user.id, uses))) return { ok: false, message: BLAD_ZAPISU };
   const { error } = await supabase.rpc("complete_onboarding", { p_categories: categoriesForUses(uses) });
   if (error) return { ok: false, message: BLAD_ZAPISU };

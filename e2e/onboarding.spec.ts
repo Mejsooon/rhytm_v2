@@ -19,8 +19,9 @@ async function zalozKonto(page: Page, projekt: string) {
 test.describe("onboarding", () => {
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test("4 kroki: wznawianie, bloki na dziś, strony i przejście na Dziś", async ({ page }, info) => {
+  test("5 kroków: moduły, kalendarz, wznawianie, bloki na dziś, strony i przejście na Dziś", async ({ page }, info) => {
     const userId = await zalozKonto(page, info.project.name);
+    const admin = adminClient();
 
     // Krok 1: „Dalej” nieaktywne bez imienia; ustawienia wykryte pod „Zmień”
     const imie = widoczny(page.getByLabel("Imię lub pseudonim"));
@@ -31,31 +32,42 @@ test.describe("onboarding", () => {
     await page.getByRole("radio", { name: "Niedziela" }).click();
     await dalej(page).click();
 
-    // Krok 2: wybory i cel biegania
+    // Krok 2 (Moduły): tydzień, sport z celem i kafelek modułu
     await expect(page).toHaveURL(/\/onboarding\/2$/);
-    for (const nazwa of ["Studia", "Bieganie", "Subskrypcje"]) await guzik(page, nazwa).click();
-    await widoczny(page.locator('input[aria-label="Bieganie"]')).fill("30");
+    for (const nazwa of ["Studia", "Bieganie", "Książki"]) await guzik(page, nazwa).click();
+    await expect(guzik(page, "Książki")).toHaveAttribute("aria-pressed", "true");
+    await widoczny(page.getByLabel("Cel tygodniowy: Bieganie")).fill("30");
     await dalej(page).click();
 
-    // Wznawianie i brak przeskakiwania kroków
+    // Strony do założenia: Subskrypcje zawsze, Książki z wyboru
     await expect(page).toHaveURL(/\/onboarding\/3$/);
+    const { data: poKroku2 } = await admin.from("profiles").select("pending_pages").eq("user_id", userId).single();
+    expect(poKroku2?.pending_pages).toEqual(["Subscriptions", "Books"]);
+
+    // Wznawianie i brak przeskakiwania kroków
     await page.goto("/onboarding/4");
     await expect(page).toHaveURL(/\/onboarding\/3$/);
     await page.goto("/onboarding");
     await expect(page).toHaveURL(/\/onboarding\/3$/);
 
-    // Krok 3: podpowiedź i własny blok
+    // Krok 3 (Kalendarz): Google „wkrótce”, dalej bez połączenia
+    await expect(widoczny(page.getByRole("heading", { name: "Masz już kalendarz?" }))).toBeVisible();
+    await expect(guzik(page, "Połącz")).toBeDisabled();
+    await guzik(page, "Dalej bez kalendarza").click();
+
+    // Krok 4: podpowiedź i własny blok
+    await expect(page).toHaveURL(/\/onboarding\/4$/);
     await widoczny(page.getByRole("button", { name: /^Zajęcia · / })).click();
     await widoczny(page.getByLabel("Własny blok")).fill("Angielski");
     await guzik(page, "Dodaj").click();
     await dalej(page).click();
 
-    // Krok 4; powrót do 3 pokazuje bloki jako zapisane
-    await expect(page).toHaveURL(/\/onboarding\/4$/);
-    await page.goto("/onboarding/3");
+    // Krok 5; powrót do 4 pokazuje bloki jako zapisane
+    await expect(page).toHaveURL(/\/onboarding\/5$/);
+    await page.goto("/onboarding/4");
     await expect(widoczny(page.getByText("w kalendarzu"))).toHaveCount(2);
     await dalej(page).click();
-    await expect(page).toHaveURL(/\/onboarding\/4$/);
+    await expect(page).toHaveURL(/\/onboarding\/5$/);
     await guzik(page, "Uczelnia").click();
     await guzik(page, "Zacznij korzystać").click();
 
@@ -63,17 +75,17 @@ test.describe("onboarding", () => {
     await expect(widoczny(page.getByText("Angielski")).first()).toBeVisible();
 
     // W bazie: dokładnie dwa bloki, kategorie z wyborów i cel w km
-    const admin = adminClient();
     const { data: bloki } = await admin.from("blocks").select("title").eq("user_id", userId);
     expect(bloki?.map((b) => b.title).sort()).toEqual(["Angielski", "Zajęcia"]);
     const { data: kategorie } = await admin.from("categories").select("name").eq("user_id", userId);
     expect(kategorie?.map((k) => k.name).sort()).toEqual(["Sport", "Studia"]);
     const { data: profil } = await admin
       .from("profiles")
-      .select("km_goal_on, workouts_goal_on, weekly_km_goal, week_start")
+      .select("km_goal_on, workouts_goal_on, weekly_km_goal, week_start, roles")
       .eq("user_id", userId)
       .single();
     expect(profil).toMatchObject({ km_goal_on: true, workouts_goal_on: false, weekly_km_goal: 30, week_start: "sun" });
+    expect([...(profil?.roles ?? [])].sort()).toEqual(["books", "run", "studia"]);
 
     // Po ukończeniu kreator nie jest już dostępny
     await page.goto("/onboarding/2");

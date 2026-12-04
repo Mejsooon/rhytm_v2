@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { searchAll, push } = vi.hoisted(() => ({ searchAll: vi.fn(), push: vi.fn() }));
@@ -75,5 +75,57 @@ describe("CommandMenu", () => {
     klawisz("Enter");
     expect(push).toHaveBeenCalledWith("/dzis?szybko=dodaj");
     expect(sessionStorage.getItem("rhytm_szybko")).toBe("bieg 10 km");
+  });
+  it("zakres „Sport” zostawia tylko grupę Sport; liczniki i liczby w nagłówkach z istniejącego wyniku", async () => {
+    searchAll.mockResolvedValue({
+      ok: true,
+      groups: [
+        { title: "Moduły", items: [{ title: "Sporty zimowe", meta: "moduł", href: "/strony/s1" }] },
+        {
+          title: "Sport",
+          items: [
+            { title: "Bieg 10 km", meta: "dziś", href: "/sport" },
+            { title: "Sport siłowy", meta: "szablon", href: "/sport" },
+          ],
+        },
+      ],
+    });
+    otworz();
+    fireEvent.change(pole(), { target: { value: "spo" } });
+    await czekaj();
+    expect(searchAll).toHaveBeenCalledTimes(1);
+
+    const grupa = screen.getByRole("group", { name: "Zakres wyszukiwania" });
+    const wszystko = within(grupa).getByRole("button", { name: /^Wszystko/ });
+    expect(wszystko).toHaveAttribute("aria-pressed", "true");
+    expect(wszystko).toHaveTextContent(String(screen.getAllByRole("option").length));
+    expect(within(grupa).getByRole("button", { name: /^Sport/ })).toHaveTextContent("Sport2");
+    // Nagłówek grupy Sport pokazuje liczbę pozycji
+    expect(screen.getByText("Sport", { selector: "[role=presentation]" })).toHaveTextContent("Sport2");
+
+    fireEvent.click(within(grupa).getByRole("button", { name: /^Sport/ }));
+    expect(within(grupa).getByRole("button", { name: /^Sport/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+    expect(screen.queryByText("Moduły")).toBeNull();
+    expect(searchAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("pusta fraza: każdy zakres ma wiersze, a licznik chipa = długość listy", () => {
+    otworz();
+    for (const [nazwa, oczekiwane] of [
+      ["Strony", ["Subskrypcje", "Hasła", "Kosz"]],
+      ["Sport", ["Sport"]],
+      ["Nawyki", ["Nawyki i sen", "Archiwum nawyków"]],
+      ["Akcje", null],
+    ] as const) {
+      const chip = within(screen.getByRole("group", { name: "Zakres wyszukiwania" })).getByRole("button", { name: new RegExp(`^${nazwa}`) });
+      fireEvent.click(chip);
+      const opcje = screen.getAllByRole("option");
+      expect(screen.queryByText("Brak wyników")).toBeNull();
+      expect(chip).toHaveTextContent(String(opcje.length));
+      if (oczekiwane) for (const t of oczekiwane) expect(screen.getAllByRole("option").some((o) => o.textContent?.includes(t))).toBe(true);
+    }
+    expect(screen.getAllByRole("option")).toHaveLength(7);
+    expect(screen.getByText("hasła nie są przeszukiwane")).toBeInTheDocument();
   });
 });

@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { todayIso } from "@/components/controls/calendar-math";
@@ -16,9 +17,13 @@ import {
   activeVersion,
   archivedSince,
   canCheck,
+  currentStreak,
+  longestStreak,
+  type Checks,
   type Habit,
   type ScheduleType,
 } from "./model";
+import { streakLabel } from "./text";
 import {
   checkInputSchema,
   habitInputSchema,
@@ -295,6 +300,47 @@ export async function setHabitPinned(id: string, pinned: boolean): Promise<Actio
   return { ok: true };
 }
 
+// Seria jako powiadomienie: progi 7, 10, 14, 21, 30, potem co 30 dni, tylko serie dniowe (X/tydz. pomijamy).
+// Ref <nawyk>:<długość> z unikalnością na dzień w bazie: odznaczenie i ponowne odhaczenie nie dubluje.
+// after(): zapis wraca, zanim zacznie się ta praca. Best-effort: stara baza bez funkcji albo błąd odczytu
+// nie psują zapisu.
+// shortcut: odhaczenia z 400 dni (pod limitem 1000 wierszy PostgREST), więc progi > ~400 nie padną,
+// a „najdłuższa seria” jest liczona z tego okna; przy dłuższych seriach — okno z paginacją.
+function notifyStreak(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  habit: Habit,
+  dzis: IsoDate,
+) {
+  after(async () => {
+    try {
+      const { data: odhaczenia, error: bladOdhaczen } = await supabase
+        .from("habit_checks")
+        .select("date")
+        .eq("habit_id", habit.id)
+        .eq("user_id", userId)
+        .gte("date", addDays(dzis, -400));
+      if (bladOdhaczen) throw new Error(bladOdhaczen.message);
+      const checks: Checks = new Map([[habit.id, new Set((odhaczenia ?? []).map((c) => c.date))]]);
+      // weekStart liczy się tylko w seriach tygodniowych, które i tak pomijamy
+      const seria = currentStreak(habit, checks, dzis, "mon");
+      const prog = [7, 10, 14, 21, 30].includes(seria.value) || (seria.value > 30 && seria.value % 30 === 0);
+      if (seria.unit !== "days" || !prog) return;
+      const najdluzsza = longestStreak(habit, checks, dzis, "mon");
+      const { error: bladRpc } = await supabase.rpc("add_event_notification", {
+        p_kind: "streak",
+        p_ref: `${habit.id}:${seria.value}`,
+        p_title: `${habit.name}: ${seria.value} dni z rzędu`,
+        p_body: `Nawyki · najdłuższa seria to ${streakLabel(najdluzsza)}`,
+        p_url: `/nawyki/${habit.id}`,
+      });
+      if (bladRpc) console.error("add_event_notification (seria):", bladRpc.message);
+    } catch (e) {
+      console.error("Powiadomienie o serii:", e);
+    }
+  });
+}
+
 export async function setHabitCheck(
   habitId: string,
   date: IsoDate,
@@ -331,13 +377,14 @@ export async function setHabitCheck(
 
   // Odznaczać wolno każdy dzień ≤ dziś (także odhaczenie osierocone zmianą harmonogramu);
   // odhaczać tylko dni, na które pozwala harmonogram
+  let habit: Habit | null = null;
   if (done) {
     const { data: wersje, error: bladWersji } = await supabase
       .from("habit_schedules")
       .select("*")
       .eq("habit_id", habitId);
     if (bladWersji) return { ok: false, message: BLAD_ZAPISU };
-    const [habit] = mapHabits([nawyk], wersje ?? []);
+    [habit] = mapHabits([nawyk], wersje ?? []);
     if (!canCheck(habit, date, dzis)) {
       return { ok: false, message: "Tego dnia nie można odhaczyć." };
     }
@@ -373,6 +420,9 @@ export async function setHabitCheck(
       .eq("user_id", user.id);
     if (bladPostepu) return { ok: false, message: BLAD_ZAPISU };
   }
+
+  // Seria liczona po odhaczeniu dzisiejszego dnia (odhaczenie dnia z przeszłości nie daje powiadomienia)
+  if (habit && date === dzis) notifyStreak(supabase, user.id, habit, dzis);
 
   revalidateHabits();
   return { ok: true };
@@ -429,6 +479,8 @@ export async function setHabitProgress(
     const { error } = await zapis;
     if (error) return { ok: false, message: BLAD_ZAPISU };
   }
+  // Pełny cel = odhaczenie dnia, więc seria jak w setHabitCheck
+  if (qty >= goalQty && date === dzis) notifyStreak(supabase, user.id, habit, dzis);
 
   revalidateHabits();
   return { ok: true };

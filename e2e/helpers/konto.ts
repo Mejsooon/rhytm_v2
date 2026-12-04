@@ -41,7 +41,7 @@ export async function createConfirmedUser(
   return createUser(email, password, onboarded, false);
 }
 
-// Konto przed zakończeniem onboardingu, ale z zapisanymi krokami 1–3 (onboarding_step = 4) — do zrzutów ekranów
+// Konto przed zakończeniem onboardingu, ale z zapisanymi krokami 1–4 (onboarding_step = 5) — do zrzutów ekranów
 export async function createUserAtOnboardingEnd(
   email: string,
   password: string,
@@ -95,7 +95,7 @@ async function createUser(
         sleep_goal_min: 480,
         referral_source: "friend",
         pending_pages: [],
-        onboarding_step: 4,
+        onboarding_step: 5,
       })
       .eq("user_id", data.user.id);
     if (blad)

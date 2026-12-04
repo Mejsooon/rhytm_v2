@@ -268,6 +268,70 @@ describe("NotificationsTab — karta główna", () => {
   });
 });
 
+describe("NotificationsTab — nowe rodzaje (web)", () => {
+  const EXTRA = { sport: true, records: true, streaks: false, renewed: false };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    hook.stan = "wlaczony";
+    hook.endpoint = URZADZENIE.endpoint;
+    saveNotificationSettings.mockResolvedValue({ ok: true });
+  });
+
+  it("nowa baza: cztery wiersze w kolejności makiety, ukryte na telefonie, z opisami", () => {
+    pokaz({ settings: { ...USTAWIENIA, extra: EXTRA } });
+    const nazwy = karta().getAllByRole("switch").map((s) => s.getAttribute("aria-label"));
+    expect(nazwy.slice(1, 8)).toEqual([
+      "Przypomnienia o nawykach",
+      "Start bloku w kalendarzu",
+      "Odnowienia subskrypcji",
+      "Trening w planie",
+      "Nowe rekordy",
+      "Serie nawyków",
+      "Odnowione subskrypcje",
+    ]);
+    for (const [t, o] of [
+      ["Trening w planie", "Rano o 8:00 w dniu zaplanowanego treningu"],
+      ["Nowe rekordy", "Po zapisaniu treningu, w którym padł rekord"],
+      ["Serie nawyków", "Przy 7, 10, 14, 21 i 30 dniach, potem co 30"],
+      ["Odnowione subskrypcje", "W dniu odnowienia"],
+    ]) {
+      const wiersz = karta().getByText(t).closest("div")!.parentElement!.parentElement!;
+      expect(wiersz.className).toContain("max-[799px]:hidden");
+      expect(within(wiersz).getByText(o)).toBeInTheDocument();
+    }
+    expect(przelacznik("Serie nawyków")).toHaveAttribute("aria-checked", "false");
+    expect(przelacznik("Nowe rekordy")).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("przełączenie „Nowe rekordy” zapisuje records_enabled", async () => {
+    pokaz({ settings: { ...USTAWIENIA, extra: EXTRA } });
+    fireEvent.click(przelacznik("Nowe rekordy"));
+    await waitFor(() => expect(saveNotificationSettings).toHaveBeenCalledWith({ records_enabled: false }));
+    expect(przelacznik("Nowe rekordy")).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("szybkie dwa przełączenia, drugi zapis pada → wraca stan z serwera, nie nieudany optymistyczny", async () => {
+    let koniec1!: (v: unknown) => void;
+    saveNotificationSettings
+      .mockImplementationOnce(() => new Promise((r) => (koniec1 = r))) // sport: czeka
+      .mockResolvedValueOnce({ ok: true }); // rekordy: udany
+    pokaz({ settings: { ...USTAWIENIA, extra: EXTRA } });
+    fireEvent.click(przelacznik("Trening w planie")); // true → false
+    fireEvent.click(przelacznik("Nowe rekordy")); // true → false, zapisane
+    await waitFor(() => expect(saveNotificationSettings).toHaveBeenCalledTimes(2));
+    await act(async () => koniec1({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." }));
+    expect(przelacznik("Trening w planie")).toHaveAttribute("aria-checked", "true");
+    expect(przelacznik("Nowe rekordy")).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("stara baza (extra: null): nowych wierszy nie ma, stare działają", () => {
+    pokaz({ settings: { ...USTAWIENIA, extra: null } });
+    for (const t of ["Trening w planie", "Nowe rekordy", "Serie nawyków", "Odnowione subskrypcje"])
+      expect(karta().queryByText(t)).not.toBeInTheDocument();
+    expect(przelacznik("Odnowienia subskrypcji")).toBeInTheDocument();
+  });
+});
+
 describe("NotificationsTab — wyszarzenie przypomnień nawyków", () => {
   const NAWYK = { id: "h1", name: "Woda 2 l", schedule: "codziennie", remindAt: "12:00" };
   beforeEach(() => {

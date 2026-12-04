@@ -77,5 +77,8 @@ describe("HelpMenu", () => {
     expect(push).toHaveBeenCalledWith("/dzis?szybko=dodaj");
     fireEvent.keyDown(window, { key: "?" });
     expect(screen.getByRole("dialog", { name: "Skróty klawiszowe" })).toBeInTheDocument();
+    expect(screen.getByText("Ctrl K")).toBeInTheDocument();
+    expect(screen.getByText("Ctrl ⇧ K")).toBeInTheDocument();
+    expect(screen.getByText("Na macOS zamiast Ctrl użyj ⌘.")).toBeInTheDocument();
   });
 });

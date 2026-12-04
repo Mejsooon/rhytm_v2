@@ -1,6 +1,6 @@
 "use client";
 
-// Krok 4: przypomnienia i opcjonalne „Skąd o nas wiesz?” (S2OnboardingFlow).
+// Krok 5: przypomnienia i opcjonalne „Skąd o nas wiesz?” (S2OnboardingFlow).
 import * as React from "react";
 
 import { Button, Card, StatusBadge, Switch } from "@/components/controls";
@@ -36,7 +36,7 @@ export function StepReminders({
 
   return (
     <>
-      <StepHeader title="Przypomnienia" subtitle="Damy znać przed blokiem — nie musisz pilnować zegarka." />
+      <StepHeader title="Przypomnienia" subtitle="Damy znać przed blokiem, nie musisz pilnować zegarka." />
 
       <Card className="flex-row items-center gap-3 px-4 py-3.5">
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -77,9 +77,9 @@ export function StepReminders({
       </Card>
 
       <div role="group" aria-label="Skąd o nas wiesz?">
-        <div className="mb-2 flex items-baseline gap-2">
+        <div className="mb-2 flex items-baseline justify-between gap-2">
           <span className="font-medium">Skąd o nas wiesz?</span>
-          <span className="text-xs text-muted-foreground">opcjonalnie · jedno kliknięcie</span>
+          <span className="text-xs text-muted-foreground">opcjonalnie</span>
         </div>
         <div className="flex flex-wrap gap-2">
           {SOURCES.map(([k, etykieta]) => (

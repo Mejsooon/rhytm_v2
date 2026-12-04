@@ -1,17 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeTable } from "@/test-utils/fake-supabase";
-import { saveActivity } from "./activity-actions";
+import { saveActivity, type ActivityInput } from "./activity-actions";
+import type { SportItem } from "./model";
 
 let tables: Record<string, ReturnType<typeof fakeTable>>;
+const { rpc, loadSportAll } = vi.hoisted(() => ({ rpc: vi.fn(), loadSportAll: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
     from: (nazwa: string) => tables[nazwa],
+    rpc,
   }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("next/server", () => ({ after: (fn: () => unknown) => fn() }));
+vi.mock("./load-sport", () => ({ loadSportAll }));
 
 const wejscie = {
   kind: "tenis",
@@ -29,6 +34,9 @@ const wejscie = {
 
 describe("saveActivity", () => {
   beforeEach(() => {
+    vi.clearAllMocks();
+    rpc.mockResolvedValue({ data: true, error: null });
+    loadSportAll.mockResolvedValue([]);
     tables = {
       profiles: fakeTable({ single: { weight_kg: 72 } }),
       activity_kinds: fakeTable({ data: [] }),
@@ -57,5 +65,108 @@ describe("saveActivity", () => {
 
   it("wykonana bez czasu jest odrzucana", async () => {
     expect(await saveActivity({ ...wejscie, durationS: null })).toEqual({ ok: false, message: "Podaj czas trwania." });
+  });
+
+  describe("powiadomienie o rekordzie", () => {
+    const wpis = (id: string, title: string, distanceKm: number | null) =>
+      ({ key: `s:${id}`, kind: "other", title, date: "2026-11-10", planned: false, distanceKm, durationS: 3600 }) as SportItem;
+    const rower = { ...wejscie, kind: "Rower", hasDistance: true, distanceKm: 42 };
+    // Praca w after() nie jest awaitowana przez akcję — czekamy, aż dokończy
+    const zapisz = async (a: ActivityInput) => {
+      const wynik = await saveActivity(a);
+      await new Promise((r) => setTimeout(r, 0));
+      return wynik;
+    };
+
+    it("trasa dłuższa niż wcześniejsze maksimum tego rodzaju → rekord", async () => {
+      loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis("s9", "Bieg w terenie", 50), wpis("s1", "Rower", 42)]);
+      expect(await zapisz(rower)).toEqual({ ok: true });
+      expect(rpc).toHaveBeenCalledTimes(1);
+      expect(rpc).toHaveBeenCalledWith("add_event_notification", {
+        p_kind: "record",
+        p_ref: "s1:o:Rower",
+        p_title: "Nowy rekord: rower · najdłuższa trasa",
+        p_body: "Sport · 42,0 km",
+        p_url: "/sport",
+      });
+    });
+
+    it("pierwsza trasa rodzaju albo krótsza → bez zdarzenia", async () => {
+      loadSportAll.mockResolvedValue([wpis("s0", "Rower", 50), wpis("s1", "Rower", 42)]);
+      await zapisz(rower);
+      loadSportAll.mockResolvedValue([wpis("s1", "Rower", 42)]);
+      await zapisz(rower);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("nazwa z wielką literą w środku albo skrót zostaje bez zmian; długa nazwa mieści się w refie", async () => {
+      const dluga = "Jazda na rowerze szosowym po górach Alp"; // 39 znaków, limit schematu to 40
+      loadSportAll.mockResolvedValue([wpis("s0", "CrossFit", 3), wpis("s1", "CrossFit", 5)]);
+      await zapisz({ ...rower, kind: "CrossFit", distanceKm: 5 });
+      expect(rpc).toHaveBeenLastCalledWith("add_event_notification", expect.objectContaining({ p_title: "Nowy rekord: CrossFit · najdłuższa trasa" }));
+      loadSportAll.mockResolvedValue([wpis("s0", "BJJ", 3), wpis("s1", "BJJ", 5)]);
+      await zapisz({ ...rower, kind: "BJJ", distanceKm: 5 });
+      expect(rpc).toHaveBeenLastCalledWith("add_event_notification", expect.objectContaining({ p_title: "Nowy rekord: BJJ · najdłuższa trasa" }));
+      loadSportAll.mockResolvedValue([wpis("s0", dluga, 3), wpis("s1", dluga, 5)]);
+      await zapisz({ ...rower, kind: dluga, distanceKm: 5 });
+      expect(rpc).toHaveBeenLastCalledWith("add_event_notification", expect.objectContaining({
+        p_ref: `s1:o:${dluga}`,
+        p_title: `Nowy rekord: jazda na rowerze szosowym po górach Alp · najdłuższa trasa`,
+      }));
+      // Najgorszy przypadek: identyfikator sesji (uuid, 36 znaków) i nazwa 40 znaków
+      expect(`${"x".repeat(36)}:o:${"x".repeat(40)}`.length).toBeLessThanOrEqual(100);
+    });
+
+    describe("edycja", () => {
+      const ID = "a1000000-0000-4000-8000-000000000001";
+      const edycja = (stara: { kind: string; distance_km: number | null }, completed = true) => {
+        tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: { id: "s1", completed } });
+        tables.activities = fakeTable({ single: stara });
+      };
+
+      it("bez poprawy dystansu → bez zdarzenia", async () => {
+        edycja({ kind: "Rower", distance_km: 42 });
+        loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis(ID, "Rower", 42)]);
+        expect(await zapisz({ ...rower, id: ID, note: "x" })).toEqual({ ok: true });
+        expect(rpc).not.toHaveBeenCalled();
+      });
+
+      it("dłuższa trasa niż przed edycją → zdarzenie", async () => {
+        edycja({ kind: "Rower", distance_km: 35 });
+        loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis(ID, "Rower", 42)]);
+        await zapisz({ ...rower, id: ID });
+        expect(rpc).toHaveBeenCalledTimes(1);
+        expect(rpc).toHaveBeenCalledWith("add_event_notification", expect.objectContaining({ p_ref: `${ID}:o:Rower` }));
+      });
+
+      it("zmiana rodzaju rekordowej aktywności → bez zdarzenia dla nowego rodzaju bez historii", async () => {
+        edycja({ kind: "Rower", distance_km: 42 });
+        loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis(ID, "Gravel", 42)]);
+        await zapisz({ ...rower, kind: "Gravel", id: ID });
+        expect(rpc).not.toHaveBeenCalled();
+      });
+
+      it("wykonanie zaplanowanej → zdarzenie jak nowa", async () => {
+        edycja({ kind: "Rower", distance_km: 42 }, false);
+        loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis(ID, "Rower", 42)]);
+        await zapisz({ ...rower, id: ID });
+        expect(rpc).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it("aktywność bez dystansu → bez zdarzenia i bez odczytu", async () => {
+      await zapisz(wejscie);
+      expect(loadSportAll).not.toHaveBeenCalled();
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("błąd RPC (stara baza) → zapis i tak ok", async () => {
+      const blad = vi.spyOn(console, "error").mockImplementation(() => {});
+      rpc.mockResolvedValue({ data: null, error: { message: "function not found" } });
+      loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis("s1", "Rower", 42)]);
+      expect(await zapisz(rower)).toEqual({ ok: true });
+      expect(blad).toHaveBeenCalled();
+      blad.mockRestore();
+    });
   });
 });

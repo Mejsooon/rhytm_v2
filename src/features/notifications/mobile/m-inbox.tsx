@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Bell, ChevronLeft, Settings } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { IKONY, useInbox } from "../inbox";
+import { ikonaRodzaju, useInbox } from "../inbox";
 
 const IKONA_LINK = "grid size-11 flex-none place-items-center rounded-md text-foreground";
 
@@ -63,7 +63,7 @@ export function MInbox() {
         <section key={grupa} aria-label={grupa}>
           <div className="border-y border-border bg-panel px-4 pt-3 pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{grupa}</div>
           {wpisy.map((w) => {
-            const { Ikona, klasa } = IKONY[w.kind];
+            const { Ikona, klasa } = ikonaRodzaju(w.kind);
             return (
               <button
                 key={w.id}

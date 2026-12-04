@@ -95,6 +95,26 @@ export async function saveGoals(input: {
   return { ok: true };
 }
 
+// Format godziny (Wygląd i region): tylko 24 h albo 12 h
+export async function saveClock(
+  clock: "24" | "12",
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  if (clock !== "24" && clock !== "12")
+    return { ok: false, message: "Wybierz format 24 h albo 12 h." };
+
+  const { error } = await supabase.from("profiles").update({ clock }).eq("user_id", user.id);
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 const sportySchema = z
   .record(
     z.string().min(1).max(40),

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Database } from "@/types/database";
 import { loadDraft } from "./load-draft";
+import { resumeStep } from "./model";
 
 type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 
@@ -58,7 +59,7 @@ describe("loadDraft", () => {
       uses: [],
       weeklyWorkouts: 3,
       weeklyKm: 25,
-      sleepGoalMin: 480,
+      otherSports: [],
       blocks: [],
       source: null,
       notify: { perm: false, before: true, renew: true, habits: false },
@@ -90,5 +91,32 @@ describe("loadDraft", () => {
       blocks: [blok],
       notify: { perm: true, before: false, renew: false, habits: true },
     });
+  });
+
+  it("inne sporty wracają z tracked_sports (nazwa z listy albo z wielką literą), bez biegania i siłowni", () => {
+    const draft = loadDraft(
+      {
+        ...pusty,
+        roles: ["oth"],
+        tracked_sports: {
+          run: { on: true, goal: null },
+          "pole dance": { on: true, goal: 2 },
+          kajaki: { on: true, goal: 1 },
+          joga: { on: false, goal: 3 },
+        },
+      },
+      null,
+    );
+    expect(draft.otherSports).toEqual([
+      { name: "Pole dance", goal: 2 },
+      { name: "Kajaki", goal: 1 },
+    ]);
+  });
+
+  it("konto na „Przypomnieniach” starego kreatora (onboarding_step 4) wraca na krok 4 z zapisanymi blokami", () => {
+    const blok = { title: "Zajęcia", start: "08:00", end: "09:30", category: "Studia" as const, saved: true };
+    const profil = { ...pusty, onboarding_step: 4, display_name: "Ala", roles: ["studia", "subs", "habits"] };
+    expect(resumeStep(profil.onboarding_step)).toBe(4);
+    expect(loadDraft(profil, null, [blok])).toMatchObject({ name: "Ala", uses: ["studia"], blocks: [blok] });
   });
 });

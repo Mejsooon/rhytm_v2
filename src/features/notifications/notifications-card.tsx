@@ -34,6 +34,8 @@ export type NotificationSettings = {
   quiet: boolean;
   quietFrom: string; // 'HH:MM'
   quietTo: string; // 'HH:MM'
+  // null = baza bez nowych kolumn (przed migracją) → bez czterech nowych wierszy, tylko web
+  extra?: { sport: boolean; records: boolean; streaks: boolean; renewed: boolean } | null;
 };
 
 // Wiersz .nrow: 14 px w pionie, linia rgba(0,0,0,.06) między wierszami, bez linii pod ostatnim
@@ -109,6 +111,14 @@ const RODZAJE = [
   },
 ] as const;
 
+// Nowe rodzaje (makieta NWSettingsNotifications): tylko web, po odnowieniach subskrypcji, w tej kolejności
+const NOWE_RODZAJE = [
+  { klucz: "sport", pole: "sport_enabled", tytul: "Trening w planie", opis: "Rano o 8:00 w dniu zaplanowanego treningu" },
+  { klucz: "records", pole: "records_enabled", tytul: "Nowe rekordy", opis: "Po zapisaniu treningu, w którym padł rekord" },
+  { klucz: "streaks", pole: "streaks_enabled", tytul: "Serie nawyków", opis: "Przy 7, 10, 14, 21 i 30 dniach, potem co 30" },
+  { klucz: "renewed", pole: "renewed_enabled", tytul: "Odnowione subskrypcje", opis: "W dniu odnowienia" },
+] as const;
+
 // Podpis przełącznika push dla stanów innych niż „włączony”
 const PODPISY: Record<Exclude<PushStan, "wlaczony">, string> = {
   ladowanie: "Sprawdzam to urządzenie…",
@@ -151,11 +161,19 @@ export function NotificationsCard({
   const mozeTest = wlaczony && activeDevices > 0;
 
   // Zapis pola (albo pary godzin): od razu na ekranie, przy błędzie powrót do zapisanej wartości
+  // „extra” scalamy po podkluczach, żeby szybkie dwa przełączenia nie nadpisywały się przy zapisie i cofnięciu
   async function zapisz(
-    zmiana: Partial<NotificationSettings>,
+    zmiana: Omit<Partial<NotificationSettings>, "extra"> & {
+      extra?: Partial<NonNullable<NotificationSettings["extra"]>>;
+    },
     patch: Parameters<typeof saveNotificationSettings>[0],
   ) {
-    setWartosci((w) => ({ ...w, ...zmiana }));
+    const scal = (baza: NotificationSettings, zm: Partial<NotificationSettings>): NotificationSettings => ({
+      ...baza,
+      ...zm,
+      extra: zm.extra && baza.extra ? { ...baza.extra, ...zm.extra } : (zm.extra ?? baza.extra),
+    });
+    setWartosci((w) => scal(w, zmiana as Partial<NotificationSettings>));
     if (zmiana.habits !== undefined) onHabitsChange?.(zmiana.habits);
     let wynik: Awaited<ReturnType<typeof saveNotificationSettings>>;
     try {
@@ -164,15 +182,21 @@ export function NotificationsCard({
       wynik = { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
     }
     if (wynik.ok) {
-      zapisane.current = { ...zapisane.current, ...zmiana };
+      zapisane.current = scal(zapisane.current, zmiana as Partial<NotificationSettings>);
       return;
     }
     // Cofamy tylko pola tej zmiany (inne mogły się w międzyczasie zapisać)
     const cofniete: Partial<NotificationSettings> = {};
     for (const k of Object.keys(zmiana) as (keyof NotificationSettings)[]) {
+      if (k === "extra") continue;
       (cofniete as Record<string, unknown>)[k] = zapisane.current[k];
     }
-    setWartosci((w) => ({ ...w, ...cofniete }));
+    // Z „extra” wracają tylko podklucze tej zmiany
+    const extraZapisane = zapisane.current.extra;
+    const cofnieteExtra: Record<string, boolean> = {};
+    if (zmiana.extra && extraZapisane)
+      for (const k of Object.keys(zmiana.extra) as (keyof typeof extraZapisane)[]) cofnieteExtra[k] = extraZapisane[k];
+    setWartosci((w) => scal(w, { ...cofniete, ...(zmiana.extra ? { extra: cofnieteExtra as NonNullable<NotificationSettings["extra"]> } : {}) }));
     if (cofniete.habits !== undefined) onHabitsChange?.(cofniete.habits);
     setKomunikat({ ok: false, tekst: wynik.message });
   }
@@ -309,6 +333,27 @@ export function NotificationsCard({
             />
           </div>
         ))}
+
+        {wartosci.extra &&
+          NOWE_RODZAJE.map((r) => {
+            const extra = wartosci.extra!;
+            return (
+              <div key={r.klucz} className={cn(WIERSZ, "max-[799px]:hidden")}>
+                <div>
+                  <div className="font-medium">{r.tytul}</div>
+                  <div className="text-[13px] text-muted-foreground">{r.opis}</div>
+                </div>
+                <Switch
+                  checked={extra[r.klucz]}
+                  ariaLabel={r.tytul}
+                  onChange={(v) => {
+                    setKomunikat(null);
+                    void zapisz({ extra: { [r.klucz]: v } }, { [r.pole]: v });
+                  }}
+                />
+              </div>
+            );
+          })}
 
         <div className={cn(WIERSZ, "max-[799px]:flex-wrap")}>
           <div>

@@ -108,9 +108,21 @@ export const onboardingStepSchemas = {
       .int("Podaj liczbę 1–14.")
       .min(1, "Podaj liczbę 1–14.")
       .max(14, "Podaj liczbę 1–14."),
-    sleep_goal_min: sleepGoal,
+    // Inne sporty: nazwa jak w activity_kinds i kluczu tracked_sports (bez powtórzeń po małych literach)
+    other_sports: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1, "Podaj nazwę sportu.").max(40, "Nazwa może mieć maksymalnie 40 znaków."),
+          goal: z.number().int("Podaj liczbę 1–14.").min(1, "Podaj liczbę 1–14.").max(14, "Podaj liczbę 1–14."),
+        }),
+      )
+      .max(20, "Maksymalnie 20 sportów.")
+      .refine((l) => bezDuplikatow(l.map((s) => s.name.toLowerCase())), "Sporty nie mogą się powtarzać.")
+      .default([]),
   }),
-  3: z.object({
+  // Kalendarz zapisuje tylko postęp; strict, żeby bloki ze starej karty kreatora nie zginęły po cichu
+  3: z.object({}).strict(),
+  4: z.object({
     blocks: z
       .array(
         z
@@ -124,7 +136,7 @@ export const onboardingStepSchemas = {
       )
       .max(12, "Maksymalnie 12 bloków."),
   }),
-  4: z.object({
+  5: z.object({
     referral_source: sourceKey.nullable(),
     push_enabled: z.boolean(),
     before: z.boolean(),

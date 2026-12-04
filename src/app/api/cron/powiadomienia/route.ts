@@ -15,7 +15,8 @@ const bodySchema = z.object({
         endpoint: z.string().min(1).max(1000).startsWith("https://"),
         p256dh: z.string().min(1).max(1000),
         auth: z.string().min(1).max(1000),
-        kind: z.enum(["habit", "block", "renewal"]),
+        // Rodzaj tylko do logu: nieznany (np. z nowszej bazy) pomijamy wierszem, nie odrzucamy całej paczki
+        kind: z.string().min(1).max(50),
         title: z.string().max(300),
         body: z.string().max(1000),
         tag: z.string().max(300),
@@ -24,6 +25,8 @@ const bodySchema = z.object({
     )
     .max(1000),
 });
+
+const ZNANE_RODZAJE = ["habit", "block", "renewal", "sport", "renewed", "record", "streak"];
 
 // Ile powiadomień wysyłamy naraz (każde ma własny timeout 10 s)
 const PACZKA = 50;
@@ -57,7 +60,9 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: "bad request" }, { status: 400 });
   }
-  const notifications = parsed.data.notifications;
+  const notifications = parsed.data.notifications.filter((n) => ZNANE_RODZAJE.includes(n.kind));
+  const pominiete = parsed.data.notifications.length - notifications.length;
+  if (pominiete > 0) console.error(`Pominięto powiadomienia o nieznanym rodzaju: ${pominiete}`);
 
   // Brak konfiguracji zdradzamy dopiero po poprawnym tokenie. Zmienne Supabase sprawdzamy przed wysyłką,
   // bo bez nich nie da się usunąć wygasłych subskrypcji.

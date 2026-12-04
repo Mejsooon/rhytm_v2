@@ -4,6 +4,7 @@ import type { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { todayIso } from "@/components/controls/calendar-math";
@@ -13,13 +14,21 @@ import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import { EXERCISE_LIBRARY } from "./library";
+import { loadSetsHistory, loadSportAll } from "./load-sport";
 import {
+  effectiveKg,
+  epley1rm,
+  formatDuration,
+  formatKg,
+  isBodyweightKind,
   kindOf,
+  recordSetIds,
   RUN_KIND_LABEL,
   runKcal,
   type RunKind,
   type TemplateItemRow,
 } from "./model";
+import { runRecords } from "./overview-model";
 import {
   exerciseInputSchema,
   exerciseMetaSchema,
@@ -213,6 +222,8 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
   let sessionId: string;
   // Waga z chwili biegu: przy edycji wykonanego biegu zostaje zapisana wcześniej
   let waga: number | null = null;
+  // Wynik biegu sprzed edycji: powiadomienie o rekordzie tylko, gdy edycja go poprawia
+  let poprzedni: { distance_km: number | null; duration_s: number | null } | null = null;
   if (dane.id) {
     const { data: zmienione, error } = await supabase
       .from("sport_sessions")
@@ -228,11 +239,12 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
 
     const { data: stary, error: bladBiegu } = await supabase
       .from("runs")
-      .select("weight_kg_snapshot")
+      .select("weight_kg_snapshot, distance_km, duration_s")
       .eq("session_id", sessionId)
       .maybeSingle();
     if (bladBiegu) return { ok: false, message: BLAD_ZAPISU };
     waga = stary?.weight_kg_snapshot ?? null;
+    poprzedni = stary;
   } else {
     const { data: nowa, error } = await supabase
       .from("sport_sessions")
@@ -272,6 +284,46 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
       await supabase.from("sport_sessions").delete().eq("id", sessionId);
       return { ok: false, message: BLAD_ZAPISU };
     }
+  }
+
+  // Rekordy biegu jako powiadomienia — jak karta rekordów (runRecords); rekordem jest klucz, którego wynik należy
+  // do tej sesji, bije inne biegi i własny wynik sprzed edycji, a klucz miał wcześniejszy wynik innego biegu.
+  // Ref sesja:klucz — baza nie powtórzy go tego samego dnia. Best-effort w after(): stara baza bez funkcji albo
+  // błąd odczytu nie psują zapisu.
+  if (wykonany) {
+    after(async () => {
+      try {
+        const wpisy = await loadSportAll(supabase, user.id);
+        const ten = wpisy.find((i) => i.key === `s:${sessionId}`);
+        if (!ten) return;
+        // Ta sesja na końcu: przy remisie rekord zostaje przy starszym wyniku
+        const reszta = wpisy.filter((i) => i !== ten);
+        const przed = new Set(runRecords(reszta, formatDuration).map((r) => r.key));
+        // Wersja sprzed edycji jako osobny wpis: remis z nią (edycja bez poprawy) zostawia rekord przy niej
+        const stary = poprzedni && {
+          ...ten,
+          key: "poprzedni",
+          distanceKm: poprzedni.distance_km,
+          durationS: poprzedni.duration_s,
+          planned: poprzedni.duration_s === null,
+        };
+        for (const r of runRecords([...reszta, ...(stary ? [stary] : []), ten], formatDuration)) {
+          if (r.itemKey !== ten.key || !przed.has(r.key)) continue;
+          // „BJJ”, „CrossFit” — skrót albo wielka litera w pierwszym słowie zostaje
+          const nazwa = /\p{Lu}/u.test(r.label.split(" ")[0].slice(1)) ? r.label : r.label.charAt(0).toLocaleLowerCase("pl") + r.label.slice(1);
+          const { error: bladRpc } = await supabase.rpc("add_event_notification", {
+            p_kind: "record",
+            p_ref: `${sessionId}:${r.key}`,
+            p_title: `Nowy rekord: ${nazwa}`,
+            p_body: `Sport · ${r.value}`,
+            p_url: "/sport",
+          });
+          if (bladRpc) console.error("add_event_notification (rekord biegu):", bladRpc.message);
+        }
+      } catch (e) {
+        console.error("Powiadomienie o rekordzie biegu:", e);
+      }
+    });
   }
 
   revalidateSport();
@@ -928,7 +980,7 @@ export async function finishWorkout(
   if (!profil) return { ok: false, message: BLAD_ZAPISU };
   const { data: sesja, error: bladSesji } = await supabase
     .from("sport_sessions")
-    .select("id, start_local, started_at")
+    .select("id, start_local, started_at, completed")
     .eq("id", id)
     .eq("user_id", user.id)
     .eq("type", "gym")
@@ -988,6 +1040,51 @@ export async function finishWorkout(
   if (error) return { ok: false, message: BLAD_ZAPISU };
   if (!zmienione || zmienione.length === 0)
     return { ok: false, message: BRAK_TRENINGU };
+
+  // Rekordy jako powiadomienia — jak plakietki w podsumowaniu (recordSetIds); pierwszy wynik ćwiczenia nie jest
+  // rekordem. Ponowne zakończenie pomijamy (bez duplikatu innego dnia). Best-effort: stara baza bez funkcji
+  // albo błąd odczytu nie psują zakończenia treningu; after() — zapis wraca, zanim zacznie się ta praca.
+  if (!sesja.completed) {
+    after(async () => {
+      try {
+        const { data: serieSesji, error: bladSerii } = await supabase
+          .from("gym_sets")
+          .select("exercise_id")
+          .eq("session_id", id)
+          .eq("user_id", user.id);
+        if (bladSerii) throw new Error(bladSerii.message);
+        const ids = [...new Set((serieSesji ?? []).map((s) => s.exercise_id))];
+        const historia = await loadSetsHistory(supabase, user.id, ids);
+        const tenTrening = historia.find((h) => h.sessionId === id)?.sets ?? [];
+        const { data: cwiczenia, error: bladCwiczen } = ids.length
+          ? await supabase.from("exercises").select("id, name, kind, bodyweight").eq("user_id", user.id).in("id", ids)
+          : { data: [], error: null };
+        if (bladCwiczen) throw new Error(bladCwiczen.message);
+        for (const e of cwiczenia ?? []) {
+          const bw = isBodyweightKind(kindOf(e));
+          const rekordowe = recordSetIds(historia, e.id, bw, profil.weightKg);
+          const rekord = tenTrening.find((s) => rekordowe.has(s.id));
+          const kg = rekord ? effectiveKg(rekord.weight_kg, bw, profil.weightKg) : null;
+          if (!rekord || kg === null) continue;
+          // „przysiad”, ale „OHP” czy „CrossFit” — skrót albo wielka litera w pierwszym słowie zostaje
+          const nazwa = /\p{Lu}/u.test(e.name.split(" ")[0].slice(1)) ? e.name : e.name.charAt(0).toLocaleLowerCase("pl") + e.name.slice(1);
+          const { error: bladRpc } = await supabase.rpc("add_event_notification", {
+            p_kind: "record",
+            p_ref: `${id}:${e.id}`,
+            p_title: `Nowy rekord: ${nazwa}`,
+            // Jak w makiecie i podsumowaniu treningu: szacowany 1RM (Epley); bez powtórzeń sam ciężar
+            p_body: rekord.reps
+              ? `Sport · szacowany 1RM ${formatKg(epley1rm(kg, rekord.reps))} kg`
+              : `Sport · ${formatKg(kg)} kg`,
+            p_url: "/sport",
+          });
+          if (bladRpc) console.error("add_event_notification (rekord):", bladRpc.message);
+        }
+      } catch (e) {
+        console.error("Powiadomienie o rekordzie:", e);
+      }
+    });
+  }
 
   revalidateSport();
   revalidatePath("/sport/trening/[id]", "page");

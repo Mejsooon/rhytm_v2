@@ -12,6 +12,7 @@ import { AppSidebar } from "./app-sidebar";
 import { loadSidebar } from "./load-sidebar";
 import { SidebarStateProvider } from "./sidebar-state";
 import { TabBar } from "./tab-bar";
+import { OfflineBar } from "./offline-bar";
 import { LimitDialog } from "@/features/plan/limit-dialog";
 import { LIMITS, type LimitKind } from "@/features/plan/limits";
 import { loadPlan, loadUsage } from "@/features/plan/load-plan";
@@ -103,6 +104,7 @@ async function Powloka({
         />
         {/* Telefon: odstęp na dolny pasek i boczne wcięcia ekranu (notch w poziomie) */}
         <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none min-[800px]:bg-[#fafafa] pb-(--tabbar-h) max-[799px]:pr-[env(safe-area-inset-right)] max-[799px]:pl-[env(safe-area-inset-left)] min-[800px]:pb-0">
+          <OfflineBar />
           {children}
         </main>
         <TabBar />

@@ -504,9 +504,13 @@ export type Database = {
           quiet_enabled: boolean;
           quiet_from: string;
           quiet_to: string;
+          records_enabled: boolean;
           renewal_days_before: number;
           renewal_hour: number;
           renewals_enabled: boolean;
+          renewed_enabled: boolean;
+          sport_enabled: boolean;
+          streaks_enabled: boolean;
           user_id: string;
           weekly_summary: boolean;
           weekly_summary_at: string;
@@ -520,9 +524,13 @@ export type Database = {
           quiet_enabled?: boolean;
           quiet_from?: string;
           quiet_to?: string;
+          records_enabled?: boolean;
           renewal_days_before?: number;
           renewal_hour?: number;
           renewals_enabled?: boolean;
+          renewed_enabled?: boolean;
+          sport_enabled?: boolean;
+          streaks_enabled?: boolean;
           user_id: string;
           weekly_summary?: boolean;
           weekly_summary_at?: string;
@@ -536,9 +544,13 @@ export type Database = {
           quiet_enabled?: boolean;
           quiet_from?: string;
           quiet_to?: string;
+          records_enabled?: boolean;
           renewal_days_before?: number;
           renewal_hour?: number;
           renewals_enabled?: boolean;
+          renewed_enabled?: boolean;
+          sport_enabled?: boolean;
+          streaks_enabled?: boolean;
           user_id?: string;
           weekly_summary?: boolean;
           weekly_summary_at?: string;
@@ -1269,6 +1281,16 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      add_event_notification: {
+        Args: {
+          p_kind: string;
+          p_ref: string;
+          p_title: string;
+          p_body: string;
+          p_url: string;
+        };
+        Returns: boolean;
+      };
       change_field_type: {
         Args: {
           p_config: Json;

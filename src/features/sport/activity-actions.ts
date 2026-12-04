@@ -2,11 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { activityKcal, activityKinds } from "./activities";
+import { loadSportAll } from "./load-sport";
+import { formatDuration } from "./model";
+import { runRecords } from "./overview-model";
 import { idSchema, isoDateSchema } from "./schemas";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -73,6 +77,17 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
     completed: a.done,
     show_in_calendar: a.showInCalendar,
   };
+  // Stan sprzed edycji: powiadomienie o rekordzie tylko, gdy edycja go poprawia
+  let poprzedni: { completed: boolean; kind: string; distance_km: number | null } | null = null;
+  if (a.id) {
+    const [staraSesja, staraAktywnosc] = await Promise.all([
+      supabase.from("sport_sessions").select("completed").eq("id", a.id).eq("user_id", user.id).maybeSingle(),
+      supabase.from("activities").select("kind, distance_km").eq("session_id", a.id).eq("user_id", user.id).maybeSingle(),
+    ]);
+    if (staraSesja.error || staraAktywnosc.error) return { ok: false, message: BLAD_ZAPISU };
+    if (staraSesja.data && staraAktywnosc.data) poprzedni = { completed: staraSesja.data.completed, ...staraAktywnosc.data };
+  }
+
   let sessionId = a.id;
   if (sessionId) {
     const { data, error } = await supabase
@@ -93,12 +108,13 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
     sessionId = data.id;
   }
 
+  const dystans = (znany?.hasDistance ?? a.hasDistance) ? a.distanceKm : null;
   const { error } = await supabase.from("activities").upsert(
     {
       session_id: sessionId,
       user_id: user.id,
       kind: nazwa,
-      distance_km: (znany?.hasDistance ?? a.hasDistance) ? a.distanceKm : null,
+      distance_km: dystans,
       duration_s: a.durationS,
       difficulty: a.difficulty,
       kcal: a.done ? activityKcal(znany?.met ?? 5, a.durationS, profil.data?.weight_kg ?? null) : null,
@@ -109,6 +125,45 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
     // Nowa sesja bez danych aktywności nie zostaje
     if (!a.id) await supabase.from("sport_sessions").delete().eq("id", sessionId);
     return { ok: false, message: BLAD_ZAPISU };
+  }
+
+  // Najdłuższa trasa rodzaju jako powiadomienie — jak saveRun (runRecords, klucz o:<rodzaj>, pierwszy wynik
+  // nie jest rekordem, edycja bez poprawy też nie). Best-effort w after(): stara baza bez funkcji nie psuje zapisu.
+  if (a.done && dystans !== null) {
+    const id = sessionId;
+    after(async () => {
+      try {
+        const wpisy = await loadSportAll(supabase, user.id);
+        const ten = wpisy.find((i) => i.key === `s:${id}`);
+        if (!ten) return;
+        // Ta sesja na końcu: przy remisie rekord zostaje przy starszym wyniku
+        const reszta = wpisy.filter((i) => i !== ten);
+        const przed = new Set(runRecords(reszta, formatDuration).map((r) => r.key));
+        // Wersja sprzed edycji jako osobny wpis: remis z nią (edycja bez poprawy) zostawia rekord przy niej
+        const stary = poprzedni && {
+          ...ten,
+          key: "poprzedni",
+          title: poprzedni.kind,
+          distanceKm: poprzedni.distance_km,
+          planned: !poprzedni.completed,
+        };
+        for (const r of runRecords([...reszta, ...(stary ? [stary] : []), ten], formatDuration)) {
+          if (r.itemKey !== ten.key || !przed.has(r.key)) continue;
+          // „BJJ”, „CrossFit” — skrót albo wielka litera w pierwszym słowie zostaje
+          const nazwa = /\p{Lu}/u.test(r.label.split(" ")[0].slice(1)) ? r.label : r.label.charAt(0).toLocaleLowerCase("pl") + r.label.slice(1);
+          const { error: bladRpc } = await supabase.rpc("add_event_notification", {
+            p_kind: "record",
+            p_ref: `${id}:${r.key}`,
+            p_title: `Nowy rekord: ${nazwa}`,
+            p_body: `Sport · ${r.value}`,
+            p_url: "/sport",
+          });
+          if (bladRpc) console.error("add_event_notification (rekord aktywności):", bladRpc.message);
+        }
+      } catch (e) {
+        console.error("Powiadomienie o rekordzie aktywności:", e);
+      }
+    });
   }
 
   revalidatePath("/sport");

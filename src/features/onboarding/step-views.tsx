@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 
 import type { OnboardingDraft, Step } from "./model";
+import { StepCalendar } from "./steps/step-calendar";
 import { StepFirstDay } from "./steps/step-first-day";
 import { StepProfile } from "./steps/step-profile";
 import { StepReminders } from "./steps/step-reminders";
-import { StepUses } from "./steps/step-uses";
+import { StepModules } from "./steps/step-modules";
 
 export type StepViewProps = {
   draft: OnboardingDraft;
@@ -22,7 +23,8 @@ export type StepViewProps = {
 // Rejestr widoków kroków: kreator renderuje <STEP_VIEWS[step] {...props} /> jako komponent (widoki mogą używać hooków)
 export const STEP_VIEWS: Record<Step, (props: StepViewProps) => ReactNode> = {
   1: StepProfile,
-  2: StepUses,
-  3: StepFirstDay,
-  4: StepReminders,
+  2: StepModules,
+  3: StepCalendar,
+  4: StepFirstDay,
+  5: StepReminders,
 };

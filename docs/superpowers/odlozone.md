@@ -408,3 +408,23 @@ Z przeglądów zadań 1-11 (ledger `.superpowers/sdd/2026-12-04-redesign-webu/pr
 **⌘K, onboarding i Ustawienia (zadanie 11)**
 - Podświetlenie trafienia na aktywnym wierszu ⌘K prawie niewidoczne (jak w makiecie).
 - Teksty bez odpowiednika w makiecie (motyw, daty, anulowanie Pro, siatka) na etap 7 albo później.
+## Northwind, etap 7 web (2026-12-04)
+Z przeglądów zadań 1-11 (ledger `.superpowers/sdd/2026-12-04-northwind-etap-7-web/progress.md`, pełne listy w `task-N-review.md`).
+
+**Powiadomienia: serie nawyków (zadanie 3)**
+- Okno 400 dni w liczeniu serii: progi powyżej 400 dni nie odpalą.
+
+**Konto: reset i usunięcie (zadanie 6)**
+- Karta maila na resecie mówi „ważny 60 min” zamiast „wygasa o HH:MM”.
+- Środkowy punkt osi „Ostatni tydzień…” ma własny tekst (do potwierdzenia przez Mejsona).
+
+**Onboarding (zadanie 8)**
+- Do decyzji: przypomnienie „Przed blokiem” 5 min zamiast 10 z makiety; fioletowa „Praca” w podglądzie; krok 3 na telefonie z opisem webu; tytuł kroku 1 z makiety.
+
+**Ustawienia (zadanie 9)**
+- Długi łańcuch klas `SEKCJE` w `[zakladka]/page.tsx`.
+- Nadpisanie `!bg` w stopce usunięcia konta (`delete-account-card.tsx`).
+
+**Plan i płatności (zadanie 10)**
+- Pominięte: daty odnowienia, lista faktur, „Wznów” (płatności nieaktywne).
+

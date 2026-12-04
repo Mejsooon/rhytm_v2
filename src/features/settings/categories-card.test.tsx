@@ -65,12 +65,25 @@ describe("CategoriesCard", () => {
   });
 
   it("lista kategorii ma na webie ciaśniejszy padding karty", () => {
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     expect(screen.getByRole("list").parentElement).toHaveClass("min-[800px]:py-1");
   });
 
+  it("liczba bloków przy kategorii z odmianą; brak wpisu = 0 bloków", () => {
+    render(<CategoriesCard categories={kategorie} blockCounts={{ k1: 1, k2: 3 }} />);
+    expect(within(wiersz("Nauka")).getByText("1 blok")).toBeInTheDocument();
+    expect(within(wiersz("Praca")).getByText("3 bloki")).toBeInTheDocument();
+    expect(within(wiersz("Sport")).getByText("0 bloków")).toBeInTheDocument();
+  });
+
+  it("odmiana 7 bloków i opis karty z liczbą kategorii", () => {
+    render(<CategoriesCard categories={kategorie} blockCounts={{ k1: 7 }} />);
+    expect(within(wiersz("Nauka")).getByText("7 bloków")).toBeInTheDocument();
+    expect(screen.getByText("3 kategorie · kolor bloku zależy od kategorii")).toBeInTheDocument();
+  });
+
   it("pokazuje tytuł, opis i „+ Kategoria”", () => {
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     expect(screen.getByText("Kategorie")).toBeInTheDocument();
     expect(
       screen.getByText("Kolory i kolejność kategorii w kalendarzu."),
@@ -81,7 +94,7 @@ describe("CategoriesCard", () => {
   });
 
   it("systemowa „Sport” ma plakietkę, bez „Usuń” i bez edycji nazwy, ale z ukrywaniem i ruchem", () => {
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     const sport = within(wiersz("Sport"));
     expect(sport.getByText("systemowa")).toBeInTheDocument();
     expect(sport.queryByRole("button", { name: "Usuń" })).toBeNull();
@@ -91,7 +104,7 @@ describe("CategoriesCard", () => {
   });
 
   it("pierwsza nie ma „W górę”, ostatnia nie ma „W dół”", () => {
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     expect(
       within(wiersz("Nauka")).queryByRole("button", { name: "W górę" }),
     ).toBeNull();
@@ -101,7 +114,7 @@ describe("CategoriesCard", () => {
   });
 
   it("„W dół” przy pierwszej → moveCategory(dir: 1) i od razu nowa kolejność", async () => {
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     await userEvent.click(
       within(wiersz("Nauka")).getByRole("button", { name: "W dół" }),
     );
@@ -117,7 +130,7 @@ describe("CategoriesCard", () => {
       ok: false,
       message: "Nie udało się zapisać. Spróbuj ponownie.",
     });
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     await userEvent.click(
       within(wiersz("Nauka")).getByRole("button", { name: "W dół" }),
     );
@@ -131,7 +144,7 @@ describe("CategoriesCard", () => {
   });
 
   it("„Ukryj” → setCategoryHidden i przycisk zmienia się na „Pokaż”", async () => {
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     await userEvent.click(
       within(wiersz("Praca")).getByRole("button", { name: "Ukryj" }),
     );
@@ -143,7 +156,7 @@ describe("CategoriesCard", () => {
 
   it("błąd ukrywania cofa przycisk", async () => {
     setCategoryHidden.mockResolvedValue({ ok: false, message: "Błąd." });
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     await userEvent.click(
       within(wiersz("Praca")).getByRole("button", { name: "Ukryj" }),
     );
@@ -154,7 +167,7 @@ describe("CategoriesCard", () => {
   });
 
   it("„Usuń” → potwierdzenie → deleteCategory, wiersz znika dopiero po sukcesie", async () => {
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     await userEvent.click(
       within(wiersz("Praca")).getByRole("button", { name: "Usuń" }),
     );
@@ -169,7 +182,7 @@ describe("CategoriesCard", () => {
   });
 
   it("anulowanie potwierdzenia nie usuwa", async () => {
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     await userEvent.click(
       within(wiersz("Praca")).getByRole("button", { name: "Usuń" }),
     );
@@ -186,7 +199,7 @@ describe("CategoriesCard", () => {
       ok: false,
       message: "Nie udało się zapisać. Spróbuj ponownie.",
     });
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     await userEvent.click(
       within(wiersz("Praca")).getByRole("button", { name: "Usuń" }),
     );
@@ -202,7 +215,7 @@ describe("CategoriesCard", () => {
 
   it("klik w nazwę otwiera edycję i zapis aktualizuje wiersz", async () => {
     updateCategory.mockResolvedValue({ ok: true });
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     await userEvent.click(
       within(wiersz("Praca")).getByRole("button", { name: "Praca" }),
     );
@@ -223,7 +236,7 @@ describe("CategoriesCard", () => {
 
   it("„+ Kategoria” dodaje nową kategorię na końcu", async () => {
     createCategory.mockResolvedValue({ ok: true, id: "k9" });
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     await userEvent.click(screen.getByRole("button", { name: "+ Kategoria" }));
     await userEvent.type(screen.getByLabelText("Nazwa"), "Języki");
     await userEvent.click(
@@ -236,20 +249,20 @@ describe("CategoriesCard", () => {
   });
 
   it("nowe dane z serwera zastępują stan lokalny", () => {
-    const { rerender } = render(<CategoriesCard categories={kategorie} />);
-    rerender(<CategoriesCard categories={kategorie.slice(0, 1)} />);
+    const { rerender } = render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
+    rerender(<CategoriesCard categories={kategorie.slice(0, 1)} blockCounts={{}} />);
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("systemowa jako StatusBadge", () => {
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     const odznaka = within(wiersz("Sport")).getByText("systemowa");
     expect(odznaka).toHaveClass("bg-subtle", "font-medium", "rounded-sm");
     expect(odznaka.className).not.toContain("font-mono");
   });
 
   it("akcje wyrównane: strzałki kolejności w stałym miejscu w każdym wierszu", () => {
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     for (const nazwa of ["Nauka", "Praca", "Sport"]) {
       const li = wiersz(nazwa);
       // Slot strzałek ma stałą szerokość, także gdy strzałki brak (pierwsza/ostatnia)
@@ -273,6 +286,7 @@ describe("CategoriesCard", () => {
     render(
       <CategoriesCard
         categories={[{ ...kategorie[0], id: "kd", name: dluga }]}
+        blockCounts={{}}
       />,
     );
     const nazwa = within(wiersz(dluga)).getByRole("button", { name: dluga });
@@ -281,7 +295,7 @@ describe("CategoriesCard", () => {
   });
 
   it("pozycja strzałek: ↑ zawsze w lewym podslocie, ↓ w prawym", () => {
-    render(<CategoriesCard categories={kategorie} />);
+    render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     const podslot = (nazwa: string, slot: string) =>
       wiersz(nazwa).querySelector(`[data-slot="${slot}"]`) as HTMLElement;
     // Pierwszy wiersz: lewy pusty, prawy ma „W dół”

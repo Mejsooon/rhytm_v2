@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { AuthAside, AuthDevicesPreview } from "@/components/auth/auth-aside";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LinkExpired } from "@/features/auth/link-expired";
 import { NewPasswordForm } from "@/features/auth/new-password-form";
@@ -42,6 +43,17 @@ async function Ekran() {
       headerNote="krok 3 / 3"
       progress={{ step: 3, total: 3 }}
       phoneBack="/logowanie"
+      aside={
+        <AuthAside
+          pill="ostatni krok"
+          title="Wybierz nowe hasło."
+          text="Po zmianie wylogujemy Cię z pozostałych urządzeń."
+          label="Jak działa reset hasła"
+          stage
+        >
+          <AuthDevicesPreview />
+        </AuthAside>
+      }
     >
       <NewPasswordForm />
     </AuthShell>

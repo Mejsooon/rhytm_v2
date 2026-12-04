@@ -100,6 +100,24 @@ describe("POST /api/cron/powiadomienia", () => {
     expect(sendNotification).not.toHaveBeenCalled();
   });
 
+  it.each(["sport", "renewed", "record", "streak", "renewal"])("rodzaj %s jest wysyłany jak nawyk", async (kind) => {
+    sendNotification.mockResolvedValue({});
+    const res = await POST(makeRequest({ notifications: [{ ...nawykWoda, kind }] }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ sent: 1, failed: 0 });
+  });
+
+  it("nieznany rodzaj pomija tylko ten wiersz (stary kod / nowsza baza), reszta paczki idzie", async () => {
+    sendNotification.mockResolvedValue({});
+    const res = await POST(
+      makeRequest({ notifications: [{ ...nawykWoda, kind: "x" }, blokBieg] }),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ sent: 1, failed: 0 });
+    expect(sendNotification).toHaveBeenCalledTimes(1);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("nieznanym rodzaju"));
+  });
+
   it("zwraca 401 bez nagłówka Authorization", async () => {
     const res = await POST(makeRequest({ notifications: [nawykWoda] }, null));
     expect(res.status).toBe(401);
@@ -152,7 +170,7 @@ describe("POST /api/cron/powiadomienia", () => {
       { ...nawykWoda, p256dh: "" },
       { ...nawykWoda, title: "t".repeat(301) },
       { ...nawykWoda, body: "b".repeat(1001) },
-      { ...nawykWoda, kind: "inne" },
+      { ...nawykWoda, kind: "" },
     ]) {
       const res = await POST(makeRequest({ notifications: [zly] }));
       expect(res.status).toBe(400);

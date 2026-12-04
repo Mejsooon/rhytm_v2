@@ -138,7 +138,7 @@ export async function loadSportProfile(
 
 // Sesje siłowe z seriami. Serie i sesje czytamy stronami (PostgREST obcina odpowiedź do 1000 wierszy).
 // Z exerciseIds — tylko serie tych ćwiczeń; bez — wszystkie serie użytkownika.
-async function loadSetsHistory(
+export async function loadSetsHistory(
   supabase: SupabaseClient<Database>,
   userId: string,
   exerciseIds?: string[],

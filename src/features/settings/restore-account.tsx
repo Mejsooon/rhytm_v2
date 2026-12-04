@@ -2,15 +2,15 @@
 
 // Treść ekranu „Konto czeka na usunięcie” (/konto-usuniete, decyzja C3): data trwałego usunięcia,
 // „Przywróć konto”, pobranie danych (decyzja C18) i „Wyloguj”. Ramkę konta (AuthShell) dokłada strona.
-import { Clock } from "lucide-react";
+import { Clock, Download } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { Button } from "@/components/controls/button";
+import { StatusBadge } from "@/components/controls/status-badge";
 import { signOut } from "@/features/auth/actions";
 import { restoreAccount } from "./account-actions";
-
-const DZIEN_MS = 24 * 60 * 60 * 1000;
+import { DZIEN_MS, terminUsuniecia } from "./deletion-date";
 
 export function RestoreAccount({
   email,
@@ -24,22 +24,13 @@ export function RestoreAccount({
   const [blad, setBlad] = useState<string | null>(null);
   const [trwa, startTransition] = useTransition();
 
-  // Trwałe usunięcie: pg_cron (codziennie 03:41 UTC) usuwa konta z prośbą starszą niż 30 dni,
-  // więc konto znika przy pierwszym uruchomieniu po upływie 30 dni. Ostatni pewny dzień przywrócenia
-  // to dzień wcześniej. Daty po polsku w strefie z profilu („25 grudnia 2026”)
-  const prosba = new Date(requestedAt).getTime();
+  // Daty po polsku w strefie z profilu: telefon „25 grudnia 2026”, web „25.12.2026” i „25.12” (NWAccountDeletion)
+  const usuniecie = terminUsuniecia(requestedAt);
   let dataUsuniecia: string | null = null;
   let ostatniDzien: string | null = null;
-  if (!Number.isNaN(prosba)) {
-    const granica = new Date(prosba + 30 * DZIEN_MS);
-    let usuniecie = Date.UTC(
-      granica.getUTCFullYear(),
-      granica.getUTCMonth(),
-      granica.getUTCDate(),
-      3,
-      41,
-    );
-    if (usuniecie <= granica.getTime()) usuniecie += DZIEN_MS;
+  let dataWeb: string | null = null;
+  let dzienMiesiac: string | null = null;
+  if (usuniecie !== null) {
     const format = new Intl.DateTimeFormat("pl-PL", {
       day: "numeric",
       month: "long",
@@ -48,6 +39,13 @@ export function RestoreAccount({
     });
     dataUsuniecia = format.format(new Date(usuniecie));
     ostatniDzien = format.format(new Date(usuniecie - DZIEN_MS));
+    dataWeb = new Intl.DateTimeFormat("pl-PL", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      timeZone,
+    }).format(new Date(usuniecie));
+    dzienMiesiac = dataWeb.slice(0, 5);
   }
 
   function przywroc() {
@@ -65,12 +63,50 @@ export function RestoreAccount({
   }
 
   return (
-    <div className="flex flex-col items-center gap-4 text-center max-[799px]:mt-6">
-      <span className="flex size-10 items-center justify-center rounded-md border border-destructive-border bg-destructive-soft text-destructive-foreground shadow-xs">
+    <div className="flex flex-col items-center gap-4 text-center max-[799px]:mt-6 min-[800px]:items-start min-[800px]:text-left">
+      {/* Web (NWAccountDeletion): plakietka, tytuł 24 px, lista danych */}
+      <StatusBadge tone="red" size="lg" className="max-[799px]:hidden">
+        Zaplanowane usunięcie
+      </StatusBadge>
+      <h1 className="m-0 text-2xl leading-8 font-semibold tracking-[-0.02em] max-[799px]:hidden">
+        Konto zaplanowane do usunięcia
+      </h1>
+      <p className="m-0 leading-[1.55] text-[#52525b] max-[799px]:hidden">
+        Konto <span className="font-medium text-foreground">{email}</span>{" "}
+        zostanie usunięte na stałe
+        {dataWeb ? (
+          <>
+            {" "}
+            <span className="font-medium text-foreground tabular-nums">{dataWeb}</span>
+          </>
+        ) : null}
+        . Do tego czasu nic nie znika i możesz je przywrócić jednym kliknięciem.
+      </p>
+      <div
+        role="list"
+        aria-label="Co dzieje się z danymi"
+        className="w-full overflow-hidden rounded-xl border border-black/[.08] max-[799px]:hidden"
+      >
+        <div role="listitem" className="flex items-center justify-between gap-3 px-3.5 py-[11px]">
+          <span>Strony, kalendarz, sport, nawyki</span>
+          <StatusBadge tone="green">
+            {dzienMiesiac ? `zachowane do ${dzienMiesiac}` : "zachowane"}
+          </StatusBadge>
+        </div>
+        <div role="listitem" className="flex items-center justify-between gap-3 border-t border-black/[.06] px-3.5 py-[11px]">
+          <span>Sejf z hasłami</span>
+          <StatusBadge tone="green">
+            {dzienMiesiac ? `zachowany do ${dzienMiesiac}` : "zachowany"}
+          </StatusBadge>
+        </div>
+      </div>
+
+      {/* Telefon: bez zmian */}
+      <span className="flex size-10 items-center justify-center rounded-md border border-destructive-border bg-destructive-soft text-destructive-foreground shadow-xs min-[800px]:hidden">
         <Clock aria-hidden="true" className="size-5" strokeWidth={2} />
       </span>
-      <h1 className="m-0 text-xl font-semibold">Konto czeka na usunięcie</h1>
-      <p className="m-0 leading-normal text-muted-foreground">
+      <h1 className="m-0 text-xl font-semibold min-[800px]:hidden">Konto czeka na usunięcie</h1>
+      <p className="m-0 leading-normal text-muted-foreground min-[800px]:hidden">
         Konto <span className="font-medium text-foreground">{email}</span>{" "}
         zostanie trwale usunięte
         {dataUsuniecia ? (
@@ -95,14 +131,14 @@ export function RestoreAccount({
           {blad}
         </p>
       )}
-      <div className="flex w-full flex-col gap-2">
+      <div className="flex w-full gap-2 max-[799px]:flex-col">
         <Button
           size="lg"
           aria-disabled={trwa}
           onClick={() => {
             if (!trwa) przywroc();
           }}
-          className="w-full leading-[1.21] max-[799px]:text-[15px]"
+          className="leading-[1.21] max-[799px]:w-full max-[799px]:text-[15px] min-[800px]:flex-1"
         >
           Przywróć konto
         </Button>
@@ -110,14 +146,17 @@ export function RestoreAccount({
           asChild
           variant="secondary"
           size="lg"
-          className="w-full leading-[1.21] max-[799px]:text-[15px]"
+          className="leading-[1.21] max-[799px]:w-full max-[799px]:text-[15px]"
         >
           {/* Trasa API, nie strona — zwykły link z pobraniem pliku */}
           <a href="/api/eksport" download>
-            Pobierz dane (.json)
+            <Download aria-hidden="true" className="size-3.5 max-[799px]:hidden" strokeWidth={2} />
+            <span className="max-[799px]:hidden">Eksport danych</span>
+            <span className="min-[800px]:hidden">Pobierz dane (.json)</span>
           </a>
         </Button>
-        <form action={signOut} className="w-full">
+        {/* Na webie „Wyloguj się” jest w nagłówku strony */}
+        <form action={signOut} className="w-full min-[800px]:hidden">
           <Button
             type="submit"
             variant="ghost"
