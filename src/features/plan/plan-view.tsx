@@ -63,13 +63,19 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
             <CardDescription>{pro ? "Wszystko bez limitów." : "Bez karty i bez limitu czasu."}</CardDescription>
           </div>
         </CardHeader>
-        <dl className="m-0 flex flex-col px-6 pb-3 max-[799px]:px-4">
+        <dl className="m-0 flex flex-col gap-3 px-6 pb-6 max-[799px]:px-4 min-[800px]:gap-0 min-[800px]:pb-3">
           {NAZWY.map(([k, nazwa]) => {
             const pelne = !pro && usage[k] >= LIMITS[k];
             return (
               <div
                 key={k}
-                className="grid min-h-10 grid-cols-[1fr_1fr_auto] items-center gap-3 border-t border-black/[.06] first:border-t-0 max-[799px]:py-1 min-[800px]:grid-cols-[140px_minmax(0,1fr)_80px] min-[800px]:gap-4"
+                className={cn(
+                  "grid grid-cols-[1fr_1fr_auto] items-center gap-3 min-[800px]:min-h-10 min-[800px]:grid-cols-[140px_minmax(0,1fr)_80px] min-[800px]:gap-4 min-[800px]:border-t min-[800px]:border-black/[.06]",
+                  // makieta Free: Szablony treningów na górze (tylko web)
+                  !pro && k === "templates" && "min-[800px]:order-first",
+                  // pierwszy widoczny wiersz bez kreski
+                  k === (pro ? "pages" : "templates") && "min-[800px]:border-t-0",
+                )}
               >
                 <dt className="font-medium">{nazwa}</dt>
                 <dd aria-hidden="true" className="m-0 h-1.5 overflow-hidden rounded-full bg-black/[.06]">
@@ -97,7 +103,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
             <div
               role="group"
               aria-label="Okres rozliczenia"
-              className="inline-flex gap-1 rounded-[10px] bg-black/[.05] p-[3px]"
+              className="inline-flex gap-1 rounded-[10px] bg-black/[.05] p-[3px] max-[799px]:hidden"
             >
               {[false, true].map((roczny) => (
                 <button
@@ -153,7 +159,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
         </section>
       )}
 
-      <Card>
+      <Card className="max-[799px]:hidden">
         <CardHeader>
           <div>
             <CardTitle as="h2">Metoda płatności</CardTitle>
@@ -169,7 +175,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
         </div>
       </Card>
 
-      <Card>
+      <Card className="max-[799px]:hidden">
         <CardHeader>
           <div>
             <CardTitle as="h2">Faktury</CardTitle>
@@ -188,7 +194,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
 
       {pro && (
         <>
-          <Card>
+          <Card className="max-[799px]:hidden">
             <CardHeader className="items-center gap-6 pb-5">
               <div>
                 <CardTitle as="h2">Anuluj subskrypcję</CardTitle>
@@ -209,6 +215,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
             description="Płatności nie są jeszcze aktywne, więc niczego nie anulujemy. Pro zostaje na koncie bez opłat."
             cancelLabel="Zostaję przy Pro"
             confirmLabel="Anuluj subskrypcję"
+            destructive={false}
             onConfirm={() => {
               setAnuluj(false);
               toast("Płatności nie są jeszcze aktywne. Nic nie zostało anulowane.");
