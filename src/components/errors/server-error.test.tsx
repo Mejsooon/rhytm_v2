@@ -27,6 +27,32 @@ describe("ServerError", () => {
     expect(screen.getByRole("button", { name: "Kopiuj kod błędu" })).toHaveTextContent("Skopiowano");
   });
 
+  it("gdy schowek odmawia, zamiast „Skopiowano” jest „Nie udało się”", async () => {
+    writeText.mockRejectedValueOnce(new Error("odmowa"));
+    render(<ServerError error={{ digest: "abc" }} retry={() => {}} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Kopiuj kod błędu" }));
+    });
+    expect(screen.getByRole("button", { name: "Kopiuj kod błędu" })).toHaveTextContent("Nie udało się");
+  });
+
+  it("telefon: Odśwież tylko woła retry, bez blokady", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const retry = vi.fn();
+    render(<ServerError error={null} retry={retry} />);
+    fireEvent.click(screen.getByRole("button", { name: "Odśwież" }));
+    fireEvent.click(screen.getByRole("button", { name: "Odśwież" }));
+    expect(retry).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  it("odmontowanie czyści licznik (bez błędu po 900 ms)", () => {
+    const { unmount } = render(<ServerError error={null} retry={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Odśwież" }));
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("bez digestu nie ma pola z kodem", () => {
     render(<ServerError error={new Error("x")} retry={() => {}} />);
     expect(screen.queryByText(/kod:/)).toBeNull();

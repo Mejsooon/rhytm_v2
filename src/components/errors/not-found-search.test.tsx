@@ -13,13 +13,20 @@ describe("NotFoundSearch", () => {
     expect(screen.getAllByRole("link")).toHaveLength(6);
   });
 
-  it("„kos” zostawia tylko Kosz z adresem /ustawienia/kosz", () => {
+  it("„kos” pasuje do tytułu Kosz i opisu Subskrypcji („koszty”)", () => {
     render(<NotFoundSearch />);
     fireEvent.change(pole(), { target: { value: "kos" } });
     const linki = screen.getAllByRole("link");
-    expect(linki).toHaveLength(1);
-    expect(linki[0]).toHaveAttribute("href", "/ustawienia/kosz");
-    expect(linki[0]).toHaveTextContent("Kosz");
+    expect(linki).toHaveLength(2);
+    expect(linki.map((l) => l.getAttribute("href"))).toEqual(["/subskrypcje", "/ustawienia/kosz"]);
+  });
+
+  it("fraza z opisu: „sejf” znajduje Hasła, „bieganie” Sport", () => {
+    render(<NotFoundSearch />);
+    fireEvent.change(pole(), { target: { value: "sejf" } });
+    expect(screen.getByRole("link", { name: /Hasła/ })).toHaveAttribute("href", "/hasla");
+    fireEvent.change(pole(), { target: { value: "bieganie" } });
+    expect(screen.getByRole("link", { name: /Sport/ })).toHaveAttribute("href", "/sport");
   });
 
   it("„xyz” pokazuje komunikat o braku trafień", () => {

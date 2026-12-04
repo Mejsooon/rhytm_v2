@@ -110,9 +110,21 @@ describe("CommandMenu", () => {
     expect(searchAll).toHaveBeenCalledTimes(1);
   });
 
-  it("pusta fraza i zakres „Akcje”: lista przejść i akcji z zakresu; stopka o hasłach", () => {
+  it("pusta fraza: każdy zakres ma wiersze, a licznik chipa = długość listy", () => {
     otworz();
-    fireEvent.click(screen.getByRole("button", { name: /^Akcje/ }));
+    for (const [nazwa, oczekiwane] of [
+      ["Strony", ["Subskrypcje", "Hasła", "Kosz"]],
+      ["Sport", ["Sport"]],
+      ["Nawyki", ["Nawyki i sen", "Archiwum nawyków"]],
+      ["Akcje", null],
+    ] as const) {
+      const chip = within(screen.getByRole("group", { name: "Zakres wyszukiwania" })).getByRole("button", { name: new RegExp(`^${nazwa}`) });
+      fireEvent.click(chip);
+      const opcje = screen.getAllByRole("option");
+      expect(screen.queryByText("Brak wyników")).toBeNull();
+      expect(chip).toHaveTextContent(String(opcje.length));
+      if (oczekiwane) for (const t of oczekiwane) expect(screen.getAllByRole("option").some((o) => o.textContent?.includes(t))).toBe(true);
+    }
     expect(screen.getAllByRole("option")).toHaveLength(7);
     expect(screen.getByText("hasła nie są przeszukiwane")).toBeInTheDocument();
   });

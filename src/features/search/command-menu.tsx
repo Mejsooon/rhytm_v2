@@ -66,6 +66,13 @@ const GRUPY_ZAKRESU: Record<string, string[] | null> = {
   act: ["Akcje"],
 };
 
+// Przejścia, które przy pustej frazie wchodzą do zakresu (w makiecie to wiersze danych tych grup)
+const PRZEJSCIA_ZAKRESU: Record<string, string[]> = {
+  pages: ["Subskrypcje", "Hasła", "Kosz"],
+  sport: ["Sport"],
+  hab: ["Nawyki i sen", "Archiwum nawyków"],
+};
+
 const IKONY: Record<string, [string, string]> = {
   Kalendarz: ["▦", "min-[800px]:bg-[#eff6ff] min-[800px]:text-[#1d4ed8]"],
   Sport: ["", "bg-black/[.06] text-[#404040] min-[800px]:bg-[#fef6e0] min-[800px]:text-[#92400e]"],
@@ -168,23 +175,29 @@ function Wyniki({ zamknij }: { zamknij: () => void }) {
     przyciete === ""
       ? [
           ...ostatnie.map((p) => ({ ...p, grupa: "Ostatnio" })),
-          { grupa: "Akcje", title: "Szybko dodaj…", meta: "bieg, blok, sen…", akcja: "dodaj" as const, skrot: "⌘⇧K" },
+          { grupa: "Akcje", title: "Szybko dodaj…", meta: "bieg, blok, sen…", akcja: "dodaj" as const, skrot: "Ctrl ⇧ K" },
           ...AKCJE.slice(0, 4),
         ]
       : [
           ...(aktualny?.grupy.flatMap((g) => g.items.map((it) => ({ ...it, grupa: g.title }))) ?? []),
           ...PRZEJDZ.map(([title, meta, href]) => ({ grupa: "Przejdź do", title, meta, href })).filter(pasuje),
           ...AKCJE.filter(pasuje),
-          { grupa: "Akcje", title: `Szybko dodaj „${przyciete}”`, akcja: "dodaj" as const, tekst: przyciete, skrot: "⌘⇧K" },
+          { grupa: "Akcje", title: `Szybko dodaj „${przyciete}”`, akcja: "dodaj" as const, tekst: przyciete, skrot: "Ctrl ⇧ K" },
         ];
   // Zakres zawęża listę; przy pustej frazie i zakresie ≠ „Wszystko” pokazuje wszystkie przejścia i akcje z zakresu
-  const grupyZakresu = GRUPY_ZAKRESU[zakres];
-  const pozycje: Pozycja[] =
-    przyciete === "" && grupyZakresu
-      ? [...PRZEJDZ.map(([title, meta, href]) => ({ grupa: "Przejdź do", title, meta, href })), ...AKCJE].filter((p) => grupyZakresu.includes(p.grupa))
-      : grupyZakresu
-        ? wszystkie.filter((p) => grupyZakresu.includes(p.grupa))
-        : wszystkie;
+  // Pusta fraza: zakres = ostatnio otwarte z jego grup + przejścia i akcje zakresu; ta sama lista liczy chipy
+  const wZakresie = (klucz: string): Pozycja[] => {
+    const grupy = GRUPY_ZAKRESU[klucz];
+    if (!grupy) return wszystkie;
+    if (przyciete !== "") return wszystkie.filter((p) => grupy.includes(p.grupa));
+    const ostatnioWZakresie = ostatnie.filter((p) => grupy.includes(p.grupa));
+    return [
+      ...ostatnioWZakresie,
+      ...PRZEJDZ.filter(([title, , href]) => PRZEJSCIA_ZAKRESU[klucz]?.includes(title) && !ostatnioWZakresie.some((o) => o.href === href)).map(([title, meta, href]) => ({ grupa: "Przejdź do", title, meta, href })),
+      ...AKCJE.filter((p) => grupy.includes(p.grupa)),
+    ];
+  };
+  const pozycje: Pozycja[] = wZakresie(zakres);
   const sel = Math.min(wybrany, Math.max(pozycje.length - 1, 0));
   // Czekamy na serwer: Enter nie może otworzyć akcji, zanim przyjdą wyniki
   const czeka = przyciete.length >= MIN_ZNAKOW && !aktualny;
@@ -272,7 +285,7 @@ function Wyniki({ zamknij }: { zamknij: () => void }) {
       </div>
       <div role="group" aria-label="Zakres wyszukiwania" className="flex flex-none gap-1.5 overflow-x-auto border-b border-border-soft px-4 py-2.5 max-[799px]:hidden">
         {ZAKRESY.map(([klucz, nazwa]) => {
-          const licznik = GRUPY_ZAKRESU[klucz] ? wszystkie.filter((p) => GRUPY_ZAKRESU[klucz]?.includes(p.grupa)).length : wszystkie.length;
+          const licznik = wZakresie(klucz).length;
           const wlaczony = klucz === zakres;
           return (
             <button

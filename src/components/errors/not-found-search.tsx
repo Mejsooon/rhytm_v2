@@ -1,6 +1,6 @@
 "use client";
 
-// Karta „Czego szukasz?” na 404 (NWNotFound): filtr po tytułach stron, bez zapytań do serwera.
+// Karta „Czego szukasz?” na 404 (NWNotFound): filtr po tytułach i opisach stron, bez zapytań do serwera.
 import * as React from "react";
 import Link from "next/link";
 import { ChevronRight, Search } from "lucide-react";
@@ -22,7 +22,7 @@ export function NotFoundSearch() {
   const [fraza, setFraza] = React.useState("");
   const przycieta = fraza.trim();
   const male = przycieta.toLowerCase();
-  const trafienia = przycieta ? STRONY.filter((s) => s.tytul.toLowerCase().includes(male)) : STRONY.slice(0, 6);
+  const trafienia = przycieta ? STRONY.filter((s) => `${s.tytul} ${s.opis}`.toLowerCase().includes(male)) : STRONY.slice(0, 6);
 
   return (
     <section aria-labelledby="nf-t" className="overflow-hidden rounded-lg border border-border bg-white shadow-card max-[799px]:hidden">

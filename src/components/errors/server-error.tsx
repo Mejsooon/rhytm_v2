@@ -10,23 +10,35 @@ import { FeedbackDialog } from "@/features/help/feedback-dialog";
 
 export function ServerError({ error, retry }: { error: unknown; retry: () => void }) {
   const [zgloszenie, setZgloszenie] = React.useState(false);
-  const [skopiowano, setSkopiowano] = React.useState(false);
+  const [kopiowanie, setKopiowanie] = React.useState<"" | "ok" | "blad">("");
   const [sprawdzam, setSprawdzam] = React.useState(false);
   const [proby, setProby] = React.useState(0);
   const kod = (error as { digest?: string } | null)?.digest;
 
-  function kopiuj() {
+  const timer = React.useRef<number>(undefined);
+  React.useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  async function kopiuj() {
     if (!kod) return;
-    void navigator.clipboard?.writeText(kod).catch(() => {});
-    setSkopiowano(true);
+    try {
+      await navigator.clipboard.writeText(kod);
+      setKopiowanie("ok");
+    } catch {
+      setKopiowanie("blad");
+    }
   }
 
   function odswiez() {
+    // Telefon (<800 px) zostaje przy samym ponowieniu, bez blokady i komunikatu
+    if (window.matchMedia?.("(min-width: 800px)").matches === false) {
+      retry();
+      return;
+    }
     if (sprawdzam) return;
     setSprawdzam(true);
     retry();
     // Jeśli błąd wróci, ekran zostaje: pokazujemy wynik próby
-    window.setTimeout(() => {
+    timer.current = window.setTimeout(() => {
       setSprawdzam(false);
       setProby((n) => n + 1);
     }, 900);
@@ -59,11 +71,11 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
               <span className="inline-flex items-center gap-2 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground tabular-nums min-[800px]:h-[30px] min-[800px]:rounded-lg min-[800px]:bg-subtle min-[800px]:pr-1 min-[800px]:pl-2.5 min-[800px]:text-[13px] min-[800px]:font-normal min-[800px]:text-[#3f3f46]">
                 kod: {kod}
                 <Button size="xs" variant="ghost" aria-label="Kopiuj kod błędu" onClick={kopiuj} className="max-[799px]:hidden">
-                  {skopiowano ? "Skopiowano" : "Kopiuj"}
+                  {kopiowanie === "ok" ? "Skopiowano" : kopiowanie === "blad" ? "Nie udało się" : "Kopiuj"}
                 </Button>
               </span>
             )}
-            <span role="status" className="text-sm text-muted-foreground">
+            <span role="status" className="text-sm text-muted-foreground max-[799px]:hidden">
               {!sprawdzam && proby > 0 ? `Nadal nie działa (próba ${proby}). Spróbuj za chwilę.` : ""}
             </span>
           </div>
