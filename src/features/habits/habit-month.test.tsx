@@ -292,3 +292,23 @@ describe("HabitMonth", () => {
     });
   });
 });
+
+describe("HabitMonth: dzień częściowy", () => {
+  it("opis „częściowo”, dalej klikalny; odhaczony wygrywa z częściowym", async () => {
+    const onToggle = vi.fn();
+    render(
+      <HabitMonth
+        habit={nawyk([codziennie("2026-11-01")])}
+        checks={new Set(["2026-11-12"])}
+        partial={new Set(["2026-11-12", "2026-11-13"])}
+        today="2026-11-17"
+        weekStart="mon"
+        maxMonth="2026-11"
+        onToggle={onToggle}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "13 listopada 2026 · częściowo" }));
+    expect(onToggle).toHaveBeenCalledWith("2026-11-13");
+    expect(screen.getByRole("button", { name: "12 listopada 2026 · zrobione" })).toBeInTheDocument();
+  });
+});

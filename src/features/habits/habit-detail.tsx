@@ -110,15 +110,17 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
   }
 
   // Skuteczność od początku: odhaczenia / oczekiwane od pierwszej wersji do dziś
-  // (dni z planu liczą się po 1, X/tydz. po X/7 na dzień — jak successRate30); bez oczekiwanych → brak danych
+  // (dni z planu liczą się po 1, X/tydz. po X/7 na dzień — jak successRate30); odhaczenie poza planem
+  // (osierocone zmianą harmonogramu) się nie liczy, jak w successRate30; bez oczekiwanych → brak danych
   let oczekiwaneOdPoczatku = 0;
   let zrobioneOdPoczatku = 0;
   for (let d = pierwszaData ?? data.today; pierwszaData && d <= data.today; d = addDays(d, 1)) {
     const wersja = scheduleOn(habit, d);
     if (wersja === null) continue;
-    if (wersja.type === "times_per_week") oczekiwaneOdPoczatku += (wersja.timesPerWeek ?? 0) / 7;
+    const xNaTydzien = wersja.type === "times_per_week";
+    if (xNaTydzien) oczekiwaneOdPoczatku += (wersja.timesPerWeek ?? 0) / 7;
     else if (isPlanned(habit, d)) oczekiwaneOdPoczatku++;
-    if (dniOdhaczone.has(d)) zrobioneOdPoczatku++;
+    if (dniOdhaczone.has(d) && (xNaTydzien || isPlanned(habit, d))) zrobioneOdPoczatku++;
   }
   const skutecznoscOdPoczatku =
     oczekiwaneOdPoczatku > 0
@@ -133,10 +135,15 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
     plakietka = { tekst: "od początku", klasy: "bg-subtle text-[#52525b]" };
   } else if (skutecznosc30 !== null && poprzednie30 !== null) {
     const roznica = skutecznosc30 - poprzednie30;
-    plakietka =
-      roznica >= 0
-        ? { tekst: `+${roznica} pkt vs wcześniej`, klasy: "bg-[#e3ede5] text-brand-foreground" }
-        : { tekst: `${roznica} pkt vs wcześniej`, klasy: "bg-warning-soft text-warning-foreground" };
+    plakietka = {
+      tekst: `${roznica > 0 ? "+" : roznica < 0 ? "−" : ""}${Math.abs(roznica)} pkt vs wcześniej`,
+      klasy:
+        roznica > 0
+          ? "bg-[#e3ede5] text-brand-foreground"
+          : roznica < 0
+            ? "bg-warning-soft text-warning-foreground"
+            : "bg-subtle text-[#52525b]",
+    };
   }
 
   // W tym miesiącu: odhaczone i pominięte (zaplanowane do wczoraj bez odhaczenia)
@@ -149,11 +156,37 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
   const formaPominietych = rowsForm(pominieteWMiesiacu);
   const pominieteTekst = `${pominieteWMiesiacu} ${formaPominietych === "one" ? "pominięty" : formaPominietych === "few" ? "pominięte" : "pominiętych"}`;
 
-  // Tygodnie od startu (01.10 → 17.11 = 48 dni = 7 tygodni)
+  // Tygodnie od startu (01.10 → 17.11 = 48 dni = 7 tygodni); start w przyszłości → 0 (bez plakietki)
   const tygodnieOdStartu = pierwszaData
-    ? Math.ceil(((Date.parse(data.today) - Date.parse(pierwszaData)) / 86_400_000 + 1) / 7)
+    ? Math.max(0, Math.ceil(((Date.parse(data.today) - Date.parse(pierwszaData)) / 86_400_000 + 1) / 7))
     : 0;
   const formaTygodni = rowsForm(tygodnieOdStartu);
+
+  // „Nowy rekord” (makieta: streak > poprzedni rekord): rekord sprzed obecnej serii liczymy z odhaczeń
+  // bez tych, które tworzą obecną serię; plakietka tylko przy serii ≥ 3 („w formie”) ostro dłuższej od niego
+  const bezObecnejSerii = new Set(dniOdhaczone);
+  if (obecnaSeria.unit === "days") {
+    // seria dzienna = ostatnie N odhaczonych dni z planu
+    const dniSerii = [...dniOdhaczone].filter((d) => d <= data.today && isPlanned(habit, d)).sort().reverse();
+    for (const d of dniSerii.slice(0, obecnaSeria.value)) bezObecnejSerii.delete(d);
+  } else {
+    // seria tygodniowa = ostatnie N tygodni ze spełnionym celem
+    let doUsuniecia = obecnaSeria.value;
+    const wszystkieTygodnie = weeklyRates(habit, checks, data.today, data.weekStart, tygodnieOdStartu + 1);
+    for (const t of [...wszystkieTygodnie].reverse()) {
+      if (doUsuniecia === 0) break;
+      if (t.target === 0 || t.done < t.target) continue;
+      for (const d of dniOdhaczone) if (d >= t.from && d <= addDays(t.from, 6)) bezObecnejSerii.delete(d);
+      doUsuniecia--;
+    }
+  }
+  const poprzedniRekord = longestStreak(
+    habit,
+    new Map([[habit.id, bezObecnejSerii]]),
+    data.today,
+    data.weekStart,
+  ).value;
+  const nowyRekord = obecnaSeria.value >= 3 && obecnaSeria.value > poprzedniRekord;
 
   // 3 kafelki (makieta bez „Skuteczność”, ta jest w pierścieniu)
   const kafelki: KpiItem[] = [
@@ -168,11 +201,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
       label: "Najdłuższa seria",
       value: najdluzsza.wartosc,
       unit: najdluzsza.jednostka,
-      ...(najdluzszaSeria.value > 0 &&
-      obecnaSeria.value >= najdluzszaSeria.value &&
-      obecnaSeria.unit === najdluzszaSeria.unit
-        ? { delta: "nowy rekord", tone: "up" as const }
-        : { tone: "eq" as const }),
+      ...(nowyRekord ? { delta: "nowy rekord", tone: "up" as const } : { tone: "eq" as const }),
     },
     zakres === "30"
       ? biezaca?.type === "times_per_week"
@@ -188,7 +217,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
           label: "Łącznie",
           value: String(lacznie),
           unit: "razy",
-          delta: `${tygodnieOdStartu} ${formaTygodni === "one" ? "tydzień" : formaTygodni === "few" ? "tygodnie" : "tygodni"}`,
+          delta: tygodnieOdStartu === 0 ? undefined : `${tygodnieOdStartu} ${formaTygodni === "one" ? "tydzień" : formaTygodni === "few" ? "tygodnie" : "tygodni"}`,
           tone: "lime",
         },
   ];
@@ -498,6 +527,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
               weekStart={data.weekStart}
               maxMonth={data.today.slice(0, 7)}
               onToggle={(date) => void toggle(habit.id, date)}
+              partial={new Set(data.partialDays)}
             />
             <div className="flex min-w-0 flex-col gap-4">
               <HabitNotes habitId={habit.id} notes={data.notes} />

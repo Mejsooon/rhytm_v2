@@ -82,6 +82,7 @@ export function HabitMonth({
   maxMonth,
   phone = false,
   onToggle,
+  partial,
 }: {
   habit: Habit;
   checks: Set<IsoDate>;
@@ -95,6 +96,8 @@ export function HabitMonth({
   phone?: boolean;
   // Web: klik w miniony dzień (zrobiony albo możliwy do odhaczenia) przełącza odhaczenie
   onToggle?: (date: IsoDate) => void;
+  // Web: dni z częściowym postępem (nawyk ilościowy bez odhaczenia); klik odhacza cały cel
+  partial?: Set<IsoDate>;
 }) {
   const [miesiac, setMiesiac] = useState(maxMonth);
 
@@ -234,7 +237,9 @@ export function HabitMonth({
         const wlasciwosci = {
           "data-day": k.date,
           "data-state": stan,
-          "aria-label": `${dataSlownie(k.date)} · ${OPIS_STANU[stan]}`,
+          "aria-label": `${dataSlownie(k.date)} · ${
+            k.inMonth && !checks.has(k.date) && partial?.has(k.date) ? "częściowo" : OPIS_STANU[stan]
+          }`,
           // Dziś z pierścieniem (biała przerwa 2 px + obrys 2 px #18181b) jak w makiecie
           className: `box-border flex h-11 items-center justify-center rounded-[9px] border p-0 font-[inherit] text-[13px] font-medium tabular-nums ${wyglad} ${
             k.date === today ? "shadow-[0_0_0_2px_#fff,0_0_0_4px_#18181b]" : ""

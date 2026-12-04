@@ -196,6 +196,28 @@ describe("loadHabitDetail", () => {
     expect(t.habit_checks.range).toHaveBeenCalledTimes(2);
   });
 
+  it("nawyk ilościowy: dni z częściowym postępem (qty > 0)", async () => {
+    const t = tabele();
+    t.habits = fakeTable({
+      single: { id: NAWYK, name: "Woda", remind_at: null, show_on_today: true, created_at: "2026-10-01T10:00:00Z", goal_qty: 3 },
+    });
+    t.habit_progress = fakeTable({
+      data: [
+        { date: "2026-11-13", qty: 1.5 },
+        { date: "2026-11-14", qty: 0 },
+      ],
+    });
+    const w = await loadHabitDetail(klient(t), "u1", NAWYK);
+    expect(w?.partialDays).toEqual(["2026-11-13"]);
+  });
+
+  it("nawyk bez celu ilościowego nie pyta o postęp", async () => {
+    const t = tabele();
+    const w = await loadHabitDetail(klient(t), "u1", NAWYK);
+    expect(w?.partialDays).toEqual([]);
+    expect(t.habit_progress.select).not.toHaveBeenCalled();
+  });
+
   it("null, gdy nawyku nie ma albo id jest nieprawidłowe", async () => {
     const t = tabele();
     t.habits = fakeTable({ single: null });

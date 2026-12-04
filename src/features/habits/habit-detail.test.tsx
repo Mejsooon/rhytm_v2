@@ -543,3 +543,103 @@ describe("HabitDetail: klikalny kalendarz", () => {
     expect(komorka("2026-11-04")).toHaveAttribute("aria-pressed", "false");
   });
 });
+
+// Codziennie od 01.11, dziś 17.11 (dziś nieodhaczone nie przerywa serii)
+function codziennie(dni: number[], od = "2026-11-01"): HabitDetailData {
+  const d = dane();
+  d.habits[0].schedules = [{ validFrom: od, type: "daily", weekdays: [], timesPerWeek: null }];
+  d.checks = dni.map((n) => ({ habitId: "h1", date: `2026-11-${String(n).padStart(2, "0")}` }));
+  return d;
+}
+const plakietkaRekordu = () =>
+  within(screen.getByText("Najdłuższa seria").parentElement as HTMLElement).queryByText("nowy rekord");
+
+describe("HabitDetail: poprawki po przeglądzie", () => {
+  it("nawyk ilościowy: dzień częściowy ma opis „częściowo”, klik odhacza cały cel", async () => {
+    setHabitCheck.mockResolvedValue({ ok: true });
+    const d = dane();
+    d.habits[0].goalQty = 3;
+    d.partialDays = ["2026-11-13"];
+    render(<HabitDetail data={d} />);
+    const dzien = screen.getByRole("button", { name: "13 listopada 2026 · częściowo" });
+    expect(dzien).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(dzien);
+    expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-13", true);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "13 listopada 2026 · zrobione" })).toHaveAttribute("aria-pressed", "true"),
+    );
+    // zrobiony dzień wraca do „bez wpisu” (pominięty w planie)
+    await userEvent.click(screen.getByRole("button", { name: "13 listopada 2026 · zrobione" }));
+    expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-13", false);
+  });
+
+  it("nawyk z początkiem w przyszłości: „Łącznie” bez ujemnych tygodni", async () => {
+    const d = dane();
+    d.habits[0].schedules = [{ validFrom: "2026-11-30", type: "daily", weekdays: [], timesPerWeek: null }];
+    d.checks = [];
+    render(<HabitDetail data={d} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Od początku" }));
+    const kafelek = screen.getByText("Łącznie").parentElement as HTMLElement;
+    expect(kafelek).toHaveTextContent("Łącznie0razy");
+    expect(kafelek.textContent).not.toMatch(/-|tydz|tygod/);
+  });
+
+  it("„nowy rekord”: przy serii ostro dłuższej od poprzedniego rekordu", () => {
+    render(<HabitDetail data={codziennie([1, 2, 13, 14, 15, 16])} />);
+    expect(plakietkaRekordu()).not.toBeNull();
+  });
+
+  it("„nowy rekord”: nie przy wyrównaniu rekordu", () => {
+    render(<HabitDetail data={codziennie([1, 2, 3, 4, 13, 14, 15, 16])} />);
+    expect(plakietkaRekordu()).toBeNull();
+  });
+
+  it("„nowy rekord”: nie przy serii 1 i 2 dni nowego nawyku", () => {
+    const { unmount } = render(<HabitDetail data={codziennie([16], "2026-11-16")} />);
+    expect(plakietkaRekordu()).toBeNull();
+    unmount();
+    render(<HabitDetail data={codziennie([15, 16], "2026-11-15")} />);
+    expect(plakietkaRekordu()).toBeNull();
+  });
+
+  it("„nowy rekord” przy serii tygodniowej: 3 tygodnie po rekordzie 1 tygodnia", () => {
+    const d = dane();
+    d.habits[0].schedules = d.habits[0].schedules.slice(0, 1); // 3× w tygodniu od 01.10
+    d.checks = [
+      "2026-10-05", "2026-10-06", "2026-10-07",
+      "2026-10-26", "2026-10-27", "2026-10-28",
+      "2026-11-02", "2026-11-03", "2026-11-04",
+      "2026-11-09", "2026-11-10", "2026-11-11",
+      "2026-11-16",
+    ].map((date) => ({ habitId: "h1", date }));
+    render(<HabitDetail data={d} />);
+    expect(plakietkaRekordu()).not.toBeNull();
+  });
+
+  it("„Od początku” nie liczy odhaczeń poza planem, tak jak 30 dni", async () => {
+    const d = dane();
+    d.today = "2026-11-09"; // pn
+    d.habits[0].schedules = [{ validFrom: "2026-11-02", type: "weekdays", weekdays: [1], timesPerWeek: null }];
+    // 3.11 (wt) to odhaczenie osierocone zmianą harmonogramu
+    d.checks = ["2026-11-02", "2026-11-03"].map((date) => ({ habitId: "h1", date }));
+    render(<HabitDetail data={d} />);
+    expect(screen.getByRole("img", { name: "Skuteczność 50%" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Od początku" }));
+    expect(screen.getByRole("img", { name: "Skuteczność 50%" })).toBeInTheDocument();
+  });
+
+  it("plakietka skuteczności: 0 pkt neutralnie, spadek z minusem „−”", () => {
+    const zero = codziennie([], "2026-09-01");
+    const { unmount } = render(<HabitDetail data={zero} />);
+    expect(screen.getByText("0 pkt vs wcześniej")).toHaveClass("bg-subtle");
+    unmount();
+    const spadek = codziennie([], "2026-09-01");
+    // pełne poprzednie 30 dni (19.09–18.10), puste ostatnie
+    for (let i = 0; i < 30; i++) {
+      const dzien = new Date(Date.UTC(2026, 8, 19 + i)).toISOString().slice(0, 10);
+      spadek.checks.push({ habitId: "h1", date: dzien });
+    }
+    render(<HabitDetail data={spadek} />);
+    expect(screen.getByText("−100 pkt vs wcześniej")).toHaveClass("bg-warning-soft");
+  });
+});
