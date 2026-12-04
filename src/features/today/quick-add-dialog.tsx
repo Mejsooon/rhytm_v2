@@ -176,7 +176,9 @@ export function QuickAddDialog({
           }}
         >
           <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-            <Plus size={16} aria-hidden="true" className="text-success" />
+            <span aria-hidden="true" className="grid size-7 flex-none place-items-center rounded-lg bg-[#18181b] text-[#fde68a]">
+              <Plus size={15} strokeWidth={2.5} />
+            </span>
             <input
               autoFocus
               value={tekst}
@@ -187,7 +189,7 @@ export function QuickAddDialog({
               aria-label="Co dodać?"
               placeholder="Np. bieg 10 km jutro 18:00"
               maxLength={80}
-              className="min-w-0 flex-1 border-0 bg-transparent text-base outline-none"
+              className="min-w-0 flex-1 border-0 bg-transparent text-[17px] outline-none"
             />
             <Kbd>esc</Kbd>
           </div>
@@ -196,7 +198,7 @@ export function QuickAddDialog({
             {!puste && (
               <>
                 <span className="text-xs font-medium text-muted-foreground">Rozpoznane</span>
-                <dl data-testid="rozumiem" className="m-0 grid grid-cols-4 divide-x divide-border overflow-hidden rounded-xl border border-border bg-[#fafafa]">
+                <dl data-testid="rozumiem" role="status" aria-live="polite" className="m-0 grid grid-cols-4 divide-x divide-border overflow-hidden rounded-xl border border-border bg-[#fafafa]">
                   {[
                     ["Typ", p.type === "other" ? p.activity!.name : typ.nazwa],
                     ["Dzień", dzien],
@@ -205,7 +207,7 @@ export function QuickAddDialog({
                   ].map(([etykieta, wartosc], i) => (
                     <div key={etykieta} className="px-4 py-3.5">
                       <dt className="text-[13px] font-medium text-[#52525b]">{etykieta}</dt>
-                      <dd className={`m-0 mt-1.5 flex items-center gap-2 text-base leading-[26px] tabular-nums ${wartosc === "—" ? "font-medium text-[#a1a1aa]" : ""}`}>
+                      <dd className={`m-0 mt-1.5 flex items-center gap-2 text-base leading-[26px] tracking-[-.01em] tabular-nums ${wartosc === "—" ? "font-medium text-[#a1a1aa]" : "font-semibold"}`}>
                         {i === 0 && (
                           <span aria-hidden="true" className={`grid size-6 flex-none place-items-center rounded-[6px] text-xs font-semibold ${typ.kolor}`}>
                             {wartosc[0]}
