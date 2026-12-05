@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import * as React from "react";
 
 import { RhytmLogo } from "@/components/brand/rhytm-logo";
@@ -14,6 +14,12 @@ import { canContinue, STEP_NAMES, stepPayload, type OnboardingDraft, type Step }
 import { STEP_VIEWS } from "./step-views";
 
 const KROKI = [1, 2, 3, 4, 5] as const;
+
+// Krok z adresu /onboarding/N (null poza kreatorem)
+function krokZAdresu(sciezka: string | null): Step | null {
+  const m = sciezka?.match(/^\/onboarding\/([1-5])$/);
+  return m ? (Number(m[1]) as Step) : null;
+}
 
 function Wyloguj({ className }: { className?: string }) {
   return (
@@ -33,9 +39,11 @@ function Wyloguj({ className }: { className?: string }) {
 // Kreator onboardingu: nagłówek, pasek postępu, karta z treścią kroku, stopka i podgląd na żywo.
 // Web i telefon są w DOM razem, przełączane klasami (max-[799px]: / min-[800px]:).
 // `now` przychodzi z serwera (strona), żeby data w podglądzie była taka sama przy renderze i hydratacji.
+// Kroki zmieniają się w przeglądarce (window.history.pushState, Next synchronizuje usePathname), a zapis kroku
+// idzie w tle po kolei; serwer renderuje kreator tylko przy wejściu na adres albo odświeżeniu.
 export function OnboardingWizard({
-  step,
-  reached,
+  step: krokSerwera,
+  reached: doszedlSerwer,
   initialDraft,
   avatarUrl,
   now,
@@ -52,7 +60,16 @@ export function OnboardingWizard({
   // true, gdy krok 1 nie był jeszcze zapisany (strefa z przeglądarki trafia wtedy do szkicu)
   firstVisit?: boolean;
 }) {
-  const router = useRouter();
+  const sciezka = usePathname();
+  const zAdresu = krokZAdresu(sciezka);
+  const [step, setStep] = React.useState<Step>(krokSerwera);
+  const [reached, setReached] = React.useState<Step>(doszedlSerwer);
+  // Wstecz/Dalej w przeglądarce zmieniają adres: krok idzie za adresem
+  const [ostatniAdres, setOstatniAdres] = React.useState(zAdresu);
+  if (zAdresu !== ostatniAdres) {
+    setOstatniAdres(zAdresu);
+    if (zAdresu !== null && zAdresu !== step) setStep(zAdresu);
+  }
   const [draft, setDraft] = React.useState(initialDraft);
   // Podgląd świeżo wgranego zdjęcia: lokalny object URL, zwalniany przy zmianie i odmontowaniu
   const [podglad, setPodglad] = React.useState<string | null>(null);
@@ -82,47 +99,76 @@ export function OnboardingWizard({
   const ostatni = step === 5;
   const blad = error?.step === step ? error.message : null;
 
-  async function wykonaj(
-    zapis: () => Promise<{ ok: true } | { ok: false; message: string }>,
-    dalej: string | null,
-  ) {
+  // Przejście do kroku bez serwera; treść wraca na górę
+  const tresc = React.useRef<HTMLDivElement>(null);
+  function idz(n: Step) {
+    setStep(n);
+    setReached((r) => (n > r ? n : r));
+    window.history.pushState(null, "", `/onboarding/${n}`);
+    tresc.current?.scrollTo?.({ top: 0 });
+  }
+
+  // Zapisy kroków 1–4 w tle, jeden po drugim (krok 2 musi być zapisany przed zakończeniem onboardingu).
+  // Wartość łańcucha: czy wszystkie dotychczasowe zapisy się udały. Po błędzie kolejne zapisy czekają,
+  // a użytkownik wraca do kroku, którego nie zapisano.
+  const kolejka = React.useRef<Promise<boolean>>(Promise.resolve(true));
+  const nieudany = React.useRef<Step | null>(null);
+  function zapiszWTle(z: Step, payload: unknown) {
+    // Ponowne „Dalej” z kroku, którego zapis się nie udał (albo wcześniejszego), zaczyna łańcuch od nowa
+    if (nieudany.current !== null && z <= nieudany.current) {
+      nieudany.current = null;
+      kolejka.current = Promise.resolve(true);
+    }
+    kolejka.current = kolejka.current.then(async (dotad) => {
+      if (!dotad) return false;
+      let wynik: { ok: true } | { ok: false; message: string };
+      try {
+        wynik = await saveOnboardingStep(z, payload);
+      } catch {
+        wynik = { ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." };
+      }
+      if (wynik.ok) {
+        // Zapisane bloki kroku 4 zostają na liście jako „w kalendarzu” (bez ponownego wysłania)
+        if (z === 4) setDraft((d) => ({ ...d, blocks: d.blocks.map((b) => ({ ...b, saved: true })) }));
+        return true;
+      }
+      nieudany.current = z;
+      setError({ step: z, message: wynik.message });
+      setStep(z);
+      window.history.pushState(null, "", `/onboarding/${z}`);
+      return false;
+    });
+  }
+
+  // Krok 5 czeka na zapisy z tła, potem zapisuje i kończy onboarding (akcja przekierowuje na Dziś)
+  async function zakoncz(payload: unknown) {
     if (wToku.current) return;
     wToku.current = true;
-    setPendingStep(step);
+    setPendingStep(5);
     setError(null);
-    try {
-      const wynik = await zapis();
-      if (wynik.ok) {
-        // Przycisk zostaje nieaktywny do czasu zmiany kroku
-        if (dalej) router.push(dalej);
-        return;
+    const dotad = await kolejka.current;
+    if (dotad) {
+      try {
+        const wynik = await saveOnboardingStep(5, payload);
+        // Udany zapis przekierowuje: przycisk zostaje nieaktywny do zmiany strony
+        if (wynik.ok) return;
+        setError({ step: 5, message: wynik.message });
+      } catch {
+        setError({ step: 5, message: "Nie udało się zapisać. Spróbuj ponownie." });
       }
-      setError({ step, message: wynik.message });
-    } catch {
-      setError({ step, message: "Nie udało się zapisać. Spróbuj ponownie." });
     }
     wToku.current = false;
     setPendingStep(null);
   }
 
-  // Nowe propsy z serwera (inny krok albo świeży szkic po powrocie na zachowaną trasę):
-  // bierzemy szkic z serwera i zdejmujemy blokadę zapisu oraz błąd
-  const [poprzedniePropsy, setPoprzedniePropsy] = React.useState({
-    step,
-    initialDraft,
-  });
-  if (
-    poprzedniePropsy.step !== step ||
-    poprzedniePropsy.initialDraft !== initialDraft
-  ) {
-    setPoprzedniePropsy({ step, initialDraft });
-    setDraft(initialDraft);
-    setPendingStep(null);
-    setError(null);
+  // Propsy z serwera to tylko stan startowy. Next po każdej akcji (zapis w tle) odświeża trasę i podaje świeży
+  // szkic oraz krok z chwili zapisu: przejęcie ich skasowałoby wybory i cofnęło kreator. Krok idzie za adresem
+  // (przekierowanie serwera też zmienia adres), a z serwera bierzemy tylko dalej osiągnięty krok.
+  const [poprzedniDoszedl, setPoprzedniDoszedl] = React.useState(doszedlSerwer);
+  if (poprzedniDoszedl !== doszedlSerwer) {
+    setPoprzedniDoszedl(doszedlSerwer);
+    if (doszedlSerwer > reached) setReached(doszedlSerwer);
   }
-  React.useEffect(() => {
-    wToku.current = false;
-  }, [step]);
 
   // Next (cacheComponents) chowa trasę w <Activity> i przywraca jej stan. Przy ukryciu czyścimy stan
   // przejściowy, żeby po powrocie (Wstecz, „Zmień”) przyciski nie zostały zablokowane po udanym zapisie
@@ -134,21 +180,30 @@ export function OnboardingWizard({
     };
   }, []);
 
-  // Krok 5 zapisuje i kończy onboarding (akcja przekierowuje na Dziś)
-  function dalej() {
-    void wykonaj(
-      () => saveOnboardingStep(step, stepPayload(step, draft)),
-      ostatni ? null : `/onboarding/${step + 1}`,
-    );
+  // Podwójne kliknięcie: drugi klik (detail 2) trafiłby już w przycisk następnego kroku i go przeskoczył.
+  // Klawiatura daje detail 0, więc Enter i spacja działają zawsze.
+  function przejdzDalej(payload: unknown, e: React.MouseEvent) {
+    if (e.detail > 1) return;
+    if (ostatni) {
+      void zakoncz(payload);
+      return;
+    }
+    setError(null);
+    zapiszWTle(step, payload);
+    idz((step + 1) as Step);
+  }
+
+  function dalej(e: React.MouseEvent) {
+    przejdzDalej(stepPayload(step, draft), e);
   }
 
   // „Pomiń” w krokach 3 (Kalendarz) i 4 (Pierwszy dzień): nie zapisujemy żadnych bloków
-  function pomin() {
-    void wykonaj(() => saveOnboardingStep(step, stepPayload(step, { ...draft, blocks: [] })), `/onboarding/${step + 1}`);
+  function pomin(e: React.MouseEvent) {
+    przejdzDalej(stepPayload(step, { ...draft, blocks: [] }), e);
   }
 
   function wstecz() {
-    if (step > 1) router.push(`/onboarding/${step - 1}`);
+    if (step > 1) idz((step - 1) as Step);
   }
 
   const Widok = STEP_VIEWS[step];
@@ -208,7 +263,7 @@ export function OnboardingWizard({
                 <Wyloguj />
               </header>
               {/* Bez paska przewijania (komentarz do makiety OnboardingGoals); kółko i gładzik dalej przewijają */}
-              <div className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-5 pt-4 pb-6 [scrollbar-width:none] min-[800px]:px-8 min-[800px]:py-7 [&::-webkit-scrollbar]:hidden">
+              <div ref={tresc} className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-5 pt-4 pb-6 [scrollbar-width:none] min-[800px]:px-8 min-[800px]:py-7 [&::-webkit-scrollbar]:hidden">
                 {/* Web: kolumna 470 px wyśrodkowana w pionie (.ob-f); na telefonie `contents`, więc układ bez zmian */}
                 <div className="contents min-[800px]:mx-auto min-[800px]:my-auto min-[800px]:flex min-[800px]:w-full min-[800px]:max-w-[470px] min-[800px]:flex-col min-[800px]:gap-[18px]">
                   <nav aria-label="Kroki konfiguracji" className="flex gap-1.5 max-[799px]:hidden">
@@ -219,7 +274,7 @@ export function OnboardingWizard({
                         aria-label={`Krok ${k}: ${STEP_NAMES[k - 1]}`}
                         aria-current={k === step ? "step" : undefined}
                         disabled={k > reached || pending}
-                        onClick={() => router.push(`/onboarding/${k}`)}
+                        onClick={() => idz(k)}
                         className="h-3.5 flex-1 cursor-pointer rounded-full border-0 bg-transparent px-0 py-[5px] outline-none focus-visible:shadow-focus disabled:cursor-default"
                       >
                         <span className={cn("block h-1 rounded-full", k <= step ? "bg-primary" : "bg-[#e4e4e7]")} />
