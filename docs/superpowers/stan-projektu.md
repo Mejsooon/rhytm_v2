@@ -1,6 +1,17 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-04 (etap 7 web zrobiony na `feat/northwind-etap-7-web`, PR do otwarcia, migracja po wdrożeniu; „Redesign webu” scalony `0dba856`; część 2b telefonu wstrzymana).
+Ostatnia aktualizacja: 2026-12-05 (etap 7 web scalony `add6941`, migracja na produkcji; poprawki onboardingu scalone; następny: etap 8 Filmy, web).
+
+## Następny krok (start w nowym czacie)
+
+1. **Etap 8 web: Filmy i seriale**, nowy moduł, na sygnał Mejsona. Gałąź `feat/northwind-etap-8-filmy` od `main`.
+   - Najpierw krótki projekt modelu danych w `specs/` (etap 8–12 to małe osobne aplikacje, nie szablony tabel; do ich czasu moduł nie pojawia się w katalogu).
+   - Decyzja Mejsona (4.12): Filmy od początku mają pola **Sezon** i **Odcinek**, żeby karta „Oglądam teraz” z przyciskami „+1 odcinek” i „Koniec sezonu” działała.
+   - Makiety: `NWFilms` (web, wiążąca), `MNFilm*` (telefon, później). Zmiany z redesignu zapisane w `specs/2026-12-04-redesign-webu.md`, sekcja „Dla etapów 8–12”.
+   - Migracja z testem pgTAP; puszcza Mejson (`pnpm exec supabase db push --remote`).
+2. Potem po kolei, każdy na sygnał Mejsona: **9 Przepisy**, **10 Kursy**, **11 Podróże**, **12 Budżet** (tylko web; telefon odłożony decyzją z 5.12).
+3. **Telefon odłożony:** etap 6 część 2b stoi na `feat/northwind-moduly-telefon-2b` (zadania 1–6 gotowe, zadanie 7 jako WIP `fc7cb8c`).
+4. Proces bez zmian: przed pakietem pytania z rekomendacją, spec → plan → wykonanie z recenzjami, PR, zielone CI, scalenie po „scal do main”, potem czekanie na sprawdzenie.
 
 ## Czym jest rhytm
 
@@ -49,7 +60,8 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 
 ## W toku
 
-- **Etap 7 web (Northwind, od 2026-12-04, gałąź `feat/northwind-etap-7-web`):** zadania 1-12 zrobione (konto z panelem podglądu, onboarding w 5 krokach, układ Ustawień i „Wygląd i region”, Plan i płatności z oknem anulowania Pro, ⌘K z zakresami, Pomoc, 404/500, pasek offline, nowe powiadomienia: trening w planie, rekordy, serie nawyków, odnowione), testy lokalne zielone; PR do otwarcia, scalenie po zielonym CI i „scal do main”. **Migracja `20261215100000_powiadomienia_nowe_rodzaje.sql` czeka na Mejsona i idzie PO scaleniu i wdrożeniu kodu na Vercel:** `pnpm exec supabase db push --remote` (kod działa na starej bazie; cztery nowe przełączniki powiadomień pojawią się dopiero po niej; odwrotna kolejność gubi pushe). Projekt: `specs/2026-12-04-northwind-etap-7-web.md`, plan: `plans/2026-12-04-northwind-etap-7-web.md`, dziennik `dziennik/2026-12-04.md`, odłożone: `odlozone.md`. Dalej: etapy 8-12 web (Filmy, Przepisy, Kursy, Podróże, Budżet), na sygnał Mejsona.
+- **Poprawki onboardingu (5.12):** kreator na całą wysokość okna (PR 45, `f04be76`) i kroki bez czekania na serwer, zapis w tle (PR 46, `ceffbbc`). Dziennik `dziennik/2026-12-05.md`.
+- **Etap 7 web (Northwind)** scalony 4.12 (PR 44, `add6941`); migracja `20261215100000_powiadomienia_nowe_rodzaje.sql` na produkcji (sprawdzone 5.12). Zadania 1-12 zrobione (konto z panelem podglądu, onboarding w 5 krokach, układ Ustawień i „Wygląd i region”, Plan i płatności z oknem anulowania Pro, ⌘K z zakresami, Pomoc, 404/500, pasek offline, nowe powiadomienia: trening w planie, rekordy, serie nawyków, odnowione), testy lokalne zielone; PR do otwarcia, scalenie po zielonym CI i „scal do main”. **Migracja `20261215100000_powiadomienia_nowe_rodzaje.sql` czeka na Mejsona i idzie PO scaleniu i wdrożeniu kodu na Vercel:** `pnpm exec supabase db push --remote` (kod działa na starej bazie; cztery nowe przełączniki powiadomień pojawią się dopiero po niej; odwrotna kolejność gubi pushe). Projekt: `specs/2026-12-04-northwind-etap-7-web.md`, plan: `plans/2026-12-04-northwind-etap-7-web.md`, dziennik `dziennik/2026-12-04.md`, odłożone: `odlozone.md`. Dalej: etapy 8-12 web (Filmy, Przepisy, Kursy, Podróże, Budżet), na sygnał Mejsona.
 - **Pakiet „Redesign webu” (2026-12-04, gałąź `feat/redesign-webu`)** scalony `0dba856` (PR 43), bez migracji; czeka na sprawdzenie przez Mejsona. Projekt: `specs/2026-12-04-redesign-webu.md`, plan: `plans/2026-12-04-redesign-webu.md`. Web dopasowany do odświeżonych makiet (logo i pasek boczny, zielony akcent, Dziś, Kalendarz, Sport, Nawyki i szczegóły nawyku, szybkie dodawanie, Książki i Subskrypcje, ⌘K, onboarding, Ustawienia); telefon zmienia się tylko w pięciu miejscach (logo, paleta kategorii, kolor „Studia”, ceny 9,99 zł, etykiety serii). Nowy test e2e: kalendarz w szczegółach nawyku. Do decyzji: dziennik `dziennik/2026-12-04.md`. Odłożone drobne: `odlozone.md`.
 - **Etap 6 część 2b (telefon) wstrzymana** na gałęzi `feat/northwind-moduly-telefon-2b`: zadania 1-6 zrobione, zadanie 7 jako commit WIP `fc7cb8c`. Wraca po „Redesignie webu”, na sygnał Mejsona.
 
