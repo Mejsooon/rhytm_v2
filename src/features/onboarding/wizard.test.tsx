@@ -167,12 +167,34 @@ describe("OnboardingWizard", () => {
     );
     const stopka = pokaz(4, { ...draft, source: "uni" });
     await userEvent.click(stopka.getByRole("button", { name: "Pomiń" }));
-    // Odstęp większy niż ochrona przed podwójnym kliknięciem (400 ms)
-    await new Promise((r) => setTimeout(r, 450));
     await userEvent.click(within(screen.getByTestId("wizard-footer")).getByRole("button", { name: "Zacznij korzystać" }));
     expect(saveOnboardingStep).not.toHaveBeenCalledWith(5, expect.anything());
     zakoncz({ ok: true });
     await vi.waitFor(() => expect(saveOnboardingStep).toHaveBeenCalledWith(5, expect.anything()));
+  });
+
+  it("odświeżenie strony po zapisie w tle (nowe propsy z serwera) nie kasuje wyborów ani kroku", async () => {
+    const user = userEvent.setup();
+    sciezka = "/onboarding/2";
+    const props = { reached: 2 as Step, avatarUrl: null, userId: "u1", now: new Date("2026-11-17T09:00:00Z") };
+    const { rerender } = render(<OnboardingWizard step={2} initialDraft={draft} {...props} />);
+    await user.click(screen.getByRole("button", { name: "Bieganie" }));
+    // Next po akcji serwera odświeża trasę: ten sam krok, świeży szkic z bazy (bez lokalnych wyborów)
+    rerender(<OnboardingWizard step={2} initialDraft={{ ...draft }} {...props} />);
+    expect(screen.getByText("Krok 2 z 5 · Moduły")).toBeInTheDocument();
+    expect(screen.getByLabelText("Cel tygodniowy: Bieganie")).toBeInTheDocument();
+  });
+
+  it("odświeżenie z krokiem poprzednim po przejściu dalej nie cofa kreatora", async () => {
+    sciezka = "/onboarding/2";
+    const props = { reached: 2 as Step, avatarUrl: null, userId: "u1", now: new Date("2026-11-17T09:00:00Z") };
+    const { rerender } = render(<OnboardingWizard step={2} initialDraft={draft} {...props} />);
+    await userEvent.click(within(screen.getByTestId("wizard-footer")).getByRole("button", { name: "Dalej" }));
+    expect(screen.getByText("Krok 3 z 5 · Kalendarz")).toBeInTheDocument();
+    // Odświeżenie wywołane zapisem kroku 1 dociera jeszcze z krokiem 2 (adres już /onboarding/3)
+    sciezka = "/onboarding/3";
+    rerender(<OnboardingWizard step={2} initialDraft={{ ...draft }} {...props} />);
+    expect(screen.getByText("Krok 3 z 5 · Kalendarz")).toBeInTheDocument();
   });
 
   it("szybkie podwójne kliknięcie „Dalej” nie przeskakuje kroku", async () => {

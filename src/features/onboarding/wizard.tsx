@@ -161,24 +161,13 @@ export function OnboardingWizard({
     setPendingStep(null);
   }
 
-  // Nowe propsy z serwera (wejście na adres, odświeżenie, powrót na zachowaną trasę):
-  // bierzemy krok i szkic z serwera i zdejmujemy blokadę zapisu oraz błąd
-  const [poprzedniePropsy, setPoprzedniePropsy] = React.useState({
-    krokSerwera,
-    doszedlSerwer,
-    initialDraft,
-  });
-  if (
-    poprzedniePropsy.krokSerwera !== krokSerwera ||
-    poprzedniePropsy.doszedlSerwer !== doszedlSerwer ||
-    poprzedniePropsy.initialDraft !== initialDraft
-  ) {
-    setPoprzedniePropsy({ krokSerwera, doszedlSerwer, initialDraft });
-    setStep(krokSerwera);
-    setReached(doszedlSerwer);
-    setDraft(initialDraft);
-    setPendingStep(null);
-    setError(null);
+  // Propsy z serwera to tylko stan startowy. Next po każdej akcji (zapis w tle) odświeża trasę i podaje świeży
+  // szkic oraz krok z chwili zapisu: przejęcie ich skasowałoby wybory i cofnęło kreator. Krok idzie za adresem
+  // (przekierowanie serwera też zmienia adres), a z serwera bierzemy tylko dalej osiągnięty krok.
+  const [poprzedniDoszedl, setPoprzedniDoszedl] = React.useState(doszedlSerwer);
+  if (poprzedniDoszedl !== doszedlSerwer) {
+    setPoprzedniDoszedl(doszedlSerwer);
+    if (doszedlSerwer > reached) setReached(doszedlSerwer);
   }
 
   // Next (cacheComponents) chowa trasę w <Activity> i przywraca jej stan. Przy ukryciu czyścimy stan
@@ -191,12 +180,10 @@ export function OnboardingWizard({
     };
   }, []);
 
-  // Podwójne kliknięcie: drugi klik trafiłby już w przycisk następnego kroku i go przeskoczył
-  const ostatniePrzejscie = React.useRef(0);
-  function przejdzDalej(payload: unknown) {
-    const teraz = Date.now();
-    if (teraz - ostatniePrzejscie.current < 400) return;
-    ostatniePrzejscie.current = teraz;
+  // Podwójne kliknięcie: drugi klik (detail 2) trafiłby już w przycisk następnego kroku i go przeskoczył.
+  // Klawiatura daje detail 0, więc Enter i spacja działają zawsze.
+  function przejdzDalej(payload: unknown, e: React.MouseEvent) {
+    if (e.detail > 1) return;
     if (ostatni) {
       void zakoncz(payload);
       return;
@@ -206,13 +193,13 @@ export function OnboardingWizard({
     idz((step + 1) as Step);
   }
 
-  function dalej() {
-    przejdzDalej(stepPayload(step, draft));
+  function dalej(e: React.MouseEvent) {
+    przejdzDalej(stepPayload(step, draft), e);
   }
 
   // „Pomiń” w krokach 3 (Kalendarz) i 4 (Pierwszy dzień): nie zapisujemy żadnych bloków
-  function pomin() {
-    przejdzDalej(stepPayload(step, { ...draft, blocks: [] }));
+  function pomin(e: React.MouseEvent) {
+    przejdzDalej(stepPayload(step, { ...draft, blocks: [] }), e);
   }
 
   function wstecz() {
