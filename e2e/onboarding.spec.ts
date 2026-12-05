@@ -40,9 +40,14 @@ test.describe("onboarding", () => {
     await dalej(page).click();
 
     // Strony do założenia: Subskrypcje zawsze, Książki z wyboru
+    // Krok 3 pojawia się od razu, a zapis kroku 2 idzie w tle: czekamy na bazę
     await expect(page).toHaveURL(/\/onboarding\/3$/);
-    const { data: poKroku2 } = await admin.from("profiles").select("pending_pages").eq("user_id", userId).single();
-    expect(poKroku2?.pending_pages).toEqual(["Subscriptions", "Books"]);
+    await expect
+      .poll(async () => {
+        const { data } = await admin.from("profiles").select("pending_pages, onboarding_step").eq("user_id", userId).single();
+        return data;
+      })
+      .toEqual({ pending_pages: ["Subscriptions", "Books"], onboarding_step: 3 });
 
     // Wznawianie i brak przeskakiwania kroków
     await page.goto("/onboarding/4");
@@ -64,6 +69,9 @@ test.describe("onboarding", () => {
 
     // Krok 5; powrót do 4 pokazuje bloki jako zapisane
     await expect(page).toHaveURL(/\/onboarding\/5$/);
+    await expect
+      .poll(async () => (await admin.from("blocks").select("id").eq("user_id", userId)).data?.length)
+      .toBe(2);
     await page.goto("/onboarding/4");
     await expect(widoczny(page.getByText("w kalendarzu"))).toHaveCount(2);
     await dalej(page).click();
