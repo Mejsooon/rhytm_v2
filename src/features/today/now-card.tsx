@@ -149,7 +149,7 @@ export function NowCard({
   const doPotw = pendingBlocks(blocks, today);
   const wczoraj = addDays(today, -1);
   const dzien = (d: IsoDate) =>
-    d === today ? "dziś" : d === wczoraj ? "wczoraj" : `${DNI[weekdayOf(d) - 1]} ${d.slice(8)}.${d.slice(5, 7)}`;
+    d === today ? "dziś" : d === wczoraj ? "wczoraj" : `${DNI[weekdayOf(d) - 1]} ${Number(d.slice(8))}.${Number(d.slice(5, 7))}`;
 
   const nPending = dzis.filter((b) => b.status === "pending").length;
   const wolnyStart = Math.ceil(nowMin / 15) * 15;
@@ -345,7 +345,7 @@ export function NowCard({
           <h2 id={`${id}-dalej`} className={SEC_H}>
             Dalej dziś
           </h2>
-          <Link href="/kalendarz" className="text-xs leading-4 font-medium text-brand-foreground no-underline hover:underline">
+          <Link href="/kalendarz" className="text-xs leading-4 font-medium text-[#2f5239] underline hover:text-[#1f3a28]">
             Kalendarz
           </Link>
         </div>

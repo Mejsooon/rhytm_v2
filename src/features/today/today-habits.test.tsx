@@ -54,7 +54,11 @@ describe("TodayHabits", () => {
     renderuj();
     const sekcja = screen.getByRole("region", { name: "Nawyki na dziś" });
     expect(within(sekcja).getByText("1/2")).toBeInTheDocument();
-    expect(within(sekcja).getByRole("link", { name: "Wszystkie" })).toHaveAttribute("href", "/nawyki");
+    const wszystkie = within(sekcja).getByRole("link", { name: "Wszystkie" });
+    expect(wszystkie).toHaveAttribute("href", "/nawyki");
+    // Link jak w makiecie: zielony (#2f5239) i podkreślony
+    expect(wszystkie).toHaveClass("text-[#2f5239]", "underline");
+    expect(wszystkie).not.toHaveClass("no-underline");
 
     const woda = within(sekcja).getByRole("row", { name: /Woda 2 l/ });
     expect(within(woda).getByRole("button", { name: "Odznacz nawyk: Woda 2 l" })).toHaveAttribute("aria-pressed", "true");

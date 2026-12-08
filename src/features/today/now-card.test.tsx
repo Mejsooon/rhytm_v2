@@ -278,6 +278,11 @@ describe("NowCard — Do potwierdzenia", () => {
     karta({ blocks: [blok("2026-11-13", "pending", { startMin: 600, title: "Stary" })] });
     expect(screen.getByText("pt 13.11 10:00–11:00")).toBeInTheDocument();
   });
+
+  it("data bez zera wiodącego, jak w oknach (pt 5.12)", () => {
+    karta({ today: "2026-12-08", blocks: [blok("2026-12-05", "pending", { startMin: 600, title: "Stary" })] });
+    expect(screen.getByText("sob 5.12 10:00–11:00")).toBeInTheDocument();
+  });
 });
 
 describe("NowCard — Dalej dziś", () => {
@@ -286,7 +291,11 @@ describe("NowCard — Dalej dziś", () => {
     const b2 = blok(DZIS, "planned", { startMin: 21 * 60 + 30, durationMin: 30, title: "Czytanie" });
     karta({ blocks: [b2, b1] });
     const sekcja = screen.getByRole("region", { name: /Dalej dziś/ });
-    expect(within(sekcja).getByRole("link", { name: "Kalendarz" })).toHaveAttribute("href", "/kalendarz");
+    const kalendarz = within(sekcja).getByRole("link", { name: "Kalendarz" });
+    expect(kalendarz).toHaveAttribute("href", "/kalendarz");
+    // Link jak w makiecie: zielony (#2f5239) i podkreślony
+    expect(kalendarz).toHaveClass("text-[#2f5239]", "underline");
+    expect(kalendarz).not.toHaveClass("no-underline");
     expect(within(sekcja).getByText("za 2 h 10 min")).toBeInTheDocument();
     expect(within(sekcja).getByText("18:30–20:00 · 0/4 zadań")).toBeInTheDocument();
     expect(within(sekcja).getByText("wieczór")).toBeInTheDocument();

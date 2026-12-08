@@ -9,6 +9,7 @@ import { Button } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
+import { rowsForm } from "@/features/pages/rows-label";
 import { cn } from "@/lib/utils";
 import type { TodayData } from "./load-today";
 import type { TodayBlock } from "./status-model";
@@ -212,7 +213,7 @@ export function HeroCard({
             : { k: "Następny", v: "—", p: "brak planu" };
     liczby = [pierwsza, { k: "W blokach", v: fh(godzinyDone(od, doo)), p: "ten tydzień" }];
   }
-  liczby.push({ k: "Seria", v: `${seria} dni`, p: "bez przerwy", y: true });
+  liczby.push({ k: "Seria", v: `${seria} ${rowsForm(seria) === "one" ? "dzień" : "dni"}`, p: "bez przerwy", y: true });
 
   // Prawa część: słupki skumulowane po kategoriach, dymek na najechanie i fokus
   const nazwy = wykres.legend.map((l) => l.name);

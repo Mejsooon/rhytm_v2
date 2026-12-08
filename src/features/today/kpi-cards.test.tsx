@@ -132,6 +132,20 @@ describe("KpiCards", () => {
     expect(within(sport).getByText("bez treningu dziś")).toBeInTheDocument();
   });
 
+  it("skupienie zawsze z jednym miejscem po przecinku: „0,0 h”", () => {
+    render(<KpiCards data={dane()} blocks={[]} nowMin={16 * 60} empty={false} />);
+    expect(within(karta("Skupienie dziś")).getByText("0,0")).toBeInTheDocument();
+  });
+
+  it("bez śledzonego sportu trzy karty wypełniają wiersz (3 kolumny, 2 poniżej 1180 px)", () => {
+    const tracked = { run: { on: false, goal: null }, gym: { on: false, goal: null } };
+    render(<KpiCards data={dane({ tracked })} blocks={[]} nowMin={16 * 60} empty={false} />);
+    const siatka = karta("Bloki zrobione").parentElement!;
+    expect(siatka.children).toHaveLength(3);
+    expect(siatka).toHaveClass("grid-cols-3", "max-[1180px]:grid-cols-2");
+    expect(siatka).not.toHaveClass("grid-cols-4");
+  });
+
   it("bieg: zapisz pierwszy bieg", () => {
     render(<KpiCards data={dane()} blocks={[]} nowMin={16 * 60} empty={false} />);
     expect(within(karta("Bieg w tygodniu")).getByText("zapisz pierwszy bieg")).toBeInTheDocument();

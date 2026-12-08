@@ -124,6 +124,25 @@ describe("HeroCard", () => {
     expect(screen.queryByTestId("dymek")).not.toBeInTheDocument();
   });
 
+  it("seria z odmianą: 1 dzień, 2 dni", () => {
+    const { unmount } = render(
+      <HeroCard data={dane()} blocks={[blok(DZIS, "done")]} nowMin={16 * 60} range="week" empty={false} onAddBlock={() => {}} />,
+    );
+    expect(screen.getByText("1 dzień")).toBeInTheDocument();
+    unmount();
+    render(
+      <HeroCard
+        data={dane()}
+        blocks={[blok(DZIS, "done"), blok("2026-12-07", "done")]}
+        nowMin={16 * 60}
+        range="week"
+        empty={false}
+        onAddBlock={() => {}}
+      />,
+    );
+    expect(screen.getByText("2 dni")).toBeInTheDocument();
+  });
+
   it("pusty: zachęta i „Dodaj pierwszy blok”", async () => {
     const onAddBlock = vi.fn();
     render(<HeroCard data={dane()} blocks={[]} nowMin={10 * 60} range="week" empty onAddBlock={onAddBlock} />);

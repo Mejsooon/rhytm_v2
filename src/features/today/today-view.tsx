@@ -96,7 +96,11 @@ export function TodayView({
   }
   useEffect(() => {
     const tik = () => {
-      if (todayIso(timezone) !== today) router.refresh();
+      // Nowy dzień: tylko odświeżenie; zegar zostaje na wczoraj, żeby wczorajsze bloki nie stały się przyszłymi
+      if (todayIso(timezone) !== today) {
+        router.refresh();
+        return;
+      }
       setTeraz(minutesNow(timezone));
     };
     let interwal: number | undefined;
@@ -295,7 +299,12 @@ export function TodayView({
   // Lista „Pierwsze kroki” i układ nowego konta (CMEmptyToday): lista widoczna i brak statystyk
   const listaKrokow =
     !data.firstSteps.hidden && !Object.values(data.firstSteps.done).every(Boolean);
-  const noweKonto = listaKrokow && !data.hasStats;
+  // Telefon liczy 6 kroków, web pokazuje 5 (bez „strona”), więc nowe konto webu liczy się z tych samych 5
+  const noweKontoTel = listaKrokow && !data.hasStats;
+  const noweKonto =
+    !data.firstSteps.hidden &&
+    Object.entries(data.firstSteps.done).some(([k, v]) => k !== "strona" && !v) &&
+    !data.hasStats;
 
   const dzien = weekdayOf(today);
   const [, miesiac, dzienMiesiaca] = today.split("-");
@@ -467,7 +476,7 @@ export function TodayView({
           data={data}
           nowMin={teraz}
           name={name}
-          noweKonto={noweKonto}
+          noweKonto={noweKontoTel}
           firstSteps={
             <FirstStepsSlot show={listaKrokow}>
               <FirstSteps compact done={data.firstSteps.done} onOpen={otworzKrok} />
@@ -632,7 +641,11 @@ export function TodayView({
                 onPropose={() =>
                   doPrzeniesienia &&
                   wniosek &&
-                  setPrzenoszony({ block: doPrzeniesienia, own: { date: doPrzeniesienia.day, startMin: wniosek.startMin } })
+                  setPrzenoszony({
+                    block: doPrzeniesienia,
+                    // Dziś, jeśli start jest za co najmniej 15 min, inaczej jutro o tej samej godzinie
+                    own: { date: wniosek.startMin >= teraz + 15 ? today : addDays(today, 1), startMin: wniosek.startMin },
+                  })
                 }
               />
               {noweKonto && <TipCard />}

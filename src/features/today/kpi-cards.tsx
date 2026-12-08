@@ -143,7 +143,7 @@ export function KpiCards({
   }
 
   return (
-    <div className="grid grid-cols-4 gap-3 max-[1180px]:grid-cols-2">
+    <div className={cn("grid gap-3 max-[1180px]:grid-cols-2", sportKarta ? "grid-cols-4" : "grid-cols-3")}>
       <Karta
         id={`${id}-bloki`}
         delay={120}
@@ -157,7 +157,7 @@ export function KpiCards({
         id={`${id}-skupienie`}
         delay={160}
         label="Skupienie dziś"
-        value={liczba(f.hours)}
+        value={f.hours.toFixed(1).replace(".", ",")}
         unit="h"
         delta={bezSredniej ? null : roznica(f.deltaMin ?? 0)}
         sub={bezSredniej ? "czas w zrobionych blokach" : `średnio ${liczba(f.avgH ?? 0)} h dziennie`}

@@ -52,7 +52,7 @@ export function TodayHabits({
           )}
         </div>
         {habits.length > 0 && (
-          <Link href="/nawyki" className="text-[13px] leading-[18px] font-medium text-brand-foreground no-underline hover:underline">
+          <Link href="/nawyki" className="text-[13px] leading-[18px] font-medium text-[#2f5239] underline hover:text-[#1f3a28]">
             Wszystkie
           </Link>
         )}

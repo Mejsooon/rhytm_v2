@@ -397,6 +397,47 @@ describe("TodayView — web", () => {
     expect(web.queryByRole("button", { name: "Więcej sposobów dodawania" })).not.toBeInTheDocument();
   });
 
+  it("nowe konto liczy 5 kroków webu: bez „Dodaj moduł” po 5/5 jest zwykły układ", () => {
+    const d = dane();
+    d.hasStats = false;
+    d.firstSteps = {
+      hidden: false,
+      done: { profil: true, blok: true, nawyk: true, trening: true, push: true, strona: false },
+    };
+    render(<TodayView data={d} name="Mejson" />);
+    const web = within(screen.getByTestId("web-dzis"));
+    expect(web.getByRole("heading", { level: 1, name: "Dzień dobry, Mejson" })).toBeInTheDocument();
+    expect(web.queryByText("Nowe konto")).not.toBeInTheDocument();
+  });
+
+  it("„Zaproponuj termin” po godzinie najlepszego okna proponuje jutro o tej godzinie (15:00, okno 10–13 → jutro 10:00)", async () => {
+    vi.setSystemTime(new Date("2026-11-17T14:00:00Z"));
+    const d = dane();
+    d.tasks = [];
+    d.nowMin = 15 * 60;
+    d.statusSince = "2026-11-01";
+    const dni = ["2026-11-12", "2026-11-13", "2026-11-14"];
+    // Rano (10:00) zawsze zrobione, wieczorem (19:00) „Wieczór” zawsze niezrobiony; dziś „Wieczór” o 19:00 w planie
+    d.occurrences = [
+      ...dni.map((dz) => wyst("r", dz, 10 * 60, 60, "Rano")),
+      ...dni.map((dz) => wyst("w", dz, 19 * 60, 60, "Wieczór")),
+      wyst("w", "2026-11-17", 19 * 60, 60, "Wieczór"),
+    ];
+    d.occurrencesToday = d.occurrences.filter((o) => o.date === "2026-11-17");
+    d.statuses = [
+      ...dni.map((dz) => ({ blockId: "r", date: dz, status: "done" as const, reason: null, moves: 0, movedAt: null, decidedAt: `${dz}T12:00:00Z` })),
+      ...dni.map((dz) => ({ blockId: "w", date: dz, status: "missed" as const, reason: null, moves: 0, movedAt: null, decidedAt: `${dz}T21:00:00Z` })),
+    ];
+    moveOccurrence.mockResolvedValue({ ok: true });
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(within(screen.getByTestId("web-dzis")).getByRole("button", { name: "Zaproponuj termin" }));
+    const okno = await screen.findByRole("dialog");
+    await userEvent.click(within(okno).getByRole("button", { name: /^Przenieś na / }));
+    expect(moveOccurrence).toHaveBeenCalledWith(
+      expect.objectContaining({ blockId: "w", date: "2026-11-17", to: { date: "2026-11-18", startMin: 600 } }),
+    );
+  });
+
   it("menu dodawania otwiera „Szybko dodaj”, skrót Ctrl+Shift+K też", async () => {
     render(<TodayView data={dane()} name="Mejson" />);
     const web = within(screen.getByTestId("web-dzis"));
@@ -516,6 +557,9 @@ describe("TodayView — web", () => {
       vi.advanceTimersByTime(60_000);
     });
     expect(refresh).toHaveBeenCalledTimes(1);
+    // Do odświeżenia zegar zostaje na wczorajszej godzinie: wczorajsze bloki nie stają się przyszłymi
+    expect(web.getByText(/^10:22 · /)).toBeInTheDocument();
+    expect(web.getByText("Koniec dnia")).toBeInTheDocument();
   });
 
   it("pływający „+” otwiera arkusz „Szybko dodaj”, a „Zamknij” go zamyka", async () => {
