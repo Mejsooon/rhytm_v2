@@ -37,7 +37,8 @@ import { NAV_MODULES } from "./nav-items";
 const POZYCJA =
   "flex h-8 items-center gap-2.5 rounded-[8px] px-2 text-sm font-medium no-underline transition-colors outline-none focus-visible:shadow-focus focus-visible:ring-0";
 // Aktywna pozycja .sb-i: białe tło z ramką i cieniem, ikona w kolorze brand
-const TLO_AKTYWNE = "bg-white shadow-[0_0_0_1px_#e4e4e7,0_1px_2px_rgba(0,0,0,.05)]";
+// hover/active: shadcn SidebarMenuButton zmienia tło na szare — aktywna pozycja zostaje biała
+const TLO_AKTYWNE = "bg-white hover:bg-white active:bg-white shadow-[0_0_0_1px_#e4e4e7,0_1px_2px_rgba(0,0,0,.05)]";
 const POZYCJA_AKTYWNA = `${TLO_AKTYWNE} text-foreground [&>svg]:text-[#2f5239]`;
 // Nieaktywna: tekst #3f3f46, ikona #71717a, najechanie tło #f4f4f5
 const POZYCJA_ZWYKLA = "text-[#3f3f46] hover:bg-[#f4f4f5] hover:text-foreground [&>svg]:text-[#71717a]";
@@ -53,7 +54,8 @@ const LICZNIK = "ml-auto text-xs text-[#71717a] tabular-nums";
 const POZYCJA_SZYNY =
   "grid size-9 flex-none place-items-center rounded-[8px] no-underline outline-none transition-colors focus-visible:shadow-focus focus-visible:ring-0 group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0!";
 // Kreska między grupami szyny: 24 × 1 px, 6 px odstępu
-const KRESKA_SZYNY = "mx-0 my-1.5 h-px w-6 flex-none bg-black/[.08]";
+// (Separator ma data-[orientation=horizontal]:w-full, więc szerokość nadpisujemy tym samym wariantem)
+const KRESKA_SZYNY = "mx-0 my-1.5 h-px w-6 flex-none bg-black/[.08] data-[orientation=horizontal]:w-6";
 
 // Kropka przypiętego nawyku: kolor wg % dni (NWSidebar: 92 zielony, 86 szałwia, 64 bursztyn)
 function kolorNawyku(procent: number) {
@@ -420,7 +422,8 @@ export function AppSidebar({
           </button>
         </SidebarHeader>
 
-        <SidebarContent className="gap-[3px]">
+        {/* overflow-auto przycina pierścień aktywnej pozycji i fokus: margines ujemny z paddingiem daje im miejsce */}
+        <SidebarContent className="-mx-2 -mt-1 gap-[3px] px-2 pt-1">
           <SidebarMenu className="gap-[3px]">
             {gorne.map(({ key, label, href, icon: Ikona }) => (
               <React.Fragment key={key}>
@@ -567,7 +570,7 @@ export function AppSidebar({
               </>,
               cn(
                 POZYCJA,
-                "text-[#b91c1c] hover:text-[#b91c1c]",
+                "text-[#b91c1c] hover:text-[#b91c1c] active:text-[#b91c1c]",
                 aktywna("/ustawienia/kosz") ? TLO_AKTYWNE : "hover:bg-[#fef2f2]",
               ),
             )}

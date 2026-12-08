@@ -172,6 +172,9 @@ describe("AppSidebar", () => {
     const kalendarz = screen.getByRole("link", { name: "Kalendarz" });
     expect(kalendarz).toHaveAttribute("aria-current", "page");
     expect(kalendarz).toHaveClass("bg-white", "h-8", "rounded-[8px]");
+    // Aktywna pozycja nie szarzeje po najechaniu ani przy wciśnięciu (nadpisane hover/active shadcn)
+    expect(kalendarz).toHaveClass("hover:bg-white", "active:bg-white");
+    expect(kalendarz).not.toHaveClass("hover:bg-sidebar-accent", "active:bg-sidebar-accent");
     expect(screen.getByRole("link", { name: "Dziś" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "Dziś" })).not.toHaveClass("bg-white");
 
@@ -179,7 +182,9 @@ describe("AppSidebar", () => {
     rerender(<AppSidebar user={uzytkownik} />);
     const kosz = screen.getByRole("link", { name: "Kosz" });
     expect(kosz).toHaveAttribute("aria-current", "page");
-    expect(kosz).toHaveClass("bg-white", "text-[#b91c1c]");
+    expect(kosz).toHaveClass("bg-white", "text-[#b91c1c]", "active:text-[#b91c1c]");
+    // Lista modułów przewija się, ale ma miejsce na pierścień aktywnej pozycji i fokus
+    expect(kosz.closest("nav")!.querySelector("[data-slot=sidebar-content]")).toHaveClass("-mx-2", "px-2", "-mt-1", "pt-1");
     expect(screen.getByRole("link", { name: "Ustawienia" })).not.toHaveAttribute("aria-current");
   });
 
@@ -552,6 +557,11 @@ describe("AppSidebar", () => {
     expect(pasek).toHaveClass("hidden", "min-[800px]:block");
     expect(szyna.closest<HTMLElement>("[data-slot=sidebar-wrapper]")!.style.getPropertyValue("--sidebar-width-icon")).toBe("56px");
     expect(document.querySelector("[role=dialog]")).toBeNull();
+    // Kreski między grupami szyny: 24 px (nadpisane w-full Separatora)
+    const kreski = szyna.querySelectorAll("[data-slot=sidebar-separator]");
+    expect(kreski).toHaveLength(2);
+    for (const k of kreski) expect(k).toHaveClass("data-[orientation=horizontal]:w-6");
+    expect(kreski[0]).not.toHaveClass("data-[orientation=horizontal]:w-full");
     expect(within(szyna).getByRole("img", { name: "rhytm" })).toHaveAttribute("viewBox", "0 0 62 27.5");
     expect(within(szyna).getByRole("img", { name: "rhytm" })).toBeInTheDocument();
     // Dzwonek i zwijanie są w górnym pasku ekranu, nie w szynie
