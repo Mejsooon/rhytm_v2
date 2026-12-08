@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { ActionPopover, Button, StatusBadge } from "@/components/controls";
 import { todayIso } from "@/components/controls/calendar-math";
+import { useInShell } from "@/components/shell/sidebar-state";
 import { cn } from "@/lib/utils";
 import { markRead } from "./inbox-actions";
 
@@ -111,7 +112,12 @@ export function useInbox(uklad: "web" | "telefon" | "strona") {
   return { dane, blad, wczytaj, wszystkie, nieprzeczytane, grupy, kiedy, oznacz, otworz };
 }
 
+// Poza powłoką aplikacji (gość na 404) nie ma sesji, więc dzwonek się nie pokazuje i nie pyta serwera
 export function NotificationBell() {
+  return useInShell() ? <DzwonekPowloki /> : null;
+}
+
+function DzwonekPowloki() {
   const { dane, blad, wczytaj, wszystkie, nieprzeczytane, grupy: pogrupuj, kiedy, oznacz, otworz: idz } = useInbox("web");
   const [otwarte, setOtwarte] = React.useState(false);
   const [tylkoNowe, setTylkoNowe] = React.useState(false);

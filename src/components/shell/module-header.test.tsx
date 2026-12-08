@@ -11,7 +11,11 @@ import { SidebarStateProvider } from "./sidebar-state";
 
 describe("ModuleHeader", () => {
   it("web i telefon mają h1 z tytułem modułu (każdy widoczny tylko w swojej szerokości)", () => {
-    render(<ModuleHeader title="Kalendarz" />);
+    render(
+      <SidebarStateProvider initialCollapsed={false}>
+        <ModuleHeader title="Kalendarz" />
+      </SidebarStateProvider>,
+    );
     const naglowki = screen.getAllByRole("heading", {
       level: 1,
       name: "Kalendarz",
@@ -77,11 +81,13 @@ describe("ModuleHeader", () => {
 
   it("po prawej dzwonek stoi przed webAction, a webBefore przed dzwonkiem; po lewej przełącznik przed „rhytm”", () => {
     render(
-      <ModuleHeader
-        title="Dziś"
-        webBefore={<span>zegar</span>}
-        webAction={<button type="button">Dodaj blok</button>}
-      />,
+      <SidebarStateProvider initialCollapsed={false}>
+        <ModuleHeader
+          title="Dziś"
+          webBefore={<span>zegar</span>}
+          webAction={<button type="button">Dodaj blok</button>}
+        />
+      </SidebarStateProvider>,
     );
     const naglowek = screen.getAllByRole("heading", { level: 1, name: "Dziś" })[0].closest("header")!;
     const przelacznik = within(naglowek).getByRole("button", { name: "Schowaj pasek boczny" });
@@ -170,8 +176,19 @@ describe("ModuleHeader", () => {
     expect(screen.getAllByRole("heading", { level: 1, name: "Dziś" })).toHaveLength(1);
   });
 
+  it("poza powłoką (bez providera paska) nagłówek web nie ma ani dzwonka, ani przełącznika", () => {
+    render(<ModuleHeader title="Dziś" webAction={<button type="button">Dodaj blok</button>} />);
+    expect(screen.queryByRole("button", { name: /Powiadomienia/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /pasek boczny/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Dodaj blok" })).toBeInTheDocument();
+  });
+
   it("phoneOnly nie renderuje ani dzwonka, ani przełącznika paska", () => {
-    render(<ModuleHeader title="Szablony" phoneOnly />);
+    render(
+      <SidebarStateProvider initialCollapsed={false}>
+        <ModuleHeader title="Szablony" phoneOnly />
+      </SidebarStateProvider>,
+    );
     expect(screen.queryByRole("button", { name: /Powiadomienia/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /pasek boczny/ })).toBeNull();
   });

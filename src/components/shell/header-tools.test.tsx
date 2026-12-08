@@ -11,6 +11,12 @@ function Stan() {
 }
 
 describe("HeaderSidebarToggle", () => {
+  it("poza powłoką (bez providera paska) nic nie renderuje", () => {
+    const { container } = render(<HeaderSidebarToggle />);
+    expect(screen.queryByRole("button", { name: /pasek boczny/ })).toBeNull();
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("rozwinięty pasek: „Schowaj pasek boczny” ze skrótem w title, klik zwija", async () => {
     render(
       <SidebarStateProvider initialCollapsed={false}>

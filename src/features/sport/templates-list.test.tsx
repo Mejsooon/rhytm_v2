@@ -1,4 +1,5 @@
 import { act, render, screen, within } from "@testing-library/react";
+import { SidebarStateProvider } from "@/components/shell/sidebar-state";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -64,7 +65,11 @@ describe("TemplatesList", () => {
   });
 
   it("nagłówek web ma przełącznik paska przed okruszkami i dzwonek po prawej", () => {
-    render(<TemplatesList data={dane()} flash={null} />);
+    render(
+      <SidebarStateProvider initialCollapsed={false}>
+        <TemplatesList data={dane()} flash={null} />
+      </SidebarStateProvider>,
+    );
     const naglowek = screen.getByRole("navigation", { name: "Okruszki" }).closest("header")!;
     expect(within(naglowek).getByRole("button", { name: "Schowaj pasek boczny" })).toBeInTheDocument();
     expect(within(naglowek).getByRole("button", { name: /Powiadomienia/ })).toBeInTheDocument();
