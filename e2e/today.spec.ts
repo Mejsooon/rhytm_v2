@@ -51,6 +51,20 @@ async function statusBloku(blokId: string, data: string) {
   return wiersz;
 }
 
+// Minuty od północy w Warszawie (strefa profilu kont testowych)
+function minutyWarszawa() {
+  const [h, m] = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Warsaw",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  })
+    .format(new Date())
+    .split(":")
+    .map(Number);
+  return h * 60 + m;
+}
+
 test.describe("Dziś (web)", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
@@ -65,7 +79,8 @@ test.describe("Dziś (web)", () => {
     const { blokId, wczoraj } = await zalozPelneDzis(page, info.project.name);
     const web = page.getByTestId("web-dzis");
 
-    await expect(web.getByRole("button", { name: /^Podsumuj dzień/ })).toContainText("1");
+    // Licznik dokładnie 1 (nie np. 10)
+    await expect(web.getByRole("button", { name: /^Podsumuj dzień\s*1$/ })).toBeVisible();
     const zrobione = web.getByRole("button", { name: "Oznacz „Matematyka” jako zrobione" });
     const zapis = poZapisie(page);
     await zrobione.click();
@@ -91,6 +106,97 @@ test.describe("Dziś (web)", () => {
     await expect.poll(() => statusBloku(blokId, wczoraj)).toEqual({ status: "missed", reason: "no_time" });
   });
 
+  test("✗ → „Przenieś na …” (pierwsza propozycja) → wiersz znika, w bazie moves = 1 i nowy termin", async ({
+    page,
+  }, info) => {
+    const { blokId, wczoraj } = await zalozPelneDzis(page, info.project.name);
+    const web = page.getByTestId("web-dzis");
+
+    const odrzuc = web.getByRole("button", { name: "Niezrobione: „Matematyka” — zostaw albo przenieś" });
+    await odrzuc.click();
+    const okno = page.getByRole("dialog", { name: "Matematyka — niezrobione?" });
+    await okno.getByRole("radiogroup", { name: "Propozycje terminu" }).getByRole("radio").first().click();
+    await okno.getByRole("button", { name: /^Przenieś na / }).click();
+    await expect(okno).toBeHidden();
+    await expect(odrzuc).toBeHidden();
+
+    // Blok jednorazowy: wiersz statusu przechodzi na datę nowego terminu, więc szukamy go po samym bloku
+    await expect
+      .poll(async () => {
+        const { data } = await adminClient().from("block_statuses").select("moves").eq("block_id", blokId);
+        return data ?? [];
+      })
+      .toEqual([{ moves: 1 }]);
+    const { data: blok } = await adminClient().from("blocks").select("start_local").eq("id", blokId).single();
+    expect(blok?.start_local).not.toBe(`${wczoraj}T10:00:00`);
+    expect(blok!.start_local.slice(0, 10) >= dzisWarszawa()).toBe(true);
+  });
+
+  test("dwa bloki wczoraj → „Podsumuj dzień” → „Resztę oznacz jako zrobione” → „Zapisz (2)” → 2 zrobione w bazie", async ({
+    page,
+  }, info) => {
+    const { userId, blokId, wczoraj } = await zalozPelneDzis(page, info.project.name);
+    const fizyka = await zasiejBlok(userId, { title: "Fizyka", date: wczoraj, startMin: 480, durationMin: 60 });
+    await page.reload();
+    const web = page.getByTestId("web-dzis");
+
+    await web.getByRole("button", { name: /^Podsumuj dzień\s*2$/ }).click();
+    const okno = page.getByRole("dialog", { name: "Podsumuj dzień" });
+    await okno.getByRole("button", { name: "Resztę oznacz jako zrobione" }).click();
+    await okno.getByRole("button", { name: "Zapisz (2)" }).click();
+    await expect(okno).toBeHidden();
+    await expect(page.getByText("Zapisano podsumowanie: 2 zrobione", { exact: true })).toBeVisible();
+    await expect
+      .poll(async () => {
+        const { data } = await adminClient()
+          .from("block_statuses")
+          .select("status")
+          .in("block_id", [blokId, fizyka])
+          .eq("occurrence_date", wczoraj);
+        return data ?? [];
+      })
+      .toEqual([{ status: "done" }, { status: "done" }]);
+  });
+
+  test("blok trwający teraz → karta „Teraz” z 2 zadaniami, odhaczone przekreślone, także po odświeżeniu", async ({
+    page,
+  }, info) => {
+    const { userId } = await zalozPelneDzis(page, info.project.name);
+    const dzis = dzisWarszawa();
+    // Start 15 min temu, ale nie przed północą; koniec najpóźniej o północy (ostatnie 3 minuty doby
+    // przeczekuje zalozKontoNawykow, więc blok trwa jeszcze co najmniej kilka minut)
+    const startMin = Math.max(0, minutyWarszawa() - 15);
+    const blokId = await zasiejBlok(userId, {
+      title: "Fizyka",
+      date: dzis,
+      startMin,
+      durationMin: Math.min(60, 1440 - startMin),
+    });
+    await zasiejZadanie(userId, blokId, dzis, "Zadania z fizyki");
+    await zasiejZadanie(userId, blokId, dzis, "Notatki z wykładu");
+    await page.reload();
+
+    const teraz = page.getByTestId("web-dzis").getByRole("region", { name: /^Teraz/ });
+    await expect(teraz.getByRole("heading", { name: "Fizyka" })).toBeVisible();
+    await expect(teraz.getByRole("button", { name: /^(Zaznacz|Odznacz): / })).toHaveCount(2);
+
+    const zapis = poZapisie(page);
+    await teraz.getByRole("button", { name: "Zaznacz: Zadania z fizyki" }).click();
+    const odhaczone = teraz.getByRole("button", { name: "Odznacz: Zadania z fizyki" });
+    const tytul = teraz.getByText("Zadania z fizyki", { exact: true });
+    await expect(odhaczone).toHaveAttribute("aria-pressed", "true");
+    await expect(tytul).toHaveCSS("text-decoration-line", "line-through");
+    await zapis;
+
+    await page.reload();
+    await expect(odhaczone).toHaveAttribute("aria-pressed", "true");
+    await expect(tytul).toHaveCSS("text-decoration-line", "line-through");
+    await expect(teraz.getByRole("button", { name: "Zaznacz: Notatki z wykładu" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
   test("kwadrat nawyku „Czytanie” → odhaczony, licznik „1/1”, także po odświeżeniu", async ({
     page,
   }, info) => {
@@ -112,7 +218,7 @@ test.describe("Dziś (web)", () => {
     await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("1/1");
   });
 
-  test("„Dodaj blok” → okno → zapis → blok w bazie", async ({
+  test("„Dodaj blok” → okno → zapis → blok w „Dalej dziś” i w bazie", async ({
     page,
   }, info) => {
     const { userId } = await zalozPelneDzis(page, info.project.name);
@@ -133,6 +239,12 @@ test.describe("Dziś (web)", () => {
         return data ?? [];
       })
       .toEqual([{ duration_min: 60 }]);
+    // Domyślny start to następna pełna godzina, najwyżej 23:00: od 23:00 blok już trwa i nie jest w „Dalej dziś”
+    if (minutyWarszawa() < 23 * 60) {
+      await expect(
+        web.getByRole("region", { name: "Dalej dziś" }).getByText("Algebra", { exact: true }),
+      ).toBeVisible();
+    }
   });
 
   test("przełącznik „Poprzedni” zmienia tytuł hero", async ({ page }, info) => {
