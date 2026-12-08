@@ -211,7 +211,8 @@ test.describe("ekrany z sesją", () => {
       await zrzut(page, "dzis-pelne", projekt);
 
       // Okno „Podsumuj dzień” (CMDaySummary)
-      await web.getByRole("button", { name: /^Podsumuj dzień/ }).click();
+      // Wieczorem karta „Teraz” ma drugi przycisk „Podsumuj dzień”; bierzemy ten z nagłówka (pierwszy w DOM)
+      await web.getByRole("button", { name: /^Podsumuj dzień/ }).first().click();
       await expect(page.getByRole("dialog", { name: "Podsumuj dzień" })).toBeVisible();
       await zrzut(page, "dzis-podsumuj-dzien", projekt);
     } else {
