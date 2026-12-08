@@ -206,19 +206,14 @@ test.describe("ekrany z sesją", () => {
     if (projekt === "web") {
       const web = page.getByTestId("web-dzis");
       await expect(
-        web.getByRole("heading", { name: "Plan dnia" }),
+        web.getByRole("heading", { name: "Godziny w blokach · 7 dni" }),
       ).toBeVisible();
       await zrzut(page, "dzis-pelne", projekt);
 
-      // Dymek bloku na planie dnia (ten sam co w kalendarzu)
-      await web
-        .getByTestId("plan-dnia-lista")
-        .locator(`[data-occurrence-key^="${matematyka}"]`)
-        .click();
-      await expect(
-        page.getByRole("dialog", { name: "Szczegóły bloku" }),
-      ).toContainText("1 z 3");
-      await zrzut(page, "dzis-dymek-bloku", projekt);
+      // Okno „Podsumuj dzień” (CMDaySummary)
+      await web.getByRole("button", { name: /^Podsumuj dzień/ }).click();
+      await expect(page.getByRole("dialog", { name: "Podsumuj dzień" })).toBeVisible();
+      await zrzut(page, "dzis-podsumuj-dzien", projekt);
     } else {
       const m = page.getByTestId("m-dzis");
       await expect(m.getByRole("button", { name: /Woda 2 l/ })).toBeVisible();

@@ -8,11 +8,9 @@ import {
   blockStats,
   blockStatus,
   dayBlocksFrom,
-  hoursByPeriod,
   planItemStatus,
   type PlanItem,
   rangeSummary,
-  recentFeed,
   trackedWithDefaults,
   type DayBlock,
 } from "./model";
@@ -166,77 +164,6 @@ describe("trackedWithDefaults", () => {
     expect(trackedWithDefaults(null).run.on).toBe(true);
     expect(trackedWithDefaults([1]).gym.on).toBe(true);
     expect(trackedWithDefaults({ tenis: { on: "tak" } })["tenis"]).toBeUndefined();
-  });
-});
-
-describe("hoursByPeriod", () => {
-  it("blok 11:30–13:00 liczy się do rana, w porach rano/popołudnie/wieczór", () => {
-    const w = hoursByPeriod({
-      weekStartDate: d("2026-11-16"),
-      today: d("2026-11-17"),
-      nowMin: 990,
-      items: [blok("2026-11-16", 690, 90), blok("2026-11-16", 780, 60), blok("2026-11-16", 1140, 30)],
-    });
-    expect(w.days).toHaveLength(7);
-    expect(w.days[0].morning.doneH).toBe(1.5);
-    expect(w.days[0].afternoon.doneH).toBe(1);
-    expect(w.days[0].evening.doneH).toBe(0.5);
-  });
-  it("przyszłe bloki to plan, pominięty blok ma znacznik", () => {
-    const w = hoursByPeriod({
-      weekStartDate: d("2026-11-16"),
-      today: d("2026-11-17"),
-      nowMin: 990,
-      items: [blok("2026-11-17", 420, 30, 0, 2), blok("2026-11-19", 600, 120)],
-    });
-    expect(w.days[1].morning.skipped).toBe(true);
-    expect(w.days[1].morning.doneH).toBe(0.5);
-    expect(w.days[3].morning.plannedH).toBe(2);
-    expect(w.days.map((x) => x.state)).toEqual(["done", "today", "plan", "plan", "plan", "plan", "plan"]);
-  });
-  it("średnia na porę dnia liczy się z całego tygodnia", () => {
-    const w = hoursByPeriod({
-      weekStartDate: d("2026-11-16"),
-      today: d("2026-11-17"),
-      nowMin: 990,
-      items: [blok("2026-11-16", 480, 210)],
-    });
-    expect(w.averageH).toBe(0.2);
-  });
-});
-
-describe("recentFeed", () => {
-  const logi: SleepLog[] = [{ date: d("2026-11-17"), sleptAt: "23:10", wokeAt: "06:50", feeling: null, tags: [], note: null }];
-  it("zwraca najnowsze najpierw i najwyżej limit wpisów", () => {
-    const f = recentFeed({
-      today: d("2026-11-17"),
-      nowMin: 990,
-      limit: 3,
-      items: [
-        blok("2026-11-17", 600, 120, 4, 5),
-        { ...blok("2026-11-17", 420, 30, 0, 2), title: "Rozciąganie" },
-        blok("2026-11-17", 960, 60),
-        blok("2026-11-10", 600, 60),
-      ],
-      sportItems: [],
-      sleepLogs: logi,
-    });
-    expect(f).toHaveLength(3);
-    expect(f[0]).toMatchObject({ kind: "block", detail: "W toku", when: "teraz" });
-    expect(f[1].detail).toBe("4 z 5 zadań");
-    expect(f[1].when).toBe("4 h");
-  });
-  it("sen i trening z bieżącego dnia trafiają do wpisów", () => {
-    const f = recentFeed({
-      today: d("2026-11-17"),
-      nowMin: 990,
-      limit: 5,
-      items: [],
-      sportItems: [sport({ kind: "run", title: "Bieg", distanceKm: 6.1, durationS: 2230, startMin: 840, durationMin: 40 })],
-      sleepLogs: logi,
-    });
-    expect(f.map((x) => x.kind)).toEqual(["run", "sleep"]);
-    expect(f[1]).toMatchObject({ title: "Sen 7:40", detail: "Zaśnięcie 23:10 · pobudka 06:50" });
   });
 });
 

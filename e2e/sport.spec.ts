@@ -47,7 +47,7 @@ test.describe("sport (web)", () => {
     expect(data![0].completed).toBe(false);
   });
 
-  test("„Nowy bieg” 10 km w 58:00 → tempo 5:48 → bieg w kalendarzu Sportu i głównym, plan dnia na Dziś", async ({
+  test("„Nowy bieg” 10 km w 58:00 → tempo 5:48 → bieg w kalendarzu Sportu i głównym, karta biegu na Dziś", async ({
     page,
   }, info) => {
     await zalozKontoNawykow(page, info.project.name);
@@ -85,17 +85,11 @@ test.describe("sport (web)", () => {
     await expect(page).toHaveURL(/\/sport\?miesiac=.*&wybrany=s:/);
     await expect(page.getByRole("dialog", { name: "Spokojny" })).toBeVisible();
 
-    // Dziś: wykonany bieg w tabeli planu dnia ze statusem „Zrobiony”, link do /sport
+    // Dziś: karta „Bieg w tygodniu” liczy dzisiejszy bieg
     await page.goto("/dzis");
-    const trening = page
-      .getByTestId("web-dzis")
-      .getByTestId("plan-dnia-lista")
-      .getByRole("link", { name: /Spokojny/ });
-    await expect(trening.locator("xpath=ancestor::tr")).toContainText("Zrobiony");
-    await expect(trening).toHaveAttribute(
-      "href",
-      new RegExp(`^/sport\\?miesiac=${dzis.slice(0, 7)}&wybrany=s:`),
-    );
+    await expect(
+      page.getByTestId("web-dzis").getByRole("region", { name: "Bieg w tygodniu" }),
+    ).toContainText("+10 km po dzisiejszym biegu");
   });
 
   test("szablon „Push” → plan w kalendarzu → Rozpocznij → puste serie → ✓ → Zakończ → drugi start z wynikami w „Poprzednio”", async ({

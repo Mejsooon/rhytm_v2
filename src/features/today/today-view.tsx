@@ -1,7 +1,8 @@
 "use client";
 
-// Ekran Dziś (S2Today web).
-// Web: nagłówek z „Nowy blok”, karta „Ten tydzień”, „Nawyki na dziś” i plan dnia.
+// Ekran Dziś. Web (CMToday, spec „Dziś v3”): pasek górny, wiersz nagłówka (data, powitanie, chip, „Podsumuj dzień”,
+// zakres wykresu), lewa kolumna (hero, KPI, pierścień bloków i nawyki, rok nawyków) i prawa 330 px (Teraz, odnowienie,
+// wniosek, wskazówka). Statusy bloków zmieniają się optymistycznie z „Cofnij”; przeniesienie i podsumowanie bez optymizmu.
 // Telefon: MToday (makieta CMToday, wariant F). Oba drzewa są w DOM, przełącza je wyłącznie CSS (800 px).
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -14,8 +15,9 @@ import {
   Button,
   Kbd,
   MENU_ITEM,
+  Segment,
 } from "@/components/controls";
-import { todayIso } from "@/components/controls/calendar-math";
+import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { ModuleHeader } from "@/components/shell/module-header";
 import {
   BlockDialog,
@@ -30,29 +32,37 @@ import { createGymSession } from "@/features/sport/actions";
 import { activityKinds } from "@/features/sport/activities";
 import { ActivityDialog } from "@/features/sport/activity-dialog";
 import { RunDialog } from "@/features/sport/run-dialog";
-import { DayPlan } from "./day-plan";
+import { toggleTask } from "@/features/tasks/actions";
+import { formatClockTime, timezoneOptions } from "@/lib/time/timezones";
+import { BlocksDonut } from "./blocks-donut";
+import { DaySummaryDialog } from "./day-summary-dialog";
 import { FirstSteps } from "./first-steps";
+import { HabitsYear } from "./habits-year";
+import { HeroCard } from "./hero-card";
+import { weekInsight } from "./insight-model";
+import { KpiCards } from "./kpi-cards";
 import type { TodayData } from "./load-today";
 import { MQuickAdd } from "./mobile/m-quick-add";
 import { MToday } from "./mobile/m-today";
-import {
-  blockStats,
-  blocksCountLabel,
-  hoursByPeriod,
-  recentFeed,
-  todayHabits,
-} from "./model";
+import { todayHabits } from "./model";
+import { MoveDialog } from "./move-dialog";
+import { NowCard } from "./now-card";
 import { QuickAddDialog } from "./quick-add-dialog";
 import { takeQuickRequest, type QuickAction } from "./quick-request";
-import { TodayHabits } from "./today-habits";
-import { todaySummaries } from "./today-model";
-import { useTodayStore } from "./use-today-store";
-import { timezoneOptions } from "@/lib/time/timezones";
-import { RecentCard } from "./recent-card";
-import { SubscriptionsCard } from "./subscriptions-card";
+import { InsightCard, RenewalCard, TipCard } from "./side-cards";
+import type { Busy } from "./slots-model";
+import { slotShort } from "./slots-model";
+import { moveOccurrence, saveDaySummary, setBlockStatus } from "./status-actions";
+import { buildTodayBlocks, pendingBlocks, POWODY, type MissReason, type TodayBlock } from "./status-model";
 import type { TodaySubscriptions } from "./subscriptions-summary";
-import { EmptyWeekCard } from "./empty-week-card";
-import { SummaryCard, weekRangeLabel } from "./summary-card";
+import { TodayHabits } from "./today-habits";
+import { useTodayStore } from "./use-today-store";
+
+const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+// .btn.lime z makiety (34 px)
+const BTN_LIME =
+  "h-[34px] rounded-[8px] border-[#ecd77d] bg-[#f6e7a6] px-3 text-[#3d3206] hover:bg-[#f1dd86] hover:text-[#3d3206]";
+const PILL = "inline-flex h-6 items-center gap-1.5 rounded-full px-[9px] text-xs font-medium whitespace-nowrap";
 
 export function TodayView({
   data: daneSerwera,
@@ -65,17 +75,17 @@ export function TodayView({
   // ?szybko=… (⌘K, skróty, ekran Szukaj): od razu otwiera okno. „blok” na telefonie to arkusz
   // szybkiego dodawania, na webie okno „Nowy blok”
   openOnLoad?: QuickAction | null;
-  // Karta „Subskrypcje miesięcznie”: dane, „empty” (moduł bez aktywnych) albo null (moduł ukryty / brak)
+  // Karta „Odnowienie”: dane, „empty” (moduł bez aktywnych) albo null (moduł ukryty / brak)
   subscriptions?: TodaySubscriptions | "empty" | null;
 }) {
   const router = useRouter();
-  // Dane z optymistycznymi zmianami: plan dnia („x/y”) liczy się z tych samych zadań co dymek
-  // bloku, a nawyki i karta tygodnia z tych samych odhaczeń, więc klik zmienia je naraz
+  // Dane z optymistycznymi zmianami: statusy bloków, zadania i odhaczenia nawyków zmieniają od razu
+  // wszystkie karty webu i telefonu
   const { data, applyOptimistic, toggleHabit } = useTodayStore(daneSerwera);
   const { profile, today } = data;
   const { timezone } = profile;
 
-  // Jeden zegar dla obu drzew (plan dnia web i MToday): start z wartości serwera, potem na początku
+  // Jeden zegar dla obu drzew (web i MToday): start z wartości serwera, potem na początku
   // każdej pełnej minuty w strefie profilu; nowa wartość z serwera (odświeżenie) zastępuje zegar.
   // Po północy dane są z wczoraj → jedno odświeżenie strony.
   const [teraz, setTeraz] = useState(data.nowMin);
@@ -125,16 +135,23 @@ export function TodayView({
   const [szybkieDodawanie, setSzybkieDodawanie] = useState(false);
   // Otwarte okno nowego nawyku (kafelek „Utwórz nowy nawyk”)
   const [nowyNawyk, setNowyNawyk] = useState(false);
+  // Zakres hero „Ten tydzień / Poprzedni”
+  const [zakres, setZakres] = useState<"week" | "prev">("week");
+  // Okno „Zostaw albo przenieś” (blok i ewentualny własny termin z „Zaproponuj termin”) i okno „Podsumuj dzień”
+  const [przenoszony, setPrzenoszony] = useState<{ block: TodayBlock; own?: { date: IsoDate; startMin: number } } | null>(null);
+  const [podsumowanie, setPodsumowanie] = useState(false);
+  // Ostatnia akcja w tej sesji (linia „Ostatnio:” pod „Do potwierdzenia”) z cofnięciem, jeśli się da
+  const [ostatnia, setOstatnia] = useState<{ text: string; undo: (() => void) | null } | null>(null);
 
-  // „Nowy blok”: dziś, najbliższa pełna godzina (najpóźniej 23:00), 60 min — jak w kalendarzu.
-  // Dzień i godzina liczone w chwili kliknięcia, w strefie profilu (strona mogła być otwarta długo).
-  function otworzNowyBlok() {
+  // „Nowy blok”: dziś, najbliższa pełna godzina (najpóźniej 23:00), 60 min — jak w kalendarzu; „Wstaw coś w wolny
+  // czas” podaje własny start. Dzień i godzina liczone w chwili kliknięcia, w strefie profilu (strona mogła być otwarta długo).
+  function otworzNowyBlok(start: number | null = null) {
     const teraz = minutesNow(profile.timezone);
     setNowyBlok({
       title: "",
       categoryId: null,
       date: todayIso(profile.timezone),
-      startMin: Math.min((Math.floor(teraz / 60) + 1) * 60, 23 * 60),
+      startMin: Math.min(start ?? (Math.floor(teraz / 60) + 1) * 60, 23 * 60),
       durationMin: 60,
       recurrence: null,
       note: "",
@@ -170,7 +187,7 @@ export function TodayView({
   const przyciskNowyBlok = (
     // .btnp z S2Today: przycisk dzielony „Nowy blok” + strzałka z menu
     <div className="flex">
-      <Button variant="primary" size="md" onClick={otworzNowyBlok} className="rounded-r-none">
+      <Button variant="primary" size="md" onClick={() => otworzNowyBlok()} className="rounded-r-none">
         <Plus size={16} aria-hidden="true" />
         Dodaj blok
       </Button>
@@ -275,32 +292,170 @@ export function TodayView({
     />
   );
 
-  // Lista „Pierwsze kroki” i układ nowego konta (S2EmptyToday): lista widoczna i brak statystyk
+  // Lista „Pierwsze kroki” i układ nowego konta (CMEmptyToday): lista widoczna i brak statystyk
   const listaKrokow =
     !data.firstSteps.hidden && !Object.values(data.firstSteps.done).every(Boolean);
   const noweKonto = listaKrokow && !data.hasStats;
 
   const dzien = weekdayOf(today);
   const [, miesiac, dzienMiesiaca] = today.split("-");
-
-  // Postęp zadań z optymistycznych danych: klik zadania od razu zmienia statusy i podsumowanie
-  const { blocks: bloki, week: podsumowanieTyg, month: podsumowanieMies } = todaySummaries(data, teraz);
-  const godziny = hoursByPeriod({ weekStartDate: data.weekStartDate, today, nowMin: teraz, items: bloki });
-  const ostatnio = recentFeed({
-    today,
-    nowMin: teraz,
-    limit: 5,
-    items: bloki,
-    sportItems: data.sportItems,
-    sleepLogs: data.sleepLogs,
-  });
-  const dzisiejsze = blockStats(bloki.filter((b) => b.day === today), today, teraz);
-  const planDzis = bloki.filter((b) => b.day === today).length;
-  const opisDnia =
-    `${DNI_PELNE[dzien]}, ${Number(dzienMiesiaca)} ${MIESIACE_DOP[Number(miesiac) - 1]} · ${blocksCountLabel(planDzis)} w planie` +
-    (dzisiejsze.skipped > 0 ? ` · ${dzisiejsze.skipped} pominięty` : "");
   const koniecTygodnia = addDays(data.weekStartDate, 6);
   const zakresTygodnia = `${Number(data.weekStartDate.slice(8))} – ${Number(koniecTygodnia.slice(8))} ${["sty","lut","mar","kwi","maj","cze","lip","sie","wrz","paź","lis","gru"][Number(koniecTygodnia.slice(5, 7)) - 1]}`;
+  const godz = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, profile.clock);
+
+  // Statusy wystąpień z (optymistycznych) statusów i zadań, na bieżącym zegarze
+  const bloki = buildTodayBlocks({
+    occurrences: data.occurrences,
+    tasks: data.tasks,
+    statuses: data.statuses,
+    today,
+    nowMin: teraz,
+    since: data.statusSince,
+  });
+  const doPotwierdzenia = pendingBlocks(bloki, today);
+  const dzis = bloki.filter((b) => b.day === today).sort((a, b) => a.startMin - b.startMin);
+  const trwa = dzis.find((b) => b.status === "running") ?? null;
+  const zaplanowane = dzis.filter((b) => b.status === "planned");
+  const ostatniSkonczony = dzis
+    .filter((b) => b.status !== "running" && b.status !== "planned")
+    .reduce<TodayBlock | null>((a, b) => (!a || b.startMin + b.durationMin >= a.startMin + a.durationMin ? b : a), null);
+  // Chip w wierszu nagłówka (.pill.ok); „Później” z karty „Teraz” go nie zmienia
+  const chip = trwa
+    ? `Teraz: ${trwa.title}`
+    : zaplanowane.length > 0 && ostatniSkonczony?.status === "pending"
+      ? `Skończył się: ${ostatniSkonczony.title}`
+      : dzis.length > 0 && zaplanowane.length === 0
+        ? "Koniec dnia"
+        : zaplanowane[0]
+          ? `Wolne do ${godz(zaplanowane[0].startMin)}`
+          : "Wolne";
+  const wieczor = teraz >= 18 * 60;
+
+  // Zajęte terminy do propozycji: inne wystąpienia bloków i treningi
+  const zajete: Busy[] = [
+    ...data.occurrences
+      .filter((o) => o.key !== przenoszony?.block.key)
+      .map((o) => ({ day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
+    ...data.sportItems.map((i) => ({ day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
+  ];
+
+  // „Wniosek tygodnia”: „Zaproponuj termin” tylko, gdy blok ma zaplanowane wystąpienie w 7 dniach
+  const wniosek = weekInsight(bloki, today);
+  const doPrzeniesienia = wniosek?.blockId
+    ? (bloki
+        .filter((b) => b.blockId === wniosek.blockId && b.status === "planned" && b.day <= addDays(today, 6))
+        .sort((a, b) => (a.day === b.day ? a.startMin - b.startMin : a.day < b.day ? -1 : 1))[0] ?? null)
+    : null;
+
+  // Linia „Ostatnio:”: akcja z tej sesji, inaczej ostatnia decyzja z dziś (godzina w strefie profilu)
+  const decyzja = data.statuses
+    .filter((w) => w.status && w.decidedAt && todayIso(timezone, new Date(w.decidedAt)) === today)
+    .sort((a, b) => (a.decidedAt! < b.decidedAt! ? 1 : -1))[0];
+  const tytulDecyzji = decyzja && bloki.find((b) => b.blockId === decyzja.blockId)?.title;
+  const ostatnio = ostatnia
+    ? { text: ostatnia.text, canUndo: ostatnia.undo !== null }
+    : decyzja && tytulDecyzji
+      ? {
+          text: `Ostatnio: „${tytulDecyzji}” — ${decyzja.status === "done" ? "zrobione" : "niezrobione"} o ${godz(minutesNow(timezone, new Date(decyzja.decidedAt!)))}`,
+          canUndo: false,
+        }
+      : null;
+
+  // Toast z „Cofnij” i ta sama akcja w linii „Ostatnio:”
+  function oglos(tekst: string, cofnij: (() => void) | null, linia = `Ostatnio: ${tekst}`) {
+    const undo = cofnij
+      ? () => {
+          setOstatnia(null);
+          cofnij();
+        }
+      : null;
+    setOstatnia({ text: linia, undo });
+    if (undo) toast(tekst, { action: { label: "Cofnij", onClick: undo } });
+    else toast(tekst);
+  }
+
+  // Status wystąpienia od razu na ekranie; błąd cofa zmianę z toastem (useTodayStore)
+  function zapiszStatus(b: TodayBlock, status: "done" | "missed" | null, reason: MissReason | null) {
+    const decidedAt = status === null ? null : new Date().toISOString();
+    return applyOptimistic(
+      (d) => ({
+        ...d,
+        statuses: [
+          ...d.statuses.filter((w) => !(w.blockId === b.blockId && w.date === b.origDate)),
+          { blockId: b.blockId, date: b.origDate, status, reason, moves: b.moves, movedAt: b.movedAt, decidedAt },
+        ],
+      }),
+      () => setBlockStatus({ blockId: b.blockId, date: b.origDate, status, reason }),
+    );
+  }
+
+  // ✓, „Zrobione”, „Zakończ”, „Pomiń” z karty „Teraz”
+  async function naStatus(b: TodayBlock, status: "done" | "missed") {
+    const poprzedni = data.statuses.find((w) => w.blockId === b.blockId && w.date === b.origDate);
+    if (!(await zapiszStatus(b, status, null))) return;
+    const tekst =
+      b.status === "running"
+        ? `${b.title} ${status === "done" ? "zrobiony" : "pominięty"}`
+        : `„${b.title}” ${status === "done" ? "zrobione" : "niezrobione"}`;
+    oglos(tekst, () => void zapiszStatus(b, poprzedni?.status ?? null, poprzedni?.reason ?? null));
+  }
+
+  // „Zostaw jako niezrobiony” z okna: bez optymizmu, błąd zostawia okno otwarte
+  async function zostaw(b: TodayBlock, reason: MissReason | null) {
+    const poprzedni = data.statuses.find((w) => w.blockId === b.blockId && w.date === b.origDate);
+    const wynik = await setBlockStatus({ blockId: b.blockId, date: b.origDate, status: "missed", reason }).catch(() => null);
+    if (!wynik?.ok) {
+      toast.error(wynik?.message ?? BLAD_ZAPISU);
+      return;
+    }
+    setPrzenoszony(null);
+    oglos(
+      `„${b.title}” niezrobione${reason ? ` · ${POWODY[reason].toLowerCase()}` : ""}`,
+      () => void zapiszStatus(b, poprzedni?.status ?? null, poprzedni?.reason ?? null),
+    );
+    router.refresh();
+  }
+
+  // Przeniesienie z okna: bez optymizmu i bez „Cofnij”, błąd zostawia okno otwarte
+  async function przenies(b: TodayBlock, to: { date: IsoDate; startMin: number }, scope: "all" | "rest") {
+    const wynik = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to, scope }).catch(() => null);
+    if (!wynik?.ok) {
+      toast.error(wynik?.message ?? BLAD_ZAPISU);
+      return;
+    }
+    setPrzenoszony(null);
+    oglos(`„${b.title}” przeniesione na ${slotShort(to.date, to.startMin, today, profile.clock)}`, null);
+    router.refresh();
+  }
+
+  // „Podsumuj dzień”: zapis, toast z „Cofnij” (cofa statusy, nie przeniesienia), odświeżenie
+  async function zapiszPodsumowanie(items: Parameters<typeof saveDaySummary>[0]["items"]) {
+    const wynik = await saveDaySummary({ items }).catch(() => null);
+    if (!wynik?.ok) {
+      toast.error(wynik?.message ?? BLAD_ZAPISU);
+      return;
+    }
+    setPodsumowanie(false);
+    const ile = (s: string) => items.filter((i) => i.status === s).length;
+    const czesci = ([["done", "zrobione"], ["move", "przeniesione"], ["missed", "niezrobione"]] as const)
+      .filter(([s]) => ile(s) > 0)
+      .map(([s, t]) => `${ile(s)} ${t}`);
+    const statusy = items.filter((i) => i.status !== "move");
+    oglos(
+      `Zapisano podsumowanie: ${czesci.join(", ")}`,
+      statusy.length > 0
+        ? () =>
+            void Promise.all(
+              statusy.map((i) => setBlockStatus({ blockId: i.blockId, date: i.date, status: null, reason: null }).catch(() => null)),
+            ).then((wyniki) => {
+              if (wyniki.some((w) => !w?.ok)) toast.error(BLAD_ZAPISU);
+              router.refresh();
+            })
+        : null,
+      "Ostatnio: Podsumowanie dnia zapisane",
+    );
+    router.refresh();
+  }
 
   return (
     <>
@@ -343,7 +498,7 @@ export function TodayView({
         data-testid="web-dzis"
         className="flex min-w-0 flex-1 flex-col max-[799px]:hidden"
       >
-        {/* Pasek górny web (.nw-top z NWToday): okruszki z przełącznikiem paska, zegar ze strefą, dzwonek, zakres tygodnia i „Dodaj blok” */}
+        {/* Pasek górny (.top z CMToday): okruszki, zegar ze strefą, dzwonek, zakres tygodnia i „Dodaj blok” */}
         <ModuleHeader
           title="Dziś"
           webOnly
@@ -362,7 +517,7 @@ export function TodayView({
                 </Link>
               </Button>
               {noweKonto ? (
-                <Button variant="primary" size="md" onClick={otworzNowyBlok}>
+                <Button variant="primary" size="md" onClick={() => otworzNowyBlok()}>
                   <Plus size={16} aria-hidden="true" />
                   Dodaj blok
                 </Button>
@@ -373,66 +528,146 @@ export function TodayView({
           }
         />
 
-        <div className="box-border flex w-full flex-col gap-6 px-8 pt-[30px] pb-10">
-          {noweKonto && (
+        {/* .page: padding 24/28/40, odstęp 20 */}
+        <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
+          {/* .hd: data, powitanie, chip, „Podsumuj dzień”, zakres wykresu */}
+          <div className="flex flex-wrap items-end justify-between gap-3 motion-safe:animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]">
             <div>
-              <h2 className="m-0 text-xl font-semibold">{`Cześć, ${name}`}</h2>
-              <p className="m-0 mt-1 text-[#52525b]">
-                {`${DNI_PELNE[dzien]}, ${Number(dzienMiesiaca)} ${MIESIACE_DOP[Number(miesiac) - 1]} · kilka kroków i „Dziś” zacznie pokazywać Twój tydzień`}
+              <p className="m-0 mb-1 text-[13px] leading-[18px] text-[#52525b] tabular-nums">
+                {`${DNI_PELNE[dzien]}, ${Number(dzienMiesiaca)} ${MIESIACE_DOP[Number(miesiac) - 1]}`}
               </p>
+              <h1 className="m-0 text-[28px] leading-[34px] font-semibold tracking-[-.02em]">
+                {noweKonto ? `Cześć, ${name}!` : `${wieczor ? "Dobry wieczór" : "Dzień dobry"}, ${name}`}
+              </h1>
+              {noweKonto && <p className="m-0 mt-1 text-[#52525b]">Kilka kroków i ten ekran pokaże Twój dzień.</p>}
             </div>
-          )}
-          {/* Po ukryciu lista zostaje w drzewie, żeby pokazać pasek z „Pokaż” */}
-          <FirstStepsSlot show={listaKrokow}>
-            <FirstSteps done={data.firstSteps.done} onOpen={otworzKrok} />
-          </FirstStepsSlot>
+            <div className="flex flex-wrap items-center gap-2">
+              {noweKonto ? (
+                <span className={`${PILL} bg-[#f4f4f5] text-[#52525b]`}>
+                  <i aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                  Nowe konto
+                </span>
+              ) : (
+                <>
+                  <span className={`${PILL} bg-[#ecf5ee] text-[#2f5239]`}>
+                    <i aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                    {chip}
+                  </span>
+                  <Button className={BTN_LIME} aria-haspopup="dialog" onClick={() => setPodsumowanie(true)}>
+                    Podsumuj dzień
+                    <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-[6px] bg-[rgba(61,50,6,.1)] px-1.5 text-xs font-medium text-[#3d3206] tabular-nums">
+                      {doPotwierdzenia.length}
+                    </span>
+                  </Button>
+                  <Segment
+                    ariaLabel="Zakres wykresu"
+                    value={zakres}
+                    onChange={setZakres}
+                    options={[
+                      { value: "week", label: "Ten tydzień" },
+                      { value: "prev", label: "Poprzedni" },
+                    ]}
+                  />
+                </>
+              )}
+            </div>
+          </div>
 
-          {/* 1. Cele tygodnia (4 paski) */}
-          {data.hasStats ? (
-            <SummaryCard
-              week={podsumowanieTyg}
-              month={podsumowanieMies}
-              hours={godziny}
-              today={today}
-              nowMin={teraz}
-              lead={opisDnia}
-            />
-          ) : (
-            <EmptyWeekCard kpis={podsumowanieTyg.kpis} range={weekRangeLabel(data.weekStartDate, koniecTygodnia)} />
-          )}
+          {/* .grid: lewa kolumna i prawa 330 px; poniżej 1180 px jedna kolumna */}
+          <div className="grid grid-cols-[minmax(0,1fr)_330px] items-start gap-5 max-[1180px]:grid-cols-1">
+            <div className="flex min-w-0 flex-col gap-5">
+              {/* Po ukryciu lista zostaje w drzewie, żeby pokazać pasek z „Pokaż” */}
+              <FirstStepsSlot show={listaKrokow}>
+                <FirstSteps done={data.firstSteps.done} onOpen={otworzKrok} />
+              </FirstStepsSlot>
+              <HeroCard data={data} blocks={bloki} nowMin={teraz} range={zakres} empty={noweKonto} onAddBlock={() => otworzNowyBlok()} />
+              <KpiCards data={data} blocks={bloki} nowMin={teraz} empty={noweKonto} />
+              {/* .row2: pierścień bloków 250 px i nawyki; poniżej 860 px jedna kolumna */}
+              <div className="grid grid-cols-[250px_minmax(0,1fr)] gap-5 max-[860px]:grid-cols-1">
+                <BlocksDonut blocks={bloki} weekStartDate={data.weekStartDate} today={today} />
+                <TodayHabits
+                  habits={todayHabits({
+                    today,
+                    weekStart: profile.weekStart,
+                    habits: data.habits,
+                    checks: data.checks,
+                  })}
+                  allHabits={data.habits}
+                  checks={data.checks}
+                  onToggle={(habitId) => void toggleHabit(habitId, today)}
+                  onCreate={() => setNowyNawyk(true)}
+                  today={today}
+                  progress={data.progress}
+                />
+              </div>
+              <HabitsYear habits={data.habits} checks={data.checks} today={today} weekStart={profile.weekStart} />
+            </div>
 
-          {/* 2. Plan dnia (tabela) */}
-          <DayPlan
-            data={data}
-            nowMin={teraz}
-            applyOptimistic={applyOptimistic}
-            onNewBlock={otworzNowyBlok}
-          />
-
-          {/* 3. Ostatnio, Subskrypcje miesięcznie, Nawyki na dziś */}
-          <div
-            className={`grid gap-4 max-[1100px]:grid-cols-1 ${subscriptions === null ? "grid-cols-2" : "grid-cols-3"}`}
-          >
-            <RecentCard items={ostatnio} />
-            {subscriptions !== null && <SubscriptionsCard summary={subscriptions} today={today} />}
-            <TodayHabits
-              habits={todayHabits({
-                today,
-                weekStart: profile.weekStart,
-                habits: data.habits,
-                checks: data.checks,
-              })}
-              allHabits={data.habits}
-              checks={data.checks}
-              onToggle={(habitId) => void toggleHabit(habitId, today)}
-              onCreate={() => setNowyNawyk(true)}
-              today={today}
-              progress={data.progress}
-            />
+            <aside className="flex min-w-0 flex-col gap-5">
+              <NowCard
+                blocks={bloki}
+                tasks={data.tasks}
+                today={today}
+                nowMin={teraz}
+                clock={profile.clock}
+                newAccount={noweKonto}
+                categories={data.categories}
+                last={ostatnio}
+                onStatus={naStatus}
+                onReject={(b) => setPrzenoszony({ block: b })}
+                onSummary={() => setPodsumowanie(true)}
+                onUndo={() => ostatnia?.undo?.()}
+                onAddBlock={otworzNowyBlok}
+                onToggleTask={(taskId, done) =>
+                  void applyOptimistic(
+                    (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === taskId ? { ...t, done } : t)) }),
+                    () => toggleTask({ id: taskId, done }),
+                  )
+                }
+              />
+              <RenewalCard summary={subscriptions} today={today} />
+              <InsightCard
+                insight={wniosek && { text: wniosek.text, blockId: doPrzeniesienia ? wniosek.blockId : null }}
+                weekStartDate={data.weekStartDate}
+                onPropose={() =>
+                  doPrzeniesienia &&
+                  wniosek &&
+                  setPrzenoszony({ block: doPrzeniesienia, own: { date: doPrzeniesienia.day, startMin: wniosek.startMin } })
+                }
+              />
+              {noweKonto && <TipCard />}
+            </aside>
           </div>
         </div>
       </div>
 
+      {przenoszony && (
+        <MoveDialog
+          block={przenoszony.block}
+          busy={zajete}
+          today={today}
+          nowMin={teraz}
+          clock={profile.clock}
+          categoryName={data.categories.find((c) => c.id === przenoszony.block.categoryId)?.name ?? null}
+          initialOwn={przenoszony.own}
+          onLeave={(reason) => zostaw(przenoszony.block, reason)}
+          onMove={(to, scope) => przenies(przenoszony.block, to, scope)}
+          onClose={() => setPrzenoszony(null)}
+        />
+      )}
+      {podsumowanie && (
+        <DaySummaryDialog
+          blocks={bloki}
+          busy={zajete}
+          today={today}
+          nowMin={teraz}
+          clock={profile.clock}
+          evening={wieczor}
+          categories={data.categories}
+          onSave={zapiszPodsumowanie}
+          onClose={() => setPodsumowanie(false)}
+        />
+      )}
       {okno === "szybko" && (
         <QuickAddDialog
           today={today}
