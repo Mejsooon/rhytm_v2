@@ -25,7 +25,8 @@ const tokeny: Record<string, string> = {
   hover: "rgba(0,0,0,.04)",
   active: "rgba(0,0,0,.06)",
   panel: "#fafafa",
-  sidebar: "#fafafa",
+  // Pasek boczny białe tło jak .sb w CMToday (shadcn Sidebar, 2026-12-08)
+  sidebar: "#ffffff",
   "accent-foreground": "#18181b",
   "secondary-foreground": "#18181b",
   border: "rgba(0,0,0,.07)",
@@ -62,6 +63,18 @@ const tokeny: Record<string, string> = {
   "brand-soft": "#f1f6f2",
   "brand-foreground": "#2f5239",
   "brand-border": "#a7c4ae",
+  // shadcn Sidebar i Charts z makiety CMToday
+  "sidebar-foreground": "#3f3f46",
+  "sidebar-primary": "#3f7350",
+  "sidebar-primary-foreground": "#ffffff",
+  "sidebar-accent": "#f4f4f5",
+  "sidebar-accent-foreground": "#18181b",
+  "sidebar-ring": "#3f7350",
+  "chart-1": "#3f7350",
+  "chart-2": "#8fb0f0",
+  "chart-3": "#86cfa0",
+  "chart-4": "#f3a06f",
+  "chart-5": "#f0cf72",
 };
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/,/g, ",\\s*");
