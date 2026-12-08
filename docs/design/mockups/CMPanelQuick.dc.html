@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Komponent: szybkie dodawanie</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fafafa}
+.o-ov{position:relative;min-height:100vh;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:20px;color:#18181b;-webkit-font-smoothing:antialiased}
+.o-ov *{box-sizing:border-box}
+.o-ov button,.o-ov input,.o-ov textarea{font:inherit}
+.o-ov a:focus-visible,.o-ov button:focus-visible,.o-ov input:focus-visible,.o-ov textarea:focus-visible{outline:2px solid #3f7350;outline-offset:2px}
+.o-num{font-variant-numeric:tabular-nums}
+.o-mut{color:#52525b}
+.o-sm{font-size:13px;line-height:18px}
+.o-xs{font-size:12px;line-height:16px}
+.o-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;color:#18181b;text-decoration:none;font-weight:500;cursor:pointer;white-space:nowrap}
+.o-btn:hover{background:#f4f4f5}
+.o-btn.o-p{background:#18181b;border-color:#18181b;color:#fff}
+.o-btn.o-p:hover{background:#27272a}
+.o-btn.o-g{border-color:transparent;background:transparent}
+.o-btn.o-g:hover{background:#f4f4f5}
+.o-btn.o-s{height:30px;padding:0 10px;font-size:13px}
+.o-btn.o-ic{width:32px;padding:0;justify-content:center}
+.o-btn[disabled]{opacity:.5;cursor:not-allowed}
+.o-btn svg{flex:none}
+.o-kbd{display:inline-block;font-size:11px;line-height:16px;padding:0 5px;border:1px solid #e4e4e7;border-radius:4px;color:#52525b;background:#fafafa;font-weight:500;white-space:nowrap}
+.o-pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.o-pill i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.o-pill.o-ok{background:#ecf5ee;color:#2f5239}.o-pill.o-warn{background:#fdf4d7;color:#7a5a06}.o-pill.o-bad{background:#fdecec;color:#b42318}.o-pill.o-gr{background:#f4f4f5;color:#52525b}.o-pill.o-new{background:#f6e7a6;color:#3d3206}
+.o-shade{position:absolute;inset:0;z-index:40;background:rgba(9,9,11,.4)}
+.o-clear{position:absolute;inset:0;z-index:40}
+.o-panel{position:absolute;z-index:41;background:#fff;border:1px solid #e4e4e7;border-radius:14px;box-shadow:0 20px 50px rgba(9,9,11,.18);animation:ovin .28s cubic-bezier(.16,1,.3,1) both}
+@keyframes ovin{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+.o-toast2{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:12px;background:#18181b;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.25);font-size:13px}
+.o-toast2 button{border:0;background:rgba(255,255,255,.1);color:#fff;height:28px;padding:0 10px;border-radius:7px;cursor:pointer;font-weight:500}
+.o-reopen{position:absolute;z-index:39;top:68px;left:50%;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){.o-panel{animation:none}}
+
+.o-qa{left:0;right:0;top:120px;margin:0 auto;width:min(620px,calc(100% - 32px));overflow:hidden}
+.o-qa-in{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #f0f0f2}
+.o-qa-in input{flex:1;min-width:0;border:0;outline:none;font-size:16px;line-height:24px;color:#18181b;background:transparent}
+.o-rec{margin:14px 16px 0;padding:12px 14px;border:1px solid #e4e4e7;border-radius:12px;background:#fafafa}
+.o-rec-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.o-rec-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0}
+.o-rec-g div{min-width:0}
+.o-rec-g dt{font-size:12px;color:#71717a}
+.o-rec-g dd{margin:2px 0 0;display:flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o-tic{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;font-size:11px;font-weight:700;flex:none}
+.o-ex{padding:14px 16px 0}
+.o-ex-l{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.o-chip{height:28px;padding:0 10px;border:1px solid #e4e4e7;border-radius:999px;background:#fff;font-size:12px;font-weight:500;color:#3f3f46;cursor:pointer}
+.o-chip:hover{background:#f4f4f5}
+.o-qa-f{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 12px;border-top:1px solid #f0f0f2;background:#fafafa}
+
+.o-pn{position:absolute;inset:0;min-height:0;z-index:70;pointer-events:auto}
+
+</style>
+</helmet>
+<div class="o-ov o-pn">
+  
+  <sc-if value="{{open}}" hint-placeholder-val="{{true}}">
+    <div class="o-shade" aria-hidden="true" onClick="{{close}}"></div>
+    <!-- shadcn Dialog + Input (Command-like) + Card „Rozpoznane” + Badge -->
+    <section class="o-panel o-qa" role="dialog" aria-modal="true" aria-label="Szybkie dodawanie" onKeyDown="{{key}}">
+      <div class="o-qa-in">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#52525b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+        <input type="text" aria-label="Co chcesz dodać?" placeholder="Np. bieg 10 km jutro 7:00" value="{{q}}" onChange="{{onQ}}">
+        <span class="o-kbd">esc</span>
+      </div>
+      <sc-if value="{{has}}" hint-placeholder-val="{{true}}">
+        <div class="o-rec">
+          <div class="o-rec-h"><span class="o-xs o-mut">Rozpoznane</span><span class="o-pill o-ok"><i></i>{{typ}}</span></div>
+          <dl class="o-rec-g">
+            <div><dt>Typ</dt><dd><span class="o-tic" style="{{icS}}">{{icT}}</span>{{typ}}</dd></div>
+            <div><dt>Dzień</dt><dd class="o-num">{{day}}</dd></div>
+            <div><dt>{{tLbl}}</dt><dd class="o-num">{{time}}</dd></div>
+            <div><dt>{{xLbl}}</dt><dd class="o-num">{{xVal}}</dd></div>
+          </dl>
+          <p class="o-xs o-mut" style="margin: 10px 0 0">{{note}}</p>
+        </div>
+      </sc-if>
+      <sc-if value="{{none}}" hint-placeholder-val="{{false}}"><p class="o-sm o-mut" style="margin: 14px 16px 0">Napisz, co chcesz dodać: bieg, trening, blok, sen albo nawyk. Dzień i godzinę rozpoznamy z tekstu.</p></sc-if>
+      <div class="o-ex">
+        <span class="o-xs o-mut">Przykłady</span>
+        <div class="o-ex-l"><sc-for list="{{ex}}" as="e" hint-placeholder-count="5"><button type="button" class="o-chip" onClick="{{e.pick}}">{{e.x}}</button></sc-for></div>
+      </div>
+      <div class="o-qa-f">
+        <a href="#" class="o-btn o-s o-g">Otwórz pełny formularz</a>
+        <span class="o-xs o-mut" style="margin-left: auto"><span class="o-kbd">↵</span> zapisz</span>
+        <button type="button" class="o-btn o-p o-s" disabled="{{off}}" onClick="{{save}}">{{saveT}}</button>
+      </div>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"$preview":{"width":1440,"height":700}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const q = st.q === undefined ? 'bieg 10 km jutro 7:00' : st.q;
+    const low = q.toLowerCase();
+    const DAYS = [['pn', 'pn 23.11'], ['wt', 'wt 24.11'], ['śr', 'śr 18.11'], ['czw', 'czw 19.11'], ['pt', 'pt 20.11'], ['sob', 'sob 21.11'], ['nd', 'nd 22.11']];
+    let day = 'dziś, wt 17.11';
+    if (/jutro/.test(low)) day = 'jutro, śr 18.11';
+    else DAYS.forEach((d) => { if (new RegExp('(^|\\s)' + d[0] + '(\\s|$)').test(low)) day = d[1]; });
+    const pad = (h) => (h.length === 1 ? '0' + h : h);
+    const hm = (s) => (s.indexOf(':') >= 0 ? pad(s.split(':')[0]) + ':' + s.split(':')[1] : pad(s) + ':00');
+    const rng = low.match(/(\d{1,2}(?::\d{2})?)\s?[–-]\s?(\d{1,2}(?::\d{2})?)/);
+    const one = (low.match(/(\d{1,2}:\d{2})/) || [])[1];
+    const mins = (a, b) => { const f = (s) => +s.split(':')[0] * 60 + +s.split(':')[1]; let d = f(b) - f(a); if (d <= 0) d += 1440; return d; };
+    const dur = (m) => Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+    const time = rng ? hm(rng[1]) + '–' + hm(rng[2]) : one ? hm(one) : '—';
+    const len = rng ? dur(mins(hm(rng[1]), hm(rng[2]))) : '—';
+    const km = (low.match(/(\d+[.,]?\d*)\s?km/) || [])[1];
+    const tpl = /push/.test(low) ? 'Push' : /pull/.test(low) ? 'Pull' : /nogi/.test(low) ? 'Nogi' : '';
+    const ic = (c, bg) => 'background:' + bg + ';color:' + c;
+    let t;
+    if (/bieg/.test(low)) t = ['Bieg', 'B', ic('#9a3412', '#fff1e8'), 'Start', 'Dystans', km ? km.replace('.', ',') + ' km' : '—', 'Pojawi się w kalendarzu i w Sporcie. Kilometry doliczymy do celu tygodnia.'];
+    else if (/siłown|push|pull|nogi|trening/.test(low)) t = ['Trening siłowy', 'S', ic('#3f3f46', '#f4f4f5'), 'Godziny', 'Szablon', tpl || 'bez szablonu', 'Zapiszesz go po fakcie. Formularz wypełni się z szablonu.'];
+    else if (/sen|spa/.test(low)) t = ['Sen', 'Z', ic('#2643a8', '#eef2fd'), 'Od–do', 'Długość', len, 'Wpis snu na noc przed wybranym dniem.'];
+    else if (/nawyk/.test(low)) t = ['Nawyk', 'N', ic('#2f5239', '#ecf5ee'), 'Przypomnienie', 'Powtarzanie', 'codziennie', 'Pojawi się w „Nawykach na dziś”.'];
+    else t = ['Blok', '▦', ic('#14532d', '#ecf8f0'), 'Godziny', 'Długość', len, 'Blok trafi do kalendarza. Zadania dopiszesz po kliknięciu.'];
+    const has = q.trim().length > 0;
+    const EX = ['bieg 8 km jutro 7:00', 'siłownia push pt 17–18:30', 'blok Nauka C# czw 14–16', 'sen 23:30–7:00', 'nawyk woda 2 l'];
+    const open = st.open !== false;
+    const save = () => { if (!has) return; const msg = 'Dodano: ' + t[0].toLowerCase() + ' · ' + day + (time !== '—' ? ', ' + time : ''); if (typeof this.props.onDone === 'function') this.props.onDone(msg); else this.setState({ q: '' }); };
+    return {
+      open, closed: !open, q, has, none: !has,
+      onQ: (e) => this.setState({ q: e.target.value }),
+      key: (e) => { if (e.key === 'Escape') (typeof this.props.onClose === 'function' && this.props.onClose()); if (e.key === 'Enter') save(); },
+      close: () => (typeof this.props.onClose === 'function' && this.props.onClose()), reopen: () => {},
+      typ: t[0], icT: t[1], icS: t[2], tLbl: t[3], xLbl: t[4], xVal: t[5], note: t[6], day, time,
+      ex: EX.map((x) => ({ x, pick: () => this.setState({ q: x }) })),
+      off: !has, saveT: has ? 'Dodaj: ' + t[0].toLowerCase() : 'Dodaj', save,
+      toastOn: !!st.toast, toast: st.toast || '', undo: () => this.setState({ toast: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

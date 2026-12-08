@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Komponent: okienko powiadomień</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fafafa}
+.o-ov{position:relative;min-height:100vh;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:20px;color:#18181b;-webkit-font-smoothing:antialiased}
+.o-ov *{box-sizing:border-box}
+.o-ov button,.o-ov input,.o-ov textarea{font:inherit}
+.o-ov a:focus-visible,.o-ov button:focus-visible,.o-ov input:focus-visible,.o-ov textarea:focus-visible{outline:2px solid #3f7350;outline-offset:2px}
+.o-num{font-variant-numeric:tabular-nums}
+.o-mut{color:#52525b}
+.o-sm{font-size:13px;line-height:18px}
+.o-xs{font-size:12px;line-height:16px}
+.o-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;color:#18181b;text-decoration:none;font-weight:500;cursor:pointer;white-space:nowrap}
+.o-btn:hover{background:#f4f4f5}
+.o-btn.o-p{background:#18181b;border-color:#18181b;color:#fff}
+.o-btn.o-p:hover{background:#27272a}
+.o-btn.o-g{border-color:transparent;background:transparent}
+.o-btn.o-g:hover{background:#f4f4f5}
+.o-btn.o-s{height:30px;padding:0 10px;font-size:13px}
+.o-btn.o-ic{width:32px;padding:0;justify-content:center}
+.o-btn[disabled]{opacity:.5;cursor:not-allowed}
+.o-btn svg{flex:none}
+.o-kbd{display:inline-block;font-size:11px;line-height:16px;padding:0 5px;border:1px solid #e4e4e7;border-radius:4px;color:#52525b;background:#fafafa;font-weight:500;white-space:nowrap}
+.o-pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.o-pill i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.o-pill.o-ok{background:#ecf5ee;color:#2f5239}.o-pill.o-warn{background:#fdf4d7;color:#7a5a06}.o-pill.o-bad{background:#fdecec;color:#b42318}.o-pill.o-gr{background:#f4f4f5;color:#52525b}.o-pill.o-new{background:#f6e7a6;color:#3d3206}
+.o-shade{position:absolute;inset:0;z-index:40;background:rgba(9,9,11,.4)}
+.o-clear{position:absolute;inset:0;z-index:40}
+.o-panel{position:absolute;z-index:41;background:#fff;border:1px solid #e4e4e7;border-radius:14px;box-shadow:0 20px 50px rgba(9,9,11,.18);animation:ovin .28s cubic-bezier(.16,1,.3,1) both}
+@keyframes ovin{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+.o-toast2{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:12px;background:#18181b;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.25);font-size:13px}
+.o-toast2 button{border:0;background:rgba(255,255,255,.1);color:#fff;height:28px;padding:0 10px;border-radius:7px;cursor:pointer;font-weight:500}
+.o-reopen{position:absolute;z-index:39;top:68px;left:50%;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){.o-panel{animation:none}}
+
+.o-nt{top:52px;right:236px;width:410px;display:flex;flex-direction:column;max-height:calc(100% - 80px)}
+.o-nt-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px 8px}
+.o-nt-h h2{margin:0;font-size:15px;font-weight:600}
+.o-lnk{border:0;background:transparent;padding:0;font-size:12px;font-weight:500;color:#2f5239;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.o-tabs{display:flex;gap:2px;margin:0 16px;padding:3px;border-radius:9px;background:#f0f0f2}
+.o-tabs button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;border:0;border-radius:7px;background:transparent;color:#52525b;font-weight:500;cursor:pointer}
+.o-tabs button[aria-selected="true"]{background:#fff;color:#18181b;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.o-cnt{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;border-radius:6px;background:#18181b;color:#fff;font-size:11px;font-weight:600}
+.o-nt-b{overflow:auto;padding:6px 8px 8px;max-height:520px}
+.o-grp{padding:10px 8px 4px;font-size:12px;font-weight:500;color:#71717a}
+.o-nt-i{position:relative;display:flex;align-items:center;gap:12px;width:100%;padding:10px 10px 10px 8px;border:0;border-radius:10px;background:transparent;text-align:left;cursor:pointer;color:#18181b}
+.o-nt-i:hover{background:#f4f4f5}
+.o-nt-i.o-un{background:#fafaf5}
+.o-nic{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:9px}
+.o-nt-t{flex:1;min-width:0}
+.o-nt-t b{display:block;font-weight:500;color:#3f3f46}
+.o-nt-i.o-un .o-nt-t b{font-weight:600;color:#18181b}
+.o-nt-t span{display:block;font-size:12px;line-height:16px;color:#71717a;margin-top:1px}
+.o-nt-w{flex:none;font-size:12px;color:#71717a}
+.o-nt-m{flex:none;display:flex;align-items:center;gap:8px}
+.o-udot{flex:none;width:8px;height:8px;border-radius:50%;background:#c2410c}
+.o-udot.o-off{visibility:hidden}
+.o-emp{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:40px 28px 44px}
+.o-emp b{font-size:15px;font-weight:600;margin-top:8px}
+.o-em-ic{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#f4f4f5;color:#52525b}
+.o-nt-f{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 16px;border-top:1px solid #f0f0f2}
+
+.o-pn{position:absolute;inset:0;min-height:0;z-index:70;pointer-events:auto}
+
+</style>
+</helmet>
+<div class="o-ov o-pn">
+  
+  <sc-if value="{{open}}" hint-placeholder-val="{{true}}">
+    <div class="o-clear" aria-hidden="true" onClick="{{close}}"></div>
+    <!-- shadcn Popover + Tabs + ScrollArea (wzór: shadcn/studio „Notification popover”) -->
+    <section class="o-panel o-nt" role="dialog" aria-labelledby="nt-t" onKeyDown="{{esc}}">
+      <div class="o-nt-h">
+        <h2 id="nt-t">Powiadomienia</h2>
+        <sc-if value="{{hasUnread}}" hint-placeholder-val="{{true}}"><button type="button" class="o-lnk" onClick="{{readAll}}">Oznacz wszystkie jako przeczytane</button></sc-if>
+      </div>
+      <div class="o-tabs" role="tablist" aria-label="Filtr powiadomień">
+        <button type="button" role="tab" aria-selected="{{tabAll}}" onClick="{{pickAll}}">Wszystkie</button>
+        <button type="button" role="tab" aria-selected="{{tabUnread}}" onClick="{{pickUnread}}">Nieprzeczytane<sc-if value="{{hasUnread}}" hint-placeholder-val="{{true}}"><span class="o-cnt o-num">{{unreadN}}</span></sc-if></button>
+      </div>
+      <div class="o-nt-b">
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="2"><div>
+          <div class="o-grp">{{g.name}}</div>
+          <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3"><button type="button" class="{{it.cls}}" onClick="{{it.open}}">
+            <span class="o-nic" style="{{it.icS}}" aria-hidden="true">
+              <sc-if value="{{it.isBlock}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg></sc-if>
+              <sc-if value="{{it.isRenew}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg></sc-if>
+              <sc-if value="{{it.isSport}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg></sc-if>
+              <sc-if value="{{it.isHabit}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg></sc-if>
+              <sc-if value="{{it.isRecord}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg></sc-if>
+            </span>
+            <span class="o-nt-t"><b>{{it.title}}</b><span>{{it.sub}}</span></span>
+            <span class="o-nt-m"><span class="o-nt-w o-num">{{it.when}}</span><span class="{{it.dotC}}" aria-label="{{it.dotL}}"></span></span>
+          </button></sc-for>
+        </div></sc-for>
+        <sc-if value="{{empty}}" hint-placeholder-val="{{false}}">
+          <!-- shadcn Empty -->
+          <div class="o-emp">
+            <span class="o-em-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></span>
+            <b>{{emptyT}}</b>
+            <span class="o-sm o-mut">{{emptyD}}</span>
+          </div>
+        </sc-if>
+      </div>
+      <div class="o-nt-f"><span class="o-xs o-mut">Starsze niż 30 dni znikają same.</span><a href="#" class="o-btn o-s o-g">Ustawienia powiadomień</a></div>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"none":{"editor":"boolean","default":false},"onClose":{"editor":null,"default":null},"$preview":{"width":1440,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const none = this.props.none === true || this.props.none === 'true';
+    const read = st.read || {};
+    const tab = st.tab || 'all';
+    const ALL0 = [
+      { k: 'a', g: 'Dziś', type: 'block', title: 'Za 10 min: rhytm — kod', sub: '10:00–12:30 · Projekty · 5 zadań', when: '09:50' },
+      { k: 'b', g: 'Dziś', type: 'renew', title: 'Netflix odnawia się jutro', sub: 'Subskrypcje · 18.11.2026 · 43,00 zł', when: '09:00' },
+      { k: 'c', g: 'Dziś', type: 'sport', title: 'Dziś w planie: Bieg 10 km', sub: 'Sport · start 16:00 · cel tygodnia 30 km', when: '08:00' },
+      { k: 'd', g: 'Wcześniej', type: 'habit', title: 'Bez telefonu po 23:00 czeka na odhaczenie', sub: 'Przypomnienie nawyku · codziennie', when: 'pn' },
+      { k: 'e', g: 'Wcześniej', type: 'habit', title: 'Woda 2 l: 12 dni z rzędu', sub: 'Nawyki · najdłuższa seria to 38 dni', when: '15.11' },
+      { k: 'f', g: 'Wcześniej', type: 'renew', title: 'Odnowiono: iCloud+', sub: 'Subskrypcje · następne odnowienie 15.12.2026', when: '15.11' },
+      { k: 'g', g: 'Wcześniej', type: 'record', title: 'Nowy rekord: wyciskanie na ławce', sub: 'Sport · szacowany 1RM 84,5 kg', when: '12.11' }
+    ];
+    const IC = { block: 'background:#eef2fd;color:#2643a8', renew: 'background:#f3effe;color:#5b21b6', sport: 'background:#fff1e8;color:#9a3412', habit: 'background:#ecf5ee;color:#2f5239', record: 'background:#fdf4d7;color:#7a5a06' };
+    const ALL = none ? [] : ALL0;
+    const initUnread = { a: true, b: true, c: true };
+    const isUnread = (it) => !!initUnread[it.k] && !read[it.k];
+    const vis = ALL.filter((it) => tab === 'all' || isUnread(it));
+    const groups = ['Dziś', 'Wcześniej'].map((g) => ({
+      name: g,
+      items: vis.filter((it) => it.g === g).map((it) => {
+        const u = isUnread(it);
+        return Object.assign({}, it, {
+          unread: u, cls: 'o-nt-i' + (u ? ' o-un' : ''), dotC: 'o-udot' + (u ? '' : ' o-off'), dotL: u ? 'nieprzeczytane' : '', icS: IC[it.type],
+          isRenew: it.type === 'renew', isBlock: it.type === 'block', isHabit: it.type === 'habit', isRecord: it.type === 'record', isSport: it.type === 'sport',
+          open: () => this.setState({ read: Object.assign({}, read, { [it.k]: true }) })
+        });
+      })
+    })).filter((g) => g.items.length);
+    const unreadN = ALL.filter(isUnread).length;
+    const open = st.open !== false;
+    return {
+      none, open, closed: !open,
+      close: () => (typeof this.props.onClose === 'function' && this.props.onClose()), reopen: () => {},
+      esc: (e) => { if (e.key === 'Escape') (typeof this.props.onClose === 'function' && this.props.onClose()); },
+      groups, empty: groups.length === 0,
+      emptyT: ALL.length ? 'Wszystko przeczytane' : 'Nie masz jeszcze powiadomień',
+      emptyD: ALL.length ? 'Nowe przypomnienia o blokach, nawykach i odnowieniach pojawią się tutaj.' : 'Tu zobaczysz przypomnienia o blokach, nawykach, odnowieniach subskrypcji i nowe rekordy.',
+      unreadN, hasUnread: unreadN > 0,
+      tabAll: tab === 'all' ? 'true' : 'false', tabUnread: tab === 'unread' ? 'true' : 'false',
+      pickAll: () => this.setState({ tab: 'all' }), pickUnread: () => this.setState({ tab: 'unread' }),
+      readAll: () => this.setState({ read: { a: true, b: true, c: true } })
+    };
+  }
+}
+</script>
+</body>
+</html>

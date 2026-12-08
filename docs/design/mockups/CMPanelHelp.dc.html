@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Komponent: menu Pomoc i opinie</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fafafa}
+.o-ov{position:relative;min-height:100vh;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:20px;color:#18181b;-webkit-font-smoothing:antialiased}
+.o-ov *{box-sizing:border-box}
+.o-ov button,.o-ov input,.o-ov textarea{font:inherit}
+.o-ov a:focus-visible,.o-ov button:focus-visible,.o-ov input:focus-visible,.o-ov textarea:focus-visible{outline:2px solid #3f7350;outline-offset:2px}
+.o-num{font-variant-numeric:tabular-nums}
+.o-mut{color:#52525b}
+.o-sm{font-size:13px;line-height:18px}
+.o-xs{font-size:12px;line-height:16px}
+.o-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;color:#18181b;text-decoration:none;font-weight:500;cursor:pointer;white-space:nowrap}
+.o-btn:hover{background:#f4f4f5}
+.o-btn.o-p{background:#18181b;border-color:#18181b;color:#fff}
+.o-btn.o-p:hover{background:#27272a}
+.o-btn.o-g{border-color:transparent;background:transparent}
+.o-btn.o-g:hover{background:#f4f4f5}
+.o-btn.o-s{height:30px;padding:0 10px;font-size:13px}
+.o-btn.o-ic{width:32px;padding:0;justify-content:center}
+.o-btn[disabled]{opacity:.5;cursor:not-allowed}
+.o-btn svg{flex:none}
+.o-kbd{display:inline-block;font-size:11px;line-height:16px;padding:0 5px;border:1px solid #e4e4e7;border-radius:4px;color:#52525b;background:#fafafa;font-weight:500;white-space:nowrap}
+.o-pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.o-pill i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.o-pill.o-ok{background:#ecf5ee;color:#2f5239}.o-pill.o-warn{background:#fdf4d7;color:#7a5a06}.o-pill.o-bad{background:#fdecec;color:#b42318}.o-pill.o-gr{background:#f4f4f5;color:#52525b}.o-pill.o-new{background:#f6e7a6;color:#3d3206}
+.o-shade{position:absolute;inset:0;z-index:40;background:rgba(9,9,11,.4)}
+.o-clear{position:absolute;inset:0;z-index:40}
+.o-panel{position:absolute;z-index:41;background:#fff;border:1px solid #e4e4e7;border-radius:14px;box-shadow:0 20px 50px rgba(9,9,11,.18);animation:ovin .28s cubic-bezier(.16,1,.3,1) both}
+@keyframes ovin{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+.o-toast2{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:12px;background:#18181b;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.25);font-size:13px}
+.o-toast2 button{border:0;background:rgba(255,255,255,.1);color:#fff;height:28px;padding:0 10px;border-radius:7px;cursor:pointer;font-weight:500}
+.o-reopen{position:absolute;z-index:39;top:68px;left:50%;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){.o-panel{animation:none}}
+
+.o-hm{left:12px;bottom:196px;width:288px;padding:4px;display:flex;flex-direction:column}
+.o-mi{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#18181b;text-align:left;cursor:pointer}
+.o-mi:hover,.o-mi:focus-visible{background:#f4f4f5;outline:none}
+.o-mi svg{color:#52525b}
+.o-sep{height:1px;margin:4px 6px;background:#f0f0f2}
+.o-hm-f{padding:6px 10px 6px}
+.o-hm-f a{color:#52525b}
+.o-dlg{left:0;right:0;top:150px;margin:0 auto;width:min(520px,calc(100% - 32px))}
+.o-dh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 20px 4px}
+.o-dh h2{margin:0 0 2px;font-size:18px;line-height:24px;font-weight:600}
+.o-dh p{margin:0}
+.o-db{display:flex;flex-direction:column;gap:12px;padding:14px 20px}
+.o-df{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid #f0f0f2}
+.o-seg{display:inline-flex;align-self:flex-start;padding:3px;border-radius:9px;background:#f0f0f2;gap:2px}
+.o-seg button{border:0;background:transparent;height:28px;padding:0 14px;border-radius:7px;color:#52525b;font-weight:500;cursor:pointer}
+.o-seg button[aria-checked="true"]{background:#fff;color:#18181b;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.o-fld{display:flex;flex-direction:column;gap:6px}
+.o-lbl{font-size:13px;font-weight:500;color:#18181b}
+textarea{resize:vertical;min-height:110px;padding:10px 12px;border:1px solid #e4e4e7;border-radius:10px;font-size:14px;line-height:20px;color:#18181b}
+textarea:focus{outline:2px solid #3f7350;outline-offset:1px}
+.o-info{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:#fafafa;font-size:12px;line-height:17px;color:#52525b}
+.o-info svg{flex:none;margin-top:1px}
+.o-cb{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.o-cb input{width:16px;height:16px;accent-color:#3f7350}
+.o-done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:36px 28px 28px}
+.o-done h2{margin:8px 0 0;font-size:18px;font-weight:600}
+.o-done p{margin:0 0 12px}
+.o-ok-ic{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#ecf5ee;color:#2f5239}
+.o-kb{margin:8px 0 0;padding:0 20px 8px}
+.o-kb div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #f4f4f5}
+.o-kb div:last-child{border-bottom:0}
+.o-kb dt{font-size:14px}
+.o-kb dd{margin:0;display:flex;gap:4px}
+.o-tl{list-style:none;margin:10px 0 0;padding:0 20px 10px 36px;position:relative}
+.o-tl::before{content:"";position:absolute;left:24px;top:14px;bottom:20px;width:1px;background:#e4e4e7}
+.o-tl li{position:relative;display:flex;flex-direction:column;gap:2px;padding:8px 0 12px}
+.o-tl li::before{content:"";position:absolute;left:-16px;top:13px;width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid #3f7350}
+.o-tl-d{font-size:12px;color:#71717a}
+.o-tl b{font-weight:600}
+
+.o-pn{position:absolute;inset:0;min-height:0;z-index:70;pointer-events:auto}
+
+.o-mi{text-decoration:none}
+
+</style>
+</helmet>
+<div class="o-ov o-pn">
+  
+
+  <!-- shadcn DropdownMenu z paska bocznego (SidebarMenuButton → DropdownMenuContent side="top") -->
+  <sc-if value="{{vMenu}}" hint-placeholder-val="{{true}}">
+    <div class="o-clear" aria-hidden="true" onClick="{{hideMenu}}"></div>
+    <div class="o-panel o-hm" role="menu" aria-label="Pomoc i opinie" onKeyDown="{{navKey}}">
+      <button type="button" role="menuitem" class="o-mi" onClick="{{goShortcuts}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/><path d="M7 16h10"/></svg>Skróty klawiszowe<span class="o-kbd" style="margin-left: auto">?</span></button>
+      <button type="button" role="menuitem" class="o-mi" onClick="{{goNews}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>Co nowego<span class="o-pill o-new" style="margin-left: auto">Nowe</span></button>
+      <a href="CMEmptyToday.dc.html" role="menuitem" class="o-mi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/></svg>Pierwsze kroki<span class="o-xs o-mut o-num" style="margin-left: auto">1 / 5</span></a>
+      <div class="o-sep" role="separator"></div>
+      <button type="button" role="menuitem" class="o-mi" onClick="{{goIdea}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Wyślij opinię</button>
+      <button type="button" role="menuitem" class="o-mi" onClick="{{goBug}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Zgłoś błąd</button>
+      <div class="o-sep" role="separator"></div>
+      <div class="o-hm-f o-xs o-mut">Rhytm · wersja 3.0 · <a href="#">Regulamin</a> · <a href="#">Prywatność</a></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{vDialog}}" hint-placeholder-val="{{false}}">
+    <div class="o-shade" aria-hidden="true" onClick="{{close}}"></div>
+    <!-- shadcn Dialog -->
+    <section class="o-panel o-dlg" role="dialog" aria-modal="true" aria-labelledby="hd-t" onKeyDown="{{esc}}">
+      <sc-if value="{{vFeedback}}" hint-placeholder-val="{{false}}">
+        <div class="o-dh"><div><h2 id="hd-t">Wyślij opinię</h2><p class="o-sm o-mut">Czytamy każdą. Odpowiadamy z kontakt@rhytm.pl.</p></div><button type="button" class="o-btn o-ic o-g" aria-label="Zamknij" onClick="{{close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+        <div class="o-db">
+          <div class="o-seg" role="radiogroup" aria-label="Rodzaj"><button type="button" role="radio" aria-checked="{{kIdea}}" onClick="{{setIdea}}">Pomysł</button><button type="button" role="radio" aria-checked="{{kBug}}" onClick="{{setBug}}">Błąd</button><button type="button" role="radio" aria-checked="{{kOther}}" onClick="{{setOther}}">Inne</button></div>
+          <label class="o-fld"><span class="o-lbl">{{fieldLabel}}</span><textarea rows="5" placeholder="{{ph}}" value="{{txt}}" onChange="{{onTxt}}"></textarea></label>
+          <div class="o-info"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>Dołączymy automatycznie: ekran „Dziś”, przeglądarkę (Chrome · Parrot OS) i wersję aplikacji.</div>
+          <label class="o-cb"><input type="checkbox" checked="{{contact}}" onChange="{{toggleContact}}"><span>Możecie do mnie napisać w tej sprawie</span></label>
+        </div>
+        <div class="o-df"><button type="button" class="o-btn" onClick="{{close}}">Anuluj</button><button type="button" class="o-btn o-p" disabled="{{sendOff}}" onClick="{{send}}">Wyślij</button></div>
+      </sc-if>
+      <sc-if value="{{vSent}}" hint-placeholder-val="{{false}}">
+        <div class="o-done">
+          <span class="o-ok-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <h2 id="hd-t">Dzięki, dostaliśmy to</h2>
+          <p class="o-sm o-mut">Jeśli chcesz odpowiedzi, odpiszemy na adres z Twojego konta.</p>
+          <button type="button" class="o-btn o-p" onClick="{{close}}">Gotowe</button>
+        </div>
+      </sc-if>
+      <sc-if value="{{vShortcuts}}" hint-placeholder-val="{{false}}">
+        <div class="o-dh"><div><h2 id="hd-t">Skróty klawiszowe</h2><p class="o-sm o-mut">Na macOS zamiast Ctrl użyj ⌘.</p></div><button type="button" class="o-btn o-ic o-g" aria-label="Zamknij" onClick="{{close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+        <dl class="o-kb">
+          <div><dt>Szukaj</dt><dd><span class="o-kbd">Ctrl</span><span class="o-kbd">K</span></dd></div>
+          <div><dt>Szybkie dodawanie</dt><dd><span class="o-kbd">Ctrl</span><span class="o-kbd">⇧</span><span class="o-kbd">K</span></dd></div>
+          <div><dt>Schowaj pasek boczny</dt><dd><span class="o-kbd">Ctrl</span><span class="o-kbd">\</span></dd></div>
+          <div><dt>Dzień / Tydzień / Miesiąc w kalendarzu</dt><dd><span class="o-kbd">D</span><span class="o-kbd">W</span><span class="o-kbd">M</span></dd></div>
+          <div><dt>Zmień nazwę strony</dt><dd><span class="o-kbd">F2</span></dd></div>
+          <div><dt>Ta lista</dt><dd><span class="o-kbd">?</span></dd></div>
+        </dl>
+        <div class="o-df"><button type="button" class="o-btn" onClick="{{close}}">Zamknij</button></div>
+      </sc-if>
+      <sc-if value="{{vNews}}" hint-placeholder-val="{{false}}">
+        <div class="o-dh"><div><h2 id="hd-t">Co nowego</h2><p class="o-sm o-mut">Zmiany w Rhytm z ostatnich tygodni.</p></div><button type="button" class="o-btn o-ic o-g" aria-label="Zamknij" onClick="{{close}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+        <ol class="o-tl">
+          <li><span class="o-tl-d o-num">04.12.2026</span><b>Sport tylko jako historia</b><span class="o-sm o-mut">Treningi zapisujesz po fakcie, formularz siłowni wypełnia się z szablonu.</span></li>
+          <li><span class="o-tl-d o-num">24.11.2026</span><b>Subskrypcje z odnowieniami w kalendarzu</b><span class="o-sm o-mut">Przypomnienie dzień przed odnowieniem.</span></li>
+          <li><span class="o-tl-d o-num">22.11.2026</span><b>Tabele 2.0</b><span class="o-sm o-mut">Filtr, sortowanie, karty i podsumowania w każdej tabeli.</span></li>
+          <li><span class="o-tl-d o-num">16.11.2026</span><b>Hasła w zaszyfrowanym sejfie</b><span class="o-sm o-mut">Szyfrowanie w przeglądarce hasłem głównym.</span></li>
+        </ol>
+        <div class="o-df"><button type="button" class="o-btn" onClick="{{close}}">Zamknij</button></div>
+      </sc-if>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["menu","feedback","shortcuts","news"],"default":"menu"},"onClose":{"editor":null,"default":null},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const v = st.view || this.props.view || 'menu';
+    const kind = st.kind || 'idea';
+    const txt = st.txt || '';
+    const LBL = { idea: 'Co by Ci pomogło?', bug: 'Co się stało?', other: 'Wiadomość' };
+    const PH = { idea: 'Np. widok tablicy w Projektach…', bug: 'Co było kliknięte, co miało się stać, a co się stało?', other: 'Napisz, o co chodzi…' };
+    const contact = st.contact ?? true;
+    return {
+      vMenu: v === 'menu', vNone: v === 'none', vDialog: v !== 'menu' && v !== 'none',
+      vFeedback: v === 'feedback', vSent: v === 'sent', vShortcuts: v === 'shortcuts', vNews: v === 'news',
+      hideMenu: () => (typeof this.props.onClose === 'function' && this.props.onClose()), showMenu: () => this.setState({ view: 'menu' }),
+      goShortcuts: () => this.setState({ view: 'shortcuts' }), goNews: () => this.setState({ view: 'news' }),
+      goIdea: () => this.setState({ view: 'feedback', kind: 'idea' }), goBug: () => this.setState({ view: 'feedback', kind: 'bug' }),
+      close: () => this.setState({ view: 'menu', txt: '' }),
+      esc: (e) => { if (e.key === 'Escape') this.setState({ view: 'menu', txt: '' }); },
+      navKey: (e) => {
+        const k = e.key; if (k === 'Escape') { (typeof this.props.onClose === 'function' && this.props.onClose()); return; }
+        if (k !== 'ArrowDown' && k !== 'ArrowUp') return;
+        const items = Array.from(e.currentTarget.querySelectorAll('[role=menuitem]')); if (!items.length) return;
+        e.preventDefault(); const i = items.indexOf(document.activeElement);
+        items[k === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1)].focus();
+      },
+      kIdea: kind === 'idea' ? 'true' : 'false', kBug: kind === 'bug' ? 'true' : 'false', kOther: kind === 'other' ? 'true' : 'false',
+      setIdea: () => this.setState({ kind: 'idea' }), setBug: () => this.setState({ kind: 'bug' }), setOther: () => this.setState({ kind: 'other' }),
+      fieldLabel: LBL[kind], ph: PH[kind], txt,
+      onTxt: (e) => this.setState({ txt: e.target.value }),
+      contact, toggleContact: () => this.setState({ contact: !contact }),
+      sendOff: txt.trim().length === 0,
+      send: () => this.setState({ view: 'sent', txt: '' })
+    };
+  }
+}
+</script>
+</body>
+</html>
