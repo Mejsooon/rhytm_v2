@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OccStatus, TodayBlock } from "./status-model";
 import { BlocksDonut } from "./blocks-donut";
@@ -44,6 +44,12 @@ const TYDZIEN: TodayBlock[] = [
 ];
 
 describe("BlocksDonut", () => {
+  // jsdom nie liczy układu: ResponsiveContainer wykresu (recharts) dostaje wymiary z zamockowanego getBoundingClientRect
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 132, height: 132 } as DOMRect);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
   it("legenda 9 / 2 / 1 / 11, środek 23 bloki, kafelki", () => {
     render(<BlocksDonut blocks={TYDZIEN} weekStartDate={PN} today={DZIS} />);
     const karta = screen.getByRole("region", { name: "Bloki w tym tygodniu" });
@@ -55,6 +61,12 @@ describe("BlocksDonut", () => {
     expect(within(karta).getByTestId("donut-srodek")).toHaveTextContent("23bloki");
     expect(wartosc("Najczęściej przesuwane")).toBe("Nauka");
     expect(wartosc("Najlepsza pora")).toBe("10–13");
+    expect([...karta.querySelectorAll(".recharts-pie-sector path")].map((p) => p.getAttribute("fill"))).toEqual([
+      "var(--color-zrobione)",
+      "var(--color-doPotwierdzenia)",
+      "var(--color-niezrobione)",
+      "var(--color-zaplanowane)",
+    ]);
   });
 
   it("brak danych do kafelków → „—”", () => {
@@ -69,6 +81,9 @@ describe("BlocksDonut", () => {
     expect(screen.getByTestId("donut-srodek")).toHaveTextContent("0bloków");
     expect(screen.getByText("Zrobione, przeniesione i pominięte bloki zobaczysz tutaj.")).toBeInTheDocument();
     expect(screen.queryByText("Zrobione")).not.toBeInTheDocument();
-    expect(container.querySelector("circle")).toHaveAttribute("stroke-dasharray", "6 6");
+    // Przerywany pierścień: 32 jednakowe wycinki w kolorze #f0f0f2
+    const wycinki = container.querySelectorAll(".recharts-pie-sector path");
+    expect(wycinki).toHaveLength(32);
+    expect(wycinki[0]).toHaveAttribute("fill", "#f0f0f2");
   });
 });

@@ -203,18 +203,18 @@ test.describe("Dziś (web)", () => {
     await zalozPelneDzis(page, info.project.name);
     const web = page.getByTestId("web-dzis");
     const nawyki = web.getByRole("region", { name: "Nawyki na dziś" });
-    const czytanie = nawyki.getByRole("button", { name: /nawyk: Czytanie$/ });
-    await expect(czytanie).toHaveAttribute("aria-pressed", "false");
+    const czytanie = nawyki.getByRole("checkbox", { name: /nawyk: Czytanie$/ });
+    await expect(czytanie).toHaveAttribute("aria-checked", "false");
     await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("0/1");
 
     const zapis = poZapisie(page);
     await czytanie.click();
-    await expect(czytanie).toHaveAttribute("aria-pressed", "true");
+    await expect(czytanie).toHaveAttribute("aria-checked", "true");
     await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("1/1");
     await zapis;
 
     await page.reload();
-    await expect(czytanie).toHaveAttribute("aria-pressed", "true");
+    await expect(czytanie).toHaveAttribute("aria-checked", "true");
     await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("1/1");
   });
 

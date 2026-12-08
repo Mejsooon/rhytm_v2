@@ -50,7 +50,7 @@ function renderuj(o: Partial<Parameters<typeof TodayHabits>[0]> = {}) {
 }
 
 describe("TodayHabits", () => {
-  it("tabela: kwadrat aria-pressed, kropki 7 dni, seria i skuteczność; licznik i „Wszystkie”", () => {
+  it("tabela: kwadrat (checkbox), kropki 7 dni, seria i skuteczność; licznik i „Wszystkie”", () => {
     renderuj();
     const sekcja = screen.getByRole("region", { name: "Nawyki na dziś" });
     expect(within(sekcja).getByText("1/2")).toBeInTheDocument();
@@ -61,7 +61,7 @@ describe("TodayHabits", () => {
     expect(wszystkie).not.toHaveClass("no-underline");
 
     const woda = within(sekcja).getByRole("row", { name: /Woda 2 l/ });
-    expect(within(woda).getByRole("button", { name: "Odznacz nawyk: Woda 2 l" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(woda).getByRole("checkbox", { name: "Odznacz nawyk: Woda 2 l" })).toBeChecked();
     expect(within(woda).getByText("codziennie")).toBeInTheDocument();
     expect(within(woda).getByLabelText("Woda 2 l: 6 z 7 dni")).toBeInTheDocument();
     expect(within(woda).getByTestId("seria")).toHaveTextContent("13");
@@ -73,23 +73,20 @@ describe("TodayHabits", () => {
     renderuj();
     const wiersz = screen.getByRole("row", { name: /Bez telefonu po 23/ });
     expect(within(wiersz).getByText("61%")).toHaveStyle({ color: "#b42318" });
-    expect(within(wiersz).getByRole("button", { name: "Odhacz nawyk: Bez telefonu po 23" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(within(wiersz).getByRole("checkbox", { name: "Odhacz nawyk: Bez telefonu po 23" })).not.toBeChecked();
   });
 
   it("klik kwadratu odhacza nawyk", async () => {
     const onToggle = vi.fn();
     renderuj({ onToggle });
-    await userEvent.click(screen.getByRole("button", { name: "Odhacz nawyk: Bez telefonu po 23" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Odhacz nawyk: Bez telefonu po 23" }));
     expect(onToggle).toHaveBeenCalledWith("h2");
   });
 
   it("nawyk ilościowy: kwadrat otwiera okienko ilości zamiast odhaczać", async () => {
     const onToggle = vi.fn();
     renderuj({ onToggle, habits: [{ ...NAWYKI[1], goal: { qty: 2, unit: "l" } }] });
-    await userEvent.click(screen.getByRole("button", { name: "Odhacz nawyk: Bez telefonu po 23" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Odhacz nawyk: Bez telefonu po 23" }));
     expect(onToggle).not.toHaveBeenCalled();
   });
 

@@ -21,18 +21,20 @@ const CHECKS: Checks = new Map([
 ]);
 
 const komorki = () =>
-  [...screen.getByRole("img", { name: "Mapa ciepła wykonanych nawyków z ostatniego roku" }).querySelectorAll("i")] as HTMLElement[];
+  [...screen.getByRole("img", { name: "Mapa ciepła wykonanych nawyków z ostatniego roku" }).querySelectorAll("rect[data-date]")] as SVGRectElement[];
 
 describe("HabitsYear", () => {
   it("364 komórki, dni po dziś z obwódką, najdłuższa seria", () => {
     render(<HabitsYear habits={[WODA]} checks={CHECKS} today={DZIS} weekStart="mon" />);
     expect(screen.getByRole("region", { name: "Nawyki · ostatni rok" })).toBeInTheDocument();
     expect(komorki()).toHaveLength(364);
-    expect(komorki().filter((c) => c.style.boxShadow !== "")).toHaveLength(5);
+    expect(komorki().filter((c) => c.style.stroke !== "")).toHaveLength(5);
     // Dziś odhaczone (100%) → najciemniejszy poziom
-    expect(komorki()[358]).toHaveStyle({ background: "#2f5239" });
+    expect(komorki()[358]).toHaveAttribute("data-level", "4");
+    expect(komorki()[358].style.fill).toMatch(/#2f5239|rgb\(47, 82, 57\)/);
     expect(screen.getByText("Najdłuższa seria: 21 dni")).toBeInTheDocument();
-    expect(screen.getByText(/^mniej.*więcej$/)).toBeInTheDocument();
+    expect(screen.getByText("mniej")).toBeInTheDocument();
+    expect(screen.getByText("więcej")).toBeInTheDocument();
     expect(screen.queryByText("Odhaczaj nawyki, a ten rok zacznie się zazieleniać.")).not.toBeInTheDocument();
   });
 
@@ -45,6 +47,6 @@ describe("HabitsYear", () => {
     render(<HabitsYear habits={[WODA]} checks={new Map()} today={DZIS} weekStart="mon" />);
     expect(screen.getByText("Odhaczaj nawyki, a ten rok zacznie się zazieleniać.")).toBeInTheDocument();
     expect(screen.getByText("Najdłuższa seria: 0 dni")).toBeInTheDocument();
-    expect(komorki().filter((c) => c.style.boxShadow === "").every((c) => c.style.background.includes("240, 240, 242"))).toBe(true);
+    expect(komorki().filter((c) => c.style.stroke === "").every((c) => /#f0f0f2|240, 240, 242/.test(c.style.fill))).toBe(true);
   });
 });

@@ -457,10 +457,10 @@ describe("TodayView — web", () => {
     render(<TodayView data={d} name="Mejson" />);
     const web = within(screen.getByTestId("web-dzis"));
     expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("0/2");
-    const czytanie = web.getByRole("button", { name: "Odhacz nawyk: Czytanie" });
+    const czytanie = web.getByRole("checkbox", { name: "Odhacz nawyk: Czytanie" });
     await userEvent.click(czytanie);
     expect(setHabitCheck).toHaveBeenCalledWith("h1", "2026-11-17", true);
-    expect(web.getByRole("button", { name: "Odznacz nawyk: Czytanie" })).toHaveAttribute("aria-pressed", "true");
+    expect(web.getByRole("checkbox", { name: "Odznacz nawyk: Czytanie" })).toBeChecked();
     expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("1/2");
   });
 

@@ -32,6 +32,8 @@ export type Activity = {
 type Week = Array<Activity | undefined>;
 
 export type Labels = {
+  // Podpis SVG (dymek przeglądarki); w rhytm po polsku
+  title?: string;
   months?: string[];
   weekdays?: string[];
   totalCount?: string;
@@ -62,6 +64,7 @@ const DEFAULT_MONTH_LABELS = [
 ];
 
 const DEFAULT_LABELS: Labels = {
+  title: "Contribution Graph",
   months: DEFAULT_MONTH_LABELS,
   weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   totalCount: "{{count}} activities in {{year}}",
@@ -387,7 +390,7 @@ export const ContributionGraphCalendar = ({
         viewBox={`0 0 ${width} ${height}`}
         width={width}
       >
-        <title>Contribution Graph</title>
+        <title>{labels.title}</title>
         {!hideMonthLabels && (
           <g className="fill-current">
             {monthLabels.map(({ label, weekIndex }) => (
