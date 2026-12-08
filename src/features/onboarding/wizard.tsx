@@ -226,7 +226,7 @@ export function OnboardingWizard({
           </Button>
         ) : (
           <span className="flex w-11 items-center justify-center">
-            <RhytmLogo size={24} />
+            <RhytmLogo size={16} />
           </span>
         )}
         <span className="flex-1 text-center">
