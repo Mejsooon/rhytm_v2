@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Button } from "@/components/controls";
 import { NotFoundSearch } from "@/components/errors/not-found-search";
 import { AppShell } from "@/components/shell/app-shell";
+import { HeaderSidebarToggle } from "@/components/shell/header-tools";
+import { NotificationBell } from "@/features/notifications/inbox";
 import { SearchButton } from "@/features/search/search-button";
 
 // 404 wg NWNotFound (web: dwie kolumny z kartą „Czego szukasz?”) i CNotFound (telefon: bez zmian).
@@ -18,12 +20,14 @@ export default function NotFound() {
           aria-label="Okruszki"
           className="flex items-center gap-1.5 text-sm text-muted-foreground"
         >
+          <HeaderSidebarToggle />
           <span>rhytm</span>
           <span aria-hidden="true">/</span>
           <b aria-current="page" className="font-medium text-foreground">
             404
           </b>
         </nav>
+        <NotificationBell />
       </header>
       <div className="mx-auto flex w-full flex-1 items-center justify-center px-6 py-12 min-[800px]:grid min-[800px]:max-w-[1180px] min-[800px]:grid-cols-1 min-[800px]:gap-10 min-[800px]:py-8 min-[1101px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] min-[1101px]:px-14 min-[1101px]:py-12">
         <div className="flex max-w-[440px] flex-col items-center gap-2 px-6 py-8 text-center min-[800px]:block min-[800px]:max-w-none min-[800px]:p-0 min-[800px]:text-left">

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { push } = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("@/features/notifications/inbox-actions", () => ({ markRead: vi.fn() }));
 
 import { SidebarStateProvider } from "@/components/shell/sidebar-state";
 import { CalendarHeader } from "./calendar-header";
@@ -195,7 +196,7 @@ describe("CalendarHeader", () => {
     expect(nowy.querySelector("svg")).not.toBeNull();
   });
 
-  it("przy schowanym pasku nagłówek nie ma „Pokaż pasek boczny” (przycisk jest w szynie, S2SidebarCollapsed)", () => {
+  it("przy schowanym pasku nagłówek ma „Pokaż pasek boczny”, a zawsze dzwonek", () => {
     render(
       <SidebarStateProvider initialCollapsed>
         <CalendarHeader
@@ -208,7 +209,8 @@ describe("CalendarHeader", () => {
       </SidebarStateProvider>,
     );
     expect(
-      screen.queryByRole("button", { name: "Pokaż pasek boczny" }),
-    ).toBeNull();
+      screen.getByRole("button", { name: "Pokaż pasek boczny" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Powiadomienia/ }).length).toBeGreaterThan(0);
   });
 });

@@ -99,10 +99,10 @@ describe("AppSidebar", () => {
       />,
     );
     const nav = screen.getByRole("navigation", { name: "Główna nawigacja" });
+    expect(within(nav).queryByRole("button", { name: /Powiadomienia/ })).toBeNull();
+    expect(within(nav).queryByRole("button", { name: /pasek boczny/ })).toBeNull();
     poKolei(
       within(nav).getByRole("img", { name: "rhytm" }),
-      within(nav).getByRole("button", { name: /Powiadomienia/ }),
-      within(nav).getByRole("button", { name: "Schowaj pasek boczny" }),
       within(nav).getByRole("button", { name: /Szukaj/ }),
       within(nav).getByRole("link", { name: "Dziś" }),
       within(nav).getByRole("link", { name: "Kalendarz" }),
@@ -515,8 +515,7 @@ describe("AppSidebar", () => {
     expect(screen.queryByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeNull();
   });
 
-  it("NWSidebarCollapsed: szyna 56 px z ikonami modułów, Subskrypcjami i modułami, Ustawieniami i awatarem", async () => {
-    const user = userEvent.setup();
+  it("NWSidebarCollapsed: szyna 56 px z ikonami modułów, Subskrypcjami i modułami, Ustawieniami i awatarem", () => {
     sciezka = "/strony/b";
     render(
       <SidebarStateProvider initialCollapsed>
@@ -536,12 +535,12 @@ describe("AppSidebar", () => {
     expect(szyna).not.toHaveClass("bg-white");
     expect(within(szyna).getByRole("img", { name: "rhytm" })).toHaveAttribute("viewBox", "0 0 62 27.5");
     expect(within(szyna).getByRole("img", { name: "rhytm" })).toBeInTheDocument();
-    const pokaz = within(szyna).getByRole("button", { name: "Pokaż pasek boczny" });
-    expect(pokaz.getAttribute("title")).toMatch(/Pokaż pasek boczny · (Ctrl|⌘)\+\\/);
+    // Dzwonek i zwijanie są w górnym pasku ekranu, nie w szynie
+    expect(within(szyna).queryByRole("button", { name: /Powiadomienia/ })).toBeNull();
+    expect(within(szyna).queryByRole("button", { name: /pasek boczny/ })).toBeNull();
     poKolei(
-      pokaz,
+      within(szyna).getByRole("img", { name: "rhytm" }),
       within(szyna).getByRole("button", { name: "Szukaj" }),
-      within(szyna).getByRole("button", { name: "Powiadomienia" }),
     );
     for (const [nazwa, href] of [
       ["Dziś", "/dzis"],
@@ -570,8 +569,5 @@ describe("AppSidebar", () => {
     expect(within(szyna).getByRole("link", { name: "Ustawienia" })).toHaveAttribute("href", "/ustawienia/ogolne");
     expect(within(szyna).getByRole("button", { name: "Konto Mejson" })).toBeInTheDocument();
     expect(within(szyna).getByRole("button", { name: "Pomoc i opinie" })).toBeInTheDocument();
-
-    await user.click(pokaz);
-    expect(screen.queryByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeNull();
   });
 });

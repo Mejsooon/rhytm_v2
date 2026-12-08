@@ -1,6 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/features/notifications/inbox-actions", () => ({ markRead: vi.fn() }));
+
 // Powłoka woła Supabase — w teście zastępujemy ją samym opakowaniem
 vi.mock("@/components/shell/app-shell", () => ({
   AppShell: ({

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -77,6 +77,25 @@ describe("NotificationBell", () => {
     render(<NotificationBell />);
     await user.click(screen.getByRole("button", { name: "Powiadomienia" }));
     expect(await screen.findByText("Nie masz jeszcze powiadomień")).toBeInTheDocument();
+  });
+
+  it("przycisk 34 px, kropka nieprzeczytanych w kolorze makiety", async () => {
+    render(<NotificationBell />);
+    const przycisk = await screen.findByRole("button", { name: "Powiadomienia, 1 nieprzeczytane" });
+    expect(przycisk).toHaveClass("size-[34px]");
+    expect(przycisk.querySelector("span[aria-hidden]")).toHaveClass("bg-[#c2410c]");
+  });
+
+  it("bez nieprzeczytanych nie ma kropki", async () => {
+    loadInbox.mockResolvedValue({
+      timeZone: "Europe/Warsaw",
+      items: [wpis("b", "Pora na: Czytanie", "2026-01-05T10:00:00Z", true)],
+    });
+    render(<NotificationBell />);
+    await waitFor(() => expect(loadInbox).toHaveBeenCalled());
+    await act(async () => {});
+    const przycisk = screen.getByRole("button", { name: "Powiadomienia" });
+    expect(przycisk.querySelector("span[aria-hidden]")).toBeNull();
   });
 
   it("seria ma ikonę nawyku (makieta: type habit)", () => {

@@ -1,12 +1,15 @@
 import * as React from "react";
 import Link from "next/link";
-import { ChevronLeft, House, Settings } from "lucide-react";
+import { ChevronLeft, Settings } from "lucide-react";
 
 import { Button } from "@/components/controls";
+import { NotificationBell } from "@/features/notifications/inbox";
 import { cn } from "@/lib/utils";
+import { HeaderSidebarToggle } from "./header-tools";
 
 // Nagłówek modułu. Oba warianty są w DOM, przełącza je wyłącznie CSS (800 px):
-// - web: .nw-top z okruszkami „⌂ rhytm / [webParent /] tytuł” (tytuł to h1, 14 px / 500),
+// - web: .nw-top z okruszkami „[przełącznik paska] rhytm / [webParent /] tytuł” (tytuł to h1, 14 px / 500)
+//   i dzwonkiem powiadomień po prawej (przed webAction),
 // - telefon: .m-head z makiet CM* (CMPages, CMCalendarWeek, CMSettings, CMGym):
 //   [Wstecz] [.lbl nad .m-title] [akcje po prawej], wszystkie przyciski 44 px.
 //
@@ -35,6 +38,7 @@ export function ModuleHeader({
   webParent,
   phoneTitle,
   webMeta,
+  webBefore,
   webAction,
   webOnly = false,
   phoneOnly = false,
@@ -56,7 +60,9 @@ export function ModuleHeader({
   phoneCenterTitle?: boolean;
   // Dopiski tuż za tytułem na webie (CToday: odznaka z datą i „tydz. N”)
   webMeta?: React.ReactNode;
-  // Akcja po prawej stronie nagłówka na webie (np. „Nowy blok”)
+  // Węzły po prawej na webie przed dzwonkiem (CToday: zegar ze strefą)
+  webBefore?: React.ReactNode;
+  // Akcje po prawej stronie nagłówka na webie, za dzwonkiem (np. „Nowy blok”)
   webAction?: React.ReactNode;
   // Tylko nagłówek web (ekran ma własny nagłówek telefonu, np. pełne Dziś z MToday)
   webOnly?: boolean;
@@ -71,7 +77,7 @@ export function ModuleHeader({
         <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border bg-white px-8 py-2 max-[799px]:hidden">
           <div className="flex flex-wrap items-center gap-2.5">
             <nav aria-label="Okruszki" className="flex items-center gap-2 text-sm text-muted-foreground">
-              <House size={16} aria-hidden="true" />
+              <HeaderSidebarToggle />
               <Link
                 href="/dzis"
                 className="rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus"
@@ -89,9 +95,11 @@ export function ModuleHeader({
             </nav>
             {webMeta}
           </div>
-          {webAction && (
-            <div className="flex flex-wrap items-center gap-2">{webAction}</div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {webBefore}
+            <NotificationBell />
+            {webAction}
+          </div>
         </header>
       )}
       {!webOnly && (

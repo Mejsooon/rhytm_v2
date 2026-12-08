@@ -6,7 +6,9 @@ import * as React from "react";
 import Link from "next/link";
 
 import { Button } from "@/components/controls";
+import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { FeedbackDialog } from "@/features/help/feedback-dialog";
+import { NotificationBell } from "@/features/notifications/inbox";
 
 export function ServerError({ error, retry }: { error: unknown; retry: () => void }) {
   const [zgloszenie, setZgloszenie] = React.useState(false);
@@ -46,14 +48,16 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <header className="box-content flex min-h-9 items-center border-b border-border px-6 py-2.5">
+      <header className="box-content flex min-h-9 items-center justify-between gap-3 border-b border-border px-6 py-2.5">
         <nav aria-label="Okruszki" className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <HeaderSidebarToggle />
           <span>rhytm</span>
           <span aria-hidden="true">/</span>
           <b aria-current="page" className="font-medium text-foreground">
             Błąd
           </b>
         </nav>
+        <NotificationBell />
       </header>
       <div className="mx-auto flex w-full flex-1 items-center justify-center px-6 py-12 min-[800px]:max-w-[1180px] min-[800px]:justify-start min-[800px]:py-8 min-[1101px]:px-14 min-[1101px]:py-12">
         <div className="flex max-w-[440px] flex-col items-center gap-2 px-6 py-8 text-center min-[800px]:block min-[800px]:max-w-none min-[800px]:p-0 min-[800px]:text-left">

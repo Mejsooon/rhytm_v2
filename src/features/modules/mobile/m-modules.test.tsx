@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/wiecej/moduly" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/wiecej/moduly", useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/features/notifications/inbox-actions", () => ({ markRead: vi.fn() }));
 const { addModule, reorderPages, setModuleHidden } = vi.hoisted(() => ({
   addModule: vi.fn(),
   reorderPages: vi.fn(),

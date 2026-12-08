@@ -12,6 +12,7 @@ const { push, replace, toastError, createGymSession } = vi.hoisted(() => ({
 const router = { push, replace };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
+vi.mock("@/features/notifications/inbox-actions", () => ({ markRead: vi.fn() }));
 vi.mock("./actions", () => ({ createGymSession }));
 
 import type { TemplatesData } from "./load-sport";
@@ -60,6 +61,13 @@ describe("TemplatesList", () => {
     render(<TemplatesList data={dane()} flash={null} />);
     const nav = screen.getByRole("navigation", { name: "Okruszki" });
     expect(nav).toHaveTextContent("Sport");
+  });
+
+  it("nagłówek web ma przełącznik paska przed okruszkami i dzwonek po prawej", () => {
+    render(<TemplatesList data={dane()} flash={null} />);
+    const naglowek = screen.getByRole("navigation", { name: "Okruszki" }).closest("header")!;
+    expect(within(naglowek).getByRole("button", { name: "Schowaj pasek boczny" })).toBeInTheDocument();
+    expect(within(naglowek).getByRole("button", { name: /Powiadomienia/ })).toBeInTheDocument();
   });
 
   it("ścieżka, nagłówek i „Nowy szablon” w nagłówku", () => {

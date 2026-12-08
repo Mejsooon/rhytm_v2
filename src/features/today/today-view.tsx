@@ -343,16 +343,18 @@ export function TodayView({
         data-testid="web-dzis"
         className="flex min-w-0 flex-1 flex-col max-[799px]:hidden"
       >
-        {/* Pasek górny web (.nw-top z NWToday): okruszki, zegar ze strefą, zakres tygodnia i „Dodaj blok” */}
+        {/* Pasek górny web (.nw-top z NWToday): okruszki z przełącznikiem paska, zegar ze strefą, dzwonek, zakres tygodnia i „Dodaj blok” */}
         <ModuleHeader
           title="Dziś"
           webOnly
+          webBefore={
+            <span className="mr-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+              <Clock size={16} aria-hidden="true" />
+              {`${zegar} · ${miasto}`}
+            </span>
+          }
           webAction={
             <>
-              <span className="mr-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                <Clock size={16} aria-hidden="true" />
-                {`${zegar} · ${miasto}`}
-              </span>
               <Button asChild variant="secondary" size="md">
                 <Link href="/kalendarz">
                   <CalendarDays size={16} aria-hidden="true" />

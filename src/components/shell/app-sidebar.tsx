@@ -11,7 +11,6 @@ import type { PageSummary } from "@/features/pages/load-pages";
 import { PageIcon } from "@/features/pages/page-icon";
 import { PageMenu } from "@/features/pages/page-menu";
 import { HelpMenu } from "@/features/help/help-menu";
-import { NotificationBell } from "@/features/notifications/inbox";
 import { openSearch } from "@/features/search/open-search";
 import { usePagesStore } from "@/features/pages/use-pages-store";
 import { cn } from "@/lib/utils";
@@ -20,7 +19,6 @@ import { AddModuleMenu } from "./add-module-menu";
 import type { SidebarData } from "./load-sidebar";
 import { NAV_MODULES } from "./nav-items";
 import { useSidebarState } from "./sidebar-state";
-import { SidebarToggle } from "./sidebar-toggle";
 
 // Pozycja z NWSidebar: 32 px, odstęp 10 px, promień 8 px, 14 px / 500
 const POZYCJA =
@@ -52,7 +50,7 @@ function kolorNawyku(procent: number) {
 const BEZ_STRON: PageSummary[] = [];
 
 // Pasek boczny web (CMToday.dc.html, .sb-*): 240 px, przyklejony do góry, poniżej 800 px ukryty (jest TabBar).
-// Kolejność: logo z dzwonkiem i zwijaniem, „Szukaj”, Dziś…Nawyki i sen z licznikami, Ulubione (gdy są),
+// Kolejność: logo, „Szukaj”, Dziś…Nawyki i sen z licznikami, Ulubione (gdy są),
 // Moduły z „+” (Subskrypcje i Hasła pierwsze), Przypięte nawyki (gdy są), Pomoc, Ustawienia, Kosz, konto z planem.
 // Schowany (Ctrl+\) zamienia się w szynę 56 px z ikonami (NWSidebarCollapsed).
 // Moduły: kolejność z `position`, ukryte (przełącznik na telefonie) nie są pokazywane; ulubione są tylko
@@ -175,7 +173,6 @@ export function AppSidebar({
         <span className="grid h-10 flex-none place-items-center">
           <RhytmLogo size={16} />
         </span>
-        <SidebarToggle placement="rail" />
         <button
           type="button"
           onClick={openSearch}
@@ -185,7 +182,6 @@ export function AppSidebar({
         >
           <Search size={16} aria-hidden="true" />
         </button>
-        <NotificationBell compact />
         <span aria-hidden="true" className={KRESKA_SZYNY} />
         {/* Moduły stałe (Dziś…Nawyki, Hasła), potem Subskrypcje i moduły z katalogu */}
         {[...NAV_MODULES.filter((m) => m.key !== "subskrypcje"), null, subskrypcje].map((m) =>
@@ -366,11 +362,9 @@ export function AppSidebar({
       // Na telefonie nawigacja to dolny pasek
       className="sticky top-0 hidden h-dvh w-[240px] flex-none flex-col gap-[3px] overflow-y-auto border-r border-border-soft bg-white px-2 py-3 text-sm text-foreground min-[800px]:flex"
     >
-      {/* Logo z napisem (132 × 27,5) w wierszu 44 px; dzwonek i zwijanie przejdą do górnego paska */}
+      {/* Logo z napisem (132 × 27,5) w wierszu 44 px; dzwonek i zwijanie są w górnym pasku ekranu */}
       <div className="flex h-11 items-center gap-2 pr-1 pl-2">
         <RhytmLogo size={27.5} withWordmark className="mr-auto" />
-        <NotificationBell />
-        <SidebarToggle placement="sidebar" />
       </div>
 
       {/* „Szukaj” w ramce .sb-search (34 px) z keycapem; ⌘K / Ctrl+K robi to samo z klawiatury */}
