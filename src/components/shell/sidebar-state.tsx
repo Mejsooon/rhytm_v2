@@ -2,6 +2,8 @@
 
 import * as React from "react";
 
+import { SidebarProvider } from "@/components/ui/sidebar";
+
 type StanPaska = { collapsed: boolean; toggle: () => void };
 
 // null = brak providera, czyli poza powłoką aplikacji (gość na 404, błąd w katalogu głównym)
@@ -19,6 +21,8 @@ export function useInShell(): boolean {
 
 // Stan paska bocznego: początkowa wartość z ciasteczka czytanego na serwerze (bez mignięcia po odświeżeniu),
 // zmiany zapisują ciasteczko rhytm_sidebar, a skrót Ctrl+\ (⌘+\) przełącza pasek z każdego miejsca.
+// Ten stan jest jedynym źródłem prawdy: steruje shadcn SidebarProvider (open / onOpenChange), który ma
+// wyłączone własne ciasteczko i skrót Ctrl+B, a w środku daje TooltipProvider dla dymków szyny.
 export function SidebarStateProvider({
   initialCollapsed,
   children,
@@ -56,5 +60,20 @@ export function SidebarStateProvider({
   }, [toggle]);
 
   const wartosc = React.useMemo(() => ({ collapsed, toggle }), [collapsed, toggle]);
-  return <KontekstPaska.Provider value={wartosc}>{children}</KontekstPaska.Provider>;
+  return (
+    <KontekstPaska.Provider value={wartosc}>
+      <SidebarProvider
+        open={!collapsed}
+        // SidebarTrigger i SidebarRail podają nowy stan; przełączamy tylko, gdy różni się od bieżącego
+        onOpenChange={(otwarty) => {
+          if (otwarty === collapsedRef.current) toggle();
+        }}
+        // Szerokości z makiety: pasek 240 px, szyna 56 px; wrapper zastępuje dotychczasowy wiersz flex powłoki
+        style={{ "--sidebar-width": "240px", "--sidebar-width-icon": "56px" } as React.CSSProperties}
+        className="min-h-dvh flex-1"
+      >
+        {children}
+      </SidebarProvider>
+    </KontekstPaska.Provider>
+  );
 }

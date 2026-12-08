@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, createEvent, fireEvent, render as rtlRender, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -58,6 +58,14 @@ function strona(id: string, title: string, position: number, reszta: Partial<Pag
     rowCount: 0,
     ...reszta,
   };
+}
+
+// shadcn Sidebar wymaga SidebarProvider: pasek renderujemy w naszym providerze (rozwinięty);
+// testy szyny same zagnieżdżają provider ze stanem „schowany” — wewnętrzny wygrywa
+function render(ui: React.ReactElement) {
+  return rtlRender(ui, {
+    wrapper: ({ children }) => <SidebarStateProvider initialCollapsed={false}>{children}</SidebarStateProvider>,
+  });
 }
 
 // Kolejne elementy leżą w DOM w podanej kolejności
@@ -123,7 +131,11 @@ describe("AppSidebar", () => {
       within(nav).getByRole("button", { name: /Mejson/ }),
     );
     expect(nav).toHaveClass("bg-white");
-    expect(nav).toHaveClass("w-[240px]");
+    // shadcn Sidebar (collapsible="icon") rozwinięty, szerokość 240 px z SidebarProvider
+    const pasek = nav.closest("[data-slot=sidebar]")!;
+    expect(pasek).toHaveAttribute("data-state", "expanded");
+    expect(nav.closest<HTMLElement>("[data-slot=sidebar-wrapper]")!.style.getPropertyValue("--sidebar-width")).toBe("240px");
+    expect(within(nav).getByRole("link", { name: "Dziś" })).toHaveAttribute("data-sidebar", "menu-button");
     // „Szukaj” w ramce .sb-search: 34 px, obramowanie #ececef
     expect(within(nav).getByRole("button", { name: /Szukaj/ })).toHaveClass("h-[34px]", "border", "border-[#ececef]");
     // Aktywna pozycja .sb-i: biała z ramką i cieniem
@@ -515,7 +527,7 @@ describe("AppSidebar", () => {
     expect(screen.queryByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeNull();
   });
 
-  it("NWSidebarCollapsed: szyna 56 px z ikonami modułów, Subskrypcjami i modułami, Ustawieniami i awatarem", () => {
+  it("NWSidebarCollapsed: szyna 56 px z ikonami modułów, Subskrypcjami i modułami, Ustawieniami i awatarem", async () => {
     sciezka = "/strony/b";
     render(
       <SidebarStateProvider initialCollapsed>
@@ -531,8 +543,15 @@ describe("AppSidebar", () => {
       </SidebarStateProvider>,
     );
     const szyna = screen.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" });
-    expect(szyna).toHaveClass("w-14", "max-[799px]:hidden", "bg-panel");
+    expect(szyna).toHaveClass("bg-panel");
     expect(szyna).not.toHaveClass("bg-white");
+    // shadcn Sidebar w trybie ikon, szyna 56 px; poniżej 800 px ukryta CSS-em (bez arkusza mobilnego)
+    const pasek = szyna.closest("[data-slot=sidebar]")!;
+    expect(pasek).toHaveAttribute("data-state", "collapsed");
+    expect(pasek).toHaveAttribute("data-collapsible", "icon");
+    expect(pasek).toHaveClass("hidden", "min-[800px]:block");
+    expect(szyna.closest<HTMLElement>("[data-slot=sidebar-wrapper]")!.style.getPropertyValue("--sidebar-width-icon")).toBe("56px");
+    expect(document.querySelector("[role=dialog]")).toBeNull();
     expect(within(szyna).getByRole("img", { name: "rhytm" })).toHaveAttribute("viewBox", "0 0 62 27.5");
     expect(within(szyna).getByRole("img", { name: "rhytm" })).toBeInTheDocument();
     // Dzwonek i zwijanie są w górnym pasku ekranu, nie w szynie
@@ -552,8 +571,10 @@ describe("AppSidebar", () => {
     ]) {
       const link = within(szyna).getByRole("link", { name: nazwa });
       expect(link).toHaveAttribute("href", href);
-      expect(link).toHaveAttribute("title", nazwa);
     }
+    // Nazwa w dymku shadcn (tooltip SidebarMenuButton) po fokusie z klawiatury
+    act(() => within(szyna).getByRole("link", { name: "Kalendarz" }).focus());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Kalendarz");
     poKolei(
       within(szyna).getByRole("link", { name: "Hasła" }),
       within(szyna).getByRole("link", { name: "Subskrypcje" }),

@@ -73,6 +73,18 @@ describe("SidebarStateProvider", () => {
     expect(screen.getByTestId("stan")).toHaveTextContent("schowany");
   });
 
+  it("jedno źródło stanu: Ctrl+B (skrót shadcn) nic nie robi, brak ciasteczka sidebar_state", async () => {
+    render(
+      <SidebarStateProvider initialCollapsed={false}>
+        <Sonda />
+      </SidebarStateProvider>,
+    );
+    expect(fireEvent.keyDown(window, { key: "b", ctrlKey: true })).toBe(true);
+    expect(screen.getByTestId("stan")).toHaveTextContent("rozwiniety");
+    await userEvent.click(screen.getByRole("button", { name: "przełącz" }));
+    expect(document.cookie).not.toContain("sidebar_state");
+  });
+
   it("powtórzone zdarzenie (przytrzymany skrót) nie przełącza ponownie", () => {
     render(
       <SidebarStateProvider initialCollapsed={false}>
