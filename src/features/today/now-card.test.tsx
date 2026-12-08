@@ -103,11 +103,32 @@ describe("NowCard — trwa blok", () => {
     const b = blok(DZIS, "running", { startMin: 960, durationMin: 60 });
     karta({ blocks: [b], onStatus });
     fireEvent.click(screen.getByRole("button", { name: "Pomiń" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pomiń" }));
-    expect(onStatus).toHaveBeenCalledTimes(1);
     expect(onStatus).toHaveBeenCalledWith(b, "missed");
     expect(screen.getByRole("button", { name: "Zakończ" })).toBeDisabled();
     await act(async () => skoncz());
+    expect(screen.getByRole("button", { name: "Zakończ" })).toBeEnabled();
+  });
+
+  it("dwa kliki w tej samej klatce zapisują raz (zanim przycisk zdąży się zablokować)", () => {
+    const onStatus = vi.fn(() => new Promise<void>(() => {}));
+    const b = blok(DZIS, "running", { startMin: 960, durationMin: 60 });
+    karta({ blocks: [b], onStatus });
+    const zakoncz = screen.getByRole("button", { name: "Zakończ" });
+    act(() => {
+      zakoncz.click();
+      zakoncz.click();
+    });
+    expect(onStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it("odrzucony zapis odblokowuje przycisk bez nieobsłużonego błędu", async () => {
+    let odrzuc: (e: Error) => void = () => {};
+    const onStatus = vi.fn(() => new Promise<void>((_, r) => (odrzuc = r)));
+    const b = blok(DZIS, "running", { startMin: 960, durationMin: 60 });
+    karta({ blocks: [b], onStatus });
+    fireEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    expect(screen.getByRole("button", { name: "Zakończ" })).toBeDisabled();
+    await act(async () => odrzuc(new Error("sieć")));
     expect(screen.getByRole("button", { name: "Zakończ" })).toBeEnabled();
   });
 });
@@ -130,8 +151,8 @@ describe("NowCard — Jak poszło?", () => {
     fireEvent.click(screen.getByRole("button", { name: "Później" }));
     expect(screen.queryByText(/JAK POSZŁO/)).not.toBeInTheDocument();
     expect(screen.getByText("Później zapytamy ponownie")).toBeInTheDocument();
-    expect(screen.getByText("Masz chwilę oddechu")).toBeInTheDocument();
-    expect(screen.getByText("Wolne do 18:30. Następny: Nauka.")).toBeInTheDocument();
+    expect(screen.getByText("Wolne do 18:30")).toBeInTheDocument();
+    expect(screen.getByText("Następny: Nauka.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Wstaw coś w wolny czas" }));
     expect(p.onAddBlock).toHaveBeenCalledWith(17 * 60 + 15);
   });
@@ -144,6 +165,39 @@ describe("NowCard — wolne i koniec dnia", () => {
     const nauka = blok(DZIS, "planned", { startMin: 18 * 60 + 30, title: "Nauka" });
     karta({ blocks: [b, c, nauka] });
     expect(screen.getByText("✓ Bieg zrobiony")).toBeInTheDocument();
+    expect(screen.getByText("Wolne do 18:30")).toBeInTheDocument();
+    expect(screen.getByText("Następny: Nauka.")).toBeInTheDocument();
+  });
+
+  it("wolne po bloku skończonym o czasie i niezrobionym: „{t}: niezrobiony”", () => {
+    const b = blok(DZIS, "missed", { startMin: 900, title: "Bieg", decidedAt: "2026-11-17T15:10:00Z" });
+    const nauka = blok(DZIS, "planned", { startMin: 18 * 60 + 30, title: "Nauka" });
+    karta({ blocks: [b, nauka] });
+    expect(screen.getByText("Bieg: niezrobiony")).toBeInTheDocument();
+    expect(screen.getByText("Wolne do 18:30")).toBeInTheDocument();
+  });
+
+  it("wolne po przeniesieniu: „{t}: przeniesiony”", () => {
+    const b = blok("2026-11-18", "planned", {
+      origDate: DZIS,
+      startMin: 900,
+      title: "Bieg",
+      moves: 1,
+      movedAt: "2026-11-17T15:10:00Z",
+    });
+    const zrobiony = blok(DZIS, "done", { startMin: 600, title: "Czytanie", decidedAt: "2026-11-17T11:00:00Z" });
+    const nauka = blok(DZIS, "planned", { startMin: 18 * 60 + 30, title: "Nauka" });
+    karta({ blocks: [b, zrobiony, nauka] });
+    expect(screen.getByText("Bieg: przeniesiony")).toBeInTheDocument();
+  });
+
+  it("Pomiń w trakcie bloku: „{t} pominięty”, „Masz chwilę oddechu”", () => {
+    const b = blok(DZIS, "missed", { startMin: 960, durationMin: 60, title: "Bieg", decidedAt: "2026-11-17T15:20:00Z" });
+    const nauka = blok(DZIS, "planned", { startMin: 18 * 60 + 30, title: "Nauka" });
+    karta({ blocks: [b, nauka] });
+    expect(screen.getByText("Bieg pominięty")).toBeInTheDocument();
+    expect(screen.getByText("Masz chwilę oddechu")).toBeInTheDocument();
+    expect(screen.getByText("Wolne do 18:30. Następny: Nauka.")).toBeInTheDocument();
   });
 
   it("koniec dnia z pending: podsumowanie", () => {

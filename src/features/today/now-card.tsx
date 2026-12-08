@@ -81,6 +81,8 @@ export function NowCard({
     setZajete(new Set(wToku.current));
     try {
       await onStatus(b, s);
+    } catch {
+      // Błąd zapisu pokazuje rodzic (toast); tu tylko odblokowujemy przyciski
     } finally {
       wToku.current.delete(b.key);
       setZajete(new Set(wToku.current));
@@ -122,7 +124,10 @@ export function NowCard({
   const licznik = zaplanowane.length + (trwa || pytamy ? 1 : 0);
   const jutro = nextUp(blocks, today);
 
-  // Nagłówek „wolne”: „Później” albo ostatnia decyzja dziś (zrobiony / pominięty / przeniesiony)
+  // Tryby „wolne” z makiety (CMToday, skrypt: mode 'day' / 'ended'): ostatni blok zakończony przed czasem
+  // („Zakończ”/„Pomiń”) → „Masz chwilę oddechu” i „pominięty”; skończony o czasie → „Wolne do …” i „: niezrobiony”
+  const przedCzasem = !!ostatni && ostatni.startMin + ostatni.durationMin > nowMin;
+  // Nagłówek „wolne”: „Później” albo ostatnia decyzja dziś (zrobiony / pominięty|niezrobiony / przeniesiony)
   let decyzja = "";
   if (ostatni?.status === "pending" && pozniej.has(ostatni.key)) {
     decyzja = "Później zapytamy ponownie";
@@ -132,7 +137,7 @@ export function NowCard({
       if (b.day !== today && b.origDate !== today) continue;
       if (b.decidedAt && (b.status === "done" || b.status === "missed") && b.decidedAt > kiedy) {
         kiedy = b.decidedAt;
-        decyzja = b.status === "done" ? `✓ ${b.title} zrobiony` : `${b.title} pominięty`;
+        decyzja = b.status === "done" ? `✓ ${b.title} zrobiony` : przedCzasem ? `${b.title} pominięty` : `${b.title}: niezrobiony`;
       }
       if (b.movedAt && b.moves > 0 && b.movedAt > kiedy) {
         kiedy = b.movedAt;
@@ -255,8 +260,16 @@ export function NowCard({
   } else {
     // Wolne, koniec dnia, wolny dzień i nowe konto: ta sama karta .ac z innym tłem
     let k = decyzja;
-    let tytul = "Masz chwilę oddechu";
-    let opis = zaplanowane[0] ? `Wolne do ${godz(zaplanowane[0].startMin)}. Następny: ${zaplanowane[0].title}.` : "";
+    // W stanie „wolne” zawsze jest następny blok dziś (bez niego to koniec dnia albo wolny dzień)
+    const nastepny = zaplanowane[0];
+    const doGodz = nastepny ? godz(nastepny.startMin) : "";
+    const poOstatnim = !!ostatni && !przedCzasem;
+    let tytul = poOstatnim ? `Wolne do ${doGodz}` : "Masz chwilę oddechu";
+    let opis = !nastepny
+      ? ""
+      : poOstatnim
+        ? `Następny: ${nastepny.title}.`
+        : `Wolne do ${doGodz}. Następny: ${nastepny.title}.`;
     let przycisk: ReactNode = (
       <Button className={BTN} onClick={() => onAddBlock(wolnyStart)}>
         Wstaw coś w wolny czas
