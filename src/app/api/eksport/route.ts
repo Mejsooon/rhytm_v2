@@ -14,6 +14,7 @@ const TABELE: [string, string[], string][] = [
   ["categories", ["id"], "*"],
   ["blocks", ["id"], "*"],
   ["block_exceptions", ["block_id", "occurrence_date"], "*"],
+  ["block_statuses", ["block_id", "occurrence_date"], "*"],
   ["tasks", ["id"], "*"],
   ["habits", ["id"], "*"],
   ["habit_schedules", ["habit_id", "valid_from"], "*"],

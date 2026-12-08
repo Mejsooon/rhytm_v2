@@ -8,14 +8,16 @@ create table public.block_statuses (
   block_id uuid not null references public.blocks (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
   occurrence_date date not null,
-  status text check (status in ('done', 'missed')),
-  reason text check (reason in ('no_time', 'tired', 'unexpected', 'forgot')),
-  moves smallint not null default 0 check (moves between 0 and 999),
+  -- Wszystkie check-i nazwane jawnie (automatyczna nazwa check-u kolumny reason kolidowała z warunkiem tabeli).
+  status text constraint block_statuses_status_check check (status in ('done', 'missed')),
+  reason text constraint block_statuses_reason_values_check
+    check (reason in ('no_time', 'tired', 'unexpected', 'forgot')),
+  moves smallint not null default 0 constraint block_statuses_moves_check check (moves between 0 and 999),
   moved_at timestamptz,
   decided_at timestamptz,
   primary key (block_id, occurrence_date),
   -- Powód tylko przy „niezrobione”.
-  constraint block_statuses_reason_check check (reason is null or status = 'missed'),
+  constraint block_statuses_reason_only_missed_check check (reason is null or status = 'missed'),
   -- Data decyzji jest wtedy i tylko wtedy, gdy jest status.
   constraint block_statuses_decided_check check ((status is null) = (decided_at is null))
 );

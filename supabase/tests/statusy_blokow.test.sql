@@ -1,5 +1,5 @@
 begin;
-select plan(14);
+select plan(15);
 
 -- Dziś v3: statusy wystąpień bloków i granica historii w profilu.
 insert into auth.users (id, email)
@@ -64,6 +64,13 @@ select throws_ok(
   $$insert into public.block_statuses (block_id, user_id, occurrence_date, status, decided_at)
     values ('b0000000-0000-0000-0000-00000000b5a2', '00000000-0000-0000-0000-00000000b5a1', '2026-12-09', 'done', now())$$,
   '42501', null, 'A nie zapisze statusu w bloku B');
+
+-- Inna data niż wiersz B, żeby odrzucenie szło z RLS, a nie z klucza głównego.
+select throws_ok(
+  $$update public.block_statuses
+    set block_id = 'b0000000-0000-0000-0000-00000000b5a2', occurrence_date = '2026-12-20'
+    where block_id = 'a0000000-0000-0000-0000-00000000b5a1' and occurrence_date = '2026-12-08'$$,
+  '42501', null, 'A nie przepnie swojego statusu na blok B');
 
 select is(
   (select count(*) from public.block_statuses as s where s.block_id = 'b0000000-0000-0000-0000-00000000b5a2'),
