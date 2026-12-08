@@ -3,6 +3,7 @@
 // Karta „Nawyki · ostatni rok” (CMToday: .hm-w, .hmg, .hm-f, .scale): 52 tygodnie wszystkich nawyków,
 // plakietka najdłuższej serii, podpisy miesięcy i skala. Bez odhaczeń zachęta z CMEmptyToday (.heat-msg).
 // Siatka i legenda: Kibo UI ContributionGraph (podpisy po polsku, tydzień od dnia z profilu).
+import { motion } from "motion/react";
 import { useId } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -59,10 +60,10 @@ export function HabitsYear({
   const podpisy = Array.from({ length: 7 }, (_, i) => MIESIACE[Number(tygodnie[Math.round((i * 51) / 6)][0].date.slice(5, 7)) - 1]);
 
   return (
-    <section
+    <motion.section
       aria-labelledby={id}
-      className="min-w-0 rounded-[14px] border border-[#ececef] bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)] motion-safe:animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]"
-      style={{ animationDelay: "360ms" }}
+      className="min-w-0 rounded-[14px] border border-[#ececef] bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)]"
+      data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.36 }}
     >
       <div className="flex items-center justify-between gap-2 px-[18px] pt-4">
         <h2 id={id} className="m-0 text-[15px] leading-5 font-semibold">
@@ -133,6 +134,6 @@ export function HabitsYear({
           </div>
         )}
       </div>
-    </section>
+    </motion.section>
   );
 }

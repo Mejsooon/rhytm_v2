@@ -4,6 +4,7 @@
 // serią i skutecznością z 30 dni. Bez nawyków na dziś pusty stan z CMEmptyToday.
 // shadcn Data Table (Table + @tanstack/react-table), Checkbox odhaczenia, Progress skuteczności, Badge licznika.
 // Lista przychodzi gotowa z `todayHabits` (model.ts); kropki i skuteczność liczymy z pełnych nawyków i odhaczeń.
+import { motion } from "motion/react";
 import { useId } from "react";
 import Link from "next/link";
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
@@ -143,10 +144,10 @@ export function TodayHabits({
   const tabela = useReactTable({ data: habits, columns: kolumny, getCoreRowModel: getCoreRowModel(), getRowId: (h) => h.id });
 
   return (
-    <section
+    <motion.section
       aria-labelledby={id}
-      className="min-w-0 rounded-[14px] border border-[#ececef] bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)] motion-safe:animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]"
-      style={{ animationDelay: "320ms" }}
+      className="min-w-0 rounded-[14px] border border-[#ececef] bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)]"
+      data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.32 }}
     >
       <div className="flex items-center justify-between gap-2 px-[18px] pt-4">
         <div className="flex items-center">
@@ -228,6 +229,6 @@ export function TodayHabits({
           </Table>
         </div>
       )}
-    </section>
+    </motion.section>
   );
 }

@@ -4,6 +4,7 @@
 // Odnowienie z loadTodaySubscriptions, wniosek z weekInsight (insight-model.ts).
 // shadcn Card, Badge (plakietka terminu), Button i Empty („Brak subskrypcji”).
 import { useEffect, useId, useState } from "react";
+import { motion } from "motion/react";
 import Link from "next/link";
 import { CreditCard } from "lucide-react";
 
@@ -16,8 +17,11 @@ import { formatMoney } from "@/features/pages/fields";
 import { cn } from "@/lib/utils";
 import type { TodaySubscriptions } from "./subscriptions-summary";
 
+// Card z wejściem przez motion (makieta CMToday: .rise .6s, opóźnienia kolejnych kart)
+const RuchomaKarta = motion.create(Card);
+
 const KARTA =
-  "gap-0 rounded-[14px] border-[#ececef] bg-white py-0 shadow-[0_1px_2px_rgba(16,24,40,.04)] motion-safe:animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
+  "gap-0 rounded-[14px] border-[#ececef] bg-white py-0 shadow-[0_1px_2px_rgba(16,24,40,.04)]";
 const H2 = "m-0 text-[15px] leading-5 font-semibold";
 // .btn.s z makiety na przycisku shadcn
 const BTN_S =
@@ -29,7 +33,7 @@ export function RenewalCard({ summary, today }: { summary: TodaySubscriptions | 
   if (summary === null) return null;
   if (summary === "empty") {
     return (
-      <Card role="region" aria-labelledby={id} className={cn(KARTA, "p-4")} style={{ animationDelay: "160ms" }}>
+      <RuchomaKarta role="region" aria-labelledby={id} className={cn(KARTA, "p-4")} data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.16 }}>
         <CardHeader className="mb-2.5 gap-0 px-0">
           <CardTitle id={id} role="heading" aria-level={2} className={H2}>
             Odnowienia
@@ -51,7 +55,7 @@ export function RenewalCard({ summary, today }: { summary: TodaySubscriptions | 
             <Link href="/subskrypcje">Dodaj subskrypcję</Link>
           </Button>
         </Empty>
-      </Card>
+      </RuchomaKarta>
     );
   }
   const next = summary.next;
@@ -61,7 +65,7 @@ export function RenewalCard({ summary, today }: { summary: TodaySubscriptions | 
   const dni = Math.round((ms(next.date) - ms(today)) / 86_400_000);
   const plakietka = dni === 0 ? "dziś" : dni === 1 ? "jutro" : dni <= 7 ? `za ${dni} dni` : `${next.date.slice(8, 10)}.${next.date.slice(5, 7)}`;
   return (
-    <Card className={cn(KARTA, "has-[a:hover]:border-[#d4d4d8]")} style={{ animationDelay: "160ms" }}>
+    <RuchomaKarta className={cn(KARTA, "has-[a:hover]:border-[#d4d4d8]")} data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.16 }}>
       <Link
         href="/subskrypcje"
         className="flex items-center gap-3 rounded-[13px] px-4 py-3.5 text-inherit no-underline hover:text-inherit"
@@ -80,7 +84,7 @@ export function RenewalCard({ summary, today }: { summary: TodaySubscriptions | 
           {plakietka}
         </Badge>
       </Link>
-    </Card>
+    </RuchomaKarta>
   );
 }
 
@@ -108,7 +112,7 @@ export function InsightCard({
   if (!insight || ukrytyDo === weekStartDate) return null;
   const blockId = insight.blockId;
   return (
-    <Card role="region" aria-labelledby={id} className={cn(KARTA, "p-4")} style={{ animationDelay: "200ms" }}>
+    <RuchomaKarta role="region" aria-labelledby={id} className={cn(KARTA, "p-4")} data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}>
       <CardHeader className="mb-1.5 gap-0 px-0">
         <CardTitle id={id} role="heading" aria-level={2} className={H2}>
           Wniosek tygodnia
@@ -139,14 +143,14 @@ export function InsightCard({
           </Button>
         </div>
       </CardContent>
-    </Card>
+    </RuchomaKarta>
   );
 }
 
 export function TipCard() {
   const id = useId();
   return (
-    <Card role="region" aria-labelledby={id} className={cn(KARTA, "p-4")} style={{ animationDelay: "200ms" }}>
+    <RuchomaKarta role="region" aria-labelledby={id} className={cn(KARTA, "p-4")} data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}>
       <CardHeader className="mb-1.5 gap-0 px-0">
         <CardTitle id={id} role="heading" aria-level={2} className={H2}>
           Wskazówka
@@ -159,6 +163,6 @@ export function TipCard() {
         </kbd>{" "}
         i wpisz np. „bieg 10 km jutro 7:00”. Rozpoznamy typ, dzień i godzinę.
       </CardContent>
-    </Card>
+    </RuchomaKarta>
   );
 }

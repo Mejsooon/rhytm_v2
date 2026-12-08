@@ -1,5 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -192,7 +194,7 @@ describe("TodayView — ?szybko=blok", () => {
   it("na telefonie otwiera arkusz szybkiego dodawania i czyści adres", () => {
     window.matchMedia = vi
       .fn()
-      .mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
+      .mockReturnValue({ matches: true, addEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
     render(<TodayView data={dane()} name="Mejson" openOnLoad="blok" />);
     expect(
       screen.getByRole("dialog", { name: "Szybko dodaj" }),
@@ -203,7 +205,7 @@ describe("TodayView — ?szybko=blok", () => {
   it("na webie otwiera okno nowego bloku i czyści adres", async () => {
     window.matchMedia = vi
       .fn()
-      .mockReturnValue({ matches: false }) as unknown as typeof window.matchMedia;
+      .mockReturnValue({ matches: false, addEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
     render(<TodayView data={dane()} name="Mejson" openOnLoad="blok" />);
     expect(
       await screen.findByRole("dialog", { name: "Nowy blok" }),
@@ -233,6 +235,26 @@ describe("TodayView — ?szybko=blok", () => {
 });
 
 describe("TodayView — web", () => {
+  it("wejście kart (motion): HTML z serwera hydratuje się bez rozjazdu, karty i nagłówek mają data-wejscie", async () => {
+    const kontener = document.createElement("div");
+    kontener.innerHTML = renderToString(<TodayView data={pelne()} name="Mejson" />);
+    document.body.appendChild(kontener);
+    const bledy = vi.fn();
+    const konsola = vi.spyOn(console, "error").mockImplementation(() => {});
+    let korzen: ReturnType<typeof hydrateRoot> | undefined;
+    await act(async () => {
+      korzen = hydrateRoot(kontener, <TodayView data={pelne()} name="Mejson" />, { onRecoverableError: bledy });
+    });
+    const rozjazdy = konsola.mock.calls.filter((w) => /hydrat/i.test(String(w[0])));
+    konsola.mockRestore();
+    expect(bledy).not.toHaveBeenCalled();
+    expect(rozjazdy).toEqual([]);
+    // Nagłówek, hero, KPI, pierścień, nawyki, rok nawyków, „Teraz” i karty prawej kolumny
+    expect(kontener.querySelectorAll("[data-testid='web-dzis'] [data-wejscie]").length).toBeGreaterThanOrEqual(10);
+    act(() => korzen!.unmount());
+    kontener.remove();
+  });
+
   it("wiersz nagłówka: data, powitanie, chip „Teraz”, „Podsumuj dzień” z licznikiem i zakres wykresu", () => {
     render(<TodayView data={pelne()} name="Mejson" />);
     const web = within(screen.getByTestId("web-dzis"));

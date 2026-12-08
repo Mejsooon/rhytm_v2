@@ -3,6 +3,7 @@
 // Karty KPI na Dziś (CMToday: .stats, .st, .d): bloki zrobione, skupienie dziś, sen i sport w tygodniu.
 // shadcn dashboard-01 „section cards” (Card, CardHeader, CardAction, Badge) z liczbami w Magic UI NumberTicker.
 import { useId } from "react";
+import { motion } from "motion/react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +15,9 @@ import { cn } from "@/lib/utils";
 import type { TodayData } from "./load-today";
 import type { TodayBlock } from "./status-model";
 import { doneKpi, focusToday } from "./today-stats";
+
+// Card z wejściem przez motion (makieta CMToday: .rise .6s, opóźnienia kolejnych kart)
+const RuchomaKarta = motion.create(Card);
 
 type Delta = { text: string; tone: "up" | "dn" | "eq" } | null;
 
@@ -63,11 +67,11 @@ function Karta({
   muted: boolean;
 }) {
   return (
-    <Card
+    <RuchomaKarta
       role="region"
       aria-labelledby={id}
-      className="gap-1.5 rounded-[14px] border-[#ececef] bg-white px-4 py-[14px] shadow-[0_1px_2px_rgba(16,24,40,.04)] motion-safe:animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]"
-      style={{ animationDelay: `${delay}ms` }}
+      className="gap-1.5 rounded-[14px] border-[#ececef] bg-white px-4 py-[14px] shadow-[0_1px_2px_rgba(16,24,40,.04)]"
+      data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: delay / 1000 }}
     >
       <CardHeader className="flex flex-col gap-1.5 px-0">
         <CardDescription
@@ -93,7 +97,7 @@ function Karta({
         </div>
       </CardHeader>
       <CardFooter className="px-0 text-xs leading-4 text-[#52525b]">{sub}</CardFooter>
-    </Card>
+    </RuchomaKarta>
   );
 }
 
@@ -171,7 +175,7 @@ export function KpiCards({
     <div className={cn("grid gap-3 max-[1180px]:grid-cols-2", sportKarta ? "grid-cols-4" : "grid-cols-3")}>
       <Karta
         id={`${id}-bloki`}
-        delay={120}
+        delay={empty ? 160 : 120}
         label="Bloki zrobione"
         value={k.percent}
         format={procent}
@@ -181,7 +185,7 @@ export function KpiCards({
       />
       <Karta
         id={`${id}-skupienie`}
-        delay={160}
+        delay={empty ? 190 : 160}
         label="Skupienie dziś"
         value={f.hours}
         format={jednoMiejsce}
@@ -192,7 +196,7 @@ export function KpiCards({
       />
       <Karta
         id={`${id}-sen`}
-        delay={200}
+        delay={empty ? 220 : 200}
         label="Sen, ostatnia noc"
         value={senMin}
         format={godziny}
@@ -205,7 +209,7 @@ export function KpiCards({
         }
         muted={empty || senMin === null}
       />
-      {sportKarta && <Karta id={`${id}-sport`} delay={240} {...sportKarta} muted={empty} />}
+      {sportKarta && <Karta id={`${id}-sport`} delay={empty ? 250 : 240} {...sportKarta} muted={empty} />}
     </div>
   );
 }

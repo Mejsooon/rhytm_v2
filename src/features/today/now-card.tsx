@@ -7,6 +7,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Calendar, Check, Star, Undo2, X } from "lucide-react";
+import { motion } from "motion/react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
@@ -24,6 +25,9 @@ import { cn } from "@/lib/utils";
 import { blocksCountLabel } from "./model";
 import { pendingBlocks, suggestion, type TodayBlock } from "./status-model";
 import { CHIP_KATEGORII, nextUp } from "./today-stats";
+
+// Card z wejściem przez motion (makieta CMToday: .rise .6s, opóźnienia kolejnych kart)
+const RuchomaKarta = motion.create(Card);
 
 const DNI = ["pn", "wt", "śr", "czw", "pt", "sob", "nd"];
 const CHIP_INNE = { bg: "#f4f4f5", fg: "#3f3f46" };
@@ -320,11 +324,11 @@ export function NowCard({
   }
 
   return (
-    <Card
+    <RuchomaKarta
       role="region"
       aria-labelledby={`${id}-teraz`}
-      className="block gap-0 rounded-[14px] border-[#ececef] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,.04)] motion-safe:animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]"
-      style={{ animationDelay: "100ms" }}
+      className="block gap-0 rounded-[14px] border-[#ececef] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,.04)]"
+      data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.1 }}
     >
       <CardHeader className="mb-3 flex items-center justify-between gap-2 px-0">
         <CardTitle
@@ -466,6 +470,6 @@ export function NowCard({
           </div>
         )}
       </section>
-    </Card>
+    </RuchomaKarta>
   );
 }

@@ -6,6 +6,7 @@
 import { Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { Bar, BarChart, BarStack, CartesianGrid, Cell, Rectangle, XAxis, YAxis, type BarShapeProps } from "recharts";
+import { motion } from "motion/react";
 
 import { Button } from "@/components/controls";
 import { Card } from "@/components/ui/card";
@@ -19,6 +20,9 @@ import { cn } from "@/lib/utils";
 import type { TodayData } from "./load-today";
 import type { TodayBlock } from "./status-model";
 import { PASTEL, blockStreak, dayHero, nextUp, topCategory, weekBars, weekCounts } from "./today-stats";
+
+// Card z wejściem przez motion (makieta CMToday: .rise .6s, opóźnienia kolejnych kart)
+const RuchomaKarta = motion.create(Card);
 
 const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 // „od środy plan”
@@ -69,7 +73,7 @@ export function HeroCard({
   const kropka = "size-2 rounded-[2px]";
   // Card shadcn dopasowana do .hero z makiety (bez ramki i cienia, ciemna zieleń)
   const sekcja =
-    "relative grid grid-cols-[270px_minmax(0,1fr)] gap-7 overflow-hidden rounded-[16px] border-0 bg-[#1d3527] p-6 text-[#f4f7f4] shadow-none max-[860px]:grid-cols-1 motion-safe:animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
+    "relative grid grid-cols-[270px_minmax(0,1fr)] gap-7 overflow-hidden rounded-[16px] border-0 bg-[#1d3527] p-6 text-[#f4f7f4] shadow-none max-[860px]:grid-cols-1";
   const etykieta = (
     <span className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[.06em] text-[#bcd3c2] uppercase">
       <span className="rounded-[6px] bg-[rgba(246,231,166,.16)] px-[7px] py-0.5 tracking-[.04em] text-[#f6e7a6]">rytm</span>
@@ -83,7 +87,7 @@ export function HeroCard({
   if (empty) {
     const kategorie = data.categories.filter((c) => !c.hidden).slice(0, 4);
     return (
-      <Card role="region" aria-labelledby={id} className={sekcja} style={{ animationDelay: "120ms" }}>
+      <RuchomaKarta role="region" aria-labelledby={id} className={sekcja} data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.12 }}>
         <div className="flex min-w-0 flex-col">
           {etykieta}
           <h2 id={id} className={tytulKlasa}>Tu zobaczysz rytm swojego tygodnia</h2>
@@ -156,7 +160,7 @@ export function HeroCard({
           </div>
           {podpisyDni}
         </div>
-      </Card>
+      </RuchomaKarta>
     );
   }
 
@@ -234,7 +238,7 @@ export function HeroCard({
   const wzor = (key: string) => `kreski-${id.replace(/[^a-zA-Z0-9]/g, "")}-${key}`;
 
   return (
-    <Card role="region" aria-labelledby={id} className={sekcja} style={{ animationDelay: "60ms" }}>
+    <RuchomaKarta role="region" aria-labelledby={id} className={sekcja} data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.06 }}>
       <div className="flex min-w-0 flex-col">
         {etykieta}
         <h2 id={id} className={tytulKlasa}>{tytul}</h2>
@@ -411,6 +415,6 @@ export function HeroCard({
         </div>
         {podpisyDni}
       </div>
-    </Card>
+    </RuchomaKarta>
   );
 }

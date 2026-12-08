@@ -212,26 +212,15 @@
   }
 }
 
-/* Animacje wykresów z makiet (Sport.dc.html: .rh-line, dymek wykresu) */
-@keyframes rh-draw {
-  from {
-    stroke-dashoffset: 600;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-/* Animacje Dziś z makiety CMToday: .rise (karty), .grow (słupki), sgin (segmenty paska dnia) */
-@keyframes rh-rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+/* Wejście kart Dziś (motion, data-wejscie): bez JS i przy ograniczonym ruchu karty od razu widoczne,
+   bo styl startowy z SSR (opacity 0) inaczej zostałby na ekranie */
+@media (scripting: none), (prefers-reduced-motion: reduce) {
+  [data-wejscie] {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }
+/* Animacje Dziś z makiety CMToday: .grow (słupki), sgin (segmenty paska dnia) */
 @keyframes rh-grow {
   from {
     transform: scaleY(0);
@@ -257,14 +246,6 @@
   to {
     transform: scale(1.5);
     opacity: 0;
-  }
-}
-@keyframes rh-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
   }
 }
 

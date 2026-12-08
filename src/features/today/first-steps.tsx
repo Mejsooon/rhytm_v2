@@ -4,6 +4,7 @@
 // Każdy krok zalicza się z danych albo ręcznie. Web na shadcn (Card, Badge, Progress, Checkbox, Button);
 // telefon (compact) bez zmian, na kontrolkach z @/components/controls.
 import { useState } from "react";
+import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronRight, Info } from "lucide-react";
@@ -19,6 +20,9 @@ import { rowsForm } from "@/features/pages/rows-label";
 import type { ActionResult } from "@/lib/action-result";
 import { setFirstStep, setFirstStepsHidden } from "./actions";
 import type { FirstStepKey } from "./first-steps-model";
+
+// Card z wejściem przez motion (makieta CMToday: .rise .6s, opóźnienia kolejnych kart)
+const RuchomaKarta = motion.create(Card);
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 // .btn.s z makiety na przycisku shadcn (web)
@@ -173,11 +177,11 @@ export function FirstSteps({
 
   // .card z .ch, .trk i listą .steps (CMEmptyToday)
   return (
-    <Card
+    <RuchomaKarta
       role="region"
       aria-labelledby="pierwsze-kroki"
-      className="gap-0 rounded-[14px] border-[#ececef] bg-white py-0 shadow-[0_1px_2px_rgba(16,24,40,.04)] motion-safe:animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]"
-      style={{ animationDelay: "60ms" }}
+      className="gap-0 rounded-[14px] border-[#ececef] bg-white py-0 shadow-[0_1px_2px_rgba(16,24,40,.04)]"
+      data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.06 }}
     >
       <CardHeader className="flex items-center justify-between gap-2 px-[18px] pt-4 pb-1">
         <CardTitle role="heading" aria-level={2} className="m-0 flex items-center text-[15px] leading-5 font-semibold">
@@ -246,6 +250,6 @@ export function FirstSteps({
           );
         })}
       </ol>
-    </Card>
+    </RuchomaKarta>
   );
 }
