@@ -453,3 +453,16 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 **Testy i kod**
 - Brak testów: progu 15 pkt (para 14/15), sumowania `moves`, remisów, przełomu miesiąca, odmiany 1/5 bloków, zapisu z nie-pierwszą propozycją; e2e nie porównuje nowego `start_local` z klikniętą propozycją.
 - Zduplikowane drobiazgi (`DNI`, `liczba()`, formatery czasu) i nieużywany `_nowMin` w `doneKpi`.
+
+## Dziś na gotowych komponentach (2026-12-09)
+Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.superpowers/sdd/2026-12-08-dzis-gotowe-komponenty/progress.md`).
+
+- Kod dostawców zmieniony lokalnie (`sidebar`, `number-ticker`, `progress`, `contribution-graph`, znaczniki `// rhytm:`): ponowna instalacja z rejestru cofnie poprawki (m.in. polski `<title>` Kibo, `fontSize={-8}` zerujący odstęp nad siatką heatmapy).
+- Hero: `initialDimension` 600 px daje mały skok układu przed hydratacją; obwódka dzisiejszego słupka nie rośnie razem z nim.
+- NumberTicker nie odświeża tekstu przy zmianie samego `format`.
+- NowCard: zmiana stanu przemontowuje kartę i odtwarza wejście.
+- Dni heatmapy niedostępne z klawiatury (tylko `<title>`).
+- Wyłączone przyciski shadcn mają `opacity-50` (kontrolki miały .64).
+- „Brak nawyków” nie używa `Empty`; powtarzane stałe stylu kart i pól wyboru w plikach Dziś.
+- Stopka paska bocznego przypięta na dole (przewija się tylko środek); `ChevronDown` 16 px; odstęp Szukaj–Dziś.
+- Brak testu klawiatury Select w podsumowaniu.
