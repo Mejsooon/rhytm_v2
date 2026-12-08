@@ -14,8 +14,7 @@ import { SidebarStateProvider } from "./sidebar-state";
 import { TabBar } from "./tab-bar";
 import { OfflineBar } from "./offline-bar";
 import { LimitDialog } from "@/features/plan/limit-dialog";
-import { LIMITS, type LimitKind } from "@/features/plan/limits";
-import { loadPlan, loadUsage } from "@/features/plan/load-plan";
+import { loadPlan } from "@/features/plan/load-plan";
 
 // Czyta użytkownika i profil, a potem układa sidebar + <main> + dolny pasek.
 // Dane zależą od ciasteczek, więc (cacheComponents) komponent musi stać w Suspense.
@@ -64,23 +63,14 @@ async function Powloka({
     profil?.display_name?.trim() || email.split("@")[0] || "Konto";
 
   // Wszystko naraz, żeby treść nie czekała na kaskadę odczytów paska
-  const [avatarUrl, strony, plan, pasek, wszystkieUzycia] = await Promise.all([
+  const [avatarUrl, strony, plan, pasek] = await Promise.all([
     getAvatarUrl(supabase, profil?.avatar_path),
     // Lista stron do sidebara (przy okazji zakłada strony z onboardingu)
     loadPages(),
     loadPlan(supabase, user.id),
     // Liczniki to dodatek: nieoczekiwany błąd nie może zatrzymać całej aplikacji
     loadSidebar(supabase, user.id).catch(() => ({ counts: {}, pinned: [] })),
-    // Limity startują od razu (plan jeszcze nieznany); błąd odczytu = karta bez limitu
-    loadUsage(supabase, user.id).catch(() => null),
   ]);
-  // Karta Free: limit najbliższy wyczerpania (przy remisie pierwszy z LIMITS); Pro i nieznany plan — bez limitu
-  const uzycie = plan === "free" ? wszystkieUzycia : null;
-  const limit = uzycie
-    ? (Object.keys(LIMITS) as LimitKind[])
-        .map((kind) => ({ kind, used: uzycie[kind] }))
-        .reduce((a, b) => (b.used / LIMITS[b.kind] > a.used / LIMITS[a.kind] ? b : a))
-    : undefined;
   // Stan paska bocznego z ciasteczka — czytany na serwerze, żeby schowany pasek nie mignął po odświeżeniu
   const schowany = (await cookies()).get("rhytm_sidebar")?.value === "collapsed";
 
@@ -100,7 +90,6 @@ async function Powloka({
           plan={plan}
           counts={pasek.counts}
           pinned={pasek.pinned}
-          limit={limit}
         />
         {/* Telefon: odstęp na dolny pasek i boczne wcięcia ekranu (notch w poziomie) */}
         <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none min-[800px]:bg-[#fafafa] pb-(--tabbar-h) max-[799px]:pr-[env(safe-area-inset-right)] max-[799px]:pl-[env(safe-area-inset-left)] min-[800px]:pb-0">
@@ -130,7 +119,7 @@ export function AppShell({
           // Gdy ciasteczko mówi „schowany” (data-sidebar ustawia skrypt w layoucie), szkielet ma szerokość szyny 56 px
           <div
             data-testid="sidebar-skeleton"
-            className="hidden w-[232px] flex-none border-r border-border-soft bg-white min-[800px]:block [html[data-sidebar=collapsed]_&]:w-14 [html[data-sidebar=collapsed]_&]:bg-panel"
+            className="hidden w-[240px] flex-none border-r border-border-soft bg-white min-[800px]:block [html[data-sidebar=collapsed]_&]:w-14 [html[data-sidebar=collapsed]_&]:bg-panel"
           />
         }
       >

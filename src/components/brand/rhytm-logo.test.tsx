@@ -3,25 +3,21 @@ import { describe, expect, it } from "vitest";
 import { RhytmLogo } from "./rhytm-logo";
 
 describe("RhytmLogo", () => {
-  it("rysuje 9 kwadratów z kolorami z makiety, bez krycia", () => {
-    const { container } = render(<RhytmLogo />);
-    const kwadraty = [...container.querySelectorAll("rect")];
-    expect(kwadraty.map((k) => k.getAttribute("fill"))).toEqual([
-      "#18181b", "#3f7350", "#c9dccd", "#3f7350", "#c9dccd", "#fde68a", "#c9dccd", "#18181b", "#3f7350",
-    ]);
-    expect(container.querySelectorAll("rect[opacity]")).toHaveLength(0);
-    expect(screen.getByRole("img", { name: "rhytm" })).toBeInTheDocument();
+  it("z napisem: viewBox 131,964 × 27,5, 83 prostokąty i ścieżka napisu", () => {
+    const { container } = render(<RhytmLogo withWordmark size={27.5} />);
+    const svg = screen.getByRole("img", { name: "rhytm" });
+    expect(svg).toHaveAttribute("viewBox", "0 0 131.964 27.5");
+    expect(svg).toHaveAttribute("height", "27.5");
+    expect(Number(svg.getAttribute("width"))).toBeCloseTo(131.964);
+    expect(container.querySelectorAll("rect")).toHaveLength(83);
+    expect(container.querySelectorAll("path")).toHaveLength(1);
   });
 
-  it("bez withWordmark jest jeden svg", () => {
+  it("bez napisu: sam znak 62 × 27,5, bez ścieżki, jeden svg", () => {
     const { container } = render(<RhytmLogo />);
+    expect(screen.getByRole("img", { name: "rhytm" })).toHaveAttribute("viewBox", "0 0 62 27.5");
     expect(container.querySelectorAll("svg")).toHaveLength(1);
-  });
-
-  it("z withWordmark dochodzi wektorowy napis z pięciu ścieżek", () => {
-    const { container } = render(<RhytmLogo withWordmark />);
-    const napis = container.querySelector('svg[viewBox="0 36 494 140"]');
-    expect(container.querySelectorAll("svg")).toHaveLength(2);
-    expect(napis?.querySelectorAll("path")).toHaveLength(5);
+    expect(container.querySelectorAll("path")).toHaveLength(0);
+    expect(container.querySelectorAll("rect").length).toBeGreaterThan(0);
   });
 });

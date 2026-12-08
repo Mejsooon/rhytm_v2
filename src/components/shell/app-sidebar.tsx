@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { ChevronDown, Check, Search, Settings, Trash2 } from "lucide-react";
 
 import { RhytmLogo } from "@/components/brand/rhytm-logo";
-import { Button, FIELD, Kbd, StatusBadge } from "@/components/controls";
+import { FIELD, Kbd } from "@/components/controls";
 import type { PageSummary } from "@/features/pages/load-pages";
 import { PageIcon } from "@/features/pages/page-icon";
 import { PageMenu } from "@/features/pages/page-menu";
@@ -14,7 +14,6 @@ import { HelpMenu } from "@/features/help/help-menu";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { openSearch } from "@/features/search/open-search";
 import { usePagesStore } from "@/features/pages/use-pages-store";
-import { LIMITS, type LimitKind } from "@/features/plan/limits";
 import { cn } from "@/lib/utils";
 import { AccountPopover, type SidebarUser } from "./account-popover";
 import { AddModuleMenu } from "./add-module-menu";
@@ -26,28 +25,21 @@ import { SidebarToggle } from "./sidebar-toggle";
 // Pozycja z NWSidebar: 32 px, odstęp 10 px, promień 8 px, 14 px / 500
 const POZYCJA =
   "flex h-8 items-center gap-2.5 rounded-[8px] px-2 text-sm font-medium no-underline transition-colors outline-none focus-visible:shadow-focus";
-// Aktywna pozycja: tło brand-soft, etykieta w kolorze brand-foreground (bez Kosza)
-const POZYCJA_AKTYWNA = "bg-brand-soft text-foreground";
-const ETYKIETA_AKTYWNA = "text-brand-foreground";
-// Nieaktywna: tekst #3f3f46, najechanie tło 4%
-const POZYCJA_ZWYKLA = "text-[#3f3f46] hover:bg-black/[.04] hover:text-foreground";
+// Aktywna pozycja .sb-i: białe tło z ramką i cieniem, ikona w kolorze brand
+const TLO_AKTYWNE = "bg-white shadow-[0_0_0_1px_#e4e4e7,0_1px_2px_rgba(0,0,0,.05)]";
+const POZYCJA_AKTYWNA = `${TLO_AKTYWNE} text-foreground [&>svg]:text-[#2f5239]`;
+// Nieaktywna: tekst #3f3f46, ikona #71717a, najechanie tło #f4f4f5
+const POZYCJA_ZWYKLA = "text-[#3f3f46] hover:bg-[#f4f4f5] hover:text-foreground [&>svg]:text-[#71717a]";
 // Nagłówek grupy .sb-g z odstępem 16 px
-const GRUPA = "text-xs font-medium text-muted-foreground";
-// Licznik .nw-cnt
-const LICZNIK = "ml-auto text-xs font-medium text-muted-foreground tabular-nums";
+const GRUPA = "text-xs font-medium text-[#71717a]";
+// Licznik .sb-c
+const LICZNIK = "ml-auto text-xs text-[#71717a] tabular-nums";
 
 // Szyna schowanego paska (.rail z NWTable): przyciski i linki 36 px, promień 8 px
 const POZYCJA_SZYNY =
   "grid size-9 flex-none place-items-center rounded-[8px] no-underline outline-none transition-colors focus-visible:shadow-focus";
 // Kreska między grupami szyny: 24 × 1 px, 6 px odstępu
 const KRESKA_SZYNY = "my-1.5 h-px w-6 flex-none bg-black/[.08]";
-
-// Podpis limitu na karcie Free
-const LIMIT_PODPIS: Record<LimitKind, string> = {
-  pages: "Moduły",
-  habits: "Nawyki",
-  templates: "Szablony treningów",
-};
 
 // Kropka przypiętego nawyku: kolor wg % dni (NWSidebar: 92 zielony, 86 szałwia, 64 bursztyn)
 function kolorNawyku(procent: number) {
@@ -59,9 +51,9 @@ function kolorNawyku(procent: number) {
 // Stała pusta lista: nowa [] przy każdym renderze resetowałaby magazyn stron w pętli
 const BEZ_STRON: PageSummary[] = [];
 
-// Pasek boczny web (NWSidebar.dc.html): 232 px, przyklejony do góry, poniżej 800 px ukryty (jest TabBar).
-// Kolejność: logo z dzwonkiem i zwijaniem, „Szukaj”, Dziś…Subskrypcje z licznikami, Ulubione (gdy są),
-// Moduły z „+” (Hasła pierwsze), Przypięte nawyki (gdy są), karta planu, Pomoc, Ustawienia, Kosz, konto.
+// Pasek boczny web (CMToday.dc.html, .sb-*): 240 px, przyklejony do góry, poniżej 800 px ukryty (jest TabBar).
+// Kolejność: logo z dzwonkiem i zwijaniem, „Szukaj”, Dziś…Nawyki i sen z licznikami, Ulubione (gdy są),
+// Moduły z „+” (Subskrypcje i Hasła pierwsze), Przypięte nawyki (gdy są), Pomoc, Ustawienia, Kosz, konto z planem.
 // Schowany (Ctrl+\) zamienia się w szynę 56 px z ikonami (NWSidebarCollapsed).
 // Moduły: kolejność z `position`, ukryte (przełącznik na telefonie) nie są pokazywane; ulubione są tylko
 // w sekcji „Ulubione”. Przeciąganie w obrębie sekcji zmienia kolejność, upuszczenie w drugiej sekcji
@@ -72,15 +64,12 @@ export function AppSidebar({
   plan,
   counts = {},
   pinned = [],
-  limit,
 }: {
   user: SidebarUser;
   pages?: PageSummary[];
   plan?: "free" | "pro";
   counts?: SidebarData["counts"];
   pinned?: SidebarData["pinned"];
-  // Limit planu Free najbliższy wyczerpania (karta planu)
-  limit?: { kind: LimitKind; used: number };
 }) {
   const sciezka = usePathname();
   const { collapsed } = useSidebarState();
@@ -173,7 +162,7 @@ export function AppSidebar({
       wlaczona ? "bg-black/5 text-foreground" : "text-[rgba(24,24,27,.68)] hover:bg-black/[.04] hover:text-foreground",
     );
   const licznik = (key: string) => (counts as Record<string, number | string | undefined>)[key];
-  const gorne = NAV_MODULES.filter((m) => m.key !== "hasla");
+  const gorne = NAV_MODULES.filter((m) => m.key !== "hasla" && m.key !== "subskrypcje");
   const hasla = NAV_MODULES.find((m) => m.key === "hasla")!;
   const subskrypcje = NAV_MODULES.find((m) => m.key === "subskrypcje")!;
 
@@ -184,7 +173,7 @@ export function AppSidebar({
         className="sticky top-0 flex h-dvh w-14 flex-none flex-col items-center gap-0.5 overflow-y-auto border-r border-border-soft bg-panel px-2.5 py-2 text-foreground max-[799px]:hidden"
       >
         <span className="grid h-10 flex-none place-items-center">
-          <RhytmLogo size={26} />
+          <RhytmLogo size={16} />
         </span>
         <SidebarToggle placement="rail" />
         <button
@@ -371,29 +360,24 @@ export function AppSidebar({
       />
     );
 
-  const pelny = limit !== undefined && limit.used >= LIMITS[limit.kind];
-
   return (
     <nav
       aria-label="Główna nawigacja"
       // Na telefonie nawigacja to dolny pasek
-      className="sticky top-0 hidden h-dvh w-[232px] flex-none flex-col gap-[3px] overflow-y-auto border-r border-border-soft bg-white px-2 py-3 text-sm text-foreground min-[800px]:flex"
+      className="sticky top-0 hidden h-dvh w-[240px] flex-none flex-col gap-[3px] overflow-y-auto border-r border-border-soft bg-white px-2 py-3 text-sm text-foreground min-[800px]:flex"
     >
-      {/* Logo 26 px z wektorowym napisem w wierszu 48 px, dzwonek, zwijanie */}
-      <div className="flex h-12 items-center gap-2 pr-1 pl-2">
-        <RhytmLogo size={26} withWordmark className="flex-1" />
+      {/* Logo z napisem (132 × 27,5) w wierszu 44 px; dzwonek i zwijanie przejdą do górnego paska */}
+      <div className="flex h-11 items-center gap-2 pr-1 pl-2">
+        <RhytmLogo size={27.5} withWordmark className="mr-auto" />
         <NotificationBell />
         <SidebarToggle placement="sidebar" />
       </div>
 
-      {/* „Szukaj” jako pozycja .sb-i z keycapem; ⌘K / Ctrl+K robi to samo z klawiatury */}
+      {/* „Szukaj” w ramce .sb-search (34 px) z keycapem; ⌘K / Ctrl+K robi to samo z klawiatury */}
       <button
         type="button"
         onClick={openSearch}
-        className={cn(
-          POZYCJA,
-          "mb-1.5 flex-none cursor-pointer border-0 bg-subtle text-left font-normal text-[#52525b] hover:bg-black/[.04] hover:text-foreground",
-        )}
+        className="mt-2 mb-2.5 flex h-[34px] flex-none cursor-pointer items-center gap-2 rounded-[8px] border border-[#ececef] bg-white px-2.5 text-left text-sm text-[#71717a] outline-none hover:bg-[#f4f4f5] focus-visible:shadow-focus"
       >
         <Search size={16} aria-hidden="true" />
         <span className="flex-1">Szukaj</span>
@@ -403,7 +387,7 @@ export function AppSidebar({
       {gorne.map(({ key, label, href, icon: Ikona }) => (
         <Link key={key} href={href} aria-current={aktywna(href) ? "page" : undefined} className={klasaPozycji(aktywna(href))}>
           <Ikona size={16} aria-hidden="true" />
-          <span className={aktywna(href) ? ETYKIETA_AKTYWNA : undefined}>{label}</span>
+          <span>{label}</span>
           {licznik(key) !== undefined && (
             <>
               {" "}
@@ -451,12 +435,21 @@ export function AppSidebar({
           <AddModuleMenu pages={strony} />
         </div>
         <Link
+          href={subskrypcje.href}
+          aria-current={aktywna(subskrypcje.href) ? "page" : undefined}
+          className={klasaPozycji(aktywna(subskrypcje.href))}
+        >
+          <subskrypcje.icon size={16} aria-hidden="true" />
+          <span>{subskrypcje.label}</span>
+          {counts.subskrypcje !== undefined && <span className={LICZNIK}>{counts.subskrypcje}</span>}
+        </Link>
+        <Link
           href={hasla.href}
           aria-current={aktywna(hasla.href) ? "page" : undefined}
           className={klasaPozycji(aktywna(hasla.href))}
         >
           <hasla.icon size={16} aria-hidden="true" />
-          <span className={aktywna(hasla.href) ? ETYKIETA_AKTYWNA : undefined}>{hasla.label}</span>
+          <span>{hasla.label}</span>
           {counts.hasla !== undefined && (
             <>
               {" "}
@@ -500,42 +493,6 @@ export function AppSidebar({
       )}
 
       <div className="min-h-6 flex-1" />
-      {/* Karta planu: Free z limitem najbliższym wyczerpania, Pro z plakietką */}
-      {plan === "free" && (
-        <div className="mb-2 flex flex-col gap-2 rounded-xl border border-black/10 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,.04)]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-semibold">Plan Free</span>
-            {limit && (
-              <StatusBadge tone={pelny ? "orange" : "gray"} className="tabular-nums">
-                {`${limit.used} / ${LIMITS[limit.kind]}`}
-              </StatusBadge>
-            )}
-          </div>
-          {limit && (
-            <>
-              <span className="-mt-1 text-xs text-muted-foreground">{LIMIT_PODPIS[limit.kind]}</span>
-              <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-black/[.06]">
-                <span
-                  className={cn("block h-full rounded-full", pelny ? "bg-[#c2410c]" : "bg-foreground")}
-                  style={{ width: `${Math.min(100, (limit.used / LIMITS[limit.kind]) * 100)}%` }}
-                />
-              </div>
-            </>
-          )}
-          <Button asChild size="xs" className="justify-center">
-            <Link href="/ustawienia/plan">Przejdź na Pro</Link>
-          </Button>
-        </div>
-      )}
-      {plan === "pro" && (
-        <Link
-          href="/ustawienia/plan"
-          className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-black/10 bg-white px-3 py-2.5 text-inherit no-underline"
-        >
-          <span className="text-[13px] font-semibold">Rhytm Pro</span>
-          <StatusBadge tone="green">aktywny</StatusBadge>
-        </Link>
-      )}
       <HelpMenu email={user.email} />
       {/* Web prowadzi wprost do „Ogólne” (/ustawienia to na telefonie indeks), ale aktywna jest każda podstrona /ustawienia */}
       <Link
@@ -544,7 +501,7 @@ export function AppSidebar({
         className={klasaPozycji(ustawieniaAktywne)}
       >
         <Settings size={16} aria-hidden="true" />
-        <span className={ustawieniaAktywne ? ETYKIETA_AKTYWNA : undefined}>Ustawienia</span>
+        <span>Ustawienia</span>
       </Link>
       {/* Kosz zawsze czerwony; najechanie tło #fef2f2 */}
       <Link
@@ -553,17 +510,13 @@ export function AppSidebar({
         className={cn(
           POZYCJA,
           "text-[#b91c1c]",
-          aktywna("/ustawienia/kosz")
-            ? "bg-brand-soft"
-            : "hover:bg-[#fef2f2]",
+          aktywna("/ustawienia/kosz") ? TLO_AKTYWNE : "hover:bg-[#fef2f2]",
         )}
       >
         <Trash2 size={16} aria-hidden="true" />
         Kosz
       </Link>
-      <div className="mt-1.5 border-t border-black/[.06] pt-1.5">
-        <AccountPopover user={user} />
-      </div>
+      <AccountPopover user={user} plan={plan} />
     </nav>
   );
 }

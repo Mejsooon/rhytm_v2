@@ -13,7 +13,7 @@ export type ModuleKey = "dzis" | "kalendarz" | "sport" | "nawyki" | "subskrypcje
 // Dolny pasek telefonu nie ma Haseł ani Subskrypcji: są na ekranie „Więcej” (MNMore)
 export type TabKey = Exclude<ModuleKey, "hasla" | "subskrypcje"> | "wiecej";
 
-// Moduły w pasku bocznym (web, NWSidebar): Dziś…Subskrypcje na górze z licznikami, Hasła pierwsze pod „Moduły”;
+// Moduły w pasku bocznym (web, CMToday): Dziś…Nawyki i sen na górze z licznikami, Subskrypcje i Hasła pierwsze pod „Moduły”;
 // na szynie (NWSidebarCollapsed) Hasła przy modułach stałych, Subskrypcje przed modułami z katalogu
 export const NAV_MODULES: {
   key: ModuleKey;

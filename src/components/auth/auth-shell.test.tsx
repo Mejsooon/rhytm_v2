@@ -92,7 +92,7 @@ describe("AuthShell", () => {
     // Logo web (24 px) jest w nagłówku, logo telefonu (40 px) nad kartą
     const rozmiary = screen
       .getAllByRole("img", { name: "rhytm" })
-      .map((l) => l.getAttribute("width"));
+      .map((l) => l.getAttribute("height"));
     expect(rozmiary).toContain("40");
   });
 
