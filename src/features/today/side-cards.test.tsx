@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { InsightCard, RenewalCard, TipCard } from "./side-cards";
 
 const DZIS = "2026-11-17";
+// Nagłówek karty z jednym tytułem bez odstępu siatki pod spodem (bazowy CardHeader ma gap-2)
+const naglowekKarty = (nazwa: string) => screen.getByRole("heading", { name: nazwa }).closest('[data-slot="card-header"]');
 const sub = (date: string, amount: number | null = 43) => ({
   monthly: 43,
   yearly: 516,
@@ -35,6 +37,7 @@ describe("RenewalCard", () => {
   it("empty → Brak subskrypcji; null → nic", () => {
     const { container, rerender } = render(<RenewalCard summary="empty" today={DZIS} />);
     expect(screen.getByRole("region", { name: "Odnowienia" })).toBeInTheDocument();
+    expect(naglowekKarty("Odnowienia")).toHaveClass("gap-0");
     expect(screen.getByText("Brak subskrypcji")).toBeInTheDocument();
     expect(screen.getByText("Przypomnimy dzień przed odnowieniem.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Dodaj subskrypcję" })).toHaveAttribute("href", "/subskrypcje");
@@ -51,6 +54,7 @@ describe("InsightCard", () => {
     const onPropose = vi.fn();
     render(<InsightCard insight={wniosek} weekStartDate="2026-11-16" onPropose={onPropose} />);
     expect(screen.getByRole("region", { name: "Wniosek tygodnia" })).toBeInTheDocument();
+    expect(naglowekKarty("Wniosek tygodnia")).toHaveClass("gap-0");
     expect(screen.getByText(wniosek.text)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Zaproponuj termin" }));
     expect(onPropose).toHaveBeenCalledWith("b7");
@@ -81,6 +85,7 @@ describe("TipCard", () => {
   it("Wskazówka ze skrótem", () => {
     render(<TipCard />);
     const sekcja = screen.getByRole("region", { name: "Wskazówka" });
+    expect(naglowekKarty("Wskazówka")).toHaveClass("gap-0");
     expect(sekcja).toHaveTextContent(
       "Wciśnij Ctrl ⇧ K i wpisz np. „bieg 10 km jutro 7:00”. Rozpoznamy typ, dzień i godzinę.",
     );

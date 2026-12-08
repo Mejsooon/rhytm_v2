@@ -30,7 +30,7 @@ export function RenewalCard({ summary, today }: { summary: TodaySubscriptions | 
   if (summary === "empty") {
     return (
       <Card role="region" aria-labelledby={id} className={cn(KARTA, "p-4")} style={{ animationDelay: "160ms" }}>
-        <CardHeader className="mb-2.5 px-0">
+        <CardHeader className="mb-2.5 gap-0 px-0">
           <CardTitle id={id} role="heading" aria-level={2} className={H2}>
             Odnowienia
           </CardTitle>
@@ -109,7 +109,7 @@ export function InsightCard({
   const blockId = insight.blockId;
   return (
     <Card role="region" aria-labelledby={id} className={cn(KARTA, "p-4")} style={{ animationDelay: "200ms" }}>
-      <CardHeader className="mb-1.5 px-0">
+      <CardHeader className="mb-1.5 gap-0 px-0">
         <CardTitle id={id} role="heading" aria-level={2} className={H2}>
           Wniosek tygodnia
         </CardTitle>
@@ -147,7 +147,7 @@ export function TipCard() {
   const id = useId();
   return (
     <Card role="region" aria-labelledby={id} className={cn(KARTA, "p-4")} style={{ animationDelay: "200ms" }}>
-      <CardHeader className="mb-1.5 px-0">
+      <CardHeader className="mb-1.5 gap-0 px-0">
         <CardTitle id={id} role="heading" aria-level={2} className={H2}>
           Wskazówka
         </CardTitle>
