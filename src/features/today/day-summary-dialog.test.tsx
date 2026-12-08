@@ -118,18 +118,19 @@ describe("DaySummaryDialog", () => {
       "Zapomniałem",
     ]);
     expect(screen.getByText("Na", { selector: "span:not([aria-hidden])" })).toBeInTheDocument();
-    const na = screen.getByRole("button", { name: "Przenieś „Nauka do kolokwium” na: Jutro, śr 18.11 · 15:00–16:30" });
+    const na = screen.getByRole("combobox", { name: "Przenieś „Nauka do kolokwium” na: Jutro, śr 18.11 · 15:00–16:30" });
     expect(na).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(na);
     const lista = screen.getByRole("listbox", { name: "Wolne terminy" });
     expect(within(lista).getByText("Wolne terminy w kalendarzu")).toBeInTheDocument();
     const opcje = within(lista).getAllByRole("option");
-    expect(opcje[0]).toHaveAttribute("aria-selected", "true");
+    // Radix Select: aria-selected idzie za fokusem, wybór niesie data-state
+    expect(opcje[0]).toHaveAttribute("data-state", "checked");
     expect(opcje[0]).toHaveAccessibleName("Jutro, śr 18.11 · 15:00–16:30 pierwsze wolne 1 h 30 min");
     const druga = opcje[1].querySelector("b")!.textContent;
     fireEvent.click(opcje[1]);
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: `Przenieś „Nauka do kolokwium” na: ${druga}` })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: `Przenieś „Nauka do kolokwium” na: ${druga}` })).toBeInTheDocument();
     // Niezrobione w „Nauce” pokazuje drugi zestaw chipów i chowa „Na”
     fireEvent.click(within(status("Nauka do kolokwium")).getByRole("radio", { name: "Niezrobione" }));
     expect(screen.getAllByRole("group", { name: "Powód" })).toHaveLength(2);

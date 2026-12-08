@@ -117,7 +117,7 @@ describe("MoveDialog", () => {
     const p = okno();
     fireEvent.click(screen.getByRole("radio", { name: /Własny termin/ }));
     expect(screen.getByText("Wybierz dzień i godzinę startu.")).toBeInTheDocument();
-    const dni = within(screen.getByRole("group", { name: "Dzień" })).getAllByRole("button");
+    const dni = within(screen.getByRole("radiogroup", { name: "Dzień" })).getAllByRole("radio");
     expect(dni.map((d) => d.textContent)).toEqual([
       "dziś, wt 17.11",
       "jutro, śr 18.11",
@@ -126,7 +126,7 @@ describe("MoveDialog", () => {
       "sob 21.11",
       "nd 22.11",
     ]);
-    expect(screen.getByRole("button", { name: "jutro, śr 18.11" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: "jutro, śr 18.11" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("button", { name: "Godzina startu" })).toHaveTextContent("15:00");
     expect(screen.getByText("do 16:30 · 1 h 30 min, tyle co blok")).toBeInTheDocument();
     // „Wolne w kalendarzu” siedzą w stopce dymku „Start”: 06–23, minuty co 15
@@ -148,7 +148,7 @@ describe("MoveDialog", () => {
   it("initialOwn zaznacza własny termin z tym dniem i godziną", () => {
     okno({ initialOwn: { date: "2026-11-20", startMin: h(9) } });
     expect(screen.getByRole("radio", { name: /Własny termin/ })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("button", { name: "pt 20.11" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: "pt 20.11" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("button", { name: "Godzina startu" })).toHaveTextContent("09:00");
     expect(screen.getByRole("button", { name: "Przenieś na pt 20.11, 09:00" })).toBeInTheDocument();
   });

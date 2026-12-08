@@ -1,13 +1,16 @@
 "use client";
 
-// Okno „Podsumuj dzień” (CMDaySummary / CMToday: .sr, .sr-h, .sugl, .mvto, .sel-t, .sel-p). Reguły: spec „Dziś v3”,
-// sekcja „Okno „Podsumuj dzień””. Komponent tylko pokazuje i woła callbacki; zapis podpina rodzic.
+// Okno „Podsumuj dzień” (CMDaySummary / CMToday: .sr, .sr-h, .sugl, .mvto, .sel-t, .sel-p) na shadcn Dialog,
+// ToggleGroup i Select. Reguły: spec „Dziś v3”, sekcja „Okno „Podsumuj dzień””. Komponent tylko pokazuje i woła callbacki; zapis podpina rodzic.
 import { useRef, useState } from "react";
-import { Popover } from "radix-ui";
-import { Calendar, Check, ChevronDown, Star } from "lucide-react";
+import { Dialog as DialogPrimitive } from "radix-ui";
+import { Calendar, Star } from "lucide-react";
 
-import { Button, Chip, FormDialog, Segment } from "@/components/controls";
+import { Button, Chip } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DNI_PELNE, MIESIACE_DOP } from "@/features/calendar/mobile/pl";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
@@ -59,7 +62,6 @@ export function DaySummaryDialog({
       ),
   );
   const [wybory, setWybory] = useState<Record<string, Wybor>>({});
-  const [otwarty, setOtwarty] = useState<string | null>(null);
   // Zapis w toku: ref blokuje drugi klik w tej samej klatce, stan rysuje `disabled`
   const wToku = useRef(false);
   const [zajete, setZajete] = useState(false);
@@ -125,14 +127,122 @@ export function DaySummaryDialog({
   }
 
   return (
-    <FormDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title="Podsumuj dzień"
-      description={opis}
-      contentClassName="min-[800px]:w-[min(680px,calc(100vw-32px))]"
-      footer={
-        <>
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="flex max-h-[calc(100%-64px)] w-[min(680px,calc(100vw-32px))] flex-col gap-0 p-0 text-sm sm:max-w-none">
+        <div className="flex-none px-6 pt-6 pr-14 pb-4">
+          <DialogTitle className="m-0">Podsumuj dzień</DialogTitle>
+          <DialogPrimitive.Description className="m-0 mt-1 text-sm text-muted-foreground">{opis}</DialogPrimitive.Description>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-6 pb-5">
+          {lista.map((b) => {
+            const w = wyborOf(b);
+            const sloty = slotyOf(b);
+            const sug = suggestion(b);
+            const cel = sloty[w.slot];
+            return (
+              // .sr: wiersz bloku; chipy, sugestia i „Na” wcięte o 40 px pod tytuł
+              <div key={b.key} className="flex flex-col gap-2 rounded-[12px] border border-[#f0f0f2] p-3">
+                <div className="flex items-center gap-2.5">
+                  {chip(b)}
+                  <span className="min-w-0 flex-1">
+                    <b className="block overflow-hidden font-medium text-ellipsis whitespace-nowrap text-[#18181b]">
+                      {b.title}
+                    </b>{" "}
+                    <span className="block overflow-hidden text-xs text-ellipsis whitespace-nowrap text-[#71717a] tabular-nums">
+                      {`${dzien(b.day)} ${godz(b.startMin)}–${godz(b.startMin + b.durationMin)}${b.tasksTotal > 0 ? ` · ${b.tasksDone}/${b.tasksTotal} zadań` : ""}`}
+                    </span>
+                  </span>
+                  <ToggleGroup
+                    type="single"
+                    aria-label={`Status: ${b.title}`}
+                    value={w.s}
+                    // Pojedynczy ToggleGroup pozwala odznaczyć wybór (""), a status musi zostać
+                    onValueChange={(s) => s && ustaw(b, { s: s as Wybor["s"] })}
+                    spacing={0.5}
+                    className="flex-none rounded-[9px] bg-[#f0f0f2] p-[3px]"
+                  >
+                    {[
+                      { value: "done", label: "Zrobione" },
+                      { value: "missed", label: "Niezrobione" },
+                      ...(sloty.length > 0 ? [{ value: "move", label: "Przenieś" }] : []),
+                    ].map((o) => (
+                      <ToggleGroupItem
+                        key={o.value}
+                        value={o.value}
+                        className="h-[26px] rounded-[7px] px-2.5 text-xs text-[#52525b] hover:bg-transparent hover:text-[#18181b] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:bg-white data-[state=on]:text-[#18181b] data-[state=on]:shadow-[0_1px_2px_rgba(0,0,0,.08)]"
+                      >
+                        {o.label}
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
+                </div>
+                <span className="flex items-center gap-1.5 pl-10 text-xs text-[#7a5a06]">
+                  <Star size={12} aria-hidden="true" />
+                  {`Sugestia: ${sug.verdict} — ${sug.detail}`}
+                </span>
+                {w.s === "missed" && (
+                  <div role="group" aria-label="Powód" className="flex flex-wrap gap-1.5 pl-10">
+                    {(Object.keys(POWODY) as MissReason[]).map((r) => (
+                      <Chip
+                        key={r}
+                        variant="solid"
+                        selected={w.reason === r}
+                        onClick={() => ustaw(b, { reason: w.reason === r ? null : r })}
+                      >
+                        {POWODY[r]}
+                      </Chip>
+                    ))}
+                  </div>
+                )}
+                {w.s === "move" && cel && (
+                  // .mvto: „Na” + .sel-t z wybraną propozycją; lista .sel-p w portalu nad oknem (z-[70])
+                  <div className="flex items-center gap-2 pl-10">
+                    <span className="block text-xs font-medium text-[#52525b]">Na</span>
+                    <Select value={String(w.slot)} onValueChange={(v) => ustaw(b, { slot: Number(v) })}>
+                      <SelectTrigger
+                        aria-label={`Przenieś „${b.title}” na: ${cel.label}`}
+                        className="min-h-10 min-w-0 flex-1 gap-2.5 rounded-[10px] border-[#e4e4e7] bg-white px-2.5 py-1.5 text-left text-[#18181b] shadow-none hover:border-[#c4c4cc] aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] data-[size=default]:h-auto"
+                      >
+                        <Calendar size={14} aria-hidden="true" className="flex-none text-[#71717a]" />
+                        {/* Bez SelectValue: wyzwalacz pokazuje termin w dwóch liniach (.sel-t), nie kopię opcji */}
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <b className="truncate text-[13px] font-medium tabular-nums">{cel.label}</b>
+                          <span className="truncate text-[11px] leading-[14px] text-[#71717a]">{cel.why}</span>
+                        </span>
+                      </SelectTrigger>
+                      <SelectContent
+                        aria-label="Wolne terminy"
+                        position="popper"
+                        align="start"
+                        sideOffset={6}
+                        collisionPadding={8}
+                        className="z-[70] rounded-[12px] border-[#e4e4e7] bg-white text-[#18181b] shadow-[0_14px_34px_rgba(16,24,40,.16)] data-[side=bottom]:translate-y-0"
+                      >
+                        <SelectGroup>
+                          <SelectLabel className="px-2 pt-1.5 pb-1 text-[11px] font-medium text-[#71717a]">
+                            Wolne terminy w kalendarzu
+                          </SelectLabel>
+                          {sloty.map((p, i) => (
+                            <SelectItem
+                              key={`${p.date}:${p.startMin}`}
+                              value={String(i)}
+                              className="cursor-pointer rounded-[8px] py-[7px] pl-2 text-[#18181b] focus:bg-[#f4f4f5] focus:text-[#18181b] data-[state=checked]:bg-[#f4f4f5] *:[span]:last:flex-col *:[span]:last:items-start *:[span]:last:gap-0 *:[span]:last:min-w-0"
+                            >
+                              <b className="truncate text-[13px] font-medium tabular-nums">{p.label}</b>{" "}
+                              <span className="truncate text-[11px] leading-[14px] text-[#71717a]">{p.why}</span>
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {n === 0 && <p className="m-0 text-sm text-muted-foreground">Nic nie czeka na potwierdzenie.</p>}
+        </div>
+        <div className="flex flex-none flex-wrap items-center justify-end gap-2 rounded-b-[13px] border-t border-border bg-panel px-6 py-4">
           <Button type="button" variant="ghost" onClick={wszystkoZrobione} className="mr-auto">
             Resztę oznacz jako zrobione
           </Button>
@@ -142,121 +252,8 @@ export function DaySummaryDialog({
           <Button type="button" variant="primary" onClick={zapisz} disabled={zajete || n === 0}>
             {`Zapisz (${n})`}
           </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-2.5">
-        {lista.map((b) => {
-          const w = wyborOf(b);
-          const sloty = slotyOf(b);
-          const sug = suggestion(b);
-          const cel = sloty[w.slot];
-          return (
-            // .sr: wiersz bloku; chipy, sugestia i „Na” wcięte o 40 px pod tytuł
-            <div key={b.key} className="flex flex-col gap-2 rounded-[12px] border border-[#f0f0f2] p-3">
-              <div className="flex items-center gap-2.5">
-                {chip(b)}
-                <span className="min-w-0 flex-1">
-                  <b className="block overflow-hidden font-medium text-ellipsis whitespace-nowrap text-[#18181b]">
-                    {b.title}
-                  </b>{" "}
-                  <span className="block overflow-hidden text-xs text-ellipsis whitespace-nowrap text-[#71717a] tabular-nums">
-                    {`${dzien(b.day)} ${godz(b.startMin)}–${godz(b.startMin + b.durationMin)}${b.tasksTotal > 0 ? ` · ${b.tasksDone}/${b.tasksTotal} zadań` : ""}`}
-                  </span>
-                </span>
-                <Segment
-                  ariaLabel={`Status: ${b.title}`}
-                  value={w.s}
-                  onChange={(s) => ustaw(b, { s })}
-                  options={[
-                    { value: "done" as const, label: "Zrobione" },
-                    { value: "missed" as const, label: "Niezrobione" },
-                    ...(sloty.length > 0 ? [{ value: "move" as const, label: "Przenieś" }] : []),
-                  ]}
-                />
-              </div>
-              <span className="flex items-center gap-1.5 pl-10 text-xs text-[#7a5a06]">
-                <Star size={12} aria-hidden="true" />
-                {`Sugestia: ${sug.verdict} — ${sug.detail}`}
-              </span>
-              {w.s === "missed" && (
-                <div role="group" aria-label="Powód" className="flex flex-wrap gap-1.5 pl-10">
-                  {(Object.keys(POWODY) as MissReason[]).map((r) => (
-                    <Chip
-                      key={r}
-                      variant="solid"
-                      selected={w.reason === r}
-                      onClick={() => ustaw(b, { reason: w.reason === r ? null : r })}
-                    >
-                      {POWODY[r]}
-                    </Chip>
-                  ))}
-                </div>
-              )}
-              {w.s === "move" && cel && (
-                // .mvto: „Na” + .sel-t z wybraną propozycją; lista .sel-p w portalu (nie ginie w przewijanym oknie)
-                <div className="flex items-center gap-2 pl-10">
-                  <span className="block text-xs font-medium text-[#52525b]">Na</span>
-                  <Popover.Root open={otwarty === b.key} onOpenChange={(o) => setOtwarty(o ? b.key : null)}>
-                    <Popover.Trigger asChild>
-                      <button
-                        type="button"
-                        aria-haspopup="listbox"
-                        aria-label={`Przenieś „${b.title}” na: ${cel.label}`}
-                        className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[10px] border border-[#e4e4e7] bg-white px-2.5 py-1.5 text-left text-[#18181b] hover:border-[#c4c4cc] aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)]"
-                      >
-                        <Calendar size={14} aria-hidden="true" className="flex-none text-[#71717a]" />
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <b className="truncate text-[13px] font-medium tabular-nums">{cel.label}</b>
-                          <span className="truncate text-[11px] leading-[14px] text-[#71717a]">{cel.why}</span>
-                        </span>
-                        <ChevronDown size={14} aria-hidden="true" className="flex-none text-[#71717a]" />
-                      </button>
-                    </Popover.Trigger>
-                    <Popover.Portal>
-                      <Popover.Content
-                        align="start"
-                        sideOffset={6}
-                        collisionPadding={8}
-                        style={{ width: "var(--radix-popover-trigger-width)" }}
-                        className="z-[70] rounded-[12px] border border-[#e4e4e7] bg-white p-1 shadow-[0_14px_34px_rgba(16,24,40,.16)] outline-none"
-                      >
-                        <div role="listbox" aria-label="Wolne terminy">
-                          <span className="block px-2 pt-1.5 pb-1 text-[11px] font-medium text-[#71717a]">
-                            Wolne terminy w kalendarzu
-                          </span>
-                          {sloty.map((p, i) => (
-                            <button
-                              key={`${p.date}:${p.startMin}`}
-                              type="button"
-                              role="option"
-                              aria-selected={w.slot === i}
-                              onClick={() => {
-                                ustaw(b, { slot: i });
-                                setOtwarty(null);
-                              }}
-                              className="flex w-full cursor-pointer items-center gap-2.5 rounded-[8px] border-0 bg-transparent px-2 py-[7px] text-left text-[#18181b] hover:bg-[#f4f4f5] aria-selected:bg-[#f4f4f5]"
-                            >
-                              <span className="flex min-w-0 flex-1 flex-col">
-                                <b className="truncate text-[13px] font-medium tabular-nums">{p.label}</b>{" "}
-                                <span className="truncate text-[11px] leading-[14px] text-[#71717a]">{p.why}</span>
-                              </span>
-                              {w.slot === i && (
-                                <Check size={14} strokeWidth={2.5} color="#2f5239" aria-hidden="true" className="flex-none" />
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      </Popover.Content>
-                    </Popover.Portal>
-                  </Popover.Root>
-                </div>
-              )}
-            </div>
-          );
-        })}
-        {n === 0 && <p className="m-0 text-sm text-muted-foreground">Nic nie czeka na potwierdzenie.</p>}
-      </div>
-    </FormDialog>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

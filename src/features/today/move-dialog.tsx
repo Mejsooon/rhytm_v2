@@ -1,11 +1,16 @@
 "use client";
 
-// Okno „Zostaw albo przenieś” (CMMoveBlock: .opt, .slot, .rd, .subp, .chipb, .own). Reguły: spec „Dziś v3”,
-// sekcja „Okno „Zostaw albo przenieś””. Komponent tylko pokazuje i woła callbacki; zapis podpina rodzic.
+// Okno „Zostaw albo przenieś” (CMMoveBlock: .opt, .slot, .rd, .subp, .chipb, .own) na shadcn Dialog, RadioGroup
+// i ToggleGroup. Reguły: spec „Dziś v3”, sekcja „Okno „Zostaw albo przenieś””. Komponent tylko pokazuje i woła
+// callbacki; zapis podpina rodzic.
 import { useRef, useState } from "react";
+import { Dialog as DialogPrimitive } from "radix-ui";
 
-import { Button, Chip, FormDialog, Segment, TimePicker } from "@/components/controls";
+import { Button, Chip, TimePicker } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
 import { dayChoices, freeStarts, moveProposals, slotShort, type Busy } from "./slots-model";
@@ -13,15 +18,23 @@ import { POWODY, type MissReason, type TodayBlock } from "./status-model";
 
 const DNI = ["pn", "wt", "śr", "czw", "pt", "sob", "nd"];
 
-// .opt / .slot: karta-opcja z kółkiem .rd; zaznaczona = zielona ramka i tło
+// .opt / .slot: karta-opcja (label) z kółkiem .rd; zaznaczona = zielona ramka i tło
 const OPT =
-  "group flex w-full cursor-pointer items-start gap-3 rounded-[12px] border border-[#e4e4e7] bg-white px-3.5 py-3 text-left text-foreground outline-none hover:border-[#c4c4cc] focus-visible:shadow-focus aria-checked:border-[#3f7350] aria-checked:bg-[#f6faf7] aria-checked:shadow-[0_0_0_1px_#3f7350]";
+  "flex w-full cursor-pointer items-start gap-3 rounded-[12px] border border-[#e4e4e7] bg-white px-3.5 py-3 text-left text-foreground hover:border-[#c4c4cc] has-focus-visible:shadow-focus has-data-[state=checked]:border-[#3f7350] has-data-[state=checked]:bg-[#f6faf7] has-data-[state=checked]:shadow-[0_0_0_1px_#3f7350]";
 const SLOT = "py-[9px] px-3";
+// .rd: puste kółko, zaznaczone = gruba zielona obwódka; kropka shadcn schowana, bo makieta jej nie ma
 const RD =
-  "mt-0.5 size-4 flex-none rounded-full border-[1.5px] border-[#a1a1aa] bg-white group-aria-checked:border-[5px] group-aria-checked:border-[#3f7350]";
+  "mt-0.5 size-4 border-[1.5px] border-[#a1a1aa] bg-white shadow-none focus-visible:ring-0 data-[state=checked]:border-[5px] data-[state=checked]:border-[#3f7350] [&_svg]:hidden";
 const SUB = "mt-px block text-xs leading-4 text-[#71717a]";
 const SUBP = "flex flex-col gap-1.5 pt-1 pr-1 pb-1.5 pl-[42px]";
 const LBL = "block text-xs font-medium text-[#52525b]";
+// .seg: szare tło, wybrana opcja to biała pigułka
+const SEG = "rounded-[9px] bg-[#f0f0f2] p-[3px]";
+const SEG_BTN =
+  "h-7 rounded-[7px] px-3 text-[#52525b] hover:bg-transparent hover:text-[#18181b] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:bg-white data-[state=on]:text-[#18181b] data-[state=on]:shadow-[0_1px_2px_rgba(0,0,0,.08)]";
+// Chip dnia jak Chip variant="solid" (zaznaczony = ciemne wypełnienie)
+const DZIEN =
+  "h-7 rounded-[8px] border border-input bg-white px-[9px] text-foreground shadow-xs hover:bg-panel hover:text-foreground focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-none";
 
 export function MoveDialog({
   block,
@@ -104,162 +117,168 @@ export function MoveDialog({
   }
 
   return (
-    <FormDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title={`${block.title} — niezrobione?`}
-      description={opis}
-      contentClassName="min-[800px]:w-[min(540px,calc(100vw-32px))]"
-      footer={
-        <>
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="flex max-h-[calc(100%-64px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 p-0 text-sm sm:max-w-none">
+        <div className="flex-none px-6 pt-6 pr-14 pb-4">
+          <DialogTitle className="m-0">{`${block.title} — niezrobione?`}</DialogTitle>
+          <DialogPrimitive.Description className="m-0 mt-1 text-sm text-muted-foreground">{opis}</DialogPrimitive.Description>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-5">
+          <RadioGroup
+            aria-label="Co zrobić z blokiem"
+            value={opcja}
+            onValueChange={(v) => setOpcja(v as "leave" | "move")}
+            className="flex flex-col gap-2"
+          >
+            <label className={OPT}>
+              <RadioGroupItem value="leave" className={RD} />
+              <span>
+                <b className="block font-medium">Zostaw jako niezrobiony</b>{" "}
+                <span className={SUB}>Zostanie w historii i w statystykach jako niezrobiony.</span>
+              </span>
+            </label>
+            {opcja === "leave" && (
+              <div className={SUBP}>
+                <span className={LBL}>Powód (opcjonalnie)</span>
+                <div role="group" aria-label="Powód" className="flex flex-wrap gap-1.5">
+                  {(Object.keys(POWODY) as MissReason[]).map((r) => (
+                    <Chip key={r} variant="solid" selected={powod === r} onClick={() => setPowod(powod === r ? null : r)}>
+                      {POWODY[r]}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+            )}
+            <label className={OPT}>
+              <RadioGroupItem value="move" className={RD} />
+              <span>
+                <b className="block font-medium">Przenieś na inny termin</b>{" "}
+                <span className={SUB}>Podpowiadamy wolne miejsca w kalendarzu albo wybierzesz własny termin.</span>
+              </span>
+            </label>
+            {opcja === "move" && (
+              <div className={SUBP}>
+                {czesciowo && (
+                  <>
+                    <span className={LBL}>Co przenieść?</span>
+                    <ToggleGroup
+                      type="single"
+                      aria-label="Co przenieść"
+                      value={zakres}
+                      // Pojedynczy ToggleGroup pozwala odznaczyć wybór (""), a zakres musi zostać
+                      onValueChange={(v) => v && setZakres(v as "all" | "rest")}
+                      spacing={0.5}
+                      className={SEG}
+                    >
+                      <ToggleGroupItem value="rest" className={SEG_BTN}>
+                        {`Tylko niezrobione zadania (${block.tasksTotal - block.tasksDone})`}
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="all" className={SEG_BTN}>
+                        Cały blok
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                  </>
+                )}
+                <span className={`${LBL} mt-1.5`}>Propozycje</span>
+                <RadioGroup
+                  aria-label="Propozycje terminu"
+                  value={String(slot)}
+                  onValueChange={(v) => setSlot(v === "own" ? "own" : Number(v))}
+                  className="flex flex-col gap-1.5"
+                >
+                  {propozycje.map((p, i) => (
+                    <label key={`${p.date}:${p.startMin}`} className={`${OPT} ${SLOT}`}>
+                      <RadioGroupItem value={String(i)} className={RD} />
+                      <span>
+                        <b className="block font-medium tabular-nums">{p.label}</b>{" "}
+                        <span className={SUB}>{p.why}</span>
+                      </span>
+                    </label>
+                  ))}
+                  <label className={`${OPT} ${SLOT}`}>
+                    <RadioGroupItem value="own" className={RD} />
+                    <span>
+                      <b className="block font-medium">Własny termin</b>{" "}
+                      <span className={SUB}>Wybierz dzień i godzinę startu.</span>
+                    </span>
+                  </label>
+                </RadioGroup>
+                {slot === "own" && (
+                  // .own: dzień na całą szerokość, pod nim start, podpis i wolne starty tego dnia
+                  <div className="mt-1 flex flex-wrap items-end gap-x-3.5 gap-y-2.5">
+                    <div className="flex basis-full flex-col gap-1.5">
+                      <span className={LBL}>Dzień</span>
+                      <ToggleGroup
+                        type="single"
+                        aria-label="Dzień"
+                        value={wlasny.date}
+                        onValueChange={(v) => v && setWlasny({ ...wlasny, date: v as IsoDate })}
+                        spacing={1.5}
+                        className="flex-wrap"
+                      >
+                        {dayChoices(today).map((d) => (
+                          <ToggleGroupItem key={d.date} value={d.date} className={DZIEN}>
+                            {d.label}
+                          </ToggleGroupItem>
+                        ))}
+                      </ToggleGroup>
+                    </div>
+                    <div className="flex flex-col items-start gap-1.5">
+                      <span className={LBL}>Start</span>
+                      <TimePicker
+                        ariaLabel="Godzina startu"
+                        clock={clock}
+                        value={`${String(Math.floor(wlasny.startMin / 60)).padStart(2, "0")}:${String(wlasny.startMin % 60).padStart(2, "0")}`}
+                        onChange={(v) => setWlasny({ ...wlasny, startMin: Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5)) })}
+                        // Makieta: godziny 06–23 co 15 min, w stopce dymku „Wolne w kalendarzu”; wybór startu zamyka dymek
+                        hours={[6, 23]}
+                        minuteStep={15}
+                        // Bez wolnych startów zostaje zwykłe „Gotowe”
+                        footer={
+                          wolne.length === 0
+                            ? undefined
+                            : (close) => (
+                              <div className="flex flex-col gap-1.5">
+                                <span className={LBL}>Wolne w kalendarzu</span>
+                                <div role="group" aria-label="Wolne w kalendarzu" className="flex flex-wrap gap-1.5">
+                                  {wolne.map((s) => (
+                                    <Chip
+                                      key={s}
+                                      variant="solid"
+                                      selected={wlasny.startMin === s}
+                                      onClick={() => {
+                                        setWlasny({ ...wlasny, startMin: s });
+                                        close();
+                                      }}
+                                      className="tabular-nums"
+                                    >
+                                      {godz(s)}
+                                    </Chip>
+                                  ))}
+                                </div>
+                              </div>
+                            )
+                        }
+                      />
+                    </div>
+                    <span className="pb-2 text-sm text-muted-foreground tabular-nums">
+                      {`do ${godz(wlasny.startMin + block.durationMin)} · ${czas}, tyle co blok`}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </RadioGroup>
+        </div>
+        <div className="flex flex-none flex-wrap items-center justify-end gap-2 rounded-b-[13px] border-t border-border bg-panel px-6 py-4">
           <Button type="button" onClick={onClose}>
             Anuluj
           </Button>
           <Button type="button" variant="primary" onClick={zapisz} disabled={zajete}>
             {napis}
           </Button>
-        </>
-      }
-    >
-      <div role="radiogroup" aria-label="Co zrobić z blokiem" className="flex flex-col gap-2">
-        <button type="button" role="radio" aria-checked={opcja === "leave"} onClick={() => setOpcja("leave")} className={OPT}>
-          <span aria-hidden="true" className={RD} />
-          <span>
-            <b className="block font-medium">Zostaw jako niezrobiony</b>{" "}
-            <span className={SUB}>Zostanie w historii i w statystykach jako niezrobiony.</span>
-          </span>
-        </button>
-        {opcja === "leave" && (
-          <div className={SUBP}>
-            <span className={LBL}>Powód (opcjonalnie)</span>
-            <div role="group" aria-label="Powód" className="flex flex-wrap gap-1.5">
-              {(Object.keys(POWODY) as MissReason[]).map((r) => (
-                <Chip key={r} variant="solid" selected={powod === r} onClick={() => setPowod(powod === r ? null : r)}>
-                  {POWODY[r]}
-                </Chip>
-              ))}
-            </div>
-          </div>
-        )}
-        <button type="button" role="radio" aria-checked={opcja === "move"} onClick={() => setOpcja("move")} className={OPT}>
-          <span aria-hidden="true" className={RD} />
-          <span>
-            <b className="block font-medium">Przenieś na inny termin</b>{" "}
-            <span className={SUB}>Podpowiadamy wolne miejsca w kalendarzu albo wybierzesz własny termin.</span>
-          </span>
-        </button>
-        {opcja === "move" && (
-          <div className={SUBP}>
-            {czesciowo && (
-              <>
-                <span className={LBL}>Co przenieść?</span>
-                <Segment
-                  ariaLabel="Co przenieść"
-                  value={zakres}
-                  onChange={setZakres}
-                  options={[
-                    { value: "rest", label: `Tylko niezrobione zadania (${block.tasksTotal - block.tasksDone})` },
-                    { value: "all", label: "Cały blok" },
-                  ]}
-                />
-              </>
-            )}
-            <span className={`${LBL} mt-1.5`}>Propozycje</span>
-            <div role="radiogroup" aria-label="Propozycje terminu" className="flex flex-col gap-1.5">
-              {propozycje.map((p, i) => (
-                <button
-                  key={`${p.date}:${p.startMin}`}
-                  type="button"
-                  role="radio"
-                  aria-checked={slot === i}
-                  onClick={() => setSlot(i)}
-                  className={`${OPT} ${SLOT}`}
-                >
-                  <span aria-hidden="true" className={RD} />
-                  <span>
-                    <b className="block font-medium tabular-nums">{p.label}</b>{" "}
-                    <span className={SUB}>{p.why}</span>
-                  </span>
-                </button>
-              ))}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={slot === "own"}
-                onClick={() => setSlot("own")}
-                className={`${OPT} ${SLOT}`}
-              >
-                <span aria-hidden="true" className={RD} />
-                <span>
-                  <b className="block font-medium">Własny termin</b>{" "}
-                  <span className={SUB}>Wybierz dzień i godzinę startu.</span>
-                </span>
-              </button>
-            </div>
-            {slot === "own" && (
-              // .own: dzień na całą szerokość, pod nim start, podpis i wolne starty tego dnia
-              <div className="mt-1 flex flex-wrap items-end gap-x-3.5 gap-y-2.5">
-                <div className="flex basis-full flex-col gap-1.5">
-                  <span className={LBL}>Dzień</span>
-                  <div role="group" aria-label="Dzień" className="flex flex-wrap gap-1.5">
-                    {dayChoices(today).map((d) => (
-                      <Chip
-                        key={d.date}
-                        variant="solid"
-                        selected={wlasny.date === d.date}
-                        onClick={() => setWlasny({ ...wlasny, date: d.date })}
-                      >
-                        {d.label}
-                      </Chip>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex flex-col items-start gap-1.5">
-                  <span className={LBL}>Start</span>
-                  <TimePicker
-                    ariaLabel="Godzina startu"
-                    clock={clock}
-                    value={`${String(Math.floor(wlasny.startMin / 60)).padStart(2, "0")}:${String(wlasny.startMin % 60).padStart(2, "0")}`}
-                    onChange={(v) => setWlasny({ ...wlasny, startMin: Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5)) })}
-                    // Makieta: godziny 06–23 co 15 min, w stopce dymku „Wolne w kalendarzu”; wybór startu zamyka dymek
-                    hours={[6, 23]}
-                    minuteStep={15}
-                    // Bez wolnych startów zostaje zwykłe „Gotowe”
-                    footer={
-                      wolne.length === 0
-                        ? undefined
-                        : (close) => (
-                          <div className="flex flex-col gap-1.5">
-                            <span className={LBL}>Wolne w kalendarzu</span>
-                            <div role="group" aria-label="Wolne w kalendarzu" className="flex flex-wrap gap-1.5">
-                              {wolne.map((s) => (
-                                <Chip
-                                  key={s}
-                                  variant="solid"
-                                  selected={wlasny.startMin === s}
-                                  onClick={() => {
-                                    setWlasny({ ...wlasny, startMin: s });
-                                    close();
-                                  }}
-                                  className="tabular-nums"
-                                >
-                                  {godz(s)}
-                                </Chip>
-                              ))}
-                            </div>
-                          </div>
-                        )
-                    }
-                  />
-                </div>
-                <span className="pb-2 text-sm text-muted-foreground tabular-nums">
-                  {`do ${godz(wlasny.startMin + block.durationMin)} · ${czas}, tyle co blok`}
-                </span>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </FormDialog>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
