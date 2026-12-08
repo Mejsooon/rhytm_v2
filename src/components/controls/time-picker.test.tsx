@@ -232,4 +232,39 @@ describe("TimePicker — wyzwalacz", () => {
     );
     expect(screen.getByRole("button", { name: "Od" })).toHaveClass("w-full");
   });
+
+  it("hours i minuteStep zawężają siatkę (06–23, co 15 min)", async () => {
+    const u = userEvent.setup();
+    render(
+      <TimePicker value="15:00" onChange={vi.fn()} ariaLabel="Start" hours={[6, 23]} minuteStep={15} />,
+    );
+    await u.click(screen.getByRole("button", { name: "Start" }));
+    expect(screen.queryByRole("button", { name: "05" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "06" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "23" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ":05" })).not.toBeInTheDocument();
+    expect(
+      ["00", "15", "30", "45"].map((m) => screen.getByRole("button", { name: `:${m}` })),
+    ).toHaveLength(4);
+  });
+
+  it("footer zastępuje „Gotowe”, a close z footera zamyka dymek", async () => {
+    const u = userEvent.setup();
+    render(
+      <TimePicker
+        value="15:00"
+        onChange={vi.fn()}
+        ariaLabel="Start"
+        footer={(close) => (
+          <button type="button" onClick={close}>
+            Zamknij stopką
+          </button>
+        )}
+      />,
+    );
+    await u.click(screen.getByRole("button", { name: "Start" }));
+    expect(screen.queryByRole("button", { name: "Gotowe" })).not.toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: "Zamknij stopką" }));
+    expect(screen.queryByText("Minuty")).not.toBeInTheDocument();
+  });
 });

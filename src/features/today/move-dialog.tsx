@@ -125,7 +125,7 @@ export function MoveDialog({
         <button type="button" role="radio" aria-checked={opcja === "leave"} onClick={() => setOpcja("leave")} className={OPT}>
           <span aria-hidden="true" className={RD} />
           <span>
-            <b className="block font-medium">Zostaw jako niezrobiony</b>
+            <b className="block font-medium">Zostaw jako niezrobiony</b>{" "}
             <span className={SUB}>Zostanie w historii i w statystykach jako niezrobiony.</span>
           </span>
         </button>
@@ -144,7 +144,7 @@ export function MoveDialog({
         <button type="button" role="radio" aria-checked={opcja === "move"} onClick={() => setOpcja("move")} className={OPT}>
           <span aria-hidden="true" className={RD} />
           <span>
-            <b className="block font-medium">Przenieś na inny termin</b>
+            <b className="block font-medium">Przenieś na inny termin</b>{" "}
             <span className={SUB}>Podpowiadamy wolne miejsca w kalendarzu albo wybierzesz własny termin.</span>
           </span>
         </button>
@@ -177,7 +177,7 @@ export function MoveDialog({
                 >
                   <span aria-hidden="true" className={RD} />
                   <span>
-                    <b className="block font-medium tabular-nums">{p.label}</b>
+                    <b className="block font-medium tabular-nums">{p.label}</b>{" "}
                     <span className={SUB}>{p.why}</span>
                   </span>
                 </button>
@@ -191,7 +191,7 @@ export function MoveDialog({
               >
                 <span aria-hidden="true" className={RD} />
                 <span>
-                  <b className="block font-medium">Własny termin</b>
+                  <b className="block font-medium">Własny termin</b>{" "}
                   <span className={SUB}>Wybierz dzień i godzinę startu.</span>
                 </span>
               </button>
@@ -221,29 +221,40 @@ export function MoveDialog({
                     clock={clock}
                     value={`${String(Math.floor(wlasny.startMin / 60)).padStart(2, "0")}:${String(wlasny.startMin % 60).padStart(2, "0")}`}
                     onChange={(v) => setWlasny({ ...wlasny, startMin: Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5)) })}
+                    // Makieta: godziny 06–23 co 15 min, w stopce dymku „Wolne w kalendarzu”; wybór startu zamyka dymek
+                    hours={[6, 23]}
+                    minuteStep={15}
+                    // Bez wolnych startów zostaje zwykłe „Gotowe”
+                    footer={
+                      wolne.length === 0
+                        ? undefined
+                        : (close) => (
+                          <div className="flex flex-col gap-1.5">
+                            <span className={LBL}>Wolne w kalendarzu</span>
+                            <div role="group" aria-label="Wolne w kalendarzu" className="flex flex-wrap gap-1.5">
+                              {wolne.map((s) => (
+                                <Chip
+                                  key={s}
+                                  variant="solid"
+                                  selected={wlasny.startMin === s}
+                                  onClick={() => {
+                                    setWlasny({ ...wlasny, startMin: s });
+                                    close();
+                                  }}
+                                  className="tabular-nums"
+                                >
+                                  {godz(s)}
+                                </Chip>
+                              ))}
+                            </div>
+                          </div>
+                        )
+                    }
                   />
                 </div>
                 <span className="pb-2 text-sm text-muted-foreground tabular-nums">
                   {`do ${godz(wlasny.startMin + block.durationMin)} · ${czas}, tyle co blok`}
                 </span>
-                {wolne.length > 0 && (
-                  <div className="flex basis-full flex-col gap-1.5">
-                    <span className={LBL}>Wolne w kalendarzu</span>
-                    <div role="group" aria-label="Wolne w kalendarzu" className="flex flex-wrap gap-1.5">
-                      {wolne.map((s) => (
-                        <Chip
-                          key={s}
-                          variant="solid"
-                          selected={wlasny.startMin === s}
-                          onClick={() => setWlasny({ ...wlasny, startMin: s })}
-                          className="tabular-nums"
-                        >
-                          {godz(s)}
-                        </Chip>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
             )}
           </div>

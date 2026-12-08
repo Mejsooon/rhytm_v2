@@ -13,9 +13,6 @@ const GODZINY = Array.from({ length: 24 }, (_, i) =>
 );
 // Tryb 12 h: siatka 1–12 (bez zera przed jedynką, jak na zegarze)
 const GODZINY_12 = Array.from({ length: 12 }, (_, i) => String(i + 1));
-const MINUTY = Array.from({ length: 12 }, (_, i) =>
-  String(i * 5).padStart(2, "0"),
-);
 
 const KOMORKA =
   "h-[30px] cursor-pointer rounded-md border border-transparent bg-transparent p-0 font-mono text-xs text-foreground hover:bg-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground";
@@ -32,6 +29,9 @@ export function TimePicker({
   allowEndOfDay = false,
   disabled = false,
   className,
+  hours = [0, 23],
+  minuteStep = 5,
+  footer,
 }: {
   value: string; // 'HH:MM'
   onChange: (v: string) => void;
@@ -43,6 +43,13 @@ export function TimePicker({
   disabled?: boolean;
   // Dodatkowe klasy wyzwalacza (np. w-full w oknie bloku)
   className?: string;
+  // Zakres godzin siatki 24 h, obustronnie domknięty (np. [6, 23] w „Własnym terminie”).
+  // shortcut: tryb 12 h pokazuje pełną siatkę 1–12, zawęzić, gdy zakres będzie potrzebny w 12 h
+  hours?: [number, number];
+  // Krok minut (5 albo 15)
+  minuteStep?: number;
+  // Stopka dymku zamiast „Gotowe” (np. „Wolne w kalendarzu”); `close` zamyka dymek
+  footer?: (close: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = React.useState(false);
   const [godzina, minuta] = value.split(":");
@@ -50,6 +57,10 @@ export function TimePicker({
   const pm = godzinaLiczba >= 12;
   const wTrybie12 = clock === "12";
   const koniecDoby = allowEndOfDay && value === "24:00";
+  const godziny = GODZINY.slice(hours[0], hours[1] + 1);
+  const minuty = Array.from({ length: Math.ceil(60 / minuteStep) }, (_, i) =>
+    String(i * minuteStep).padStart(2, "0"),
+  );
 
   // 1–12 + AM/PM -> godzina 24 h ('12 AM' = 00, '12 PM' = 12)
   function zGodziny12(g12: number, popoludnie: boolean): string {
@@ -128,7 +139,7 @@ export function TimePicker({
           </>
         ) : (
           <div className="grid grid-cols-6 gap-[3px]">
-            {GODZINY.map((g) => (
+            {godziny.map((g) => (
               <button
                 key={g}
                 type="button"
@@ -158,7 +169,7 @@ export function TimePicker({
           Minuty
         </div>
         <div className="grid grid-cols-6 gap-[3px]">
-          {MINUTY.map((m) => (
+          {minuty.map((m) => (
             <button
               key={m}
               type="button"
@@ -174,11 +185,15 @@ export function TimePicker({
             </button>
           ))}
         </div>
-        <div className="flex justify-end border-t border-border pt-2">
-          <Button size="sm" onClick={() => setOpen(false)}>
-            Gotowe
-          </Button>
-        </div>
+        {footer ? (
+          <div className="border-t border-border pt-2">{footer(() => setOpen(false))}</div>
+        ) : (
+          <div className="flex justify-end border-t border-border pt-2">
+            <Button size="sm" onClick={() => setOpen(false)}>
+              Gotowe
+            </Button>
+          </div>
+        )}
       </div>
     </ActionPopover>
   );

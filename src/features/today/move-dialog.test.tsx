@@ -66,7 +66,7 @@ describe("MoveDialog", () => {
     expect(screen.getByRole("radio", { name: /Zostaw jako niezrobiony/ })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByText("Co przenieść?")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Tylko niezrobione zadania (2)" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("radio", { name: /^Jutro, śr 18\.11 · 15:00–16:30/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "Jutro, śr 18.11 · 15:00–16:30 pierwsze wolne 1 h 30 min" })).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByRole("button", { name: "Przenieś na śr 18.11, 15:00" }));
     expect(p.onMove).toHaveBeenCalledWith({ date: "2026-11-18", startMin: h(15) }, "rest");
   });
@@ -129,9 +129,17 @@ describe("MoveDialog", () => {
     expect(screen.getByRole("button", { name: "jutro, śr 18.11" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Godzina startu" })).toHaveTextContent("15:00");
     expect(screen.getByText("do 16:30 · 1 h 30 min, tyle co blok")).toBeInTheDocument();
+    // „Wolne w kalendarzu” siedzą w stopce dymku „Start”: 06–23, minuty co 15
+    expect(screen.queryByRole("group", { name: "Wolne w kalendarzu" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Godzina startu" }));
+    expect(screen.queryByRole("button", { name: "05" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ":05" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ":45" })).toBeInTheDocument();
     const wolne = within(screen.getByRole("group", { name: "Wolne w kalendarzu" })).getAllByRole("button");
     expect(wolne.map((w) => w.textContent)).toEqual(["15:00", "17:30", "20:00"]);
     fireEvent.click(screen.getByRole("button", { name: "20:00" }));
+    expect(screen.queryByRole("group", { name: "Wolne w kalendarzu" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Godzina startu" })).toHaveTextContent("20:00");
     expect(screen.getByText("do 21:30 · 1 h 30 min, tyle co blok")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Przenieś na śr 18.11, 20:00" }));
     expect(p.onMove).toHaveBeenCalledWith({ date: "2026-11-18", startMin: h(20) }, "rest");
