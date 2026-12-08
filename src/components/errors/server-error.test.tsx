@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/features/notifications/inbox-actions", () => ({ markRead: vi.fn() }));
 vi.mock("@/features/help/feedback-dialog", () => ({ FeedbackDialog: () => null }));
 
+import { SidebarStateProvider } from "@/components/shell/sidebar-state";
 import { ServerError } from "./server-error";
 
 const writeText = vi.fn().mockResolvedValue(undefined);
@@ -17,6 +20,22 @@ afterEach(() => {
 });
 
 describe("ServerError", () => {
+  it("poza powłoką (root error.tsx): okruszki bez dzwonka i przełącznika paska", () => {
+    render(<ServerError error={null} retry={() => {}} />);
+    expect(screen.queryByRole("button", { name: /Powiadomienia/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /pasek boczny/ })).toBeNull();
+  });
+
+  it("w powłoce ((app)/error.tsx): przełącznik i dzwonek w nagłówku", () => {
+    render(
+      <SidebarStateProvider initialCollapsed={false}>
+        <ServerError error={null} retry={() => {}} />
+      </SidebarStateProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Schowaj pasek boczny" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Powiadomienia/ })).toBeInTheDocument();
+  });
+
   it("„Kopiuj” zapisuje tylko digest do schowka i zmienia tekst na „Skopiowano”", async () => {
     render(<ServerError error={Object.assign(new Error("tajne dane"), { digest: "7f3a-91c2" })} retry={() => {}} />);
     expect(screen.getByText(/kod: 7f3a-91c2/)).toBeInTheDocument();

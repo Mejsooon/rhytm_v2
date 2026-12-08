@@ -235,7 +235,7 @@ export function AuthInboxPreview() {
           <Kropki />
           <b className="ml-2 font-semibold">Skrzynka odbiorcza</b>
         </div>
-        <div className="grid grid-cols-[28px_120px_minmax(0,1fr)_48px] items-center gap-3 bg-[#fefce8] px-4 py-3 text-[13px] text-foreground shadow-[inset_3px_0_0_#facc15]">
+        <div className="grid grid-cols-[64px_120px_minmax(0,1fr)_48px] items-center gap-3 bg-[#fefce8] px-4 py-3 text-[13px] text-foreground shadow-[inset_3px_0_0_#facc15]">
           <RhytmLogo size={28} />
           <b className="font-semibold">rhytm</b>
           <span>
@@ -246,7 +246,7 @@ export function AuthInboxPreview() {
         {Array.from({ length: 5 }, (_, i) => (
           <div
             key={i}
-            className="grid grid-cols-[28px_120px_minmax(0,1fr)_48px] items-center gap-3 border-t border-black/[.05] px-4 py-3"
+            className="grid grid-cols-[64px_120px_minmax(0,1fr)_48px] items-center gap-3 border-t border-black/[.05] px-4 py-3"
           >
             <span className="block size-7 rounded-full bg-subtle" />
             <span className="block h-2 rounded bg-subtle" />

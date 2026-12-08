@@ -22,15 +22,17 @@ describe("FirstSteps", () => {
     setFirstStepsHidden.mockResolvedValue({ ok: true });
   });
 
-  it("pierścień z postępem, plakietka „nowe konto” i notatka ile kroków zostało", () => {
+  it("web (CMEmptyToday): licznik „1 z 5”, pasek postępu i notatka, bez kroku „Dodaj moduł”", () => {
     render(<FirstSteps done={done} onOpen={vi.fn()} />);
-    expect(screen.getByText("nowe konto")).toBeInTheDocument();
-    expect(screen.getByText("Zajmie to około 5 minut")).toBeInTheDocument();
-    const pierscien = screen.getByRole("progressbar", { name: "Postęp pierwszych kroków" });
-    expect(pierscien).toHaveAttribute("aria-valuenow", "1");
-    expect(pierscien).toHaveAttribute("aria-valuemax", "6");
-    expect(screen.getByText(/Jeszcze 5 kroków i „Dziś” pokaże Twój tydzień\./)).toBeInTheDocument();
-    expect(screen.getByText(/1 z 6 zrobione/)).toBeInTheDocument();
+    const karta = screen.getByRole("region", { name: "Pierwsze kroki" });
+    expect(within(karta).getByText("1 z 5")).toBeInTheDocument();
+    expect(within(karta).getByText("ok. 5 minut")).toBeInTheDocument();
+    const pasek = screen.getByRole("progressbar", { name: "Postęp pierwszych kroków" });
+    expect(pasek).toHaveAttribute("aria-valuenow", "1");
+    expect(pasek).toHaveAttribute("aria-valuemax", "5");
+    expect(screen.getByText("Jeszcze 4 kroki do pełnego ekranu „Dziś”.")).toBeInTheDocument();
+    expect(screen.queryByText("Dodaj moduł")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
   });
 
   it("zrobiony krok ma plakietkę „Zrobione”, niezrobione przyciski akcji z makiety", () => {
@@ -39,6 +41,13 @@ describe("FirstSteps", () => {
     expect(within(profil).getByText("Zrobione")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Zapisz bieg" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Dodaj nawyk" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Włącz" })).toHaveAttribute("href", "/ustawienia/powiadomienia");
+  });
+
+  it("telefon (compact) zostaje przy 6 krokach z „Dodaj moduł”", () => {
+    render(<FirstSteps compact done={done} onOpen={vi.fn()} />);
+    expect(screen.getByText("1 z 6 zrobione · ok. 4 minuty")).toBeInTheDocument();
+    expect(screen.getByText("Dodaj moduł")).toBeInTheDocument();
   });
 
   it("klik w pole odhacza krok od razu i zapisuje", async () => {
@@ -50,17 +59,17 @@ describe("FirstSteps", () => {
 
   it("„Ukryj listę” zostawia pasek z „Pokaż”, który przywraca listę", async () => {
     render(<FirstSteps done={done} onOpen={vi.fn()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Ukryj listę" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ukryj" }));
     expect(setFirstStepsHidden).toHaveBeenCalledWith(true);
     expect(screen.getByRole("status")).toHaveTextContent("Lista „Pierwsze kroki” jest ukryta. Wrócisz do niej z menu Pomoc i opinie.");
     await userEvent.click(screen.getByRole("button", { name: "Pokaż" }));
     expect(setFirstStepsHidden).toHaveBeenLastCalledWith(false);
-    expect(screen.getByRole("heading", { name: "Pierwsze kroki" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Pierwsze kroki" })).toBeInTheDocument();
   });
 
-  it("wszystkie kroki zrobione: lista znika", () => {
+  it("wszystkie kroki zrobione: lista znika (na webie krok modułu się nie liczy)", () => {
     const { container } = render(
-      <FirstSteps done={{ profil: true, blok: true, nawyk: true, trening: true, push: true, strona: true }} onOpen={vi.fn()} />,
+      <FirstSteps done={{ profil: true, blok: true, nawyk: true, trening: true, push: true, strona: false }} onOpen={vi.fn()} />,
     );
     expect(container).toBeEmptyDOMElement();
   });

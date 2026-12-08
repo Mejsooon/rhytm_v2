@@ -28,6 +28,8 @@ import { formatDatePl } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
 import { DeleteHabitDialog } from "./delete-habit-dialog";
+import { HeaderSidebarToggle } from "@/components/shell/header-tools";
+import { NotificationBell } from "@/features/notifications/inbox";
 import { HabitDialog } from "./habit-dialog";
 import { HabitMonth } from "./habit-month";
 import { HabitNotes } from "./habit-notes";
@@ -273,6 +275,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
         {/* .topbar z coss.css: okruszki .crumb (rodzic jako link, nazwa skracana wielokropkiem) i akcje */}
         <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border bg-white px-8 py-2">
           <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+            <HeaderSidebarToggle />
             <span>rhytm</span>
             <span>/</span>{" "}
             <Link
@@ -287,6 +290,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
             </b>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <NotificationBell />
             {/* .btndo i .btnp z ikonami jak w makiecie */}
             <Button onClick={() => setEdycja(true)}>
               <PenLineIcon aria-hidden="true" className="size-4" />

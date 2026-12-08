@@ -14,6 +14,8 @@ import { weekdayOf } from "@/features/calendar/view-range";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
+import { HeaderSidebarToggle } from "@/components/shell/header-tools";
+import { NotificationBell } from "@/features/notifications/inbox";
 import { discardWorkout, finishWorkout, saveExercise, saveSessionAsTemplate, startWorkout, updateExercise, type ExerciseInput, type SetPatch } from "./actions";
 import { ExerciseFormDialog, ExercisePickDialog, FinishDialog, RestBar, type Rest } from "./gym-dialogs";
 import type { WorkoutData } from "./load-sport";
@@ -215,6 +217,7 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
           </Link>
         </Button>
         <nav aria-label="Okruszki" className="flex min-w-0 items-center gap-1.5 text-muted-foreground max-[799px]:hidden">
+          <HeaderSidebarToggle />
           <Link href={powrot} className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">
             Sport
           </Link>
@@ -234,7 +237,10 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
             </span>
           )}
         </div>
-        <div className="flex flex-none items-center gap-2">{przyciski}</div>
+        <div className="flex flex-none items-center gap-2">
+          <NotificationBell />
+          {przyciski}
+        </div>
       </header>
 
       <div className="box-border grid w-full max-w-[1280px] items-start gap-6 p-3 pb-28 min-[800px]:p-6 min-[800px]:pb-24 min-[1100px]:grid-cols-[minmax(0,1fr)_340px]">

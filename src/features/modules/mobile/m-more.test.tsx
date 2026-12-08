@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/features/notifications/inbox-actions", () => ({ markRead: vi.fn() }));
 vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => ({ status: "zablokowany" }) }));
 
 import type { PageSummary } from "@/features/pages/load-pages";

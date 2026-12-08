@@ -133,10 +133,10 @@ describe("PasswordsView", () => {
     await user.click(screen.getByRole("button", { name: "Zablokuj teraz" }));
     expect(vault.lock).toHaveBeenCalledTimes(1);
   });
-  it("zablokowany przy schowanym pasku: moduł nie ma własnego „Pokaż pasek boczny” (jest w szynie poza modułem)", () => {
+  it("zablokowany przy schowanym pasku: nagłówek ma „Pokaż pasek boczny”", () => {
     vault.state = { status: "zablokowany", remainingMs: 0 };
     pokaz(DANE, true);
-    expect(screen.queryByRole("button", { name: "Pokaż pasek boczny", hidden: true })).toBeNull();
+    expect(screen.getByRole("button", { name: "Pokaż pasek boczny", hidden: true })).toBeInTheDocument();
   });
 
   it("zablokowany: tabela tylko do odczytu pod rozmyciem, okno „Odblokuj sejf”, bez tytułu „Hasła” i „Zablokuj teraz”", () => {

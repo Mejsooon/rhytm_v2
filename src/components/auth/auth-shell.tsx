@@ -102,7 +102,7 @@ export function AuthShell({
           {!phoneBack && (
             <RhytmLogo
               size={40}
-              className="justify-center min-[800px]:hidden"
+              className="mx-auto min-[800px]:hidden"
             />
           )}
           {progress && (

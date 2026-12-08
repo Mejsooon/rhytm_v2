@@ -29,6 +29,8 @@ import {
   TimePicker,
 } from "@/components/controls";
 import { cn } from "@/lib/utils";
+import { HeaderSidebarToggle } from "@/components/shell/header-tools";
+import { NotificationBell } from "@/features/notifications/inbox";
 import { deleteTemplate, saveTemplate } from "./actions";
 import { ExercisePicker } from "./exercise-picker";
 import type { SportProfile, TemplateWithItems } from "./load-sport";
@@ -223,6 +225,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
           aria-label="Okruszki"
           className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"
         >
+          <HeaderSidebarToggle />
           <Link
             href="/sport"
             className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus max-[799px]:inline-flex max-[799px]:min-h-11 max-[799px]:items-center"
@@ -243,6 +246,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
           <span className="font-medium text-foreground">{crumb}</span>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
+          <NotificationBell />
           {przyciskAnuluj}
           {przyciskZapisz}
         </div>

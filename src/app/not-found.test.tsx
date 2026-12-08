@@ -1,5 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/features/notifications/inbox-actions", () => ({ markRead: vi.fn() }));
 
 // Powłoka woła Supabase — w teście zastępujemy ją samym opakowaniem
 vi.mock("@/components/shell/app-shell", () => ({
@@ -16,9 +19,27 @@ vi.mock("@/components/shell/app-shell", () => ({
   ),
 }));
 
+import { SidebarStateProvider } from "@/components/shell/sidebar-state";
 import NotFound from "./not-found";
 
 describe("404", () => {
+  it("gość (bez powłoki): okruszki bez dzwonka i przełącznika paska", () => {
+    render(<NotFound />);
+    expect(screen.queryByRole("button", { name: /Powiadomienia/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /pasek boczny/ })).toBeNull();
+  });
+
+  it("zalogowany (w powłoce): przełącznik w okruszkach i dzwonek", () => {
+    render(
+      <SidebarStateProvider initialCollapsed={false}>
+        <NotFound />
+      </SidebarStateProvider>,
+    );
+    const naglowek = screen.getByRole("navigation", { name: "Okruszki" }).closest("header")!;
+    expect(within(naglowek).getByRole("button", { name: "Schowaj pasek boczny" })).toBeInTheDocument();
+    expect(within(naglowek).getByRole("button", { name: /Powiadomienia/ })).toBeInTheDocument();
+  });
+
   it("okruszki bez font-mono, jak topbar/crumb z makiety", () => {
     const { container } = render(<NotFound />);
     const nav = screen.getByRole("navigation", { name: "Okruszki" });

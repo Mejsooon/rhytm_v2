@@ -1,12 +1,21 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+// Dzwonek w nagłówku używa routera i akcji serwera
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/features/notifications/inbox-actions", () => ({ markRead: vi.fn() }));
 
 import { ModuleHeader } from "./module-header";
 import { SidebarStateProvider } from "./sidebar-state";
 
 describe("ModuleHeader", () => {
   it("web i telefon mają h1 z tytułem modułu (każdy widoczny tylko w swojej szerokości)", () => {
-    render(<ModuleHeader title="Kalendarz" />);
+    render(
+      <SidebarStateProvider initialCollapsed={false}>
+        <ModuleHeader title="Kalendarz" />
+      </SidebarStateProvider>,
+    );
     const naglowki = screen.getAllByRole("heading", {
       level: 1,
       name: "Kalendarz",
@@ -25,8 +34,8 @@ describe("ModuleHeader", () => {
 
     const okruszki = within(naglowek).getByRole("navigation", { name: "Okruszki" });
     expect(okruszki).toHaveClass("gap-2", "text-sm", "text-muted-foreground");
-    // Ikona domu, potem link do Dziś; telefon nie ma ani jednego, ani drugiego
-    expect(okruszki.firstElementChild?.tagName.toLowerCase()).toBe("svg");
+    // Przycisk paska bocznego (ikona panelu) przed „rhytm”; telefon nie ma ani jego, ani linku
+    expect(okruszki.firstElementChild).toBe(within(okruszki).getByRole("button", { name: "Schowaj pasek boczny" }));
     expect(screen.getAllByRole("link", { name: "rhytm" })).toHaveLength(1);
     expect(within(okruszki).getByRole("link", { name: "rhytm" })).toHaveAttribute("href", "/dzis");
   });
@@ -59,13 +68,38 @@ describe("ModuleHeader", () => {
     );
   });
 
-  it("przy schowanym pasku nagłówek nie ma „Pokaż pasek boczny” — przycisk jest w szynie (S2SidebarCollapsed)", () => {
+  it("przy schowanym pasku ten sam przycisk nazywa się „Pokaż pasek boczny” i rozwija pasek", async () => {
     render(
       <SidebarStateProvider initialCollapsed>
         <ModuleHeader title="Dziś" />
       </SidebarStateProvider>,
     );
-    expect(screen.queryByRole("button", { name: "Pokaż pasek boczny" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Schowaj pasek boczny" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Pokaż pasek boczny" }));
+    expect(screen.getByRole("button", { name: "Schowaj pasek boczny" })).toBeInTheDocument();
+  });
+
+  it("po prawej dzwonek stoi przed webAction, a webBefore przed dzwonkiem; po lewej przełącznik przed „rhytm”", () => {
+    render(
+      <SidebarStateProvider initialCollapsed={false}>
+        <ModuleHeader
+          title="Dziś"
+          webBefore={<span>zegar</span>}
+          webAction={<button type="button">Dodaj blok</button>}
+        />
+      </SidebarStateProvider>,
+    );
+    const naglowek = screen.getAllByRole("heading", { level: 1, name: "Dziś" })[0].closest("header")!;
+    const przelacznik = within(naglowek).getByRole("button", { name: "Schowaj pasek boczny" });
+    const rhytm = within(naglowek).getByRole("link", { name: "rhytm" });
+    const zegar = within(naglowek).getByText("zegar");
+    const dzwonek = within(naglowek).getByRole("button", { name: /Powiadomienia/ });
+    const akcja = within(naglowek).getByRole("button", { name: "Dodaj blok" });
+    const przed = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(przed(przelacznik, rhytm)).toBe(true);
+    expect(przed(rhytm, zegar)).toBe(true);
+    expect(przed(zegar, dzwonek)).toBe(true);
+    expect(przed(dzwonek, akcja)).toBe(true);
   });
 
   it("telefon: .m-head z .lbl nad tytułem .m-title (CMPages), bez etykiety mono", () => {
@@ -140,6 +174,23 @@ describe("ModuleHeader", () => {
   it("webOnly: bez nagłówka telefonu", () => {
     render(<ModuleHeader title="Dziś" webOnly />);
     expect(screen.getAllByRole("heading", { level: 1, name: "Dziś" })).toHaveLength(1);
+  });
+
+  it("poza powłoką (bez providera paska) nagłówek web nie ma ani dzwonka, ani przełącznika", () => {
+    render(<ModuleHeader title="Dziś" webAction={<button type="button">Dodaj blok</button>} />);
+    expect(screen.queryByRole("button", { name: /Powiadomienia/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /pasek boczny/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Dodaj blok" })).toBeInTheDocument();
+  });
+
+  it("phoneOnly nie renderuje ani dzwonka, ani przełącznika paska", () => {
+    render(
+      <SidebarStateProvider initialCollapsed={false}>
+        <ModuleHeader title="Szablony" phoneOnly />
+      </SidebarStateProvider>,
+    );
+    expect(screen.queryByRole("button", { name: /Powiadomienia/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /pasek boczny/ })).toBeNull();
   });
 
   it("phoneOnly: tylko nagłówek telefonu, bez .topbar web", () => {

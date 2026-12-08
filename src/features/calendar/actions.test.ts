@@ -67,6 +67,7 @@ beforeEach(() => {
     }),
     tasks: fakeTable(),
     block_exceptions: fakeTable({ data: [] }),
+    block_statuses: fakeTable(),
   };
   from.mockImplementation((nazwa: string) => tables[nazwa]);
   rpc.mockResolvedValue({ data: "nowy", error: null });
@@ -615,5 +616,56 @@ describe("changeOccurrence", () => {
     expect(
       expandOccurrences([poZapisie], [odwolanie], "2026-11-24", "2026-11-24"),
     ).toHaveLength(0);
+  });
+});
+
+describe("changeOccurrence — statusy idą za blokiem", () => {
+  beforeEach(() => {
+    tables.blocks = fakeTable({ data: [{ id: blok.id }], single: blok });
+  });
+
+  it("split serii od 10.12 → statusy od 10.12 przechodzą do nowej serii", async () => {
+    const w = await changeOccurrence({
+      blockId: blok.id,
+      date: "2026-12-10",
+      scope: "following",
+      patch: { title: "Inny" },
+    });
+    expect(w.ok).toBe(true);
+    expect(tables.block_statuses.update).toHaveBeenCalledWith({ block_id: "nowy" });
+    expect(tables.block_statuses.eq).toHaveBeenCalledWith("block_id", blok.id);
+    expect(tables.block_statuses.gte).toHaveBeenCalledWith("occurrence_date", "2026-12-10");
+  });
+
+  it("blok jednorazowy z 08.12 na 09.12 → status pod nową datą", async () => {
+    tables.blocks = fakeTable({
+      data: [{ id: blok.id }],
+      single: { ...blok, recurrence: null, start_local: "2026-12-08T08:00:00" },
+    });
+    const w = await changeOccurrence({
+      blockId: blok.id,
+      date: "2026-12-08",
+      scope: "this",
+      patch: { date: "2026-12-09", startMin: 600 },
+    });
+    expect(w.ok).toBe(true);
+    expect(tables.block_statuses.update).toHaveBeenCalledWith({ occurrence_date: "2026-12-09" });
+    expect(tables.block_statuses.eq).toHaveBeenCalledWith("block_id", blok.id);
+    expect(tables.block_statuses.eq).toHaveBeenCalledWith("occurrence_date", "2026-12-08");
+  });
+
+  it("błąd przepięcia statusu nie psuje zmiany w kalendarzu", async () => {
+    tables.blocks = fakeTable({
+      data: [{ id: blok.id }],
+      single: { ...blok, recurrence: null, start_local: "2026-12-08T08:00:00" },
+    });
+    tables.block_statuses = fakeTable({ error: { message: "x" } });
+    const w = await changeOccurrence({
+      blockId: blok.id,
+      date: "2026-12-08",
+      scope: "this",
+      patch: { date: "2026-12-09" },
+    });
+    expect(w).toEqual({ ok: true });
   });
 });

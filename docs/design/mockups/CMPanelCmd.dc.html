@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Komponent: szukaj Ctrl K</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#fafafa}
+.o-ov{position:relative;min-height:100vh;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:20px;color:#18181b;-webkit-font-smoothing:antialiased}
+.o-ov *{box-sizing:border-box}
+.o-ov button,.o-ov input,.o-ov textarea{font:inherit}
+.o-ov a:focus-visible,.o-ov button:focus-visible,.o-ov input:focus-visible,.o-ov textarea:focus-visible{outline:2px solid #3f7350;outline-offset:2px}
+.o-num{font-variant-numeric:tabular-nums}
+.o-mut{color:#52525b}
+.o-sm{font-size:13px;line-height:18px}
+.o-xs{font-size:12px;line-height:16px}
+.o-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;color:#18181b;text-decoration:none;font-weight:500;cursor:pointer;white-space:nowrap}
+.o-btn:hover{background:#f4f4f5}
+.o-btn.o-p{background:#18181b;border-color:#18181b;color:#fff}
+.o-btn.o-p:hover{background:#27272a}
+.o-btn.o-g{border-color:transparent;background:transparent}
+.o-btn.o-g:hover{background:#f4f4f5}
+.o-btn.o-s{height:30px;padding:0 10px;font-size:13px}
+.o-btn.o-ic{width:32px;padding:0;justify-content:center}
+.o-btn[disabled]{opacity:.5;cursor:not-allowed}
+.o-btn svg{flex:none}
+.o-kbd{display:inline-block;font-size:11px;line-height:16px;padding:0 5px;border:1px solid #e4e4e7;border-radius:4px;color:#52525b;background:#fafafa;font-weight:500;white-space:nowrap}
+.o-pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.o-pill i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.o-pill.o-ok{background:#ecf5ee;color:#2f5239}.o-pill.o-warn{background:#fdf4d7;color:#7a5a06}.o-pill.o-bad{background:#fdecec;color:#b42318}.o-pill.o-gr{background:#f4f4f5;color:#52525b}.o-pill.o-new{background:#f6e7a6;color:#3d3206}
+.o-shade{position:absolute;inset:0;z-index:40;background:rgba(9,9,11,.4)}
+.o-clear{position:absolute;inset:0;z-index:40}
+.o-panel{position:absolute;z-index:41;background:#fff;border:1px solid #e4e4e7;border-radius:14px;box-shadow:0 20px 50px rgba(9,9,11,.18);animation:ovin .28s cubic-bezier(.16,1,.3,1) both}
+@keyframes ovin{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+.o-toast2{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:12px;background:#18181b;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.25);font-size:13px}
+.o-toast2 button{border:0;background:rgba(255,255,255,.1);color:#fff;height:28px;padding:0 10px;border-radius:7px;cursor:pointer;font-weight:500}
+.o-reopen{position:absolute;z-index:39;top:68px;left:50%;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){.o-panel{animation:none}}
+
+.o-cmd{left:0;right:0;top:110px;margin:0 auto;width:min(640px,calc(100% - 32px));overflow:hidden;display:flex;flex-direction:column}
+.o-cmd-in{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #f0f0f2}
+.o-cmd-in input{flex:1;min-width:0;border:0;outline:none;font-size:16px;line-height:24px;color:#18181b;background:transparent}
+.o-scope{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 4px}
+.o-scope button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid #e4e4e7;border-radius:999px;background:#fff;font-size:12px;font-weight:500;color:#3f3f46;cursor:pointer}
+.o-scope button span{color:#a1a1aa}
+.o-scope button[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.o-scope button[aria-pressed="true"] span{color:#d4d4d8}
+.o-cmd-b{max-height:440px;overflow:auto;padding:4px 8px 8px}
+.o-grp{display:flex;align-items:center;gap:6px;padding:10px 8px 4px;font-size:12px;font-weight:500;color:#71717a}
+.o-grp span{color:#a1a1aa}
+.o-ci{display:flex;align-items:center;gap:12px;width:100%;padding:8px;border:0;border-radius:10px;background:transparent;text-align:left;cursor:pointer;color:#18181b}
+.o-ci.o-on{background:#f4f4f5}
+.o-cic{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;font-size:13px;font-weight:700}
+.o-ct{flex:1;min-width:0}
+.o-ct b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o-ct span{display:block;font-size:12px;color:#71717a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o-nores{display:flex;flex-direction:column;align-items:center;gap:4px;padding:36px 20px;text-align:center}
+.o-cmd-f{display:flex;align-items:center;gap:14px;padding:10px 14px;border-top:1px solid #f0f0f2;background:#fafafa;font-size:12px;color:#71717a}
+.o-cmd-f .o-kbd{margin-right:3px}
+
+.o-pn{position:absolute;inset:0;min-height:0;z-index:70;pointer-events:auto}
+
+</style>
+</helmet>
+<div class="o-ov o-pn">
+  
+  <sc-if value="{{open}}" hint-placeholder-val="{{true}}">
+    <div class="o-shade" aria-hidden="true" onClick="{{close}}"></div>
+    <!-- shadcn Command (cmdk) w CommandDialog -->
+    <section class="o-panel o-cmd" role="dialog" aria-modal="true" aria-label="Szukaj" onKeyDown="{{key}}">
+      <div class="o-cmd-in">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#52525b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-label="Szukaj w Rhytm" placeholder="Szukaj bloków, treningów, modułów albo wpisz akcję…" value="{{q}}" onChange="{{onQ}}">
+        <span class="o-kbd">esc</span>
+      </div>
+      <div class="o-scope" role="group" aria-label="Zakres"><sc-for list="{{scopes}}" as="s" hint-placeholder-count="5"><button type="button" aria-pressed="{{s.p}}" onClick="{{s.pick}}">{{s.t}}<span class="o-num">{{s.n}}</span></button></sc-for></div>
+      <div class="o-cmd-b" id="cmd-list" role="listbox" aria-label="Wyniki">
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="3"><div>
+          <div class="o-grp">{{g.name}}<span class="o-num">{{g.n}}</span></div>
+          <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3"><button type="button" role="option" aria-selected="{{it.sel}}" class="{{it.cls}}" onClick="{{it.go}}" onMouseEnter="{{it.hover}}">
+            <span class="o-cic" style="{{it.icS}}" aria-hidden="true">{{it.ic}}</span>
+            <span class="o-ct"><b>{{it.a}}</b><span>{{it.b}}</span></span>
+            <sc-if value="{{it.hasKey}}" hint-placeholder-val="{{false}}"><span class="o-kbd">{{it.key}}</span></sc-if>
+            <sc-if value="{{it.selB}}" hint-placeholder-val="{{false}}"><span class="o-kbd">↵</span></sc-if>
+          </button></sc-for>
+        </div></sc-for>
+        <sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div class="o-nores"><b>Brak wyników dla „{{q}}”</b><span class="o-sm o-mut">Spróbuj krótszej nazwy albo użyj Szybkiego dodawania (Ctrl ⇧ K).</span></div></sc-if>
+      </div>
+      <div class="o-cmd-f"><span><span class="o-kbd">↑</span><span class="o-kbd">↓</span> wybierz</span><span><span class="o-kbd">↵</span> otwórz</span><span style="margin-left: auto">hasła nie są przeszukiwane</span></div>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"onClose":{"editor":null,"default":null},"onDone":{"editor":null,"default":null},"$preview":{"width":1440,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const q = st.q || '';
+    const ql = q.trim().toLowerCase();
+    const scope = st.scope || 'all';
+    const I = (c, bg) => 'background:' + bg + ';color:' + c;
+    const ACT = I('#3d3206', '#f6e7a6'), CAL = I('#2643a8', '#eef2fd'), RUN = I('#9a3412', '#fff1e8'), GYM = I('#3f3f46', '#f4f4f5'), HAB = I('#2f5239', '#ecf5ee'), MOD = I('#5b21b6', '#f3effe');
+    // [grupa, zakres, nazwa, opis, ikona, styl, skrót]
+    const DATA = [
+      ['Szybkie akcje', 'act', 'Dodaj blok', 'w kalendarzu, dziś albo na wybrany dzień', '+', ACT, 'B'],
+      ['Szybkie akcje', 'act', 'Zapisz bieg', 'dystans, czas, tempo', '+', ACT, 'R'],
+      ['Szybkie akcje', 'act', 'Zapisz trening na siłowni', 'z szablonu Push / Pull / Nogi', '+', ACT, ''],
+      ['Szybkie akcje', 'act', 'Zapisz sen', 'noc z 16 na 17.11', '+', ACT, ''],
+      ['Kalendarz', 'cal', 'rhytm — kod', 'dziś 10:00–12:30 · Projekty', '▦', CAL, ''],
+      ['Kalendarz', 'cal', 'Wykład — Systemy operacyjne', 'dziś 13:00–14:30 · Studia', '▦', CAL, ''],
+      ['Kalendarz', 'cal', 'Nauka do kolokwium', 'dziś 18:30–20:00 · Studia', '▦', CAL, ''],
+      ['Sport', 'sport', 'Bieg 10 km', 'dziś 16:00 · w trakcie', 'B', RUN, ''],
+      ['Sport', 'sport', 'Szablon Push', 'siłownia · 4 ćwiczenia', 'S', GYM, ''],
+      ['Sport', 'sport', 'Wyciskanie na ławce', 'ćwiczenie · historia i rekordy', 'S', GYM, ''],
+      ['Nawyki', 'hab', 'Woda 2 l', 'codziennie · seria 12 dni', '✓', HAB, ''],
+      ['Nawyki', 'hab', 'Czytanie 20 min', 'codziennie · seria 9 dni', '✓', HAB, ''],
+      ['Moduły', 'mod', 'Subskrypcje', '6 aktywnych · 128,96 zł / mies.', '$', MOD, ''],
+      ['Moduły', 'mod', 'Książki', '11 pozycji · czytam: 2', 'K', MOD, ''],
+      ['Moduły', 'mod', 'Netflix', 'Subskrypcje · 43,00 zł · odnowienie jutro', '$', MOD, '']
+    ];
+    const SC = [['all', 'Wszystko'], ['cal', 'Kalendarz'], ['sport', 'Sport'], ['hab', 'Nawyki'], ['mod', 'Moduły']];
+    const match = (d) => (scope === 'all' || d[1] === scope || d[1] === 'act') && (!ql || (d[2] + ' ' + d[3]).toLowerCase().indexOf(ql) >= 0);
+    const vis = DATA.filter(match);
+    const sel = Math.min(st.sel || 0, Math.max(0, vis.length - 1));
+    const open = st.open !== false;
+    const go = (d) => () => { const msg = (d[1] === 'act' ? 'Otwieram: ' : 'Przechodzę do: ') + d[2]; if (typeof this.props.onDone === 'function') this.props.onDone(msg, d[2]); else this.setState({ toast: msg }); };
+    const names = [];
+    vis.forEach((d) => { if (names.indexOf(d[0]) < 0) names.push(d[0]); });
+    const groups = names.map((name) => {
+      const items = vis.filter((d) => d[0] === name).map((d) => {
+        const idx = vis.indexOf(d);
+        return { a: d[2], b: d[3], ic: d[4], icS: d[5], key: d[6] ? 'Ctrl ⇧ ' + d[6] : '', hasKey: !!d[6] && idx !== sel, sel: idx === sel ? 'true' : 'false', selB: idx === sel, cls: 'o-ci' + (idx === sel ? ' o-on' : ''), go: go(d), hover: () => this.setState({ sel: idx }) };
+      });
+      return { name, n: items.length, items };
+    });
+    return {
+      open, closed: !open, q,
+      onQ: (e) => this.setState({ q: e.target.value, sel: 0 }),
+      key: (e) => {
+        if (e.key === 'Escape') { (typeof this.props.onClose === 'function' && this.props.onClose()); return; }
+        if (e.key === 'ArrowDown') { e.preventDefault(); this.setState({ sel: (sel + 1) % Math.max(1, vis.length) }); }
+        if (e.key === 'ArrowUp') { e.preventDefault(); this.setState({ sel: (sel - 1 + vis.length) % Math.max(1, vis.length) }); }
+        if (e.key === 'Enter' && vis[sel]) go(vis[sel])();
+      },
+      close: () => (typeof this.props.onClose === 'function' && this.props.onClose()), reopen: () => {},
+      scopes: SC.map((s) => ({ t: s[1], n: DATA.filter((d) => s[0] === 'all' || d[1] === s[0]).length, p: scope === s[0] ? 'true' : 'false', pick: () => this.setState({ scope: s[0], sel: 0 }) })),
+      groups, empty: vis.length === 0,
+      toastOn: !!st.toast, toast: st.toast || '', hideToast: () => this.setState({ toast: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

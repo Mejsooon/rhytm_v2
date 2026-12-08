@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { ChevronLeft } from "lucide-react";
 
 import { Button, Card } from "@/components/controls";
+import { HeaderSidebarToggle } from "@/components/shell/header-tools";
+import { NotificationBell } from "@/features/notifications/inbox";
 import { setHabitArchived } from "./actions";
 import { DeleteHabitDialog } from "./delete-habit-dialog";
 import type { HabitsPageData } from "./load-habits";
@@ -46,13 +48,15 @@ export function HabitsArchive({ data }: { data: HabitsPageData }) {
         <span className="w-11" />
       </header>
       <header className="flex min-h-14 items-center gap-1.5 border-b border-border px-6 text-sm text-muted-foreground max-[799px]:hidden">
+        <HeaderSidebarToggle />
         <span>rhytm</span>
         <span>/</span>
         <Link href="/nawyki" className="text-muted-foreground no-underline hover:text-foreground">
           Nawyki i sen
         </Link>
         <span>/</span>
-        <b className="font-medium text-foreground">Archiwum</b>
+        <b className="mr-auto font-medium text-foreground">Archiwum</b>
+        <NotificationBell />
       </header>
       <div className="flex max-w-[1400px] flex-col gap-4 px-6 pt-[30px] pb-10 min-[800px]:gap-5 max-[799px]:px-4 max-[799px]:py-4">
         <div>

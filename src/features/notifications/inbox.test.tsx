@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,7 +13,15 @@ vi.mock("./inbox-actions", () => ({ markRead }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
+import { SidebarStateProvider } from "@/components/shell/sidebar-state";
 import { IKONY, NotificationBell } from "./inbox";
+
+// Dzwonek działa tylko w powłoce aplikacji (provider paska)
+const Dzwonek = () => (
+  <SidebarStateProvider initialCollapsed={false}>
+    <NotificationBell />
+  </SidebarStateProvider>
+);
 
 const wpis = (id: string, title: string, createdAt: string, read: boolean) => ({
   id,
@@ -40,7 +48,7 @@ beforeEach(() => {
 
 async function otworz() {
   const user = userEvent.setup();
-  render(<NotificationBell />);
+  render(<Dzwonek />);
   await user.click(await screen.findByRole("button", { name: "Powiadomienia, 1 nieprzeczytane" }));
   return user;
 }
@@ -74,9 +82,35 @@ describe("NotificationBell", () => {
   it("pusta lista ma własny komunikat", async () => {
     loadInbox.mockResolvedValue({ timeZone: "Europe/Warsaw", items: [] });
     const user = userEvent.setup();
-    render(<NotificationBell />);
+    render(<Dzwonek />);
     await user.click(screen.getByRole("button", { name: "Powiadomienia" }));
     expect(await screen.findByText("Nie masz jeszcze powiadomień")).toBeInTheDocument();
+  });
+
+  it("przycisk 34 px, kropka nieprzeczytanych w kolorze makiety", async () => {
+    render(<Dzwonek />);
+    const przycisk = await screen.findByRole("button", { name: "Powiadomienia, 1 nieprzeczytane" });
+    expect(przycisk).toHaveClass("size-[34px]");
+    expect(przycisk.querySelector("span[aria-hidden]")).toHaveClass("bg-[#c2410c]");
+  });
+
+  it("bez nieprzeczytanych nie ma kropki", async () => {
+    loadInbox.mockResolvedValue({
+      timeZone: "Europe/Warsaw",
+      items: [wpis("b", "Pora na: Czytanie", "2026-01-05T10:00:00Z", true)],
+    });
+    render(<Dzwonek />);
+    await waitFor(() => expect(loadInbox).toHaveBeenCalled());
+    await act(async () => {});
+    const przycisk = screen.getByRole("button", { name: "Powiadomienia" });
+    expect(przycisk.querySelector("span[aria-hidden]")).toBeNull();
+  });
+
+  it("poza powłoką (bez providera paska) nie renderuje nic i nie pyta serwera", () => {
+    const { container } = render(<NotificationBell />);
+    expect(screen.queryByRole("button", { name: /Powiadomienia/ })).toBeNull();
+    expect(container).toBeEmptyDOMElement();
+    expect(loadInbox).not.toHaveBeenCalled();
   });
 
   it("seria ma ikonę nawyku (makieta: type habit)", () => {
@@ -86,7 +120,7 @@ describe("NotificationBell", () => {
   it("pusty stan wspomina o nowych rekordach", async () => {
     loadInbox.mockResolvedValue({ timeZone: "Europe/Warsaw", items: [] });
     const user = userEvent.setup();
-    render(<NotificationBell />);
+    render(<Dzwonek />);
     await user.click(screen.getByRole("button", { name: "Powiadomienia" }));
     expect(
       await screen.findByText("Tu zobaczysz przypomnienia o blokach, nawykach, odnowieniach subskrypcji i nowe rekordy."),
@@ -102,7 +136,7 @@ describe("NotificationBell", () => {
       ],
     });
     const user = userEvent.setup();
-    render(<NotificationBell />);
+    render(<Dzwonek />);
     await user.click(screen.getByRole("button", { name: "Powiadomienia" }));
     const rekord = (await screen.findByText("Nowy rekord: ławka")).closest("button")!;
     expect(rekord.querySelector("span[aria-hidden]")!.className).toContain("bg-[#f0fdf4]");

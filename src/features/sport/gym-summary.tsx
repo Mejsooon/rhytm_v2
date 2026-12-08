@@ -13,6 +13,8 @@ import { weekdayOf } from "@/features/calendar/view-range";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
+import { HeaderSidebarToggle } from "@/components/shell/header-tools";
+import { NotificationBell } from "@/features/notifications/inbox";
 import { copyWorkout, saveSessionAsTemplate } from "./actions";
 import { DeleteSessionDialog } from "./delete-session-dialog";
 import { setSessionDifficulty } from "./session-actions";
@@ -170,6 +172,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
           </Link>
         </Button>
         <nav aria-label="Okruszki" className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground max-[799px]:hidden">
+          <HeaderSidebarToggle />
           <Link href={powrot} className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">
             Sport
           </Link>
@@ -177,6 +180,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
           <span className="truncate font-medium text-foreground">{`${session.title} · ${DNI[weekdayOf(data10)]} ${dd}.${mm}`}</span>
         </nav>
         <span className="flex-1 min-[800px]:hidden" />
+        <NotificationBell />
         <ActionPopover
           open={menu}
           onOpenChange={setMenu}

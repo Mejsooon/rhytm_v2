@@ -34,13 +34,21 @@ import {
   type BlockStatus,
   type Kpi,
 } from "../model";
-import { arcColors } from "../summary-card";
 import { todaySummaries } from "../today-model";
 import type { TodayChange } from "../use-today-store";
 
 const MIESIACE_SKROT = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 const MIESIACE_NOM = ["Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec", "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"];
 const LIMIT_NAWYKOW = 5;
+
+// Łuk 300°: < 50% terakota, 50–79% żółty, od 80% zieleń marki (kolor + kropka na końcu)
+function arcColors(pct: number) {
+  return pct >= 80
+    ? { arc: "#3f7350", dot: "#2f5239" }
+    : pct >= 50
+      ? { arc: "#eab308", dot: "#ca8a04" }
+      : { arc: "#d9734e", dot: "#b4472a" };
+}
 
 const PILL: Record<Kpi["tone"], string> = {
   up: "bg-[#e3ede5] text-brand-foreground",

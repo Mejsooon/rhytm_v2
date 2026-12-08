@@ -18,6 +18,8 @@ import { GymPlanDialog } from "./gym-plan-dialog";
 import type { TemplatesData, TemplateWithItems } from "./load-sport";
 import { formatLastUsed, plPlural } from "./model";
 import { cn } from "@/lib/utils";
+import { HeaderSidebarToggle } from "@/components/shell/header-tools";
+import { NotificationBell } from "@/features/notifications/inbox";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 // Dni w meta karty jak chipy edytora (1 = pn … 7 = nd)
@@ -111,6 +113,7 @@ export function TemplatesList({
           aria-label="Okruszki"
           className="flex items-center gap-1.5 text-sm text-muted-foreground"
         >
+          <HeaderSidebarToggle />
           <Link
             href="/sport"
             className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus max-[799px]:inline-flex max-[799px]:min-h-11 max-[799px]:items-center"
@@ -123,6 +126,7 @@ export function TemplatesList({
           </span>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
+          <NotificationBell />
           <Button asChild variant="primary">
             <Link href="/sport/szablony/nowy">
               <PlusIcon aria-hidden="true" className="size-4" />

@@ -97,11 +97,12 @@ test.describe("powłoka aplikacji", () => {
 
     await page.getByRole("button", { name: "Schowaj pasek boczny" }).click();
     await expect(nawigacja).toBeHidden();
-    // Schowany pasek to szyna z ikonami (S2SidebarCollapsed) z przyciskiem „Pokaż pasek boczny”
+    // Schowany pasek to szyna z ikonami (S2SidebarCollapsed); przycisk „Pokaż pasek boczny” jest w górnym pasku, nie w szynie
     const szyna = page.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" });
     await expect(szyna).toBeVisible();
+    await expect(szyna.getByRole("button", { name: /pasek boczny/ })).toHaveCount(0);
     await expect(
-      szyna.getByRole("button", { name: "Pokaż pasek boczny" }),
+      page.getByRole("button", { name: "Pokaż pasek boczny" }),
     ).toBeVisible();
 
     // Stan siedzi w ciasteczku czytanym na serwerze — po odświeżeniu pasek dalej schowany

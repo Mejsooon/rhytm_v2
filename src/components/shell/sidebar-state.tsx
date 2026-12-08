@@ -4,14 +4,17 @@ import * as React from "react";
 
 type StanPaska = { collapsed: boolean; toggle: () => void };
 
-// Bez providera (np. testy pojedynczych widoków) pasek jest rozwinięty, a przełącznik nic nie robi
-const KontekstPaska = React.createContext<StanPaska>({
-  collapsed: false,
-  toggle: () => {},
-});
+// null = brak providera, czyli poza powłoką aplikacji (gość na 404, błąd w katalogu głównym)
+const KontekstPaska = React.createContext<StanPaska | null>(null);
 
+// Bez providera (np. testy pojedynczych widoków) pasek jest rozwinięty, a przełącznik nic nie robi
 export function useSidebarState(): StanPaska {
-  return React.useContext(KontekstPaska);
+  return React.useContext(KontekstPaska) ?? { collapsed: false, toggle: () => {} };
+}
+
+// Czy ekran stoi w powłoce aplikacji; dzwonek i zwijanie w górnym pasku mają sens tylko tam
+export function useInShell(): boolean {
+  return React.useContext(KontekstPaska) !== null;
 }
 
 // Stan paska bocznego: początkowa wartość z ciasteczka czytanego na serwerze (bez mignięcia po odświeżeniu),

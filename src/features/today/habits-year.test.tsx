@@ -1,0 +1,50 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { addDays } from "@/features/calendar/view-range";
+import type { Checks, Habit } from "@/features/habits/model";
+import { HabitsYear } from "./habits-year";
+
+// Wtorek 2026-12-08, tydzień od poniedziałku: w bieżącym tygodniu 5 dni po dziś
+const DZIS = "2026-12-08";
+const WODA: Habit = {
+  id: "h1",
+  name: "Woda 2 l",
+  remindAt: null,
+  showOnToday: true,
+  createdAt: "2026-06-01T08:00:00Z",
+  schedules: [{ validFrom: "2026-06-01", type: "daily", weekdays: [], timesPerWeek: null }],
+};
+// 21 dni z rzędu (od 30 do 50 dni temu), potem 3 ostatnie dni
+const CHECKS: Checks = new Map([
+  ["h1", new Set([...Array.from({ length: 21 }, (_, i) => addDays(DZIS, -30 - i)), ...[0, 1, 2].map((i) => addDays(DZIS, -i))])],
+]);
+
+const komorki = () =>
+  [...screen.getByRole("img", { name: "Mapa ciepła wykonanych nawyków z ostatniego roku" }).querySelectorAll("i")] as HTMLElement[];
+
+describe("HabitsYear", () => {
+  it("364 komórki, dni po dziś z obwódką, najdłuższa seria", () => {
+    render(<HabitsYear habits={[WODA]} checks={CHECKS} today={DZIS} weekStart="mon" />);
+    expect(screen.getByRole("region", { name: "Nawyki · ostatni rok" })).toBeInTheDocument();
+    expect(komorki()).toHaveLength(364);
+    expect(komorki().filter((c) => c.style.boxShadow !== "")).toHaveLength(5);
+    // Dziś odhaczone (100%) → najciemniejszy poziom
+    expect(komorki()[358]).toHaveStyle({ background: "#2f5239" });
+    expect(screen.getByText("Najdłuższa seria: 21 dni")).toBeInTheDocument();
+    expect(screen.getByText(/^mniej.*więcej$/)).toBeInTheDocument();
+    expect(screen.queryByText("Odhaczaj nawyki, a ten rok zacznie się zazieleniać.")).not.toBeInTheDocument();
+  });
+
+  it("seria jednodniowa: „1 dzień”", () => {
+    render(<HabitsYear habits={[WODA]} checks={new Map([["h1", new Set([addDays(DZIS, -3)])]])} today={DZIS} weekStart="mon" />);
+    expect(screen.getByText("Najdłuższa seria: 1 dzień")).toBeInTheDocument();
+  });
+
+  it("bez odhaczeń: puste komórki i zachęta", () => {
+    render(<HabitsYear habits={[WODA]} checks={new Map()} today={DZIS} weekStart="mon" />);
+    expect(screen.getByText("Odhaczaj nawyki, a ten rok zacznie się zazieleniać.")).toBeInTheDocument();
+    expect(screen.getByText("Najdłuższa seria: 0 dni")).toBeInTheDocument();
+    expect(komorki().filter((c) => c.style.boxShadow === "").every((c) => c.style.background.includes("240, 240, 242"))).toBe(true);
+  });
+});

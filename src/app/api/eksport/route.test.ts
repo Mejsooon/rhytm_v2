@@ -119,6 +119,7 @@ describe("GET /api/eksport", () => {
       "categories",
       "blocks",
       "block_exceptions",
+      "block_statuses",
       "tasks",
       "habits",
       "habit_schedules",
@@ -190,6 +191,9 @@ describe("GET /api/eksport", () => {
     expect(
       stan.wywolania.find((w) => w.tabela === "habit_checks")?.order,
     ).toEqual(["habit_id", "date"]);
+    expect(
+      stan.wywolania.find((w) => w.tabela === "block_statuses")?.order,
+    ).toEqual(["block_id", "occurrence_date"]);
   });
 
   it("błąd jednej tabeli → `pominiete`, reszta jest", async () => {

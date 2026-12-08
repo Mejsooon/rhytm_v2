@@ -1,6 +1,6 @@
 "use client";
 
-// Dzwonek i centrum powiadomień wg S2Notifications (web, w pasku bocznym); useInbox używa też telefon.
+// Dzwonek i centrum powiadomień wg S2Notifications (web, w górnym pasku ekranu); useInbox używa też telefon.
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { ActionPopover, Button, StatusBadge } from "@/components/controls";
 import { todayIso } from "@/components/controls/calendar-math";
+import { useInShell } from "@/components/shell/sidebar-state";
 import { cn } from "@/lib/utils";
 import { markRead } from "./inbox-actions";
 
@@ -111,7 +112,12 @@ export function useInbox(uklad: "web" | "telefon" | "strona") {
   return { dane, blad, wczytaj, wszystkie, nieprzeczytane, grupy, kiedy, oznacz, otworz };
 }
 
-export function NotificationBell({ compact = false }: { compact?: boolean }) {
+// Poza powłoką aplikacji (gość na 404) nie ma sesji, więc dzwonek się nie pokazuje i nie pyta serwera
+export function NotificationBell() {
+  return useInShell() ? <DzwonekPowloki /> : null;
+}
+
+function DzwonekPowloki() {
   const { dane, blad, wczytaj, wszystkie, nieprzeczytane, grupy: pogrupuj, kiedy, oznacz, otworz: idz } = useInbox("web");
   const [otwarte, setOtwarte] = React.useState(false);
   const [tylkoNowe, setTylkoNowe] = React.useState(false);
@@ -141,8 +147,7 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
           aria-label={nazwa}
           title="Powiadomienia"
           className={cn(
-            "relative grid flex-none cursor-pointer place-items-center rounded-[8px] border-0 p-0 outline-none focus-visible:shadow-focus",
-            compact ? "size-9" : "size-6",
+            "relative grid size-[34px] flex-none cursor-pointer place-items-center rounded-[8px] border-0 p-0 outline-none focus-visible:shadow-focus max-[799px]:hidden",
             otwarte
               ? "bg-black/[.06] text-foreground"
               : "bg-transparent text-muted-foreground hover:bg-black/[.04] hover:text-foreground",
@@ -152,7 +157,7 @@ export function NotificationBell({ compact = false }: { compact?: boolean }) {
           {ile > 0 && (
             <span
               aria-hidden="true"
-              className={cn("absolute size-1.5 rounded-full bg-destructive", compact ? "top-2 right-2" : "top-0.5 right-0.5")}
+              className="absolute top-[7px] right-[8px] size-[7px] rounded-full bg-[#c2410c] shadow-[0_0_0_2px_#fff]"
             />
           )}
         </button>

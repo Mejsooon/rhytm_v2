@@ -14,6 +14,8 @@ import { Button, Card, CardTitle, FormDialog, Segment, StatusBadge, Switch, Text
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
+import { HeaderSidebarToggle } from "@/components/shell/header-tools";
+import { NotificationBell } from "@/features/notifications/inbox";
 import { createGymSession, renameExercise, setExerciseBodyweight } from "./actions";
 import { ExerciseChart } from "./exercise-chart";
 import { exerciseRecords, exerciseSessions, metrics, nextGoal, type ExerciseSession } from "./exercise-stats";
@@ -279,6 +281,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
       {/* .topbar z okruszkami .crumb */}
       <header className="box-content flex min-h-9 flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-2.5 max-[799px]:hidden">
         <nav aria-label="Okruszki" className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <HeaderSidebarToggle />
           <Link href="/sport" className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">
             Sport
           </Link>
@@ -288,6 +291,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
           <span className="font-medium text-foreground">{exercise.name}</span>
         </nav>
         <div className="flex flex-wrap items-center gap-2">
+          <NotificationBell />
           {zCiezarem && (
             <div className="flex items-center gap-2 text-sm">
               <Switch checked={zMasaCiala} onChange={(v) => void przelaczMaseCiala(v)} ariaLabel="Z masą ciała" />
