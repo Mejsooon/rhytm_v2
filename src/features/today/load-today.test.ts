@@ -90,6 +90,7 @@ describe("loadToday", () => {
       workoutsGoalOn: true,
       weeklyWorkoutsGoal: 3,
       weightKg: null,
+      sleepBedtime: "23:00",
     });
   });
 
@@ -330,6 +331,52 @@ describe("loadToday", () => {
     const wynik = await loadToday(supabase, "u1", TERAZ);
     expect(wynik.occurrencesToday.map((o) => o.blockId)).toEqual(["b1"]);
     expect(wynik.categories.map((k) => k.id)).toEqual(["c1"]);
+  });
+
+  it("statusy wystąpień z okna danych, granica historii i pora snu z profilu", async () => {
+    const { supabase, zapytania } = klient({
+      profiles: [{ single: { ...PROFIL.single, block_status_since: "2026-11-10", sleep_bedtime: "23:30:00" } }],
+      block_statuses: [
+        {
+          data: [
+            {
+              block_id: "b1",
+              user_id: "u1",
+              occurrence_date: "2026-11-18",
+              status: "done",
+              reason: null,
+              moves: 0,
+              moved_at: null,
+              decided_at: "2026-11-18T20:00:00Z",
+            },
+          ],
+        },
+      ],
+    });
+    const wynik = await loadToday(supabase, "u1", TERAZ);
+    expect(wynik.statuses[0]).toEqual({
+      blockId: "b1",
+      date: "2026-11-18",
+      status: "done",
+      reason: null,
+      moves: 0,
+      movedAt: null,
+      decidedAt: "2026-11-18T20:00:00Z",
+    });
+    expect(wynik.statusSince).toBe("2026-11-10");
+    expect(wynik.profile.sleepBedtime).toBe("23:30");
+    const statusy = zapytania.filter((z) => z.tabela === "block_statuses");
+    expect(statusy).toHaveLength(1);
+    expect(statusy[0].q.gte).toHaveBeenCalledWith("occurrence_date", "2026-10-01");
+    expect(statusy[0].q.lte).toHaveBeenCalledWith("occurrence_date", "2026-11-30");
+  });
+
+  it("błąd zapytania o statusy rzuca wyjątek", async () => {
+    const { supabase } = klient({
+      profiles: [PROFIL],
+      block_statuses: [{ error: { message: "statusy" } }],
+    });
+    await expect(loadToday(supabase, "u1", TERAZ)).rejects.toThrow("statusy");
   });
 
   it("błąd zapytania rzuca wyjątek", async () => {

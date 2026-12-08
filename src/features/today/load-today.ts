@@ -26,6 +26,7 @@ import type { TaskRow } from "@/features/tasks/model";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import { firstStepsDone, type FirstStepKey } from "./first-steps-model";
+import type { BlockStatusRow, MissReason } from "./status-model";
 import {
   monthBounds,
   trackedWithDefaults,
@@ -55,6 +56,8 @@ export type TodayData = {
     weeklyWorkoutsGoal: number;
     // Waga do liczenia kcal w oknach biegu i aktywności
     weightKg: number | null;
+    // Pora snu 'HH:MM' (z profiles.sleep_bedtime)
+    sleepBedtime: string;
   };
   // Szablony siłowni i własne rodzaje aktywności (menu dodawania i „Szybko dodaj”)
   templates: { id: string; name: string }[];
@@ -73,6 +76,9 @@ export type TodayData = {
   tasks: TaskRow[];
   // Wystąpienia bloków okna danych; postęp zadań dokłada dayBlocksFrom z (optymistycznych) zadań
   occurrences: Occurrence[];
+  // Statusy wystąpień okna danych (po oryginalnej dacie) i granica historii: starsze wystąpienia mają status pochodny
+  statuses: BlockStatusRow[];
+  statusSince: IsoDate;
   // „Twój sport”: co śledzi użytkownik (z domyślnymi)
   tracked: TrackedSports;
   habits: Habit[];
@@ -94,7 +100,7 @@ export async function loadToday(
   const { data: p, error: blad } = await supabase
     .from("profiles")
     .select(
-      "timezone, week_start, clock, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, height_cm, first_steps, first_steps_hidden, tracked_sports",
+      "timezone, week_start, clock, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, height_cm, first_steps, first_steps_hidden, tracked_sports, block_status_since, sleep_bedtime",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -114,6 +120,7 @@ export async function loadToday(
     workoutsGoalOn: p?.workouts_goal_on ?? false,
     weeklyWorkoutsGoal: p?.weekly_workouts_goal ?? DOMYSLNY_CEL_TRENINGOW,
     weightKg: p?.weight_kg ?? null,
+    sleepBedtime: (p?.sleep_bedtime ?? "23:00").slice(0, 5),
   };
 
   const today = todayIso(timezone, now);
@@ -137,6 +144,7 @@ export async function loadToday(
     szablonyRes,
     rodzajeRes,
     progress,
+    statusyRes,
   ] = await Promise.all([
     // Bloki, wyjątki, zadania tygodnia, kategorie i treningi tygodnia (wszystkie)
     loadCalendar(
@@ -183,10 +191,20 @@ export async function loadToday(
       .eq("user_id", userId)
       .order("name"),
     loadProgress(supabase, userId, today),
+    // Statusy wystąpień z okna danych; najnowsze najpierw, żeby przy limicie zostały ostatnie tygodnie.
+    // shortcut: bez stronicowania — PostgREST odda najwyżej 1000 wierszy (≈13 decyzji dziennie przez 2,5 miesiąca),
+    // przy takim użyciu czytać stronami jak loadChecks
+    supabase
+      .from("block_statuses")
+      .select("block_id, occurrence_date, status, reason, moves, moved_at, decided_at")
+      .eq("user_id", userId)
+      .gte("occurrence_date", odPoprzedniego)
+      .lte("occurrence_date", koniecOkna)
+      .order("occurrence_date", { ascending: false }),
   ]);
 
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pusty ekran
-  for (const wynik of [nawykiRes, wersjeRes, senRes, szablonyRes, rodzajeRes]) {
+  for (const wynik of [nawykiRes, wersjeRes, senRes, szablonyRes, rodzajeRes, statusyRes]) {
     if (wynik.error) throw new Error(wynik.error.message);
   }
 
@@ -263,5 +281,17 @@ export async function loadToday(
     checks,
     sleepLogs: mapSleepLogs((senRes.data ?? []) as SleepRow[]),
     sportItems: kalendarz.sport,
+    statuses: (statusyRes.data ?? []).map((w) => ({
+      blockId: w.block_id,
+      date: w.occurrence_date,
+      // Wartości pilnują check-i w bazie
+      status: w.status as BlockStatusRow["status"],
+      reason: w.reason as MissReason | null,
+      moves: w.moves,
+      movedAt: w.moved_at,
+      decidedAt: w.decided_at,
+    })),
+    // Granica to data UTC z dnia migracji/założenia profilu; brak profilu → wszystko do dziś pochodne
+    statusSince: p?.block_status_since ?? today,
   };
 }
