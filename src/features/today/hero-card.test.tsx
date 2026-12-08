@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TodayData } from "./load-today";
 import type { OccStatus, TodayBlock } from "./status-model";
@@ -82,6 +82,12 @@ const dzien = [
 ];
 
 describe("HeroCard", () => {
+  // jsdom nie liczy układu: ResponsiveContainer wykresu (recharts) dostaje wymiary z zamockowanego getBoundingClientRect
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 600, height: 196 } as DOMRect);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
   it("Ten tydzień: tytuł, pasek dnia, Następny", () => {
     render(<HeroCard data={dane()} blocks={dzien} nowMin={16 * 60} range="week" empty={false} onAddBlock={() => {}} />);
     const sekcja = screen.getByRole("region", { name: "2 z 6 bloków za Tobą" });
@@ -122,6 +128,17 @@ describe("HeroCard", () => {
     expect(within(dymek).getByText("Studia")).toBeInTheDocument();
     fireEvent.blur(pn);
     expect(screen.queryByTestId("dymek")).not.toBeInTheDocument();
+  });
+
+  it("przyszłe dni kreskowane jako plan (wzór <pattern> w defs wykresu)", () => {
+    const plan = [blok("2026-12-10", "planned", { categoryId: "c1", durationMin: 120 })];
+    const { container } = render(
+      <HeroCard data={dane()} blocks={plan} nowMin={16 * 60} range="week" empty={false} onAddBlock={() => {}} />,
+    );
+    const wzor = container.querySelector("defs pattern[id^='kreski-']");
+    expect(wzor).toBeInTheDocument();
+    expect(container.querySelector(`path[fill='url(#${wzor!.id})']`)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "czw 10: 2 h (plan)" })).toBeInTheDocument();
   });
 
   it("seria z odmianą: 1 dzień, 2 dni", () => {

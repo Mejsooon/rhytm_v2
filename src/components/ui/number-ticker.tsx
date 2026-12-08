@@ -1,74 +1,65 @@
 "use client"
 
-import { useEffect, useRef, type ComponentPropsWithoutRef } from "react"
-import { useInView, useMotionValue, useSpring } from "motion/react"
+// Magic UI NumberTicker, poprawiony pod Rhytm:
+// - serwer i pierwszy render pokazują wartość końcową (bez skoku od 0 i bez rozjazdu hydratacji),
+// - animacja tylko przy zmianie wartości (jak licznik w skrypcie makiety CMToday) i tylko przy dozwolonym ruchu,
+// - format pl-PL (przecinek) albo własny `format`, kolor dziedziczony (bez text-black).
+import { useEffect, useRef, useState, type ComponentPropsWithoutRef } from "react"
+import { useMotionValue, useSpring } from "motion/react"
 
 import { cn } from "@/lib/utils"
 
 interface NumberTickerProps extends ComponentPropsWithoutRef<"span"> {
   value: number
-  startValue?: number
-  direction?: "up" | "down"
-  delay?: number
   decimalPlaces?: number
+  // Tekst dla wartości pośredniej i końcowej, np. 430 → „7:10”
+  format?: (value: number) => string
 }
+
+const napis = (v: number, decimalPlaces: number, format?: (value: number) => string) =>
+  format
+    ? format(v)
+    : new Intl.NumberFormat("pl-PL", {
+        minimumFractionDigits: decimalPlaces,
+        maximumFractionDigits: decimalPlaces,
+      }).format(v)
 
 export function NumberTicker({
   value,
-  startValue = 0,
-  direction = "up",
-  delay = 0,
   className,
   decimalPlaces = 0,
+  format,
   ...props
 }: NumberTickerProps) {
   const ref = useRef<HTMLSpanElement>(null)
-  const motionValue = useMotionValue(direction === "down" ? value : startValue)
-  const springValue = useSpring(motionValue, {
-    damping: 60,
-    stiffness: 100,
-  })
-  const isInView = useInView(ref, { once: true, margin: "0px" })
+  // Tekst z pierwszego renderu zostaje w drzewie Reacta; kolejne wartości wpisujemy przez ref
+  const [poczatek] = useState(() => napis(value, decimalPlaces, format))
+  const motionValue = useMotionValue(value)
+  const springValue = useSpring(motionValue, { damping: 60, stiffness: 100 })
 
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null
-
-    if (isInView) {
-      timer = setTimeout(() => {
-        motionValue.set(direction === "down" ? startValue : value)
-      }, delay * 1000)
+    if (motionValue.get() === value) return
+    const ograniczony = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+    if (ograniczony) {
+      motionValue.jump(value)
+      springValue.jump(value)
+      if (ref.current) ref.current.textContent = napis(value, decimalPlaces, format)
+    } else {
+      motionValue.set(value)
     }
-
-    return () => {
-      if (timer !== null) {
-        clearTimeout(timer)
-      }
-    }
-  }, [motionValue, isInView, delay, value, direction, startValue])
+  }, [value, motionValue, springValue, decimalPlaces, format])
 
   useEffect(
     () =>
       springValue.on("change", (latest) => {
-        if (ref.current) {
-          ref.current.textContent = Intl.NumberFormat("en-US", {
-            minimumFractionDigits: decimalPlaces,
-            maximumFractionDigits: decimalPlaces,
-          }).format(Number(latest.toFixed(decimalPlaces)))
-        }
+        if (ref.current) ref.current.textContent = napis(Number(latest.toFixed(decimalPlaces)), decimalPlaces, format)
       }),
-    [springValue, decimalPlaces]
+    [springValue, decimalPlaces, format]
   )
 
   return (
-    <span
-      ref={ref}
-      className={cn(
-        "inline-block tracking-wider text-black tabular-nums dark:text-white",
-        className
-      )}
-      {...props}
-    >
-      {startValue}
+    <span ref={ref} className={cn("inline-block tabular-nums", className)} {...props}>
+      {poczatek}
     </span>
   )
 }

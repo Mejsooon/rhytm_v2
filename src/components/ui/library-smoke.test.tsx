@@ -182,8 +182,19 @@ describe("ui — komponenty bibliotek", () => {
     expect(container.querySelectorAll("rect")).toHaveLength(3);
   });
 
-  it("Magic UI NumberTicker pokazuje wartość startową", () => {
-    render(<NumberTicker value={12} startValue={12} data-testid="liczba" />);
-    expect(screen.getByTestId("liczba")).toHaveTextContent("12");
+  it("Magic UI NumberTicker od razu pokazuje wartość końcową w formacie pl-PL", () => {
+    render(<NumberTicker value={1.5} decimalPlaces={1} data-testid="liczba" />);
+    expect(screen.getByTestId("liczba")).toHaveTextContent("1,5");
+    expect(screen.getByTestId("liczba")).not.toHaveClass("text-black");
+  });
+
+  it("NumberTicker przy ograniczonym ruchu od razu wpisuje nową wartość", () => {
+    const ruch = window.matchMedia;
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener() {}, removeEventListener() {} }));
+    const { rerender } = render(<NumberTicker value={430} format={(v) => `${Math.floor(v / 60)}:${String(Math.round(v) % 60).padStart(2, "0")}`} data-testid="sen" />);
+    expect(screen.getByTestId("sen")).toHaveTextContent("7:10");
+    rerender(<NumberTicker value={450} format={(v) => `${Math.floor(v / 60)}:${String(Math.round(v) % 60).padStart(2, "0")}`} data-testid="sen" />);
+    expect(screen.getByTestId("sen")).toHaveTextContent("7:30");
+    vi.stubGlobal("matchMedia", ruch);
   });
 });
