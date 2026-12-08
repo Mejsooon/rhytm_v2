@@ -37,7 +37,7 @@ describe("FirstSteps", () => {
 
   it("zrobiony krok ma plakietkę „Zrobione”, niezrobione przyciski akcji z makiety", () => {
     render(<FirstSteps done={done} onOpen={vi.fn()} />);
-    const profil = screen.getByRole("button", { name: "Odznacz: Uzupełnij profil" }).closest("li")!;
+    const profil = screen.getByRole("checkbox", { name: "Odznacz: Uzupełnij profil" }).closest("li")!;
     expect(within(profil).getByText("Zrobione")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Zapisz bieg" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Dodaj nawyk" })).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe("FirstSteps", () => {
 
   it("klik w pole odhacza krok od razu i zapisuje", async () => {
     render(<FirstSteps done={done} onOpen={vi.fn()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Oznacz jako zrobione: Utwórz pierwszy nawyk" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Oznacz jako zrobione: Utwórz pierwszy nawyk" }));
     expect(setFirstStep).toHaveBeenCalledWith("nawyk", true);
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
   });

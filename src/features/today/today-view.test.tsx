@@ -519,7 +519,7 @@ describe("TodayView — web", () => {
     const planTel = () =>
       within(within(screen.getByTestId("m-dzis")).getByRole("region", { name: "Plan dnia" })).getByRole("button", { name: /Bieg 10 km/ });
     expect(planTel()).toHaveTextContent("0/1");
-    await userEvent.click(within(screen.getByTestId("web-dzis")).getByRole("button", { name: "Zaznacz: Rozgrzewka" }));
+    await userEvent.click(within(screen.getByTestId("web-dzis")).getByRole("checkbox", { name: "Zaznacz: Rozgrzewka" }));
     expect(toggleTask).toHaveBeenCalledWith({ id: "t3", done: true });
     expect(planTel()).toHaveTextContent("1/1");
   });

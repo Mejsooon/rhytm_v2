@@ -3,14 +3,20 @@
 // Karta „Teraz” na Dziś (CMToday: .now, .ac, .trk, .ac-tk, .sec, .it, .pend, .undo, .sug): stany „trwa blok”,
 // „Jak poszło?”, „koniec dnia” i „wolne”, potem „Dalej dziś” i „Do potwierdzenia”. Reguły: spec „Dziś v3”.
 // Komponent tylko pokazuje i woła callbacki; zapis statusów podpina rodzic.
+// shadcn Card, Badge (liczniki, plakietki pory), Button, Progress („TRWA”), Checkbox zadań i Empty (nowe konto).
 import { useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Calendar, Check, Star, Undo2, X } from "lucide-react";
 
-import { Button } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Progress } from "@/components/ui/progress";
 import { rowsForm } from "@/features/pages/rows-label";
 import type { TaskRow } from "@/features/tasks/model";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -29,13 +35,20 @@ const czas = (min: number) => {
   return h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
 };
 
-// Klasy przycisków z makiety: .btn (34 px), .btn.s (30 px), .ac-b .btn.p rozciągnięty
-const BTN = "h-[34px] rounded-[8px] px-3";
-const BTN_S = "h-[30px] rounded-[8px] px-2.5 text-[13px]";
+// Przyciski shadcn w wyglądzie makiety: .btn (34 px, obwódka), .btn.p (ciemny), .btn.g (bez tła), .btn.s (30 px)
+const BTN = "h-[34px] gap-1.5 rounded-[8px] px-3 has-[>svg]:px-3 shadow-none [&_svg:not([class*='size-'])]:size-[15px]";
+const BTN_OBW = "border-[#e4e4e7] bg-white text-[#18181b] hover:bg-[#f4f4f5] hover:text-[#18181b]";
+const BTN_P = "hover:bg-[#27272a]";
+const BTN_G = "text-[#18181b] hover:bg-[#f4f4f5] hover:text-[#18181b]";
+const BTN_S = "size-[30px] rounded-[8px] shadow-none";
 const SEC_H = "m-0 text-xs leading-4 font-medium text-[#71717a]";
 const IT = "flex items-center gap-2.5 border-b border-[#f4f4f5] px-1 py-2.5 last:border-b-0";
 const IT_C = "grid size-[30px] flex-none place-items-center rounded-[8px] text-xs font-semibold";
-const CNT = "ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-[6px] bg-[#f4f4f5] px-1.5 text-xs font-medium whitespace-nowrap text-[#52525b] tabular-nums";
+const CNT = "ml-1.5 h-5 min-w-5 rounded-[6px] bg-[#f4f4f5] px-1.5 py-0 text-xs text-[#52525b] tabular-nums";
+// .pill z makiety
+const PILL = "h-6 gap-1.5 px-[9px] py-0";
+// Karta wewnętrzna .ac
+const AC = "gap-0 rounded-[12px] p-3.5 shadow-none";
 
 export function NowCard({
   blocks,
@@ -163,7 +176,7 @@ export function NowCard({
       .sort((a, b) => a.position - b.position);
     const zajety = zajete.has(trwa.key);
     karta = (
-      <div className="rounded-[12px] border border-[#e4e4e7] bg-white p-3.5">
+      <Card className={cn(AC, "border-[#e4e4e7] bg-white")}>
         <div className="flex items-center gap-2 text-xs font-semibold text-[#2f5239]">
           <span
             aria-hidden="true"
@@ -177,55 +190,41 @@ export function NowCard({
           </Link>
         </h3>
         <span className="text-[13px] leading-[18px] text-[#52525b] tabular-nums">{meta(trwa)}</span>
-        <div
-          role="progressbar"
+        <Progress
           aria-label="Upłynęło czasu bloku"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={procent}
-          className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#eef3ef]"
-        >
-          <i
-            className="block h-full rounded-full bg-[#3f7350] motion-safe:transition-[width] motion-safe:duration-[600ms]"
-            style={{ width: `${procent}%` }}
-          />
-        </div>
+          value={procent}
+          className="mt-3 h-1.5 bg-[#eef3ef] [&>*]:rounded-full [&>*]:bg-[#3f7350] [&>*]:duration-[600ms] motion-reduce:[&>*]:transition-none"
+        />
         {lista.length > 0 && (
           <ul className="m-0 mt-3 flex list-none flex-col gap-2 rounded-[10px] bg-[#fafafa] px-3 py-2.5">
             {lista.map((t) => (
               <li key={t.id} className="flex items-center gap-2 text-[13px]">
-                <button
-                  type="button"
-                  aria-pressed={t.done}
+                <Checkbox
+                  checked={t.done}
                   aria-label={`${t.done ? "Odznacz" : "Zaznacz"}: ${t.title}`}
-                  onClick={() => onToggleTask(t.id, !t.done)}
-                  className={cn(
-                    "grid size-[18px] flex-none cursor-pointer place-items-center rounded-[6px] border-[1.5px] p-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
-                    t.done ? "border-[#3f7350] bg-[#3f7350] text-white" : "border-field-border bg-white text-transparent",
-                  )}
-                >
-                  <Check size={11} strokeWidth={3} aria-hidden="true" />
-                </button>
+                  onCheckedChange={() => onToggleTask(t.id, !t.done)}
+                  className="size-[18px] flex-none cursor-pointer rounded-[6px] border-[1.5px] border-field-border bg-white shadow-none focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white [&_svg]:size-[11px] [&_svg]:stroke-3"
+                />
                 <span className={cn(t.done && "text-[#71717a] line-through")}>{t.title}</span>
               </li>
             ))}
           </ul>
         )}
         <div className="mt-3.5 flex flex-wrap gap-2">
-          <Button variant="primary" className={cn(BTN, "flex-1")} disabled={zajety} onClick={() => void status(trwa, "done")}>
-            <Check size={15} aria-hidden="true" />
+          <Button className={cn(BTN, BTN_P, "flex-1")} disabled={zajety} onClick={() => void status(trwa, "done")}>
+            <Check aria-hidden="true" />
             Zakończ
           </Button>
-          <Button className={BTN} disabled={zajety} onClick={() => void status(trwa, "missed")}>
+          <Button variant="outline" className={cn(BTN, BTN_OBW)} disabled={zajety} onClick={() => void status(trwa, "missed")}>
             Pomiń
           </Button>
         </div>
-      </div>
+      </Card>
     );
   } else if (pytamy) {
     const s = suggestion(pytamy);
     karta = (
-      <div className="rounded-[12px] border border-[#ecd77d] bg-white p-3.5 shadow-[0_0_0_3px_rgba(246,231,166,.45)]">
+      <Card className={cn(AC, "border-[#ecd77d] bg-white shadow-[0_0_0_3px_rgba(246,231,166,.45)]")}>
         <div className="flex items-center gap-2 text-xs font-semibold text-[#7a5a06]">
           <span aria-hidden="true" className="size-2 flex-none rounded-full bg-[#e2b93b]" />
           {`JAK POSZŁO? · skończył się o ${godz(pytamy.startMin + pytamy.durationMin)}`}
@@ -240,22 +239,21 @@ export function NowCard({
         </div>
         <div className="mt-3.5 flex flex-wrap gap-2">
           <Button
-            variant="primary"
-            className={cn(BTN, "flex-1")}
+            className={cn(BTN, BTN_P, "flex-1")}
             disabled={zajete.has(pytamy.key)}
             onClick={() => void status(pytamy, "done")}
           >
-            <Check size={15} aria-hidden="true" />
+            <Check aria-hidden="true" />
             Zrobione
           </Button>
-          <Button className={BTN} aria-haspopup="dialog" onClick={() => onReject(pytamy)}>
+          <Button variant="outline" className={cn(BTN, BTN_OBW)} aria-haspopup="dialog" onClick={() => onReject(pytamy)}>
             Niezrobione
           </Button>
-          <Button variant="ghost" className={BTN} onClick={() => setPozniej(new Set(pozniej).add(pytamy.key))}>
+          <Button variant="ghost" className={cn(BTN, BTN_G)} onClick={() => setPozniej(new Set(pozniej).add(pytamy.key))}>
             Później
           </Button>
         </div>
-      </div>
+      </Card>
     );
   } else {
     // Wolne, koniec dnia, wolny dzień i nowe konto: ta sama karta .ac z innym tłem
@@ -271,7 +269,7 @@ export function NowCard({
         ? `Następny: ${nastepny.title}.`
         : `Wolne do ${doGodz}. Następny: ${nastepny.title}.`;
     let przycisk: ReactNode = (
-      <Button className={BTN} onClick={() => onAddBlock(wolnyStart)}>
+      <Button variant="outline" className={cn(BTN, BTN_OBW)} onClick={() => onAddBlock(wolnyStart)}>
         Wstaw coś w wolny czas
       </Button>
     );
@@ -280,7 +278,7 @@ export function NowCard({
       tytul = "Zaplanuj pierwszy blok";
       opis = "Tutaj zobaczysz, co robisz, ile zostało i listę zadań na ten blok.";
       przycisk = (
-        <Button variant="primary" className={cn(BTN, "flex-1")} onClick={() => onAddBlock(null)}>
+        <Button className={cn(BTN, BTN_P, "flex-1")} onClick={() => onAddBlock(null)}>
           Dodaj blok
         </Button>
       );
@@ -296,7 +294,7 @@ export function NowCard({
             : "Dobranoc.";
       przycisk =
         nPending > 0 ? (
-          <Button variant="primary" className={cn(BTN, "flex-1")} aria-haspopup="dialog" onClick={onSummary}>
+          <Button className={cn(BTN, BTN_P, "flex-1")} aria-haspopup="dialog" onClick={onSummary}>
             Podsumuj dzień
           </Button>
         ) : null;
@@ -306,11 +304,8 @@ export function NowCard({
       opis = "";
     }
     karta = (
-      <div
-        className={cn(
-          "rounded-[12px] border p-3.5",
-          newAccount ? "border-dashed border-[#e4e4e7] bg-[#fafafa]" : "border-[#d6e6da] bg-[#f6faf7]",
-        )}
+      <Card
+        className={cn(AC, newAccount ? "border-dashed border-[#e4e4e7] bg-[#fafafa]" : "border-[#d6e6da] bg-[#f6faf7]")}
       >
         {k && (
           <div className={cn("flex items-center gap-2 text-xs font-semibold", newAccount ? "text-[#71717a]" : "text-[#2f5239]")}>
@@ -320,23 +315,31 @@ export function NowCard({
         <h3 className="mt-2 mb-0.5 text-[17px] leading-6 font-semibold tracking-[-.01em]">{tytul}</h3>
         {opis && <span className="text-[13px] leading-[18px] text-[#52525b] tabular-nums">{opis}</span>}
         {przycisk && <div className="mt-3.5 flex flex-wrap gap-2">{przycisk}</div>}
-      </div>
+      </Card>
     );
   }
 
   return (
-    <section
+    <Card
+      role="region"
       aria-labelledby={`${id}-teraz`}
-      className="rounded-[14px] border border-[#ececef] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,.04)] motion-safe:animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]"
+      className="block gap-0 rounded-[14px] border-[#ececef] bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,.04)] motion-safe:animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]"
       style={{ animationDelay: "100ms" }}
     >
-      <div className="mb-3 flex items-center justify-between">
-        <h2 id={`${id}-teraz`} className="m-0 flex items-center text-[15px] font-semibold">
+      <CardHeader className="mb-3 flex items-center justify-between gap-2 px-0">
+        <CardTitle
+          id={`${id}-teraz`}
+          role="heading"
+          aria-level={2}
+          className="m-0 flex items-center text-[15px] leading-5 font-semibold"
+        >
           Teraz
-          {!newAccount && <span className={CNT}>{licznik}</span>}
-        </h2>
-        <span className="text-xs leading-4 text-[#52525b] tabular-nums">{newAccount ? godz(nowMin) : "do końca dnia"}</span>
-      </div>
+          {!newAccount && <Badge className={CNT}>{licznik}</Badge>}
+        </CardTitle>
+        <CardAction className="self-center text-xs leading-4 text-[#52525b] tabular-nums">
+          {newAccount ? godz(nowMin) : "do końca dnia"}
+        </CardAction>
+      </CardHeader>
 
       {karta}
 
@@ -362,27 +365,24 @@ export function NowCard({
                     {`${odDo(b)}${zadania(b)}`}
                   </span>
                 </span>
-                <span
-                  className={cn(
-                    "inline-flex h-6 items-center gap-1.5 rounded-full px-[9px] text-xs font-medium whitespace-nowrap",
-                    za <= 180 ? "bg-[#eef2fd] text-[#2643a8]" : "bg-[#f4f4f5] text-[#52525b]",
-                  )}
-                >
+                <Badge className={cn(PILL, za <= 180 ? "bg-[#eef2fd] text-[#2643a8]" : "bg-[#f4f4f5] text-[#52525b]")}>
                   {pora}
-                </span>
+                </Badge>
               </div>
             );
           })
         ) : newAccount ? (
-          <div className={IT}>
-            <span aria-hidden="true" className={cn(IT_C, "bg-[#f4f4f5] text-[#a1a1aa]")}>
+          <Empty className="flex-row items-center justify-start gap-2.5 rounded-none p-[10px_4px] text-left md:p-[10px_4px]">
+            <EmptyMedia aria-hidden="true" className={cn(IT_C, "mb-0 bg-[#f4f4f5] text-[#a1a1aa]")}>
               <Calendar size={14} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <b className="block font-medium text-[#52525b]">Nic zaplanowanego</b>
-              <span className="block text-xs text-[#71717a]">Najbliższy blok pojawi się tu z godziną i przypomnieniem.</span>
-            </span>
-          </div>
+            </EmptyMedia>
+            <div className="min-w-0 flex-1">
+              <EmptyTitle className="truncate text-sm font-medium tracking-normal text-[#52525b]">Nic zaplanowanego</EmptyTitle>
+              <EmptyDescription className="truncate text-xs text-[#71717a]">
+                Najbliższy blok pojawi się tu z godziną i przypomnieniem.
+              </EmptyDescription>
+            </div>
+          </Empty>
         ) : (
           <p className="mx-1 my-1.5 text-[13px] leading-[18px] text-[#52525b]">
             {jutro && jutro.day !== today
@@ -396,17 +396,17 @@ export function NowCard({
         <div className="mb-1.5 flex items-center justify-between">
           <h2 id={`${id}-potw`} className={SEC_H}>
             Do potwierdzenia
-            <span className={CNT}>{doPotw.length}</span>
+            <Badge className={CNT}>{doPotw.length}</Badge>
           </h2>
           {doPotw.length > 0 && (
-            <button
-              type="button"
+            <Button
+              variant="link"
               aria-haspopup="dialog"
               onClick={onSummary}
-              className="cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-[#2f5239] underline underline-offset-[3px]"
+              className="h-auto p-0 text-xs font-medium text-[#2f5239] underline underline-offset-[3px]"
             >
               Podsumuj wszystkie
-            </button>
+            </Button>
           )}
         </div>
         {doPotw.map((b) => (
@@ -420,7 +420,9 @@ export function NowCard({
             </span>
             <span className="flex gap-1.5">
               <Button
-                className={cn(BTN_S, "w-[30px] px-0")}
+                variant="outline"
+                size="icon-sm"
+                className={cn(BTN_S, BTN_OBW)}
                 aria-label={`Oznacz „${b.title}” jako zrobione`}
                 title="Zrobione"
                 disabled={zajete.has(b.key)}
@@ -429,7 +431,9 @@ export function NowCard({
                 <Check size={16} strokeWidth={2.5} color="#2f5239" aria-hidden="true" />
               </Button>
               <Button
-                className={cn(BTN_S, "w-[30px] px-0")}
+                variant="outline"
+                size="icon-sm"
+                className={cn(BTN_S, BTN_OBW)}
                 aria-label={`Niezrobione: „${b.title}” — zostaw albo przenieś`}
                 title="Niezrobione — zostaw albo przenieś"
                 aria-haspopup="dialog"
@@ -449,18 +453,19 @@ export function NowCard({
           <div className="mt-3.5 flex items-center justify-between gap-2 rounded-[10px] bg-[#fafafa] px-3 py-2.5 text-xs text-[#52525b]">
             <span className="tabular-nums">{last.text}</span>
             {last.canUndo && (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="xs"
                 onClick={onUndo}
-                className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent text-xs font-semibold text-[#2f5239]"
+                className="h-auto gap-1 p-0 text-xs font-semibold text-[#2f5239] hover:bg-transparent hover:text-[#1f3a28] has-[>svg]:px-0 [&_svg:not([class*='size-'])]:size-[13px]"
               >
-                <Undo2 size={13} aria-hidden="true" />
+                <Undo2 aria-hidden="true" />
                 Cofnij
-              </button>
+              </Button>
             )}
           </div>
         )}
       </section>
-    </section>
+    </Card>
   );
 }

@@ -178,21 +178,21 @@ test.describe("Dziś (web)", () => {
 
     const teraz = page.getByTestId("web-dzis").getByRole("region", { name: /^Teraz/ });
     await expect(teraz.getByRole("heading", { name: "Fizyka" })).toBeVisible();
-    await expect(teraz.getByRole("button", { name: /^(Zaznacz|Odznacz): / })).toHaveCount(2);
+    await expect(teraz.getByRole("checkbox", { name: /^(Zaznacz|Odznacz): / })).toHaveCount(2);
 
     const zapis = poZapisie(page);
-    await teraz.getByRole("button", { name: "Zaznacz: Zadania z fizyki" }).click();
-    const odhaczone = teraz.getByRole("button", { name: "Odznacz: Zadania z fizyki" });
+    await teraz.getByRole("checkbox", { name: "Zaznacz: Zadania z fizyki" }).click();
+    const odhaczone = teraz.getByRole("checkbox", { name: "Odznacz: Zadania z fizyki" });
     const tytul = teraz.getByText("Zadania z fizyki", { exact: true });
-    await expect(odhaczone).toHaveAttribute("aria-pressed", "true");
+    await expect(odhaczone).toHaveAttribute("aria-checked", "true");
     await expect(tytul).toHaveCSS("text-decoration-line", "line-through");
     await zapis;
 
     await page.reload();
-    await expect(odhaczone).toHaveAttribute("aria-pressed", "true");
+    await expect(odhaczone).toHaveAttribute("aria-checked", "true");
     await expect(tytul).toHaveCSS("text-decoration-line", "line-through");
-    await expect(teraz.getByRole("button", { name: "Zaznacz: Notatki z wykładu" })).toHaveAttribute(
-      "aria-pressed",
+    await expect(teraz.getByRole("checkbox", { name: "Zaznacz: Notatki z wykładu" })).toHaveAttribute(
+      "aria-checked",
       "false",
     );
   });
@@ -282,11 +282,11 @@ test.describe("Dziś: menu i pierwsze kroki (web)", () => {
     };
     const kroki = web.getByRole("region", { name: "Pierwsze kroki" });
 
-    await kroki.getByRole("button", { name: "Oznacz jako zrobione: Włącz powiadomienia" }).click();
+    await kroki.getByRole("checkbox", { name: "Oznacz jako zrobione: Włącz powiadomienia" }).click();
     await expect.poll(async () => (await profil())?.first_steps).toEqual({ push: true });
     await page.reload();
     await expect(
-      kroki.getByRole("button", { name: "Odznacz: Włącz powiadomienia" }),
+      kroki.getByRole("checkbox", { name: "Odznacz: Włącz powiadomienia" }),
     ).toBeVisible();
 
     await kroki.getByRole("button", { name: "Ukryj", exact: true }).click();
