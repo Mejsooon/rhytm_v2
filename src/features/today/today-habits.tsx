@@ -50,13 +50,15 @@ export function TodayHabits({
       cell: ({ row: { original: h } }) => {
         const pelny = allHabits.find((x) => x.id === h.id);
         const wersja = pelny ? scheduleOn(pelny, today) : null;
+        // Wypełnienie po aria-checked: wyzwalacz popovera (nawyk ilościowy) nadpisuje data-state na open/closed;
+        // data-[state=checked] te same kolory, żeby bazowe bg-primary z ui/checkbox nie wygrało u zwykłych nawyków
         // Obrys niezaznaczonego: field-border zamiast #c4c4cc z makiety (kontrast 3:1, tokens.test.ts)
         const kwadrat = (
           <Checkbox
             checked={h.done}
             aria-label={`${h.done ? "Odznacz" : "Odhacz"} nawyk: ${h.name}`}
             onCheckedChange={h.goal ? undefined : () => onToggle(h.id)}
-            className="size-5 cursor-pointer rounded-[6px] border-[1.5px] border-field-border bg-white shadow-none focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white [&_svg]:size-3 [&_svg]:stroke-3"
+            className="size-5 cursor-pointer rounded-[6px] border-[1.5px] border-field-border bg-white shadow-none focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid aria-checked:border-[#3f7350] aria-checked:bg-[#3f7350] aria-checked:text-white data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white [&_svg]:size-3 [&_svg]:stroke-3"
           />
         );
         return (

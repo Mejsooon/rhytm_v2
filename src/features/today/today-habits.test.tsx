@@ -90,6 +90,16 @@ describe("TodayHabits", () => {
     expect(onToggle).not.toHaveBeenCalled();
   });
 
+  it("odhaczony nawyk ilościowy: pole zielone mimo data-state wyzwalacza popovera", () => {
+    renderuj({ habits: [{ ...NAWYKI[1], done: true, goal: { qty: 2, unit: "l" } }] });
+    const pole = screen.getByRole("checkbox", { name: "Odznacz nawyk: Bez telefonu po 23" });
+    expect(pole).toHaveAttribute("aria-checked", "true");
+    // Popover.Trigger ustawia data-state="closed"; wypełnienie nie może od niego zależeć
+    expect(pole).toHaveAttribute("data-state", "closed");
+    expect(pole).toHaveClass("aria-checked:bg-[#3f7350]", "aria-checked:border-[#3f7350]", "aria-checked:text-white");
+    expect(pole.className).not.toMatch(/(^|\s)data-\[state=checked\]:(bg|border)-primary/);
+  });
+
   it("bez nawyków na dziś: „Brak nawyków”, „Dodaj nawyk” i „Zobacz przykłady”", async () => {
     const onCreate = vi.fn();
     renderuj({ habits: [], onCreate });

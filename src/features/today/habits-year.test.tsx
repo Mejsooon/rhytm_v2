@@ -38,6 +38,17 @@ describe("HabitsYear", () => {
     expect(screen.queryByText("Odhaczaj nawyki, a ten rok zacznie się zazieleniać.")).not.toBeInTheDocument();
   });
 
+  it("tydzień od niedzieli: 364 komórki, pierwsza to niedziela, dni po dziś (wt) z obwódką: 4", () => {
+    render(<HabitsYear habits={[WODA]} checks={CHECKS} today={DZIS} weekStart="sun" />);
+    expect(komorki()).toHaveLength(364);
+    expect(new Date(`${komorki()[0].getAttribute("data-date")}T12:00:00Z`).getUTCDay()).toBe(0);
+    expect(komorki().at(-1)).toHaveAttribute("data-date", "2026-12-12");
+    expect(komorki().filter((c) => c.style.stroke !== "")).toHaveLength(4);
+    // Dziś (wtorek) to trzeci wiersz ostatniej kolumny
+    expect(komorki()[51 * 7 + 2]).toHaveAttribute("data-date", DZIS);
+    expect(komorki()[51 * 7 + 2]).toHaveAttribute("data-level", "4");
+  });
+
   it("seria jednodniowa: „1 dzień”", () => {
     render(<HabitsYear habits={[WODA]} checks={new Map([["h1", new Set([addDays(DZIS, -3)])]])} today={DZIS} weekStart="mon" />);
     expect(screen.getByText("Najdłuższa seria: 1 dzień")).toBeInTheDocument();
