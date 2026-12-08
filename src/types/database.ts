@@ -105,6 +105,47 @@ export type Database = {
           },
         ];
       };
+      block_statuses: {
+        Row: {
+          block_id: string;
+          decided_at: string | null;
+          moved_at: string | null;
+          moves: number;
+          occurrence_date: string;
+          reason: string | null;
+          status: string | null;
+          user_id: string;
+        };
+        Insert: {
+          block_id: string;
+          decided_at?: string | null;
+          moved_at?: string | null;
+          moves?: number;
+          occurrence_date: string;
+          reason?: string | null;
+          status?: string | null;
+          user_id: string;
+        };
+        Update: {
+          block_id?: string;
+          decided_at?: string | null;
+          moved_at?: string | null;
+          moves?: number;
+          occurrence_date?: string;
+          reason?: string | null;
+          status?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "block_statuses_block_id_fkey";
+            columns: ["block_id"];
+            isOneToOne: false;
+            referencedRelation: "blocks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       blocks: {
         Row: {
           category_id: string | null;
@@ -743,6 +784,7 @@ export type Database = {
       profiles: {
         Row: {
           avatar_path: string | null;
+          block_status_since: string;
           calendar_block_min: number;
           calendar_from_hour: number;
           calendar_show_renewals: boolean;
@@ -784,6 +826,7 @@ export type Database = {
         };
         Insert: {
           avatar_path?: string | null;
+          block_status_since?: string;
           calendar_block_min?: number;
           calendar_from_hour?: number;
           calendar_show_renewals?: boolean;
@@ -825,6 +868,7 @@ export type Database = {
         };
         Update: {
           avatar_path?: string | null;
+          block_status_since?: string;
           calendar_block_min?: number;
           calendar_from_hour?: number;
           calendar_show_renewals?: boolean;

@@ -8,6 +8,7 @@ type ProfileRow = Database["public"]["Tables"]["profiles"]["Row"];
 
 const pusty: ProfileRow = {
   avatar_path: null,
+  block_status_since: "2026-12-16",
   first_steps: {},
   first_steps_hidden: false,
   tracked_sports: {},
