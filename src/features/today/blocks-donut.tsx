@@ -14,6 +14,7 @@ import { mostMoved, timeWindows } from "./insight-model";
 import { blocksCountLabel } from "./model";
 import type { TodayBlock } from "./status-model";
 import { weekCounts } from "./today-stats";
+import { wejscie } from "./wejscie";
 
 // Kolory statusów z makiety; zrobione to zieleń marki (--chart-1)
 const CONFIG = {
@@ -58,7 +59,7 @@ export function BlocksDonut({
     <motion.section
       aria-labelledby={id}
       className="flex min-w-0 flex-col rounded-[14px] border border-[#ececef] bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)]"
-      data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.28 }}
+      {...wejscie(0.28)}
     >
       <div className="flex items-center justify-between gap-2 px-[18px] pt-4">
         <h2 id={id} className="m-0 text-[15px] leading-5 font-semibold">

@@ -100,7 +100,7 @@ test.describe("Dziś (web)", () => {
     await web.getByRole("button", { name: "Niezrobione: „Matematyka” — zostaw albo przenieś" }).click();
     const okno = page.getByRole("dialog", { name: "Matematyka — niezrobione?" });
     await okno.getByRole("radio", { name: /^Zostaw jako niezrobiony/ }).click();
-    await okno.getByRole("button", { name: "Brak czasu" }).click();
+    await okno.getByRole("radio", { name: "Brak czasu" }).click();
     await okno.getByRole("button", { name: "Zostaw jako niezrobiony" }).click();
     await expect(okno).toBeHidden();
     await expect.poll(() => statusBloku(blokId, wczoraj)).toEqual({ status: "missed", reason: "no_time" });

@@ -153,6 +153,7 @@ function Sidebar({
     )
   }
 
+  // rhytm: próg 800 px zamiast md (jak reszta powłoki), a przy ograniczonym ruchu pasek zwija się bez animacji
   return (
     <div
       className="group peer hidden text-sidebar-foreground min-[800px]:block"
@@ -222,6 +223,7 @@ function SidebarTrigger({
       {...props}
     >
       <PanelLeftIcon />
+      {/* rhytm: nazwa po polsku */}
       <span className="sr-only">Przełącz pasek boczny</span>
     </Button>
   )
@@ -230,6 +232,7 @@ function SidebarTrigger({
 function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
   const { toggleSidebar } = useSidebar()
 
+  // rhytm: nazwa i dymek po polsku
   return (
     <button
       data-sidebar="rail"

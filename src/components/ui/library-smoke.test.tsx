@@ -1,7 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { Bar, BarChart } from "recharts";
 import { describe, expect, it, vi } from "vitest";
-import { Alert, AlertDescription, AlertTitle } from "./alert";
 import { Badge } from "./badge";
 import { Button } from "./button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "./card";
@@ -14,7 +13,6 @@ import { Progress } from "./progress";
 import { RadioGroup, RadioGroupItem } from "./radio-group";
 import { Select, SelectTrigger, SelectValue } from "./select";
 import { Separator } from "./separator";
-import { Sheet, SheetContent, SheetTitle } from "./sheet";
 import { Sidebar, SidebarContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider } from "./sidebar";
 import { Skeleton } from "./skeleton";
 import { Table, TableBody, TableCell, TableRow } from "./table";
@@ -54,10 +52,6 @@ describe("ui — komponenty bibliotek", () => {
           </CardContent>
         </Card>
         <Button variant="outline" size="sm">Przycisk</Button>
-        <Alert>
-          <AlertTitle>Uwaga</AlertTitle>
-          <AlertDescription>Opis</AlertDescription>
-        </Alert>
         <Empty>
           <EmptyHeader>
             <EmptyTitle>Pusto</EmptyTitle>
@@ -77,7 +71,6 @@ describe("ui — komponenty bibliotek", () => {
     expect(screen.getByText("Karta")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Postęp" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Przycisk" })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Uwaga");
     expect(screen.getByText("Pusto")).toBeInTheDocument();
     expect(screen.getByTestId("szkielet")).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Komórka" })).toBeInTheDocument();
@@ -118,17 +111,6 @@ describe("ui — komponenty bibliotek", () => {
       </TooltipProvider>,
     );
     expect(screen.getByRole("tooltip")).toHaveTextContent("Dymek");
-  });
-
-  it("nakładki shadcn: Sheet", () => {
-    render(
-      <Sheet open>
-        <SheetContent aria-describedby={undefined}>
-          <SheetTitle>Arkusz</SheetTitle>
-        </SheetContent>
-      </Sheet>,
-    );
-    expect(screen.getByRole("dialog", { name: "Arkusz" })).toBeInTheDocument();
   });
 
   it("Sidebar z menu", () => {

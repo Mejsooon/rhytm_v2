@@ -237,7 +237,11 @@ describe("TodayView — ?szybko=blok", () => {
 describe("TodayView — web", () => {
   it("wejście kart (motion): HTML z serwera hydratuje się bez rozjazdu, karty i nagłówek mają data-wejscie", async () => {
     const kontener = document.createElement("div");
-    kontener.innerHTML = renderToString(<TodayView data={pelne()} name="Mejson" />);
+    const html = renderToString(<TodayView data={pelne()} name="Mejson" />);
+    kontener.innerHTML = html;
+    // Treść widoczna przed hydratacją: wejście motion przesuwa karty, ale ich nie ukrywa (motion pisze opacity:0.001)
+    const ukryte = [...kontener.querySelectorAll<HTMLElement>("[data-wejscie]")].filter((el) => el.style.opacity !== "");
+    expect(ukryte).toHaveLength(0);
     document.body.appendChild(kontener);
     const bledy = vi.fn();
     const konsola = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -266,6 +270,11 @@ describe("TodayView — web", () => {
     // Pasek górny bez zmian: zegar z miastem, zakres tygodnia, „Dodaj blok”
     expect(web.getByText("10:20 · Warszawa")).toBeInTheDocument();
     expect(web.getByRole("link", { name: "16 – 22 lis" })).toHaveAttribute("href", "/kalendarz");
+    // Przyciski paska i zakres wykresu na shadcn (Button, ToggleGroup)
+    expect(web.getByRole("link", { name: "16 – 22 lis" })).toHaveAttribute("data-slot", "button");
+    expect(web.getByRole("button", { name: "Dodaj blok" })).toHaveAttribute("data-slot", "button");
+    expect(web.getByRole("button", { name: "Więcej sposobów dodawania" })).toHaveAttribute("data-slot", "button");
+    expect(web.getByRole("radiogroup", { name: "Zakres wykresu" })).toHaveAttribute("data-slot", "toggle-group");
   });
 
   it("od 18:00 „Dobry wieczór”", () => {

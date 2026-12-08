@@ -32,7 +32,7 @@ export type Activity = {
 type Week = Array<Activity | undefined>;
 
 export type Labels = {
-  // Podpis SVG (dymek przeglądarki); w rhytm po polsku
+  // rhytm: podpis SVG (dymek przeglądarki) z `labels.title` zamiast stałego „Contribution Graph”
   title?: string;
   months?: string[];
   weekdays?: string[];

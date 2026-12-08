@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import type { TodayData } from "./load-today";
 import type { TodayBlock } from "./status-model";
 import { doneKpi, focusToday } from "./today-stats";
+import { wejscie } from "./wejscie";
 
 // Card z wejściem przez motion (makieta CMToday: .rise .6s, opóźnienia kolejnych kart)
 const RuchomaKarta = motion.create(Card);
@@ -71,7 +72,7 @@ function Karta({
       role="region"
       aria-labelledby={id}
       className="gap-1.5 rounded-[14px] border-[#ececef] bg-white px-4 py-[14px] shadow-[0_1px_2px_rgba(16,24,40,.04)]"
-      data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: delay / 1000 }}
+      {...wejscie(delay / 1000)}
     >
       <CardHeader className="flex flex-col gap-1.5 px-0">
         <CardDescription

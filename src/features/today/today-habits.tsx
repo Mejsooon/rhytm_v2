@@ -10,9 +10,9 @@ import Link from "next/link";
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
 import { Flame, ListChecks } from "lucide-react";
 
-import { Button } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -22,6 +22,7 @@ import { describeSchedule } from "@/features/habits/text";
 import { cn } from "@/lib/utils";
 
 import type { TodayHabit } from "./model";
+import { wejscie } from "./wejscie";
 
 export function TodayHabits({
   habits,
@@ -147,7 +148,7 @@ export function TodayHabits({
     <motion.section
       aria-labelledby={id}
       className="min-w-0 rounded-[14px] border border-[#ececef] bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)]"
-      data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.32 }}
+      {...wejscie(0.32)}
     >
       <div className="flex items-center justify-between gap-2 px-[18px] pt-4">
         <div className="flex items-center">
@@ -180,10 +181,16 @@ export function TodayHabits({
             Codziennie albo w wybrane dni. Odhaczasz je tutaj, a serie liczą się same.
           </span>
           <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
-            <Button variant="primary" size="sm" onClick={onCreate}>
+            {/* .btnp.s / .btn.s z makiety (28 px) na shadcn Button */}
+            <Button size="sm" onClick={onCreate} className="h-7 px-[9px] shadow-[0_1px_2px_rgba(0,0,0,.18)] hover:bg-primary-hover">
               Dodaj nawyk
             </Button>
-            <Button asChild variant="secondary" size="sm">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-7 border-input bg-white px-[9px] shadow-btn hover:bg-panel hover:text-foreground"
+            >
               <Link href="/nawyki">Zobacz przykłady</Link>
             </Button>
           </div>

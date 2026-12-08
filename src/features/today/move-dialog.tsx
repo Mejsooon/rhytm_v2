@@ -6,8 +6,9 @@
 import { useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
-import { Button, Chip, TimePicker } from "@/components/controls";
+import { TimePicker } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -32,7 +33,10 @@ const LBL = "block text-xs font-medium text-[#52525b]";
 const SEG = "rounded-[9px] bg-[#f0f0f2] p-[3px]";
 const SEG_BTN =
   "h-7 rounded-[7px] px-3 text-[#52525b] hover:bg-transparent hover:text-[#18181b] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:bg-white data-[state=on]:text-[#18181b] data-[state=on]:shadow-[0_1px_2px_rgba(0,0,0,.08)]";
-// Chip dnia jak Chip variant="solid" (zaznaczony = ciemne wypełnienie)
+// Przyciski stopki (.btn / .btnp z makiety, 32 px) na shadcn Button
+const BTN_OBW = "h-8 border-input bg-white px-[11px] shadow-btn hover:bg-panel hover:text-foreground";
+const BTN_P = "h-8 px-[11px] shadow-[0_1px_2px_rgba(0,0,0,.18)] hover:bg-primary-hover";
+// Chip dnia, powodu i wolnego startu jak Chip variant="solid" (zaznaczony = ciemne wypełnienie)
 const DZIEN =
   "h-7 rounded-[8px] border border-input bg-white px-[9px] text-foreground shadow-xs hover:bg-panel hover:text-foreground focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-none";
 
@@ -140,13 +144,21 @@ export function MoveDialog({
             {opcja === "leave" && (
               <div className={SUBP}>
                 <span className={LBL}>Powód (opcjonalnie)</span>
-                <div role="group" aria-label="Powód" className="flex flex-wrap gap-1.5">
+                <ToggleGroup
+                  type="single"
+                  aria-label="Powód"
+                  value={powod ?? ""}
+                  // Drugi klik w wybrany powód odznacza go ("" = bez powodu)
+                  onValueChange={(v) => setPowod((v || null) as MissReason | null)}
+                  spacing={1.5}
+                  className="flex-wrap"
+                >
                   {(Object.keys(POWODY) as MissReason[]).map((r) => (
-                    <Chip key={r} variant="solid" selected={powod === r} onClick={() => setPowod(powod === r ? null : r)}>
+                    <ToggleGroupItem key={r} value={r} className={DZIEN}>
                       {POWODY[r]}
-                    </Chip>
+                    </ToggleGroupItem>
                   ))}
-                </div>
+                </ToggleGroup>
               </div>
             )}
             <label className={OPT}>
@@ -240,22 +252,24 @@ export function MoveDialog({
                             : (close) => (
                               <div className="flex flex-col gap-1.5">
                                 <span className={LBL}>Wolne w kalendarzu</span>
-                                <div role="group" aria-label="Wolne w kalendarzu" className="flex flex-wrap gap-1.5">
+                                <ToggleGroup
+                                  type="single"
+                                  aria-label="Wolne w kalendarzu"
+                                  value={String(wlasny.startMin)}
+                                  // Wybór startu zamyka dymek; klik w już wybrany start ("") też
+                                  onValueChange={(v) => {
+                                    if (v) setWlasny({ ...wlasny, startMin: Number(v) });
+                                    close();
+                                  }}
+                                  spacing={1.5}
+                                  className="flex-wrap"
+                                >
                                   {wolne.map((s) => (
-                                    <Chip
-                                      key={s}
-                                      variant="solid"
-                                      selected={wlasny.startMin === s}
-                                      onClick={() => {
-                                        setWlasny({ ...wlasny, startMin: s });
-                                        close();
-                                      }}
-                                      className="tabular-nums"
-                                    >
+                                    <ToggleGroupItem key={s} value={String(s)} className={`${DZIEN} tabular-nums`}>
                                       {godz(s)}
-                                    </Chip>
+                                    </ToggleGroupItem>
                                   ))}
-                                </div>
+                                </ToggleGroup>
                               </div>
                             )
                         }
@@ -271,10 +285,10 @@ export function MoveDialog({
           </RadioGroup>
         </div>
         <div className="flex flex-none flex-wrap items-center justify-end gap-2 rounded-b-[13px] border-t border-border bg-panel px-6 py-4">
-          <Button type="button" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} className={BTN_OBW}>
             Anuluj
           </Button>
-          <Button type="button" variant="primary" onClick={zapisz} disabled={zajete}>
+          <Button type="button" onClick={zapisz} disabled={zajete} className={BTN_P}>
             {napis}
           </Button>
         </div>

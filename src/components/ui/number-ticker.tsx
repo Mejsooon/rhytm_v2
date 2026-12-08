@@ -1,9 +1,8 @@
 "use client"
 
-// Magic UI NumberTicker, poprawiony pod Rhytm:
-// - serwer i pierwszy render pokazują wartość końcową (bez skoku od 0 i bez rozjazdu hydratacji),
-// - animacja tylko przy zmianie wartości (jak licznik w skrypcie makiety CMToday) i tylko przy dozwolonym ruchu,
-// - format pl-PL (przecinek) albo własny `format`, kolor dziedziczony (bez text-black).
+// rhytm: serwer i pierwszy render pokazują wartość końcową (bez skoku od 0 i bez rozjazdu hydratacji)
+// rhytm: animacja tylko przy zmianie wartości (jak licznik w skrypcie makiety CMToday) i tylko przy dozwolonym ruchu
+// rhytm: format pl-PL (przecinek) albo własny `format`, kolor dziedziczony (bez text-black)
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef } from "react"
 import { useMotionValue, useSpring } from "motion/react"
 

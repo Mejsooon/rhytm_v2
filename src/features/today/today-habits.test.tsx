@@ -109,6 +109,8 @@ describe("TodayHabits", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Zobacz przykłady" })).toHaveAttribute("href", "/nawyki");
+    expect(screen.getByRole("link", { name: "Zobacz przykłady" })).toHaveAttribute("data-slot", "button");
+    expect(screen.getByRole("button", { name: "Dodaj nawyk" })).toHaveAttribute("data-slot", "button");
     await userEvent.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
     expect(onCreate).toHaveBeenCalled();
   });

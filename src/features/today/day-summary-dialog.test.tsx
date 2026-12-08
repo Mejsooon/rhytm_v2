@@ -68,7 +68,7 @@ describe("DaySummaryDialog", () => {
     const dlg = screen.getByRole("dialog", { name: "Podsumuj dzień" });
     expect(dlg.className).toContain("w-[min(680px,calc(100vw-32px))]");
     expect(within(dlg).getByText("Wtorek, 17 listopada · 4 bloki czekają na decyzję")).toBeInTheDocument();
-    expect(screen.getAllByRole("radiogroup").map((g) => g.getAttribute("aria-label"))).toEqual([
+    expect(screen.getAllByRole("radiogroup", { name: /^Status:/ }).map((g) => g.getAttribute("aria-label"))).toEqual([
       "Status: Wykład — Systemy operacyjne",
       "Status: Trening",
       "Status: Nauka do kolokwium",
@@ -109,9 +109,9 @@ describe("DaySummaryDialog", () => {
   it("Niezrobione → chipy powodu; Przenieś → „Na” z pierwszą propozycją i listą wolnych terminów", () => {
     okno();
     // Na starcie chipy ma tylko „Czytanie”
-    const powody = screen.getAllByRole("group", { name: "Powód" });
+    const powody = screen.getAllByRole("radiogroup", { name: "Powód" });
     expect(powody).toHaveLength(1);
-    expect(within(powody[0]).getAllByRole("button").map((b) => b.textContent)).toEqual([
+    expect(within(powody[0]).getAllByRole("radio").map((b) => b.textContent)).toEqual([
       "Brak czasu",
       "Zmęczenie",
       "Coś wypadło",
@@ -127,18 +127,24 @@ describe("DaySummaryDialog", () => {
     // Radix Select: aria-selected idzie za fokusem, wybór niesie data-state
     expect(opcje[0]).toHaveAttribute("data-state", "checked");
     expect(opcje[0]).toHaveAccessibleName("Jutro, śr 18.11 · 15:00–16:30 pierwsze wolne 1 h 30 min");
+    // Ptaszek wybranej opcji zielony (#2f5239 z makiety), nie szary z shadcn
+    expect(opcje[0].className).toContain("[&_svg]:text-[#2f5239]!");
     const druga = opcje[1].querySelector("b")!.textContent;
     fireEvent.click(opcje[1]);
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: `Przenieś „Nauka do kolokwium” na: ${druga}` })).toBeInTheDocument();
     // Niezrobione w „Nauce” pokazuje drugi zestaw chipów i chowa „Na”
     fireEvent.click(within(status("Nauka do kolokwium")).getByRole("radio", { name: "Niezrobione" }));
-    expect(screen.getAllByRole("group", { name: "Powód" })).toHaveLength(2);
+    expect(screen.getAllByRole("radiogroup", { name: "Powód" })).toHaveLength(2);
     expect(screen.queryByText("Na", { selector: "span:not([aria-hidden])" })).not.toBeInTheDocument();
   });
 
   it("„Resztę oznacz jako zrobione” bez zapisu; „Później” zamyka", () => {
     const p = okno();
+    // Stopka na shadcn Button
+    for (const n of ["Resztę oznacz jako zrobione", "Później", "Zapisz (4)"]) {
+      expect(screen.getByRole("button", { name: n })).toHaveAttribute("data-slot", "button");
+    }
     fireEvent.click(screen.getByRole("button", { name: "Resztę oznacz jako zrobione" }));
     for (const t of ["Wykład — Systemy operacyjne", "Trening", "Nauka do kolokwium", "Czytanie"]) {
       expect(wybrane(t)).toBe("Zrobione");
@@ -150,7 +156,12 @@ describe("DaySummaryDialog", () => {
 
   it("Zapisz (4) → onSave z 4 pozycjami", async () => {
     const p = okno();
-    fireEvent.click(within(screen.getByRole("group", { name: "Powód" })).getByRole("button", { name: "Zmęczenie" }));
+    const zmeczenie = within(screen.getByRole("radiogroup", { name: "Powód" })).getByRole("radio", { name: "Zmęczenie" });
+    // Drugi klik odznacza powód, trzeci znowu go wybiera
+    fireEvent.click(zmeczenie);
+    fireEvent.click(zmeczenie);
+    expect(zmeczenie).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(zmeczenie);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Zapisz (4)" }));
     });

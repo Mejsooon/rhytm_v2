@@ -212,11 +212,10 @@
   }
 }
 
-/* Wejście kart Dziś (motion, data-wejscie): bez JS i przy ograniczonym ruchu karty od razu widoczne,
-   bo styl startowy z SSR (opacity 0) inaczej zostałby na ekranie */
-@media (scripting: none), (prefers-reduced-motion: reduce) {
+/* Wejście kart Dziś (motion, data-wejscie): styl startowy z SSR to tylko przesunięcie o 10 px (bez opacity).
+   Bez JS, przy ograniczonym ruchu i na wydruku karty stoją od razu na miejscu */
+@media (scripting: none), (prefers-reduced-motion: reduce), print {
   [data-wejscie] {
-    opacity: 1 !important;
     transform: none !important;
   }
 }

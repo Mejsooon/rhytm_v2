@@ -8,7 +8,7 @@ import { useId, useState } from "react";
 import { Bar, BarChart, BarStack, CartesianGrid, Cell, Rectangle, XAxis, YAxis, type BarShapeProps } from "recharts";
 import { motion } from "motion/react";
 
-import { Button } from "@/components/controls";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { Progress } from "@/components/ui/progress";
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import type { TodayData } from "./load-today";
 import type { TodayBlock } from "./status-model";
 import { PASTEL, blockStreak, dayHero, nextUp, topCategory, weekBars, weekCounts } from "./today-stats";
+import { wejscie } from "./wejscie";
 
 // Card z wejściem przez motion (makieta CMToday: .rise .6s, opóźnienia kolejnych kart)
 const RuchomaKarta = motion.create(Card);
@@ -87,7 +88,7 @@ export function HeroCard({
   if (empty) {
     const kategorie = data.categories.filter((c) => !c.hidden).slice(0, 4);
     return (
-      <RuchomaKarta role="region" aria-labelledby={id} className={sekcja} data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.12 }}>
+      <RuchomaKarta role="region" aria-labelledby={id} className={sekcja} {...wejscie(0.12)}>
         <div className="flex min-w-0 flex-col">
           {etykieta}
           <h2 id={id} className={tytulKlasa}>Tu zobaczysz rytm swojego tygodnia</h2>
@@ -101,9 +102,11 @@ export function HeroCard({
             Dodaj pierwszy blok, a tu pojawi się postęp dnia i wykres tygodnia.
           </p>
           <div>
+            {/* .btn.lime z makiety (34 px, bez cienia), jak „Podsumuj dzień” */}
             <Button
+              variant="outline"
               onClick={onAddBlock}
-              className="h-[34px] rounded-[8px] border-[#ecd77d] bg-[#f6e7a6] px-3 text-[#3d3206] hover:bg-[#f1dd86] hover:text-[#3d3206]"
+              className="h-[34px] gap-1.5 rounded-[8px] border-[#ecd77d] bg-[#f6e7a6] px-3 text-[#3d3206] shadow-none hover:bg-[#f1dd86] hover:text-[#3d3206]"
             >
               <Plus size={15} aria-hidden="true" />
               Dodaj pierwszy blok
@@ -238,7 +241,7 @@ export function HeroCard({
   const wzor = (key: string) => `kreski-${id.replace(/[^a-zA-Z0-9]/g, "")}-${key}`;
 
   return (
-    <RuchomaKarta role="region" aria-labelledby={id} className={sekcja} data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.06 }}>
+    <RuchomaKarta role="region" aria-labelledby={id} className={sekcja} {...wejscie(0.06)}>
       <div className="flex min-w-0 flex-col">
         {etykieta}
         <h2 id={id} className={tytulKlasa}>{tytul}</h2>

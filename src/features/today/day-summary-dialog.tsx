@@ -6,8 +6,8 @@ import { useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { Calendar, Star } from "lucide-react";
 
-import { Button, Chip } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -27,6 +27,13 @@ type Wybor = { s: "done" | "missed" | "move"; reason: MissReason | null; slot: n
 
 const DNI = ["pn", "wt", "śr", "czw", "pt", "sob", "nd"];
 const CHIP_INNE = { bg: "#f4f4f5", fg: "#3f3f46" };
+// Przyciski stopki (.btng / .btn / .btnp z makiety, 32 px) na shadcn Button
+const BTN_G = "h-8 px-[11px] hover:text-foreground";
+const BTN_OBW = "h-8 border-input bg-white px-[11px] shadow-btn hover:bg-panel hover:text-foreground";
+const BTN_P = "h-8 px-[11px] shadow-[0_1px_2px_rgba(0,0,0,.18)] hover:bg-primary-hover";
+// Chip powodu jak Chip variant="solid" (zaznaczony = ciemne wypełnienie), jak dni w „Zostaw albo przenieś”
+const POWOD =
+  "h-7 rounded-[8px] border border-input bg-white px-[9px] text-foreground shadow-xs hover:bg-panel hover:text-foreground focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-none";
 
 export function DaySummaryDialog({
   blocks,
@@ -181,18 +188,21 @@ export function DaySummaryDialog({
                   {`Sugestia: ${sug.verdict} — ${sug.detail}`}
                 </span>
                 {w.s === "missed" && (
-                  <div role="group" aria-label="Powód" className="flex flex-wrap gap-1.5 pl-10">
+                  <ToggleGroup
+                    type="single"
+                    aria-label="Powód"
+                    value={w.reason ?? ""}
+                    // Drugi klik w wybrany powód odznacza go ("" = bez powodu)
+                    onValueChange={(r) => ustaw(b, { reason: (r || null) as MissReason | null })}
+                    spacing={1.5}
+                    className="flex-wrap pl-10"
+                  >
                     {(Object.keys(POWODY) as MissReason[]).map((r) => (
-                      <Chip
-                        key={r}
-                        variant="solid"
-                        selected={w.reason === r}
-                        onClick={() => ustaw(b, { reason: w.reason === r ? null : r })}
-                      >
+                      <ToggleGroupItem key={r} value={r} className={POWOD}>
                         {POWODY[r]}
-                      </Chip>
+                      </ToggleGroupItem>
                     ))}
-                  </div>
+                  </ToggleGroup>
                 )}
                 {w.s === "move" && cel && (
                   // .mvto: „Na” + .sel-t z wybraną propozycją; lista .sel-p w portalu nad oknem (z-[70])
@@ -226,10 +236,14 @@ export function DaySummaryDialog({
                             <SelectItem
                               key={`${p.date}:${p.startMin}`}
                               value={String(i)}
-                              className="cursor-pointer rounded-[8px] py-[7px] pl-2 text-[#18181b] focus:bg-[#f4f4f5] focus:text-[#18181b] data-[state=checked]:bg-[#f4f4f5] *:[span]:last:flex-col *:[span]:last:items-start *:[span]:last:gap-0 *:[span]:last:min-w-0"
+                              // Ptaszek zielony z makiety; `!`, bo shadcn barwi svg na szaro regułą o wyższej specyficzności
+                              className="cursor-pointer rounded-[8px] py-[7px] pl-2 text-[#18181b] focus:bg-[#f4f4f5] focus:text-[#18181b] data-[state=checked]:bg-[#f4f4f5] [&_svg]:text-[#2f5239]!"
                             >
-                              <b className="truncate text-[13px] font-medium tabular-nums">{p.label}</b>{" "}
-                              <span className="truncate text-[11px] leading-[14px] text-[#71717a]">{p.why}</span>
+                              {/* Termin w dwóch liniach (.sel-p): własna kolumna zamiast nadpisywania spanu Radix */}
+                              <span className="flex min-w-0 flex-col">
+                                <b className="truncate text-[13px] font-medium tabular-nums">{p.label}</b>{" "}
+                                <span className="truncate text-[11px] leading-[14px] text-[#71717a]">{p.why}</span>
+                              </span>
                             </SelectItem>
                           ))}
                         </SelectGroup>
@@ -243,13 +257,13 @@ export function DaySummaryDialog({
           {n === 0 && <p className="m-0 text-sm text-muted-foreground">Nic nie czeka na potwierdzenie.</p>}
         </div>
         <div className="flex flex-none flex-wrap items-center justify-end gap-2 rounded-b-[13px] border-t border-border bg-panel px-6 py-4">
-          <Button type="button" variant="ghost" onClick={wszystkoZrobione} className="mr-auto">
+          <Button type="button" variant="ghost" onClick={wszystkoZrobione} className={`${BTN_G} mr-auto`}>
             Resztę oznacz jako zrobione
           </Button>
-          <Button type="button" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} className={BTN_OBW}>
             Później
           </Button>
-          <Button type="button" variant="primary" onClick={zapisz} disabled={zajete || n === 0}>
+          <Button type="button" onClick={zapisz} disabled={zajete || n === 0} className={BTN_P}>
             {`Zapisz (${n})`}
           </Button>
         </div>

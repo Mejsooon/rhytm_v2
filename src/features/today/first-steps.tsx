@@ -20,6 +20,7 @@ import { rowsForm } from "@/features/pages/rows-label";
 import type { ActionResult } from "@/lib/action-result";
 import { setFirstStep, setFirstStepsHidden } from "./actions";
 import type { FirstStepKey } from "./first-steps-model";
+import { wejscie } from "./wejscie";
 
 // Card z wejściem przez motion (makieta CMToday: .rise .6s, opóźnienia kolejnych kart)
 const RuchomaKarta = motion.create(Card);
@@ -181,7 +182,7 @@ export function FirstSteps({
       role="region"
       aria-labelledby="pierwsze-kroki"
       className="gap-0 rounded-[14px] border-[#ececef] bg-white py-0 shadow-[0_1px_2px_rgba(16,24,40,.04)]"
-      data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.06 }}
+      {...wejscie(0.06)}
     >
       <CardHeader className="flex items-center justify-between gap-2 px-[18px] pt-4 pb-1">
         <CardTitle role="heading" aria-level={2} className="m-0 flex items-center text-[15px] leading-5 font-semibold">

@@ -167,6 +167,7 @@ describe("HeroCard", () => {
     expect(screen.getByRole("img", { name: "Brak bloków na dziś" })).toBeInTheDocument();
     expect(screen.getByText("brak planu")).toBeInTheDocument();
     expect(screen.getByText("zacznij dziś")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dodaj pierwszy blok" })).toHaveAttribute("data-slot", "button");
     await userEvent.click(screen.getByRole("button", { name: "Dodaj pierwszy blok" }));
     expect(onAddBlock).toHaveBeenCalledOnce();
   });

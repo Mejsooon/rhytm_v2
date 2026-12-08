@@ -43,6 +43,8 @@ import {
 // Zrzuty ekranów do ręcznego porównania z makietami. Test pada tylko, gdy strona się nie renderuje.
 // Zrzuty: test-results/visual/<ekran>-<web|mobile>.png; zrzuty makiet: `pnpm mockups:shots` → test-results/mockups/<Makieta>.png.
 const KATALOG = "test-results/visual";
+// Zrzuty bez animacji JS (wejście kart motion, NumberTicker): stabilny obraz, jak reguła reduced-motion w globals.css
+test.use({ reducedMotion: "reduce" });
 
 async function zrzut(page: Page, ekran: string, projekt: string) {
   mkdirSync(KATALOG, { recursive: true });

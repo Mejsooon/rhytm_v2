@@ -10,7 +10,7 @@ function Progress({
   max,
   ...props
 }: React.ComponentProps<typeof ProgressPrimitive.Root>) {
-  // Poprawka: value i max idą do Radix (aria-valuenow, aria-valuemax), wypełnienie liczone względem max
+  // rhytm: value i max idą do Radix (aria-valuenow, aria-valuemax), wypełnienie liczone względem max
   const procent = ((value || 0) / (max || 100)) * 100
   return (
     <ProgressPrimitive.Root

@@ -16,6 +16,7 @@ import {
 import { heatmapWeeks, longestStreak, type Checks, type Habit } from "@/features/habits/model";
 import { rowsForm } from "@/features/pages/rows-label";
 import { cn } from "@/lib/utils";
+import { wejscie } from "./wejscie";
 
 const POZIOMY = ["#f0f0f2", "#cfe2d4", "#97c2a2", "#5c9469", "#2f5239"];
 const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
@@ -63,7 +64,7 @@ export function HabitsYear({
     <motion.section
       aria-labelledby={id}
       className="min-w-0 rounded-[14px] border border-[#ececef] bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)]"
-      data-wejscie="" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.36 }}
+      {...wejscie(0.36)}
     >
       <div className="flex items-center justify-between gap-2 px-[18px] pt-4">
         <h2 id={id} className="m-0 text-[15px] leading-5 font-semibold">
