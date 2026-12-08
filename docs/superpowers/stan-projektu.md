@@ -1,9 +1,10 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-05 (etap 7 web scalony `add6941`, migracja na produkcji; poprawki onboardingu scalone; następny: etap 8 Filmy, web).
+Ostatnia aktualizacja: 2026-12-08 (Dziś v3 na `feat/dzis-v3`, CI zielone; czeka na migrację Mejsona i „scal do main”).
 
 ## Następny krok (start w nowym czacie)
 
+0. **Dziś v3 (gałąź `feat/dzis-v3`)**: Mejson uruchamia migrację `20261216100000_statusy_blokow.sql` z tej gałęzi **przed** scaleniem: `pnpm exec supabase db push --remote`; potem sprawdzenie listy migracji na produkcji, „scal do main” (`--no-ff`, testy na połączonym kodzie). Lista „Do decyzji” w `dziennik/2026-12-08.md`.
 1. **Etap 8 web: Filmy i seriale**, nowy moduł, na sygnał Mejsona. Gałąź `feat/northwind-etap-8-filmy` od `main`.
    - Najpierw krótki projekt modelu danych w `specs/` (etap 8–12 to małe osobne aplikacje, nie szablony tabel; do ich czasu moduł nie pojawia się w katalogu).
    - Decyzja Mejsona (4.12): Filmy od początku mają pola **Sezon** i **Odcinek**, żeby karta „Oglądam teraz” z przyciskami „+1 odcinek” i „Koniec sezonu” działała.
@@ -60,6 +61,7 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 
 ## W toku
 
+- **Dziś v3 (8.12, gałąź `feat/dzis-v3`)**: nowy ekran Dziś z makiety CMToday z potwierdzaniem bloków („Do potwierdzenia”, „Zostaw albo przenieś”, „Podsumuj dzień”), nowy pasek boczny i górny pasek w całym webie; telefon bez zmian. Spec `specs/2026-12-08-dzis-v3.md`, plan `plans/2026-12-08-dzis-v3.md`, dziennik `dziennik/2026-12-08.md`. **Migracja `20261216100000_statusy_blokow.sql` idzie PRZED scaleniem** (kod wymaga tabeli `block_statuses`).
 - **Poprawki onboardingu (5.12):** kreator na całą wysokość okna (PR 45, `f04be76`) i kroki bez czekania na serwer, zapis w tle (PR 46, `ceffbbc`). Dziennik `dziennik/2026-12-05.md`.
 - **Etap 7 web (Northwind)** scalony 4.12 (PR 44, `add6941`); migracja `20261215100000_powiadomienia_nowe_rodzaje.sql` na produkcji (sprawdzone 5.12). Zadania 1-12 zrobione (konto z panelem podglądu, onboarding w 5 krokach, układ Ustawień i „Wygląd i region”, Plan i płatności z oknem anulowania Pro, ⌘K z zakresami, Pomoc, 404/500, pasek offline, nowe powiadomienia: trening w planie, rekordy, serie nawyków, odnowione), testy lokalne zielone; PR do otwarcia, scalenie po zielonym CI i „scal do main”. **Migracja `20261215100000_powiadomienia_nowe_rodzaje.sql` czeka na Mejsona i idzie PO scaleniu i wdrożeniu kodu na Vercel:** `pnpm exec supabase db push --remote` (kod działa na starej bazie; cztery nowe przełączniki powiadomień pojawią się dopiero po niej; odwrotna kolejność gubi pushe). Projekt: `specs/2026-12-04-northwind-etap-7-web.md`, plan: `plans/2026-12-04-northwind-etap-7-web.md`, dziennik `dziennik/2026-12-04.md`, odłożone: `odlozone.md`. Dalej: etapy 8-12 web (Filmy, Przepisy, Kursy, Podróże, Budżet), na sygnał Mejsona.
 - **Pakiet „Redesign webu” (2026-12-04, gałąź `feat/redesign-webu`)** scalony `0dba856` (PR 43), bez migracji; czeka na sprawdzenie przez Mejsona. Projekt: `specs/2026-12-04-redesign-webu.md`, plan: `plans/2026-12-04-redesign-webu.md`. Web dopasowany do odświeżonych makiet (logo i pasek boczny, zielony akcent, Dziś, Kalendarz, Sport, Nawyki i szczegóły nawyku, szybkie dodawanie, Książki i Subskrypcje, ⌘K, onboarding, Ustawienia); telefon zmienia się tylko w pięciu miejscach (logo, paleta kategorii, kolor „Studia”, ceny 9,99 zł, etykiety serii). Nowy test e2e: kalendarz w szczegółach nawyku. Do decyzji: dziennik `dziennik/2026-12-04.md`. Odłożone drobne: `odlozone.md`.

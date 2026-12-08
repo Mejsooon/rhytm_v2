@@ -428,3 +428,28 @@ Z przeglądów zadań 1-11 (ledger `.superpowers/sdd/2026-12-04-northwind-etap-7
 **Plan i płatności (zadanie 10)**
 - Pominięte: daty odnowienia, lista faktur, „Wznów” (płatności nieaktywne).
 
+
+## Dziś v3 (2026-12-08)
+Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.superpowers/sdd/2026-12-08-dzis-v3/progress.md`).
+
+**Dane i akcje**
+- `mostMoved` liczy datę przeniesienia w UTC i skumulowane `moves` wiersza (nie tylko z bieżącego tygodnia).
+- Zmiana całej serii (dzień tygodnia) nie przenosi statusów; minione wystąpienia nowego wzoru z 7 dni trafią do „Do potwierdzenia”.
+- Błąd odczytu `moves` traktowany jak 0; read-then-upsert nieatomowy.
+- `rest` przy równoległych żądaniach spoza UI może utworzyć pusty duplikat bloku (UI blokuje przycisk).
+- `saveDaySummary` nie sprawdza, czy wystąpienie się zaczęło (RLS pilnuje własności).
+- `split_block_series` przy `p_from` ≤ pierwszy dzień skasowałby statusy (ścieżka nieosiągalna z UI).
+- Limit 1000 wierszy statusów w `load-today.ts` (shortcut opisany w kodzie).
+- Brak profilu → dzisiejsze zakończone bloki jako „Do potwierdzenia”.
+
+**Ekran**
+- Błąd szybkiego statusu (✓, „Zakończ”, „Pomiń”) daje ogólny toast zamiast komunikatu akcji (`useTodayStore`).
+- Nieudane „Cofnij” nie daje drugiej szansy; częściowy błąd podsumowania nie odświeża danych pod oknem.
+- Chip w nagłówku nie wie o „Później” z karty „Teraz”.
+- Dzwonek pobiera `/api/powiadomienia` przy każdej nawigacji (montuje się z nagłówkiem).
+- Brak animacji wzrostu od zera przy wejściu; Segment w podsumowaniu 28 px zamiast 26; `span` nagłówka w `listbox`, bez strzałek.
+- Zaokrąglanie startów w propozycjach niespójne (15/30 min); `Busy` nie obsługuje bloków przez północ.
+
+**Testy i kod**
+- Brak testów: progu 15 pkt (para 14/15), sumowania `moves`, remisów, przełomu miesiąca, odmiany 1/5 bloków, zapisu z nie-pierwszą propozycją; e2e nie porównuje nowego `start_local` z klikniętą propozycją.
+- Zduplikowane drobiazgi (`DNI`, `liczba()`, formatery czasu) i nieużywany `_nowMin` w `doneKpi`.
