@@ -257,19 +257,19 @@ describe("TodayView", () => {
     expect(screen.getByRole("dialog", { name: "Szybkie dodawanie" })).toBeInTheDocument();
   });
 
-  it("nawyk na dziś: klik odhacza od razu (chip, licznik, pasek „Nawyki”), błąd nie występuje", async () => {
+  it("nawyk na dziś: klik odhacza od razu (kwadrat, licznik, pasek „Nawyki”), błąd nie występuje", async () => {
     setHabitCheck.mockResolvedValue({ ok: true });
     const d = dane();
     d.habits = [nawyk("h1", "Czytanie"), nawyk("h2", "Woda 2 l")];
     render(<TodayView data={d} name="Mejson" />);
     const web = within(screen.getByTestId("web-dzis"));
-    expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("0 z 2 zrobione");
+    expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("0/2");
     const czytanie = web.getByRole("button", { name: /Czytanie/ });
     expect(czytanie).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(czytanie);
     expect(setHabitCheck).toHaveBeenCalledWith("h1", "2026-11-17", true);
     expect(czytanie).toHaveAttribute("aria-pressed", "true");
-    expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("1 z 2 zrobione · Czytanie: seria 1 dzień");
+    expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("1/2");
   });
 
   it("nawyki są, ale żaden nie przypada na dziś: „Dodaj nawyk” otwiera okno, zamknięcie odświeża", async () => {

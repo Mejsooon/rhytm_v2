@@ -87,25 +87,25 @@ test.describe("Dziś (web)", () => {
     ).toBeChecked();
   });
 
-  test("chip nawyku „Czytanie” → odhaczony, podpis „1 z 1 zrobione”, także po odświeżeniu", async ({
+  test("kwadrat nawyku „Czytanie” → odhaczony, licznik „1/1”, także po odświeżeniu", async ({
     page,
   }, info) => {
     await zalozPelneDzis(page, info.project.name);
     const web = page.getByTestId("web-dzis");
     const nawyki = web.getByRole("region", { name: "Nawyki na dziś" });
-    const czytanie = nawyki.getByRole("button", { name: /Czytanie/ });
+    const czytanie = nawyki.getByRole("button", { name: /nawyk: Czytanie$/ });
     await expect(czytanie).toHaveAttribute("aria-pressed", "false");
-    await expect(nawyki).toContainText("0 z 1 zrobione");
+    await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("0/1");
 
     const zapis = poZapisie(page);
     await czytanie.click();
     await expect(czytanie).toHaveAttribute("aria-pressed", "true");
-    await expect(nawyki).toContainText("1 z 1 zrobione");
+    await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("1/1");
     await zapis;
 
     await page.reload();
     await expect(czytanie).toHaveAttribute("aria-pressed", "true");
-    await expect(nawyki).toContainText("1 z 1 zrobione");
+    await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("1/1");
   });
 
   test("„Dodaj blok” → okno → zapis → blok w tabeli planu i w bazie", async ({

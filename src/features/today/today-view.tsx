@@ -422,6 +422,8 @@ export function TodayView({
                 habits: data.habits,
                 checks: data.checks,
               })}
+              allHabits={data.habits}
+              checks={data.checks}
               onToggle={(habitId) => void toggleHabit(habitId, today)}
               onCreate={() => setNowyNawyk(true)}
               today={today}
