@@ -221,6 +221,17 @@
     transform: scaleX(1);
   }
 }
+/* Pulsująca kropka „TRWA” w karcie „Teraz” (CMToday: .pulse::after, keyframes pl) */
+@keyframes rh-pulse {
+  from {
+    transform: scale(.6);
+    opacity: .5;
+  }
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
 @keyframes rh-fade {
   from {
     opacity: 0;
