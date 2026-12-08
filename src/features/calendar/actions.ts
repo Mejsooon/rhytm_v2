@@ -233,13 +233,23 @@ export async function changeOccurrence(input: {
         message: "Nowe powtarzanie musi obejmować ten dzień.",
       };
     }
-    const { error } = await supabase.rpc("split_block_series", {
+    const { data: noweId, error } = await supabase.rpc("split_block_series", {
       p_block_id: block.id,
       p_from: plan.from,
       p_patch: plan.patch as Json,
       p_delete: plan.delete,
     });
     if (error) return { ok: false, message: BLAD_ZAPISU };
+
+    // Statusy wystąpień od dnia podziału idą do nowej serii. Błąd ignorujemy:
+    // status jest drugorzędny wobec zmiany w kalendarzu.
+    if (noweId) {
+      await supabase
+        .from("block_statuses")
+        .update({ block_id: noweId })
+        .eq("block_id", block.id)
+        .gte("occurrence_date", plan.from);
+    }
   }
 
   if (plan.kind === "deleteTasksAndCancel") {
@@ -326,6 +336,13 @@ export async function changeOccurrence(input: {
         zmiany.recurrence === undefined &&
         dataStartu !== dataBloku;
       if (przesunietyJednorazowy) {
+        // Status idzie za blokiem pod nową datę. Błąd ignorujemy:
+        // status jest drugorzędny wobec zmiany w kalendarzu.
+        await supabase
+          .from("block_statuses")
+          .update({ occurrence_date: dataStartu })
+          .eq("block_id", block.id)
+          .eq("occurrence_date", dataBloku);
         if (przypiete.length > 0) {
           const { error: bladPrzesuniecia } = await supabase
             .from("tasks")
