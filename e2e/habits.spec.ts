@@ -376,13 +376,13 @@ test.describe("Dziś: nawyki na dziś (web)", () => {
     await okno.getByRole("button", { name: "Dodaj nawyk" }).click();
     await expect(okno).toBeHidden();
 
-    const woda = nawyki.getByRole("button", { name: /nawyk: Woda$/ });
-    await expect(woda).toHaveAttribute("aria-pressed", "false");
+    const woda = nawyki.getByRole("checkbox", { name: /nawyk: Woda$/ });
+    await expect(woda).toHaveAttribute("aria-checked", "false");
     await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("0/1");
 
     const zapis = poZapisie(page);
     await woda.click();
-    await expect(woda).toHaveAttribute("aria-pressed", "true");
+    await expect(woda).toHaveAttribute("aria-checked", "true");
     await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("1/1");
     await zapis;
   });

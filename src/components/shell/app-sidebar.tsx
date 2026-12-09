@@ -13,31 +13,49 @@ import { PageMenu } from "@/features/pages/page-menu";
 import { HelpMenu } from "@/features/help/help-menu";
 import { openSearch } from "@/features/search/open-search";
 import { usePagesStore } from "@/features/pages/use-pages-store";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarSeparator,
+  useSidebar,
+} from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { AccountPopover, type SidebarUser } from "./account-popover";
 import { AddModuleMenu } from "./add-module-menu";
 import type { SidebarData } from "./load-sidebar";
 import { NAV_MODULES } from "./nav-items";
-import { useSidebarState } from "./sidebar-state";
 
-// Pozycja z NWSidebar: 32 px, odstęp 10 px, promień 8 px, 14 px / 500
+// Pozycja z NWSidebar: 32 px, odstęp 10 px, promień 8 px, 14 px / 500 (nadpisuje wygląd SidebarMenuButton;
+// fokus to nasz cień zamiast pierścienia shadcn)
 const POZYCJA =
-  "flex h-8 items-center gap-2.5 rounded-[8px] px-2 text-sm font-medium no-underline transition-colors outline-none focus-visible:shadow-focus";
+  "flex h-8 items-center gap-2.5 rounded-[8px] px-2 text-sm font-medium no-underline transition-colors outline-none focus-visible:shadow-focus focus-visible:ring-0";
 // Aktywna pozycja .sb-i: białe tło z ramką i cieniem, ikona w kolorze brand
-const TLO_AKTYWNE = "bg-white shadow-[0_0_0_1px_#e4e4e7,0_1px_2px_rgba(0,0,0,.05)]";
+// hover/active: shadcn SidebarMenuButton zmienia tło na szare — aktywna pozycja zostaje biała
+const TLO_AKTYWNE = "bg-white hover:bg-white active:bg-white shadow-[0_0_0_1px_#e4e4e7,0_1px_2px_rgba(0,0,0,.05)]";
 const POZYCJA_AKTYWNA = `${TLO_AKTYWNE} text-foreground [&>svg]:text-[#2f5239]`;
 // Nieaktywna: tekst #3f3f46, ikona #71717a, najechanie tło #f4f4f5
 const POZYCJA_ZWYKLA = "text-[#3f3f46] hover:bg-[#f4f4f5] hover:text-foreground [&>svg]:text-[#71717a]";
 // Nagłówek grupy .sb-g z odstępem 16 px
 const GRUPA = "text-xs font-medium text-[#71717a]";
+// SidebarGroupLabel: bez stałej wysokości 32 px i bez chowania w trybie ikon (szyna ma osobny układ)
+const GRUPA_SHADCN = "h-auto rounded-none";
 // Licznik .sb-c
 const LICZNIK = "ml-auto text-xs text-[#71717a] tabular-nums";
 
 // Szyna schowanego paska (.rail z NWTable): przyciski i linki 36 px, promień 8 px
+// (tryb ikon shadcn wymusza 32 px z !, więc nadpisujemy tym samym wariantem)
 const POZYCJA_SZYNY =
-  "grid size-9 flex-none place-items-center rounded-[8px] no-underline outline-none transition-colors focus-visible:shadow-focus";
+  "grid size-9 flex-none place-items-center rounded-[8px] no-underline outline-none transition-colors focus-visible:shadow-focus focus-visible:ring-0 group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0!";
 // Kreska między grupami szyny: 24 × 1 px, 6 px odstępu
-const KRESKA_SZYNY = "my-1.5 h-px w-6 flex-none bg-black/[.08]";
+// (Separator ma data-[orientation=horizontal]:w-full, więc szerokość nadpisujemy tym samym wariantem)
+const KRESKA_SZYNY = "mx-0 my-1.5 h-px w-6 flex-none bg-black/[.08] data-[orientation=horizontal]:w-6";
 
 // Kropka przypiętego nawyku: kolor wg % dni (NWSidebar: 92 zielony, 86 szałwia, 64 bursztyn)
 function kolorNawyku(procent: number) {
@@ -49,7 +67,8 @@ function kolorNawyku(procent: number) {
 // Stała pusta lista: nowa [] przy każdym renderze resetowałaby magazyn stron w pętli
 const BEZ_STRON: PageSummary[] = [];
 
-// Pasek boczny web (CMToday.dc.html, .sb-*): 240 px, przyklejony do góry, poniżej 800 px ukryty (jest TabBar).
+// Pasek boczny web (CMToday.dc.html, .sb-*) na shadcn Sidebar (wzór sidebar-07, collapsible="icon"): 240 px,
+// przyklejony do góry (fixed + odstęp shadcn), poniżej 800 px ukryty (jest TabBar). Wymaga SidebarStateProvider.
 // Kolejność: logo, „Szukaj”, Dziś…Nawyki i sen z licznikami, Ulubione (gdy są),
 // Moduły z „+” (Subskrypcje i Hasła pierwsze), Przypięte nawyki (gdy są), Pomoc, Ustawienia, Kosz, konto z planem.
 // Schowany (Ctrl+\) zamienia się w szynę 56 px z ikonami (NWSidebarCollapsed).
@@ -70,7 +89,8 @@ export function AppSidebar({
   pinned?: SidebarData["pinned"];
 }) {
   const sciezka = usePathname();
-  const { collapsed } = useSidebarState();
+  // Stan z SidebarProvider, którym steruje useSidebarState (ciasteczko rhytm_sidebar, Ctrl+\)
+  const collapsed = useSidebar().state === "collapsed";
   const store = usePagesStore(pages);
   const strony = store.pages;
   const widoczne = strony.filter((s) => !s.hidden);
@@ -165,70 +185,87 @@ export function AppSidebar({
   const subskrypcje = NAV_MODULES.find((m) => m.key === "subskrypcje")!;
 
   if (collapsed) {
+    // Szyna (NWSidebarCollapsed): shadcn Sidebar w trybie ikon, nazwy w dymkach SidebarMenuButton (tooltip)
     return (
-      <nav
-        aria-label="Główna nawigacja (zwinięta)"
-        className="sticky top-0 flex h-dvh w-14 flex-none flex-col items-center gap-0.5 overflow-y-auto border-r border-border-soft bg-panel px-2.5 py-2 text-foreground max-[799px]:hidden"
-      >
-        <span className="grid h-10 flex-none place-items-center">
-          <RhytmLogo size={16} />
-        </span>
-        <button
-          type="button"
-          onClick={openSearch}
-          aria-label="Szukaj"
-          title={`Szukaj · ${mac ? "⌘K" : "Ctrl K"}`}
-          className={cn(klasaSzyny(false), "cursor-pointer border-0 bg-transparent")}
+      <Sidebar collapsible="icon" className="border-border-soft">
+        <nav
+          aria-label="Główna nawigacja (zwinięta)"
+          className="flex h-full flex-col items-center gap-0.5 overflow-y-auto bg-panel px-2.5 py-2 text-foreground"
         >
-          <Search size={16} aria-hidden="true" />
-        </button>
-        <span aria-hidden="true" className={KRESKA_SZYNY} />
-        {/* Moduły stałe (Dziś…Nawyki, Hasła), potem Subskrypcje i moduły z katalogu */}
-        {[...NAV_MODULES.filter((m) => m.key !== "subskrypcje"), null, subskrypcje].map((m) =>
-          m === null ? (
-            <span key="kreska" aria-hidden="true" className={KRESKA_SZYNY} />
-          ) : (
-            <Link
-              key={m.key}
-              href={m.href}
-              aria-label={m.label}
-              title={m.label}
-              aria-current={aktywna(m.href) ? "page" : undefined}
-              className={klasaSzyny(aktywna(m.href))}
-            >
-              <m.icon size={16} aria-hidden="true" />
-            </Link>
-          ),
-        )}
-        {[...ulubione, ...pozostale].map((strona) => {
-          const href = `/strony/${strona.id}`;
-          const tytul = strona.title.trim() === "" ? "Bez tytułu" : strona.title;
-          return (
-            <Link
-              key={strona.id}
-              href={href}
-              aria-label={tytul}
-              title={tytul}
-              aria-current={aktywna(href) ? "page" : undefined}
-              className={klasaSzyny(aktywna(href))}
-            >
-              <PageIcon icon={strona.icon} size={16} />
-            </Link>
-          );
-        })}
-        <span className="min-h-6 flex-1" />
-        <HelpMenu email={user.email} compact />
-        <Link
-          href="/ustawienia/ogolne"
-          aria-label="Ustawienia"
-          title="Ustawienia"
-          aria-current={ustawieniaAktywne ? "page" : undefined}
-          className={klasaSzyny(ustawieniaAktywne)}
-        >
-          <Settings size={16} aria-hidden="true" />
-        </Link>
-        <AccountPopover user={user} compact />
-      </nav>
+          <SidebarHeader className="items-center gap-0.5 p-0">
+            <span className="grid h-10 flex-none place-items-center">
+              <RhytmLogo size={16} />
+            </span>
+            <SidebarMenu className="items-center">
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  type="button"
+                  onClick={openSearch}
+                  aria-label="Szukaj"
+                  tooltip={`Szukaj · ${mac ? "⌘K" : "Ctrl K"}`}
+                  className={cn(klasaSzyny(false), "cursor-pointer border-0 bg-transparent")}
+                >
+                  <Search size={16} aria-hidden="true" />
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarHeader>
+          <SidebarSeparator className={KRESKA_SZYNY} />
+          <SidebarContent className="flex-none items-center gap-0.5 overflow-visible group-data-[collapsible=icon]:overflow-visible">
+            {/* Moduły stałe (Dziś…Nawyki, Hasła), potem Subskrypcje i moduły z katalogu */}
+            <SidebarMenu className="items-center gap-0.5">
+              {NAV_MODULES.filter((m) => m.key !== "subskrypcje").map((m) => (
+                <SidebarMenuItem key={m.key}>
+                  <SidebarMenuButton asChild tooltip={m.label} className={klasaSzyny(aktywna(m.href))}>
+                    <Link href={m.href} aria-label={m.label} aria-current={aktywna(m.href) ? "page" : undefined}>
+                      <m.icon size={16} aria-hidden="true" />
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+            <SidebarSeparator className={KRESKA_SZYNY} />
+            <SidebarMenu className="items-center gap-0.5">
+              {[
+                { href: subskrypcje.href, tytul: subskrypcje.label, ikona: <subskrypcje.icon size={16} aria-hidden="true" /> },
+                ...[...ulubione, ...pozostale].map((strona) => ({
+                  href: `/strony/${strona.id}`,
+                  tytul: strona.title.trim() === "" ? "Bez tytułu" : strona.title,
+                  ikona: <PageIcon icon={strona.icon} size={16} />,
+                })),
+              ].map(({ href, tytul, ikona }) => (
+                <SidebarMenuItem key={href}>
+                  <SidebarMenuButton asChild tooltip={tytul} className={klasaSzyny(aktywna(href))}>
+                    <Link href={href} aria-label={tytul} aria-current={aktywna(href) ? "page" : undefined}>
+                      {ikona}
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarContent>
+          <span className="min-h-6 flex-1" />
+          <SidebarFooter className="items-center gap-0.5 p-0">
+            <SidebarMenu className="items-center gap-0.5">
+              <SidebarMenuItem>
+                <HelpMenu email={user.email} compact />
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="Ustawienia" className={klasaSzyny(ustawieniaAktywne)}>
+                  <Link
+                    href="/ustawienia/ogolne"
+                    aria-label="Ustawienia"
+                    aria-current={ustawieniaAktywne ? "page" : undefined}
+                  >
+                    <Settings size={16} aria-hidden="true" />
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+            <AccountPopover user={user} compact />
+          </SidebarFooter>
+        </nav>
+      </Sidebar>
     );
   }
 
@@ -237,7 +274,7 @@ export function AppSidebar({
     const href = `/strony/${strona.id}`;
     const tytul = strona.title.trim() === "" ? "Bez tytułu" : strona.title;
     return (
-      <div
+      <SidebarMenuItem
         key={strona.id}
         className={cn(
           "group relative rounded-[8px]",
@@ -299,15 +336,12 @@ export function AppSidebar({
             />
           </div>
         ) : (
-          <Link
-            href={href}
-            draggable
-            aria-current={aktywna(href) ? "page" : undefined}
-            className={cn(klasaPozycji(aktywna(href)), "pr-8")}
-          >
-            <PageIcon icon={strona.icon} size={16} />
-            <span className="min-w-0 flex-1 truncate">{tytul}</span>
-          </Link>
+          <SidebarMenuButton asChild className={cn(klasaPozycji(aktywna(href)), "pr-8")}>
+            <Link href={href} draggable aria-current={aktywna(href) ? "page" : undefined}>
+              <PageIcon icon={strona.icon} size={16} />
+              <span className="min-w-0 flex-1 truncate">{tytul}</span>
+            </Link>
+          </SidebarMenuButton>
         )}
         {edytowana !== strona.id && (
           <div className="absolute top-1 right-1">
@@ -328,7 +362,7 @@ export function AppSidebar({
             />
           </div>
         )}
-      </div>
+      </SidebarMenuItem>
     );
   };
 
@@ -356,161 +390,194 @@ export function AppSidebar({
       />
     );
 
+  // Pozycja menu: SidebarMenuButton z linkiem, nasze klasy .sb-i nadpisują wygląd shadcn
+  const pozycja = (href: string, tresc: React.ReactNode, klasa?: string, wlaczona = aktywna(href)) => (
+    <SidebarMenuItem>
+      <SidebarMenuButton asChild className={klasa ?? klasaPozycji(wlaczona)}>
+        <Link href={href} aria-current={wlaczona ? "page" : undefined}>
+          {tresc}
+        </Link>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+
   return (
-    <nav
-      aria-label="Główna nawigacja"
-      // Na telefonie nawigacja to dolny pasek
-      className="sticky top-0 hidden h-dvh w-[240px] flex-none flex-col gap-[3px] overflow-y-auto border-r border-border-soft bg-white px-2 py-3 text-sm text-foreground min-[800px]:flex"
-    >
-      {/* Logo z napisem (132 × 27,5) w wierszu 44 px; dzwonek i zwijanie są w górnym pasku ekranu */}
-      <div className="flex h-11 items-center gap-2 pr-1 pl-2">
-        <RhytmLogo size={27.5} withWordmark className="mr-auto" />
-      </div>
-
-      {/* „Szukaj” w ramce .sb-search (34 px) z keycapem; ⌘K / Ctrl+K robi to samo z klawiatury */}
-      <button
-        type="button"
-        onClick={openSearch}
-        className="mt-2 mb-2.5 flex h-[34px] flex-none cursor-pointer items-center gap-2 rounded-[8px] border border-[#ececef] bg-white px-2.5 text-left text-sm text-[#71717a] outline-none hover:bg-[#f4f4f5] focus-visible:shadow-focus"
-      >
-        <Search size={16} aria-hidden="true" />
-        <span className="flex-1">Szukaj</span>
-        <Kbd>{mac ? "⌘K" : "Ctrl K"}</Kbd>
-      </button>
-
-      {gorne.map(({ key, label, href, icon: Ikona }) => (
-        <Link key={key} href={href} aria-current={aktywna(href) ? "page" : undefined} className={klasaPozycji(aktywna(href))}>
-          <Ikona size={16} aria-hidden="true" />
-          <span>{label}</span>
-          {licznik(key) !== undefined && (
-            <>
-              {" "}
-              <span className={LICZNIK}>{licznik(key)}</span>
-            </>
-          )}
-        </Link>
-      ))}
-
-      {/* Wyjście kursora poza listy modułów czyści wskaźnik upuszczenia */}
-      <div
-        className="flex flex-col gap-0.5"
-        onDragLeave={(e) => {
-          const dokad = e.relatedTarget as Node | null;
-          if (dokad === null || !e.currentTarget.contains(dokad)) setNad(null);
-        }}
-      >
-        {/* „Ulubione” tylko z ulubionymi; w trakcie przeciągania pusta sekcja pokazuje strefę upuszczenia */}
-        {(ulubione.length > 0 || przeciagana !== null) && (
-          <>
-            <div {...celKonca(true)} className={cn(GRUPA, "px-2 pt-4 pb-1")}>
-              Ulubione
-            </div>
-            {ulubione.map(wiersz)}
-            {ulubione.length === 0 ? (
-              <div
-                {...celKonca(true)}
-                data-testid="strefa-ulubione"
-                className={cn(
-                  "mx-1 rounded-md border border-dashed bg-muted px-2 py-2 text-center text-xs text-muted-foreground",
-                  koniecAktywny(true) ? "border-primary bg-muted" : "border-border-strong",
-                )}
-              >
-                Upuść tutaj, aby dodać do ulubionych
-              </div>
-            ) : (
-              pasKonca(true)
-            )}
-          </>
-        )}
-
-        {/* „Moduły” z „+” (ghost xs, 16 px 4 px 4 px 8 px) */}
-        <div {...celKonca(false)} className="flex items-center justify-between pt-4 pr-1 pb-1 pl-2">
-          <span className={GRUPA}>Moduły</span>
-          <AddModuleMenu pages={strony} />
-        </div>
-        <Link
-          href={subskrypcje.href}
-          aria-current={aktywna(subskrypcje.href) ? "page" : undefined}
-          className={klasaPozycji(aktywna(subskrypcje.href))}
-        >
-          <subskrypcje.icon size={16} aria-hidden="true" />
-          <span>{subskrypcje.label}</span>
-          {counts.subskrypcje !== undefined && <span className={LICZNIK}>{counts.subskrypcje}</span>}
-        </Link>
-        <Link
-          href={hasla.href}
-          aria-current={aktywna(hasla.href) ? "page" : undefined}
-          className={klasaPozycji(aktywna(hasla.href))}
-        >
-          <hasla.icon size={16} aria-hidden="true" />
-          <span>{hasla.label}</span>
-          {counts.hasla !== undefined && (
-            <>
-              {" "}
-              <span className={LICZNIK}>{counts.hasla}</span>
-            </>
-          )}
-        </Link>
-        {pozostale.map(wiersz)}
-        {pasKonca(false)}
-      </div>
-
-      {pinned.length > 0 && (
-        <>
-          <div className={cn(GRUPA, "flex items-center gap-1 px-2 pt-4 pb-1")}>
-            Przypięte nawyki
-            <ChevronDown size={12} aria-hidden="true" />
+    <Sidebar collapsible="icon" className="border-border-soft">
+      <nav aria-label="Główna nawigacja" className="flex h-full flex-col bg-white px-2 py-3 text-sm text-foreground">
+        {/* Logo z napisem (132 × 27,5) w wierszu 44 px; dzwonek i zwijanie są w górnym pasku ekranu */}
+        <SidebarHeader className="gap-0 p-0">
+          <div className="flex h-11 items-center gap-2 pr-1 pl-2">
+            <RhytmLogo size={27.5} withWordmark className="mr-auto" />
           </div>
-          {pinned.map((h) => {
-            const href = `/nawyki/${h.id}`;
-            return (
-              <Link
-                key={h.id}
-                href={href}
-                aria-current={aktywna(href) ? "page" : undefined}
-                className={klasaPozycji(aktywna(href))}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn("grid size-4 flex-none place-items-center rounded-[5px]", kolorNawyku(h.percent))}
-                >
-                  <Check size={10} strokeWidth={3} />
-                </span>
-                <span className="min-w-0 flex-1 truncate">{h.name}</span>
-                <span className={LICZNIK} aria-label={`${h.percent}% dni w tym miesiącu`}>
-                  {`${h.percent}%`}
-                </span>
-              </Link>
-            );
-          })}
-        </>
-      )}
 
-      <div className="min-h-6 flex-1" />
-      <HelpMenu email={user.email} />
-      {/* Web prowadzi wprost do „Ogólne” (/ustawienia to na telefonie indeks), ale aktywna jest każda podstrona /ustawienia */}
-      <Link
-        href="/ustawienia/ogolne"
-        aria-current={ustawieniaAktywne ? "page" : undefined}
-        className={klasaPozycji(ustawieniaAktywne)}
-      >
-        <Settings size={16} aria-hidden="true" />
-        <span>Ustawienia</span>
-      </Link>
-      {/* Kosz zawsze czerwony; najechanie tło #fef2f2 */}
-      <Link
-        href="/ustawienia/kosz"
-        aria-current={aktywna("/ustawienia/kosz") ? "page" : undefined}
-        className={cn(
-          POZYCJA,
-          "text-[#b91c1c]",
-          aktywna("/ustawienia/kosz") ? TLO_AKTYWNE : "hover:bg-[#fef2f2]",
-        )}
-      >
-        <Trash2 size={16} aria-hidden="true" />
-        Kosz
-      </Link>
-      <AccountPopover user={user} plan={plan} />
-    </nav>
+          {/* „Szukaj” w ramce .sb-search (34 px) z keycapem; ⌘K / Ctrl+K robi to samo z klawiatury */}
+          <button
+            type="button"
+            onClick={openSearch}
+            className="mt-2 mb-2.5 flex h-[34px] flex-none cursor-pointer items-center gap-2 rounded-[8px] border border-[#ececef] bg-white px-2.5 text-left text-sm text-[#71717a] outline-none hover:bg-[#f4f4f5] focus-visible:shadow-focus"
+          >
+            <Search size={16} aria-hidden="true" />
+            <span className="flex-1">Szukaj</span>
+            <Kbd>{mac ? "⌘K" : "Ctrl K"}</Kbd>
+          </button>
+        </SidebarHeader>
+
+        {/* overflow-auto przycina pierścień aktywnej pozycji i fokus: margines ujemny z paddingiem daje im miejsce */}
+        <SidebarContent className="-mx-2 -mt-1 gap-[3px] px-2 pt-1">
+          <SidebarMenu className="gap-[3px]">
+            {gorne.map(({ key, label, href, icon: Ikona }) => (
+              <React.Fragment key={key}>
+                {pozycja(
+                  href,
+                  <>
+                    <Ikona size={16} aria-hidden="true" />
+                    <span>{label}</span>
+                    {licznik(key) !== undefined && (
+                      <>
+                        {" "}
+                        <span className={LICZNIK}>{licznik(key)}</span>
+                      </>
+                    )}
+                  </>,
+                )}
+              </React.Fragment>
+            ))}
+          </SidebarMenu>
+
+          {/* Wyjście kursora poza listy modułów czyści wskaźnik upuszczenia */}
+          <div
+            className="flex flex-col gap-0.5"
+            onDragLeave={(e) => {
+              const dokad = e.relatedTarget as Node | null;
+              if (dokad === null || !e.currentTarget.contains(dokad)) setNad(null);
+            }}
+          >
+            {/* „Ulubione” tylko z ulubionymi; w trakcie przeciągania pusta sekcja pokazuje strefę upuszczenia */}
+            {(ulubione.length > 0 || przeciagana !== null) && (
+              <SidebarGroup className="gap-0.5 p-0">
+                <SidebarGroupLabel {...celKonca(true)} className={cn(GRUPA, GRUPA_SHADCN, "px-2 pt-4 pb-1")}>
+                  Ulubione
+                </SidebarGroupLabel>
+                <SidebarMenu className="gap-0.5">{ulubione.map(wiersz)}</SidebarMenu>
+                {ulubione.length === 0 ? (
+                  <div
+                    {...celKonca(true)}
+                    data-testid="strefa-ulubione"
+                    className={cn(
+                      "mx-1 rounded-md border border-dashed bg-muted px-2 py-2 text-center text-xs text-muted-foreground",
+                      koniecAktywny(true) ? "border-primary bg-muted" : "border-border-strong",
+                    )}
+                  >
+                    Upuść tutaj, aby dodać do ulubionych
+                  </div>
+                ) : (
+                  pasKonca(true)
+                )}
+              </SidebarGroup>
+            )}
+
+            {/* „Moduły” z „+” (ghost xs, 16 px 4 px 4 px 8 px) */}
+            <SidebarGroup className="gap-0.5 p-0">
+              <SidebarGroupLabel
+                {...celKonca(false)}
+                className={cn(GRUPA_SHADCN, "justify-between pt-4 pr-1 pb-1 pl-2")}
+              >
+                <span className={GRUPA}>Moduły</span>
+                <AddModuleMenu pages={strony} />
+              </SidebarGroupLabel>
+              <SidebarMenu className="gap-0.5">
+                {pozycja(
+                  subskrypcje.href,
+                  <>
+                    <subskrypcje.icon size={16} aria-hidden="true" />
+                    <span>{subskrypcje.label}</span>
+                    {counts.subskrypcje !== undefined && <span className={LICZNIK}>{counts.subskrypcje}</span>}
+                  </>,
+                )}
+                {pozycja(
+                  hasla.href,
+                  <>
+                    <hasla.icon size={16} aria-hidden="true" />
+                    <span>{hasla.label}</span>
+                    {counts.hasla !== undefined && (
+                      <>
+                        {" "}
+                        <span className={LICZNIK}>{counts.hasla}</span>
+                      </>
+                    )}
+                  </>,
+                )}
+                {pozostale.map(wiersz)}
+              </SidebarMenu>
+              {pasKonca(false)}
+            </SidebarGroup>
+          </div>
+
+          {pinned.length > 0 && (
+            <SidebarGroup className="gap-[3px] p-0">
+              <SidebarGroupLabel className={cn(GRUPA, GRUPA_SHADCN, "gap-1 px-2 pt-4 pb-1")}>
+                Przypięte nawyki
+                <ChevronDown size={12} aria-hidden="true" />
+              </SidebarGroupLabel>
+              <SidebarMenu className="gap-[3px]">
+                {pinned.map((h) => (
+                  <React.Fragment key={h.id}>
+                    {pozycja(
+                      `/nawyki/${h.id}`,
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className={cn("grid size-4 flex-none place-items-center rounded-[5px]", kolorNawyku(h.percent))}
+                        >
+                          <Check size={10} strokeWidth={3} />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{h.name}</span>
+                        <span className={LICZNIK} aria-label={`${h.percent}% dni w tym miesiącu`}>
+                          {`${h.percent}%`}
+                        </span>
+                      </>,
+                    )}
+                  </React.Fragment>
+                ))}
+              </SidebarMenu>
+            </SidebarGroup>
+          )}
+
+          <div className="min-h-6 flex-1" />
+        </SidebarContent>
+
+        <SidebarFooter className="gap-[3px] p-0">
+          <SidebarMenu className="gap-[3px]">
+            <SidebarMenuItem>
+              <HelpMenu email={user.email} />
+            </SidebarMenuItem>
+            {/* Web prowadzi wprost do „Ogólne” (/ustawienia to na telefonie indeks), ale aktywna jest każda podstrona /ustawienia */}
+            {pozycja(
+              "/ustawienia/ogolne",
+              <>
+                <Settings size={16} aria-hidden="true" />
+                <span>Ustawienia</span>
+              </>,
+              undefined,
+              ustawieniaAktywne,
+            )}
+            {/* Kosz zawsze czerwony (także po najechaniu); najechanie tło #fef2f2 */}
+            {pozycja(
+              "/ustawienia/kosz",
+              <>
+                <Trash2 size={16} aria-hidden="true" />
+                <span>Kosz</span>
+              </>,
+              cn(
+                POZYCJA,
+                "text-[#b91c1c] hover:text-[#b91c1c] active:text-[#b91c1c]",
+                aktywna("/ustawienia/kosz") ? TLO_AKTYWNE : "hover:bg-[#fef2f2]",
+              ),
+            )}
+          </SidebarMenu>
+          <AccountPopover user={user} plan={plan} />
+        </SidebarFooter>
+      </nav>
+    </Sidebar>
   );
 }

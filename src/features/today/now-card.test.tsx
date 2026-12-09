@@ -88,9 +88,9 @@ describe("NowCard — trwa blok", () => {
 
     const lista = screen.getAllByRole("listitem").map((li) => li.textContent);
     expect(lista).toEqual(["Rozgrzewka 10 min", "8 km w tempie 5:30"]);
-    fireEvent.click(screen.getByRole("button", { name: "Zaznacz: 8 km w tempie 5:30" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Zaznacz: 8 km w tempie 5:30" }));
     expect(p.onToggleTask).toHaveBeenCalledWith("t2", true);
-    fireEvent.click(screen.getByRole("button", { name: "Odznacz: Rozgrzewka 10 min" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Odznacz: Rozgrzewka 10 min" }));
     expect(p.onToggleTask).toHaveBeenCalledWith("t1", false);
 
     fireEvent.click(screen.getByRole("button", { name: "Zakończ" }));

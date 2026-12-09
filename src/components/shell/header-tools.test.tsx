@@ -27,6 +27,9 @@ describe("HeaderSidebarToggle", () => {
     const przycisk = screen.getByRole("button", { name: "Schowaj pasek boczny" });
     expect(przycisk.getAttribute("title")).toMatch(/Schowaj pasek boczny · (Ctrl|⌘)\+\\/);
     expect(przycisk).toHaveClass("size-7");
+    // shadcn SidebarTrigger z polską nazwą dostępną (aria-label zamiast „Toggle Sidebar”)
+    expect(przycisk).toHaveAttribute("data-sidebar", "trigger");
+    expect(screen.queryByText("Toggle Sidebar")).toBeNull();
     await userEvent.click(przycisk);
     expect(screen.getByText("zwinięty")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Pokaż pasek boczny" })).toBeInTheDocument();

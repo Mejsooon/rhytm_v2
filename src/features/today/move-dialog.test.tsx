@@ -92,21 +92,24 @@ describe("MoveDialog", () => {
     expect(screen.getByText("Zostanie w historii i w statystykach jako niezrobiony.")).toBeInTheDocument();
     expect(screen.getByText("Powód (opcjonalnie)")).toBeInTheDocument();
     expect(screen.queryByText("Co przenieść?")).not.toBeInTheDocument();
-    const zmeczenie = screen.getByRole("button", { name: "Zmęczenie" });
+    // Powody to ToggleGroup shadcn (radio w radiogroup), drugi klik odznacza
+    const zmeczenie = within(screen.getByRole("radiogroup", { name: "Powód" })).getByRole("radio", { name: "Zmęczenie" });
     fireEvent.click(zmeczenie);
-    expect(zmeczenie).toHaveAttribute("aria-pressed", "true");
+    expect(zmeczenie).toHaveAttribute("aria-checked", "true");
     const zapisz = screen.getByRole("button", { name: "Zostaw jako niezrobiony" });
+    expect(zapisz).toHaveAttribute("data-slot", "button");
+    expect(screen.getByRole("button", { name: "Anuluj" })).toHaveAttribute("data-slot", "button");
     fireEvent.click(zapisz);
     expect(p.onLeave).toHaveBeenLastCalledWith("tired");
     fireEvent.click(zmeczenie);
-    expect(zmeczenie).toHaveAttribute("aria-pressed", "false");
+    expect(zmeczenie).toHaveAttribute("aria-checked", "false");
   });
 
   it("zostaw bez powodu → null", async () => {
     const p = okno();
     fireEvent.click(screen.getByRole("radio", { name: /Zostaw jako niezrobiony/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Zmęczenie" }));
-    fireEvent.click(screen.getByRole("button", { name: "Zmęczenie" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Zmęczenie" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Zmęczenie" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Zostaw jako niezrobiony" }));
     });
@@ -117,7 +120,7 @@ describe("MoveDialog", () => {
     const p = okno();
     fireEvent.click(screen.getByRole("radio", { name: /Własny termin/ }));
     expect(screen.getByText("Wybierz dzień i godzinę startu.")).toBeInTheDocument();
-    const dni = within(screen.getByRole("group", { name: "Dzień" })).getAllByRole("button");
+    const dni = within(screen.getByRole("radiogroup", { name: "Dzień" })).getAllByRole("radio");
     expect(dni.map((d) => d.textContent)).toEqual([
       "dziś, wt 17.11",
       "jutro, śr 18.11",
@@ -126,19 +129,20 @@ describe("MoveDialog", () => {
       "sob 21.11",
       "nd 22.11",
     ]);
-    expect(screen.getByRole("button", { name: "jutro, śr 18.11" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: "jutro, śr 18.11" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("button", { name: "Godzina startu" })).toHaveTextContent("15:00");
     expect(screen.getByText("do 16:30 · 1 h 30 min, tyle co blok")).toBeInTheDocument();
     // „Wolne w kalendarzu” siedzą w stopce dymku „Start”: 06–23, minuty co 15
-    expect(screen.queryByRole("group", { name: "Wolne w kalendarzu" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Wolne w kalendarzu" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Godzina startu" }));
     expect(screen.queryByRole("button", { name: "05" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: ":05" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: ":45" })).toBeInTheDocument();
-    const wolne = within(screen.getByRole("group", { name: "Wolne w kalendarzu" })).getAllByRole("button");
+    const wolne = within(screen.getByRole("radiogroup", { name: "Wolne w kalendarzu" })).getAllByRole("radio");
     expect(wolne.map((w) => w.textContent)).toEqual(["15:00", "17:30", "20:00"]);
-    fireEvent.click(screen.getByRole("button", { name: "20:00" }));
-    expect(screen.queryByRole("group", { name: "Wolne w kalendarzu" })).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "15:00" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("radio", { name: "20:00" }));
+    expect(screen.queryByRole("radiogroup", { name: "Wolne w kalendarzu" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Godzina startu" })).toHaveTextContent("20:00");
     expect(screen.getByText("do 21:30 · 1 h 30 min, tyle co blok")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Przenieś na śr 18.11, 20:00" }));
@@ -148,7 +152,7 @@ describe("MoveDialog", () => {
   it("initialOwn zaznacza własny termin z tym dniem i godziną", () => {
     okno({ initialOwn: { date: "2026-11-20", startMin: h(9) } });
     expect(screen.getByRole("radio", { name: /Własny termin/ })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByRole("button", { name: "pt 20.11" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: "pt 20.11" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("button", { name: "Godzina startu" })).toHaveTextContent("09:00");
     expect(screen.getByRole("button", { name: "Przenieś na pt 20.11, 09:00" })).toBeInTheDocument();
   });

@@ -1,5 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -192,7 +194,7 @@ describe("TodayView — ?szybko=blok", () => {
   it("na telefonie otwiera arkusz szybkiego dodawania i czyści adres", () => {
     window.matchMedia = vi
       .fn()
-      .mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
+      .mockReturnValue({ matches: true, addEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
     render(<TodayView data={dane()} name="Mejson" openOnLoad="blok" />);
     expect(
       screen.getByRole("dialog", { name: "Szybko dodaj" }),
@@ -203,7 +205,7 @@ describe("TodayView — ?szybko=blok", () => {
   it("na webie otwiera okno nowego bloku i czyści adres", async () => {
     window.matchMedia = vi
       .fn()
-      .mockReturnValue({ matches: false }) as unknown as typeof window.matchMedia;
+      .mockReturnValue({ matches: false, addEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
     render(<TodayView data={dane()} name="Mejson" openOnLoad="blok" />);
     expect(
       await screen.findByRole("dialog", { name: "Nowy blok" }),
@@ -233,6 +235,30 @@ describe("TodayView — ?szybko=blok", () => {
 });
 
 describe("TodayView — web", () => {
+  it("wejście kart (motion): HTML z serwera hydratuje się bez rozjazdu, karty i nagłówek mają data-wejscie", async () => {
+    const kontener = document.createElement("div");
+    const html = renderToString(<TodayView data={pelne()} name="Mejson" />);
+    kontener.innerHTML = html;
+    // Treść widoczna przed hydratacją: wejście motion przesuwa karty, ale ich nie ukrywa (motion pisze opacity:0.001)
+    const ukryte = [...kontener.querySelectorAll<HTMLElement>("[data-wejscie]")].filter((el) => el.style.opacity !== "");
+    expect(ukryte).toHaveLength(0);
+    document.body.appendChild(kontener);
+    const bledy = vi.fn();
+    const konsola = vi.spyOn(console, "error").mockImplementation(() => {});
+    let korzen: ReturnType<typeof hydrateRoot> | undefined;
+    await act(async () => {
+      korzen = hydrateRoot(kontener, <TodayView data={pelne()} name="Mejson" />, { onRecoverableError: bledy });
+    });
+    const rozjazdy = konsola.mock.calls.filter((w) => /hydrat/i.test(String(w[0])));
+    konsola.mockRestore();
+    expect(bledy).not.toHaveBeenCalled();
+    expect(rozjazdy).toEqual([]);
+    // Nagłówek, hero, KPI, pierścień, nawyki, rok nawyków, „Teraz” i karty prawej kolumny
+    expect(kontener.querySelectorAll("[data-testid='web-dzis'] [data-wejscie]").length).toBeGreaterThanOrEqual(10);
+    act(() => korzen!.unmount());
+    kontener.remove();
+  });
+
   it("wiersz nagłówka: data, powitanie, chip „Teraz”, „Podsumuj dzień” z licznikiem i zakres wykresu", () => {
     render(<TodayView data={pelne()} name="Mejson" />);
     const web = within(screen.getByTestId("web-dzis"));
@@ -244,6 +270,11 @@ describe("TodayView — web", () => {
     // Pasek górny bez zmian: zegar z miastem, zakres tygodnia, „Dodaj blok”
     expect(web.getByText("10:20 · Warszawa")).toBeInTheDocument();
     expect(web.getByRole("link", { name: "16 – 22 lis" })).toHaveAttribute("href", "/kalendarz");
+    // Przyciski paska i zakres wykresu na shadcn (Button, ToggleGroup)
+    expect(web.getByRole("link", { name: "16 – 22 lis" })).toHaveAttribute("data-slot", "button");
+    expect(web.getByRole("button", { name: "Dodaj blok" })).toHaveAttribute("data-slot", "button");
+    expect(web.getByRole("button", { name: "Więcej sposobów dodawania" })).toHaveAttribute("data-slot", "button");
+    expect(web.getByRole("radiogroup", { name: "Zakres wykresu" })).toHaveAttribute("data-slot", "toggle-group");
   });
 
   it("od 18:00 „Dobry wieczór”", () => {
@@ -457,10 +488,10 @@ describe("TodayView — web", () => {
     render(<TodayView data={d} name="Mejson" />);
     const web = within(screen.getByTestId("web-dzis"));
     expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("0/2");
-    const czytanie = web.getByRole("button", { name: "Odhacz nawyk: Czytanie" });
+    const czytanie = web.getByRole("checkbox", { name: "Odhacz nawyk: Czytanie" });
     await userEvent.click(czytanie);
     expect(setHabitCheck).toHaveBeenCalledWith("h1", "2026-11-17", true);
-    expect(web.getByRole("button", { name: "Odznacz nawyk: Czytanie" })).toHaveAttribute("aria-pressed", "true");
+    expect(web.getByRole("checkbox", { name: "Odznacz nawyk: Czytanie" })).toBeChecked();
     expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("1/2");
   });
 
@@ -519,7 +550,7 @@ describe("TodayView — web", () => {
     const planTel = () =>
       within(within(screen.getByTestId("m-dzis")).getByRole("region", { name: "Plan dnia" })).getByRole("button", { name: /Bieg 10 km/ });
     expect(planTel()).toHaveTextContent("0/1");
-    await userEvent.click(within(screen.getByTestId("web-dzis")).getByRole("button", { name: "Zaznacz: Rozgrzewka" }));
+    await userEvent.click(within(screen.getByTestId("web-dzis")).getByRole("checkbox", { name: "Zaznacz: Rozgrzewka" }));
     expect(toggleTask).toHaveBeenCalledWith({ id: "t3", done: true });
     expect(planTel()).toHaveTextContent("1/1");
   });

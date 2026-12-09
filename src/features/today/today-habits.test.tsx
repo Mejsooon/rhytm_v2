@@ -50,7 +50,7 @@ function renderuj(o: Partial<Parameters<typeof TodayHabits>[0]> = {}) {
 }
 
 describe("TodayHabits", () => {
-  it("tabela: kwadrat aria-pressed, kropki 7 dni, seria i skuteczność; licznik i „Wszystkie”", () => {
+  it("tabela: kwadrat (checkbox), kropki 7 dni, seria i skuteczność; licznik i „Wszystkie”", () => {
     renderuj();
     const sekcja = screen.getByRole("region", { name: "Nawyki na dziś" });
     expect(within(sekcja).getByText("1/2")).toBeInTheDocument();
@@ -61,7 +61,7 @@ describe("TodayHabits", () => {
     expect(wszystkie).not.toHaveClass("no-underline");
 
     const woda = within(sekcja).getByRole("row", { name: /Woda 2 l/ });
-    expect(within(woda).getByRole("button", { name: "Odznacz nawyk: Woda 2 l" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(woda).getByRole("checkbox", { name: "Odznacz nawyk: Woda 2 l" })).toBeChecked();
     expect(within(woda).getByText("codziennie")).toBeInTheDocument();
     expect(within(woda).getByLabelText("Woda 2 l: 6 z 7 dni")).toBeInTheDocument();
     expect(within(woda).getByTestId("seria")).toHaveTextContent("13");
@@ -73,24 +73,31 @@ describe("TodayHabits", () => {
     renderuj();
     const wiersz = screen.getByRole("row", { name: /Bez telefonu po 23/ });
     expect(within(wiersz).getByText("61%")).toHaveStyle({ color: "#b42318" });
-    expect(within(wiersz).getByRole("button", { name: "Odhacz nawyk: Bez telefonu po 23" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(within(wiersz).getByRole("checkbox", { name: "Odhacz nawyk: Bez telefonu po 23" })).not.toBeChecked();
   });
 
   it("klik kwadratu odhacza nawyk", async () => {
     const onToggle = vi.fn();
     renderuj({ onToggle });
-    await userEvent.click(screen.getByRole("button", { name: "Odhacz nawyk: Bez telefonu po 23" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Odhacz nawyk: Bez telefonu po 23" }));
     expect(onToggle).toHaveBeenCalledWith("h2");
   });
 
   it("nawyk ilościowy: kwadrat otwiera okienko ilości zamiast odhaczać", async () => {
     const onToggle = vi.fn();
     renderuj({ onToggle, habits: [{ ...NAWYKI[1], goal: { qty: 2, unit: "l" } }] });
-    await userEvent.click(screen.getByRole("button", { name: "Odhacz nawyk: Bez telefonu po 23" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Odhacz nawyk: Bez telefonu po 23" }));
     expect(onToggle).not.toHaveBeenCalled();
+  });
+
+  it("odhaczony nawyk ilościowy: pole zielone mimo data-state wyzwalacza popovera", () => {
+    renderuj({ habits: [{ ...NAWYKI[1], done: true, goal: { qty: 2, unit: "l" } }] });
+    const pole = screen.getByRole("checkbox", { name: "Odznacz nawyk: Bez telefonu po 23" });
+    expect(pole).toHaveAttribute("aria-checked", "true");
+    // Popover.Trigger ustawia data-state="closed"; wypełnienie nie może od niego zależeć
+    expect(pole).toHaveAttribute("data-state", "closed");
+    expect(pole).toHaveClass("aria-checked:bg-[#3f7350]", "aria-checked:border-[#3f7350]", "aria-checked:text-white");
+    expect(pole.className).not.toMatch(/(^|\s)data-\[state=checked\]:(bg|border)-primary/);
   });
 
   it("bez nawyków na dziś: „Brak nawyków”, „Dodaj nawyk” i „Zobacz przykłady”", async () => {
@@ -102,6 +109,8 @@ describe("TodayHabits", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Zobacz przykłady" })).toHaveAttribute("href", "/nawyki");
+    expect(screen.getByRole("link", { name: "Zobacz przykłady" })).toHaveAttribute("data-slot", "button");
+    expect(screen.getByRole("button", { name: "Dodaj nawyk" })).toHaveAttribute("data-slot", "button");
     await userEvent.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
     expect(onCreate).toHaveBeenCalled();
   });

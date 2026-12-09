@@ -55,7 +55,7 @@ Każda rozmowa zaczyna się od przeczytania dwóch plików:
 
 ## Technika
 
-- **Stos:** Next.js 16 z cacheComponents, React 19, Supabase (projekt `yazntcoocfxfxqqevxoh`), Tailwind 4, kontrolki z `@/components/controls` w wyglądzie COSS, `lucide-react` 1.73, Vitest, Playwright.
+- **Stos:** Next.js 16 z cacheComponents, React 19, Supabase (projekt `yazntcoocfxfxqqevxoh`), Tailwind 4, `lucide-react` 1.73, Vitest i Playwright. Bazą kontrolek jest shadcn (z ReUI, Kibo i Magic UI) w `src/components/ui/`. Ekrany przechodzą na nią stopniowo, a te jeszcze nieprzeniesione zostają na `@/components/controls`.
 - **Next.js 16 ma zmiany łamiące.** Przy wątpliwościach czytaj `node_modules/next/dist/docs/`.
 - **Lokalnie** uruchamiasz `pnpm -s test`, `pnpm -s typecheck` i `pnpm -s lint`.
 - **e2e i pgTAP działają tylko w CI na GitHubie,** bo lokalnie nie ma Dockera.

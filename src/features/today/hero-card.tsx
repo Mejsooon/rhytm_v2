@@ -1,11 +1,17 @@
 "use client";
 
 // Hero Dziś (CMToday: .hero, .sg, .hm, .plot, .hbar, .tip): postęp dnia, trzy liczby i godziny w blokach z 7 dni.
+// shadcn Card + Progress (segmenty dnia) + Charts BarChart (słupki skumulowane, dymek ChartTooltip).
 // Wariant pusty z CMEmptyToday: zachęta, szkic słupków i „Dodaj pierwszy blok”.
 import { Plus } from "lucide-react";
 import { useId, useState } from "react";
+import { Bar, BarChart, BarStack, CartesianGrid, Cell, Rectangle, XAxis, YAxis, type BarShapeProps } from "recharts";
+import { motion } from "motion/react";
 
-import { Button } from "@/components/controls";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import { Progress } from "@/components/ui/progress";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -14,12 +20,14 @@ import { cn } from "@/lib/utils";
 import type { TodayData } from "./load-today";
 import type { TodayBlock } from "./status-model";
 import { PASTEL, blockStreak, dayHero, nextUp, topCategory, weekBars, weekCounts } from "./today-stats";
+import { wejscie } from "./wejscie";
+
+// Card z wejściem przez motion (makieta CMToday: .rise .6s, opóźnienia kolejnych kart)
+const RuchomaKarta = motion.create(Card);
 
 const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 // „od środy plan”
 const DNI_DOPELNIACZ = ["poniedziałku", "wtorku", "środy", "czwartku", "piątku", "soboty", "niedzieli"];
-// Wysokość słupka bez miejsca na podpis nad nim (196 − 24)
-const BH = 172;
 const PUSTE_SLUPKI = [46, 62, 38, 54, 70, 30, 22];
 
 // 30,5 → „30,5”, 3 → „3”
@@ -53,7 +61,6 @@ export function HeroCard({
   const zegar = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, profile.clock);
 
   const wykres = weekBars(blocks, data.categories, od, today, range);
-  const kolor = new Map(wykres.legend.map((l) => [l.key, l.color]));
   const naglowekWykresu = "text-xs tracking-[.06em] uppercase font-semibold text-[#bcd3c2]";
   const podpisyDni = (
     <div className="mt-2 grid grid-cols-7 text-center text-xs text-[#c5d6ca]" aria-hidden="true">
@@ -65,8 +72,9 @@ export function HeroCard({
     </div>
   );
   const kropka = "size-2 rounded-[2px]";
+  // Card shadcn dopasowana do .hero z makiety (bez ramki i cienia, ciemna zieleń)
   const sekcja =
-    "relative grid grid-cols-[270px_minmax(0,1fr)] gap-7 overflow-hidden rounded-[16px] bg-[#1d3527] p-6 text-[#f4f7f4] max-[860px]:grid-cols-1 motion-safe:animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
+    "relative grid grid-cols-[270px_minmax(0,1fr)] gap-7 overflow-hidden rounded-[16px] border-0 bg-[#1d3527] p-6 text-[#f4f7f4] shadow-none max-[860px]:grid-cols-1";
   const etykieta = (
     <span className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[.06em] text-[#bcd3c2] uppercase">
       <span className="rounded-[6px] bg-[rgba(246,231,166,.16)] px-[7px] py-0.5 tracking-[.04em] text-[#f6e7a6]">rytm</span>
@@ -80,13 +88,13 @@ export function HeroCard({
   if (empty) {
     const kategorie = data.categories.filter((c) => !c.hidden).slice(0, 4);
     return (
-      <section aria-labelledby={id} className={sekcja} style={{ animationDelay: "120ms" }}>
+      <RuchomaKarta role="region" aria-labelledby={id} className={sekcja} {...wejscie(0.12)}>
         <div className="flex min-w-0 flex-col">
           {etykieta}
           <h2 id={id} className={tytulKlasa}>Tu zobaczysz rytm swojego tygodnia</h2>
           <div className="grid grid-cols-6 gap-1" role="img" aria-label="Brak bloków na dziś">
             {Array.from({ length: 6 }, (_, i) => (
-              <i key={i} className="block h-2 rounded-full shadow-[inset_0_0_0_1px_rgba(255,255,255,.16)]" />
+              <Progress key={i} value={0} aria-hidden="true" className="bg-transparent shadow-[inset_0_0_0_1px_rgba(255,255,255,.16)]" />
             ))}
           </div>
           <span className="mt-2 text-xs text-[#a9c2b0]">Brak bloków na dziś</span>
@@ -94,9 +102,11 @@ export function HeroCard({
             Dodaj pierwszy blok, a tu pojawi się postęp dnia i wykres tygodnia.
           </p>
           <div>
+            {/* .btn.lime z makiety (34 px, bez cienia), jak „Podsumuj dzień” */}
             <Button
+              variant="outline"
               onClick={onAddBlock}
-              className="h-[34px] rounded-[8px] border-[#ecd77d] bg-[#f6e7a6] px-3 text-[#3d3206] hover:bg-[#f1dd86] hover:text-[#3d3206]"
+              className="h-[34px] gap-1.5 rounded-[8px] border-[#ecd77d] bg-[#f6e7a6] px-3 text-[#3d3206] shadow-none hover:bg-[#f1dd86] hover:text-[#3d3206]"
             >
               <Plus size={15} aria-hidden="true" />
               Dodaj pierwszy blok
@@ -153,7 +163,7 @@ export function HeroCard({
           </div>
           {podpisyDni}
         </div>
-      </section>
+      </RuchomaKarta>
     );
   }
 
@@ -224,9 +234,14 @@ export function HeroCard({
     (wPodziale ? `, w podziale na ${wPodziale}` : "") +
     (pierwszyPlan ? `; od ${DNI_DOPELNIACZ[weekdayOf(pierwszyPlan.day) - 1]} plan` : "");
   const dymek = hov === null ? null : wykres.days[hov];
+  // Dane wykresu: wiersz na dzień, kolumna na kategorię; „szczyt” (0) kończy stos i niesie podpis nad słupkiem
+  const wiersze = wykres.days.map((d) => ({ dzien: d.label, szczyt: 0, ...Object.fromEntries(d.segs.map((s) => [s.key, s.hours])) }));
+  const config: ChartConfig = Object.fromEntries(wykres.legend.map((l) => [l.key, { label: l.name, color: l.color }]));
+  // Identyfikator wzoru kresek bez znaków, których nie lubi url(#…)
+  const wzor = (key: string) => `kreski-${id.replace(/[^a-zA-Z0-9]/g, "")}-${key}`;
 
   return (
-    <section aria-labelledby={id} className={sekcja} style={{ animationDelay: "60ms" }}>
+    <RuchomaKarta role="region" aria-labelledby={id} className={sekcja} {...wejscie(0.06)}>
       <div className="flex min-w-0 flex-col">
         {etykieta}
         <h2 id={id} className={tytulKlasa}>{tytul}</h2>
@@ -237,12 +252,14 @@ export function HeroCard({
           aria-label={opisPaska}
         >
           {segmenty.map((s, i) => (
-            <i
+            <Progress
               key={i}
+              aria-hidden="true"
+              value={s === "ok" ? 100 : s === "lv" ? 50 : 0}
               className={cn(
-                "block h-2 origin-left rounded-full bg-white/[.12] motion-safe:animate-[rh-sgin_.6s_cubic-bezier(.16,1,.3,1)_both]",
-                s === "ok" && "bg-[#86cfa0]",
-                s === "lv" && "bg-[linear-gradient(90deg,#f6e7a6_50%,rgba(246,231,166,.28)_50%)]",
+                "origin-left bg-white/[.12] motion-safe:animate-[rh-sgin_.6s_cubic-bezier(.16,1,.3,1)_both] [&>*]:transition-none",
+                s === "ok" && "[&>*]:bg-[#86cfa0]",
+                s === "lv" && "bg-[rgba(246,231,166,.28)] [&>*]:bg-[#f6e7a6]",
               )}
               style={{ animationDelay: `${150 + i * 70}ms` }}
             />
@@ -280,34 +297,109 @@ export function HeroCard({
         </div>
         <div className="relative h-[196px]">
           <div role="img" aria-label={opisWykresu} className="absolute inset-0">
-            {[25, 50, 75].map((t) => (
-              <span key={t} className="absolute inset-x-0 border-t border-dashed border-white/10" style={{ top: `${t}%` }} />
-            ))}
-            <div className="absolute inset-0 grid grid-cols-7 items-end">
-              {wykres.days.map((d, i) => (
-                <div key={d.day} className="flex h-full min-w-0 flex-col items-center justify-end">
-                  <em className={cn("mb-1 text-[11px] leading-4 not-italic tabular-nums", d.state === "plan" ? "text-[#8eab97]" : "text-[#d3e0d7]")}>
-                    {d.total ? liczba(d.total) : "–"}
-                  </em>
-                  <div
-                    className={cn(
-                      "flex w-[min(46px,60%)] origin-bottom flex-col-reverse overflow-hidden rounded-[7px] motion-safe:animate-[rh-grow_.9s_cubic-bezier(.16,1,.3,1)_both] [&>i+i]:shadow-[inset_0_-2px_0_#1d3527]",
-                      d.state === "plan" && "opacity-50 [&>i]:bg-[image:repeating-linear-gradient(135deg,rgba(29,53,39,.55)_0_3px,transparent_3px_7px)]",
-                      d.state === "today" && "shadow-[0_0_0_2px_#f6e7a6]",
-                    )}
-                    style={{ animationDelay: `${120 + i * 60}ms` }}
-                  >
-                    {d.segs.map((s) => (
-                      <i
-                        key={s.key}
-                        className="block flex-none"
-                        style={{ height: `${((s.hours / wykres.max) * BH).toFixed(1)}px`, backgroundColor: kolor.get(s.key) }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
+            {/* Słupki rosną od podstawy wykresu (y = 196) tylko przy dozwolonym ruchu; animacja recharts wyłączona,
+                bo startuje od zera tylko na kliencie i rozjeżdża hydratację */}
+            <ChartContainer
+              config={config}
+              initialDimension={{ width: 600, height: 196 }}
+              className="aspect-auto h-[196px] w-full motion-safe:[&_.recharts-bar:not(.szczyt)]:origin-[50%_196px] motion-safe:[&_.recharts-bar:not(.szczyt)]:animate-[rh-grow_.9s_cubic-bezier(.16,1,.3,1)_both]"
+            >
+              <BarChart data={wiersze} margin={{ top: 24, right: 0, bottom: 0, left: 0 }} barCategoryGap="20%" accessibilityLayer={false}>
+                <defs>
+                  {wykres.legend.map((l) => (
+                    <pattern key={l.key} id={wzor(l.key)} width={7} height={7} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                      <rect width={7} height={7} fill={l.color} />
+                      <rect width={3} height={7} fill="rgba(29,53,39,.55)" />
+                    </pattern>
+                  ))}
+                </defs>
+                <CartesianGrid vertical={false} horizontalPoints={[49, 98, 147]} stroke="rgba(255,255,255,.1)" strokeDasharray="4 4" />
+                <XAxis dataKey="dzien" hide />
+                <YAxis hide domain={[0, wykres.max]} />
+                {/* Dymek sterowany przyciskami dni (najechanie i fokus), nie myszą nad wykresem */}
+                <ChartTooltip
+                  active={hov !== null}
+                  defaultIndex={hov ?? undefined}
+                  cursor={false}
+                  isAnimationActive={false}
+                  position={{ y: 8 }}
+                  wrapperStyle={{ zIndex: 3 }}
+                  content={() =>
+                    dymek && (
+                      <div
+                        data-testid="dymek"
+                        className="pointer-events-none w-[190px] rounded-[10px] bg-white px-3 py-2.5 text-[#18181b] shadow-[0_10px_30px_rgba(0,0,0,.25)]"
+                      >
+                        <b className="mb-1.5 block text-[13px] tabular-nums">
+                          {`${dymek.label} · ${fh(dymek.total)}${dymek.state === "plan" ? " · plan" : ""}`}
+                        </b>
+                        {wykres.legend.map((l) => (
+                          <div key={l.key} className="flex items-center gap-2 text-xs leading-5 text-[#3f3f46]">
+                            <i className={kropka} style={{ background: l.color }} />
+                            {l.name}
+                            <span className="ml-auto font-semibold text-[#18181b] tabular-nums">
+                              {fh(dymek.segs.find((s) => s.key === l.key)?.hours ?? 0)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  }
+                />
+                {/* Cały stos zaokrąglony jak jeden słupek; między kategoriami 2 px tła (.hbar>i+i) */}
+                <BarStack stackId="h" radius={7}>
+                  {wykres.legend.map((l) => (
+                    <Bar
+                      key={l.key}
+                      dataKey={l.key}
+                      maxBarSize={46}
+                      isAnimationActive={false}
+                      shape={(p: BarShapeProps) => (
+                        <Rectangle {...p} height={wykres.days[p.index]?.segs[0]?.key === l.key ? p.height : Math.max(0, p.height - 2)} />
+                      )}
+                    >
+                      {/* Przyszłe dni jako plan: kreski z <pattern> i przygaszenie (.hbar.fu) */}
+                      {wykres.days.map((d) => (
+                        <Cell
+                          key={d.day}
+                          fill={d.state === "plan" ? `url(#${wzor(l.key)})` : `var(--color-${l.key})`}
+                          opacity={d.state === "plan" ? 0.5 : 1}
+                        />
+                      ))}
+                    </Bar>
+                  ))}
+                </BarStack>
+                {/* Szczyt stosu: liczba godzin nad słupkiem i obwódka dzisiejszego dnia (.hbar.td) */}
+                <Bar
+                  dataKey="szczyt"
+                  stackId="h"
+                  maxBarSize={46}
+                  isAnimationActive={false}
+                  className="szczyt"
+                  shape={(p: BarShapeProps) => {
+                    const d = wykres.days[p.index];
+                    const podstawa = (p.background?.y ?? p.y) + (p.background?.height ?? 0);
+                    return (
+                      <g>
+                        {d.state === "today" && d.total > 0 && (
+                          <rect x={p.x - 1} y={p.y - 1} width={p.width + 2} height={podstawa - p.y + 2} rx={8} fill="none" stroke="#f6e7a6" strokeWidth={2} />
+                        )}
+                        <text
+                          x={p.x + p.width / 2}
+                          y={p.y - 6}
+                          textAnchor="middle"
+                          fontSize={11}
+                          fill={d.state === "plan" ? "#8eab97" : "#d3e0d7"}
+                          className="tabular-nums"
+                        >
+                          {d.total ? liczba(d.total) : "–"}
+                        </text>
+                      </g>
+                    );
+                  }}
+                />
+              </BarChart>
+            </ChartContainer>
           </div>
           <div className="absolute inset-0 grid grid-cols-7">
             {wykres.days.map((d, i) => (
@@ -323,29 +415,9 @@ export function HeroCard({
               />
             ))}
           </div>
-          {dymek && hov !== null && (
-            <div
-              data-testid="dymek"
-              className="pointer-events-none absolute top-2 z-[3] w-[190px] -translate-x-1/2 rounded-[10px] bg-white px-3 py-2.5 text-[#18181b] shadow-[0_10px_30px_rgba(0,0,0,.25)]"
-              style={{ left: `${Math.min(85, Math.max(15, (hov / 6) * 100))}%` }}
-            >
-              <b className="mb-1.5 block text-[13px] tabular-nums">
-                {`${dymek.label} · ${fh(dymek.total)}${dymek.state === "plan" ? " · plan" : ""}`}
-              </b>
-              {wykres.legend.map((l) => (
-                <div key={l.key} className="flex items-center gap-2 text-xs leading-5 text-[#3f3f46]">
-                  <i className={kropka} style={{ background: l.color }} />
-                  {l.name}
-                  <span className="ml-auto font-semibold text-[#18181b] tabular-nums">
-                    {fh(dymek.segs.find((s) => s.key === l.key)?.hours ?? 0)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
         {podpisyDni}
       </div>
-    </section>
+    </RuchomaKarta>
   );
 }

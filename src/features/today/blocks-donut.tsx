@@ -1,15 +1,32 @@
+"use client";
+
 // Karta „Bloki w tym tygodniu” (CMToday: .don, .don-c, .don-l, .don-f, .mini): pierścień statusów tygodnia,
 // „Najczęściej przesuwane” i „Najlepsza pora”. Pusty tydzień jak w CMEmptyToday.
+// shadcn Charts: ChartContainer + PieChart (donut), liczba bloków w środku.
+import { motion } from "motion/react";
 import { useId } from "react";
+import { Cell, Pie, PieChart } from "recharts";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { addDays } from "@/features/calendar/view-range";
 import { mostMoved, timeWindows } from "./insight-model";
 import { blocksCountLabel } from "./model";
 import type { TodayBlock } from "./status-model";
 import { weekCounts } from "./today-stats";
+import { wejscie } from "./wejscie";
 
-const OBWOD = 2 * Math.PI * 62;
+// Kolory statusów z makiety; zrobione to zieleń marki (--chart-1)
+const CONFIG = {
+  zrobione: { label: "Zrobione", color: "var(--chart-1)" },
+  doPotwierdzenia: { label: "Do potwierdzenia", color: "#e2b93b" },
+  niezrobione: { label: "Niezrobione", color: "#c2410c" },
+  zaplanowane: { label: "Zaplanowane", color: "#e4e4e7" },
+} satisfies ChartConfig;
+// Pusty pierścień przerywany (makieta: kreska 6, przerwa 6 na obwodzie r = 62): 32 równe wycinki z odstępem
+const KRESKI = Array.from({ length: 32 }, () => ({ v: 1 }));
+// Pierścień 18 / 160 makiety w karcie 132 px: promienie 44–59
+const PROMIENIE = { innerRadius: 44, outerRadius: 59, cx: "50%", cy: "50%", startAngle: 90, endAngle: -270 } as const;
 
 export function BlocksDonut({
   blocks,
@@ -27,29 +44,22 @@ export function BlocksDonut({
   const przesuwane = mostMoved(blocks, weekStartDate, koniec);
   const pusty = w.total === 0;
 
-  // Segmenty po kolei od góry: zrobione, do potwierdzenia, niezrobione; reszta pierścienia to zaplanowane
-  const dl = (n: number) => (pusty ? 0 : (n / w.total) * OBWOD);
-  const segmenty = [
-    { kolor: "#3f7350", dl: dl(w.done), od: 0 },
-    { kolor: "#e2b93b", dl: dl(w.pending), od: dl(w.done) },
-    { kolor: "#c2410c", dl: dl(w.missed), od: dl(w.done) + dl(w.pending) },
-  ];
   const legenda = [
-    { nazwa: "Zrobione", kolor: "#3f7350", v: w.done },
-    { nazwa: "Do potwierdzenia", kolor: "#e2b93b", v: w.pending },
-    { nazwa: "Niezrobione", kolor: "#c2410c", v: w.missed },
-    { nazwa: "Zaplanowane", kolor: "#e4e4e7", v: w.planned },
-  ];
+    { klucz: "zrobione", v: w.done },
+    { klucz: "doPotwierdzenia", v: w.pending },
+    { klucz: "niezrobione", v: w.missed },
+    { klucz: "zaplanowane", v: w.planned },
+  ] as const;
   const kafelki = [
     { nazwa: "Najczęściej przesuwane", v: przesuwane ?? "—" },
     { nazwa: "Najlepsza pora", v: okno ? `${okno.best.from}–${okno.best.to}` : "—" },
   ];
 
   return (
-    <section
+    <motion.section
       aria-labelledby={id}
-      className="flex min-w-0 flex-col rounded-[14px] border border-[#ececef] bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)] motion-safe:animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]"
-      style={{ animationDelay: "280ms" }}
+      className="flex min-w-0 flex-col rounded-[14px] border border-[#ececef] bg-white shadow-[0_1px_2px_rgba(16,24,40,.04)]"
+      {...wejscie(0.28)}
     >
       <div className="flex items-center justify-between gap-2 px-[18px] pt-4">
         <h2 id={id} className="m-0 text-[15px] leading-5 font-semibold">
@@ -59,29 +69,20 @@ export function BlocksDonut({
       </div>
       <div className="flex flex-col items-center gap-4 px-[18px] py-4">
         <div className="relative size-[132px] flex-none">
-          <svg viewBox="0 0 160 160" aria-hidden="true" className="size-[132px] -rotate-90">
-            {pusty ? (
-              <circle cx="80" cy="80" r="62" fill="none" stroke="#f0f0f2" strokeWidth="18" strokeDasharray="6 6" />
-            ) : (
-              <>
-                <circle cx="80" cy="80" r="62" fill="none" stroke="#e4e4e7" strokeWidth="18" />
-                {segmenty.map((s) => (
-                  <circle
-                    key={s.kolor}
-                    cx="80"
-                    cy="80"
-                    r="62"
-                    fill="none"
-                    stroke={s.kolor}
-                    strokeWidth="18"
-                    strokeDasharray={`${s.dl} ${OBWOD}`}
-                    strokeDashoffset={-s.od}
-                    className="motion-safe:transition-[stroke-dasharray,stroke-dashoffset] motion-safe:duration-[800ms] motion-safe:ease-[cubic-bezier(.16,1,.3,1)]"
-                  />
-                ))}
-              </>
-            )}
-          </svg>
+          {/* Animacja recharts wyłączona: startuje od zera tylko na kliencie i rozjeżdża hydratację */}
+          <ChartContainer config={CONFIG} initialDimension={{ width: 132, height: 132 }} className="aspect-square size-[132px]" aria-hidden="true">
+            <PieChart accessibilityLayer={false}>
+              {pusty ? (
+                <Pie data={KRESKI} dataKey="v" {...PROMIENIE} paddingAngle={5.625} fill="#f0f0f2" stroke="none" isAnimationActive={false} />
+              ) : (
+                <Pie data={[...legenda]} dataKey="v" nameKey="klucz" {...PROMIENIE} stroke="none" isAnimationActive={false}>
+                  {legenda.map((l) => (
+                    <Cell key={l.klucz} fill={`var(--color-${l.klucz})`} />
+                  ))}
+                </Pie>
+              )}
+            </PieChart>
+          </ChartContainer>
           <div data-testid="donut-srodek" className="absolute inset-0 grid place-content-center text-center">
             <b className="text-[28px] leading-[30px] font-semibold tracking-[-.02em] tabular-nums">{w.total}</b>
             <span className="text-xs leading-4 text-[#52525b]">{blocksCountLabel(w.total).split(" ")[1]}</span>
@@ -94,9 +95,9 @@ export function BlocksDonut({
         ) : (
           <ul className="m-0 flex w-full min-w-0 list-none flex-col gap-[9px] p-0">
             {legenda.map((l) => (
-              <li key={l.nazwa} className="flex items-center gap-2 text-[13px] whitespace-nowrap text-[#3f3f46]">
-                <i className="size-2 flex-none rounded-[2px]" style={{ background: l.kolor }} />
-                <span>{l.nazwa}</span>
+              <li key={l.klucz} className="flex items-center gap-2 text-[13px] whitespace-nowrap text-[#3f3f46]">
+                <i className="size-2 flex-none rounded-[2px]" style={{ background: CONFIG[l.klucz].color }} />
+                <span>{CONFIG[l.klucz].label}</span>
                 <span className="ml-auto pl-2 font-semibold text-[#18181b] tabular-nums">{l.v}</span>
               </li>
             ))}
@@ -113,6 +114,6 @@ export function BlocksDonut({
           ))}
         </div>
       )}
-    </section>
+    </motion.section>
   );
 }

@@ -100,7 +100,7 @@ test.describe("Dziś (web)", () => {
     await web.getByRole("button", { name: "Niezrobione: „Matematyka” — zostaw albo przenieś" }).click();
     const okno = page.getByRole("dialog", { name: "Matematyka — niezrobione?" });
     await okno.getByRole("radio", { name: /^Zostaw jako niezrobiony/ }).click();
-    await okno.getByRole("button", { name: "Brak czasu" }).click();
+    await okno.getByRole("radio", { name: "Brak czasu" }).click();
     await okno.getByRole("button", { name: "Zostaw jako niezrobiony" }).click();
     await expect(okno).toBeHidden();
     await expect.poll(() => statusBloku(blokId, wczoraj)).toEqual({ status: "missed", reason: "no_time" });
@@ -178,21 +178,21 @@ test.describe("Dziś (web)", () => {
 
     const teraz = page.getByTestId("web-dzis").getByRole("region", { name: /^Teraz/ });
     await expect(teraz.getByRole("heading", { name: "Fizyka" })).toBeVisible();
-    await expect(teraz.getByRole("button", { name: /^(Zaznacz|Odznacz): / })).toHaveCount(2);
+    await expect(teraz.getByRole("checkbox", { name: /^(Zaznacz|Odznacz): / })).toHaveCount(2);
 
     const zapis = poZapisie(page);
-    await teraz.getByRole("button", { name: "Zaznacz: Zadania z fizyki" }).click();
-    const odhaczone = teraz.getByRole("button", { name: "Odznacz: Zadania z fizyki" });
+    await teraz.getByRole("checkbox", { name: "Zaznacz: Zadania z fizyki" }).click();
+    const odhaczone = teraz.getByRole("checkbox", { name: "Odznacz: Zadania z fizyki" });
     const tytul = teraz.getByText("Zadania z fizyki", { exact: true });
-    await expect(odhaczone).toHaveAttribute("aria-pressed", "true");
+    await expect(odhaczone).toHaveAttribute("aria-checked", "true");
     await expect(tytul).toHaveCSS("text-decoration-line", "line-through");
     await zapis;
 
     await page.reload();
-    await expect(odhaczone).toHaveAttribute("aria-pressed", "true");
+    await expect(odhaczone).toHaveAttribute("aria-checked", "true");
     await expect(tytul).toHaveCSS("text-decoration-line", "line-through");
-    await expect(teraz.getByRole("button", { name: "Zaznacz: Notatki z wykładu" })).toHaveAttribute(
-      "aria-pressed",
+    await expect(teraz.getByRole("checkbox", { name: "Zaznacz: Notatki z wykładu" })).toHaveAttribute(
+      "aria-checked",
       "false",
     );
   });
@@ -203,18 +203,18 @@ test.describe("Dziś (web)", () => {
     await zalozPelneDzis(page, info.project.name);
     const web = page.getByTestId("web-dzis");
     const nawyki = web.getByRole("region", { name: "Nawyki na dziś" });
-    const czytanie = nawyki.getByRole("button", { name: /nawyk: Czytanie$/ });
-    await expect(czytanie).toHaveAttribute("aria-pressed", "false");
+    const czytanie = nawyki.getByRole("checkbox", { name: /nawyk: Czytanie$/ });
+    await expect(czytanie).toHaveAttribute("aria-checked", "false");
     await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("0/1");
 
     const zapis = poZapisie(page);
     await czytanie.click();
-    await expect(czytanie).toHaveAttribute("aria-pressed", "true");
+    await expect(czytanie).toHaveAttribute("aria-checked", "true");
     await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("1/1");
     await zapis;
 
     await page.reload();
-    await expect(czytanie).toHaveAttribute("aria-pressed", "true");
+    await expect(czytanie).toHaveAttribute("aria-checked", "true");
     await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("1/1");
   });
 
@@ -282,11 +282,11 @@ test.describe("Dziś: menu i pierwsze kroki (web)", () => {
     };
     const kroki = web.getByRole("region", { name: "Pierwsze kroki" });
 
-    await kroki.getByRole("button", { name: "Oznacz jako zrobione: Włącz powiadomienia" }).click();
+    await kroki.getByRole("checkbox", { name: "Oznacz jako zrobione: Włącz powiadomienia" }).click();
     await expect.poll(async () => (await profil())?.first_steps).toEqual({ push: true });
     await page.reload();
     await expect(
-      kroki.getByRole("button", { name: "Odznacz: Włącz powiadomienia" }),
+      kroki.getByRole("checkbox", { name: "Odznacz: Włącz powiadomienia" }),
     ).toBeVisible();
 
     await kroki.getByRole("button", { name: "Ukryj", exact: true }).click();

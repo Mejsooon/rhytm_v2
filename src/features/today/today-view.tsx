@@ -8,16 +8,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarDays, ChevronDown, Clock, Plus } from "lucide-react";
+import { MotionConfig, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 
-import {
-  ActionPopover,
-  Button,
-  Kbd,
-  MENU_ITEM,
-  Segment,
-} from "@/components/controls";
+import { ActionPopover, Kbd, MENU_ITEM } from "@/components/controls";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
+import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ModuleHeader } from "@/components/shell/module-header";
 import {
   BlockDialog,
@@ -57,11 +54,15 @@ import { buildTodayBlocks, pendingBlocks, POWODY, type MissReason, type TodayBlo
 import type { TodaySubscriptions } from "./subscriptions-summary";
 import { TodayHabits } from "./today-habits";
 import { useTodayStore } from "./use-today-store";
+import { wejscie } from "./wejscie";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-// .btn.lime z makiety (34 px)
+// .btn.lime z makiety (34 px, odstęp 6, bez cienia) na shadcn Button
 const BTN_LIME =
-  "h-[34px] rounded-[8px] border-[#ecd77d] bg-[#f6e7a6] px-3 text-[#3d3206] hover:bg-[#f1dd86] hover:text-[#3d3206]";
+  "h-[34px] gap-1.5 rounded-[8px] border-[#ecd77d] bg-[#f6e7a6] px-3 text-[#3d3206] shadow-none hover:bg-[#f1dd86] hover:text-[#3d3206]";
+// .btn / .btnp z makiety (32 px) na shadcn Button
+const BTN_OBW = "h-8 border-input bg-white px-[11px] shadow-btn hover:bg-panel hover:text-foreground has-[>svg]:px-[11px]";
+const BTN_P = "h-8 px-[11px] shadow-[0_1px_2px_rgba(0,0,0,.18)] hover:bg-primary-hover has-[>svg]:px-[11px]";
 const PILL = "inline-flex h-6 items-center gap-1.5 rounded-full px-[9px] text-xs font-medium whitespace-nowrap";
 
 export function TodayView({
@@ -79,6 +80,8 @@ export function TodayView({
   subscriptions?: TodaySubscriptions | "empty" | null;
 }) {
   const router = useRouter();
+  // Ograniczony ruch: karty od razu w stanie końcowym (nie zmienia renderu, więc bez rozjazdu z SSR)
+  const bezRuchu = useReducedMotion();
   // Dane z optymistycznymi zmianami: statusy bloków, zadania i odhaczenia nawyków zmieniają od razu
   // wszystkie karty webu i telefonu
   const { data, applyOptimistic, toggleHabit } = useTodayStore(daneSerwera);
@@ -191,7 +194,7 @@ export function TodayView({
   const przyciskNowyBlok = (
     // .btnp z S2Today: przycisk dzielony „Nowy blok” + strzałka z menu
     <div className="flex">
-      <Button variant="primary" size="md" onClick={() => otworzNowyBlok()} className="rounded-r-none">
+      <Button onClick={() => otworzNowyBlok()} className={`${BTN_P} rounded-r-none`}>
         <Plus size={16} aria-hidden="true" />
         Dodaj blok
       </Button>
@@ -202,7 +205,7 @@ export function TodayView({
         width={240}
         className="p-1"
         trigger={
-          <Button variant="primary" size="md" icon aria-label="Więcej sposobów dodawania" className="rounded-l-none border-l-white/20">
+          <Button aria-label="Więcej sposobów dodawania" className={`${BTN_P} w-8 rounded-l-none border-l border-l-white/20 px-0 has-[>svg]:px-0`}>
             <ChevronDown size={16} aria-hidden="true" />
           </Button>
         }
@@ -503,6 +506,8 @@ export function TodayView({
         />
       )}
 
+      {/* Wejście kart przez motion; przy ograniczonym ruchu bez animacji (styl startowy z SSR zdejmuje globals.css) */}
+      <MotionConfig skipAnimations={bezRuchu === true}>
       <div
         data-testid="web-dzis"
         className="flex min-w-0 flex-1 flex-col max-[799px]:hidden"
@@ -519,14 +524,14 @@ export function TodayView({
           }
           webAction={
             <>
-              <Button asChild variant="secondary" size="md">
+              <Button asChild variant="outline" className={BTN_OBW}>
                 <Link href="/kalendarz">
                   <CalendarDays size={16} aria-hidden="true" />
                   {zakresTygodnia}
                 </Link>
               </Button>
               {noweKonto ? (
-                <Button variant="primary" size="md" onClick={() => otworzNowyBlok()}>
+                <Button onClick={() => otworzNowyBlok()} className={BTN_P}>
                   <Plus size={16} aria-hidden="true" />
                   Dodaj blok
                 </Button>
@@ -540,7 +545,7 @@ export function TodayView({
         {/* .page: padding 24/28/40, odstęp 20 */}
         <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
           {/* .hd: data, powitanie, chip, „Podsumuj dzień”, zakres wykresu */}
-          <div className="flex flex-wrap items-end justify-between gap-3 motion-safe:animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]">
+          <motion.div className="flex flex-wrap items-end justify-between gap-3" {...wejscie(0)}>
             <div>
               <p className="m-0 mb-1 text-[13px] leading-[18px] text-[#52525b] tabular-nums">
                 {`${DNI_PELNE[dzien]}, ${Number(dzienMiesiaca)} ${MIESIACE_DOP[Number(miesiac) - 1]}`}
@@ -562,25 +567,39 @@ export function TodayView({
                     <i aria-hidden="true" className="size-1.5 rounded-full bg-current" />
                     {chip}
                   </span>
-                  <Button className={BTN_LIME} aria-haspopup="dialog" onClick={() => setPodsumowanie(true)}>
+                  <Button variant="outline" className={BTN_LIME} aria-haspopup="dialog" onClick={() => setPodsumowanie(true)}>
                     Podsumuj dzień
                     <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-[6px] bg-[rgba(61,50,6,.1)] px-1.5 text-xs font-medium text-[#3d3206] tabular-nums">
                       {doPotwierdzenia.length}
                     </span>
                   </Button>
-                  <Segment
-                    ariaLabel="Zakres wykresu"
+                  {/* .seg z makiety: szare tło, wybrana opcja to biała pigułka */}
+                  <ToggleGroup
+                    type="single"
+                    aria-label="Zakres wykresu"
                     value={zakres}
-                    onChange={setZakres}
-                    options={[
+                    // Pojedynczy ToggleGroup pozwala odznaczyć wybór (""), a zakres musi zostać
+                    onValueChange={(v) => v && setZakres(v as typeof zakres)}
+                    spacing={0.5}
+                    className="rounded-[9px] bg-subtle p-0.5"
+                  >
+                    {[
                       { value: "week", label: "Ten tydzień" },
                       { value: "prev", label: "Poprzedni" },
-                    ]}
-                  />
+                    ].map((o) => (
+                      <ToggleGroupItem
+                        key={o.value}
+                        value={o.value}
+                        className="h-7 rounded-[7px] px-2.5 text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:bg-white data-[state=on]:text-foreground data-[state=on]:shadow-[0_1px_2px_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.06)]"
+                      >
+                        {o.label}
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
                 </>
               )}
             </div>
-          </div>
+          </motion.div>
 
           {/* .grid: lewa kolumna i prawa 330 px; poniżej 1180 px jedna kolumna */}
           <div className="grid grid-cols-[minmax(0,1fr)_330px] items-start gap-5 max-[1180px]:grid-cols-1">
@@ -653,6 +672,7 @@ export function TodayView({
           </div>
         </div>
       </div>
+      </MotionConfig>
 
       {przenoszony && (
         <MoveDialog
