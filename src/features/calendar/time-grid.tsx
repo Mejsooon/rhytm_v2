@@ -1,16 +1,15 @@
 "use client";
 
-// Siatka godzin dla widoku tygodnia i dnia (web) wg CCalendar.dc.html i CCalendarDay.dc.html.
-// Siatka sama jest przewijanym elementem i wypełnia wysokość rodzica; nagłówek dni i „cały dzień”
-// są przyklejone u góry. Cała doba 00–24 o stałej wysokości godziny (tydzień 48 px, dzień 52 px),
-// przewinięta przy montażu do 07:00 albo do trwającego bloku. Matematyka kliknięć i przeciągania liczy
-// minuty od północy.
+// Siatka godzin dla widoku tygodnia i dnia (web) wg CMCalendar.dc.html (widoki week i day).
+// Siatka sama jest przewijanym elementem i wypełnia wysokość rodzica (karta w calendar-view); nagłówek
+// dni i „cały dzień” są przyklejone u góry. Cała doba 00–24 o stałej wysokości godziny (tydzień 48 px,
+// dzień 52 px), przewinięta przy montażu do 07:00 albo do trwającego bloku. Matematyka kliknięć
+// i przeciągania liczy minuty od północy.
 // Pozycje bloków to czas ścienny (startMin), więc nie zależą od stref.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Repeat } from "lucide-react";
+import { Activity, Check, CreditCard } from "lucide-react";
 
-import { StatusBadge } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { formatMoney } from "@/features/pages/fields";
 import {
@@ -33,6 +32,9 @@ const GODZINA = { week: 48, day: 52 };
 const KOLOR_BRAK = "#a3a3a3";
 // Przy montażu siatka przewija się do tej godziny (gdy nie trwa żaden blok)
 const GODZINA_STARTOWA = 7;
+// Ramka trwającego bloku (makieta .ev.live) i ramka otwartego dymku (.ev[aria-expanded])
+const KOLOR_TRWA = "#3f7350";
+const KOLOR_ZAZNACZENIA = "#18181b";
 
 // „GMT+1” dla strefy w pokazanym dniu
 function przesuniecie(strefa: string, dzien: IsoDate): string {
@@ -43,7 +45,19 @@ function przesuniecie(strefa: string, dzien: IsoDate): string {
   );
 }
 
-const DNI_KROTKO = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
+// Odcień koloru kategorii jak `tint` w makiecie: tło = 8% koloru na bieli, ramka = 26%, tekst = 55% koloru na czerni
+function odcien(hex: string): { tlo: string; ramka: string; tekst: string } {
+  const n = parseInt(/^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : KOLOR_BRAK.slice(1), 16);
+  const rgb = [n >> 16, (n >> 8) & 255, n & 255];
+  const bialy = (w: number) => `rgb(${rgb.map((c) => Math.round(c + (255 - c) * w)).join(", ")})`;
+  return {
+    tlo: bialy(0.92),
+    ramka: bialy(0.74),
+    tekst: `rgb(${rgb.map((c) => Math.round(c * 0.55)).join(", ")})`,
+  };
+}
+
+const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
 
 export function TimeGrid({
   days,
@@ -79,7 +93,7 @@ export function TimeGrid({
   today: IsoDate;
   nowMinutes: number;
   variant: "week" | "day";
-  // Klucz wystąpienia z otwartym dymkiem: blok dostaje pierścień zaznaczenia
+  // Klucz wystąpienia z otwartym dymkiem: blok dostaje ciemną ramkę zaznaczenia
   selectedKey?: string | null;
   // Slot, dla którego jest otwarty dymek „Nowy wpis”: duch zostaje na nim mimo ruchu myszy
   activeSlot?: { date: IsoDate; startMin: number } | null;
@@ -91,7 +105,7 @@ export function TimeGrid({
   onRangeDrag?: (range: DragResult) => void;
   // Przesunięcie albo rozciągnięcie bloku: nowe miejsce wystąpienia
   onBlockDrag?: (occurrence: Occurrence, result: DragResult) => void;
-  // Odnowienia subskrypcji (tylko podgląd) w wierszu „cały dzień”; otwarte ma ciemniejszą ramkę
+  // Odnowienia subskrypcji (tylko podgląd) w wierszu „cały dzień”; otwarte ma pierścień
   renewals?: RenewalItem[];
   openRenewalKey?: string | null;
   onRenewalClick?: (item: RenewalItem, anchorEl: HTMLElement) => void;
@@ -104,8 +118,12 @@ export function TimeGrid({
   // Cała doba 00–24 o stałej wysokości godziny; siatka się przewija
   const wysokoscGodziny = GODZINA[variant];
   const wysokoscSiatki = 24 * wysokoscGodziny;
-  const szerokoscEtykiet = variant === "week" ? 56 : 64;
-  const kolumny = `${szerokoscEtykiet}px repeat(${days.length}, minmax(0, 1fr))`;
+  // Kolumna godzin 64 px w tygodniu i dniu (makieta)
+  const kolumny = `64px repeat(${days.length}, minmax(0, 1fr))`;
+  // Linia „teraz” w dzisiejszej kolumnie (null, gdy dziś poza widokiem albo poza dobą)
+  const liniaDzis = days.includes(today)
+    ? nowLine({ date: today, minutes: nowMinutes }, today)
+    : null;
   // Półgodzina pod kursorem (duch „+ 10:00–11:00”)
   const [duchMyszy, setDuchMyszy] = useState<{
     date: IsoDate;
@@ -153,32 +171,8 @@ export function TimeGrid({
 
   const godziny = Array.from({ length: 24 }, (_, h) => h);
 
-  // Wpis odnowienia wg S2Calendar (`renChip`): przerywana ramka, ikona Repeat 12 px, tekst
-  // „Netflix · 43,00 zł” ucinany wielokropkiem; otwarty ma ramkę .4 i cień 2 px (S2CalendarRenewal)
-  const wpisOdnowienia = (r: RenewalItem) => {
-    const otwarte = openRenewalKey === r.key;
-    return (
-      <button
-        key={r.key}
-        type="button"
-        data-renewal-key={r.key}
-        aria-expanded={otwarte}
-        aria-haspopup="dialog"
-        title={`Odnowienie ze strony ${r.pageTitle} — tylko podgląd`}
-        onClick={(e) => onRenewalClick?.(r, e.currentTarget)}
-        className="box-border flex w-full min-w-0 cursor-pointer items-center gap-1 overflow-hidden rounded-[6px] border-0 bg-[#fff7ed] px-1.5 py-[3px] text-left text-xs font-medium whitespace-nowrap text-[#9a3412] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        style={{ boxShadow: otwarte ? "0 0 0 2px rgba(154,52,18,.24)" : undefined }}
-      >
-        <Repeat size={12} aria-hidden="true" className="flex-none" />
-        <span className="min-w-0 truncate">
-          {r.title +
-            (r.amount !== null ? ` · ${formatMoney(r.amount)} zł` : "")}
-        </span>
-      </button>
-    );
-  };
   // Linia godziny na górze każdej godziny, pod etykietą z osi
-  const tloLinii = `repeating-linear-gradient(to bottom, rgba(0,0,0,.05) 0, rgba(0,0,0,.05) 1px, transparent 1px, transparent ${wysokoscGodziny}px)`;
+  const tloLinii = `repeating-linear-gradient(to bottom, #f0f0f2 0, #f0f0f2 1px, transparent 1px, transparent ${wysokoscGodziny}px)`;
 
   return (
     // Jedyny przewijany element widoku: wypełnia wysokość rodzica (flex), nagłówek dni
@@ -202,100 +196,76 @@ export function TimeGrid({
       }
     >
       <div className={variant === "week" ? "min-w-[760px]" : ""}>
-        <div className="sticky top-0 z-20 border-b border-border bg-background">
-          {variant === "week" ? (
-            <>
-              {/* Nagłówki dni; dziś: numer w ciemnym kółku */}
-              <div className="grid" style={{ gridTemplateColumns: kolumny }}>
-                <div className="self-end px-1.5 pb-1.5 text-right text-[11px] text-muted-foreground">
-                  {timeZone && przesuniecie(timeZone, days[0])}
-                </div>
-                {days.map((dzien) => {
-                  const jestDzis = dzien === today;
-                  return (
-                    <div
-                      key={dzien}
-                      data-testid={`naglowek-${dzien}`}
-                      className="flex flex-col items-center gap-0.5 border-l border-border-soft py-2"
-                    >
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {DNI_KROTKO[weekdayOf(dzien)]}
-                      </span>
-                      <span
-                        data-dzis={jestDzis || undefined}
-                        className={`grid size-8 place-items-center rounded-[9px] text-lg leading-none font-semibold tracking-[-0.02em] tabular-nums ${
-                          jestDzis ? "bg-brand text-white" : dzien < today ? "text-[#737373]" : "text-foreground"
-                        }`}
-                      >
-                        {Number(dzien.split("-")[2])}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-              {/* Wiersz „cały dzień”: odnowienia subskrypcji tego dnia (S2Calendar) */}
-              <div
-                className="grid border-t border-border-soft"
-                style={{ gridTemplateColumns: kolumny }}
-              >
-                <div className="p-1.5 text-right text-[11px] leading-[1.2] text-muted-foreground">
-                  cały
-                  <br />
-                  dzień
-                </div>
-                {days.map((dzien) => (
-                  <div
-                    key={dzien}
-                    data-testid={`caly-dzien-${dzien}`}
-                    className="flex min-h-7 min-w-0 flex-col gap-0.5 border-l border-border-soft p-1"
-                  >
-                    {renewals
-                      .filter((r) => r.date === dzien)
-                      .map(wpisOdnowienia)}
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : (
-            // Dzień: „cały dzień” i numer dnia w jednym wierszu
-            <div className="grid" style={{ gridTemplateColumns: kolumny }}>
-              <div className="px-1.5 py-2 text-right text-[11px] leading-[1.2] text-muted-foreground">
-                cały
-                <br />
-                dzień
-              </div>
-              <div
-                data-testid={`naglowek-${days[0]}`}
-                className="flex min-h-7 min-w-0 flex-wrap items-center gap-2 border-l border-border-soft px-2 py-1.5"
-              >
-                <span
-                  data-dzis={days[0] === today || undefined}
-                  className={
-                    days[0] === today
-                      ? "inline-flex size-6 items-center justify-center rounded-md bg-brand text-[13px] leading-none font-semibold tracking-normal text-white tabular-nums"
-                      : "text-[13px] font-semibold"
-                  }
-                >
-                  {Number(days[0].split("-")[2])}
-                </span>
-                <span className="text-xs font-medium text-muted-foreground">
-                  {DNI_KROTKO[weekdayOf(days[0])]}
-                </span>
-                {/* Odnowienia dnia za numerem i nazwą dnia (układ z tygodnia) */}
-                {renewals
-                  .filter((r) => r.date === days[0])
-                  .map((r) => (
-                    <span key={r.key} className="flex min-w-0 max-w-[260px]">
-                      {wpisOdnowienia(r)}
-                    </span>
-                  ))}
-              </div>
+        <div className="sticky top-0 z-20 bg-card">
+          {/* Nagłówki dni (.dh): „pon. 16”; dziś: pogrubiony dzień tygodnia, numer w czarnym zaokrąglonym kwadracie */}
+          <div className="grid" style={{ gridTemplateColumns: kolumny }}>
+            <div className="flex items-end justify-end border-b border-[#ececef] px-2 pb-1.5 text-[11px] text-muted-foreground">
+              {timeZone && przesuniecie(timeZone, days[0])}
             </div>
-          )}
+            {days.map((dzien) => {
+              const jestDzis = dzien === today;
+              return (
+                <div
+                  key={dzien}
+                  data-testid={`naglowek-${dzien}`}
+                  className={`flex h-[52px] items-center justify-center gap-1.5 border-b border-l border-b-[#ececef] border-l-[#f0f0f2] text-[13px] ${jestDzis ? "font-medium text-foreground" : "text-[#52525b]"}`}
+                >
+                  <span>{DNI_KROTKO[weekdayOf(dzien)]}</span>
+                  <span
+                    data-dzis={jestDzis || undefined}
+                    className={`grid h-[30px] min-w-[30px] place-items-center rounded-[9px] px-[5px] text-sm font-semibold tabular-nums ${jestDzis ? "bg-[#18181b] text-white" : "text-foreground"}`}
+                  >
+                    {Number(dzien.split("-")[2])}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          {/* Wiersz „cały dzień” (.ad): odnowienia subskrypcji tego dnia */}
+          <div className="grid" style={{ gridTemplateColumns: kolumny }}>
+            <div className="flex items-center justify-end border-b border-[#ececef] px-2 text-right text-[11px] leading-[1.2] text-muted-foreground">
+              cały
+              <br />
+              dzień
+            </div>
+            {days.map((dzien) => (
+              <div
+                key={dzien}
+                data-testid={`caly-dzien-${dzien}`}
+                className="flex min-h-[34px] min-w-0 flex-col gap-[3px] border-b border-l border-b-[#ececef] border-l-[#f0f0f2] p-1"
+              >
+                {renewals
+                  .filter((r) => r.date === dzien)
+                  .map((r) => {
+                    const otwarte = openRenewalKey === r.key;
+                    return (
+                      // Chip odnowienia (.chip): fiolet, ikona karty 12 px, „Netflix · 43,00 zł” ucinany wielokropkiem
+                      <button
+                        key={r.key}
+                        type="button"
+                        data-renewal-key={r.key}
+                        aria-expanded={otwarte}
+                        aria-haspopup="dialog"
+                        title={`Odnowienie ze strony ${r.pageTitle} — tylko podgląd`}
+                        onClick={(e) => onRenewalClick?.(r, e.currentTarget)}
+                        className="box-border flex h-6 w-full min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-[6px] border-0 bg-[#f3effe] px-2 text-left text-xs font-medium whitespace-nowrap text-[#5b21b6] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        style={{ boxShadow: otwarte ? "0 0 0 2px rgba(91,33,182,.3)" : undefined }}
+                      >
+                        <CreditCard size={12} aria-hidden="true" className="flex-none" />
+                        <span className="min-w-0 truncate">
+                          {r.title +
+                            (r.amount !== null ? ` · ${formatMoney(r.amount)} zł` : "")}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="grid" style={{ gridTemplateColumns: kolumny }}>
-          <div>
+          <div className="relative">
             {godziny.map((h) => (
               <div
                 key={h}
@@ -311,6 +281,16 @@ export function TimeGrid({
                     : formatClockTime(h, 0, "24")}
               </div>
             ))}
+            {liniaDzis !== null && (
+              <span
+                data-testid="etykieta-teraz"
+                // Godzina „teraz” (.nowt): czerwona, 11 px / 600, na białym tle w kolumnie godzin
+                className="pointer-events-none absolute right-1.5 z-[4] -translate-y-1/2 bg-card px-0.5 text-[11px] font-semibold text-destructive tabular-nums"
+                style={{ top: (liniaDzis / 60) * wysokoscGodziny }}
+              >
+                {formatClockTime(Math.floor(liniaDzis / 60), liniaDzis % 60, clock)}
+              </span>
+            )}
           </div>
 
           {days.map((dzien) => {
@@ -318,7 +298,14 @@ export function TimeGrid({
             const treningi = sport.filter((i) => i.date === dzien);
             // Bloki i treningi dzielą szerokość przy nakładaniu
             const uklad = layoutDay([...dnia, ...treningi]);
-            const linia = nowLine({ date: today, minutes: nowMinutes }, dzien);
+            const linia = dzien === today ? liniaDzis : null;
+            // Zakreskowana przeszłość: cały miniony dzień, dziś do „teraz”
+            const przeszlosc =
+              dzien < today
+                ? wysokoscSiatki
+                : dzien === today
+                  ? (nowMinutes / 60) * wysokoscGodziny
+                  : 0;
             // Aktywny slot (otwarty dymek) ma pierwszeństwo przed duchem myszy, jak w makiecie
             const duch = podglad
               ? null
@@ -333,20 +320,12 @@ export function TimeGrid({
                 key={dzien}
                 data-testid={`kolumna-${dzien}`}
                 data-kolumna={dzien}
-                className="relative cursor-pointer border-l border-border-soft"
-                // Dzisiejsza kolumna tygodnia ma ledwo widoczne szare tło (w dniu bez tła, jak w makiecie)
+                className="relative cursor-pointer border-l border-[#f0f0f2]"
                 style={{
                   height: wysokoscSiatki,
                   backgroundImage: tloLinii,
-                  // Weekend w tygodniu szary (S2Calendar), dziś ledwo widoczne tło
-                  backgroundColor:
-                    variant !== "week"
-                      ? undefined
-                      : weekdayOf(dzien) >= 6
-                        ? "#fafafa"
-                        : dzien === today
-                          ? "rgba(0,0,0,.015)"
-                          : undefined,
+                  // Dzisiejsza kolumna ma ledwo zielonkawe tło (.day.td)
+                  backgroundColor: dzien === today ? "#fcfdfc" : undefined,
                 }}
                 // Klik zaraz po przeciągnięciu nie otwiera dymku ani nie wybiera slotu
                 onClickCapture={tlumKlik}
@@ -389,6 +368,31 @@ export function TimeGrid({
                 }}
                 onMouseLeave={() => setDuchMyszy(null)}
               >
+                {przeszlosc > 0 && (
+                  <div
+                    data-testid={`przeszlosc-${dzien}`}
+                    aria-hidden="true"
+                    // Ukośne paski (.past) pod blokami, nie łapią wskaźnika
+                    className="pointer-events-none absolute top-0 right-0 left-0"
+                    style={{
+                      height: przeszlosc,
+                      background:
+                        "repeating-linear-gradient(135deg, rgba(0,0,0,.018) 0 6px, transparent 6px 12px)",
+                    }}
+                  />
+                )}
+
+                {linia !== null && (
+                  <div
+                    data-testid="linia-teraz"
+                    // Czerwona linia 2 px (.nowl) z kropką 10 px na lewym końcu, pod blokami (.nowl z-index 1 < .ev 2)
+                    className="pointer-events-none absolute right-0 left-0 border-t-2 border-destructive"
+                    style={{ top: (linia / 60) * wysokoscGodziny }}
+                  >
+                    <span className="absolute -top-[6px] -left-[5px] size-2.5 rounded-full bg-destructive" />
+                  </div>
+                )}
+
                 {duch && (
                   <div
                     ref={duchAktywny ? onSlotAnchor : undefined}
@@ -426,10 +430,7 @@ export function TimeGrid({
                   </div>
                 )}
 
-                <div
-                  // Tydzień: pełna szerokość kolumny (bloki 3 px od krawędzi); dzień: 8 px z lewej, 16 px z prawej
-                  className={`absolute inset-y-0 ${variant === "week" ? "right-0 left-0" : "right-3 left-1"}`}
-                >
+                <div className="absolute inset-0">
                   {dnia.map((o) => {
                     const pozycja = uklad.find((u) => u.key === o.key);
                     const kolumna = pozycja?.col ?? 0;
@@ -437,7 +438,7 @@ export function TimeGrid({
                     const kategoria = categories.find(
                       (k) => k.id === o.categoryId,
                     );
-                    const kolor = kategoria?.color ?? KOLOR_BRAK;
+                    const kolor = odcien(kategoria?.color ?? KOLOR_BRAK);
                     // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
                     const dataOryginalna = o.key.slice(o.blockId.length + 1);
                     const postep = occurrenceProgress(
@@ -449,22 +450,26 @@ export function TimeGrid({
                     const czas = Math.min(o.durationMin, 1440 - o.startMin);
                     const koniec = o.startMin + czas;
                     const godzinyBloku = `${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}–${formatClockTime(Math.floor(koniec / 60), koniec % 60, clock)}`;
-                    const licznik =
-                      postep.total > 0 ? `${postep.done}/${postep.total}` : "";
-                    const cykliczny = o.recurring ? "↻" : "";
-                    // Jedna linia bez pionowych odstępów: w tygodniu bloki krótsze niż godzina
-                    // (dwie linie nie mieszczą się w 48 px), w dniu krótsze niż 45 min
-                    const kompakt = variant === "week" ? czas < 60 : czas < 45;
+                    // Wysokość jak w makiecie (bez 3 px odstępu): poniżej 34 px jedna linia z tytułem,
+                    // od 40 px pod tytułem godziny
+                    const wysokosc = (czas / 60) * wysokoscGodziny - 3;
+                    const kompakt = wysokosc < 34;
                     // Blok krótszy niż 30 min: bez górnej i dolnej ramki, żeby linia tekstu się zmieściła
                     const ciasny = czas < 30;
                     const zaznaczony = selectedKey === o.key;
+                    // Zrobiony = wszystkie zadania wystąpienia odhaczone (kalendarz nie wczytuje statusów z Dziś)
+                    const zrobiony = postep.total > 0 && postep.done === postep.total;
+                    const trwa =
+                      o.date === today &&
+                      o.startMin <= nowMinutes &&
+                      nowMinutes < koniec;
                     return (
                       <div
                         key={o.key}
                         data-testid={`blok-${o.key}`}
-                        // Odstępy wg makiet: tydzień 3 px z boków, 1 px nad i 2 px pod; dzień 4 px z boków, 2 px nad i pod.
-                        // Krótki blok (kompakt) bez odstępów w pionie: przycisk zajmuje całą wysokość, jak dotąd
-                        className={`absolute box-border focus-within:z-[2] ${zaznaczony ? "z-[1]" : ""} ${variant === "week" ? "px-[3px]" : "px-1"}${kompakt ? "" : variant === "week" ? " pt-px pb-0.5" : " py-0.5"}${podglad?.key === o.key ? " opacity-40" : ""}`}
+                        // Odstępy wg makiety: 4 px z boków, 1 px nad i 2 px pod.
+                        // Krótki blok (kompakt) bez odstępów w pionie: przycisk zajmuje całą wysokość
+                        className={`absolute box-border px-1 focus-within:z-[2] ${zaznaczony ? "z-[1]" : ""}${kompakt ? "" : " pt-px pb-0.5"}${podglad?.key === o.key ? " opacity-40" : ""}`}
                         style={{
                           top: (o.startMin / 60) * wysokoscGodziny,
                           height: (czas / 60) * wysokoscGodziny,
@@ -475,6 +480,8 @@ export function TimeGrid({
                         <button
                           type="button"
                           data-occurrence-key={o.key}
+                          data-zrobiony={zrobiony || undefined}
+                          data-trwa={trwa || undefined}
                           onClick={(e) => onBlockClick(o.key, e.currentTarget)}
                           // Przeciągnięcie przesuwa blok; ruch poniżej 4 px zostaje zwykłym klikiem
                           onPointerDown={(e) =>
@@ -482,60 +489,43 @@ export function TimeGrid({
                           }
                           title={`${o.title} ${godzinyBloku}`}
                           // Fokus jako outline z odstępem: inline boxShadow zaznaczenia nie może go zasłonić
-                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch overflow-hidden text-left text-foreground outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${variant === "week" ? `rounded-[6px] px-2 ${kompakt ? "justify-center py-0" : "py-1"}` : `rounded-md px-3 ${kompakt ? "justify-center py-0" : "py-[7px]"}`}`}
+                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch gap-px overflow-hidden rounded-[8px] px-2 text-left outline-none hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${zrobiony ? " opacity-[.72]" : ""}`}
                           style={{
-                            // NWCalendar: tło kolor+12, ramka 1 px rgba(0,0,0,.07), pasek 3 px w kolorze kategorii;
-                            // zaznaczony ma pierścień 2 px biały + 4 px kolor+66
-                            background: `${kolor}12`,
-                            border: "1px solid rgba(0,0,0,.07)",
-                            borderLeft: `3px solid ${kolor}`,
+                            // .ev: tło i ramka w odcieniu kategorii, tekst w ciemnym odcieniu
+                            background: kolor.tlo,
+                            border: `1px solid ${kolor.ramka}`,
+                            color: kolor.tekst,
                             ...(ciasny
                               ? { borderTopWidth: 0, borderBottomWidth: 0 }
                               : {}),
                             boxShadow: zaznaczony
-                              ? `0 0 0 2px #fff, 0 0 0 4px ${kolor}66`
-                              : undefined,
+                              ? `0 0 0 2px ${KOLOR_ZAZNACZENIA}`
+                              : trwa
+                                ? `0 0 0 2px ${KOLOR_TRWA}`
+                                : undefined,
                           }}
                         >
-                          {kompakt ? (
-                            <span
-                              className={`block truncate leading-none font-medium ${variant === "week" ? "text-xs" : "text-[13px]"}`}
-                            >
-                              {`${o.title} · ${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}`}
-                            </span>
-                          ) : variant === "week" ? (
-                            <>
-                              <span className="block truncate text-[13px] leading-[1.3] font-medium">
-                                {o.title}
-                              </span>
-                              <span className="mt-px block truncate text-[11px] leading-[14px] text-soft-foreground tabular-nums">
-                                {[godzinyBloku, licznik, cykliczny]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </span>
-                            </>
-                          ) : (
-                            // Jedna linia bez zawijania: przy wąskim bloku najpierw ucina się opis, potem tytuł
-                            <span className="flex w-full min-w-0 items-center gap-2.5 text-sm leading-[1.3] whitespace-nowrap">
-                              <span className="min-w-0 shrink truncate font-medium">
-                                {o.title}
-                              </span>
-                              <span className="min-w-0 shrink-[4] truncate text-xs text-soft-foreground tabular-nums">
-                                {`${godzinyBloku} · ${kategoria?.name ?? "Bez kategorii"}`}
-                              </span>
-                              {cykliczny && (
-                                <span className="shrink-0 text-xs text-soft-foreground">
-                                  {cykliczny}
-                                </span>
-                              )}
-                              {licznik && (
-                                <StatusBadge
-                                  tone="outline"
-                                  className="ml-auto shrink-0 tabular-nums"
-                                >
-                                  {licznik}
-                                </StatusBadge>
-                              )}
+                          <span className="flex min-w-0 items-center gap-[5px] text-xs leading-4 font-semibold whitespace-nowrap">
+                            {trwa && (
+                              <span
+                                aria-hidden="true"
+                                className="size-[7px] flex-none rounded-full"
+                                style={{ background: KOLOR_TRWA }}
+                              />
+                            )}
+                            {zrobiony && (
+                              <Check
+                                size={11}
+                                strokeWidth={3}
+                                aria-hidden="true"
+                                className="flex-none"
+                              />
+                            )}
+                            <span className="min-w-0 truncate">{o.title}</span>
+                          </span>
+                          {wysokosc >= 40 && (
+                            <span className="block truncate text-[11px] leading-[14px] tabular-nums opacity-85">
+                              {godzinyBloku}
                             </span>
                           )}
                         </button>
@@ -561,13 +551,15 @@ export function TimeGrid({
                     const czas = Math.min(i.durationMin, 1440 - i.startMin);
                     const koniec = i.startMin + czas;
                     const godzinyTreningu = `${formatClockTime(Math.floor(i.startMin / 60), i.startMin % 60, clock)}–${formatClockTime(Math.floor(koniec / 60), koniec % 60, clock)}`;
-                    const kompakt = variant === "week" ? czas < 60 : czas < 45;
+                    const wysokosc = (czas / 60) * wysokoscGodziny - 3;
+                    const kompakt = wysokosc < 34;
                     const ciasny = czas < 30;
+                    const kolor = odcien(SPORT_COLOR);
                     return (
                       <div
                         key={i.key}
                         data-testid={`sport-${i.key}`}
-                        className={`absolute box-border ${variant === "week" ? "px-[3px]" : "px-1"}${kompakt ? "" : variant === "week" ? " pt-px pb-0.5" : " py-0.5"}`}
+                        className={`absolute box-border px-1${kompakt ? "" : " pt-px pb-0.5"}`}
                         style={{
                           top: (i.startMin / 60) * wysokoscGodziny,
                           height: (czas / 60) * wysokoscGodziny,
@@ -576,49 +568,34 @@ export function TimeGrid({
                         }}
                       >
                         {/* Link (nie przycisk): kolumna nie zaczyna na nim przeciągania, a klik
-                            otwiera dymek treningu na /sport. Plan ma białe tło i przerywaną ramkę, wykonany jak blok */}
+                            otwiera dymek treningu na /sport. Trening (.ev.wo): białe tło, przerywana ramka
+                            w kolorze Sportu i ikona aktywności; wykonany wyblakły jak zrobiony blok */}
                         <Link
                           href={sportItemHref(i)}
                           data-planned={i.planned || undefined}
                           draggable={false}
                           title={`${i.title} ${godzinyTreningu}`}
-                          className={`box-border flex h-full w-full flex-col items-stretch overflow-hidden text-left text-foreground outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${i.planned ? "bg-background" : ""} ${variant === "week" ? `rounded-[6px] px-2 ${kompakt ? "justify-center py-0" : "py-1"}` : `rounded-md px-3 ${kompakt ? "justify-center py-0" : "py-[7px]"}`}`}
+                          className={`box-border flex h-full w-full flex-col items-stretch gap-px overflow-hidden rounded-[8px] bg-background px-2 text-left outline-none hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${i.planned ? "" : " opacity-[.72]"}`}
                           style={{
-                            ...(i.planned
-                              ? {}
-                              : { background: `${SPORT_COLOR}12` }),
-                            border: i.planned
-                              ? `1px dashed ${SPORT_COLOR}99`
-                              : "1px solid rgba(0,0,0,.07)",
-                            borderLeft: `3px ${i.planned ? "dashed" : "solid"} ${SPORT_COLOR}`,
+                            border: `1px dashed ${SPORT_COLOR}`,
+                            color: kolor.tekst,
                             ...(ciasny
                               ? { borderTopWidth: 0, borderBottomWidth: 0 }
                               : {}),
                           }}
                         >
-                          {kompakt ? (
-                            <span
-                              className={`block truncate leading-none font-medium ${variant === "week" ? "text-xs" : "text-[13px]"}`}
-                            >
-                              {`${i.title} · ${formatClockTime(Math.floor(i.startMin / 60), i.startMin % 60, clock)}`}
-                            </span>
-                          ) : variant === "week" ? (
-                            <>
-                              <span className="block truncate text-[13px] leading-[1.3] font-medium">
-                                {i.title}
-                              </span>
-                              <span className="mt-px block truncate text-[11px] leading-[14px] text-soft-foreground tabular-nums">
-                                {godzinyTreningu}
-                              </span>
-                            </>
-                          ) : (
-                            <span className="flex w-full min-w-0 items-center gap-2.5 text-sm leading-[1.3] whitespace-nowrap">
-                              <span className="min-w-0 shrink truncate font-medium">
-                                {i.title}
-                              </span>
-                              <span className="min-w-0 shrink-[4] truncate text-xs text-soft-foreground tabular-nums">
-                                {`${godzinyTreningu} · Sport`}
-                              </span>
+                          <span className="flex min-w-0 items-center gap-[5px] text-xs leading-4 font-semibold whitespace-nowrap">
+                            <Activity
+                              size={11}
+                              strokeWidth={2.5}
+                              aria-hidden="true"
+                              className="flex-none"
+                            />
+                            <span className="min-w-0 truncate">{i.title}</span>
+                          </span>
+                          {wysokosc >= 40 && (
+                            <span className="block truncate text-[11px] leading-[14px] tabular-nums opacity-85">
+                              {godzinyTreningu}
                             </span>
                           )}
                         </Link>
@@ -626,33 +603,6 @@ export function TimeGrid({
                     );
                   })}
                 </div>
-
-                {linia !== null && (
-                  <>
-                    <div
-                      data-testid="linia-teraz"
-                      // Czerwona linia 2 px z kropką 8 px na lewym końcu, nad blokami
-                      className="pointer-events-none absolute right-0 left-0 z-[3] border-t-2 border-destructive"
-                      style={{ top: (linia / 60) * wysokoscGodziny }}
-                    >
-                      <span className="absolute -top-[5px] -left-[5px] size-2 rounded-full bg-destructive" />
-                    </div>
-                    {variant === "day" && (
-                      <span
-                        data-testid="etykieta-teraz"
-                        // Jak na Dziś: biała na destructive-strong, promień 6 px, 11 px / 500
-                        className="pointer-events-none absolute -left-[58px] z-[3] rounded-sm bg-destructive-strong px-[5px] py-0.5 text-[11px] font-medium text-white tabular-nums"
-                        style={{ top: (linia / 60) * wysokoscGodziny - 10 }}
-                      >
-                        {formatClockTime(
-                          Math.floor(linia / 60),
-                          linia % 60,
-                          clock,
-                        )}
-                      </span>
-                    )}
-                  </>
-                )}
               </div>
             );
           })}

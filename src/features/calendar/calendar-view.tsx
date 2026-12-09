@@ -698,7 +698,8 @@ export function CalendarView({
           <p className="m-0 py-10 text-center text-sm text-muted-foreground">Agenda — wkrótce</p>
         )}
         {!agenda && view !== "miesiac" && (
-          <div className="flex min-h-0 flex-1 flex-col">
+          // Karta siatki (.cal): zaokrąglona ramka, przewija się tylko jej wnętrze
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-[#ececef] bg-card shadow-[0_1px_2px_rgba(16,24,40,.04)]">
             {siatka}
           </div>
         )}

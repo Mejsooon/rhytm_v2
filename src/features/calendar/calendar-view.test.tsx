@@ -1177,7 +1177,7 @@ describe("CalendarView: odnowienia subskrypcji", () => {
   it("dzień: wpis w wierszu „cały dzień”", () => {
     wyrenderujZOdnowieniem("dzien", "2026-11-21");
     expect(
-      within(screen.getByTestId("naglowek-2026-11-21")).getByRole("button", {
+      within(screen.getByTestId("caly-dzien-2026-11-21")).getByRole("button", {
         name: "Netflix · 43,00 zł",
       }),
     ).toBeInTheDocument();
