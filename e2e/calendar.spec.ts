@@ -226,7 +226,12 @@ test.describe("kalendarz (web)", () => {
     ).toBe(true);
     await czekajNaSiatke(page);
     const ramka = (await siatka.boundingBox())!;
-    expect(Math.round(ramka.y + ramka.height)).toBe(
+    // Makieta (CMCalendar .page): pod kartą siatki 14 px odstępu, podpowiedź i 32 px marginesu strony.
+    // Siatka wypełnia więc okno aż do podpowiedzi, a podpowiedź kończy się 32 px nad dołem okna.
+    const podpowiedz = (await page.getByText(/^Przeciągnij blok/).boundingBox())!;
+    expect(podpowiedz.y - (ramka.y + ramka.height)).toBeGreaterThanOrEqual(0);
+    expect(podpowiedz.y - (ramka.y + ramka.height)).toBeLessThanOrEqual(16);
+    expect(Math.round(podpowiedz.y + podpowiedz.height + 32)).toBe(
       page.viewportSize()!.height,
     );
     // Nagłówek dni zostaje u góry
@@ -296,7 +301,8 @@ test.describe("kalendarz (web)", () => {
     await expect(page.getByRole("tab", { name: "Miesiąc" })).toHaveAttribute("aria-current", "page");
 
     // Zakładka „Dzień” to link z tą samą datą
-    await page.getByRole("tab", { name: "Dzień" }).click();
+    // exact: „Dzień” jest też fragmentem „Tydzień”
+    await page.getByRole("tab", { name: "Dzień", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`widok=dzien&data=${WTOREK}`));
     await expect(
       page.getByRole("heading", { level: 2, name: "Styczeń 2027" }),

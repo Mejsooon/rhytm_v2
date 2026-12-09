@@ -54,6 +54,8 @@ describe("CalendarHeader", () => {
     const lista = screen.getByRole("tablist", { name: "Widok kalendarza" });
     const zakladki = within(lista).getAllByRole("tab");
     expect(zakladki.map((z) => z.textContent)).toEqual(["Dzień", "Tydzień", "Miesiąc", "Agenda"]);
+    // Jedna zakładka „Dzień” (nazwa „Tydzień” zawiera „dzień”, więc w e2e potrzebne exact: true)
+    expect(screen.getAllByRole("tab", { name: "Dzień" })).toHaveLength(1);
     expect(zakladki[0]).toHaveAttribute("href", "/kalendarz?widok=dzien&data=2026-11-18");
     expect(zakladki[3]).toHaveAttribute("href", "/kalendarz?widok=agenda&data=2026-11-18");
     expect(zakladki[1]).toHaveAttribute("aria-current", "page");
