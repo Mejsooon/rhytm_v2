@@ -1,4 +1,4 @@
-// Ustawienia kalendarza i warstwy zapisane w profilu (Ustawienia → Kalendarz, lewy panel).
+// Ustawienia kalendarza i warstwy zapisane w profilu (Ustawienia → Kalendarz, chipy warstw w pasku).
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/types/database";

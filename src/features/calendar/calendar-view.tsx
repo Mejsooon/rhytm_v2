@@ -1,6 +1,6 @@
 "use client";
 
-// Klientowy korzeń kalendarza: nagłówek (z filtrami kategorii) i wybrany widok.
+// Klientowy korzeń kalendarza: nagłówek z warstwami i wybrany widok.
 // Web: tydzień i dzień to siatka godzin, miesiąc to MonthGrid. Telefon (Task 11): MCalendarDay/Week/Month;
 // oba układy są w DOM, przełącza je CSS (800 px). Bez jawnego `widok` w adresie telefon pokazuje dzień.
 // Kalendarz wypełnia całe okno (web) i ekran nad dolnym paskiem (dzień na telefonie):
@@ -21,8 +21,6 @@ import { BlockDialog, type BlockDialogInitial } from "./block-dialog";
 import { BlockPopover } from "./block-popover";
 import { CalendarHeader } from "./calendar-header";
 import { toast } from "sonner";
-import { CalendarPanel } from "./calendar-panel";
-import { DaySide } from "./day-side";
 import { DOMYSLNE_USTAWIENIA, type CalendarSettings } from "./settings";
 import { saveCalendarSettings } from "./settings-actions";
 import { DeleteBlockDialog } from "./delete-block-dialog";
@@ -97,7 +95,7 @@ export function CalendarView({
   newBlock = null,
   renewals: odnowieniaSerwera = BEZ_ODNOWIEN,
   settings = DOMYSLNE_USTAWIENIA,
-  panelOpen = true,
+  agenda = false,
 }: {
   view: CalendarView;
   // Czy adres ma `widok`; bez niego web pokazuje domyślny tydzień, a telefon dzień
@@ -113,8 +111,8 @@ export function CalendarView({
   renewals?: RenewalsData;
   // Ustawienia i warstwy z profilu
   settings?: CalendarSettings;
-  // Lewy panel kalendarza (ciasteczko rhytm_cal_panel)
-  panelOpen?: boolean;
+  // ?widok=agenda na webie (zakładka „Agenda”); `view` daje wtedy zakres danych i krok strzałek
+  agenda?: boolean;
 }) {
   const router = useRouter();
   // Warstwy przełączają się od razu; nowe dane z serwera (Activity trzyma stan trasy) je zastępują
@@ -135,11 +133,6 @@ export function CalendarView({
       setWarstwy((w) => ({ ...w, [pole]: !wartosc }));
       toast.error("Nie udało się zapisać. Spróbuj ponownie.");
     }
-  }
-  const [panel, setPanel] = useState(panelOpen);
-  function przelaczPanel() {
-    setPanel(!panel);
-    document.cookie = `rhytm_cal_panel=${panel ? "closed" : "open"}; path=/; max-age=31536000; samesite=lax`;
   }
   // Odnowienia siedzą w danych magazynu, żeby przełączanie źródła było optymistyczne jak kategorie
   const wejscie = useMemo(
@@ -582,22 +575,6 @@ export function CalendarView({
     });
   }
 
-  // Wpisy widoczne w samym miesiącu (siatka obejmuje też dni sąsiednich miesięcy) do nagłówka
-  const wpisyMiesiaca =
-    widoczne.filter((o) => o.date.slice(0, 7) === date.slice(0, 7)).length +
-    treningi.filter((i) => i.date.slice(0, 7) === date.slice(0, 7)).length +
-    odnowienia.filter((i) => i.date.slice(0, 7) === date.slice(0, 7)).length;
-  // Odmiana: 1 wpis widoczny; 2–4, 22–24… wpisy widoczne (ale 12–14 wpisów); reszta wpisów widocznych
-  const napisWpisow =
-    wpisyMiesiaca === 1
-      ? "1 wpis widoczny"
-      : wpisyMiesiaca % 10 >= 2 &&
-          wpisyMiesiaca % 10 <= 4 &&
-          (wpisyMiesiaca % 100 < 12 || wpisyMiesiaca % 100 > 14)
-        ? `${wpisyMiesiaca} wpisy widoczne`
-        : `${wpisyMiesiaca} wpisów widocznych`;
-  // Widok dnia: „N z M bloków” (M liczy też ukryte kategorie)
-  const napisBlokow = `${widoczne.filter((o) => o.date === date).length} z ${wystapienia.length} bloków`;
   // Dymki w dwóch dolnych wierszach siatki miesiąca wyrównują się do dołu komórki i rosną w górę
   const wyrownanie = (dzien: IsoDate) =>
     view === "miesiac" && zakres.days.indexOf(dzien) >= 28 ? "end" : "start";
@@ -692,18 +669,14 @@ export function CalendarView({
           date={date}
           today={today}
           weekStart={weekStart}
-          subtitle={
-            view === "miesiac"
-              ? napisWpisow
-              : view === "dzien"
-                ? napisBlokow
-                : undefined
-          }
+          agenda={agenda}
           categories={data.categories}
           onToggleCategory={przelaczKategorie}
           onAddCategory={() => setOkno({ typ: "kategoria" })}
-          panelOpen={panel}
-          onTogglePanel={przelaczPanel}
+          showSport={warstwy.showSport}
+          showRenewals={warstwy.showRenewals}
+          onToggleSport={() => void przelaczWarstwe("showSport")}
+          onToggleRenewals={() => void przelaczWarstwe("showRenewals")}
           onAddCategoryPhone={() => setOkno({ typ: "kategoria", tel: true })}
           renewalSources={zrodla}
           onToggleRenewalSource={przelaczZrodlo}
@@ -716,52 +689,21 @@ export function CalendarView({
           }
           onNewBlock={nowyBlokDzis}
         />
-        <div className="flex min-h-0 flex-1 max-[799px]:hidden">
-        {panel && (
-          <CalendarPanel
-            view={view}
-            date={date}
-            today={today}
-            weekStart={weekStart}
-            weekNumbers={warstwy.weekNumbers}
-            categories={data.categories}
-            onToggleCategory={przelaczKategorie}
-            onAddCategory={() => setOkno({ typ: "kategoria" })}
-            showSport={warstwy.showSport}
-            showRenewals={warstwy.showRenewals}
-            onToggleSport={() => void przelaczWarstwe("showSport")}
-            onToggleRenewals={() => void przelaczWarstwe("showRenewals")}
-            plannedMin={widoczne
-              .filter((o) => view !== "miesiac" || o.date.slice(0, 7) === date.slice(0, 7))
-              .reduce((suma, o) => suma + o.durationMin, 0)}
-            onPick={(dzien) => router.push(`/kalendarz?widok=${view}&data=${dzien}`)}
-          />
-        )}
+        {/* Web (.page): siatka wypełnia resztę okna, pod nią podpowiedź z makiety */}
+        <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-7 pb-8 max-[799px]:hidden">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {view === "tydzien" && (
-          <div className="flex min-h-0 flex-1 flex-col max-[799px]:hidden">
+        {agenda && (
+          // shortcut: zaślepka do Task 4 (widok Agenda), tam zastąpi ją lista dni
+          <p className="m-0 py-10 text-center text-sm text-muted-foreground">Agenda — wkrótce</p>
+        )}
+        {!agenda && view !== "miesiac" && (
+          <div className="flex min-h-0 flex-1 flex-col">
             {siatka}
           </div>
         )}
-        {view === "dzien" && (
-          <div className="flex min-h-0 flex-1 max-[799px]:hidden">
-            {siatka}
-            <DaySide
-              occurrences={widoczne.filter((o) => o.date === date)}
-              tasks={data.tasks}
-              categories={data.categories}
-              clock={data.profile.clock}
-              onAddBlock={nowyBlokDzis}
-              onBlockClick={(key) => {
-                setOdnowienie(null);
-                setWybrany((w) => (w === key ? null : key));
-              }}
-            />
-          </div>
-        )}
-        {view === "miesiac" && (
+        {!agenda && view === "miesiac" && (
           <>
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6 max-[799px]:hidden">
+            <div className="min-h-0 flex-1 overflow-y-auto">
               <MonthGrid
                 days={zakres.days}
                 month0={Number(date.slice(5, 7)) - 1}
@@ -804,6 +746,9 @@ export function CalendarView({
           </>
         )}
         </div>
+        <p className="m-0 text-xs text-muted-foreground">
+          Przeciągnij blok, żeby zmienić dzień lub godzinę (blok cykliczny zapyta o zakres). Kliknij puste pole, żeby dodać blok.
+        </p>
         </div>
         {/* Telefon: dzień wypełnia ekran (przewija się oś), tydzień i miesiąc przewijają stronę */}
         <div className="flex min-h-0 flex-1 flex-col min-[800px]:hidden">

@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
@@ -47,9 +46,10 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
     parametry.widok === "dzien" ||
     parametry.widok === "tydzien" ||
     parametry.widok === "miesiac";
+  // ?widok=agenda: zakładka „Agenda” na webie, na razie z zakresem tygodnia (telefon zostaje przy dniu)
+  const agenda = parametry.widok === "agenda";
   // Bez `widok` w adresie web otwiera widok z ustawień (telefon zostaje przy dniu)
-  const view = jawnyWidok ? widokZAdresu : ustawienia.view;
-  const panelOtwarty = (await cookies()).get("rhytm_cal_panel")?.value !== "closed";
+  const view = agenda ? "tydzien" : jawnyWidok ? widokZAdresu : ustawienia.view;
   // Dzień na telefonie pokazuje pasek tygodnia z kropkami, więc dane obejmują cały tydzień
   const zakres = viewRange(
     view === "dzien" ? "tydzien" : view,
@@ -90,7 +90,7 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
       renewals={odnowienia}
       newBlock={nowyBlok}
       settings={ustawienia}
-      panelOpen={panelOtwarty}
+      agenda={agenda}
     />
   );
 }

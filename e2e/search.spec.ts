@@ -183,6 +183,21 @@ test.describe("szukaj", () => {
     await expect(opcje.filter({ hasText: "Nowy blok" })).toHaveCount(1);
   });
 
+  test("web: „Szukaj w kalendarzu” otwiera ⌘K z zakresem „Kalendarz”", async ({ page }, info) => {
+    test.skip(info.project.name === "mobile", "przycisk jest tylko w pasku webu");
+    await zalozKontoStron(page, info.project.name);
+    await page.goto("/kalendarz");
+    await page.getByRole("button", { name: /^Szukaj w kalendarzu/ }).click();
+    const okno = page.getByRole("dialog", { name: "Szukaj" });
+    const zakresy = okno.getByRole("group", { name: "Zakres wyszukiwania" });
+    await expect(zakresy.getByRole("button", { name: /^Kalendarz/ })).toHaveAttribute("aria-pressed", "true");
+    // Globalne Ctrl+K dalej zaczyna od „Wszystko”
+    await page.keyboard.press("Escape");
+    await expect(okno).toHaveCount(0);
+    await page.keyboard.press("Control+k");
+    await expect(zakresy.getByRole("button", { name: /^Wszystko/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("web: „Pomoc i opinie” zapisuje opinię w bazie", async ({ page }, info) => {
     test.skip(info.project.name === "mobile", "pasek boczny jest tylko w web");
     await zalozKontoStron(page, info.project.name);

@@ -393,22 +393,25 @@ test.describe("ekrany z sesją", () => {
       await page.getByRole("button", { name: "Anuluj" }).click();
       await expect(page.getByRole("dialog")).toBeHidden();
 
-      await page.getByRole("button", { name: "Dodaj blok" }).click();
+      await page.getByRole("button", { name: "Nowy blok" }).click();
       await expect(
         page.getByRole("dialog", { name: "Nowy blok" }),
       ).toBeVisible();
       await zrzut(page, "kalendarz-okno-nowy-blok", projekt);
-      await page.getByRole("button", { name: "Anuluj" }).click();
 
-      await page.getByRole("button", { name: "Nowa kategoria" }).click();
+      // Web nie ma panelu kategorii: okno kategorii z „+ Nowa” w oknie bloku
+      await page.getByRole("button", { name: "+ Nowa" }).click();
       await expect(
         page.getByRole("dialog", { name: "Nowa kategoria" }),
       ).toBeVisible();
       await zrzut(page, "kalendarz-okno-kategorii", projekt);
+      // Anuluj w oknie kategorii wraca do okna bloku
+      await page.getByRole("button", { name: "Anuluj" }).click();
+      await expect(page.getByRole("dialog", { name: "Nowy blok" })).toBeVisible();
       await page.getByRole("button", { name: "Anuluj" }).click();
 
       await page.goto(`/kalendarz?widok=dzien&data=${WTOREK}`);
-      await expect(page.getByRole("complementary", { name: "Plan dnia" })).toBeVisible();
+      await expect(page.getByTestId("przewijanie")).toBeVisible();
       await zrzut(page, "kalendarz-dzien", projekt);
 
       await page.goto(`/kalendarz?widok=miesiac&data=${WTOREK}`);

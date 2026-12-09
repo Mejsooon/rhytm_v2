@@ -121,58 +121,30 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-// Kategorie na webie są w lewym panelu kalendarza
-const panelKategorii = () => within(screen.getByRole("region", { name: "Kategorie" }));
-const poleKategorii = (nazwa: string) => panelKategorii().getByRole("button", { name: nazwa });
-const warstwa = (nazwa: RegExp) => within(screen.getByRole("region", { name: "Warstwy" })).getByRole("button", { name: nazwa });
+// Warstwy na webie to chipy ze Switch w wierszu narzędzi
+const warstwa = (nazwa: string) => screen.getByRole("switch", { name: nazwa });
 
 describe("CalendarView", () => {
-  it("lewy panel pokazuje kategorie jako włączone", () => {
-    wyrenderuj();
-    expect(poleKategorii("Dom")).toHaveAttribute("aria-pressed", "true");
-    expect(poleKategorii("Studia")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Algebra")).toBeInTheDocument();
-  });
-
-  it("odhaczenie kategorii w menu ukrywa ją od razu i woła setCategoryHidden", async () => {
-    setCategoryHidden.mockResolvedValue({ ok: true });
-    wyrenderuj();
-    await userEvent.click(poleKategorii("Dom"));
-    expect(setCategoryHidden).toHaveBeenCalledWith({ id: "c2", hidden: true });
-    await waitFor(() =>
-      expect(poleKategorii("Dom")).toHaveAttribute("aria-pressed", "false"),
+  it("web bez panelu kategorii i „Planu dnia”; pod siatką podpowiedź z makiety", () => {
+    render(
+      <CalendarView view="dzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={dane()} />,
     );
-    expect(screen.queryByText("Sprzątanie")).not.toBeInTheDocument();
-    expect(screen.getByText("Algebra")).toBeInTheDocument();
-  });
-
-  it("błąd akcji przywraca kategorię i blok oraz pokazuje toast", async () => {
-    setCategoryHidden.mockResolvedValue({ ok: false, message: "x" });
-    wyrenderuj();
-    await userEvent.click(poleKategorii("Dom"));
-    await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(
-        "Nie udało się zapisać. Spróbuj ponownie.",
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Kategorie" })).toBeNull();
+    expect(
+      screen.getByText(
+        "Przeciągnij blok, żeby zmienić dzień lub godzinę (blok cykliczny zapyta o zakres). Kliknij puste pole, żeby dodać blok.",
       ),
-    );
-    expect(poleKategorii("Dom")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Sprzątanie")).toBeInTheDocument();
+    ).toBeInTheDocument();
   });
 
-  it("nowe dane z serwera zastępują stan klienta", async () => {
-    setCategoryHidden.mockResolvedValue({ ok: true });
-    const { rerender } = wyrenderuj();
-    await userEvent.click(poleKategorii("Dom"));
-    rerender(
-      <CalendarView
-        view="tydzien"
-        date="2026-11-18"
-        today="2026-11-17"
-        nowMinutes={600}
-        data={dane()}
-      />,
+  it("?widok=agenda: zakładka „Agenda” aktualna, zamiast siatki zaślepka", () => {
+    render(
+      <CalendarView agenda view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={dane()} />,
     );
-    expect(poleKategorii("Dom")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("tab", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText("Agenda — wkrótce")).toBeInTheDocument();
+    expect(screen.queryByTestId("przewijanie")).toBeNull();
   });
 
   it("klik w blok otwiera dymek, ponowny klik i Esc go zamykają", async () => {
@@ -185,20 +157,6 @@ describe("CalendarView", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
     await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  it("ukrycie kategorii bloku zamyka dymek i nie wraca po ponownym pokazaniu", async () => {
-    setCategoryHidden.mockResolvedValue({ ok: true });
-    wyrenderuj();
-    await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    await userEvent.click(poleKategorii("Studia"));
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
-    await userEvent.click(poleKategorii("Studia"));
-    await screen.findByRole("button", { name: /^Algebra/ });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -237,7 +195,7 @@ describe("CalendarView", () => {
   it("„Nowy blok” z nagłówka bierze dziś i najbliższą pełną godzinę na 60 min", async () => {
     wyrenderuj();
     await userEvent.click(
-      screen.getAllByRole("button", { name: "Dodaj blok" })[0],
+      screen.getByRole("button", { name: "Nowy blok" }),
     );
     const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
     // today = 2026-11-17, nowMinutes = 600 (10:00) -> 11:00–12:00
@@ -255,37 +213,20 @@ describe("CalendarView", () => {
   it("Anuluj i ✕ zamykają okno bloku bez zmiany adresu", async () => {
     wyrenderuj();
     await userEvent.click(
-      screen.getAllByRole("button", { name: "Dodaj blok" })[0],
+      screen.getByRole("button", { name: "Nowy blok" }),
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "Anuluj" }),
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await userEvent.click(
-      screen.getAllByRole("button", { name: "Dodaj blok" })[0],
+      screen.getByRole("button", { name: "Nowy blok" }),
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "Zamknij" }),
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
-  });
-
-  it("„+ Kategoria” w menu otwiera okno kategorii; po dodaniu kategoria jest w menu", async () => {
-    createCategory.mockResolvedValue({ ok: true, id: "c9" });
-    wyrenderuj();
-    await userEvent.click(screen.getByRole("button", { name: "Nowa kategoria" }));
-    await userEvent.type(await screen.findByLabelText("Nazwa"), "Języki");
-    await userEvent.click(
-      screen.getByRole("button", { name: "Dodaj kategorię" }),
-    );
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
-    expect(createCategory).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "Języki" }),
-    );
-    expect(poleKategorii("Języki")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("„Edytuj” w dymku otwiera okno bloku z danymi wystąpienia", async () => {
@@ -932,35 +873,6 @@ describe("CalendarView — miesiąc", () => {
     );
   }
 
-  it("nagłówek liczy widoczne wpisy miesiąca i zmienia się po ukryciu kategorii", async () => {
-    setCategoryHidden.mockResolvedValue({ ok: true });
-    miesiac();
-    expect(screen.getByText("2 wpisy widoczne")).toBeInTheDocument();
-    // Miesiąc ma ten sam cienki pasek z przyciskiem „Kategorie”
-    await userEvent.click(poleKategorii("Dom"));
-    await waitFor(() =>
-      expect(screen.getByText("1 wpis widoczny")).toBeInTheDocument(),
-    );
-    expect(screen.queryByText(/Sprzątanie/)).not.toBeInTheDocument();
-  });
-
-  it("nagłówek: 5+ i 12–14 wpisów widocznych, 22 wpisy widoczne", () => {
-    for (const [n, napis] of [
-      [5, "5 wpisów widocznych"],
-      [12, "12 wpisów widocznych"],
-      [22, "22 wpisy widoczne"],
-    ] as const) {
-      const d = dane();
-      d.blocks = Array.from({ length: n }, (_, i) => ({
-        ...blok(`b${i}`, `W${i}`, "c1"),
-        start_local: `2026-11-${String(i + 1).padStart(2, "0")}T08:00:00`,
-      }));
-      const { unmount } = miesiac(d);
-      expect(screen.getByText(napis)).toBeInTheDocument();
-      unmount();
-    }
-  });
-
   it("klik w komórkę dnia otwiera „Nowy wpis” z tym dniem i 09:00", async () => {
     miesiac();
     fireEvent.click(screen.getByTestId("komorka-2026-11-19"));
@@ -1028,15 +940,13 @@ describe("CalendarView — podgląd treningów", () => {
     );
     expect(screen.getByRole("link", { name: "Spokojny" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Push" })).toBeInTheDocument();
-    // Treningi liczą się do wpisów miesiąca (2 bloki + 2 treningi)
-    expect(screen.getByText("4 wpisy widoczne")).toBeInTheDocument();
   });
 
   it("warstwa „Treningi” chowa podgląd od razu; ukryta kategoria „Sport” go nie rusza", async () => {
     saveCalendarSettings.mockResolvedValue({ ok: true });
     wyrenderuj(zeSportem(true));
     expect(screen.getByRole("link", { name: /Spokojny/ })).toBeInTheDocument();
-    await userEvent.click(warstwa(/Treningi/));
+    await userEvent.click(warstwa("Treningi"));
     expect(screen.queryByRole("link", { name: /Spokojny/ })).not.toBeInTheDocument();
     expect(saveCalendarSettings).toHaveBeenCalledWith({ showSport: false });
     expect(setCategoryHidden).not.toHaveBeenCalled();
@@ -1224,7 +1134,7 @@ describe("CalendarView: odnowienia subskrypcji", () => {
   it("warstwa „Odnowienia” chowa wpisy i zapisuje się na koncie", async () => {
     saveCalendarSettings.mockResolvedValue({ ok: true });
     wyrenderujZOdnowieniem();
-    await userEvent.click(warstwa(/Odnowienia/));
+    await userEvent.click(warstwa("Odnowienia"));
     expect(saveCalendarSettings).toHaveBeenCalledWith({ showRenewals: false });
     expect(screen.queryByText("Netflix · 43,00 zł")).toBeNull();
     expect(updateField).not.toHaveBeenCalled();
@@ -1233,7 +1143,7 @@ describe("CalendarView: odnowienia subskrypcji", () => {
   it("błąd zapisu warstwy cofa ukrycie i pokazuje komunikat", async () => {
     saveCalendarSettings.mockResolvedValue({ ok: false, message: "x" });
     wyrenderujZOdnowieniem();
-    await userEvent.click(warstwa(/Odnowienia/));
+    await userEvent.click(warstwa("Odnowienia"));
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(screen.getByRole("button", { name: "Netflix · 43,00 zł" })).toBeInTheDocument();
   });

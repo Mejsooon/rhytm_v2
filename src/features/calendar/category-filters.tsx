@@ -2,7 +2,7 @@
 
 // Arkusz kategorii na telefonie (CMCalendarDay.dc.html): ikona „Kategorie” (44 px) otwiera dolny arkusz
 // (FormDialog) z przełącznikiem przy każdej kategorii, źródłami odnowień i wierszem „Kategoria”.
-// Na webie kategorie są w lewym panelu (calendar-panel.tsx).
+// Web nie ma filtrów kategorii (CMCalendar); ukryte tu kategorie znikają też z webu.
 import { useEffect, useRef, useState } from "react";
 import { ListFilter, Plus } from "lucide-react";
 

@@ -174,6 +174,5 @@ it("ręczne checkboxy i pola mają obrys 3:1, a błąd sejfu pełną czerwień",
     expect(czytaj(p), p).not.toMatch(/border-black\/(20|25|30)(?!\d)/);
     expect(czytaj(p), p).toContain("border-field-border");
   }
-  expect(czytaj("calendar/calendar-panel.tsx")).toContain("1.5px solid var(--field-border)");
   expect(czytaj("vault/vault-unlock-card.tsx")).toContain("has-[input[aria-invalid=true]]:border-destructive-strong");
 });

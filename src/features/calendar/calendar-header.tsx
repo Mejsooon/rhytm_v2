@@ -1,9 +1,9 @@
 "use client";
 
 // Nagłówek kalendarza.
-// Web (CCalendar.dc.html, CCalendarDay.dc.html): jeden pasek — zgrupowane ‹ Dziś › z tytułem
-// i szarą plakietką (tydz. N / N z M bloków) po lewej, „Kategorie”, segment Dzień/Tydzień/Miesiąc
-// i „Nowy blok” po prawej.
+// Web (CMCalendar.dc.html): pasek górny z okruszkami, „Szukaj w kalendarzu” (Ctrl K, okno ⌘K z zakresem
+// „Kalendarz”) i „Nowy blok”; pod nim wiersz: „Listopad 2026” + „tydz. N”, grupa ‹ Dziś ›, chipy warstw
+// „Treningi” / „Odnowienia” ze Switch i Tabs Dzień / Tydzień / Miesiąc / Agenda (linki z `?widok=`).
 // Telefon (CMCalendarDay/Week/Month.dc.html): dzień „Listopad” + „tydz. N” z ikonami Kategorie i Szukaj;
 // tydzień etykieta „RRRR · tydzień N” + zakres dni, Szukaj, Nowy blok i strzałki; miesiąc etykieta roku + nazwa
 // i strzałki; pod spodem segment widoków (linki). Kategorie na telefonie tylko w dniu (tydzień i miesiąc
@@ -11,19 +11,23 @@
 // Oba układy są w DOM, przełącza je CSS (800 px).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, PanelLeft, Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 
-import { Button, Segment } from "@/components/controls";
+import { Button } from "@/components/controls";
+import { Badge } from "@/components/ui/badge";
+import { Button as UiButton } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
+import { openSearch } from "@/features/search/open-search";
 import { CategorySheet } from "./category-filters";
 import type { CategoryRow, RenewalSource } from "./load-calendar";
-import { DNI_PELNE, MIESIACE_DOP } from "./mobile/pl";
+import { MIESIACE_DOP } from "./mobile/pl";
 import {
   isoWeekNumber,
   shiftDate,
   viewRange,
-  weekdayOf,
   type CalendarView,
 } from "./view-range";
 
@@ -33,23 +37,32 @@ const OPCJE_WIDOKU: { value: CalendarView; label: string }[] = [
   { value: "miesiac", label: "Miesiąc" },
 ];
 
+// Zakładki webu; Agenda ma własny adres (`?widok=agenda`)
+const ZAKLADKI: { value: CalendarView | "agenda"; label: string }[] = [
+  ...OPCJE_WIDOKU,
+  { value: "agenda", label: "Agenda" },
+];
+
 const OKRES: Record<CalendarView, string> = {
   dzien: "dzień",
   tydzien: "tydzień",
   miesiac: "miesiąc",
 };
 
-function adres(view: CalendarView, date: IsoDate): string {
+// .btn z makiety (34 px, obrys #e4e4e7) na shadcn Button
+const BTN = "h-[34px] gap-1.5 rounded-[8px] px-3 shadow-none has-[>svg]:px-3";
+
+function adres(view: CalendarView | "agenda", date: IsoDate): string {
   return `/kalendarz?widok=${view}&data=${date}`;
 }
 
 export function CalendarHeader({
   view,
+  agenda = false,
   mobileView = view,
   date,
   today,
   weekStart,
-  subtitle,
   categories = [],
   onToggleCategory = () => {},
   onAddCategory = () => {},
@@ -58,48 +71,47 @@ export function CalendarHeader({
   renewalSources = [],
   onToggleRenewalSource = () => {},
   onNewBlock,
-  panelOpen = true,
-  onTogglePanel,
+  showSport = true,
+  showRenewals = true,
+  onToggleSport = () => {},
+  onToggleRenewals = () => {},
 }: {
   view: CalendarView;
+  // Web: zakładka „Agenda” (`?widok=agenda`); strzałki przesuwają wtedy datę jak w `view`
+  agenda?: boolean;
   // Widok pokazywany na telefonie, gdy różni się od webowego (bez `widok` w adresie: dzień zamiast tygodnia)
   mobileView?: CalendarView;
   date: IsoDate;
   today: IsoDate;
   weekStart: "mon" | "sun";
-  // Podtytuł obok tytułu w widoku dnia („N z M bloków”) i miesiąca („N wpisów widocznych”);
-  // tydzień pokazuje numer tygodnia
-  subtitle?: string;
+  // Kategorie i źródła odnowień w arkuszu „Kategorie” na telefonie
   categories?: CategoryRow[];
   onToggleCategory?: (category: CategoryRow) => void;
-  // „+ Kategoria” w menu, „Kategoria” w arkuszu
+  // „Kategoria” w arkuszu
   onAddCategory?: () => void;
   // Telefon: osobne wejścia (arkusz „Nowa kategoria”, „Nowy wpis”); bez nich działają te same co na webie
   onAddCategoryPhone?: () => void;
   onNewBlockPhone?: () => void;
-  // Źródła odnowień subskrypcji w menu „Kategorie” (pod kategoriami)
   renewalSources?: RenewalSource[];
   onToggleRenewalSource?: (source: RenewalSource) => void;
   onNewBlock?: () => void;
-  // Lewy panel kalendarza (web)
-  panelOpen?: boolean;
-  onTogglePanel?: () => void;
+  // Warstwy web (chipy ze Switch): treningi ze Sportu i odnowienia z Subskrypcji
+  showSport?: boolean;
+  showRenewals?: boolean;
+  onToggleSport?: () => void;
+  onToggleRenewals?: () => void;
 }) {
   const router = useRouter();
-  const [rok, miesiac, numerDnia] = date.split("-").map(Number);
+  const [rok, miesiac] = date.split("-").map(Number);
   const nazwaMiesiaca = MIESIACE[miesiac - 1];
   const miesiacWielka =
     nazwaMiesiaca.charAt(0).toUpperCase() + nazwaMiesiaca.slice(1);
+  const zakladka = agenda ? "agenda" : view;
 
-  // Tytuł web: dzień „Wtorek, 17 listopada”, tydzień i miesiąc „Listopad 2026”
-  const tytul =
-    view === "dzien"
-      ? `${DNI_PELNE[weekdayOf(date)]}, ${numerDnia} ${MIESIACE_DOP[miesiac - 1]}`
-      : `${miesiacWielka} ${rok}`;
   // Numer ISO tygodnia liczymy ze środka tygodnia (przy tygodniu od niedzieli niedziela należy do poprzedniego)
-
   // Zakres dni tygodnia do nagłówka telefonu: „9–15 listopada” albo „28 listopada – 4 grudnia”
   const dniTygodnia = viewRange("tydzien", date, weekStart).days;
+  const numerTygodnia = isoWeekNumber(dniTygodnia[3]);
   const [, mPierwszy, dPierwszy] = dniTygodnia[0].split("-").map(Number);
   const [, mOstatni, dOstatni] = dniTygodnia[6].split("-").map(Number);
   const zakresTygodnia =
@@ -107,69 +119,93 @@ export function CalendarHeader({
       ? `${dPierwszy}–${dOstatni} ${MIESIACE_DOP[mOstatni - 1]}`
       : `${dPierwszy} ${MIESIACE_DOP[mPierwszy - 1]} – ${dOstatni} ${MIESIACE_DOP[mOstatni - 1]}`;
 
-  const podtytul =
-    view === "tydzien" ? `tydz. ${isoWeekNumber(dniTygodnia[3])} · ${zakresTygodnia}` : subtitle;
-
-  const segment = (wartosc: CalendarView) => (
-    <Segment
-      ariaLabel="Widok kalendarza"
-      value={wartosc}
-      options={OPCJE_WIDOKU}
-      onChange={(v) => router.push(adres(v, date))}
-    />
+  // Chip warstwy (.lay z makiety): kropka, nazwa i Switch; klik w cały chip przełącza
+  const warstwa = (nazwa: string, kolor: string, wlaczona: boolean, przelacz: () => void) => (
+    <label className="inline-flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] border border-input bg-white pr-1.5 pl-2.5 text-[13px] font-medium text-foreground">
+      <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: kolor }} />
+      {nazwa}
+      <Switch aria-label={nazwa} checked={wlaczona} onCheckedChange={przelacz} />
+    </label>
   );
 
   return (
     <>
-      {/* Pasek górny web (.nw-top z NWCalendar): okruszki, „Ustawienia kalendarza” i „Dodaj blok” */}
+      {/* Pasek górny web (.top z CMCalendar): okruszki, „Szukaj w kalendarzu” i „Nowy blok” */}
       <ModuleHeader
         title="Kalendarz"
         webOnly
         webAction={
           <>
-            <Button asChild variant="secondary" size="md">
-              <Link href="/ustawienia/kalendarz">Ustawienia kalendarza</Link>
-            </Button>
-            <Button variant="primary" size="md" onClick={onNewBlock}>
-              <Plus size={16} aria-hidden="true" />
-              Dodaj blok
-            </Button>
+            <UiButton
+              variant="outline"
+              className={`${BTN} border-input bg-white font-normal text-[#52525b] hover:bg-muted`}
+              onClick={() => openSearch("cal")}
+            >
+              <Search size={15} aria-hidden="true" />
+              Szukaj w kalendarzu
+              <kbd className="rounded-[4px] border border-input bg-[#fafafa] px-[5px] font-sans text-[11px] leading-4 text-muted-foreground">
+                Ctrl K
+              </kbd>
+            </UiButton>
+            <UiButton className={BTN} onClick={onNewBlock}>
+              <Plus size={15} aria-hidden="true" />
+              Nowy blok
+            </UiButton>
           </>
         }
       />
-      {/* Pasek narzędzi: panel, Dziś, strzałki, tytuł z podtytułem i segment widoków */}
-      <header className="flex flex-none flex-wrap items-center justify-between gap-x-3.5 gap-y-2.5 border-b border-border px-8 py-3.5 max-[799px]:hidden">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            icon
-            aria-label={panelOpen ? "Schowaj panel kalendarza" : "Pokaż panel kalendarza"}
-            aria-pressed={panelOpen}
-            onClick={onTogglePanel}
-            className="text-muted-foreground"
-          >
-            <PanelLeft size={16} aria-hidden="true" />
-          </Button>
-          <Button asChild variant="secondary" size="sm">
-            <Link href={adres(view, today)}>Dziś</Link>
-          </Button>
-          <span className="inline-flex">
-            <Button asChild variant="ghost" size="sm" icon>
-              <Link href={adres(view, shiftDate(view, date, -1))} aria-label={`Poprzedni ${OKRES[view]}`}>
-                <ChevronLeft size={16} aria-hidden="true" />
+      {/* Wiersz narzędzi (.tb): tytuł z plakietką tygodnia, ‹ Dziś ›, warstwy i zakładki widoków */}
+      <header className="flex flex-none flex-wrap items-center justify-between gap-3 px-7 pt-5 pb-3.5 max-[799px]:hidden">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="m-0 text-2xl leading-[30px] font-semibold tracking-[-0.02em] whitespace-nowrap">
+            {`${miesiacWielka} ${rok}`}
+          </h2>
+          <Badge variant="secondary" className="h-6 bg-muted px-[9px] text-[#52525b] tabular-nums">
+            {`tydz. ${numerTygodnia}`}
+          </Badge>
+          {/* .nav2: jedna grupa z obrysem i kreskami między przyciskami */}
+          <div className="inline-flex overflow-hidden rounded-[8px] border border-input bg-white">
+            <UiButton asChild variant="ghost" className="h-8 rounded-none px-2.5 has-[>svg]:px-2.5">
+              <Link href={adres(zakladka, shiftDate(view, date, -1))} aria-label={`Poprzedni ${OKRES[view]}`}>
+                <ChevronLeft size={15} aria-hidden="true" />
               </Link>
-            </Button>
-            <Button asChild variant="ghost" size="sm" icon>
-              <Link href={adres(view, shiftDate(view, date, 1))} aria-label={`Następny ${OKRES[view]}`}>
-                <ChevronRight size={16} aria-hidden="true" />
+            </UiButton>
+            <UiButton asChild variant="ghost" className="h-8 rounded-none border-x border-input px-2.5">
+              <Link href={adres(zakladka, today)}>Dziś</Link>
+            </UiButton>
+            <UiButton asChild variant="ghost" className="h-8 rounded-none px-2.5 has-[>svg]:px-2.5">
+              <Link href={adres(zakladka, shiftDate(view, date, 1))} aria-label={`Następny ${OKRES[view]}`}>
+                <ChevronRight size={15} aria-hidden="true" />
               </Link>
-            </Button>
-          </span>
-          <h2 className="m-0 ml-1 text-xl leading-7 font-semibold tracking-[-0.015em] whitespace-nowrap">{tytul}</h2>
-          {podtytul && <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{podtytul}</span>}
+            </UiButton>
+          </div>
         </div>
-        {segment(view)}
+        <div className="flex flex-wrap items-center gap-2">
+          {warstwa("Treningi", "#c2410c", showSport, onToggleSport)}
+          {warstwa("Odnowienia", "#7c3aed", showRenewals, onToggleRenewals)}
+          {/* Zakładki to linki: zmiana widoku zmienia adres, aktualny ma aria-current="page" */}
+          <Tabs value={zakladka}>
+            <TabsList aria-label="Widok kalendarza" className="h-[34px] rounded-[9px] bg-[#f0f0f2]">
+              {ZAKLADKI.map((z) => (
+                <TabsTrigger
+                  key={z.value}
+                  value={z.value}
+                  asChild
+                  className="h-7 rounded-[7px] px-3 text-[#52525b] no-underline data-[state=active]:shadow-[0_1px_2px_rgba(0,0,0,.08)]"
+                >
+                  {/* Bez paneli zakładek: aria-controls wskazywałby nieistniejący element */}
+                  <Link
+                    href={adres(z.value, date)}
+                    aria-controls={undefined}
+                    aria-current={z.value === zakladka ? "page" : undefined}
+                  >
+                    {z.label}
+                  </Link>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
       </header>
 
       <div className="flex-none min-[800px]:hidden">

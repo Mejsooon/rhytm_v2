@@ -22,9 +22,9 @@ const TYDZIEN = `/kalendarz?widok=tydzien&data=${WTOREK}`;
 const blok = (page: Page, tytul: string) =>
   page.getByRole("button", { name: new RegExp(tytul) });
 
-// Przełączniki w lewym panelu kalendarza (web)
-const wPanelu = (page: Page, sekcja: "Kategorie" | "Warstwy", nazwa: RegExp) =>
-  page.getByRole("region", { name: sekcja }).getByRole("button", { name: nazwa });
+// Chip warstwy ze Switch w wierszu narzędzi (web)
+const warstwa = (page: Page, nazwa: "Treningi" | "Odnowienia") =>
+  page.getByRole("switch", { name: nazwa });
 
 test.describe("kalendarz (web)", () => {
   test.use({ actionTimeout: 10_000 });
@@ -212,55 +212,6 @@ test.describe("kalendarz (web)", () => {
       .toHaveLength(0);
   });
 
-  test("ukrycie kategorii w panelu chowa bloki i zostaje po odświeżeniu; „+ Kategoria” dodaje kategorię", async ({
-    page,
-  }, info) => {
-    const { userId, kategorie } = await zalozKontoKalendarza(
-      page,
-      info.project.name,
-    );
-    await zasiejBlok(userId, {
-      title: "Matematyka",
-      date: WTOREK,
-      startMin: 600,
-      categoryId: kategorie["Nauka"],
-    });
-    await zasiejBlok(userId, {
-      title: "Bieg",
-      date: SRODA,
-      startMin: 420,
-      categoryId: kategorie["Sport"],
-    });
-    await page.goto(TYDZIEN);
-
-    await expect(blok(page, "Matematyka")).toBeVisible();
-    await expect(blok(page, "Bieg")).toBeVisible();
-
-    const nauka = wPanelu(page, "Kategorie", /Nauka/);
-    await expect(nauka).toHaveAttribute("aria-pressed", "true");
-    const zapis = poZapisie(page);
-    await nauka.click();
-    await expect(nauka).toHaveAttribute("aria-pressed", "false");
-    await expect(blok(page, "Matematyka")).toHaveCount(0);
-    await zapis;
-    await expect(blok(page, "Bieg")).toBeVisible();
-
-    await page.reload();
-    await expect(wPanelu(page, "Kategorie", /Nauka/)).toHaveAttribute("aria-pressed", "false");
-    await expect(blok(page, "Matematyka")).toHaveCount(0);
-    await expect(blok(page, "Bieg")).toBeVisible();
-
-    // Nowa kategoria od razu jest w panelu
-    await page.getByRole("button", { name: "Nowa kategoria" }).click();
-    const okno = page.getByRole("dialog", { name: "Nowa kategoria" });
-    await okno.getByLabel("Nazwa").fill("Siłownia");
-    await okno.getByRole("button", { name: "Dodaj kategorię" }).click();
-    await expect(okno).toBeHidden();
-    await expect(wPanelu(page, "Kategorie", /Siłownia/)).toHaveAttribute("aria-pressed", "true");
-    await page.reload();
-    await expect(wPanelu(page, "Kategorie", /Siłownia/)).toBeVisible();
-  });
-
   test("kalendarz wypełnia okno: strona się nie przewija, przewija się tylko siatka", async ({
     page,
   }, info) => {
@@ -320,7 +271,7 @@ test.describe("kalendarz (web)", () => {
     await expect(blok(page, "Matematyka")).toContainText("11:00–12:00");
   });
 
-  test("widok miesiąca pokazuje blok, widok dnia ma mini kalendarz i „Plan dnia”", async ({
+  test("widok miesiąca pokazuje blok, widok dnia jest bez panelu bocznego; zakładki zmieniają widok", async ({
     page,
   }, info) => {
     const { userId } = await zalozKontoKalendarza(page, info.project.name);
@@ -342,26 +293,18 @@ test.describe("kalendarz (web)", () => {
         .getByTestId(`komorka-${SRODA}`)
         .getByRole("button", { name: /Bieg/ }),
     ).toBeVisible();
-    await expect(page.getByText("2 wpisy widoczne")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Miesiąc" })).toHaveAttribute("aria-current", "page");
 
-    await page.goto(`/kalendarz?widok=dzien&data=${WTOREK}`);
+    // Zakładka „Dzień” to link z tą samą datą
+    await page.getByRole("tab", { name: "Dzień" }).click();
+    await expect(page).toHaveURL(new RegExp(`widok=dzien&data=${WTOREK}`));
     await expect(
-      page.getByRole("heading", { level: 2, name: "Wtorek, 12 stycznia" }),
+      page.getByRole("heading", { level: 2, name: "Styczeń 2027" }),
     ).toBeVisible();
-    await expect(page.getByText("1 z 1 bloków")).toBeVisible();
-    // Blok stoi w siatce i na liście „Planu dnia”, więc szukamy w siatce
     await expect(page.getByTestId("przewijanie").getByRole("button", { name: /Matematyka/ })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Styczeń 2027" })).toBeVisible();
-    const plan = page.getByRole("complementary", { name: "Plan dnia" });
-    await expect(plan.getByTestId("liczba-Bloki")).toContainText("1");
-    await expect(plan.getByTestId("liczba-Godziny")).toContainText("1");
-
-    // Mini kalendarz przenosi na inny dzień
-    await page.getByRole("button", { name: "13 stycznia" }).click();
+    await expect(page.getByRole("complementary", { name: "Plan dnia" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Następny dzień" }).click();
     await expect(page).toHaveURL(new RegExp(`data=${SRODA}`));
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Środa, 13 stycznia" }),
-    ).toBeVisible();
   });
 
   test("odnowienie subskrypcji w kalendarzu", async ({ page }, info) => {
@@ -388,11 +331,11 @@ test.describe("kalendarz (web)", () => {
     await page.goto(TYDZIEN);
     await expect(wpis).toBeVisible();
     const zapis = poZapisie(page);
-    await wPanelu(page, "Warstwy", /Odnowienia/).click();
+    await warstwa(page, "Odnowienia").click();
     await zapis;
     await expect(wpis).toHaveCount(0);
     await page.reload();
-    await expect(wPanelu(page, "Warstwy", /Odnowienia/)).toHaveAttribute("aria-pressed", "false");
+    await expect(warstwa(page, "Odnowienia")).toHaveAttribute("aria-checked", "false");
     await expect(wpis).toHaveCount(0);
   });
 });
