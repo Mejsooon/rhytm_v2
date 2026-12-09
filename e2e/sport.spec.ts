@@ -25,7 +25,7 @@ test.describe("sport (web)", () => {
     const web = page.getByTestId("web-sport");
 
     await web.getByRole("button", { name: "Dodaj trening" }).click();
-    await page.getByRole("button", { name: /Zaplanuj trening/ }).click();
+    await page.getByRole("menuitem", { name: /Zaplanuj trening/ }).click();
     const okno = page.getByRole("dialog", { name: "Zaplanuj trening na siłowni" });
     await okno.getByRole("radio", { name: "Jutro" }).click();
     await okno.getByRole("button", { name: "90 min" }).click();
@@ -56,7 +56,7 @@ test.describe("sport (web)", () => {
     const web = page.getByTestId("web-sport");
 
     await web.getByRole("button", { name: "Dodaj trening" }).click();
-    await page.getByRole("button", { name: /^Bieg/ }).click();
+    await page.getByRole("menuitem", { name: /^Bieg/ }).click();
     const okno = page.getByRole("dialog", { name: "Nowy bieg" });
     await okno.getByLabel("Dystans (km)").fill("10");
     await okno.getByLabel("Czas", { exact: true }).fill("58:00");

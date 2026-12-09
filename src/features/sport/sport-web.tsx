@@ -1,27 +1,42 @@
 "use client";
 
-// Ekran „Sport” na komputerze (NWSport): nagłówek, metryki, trzy karty, zakładki rodzaju i tabela z widokami
-// albo kalendarz. Okna i akcje (start, pominięcie, termin, usuwanie) dostaje od SportView.
-import { useMemo, useState, type ReactNode } from "react";
+// Ekran „Sport” na komputerze (CMSport): pasek górny (okruszki, „Szukaj treningów”, „Szablony”, „Dodaj trening”),
+// nagłówek z plakietką celu, siatka: główna kolumna (karta „Cel tygodnia”, 4 karty liczb) i prawa kolumna
+// (≥ 1100 px; niżej jedna kolumna), pod spodem zakładki rodzaju i tabela albo kalendarz.
+// Okna i akcje (start, pominięcie, termin, usuwanie) dostaje od SportView.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { CalendarDays } from "lucide-react";
+import { MotionConfig, useReducedMotion } from "motion/react";
+import { ArrowRight, FileText, Search } from "lucide-react";
+import { toast } from "sonner";
 
-import { Button, Card, Segment } from "@/components/controls";
+import { Card, Segment } from "@/components/controls";
+import { Button } from "@/components/controls";
 import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
+import { Badge } from "@/components/ui/badge";
+import { Button as UiButton } from "@/components/ui/button";
 import { ModuleHeader } from "@/components/shell/module-header";
+import { minutesNow } from "@/features/calendar/load-calendar";
+import { openSearch } from "@/features/search/open-search";
 import { cn } from "@/lib/utils";
-import { formatKm, formatPace, formatVolume, plPlural, type SportItem } from "./model";
-import { sportRecords, weekStartOf, type Dane, type Rekord } from "./overview-model";
-import { GoalCard, NextCard, RecordsCard, SportStatsRow } from "./sport-cards";
+import { plPlural, formatKm, type SportItem } from "./model";
+import { sportRecords, type Dane, type Rekord } from "./overview-model";
+import { NextCard, RecordsCard } from "./sport-cards";
 import { SportFilterMenu, SportSearch, SportSortMenu } from "./sport-filters";
+import { SportKpis } from "./sport-kpis";
 import { SportTable } from "./sport-table";
+import { SportWeekAxis } from "./sport-week-axis";
 import {
   applyView,
   BUILTIN_VIEWS,
-  headlineStats,
+  dzienKropka,
+  kpiMonth,
   nextTraining,
-  sportSubline,
-  weekGoalProgress,
+  ownSport,
+  ownSportItems,
+  webSubline,
+  weekAxis,
+  weekGoal,
   type SportStatus,
   type SportViewFilter,
 } from "./sport-table-model";
@@ -37,6 +52,9 @@ const RODZAJE: { id: SportViewFilter["kind"]; label: string }[] = [
 const BAZA: SportViewFilter = BUILTIN_VIEWS[0].filter;
 const STATUSY: SportStatus[] = ["planned", "in_progress", "done", "skipped"];
 
+// .btn z makiety (34 px, obrys #e4e4e7) na shadcn Button, jak w pasku Kalendarza
+const BTN = "h-[34px] gap-1.5 rounded-[8px] px-3 shadow-none has-[>svg]:px-3";
+
 export function SportWeb({
   items,
   dane,
@@ -51,6 +69,7 @@ export function SportWeb({
   onReschedule,
   onDelete,
   onOpenRecord,
+  onResult,
   empty = null,
 }: {
   items: SportItem[];
@@ -58,7 +77,8 @@ export function SportWeb({
   today: IsoDate;
   mode: "list" | "calendar";
   onMode: (m: "list" | "calendar") => void;
-  addMenu: ReactNode;
+  // Menu „Dodaj trening” (SportAddMenu) z klasą przycisku paska górnego
+  addMenu: (triggerClassName: string) => ReactNode;
   // Kalendarz miesiąca dostaje elementy po filtrze rodzaju i szukaniu
   calendar: (visible: SportItem[]) => ReactNode;
   onOpen: (i: SportItem) => void;
@@ -67,11 +87,25 @@ export function SportWeb({
   onReschedule: (i: SportItem) => void;
   onDelete: (i: SportItem) => void;
   onOpenRecord: (r: Rekord) => void;
+  // Klik trwającego treningu w karcie celu: „Zapisz wynik”
+  onResult: (i: SportItem) => void;
   // Nowe konto: stan pusty zamiast metryk, kart i tabeli
   empty?: ReactNode;
 }) {
   const [filter, setFilter] = useState<SportViewFilter>(BAZA);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const bezRuchu = useReducedMotion();
+
+  // Minuty doby „teraz” w strefie profilu; liczone po hydratacji (serwer i pierwszy render: -1 = nic nie trwa
+  // z samego zegara), potem co minutę
+  const strefa = dane.profile.timezone;
+  const [nowMin, setNowMin] = useState(-1);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- zegar ustawiany dopiero po hydratacji
+    setNowMin(minutesNow(strefa));
+    const t = window.setInterval(() => setNowMin(minutesNow(strefa)), 60_000);
+    return () => window.clearInterval(t);
+  }, [strefa]);
 
   const rekordy = useMemo(() => sportRecords(items, dane), [items, dane]);
   const recordKeys = useMemo(() => new Set(rekordy.flatMap((r) => (r.itemKey ? [r.itemKey] : []))), [rekordy]);
@@ -85,24 +119,16 @@ export function SportWeb({
   const licznikStatusu = (s: SportStatus) => applyView(items, { ...filter, statuses: [s] }, ctx).length;
   const statusCounts = Object.fromEntries(STATUSY.map((s) => [s, licznikStatusu(s)])) as Record<SportStatus, number>;
 
-  const naglowek = headlineStats(items, dane, today);
-  const tydzienOd = weekStartOf(today, dane.profile.weekStart);
-  const cele = weekGoalProgress(items, dane.profile, tydzienOd);
-  const nastepny = nextTraining(items, today);
+  // „Twój sport” (jeden włączony sport poza biegiem i siłownią): cel, oś i karty liczą tylko jego wpisy
+  const wlasny = ownSport(dane.profile.tracked);
+  const moje = ownSportItems(items, wlasny);
+  const cel = weekGoal(moje, dane, today, nowMin, wlasny === null ? null : { name: wlasny, goal: dane.profile.tracked?.[wlasny]?.goal ?? null });
+  const os = weekAxis(moje, dane, today, nowMin, wlasny !== null);
+  const kpi = kpiMonth(moje, dane, today, wlasny);
+
+  // Tymczasowo (do zadania 4) w prawej kolumnie: dotychczasowe karty „Następny trening” i „Rekordy”
   const nazwaMiesiaca = MIESIACE[Number(miesiac.slice(5, 7)) - 1];
-  const dzien = (iso: string) => `${Number(iso.slice(8, 10))}.${iso.slice(5, 7)}`;
-  const koniecTygodnia = new Date(`${tydzienOd}T00:00:00Z`);
-  koniecTygodnia.setUTCDate(koniecTygodnia.getUTCDate() + 6);
-  const zakresTygodnia = `${dzien(tydzienOd)}–${dzien(koniecTygodnia.toISOString().slice(0, 10))}`;
-
-  const statystyki = [
-    { label: "Ten tydzień", value: naglowek.weekGoal !== null ? `${naglowek.weekDone} / ${naglowek.weekGoal}` : String(naglowek.weekDone) },
-    { label: `Bieg w ${nazwaMiesiaca}`, value: `${formatKm(naglowek.monthRunKm)} km` },
-    { label: "Śr. tempo", value: naglowek.paceS !== null ? `${formatPace(naglowek.paceS)} /km` : "—" },
-    { label: "Objętość siłowni", value: `${formatVolume(naglowek.gymVolumeKg)} kg` },
-    { label: "Pominięte", value: String(naglowek.skipped) },
-  ];
-
+  const nastepny = nextTraining(items, today);
   const metaNastepnego = nastepny
     ? nastepny.kind === "gym"
       ? `Siłownia · ${(() => {
@@ -123,72 +149,109 @@ export function SportWeb({
   }
 
   return (
+    <MotionConfig skipAnimations={bezRuchu === true}>
     <div data-testid="web-sport" className="flex min-w-0 flex-col max-[799px]:hidden">
+      {/* Pasek górny (.top z CMSport): okruszki, „Szukaj treningów” (⌘K z zakresem Sport), „Szablony”, „Dodaj trening” */}
       <ModuleHeader
         title="Sport"
         webOnly
         webAction={
           <>
-            <Button asChild>
-              <Link href="/sport/szablony">Szablony</Link>
-            </Button>
-            <Button onClick={() => onMode("calendar")}>
-              <CalendarDays size={16} aria-hidden="true" />
-              Kalendarz
-            </Button>
-            {addMenu}
+            <UiButton
+              variant="outline"
+              className={`${BTN} border-input bg-white font-normal text-[#52525b] hover:bg-muted`}
+              onClick={() => openSearch("sport")}
+            >
+              <Search size={15} aria-hidden="true" />
+              Szukaj treningów
+              <kbd className="rounded-[4px] border border-input bg-[#fafafa] px-[5px] font-sans text-[11px] leading-4 text-muted-foreground">
+                Ctrl K
+              </kbd>
+            </UiButton>
+            <UiButton asChild variant="outline" className={`${BTN} border-input bg-white hover:bg-muted`}>
+              <Link href="/sport/szablony">
+                <FileText size={15} aria-hidden="true" />
+                Szablony
+              </Link>
+            </UiButton>
+            {addMenu(BTN)}
           </>
         }
       />
 
       {empty ? (
-        <div className="box-border flex w-full flex-col gap-5 px-8 pt-[30px] pb-10">{empty}</div>
+        <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">{empty}</div>
       ) : (
-      <div className="box-border flex w-full flex-col gap-5 px-8 pt-[30px] pb-10">
+      <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
+        {/* Nagłówek (.hd): „Sport”, podtytuł miesiąca, plakietka celu i „Plan w Kalendarzu →” */}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div className="text-2xl font-semibold tracking-[-0.02em]">Sport</div>
-            <p className="m-0 mt-1 text-[#52525b]">{sportSubline(items, today, rekordyMiesiaca.length)}</p>
+            <h2 className="m-0 text-[28px] leading-[34px] font-semibold tracking-[-0.02em]">Sport</h2>
+            <p className="m-0 mt-1 text-sm text-muted-foreground tabular-nums">{webSubline(items, today, rekordyMiesiaca.length, wlasny)}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Segment
-              ariaLabel="Widok"
-              value={mode}
-              onChange={onMode}
-              options={[
-                { value: "list", label: "Lista" },
-                { value: "calendar", label: "Kalendarz" },
-              ]}
-            />
-            <SportSearch value={filter.query} onChange={(query) => zmien({ ...filter, query })} />
-            <SportFilterMenu filter={filter} onChange={zmien} statusCounts={statusCounts} resultCount={wiersze.length} />
-            <SportSortMenu sort={filter.sort} onChange={(sort) => zmien({ ...filter, sort })} />
+            {cel.headBadge && (
+              <Badge
+                className={cn(
+                  "h-6 gap-1.5 rounded-full border-0 px-[9px] text-xs font-medium",
+                  cel.headBadge.startsWith("Brakuje") ? "bg-[#fdf4d7] text-[#7a5a06]" : "bg-[#ecf5ee] text-[#2f5239]",
+                )}
+              >
+                <i aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                {cel.headBadge}
+              </Badge>
+            )}
+            <UiButton asChild variant="outline" className="h-[30px] gap-1.5 rounded-[8px] border-input bg-white px-2.5 text-[13px] shadow-none has-[>svg]:px-2.5 hover:bg-muted">
+              <Link href={`/kalendarz?widok=tydzien&data=${today}`}>
+                Plan w Kalendarzu
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </UiButton>
           </div>
         </div>
 
-        <section aria-label="Podsumowanie sportu" className="grid grid-cols-[304px_minmax(0,1fr)] overflow-hidden rounded-lg border border-border bg-white max-[1100px]:grid-cols-1">
-          <div className="flex flex-col gap-3.5 border-r border-black/[.07] bg-brand-soft px-6 py-5 max-[1100px]:border-r-0 max-[1100px]:border-b">
-            <GoalCard bare goals={cele} rangeLabel={zakresTygodnia} />
-            {/* W makiecie prowadzi do NWSportCalendar; tu przełącza widok Sportu */}
-            <a
-              href="#kalendarz"
-              onClick={(e) => {
-                e.preventDefault();
-                onMode("calendar");
+        {/* Siatka (.grid): główna kolumna i prawa 360 px; poniżej 1100 px jedna kolumna */}
+        <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-5 max-[1100px]:grid-cols-1">
+          <div className="flex min-w-0 flex-col gap-5">
+            <SportWeekAxis
+              goal={cel}
+              days={os}
+              own={wlasny !== null}
+              onRunning={(t) => {
+                const i = items.find((x) => x.key === t.key);
+                if (i) onResult(i);
               }}
-              className="mt-auto text-[13px] text-brand-foreground underline underline-offset-[3px]"
-            >
-              Zobacz plan tygodnia
-            </a>
+              onOther={(t) => {
+                const i = items.find((x) => x.key === t.key);
+                if (i) toast(`„${i.title}” · ${dzienKropka(i.date)}`);
+              }}
+            />
+            <SportKpis cards={kpi} />
+            {/* Zadanie 4: wiersz wykresów „Czas wg sportu” i „Tempo biegu” (albo karta „Twój sport”) */}
           </div>
-          <div className="flex min-w-0 flex-col">
-            <SportStatsRow tiles stats={statystyki} />
-            <div className="grid flex-1 grid-cols-2 max-[1100px]:grid-cols-1 [&>section+section]:border-l [&>section+section]:border-black/[.07] max-[1100px]:[&>section+section]:border-t max-[1100px]:[&>section+section]:border-l-0">
-              <NextCard bare item={nastepny} today={today} meta={metaNastepnego} onStart={onStart} onReschedule={onReschedule} onSkip={onSkip} />
-              <RecordsCard bare records={rekordyMiesiaca.slice(0, 3)} monthName={nazwaMiesiaca} onOpen={onOpenRecord} />
-            </div>
-          </div>
-        </section>
+          {/* Zadanie 4: prawa kolumna „Teraz” / „Następny trening”, „Nadchodzące”, „Rekordy”.
+              Do tego czasu dotychczasowe karty, żeby akcje (start, termin, pominięcie, rekordy) zostały. */}
+          <aside aria-label="Plan i rekordy" className="flex min-w-0 flex-col gap-5">
+            <NextCard item={nastepny} today={today} meta={metaNastepnego} onStart={onStart} onReschedule={onReschedule} onSkip={onSkip} />
+            <RecordsCard records={rekordyMiesiaca.slice(0, 3)} monthName={nazwaMiesiaca} onOpen={onOpenRecord} />
+          </aside>
+        </div>
+
+        {/* Zadanie 5: tabela „Treningi” z zakładkami, filtrami i Lista / Kalendarz w jednej karcie */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Segment
+            ariaLabel="Widok"
+            value={mode}
+            onChange={onMode}
+            options={[
+              { value: "list", label: "Lista" },
+              { value: "calendar", label: "Kalendarz" },
+            ]}
+          />
+          <SportSearch value={filter.query} onChange={(query) => zmien({ ...filter, query })} />
+          <SportFilterMenu filter={filter} onChange={zmien} statusCounts={statusCounts} resultCount={wiersze.length} />
+          <SportSortMenu sort={filter.sort} onChange={(sort) => zmien({ ...filter, sort })} />
+        </div>
 
         <div role="tablist" aria-label="Rodzaj treningu" className="flex flex-wrap gap-5 border-b border-border">
           {RODZAJE.map((r) => (
@@ -246,5 +309,6 @@ export function SportWeb({
       </div>
       )}
     </div>
+    </MotionConfig>
   );
 }

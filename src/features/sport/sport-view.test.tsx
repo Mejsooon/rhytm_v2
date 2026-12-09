@@ -6,6 +6,7 @@ const {
   push,
   replace,
   toastError,
+  toastFn,
   createGymSession,
   deleteSession,
   skipTemplateOccurrence,
@@ -16,6 +17,7 @@ const {
   push: vi.fn(),
   replace: vi.fn(),
   toastError: vi.fn(),
+  toastFn: vi.fn(),
   createGymSession: vi.fn(),
   deleteSession: vi.fn(),
   skipTemplateOccurrence: vi.fn(),
@@ -24,7 +26,7 @@ const {
   skipSession: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, refresh: vi.fn() }) }));
-vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: Object.assign(toastFn, { error: toastError, success: vi.fn() }) }));
 vi.mock("./session-actions", () => ({ startSession, skipSession, rescheduleSession: vi.fn() }));
 vi.mock("./actions", () => ({
   createGymSession,
@@ -52,7 +54,7 @@ function renderuj(ui: Parameters<typeof render>[0]) {
 // „Bieg” z menu „Dodaj trening”
 async function nowyBieg() {
   await userEvent.click(screen.getByRole("button", { name: "Dodaj trening" }));
-  await userEvent.click(screen.getByRole("button", { name: /^Bieg/ }));
+  await userEvent.click(screen.getByRole("menuitem", { name: /^Bieg/ }));
 }
 
 describe("SportView", () => {
@@ -83,12 +85,18 @@ describe("SportView", () => {
     expect(screen.getByTestId("suma-2026-11-09")).toHaveTextContent("2 tr.");
   });
 
-  it("lista: metryki, trzy karty, zakładki rodzaju z licznikami i tabela", async () => {
+  it("lista: karta celu, cztery karty liczb, prawa kolumna, zakładki rodzaju z licznikami i tabela", async () => {
     render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    expect(screen.getByRole("list", { name: "Podsumowanie" })).toHaveTextContent("Ten tydzień");
-    expect(screen.getByRole("heading", { name: "Cel tygodnia" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sport", level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Plan w Kalendarzu" })).toHaveAttribute("href", "/kalendarz?widok=tydzien&data=2026-11-17");
+    const cel = screen.getByRole("region", { name: /biegniesz|Bieg zapisany|Cel tygodnia/ });
+    expect(within(cel).getByText("cel tygodnia")).toBeInTheDocument();
+    expect(within(cel).getByRole("progressbar", { name: /^Bieg: 0 z 25 km/ })).toBeInTheDocument();
+    expect(within(cel).getAllByRole("listitem")).toHaveLength(7);
+    for (const nazwa of ["Bieg w listopadzie", "Objętość siłowni", "Treningi zrobione", "Rekordy"]) {
+      expect(screen.getByRole("region", { name: nazwa })).toBeInTheDocument();
+    }
     expect(screen.getByRole("heading", { name: "Następny trening" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Rekordy" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^Wszystkie/ })).toHaveAttribute("aria-selected", "true");
     const tabela = screen.getByRole("table");
     expect(within(tabela).getAllByText("Push").length).toBeGreaterThan(0);
@@ -98,35 +106,48 @@ describe("SportView", () => {
     expect(push).toHaveBeenLastCalledWith(expect.stringContaining("&bieg="), { scroll: false });
   });
 
-  it("jedna karta podsumowania: kolumna celu, link do kalendarza, pięć liczb, następny trening i rekordy", async () => {
-    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    const karta = screen.getByRole("region", { name: "Podsumowanie sportu" });
-    // Review Focus 1: 800-1100 px jedna kolumna bez poziomego przewijania
-    expect(karta.className).toContain("grid-cols-[304px_minmax(0,1fr)]");
-    expect(karta.className).toContain("max-[1100px]:grid-cols-1");
-    const kolejnosc = [
-      within(karta).getByRole("heading", { name: "Cel tygodnia" }),
-      within(karta).getByRole("link", { name: "Zobacz plan tygodnia" }),
-      within(karta).getByRole("list", { name: "Podsumowanie" }),
-      within(karta).getByRole("heading", { name: "Następny trening" }),
-      within(karta).getByRole("heading", { name: "Rekordy" }),
-    ];
-    for (let i = 1; i < kolejnosc.length; i++) {
-      expect(kolejnosc[i - 1].compareDocumentPosition(kolejnosc[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
-    expect(within(within(karta).getByRole("list", { name: "Podsumowanie" })).getAllByRole("listitem")).toHaveLength(5);
-    await userEvent.click(within(karta).getByRole("link", { name: "Zobacz plan tygodnia" }));
-    expect(screen.getByTestId("kalendarz-sportu")).toBeInTheDocument();
+  it("karta celu: trwający trening otwiera okno biegu, pozostałe pokazują toast z dniem", async () => {
+    const data = daneSportu();
+    const i = data.items.findIndex((x) => x.planned && x.date === "2026-11-17");
+    data.items[i] = { ...data.items[i], startedAt: "2026-11-17T16:00:00Z" };
+    render(<SportView data={data} selectedKey={null} newGym={null} />);
+    const tydzien = screen.getByRole("list", { name: "Treningi w tym tygodniu" });
+    await userEvent.click(within(tydzien).getByRole("button", { name: /Push/ }));
+    expect(toastFn).toHaveBeenCalledWith("„Push” · czw. 19.11");
+    await userEvent.click(within(tydzien).getByRole("button", { name: /Spokojny/ }));
+    expect(push).toHaveBeenLastCalledWith("/sport?miesiac=2026-11&bieg=a1000000-0000-4000-8000-000000000017", { scroll: false });
   });
 
-  it("bez następnego treningu i bez rekordów karta pokazuje puste stany", () => {
+  it("„Szukaj treningów” otwiera ⌘K z zakresem Sport", async () => {
+    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
+    const zakresy: unknown[] = [];
+    const sluchacz = (e: Event) => {
+      e.preventDefault();
+      zakresy.push((e as CustomEvent).detail.zakres);
+    };
+    window.addEventListener("rhytm:szukaj", sluchacz);
+    await userEvent.click(screen.getByRole("button", { name: /Szukaj treningów/ }));
+    window.removeEventListener("rhytm:szukaj", sluchacz);
+    expect(zakresy).toEqual(["sport"]);
+  });
+
+  it("skrót P otwiera „Zaplanuj trening”, ale nie w polu tekstowym", async () => {
+    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
+    await userEvent.click(screen.getByRole("textbox", { name: "Szukaj treningów" }));
+    await userEvent.keyboard("p");
+    expect(screen.queryByRole("dialog", { name: "Zaplanuj trening na siłowni" })).not.toBeInTheDocument();
+    (document.activeElement as HTMLElement).blur();
+    await userEvent.keyboard("p");
+    expect(screen.getByRole("dialog", { name: "Zaplanuj trening na siłowni" })).toBeInTheDocument();
+  });
+
+  it("bez następnego treningu i bez rekordów prawa kolumna pokazuje puste stany", () => {
     const dane = daneSportu();
     dane.items = dane.items.filter((i) => !i.planned);
     render(<SportView data={dane} selectedKey={null} newGym={null} />);
-    const karta = screen.getByRole("region", { name: "Podsumowanie sportu" });
-    expect(within(karta).getByText(/Brak zaplanowanych treningów/)).toBeInTheDocument();
-    expect(within(karta).queryByRole("button", { name: "Rozpocznij" })).toBeNull();
-    expect(within(karta).getAllByRole("listitem")).toHaveLength(5);
+    const kolumna = screen.getByRole("complementary", { name: "Plan i rekordy" });
+    expect(within(kolumna).getByText(/Brak zaplanowanych treningów/)).toBeInTheDocument();
+    expect(within(kolumna).queryByRole("button", { name: "Rozpocznij" })).toBeNull();
   });
 
   it("wiersze: zaplanowany z paskiem #a7c4ae, trwający z #1d4ed8, zrobiony bez paska", () => {
@@ -253,7 +274,7 @@ describe("SportView", () => {
     createGymSession.mockResolvedValue({ ok: true, id: "pusta" });
     renderuj(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
     await userEvent.click(screen.getByRole("button", { name: "Dodaj trening" }));
-    await userEvent.click(screen.getByRole("button", { name: /pusty trening/i }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /pusty trening/i }));
     const okno = screen.getByRole("dialog", { name: "Zaplanuj trening na siłowni" });
     expect(createGymSession).not.toHaveBeenCalled();
     expect(within(okno).getByRole("radio", { name: /Pusty/ })).toHaveAttribute("aria-checked", "true");

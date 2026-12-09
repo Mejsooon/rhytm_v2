@@ -383,8 +383,9 @@ export function SportView({
           setWybrany(null);
           setDodaj(null);
         }}
-        addMenu={
+        addMenu={(klasa) => (
           <SportAddMenu
+            triggerClassName={klasa}
             templates={data.templates}
             onRun={() => otworzBieg({ date: today, start: godzinaTeraz() })}
             onEmptyGym={() => planuj(today)}
@@ -392,7 +393,9 @@ export function SportView({
             onActivity={() => setAktywnosc(null)}
             onPlan={() => planuj(today)}
           />
-        }
+        )}
+        // Trwający bieg → okno biegu w trybie uzupełnienia (do zadania 6: obecny RunDialog); reszta jak „Otwórz”
+        onResult={(i) => (i.kind === "run" && i.sessionId ? otworzBieg({ sessionId: i.sessionId }) : otworzZPrzegladu(i))}
         onOpen={otworzZPrzegladu}
         onStart={(i) => void rozpocznij(i)}
         onSkip={(i) => void pomin(i)}
