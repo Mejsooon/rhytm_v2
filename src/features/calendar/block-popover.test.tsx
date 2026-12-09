@@ -85,7 +85,11 @@ function Wrapper({
   onEdit = () => {},
   onDelete = () => {},
   onClose = () => {},
+  today = "2026-11-16",
+  nowMinutes = 0,
 }: {
+  today?: string;
+  nowMinutes?: number;
   occurrence?: Occurrence;
   onEdit?: () => void;
   onDelete?: () => void;
@@ -98,6 +102,8 @@ function Wrapper({
       tasks={data.tasks}
       category={data.categories[0]}
       clock={data.profile.clock}
+      today={today}
+      nowMinutes={nowMinutes}
       applyOptimistic={applyOptimistic}
       onEdit={onEdit}
       onDelete={onDelete}
@@ -141,6 +147,21 @@ describe("BlockPopover", () => {
     expect(screen.getByText("jednorazowy")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Migracja" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Szablony" })).not.toBeChecked();
+  });
+
+  it("plakietka stanu jak w siatce: Zaplanowane (szara), Zrobione po odhaczeniu wszystkich (zielona), Trwa w trakcie", async () => {
+    const { unmount } = wyrenderuj();
+    expect(screen.getByText("Zaplanowane")).toHaveClass("bg-[#f4f4f5]", "text-[#52525b]");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Szablony" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Testy RLS" }));
+    expect(screen.getByText("Zrobione")).toHaveClass("bg-[#ecf5ee]", "text-[#2f5239]");
+    unmount();
+    document.body.innerHTML = "";
+    // 10:00–12:30 we wtorek 17.11, teraz 11:00
+    wyrenderuj({ today: "2026-11-17", nowMinutes: 660 });
+    expect(screen.getByText("Trwa")).toHaveClass("bg-[#ecf5ee]");
+    // Plakietka stanu stoi przed plakietką powtarzania
+    expect(screen.getByText("Trwa").nextElementSibling).toHaveTextContent("jednorazowy");
   });
 
   it("blok bez zadań: „Brak zadań. Dodaj pierwsze.”", () => {

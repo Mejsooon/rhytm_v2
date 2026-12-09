@@ -189,7 +189,9 @@ test.describe("kalendarz (web)", () => {
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(blok(page, "Fryzjer")).toBeHidden();
     await expect(page.getByText("Usunięto „Fryzjer”")).toBeVisible();
-    await page.getByRole("button", { name: "Cofnij" }).click();
+    // Fokus przechodzi na „Cofnij”, więc Enter cofa usunięcie
+    await expect(page.getByRole("button", { name: "Cofnij" })).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(blok(page, "Fryzjer")).toBeVisible();
     await blok(page, "Fryzjer").click();
     await expect(

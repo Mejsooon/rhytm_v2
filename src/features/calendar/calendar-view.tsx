@@ -854,6 +854,8 @@ export function CalendarView({
             (k) => k.id === wybraneWystapienie.categoryId,
           )}
           clock={data.profile.clock}
+          today={today}
+          nowMinutes={nowMinutes}
           align={wyrownanie(wybraneWystapienie.date)}
           // Wiersze agendy są na całą szerokość karty: dymek pod wierszem
           side={agenda ? "bottom" : "right"}
@@ -865,6 +867,15 @@ export function CalendarView({
             else {
               setWybrany(null);
               planujUsuniecie(wybraneWystapienie, "all");
+              // Blok, na który wróciłby fokus, zniknął: fokus na „Cofnij” w najnowszym toaście
+              // (sonner montuje go po chwili, najnowszy ma data-index 0)
+              window.setTimeout(() =>
+                document
+                  .querySelector<HTMLElement>(
+                    '[data-sonner-toast][data-index="0"] [data-button]',
+                  )
+                  ?.focus(),
+              );
             }
           }}
           onClose={() => setWybrany(null)}

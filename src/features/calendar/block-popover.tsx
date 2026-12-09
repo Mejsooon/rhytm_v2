@@ -15,7 +15,7 @@ import {
   PopoverContent,
 } from "@/components/ui/popover";
 import { addTask, deleteTask, toggleTask } from "@/features/tasks/actions";
-import type { TaskRow } from "@/features/tasks/model";
+import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { CategoryRow } from "./load-calendar";
@@ -50,6 +50,9 @@ const MIESIACE = [
   "grudnia",
 ];
 const PREFIKS_TYMCZASOWY = "tmp-";
+// Plakietka stanu wg STS z makiety: trwa i zrobione zielone, zaplanowane szare
+const STAN_ZIELONY = "bg-[#ecf5ee] text-[#2f5239]";
+const STAN_SZARY = "bg-[#f4f4f5] text-[#52525b]";
 // .btn.s z makiety: 30 px, promień 8 px, 13 px
 const PRZYCISK =
   "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px] has-[>svg]:px-2.5";
@@ -68,6 +71,8 @@ export function BlockPopover({
   tasks,
   category,
   clock,
+  today,
+  nowMinutes,
   applyOptimistic,
   onEdit,
   onDelete,
@@ -80,6 +85,9 @@ export function BlockPopover({
   tasks: TaskRow[];
   category?: CategoryRow;
   clock: "24" | "12";
+  // „Dziś” i minuta w strefie profilu: z nich stan „Trwa” jak w siatce
+  today: string;
+  nowMinutes: number;
   applyOptimistic: ApplyOptimistic;
   onEdit: () => void;
   onDelete: () => void;
@@ -119,6 +127,11 @@ export function BlockPopover({
   const [, miesiac, dzien] = o.date.split("-").map(Number);
   const kiedy = `${DNI[weekdayOf(o.date)]}, ${dzien} ${MIESIACE[miesiac]} · ${godziny}`;
   const kolor = category?.color ?? "#a3a3a3";
+  // Stan jak w siatce (time-grid): trwa teraz > wszystkie zadania odhaczone > zaplanowane
+  const postep = occurrenceProgress(tasks, o.blockId, dataOryginalna);
+  const zrobiony = postep.total > 0 && postep.done === postep.total;
+  const trwa = o.date === today && o.startMin <= nowMinutes && nowMinutes < koniec;
+  const stan = trwa ? "Trwa" : zrobiony ? "Zrobione" : "Zaplanowane";
 
   function przelacz(zadanie: TaskRow) {
     const wykonane = !zadanie.done;
@@ -217,6 +230,15 @@ export function BlockPopover({
           {kiedy}
         </span>
         <div className="mt-2 flex flex-wrap gap-1.5">
+          <Badge
+            className={`h-6 gap-1.5 px-[9px] ${trwa || zrobiony ? STAN_ZIELONY : STAN_SZARY}`}
+          >
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-current"
+            />
+            {stan}
+          </Badge>
           <Badge className="h-6 bg-[#f4f4f5] px-[9px] text-[#52525b]">
             {o.recurrence
               ? recurrenceBadge(o.recurrence).slice(2)

@@ -1,7 +1,7 @@
 "use client";
 
-// Usuwanie bloku: jednorazowy — potwierdzenie „Usunąć blok?” (DeleteBlockDialog.dc.html, na webie w stylu .dlg z coss.css),
-// cykliczny — okno zakresu.
+// Usuwanie bloku: cykliczny — okno zakresu (web i telefon); jednorazowy — potwierdzenie „Usunąć blok?”
+// tylko na telefonie (arkusze MBlockSheet, Dziś). Web usuwa blok jednorazowy od razu z toastem „Cofnij”.
 import { useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/controls";
