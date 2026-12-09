@@ -50,6 +50,14 @@ export function describeRecurrence(
   return `Co tydzień w dni: ${dni}, ${koniec}. ${DOPISEK}`;
 }
 
+// Opis okna zakresu (CMCalendar): „„X” powtarza się co tydzień”
+export function repeatsText(r: Recurrence): string {
+  if (r.freq === "daily") return "codziennie";
+  if (r.freq === "weekdays") return "w dni robocze";
+  if (r.freq === "weekly") return "co tydzień";
+  return "w wybrane dni";
+}
+
 // Znaczek na bloku w kalendarzu
 export function recurrenceBadge(r: Recurrence): string {
   if (r.freq === "daily") return "↻ codziennie";

@@ -227,7 +227,7 @@ test.describe("Dziś (web)", () => {
     await web.getByRole("button", { name: "Dodaj blok", exact: true }).click();
     const okno = page.getByRole("dialog", { name: "Nowy blok" });
     await okno.getByLabel("Tytuł").fill("Algebra");
-    await okno.getByRole("button", { name: "Zapisz blok" }).click();
+    await okno.getByRole("button", { name: "Dodaj blok" }).click();
     await expect(okno).toBeHidden();
     await expect
       .poll(async () => {

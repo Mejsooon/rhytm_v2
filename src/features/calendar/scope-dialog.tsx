@@ -1,22 +1,37 @@
 "use client";
 
-// Okno zakresu zmiany wg ScopeDialog.dc.html: tylko to wystąpienie / to i następne / wszystkie.
-// Używane przy edycji i usuwaniu wystąpienia bloku cyklicznego.
-// Telefon (< 800 px) wg CMScopeSheet.dc.html: arkusz od dołu bez ✕, tytuł 20 px z podtytułem,
+// Okno zakresu zmiany: tylko to wystąpienie / to i następne / wszystkie.
+// Używane przy edycji, przeciąganiu i usuwaniu wystąpienia bloku cyklicznego.
+// Web: shadcn Dialog z RadioGroup w kartach wg CMCalendar open="scope".
+// Telefon (`tel`, < 800 px) bez zmian wg CMScopeSheet.dc.html: arkusz od dołu bez ✕, tytuł 20 px z podtytułem,
 // jedna karta z wierszami-radio 64 px i stopka w dwóch kolumnach (to samo drzewo DOM, różnice w klasach).
 import { useState } from "react";
 import { InfoIcon } from "lucide-react";
+import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { Button, FormDialog } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { Button as UiButton } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
 import type { Scope } from "./scope";
+import { weekdayOf } from "./view-range";
+
+// .opt / .rd z CMCalendar (jak w MoveDialog): karta-opcja, zaznaczona = zielona ramka i tło
+const OPT =
+  "flex w-full cursor-pointer items-start gap-3 rounded-[12px] border border-[#e4e4e7] bg-white px-3.5 py-3 text-left text-foreground hover:border-[#c4c4cc] has-focus-visible:shadow-focus has-disabled:cursor-not-allowed has-disabled:opacity-[.64] has-data-[state=checked]:border-[#3f7350] has-data-[state=checked]:bg-[#f6faf7] has-data-[state=checked]:shadow-[0_0_0_1px_#3f7350]";
+const RD =
+  "mt-0.5 size-4 border-[1.5px] border-[#a1a1aa] bg-white shadow-none focus-visible:ring-0 disabled:opacity-100 data-[state=checked]:border-[5px] data-[state=checked]:border-[#3f7350] [&_svg]:hidden";
+const DNI_WEB = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 
 export function ScopeDialog({
   subtitle,
   date,
   timeLabel,
   intent = "edit",
+  tel = false,
   disableThis,
   disableFollowing,
   disableAll,
@@ -30,7 +45,10 @@ export function ScopeDialog({
   // Data wystąpienia (oryginalna) i jego godziny „10:00–12:30” do opisów opcji
   date: IsoDate;
   timeLabel: string;
-  intent?: "edit" | "delete";
+  // „move”: przeciągnięcie bloku w siatce (tylko web)
+  intent?: "edit" | "delete" | "move";
+  // Telefon: arkusz wg CMScopeSheet (wołają go MBlockSheet i DeleteBlockDialog na telefonie)
+  tel?: boolean;
   // Powód, dla którego „Tylko to wystąpienie” jest niedostępne (wyjątki nie przechowują kategorii,
   // notatki ani przypomnienia)
   disableThis?: string;
@@ -86,6 +104,95 @@ export function ScopeDialog({
       wylaczona: Boolean(disableAll),
     },
   ];
+
+  // Podpowiedzi bez powtórzeń (ta sama może dotyczyć dwóch opcji)
+  const podpowiedzi = [
+    ...new Set([disableThis, disableFollowing, disableAll].filter(Boolean)),
+  ];
+
+  if (!tel) {
+    // „wt. 17 lis” jak dayTxt z makiety
+    const dzienMiesiaca = `${Number(dzien)} ${MIESIACE[Number(miesiac) - 1]}`;
+    const opisy: Record<Scope, string> = {
+      this: `${DNI_WEB[weekdayOf(date)]} ${dzienMiesiaca}`,
+      following: `od ${dzienMiesiaca} w przód`,
+      all: "także te wcześniejsze",
+    };
+    return (
+      <Dialog open onOpenChange={(o) => !o && onCancel()}>
+        <DialogContent className="flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-2xl border-[#e4e4e7] p-0 text-sm shadow-[0_24px_60px_rgba(9,9,11,.25)] sm:max-w-none">
+          <div className="flex-none px-5 pt-5 pr-14 pb-1">
+            <DialogTitle className="m-0 mb-0.5 text-lg leading-6 tracking-[-.01em]">
+              {intent === "delete"
+                ? "Usunąć blok cykliczny?"
+                : intent === "move"
+                  ? "Przenieść blok cykliczny?"
+                  : "Zapisać zmianę w bloku cyklicznym?"}
+            </DialogTitle>
+            <DialogPrimitive.Description className="m-0 text-[13px] leading-[18px] text-[#52525b]">
+              {subtitle}
+            </DialogPrimitive.Description>
+          </div>
+          <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-5 py-3.5">
+            <RadioGroup
+              aria-label="Których wystąpień dotyczy"
+              value={wybrany}
+              onValueChange={(v) => setWybrany(v as Scope)}
+              className="flex flex-col gap-2"
+            >
+              {opcje.map((o) => (
+                <label key={o.value} className={OPT}>
+                  <RadioGroupItem value={o.value} disabled={o.wylaczona} className={RD} />
+                  <span>
+                    <b className="block font-medium">{o.tytul}</b>{" "}
+                    <span className="mt-px block text-xs leading-4 text-[#71717a]">{opisy[o.value]}</span>
+                  </span>
+                </label>
+              ))}
+            </RadioGroup>
+            {podpowiedzi.map((p) => (
+              <p key={p} className="m-0 text-xs text-[#52525b]">
+                {p}
+              </p>
+            ))}
+            {/* Makieta obiecuje, że zadania nie przepadają; akcje je usuwają, więc zostaje prawdziwy opis */}
+            <span className="text-xs text-[#52525b]">
+              {intent === "delete"
+                ? "Zadania z usuniętych wystąpień zostaną usunięte razem z nimi."
+                : "Zadania z wystąpień, które znikną ze zmienionej serii, zostaną usunięte."}
+            </span>
+          </div>
+          <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-[#f0f0f2] px-5 py-3.5">
+            {error && (
+              <p role="alert" className="mr-auto text-xs text-destructive-foreground">
+                {error}
+              </p>
+            )}
+            <UiButton
+              type="button"
+              variant="outline"
+              onClick={onCancel}
+              className="h-[34px] rounded-[8px] border-[#e4e4e7] bg-white px-3 shadow-none hover:bg-[#f4f4f5] hover:text-foreground"
+            >
+              Anuluj
+            </UiButton>
+            <UiButton
+              type="button"
+              variant={intent === "delete" ? "destructive" : "default"}
+              disabled={pending || wszystkieWylaczone}
+              onClick={() => onPick(wybrany)}
+              className={cn(
+                "h-[34px] rounded-[8px] px-3",
+                intent === "delete" ? "bg-[#b42318] hover:bg-[#9b1c13]" : "hover:bg-[#27272a]",
+              )}
+            >
+              {intent === "delete" ? "Usuń" : intent === "move" ? "Przenieś" : "Zapisz"}
+            </UiButton>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <FormDialog
@@ -168,10 +275,7 @@ export function ScopeDialog({
           </label>
         ))}
       </div>
-      {/* Podpowiedzi bez powtórzeń (ta sama może dotyczyć dwóch opcji) */}
-      {[
-        ...new Set([disableThis, disableFollowing, disableAll].filter(Boolean)),
-      ].map((p) => (
+      {podpowiedzi.map((p) => (
         <p key={p} className="m-0 text-xs text-muted-foreground">
           {p}
         </p>

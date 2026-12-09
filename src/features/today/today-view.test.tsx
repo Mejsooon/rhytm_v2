@@ -502,7 +502,7 @@ describe("TodayView — web", () => {
     render(<TodayView data={d} name="Mejson" />);
     await userEvent.click(within(screen.getByTestId("web-dzis")).getByRole("button", { name: "Wstaw coś w wolny czas" }));
     const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
-    expect(within(okno).getByRole("button", { name: "Dzień" })).toHaveTextContent("17.11.2026");
+    expect(within(okno).getByRole("button", { name: "Dzień" })).toHaveTextContent("wt. 17 lis");
     expect(within(okno).getByRole("button", { name: "Od" })).toHaveTextContent("10:30");
   });
 
@@ -511,11 +511,11 @@ describe("TodayView — web", () => {
     render(<TodayView data={dane()} name="Mejson" />);
     await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
-    expect(within(okno).getByRole("button", { name: "Dzień" })).toHaveTextContent("17.11.2026");
+    expect(within(okno).getByRole("button", { name: "Dzień" })).toHaveTextContent("wt. 17 lis");
     expect(within(okno).getByRole("button", { name: "Od" })).toHaveTextContent("11:00");
     expect(within(okno).getByRole("button", { name: "Do" })).toHaveTextContent("12:00");
     await userEvent.type(within(okno).getByLabelText("Tytuł"), "Algebra");
-    await userEvent.click(within(okno).getByRole("button", { name: "Zapisz blok" }));
+    await userEvent.click(within(okno).getByRole("button", { name: "Dodaj blok" }));
     expect(createBlock).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Algebra", date: "2026-11-17", startMin: 11 * 60, durationMin: 60 }),
     );

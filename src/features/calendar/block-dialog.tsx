@@ -1,36 +1,33 @@
 "use client";
 
-// Okno bloku wg BlockDialog.dc.html (web) i MBlockSheet.dc.html (telefon — arkusz robi FormDialog).
-// Jedno okno na tworzenie i edycję. Kroki: formularz -> (zakres, gdy edytujemy blok cykliczny)
-// albo (nowa kategoria); stan formularza zostaje w tym komponencie, więc po powrocie
-// z innego okna pola są nietknięte. Okna nie zmieniają adresu.
+// Okno bloku (web) wg CMCalendar open="newblock": shadcn Dialog z nagłówkiem, przewijaną treścią i stopką.
+// Jedno okno na tworzenie i edycję (Kalendarz i Dziś). Kroki: formularz -> zakres (edycja bloku cyklicznego);
+// „+ Nowa” otwiera zagnieżdżone okno kategorii nad formularzem. Stan formularza zostaje w tym komponencie,
+// więc po powrocie z innego okna pola są nietknięte. Telefon ma własny arkusz (MBlockSheet).
 import { useRef, useState } from "react";
-import { BellIcon } from "lucide-react";
+import { CalendarIcon, ChevronDownIcon } from "lucide-react";
+import { Dialog as DialogPrimitive, Popover as PopoverPrimitive } from "radix-ui";
 import { toast } from "sonner";
 
-import {
-  Button,
-  Chip,
-  DatePicker,
-  FIELD,
-  FormDialog,
-  Segment,
-  Switch,
-  TextField,
-  TimePicker,
-} from "@/components/controls";
+import { DatePicker, TimePicker } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
-import {
-  CategoryDialog,
-  type NewCategory,
-} from "@/features/categories/category-dialog";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { NewCategory } from "@/features/categories/category-dialog";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { changeOccurrence, createBlock } from "./actions";
 import type { CategoryRow } from "./load-calendar";
+import { NewCategoryDialog } from "./new-category-dialog";
 import type { Recurrence } from "./occurrences";
-import { recurrenceBadge, describeRecurrence } from "./recurrence-text";
+import { describeRecurrence, repeatsText } from "./recurrence-text";
 import { ScopeDialog } from "./scope-dialog";
 import {
   ZMIANA_DNIA_NIE_DLA_NASTEPNYCH,
@@ -38,7 +35,8 @@ import {
   type BlockPatch,
   type Scope,
 } from "./scope";
-import { weekdayOf } from "./view-range";
+import { normalizeSeriesStart } from "./series-start";
+import { addDays, weekdayOf } from "./view-range";
 
 export type BlockDialogInitial = {
   title: string;
@@ -59,13 +57,31 @@ export type BlockDialogInitial = {
 type Powtarzanie = "none" | "daily" | "weekdays" | "weekly" | "custom";
 
 const OPCJE_POWTARZANIA: { value: Powtarzanie; label: string }[] = [
-  { value: "none", label: "Nie powtarzaj" },
+  { value: "none", label: "Jednorazowo" },
   { value: "daily", label: "Codziennie" },
   { value: "weekdays", label: "Dni robocze" },
   { value: "weekly", label: "Co tydzień" },
-  { value: "custom", label: "Własne…" },
+  { value: "custom", label: "Wybrane dni" },
 ];
-const DNI = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
+const DNI = ["Pn", "Wt", "Śr", "Cz", "Pt", "Sb", "Nd"];
+const DNI_PELNE = ["Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"];
+// Skróty dnia i miesiąca jak dayTxt z makiety („czw. 19 lis”)
+const DNI_KROTKO = ["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
+
+// Klasy z CMCalendar: .lbl, .chipb, .reps, .wdb, .sel-t.pk, .btn
+const LBL = "block text-xs font-medium text-[#52525b]";
+const CHIP =
+  "h-7 gap-1.5 rounded-full border border-[#e4e4e7] bg-white px-2.5 text-xs font-medium text-[#3f3f46] shadow-none hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus";
+const REP =
+  "h-9 w-full rounded-[10px] border border-[#e4e4e7] bg-white px-1.5 text-[13px] font-medium text-[#3f3f46] shadow-none hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-[#18181b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white";
+const WD =
+  "h-10 w-full min-w-0 rounded-[9px] p-0 text-[13px] font-medium text-[#52525b] transition-colors hover:bg-white hover:text-[#18181b] focus-visible:ring-0 focus-visible:shadow-focus disabled:opacity-100 data-[state=on]:bg-[#3f7350] data-[state=on]:font-semibold data-[state=on]:text-white data-[state=on]:shadow-[0_1px_2px_rgba(16,24,40,.15)]";
+const PK =
+  "h-[38px] rounded-[10px] border-[#e4e4e7] px-2.5 text-[13px] font-semibold shadow-none hover:border-[#c4c4cc] aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)]";
+const BLAD = "border-[#d92d20] shadow-[0_0_0_3px_rgba(217,45,32,.12)]";
+const BTN = "h-[34px] rounded-[8px] border-[#e4e4e7] bg-white px-3 shadow-none hover:bg-[#f4f4f5] hover:text-foreground";
+const BTN_P = "h-[34px] rounded-[8px] px-3 hover:bg-[#27272a]";
 
 function naGodzine(minuty: number): string {
   return `${String(Math.floor(minuty / 60)).padStart(2, "0")}:${String(minuty % 60).padStart(2, "0")}`;
@@ -85,6 +101,7 @@ export function BlockDialog({
   onCategoryCreated,
   onSaved,
   onCancel,
+  onUndone,
 }: {
   mode: "create" | "edit";
   initial: BlockDialogInitial;
@@ -96,10 +113,12 @@ export function BlockDialog({
   onCategoryCreated?: (category: NewCategory) => void;
   onSaved: () => void;
   onCancel: () => void;
+  // „Cofnij” w toaście po dodaniu bloku usunął go (Dziś odświeża dane sam; Kalendarz odświeża akcja)
+  onUndone?: () => void;
 }) {
-  const [krok, setKrok] = useState<"formularz" | "zakres" | "kategoria">(
-    "formularz",
-  );
+  const [krok, setKrok] = useState<"formularz" | "zakres">("formularz");
+  const [kategoriaOtwarta, setKategoriaOtwarta] = useState(false);
+  const [dzienOtwarty, setDzienOtwarty] = useState(false);
   const [title, setTitle] = useState(initial.title);
   const [categoryId, setCategoryId] = useState(initial.categoryId);
   const [date, setDate] = useState(initial.date);
@@ -110,10 +129,12 @@ export function BlockDialog({
   const [dodane, setDodane] = useState<NewCategory[]>([]);
   const [pending, setPending] = useState(false);
   const [blad, setBlad] = useState("");
+  // Błąd pustego tytułu pokazujemy dopiero po próbie zapisu (jak w makiecie)
+  const [probaZapisu, setProbaZapisu] = useState(false);
   // Blokada podwójnego zapisu (dwa szybkie kliknięcia, zanim stan pending się odświeży)
   const zapisuje = useRef(false);
 
-  // Powtarzanie: wybór, dni własnego powtarzania i data końca
+  // Powtarzanie: wybór, dni „Wybranych dni” i data końca
   const powtarzanie0: Powtarzanie = initial.recurrence?.freq ?? "none";
   const dni0 = initial.recurrence?.byWeekday ?? [weekdayOf(initial.date)];
   const until0 = initial.recurrence?.until ?? null;
@@ -141,9 +162,21 @@ export function BlockDialog({
     ...dodane.filter((d) => !categories.some((k) => k.id === d.id)),
   ];
 
+  // „czw. 19 lis” (rok tylko, gdy inny niż dzisiejszy)
+  function dzienTekst(d: IsoDate): string {
+    const rok = d.slice(0, 4) === today.slice(0, 4) ? "" : ` ${d.slice(0, 4)}`;
+    return `${DNI_KROTKO[weekdayOf(d) - 1]} ${Number(d.slice(8))} ${MIESIACE[Number(d.slice(5, 7)) - 1]}${rok}`;
+  }
+  const godz = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, clock);
+  const h = Math.floor(durationMin / 60);
+  const m = durationMin % 60;
+  const dlugosc = durationMin <= 0 ? "" : `${h ? `${h} h` : ""}${h && m ? " " : ""}${m ? `${m} min` : ""}`;
+
+  const bladTytulu = probaZapisu && title.trim() === "";
+  const bladCzasu = durationMin < 15;
   let bladPol = "";
-  if (durationMin < 15)
-    bladPol = "Koniec musi być co najmniej 15 minut po początku.";
+  if (durationMin <= 0) bladPol = "Godzina „Do” musi być później niż „Od”.";
+  else if (bladCzasu) bladPol = "Koniec musi być co najmniej 15 minut po początku.";
   else if (until && until < date)
     bladPol = "Koniec powtarzania nie może być przed początkiem.";
   const mozeZapisac =
@@ -199,13 +232,28 @@ export function BlockDialog({
       setKrok("formularz");
       return;
     }
-    // Ukryta kategoria chowa blok z kalendarza: mówimy, gdzie się podział
+    // Ukryta kategoria chowa blok z kalendarza: mówimy, gdzie się podział.
+    // Bez „Cofnij”: zmiany nie da się odwrócić bez osobnej ścieżki danych (wyjątki, podział serii).
     const ukryta = categories.find((k) => k.id === categoryId && k.hidden);
-    if (ukryta) toast(`Blok zapisany w ukrytej kategorii „${ukryta.name}”.`);
+    const dzienWystapienia = initial.occurrenceDate ?? initial.date;
+    const zakresTekst = {
+      this: `tylko ${dzienTekst(dzienWystapienia)}`,
+      following: `od ${Number(dzienWystapienia.slice(8))} ${MIESIACE[Number(dzienWystapienia.slice(5, 7)) - 1]}`,
+      all: "wszystkie wystąpienia",
+    }[zakres];
+    toast(
+      ukryta
+        ? `Blok zapisany w ukrytej kategorii „${ukryta.name}”.`
+        : `Zapisano „${title.trim()}”${cykliczny ? ` · ${zakresTekst}` : ""}`,
+    );
     onSaved();
   }
 
   async function zapisz() {
+    if (title.trim() === "") {
+      setProbaZapisu(true);
+      return;
+    }
     if (!mozeZapisac) return;
     if (mode === "edit") {
       if (cykliczny) {
@@ -240,43 +288,47 @@ export function BlockDialog({
       return;
     }
     const ukryta = categories.find((k) => k.id === categoryId && k.hidden);
-    if (ukryta) toast(`Blok zapisany w ukrytej kategorii „${ukryta.name}”.`);
+    const id = wynik.id;
+    // „Cofnij” usuwa cały nowy blok (seria od swojego pierwszego dnia)
+    const seriaOd = normalizeSeriesStart(date, recurrence);
+    toast(
+      ukryta
+        ? `Blok zapisany w ukrytej kategorii „${ukryta.name}”.`
+        : `Dodano „${title.trim()}” · ${dzienTekst(date)} ${godz(startMin)}${recurrence ? " · powtarza się" : ""}`,
+      id
+        ? {
+            action: {
+              label: "Cofnij",
+              onClick: () => {
+                void changeOccurrence({ blockId: id, date: seriaOd, scope: "all", delete: true }).then((w) => {
+                  if (w.ok) onUndone?.();
+                  else toast.error(w.message);
+                });
+              },
+            },
+          }
+        : undefined,
+    );
     onSaved();
   }
 
-  if (krok === "kategoria") {
-    return (
-      <CategoryDialog
-        usedColors={wybor.map((k) => k.color)}
-        onSaved={(nowa) => {
-          setDodane((d) => [...d, nowa]);
-          setCategoryId(nowa.id);
-          setKrok("formularz");
-          onCategoryCreated?.(nowa);
-        }}
-        onCancel={() => setKrok("formularz")}
-      />
-    );
-  }
-
   if (krok === "zakres" && initial.recurrence) {
-    const przesuniete =
-      date !== initial.date ||
-      startMin !== initial.startMin ||
-      durationMin !== initial.durationMin;
+    // Opis zmiany jak w makiecie: „„X” powtarza się co tydzień · nowa godzina: 11:00–13:30.”
+    const zmiany = [
+      date !== initial.date ? `nowy dzień: ${DNI_KROTKO[weekdayOf(date) - 1]}` : null,
+      startMin !== initial.startMin || durationMin !== initial.durationMin
+        ? `nowa godzina: ${godz(startMin)}–${godz(endMin)}`
+        : null,
+      title.trim() !== initial.title ? `nowy tytuł: „${title.trim()}”` : null,
+      categoryId !== initial.categoryId
+        ? `kategoria: ${wybor.find((k) => k.id === categoryId)?.name ?? "bez kategorii"}`
+        : null,
+    ].filter(Boolean);
     return (
       <ScopeDialog
-        subtitle={[
-          `„${title.trim()}”`,
-          recurrenceBadge(initial.recurrence).slice(2),
-          przesuniete
-            ? `przesunięcie na ${formatClockTime(Math.floor(startMin / 60), startMin % 60, clock)}–${formatClockTime(Math.floor(endMin / 60), endMin % 60, clock)}`
-            : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+        subtitle={`„${initial.title}” powtarza się ${repeatsText(initial.recurrence)}${zmiany.length ? ` · ${zmiany.join(", ")}` : ""}.`}
         date={initial.occurrenceDate ?? initial.date}
-        timeLabel={`${formatClockTime(Math.floor(initial.startMin / 60), initial.startMin % 60, clock)}–${formatClockTime(Math.floor((initial.startMin + initial.durationMin) / 60), (initial.startMin + initial.durationMin) % 60, clock)}`}
+        timeLabel={`${godz(initial.startMin)}–${godz(initial.startMin + initial.durationMin)}`}
         disableThis={
           seriaTylko
             ? "Kategoria, notatka i przypomnienie zmieniają się dla całej serii."
@@ -306,205 +358,294 @@ export function BlockDialog({
     );
   }
 
+  const [rokD, miesiacD, dzienD] = date.split("-").map(Number);
+  const [rokT, miesiacT, dzienT] = today.split("-").map(Number);
+  // Wybór dnia w dymku: data lokalna → IsoDate
+  function wybierzDzien(d: IsoDate) {
+    setDate(d);
+    setDzienOtwarty(false);
+  }
+
   return (
-    <FormDialog
-      open
-      wide
-      onOpenChange={(otwarte) => !otwarte && onCancel()}
-      title={mode === "create" ? "Nowy blok" : "Edytuj blok"}
-      description={
-        mode === "create"
-          ? "Zadania dodasz po zapisaniu, w dymku bloku."
-          : undefined
-      }
-      footer={
-        <>
+    <Dialog open onOpenChange={(o) => !o && onCancel()}>
+      <DialogContent className="flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-2xl border-[#e4e4e7] p-0 text-sm shadow-[0_24px_60px_rgba(9,9,11,.25)] sm:max-w-none">
+        <div className="flex-none px-5 pt-5 pr-14 pb-1">
+          <DialogTitle className="m-0 mb-0.5 text-lg leading-6 tracking-[-.01em]">
+            {mode === "create" ? "Nowy blok" : "Edytuj blok"}
+          </DialogTitle>
+          <DialogPrimitive.Description className="m-0 text-[13px] leading-[18px] text-[#52525b]">
+            {mode === "create"
+              ? "Zarezerwuj czas na jedną rzecz. Zadania dodasz w bloku."
+              : cykliczny
+                ? "To blok cykliczny — przy zapisie zapytamy, których wystąpień dotyczy zmiana."
+                : "Blok jednorazowy."}
+          </DialogPrimitive.Description>
+        </div>
+
+        <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-5 py-3.5">
+          <div className="mb-1.5 flex flex-col gap-1.5">
+            <label className="flex flex-col gap-1.5">
+              <span className={LBL}>Tytuł</span>
+              <Input
+                value={title}
+                maxLength={120}
+                autoFocus
+                placeholder="np. Nauka C#"
+                aria-invalid={bladTytulu}
+                aria-describedby={bladTytulu ? "blad-tytulu" : undefined}
+                onChange={(e) => setTitle(e.target.value)}
+                className={cn("h-10 rounded-[10px] text-sm", bladTytulu && BLAD)}
+              />
+            </label>
+            {bladTytulu && (
+              <span id="blad-tytulu" className="text-xs text-[#b42318]">
+                Podaj tytuł bloku.
+              </span>
+            )}
+          </div>
+
+          <div className="mb-1.5 flex flex-col gap-1.5">
+            <span className={LBL}>Kategoria</span>
+            <div className="flex flex-wrap gap-1.5">
+              <ToggleGroup
+                type="single"
+                aria-label="Kategoria"
+                value={categoryId ?? ""}
+                // Ponowny klik zdejmuje wybór (blok bez kategorii)
+                onValueChange={(v) => setCategoryId(v || null)}
+                spacing={1.5}
+                className="flex-wrap"
+              >
+                {wybor.map((k) => (
+                  <ToggleGroupItem
+                    key={k.id}
+                    value={k.id}
+                    // .chipb.cat: wybrana z ciemną obwódką, tło zostaje białe
+                    className={cn(
+                      CHIP,
+                      "data-[state=on]:border-[#18181b] data-[state=on]:bg-white data-[state=on]:text-[#18181b] data-[state=on]:shadow-[0_0_0_1px_#18181b]",
+                    )}
+                  >
+                    <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: k.color }} />
+                    {k.name}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <Button
+                type="button"
+                variant="outline"
+                aria-haspopup="dialog"
+                onClick={() => setKategoriaOtwarta(true)}
+                className={cn(CHIP, "border-dashed text-[#52525b]")}
+              >
+                + Nowa
+              </Button>
+            </div>
+          </div>
+
+          <div className="mb-0.5 flex items-end gap-2.5">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span className={LBL}>Dzień</span>
+              <Popover open={dzienOtwarty} onOpenChange={setDzienOtwarty}>
+                <PopoverPrimitive.Trigger asChild>
+                  <Button type="button" variant="outline" aria-label="Dzień" className={cn(PK, "gap-2")}>
+                    <CalendarIcon aria-hidden="true" className="size-3.5 text-[#71717a]" />
+                    <b className="font-semibold tabular-nums">{dzienTekst(date)}</b>
+                    <ChevronDownIcon aria-hidden="true" className="size-3.5 text-[#71717a]" />
+                  </Button>
+                </PopoverPrimitive.Trigger>
+                {/* .mcal: dymek poza obrysem okna (portal), więc nic nie wymusza przewijania */}
+                <PopoverContent align="start" aria-label="Wybierz dzień" className="w-auto rounded-[12px] border-[#e4e4e7] p-2.5 shadow-[0_14px_34px_rgba(16,24,40,.16)]">
+                  <Calendar
+                    mode="single"
+                    required
+                    selected={new Date(rokD, miesiacD - 1, dzienD)}
+                    defaultMonth={new Date(rokD, miesiacD - 1, dzienD)}
+                    today={new Date(rokT, miesiacT - 1, dzienT)}
+                    weekStartsOn={weekStart === "sun" ? 0 : 1}
+                    onSelect={(d) =>
+                      d &&
+                      wybierzDzien(
+                        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` as IsoDate,
+                      )
+                    }
+                    className="p-0"
+                    classNames={{
+                      today: "rounded-md shadow-[inset_0_0_0_1px_#3f7350] text-[#2f5239] font-semibold",
+                    }}
+                  />
+                  <div className="mt-2 flex gap-1.5 border-t border-[#f0f0f2] pt-2">
+                    <Button type="button" variant="outline" onClick={() => wybierzDzien(today)} className={CHIP}>
+                      Dziś
+                    </Button>
+                    <Button type="button" variant="outline" onClick={() => wybierzDzien(addDays(today, 1))} className={CHIP}>
+                      Jutro
+                    </Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className={LBL}>Od</span>
+              <TimePicker
+                clock={clock}
+                ariaLabel="Od"
+                minuteStep={15}
+                className={PK}
+                value={naGodzine(startMin)}
+                onChange={(v) => {
+                  // Zmiana „od” przesuwa „do”, zachowując czas trwania
+                  const nowyStart = zGodziny(v);
+                  setStartMin(nowyStart);
+                  setEndMin(Math.min(nowyStart + durationMin, 1440));
+                }}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className={LBL}>Do</span>
+              <TimePicker
+                clock={clock}
+                ariaLabel="Do"
+                minuteStep={15}
+                allowEndOfDay
+                className={cn(PK, bladCzasu && BLAD)}
+                value={naGodzine(endMin)}
+                onChange={(v) => setEndMin(zGodziny(v))}
+                // Długość bloku w stopce dymku, jak w liście godzin makiety
+                footer={(close) => (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-[#52525b] tabular-nums">{dlugosc && `Długość: ${dlugosc}`}</span>
+                    <Button type="button" size="sm" onClick={close}>
+                      Gotowe
+                    </Button>
+                  </div>
+                )}
+              />
+            </div>
+            <span className="flex h-[38px] items-center text-[13px] whitespace-nowrap text-[#52525b] tabular-nums">
+              {dlugosc}
+            </span>
+          </div>
+          {bladPol && (
+            <p role="alert" className="m-0 text-xs text-[#b42318]">
+              {bladPol}
+            </p>
+          )}
+
+          <div className="mb-1.5 flex flex-col gap-1.5">
+            <span className={LBL}>Powtarzanie</span>
+            <ToggleGroup
+              type="single"
+              aria-label="Powtarzanie"
+              value={rep}
+              onValueChange={(v) => v && setRep(v as Powtarzanie)}
+              spacing={1.5}
+              className="grid w-full grid-cols-5"
+            >
+              {OPCJE_POWTARZANIA.map((o) => (
+                <ToggleGroupItem key={o.value} value={o.value} className={REP}>
+                  {o.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            {(rep === "weekly" || rep === "custom") && (
+              <ToggleGroup
+                type="multiple"
+                aria-label="Dni tygodnia"
+                // Co tydzień: dzień wynika z daty (tylko podgląd); wybrane dni: do wyboru
+                value={rep === "weekly" ? [String(weekdayOf(date))] : dni.map(String)}
+                onValueChange={(v) => setDni(v.map(Number))}
+                disabled={rep === "weekly"}
+                spacing={1}
+                className="mt-1 grid w-full grid-cols-7 rounded-[12px] bg-[#f4f4f5] p-1"
+              >
+                {DNI.map((nazwa, i) => (
+                  <ToggleGroupItem key={nazwa} value={String(i + 1)} aria-label={DNI_PELNE[i]} className={WD}>
+                    {nazwa}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            )}
+            {rep !== "none" && (
+              <>
+                <span className="flex items-center gap-1.5">
+                  <span className="text-xs text-[#52525b]">do</span>
+                  <DatePicker
+                    value={until}
+                    onChange={setUntil}
+                    weekStart={weekStart}
+                    today={today}
+                    ariaLabel="Powtarzaj do"
+                    placeholder="bez końca"
+                  />
+                </span>
+                <span className="text-xs text-[#52525b]">{describeRecurrence(recurrence, date)}</span>
+              </>
+            )}
+          </div>
+
+          <label className="mb-1.5 flex flex-col gap-1.5">
+            <span className={LBL}>
+              Notatka <span className="font-normal text-[#52525b]">opcjonalnie</span>
+            </span>
+            <Textarea
+              rows={2}
+              value={note}
+              maxLength={2000}
+              placeholder="Np. najpierw migracje, potem UI."
+              onChange={(e) => setNote(e.target.value)}
+              className="min-h-[60px] resize-y rounded-[8px] border-[#e4e4e7] px-2.5 py-2 text-[13px] leading-5 shadow-none md:text-[13px]"
+            />
+          </label>
+
+          {/* .swrow: przełącznik w wierszu-karcie, klik w całą kartę przełącza */}
+          <label className="flex w-full cursor-pointer items-center gap-3 rounded-[12px] border border-[#f0f0f2] bg-white px-3 py-2.5">
+            <Switch
+              checked={remind}
+              onCheckedChange={setRemind}
+              aria-label="Przypomnienie"
+              className="h-5 w-[34px]"
+            />
+            <span>
+              <b className="block text-[13px] font-medium">Przypomnij 5 min wcześniej</b>
+              <span className="block text-xs text-[#52525b]">Powiadomienie push przed startem bloku.</span>
+            </span>
+          </label>
+        </div>
+
+        <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-[#f0f0f2] px-5 py-3.5">
           {blad && (
             <p role="alert" className="mr-auto text-xs text-destructive-foreground">
               {blad}
             </p>
           )}
-          <Button variant="ghost" onClick={onCancel}>Anuluj</Button>
-          <Button variant="primary" disabled={!mozeZapisac} onClick={zapisz}>
-            Zapisz blok
+          <Button type="button" variant="outline" onClick={onCancel} className={BTN}>
+            Anuluj
           </Button>
-        </>
-      }
-    >
-      <TextField
-        label="Tytuł"
-        value={title}
-        maxLength={120}
-        autoFocus
-        onChange={(e) => setTitle(e.target.value)}
-      />
-
-      <div className="flex flex-col gap-1.5 text-[13px] font-medium">
-        Kategoria
-        <div className="flex flex-wrap gap-1.5 font-normal">
-          {wybor.map((k) => (
-            <Chip
-              key={k.id}
-              dotColor={k.color}
-              selected={categoryId === k.id}
-              // Ponowny klik zdejmuje wybór (blok bez kategorii)
-              onClick={() => setCategoryId((c) => (c === k.id ? null : k.id))}
-            >
-              {k.name}
-            </Chip>
-          ))}
-          <Chip dashed onClick={() => setKrok("kategoria")}>
-            + Nowa
-          </Chip>
+          <Button
+            type="button"
+            disabled={pending || bladPol !== "" || (rep === "custom" && dni.length === 0)}
+            onClick={zapisz}
+            className={BTN_P}
+          >
+            {mode === "create" ? "Dodaj blok" : "Zapisz zmiany"}
+          </Button>
         </div>
-      </div>
 
-      <div className="grid grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))] gap-3 max-[799px]:grid-cols-2">
-        <div className="flex flex-col items-start gap-1.5 text-[13px] font-medium max-[799px]:col-span-2">
-          Dzień
-          <DatePicker
-            value={date}
-            onChange={(d) => d && setDate(d)}
-            weekStart={weekStart}
-            today={today}
-            ariaLabel="Dzień"
-            // Pole pełnej szerokości kolumny jak .igroup w CBlockDialog.dc.html
-            className="w-full"
-          />
-        </div>
-        <div className="flex flex-col items-start gap-1.5 text-[13px] font-medium">
-          Od
-          <TimePicker
-            clock={clock}
-            ariaLabel="Od"
-            className="w-full"
-            value={naGodzine(startMin)}
-            onChange={(v) => {
-              // Zmiana „od” przesuwa „do”, zachowując czas trwania
-              const nowyStart = zGodziny(v);
-              setStartMin(nowyStart);
-              setEndMin(Math.min(nowyStart + durationMin, 1440));
+        {kategoriaOtwarta && (
+          <NewCategoryDialog
+            usedColors={wybor.map((k) => k.color)}
+            names={[...categories.map((k) => k.name), ...dodane.map((k) => k.name)]}
+            onSaved={(nowa) => {
+              setDodane((d) => [...d, nowa]);
+              setCategoryId(nowa.id);
+              setKategoriaOtwarta(false);
+              onCategoryCreated?.(nowa);
             }}
+            onCancel={() => setKategoriaOtwarta(false)}
           />
-        </div>
-        <div className="flex flex-col items-start gap-1.5 text-[13px] font-medium">
-          Do
-          <TimePicker
-            clock={clock}
-            ariaLabel="Do"
-            className="w-full"
-            allowEndOfDay
-            value={naGodzine(endMin)}
-            onChange={(v) => setEndMin(zGodziny(v))}
-          />
-        </div>
-      </div>
-      {bladPol && (
-        <p role="alert" className="m-0 -mt-1.5 text-xs text-destructive-foreground">
-          {bladPol}
-        </p>
-      )}
-
-      <div className="flex flex-col gap-1.5 text-[13px] font-medium">
-        Powtarzanie
-        <Segment
-          ariaLabel="Powtarzanie"
-          value={rep}
-          onChange={setRep}
-          options={OPCJE_POWTARZANIA}
-        />
-        {/* Dni i „do” z datą końca w jednym wierszu (CBlockDialog.dc.html); na telefonie „do” w osobnej linii jak dotąd */}
-        {rep !== "none" && (
-          <div className="flex flex-wrap items-center gap-1.5 font-normal">
-            {(rep === "weekly" || rep === "custom") &&
-              DNI.map((nazwa, i) => {
-                const numer = i + 1;
-                // Co tydzień: dzień wynika z daty (tylko podgląd); własne: dni do wyboru
-                const wybrany =
-                  rep === "weekly"
-                    ? weekdayOf(date) === numer
-                    : dni.includes(numer);
-                return (
-                  <button
-                    key={nazwa}
-                    type="button"
-                    aria-pressed={wybrany}
-                    disabled={rep === "weekly"}
-                    onClick={() =>
-                      setDni((d) =>
-                        d.includes(numer)
-                          ? d.filter((n) => n !== numer)
-                          : [...d, numer],
-                      )
-                    }
-                    // 36 px, promień 10 px; wybrany jak przycisk główny, pozostałe jak .btn
-                    className={cn(
-                      "size-9 cursor-pointer rounded-md border bg-clip-padding text-[13px] font-medium outline-none focus-visible:shadow-focus disabled:cursor-default max-[799px]:size-11",
-                      wybrany
-                        ? "border-primary bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_1px_2px_rgba(24,24,27,.24)]"
-                        : "border-input bg-white text-soft-foreground shadow-xs",
-                    )}
-                  >
-                    {nazwa}
-                  </button>
-                );
-              })}
-            <span
-              className={cn(
-                "flex items-center gap-1.5 max-[799px]:basis-full max-[799px]:gap-2",
-                (rep === "weekly" || rep === "custom") && "ml-2 max-[799px]:ml-0",
-              )}
-            >
-              <span className="text-xs text-muted-foreground">do</span>
-              <DatePicker
-                value={until}
-                onChange={setUntil}
-                weekStart={weekStart}
-                today={today}
-                ariaLabel="Powtarzaj do"
-                placeholder="bez końca"
-              />
-            </span>
-          </div>
         )}
-        {/* Podsumowanie jak .hint z makiety */}
-        <span className="text-xs font-normal text-muted-foreground">
-          {describeRecurrence(recurrence, date)}
-        </span>
-      </div>
-
-      <label className="flex flex-col gap-1.5 text-[13px] font-medium">
-        <span>
-          Notatka{" "}
-          <span className="text-xs font-normal text-muted-foreground">
-            opcjonalnie
-          </span>
-        </span>
-        <textarea
-          rows={2}
-          value={note}
-          maxLength={2000}
-          onChange={(e) => setNote(e.target.value)}
-          // textarea.inp z coss.css; na telefonie wysokość z rows i 14 px jak dotąd
-          className={cn(
-            FIELD,
-            "h-auto resize-y py-[7px] leading-normal max-[799px]:h-auto max-[799px]:text-sm",
-          )}
-        />
-      </label>
-
-      <div className="flex items-center gap-2.5 text-[13px] max-[799px]:min-h-11">
-        <BellIcon
-          aria-hidden="true"
-          className="size-[18px] flex-none text-muted-foreground"
-        />
-        <span className="flex-1">Przypomnij 5 min wcześniej</span>
-        <Switch
-          checked={remind}
-          onChange={setRemind}
-          ariaLabel="Przypomnienie"
-        />
-      </div>
-    </FormDialog>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -12,10 +12,7 @@ import { useRouter } from "next/navigation";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { setCategoryHidden } from "@/features/categories/actions";
 import { updateField } from "@/features/pages/actions";
-import {
-  CategoryDialog,
-  type NewCategory,
-} from "@/features/categories/category-dialog";
+import type { NewCategory } from "@/features/categories/category-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
 import { changeOccurrence } from "./actions";
 import { AgendaView } from "./agenda-view";
@@ -46,7 +43,8 @@ import { MRenewalSheet } from "./mobile/m-renewal-sheet";
 import { MonthGrid } from "./month-grid";
 import { NewEntryPopover } from "./new-entry-popover";
 import { expandOccurrences, type Occurrence } from "./occurrences";
-import { recurrenceBadge } from "./recurrence-text";
+import { repeatsText } from "./recurrence-text";
+import { NewCategoryDialog } from "./new-category-dialog";
 import { RenewalPopover } from "./renewal-popover";
 import { ScopeDialog } from "./scope-dialog";
 import {
@@ -59,7 +57,7 @@ import {
 import { TimeGrid } from "./time-grid";
 import { useCalendarStore, type CalendarChange } from "./use-calendar-store";
 import { isHiddenByJob, useDeferredDelete } from "./use-deferred-delete";
-import { addDays, viewRange, type CalendarView } from "./view-range";
+import { addDays, viewRange, weekdayOf, type CalendarView } from "./view-range";
 
 function godzina(minuty: number): string {
   const h = String(Math.floor(minuty / 60)).padStart(2, "0");
@@ -83,7 +81,7 @@ type Okno =
     }
   // `tel`: arkusz MCategorySheet zamiast okna web
   | { typ: "kategoria"; tel?: boolean }
-  | { typ: "usun"; occurrence: Occurrence }
+  | { typ: "usun"; occurrence: Occurrence; tel?: boolean }
   // Przeciągnięty blok cykliczny czeka na wybór zakresu zmiany
   | { typ: "przeciagniecie"; occurrence: Occurrence; wynik: DragResult };
 
@@ -516,10 +514,11 @@ export function CalendarView({
     });
   }
 
-  function usunBlok(o: Occurrence) {
+  // `tel`: usuwanie z arkusza szczegółów na telefonie (okno zakresu jako arkusz CMScopeSheet)
+  function usunBlok(o: Occurrence, tel = false) {
     setWybrany(null);
     setWybranyTel(null);
-    setOkno({ typ: "usun", occurrence: o });
+    setOkno({ typ: "usun", occurrence: o, tel });
   }
 
   // „+”, „Nowy wpis” w nagłówku tygodnia, „Brak bloków — dodaj” w miesiącu i stuknięcie pustej osi na telefonie: arkusz „Nowy wpis”
@@ -921,7 +920,7 @@ export function CalendarView({
           clock={data.profile.clock}
           applyOptimistic={applyOptimistic}
           onEdit={() => edytuj(wybraneTel, true)}
-          onDelete={() => usunBlok(wybraneTel)}
+          onDelete={() => usunBlok(wybraneTel, true)}
           onClose={() => setWybranyTel(null)}
         />
       )}
@@ -1017,8 +1016,9 @@ export function CalendarView({
         />
       )}
       {okno?.typ === "kategoria" && !okno.tel && (
-        <CategoryDialog
+        <NewCategoryDialog
           usedColors={data.categories.map((k) => k.color)}
+          names={data.categories.map((k) => k.name)}
           onSaved={(nowa) => {
             dodajKategorie(nowa);
             setOkno(null);
@@ -1028,15 +1028,17 @@ export function CalendarView({
       )}
       {okno?.typ === "przeciagniecie" && (
         <ScopeDialog
-          subtitle={[
-            `„${okno.occurrence.title}”`,
-            okno.occurrence.recurrence
-              ? recurrenceBadge(okno.occurrence.recurrence).slice(2)
+          intent="move"
+          // Opis jak w makiecie: „„X” powtarza się co tydzień · nowa godzina: 11:00–13:30.”
+          subtitle={`${[
+            `„${okno.occurrence.title}” powtarza się ${okno.occurrence.recurrence ? repeatsText(okno.occurrence.recurrence) : "co tydzień"}`,
+            okno.wynik.date !== okno.occurrence.date
+              ? `nowy dzień: ${["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."][weekdayOf(okno.wynik.date) - 1]}`
               : null,
-            `przesunięcie na ${formatClockTime(Math.floor(okno.wynik.startMin / 60), okno.wynik.startMin % 60, data.profile.clock)}–${formatClockTime(Math.floor((okno.wynik.startMin + okno.wynik.durationMin) / 60), (okno.wynik.startMin + okno.wynik.durationMin) % 60, data.profile.clock)}`,
+            `nowa godzina: ${formatClockTime(Math.floor(okno.wynik.startMin / 60), okno.wynik.startMin % 60, data.profile.clock)}–${formatClockTime(Math.floor((okno.wynik.startMin + okno.wynik.durationMin) / 60), (okno.wynik.startMin + okno.wynik.durationMin) % 60, data.profile.clock)}`,
           ]
             .filter(Boolean)
-            .join(" · ")}
+            .join(" · ")}.`}
           date={okno.occurrence.key.slice(okno.occurrence.blockId.length + 1)}
           timeLabel={`${formatClockTime(Math.floor(okno.occurrence.startMin / 60), okno.occurrence.startMin % 60, data.profile.clock)}–${formatClockTime(Math.floor((okno.occurrence.startMin + okno.occurrence.durationMin) / 60), (okno.occurrence.startMin + okno.occurrence.durationMin) % 60, data.profile.clock)}`}
           // Inny dzień: seria codzienna i dni robocze tylko „Tylko to”; inne serie „To i następne”
@@ -1070,6 +1072,7 @@ export function CalendarView({
       )}
       {okno?.typ === "usun" && (
         <DeleteBlockDialog
+          tel={okno.tel}
           occurrence={okno.occurrence}
           clock={data.profile.clock}
           onDeleted={() => setOkno(null)}

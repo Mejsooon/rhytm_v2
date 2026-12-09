@@ -378,10 +378,10 @@ test.describe("ekrany z sesją", () => {
       await expect(
         page.getByRole("dialog", { name: "Edytuj blok" }),
       ).toBeVisible();
-      await page.getByRole("button", { name: "Zapisz blok" }).click();
+      await page.getByRole("button", { name: "Zapisz zmiany" }).click();
       await expect(
         page.getByRole("dialog", {
-          name: "Zmieniasz blok, który się powtarza",
+          name: "Zapisać zmianę w bloku cyklicznym?",
         }),
       ).toBeVisible();
       await zrzut(page, "kalendarz-okno-zakresu", projekt);

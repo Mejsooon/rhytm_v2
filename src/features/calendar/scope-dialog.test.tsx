@@ -11,7 +11,7 @@ function wyrenderuj(
   const onCancel = vi.fn();
   render(
     <ScopeDialog
-      subtitle="„rhytm — kod” · co tydzień"
+      subtitle="„rhytm — kod” powtarza się co tydzień · nowa godzina: 11:00–13:30."
       date="2026-11-17"
       timeLabel="10:00–12:30"
       onPick={onPick}
@@ -22,26 +22,22 @@ function wyrenderuj(
   return { onPick, onCancel };
 }
 
-describe("ScopeDialog", () => {
-  it("pokazuje 3 opcje z opisami i zdanie o zadaniach", () => {
+describe("ScopeDialog (web)", () => {
+  it("tytuł i opis zmiany z makiety, 3 karty RadioGroup z opisami i zdanie o zadaniach", () => {
     wyrenderuj();
+    const okno = screen.getByRole("dialog", {
+      name: "Zapisać zmianę w bloku cyklicznym?",
+    });
+    expect(okno).toHaveAccessibleDescription(
+      "„rhytm — kod” powtarza się co tydzień · nowa godzina: 11:00–13:30.",
+    );
     expect(
-      screen.getByRole("dialog", {
-        name: "Zmieniasz blok, który się powtarza",
-      }),
+      screen.getByRole("radiogroup", { name: "Których wystąpień dotyczy" }),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText(/Tylko to wystąpienie/)).toBeChecked();
-    expect(
-      screen.getByText(
-        "wt 17.11 · 10:00–12:30. Inne tygodnie zostają bez zmian.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Od 17.11 w przód. Wcześniejsze wystąpienia zostają."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Zmieni całą serię, także przeszłe tygodnie."),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Tylko to wystąpienie/ })).toBeChecked();
+    expect(screen.getByText("wt. 17 lis")).toBeInTheDocument();
+    expect(screen.getByText("od 17 lis w przód")).toBeInTheDocument();
+    expect(screen.getByText("także te wcześniejsze")).toBeInTheDocument();
     expect(
       screen.getByText(
         "Zadania z wystąpień, które znikną ze zmienionej serii, zostaną usunięte.",
@@ -49,25 +45,15 @@ describe("ScopeDialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("„To i następne” + „Zapisz zmianę” woła onPick('following')", async () => {
+  it("„To i następne” + „Zapisz” woła onPick('following')", async () => {
     const { onPick } = wyrenderuj();
     await userEvent.click(screen.getByLabelText(/To i następne/));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Zapisz zmianę" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     expect(onPick).toHaveBeenCalledWith("following");
   });
 
   it("Anuluj woła onCancel i nie wybiera zakresu", async () => {
     const { onPick, onCancel } = wyrenderuj();
-    // Web: „Anuluj” bez ramki (ghost, .btng z makiet); telefon: .btn z ramką (klasy max-[799px])
-    expect(screen.getByRole("button", { name: "Anuluj" })).toHaveClass(
-      "border-transparent",
-      "bg-transparent",
-      "hover:bg-accent",
-      "max-[799px]:border-input",
-      "max-[799px]:bg-white",
-    );
     await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
     expect(onCancel).toHaveBeenCalled();
     expect(onPick).not.toHaveBeenCalled();
@@ -85,19 +71,17 @@ describe("ScopeDialog", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/To i następne/)).toBeChecked();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Zapisz zmianę" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     expect(onPick).toHaveBeenCalledWith("following");
   });
 
-  it("tryb usuwania ma własny tytuł i przycisk „Usuń”; błąd widać w oknie", async () => {
+  it("usuwanie: własny tytuł i czerwony przycisk „Usuń”; błąd widać w oknie", async () => {
     const { onPick } = wyrenderuj({
       intent: "delete",
       error: "Nie udało się zapisać. Spróbuj ponownie.",
     });
     expect(
-      screen.getByRole("dialog", { name: "Usuwasz blok, który się powtarza" }),
+      screen.getByRole("dialog", { name: "Usunąć blok cykliczny?" }),
     ).toBeInTheDocument();
     expect(
       screen.getByText("Nie udało się zapisać. Spróbuj ponownie."),
@@ -107,9 +91,21 @@ describe("ScopeDialog", () => {
         "Zadania z usuniętych wystąpień zostaną usunięte razem z nimi.",
       ),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Usuń" }));
+    const usun = screen.getByRole("button", { name: "Usuń" });
+    expect(usun).toHaveAttribute("data-variant", "destructive");
+    await userEvent.click(usun);
     expect(onPick).toHaveBeenCalledWith("this");
   });
+
+  it("przeciągnięcie: „Przenieść blok cykliczny?” i „Przenieś”", async () => {
+    const { onPick } = wyrenderuj({ intent: "move" });
+    expect(
+      screen.getByRole("dialog", { name: "Przenieść blok cykliczny?" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Przenieś" }));
+    expect(onPick).toHaveBeenCalledWith("this");
+  });
+
   it("disableAll i disableFollowing z tą samą podpowiedzią: wybór „Tylko to”, podpowiedź raz", async () => {
     const podpowiedz =
       "Zmiana dnia działa dla tego wystąpienia albo dla całej serii tygodniowej.";
@@ -120,47 +116,38 @@ describe("ScopeDialog", () => {
     expect(screen.getByLabelText(/To i następne/)).toBeDisabled();
     expect(screen.getByLabelText(/Wszystkie wystąpienia/)).toBeDisabled();
     expect(screen.getAllByText(podpowiedz)).toHaveLength(1);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Zapisz zmianę" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     expect(onPick).toHaveBeenCalledWith("this");
   });
 
   it("wszystkie opcje wyłączone: zapis niedostępny", () => {
     wyrenderuj({ disableThis: "A", disableFollowing: "B", disableAll: "B" });
+    expect(screen.getByRole("button", { name: "Zapisz" })).toBeDisabled();
+  });
+});
+
+describe("ScopeDialog (telefon, CMScopeSheet bez zmian)", () => {
+  it("arkusz z dawnym tytułem, opisami i przyciskiem „Zapisz zmianę”", async () => {
+    const { onPick } = wyrenderuj({ tel: true, subtitle: "„rhytm — kod” · co tydzień" });
     expect(
-      screen.getByRole("button", { name: "Zapisz zmianę" }),
-    ).toBeDisabled();
+      screen.getByRole("dialog", { name: "Zmieniasz blok, który się powtarza" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("wt 17.11 · 10:00–12:30. Inne tygodnie zostają bez zmian."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Anuluj" })).toHaveClass(
+      "max-[799px]:border-input",
+      "max-[799px]:bg-white",
+    );
+    await userEvent.click(screen.getByLabelText(/To i następne/));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmianę" }));
+    expect(onPick).toHaveBeenCalledWith("following");
   });
 
-  it("wygląd jak w CScopeDialog: karty opcji 12 px, wybrana z obwódką, zdanie o zadaniach w ramce info", () => {
-    wyrenderuj({ disableAll: "B" });
-    const wybrana = screen
-      .getByLabelText(/Tylko to wystąpienie/)
-      .closest("label");
-    expect(wybrana).toHaveClass(
-      "rounded-lg",
-      "border-black/[.24]",
-      "bg-black/[.025]",
-      "shadow-[0_0_0_1px_rgba(0,0,0,.12)]",
-    );
-    const zwykla = screen.getByLabelText(/To i następne/).closest("label");
-    expect(zwykla).toHaveClass("border-input", "bg-white", "shadow-xs");
-    const wylaczona = screen
-      .getByLabelText(/Wszystkie wystąpienia/)
-      .closest("label");
-    expect(wylaczona).toHaveClass("opacity-[.64]", "cursor-not-allowed");
-    // Radio jak w coss.css: 16 px, zaznaczone = gruba ciemna obwódka
-    expect(screen.getByLabelText(/Tylko to wystąpienie/)).toHaveClass(
-      "appearance-none",
-      "size-4",
-      "checked:border-[5px]",
-      "checked:border-primary",
-    );
-    const info = screen.getByText(
-      "Zadania z wystąpień, które znikną ze zmienionej serii, zostaną usunięte.",
-    );
-    expect(info).toHaveClass("border-info-border", "rounded-lg", "text-[13px]");
-    expect(info).not.toHaveClass("font-mono");
+  it("usuwanie na telefonie: „Usuwasz blok, który się powtarza”", () => {
+    wyrenderuj({ tel: true, intent: "delete" });
+    expect(
+      screen.getByRole("dialog", { name: "Usuwasz blok, który się powtarza" }),
+    ).toBeInTheDocument();
   });
 });

@@ -50,7 +50,7 @@ test.describe("kalendarz (web)", () => {
     const okno = page.getByRole("dialog", { name: "Nowy blok" });
     await expect(
       okno.getByRole("button", { name: "Dzień", exact: true }),
-    ).toHaveText("wt 12.01.2027");
+    ).toHaveText(/^wt\. 12 sty/);
     await expect(
       okno.getByRole("button", { name: "Od", exact: true }),
     ).toHaveText("10:00");
@@ -60,7 +60,7 @@ test.describe("kalendarz (web)", () => {
 
     await okno.getByLabel("Tytuł").fill("Matematyka");
     await okno.getByRole("radio", { name: "Co tydzień" }).click();
-    await okno.getByRole("button", { name: "Zapisz blok" }).click();
+    await okno.getByRole("button", { name: "Dodaj blok" }).click();
     await expect(okno).toBeHidden();
 
     // Blok jest w siatce, także tydzień później jako seria (nazwa dostępna kończy się „cykliczny”)
@@ -155,13 +155,13 @@ test.describe("kalendarz (web)", () => {
     await expect(
       okno.getByRole("button", { name: "Od", exact: true }),
     ).toHaveText("11:00");
-    await okno.getByRole("button", { name: "Zapisz blok" }).click();
+    await okno.getByRole("button", { name: "Zapisz zmiany" }).click();
 
     const zakres = page.getByRole("dialog", {
-      name: "Zmieniasz blok, który się powtarza",
+      name: "Zapisać zmianę w bloku cyklicznym?",
     });
     await zakres.getByRole("radio", { name: /^To i następne/ }).check();
-    await zakres.getByRole("button", { name: "Zapisz zmianę" }).click();
+    await zakres.getByRole("button", { name: "Zapisz", exact: true }).click();
     await expect(zakres).toBeHidden();
     await expect(blok(page, "Matematyka")).toContainText("11:00–12:00");
 

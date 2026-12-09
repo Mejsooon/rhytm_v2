@@ -213,7 +213,7 @@ describe("CalendarView", () => {
     const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
     expect(
       within(okno).getByRole("button", { name: "Dzień" }),
-    ).toHaveTextContent("19.11.2026");
+    ).toHaveTextContent("czw. 19 lis");
     expect(within(okno).getByRole("button", { name: "Od" })).toHaveTextContent(
       "10:00",
     );
@@ -244,7 +244,7 @@ describe("CalendarView", () => {
     // today = 2026-11-17, nowMinutes = 600 (10:00) -> 11:00–12:00
     expect(
       within(okno).getByRole("button", { name: "Dzień" }),
-    ).toHaveTextContent("17.11.2026");
+    ).toHaveTextContent("wt. 17 lis");
     expect(within(okno).getByRole("button", { name: "Od" })).toHaveTextContent(
       "11:00",
     );
@@ -285,7 +285,7 @@ describe("CalendarView", () => {
     expect(within(okno).getByLabelText("Tytuł")).toHaveValue("Algebra");
     expect(
       within(okno).getByRole("button", { name: "Dzień" }),
-    ).toHaveTextContent("18.11.2026");
+    ).toHaveTextContent("śr. 18 lis");
     expect(
       screen.queryByRole("dialog", { name: "Szczegóły bloku" }),
     ).not.toBeInTheDocument();
@@ -485,7 +485,7 @@ describe("CalendarView — przeciąganie", () => {
       { x: X_SRODA, y: 394 + 48 },
     );
     const okno = await screen.findByRole("dialog", {
-      name: "Zmieniasz blok, który się powtarza",
+      name: "Przenieść blok cykliczny?",
     });
     // Podczas pytania blok stoi już na nowym miejscu
     expect(screen.getByTestId("blok-b1:2026-11-18").style.top).toBe("432px");
@@ -503,10 +503,10 @@ describe("CalendarView — przeciąganie", () => {
       { x: X_SRODA, y: 394 + 48 },
     );
     const okno = await screen.findByRole("dialog", {
-      name: "Zmieniasz blok, który się powtarza",
+      name: "Przenieść blok cykliczny?",
     });
     await userEvent.click(
-      within(okno).getByRole("button", { name: "Zapisz zmianę" }),
+      within(okno).getByRole("button", { name: "Przenieś" }),
     );
     expect(changeOccurrence).toHaveBeenCalledWith({
       blockId: "b1",
@@ -524,7 +524,7 @@ describe("CalendarView — przeciąganie", () => {
       { x: X_SRODA + 100, y: 394 },
     );
     const okno = await screen.findByRole("dialog", {
-      name: "Zmieniasz blok, który się powtarza",
+      name: "Przenieść blok cykliczny?",
     });
     expect(
       within(okno).getByRole("radio", { name: /To i następne/ }),
@@ -546,7 +546,7 @@ describe("CalendarView — przeciąganie", () => {
       { x: X_SRODA + 100, y: 394 },
     );
     const okno = await screen.findByRole("dialog", {
-      name: "Zmieniasz blok, który się powtarza",
+      name: "Przenieść blok cykliczny?",
     });
     expect(
       within(okno).getByRole("radio", { name: /Tylko to wystąpienie/ }),
@@ -572,7 +572,7 @@ describe("CalendarView — przeciąganie", () => {
       { x: X_SRODA + 100, y: 394 },
     );
     const okno = await screen.findByRole("dialog", {
-      name: "Zmieniasz blok, który się powtarza",
+      name: "Przenieść blok cykliczny?",
     });
     expect(
       within(okno).getByRole("radio", { name: /To i następne/ }),
@@ -591,7 +591,7 @@ describe("CalendarView — przeciąganie", () => {
     const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
     expect(
       within(okno).getByRole("button", { name: "Dzień" }),
-    ).toHaveTextContent("20.11.2026");
+    ).toHaveTextContent("pt. 20 lis");
     expect(within(okno).getByRole("button", { name: "Od" })).toHaveTextContent(
       "10:00",
     );
@@ -798,13 +798,13 @@ describe("CalendarView — przeciąganie", () => {
       { x: X_SRODA, y: 442 },
     );
     const okno = await screen.findByRole("dialog", {
-      name: "Zmieniasz blok, który się powtarza",
+      name: "Przenieść blok cykliczny?",
     });
     await userEvent.click(
       within(okno).getByRole("radio", { name: /To i następne/ }),
     );
     await userEvent.click(
-      within(okno).getByRole("button", { name: "Zapisz zmianę" }),
+      within(okno).getByRole("button", { name: "Przenieś" }),
     );
     await waitFor(() => expect(changeOccurrence).toHaveBeenCalled());
     await new Promise((r) => setTimeout(r, 20));
@@ -843,10 +843,10 @@ describe("CalendarView — przeciąganie", () => {
       { x: X_CZWARTEK, y: 490 },
     );
     const okno = await screen.findByRole("dialog", {
-      name: "Zmieniasz blok, który się powtarza",
+      name: "Przenieść blok cykliczny?",
     });
     await userEvent.click(
-      within(okno).getByRole("button", { name: "Zapisz zmianę" }),
+      within(okno).getByRole("button", { name: "Przenieś" }),
     );
     expect(changeOccurrence).toHaveBeenCalledWith({
       blockId: "b1",
@@ -1039,7 +1039,7 @@ describe("CalendarView — podgląd treningów", () => {
       expect(within(okno).getByLabelText("Tytuł")).toHaveValue("Nauka SQL");
       expect(
         within(okno).getByRole("button", { name: "Dzień" }),
-      ).toHaveTextContent("20.11.2026");
+      ).toHaveTextContent("pt. 20 lis");
       expect(
         within(okno).getByRole("button", { name: "Od" }),
       ).toHaveTextContent("18:00");
