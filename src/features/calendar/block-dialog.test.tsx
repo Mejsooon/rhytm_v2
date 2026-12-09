@@ -220,6 +220,8 @@ describe("BlockDialog", () => {
     await waitFor(() => expect(toast).toHaveBeenCalled());
     const [tekst, opcje] = toast.mock.calls[0];
     expect(tekst).toBe("Dodano „Algebra” · sob. 21 lis 10:00 · powtarza się");
+    // To samo id co toast edycji: późniejsza edycja albo przeciągnięcie zabiera to „Cofnij”
+    expect(opcje.id).toBe("edycja-bloku-b9");
     opcje.action.onClick();
     // Seria dni roboczych z soboty startuje w poniedziałek: usuwamy cały blok od tego dnia
     expect(changeOccurrence).toHaveBeenCalledWith({

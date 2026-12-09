@@ -335,6 +335,8 @@ export function BlockDialog({
         : `Dodano „${title.trim()}” · ${dzienTekst(date)} ${godz(startMin)}${recurrence ? " · powtarza się" : ""}`,
       id
         ? {
+            // Id jak przy edycji: późniejsza edycja zastępuje ten toast, przeciągnięcie i usunięcie go chowają
+            id: `edycja-bloku-${id}`,
             action: {
               label: "Cofnij",
               onClick: () => {

@@ -44,7 +44,6 @@ import { MonthGrid } from "./month-grid";
 import { NewEntryPopover } from "./new-entry-popover";
 import { expandOccurrences, type Occurrence } from "./occurrences";
 import { repeatsText } from "./recurrence-text";
-import { NewCategoryDialog } from "./new-category-dialog";
 import { RenewalPopover } from "./renewal-popover";
 import { ScopeDialog } from "./scope-dialog";
 import {
@@ -79,8 +78,8 @@ type Okno =
       initial: BlockDialogInitial;
       tel?: boolean;
     }
-  // `tel`: arkusz MCategorySheet zamiast okna web
-  | { typ: "kategoria"; tel?: boolean }
+  // Arkusz „Nowa kategoria” (tylko telefon; na webie kategorię dodaje „+ Nowa” w oknie bloku)
+  | { typ: "kategoria" }
   | { typ: "usun"; occurrence: Occurrence; tel?: boolean }
   // Przeciągnięty blok cykliczny czeka na wybór zakresu zmiany
   | { typ: "przeciagniecie"; occurrence: Occurrence; wynik: DragResult };
@@ -689,12 +688,11 @@ export function CalendarView({
           agenda={agenda}
           categories={data.categories}
           onToggleCategory={przelaczKategorie}
-          onAddCategory={() => setOkno({ typ: "kategoria" })}
           showSport={warstwy.showSport}
           showRenewals={warstwy.showRenewals}
           onToggleSport={() => void przelaczWarstwe("showSport")}
           onToggleRenewals={() => void przelaczWarstwe("showRenewals")}
-          onAddCategoryPhone={() => setOkno({ typ: "kategoria", tel: true })}
+          onAddCategoryPhone={() => setOkno({ typ: "kategoria" })}
           renewalSources={zrodla}
           onToggleRenewalSource={przelaczZrodlo}
           // Telefon: „Nowy wpis” (+) w nagłówku tygodnia otwiera „Nowy wpis” na dziś i najbliższą pełną godzinę
@@ -876,6 +874,8 @@ export function CalendarView({
             if (wybraneWystapienie.recurrence) usunBlok(wybraneWystapienie);
             else {
               setWybrany(null);
+              // „Cofnij” po wcześniejszej edycji tego bloku nie ma już czego cofać
+              toast.dismiss(`edycja-bloku-${wybraneWystapienie.blockId}`);
               planujUsuniecie(wybraneWystapienie, "all");
               // Blok, na który wróciłby fokus, zniknął: fokus na „Cofnij” w najnowszym toaście
               // (sonner montuje go po chwili, najnowszy ma data-index 0)
@@ -1018,20 +1018,9 @@ export function CalendarView({
           onUndone={() => router.refresh()}
         />
       )}
-      {okno?.typ === "kategoria" && okno.tel && (
+      {okno?.typ === "kategoria" && (
         <MCategorySheet
           usedColors={data.categories.map((k) => k.color)}
-          onSaved={(nowa) => {
-            dodajKategorie(nowa);
-            setOkno(null);
-          }}
-          onCancel={() => setOkno(null)}
-        />
-      )}
-      {okno?.typ === "kategoria" && !okno.tel && (
-        <NewCategoryDialog
-          usedColors={data.categories.map((k) => k.color)}
-          names={data.categories.map((k) => k.name)}
           onSaved={(nowa) => {
             dodajKategorie(nowa);
             setOkno(null);

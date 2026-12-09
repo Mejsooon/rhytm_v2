@@ -14,6 +14,7 @@ const {
   createCategory,
   toastError,
   toastShow,
+  toastDismiss,
   push,
   replace,
   refresh,
@@ -23,6 +24,7 @@ const {
   saveCalendarSettings,
 } = vi.hoisted(() => ({
   toastShow: vi.fn(),
+  toastDismiss: vi.fn(),
   updateField: vi.fn(),
   saveCalendarSettings: vi.fn(),
   setCategoryHidden: vi.fn(),
@@ -46,7 +48,7 @@ vi.mock("@/features/tasks/actions", () => ({
   toggleTask: vi.fn(),
   deleteTask: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: Object.assign(toastShow, { error: toastError, dismiss: vi.fn() }) }));
+vi.mock("sonner", () => ({ toast: Object.assign(toastShow, { error: toastError, dismiss: toastDismiss }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, refresh }) }));
 
 // Układ telefonu (te same bloki w DOM) ma własny plik testów; tu sprawdzamy web
@@ -342,6 +344,12 @@ describe("CalendarView", () => {
       scope: "all",
       delete: true,
     });
+  });
+
+  it("usunięcie bloku jednorazowego chowa „Cofnij” po jego wcześniejszej edycji", async () => {
+    wyrenderuj();
+    await usunAlgebre();
+    expect(toastDismiss).toHaveBeenCalledWith("edycja-bloku-b1");
   });
 
   it("„Cofnij” w toaście przywraca blok z zadaniami i nie woła akcji", async () => {
