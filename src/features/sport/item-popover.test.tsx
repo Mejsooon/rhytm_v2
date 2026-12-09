@@ -4,181 +4,112 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ItemPopover } from "./item-popover";
 import type { SportItem } from "./model";
-import {
-  daneSportu,
-  POMPKI,
-  SESJA_PUSH,
-  SZABLON_PUSH,
-} from "./sport-test-data";
+import { daneSportu, SESJA_PUSH, SZABLON_PUSH } from "./sport-test-data";
 
-function wyrenderuj(klucz: string, zmiany: Partial<SportItem> = {}) {
+const DLUGI = "s:a1000000-0000-4000-8000-000000000015";
+const PLAN_BIEGU = "s:a1000000-0000-4000-8000-000000000017";
+const PLAN_PUSH = `t:${SZABLON_PUSH}:2026-11-19`;
+
+function wyrenderuj(klucz: string, zmiany: Partial<SportItem> = {}, over: { nowMin?: number; record?: boolean } = {}) {
   const dane = daneSportu();
-  const item = {
-    ...(dane.items.find((i) => i.key === klucz) as SportItem),
-    ...zmiany,
-  };
+  const item = { ...(dane.items.find((i) => i.key === klucz) as SportItem), ...zmiany };
   const wlasciwosci = {
     item,
+    dane: { exercises: dane.exercises, setsHistory: dane.setsHistory, templates: dane.templates, profile: dane.profile },
+    today: dane.today,
+    nowMin: over.nowMin ?? 600,
+    record: over.record ?? false,
     openLeft: false,
     openUp: false,
-    clock: "24" as const,
-    templates: dane.templates,
-    exercises: dane.exercises,
-    setsHistory: dane.setsHistory,
-    profileWeight: 72 as number | null,
     onClose: vi.fn(),
-    onOpenRun: vi.fn(),
+    onEdit: vi.fn(),
+    onResult: vi.fn(),
     onStartGym: vi.fn(),
+    onReschedule: vi.fn(),
+    onSkip: vi.fn(),
+    onRestore: vi.fn(),
     onDelete: vi.fn(),
   };
   render(<ItemPopover {...wlasciwosci} />);
   return { ...wlasciwosci, dymek: screen.getByRole("dialog") };
 }
 
-// Wartość statystyki po jej etykiecie
-function statystyka(dymek: HTMLElement, etykieta: string) {
-  return within(dymek).getByText(etykieta).nextElementSibling?.textContent;
-}
+// Wartość faktu po jego etykiecie (dt → dd)
+const fakt = (dymek: HTMLElement, k: string) => within(dymek).getByText(k).nextElementSibling?.textContent;
 
 describe("ItemPopover", () => {
-  it("odznaka BIEG jest pomarańczowa, SIŁA szara, a dymek ma szerokość 310 px", () => {
-    const bieg = wyrenderuj("s:a1000000-0000-4000-8000-000000000015");
-    expect(bieg.dymek).toHaveClass("w-[310px]", "rounded-lg", "shadow-lg");
-    expect(within(bieg.dymek).getByText("BIEG")).toHaveClass(
-      "bg-warning-soft",
-      "text-warning-foreground",
-    );
-  });
-
-  it("odznaka SIŁA jest szara", () => {
-    const sila = wyrenderuj("s:a1000000-0000-4000-8000-000000000012");
-    expect(within(sila.dymek).getByText("SIŁA")).toHaveClass("bg-subtle");
-  });
-
-  it("bieg wykonany: Dystans / Czas / Tempo / Kcal / Trudność / Godzina i „Edytuj”", async () => {
-    const w = wyrenderuj("s:a1000000-0000-4000-8000-000000000015");
-    expect(w.dymek).toHaveTextContent("BIEG");
-    expect(w.dymek).toHaveTextContent("wykonany · w kalendarzu");
-    expect(w.dymek).toHaveTextContent("Długi bieg");
-    expect(w.dymek).toHaveTextContent("nd 15.11.2026 · 09:00–10:10");
-    expect(statystyka(w.dymek, "Dystans")).toBe("12,0 km");
-    expect(statystyka(w.dymek, "Czas")).toBe("1:10:12");
-    expect(statystyka(w.dymek, "Tempo")).toBe("5:51 /km");
-    expect(statystyka(w.dymek, "Kcal")).toBe("≈ 912");
-    expect(statystyka(w.dymek, "Trudność")).toBe("7/10");
-    expect(statystyka(w.dymek, "Godzina")).toBe("09:00");
+  it("zrobiony bieg: plakietki, termin, fakty, wysiłek, notatka; „Edytuj” i „Usuń”", async () => {
+    const w = wyrenderuj(DLUGI, {}, { record: true });
+    expect(w.dymek).toHaveTextContent("Bieg");
+    expect(w.dymek).toHaveTextContent("rekord");
+    expect(w.dymek).toHaveTextContent("niedziela, 15 listopada · 09:00–10:10");
+    expect(w.dymek).toHaveTextContent("Zrobiony");
+    expect(fakt(w.dymek, "Dystans")).toBe("12,0 km");
+    expect(fakt(w.dymek, "Tempo")).toBe("5:51 /km");
+    expect(fakt(w.dymek, "Czas")).toBe("1:10:12");
+    expect(fakt(w.dymek, "Kcal")).toBe("≈ 912");
+    expect(w.dymek).toHaveTextContent("7/10");
     expect(w.dymek).toHaveTextContent("Ostatnie 2 km mocniej, nogi dobrze.");
-
-    await userEvent.click(
-      within(w.dymek).getByRole("button", { name: "Edytuj" }),
-    );
-    expect(w.onOpenRun).toHaveBeenCalledWith({
-      sessionId: "a1000000-0000-4000-8000-000000000015",
-    });
-  });
-
-  it("bieg bez kcal i trudności pokazuje „—”", () => {
-    const w = wyrenderuj("s:a1000000-0000-4000-8000-000000000015", {
-      kcal: null,
-      difficulty: null,
-    });
-    expect(statystyka(w.dymek, "Kcal")).toBe("—");
-    expect(statystyka(w.dymek, "Trudność")).toBe("—");
-  });
-
-  it("bieg zaplanowany: Plan / Start i „Uzupełnij dane”", async () => {
-    const w = wyrenderuj("s:a1000000-0000-4000-8000-000000000017");
-    expect(w.dymek).toHaveTextContent("zaplanowany");
-    expect(statystyka(w.dymek, "Plan")).toBe("10 km");
-    expect(statystyka(w.dymek, "Start")).toBe("16:00");
-    await userEvent.click(
-      within(w.dymek).getByRole("button", { name: "Uzupełnij dane" }),
-    );
-    expect(w.onOpenRun).toHaveBeenCalled();
-  });
-
-  it("trening siłowy wykonany: statystyki, najlepsze serie, rekordy i „Otwórz trening”", () => {
-    const w = wyrenderuj(`s:${SESJA_PUSH}`);
-    expect(w.dymek).toHaveTextContent("SIŁA");
-    expect(statystyka(w.dymek, "Ćwiczenia")).toBe("2");
-    expect(statystyka(w.dymek, "Serie")).toBe("3 / 3");
-    expect(statystyka(w.dymek, "Objętość")).toBe("652,5 kg");
-    expect(statystyka(w.dymek, "Czas")).toBe("1:30:00");
-    expect(statystyka(w.dymek, "Trudność")).toBe("8/10");
-    expect(statystyka(w.dymek, "Rekordy")).toBe("1");
-    expect(w.dymek).toHaveTextContent("Wyciskanie na ławce72,5 × 5");
-    expect(w.dymek).toHaveTextContent("Pompki na poręczachmc × 10");
-    expect(
-      within(w.dymek).getByRole("link", { name: "Otwórz trening" }),
-    ).toHaveAttribute("href", `/sport/trening/${SESJA_PUSH}`);
-  });
-
-  it("trening z ćwiczeniem z masą ciała: objętość z wagą z profilu", () => {
-    const dane = daneSportu();
-    const item = dane.items.find(
-      (i) => i.key === `s:${SESJA_PUSH}`,
-    ) as SportItem;
-    const wspolne = {
-      item,
-      openLeft: false,
-      openUp: false,
-      clock: "24" as const,
-      templates: dane.templates,
-      exercises: dane.exercises.map((e) =>
-        e.id === POMPKI ? { ...e, bodyweight: true } : e,
-      ),
-      setsHistory: dane.setsHistory,
-      onClose: vi.fn(),
-      onOpenRun: vi.fn(),
-      onStartGym: vi.fn(),
-      onDelete: vi.fn(),
-    };
-    const { unmount } = render(<ItemPopover {...wspolne} profileWeight={72} />);
-    // 652,5 + 72 × 10
-    expect(statystyka(screen.getByRole("dialog"), "Objętość")).toBe(
-      "1 372,5 kg",
-    );
-    expect(screen.getByRole("dialog")).toHaveTextContent(
-      "Pompki na poręczachmc × 10",
-    );
-    unmount();
-    render(<ItemPopover {...wspolne} profileWeight={null} />);
-    expect(statystyka(screen.getByRole("dialog"), "Objętość")).toBe("652,5 kg");
-  });
-
-  it("plan z szablonu: Szablon / Start / Ćwiczenia / Serie, „jak ostatnio” i „Rozpocznij”", async () => {
-    const w = wyrenderuj(`t:${SZABLON_PUSH}:2026-11-19`);
-    expect(statystyka(w.dymek, "Szablon")).toBe("Push");
-    expect(statystyka(w.dymek, "Start")).toBe("15:00");
-    expect(statystyka(w.dymek, "Ćwiczenia")).toBe("2");
-    expect(statystyka(w.dymek, "Serie")).toBe("7");
-    expect(within(w.dymek).getAllByText("jak ostatnio")).toHaveLength(2);
-    await userEvent.click(
-      within(w.dymek).getByRole("button", { name: "Rozpocznij" }),
-    );
-    expect(w.onStartGym).toHaveBeenCalledWith({
-      date: "2026-11-19",
-      start: "15:00",
-      templateId: SZABLON_PUSH,
-    });
-  });
-
-  it("„Usuń” i ✕", async () => {
-    const w = wyrenderuj("s:a1000000-0000-4000-8000-000000000015");
-    await userEvent.click(
-      within(w.dymek).getByRole("button", { name: "Usuń" }),
-    );
+    await userEvent.click(within(w.dymek).getByRole("button", { name: "Edytuj" }));
+    expect(w.onEdit).toHaveBeenCalledWith(w.item);
+    await userEvent.click(within(w.dymek).getByRole("button", { name: "Usuń" }));
     expect(w.onDelete).toHaveBeenCalledWith(w.item);
-    await userEvent.click(
-      within(w.dymek).getByRole("button", { name: "Zamknij" }),
-    );
     expect(w.onClose).toHaveBeenCalled();
   });
 
-  it("bez „w kalendarzu”, gdy trening nie jest pokazywany w kalendarzu", () => {
-    const w = wyrenderuj("s:a1000000-0000-4000-8000-000000000015", {
-      showInCalendar: false,
-    });
-    expect(w.dymek).not.toHaveTextContent("w kalendarzu");
+  it("zrobiona siłownia: Serie / Objętość / Czas / Szablon i link „Podsumowanie”", () => {
+    const { dymek } = wyrenderuj(`s:${SESJA_PUSH}`);
+    expect(dymek).toHaveTextContent("Siłownia");
+    expect(fakt(dymek, "Serie")).toBe("3 serie");
+    expect(fakt(dymek, "Objętość")).toBe("652,5 kg");
+    expect(fakt(dymek, "Szablon")).toBe("—");
+    expect(within(dymek).getByRole("link", { name: "Podsumowanie" })).toHaveAttribute("href", `/sport/trening/${SESJA_PUSH}`);
+  });
+
+  it("planowany bieg: „plan …”, tempo z bloku; „Zapisz wynik”, „Zmień termin”, „Pomiń”", async () => {
+    const w = wyrenderuj(PLAN_BIEGU);
+    expect(w.dymek).toHaveTextContent("Zaplanowany");
+    expect(fakt(w.dymek, "Dystans")).toBe("plan 10,0 km");
+    expect(fakt(w.dymek, "Tempo")).toBe("6:00 /km");
+    expect(fakt(w.dymek, "Czas")).toBe("—");
+    await userEvent.click(within(w.dymek).getByRole("button", { name: "Zapisz wynik" }));
+    expect(w.onResult).toHaveBeenCalledWith(w.item);
+    await userEvent.click(within(w.dymek).getByRole("button", { name: "Zmień termin" }));
+    expect(w.onReschedule).toHaveBeenCalledWith(w.item);
+    await userEvent.click(within(w.dymek).getByRole("button", { name: "Pomiń" }));
+    expect(w.onSkip).toHaveBeenCalledWith(w.item);
+  });
+
+  it("plan z szablonu: serie szablonu i „Zacznij trening” tworzy trening", async () => {
+    const w = wyrenderuj(PLAN_PUSH);
+    expect(fakt(w.dymek, "Serie")).toBe("7 serii");
+    expect(fakt(w.dymek, "Szablon")).toBe("Push");
+    await userEvent.click(within(w.dymek).getByRole("button", { name: "Zacznij trening" }));
+    expect(w.onStartGym).toHaveBeenCalledWith({ date: "2026-11-19", start: "15:00", templateId: SZABLON_PUSH });
+  });
+
+  it("trwający: „Trwa, do 17:00”, „Oznacz jako zrobiony” i „Zapisz wynik”", async () => {
+    const w = wyrenderuj(PLAN_BIEGU, {}, { nowMin: 16 * 60 + 20 });
+    expect(w.dymek).toHaveTextContent("Trwa, do 17:00");
+    await userEvent.click(within(w.dymek).getByRole("button", { name: "Oznacz jako zrobiony" }));
+    expect(w.onResult).toHaveBeenCalledWith(w.item);
+    expect(within(w.dymek).getByRole("button", { name: "Zapisz wynik" })).toBeInTheDocument();
+  });
+
+  it("pominięty: „Przywróć do planu”", async () => {
+    const w = wyrenderuj(PLAN_BIEGU, { skippedAt: "2026-11-17T08:00:00Z" });
+    expect(w.dymek).toHaveTextContent("Pominięty");
+    await userEvent.click(within(w.dymek).getByRole("button", { name: "Przywróć do planu" }));
+    expect(w.onRestore).toHaveBeenCalledWith(w.item);
+    expect(within(w.dymek).queryByRole("button", { name: "Usuń" })).not.toBeInTheDocument();
+  });
+
+  it("inny sport: Czas / Kcal / Dystans / Sport; ✕ zamyka", async () => {
+    const w = wyrenderuj(DLUGI, { kind: "other", title: "Tenis", color: "#2563eb", distanceKm: null, kcal: 655 });
+    expect(fakt(w.dymek, "Kcal")).toBe("≈ 655");
+    expect(fakt(w.dymek, "Dystans")).toBe("—");
+    expect(fakt(w.dymek, "Sport")).toBe("Tenis");
+    await userEvent.click(within(w.dymek).getByRole("button", { name: "Zamknij" }));
+    expect(w.onClose).toHaveBeenCalled();
   });
 });

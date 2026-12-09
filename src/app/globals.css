@@ -255,6 +255,17 @@
     opacity: 1;
   }
 }
+/* Dymek treningu w kalendarzu Sportu (CMSport: sppop) */
+@keyframes rh-pop {
+  from {
+    opacity: 0;
+    transform: scale(.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 /* Pulsująca kropka „TRWA” w karcie „Teraz” (CMToday: .pulse::after, keyframes pl) */
 @keyframes rh-pulse {
   from {

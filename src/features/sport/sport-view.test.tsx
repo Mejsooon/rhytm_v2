@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -33,7 +33,7 @@ const {
   zegar: { min: 600 },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, refresh: vi.fn() }) }));
-vi.mock("sonner", () => ({ toast: Object.assign(toastFn, { error: toastError, success: toastSuccess }) }));
+vi.mock("sonner", () => ({ toast: Object.assign(toastFn, { error: toastError, success: toastSuccess, dismiss: vi.fn() }) }));
 vi.mock("./session-actions", () => ({ startSession, skipSession, restoreSession, rescheduleSession: vi.fn() }));
 vi.mock("@/features/calendar/load-calendar", async (oryginal) => ({
   ...(await oryginal<typeof import("@/features/calendar/load-calendar")>()),
@@ -75,6 +75,7 @@ describe("SportView", () => {
   it("nagłówek: Szablony, Kalendarz i Dodaj trening, strzałki miesiąca w kalendarzu", () => {
     renderuj(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
     expect(screen.getByText("listopad 2026")).toBeInTheDocument();
+    // Strzałki miesiąca tylko w widoku „Kalendarz”
     expect(screen.getByRole("link", { name: "Poprzedni" })).toHaveAttribute("href", "/sport?miesiac=2026-10");
     expect(screen.getByRole("link", { name: "Następny" })).toHaveAttribute("href", "/sport?miesiac=2026-12");
     expect(screen.getByRole("link", { name: "Dziś" })).toHaveAttribute("href", "/sport?miesiac=2026-11");
@@ -85,7 +86,7 @@ describe("SportView", () => {
       szablony.compareDocumentPosition(screen.getByRole("button", { name: "Dodaj trening" })) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.getByRole("radiogroup", { name: "Widok" })).toBeInTheDocument();
-    expect(screen.getByText("Zaplanowany, bez danych")).toBeInTheDocument();
+    expect(screen.getByText("Kolumna „Tydzień” sumuje kilometry biegu.")).toBeInTheDocument();
   });
 
   it("zakładka „Bieg” chowa treningi siłowe w kalendarzu", async () => {
@@ -95,8 +96,8 @@ describe("SportView", () => {
     await userEvent.click(screen.getByRole("tab", { name: /^Bieg/ }));
     expect(within(kalendarz()).queryByRole("button", { name: "Push, czw 12.11" })).not.toBeInTheDocument();
     expect(within(kalendarz()).queryByRole("button", { name: "Push, czw 19.11" })).not.toBeInTheDocument();
-    // Σ tydz. liczy tylko widoczne treningi
-    expect(screen.getByTestId("suma-2026-11-09")).toHaveTextContent("2 tr.");
+    // „Tydzień” liczy tylko widoczne treningi
+    expect(screen.getByTestId("tydzien-2026-11-09")).toHaveTextContent("2 treningi");
   });
 
   it("lista: karta celu, cztery karty liczb, prawa kolumna, zakładki rodzaju z licznikami i tabela", async () => {
@@ -113,12 +114,17 @@ describe("SportView", () => {
     // Karta liczb i karta prawej kolumny
     expect(screen.getAllByRole("region", { name: "Rekordy" })).toHaveLength(2);
     expect(screen.getByRole("region", { name: "Następny trening" })).toHaveTextContent("wt. 17.11");
+    // Zakładki z licznikami bez planów: 5 zrobionych (3 biegi, 2 siłownie)
     expect(screen.getByRole("tab", { name: /^Wszystkie/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /^Wszystkie/ })).toHaveTextContent("Wszystkie5");
+    expect(screen.getByRole("tab", { name: /^Inne sporty/ })).toHaveTextContent("0");
+    expect(screen.queryByRole("tab", { name: /Zaplanowane/ })).not.toBeInTheDocument();
     const tabela = screen.getByRole("table");
-    expect(within(tabela).getAllByText("Push").length).toBeGreaterThan(0);
+    expect(within(tabela).getAllByText("Push").length).toBe(1);
+    expect(screen.getByText("5 treningów w historii · listopad 2026")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: /^Bieg/ }));
     expect(within(screen.getByRole("table")).queryByText("Push")).not.toBeInTheDocument();
-    await userEvent.click(within(screen.getByRole("table")).getAllByRole("button", { name: "Długi bieg" })[0]);
+    await userEvent.click(within(screen.getByRole("table")).getByRole("button", { name: "Otwórz: Długi bieg" }));
     expect(push).toHaveBeenLastCalledWith(expect.stringContaining("&bieg="), { scroll: false });
   });
 
@@ -233,15 +239,50 @@ describe("SportView", () => {
     expect(screen.getByRole("region", { name: "Następny trening" })).toHaveTextContent("Pole dance");
   });
 
-  it("wiersze: zaplanowany z paskiem #a7c4ae, trwający z #1d4ed8, zrobiony bez paska", () => {
-    const data = daneSportu();
-    const i = data.items.findIndex((x) => x.planned && x.date === "2026-11-17");
-    data.items[i] = { ...data.items[i], startedAt: "2026-11-17T16:00:00Z" };
-    render(<SportView data={data} selectedKey={null} newGym={null} />);
+  it("tabela bez planów; trwający trening (zegar w bloku) z zielonym paskiem i „Trwa, do …”", () => {
+    zegar.min = 16 * 60 + 20;
+    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
     const wiersze = within(screen.getByRole("table")).getAllByRole("row").slice(1);
-    expect(wiersze.filter((w) => w.className.includes("#1d4ed8"))).toHaveLength(1);
-    expect(wiersze.filter((w) => w.className.includes("#a7c4ae")).length).toBeGreaterThan(0);
-    expect(wiersze.filter((w) => !/#1d4ed8|#a7c4ae/.test(w.className)).length).toBeGreaterThan(0);
+    expect(wiersze).toHaveLength(6);
+    const trwa = wiersze.filter((w) => w.className.includes("#3f7350"));
+    expect(trwa).toHaveLength(1);
+    expect(trwa[0]).toHaveTextContent("Trwa, do 17:00");
+  });
+
+  it("filtr stanu „Zrobione” obejmuje „Trwa”; „Wyczyść” zeruje filtry, szukanie i zakładkę", async () => {
+    zegar.min = 16 * 60 + 20;
+    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
+    await userEvent.click(screen.getByRole("tab", { name: /^Bieg/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Filtry" }));
+    const okno = screen.getByRole("dialog", { name: "Filtry treningów" });
+    await userEvent.click(within(okno).getByRole("button", { name: /^Zrobione/ }));
+    expect(within(screen.getByRole("table", { hidden: true })).getAllByRole("row", { hidden: true })).toHaveLength(5);
+    await userEvent.click(within(okno).getByRole("button", { name: /^Trwa/ }));
+    await userEvent.click(within(okno).getByRole("button", { name: /^Zrobione/ }));
+    expect(within(screen.getByRole("table", { hidden: true })).getAllByRole("row", { hidden: true })).toHaveLength(2);
+    await userEvent.click(within(okno).getByRole("button", { name: "Wyczyść" }));
+    expect(screen.getByRole("tab", { name: /^Wszystkie/, hidden: true })).toHaveAttribute("aria-selected", "true");
+    expect(within(screen.getByRole("table", { hidden: true })).getAllByRole("row", { hidden: true })).toHaveLength(7);
+  });
+
+  it("„Usuń” w tabeli: wiersz znika od razu, toast z „Cofnij”; „Usuń zaznaczone” — jeden toast", async () => {
+    deleteSession.mockResolvedValue({ ok: true });
+    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
+    const tabela = () => within(screen.getByRole("table"));
+    await userEvent.click(tabela().getByRole("button", { name: "Usuń: Długi bieg" }));
+    expect(tabela().queryByText("Długi bieg")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(toastFn).toHaveBeenLastCalledWith("Usunięto „Długi bieg”", expect.objectContaining({ action: expect.objectContaining({ label: "Cofnij" }) }));
+    expect(deleteSession).not.toHaveBeenCalled();
+    // „Cofnij” przywraca wiersz bez akcji serwera
+    act(() => toastFn.mock.lastCall![1].action.onClick());
+    expect(tabela().getByText("Długi bieg")).toBeInTheDocument();
+
+    await userEvent.click(tabela().getByRole("checkbox", { name: "Zaznacz: Długi bieg, 15.11" }));
+    await userEvent.click(tabela().getByRole("checkbox", { name: "Zaznacz: Interwały, 10.11" }));
+    await userEvent.click(screen.getByRole("button", { name: "Usuń zaznaczone" }));
+    expect(toastFn).toHaveBeenLastCalledWith("Usunięto 2 treningi", expect.anything());
+    expect(tabela().queryByText("Interwały")).not.toBeInTheDocument();
   });
 
   it("szukanie zawęża tabelę", async () => {
@@ -252,11 +293,22 @@ describe("SportView", () => {
     expect(within(tabela).getAllByText("Pull").length).toBeGreaterThan(0);
   });
 
-  it("„Pomiń” w tabeli pomija zaplanowany trening z szablonu", async () => {
+  it("„Pomiń” w dymku pomija zaplanowany trening z szablonu", async () => {
     skipTemplateOccurrence.mockResolvedValue({ ok: true });
-    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    await userEvent.click(within(screen.getByRole("table")).getAllByRole("button", { name: "Pomiń: Push" })[0]);
-    expect(skipTemplateOccurrence).toHaveBeenCalledWith(SZABLON_PUSH, expect.stringMatching(/^2026-/));
+    renderuj(<SportView data={daneSportu()} selectedKey={`t:${SZABLON_PUSH}:2026-11-19`} newGym={null} />);
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Pomiń" }));
+    expect(skipTemplateOccurrence).toHaveBeenCalledWith(SZABLON_PUSH, "2026-11-19");
+  });
+
+  it("„Przywróć do planu” w dymku pominiętego woła restoreSession i pokazuje toast", async () => {
+    restoreSession.mockResolvedValue({ ok: true });
+    const data = daneSportu();
+    const i = data.items.findIndex((x) => x.key === "s:a1000000-0000-4000-8000-000000000017");
+    data.items[i] = { ...data.items[i], skippedAt: "2026-11-17T08:00:00Z" };
+    renderuj(<SportView data={data} selectedKey={data.items[i].key} newGym={null} />);
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Spokojny" })).getByRole("button", { name: "Przywróć do planu" }));
+    expect(restoreSession).toHaveBeenCalledWith({ sessionId: "a1000000-0000-4000-8000-000000000017", templateId: null, date: "2026-11-17" });
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith("Przywrócono „Spokojny”"));
   });
 
   it("`?wybrany=` otwiera dymek", () => {
@@ -279,7 +331,7 @@ describe("SportView", () => {
     expect(
       screen.getByRole("dialog", { name: "Długi bieg" }),
     ).toBeInTheDocument();
-    expect(chip).toHaveAttribute("aria-pressed", "true");
+    expect(chip).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(chip);
     expect(
       screen.queryByRole("dialog", { name: "Długi bieg" }),
@@ -291,27 +343,18 @@ describe("SportView", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("„Usuń” → „Usunąć trening?” → akcja", async () => {
+  it("„Usuń” w dymku → bez potwierdzenia, usunięcie po zniknięciu toastu", async () => {
     deleteSession.mockResolvedValue({ ok: true });
-    renderuj(
-      <SportView
-        data={daneSportu()}
-        selectedKey={`s:${SESJA_PUSH}`}
-        newGym={null}
-      />,
-    );
-    const dymek = screen.getByRole("dialog", { name: "Push" });
-    await userEvent.click(within(dymek).getByRole("button", { name: "Usuń" }));
-    const okno = screen.getByRole("alertdialog");
-    expect(okno).toHaveTextContent("Usunąć trening?");
-    await userEvent.click(within(okno).getByRole("button", { name: "Usuń" }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderuj(<SportView data={daneSportu()} selectedKey={`s:${SESJA_PUSH}`} newGym={null} />);
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Usuń" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Push" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Push, czw 12.11" })).not.toBeInTheDocument();
+    expect(toastFn).toHaveBeenLastCalledWith("Usunięto „Push”", expect.anything());
+    await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(deleteSession).toHaveBeenCalledWith(SESJA_PUSH);
-    await waitFor(() =>
-      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
-    );
-    expect(
-      screen.queryByRole("dialog", { name: "Push" }),
-    ).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("„Rozpocznij” z szablonu tworzy trening i przechodzi do niego", async () => {
@@ -323,7 +366,7 @@ describe("SportView", () => {
         newGym={null}
       />,
     );
-    await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Rozpocznij" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Zacznij trening" }));
     expect(createGymSession).toHaveBeenCalledWith({
       date: "2026-11-19",
       start: "15:00",
@@ -346,7 +389,7 @@ describe("SportView", () => {
         newGym={null}
       />,
     );
-    await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Rozpocznij" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Zacznij trening" }));
     await waitFor(() =>
       expect(toastError).toHaveBeenCalledWith("Nie znaleziono szablonu."),
     );
@@ -488,31 +531,6 @@ describe("SportView", () => {
       scroll: false,
     });
     expect(replace).toHaveBeenCalledTimes(1);
-  });
-
-  it("Anuluj w potwierdzeniu usunięcia zostawia dymek, Esc zamyka tylko potwierdzenie", async () => {
-    renderuj(
-      <SportView
-        data={daneSportu()}
-        selectedKey={`s:${SESJA_PUSH}`}
-        newGym={null}
-      />,
-    );
-    const dymek = screen.getByRole("dialog", { name: "Push" });
-    await userEvent.click(within(dymek).getByRole("button", { name: "Usuń" }));
-    const okno = screen.getByRole("alertdialog");
-    await userEvent.click(within(okno).getByRole("button", { name: "Anuluj" }));
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Push" })).toBeInTheDocument();
-
-    await userEvent.click(
-      within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", {
-        name: "Usuń",
-      }),
-    );
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Push" })).toBeInTheDocument();
   });
 
   it("?nowy=bieg otwiera okno nowego biegu z datą i godziną; zamknięcie czyści adres", async () => {

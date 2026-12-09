@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { adminClient } from "./helpers/konto";
 import { kliknijSlot, poZapisie, WTOREK } from "./helpers/kalendarz";
 import { dzisWarszawa, przesunDate, zalozKontoNawykow } from "./helpers/nawyki";
-import { dzienTygodnia, etykietaDnia, zasiejSzablon } from "./helpers/sport";
+import { dzienTygodnia, etykietaDnia, zasiejBieg, zasiejSzablon } from "./helpers/sport";
 
 // Sport pracuje na „dziś” w strefie profilu (Europe/Warsaw): wystąpienia szablonów liczą się od dziś,
 // a nowy bieg z przycisku ma dzisiejszą datę. Dane zasiewamy więc względem prawdziwego dziś.
@@ -123,7 +123,8 @@ test.describe("sport (web)", () => {
       .click();
     await page
       .getByRole("dialog", { name: "Push" })
-      .getByRole("button", { name: "Rozpocznij" })
+      // Plan: „Zacznij trening”; w trakcie bloku (zegar) dymek ma „Zapisz wynik”, które też otwiera trening
+      .getByRole("button", { name: /^(Zacznij trening|Zapisz wynik)$/ })
       .click();
     await expect(page).toHaveURL(/\/sport\/trening\/[0-9a-f-]+$/);
     const sesjaId = page.url().split("/").pop() ?? "";
@@ -180,7 +181,8 @@ test.describe("sport (web)", () => {
       .click();
     await page
       .getByRole("dialog", { name: "Push" })
-      .getByRole("button", { name: "Rozpocznij" })
+      // Plan: „Zacznij trening”; w trakcie bloku (zegar) dymek ma „Zapisz wynik”, które też otwiera trening
+      .getByRole("button", { name: /^(Zacznij trening|Zapisz wynik)$/ })
       .click();
     await expect(page).toHaveURL(/\/sport\/trening\/[0-9a-f-]+$/);
     expect(page.url().split("/").pop()).not.toBe(sesjaId);
@@ -193,34 +195,30 @@ test.describe("sport (web)", () => {
     await expect(drugi.getByRole("button", { name: /Wpisz poprzedni wynik 62,5 × 8/ })).toBeVisible();
   });
 
-  test("„Usuń” wystąpienie szablonu → znika, także po odświeżeniu", async ({
+  test("„Pomiń” wystąpienie szablonu → znika, także po odświeżeniu", async ({
     page,
   }, info) => {
     const userId = await zalozKontoNawykow(page, info.project.name);
-    const dzis = dzisWarszawa();
+    // Jutro: dzisiejszy plan w trakcie bloku (zegar) nie ma „Pomiń”
+    const jutro = przesunDate(dzisWarszawa(), 1);
     const { id: szablonId } = await zasiejSzablon(userId, {
       name: "Push",
-      weekdays: [dzienTygodnia(dzis)],
+      weekdays: [dzienTygodnia(jutro)],
       cwiczenia: [{ name: "Wyciskanie", sets: 3, reps: "8" }],
     });
 
-    await page.goto("/sport");
+    await page.goto(`/sport?miesiac=${jutro.slice(0, 7)}`);
     const web = page.getByTestId("web-sport");
     await web.getByRole("radio", { name: "Kalendarz" }).click();
     const plan = web.getByRole("button", {
-      name: `Push, ${etykietaDnia(dzis)}`,
+      name: `Push, ${etykietaDnia(jutro)}`,
       exact: true,
     });
     await plan.click();
     await page
       .getByRole("dialog", { name: "Push" })
-      .getByRole("button", { name: "Usuń" })
+      .getByRole("button", { name: "Pomiń" })
       .click();
-    const potwierdzenie = page.getByRole("alertdialog", {
-      name: "Usunąć trening?",
-    });
-    await potwierdzenie.getByRole("button", { name: "Usuń" }).click();
-    await expect(potwierdzenie).toBeHidden();
     await expect(plan).toBeHidden();
 
     // Pominięcie jest zapisane, więc po odświeżeniu wystąpienie nie wraca
@@ -232,13 +230,44 @@ test.describe("sport (web)", () => {
           .eq("template_id", szablonId);
         return (data ?? []).map((s) => s.date);
       })
-      .toEqual([dzis]);
+      .toEqual([jutro]);
     await page.reload();
     await expect(
       web.getByRole("heading", { name: "Sport", level: 1 }),
     ).toBeVisible();
     await web.getByRole("radio", { name: "Kalendarz" }).click();
     await expect(plan).toBeHidden();
+  });
+
+  test("„Usuń” w tabeli: bez okna, wiersz znika, „Cofnij” przywraca; bez cofnięcia po 5 s biegu nie ma w bazie", async ({
+    page,
+  }, info) => {
+    const userId = await zalozKontoNawykow(page, info.project.name);
+    await zasiejBieg(userId, { dniTemu: 1, km: 8, sekundy: 2880 });
+    await page.goto("/sport");
+    const tabela = page.getByTestId("web-sport").getByRole("table");
+
+    await tabela.getByRole("button", { name: "Usuń: Spokojny" }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(tabela.getByText("Spokojny")).toBeHidden();
+    await expect(page.getByText("Usunięto „Spokojny”")).toBeVisible();
+    await page.getByRole("button", { name: "Cofnij" }).click();
+    await expect(tabela.getByText("Spokojny")).toBeVisible();
+
+    await tabela.getByRole("button", { name: "Usuń: Spokojny" }).click();
+    await expect(tabela.getByText("Spokojny")).toBeHidden();
+    await expect
+      .poll(
+        async () => {
+          const { data } = await adminClient()
+            .from("sport_sessions")
+            .select("id")
+            .eq("user_id", userId);
+          return data?.length;
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(0);
   });
 
   test("„Nowy wpis” w kalendarzu → Bieg otwiera okno biegu, Siłownia pusty trening", async ({

@@ -4,7 +4,7 @@ import { MIESIACE } from "@/components/controls/calendar-math";
 import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-range";
 import type { TrackedSports } from "@/features/today/model";
 import type { SportProfile } from "./load-sport";
-import { formatDuration, formatKm, formatPace, formatVolume, plPlural, sessionVolume, weekStats, type SportItem } from "./model";
+import { formatKm, formatVolume, plPlural, sessionVolume, weekStats, type SportItem } from "./model";
 import { czas, sportRecords, stats, weekStartOf, wZakresie, type Dane, type Filtr, type Rekord } from "./overview-model";
 
 export type SportStatus = "planned" | "in_progress" | "done" | "skipped";
@@ -70,7 +70,8 @@ export function applyView(
     if (filter.range === "30" && (i.planned || i.date > ctx.today || i.date < addDays(ctx.today, -29))) return false;
     if (filter.onlyRecords && !ctx.recordKeys?.has(i.key)) return false;
     if (filter.onlyNotes && !i.note?.trim()) return false;
-    if (zapytanie && !prosty(i.title).includes(zapytanie)) return false;
+    // Szukanie po nazwie i notatce
+    if (zapytanie && !prosty(i.title).includes(zapytanie) && !prosty(i.note ?? "").includes(zapytanie)) return false;
     if (filter.scope === "week" && (i.date < odTygodnia || i.date > doTygodnia)) return false;
     if (filter.scope === "records" && !ctx.recordKeys?.has(i.key)) return false;
     return true;
@@ -98,6 +99,10 @@ export function applyView(
     if (x === null && y !== null) return 1;
     if (y === null && x !== null) return -1;
     if (x !== null && y !== null && x !== y) return (x < y ? -1 : 1) * znak;
+    // Remis: nowsze najpierw, potem klucz
+    const da = `${a.date}${String(a.startMin).padStart(4, "0")}`;
+    const db = `${b.date}${String(b.startMin).padStart(4, "0")}`;
+    if (da !== db) return da < db ? 1 : -1;
     return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
   });
 }
@@ -151,29 +156,6 @@ export function recentRecords(items: SportItem[], dane: Dane, n: number): Rekord
 // Liczba aktywnych filtrów (plakietka na „Filtruj”)
 export const activeFilterCount = (f: SportViewFilter) =>
   (f.statuses.length > 0 ? 1 : 0) + (f.minEffort > 0 ? 1 : 0) + (f.range !== "all" ? 1 : 0) + (f.onlyRecords ? 1 : 0) + (f.onlyNotes ? 1 : 0);
-
-// Komórki wiersza tabeli: dystans lub objętość / kcal, tempo lub serie, czas, wysiłek, notatka
-export function tableCells(i: SportItem, dane: Dane, today: IsoDate) {
-  const status = sportStatus(i, today);
-  const serie = dane.setsHistory.find((x) => x.sessionId === i.sessionId)?.sets ?? [];
-  const zMasaCiala = new Set(dane.exercises.filter((e) => e.bodyweight).map((e) => e.id));
-  const wykonany = status === "done";
-  let dist = "—";
-  let pace = "—";
-  if (i.distanceKm !== null) dist = `${formatKm(i.distanceKm)} km`;
-  else if (i.kind === "gym" && wykonany && serie.length > 0) dist = `${formatVolume(sessionVolume(serie, zMasaCiala, dane.profile.weightKg))} kg`;
-  else if (i.kind === "other" && wykonany && i.kcal !== null) dist = `≈ ${i.kcal} kcal`;
-  if (i.kind === "run" && i.distanceKm && i.durationS) pace = `${formatPace(i.durationS / i.distanceKm)} /km`;
-  else if (i.kind === "gym" && serie.length > 0) pace = plPlural(serie.length, "seria", "serie", "serii");
-  return {
-    status,
-    dist,
-    pace,
-    time: i.durationS !== null ? formatDuration(i.durationS) : "—",
-    effort: i.difficulty,
-    note: i.note?.trim() || "—",
-  };
-}
 
 // Wariant „Twój sport” na telefonie: dokładnie jeden włączony sport i nie jest to bieg ani siłownia
 export function ownSport(tracked: TrackedSports | undefined): string | null {

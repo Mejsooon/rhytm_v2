@@ -29,19 +29,20 @@ export function isHiddenByJob(o: Occurrence, j: DeleteJob): boolean {
   return j.scope === "following" ? oryginalna >= j.date : oryginalna === j.date;
 }
 
-export function useDeferredDelete({
+// Zadanie: dowolny obiekt z `id` (Kalendarz: DeleteJob, Sport: wpisy do usunięcia)
+export function useDeferredDelete<J extends { id: string } = DeleteJob>({
   delayMs = 5000,
   commit,
   onCommitted,
 }: {
   delayMs?: number;
-  commit: (job: DeleteJob) => Promise<ActionResult>;
-  onCommitted?: (job: DeleteJob) => void;
+  commit: (job: J) => Promise<ActionResult>;
+  onCommitted?: (job: J) => void;
 }) {
   // Ukryte: oczekujące na akcję i już wykonane (po odświeżeniu danych ich wystąpień i tak nie ma)
-  const [hidden, setHidden] = useState<DeleteJob[]>([]);
+  const [hidden, setHidden] = useState<J[]>([]);
   const czeka = useRef(
-    new Map<string, { job: DeleteJob; timer: ReturnType<typeof setTimeout>; toastId: string | number }>(),
+    new Map<string, { job: J; timer: ReturnType<typeof setTimeout>; toastId: string | number }>(),
   );
   const commitRef = useRef(commit);
   const onCommittedRef = useRef(onCommitted);
@@ -80,7 +81,7 @@ export function useDeferredDelete({
   }, []);
 
   const schedule = useCallback(
-    (job: DeleteJob, label: string) => {
+    (job: J, label: string) => {
       setHidden((h) => [...h, job]);
       const timer = setTimeout(() => void run(job.id), delayMs);
       const toastId = toast(label, {

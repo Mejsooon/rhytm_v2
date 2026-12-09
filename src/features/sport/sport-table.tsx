@@ -1,160 +1,300 @@
 "use client";
 
-// Tabela treningów (NWSport): zaznaczanie, status, dystans / objętość, tempo / serie, czas, wysiłek, notatka
-import { CalendarClock, Play, SkipForward, SquareArrowOutUpRight, Trash2 } from "lucide-react";
+// Lista karty „Treningi” (CMSport, `.tbl.fx`): pasek zaznaczonych, tabela ze zmienną szerokością kolumn
+// (przeciąganie krawędzi, dwuklik = domyślna, ←/→ o 10 px), pusty stan i stopka.
+import { useState, type PointerEvent as ReactPointerEvent } from "react";
+import Link from "next/link";
+import { SquareArrowOutUpRight, Trash2 } from "lucide-react";
 
-import { Button, Checkbox } from "@/components/controls";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { cn } from "@/lib/utils";
-import type { SportItem } from "./model";
+import { kolorWysilku, PILL, STAN } from "./item-popover";
+import { formatDuration, formatKm, formatPace, formatVolume, plPlural, sessionVolume, type SportItem } from "./model";
 import type { Dane } from "./overview-model";
-import { dzienKrotko, KindIcon, StatusPill } from "./sport-cards";
-import { tableCells } from "./sport-table-model";
+import { BTN_S, treningi } from "./sport-filters";
+import { SportIcon } from "./sport-icon";
+import { dzienKropka, gymSetCount, runningInfo, sportStatus } from "./sport-table-model";
 
-const KOLUMNY = ["Trening", "Status", "Data", "Dystans / objętość", "Tempo / serie", "Czas", "Wysiłek", "Notatka"];
-const PRAWE = new Set(["Dystans / objętość", "Tempo / serie", "Czas"]);
-const KOMORKA = "px-3 py-2.5 align-middle";
-const PRZYCISK_WIERSZA = "size-7 min-w-0 p-0";
+// Szerokości kolumn z makiety: ☐, Trening, Data, Wynik, Czas, Wysiłek, Stan, akcje
+const SZER = [40, 314, 118, 172, 86, 134, 162, 100];
+const MIN = [40, 170, 90, 110, 70, 100, 110, 100];
+const KOLUMNY = ["", "Trening", "Data", "Wynik", "Czas", "Wysiłek", "Stan", ""];
+const TD = "overflow-hidden border-b border-[#f4f4f5] px-3 py-2.5 align-middle text-ellipsis whitespace-nowrap";
+const CHECK = "size-4 rounded-[4px] border-[1.5px] border-[#c4c4cc] bg-white shadow-none data-[state=checked]:border-[#18181b] data-[state=checked]:bg-[#18181b] data-[state=indeterminate]:border-[#18181b] data-[state=indeterminate]:bg-[#18181b] data-[state=indeterminate]:text-white";
+const IKONA = "size-[30px] rounded-[8px] p-0 text-[#52525b] hover:bg-[#f4f4f5]";
+
+// Wynik wiersza: bieg „12,0 km · 5:51 /km” (plan „plan 10 km”), siłownia „13 serii · 4 322,5 kg”, inny „≈ 655 kcal”
+function wynik(i: SportItem, dane: Dane, zrobiony: boolean): string {
+  if (i.kind === "run") {
+    if (i.distanceKm === null) return "—";
+    if (i.planned) return `plan ${String(i.distanceKm).replace(".", ",")} km`;
+    return `${formatKm(i.distanceKm)} km${i.durationS && i.distanceKm ? ` · ${formatPace(i.durationS / i.distanceKm)} /km` : ""}`;
+  }
+  if (i.kind === "gym") {
+    const n = gymSetCount(i, dane);
+    const serie = dane.setsHistory.find((x) => x.sessionId === i.sessionId)?.sets ?? [];
+    const zMasaCiala = new Set(dane.exercises.filter((e) => e.bodyweight).map((e) => e.id));
+    const czesci = [
+      n > 0 ? plPlural(n, "seria", "serie", "serii") : null,
+      zrobiony && serie.length > 0 ? `${formatVolume(sessionVolume(serie, zMasaCiala, dane.profile.weightKg))} kg` : null,
+    ].filter(Boolean);
+    return czesci.length > 0 ? czesci.join(" · ") : "—";
+  }
+  return i.kcal !== null ? `≈ ${i.kcal} kcal` : "—";
+}
 
 export function SportTable({
   items,
   dane,
   today,
+  nowMin,
   recordKeys,
+  footer,
   selected,
-  onToggle,
-  onToggleAll,
+  onSelect,
   onOpen,
-  onStart,
-  onReschedule,
-  onSkip,
   onDelete,
+  onClear,
 }: {
   items: SportItem[];
   dane: Dane;
   today: IsoDate;
+  nowMin: number;
   recordKeys: Set<string>;
+  // Dopisek stopki po liczbie treningów, np. „ · listopad 2026”
+  footer: string;
   selected: Set<string>;
-  onToggle: (key: string) => void;
-  onToggleAll: (on: boolean) => void;
+  onSelect: (s: Set<string>) => void;
   onOpen: (i: SportItem) => void;
-  onStart: (i: SportItem) => void;
-  onReschedule: (i: SportItem) => void;
-  onSkip: (i: SportItem) => void;
-  onDelete: (i: SportItem) => void;
+  onDelete: (items: SportItem[]) => void;
+  // „Wyczyść filtry” w pustym stanie
+  onClear: () => void;
 }) {
-  const wszystkie = items.length > 0 && items.every((i) => selected.has(i.key));
+  const [szer, setSzer] = useState(SZER);
+  const [ciagnie, setCiagnie] = useState<number | null>(null);
+  const ustaw = (k: number, w: number) =>
+    setSzer((s) => s.map((x, j) => (j === k ? Math.max(MIN[k], Math.min(600, Math.round(w))) : x)));
+
+  // Przeciąganie krawędzi nagłówka: szerokość = początkowa + przesunięcie wskaźnika
+  function ciagnij(k: number, e: ReactPointerEvent) {
+    if (e.button > 0) return;
+    e.preventDefault();
+    const x0 = e.clientX;
+    const w0 = szer[k];
+    setCiagnie(k);
+    const ruch = (ev: PointerEvent) => ustaw(k, w0 + ev.clientX - x0);
+    const koniec = () => {
+      setCiagnie(null);
+      window.removeEventListener("pointermove", ruch);
+      window.removeEventListener("pointerup", koniec);
+    };
+    window.addEventListener("pointermove", ruch);
+    window.addEventListener("pointerup", koniec);
+  }
+
+  const ileZaznaczonych = items.filter((i) => selected.has(i.key)).length;
+  const zmienione = szer.some((w, j) => w !== SZER[j]);
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[960px] border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-border text-left text-[13px] font-medium text-muted-foreground">
-            <th className="h-[42px] w-10 bg-subtle px-3 py-2.5">
-              <Checkbox ariaLabel="Zaznacz wszystkie widoczne treningi" checked={wszystkie} onChange={onToggleAll} />
-            </th>
-            {KOLUMNY.map((k) => (
-              <th key={k} className={cn("h-[42px] bg-subtle px-3 py-2.5 font-medium", PRAWE.has(k) && "text-right")}>
-                {k}
-              </th>
-            ))}
-            <th className="h-[42px] w-[110px] bg-subtle px-3 py-2.5">
-              <span className="sr-only">Akcje</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((i) => {
-            const c = tableCells(i, dane, today);
-            const plan = c.status === "planned";
-            const wToku = c.status === "in_progress";
-            return (
-              <tr
-                key={i.key}
-                aria-selected={selected.has(i.key)}
-                className={cn(
-                  "group border-b border-border last:border-b-0 hover:bg-[#fafafa] aria-selected:bg-[#f7faf8]",
-                  plan && "[&>td:first-child]:shadow-[inset_3px_0_0_#a7c4ae]",
-                  wToku && "[&>td:first-child]:shadow-[inset_3px_0_0_#1d4ed8]",
-                )}
-              >
-                <td className={KOMORKA}>
-                  <Checkbox
-                    ariaLabel={`Zaznacz trening ${i.title} ${dzienKrotko(i.date)}`}
-                    checked={selected.has(i.key)}
-                    onChange={() => onToggle(i.key)}
-                  />
-                </td>
-                <td className={KOMORKA}>
-                  <span className="inline-flex items-center gap-2">
-                    <KindIcon kind={i.kind} />
-                    <button
-                      type="button"
-                      onClick={() => onOpen(i)}
-                      className="cursor-pointer border-0 bg-transparent p-0 text-left font-medium text-foreground underline decoration-border-strong underline-offset-[3px] outline-none hover:decoration-foreground focus-visible:shadow-focus"
-                    >
-                      {i.title}
-                    </button>
-                    {recordKeys.has(i.key) && (
-                      <span className="inline-flex h-5 items-center gap-[5px] rounded-md bg-[#fef3c7] px-[7px] text-xs font-medium text-[#713f12] before:size-1.5 before:rounded-full before:bg-current before:content-['']">
-                        rekord
+    <>
+      {ileZaznaczonych > 0 && (
+        <div className="flex items-center gap-2 border-b border-[#e7efe9] bg-[#f6faf7] px-4 py-2">
+          <b className="mr-auto text-[13px] font-medium tabular-nums">{`${ileZaznaczonych} ${ileZaznaczonych === 1 ? "zaznaczony" : "zaznaczone"}`}</b>
+          <Button variant="outline" className={BTN_S} onClick={() => onSelect(new Set())}>
+            Odznacz
+          </Button>
+          <Button
+            variant="outline"
+            className={cn(BTN_S, "text-[#b42318] hover:text-[#b42318]")}
+            onClick={() => {
+              onDelete(items.filter((i) => selected.has(i.key)));
+              onSelect(new Set());
+            }}
+          >
+            Usuń zaznaczone
+          </Button>
+        </div>
+      )}
+      {/* Tło nagłówka na całą szerokość karty, także obok węższej tabeli (.tw:has(.tbl.fx)) */}
+      <div className="overflow-x-auto bg-[linear-gradient(#fafafa,#fafafa)_0_0/100%_38px_no-repeat,linear-gradient(#f0f0f2,#f0f0f2)_0_38px/100%_1px_no-repeat]">
+        <table
+          className={cn("table-fixed border-collapse text-[13px]", ciagnie !== null && "cursor-col-resize select-none")}
+          style={{ width: szer.reduce((a, b) => a + b, 0) }}
+        >
+          <thead>
+            <tr>
+              {KOLUMNY.map((k, j) => (
+                <th
+                  key={j}
+                  style={{ width: szer[j] }}
+                  className={cn(
+                    "relative h-[38px] border-b border-[#f0f0f2] bg-[#fafafa] px-3 text-left text-xs font-medium whitespace-nowrap text-[#71717a]",
+                    j === 0 && "pr-0",
+                    (j === 4 || j === 7) && "text-right",
+                  )}
+                >
+                  {j === 0 ? (
+                    <Checkbox
+                      aria-label="Zaznacz wszystkie widoczne"
+                      className={CHECK}
+                      checked={items.length > 0 && ileZaznaczonych === items.length ? true : ileZaznaczonych > 0 ? "indeterminate" : false}
+                      onCheckedChange={() => onSelect(ileZaznaczonych === items.length ? new Set() : new Set(items.map((i) => i.key)))}
+                    />
+                  ) : j === 7 ? (
+                    <span className="sr-only">Akcje</span>
+                  ) : (
+                    k
+                  )}
+                  {j > 0 && j < 7 && (
+                    <span
+                      role="separator"
+                      aria-orientation="vertical"
+                      tabIndex={0}
+                      aria-label={`Zmień szerokość kolumny ${k}`}
+                      aria-valuenow={szer[j]}
+                      aria-valuemin={MIN[j]}
+                      aria-valuemax={600}
+                      title="Przeciągnij, żeby zmienić szerokość · dwuklik przywraca domyślną"
+                      onPointerDown={(e) => ciagnij(j, e)}
+                      onDoubleClick={() => ustaw(j, SZER[j])}
+                      onKeyDown={(e) => {
+                        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+                        e.preventDefault();
+                        ustaw(j, szer[j] + (e.key === "ArrowRight" ? 10 : -10));
+                      }}
+                      className={cn(
+                        "group/rz absolute top-1.5 -right-[5px] bottom-1.5 z-[2] w-2.5 cursor-col-resize touch-none outline-none",
+                        "after:absolute after:top-0 after:bottom-0 after:left-1 after:w-0.5 after:rounded-[2px] after:bg-[#e4e4e7] after:transition-colors after:content-['']",
+                        "hover:after:bg-[#3f7350] focus-visible:after:bg-[#3f7350]",
+                        ciagnie === j && "after:bg-[#3f7350]",
+                      )}
+                    />
+                  )}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((i) => {
+              const stan = sportStatus(i, today, nowMin);
+              const on = selected.has(i.key);
+              const trwa = stan === "in_progress";
+              const notatka = i.note?.trim();
+              return (
+                <tr
+                  key={i.key}
+                  aria-selected={on}
+                  className={cn(
+                    "group transition-colors duration-100 last:[&>td]:border-b-0 hover:bg-[#fafafa]",
+                    trwa && "bg-[#fbfdfb] shadow-[inset_3px_0_0_#3f7350]",
+                    on && "bg-[#f6faf7] hover:bg-[#f6faf7]",
+                  )}
+                >
+                  <td className={cn(TD, "pr-0")}>
+                    <Checkbox
+                      aria-label={`Zaznacz: ${i.title}, ${i.date.slice(8, 10)}.${i.date.slice(5, 7)}`}
+                      className={CHECK}
+                      checked={on}
+                      onCheckedChange={() => {
+                        const nowe = new Set(selected);
+                        if (!nowe.delete(i.key)) nowe.add(i.key);
+                        onSelect(nowe);
+                      }}
+                    />
+                  </td>
+                  <td className={TD}>
+                    <span className="flex max-w-full min-w-0 items-center gap-2.5">
+                      <SportIcon kind={i.kind} color={i.color} size={14} className="size-7" />
+                      <span className="min-w-0">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <b className="truncate font-medium">{i.title}</b>
+                          {recordKeys.has(i.key) && <span className={cn(PILL, "h-5 flex-none bg-[#fdf4d7] text-[#7a5a06]")}>rekord</span>}
+                        </span>
+                        {notatka && <span className="block truncate text-xs text-[#52525b]">{notatka}</span>}
                       </span>
-                    )}
-                  </span>
-                </td>
-                <td className={KOMORKA}>
-                  <StatusPill item={i} today={today} />
-                </td>
-                <td className={cn(KOMORKA, "whitespace-nowrap tabular-nums")}>{dzienKrotko(i.date)}.</td>
-                <td className={cn(KOMORKA, "text-right tabular-nums")}>{c.dist}</td>
-                <td className={cn(KOMORKA, "text-right tabular-nums")}>{c.pace}</td>
-                <td className={cn(KOMORKA, "text-right tabular-nums")}>{c.time}</td>
-                <td className={KOMORKA}>
-                  <span className="inline-flex items-center gap-2.5">
-                    <span aria-hidden="true" className="block h-1.5 w-16 overflow-hidden rounded-full bg-subtle">
-                      <span className="block h-full rounded-full bg-[#6b9a78]" style={{ width: `${(c.effort ?? 0) * 10}%` }} />
                     </span>
-                    <span className="min-w-9 text-muted-foreground tabular-nums">{c.effort !== null ? `${c.effort}/10` : "—"}</span>
-                  </span>
-                </td>
-                <td className={cn(KOMORKA, "max-w-[240px] truncate text-muted-foreground")} title={c.note === "—" ? undefined : c.note}>
-                  {c.note}
-                </td>
-                <td className={cn(KOMORKA, "whitespace-nowrap")}>
-                  <span className="inline-flex justify-end gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-                    {plan && (
-                      <>
-                        <Button variant="ghost" size="xs" icon className={PRZYCISK_WIERSZA} aria-label={`Rozpocznij: ${i.title}`} onClick={() => onStart(i)}>
-                          <Play size={14} aria-hidden="true" />
+                  </td>
+                  <td className={cn(TD, "tabular-nums")}>{dzienKropka(i.date)}</td>
+                  <td className={cn(TD, "tabular-nums")}>{wynik(i, dane, stan === "done")}</td>
+                  <td className={cn(TD, "text-right tabular-nums")}>
+                    {stan === "done" ? formatDuration(i.durationS ?? i.durationMin * 60) : "—"}
+                  </td>
+                  <td className={TD}>
+                    <span
+                      className="inline-flex items-center gap-2"
+                      aria-label={i.difficulty !== null ? `Wysiłek ${i.difficulty} na 10` : "Bez oceny wysiłku"}
+                    >
+                      <span aria-hidden="true" className="h-1.5 w-14 overflow-hidden rounded-full bg-[#f0f0f2]">
+                        {i.difficulty !== null && (
+                          <i className="block h-full rounded-full" style={{ width: `${i.difficulty * 10}%`, background: kolorWysilku(i.difficulty) }} />
+                        )}
+                      </span>
+                      <span className="text-xs text-[#52525b] tabular-nums">{i.difficulty !== null ? `${i.difficulty}/10` : "—"}</span>
+                    </span>
+                  </td>
+                  <td className={TD}>
+                    <span className={cn(PILL, STAN[stan].c)}>
+                      {trwa ? (
+                        <span
+                          aria-hidden="true"
+                          className="relative mr-0.5 size-1.5 flex-none rounded-full bg-[#3f7350] after:absolute after:-inset-1 after:rounded-full after:border-2 after:border-[#3f7350] after:opacity-35 motion-safe:after:animate-[rh-pulse_1.8s_cubic-bezier(.16,1,.3,1)_infinite]"
+                        />
+                      ) : (
+                        <i aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                      )}
+                      {trwa ? `Trwa, ${runningInfo(i, nowMin).until}` : STAN[stan].t}
+                    </span>
+                  </td>
+                  <td className={cn(TD, "text-right")}>
+                    <span className="inline-flex gap-0.5 opacity-60 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                      {i.kind === "gym" && i.sessionId ? (
+                        <Button asChild variant="ghost" className={IKONA} title="Otwórz">
+                          <Link href={`/sport/trening/${i.sessionId}`} aria-label={`Otwórz: ${i.title}`}>
+                            <SquareArrowOutUpRight size={14} aria-hidden="true" />
+                          </Link>
                         </Button>
-                        <Button variant="ghost" size="xs" icon className={PRZYCISK_WIERSZA} aria-label={`Zmień termin: ${i.title}`} onClick={() => onReschedule(i)}>
-                          <CalendarClock size={14} aria-hidden="true" />
+                      ) : (
+                        <Button variant="ghost" className={IKONA} title="Otwórz" aria-label={`Otwórz: ${i.title}`} onClick={() => onOpen(i)}>
+                          <SquareArrowOutUpRight size={14} aria-hidden="true" />
                         </Button>
-                        <Button variant="ghost" size="xs" icon className={PRZYCISK_WIERSZA} aria-label={`Pomiń: ${i.title}`} onClick={() => onSkip(i)}>
-                          <SkipForward size={14} aria-hidden="true" />
-                        </Button>
-                      </>
-                    )}
-                    {c.status === "done" && (
-                      <Button variant="ghost" size="xs" icon className={PRZYCISK_WIERSZA} aria-label={`Otwórz: ${i.title}`} onClick={() => onOpen(i)}>
-                        <SquareArrowOutUpRight size={14} aria-hidden="true" />
-                      </Button>
-                    )}
-                    {i.sessionId !== null && (
-                      <Button variant="ghost" size="xs" icon className={cn(PRZYCISK_WIERSZA, "hover:bg-destructive-soft hover:text-destructive-foreground")} aria-label={`Usuń: ${i.title}`} onClick={() => onDelete(i)}>
+                      )}
+                      <Button variant="ghost" className={IKONA} title="Usuń" aria-label={`Usuń: ${i.title}`} onClick={() => onDelete([i])}>
                         <Trash2 size={14} aria-hidden="true" />
                       </Button>
-                    )}
-                  </span>
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+            {items.length === 0 && (
+              <tr>
+                <td colSpan={8}>
+                  <div className="flex flex-col items-center gap-1.5 py-7">
+                    <b className="font-semibold">Brak treningów dla tych filtrów</b>
+                    <span className="text-xs text-[#52525b]">Zmień rodzaj, wyszukiwanie albo filtry.</span>
+                    <Button variant="outline" className={BTN_S} onClick={onClear}>
+                      Wyczyść filtry
+                    </Button>
+                  </div>
                 </td>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      {items.length === 0 && (
-        <p className="m-0 px-6 py-10 text-center text-sm text-muted-foreground">Brak treningów dla tych ustawień. Zmień filtry albo szukaną nazwę.</p>
-      )}
-    </div>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="flex flex-wrap justify-between gap-2 border-t border-[#f0f0f2] px-4 py-2.5 text-xs text-[#52525b] tabular-nums">
+        <span>{`${treningi(items.length)} w historii${footer}`}</span>
+        <span className="inline-flex items-center gap-2.5">
+          {zmienione && (
+            <Button variant="ghost" className={cn(BTN_S, "border-transparent bg-transparent")} onClick={() => setSzer(SZER)}>
+              Przywróć szerokości kolumn
+            </Button>
+          )}
+          <span>Przeciągnij krawędź nagłówka, żeby zmienić szerokość kolumny.</span>
+        </span>
+      </div>
+    </>
   );
 }

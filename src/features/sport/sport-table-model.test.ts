@@ -5,7 +5,6 @@ import {
   BUILTIN_VIEWS,
   activeFilterCount,
   sportSubline,
-  tableCells,
   applyView,
   monthTotals,
   ownSport,
@@ -132,6 +131,14 @@ describe("applyView", () => {
   it("sortowanie po dacie jest stabilne (remis po kluczu)", () => {
     expect(applyView(lista, domyslny, ctx).map((i) => i.key)).toEqual(["a", "d", "b", "c"]);
   });
+  it("szukanie także w notatce", () => {
+    const l = [poz({ key: "n", title: "Spokojny", note: "Nowa trasa nad Wisłą" }), poz({ key: "m", title: "Push" })];
+    expect(applyView(l, { ...domyslny, query: "wisla" }, ctx).map((i) => i.key)).toEqual(["n"]);
+  });
+  it("remis sortowania: nowsze najpierw", () => {
+    const l = [poz({ key: "s", title: "A", date: "2026-11-20", difficulty: 5 }), poz({ key: "t", title: "B", date: "2026-11-25", difficulty: 5 })];
+    expect(applyView(l, { ...domyslny, sort: { by: "effort", dir: "asc" } }, ctx).map((i) => i.key)).toEqual(["t", "s"]);
+  });
   it("sortowanie po dystansie malejąco, bez dystansu na końcu", () => {
     const wynik = applyView(lista, { ...domyslny, sort: { by: "distance", dir: "desc" } }, ctx).map((i) => i.key);
     expect(wynik.slice(0, 2)).toEqual(["d", "a"]);
@@ -213,20 +220,6 @@ describe("activeFilterCount", () => {
   it("liczy tylko włączone grupy filtrów", () => {
     expect(activeFilterCount(domyslny)).toBe(0);
     expect(activeFilterCount({ ...domyslny, statuses: ["done", "skipped"], minEffort: 7, onlyNotes: true })).toBe(3);
-  });
-});
-
-describe("tableCells", () => {
-  it("bieg: dystans, tempo, czas, wysiłek", () => {
-    const c = tableCells(poz({ distanceKm: 12, durationS: 4212, difficulty: 7, note: "dobrze" }), dane, DZIS);
-    expect(c).toMatchObject({ status: "done", dist: "12,0 km", pace: "5:51 /km", time: "1:10:12", effort: 7, note: "dobrze" });
-  });
-  it("plan bez danych daje kreski", () => {
-    const c = tableCells(poz({ planned: true, date: "2026-12-10", kind: "gym" }), dane, DZIS);
-    expect(c).toMatchObject({ status: "planned", dist: "—", pace: "—", time: "—", effort: null, note: "—" });
-  });
-  it("inny sport z kcal", () => {
-    expect(tableCells(poz({ kind: "other", kcal: 655, durationS: 4500 }), dane, DZIS).dist).toBe("≈ 655 kcal");
   });
 });
 

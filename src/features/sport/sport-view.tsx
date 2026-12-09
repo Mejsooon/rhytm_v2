@@ -1,19 +1,18 @@
 "use client";
 
-// Ekran „Sport” na komputerze (CSport.dc.html): .topbar z akcjami, wiersz ‹ Dziś › z filtrem .seg,
-// kalendarz miesiąca z „Σ tydz.”, legenda, kafelki z wykresem, karta rekordu i ostatnie treningi.
+// Ekran „Sport”: stan okien i akcje (start, pominięcie, termin, usuwanie z „Cofnij”) dla webu (SportWeb, CMSport)
+// i telefonu.
 // Telefon: MSport (drzewo obok webu, przełącza je wyłącznie CSS 800 px) i arkusz biegu MRunNew.
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/controls";
-import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
+import type { IsoDate } from "@/components/controls/calendar-math";
 import { minutesNow } from "@/features/calendar/load-calendar";
+import { useDeferredDelete } from "@/features/calendar/use-deferred-delete";
+import type { ActionResult } from "@/lib/action-result";
 import { GymPlanDialog } from "./gym-plan-dialog";
-import { createGymSession, skipTemplateOccurrence, type GymSessionInput } from "./actions";
+import { createGymSession, deleteSession, skipTemplateOccurrence, type GymSessionInput } from "./actions";
 import { RescheduleDialog } from "./reschedule-dialog";
 import { restoreSession, skipSession, startSession } from "./session-actions";
 import { SportAddMenu } from "./sport-add-menu";
@@ -26,13 +25,16 @@ import { MSport } from "./mobile/m-sport";
 import { MSportAdd } from "./mobile/m-sport-add";
 import type { RunRequest } from "./item-popover";
 import type { SportMonthData } from "./load-sport";
-import { weekStats, type SportItem } from "./model";
+import { plPlural, weekStats, type SportItem } from "./model";
 import { weekStartOf } from "./overview-model";
 import { dzienKropka } from "./sport-table-model";
-import { BIEG, MonthCalendar, SILA } from "./month-calendar";
+import { MonthCalendar } from "./month-calendar";
 import { RunDialog } from "./run-dialog";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+
+// Odroczone usunięcie z webu: wpisy (jeden albo zaznaczone) z jednym „Cofnij”
+type Usuwanie = { id: string; items: SportItem[] };
 
 export function SportView({
   data,
@@ -61,8 +63,34 @@ export function SportView({
   const { profile, month, today } = data;
 
   const [wybrany, setWybrany] = useState<string | null>(selectedKey);
-  const [dodaj, setDodaj] = useState<IsoDate | null>(null);
   const [doUsuniecia, setDoUsuniecia] = useState<SportItem | null>(null);
+
+  // Web usuwa bez okna potwierdzenia: wiersz znika od razu, akcja serwera po zniknięciu toastu (5 s),
+  // „Cofnij” ją anuluje; zamknięcie karty i odmontowanie wykonują oczekujące usunięcia (use-deferred-delete)
+  const odroczone = useDeferredDelete<Usuwanie>({
+    commit: async (job) => {
+      for (const i of job.items) {
+        const w: ActionResult = i.sessionId ? await deleteSession(i.sessionId) : await skipTemplateOccurrence(i.templateId ?? "", i.date);
+        if (!w.ok) return w;
+      }
+      return { ok: true };
+    },
+    onCommitted: () => router.refresh(),
+  });
+  const ukryte = new Set(odroczone.hidden.flatMap((j) => j.items.map((i) => i.key)));
+  function usunZCofnij(items: SportItem[]) {
+    if (items.length === 0) return;
+    setWybrany(null);
+    odroczone.schedule(
+      { id: items.map((i) => i.key).join("|"), items },
+      items.length === 1 ? `Usunięto „${items[0].title}”` : `Usunięto ${plPlural(items.length, "trening", "treningi", "treningów")}`,
+    );
+  }
+  // „Usuń” w oknach wspólnych dla webu i telefonu: telefon pyta („Usunąć trening?”), web usuwa z „Cofnij”
+  function usun(item: SportItem) {
+    if (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 799px)").matches) setDoUsuniecia(item);
+    else usunZCofnij([item]);
+  }
 
   // Nowe dane z serwera (Next 16 Activity trzyma trasę w pamięci — stan ustawiany w renderze):
   // `wybrany` w adresie otwiera swój dymek (także przy ponownym wejściu z kalendarza), a inny miesiąc zamyka dymki.
@@ -71,10 +99,8 @@ export function SportView({
     setDaneDla(data);
     if (selectedKey) {
       setWybrany(selectedKey);
-      setDodaj(null);
     } else if (daneDla.month !== data.month) {
       setWybrany(null);
-      setDodaj(null);
     }
   }
   // Trening usunięty (albo spoza danych) nie ma dymka
@@ -143,14 +169,7 @@ export function SportView({
     router.replace(`/sport?miesiac=${biegNaTelefonie ? today.slice(0, 7) : month}`, { scroll: false });
   }
 
-  const zaznacz = useCallback((klucz: string | null) => {
-    setWybrany(klucz);
-    setDodaj(null);
-  }, []);
-  const dodajWDniu = useCallback((dzien: IsoDate | null) => {
-    setDodaj(dzien);
-    setWybrany(null);
-  }, []);
+  const zaznacz = useCallback((klucz: string | null) => setWybrany(klucz), []);
 
   // Godzina „teraz” w strefie profilu, w dół do 15 min (nowy trening z przycisku)
   function godzinaTeraz() {
@@ -162,7 +181,6 @@ export function SportView({
   // Okno biegu (Task 5) czyta stan z adresu: ?bieg={id} albo ?nowy=bieg&data&godzina
   function otworzBieg(req: RunRequest) {
     setWybrany(null);
-    setDodaj(null);
     const adres =
       "sessionId" in req
         ? `/sport?miesiac=${month}&bieg=${req.sessionId}`
@@ -182,7 +200,6 @@ export function SportView({
   function planuj(date: IsoDate, templateId: string | null = null, item: SportItem | null = null) {
     const szablon = data.templates.find((t) => t.id === templateId);
     setWybrany(null);
-    setDodaj(null);
     setPlanSilowni({ date, start: szablon ? szablon.start_time.slice(0, 5) : godzinaTeraz(), templateId, item });
   }
 
@@ -279,7 +296,7 @@ export function SportView({
   const wszystkie = [
     ...(all ?? [...new Map([...data.items, ...data.recent].map((i) => [i.key, i])).values()].filter((i) => i.sessionId !== null)),
     ...data.items.filter((i) => i.sessionId === null),
-  ];
+  ].filter((i) => !ukryte.has(i.key));
   // ?wybrany= prowadzi do dymka w kalendarzu
   // Kafelki okna biegu: bieżący tydzień i średnie tempo ze zrobionych biegów
   const tydzienOd = weekStartOf(today, profile.weekStart);
@@ -358,16 +375,19 @@ export function SportView({
     else setDoZmianyTerminu(item);
   }
 
-  // Sąsiednie miesiące dla ‹ ›
-  const [rok, mies] = month.split("-").map(Number);
-  const poprzedni =
-    mies === 1
-      ? `${rok - 1}-12`
-      : `${rok}-${String(mies - 1).padStart(2, "0")}`;
-  const nastepny =
-    mies === 12
-      ? `${rok + 1}-01`
-      : `${rok}-${String(mies + 1).padStart(2, "0")}`;
+  // „Przywróć do planu” (pominięty trening z kalendarza)
+  async function przywroc(item: SportItem) {
+    const w = await restoreSession({ sessionId: item.sessionId, templateId: item.templateId, date: item.date }).catch(() => null);
+    if (!w?.ok) {
+      toast.error(w && !w.ok ? w.message : BLAD_ZAPISU);
+      return;
+    }
+    toast.success(`Przywrócono „${item.title}”`);
+    router.refresh();
+  }
+
+  // Trwający bieg → okno biegu w trybie uzupełnienia (do zadania 6: obecny RunDialog); reszta jak „Otwórz”
+  const wynik = (i: SportItem) => (i.kind === "run" && i.sessionId ? otworzBieg({ sessionId: i.sessionId }) : otworzZPrzegladu(i));
 
   return (
     <>
@@ -398,12 +418,12 @@ export function SportView({
         items={wszystkie}
         dane={{ exercises: data.exercises, setsHistory: data.setsHistory, templates: data.templates, profile }}
         today={today}
+        month={month}
         mode={tryb}
         onMode={(m) => {
           if (m === tryb) return;
           setTryb(m);
           setWybrany(null);
-          setDodaj(null);
         }}
         addMenu={(klasa) => (
           <SportAddMenu
@@ -416,13 +436,11 @@ export function SportView({
             onPlan={() => planuj(today)}
           />
         )}
-        // Trwający bieg → okno biegu w trybie uzupełnienia (do zadania 6: obecny RunDialog); reszta jak „Otwórz”
-        onResult={(i) => (i.kind === "run" && i.sessionId ? otworzBieg({ sessionId: i.sessionId }) : otworzZPrzegladu(i))}
+        onResult={wynik}
         onOpen={otworzZPrzegladu}
-        onStart={(i) => void rozpocznij(i)}
         onSkip={(i) => void pomin(i, true)}
         onReschedule={zmienTermin}
-        onDelete={setDoUsuniecia}
+        onDelete={usunZCofnij}
         empty={
           pusto ? (
             <SportEmpty
@@ -436,72 +454,22 @@ export function SportView({
           const i = wszystkie.find((x) => x.key === r.itemKey);
           if (i) otworzZPrzegladu(i);
         }}
-        calendar={(widoczne) => (
-          <>
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="inline-flex">
-                  <Button asChild icon className="rounded-r-none focus-visible:z-10">
-                    <Link href={`/sport?miesiac=${poprzedni}`} aria-label="Poprzedni">
-                      <ChevronLeft size={16} aria-hidden="true" />
-                    </Link>
-                  </Button>
-                  <Button asChild className="-ml-px rounded-none focus-visible:z-10">
-                    <Link href={`/sport?miesiac=${today.slice(0, 7)}`}>Dziś</Link>
-                  </Button>
-                  <Button asChild icon className="-ml-px rounded-l-none focus-visible:z-10">
-                    <Link href={`/sport?miesiac=${nastepny}`} aria-label="Następny">
-                      <ChevronRight size={16} aria-hidden="true" />
-                    </Link>
-                  </Button>
-                </div>
-                <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">{`${MIESIACE[mies - 1]} ${rok}`}</span>
-              </div>
-            </div>
-
-            <MonthCalendar
-              data={data}
-              items={widoczne.filter((i) => data.items.some((x) => x.key === i.key))}
-              selectedKey={wybrany}
-              onOpenActivity={(item, dzien) => {
-                setWybrany(null);
-                setDodaj(null);
-                setDzienAktywnosci(dzien);
-                setAktywnosc(item);
-              }}
-              addDate={dodaj}
-              onSelect={zaznacz}
-              onAddDay={dodajWDniu}
-              onOpenRun={otworzBieg}
-              onStartGym={(input) => void rozpocznijSilownie(input)}
-              onPlanGym={(date, templateId) => planuj(date, templateId)}
-              onReschedule={zmienTermin}
-              onDelete={setDoUsuniecia}
-              suspended={doUsuniecia !== null}
-            />
-
-            {/* Legenda z makiety: kropki 8 px w kolorach danych (te same stałe co chipy kalendarza) */}
-            <div className="-mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <span className="size-2 rounded-full" style={{ background: BIEG }} />
-                Bieg
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="size-2 rounded-full" style={{ background: SILA }} />
-                Siłownia
-              </span>
-              {[...new Map(data.items.filter((i) => i.kind === "other").map((i) => [i.title, i.color])).entries()].map(([nazwa, kolor]) => (
-                <span key={nazwa} className="flex items-center gap-1.5">
-                  <span className="size-2 rounded-full" style={{ background: kolor }} />
-                  {nazwa}
-                </span>
-              ))}
-              <span className="flex items-center gap-1.5">
-                <span className="box-border h-2.5 w-3 rounded-[3px] border border-dashed border-muted-foreground" />
-                Zaplanowany, bez danych
-              </span>
-            </div>
-          </>
+        calendar={({ items: widoczne, nowMin, recordKeys }) => (
+          <MonthCalendar
+            data={data}
+            items={widoczne.filter((i) => data.items.some((x) => x.key === i.key))}
+            nowMin={nowMin}
+            recordKeys={recordKeys}
+            selectedKey={wybrany}
+            onSelect={zaznacz}
+            onEdit={otworzZPrzegladu}
+            onResult={wynik}
+            onStartGym={(input) => void rozpocznijSilownie(input)}
+            onReschedule={zmienTermin}
+            onSkip={(i) => void pomin(i, true)}
+            onRestore={(i) => void przywroc(i)}
+            onDelete={(i) => usunZCofnij([i])}
+          />
         )}
       />
 
@@ -543,7 +511,7 @@ export function SportView({
           item={planSilowni.item}
           onClose={() => setPlanSilowni(null)}
           onStartNow={(input) => void rozpocznijSilownie(input)}
-          onDelete={setDoUsuniecia}
+          onDelete={usun}
         />
       )}
       {oknoBiegu && !biegNaTelefonie && (
@@ -582,7 +550,7 @@ export function SportView({
           recent={[...new Set(data.recent.filter((i) => i.kind === "other").map((i) => i.title))].slice(0, 3)}
           onDelete={(item) => {
             setAktywnosc(undefined);
-            setDoUsuniecia(item);
+            usun(item);
           }}
           onClose={() => {
             setAktywnosc(undefined);
