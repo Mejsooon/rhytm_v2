@@ -15,6 +15,15 @@ import {
   recentRecords,
   sportStatus,
   weekGoalProgress,
+  calendarWeekSummary,
+  kpiMonth,
+  ownSportItems,
+  ownTiles,
+  runningInfo,
+  upcoming,
+  webSubline,
+  weekAxis,
+  weekGoal,
   type SportViewFilter,
 } from "./sport-table-model";
 
@@ -289,5 +298,185 @@ describe("telefon: Twój sport i liczby nagłówka", () => {
       poz({ key: "x", date: "2026-11-20", distanceKm: 5, durationS: 1800 }),
     ];
     expect(monthTotals(items, DZIS)).toEqual({ km: 6, done: 2, durationS: 5400 });
+  });
+});
+
+// ───────────────────────── Modele ekranu webowego (makieta CMSport) ─────────────────────────
+
+const WT = "2026-11-17"; // wtorek, tydzień 16–22 lis
+const TERAZ = 16 * 60 + 20; // 16:20
+
+const trwajacy = poz({ key: "s:run-now", title: "Bieg 10 km", planned: true, date: WT, startMin: 960, durationMin: 60, distanceKm: 10, runKind: "easy" });
+const dlugi = poz({ key: "s:run-long", title: "Długi bieg", planned: true, date: "2026-11-21", startMin: 480, durationMin: 80, distanceKm: 14, runKind: "long" });
+const push = poz({ key: "t:push:2026-11-19", sessionId: null, templateId: "tp", kind: "gym", title: "Push", planned: true, date: "2026-11-19", startMin: 1020, durationMin: 60 });
+const rower = poz({ key: "s:rower", kind: "other", title: "Rower", color: "#2563eb", planned: true, date: "2026-11-20", startMin: 1080, durationMin: 60, distanceKm: 25 });
+const joga = poz({ key: "s:joga", kind: "other", title: "Joga", planned: true, date: "2026-11-22", startMin: 1140, durationMin: 60 });
+const profilWt: SportProfile = { ...profil, weeklyKmGoal: 25, weeklyWorkoutsGoal: 4 };
+const daneWt = {
+  exercises: [],
+  setsHistory: [],
+  templates: [{ id: "tp", name: "Push", items: [{ sets_count: 7 }, { sets_count: 6 }] }] as never,
+  profile: profilWt,
+};
+const tydzien = [trwajacy, dlugi, push, rower];
+
+describe("status „trwa” z bieżącą godziną", () => {
+  it("plan dziś z teraz w bloku trwa, przed blokiem i po bloku nie", () => {
+    expect(sportStatus(trwajacy, WT, TERAZ)).toBe("in_progress");
+    expect(sportStatus(trwajacy, WT, 959)).toBe("planned");
+    expect(sportStatus(trwajacy, WT, 1020)).toBe("planned");
+    expect(sportStatus(trwajacy, WT)).toBe("planned");
+  });
+  it("pominięty i inny dzień nie trwają", () => {
+    expect(sportStatus({ ...trwajacy, skippedAt: "2026-11-17T10:00:00Z" }, WT, TERAZ)).toBe("skipped");
+    expect(sportStatus({ ...trwajacy, date: "2026-11-18" }, WT, TERAZ)).toBe("planned");
+  });
+  it("runningInfo: do 17:00, ile minut za Tobą i zostało", () => {
+    expect(runningInfo(trwajacy, TERAZ)).toMatchObject({ until: "do 17:00", range: "16:00–17:00", elapsedLabel: "20 min za Tobą", remainingLabel: "40 min zostało", percent: 33 });
+  });
+});
+
+describe("weekAxis", () => {
+  const os = weekAxis([...tydzien, joga], daneWt, WT, TERAZ, false);
+  it("7 dni od poniedziałku, dziś oznaczony", () => {
+    expect(os.map((d) => d.weekday)).toEqual(["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."]);
+    expect(os[1]).toMatchObject({ dayNum: 17, isToday: true, plannedValue: 10, doneValue: 0, label: "10 km" });
+  });
+  it("trening bez km to kropka, a przycisk ma podpis (serie z szablonu, km, nazwa sportu)", () => {
+    expect(os[3].dots).toMatchObject([{ title: "Push", planned: true }]);
+    expect(os[3].trainings[0]).toMatchObject({ title: "Push", subtitle: "13 serii", status: "planned" });
+    expect(os[5].trainings[0].subtitle).toBe("14 km");
+    expect(os[4].trainings[0].subtitle).toBe("25 km");
+    expect(os[6].trainings[0].subtitle).toBe("Joga");
+    expect(os[1].trainings[0].status).toBe("in_progress");
+  });
+  it("wysokość słupka: suma / maks. · 1,1 · 92 px", () => {
+    expect(os[5].heightPx).toBeCloseTo((14 / (14 * 1.1)) * 92, 5);
+  });
+  it("Twój sport: sesje zamiast km, bez kropek", () => {
+    const o = weekAxis([joga], daneWt, WT, TERAZ, true);
+    expect(o[6]).toMatchObject({ plannedValue: 1, label: "1 sesja", dots: [] });
+  });
+});
+
+describe("weekGoal", () => {
+  it("trwa trening: pasek z planem, brakuje 1 km, treningi a / b · c w planie", () => {
+    const g = weekGoal(tydzien, daneWt, WT, TERAZ, null);
+    expect(g.bar).toMatchObject({ counterText: "0 / 25 km", withPlanText: "z planem 24 km", missingBadge: "brakuje 1 km", missing: 1, donePct: 0 });
+    expect(g.bar!.planPct).toBeCloseTo(96, 5);
+    expect(g.bar!.missingPct).toBeCloseTo(4, 5);
+    expect(g.bar!.aria).toBe("Bieg: 0 z 25 km, w planie 24 km");
+    expect(g.workouts?.text).toBe("Treningi: 0 / 4 · 4 w planie");
+    expect(g.title).toBe("Teraz biegniesz 10 km");
+    expect(g.description).toBe("Do końca tygodnia zostało 5 dni. Plan nie pokrywa celu: jeszcze 24 km biegu i 4 treningi.");
+    expect(g.headBadge).toBe("Brakuje 1 km do celu");
+    expect(g.range).toBe("16–22 lis");
+  });
+  it("plan pokrywa cel", () => {
+    const g = weekGoal([trwajacy, { ...dlugi, distanceKm: 15 }], daneWt, WT, TERAZ, null);
+    expect(g.headBadge).toBe("Plan tygodnia pokrywa cel");
+    expect(g.bar!.missingBadge).toBeNull();
+    expect(g.description).toContain("Plan pokrywa cel: jeszcze 25 km biegu i 2 treningi.");
+  });
+  it("nic nie trwa: tytuł o zapisanym biegu i ile zostało", () => {
+    const zrobiony = poz({ key: "d", date: "2026-11-16", distanceKm: 8, durationS: 2700 });
+    const g = weekGoal([zrobiony, dlugi], daneWt, WT, 600, null);
+    expect(g.title).toBe("Bieg zapisany, cel coraz bliżej");
+    expect(g.description).toBe("Zostało 17 km do celu.");
+    expect(g.bar).toMatchObject({ counterText: "8 / 25 km", missing: 3 });
+  });
+  it("Twój sport: cel w sesjach", () => {
+    const g = weekGoal([joga], daneWt, WT, TERAZ, { name: "joga", goal: 2 });
+    expect(g.bar).toMatchObject({ counterText: "Joga 0 / 2 sesje", withPlanText: "z planem 1 z 2", missingBadge: "brakuje 1 sesji" });
+    expect(g.title).toBe("2 sesje do celu tygodnia");
+    expect(g.workouts).toBeNull();
+  });
+  it("bez celu km pasek znika", () => {
+    expect(weekGoal(tydzien, { ...daneWt, profile: { ...profilWt, kmGoalOn: false } }, WT, TERAZ, null).bar).toBeNull();
+  });
+});
+
+describe("upcoming", () => {
+  it("planowane od dziś rosnąco, bez trwającego; meta jak w makiecie", () => {
+    const u = upcoming([joga, rower, dlugi, push, trwajacy], daneWt, WT, TERAZ);
+    expect(u.map((x) => x.key)).toEqual(["t:push:2026-11-19", "s:rower", "s:run-long", "s:joga"]);
+    expect(u.map((x) => x.meta)).toEqual(["Siłownia · szablon Push · 13 serii", "Rower · 25 km", "Bieg · plan 14 km", "Joga · 19:00–20:00"]);
+    expect(u[0]).toMatchObject({ first: true, dayNum: 19, weekday: "czw.", dateLabel: "czw. 19.11" });
+  });
+  it("zakres do dnia", () => {
+    expect(upcoming([push, joga], daneWt, WT, TERAZ, "2026-11-20")).toHaveLength(1);
+  });
+});
+
+describe("calendarWeekSummary", () => {
+  const zrobiony = poz({ key: "d", date: "2026-11-10", distanceKm: 12.34, durationS: 3600 });
+  it("tydzień minionym: km, liczba treningów i pasek względem celu", () => {
+    const s = calendarWeekSummary([zrobiony], "2026-11-09", WT, TERAZ, { goal: 25, own: false });
+    expect(s).toMatchObject({ label: "tydz. 46", state: "past", value: "12,3 km", caption: "1 trening" });
+    expect(s.bar!.donePct).toBeCloseTo(49.36, 2);
+  });
+  it("bieżący: zrobione i w planie; przyszły pusty: „—” i „nic w planie”", () => {
+    expect(calendarWeekSummary([zrobiony, trwajacy], "2026-11-16", WT, TERAZ, { goal: 25, own: false }).caption).toBe("1 w planie");
+    const przyszly = calendarWeekSummary([], "2026-11-23", WT, TERAZ, { goal: 25, own: false });
+    expect(przyszly).toMatchObject({ state: "future", value: "—", caption: "nic w planie", bar: null });
+  });
+  it("bez treningów i Twój sport", () => {
+    expect(calendarWeekSummary([], "2026-11-09", WT, TERAZ, { goal: 25, own: false }).caption).toBe("bez treningów");
+    expect(calendarWeekSummary([poz({ kind: "other", title: "Joga", date: "2026-11-10" })], "2026-11-09", WT, TERAZ, { goal: 2, own: true }).value).toBe("1 ses.");
+  });
+});
+
+describe("kpiMonth", () => {
+  const ctx = [
+    poz({ key: "o1", date: "2026-10-05", distanceKm: 36.3, durationS: 11000 }),
+    poz({ key: "n1", date: "2026-11-03", distanceKm: 42.4, durationS: 13000 }),
+    poz({ key: "n2", date: "2026-11-05", kind: "gym", title: "Push", sessionId: "g1", distanceKm: null }),
+    poz({ key: "o2", date: "2026-10-06", kind: "gym", title: "Push", sessionId: "g0", distanceKm: null }),
+    poz({ key: "n3", date: "2026-11-06", planned: true }),
+  ];
+  const dane2 = { ...daneWt, setsHistory: [
+    { sessionId: "g1", startLocal: "2026-11-05T10:00", title: "Push", completed: true, sets: [{ exercise_id: "e", done: true, weight_kg: 100, reps: 10, set_type: "N" }, { exercise_id: "e", done: true, weight_kg: 100, reps: 10, set_type: "N" }] },
+    { sessionId: "g0", startLocal: "2026-10-06T10:00", title: "Push", completed: true, sets: [{ exercise_id: "e", done: true, weight_kg: 100, reps: 10, set_type: "N" }] },
+  ] as never };
+  const k = kpiMonth(ctx, dane2, WT, null);
+  it("bieg: wartość, różnica do poprzedniego miesiąca i podpis", () => {
+    expect(k[0]).toMatchObject({ label: "Bieg w listopadzie", valueText: "42,4", unit: "km", delta: { text: "6,1 km", dir: "up" }, caption: "październik: 36,3 km" });
+  });
+  it("siłownia: objętość, zmiana w procentach, treningi i serie", () => {
+    expect(k[1]).toMatchObject({ label: "Objętość siłowni", value: 2000, valueText: "2 000", delta: { text: "100%", dir: "up" }, caption: "1 trening · 2 serie" });
+  });
+  it("zrobione, pominięte i rekordy", () => {
+    expect(k[2]).toMatchObject({ value: 2, delta: { text: "0", dir: "flat" } });
+    expect(k[2].caption).toBe("pominięte: 1");
+    expect(k[3].label).toBe("Rekordy");
+  });
+  it("bez poprzedniego miesiąca brak różnicy", () => {
+    expect(kpiMonth([ctx[1]], dane2, WT, null)[0].delta).toBeNull();
+  });
+  it("Twój sport: sesje, czas, trudność, pominięte", () => {
+    const joga1 = poz({ kind: "other", title: "Joga", date: "2026-11-03", durationS: 3600, difficulty: 6 });
+    const ko = kpiMonth([joga1, poz({ kind: "other", title: "Joga", key: "j0", date: "2026-10-03", durationS: 1800, difficulty: 4 })], dane2, WT, "joga");
+    expect(ko.map((c) => c.label)).toEqual(["Sesje", "Czas", "Śr. trudność", "Pominięte"]);
+    expect(ko[1]).toMatchObject({ valueText: "1 h 00 min", delta: { text: "30 min", dir: "up" } });
+    expect(ko[2].valueText).toBe("6/10");
+  });
+});
+
+describe("ownTiles, ownSportItems, webSubline", () => {
+  const j1 = poz({ key: "j1", kind: "other", title: "Pole dance", date: "2026-11-12", durationS: 3600, difficulty: 7, note: "ayesha bez pomocy" });
+  const j2 = poz({ key: "j2", kind: "other", title: "Pole dance", date: "2026-11-05", durationS: 3600, difficulty: 5 });
+  it("kafelki", () => {
+    expect(ownTiles([j1, j2], WT)).toMatchObject({
+      last: { value: "ayesha bez pomocy", caption: "czw. 12.11" },
+      avgSession: { value: "1 h 00 min", caption: "2 sesje w listopadzie" },
+      avgEffort: { value: "6/10", caption: "ostatnio 7/10" },
+    });
+  });
+  it("zawężenie do sportu i podtytuły", () => {
+    expect(ownSportItems([j1, push], "pole dance")).toEqual([j1]);
+    expect(ownSportItems([j1, push], null)).toHaveLength(2);
+    expect(webSubline([j1, j2], WT, 0, "pole dance")).toBe("Twój sport: Pole dance · listopad · 2 sesje");
+    expect(webSubline([], WT, 0, null)).toBe("Jeszcze bez treningów");
+    expect(webSubline([push], WT, 0, null)).toBe(sportSubline([push], WT, 0));
   });
 });

@@ -209,7 +209,7 @@ export function sportRecords(items: SportItem[], dane: Dane): Rekord[] {
   return [...runRecords(items, formatDuration), ...silowe.sort((a, b) => b.kg - a.kg).slice(0, 2)];
 }
 
-const czas = (s: number) => {
+export const czas = (s: number) => {
   const h = Math.floor(s / 3600);
   const m = Math.round((s % 3600) / 60);
   return h > 0 ? `${h} h ${String(m).padStart(2, "0")} min` : `${m} min`;
@@ -292,4 +292,49 @@ export function periodSummary(items: SportItem[], filtr: Filtr, okres: Okres, ko
   });
   const jednostka = wKm ? "km" : filtr === "gym" ? "treningi siłowe" : "inne aktywności";
   return { title: zakres.title, razem, plan, jednostka, zmiana, kafle, slupki };
+}
+
+// „Czas wg sportu”: wykonane treningi miesiąca według sportu, malejąco; w środku suma godzin
+export function timeBySport(items: SportItem[], month: string) {
+  const sekundy = new Map<string, { label: string; kind: SportItem["kind"]; color?: string; s: number }>();
+  for (const i of items.filter((x) => !x.planned && x.date.startsWith(month))) {
+    const label = i.kind === "run" ? "Bieg" : i.kind === "gym" ? "Siłownia" : i.title;
+    const klucz = `${i.kind}:${label}`;
+    const juz = sekundy.get(klucz) ?? { label, kind: i.kind, color: i.color, s: 0 };
+    juz.s += i.durationS ?? i.durationMin * 60;
+    sekundy.set(klucz, juz);
+  }
+  const razem = [...sekundy.values()].reduce((a, x) => a + x.s, 0);
+  return {
+    totalS: razem,
+    totalHours: (razem / 3600).toFixed(1).replace(".", ","), // 1 miejsce po przecinku
+    slices: [...sekundy.values()]
+      .sort((a, b) => b.s - a.s)
+      .map((x) => ({ label: x.label, kind: x.kind, color: x.color, seconds: x.s, minutes: Math.round(x.s / 60), duration: czas(x.s), percent: razem > 0 ? Math.round((x.s / razem) * 100) : 0 })),
+  };
+}
+
+// „Tempo biegu”: biegi miesiąca z dystansem i czasem; „Spokojne” = bez interwałów.
+// Oś Y odwrócona (szybciej u góry): domena zaokrąglona do 30 s.
+export function paceSeries(items: SportItem[], month: string, tryb: "all" | "calm") {
+  const biegi = items
+    .filter((i) => !i.planned && i.kind === "run" && i.date.startsWith(month) && i.distanceKm && i.durationS && (tryb === "all" || i.runKind !== "intervals"))
+    .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin));
+  const tempa = biegi.map((i) => i.durationS! / i.distanceKm!);
+  const najszybsze = tempa.length ? Math.min(...tempa) : null;
+  const [r, m] = month.split("-").map(Number);
+  const dniMiesiaca = new Date(Date.UTC(r, m, 0)).getUTCDate();
+  return {
+    points: biegi.map((i, k) => ({
+      key: i.key,
+      date: i.date,
+      day: Number(i.date.slice(8, 10)),
+      paceS: tempa[k],
+      label: formatPace(tempa[k]),
+      tooltip: `${i.title} · ${i.date.slice(8, 10)}.${i.date.slice(5, 7)} · ${formatPace(tempa[k])} /km`,
+      fastest: tempa[k] === najszybsze,
+    })),
+    domain: tempa.length ? { fastS: Math.floor(Math.min(...tempa) / 30) * 30, slowS: Math.ceil(Math.max(...tempa) / 30) * 30 } : null,
+    xTicks: [1, 8, 15, 22, dniMiesiaca],
+  };
 }

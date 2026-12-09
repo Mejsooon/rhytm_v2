@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SportItem } from "./model";
-import { activityDetails, metric, periodRange, periodSummary, runRecords, shiftPeriod, sportRecords, stats } from "./overview-model";
+import { activityDetails, metric, periodRange, paceSeries, periodSummary, runRecords, shiftPeriod, sportRecords, stats, timeBySport } from "./overview-model";
 import { daneSportu, SESJA_PUSH, WYCISKANIE } from "./sport-test-data";
 
 function wpis(over: Partial<SportItem>): SportItem {
@@ -95,5 +95,48 @@ describe("wspólne liczenie przeglądu (web i telefon)", () => {
     expect(s.zmiana.tekst).toBe("brak porównania");
     expect(s.kafle[0]).toEqual(["Biegi", "1"]);
     expect(s.slupki).toHaveLength(6);
+  });
+});
+
+describe("timeBySport", () => {
+  const l = [
+    wpis({ key: "a", date: "2026-11-02", durationS: 3600 }),
+    wpis({ key: "b", date: "2026-11-03", kind: "gym", durationS: 5400 }),
+    wpis({ key: "c", date: "2026-11-04", kind: "other", title: "Tenis", color: "#0a0", durationS: null, durationMin: 30 }),
+    wpis({ key: "d", date: "2026-11-05", planned: true }),
+    wpis({ key: "e", date: "2026-10-30", durationS: 9999 }),
+  ];
+  it("minuty, procenty i godziny w środku donuta, malejąco", () => {
+    const t = timeBySport(l, "2026-11");
+    expect(t.totalHours).toBe("3,0");
+    expect(t.slices.map((s) => [s.label, s.duration, s.percent])).toEqual([["Siłownia", "1 h 30 min", 50], ["Bieg", "1 h 00 min", 33], ["Tenis", "30 min", 17]]);
+    expect(t.slices[2]).toMatchObject({ color: "#0a0", minutes: 30 });
+  });
+  it("pusty miesiąc", () => {
+    expect(timeBySport([], "2026-11")).toMatchObject({ totalHours: "0,0", slices: [] });
+  });
+});
+
+describe("paceSeries", () => {
+  const l = [
+    wpis({ key: "a", date: "2026-11-01", title: "Spokojny", distanceKm: 10, durationS: 3600, runKind: "easy" }),
+    wpis({ key: "b", date: "2026-11-15", title: "Długi bieg", distanceKm: 12, durationS: 4212, runKind: "long" }),
+    wpis({ key: "c", date: "2026-11-09", title: "Interwały", distanceKm: 6, durationS: 1908, runKind: "intervals" }),
+    wpis({ key: "d", date: "2026-11-10", distanceKm: null, durationS: null }),
+    wpis({ key: "e", date: "2026-11-11", planned: true }),
+  ];
+  it("wszystkie: punkty rosnąco po dacie, najszybszy wyróżniony, dymek", () => {
+    const p = paceSeries(l, "2026-11", "all");
+    expect(p.points.map((x) => x.day)).toEqual([1, 9, 15]);
+    expect(p.points.find((x) => x.fastest)).toMatchObject({ key: "c", label: "5:18" });
+    expect(p.points[2]).toMatchObject({ label: "5:51", tooltip: "Długi bieg · 15.11 · 5:51 /km" });
+    expect(p.domain).toEqual({ fastS: 300, slowS: 360 });
+    expect(p.xTicks).toEqual([1, 8, 15, 22, 30]);
+  });
+  it("Spokojne: bez interwałów", () => {
+    expect(paceSeries(l, "2026-11", "calm").points.map((x) => x.key)).toEqual(["a", "b"]);
+  });
+  it("brak biegów: bez domeny", () => {
+    expect(paceSeries([], "2026-11", "all").domain).toBeNull();
   });
 });
