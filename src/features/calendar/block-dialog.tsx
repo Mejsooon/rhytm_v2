@@ -113,7 +113,7 @@ export function BlockDialog({
   onCategoryCreated?: (category: NewCategory) => void;
   onSaved: () => void;
   onCancel: () => void;
-  // „Cofnij” w toaście po dodaniu bloku usunął go (Dziś odświeża dane sam; Kalendarz odświeża akcja)
+  // „Cofnij” w toaście cofnął dodanie albo edycję bloku: rodzic odświeża dane
   onUndone?: () => void;
 }) {
   const [krok, setKrok] = useState<"formularz" | "zakres">("formularz");
@@ -210,6 +210,21 @@ export function BlockDialog({
     if (durationMin !== initial.durationMin) patch.durationMin = durationMin;
     if (zmienionePowtarzanie) patch.recurrence = recurrence;
 
+    // „Cofnij” tylko tam, gdzie odwrócenie jest proste: blok jednorazowy bez zmiany powtarzania
+    // i „Tylko to wystąpienie” (wyjątek). „To i następne” / „Wszystkie” dzielą serię albo usuwają
+    // zadania wystąpień spoza serii, więc ich nie cofamy. Poprzednie wartości bierzemy z `initial`.
+    const daSieCofnac = (!cykliczny && !zmienionePowtarzanie) || (cykliczny && zakres === "this");
+    const wstecz: BlockPatch = {};
+    if (patch.title !== undefined) wstecz.title = initial.title;
+    if (patch.categoryId !== undefined) wstecz.categoryId = initial.categoryId;
+    if (patch.note !== undefined) wstecz.note = initial.note;
+    if (patch.remind !== undefined) wstecz.remind = initial.remind;
+    if (patch.date !== undefined) wstecz.date = initial.date;
+    if (patch.startMin !== undefined) wstecz.startMin = initial.startMin;
+    if (patch.durationMin !== undefined) wstecz.durationMin = initial.durationMin;
+    // Blok jednorazowy po przesunięciu ma wystąpienie pod nową datą; wyjątek — pod oryginalną
+    const dataPoZapisie = cykliczny ? (initial.occurrenceDate ?? initial.date) : date;
+
     if (zapisuje.current) return;
     zapisuje.current = true;
     setPending(true);
@@ -233,7 +248,6 @@ export function BlockDialog({
       return;
     }
     // Ukryta kategoria chowa blok z kalendarza: mówimy, gdzie się podział.
-    // Bez „Cofnij”: zmiany nie da się odwrócić bez osobnej ścieżki danych (wyjątki, podział serii).
     const ukryta = categories.find((k) => k.id === categoryId && k.hidden);
     const dzienWystapienia = initial.occurrenceDate ?? initial.date;
     const zakresTekst = {
@@ -245,6 +259,24 @@ export function BlockDialog({
       ukryta
         ? `Blok zapisany w ukrytej kategorii „${ukryta.name}”.`
         : `Zapisano „${title.trim()}”${cykliczny ? ` · ${zakresTekst}` : ""}`,
+      daSieCofnac && Object.keys(wstecz).length > 0
+        ? {
+            action: {
+              label: "Cofnij",
+              onClick: () => {
+                void changeOccurrence({
+                  blockId: initial.blockId ?? "",
+                  date: dataPoZapisie,
+                  scope: cykliczny ? "this" : "all",
+                  patch: wstecz,
+                }).then((w) => {
+                  if (w.ok) onUndone?.();
+                  else toast.error(w.message);
+                });
+              },
+            },
+          }
+        : undefined,
     );
     onSaved();
   }

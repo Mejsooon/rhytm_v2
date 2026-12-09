@@ -204,6 +204,6 @@ describe("ui — komponenty bibliotek", () => {
     expect(screen.getByRole("switch", { name: "Przypomnij" })).toBeChecked();
     expect(screen.getByRole("textbox", { name: "Notatka" })).toBeInTheDocument();
     expect(screen.getByText(/grudzień 2026/i)).toBeInTheDocument();
-    expect(document.querySelector("[data-slot=calendar] th")).toHaveTextContent("pon");
+    expect(document.querySelector("[data-slot=calendar] th")).toHaveTextContent(/^pn$/);
   });
 });

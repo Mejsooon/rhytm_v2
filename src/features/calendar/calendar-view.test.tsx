@@ -16,6 +16,7 @@ const {
   toastShow,
   push,
   replace,
+  refresh,
   createBlock,
   changeOccurrence,
   updateField,
@@ -29,6 +30,7 @@ const {
   toastError: vi.fn(),
   push: vi.fn(),
   replace: vi.fn(),
+  refresh: vi.fn(),
   createBlock: vi.fn(),
   changeOccurrence: vi.fn(),
 }));
@@ -45,7 +47,7 @@ vi.mock("@/features/tasks/actions", () => ({
   deleteTask: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: Object.assign(toastShow, { error: toastError, dismiss: vi.fn() }) }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, refresh }) }));
 
 // Układ telefonu (te same bloki w DOM) ma własny plik testów; tu sprawdzamy web
 vi.mock("./mobile/m-calendar-day", () => ({ MCalendarDay: () => null }));
@@ -251,6 +253,28 @@ describe("CalendarView", () => {
     expect(within(okno).getByRole("button", { name: "Do" })).toHaveTextContent(
       "12:00",
     );
+  });
+
+  it("„Cofnij” w toaście po dodaniu bloku usuwa go i od razu odświeża siatkę", async () => {
+    createBlock.mockResolvedValue({ ok: true, id: "b9" });
+    changeOccurrence.mockResolvedValue({ ok: true });
+    wyrenderuj();
+    await userEvent.click(screen.getByRole("button", { name: "Nowy blok" }));
+    const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
+    await userEvent.type(within(okno).getByLabelText("Tytuł"), "Algebra");
+    await userEvent.click(within(okno).getByRole("button", { name: "Dodaj blok" }));
+    await waitFor(() =>
+      expect(toastShow).toHaveBeenCalledWith(
+        expect.stringMatching(/^Dodano „Algebra”/),
+        expect.anything(),
+      ),
+    );
+    const opcje = toastShow.mock.calls.find((c) => String(c[0]).startsWith("Dodano"))![1];
+    opcje.action.onClick();
+    expect(changeOccurrence).toHaveBeenCalledWith(
+      expect.objectContaining({ blockId: "b9", scope: "all", delete: true }),
+    );
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 
   it("Anuluj i ✕ zamykają okno bloku bez zmiany adresu", async () => {

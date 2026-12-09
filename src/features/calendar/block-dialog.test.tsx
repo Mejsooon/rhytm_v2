@@ -360,6 +360,78 @@ describe("BlockDialog", () => {
     expect(screen.getByLabelText(/Tylko to wystąpienie/)).toBeEnabled();
   });
 
+  it("„Cofnij” po edycji bloku jednorazowego zapisuje z powrotem poprzednie wartości", async () => {
+    changeOccurrence.mockResolvedValue({ ok: true });
+    const onUndone = vi.fn();
+    render(
+      <BlockDialog
+        mode="edit"
+        initial={{ ...NOWY, title: "Algebra", categoryId: "c1", note: "stara", blockId: "b2", occurrenceDate: "2026-11-17" }}
+        categories={KATEGORIE}
+        clock="24"
+        weekStart="mon"
+        today="2026-11-17"
+        onSaved={vi.fn()}
+        onCancel={vi.fn()}
+        onUndone={onUndone}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText("Tytuł"), "!");
+    await userEvent.click(screen.getByRole("radio", { name: "Projekty" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dzień" }));
+    await userEvent.click(screen.getByRole("button", { name: "Jutro" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    const [tekst, opcje] = toast.mock.calls[0];
+    expect(tekst).toBe("Zapisano „Algebra!”");
+    changeOccurrence.mockClear();
+    opcje.action.onClick();
+    // Blok jednorazowy po przesunięciu ma wystąpienie pod nową datą
+    expect(changeOccurrence).toHaveBeenCalledWith({
+      blockId: "b2",
+      date: "2026-11-18",
+      scope: "all",
+      patch: { title: "Algebra", categoryId: "c1", date: "2026-11-17" },
+    });
+    await waitFor(() => expect(onUndone).toHaveBeenCalled());
+  });
+
+  it("„Cofnij” po zmianie „Tylko to wystąpienie” przywraca wyjątek pod oryginalną datą", async () => {
+    changeOccurrence.mockResolvedValue({ ok: true });
+    wyrenderuj("edit", CYKLICZNY);
+    await userEvent.click(screen.getByRole("button", { name: "Od" }));
+    await userEvent.click(screen.getByRole("button", { name: "11" }));
+    await userEvent.click(screen.getByRole("button", { name: ":00" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    const [tekst, opcje] = toast.mock.calls[0];
+    expect(tekst).toBe("Zapisano „rhytm — kod” · tylko wt. 17 lis");
+    changeOccurrence.mockClear();
+    opcje.action.onClick();
+    expect(changeOccurrence).toHaveBeenCalledWith({
+      blockId: "b1",
+      date: "2026-11-17",
+      scope: "this",
+      patch: { startMin: 600 },
+    });
+  });
+
+  it.each([
+    ["To i następne", "following"],
+    ["Wszystkie wystąpienia", "all"],
+  ])("„%s”: toast bez „Cofnij” (podział serii albo usunięte zadania)", async (opcja) => {
+    changeOccurrence.mockResolvedValue({ ok: true });
+    wyrenderuj("edit", CYKLICZNY);
+    await userEvent.clear(screen.getByLabelText("Tytuł"));
+    await userEvent.type(screen.getByLabelText("Tytuł"), "rhytm — UI");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await userEvent.click(screen.getByLabelText(new RegExp(opcja)));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0][1]).toBeUndefined();
+  });
+
   it("edycja bloku jednorazowego zapisuje od razu, bez okna zakresu", async () => {
     changeOccurrence.mockResolvedValue({ ok: true });
     wyrenderuj("edit", {

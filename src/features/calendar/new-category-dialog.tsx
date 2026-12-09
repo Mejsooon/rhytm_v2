@@ -77,12 +77,13 @@ export function NewCategoryDialog({
               autoFocus
               placeholder="np. Angielski"
               aria-invalid={duplikat}
+              aria-describedby={duplikat ? "blad-nazwy-kategorii" : undefined}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && zapisz()}
               className="h-10 rounded-[10px] text-sm aria-invalid:border-[#d92d20] aria-invalid:shadow-[0_0_0_3px_rgba(217,45,32,.12)]"
             />
           </label>
-            {duplikat && <span className="text-xs text-[#b42318]">Taka kategoria już jest.</span>}
+            {duplikat && <span id="blad-nazwy-kategorii" className="text-xs text-[#b42318]">Taka kategoria już jest.</span>}
           </div>
           <div className="mb-1.5 flex flex-col gap-1.5">
             <span className={LBL}>Kolor</span>

@@ -46,6 +46,8 @@ function Calendar({
       formatters={{
         formatMonthDropdown: (date) =>
           date.toLocaleString("pl-PL", { month: "short" }), // rhytm: pl-PL zamiast "default"
+        // rhytm: skróty dni jak w makietach („pn wt śr cz pt sb nd”)
+        formatWeekdayName: (date) => ["nd", "pn", "wt", "śr", "cz", "pt", "sb"][date.getDay()],
         ...formatters,
       }}
       classNames={{

@@ -1003,6 +1003,8 @@ export function CalendarView({
           onCategoryCreated={dodajKategorie}
           onSaved={zamknijOknoBloku}
           onCancel={zamknijOknoBloku}
+          // „Cofnij” w toaście: siatka od razu pobiera świeże dane
+          onUndone={() => router.refresh()}
         />
       )}
       {okno?.typ === "kategoria" && okno.tel && (
