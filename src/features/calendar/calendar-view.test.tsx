@@ -138,13 +138,28 @@ describe("CalendarView", () => {
     ).toBeInTheDocument();
   });
 
-  it("?widok=agenda: zakładka „Agenda” aktualna, zamiast siatki zaślepka", () => {
+  it("?widok=agenda: zakładka „Agenda” aktualna, zamiast siatki zaślepka bez podpowiedzi przeciągania", () => {
     render(
       <CalendarView agenda view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={dane()} />,
     );
     expect(screen.getByRole("tab", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByText("Agenda — wkrótce")).toBeInTheDocument();
     expect(screen.queryByTestId("przewijanie")).toBeNull();
+    expect(screen.queryByText(/^Przeciągnij blok/)).toBeNull();
+  });
+
+  it("ukryte kategorie: pod siatką liczba i link do ustawień; bez ukrytych nic", () => {
+    const d = dane();
+    d.categories[1].hidden = true;
+    const { unmount } = render(
+      <CalendarView view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={d} />,
+    );
+    expect(screen.getByText(/Ukryte kategorie: 1/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Pokaż w ustawieniach" })).toHaveAttribute("href", "/ustawienia/kalendarz");
+    expect(screen.queryByText("Sprzątanie")).not.toBeInTheDocument();
+    unmount();
+    wyrenderuj();
+    expect(screen.queryByText(/Ukryte kategorie/)).toBeNull();
   });
 
   it("klik w blok otwiera dymek, ponowny klik i Esc go zamykają", async () => {

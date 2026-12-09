@@ -6,6 +6,7 @@
 // Kalendarz wypełnia całe okno (web) i ekran nad dolnym paskiem (dzień na telefonie):
 // strona się nie przewija, przewija się tylko siatka albo oś.
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
@@ -746,9 +747,22 @@ export function CalendarView({
           </>
         )}
         </div>
-        <p className="m-0 text-xs text-muted-foreground">
-          Przeciągnij blok, żeby zmienić dzień lub godzinę (blok cykliczny zapyta o zakres). Kliknij puste pole, żeby dodać blok.
-        </p>
+        {/* Podpowiedź z makiety (tylko przy siatce) i informacja o ukrytych kategoriach (web nie ma ich filtrów) */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {!agenda && (
+            <p className="m-0">
+              Przeciągnij blok, żeby zmienić dzień lub godzinę (blok cykliczny zapyta o zakres). Kliknij puste pole, żeby dodać blok.
+            </p>
+          )}
+          {ukryte.size > 0 && (
+            <p className="m-0">
+              {`Ukryte kategorie: ${ukryte.size} · `}
+              <Link href="/ustawienia/kalendarz" className="font-medium text-foreground underline underline-offset-2">
+                Pokaż w ustawieniach
+              </Link>
+            </p>
+          )}
+        </div>
         </div>
         {/* Telefon: dzień wypełnia ekran (przewija się oś), tydzień i miesiąc przewijają stronę */}
         <div className="flex min-h-0 flex-1 flex-col min-[800px]:hidden">

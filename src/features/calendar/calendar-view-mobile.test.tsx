@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { setCategoryHidden, replace } = vi.hoisted(() => ({
+const { setCategoryHidden, replace, toastError } = vi.hoisted(() => ({
   setCategoryHidden: vi.fn(),
   replace: vi.fn(),
+  toastError: vi.fn(),
 }));
 vi.mock("@/features/categories/actions", () => ({
   setCategoryHidden,
@@ -19,7 +20,7 @@ vi.mock("@/features/tasks/actions", () => ({
   toggleTask: vi.fn(),
   deleteTask: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: toastError } }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace }),
 }));
@@ -331,6 +332,35 @@ describe("CalendarView na telefonie", () => {
     expect(
       within(arkusz).getByRole("switch", { name: "Pokaż kategorię Studia" }),
     ).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("błąd ukrycia kategorii w arkuszu przywraca przełącznik i blok na osi oraz pokazuje toast", async () => {
+    setCategoryHidden.mockResolvedValue({ ok: false, message: "x" });
+    render(
+      <CalendarView
+        view="dzien"
+        date="2026-11-18"
+        today="2026-11-17"
+        nowMinutes={600}
+        data={dane()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Kategorie" }));
+    const arkusz = await screen.findByRole("dialog", { name: "Kategorie" });
+    await userEvent.click(
+      within(arkusz).getByRole("switch", { name: "Pokaż kategorię Studia" }),
+    );
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Nie udało się zapisać. Spróbuj ponownie.",
+      ),
+    );
+    expect(
+      within(arkusz).getByRole("switch", { name: "Pokaż kategorię Studia" }),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(
+      within(screen.getByTestId("m-os-dnia")).getByText("Algebra"),
+    ).toBeInTheDocument();
   });
 
   it("„Kategoria” w arkuszu otwiera okno nowej kategorii", async () => {

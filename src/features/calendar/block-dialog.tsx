@@ -6,6 +6,7 @@
 // z innego okna pola są nietknięte. Okna nie zmieniają adresu.
 import { useRef, useState } from "react";
 import { BellIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import {
   Button,
@@ -198,6 +199,9 @@ export function BlockDialog({
       setKrok("formularz");
       return;
     }
+    // Ukryta kategoria chowa blok z kalendarza: mówimy, gdzie się podział
+    const ukryta = categories.find((k) => k.id === categoryId && k.hidden);
+    if (ukryta) toast(`Blok zapisany w ukrytej kategorii „${ukryta.name}”.`);
     onSaved();
   }
 
@@ -235,6 +239,8 @@ export function BlockDialog({
       setBlad(wynik.message);
       return;
     }
+    const ukryta = categories.find((k) => k.id === categoryId && k.hidden);
+    if (ukryta) toast(`Blok zapisany w ukrytej kategorii „${ukryta.name}”.`);
     onSaved();
   }
 

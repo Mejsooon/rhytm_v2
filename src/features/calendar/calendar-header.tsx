@@ -124,7 +124,14 @@ export function CalendarHeader({
     <label className="inline-flex h-[34px] cursor-pointer items-center gap-2 rounded-[8px] border border-input bg-white pr-1.5 pl-2.5 text-[13px] font-medium text-foreground">
       <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: kolor }} />
       {nazwa}
-      <Switch aria-label={nazwa} checked={wlaczona} onCheckedChange={przelacz} />
+      {/* .sw z makiety: 28 × 16, gałka 12 px */}
+      <Switch
+        aria-label={nazwa}
+        checked={wlaczona}
+        onCheckedChange={przelacz}
+        size="sm"
+        className="!h-4 !w-7 [&>span]:data-[state=checked]:translate-x-[13px] [&>span]:data-[state=unchecked]:translate-x-px"
+      />
     </label>
   );
 

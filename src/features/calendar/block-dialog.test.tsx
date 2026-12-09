@@ -2,11 +2,13 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createBlock, changeOccurrence, createCategory } = vi.hoisted(() => ({
+const { createBlock, changeOccurrence, createCategory, toast } = vi.hoisted(() => ({
   createBlock: vi.fn(),
   changeOccurrence: vi.fn(),
   createCategory: vi.fn(),
+  toast: vi.fn(),
 }));
+vi.mock("sonner", () => ({ toast }));
 vi.mock("./actions", () => ({ createBlock, changeOccurrence }));
 vi.mock("@/features/categories/actions", () => ({ createCategory }));
 
@@ -184,6 +186,29 @@ describe("BlockDialog", () => {
       remind: false,
     });
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("zapis w ukrytej kategorii pokazuje toast, bo blok zniknie z kalendarza", async () => {
+    createBlock.mockResolvedValue({ ok: true, id: "b9" });
+    const onSaved = vi.fn();
+    render(
+      <BlockDialog
+        mode="create"
+        initial={NOWY}
+        categories={[{ ...KATEGORIE[0], hidden: true }, KATEGORIE[1]]}
+        clock="24"
+        weekStart="mon"
+        today="2026-11-17"
+        onSaved={onSaved}
+        onCancel={vi.fn()}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText("Tytuł"), "Algebra");
+    await userEvent.click(screen.getByRole("button", { name: "Studia" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz blok" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(toast).toHaveBeenCalledWith("Blok zapisany w ukrytej kategorii „Studia”.");
   });
 
   it("błąd akcji pokazuje komunikat i nie zamyka okna", async () => {
