@@ -2,133 +2,24 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<title>Telefon — Zaplanuj trening siłowy (COSS UI)</title>
+<title>Sport — zaplanuj trening (komponenty)</title>
 <script src="./support.js"></script>
-<link rel="stylesheet" href="coss/coss.css">
 </head>
 <body>
 <x-dc>
 <helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* CM-BASE — wspólne dodatki mobilne COSS. Ten blok ma być IDENTYCZNY w każdym pliku CM*.
-   Wszystko inne bierzemy z arkusza coss/coss.css (klasy .btn/.btnp/.btng/.btns/.btnd/.btndo,
-   .inp/.igroup/.dd, .fld/.lbl/.hint/.err, .cbx/.sw/input[type=checkbox|radio], .seg/.tabs/.chip/.dot, .bdg.*,
-   .card/.card-h/.card-t/.card-d/.card-p/.foot, .frame>.inner, .sep, .pop/.mi/.mi-sep/.mi-lbl, .backdrop, .dlg*,
-   .toast, .alert.*, .kbd, .prog, .avatar, .empty/.empty-ic, .num, .muted, .h-title). */
-
-/* Ekran telefonu */
-html body .m-screen{position:relative;width:390px;height:844px;overflow:hidden;background:#fff;color:var(--foreground);font-size:14px}
-html body .m-status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600}
-html body .m-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:0 12px 0 16px;border-bottom:1px solid var(--border);background:#fff}
-html body .m-title{margin:0;font-size:18px;font-weight:600;letter-spacing:-.011em}
-html body .m-body{padding:16px}
-
-/* Cele dotykowe ≥44 px na telefonie (nadpisują rozmiary webowe arkusza) */
-html body .m-screen :is(.btn,.btnp,.btnd,.btng,.btns,.btndo){height:44px}
-html body .m-screen :is(.btn,.btnp,.btnd,.btng,.btns,.btndo).ic{width:44px}
-html body .m-screen :is(.inp,.dd,.igroup){height:44px;font-size:16px}
-html body .m-screen textarea.inp{height:auto}
-html body .m-screen .seg :is(a,button){height:40px}
-html body .m-screen .chip{height:36px}
-html body .m-screen .mi{min-height:44px}
-html body .m-hit{position:relative}
-html body .m-hit::before{content:"";position:absolute;inset:-14px}
-
-/* Wiersz listy (ustawienia, strony, wyniki wyszukiwania) */
-html body .m-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;border-bottom:1px solid var(--border);text-decoration:none;color:inherit}
-html body .m-row:last-child{border-bottom:0}
-
-/* Arkusz od dołu = .dlg przyklejony do dołu */
-html body .m-sheet{position:absolute;left:0;right:0;bottom:0;border-radius:16px 16px 0 0;max-height:88%;overflow:auto}
-html body .m-grab{width:36px;height:4px;border-radius:2px;background:rgba(0,0,0,.14);margin:8px auto 0}
-
-/* Krok +/− */
-html body .m-step{display:inline-flex;align-items:center;border:1px solid var(--input);border-radius:var(--radius);box-shadow:var(--shadow-xs5);overflow:hidden}
-html body .m-step button{width:44px;height:44px;padding:0;border:0;background:#fff;font:inherit;font-size:18px;line-height:1;display:grid;place-items:center;cursor:pointer;color:var(--foreground)}
-html body .m-step span{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
-
-/* Przycisk pływający (FAB) — nad paskiem zakładek */
-html body .m-fab{position:absolute;right:16px;bottom:84px;width:56px;height:56px;border-radius:16px;border:1px solid var(--primary);background:var(--primary);color:var(--primary-foreground);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 8px 16px -4px rgba(38,38,38,.32);cursor:pointer}
-
-body{margin:0;background:#ffffff}
-html body .av{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;font-size:12px;font-weight:600;color:#262626}
-html body .ch-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px 4px}
-html body .bub{max-width:78%;padding:9px 12px;border-radius:14px;line-height:1.4;font-size:14px}
-html body .bub.me{align-self:flex-end;background:#262626;color:#fff;border-bottom-right-radius:4px}
-html body .bub.th{align-self:flex-start;background:#f4f4f5;border-bottom-left-radius:4px}
-html body .tcard{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:#fff;text-decoration:none;color:inherit;max-width:80%}
-html body .wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-html body .wkd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0;border-radius:10px;border:0;background:none;font:inherit;font-size:11px;color:var(--muted-foreground);cursor:pointer}
-html body .wkd[aria-pressed="true"]{background:rgba(0,0,0,.05);color:var(--foreground)}
-html body .dot2{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;border:1px dashed rgba(0,0,0,.18);color:var(--foreground)}
-html body .dot2.done{background:#dcfce7;border:1px solid #86efac;color:#15803d}
-html body .dot2.plan{background:#fff;border:1px solid rgba(0,0,0,.18)}
-html body .dot2.miss{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c}
-html body .coach-b{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:600;white-space:nowrap}
-html body .chip[aria-pressed="true"]{background:#262626;color:#fff;border-color:#262626}
+body{margin:0;background:#fafafa}
 </style>
 </helmet>
-<div class="m-screen" style="display: flex; flex-direction: column">
-  <div style="position: absolute; inset: 0; pointer-events: none" aria-hidden="true"><dc-import name="CMSport" hint-size="390px,844px"></dc-import></div>
-  <a href="CMSport.dc.html" class="backdrop" style="position: absolute; z-index: 40" aria-label="Zamknij"></a>
-  <div role="dialog" aria-modal="true" aria-label="{{title}}" class="dlg m-sheet" style="z-index: 50"><div class="m-grab"></div>
-    <div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 0"><a href="CMSport.dc.html" class="btng" style="height: 44px">Anuluj</a><b style="font-size: 16px; font-weight: 600">{{title}}</b><a href="CMSport.dc.html" class="btng" style="{{saveSm}}" aria-disabled="{{saveDis}}">{{saveTxt}}</a></div>
-    <div style="padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto">
-      <div class="lbl">Trening</div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: -8px"><sc-for list="{{tpls}}" as="t" hint-placeholder-count="4"><button type="button" class="chip" aria-pressed="{{t.p}}" onClick="{{t.pick}}">{{t.t}}</button></sc-for></div>
-      <div class="lbl">Dzień</div>
-      <div class="seg" role="radiogroup" aria-label="Dzień" style="display: flex; margin-top: -8px"><sc-for list="{{days}}" as="d" hint-placeholder-count="3"><button type="button" role="radio" style="flex: 1" aria-checked="{{d.p}}" aria-pressed="{{d.p}}" onClick="{{d.pick}}">{{d.t}}</button></sc-for></div>
-      <div class="card" style="padding: 4px 0">
-        <div class="m-row"><span style="flex: 1">Data</span><span class="num">{{dateTxt}}</span></div>
-        <div class="m-row"><span style="flex: 1">Od</span><input class="inp num" type="text" value="{{from}}" onInput="{{onFrom}}" style="width: 96px; text-align: center"></div>
-        <div class="m-row"><span style="flex: 1">Do</span><input class="inp num" type="text" value="{{to}}" onInput="{{onTo}}" style="{{toSm}}"></div>
-      </div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: -4px"><sc-for list="{{durs}}" as="d" hint-placeholder-count="4"><button type="button" class="chip" aria-pressed="{{d.p}}" onClick="{{d.pick}}">{{d.t}}</button></sc-for></div>
-      <sc-if value="{{bad}}" hint-placeholder-val="{{false}}"><span class="err">Koniec musi być po początku.</span></sc-if>
-      <sc-if value="{{okLen}}" hint-placeholder-val="{{true}}"><span class="hint">{{lenTxt}}</span></sc-if>
-      <div class="card" style="padding: 4px 0"><div class="m-row" style="min-height: 56px"><span style="flex: 1">Pokaż w kalendarzu głównym</span><button type="button" class="sw m-hit" role="switch" aria-checked="{{cal}}" onClick="{{toggleCal}}" aria-label="Pokaż w kalendarzu głównym"></button></div></div>
-      <sc-if value="{{isToday}}" hint-placeholder-val="{{false}}"><a href="CMGym.dc.html" class="btn" style="width: 100%">Rozpocznij teraz</a></sc-if>
-      <sc-if value="{{edit}}" hint-placeholder-val="{{false}}"><a href="CMSport.dc.html" class="btndo" style="width: 100%">Usuń trening</a></sc-if>
-    </div>
-  </div>
+<div style="min-height: 1000px; font-family: 'Inter', system-ui, sans-serif; color: #18181b">
+  <dc-import name="CMSport" open="plan" hint-size="100%,1000px"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}, "mode": {"editor": "enum", "options": ["new", "edit"], "default": "new"}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
 class Component extends DCLogic {
-  renderVals() {
-    const st = this.state || {};
-    const edit = this.props.mode === 'edit';
-    const T = [['empty', 'Pusty', 60, 0], ['Push', 'Push', 55, 5], ['Pull', 'Pull', 50, 5], ['Nogi', 'Nogi', 60, 5]];
-    const tpl = st.tpl || (edit ? 'Pull' : 'Push');
-    const tt = T.find((x) => x[0] === tpl);
-    const day = st.day || (edit ? 'other' : 'tomorrow');
-    const DAYS = { today: 'pt 27.11.2026', tomorrow: 'sob 28.11.2026', other: 'czw 03.12.2026' };
-    const toMin = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec((s || '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
-    const fmt = (m) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-    const from = st.from !== undefined ? st.from : (edit ? '18:00' : '17:30');
-    const fm = toMin(from);
-    const dur = st.dur || (edit ? 60 : tt[2]);
-    const to = st.to !== undefined ? st.to : (fm !== null ? fmt(fm + dur) : '');
-    const tm = toMin(to);
-    const bad = fm === null || tm === null || tm <= fm;
-    const len = !bad ? tm - fm : 0;
-    return {
-      title: edit ? 'Zmień termin treningu' : 'Zaplanuj trening siłowy',
-      desc: edit ? 'Pull · zaplanowany na czw 03.12 · 18:00–19:00' : 'Trening pojawi się w kalendarzu sportu i — jeśli chcesz — w kalendarzu głównym.',
-      tpls: T.map((x) => ({ t: x[1], sub: x[0] === 'empty' ? 'bez ćwiczeń' : x[3] + ' ćw. · ~' + x[2] + ' min', p: x[0] === tpl ? 'true' : 'false', pick: () => this.setState({ tpl: x[0], dur: x[2], to: undefined }) })),
-      days: [['today', 'Dziś'], ['tomorrow', 'Jutro'], ['other', 'Inny dzień']].map((x) => ({ t: x[1], p: x[0] === day ? 'true' : 'false', pick: () => this.setState({ day: x[0] }) })),
-      dateTxt: DAYS[day], isOther: day === 'other',
-      from, to, onFrom: (e) => this.setState({ from: e.target.value, to: undefined }), onTo: (e) => this.setState({ to: e.target.value }),
-      durs: [45, 60, 75, 90].map((d) => ({ t: d + ' min', p: !bad && len === d ? 'true' : 'false', pick: () => this.setState({ dur: d, to: undefined }) })),
-      lenTxt: bad ? '' : 'Czas trwania: ' + (len >= 60 ? Math.floor(len / 60) + ' h ' : '') + (len % 60 ? (len % 60) + ' min' : '').trim(),
-      bad, okLen: !bad, toSm: 'width:96px;text-align:center' + (bad ? ';border-color:#fca5a5;box-shadow:0 0 0 3px rgba(239,68,68,.12)' : ''), toS: 'width:100%' + (bad ? ';border-color:#fca5a5;box-shadow:0 0 0 3px rgba(239,68,68,.12)' : ''),
-      isToday: day === 'today' && !edit,
-      cal: st.cal === false ? 'false' : 'true', toggleCal: () => this.setState({ cal: st.cal === false }),
-      edit, notEdit: !edit,
-      saveTxt: edit ? 'Zapisz zmiany' : 'Zaplanuj', saveDis: bad ? 'true' : 'false', saveSm: 'height:44px;font-weight:600' + (bad ? ';opacity:.5;pointer-events:none' : ''), saveS: bad ? 'opacity:.5;pointer-events:none' : '',
-      tplLocked: edit && !!st.lockNote
-    };
-  }
+  renderVals() { return {}; }
 }
 </script>
 </body>
