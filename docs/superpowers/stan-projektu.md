@@ -5,6 +5,12 @@ Ostatnia aktualizacja: 2026-12-09 (Kalendarz na gotowych komponentach scalony `1
 ## Następny krok (start w nowym czacie)
 
 0. **Dziś i Kalendarz na gotowych komponentach scalone** (PR 50 `e69bc80`, PR 52 `1ad4c50`). Czekają na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji” z `dziennik/2026-12-09.md`. Kolejne ekrany webu przechodzą na shadcn (`src/components/ui/`) przy swoich pakietach, na sygnał Mejsona.
+0a. **Kolejne sekcje webu na gotowych komponentach** (jak Dziś i Kalendarz), każda na sygnał Mejsona: pobrać makiety i notatki ze strony kanwy (plik `project/canvas.json`, notatki „… — z czego się składa”), skopiować do `docs/design/mockups`, zadać pytania z rekomendacją, spec + plan, wykonanie przez subagentów. Wskazówki:
+   - zrzuty makiet w 1440 px: `node .superpowers/shots.mjs docs/design/mockups <katalog> <Nazwa…>` (plik lokalny, poza repo; `pnpm mockups:shots` robi zrzuty w szerokości telefonu);
+   - CLI shadcn 4.24.1 dopisuje fałszywą paczkę `cn` i przepisuje importy na `"cn"`, a czasem próbuje nadpisać `globals.css` i istniejące pliki `ui/*` — cofać, nie nadpisywać; zmiany w kodzie dostawcy oznaczać `// rhytm:`;
+   - ReUI nie ma własnego Button; ReUI Event Calendar stoi na Base UI (Mejson 9.12: nie instalujemy, nasza siatka);
+   - wygląd sprawdzać na tymczasowej stronie `src/app/dev/…` z danymi przykładowymi (bez logowania), usuwać przed commitem; działający `pnpm dev` potrafi serwować stary HTML (plakietka „1 Issue”) — restart;
+   - trailer commitów: `Co-Authored-By` + `Claude-Session:` z linkiem do bieżącej sesji (wymóg `CLAUDE.md`).
 1. **Etap 8 web: Filmy i seriale**, nowy moduł, na sygnał Mejsona. Gałąź `feat/northwind-etap-8-filmy` od `main`.
    - Najpierw krótki projekt modelu danych w `specs/` (etap 8–12 to małe osobne aplikacje, nie szablony tabel; do ich czasu moduł nie pojawia się w katalogu).
    - Decyzja Mejsona (4.12): Filmy od początku mają pola **Sezon** i **Odcinek**, żeby karta „Oglądam teraz” z przyciskami „+1 odcinek” i „Koniec sezonu” działała.
