@@ -185,7 +185,7 @@ test.describe("kalendarz (web)", () => {
     await page.goto(TYDZIEN);
 
     await blok(page, "Fryzjer").click();
-    await page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("button", { name: "Usuń" }).click();
+    await page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("button", { name: "Usuń", exact: true }).click();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(blok(page, "Fryzjer")).toBeHidden();
     await expect(page.getByText("Usunięto „Fryzjer”")).toBeVisible();
@@ -211,7 +211,7 @@ test.describe("kalendarz (web)", () => {
     await page.goto(TYDZIEN);
 
     await blok(page, "Zakupy").click();
-    await page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("button", { name: "Usuń" }).click();
+    await page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("button", { name: "Usuń", exact: true }).click();
     await expect(blok(page, "Zakupy")).toBeHidden();
     await expect
       .poll(async () => {

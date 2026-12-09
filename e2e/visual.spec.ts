@@ -501,9 +501,10 @@ test.describe("ekrany z sesją", () => {
     const wpis = page.getByRole("button", { name: "Netflix · 43,00 zł" });
     await expect(wpis).toBeVisible();
     await wpis.click();
+    // Web: dymek z makiety CMCalendarRenewal (odnowienie tylko do podglądu w kalendarzu)
     await expect(
       page.getByRole("dialog", { name: "Odnowienie Netflix" }),
-    ).toContainText("Tylko podgląd");
+    ).toContainText("w kalendarzu tylko je widać");
     await zrzut(page, "kalendarz-dymek-odnowienia", projekt);
 
     await page.goto(`/kalendarz?widok=miesiac&data=${WTOREK}`);
