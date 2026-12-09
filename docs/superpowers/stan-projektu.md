@@ -1,10 +1,16 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-09 (Dziś na gotowych komponentach scalony `e69bc80`, PR 50; Dziś v3 scalony `b65029e`; czeka na sprawdzenie przez Mejsona).
+Ostatnia aktualizacja: 2026-12-09 (Kalendarz na gotowych komponentach scalony `1ad4c50`, PR 52; Dziś na gotowych komponentach `e69bc80`; czekają na sprawdzenie przez Mejsona).
 
 ## Następny krok (start w nowym czacie)
 
-0. **Dziś v3 i Dziś na gotowych komponentach scalone** (`b65029e` PR 48, `e69bc80` PR 50). Czekają na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji” z `dziennik/2026-12-08.md` i `dziennik/2026-12-09.md`. Kolejne ekrany webu przechodzą na shadcn (`src/components/ui/`) przy swoich pakietach.
+0. **Dziś i Kalendarz na gotowych komponentach scalone** (PR 50 `e69bc80`, PR 52 `1ad4c50`). Czekają na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji” z `dziennik/2026-12-09.md`. Kolejne ekrany webu przechodzą na shadcn (`src/components/ui/`) przy swoich pakietach, na sygnał Mejsona.
+0a. **Kolejne sekcje webu na gotowych komponentach** (jak Dziś i Kalendarz), każda na sygnał Mejsona: pobrać makiety i notatki ze strony kanwy (plik `project/canvas.json`, notatki „… — z czego się składa”), skopiować do `docs/design/mockups`, zadać pytania z rekomendacją, spec + plan, wykonanie przez subagentów. Wskazówki:
+   - zrzuty makiet w 1440 px: `node .superpowers/shots.mjs docs/design/mockups <katalog> <Nazwa…>` (plik lokalny, poza repo; `pnpm mockups:shots` robi zrzuty w szerokości telefonu);
+   - CLI shadcn 4.24.1 dopisuje fałszywą paczkę `cn` i przepisuje importy na `"cn"`, a czasem próbuje nadpisać `globals.css` i istniejące pliki `ui/*` — cofać, nie nadpisywać; zmiany w kodzie dostawcy oznaczać `// rhytm:`;
+   - ReUI nie ma własnego Button; ReUI Event Calendar stoi na Base UI (Mejson 9.12: nie instalujemy, nasza siatka);
+   - wygląd sprawdzać na tymczasowej stronie `src/app/dev/…` z danymi przykładowymi (bez logowania), usuwać przed commitem; działający `pnpm dev` potrafi serwować stary HTML (plakietka „1 Issue”) — restart;
+   - trailer commitów: `Co-Authored-By` + `Claude-Session:` z linkiem do bieżącej sesji (wymóg `CLAUDE.md`).
 1. **Etap 8 web: Filmy i seriale**, nowy moduł, na sygnał Mejsona. Gałąź `feat/northwind-etap-8-filmy` od `main`.
    - Najpierw krótki projekt modelu danych w `specs/` (etap 8–12 to małe osobne aplikacje, nie szablony tabel; do ich czasu moduł nie pojawia się w katalogu).
    - Decyzja Mejsona (4.12): Filmy od początku mają pola **Sezon** i **Odcinek**, żeby karta „Oglądam teraz” z przyciskami „+1 odcinek” i „Koniec sezonu” działała.
@@ -61,6 +67,7 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 
 ## W toku
 
+- **Kalendarz na gotowych komponentach (9.12)** scalony `1ad4c50` (PR 52), bez migracji: pasek z zakładkami i warstwami, tydzień/dzień/miesiąc wg makiet CMCalendar*, nowy widok Agenda, popupy i okna na shadcn, usuwanie bloku jednorazowego i edycje z „Cofnij”; panel dnia i filtry kategorii usunięte z webu; telefon bez zmian. Spec `specs/2026-12-09-kalendarz-gotowe-komponenty.md`, plan `plans/2026-12-09-kalendarz-gotowe-komponenty.md`, dziennik `dziennik/2026-12-09.md`.
 - **Dziś na gotowych komponentach (9.12)** scalony `e69bc80` (PR 50), bez migracji: Dziś, jego okna i pasek boczny webu na shadcn/ui, wykresach shadcn (recharts), Kibo Contribution Graph, Magic UI Number Ticker i motion. Spec `specs/2026-12-08-dzis-gotowe-komponenty.md`, plan `plans/2026-12-08-dzis-gotowe-komponenty.md`, dziennik `dziennik/2026-12-09.md`.
 - **Dziś v3 (8.12, gałąź `feat/dzis-v3`)**: nowy ekran Dziś z makiety CMToday z potwierdzaniem bloków („Do potwierdzenia”, „Zostaw albo przenieś”, „Podsumuj dzień”), nowy pasek boczny i górny pasek w całym webie; telefon bez zmian. Spec `specs/2026-12-08-dzis-v3.md`, plan `plans/2026-12-08-dzis-v3.md`, dziennik `dziennik/2026-12-08.md`. Scalony `b65029e` (PR 48); migracja `20261216100000_statusy_blokow.sql` na produkcji (sprawdzone 8.12). Czeka na sprawdzenie przez Mejsona.
 - **Poprawki onboardingu (5.12):** kreator na całą wysokość okna (PR 45, `f04be76`) i kroki bez czekania na serwer, zapis w tle (PR 46, `ceffbbc`). Dziennik `dziennik/2026-12-05.md`.
