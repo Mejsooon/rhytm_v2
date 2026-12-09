@@ -56,6 +56,7 @@ const ZAKRESY: [string, string][] = [
   ["pages", "Strony"],
   ["sport", "Sport"],
   ["hab", "Nawyki"],
+  ["cal", "Kalendarz"],
   ["act", "Akcje"],
 ];
 const GRUPY_ZAKRESU: Record<string, string[] | null> = {
@@ -63,6 +64,7 @@ const GRUPY_ZAKRESU: Record<string, string[] | null> = {
   pages: ["Moduły", "Wiersze stron"],
   sport: ["Sport"],
   hab: ["Nawyki i sen"],
+  cal: ["Kalendarz"],
   act: ["Akcje"],
 };
 
@@ -71,6 +73,7 @@ const PRZEJSCIA_ZAKRESU: Record<string, string[]> = {
   pages: ["Subskrypcje", "Hasła", "Kosz"],
   sport: ["Sport"],
   hab: ["Nawyki i sen", "Archiwum nawyków"],
+  cal: ["Kalendarz"],
 };
 
 const IKONY: Record<string, [string, string]> = {
@@ -98,17 +101,22 @@ function czytajOstatnie(): Pozycja[] {
 
 export function CommandMenu() {
   const [otwarte, setOtwarte] = React.useState(false);
+  // Zakres przy otwarciu: openSearch("cal") z „Szukaj w kalendarzu”, Ctrl K zawsze „Wszystko”
+  const [zakresStartowy, setZakresStartowy] = React.useState("all");
   const sciezka = usePathname();
 
   React.useEffect(() => {
     function klawisz(e: KeyboardEvent) {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
+        setZakresStartowy("all");
         setOtwarte((o) => !o);
       }
     }
     const otworz = (e: Event) => {
       e.preventDefault();
+      const zakres: unknown = (e as CustomEvent<{ zakres?: unknown } | null>).detail?.zakres;
+      setZakresStartowy(typeof zakres === "string" && Object.hasOwn(GRUPY_ZAKRESU, zakres) ? zakres : "all");
       setOtwarte(true);
     };
     window.addEventListener("keydown", klawisz);
@@ -136,21 +144,21 @@ export function CommandMenu() {
         >
           <Dialog.Title className="sr-only">Szukaj</Dialog.Title>
           {/* Zawartość montuje się przy otwarciu, więc każde otwarcie zaczyna od pustego pola */}
-          <Wyniki zamknij={() => setOtwarte(false)} />
+          <Wyniki zakresStartowy={zakresStartowy} zamknij={() => setOtwarte(false)} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
-function Wyniki({ zamknij }: { zamknij: () => void }) {
+function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: () => void }) {
   const router = useRouter();
   const listaId = React.useId();
   const [fraza, setFraza] = React.useState("");
   // Wynik razem z frazą, dla której powstał (stary wynik nie udaje nowego)
   const [wynik, setWynik] = React.useState<{ fraza: string; grupy: SearchGroup[]; blad?: boolean } | null>(null);
   const [wybrany, setWybrany] = React.useState(0);
-  const [zakres, setZakres] = React.useState("all");
+  const [zakres, setZakres] = React.useState(zakresStartowy);
   const [ostatnie] = React.useState(czytajOstatnie);
   const ostatniaFraza = React.useRef("");
 

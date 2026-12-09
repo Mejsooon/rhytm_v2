@@ -1,12 +1,14 @@
 "use client";
 
-// Dymek bloku wg Calendar.dc.html: kategoria, tytuł, termin, zadania wystąpienia, notatka i akcje.
-// BlockDetails to sama treść (użyje jej też arkusz na telefonie), BlockPopover dokłada
-// Radix Popover zakotwiczony przy klikniętym bloku.
+// Dymek bloku wg CMCalendar.dc.html (.popv): kategoria, tytuł, termin, plakietka powtarzania,
+// zadania wystąpienia z odhaczaniem, notatka i stopka „+ Zadanie” / Edytuj / Usuń.
+// Tylko web; telefon ma własny arkusz (MBlockDetail). Radix Popover zakotwiczony przy klikniętym bloku.
 import { useEffect, useRef, useState } from "react";
-import { CheckIcon, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 
-import { Button, Progress, StatusBadge } from "@/components/controls";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Popover,
   PopoverAnchor,
@@ -21,8 +23,39 @@ import type { Occurrence } from "./occurrences";
 import { recurrenceBadge } from "./recurrence-text";
 import { weekdayOf } from "./view-range";
 
-const DNI_KROTKO = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
+// Termin jak w makiecie: „Wtorek, 17 listopada · 10:00–12:30”
+const DNI = [
+  "",
+  "Poniedziałek",
+  "Wtorek",
+  "Środa",
+  "Czwartek",
+  "Piątek",
+  "Sobota",
+  "Niedziela",
+];
+const MIESIACE = [
+  "",
+  "stycznia",
+  "lutego",
+  "marca",
+  "kwietnia",
+  "maja",
+  "czerwca",
+  "lipca",
+  "sierpnia",
+  "września",
+  "października",
+  "listopada",
+  "grudnia",
+];
 const PREFIKS_TYMCZASOWY = "tmp-";
+// Plakietka stanu wg STS z makiety: trwa i zrobione zielone, zaplanowane szare
+const STAN_ZIELONY = "bg-[#ecf5ee] text-[#2f5239]";
+const STAN_SZARY = "bg-[#f4f4f5] text-[#52525b]";
+// .btn.s z makiety: 30 px, promień 8 px, 13 px
+const PRZYCISK =
+  "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px] has-[>svg]:px-2.5";
 
 // Dymek zmienia tylko zadania, więc działa z każdym magazynem, który je ma
 // (kalendarz: CalendarData, Dziś: TodayData)
@@ -33,31 +66,52 @@ type ApplyOptimistic = (
   akcja: () => Promise<ActionResult>,
 ) => Promise<boolean>;
 
-type Wlasciwosci = {
+export function BlockPopover({
+  occurrence: o,
+  tasks,
+  category,
+  clock,
+  today,
+  nowMinutes,
+  applyOptimistic,
+  onEdit,
+  onDelete,
+  onClose,
+  align = "start",
+  side = "right",
+}: {
   occurrence: Occurrence;
   // Wszystkie zadania kalendarza (z optymistycznymi zmianami); dymek wybiera swoje
   tasks: TaskRow[];
   category?: CategoryRow;
   clock: "24" | "12";
+  // „Dziś” i minuta w strefie profilu: z nich stan „Trwa” jak w siatce
+  today: string;
+  nowMinutes: number;
   applyOptimistic: ApplyOptimistic;
   onEdit: () => void;
   onDelete: () => void;
-};
-// Wyrównanie dymku do kotwicy: "end" (dół dymku przy dole kotwicy) otwiera go w górę
-type Wyrownanie = { align?: "start" | "end" };
-
-export function BlockDetails({
-  occurrence: o,
-  tasks,
-  category,
-  clock,
-  applyOptimistic,
-  onEdit,
-  onDelete,
-  onClose,
-}: Wlasciwosci & { onClose: () => void }) {
+  onClose: () => void;
+  // Wyrównanie dymku do kotwicy: "end" (dół dymku przy dole kotwicy) otwiera go w górę
+  align?: "start" | "end";
+  // Strona dymka względem bloku; Agenda ma wiersze na całą szerokość, więc otwiera pod wierszem
+  side?: "right" | "bottom";
+}) {
   const [nowy, setNowy] = useState("");
+  // Pole nowego zadania pokazuje „+ Zadanie” w stopce
+  const [dodawanie, setDodawanie] = useState(false);
   const licznikTymczasowych = useRef(0);
+
+  // Kotwica to przycisk bloku w siatce, szukany po kluczu wystąpienia (element mógł zostać
+  // podmieniony przy odświeżeniu); bez niego dymek się zamyka
+  const kotwica = document.querySelector<HTMLElement>(
+    `[data-occurrence-key="${o.key}"]`,
+  );
+  const anchor = kotwica?.isConnected ? kotwica : null;
+  useEffect(() => {
+    if (!anchor) onClose();
+  });
+  if (!anchor) return null;
 
   // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
   const dataOryginalna = o.key.slice(o.blockId.length + 1);
@@ -66,14 +120,18 @@ export function BlockDetails({
       (t) => t.block_id === o.blockId && t.occurrence_date === dataOryginalna,
     )
     .sort((a, b) => a.position - b.position);
-  const { done, total } = occurrenceProgress(tasks, o.blockId, dataOryginalna);
-  const procent = total > 0 ? Math.round((done / total) * 100) : 0;
 
   const czas = Math.min(o.durationMin, 1440 - o.startMin);
   const koniec = o.startMin + czas;
   const godziny = `${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}–${formatClockTime(Math.floor(koniec / 60), koniec % 60, clock)}`;
   const [, miesiac, dzien] = o.date.split("-").map(Number);
-  const kiedy = `${DNI_KROTKO[weekdayOf(o.date)]} ${dzien}.${String(miesiac).padStart(2, "0")} · ${godziny}`;
+  const kiedy = `${DNI[weekdayOf(o.date)]}, ${dzien} ${MIESIACE[miesiac]} · ${godziny}`;
+  const kolor = category?.color ?? "#a3a3a3";
+  // Stan jak w siatce (time-grid): trwa teraz > wszystkie zadania odhaczone > zaplanowane
+  const postep = occurrenceProgress(tasks, o.blockId, dataOryginalna);
+  const zrobiony = postep.total > 0 && postep.done === postep.total;
+  const trwa = o.date === today && o.startMin <= nowMinutes && nowMinutes < koniec;
+  const stan = trwa ? "Trwa" : zrobiony ? "Zrobione" : "Zaplanowane";
 
   function przelacz(zadanie: TaskRow) {
     const wykonane = !zadanie.done;
@@ -118,175 +176,6 @@ export function BlockDetails({
     );
   }
 
-  // Dymek na webie (.pop z CToday): sekcje mają własny padding 16 px, stopka na szarym tle.
-  // Na telefonie ta sama treść siedzi w arkuszu FormDialog, który ma własny padding — tam bez niego.
-  return (
-    <div className="flex flex-col gap-3.5 text-sm">
-      <div className="flex items-start gap-2.5 min-[800px]:px-4 min-[800px]:pt-4">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          {/* .cp-cat: kapsułka kategorii z kropką, tło i tekst w kolorze kategorii */}
-          <span
-            className="inline-flex h-6 w-fit items-center gap-1.5 rounded-[7px] px-2 text-xs font-semibold"
-            style={{
-              background: `${category?.color ?? "#a3a3a3"}1a`,
-              color: category?.color ?? "#525252",
-            }}
-          >
-            <span
-              aria-hidden="true"
-              className="size-[7px] flex-none rounded-full"
-              style={{ background: category?.color ?? "#a3a3a3" }}
-            />
-            {category?.name ?? "Bez kategorii"}
-          </span>
-          <span className="text-base leading-[1.3] font-semibold break-words">
-            {o.title}
-          </span>
-          <span className="text-xs text-muted-foreground tabular-nums">{kiedy}</span>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          icon
-          aria-label="Zamknij"
-          onClick={onClose}
-          className="max-[799px]:hidden"
-        >
-          <X size={16} aria-hidden="true" />
-        </Button>
-      </div>
-
-      <div className="flex flex-col gap-2 min-[800px]:px-4">
-        <div className="flex items-center justify-between">
-          {/* .lbl */}
-          <span className="text-xs font-medium text-muted-foreground">Zadania</span>
-          <span className="text-xs text-muted-foreground tabular-nums">{`${done} z ${total}`}</span>
-        </div>
-        <Progress value={procent} max={100} ariaLabel="Postęp zadań" />
-        {total === 0 && (
-          <span className="py-1.5 text-xs text-muted-foreground">
-            Brak zadań w tym bloku.
-          </span>
-        )}
-        {zadania.map((t) => {
-          const tymczasowe = t.id.startsWith(PREFIKS_TYMCZASOWY);
-          return (
-            <div
-              key={t.id}
-              className="group flex min-h-[30px] items-center gap-1 max-[799px]:min-h-11"
-            >
-              <label
-                className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-sm ${
-                  t.done ? "text-muted-foreground line-through" : "text-foreground"
-                }`}
-              >
-                {/* Natywne pole wyglądające jak checkbox z coss.css (16 px, zaznaczone primary) */}
-                <span className="relative flex size-4 flex-none">
-                  <input
-                    type="checkbox"
-                    checked={t.done}
-                    disabled={tymczasowe}
-                    onChange={() => przelacz(t)}
-                    className="peer m-0 size-4 flex-none cursor-pointer appearance-none rounded-[4px] border border-field-border bg-white shadow-xs outline-none checked:border-primary checked:bg-primary focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-[.64]"
-                  />
-                  <CheckIcon
-                    aria-hidden="true"
-                    strokeWidth={3}
-                    className="pointer-events-none absolute inset-0 m-auto hidden size-3 text-primary-foreground peer-checked:block"
-                  />
-                </span>
-                <span className="min-w-0 break-words">{t.title}</span>
-              </label>
-              {/* × na webie z myszą pojawia się po najechaniu na wiersz lub przy fokusie w nim;
-                  bez hovera (tablet dotykowy ≥ 800 px, telefon) jest widoczny stale */}
-              <Button
-                variant="ghost"
-                size="xs"
-                icon
-                aria-label={`Usuń zadanie ${t.title}`}
-                disabled={tymczasowe}
-                onClick={() => usun(t)}
-                className="text-muted-foreground hover:text-destructive-foreground max-[799px]:size-11 min-[800px]:[@media(hover:hover)]:opacity-0 min-[800px]:group-hover:opacity-100 min-[800px]:group-focus-within:opacity-100 focus-visible:opacity-100"
-              >
-                <X size={14} aria-hidden="true" />
-              </Button>
-            </div>
-          );
-        })}
-        {/* .igroup 30 px z ikoną + */}
-        <label className="mt-0.5 flex h-[30px] items-center gap-2 rounded-md border border-field-border bg-white bg-clip-padding px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo max-[799px]:h-11">
-          <Plus size={14} aria-hidden="true" className="flex-none" />
-          <input
-            type="text"
-            aria-label="Nowe zadanie"
-            placeholder="Dodaj zadanie"
-            value={nowy}
-            onChange={(e) => setNowy(e.target.value)}
-            onKeyDown={(e) => {
-              // Enter zatwierdzający wybór znaku w IME nie dodaje zadania
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                dodaj();
-              }
-            }}
-            className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-foreground outline-0 placeholder:text-faint-foreground"
-          />
-        </label>
-      </div>
-
-      {o.note && (
-        <div className="max-[799px]:border-t max-[799px]:border-border max-[799px]:pt-2.5 min-[800px]:px-4">
-          <div className="text-xs font-medium text-muted-foreground">Notatka</div>
-          <p className="mt-1 mb-0 text-sm leading-normal break-words whitespace-pre-wrap text-soft-foreground">
-            {o.note}
-          </p>
-        </div>
-      )}
-
-      <div className="flex items-center gap-2 border-t border-border pt-3 min-[800px]:rounded-b-[13px] min-[800px]:bg-[#fafafa] min-[800px]:px-4 min-[800px]:pb-3">
-        <Button size="sm" onClick={onEdit} className="max-[799px]:h-11">
-          Edytuj
-        </Button>
-        <Button
-          size="sm"
-          variant="destructive-outline"
-          onClick={onDelete}
-          className="max-[799px]:h-11"
-        >
-          Usuń
-        </Button>
-        {o.recurrence && (
-          <StatusBadge tone="gray" className="ml-auto">
-            {recurrenceBadge(o.recurrence)}
-          </StatusBadge>
-        )}
-      </div>
-    </div>
-  );
-}
-
-export function BlockPopover({
-  onClose,
-  align = "start",
-  side = "right",
-  ...reszta
-}: Wlasciwosci &
-  Wyrownanie & {
-    onClose: () => void;
-    // Strona dymka względem bloku; Dziś ma bloki na całą szerokość, więc otwiera pod/nad blokiem
-    side?: "right" | "bottom";
-  }) {
-  // Kotwica to przycisk bloku w siatce, szukany po kluczu wystąpienia (element mógł zostać
-  // podmieniony przy odświeżeniu); bez niego dymek się zamyka
-  const kotwica = document.querySelector<HTMLElement>(
-    `[data-occurrence-key="${reszta.occurrence.key}"]`,
-  );
-  const anchor = kotwica?.isConnected ? kotwica : null;
-  useEffect(() => {
-    if (!anchor) onClose();
-  });
-  if (!anchor) return null;
-
   return (
     <Popover open onOpenChange={(otwarty) => !otwarty && onClose()}>
       <PopoverAnchor virtualRef={{ current: anchor }} />
@@ -297,7 +186,7 @@ export function BlockPopover({
         // a przy dolnej przesuwa dymek w górę (collisionPadding)
         side={side}
         align={align}
-        sideOffset={10}
+        sideOffset={8}
         collisionPadding={12}
         onInteractOutside={(e) => {
           // Klik w ten sam blok zamyka dymek (przełącza go onBlockClick), nie otwiera od nowa
@@ -308,10 +197,153 @@ export function BlockPopover({
           e.preventDefault();
           if (anchor.isConnected) anchor.focus();
         }}
-        // .pop: promień 12 px, ramka border, cień shadow-lg, bez paddingu (sekcje mają własny)
-        className="max-h-(--radix-popover-content-available-height) w-[310px] overflow-y-auto rounded-[14px] border-border p-0 shadow-lg"
+        // .popv: 300 px, padding 14 px, promień 12 px, ramka #e4e4e7, cień 0 16px 40px
+        className="relative flex max-h-(--radix-popover-content-available-height) w-[300px] flex-col overflow-y-auto rounded-[12px] border-[#e4e4e7] p-3.5 text-sm shadow-[0_16px_40px_rgba(16,24,40,.16)]"
       >
-        <BlockDetails {...reszta} onClose={onClose} />
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Zamknij"
+          onClick={onClose}
+          className="absolute top-2.5 right-2.5 size-[26px] rounded-[6px] text-[#52525b] hover:bg-[#f4f4f5]"
+        >
+          <X className="size-3.5" aria-hidden="true" />
+        </Button>
+        {/* .pill w kolorze kategorii z kropką */}
+        <Badge
+          className="h-6 gap-1.5 px-[9px]"
+          style={{
+            background: `${kolor}1a`,
+            color: category?.color ?? "#525252",
+          }}
+        >
+          <span
+            aria-hidden="true"
+            className="size-1.5 rounded-full bg-current"
+          />
+          {category?.name ?? "Bez kategorii"}
+        </Badge>
+        <h3 className="mt-1.5 mb-0.5 pr-7 text-base leading-[22px] font-semibold break-words">
+          {o.title}
+        </h3>
+        <span className="text-[13px] leading-[18px] text-[#52525b] tabular-nums">
+          {kiedy}
+        </span>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <Badge
+            className={`h-6 gap-1.5 px-[9px] ${trwa || zrobiony ? STAN_ZIELONY : STAN_SZARY}`}
+          >
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-current"
+            />
+            {stan}
+          </Badge>
+          <Badge className="h-6 bg-[#f4f4f5] px-[9px] text-[#52525b]">
+            {o.recurrence
+              ? recurrenceBadge(o.recurrence).slice(2)
+              : "jednorazowy"}
+          </Badge>
+        </div>
+
+        {/* .tks: wiersze 6×4 px, 13 px, szare tło po najechaniu */}
+        {zadania.length > 0 && (
+          <ul className="mt-3 mb-0 flex list-none flex-col gap-0.5 p-0">
+            {zadania.map((t) => {
+              const tymczasowe = t.id.startsWith(PREFIKS_TYMCZASOWY);
+              return (
+                <li
+                  key={t.id}
+                  className="group flex items-center gap-1 rounded-[6px] px-1 py-1.5 text-[13px] hover:bg-[#fafafa]"
+                >
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                    {/* .chk: 18 px, promień 5 px, ramka 1,5 px; zaznaczone zielone #3f7350 */}
+                    <Checkbox
+                      checked={t.done}
+                      disabled={tymczasowe}
+                      onCheckedChange={() => przelacz(t)}
+                      className="size-[18px] rounded-[5px] border-[1.5px] border-[#c4c4cc] bg-white shadow-none data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white [&_svg]:size-[11px] [&_svg]:stroke-[3]"
+                    />
+                    <span
+                      className={`min-w-0 break-words ${t.done ? "text-[#71717a] line-through" : ""}`}
+                    >
+                      {t.title}
+                    </span>
+                  </label>
+                  {/* × z myszą pojawia się po najechaniu na wiersz lub przy fokusie w nim; bez hovera stale */}
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Usuń zadanie ${t.title}`}
+                    disabled={tymczasowe}
+                    onClick={() => usun(t)}
+                    className="text-muted-foreground hover:text-[#b42318] focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"
+                  >
+                    <X className="size-3.5" aria-hidden="true" />
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {zadania.length === 0 && !dodawanie && (
+          <p className="mt-2.5 mb-0 text-[13px] leading-[18px] text-[#52525b]">
+            Brak zadań. Dodaj pierwsze.
+          </p>
+        )}
+        {dodawanie && (
+          <input
+            type="text"
+            aria-label="Nowe zadanie"
+            placeholder="Dodaj zadanie"
+            autoFocus
+            value={nowy}
+            onChange={(e) => setNowy(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter zatwierdzający wybór znaku w IME nie dodaje zadania
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                dodaj();
+              }
+            }}
+            className="mt-2 h-[30px] rounded-[8px] border border-[#e4e4e7] bg-white px-2.5 text-[13px] outline-none placeholder:text-faint-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          />
+        )}
+
+        {o.note && (
+          <p className="mt-2.5 mb-0 text-[13px] leading-[18px] break-words whitespace-pre-wrap text-[#52525b]">
+            {o.note}
+          </p>
+        )}
+
+        {/* .pf: kreska #f0f0f2, odstęp 6 px; Usuń jako czerwony ghost */}
+        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#f0f0f2] pt-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDodawanie(true)}
+            className={PRZYCISK}
+          >
+            <Plus className="size-[13px]" aria-hidden="true" />
+            Zadanie
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onEdit}
+            className={PRZYCISK}
+          >
+            Edytuj
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onDelete}
+            className={`${PRZYCISK} text-[#b42318] hover:bg-[#f4f4f5] hover:text-[#b42318]`}
+          >
+            Usuń
+          </Button>
+        </div>
       </PopoverContent>
     </Popover>
   );

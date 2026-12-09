@@ -1,12 +1,14 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createBlock, changeOccurrence, createCategory } = vi.hoisted(() => ({
+const { createBlock, changeOccurrence, createCategory, toast } = vi.hoisted(() => ({
   createBlock: vi.fn(),
   changeOccurrence: vi.fn(),
   createCategory: vi.fn(),
+  toast: vi.fn(),
 }));
+vi.mock("sonner", () => ({ toast: Object.assign(toast, { error: vi.fn() }) }));
 vi.mock("./actions", () => ({ createBlock, changeOccurrence }));
 vi.mock("@/features/categories/actions", () => ({ createCategory }));
 
@@ -87,7 +89,7 @@ describe("BlockDialog", () => {
       screen.getByRole("dialog", { name: "Nowy blok" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Dzień" })).toHaveTextContent(
-      /^wt 17\.11\.2026$/,
+      /^wt\. 17 lis$/,
     );
     expect(screen.getByRole("button", { name: "Od" })).toHaveTextContent(
       "10:00",
@@ -95,19 +97,23 @@ describe("BlockDialog", () => {
     expect(screen.getByRole("button", { name: "Do" })).toHaveTextContent(
       "11:00",
     );
-    expect(screen.getByRole("button", { name: "Studia" })).toBeInTheDocument();
+    // Kategorie: ToggleGroup chipów (radio) z kropką
     expect(
-      screen.queryByRole("button", { name: "Sport" }),
-    ).not.toBeInTheDocument();
+      within(screen.getByRole("radiogroup", { name: "Kategoria" })).getByRole("radio", { name: "Studia" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Sport" })).not.toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Przypomnienie" })).toBeChecked();
   });
 
-  it("pusty tytuł blokuje „Zapisz blok”", async () => {
+  it("pusty tytuł: „Dodaj blok” pokazuje błąd pola i nic nie zapisuje", async () => {
     wyrenderuj();
-    const zapisz = screen.getByRole("button", { name: "Zapisz blok" });
-    expect(zapisz).toBeDisabled();
+    expect(screen.queryByText("Podaj tytuł bloku.")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
+    expect(screen.getByText("Podaj tytuł bloku.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Tytuł")).toHaveAttribute("aria-invalid", "true");
+    expect(createBlock).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText("Tytuł"), "Algebra");
-    expect(zapisz).toBeEnabled();
+    expect(screen.queryByText("Podaj tytuł bloku.")).not.toBeInTheDocument();
   });
 
   it("zmiana „od” przesuwa „do” z zachowaniem czasu trwania", async () => {
@@ -129,19 +135,20 @@ describe("BlockDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "09" }));
     await userEvent.click(screen.getByRole("button", { name: ":00" }));
     expect(
-      screen.getByText("Koniec musi być co najmniej 15 minut po początku."),
+      screen.getByText("Godzina „Do” musi być później niż „Od”."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Zapisz blok" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Dodaj blok" })).toBeDisabled();
   });
 
-  it("„Własne…” bez dni blokuje zapis", async () => {
+  it("„Wybrane dni” bez dni blokuje zapis", async () => {
     wyrenderuj("create", { ...NOWY, title: "X" });
-    await userEvent.click(screen.getByRole("radio", { name: "Własne…" }));
-    // Domyślnie zaznaczony dzień daty (wt); odznaczenie zostawia zero dni
-    await userEvent.click(screen.getByRole("button", { name: "wt" }));
-    expect(screen.getByRole("button", { name: "Zapisz blok" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "pt" }));
-    expect(screen.getByRole("button", { name: "Zapisz blok" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("radio", { name: "Wybrane dni" }));
+    // Dni tygodnia: ToggleGroup type="multiple" (przyciski z aria-pressed); domyślnie dzień daty (wt)
+    expect(screen.getByRole("button", { name: "Wtorek" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Wtorek" }));
+    expect(screen.getByRole("button", { name: "Dodaj blok" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Piątek" }));
+    expect(screen.getByRole("button", { name: "Dodaj blok" })).toBeEnabled();
   });
 
   it("podsumowanie „Co tydzień” z datą końca to zdanie z makiety", () => {
@@ -158,7 +165,9 @@ describe("BlockDialog", () => {
 
   it("podsumowanie zmienia się na żywo z wyborem powtarzania", async () => {
     wyrenderuj();
-    expect(screen.getByText(/^Jednorazowy blok\./)).toBeInTheDocument();
+    // Jednorazowo: bez podsumowania (makieta)
+    expect(screen.getByRole("radio", { name: "Jednorazowo" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByText(/Każde powtórzenie/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Dni robocze" }));
     expect(screen.getByText(/^Pon–pt, bez końca\./)).toBeInTheDocument();
   });
@@ -167,12 +176,12 @@ describe("BlockDialog", () => {
     createBlock.mockResolvedValue({ ok: true, id: "b9" });
     const { onSaved } = wyrenderuj();
     await userEvent.type(screen.getByLabelText("Tytuł"), "  Algebra ");
-    await userEvent.click(screen.getByRole("button", { name: "Studia" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Studia" }));
     await userEvent.type(screen.getByLabelText(/Notatka/), "Rozdział 3");
     await userEvent.click(
       screen.getByRole("switch", { name: "Przypomnienie" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz blok" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     expect(createBlock).toHaveBeenCalledWith({
       title: "Algebra",
       categoryId: "c1",
@@ -184,6 +193,69 @@ describe("BlockDialog", () => {
       remind: false,
     });
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(toast).toHaveBeenCalledWith(
+      "Dodano „Algebra” · wt. 17 lis 10:00",
+      expect.objectContaining({ action: expect.objectContaining({ label: "Cofnij" }) }),
+    );
+  });
+
+  it("„Cofnij” w toaście po dodaniu usuwa nowy blok i woła onUndone", async () => {
+    createBlock.mockResolvedValue({ ok: true, id: "b9" });
+    changeOccurrence.mockResolvedValue({ ok: true });
+    const onUndone = vi.fn();
+    render(
+      <BlockDialog
+        mode="create"
+        initial={{ ...NOWY, title: "Algebra", recurrence: { freq: "weekdays" }, date: "2026-11-21" }}
+        categories={KATEGORIE}
+        clock="24"
+        weekStart="mon"
+        today="2026-11-17"
+        onSaved={vi.fn()}
+        onCancel={vi.fn()}
+        onUndone={onUndone}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    const [tekst, opcje] = toast.mock.calls[0];
+    expect(tekst).toBe("Dodano „Algebra” · sob. 21 lis 10:00 · powtarza się");
+    // To samo id co toast edycji: późniejsza edycja albo przeciągnięcie zabiera to „Cofnij”
+    expect(opcje.id).toBe("edycja-bloku-b9");
+    opcje.action.onClick();
+    // Seria dni roboczych z soboty startuje w poniedziałek: usuwamy cały blok od tego dnia
+    expect(changeOccurrence).toHaveBeenCalledWith({
+      blockId: "b9",
+      date: "2026-11-23",
+      scope: "all",
+      delete: true,
+    });
+    await waitFor(() => expect(onUndone).toHaveBeenCalled());
+  });
+
+  it("zapis w ukrytej kategorii pokazuje toast, bo blok zniknie z kalendarza", async () => {
+    createBlock.mockResolvedValue({ ok: true, id: "b9" });
+    const onSaved = vi.fn();
+    render(
+      <BlockDialog
+        mode="create"
+        initial={NOWY}
+        categories={[{ ...KATEGORIE[0], hidden: true }, KATEGORIE[1]]}
+        clock="24"
+        weekStart="mon"
+        today="2026-11-17"
+        onSaved={onSaved}
+        onCancel={vi.fn()}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText("Tytuł"), "Algebra");
+    await userEvent.click(screen.getByRole("radio", { name: "Studia" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(toast).toHaveBeenCalledWith(
+      "Blok zapisany w ukrytej kategorii „Studia”.",
+      expect.objectContaining({ action: expect.objectContaining({ label: "Cofnij" }) }),
+    );
   });
 
   it("błąd akcji pokazuje komunikat i nie zamyka okna", async () => {
@@ -192,7 +264,7 @@ describe("BlockDialog", () => {
       message: "Nowe powtarzanie musi obejmować ten dzień.",
     });
     const { onSaved } = wyrenderuj("create", { ...NOWY, title: "X" });
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz blok" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     expect(
       await screen.findByText("Nowe powtarzanie musi obejmować ten dzień."),
     ).toBeInTheDocument();
@@ -215,8 +287,8 @@ describe("BlockDialog", () => {
       await screen.findByRole("dialog", { name: "Nowy blok" }),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Tytuł")).toHaveValue("Hiszpański");
-    expect(screen.getByRole("button", { name: "Języki" })).toHaveAttribute(
-      "aria-pressed",
+    expect(screen.getByRole("radio", { name: "Języki" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
   });
@@ -231,7 +303,7 @@ describe("BlockDialog", () => {
     expect(screen.getByLabelText("Tytuł")).toHaveValue("Zostaje");
   });
 
-  it("edycja bloku cyklicznego: „Zapisz blok” otwiera zakres; „To i następne” woła changeOccurrence", async () => {
+  it("edycja bloku cyklicznego: „Zapisz zmiany” otwiera zakres; „To i następne” woła changeOccurrence", async () => {
     changeOccurrence.mockResolvedValue({ ok: true });
     const { onSaved } = wyrenderuj("edit", CYKLICZNY);
     expect(
@@ -239,16 +311,16 @@ describe("BlockDialog", () => {
     ).toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText("Tytuł"));
     await userEvent.type(screen.getByLabelText("Tytuł"), "rhytm — UI");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz blok" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(changeOccurrence).not.toHaveBeenCalled();
     expect(
       screen.getByRole("dialog", {
-        name: "Zmieniasz blok, który się powtarza",
+        name: "Zapisać zmianę w bloku cyklicznym?",
       }),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText(/To i następne/));
     await userEvent.click(
-      screen.getByRole("button", { name: "Zapisz zmianę" }),
+      screen.getByRole("button", { name: "Zapisz" }),
     );
     expect(changeOccurrence).toHaveBeenCalledWith({
       blockId: "b1",
@@ -261,7 +333,7 @@ describe("BlockDialog", () => {
 
   it("Anuluj w oknie zakresu nic nie zapisuje i wraca do formularza", async () => {
     wyrenderuj("edit", CYKLICZNY);
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz blok" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
     expect(changeOccurrence).not.toHaveBeenCalled();
     expect(
@@ -271,8 +343,8 @@ describe("BlockDialog", () => {
 
   it("zmiana kategorii, notatki lub przypomnienia wyłącza „Tylko to wystąpienie”", async () => {
     wyrenderuj("edit", CYKLICZNY);
-    await userEvent.click(screen.getByRole("button", { name: "Studia" }));
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz blok" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Studia" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(screen.getByLabelText(/Tylko to wystąpienie/)).toBeDisabled();
     expect(
       screen.getByText(
@@ -286,8 +358,89 @@ describe("BlockDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Od" }));
     await userEvent.click(screen.getByRole("button", { name: "11" }));
     await userEvent.click(screen.getByRole("button", { name: ":00" }));
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz blok" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(screen.getByLabelText(/Tylko to wystąpienie/)).toBeEnabled();
+  });
+
+  it("„Cofnij” po edycji bloku jednorazowego zapisuje z powrotem poprzednie wartości", async () => {
+    changeOccurrence.mockResolvedValue({ ok: true });
+    const onUndone = vi.fn();
+    render(
+      <BlockDialog
+        mode="edit"
+        initial={{ ...NOWY, title: "Algebra", categoryId: "c1", note: "stara", blockId: "b2", occurrenceDate: "2026-11-17" }}
+        categories={KATEGORIE}
+        clock="24"
+        weekStart="mon"
+        today="2026-11-17"
+        onSaved={vi.fn()}
+        onCancel={vi.fn()}
+        onUndone={onUndone}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText("Tytuł"), "!");
+    await userEvent.click(screen.getByRole("radio", { name: "Projekty" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dzień" }));
+    await userEvent.click(screen.getByRole("button", { name: "Jutro" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    const [tekst, opcje] = toast.mock.calls[0];
+    expect(tekst).toBe("Zapisano „Algebra!”");
+    changeOccurrence.mockClear();
+    opcje.action.onClick();
+    // Blok jednorazowy po przesunięciu ma wystąpienie pod nową datą
+    expect(changeOccurrence).toHaveBeenCalledWith({
+      blockId: "b2",
+      date: "2026-11-18",
+      scope: "all",
+      patch: { title: "Algebra", categoryId: "c1", date: "2026-11-17" },
+    });
+    await waitFor(() => expect(onUndone).toHaveBeenCalled());
+  });
+
+  it("„Cofnij” po zmianie „Tylko to wystąpienie” przywraca wyjątek pod oryginalną datą", async () => {
+    changeOccurrence.mockResolvedValue({ ok: true });
+    wyrenderuj("edit", CYKLICZNY);
+    await userEvent.click(screen.getByRole("button", { name: "Od" }));
+    await userEvent.click(screen.getByRole("button", { name: "11" }));
+    await userEvent.click(screen.getByRole("button", { name: ":00" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    const [tekst, opcje] = toast.mock.calls[0];
+    expect(tekst).toBe("Zapisano „rhytm — kod” · tylko wt. 17 lis");
+    changeOccurrence.mockClear();
+    opcje.action.onClick();
+    expect(changeOccurrence).toHaveBeenCalledWith({
+      blockId: "b1",
+      date: "2026-11-17",
+      scope: "this",
+      patch: { startMin: 600 },
+    });
+  });
+
+  it("toast edycji ma jedno id na blok, więc nowa edycja zastępuje stare „Cofnij”", async () => {
+    changeOccurrence.mockResolvedValue({ ok: true });
+    wyrenderuj("edit", { ...NOWY, title: "Algebra", blockId: "b2", occurrenceDate: "2026-11-17" });
+    await userEvent.type(screen.getByLabelText("Tytuł"), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0][1]).toEqual(expect.objectContaining({ id: "edycja-bloku-b2" }));
+  });
+
+  it.each([
+    ["To i następne", "following"],
+    ["Wszystkie wystąpienia", "all"],
+  ])("„%s”: toast bez „Cofnij” (podział serii albo usunięte zadania)", async (opcja) => {
+    changeOccurrence.mockResolvedValue({ ok: true });
+    wyrenderuj("edit", CYKLICZNY);
+    await userEvent.clear(screen.getByLabelText("Tytuł"));
+    await userEvent.type(screen.getByLabelText("Tytuł"), "rhytm — UI");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await userEvent.click(screen.getByLabelText(new RegExp(opcja)));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0][1]).toEqual({ id: "edycja-bloku-b1", action: undefined });
   });
 
   it("edycja bloku jednorazowego zapisuje od razu, bez okna zakresu", async () => {
@@ -299,7 +452,7 @@ describe("BlockDialog", () => {
       occurrenceDate: "2026-11-17",
     });
     await userEvent.type(screen.getByLabelText("Tytuł"), "!");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz blok" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(changeOccurrence).toHaveBeenCalledWith({
       blockId: "b2",
       date: "2026-11-17",
@@ -308,22 +461,22 @@ describe("BlockDialog", () => {
     });
   });
 
-  it("Dzień, Od i Do jak w CBlockDialog: pola pełnej szerokości kolumny; „Powtarzaj do” bez zmian", async () => {
-    wyrenderuj();
-    for (const nazwa of ["Dzień", "Od", "Do"]) {
-      expect(screen.getByRole("button", { name: nazwa })).toHaveClass("w-full");
-    }
-    await userEvent.click(screen.getByRole("radio", { name: "Co tydzień" }));
-    expect(
-      screen.getByRole("button", { name: "Powtarzaj do" }),
-    ).not.toHaveClass("w-full");
+  it("Dzień: dymek z kalendarzem i skrótami Dziś / Jutro; Od / Do co 15 minut z długością bloku", async () => {
+    wyrenderuj("create", { ...NOWY, durationMin: 90 });
+    expect(screen.getByText("1 h 30 min")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Dzień" }));
+    expect(screen.getByRole("dialog", { name: "Wybierz dzień" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Jutro" }));
+    expect(screen.getByRole("button", { name: "Dzień" })).toHaveTextContent("śr. 18 lis");
+    await userEvent.click(screen.getByRole("button", { name: "Do" }));
+    // Krok minut 15: :00 :15 :30 :45; stopka z długością bloku
+    expect(screen.getByRole("button", { name: ":45" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ":05" })).not.toBeInTheDocument();
+    expect(screen.getByText("Długość: 1 h 30 min")).toBeInTheDocument();
   });
 
   it("Anuluj i ✕ wołają onCancel", async () => {
     const { onCancel } = wyrenderuj();
-    // „Anuluj” bez ramki (ghost, .btng z makiet)
-    expect(screen.getByRole("button", { name: "Anuluj" })).toHaveClass("border-transparent", "bg-transparent", "hover:bg-accent");
-    expect(screen.getByRole("button", { name: "Anuluj" }).className).not.toContain("border-input");
     await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
     await userEvent.click(screen.getByRole("button", { name: "Zamknij" }));
     expect(onCancel).toHaveBeenCalledTimes(2);
@@ -340,7 +493,7 @@ describe("BlockDialog", () => {
     expect(screen.getByRole("button", { name: "Do" })).toHaveTextContent(
       "24:00",
     );
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz blok" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     expect(createBlock).toHaveBeenCalledWith(
       expect.objectContaining({ startMin: 1380, durationMin: 60 }),
     );
@@ -364,11 +517,11 @@ describe("BlockDialog", () => {
     changeOccurrence.mockResolvedValue({ ok: true });
     wyrenderuj("edit", CYKLICZNY);
     await userEvent.click(screen.getByRole("button", { name: "Dzień" }));
-    await userEvent.click(screen.getByRole("button", { name: "18" }));
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz blok" }));
+    await userEvent.click(screen.getByRole("button", { name: /18 listopada/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     await userEvent.click(screen.getByLabelText(/Wszystkie wystąpienia/));
     await userEvent.click(
-      screen.getByRole("button", { name: "Zapisz zmianę" }),
+      screen.getByRole("button", { name: "Zapisz" }),
     );
     expect(changeOccurrence).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -379,11 +532,11 @@ describe("BlockDialog", () => {
     );
   });
 
-  it("podwójne kliknięcie „Zapisz blok” woła createBlock raz", async () => {
+  it("podwójne kliknięcie „Dodaj blok” woła createBlock raz", async () => {
     let koniec: (v: { ok: true }) => void = () => {};
     createBlock.mockReturnValue(new Promise((r) => (koniec = r)));
     wyrenderuj("create", { ...NOWY, title: "X" });
-    const zapisz = screen.getByRole("button", { name: "Zapisz blok" });
+    const zapisz = screen.getByRole("button", { name: "Dodaj blok" });
     await userEvent.dblClick(zapisz);
     expect(createBlock).toHaveBeenCalledTimes(1);
     koniec({ ok: true });
@@ -392,8 +545,8 @@ describe("BlockDialog", () => {
   it("zmiana dnia poza pierwszym wystąpieniem wyłącza „To i następne” z podpowiedzią", async () => {
     wyrenderuj("edit", CYKLICZNY);
     await userEvent.click(screen.getByRole("button", { name: "Dzień" }));
-    await userEvent.click(screen.getByRole("button", { name: "18" }));
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz blok" }));
+    await userEvent.click(screen.getByRole("button", { name: /18 listopada/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(screen.getByLabelText(/To i następne/)).toBeDisabled();
     expect(screen.getByLabelText(/Tylko to wystąpienie/)).toBeEnabled();
     expect(
@@ -406,8 +559,8 @@ describe("BlockDialog", () => {
   it("zmiana dnia na pierwszym wystąpieniu zostawia „To i następne” dostępne", async () => {
     wyrenderuj("edit", { ...CYKLICZNY, firstOccurrence: true });
     await userEvent.click(screen.getByRole("button", { name: "Dzień" }));
-    await userEvent.click(screen.getByRole("button", { name: "18" }));
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz blok" }));
+    await userEvent.click(screen.getByRole("button", { name: /18 listopada/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(screen.getByLabelText(/To i następne/)).toBeEnabled();
   });
   it("zmiana dnia w serii codziennej wyłącza „To i następne” i „Wszystkie” z podpowiedzią", async () => {
@@ -417,8 +570,8 @@ describe("BlockDialog", () => {
       firstOccurrence: true,
     });
     await userEvent.click(screen.getByRole("button", { name: "Dzień" }));
-    await userEvent.click(screen.getByRole("button", { name: "18" }));
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz blok" }));
+    await userEvent.click(screen.getByRole("button", { name: /18 listopada/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(screen.getByLabelText(/Tylko to wystąpienie/)).toBeEnabled();
     expect(screen.getByLabelText(/To i następne/)).toBeDisabled();
     expect(screen.getByLabelText(/Wszystkie wystąpienia/)).toBeDisabled();
@@ -429,27 +582,23 @@ describe("BlockDialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("wygląd jak w makiecie: dni jak w CBlockDialog, „do” w wierszu dni, podsumowanie jako podpowiedź, notatka jak pole", async () => {
+  it("wygląd jak w makiecie: powtarzanie jako chipy, dni tygodnia z dniem daty, przypomnienie w karcie", async () => {
     wyrenderuj("edit", CYKLICZNY);
-    const wt = screen.getByRole("button", { name: "wt" });
-    expect(wt).toHaveClass("size-9", "rounded-md", "text-[13px]", "font-medium");
-    expect(wt).toHaveClass("bg-primary", "text-primary-foreground");
-    expect(screen.getByRole("button", { name: "pn" })).toHaveClass(
-      "bg-white",
-      "border-input",
-      "shadow-xs",
+    expect(screen.getByRole("dialog", { name: "Edytuj blok" })).toHaveTextContent(
+      "To blok cykliczny — przy zapisie zapytamy, których wystąpień dotyczy zmiana.",
     );
-    // „do” z datą końca w tym samym wierszu co dni
-    expect(
-      screen.getByRole("button", { name: "Powtarzaj do" }).closest("div.flex-wrap"),
-    ).toContainElement(wt);
-    const podsumowanie = screen.getByText(/^Co tydzień we wtorki/);
-    expect(podsumowanie).not.toHaveClass("font-mono");
-    expect(podsumowanie).toHaveClass("text-xs", "text-muted-foreground");
-    expect(screen.getByRole("textbox", { name: /Notatka/ })).toHaveClass(
-      "shadow-xs",
-      "focus:border-ring",
-      "py-[7px]",
+    expect(screen.getByRole("radio", { name: "Co tydzień" })).toHaveAttribute("aria-checked", "true");
+    // Co tydzień: dzień wynika z daty, więc dni są tylko podglądem
+    const wt = screen.getByRole("button", { name: "Wtorek" });
+    expect(wt).toHaveAttribute("aria-pressed", "true");
+    expect(wt).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Poniedziałek" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Powtarzaj do" })).toBeInTheDocument();
+    expect(screen.getByText(/^Co tydzień we wtorki/)).toHaveClass("text-xs");
+    expect(screen.getByRole("textbox", { name: /Notatka/ })).toHaveAttribute(
+      "placeholder",
+      "Np. najpierw migracje, potem UI.",
     );
+    expect(screen.getByText("Powiadomienie push przed startem bloku.")).toBeInTheDocument();
   });
 });

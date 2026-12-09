@@ -6,6 +6,7 @@ vi.mock("./actions", () => ({ searchAll }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/dzis" }));
 
 import { CommandMenu } from "./command-menu";
+import { openSearch } from "./open-search";
 
 const pole = () => screen.getByRole("combobox", { name: "Szukaj" });
 const wybrana = () => screen.getByRole("option", { selected: true });
@@ -116,6 +117,7 @@ describe("CommandMenu", () => {
       ["Strony", ["Subskrypcje", "Hasła", "Kosz"]],
       ["Sport", ["Sport"]],
       ["Nawyki", ["Nawyki i sen", "Archiwum nawyków"]],
+      ["Kalendarz", ["Kalendarz"]],
       ["Akcje", null],
     ] as const) {
       const chip = within(screen.getByRole("group", { name: "Zakres wyszukiwania" })).getByRole("button", { name: new RegExp(`^${nazwa}`) });
@@ -127,5 +129,22 @@ describe("CommandMenu", () => {
     }
     expect(screen.getAllByRole("option")).toHaveLength(7);
     expect(screen.getByText("hasła nie są przeszukiwane")).toBeInTheDocument();
+  });
+
+  it("openSearch(\"cal\") otwiera okno z zakresem „Kalendarz”; Ctrl+K dalej zaczyna od „Wszystko”", () => {
+    render(<CommandMenu />);
+    act(() => openSearch("cal"));
+    const zakresy = () => within(screen.getByRole("group", { name: "Zakres wyszukiwania" }));
+    expect(zakresy().getByRole("button", { name: /^Kalendarz/ })).toHaveAttribute("aria-pressed", "true");
+    expect(zakresy().getByRole("button", { name: /^Wszystko/ })).toHaveAttribute("aria-pressed", "false");
+    // Zamknięcie i Ctrl+K: zakres wraca do „Wszystko”
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    expect(zakresy().getByRole("button", { name: /^Wszystko/ })).toHaveAttribute("aria-pressed", "true");
+    // Nieznany zakres w zdarzeniu = „Wszystko”
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    act(() => openSearch("toString"));
+    expect(zakresy().getByRole("button", { name: /^Wszystko/ })).toHaveAttribute("aria-pressed", "true");
   });
 });

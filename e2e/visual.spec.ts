@@ -372,16 +372,16 @@ test.describe("ekrany z sesją", () => {
       await blok.click();
       await expect(
         page.getByRole("dialog", { name: "Szczegóły bloku" }),
-      ).toContainText("1 z 2");
+      ).toContainText("Powtórka wzorów");
       await zrzut(page, "kalendarz-dymek-bloku", projekt);
       await page.getByRole("button", { name: "Edytuj" }).click();
       await expect(
         page.getByRole("dialog", { name: "Edytuj blok" }),
       ).toBeVisible();
-      await page.getByRole("button", { name: "Zapisz blok" }).click();
+      await page.getByRole("button", { name: "Zapisz zmiany" }).click();
       await expect(
         page.getByRole("dialog", {
-          name: "Zmieniasz blok, który się powtarza",
+          name: "Zapisać zmianę w bloku cyklicznym?",
         }),
       ).toBeVisible();
       await zrzut(page, "kalendarz-okno-zakresu", projekt);
@@ -393,22 +393,25 @@ test.describe("ekrany z sesją", () => {
       await page.getByRole("button", { name: "Anuluj" }).click();
       await expect(page.getByRole("dialog")).toBeHidden();
 
-      await page.getByRole("button", { name: "Dodaj blok" }).click();
+      await page.getByRole("button", { name: "Nowy blok" }).click();
       await expect(
         page.getByRole("dialog", { name: "Nowy blok" }),
       ).toBeVisible();
       await zrzut(page, "kalendarz-okno-nowy-blok", projekt);
-      await page.getByRole("button", { name: "Anuluj" }).click();
 
-      await page.getByRole("button", { name: "Nowa kategoria" }).click();
+      // Web nie ma panelu kategorii: okno kategorii z „+ Nowa” w oknie bloku
+      await page.getByRole("button", { name: "+ Nowa" }).click();
       await expect(
         page.getByRole("dialog", { name: "Nowa kategoria" }),
       ).toBeVisible();
       await zrzut(page, "kalendarz-okno-kategorii", projekt);
+      // Anuluj w oknie kategorii wraca do okna bloku
+      await page.getByRole("button", { name: "Anuluj" }).click();
+      await expect(page.getByRole("dialog", { name: "Nowy blok" })).toBeVisible();
       await page.getByRole("button", { name: "Anuluj" }).click();
 
       await page.goto(`/kalendarz?widok=dzien&data=${WTOREK}`);
-      await expect(page.getByRole("complementary", { name: "Plan dnia" })).toBeVisible();
+      await expect(page.getByTestId("przewijanie")).toBeVisible();
       await zrzut(page, "kalendarz-dzien", projekt);
 
       await page.goto(`/kalendarz?widok=miesiac&data=${WTOREK}`);
@@ -498,16 +501,17 @@ test.describe("ekrany z sesją", () => {
     const wpis = page.getByRole("button", { name: "Netflix · 43,00 zł" });
     await expect(wpis).toBeVisible();
     await wpis.click();
+    // Web: dymek z makiety CMCalendarRenewal (odnowienie tylko do podglądu w kalendarzu)
     await expect(
       page.getByRole("dialog", { name: "Odnowienie Netflix" }),
-    ).toContainText("Tylko podgląd");
+    ).toContainText("w kalendarzu tylko je widać");
     await zrzut(page, "kalendarz-dymek-odnowienia", projekt);
 
     await page.goto(`/kalendarz?widok=miesiac&data=${WTOREK}`);
     await expect(
       page
         .getByTestId("komorka-2027-01-16")
-        .getByRole("button", { name: "Odnowienie Netflix" }),
+        .getByRole("button", { name: "Netflix · 43,00 zł" }),
     ).toBeVisible();
     await zrzut(page, "kalendarz-miesiac-odnowienie", projekt);
   });

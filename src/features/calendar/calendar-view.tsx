@@ -1,28 +1,25 @@
 "use client";
 
-// Klientowy korzeń kalendarza: nagłówek (z filtrami kategorii) i wybrany widok.
-// Web: tydzień i dzień to siatka godzin, miesiąc to MonthGrid. Telefon (Task 11): MCalendarDay/Week/Month;
+// Klientowy korzeń kalendarza: nagłówek z warstwami i wybrany widok.
+// Web: tydzień i dzień to siatka godzin, miesiąc to MonthGrid, ?widok=agenda to AgendaView (14 dni). Telefon (Task 11): MCalendarDay/Week/Month;
 // oba układy są w DOM, przełącza je CSS (800 px). Bez jawnego `widok` w adresie telefon pokazuje dzień.
 // Kalendarz wypełnia całe okno (web) i ekran nad dolnym paskiem (dzień na telefonie):
 // strona się nie przewija, przewija się tylko siatka albo oś.
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { setCategoryHidden } from "@/features/categories/actions";
 import { updateField } from "@/features/pages/actions";
-import {
-  CategoryDialog,
-  type NewCategory,
-} from "@/features/categories/category-dialog";
+import type { NewCategory } from "@/features/categories/category-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
 import { changeOccurrence } from "./actions";
+import { AgendaView } from "./agenda-view";
 import { BlockDialog, type BlockDialogInitial } from "./block-dialog";
 import { BlockPopover } from "./block-popover";
 import { CalendarHeader } from "./calendar-header";
 import { toast } from "sonner";
-import { CalendarPanel } from "./calendar-panel";
-import { DaySide } from "./day-side";
 import { DOMYSLNE_USTAWIENIA, type CalendarSettings } from "./settings";
 import { saveCalendarSettings } from "./settings-actions";
 import { DeleteBlockDialog } from "./delete-block-dialog";
@@ -46,7 +43,7 @@ import { MRenewalSheet } from "./mobile/m-renewal-sheet";
 import { MonthGrid } from "./month-grid";
 import { NewEntryPopover } from "./new-entry-popover";
 import { expandOccurrences, type Occurrence } from "./occurrences";
-import { recurrenceBadge } from "./recurrence-text";
+import { repeatsText } from "./recurrence-text";
 import { RenewalPopover } from "./renewal-popover";
 import { ScopeDialog } from "./scope-dialog";
 import {
@@ -59,7 +56,7 @@ import {
 import { TimeGrid } from "./time-grid";
 import { useCalendarStore, type CalendarChange } from "./use-calendar-store";
 import { isHiddenByJob, useDeferredDelete } from "./use-deferred-delete";
-import { viewRange, type CalendarView } from "./view-range";
+import { addDays, viewRange, weekdayOf, type CalendarView } from "./view-range";
 
 function godzina(minuty: number): string {
   const h = String(Math.floor(minuty / 60)).padStart(2, "0");
@@ -81,9 +78,9 @@ type Okno =
       initial: BlockDialogInitial;
       tel?: boolean;
     }
-  // `tel`: arkusz MCategorySheet zamiast okna web
-  | { typ: "kategoria"; tel?: boolean }
-  | { typ: "usun"; occurrence: Occurrence }
+  // Arkusz „Nowa kategoria” (tylko telefon; na webie kategorię dodaje „+ Nowa” w oknie bloku)
+  | { typ: "kategoria" }
+  | { typ: "usun"; occurrence: Occurrence; tel?: boolean }
   // Przeciągnięty blok cykliczny czeka na wybór zakresu zmiany
   | { typ: "przeciagniecie"; occurrence: Occurrence; wynik: DragResult };
 
@@ -97,7 +94,7 @@ export function CalendarView({
   newBlock = null,
   renewals: odnowieniaSerwera = BEZ_ODNOWIEN,
   settings = DOMYSLNE_USTAWIENIA,
-  panelOpen = true,
+  agenda = false,
 }: {
   view: CalendarView;
   // Czy adres ma `widok`; bez niego web pokazuje domyślny tydzień, a telefon dzień
@@ -113,8 +110,8 @@ export function CalendarView({
   renewals?: RenewalsData;
   // Ustawienia i warstwy z profilu
   settings?: CalendarSettings;
-  // Lewy panel kalendarza (ciasteczko rhytm_cal_panel)
-  panelOpen?: boolean;
+  // ?widok=agenda na webie (zakładka „Agenda”); `view` daje wtedy zakres danych i krok strzałek
+  agenda?: boolean;
 }) {
   const router = useRouter();
   // Warstwy przełączają się od razu; nowe dane z serwera (Activity trzyma stan trasy) je zastępują
@@ -124,8 +121,11 @@ export function CalendarView({
     setWarstwyDla(settings);
     setWarstwy(settings);
   }
-  async function przelaczWarstwe(pole: "showSport" | "showRenewals") {
-    const wartosc = !warstwy[pole];
+  // `wartosc` podaje „Cofnij” po „Ukryj odnowienia” (domknięcie toastu widzi stare warstwy)
+  async function przelaczWarstwe(
+    pole: "showSport" | "showRenewals",
+    wartosc = !warstwy[pole],
+  ) {
     setWarstwy((w) => ({ ...w, [pole]: wartosc }));
     let udane = false;
     try {
@@ -135,11 +135,6 @@ export function CalendarView({
       setWarstwy((w) => ({ ...w, [pole]: !wartosc }));
       toast.error("Nie udało się zapisać. Spróbuj ponownie.");
     }
-  }
-  const [panel, setPanel] = useState(panelOpen);
-  function przelaczPanel() {
-    setPanel(!panel);
-    document.cookie = `rhytm_cal_panel=${panel ? "closed" : "open"}; path=/; max-age=31536000; samesite=lax`;
   }
   // Odnowienia siedzą w danych magazynu, żeby przełączanie źródła było optymistyczne jak kategorie
   const wejscie = useMemo(
@@ -172,10 +167,12 @@ export function CalendarView({
     return () => window.clearInterval(id);
   }, [strefa]);
   const { today, nowMinutes } = zegar;
-  const zakres = useMemo(
-    () => viewRange(view, date, weekStart),
-    [view, date, weekStart],
-  );
+  // Agenda: 14 dni od wybranej daty; inne widoki wg view-range
+  const zakres = useMemo(() => {
+    if (!agenda) return viewRange(view, date, weekStart);
+    const days = Array.from({ length: 14 }, (_, i) => addDays(date, i));
+    return { from: date, to: days[13], days };
+  }, [agenda, view, date, weekStart]);
   // Widok telefonu; dzień potrzebuje całego tygodnia (pasek z kropkami), więc dane obejmują tydzień
   const widokTel: CalendarView = hasExplicitView ? view : "dzien";
   const zakresTel = useMemo(
@@ -209,9 +206,9 @@ export function CalendarView({
     setPodgladBloku(null);
   }
   // Zmiana widoku albo dnia zamyka dymek (stan ustawiany w renderze, jak w store)
-  const [widokDla, setWidokDla] = useState(`${view}|${date}`);
-  if (widokDla !== `${view}|${date}`) {
-    setWidokDla(`${view}|${date}`);
+  const [widokDla, setWidokDla] = useState(`${view}|${date}|${agenda}`);
+  if (widokDla !== `${view}|${date}|${agenda}`) {
+    setWidokDla(`${view}|${date}|${agenda}`);
     setWybrany(null);
     setWybranyTel(null);
     setOdnowienie(null);
@@ -373,6 +370,9 @@ export function CalendarView({
     zakres: Scope,
     wynik: DragResult,
   ) {
+    // Przeciągnięcie nie ma własnego toastu: chowamy „Cofnij” po wcześniejszej edycji tego bloku
+    // (id jak w BlockDialog), żeby nie nadpisało nowego położenia
+    toast.dismiss(`edycja-bloku-${o.blockId}`);
     // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
     const dataOryginalna = o.key.slice(o.blockId.length + 1);
     const patch: BlockPatch = {};
@@ -407,6 +407,14 @@ export function CalendarView({
                   recurrence:
                     p.recurrence === undefined ? b.recurrence : p.recurrence,
                 },
+          ),
+        };
+      }
+      if (plan?.kind === "deleteException") {
+        return {
+          ...d,
+          exceptions: d.exceptions.filter(
+            (w) => !(w.block_id === o.blockId && w.occurrence_date === plan.date),
           ),
         };
       }
@@ -516,10 +524,11 @@ export function CalendarView({
     });
   }
 
-  function usunBlok(o: Occurrence) {
+  // `tel`: usuwanie z arkusza szczegółów na telefonie (okno zakresu jako arkusz CMScopeSheet)
+  function usunBlok(o: Occurrence, tel = false) {
     setWybrany(null);
     setWybranyTel(null);
-    setOkno({ typ: "usun", occurrence: o });
+    setOkno({ typ: "usun", occurrence: o, tel });
   }
 
   // „+”, „Nowy wpis” w nagłówku tygodnia, „Brak bloków — dodaj” w miesiącu i stuknięcie pustej osi na telefonie: arkusz „Nowy wpis”
@@ -582,22 +591,6 @@ export function CalendarView({
     });
   }
 
-  // Wpisy widoczne w samym miesiącu (siatka obejmuje też dni sąsiednich miesięcy) do nagłówka
-  const wpisyMiesiaca =
-    widoczne.filter((o) => o.date.slice(0, 7) === date.slice(0, 7)).length +
-    treningi.filter((i) => i.date.slice(0, 7) === date.slice(0, 7)).length +
-    odnowienia.filter((i) => i.date.slice(0, 7) === date.slice(0, 7)).length;
-  // Odmiana: 1 wpis widoczny; 2–4, 22–24… wpisy widoczne (ale 12–14 wpisów); reszta wpisów widocznych
-  const napisWpisow =
-    wpisyMiesiaca === 1
-      ? "1 wpis widoczny"
-      : wpisyMiesiaca % 10 >= 2 &&
-          wpisyMiesiaca % 10 <= 4 &&
-          (wpisyMiesiaca % 100 < 12 || wpisyMiesiaca % 100 > 14)
-        ? `${wpisyMiesiaca} wpisy widoczne`
-        : `${wpisyMiesiaca} wpisów widocznych`;
-  // Widok dnia: „N z M bloków” (M liczy też ukryte kategorie)
-  const napisBlokow = `${widoczne.filter((o) => o.date === date).length} z ${wystapienia.length} bloków`;
   // Dymki w dwóch dolnych wierszach siatki miesiąca wyrównują się do dołu komórki i rosną w górę
   const wyrownanie = (dzien: IsoDate) =>
     view === "miesiac" && zakres.days.indexOf(dzien) >= 28 ? "end" : "start";
@@ -692,19 +685,14 @@ export function CalendarView({
           date={date}
           today={today}
           weekStart={weekStart}
-          subtitle={
-            view === "miesiac"
-              ? napisWpisow
-              : view === "dzien"
-                ? napisBlokow
-                : undefined
-          }
+          agenda={agenda}
           categories={data.categories}
           onToggleCategory={przelaczKategorie}
-          onAddCategory={() => setOkno({ typ: "kategoria" })}
-          panelOpen={panel}
-          onTogglePanel={przelaczPanel}
-          onAddCategoryPhone={() => setOkno({ typ: "kategoria", tel: true })}
+          showSport={warstwy.showSport}
+          showRenewals={warstwy.showRenewals}
+          onToggleSport={() => void przelaczWarstwe("showSport")}
+          onToggleRenewals={() => void przelaczWarstwe("showRenewals")}
+          onAddCategoryPhone={() => setOkno({ typ: "kategoria" })}
           renewalSources={zrodla}
           onToggleRenewalSource={przelaczZrodlo}
           // Telefon: „Nowy wpis” (+) w nagłówku tygodnia otwiera „Nowy wpis” na dziś i najbliższą pełną godzinę
@@ -716,59 +704,48 @@ export function CalendarView({
           }
           onNewBlock={nowyBlokDzis}
         />
-        <div className="flex min-h-0 flex-1 max-[799px]:hidden">
-        {panel && (
-          <CalendarPanel
-            view={view}
-            date={date}
-            today={today}
-            weekStart={weekStart}
-            weekNumbers={warstwy.weekNumbers}
+        {/* Web (.page): siatka wypełnia resztę okna, pod nią podpowiedź z makiety */}
+        <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-7 pb-8 max-[799px]:hidden">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {agenda && (
+          <AgendaView
+            days={zakres.days}
+            occurrences={widoczne}
+            sport={treningi}
+            renewals={odnowienia}
             categories={data.categories}
-            onToggleCategory={przelaczKategorie}
-            onAddCategory={() => setOkno({ typ: "kategoria" })}
-            showSport={warstwy.showSport}
-            showRenewals={warstwy.showRenewals}
-            onToggleSport={() => void przelaczWarstwe("showSport")}
-            onToggleRenewals={() => void przelaczWarstwe("showRenewals")}
-            plannedMin={widoczne
-              .filter((o) => view !== "miesiac" || o.date.slice(0, 7) === date.slice(0, 7))
-              .reduce((suma, o) => suma + o.durationMin, 0)}
-            onPick={(dzien) => router.push(`/kalendarz?widok=${view}&data=${dzien}`)}
+            tasks={data.tasks}
+            today={today}
+            nowMinutes={nowMinutes}
+            clock={data.profile.clock}
+            selectedKey={wybrany}
+            openRenewalKey={odnowienie?.key ?? null}
+            // Ten sam dymek co w tygodniu; ponowny klik w ten sam wiersz zamyka dymek
+            onBlockClick={(key) => {
+              setOdnowienie(null);
+              setWybrany((w) => (w === key ? null : key));
+            }}
+            onRenewalClick={kliknieteOdnowienie}
           />
         )}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {view === "tydzien" && (
-          <div className="flex min-h-0 flex-1 flex-col max-[799px]:hidden">
+        {!agenda && view !== "miesiac" && (
+          // Karta siatki (.cal): zaokrąglona ramka, przewija się tylko jej wnętrze
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-[#ececef] bg-card shadow-[0_1px_2px_rgba(16,24,40,.04)]">
             {siatka}
           </div>
         )}
-        {view === "dzien" && (
-          <div className="flex min-h-0 flex-1 max-[799px]:hidden">
-            {siatka}
-            <DaySide
-              occurrences={widoczne.filter((o) => o.date === date)}
-              tasks={data.tasks}
-              categories={data.categories}
-              clock={data.profile.clock}
-              onAddBlock={nowyBlokDzis}
-              onBlockClick={(key) => {
-                setOdnowienie(null);
-                setWybrany((w) => (w === key ? null : key));
-              }}
-            />
-          </div>
-        )}
-        {view === "miesiac" && (
+        {!agenda && view === "miesiac" && (
           <>
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6 max-[799px]:hidden">
+            <div className="min-h-0 flex-1 overflow-y-auto">
               <MonthGrid
                 days={zakres.days}
                 month0={Number(date.slice(5, 7)) - 1}
                 occurrences={widoczne}
                 sport={treningi}
                 categories={data.categories}
+                tasks={data.tasks}
                 today={today}
+                nowMinutes={nowMinutes}
                 clock={data.profile.clock}
                 activeEntryKey={wybrany}
                 activeDay={okno?.typ === "wpis" ? okno.date : null}
@@ -803,6 +780,22 @@ export function CalendarView({
             </div>
           </>
         )}
+        </div>
+        {/* Podpowiedź z makiety (tylko przy siatce) i informacja o ukrytych kategoriach (web nie ma ich filtrów) */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {!agenda && (
+            <p className="m-0">
+              Przeciągnij blok, żeby zmienić dzień lub godzinę (blok cykliczny zapyta o zakres). Kliknij puste pole, żeby dodać blok.
+            </p>
+          )}
+          {ukryte.size > 0 && (
+            <p className="m-0">
+              {`Ukryte kategorie: ${ukryte.size} · `}
+              <Link href="/ustawienia/kalendarz" className="font-medium text-foreground underline underline-offset-2">
+                Pokaż w ustawieniach
+              </Link>
+            </p>
+          )}
         </div>
         </div>
         {/* Telefon: dzień wypełnia ekran (przewija się oś), tydzień i miesiąc przewijają stronę */}
@@ -869,10 +862,32 @@ export function CalendarView({
             (k) => k.id === wybraneWystapienie.categoryId,
           )}
           clock={data.profile.clock}
+          today={today}
+          nowMinutes={nowMinutes}
           align={wyrownanie(wybraneWystapienie.date)}
+          // Wiersze agendy są na całą szerokość karty: dymek pod wierszem
+          side={agenda ? "bottom" : "right"}
           applyOptimistic={applyOptimistic}
           onEdit={() => edytuj(wybraneWystapienie)}
-          onDelete={() => usunBlok(wybraneWystapienie)}
+          // Web: blok jednorazowy znika od razu (toast z „Cofnij”), cykliczny pyta o zakres
+          onDelete={() => {
+            if (wybraneWystapienie.recurrence) usunBlok(wybraneWystapienie);
+            else {
+              setWybrany(null);
+              // „Cofnij” po wcześniejszej edycji tego bloku nie ma już czego cofać
+              toast.dismiss(`edycja-bloku-${wybraneWystapienie.blockId}`);
+              planujUsuniecie(wybraneWystapienie, "all");
+              // Blok, na który wróciłby fokus, zniknął: fokus na „Cofnij” w najnowszym toaście
+              // (sonner montuje go po chwili, najnowszy ma data-index 0)
+              window.setTimeout(() =>
+                document
+                  .querySelector<HTMLElement>(
+                    '[data-sonner-toast][data-index="0"] [data-button]',
+                  )
+                  ?.focus(),
+              );
+            }
+          }}
           onClose={() => setWybrany(null)}
         />
       )}
@@ -887,6 +902,16 @@ export function CalendarView({
             view === "miesiac" ? wyrownanie(otwarteOdnowienie.date) : "center"
           }
           onClose={() => setOdnowienie(null)}
+          onHide={() => {
+            setOdnowienie(null);
+            void przelaczWarstwe("showRenewals", false);
+            toast("Ukryto warstwę „Odnowienia”", {
+              action: {
+                label: "Cofnij",
+                onClick: () => void przelaczWarstwe("showRenewals", true),
+              },
+            });
+          }}
         />
       )}
       {otwarteOdnowienieTel && (
@@ -906,7 +931,7 @@ export function CalendarView({
           clock={data.profile.clock}
           applyOptimistic={applyOptimistic}
           onEdit={() => edytuj(wybraneTel, true)}
-          onDelete={() => usunBlok(wybraneTel)}
+          onDelete={() => usunBlok(wybraneTel, true)}
           onClose={() => setWybranyTel(null)}
         />
       )}
@@ -989,20 +1014,12 @@ export function CalendarView({
           onCategoryCreated={dodajKategorie}
           onSaved={zamknijOknoBloku}
           onCancel={zamknijOknoBloku}
+          // „Cofnij” w toaście: siatka od razu pobiera świeże dane
+          onUndone={() => router.refresh()}
         />
       )}
-      {okno?.typ === "kategoria" && okno.tel && (
+      {okno?.typ === "kategoria" && (
         <MCategorySheet
-          usedColors={data.categories.map((k) => k.color)}
-          onSaved={(nowa) => {
-            dodajKategorie(nowa);
-            setOkno(null);
-          }}
-          onCancel={() => setOkno(null)}
-        />
-      )}
-      {okno?.typ === "kategoria" && !okno.tel && (
-        <CategoryDialog
           usedColors={data.categories.map((k) => k.color)}
           onSaved={(nowa) => {
             dodajKategorie(nowa);
@@ -1013,15 +1030,17 @@ export function CalendarView({
       )}
       {okno?.typ === "przeciagniecie" && (
         <ScopeDialog
-          subtitle={[
-            `„${okno.occurrence.title}”`,
-            okno.occurrence.recurrence
-              ? recurrenceBadge(okno.occurrence.recurrence).slice(2)
+          intent="move"
+          // Opis jak w makiecie: „„X” powtarza się co tydzień · nowa godzina: 11:00–13:30.”
+          subtitle={`${[
+            `„${okno.occurrence.title}” powtarza się ${okno.occurrence.recurrence ? repeatsText(okno.occurrence.recurrence) : "co tydzień"}`,
+            okno.wynik.date !== okno.occurrence.date
+              ? `nowy dzień: ${["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."][weekdayOf(okno.wynik.date) - 1]}`
               : null,
-            `przesunięcie na ${formatClockTime(Math.floor(okno.wynik.startMin / 60), okno.wynik.startMin % 60, data.profile.clock)}–${formatClockTime(Math.floor((okno.wynik.startMin + okno.wynik.durationMin) / 60), (okno.wynik.startMin + okno.wynik.durationMin) % 60, data.profile.clock)}`,
+            `nowa godzina: ${formatClockTime(Math.floor(okno.wynik.startMin / 60), okno.wynik.startMin % 60, data.profile.clock)}–${formatClockTime(Math.floor((okno.wynik.startMin + okno.wynik.durationMin) / 60), (okno.wynik.startMin + okno.wynik.durationMin) % 60, data.profile.clock)}`,
           ]
             .filter(Boolean)
-            .join(" · ")}
+            .join(" · ")}.`}
           date={okno.occurrence.key.slice(okno.occurrence.blockId.length + 1)}
           timeLabel={`${formatClockTime(Math.floor(okno.occurrence.startMin / 60), okno.occurrence.startMin % 60, data.profile.clock)}–${formatClockTime(Math.floor((okno.occurrence.startMin + okno.occurrence.durationMin) / 60), (okno.occurrence.startMin + okno.occurrence.durationMin) % 60, data.profile.clock)}`}
           // Inny dzień: seria codzienna i dni robocze tylko „Tylko to”; inne serie „To i następne”
@@ -1055,6 +1074,7 @@ export function CalendarView({
       )}
       {okno?.typ === "usun" && (
         <DeleteBlockDialog
+          tel={okno.tel}
           occurrence={okno.occurrence}
           clock={data.profile.clock}
           onDeleted={() => setOkno(null)}

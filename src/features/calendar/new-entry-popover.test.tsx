@@ -28,6 +28,7 @@ describe("NewEntryPopover", () => {
     expect(screen.getByRole("dialog", { name: "Nowy wpis" })).toHaveClass("w-[270px]", "p-1", "rounded-lg", "shadow-lg");
     const blok = screen.getByRole("button", { name: /Blok/ });
     expect(blok).toHaveClass("min-h-11", "rounded-sm");
+    expect(blok).toHaveAttribute("data-slot", "button");
     expect(blok.firstElementChild).toHaveClass("size-7", "rounded-[8px]", "bg-success-soft", "text-success");
     expect(screen.getByRole("link", { name: /Bieg/ }).firstElementChild).toHaveClass("bg-warning/10", "text-warning-foreground");
   });

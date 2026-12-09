@@ -2,120 +2,24 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<title>Telefon — Kalendarz, miesiąc (COSS UI)</title>
+<title>Kalendarz — widok miesiąca (komponenty)</title>
 <script src="./support.js"></script>
-<link rel="stylesheet" href="coss/coss.css">
 </head>
 <body>
 <x-dc>
 <helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* CM-BASE — wspólne dodatki mobilne COSS. Ten blok ma być IDENTYCZNY w każdym pliku CM*.
-   Wszystko inne bierzemy z arkusza coss/coss.css (klasy .btn/.btnp/.btng/.btns/.btnd/.btndo,
-   .inp/.igroup/.dd, .fld/.lbl/.hint/.err, .cbx/.sw/input[type=checkbox|radio], .seg/.tabs/.chip/.dot, .bdg.*,
-   .card/.card-h/.card-t/.card-d/.card-p/.foot, .frame>.inner, .sep, .pop/.mi/.mi-sep/.mi-lbl, .backdrop, .dlg*,
-   .toast, .alert.*, .kbd, .prog, .avatar, .empty/.empty-ic, .num, .muted, .h-title). */
-
-/* Ekran telefonu */
-html body .m-screen{position:relative;width:390px;height:844px;overflow:hidden;background:#fff;color:var(--foreground);font-size:14px}
-html body .m-status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600}
-html body .m-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:0 12px 0 16px;border-bottom:1px solid var(--border);background:#fff}
-html body .m-title{margin:0;font-size:18px;font-weight:600;letter-spacing:-.011em}
-html body .m-body{padding:16px}
-
-/* Cele dotykowe ≥44 px na telefonie (nadpisują rozmiary webowe arkusza) */
-html body .m-screen :is(.btn,.btnp,.btnd,.btng,.btns,.btndo){height:44px}
-html body .m-screen :is(.btn,.btnp,.btnd,.btng,.btns,.btndo).ic{width:44px}
-html body .m-screen :is(.inp,.dd,.igroup){height:44px;font-size:16px}
-html body .m-screen textarea.inp{height:auto}
-html body .m-screen .seg :is(a,button){height:40px}
-html body .m-screen .chip{height:36px}
-html body .m-screen .mi{min-height:44px}
-html body .m-hit{position:relative}
-html body .m-hit::before{content:"";position:absolute;inset:-14px}
-
-/* Wiersz listy (ustawienia, strony, wyniki wyszukiwania) */
-html body .m-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;border-bottom:1px solid var(--border);text-decoration:none;color:inherit}
-html body .m-row:last-child{border-bottom:0}
-
-/* Arkusz od dołu = .dlg przyklejony do dołu */
-html body .m-sheet{position:absolute;left:0;right:0;bottom:0;border-radius:16px 16px 0 0;max-height:88%;overflow:auto}
-html body .m-grab{width:36px;height:4px;border-radius:2px;background:rgba(0,0,0,.14);margin:8px auto 0}
-
-/* Krok +/− */
-html body .m-step{display:inline-flex;align-items:center;border:1px solid var(--input);border-radius:var(--radius);box-shadow:var(--shadow-xs5);overflow:hidden}
-html body .m-step button{width:44px;height:44px;padding:0;border:0;background:#fff;font:inherit;font-size:18px;line-height:1;display:grid;place-items:center;cursor:pointer;color:var(--foreground)}
-html body .m-step span{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
-
-/* Przycisk pływający (FAB) — nad paskiem zakładek */
-html body .m-fab{position:absolute;right:16px;bottom:84px;width:56px;height:56px;border-radius:16px;border:1px solid var(--primary);background:var(--primary);color:var(--primary-foreground);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 8px 16px -4px rgba(38,38,38,.32);cursor:pointer}
-
-body{margin:0;background:#ffffff}
-html body .month-cell{height:46px;border:0;border-radius:10px;cursor:pointer;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+body{margin:0;background:#fafafa}
 </style>
 </helmet>
-<div class="m-screen" style="display: flex; flex-direction: column">
-
-  <header class="m-head" style="flex: none; padding-top: 4px; padding-bottom: 4px">
-    <div style="flex: 1; min-width: 0"><div class="lbl num">{{year}}</div><h1 class="m-title">{{monthName}}</h1></div>
-    <button type="button" class="btng ic" aria-label="Poprzedni miesiąc" onClick="{{prev}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
-    <button type="button" class="btng ic" aria-label="Następny miesiąc" onClick="{{next}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
-  </header>
-  <nav class="seg" aria-label="Widok kalendarza" style="display: flex; flex: none; margin: 12px 16px 8px"><a href="CMCalendarDay.dc.html" style="flex: 1">Dzień</a><a href="CMCalendarWeek.dc.html" style="flex: 1">Tydzień</a><a href="CMCalendarMonth.dc.html" aria-current="page" style="flex: 1">Miesiąc</a></nav>
-  <div style="padding: 4px 12px 8px; flex: none">
-    <div class="lbl" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; padding-bottom: 6px"><span>pn</span><span>wt</span><span>śr</span><span>cz</span><span>pt</span><span>sb</span><span>nd</span></div>
-    <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px"><sc-for list="{{cells}}" as="c" hint-placeholder-count="35"><button type="button" class="month-cell" aria-label="{{c.label}}" aria-pressed="{{c.p}}" onClick="{{c.pick}}" style="{{c.s}}"><span class="num" style="{{c.ns}}">{{c.t}}</span><span style="display: flex; gap: 2px; height: 5px"><sc-for list="{{c.dots}}" as="dt" hint-placeholder-count="2"><span style="{{dt.s}}"></span></sc-for></span></button></sc-for></div>
-  </div>
-  <div style="flex: 1; overflow-y: auto; border-top: 1px solid var(--border); padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 10px">
-    <div style="display: flex; align-items: center; justify-content: space-between"><h2 class="card-t" style="font-size: 17px">{{selTitle}}</h2><a href="CMCalendarDay.dc.html" class="btng" style="padding: 0 4px">Otwórz dzień</a></div>
-    <sc-for list="{{selItems}}" as="b" hint-placeholder-count="3"><a href="{{b.href}}" style="{{b.s}}"><span class="num muted" style="font-size: 12px; width: 42px">{{b.time}}</span><span style="flex: 1; font-weight: 500; font-size: 14px">{{b.t}}</span></a></sc-for>
-    <sc-if value="{{selEmpty}}" hint-placeholder-val="{{false}}"><a href="CMNewEntry.dc.html" class="btn" style="width: 100%; height: 56px; border-style: dashed; box-shadow: none; color: var(--muted-foreground)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Brak bloków — dodaj</a></sc-if>
-  </div>
-  <dc-import name="CMTabBar" active="cal" hint-size="390px,64px"></dc-import>
+<div style="min-height: 1060px; font-family: 'Inter', system-ui, sans-serif; color: #18181b">
+  <dc-import name="CMCalendar" demo="{{false}}" view="month" hint-size="100%,1060px"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
-  renderVals() {
-    const CAT = { own: '#15803d', uni: '#0070f3', sport: '#c2410c', work: '#7c3aed', life: '#a16207' };
-    // wrzesień–grudzień 2026 z konta testowego: bloki i treningi (jak S2Calendar), odnowienia subskrypcji
-    const EV = { '2026-09-01': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [9, 0.7956, 'Spokojny', 'sport'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-09-02': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-09-03': [[8, 1.5, 'Bazy danych', 'uni'], [16, 1.0333, 'Push', 'sport'], [19, 1, 'Sprzątanie', 'life']], '2026-09-04': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work']], '2026-09-06': [[18, 1, 'Plan tygodnia', 'own']], '2026-09-07': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-09-08': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-09-09': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-09-10': [[8, 1.5, 'Bazy danych', 'uni'], [16, 1.0333, 'Push', 'sport'], [19, 1, 'Sprzątanie', 'life']], '2026-09-11': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work'], [16, 1.1667, 'Pull', 'sport']], '2026-09-13': [[9, 0.6258, 'Spokojny', 'sport'], [18, 1, 'Plan tygodnia', 'own']], '2026-09-14': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-09-15': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-09-16': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-09-17': [[8, 1.5, 'Bazy danych', 'uni'], [16, 1.0333, 'Push', 'sport'], [19, 1, 'Sprzątanie', 'life']], '2026-09-18': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work']], '2026-09-19': [[18, 1.25, 'Tenis', 'sport']], '2026-09-20': [[9, 0.6903, 'Spokojny', 'sport'], [18, 1, 'Plan tygodnia', 'own']], '2026-09-21': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-09-22': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-09-23': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-09-24': [[8, 1.5, 'Bazy danych', 'uni'], [16, 1.0333, 'Push', 'sport'], [19, 1, 'Sprzątanie', 'life']], '2026-09-25': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work'], [16, 1.1667, 'Pull', 'sport']], '2026-09-26': [[10, 1.6667, 'Rower', 'sport']], '2026-09-27': [[9, 1.6356, 'Długi bieg', 'sport'], [18, 1, 'Plan tygodnia', 'own']], '2026-09-28': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-09-29': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-09-30': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-10-01': [[8, 1.5, 'Bazy danych', 'uni'], [16, 1.0333, 'Push', 'sport'], [19, 1, 'Sprzątanie', 'life']], '2026-10-02': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work'], [16, 1.1667, 'Pull', 'sport']], '2026-10-03': [[10, 2, 'Rower', 'sport']], '2026-10-04': [[9, 0.9447, 'Spokojny', 'sport'], [18, 1, 'Plan tygodnia', 'own']], '2026-10-05': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-10-06': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-10-07': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-10-08': [[8, 1.5, 'Bazy danych', 'uni'], [16, 1.0333, 'Push', 'sport'], [19, 1, 'Sprzątanie', 'life']], '2026-10-09': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work']], '2026-10-11': [[9, 0.7756, 'Spokojny', 'sport'], [18, 1, 'Plan tygodnia', 'own']], '2026-10-12': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-10-13': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [9, 0.4772, 'Spokojny', 'sport'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-10-14': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-10-15': [[8, 1.5, 'Bazy danych', 'uni'], [16, 1.0333, 'Push', 'sport'], [19, 1, 'Sprzątanie', 'life']], '2026-10-16': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work'], [16, 1.1667, 'Pull', 'sport'], [18, 1.25, 'Tenis', 'sport']], '2026-10-18': [[9, 0.5369, 'Spokojny', 'sport'], [18, 1, 'Plan tygodnia', 'own']], '2026-10-19': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-10-20': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-10-21': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-10-22': [[8, 1.5, 'Bazy danych', 'uni'], [16, 1.0333, 'Push', 'sport'], [19, 1, 'Sprzątanie', 'life']], '2026-10-23': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work']], '2026-10-24': [[10, 1.5833, 'Rower', 'sport']], '2026-10-25': [[9, 0.8353, 'Spokojny', 'sport'], [18, 1, 'Plan tygodnia', 'own']], '2026-10-26': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-10-27': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-10-28': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-10-29': [[8, 1.5, 'Bazy danych', 'uni'], [16, 1.0333, 'Push', 'sport'], [19, 1, 'Sprzątanie', 'life']], '2026-10-30': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work'], [16, 1.1667, 'Pull', 'sport']], '2026-11-01': [[9, 0.8044, 'Spokojny', 'sport'], [18, 1, 'Plan tygodnia', 'own']], '2026-11-02': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-11-03': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni'], [17, 0.5917, 'Rozruch', 'sport']], '2026-11-04': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [16, 1.0833, 'Nogi', 'sport'], [18, 1.5, 'Bazy danych', 'uni']], '2026-11-05': [[8, 1.5, 'Bazy danych', 'uni'], [16, 1.0333, 'Push', 'sport'], [19, 1, 'Sprzątanie', 'life'], [20, 1, 'Pole dance', 'sport']], '2026-11-06': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work'], [16, 1.4667, 'Pull', 'sport']], '2026-11-08': [[10, 0.9944, 'Spokojny', 'sport'], [18, 1, 'Plan tygodnia', 'own']], '2026-11-09': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-11-10': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni'], [17, 0.5653, 'Interwały 6 × 400 m', 'sport']], '2026-11-11': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-11-12': [[8, 1.5, 'Bazy danych', 'uni'], [16, 1.0333, 'Push', 'sport'], [19, 1, 'Sprzątanie', 'life']], '2026-11-13': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work'], [18, 1.25, 'Tenis', 'sport']], '2026-11-15': [[9, 1.17, 'Długi bieg', 'sport'], [18, 1, 'Plan tygodnia', 'own']], '2026-11-16': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-11-17': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni'], [16, 1, 'Bieg 10 km', 'sport']], '2026-11-18': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-11-19': [[8, 1.5, 'Bazy danych', 'uni'], [16, 1, 'Push', 'sport'], [19, 1, 'Sprzątanie', 'life']], '2026-11-20': [[10, 2, 'NetScope — research', 'own'], [12, 0.75, 'Fryzjer', 'life'], [14, 1, 'Strona klienta', 'work'], [16, 1.5, 'Rower', 'sport']], '2026-11-21': [[10, 1.5, 'Długi bieg', 'sport']], '2026-11-22': [[18, 1, 'Plan tygodnia', 'own']], '2026-11-23': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-11-24': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-11-25': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-11-26': [[8, 1.5, 'Bazy danych', 'uni'], [19, 1, 'Sprzątanie', 'life']], '2026-11-27': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work']], '2026-11-29': [[18, 1, 'Plan tygodnia', 'own']], '2026-11-30': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-12-01': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-12-02': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-12-03': [[8, 1.5, 'Bazy danych', 'uni'], [19, 1, 'Sprzątanie', 'life']], '2026-12-04': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work']], '2026-12-06': [[18, 1, 'Plan tygodnia', 'own']], '2026-12-07': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-12-08': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-12-09': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-12-10': [[8, 1.5, 'Bazy danych', 'uni'], [19, 1, 'Sprzątanie', 'life']], '2026-12-11': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work']], '2026-12-13': [[18, 1, 'Plan tygodnia', 'own']], '2026-12-14': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-12-15': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-12-16': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-12-17': [[8, 1.5, 'Bazy danych', 'uni'], [19, 1, 'Sprzątanie', 'life']], '2026-12-18': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work']], '2026-12-20': [[18, 1, 'Plan tygodnia', 'own']], '2026-12-21': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-12-22': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-12-23': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-12-24': [[8, 1.5, 'Bazy danych', 'uni'], [19, 1, 'Sprzątanie', 'life']], '2026-12-25': [[10, 2, 'NetScope — research', 'own'], [14, 1, 'Strona klienta', 'work']], '2026-12-27': [[18, 1, 'Plan tygodnia', 'own']], '2026-12-28': [[8, 2, 'Matematyka — ćwiczenia', 'uni'], [13, 2, 'Systemy operacyjne', 'uni']], '2026-12-29': [[8, 1.5, 'Matematyka — ćwiczenia', 'uni'], [10, 2.5, 'rhytm — kod', 'own'], [13, 1.5, 'Wykład — bazy danych', 'uni']], '2026-12-30': [[9, 2, 'Strona klienta', 'work'], [9.5, 1, 'Konsultacje — matematyka', 'uni'], [18, 1.5, 'Bazy danych', 'uni']], '2026-12-31': [[8, 1.5, 'Bazy danych', 'uni'], [19, 1, 'Sprzątanie', 'life']] };
-    const RENALL = { '2026-09-01': [['Siłownia — karnet', '129,00 zł']], '2026-09-02': [['Spotify', '23,99 zł']], '2026-09-05': [['Claude Pro', '99,00 zł']], '2026-09-08': [['GitHub Copilot', '40,00 zł']], '2026-09-12': [['Google One 2 TB', '46,99 zł']], '2026-09-15': [['iCloud+', '4,99 zł']], '2026-09-18': [['Netflix', '43,00 zł']], '2026-09-24': [['YouTube Premium', '29,99 zł']], '2026-10-01': [['Siłownia — karnet', '129,00 zł']], '2026-10-02': [['Spotify', '23,99 zł']], '2026-10-05': [['Claude Pro', '99,00 zł']], '2026-10-08': [['GitHub Copilot', '40,00 zł']], '2026-10-12': [['Google One 2 TB', '46,99 zł']], '2026-10-15': [['iCloud+', '4,99 zł']], '2026-10-18': [['Netflix', '43,00 zł']], '2026-10-24': [['YouTube Premium', '29,99 zł']], '2026-11-01': [['Siłownia — karnet', '129,00 zł']], '2026-11-02': [['Spotify', '23,99 zł']], '2026-11-05': [['Claude Pro', '99,00 zł']], '2026-11-08': [['GitHub Copilot', '40,00 zł']], '2026-11-12': [['Google One 2 TB', '46,99 zł']], '2026-11-15': [['iCloud+', '4,99 zł']], '2026-11-18': [['Netflix', '43,00 zł']], '2026-11-24': [['YouTube Premium', '29,99 zł']], '2026-12-01': [['Siłownia — karnet', '129,00 zł']], '2026-12-02': [['Spotify', '23,99 zł']], '2026-12-05': [['Claude Pro', '99,00 zł']], '2026-12-08': [['GitHub Copilot', '40,00 zł']], '2026-12-12': [['Google One 2 TB', '46,99 zł']], '2026-12-15': [['iCloud+', '4,99 zł']], '2026-12-18': [['Netflix', '43,00 zł']], '2026-12-24': [['YouTube Premium', '29,99 zł']] };
-    const S = this.state || {};
-    const mo = S.mo || 0;
-    const base = new Date(Date.UTC(2026, 10 + mo, 1));
-    const y = base.getUTCFullYear(), m = base.getUTCMonth();
-    const MON = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
-    const MONG = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
-    const lead = (base.getUTCDay() + 6) % 7;
-    const nd = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-    const sel = S.sel || (mo === 0 ? 17 : 1);
-    const isNov = y === 2026 && m === 10;
-    const iso = (d) => y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-    const evs = (d) => EV[iso(d)] || [];
-    const REN = {}; for (let d = 1; d <= 31; d++) if (RENALL[iso(d)]) REN[d] = RENALL[iso(d)];
-    const fmt = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
-    const cells = [];
-    for (let i = 0; i < lead; i++) cells.push({ t: '', label: '', p: 'false', pick: () => {}, s: 'visibility:hidden', ns: '', dots: [] });
-    for (let d = 1; d <= nd; d++) {
-      const on = d === sel, today = isNov && d === 17;
-      const cats = evs(d).map((b) => b[3]).filter((c, i, a) => a.indexOf(c) === i).slice(0, 3);
-      cells.push({ t: d, label: d + ' ' + MONG[m], p: on ? 'true' : 'false', pick: () => this.setState({ sel: d }),
-        s: on ? 'background:var(--primary);color:var(--primary-foreground);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)' : 'background:transparent;color:var(--foreground)',
-        // dziś zaznaczone: sama czarna kafelka, bez czerwonego kółka (decyzja Mejsona)
-        ns: today && !on ? 'display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:26px;height:26px;padding:0;border-radius:50%;background:#dc2626;color:#ffffff;font-size:14px;font-weight:600;line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums' : 'font-size:15px',
-        // odnowienie subskrypcji = szara kropka w komórce (T13)
-        dots: cats.map((c) => ({ s: 'width:5px;height:5px;border-radius:50%;background:' + (on ? '#fafafa' : CAT[c]) })).concat(REN[d] ? [{ s: 'width:5px;height:5px;border-radius:50%;box-sizing:border-box;border:1px solid ' + (on ? '#fafafa' : '#737373') }] : []) });
-    }
-    const items = evs(sel);
-    const ren = REN[sel] || [];
-    return {
-      year: y, monthName: MON[m], cells,
-      prev: () => this.setState({ mo: mo - 1, sel: 1 }), next: () => this.setState({ mo: mo + 1, sel: 1 }),
-      selTitle: sel + ' ' + MONG[m], selEmpty: !items.length && !ren.length,
-      selItems: ren.map((r) => ({ t: '↻ ' + r[0] + ' · ' + r[1], time: 'cały dzień', href: 'CMRenewalSheet.dc.html', s: 'display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;border-radius:10px;box-sizing:border-box;color:inherit;text-decoration:none;background:#fff;border:1px dashed rgba(0,0,0,.24)' })).concat(items.map((b) => ({ t: b[2], time: fmt(b[0]), href: 'CMBlockDetail.dc.html', s: 'display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;border-radius:10px;box-sizing:border-box;color:inherit;text-decoration:none;background:' + CAT[b[3]] + '12;border:1px solid ' + CAT[b[3]] + '4d' })))
-    };
-  }
+  renderVals() { return {}; }
 }
 </script>
 </body>

@@ -72,6 +72,30 @@ describe("planScopeChange", () => {
     });
   });
 
+  it("cykliczny + this z wartościami równymi serii (np. cofnięcie) -> deleteException", () => {
+    const b = blok({ recurrence: { freq: "weekly" } });
+    // Wystąpienie wcześniej zmienione wyjątkiem; patch wraca do tytułu, godziny i długości serii
+    const zmienione = { ...wystapienie(b, "2026-11-17"), title: "Inny", startMin: 600, durationMin: 30 };
+    const plan = planScopeChange({
+      block: b,
+      occurrence: zmienione,
+      scope: "this",
+      patch: { title: "Blok", startMin: 480, durationMin: 60 },
+    });
+    expect(plan).toEqual({ kind: "deleteException", date: "2026-11-17" });
+  });
+
+  it("cykliczny + this z prawdziwą zmianą dalej zapisuje wyjątek", () => {
+    const b = blok({ recurrence: { freq: "weekly" } });
+    const plan = planScopeChange({
+      block: b,
+      occurrence: wystapienie(b, "2026-11-17"),
+      scope: "this",
+      patch: { title: "Blok", startMin: 480, durationMin: 45 },
+    });
+    expect(plan.kind).toBe("upsertException");
+  });
+
   it("wyjątek używa ORYGINALNEJ daty z klucza, gdy wystąpienie było przeniesione", () => {
     const b = blok({ recurrence: { freq: "weekly" } });
     const przeniesione = {

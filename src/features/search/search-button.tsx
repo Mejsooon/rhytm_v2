@@ -8,7 +8,7 @@ import { openSearch } from "./open-search";
 
 export function SearchButton() {
   return (
-    <Button onClick={openSearch}>
+    <Button onClick={() => openSearch()}>
       <Search size={16} aria-hidden="true" />
       Szukaj <Kbd>⌘K</Kbd>
     </Button>

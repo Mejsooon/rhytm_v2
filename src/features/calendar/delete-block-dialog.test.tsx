@@ -135,9 +135,10 @@ describe("DeleteBlockDialog", () => {
         recurrence: { freq: "weekly" },
       }),
     );
+    // Web: okno zakresu z makiety, opis „„X” powtarza się co tydzień.”
     expect(
-      screen.getByRole("dialog", { name: "Usuwasz blok, który się powtarza" }),
-    ).toBeInTheDocument();
+      screen.getByRole("dialog", { name: "Usunąć blok cykliczny?" }),
+    ).toHaveAccessibleDescription("„rhytm — kod” powtarza się co tydzień.");
     await userEvent.click(screen.getByLabelText(/To i następne/));
     await userEvent.click(screen.getByRole("button", { name: "Usuń" }));
     expect(changeOccurrence).toHaveBeenCalledWith({

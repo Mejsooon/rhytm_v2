@@ -571,6 +571,7 @@ export function MToday({
       )}
       {okno?.typ === "usun" && (
         <DeleteBlockDialog
+          tel
           occurrence={okno.occurrence}
           clock={clock}
           onDeleted={() => {

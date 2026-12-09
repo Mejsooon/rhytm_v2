@@ -22,9 +22,9 @@ const TYDZIEN = `/kalendarz?widok=tydzien&data=${WTOREK}`;
 const blok = (page: Page, tytul: string) =>
   page.getByRole("button", { name: new RegExp(tytul) });
 
-// Przełączniki w lewym panelu kalendarza (web)
-const wPanelu = (page: Page, sekcja: "Kategorie" | "Warstwy", nazwa: RegExp) =>
-  page.getByRole("region", { name: sekcja }).getByRole("button", { name: nazwa });
+// Chip warstwy ze Switch w wierszu narzędzi (web)
+const warstwa = (page: Page, nazwa: "Treningi" | "Odnowienia") =>
+  page.getByRole("switch", { name: nazwa });
 
 test.describe("kalendarz (web)", () => {
   test.use({ actionTimeout: 10_000 });
@@ -50,7 +50,7 @@ test.describe("kalendarz (web)", () => {
     const okno = page.getByRole("dialog", { name: "Nowy blok" });
     await expect(
       okno.getByRole("button", { name: "Dzień", exact: true }),
-    ).toHaveText("wt 12.01.2027");
+    ).toHaveText(/^wt\. 12 sty/);
     await expect(
       okno.getByRole("button", { name: "Od", exact: true }),
     ).toHaveText("10:00");
@@ -60,14 +60,14 @@ test.describe("kalendarz (web)", () => {
 
     await okno.getByLabel("Tytuł").fill("Matematyka");
     await okno.getByRole("radio", { name: "Co tydzień" }).click();
-    await okno.getByRole("button", { name: "Zapisz blok" }).click();
+    await okno.getByRole("button", { name: "Dodaj blok" }).click();
     await expect(okno).toBeHidden();
 
-    // Blok jest w siatce z znaczkiem serii, także tydzień później
-    await expect(blok(page, "Matematyka")).toContainText("↻");
+    // Blok jest w siatce, także tydzień później jako seria (nazwa dostępna kończy się „cykliczny”)
+    await expect(blok(page, "Matematyka.*cykliczny")).toBeVisible();
     await page.getByRole("link", { name: "Następny tydzień" }).click();
     await expect(page).toHaveURL(new RegExp(`data=${NASTEPNY_WTOREK}`));
-    await expect(blok(page, "Matematyka")).toContainText("↻");
+    await expect(blok(page, "Matematyka.*cykliczny")).toBeVisible();
   });
 
   test("zadania w dymku są osobne dla każdego wystąpienia", async ({
@@ -84,27 +84,30 @@ test.describe("kalendarz (web)", () => {
 
     await blok(page, "Matematyka").click();
     const dymek = page.getByRole("dialog", { name: "Szczegóły bloku" });
-    await expect(dymek).toContainText("0 z 0");
+    await expect(dymek).toContainText("Brak zadań. Dodaj pierwsze.");
     // Najpierw kończy się zapis dodania zadania (osobny POST), dopiero potem odhaczamy
     const dodanie = poZapisie(page);
+    await dymek.getByRole("button", { name: "Zadanie", exact: true }).click();
     await dymek.getByLabel("Nowe zadanie").fill("Zadanie 1");
     await dymek.getByLabel("Nowe zadanie").press("Enter");
-    await expect(dymek).toContainText("0 z 1");
+    await expect(dymek.getByRole("checkbox", { name: "Zadanie 1" })).not.toBeChecked();
     await dodanie;
 
     // Odhaczenie czeka, aż zadanie dostanie prawdziwe id z serwera (do tego czasu pole jest wyłączone);
     // nowy nasłuch zaczyna się dopiero po zakończeniu dodawania, więc łapie POST odhaczenia
     const odhaczenie = poZapisie(page);
     await dymek.getByRole("checkbox", { name: "Zadanie 1" }).check();
-    await expect(dymek).toContainText("1 z 1");
+    await expect(dymek.getByRole("checkbox", { name: "Zadanie 1" })).toBeChecked();
     await odhaczenie;
 
     // Po odświeżeniu zadanie nadal jest odhaczone
     await page.reload();
     await blok(page, "Matematyka").click();
     await expect(
-      page.getByRole("dialog", { name: "Szczegóły bloku" }),
-    ).toContainText("1 z 1");
+      page
+        .getByRole("dialog", { name: "Szczegóły bloku" })
+        .getByRole("checkbox", { name: "Zadanie 1" }),
+    ).toBeChecked();
 
     // Następny tydzień: to samo wystąpienie serii, ale z pustą listą
     await page
@@ -115,8 +118,8 @@ test.describe("kalendarz (web)", () => {
     await expect(page).toHaveURL(new RegExp(`data=${NASTEPNY_WTOREK}`));
     await blok(page, "Matematyka").click();
     const nastepny = page.getByRole("dialog", { name: "Szczegóły bloku" });
-    await expect(nastepny).toContainText("0 z 0");
-    await expect(nastepny.getByText("Brak zadań w tym bloku.")).toBeVisible();
+    await expect(nastepny.getByText("Brak zadań. Dodaj pierwsze.")).toBeVisible();
+    await expect(nastepny.getByRole("checkbox")).toHaveCount(0);
   });
 
   test("edycja wystąpienia „To i następne” dzieli serię", async ({
@@ -152,13 +155,13 @@ test.describe("kalendarz (web)", () => {
     await expect(
       okno.getByRole("button", { name: "Od", exact: true }),
     ).toHaveText("11:00");
-    await okno.getByRole("button", { name: "Zapisz blok" }).click();
+    await okno.getByRole("button", { name: "Zapisz zmiany" }).click();
 
     const zakres = page.getByRole("dialog", {
-      name: "Zmieniasz blok, który się powtarza",
+      name: "Zapisać zmianę w bloku cyklicznym?",
     });
     await zakres.getByRole("radio", { name: /^To i następne/ }).check();
-    await zakres.getByRole("button", { name: "Zapisz zmianę" }).click();
+    await zakres.getByRole("button", { name: "Zapisz", exact: true }).click();
     await expect(zakres).toBeHidden();
     await expect(blok(page, "Matematyka")).toContainText("11:00–12:00");
 
@@ -168,25 +171,32 @@ test.describe("kalendarz (web)", () => {
     await expect(blok(page, "Matematyka")).toContainText("10:00–11:00");
     await blok(page, "Matematyka").click();
     const dymek = page.getByRole("dialog", { name: "Szczegóły bloku" });
-    await expect(dymek).toContainText("0 z 1");
     await expect(
-      dymek.getByText("Zadanie z pierwszego tygodnia"),
-    ).toBeVisible();
+      dymek.getByRole("checkbox", { name: "Zadanie z pierwszego tygodnia" }),
+    ).not.toBeChecked();
   });
 
-  test("usunięcie bloku: znika od razu, „Cofnij” w ciągu 5 s przywraca go, a w bazie zostaje", async ({
+  test("usunięcie bloku jednorazowego: bez okna znika od razu, „Cofnij” w ciągu 5 s przywraca go z zadaniami, a w bazie zostaje", async ({
     page,
   }, info) => {
     const { userId } = await zalozKontoKalendarza(page, info.project.name);
-    await zasiejBlok(userId, { title: "Fryzjer", date: WTOREK, startMin: 600 });
+    const fryzjer = await zasiejBlok(userId, { title: "Fryzjer", date: WTOREK, startMin: 600 });
+    await zasiejZadanie(userId, fryzjer, WTOREK, "Umówić kolor");
     await page.goto(TYDZIEN);
 
     await blok(page, "Fryzjer").click();
-    await page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("button", { name: "Usuń" }).click();
-    await page.getByRole("alertdialog", { name: "Usunąć blok?" }).getByRole("button", { name: "Usuń" }).click();
+    await page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("button", { name: "Usuń", exact: true }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(blok(page, "Fryzjer")).toBeHidden();
-    await page.getByRole("button", { name: "Cofnij" }).click();
+    await expect(page.getByText("Usunięto „Fryzjer”")).toBeVisible();
+    // Fokus przechodzi na „Cofnij”, więc Enter cofa usunięcie
+    await expect(page.getByRole("button", { name: "Cofnij" })).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(blok(page, "Fryzjer")).toBeVisible();
+    await blok(page, "Fryzjer").click();
+    await expect(
+      page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("checkbox", { name: "Umówić kolor" }),
+    ).toBeVisible();
     // Po odliczeniu nic się nie usunęło
     await page.waitForTimeout(5500);
     const { data } = await adminClient().from("blocks").select("id").eq("user_id", userId).eq("title", "Fryzjer");
@@ -201,8 +211,7 @@ test.describe("kalendarz (web)", () => {
     await page.goto(TYDZIEN);
 
     await blok(page, "Zakupy").click();
-    await page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("button", { name: "Usuń" }).click();
-    await page.getByRole("alertdialog", { name: "Usunąć blok?" }).getByRole("button", { name: "Usuń" }).click();
+    await page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("button", { name: "Usuń", exact: true }).click();
     await expect(blok(page, "Zakupy")).toBeHidden();
     await expect
       .poll(async () => {
@@ -210,55 +219,6 @@ test.describe("kalendarz (web)", () => {
         return data ?? [];
       }, { timeout: 15_000 })
       .toHaveLength(0);
-  });
-
-  test("ukrycie kategorii w panelu chowa bloki i zostaje po odświeżeniu; „+ Kategoria” dodaje kategorię", async ({
-    page,
-  }, info) => {
-    const { userId, kategorie } = await zalozKontoKalendarza(
-      page,
-      info.project.name,
-    );
-    await zasiejBlok(userId, {
-      title: "Matematyka",
-      date: WTOREK,
-      startMin: 600,
-      categoryId: kategorie["Nauka"],
-    });
-    await zasiejBlok(userId, {
-      title: "Bieg",
-      date: SRODA,
-      startMin: 420,
-      categoryId: kategorie["Sport"],
-    });
-    await page.goto(TYDZIEN);
-
-    await expect(blok(page, "Matematyka")).toBeVisible();
-    await expect(blok(page, "Bieg")).toBeVisible();
-
-    const nauka = wPanelu(page, "Kategorie", /Nauka/);
-    await expect(nauka).toHaveAttribute("aria-pressed", "true");
-    const zapis = poZapisie(page);
-    await nauka.click();
-    await expect(nauka).toHaveAttribute("aria-pressed", "false");
-    await expect(blok(page, "Matematyka")).toHaveCount(0);
-    await zapis;
-    await expect(blok(page, "Bieg")).toBeVisible();
-
-    await page.reload();
-    await expect(wPanelu(page, "Kategorie", /Nauka/)).toHaveAttribute("aria-pressed", "false");
-    await expect(blok(page, "Matematyka")).toHaveCount(0);
-    await expect(blok(page, "Bieg")).toBeVisible();
-
-    // Nowa kategoria od razu jest w panelu
-    await page.getByRole("button", { name: "Nowa kategoria" }).click();
-    const okno = page.getByRole("dialog", { name: "Nowa kategoria" });
-    await okno.getByLabel("Nazwa").fill("Siłownia");
-    await okno.getByRole("button", { name: "Dodaj kategorię" }).click();
-    await expect(okno).toBeHidden();
-    await expect(wPanelu(page, "Kategorie", /Siłownia/)).toHaveAttribute("aria-pressed", "true");
-    await page.reload();
-    await expect(wPanelu(page, "Kategorie", /Siłownia/)).toBeVisible();
   });
 
   test("kalendarz wypełnia okno: strona się nie przewija, przewija się tylko siatka", async ({
@@ -275,7 +235,12 @@ test.describe("kalendarz (web)", () => {
     ).toBe(true);
     await czekajNaSiatke(page);
     const ramka = (await siatka.boundingBox())!;
-    expect(Math.round(ramka.y + ramka.height)).toBe(
+    // Makieta (CMCalendar .page): pod kartą siatki 14 px odstępu, podpowiedź i 32 px marginesu strony.
+    // Siatka wypełnia więc okno aż do podpowiedzi, a podpowiedź kończy się 32 px nad dołem okna.
+    const podpowiedz = (await page.getByText(/^Przeciągnij blok/).boundingBox())!;
+    expect(podpowiedz.y - (ramka.y + ramka.height)).toBeGreaterThanOrEqual(0);
+    expect(podpowiedz.y - (ramka.y + ramka.height)).toBeLessThanOrEqual(16);
+    expect(Math.round(podpowiedz.y + podpowiedz.height + 32)).toBe(
       page.viewportSize()!.height,
     );
     // Nagłówek dni zostaje u góry
@@ -320,7 +285,7 @@ test.describe("kalendarz (web)", () => {
     await expect(blok(page, "Matematyka")).toContainText("11:00–12:00");
   });
 
-  test("widok miesiąca pokazuje blok, widok dnia ma mini kalendarz i „Plan dnia”", async ({
+  test("widok miesiąca pokazuje blok, widok dnia jest bez panelu bocznego; zakładki zmieniają widok", async ({
     page,
   }, info) => {
     const { userId } = await zalozKontoKalendarza(page, info.project.name);
@@ -342,26 +307,40 @@ test.describe("kalendarz (web)", () => {
         .getByTestId(`komorka-${SRODA}`)
         .getByRole("button", { name: /Bieg/ }),
     ).toBeVisible();
-    await expect(page.getByText("2 wpisy widoczne")).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Miesiąc" })).toHaveAttribute("aria-current", "page");
 
-    await page.goto(`/kalendarz?widok=dzien&data=${WTOREK}`);
+    // Zakładka „Dzień” to link z tą samą datą
+    // exact: „Dzień” jest też fragmentem „Tydzień”
+    await page.getByRole("tab", { name: "Dzień", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`widok=dzien&data=${WTOREK}`));
     await expect(
-      page.getByRole("heading", { level: 2, name: "Wtorek, 12 stycznia" }),
+      page.getByRole("heading", { level: 2, name: "Styczeń 2027" }),
     ).toBeVisible();
-    await expect(page.getByText("1 z 1 bloków")).toBeVisible();
-    // Blok stoi w siatce i na liście „Planu dnia”, więc szukamy w siatce
     await expect(page.getByTestId("przewijanie").getByRole("button", { name: /Matematyka/ })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Styczeń 2027" })).toBeVisible();
-    const plan = page.getByRole("complementary", { name: "Plan dnia" });
-    await expect(plan.getByTestId("liczba-Bloki")).toContainText("1");
-    await expect(plan.getByTestId("liczba-Godziny")).toContainText("1");
-
-    // Mini kalendarz przenosi na inny dzień
-    await page.getByRole("button", { name: "13 stycznia" }).click();
+    await expect(page.getByRole("complementary", { name: "Plan dnia" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Następny dzień" }).click();
     await expect(page).toHaveURL(new RegExp(`data=${SRODA}`));
-    await expect(
-      page.getByRole("heading", { level: 2, name: "Środa, 13 stycznia" }),
-    ).toBeVisible();
+  });
+
+  test("Agenda: blok w sekcji dnia, klik otwiera dymek bloku; strzałka przesuwa o 14 dni", async ({
+    page,
+  }, info) => {
+    const { userId } = await zalozKontoKalendarza(page, info.project.name);
+    await zasiejBlok(userId, { title: "Matematyka", date: SRODA, startMin: 600 });
+
+    await page.goto(`/kalendarz?widok=agenda&data=${WTOREK}`);
+    await expect(page.getByRole("tab", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
+    const wiersz = page
+      .getByTestId(`agenda-${SRODA}`)
+      .getByRole("button", { name: /^Matematyka/ });
+    await expect(wiersz).toContainText("10:00–11:00");
+    await wiersz.click();
+    await expect(page.getByRole("dialog", { name: "Szczegóły bloku" })).toContainText("Matematyka");
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("link", { name: "Następne 14 dni" }).click();
+    await expect(page).toHaveURL(/widok=agenda&data=2027-01-26/);
+    await expect(page.getByText("Brak bloków w tych 14 dniach.", { exact: false })).toBeVisible();
   });
 
   test("odnowienie subskrypcji w kalendarzu", async ({ page }, info) => {
@@ -379,20 +358,20 @@ test.describe("kalendarz (web)", () => {
     await expect(wpis).toBeVisible();
     await wpis.click();
     const dymek = page.getByRole("dialog", { name: "Odnowienie Netflix" });
-    await expect(dymek).toContainText("Odnowienie · Subskrypcje");
-    await expect(dymek).toContainText("13.02.2027");
-    await dymek.getByRole("link", { name: "Otwórz w Subskrypcje" }).click();
+    await expect(dymek).toContainText("Odnowienie");
+    await expect(dymek).toContainText("13 lutego");
+    await dymek.getByRole("link", { name: "Otwórz w Subskrypcjach" }).click();
     await expect(page).toHaveURL(/\/subskrypcje$/);
 
     // Warstwa „Odnowienia” chowa wpis i zapisuje się na koncie
     await page.goto(TYDZIEN);
     await expect(wpis).toBeVisible();
     const zapis = poZapisie(page);
-    await wPanelu(page, "Warstwy", /Odnowienia/).click();
+    await warstwa(page, "Odnowienia").click();
     await zapis;
     await expect(wpis).toHaveCount(0);
     await page.reload();
-    await expect(wPanelu(page, "Warstwy", /Odnowienia/)).toHaveAttribute("aria-pressed", "false");
+    await expect(warstwa(page, "Odnowienia")).toHaveAttribute("aria-checked", "false");
     await expect(wpis).toHaveCount(0);
   });
 });

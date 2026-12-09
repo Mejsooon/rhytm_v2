@@ -28,7 +28,7 @@ function kotwica() {
 }
 
 describe("RenewalPopover", () => {
-  it("pokazuje treść z makiety S2CalendarRenewal", () => {
+  it("pokazuje treść z makiety CMCalendar (open=renewal)", () => {
     render(
       <RenewalPopover
         item={NETFLIX}
@@ -38,21 +38,37 @@ describe("RenewalPopover", () => {
       />,
     );
     const dymek = screen.getByRole("dialog", { name: "Odnowienie Netflix" });
-    expect(dymek).toHaveTextContent("Odnowienie · Subscriptions");
-    expect(dymek).toHaveTextContent("sob 21.11.2026 · za 6 dni");
-    expect(dymek).toHaveTextContent("Kwota43,00 zł / mies.");
-    expect(dymek).toHaveTextContent("KategoriaRozrywka");
+    expect(dymek).toHaveTextContent("Odnowienie");
+    expect(dymek).toHaveTextContent("sobota, 21 listopada");
+    expect(dymek).toHaveTextContent("Kwota43,00 zł");
     expect(dymek).toHaveTextContent("Cyklco miesiąc");
-    expect(dymek).toHaveTextContent("Następne21.12.2026");
+    expect(dymek).toHaveTextContent("Następne odnowienie21 grudnia");
+    expect(dymek).toHaveTextContent("KategoriaRozrywka");
     expect(dymek).toHaveTextContent(
-      "Tylko podgląd. Edytujesz na stronie Subscriptions.",
+      "Odnowienia pochodzą z modułu Subskrypcje — w kalendarzu tylko je widać.",
     );
     expect(
-      screen.getByRole("link", { name: "Otwórz w Subscriptions" }),
+      screen.getByRole("link", { name: "Otwórz w Subskrypcjach" }),
     ).toHaveAttribute("href", "/strony/p1");
   });
 
-  it("przeszłe wystąpienie: sama data; bez kwoty i kategorii kreski; cykl roczny", () => {
+  it("jutro: „jutro, sob. 21 listopada”; „Ukryj odnowienia” woła onHide", async () => {
+    const onHide = vi.fn();
+    render(
+      <RenewalPopover
+        item={NETFLIX}
+        anchor={kotwica()}
+        today="2026-11-20"
+        onClose={() => {}}
+        onHide={onHide}
+      />,
+    );
+    expect(screen.getByRole("dialog", { name: "Odnowienie Netflix" })).toHaveTextContent("jutro, sob. 21 listopada");
+    await userEvent.click(screen.getByRole("button", { name: "Ukryj odnowienia" }));
+    expect(onHide).toHaveBeenCalled();
+  });
+
+  it("bez kwoty i kategorii kreski; cykl roczny", () => {
     render(
       <RenewalPopover
         item={{
@@ -68,7 +84,6 @@ describe("RenewalPopover", () => {
       />,
     );
     const dymek = screen.getByRole("dialog", { name: "Odnowienie Netflix" });
-    expect(dymek).toHaveTextContent(/sob 21\.11\.2026Kwota/);
     expect(dymek).toHaveTextContent("Kwota—");
     expect(dymek).toHaveTextContent("Kategoria—");
     expect(dymek).toHaveTextContent("Cyklco rok");

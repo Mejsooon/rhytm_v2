@@ -3,6 +3,7 @@ import { Bar, BarChart } from "recharts";
 import { describe, expect, it, vi } from "vitest";
 import { Badge } from "./badge";
 import { Button } from "./button";
+import { Calendar } from "./calendar";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "./card";
 import { ChartContainer } from "./chart";
 import { Checkbox } from "./checkbox";
@@ -15,7 +16,10 @@ import { Select, SelectTrigger, SelectValue } from "./select";
 import { Separator } from "./separator";
 import { Sidebar, SidebarContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider } from "./sidebar";
 import { Skeleton } from "./skeleton";
+import { Switch } from "./switch";
 import { Table, TableBody, TableCell, TableRow } from "./table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
+import { Textarea } from "./textarea";
 import { ToggleGroup, ToggleGroupItem } from "./toggle-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 
@@ -178,5 +182,28 @@ describe("ui — komponenty bibliotek", () => {
     rerender(<NumberTicker value={450} format={(v) => `${Math.floor(v / 60)}:${String(Math.round(v) % 60).padStart(2, "0")}`} data-testid="sen" />);
     expect(screen.getByTestId("sen")).toHaveTextContent("7:30");
     vi.stubGlobal("matchMedia", ruch);
+  });
+
+  it("Tabs, Switch, Textarea i Calendar (po polsku, tydzień od poniedziałku)", () => {
+    render(
+      <>
+        <Tabs defaultValue="a">
+          <TabsList>
+            <TabsTrigger value="a">Pierwsza</TabsTrigger>
+            <TabsTrigger value="b">Druga</TabsTrigger>
+          </TabsList>
+          <TabsContent value="a">Treść A</TabsContent>
+        </Tabs>
+        <Switch aria-label="Przypomnij" defaultChecked />
+        <Textarea aria-label="Notatka" />
+        <Calendar mode="single" month={new Date(2026, 11, 1)} />
+      </>,
+    );
+    expect(screen.getByRole("tab", { name: "Pierwsza" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Treść A")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Przypomnij" })).toBeChecked();
+    expect(screen.getByRole("textbox", { name: "Notatka" })).toBeInTheDocument();
+    expect(screen.getByText(/grudzień 2026/i)).toBeInTheDocument();
+    expect(document.querySelector("[data-slot=calendar] th")).toHaveTextContent(/^pn$/);
   });
 });

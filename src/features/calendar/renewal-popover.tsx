@@ -1,25 +1,54 @@
 "use client";
 
-// Dymek odnowienia subskrypcji wg S2CalendarRenewal.dc.html: plakietka „Odnowienie · <strona>”,
-// nazwa, data i czas do odnowienia, siatka Kwota / kategoria / Cykl / Następne, „Tylko podgląd…”
-// i „Otwórz w <strona>”. Tylko podgląd: odnowienia nie da się edytować w kalendarzu.
+// Dymek odnowienia subskrypcji wg CMCalendar.dc.html (open="renewal"): plakietka „Odnowienie”, nazwa,
+// termin, lista Kwota / Cykl / Następne odnowienie / kategoria, dopisek o module Subskrypcje
+// i stopka „Otwórz w Subskrypcjach” / „Ukryj odnowienia”. Tylko podgląd: odnowienia nie da się edytować w kalendarzu.
 // Kotwiczenie jak w BlockPopover (Radix Popover przy klikniętym wpisie); Esc, „Zamknij” i klik obok zamykają.
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { ExternalLink, Info, Repeat, X } from "lucide-react";
+import { X } from "lucide-react";
 
-import { Button, StatusBadge } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverAnchor,
   PopoverContent,
 } from "@/components/ui/popover";
-import { formatMoney, relativeDue } from "@/features/pages/fields";
+import { formatMoney } from "@/features/pages/fields";
 import type { RenewalItem } from "./load-calendar";
-import { weekdayOf } from "./view-range";
+import { addDays, weekdayOf } from "./view-range";
 
-const DNI_KROTKO = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
+// Termin jak w makiecie: „sobota, 21 listopada”, a jutro „jutro, śr. 18 listopada”
+const DNI = [
+  "",
+  "poniedziałek",
+  "wtorek",
+  "środa",
+  "czwartek",
+  "piątek",
+  "sobota",
+  "niedziela",
+];
+const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+const MIESIACE = [
+  "",
+  "stycznia",
+  "lutego",
+  "marca",
+  "kwietnia",
+  "maja",
+  "czerwca",
+  "lipca",
+  "sierpnia",
+  "września",
+  "października",
+  "listopada",
+  "grudnia",
+];
+// .btn.s z makiety: 30 px, promień 8 px, 13 px
+const PRZYCISK = "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px]";
 
 export function RenewalPopover({
   item,
@@ -28,15 +57,18 @@ export function RenewalPopover({
   side = "bottom",
   align = "center",
   onClose,
+  onHide,
 }: {
   item: RenewalItem;
   // Kliknięty wpis odnowienia; odłączony od DOM (np. po odświeżeniu) zamyka dymek
   anchor: HTMLElement | null;
   today: IsoDate;
-  // Tydzień i dzień: pod wpisem, wyśrodkowany (makieta); miesiąc: obok wpisu, jak dymek bloku
+  // Tydzień i dzień: pod wpisem, wyśrodkowany; miesiąc: obok wpisu, jak dymek bloku
   side?: "bottom" | "right";
   align?: "start" | "center" | "end";
   onClose: () => void;
+  // „Ukryj odnowienia”: wyłącza warstwę (rodzic pokazuje toast z „Cofnij”)
+  onHide?: () => void;
 }) {
   const kotwica = anchor?.isConnected ? anchor : null;
   const tresc = useRef<HTMLDivElement>(null);
@@ -45,28 +77,29 @@ export function RenewalPopover({
   });
   if (!kotwica) return null;
 
-  const [rok, miesiac, dzien] = item.date.split("-");
-  // Przeszłe wystąpienie: sama data, bez „minął”
-  const kiedy = `${DNI_KROTKO[weekdayOf(item.date)]} ${dzien}.${miesiac}.${rok}${
-    item.date >= today ? ` · ${relativeDue(item.date, today).text}` : ""
-  }`;
-  const [rokN, miesiacN, dzienN] = item.next.split("-");
+  const [, miesiac, dzien] = item.date.split("-").map(Number);
+  const kiedy =
+    item.date === addDays(today, 1)
+      ? `jutro, ${DNI_KROTKO[weekdayOf(item.date)]} ${dzien} ${MIESIACE[miesiac]}`
+      : `${DNI[weekdayOf(item.date)]}, ${dzien} ${MIESIACE[miesiac]}`;
+  const [, miesiacN, dzienN] = item.next.split("-").map(Number);
   const pola = [
     {
       k: "Kwota",
-      v:
-        item.amount !== null
-          ? `${formatMoney(item.amount)} zł / ${item.cycle === "month" ? "mies." : "rok"}`
-          : "—",
+      v: item.amount !== null ? `${formatMoney(item.amount)} zł` : "—",
       liczba: true,
     },
-    { k: item.categoryName, v: item.categoryLabel ?? "—", liczba: false },
     {
       k: "Cykl",
       v: item.cycle === "month" ? "co miesiąc" : "co rok",
       liczba: false,
     },
-    { k: "Następne", v: `${dzienN}.${miesiacN}.${rokN}`, liczba: true },
+    {
+      k: "Następne odnowienie",
+      v: `${dzienN} ${MIESIACE[miesiacN]}`,
+      liczba: true,
+    },
+    { k: item.categoryName, v: item.categoryLabel ?? "—", liczba: false },
   ];
 
   return (
@@ -78,7 +111,7 @@ export function RenewalPopover({
         aria-label={`Odnowienie ${item.title}`}
         side={side}
         align={align}
-        sideOffset={side === "bottom" ? 6 : 10}
+        sideOffset={side === "bottom" ? 6 : 8}
         collisionPadding={12}
         onInteractOutside={(e) => {
           // Klik w ten sam wpis zamyka dymek (przełącza go rodzic), nie otwiera od nowa
@@ -100,72 +133,61 @@ export function RenewalPopover({
           )
             kotwica.focus();
         }}
-        // .pop: szer. 340 px, promień 12 px, odstępy sekcji 12 px, bez paddingu (sekcje mają własny)
-        className="flex max-h-(--radix-popover-content-available-height) w-[340px] flex-col gap-3 overflow-y-auto rounded-lg border-border p-0 text-sm shadow-lg"
+        // .popv.rnp: 340 px, padding 14 px, promień 12 px, ramka #e4e4e7, cień 0 16px 40px
+        className="relative flex max-h-(--radix-popover-content-available-height) w-[340px] flex-col overflow-y-auto rounded-[12px] border-[#e4e4e7] p-3.5 text-sm shadow-[0_16px_40px_rgba(16,24,40,.16)]"
       >
-        <div className="flex items-start gap-2.5 px-4 pt-4">
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            {/* .bdg.sec z ikoną Repeat */}
-            <StatusBadge tone="gray" className="self-start">
-              <Repeat size={12} aria-hidden="true" />
-              {`Odnowienie · ${item.pageTitle}`}
-            </StatusBadge>
-            <span className="text-base font-semibold break-words">
-              {item.title}
-            </span>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {kiedy}
-            </span>
-          </div>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Zamknij"
+          onClick={onClose}
+          className="absolute top-2.5 right-2.5 size-[26px] rounded-[6px] text-[#52525b] hover:bg-[#f4f4f5]"
+        >
+          <X className="size-3.5" aria-hidden="true" />
+        </Button>
+        {/* .pill w kolorze odnowień z kropką */}
+        <Badge className="h-6 gap-1.5 bg-[#f3effe] px-[9px] text-[#5b21b6]">
+          <span
+            aria-hidden="true"
+            className="size-1.5 rounded-full bg-current"
+          />
+          Odnowienie
+        </Badge>
+        <h3 className="mt-1.5 mb-0.5 pr-7 text-base leading-[22px] font-semibold break-words">
+          {item.title}
+        </h3>
+        <span className="text-[13px] leading-[18px] text-[#52525b] tabular-nums">
+          {kiedy}
+        </span>
+        {/* .rn-l: siatka 2 kolumn, kreska #f0f0f2 nad nią */}
+        <dl className="mt-3 mb-0 grid grid-cols-2 gap-x-3.5 gap-y-2.5 border-t border-[#f0f0f2] pt-3">
+          {pola.map((p) => (
+            <div key={p.k}>
+              <dt className="text-[11px] text-[#71717a]">{p.k}</dt>
+              <dd
+                className={`m-0 mt-0.5 text-[13px] font-medium break-words ${p.liczba ? "tabular-nums" : ""}`}
+              >
+                {p.v}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-2.5 mb-0 text-xs text-[#52525b]">
+          Odnowienia pochodzą z modułu Subskrypcje — w kalendarzu tylko je
+          widać.
+        </p>
+        {/* .pf: kreska #f0f0f2, odstęp 6 px */}
+        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#f0f0f2] pt-3">
+          <Button variant="outline" size="sm" asChild className={PRZYCISK}>
+            <Link href={`/strony/${item.pageId}`}>Otwórz w Subskrypcjach</Link>
+          </Button>
           <Button
             variant="ghost"
             size="sm"
-            icon
-            aria-label="Zamknij"
-            onClick={onClose}
+            onClick={onHide}
+            className={`${PRZYCISK} hover:bg-[#f4f4f5]`}
           >
-            <X size={16} aria-hidden="true" />
-          </Button>
-        </div>
-
-        <div className="flex flex-col gap-2.5 px-4">
-          {/* .frame>.inner: ramka 1,5 px rgba(0,0,0,.14), promień 12 px, siatka 2×2 */}
-          <div className="grid grid-cols-2 overflow-hidden rounded-lg border-[1.5px] border-black/[.14] bg-white">
-            {pola.map((p, i) => (
-              <div
-                key={i}
-                className={`px-3 py-2.5 ${i % 2 === 1 ? "border-l border-border" : ""} ${i > 1 ? "border-t border-border" : ""}`}
-              >
-                {/* .lbl */}
-                <div className="text-xs font-medium text-muted-foreground">
-                  {p.k}
-                </div>
-                <div
-                  className={`mt-1 font-medium break-words ${p.liczba ? "tabular-nums" : ""}`}
-                >
-                  {p.v}
-                </div>
-              </div>
-            ))}
-          </div>
-          {/* .alert.info: niebieska ramka, ikona Info 14 px */}
-          <div className="flex items-start gap-2.5 rounded-lg border border-info-border bg-info/[.04] px-2.5 py-2 text-[13px]">
-            <Info
-              size={14}
-              aria-hidden="true"
-              className="mt-0.5 flex-none text-info"
-            />
-            {`Tylko podgląd. Edytujesz na stronie ${item.pageTitle}.`}
-          </div>
-        </div>
-
-        {/* Stopka: szare tło, górna kreska, przycisk na całą szerokość */}
-        <div className="rounded-b-[11px] border-t border-border bg-black/[.025] px-4 py-3">
-          <Button size="sm" asChild className="w-full">
-            <Link href={`/strony/${item.pageId}`}>
-              {`Otwórz w ${item.pageTitle}`}
-              <ExternalLink size={16} aria-hidden="true" />
-            </Link>
+            Ukryj odnowienia
           </Button>
         </div>
       </PopoverContent>

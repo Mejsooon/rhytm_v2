@@ -296,6 +296,8 @@ export function TodayView({
         router.refresh();
       }}
       onCancel={() => setNowyBlok(null)}
+      // „Cofnij” w toaście usunął blok: Dziś pobiera dane sam
+      onUndone={() => router.refresh()}
     />
   );
 

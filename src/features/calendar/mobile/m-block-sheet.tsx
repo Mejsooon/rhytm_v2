@@ -330,6 +330,7 @@ export function MBlockSheet({
   if (krok === "usuwanie" && initial.recurrence) {
     return (
       <DeleteBlockDialog
+        tel
         occurrence={doUsuniecia}
         clock={clock}
         onDeleted={onDone}
@@ -348,6 +349,7 @@ export function MBlockSheet({
       `${formatClockTime(Math.floor(od / 60), od % 60, clock)}–${formatClockTime(Math.floor(doMin / 60), doMin % 60, clock)}`;
     return (
       <ScopeDialog
+        tel
         subtitle={[
           `„${title.trim()}”`,
           recurrenceBadge(initial.recurrence).slice(2),
@@ -693,6 +695,7 @@ export function MBlockSheet({
       {/* Blok jednorazowy: potwierdzenie „Usunąć blok?” nad arkuszem */}
       {krok === "usuwanie" && !initial.recurrence && (
         <DeleteBlockDialog
+          tel
           occurrence={doUsuniecia}
           clock={clock}
           onDeleted={onDone}

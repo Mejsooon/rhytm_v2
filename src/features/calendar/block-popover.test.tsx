@@ -85,7 +85,11 @@ function Wrapper({
   onEdit = () => {},
   onDelete = () => {},
   onClose = () => {},
+  today = "2026-11-16",
+  nowMinutes = 0,
 }: {
+  today?: string;
+  nowMinutes?: number;
   occurrence?: Occurrence;
   onEdit?: () => void;
   onDelete?: () => void;
@@ -98,6 +102,8 @@ function Wrapper({
       tasks={data.tasks}
       category={data.categories[0]}
       clock={data.profile.clock}
+      today={today}
+      nowMinutes={nowMinutes}
       applyOptimistic={applyOptimistic}
       onEdit={onEdit}
       onDelete={onDelete}
@@ -122,35 +128,51 @@ beforeEach(() => {
 });
 
 describe("BlockPopover", () => {
-  it("wygląd .pop z CToday: bez paddingu, Edytuj secondary, Usuń destructive-outline, pole .igroup", () => {
+  it("wygląd .popv z CMCalendar: 300 px, padding 14 px, Edytuj outline, Usuń czerwony ghost, checkbox 18 px", () => {
     wyrenderuj();
     const dymek = screen.getByRole("dialog", { name: "Szczegóły bloku" });
-    expect(dymek).toHaveClass("rounded-[14px]", "border-border", "p-0", "shadow-lg");
-    expect(screen.getByRole("button", { name: "Edytuj" })).toHaveClass("h-7", "border-input", "bg-white");
-    expect(screen.getByRole("button", { name: "Usuń" })).toHaveClass("h-7", "text-destructive-foreground");
-    // Stopka na szarym tle (web)
-    expect(screen.getByRole("button", { name: "Edytuj" }).parentElement).toHaveClass("min-[800px]:bg-[#fafafa]");
-    expect(screen.getByLabelText("Nowe zadanie").closest("label")).toHaveClass("h-[30px]", "border-field-border", "focus-within:border-ring");
-    // Pasek postępu .prog (6 px, wypełnienie primary)
-    expect(screen.getByRole("progressbar")).toHaveClass("h-1.5", "rounded-full", "bg-muted");
+    expect(dymek).toHaveClass("w-[300px]", "p-3.5", "rounded-[12px]");
+    expect(screen.getByRole("button", { name: "Edytuj" })).toHaveAttribute("data-variant", "outline");
+    const usun = screen.getByRole("button", { name: "Usuń" });
+    expect(usun).toHaveAttribute("data-variant", "ghost");
+    expect(usun).toHaveClass("text-[#b42318]");
+    expect(screen.getByRole("checkbox", { name: "Szablony" })).toHaveClass("size-[18px]", "data-[state=checked]:bg-[#3f7350]");
   });
 
-  it("pokazuje kategorię, tytuł, godziny i postęp zadań", () => {
+  it("pokazuje kategorię, tytuł, termin, plakietkę „jednorazowy” i zadania", () => {
     wyrenderuj();
     expect(screen.getByText("Projekty")).toBeInTheDocument();
-    expect(screen.getByText("rhytm — kod")).toBeInTheDocument();
-    expect(screen.getByText(/10:00–12:30/)).toBeInTheDocument();
-    expect(screen.getByText("1 z 3")).toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toHaveAttribute(
-      "aria-valuenow",
-      "33",
-    );
+    expect(screen.getByRole("heading", { name: "rhytm — kod" })).toBeInTheDocument();
+    expect(screen.getByText("Wtorek, 17 listopada · 10:00–12:30")).toBeInTheDocument();
+    expect(screen.getByText("jednorazowy")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Migracja" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Szablony" })).not.toBeChecked();
   });
 
-  it("odhaczenie od razu zmienia licznik i woła toggleTask", async () => {
+  it("plakietka stanu jak w siatce: Zaplanowane (szara), Zrobione po odhaczeniu wszystkich (zielona), Trwa w trakcie", async () => {
+    const { unmount } = wyrenderuj();
+    expect(screen.getByText("Zaplanowane")).toHaveClass("bg-[#f4f4f5]", "text-[#52525b]");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Szablony" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Testy RLS" }));
+    expect(screen.getByText("Zrobione")).toHaveClass("bg-[#ecf5ee]", "text-[#2f5239]");
+    unmount();
+    document.body.innerHTML = "";
+    // 10:00–12:30 we wtorek 17.11, teraz 11:00
+    wyrenderuj({ today: "2026-11-17", nowMinutes: 660 });
+    expect(screen.getByText("Trwa")).toHaveClass("bg-[#ecf5ee]");
+    // Plakietka stanu stoi przed plakietką powtarzania
+    expect(screen.getByText("Trwa").nextElementSibling).toHaveTextContent("jednorazowy");
+  });
+
+  it("blok bez zadań: „Brak zadań. Dodaj pierwsze.”", () => {
+    wyrenderuj({ occurrence: wystapienie({ key: "b1:2026-11-17", blockId: "b2" }) });
+    expect(screen.getByText("Brak zadań. Dodaj pierwsze.")).toBeInTheDocument();
+  });
+
+  it("odhaczenie od razu zaznacza pole i woła toggleTask", async () => {
     wyrenderuj();
     await userEvent.click(screen.getByRole("checkbox", { name: "Szablony" }));
-    expect(screen.getByText("2 z 3")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Szablony" })).toBeChecked();
     expect(toggleTask).toHaveBeenCalledWith({ id: "t2", done: true });
   });
 
@@ -158,17 +180,19 @@ describe("BlockPopover", () => {
     toggleTask.mockResolvedValue({ ok: false, message: "x" });
     wyrenderuj();
     await userEvent.click(screen.getByRole("checkbox", { name: "Szablony" }));
-    await waitFor(() => expect(screen.getByText("1 z 3")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole("checkbox", { name: "Szablony" })).not.toBeChecked(),
+    );
     expect(toastError).toHaveBeenCalled();
   });
 
   it("Enter w polu dodaje zadanie z oryginalną datą wystąpienia", async () => {
     // Blok przesunięty: wyświetlany 18.11, oryginalna data 17.11 siedzi w kluczu
     wyrenderuj({ occurrence: wystapienie({ date: "2026-11-18" }) });
+    await userEvent.click(screen.getByRole("button", { name: "Zadanie" }));
     const pole = screen.getByRole("textbox", { name: "Nowe zadanie" });
     await userEvent.type(pole, "Kupić mleko{Enter}");
-    expect(screen.getByText("Kupić mleko")).toBeInTheDocument();
-    expect(screen.getByText("1 z 4")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Kupić mleko" })).not.toBeChecked();
     expect(addTask).toHaveBeenCalledWith({
       blockId: "b1",
       date: "2026-11-17",
@@ -179,6 +203,7 @@ describe("BlockPopover", () => {
 
   it("pusty tekst nie wywołuje akcji", async () => {
     wyrenderuj();
+    await userEvent.click(screen.getByRole("button", { name: "Zadanie" }));
     await userEvent.type(
       screen.getByRole("textbox", { name: "Nowe zadanie" }),
       "   {Enter}",
@@ -189,6 +214,7 @@ describe("BlockPopover", () => {
   it("błąd dodania cofa zadanie i pokazuje toast", async () => {
     addTask.mockResolvedValue({ ok: false, message: "x" });
     wyrenderuj();
+    await userEvent.click(screen.getByRole("button", { name: "Zadanie" }));
     await userEvent.type(
       screen.getByRole("textbox", { name: "Nowe zadanie" }),
       "Kupić mleko{Enter}",
@@ -196,7 +222,7 @@ describe("BlockPopover", () => {
     await waitFor(() =>
       expect(screen.queryByText("Kupić mleko")).not.toBeInTheDocument(),
     );
-    expect(screen.getByText("1 z 3")).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
     expect(toastError).toHaveBeenCalled();
   });
 
@@ -212,16 +238,16 @@ describe("BlockPopover", () => {
     expect(toastError).toHaveBeenCalled();
   });
 
-  it("przycisk × przy zadaniu na webie z myszą widać po najechaniu/fokusie w wierszu, bez hovera (tablet, telefon) stale", () => {
+  it("przycisk × przy zadaniu z myszą widać po najechaniu/fokusie w wierszu, bez hovera (tablet) stale", () => {
     wyrenderuj();
     for (const nazwa of ["Usuń zadanie Szablony"]) {
       const przycisk = screen.getByRole("button", { name: nazwa });
       // Chowanie tylko tam, gdzie jest hover — tablet dotykowy ≥ 800 px widzi przyciski stale
-      expect(przycisk).not.toHaveClass("min-[800px]:opacity-0");
+      expect(przycisk).not.toHaveClass("opacity-0");
       expect(przycisk).toHaveClass(
-        "min-[800px]:[@media(hover:hover)]:opacity-0",
-        "min-[800px]:group-hover:opacity-100",
-        "min-[800px]:group-focus-within:opacity-100",
+        "[@media(hover:hover)]:opacity-0",
+        "group-hover:opacity-100",
+        "group-focus-within:opacity-100",
         "focus-visible:opacity-100",
       );
       // Wiersz zadania jest grupą dla group-hover / group-focus-within
@@ -256,7 +282,8 @@ describe("BlockPopover", () => {
       onDelete,
       onEdit,
     });
-    expect(screen.getByText("↻ co tydzień")).toBeInTheDocument();
+    expect(screen.getByText("co tydzień")).toBeInTheDocument();
+    expect(screen.queryByText("jednorazowy")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Usuń" }));
     expect(onDelete).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Edytuj" }));

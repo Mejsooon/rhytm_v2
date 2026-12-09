@@ -466,3 +466,14 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - „Brak nawyków” nie używa `Empty`; powtarzane stałe stylu kart i pól wyboru w plikach Dziś.
 - Stopka paska bocznego przypięta na dole (przewija się tylko środek); `ChevronDown` 16 px; odstęp Szukaj–Dziś.
 - Brak testu klawiatury Select w podsumowaniu.
+
+## Kalendarz na gotowych komponentach (2026-12-09)
+Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.superpowers/sdd/2026-12-09-kalendarz-gotowe-komponenty/progress.md`).
+
+- Logika stanu i kolorów bloku powielona w `time-grid`, `month-grid`, `agenda-view`, `block-popover`.
+- Duplikat nazwy kategorii blokowany tylko w nowym oknie webu (Ustawienia, telefon i serwer pozwalają); domyślny wolny kolor liczony w 3 miejscach.
+- Fokus na „Cofnij” po usunięciu przez atrybuty sonnera (kruche, pilnuje tylko e2e); toast jasny zamiast ciemnego z makiety.
+- Tabs jako linki: Spacja nic nie robi, `type="button"` na `<a>`.
+- Agenda: wiersz bloku bez `aria-haspopup`; odnowienia w dniach spoza miesiąca w widoku miesiąca; brak kreski przy kolumnie numerów tygodni.
+- `switch.tsx` bez znacznika `rhytm:` przy `bg-brand`; `data-day` w `ui/calendar` zależne od locale.
+- `pagehide` w opóźnionym usuwaniu bez `keepalive` (sprzed pakietu).

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { buildMonthGrid } from "@/components/controls/calendar-math";
+import type { TaskRow } from "@/features/tasks/model";
 import type { CategoryRow, RenewalItem } from "./load-calendar";
 import { planZSzablonu, trening } from "./mobile/fixtures";
 import { MonthGrid } from "./month-grid";
@@ -58,7 +59,9 @@ function wyrenderuj(
       month0={10}
       occurrences={occurrences}
       categories={kategorie}
+      tasks={[]}
       today="2026-11-17"
+      nowMinutes={0}
       clock="24"
       onDayClick={onDayClick}
       onEntryClick={onEntryClick}
@@ -69,37 +72,39 @@ function wyrenderuj(
 }
 
 describe("MonthGrid", () => {
-  it("pokazuje nagłówki dni od poniedziałku i 42 komórki", () => {
+  it("pokazuje nagłówki dni od poniedziałku (jak w makiecie, z kropką) i 42 komórki", () => {
     wyrenderuj([]);
     const naglowki = screen
       .getAllByTestId("nazwa-dnia")
       .map((e) => e.textContent);
-    expect(naglowki).toEqual(["pon", "wt", "śr", "czw", "pt", "sob", "nd"]);
+    expect(naglowki).toEqual(["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."]);
     expect(screen.getAllByTestId(/^komorka-/)).toHaveLength(42);
   });
 
-  it("numer dzisiaj to zielony kwadrat size-6 z białym numerem, komórka ma min. 124 px", () => {
-    wyrenderuj([]);
-    const dzis = screen.getByTestId("numer-2026-11-17");
-    expect(dzis).toHaveClass("bg-brand", "size-6", "text-white");
-    expect(dzis).not.toHaveClass("text-[#fde68a]");
-    expect(screen.getByTestId("numer-2026-11-18")).not.toHaveClass(
-      "bg-brand",
-    );
-    expect(screen.getByTestId("komorka-2026-11-17")).toHaveClass(
-      "min-h-[124px]",
-    );
+  it("tydzień od niedzieli: pierwsza kolumna to niedziela", () => {
+    wyrenderuj([], { days: buildMonthGrid(2026, 10, "sun").map((c) => c.date) });
+    expect(screen.getAllByTestId("nazwa-dnia")[0]).toHaveTextContent("niedz.");
+    expect(screen.getAllByTestId(/^komorka-/)[0]).toHaveAttribute("data-day", "2026-11-01");
   });
 
-  it("komórka z 4 wpisami pokazuje wszystkie 4 i bez „więcej”", () => {
-    const wpisy = [1, 2, 3, 4].map((i) =>
+  it("numer dnia to link do widoku dnia; dziś w czarnym kółku", () => {
+    wyrenderuj([]);
+    const dzis = screen.getByTestId("numer-2026-11-17");
+    expect(dzis).toHaveAttribute("href", "/kalendarz?widok=dzien&data=2026-11-17");
+    expect(dzis).toHaveAccessibleName("Pokaż dzień 17 listopada");
+    expect(dzis).toHaveClass("bg-[#18181b]", "text-white", "rounded-full");
+    expect(screen.getByTestId("numer-2026-11-18")).not.toHaveClass("bg-[#18181b]");
+  });
+
+  it("komórka z 3 wpisami pokazuje wszystkie 3 i bez „więcej”", () => {
+    const wpisy = [1, 2, 3].map((i) =>
       wystapienie(`b${i}`, "2026-11-18", 480 + i * 60),
     );
     wyrenderuj(wpisy);
     const komorka = screen.getByTestId("komorka-2026-11-18");
     expect(
       within(komorka).getAllByRole("button", { name: /Wpis/ }),
-    ).toHaveLength(4);
+    ).toHaveLength(3);
     expect(within(komorka).queryByRole("link", { name: /więcej/ })).toBeNull();
   });
 
@@ -128,65 +133,59 @@ describe("MonthGrid", () => {
     );
   });
 
-  it("wpis ma tytuł, klucz wystąpienia i godzinę wg zegara profilu w podpowiedzi", () => {
-    wyrenderuj([wystapienie("b1", "2026-11-18", 13 * 60 + 30)], {
+  it("wpis ma godzinę wg zegara profilu, klucz wystąpienia i nazwę dostępną z datą i stanem", () => {
+    wyrenderuj([wystapienie("b1", "2026-11-18", 13 * 60 + 30, { recurring: true })], {
       clock: "12",
     });
     const wpis = screen.getByRole("button", { name: /Wpis b1/ });
     expect(wpis).toHaveAttribute("data-occurrence-key", "b1:2026-11-18");
     expect(wpis).toHaveAttribute("title", "1:30 PM Wpis b1");
+    expect(wpis).toHaveTextContent("1:30 PMWpis b1");
+    expect(wpis).toHaveAccessibleName("Wpis b1, Środa 18 listopada 1:30 PM–2:30 PM, Zaplanowane, cykliczny");
   });
 
-  it("chip bloku w miesiącu bez paska", () => {
-    wyrenderuj([wystapienie("b1", "2026-11-18", 480)]);
-    const wpis = screen.getByRole("button", { name: /Wpis b1/ });
-    // CCalendarMonth: tło kolor+14, ramka 1 px kolor+4d dookoła, bez lewego paska
-    expect(wpis.style.backgroundColor).toBe("rgba(0, 112, 243, 0.08)");
-    expect(wpis.style.border).toBe("1px solid rgba(0, 112, 243, 0.3)");
-    expect(wpis.style.borderLeftWidth).not.toBe("2px");
-    expect(wpis.className).not.toContain("border-l-2");
-    // Bez zaznaczenia brak pierścienia; nigdy cień wewnętrzny (pasek)
-    expect(wpis.style.boxShadow).not.toContain("inset");
-    expect(wpis.className).toContain("rounded-sm");
-    expect(wpis.className).toContain("text-xs");
-  });
-
-  it("zaznaczony chip ma pierścień 2 px w kolorze kategorii, a fokus to outline", () => {
+  it("wpis w odcieniu kategorii z kropką; zaznaczony ma czarny pierścień, a fokus to outline", () => {
     wyrenderuj([wystapienie("b1", "2026-11-18", 480)], {
       activeEntryKey: "b1:2026-11-18",
     });
     const wpis = screen.getByRole("button", { name: /Wpis b1/ });
-    expect(wpis.style.boxShadow).toBe("rgba(0, 112, 243, 0.4) 0px 0px 0px 2px");
-    expect(wpis.style.boxShadow).not.toContain("inset");
+    // odcien(#0070f3): tło 8% koloru na bieli, ramka 26%
+    expect(wpis.style.background).toBe("rgb(235, 244, 254)");
+    expect(wpis.style.border).toBe("1px solid rgb(189, 218, 252)");
+    expect(wpis.style.boxShadow).toBe("rgb(24, 24, 27) 0px 0px 0px 2px");
     expect(wpis.className).toContain("focus-visible:outline-ring");
     expect(wpis).toHaveAttribute("aria-expanded", "true");
+    expect(wpis.querySelector("span[aria-hidden]")).toHaveStyle({ background: "#0070f3" });
   });
 
-  it("wpis bez kategorii jak w tygodniu: kolor #a3a3a3, pełna ramka 4d i tło 14, bez przerywanej ramki", () => {
+  it("wpis bez kategorii ma kolor #a3a3a3", () => {
     wyrenderuj([wystapienie("b1", "2026-11-18", 480, { categoryId: null })]);
     const wpis = screen.getByRole("button", { name: /Wpis b1/ });
-    expect(wpis.style.backgroundColor).toBe("rgba(163, 163, 163, 0.08)");
-    expect(wpis.style.border).toBe("1px solid rgba(163, 163, 163, 0.3)");
-    expect(wpis.className).not.toContain("border-dashed");
-    expect(wpis.className).not.toContain("bg-background");
-    expect(wpis.className).toContain("text-foreground");
-    expect(wpis.className).not.toContain("font-mono");
+    expect(wpis.querySelector("span[aria-hidden]")).toHaveStyle({ background: "#a3a3a3" });
+    expect(wpis.style.border).toContain("solid");
   });
 
-  it("zaznaczony wpis bez kategorii ma pierścień 2 px #a3a3a366, a plan treningu nadal przerywaną ramkę i tło bg-background", () => {
-    wyrenderuj([wystapienie("b1", "2026-11-18", 480, { categoryId: null })], {
-      activeEntryKey: "b1:2026-11-18",
-      sport: [planZSzablonu()],
+  it("blok ze wszystkimi zadaniami odhaczonymi jest wyblakły i „Zrobione”; trwający dziś „Trwa”", () => {
+    const zadanie = (id: string, done: boolean): TaskRow => ({
+      id,
+      block_id: "b1",
+      occurrence_date: "2026-11-18",
+      title: id,
+      done,
+      done_at: null,
+      due_date: null,
+      position: 1,
+      user_id: "u1",
+      created_at: null,
     });
-    const wpis = screen.getByRole("button", { name: /Wpis b1/ });
-    expect(wpis.style.boxShadow).toBe(
-      "rgba(163, 163, 163, 0.4) 0px 0px 0px 2px",
+    wyrenderuj(
+      [wystapienie("b1", "2026-11-18", 480), wystapienie("b2", "2026-11-17", 600)],
+      { tasks: [zadanie("t1", true), zadanie("t2", true)], nowMinutes: 630 },
     );
-    expect(wpis).toHaveAttribute("aria-expanded", "true");
-    const plan = screen.getByRole("link", { name: "Push" });
-    expect(plan).toHaveClass("bg-background");
-    expect(plan.style.backgroundColor).toBe("");
-    expect(plan.style.border).toContain("dashed");
+    const zrobiony = screen.getByRole("button", { name: /^Wpis b1/ });
+    expect(zrobiony).toHaveAccessibleName(/, Zrobione$/);
+    expect(zrobiony).toHaveClass("opacity-[.72]");
+    expect(screen.getByRole("button", { name: /^Wpis b2/ })).toHaveAccessibleName(/, Trwa$/);
   });
 
   it("klik w „+2 więcej” woła onMoreClick", async () => {
@@ -225,17 +224,12 @@ describe("MonthGrid", () => {
     expect(onDayClick.mock.calls[0][0]).toBe("2026-11-19");
   });
 
-  it("wyróżnia dziś i szarzy dni spoza miesiąca", () => {
+  it("szarzy dni spoza miesiąca", () => {
     wyrenderuj([]);
-    expect(screen.getByTestId("numer-2026-11-17").className).toContain(
-      "bg-brand",
-    );
-    expect(screen.getByTestId("numer-2026-10-26").className).toContain(
-      "text-faint-foreground",
-    );
-    expect(screen.getByTestId("numer-2026-11-10").className).not.toContain(
-      "text-faint-foreground",
-    );
+    expect(screen.getByTestId("komorka-2026-10-26")).toHaveClass("bg-[#fafafa]");
+    expect(screen.getByTestId("numer-2026-10-26")).toHaveClass("text-[#a1a1aa]");
+    expect(screen.getByTestId("komorka-2026-11-10")).not.toHaveClass("bg-[#fafafa]");
+    expect(screen.getByTestId("numer-2026-11-10")).not.toHaveClass("text-[#a1a1aa]");
   });
 
   describe("podgląd treningów", () => {
@@ -245,18 +239,18 @@ describe("MonthGrid", () => {
       });
       const bieg = within(screen.getByTestId("komorka-2026-11-17")).getByRole(
         "link",
-        { name: "Spokojny" },
+        { name: /^Spokojny/ },
       );
-      // Wykonany jak chip bloku: tło 14, ramka 4d, bez paska
-      expect(bieg.style.backgroundColor).toBe("rgba(194, 65, 12, 0.08)");
-      expect(bieg.style.border).toBe("1px solid rgba(194, 65, 12, 0.3)");
+      // Trening zawsze z przerywaną ramką; wykonany wyblakły
+      expect(bieg.style.border).toBe("1px dashed rgb(194, 65, 12)");
+      expect(bieg).toHaveClass("opacity-[.72]");
       expect(bieg).toHaveAttribute(
         "href",
         "/sport?miesiac=2026-11&wybrany=s:s1",
       );
       const plan = within(screen.getByTestId("komorka-2026-11-19")).getByRole(
         "link",
-        { name: "Push" },
+        { name: /^Push/ },
       );
       expect(plan.style.border).toBe("1px dashed rgb(194, 65, 12)");
       expect(plan).toHaveAttribute("data-planned", "true");
@@ -268,7 +262,7 @@ describe("MonthGrid", () => {
       expect(onEntryClick).not.toHaveBeenCalled();
     });
 
-    it("trening liczy się do limitu 4 wpisów i stoi wg godziny", () => {
+    it("trening liczy się do limitu 3 wpisów i stoi wg godziny", () => {
       wyrenderuj(
         [
           wystapienie("a", "2026-11-17", 360),
@@ -280,10 +274,8 @@ describe("MonthGrid", () => {
       );
       const komorka = within(screen.getByTestId("komorka-2026-11-17"));
       // 07:00 trening wchodzi między 06:00 a 08:00, dwa ostatnie bloki trafiają do „+2 więcej”
-      expect(
-        komorka.getAllByRole("button").map((b) => b.textContent),
-      ).toContain("Wpis a");
-      expect(komorka.getByRole("link", { name: "Spokojny" })).toBeVisible();
+      expect(komorka.getByRole("button", { name: /^Wpis a/ })).toBeVisible();
+      expect(komorka.getByRole("link", { name: /^Spokojny/ })).toBeVisible();
       expect(komorka.queryByText("Wpis c")).not.toBeInTheDocument();
       expect(komorka.getByText("+2 więcej")).toBeInTheDocument();
     });
@@ -306,7 +298,7 @@ const NETFLIX: RenewalItem = {
 };
 
 describe("MonthGrid: odnowienia subskrypcji", () => {
-  it("„↻ Netflix” jest pierwszym wpisem dnia, a 5. wpis daje „+2 więcej”", async () => {
+  it("„Netflix · 43,00 zł” stoi na górze dnia; przy odnowieniu 2 wpisy i reszta w „+N więcej”", async () => {
     const onRenewalClick = vi.fn();
     const wpisy = [1, 2, 3, 4].map((i) =>
       wystapienie(`b${i}`, "2026-11-21", 480 + i * 60),
@@ -317,22 +309,21 @@ describe("MonthGrid: odnowienia subskrypcji", () => {
       .getAllByRole("button")
       .filter((b) => !b.getAttribute("aria-label")?.startsWith("Nowy wpis"));
     expect(przyciski.map((b) => b.textContent)).toEqual([
-      "↻ Netflix",
-      "Wpis b1",
-      "Wpis b2",
+      "Netflix · 43,00 zł",
+      "09:00Wpis b1",
+      "10:00Wpis b2",
     ]);
     expect(
       within(komorka).getByRole("link", { name: "+2 więcej" }),
     ).toBeInTheDocument();
-    // Styl wpisu bez kategorii: tło #a3a3a3 + 14, ramka + 4d
-    expect(przyciski[0].style.backgroundColor).toBe("rgba(163, 163, 163, 0.08)");
+    expect(przyciski[0]).toHaveClass("bg-[#f3effe]", "text-[#5b21b6]");
     await userEvent.click(przyciski[0]);
     expect(onRenewalClick).toHaveBeenCalledWith(NETFLIX, przyciski[0]);
   });
 
   it("otwarte odnowienie ma aria-expanded", () => {
     wyrenderuj([], { renewals: [NETFLIX], openRenewalKey: NETFLIX.key });
-    expect(screen.getByRole("button", { name: "Odnowienie Netflix" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Netflix · 43,00 zł" })).toHaveAttribute(
       "aria-expanded",
       "true",
     );

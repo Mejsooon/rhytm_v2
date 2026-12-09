@@ -1,24 +1,28 @@
 "use client";
 
-// Siatka miesiąca (web) wg CCalendarMonth.dc.html: 6 tygodni, w komórce numer dnia i do 3 wpisów
-// (tytuł na tle koloru kategorii), reszta jako link „+N więcej” do widoku dnia.
-import { Plus } from "lucide-react";
+// Siatka miesiąca (web) wg CMCalendar.dc.html (view="month"): karta 6 × 7, w komórce numer dnia (dziś
+// w czarnym kółku, link do widoku dnia), odnowienia na górze, do 3 wpisów z godziną (2, gdy dzień ma
+// odnowienie), reszta jako „+N więcej” do widoku dnia.
+import { CreditCard, Plus } from "lucide-react";
 import Link from "next/link";
 import { Fragment } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { formatMoney } from "@/features/pages/fields";
 import {
   SPORT_COLOR,
   sportItemHref,
   type SportItem,
 } from "@/features/sport/model";
+import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { CategoryRow, RenewalItem } from "./load-calendar";
+import { DNI_PELNE, MIESIACE_DOP } from "./mobile/pl";
 import type { Occurrence } from "./occurrences";
+import { odcien } from "./time-grid";
 import { isoWeekNumber, weekdayOf } from "./view-range";
 
-const DNI_KROTKO = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
-const MAX_WPISOW = 4;
+const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
 // Kolor bloku bez kategorii — ten sam co w time-grid (tydzień, dzień)
 const KOLOR_BRAK = "#a3a3a3";
 
@@ -28,7 +32,9 @@ export function MonthGrid({
   occurrences,
   sport = [],
   categories,
+  tasks,
   today,
+  nowMinutes,
   clock,
   activeEntryKey,
   activeDay,
@@ -48,7 +54,11 @@ export function MonthGrid({
   // Podgląd treningów (tylko do odczytu): klik prowadzi na /sport
   sport?: SportItem[];
   categories: CategoryRow[];
+  // Zadania wystąpień: wszystkie odhaczone = blok zrobiony (wyblakły, „Zrobione” w nazwie)
+  tasks: TaskRow[];
   today: IsoDate;
+  // Minuty od północy w strefie profilu: blok dziś obejmujący tę chwilę „Trwa”
+  nowMinutes: number;
   clock: "24" | "12";
   // Wpis z otwartym dymkiem i dzień z otwartym „Nowy wpis” dostają obwódkę
   activeEntryKey?: string | null;
@@ -59,22 +69,16 @@ export function MonthGrid({
   onMoreClick?: () => void;
   // Wąska pierwsza kolumna z numerem tygodnia ISO (ustawienie „Numery tygodni”)
   weekNumbers?: boolean;
-  // Odnowienia subskrypcji (tylko podgląd): w komórce przed blokami i treningami (S2CalendarMonth)
+  // Odnowienia subskrypcji (tylko podgląd): na górze komórki, przed blokami i treningami
   renewals?: RenewalItem[];
   openRenewalKey?: string | null;
   onRenewalClick?: (item: RenewalItem, anchorEl: HTMLElement) => void;
 }) {
-  // Wpisy pogrupowane po dniu: odnowienia (startMin -1, więc pierwsze), bloki i treningi, godzina rosnąco
+  // Bloki i treningi pogrupowane po dniu, godzina rosnąco; odnowienia osobno (zawsze na górze)
   type Wpis =
-    | { typ: "odnowienie"; r: RenewalItem; startMin: number }
     | { typ: "blok"; o: Occurrence; startMin: number }
     | { typ: "sport"; i: SportItem; startMin: number };
   const poDniach = new Map<IsoDate, Wpis[]>();
-  for (const r of renewals) {
-    const lista = poDniach.get(r.date) ?? [];
-    lista.push({ typ: "odnowienie", r, startMin: -1 });
-    poDniach.set(r.date, lista);
-  }
   for (const o of occurrences) {
     const lista = poDniach.get(o.date) ?? [];
     lista.push({ typ: "blok", o, startMin: o.startMin });
@@ -90,45 +94,46 @@ export function MonthGrid({
   }
   const koloryKategorii = new Map(categories.map((k) => [k.id, k.color]));
   const kolumny = weekNumbers ? { gridTemplateColumns: "32px repeat(7, minmax(0, 1fr))" } : undefined;
+  // Wiersz z dzisiejszym dniem ma ledwo zielonkawe tło (.mc.cw)
+  const wierszDzis = Math.floor(days.indexOf(today) / 7);
+  const godziny = (start: number, czas: number) => {
+    const koniec = Math.min(start + czas, 1440);
+    return `${formatClockTime(Math.floor(start / 60), start % 60, clock)}–${formatClockTime(Math.floor(koniec / 60), koniec % 60, clock)}`;
+  };
 
   return (
     <div className="overflow-x-auto">
-      {/* Ramka jak .frame w coss.css: 1,5 px rgba(0,0,0,.14), promień 12 px, białe tło */}
-      <div className="min-w-[760px] rounded-lg border-[1.5px] border-black/[.14] bg-background">
-        <div className="grid grid-cols-7 border-b border-border text-xs font-medium text-muted-foreground" style={kolumny}>
+      {/* Karta .cal: ramka #ececef, promień 14 px, lekki cień */}
+      <div className="min-w-[760px] rounded-[14px] border border-[#ececef] bg-card shadow-[0_1px_2px_rgba(16,24,40,.04)]">
+        <div className="grid grid-cols-7 border-b border-[#ececef]" style={kolumny}>
           {weekNumbers && <span />}
-          {days.slice(0, 7).map((dzien, i) => (
+          {days.slice(0, 7).map((dzien) => (
             <span
               key={dzien}
               data-testid="nazwa-dnia"
-              className={`px-2.5 py-2 ${i > 0 || weekNumbers ? "border-l border-border-soft" : ""}`}
+              className="px-3 py-2.5 text-xs font-medium text-[#71717a]"
             >
               {DNI_KROTKO[weekdayOf(dzien)]}
             </span>
           ))}
         </div>
-        <div className="grid grid-cols-7" style={kolumny}>
+        <div className="grid grid-cols-7 auto-rows-[minmax(132px,auto)]" style={kolumny}>
           {days.map((dzien, i) => {
             const [, m, d] = dzien.split("-").map(Number);
             const wMiesiacu = m - 1 === month0;
-            const weekend = weekdayOf(dzien) >= 6;
             const wpisy = poDniach.get(dzien) ?? [];
-            // Do 4 wpisów w komórce; przy większej liczbie 3 wpisy i „+N więcej” (odnowienia liczą się jak wpisy)
-            const ile = wpisy.length > MAX_WPISOW ? MAX_WPISOW - 1 : wpisy.length;
+            const odnowieniaDnia = renewals.filter((r) => r.date === dzien);
+            // Do 3 wpisów; przy odnowieniu w tym dniu 2. Reszta trafia do „+N więcej”
+            const ile = odnowieniaDnia.length ? 2 : 3;
             const kiedy = `${String(d).padStart(2, "0")}.${String(m).padStart(2, "0")}`;
-            // Numer w kwadracie 24 px (size-6); dziś zielony kwadrat z białym numerem, dni spoza miesiąca wyszarzone
-            const numerKlasy = !wMiesiacu
-              ? "text-faint-foreground"
-              : dzien === today
-                ? "bg-brand font-semibold text-white"
-                : "font-medium text-foreground";
+            const dataSlownie = `${d} ${MIESIACE_DOP[m - 1]}`;
 
             return (
               <Fragment key={dzien}>
               {weekNumbers && i % 7 === 0 && (
                 <span
                   data-testid={`tydzien-${dzien}`}
-                  className={`pt-2.5 text-center text-[11px] text-muted-foreground tabular-nums ${i >= 7 ? "border-t border-border-soft" : ""}`}
+                  className="border-b border-[#f0f0f2] pt-2.5 text-center text-[11px] text-muted-foreground tabular-nums"
                 >
                   {isoWeekNumber(days[i + 3])}
                 </span>
@@ -145,14 +150,23 @@ export function MonthGrid({
                     return;
                   onDayClick(dzien, e.currentTarget);
                 }}
-                className={`group relative min-h-[124px] cursor-pointer p-1.5 ${i >= 7 ? "border-t border-border-soft" : ""} ${i % 7 > 0 || weekNumbers ? "border-l border-border-soft" : ""} ${!wMiesiacu || weekend ? "bg-panel" : ""} ${i === 35 && !weekNumbers ? "rounded-bl-lg" : ""} ${i === 41 ? "rounded-br-lg" : ""} ${activeDay === dzien ? "ring-2 ring-ring ring-inset" : ""}`}
+                // .mc: kreski #f0f0f2 z prawej i u dołu, dni spoza miesiąca #fafafa, wiersz dziś #fcfdfc
+                className={`group relative flex min-w-0 cursor-pointer flex-col gap-[3px] border-b border-[#f0f0f2] px-1.5 pt-1.5 pb-2 ${i % 7 < 6 ? "border-r" : ""} ${!wMiesiacu ? "bg-[#fafafa]" : Math.floor(i / 7) === wierszDzis ? "bg-[#fcfdfc]" : ""} ${i === 35 && !weekNumbers ? "rounded-bl-[14px]" : ""} ${i === 41 ? "rounded-br-[14px]" : ""} ${activeDay === dzien ? "ring-2 ring-ring ring-inset" : ""}`}
               >
-                <span
+                {/* .mn: numer w kółku 24 px; dziś czarne kółko z białym numerem, spoza miesiąca szary */}
+                <Link
+                  href={`/kalendarz?widok=dzien&data=${dzien}`}
                   data-testid={`numer-${dzien}`}
-                  className={`mb-2 inline-flex size-6 items-center justify-center rounded-[7px] text-xs leading-none tracking-normal tabular-nums ${numerKlasy}`}
+                  aria-label={`Pokaż dzień ${dataSlownie}`}
+                  onClick={onMoreClick}
+                  className={`mb-0.5 grid h-6 min-w-6 place-items-center self-start rounded-full px-1 text-xs font-semibold tabular-nums no-underline outline-none focus-visible:shadow-focus ${
+                    dzien === today
+                      ? "bg-[#18181b] text-white"
+                      : `hover:bg-[#f4f4f5] ${wMiesiacu ? "text-[#18181b]" : "text-[#a1a1aa]"}`
+                  }`}
                 >
                   {d}
-                </span>
+                </Link>
                 <button
                   type="button"
                   aria-label={`Nowy wpis ${kiedy}`}
@@ -165,83 +179,89 @@ export function MonthGrid({
                 >
                   <Plus className="size-3.5" aria-hidden="true" />
                 </button>
+                {odnowieniaDnia.map((r) => {
+                  const otwarte = openRenewalKey === r.key;
+                  // Chip odnowienia jak w tygodniu: fiolet, ikona karty, „Netflix · 43,00 zł”
+                  return (
+                    <button
+                      key={r.key}
+                      type="button"
+                      data-renewal-key={r.key}
+                      aria-expanded={otwarte}
+                      aria-haspopup="dialog"
+                      title={`Odnowienie ze strony ${r.pageTitle} — tylko podgląd`}
+                      onClick={(e) => onRenewalClick?.(r, e.currentTarget)}
+                      className="box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 overflow-hidden rounded-[6px] border-0 bg-[#f3effe] px-2 text-left text-xs font-medium whitespace-nowrap text-[#5b21b6] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      style={{ boxShadow: otwarte ? "0 0 0 2px rgba(91,33,182,.3)" : undefined }}
+                    >
+                      <CreditCard size={11} aria-hidden="true" className="flex-none" />
+                      <span className="min-w-0 truncate">
+                        {r.title +
+                          (r.amount !== null ? ` · ${formatMoney(r.amount)} zł` : "")}
+                      </span>
+                    </button>
+                  );
+                })}
                 {wpisy.slice(0, ile).map((wpis) => {
-                  if (wpis.typ === "odnowienie") {
-                    const r = wpis.r;
-                    const otwarte = openRenewalKey === r.key;
-                    // Styl wpisu bez kategorii (tło KOLOR_BRAK+14, ramka +4d) i „↻ Netflix”, jak w makiecie
-                    return (
-                      <button
-                        key={r.key}
-                        type="button"
-                        data-renewal-key={r.key}
-                        aria-expanded={otwarte}
-                        aria-haspopup="dialog"
-                        aria-label={`Odnowienie ${r.title}`}
-                        title={`Odnowienie ze strony ${r.pageTitle} — tylko podgląd`}
-                        onClick={(e) => onRenewalClick?.(r, e.currentTarget)}
-                        style={{
-                          backgroundColor: `${KOLOR_BRAK}14`,
-                          border: `1px solid ${KOLOR_BRAK}4d`,
-                          boxShadow: otwarte
-                            ? `0 0 0 2px ${KOLOR_BRAK}66`
-                            : undefined,
-                        }}
-                        className="mt-[3px] block w-full cursor-pointer overflow-hidden rounded-sm px-1.5 py-0.5 text-left text-xs font-medium text-ellipsis whitespace-nowrap text-foreground outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      >
-                        {`↻ ${r.title}`}
-                      </button>
-                    );
-                  }
                   if (wpis.typ === "sport") {
                     const i = wpis.i;
-                    // Plan: białe tło i przerywana ramka; wykonany jak chip bloku (tło 14, ramka 4d, bez paska)
+                    const kolor = odcien(SPORT_COLOR);
+                    // .mi.wo: białe tło, przerywana ramka w kolorze Sportu; wykonany wyblakły jak zrobiony blok
                     return (
                       <Link
                         key={i.key}
                         href={sportItemHref(i)}
                         data-planned={i.planned || undefined}
                         title={`${formatClockTime(Math.floor(i.startMin / 60), i.startMin % 60, clock)} ${i.title}`}
-                        style={
-                          i.planned
-                            ? { border: `1px dashed ${SPORT_COLOR}` }
-                            : {
-                                backgroundColor: `${SPORT_COLOR}14`,
-                                border: `1px solid ${SPORT_COLOR}4d`,
-                              }
-                        }
-                        className={`mt-[3px] block w-full overflow-hidden rounded-sm px-1.5 py-0.5 text-left text-xs font-medium text-ellipsis whitespace-nowrap text-foreground outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${i.planned ? "bg-background" : ""}`}
+                        aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny(i.startMin, i.durationMin)}, ${i.planned ? "Zaplanowane" : "Zrobione"}, trening`}
+                        style={{ border: `1px dashed ${SPORT_COLOR}`, color: kolor.tekst }}
+                        className={`box-border flex h-[22px] w-full min-w-0 flex-none items-center gap-1.5 rounded-[6px] bg-background px-1.5 text-left text-xs font-medium no-underline outline-none hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${i.planned ? "" : "opacity-[.72]"}`}
                       >
-                        {i.title}
+                        <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: SPORT_COLOR }} />
+                        <span className="flex-none text-[11px] font-normal tabular-nums opacity-75">
+                          {formatClockTime(Math.floor(i.startMin / 60), i.startMin % 60, clock)}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{i.title}</span>
                       </Link>
                     );
                   }
                   const o = wpis.o;
                   // Bez kategorii szary KOLOR_BRAK jak w tygodniu i dniu (time-grid)
-                  const kolor =
+                  const barwa =
                     (o.categoryId && koloryKategorii.get(o.categoryId)) ||
                     KOLOR_BRAK;
+                  const kolor = odcien(barwa);
                   const zaznaczony = activeEntryKey === o.key;
+                  // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
+                  const postep = occurrenceProgress(tasks, o.blockId, o.key.slice(o.blockId.length + 1));
+                  const zrobiony = postep.total > 0 && postep.done === postep.total;
+                  const trwa = o.date === today && o.startMin <= nowMinutes && nowMinutes < o.startMin + o.durationMin;
                   return (
                     <button
                       key={o.key}
                       type="button"
                       data-occurrence-key={o.key}
+                      data-zrobiony={zrobiony || undefined}
                       aria-expanded={zaznaczony}
                       title={`${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)} ${o.title}`}
+                      // Nazwa dostępna jak w tygodniu (time-grid), z datą: „Tytuł, Wtorek 17 listopada 09:00–10:30, Zaplanowane”
+                      aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny(o.startMin, o.durationMin)}, ${trwa ? "Trwa" : zrobiony ? "Zrobione" : "Zaplanowane"}${o.recurring ? ", cykliczny" : ""}`}
                       onClick={(e) => onEntryClick(o.key, e.currentTarget)}
-                      // Wg CCalendarMonth: tło kolor+14 i ramka kolor+4d (bez paska); zaznaczony: pierścień 2 px kolor+66
-                      // w inline boxShadow, więc fokus to outline z odstępem, żeby pierścień go nie zasłonił
+                      // .mi: tło i ramka w odcieniu kategorii; otwarty dymek: czarny pierścień 2 px w inline boxShadow,
+                      // więc fokus to outline z odstępem, żeby pierścień go nie zasłonił
                       style={{
-                        backgroundColor: `${kolor}14`,
-                        border: `1px solid ${kolor}4d`,
-                        boxShadow: zaznaczony
-                          ? `0 0 0 2px ${kolor}66`
-                          : undefined,
+                        background: kolor.tlo,
+                        border: `1px solid ${kolor.ramka}`,
+                        color: kolor.tekst,
+                        boxShadow: zaznaczony ? "0 0 0 2px #18181b" : undefined,
                       }}
-                      className="mt-[3px] block w-full cursor-pointer overflow-hidden rounded-sm px-1.5 py-0.5 text-left text-xs font-medium text-ellipsis whitespace-nowrap text-foreground outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className={`box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 text-left text-xs font-medium outline-none hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${zrobiony ? "opacity-[.72]" : ""}`}
                     >
-                      {o.title}
+                      <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: barwa }} />
+                      <span className="flex-none text-[11px] font-normal tabular-nums opacity-75">
+                        {formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{o.title}</span>
                     </button>
                   );
                 })}
@@ -249,7 +269,7 @@ export function MonthGrid({
                   <Link
                     href={`/kalendarz?widok=dzien&data=${dzien}`}
                     onClick={onMoreClick}
-                    className="mt-[3px] block rounded-sm pl-1 text-[11px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:shadow-focus"
+                    className="self-start rounded-[6px] px-1.5 text-xs font-medium text-[#52525b] no-underline outline-none hover:bg-[#f4f4f5] hover:text-[#18181b] focus-visible:shadow-focus"
                   >
                     {`+${wpisy.length - ile} więcej`}
                   </Link>

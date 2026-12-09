@@ -200,7 +200,7 @@ export function AppSidebar({
               <SidebarMenuItem>
                 <SidebarMenuButton
                   type="button"
-                  onClick={openSearch}
+                  onClick={() => openSearch()}
                   aria-label="Szukaj"
                   tooltip={`Szukaj · ${mac ? "⌘K" : "Ctrl K"}`}
                   className={cn(klasaSzyny(false), "cursor-pointer border-0 bg-transparent")}
@@ -413,7 +413,7 @@ export function AppSidebar({
           {/* „Szukaj” w ramce .sb-search (34 px) z keycapem; ⌘K / Ctrl+K robi to samo z klawiatury */}
           <button
             type="button"
-            onClick={openSearch}
+            onClick={() => openSearch()}
             className="mt-2 mb-2.5 flex h-[34px] flex-none cursor-pointer items-center gap-2 rounded-[8px] border border-[#ececef] bg-white px-2.5 text-left text-sm text-[#71717a] outline-none hover:bg-[#f4f4f5] focus-visible:shadow-focus"
           >
             <Search size={16} aria-hidden="true" />
