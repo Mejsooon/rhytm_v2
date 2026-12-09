@@ -300,6 +300,27 @@ describe("loadSportMonth", () => {
     expect(d.setsHistory.map((h) => h.sessionId)).toEqual([SILA, STARA]);
   });
 
+  it("czyta runs.feeling i zwraca feelingAvailable: true", async () => {
+    const d = await loadSportMonth(klient(tables), "u1", "2026-11");
+    expect(d.feelingAvailable).toBe(true);
+    expect((tables.runs as Fake).select).toHaveBeenCalledWith(expect.stringContaining("feeling"));
+  });
+
+  it("brak kolumny feeling (42703): powtarza zapytanie bez niej i zwraca feelingAvailable: false", async () => {
+    const bezKolumny = fakeTable({ error: { code: "42703", message: "column runs.feeling does not exist" } });
+    const zDanymi = fakeTable({ data: [{ session_id: BIEG, user_id: "u1", kind: "easy", distance_km: 8, duration_s: 2880, difficulty: 4, weight_kg_snapshot: 72.5, kcal: 600 }] });
+    tables.runs = [bezKolumny, zDanymi];
+    const d = await loadSportMonth(klient(tables), "u1", "2026-11");
+    expect(d.feelingAvailable).toBe(false);
+    expect(vi.mocked(zDanymi.select).mock.calls[0][0]).not.toContain("feeling");
+    expect(d.items.find((i) => i.sessionId === BIEG)?.distanceKm).toBe(8);
+  });
+
+  it("inny błąd odczytu biegów trafia do granicy błędu", async () => {
+    tables.runs = fakeTable({ error: { code: "XX000", message: "runs boom" } });
+    await expect(loadSportMonth(klient(tables), "u1", "2026-11")).rejects.toThrow("runs boom");
+  });
+
   it("błąd zapytania trafia do granicy błędu", async () => {
     tables.workout_templates = fakeTable({ error: { message: "x" } });
     await expect(

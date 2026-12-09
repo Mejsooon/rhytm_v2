@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { Bar, BarChart } from "recharts";
 import { describe, expect, it, vi } from "vitest";
+import { Alert, AlertDescription, AlertTitle } from "./alert";
 import { Badge } from "./badge";
 import { Button } from "./button";
 import { Calendar } from "./calendar";
@@ -8,7 +9,9 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "./card";
 import { ChartContainer } from "./chart";
 import { Checkbox } from "./checkbox";
 import { ContributionGraph, ContributionGraphBlock, ContributionGraphCalendar } from "./contribution-graph";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./dropdown-menu";
 import { Empty, EmptyHeader, EmptyTitle } from "./empty";
+import { Item, ItemContent, ItemTitle } from "./item";
 import { NumberTicker } from "./number-ticker";
 import { Progress } from "./progress";
 import { RadioGroup, RadioGroupItem } from "./radio-group";
@@ -20,6 +23,7 @@ import { Switch } from "./switch";
 import { Table, TableBody, TableCell, TableRow } from "./table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
 import { Textarea } from "./textarea";
+import { Timeline, TimelineContent, TimelineHeader, TimelineItem, TimelineTitle } from "./timeline";
 import { ToggleGroup, ToggleGroupItem } from "./toggle-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
 
@@ -205,5 +209,39 @@ describe("ui — komponenty bibliotek", () => {
     expect(screen.getByRole("textbox", { name: "Notatka" })).toBeInTheDocument();
     expect(screen.getByText(/grudzień 2026/i)).toBeInTheDocument();
     expect(document.querySelector("[data-slot=calendar] th")).toHaveTextContent(/^pn$/);
+  });
+
+  it("Alert, Item, DropdownMenu i Timeline (Sport)", () => {
+    render(
+      <>
+        <Alert>
+          <AlertTitle>Uwaga</AlertTitle>
+          <AlertDescription>Opis</AlertDescription>
+        </Alert>
+        <Item>
+          <ItemContent>
+            <ItemTitle>Pozycja</ItemTitle>
+          </ItemContent>
+        </Item>
+        <DropdownMenu open>
+          <DropdownMenuTrigger>Menu</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem>Wznów</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Timeline>
+          <TimelineItem step={1}>
+            <TimelineHeader>
+              <TimelineTitle>Rozgrzewka</TimelineTitle>
+            </TimelineHeader>
+            <TimelineContent>Opis kroku</TimelineContent>
+          </TimelineItem>
+        </Timeline>
+      </>,
+    );
+    expect(screen.getByRole("alert", { hidden: true })).toHaveTextContent("Uwaga");
+    expect(screen.getByText("Pozycja")).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Wznów" })).toBeInTheDocument();
+    expect(screen.getByText("Rozgrzewka")).toBeInTheDocument();
   });
 });

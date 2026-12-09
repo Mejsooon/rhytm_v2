@@ -19,24 +19,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("./actions", () => ({ startWorkout }));
 
-import { rescheduleSession, setSessionDifficulty, skipSession, startSession } from "./session-actions";
-import { deleteSportView, saveSportView } from "./view-actions";
+import { rescheduleSession, restoreSession, setSessionDifficulty, skipSession, startSession } from "./session-actions";
 
 const SESJA = "b1000000-0000-4000-8000-000000000001";
-const WIDOK = "f1000000-0000-4000-8000-000000000001";
+const SZABLON = "c1000000-0000-4000-8000-000000000001";
 type Fake = ReturnType<typeof fakeTable>;
 let tables: Record<string, Fake>;
-
-const filtr = {
-  kind: "run" as const,
-  statuses: [] as never[],
-  minEffort: 0,
-  range: "all" as const,
-  onlyRecords: false,
-  onlyNotes: false,
-  query: "",
-  sort: { by: "date" as const, dir: "desc" as const },
-};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -46,7 +34,7 @@ beforeEach(() => {
   startWorkout.mockResolvedValue({ ok: true });
   tables = {
     sport_sessions: fakeTable({ data: [{ id: SESJA }], single: { type: "run", started_at: null, completed: false } }),
-    sport_views: fakeTable({ data: [{ id: WIDOK }], single: { id: WIDOK } }),
+    template_skips: fakeTable({ data: [] }),
   };
   from.mockImplementation((nazwa: string) => tables[nazwa]);
 });
@@ -56,8 +44,7 @@ describe("bez sesji", () => {
     ["startSession", () => startSession(SESJA)],
     ["skipSession", () => skipSession(SESJA)],
     ["rescheduleSession", () => rescheduleSession({ id: SESJA, date: "2026-12-05", start: "07:00", end: "08:00", showInCalendar: true })],
-    ["saveSportView", () => saveSportView({ name: "Moje", filter: filtr })],
-    ["deleteSportView", () => deleteSportView(WIDOK)],
+    ["restoreSession", () => restoreSession({ sessionId: SESJA })],
   ])("%s przekierowuje na /logowanie", async (_n, akcja) => {
     getUser.mockResolvedValue({ data: { user: null } });
     await expect(akcja()).rejects.toThrow("REDIRECT:/logowanie");
@@ -145,32 +132,30 @@ describe("setSessionDifficulty", () => {
   });
 });
 
-describe("saveSportView", () => {
-  it("zapisuje widok z nazwą i filtrem", async () => {
-    tables.sport_views = fakeTable({ data: [{ id: WIDOK }], single: { id: WIDOK } });
-    const r = await saveSportView({ name: "  Moje biegi ", filter: filtr });
-    expect(r).toMatchObject({ ok: true });
-    expect(tables.sport_views.insert).toHaveBeenCalledWith(expect.objectContaining({ user_id: "u1", name: "Moje biegi", filter: filtr }));
+describe("restoreSession", () => {
+  it("zeruje skipped_at pominiętej sesji użytkownika", async () => {
+    expect(await restoreSession({ sessionId: SESJA })).toEqual({ ok: true });
+    const t = tables.sport_sessions;
+    expect(t.update).toHaveBeenCalledWith({ skipped_at: null });
+    expect(t.eq).toHaveBeenCalledWith("user_id", "u1");
+    expect(revalidatePath).toHaveBeenCalledWith("/sport");
   });
-  it("pusta i za długa nazwa są odrzucone", async () => {
-    expect(await saveSportView({ name: "   ", filter: filtr })).toMatchObject({ ok: false });
-    expect(await saveSportView({ name: "x".repeat(41), filter: filtr })).toMatchObject({ ok: false });
+  it("sesja, która nie jest pominięta, zwraca błąd", async () => {
+    tables.sport_sessions = fakeTable({ data: [] });
+    expect(await restoreSession({ sessionId: SESJA })).toMatchObject({ ok: false });
+  });
+  it("wystąpienie szablonu: usuwa wpis template_skips", async () => {
+    expect(await restoreSession({ sessionId: null, templateId: SZABLON, date: "2026-12-05" })).toEqual({ ok: true });
+    const t = tables.template_skips;
+    expect(t.delete).toHaveBeenCalled();
+    expect(t.eq).toHaveBeenCalledWith("template_id", SZABLON);
+    expect(t.eq).toHaveBeenCalledWith("date", "2026-12-05");
+    expect(t.eq).toHaveBeenCalledWith("user_id", "u1");
+    expect(from).not.toHaveBeenCalledWith("sport_sessions");
+  });
+  it("zły identyfikator albo data zwracają błąd bez zapytania", async () => {
+    expect(await restoreSession({ sessionId: "zly" })).toMatchObject({ ok: false });
+    expect(await restoreSession({ sessionId: null, templateId: SZABLON, date: "jutro" })).toMatchObject({ ok: false });
     expect(from).not.toHaveBeenCalled();
-  });
-  it("limit 20 z bazy (23514) daje komunikat o limicie", async () => {
-    tables.sport_views = fakeTable({ error: { code: "23514" }, single: null });
-    const r = await saveSportView({ name: "Dwudziesty pierwszy", filter: filtr });
-    expect(r).toEqual({ ok: false, message: "Możesz mieć maksymalnie 20 widoków." });
-  });
-});
-
-describe("deleteSportView", () => {
-  it("usuwa tylko własny widok", async () => {
-    expect(await deleteSportView(WIDOK)).toEqual({ ok: true });
-    expect(tables.sport_views.delete).toHaveBeenCalled();
-    expect(tables.sport_views.eq).toHaveBeenCalledWith("user_id", "u1");
-  });
-  it("zły identyfikator zwraca błąd", async () => {
-    expect(await deleteSportView("zly")).toMatchObject({ ok: false });
   });
 });

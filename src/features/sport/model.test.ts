@@ -461,6 +461,7 @@ describe("sessionItems", () => {
     difficulty: null,
     weight_kg_snapshot: 72,
     kcal: 700,
+    feeling: null,
     ...o,
   });
   it("bieg wykonany ma czas z duration_s, plan 60 min, siłownia 90 min", () => {

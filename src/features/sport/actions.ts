@@ -64,6 +64,7 @@ export type RunInput = {
   distanceKm: number | null;
   durationS: number | null;
   difficulty: number | null;
+  feeling?: "great" | "good" | "hard" | "pain" | null;
   note: string;
   showInCalendar: boolean;
 };
@@ -265,6 +266,8 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
     duration_s: dane.durationS,
     difficulty: dane.difficulty,
     weight_kg_snapshot: waga,
+    // Tylko gdy podane: stara baza bez kolumny feeling nie dostaje nieznanego pola
+    ...(dane.feeling !== undefined && { feeling: dane.feeling }),
     // Dystans jest wymagany przy czasie (walidacja), więc tu oba są liczbami
     kcal:
       dane.durationS !== null && dane.distanceKm !== null

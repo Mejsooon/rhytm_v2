@@ -143,6 +143,7 @@ export function daneSportu(
     }),
   ];
   return {
+    feelingAvailable: true,
     today: "2026-11-17",
     month: "2026-11",
     profile: {

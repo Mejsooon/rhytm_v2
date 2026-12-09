@@ -23,7 +23,6 @@ import {
 } from "./model";
 import type { ActivityKindRow } from "./activities";
 import { idSchema } from "./schemas";
-import type { SportViewFilter } from "./sport-table-model";
 
 export type SportProfile = {
   timezone: string;
@@ -53,8 +52,6 @@ export type SessionSets = {
 export type TemplateItemWithName = TemplateItemRow & { exerciseName: string };
 export type TemplateWithItems = TemplateRow & { items: TemplateItemWithName[] };
 
-export type SavedSportView = { id: string; name: string; filter: SportViewFilter };
-
 export type SportMonthData = {
   today: IsoDate;
   month: string; // 'YYYY-MM' faktycznie pokazany (zły parametr → bieżący miesiąc)
@@ -66,8 +63,8 @@ export type SportMonthData = {
   templates: TemplateWithItems[];
   // Własne rodzaje innych aktywności i zmienione kolory
   activityKinds?: ActivityKindRow[];
-  // Zapisane widoki listy treningów (sport_views)
-  views?: SavedSportView[];
+  // false, gdy baza nie ma jeszcze kolumny runs.feeling (migracja przed wdrożeniem kodu)
+  feelingAvailable: boolean;
 };
 
 export type WorkoutData = {
@@ -292,7 +289,6 @@ export async function loadSportMonth(
     setsHistory,
     ostatnieInneRes,
     rodzajeRes,
-    widokiRes,
   ] = await Promise.all([
     supabase
       .from("sport_sessions")
@@ -351,7 +347,6 @@ export async function loadSportMonth(
       .order("start_local", { ascending: false })
       .limit(10),
     supabase.from("activity_kinds").select("name, color, has_distance").eq("user_id", userId).order("name"),
-    supabase.from("sport_views").select("id, name, filter").eq("user_id", userId).order("created_at", { ascending: true }),
   ]);
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pusty ekran
   for (const wynik of [
@@ -364,7 +359,6 @@ export async function loadSportMonth(
     cwiczeniaRes,
     ostatnieInneRes,
     rodzajeRes,
-    widokiRes,
   ]) {
     if (wynik.error) throw new Error(wynik.error.message);
   }
@@ -382,16 +376,21 @@ export async function loadSportMonth(
       [...sesje, ...ostatnie].filter((s) => s.type === "run").map((s) => s.id),
     ),
   ];
-  let biegi: RunRow[] = [];
-  if (idBiegow.length > 0) {
-    const { data, error } = await supabase
-      .from("runs")
-      .select("*")
-      .eq("user_id", userId)
-      .in("session_id", idBiegow);
-    if (error) throw new Error(error.message);
-    biegi = (data ?? []) as RunRow[];
+  // Zapytanie idzie też bez biegów (puste in), żeby wykryć brak kolumny feeling na starej bazie
+  const kolumnyBiegu = "session_id, user_id, kind, distance_km, duration_s, difficulty, weight_kg_snapshot, kcal";
+  let feelingAvailable = true;
+  let wynikBiegow: { data: unknown; error: { code?: string; message: string } | null } = await supabase
+    .from("runs")
+    .select(`${kolumnyBiegu}, feeling`)
+    .eq("user_id", userId)
+    .in("session_id", idBiegow);
+  if (wynikBiegow.error?.code === "42703") {
+    // Brak kolumny feeling: powtarzamy zapytanie bez niej
+    feelingAvailable = false;
+    wynikBiegow = await supabase.from("runs").select(kolumnyBiegu).eq("user_id", userId).in("session_id", idBiegow);
   }
+  if (wynikBiegow.error) throw new Error(wynikBiegow.error.message);
+  const biegi = (wynikBiegow.data ?? []) as unknown as RunRow[];
 
   const aktywnosci = await loadActivities(supabase, userId, [...sesje, ...ostatnie]);
   const rodzaje = (rodzajeRes.data ?? []) as ActivityKindRow[];
@@ -435,7 +434,7 @@ export async function loadSportMonth(
     exercises,
     setsHistory,
     activityKinds: rodzaje,
-    views: (widokiRes.data ?? []) as SavedSportView[],
+    feelingAvailable,
     templates: joinTemplates(
       szablony,
       (pozycjeRes.data ?? []) as TemplateItemRow[],

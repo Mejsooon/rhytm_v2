@@ -6,7 +6,6 @@ import type { SportItem } from "./model";
 import { SportFilterMenu, SportSearch, SportSortMenu } from "./sport-filters";
 import { SportTable } from "./sport-table";
 import { BUILTIN_VIEWS } from "./sport-table-model";
-import { SportViewsBar } from "./sport-views-bar";
 
 const TODAY = "2026-12-02";
 const profil = {
@@ -150,38 +149,3 @@ describe("filtry i sortowanie", () => {
   });
 });
 
-describe("SportViewsBar", () => {
-  const zakladki = [
-    { id: "all", name: "Wszystkie treningi", count: 16, saved: false },
-    { id: "v1", name: "Moje biegi", count: 7, saved: true },
-  ];
-  it("zakładki z licznikami i stopka 1–n z m", async () => {
-    const onSelect = vi.fn();
-    render(<SportViewsBar tabs={zakladki} activeId="all" visible={7} total={16} onSelect={onSelect} onSave={vi.fn()} onDelete={vi.fn()} />);
-    expect(screen.getByText("1–7 z 16")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Moje biegi/ }));
-    expect(onSelect).toHaveBeenCalledWith("v1");
-  });
-  it("Nowy widok zapisuje nazwę, a błąd zostaje w oknie", async () => {
-    const onSave = vi.fn().mockResolvedValueOnce("Możesz mieć maksymalnie 20 widoków.").mockResolvedValueOnce(null);
-    render(<SportViewsBar tabs={zakladki} activeId="all" visible={16} total={16} onSelect={vi.fn()} onSave={onSave} onDelete={vi.fn()} />);
-    await userEvent.click(screen.getByRole("button", { name: /Nowy widok/ }));
-    await userEvent.type(screen.getByLabelText("Nazwa widoku"), "Rekordy lata");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz widok" }));
-    expect(onSave).toHaveBeenCalledWith("Rekordy lata");
-    expect(await screen.findByText("Możesz mieć maksymalnie 20 widoków.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz widok" }));
-    expect(onSave).toHaveBeenCalledTimes(2);
-  });
-  it("aktywny zapisany widok da się usunąć z menu", async () => {
-    const onDelete = vi.fn();
-    render(<SportViewsBar tabs={zakladki} activeId="v1" visible={7} total={16} onSelect={vi.fn()} onSave={vi.fn()} onDelete={onDelete} />);
-    await userEvent.click(screen.getByRole("button", { name: "Menu widoku Moje biegi" }));
-    await userEvent.click(screen.getByRole("button", { name: "Usuń widok" }));
-    expect(onDelete).toHaveBeenCalledWith("v1");
-  });
-  it("wbudowany widok nie ma menu", () => {
-    render(<SportViewsBar tabs={zakladki} activeId="all" visible={16} total={16} onSelect={vi.fn()} onSave={vi.fn()} onDelete={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: /Menu widoku/ })).toBeNull();
-  });
-});

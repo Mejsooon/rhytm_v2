@@ -185,6 +185,20 @@ describe("saveRun", () => {
     );
   });
 
+  it("samopoczucie trafia do runs tylko, gdy zostało podane", async () => {
+    await saveRun(bieg);
+    expect((tables.runs as Fake).insert).toHaveBeenCalledWith(expect.not.objectContaining({ feeling: expect.anything() }));
+    expect(((tables.runs as Fake).insert as ReturnType<typeof vi.fn>).mock.calls[0][0]).not.toHaveProperty("feeling");
+    await saveRun({ ...bieg, durationS: 3000, feeling: "good" });
+    expect((tables.runs as Fake).insert).toHaveBeenLastCalledWith(expect.objectContaining({ feeling: "good" }));
+  });
+
+  it("nieznane samopoczucie → błąd, bez zapisu", async () => {
+    // @ts-expect-error celowo zła wartość
+    const w = await saveRun({ ...bieg, durationS: 3000, feeling: "swietnie" });
+    expect(w).toMatchObject({ ok: false });
+  });
+
   it("dystans 0 przy czasie → błąd pola distanceKm, bez zapisu", async () => {
     const w = await saveRun({ ...bieg, distanceKm: 0, durationS: 3000 });
     expect(w).toMatchObject({ ok: false, field: "distanceKm" });

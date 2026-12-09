@@ -975,6 +975,7 @@ export type Database = {
           difficulty: number | null;
           distance_km: number | null;
           duration_s: number | null;
+          feeling: string | null;
           kcal: number | null;
           kind: string;
           session_id: string;
@@ -985,6 +986,7 @@ export type Database = {
           difficulty?: number | null;
           distance_km?: number | null;
           duration_s?: number | null;
+          feeling?: string | null;
           kcal?: number | null;
           kind?: string;
           session_id: string;
@@ -995,6 +997,7 @@ export type Database = {
           difficulty?: number | null;
           distance_km?: number | null;
           duration_s?: number | null;
+          feeling?: string | null;
           kcal?: number | null;
           kind?: string;
           session_id?: string;

@@ -53,6 +53,8 @@ export type SportItem = {
   // Znaczniki z sport_sessions (brak dla wystąpień szablonu); status liczy sportStatus
   startedAt?: string | null;
   skippedAt?: string | null;
+  // Samopoczucie po biegu (runs.feeling); brak przy starej bazie bez kolumny
+  feeling?: "great" | "good" | "hard" | "pain" | null;
 };
 
 const dwie = (n: number) => String(n).padStart(2, "0");
@@ -451,6 +453,7 @@ export function sessionItems(
       note: s.note,
       startedAt: s.started_at,
       skippedAt: s.skipped_at,
+      ...(bieg && { feeling: (bieg.feeling ?? null) as SportItem["feeling"] }),
     };
   });
 }

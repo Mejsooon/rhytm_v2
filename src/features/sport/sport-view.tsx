@@ -376,7 +376,6 @@ export function SportView({
         items={wszystkie}
         dane={{ exercises: data.exercises, setsHistory: data.setsHistory, templates: data.templates, profile }}
         today={today}
-        savedViews={data.views ?? []}
         mode={tryb}
         onMode={(m) => {
           if (m === tryb) return;

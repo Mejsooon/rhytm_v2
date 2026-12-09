@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { startWorkout } from "./actions";
-import { idSchema, rescheduleSchema } from "./schemas";
+import { idSchema, isoDateSchema, rescheduleSchema } from "./schemas";
 import type { z } from "zod";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -71,6 +71,37 @@ export async function skipSession(id: string): Promise<ActionResult> {
     .select("id");
   if (error) return { ok: false, message: BLAD_ZAPISU };
   if (!data?.length) return { ok: false, message: "Tego treningu nie można pominąć." };
+
+  odswiez();
+  return { ok: true };
+}
+
+// „Przywróć”: cofa pominięcie sesji albo wystąpienia szablonu (key t:{templateId}:{date} → wpis template_skips)
+export async function restoreSession(input: { sessionId: string | null; templateId?: string | null; date?: string }): Promise<ActionResult> {
+  const { supabase, userId } = await zalogowany();
+
+  if (input.sessionId !== null) {
+    if (!idSchema.safeParse(input.sessionId).success) return { ok: false, message: BLAD_ZAPISU };
+    const { data, error } = await supabase
+      .from("sport_sessions")
+      .update({ skipped_at: null })
+      .eq("id", input.sessionId)
+      .eq("user_id", userId)
+      .not("skipped_at", "is", null)
+      .select("id");
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (!data?.length) return { ok: false, message: "Tego treningu nie można przywrócić." };
+  } else {
+    if (!idSchema.safeParse(input.templateId).success || !isoDateSchema.safeParse(input.date).success)
+      return { ok: false, message: BLAD_ZAPISU };
+    const { error } = await supabase
+      .from("template_skips")
+      .delete()
+      .eq("template_id", input.templateId as string)
+      .eq("date", input.date as string)
+      .eq("user_id", userId);
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+  }
 
   odswiez();
   return { ok: true };
