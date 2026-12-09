@@ -71,7 +71,16 @@ describe("CalendarHeader", () => {
     expect(within(lista).getByRole("tab", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
     expect(within(lista).getByRole("tab", { name: "Tydzień" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "Dziś" })).toHaveAttribute("href", "/kalendarz?widok=agenda&data=2026-11-17");
-    expect(screen.getByRole("link", { name: "Następny tydzień" })).toHaveAttribute("href", "/kalendarz?widok=agenda&data=2026-11-25");
+    // Strzałki przesuwają o 14 dni, tytuł to zakres 14 dni bez plakietki tygodnia
+    expect(screen.getByRole("link", { name: "Następne 14 dni" })).toHaveAttribute("href", "/kalendarz?widok=agenda&data=2026-12-02");
+    expect(screen.getByRole("link", { name: "Poprzednie 14 dni" })).toHaveAttribute("href", "/kalendarz?widok=agenda&data=2026-11-04");
+    expect(screen.getByRole("heading", { level: 2, name: "18 lis – 1 gru 2026" })).toBeInTheDocument();
+    expect(screen.queryByText(/^tydz\. /)).toBeNull();
+  });
+
+  it("Agenda na przełomie lat: rok przy obu datach", () => {
+    wyrenderuj({ agenda: true, date: "2026-12-25" });
+    expect(screen.getByRole("heading", { level: 2, name: "25 gru 2026 – 7 sty 2027" })).toBeInTheDocument();
   });
 
   it("widok dnia: ten sam tytuł miesiąca i strzałki o dzień", () => {

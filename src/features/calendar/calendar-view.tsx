@@ -1,7 +1,7 @@
 "use client";
 
 // Klientowy korzeń kalendarza: nagłówek z warstwami i wybrany widok.
-// Web: tydzień i dzień to siatka godzin, miesiąc to MonthGrid. Telefon (Task 11): MCalendarDay/Week/Month;
+// Web: tydzień i dzień to siatka godzin, miesiąc to MonthGrid, ?widok=agenda to AgendaView (14 dni). Telefon (Task 11): MCalendarDay/Week/Month;
 // oba układy są w DOM, przełącza je CSS (800 px). Bez jawnego `widok` w adresie telefon pokazuje dzień.
 // Kalendarz wypełnia całe okno (web) i ekran nad dolnym paskiem (dzień na telefonie):
 // strona się nie przewija, przewija się tylko siatka albo oś.
@@ -18,6 +18,7 @@ import {
 } from "@/features/categories/category-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
 import { changeOccurrence } from "./actions";
+import { AgendaView } from "./agenda-view";
 import { BlockDialog, type BlockDialogInitial } from "./block-dialog";
 import { BlockPopover } from "./block-popover";
 import { CalendarHeader } from "./calendar-header";
@@ -58,7 +59,7 @@ import {
 import { TimeGrid } from "./time-grid";
 import { useCalendarStore, type CalendarChange } from "./use-calendar-store";
 import { isHiddenByJob, useDeferredDelete } from "./use-deferred-delete";
-import { viewRange, type CalendarView } from "./view-range";
+import { addDays, viewRange, type CalendarView } from "./view-range";
 
 function godzina(minuty: number): string {
   const h = String(Math.floor(minuty / 60)).padStart(2, "0");
@@ -166,10 +167,12 @@ export function CalendarView({
     return () => window.clearInterval(id);
   }, [strefa]);
   const { today, nowMinutes } = zegar;
-  const zakres = useMemo(
-    () => viewRange(view, date, weekStart),
-    [view, date, weekStart],
-  );
+  // Agenda: 14 dni od wybranej daty; inne widoki wg view-range
+  const zakres = useMemo(() => {
+    if (!agenda) return viewRange(view, date, weekStart);
+    const days = Array.from({ length: 14 }, (_, i) => addDays(date, i));
+    return { from: date, to: days[13], days };
+  }, [agenda, view, date, weekStart]);
   // Widok telefonu; dzień potrzebuje całego tygodnia (pasek z kropkami), więc dane obejmują tydzień
   const widokTel: CalendarView = hasExplicitView ? view : "dzien";
   const zakresTel = useMemo(
@@ -203,9 +206,9 @@ export function CalendarView({
     setPodgladBloku(null);
   }
   // Zmiana widoku albo dnia zamyka dymek (stan ustawiany w renderze, jak w store)
-  const [widokDla, setWidokDla] = useState(`${view}|${date}`);
-  if (widokDla !== `${view}|${date}`) {
-    setWidokDla(`${view}|${date}`);
+  const [widokDla, setWidokDla] = useState(`${view}|${date}|${agenda}`);
+  if (widokDla !== `${view}|${date}|${agenda}`) {
+    setWidokDla(`${view}|${date}|${agenda}`);
     setWybrany(null);
     setWybranyTel(null);
     setOdnowienie(null);
@@ -694,8 +697,25 @@ export function CalendarView({
         <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-7 pb-8 max-[799px]:hidden">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {agenda && (
-          // shortcut: zaślepka do Task 4 (widok Agenda), tam zastąpi ją lista dni
-          <p className="m-0 py-10 text-center text-sm text-muted-foreground">Agenda — wkrótce</p>
+          <AgendaView
+            days={zakres.days}
+            occurrences={widoczne}
+            sport={treningi}
+            renewals={odnowienia}
+            categories={data.categories}
+            tasks={data.tasks}
+            today={today}
+            nowMinutes={nowMinutes}
+            clock={data.profile.clock}
+            selectedKey={wybrany}
+            openRenewalKey={odnowienie?.key ?? null}
+            // Ten sam dymek co w tygodniu; ponowny klik w ten sam wiersz zamyka dymek
+            onBlockClick={(key) => {
+              setOdnowienie(null);
+              setWybrany((w) => (w === key ? null : key));
+            }}
+            onRenewalClick={kliknieteOdnowienie}
+          />
         )}
         {!agenda && view !== "miesiac" && (
           // Karta siatki (.cal): zaokrąglona ramka, przewija się tylko jej wnętrze
@@ -712,7 +732,9 @@ export function CalendarView({
                 occurrences={widoczne}
                 sport={treningi}
                 categories={data.categories}
+                tasks={data.tasks}
                 today={today}
+                nowMinutes={nowMinutes}
                 clock={data.profile.clock}
                 activeEntryKey={wybrany}
                 activeDay={okno?.typ === "wpis" ? okno.date : null}
@@ -830,6 +852,8 @@ export function CalendarView({
           )}
           clock={data.profile.clock}
           align={wyrownanie(wybraneWystapienie.date)}
+          // Wiersze agendy są na całą szerokość karty: dymek pod wierszem
+          side={agenda ? "bottom" : "right"}
           applyOptimistic={applyOptimistic}
           onEdit={() => edytuj(wybraneWystapienie)}
           onDelete={() => usunBlok(wybraneWystapienie)}

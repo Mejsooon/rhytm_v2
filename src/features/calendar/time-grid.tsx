@@ -46,7 +46,7 @@ function przesuniecie(strefa: string, dzien: IsoDate): string {
 }
 
 // Odcień koloru kategorii jak `tint` w makiecie: tło = 8% koloru na bieli, ramka = 26%, tekst = 55% koloru na czerni
-function odcien(hex: string): { tlo: string; ramka: string; tekst: string } {
+export function odcien(hex: string): { tlo: string; ramka: string; tekst: string } {
   const n = parseInt(/^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : KOLOR_BRAK.slice(1), 16);
   const rgb = [n >> 16, (n >> 8) & 255, n & 255];
   const bialy = (w: number) => `rgb(${rgb.map((c) => Math.round(c + (255 - c) * w)).join(", ")})`;

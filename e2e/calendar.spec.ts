@@ -313,6 +313,27 @@ test.describe("kalendarz (web)", () => {
     await expect(page).toHaveURL(new RegExp(`data=${SRODA}`));
   });
 
+  test("Agenda: blok w sekcji dnia, klik otwiera dymek bloku; strzałka przesuwa o 14 dni", async ({
+    page,
+  }, info) => {
+    const { userId } = await zalozKontoKalendarza(page, info.project.name);
+    await zasiejBlok(userId, { title: "Matematyka", date: SRODA, startMin: 600 });
+
+    await page.goto(`/kalendarz?widok=agenda&data=${WTOREK}`);
+    await expect(page.getByRole("tab", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
+    const wiersz = page
+      .getByTestId(`agenda-${SRODA}`)
+      .getByRole("button", { name: /^Matematyka/ });
+    await expect(wiersz).toContainText("10:00–11:00");
+    await wiersz.click();
+    await expect(page.getByRole("dialog", { name: "Szczegóły bloku" })).toContainText("Matematyka");
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("link", { name: "Następne 14 dni" }).click();
+    await expect(page).toHaveURL(/widok=agenda&data=2027-01-26/);
+    await expect(page.getByText("Brak bloków w tych 14 dniach.", { exact: false })).toBeVisible();
+  });
+
   test("odnowienie subskrypcji w kalendarzu", async ({ page }, info) => {
     const { userId } = await zalozKontoKalendarza(page, info.project.name);
     // Stały tydzień testów (środa 13.01.2027, w przyszłości), więc wynik nie zależy od dnia ani pory

@@ -510,7 +510,7 @@ test.describe("ekrany z sesją", () => {
     await expect(
       page
         .getByTestId("komorka-2027-01-16")
-        .getByRole("button", { name: "Odnowienie Netflix" }),
+        .getByRole("button", { name: "Netflix · 43,00 zł" }),
     ).toBeVisible();
     await zrzut(page, "kalendarz-miesiac-odnowienie", projekt);
   });

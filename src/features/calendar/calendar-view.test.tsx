@@ -138,14 +138,42 @@ describe("CalendarView", () => {
     ).toBeInTheDocument();
   });
 
-  it("?widok=agenda: zakładka „Agenda” aktualna, zamiast siatki zaślepka bez podpowiedzi przeciągania", () => {
+  it("?widok=agenda: zakładka „Agenda” aktualna, lista dni zamiast siatki, bez podpowiedzi przeciągania", async () => {
     render(
       <CalendarView agenda view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={dane()} />,
     );
     expect(screen.getByRole("tab", { name: "Agenda" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText("Agenda — wkrótce")).toBeInTheDocument();
     expect(screen.queryByTestId("przewijanie")).toBeNull();
     expect(screen.queryByText(/^Przeciągnij blok/)).toBeNull();
+    const sroda = screen.getByTestId("agenda-2026-11-18");
+    expect(within(sroda).getByRole("heading", { name: "Środa" })).toBeInTheDocument();
+    // Klik w wiersz otwiera ten sam dymek bloku co w tygodniu; ponowny klik zamyka
+    const wiersz = within(sroda).getByRole("button", { name: /^Algebra/ });
+    await userEvent.click(wiersz);
+    expect(screen.getByRole("dialog", { name: "Szczegóły bloku" })).toBeInTheDocument();
+    expect(wiersz).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(wiersz);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("agenda obejmuje 14 dni od wybranej daty; bez wpisów pusty stan", () => {
+    const d = dane();
+    d.blocks = [
+      { ...blok("b3", "Ostatni dzień", "c1"), start_local: "2026-12-01T08:00:00" },
+      { ...blok("b4", "Za daleko", "c1"), start_local: "2026-12-02T08:00:00" },
+      { ...blok("b5", "Wczoraj", "c1"), start_local: "2026-11-17T08:00:00" },
+    ];
+    const { unmount } = render(
+      <CalendarView agenda view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={d} />,
+    );
+    expect(screen.getByRole("button", { name: /^Ostatni dzień/ })).toBeInTheDocument();
+    expect(screen.queryByText("Za daleko")).toBeNull();
+    expect(screen.queryByText("Wczoraj")).toBeNull();
+    unmount();
+    render(
+      <CalendarView agenda view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={{ ...dane(), blocks: [] }} />,
+    );
+    expect(screen.getByText("Brak bloków w tych 14 dniach. Kliknij „Nowy blok”, żeby coś zaplanować.")).toBeInTheDocument();
   });
 
   it("ukryte kategorie: pod siatką liczba i link do ustawień; bez ukrytych nic", () => {
@@ -953,8 +981,8 @@ describe("CalendarView — podgląd treningów", () => {
         data={zeSportem(false)}
       />,
     );
-    expect(screen.getByRole("link", { name: "Spokojny" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Push" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Spokojny/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Push/ })).toBeInTheDocument();
   });
 
   it("warstwa „Treningi” chowa podgląd od razu; ukryta kategoria „Sport” go nie rusza", async () => {
@@ -1163,15 +1191,25 @@ describe("CalendarView: odnowienia subskrypcji", () => {
     expect(screen.getByRole("button", { name: "Netflix · 43,00 zł" })).toBeInTheDocument();
   });
 
-  it("miesiąc: „↻ Netflix” w komórce dnia otwiera ten sam dymek", async () => {
+  it("miesiąc: „Netflix · 43,00 zł” w komórce dnia otwiera ten sam dymek", async () => {
     wyrenderujZOdnowieniem("miesiac");
     const komorka = screen.getByTestId("komorka-2026-11-21");
     await userEvent.click(
-      within(komorka).getByRole("button", { name: "Odnowienie Netflix" }),
+      within(komorka).getByRole("button", { name: "Netflix · 43,00 zł" }),
     );
     expect(
       await screen.findByRole("dialog", { name: "Odnowienie Netflix" }),
     ).toHaveTextContent("Kwota43,00 zł / mies.");
+  });
+
+  it("agenda: odnowienie jako wiersz „cały dzień” otwiera ten sam dymek", async () => {
+    render(
+      <CalendarView agenda view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={dane()} renewals={odnowienia()} />,
+    );
+    const wiersz = within(screen.getByTestId("agenda-2026-11-21")).getByRole("button", { name: /Netflix · 43,00 zł/ });
+    expect(wiersz).toHaveTextContent("cały dzień");
+    await userEvent.click(wiersz);
+    expect(await screen.findByRole("dialog", { name: "Odnowienie Netflix" })).toBeInTheDocument();
   });
 
   it("dzień: wpis w wierszu „cały dzień”", () => {

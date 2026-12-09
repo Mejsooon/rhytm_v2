@@ -25,6 +25,7 @@ import { CategorySheet } from "./category-filters";
 import type { CategoryRow, RenewalSource } from "./load-calendar";
 import { MIESIACE_DOP } from "./mobile/pl";
 import {
+  addDays,
   isoWeekNumber,
   shiftDate,
   viewRange,
@@ -52,6 +53,8 @@ const OKRES: Record<CalendarView, string> = {
 // .btn z makiety (34 px, obrys #e4e4e7) na shadcn Button
 const BTN = "h-[34px] gap-1.5 rounded-[8px] px-3 shadow-none has-[>svg]:px-3";
 
+const MIESIACE_SKROT = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
+
 function adres(view: CalendarView | "agenda", date: IsoDate): string {
   return `/kalendarz?widok=${view}&data=${date}`;
 }
@@ -77,7 +80,7 @@ export function CalendarHeader({
   onToggleRenewals = () => {},
 }: {
   view: CalendarView;
-  // Web: zakładka „Agenda” (`?widok=agenda`); strzałki przesuwają wtedy datę jak w `view`
+  // Web: zakładka „Agenda” (`?widok=agenda`): tytuł to zakres 14 dni, strzałki przesuwają o 14 dni
   agenda?: boolean;
   // Widok pokazywany na telefonie, gdy różni się od webowego (bez `widok` w adresie: dzień zamiast tygodnia)
   mobileView?: CalendarView;
@@ -107,6 +110,13 @@ export function CalendarHeader({
   const miesiacWielka =
     nazwaMiesiaca.charAt(0).toUpperCase() + nazwaMiesiaca.slice(1);
   const zakladka = agenda ? "agenda" : view;
+  // Agenda: tytuł to zakres 14 dni („17 lis – 30 lis 2026”, rok przy pierwszej dacie tylko na przełomie lat),
+  // strzałki przesuwają o 14 dni
+  const koniecAgendy = addDays(date, 13);
+  const [rokKonca, mKonca, dKonca] = koniecAgendy.split("-").map(Number);
+  const tytulAgendy = `${Number(date.slice(8))} ${MIESIACE_SKROT[miesiac - 1]}${rok !== rokKonca ? ` ${rok}` : ""} – ${dKonca} ${MIESIACE_SKROT[mKonca - 1]} ${rokKonca}`;
+  const wstecz = agenda ? addDays(date, -14) : shiftDate(view, date, -1);
+  const naprzod = agenda ? addDays(date, 14) : shiftDate(view, date, 1);
 
   // Numer ISO tygodnia liczymy ze środka tygodnia (przy tygodniu od niedzieli niedziela należy do poprzedniego)
   // Zakres dni tygodnia do nagłówka telefonu: „9–15 listopada” albo „28 listopada – 4 grudnia”
@@ -165,15 +175,17 @@ export function CalendarHeader({
       <header className="flex flex-none flex-wrap items-center justify-between gap-3 px-7 pt-5 pb-3.5 max-[799px]:hidden">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="m-0 text-2xl leading-[30px] font-semibold tracking-[-0.02em] whitespace-nowrap">
-            {`${miesiacWielka} ${rok}`}
+            {agenda ? tytulAgendy : `${miesiacWielka} ${rok}`}
           </h2>
+          {!agenda && (
           <Badge variant="secondary" className="h-6 bg-muted px-[9px] text-[#52525b] tabular-nums">
             {`tydz. ${numerTygodnia}`}
           </Badge>
+          )}
           {/* .nav2: jedna grupa z obrysem i kreskami między przyciskami */}
           <div className="inline-flex overflow-hidden rounded-[8px] border border-input bg-white">
             <UiButton asChild variant="ghost" className="h-8 rounded-none px-2.5 has-[>svg]:px-2.5">
-              <Link href={adres(zakladka, shiftDate(view, date, -1))} aria-label={`Poprzedni ${OKRES[view]}`}>
+              <Link href={adres(zakladka, wstecz)} aria-label={agenda ? "Poprzednie 14 dni" : `Poprzedni ${OKRES[view]}`}>
                 <ChevronLeft size={15} aria-hidden="true" />
               </Link>
             </UiButton>
@@ -181,7 +193,7 @@ export function CalendarHeader({
               <Link href={adres(zakladka, today)}>Dziś</Link>
             </UiButton>
             <UiButton asChild variant="ghost" className="h-8 rounded-none px-2.5 has-[>svg]:px-2.5">
-              <Link href={adres(zakladka, shiftDate(view, date, 1))} aria-label={`Następny ${OKRES[view]}`}>
+              <Link href={adres(zakladka, naprzod)} aria-label={agenda ? "Następne 14 dni" : `Następny ${OKRES[view]}`}>
                 <ChevronRight size={15} aria-hidden="true" />
               </Link>
             </UiButton>

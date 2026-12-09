@@ -12,7 +12,7 @@ import {
   minutesNow,
 } from "@/features/calendar/load-calendar";
 import { loadCalendarSettings } from "@/features/calendar/settings";
-import { parseCalendarParams, viewRange } from "@/features/calendar/view-range";
+import { addDays, parseCalendarParams, viewRange } from "@/features/calendar/view-range";
 import { createClient } from "@/lib/supabase/server";
 
 type Parametry = Promise<{
@@ -46,16 +46,20 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
     parametry.widok === "dzien" ||
     parametry.widok === "tydzien" ||
     parametry.widok === "miesiac";
-  // ?widok=agenda: zakładka „Agenda” na webie, na razie z zakresem tygodnia (telefon zostaje przy dniu)
+  // ?widok=agenda: zakładka „Agenda” na webie (14 dni od `data`); telefon zostaje przy dniu
   const agenda = parametry.widok === "agenda";
   // Bez `widok` w adresie web otwiera widok z ustawień (telefon zostaje przy dniu)
   const view = agenda ? "tydzien" : jawnyWidok ? widokZAdresu : ustawienia.view;
   // Dzień na telefonie pokazuje pasek tygodnia z kropkami, więc dane obejmują cały tydzień
-  const zakres = viewRange(
+  const tydzienLubWidok = viewRange(
     view === "dzien" ? "tydzien" : view,
     date,
     profil.weekStart,
   );
+  // Agenda potrzebuje 14 dni od `data`; tydzień zostaje dla dnia na telefonie (zaczyna się nie później niż `data`)
+  const zakres = agenda
+    ? { from: tydzienLubWidok.from, to: addDays(date, 13) }
+    : tydzienLubWidok;
   // Odnowienia subskrypcji wczytuje tylko ta strona (Dziś ich nie wczytuje); web i telefon dostają te same, równolegle z kalendarzem
   const [dane, odnowienia] = await Promise.all([
     loadCalendar(supabase, user.id, zakres, profil),
