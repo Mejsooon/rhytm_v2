@@ -1,8 +1,8 @@
 "use client";
 
 // Ekran „Sport” na komputerze (CMSport): pasek górny (okruszki, „Szukaj treningów”, „Szablony”, „Dodaj trening”),
-// nagłówek z plakietką celu, siatka: główna kolumna (karta „Cel tygodnia”, 4 karty liczb) i prawa kolumna
-// (≥ 1100 px; niżej jedna kolumna), pod spodem zakładki rodzaju i tabela albo kalendarz.
+// nagłówek z plakietką celu, siatka: główna kolumna (karta „Cel tygodnia”, 4 karty liczb, wykresy albo karta
+// „Twój sport”) i prawa (Teraz / Następny trening, Nadchodzące, Rekordy; ≥ 1100 px, niżej jedna kolumna); pod spodem zakładki rodzaju i tabela albo kalendarz.
 // Okna i akcje (start, pominięcie, termin, usuwanie) dostaje od SportView.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -19,11 +19,12 @@ import { ModuleHeader } from "@/components/shell/module-header";
 import { minutesNow } from "@/features/calendar/load-calendar";
 import { openSearch } from "@/features/search/open-search";
 import { cn } from "@/lib/utils";
-import { plPlural, formatKm, type SportItem } from "./model";
+import type { SportItem } from "./model";
 import { sportRecords, type Dane, type Rekord } from "./overview-model";
-import { NextCard, RecordsCard } from "./sport-cards";
+import { OwnSportCard, SportCharts } from "./sport-charts";
 import { SportFilterMenu, SportSearch, SportSortMenu } from "./sport-filters";
 import { SportKpis } from "./sport-kpis";
+import { SportSide } from "./sport-side";
 import { SportTable } from "./sport-table";
 import { SportWeekAxis } from "./sport-week-axis";
 import {
@@ -31,9 +32,9 @@ import {
   BUILTIN_VIEWS,
   dzienKropka,
   kpiMonth,
-  nextTraining,
   ownSport,
   ownSportItems,
+  ownTiles,
   webSubline,
   weekAxis,
   weekGoal,
@@ -126,21 +127,9 @@ export function SportWeb({
   const os = weekAxis(moje, dane, today, nowMin, wlasny !== null);
   const kpi = kpiMonth(moje, dane, today, wlasny);
 
-  // Tymczasowo (do zadania 4) w prawej kolumnie: dotychczasowe karty „Następny trening” i „Rekordy”
   const nazwaMiesiaca = MIESIACE[Number(miesiac.slice(5, 7)) - 1];
-  const nastepny = nextTraining(items, today);
-  const metaNastepnego = nastepny
-    ? nastepny.kind === "gym"
-      ? `Siłownia · ${(() => {
-          const serie = dane.setsHistory.find((x) => x.sessionId === nastepny.sessionId)?.sets.length;
-          const szablon = dane.templates.find((t) => t.id === nastepny.templateId);
-          const liczba = serie ?? szablon?.items.reduce((a, p) => a + p.sets_count, 0) ?? 0;
-          return liczba > 0 ? plPlural(liczba, "seria", "serie", "serii") : "z szablonu";
-        })()}`
-      : nastepny.kind === "run"
-        ? `Bieg${nastepny.distanceKm !== null ? ` · ${formatKm(nastepny.distanceKm)} km` : ""}`
-        : "Inny sport"
-    : "";
+  // Nazwa „Twojego sportu” z wpisów (wielkość liter jak w danych), bez wpisów z ustawień
+  const nazwaWlasnego = wlasny === null ? "" : (moje[0]?.title ?? `${wlasny.charAt(0).toUpperCase()}${wlasny.slice(1)}`);
 
   // Zmiana filtra, szukania albo sortowania czyści zaznaczenie wierszy
   function zmien(f: SportViewFilter) {
@@ -227,14 +216,26 @@ export function SportWeb({
               }}
             />
             <SportKpis cards={kpi} />
-            {/* Zadanie 4: wiersz wykresów „Czas wg sportu” i „Tempo biegu” (albo karta „Twój sport”) */}
+            {wlasny === null ? (
+              <SportCharts items={items} month={miesiac} monthName={nazwaMiesiaca} />
+            ) : (
+              <OwnSportCard name={nazwaWlasnego} color={moje[0]?.color} tiles={ownTiles(moje, today)} />
+            )}
           </div>
-          {/* Zadanie 4: prawa kolumna „Teraz” / „Następny trening”, „Nadchodzące”, „Rekordy”.
-              Do tego czasu dotychczasowe karty, żeby akcje (start, termin, pominięcie, rekordy) zostały. */}
-          <aside aria-label="Plan i rekordy" className="flex min-w-0 flex-col gap-5">
-            <NextCard item={nastepny} today={today} meta={metaNastepnego} onStart={onStart} onReschedule={onReschedule} onSkip={onSkip} />
-            <RecordsCard records={rekordyMiesiaca.slice(0, 3)} monthName={nazwaMiesiaca} onOpen={onOpenRecord} />
-          </aside>
+          <SportSide
+            items={moje}
+            dane={dane}
+            today={today}
+            nowMin={nowMin}
+            running={cel.running}
+            own={wlasny !== null}
+            monthName={nazwaMiesiaca}
+            records={rekordyMiesiaca.filter((r) => wlasny === null || moje.some((i) => i.key === r.itemKey)).slice(0, 3)}
+            onResult={onResult}
+            onReschedule={onReschedule}
+            onSkip={onSkip}
+            onOpenRecord={onOpenRecord}
+          />
         </div>
 
         {/* Zadanie 5: tabela „Treningi” z zakładkami, filtrami i Lista / Kalendarz w jednej karcie */}

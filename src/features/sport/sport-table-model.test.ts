@@ -7,7 +7,6 @@ import {
   sportSubline,
   tableCells,
   applyView,
-  headlineStats,
   monthTotals,
   ownSport,
   phoneSubline,
@@ -159,34 +158,6 @@ describe("applyView", () => {
   });
   it("filtr statusu", () => {
     expect(applyView(lista, { ...domyslny, statuses: ["planned"] }, ctx).map((i) => i.key)).toEqual(["c"]);
-  });
-});
-
-describe("headlineStats", () => {
-  it("bez biegów nie daje NaN", () => {
-    const s = headlineStats([poz({ kind: "gym", date: "2026-12-01" })], dane, DZIS);
-    expect(s.monthRunKm).toBe(0);
-    expect(s.paceS).toBeNull();
-    expect(Number.isNaN(s.gymVolumeKg)).toBe(false);
-  });
-  it("liczy tydzień, km, tempo i pominięte", () => {
-    const s = headlineStats(
-      [
-        poz({ key: "1", date: "2026-12-01", distanceKm: 10, durationS: 3000 }),
-        poz({ key: "2", date: "2026-11-20", distanceKm: 5, durationS: 1500 }),
-        poz({ key: "3", date: "2026-12-01", planned: true }),
-      ],
-      dane,
-      DZIS,
-    );
-    expect(s.weekDone).toBe(1);
-    expect(s.weekGoal).toBe(4);
-    expect(s.monthRunKm).toBe(10);
-    expect(s.paceS).toBe(300);
-    expect(s.skipped).toBe(1);
-  });
-  it("cel 0 daje weekGoal null", () => {
-    expect(headlineStats([], { ...dane, profile: { ...profil, weeklyWorkoutsGoal: 0 } }, DZIS).weekGoal).toBeNull();
   });
 });
 

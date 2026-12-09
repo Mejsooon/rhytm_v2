@@ -13,6 +13,9 @@ const {
   saveRun,
   startSession,
   skipSession,
+  restoreSession,
+  toastSuccess,
+  zegar,
 } = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
@@ -24,10 +27,18 @@ const {
   saveRun: vi.fn(),
   startSession: vi.fn(),
   skipSession: vi.fn(),
+  restoreSession: vi.fn(),
+  toastSuccess: vi.fn(),
+  // Minuty doby „teraz” (strefa profilu); 10:00 — nic nie trwa
+  zegar: { min: 600 },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, refresh: vi.fn() }) }));
-vi.mock("sonner", () => ({ toast: Object.assign(toastFn, { error: toastError, success: vi.fn() }) }));
-vi.mock("./session-actions", () => ({ startSession, skipSession, rescheduleSession: vi.fn() }));
+vi.mock("sonner", () => ({ toast: Object.assign(toastFn, { error: toastError, success: toastSuccess }) }));
+vi.mock("./session-actions", () => ({ startSession, skipSession, restoreSession, rescheduleSession: vi.fn() }));
+vi.mock("@/features/calendar/load-calendar", async (oryginal) => ({
+  ...(await oryginal<typeof import("@/features/calendar/load-calendar")>()),
+  minutesNow: () => zegar.min,
+}));
 vi.mock("./actions", () => ({
   createGymSession,
   deleteSession,
@@ -41,7 +52,10 @@ vi.mock("./mobile/m-sport", () => ({ MSport: () => null }));
 import { bieg, daneSportu, SESJA_PUSH, SZABLON_PUSH } from "./sport-test-data";
 import { SportView } from "./sport-view";
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  zegar.min = 600;
+});
 
 const kalendarz = () => screen.getByTestId("kalendarz-sportu");
 
@@ -93,10 +107,12 @@ describe("SportView", () => {
     expect(within(cel).getByText("cel tygodnia")).toBeInTheDocument();
     expect(within(cel).getByRole("progressbar", { name: /^Bieg: 0 z 25 km/ })).toBeInTheDocument();
     expect(within(cel).getAllByRole("listitem")).toHaveLength(7);
-    for (const nazwa of ["Bieg w listopadzie", "Objętość siłowni", "Treningi zrobione", "Rekordy"]) {
+    for (const nazwa of ["Bieg w listopadzie", "Objętość siłowni", "Treningi zrobione", "Czas wg sportu", "Tempo biegu", "Nadchodzące"]) {
       expect(screen.getByRole("region", { name: nazwa })).toBeInTheDocument();
     }
-    expect(screen.getByRole("heading", { name: "Następny trening" })).toBeInTheDocument();
+    // Karta liczb i karta prawej kolumny
+    expect(screen.getAllByRole("region", { name: "Rekordy" })).toHaveLength(2);
+    expect(screen.getByRole("region", { name: "Następny trening" })).toHaveTextContent("wt. 17.11");
     expect(screen.getByRole("tab", { name: /^Wszystkie/ })).toHaveAttribute("aria-selected", "true");
     const tabela = screen.getByRole("table");
     expect(within(tabela).getAllByText("Push").length).toBeGreaterThan(0);
@@ -141,13 +157,80 @@ describe("SportView", () => {
     expect(screen.getByRole("dialog", { name: "Zaplanuj trening na siłowni" })).toBeInTheDocument();
   });
 
-  it("bez następnego treningu i bez rekordów prawa kolumna pokazuje puste stany", () => {
+  it("bez planu prawa kolumna: bez „Następnego treningu”, puste „Nadchodzące”", () => {
     const dane = daneSportu();
     dane.items = dane.items.filter((i) => !i.planned);
     render(<SportView data={dane} selectedKey={null} newGym={null} />);
     const kolumna = screen.getByRole("complementary", { name: "Plan i rekordy" });
-    expect(within(kolumna).getByText(/Brak zaplanowanych treningów/)).toBeInTheDocument();
-    expect(within(kolumna).queryByRole("button", { name: "Rozpocznij" })).toBeNull();
+    expect(within(kolumna).queryByRole("heading", { name: "Następny trening" })).toBeNull();
+    expect(within(kolumna).getByText("Nic więcej w tym tygodniu. Zaplanuj trening z menu „Dodaj trening”.")).toBeInTheDocument();
+  });
+
+  it("„Teraz”: trwający bieg z planem i postępem; „Zapisz wynik” otwiera okno biegu", async () => {
+    zegar.min = 16 * 60 + 20;
+    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
+    const teraz = await screen.findByRole("region", { name: "Teraz" });
+    expect(teraz).toHaveTextContent("trwa · do 17:00");
+    expect(teraz).toHaveTextContent("16:00–17:00 · plan 10 km w tempie 6:00");
+    expect(within(teraz).getByRole("progressbar", { name: "Minęło 20 z 60 minut" })).toBeInTheDocument();
+    expect(teraz).toHaveTextContent("20 min za Tobą");
+    expect(teraz).toHaveTextContent("40 min zostało");
+    await userEvent.click(within(teraz).getByRole("button", { name: "Zapisz wynik" }));
+    expect(push).toHaveBeenLastCalledWith("/sport?miesiac=2026-11&bieg=a1000000-0000-4000-8000-000000000017", { scroll: false });
+  });
+
+  it("„Dziś zrobione” po zapisanym treningu zamiast „Następnego treningu”", () => {
+    const dane = daneSportu();
+    dane.items = [
+      ...dane.items.filter((i) => i.date !== "2026-11-17"),
+      bieg("a1000000-0000-4000-8000-000000000099", "2026-11-17", { title: "Bieg 10 km", distanceKm: 10, durationS: 3300, difficulty: 6 }),
+    ];
+    render(<SportView data={dane} selectedKey={null} newGym={null} />);
+    const karta = screen.getByRole("region", { name: "Dziś zrobione" });
+    expect(karta).toHaveTextContent("zapisano");
+    expect(karta).toHaveTextContent("10,0 km · 5:30 /km · 55:00 · trudność 6/10");
+    expect(screen.queryByRole("region", { name: "Następny trening" })).toBeNull();
+  });
+
+  it("„Nadchodzące”: „Pomiń” pomija z toastem i „Cofnij” przywraca plan", async () => {
+    skipTemplateOccurrence.mockResolvedValue({ ok: true });
+    restoreSession.mockResolvedValue({ ok: true });
+    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
+    const lista = screen.getByRole("list", { name: "Nadchodzące treningi" });
+    expect(within(lista).getAllByRole("listitem")).toHaveLength(2);
+    expect(lista).toHaveTextContent("Bieg · plan 10 km");
+    await userEvent.click(within(lista).getByRole("button", { name: "Pomiń: Push" }));
+    expect(skipTemplateOccurrence).toHaveBeenCalledWith(SZABLON_PUSH, "2026-11-19");
+    expect(toastSuccess).toHaveBeenCalledWith("Pominięto „Push” · czw. 19.11", expect.objectContaining({ action: expect.objectContaining({ label: "Cofnij" }) }));
+    toastSuccess.mock.calls[0][1].action.onClick();
+    expect(restoreSession).toHaveBeenCalledWith({ sessionId: null, templateId: SZABLON_PUSH, date: "2026-11-19" });
+  });
+
+  it("„Tempo biegu”: „Spokojne” pomija interwały; opis wykresu z tempami", async () => {
+    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
+    const tempo = screen.getByRole("region", { name: "Tempo biegu" });
+    expect(within(tempo).getByRole("img", { name: "Tempo biegów, listopad: 10.11 5:18, 15.11 5:51, 29.11 6:02" })).toBeInTheDocument();
+    await userEvent.click(within(tempo).getByRole("radio", { name: "Spokojne" }));
+    expect(within(tempo).getByRole("img", { name: "Tempo biegów, listopad: 15.11 5:51, 29.11 6:02" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Czas wg sportu" })).getByRole("img", { name: /^Czas wg sportu, listopad: / })).toBeInTheDocument();
+  });
+
+  it("„Twój sport”: karta zamiast wykresów i „Następny trening” zamiast „Teraz”", () => {
+    zegar.min = 18 * 60 + 30;
+    const dane = daneSportu();
+    dane.profile = { ...dane.profile, tracked: { run: { on: false, goal: null }, gym: { on: false, goal: null }, "pole dance": { on: true, goal: 2 } } };
+    dane.items = [
+      ...dane.items,
+      { ...bieg("a1000000-0000-4000-8000-000000000098", "2026-11-12"), kind: "other", title: "Pole dance", runKind: null, color: "#be185d", durationS: 3600, difficulty: 6 },
+      { ...bieg("a1000000-0000-4000-8000-000000000097", "2026-11-17"), kind: "other", title: "Pole dance", runKind: null, color: "#be185d", planned: true, startMin: 19 * 60 },
+    ];
+    render(<SportView data={dane} selectedKey={null} newGym={null} />);
+    const karta = screen.getByRole("region", { name: "Twój sport: Pole dance" });
+    expect(within(karta).getByRole("link", { name: "Zmień w Ustawieniach → Twój sport" })).toHaveAttribute("href", "/ustawienia/ogolne");
+    expect(karta).toHaveTextContent("Śr. sesja");
+    expect(screen.queryByRole("region", { name: "Tempo biegu" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Teraz" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Następny trening" })).toHaveTextContent("Pole dance");
   });
 
   it("wiersze: zaplanowany z paskiem #a7c4ae, trwający z #1d4ed8, zrobiony bez paska", () => {

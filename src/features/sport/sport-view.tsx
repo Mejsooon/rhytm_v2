@@ -15,7 +15,7 @@ import { minutesNow } from "@/features/calendar/load-calendar";
 import { GymPlanDialog } from "./gym-plan-dialog";
 import { createGymSession, skipTemplateOccurrence, type GymSessionInput } from "./actions";
 import { RescheduleDialog } from "./reschedule-dialog";
-import { skipSession, startSession } from "./session-actions";
+import { restoreSession, skipSession, startSession } from "./session-actions";
 import { SportAddMenu } from "./sport-add-menu";
 import { SportWeb } from "./sport-web";
 import { ActivityDialog } from "./activity-dialog";
@@ -28,6 +28,7 @@ import type { RunRequest } from "./item-popover";
 import type { SportMonthData } from "./load-sport";
 import { weekStats, type SportItem } from "./model";
 import { weekStartOf } from "./overview-model";
+import { dzienKropka } from "./sport-table-model";
 import { BIEG, MonthCalendar, SILA } from "./month-calendar";
 import { RunDialog } from "./run-dialog";
 
@@ -320,14 +321,35 @@ export function SportView({
     }
   }
 
-  // „Pomiń”: sesja dostaje skipped_at, wystąpienie szablonu trafia do template_skips
-  async function pomin(item: SportItem) {
+  // „Pomiń”: sesja dostaje skipped_at, wystąpienie szablonu trafia do template_skips.
+  // Web: toast z dniem i „Cofnij” (restoreSession przywraca plan); telefon bez zmian.
+  async function pomin(item: SportItem, cofnij = false) {
     const wynik = await (item.sessionId !== null
       ? skipSession(item.sessionId)
       : skipTemplateOccurrence(item.templateId ?? "", item.date)
     ).catch(() => null);
-    if (wynik?.ok) toast.success(`Pominięto „${item.title}”`);
-    else toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
+    if (!wynik?.ok) {
+      toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
+      return;
+    }
+    if (!cofnij) {
+      toast.success(`Pominięto „${item.title}”`);
+      return;
+    }
+    toast.success(`Pominięto „${item.title}” · ${dzienKropka(item.date)}`, {
+      id: `pominiecie-${item.key}`,
+      action: {
+        label: "Cofnij",
+        onClick: () => {
+          void restoreSession({ sessionId: item.sessionId, templateId: item.templateId, date: item.date })
+            .catch(() => null)
+            .then((w) => {
+              if (w?.ok) router.refresh();
+              else toast.error(w && !w.ok ? w.message : BLAD_ZAPISU);
+            });
+        },
+      },
+    });
   }
 
   // „Zmień termin”: siłownia ma własne okno, bieg i inny sport — krótkie okno terminu
@@ -398,7 +420,7 @@ export function SportView({
         onResult={(i) => (i.kind === "run" && i.sessionId ? otworzBieg({ sessionId: i.sessionId }) : otworzZPrzegladu(i))}
         onOpen={otworzZPrzegladu}
         onStart={(i) => void rozpocznij(i)}
-        onSkip={(i) => void pomin(i)}
+        onSkip={(i) => void pomin(i, true)}
         onReschedule={zmienTermin}
         onDelete={setDoUsuniecia}
         empty={

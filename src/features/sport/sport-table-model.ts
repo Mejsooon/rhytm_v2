@@ -148,32 +148,6 @@ export function recentRecords(items: SportItem[], dane: Dane, n: number): Rekord
     .slice(0, n);
 }
 
-// Kafelki nagłówka: tydzień x / y, bieg w miesiącu, tempo, objętość siłowni, pominięte
-export function headlineStats(items: SportItem[], dane: Dane, today: IsoDate) {
-  const { profile } = dane;
-  const tydzien = weekStats(items, weekStartOf(today, profile.weekStart));
-  const od = `${today.slice(0, 7)}-01`;
-  const doDnia = `${today.slice(0, 7)}-31`;
-  const miesiac = wZakresie(items, od, doDnia);
-  const s = stats(miesiac);
-  const zMasaCiala = new Set(dane.exercises.filter((e) => e.bodyweight).map((e) => e.id));
-  const gymVolumeKg = miesiac
-    .filter((i) => !i.planned && i.kind === "gym")
-    .reduce((suma, i) => {
-      const serie = dane.setsHistory.find((x) => x.sessionId === i.sessionId)?.sets ?? [];
-      return suma + sessionVolume(serie, zMasaCiala, profile.weightKg);
-    }, 0);
-  return {
-    weekDone: tydzien.done,
-    weekGoal: profile.workoutsGoalOn && profile.weeklyWorkoutsGoal > 0 ? profile.weeklyWorkoutsGoal : null,
-    monthName: MIESIACE[Number(today.slice(5, 7)) - 1],
-    monthRunKm: s.km,
-    paceS: s.paceS,
-    gymVolumeKg,
-    skipped: miesiac.filter((i) => sportStatus(i, today) === "skipped").length,
-  };
-}
-
 // Liczba aktywnych filtrów (plakietka na „Filtruj”)
 export const activeFilterCount = (f: SportViewFilter) =>
   (f.statuses.length > 0 ? 1 : 0) + (f.minEffort > 0 ? 1 : 0) + (f.range !== "all" ? 1 : 0) + (f.onlyRecords ? 1 : 0) + (f.onlyNotes ? 1 : 0);

@@ -236,6 +236,25 @@
     transform: scaleX(1);
   }
 }
+/* Sport (CMSport): linia tempa rysuje się (.draw), pole pod nią się pojawia (.fade) */
+@keyframes rh-draw {
+  from {
+    stroke-dasharray: 1400;
+    stroke-dashoffset: 1400;
+  }
+  to {
+    stroke-dasharray: 1400;
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes rh-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 /* Pulsująca kropka „TRWA” w karcie „Teraz” (CMToday: .pulse::after, keyframes pl) */
 @keyframes rh-pulse {
   from {
