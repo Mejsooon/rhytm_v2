@@ -58,6 +58,8 @@ function odcien(hex: string): { tlo: string; ramka: string; tekst: string } {
 }
 
 const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+// Pełne nazwy dni do nazw dostępnych bloków (makieta: „Tytuł, Wtorek 08:00–10:00, Zaplanowane”)
+const DNI_PELNE = ["", "Poniedziałek", "Wtorek", "Środa", "Czwartek", "Piątek", "Sobota", "Niedziela"];
 
 export function TimeGrid({
   days,
@@ -398,13 +400,13 @@ export function TimeGrid({
                     ref={duchAktywny ? onSlotAnchor : undefined}
                     aria-hidden="true"
                     // Jak w Dziś: najechanie rgba(0,0,0,.24) / .02; slot z otwartym „Nowym wpisem” .45 / .04.
-                    // Położenie jak bloku: tydzień 3 px z boków, dzień 8 px z lewej i 16 px z prawej
-                    className={`pointer-events-none absolute box-border border border-dashed font-medium text-soft-foreground tabular-nums ${variant === "week" ? "right-[3px] left-[3px] rounded-[8px] px-2 py-1 text-xs" : "right-4 left-2 rounded-md px-3 py-[7px] text-[13px]"} ${duchAktywny ? "border-black/[.45] bg-black/[.04]" : "border-black/[.24] bg-black/[.02]"}`}
+                    // Położenie jak bloku: 4 px z boków, 1 px nad i 2 px pod
+                    className={`pointer-events-none absolute box-border border border-dashed font-medium text-soft-foreground tabular-nums ${variant === "week" ? "right-1 left-1 rounded-[8px] px-2 py-1 text-xs" : "right-1 left-1 rounded-[8px] px-3 py-[7px] text-[13px]"} ${duchAktywny ? "border-black/[.45] bg-black/[.04]" : "border-black/[.24] bg-black/[.02]"}`}
                     style={{
                       top:
                         (duch.startMin / 60) * wysokoscGodziny +
-                        (variant === "week" ? 1 : 2),
-                      height: (blockMin / 60) * wysokoscGodziny - (variant === "week" ? 3 : 4),
+                        1,
+                      height: (blockMin / 60) * wysokoscGodziny - 3,
                     }}
                   >
                     {`+ ${formatClockTime(Math.floor(duch.startMin / 60), duch.startMin % 60, clock)}–${formatClockTime(Math.floor(Math.min(duch.startMin + blockMin, 1440) / 60), Math.min(duch.startMin + blockMin, 1440) % 60, clock)}`}
@@ -416,14 +418,14 @@ export function TimeGrid({
                     data-testid="podglad-przeciagania"
                     aria-hidden="true"
                     // Zaznaczany zakres i przenoszony blok jak w Dziś: przerywana ramka rgba(0,0,0,.45), tło .04
-                    className={`pointer-events-none absolute z-10 box-border overflow-hidden border border-dashed border-black/[.45] bg-black/[.04] font-medium text-soft-foreground tabular-nums ${variant === "week" ? "right-[3px] left-[3px] rounded-[8px] px-2 py-1 text-xs" : "right-4 left-2 rounded-md px-3 py-[7px] text-[13px]"}`}
+                    className={`pointer-events-none absolute z-10 box-border overflow-hidden border border-dashed border-black/[.45] bg-black/[.04] font-medium text-soft-foreground tabular-nums ${variant === "week" ? "right-1 left-1 rounded-[8px] px-2 py-1 text-xs" : "right-1 left-1 rounded-[8px] px-3 py-[7px] text-[13px]"}`}
                     style={{
                       top:
                         (podglad.startMin / 60) * wysokoscGodziny +
-                        (variant === "week" ? 1 : 2),
+                        1,
                       height:
                         (podglad.durationMin / 60) * wysokoscGodziny -
-                        (variant === "week" ? 3 : 4),
+                        3,
                     }}
                   >
                     {`${podglad.kind === "create" ? "Nowy blok · " : ""}${formatClockTime(Math.floor(podglad.startMin / 60), podglad.startMin % 60, clock)}–${formatClockTime(Math.floor((podglad.startMin + podglad.durationMin) / 60), (podglad.startMin + podglad.durationMin) % 60, clock)}`}
@@ -488,6 +490,8 @@ export function TimeGrid({
                             zacznij(e, "move", { occurrence: o })
                           }
                           title={`${o.title} ${godzinyBloku}`}
+                          // Nazwa dostępna wg makiety: tytuł, dzień i godziny, status; seria dopisuje „cykliczny”
+                          aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyBloku}, ${trwa ? "Trwa" : zrobiony ? "Zrobione" : "Zaplanowane"}${o.recurring ? ", cykliczny" : ""}`}
                           // Fokus jako outline z odstępem: inline boxShadow zaznaczenia nie może go zasłonić
                           className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch gap-px overflow-hidden rounded-[8px] px-2 text-left outline-none hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${zrobiony ? " opacity-[.72]" : ""}`}
                           style={{
@@ -575,6 +579,7 @@ export function TimeGrid({
                           data-planned={i.planned || undefined}
                           draggable={false}
                           title={`${i.title} ${godzinyTreningu}`}
+                          aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyTreningu}, ${i.planned ? "Zaplanowane" : "Zrobione"}, trening`}
                           className={`box-border flex h-full w-full flex-col items-stretch gap-px overflow-hidden rounded-[8px] bg-background px-2 text-left outline-none hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${i.planned ? "" : " opacity-[.72]"}`}
                           style={{
                             border: `1px dashed ${SPORT_COLOR}`,

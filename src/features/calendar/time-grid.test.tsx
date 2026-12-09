@@ -252,6 +252,34 @@ describe("TimeGrid", () => {
     expect(blok.querySelector("svg.lucide-check")).not.toBeNull();
   });
 
+  it("nazwa dostępna bloku wg makiety: tytuł, dzień i godziny, status, „cykliczny” dla serii", () => {
+    wyrenderuj({
+      nowMinutes: 8 * 60 + 30,
+      occurrences: [
+        wystapienie({ blockId: "n1", title: "Teraz", recurring: true, recurrence: { freq: "weekly" } }),
+        wystapienie({ blockId: "n2", title: "Gotowe", startMin: 720 }),
+        wystapienie({ blockId: "n3", title: "Później", date: "2026-11-18" }),
+      ],
+      tasks: [zadanie("t1", "n2", "2026-11-17", true)],
+      sport: [trening(), planZSzablonu()],
+    });
+    expect(
+      screen.getByRole("button", { name: "Teraz, Wtorek 08:00–09:00, Trwa, cykliczny" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Gotowe, Wtorek 12:00–13:00, Zrobione" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Później, Środa 08:00–09:00, Zaplanowane" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Spokojny, Wtorek 07:00–07:58, Zrobione, trening" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Push, Czwartek 18:30–20:00, Zaplanowane, trening" }),
+    ).toBeInTheDocument();
+  });
+
   it("trwający blok (dziś, teraz w środku) ma zieloną ramkę 2 px i kropkę", () => {
     wyrenderuj({
       nowMinutes: 8 * 60 + 30,

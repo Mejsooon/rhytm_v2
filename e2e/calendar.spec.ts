@@ -63,11 +63,11 @@ test.describe("kalendarz (web)", () => {
     await okno.getByRole("button", { name: "Zapisz blok" }).click();
     await expect(okno).toBeHidden();
 
-    // Blok jest w siatce, także tydzień później (seria; siatka wg makiety nie pokazuje „↻”)
-    await expect(blok(page, "Matematyka")).toBeVisible();
+    // Blok jest w siatce, także tydzień później jako seria (nazwa dostępna kończy się „cykliczny”)
+    await expect(blok(page, "Matematyka.*cykliczny")).toBeVisible();
     await page.getByRole("link", { name: "Następny tydzień" }).click();
     await expect(page).toHaveURL(new RegExp(`data=${NASTEPNY_WTOREK}`));
-    await expect(blok(page, "Matematyka")).toBeVisible();
+    await expect(blok(page, "Matematyka.*cykliczny")).toBeVisible();
   });
 
   test("zadania w dymku są osobne dla każdego wystąpienia", async ({
