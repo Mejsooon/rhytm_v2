@@ -207,6 +207,20 @@ describe("changeOccurrence", () => {
     );
   });
 
+  it("this + wartości równe serii (cofnięcie zmiany) → wyjątek usunięty, zadania na oryginalnym dniu", async () => {
+    const w = await changeOccurrence({
+      blockId: "b1000000-0000-4000-8000-000000000001",
+      date: "2026-11-10",
+      scope: "this",
+      patch: { title: "Nauka", startMin: 480, durationMin: 60 },
+    });
+    expect(w.ok).toBe(true);
+    expect(tables.block_exceptions.upsert).not.toHaveBeenCalled();
+    expect(tables.block_exceptions.delete).toHaveBeenCalled();
+    expect(tables.block_exceptions.eq).toHaveBeenCalledWith("occurrence_date", "2026-11-10");
+    expect(tables.tasks.update).toHaveBeenCalledWith({ due_date: "2026-11-10" });
+  });
+
   it("following w środku serii → rpc split_block_series", async () => {
     const w = await changeOccurrence({
       blockId: "b1000000-0000-4000-8000-000000000001",

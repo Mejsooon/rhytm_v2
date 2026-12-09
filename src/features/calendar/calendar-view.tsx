@@ -408,6 +408,14 @@ export function CalendarView({
           ),
         };
       }
+      if (plan?.kind === "deleteException") {
+        return {
+          ...d,
+          exceptions: d.exceptions.filter(
+            (w) => !(w.block_id === o.blockId && w.occurrence_date === plan.date),
+          ),
+        };
+      }
       if (plan?.kind === "upsertException") {
         return {
           ...d,

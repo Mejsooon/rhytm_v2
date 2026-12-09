@@ -417,6 +417,15 @@ describe("BlockDialog", () => {
     });
   });
 
+  it("toast edycji ma jedno id na blok, więc nowa edycja zastępuje stare „Cofnij”", async () => {
+    changeOccurrence.mockResolvedValue({ ok: true });
+    wyrenderuj("edit", { ...NOWY, title: "Algebra", blockId: "b2", occurrenceDate: "2026-11-17" });
+    await userEvent.type(screen.getByLabelText("Tytuł"), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0][1]).toEqual(expect.objectContaining({ id: "edycja-bloku-b2" }));
+  });
+
   it.each([
     ["To i następne", "following"],
     ["Wszystkie wystąpienia", "all"],
@@ -429,7 +438,7 @@ describe("BlockDialog", () => {
     await userEvent.click(screen.getByLabelText(new RegExp(opcja)));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(toast.mock.calls[0][1]).toBeUndefined();
+    expect(toast.mock.calls[0][1]).toEqual({ id: "edycja-bloku-b1" });
   });
 
   it("edycja bloku jednorazowego zapisuje od razu, bez okna zakresu", async () => {

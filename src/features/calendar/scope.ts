@@ -35,6 +35,8 @@ export type ScopePlan =
       delete: boolean;
     }
   | { kind: "deleteTasksAndCancel"; date: IsoDate }
+  // „Tylko to” z wartościami równymi serii: wyjątek znika, żeby nie zamrażał wystąpienia
+  | { kind: "deleteException"; date: IsoDate }
   // Zmiana niemożliwa (np. inny dzień dla serii codziennej) — akcja zwraca komunikat
   | { kind: "reject"; message: string };
 
@@ -128,6 +130,18 @@ export function planScopeChange(input: {
     const minuty = patch.startMin ?? occurrence.startMin;
     const hh = String(Math.floor(minuty / 60)).padStart(2, "0");
     const mm = String(minuty % 60).padStart(2, "0");
+    const nowyStart = `${dzien}T${hh}:${mm}:00`;
+    const nowyCzas = patch.durationMin ?? occurrence.durationMin;
+    const nowyTytul = patch.title ?? occurrence.title;
+    // Wynik równy serii (np. cofnięcie zmiany): usuwamy wyjątek zamiast zapisywać kopię serii,
+    // inaczej późniejsza zmiana „Wszystkie wystąpienia” omijałaby to wystąpienie
+    if (
+      nowyStart === `${dataOryginalna}T${block.start_local.slice(11, 16)}:00` &&
+      nowyCzas === block.duration_min &&
+      nowyTytul === block.title
+    ) {
+      return { kind: "deleteException", date: dataOryginalna };
+    }
     return {
       kind: "upsertException",
       row: {
@@ -135,9 +149,9 @@ export function planScopeChange(input: {
         user_id: block.user_id,
         occurrence_date: dataOryginalna,
         kind: "modified",
-        new_start_local: `${dzien}T${hh}:${mm}:00`,
-        new_duration_min: patch.durationMin ?? occurrence.durationMin,
-        new_title: patch.title ?? occurrence.title,
+        new_start_local: nowyStart,
+        new_duration_min: nowyCzas,
+        new_title: nowyTytul,
       },
     };
   }

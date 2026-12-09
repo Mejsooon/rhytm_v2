@@ -202,6 +202,23 @@ export async function changeOccurrence(input: {
     if (bladZadan) return { ok: false, message: BLAD_ZAPISU };
   }
 
+  if (plan.kind === "deleteException") {
+    const { error } = await supabase
+      .from("block_exceptions")
+      .delete()
+      .eq("block_id", block.id)
+      .eq("occurrence_date", plan.date);
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+
+    // Zadania wracają na oryginalny dzień wystąpienia (jak przy przeniesieniu z powrotem)
+    const { error: bladZadan } = await supabase
+      .from("tasks")
+      .update({ due_date: plan.date })
+      .eq("block_id", block.id)
+      .eq("occurrence_date", plan.date);
+    if (bladZadan) return { ok: false, message: BLAD_ZAPISU };
+  }
+
   if (plan.kind === "deleteBlock") {
     // Zadania usuwa klucz obcy w bazie (on delete cascade)
     const { data: usuniete, error } = await supabase

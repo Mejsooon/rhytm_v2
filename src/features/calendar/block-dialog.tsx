@@ -259,24 +259,29 @@ export function BlockDialog({
       ukryta
         ? `Blok zapisany w ukrytej kategorii „${ukryta.name}”.`
         : `Zapisano „${title.trim()}”${cykliczny ? ` · ${zakresTekst}` : ""}`,
-      daSieCofnac && Object.keys(wstecz).length > 0
-        ? {
-            action: {
-              label: "Cofnij",
-              onClick: () => {
-                void changeOccurrence({
-                  blockId: initial.blockId ?? "",
-                  date: dataPoZapisie,
-                  scope: cykliczny ? "this" : "all",
-                  patch: wstecz,
-                }).then((w) => {
-                  if (w.ok) onUndone?.();
-                  else toast.error(w.message);
-                });
+      // Jedno id toastu na blok: nowa edycja zastępuje poprzedni toast, więc stare „Cofnij”
+      // nie nadpisze nowszej zmiany
+      {
+        id: `edycja-bloku-${initial.blockId ?? ""}`,
+        ...(daSieCofnac && Object.keys(wstecz).length > 0
+          ? {
+              action: {
+                label: "Cofnij",
+                onClick: () => {
+                  void changeOccurrence({
+                    blockId: initial.blockId ?? "",
+                    date: dataPoZapisie,
+                    scope: cykliczny ? "this" : "all",
+                    patch: wstecz,
+                  }).then((w) => {
+                    if (w.ok) onUndone?.();
+                    else toast.error(w.message);
+                  });
+                },
               },
-            },
-          }
-        : undefined,
+            }
+          : {}),
+      },
     );
     onSaved();
   }
