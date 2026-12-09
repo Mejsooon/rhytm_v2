@@ -1,10 +1,10 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-08 (Dziś v3 scalony `b65029e`, PR 48; migracja `statusy_blokow` na produkcji; czeka na sprawdzenie przez Mejsona).
+Ostatnia aktualizacja: 2026-12-09 (Dziś na gotowych komponentach scalony `e69bc80`, PR 50; Dziś v3 scalony `b65029e`; czeka na sprawdzenie przez Mejsona).
 
 ## Następny krok (start w nowym czacie)
 
-0. **Dziś v3 scalony** (`b65029e`, PR 48), migracja na produkcji. Czeka na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji” z `dziennik/2026-12-08.md`.
+0. **Dziś v3 i Dziś na gotowych komponentach scalone** (`b65029e` PR 48, `e69bc80` PR 50). Czekają na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji” z `dziennik/2026-12-08.md` i `dziennik/2026-12-09.md`. Kolejne ekrany webu przechodzą na shadcn (`src/components/ui/`) przy swoich pakietach.
 1. **Etap 8 web: Filmy i seriale**, nowy moduł, na sygnał Mejsona. Gałąź `feat/northwind-etap-8-filmy` od `main`.
    - Najpierw krótki projekt modelu danych w `specs/` (etap 8–12 to małe osobne aplikacje, nie szablony tabel; do ich czasu moduł nie pojawia się w katalogu).
    - Decyzja Mejsona (4.12): Filmy od początku mają pola **Sezon** i **Odcinek**, żeby karta „Oglądam teraz” z przyciskami „+1 odcinek” i „Koniec sezonu” działała.
@@ -61,6 +61,7 @@ Wygląd COSS według makiet na kanwie „Rhytm Design”.
 
 ## W toku
 
+- **Dziś na gotowych komponentach (9.12)** scalony `e69bc80` (PR 50), bez migracji: Dziś, jego okna i pasek boczny webu na shadcn/ui, wykresach shadcn (recharts), Kibo Contribution Graph, Magic UI Number Ticker i motion. Spec `specs/2026-12-08-dzis-gotowe-komponenty.md`, plan `plans/2026-12-08-dzis-gotowe-komponenty.md`, dziennik `dziennik/2026-12-09.md`.
 - **Dziś v3 (8.12, gałąź `feat/dzis-v3`)**: nowy ekran Dziś z makiety CMToday z potwierdzaniem bloków („Do potwierdzenia”, „Zostaw albo przenieś”, „Podsumuj dzień”), nowy pasek boczny i górny pasek w całym webie; telefon bez zmian. Spec `specs/2026-12-08-dzis-v3.md`, plan `plans/2026-12-08-dzis-v3.md`, dziennik `dziennik/2026-12-08.md`. Scalony `b65029e` (PR 48); migracja `20261216100000_statusy_blokow.sql` na produkcji (sprawdzone 8.12). Czeka na sprawdzenie przez Mejsona.
 - **Poprawki onboardingu (5.12):** kreator na całą wysokość okna (PR 45, `f04be76`) i kroki bez czekania na serwer, zapis w tle (PR 46, `ceffbbc`). Dziennik `dziennik/2026-12-05.md`.
 - **Etap 7 web (Northwind)** scalony 4.12 (PR 44, `add6941`); migracja `20261215100000_powiadomienia_nowe_rodzaje.sql` na produkcji (sprawdzone 5.12). Zadania 1-12 zrobione (konto z panelem podglądu, onboarding w 5 krokach, układ Ustawień i „Wygląd i region”, Plan i płatności z oknem anulowania Pro, ⌘K z zakresami, Pomoc, 404/500, pasek offline, nowe powiadomienia: trening w planie, rekordy, serie nawyków, odnowione), testy lokalne zielone; PR do otwarcia, scalenie po zielonym CI i „scal do main”. **Migracja `20261215100000_powiadomienia_nowe_rodzaje.sql` czeka na Mejsona i idzie PO scaleniu i wdrożeniu kodu na Vercel:** `pnpm exec supabase db push --remote` (kod działa na starej bazie; cztery nowe przełączniki powiadomień pojawią się dopiero po niej; odwrotna kolejność gubi pushe). Projekt: `specs/2026-12-04-northwind-etap-7-web.md`, plan: `plans/2026-12-04-northwind-etap-7-web.md`, dziennik `dziennik/2026-12-04.md`, odłożone: `odlozone.md`. Dalej: etapy 8-12 web (Filmy, Przepisy, Kursy, Podróże, Budżet), na sygnał Mejsona.
