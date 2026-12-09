@@ -4,6 +4,7 @@ Ostatnia aktualizacja: 2026-12-09 (Kalendarz na gotowych komponentach scalony `1
 
 ## Następny krok (start w nowym czacie)
 
+00. **Sport na gotowych komponentach, część A (gałąź `feat/sport-shadcn`, w toku):** zadania 1–5 z `plans/2026-12-09-sport-gotowe-komponenty.md` zrobione (`4f47a49`), przerwa na prośbę Mejsona przed zadaniem 6. Wznowienie: zadanie 6 (okna biegu, wyniku, innego sportu), 7 (plan / zmiana terminu, nowe konto), przegląd gałęzi, PR. Migracja `20261217100000_samopoczucie_biegu.sql` puszcza Mejson po scaleniu. Część B (siłownia) po sprawdzeniu A. Szczegóły: `dziennik/2026-12-09.md`.
 0. **Dziś i Kalendarz na gotowych komponentach scalone** (PR 50 `e69bc80`, PR 52 `1ad4c50`). Czekają na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji” z `dziennik/2026-12-09.md`. Kolejne ekrany webu przechodzą na shadcn (`src/components/ui/`) przy swoich pakietach, na sygnał Mejsona.
 0a. **Kolejne sekcje webu na gotowych komponentach** (jak Dziś i Kalendarz), każda na sygnał Mejsona: pobrać makiety i notatki ze strony kanwy (plik `project/canvas.json`, notatki „… — z czego się składa”), skopiować do `docs/design/mockups`, zadać pytania z rekomendacją, spec + plan, wykonanie przez subagentów. Wskazówki:
    - zrzuty makiet w 1440 px: `node .superpowers/shots.mjs docs/design/mockups <katalog> <Nazwa…>` (plik lokalny, poza repo; `pnpm mockups:shots` robi zrzuty w szerokości telefonu);
