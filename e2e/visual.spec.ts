@@ -372,7 +372,7 @@ test.describe("ekrany z sesją", () => {
       await blok.click();
       await expect(
         page.getByRole("dialog", { name: "Szczegóły bloku" }),
-      ).toContainText("1 z 2");
+      ).toContainText("Powtórka wzorów");
       await zrzut(page, "kalendarz-dymek-bloku", projekt);
       await page.getByRole("button", { name: "Edytuj" }).click();
       await expect(

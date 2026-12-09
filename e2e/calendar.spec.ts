@@ -84,27 +84,30 @@ test.describe("kalendarz (web)", () => {
 
     await blok(page, "Matematyka").click();
     const dymek = page.getByRole("dialog", { name: "Szczegóły bloku" });
-    await expect(dymek).toContainText("0 z 0");
+    await expect(dymek).toContainText("Brak zadań. Dodaj pierwsze.");
     // Najpierw kończy się zapis dodania zadania (osobny POST), dopiero potem odhaczamy
     const dodanie = poZapisie(page);
+    await dymek.getByRole("button", { name: "Zadanie", exact: true }).click();
     await dymek.getByLabel("Nowe zadanie").fill("Zadanie 1");
     await dymek.getByLabel("Nowe zadanie").press("Enter");
-    await expect(dymek).toContainText("0 z 1");
+    await expect(dymek.getByRole("checkbox", { name: "Zadanie 1" })).not.toBeChecked();
     await dodanie;
 
     // Odhaczenie czeka, aż zadanie dostanie prawdziwe id z serwera (do tego czasu pole jest wyłączone);
     // nowy nasłuch zaczyna się dopiero po zakończeniu dodawania, więc łapie POST odhaczenia
     const odhaczenie = poZapisie(page);
     await dymek.getByRole("checkbox", { name: "Zadanie 1" }).check();
-    await expect(dymek).toContainText("1 z 1");
+    await expect(dymek.getByRole("checkbox", { name: "Zadanie 1" })).toBeChecked();
     await odhaczenie;
 
     // Po odświeżeniu zadanie nadal jest odhaczone
     await page.reload();
     await blok(page, "Matematyka").click();
     await expect(
-      page.getByRole("dialog", { name: "Szczegóły bloku" }),
-    ).toContainText("1 z 1");
+      page
+        .getByRole("dialog", { name: "Szczegóły bloku" })
+        .getByRole("checkbox", { name: "Zadanie 1" }),
+    ).toBeChecked();
 
     // Następny tydzień: to samo wystąpienie serii, ale z pustą listą
     await page
@@ -115,8 +118,8 @@ test.describe("kalendarz (web)", () => {
     await expect(page).toHaveURL(new RegExp(`data=${NASTEPNY_WTOREK}`));
     await blok(page, "Matematyka").click();
     const nastepny = page.getByRole("dialog", { name: "Szczegóły bloku" });
-    await expect(nastepny).toContainText("0 z 0");
-    await expect(nastepny.getByText("Brak zadań w tym bloku.")).toBeVisible();
+    await expect(nastepny.getByText("Brak zadań. Dodaj pierwsze.")).toBeVisible();
+    await expect(nastepny.getByRole("checkbox")).toHaveCount(0);
   });
 
   test("edycja wystąpienia „To i następne” dzieli serię", async ({
@@ -168,25 +171,30 @@ test.describe("kalendarz (web)", () => {
     await expect(blok(page, "Matematyka")).toContainText("10:00–11:00");
     await blok(page, "Matematyka").click();
     const dymek = page.getByRole("dialog", { name: "Szczegóły bloku" });
-    await expect(dymek).toContainText("0 z 1");
     await expect(
-      dymek.getByText("Zadanie z pierwszego tygodnia"),
-    ).toBeVisible();
+      dymek.getByRole("checkbox", { name: "Zadanie z pierwszego tygodnia" }),
+    ).not.toBeChecked();
   });
 
-  test("usunięcie bloku: znika od razu, „Cofnij” w ciągu 5 s przywraca go, a w bazie zostaje", async ({
+  test("usunięcie bloku jednorazowego: bez okna znika od razu, „Cofnij” w ciągu 5 s przywraca go z zadaniami, a w bazie zostaje", async ({
     page,
   }, info) => {
     const { userId } = await zalozKontoKalendarza(page, info.project.name);
-    await zasiejBlok(userId, { title: "Fryzjer", date: WTOREK, startMin: 600 });
+    const fryzjer = await zasiejBlok(userId, { title: "Fryzjer", date: WTOREK, startMin: 600 });
+    await zasiejZadanie(userId, fryzjer, WTOREK, "Umówić kolor");
     await page.goto(TYDZIEN);
 
     await blok(page, "Fryzjer").click();
     await page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("button", { name: "Usuń" }).click();
-    await page.getByRole("alertdialog", { name: "Usunąć blok?" }).getByRole("button", { name: "Usuń" }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(blok(page, "Fryzjer")).toBeHidden();
+    await expect(page.getByText("Usunięto „Fryzjer”")).toBeVisible();
     await page.getByRole("button", { name: "Cofnij" }).click();
     await expect(blok(page, "Fryzjer")).toBeVisible();
+    await blok(page, "Fryzjer").click();
+    await expect(
+      page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("checkbox", { name: "Umówić kolor" }),
+    ).toBeVisible();
     // Po odliczeniu nic się nie usunęło
     await page.waitForTimeout(5500);
     const { data } = await adminClient().from("blocks").select("id").eq("user_id", userId).eq("title", "Fryzjer");
@@ -202,7 +210,6 @@ test.describe("kalendarz (web)", () => {
 
     await blok(page, "Zakupy").click();
     await page.getByRole("dialog", { name: "Szczegóły bloku" }).getByRole("button", { name: "Usuń" }).click();
-    await page.getByRole("alertdialog", { name: "Usunąć blok?" }).getByRole("button", { name: "Usuń" }).click();
     await expect(blok(page, "Zakupy")).toBeHidden();
     await expect
       .poll(async () => {
@@ -349,9 +356,9 @@ test.describe("kalendarz (web)", () => {
     await expect(wpis).toBeVisible();
     await wpis.click();
     const dymek = page.getByRole("dialog", { name: "Odnowienie Netflix" });
-    await expect(dymek).toContainText("Odnowienie · Subskrypcje");
-    await expect(dymek).toContainText("13.02.2027");
-    await dymek.getByRole("link", { name: "Otwórz w Subskrypcje" }).click();
+    await expect(dymek).toContainText("Odnowienie");
+    await expect(dymek).toContainText("13 lutego");
+    await dymek.getByRole("link", { name: "Otwórz w Subskrypcjach" }).click();
     await expect(page).toHaveURL(/\/subskrypcje$/);
 
     // Warstwa „Odnowienia” chowa wpis i zapisuje się na koncie

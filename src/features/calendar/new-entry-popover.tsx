@@ -5,8 +5,8 @@
 import Link from "next/link";
 import { X } from "lucide-react";
 
-import { Button, MENU_ITEM } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverAnchor,
@@ -16,8 +16,9 @@ import { formatClockTime } from "@/lib/time/timezones";
 import { weekdayOf } from "./view-range";
 
 const DNI_KROTKO = ["", "pn", "wt", "śr", "cz", "pt", "sb", "nd"];
-// Pozycja .mi z CToday: 44 px wysokości (także na webie)
-const OPCJA = `${MENU_ITEM} min-h-11 hover:text-foreground`;
+// Pozycja .mi z CToday: 44 px wysokości, ghost Button wyrównany do lewej
+const OPCJA =
+  "h-auto min-h-11 w-full justify-start gap-2 rounded-sm px-2 text-left font-normal text-foreground no-underline hover:bg-accent focus-visible:bg-accent [&_svg:not([class*='size-'])]:size-[15px]";
 // Kafelek ikony 28 px, promień 8 px
 const KAFELEK = "grid size-7 flex-none place-items-center rounded-[8px]";
 
@@ -73,24 +74,33 @@ export function NewEntryPopover({
       >
         <div className="flex items-center gap-2 pt-1 pr-1 pb-2 pl-2">
           <span className="text-sm font-semibold">Nowy wpis</span>
-          <span className="text-xs text-muted-foreground tabular-nums">{kiedy}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {kiedy}
+          </span>
           <Button
             variant="ghost"
-            size="xs"
-            icon
+            size="icon-xs"
             aria-label="Zamknij"
             onClick={onClose}
-            className="ml-auto max-[799px]:size-11"
+            className="ml-auto"
           >
-            <X size={14} aria-hidden="true" />
+            <X className="size-3.5" aria-hidden="true" />
           </Button>
         </div>
-        <button type="button" onClick={onBlock} className={OPCJA}>
+        <Button variant="ghost" onClick={onBlock} className={OPCJA}>
           <span
             aria-hidden="true"
             className={`${KAFELEK} bg-success-soft text-success`}
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
               <rect x="3" y="5" width="18" height="16" rx="2" />
               <path d="M3 10h18" />
             </svg>
@@ -101,35 +111,60 @@ export function NewEntryPopover({
               czas na zadania, z kategorią
             </span>
           </span>
-        </button>
-        <Link href={`/sport?nowy=bieg&${parametry}`} className={OPCJA}>
-          <span
-            aria-hidden="true"
-            className={`${KAFELEK} bg-warning/10 text-warning-foreground`}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-            </svg>
-          </span>
-          <span className="flex flex-col">
-            <span className="font-medium">Bieg</span>
-            <span className="text-xs text-muted-foreground">dystans, czas, tempo</span>
-          </span>
-        </Link>
-        <Link href={`/sport?nowy=silownia&${parametry}`} className={OPCJA}>
-          <span
-            aria-hidden="true"
-            className={`${KAFELEK} bg-black/5 text-soft-foreground`}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M2 11v2M22 11v2" />
-            </svg>
-          </span>
-          <span className="flex flex-col">
-            <span className="font-medium">Siłownia</span>
-            <span className="text-xs text-muted-foreground">trening siłowy</span>
-          </span>
-        </Link>
+        </Button>
+        <Button variant="ghost" asChild className={OPCJA}>
+          <Link href={`/sport?nowy=bieg&${parametry}`}>
+            <span
+              aria-hidden="true"
+              className={`${KAFELEK} bg-warning/10 text-warning-foreground`}
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+              </svg>
+            </span>
+            <span className="flex flex-col">
+              <span className="font-medium">Bieg</span>
+              <span className="text-xs text-muted-foreground">
+                dystans, czas, tempo
+              </span>
+            </span>
+          </Link>
+        </Button>
+        <Button variant="ghost" asChild className={OPCJA}>
+          <Link href={`/sport?nowy=silownia&${parametry}`}>
+            <span
+              aria-hidden="true"
+              className={`${KAFELEK} bg-black/5 text-soft-foreground`}
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <path d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M2 11v2M22 11v2" />
+              </svg>
+            </span>
+            <span className="flex flex-col">
+              <span className="font-medium">Siłownia</span>
+              <span className="text-xs text-muted-foreground">
+                trening siłowy
+              </span>
+            </span>
+          </Link>
+        </Button>
       </PopoverContent>
     </Popover>
   );

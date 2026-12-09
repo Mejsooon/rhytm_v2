@@ -124,8 +124,11 @@ export function CalendarView({
     setWarstwyDla(settings);
     setWarstwy(settings);
   }
-  async function przelaczWarstwe(pole: "showSport" | "showRenewals") {
-    const wartosc = !warstwy[pole];
+  // `wartosc` podaje „Cofnij” po „Ukryj odnowienia” (domknięcie toastu widzi stare warstwy)
+  async function przelaczWarstwe(
+    pole: "showSport" | "showRenewals",
+    wartosc = !warstwy[pole],
+  ) {
     setWarstwy((w) => ({ ...w, [pole]: wartosc }));
     let udane = false;
     try {
@@ -856,7 +859,14 @@ export function CalendarView({
           side={agenda ? "bottom" : "right"}
           applyOptimistic={applyOptimistic}
           onEdit={() => edytuj(wybraneWystapienie)}
-          onDelete={() => usunBlok(wybraneWystapienie)}
+          // Web: blok jednorazowy znika od razu (toast z „Cofnij”), cykliczny pyta o zakres
+          onDelete={() => {
+            if (wybraneWystapienie.recurrence) usunBlok(wybraneWystapienie);
+            else {
+              setWybrany(null);
+              planujUsuniecie(wybraneWystapienie, "all");
+            }
+          }}
           onClose={() => setWybrany(null)}
         />
       )}
@@ -871,6 +881,16 @@ export function CalendarView({
             view === "miesiac" ? wyrownanie(otwarteOdnowienie.date) : "center"
           }
           onClose={() => setOdnowienie(null)}
+          onHide={() => {
+            setOdnowienie(null);
+            void przelaczWarstwe("showRenewals", false);
+            toast("Ukryto warstwę „Odnowienia”", {
+              action: {
+                label: "Cofnij",
+                onClick: () => void przelaczWarstwe("showRenewals", true),
+              },
+            });
+          }}
         />
       )}
       {otwarteOdnowienieTel && (
