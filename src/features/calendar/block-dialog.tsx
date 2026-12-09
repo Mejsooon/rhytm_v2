@@ -260,7 +260,8 @@ export function BlockDialog({
         ? `Blok zapisany w ukrytej kategorii „${ukryta.name}”.`
         : `Zapisano „${title.trim()}”${cykliczny ? ` · ${zakresTekst}` : ""}`,
       // Jedno id toastu na blok: nowa edycja zastępuje poprzedni toast, więc stare „Cofnij”
-      // nie nadpisze nowszej zmiany
+      // nie nadpisze nowszej zmiany. Sonner scala dane toastu o tym samym id, dlatego brak
+      // cofnięcia to jawne `action: undefined` (inaczej stare „Cofnij” by zostało)
       {
         id: `edycja-bloku-${initial.blockId ?? ""}`,
         ...(daSieCofnac && Object.keys(wstecz).length > 0
@@ -280,7 +281,7 @@ export function BlockDialog({
                 },
               },
             }
-          : {}),
+          : { action: undefined }),
       },
     );
     onSaved();

@@ -371,6 +371,9 @@ export function CalendarView({
     zakres: Scope,
     wynik: DragResult,
   ) {
+    // Przeciągnięcie nie ma własnego toastu: chowamy „Cofnij” po wcześniejszej edycji tego bloku
+    // (id jak w BlockDialog), żeby nie nadpisało nowego położenia
+    toast.dismiss(`edycja-bloku-${o.blockId}`);
     // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
     const dataOryginalna = o.key.slice(o.blockId.length + 1);
     const patch: BlockPatch = {};

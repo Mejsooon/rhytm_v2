@@ -438,7 +438,7 @@ describe("BlockDialog", () => {
     await userEvent.click(screen.getByLabelText(new RegExp(opcja)));
     await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(toast.mock.calls[0][1]).toEqual({ id: "edycja-bloku-b1" });
+    expect(toast.mock.calls[0][1]).toEqual({ id: "edycja-bloku-b1", action: undefined });
   });
 
   it("edycja bloku jednorazowego zapisuje od razu, bez okna zakresu", async () => {
