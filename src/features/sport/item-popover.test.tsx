@@ -104,6 +104,12 @@ describe("ItemPopover", () => {
     expect(within(w.dymek).queryByRole("button", { name: "Usuń" })).not.toBeInTheDocument();
   });
 
+  it("plan z minionego dnia (bez skipped_at): „Pominięty”, ale bez „Przywróć do planu”", () => {
+    const { dymek } = wyrenderuj(PLAN_BIEGU, { date: "2026-11-16" });
+    expect(dymek).toHaveTextContent("Pominięty");
+    expect(within(dymek).queryByRole("button", { name: "Przywróć do planu" })).not.toBeInTheDocument();
+  });
+
   it("inny sport: Czas / Kcal / Dystans / Sport; ✕ zamyka", async () => {
     const w = wyrenderuj(DLUGI, { kind: "other", title: "Tenis", color: "#2563eb", distanceKm: null, kcal: 655 });
     expect(fakt(w.dymek, "Kcal")).toBe("≈ 655");

@@ -225,7 +225,8 @@ export function ItemPopover({
             </Button>
           </>
         )}
-        {stan === "skipped" && (
+        {/* Tylko jawnie pominięty (skipped_at); plan z minionego dnia nie ma czego przywracać */}
+        {stan === "skipped" && item.skippedAt && (
           <Button variant="outline" className={BTN_S} onClick={zamknijI(onRestore)}>
             Przywróć do planu
           </Button>
