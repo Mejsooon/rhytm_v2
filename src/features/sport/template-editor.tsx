@@ -4,8 +4,6 @@
 // Nowy szablon | Edycja: X”, nazwa, chipy dni pn–nd z godziną startu (tylko przy wybranych dniach),
 // tabela ćwiczeń (serie −/+, powt., przerwa „m:ss”, ↑ ↓ ✕), „+ Ćwiczenie”, Zapisz / Anuluj / Usuń.
 // Okno czeka na serwer: przyciski są zablokowane w trakcie, a błąd zostaje na ekranie.
-// Jedno drzewo dla webu i telefonu (CMWorkoutTemplates, arkusz „Nowy szablon”): poniżej 800 px nagłówek .m-head
-// ze strzałką do listy i „Zapisz”, dni tygodnia jako siatka 7 chipów, tabela ćwiczeń przewija się poziomo.
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,7 +18,6 @@ import {
   XIcon,
 } from "lucide-react";
 
-import { ModuleHeader } from "@/components/shell/module-header";
 import {
   Button,
   FIELD,
@@ -202,23 +199,6 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
 
   return (
     <div className="flex min-w-0 flex-col">
-      {/* Telefon: .m-head — wstecz do listy szablonów, tytuł na środku, „Zapisz” (jak „Zapisz szablon” na webie) */}
-      <ModuleHeader
-        title={template ? "Edytuj szablon" : "Nowy szablon"}
-        phoneOnly
-        phoneCenterTitle
-        phoneBack={{ href: "/sport/szablony", label: "Wstecz" }}
-        phoneActions={
-          <Button
-            variant="primary"
-            aria-disabled={valid ? "false" : "true"}
-            disabled={zapisuje}
-            onClick={() => void zapisz()}
-          >
-            Zapisz
-          </Button>
-        }
-      />
       {/* .topbar z okruszkami .crumb (CWorkoutTemplates) */}
       <header className="box-content flex min-h-9 flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-2.5 max-[799px]:hidden">
         <nav

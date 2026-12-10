@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { notFound, redirect, loadPage, loadPages } = vi.hoisted(() => ({
+const { notFound, redirect, loadPage } = vi.hoisted(() => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
@@ -9,12 +9,10 @@ const { notFound, redirect, loadPage, loadPages } = vi.hoisted(() => ({
     throw new Error("NEXT_REDIRECT");
   }),
   loadPage: vi.fn(),
-  loadPages: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ notFound, redirect }));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("@/features/pages/load-page", () => ({ loadPage }));
-vi.mock("@/features/pages/load-pages", () => ({ loadPages }));
 vi.mock("@/features/pages/module-view", () => ({ ModuleView: () => null }));
 
 import { ModuleView } from "@/features/pages/module-view";
@@ -53,7 +51,6 @@ function dane(templateKey: string | null, blocks: unknown[] = [], isSystem = fal
 
 beforeEach(() => {
   vi.clearAllMocks();
-  loadPages.mockResolvedValue([]);
 });
 
 describe("/strony/[id] (Review Focus 4)", () => {

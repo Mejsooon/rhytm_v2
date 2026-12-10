@@ -28,34 +28,18 @@ export async function zalozKontoStron(
   return userId;
 }
 
-// Moduł z katalogu dodany jak przez użytkownika i otwarty: web „+” przy „Moduły” w pasku bocznym,
-// telefon „Dodaj” na ekranie /wiecej/moduly, potem wiersz modułu na /wiecej
+// Moduł z katalogu dodany jak przez użytkownika i otwarty: „+” przy „Moduły” w pasku bocznym
 async function dodajModul(page: Page, nazwa: "Książki" | "Projekty" | "Strony WWW"): Promise<void> {
-  if ((page.viewportSize()?.width ?? 0) >= 800) {
-    await page.goto("/dzis");
-    const pasek = page.getByRole("navigation", { name: "Główna nawigacja", exact: true });
-    await pasek.getByRole("button", { name: "Dodaj moduł" }).click();
-    // Pozycja menu: nazwa i opis rodzaju
-    await page.getByRole("menuitem", { name: new RegExp(`^${nazwa}`) }).click();
-    // Nowy wiersz w pasku przychodzi z serwera po zapisie
-    await pasek.getByRole("link", { name: nazwa, exact: true }).click();
-  } else {
-    await page.goto("/wiecej/moduly");
-    await page.getByRole("button", { name: `Dodaj: ${nazwa}` }).click();
-    // Dodany moduł przechodzi do „Włączone” (przełącznik z nazwą modułu)
-    await expect(page.getByRole("switch", { name: nazwa })).toBeVisible();
-    await page.goto("/wiecej");
-    // Nazwa wiersza to tytuł i „N wierszy”
-    await page.getByRole("link", { name: new RegExp(`^${nazwa}`) }).click();
-  }
+  await page.goto("/dzis");
+  const pasek = page.getByRole("navigation", { name: "Główna nawigacja", exact: true });
+  await pasek.getByRole("button", { name: "Dodaj moduł" }).click();
+  // Pozycja menu: nazwa i opis rodzaju
+  await page.getByRole("menuitem", { name: new RegExp(`^${nazwa}`) }).click();
+  // Nowy wiersz w pasku przychodzi z serwera po zapisie
+  await pasek.getByRole("link", { name: nazwa, exact: true }).click();
   await expect(page).toHaveURL(/\/strony\/[0-9a-f-]{36}$/);
-  // Tytuł to pole „Nazwa strony”; na telefonie moduły mają własne ekrany (MNBooks, MNProjects) z tytułem h1,
-  // a pole jest ukryte
-  if ((page.viewportSize()?.width ?? 0) < 800) {
-    await expect(page.getByRole("heading", { level: 1, name: nazwa }).filter({ visible: true }).first()).toBeVisible();
-  } else {
-    await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue(nazwa);
-  }
+  // Tytuł to pole „Nazwa strony”
+  await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue(nazwa);
 }
 
 // Moduł Książki dodany z katalogu i otwarty

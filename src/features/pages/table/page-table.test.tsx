@@ -102,10 +102,6 @@ async function otworzMenu(user: ReturnType<typeof userEvent.setup>, nazwa: strin
   return screen.getByRole("menu", { name: `Kolumna ${nazwa}` });
 }
 
-function telefon() {
-  window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
-}
-
 describe("PageTable", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -136,7 +132,7 @@ describe("PageTable", () => {
       render(<PageTable block={block} today={TODAY} />);
       expect(screen.queryByTestId("karta")).not.toBeInTheDocument();
       expect(screen.getByRole("group", { name: "Zapisane widoki" })).toBeInTheDocument();
-      expect(screen.getByText("0 wierszy")).toBeInTheDocument();
+      expect(screen.getByText(/^0 wierszy/)).toBeInTheDocument();
     });
   });
 
@@ -584,7 +580,7 @@ describe("PageTable", () => {
         expect(screen.getByRole("button", { name: "Filtruj" })).toBeInTheDocument();
         expect(within(wiersz("Deep Work")).queryByText("Przeczytane")).not.toBeInTheDocument();
         const stopka = screen.getAllByRole("row").at(-1) as HTMLElement;
-        expect(screen.getByText("11 wierszy")).toBeInTheDocument();
+        expect(screen.getByText(/^11 wierszy/)).toBeInTheDocument();
         expect(within(stopka).queryByText("7 przeczytanych")).not.toBeInTheDocument();
         expect(within(stopka).queryByText("6 w tym roku")).not.toBeInTheDocument();
       });
@@ -718,7 +714,7 @@ describe("PageTable", () => {
         odpowiedz();
       });
       expect(nowy).toBeEnabled();
-      expect(screen.getByText("12 wierszy")).toBeInTheDocument();
+      expect(screen.getByText(/^12 wierszy/)).toBeInTheDocument();
       const tytul = b.fields.find((f) => f.isTitle)!;
       const pole = screen.getAllByRole("textbox", { name: "Tytuł" }).find((i) => i === document.activeElement);
       expect(pole).toBeDefined();
@@ -809,7 +805,7 @@ describe("PageTable", () => {
       render(<PageTable block={blok("books", BOOKS)} today={TODAY} />);
       await user.click(screen.getByRole("button", { name: "Nowy wiersz" }));
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie."));
-      expect(screen.getByText("11 wierszy")).toBeInTheDocument();
+      expect(screen.getByText(/^11 wierszy/)).toBeInTheDocument();
     });
 
     it("„Usuń wiersz”: wiersz znika, toast „Usunięto · Cofnij” przywraca", async () => {
@@ -833,7 +829,7 @@ describe("PageTable", () => {
     it("Books: liczba wierszy w stopce ramki, podsumowania kolumn w tfoot", () => {
       render(<PageTable block={blok("books", BOOKS)} today={TODAY} />);
       const stopka = screen.getAllByRole("row").at(-1) as HTMLElement;
-      expect(screen.getByText("11 wierszy")).toBeInTheDocument();
+      expect(screen.getByText(/^11 wierszy/)).toBeInTheDocument();
       expect(within(stopka).getByText("7 przeczytanych")).toBeInTheDocument();
       expect(within(stopka).getByText("śr. 4,1")).toBeInTheDocument();
       expect(within(stopka).getByText("6 w tym roku")).toBeInTheDocument();
@@ -1011,78 +1007,6 @@ describe("PageTable", () => {
       const b = blok("books", BOOKS.slice(0, 1));
       const { container } = render(<PageTable block={b} today={TODAY} />);
       expect(container.querySelector("table")!.parentElement).toHaveClass("overflow-x-auto");
-    });
-  });
-
-  describe("telefon", () => {
-    it("stuknięcie wiersza otwiera arkusz; „Zapisz” zapisuje", async () => {
-      telefon();
-      const user = userEvent.setup();
-      render(<PageTable block={blok("books", BOOKS)} today={TODAY} />);
-      await user.click(within(wiersz("Deep Work")).getByRole("button", { name: "Ocena 2 na 5" }));
-      const arkusz = screen.getByRole("dialog", { name: "Deep Work" });
-      // Dotknięcie otwiera arkusz zamiast zmieniać komórkę
-      expect(actions.updateRow).not.toHaveBeenCalled();
-      expect(within(arkusz).getByRole("button", { name: "Usuń wiersz" })).toBeInTheDocument();
-      await user.type(within(arkusz).getByRole("textbox", { name: "Autor" }), "!");
-      await user.click(within(arkusz).getByRole("button", { name: "Zapisz" }));
-      await waitFor(() => expect(actions.updateRow).toHaveBeenCalledWith("row-4", expect.anything()));
-      expect(screen.queryByRole("dialog", { name: "Deep Work" })).not.toBeInTheDocument();
-    });
-
-    it("„+ Nowy” otwiera arkusz „Nowy wiersz” bez „Usuń wiersz”", async () => {
-      telefon();
-      const user = userEvent.setup();
-      render(<PageTable block={blok("books", BOOKS)} today={TODAY} />);
-      await user.click(screen.getByRole("button", { name: "Nowy wiersz" }));
-      const arkusz = screen.getByRole("dialog", { name: "Nowy wiersz" });
-      expect(within(arkusz).queryByRole("button", { name: "Usuń wiersz" })).not.toBeInTheDocument();
-      await user.click(within(arkusz).getByRole("button", { name: "Anuluj" }));
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(actions.addRow).not.toHaveBeenCalled();
-    });
-
-    it("checkbox przełącza się w komórce bez otwierania arkusza (cbx m-hit)", async () => {
-      telefon();
-      const user = userEvent.setup();
-      render(<PageTable block={blok("subscriptions", SUBSKRYPCJE)} today={TODAY} />);
-      const pole = within(wiersz("Netflix")).getByRole("checkbox", { name: "Aktywna" });
-      expect(pole).toHaveAttribute("aria-checked", "true");
-      await user.click(pole);
-      await waitFor(() => expect(actions.updateRow).toHaveBeenCalledWith("row-2", expect.objectContaining({})));
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
-
-    it("plakietka Wyboru przełącza opcje po kolei po stuknięciu; nazwa mówi „stuknij by zmienić”", async () => {
-      telefon();
-      const user = userEvent.setup();
-      render(<PageTable block={blok("books", BOOKS)} today={TODAY} />);
-      const przycisk = within(wiersz("Atomic Habits")).getByRole("button", { name: "Status: Czytam, stuknij by zmienić" });
-      await user.click(przycisk);
-      // Opcje Books: Chcę przeczytać → Czytam → Przeczytane → Porzucone; po „Czytam” następne to „Przeczytane”
-      await waitFor(() => expect(actions.updateRow).toHaveBeenCalledTimes(1));
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(screen.queryByRole("option")).not.toBeInTheDocument();
-      expect(within(wiersz("Atomic Habits")).getByRole("button", { name: /^Status: Przeczytane/ })).toBeInTheDocument();
-    });
-
-    it("kosz „Usuń wiersz” (44 px) usuwa wiersz bez potwierdzenia i bez arkusza", async () => {
-      telefon();
-      const user = userEvent.setup();
-      render(<PageTable block={blok("books", BOOKS)} today={TODAY} />);
-      const kosz = within(wiersz("Deep Work")).getByRole("button", { name: "Usuń wiersz" });
-      expect(kosz.className).toContain("max-[799px]:size-11");
-      expect(kosz.className).not.toContain("max-[799px]:hidden");
-      await user.click(kosz);
-      await waitFor(() => expect(actions.deleteRow).toHaveBeenCalledWith("row-4"));
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
-
-    it("pod tabelą: „Nowy wiersz” i plakietka z liczbą wierszy", () => {
-      telefon();
-      render(<PageTable block={blok("books", BOOKS)} today={TODAY} />);
-      expect(screen.getByRole("button", { name: "Nowy wiersz" })).toBeInTheDocument();
-      expect(screen.getAllByText("11 wierszy").length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -1432,21 +1356,6 @@ describe("PageTable", () => {
       expect(actions.updateBlockContent).not.toHaveBeenCalled();
     });
 
-    it("telefon: blokada zamyka arkusz, a po odblokowaniu nie wraca sam", async () => {
-      stanSejfu("odblokowany");
-      telefon();
-      const user = userEvent.setup();
-      const { rerender } = render(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
-      await user.click(within(wiersz("GitHub")).getByRole("textbox", { name: "Login" }));
-      expect(screen.getByRole("dialog", { name: "GitHub" })).toBeInTheDocument();
-      stanSejfu("zablokowany");
-      rerender(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      stanSejfu("odblokowany");
-      rerender(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
-
     it("zamknięty sejf: tylko do odczytu, bez „Nowy”, kosza i kopiowania; sekrety „zablokowane”", () => {
       stanSejfu("zablokowany");
       render(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
@@ -1459,191 +1368,6 @@ describe("PageTable", () => {
       expect(screen.getAllByText("zablokowane")).toHaveLength(2);
     });
 
-    it("renderPhone: układ telefonu dostaje wiersze, pola i akcje tego samego magazynu, a tabela webu chowa się na telefonie", () => {
-      stanSejfu("odblokowany");
-      const renderPhone = vi.fn((api: unknown) => (api ? <span>lista telefonu</span> : null));
-      render(<PageTable block={blokHasel()} today={TODAY} module="passwords" renderPhone={renderPhone} />);
-      const api = renderPhone.mock.calls.at(-1)![0] as {
-        fields: { name: string }[];
-        rows: { id: string }[];
-        readOnly: boolean;
-      };
-      expect(api.fields.map((f) => f.name)).toEqual(["Serwis", "Login", "Hasło", "URL", "Kategoria", "Notatka"]);
-      expect(api.rows.map((r) => r.id)).toEqual(["row-1"]);
-      expect(api.readOnly).toBe(false);
-      expect(screen.getByText("lista telefonu").parentElement).toHaveClass("min-[800px]:hidden");
-      expect(screen.getByRole("table").closest(".max-\\[799px\\]\\:hidden")).not.toBeNull();
-    });
-
-    it("zakładka „Przeczytane w <rok>” z filtrem „ten rok” pokazuje bieżący rok, inne nazwy bez zmian", () => {
-      stanSejfu("odblokowany");
-      const b = blokHasel();
-      const widok = (id: string, name: string, op: string) => ({
-        id,
-        name,
-        filters: [{ field_id: "f-serwis", op }],
-        sort: [],
-        group_by: null,
-        layout: "table",
-        hidden_field_ids: [],
-      });
-      b.content = {
-        ...b.content,
-        settings: {
-          ...(b.content.settings as object),
-          views: [
-            widok("w1", "Przeczytane w 2024", "this_year"),
-            widok("w2", "Przeczytane w 2024", "empty"),
-            widok("w3", "Moje Przeczytane w 2024", "this_year"),
-          ],
-        },
-      };
-      render(<PageTable block={b} today={TODAY} module="passwords" />);
-      const rok = TODAY.slice(0, 4);
-      expect(screen.getByRole("button", { name: new RegExp(`^Przeczytane w ${rok}`) })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /^Przeczytane w 2024/ })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /^Moje Przeczytane w 2024/ })).toBeInTheDocument();
-    });
-
-    it("renderPhone: wiersze po filtrach „Wszystkich”, bez aktywnego widoku webu i bez szukanej frazy", () => {
-      stanSejfu("odblokowany");
-      const b = blokHasel();
-      b.rows = [
-        ...b.rows,
-        { id: "row-2", values: { "f-serwis": "GitLab", "f-login": "x", "f-kat": "k1" }, position: 1, deletedAt: null },
-        { id: "row-3", values: { "f-serwis": "Netflix", "f-login": "y", "f-kat": "k1" }, position: 2, deletedAt: null },
-      ];
-      b.content = {
-        ...b.content,
-        settings: {
-          ...(b.content.settings as object),
-          filters: [{ field_id: "f-serwis", op: "not_equals", value: "Netflix" }],
-          views: [
-            {
-              id: "w1",
-              name: "Tylko GitHub",
-              filters: [{ field_id: "f-serwis", op: "contains", value: "GitHub" }],
-              sort: [],
-              group_by: null,
-              layout: "table",
-              hidden_field_ids: [],
-            },
-          ],
-          active_view_id: "w1",
-        },
-      };
-      const renderPhone = vi.fn((api: unknown) => (api ? <span>lista telefonu</span> : null));
-      render(<PageTable block={b} today={TODAY} module="passwords" renderPhone={renderPhone} />);
-      const api = renderPhone.mock.calls.at(-1)![0] as { rows: { id: string }[] };
-      // Widok webu zawęża do GitHub, a telefon dostaje wszystko poza odfiltrowanym w „Wszystkich”
-      expect(api.rows.map((r) => r.id)).toEqual(["row-1", "row-2"]);
-    });
-
-    it("renderPhone: tablica telefonu z wierszy telefonu (bez zakładki webu), karta otwiera arkusz telefonu", async () => {
-      const user = userEvent.setup();
-      const b = blok("projects", [
-        { Nazwa: "Aktywny", Status: "W toku" },
-        { Nazwa: "Skończony", Status: "Zrobione" },
-      ]);
-      const widoki = templateViews("projects", b.fields, 2026);
-      // Web ma aktywną zakładkę „W toku”, więc „Skończony” znika z webu, ale nie z telefonu
-      b.content = { ...b.content, settings: { ...(b.content.settings as object), views: widoki, active_view_id: widoki[0].id } };
-      const onOpen = vi.fn();
-      render(
-        <PageTable
-          block={b}
-          today={TODAY}
-          templateKey="projects"
-          renderPhone={(api) => <div data-testid="telefon">{api.board?.(onOpen)}</div>}
-        />,
-      );
-      const telefon = screen.getByTestId("telefon");
-      expect(within(telefon).getByRole("article", { name: "Skończony" })).toBeInTheDocument();
-      await user.click(within(telefon).getByRole("article", { name: "Aktywny" }));
-      expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "row-1" }));
-    });
-
-    it("renderPhone: „editRow” i „newRow” otwierają arkusz wiersza (istniejący i pusty szkic)", async () => {
-      stanSejfu("odblokowany");
-      let api: { rows: unknown[]; editRow: (r: never) => void; newRow: () => void } | null = null;
-      render(
-        <PageTable
-          block={blokHasel()}
-          today={TODAY}
-          module="passwords"
-          renderPhone={(a) => {
-            api = a as unknown as typeof api;
-            return null;
-          }}
-        />,
-      );
-      act(() => api!.editRow(api!.rows[0] as never));
-      expect(await screen.findByRole("dialog", { name: "GitHub" })).toBeInTheDocument();
-      act(() => screen.getByRole("button", { name: "Anuluj" }).click());
-      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      act(() => api!.newRow());
-      expect(await screen.findByRole("dialog", { name: "Nowy wiersz" })).toBeInTheDocument();
-    });
-
-    it("renderPhone: „planClipboardClear” czyści schowek po 30 s tym samym planem co komórki webu", async () => {
-      stanSejfu("odblokowany");
-      const writeText = schowek();
-      vi.useFakeTimers();
-      let api: { planClipboardClear: () => boolean } | null = null;
-      render(
-        <PageTable
-          block={blokHasel()}
-          today={TODAY}
-          module="passwords"
-          renderPhone={(a) => {
-            api = a as unknown as typeof api;
-            return null;
-          }}
-        />,
-      );
-      let zaplanowano = false;
-      act(() => {
-        zaplanowano = api!.planClipboardClear();
-      });
-      expect(zaplanowano).toBe(true);
-      expect(writeText).not.toHaveBeenCalled();
-      act(() => vi.advanceTimersByTime(29_999));
-      expect(writeText).not.toHaveBeenCalled();
-      act(() => vi.advanceTimersByTime(1));
-      expect(writeText).toHaveBeenCalledWith("");
-    });
-
-    it("renderPhone: „planClipboardClear” po blokadzie sejfu czyści od razu i zwraca false", () => {
-      stanSejfu("zablokowany");
-      const writeText = schowek();
-      let api: { planClipboardClear: () => boolean } | null = null;
-      render(
-        <PageTable
-          block={blokHasel()}
-          today={TODAY}
-          module="passwords"
-          renderPhone={(a) => {
-            api = a as unknown as typeof api;
-            return null;
-          }}
-        />,
-      );
-      let wynik = true;
-      act(() => {
-        wynik = api!.planClipboardClear();
-      });
-      expect(wynik).toBe(false);
-      expect(writeText).toHaveBeenLastCalledWith("");
-    });
-
-    it("zamknięty sejf na telefonie: dotknięcie wiersza nie otwiera arkusza", async () => {
-      stanSejfu("zablokowany");
-      telefon();
-      const user = userEvent.setup();
-      render(<PageTable block={blokHasel()} today={TODAY} module="passwords" />);
-      await user.click(screen.getByText("GitHub"));
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    });
   });
 
   // Subscriptions (S2Main.dc.html): dane z test-page (Disney+ nieaktywny), dziś 15.11.2026
@@ -1705,18 +1429,6 @@ describe("PageTable", () => {
       );
     });
 
-    it("renderPhone poza modułem (MNSubs): układ telefonu z tego samego magazynu, tabela webu chowa się na telefonie, bez renderPhone tabela zostaje", () => {
-      const renderPhone = vi.fn((api: unknown) => (api ? <span>ekran subskrypcji</span> : null));
-      const { unmount } = render(<PageTable block={blok("subscriptions", SUBSKRYPCJE)} today={TODAY} renderPhone={renderPhone} />);
-      const api = renderPhone.mock.calls.at(-1)![0] as { rows: { id: string }[]; readOnly: boolean };
-      expect(api.rows).toHaveLength(3);
-      expect(api.readOnly).toBe(false);
-      expect(screen.getByText("ekran subskrypcji").parentElement).toHaveClass("min-[800px]:hidden");
-      expect(screen.getByRole("table").closest(".max-\\[799px\\]\\:hidden")).not.toBeNull();
-      unmount();
-      render(<PageTable block={blok("subscriptions", SUBSKRYPCJE)} today={TODAY} />);
-      expect(screen.getByRole("table").closest(".max-\\[799px\\]\\:hidden")).toBeNull();
-    });
   });
 
   describe("widoki w zakładkach i pasek narzędzi (S2Table)", () => {

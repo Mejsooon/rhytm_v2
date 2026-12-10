@@ -2,7 +2,6 @@
 
 // Ekran „Sport” na komputerze (CSport.dc.html): .topbar z akcjami, wiersz ‹ Dziś › z filtrem .seg,
 // kalendarz miesiąca z „Σ tydz.”, legenda, kafelki z wykresem, karta rekordu i ostatnie treningi.
-// Telefon: MSport (drzewo obok webu, przełącza je wyłącznie CSS 800 px) i arkusz biegu MRunNew.
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,9 +20,6 @@ import { SportWeb } from "./sport-web";
 import { ActivityDialog } from "./activity-dialog";
 import { SportEmpty } from "./sport-empty";
 import { DeleteSessionDialog } from "./delete-session-dialog";
-import { MRunNew } from "./mobile/m-run-new";
-import { MSport } from "./mobile/m-sport";
-import { MSportAdd } from "./mobile/m-sport-add";
 import type { RunRequest } from "./item-popover";
 import type { SportMonthData } from "./load-sport";
 import { weekStats, type SportItem } from "./model";
@@ -109,27 +105,11 @@ export function SportView({
     ? (data.items.find((i) => i.kind === "run" && i.sessionId === runId) ??
       (runItem?.sessionId === runId ? runItem : null))
     : null;
-  // Wariant okna (arkusz telefonu czy okno web) wybiera matchMedia — w efekcie, po hydratacji, osobno
-  // dla każdego adresu okna; do tego czasu okno jest zamknięte. Montowany jest tylko jeden wariant.
-  const [wariantBiegu, setWariantBiegu] = useState<{
-    klucz: string;
-    tel: boolean;
-  } | null>(null);
-  useEffect(() => {
-    if (kluczBiegu === null) return;
-    const tel =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(max-width: 799px)").matches;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- wariant okna jest reakcją na adres i szerokość ekranu
-    setWariantBiegu({ klucz: kluczBiegu, tel });
-  }, [kluczBiegu]);
   const oknoBiegu =
     kluczBiegu !== null &&
     kluczBiegu !== zamknietyBieg &&
-    wariantBiegu?.klucz === kluczBiegu &&
     (newRun !== null || edytowanyBieg !== null);
-  const biegNaTelefonie = oknoBiegu && wariantBiegu.tel;
-  // Data i godzina okna biegu (RunDialog i MRunNew): edycja — z biegu, nowy — z adresu albo dziś / teraz
+  // Data i godzina okna biegu (RunDialog): edycja — z biegu, nowy — z adresu albo dziś / teraz
   const dataBiegu = edytowanyBieg
     ? edytowanyBieg.date
     : (newRun?.date ?? today);
@@ -138,8 +118,7 @@ export function SportView({
     : (newRun?.start ?? godzinaTeraz());
   function zamknijBieg() {
     setZamknietyBieg(kluczBiegu);
-    // Telefon nie ma strzałek miesiąca, więc wraca na bieżący
-    router.replace(`/sport?miesiac=${biegNaTelefonie ? today.slice(0, 7) : month}`, { scroll: false });
+    router.replace(`/sport?miesiac=${month}`, { scroll: false });
   }
 
   const zaznacz = useCallback((klucz: string | null) => {
@@ -203,32 +182,6 @@ export function SportView({
     }
   }
 
-  // `?wybrany=` na telefonie (MSport przekazuje trening raz): bieg → arkusz biegu (?bieg=), trening siłowy →
-  // jego ekran, wystąpienie szablonu → rozpoczęcie w jego dniu. Każdy wariant zastępuje adres, więc `wybrany`
-  // znika z niego, a wstecz nie wraca do adresu, który otworzyłby trening znowu. Blokujemy też czyszczenie
-  // adresu przez efekt webu (inaczej ścigałby się z tym przejściem).
-  function otworzWybranyNaTelefonie(item: SportItem) {
-    wyczyszczonyKlucz.current = item.key;
-    setWybrany(null);
-    if (item.kind === "other") {
-      router.replace(`/sport?miesiac=${today.slice(0, 7)}`, { scroll: false });
-      setAktywnosc(item);
-    } else if (item.kind === "run" && item.sessionId) {
-      router.replace(`/sport?miesiac=${month}&bieg=${item.sessionId}`, {
-        scroll: false,
-      });
-    } else if (item.sessionId) {
-      router.replace(`/sport/trening/${item.sessionId}`);
-    } else {
-      router.replace(`/sport?miesiac=${today.slice(0, 7)}`, { scroll: false });
-      void rozpocznijSilownie({
-        date: item.date,
-        start: `${String(Math.floor(item.startMin / 60)).padStart(2, "0")}:${String(item.startMin % 60).padStart(2, "0")}`,
-        templateId: item.templateId ?? undefined,
-      });
-    }
-  }
-
   // ?nowy=silownia: tworzymy pusty trening raz i zastępujemy adres ekranem treningu
   // (wstecz nie wraca do adresu, który tworzyłby kolejny trening). Ref zeruje się, gdy parametry
   // znikną z adresu — Next 16 Activity trzyma ekran w pamięci, a ten sam slot z kalendarza ma zadziałać znowu.
@@ -264,9 +217,6 @@ export function SportView({
       }
     })();
   }, [nowyData, nowyStart, profile.timezone, month, router]);
-
-  // Arkusz „Dodaj aktywność” na telefonie: dzień, dla którego dodajemy; null = zamknięty
-  const [dodawanie, setDodawanie] = useState<IsoDate | null>(null);
 
   // Okno innej aktywności: undefined = zamknięte, null = nowa (w dniu z kalendarza albo dziś)
   const [dzienAktywnosci, setDzienAktywnosci] = useState<IsoDate | null>(null);
@@ -349,29 +299,6 @@ export function SportView({
 
   return (
     <>
-      <div
-        data-testid="m-sport"
-        className="flex min-w-0 flex-col min-[800px]:hidden"
-      >
-        <MSport
-          data={data}
-          items={wszystkie}
-          selectedKey={selectedKey}
-          onAdd={(dzien) => setDodawanie(dzien ?? today)}
-          onOpen={otworzZPrzegladu}
-          onStart={(i) => void rozpocznij(i)}
-          onSkip={(i) => void pomin(i)}
-          onDelete={setDoUsuniecia}
-          onReschedule={zmienTermin}
-          onSelected={otworzWybranyNaTelefonie}
-          onStartEmpty={() => void rozpocznijSilownie({ date: today, start: godzinaTeraz() })}
-          onNewRun={() => otworzBieg({ date: today, start: godzinaTeraz() })}
-          onNewActivity={() => {
-            setDzienAktywnosci(null);
-            setAktywnosc(null);
-          }}
-        />
-      </div>
       <SportWeb
         items={wszystkie}
         dane={{ exercises: data.exercises, setsHistory: data.setsHistory, templates: data.templates, profile }}
@@ -481,31 +408,6 @@ export function SportView({
         )}
       />
 
-      {dodawanie !== null && (
-        <MSportAdd
-          templates={data.templates}
-          onClose={() => setDodawanie(null)}
-          onRun={() => {
-            setDodawanie(null);
-            otworzBieg({ date: dodawanie, start: godzinaTeraz() });
-          }}
-          // Dziś trening startuje od razu (MNSportAdd → MNGym); inny dzień z kalendarza idzie do planu
-          onGym={(templateId) => {
-            setDodawanie(null);
-            if (dodawanie === today) void rozpocznijSilownie({ date: today, start: godzinaTeraz(), templateId: templateId ?? undefined });
-            else planuj(dodawanie, templateId);
-          }}
-          onPlan={() => {
-            setDodawanie(null);
-            planuj(dodawanie);
-          }}
-          onActivity={() => {
-            setDodawanie(null);
-            setDzienAktywnosci(dodawanie);
-            setAktywnosc(null);
-          }}
-        />
-      )}
       {planSilowni && (
         <GymPlanDialog
           templates={data.templates}
@@ -522,7 +424,7 @@ export function SportView({
           onDelete={setDoUsuniecia}
         />
       )}
-      {oknoBiegu && !biegNaTelefonie && (
+      {oknoBiegu && (
         <RunDialog
           key={kluczBiegu}
           item={edytowanyBieg}
@@ -531,18 +433,6 @@ export function SportView({
           profile={profile}
           week={{ from: tydzienOd, km: staty.km, goal: profile.kmGoalOn && profile.weeklyKmGoal > 0 ? profile.weeklyKmGoal : null }}
           avgPaceS={sredniaTempo}
-          onClose={zamknijBieg}
-        />
-      )}
-      {biegNaTelefonie && (
-        <MRunNew
-          key={kluczBiegu}
-          item={edytowanyBieg}
-          date={dataBiegu}
-          start={startBiegu}
-          today={today}
-          profile={profile}
-          week={{ from: tydzienOd, km: staty.km, goal: profile.kmGoalOn && profile.weeklyKmGoal > 0 ? profile.weeklyKmGoal : null }}
           onClose={zamknijBieg}
         />
       )}
@@ -555,7 +445,6 @@ export function SportView({
           start={godzinaAktywnosci(aktywnosc) ?? godzinaTeraz()}
           profile={profile}
           kinds={data.activityKinds ?? []}
-          recent={[...new Set(data.recent.filter((i) => i.kind === "other").map((i) => i.title))].slice(0, 3)}
           onDelete={(item) => {
             setAktywnosc(undefined);
             setDoUsuniecia(item);

@@ -1,7 +1,7 @@
 "use client";
 
 // Okna dziennika siłowni (S2GymLog / CMGym): dodawanie ćwiczeń, własne ćwiczenie, zakończenie treningu
-// i pływający pasek przerwy. Okna to FormDialog (na telefonie arkusz od dołu).
+// i pływający pasek przerwy. Okna to FormDialog.
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Plus, Search, Timer } from "lucide-react";
 
@@ -425,7 +425,6 @@ export function RestBar({ rest, onChange, onClose }: { rest: Rest; onChange: (r:
       aria-label="Przerwa"
       className="fixed inset-x-3 bottom-[88px] z-40 flex items-center gap-2.5 rounded-2xl bg-foreground py-2.5 pr-2.5 pl-4 text-[#fafafa] shadow-xl max-[799px]:pl-3 min-[800px]:inset-x-auto min-[800px]:bottom-6 min-[800px]:left-1/2 min-[800px]:-translate-x-1/2 min-[800px]:rounded-[14px]"
     >
-      {/* Telefon (MNGym): żółte kółko, „z 2:00”, „+30 s” i żółte „Pomiń” */}
       <span aria-hidden="true" className="grid flex-none place-items-center max-[799px]:size-9 max-[799px]:rounded-full max-[799px]:bg-[#fde68a] max-[799px]:text-[#422006]">
         <Timer size={16} />
       </span>
@@ -434,7 +433,6 @@ export function RestBar({ rest, onChange, onClose }: { rest: Rest; onChange: (r:
           <span className="truncate text-[13px] text-[#d4d4d4]">{koniec ? "Koniec przerwy, czas na serię" : "Przerwa"}</span>
           <b className="ml-auto text-lg font-semibold tabular-nums max-[799px]:ml-0">{formatDuration(Math.max(0, zostalo))}</b>
         </div>
-        <span className="block text-xs text-[#a1a1aa] tabular-nums min-[800px]:hidden">{`z ${formatDuration(rest.total)}`}</span>
         <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/15 max-[799px]:hidden min-[800px]:mt-0 min-[800px]:w-[120px]">
           <span
             className="block h-full transition-[width] duration-1000 ease-linear"
@@ -447,9 +445,6 @@ export function RestBar({ rest, onChange, onClose }: { rest: Rest; onChange: (r:
       </button>
       <button type="button" aria-label="Wydłuż przerwę o 15 s" onClick={() => przesun(15)} className={cn(przycisk, "max-[799px]:hidden")}>
         +15 s
-      </button>
-      <button type="button" aria-label="Wydłuż przerwę o 30 s" onClick={() => przesun(30)} className={cn(przycisk, "h-11 bg-white/[.14] min-[800px]:hidden")}>
-        +30 s
       </button>
       <button type="button" onClick={onClose} className={cn(przycisk, "bg-[#fafafa] font-medium text-foreground max-[799px]:h-11 max-[799px]:bg-[#fde68a] max-[799px]:text-[#422006]")}>
         Pomiń

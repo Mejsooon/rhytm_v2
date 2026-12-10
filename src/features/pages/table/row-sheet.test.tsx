@@ -8,9 +8,9 @@ vi.mock("sonner", () => ({ toast }));
 const vault = vi.hoisted(() => ({ state: {} as Record<string, unknown> }));
 vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => vault.state }));
 
-import type { PageField } from "../../fields";
-import { SEJF_ZABLOKOWANY } from "../../messages";
-import { MRowSheet } from "./m-row-sheet";
+import type { PageField } from "../fields";
+import { SEJF_ZABLOKOWANY } from "../messages";
+import { RowSheet } from "./row-sheet";
 
 const IV = btoa("iv-dwanascie");
 const A = { v: 1, g: 1, iv: IV, ct: btoa("szyfrogram-A-szesnascie") };
@@ -37,7 +37,7 @@ function arkusz(values: Record<string, unknown> = { "f-serwis": "GitHub", "f-has
   const onCancel = vi.fn();
   const planClipboardClear = vi.fn(() => true);
   const el = (open: boolean) => (
-    <MRowSheet
+    <RowSheet
       open={open}
       title="GitHub"
       fields={POLA}
@@ -53,7 +53,7 @@ function arkusz(values: Record<string, unknown> = { "f-serwis": "GitHub", "f-has
   return { ...wynik, onChange, onSave, onCancel, planClipboardClear, zamknij: () => wynik.rerender(el(false)), otworz: () => wynik.rerender(el(true)) };
 }
 
-describe("MRowSheet: Sekret", () => {
+describe("RowSheet: Sekret", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     stan("odblokowany");
@@ -222,13 +222,13 @@ describe("MRowSheet: Sekret", () => {
     let koniec: (t: string) => void = () => {};
     (vault.state.decrypt as ReturnType<typeof vi.fn>).mockImplementationOnce(() => new Promise<string>((r) => (koniec = r)));
     const { rerender } = render(
-      <MRowSheet open title="GitHub" fields={POLA} values={{ "f-serwis": "GitHub", "f-haslo": A }} today="2026-11-15" onChange={vi.fn()} onSave={vi.fn()} planClipboardClear={() => true} onCancel={vi.fn()} />,
+      <RowSheet open title="GitHub" fields={POLA} values={{ "f-serwis": "GitHub", "f-haslo": A }} today="2026-11-15" onChange={vi.fn()} onSave={vi.fn()} planClipboardClear={() => true} onCancel={vi.fn()} />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Kopiuj: Hasło" }));
     const odblokowaneDecrypt = vault.state.decrypt;
     vault.state = { ...vault.state, status: "zablokowany", decrypt: odblokowaneDecrypt };
     rerender(
-      <MRowSheet open title="GitHub" fields={POLA} values={{ "f-serwis": "GitHub", "f-haslo": A }} today="2026-11-15" onChange={vi.fn()} onSave={vi.fn()} planClipboardClear={() => true} onCancel={vi.fn()} />,
+      <RowSheet open title="GitHub" fields={POLA} values={{ "f-serwis": "GitHub", "f-haslo": A }} today="2026-11-15" onChange={vi.fn()} onSave={vi.fn()} planClipboardClear={() => true} onCancel={vi.fn()} />,
     );
     await act(async () => koniec("jawne-haslo-A"));
     expect(writeText).not.toHaveBeenCalled();
@@ -250,7 +250,7 @@ describe("MRowSheet: Sekret", () => {
     const onSave = vi.fn(() => new Promise<void>((r) => (koniecZapisu = r)));
     const onCancel = vi.fn();
     render(
-      <MRowSheet open title="GitHub" fields={POLA} values={{ "f-serwis": "GitHub", "f-haslo": A }} today="2026-11-15" onChange={vi.fn()} onSave={onSave} planClipboardClear={() => true} onCancel={onCancel} />,
+      <RowSheet open title="GitHub" fields={POLA} values={{ "f-serwis": "GitHub", "f-haslo": A }} today="2026-11-15" onChange={vi.fn()} onSave={onSave} planClipboardClear={() => true} onCancel={onCancel} />,
     );
     const zapisz = screen.getByRole("button", { name: "Zapisz" });
     expect(zapisz).not.toHaveAttribute("aria-busy", "true");
@@ -269,7 +269,7 @@ describe("MRowSheet: Sekret", () => {
 });
 
 // Subscriptions na telefonie (minimum do Etapu 3): kwota z segmentem cyklu i data z dopiskiem następnego odnowienia
-describe("MRowSheet: Subscriptions", () => {
+describe("RowSheet: Subscriptions", () => {
   const SUB: PageField[] = [
     { id: "k", name: "Kwota cykliczna", type: "recurring", config: { default_cycle: "month" }, position: 0, isTitle: false },
     { id: "o", name: "Data odnowienia", type: "renewal", config: { cycle_field_id: "k" }, position: 1, isTitle: false },
@@ -283,7 +283,7 @@ describe("MRowSheet: Subscriptions", () => {
   function arkuszSub(values: Record<string, unknown>, fields: PageField[] = SUB, allFields?: PageField[]) {
     const onChange = vi.fn();
     render(
-      <MRowSheet
+      <RowSheet
         open
         title="Netflix"
         fields={fields}
@@ -414,7 +414,7 @@ describe("MRowSheet: Subscriptions", () => {
 
 
 // Układ według CMRowEdit: nagłówek „Anuluj · tytuł · Zapisz”, chipy Wyboru, karta z przełącznikami, „Usuń wiersz”
-describe("MRowSheet: układ CMRowEdit", () => {
+describe("RowSheet: układ CMRowEdit", () => {
   const OPCJE = [
     { id: "o1", label: "Rozrywka", color: "#0070f3" },
     { id: "o2", label: "Praca", color: "#15803d" },
@@ -436,7 +436,7 @@ describe("MRowSheet: układ CMRowEdit", () => {
     const onChange = vi.fn();
     const onCancel = vi.fn();
     render(
-      <MRowSheet
+      <RowSheet
         open
         title="Netflix"
         fields={POLA_UKLADU}
@@ -490,7 +490,7 @@ describe("MRowSheet: układ CMRowEdit", () => {
     const user = userEvent.setup();
     const onDelete = vi.fn();
     const { unmount } = render(
-      <MRowSheet open title="A" fields={POLA_UKLADU} values={{}} today="2026-11-15" onChange={vi.fn()} onSave={vi.fn()} planClipboardClear={() => true} onCancel={vi.fn()} />,
+      <RowSheet open title="A" fields={POLA_UKLADU} values={{}} today="2026-11-15" onChange={vi.fn()} onSave={vi.fn()} planClipboardClear={() => true} onCancel={vi.fn()} />,
     );
     expect(screen.queryByRole("button", { name: "Usuń wiersz" })).toBeNull();
     unmount();
@@ -506,7 +506,7 @@ describe("MRowSheet: układ CMRowEdit", () => {
     const pola: PageField[] = [{ id: "d", name: "Termin", type: "date", config: {}, position: 0, isTitle: false }];
     const onChange = vi.fn();
     render(
-      <MRowSheet open title="A" fields={pola} values={{ d: "2026-11-20" }} today="2026-11-15" onChange={onChange} onSave={vi.fn()} planClipboardClear={() => true} onCancel={vi.fn()} />,
+      <RowSheet open title="A" fields={pola} values={{ d: "2026-11-20" }} today="2026-11-15" onChange={onChange} onSave={vi.fn()} planClipboardClear={() => true} onCancel={vi.fn()} />,
     );
     const grupa = screen.getByRole("group", { name: "Termin" });
     expect(within(grupa).getByText("20.11.2026 · za 5 dni")).toBeInTheDocument();

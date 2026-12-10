@@ -1,13 +1,13 @@
 "use client";
 
-// Dziennik treningu siłowego (S2GymLog / CMGym) — jedno drzewo dla komputera i telefonu (próg 800 px).
+// Dziennik treningu siłowego (S2GymLog).
 // Przed startem: „Rozpocznij”; w trakcie: licznik, „Zakończ”, „Odrzuć”; po zakończeniu („Edytuj” z podsumowania):
 // bez licznika, „Gotowe”. Stan serii trzyma use-gym-store, okna są w gym-dialogs.
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, ChevronLeft, MoreHorizontal, Play, Plus, Timer, X } from "lucide-react";
+import { Check, MoreHorizontal, Play, Plus, Timer, X } from "lucide-react";
 
 import { ActionPopover, Button, Card, ConfirmDialog, MENU_ITEM, MENU_ITEM_DANGER, MENU_SEPARATOR, Progress, StatusBadge } from "@/components/controls";
 import { weekdayOf } from "@/features/calendar/view-range";
@@ -42,7 +42,7 @@ import { showLimit } from "@/features/plan/limits";
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 export const DNI = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
 const PRZERWY = [60, 90, 120, 180];
-// Seria · Poprzednio · A · B · ✓ · ✕ (telefon jak MNGym: Seria · A · B · ✓, „ostatnio” nad tabelą)
+// Seria · Poprzednio · A · B · ✓ · ✕
 const KOLUMNY =
   "grid grid-cols-[34px_minmax(0,1fr)_minmax(0,1fr)_44px] items-center gap-1.5 px-3 min-[800px]:grid-cols-[48px_minmax(0,1fr)_96px_96px_40px_32px] min-[800px]:gap-2.5 min-[800px]:px-6";
 const POLE =
@@ -90,8 +90,6 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
   }, [trwa]);
   const sekundy = trwa && teraz !== null ? Math.max(0, Math.floor((teraz - start) / 1000)) : null;
   const czas = sekundy !== null ? licznikTekst(sekundy) : "—";
-  // Telefon: „42:18”, od godziny „1:02:05”
-  const czasKrotki = sekundy === null ? "—" : sekundy < 3600 ? `${Math.floor(sekundy / 60)}:${String(sekundy % 60).padStart(2, "0")}` : czas;
 
   const data10 = session.start_local.slice(0, 10);
   const [rok, mm, dd] = data10.split("-");
@@ -155,8 +153,7 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
     if (!ok) return;
     setOkno(null);
     setPrzerwa(null);
-    // Makiety: na komputerze po zapisie wracamy do Sportu, na telefonie zostaje podsumowanie
-    if (window.matchMedia("(min-width: 800px)").matches) router.push(powrot);
+    router.push(powrot);
   }
 
   async function odrzuc() {
@@ -211,11 +208,6 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
   return (
     <div data-testid="gym" className="flex min-w-0 flex-col">
       <header className="flex min-h-[52px] items-center gap-2 border-b border-border px-2 py-1.5 min-[800px]:px-6">
-        <Button variant="ghost" icon asChild className="min-[800px]:hidden">
-          <Link href={powrot} aria-label="Wróć do Sportu">
-            <ChevronLeft size={20} aria-hidden="true" />
-          </Link>
-        </Button>
         <nav aria-label="Okruszki" className="flex min-w-0 items-center gap-1.5 text-muted-foreground max-[799px]:hidden">
           <HeaderSidebarToggle />
           <Link href={powrot} className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">
@@ -225,10 +217,6 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
           <span className="truncate font-medium text-foreground">{`${session.title} · ${dzien} ${dd}.${mm}`}</span>
         </nav>
         <div className="flex min-w-0 flex-1 items-center justify-center gap-2 min-[800px]:justify-end">
-          {/* Telefon (MNGym): w nagłówku nazwa treningu, licznik niżej */}
-          <span data-testid="gym-tytul" className="truncate text-[17px] font-semibold min-[800px]:hidden">
-            {session.title}
-          </span>
           {trwa && (
             <span role="status" className="flex items-center gap-1.5 text-[13px] font-medium text-success max-[799px]:hidden">
               <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-success" />
@@ -245,22 +233,6 @@ export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => voi
 
       <div className="box-border grid w-full max-w-[1280px] items-start gap-6 p-3 pb-28 min-[800px]:p-6 min-[800px]:pb-24 min-[1100px]:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex min-w-0 flex-col gap-3 min-[800px]:gap-4">
-        <div data-testid="gym-telefon" className="flex items-center justify-between gap-3 px-1 min-[800px]:hidden">
-          <span className="flex items-baseline gap-1.5">
-            <b className="text-[30px] font-bold tracking-[-0.02em] tabular-nums">{trwa ? czasKrotki : "—"}</b>
-            <span className="text-xs text-muted-foreground">{trwa ? "trwa" : edycja ? "zakończony" : "przed startem"}</span>
-          </span>
-          <span className="flex gap-3.5 text-right">
-            <span className="flex flex-col">
-              <b className="tabular-nums">{`${sklep.doneCount}/${sklep.totalCount}`}</b>
-              <span className="text-xs text-muted-foreground">serie</span>
-            </span>
-            <span className="flex flex-col">
-              <b className="tabular-nums">{formatVolume(sklep.volume)}</b>
-              <span className="text-xs text-muted-foreground">kg</span>
-            </span>
-          </span>
-        </div>
         <div className="flex flex-wrap items-end justify-between gap-3 max-[799px]:hidden">
           <div className="min-w-0">
             <h1 className="m-0 text-xl font-semibold tracking-[-0.02em] min-[800px]:text-2xl">{session.title}</h1>
@@ -470,9 +442,6 @@ function ExerciseCard({
   const poprzednie = previousSets(data.history, data.session.id, exercise.id);
   const planPowt = firstReps(data.templateItems.find((i) => i.exercise_id === exercise.id)?.reps_text ?? "");
   const etykiety = setLabels(exercise.sets);
-  // Telefon: ostatnia seria z poprzedniego treningu („ostatnio 72,5 × 5”)
-  const ostatnioSeria = poprzednie.at(-1);
-  const ostatnio = ostatnioSeria ? formatSet(ostatnioSeria, exercise.kind) : null;
 
   function zapisz(meta: { note?: string; rest_s?: number }) {
     updateExercise(exercise.id, meta).then(
@@ -579,7 +548,6 @@ function ExerciseCard({
           </button>
         </ActionPopover>
       </div>
-      {ostatnio && <span className="px-3 text-xs text-muted-foreground tabular-nums min-[800px]:hidden">{`ostatnio ${ostatnio}`}</span>}
       <div className="flex items-center gap-2 px-3 pt-1 pb-3 min-[800px]:px-6">
         <input
           type="text"

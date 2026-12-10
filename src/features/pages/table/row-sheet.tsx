@@ -27,11 +27,10 @@ import {
   rowCycle,
   type Cycle,
   type PageField,
-} from "../../fields";
-import { SEJF_ZABLOKOWANY } from "../../messages";
+} from "../fields";
+import { SEJF_ZABLOKOWANY } from "../messages";
 
-// Arkusz wiersza na telefonie (CMRowEdit.dc.html; FormDialog poniżej 800 px, wysokość 90%): nagłówek
-// „Anuluj” · tytuł wiersza · „Zapisz”, pola według typu (tekst, liczba i link jako pole 44 px, Wybór jako chipy,
+// Arkusz wiersza (CMRowEdit.dc.html; FormDialog): pola według typu (tekst, liczba i link jako pole 44 px, Wybór jako chipy,
 // Data jako kalendarz miesiąca z podpisem, Ocena jako gwiazdki 44 px, Checkboxy zebrane w jednej karcie
 // z przełącznikami), „Usuń wiersz” (tylko istniejący wiersz).
 // Sekret: pole zamaskowane z oczkiem i kopiowaniem, bez autouzupełniania menedżerów haseł. Po otwarciu arkusza
@@ -40,7 +39,7 @@ import { SEJF_ZABLOKOWANY } from "../../messages";
 // w onChange / store); „Zapisz” szyfruje zmienione sekrety i oddaje szyfrogramy w onSave, a sekret, którego
 // nie odszyfrowano ani nie wpisano, w ogóle nie jest wysyłany. Zamknięcie arkusza albo blokada sejfu czyści
 // tekst jawny. W trakcie szyfrowania i zapisu „Zapisz” jest wyłączony (aria-busy), a arkusz nie daje się zamknąć.
-export function MRowSheet({
+export function RowSheet({
   open,
   title,
   fields,

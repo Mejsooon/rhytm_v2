@@ -7,7 +7,7 @@ import * as React from "react";
 import { Button, Chip, DatePicker, FormDialog, Segment, TextField, type IsoDate } from "@/components/controls";
 import type { PageField } from "@/features/pages/fields";
 
-// Do 7 cyfr i najwyżej 2 miejsca po przecinku albo kropce (bez „1e3”, „Infinity”, minusa); ten sam wzór co MSubAdd
+// Do 7 cyfr i najwyżej 2 miejsca po przecinku albo kropce (bez „1e3”, „Infinity”, minusa)
 const CENA = /^\d{1,7}([.,]\d{1,2})?$/;
 
 export function AddSubscriptionDialog({

@@ -4,19 +4,17 @@ import { connection } from "next/server";
 
 import { ModuleView } from "@/features/pages/module-view";
 import { loadPage } from "@/features/pages/load-page";
-import { loadPages } from "@/features/pages/load-pages";
 
 async function Strona({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  // Lista stron (dla menu modułu na telefonie) — loadPages jest w cache() razem z layoutem
-  const [dane, strony] = await Promise.all([loadPage(id), loadPages()]);
+  const dane = await loadPage(id);
   if (!dane) notFound();
 
   // Strony systemowe to moduły (Subskrypcje, Hasła) — mają własne adresy
   if (dane.page.isSystem) redirect(dane.page.templateKey === "subscriptions" ? "/subskrypcje" : "/hasla");
   // Ukryty moduł otwarty po adresie działa normalnie (ukrycie dotyczy tylko list)
-  return <ModuleView data={dane} pages={strony} />;
+  return <ModuleView data={dane} />;
 }
 
 export default function StronaPage({ params }: { params: Promise<{ id: string }> }) {

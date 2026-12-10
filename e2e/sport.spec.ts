@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { adminClient } from "./helpers/konto";
-import { kliknijSlot, poZapisie, WTOREK } from "./helpers/kalendarz";
+import { kliknijSlot, WTOREK } from "./helpers/kalendarz";
 import { dzisWarszawa, przesunDate, zalozKontoNawykow } from "./helpers/nawyki";
 import { dzienTygodnia, etykietaDnia, zasiejSzablon } from "./helpers/sport";
 
@@ -12,10 +12,6 @@ import { dzienTygodnia, etykietaDnia, zasiejSzablon } from "./helpers/sport";
 test.describe("sport (web)", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
-
-  test.beforeEach(({}, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
-  });
 
   test("planowanie siłowni: okno z menu zapisuje trening na jutro, bez otwierania dziennika", async ({
     page,
@@ -275,50 +271,5 @@ test.describe("sport (web)", () => {
         .getByTestId("gym")
         .getByRole("heading", { name: "Trening siłowy", level: 1 }),
     ).toBeVisible();
-  });
-});
-
-test.describe("sport (telefon)", () => {
-  test.use({ actionTimeout: 10_000 });
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
-
-  test.beforeEach(({}, info) => {
-    test.skip(info.project.name !== "mobile", "układ telefonu");
-  });
-
-  test("„Dodaj trening” → bieg → lista miesiąca; szablon dziś → trening startuje → licznik serii", async ({
-    page,
-  }, info) => {
-    const userId = await zalozKontoNawykow(page, info.project.name);
-    await zasiejSzablon(userId, {
-      name: "Push",
-      weekdays: [],
-      cwiczenia: [{ name: "Wyciskanie", sets: 2, reps: "8" }],
-    });
-
-    await page.goto("/sport");
-    const m = page.getByTestId("m-sport");
-    const dodaj = page.getByRole("dialog", { name: "Dodaj trening" });
-    await m.getByRole("button", { name: "Dodaj trening" }).click();
-    await dodaj.getByRole("button", { name: /^Bieg/ }).click();
-    // Pełny ekran MNRunNew: kafle Dystans i Czas
-    const arkusz = page.getByRole("dialog", { name: "Nowy bieg" });
-    await arkusz.getByLabel("Dystans (km)").fill("10,5");
-    await arkusz.getByLabel("Czas", { exact: true }).fill("53:00");
-    const zapis = poZapisie(page);
-    await arkusz.getByRole("button", { name: "Zapisz", exact: true }).click();
-    await zapis;
-    await expect(arkusz).toBeHidden();
-    await expect(m.getByRole("button", { name: /^Spokojny/ })).toBeVisible();
-
-    // Szablon z okna „Dodaj trening” dziś startuje trening od razu (MNSportAdd → MNGym)
-    await m.getByRole("button", { name: "Dodaj trening" }).click();
-    await dodaj.getByRole("button", { name: "Push", exact: true }).click();
-    await expect(page).toHaveURL(/\/sport\/trening\/[0-9a-f-]+$/);
-    const trening = page.getByTestId("gym");
-    const pasek = trening.getByTestId("gym-telefon");
-    await expect(pasek).toContainText("0/2");
-    await trening.getByRole("button", { name: "Wyciskanie, seria 1 zrobiona" }).click();
-    await expect(pasek).toContainText("1/2");
   });
 });

@@ -20,10 +20,7 @@ import {
 
 import {
   ActionPopover,
-  Button,
-  Chip,
   FIELD,
-  FormDialog,
   MENU_ITEM,
   MENU_ITEM_DANGER,
   MENU_LABEL,
@@ -123,8 +120,6 @@ export function ColumnMenu({
   }
 
   const [nowaOpcja, setNowaOpcja] = React.useState("");
-  // Telefon: zamiast dymku arkusz „Kolumna” (decyzja w chwili otwarcia)
-  const [wArkuszu, setWArkuszu] = React.useState(false);
 
   const meta = FIELD_TYPE_META[field.type];
   const jestWyborem = field.type === "select" || field.type === "status";
@@ -523,16 +518,13 @@ export function ColumnMenu({
   );
 
   return (
-    <>
     <ActionPopover
-      open={open && !wArkuszu}
+      open={open}
       onOpenChange={(o) => {
         if (!o) {
           setPodmenu(null);
           if (!locked) zapiszNazwe();
         }
-        // Telefon (poniżej 800 px): zamiast dymku otwiera się arkusz „Kolumna”; sprawdzamy w chwili otwarcia
-        if (o) setWArkuszu(typeof window.matchMedia === "function" && window.matchMedia("(max-width: 799px)").matches);
         onOpenChange(o);
       }}
       width={260}
@@ -649,107 +641,5 @@ export function ColumnMenu({
 {blokUsun}
       </div>
     </ActionPopover>
-
-      {/* Telefon (CMEditor, „Ustawienia kolumny”): arkusz „Kolumna” z „Gotowe”. Nazwa, typ pola jako chipy w 2 kolumnach,
-          przesuwanie i usuwanie jak w makiecie; reszta menu (sortowanie, filtr, podsumowanie, kalendarz, cykle, opcje,
-          ukrywanie) zostaje poniżej, żeby telefon niczego nie tracił względem webu. Stałe kolumny modułu bez typu, przesuwania i usuwania. */}
-      <FormDialog
-        open={open && wArkuszu}
-        onOpenChange={(o) => {
-          if (!o) {
-            setPodmenu(null);
-            if (!locked) zapiszNazwe();
-          }
-          onOpenChange(o);
-        }}
-        title="Kolumna"
-        phoneClose={false}
-        headerAction={
-          <Button
-            variant="ghost"
-            onClick={() => {
-              // Pole nazwy odmontuje się bez blur, więc zapisujemy nazwę przed zamknięciem
-              setPodmenu(null);
-              if (!locked) zapiszNazwe();
-              onOpenChange(false);
-            }}
-            className="font-semibold"
-          >
-            Gotowe
-          </Button>
-        }
-      >
-        <div className="flex flex-col gap-4 pb-6">
-          {locked ? (
-            <div className="text-base font-medium">{field.name}</div>
-          ) : (
-            <input
-              type="text"
-              value={nazwa}
-              onChange={(e) => setNazwa(e.target.value)}
-              onBlur={zapiszNazwe}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  e.currentTarget.blur();
-                }
-              }}
-              aria-label="Nazwa kolumny"
-              className={FIELD}
-            />
-          )}
-          {!locked && (
-            <>
-              <span className="text-xs font-medium text-muted-foreground">Typ pola</span>
-              <div className="grid grid-cols-2 gap-2">
-                {/* Sekret wybiera się tylko przy dodawaniu pola; zmiana typu z i na Sekret jest zablokowana */}
-                {(Object.keys(FIELD_TYPE_META) as FieldType[])
-                  .filter((t) => t !== "secret")
-                  .map((t) => (
-                    <Chip
-                      key={t}
-                      selected={t === field.type}
-                      disabled={field.isTitle || field.type === "secret" || staly}
-                      onClick={() => {
-                        if (t === field.type) return;
-                        wykonaj(() => onPickType(t));
-                      }}
-                      className="justify-start"
-                    >
-                      {React.createElement(FIELD_TYPE_META[t].Icon, {
-                        size: 16,
-                        "aria-hidden": true,
-                        className: "flex-none text-muted-foreground",
-                      })}
-                      {FIELD_TYPE_META[t].label}
-                    </Chip>
-                  ))}
-              </div>
-              {onMoveLeft && onMoveRight && (
-                <div className="grid grid-cols-2 gap-2">
-                  <Button disabled={firstColumn} onClick={() => wykonaj(onMoveLeft)}>
-                    ← W lewo
-                  </Button>
-                  <Button disabled={lastColumn} onClick={() => wykonaj(onMoveRight)}>
-                    W prawo →
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-          <div ref={menuRef} role="menu" aria-label={`Więcej opcji kolumny ${field.name}`} className="-mx-2 flex flex-col">
-            {blokOpcje}
-            {blokSortFiltr}
-            {blokPodsumowanie}
-            {blokUkryj}
-          </div>
-          {!locked && !staly && (
-            <Button variant="destructive-outline" disabled={field.isTitle} onClick={() => wykonaj(onDelete)}>
-              Usuń kolumnę
-            </Button>
-          )}
-        </div>
-      </FormDialog>
-    </>
   );
 }

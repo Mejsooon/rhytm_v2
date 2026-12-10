@@ -28,7 +28,6 @@ test.describe("strony", () => {
   test("Books z szablonu: wiersz „Czytam” w komórkach, ocena, usunięcie i cofnięcie", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     await zalozKontoStron(page, info.project.name);
     await utworzBooks(page);
 
@@ -90,7 +89,6 @@ test.describe("strony", () => {
   test("widoki: zakładka szablonu i nowy widok z filtra zostają wybrane po odświeżeniu", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     const userId = await zalozKontoStron(page, info.project.name);
     await utworzBooks(page);
     await zasiejWiersze(userId, page.url().split("/").at(-1)!, KSIAZKI);
@@ -134,7 +132,6 @@ test.describe("strony", () => {
   test("grupy: Książki grupowane po Statusie, zwinięcie grupy zostaje po odświeżeniu", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     const userId = await zalozKontoStron(page, info.project.name);
     await utworzBooks(page);
     await zasiejWiersze(userId, page.url().split("/").at(-1)!, KSIAZKI);
@@ -167,7 +164,6 @@ test.describe("strony", () => {
   test("tablica: Projekty, przeciągnięcie karty do „Zrobione” zmienia Status i zostaje po odświeżeniu", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     const userId = await zalozKontoStron(page, info.project.name);
     await utworzProjekty(page);
     await zasiejWiersze(userId, page.url().split("/").at(-1)!, [
@@ -199,7 +195,6 @@ test.describe("strony", () => {
   test("CSV: import pliku z Excela (BOM, „;”, polskie liczby i daty) i eksport całej tabeli", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     await zalozKontoStron(page, info.project.name);
     await utworzBooks(page);
     const idStrony = page.url().split("/").at(-1)!;
@@ -272,7 +267,6 @@ test.describe("strony", () => {
   test("zaznaczanie: trzy wiersze → „Usuń” → „Cofnij” przywraca wszystkie", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     const userId = await zalozKontoStron(page, info.project.name);
     await utworzBooks(page);
     await zasiejWiersze(userId, page.url().split("/").at(-1)!, KSIAZKI);
@@ -298,7 +292,6 @@ test.describe("strony", () => {
   });
 
   test("Books: cel roczny z kafelka „Przeczytane” zostaje po odświeżeniu", async ({ page }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     await zalozKontoStron(page, info.project.name);
     await utworzBooks(page);
 
@@ -320,7 +313,6 @@ test.describe("strony", () => {
   });
 
   test("Subscriptions: szablon, kwota, cykl, sumy", async ({ page }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     await zalozKontoStron(page, info.project.name);
     await utworzSubscriptions(page);
     // Moduł startuje w widoku „Karty” (NWMain); pełna tabela jest pod „Tabela”
@@ -379,7 +371,6 @@ test.describe("strony", () => {
   });
 
   test("pole „Kwota cykliczna” z „+” i stopka „Suma / mies.”", async ({ page }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     const userId = await zalozKontoStron(page, info.project.name);
 
     // Moduł Książki z jednym wierszem (nowe pole dostaje wartość w tym wierszu)
@@ -417,7 +408,6 @@ test.describe("strony", () => {
   test("opcje z komórki: „Utwórz «Porzucone»” od razu ją wybiera, zmiana koloru i usunięcie", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     const userId = await zalozKontoStron(page, info.project.name);
     await utworzBooks(page);
 
@@ -514,7 +504,6 @@ test.describe("strony", () => {
   test("szerokość kolumny: strzałka w prawo na uchwycie, trwała po przeładowaniu", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     await zalozKontoStron(page, info.project.name);
     await utworzBooks(page);
 
@@ -536,7 +525,6 @@ test.describe("strony", () => {
   test("„+” przy „Moduły” w pasku bocznym dodaje moduł z katalogu", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     await zalozKontoStron(page, info.project.name);
 
     const pasek = page.getByRole("navigation", { name: "Główna nawigacja", exact: true });
@@ -564,7 +552,6 @@ test.describe("strony", () => {
   test("tabela modułu: zmiana typu kolumny Autor Tekst → Liczba, stopka sumy", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     await zalozKontoStron(page, info.project.name);
     await utworzBooks(page);
 
@@ -607,7 +594,6 @@ test.describe("strony", () => {
   test("ikona strony: menu strony w pasku → „Zmień ikonę” → „rakieta” → rocket → ikona w sidebarze", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     await zalozKontoStron(page, info.project.name);
     await utworzBooks(page);
 
@@ -628,7 +614,6 @@ test.describe("strony", () => {
   test("kosz: usunięcie strony → znika z sidebaru → Ustawienia → Kosz → Przywróć → wraca", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
     await zalozKontoStron(page, info.project.name);
     await utworzBooks(page);
 
@@ -668,179 +653,11 @@ test.describe("strony", () => {
     await expect(page.getByText("Kosz jest pusty.")).toBeVisible();
   });
 
-  // MNBooks i MRowDetail (Książki): „+” zakłada wiersz i otwiera arkusz, pola zapisują się od razu
-  test("telefon 390 px: Książki — „+”, tytuł w arkuszu, Status „Czytam” i Postęp 40 → wiersz w grupie Czytam z 40%", async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== "mobile", "układ telefonu");
-    await zalozKontoStron(page, info.project.name);
-    await utworzBooks(page);
-    await expect(page.getByText("Brak książek. Dodaj pierwszą przyciskiem +.")).toBeVisible();
-
-    await page.getByRole("button", { name: "Dodaj książkę", exact: true }).filter({ visible: true }).click();
-    const arkusz = page.getByRole("dialog", { name: "Książka" });
-    await expect(arkusz).toBeVisible();
-
-    // Tytuł: stuknięcie zmienia go w pole, Enter zapisuje
-    await arkusz.getByRole("button", { name: "Bez tytułu" }).click();
-    const tytul = arkusz.getByRole("textbox", { name: "Tytuł", exact: true });
-    await tytul.fill("Diuna");
-    await tytul.press("Enter");
-    await expect(arkusz.getByRole("button", { name: "Diuna" })).toBeVisible();
-
-    // Status: lista opcji, wybór zapisuje i zamyka
-    await arkusz.getByRole("button", { name: /^Status: / }).click();
-    await arkusz.getByRole("button", { name: "Czytam", exact: true }).click();
-    await expect(arkusz.getByRole("button", { name: "Status: Czytam" })).toBeVisible();
-
-    // Postęp: pole liczby
-    await arkusz.getByRole("button", { name: /^Postęp: / }).click();
-    const postep = arkusz.getByRole("textbox", { name: "Postęp", exact: true });
-    await postep.fill("40");
-    await postep.press("Enter");
-    await expect(arkusz.getByRole("button", { name: "Postęp: 40%" })).toBeVisible();
-    await arkusz.getByRole("button", { name: "Zamknij" }).click();
-    await expect(arkusz).toBeHidden();
-
-    // Grupa „Czytam” (plakietka z nazwą statusu) z wierszem i postępem; także po odświeżeniu
-    const czytam = page.locator("section").filter({ has: page.getByText("Czytam", { exact: true }) }).filter({ visible: true });
-    await expect(czytam.getByRole("button", { name: /Diuna/ })).toContainText("40%");
-    // Trzy zapisy (tytuł, Status, Postęp) muszą dojść przed odświeżeniem
-    await page.waitForLoadState("networkidle");
-    await page.reload();
-    await expect(czytam.getByRole("button", { name: /Diuna/ })).toContainText("40%");
-  });
-
-  // MNSubs i MNSubAdd (Subskrypcje): ekran telefonu z tego samego magazynu co tabela, nowa subskrypcja w arkuszu
-  test("telefon 390 px: Subskrypcje — ekran MNSubs, subskrypcja dodana w arkuszu „Nowa subskrypcja”, suma miesięczna", async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== "mobile", "układ telefonu");
-    await zalozKontoStron(page, info.project.name);
-    await utworzSubscriptions(page);
-
-    await expect(page.getByRole("heading", { name: "Subskrypcje", level: 1 }).filter({ visible: true }).first()).toBeVisible();
-    // Dwa układy są w DOM, więc zawężamy do widocznych
-    const suma = page.getByRole("region", { name: "Suma subskrypcji" }).filter({ visible: true });
-    await expect(suma).toContainText("0,00 zł");
-
-    // Czarny „+” otwiera arkusz; zły format ceny daje błąd i nic nie zapisuje
-    await page.getByRole("button", { name: "Dodaj subskrypcję" }).filter({ visible: true }).click();
-    const arkusz = page.getByRole("dialog", { name: "Nowa subskrypcja" });
-    await arkusz.getByLabel("Nazwa", { exact: true }).fill("Netflix");
-    await arkusz.getByLabel("Cena", { exact: true }).fill("1e3");
-    await arkusz.getByRole("button", { name: "Dodaj subskrypcję" }).click();
-    await expect(arkusz.getByText("Podaj cenę większą od zera, np. 29,99.")).toBeVisible();
-    await arkusz.getByLabel("Cena", { exact: true }).fill("43,5");
-    await arkusz.getByRole("button", { name: "Dodaj subskrypcję" }).click();
-    await expect(arkusz).toBeHidden();
-
-    // Wiersz na liście i suma w karcie
-    const lista = page.getByRole("group", { name: "Lista subskrypcji" }).filter({ visible: true });
-    await expect(lista.getByRole("button", { name: /Netflix/ })).toContainText("43,50 zł/ mies.");
-    await expect(suma).toContainText("43,50 zł");
-    await expect(page.getByText("1 aktywna", { exact: true }).filter({ visible: true })).toBeVisible();
-
-    // Cykl „Co rok”: 12,00 zł rocznie to 1,00 zł miesięcznie; przełącznik „Rok” pokazuje 43,50 × 12 + 12,00 = 534,00 zł
-    await page.getByRole("button", { name: "Dodaj subskrypcję" }).filter({ visible: true }).click();
-    await arkusz.getByLabel("Nazwa", { exact: true }).fill("Domena");
-    await arkusz.getByLabel("Cena", { exact: true }).fill("12");
-    await arkusz.getByRole("radio", { name: "Co rok" }).click();
-    await arkusz.getByRole("button", { name: "Dodaj subskrypcję" }).click();
-    await expect(arkusz).toBeHidden();
-    await expect(lista.getByRole("button", { name: /Domena/ })).toContainText("12,00 zł/ rok");
-    await expect(suma).toContainText("44,50 zł");
-    await suma.getByRole("radio", { name: "Rok" }).click();
-    await expect(suma).toContainText("Rocznie");
-    await expect(suma).toContainText("534,00 zł");
-  });
-
   test("/strony i /strony/nowa prowadzą do ekranu „Więcej”", async ({ page }, info) => {
     await zalozKontoStron(page, info.project.name);
     await page.goto("/strony/nowa");
     await expect(page).toHaveURL(/\/wiecej$/);
     await page.goto("/strony");
     await expect(page).toHaveURL(/\/wiecej$/);
-  });
-
-  test("telefon 390 px: moduł dodany na ekranie Moduły, ukryty przełącznikiem i przywrócony", async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== "mobile", "układ telefonu");
-    const userId = await zalozKontoStron(page, info.project.name);
-    // Żywe moduły Książki w bazie (ukrycie nie usuwa, przywrócenie nie zakłada nowego)
-    const stan = async () => {
-      const { data, error } = await adminClient()
-        .from("pages")
-        .select("id, hidden")
-        .eq("user_id", userId)
-        .eq("template_key", "books")
-        .is("deleted_at", null);
-      if (error) throw error;
-      return data;
-    };
-
-    await page.goto("/wiecej/moduly");
-    const dodaj = page.getByRole("button", { name: "Dodaj: Książki" });
-    const przelacznik = page.getByRole("switch", { name: "Książki" });
-    await dodaj.click();
-    await expect(przelacznik).toHaveAttribute("aria-checked", "true");
-    await expect.poll(async () => (await stan()).length).toBe(1);
-    const [{ id }] = await stan();
-
-    // Przełącznik ukrywa moduł: wraca do „Do dodania”, znika z „Więcej”, dane zostają
-    await przelacznik.click();
-    await expect(dodaj).toBeVisible();
-    await expect(przelacznik).toHaveCount(0);
-    await expect.poll(stan).toEqual([{ id, hidden: true }]);
-    await page.goto("/wiecej");
-    await expect(page.getByRole("link", { name: /^Hasła/ })).toBeVisible();
-    await expect(page.getByRole("link", { name: /^Książki/ })).toHaveCount(0);
-
-    // „Dodaj” przywraca ten sam moduł
-    await page.goto("/wiecej/moduly");
-    await dodaj.click();
-    await expect(przelacznik).toHaveAttribute("aria-checked", "true");
-    await expect.poll(stan).toEqual([{ id, hidden: false }]);
-    await page.goto("/wiecej");
-    await expect(page.getByRole("link", { name: /^Książki/ })).toHaveAttribute("href", `/strony/${id}`);
-  });
-
-  test("telefon 390 px: przeciągnięcie modułu w dół za uchwyt zmienia kolejność na stałe", async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== "mobile", "układ telefonu");
-    await zalozKontoStron(page, info.project.name);
-
-    // Trzy moduły; każdy kolejny dopiero po zapisie poprzedniego (przyciski są zablokowane w trakcie)
-    await page.goto("/wiecej/moduly");
-    for (const nazwa of ["Książki", "Projekty", "Strony WWW"]) {
-      await page.getByRole("button", { name: `Dodaj: ${nazwa}` }).click();
-      await expect(page.getByRole("switch", { name: nazwa })).toBeVisible();
-    }
-    const lista = page.getByRole("list", { name: "Włączone moduły" });
-    // Nazwy wierszy: Hasła (stałe, pierwsze) i trzy moduły w bieżącej kolejności
-    const nazwy = lista.locator("li b");
-    await expect(nazwy).toHaveCount(4);
-    const [, a, b, c] = await nazwy.allTextContents();
-
-    // Uchwyt pierwszego modułu w dół o dwa wiersze (prawdziwe zdarzenia wskaźnika)
-    const uchwyt = lista.getByRole("button", { name: `Zmień kolejność: ${a}` });
-    const ramka = (await uchwyt.boundingBox())!;
-    const wysokosc = (await lista.getByRole("listitem").nth(1).boundingBox())!.height;
-    const x = ramka.x + ramka.width / 2;
-    const y = ramka.y + ramka.height / 2;
-    const zapis = page.waitForResponse(AKCJA_SERWERA);
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x, y + wysokosc, { steps: 5 });
-    await page.mouse.move(x, y + 2 * wysokosc, { steps: 5 });
-    await page.mouse.up();
-    await zapis;
-    await expect(nazwy).toHaveText(["Hasła", b, c, a]);
-
-    // Kolejność z bazy po odświeżeniu
-    await page.reload();
-    await expect(nazwy).toHaveText(["Hasła", b, c, a]);
   });
 });

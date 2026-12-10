@@ -33,7 +33,6 @@ import {
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
 // Etykiety chipów jak w makiecie („Długi”); tytuł sesji w bazie to pełna etykieta rodzaju.
-// Wspólne z arkuszem telefonu (MRunNew)
 export const RODZAJE: { kind: RunKind; label: string }[] = [
   { kind: "easy", label: "Spokojny" },
   { kind: "tempo", label: "Tempo" },
@@ -123,7 +122,7 @@ export function RunDialog({
 
   async function zapisz() {
     if (pending) return;
-    // Zły zapis łapiemy przed serwerem (wspólne z MRunNew); zakresy (0 km, > 24 h) sprawdza saveRun
+    // Zły zapis łapiemy przed serwerem; zakresy (0 km, > 24 h) sprawdza saveRun
     const formularz = runFormInput({
       id: item?.sessionId ?? null,
       kind,

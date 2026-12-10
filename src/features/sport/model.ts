@@ -142,7 +142,7 @@ export function runKcal(
   return Math.round(((vo2 * weightKg * minuty) / 1000) * 5);
 }
 
-// Formularz biegu (RunDialog na webie i MRunNew na telefonie) → ładunek saveRun albo błędy pól.
+// Formularz biegu (RunDialog) → ładunek saveRun albo błędy pól.
 // Puste pole to null (bieg bez czasu jest planem); zakresy (0 km, > 24 h) sprawdza saveRun.
 export function runFormInput(form: {
   id: string | null; // null = nowy bieg
