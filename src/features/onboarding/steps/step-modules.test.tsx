@@ -41,9 +41,6 @@ describe("StepModules", () => {
     const user = userEvent.setup();
     render(<Kreator />);
     expect(screen.getByRole("heading", { level: 1, name: "Dodaj moduły" })).toBeInTheDocument();
-    // Opis: web o „+” w pasku bocznym, telefon (MN) o zakładce „Więcej”
-    expect(screen.getByText(/przyciskiem „\+” w pasku bocznym/)).toHaveClass("max-[799px]:hidden");
-    expect(screen.getByText(/w zakładce „Więcej”/)).toHaveClass("min-[800px]:hidden");
     const stale = within(screen.getByRole("list", { name: "Zawsze w aplikacji" }));
     expect(stale.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       "Dziś",

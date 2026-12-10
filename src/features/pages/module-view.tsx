@@ -81,7 +81,6 @@ export function ModuleView({ data }: { data: LoadedPage }) {
       <ModuleHeader
         title={sciezka}
         webParent="Moduły"
-        webOnly
         webAction={
           pierwszaTabela &&
           szablon && (
@@ -93,11 +92,11 @@ export function ModuleView({ data }: { data: LoadedPage }) {
         }
       />
       {/* S2Table: 24 px dookoła, 16 px między sekcjami; web (NWTable): 30 px 32 px, 20 px między sekcjami */}
-      <div className="box-border flex w-full min-w-0 flex-col gap-3 px-6 pt-6 pb-40 max-[799px]:gap-2.5 max-[799px]:px-4 max-[799px]:pt-2 max-[799px]:pb-6 min-[800px]:gap-5 min-[800px]:px-8 min-[800px]:pt-[30px]">
+      <div className="box-border flex w-full min-w-0 flex-col pb-40 gap-5 px-8 pt-[30px]">
         {/* Tytuł; grupa „tytul” pokazuje po najechaniu przycisk ikony. */}
         <div className="group/tytul relative flex flex-col">
           {/* Nad tytułem, w odstępie od nagłówka — bez przesuwania układu S2Table */}
-          <div className="absolute -top-6 left-0 max-[799px]:hidden">
+          <div className="absolute -top-6 left-0">
             <ActionPopover
               open={wyborIkony}
               onOpenChange={setWyborIkony}

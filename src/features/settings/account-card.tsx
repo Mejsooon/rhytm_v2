@@ -87,7 +87,7 @@ export function AccountCard({
           </CardDescription>
         </div>
       </CardHeader>
-      <CardContent className="max-[799px]:px-4">
+      <CardContent>
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 font-medium">

@@ -82,9 +82,9 @@ export function CalendarView({
   // Aktualna godzina w strefie profilu, liczona na serwerze; użyją jej widoki z linią „teraz”
   nowMinutes: number;
   data: CalendarData;
-  // ?nowy=blok&data&godzina&tytul — okno nowego bloku otwarte od razu (web okno, telefon arkusz)
+  // ?nowy=blok&data&godzina&tytul — okno nowego bloku otwarte od razu
   newBlock?: { date: IsoDate; startMin: number; title: string } | null;
-  // Odnowienia subskrypcji z loadRenewals (te same dane dla webu i telefonu: dzień, tydzień, miesiąc)
+  // Odnowienia subskrypcji z loadRenewals (dzień, tydzień, miesiąc)
   renewals?: RenewalsData;
   // Ustawienia i warstwy z profilu
   settings?: CalendarSettings;
@@ -558,7 +558,7 @@ export function CalendarView({
 
   return (
     <>
-      <div className="flex min-h-0 flex-col min-[800px]:h-dvh min-[800px]:bg-white">
+      <div className="flex min-h-0 flex-col h-dvh bg-white">
         <CalendarHeader
           view={view}
           date={date}
@@ -572,7 +572,7 @@ export function CalendarView({
           onNewBlock={nowyBlokDzis}
         />
         {/* Web (.page): siatka wypełnia resztę okna, pod nią podpowiedź z makiety */}
-        <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-7 pb-8 max-[799px]:hidden">
+        <div className="flex min-h-0 flex-1 flex-col gap-3.5 px-7 pb-8">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {agenda && (
           <AgendaView

@@ -313,21 +313,11 @@ describe("PageMenu", () => {
     const { DeletePageDialog } = await import("./delete-page-dialog");
     render(<DeletePageDialog page={strona("b", "Books", { rowCount: 3 })} open onOpenChange={vi.fn()} onDeleted={vi.fn()} />);
     const okno = screen.getByRole("alertdialog");
-    expect(okno.className).toContain("min-[800px]:shadow-pop");
+    expect(okno.className).toContain("shadow-pop");
     expect(okno.className).toContain("w-[min(400px,calc(100%-32px))]");
     const usun = within(okno).getByRole("button", { name: "Usuń" });
     expect(usun.querySelector("svg")).not.toBeNull();
-    expect(usun.parentElement?.className).toContain("min-[800px]:bg-black/[.025]");
+    expect(usun.parentElement?.className).toContain("bg-black/[.025]");
   });
 
-  it("na telefonie okno usuwania to arkusz od dołu z uchwytem, a opis jest powiązany przez aria-describedby", async () => {
-    const { DeletePageDialog } = await import("./delete-page-dialog");
-    render(<DeletePageDialog page={strona("b", "Books", { rowCount: 3 })} open onOpenChange={vi.fn()} onDeleted={vi.fn()} />);
-    const okno = screen.getByRole("alertdialog");
-    expect(okno).toHaveClass("max-[799px]:inset-x-0", "max-[799px]:bottom-0", "max-[799px]:rounded-t-2xl", "max-[799px]:rounded-b-none");
-    expect(okno.querySelector(".m-grab")).toHaveClass("min-[800px]:hidden");
-    const opis = screen.getByText(/do kosza na 30 dni/);
-    expect(opis.id).not.toBe("");
-    expect(okno).toHaveAttribute("aria-describedby", opis.id);
-  });
 });

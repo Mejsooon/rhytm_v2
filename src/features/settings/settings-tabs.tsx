@@ -6,57 +6,41 @@ import { cn } from "@/lib/utils";
 
 export const SETTINGS_TABS: readonly {
   slug: "ogolne" | "konto" | "plan" | "sejf" | "powiadomienia" | "kalendarz";
-  // Grupa tylko w indeksie telefonu (CMSettings); poziome zakładki weba (NWSettings) grup nie mają
-  group: "Konto" | "Moduły";
   label: string;
   description: string;
   // Opis dla konta Pro (tylko Plan i płatności)
   descriptionPro?: string;
-  // Opis pod nazwą w indeksie ustawień na telefonie (CMSettings, `.hint`)
-  phoneHint: string;
 }[] = [
   {
     slug: "ogolne",
-    group: "Konto",
     label: "Ogólne",
     description: "Profil, cele oraz wygląd i region aplikacji.",
-    phoneHint: "Profil, cele, kosz",
   },
   {
     slug: "konto",
-    group: "Konto",
     label: "Konto i bezpieczeństwo",
     description: "E-mail, hasło, zalogowane urządzenia i Twoje dane.",
-    phoneHint: "Hasło, sesje, eksport, usunięcie konta",
   },
   {
     slug: "plan",
-    group: "Konto",
     label: "Plan i płatności",
     description: "Twój plan, wykorzystanie limitów i faktury.",
     descriptionPro: "Twój plan, metoda płatności i faktury.",
-    phoneHint: "Free i Pro, limity",
   },
   {
     slug: "powiadomienia",
-    group: "Konto",
     label: "Powiadomienia",
     description: "Co, kiedy i na którym urządzeniu ma Ci przypominać.",
-    phoneHint: "Push, cicha noc, urządzenia",
   },
   {
     slug: "kalendarz",
-    group: "Moduły",
     label: "Kalendarz",
     description: "Domyślny widok, siatka godzin i kategorie bloków.",
-    phoneHint: "Widok, godziny i kategorie",
   },
   {
     slug: "sejf",
-    group: "Moduły",
     label: "Sejf",
     description: "Blokada, hasło główne i odzyskiwanie dostępu do modułu Hasła.",
-    phoneHint: "Hasło główne do modułu Hasła",
   },
 ];
 
@@ -78,7 +62,7 @@ export function SettingsTabs({ active, plan }: { active: SettingsTabSlug; plan?:
   return (
     <nav
       aria-label="Sekcje ustawień"
-      className="flex flex-wrap gap-[22px] border-b border-black/[.08] max-[799px]:hidden"
+      className="flex flex-wrap gap-[22px] border-b border-black/[.08]"
     >
       {SETTINGS_TABS.map((tab) => {
         const aktywna = tab.slug === active;

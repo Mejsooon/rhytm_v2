@@ -63,18 +63,18 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
             <CardDescription>{pro ? "Wszystko bez limitów." : "Bez karty i bez limitu czasu."}</CardDescription>
           </div>
         </CardHeader>
-        <dl className="m-0 flex flex-col gap-3 px-6 pb-6 max-[799px]:px-4 min-[800px]:gap-0 min-[800px]:pb-3">
+        <dl className="m-0 flex flex-col px-6 gap-0 pb-3">
           {NAZWY.map(([k, nazwa]) => {
             const pelne = !pro && usage[k] >= LIMITS[k];
             return (
               <div
                 key={k}
                 className={cn(
-                  "grid grid-cols-[1fr_1fr_auto] items-center gap-3 min-[800px]:min-h-10 min-[800px]:grid-cols-[140px_minmax(0,1fr)_80px] min-[800px]:gap-4 min-[800px]:border-t min-[800px]:border-black/[.06]",
+                  "grid items-center min-h-10 grid-cols-[140px_minmax(0,1fr)_80px] gap-4 border-t border-black/[.06]",
                   // makieta Free: Szablony treningów na górze (tylko web)
-                  !pro && k === "templates" && "min-[800px]:order-first",
+                  !pro && k === "templates" && "order-first",
                   // pierwszy widoczny wiersz bez kreski
-                  k === (pro ? "pages" : "templates") && "min-[800px]:border-t-0",
+                  k === (pro ? "pages" : "templates") && "border-t-0",
                 )}
               >
                 <dt className="font-medium">{nazwa}</dt>
@@ -97,13 +97,13 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
 
       {!pro && (
         <section className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3 max-[799px]:px-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="m-0 text-base font-semibold">Porównaj plany</h2>
             {/* .seg z makiety: przyciski z aria-pressed, w „Rocznie” plakietka (Segment przyjmuje tylko tekst) */}
             <div
               role="group"
               aria-label="Okres rozliczenia"
-              className="inline-flex gap-1 rounded-[10px] bg-black/[.05] p-[3px] max-[799px]:hidden"
+              className="inline-flex gap-1 rounded-[10px] bg-black/[.05] p-[3px]"
             >
               {[false, true].map((roczny) => (
                 <button
@@ -124,7 +124,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
               ))}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4 max-[799px]:grid-cols-1">
+          <div className="grid grid-cols-2 gap-4">
             <Card className="flex flex-col gap-4 p-5">
               <div className="flex items-center justify-between">
                 <b className="text-base font-semibold">Free</b>
@@ -159,7 +159,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
         </section>
       )}
 
-      <Card className="max-[799px]:hidden">
+      <Card>
         <CardHeader>
           <div>
             <CardTitle as="h2">Metoda płatności</CardTitle>
@@ -170,12 +170,12 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
             </CardDescription>
           </div>
         </CardHeader>
-        <div className="px-6 pb-5 text-[13px] text-muted-foreground max-[799px]:px-4 min-[800px]:p-4">
+        <div className="text-[13px] text-muted-foreground p-4">
           Brak zapisanej metody płatności.
         </div>
       </Card>
 
-      <Card className="max-[799px]:hidden">
+      <Card>
         <CardHeader>
           <div>
             <CardTitle as="h2">Faktury</CardTitle>
@@ -186,7 +186,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
             </CardDescription>
           </div>
         </CardHeader>
-        <div className="flex flex-col items-center gap-1 px-6 pt-4 pb-6 text-center max-[799px]:px-4 min-[800px]:py-6">
+        <div className="flex flex-col items-center gap-1 px-6 text-center py-6">
           <b className="font-medium">Brak faktur</b>
           {!pro && <span className="text-[13px] text-muted-foreground">Pojawią się tu po pierwszej płatności.</span>}
         </div>
@@ -194,7 +194,7 @@ export function PlanView({ plan, usage }: { plan: Plan; usage: Record<LimitKind,
 
       {pro && (
         <>
-          <Card className="max-[799px]:hidden">
+          <Card>
             <CardHeader className="items-center gap-6 pb-5">
               <div>
                 <CardTitle as="h2">Anuluj subskrypcję</CardTitle>

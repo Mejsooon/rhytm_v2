@@ -36,7 +36,7 @@ export function SubscriptionsView({ data }: { data: LoadedPage }) {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className="max-[799px]:hidden">
+      <div>
         <ModuleHeader
           title={szablon.name}
           webAction={
@@ -50,12 +50,12 @@ export function SubscriptionsView({ data }: { data: LoadedPage }) {
           }
         />
       </div>
-      <div className="flex w-full min-w-0 flex-col gap-4 px-6 pt-6 pb-10 max-[799px]:px-4 max-[799px]:pt-2">
-        <div className="max-[799px]:hidden">
+      <div className="flex w-full min-w-0 flex-col gap-4 px-6 pt-6 pb-10">
+        <div>
           <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em]">{szablon.name}</h1>
           <p className="mt-1 mb-0 text-sm text-muted-foreground">{szablon.desc}</p>
         </div>
-        {widok === "tabela" && <div className="max-[799px]:hidden">{przelacznik}</div>}
+        {widok === "tabela" && <div>{przelacznik}</div>}
         {blok && (
           <PageTable
             block={blok}

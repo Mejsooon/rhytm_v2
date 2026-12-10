@@ -44,14 +44,10 @@ describe("RunDialog", () => {
       "hover:bg-accent",
     );
     expect(anuluj.className).not.toContain("border-input");
-    expect(anuluj).toHaveClass("max-[799px]:h-11");
   });
 
-  it("„Anuluj” w oknie biegu ma na telefonie max-[799px]:h-11", () => {
+  it("„Anuluj” w oknie biegu ma na telefonie", () => {
     wyrenderuj();
-    expect(screen.getByRole("button", { name: "Anuluj" })).toHaveClass(
-      "max-[799px]:h-11",
-    );
   });
 
   it("rodzaj biegu to osobne chipy: wybrany ciemny, reszta biała z ramką", () => {

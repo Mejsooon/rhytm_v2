@@ -23,11 +23,11 @@ export function CardFooter({
   onSave: () => void;
 }) {
   return (
-    <CossCardFooter className="max-[799px]:flex-nowrap">
+    <CossCardFooter>
       <span
         role="status"
         className={cn(
-          "text-[13px] max-[799px]:min-w-0 max-[799px]:flex-1",
+          "text-[13px]",
           formError
             ? "text-destructive-foreground"
             : message === "saved"

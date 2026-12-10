@@ -95,7 +95,7 @@ export function Dropdown<T extends string>({
           className={cn(
             FIELD,
             "flex cursor-pointer items-center justify-between gap-2 text-left aria-expanded:border-ring aria-expanded:shadow-halo",
-            compact && "inline-flex h-7 w-auto justify-start gap-1.5 px-2 text-xs whitespace-nowrap max-[799px]:h-11 max-[799px]:text-xs",
+            compact && "inline-flex h-7 w-auto justify-start gap-1.5 px-2 text-xs whitespace-nowrap",
           )}
         >
           {wybrana ? (
@@ -168,7 +168,7 @@ export function Dropdown<T extends string>({
                   onClick={() => wybierz(i)}
                   onMouseMove={() => setAktywny(i)}
                   className={cn(
-                    "flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 text-left text-sm font-normal text-foreground max-[799px]:min-h-11 max-[799px]:text-[15px]",
+                    "flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 text-left text-sm font-normal text-foreground",
                     i === aktywny && "bg-accent",
                     zaznaczona && "font-medium",
                   )}

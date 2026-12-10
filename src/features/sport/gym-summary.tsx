@@ -108,8 +108,8 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       dopisek: procent === null ? null : `${procent > 0 ? "↑ " : procent < 0 ? "↓ " : ""}${Math.abs(procent)}% vs poprzedni`,
       tone: procent !== null && procent > 0 ? "text-success" : "",
     },
-    { k: "Serie", v: String(zrobione.length), dopisek: zPlanu === null ? null : `${zPlanu} zgodnie z planem`, tone: "max-[799px]:hidden" },
-    { k: "Trudność", v: session.difficulty === null ? "—" : `${session.difficulty} / 10`, dopisek: session.note ? `„${session.note}”` : null, tone: "max-[799px]:hidden" },
+    { k: "Serie", v: String(zrobione.length), dopisek: zPlanu === null ? null : `${zPlanu} zgodnie z planem`, tone: "" },
+    { k: "Trudność", v: session.difficulty === null ? "—" : `${session.difficulty} / 10`, dopisek: session.note ? `„${session.note}”` : null, tone: "" },
   ];
 
   async function wyslij(akcja: () => Promise<ActionResult>): Promise<ActionResult | null> {
@@ -143,8 +143,8 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
 
   return (
     <div data-testid="gym" className="flex min-w-0 flex-col">
-      <header className="flex min-h-[52px] items-center gap-2 border-b border-border px-2 py-1.5 min-[800px]:px-6">
-        <nav aria-label="Okruszki" className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground max-[799px]:hidden">
+      <header className="flex min-h-[52px] items-center gap-2 border-b border-border py-1.5 px-6">
+        <nav aria-label="Okruszki" className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground">
           <HeaderSidebarToggle />
           <Link href={powrot} className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">
             Sport
@@ -180,19 +180,19 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
             Usuń trening
           </button>
         </ActionPopover>
-        <Button onClick={onEdit} className="max-[799px]:hidden">
+        <Button onClick={onEdit}>
           <Pencil size={16} aria-hidden="true" />
           Edytuj
         </Button>
-        <Button variant="primary" disabled={czeka} onClick={() => void skopiuj()} className="max-[799px]:hidden">
+        <Button variant="primary" disabled={czeka} onClick={() => void skopiuj()}>
           Powtórz trening
         </Button>
       </header>
 
-      <div className="box-border grid w-full items-start gap-4 p-4 max-[799px]:hidden min-[800px]:p-6 min-[1100px]:grid-cols-[minmax(0,1fr)_340px] min-[1100px]:gap-6">
+      <div className="box-border grid w-full items-start gap-4 p-6 min-[1100px]:grid-cols-[minmax(0,1fr)_340px] min-[1100px]:gap-6">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span aria-hidden="true" className="grid size-11 flex-none place-items-center rounded-[9px] bg-black/[.06] text-soft-foreground max-[799px]:hidden">
+            <span aria-hidden="true" className="grid size-11 flex-none place-items-center rounded-[9px] bg-black/[.06] text-soft-foreground">
               <Dumbbell size={20} />
             </span>
             <div className="min-w-0 flex-1">
@@ -205,11 +205,11 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
               ✓ zakończony
             </StatusBadge>
           </div>
-          <div className="grid grid-cols-2 gap-2 min-[800px]:grid-cols-4 min-[800px]:gap-3">
+          <div className="grid grid-cols-4 gap-3">
             {kafle.map((k) => (
-              <div key={k.k} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-white p-3 min-[800px]:px-4 min-[800px]:py-3.5">
+              <div key={k.k} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-white p-3 px-4 py-3.5">
                 <span className="text-xs text-muted-foreground">{k.k}</span>
-                <b data-testid={`kafel-${k.k}`} className="text-xl font-semibold tracking-[-0.02em] tabular-nums min-[800px]:text-2xl">
+                <b data-testid={`kafel-${k.k}`} className="font-semibold tracking-[-0.02em] tabular-nums text-2xl">
                   {k.v}
                 </b>
                 {k.dopisek && <span className={cn("truncate text-xs text-muted-foreground", k.tone)}>{k.dopisek}</span>}
@@ -223,7 +223,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
               <span className="text-xs text-muted-foreground tabular-nums">{plPlural(cwiczenia.length, "ćwiczenie", "ćwiczenia", "ćwiczeń")}</span>
             </div>
             {cwiczenia.map((c) => (
-              <div key={c.id} className="flex items-center gap-3 border-t border-black/[.06] px-4 py-3 min-[800px]:items-start">
+              <div key={c.id} className="flex gap-3 border-t border-black/[.06] px-4 py-3 items-start">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Link href={`/sport/cwiczenia/${c.id}`} className="font-medium text-foreground">
@@ -233,7 +233,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                   </div>
                   {c.plan && <div className="text-xs text-muted-foreground tabular-nums">{c.plan}</div>}
                 </div>
-                <div className="flex max-w-[360px] flex-wrap justify-end gap-1 max-[799px]:hidden">
+                <div className="flex max-w-[360px] flex-wrap justify-end gap-1">
                   {c.serie.map((s) => (
                     <StatusBadge key={s.id} tone="gray" className="whitespace-nowrap tabular-nums">
                       {formatSet(s, c.kind) ?? "✓"}
@@ -247,7 +247,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
 
         <div className="flex min-w-0 flex-col gap-4">
           {rekordy.length > 0 && (
-            <Card className="overflow-hidden max-[799px]:hidden">
+            <Card className="overflow-hidden">
               <h2 className="m-0 px-4 py-3.5 text-sm font-semibold">Rekordy z tego treningu</h2>
               {rekordy.map((c) => (
                 <div key={c.id} className="flex items-center gap-3 border-t border-black/[.06] px-4 py-3">
@@ -270,7 +270,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
             </Card>
           )}
           {session.show_in_calendar && (
-            <Card className="flex flex-col gap-2 px-4 py-3.5 max-[799px]:hidden">
+            <Card className="flex flex-col gap-2 px-4 py-3.5">
               <h2 className="m-0 text-sm font-semibold">W kalendarzu</h2>
               <div className="rounded-lg border border-[#525252]/30 bg-[#525252]/[.08] px-2.5 py-1.5 text-[13px]">
                 <b className="font-medium">{session.title}</b> <span className="text-xs text-muted-foreground tabular-nums">{godziny}</span>

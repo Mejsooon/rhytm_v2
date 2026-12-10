@@ -37,14 +37,14 @@ import { NAZWY_PODSUMOWAN } from "./summary-cell";
 const POZYCJA = cn(MENU_ITEM, "disabled:cursor-not-allowed disabled:opacity-[.64] disabled:hover:bg-transparent");
 // Ikona pozycji: lucide 16 px w kolorze muted-foreground
 const IKONA = "size-4 flex-none text-muted-foreground";
-// Podmenu (.pop): obok menu, odstęp 8 px (w prawo albo w lewo, gdy brakuje miejsca); na telefonie pod pozycją
+// Podmenu (.pop): obok menu, odstęp 8 px (w prawo albo w lewo, gdy brakuje miejsca)
 const PODMENU =
-  "absolute top-0 z-10 w-[210px] rounded-lg border border-border bg-white bg-clip-padding p-1 shadow-lg max-[799px]:static max-[799px]:mt-1 max-[799px]:w-auto max-[799px]:shadow-none";
+  "absolute top-0 z-10 w-[210px] rounded-lg border border-border bg-white bg-clip-padding p-1 shadow-lg";
 
 // Menu kolumny z ColumnMenu.dc.html: nazwa, „Typ: … ›”, sort, „Filtruj po tym polu”, „Grupuj po tym polu” (Wybór,
 // Status; S2Table), „Podsumowanie … ›”,
 // „Pokaż w kalendarzu” (tylko Data), „Ukryj kolumnę” i „Usuń pole”. Wyzwalaczem jest nagłówek kolumny;
-// podmenu (typy, podsumowania) otwierają się obok menu, na telefonie pod pozycją.
+// podmenu (typy, podsumowania) otwierają się obok menu.
 // Opcjonalnie (blok PageTable): „Przesuń w lewo / w prawo” i dla Wyboru sekcja „Opcje” z polem „Nowa opcja…”.
 // `locked` (stałe kolumny modułu Hasła): bez zmiany nazwy, typu, przesuwania i usuwania; nagłówek Sekretu
 // ma plakietkę „szyfr.” (S2Passwords.dc.html).
@@ -186,7 +186,7 @@ export function ColumnMenu({
                     type="button"
                     aria-label={`Usuń opcję ${o.label}`}
                     onClick={() => onRemoveOption?.(o.id)}
-                    className="cursor-pointer border-0 bg-transparent p-0 pl-0.5 font-[inherit] text-inherit opacity-60 outline-none focus-visible:shadow-focus max-[799px]:min-h-11 max-[799px]:min-w-11"
+                    className="cursor-pointer border-0 bg-transparent p-0 pl-0.5 font-[inherit] text-inherit opacity-60 outline-none focus-visible:shadow-focus"
                   >
                     ×
                   </button>
@@ -538,7 +538,7 @@ export function ColumnMenu({
           aria-expanded={open}
           // .colbtn: padding 3 × 6 px zjedzony ujemnym marginesem, tło rgba(0,0,0,.05) i ciemny tekst po najechaniu;
           // długa nazwa ucina się wielokropkiem w szerokości kolumny
-          className="-mx-1.5 -my-[3px] inline-flex max-w-[calc(100%+12px)] min-w-0 cursor-pointer items-center rounded-md border-0 bg-transparent px-1.5 py-[3px] font-[inherit] font-medium text-muted-foreground outline-none hover:bg-black/5 hover:text-foreground focus-visible:shadow-focus aria-expanded:bg-black/5 aria-expanded:text-foreground max-[799px]:min-h-11"
+          className="-mx-1.5 -my-[3px] inline-flex max-w-[calc(100%+12px)] min-w-0 cursor-pointer items-center rounded-md border-0 bg-transparent px-1.5 py-[3px] font-[inherit] font-medium text-muted-foreground outline-none hover:bg-black/5 hover:text-foreground focus-visible:shadow-focus aria-expanded:bg-black/5 aria-expanded:text-foreground"
         >
           {/* Ikona typu pola: 14 px, jasnoszara, odstęp 6 px jak w nagłówkach makiety */}
           <meta.Icon

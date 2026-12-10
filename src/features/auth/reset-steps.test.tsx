@@ -114,8 +114,8 @@ describe("ResetSteps", () => {
     expect(pasek.children[1]).toHaveClass("bg-border");
     const wroc = screen.getByRole("link", { name: "Wróć do logowania" });
     expect(wroc).toHaveAttribute("href", "/logowanie");
-    expect(wroc.closest(".border-t")).not.toBeNull();
-    expect(wroc.closest(".border-t")).toHaveClass("bg-black/[.025]");
+    // Stopka karty z panelem: bez tła i ramki (.au-l .foot)
+    expect(wroc.parentElement).toHaveClass("border-0", "bg-transparent", "pt-1");
 
     await user.type(screen.getByLabelText("E-mail"), "ala@przyklad.pl");
     await user.click(screen.getByRole("button", { name: "Wyślij link" }));
@@ -133,18 +133,6 @@ describe("ResetSteps", () => {
     expect(h1).toHaveClass("text-xl", "font-semibold");
     expect(h1).not.toHaveClass("text-[22px]");
     expect(screen.getByRole("button", { name: "Wyślij link" })).toHaveClass("h-9");
-  });
-
-  it("telefon (CMForgot): w kroku 1 opis z ważnością 1 godziny, stopka tylko na webie, formularz jako karta", () => {
-    const { container } = render(<ResetSteps />);
-    expect(screen.getByText("Link działa 1 godzinę.")).toHaveClass(
-      "min-[800px]:hidden",
-    );
-    expect(container.querySelector("form")).toHaveClass("max-[799px]:m-auth-card");
-    // Stopka z „Wróć do logowania” nie zostawia pustego kontenera na telefonie
-    expect(
-      screen.getByRole("link", { name: "Wróć do logowania" }).parentElement,
-    ).toHaveClass("max-[799px]:hidden");
   });
 
   it("panel (web): krok 1 „Zdarza się każdemu.”, po wysłaniu krok 2 „Mail już leci.”", async () => {

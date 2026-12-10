@@ -56,7 +56,7 @@ describe("TableToolbar", () => {
   it("aktywny przycisk jest zielony na webie także po najechaniu i przy otwartym menu", () => {
     renderuj({ group_by: pole("Status").id });
     const klasy = screen.getByRole("button", { name: "Grupuj: Status" }).className;
-    for (const k of ["bg-brand-soft", "hover:bg-brand-soft", "aria-expanded:bg-brand-soft"]) expect(klasy).toContain(`min-[800px]:${k}`);
+    for (const k of ["bg-brand-soft", "hover:bg-brand-soft", "aria-expanded:bg-brand-soft"]) expect(klasy).toContain(k);
   });
 
   it("bez grupowania przycisk to „Grupuj”", () => {

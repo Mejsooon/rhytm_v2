@@ -90,7 +90,7 @@ async function Powloka({
           counts={pasek.counts}
           pinned={pasek.pinned}
         />
-        <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none min-[800px]:bg-[#fafafa]">
+        <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none bg-[#fafafa]">
           <OfflineBar />
           {children}
         </main>
@@ -116,7 +116,7 @@ export function AppShell({
           // Gdy ciasteczko mówi „schowany” (data-sidebar ustawia skrypt w layoucie), szkielet ma szerokość szyny 56 px
           <div
             data-testid="sidebar-skeleton"
-            className="hidden w-[240px] flex-none border-r border-border-soft bg-white min-[800px]:block [html[data-sidebar=collapsed]_&]:w-14 [html[data-sidebar=collapsed]_&]:bg-panel"
+            className="w-[240px] flex-none border-r border-border-soft bg-white block [html[data-sidebar=collapsed]_&]:w-14 [html[data-sidebar=collapsed]_&]:bg-panel"
           />
         }
       >

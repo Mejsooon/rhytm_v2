@@ -40,18 +40,18 @@ import { cn } from "@/lib/utils";
 import { loadPlan, loadUsage } from "@/features/plan/load-plan";
 import { PlanView } from "@/features/plan/plan-view";
 
-// Układ sekcji na webie (NWSettings .st-body section.card:has(>.card-h)); telefon bez zmian (wszystko za min-[800px])
+// Układ sekcji (NWSettings .st-body section.card:has(>.card-h))
 const SEKCJE = [
   // sekcja: kreska u góry zamiast ramki i cienia; do 1100 px jedna kolumna, wyżej tytuł 260 px i treść
-  "min-[800px]:[&>[data-slot=card]]:grid min-[800px]:[&>[data-slot=card]]:grid-cols-1 min-[800px]:[&>[data-slot=card]]:items-start min-[800px]:[&>[data-slot=card]]:gap-y-3.5 min-[800px]:[&>[data-slot=card]]:rounded-none min-[800px]:[&>[data-slot=card]]:border-0 min-[800px]:[&>[data-slot=card]]:border-t min-[800px]:[&>[data-slot=card]]:border-black/[.07] min-[800px]:[&>[data-slot=card]]:bg-transparent min-[800px]:[&>[data-slot=card]]:py-7 min-[800px]:[&>[data-slot=card]]:shadow-none min-[800px]:[&>[data-slot=card]:first-child]:border-t-0 min-[1101px]:[&>[data-slot=card]]:grid-cols-[260px_minmax(0,1fr)] min-[1101px]:[&>[data-slot=card]]:gap-x-10 min-[1101px]:[&>[data-slot=card]]:gap-y-0",
+  "[&>[data-slot=card]]:grid [&>[data-slot=card]]:grid-cols-1 [&>[data-slot=card]]:items-start [&>[data-slot=card]]:gap-y-3.5 [&>[data-slot=card]]:rounded-none [&>[data-slot=card]]:border-0 [&>[data-slot=card]]:border-t [&>[data-slot=card]]:border-black/[.07] [&>[data-slot=card]]:bg-transparent [&>[data-slot=card]]:py-7 [&>[data-slot=card]]:shadow-none [&>[data-slot=card]:first-child]:border-t-0 min-[1101px]:[&>[data-slot=card]]:grid-cols-[260px_minmax(0,1fr)] min-[1101px]:[&>[data-slot=card]]:gap-x-10 min-[1101px]:[&>[data-slot=card]]:gap-y-0",
   // nagłówek: bez paddingu, elementy jeden pod drugim, tytuł 15 px; w szerokim układzie w kolumnie 1 na wysokość sekcji
-  "min-[800px]:[&>[data-slot=card]>[data-slot=card-header]]:flex-col min-[800px]:[&>[data-slot=card]>[data-slot=card-header]]:gap-3 min-[800px]:[&>[data-slot=card]>[data-slot=card-header]]:p-0 min-[800px]:[&>[data-slot=card]>[data-slot=card-header]_h2]:text-[15px] min-[1101px]:[&>[data-slot=card]>[data-slot=card-header]]:col-start-1 min-[1101px]:[&>[data-slot=card]>[data-slot=card-header]]:row-span-6",
+  "[&>[data-slot=card]>[data-slot=card-header]]:flex-col [&>[data-slot=card]>[data-slot=card-header]]:gap-3 [&>[data-slot=card]>[data-slot=card-header]]:p-0 [&>[data-slot=card]>[data-slot=card-header]_h2]:text-[15px] min-[1101px]:[&>[data-slot=card]>[data-slot=card-header]]:col-start-1 min-[1101px]:[&>[data-slot=card]>[data-slot=card-header]]:row-span-6",
   // reszta karty: biała ramka 12 px (w szerokim układzie w kolumnie 2); stopka dokleja się do niej od dołu
-  "min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])]:min-w-0 min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])]:rounded-xl min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])]:border min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])]:border-black/[.08] min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])]:bg-white min-[1101px]:[&>[data-slot=card]>:not([data-slot=card-header])]:col-start-2 min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header]):has(+:not([data-slot=card-header]))]:rounded-b-none min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])+:not([data-slot=card-header])]:rounded-t-none min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])+:not([data-slot=card-header])]:border-t-0 min-[800px]:[&>[data-slot=card]>:not([data-slot=card-header])+:not([data-slot=card-header])]:bg-[#fafafa]",
+  "[&>[data-slot=card]>:not([data-slot=card-header])]:min-w-0 [&>[data-slot=card]>:not([data-slot=card-header])]:rounded-xl [&>[data-slot=card]>:not([data-slot=card-header])]:border [&>[data-slot=card]>:not([data-slot=card-header])]:border-black/[.08] [&>[data-slot=card]>:not([data-slot=card-header])]:bg-white min-[1101px]:[&>[data-slot=card]>:not([data-slot=card-header])]:col-start-2 [&>[data-slot=card]>:not([data-slot=card-header]):has(+:not([data-slot=card-header]))]:rounded-b-none [&>[data-slot=card]>:not([data-slot=card-header])+:not([data-slot=card-header])]:rounded-t-none [&>[data-slot=card]>:not([data-slot=card-header])+:not([data-slot=card-header])]:border-t-0 [&>[data-slot=card]>:not([data-slot=card-header])+:not([data-slot=card-header])]:bg-[#fafafa]",
   // karta tylko z nagłówkiem (Kosz): nagłówek w jednym wierszu z przyciskiem
-  "min-[800px]:[&>[data-slot=card]:not(:has(>:nth-child(2)))]:flex min-[800px]:[&>[data-slot=card]:not(:has(>:nth-child(2)))>[data-slot=card-header]]:w-full min-[800px]:[&>[data-slot=card]:not(:has(>:nth-child(2)))>[data-slot=card-header]]:flex-row min-[800px]:[&>[data-slot=card]:not(:has(>:nth-child(2)))>[data-slot=card-header]]:items-center min-[800px]:[&>[data-slot=card]:not(:has(>:nth-child(2)))>[data-slot=card-header]]:justify-between",
+  "[&>[data-slot=card]:not(:has(>:nth-child(2)))]:flex [&>[data-slot=card]:not(:has(>:nth-child(2)))>[data-slot=card-header]]:w-full [&>[data-slot=card]:not(:has(>:nth-child(2)))>[data-slot=card-header]]:flex-row [&>[data-slot=card]:not(:has(>:nth-child(2)))>[data-slot=card-header]]:items-center [&>[data-slot=card]:not(:has(>:nth-child(2)))>[data-slot=card-header]]:justify-between",
   // elementy poza kartami (link do Konta, widok planu) z odstępem
-  "min-[800px]:[&>:not([data-slot=card])]:mt-5",
+  "[&>:not([data-slot=card])]:mt-5",
 ].join(" ");
 
 // Karty Profil i Cele z zapisanymi wartościami (dane zależą od ciasteczek → connection + Suspense)
@@ -142,7 +142,7 @@ async function Ogolne() {
           </Button>
         </CardHeader>
       </Card>
-      <p className="m-0 text-xs text-muted-foreground max-[799px]:px-4">
+      <p className="m-0 text-xs text-muted-foreground">
         E-mail, hasło, sesje i usunięcie konta są w{" "}
         <Link href="/ustawienia/konto" className="font-medium text-foreground no-underline hover:underline">
           Konto i bezpieczeństwo →
@@ -433,17 +433,11 @@ export default async function ZakladkaPage({
 
   return (
     <>
-      {/* Telefon (CMSettings*): „Wstecz” → indeks /ustawienia i nazwa zakładki na środku; web (NWSettings): okruszki
-          „rhytm / Ustawienia”, a nazwa zakładki jest w poziomych zakładkach */}
-      <ModuleHeader
-        title="Ustawienia"
-        phoneTitle={tab.label}
-        phoneBack={{ href: "/ustawienia", label: "Wstecz" }}
-        phoneCenterTitle
-      />
-      <div className="flex w-full max-w-[1120px] flex-col gap-5 px-6 pt-6 pb-10 max-[799px]:gap-4 max-[799px]:px-4 max-[799px]:pt-4 max-[799px]:pb-6">
+      {/* Okruszki „rhytm / Ustawienia”; nazwa zakładki jest w poziomych zakładkach (NWSettings) */}
+      <ModuleHeader title="Ustawienia" />
+      <div className="flex w-full max-w-[1120px] flex-col gap-5 px-6 pt-6 pb-10">
         {/* .nw-head: tytuł i opis zakładki, po prawej podpis o automatycznym zapisie (tylko web) */}
-        <div className="flex flex-wrap items-start justify-between gap-4 max-[799px]:hidden">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             {/* h2: jedyny h1 strony to okruszki w ModuleHeader */}
             <h2 className="m-0 text-xl leading-7 font-semibold tracking-[-0.015em]">Ustawienia</h2>
@@ -464,7 +458,7 @@ export default async function ZakladkaPage({
         </Suspense>
         {/* Web (NWSettings .st-body): sekcje w dwóch kolumnach (tytuł 260 px, treść w białej ramce), oddzielone kreską;
             karty rozpoznajemy po data-slot. Poniżej 1100 px jedna kolumna. */}
-        <div className={cn("flex min-w-0 flex-col max-[799px]:w-full max-[799px]:gap-4", SEKCJE)}>
+        <div className={cn("flex min-w-0 flex-col", SEKCJE)}>
           {tab.slug === "ogolne" ? (
             <Suspense fallback={null}>
               <Ogolne />

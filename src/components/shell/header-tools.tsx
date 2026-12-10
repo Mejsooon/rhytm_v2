@@ -24,7 +24,7 @@ export function HeaderSidebarToggle() {
     <SidebarTrigger
       aria-label={etykieta}
       title={`${etykieta} · ${mac ? "⌘+\\" : "Ctrl+\\"}`}
-      className="size-7 flex-none text-muted-foreground max-[799px]:hidden [&_svg]:size-[15px]"
+      className="size-7 flex-none text-muted-foreground [&_svg]:size-[15px]"
     />
   );
 }

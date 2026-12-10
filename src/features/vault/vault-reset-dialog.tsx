@@ -56,11 +56,6 @@ export function VaultResetDialog({
       onOpenChange={onOpenChange}
       title="Zresetować sejf?"
       description="Tej operacji nie da się cofnąć."
-      // Telefon (CMVaultReset): tytuł 20 px, opis pod tytułem, przyciski w dwóch równych kolumnach bez szarej stopki
-      titleClassName="max-[799px]:text-xl"
-      descriptionClassName="max-[799px]:block"
-      phoneClose={false}
-      footerClassName="max-[799px]:grid max-[799px]:grid-cols-2 max-[799px]:gap-2.5 max-[799px]:border-t-0 max-[799px]:bg-transparent max-[799px]:px-5 max-[799px]:pt-0"
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -91,29 +86,28 @@ export function VaultResetDialog({
     >
       {/* Jedna karta z dwoma wierszami: web (S2VaultReset) siatka 140 px | reszta, telefon (CMVaultReset) wiersze 48 px
           z etykietą po lewej i wartością po prawej */}
-      <div className="grid grid-cols-[140px_1fr] gap-x-3 gap-y-2 rounded-md border border-black/[.08] p-3 text-sm max-[799px]:flex max-[799px]:flex-col max-[799px]:gap-0 max-[799px]:overflow-hidden max-[799px]:rounded-xl max-[799px]:border-border max-[799px]:px-0 max-[799px]:py-1">
-        <div className="contents max-[799px]:flex max-[799px]:min-h-12 max-[799px]:items-center max-[799px]:gap-3 max-[799px]:px-4">
-          <div className="text-[13px] text-muted-foreground max-[799px]:flex-1 max-[799px]:text-sm max-[799px]:text-foreground">
+      <div className="grid grid-cols-[140px_1fr] gap-x-3 gap-y-2 rounded-md border border-black/[.08] p-3 text-sm">
+        <div className="contents">
+          <div className="text-[13px] text-muted-foreground">
             Zostanie usunięte
           </div>
           <div className="font-medium text-destructive-foreground tabular-nums">
             {liczba === null ? "—" : `${liczba} ${odmiana}`}
           </div>
         </div>
-        <div className="contents max-[799px]:flex max-[799px]:min-h-12 max-[799px]:items-center max-[799px]:gap-3 max-[799px]:px-4">
-          <div className="text-[13px] text-muted-foreground max-[799px]:flex-1 max-[799px]:text-sm max-[799px]:text-foreground">
+        <div className="contents">
+          <div className="text-[13px] text-muted-foreground">
             Zostaje
           </div>
-          <div className="max-[799px]:text-muted-foreground">serwisy, loginy, URL-e i kategorie</div>
+          <div>serwisy, loginy, URL-e i kategorie</div>
         </div>
       </div>
-      <p className="m-0 text-[13px] leading-normal text-muted-foreground max-[799px]:text-xs">
+      <p className="m-0 text-[13px] leading-normal text-muted-foreground">
         Pola „Sekret” zostaną wyczyszczone, a potem ustawisz nowe hasło główne.
       </p>
       <WordConfirm
         word="RESETUJ"
         label="Wpisz RESETUJ, żeby potwierdzić"
-        labelClassName="max-[799px]:text-destructive-foreground"
         confirmLabel="Zresetuj sejf"
         destructive
         hideButton

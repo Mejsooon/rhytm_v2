@@ -315,7 +315,7 @@ describe("HabitDetail", () => {
     expect(od.querySelector("svg")).toBeNull();
     // Kafelki w karcie „hero” (KpiStrip bare): etykieta 13 px / 500
     const etykieta = screen.getByText("Łącznie");
-    expect(etykieta).toHaveClass("text-[13px]", "min-[800px]:font-medium");
+    expect(etykieta).toHaveClass("text-[13px]", "font-medium");
   });
 
   it("kalendarz i notatki to karty z nagłówkiem; pole notatki jak .inp", () => {

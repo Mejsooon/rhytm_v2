@@ -4,7 +4,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ChevronLeft } from "lucide-react";
 
 import { Button, Card } from "@/components/controls";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
@@ -40,14 +39,7 @@ export function HabitsArchive({ data }: { data: HabitsPageData }) {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <header className="m-head px-2 min-[800px]:hidden">
-        <Link href="/nawyki" aria-label="Wstecz" className="grid size-11 flex-none place-items-center text-foreground">
-          <ChevronLeft size={20} aria-hidden="true" />
-        </Link>
-        <h1 className="m-title flex-1 text-center">Archiwum</h1>
-        <span className="w-11" />
-      </header>
-      <header className="flex min-h-14 items-center gap-1.5 border-b border-border px-6 text-sm text-muted-foreground max-[799px]:hidden">
+      <header className="flex min-h-14 items-center gap-1.5 border-b border-border px-6 text-sm text-muted-foreground">
         <HeaderSidebarToggle />
         <span>rhytm</span>
         <span>/</span>
@@ -58,9 +50,9 @@ export function HabitsArchive({ data }: { data: HabitsPageData }) {
         <b className="mr-auto font-medium text-foreground">Archiwum</b>
         <NotificationBell />
       </header>
-      <div className="flex max-w-[1400px] flex-col gap-4 px-6 pt-[30px] pb-10 min-[800px]:gap-5 max-[799px]:px-4 max-[799px]:py-4">
+      <div className="flex max-w-[1400px] flex-col px-6 pt-[30px] pb-10 gap-5">
         <div>
-          <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em] max-[799px]:hidden">Zarchiwizowane nawyki</h1>
+          <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em]">Zarchiwizowane nawyki</h1>
           <p className="m-0 mt-1 text-muted-foreground">
             Nie liczą się do limitu i nie przypominają. Historia zostaje, a po przywróceniu seria liczy się dalej.
           </p>
@@ -74,7 +66,7 @@ export function HabitsArchive({ data }: { data: HabitsPageData }) {
                 const ile = totalChecks(h.id, checks);
                 return (
                   <li key={h.id} className="flex flex-wrap items-center gap-3 border-t border-border-soft px-5 py-3.5 first:border-t-0">
-                    <div className="min-w-0 flex-1 max-[799px]:basis-full">
+                    <div className="min-w-0 flex-1">
                       <Link href={`/nawyki/${h.id}`} className="font-medium text-foreground no-underline">
                         {h.name}
                       </Link>
@@ -82,10 +74,10 @@ export function HabitsArchive({ data }: { data: HabitsPageData }) {
                         {`zarchiwizowany ${od.slice(8, 10)}.${od.slice(5, 7)} · najdłuższa seria ${streakLabel(longestStreak(h, checks, data.today, data.weekStart))} · ${ile} ${odmien(ile)}`}
                       </div>
                     </div>
-                    <Button size="sm" className="max-[799px]:h-11" onClick={() => void przywroc(h.id, h.name)}>
+                    <Button size="sm" onClick={() => void przywroc(h.id, h.name)}>
                       Przywróć
                     </Button>
-                    <Button size="sm" className="max-[799px]:h-11" variant="destructive-outline" onClick={() => setUsuwany(h)}>
+                    <Button size="sm" variant="destructive-outline" onClick={() => setUsuwany(h)}>
                       Usuń na zawsze
                     </Button>
                   </li>
@@ -94,7 +86,7 @@ export function HabitsArchive({ data }: { data: HabitsPageData }) {
             </ul>
           )}
         </Card>
-        <Link href="/nawyki" className="text-sm text-muted-foreground max-[799px]:hidden">
+        <Link href="/nawyki" className="text-sm text-muted-foreground">
           ← Wróć do nawyków
         </Link>
       </div>

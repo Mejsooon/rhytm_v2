@@ -28,20 +28,20 @@ const WARIANTY: Record<Variant, string> = {
     "bg-white text-destructive-foreground border-input shadow-xs hover:border-destructive/[.32] hover:bg-destructive/[.04] hover:text-destructive-foreground",
 };
 
-// Wysokości 24/28/32/36 px; na telefonie (<800 px) sm 40 px, md/lg 44 px, xs bez zmian
+// Wysokości 24/28/32/36 px
 const ROZMIARY: Record<Size, string> = {
   xs: "h-6 gap-1 rounded-[6px] px-[7px] text-xs",
-  sm: "h-7 gap-1.5 px-[9px] max-[799px]:h-10",
-  md: "h-8 gap-2 px-[11px] max-[799px]:h-11",
-  lg: "h-9 gap-2 px-[13px] max-[799px]:h-11",
+  sm: "h-7 gap-1.5 px-[9px]",
+  md: "h-8 gap-2 px-[11px]",
+  lg: "h-9 gap-2 px-[13px]",
 };
 
-// Przycisk kwadratowy: szerokość = wysokość (na telefonie też)
+// Przycisk kwadratowy: szerokość = wysokość
 const IKONA: Record<Size, string> = {
   xs: "w-6 px-0",
-  sm: "w-7 px-0 max-[799px]:w-10",
-  md: "w-8 px-0 max-[799px]:w-11",
-  lg: "w-9 px-0 max-[799px]:w-11",
+  sm: "w-7 px-0",
+  md: "w-8 px-0",
+  lg: "w-9 px-0",
 };
 
 export function Button({

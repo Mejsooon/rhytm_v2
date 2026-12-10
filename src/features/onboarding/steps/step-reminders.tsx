@@ -88,7 +88,7 @@ export function StepReminders({
               type="button"
               aria-pressed={draft.source === k}
               onClick={() => onChange({ ...draft, source: draft.source === k ? null : k })}
-              className="inline-flex h-[30px] cursor-pointer items-center rounded-full border border-input bg-white px-3 text-[13px] text-foreground outline-none hover:bg-accent focus-visible:shadow-focus aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground max-[799px]:h-11"
+              className="inline-flex h-[30px] cursor-pointer items-center rounded-full border border-input bg-white px-3 text-[13px] text-foreground outline-none hover:bg-accent focus-visible:shadow-focus aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
             >
               {etykieta}
             </button>

@@ -34,9 +34,8 @@ import type { PageRow } from "../table-model";
 const OPOZNIENIE_ZAPISU = 600;
 
 // Komórka .td z S2Books.dc.html: wiersz 44 px, dolna linia (bez niej w ostatnim wierszu), najechanie podświetla o 2 %
-// Telefon (CMEditor): linie wierszy rgba(0,0,0,.06) i prawa linia komórki rgba(0,0,0,.04)
 const TD =
-  "h-11 truncate border-b border-border group-last/wiersz:border-b-0 hover:bg-black/[.02] max-[799px]:border-b-black/[.06] max-[799px]:border-r max-[799px]:border-r-black/[.04]";
+  "h-11 truncate border-b border-border group-last/wiersz:border-b-0 hover:bg-black/[.02]";
 // Komórka w edycji (.celltxt:focus-within): niebieska obwódka do środka i białe tło
 const OBWODKA =
   "focus-within:bg-white focus-within:shadow-[inset_0_0_0_2px_rgba(59,130,246,.55)]";

@@ -40,7 +40,7 @@ export type NotificationSettings = {
 
 // Wiersz .nrow: 14 px w pionie, linia rgba(0,0,0,.06) między wierszami, bez linii pod ostatnim
 const WIERSZ =
-  "flex flex-wrap items-center justify-between gap-3 border-b border-black/[.06] py-3.5 leading-[1.21] last:border-b-0 max-[799px]:min-h-[60px] max-[799px]:flex-nowrap max-[799px]:border-border max-[799px]:px-4 max-[799px]:py-2.5 max-[799px]:[&>:first-child]:min-w-0 max-[799px]:[&>:first-child]:flex-1";
+  "flex flex-wrap items-center justify-between gap-3 border-b border-black/[.06] py-3.5 leading-[1.21] last:border-b-0";
 
 // Rodzic-klient: jeden hook push, z którego korzystają trzy karty
 export function NotificationsTab({
@@ -288,13 +288,13 @@ export function NotificationsCard({
 
   return (
     <Card data-testid="karta-powiadomienia">
-      <CardHeader className="max-[799px]:hidden">
+      <CardHeader>
         <div>
           <CardTitle as="h2">Kanały i pory</CardTitle>
           <CardDescription>Rodzaje powiadomień i godziny, w których mają milczeć.</CardDescription>
         </div>
       </CardHeader>
-      <CardContent className="py-1.5 max-[799px]:p-0">
+      <CardContent className="py-1.5">
         <div className={WIERSZ}>
           <div>
             <div className="font-medium">Push na tym urządzeniu</div>
@@ -338,7 +338,7 @@ export function NotificationsCard({
           NOWE_RODZAJE.map((r) => {
             const extra = wartosci.extra!;
             return (
-              <div key={r.klucz} className={cn(WIERSZ, "max-[799px]:hidden")}>
+              <div key={r.klucz} className={cn(WIERSZ)}>
                 <div>
                   <div className="font-medium">{r.tytul}</div>
                   <div className="text-[13px] text-muted-foreground">{r.opis}</div>
@@ -355,7 +355,7 @@ export function NotificationsCard({
             );
           })}
 
-        <div className={cn(WIERSZ, "max-[799px]:flex-wrap")}>
+        <div className={cn(WIERSZ)}>
           <div>
             <div className="flex items-center gap-2 font-medium">
               <Moon size={15} aria-hidden="true" />
@@ -372,9 +372,9 @@ export function NotificationsCard({
               </div>
             )}
           </div>
-          <span className="flex items-center gap-2 max-[799px]:contents">
+          <span className="flex items-center gap-2">
             {wartosci.quiet && (
-              <span className="flex items-center gap-2 max-[799px]:order-last max-[799px]:basis-full max-[799px]:justify-between max-[799px]:pb-1 max-[799px]:[&>*:not(span)]:flex-1">
+              <span className="flex items-center gap-2">
                 <TimePicker
                   value={wartosci.quietFrom}
                   ariaLabel="Cicha noc od"

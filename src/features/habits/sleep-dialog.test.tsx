@@ -64,7 +64,6 @@ describe("SleepDialog", () => {
       "hover:bg-accent",
     );
     expect(anuluj.className).not.toContain("border-input");
-    expect(anuluj).toHaveClass("max-[799px]:h-11");
   });
 
   it("kolumna „Data pobudki” nie węższa niż data z dniem tygodnia (wyzwalacz .igroup nie wychodzi na „Zasnąłem”)", () => {

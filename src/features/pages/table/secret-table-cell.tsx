@@ -13,9 +13,9 @@ import { SEJF_ZABLOKOWANY } from "../messages";
 import type { PageRow } from "../table-model";
 
 const MASKA = "••••••••••••";
-// Przycisk akcji w komórce (.row-del): widoczny po najechaniu na wiersz i przy fokusie w wierszu; na telefonie ukryty
+// Przycisk akcji w komórce (.row-del): widoczny po najechaniu na wiersz i przy fokusie w wierszu
 const AKCJA =
-  "flex-none opacity-0 transition-opacity duration-[120ms] group-focus-within/wiersz:opacity-100 group-hover/wiersz:opacity-100 focus-visible:opacity-100 max-[799px]:hidden";
+  "flex-none opacity-0 transition-opacity duration-[120ms] group-focus-within/wiersz:opacity-100 group-hover/wiersz:opacity-100 focus-visible:opacity-100";
 
 // Komórka Sekret w tabeli (S2Passwords.dc.html): maska albo „—”, przy zamkniętym sejfie „zablokowane”.
 // Klik (odblokowany sejf) odszyfrowuje wartość lokalnie i daje pole bez autouzupełniania menedżerów haseł.

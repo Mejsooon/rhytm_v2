@@ -107,7 +107,7 @@ export function ActivityDialog({
     setPending(false);
   }
 
-  const chip = "inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-full border bg-white px-3 text-[13px] font-medium outline-none focus-visible:shadow-focus max-[799px]:h-10";
+  const chip = "inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-full border bg-white px-3 text-[13px] font-medium outline-none focus-visible:shadow-focus";
 
   return (
     <FormDialog
@@ -227,7 +227,7 @@ export function ActivityDialog({
         />
       </div>
 
-      <div className="grid grid-cols-3 gap-3 max-[799px]:grid-cols-1">
+      <div className="grid grid-cols-3 gap-3">
         <div className="flex flex-col gap-1.5 text-[13px] font-medium">
           Data
           <DatePicker value={dzien} onChange={setDzien} weekStart={profile.weekStart} ariaLabel="Data" />
@@ -245,7 +245,7 @@ export function ActivityDialog({
           onChange={(e) => setCzas(e.target.value)}
         />
       </div>
-      <div className="grid grid-cols-3 gap-3 max-[799px]:grid-cols-1">
+      <div className="grid grid-cols-3 gap-3">
         {zDystansem && (
           <TextField
             label="Dystans (km)"

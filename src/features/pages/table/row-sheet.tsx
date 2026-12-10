@@ -156,8 +156,6 @@ export function RowSheet({
           Zapisz
         </Button>
       }
-      titleClassName="max-[799px]:text-base"
-      contentClassName="max-[799px]:h-[90%] max-[799px]:max-h-[90%]"
     >
       {pola.map((f) => {
         const surowa = values[f.id];

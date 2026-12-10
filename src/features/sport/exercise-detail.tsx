@@ -243,7 +243,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
   return (
     <div className="flex min-w-0 flex-col">
       {/* .topbar z okruszkami .crumb */}
-      <header className="box-content flex min-h-9 flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-2.5 max-[799px]:hidden">
+      <header className="box-content flex min-h-9 flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-2.5">
         <nav aria-label="Okruszki" className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <HeaderSidebarToggle />
           <Link href="/sport" className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">
@@ -278,7 +278,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
         </div>
       </header>
 
-      <div className="box-border flex w-full flex-col gap-4 p-6 max-[799px]:hidden">
+      <div className="box-border flex w-full flex-col gap-4 p-6">
         <div>
           <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em]">{exercise.name}</h1>
           <p className="m-0 mt-1 flex flex-wrap items-center gap-2 text-muted-foreground tabular-nums">
@@ -510,7 +510,6 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
             <Button
               variant="ghost"
               size="sm"
-              className="max-[799px]:h-11"
               onClick={() => setDialogOtwarty(false)}
             >
               Anuluj
@@ -518,7 +517,6 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
             <Button
               size="sm"
               variant="primary"
-              className="max-[799px]:h-11"
               disabled={zapisuje}
               onClick={zapisz}
             >

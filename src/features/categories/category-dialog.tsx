@@ -106,10 +106,10 @@ export function CategoryDialog({
                 aria-label={c.name}
                 aria-pressed={wybrany}
                 onClick={() => setColor(c.hex)}
-                // 36 px z makiety (promień 10 px, biała ramka 2 px); na telefonie 44 px pola dotyku.
+                // 36 px z makiety (promień 10 px, biała ramka 2 px).
                 // Wybrany: pierścień 2 px w swoim kolorze; fokus jako obrys poza pierścieniem, żeby go nie zasłonić
                 className={cn(
-                  "size-9 cursor-pointer rounded-md border-2 border-white p-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring focus-visible:outline-solid max-[799px]:size-11",
+                  "size-9 cursor-pointer rounded-md border-2 border-white p-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring focus-visible:outline-solid",
                   wybrany
                     ? "shadow-[0_0_0_2px_var(--kolor)]"
                     : "shadow-[inset_0_0_0_1px_rgba(0,0,0,.08),0_1px_2px_rgba(0,0,0,.05)]",
@@ -131,9 +131,9 @@ export function CategoryDialog({
 
       <div className="flex flex-col gap-1.5 text-[13px] font-medium">
         Podgląd
-        {/* .frame z makiety (tylko web — na telefonie układ bez ramki jak dotąd); chip w stanie
+        {/* .frame z makiety; chip w stanie
             wybranym z licznikiem, blok według reguły bloku */}
-        <div className="flex items-center gap-3 rounded-lg border-[1.5px] border-black/[.14] bg-white p-3 font-normal max-[799px]:border-0 max-[799px]:p-0">
+        <div className="flex items-center gap-3 rounded-lg border-[1.5px] border-black/[.14] bg-white p-3 font-normal">
           <span className="inline-flex h-7 flex-none items-center gap-1.5 rounded-[8px] border border-black/[.18] bg-muted px-[9px] text-sm font-medium whitespace-nowrap text-foreground">
             <span
               aria-hidden="true"

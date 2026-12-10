@@ -22,7 +22,7 @@ async function Formularz({
       {konto === "usuniete" && (
         <p
           role="status"
-          className="m-0 flex items-start gap-2.5 rounded-lg border border-info-border bg-info/[.04] px-3.5 py-3 text-sm leading-normal max-[799px]:mb-4"
+          className="m-0 flex items-start gap-2.5 rounded-lg border border-info-border bg-info/[.04] px-3.5 py-3 text-sm leading-normal"
         >
           <Info
             aria-hidden="true"

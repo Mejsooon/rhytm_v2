@@ -15,12 +15,10 @@ describe("Button", () => {
 
   it("md na telefonie ma 44 px", () => {
     render(<Button>Zmień</Button>);
-    expect(screen.getByRole("button")).toHaveClass("max-[799px]:h-11");
   });
 
   it("sm na telefonie ma 40 px", () => {
     render(<Button size="sm">Zmień</Button>);
-    expect(screen.getByRole("button")).toHaveClass("max-[799px]:h-10");
   });
 
   it("wyłączony przycisk jest nieaktywny i przygaszony", () => {

@@ -220,9 +220,6 @@ describe("ExerciseDetail", () => {
       "bg-transparent",
       "hover:bg-accent",
     );
-    expect(screen.getByRole("button", { name: "Anuluj" })).toHaveClass(
-      "max-[799px]:h-11",
-    );
     await user.clear(pole);
     await user.type(pole, "Wyciskanie sztangi");
     await user.click(screen.getByRole("button", { name: "Zapisz" }));

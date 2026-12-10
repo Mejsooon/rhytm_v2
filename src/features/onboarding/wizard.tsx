@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import * as React from "react";
 
 import { RhytmLogo } from "@/components/brand/rhytm-logo";
-import { Button, StatusBadge } from "@/components/controls";
+import { Button } from "@/components/controls";
 import { signOut } from "@/features/auth/actions";
 import { cn } from "@/lib/utils";
 import { saveOnboardingStep } from "./actions";
@@ -37,7 +37,6 @@ function Wyloguj({ className }: { className?: string }) {
 }
 
 // Kreator onboardingu: nagłówek, pasek postępu, karta z treścią kroku, stopka i podgląd na żywo.
-// Web i telefon są w DOM razem, przełączane klasami (max-[799px]: / min-[800px]:).
 // `now` przychodzi z serwera (strona), żeby data w podglądzie była taka sama przy renderze i hydratacji.
 // Kroki zmieniają się w przeglądarce (window.history.pushState, Next synchronizuje usePathname), a zapis kroku
 // idzie w tle po kolei; serwer renderuje kreator tylko przy wejściu na adres albo odświeżeniu.
@@ -210,63 +209,22 @@ export function OnboardingWizard({
   const mozeDalej = canContinue(step, draft) && !pending;
 
   return (
-    <div className="flex min-h-dvh flex-1 flex-col bg-panel text-sm leading-[1.45] text-foreground tabular-nums min-[800px]:h-dvh min-[800px]:bg-white">
-      {/* Nagłówek telefon (CMOnboarding): m-head bez ramki i tła; „Wstecz” od kroku 2, w kroku 1 logo w polu 44 px;
-          na środku szara plakietka kroku, po prawej „Wyloguj” */}
-      <header className="m-head flex-none border-b-0 bg-transparent pr-3 pl-2 min-[800px]:hidden">
-        {step > 1 ? (
-          <Button
-            variant="ghost"
-            icon
-            aria-label="Wstecz"
-            onClick={wstecz}
-            disabled={pending}
-          >
-            <ChevronLeft aria-hidden="true" className="size-5" strokeWidth={2} />
-          </Button>
-        ) : (
-          <span className="flex w-11 items-center justify-center">
-            <RhytmLogo size={16} />
-          </span>
-        )}
-        <span className="flex-1 text-center">
-          <StatusBadge tone="gray" className="tabular-nums">
-            Krok {step} z 5
-          </StatusBadge>
-        </span>
-        {/* Cel dotykowy 44 px (nadpisuje max-[799px]:h-10 z Button sm) */}
-        <Wyloguj className="max-[799px]:h-11 max-[799px]:px-3" />
-      </header>
-
-      {/* Web (NWOnboardingFlow .ob): dwie kolumny na całą stronę — kreator i podgląd; poniżej 1100 px bez podglądu */}
+    <div className="flex min-h-dvh flex-1 flex-col text-sm leading-[1.45] text-foreground tabular-nums h-dvh bg-white">
+      {/* NWOnboardingFlow .ob: dwie kolumny na całą stronę — kreator i podgląd; poniżej 1100 px bez podglądu */}
       <div className="flex min-h-0 flex-1 items-stretch justify-center">
-        <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden max-[799px]:flex-none">
-          {/* Pasek postępu (telefon); web ma pasek kroków nad treścią */}
-          <div
-            role="progressbar"
-            aria-label="Postęp onboardingu"
-            aria-valuemin={1}
-            aria-valuemax={5}
-            aria-valuenow={step}
-            className="grid grid-cols-5 gap-1 px-4 pt-1 pb-2 min-[800px]:hidden"
-          >
-            {KROKI.map((k) => (
-              <span key={k} className={cn("h-1 rounded-full", k <= step ? "bg-primary" : "bg-border")} />
-            ))}
-          </div>
-
+        <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
           <div className="grid min-h-0 flex-1 grid-cols-2 max-[1100px]:grid-cols-1">
             <div className="flex min-h-0 flex-col">
-              {/* Nagłówek web (.ob-hd): logo i „Wyloguj” */}
-              <header className="flex flex-none items-center justify-between px-8 py-5 max-[799px]:hidden">
+              {/* Nagłówek (.ob-hd): logo i „Wyloguj” */}
+              <header className="flex flex-none items-center justify-between px-8 py-5">
                 <RhytmLogo size={26} withWordmark />
                 <Wyloguj />
               </header>
               {/* Bez paska przewijania (komentarz do makiety OnboardingGoals); kółko i gładzik dalej przewijają */}
-              <div ref={tresc} className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto px-5 pt-4 pb-6 [scrollbar-width:none] min-[800px]:px-8 min-[800px]:py-7 [&::-webkit-scrollbar]:hidden">
-                {/* Web: kolumna 470 px wyśrodkowana w pionie (.ob-f); na telefonie `contents`, więc układ bez zmian */}
-                <div className="contents min-[800px]:mx-auto min-[800px]:my-auto min-[800px]:flex min-[800px]:w-full min-[800px]:max-w-[470px] min-[800px]:flex-col min-[800px]:gap-[18px]">
-                  <nav aria-label="Kroki konfiguracji" className="flex gap-1.5 max-[799px]:hidden">
+              <div ref={tresc} className="flex min-h-0 flex-1 flex-col gap-[18px] overflow-y-auto [scrollbar-width:none] px-8 py-7 [&::-webkit-scrollbar]:hidden">
+                {/* Kolumna 470 px wyśrodkowana w pionie (.ob-f) */}
+                <div className="mx-auto my-auto flex w-full max-w-[470px] flex-col gap-[18px]">
+                  <nav aria-label="Kroki konfiguracji" className="flex gap-1.5">
                     {KROKI.map((k) => (
                       <button
                         key={k}
@@ -281,7 +239,7 @@ export function OnboardingWizard({
                       </button>
                     ))}
                   </nav>
-                  <span className="-mt-1.5 text-[13px] text-muted-foreground max-[799px]:hidden">
+                  <span className="-mt-1.5 text-[13px] text-muted-foreground">
                     {`Krok ${step} z 5 · ${STEP_NAMES[step - 1]}`}
                   </span>
                   <Widok
@@ -298,14 +256,13 @@ export function OnboardingWizard({
 
               <div
                 data-testid="wizard-footer"
-                className="flex flex-none flex-col gap-2 border-t border-border bg-white px-5 pt-3 max-[799px]:sticky max-[799px]:bottom-0 max-[799px]:pb-[max(30px,env(safe-area-inset-bottom))] min-[800px]:flex-row min-[800px]:flex-wrap min-[800px]:items-center min-[800px]:border-black/[.06] min-[800px]:px-8 min-[800px]:py-4"
+                className="flex flex-none gap-2 border-t bg-white flex-row flex-wrap items-center border-black/[.06] px-8 py-4"
               >
-                {/* Web: „Wstecz” w stopce; na telefonie jest w nagłówku */}
+                {/* „Wstecz” w stopce */}
                 <Button
                   variant="ghost"
                   onClick={wstecz}
                   disabled={step === 1 || pending}
-                  className="max-[799px]:hidden"
                 >
                   <ChevronLeft
                     aria-hidden="true"
@@ -314,13 +271,13 @@ export function OnboardingWizard({
                   />
                   Wstecz
                 </Button>
-                <span className="flex-1 max-[799px]:hidden" />
+                <span className="flex-1" />
                 {(step === 3 || step === 4) && (
                   <Button
                     variant="ghost"
                     onClick={pomin}
                     disabled={pending}
-                    className="text-muted-foreground max-[799px]:order-2"
+                    className="text-muted-foreground"
                   >
                     Pomiń
                   </Button>
@@ -329,19 +286,18 @@ export function OnboardingWizard({
                   variant="primary"
                   onClick={dalej}
                   disabled={!mozeDalej}
-                  className="max-[799px]:order-1 max-[799px]:w-full"
                 >
                   {ostatni ? "Zacznij korzystać" : step === 3 ? "Dalej bez kalendarza" : "Dalej"}
                   <ChevronRight
                     aria-hidden="true"
-                    className={cn("size-4", ostatni && "max-[799px]:hidden")}
+                    className={cn("size-4")}
                     strokeWidth={2}
                   />
                 </Button>
                 {blad && (
                   <p
                     role="alert"
-                    className="m-0 text-[13px] text-destructive-foreground max-[799px]:order-3 min-[800px]:basis-full"
+                    className="m-0 text-[13px] text-destructive-foreground basis-full"
                   >
                     {blad}
                   </p>

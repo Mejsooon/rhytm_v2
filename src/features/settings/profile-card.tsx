@@ -103,7 +103,7 @@ export function ProfileCard({
           avatarUrl={avatarUrl}
           displayName={saved.name}
         />
-        <div className="grid grid-cols-2 gap-4 max-[799px]:grid-cols-1">
+        <div className="grid grid-cols-2 gap-4">
           <TextField
             label="Wyświetlana nazwa"
             type="text"

@@ -161,7 +161,7 @@ export function GymPlanDialog({
     >
       <div className="flex flex-col gap-1.5 text-[13px] font-medium">
         <span>Trening</span>
-        <div role="radiogroup" aria-label="Trening" className="grid grid-cols-4 gap-2 max-[799px]:flex max-[799px]:flex-wrap">
+        <div role="radiogroup" aria-label="Trening" className="grid grid-cols-4 gap-2">
           {[null, ...templates].map((t) => {
             const on = (t?.id ?? null) === (wybrany?.id ?? null);
             return (
@@ -175,12 +175,12 @@ export function GymPlanDialog({
                   if (t && !item) zmienOd(t.start_time.slice(0, 5));
                 }}
                 className={cn(
-                  "flex cursor-pointer flex-col items-start gap-0.5 rounded-md border border-input bg-white px-3 py-2.5 text-left outline-none focus-visible:shadow-focus max-[799px]:h-11 max-[799px]:max-w-full max-[799px]:justify-center",
-                  on && "border-primary shadow-[0_0_0_1px_var(--primary)] max-[799px]:bg-primary max-[799px]:text-white",
+                  "flex cursor-pointer flex-col items-start gap-0.5 rounded-md border border-input bg-white px-3 py-2.5 text-left outline-none focus-visible:shadow-focus",
+                  on && "border-primary shadow-[0_0_0_1px_var(--primary)]",
                 )}
               >
                 <b className="max-w-full truncate font-semibold">{t?.name ?? "Pusty"}</b>
-                <span className="text-xs font-normal text-muted-foreground max-[799px]:hidden">
+                <span className="text-xs font-normal text-muted-foreground">
                   {t ? `${t.items.length} ćw.` : "bez ćwiczeń"}
                 </span>
               </button>
@@ -254,7 +254,7 @@ export function GymPlanDialog({
         <Switch checked={wKalendarzu} onChange={setWKalendarzu} ariaLabel="Pokaż w kalendarzu głównym" />
         Pokaż w kalendarzu głównym jako blok
       </label>
-      <p className="m-0 text-xs leading-normal text-muted-foreground max-[799px]:hidden">
+      <p className="m-0 text-xs leading-normal text-muted-foreground">
         Godzinę zmienisz później w szczegółach treningu („Zmień termin”). Zaplanowany trening rozpoczniesz w jego dniu.
         Licznik czasu ruszy dopiero wtedy.
       </p>

@@ -158,7 +158,7 @@ export function CsvImportDialog({
       onOpenChange={onOpenChange}
       title="Importuj z CSV"
       description={krok === 3 ? "Gotowe." : krok === 1 ? `Dodaj wiersze do tabeli ${tableName} z pliku CSV.` : "Sprawdź, które kolumny trafią do których pól."}
-      contentClassName="min-[800px]:w-[min(640px,calc(100%-32px))]"
+      contentClassName="w-[min(640px,calc(100%-32px))]"
       footerClassName="justify-between"
       footer={
         <>

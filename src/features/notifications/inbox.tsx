@@ -1,6 +1,6 @@
 "use client";
 
-// Dzwonek i centrum powiadomień wg S2Notifications (web, w górnym pasku ekranu); useInbox używa też telefon.
+// Dzwonek i centrum powiadomień wg S2Notifications (w górnym pasku ekranu).
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -46,9 +46,8 @@ export const IKONY = {
 export const ikonaRodzaju = (kind: string) =>
   Object.hasOwn(IKONY, kind) ? IKONY[kind as InboxItem["kind"]] : { Ikona: Bell, klasa: "bg-black/[.04] text-foreground" };
 
-// Dane centrum powiadomień, wspólne dla dzwonka web i telefonu. Każdy układ pyta serwer tylko na swojej szerokości.
-// „strona”: pełny ekran /powiadomienia, wczytuje na każdej szerokości
-export function useInbox(uklad: "web" | "telefon" | "strona") {
+// Dane centrum powiadomień dla dzwonka
+export function useInbox() {
   const router = useRouter();
   const [dane, setDane] = React.useState<Inbox | null>(null);
   const [blad, setBlad] = React.useState(false);
@@ -60,15 +59,13 @@ export function useInbox(uklad: "web" | "telefon" | "strona") {
 
   // Przy wejściu i po powrocie do karty przeglądarki (kropka na dzwonku)
   React.useEffect(() => {
-    const telefon = window.matchMedia?.("(max-width: 799px)").matches ?? false;
-    if (uklad !== "strona" && telefon !== (uklad === "telefon")) return;
     const odswiez = () => {
       if (document.visibilityState === "visible") void wczytaj();
     };
     odswiez();
     document.addEventListener("visibilitychange", odswiez);
     return () => document.removeEventListener("visibilitychange", odswiez);
-  }, [wczytaj, uklad]);
+  }, [wczytaj]);
 
   const wszystkie = dane?.items ?? [];
   const nieprzeczytane = wszystkie.filter((w) => !w.read);
@@ -118,7 +115,7 @@ export function NotificationBell() {
 }
 
 function DzwonekPowloki() {
-  const { dane, blad, wczytaj, wszystkie, nieprzeczytane, grupy: pogrupuj, kiedy, oznacz, otworz: idz } = useInbox("web");
+  const { dane, blad, wczytaj, wszystkie, nieprzeczytane, grupy: pogrupuj, kiedy, oznacz, otworz: idz } = useInbox();
   const [otwarte, setOtwarte] = React.useState(false);
   const [tylkoNowe, setTylkoNowe] = React.useState(false);
   const grupy = pogrupuj(tylkoNowe);
@@ -147,7 +144,7 @@ function DzwonekPowloki() {
           aria-label={nazwa}
           title="Powiadomienia"
           className={cn(
-            "relative grid size-[34px] flex-none cursor-pointer place-items-center rounded-[8px] border-0 p-0 outline-none focus-visible:shadow-focus max-[799px]:hidden",
+            "relative grid size-[34px] flex-none cursor-pointer place-items-center rounded-[8px] border-0 p-0 outline-none focus-visible:shadow-focus",
             otwarte
               ? "bg-black/[.06] text-foreground"
               : "bg-transparent text-muted-foreground hover:bg-black/[.04] hover:text-foreground",

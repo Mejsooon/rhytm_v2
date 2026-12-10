@@ -80,18 +80,4 @@ describe("PlanView", () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it("telefon: nowe elementy tylko od 800 px", () => {
-    const { container, unmount } = render(<PlanView plan="free" usage={usage} />);
-    const ukryte = (el: Element | null) => {
-      for (; el; el = el.parentElement) if (el.className?.toString().includes("max-[799px]:hidden")) return true;
-      return false;
-    };
-    expect(ukryte(screen.getByRole("group", { name: "Okres rozliczenia" }))).toBe(true);
-    expect(ukryte(screen.getByRole("heading", { name: "Metoda płatności" }))).toBe(true);
-    expect(ukryte(screen.getByRole("heading", { name: "Faktury" }))).toBe(true);
-    expect(container.querySelector("dl")?.className).toContain("gap-3");
-    unmount();
-    render(<PlanView plan="pro" usage={usage} />);
-    expect(ukryte(screen.getByRole("heading", { name: "Anuluj subskrypcję" }))).toBe(true);
-  });
 });

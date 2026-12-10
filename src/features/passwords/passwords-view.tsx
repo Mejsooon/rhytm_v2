@@ -74,7 +74,6 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
         <ModuleHeader
           title="Hasła"
           webParent="Moduły"
-          webOnly
           webAction={
             <>
               {odblokowany && (
@@ -94,12 +93,12 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <div
             className={cn(
-              "flex w-full min-w-0 flex-col gap-4 px-6 pt-6 pb-10 max-[799px]:gap-5 max-[799px]:px-4 max-[799px]:py-4",
+              "flex w-full min-w-0 flex-col gap-4 px-6 pt-6 pb-10",
             )}
           >
             {/* Tytuł i opis; przy zamkniętym sejfie bez tytułu (C1, S2Vault) */}
             {!zablokowany && (
-              <div className="max-[799px]:hidden">
+              <div>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <p className="m-0 text-2xl font-semibold tracking-[-0.02em]">Hasła</p>
                   {odblokowany && (
@@ -160,12 +159,12 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
           modułu, nad tabelą tylko do odczytu */}
       {ustawianie && (
         <>
-          <div aria-hidden="true" className="fixed inset-0 z-40 bg-black/[.32] max-[799px]:hidden" />
+          <div aria-hidden="true" className="fixed inset-0 z-40 bg-black/[.32]" />
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Ustaw hasło główne sejfu"
-            className="absolute top-24 left-1/2 z-50 w-[min(460px,calc(100%-32px))] -translate-x-1/2 max-[799px]:hidden"
+            className="absolute top-24 left-1/2 z-50 w-[min(460px,calc(100%-32px))] -translate-x-1/2"
           >
             <VaultSetup onCancel={() => setAnulowano(true)} />
           </div>
@@ -177,10 +176,10 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
           {/* Rozmycie jak S2Vault: biała zasłona 60% i blur 3 px na całym ekranie modułu */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 z-10 bg-white/60 backdrop-blur-[3px] max-[799px]:hidden"
+            className="absolute inset-0 z-10 bg-white/60 backdrop-blur-[3px]"
           />
           {/* Okno „Odblokuj sejf”: poza `inert`, pozycję nadaje rodzic */}
-          <div className="absolute top-[160px] left-1/2 z-20 w-[min(400px,calc(100%-32px))] -translate-x-1/2 max-[799px]:hidden">
+          <div className="absolute top-[160px] left-1/2 z-20 w-[min(400px,calc(100%-32px))] -translate-x-1/2">
             <VaultUnlockCard />
           </div>
         </>

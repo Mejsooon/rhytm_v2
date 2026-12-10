@@ -133,7 +133,6 @@ describe("PasswordsView", () => {
     expect(screen.getByRole("heading", { name: "Ustaw hasło główne sejfu" })).toBeInTheDocument();
     const okno = screen.getByRole("dialog", { name: "Ustaw hasło główne sejfu" });
     expect(okno).toHaveAttribute("aria-modal", "true");
-    expect(okno).toHaveClass("max-[799px]:hidden");
     expect(container.querySelector(".bg-black\\/\\[\\.32\\]")).not.toBeNull();
     expect(within(okno).getByLabelText("Hasło główne")).toHaveFocus();
     // Treść pod oknem (nagłówek, tabela) jest inert i aria-hidden; okno jest poza nią

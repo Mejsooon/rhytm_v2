@@ -2,7 +2,6 @@
 
 // Karta „Usuń konto” (Ustawienia → Konto i bezpieczeństwo, NWSettingsAccount): czerwona ramka, oś trzech etapów,
 // potwierdzenie słowem USUŃ. Teksty mówią o 30 dniach na przywrócenie zamiast trwałego usunięcia (decyzja C2).
-// Oś, ikona i krótki opis tylko na webie; telefon zachowuje dotychczasowy dłuższy opis.
 import * as React from "react";
 import { unstable_rethrow } from "next/navigation";
 import { Trash2 } from "lucide-react";
@@ -42,7 +41,7 @@ const ETAPY = [
 ];
 
 // Stopka karty w czerwonym tonie (makieta: tło rgba(239,68,68,.04), linia rgba(239,68,68,.16))
-const STOPKA = "border-destructive/[.16] bg-destructive/[.04] min-[800px]:!bg-destructive/[.04]";
+const STOPKA = "border-destructive/[.16] !bg-destructive/[.04]";
 
 export function DeleteAccountCard() {
   const [pyta, setPyta] = React.useState(false);
@@ -72,29 +71,23 @@ export function DeleteAccountCard() {
 
   return (
     <Card data-testid="karta-usun-konto" className="border-destructive/[.24]">
-      <CardHeader className="pb-5 min-[800px]:gap-3">
+      <CardHeader className="pb-5 gap-3">
         <div className="flex items-start gap-3">
           <span
             aria-hidden="true"
-            className="grid size-8 flex-none place-items-center rounded-lg bg-[#fef2f2] text-[#b91c1c] max-[799px]:hidden"
+            className="grid size-8 flex-none place-items-center rounded-lg bg-[#fef2f2] text-[#b91c1c]"
           >
             <Trash2 size={16} />
           </span>
           <div>
             <CardTitle as="h2">Usuń konto</CardTitle>
-            <CardDescription className="max-[799px]:hidden">
+            <CardDescription>
               Masz 30 dni na zmianę decyzji. Potem danych nie da się odzyskać.
-            </CardDescription>
-            <CardDescription className="min-[800px]:hidden">
-              Konto zostanie wyłączone od razu i usunięte na stałe po 30 dniach —
-              razem ze stronami, sejfem i danymi modułów. Do tego czasu możesz je
-              przywrócić, logując się. Przed usunięciem pobierz eksport. Zdjęcie
-              profilowe usuwamy od razu.
             </CardDescription>
           </div>
         </div>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3.5 max-[799px]:hidden">
+      <CardContent className="flex flex-col gap-3.5">
         <ol
           aria-label="Co się stanie po usunięciu konta"
           className="m-0 grid list-none grid-cols-3 overflow-hidden rounded-xl border border-black/[.08] p-0 max-[900px]:grid-cols-1"
@@ -126,7 +119,7 @@ export function DeleteAccountCard() {
         </p>
       </CardContent>
       {!pyta ? (
-        <CardFooter className={cn("justify-end max-[799px]:flex-col max-[799px]:items-stretch", STOPKA)}>
+        <CardFooter className={cn("justify-end", STOPKA)}>
           <Button
             variant="destructive"
             onClick={() => {
@@ -139,7 +132,7 @@ export function DeleteAccountCard() {
           </Button>
         </CardFooter>
       ) : (
-        <CardFooter className={cn("items-end max-[799px]:flex-col max-[799px]:items-stretch", STOPKA)}>
+        <CardFooter className={cn("items-end", STOPKA)}>
           <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-2 text-sm font-medium text-[#b91c1c]">
             <label htmlFor={poleId}>
               Wpisz{" "}
@@ -172,7 +165,7 @@ export function DeleteAccountCard() {
               </p>
             )}
           </div>
-          <span className="flex gap-2 max-[799px]:[&>*]:flex-1">
+          <span className="flex gap-2">
             <Button
               variant="ghost"
               onClick={() => {

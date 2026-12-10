@@ -60,8 +60,8 @@ describe("CommandMenu", () => {
     otworz();
     fireEvent.change(pole(), { target: { value: "sub" } });
     await czekaj();
-    expect(wybrana()).toHaveClass("min-[800px]:bg-[#e9f1eb]", "min-[800px]:shadow-[inset_2px_0_0_#3f7350]");
-    expect(wybrana().querySelector("b")).toHaveClass("min-[800px]:bg-[#e3ede5]", "min-[800px]:text-brand-foreground");
+    expect(wybrana()).toHaveClass("bg-[#e9f1eb]", "shadow-[inset_2px_0_0_#3f7350]");
+    expect(wybrana().querySelector("b")).toHaveClass("bg-[#e3ede5]", "text-brand-foreground");
   });
 
   it("Enter przed odpowiedzią serwera nic nie otwiera; potem otwiera wynik i zapamiętuje go", async () => {

@@ -74,7 +74,7 @@ export function VaultUnlockCard() {
         <div className="flex flex-col gap-1.5 text-[13px] font-medium">
           <label htmlFor={`${id}-haslo`}>Hasło główne</label>
           {/* .igroup: ikona i pole w jednej ramce */}
-          <div className="flex h-8 items-center gap-2 rounded-md border border-field-border bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo has-[input[aria-invalid=true]]:border-destructive-strong max-[799px]:h-11">
+          <div className="flex h-8 items-center gap-2 rounded-md border border-field-border bg-white px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo has-[input[aria-invalid=true]]:border-destructive-strong">
             <Lock aria-hidden="true" className="size-4 flex-none" />
             <input
               id={`${id}-haslo`}
@@ -88,7 +88,7 @@ export function VaultUnlockCard() {
               }}
               aria-invalid={blad ? true : undefined}
               aria-describedby={blad ? `${id}-blad` : undefined}
-              className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm font-normal text-foreground outline-none max-[799px]:text-[15px]"
+              className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm font-normal text-foreground outline-none"
             />
           </div>
           {blad && (
@@ -112,12 +112,12 @@ export function VaultUnlockCard() {
           Blokada po {poIlu} bezczynności.
         </p>
       </form>
-      <div className="flex border-t border-border bg-black/[.025] px-4 py-3 min-[800px]:rounded-b-[11px]">
+      <div className="flex border-t border-border bg-black/[.025] px-4 py-3 rounded-b-[11px]">
         <Button
           variant="ghost"
           size="sm"
           onClick={() => setReset(true)}
-          className="text-destructive-foreground hover:text-destructive-foreground max-[799px]:h-11"
+          className="text-destructive-foreground hover:text-destructive-foreground"
         >
           Nie pamiętam hasła — zresetuj sejf
         </Button>

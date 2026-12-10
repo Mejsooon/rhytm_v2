@@ -194,7 +194,7 @@ export function AddFieldDialog({
             type="button"
             aria-label="Dodaj kolumnę"
             aria-expanded={open}
-            className="grid min-h-[38px] w-full cursor-pointer place-items-center rounded-md border-0 bg-transparent text-faint-foreground outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus aria-expanded:bg-black/[.04] max-[799px]:min-h-11"
+            className="grid min-h-[38px] w-full cursor-pointer place-items-center rounded-md border-0 bg-transparent text-faint-foreground outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus aria-expanded:bg-black/[.04]"
           >
             <Plus size={16} aria-hidden="true" />
           </button>
@@ -208,7 +208,7 @@ export function AddFieldDialog({
       <div className="flex w-[min(660px,calc(100vw-48px))] flex-wrap">
         <div className="flex flex-[1_1_230px] flex-col gap-px border-r border-black/[.08] bg-panel p-2">
           {/* .igroup: pole z ikoną lupy */}
-          <div className="mb-1 flex h-8 items-center gap-2 rounded-md border border-field-border bg-white px-[11px] text-muted-foreground shadow-xs focus-within:border-ring focus-within:shadow-halo max-[799px]:h-11">
+          <div className="mb-1 flex h-8 items-center gap-2 rounded-md border border-field-border bg-white px-[11px] text-muted-foreground shadow-xs focus-within:border-ring focus-within:shadow-halo">
             <Search size={16} aria-hidden="true" className="flex-none" />
             <input
               type="text"
@@ -232,7 +232,7 @@ export function AddFieldDialog({
                       onClick={() => wybierzTyp(t)}
                       // Wybrany typ: biała pigułka z cieniem; fokus na nim to obrys (cień zaznaczenia zajmuje shadow)
                       className={cn(
-                        "flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-sm border-0 px-2 text-left text-sm text-foreground outline-none hover:bg-accent focus-visible:shadow-focus max-[799px]:min-h-11",
+                        "flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-sm border-0 px-2 text-left text-sm text-foreground outline-none hover:bg-accent focus-visible:shadow-focus",
                         t.type === typ ? WYBRANY_TYP : "bg-transparent",
                       )}
                     >
@@ -254,7 +254,7 @@ export function AddFieldDialog({
                 aria-pressed={typ === "secret"}
                 onClick={() => wybierzTyp(TYP_SEKRET)}
                 className={cn(
-                  "flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-sm border-0 px-2 text-left text-sm text-foreground outline-none hover:bg-accent focus-visible:shadow-focus max-[799px]:min-h-11",
+                  "flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-sm border-0 px-2 text-left text-sm text-foreground outline-none hover:bg-accent focus-visible:shadow-focus",
                   typ === "secret" ? WYBRANY_TYP : "bg-transparent",
                 )}
               >
@@ -419,14 +419,14 @@ export function AddFieldDialog({
                     type="button"
                     aria-label={`Usuń opcję ${o}`}
                     onClick={() => setOpcje((l) => l.filter((x) => x !== o))}
-                    className="cursor-pointer border-0 bg-transparent px-0.5 font-[inherit] text-muted-foreground outline-none hover:text-foreground focus-visible:shadow-focus max-[799px]:min-h-11 max-[799px]:min-w-11"
+                    className="cursor-pointer border-0 bg-transparent px-0.5 font-[inherit] text-muted-foreground outline-none hover:text-foreground focus-visible:shadow-focus"
                   >
                     ×
                   </button>
                 </span>
               ))}
               {nowaOpcja === null ? (
-                <Button variant="ghost" size="xs" onClick={() => setNowaOpcja("")} className="max-[799px]:h-11">
+                <Button variant="ghost" size="xs" onClick={() => setNowaOpcja("")}>
                   + Opcja
                 </Button>
               ) : (

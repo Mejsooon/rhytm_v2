@@ -66,16 +66,11 @@ describe("VaultResetDialog", () => {
     expect(m.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("arkusz telefonu (CMVaultReset): opis pod tytułem, bez ✕, przyciski w dwóch kolumnach, etykieta słowa na czerwono", async () => {
+  it("liczba sekretów i „Zostaje” w jednej karcie", async () => {
     m.countSecrets.mockResolvedValue({ ok: true, count: 4 });
     render(<VaultResetDialog open onOpenChange={() => {}} />);
     const okno = await screen.findByRole("dialog", { name: "Zresetować sejf?" });
-    expect(within(okno).getByText("Tej operacji nie da się cofnąć.")).toHaveClass("max-[799px]:block");
-    expect(within(okno).getByRole("button", { name: "Zamknij" })).toHaveClass("max-[799px]:hidden");
-    const stopka = within(okno).getByRole("button", { name: "Anuluj" }).parentElement!;
-    expect(stopka).toHaveClass("max-[799px]:grid-cols-2");
-    expect(within(okno).getByPlaceholderText("RESETUJ").closest("label")).toHaveClass("max-[799px]:text-destructive-foreground");
-    // Liczba sekretów i „Zostaje” z kodu, w jednej karcie (S2VaultReset: siatka na webie, wiersze na telefonie)
+    // Liczba sekretów i „Zostaje” z kodu, w jednej karcie (S2VaultReset: siatka)
     expect(await within(okno).findByText("4 sekrety")).toBeInTheDocument();
     expect(within(okno).getByText("serwisy, loginy, URL-e i kategorie")).toBeInTheDocument();
     expect(within(okno).getByText("4 sekrety").closest(".grid")).toHaveClass("grid-cols-[140px_1fr]");

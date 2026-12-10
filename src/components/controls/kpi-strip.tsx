@@ -36,7 +36,7 @@ export function KpiStrip({
         const akcja = onItem[i];
         const tresc = (
           <>
-            <span className="text-[13px] text-muted-foreground min-[800px]:font-medium min-[800px]:text-[#52525b]">{k.label}</span>
+            <span className="text-[13px] font-medium text-[#52525b]">{k.label}</span>
             <span className="flex flex-wrap items-center gap-2">
               <b className="text-2xl leading-[30px] font-semibold tracking-[-0.02em] tabular-nums">{k.value}</b>
               {k.unit && <small className="text-sm text-muted-foreground tabular-nums">{k.unit}</small>}

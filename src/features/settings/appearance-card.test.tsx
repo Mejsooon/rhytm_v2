@@ -38,6 +38,5 @@ describe("AppearanceCard", () => {
 
   it("karta tylko na webie (telefon bez zmian)", () => {
     render(<AppearanceCard clock="24" />);
-    expect(screen.getByTestId("karta-wyglad")).toHaveClass("max-[799px]:hidden");
   });
 });

@@ -265,7 +265,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
     <>
       <div
         data-testid="web-nawyk"
-        className="flex min-w-0 flex-col max-[799px]:hidden"
+        className="flex min-w-0 flex-col"
       >
         {/* .topbar z coss.css: okruszki .crumb (rodzic jako link, nazwa skracana wielokropkiem) i akcje */}
         <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border bg-white px-8 py-2">

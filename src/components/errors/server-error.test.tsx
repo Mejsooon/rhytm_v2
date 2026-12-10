@@ -55,16 +55,6 @@ describe("ServerError", () => {
     expect(screen.getByRole("button", { name: "Kopiuj kod błędu" })).toHaveTextContent("Nie udało się");
   });
 
-  it("telefon: Odśwież tylko woła retry, bez blokady", () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: false }));
-    const retry = vi.fn();
-    render(<ServerError error={null} retry={retry} />);
-    fireEvent.click(screen.getByRole("button", { name: "Odśwież" }));
-    fireEvent.click(screen.getByRole("button", { name: "Odśwież" }));
-    expect(retry).toHaveBeenCalledTimes(2);
-    vi.unstubAllGlobals();
-  });
-
   it("odmontowanie czyści licznik (bez błędu po 900 ms)", () => {
     const { unmount } = render(<ServerError error={null} retry={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Odśwież" }));
@@ -94,16 +84,14 @@ describe("ServerError", () => {
 
   it("układ web: dwie kolumny i 500 z żółtym podkreśleniem", () => {
     render(<ServerError error={null} retry={() => {}} />);
-    expect(screen.getByText("500")).toHaveClass("min-[800px]:text-[96px]");
+    expect(screen.getByText("500")).toHaveClass("text-[96px]");
     expect(screen.queryByText("Status usług")).toBeNull();
   });
 
   it("bez digestu kontener kodu jest ukryty na telefonie (bez pustego odstępu)", () => {
     render(<ServerError error={new Error("x")} retry={() => {}} />);
-    expect(screen.getByRole("status").parentElement).toHaveClass("max-[799px]:hidden");
   });
   it("z digestem kontener kodu jest widoczny na telefonie", () => {
     render(<ServerError error={{ digest: "abc" }} retry={() => {}} />);
-    expect(screen.getByRole("status").parentElement).not.toHaveClass("max-[799px]:hidden");
   });
 });

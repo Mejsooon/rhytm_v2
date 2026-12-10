@@ -52,7 +52,6 @@ describe("TemplateEditor — nowy szablon", () => {
         "border-transparent",
         "bg-transparent",
         "h-8",
-        "max-[799px]:h-11",
       );
     }
     expect(
@@ -99,12 +98,6 @@ describe("TemplateEditor — nowy szablon", () => {
     );
     expect(screen.getByLabelText("Hip thrust: przerwa")).toHaveValue("2:00");
     // Pola powtórzeń i przerwy mają ≥ 44 px na telefonie
-    expect(screen.getByLabelText("Hip thrust: powtórzenia")).toHaveClass(
-      "max-[799px]:h-11",
-    );
-    expect(screen.getByLabelText("Hip thrust: przerwa")).toHaveClass(
-      "max-[799px]:h-11",
-    );
     expect(screen.getByText("1 ćwiczenie · 3 serie")).toBeInTheDocument();
   });
 
@@ -125,7 +118,6 @@ describe("TemplateEditor — nowy szablon", () => {
       "w-9",
     );
     expect(screen.getByRole("button", { name: "Pn" })).toHaveClass(
-      "max-[799px]:h-11",
       "bg-transparent",
       "text-muted-foreground",
     );
@@ -204,7 +196,6 @@ describe("TemplateEditor — wygląd COSS", () => {
     const mniej = screen.getByRole("button", { name: `${WYC}: mniej serii` });
     expect(mniej).toHaveClass("w-7", "rounded-none");
     expect(mniej.closest("[data-testid=stepper-serii]")).toHaveClass(
-      "max-[799px]:h-11",
       "rounded-md",
       "border",
       "border-field-border",
@@ -365,22 +356,5 @@ describe("TemplateEditor — istniejący szablon", () => {
     render(<TemplateEditor data={dane()} />);
     for (const a of screen.getAllByRole("link", { name: "Anuluj" }))
       expect(a).toHaveAttribute("href", "/sport/szablony");
-  });
-});
-
-describe("TemplateEditor — telefon", () => {
-  it("dni tygodnia: siatka 7 kolumn, stopka z samym „Usuń szablon” (tylko edycja)", () => {
-    const { unmount } = render(<TemplateEditor data={dane()} />);
-    expect(screen.getByRole("group", { name: "Dni tygodnia" })).toHaveClass(
-      "max-[799px]:grid-cols-7",
-    );
-    const stopka = screen.getByTestId("stopka-szablonu");
-    expect(stopka).not.toHaveClass("max-[799px]:hidden");
-    expect(stopka.firstElementChild).toHaveClass("max-[799px]:hidden");
-    unmount();
-    render(<TemplateEditor data={dane(true)} />);
-    expect(screen.getByTestId("stopka-szablonu")).toHaveClass(
-      "max-[799px]:hidden",
-    );
   });
 });

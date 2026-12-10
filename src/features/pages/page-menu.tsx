@@ -93,7 +93,7 @@ export function PageMenu({
             type="button"
             aria-label="Wróć do menu"
             onClick={() => setWidok("menu")}
-            className="inline-flex size-6 flex-none cursor-pointer items-center justify-center rounded-[8px] border-0 bg-transparent p-0 font-[inherit] text-foreground outline-none hover:bg-accent focus-visible:shadow-focus max-[799px]:size-11"
+            className="inline-flex size-6 flex-none cursor-pointer items-center justify-center rounded-[8px] border-0 bg-transparent p-0 font-[inherit] text-foreground outline-none hover:bg-accent focus-visible:shadow-focus"
           >
             {ikony.wstecz}
           </button>
@@ -153,23 +153,23 @@ export function PageMenu({
             ["Przenieś w dół", ChevronDown, 1, indeks < 0 || indeks >= sekcja.length - 1],
           ] as const
         ).map(([nazwa, Ikona, kierunek, wylaczone]) => (
-            <button
-              key={nazwa}
-              type="button"
-              role="menuitem"
-              // aria-disabled (nie disabled): pozycja zostaje w kolejności klawiatury, jak w makiecie
-              aria-disabled={wylaczone}
-              className={cn(MENU_ITEM, "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}
-              onClick={() => {
-                if (wylaczone) return;
-                zmienOtwarcie(false);
-                przenies(kierunek);
-              }}
-            >
-              <Ikona size={16} aria-hidden="true" className="flex-none text-muted-foreground" />
-              <span className="flex-1">{nazwa}</span>
-            </button>
-          ))}
+          <button
+            key={nazwa}
+            type="button"
+            role="menuitem"
+            // aria-disabled (nie disabled): pozycja zostaje w kolejności klawiatury, jak w makiecie
+            aria-disabled={wylaczone}
+            className={cn(MENU_ITEM, "aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}
+            onClick={() => {
+              if (wylaczone) return;
+              zmienOtwarcie(false);
+              przenies(kierunek);
+            }}
+          >
+            <Ikona size={16} aria-hidden="true" className="flex-none text-muted-foreground" />
+            <span className="flex-1">{nazwa}</span>
+          </button>
+        ))}
         <div className={MENU_SEPARATOR} />
         <button
           type="button"

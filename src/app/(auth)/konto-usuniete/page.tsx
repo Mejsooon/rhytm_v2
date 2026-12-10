@@ -86,7 +86,7 @@ async function Ekran() {
 
 export default function KontoUsunietePage() {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-white min-[800px]:bg-panel" />}>
+    <Suspense fallback={<div className="min-h-dvh bg-panel" />}>
       <Ekran />
     </Suspense>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 // Nagłówek kalendarza.
-// Web (CMCalendar.dc.html): pasek górny z okruszkami, „Szukaj w kalendarzu” (Ctrl K, okno ⌘K z zakresem
+// CMCalendar.dc.html: pasek górny z okruszkami, „Szukaj w kalendarzu” (Ctrl K, okno ⌘K z zakresem
 // „Kalendarz”) i „Nowy blok”; pod nim wiersz: „Listopad 2026” + „tydz. N”, grupa ‹ Dziś ›, chipy warstw
 // „Treningi” / „Odnowienia” ze Switch i Tabs Dzień / Tydzień / Miesiąc / Agenda (linki z `?widok=`).
 import Link from "next/link";
@@ -112,7 +112,6 @@ export function CalendarHeader({
       {/* Pasek górny web (.top z CMCalendar): okruszki, „Szukaj w kalendarzu” i „Nowy blok” */}
       <ModuleHeader
         title="Kalendarz"
-        webOnly
         webAction={
           <>
             <UiButton
@@ -134,7 +133,7 @@ export function CalendarHeader({
         }
       />
       {/* Wiersz narzędzi (.tb): tytuł z plakietką tygodnia, ‹ Dziś ›, warstwy i zakładki widoków */}
-      <header className="flex flex-none flex-wrap items-center justify-between gap-3 px-7 pt-5 pb-3.5 max-[799px]:hidden">
+      <header className="flex flex-none flex-wrap items-center justify-between gap-3 px-7 pt-5 pb-3.5">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="m-0 text-2xl leading-[30px] font-semibold tracking-[-0.02em] whitespace-nowrap">
             {agenda ? tytulAgendy : `${miesiacWielka} ${rok}`}

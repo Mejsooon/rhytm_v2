@@ -103,7 +103,6 @@ export function ExercisePickDialog({
       onOpenChange={(v) => !v && zamknij()}
       title="Dodaj ćwiczenie"
       wide
-      contentClassName="max-[799px]:h-[88%]"
       footerClassName="justify-between"
       footer={
         <>
@@ -131,7 +130,7 @@ export function ExercisePickDialog({
         </>
       }
     >
-      <label className={cn(FIELD, "flex h-9 flex-none items-center gap-2 max-[799px]:h-11")}>
+      <label className={cn(FIELD, "flex h-9 flex-none items-center gap-2")}>
         <Search size={16} aria-hidden="true" className="flex-none text-muted-foreground" />
         <input
           type="search"
@@ -139,7 +138,7 @@ export function ExercisePickDialog({
           onChange={(e) => setQ(e.target.value)}
           placeholder="Szukaj ćwiczenia…"
           aria-label="Szukaj ćwiczenia"
-          className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm outline-none max-[799px]:text-base"
+          className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm outline-none"
         />
       </label>
       <div role="group" aria-label="Partia mięśni" className="flex flex-none gap-1.5 overflow-x-auto">
@@ -149,7 +148,7 @@ export function ExercisePickDialog({
           </Chip>
         ))}
       </div>
-      <div className="-mx-6 flex min-h-[300px] flex-col overflow-y-auto border-t border-border max-[799px]:-mx-5">
+      <div className="-mx-6 flex min-h-[300px] flex-col overflow-y-auto border-t border-border">
         {lista.map((p) => {
           const jest = wTreningu.has(p.name.toLowerCase());
           const zaznaczone = selected.includes(p.name);
@@ -166,7 +165,7 @@ export function ExercisePickDialog({
                 if (!jest) onSelect(zaznaczone ? selected.filter((n) => n !== p.name) : [...selected, p.name]);
               }}
               className={cn(
-                "flex min-h-12 w-full flex-none items-center gap-3 border-0 bg-transparent px-6 py-2 text-left outline-none hover:bg-black/[.03] focus-visible:bg-accent max-[799px]:px-5",
+                "flex min-h-12 w-full flex-none items-center gap-3 border-0 bg-transparent px-6 py-2 text-left outline-none hover:bg-black/[.03] focus-visible:bg-accent",
                 zaznaczone && "bg-black/[.04]",
                 jest && "cursor-default opacity-55",
               )}
@@ -417,36 +416,36 @@ export function RestBar({ rest, onChange, onClose }: { rest: Rest; onChange: (r:
   const koniec = zostalo <= 0;
   const przesun = (s: number) =>
     onChange({ end: rest.end + s * 1000, total: Math.max(rest.total, zostalo + s) });
-  const przycisk = "h-9 min-[800px]:h-7 flex-none rounded-lg border-0 bg-white/10 px-2.5 text-[13px] text-[#fafafa] outline-none focus-visible:shadow-focus";
+  const przycisk = "h-7 flex-none rounded-lg border-0 bg-white/10 px-2.5 text-[13px] text-[#fafafa] outline-none focus-visible:shadow-focus";
 
   return (
     <div
       role="status"
       aria-label="Przerwa"
-      className="fixed inset-x-3 bottom-[88px] z-40 flex items-center gap-2.5 rounded-2xl bg-foreground py-2.5 pr-2.5 pl-4 text-[#fafafa] shadow-xl max-[799px]:pl-3 min-[800px]:inset-x-auto min-[800px]:bottom-6 min-[800px]:left-1/2 min-[800px]:-translate-x-1/2 min-[800px]:rounded-[14px]"
+      className="fixed z-40 flex items-center gap-2.5 bg-foreground py-2.5 pr-2.5 pl-4 text-[#fafafa] shadow-xl inset-x-auto bottom-6 left-1/2 -translate-x-1/2 rounded-[14px]"
     >
-      <span aria-hidden="true" className="grid flex-none place-items-center max-[799px]:size-9 max-[799px]:rounded-full max-[799px]:bg-[#fde68a] max-[799px]:text-[#422006]">
+      <span aria-hidden="true" className="grid flex-none place-items-center">
         <Timer size={16} />
       </span>
-      <div className="min-w-0 flex-1 min-[800px]:flex min-[800px]:items-center min-[800px]:gap-3">
+      <div className="min-w-0 flex-1 flex items-center gap-3">
         <div className="flex items-baseline gap-2">
           <span className="truncate text-[13px] text-[#d4d4d4]">{koniec ? "Koniec przerwy, czas na serię" : "Przerwa"}</span>
-          <b className="ml-auto text-lg font-semibold tabular-nums max-[799px]:ml-0">{formatDuration(Math.max(0, zostalo))}</b>
+          <b className="ml-auto text-lg font-semibold tabular-nums">{formatDuration(Math.max(0, zostalo))}</b>
         </div>
-        <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/15 max-[799px]:hidden min-[800px]:mt-0 min-[800px]:w-[120px]">
+        <span className="block h-1 overflow-hidden rounded-full bg-white/15 mt-0 w-[120px]">
           <span
             className="block h-full transition-[width] duration-1000 ease-linear"
             style={{ width: `${(Math.max(0, zostalo) / rest.total) * 100}%`, background: koniec ? "#4ade80" : "#fafafa" }}
           />
         </span>
       </div>
-      <button type="button" aria-label="Skróć przerwę o 15 s" onClick={() => przesun(-15)} className={cn(przycisk, "max-[799px]:hidden")}>
+      <button type="button" aria-label="Skróć przerwę o 15 s" onClick={() => przesun(-15)} className={cn(przycisk)}>
         −15 s
       </button>
-      <button type="button" aria-label="Wydłuż przerwę o 15 s" onClick={() => przesun(15)} className={cn(przycisk, "max-[799px]:hidden")}>
+      <button type="button" aria-label="Wydłuż przerwę o 15 s" onClick={() => przesun(15)} className={cn(przycisk)}>
         +15 s
       </button>
-      <button type="button" onClick={onClose} className={cn(przycisk, "bg-[#fafafa] font-medium text-foreground max-[799px]:h-11 max-[799px]:bg-[#fde68a] max-[799px]:text-[#422006]")}>
+      <button type="button" onClick={onClose} className={cn(przycisk, "bg-[#fafafa] font-medium text-foreground")}>
         Pomiń
       </button>
     </div>

@@ -82,7 +82,6 @@ describe("TemplatesList", () => {
       "/sport",
     );
     expect(screen.getByRole("heading", { name: "Szablony treningów" })).toBeInTheDocument();
-    expect(screen.getByText(/widać w kolumnie „Poprzednio”/).closest("p")).toHaveClass("max-[799px]:hidden");
     expect(webNowy()).toHaveAttribute("href", "/sport/szablony/nowy");
   });
 
@@ -121,11 +120,10 @@ describe("TemplatesList", () => {
     // Rozpocznij = primary sm (na telefonie 44 px), Edytuj = secondary sm tylko na webie
     expect(
       within(push_).getByRole("button", { name: "Rozpocznij" }),
-    ).toHaveClass("bg-primary", "h-7", "max-[799px]:h-11");
+    ).toHaveClass("bg-primary", "h-7");
     expect(within(push_).getByRole("link", { name: "Edytuj" })).toHaveClass(
       "bg-white",
       "h-7",
-      "max-[799px]:hidden",
     );
     // „Nowy szablon” w nagłówku = primary md (32 px)
     expect(webNowy()).toHaveClass("bg-primary", "h-8");

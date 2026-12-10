@@ -78,12 +78,12 @@ describe("DeleteBlockDialog", () => {
   it("na webie wygląda jak .dlg z coss.css: promień 16 px, cień pop, szara stopka", () => {
     wyrenderuj(wystapienie());
     const okno = screen.getByRole("alertdialog", { name: "Usunąć blok?" });
-    expect(okno).toHaveClass("min-[800px]:rounded-xl", "min-[800px]:border-border", "min-[800px]:shadow-pop");
-    expect(screen.getByRole("button", { name: "Usuń" }).parentElement).toHaveClass("min-[800px]:bg-black/[.025]", "min-[800px]:border-t");
+    expect(okno).toHaveClass("rounded-xl", "border-border", "shadow-pop");
+    expect(screen.getByRole("button", { name: "Usuń" }).parentElement).toHaveClass("bg-black/[.025]", "border-t");
     expect(screen.getByRole("button", { name: "Usuń" })).toHaveClass("h-8", "bg-destructive-strong");
     // CDeleteBlockDialog: nagłówek z dolnym odstępem 20 px, kosz przy „Usuń” (tylko web)
-    expect(screen.getByRole("heading", { name: "Usunąć blok?" }).parentElement).toHaveClass("min-[800px]:pb-5");
-    expect(screen.getByRole("button", { name: "Usuń" }).querySelector("svg")).toHaveClass("size-4", "max-[799px]:hidden");
+    expect(screen.getByRole("heading", { name: "Usunąć blok?" }).parentElement).toHaveClass("pb-5");
+    expect(screen.getByRole("button", { name: "Usuń" }).querySelector("svg")).toHaveClass("size-4");
   });
 
   it("w trakcie usuwania przyciski są zablokowane, a Esc nie zamyka", async () => {
@@ -119,7 +119,6 @@ describe("DeleteBlockDialog", () => {
     expect(screen.getByRole("button", { name: "Anuluj" })).toHaveClass("border-transparent", "bg-transparent", "hover:bg-accent");
     expect(screen.getByRole("button", { name: "Anuluj" }).className).not.toMatch(/(^|\s)border-input/);
     // Telefon: przycisk 44 px z ramką (.btn), obok potwierdzenia
-    expect(screen.getByRole("button", { name: "Anuluj" })).toHaveClass("max-[799px]:h-11", "max-[799px]:border-input");
     await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
     expect(onCancel).toHaveBeenCalled();
     expect(changeOccurrence).not.toHaveBeenCalled();

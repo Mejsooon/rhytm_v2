@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { restoreAccount } = vi.hoisted(() => ({ restoreAccount: vi.fn() }));
 vi.mock("./account-actions", () => ({ restoreAccount }));
-vi.mock("@/features/auth/actions", () => ({ signOut: vi.fn() }));
 
 import { RestoreAccount } from "./restore-account";
 
@@ -21,9 +20,7 @@ describe("RestoreAccount", () => {
         timeZone="Europe/Warsaw"
       />,
     );
-    expect(screen.getByText(/zostanie trwale usunięte/).textContent).toBe(
-      "Konto ala@example.com zostanie trwale usunięte 25 grudnia 2026 (30 dni od prośby o usunięcie). Możesz je przywrócić do 24 grudnia 2026 włącznie.",
-    );
+    expect(screen.getByText("25.12.2026")).toBeInTheDocument();
   });
 
   it("prośba przed 03:41 UTC → purge tego samego dnia po 30 dniach", () => {
@@ -34,8 +31,7 @@ describe("RestoreAccount", () => {
         timeZone="Europe/Warsaw"
       />,
     );
-    expect(screen.getByText("24 grudnia 2026")).toBeInTheDocument();
-    expect(screen.getByText("23 grudnia 2026")).toBeInTheDocument();
+    expect(screen.getByText("24.12.2026")).toBeInTheDocument();
   });
 
   it("data w strefie z profilu", () => {
@@ -47,15 +43,15 @@ describe("RestoreAccount", () => {
       />,
     );
     // 25.12 03:41 UTC = 25.12 17:41 w UTC+14
-    expect(screen.getByText("25 grudnia 2026")).toBeInTheDocument();
+    expect(screen.getByText("25.12.2026")).toBeInTheDocument();
   });
 
   it("niepoprawna data → tekst bez daty", () => {
     render(
       <RestoreAccount email="ala@example.com" requestedAt="" timeZone="UTC" />,
     );
-    expect(screen.getByText(/zostanie trwale usunięte/).textContent).toBe(
-      "Konto ala@example.com zostanie trwale usunięte (30 dni od prośby o usunięcie). Do tego czasu możesz je przywrócić.",
+    expect(screen.getByText(/zostanie usunięte na stałe/).textContent).toBe(
+      "Konto ala@example.com zostanie usunięte na stałe. Do tego czasu nic nie znika i możesz je przywrócić jednym kliknięciem.",
     );
   });
 
@@ -97,7 +93,7 @@ describe("RestoreAccount", () => {
     );
   });
 
-  it("web (NWAccountDeletion): plakietka, tytuł, lista danych z datą DD.MM i przyciski", () => {
+  it("NWAccountDeletion: plakietka, tytuł, lista danych z datą DD.MM i przyciski", () => {
     render(
       <RestoreAccount
         email="ala@example.com"
@@ -123,19 +119,6 @@ describe("RestoreAccount", () => {
     expect(screen.getByRole("link", { name: /Eksport danych/ })).toHaveAttribute(
       "href",
       "/api/eksport",
-    );
-  });
-
-  it("„Wyloguj” z treści znika na webie (w nagłówku jest „Wyloguj się”), zostaje na telefonie", () => {
-    render(
-      <RestoreAccount
-        email="ala@example.com"
-        requestedAt="2026-11-24T10:00:00Z"
-        timeZone="Europe/Warsaw"
-      />,
-    );
-    expect(screen.getByRole("button", { name: "Wyloguj" }).closest("form")).toHaveClass(
-      "min-[800px]:hidden",
     );
   });
 });

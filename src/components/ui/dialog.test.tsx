@@ -18,7 +18,6 @@ describe("ui/dialog — DialogContent", () => {
       "border-transparent",
       "bg-transparent",
       "hover:bg-accent",
-      "max-[799px]:size-11",
       "absolute",
     );
     expect(zamknij.querySelector("svg")).toHaveAttribute("aria-hidden", "true");

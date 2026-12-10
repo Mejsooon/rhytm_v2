@@ -452,16 +452,6 @@ describe("RowSheet: układ CMRowEdit", () => {
     return { onChange, onCancel };
   }
 
-  it("arkusz ma 90% wysokości; nagłówek „Anuluj · tytuł · Zapisz”, bez stopki", () => {
-    const { onCancel } = uklad({ n: "Netflix" });
-    const arkusz = screen.getByRole("dialog", { name: "Netflix" });
-    expect(arkusz.className).toContain("max-[799px]:h-[90%]");
-    expect(screen.getAllByRole("button", { name: "Anuluj" })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "Zapisz" })).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Anuluj" }));
-    expect(onCancel).toHaveBeenCalled();
-  });
-
   it("Wybór to chipy z aria-pressed; stuknięcie zaznaczonej opcji ją czyści", async () => {
     const user = userEvent.setup();
     const { onChange } = uklad({ n: "Netflix", kat: "o1" });

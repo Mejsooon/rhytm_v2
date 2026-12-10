@@ -21,7 +21,7 @@ const WIERSZE: [LimitKind | null, string, string, string][] = [
   [null, "Import z Garmin / Amazfit (wkrótce)", "—", "✓"],
 ];
 
-// Okno limitu (S2LimitDialog; na telefonie arkusz jak CMLimitSheet). Otwiera je showLimit().
+// Okno limitu (S2LimitDialog). Otwiera je showLimit().
 export function LimitDialog() {
   const [rodzaj, setRodzaj] = useState<LimitKind | null>(null);
   useEffect(() => {
@@ -38,7 +38,6 @@ export function LimitDialog() {
       onOpenChange={(o) => !o && zamknij()}
       title={LIMIT_TITLES[rodzaj]}
       description={OPISY[rodzaj]}
-      descriptionClassName="max-[799px]:block"
       footer={
         <>
           <Button variant="ghost" onClick={zamknij}>

@@ -45,7 +45,7 @@ export function IconPicker({
 
   // Komórka siatki: 32 px, promień 8 px; zaznaczona — ramka rgba(0,0,0,.18) i tło rgba(0,0,0,.05)
   const klasaKomorki = (zaznaczona: boolean) =>
-    `flex h-8 cursor-pointer items-center justify-center rounded-[8px] p-0 text-lg leading-none outline-none focus-visible:shadow-focus max-[799px]:h-11 ${
+    `flex h-8 cursor-pointer items-center justify-center rounded-[8px] p-0 text-lg leading-none outline-none focus-visible:shadow-focus ${
       zaznaczona ? "border border-black/[.18] bg-black/5" : "border border-transparent bg-transparent hover:bg-black/[.04]"
     }`;
 
@@ -60,14 +60,14 @@ export function IconPicker({
           variant="ghost"
           size="xs"
           onClick={() => onPick("")}
-          className="text-muted-foreground max-[799px]:h-11"
+          className="text-muted-foreground"
         >
           Usuń
         </Button>
       </div>
 
       {/* .igroup: lupa i pole w jednej ramce */}
-      <label className="box-border flex h-8 items-center gap-2 rounded-md border border-field-border bg-white bg-clip-padding px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo max-[799px]:h-11">
+      <label className="box-border flex h-8 items-center gap-2 rounded-md border border-field-border bg-white bg-clip-padding px-[11px] text-muted-foreground shadow-xs transition-[box-shadow,border-color] duration-150 focus-within:border-ring focus-within:shadow-halo">
         <Search size={16} aria-hidden="true" className="flex-none" />
         <input
           type="text"
@@ -75,7 +75,7 @@ export function IconPicker({
           onChange={(e) => setFraza(e.target.value)}
           placeholder="Szukaj ikony (po polsku lub angielsku)…"
           aria-label="Szukaj ikony"
-          className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 font-[inherit] text-sm text-foreground outline-none placeholder:text-faint-foreground max-[799px]:text-base"
+          className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 font-[inherit] text-sm text-foreground outline-none placeholder:text-faint-foreground"
         />
       </label>
 

@@ -165,16 +165,13 @@ export function CategoriesCard({
       <CardHeader>
         <div>
           <CardTitle as="h2">Kategorie</CardTitle>
-          {/* Web (NWSettingsCalendar): liczba kategorii; telefon zachowuje dotychczasowy opis */}
-          <CardDescription className="max-[799px]:hidden">
+          {/* NWSettingsCalendar: liczba kategorii */}
+          <CardDescription>
             {odmiana(lista.length, "kategoria", "kategorie", "kategorii")} · kolor bloku zależy od kategorii
-          </CardDescription>
-          <CardDescription className="min-[800px]:hidden">
-            Kolory i kolejność kategorii w kalendarzu.
           </CardDescription>
         </div>
       </CardHeader>
-      <CardContent className="max-[799px]:px-4 min-[800px]:py-1">
+      <CardContent className="py-1">
         <ul className="m-0 flex list-none flex-col p-0">
           {lista.map((k, i) => (
             <li
@@ -209,21 +206,21 @@ export function CategoriesCard({
                     systemowa
                   </StatusBadge>
                 )}
-                <span className="flex-none text-[13px] text-muted-foreground tabular-nums max-[799px]:hidden">
+                <span className="flex-none text-[13px] text-muted-foreground tabular-nums">
                   {odmiana(blockCounts[k.id] ?? 0, "blok", "bloki", "bloków")}
                 </span>
               </span>
 
-              <span className="flex flex-none items-center gap-1.5 max-[799px]:w-full max-[799px]:justify-end">
+              <span className="flex flex-none items-center gap-1.5">
                 {/* Stałe sloty: strzałki, „Ukryj”/„Pokaż” i „Usuń” w tych samych kolumnach w każdym wierszu */}
                 <span
                   data-slot="kolejnosc"
-                  className="flex w-[68px] flex-none items-center gap-1 max-[799px]:w-[92px]"
+                  className="flex w-[68px] flex-none items-center gap-1"
                 >
                   {/* Dwa podsloty o stałej szerokości: ↑ zawsze po lewej, ↓ zawsze po prawej */}
                   <span
                     data-slot="w-gore"
-                    className="flex w-8 flex-none max-[799px]:w-11"
+                    className="flex w-8 flex-none"
                   >
                     {i > 0 && (
                       <Button
@@ -237,7 +234,7 @@ export function CategoriesCard({
                   </span>
                   <span
                     data-slot="w-dol"
-                    className="flex w-8 flex-none max-[799px]:w-11"
+                    className="flex w-8 flex-none"
                   >
                     {i < lista.length - 1 && (
                       <Button
@@ -284,13 +281,12 @@ export function CategoriesCard({
         )}
       </CardContent>
 
-      <CardFooter className="max-[799px]:flex-col max-[799px]:items-stretch">
+      <CardFooter>
         <span className="text-[13px] text-muted-foreground">
           Ukryte kategorie znikają z kalendarza, ale zostają tutaj.
         </span>
         <Button
           onClick={() => setDialog({ typ: "nowa" })}
-          className="max-[799px]:h-12"
         >
           + Kategoria
         </Button>

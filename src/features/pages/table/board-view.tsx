@@ -291,7 +291,7 @@ export function BoardView({
                               aria-label={`Przenieś: ${tytul}`}
                               aria-haspopup="menu"
                               aria-expanded={menuKarty === r.id}
-                              className="opacity-0 group-hover/karta:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 max-[799px]:opacity-100"
+                              className="opacity-0 group-hover/karta:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
                             >
                               <Ellipsis aria-hidden="true" className="size-4" />
                             </Button>

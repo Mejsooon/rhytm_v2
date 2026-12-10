@@ -296,7 +296,6 @@ describe("NotificationsTab — nowe rodzaje (web)", () => {
       ["Odnowione subskrypcje", "W dniu odnowienia"],
     ]) {
       const wiersz = karta().getByText(t).closest("div")!.parentElement!.parentElement!;
-      expect(wiersz.className).toContain("max-[799px]:hidden");
       expect(within(wiersz).getByText(o)).toBeInTheDocument();
     }
     expect(przelacznik("Serie nawyków")).toHaveAttribute("aria-checked", "false");

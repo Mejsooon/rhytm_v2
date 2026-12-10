@@ -856,7 +856,6 @@ describe("PageTable", () => {
       // Pola + 56 px w zmiennej; 76 px kolumn zaznaczania i „#” dolicza klasa tylko od 800 px
       expect(tabela.style.getPropertyValue("--szerokosc-tabeli")).toBe(`${suma + 56}px`);
       expect(tabela.className).toContain("w-[calc(var(--szerokosc-tabeli)+76px)]");
-      expect(tabela.className).toContain("max-[799px]:w-(--szerokosc-tabeli)");
       expect(tabela.style.minWidth).toBe("100%");
       expect(tabela.style.tableLayout).toBe("fixed");
     });

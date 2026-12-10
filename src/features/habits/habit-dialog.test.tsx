@@ -63,7 +63,6 @@ describe("HabitDialog", () => {
     const anuluj = screen.getByRole("button", { name: "Anuluj" });
     expect(anuluj).toHaveClass("border-transparent", "bg-transparent", "hover:bg-accent");
     expect(anuluj.className).not.toContain("border-input");
-    expect(anuluj).toHaveClass("max-[799px]:h-11");
   });
 
   it("dni tygodnia jak w makiecie: 36 px, promień 10 px, wybrany jak przycisk główny, na telefonie 44 px", async () => {
@@ -80,14 +79,12 @@ describe("HabitDialog", () => {
         "text-[13px]",
         "font-medium",
         "focus-visible:shadow-focus",
-        "max-[799px]:size-11",
       );
     }
     expect(pn).toHaveClass("border-primary", "bg-primary", "text-primary-foreground");
     expect(wt).toHaveClass("border-input", "bg-white", "text-soft-foreground", "shadow-xs");
     expect(wt.className).not.toContain("text-white");
     // 7 × 44 px + 6 × 4 px mieści się w jednym rzędzie na 390 px
-    expect(pn.parentElement).toHaveClass("max-[799px]:gap-1");
   });
 
   it("zdanie pod harmonogramem jako podpowiedź (.hint), nie mono", () => {

@@ -174,7 +174,7 @@ export function PasswordCard({
           <CardDescription>Hasło do konta nie otwiera sejfu.</CardDescription>
         </div>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3.5 max-[799px]:gap-3 max-[799px]:px-4">
+      <CardContent className="flex flex-col gap-3.5">
         <div className={ETYKIETA}>
           <label htmlFor={`${id}-obecne`}>Obecne hasło</label>
           <input
@@ -186,7 +186,7 @@ export function PasswordCard({
             onChange={(e) => zmien(setObecne, e.target.value)}
           />
         </div>
-        <div className="grid grid-cols-2 gap-3 max-[799px]:grid-cols-1">
+        <div className="grid grid-cols-2 gap-3">
           <div className={ETYKIETA}>
             <label htmlFor={`${id}-nowe`}>Nowe hasło</label>
             <input
@@ -254,7 +254,7 @@ export function PasswordCard({
           </div>
         </div>
       </CardContent>
-      <CardFooter className="max-[799px]:flex-col max-[799px]:items-stretch max-[799px]:px-4">
+      <CardFooter>
         <span
           role="status"
           className={cn(
@@ -271,7 +271,7 @@ export function PasswordCard({
         <Button
           variant="primary"
           aria-disabled={!poprawne || zapisuje}
-          className="aria-disabled:pointer-events-none aria-disabled:opacity-[.45] max-[799px]:w-full"
+          className="aria-disabled:pointer-events-none aria-disabled:opacity-[.45]"
           onClick={() => void zapisz()}
         >
           Zmień hasło

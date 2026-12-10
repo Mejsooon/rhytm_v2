@@ -153,12 +153,11 @@ export function HabitsView({
     <>
       <div
         data-testid="web-nawyki"
-        className="flex min-w-0 flex-col max-[799px]:hidden"
+        className="flex min-w-0 flex-col"
       >
         {/* .topbar z CHabits: sam tytuł, data jako .hint, akcje .btn i .btnp (32 px) */}
         <ModuleHeader
           title="Nawyki i sen"
-          webOnly
           webAction={
             <>
               {/* Zawsze widoczne (S2Habits); liczba tylko, gdy coś jest w archiwum */}

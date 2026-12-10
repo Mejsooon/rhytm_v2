@@ -180,7 +180,7 @@ export function RunDialog({
             </p>
           )}
           {!blad && (
-            <span className="mr-auto text-xs text-muted-foreground max-[799px]:hidden">
+            <span className="mr-auto text-xs text-muted-foreground">
               Kcal liczone z wagi w profilu
             </span>
           )}
@@ -212,7 +212,7 @@ export function RunDialog({
               aria-pressed={kind === r.kind}
               onClick={() => setKind(r.kind)}
               className={cn(
-                "inline-flex h-8 cursor-pointer items-center justify-center rounded-md border px-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:shadow-focus max-[799px]:h-10",
+                "inline-flex h-8 cursor-pointer items-center justify-center rounded-md border px-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:shadow-focus",
                 kind === r.kind
                   ? "border-foreground bg-foreground text-[#fde68a]"
                   : "border-input bg-white text-soft-foreground hover:bg-accent",
@@ -224,7 +224,7 @@ export function RunDialog({
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-3 max-[799px]:grid-cols-1">
+      <div className="grid grid-cols-4 gap-3">
         <div className="flex flex-col gap-1.5 text-[13px] font-medium">
           Data
           <DatePicker
@@ -269,7 +269,7 @@ export function RunDialog({
       </div>
 
       {/* Kafelki na żywo: tempo, kcal, tydzień po zapisie */}
-      <div className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border max-[799px]:grid-cols-1 max-[799px]:divide-x-0 max-[799px]:divide-y">
+      <div className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border">
         <div className="flex flex-col gap-1 p-3">
           <span className="text-xs text-muted-foreground">Tempo</span>
           <b data-testid="tempo" className="text-xl font-semibold tabular-nums">

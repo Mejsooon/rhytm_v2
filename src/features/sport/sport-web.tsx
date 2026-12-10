@@ -165,10 +165,9 @@ export function SportWeb({
   }
 
   return (
-    <div data-testid="web-sport" className="flex min-w-0 flex-col max-[799px]:hidden">
+    <div data-testid="web-sport" className="flex min-w-0 flex-col">
       <ModuleHeader
         title="Sport"
-        webOnly
         webAction={
           <>
             <Button asChild>

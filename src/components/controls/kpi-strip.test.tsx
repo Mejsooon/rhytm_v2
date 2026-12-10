@@ -20,7 +20,7 @@ describe("KpiStrip", () => {
 
   it("etykieta kafelka ma grubość 500", () => {
     render(<KpiStrip items={ITEMS} />);
-    expect(screen.getByText("Czytam teraz")).toHaveClass("min-[800px]:font-medium", "min-[800px]:text-[#52525b]", "text-muted-foreground");
+    expect(screen.getByText("Czytam teraz")).toHaveClass("font-medium", "text-[#52525b]");
   });
 
   it("bar rysuje pasek o szerokości procentu (maks. 100%), bez bar paska brak", () => {

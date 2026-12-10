@@ -81,7 +81,7 @@ describe("AppShell", () => {
       error: null,
     });
     const { container } = render(await powloka());
-    expect(container.querySelector("main#tresc")).toHaveClass("min-[800px]:bg-[#fafafa]");
+    expect(container.querySelector("main#tresc")).toHaveClass("bg-[#fafafa]");
   });
 
   it("konto aktywne → powłoka się renderuje", async () => {

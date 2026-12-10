@@ -52,7 +52,7 @@ describe("/konto-usuniete", () => {
     expect((await ekran()).type).toBe(AuthShell);
   });
 
-  it("data usunięcia (pierwszy purge po 30 dniach), ostatni dzień przywrócenia i trzy przyciski", async () => {
+  it("data usunięcia (pierwszy purge po 30 dniach) i przyciski", async () => {
     maybeSingle.mockResolvedValue({
       data: {
         deletion_requested_at: "2026-11-24T10:00:00Z",
@@ -62,20 +62,19 @@ describe("/konto-usuniete", () => {
     });
     render(await ekran());
     expect(
-      screen.getByRole("heading", { name: "Konto czeka na usunięcie" }),
+      screen.getByRole("heading", { name: "Konto zaplanowane do usunięcia" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/zostanie trwale usunięte/).textContent,
+      screen.getByText(/zostanie usunięte na stałe/).textContent,
     ).toBe(
-      "Konto ala@example.com zostanie trwale usunięte 25 grudnia 2026 (30 dni od prośby o usunięcie). Możesz je przywrócić do 24 grudnia 2026 włącznie.",
+      "Konto ala@example.com zostanie usunięte na stałe 25.12.2026. Do tego czasu nic nie znika i możesz je przywrócić jednym kliknięciem.",
     );
     expect(
       screen.getByRole("button", { name: "Przywróć konto" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /Pobierz dane \(\.json\)/ }),
+      screen.getByRole("link", { name: /Eksport danych/ }),
     ).toHaveAttribute("href", "/api/eksport");
-    expect(screen.getByRole("button", { name: "Wyloguj" })).toBeInTheDocument();
   });
 
   it("panel z osią trzech dat, „Wyloguj się” w nagłówku, bez przypomnienia na e-mail", async () => {

@@ -63,15 +63,4 @@ describe("SettingsTabs", () => {
     expect(nieaktywna).toHaveClass("h-10", "text-[#52525b]", "hover:text-foreground");
     expect(nieaktywna).not.toHaveClass("after:bg-foreground");
   });
-
-  it("telefon: poziomy pasek ukryty (zakładki są w indeksie /ustawienia)", () => {
-    render(<SettingsTabs active="ogolne" />);
-    expect(
-      screen.getByRole("navigation", { name: "Sekcje ustawień" }),
-    ).toHaveClass("max-[799px]:hidden");
-  });
-
-  it("każda zakładka ma opis do indeksu telefonu", () => {
-    for (const t of SETTINGS_TABS) expect(t.phoneHint.length).toBeGreaterThan(0);
-  });
 });

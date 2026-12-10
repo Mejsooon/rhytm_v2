@@ -22,7 +22,6 @@ describe("OfflineBar", () => {
       window.dispatchEvent(new Event("offline"));
     });
     expect(screen.getByRole("status")).toHaveTextContent("Jesteś offline. Zmiany nie zapiszą się, dopóki nie wróci internet.");
-    expect(screen.getByRole("status")).toHaveClass("max-[799px]:hidden");
 
     onLine.mockReturnValue(true);
     act(() => {

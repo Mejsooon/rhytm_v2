@@ -576,11 +576,11 @@ describe("AppSidebar", () => {
     const szyna = screen.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" });
     expect(szyna).toHaveClass("bg-panel");
     expect(szyna).not.toHaveClass("bg-white");
-    // shadcn Sidebar w trybie ikon, szyna 56 px; poniżej 800 px ukryta CSS-em (bez arkusza mobilnego)
+    // shadcn Sidebar w trybie ikon, szyna 56 px (bez arkusza mobilnego)
     const pasek = szyna.closest("[data-slot=sidebar]")!;
     expect(pasek).toHaveAttribute("data-state", "collapsed");
     expect(pasek).toHaveAttribute("data-collapsible", "icon");
-    expect(pasek).toHaveClass("hidden", "min-[800px]:block");
+    expect(pasek).toHaveClass("block");
     expect(szyna.closest<HTMLElement>("[data-slot=sidebar-wrapper]")!.style.getPropertyValue("--sidebar-width-icon")).toBe("56px");
     expect(document.querySelector("[role=dialog]")).toBeNull();
     // Kreski między grupami szyny: 24 px (nadpisane w-full Separatora)

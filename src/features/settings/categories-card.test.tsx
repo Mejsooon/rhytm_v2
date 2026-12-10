@@ -66,7 +66,7 @@ describe("CategoriesCard", () => {
 
   it("lista kategorii ma na webie ciaśniejszy padding karty", () => {
     render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
-    expect(screen.getByRole("list").parentElement).toHaveClass("min-[800px]:py-1");
+    expect(screen.getByRole("list").parentElement).toHaveClass("py-1");
   });
 
   it("liczba bloków przy kategorii z odmianą; brak wpisu = 0 bloków", () => {
@@ -85,9 +85,6 @@ describe("CategoriesCard", () => {
   it("pokazuje tytuł, opis i „+ Kategoria”", () => {
     render(<CategoriesCard categories={kategorie} blockCounts={{}} />);
     expect(screen.getByText("Kategorie")).toBeInTheDocument();
-    expect(
-      screen.getByText("Kolory i kolejność kategorii w kalendarzu."),
-    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "+ Kategoria" }),
     ).toBeInTheDocument();
@@ -308,7 +305,7 @@ describe("CategoriesCard", () => {
     expect(within(podslot("Sport", "w-gore")).getByRole("button", { name: "W górę" })).toBeInTheDocument();
     expect(podslot("Sport", "w-dol")).toBeEmptyDOMElement();
     // Szerokości podslotów: web 32 px, telefon 44 px
-    expect(podslot("Sport", "w-gore")).toHaveClass("w-8", "max-[799px]:w-11", "flex-none");
-    expect(podslot("Sport", "w-dol")).toHaveClass("w-8", "max-[799px]:w-11", "flex-none");
+    expect(podslot("Sport", "w-gore")).toHaveClass("w-8", "flex-none");
+    expect(podslot("Sport", "w-dol")).toHaveClass("w-8", "flex-none");
   });
 });

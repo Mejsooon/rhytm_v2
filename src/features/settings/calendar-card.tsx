@@ -26,7 +26,7 @@ const OPIS_WIDOKU = {
 
 function Wiersz({ nazwa, opis, children }: { nazwa: string; opis: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-t border-border py-3.5 first:border-t-0 max-[799px]:flex-wrap">
+    <div className="flex items-center justify-between gap-4 border-t border-border py-3.5 first:border-t-0">
       <div className="min-w-0">
         <div className="font-medium">{nazwa}</div>
         <div className="text-[13px] text-muted-foreground">{opis}</div>
@@ -67,7 +67,7 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
           <CardDescription>Jak kalendarz otwiera się po wejściu.</CardDescription>
         </div>
       </CardHeader>
-      <CardContent className="max-[799px]:px-4">
+      <CardContent>
         <Wiersz nazwa="Widok domyślny" opis={OPIS_WIDOKU[stan.view]}>
           <Segment
             ariaLabel="Widok domyślny"

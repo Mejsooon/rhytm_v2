@@ -87,7 +87,7 @@ export function TemplatesList({
   return (
     <div className="flex min-w-0 flex-col">
       {/* .topbar z okruszkami .crumb (CWorkoutTemplates) */}
-      <header className="box-content flex min-h-9 flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-2.5 max-[799px]:hidden">
+      <header className="box-content flex min-h-9 flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-2.5">
         <nav
           aria-label="Okruszki"
           className="flex items-center gap-1.5 text-sm text-muted-foreground"
@@ -95,7 +95,7 @@ export function TemplatesList({
           <HeaderSidebarToggle />
           <Link
             href="/sport"
-            className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus max-[799px]:inline-flex max-[799px]:min-h-11 max-[799px]:items-center"
+            className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus"
           >
             Sport
           </Link>
@@ -115,17 +115,17 @@ export function TemplatesList({
         </div>
       </header>
 
-      <div className="box-border flex w-full flex-col gap-6 px-6 py-7 max-[799px]:gap-3.5 max-[799px]:px-4 max-[799px]:pt-4 max-[799px]:pb-6">
+      <div className="box-border flex w-full flex-col gap-6 px-6 py-7">
         <div>
-          <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em] max-[799px]:hidden">
+          <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em]">
             Szablony treningów
           </h1>
-          <p className="m-0 mt-1.5 text-sm text-muted-foreground max-[799px]:hidden">
+          <p className="m-0 mt-1.5 text-sm text-muted-foreground">
             Gotowa lista ćwiczeń i serii. „Rozpocznij” tworzy trening, a wyniki z ostatniego razu widać w kolumnie „Poprzednio”.
           </p>
         </div>
 
-        <div className="flex flex-col gap-4 max-[799px]:hidden">
+        <div className="flex flex-col gap-4">
           <label className="flex h-9 max-w-sm items-center gap-2 rounded-lg border border-input bg-white px-3 text-muted-foreground shadow-xs focus-within:border-primary">
             <SearchIcon aria-hidden="true" className="size-4 flex-none" />
             <input
@@ -203,7 +203,7 @@ export function TemplatesList({
           </div>
         )}
 
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4 max-[799px]:grid-cols-1 max-[799px]:gap-3.5">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
           {widoczne.map((t) => {
             const naglowekId = `szablon-${t.id}`;
             const serie = t.items.reduce((a, i) => a + i.sets_count, 0);
@@ -219,22 +219,22 @@ export function TemplatesList({
                 <div className="flex items-center justify-between gap-3 px-6 pt-5">
                   <span
                     id={naglowekId}
-                    className="min-w-0 truncate text-base leading-[1.3] font-semibold max-[799px]:flex-1 max-[799px]:text-[17px]"
+                    className="min-w-0 truncate text-base leading-[1.3] font-semibold"
                   >
                     {t.name}
                   </span>
                   <StatusBadge
                     tone="gray"
-                    className="shrink-0 tabular-nums max-[799px]:hidden"
+                    className="shrink-0 tabular-nums"
                   >
                     {`ostatnio: ${formatLastUsed(t.last_used_at, data.profile.timezone)}`}
                   </StatusBadge>
                 </div>
-                <div className="flex flex-1 flex-col gap-2 px-6 pt-2 max-[799px]:gap-2.5 max-[799px]:px-4">
-                  <span className="text-xs text-muted-foreground tabular-nums max-[799px]:hidden">
+                <div className="flex flex-1 flex-col gap-2 px-6 pt-2">
+                  <span className="text-xs text-muted-foreground tabular-nums">
                     {meta}
                   </span>
-                  <div className="flex flex-wrap gap-1 max-[799px]:hidden">
+                  <div className="flex flex-wrap gap-1">
                     {t.items.length ? (
                       t.items.map((i, idx) => (
                         <StatusBadge
@@ -252,18 +252,17 @@ export function TemplatesList({
                     )}
                   </div>
                 </div>
-                <div className="flex gap-2 px-6 pt-4 pb-5 max-[799px]:px-4 max-[799px]:pt-3 max-[799px]:pb-4">
+                <div className="flex gap-2 px-6 pt-4 pb-5">
                   <Button
                     variant="primary"
                     size="sm"
-                    className="max-[799px]:h-11 max-[799px]:flex-1 max-[799px]:justify-center"
                     disabled={startuje !== null}
                     aria-busy={startuje === t.id ? true : undefined}
                     onClick={() => void rozpocznij(t.id, t.start_time)}
                   >
                     Rozpocznij
                   </Button>
-                  <Button asChild size="sm" className="max-[799px]:hidden">
+                  <Button asChild size="sm">
                     <Link href={`/sport/szablony/${t.id}`}>Edytuj</Link>
                   </Button>
                 </div>
@@ -274,7 +273,7 @@ export function TemplatesList({
           <Link
             href="/sport/szablony/nowy"
             aria-label="+ Nowy szablon"
-            className="flex min-h-[190px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed max-[799px]:hidden border-border bg-transparent text-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus"
+            className="flex min-h-[190px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-transparent text-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus"
           >
             <span className="grid size-10 place-items-center rounded-md border border-border bg-white text-muted-foreground shadow-xs">
               <PlusIcon aria-hidden="true" className="size-4" />

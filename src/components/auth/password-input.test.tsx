@@ -7,7 +7,6 @@ describe("PasswordInput", () => {
     render(<PasswordInput name="haslo" label="Hasło" autoComplete="current-password" />);
     expect(screen.getByLabelText("Hasło")).toHaveClass(
       "pr-11",
-      "max-[799px]:pr-[52px]",
     );
   });
 });

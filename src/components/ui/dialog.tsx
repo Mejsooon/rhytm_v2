@@ -24,7 +24,7 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
-      className={cn("fixed inset-0 z-50 bg-black/[.32] backdrop-blur-[4px] max-[799px]:backdrop-blur-none", className)}
+      className={cn("fixed inset-0 z-50 bg-black/[.32] backdrop-blur-[4px]", className)}
       {...props}
     />
   );
@@ -51,13 +51,13 @@ function DialogContent({
       >
         {children}
         {showCloseButton && (
-          // ✕ jak .btng.ic.sm z makiet: 28 px bez ramki; na telefonie cel 44 px
+          // ✕ jak .btng.ic.sm z makiet: 28 px bez ramki
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"
               size="sm"
               icon
-              className="absolute top-4 right-4 max-[799px]:size-11"
+              className="absolute top-4 right-4"
             >
               <XIcon aria-hidden="true" className="size-4" />
               <span className="sr-only">Zamknij</span>
