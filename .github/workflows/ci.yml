@@ -70,7 +70,17 @@ jobs:
           echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(pobierz PUBLISHABLE_KEY ANON_KEY)" >> "$GITHUB_ENV"
           echo "SUPABASE_SECRET_KEY=$(pobierz SECRET_KEY SERVICE_ROLE_KEY)" >> "$GITHUB_ENV"
           rm supabase.env
-      - run: pnpm exec playwright install --with-deps chromium
+      # Cache przeglądarki: pobieranie Chromium potrafi trwać ponad 3 min; klucz z wersji Playwrighta w lockfile
+      - id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+      # Przy trafieniu w cache doinstalowujemy tylko biblioteki systemowe
+      - if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
       # NEXT_PUBLIC_* wchodzą do bundla przy budowaniu, więc build po ustawieniu zmiennych
       - run: pnpm build
       # Playwright sam uruchamia `pnpm start` na porcie 3000 (webServer w playwright.config.ts)
