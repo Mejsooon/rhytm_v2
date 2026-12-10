@@ -200,6 +200,15 @@ describe("AppSidebar", () => {
     expect(screen.queryByText("Ulubione")).toBeNull();
   });
 
+  it("zdarzenie rhytm:dodaj-modul (z ⌘K) otwiera menu „+”", async () => {
+    render(<AppSidebar user={uzytkownik} pages={[]} />);
+    expect(screen.queryByRole("menu", { name: "Dostępne moduły" })).toBeNull();
+    act(() => {
+      window.dispatchEvent(new Event("rhytm:dodaj-modul"));
+    });
+    expect(await screen.findByRole("menu", { name: "Dostępne moduły" })).toBeInTheDocument();
+  });
+
   it("„+” przy Moduły pokazuje brakujące i ukryte moduły z katalogu; wybór woła addModule i blokuje przycisk", async () => {
     const user = userEvent.setup();
     let zakoncz: (v: unknown) => void = () => {};

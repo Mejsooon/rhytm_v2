@@ -37,8 +37,6 @@ const KROKI: { k: FirstStepKey; ini: string; ton: string; title: string; sub: st
   { k: "nawyk", ini: "NA", ton: "bg-[#f1f6f2] text-[#2f5239]", title: "Utwórz pierwszy nawyk", sub: "Codziennie albo w wybrane dni tygodnia.", cta: "Dodaj nawyk" },
   { k: "trening", ini: "TR", ton: "bg-[#fff1e8] text-[#c2410c]", title: "Zapisz trening", sub: "Bieg albo siłownia. Pojawi się też w kalendarzu.", cta: "Zapisz bieg" },
   { k: "push", ini: "PO", ton: "bg-[#fef6e0] text-[#92400e]", title: "Włącz powiadomienia", sub: "Przypomnienia nawyków, start bloku, odnowienia.", cta: "Włącz", href: "/ustawienia/powiadomienia" },
-  // Klucz „strona” zostaje (zapisane odhaczenia w profilu); krok to teraz dodanie modułu, na webie i telefonie ten sam ekran
-  { k: "strona", ini: "MO", ton: "bg-[#f4f4f5] text-[#3f3f46]", title: "Dodaj moduł", sub: "Książki, Projekty albo Strony WWW.", cta: "Wybierz moduł", href: "/wiecej/moduly" },
 ];
 
 export function FirstSteps({
@@ -53,8 +51,7 @@ export function FirstSteps({
   const [reczne, setReczne] = useState<Partial<Record<FirstStepKey, boolean>>>({});
   const [ukryta, setUkryta] = useState(false);
   const zrobione = (k: FirstStepKey) => reczne[k] ?? done[k];
-  // Bez kroku „Dodaj moduł” (spec „Dziś v3”)
-  const kroki = KROKI.filter((s) => s.k !== "strona");
+  const kroki = KROKI;
   const ile = kroki.filter((s) => zrobione(s.k)).length;
 
   async function zapisz(akcja: () => Promise<ActionResult>, cofnij: () => void) {

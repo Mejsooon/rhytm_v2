@@ -23,6 +23,7 @@ type Pozycja = {
   meta?: string;
   // Adres albo prośba o okno na Dziś
   href?: string;
+  zdarzenie?: string;
   akcja?: QuickAction;
   tekst?: string;
   skrot?: string;
@@ -47,7 +48,7 @@ const AKCJE: Pozycja[] = [
   { grupa: "Akcje", title: "Dodaj aktywność", meta: "tenis, rower…", akcja: "aktywnosc" },
   { grupa: "Akcje", title: "Zapisz sen", href: "/nawyki?nowy=sen" },
   { grupa: "Akcje", title: "Nowy nawyk", akcja: "nawyk" },
-  { grupa: "Akcje", title: "Dodaj moduł", href: "/wiecej/moduly" },
+  { grupa: "Akcje", title: "Dodaj moduł", zdarzenie: "rhytm:dodaj-modul" },
 ];
 
 // Zakresy wg SC z NWCommandK; „Przejdź do” i „Ostatnio” są tylko we „Wszystko”
@@ -220,6 +221,10 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
     zamknij();
     if (p.akcja) {
       router.push(quickHref(p.akcja, p.tekst));
+      return;
+    }
+    if (p.zdarzenie) {
+      window.dispatchEvent(new Event(p.zdarzenie));
       return;
     }
     if (!p.href) return;

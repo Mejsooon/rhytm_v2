@@ -31,6 +31,7 @@ import { AccountPopover, type SidebarUser } from "./account-popover";
 import { AddModuleMenu } from "./add-module-menu";
 import type { SidebarData } from "./load-sidebar";
 import { NAV_MODULES } from "./nav-items";
+import { useSidebarState } from "./sidebar-state";
 
 // Pozycja z NWSidebar: 32 px, odstęp 10 px, promień 8 px, 14 px / 500 (nadpisuje wygląd SidebarMenuButton;
 // fokus to nasz cień zamiast pierścienia shadcn)
@@ -91,6 +92,17 @@ export function AppSidebar({
   const sciezka = usePathname();
   // Stan z SidebarProvider, którym steruje useSidebarState (ciasteczko rhytm_sidebar, Ctrl+\)
   const collapsed = useSidebar().state === "collapsed";
+  const { toggle } = useSidebarState();
+  // Zwinięta szyna nie ma menu „+”: rozwijamy pasek i po jego wyrenderowaniu powtarzamy zdarzenie
+  React.useEffect(() => {
+    if (!collapsed) return;
+    const rozwin = () => {
+      toggle();
+      setTimeout(() => window.dispatchEvent(new Event("rhytm:dodaj-modul")), 0);
+    };
+    window.addEventListener("rhytm:dodaj-modul", rozwin);
+    return () => window.removeEventListener("rhytm:dodaj-modul", rozwin);
+  }, [collapsed, toggle]);
   const store = usePagesStore(pages);
   const strony = store.pages;
   const widoczne = strony.filter((s) => !s.hidden);

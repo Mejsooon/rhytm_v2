@@ -18,6 +18,12 @@ import { showLimit } from "@/features/plan/limits";
 export function AddModuleMenu({ pages }: { pages: PageSummary[] }) {
   const [otwarte, setOtwarte] = React.useState(false);
   const [dodawanie, setDodawanie] = React.useState(false);
+  // „Dodaj moduł” z ⌘K (zdarzenie rhytm:dodaj-modul) otwiera to menu
+  React.useEffect(() => {
+    const otworz = () => setOtwarte(true);
+    window.addEventListener("rhytm:dodaj-modul", otworz);
+    return () => window.removeEventListener("rhytm:dodaj-modul", otworz);
+  }, []);
   const doDodania = CATALOG.filter((m) => !pages.some((p) => p.templateKey === m.key && !p.hidden));
 
   async function dodaj(key: (typeof CATALOG)[number]["key"]) {

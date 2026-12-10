@@ -44,6 +44,18 @@ describe("CommandMenu", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("„Dodaj moduł” zamyka okno i wysyła zdarzenie otwarcia menu „+”, bez nawigacji", () => {
+    const sluchacz = vi.fn();
+    window.addEventListener("rhytm:dodaj-modul", sluchacz);
+    otworz();
+    fireEvent.change(pole(), { target: { value: "Dodaj moduł" } });
+    fireEvent.click(screen.getAllByRole("option").find((o) => o.textContent?.includes("Dodaj moduł"))!);
+    window.removeEventListener("rhytm:dodaj-modul", sluchacz);
+    expect(sluchacz).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("na webie wybrana opcja jest zielona, a trafienie w tytule ma zielone tło", async () => {
     otworz();
     fireEvent.change(pole(), { target: { value: "sub" } });
