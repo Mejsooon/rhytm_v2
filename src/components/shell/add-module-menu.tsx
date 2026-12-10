@@ -15,9 +15,18 @@ import { showLimit } from "@/features/plan/limits";
 // „+” przy „Moduły” (NWSidebar): katalog bez modułów, które już widać w pasku — brakujące i ukryte.
 // Wybór woła addModule (ukryty → odkrycie, brak → nowy moduł); nowy wiersz przychodzi z serwera (revalidatePath).
 // W trakcie dodawania przycisk i pozycje są zablokowane: równoległe dodanie tego samego rodzaju kończy się błędem zapisu.
+// Prośba o otwarcie menu, gdy pasek był zwinięty (menu nie było jeszcze zamontowane): czyta ją montaż
+export const prosbaMenu = { otworzPrzyMontazu: false };
+
 export function AddModuleMenu({ pages }: { pages: PageSummary[] }) {
   const [otwarte, setOtwarte] = React.useState(false);
   const [dodawanie, setDodawanie] = React.useState(false);
+  React.useEffect(() => {
+    if (!prosbaMenu.otworzPrzyMontazu) return;
+    prosbaMenu.otworzPrzyMontazu = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- jednorazowa prośba sprzed montażu
+    setOtwarte(true);
+  }, []);
   // „Dodaj moduł” z ⌘K (zdarzenie rhytm:dodaj-modul) otwiera to menu
   React.useEffect(() => {
     const otworz = () => setOtwarte(true);

@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { AccountPopover, type SidebarUser } from "./account-popover";
-import { AddModuleMenu } from "./add-module-menu";
+import { AddModuleMenu, prosbaMenu } from "./add-module-menu";
 import type { SidebarData } from "./load-sidebar";
 import { NAV_MODULES } from "./nav-items";
 import { useSidebarState } from "./sidebar-state";
@@ -93,16 +93,20 @@ export function AppSidebar({
   // Stan z SidebarProvider, którym steruje useSidebarState (ciasteczko rhytm_sidebar, Ctrl+\)
   const collapsed = useSidebar().state === "collapsed";
   const { toggle } = useSidebarState();
-  // Zwinięta szyna nie ma menu „+”: rozwijamy pasek i po jego wyrenderowaniu powtarzamy zdarzenie
+  // Zwinięta szyna nie ma menu „+”: rozwijamy pasek i zostawiamy prośbę, którą odczyta montowane menu
+  const zwiniety = React.useRef(collapsed);
   React.useEffect(() => {
-    if (!collapsed) return;
+    zwiniety.current = collapsed;
+  }, [collapsed]);
+  React.useEffect(() => {
     const rozwin = () => {
+      if (!zwiniety.current) return;
+      prosbaMenu.otworzPrzyMontazu = true;
       toggle();
-      setTimeout(() => window.dispatchEvent(new Event("rhytm:dodaj-modul")), 0);
     };
     window.addEventListener("rhytm:dodaj-modul", rozwin);
     return () => window.removeEventListener("rhytm:dodaj-modul", rozwin);
-  }, [collapsed, toggle]);
+  }, [toggle]);
   const store = usePagesStore(pages);
   const strony = store.pages;
   const widoczne = strony.filter((s) => !s.hidden);

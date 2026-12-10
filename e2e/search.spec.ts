@@ -1,12 +1,139 @@
 import { expect, test } from "@playwright/test";
 
+import { zasiejBlok } from "./helpers/kalendarz";
 import { adminClient } from "./helpers/konto";
-import { dzisWarszawa } from "./helpers/nawyki";
-import { zalozKontoStron } from "./helpers/strony";
+import { dzisWarszawa, przesunDate, zasiejNawyk } from "./helpers/nawyki";
+import { utworzBooks, zalozKontoStron } from "./helpers/strony";
 
+// Dane: blok „Matematyka”, nawyk „Czytanie”, strona Books z wierszem „Dune” oraz wiersz „GitHub” w module Hasła.
 // Wyszukiwanie (okno ⌘K), Pomoc i opinie oraz dzwonek powiadomień w pasku.
 test.describe("szukaj", () => {
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+
+  test("web: ⌘K — wyniki w grupach, wiersz tabeli, brak wierszy Haseł i pusty stan", async ({
+    page,
+  }, info) => {
+    const userId = await zalozKontoStron(page, info.project.name);
+    const jutro = przesunDate(dzisWarszawa(), 1);
+    await zasiejBlok(userId, { title: "Matematyka", date: jutro, startMin: 10 * 60 });
+    await zasiejNawyk(userId, { name: "Czytanie" });
+    await utworzBooks(page);
+
+    const admin = adminClient();
+
+    // Wiersz „Dune” w tabeli Books: pole tytułowe bloku strony Books
+    const { data: books, error: bladStrony } = await admin
+      .from("pages")
+      .select("id, page_blocks(id, page_fields(id, is_title))")
+      .eq("user_id", userId)
+      .eq("title", "Książki")
+      .single();
+    if (bladStrony || !books) throw new Error(`Brak strony Books: ${bladStrony?.message}`);
+    // Strona z szablonu może mieć też bloki bez tabeli; bierzemy blok z polem tytułowym
+    const blokBooks = books.page_blocks.find((b) => b.page_fields.some((p) => p.is_title));
+    if (!blokBooks) throw new Error("Strona Books nie ma bloku z polem tytułowym");
+    const poleTytulu = blokBooks.page_fields.find((p) => p.is_title);
+    const { error: bladDune } = await admin.from("page_rows").insert({
+      user_id: userId,
+      block_id: blokBooks.id,
+      position: 0,
+      values: { [poleTytulu!.id]: "Dune" },
+    });
+    if (bladDune) throw new Error(`Nie udało się zasiać wiersza: ${bladDune.message}`);
+
+    // Moduł Hasła: odwiedziny zakładają stronę systemową, potem zasiewamy wiersz „GitHub” (Serwis + Login)
+    await page.goto("/hasla");
+    await expect
+      .poll(async () => {
+        const { data } = await admin
+          .from("pages")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("is_system", true);
+        return data?.length ?? 0;
+      })
+      .toBe(1);
+    const { data: hasla, error: bladHasel } = await admin
+      .from("pages")
+      .select("id, page_blocks(id, page_fields(id, name))")
+      .eq("user_id", userId)
+      .eq("is_system", true)
+      .single();
+    if (bladHasel || !hasla) throw new Error(`Brak strony Hasła: ${bladHasel?.message}`);
+    const blokHasel = hasla.page_blocks.find((b) => b.page_fields.some((p) => p.name === "Serwis"));
+    if (!blokHasel) throw new Error("Strona Hasła nie ma bloku z polem Serwis");
+    const pole = (nazwa: string) => blokHasel.page_fields.find((p) => p.name === nazwa)!.id;
+    const { error: bladGithub } = await admin.from("page_rows").insert({
+      user_id: userId,
+      block_id: blokHasel.id,
+      position: 0,
+      values: { [pole("Serwis")]: "GitHub", [pole("Login")]: "git-konto" },
+    });
+    if (bladGithub) throw new Error(`Nie udało się zasiać wiersza Haseł: ${bladGithub.message}`);
+
+    await page.goto("/dzis");
+    const okno = page.getByRole("dialog", { name: "Szukaj" });
+    const szukaj = okno.getByRole("combobox", { name: "Szukaj" });
+    const wyniki = okno.getByRole("listbox", { name: "Wyniki" });
+    const otworz = async () => {
+      await page.keyboard.press("Control+k");
+      await expect(okno).toBeVisible();
+    };
+
+    // „mat” → blok w grupie „Kalendarz”, wybór prowadzi do dnia bloku
+    await otworz();
+    await szukaj.fill("mat");
+    const blok = wyniki.getByRole("option", { name: /Matematyka/ });
+    await expect(blok).toContainText("10:00");
+    await blok.click();
+    await expect(page).toHaveURL(new RegExp(`/kalendarz\\?widok=dzien&data=${jutro}`));
+
+    // „dune” → wiersz w grupie „Wiersze stron”, wybór prowadzi do strony Books
+    await otworz();
+    await szukaj.fill("dune");
+    const wiersz = wyniki.getByRole("option", { name: /Dune/ });
+    await expect(wiersz).toContainText("w Książki");
+    await wiersz.click();
+    await expect(page).toHaveURL(new RegExp(`/strony/${books.id}$`));
+
+    // „czyt” → nawyk z serią
+    await otworz();
+    await szukaj.fill("czyt");
+    await expect(wyniki.getByRole("option", { name: /Czytanie/ })).toContainText("seria");
+
+    // „git”: wiersz „GitHub” i login „git-konto” z Haseł nie trafiają do wyników
+    await szukaj.fill("git");
+    await expect(wyniki.getByText("Brak wyników")).toBeVisible();
+    await expect(wyniki.getByText("GitHub")).toHaveCount(0);
+    await expect(wyniki.getByText("git-konto")).toHaveCount(0);
+
+    // „xyz” → pusty stan
+    await szukaj.fill("xyz");
+    await expect(wyniki.getByText("Brak wyników")).toBeVisible();
+  });
+
+  test("web: ⌘K — akcje „Zapisz sen” i „Nowy blok” otwierają okna w modułach", async ({ page }, info) => {
+    await zalozKontoStron(page, info.project.name);
+    const okno = page.getByRole("dialog", { name: "Szukaj" });
+    const szukaj = okno.getByRole("combobox", { name: "Szukaj" });
+    const wyniki = okno.getByRole("listbox", { name: "Wyniki" });
+
+    await page.goto("/dzis");
+    await page.keyboard.press("Control+k");
+    await szukaj.fill("zapisz sen");
+    await wyniki.getByRole("option", { name: /Zapisz sen/ }).click();
+    await expect(page).toHaveURL(/\/nawyki/);
+    await expect(page.getByRole("dialog", { name: "Wpis snu" })).toBeVisible();
+
+    await page.goto("/dzis");
+    await page.keyboard.press("Control+k");
+    await szukaj.fill("nowy blok");
+    await wyniki.getByRole("option", { name: /Nowy blok/ }).first().click();
+    await expect(page).toHaveURL(/\/dzis/);
+    await expect(
+      page.getByRole("dialog", { name: /^(Nowy blok|Szybko dodaj)$/ }),
+    ).toBeVisible();
+  });
 
   test("wejście z aplikacji: pole w pasku bocznym i Ctrl+K", async ({
     page,

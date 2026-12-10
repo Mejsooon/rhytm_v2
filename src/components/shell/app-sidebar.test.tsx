@@ -532,6 +532,23 @@ describe("AppSidebar", () => {
     expect(reorderPages).toHaveBeenCalledWith(["b", "a"]);
   });
 
+  it("zdarzenie rhytm:dodaj-modul przy zwiniętym pasku rozwija go raz i otwiera menu „+”", async () => {
+    render(
+      <SidebarStateProvider initialCollapsed>
+        <AppSidebar user={uzytkownik} pages={[]} />
+      </SidebarStateProvider>,
+    );
+    expect(screen.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeInTheDocument();
+    act(() => {
+      window.dispatchEvent(new Event("rhytm:dodaj-modul"));
+    });
+    expect(await screen.findByRole("menu", { name: "Dostępne moduły" })).toBeInTheDocument();
+    // Pasek został rozwinięty i nie wrócił do zwiniętego
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeNull();
+    expect(screen.getByRole("menu", { name: "Dostępne moduły" })).toBeInTheDocument();
+  });
+
   it("rozwinięty pasek nie ma zwiniętej nawigacji", () => {
     render(
       <SidebarStateProvider initialCollapsed={false}>
