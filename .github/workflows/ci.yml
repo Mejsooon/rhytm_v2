@@ -25,7 +25,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Stała wersja (jak w package.json): „latest” odpytuje API GitHuba i pada na limicie zapytań
+          version: 3.2.0
       # Pomijamy usługi niepotrzebne do testów bazy
       - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api
       - run: supabase test db
@@ -56,7 +57,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Stała wersja (jak w package.json): „latest” odpytuje API GitHuba i pada na limicie zapytań
+          version: 3.2.0
       # Zostawiamy Mailpit (inbucket) — z niego testy czytają maile
       - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api
       - name: Zmienne środowiskowe z lokalnego Supabase
