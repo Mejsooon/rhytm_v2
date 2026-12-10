@@ -75,9 +75,12 @@ test.describe("szukaj", () => {
     const okno = page.getByRole("dialog", { name: "Szukaj" });
     const szukaj = okno.getByRole("combobox", { name: "Szukaj" });
     const wyniki = okno.getByRole("listbox", { name: "Wyniki" });
+    // Skrót naciśnięty przed hydratacją przepada, więc powtarzamy go do skutku
     const otworz = async () => {
-      await page.keyboard.press("Control+k");
-      await expect(okno).toBeVisible();
+      await expect(async () => {
+        await page.keyboard.press("Control+k");
+        await expect(okno).toBeVisible({ timeout: 1000 });
+      }).toPass();
     };
 
     // „mat” → blok w grupie „Kalendarz”, wybór prowadzi do dnia bloku
@@ -117,16 +120,23 @@ test.describe("szukaj", () => {
     const okno = page.getByRole("dialog", { name: "Szukaj" });
     const szukaj = okno.getByRole("combobox", { name: "Szukaj" });
     const wyniki = okno.getByRole("listbox", { name: "Wyniki" });
+    // Skrót naciśnięty przed hydratacją przepada, więc powtarzamy go do skutku
+    const otworz = async () => {
+      await expect(async () => {
+        await page.keyboard.press("Control+k");
+        await expect(okno).toBeVisible({ timeout: 1000 });
+      }).toPass();
+    };
 
     await page.goto("/dzis");
-    await page.keyboard.press("Control+k");
+    await otworz();
     await szukaj.fill("zapisz sen");
     await wyniki.getByRole("option", { name: /Zapisz sen/ }).click();
     await expect(page).toHaveURL(/\/nawyki/);
     await expect(page.getByRole("dialog", { name: "Wpis snu" })).toBeVisible();
 
     await page.goto("/dzis");
-    await page.keyboard.press("Control+k");
+    await otworz();
     await szukaj.fill("nowy blok");
     await wyniki.getByRole("option", { name: /Nowy blok/ }).first().click();
     await expect(page).toHaveURL(/\/dzis/);

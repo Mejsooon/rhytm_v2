@@ -69,7 +69,7 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
 - **e2e i pgTAP działają tylko w CI na GitHubie,** bo lokalnie nie ma Dockera.
   - Artefaktów CI (zrzutów) nie da się pobrać z sesji, czytaj logi przez `gh run view <id> --log-failed`.
   - GraphQL w `gh` jest zablokowany.
-- **Niestabilne testy e2e:** pakiet sprzątania (24.11) ustabilizował kliknięcia w siatkę kalendarza i testy przy północy (`e2e/helpers/kalendarz.ts`: `czekajNaSiatke`, `kliknijSlot`). Znany pozostały niestabilny test: `[mobile] today.spec.ts:185` („nawyk odhaczony na Dziś → kafelek Nawyki 1/1”), przyczyna niezbadana. Krok `supabase/setup-cli` w CI czasem pada na limicie GitHuba („rate limit exceeded”) — to nie błąd kodu. W obu przypadkach przed uznaniem błędu uruchom ponownie (`gh run rerun <id> --failed`).
+- **Niestabilne testy e2e:** pakiet sprzątania (24.11) ustabilizował kliknięcia w siatkę kalendarza i testy przy północy (`e2e/helpers/kalendarz.ts`: `czekajNaSiatke`, `kliknijSlot`). Krok `supabase/setup-cli` w CI czasem pada na limicie GitHuba („rate limit exceeded”) — to nie błąd kodu. Przed uznaniem błędu uruchom ponownie (`gh run rerun <id> --failed`).
 
 ## Proces
 

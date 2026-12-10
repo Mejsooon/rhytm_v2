@@ -117,7 +117,7 @@ export function StepFirstDay({
           </li>
         ))}
         {blocks.length === 0 && (
-          <li className="text-muted-foreground rounded-[10px] border border-dashed border-black/15 p-[18px] text-center text-[13px]">Kliknij podpowiedź albo wpisz własny blok poniżej.</li>
+          <li className="text-muted-foreground rounded-[10px] border border-dashed border-black/15 p-[18px] text-center text-[13px] leading-4">Kliknij podpowiedź albo wpisz własny blok poniżej.</li>
         )}
       </ul>
       {blocks.some((b) => !b.saved && !blockValid(b)) && (

@@ -12,7 +12,7 @@ import {
   zasiejWiersze,
 } from "./helpers/strony";
 
-// Moduły z katalogu: Books z tabelą, dodawanie z „+”, kosz i telefon (Więcej, Moduły).
+// Moduły z katalogu: Books z tabelą, dodawanie z „+”, kosz.
 // Tabela edytuje się wprost w komórkach. Zmiany widać od razu, a zapis to akcja serwera Next.
 // Gdy liczy się kolejność zapisów albo jest potem przeładowanie, czekamy na odpowiedź tej jednej akcji
 // (AKCJA_SERWERA); gdzie wystarczy, czekamy na stan widoku.

@@ -32,7 +32,7 @@ const BTN_OBW = "border-[#e4e4e7] bg-white";
 // Teksty z makiety NWEmptyToday (plus krok „Dodaj moduł”, którego makieta nie ma); `href` = strona,
 // bez niego krok otwiera okno na Dziś. `ini` i `ton` to kolorowa ikona z inicjałami jak w tabelach.
 const KROKI: { k: FirstStepKey; ini: string; ton: string; title: string; sub: string; cta: string; href?: string }[] = [
-  { k: "profil", ini: "PR", ton: "bg-[#f4f4f5] text-[#3f3f46]", title: "Uzupełnij profil", sub: "Nazwa, waga i wzrost do liczenia kcal biegów.", cta: "Otwórz", href: "/ustawienia" },
+  { k: "profil", ini: "PR", ton: "bg-[#f4f4f5] text-[#3f3f46]", title: "Uzupełnij profil", sub: "Nazwa, waga i wzrost do liczenia kcal biegów.", cta: "Otwórz", href: "/ustawienia/ogolne" },
   { k: "blok", ini: "BL", ton: "bg-[#eff6ff] text-[#1d4ed8]", title: "Dodaj pierwszy blok w kalendarzu", sub: "Zaplanuj czas i wpisz zadania na ten blok.", cta: "Dodaj blok" },
   { k: "nawyk", ini: "NA", ton: "bg-[#f1f6f2] text-[#2f5239]", title: "Utwórz pierwszy nawyk", sub: "Codziennie albo w wybrane dni tygodnia.", cta: "Dodaj nawyk" },
   { k: "trening", ini: "TR", ton: "bg-[#fff1e8] text-[#c2410c]", title: "Zapisz trening", sub: "Bieg albo siłownia. Pojawi się też w kalendarzu.", cta: "Zapisz bieg" },

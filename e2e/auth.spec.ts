@@ -13,23 +13,11 @@ import {
 test.describe("konto", () => {
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  // Po zalogowaniu widać nawigację właściwą dla szerokości: sidebar (web) albo dolny pasek (telefon)
-  async function oczekujNawigacji(page: Page, projekt: string) {
-    if (projekt === "web") {
-      await expect(
-        page.getByRole("navigation", { name: "Główna nawigacja" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("navigation", { name: "Główne sekcje" }),
-      ).toBeHidden();
-    } else {
-      await expect(
-        page.getByRole("navigation", { name: "Główne sekcje" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("navigation", { name: "Główna nawigacja" }),
-      ).toBeHidden();
-    }
+  // Po zalogowaniu widać pasek boczny z główną nawigacją
+  async function oczekujNawigacji(page: Page) {
+    await expect(
+      page.getByRole("navigation", { name: "Główna nawigacja" }),
+    ).toBeVisible();
   }
 
   test("rejestracja → mail → potwierdzenie → onboarding → /dzis", async ({
@@ -70,7 +58,7 @@ test.describe("konto", () => {
 
     await logInViaForm(page, ` ${email} `, haslo);
     await expect(page).toHaveURL(/\/dzis$/);
-    await oczekujNawigacji(page, info.project.name);
+    await oczekujNawigacji(page);
   });
 
   test("wylogowanie przez dymek konta, potem ponowne logowanie", async ({
@@ -228,6 +216,6 @@ test.describe("konto", () => {
     await expect(
       page.getByRole("heading", { name: "Tej strony nie ma" }),
     ).toBeVisible();
-    await oczekujNawigacji(page, info.project.name);
+    await oczekujNawigacji(page);
   });
 });

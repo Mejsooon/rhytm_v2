@@ -43,11 +43,11 @@ export const IKONY = {
   streak: { Ikona: CircleCheck, klasa: "bg-black/[.04] text-foreground" },
 };
 // Rodzaj spoza listy (przyszły) dostaje dzwonek zamiast wyjątku
-export const ikonaRodzaju = (kind: string) =>
+const ikonaRodzaju = (kind: string) =>
   Object.hasOwn(IKONY, kind) ? IKONY[kind as InboxItem["kind"]] : { Ikona: Bell, klasa: "bg-black/[.04] text-foreground" };
 
 // Dane centrum powiadomień dla dzwonka
-export function useInbox() {
+function useInbox() {
   const router = useRouter();
   const [dane, setDane] = React.useState<Inbox | null>(null);
   const [blad, setBlad] = React.useState(false);

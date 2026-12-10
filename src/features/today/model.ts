@@ -1,8 +1,6 @@
-// Dziś: kafelki tygodnia i dnia, plan dnia, blok „Teraz”, chipy szybkiego dodawania
-// i przejście ze stanu pustego — czyste funkcje. Daty to 'YYYY-MM-DD', godziny to minuty
-// od północy w strefie profilu (dostają je z zewnątrz jako `today` i `nowMin`).
+// Dziś: kafelki tygodnia i dnia, szybkie dodawanie biegu i przejście ze stanu pustego — czyste
+// funkcje. Daty to 'YYYY-MM-DD', godziny to minuty od północy w strefie profilu (dostają je z zewnątrz jako `today` i `nowMin`).
 import type { IsoDate } from "@/components/controls/calendar-math";
-import type { CategoryRow } from "@/features/calendar/load-calendar";
 import { DNI_SKROT } from "@/features/calendar/pl";
 import type { Occurrence } from "@/features/calendar/occurrences";
 import {
@@ -19,148 +17,15 @@ import {
   type Habit,
 } from "@/features/habits/model";
 import { sleepMinutes, type SleepLog } from "@/features/habits/sleep";
-import {
-  SPORT_COLOR,
-  type RunKind,
-  type SportItem,
-} from "@/features/sport/model";
+import type { RunKind, SportItem } from "@/features/sport/model";
 import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
 
 // Numer tygodnia ISO 8601 — ten sam co w kalendarzu
 export { isoWeekNumber } from "@/features/calendar/view-range";
 
-// Kolor bloku bez kategorii — jak w siatce kalendarza
-const KOLOR_BRAK = "#a3a3a3";
-
 // Pierwszy dzień tygodnia, w którym leży `today`
 export function weekStart(today: IsoDate, start: "mon" | "sun"): IsoDate {
   return viewRange("tydzien", today, start).from;
-}
-
-export type PlanItem = {
-  key: string;
-  kind: "block" | "run" | "gym" | "other";
-  title: string;
-  startMin: number;
-  endMin: number; // najwyżej 1440 (trening przez północ jest ucięty)
-  color: string;
-  categoryName: string | null;
-  planned: boolean; // trening zaplanowany (nie wykonany); bloki zawsze false
-  tasksDone: number;
-  tasksTotal: number;
-  occurrence: Occurrence | null; // tylko dla bloków
-  sportKey: string | null; // tylko dla treningów (klucz do /sport?wybrany=)
-};
-
-// Plan dnia: wystąpienia bloków z dziś (z wyjątkami — tak je daje expandOccurrences)
-// i treningi z dziś, posortowane po godzinie
-export function dayPlan(
-  occurrences: Occurrence[],
-  categories: CategoryRow[],
-  tasks: TaskRow[],
-  sportItems: SportItem[],
-  today: IsoDate,
-): PlanItem[] {
-  const wynik: PlanItem[] = [];
-
-  // Blok nie przechodzi przez północ (schemas.ts i actions.ts to blokują), więc nie ma
-  // „ogona” wczorajszego bloku na dziś — wystarczą wystąpienia z datą dziś, jak w siatce kalendarza.
-  for (const o of occurrences) {
-    if (o.date !== today) continue;
-    const kat = categories.find((k) => k.id === o.categoryId) ?? null;
-    // Zadania wystąpienia są przypięte do ORYGINALNEJ daty. Occurrence nie ma osobnego pola
-    // na nią — jest tylko w kluczu `${blockId}:${date}` (occurrences.ts), więc bierzemy
-    // ostatnie 10 znaków, a nie pole zadania `occurrence_date` w nowej dacie. `o.date` to data po przesunięciu.
-    const postep = occurrenceProgress(tasks, o.blockId, o.key.slice(-10));
-    wynik.push({
-      key: o.key,
-      kind: "block",
-      title: o.title,
-      startMin: o.startMin,
-      endMin: Math.min(o.startMin + o.durationMin, 1440),
-      color: kat?.color ?? KOLOR_BRAK,
-      categoryName: kat?.name ?? null,
-      planned: false,
-      tasksDone: postep.done,
-      tasksTotal: postep.total,
-      occurrence: o,
-      sportKey: null,
-    });
-  }
-
-  for (const i of sportItems) {
-    if (i.date !== today) continue;
-    wynik.push({
-      key: i.key,
-      kind: i.kind,
-      title: i.title,
-      startMin: i.startMin,
-      endMin: Math.min(i.startMin + i.durationMin, 1440),
-      color: SPORT_COLOR,
-      categoryName: "Sport",
-      planned: i.planned,
-      tasksDone: 0,
-      tasksTotal: 0,
-      occurrence: null,
-      sportKey: i.key,
-    });
-  }
-
-  wynik.sort((a, b) => a.startMin - b.startMin);
-  return wynik;
-}
-
-// Blok „Teraz”: pierwszy blok, dla którego start ≤ teraz < koniec; treningi się nie liczą
-export function nowItem(plan: PlanItem[], nowMin: number): PlanItem | null {
-  return (
-    plan.find(
-      (p) => p.kind === "block" && p.startMin <= nowMin && nowMin < p.endMin,
-    ) ?? null
-  );
-}
-
-export type QuickKind = "block" | "run" | "gym" | "other" | "sleep" | "habit";
-
-// Chipy „Kiedy” w szybkim dodawaniu, zależnie od typu
-export function quickWhenOptions(
-  kind: QuickKind,
-  today: IsoDate,
-  nowMin: number,
-  weekStartPref: "mon" | "sun",
-): { label: string; date: IsoDate | null; startMin: number | null }[] {
-  if (kind === "habit" || kind === "sleep") return [];
-
-  const jutro = addDays(today, 1);
-  // Pierwszy dzień NASTĘPNEGO tygodnia wg week_start
-  const nastepnyTydzien = addDays(weekStart(today, weekStartPref), 7);
-  const etykieta = `${weekStartPref === "mon" ? "Pn" : "Nd"} ${nastepnyTydzien.slice(8, 10)}.${nastepnyTydzien.slice(5, 7)}`;
-
-  // Blok i bieg: „Dziś” = następna pełna godzina; od 23:00 nie ma już pełnej godziny dziś,
-  // więc chip daje jutro 08:00 (bez godzin po północy z dzisiejszą datą)
-  const pelna = Math.floor(nowMin / 60) * 60 + 60;
-  const dzis =
-    pelna < 1440
-      ? { label: "Dziś", date: today, startMin: pelna }
-      : { label: "Dziś", date: jutro, startMin: 8 * 60 };
-  const godzinaJutro = kind === "block" ? 9 * 60 : 18 * 60;
-
-  const wynik: {
-    label: string;
-    date: IsoDate | null;
-    startMin: number | null;
-  }[] = [dzis];
-  // „Dziś 18:00” tylko wtedy, gdy chip „Dziś” wypada przed 18:00 (od 17:00 „Dziś” to już
-  // 18:00 albo później, więc drugi chip byłby duplikatem lub przeszłością)
-  if (dzis.date === today && pelna < 18 * 60) {
-    wynik.push({ label: "Dziś 18:00", date: today, startMin: 18 * 60 });
-  }
-  wynik.push({ label: "Jutro", date: jutro, startMin: godzinaJutro });
-  wynik.push({
-    label: etykieta,
-    date: nastepnyTydzien,
-    startMin: godzinaJutro,
-  });
-  return wynik;
 }
 
 // Szybki bieg z tekstu: dystans = pierwsza liczba przed „km” (przecinek dozwolony),
@@ -294,32 +159,6 @@ export function blockStatus(o: {
     if (o.nowMin < o.startMin + o.durationMin) return "running";
   }
   return o.tasksTotal > 0 && o.tasksDone === 0 ? "skipped" : "done";
-}
-
-// 30 → „30 min”, 60 → „1 h”, 150 → „2 h 30 min”
-export function durationLabel(min: number): string {
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return `${h > 0 ? `${h} h` : ""}${h > 0 && m > 0 ? " " : ""}${m > 0 ? `${m} min` : ""}`;
-}
-
-// Status wiersza „Planu dnia”: blok jak blockStatus; trening wykonany = zrobiony, zaplanowany:
-// przed startem zaplanowany, w trakcie w toku, po czasie bez zapisu pominięty
-export function planItemStatus(p: PlanItem, today: IsoDate, nowMin: number): BlockStatus {
-  if (p.kind === "block") {
-    return blockStatus({
-      day: today,
-      today,
-      startMin: p.startMin,
-      durationMin: p.endMin - p.startMin,
-      nowMin,
-      tasksDone: p.tasksDone,
-      tasksTotal: p.tasksTotal,
-    });
-  }
-  if (!p.planned) return "done";
-  if (nowMin < p.startMin) return "planned";
-  return nowMin < p.endMin ? "running" : "skipped";
 }
 
 // Wystąpienie bloku z postępem zadań (wejście funkcji ekranu Dziś)

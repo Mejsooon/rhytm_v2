@@ -90,30 +90,6 @@ export async function addModule(
   return { ok: true, id: data };
 }
 
-// Ukrycie modułu (przełącznik na telefonie): dane zostają, bez limitu czasu
-export async function setModuleHidden(id: string, hidden: boolean): Promise<{ ok: true } | Blad> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  if (!idSchema.safeParse(id).success || !z.boolean().safeParse(hidden).success) {
-    return { ok: false, message: BLAD_ZAPISU };
-  }
-
-  // Hasła i Subskrypcje (strony systemowe) są stałe — ich nie ukrywamy
-  const { error } = await supabase
-    .from("pages")
-    .update({ hidden })
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .eq("is_system", false);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  revalidatePath("/", "layout");
-  return { ok: true };
-}
-
 export async function renamePage(id: string, title: string): Promise<{ ok: true } | Blad> {
   const supabase = await createClient();
   const {

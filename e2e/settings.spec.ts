@@ -26,7 +26,7 @@ test.describe("ustawienia ogólne", () => {
     await expect(page).toHaveURL(/\/dzis$/);
 
     await page.goto("/ustawienia/ogolne");
-    // Regresja: pasek zakładek nie może poszerzać strony (na telefonie przeglądarka oddaliłaby widok)
+    // Regresja: pasek zakładek nie może poszerzać strony
     await expect(
       page.getByRole("heading", { name: "Profil", exact: true }),
     ).toBeVisible();
@@ -220,7 +220,6 @@ test.describe("ustawienia ogólne", () => {
     await page.goto("/ustawienia/konto");
     const karta = page.getByTestId("karta-usun-konto").filter({ visible: true });
     await expect(
-      // Web ma krótki opis z makiety, telefon dłuższy; drugi jest ukryty klasą
       karta.getByText(/Masz 30 dni na zmianę decyzji|usunięte na stałe po 30 dniach/).filter({ visible: true }),
     ).toBeVisible();
     await karta.getByRole("button", { name: "Usuń konto" }).click();
@@ -242,7 +241,6 @@ test.describe("ustawienia ogólne", () => {
     await logInViaForm(page, email, haslo);
     await expect(page).toHaveURL(/\/konto-usuniete$/);
     await expect(
-      // Web (NWAccountDeletion) i telefon mają różne tytuły; drugi jest ukryty klasą
       page.getByRole("heading", {
         name: /Konto (zaplanowane do usunięcia|czeka na usunięcie)/,
       }),
@@ -519,7 +517,7 @@ test.describe("ustawienia: powiadomienia", () => {
     await expect(karta.getByText("Bez powiadomień 22:00–07:00")).toBeVisible();
     await expect(godzina).toHaveText("21:30");
 
-    // Moduł Nawyki pokazuje godzinę przypomnienia (web: odznaka „przypomnienie 21:30”, telefon: podtytuł)
+    // Moduł Nawyki pokazuje godzinę przypomnienia (odznaka „przypomnienie 21:30”)
     await page.goto(`/nawyki/${id}`);
     await expect(
       page

@@ -24,7 +24,7 @@ function godzinaZMinut(minuty: number): string {
   return `${hh}:${mm}:00`;
 }
 
-// Tworzy blok (jednorazowy albo serię). Zadania z telefonu trafiają do pierwszego wystąpienia.
+// Tworzy blok (jednorazowy albo serię). Zadania trafiają do pierwszego wystąpienia.
 export async function createBlock(input: {
   title: string;
   categoryId: string | null;

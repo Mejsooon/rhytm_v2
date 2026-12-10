@@ -55,7 +55,7 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
         <NotificationBell />
       </header>
       <div className="mx-auto flex w-full flex-1 items-center px-6 max-w-[1180px] justify-start py-8 min-[1101px]:px-14 min-[1101px]:py-12">
-        <div className="flex-col items-center gap-2 block max-w-none p-0 text-left">
+        <div className="block max-w-none p-0 text-left">
           <span className="leading-none font-semibold text-foreground tabular-nums inline-block text-[96px] tracking-[-0.05em] bg-[linear-gradient(transparent_72%,#fde68a_72%,#fde68a_92%,transparent_92%)]">
             500
           </span>
@@ -67,7 +67,7 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
           </p>
           <div className="flex flex-wrap items-center gap-2 mt-[18px] justify-start">
             {kod && (
-              <span className="inline-flex items-center gap-2 px-2.5 py-0.5 tabular-nums h-[30px] rounded-lg bg-subtle pr-1 pl-2.5 text-[13px] font-normal text-[#3f3f46]">
+              <span className="inline-flex items-center gap-2 py-0.5 tabular-nums h-[30px] rounded-lg bg-subtle pr-1 pl-2.5 text-[13px] leading-4 font-normal text-[#3f3f46]">
                 kod: {kod}
                 <Button size="xs" variant="ghost" aria-label="Kopiuj kod błędu" onClick={kopiuj}>
                   {kopiowanie === "ok" ? "Skopiowano" : kopiowanie === "blad" ? "Nie udało się" : "Kopiuj"}

@@ -88,7 +88,7 @@ export function CalendarView({
   renewals?: RenewalsData;
   // Ustawienia i warstwy z profilu
   settings?: CalendarSettings;
-  // ?widok=agenda na webie (zakładka „Agenda”); `view` daje wtedy zakres danych i krok strzałek
+  // ?widok=agenda (zakładka „Agenda”); `view` daje wtedy zakres danych i krok strzałek
   agenda?: boolean;
 }) {
   const router = useRouter();

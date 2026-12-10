@@ -502,7 +502,7 @@ export function RowSheet({
         );
       })}
 
-      {/* Checkboxy w jednej karcie: wiersz m-row z przełącznikiem (m-hit) */}
+      {/* Checkboxy w jednej karcie: wiersz z przełącznikiem */}
       {checkboxy.length > 0 && (
         <Card className="overflow-hidden">
           {checkboxy.map((f) => (

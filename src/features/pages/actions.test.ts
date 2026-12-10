@@ -22,7 +22,6 @@ import {
   addRow,
   addModule,
   restorePage,
-  setModuleHidden,
   deleteField,
   deletePage,
   deleteRow,
@@ -93,7 +92,6 @@ afterEach(() => {
 describe("bez sesji", () => {
   it.each([
     ["addModule", () => addModule("books")],
-    ["setModuleHidden", () => setModuleHidden(STRONA, true)],
     ["deleteRow", () => deleteRow(WIERSZ)],
     ["updateRow", () => updateRow(WIERSZ, {})],
     ["deleteRows", () => deleteRows([WIERSZ])],
@@ -161,22 +159,6 @@ describe("moduły z katalogu", () => {
     tables.pages = fakeTable({ error: { message: "x" } });
     expect((await addModule("books")).ok).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("setModuleHidden zapisuje hidden tylko na własnej stronie", async () => {
-    expect(await setModuleHidden(STRONA, true)).toEqual({ ok: true });
-    expect(tables.pages.update).toHaveBeenCalledWith({ hidden: true });
-    expect(tables.pages.eq).toHaveBeenCalledWith("id", STRONA);
-    expect(tables.pages.eq).toHaveBeenCalledWith("user_id", "u1");
-    // Hasła i Subskrypcje (strony systemowe) są stałe: zapytanie ich nie dotyka
-    expect(tables.pages.eq).toHaveBeenCalledWith("is_system", false);
-    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
-  });
-
-  it("setModuleHidden odrzuca złe dane bez zapytania", async () => {
-    expect((await setModuleHidden("x", true)).ok).toBe(false);
-    expect((await setModuleHidden(STRONA, "tak" as never)).ok).toBe(false);
-    expect(from).not.toHaveBeenCalled();
   });
 
   it("restorePage: moduł tego rodzaju już jest (23505) → czytelny komunikat", async () => {

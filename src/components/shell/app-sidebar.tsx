@@ -73,7 +73,7 @@ const BEZ_STRON: PageSummary[] = [];
 // Kolejność: logo, „Szukaj”, Dziś…Nawyki i sen z licznikami, Ulubione (gdy są),
 // Moduły z „+” (Subskrypcje i Hasła pierwsze), Przypięte nawyki (gdy są), Pomoc, Ustawienia, Kosz, konto z planem.
 // Schowany (Ctrl+\) zamienia się w szynę 56 px z ikonami (NWSidebarCollapsed).
-// Moduły: kolejność z `position`, ukryte (przełącznik na telefonie) nie są pokazywane; ulubione są tylko
+// Moduły: kolejność z `position`, ukryte nie są pokazywane; ulubione są tylko
 // w sekcji „Ulubione”. Przeciąganie w obrębie sekcji zmienia kolejność, upuszczenie w drugiej sekcji
 // przełącza ulubione. F2 zmienia nazwę aktywnego, „⋯” otwiera menu modułu (PageMenu). Pusty tytuł → „Bez tytułu”.
 export function AppSidebar({
@@ -567,7 +567,7 @@ export function AppSidebar({
             <SidebarMenuItem>
               <HelpMenu email={user.email} />
             </SidebarMenuItem>
-            {/* Web prowadzi wprost do „Ogólne” (/ustawienia to na telefonie indeks), ale aktywna jest każda podstrona /ustawienia */}
+            {/* Prowadzi wprost do „Ogólne”, ale aktywna jest każda podstrona /ustawienia */}
             {pozycja(
               "/ustawienia/ogolne",
               <>

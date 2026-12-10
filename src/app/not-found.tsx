@@ -29,7 +29,7 @@ export default function NotFound() {
         <NotificationBell />
       </header>
       <div className="mx-auto w-full flex-1 items-center justify-center px-6 grid max-w-[1180px] grid-cols-1 gap-10 py-8 min-[1101px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] min-[1101px]:px-14 min-[1101px]:py-12">
-        <div className="flex-col items-center gap-2 block max-w-none p-0 text-left">
+        <div className="block max-w-none p-0 text-left">
           <span className="leading-none font-semibold text-foreground tabular-nums inline-block text-[96px] tracking-[-0.05em] bg-[linear-gradient(transparent_72%,#fde68a_72%,#fde68a_92%,transparent_92%)]">
             404
           </span>

@@ -246,7 +246,7 @@ test.describe("sejf", () => {
     await expect(
       page.getByRole("heading", { name: "Odblokuj sejf" }),
     ).toBeVisible();
-    // Ekran telefonu ma dłuższe zdanie z tym fragmentem (oba układy są w DOM), więc tekst dokładny
+    // Jest też dłuższe zdanie z tym fragmentem, więc tekst dokładny
     await expect(
       page.getByText("Blokada po 5 min bezczynności.", { exact: true }),
     ).toBeVisible();
