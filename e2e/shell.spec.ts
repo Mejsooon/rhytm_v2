@@ -41,7 +41,6 @@ test.describe("powłoka aplikacji", () => {
   test("sidebar zostaje przyklejony do góry przy przewinięciu długiej treści (web)", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "sidebar istnieje tylko na webie");
     const email = uniqueEmail(info.project.name);
     const haslo = randomPassword();
     await createConfirmedUser(email, haslo);
@@ -79,10 +78,6 @@ test.describe("powłoka aplikacji", () => {
   test("pasek boczny chowa się przyciskiem, zostaje schowany po odświeżeniu i wraca przez Ctrl+\\ (web)", async ({
     page,
   }, info) => {
-    test.skip(
-      info.project.name !== "web",
-      "pasek boczny chowa się tylko na webie",
-    );
     const email = uniqueEmail(info.project.name);
     const haslo = randomPassword();
     await createConfirmedUser(email, haslo);
@@ -116,28 +111,5 @@ test.describe("powłoka aplikacji", () => {
 
     await page.keyboard.press("Control+\\");
     await expect(nawigacja).toBeVisible();
-  });
-
-  test("dolny pasek jest przyklejony do dołu i wskazuje aktywny moduł (telefon)", async ({
-    page,
-  }, info) => {
-    test.skip(
-      info.project.name !== "mobile",
-      "dolny pasek istnieje tylko na telefonie",
-    );
-    const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    await createConfirmedUser(email, haslo);
-    await logInViaForm(page, email, haslo);
-    await expect(page).toHaveURL(/\/dzis$/);
-
-    const pasek = page.getByRole("navigation", { name: "Główne sekcje" });
-    await expect(pasek).toBeVisible();
-    await expect(pasek.getByRole("link", { name: "Dziś" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    const ramka = (await pasek.boundingBox())!;
-    expect(Math.round(ramka.y + ramka.height)).toBe(844);
   });
 });

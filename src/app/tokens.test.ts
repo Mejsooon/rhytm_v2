@@ -114,12 +114,6 @@ describe("tokeny globals.css", () => {
     expect(css).toContain('font-feature-settings: "cv11"');
   });
 
-  it("--tabbar-h: 56 px treści paska + max(8 px, safe-area)", () => {
-    expect(css).toMatch(
-      /--tabbar-h:\s*calc\(56px \+ max\(8px, env\(safe-area-inset-bottom\)\)\)/,
-    );
-  });
-
   it("ograniczony ruch, gdy system o to prosi", () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*animation-duration:\s*\.01ms !important[\s\S]*transition-duration:\s*\.01ms !important/);
   });
@@ -141,7 +135,7 @@ describe("tokeny globals.css", () => {
       expect(m, nazwa).not.toBeNull();
       return m?.[1] ?? "";
     };
-    const wszystkie = ["m-head", "m-title", "m-row", "m-grab", "m-step", "m-fab", "m-hit", "m-stats", "m-stat", "m-stat-v", "m-sec-h", "m-plan-block"];
+    const wszystkie = ["m-head", "m-title", "m-row", "m-grab", "m-step", "m-hit", "m-stats", "m-stat", "m-stat-v", "m-sec-h", "m-plan-block"];
     for (const n of wszystkie) narzedzie(n);
     expect(narzedzie("m-head")).toContain("min-height: 52px");
     expect(narzedzie("m-head")).toContain("padding: 0 12px 0 16px");
@@ -154,10 +148,6 @@ describe("tokeny globals.css", () => {
     expect(narzedzie("m-grab")).toContain("background: rgba(0, 0, 0, .14)");
     expect(narzedzie("m-step")).toMatch(/& button \{[^}]*width: 44px;[^}]*height: 44px;/);
     expect(narzedzie("m-step")).toMatch(/& span \{[^}]*min-width: 48px;/);
-    expect(narzedzie("m-fab")).toContain("width: 56px");
-    expect(narzedzie("m-fab")).toContain("height: 56px");
-    expect(narzedzie("m-fab")).toContain("position: fixed");
-    expect(narzedzie("m-fab")).toContain("bottom: calc(var(--tabbar-h) + 20px)");
     expect(narzedzie("m-hit")).toMatch(/&::before \{[^}]*inset: -14px;/);
     expect(narzedzie("m-stats")).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
     expect(narzedzie("m-stat-v")).toContain("font-size: 22px");

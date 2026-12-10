@@ -42,7 +42,6 @@ vi.mock("./sidebar-state", () => ({
   SidebarStateProvider: ({ children }: { children: React.ReactNode }) =>
     children,
 }));
-vi.mock("./tab-bar", () => ({ TabBar: () => null }));
 vi.mock("@/features/search/command-menu", () => ({ CommandMenu: () => null }));
 vi.mock("@/features/plan/limit-dialog", () => ({ LimitDialog: () => null }));
 

@@ -141,7 +141,6 @@ test.describe("ustawienia ogólne", () => {
   test("Wygląd i region: format 12 h zapisuje się i zostaje po odświeżeniu (web)", async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== "web", "karta „Wygląd i region” jest tylko na webie");
     const email = uniqueEmail(info.project.name);
     const haslo = randomPassword();
     const userId = await createConfirmedUser(email, haslo);
@@ -441,61 +440,6 @@ test.describe("ustawienia: konto i bezpieczeństwo", () => {
   });
 });
 
-test.describe("ustawienia: układ telefonu", () => {
-  test.use({ actionTimeout: 10_000 });
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
-
-  test("telefon: karty konta mają cele dotyku ≥ 44 px, a „Wyloguj wszystkie inne” zajmuje całą kartę", async ({
-    page,
-  }, info) => {
-    test.skip(!info.project.name.includes("mobile"), "tylko układ telefonu");
-    const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    await createConfirmedUser(email, haslo);
-    await logInViaForm(page, email, haslo);
-    await expect(page).toHaveURL(/\/dzis$/);
-
-    await page.goto("/ustawienia/konto");
-    const sesje = page.getByTestId("karta-sesje");
-    // Role pomijają ukryty układ, więc zapytanie dotyczy tylko widocznego przycisku
-    const wszystkie = sesje.getByRole("button", {
-      name: "Wyloguj wszystkie inne",
-    });
-    await expect(wszystkie).toBeVisible();
-    const przycisk = await wszystkie.boundingBox();
-    const karta = await sesje.boundingBox();
-    expect(przycisk?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect((przycisk?.width ?? 0) / (karta?.width ?? 1)).toBeGreaterThan(0.8);
-
-    const zmien = page
-      .getByTestId("karta-haslo").filter({ visible: true })
-      .getByRole("button", { name: "Zmień hasło" });
-    expect((await zmien.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-  });
-});
-
-test.describe("telefon: powiadomienia i pomoc", () => {
-  test.use({ actionTimeout: 10_000 });
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
-
-  test("dzwonek → pusty stan; Ustawienia → Pomoc i opinie → wysłanie", async ({ page }, info) => {
-    test.skip(!info.project.name.includes("mobile"), "tylko układ telefonu");
-    await zalozKontoNawykow(page, info.project.name);
-
-    await page.goto("/dzis");
-    await page.getByTestId("m-dzis").getByRole("link", { name: "Powiadomienia", exact: true }).click();
-    await expect(page).toHaveURL(/\/powiadomienia$/);
-    await expect(page.getByText("Nie masz jeszcze powiadomień")).toBeVisible();
-
-    await page.goto("/ustawienia");
-    await page.getByRole("link", { name: /Pomoc i opinie/ }).click();
-    await expect(page).toHaveURL(/\/ustawienia\/pomoc$/);
-    await page.getByRole("textbox").fill("Działa na telefonie");
-    await page.getByRole("button", { name: "Wyślij" }).click();
-    await expect(page.getByText(/Dzięki, dostaliśmy to/)).toBeVisible();
-  });
-});
-
 test.describe("ustawienia: powiadomienia", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
@@ -602,18 +546,13 @@ test.describe("plan Free", () => {
     const { error } = await adminClient().from("profiles").update({ plan: "free" }).eq("user_id", userId);
     expect(error).toBeNull();
 
-    // Szósty moduł: web „+” w pasku bocznym, telefon „Dodaj” na ekranie Moduły
-    if (info.project.name === "web") {
-      await page.goto("/dzis");
-      await page
-        .getByRole("navigation", { name: "Główna nawigacja", exact: true })
-        .getByRole("button", { name: "Dodaj moduł" })
-        .click();
-      await page.getByRole("menuitem", { name: /^Książki/ }).click();
-    } else {
-      await page.goto("/wiecej/moduly");
-      await page.getByRole("button", { name: "Dodaj: Książki" }).click();
-    }
+    // Szósty moduł: „+” w pasku bocznym
+    await page.goto("/dzis");
+    await page
+      .getByRole("navigation", { name: "Główna nawigacja", exact: true })
+      .getByRole("button", { name: "Dodaj moduł" })
+      .click();
+    await page.getByRole("menuitem", { name: /^Książki/ }).click();
     const okno = page.getByRole("dialog", { name: "Masz już 5 z 5 stron" });
     await expect(okno).toBeVisible();
     await okno.getByRole("link", { name: "Przejdź na Pro" }).click();

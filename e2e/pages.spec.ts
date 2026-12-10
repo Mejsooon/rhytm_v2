@@ -656,8 +656,8 @@ test.describe("strony", () => {
   test("/strony i /strony/nowa prowadzą do ekranu „Więcej”", async ({ page }, info) => {
     await zalozKontoStron(page, info.project.name);
     await page.goto("/strony/nowa");
-    await expect(page).toHaveURL(/\/wiecej$/);
+    await expect(page).toHaveURL(/\/dzis$/);
     await page.goto("/strony");
-    await expect(page).toHaveURL(/\/wiecej$/);
+    await expect(page).toHaveURL(/\/dzis$/);
   });
 });

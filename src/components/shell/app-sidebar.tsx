@@ -68,7 +68,7 @@ function kolorNawyku(procent: number) {
 const BEZ_STRON: PageSummary[] = [];
 
 // Pasek boczny web (CMToday.dc.html, .sb-*) na shadcn Sidebar (wzór sidebar-07, collapsible="icon"): 240 px,
-// przyklejony do góry (fixed + odstęp shadcn), poniżej 800 px ukryty (jest TabBar). Wymaga SidebarStateProvider.
+// przyklejony do góry (fixed + odstęp shadcn), poniżej 800 px ukryty. Wymaga SidebarStateProvider.
 // Kolejność: logo, „Szukaj”, Dziś…Nawyki i sen z licznikami, Ulubione (gdy są),
 // Moduły z „+” (Subskrypcje i Hasła pierwsze), Przypięte nawyki (gdy są), Pomoc, Ustawienia, Kosz, konto z planem.
 // Schowany (Ctrl+\) zamienia się w szynę 56 px z ikonami (NWSidebarCollapsed).

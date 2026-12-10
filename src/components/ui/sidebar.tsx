@@ -54,7 +54,7 @@ function SidebarProvider({
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
-  // rhytm: poniżej 800 px nawigacją jest TabBar, a pasek chowa CSS (min-[800px]:block) — bez trybu mobilnego z arkuszem
+  // rhytm: poniżej 800 px pasek chowa CSS (min-[800px]:block) — bez trybu mobilnego z arkuszem
   const isMobile = false
   const [openMobile, setOpenMobile] = React.useState(false)
 

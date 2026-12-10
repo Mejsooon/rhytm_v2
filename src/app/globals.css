@@ -83,18 +83,8 @@
   --heat-1: #bbe5cc;
   --heat-2: #86c99f;
   --radius: 8px;
-  /* Dolny pasek telefonu (MTabBar.dc.html): 56 px treści + dolny odstęp, co najmniej 8 px,
-     a na iPhonie tyle, ile wymaga pasek gestów. Ta sama wartość odsuwa treść <main> i przyciski FAB. */
-  --tabbar-h: calc(56px + max(8px, env(safe-area-inset-bottom)));
-  /* Odstęp powiadomień (sonner) od dołu: na telefonie nad dolnym paskiem, na webie 24 px */
-  /* Na telefonie nad dolnym paskiem i nad pływającym „+” na Dziś (56 px + odstępy) */
-  --toast-bottom: calc(var(--tabbar-h) + 84px);
-}
-
-@media (min-width: 800px) {
-  :root {
-    --toast-bottom: 24px;
-  }
+  /* Odstęp powiadomień (sonner) od dołu */
+  --toast-bottom: 24px;
 }
 
 @theme inline {
@@ -251,12 +241,10 @@
 /* ── Telefon: narzędzia CM-BASE ─────────────────────────────────────────────
    Wartości przepisane 1:1 z bloku „CM-BASE” makiet telefonu (docs/design/mockups/CM*.dc.html,
    np. CMToday.dc.html; blok jest identyczny we wszystkich plikach CM*). To jedyne źródło wyglądu
-   telefonu: komponenty `m-*.tsx` w `src/features/<moduł>/mobile` używają tych nazw zamiast przepisywać
+   telefonu: komponenty używają tych nazw zamiast przepisywać
    wartości. Kolory przez tokeny; hexy/rgba zostają tylko w cieniach i uchwycie z makiety.
    Nazwy klas makiety bez prefiksu dostały prefiks `m-`: .stats → m-stats, .stat → m-stat,
    .stat-v → m-stat-v, .sec-h → m-sec-h, .plan-block → m-plan-block.
-   Różnica z makietą: m-fab ma `position: fixed` i `bottom` liczony od --tabbar-h (w makiecie 84 px
-   w ramce 390×844), bo w aplikacji przewija się okno.
    Zwykłe klasy Tailwind dopisane obok narzędzia (np. `m-head py-1`, `m-row min-h-[52px]`) wygrywają
    z jego wartościami, a wariantów używa się jak zwykle (`max-[799px]:m-row`). */
 
@@ -335,24 +323,6 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
   }
-}
-
-/* Przycisk pływający (FAB) nad paskiem zakładek */
-@utility m-fab {
-  position: fixed;
-  right: 16px;
-  bottom: calc(var(--tabbar-h) + 20px);
-  z-index: 30;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  border: 1px solid var(--primary);
-  background: var(--primary);
-  color: var(--primary-foreground);
-  display: grid;
-  place-items: center;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 8px 16px -4px rgba(38, 38, 38, .32);
-  cursor: pointer;
 }
 
 /* Powiększony cel dotyku (≥ 44 px) dla 16-pikselowych checkboxów i przełączników */

@@ -41,7 +41,7 @@ import {
 } from "./helpers/konto";
 
 // Zrzuty ekranów do ręcznego porównania z makietami. Test pada tylko, gdy strona się nie renderuje.
-// Zrzuty: test-results/visual/<ekran>-<web|mobile>.png; zrzuty makiet: `pnpm mockups:shots` → test-results/mockups/<Makieta>.png.
+// Zrzuty: test-results/visual/<ekran>-web.png; zrzuty makiet: `pnpm mockups:shots` → test-results/mockups/<Makieta>.png.
 const KATALOG = "test-results/visual";
 // Zrzuty bez animacji JS (wejście kart motion, NumberTicker): stabilny obraz, jak reguła reduced-motion w globals.css
 test.use({ reducedMotion: "reduce" });
@@ -232,7 +232,7 @@ test.describe("ekrany z sesją", () => {
     }
   });
 
-  test("zrzuty /ustawienia i /ustawienia/ogolne (makiety Settings, CMSettings, CMSettingsGeneral)", async ({
+  test("zrzuty /ustawienia/ogolne (makiety Settings, CMSettingsGeneral)", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
@@ -240,9 +240,6 @@ test.describe("ekrany z sesją", () => {
     await createConfirmedUser(email, haslo);
     await logInViaForm(page, email, haslo);
     await expect(page).toHaveURL(/\/dzis$/);
-    // Indeks (CMSettings) to ekran telefonu; web pokazuje tu tylko link do Ogólnych
-    await page.goto("/ustawienia");
-    await zrzut(page, "ustawienia-indeks", info.project.name);
     await page.goto("/ustawienia/ogolne");
     await expect(
       page.getByRole("heading", { name: "Profil", exact: true }),
@@ -769,15 +766,6 @@ test.describe("ekrany z sesją", () => {
       page.getByRole("textbox", { name: "Szukaj lub dodaj opcję" }),
     ).toHaveCount(0);
 
-    // Ekran „Więcej” (MNMore) i „Moduły” z włączonym modułem (MNModules); na webie w wąskiej kolumnie
-    await page.goto("/wiecej");
-    // W treści: na webie pasek boczny ma własny link „Książki”
-    await expect(page.locator("main").getByRole("link", { name: /^Książki/ })).toBeVisible();
-    await zrzut(page, "wiecej", projekt);
-    await page.goto("/wiecej/moduly");
-    await expect(page.getByRole("switch", { name: "Książki" })).toBeVisible();
-    await zrzut(page, "wiecej-moduly", projekt);
-
     // Strona Kosza (S2Trash)
     await page.goto("/ustawienia/kosz");
     // Dwa nagłówki „Kosz” (pasek górny i tytuł strony)
@@ -926,31 +914,5 @@ test.describe("ekrany z sesją", () => {
     await okno.getByRole("button", { name: /Kwota cykliczna/ }).click();
     await expect(okno.getByText("inteligentne", { exact: true })).toBeVisible();
     await zrzut(page, "strony-nowe-pole-kwota", projekt);
-  });
-  test("zrzuty /szukaj: pusty, z wynikami, bez wyników (makieta CMSearch)", async ({
-    page,
-  }, info) => {
-    const projekt = info.project.name;
-    const userId = await zalozKontoStron(page, projekt);
-    const dzis = dzisWarszawa();
-    // Dane jak w makiecie: bloki, nawyk i strona Books z wierszami
-    await zasiejBlok(userId, { title: "rhytm — kod", date: dzis, startMin: 10 * 60 + 30, durationMin: 120 });
-    await zasiejBlok(userId, { title: "Bazy danych — projekt", date: dzis, startMin: 19 * 60 });
-    await zasiejNawyk(userId, { name: "Czytanie 20 min" });
-    await utworzBooks(page);
-
-    await page.goto("/szukaj");
-    const pole = page.getByRole("searchbox", { name: "Szukaj" });
-    await expect(pole).toBeVisible();
-    await expect(page.getByText("Szybkie akcje")).toBeVisible();
-    await zrzut(page, "szukaj-puste", projekt);
-
-    await pole.fill("ba");
-    await expect(page.getByRole("link", { name: /Bazy danych — projekt/ })).toBeVisible();
-    await zrzut(page, "szukaj-wyniki", projekt);
-
-    await pole.fill("xyz");
-    await expect(page.getByText("Nic nie znaleziono dla „xyz”")).toBeVisible();
-    await zrzut(page, "szukaj-brak", projekt);
   });
 });
