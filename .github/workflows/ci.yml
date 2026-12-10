@@ -32,7 +32,8 @@ jobs:
       - run: supabase test db
 
   e2e:
-    runs-on: ubuntu-latest
+    # Ubuntu 26.04 (ubuntu-latest) nie ma części czcionek, których wymaga `playwright install --with-deps`
+    runs-on: ubuntu-24.04
     # Trzy równoległe zadania, każde z własną bazą i buildem; testy dzielone przez --shard
     strategy:
       fail-fast: false
