@@ -8,7 +8,7 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 body{margin:0;background:#fafafa}
 .o-ov{position:relative;min-height:100vh;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:20px;color:#18181b;-webkit-font-smoothing:antialiased}
@@ -60,6 +60,50 @@ body{margin:0;background:#fafafa}
 
 .o-pn{position:absolute;inset:0;min-height:0;z-index:70;pointer-events:auto}
 
+/* ===== nowy styl (Rhytm Data Design): tokeny i wzory z src/components/ui ===== */
+.o-ov{--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mut:rgba(0,0,0,.04);--mono:"Geist Mono",ui-monospace,monospace}
+.o-shade{background:rgba(0,0,0,.5)}
+.o-panel{border:1px solid var(--bd);border-radius:10px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.o-btn{height:36px;padding:0 16px;border:1px solid var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05);font-size:14px}
+.o-btn:hover{background:#f6f6f6}
+.o-btn.o-p{box-shadow:none}.o-btn.o-p:hover{background:rgba(24,24,27,.9)}
+.o-btn.o-g{box-shadow:none}.o-btn.o-g:hover{background:var(--mut)}
+.o-btn.o-s{height:32px;padding:0 12px;font-size:13.5px}
+.o-btn.o-ic{width:32px;padding:0}
+.o-kbd{font-family:var(--mono);font-size:10.5px;font-weight:400;border-color:var(--inp);border-radius:4px;background:#fff;color:#52525b}
+.o-pill{height:22px;border-radius:4px;font-size:12px}
+.o-pill i{border-radius:2px}
+.o-grp{font-family:var(--mono);font-size:10.5px;font-weight:400;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.o-grp span{color:#a1a1aa}
+.o-tabs,.o-seg{padding:0;gap:0;border:1px solid var(--inp);border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);overflow:hidden}
+.o-tabs button,.o-seg button{height:32px;border-radius:0;border-left:1px solid var(--inp);color:#52525b}
+.o-tabs button:first-child,.o-seg button:first-child{border-left:0}
+.o-tabs button[aria-selected="true"],.o-seg button[aria-checked="true"]{background:rgba(0,0,0,.06);box-shadow:none;color:#18181b}
+.o-cnt{border-radius:4px;font-family:var(--mono);font-weight:500}
+.o-lnk{font-size:12.5px;color:#52525b;text-decoration-color:#d4d4d8}
+.o-nt-i,.o-ci,.o-mi{border-radius:6px}
+.o-nt-i:hover,.o-ci:hover,.o-mi:hover,.o-ci.o-on{background:var(--mut)}
+.o-nt-i.o-un{background:rgba(208,104,42,.04)}
+.o-nic,.o-cic,.o-tic{border-radius:6px}
+.o-nt-w,.o-tl-d{font-family:var(--mono);font-size:11px;color:#8a8a86}
+.o-udot{width:8px;height:8px;border-radius:2px;background:#d0682a}
+.o-em-ic,.o-ok-ic{border-radius:8px}
+.o-sep{background:var(--bd)}
+.o-info{border-radius:8px;background:rgba(0,0,0,.03)}
+textarea{border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.o-kb div{border-bottom-color:var(--bd)}
+.o-tl::before{background:var(--bd)}
+.o-tl li::before{border-radius:3px}
+.o-rec{border-color:var(--bd);border-radius:8px;background:rgba(0,0,0,.02)}
+.o-rec-g dt{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#71717a}
+.o-chip{border-color:var(--inp);border-radius:6px;font-size:12.5px}
+.o-chip:hover{background:var(--mut)}
+.o-scope button{border-color:var(--inp);border-radius:6px}
+.o-qa-in,.o-cmd-in,.o-df{border-color:var(--bd)}
+.o-qa-f,.o-cmd-f{border-top-color:var(--bd);background:rgba(0,0,0,.02)}
+.o-cmd-f{font-family:var(--mono);font-size:11px}
+.o-toast2{border-radius:8px}
+.o-dh h2{letter-spacing:-.01em}
 </style>
 </helmet>
 <div class="o-ov o-pn">

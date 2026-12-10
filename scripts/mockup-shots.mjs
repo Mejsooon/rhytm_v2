@@ -1,6 +1,6 @@
 // Zrzuty makiet z docs/design/mockups do test-results/mockups/<Nazwa>.png.
 // Użycie: pnpm mockups:shots [Nazwa ...]   (bez argumentów: wszystkie makiety)
-// Pliki M* i CM* (telefon) w 390×844, pozostałe w 1440×900.
+// Wszystkie w 1440×900 (od 10.12 makiety są tylko na laptopa).
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
@@ -8,7 +8,7 @@ import { chromium } from '@playwright/test'
 
 const ROOT = join(process.cwd(), 'docs/design/mockups')
 const OUT = join(process.cwd(), 'test-results/mockups')
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg' }
 
 const all = readdirSync(ROOT).filter((f) => f.endsWith('.dc.html')).map((f) => f.replace('.dc.html', ''))
 const names = process.argv.length > 2 ? process.argv.slice(2) : all
@@ -37,11 +37,7 @@ const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: proces
 mkdirSync(OUT, { recursive: true })
 try {
   for (const name of names) {
-    const isPhone = /^C?M[A-Z]/.test(name)
-    const page = await browser.newPage({
-      viewport: isPhone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
-      deviceScaleFactor: isPhone ? 2 : 1,
-    })
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
     await page.goto(`http://127.0.0.1:${port}/${name}.dc.html`, { waitUntil: 'networkidle' }).catch(() => {})
     await page.waitForTimeout(300)
     await page.screenshot({ path: join(OUT, `${name}.png`), fullPage: true })

@@ -2,22 +2,22 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<title>Telefon — Sport, kalendarz</title>
+<title>Sport — kalendarz (komponenty)</title>
 <script src="./support.js"></script>
-<link rel="stylesheet" href="coss/coss.css">
 </head>
 <body>
 <x-dc>
 <helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#ffffff}
+body{margin:0;background:#fafafa}
 </style>
 </helmet>
-<div style="width: 390px; height: 844px; overflow: hidden">
-  <dc-import name="CMSport" tab="cal" hint-size="390px,844px"></dc-import>
+<div style="min-height: 1900px; font-family: 'Inter', system-ui, sans-serif; color: #18181b">
+  <dc-import name="CMSport" mode="cal" hint-size="100%,1900px"></dc-import>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }

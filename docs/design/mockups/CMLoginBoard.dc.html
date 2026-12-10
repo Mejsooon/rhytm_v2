@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Logowanie z tablicą (komponenty)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=DM+Sans:opsz,wght@9..40,400..700&display=swap" rel="stylesheet">
+<style>
+/* ===== Logowanie w stylu „Rhytm Data Design”: mono etykiety, kwadraty, spokojny podgląd ===== */
+html,body{margin:0;height:100%;background:#fff}
+.au{--fg:#18181b;--mfg:#71717a;--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mut:rgba(0,0,0,.04);--ok:#3f7350;--okd:#2f5239;--bad:#b42318;--mono:"Geist Mono",ui-monospace,monospace;
+  display:grid;grid-template-columns:600px minmax(0,1fr);height:100vh;min-height:760px;overflow:hidden;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:20px;color:var(--fg);background:#fff;-webkit-font-smoothing:antialiased}
+.au *{box-sizing:border-box}
+.au button{font:inherit}
+.au a{color:var(--okd)}
+.au a:focus-visible,.au button:focus-visible,.au input:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.kk{font-family:var(--mono);font-size:11px;line-height:14px;font-weight:400;letter-spacing:.07em;text-transform:uppercase;color:var(--mfg)}
+.kk b{font-weight:500;color:var(--fg)}
+.mut{color:#52525b}
+.sm{font-size:13px;line-height:18px}
+
+/* lewa kolumna */
+.af{display:flex;flex-direction:column;min-height:0;padding:24px 40px 20px;border-right:1px solid var(--bd)}
+.af-top{display:flex;align-items:center;justify-content:space-between;height:36px;flex:none}
+.af-logo{display:inline-flex;text-decoration:none}
+.af-box{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:16px 0}
+.af-in{width:400px;display:flex;flex-direction:column;gap:16px}
+.af-sub{display:flex;flex-direction:column;gap:16px}
+.af-h{display:flex;flex-direction:column;gap:8px;margin-bottom:4px}
+.af-h h1{margin:0;font-size:34px;line-height:38px;font-weight:500;letter-spacing:-.035em}
+.af-h p{margin:0;font-size:14px;line-height:20px;color:#52525b}
+.af-h p b{font-weight:500;color:var(--fg)}
+.af-f{margin:0;font-size:13px;color:#52525b}
+.af-legal{flex:none;margin:0;display:flex;gap:8px}
+.af-legal a{color:var(--mfg);text-decoration:none}
+.af-legal a:hover{color:var(--fg);text-decoration:underline}
+
+/* przyciski */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 16px;border:1px solid var(--inp);border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:var(--fg);font-size:14px;font-weight:500;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#f6f6f6;color:var(--fg)}
+.btn.p{background:var(--fg);border-color:var(--fg);color:#fafafa;box-shadow:none}
+.btn.p:hover{background:rgba(24,24,27,.9);color:#fafafa}
+.btn.g{border-color:transparent;background:transparent;box-shadow:none}
+.btn.g:hover{background:var(--mut)}
+.btn.s{height:32px;padding:0 12px;font-size:13.5px}
+.btn.l{height:40px}
+.btn.wide{width:100%}
+.btn.off{opacity:.45;pointer-events:none}
+.kbd2{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border:1px solid rgba(255,255,255,.25);border-radius:4px;font-family:var(--mono);font-size:11px;color:rgba(255,255,255,.75)}
+.lnk{padding:0;border:0;background:none;color:var(--okd);font-size:13px;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.lnk:hover{color:#1f3a28}
+.lnk.dis{color:var(--mfg);text-decoration:none;cursor:default}
+.lnk.back{display:inline-flex;align-items:center;gap:6px;align-self:center;text-decoration:none;color:#52525b}
+.lnk.back:hover{color:var(--fg)}
+
+/* pola */
+.sep2{display:flex;align-items:center;gap:12px}
+.sep2::before,.sep2::after{content:"";flex:1;height:1px;background:var(--bd)}
+.fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.lb2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lbl{font-family:var(--mono);font-size:11px;line-height:14px;letter-spacing:.07em;text-transform:uppercase;color:var(--mfg)}
+.inp{width:100%;height:36px;padding:0 12px;border:1px solid var(--inp);border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);font:inherit;font-size:14px;color:var(--fg)}
+.inp::placeholder{color:#a1a1aa}
+.inp:focus{outline:2px solid var(--ok);outline-offset:1px}
+/* pola tekstowe: szara ramka i poświata jak w shadcn zamiast zielonego obrysu */
+.au input:focus-visible,.au textarea:focus-visible,.inp:focus{outline:none}
+.inp:focus{border-color:#a1a1aa;box-shadow:0 0 0 3px rgba(24,24,27,.06)}
+.inp[aria-invalid="true"]{border-color:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.12)}
+.pw{position:relative;display:block}
+.pw .inp{padding-right:44px}
+.pw-eye{position:absolute;right:4px;top:4px;width:28px;height:28px;display:grid;place-items:center;padding:0;border:0;border-radius:4px;background:transparent;color:var(--mfg);cursor:pointer}
+.pw-eye:hover{background:var(--mut);color:var(--fg)}
+.ferr{display:flex;align-items:flex-start;gap:6px;font-size:12.5px;line-height:17px;color:var(--bad)}
+.ferr svg{flex:none;margin-top:1px}
+.caps{display:flex;align-items:center;gap:6px;margin-top:-8px;font-family:var(--mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#b54708}
+.ckr{display:flex;align-items:center;gap:10px;cursor:pointer}
+.cbx{flex:none;width:16px;height:16px;padding:0;display:grid;place-items:center;border:1px solid var(--inp);border-radius:3px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);color:#fff;cursor:pointer}
+.cbx[aria-checked="true"]{background:var(--fg);border-color:var(--fg)}
+.cbx[aria-invalid="true"]{border-color:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.12)}
+.ts{display:flex;align-items:center;gap:8px;height:32px;padding:0 2px;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd);font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#52525b}
+.ts-i{display:grid;place-items:center;width:14px;height:14px;border-radius:3px;background:var(--ok);color:#fff}
+.ts-r{margin-left:auto;color:#a1a1aa}
+/* siła hasła: cztery kwadratowe segmenty */
+.pws{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:-6px}
+.pws-i{display:block;height:4px;border-radius:1px}
+.req{display:flex;flex-direction:column;gap:4px;margin:-4px 0 0;padding:0;list-style:none}
+.req-r{display:flex;align-items:center;gap:8px;font-size:12.5px;line-height:18px;color:var(--mfg)}
+.req-i{display:grid;place-items:center;width:14px;height:14px;border:1px solid var(--inp);border-radius:3px;color:transparent}
+.req-r.ok{color:var(--okd)}
+.req-r.ok .req-i{background:var(--ok);border-color:var(--ok);color:#fff}
+
+/* alerty: pełna wysokość, bez obcinania */
+.al{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--bd);border-radius:6px;background:#fafaf9;font-size:13px;line-height:18px;color:#3f3f46}
+.al svg{flex:none;margin-top:1px}
+.al-c{display:flex;flex-direction:column;gap:2px;min-width:0}
+.al-t{font-weight:600;color:var(--fg)}
+.al.bad{background:#fef3f2;border-color:#fecdca;color:#7a271a}
+.al.bad .al-t{color:#7a271a}
+.al.warn{background:#fffaeb;border-color:#fedf89;color:#7a2e0e}
+.al.warn .al-t{color:#7a2e0e}
+
+/* karta blokady z odliczaniem */
+.lk{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid #fecdca;border-radius:8px;background:#fff}
+.lk-h{display:flex;align-items:center;gap:12px}
+.lk-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:6px;background:#7a271a;color:#fde68a}
+.lk-t{display:flex;flex-direction:column;gap:2px}
+.lk-t b{font-size:16px;line-height:22px;font-weight:600}
+.lk-n{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:6px;background:#fafaf9;border:1px solid var(--bd)}
+.lk-v{font-family:var(--mono);font-size:28px;line-height:32px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.lk-bar{display:block;height:4px;border-radius:1px;background:rgba(180,35,24,.15);overflow:hidden}
+.lk-bar-i{display:block;height:100%;background:var(--bad)}
+
+/* kod z e-maila: 6 kwadratów, jedno ukryte pole na wierzchu (wklejanie całego kodu) */
+.otp{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.otp-in{position:absolute;inset:0;z-index:1;width:100%;height:100%;padding:0;border:0;opacity:0;font-size:16px;cursor:text}
+.ob{display:grid;place-items:center;height:52px;border:1px solid var(--inp);border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);font-family:var(--mono);font-size:22px;font-weight:500}
+.ob.gap{margin-left:12px}
+.ob.act{border-color:var(--ok);box-shadow:0 0 0 3px rgba(63,115,80,.15)}
+.ob.bad{border-color:#d92d20;color:var(--bad)}
+.ob.dim{background:#fafaf9;color:#a1a1aa}
+.otp.gp{grid-template-columns:repeat(3,1fr) 12px repeat(3,1fr)}
+
+/* kroki resetu */
+.stp4{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.stp-i{display:flex;flex-direction:column;gap:6px;font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:#a1a1aa}
+.stp-b{display:block;height:4px;border-radius:1px;background:#ececea}
+.stp-i.on{color:var(--fg)}.stp-i.on .stp-b{background:var(--fg)}
+.stp-i.dn{color:var(--okd)}.stp-i.dn .stp-b{background:var(--ok)}
+
+.af-ic{display:grid;place-items:center;width:40px;height:40px;border-radius:6px;background:#f4f4f2;color:var(--fg)}
+.af-ic.ok{background:#e3ede5;color:var(--okd)}
+.af-ic.warn{background:#fef0c7;color:#93370d}
+
+/* podgląd maila w lewej kolumnie (reset) */
+.mailpv{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border:1px solid var(--bd);border-radius:8px;background:#fafaf9}
+.mailpv-h{display:flex;align-items:center;justify-content:space-between}
+
+/* usunięcie konta */
+.tag{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border:1px solid var(--inp);border-radius:4px;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#52525b;white-space:nowrap}
+.tag-d{display:block;width:6px;height:6px;border-radius:1px;background:currentColor}
+.tag.bad{border-color:#fecdca;background:#fef3f2;color:var(--bad)}
+.tag.ok{border-color:#c9dccd;background:#f1f6f2;color:var(--okd)}
+.ad-rows{display:flex;flex-direction:column;border:1px solid var(--bd);border-radius:8px}
+.ad-r{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:8px 12px;border-top:1px solid var(--bd);font-size:13px}
+.ad-r:first-child{border-top:0}
+.af-exp{display:flex;flex-direction:column;gap:6px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#52525b}
+.pgb{display:block;height:4px;border-radius:1px;background:rgba(63,115,80,.2);overflow:hidden}
+.pgb-i{display:block;height:100%;background:var(--ok);transition:width .3s}
+
+/* prawa kolumna: spokojne tło z siatką punktów */
+.pa{position:relative;min-width:0;overflow:hidden;display:flex;flex-direction:column;gap:20px;padding:56px 56px 40px;background-color:#f4f4f2;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='1.5' height='1.5' fill='%23d6d6d1'/%3E%3C/svg%3E")}
+.pa-copy{display:flex;flex-direction:column;gap:10px;max-width:620px}
+.pa-copy h2{margin:0;font-size:34px;line-height:38px;font-weight:500;letter-spacing:-.035em}
+.pa-copy p{margin:0;font-size:15px;line-height:22px;color:#52525b}
+.pa-note{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--bd);border-radius:8px;background:#fff}
+.pa-note-k{flex:none;width:150px;padding-top:2px}
+.pa-note.bad{border-color:#fecdca}
+.pa-note.bad .pa-note-k{color:var(--bad)}
+.pn{background:#fff;border:1px solid var(--bd);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.pn-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid var(--bd)}
+/* odczyt: sześć liczb */
+.ro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.ro-c{display:flex;flex-direction:column;gap:6px;min-width:0;padding:14px 20px 16px;border-left:1px solid var(--bd);border-top:1px solid var(--bd)}
+.ro-c:nth-child(3n+1){border-left:0}
+.ro-c:nth-child(-n+3){border-top:0}
+.ro-v{font-size:30px;line-height:34px;font-weight:600;letter-spacing:-.04em;white-space:nowrap}
+.ro-u{margin-left:3px;font-family:var(--mono);font-size:12px;font-weight:400;letter-spacing:0;color:#8a8a86}
+.ro-s{font-size:12.5px;line-height:17px;color:#52525b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ro-s.up{color:var(--okd)}.ro-s.dn{color:var(--bad)}
+.pg{display:block;height:6px;border-radius:1px;background:rgba(63,115,80,.15);overflow:hidden}
+.pg-i{display:block;height:100%;background:var(--ok)}
+/* siatka tygodnia */
+.wk{padding:12px 20px 16px}
+.wk-r{display:grid;grid-template-columns:96px repeat(7,minmax(0,1fr)) 64px;align-items:center;gap:6px;height:34px}
+.wk-r.hd{height:26px}
+.wk-d{text-align:center}
+.wk-d.td{color:var(--fg);font-weight:500}
+.wk-n{font-size:13px;font-weight:500;color:#3f3f46}
+.wk-s{text-align:right;font-family:var(--mono);font-size:12px;color:#52525b}
+.wk-c{justify-self:center;width:26px;height:26px;border-radius:4px;background:#ececea}
+.wk-c.l1{background:#c9dccd}.wk-c.l2{background:#86b394}.wk-c.l3{background:var(--ok)}
+.wk-c.pl{background:#fff;border:1px dashed #c8c8c2}
+.wk-c.fu{background:rgba(0,0,0,.025)}
+.wk-c.td{box-shadow:0 0 0 2px #fff,0 0 0 3px var(--fg)}
+.wk-lg{display:flex;align-items:center;gap:12px}
+.wk-lg-i{display:inline-flex;align-items:center;gap:6px}
+.wk-lg-s{display:block;width:10px;height:10px;border-radius:2px}
+/* wiersze klucz-wartość */
+.rw{display:grid;grid-template-columns:120px minmax(0,1fr) auto;align-items:center;gap:16px;min-height:50px;padding:8px 20px;border-top:1px solid var(--bd)}
+.rw:first-child{border-top:0}
+.rw-t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.rw-n{font-size:14px;font-weight:500}
+.rw-s{font-size:12.5px;line-height:17px;color:var(--mfg)}
+.rw-v{font-family:var(--mono);font-size:12.5px;color:#3f3f46;text-align:right;white-space:nowrap}
+.rw.ok .rw-v{color:var(--okd)}
+.rw.bad .rw-v{color:var(--bad)}
+.rw.nx .rw-v{color:var(--mfg)}
+.rw-k{display:inline-flex;align-items:center;gap:8px}
+.rw-m{flex:none;display:block;width:8px;height:8px;border-radius:2px;background:#d4d4d0}
+.rw.ok .rw-m{background:var(--ok)}.rw.bad .rw-m{background:var(--bad)}.rw.nx .rw-m{background:#fff;border:1px dashed #a1a1aa}
+/* podgląd maila */
+.ml{display:flex;flex-direction:column;gap:12px;padding:20px 24px 22px}
+.ml-from{display:flex;align-items:center;gap:10px}
+.ml-av{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:6px;background:#1d3527}
+.ml-who{display:flex;flex-direction:column}
+.ml h3{margin:4px 0 0;font-size:20px;line-height:26px;font-weight:500;letter-spacing:-.02em}
+.ml-b{font-size:14px;line-height:21px;color:#3f3f46}
+.ml-code{display:flex;gap:6px}
+.ml-ch{display:grid;place-items:center;width:40px;height:48px;border:1px solid var(--inp);border-radius:6px;background:#fafaf9;font-family:var(--mono);font-size:22px;font-weight:500}
+.ml-ch.gap{margin-left:10px}
+.ml-btn{align-self:flex-start;display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:6px;background:var(--fg);color:#fafafa;font-weight:500}
+.ml-ft{padding-top:12px;border-top:1px solid var(--bd);font-size:12.5px;line-height:18px;color:var(--mfg)}
+.ml.old{opacity:.5}
+/* odliczanie usunięcia */
+.dl{display:grid;grid-template-columns:200px minmax(0,1fr);align-items:stretch}
+.dl-n{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:16px 20px;border-right:1px solid var(--bd)}
+.dl-v{font-family:var(--mono);font-size:44px;line-height:46px;font-weight:500;letter-spacing:-.03em;color:var(--bad)}
+.dl-t{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:16px 20px}
+.dl-p{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dl-b{display:block;height:4px;border-radius:1px;background:#ececea}
+.dl-p.on .dl-b{background:var(--fg)}
+.dl-p.end .dl-b{background:var(--bad)}
+.dl-s{font-size:12.5px;line-height:17px;color:#52525b}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:24px;z-index:50;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:520px;padding:10px 14px;border-radius:6px;background:var(--fg);color:#fafafa;font-size:13px;line-height:18px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1)}
+.toast-a{color:#c9dccd;font-weight:500;white-space:nowrap}
+
+/* wejście paneli */
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.rise{animation:rise .45s cubic-bezier(.16,1,.3,1) both}
+.noanim .rise{animation:none}
+@media (prefers-reduced-motion:reduce){.rise{animation:none}}
+@media (max-width:1100px){.au{grid-template-columns:minmax(0,1fr)}.pa{display:none}}
+
+/* logowanie i rejestracja: zdjęcie kafelków (tydzień po tygodniu) zamiast podglądu; tło w kolorze górnej części zdjęcia */
+.pa.ph{background:#f2ede3 center bottom/cover no-repeat}
+.pa.ph-tiles{background-image:url("auth-tiles.jpg")}
+.pa.ph-code{background-color:#f2efe6;background-image:url("auth-code.jpg");background-position:center}
+.pa.ph .pa-copy{max-width:460px}
+.pa.ph-expired{background-color:#f2efe6;background-image:url("auth-expired.jpg");background-position:center}
+.pa.ph-reset{background-color:#f2efe6;background-image:url("auth-reset.jpg");background-position:center}
+
+/* tablica z klapkami jak na stronie głównej: jasne pola na etykiety, ciemnozielone na wartości, pomarańczowy akcent */
+.bd{display:flex;flex-direction:column;gap:6px;padding:24px;border:1px solid var(--bd);border-radius:12px;background:#fff}
+.bd-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px}
+.bd-r{display:flex;justify-content:space-between;gap:14px}
+.bd-l,.bd-v{display:flex;gap:4px}
+.bd-r+.bd-r{margin-top:2px}
+.bd-c{position:relative;display:flex;align-items:center;justify-content:center;width:36px;height:52px;border-radius:7px;background:#f1f0ec;color:#3f3f46;font:600 24px/1 'Geist Mono',ui-monospace,monospace;font-style:normal;text-transform:uppercase;transform-origin:50% 50%}
+.bd-c::after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.06)}
+.bd-c.dk{background:#1d3527;color:#fafaf8}
+.bd-c.dk::after{background:rgba(0,0,0,.35)}
+.bd-c.ac{color:#f0894a}
+.bd.flip .bd-c:not(.em){animation:flap .42s cubic-bezier(.3,1.4,.5,1) both}
+.bd.flip.f1 .bd-c:not(.em){animation-name:flap2}
+@keyframes flap{0%{transform:rotateX(90deg);color:transparent}55%{transform:rotateX(-12deg);color:transparent}100%{transform:rotateX(0)}}
+@keyframes flap2{0%{transform:rotateX(90deg);color:transparent}55%{transform:rotateX(-12deg);color:transparent}100%{transform:rotateX(0)}}
+@media (prefers-reduced-motion:reduce){.bd.flip .bd-c{animation:none}}
+/* notka stoi zaraz pod tablicą, para tablica + notka na środku kolumny */
+.pa-bd{justify-content:center;gap:24px}
+.pa-bd .pa-copy h2{font-size:40px;line-height:44px}
+.bd-tabs{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--bd);border-radius:8px;background:#fafaf9}
+.bd-tab{height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:#71717a;font:500 12px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.bd-tab.on{background:#fff;color:#18181b;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+/* branding: nagłówki DM Sans 500 */
+:where(h1,h2,h3,h4){font-family:'DM Sans',Inter,system-ui,sans-serif;font-weight:500;font-optical-sizing:auto}
+</style>
+</helmet>
+<div class="au {{animC}}">
+  <main class="af" id="tresc">
+    <div class="af-top"><a href="#" class="af-logo" aria-label="rhytm"><svg viewBox="0 0 93.4 28" style="height: 26px; width: auto; display: block; flex: none" role="img" aria-label="rhytm"><g transform="translate(0 3) scale(0.458333)"><rect x="0" y="0" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="17.5" y="0" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="35.0" y="0" width="13" height="13" rx="3.6" fill="#F3A06F"/><rect x="0" y="17.5" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="17.5" y="17.5" width="13" height="13" rx="3.6" fill="#1D3527"/><rect x="35.0" y="17.5" width="13" height="13" rx="3.6" fill="#3F7350"/><rect x="0" y="35.0" width="13" height="13" rx="3.6" fill="#1D3527"/><rect x="17.5" y="35.0" width="13" height="13" rx="3.6" fill="#3F7350"/><rect x="35.0" y="35.0" width="13" height="13" rx="3.6" fill="#86CFA0"/></g><path d="M31.541 19.796V8.203999999999999H34.002L34.255 10.366Q34.669 9.607 35.29 9.0665Q35.911 8.526 36.7505 8.227Q37.59 7.927999999999999 38.602000000000004 7.927999999999999V10.849H37.636Q36.946 10.849 36.325 11.0215Q35.704 11.193999999999999 35.2555 11.5735Q34.807 11.953 34.554 12.6085Q34.301 13.264 34.301 14.253V19.796Z" fill="#1D3527"/><path d="M39.751999999999995 19.796V3.2360000000000007H42.512V9.998Q43.086999999999996 9.055 44.07599999999999 8.491499999999998Q45.065 7.927999999999999 46.307 7.927999999999999Q47.733 7.927999999999999 48.721999999999994 8.514499999999998Q49.711 9.100999999999999 50.2285 10.2395Q50.745999999999995 11.378 50.745999999999995 13.079999999999998V19.796H48.009V13.332999999999998Q48.009 11.838 47.3765 11.056Q46.744 10.274 45.455999999999996 10.274Q44.628 10.274 43.961 10.676499999999999Q43.294 11.078999999999999 42.903 11.8265Q42.512 12.574 42.512 13.655V19.796Z" fill="#1D3527"/><path d="M54.15 24.855999999999998 56.979 18.508H56.288999999999994L51.666 8.203999999999999H54.678999999999995L58.129 16.07L61.394999999999996 8.203999999999999H64.316L57.071 24.855999999999998Z" fill="#1D3527"/><path d="M70.434 19.796Q69.261 19.796 68.3985 19.427999999999997Q67.536 19.06 67.053 18.209Q66.57 17.358 66.57 15.908999999999999V10.527H64.592V8.203999999999999H66.57L66.892 5.145H69.33V8.203999999999999H72.481V10.527H69.33V15.908999999999999Q69.33 16.783 69.70949999999999 17.116500000000002Q70.089 17.45 70.98599999999999 17.45H72.41199999999999V19.796Z" fill="#1D3527"/><path d="M74.16 19.796V8.203999999999999H76.598L76.828 9.791Q77.38 8.917 78.2885 8.4225Q79.197 7.927999999999999 80.37 7.927999999999999Q81.244 7.927999999999999 81.94550000000001 8.158Q82.647 8.388 83.1875 8.847999999999999Q83.728 9.308 84.07300000000001 9.998Q84.717 9.032 85.75200000000001 8.48Q86.787 7.927999999999999 88.006 7.927999999999999Q89.455 7.927999999999999 90.467 8.514499999999998Q91.479 9.100999999999999 92.00800000000001 10.2395Q92.537 11.378 92.537 13.033999999999999V19.796H89.8V13.309999999999999Q89.8 11.838 89.202 11.056Q88.604 10.274 87.431 10.274Q86.626 10.274 86.01650000000001 10.665Q85.407 11.056 85.062 11.8035Q84.717 12.550999999999998 84.717 13.632V19.796H81.98V13.309999999999999Q81.98 11.838 81.382 11.056Q80.78399999999999 10.274 79.588 10.274Q78.829 10.274 78.2195 10.665Q77.61 11.056 77.265 11.8035Q76.92 12.550999999999998 76.92 13.632V19.796Z" fill="#1D3527"/></svg></a><button type="button" class="btn s g" onClick="{{topAct}}">{{topT}}</button></div>
+    <div class="af-box">
+      <!-- logowanie -->
+      <sc-if value="{{sLogin}}" hint-placeholder-val="{{true}}"><div class="af-in"><div class="af-h"><span class="kk">:: <b>logowanie</b></span><h1>Zaloguj się do rhytm</h1><p>Wróć do swojego planu tygodnia.</p></div>
+<sc-if value="{{locked}}" hint-placeholder-val="{{false}}"><div class="lk" role="alert"><div class="lk-h"><span class="lk-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><div class="lk-t"><span class="kk">:: logowanie · zablokowane</span><b>Za dużo nieudanych prób</b></div></div><span class="sm mut">Było 5 nieudanych prób z tym adresem. Odczekaj albo ustaw nowe hasło.</span><div class="lk-n"><span class="kk">Do odblokowania</span><span class="lk-v">{{lockT}}</span></div><span class="lk-bar"><span class="lk-bar-i" style="{{lockS}}"></span></span><button type="button" class="btn s" onClick="{{goForgot}}">Zresetuj hasło</button></div></sc-if>
+<sc-if value="{{loginErr}}" hint-placeholder-val="{{false}}"><div class="al bad" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div class="al-c"><b class="al-t">Nieprawidłowy e-mail albo hasło</b><span class="al-s">{{loginErrS}}</span></div></div></sc-if>
+<sc-if value="{{notLocked}}" hint-placeholder-val="{{true}}"><button type="button" class="btn l wide" onClick="{{google}}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.080-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.290-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.09A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.43.34-2.09V7.07H2.18A11 11 0 0 0 1 12c0 1.78.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.07l3.66 2.84C6.710 7.31 9.14 5.38 12 5.38z"/></svg>Kontynuuj z Google</button><div class="sep2 kk">albo e-mailem</div></sc-if>
+<label class="fld"><span class="lbl">E-mail</span><input class="inp" type="email" placeholder="ty@przyklad.pl" autocomplete="email" value="{{f.mail}}" aria-invalid="{{e.mailI}}" onInput="{{on.mail}}" onChange="{{on.mail}}" onKeyDown="{{enterK}}"><sc-if value="{{e.mail}}" hint-placeholder-val="{{false}}"><span class="ferr"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>{{e.mailT}}</span></sc-if></label>
+<div class="fld"><span class="lb2"><label class="lbl" for="lg-pw">Hasło</label><button type="button" class="lnk" onClick="{{goForgot}}">Nie pamiętasz hasła?</button></span><span class="pw"><input id="lg-pw" class="inp" type="{{pwType}}" placeholder="••••••••" autocomplete="current-password" value="{{f.pw}}" aria-invalid="{{e.pwI}}" onInput="{{on.pw}}" onChange="{{on.pw}}" onKeyUp="{{capsK}}" onKeyDown="{{enterK}}"><button type="button" class="pw-eye" aria-label="{{pwEyeL}}" onClick="{{pwEye}}"><sc-if value="{{pwShown}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></sc-if><sc-if value="{{pwHidden}}" hint-placeholder-val="{{true}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></sc-if></button></span><sc-if value="{{e.pw}}" hint-placeholder-val="{{false}}"><span class="ferr"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>{{e.pwT}}</span></sc-if></div>
+<sc-if value="{{caps}}" hint-placeholder-val="{{false}}"><span class="caps"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Caps Lock jest włączony</span></sc-if>
+<label class="ckr"><button type="button" class="cbx" role="checkbox" aria-checked="{{remember}}" aria-label="Nie wylogowuj mnie" onClick="{{togRemember}}"><sc-if value="{{rememberOn}}" hint-placeholder-val="{{true}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if></button><span class="sm">Nie wylogowuj mnie na tym urządzeniu</span></label>
+<div class="ts"><span class="ts-i"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Weryfikacja zakończona<span class="ts-r">Turnstile</span></div>
+<button type="button" class="{{submitC}}" onClick="{{submitLogin}}">Zaloguj się<span class="kbd2">↵</span></button>
+<p class="af-f">Nie masz konta? <button type="button" class="lnk" onClick="{{goRegister}}">Zarejestruj się</button></p></div></sc-if>
+      <!-- rejestracja i kod z e-maila -->
+      <sc-if value="{{sRegister}}" hint-placeholder-val="{{false}}"><div class="af-in"><sc-if value="{{regForm}}" hint-placeholder-val="{{true}}"><div class="af-sub"><div class="af-h"><span class="kk">:: <b>nowe konto</b> · plan free · bez karty</span><h1>Załóż konto</h1><p>Konfiguracja zajmie około 2 minut.</p></div>
+<button type="button" class="btn l wide" onClick="{{google}}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.080-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.290-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.09A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.43.34-2.09V7.07H2.18A11 11 0 0 0 1 12c0 1.78.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.07l3.66 2.84C6.710 7.31 9.14 5.38 12 5.38z"/></svg>Kontynuuj z Google</button><div class="sep2 kk">albo e-mailem</div>
+<label class="fld"><span class="lbl">E-mail</span><input class="inp" type="email" placeholder="ty@przyklad.pl" autocomplete="email" value="{{f.mail}}" aria-invalid="{{e.mailI}}" onInput="{{on.mail}}" onChange="{{on.mail}}" onKeyDown="{{enterK}}"><sc-if value="{{e.mail}}" hint-placeholder-val="{{false}}"><span class="ferr"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>{{e.mailT}}</span></sc-if></label>
+<label class="fld"><span class="lbl">Hasło</span><span class="pw"><input class="inp" type="{{pwType}}" placeholder="min. 10 znaków" autocomplete="new-password" value="{{f.pw}}" aria-invalid="{{e.pwI}}" onInput="{{on.pw}}" onChange="{{on.pw}}" onKeyUp="{{capsK}}" onKeyDown="{{enterK}}"><button type="button" class="pw-eye" aria-label="{{pwEyeL}}" onClick="{{pwEye}}"><sc-if value="{{pwShown}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></sc-if><sc-if value="{{pwHidden}}" hint-placeholder-val="{{true}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></sc-if></button></span><sc-if value="{{e.pw}}" hint-placeholder-val="{{false}}"><span class="ferr"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>{{e.pwT}}</span></sc-if></label>
+<sc-if value="{{caps}}" hint-placeholder-val="{{false}}"><span class="caps"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Caps Lock jest włączony</span></sc-if>
+<div class="pws" aria-hidden="true"><sc-for list="{{bars}}" as="b" hint-placeholder-count="4"><i class="pws-i" style="{{b.s}}"></i></sc-for></div>
+<ul class="req"><sc-for list="{{reqs}}" as="r" hint-placeholder-count="3"><li class="{{r.c}}"><span class="req-i"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>{{r.t}}</li></sc-for></ul>
+<label class="ckr"><button type="button" class="cbx" role="checkbox" aria-checked="{{terms}}" aria-invalid="{{e.termsI}}" aria-label="Akceptuję regulamin" onClick="{{togTerms}}"><sc-if value="{{termsOn}}" hint-placeholder-val="{{false}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if></button><span class="sm">Akceptuję <a href="#">regulamin</a> i <a href="#">politykę prywatności</a></span></label>
+<sc-if value="{{e.terms}}" hint-placeholder-val="{{false}}"><span class="ferr" style="margin-top: -8px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Zaakceptuj regulamin, żeby założyć konto.</span></sc-if>
+<div class="ts"><span class="ts-i"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>Weryfikacja zakończona<span class="ts-r">Turnstile</span></div>
+<button type="button" class="btn p l wide" onClick="{{submitReg}}">Utwórz konto<span class="kbd2">↵</span></button>
+<p class="af-f">Masz już konto? <button type="button" class="lnk" onClick="{{goLogin}}">Zaloguj się</button></p></div></sc-if>
+<sc-if value="{{regOtp}}" hint-placeholder-val="{{false}}"><div class="af-sub"><div class="af-h"><span class="kk">:: <b>kod z e-maila</b> · krok 2 z 3</span><h1>Sprawdź skrzynkę</h1><p>Wysłaliśmy 6-cyfrowy kod na <b>{{mailShown}}</b>. Kod działa 10 minut.</p></div>
+<sc-if value="{{otpExp}}" hint-placeholder-val="{{false}}"><div class="al warn" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div class="al-c"><b class="al-t">Kod wygasł</b><span class="al-s">Kody działają 10 minut. Wyślij nowy, a poprzedni przestanie działać.</span></div></div></sc-if>
+<div class="otp" onClick="{{otpFocus}}"><input id="otp-in" class="otp-in" inputMode="numeric" autocomplete="one-time-code" maxLength="12" aria-label="Kod z e-maila" value="{{otp}}" onInput="{{onOtp}}" onChange="{{onOtp}}" onFocus="{{otpF}}" onBlur="{{otpB}}" onKeyDown="{{otpK}}"><sc-for list="{{otpBoxes}}" as="o" hint-placeholder-count="6"><span class="{{o.c}}">{{o.v}}</span></sc-for></div>
+<sc-if value="{{otpErr}}" hint-placeholder-val="{{false}}"><span class="ferr"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>{{otpErrT}}</span></sc-if>
+<sc-if value="{{otpExp}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p l wide" onClick="{{resend}}">Wyślij nowy kod</button></sc-if>
+<sc-if value="{{otpLive}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p l wide" onClick="{{submitOtp}}">Potwierdź e-mail<span class="kbd2">↵</span></button>
+<p class="af-f">Nie dostałeś wiadomości? <button type="button" class="{{resendC}}" onClick="{{resend}}">{{resendT}}</button></p></sc-if>
+<button type="button" class="lnk back sm" onClick="{{backReg}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>Zmień adres e-mail</button></div></sc-if></div></sc-if>
+      <!-- reset hasła -->
+      <sc-if value="{{sForgot}}" hint-placeholder-val="{{false}}"><div class="af-in"><div class="stp4" aria-label="Postęp resetu"><sc-for list="{{fSteps}}" as="s" hint-placeholder-count="3"><span class="{{s.c}}"><i class="stp-b"></i>{{s.n}} · {{s.t}}</span></sc-for></div>
+<sc-if value="{{f1}}" hint-placeholder-val="{{true}}"><div class="af-sub"><div class="af-h"><span class="kk">:: <b>reset hasła</b> · krok 1 z 3</span><h1>Nie pamiętasz hasła?</h1><p>Podaj e-mail konta, a wyślemy link do ustawienia nowego hasła. Działa godzinę i tylko raz.</p></div><label class="fld"><span class="lbl">E-mail</span><input class="inp" type="email" placeholder="ty@przyklad.pl" autocomplete="email" value="{{f.mail}}" aria-invalid="{{e.mailI}}" onInput="{{on.mail}}" onChange="{{on.mail}}" onKeyDown="{{enterK}}"><sc-if value="{{e.mail}}" hint-placeholder-val="{{false}}"><span class="ferr"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>{{e.mailT}}</span></sc-if></label><button type="button" class="btn p l wide" onClick="{{sendReset}}">Wyślij link<span class="kbd2">↵</span></button><button type="button" class="lnk back sm" onClick="{{goLogin}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>Wróć do logowania</button></div></sc-if>
+<sc-if value="{{f2}}" hint-placeholder-val="{{false}}"><div class="af-sub"><div class="af-h"><span class="kk">:: <b>reset hasła</b> · krok 2 z 3</span><h1>Sprawdź skrzynkę</h1><p>Jeśli konto z tym adresem istnieje, wysłaliśmy link. Ten sam komunikat widzi każdy, więc nikt nie sprawdzi, czy masz konto.</p></div>
+<div class="mailpv"><div class="mailpv-h"><span class="kk"><b>rhytm</b></span><span class="kk">teraz</span></div><b class="sm">Ustaw nowe hasło</b><span class="sm mut">Ktoś (pewnie Ty) poprosił o reset hasła. Link wygasa o 13:50.</span><button type="button" class="btn s p" style="align-self: flex-start" onClick="{{openLink}}">Ustaw nowe hasło</button></div>
+<span class="kk" style="text-align: center">Nie widzisz wiadomości? Zajrzyj do spamu.</span><button type="button" class="lnk back sm" onClick="{{goLogin}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>Wróć do logowania</button></div></sc-if>
+<sc-if value="{{f3}}" hint-placeholder-val="{{false}}"><div class="af-sub"><div class="af-h"><span class="kk">:: <b>reset hasła</b> · krok 3 z 3</span><h1>Ustaw nowe hasło</h1><p>Po zmianie wylogujemy Cię z pozostałych urządzeń.</p></div>
+<label class="fld"><span class="lbl">Nowe hasło</span><span class="pw"><input class="inp" type="{{pwType}}" placeholder="min. 10 znaków" autocomplete="new-password" value="{{f.pw}}" aria-invalid="{{e.pwI}}" onInput="{{on.pw}}" onChange="{{on.pw}}" onKeyUp="{{capsK}}" onKeyDown="{{enterK}}"><button type="button" class="pw-eye" aria-label="{{pwEyeL}}" onClick="{{pwEye}}"><sc-if value="{{pwShown}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></sc-if><sc-if value="{{pwHidden}}" hint-placeholder-val="{{true}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></sc-if></button></span><sc-if value="{{e.pw}}" hint-placeholder-val="{{false}}"><span class="ferr"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>{{e.pwT}}</span></sc-if></label>
+<div class="pws" aria-hidden="true"><sc-for list="{{bars}}" as="b" hint-placeholder-count="4"><i class="pws-i" style="{{b.s}}"></i></sc-for></div>
+<label class="fld"><span class="lbl">Powtórz hasło</span><span class="pw"><input class="inp" type="{{pw2Type}}" autocomplete="new-password" value="{{f.pw2}}" aria-invalid="{{e.pw2I}}" onInput="{{on.pw2}}" onChange="{{on.pw2}}" onKeyUp="{{capsK}}" onKeyDown="{{enterK}}"><button type="button" class="pw-eye" aria-label="{{pw2EyeL}}" onClick="{{pw2Eye}}"><sc-if value="{{pw2Shown}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></sc-if><sc-if value="{{pw2Hidden}}" hint-placeholder-val="{{true}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></sc-if></button></span><sc-if value="{{e.pw2}}" hint-placeholder-val="{{false}}"><span class="ferr"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>{{e.pw2T}}</span></sc-if></label>
+<sc-if value="{{caps}}" hint-placeholder-val="{{false}}"><span class="caps"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Caps Lock jest włączony</span></sc-if>
+<div class="al"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><div class="al-c"><b class="al-t">Sejf z hasłami bez zmian</b><span class="al-s">Hasło do konta nie otwiera sejfu. Otworzysz go jak dotąd, swoim hasłem głównym.</span></div></div>
+<button type="button" class="btn p l wide" onClick="{{saveNew}}">Zapisz i zaloguj się</button></div></sc-if></div></sc-if>
+      <!-- potwierdzenie e-maila -->
+      <sc-if value="{{sConfirm}}" hint-placeholder-val="{{false}}"><div class="af-in"><sc-if value="{{cOk}}" hint-placeholder-val="{{true}}"><div class="af-sub"><span class="af-ic ok"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div class="af-h"><span class="kk">:: <b>potwierdzenie e-maila</b> · krok 3 z 3</span><h1>E-mail potwierdzony</h1><p>Konto jest aktywne. Za chwilę ustawimy profil i cele, zajmie to około minuty.</p></div><a href="CMOnboarding.dc.html" class="btn p l wide">Dalej<span class="kbd2">↵</span></a></div></sc-if>
+<sc-if value="{{cExp}}" hint-placeholder-val="{{false}}"><div class="af-sub"><span class="af-ic warn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><div class="af-h"><span class="kk">:: <b>potwierdzenie e-maila</b> · link wygasł</span><h1>Link wygasł</h1><p>Ten link jest za stary albo został już użyty. Wyślemy nowy na Twój adres.</p></div><div class="al warn" role="alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><div class="al-c"><b class="al-t">Link ważny 24 godziny</b><span class="al-s">Ten wygasł wczoraj o 13:50. Nowy link unieważni poprzedni.</span></div></div><button type="button" class="{{resendBtnC}}" onClick="{{resend}}">{{resendBig}}</button><span class="kk" style="text-align: center">{{resendNote}}</span></div></sc-if></div></sc-if>
+      <!-- konto zaplanowane do usunięcia -->
+      <sc-if value="{{sDelete}}" hint-placeholder-val="{{false}}"><div class="af-in"><sc-if value="{{dPend}}" hint-placeholder-val="{{true}}"><div class="af-sub"><div class="af-h"><span class="kk">:: <b>konto</b> · zaplanowane usunięcie</span><h1>Konto zaplanowane do usunięcia</h1><p>Konto <b>mejson@example.com</b> zostanie usunięte na stałe <b class="num">17.12.2026</b>. Do tego czasu nic nie znika i możesz je przywrócić jednym kliknięciem.</p></div>
+<div class="ad-rows" role="list" aria-label="Co dzieje się z danymi"><div class="ad-r" role="listitem"><span>Strony, kalendarz, sport, nawyki</span><span class="tag">do 17.12</span></div><div class="ad-r" role="listitem"><span>Sejf z hasłami</span><span class="tag">do 17.12</span></div><div class="ad-r" role="listitem"><span>Subskrypcja Pro</span><span class="tag bad"><i class="tag-d"></i>anulowana</span></div></div>
+<div class="al"><span class="al-s">Przypomnienie wyślemy na e-mail 10.12, tydzień przed usunięciem.</span></div>
+<button type="button" class="btn p l wide" onClick="{{dRestore}}">Przywróć konto</button>
+<sc-if value="{{dExpIdle}}" hint-placeholder-val="{{true}}"><button type="button" class="btn l wide" onClick="{{dExport}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>Eksportuj dane (ZIP)</button></sc-if>
+<sc-if value="{{dExpBusy}}" hint-placeholder-val="{{false}}"><div class="af-exp" role="status"><span class="dl-s">{{dExpT}}</span><span class="pgb"><span class="pgb-i" style="{{dExpS}}"></span></span></div></sc-if>
+<sc-if value="{{dExpDone}}" hint-placeholder-val="{{false}}"><div class="al" role="status"><span class="al-s">Eksport gotowy. Link do pobrania (ważny 7 dni) wysłaliśmy na mejson@example.com.</span></div></sc-if>
+</div></sc-if>
+<sc-if value="{{dOk}}" hint-placeholder-val="{{false}}"><div class="af-sub"><span class="af-ic ok"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div class="af-h"><span class="kk">:: <b>konto</b> · przywrócone</span><h1>Konto przywrócone</h1><p>Usunięcie anulowane. Strony, treningi, nawyki i sejf są na miejscu. Plan Pro możesz włączyć ponownie w Ustawieniach.</p></div><a href="CMTodayFlow.dc.html" class="btn p l wide">Przejdź do aplikacji</a></div></sc-if></div></sc-if>
+    </div>
+    <p class="af-legal kk"><span>© 2026 rhytm</span><span>·</span><a href="#">Prywatność</a><span>·</span><a href="#">Pomoc</a><span>·</span><span>Warszawa · UTC+1</span></p>
+  </main>
+  <!-- podgląd aplikacji: komunikat zależy od ekranu -->
+  <aside class="{{pv.paC}}" aria-hidden="{{paHid}}">
+    <div class="pa-copy rise"><span class="kk">:: rhytm · <b>tydzień 16–22.11</b></span><h2>{{pv.t}}</h2><p>{{pv.s}}</p></div>
+    <sc-if value="{{bd}}" hint-placeholder-val="{{false}}"><section class="{{bdC}}"><div class="bd-h"><span class="kk">{{bdK}}</span><sc-if value="{{bdTabs}}" hint-placeholder-val="{{false}}"><span class="bd-tabs" role="group" aria-label="Okres"><sc-for list="{{bdTabs}}" as="b" hint-placeholder-count="3"><button type="button" class="{{b.c}}" onClick="{{b.go}}">{{b.t}}</button></sc-for></span></sc-if><span class="kk">{{bdR}}</span></div><sc-for list="{{bd}}" as="r" hint-placeholder-count="5"><div class="bd-r"><span class="bd-l"><sc-for list="{{r.l}}" as="c" hint-placeholder-count="10"><i class="{{c.c}}" style="{{c.s}}">{{c.v}}</i></sc-for></span><span class="bd-v"><sc-for list="{{r.v}}" as="c" hint-placeholder-count="8"><i class="{{c.c}}" style="{{c.s}}">{{c.v}}</i></sc-for></span></div></sc-for></section></sc-if>
+    <sc-if value="{{pv.n}}" hint-placeholder-val="{{false}}"><div class="{{pv.nC}}" style="animation-delay: 40ms"><span class="kk pa-note-k">{{pv.nk}}</span><span class="sm mut">{{pv.n}}</span></div></sc-if>
+    <sc-if value="{{pv.week}}" hint-placeholder-val="{{true}}">
+      <section class="pn ro rise" style="animation-delay: 80ms"><sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="ro-c"><span class="kk">{{r.k}}</span><span class="ro-v">{{r.v}}<small class="ro-u">{{r.u}}</small></span><span class="pg"><span class="pg-i" style="{{r.pS}}"></span></span><span class="{{r.dc}}">{{r.d}}</span></div></sc-for></section>
+      <section class="pn rise" style="animation-delay: 120ms"><div class="pn-h"><span class="kk">:: 02 · <b>tydzień</b> · plan i wykonanie</span><span class="wk-lg kk"><span class="wk-lg-i"><i class="wk-lg-s" style="background: #3f7350"></i>zrobione</span><span class="wk-lg-i"><i class="wk-lg-s" style="border: 1px dashed #c8c8c2"></i>w planie</span></span></div>
+        <div class="wk"><div class="wk-r hd"><span></span><sc-for list="{{days}}" as="d" hint-placeholder-count="7"><span class="{{d.c}}">{{d.t}}</span></sc-for><span class="kk wk-s">suma</span></div>
+          <sc-for list="{{wk}}" as="w" hint-placeholder-count="5"><div class="wk-r"><span class="wk-n">{{w.n}}</span><sc-for list="{{w.cells}}" as="c" hint-placeholder-count="7"><i class="{{c.c}}"></i></sc-for><span class="wk-s">{{w.s}}</span></div></sc-for></div></section>
+    </sc-if>
+    <sc-if value="{{pv.del}}" hint-placeholder-val="{{false}}">
+      <section class="pn dl rise" style="animation-delay: 80ms"><div class="dl-n"><span class="kk">Do usunięcia</span><span class="dl-v">30 dni</span></div><div class="dl-t"><div class="dl-p on"><i class="dl-b"></i><span class="kk"><b>17.11 · dziś</b></span><span class="dl-s">Zgłoszono usunięcie, Pro anulowane</span></div><div class="dl-p"><i class="dl-b"></i><span class="kk"><b>10.12</b></span><span class="dl-s">Przypomnienie na e-mail</span></div><div class="dl-p end"><i class="dl-b"></i><span class="kk"><b>17.12</b></span><span class="dl-s">Usunięcie na stałe</span></div></div></section>
+    </sc-if>
+    <sc-if value="{{pv.rows}}" hint-placeholder-val="{{false}}">
+      <section class="pn rise" style="animation-delay: 120ms"><div class="pn-h"><span class="kk">:: <b>{{pv.rh}}</b></span><span class="kk">{{pv.rr}}</span></div>
+        <sc-for list="{{pv.rows}}" as="w" hint-placeholder-count="5"><div class="{{w.c}}"><span class="kk rw-k"><i class="rw-m"></i>{{w.k}}</span><span class="rw-t"><b class="rw-n">{{w.t}}</b><small class="rw-s">{{w.s}}</small></span><span class="rw-v">{{w.v}}</span></div></sc-for></section>
+    </sc-if>
+    <sc-if value="{{pv.mail}}" hint-placeholder-val="{{false}}">
+      <section class="pn rise" style="animation-delay: 80ms"><div class="pn-h"><span class="kk">:: <b>skrzynka odbiorcza</b> · {{pv.mail.to}}</span><span class="{{pv.mail.tagC}}">{{pv.mail.tag}}</span></div>
+        <div class="{{pv.mail.c}}"><div class="ml-from"><span class="ml-av"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><rect x="0" y="0" width="13" height="13" rx="3" fill="#DCE7DF"/><rect x="17.5" y="0" width="13" height="13" rx="3" fill="#DCE7DF"/><rect x="35" y="0" width="13" height="13" rx="3" fill="#F3A06F"/><rect x="0" y="17.5" width="13" height="13" rx="3" fill="#DCE7DF"/><rect x="17.5" y="17.5" width="13" height="13" rx="3" fill="#DCE7DF" opacity=".35"/><rect x="35" y="17.5" width="13" height="13" rx="3" fill="#86CFA0"/><rect x="0" y="35" width="13" height="13" rx="3" fill="#86CFA0"/><rect x="17.5" y="35" width="13" height="13" rx="3" fill="#3F7350"/><rect x="35" y="35" width="13" height="13" rx="3" fill="#86CFA0"/></svg></span><span class="ml-who"><b>rhytm</b><span class="kk">{{pv.mail.when}}</span></span></div><h3>{{pv.mail.h}}</h3><span class="ml-b">{{pv.mail.b}}</span>
+          <sc-if value="{{pv.mail.code}}" hint-placeholder-val="{{false}}"><span class="ml-code"><sc-for list="{{pv.mail.code}}" as="ch" hint-placeholder-count="6"><b class="{{ch.c}}">{{ch.v}}</b></sc-for></span></sc-if>
+          <sc-if value="{{pv.mail.btn}}" hint-placeholder-val="{{false}}"><span class="ml-btn">{{pv.mail.btn}}</span></sc-if>
+          <span class="ml-ft">{{pv.mail.ft}}</span></div></section>
+    </sc-if>
+  </aside>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}"><div class="toast" role="status"><span class="toast-t">{{toast}}</span><sc-if value="{{toastLink}}" hint-placeholder-val="{{false}}"><a href="{{toastHref}}" class="toast-a">{{toastLinkT}}</a></sc-if></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"screen":{"editor":"select","options":["login","register","otp","forgot","confirm","delete"],"default":"login"},"state":{"editor":"select","options":["","error","locked","expired"],"default":""},"art":{"editor":"select","options":["photo","board"],"default":"board"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const P = this.props || {};
+    const anim = P.anim !== false && P.anim !== 'false';
+    const set = (o) => this.setState(Object.assign({ inited: true }, o));
+    const now = Date.now();
+    if (this._t0 == null) this._t0 = now;
+    const scr0 = ['login', 'register', 'otp', 'forgot', 'confirm', 'delete'].includes(P.screen) ? P.screen : 'login';
+    const state0 = P.state || '';
+    const fresh = !st.inited;
+    const screen = st.screen || (scr0 === 'otp' ? 'register' : scr0);
+    // przy stanach błędu i blokady formularz jest już wypełniony, jak po nieudanej próbie
+    const f0 = scr0 === 'otp' ? { mail: 'mejson@example.com' } : scr0 === 'login' && (state0 === 'error' || state0 === 'locked') ? { mail: 'mejson@example.com', pw: 'rhytm2025' } : {};
+    const f = st.f || (st.screen ? {} : f0);
+    const tried = st.tried || (fresh && state0 === 'error' && scr0 !== 'login');
+    const on = {}; ['mail', 'pw', 'pw2'].forEach((k) => { on[k] = (e) => { const v = e.target.value; this.setState((s) => ({ inited: true, loginErr: false, f: Object.assign({}, s.f || f, { [k]: v }) })); }; });  // funkcja: szybkie wpisywanie w dwa pola nie gubi pierwszego
+    const mail = (f.mail || '').trim(), pw = f.pw || '', pw2 = f.pw2 || '';
+    const mailOk = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(mail);
+    const reqs = [[pw.length >= 10, 'Co najmniej 10 znaków'], [/[A-Za-zÀ-ž]/.test(pw) && /\d/.test(pw), 'Litera i cyfra'], [!!pw && !(mail && pw.toLowerCase().includes(mail.split('@')[0].toLowerCase())), 'Nie zawiera nazwy z e-maila']];
+    const score = !pw ? 0 : Math.min(4, reqs.filter((r) => r[0]).length + (pw.length >= 14 || /[^A-Za-z0-9]/.test(pw) ? 1 : 0));
+    const SC = ['#ececea', '#b42318', '#d08a2a', '#86b394', '#3f7350'];
+    const pwOkNew = reqs.every((r) => r[0]);
+    const eye = (k) => { const shown = !!(st.eye || {})[k]; return { type: shown ? 'text' : 'password', shown, label: shown ? 'Ukryj hasło' : 'Pokaż hasło', tog: () => set({ eye: Object.assign({}, st.eye || {}, { [k]: !shown }) }) }; };
+    const E1 = eye('pw'), E2 = eye('pw2');
+
+    // logowanie: błąd i blokada z odliczaniem
+    const loginErr0 = !!st.loginErr || (fresh && state0 === 'error' && scr0 === 'login');
+    const fails = st.fails != null ? st.fails : (state0 === 'error' ? 2 : 0);
+    const lockUntil = st.lockUntil != null ? st.lockUntil : (state0 === 'locked' && scr0 === 'login' ? this._t0 + 300000 : 0);
+    const lockLeft = Math.max(0, Math.ceil((lockUntil - now) / 1000));
+    const locked = lockLeft > 0;
+    const loginErr = loginErr0 && !locked && screen === 'login';
+    const errs = {
+      mail: (tried && !mailOk) || loginErr, mailT: !mail ? 'Wpisz adres e-mail.' : 'To nie wygląda na adres e-mail.',
+      pw: (tried && (screen === 'login' ? !pw : !pwOkNew)) || loginErr,
+      pwT: loginErr ? 'Hasło nie pasuje do tego konta.' : screen === 'login' ? 'Wpisz hasło.' : 'Hasło nie spełnia wymagań poniżej.',
+      pw2: tried && pw2 !== pw, pw2T: 'Hasła się różnią.',
+      terms: tried && !st.terms
+    };
+    if (loginErr && mailOk) errs.mail = false;
+
+    const fs = st.fstep || 1;
+    const regStep = st.reg || (scr0 === 'otp' ? 'otp' : 'form');
+    const otp = st.otp || '';
+    const otpExp = st.otpExp != null ? st.otpExp : (state0 === 'expired' && scr0 === 'otp');
+    const cExpired = !st.confirmed && (st.cExp != null ? st.cExp : (state0 === 'expired' && scr0 === 'confirm'));
+    const resendLeft = st.resentAt ? Math.max(0, 60 - Math.floor((now - st.resentAt) / 1000)) : 0;
+
+    // odliczanie: odświeżamy co sekundę tylko wtedy, gdy coś odlicza
+    const needTick = (locked && screen === 'login') || resendLeft > 0;
+    if (needTick && !this._tick) this._tick = setInterval(() => this.setState({}), 1000);
+    if (!needTick && this._tick) { clearInterval(this._tick); this._tick = null; }
+
+    const goto = (s2, o) => set(Object.assign({ screen: s2, tried: false, loginErr: false, fstep: 1, reg: 'form', otp: '', otpErr: null }, o || {}));
+    const submitLogin = () => {
+      if (locked) return;
+      if (!mailOk || !pw) return set({ tried: true, loginErr: false });
+      if (pw !== 'rhytm2026') { const n = fails + 1; return set({ tried: false, loginErr: true, fails: n, lockUntil: n >= 5 ? Date.now() + 300000 : 0 }); }
+      set({ loginErr: false, fails: 0, toast: 'Zalogowano. Witaj z powrotem!', toastHref: 'CMTodayFlow.dc.html', toastLinkT: 'Przejdź do Dziś' });
+    };
+    const focusOtp = () => setTimeout(() => { const el = document.getElementById('otp-in'); if (el) el.focus(); }, 80);
+    const submitReg = () => { if (!mailOk || !pwOkNew || !st.terms) return set({ tried: true }); set({ reg: 'otp', tried: false, otp: '', otpErr: null, otpExp: false }); focusOtp(); };
+    const submitOtp = () => {
+      if (otpExp) return set({ otpErr: 'exp' });
+      if (otp.length < 6) return set({ otpErr: 'short' });
+      if (otp !== '482913' && otp !== '123456') return set({ otpErr: 'bad' });
+      goto('confirm', { confirmed: true });
+    };
+    const sendReset = () => { if (!mailOk) return set({ tried: true }); set({ fstep: 2, tried: false }); };
+    const saveNew = () => { if (!pwOkNew || pw2 !== pw) return set({ tried: true }); goto('login', { f: { mail }, toast: 'Hasło zmienione. Zaloguj się nowym hasłem.', toastHref: '', lockUntil: 0, fails: 0 }); };
+    const enterK = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (screen === 'login') submitLogin(); else if (screen === 'register') submitReg(); else if (screen === 'forgot') { if (fs === 1) sendReset(); else if (fs === 3) saveNew(); } };
+    const resend = () => {
+      if (resendLeft > 0) return;
+      if (screen === 'confirm') return set({ resentAt: Date.now(), cfResent: true, toast: 'Wysłaliśmy nowy link na ' + (mail || 'mejson@example.com'), toastHref: '' });
+      set({ resentAt: Date.now(), otpExp: false, otp: '', otpErr: null, toast: 'Wysłaliśmy nowy kod na ' + (mail || 'Twój e-mail'), toastHref: '' });
+      focusOtp();
+    };
+    const mm = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+
+    // podgląd po prawej
+    const ro = [
+      { k: 'Bloki dziś', v: '3/5', u: '', p: 60, d: 'Bieg 10 km o 16:00', dc: '' },
+      { k: 'Czas w blokach', v: '4,5', u: 'h', p: 60, d: 'z 7,5 h w planie', dc: '' },
+      { k: 'Nawyki', v: '4/5', u: '', p: 80, d: 'czytanie zostało', dc: '' },
+      { k: 'Sen', v: '7:40', u: 'h', p: 96, d: '20 min poniżej celu', dc: 'dn' },
+      { k: 'Bieg · tydz.', v: '18', u: '/25 km', p: 72, d: 'długi bieg w sobotę', dc: '' },
+      { k: 'Plan tygodnia', v: '64', u: '%', p: 64, d: '+8 pkt vs średnia', dc: 'up' }
+    ].map((r) => Object.assign(r, { pS: 'width:' + r.p + '%', dc: 'ro-s' + (r.dc ? ' ' + r.dc : '') }));
+    const TD = 3; // czwartek 19.11 = dziś w podglądzie
+    const days = ['pn 16', 'wt 17', 'śr 18', 'cz 19', 'pt 20', 'sb 21', 'nd 22'].map((t, i) => ({ t, c: 'kk wk-d' + (i === TD ? ' td' : '') }));
+    const wk = [['Bloki', [3, 2, 3, 2, 3, 1, 1], '14/22'], ['Trening', [2, 0, 3, 0, 2, 3, 0], '3/4'], ['Nawyki', [3, 3, 2, 2, 3, 3, 2], '24/35'], ['Sen', [2, 3, 3, 3, 0, 0, 0], '7:39'], ['Nauka', [1, 3, 0, 2, 2, 0, 1], '6/8 h']]
+      .map(([n, v, s]) => ({ n, s, cells: v.map((l, i) => ({ c: 'wk-c' + (i > TD ? (l ? ' pl' : ' fu') : ' l' + l) + (i === TD ? ' td' : '') })) }));
+    const code = (s, cls) => s.split('').map((v, i) => ({ v, c: 'ml-ch' + (i === 3 ? ' gap' : '') + (cls || '') }));
+    const rw = (c, k, t, s, v) => ({ c: 'rw' + (c ? ' ' + c : ''), k, t, s, v });
+    const pvKey = screen === 'register' ? (regStep === 'otp' ? (otpExp ? 'otpExp' : 'otp') : 'register') : screen === 'forgot' ? 'forgot' + fs : screen === 'confirm' ? (cExpired ? 'confirmExp' : 'confirmOk') : screen === 'delete' ? (st.dOk ? 'deleteOk' : 'delete') : 'login';
+    const PV = {
+      login: { t: 'Rytm buduje się po jednym dniu.', s: 'Każdy zielony kwadrat to dzień, w którym plan wyszedł. Zaloguj się i zobacz, ile ich jest w tym tygodniu.', photo: 'tiles' },
+      register: { t: 'Zaczynasz od pustego tygodnia.', s: 'Kalendarz, sport, nawyki i sen w jednym miejscu. Pierwszy zielony kwadrat pojawi się jeszcze dziś.', photo: 'tiles' },
+      otp: { t: 'Kod już w skrzynce.', s: 'Przepisz 6 cyfr albo wklej cały kod w pierwsze okienko.', nk: 'bezpieczeństwo', n: 'Kod działa 10 minut i tylko raz. Nie podawaj go nikomu, nawet nam.', photo: 'code' },
+      otpExp: { t: 'Ten kod już nie działa.', s: 'Kody wygasają po 10 minutach. Nowy kod unieważni ten ze starej wiadomości.', nk: 'kod wygasł', n: 'Wysłany o 13:40, ważny do 13:50. Kliknij „Wyślij nowy kod”.', nC: 'bad', photo: 'expired' },
+      forgot1: { t: 'Zdarza się każdemu.', s: 'Reset hasła do konta nie dotyka danych ani sejfu.', nk: 'bezpieczeństwo', n: 'Ten sam komunikat widzi każdy, więc nikt nie sprawdzi, czy masz u nas konto.', photo: 'reset' },
+      forgot2: { t: 'Mail już leci.', s: 'Kliknij przycisk w wiadomości. Nie widzisz jej? Zajrzyj do spamu albo do zakładki Oferty.', nk: 'bezpieczeństwo', n: 'Link wygasa o 13:50 i działa tylko raz. Jeśli to nie Ty, zignoruj wiadomość.', photo: 'reset' },
+      forgot3: { t: 'Ostatni krok.', s: 'Po zmianie hasła wylogujemy pozostałe urządzenia.', nk: 'bezpieczeństwo', n: 'Sejf z hasłami zostaje bez zmian. Otworzysz go jak dotąd, swoim hasłem głównym.', rh: 'zalogowane urządzenia', rr: '3 sesje',
+        rows: [rw('ok', 'to urządzenie', 'MacBook · Chrome', 'Lublin · teraz', 'zostaje'), rw('bad', 'telefon', 'iPhone · Safari', 'Lublin · 2 h temu', 'wyloguje się'), rw('bad', 'komputer', 'Windows · Edge', 'Warszawa · 5 dni temu', 'wyloguje się')] },
+      confirmOk: { t: 'Konto aktywne.', s: 'Zostały 2 minuty konfiguracji: strefa czasowa, moduły i pierwsze bloki na dziś.', nk: 'następny krok', n: 'Konfiguracja: profil, cele tygodnia i moduły. Wszystko zmienisz później w Ustawieniach.', rh: 'zakładanie konta', rr: '2 z 3',
+        rows: [rw('ok', '01', 'Konto utworzone', mail || 'mejson@example.com', 'gotowe'), rw('ok', '02', 'E-mail potwierdzony', 'przed chwilą', 'gotowe'), rw('nx', '03', 'Konfiguracja', 'profil, cele, moduły', 'ok. 2 min')] },
+      confirmExp: { t: 'Ten link już nie działa.', s: 'Linki potwierdzające są ważne 24 godziny i działają tylko raz.', nk: 'link wygasł', n: 'Wysłany 2 dni temu, wygasł wczoraj o 13:50. Wyślemy nowy na ten sam adres.', nC: 'bad',
+        mail: { to: 'mejson@example.com', tag: st.cfResent ? 'nowy link wysłany' : 'wygasł', tagC: st.cfResent ? 'tag ok' : 'tag bad', c: st.cfResent ? 'ml' : 'ml old', when: st.cfResent ? 'teraz' : '2 dni temu', h: 'Potwierdź swój adres e-mail', b: 'Kliknij przycisk, żeby potwierdzić, że ten adres należy do Ciebie.', btn: 'Potwierdź e-mail', ft: 'Link działa 24 godziny. Jeśli to nie Ty zakładałeś konto, zignoruj tę wiadomość.' } },
+      delete: { t: 'Masz 30 dni na zmianę decyzji.', s: 'Do 17.12 wszystko jest na miejscu. Potem danych nie da się odzyskać.', nk: 'zostanie usunięte', n: 'Konto, wszystkie strony i sejf. Eksport ZIP zrób przed 17.12.', nC: 'bad', del: true, rh: 'co zostanie usunięte 17.12', rr: 'na stałe',
+        rows: [rw('bad', 'kalendarz', 'Bloki i wydarzenia', 'cała historia od 03.2025', '1 284'), rw('bad', 'sport', 'Treningi', 'bieg, siłownia, rower', '186'), rw('bad', 'nawyki', 'Nawyki i sen', '7 nawyków, 412 nocy', '2 940'), rw('bad', 'strony', 'Strony i moduły', 'notatki, projekty, podróże', '5 stron'), rw('bad', 'sejf', 'Sejf z hasłami', 'zaszyfrowane wpisy', '38')] },
+      deleteOk: { t: 'Witaj z powrotem.', s: 'Strony, treningi, nawyki i sejf są na miejscu. Nic nie trzeba importować.', nk: 'dane zachowane', n: 'Kalendarz, sport, nawyki, sen i sejf w całości. Plan Pro włączysz w Ustawieniach.', week: true }
+    };
+    const pv = PV[pvKey];
+    pv.nC = 'pa-note rise' + (pv.nC ? ' ' + pv.nC : '');
+    // tablica z klapkami (wariant art=board): etykieta na 10 jasnych polach, wartość na 8 ciemnych; '!' na początku wartości = pomarańczowy akcent
+    const art = P.art === 'board' ? 'board' : 'photo';
+    const BDT = {
+      login: { t: 'Twój rytm w liczbach.', s: 'Bloki, treningi, nawyki i sen liczone razem. Po zalogowaniu te liczby czekają na ekranie Dziś.', k: 'listopad 2026', r: '', rows: ({
+        d: [['BLOKI', '2/6'], ['BIEG', '10 KM'], ['NAWYKI', '3/5'], ['SEN', '7:40 H'], ['PLAN', '64%']],
+        t: [['BLOKI', '14/22'], ['BIEG', '42,4 KM'], ['NAWYKI', '24/35'], ['SEN', '7:12 H'], ['PLAN', '71%']],
+        m: [['BLOKI', '58/80'], ['BIEG', '168 KM'], ['SIŁOWNIA', '12'], ['SEN', '7:22 H'], ['PLAN', '!73%']]
+      })[st.bdP || 't'], tabs: true },
+      register: { t: 'Zaczynasz od zera.', s: 'Tablica zapełni się po pierwszym dniu. Plan Free bez karty i bez limitu czasu.', k: 'tydzień 01', r: 'pusty', rows: [['BLOKI', '–'], ['SPORT', '–'], ['NAWYKI', '–'], ['SEN', '–'], ['PLAN', 'FREE']] },
+      otp: { k: 'kod z e-maila', r: 'rejestracja', rows: [['KOD', '6 CYFR'], ['WAŻNY', '10 MIN'], ['UŻYCIE', '1×']] },
+      otpExp: { k: 'kod z e-maila', r: 'wygasł', rows: [['WYSŁANY', '13:40'], ['WAŻNY DO', '13:50'], ['STATUS', '!WYGASŁ']] },
+      forgot1: { k: 'reset hasła', r: 'krok 1 z 3', rows: [['LINK', 'NA MAIL'], ['WAŻNY', '60 MIN'], ['UŻYCIE', '1×'], ['DANE', 'ZOSTAJĄ']] },
+      forgot2: { k: 'reset hasła', r: 'krok 2 z 3', rows: [['LINK', 'WYSŁANY'], ['WAŻNY DO', '13:50'], ['UŻYCIE', '1×']] },
+      confirmOk: { k: 'nowe konto', r: 'gotowe', rows: [['KONTO', 'AKTYWNE'], ['E-MAIL', 'OK'], ['START', '2 MIN']] },
+      confirmExp: { k: 'link potwierdzający', r: st.cfResent ? 'nowy' : 'wygasł', rows: st.cfResent ? [['NOWY LINK', 'WYSŁANY'], ['WAŻNY', '24 H']] : [['WYSŁANY', '08.12'], ['WAŻNY', '24 H'], ['STATUS', '!WYGASŁ']] },
+      delete: { k: 'usunięcie konta', r: 'zaplanowane', rows: [['USUNIĘCIE', '!30 DNI'], ['DO DNIA', '17.12'], ['EKSPORT', 'ZIP']] },
+      deleteOk: { k: 'konto', r: 'przywrócone', rows: [['BLOKI', '1284'], ['TRENINGI', '186'], ['NAWYKI', '2940'], ['STATUS', 'OK']] }
+    };
+    const bdt = art === 'board' ? BDT[pvKey] : null;
+    let bd = null;
+    if (bdt) {
+      if (bdt.t) { pv.t = bdt.t; pv.s = bdt.s; }
+      pv.photo = false; pv.week = false; pv.rows = null; pv.mail = null; pv.del = false;
+      let row = 0, col = 0;
+      const cell = (ch, dark, acc) => { const v = ch === ' ' ? '' : ch; const d = row * 90 + (col++) * 22; return { v, c: 'bd-c' + (dark ? ' dk' : '') + (acc || ch === '%' ? ' ac' : '') + (v ? '' : ' em'), s: 'animation-delay: ' + d + 'ms' }; };
+      bd = bdt.rows.map(([l, v0], ri) => { row = ri; col = 0; const acc = v0[0] === '!'; const v = acc ? v0.slice(1) : v0; return { l: l.padEnd(9).slice(0, 9).split('').map((ch) => cell(ch, false)), v: v.padStart(7).slice(-7).split('').map((ch) => cell(ch, true, acc)) }; });
+    }
+    // klapki przewracają się tylko przez pierwsze 2,5 s, żeby odliczanie co sekundę nie odpalało ich od nowa
+    // klapki przewracają się przez 2,5 s od wejścia albo od zmiany okresu; inna nazwa animacji przy każdej zmianie wymusza ponowne przewrócenie
+    const bdP = st.bdP || 't';
+    const bdT = this._bdT || this._t0;
+    const bdC = 'bd' + (anim && now - bdT < 2500 ? ' flip f' + (st.bdN || 0) % 2 : '');
+    const bdTabs = bdt && bdt.tabs ? [['d', 'Dziś'], ['t', 'Tydzień'], ['m', 'Miesiąc']].map(([k, t]) => ({ t, c: 'bd-tab' + (k === bdP ? ' on' : ''), go: () => { this._bdT = Date.now(); set({ bdP: k, bdN: (st.bdN || 0) + 1 }); setTimeout(() => this.setState({}), 2600); } })) : null;
+    pv.paC = pv.photo ? 'pa ph ph-' + pv.photo : bd ? 'pa pa-bd' : 'pa';
+    if (!pv.week) pv.week = false; if (!pv.del) pv.del = false; if (!pv.rows) pv.rows = null; if (!pv.mail) pv.mail = null; if (!pv.n) pv.n = '';
+    if (pv.mail) { if (!pv.mail.code) pv.mail.code = null; if (!pv.mail.btn) pv.mail.btn = ''; }
+
+    return {
+      animC: anim ? '' : 'noanim',
+      pv, ro, days, wk, bd, bdC, bdTabs, paHid: bdTabs ? 'false' : 'true', bdK: bdt ? ':: ' + bdt.k : '', bdR: bdt ? bdt.r : '',
+      sLogin: screen === 'login', sRegister: screen === 'register', sForgot: screen === 'forgot', sConfirm: screen === 'confirm', sDelete: screen === 'delete',
+      topT: screen === 'delete' ? 'Wyloguj się' : screen === 'login' ? 'Załóż konto' : 'Zaloguj się', topAct: () => goto(screen === 'login' ? 'register' : 'login'),
+      f: { mail: f.mail || '', pw, pw2 }, on,
+      e: { mail: errs.mail, mailI: errs.mail ? 'true' : 'false', mailT: loginErr ? 'Sprawdź adres albo hasło.' : errs.mailT, pw: errs.pw, pwI: errs.pw ? 'true' : 'false', pwT: errs.pwT, pw2: errs.pw2, pw2I: errs.pw2 ? 'true' : 'false', pw2T: errs.pw2T, terms: errs.terms, termsI: errs.terms ? 'true' : 'false' },
+      pwType: E1.type, pwShown: E1.shown, pwHidden: !E1.shown, pwEyeL: E1.label, pwEye: E1.tog,
+      pw2Type: E2.type, pw2Shown: E2.shown, pw2Hidden: !E2.shown, pw2EyeL: E2.label, pw2Eye: E2.tog,
+      caps: !!st.caps, capsK: (e) => { const c = !!(e.getModifierState && e.getModifierState('CapsLock')); if (c !== !!st.caps) set({ caps: c }); }, enterK,
+      remember: st.remember === false ? 'false' : 'true', rememberOn: st.remember !== false, togRemember: () => set({ remember: st.remember === false }),
+      google: () => set({ toast: 'Otwieram logowanie Google w nowym oknie', toastHref: '' }),
+      locked, notLocked: !locked, lockT: mm(lockLeft), lockS: 'width:' + (lockLeft / 3).toFixed(1) + '%',
+      loginErr, loginErrS: 'Po 5 nieudanych próbach zablokujemy logowanie na 5 minut. ' + (Math.max(0, 5 - fails) === 1 ? 'Została 1 próba.' : 'Zostały ' + Math.max(0, 5 - fails) + ' próby.'),
+      submitC: 'btn p l wide' + (locked ? ' off' : ''), submitLogin, goRegister: () => goto('register'), goLogin: () => goto('login'), goForgot: () => goto('forgot', { f: { mail } }),
+      regForm: regStep === 'form', regOtp: regStep === 'otp', submitReg,
+      bars: [0, 1, 2, 3].map((i) => ({ s: 'background:' + (i < score ? SC[score] : '#ececea') })),
+      reqs: reqs.map(([ok, t]) => ({ t, c: 'req-r' + (ok ? ' ok' : '') })),
+      terms: st.terms ? 'true' : 'false', termsOn: !!st.terms, togTerms: () => set({ terms: !st.terms }),
+      mailShown: mail || 'Twój e-mail',
+      otp, otpExp, otpLive: !otpExp,
+      onOtp: (e) => set({ otp: e.target.value.replace(/\D/g, '').slice(0, 6), otpErr: null }),
+      otpK: (e) => { if (e.key === 'Enter') { e.preventDefault(); submitOtp(); } },
+      otpFocus: () => { const el = document.getElementById('otp-in'); if (el) el.focus(); }, otpF: () => { if (!st.otpFoc) set({ otpFoc: true }); }, otpB: () => { if (st.otpFoc) set({ otpFoc: false }); },  // bez zmiany nie odświeżamy, inaczej przywracanie fokusu kręci się w kółko
+     
+      otpBoxes: [0, 1, 2, 3, 4, 5].map((i) => ({ v: otp[i] || '', c: 'ob' + (i === 3 ? ' gap' : '') + (st.otpFoc && !otpExp && i === Math.min(5, otp.length) ? ' act' : '') + (st.otpErr === 'bad' ? ' bad' : '') + (otpExp ? ' dim' : '') })),
+      otpErr: !!st.otpErr, otpErrT: st.otpErr === 'short' ? 'Wpisz wszystkie 6 cyfr.' : st.otpErr === 'exp' ? 'Kod wygasł. Wyślij nowy.' : 'Ten kod się nie zgadza. Sprawdź najnowszą wiadomość.', submitOtp,
+      resendT: resendLeft ? 'Wyślij ponownie za ' + mm(resendLeft) : 'Wyślij ponownie', resendC: 'lnk' + (resendLeft ? ' dis num' : ''), resend,
+      backReg: () => set({ reg: 'form', otp: '', otpErr: null }),
+      fSteps: [['e-mail', 1], ['link', 2], ['nowe hasło', 3]].map(([t, n]) => ({ t, n: '0' + n, c: 'stp-i' + (fs === n ? ' on' : fs > n ? ' dn' : '') })),
+      f1: fs === 1, f2: fs === 2, f3: fs === 3, sendReset, openLink: () => set({ fstep: 3, tried: false }), saveNew,
+      cOk: !cExpired, cExp: cExpired,
+      resendBig: resendLeft ? 'Wysłano · ponownie za ' + mm(resendLeft) : st.cfResent ? 'Wyślij jeszcze raz' : 'Wyślij nowy link', resendBtnC: 'btn l wide' + (resendLeft ? ' off' : ' p'),
+      resendNote: st.cfResent ? 'Sprawdź skrzynkę ' + (mail || 'mejson@example.com') + ' · link ważny 24 h' : 'Wyślemy go na mejson@example.com',
+      dPend: !st.dOk, dOk: !!st.dOk, dRestore: () => set({ dOk: true, toast: 'Konto przywrócone. Usunięcie anulowane.', toastHref: '' }),
+      dExpIdle: !st.dExp, dExpBusy: st.dExp > 0 && st.dExp < 100, dExpDone: st.dExp >= 100, dExpS: 'width:' + (st.dExp || 0) + '%', dExpT: 'Pakujemy dane · ' + (st.dExp || 0) + '%',
+      dExport: () => { let v = 0; const tick = () => { v += 20; this.setState({ dExp: v }); if (v < 100) setTimeout(tick, 350); }; tick(); },
+      toastOn: !!st.toast, toast: st.toast || '', toastLink: !!st.toastHref, toastHref: st.toastHref || '#', toastLinkT: st.toastLinkT || ''
+    };
+  }
+}
+
+</script>
+</body>
+</html>
