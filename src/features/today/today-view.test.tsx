@@ -187,25 +187,10 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
-  delete (window as { matchMedia?: unknown }).matchMedia;
 });
 
 describe("TodayView — ?szybko=blok", () => {
-  it("na telefonie otwiera arkusz szybkiego dodawania i czyści adres", () => {
-    window.matchMedia = vi
-      .fn()
-      .mockReturnValue({ matches: true, addEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
-    render(<TodayView data={dane()} name="Mejson" openOnLoad="blok" />);
-    expect(
-      screen.getByRole("dialog", { name: "Szybko dodaj" }),
-    ).toBeInTheDocument();
-    expect(replace).toHaveBeenCalledWith("/dzis");
-  });
-
   it("na webie otwiera okno nowego bloku i czyści adres", async () => {
-    window.matchMedia = vi
-      .fn()
-      .mockReturnValue({ matches: false, addEventListener: vi.fn() }) as unknown as typeof window.matchMedia;
     render(<TodayView data={dane()} name="Mejson" openOnLoad="blok" />);
     expect(
       await screen.findByRole("dialog", { name: "Nowy blok" }),
@@ -531,45 +516,17 @@ describe("TodayView — web", () => {
     expect(within(okno).getByRole("button", { name: "Od" })).toHaveTextContent("15:00");
   });
 
-  it("odhaczenie zadania w karcie „Teraz” zmienia od razu „x/y” w planie dnia telefonu", async () => {
-    toggleTask.mockResolvedValue({ ok: true });
-    const d = pelne();
-    d.tasks.push({
-      id: "t3",
-      user_id: "u1",
-      title: "Rozgrzewka",
-      done: false,
-      due_date: "2026-11-17",
-      block_id: "r1",
-      position: 1,
-      done_at: null,
-      occurrence_date: "2026-11-17",
-      created_at: null,
-    });
-    render(<TodayView data={d} name="Mejson" />);
-    const planTel = () =>
-      within(within(screen.getByTestId("m-dzis")).getByRole("region", { name: "Plan dnia" })).getByRole("button", { name: /Bieg 10 km/ });
-    expect(planTel()).toHaveTextContent("0/1");
-    await userEvent.click(within(screen.getByTestId("web-dzis")).getByRole("checkbox", { name: "Zaznacz: Rozgrzewka" }));
-    expect(toggleTask).toHaveBeenCalledWith({ id: "t3", done: true });
-    expect(planTel()).toHaveTextContent("1/1");
-  });
-
-  it("jeden zegar co minutę dla obu drzew; po północy jedno odświeżenie", () => {
+  it("jeden zegar co minutę; po północy jedno odświeżenie", () => {
     vi.useFakeTimers();
     // 10:20:45 — następna pełna minuta za 15 s
     vi.setSystemTime(new Date("2026-11-17T09:20:45Z"));
     const d = dane();
-    // Blok 10:00–10:22: chip „Teraz” na webie i „teraz” na telefonie znikają o 10:22
+    // Blok 10:00–10:22: chip „Teraz” znika o 10:22
     d.occurrences = [wyst("b1", "2026-11-17", 10 * 60, 22, "rhytm — kod")];
     d.occurrencesToday = d.occurrences;
     render(<TodayView data={d} name="Mejson" />);
     const web = within(screen.getByTestId("web-dzis"));
-    const tel = within(screen.getByTestId("m-dzis"));
-    const blokTel = () =>
-      within(tel.getByRole("region", { name: "Plan dnia" })).getByRole("button", { name: /rhytm — kod/ }).closest("li")!;
     expect(web.getByText("Teraz: rhytm — kod")).toBeInTheDocument();
-    expect(within(blokTel()).getByText("teraz")).toBeInTheDocument();
 
     act(() => {
       vi.advanceTimersByTime(15_000);
@@ -579,7 +536,6 @@ describe("TodayView — web", () => {
       vi.advanceTimersByTime(60_000);
     });
     expect(web.getByText("Koniec dnia")).toBeInTheDocument();
-    expect(within(blokTel()).queryByText("teraz")).not.toBeInTheDocument();
     expect(refresh).not.toHaveBeenCalled();
 
     // Przeskok za północ (Warszawa): następny tik widzi inny dzień → jedno odświeżenie
@@ -591,15 +547,5 @@ describe("TodayView — web", () => {
     // Do odświeżenia zegar zostaje na wczorajszej godzinie: wczorajsze bloki nie stają się przyszłymi
     expect(web.getByText(/^10:22 · /)).toBeInTheDocument();
     expect(web.getByText("Koniec dnia")).toBeInTheDocument();
-  });
-
-  it("pływający „+” otwiera arkusz „Szybko dodaj”, a „Zamknij” go zamyka", async () => {
-    render(<TodayView data={dane()} name="Mejson" />);
-    await userEvent.click(screen.getByRole("button", { name: "Szybko dodaj" }));
-    const arkusz = await screen.findByRole("dialog", { name: "Szybko dodaj" });
-    expect(within(arkusz).getByLabelText("Blok w kalendarzu")).toBeInTheDocument();
-    expect(within(arkusz).getByRole("button", { name: "Pn 23.11" })).toBeInTheDocument();
-    await userEvent.click(within(arkusz).getByRole("button", { name: "Zamknij" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
-// Usuwanie bloku: cykliczny — okno zakresu (web i telefon); jednorazowy — potwierdzenie „Usunąć blok?”
-// tylko na telefonie (arkusze MBlockSheet, Dziś). Web usuwa blok jednorazowy od razu z toastem „Cofnij”.
+// Usuwanie bloku: cykliczny — okno zakresu; jednorazowy — potwierdzenie „Usunąć blok?”.
+// Dymek bloku usuwa blok jednorazowy od razu z toastem „Cofnij”, więc tu trafia głównie cykliczny.
 import { useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/controls";
@@ -9,7 +9,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import { changeOccurrence } from "./actions";
 import type { Occurrence } from "./occurrences";
-import { recurrenceBadge, repeatsText } from "./recurrence-text";
+import { repeatsText } from "./recurrence-text";
 import { ScopeDialog } from "./scope-dialog";
 import type { Scope } from "./scope";
 import { weekdayOf } from "./view-range";
@@ -22,7 +22,6 @@ export function DeleteBlockDialog({
   onDeleted,
   onCancel,
   onSchedule,
-  tel = false,
 }: {
   occurrence: Occurrence;
   clock: "24" | "12";
@@ -30,8 +29,6 @@ export function DeleteBlockDialog({
   onCancel: () => void;
   // Odroczone usunięcie z „Cofnij” (5 s): rodzic ukrywa blok i sam woła akcję; bez tego usuwamy od razu
   onSchedule?: (zakres: Scope) => void;
-  // Telefon: okno zakresu jako arkusz (CMScopeSheet)
-  tel?: boolean;
 }) {
   const [pending, setPending] = useState(false);
   const [blad, setBlad] = useState("");
@@ -75,12 +72,7 @@ export function DeleteBlockDialog({
     return (
       <ScopeDialog
         intent="delete"
-        tel={tel}
-        subtitle={
-          tel
-            ? `„${o.title}” · ${recurrenceBadge(o.recurrence).slice(2)}`
-            : `„${o.title}” powtarza się ${repeatsText(o.recurrence)}.`
-        }
+        subtitle={`„${o.title}” powtarza się ${repeatsText(o.recurrence)}.`}
         date={dataOryginalna}
         timeLabel={`${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}–${formatClockTime(Math.floor(koniec / 60), koniec % 60, clock)}`}
         pending={pending}

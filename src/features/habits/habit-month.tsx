@@ -1,13 +1,11 @@
 "use client";
 
 // Kalendarz miesiąca jednego nawyku (NWHabitDetail.dc.html): zrobione / pominięte / szare / neutralne.
-// Używany na komputerze i na telefonie (CMHabitDetail, własny `minMonth`). Web i telefon to osobne bloki JSX.
 import { useState } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 
 import {
   Button,
-  Card,
   CardHeader,
   CardTitle,
 } from "@/components/controls";
@@ -26,17 +24,6 @@ const STYLE_STANU: Record<StanDnia, string> = {
   szare: "border-transparent bg-transparent text-[#8a8a92]",
   neutralne: "border-black/[.06] bg-white text-[#8a8a92]",
   przyszlosc: "border-dashed border-black/30 bg-white text-[#3f3f46]",
-};
-
-// Telefon (CMHabitDetail.dc.html): zrobione → zielone, przyszłość → przerywana ramka, reszta szara jak w renderVals;
-// „szare” (dzień bez nawyku) zostaje jaśniejsze, żeby różniło się od pominiętego
-const STYLE_STANU_TEL: Record<StanDnia, string> = {
-  zrobione: "bg-success text-white",
-  pominiete: "bg-active text-muted-foreground",
-  szare: "bg-panel text-faint-foreground",
-  neutralne: "bg-active text-muted-foreground",
-  przyszlosc:
-    "border border-dashed border-input bg-white text-faint-foreground",
 };
 
 const OPIS_STANU: Record<StanDnia, string> = {
@@ -80,7 +67,6 @@ export function HabitMonth({
   weekStart,
   minMonth,
   maxMonth,
-  phone = false,
   onToggle,
   partial,
 }: {
@@ -88,12 +74,10 @@ export function HabitMonth({
   checks: Set<IsoDate>;
   today: IsoDate;
   weekStart: "mon" | "sun";
-  // Najwcześniejszy miesiąc 'YYYY-MM' (telefon: 5 miesięcy wstecz); zawsze przycinany do miesiąca startu nawyku
+  // Najwcześniejszy miesiąc 'YYYY-MM'; zawsze przycinany do miesiąca startu nawyku
   minMonth?: string;
   // Najpóźniejszy miesiąc 'YYYY-MM' — zwykle bieżący
   maxMonth: string;
-  // Wariant telefonu (CMHabitDetail.dc.html): osobny blok JSX, zamiast legendy podsumowanie miesiąca
-  phone?: boolean;
   // Web: klik w miniony dzień (zrobiony albo możliwy do odhaczenia) przełącza odhaczenie
   onToggle?: (date: IsoDate) => void;
   // Web: dni z częściowym postępem (nawyk ilościowy bez odhaczenia); klik odhacza cały cel
@@ -128,94 +112,8 @@ export function HabitMonth({
     return "pominiete";
   }
 
-  // Podsumowanie (telefon): codziennie / dni tygodnia → zrobione z (zrobione + pominięte), pominięte tylko do wczoraj;
-  // X/tydz. nie ma pominiętych dni, więc liczymy odhaczenia: „N razy w tym miesiącu”.
-  // Typ bierzemy z wersji obowiązującej ostatniego pokazanego dnia (koniec miesiąca, a w bieżącym — dziś).
-  let zrobione = 0;
-  let pominiete = 0;
-  for (const k of widoczne) {
-    const stan = stanDnia(k.date, k.inMonth);
-    if (stan === "zrobione") zrobione++;
-    if (stan === "pominiete") pominiete++;
-  }
-  const ostatniWMiesiacu =
-    widoczne.filter((k) => k.inMonth).at(-1)?.date ?? today;
-  const wersjaMiesiaca = scheduleOn(
-    habit,
-    ostatniWMiesiacu < today ? ostatniWMiesiacu : today,
-  );
-  const podsumowanie =
-    wersjaMiesiaca?.type === "times_per_week"
-      ? `${zrobione} razy w tym miesiącu`
-      : `${zrobione} z ${zrobione + pominiete} dni zaliczone`;
-
   // Nazwa miesiąca z wielkiej litery: „Listopad 2026”
   const tytul = `${MIESIACE[m - 1][0].toUpperCase()}${MIESIACE[m - 1].slice(1)} ${rok}`;
-
-  // Telefon (CMHabitDetail): osobny blok JSX — karta, strzałki 44 px z aria-disabled, nagłówki .lbl,
-  // komórki 12 px / 500, dziś z czerwonym pierścieniem, pod spodem podsumowanie miesiąca
-  if (phone) {
-    return (
-      <Card className="p-3.5">
-        <div className="mb-2.5 flex items-center">
-          <CardTitle as="h2" className="flex-1 text-[15px]">
-            {tytul}
-          </CardTitle>
-          <Button
-            variant="ghost"
-            icon
-            aria-label="Poprzedni miesiąc"
-            aria-disabled={miesiac <= dolny}
-            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-30 aria-disabled:hover:bg-transparent"
-            onClick={() => {
-              if (miesiac > dolny) setMiesiac(przesunMiesiac(miesiac, -1));
-            }}
-          >
-            <ChevronLeftIcon size={20} aria-hidden="true" />
-          </Button>
-          <Button
-            variant="ghost"
-            icon
-            aria-label="Następny miesiąc"
-            aria-disabled={miesiac >= maxMonth}
-            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-30 aria-disabled:hover:bg-transparent"
-            onClick={() => {
-              if (miesiac < maxMonth) setMiesiac(przesunMiesiac(miesiac, 1));
-            }}
-          >
-            <ChevronRightIcon size={20} aria-hidden="true" />
-          </Button>
-        </div>
-        <div className="mb-1 grid grid-cols-7 gap-[5px] text-center text-xs font-medium text-muted-foreground">
-          {naglowki.map((n) => (
-            <span key={n}>{n}</span>
-          ))}
-        </div>
-        <div className="grid grid-cols-7 gap-[5px]">
-          {widoczne.map((k) => {
-            const stan = stanDnia(k.date, k.inMonth);
-            return (
-              <span
-                key={k.date}
-                data-day={k.date}
-                data-state={stan}
-                aria-label={`${dataSlownie(k.date)} · ${OPIS_STANU[stan]}`}
-                // Dni sąsiednich miesięcy zajmują miejsce, ale ich nie widać (jak puste pola w makiecie)
-                className={`box-border flex aspect-square items-center justify-center rounded-lg text-xs font-medium tabular-nums ${
-                  k.inMonth ? STYLE_STANU_TEL[stan] : "invisible"
-                } ${k.date === today ? "shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--destructive-strong)]" : ""}`}
-              >
-                {Number(k.date.slice(8))}
-              </span>
-            );
-          })}
-        </div>
-        <div className="mt-2.5 text-xs text-muted-foreground">
-          {podsumowanie}
-        </div>
-      </Card>
-    );
-  }
 
   const naglowkiDni = (
     <div className="mb-2 grid grid-cols-7 gap-1.5 text-center text-xs font-medium text-[#6b6b73]">

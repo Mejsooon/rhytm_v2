@@ -3,7 +3,7 @@
 // od północy w strefie profilu (dostają je z zewnątrz jako `today` i `nowMin`).
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
-import { DNI_SKROT } from "@/features/calendar/mobile/pl";
+import { DNI_SKROT } from "@/features/calendar/pl";
 import type { Occurrence } from "@/features/calendar/occurrences";
 import {
   addDays,

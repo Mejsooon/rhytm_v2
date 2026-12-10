@@ -23,8 +23,6 @@ vi.mock("./actions", () => ({
   setHabitCheck,
 }));
 vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
-// Drzewo telefonu (w DOM obok webu) ma własne testy; tu sprawdzamy web
-vi.mock("./mobile/m-habit-detail", () => ({ MHabitDetail: () => null }));
 
 import { HabitDetail } from "./habit-detail";
 import type { HabitDetailData } from "./load-habits";

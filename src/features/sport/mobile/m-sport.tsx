@@ -10,7 +10,7 @@ import { Activity, CalendarDays, ChevronRight, Play, Plus } from "lucide-react";
 
 import { Button } from "@/components/controls";
 import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
-import { MIESIACE_DOP } from "@/features/calendar/mobile/pl";
+import { MIESIACE_DOP } from "@/features/calendar/pl";
 import { addDays } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import type { SportMonthData } from "../load-sport";

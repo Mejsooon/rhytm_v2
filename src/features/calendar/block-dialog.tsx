@@ -3,7 +3,7 @@
 // Okno bloku (web) wg CMCalendar open="newblock": shadcn Dialog z nagłówkiem, przewijaną treścią i stopką.
 // Jedno okno na tworzenie i edycję (Kalendarz i Dziś). Kroki: formularz -> zakres (edycja bloku cyklicznego);
 // „+ Nowa” otwiera zagnieżdżone okno kategorii nad formularzem. Stan formularza zostaje w tym komponencie,
-// więc po powrocie z innego okna pola są nietknięte. Telefon ma własny arkusz (MBlockSheet).
+// więc po powrocie z innego okna pola są nietknięte.
 import { useRef, useState } from "react";
 import { CalendarIcon, ChevronDownIcon } from "lucide-react";
 import { Dialog as DialogPrimitive, Popover as PopoverPrimitive } from "radix-ui";

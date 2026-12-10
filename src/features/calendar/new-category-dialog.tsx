@@ -2,7 +2,7 @@
 
 // Okno „Nowa kategoria” kalendarza (web) wg CMCalendar open="category": shadcn Dialog (zagnieżdżony nad oknem
 // bloku), nazwa z błędem duplikatu, kolor jako RadioGroup kółek (zajęte wyblakłe, ale do wyboru), podgląd bloku
-// i chipu. Telefon ma własny arkusz (MCategorySheet), Ustawienia — CategoryDialog.
+// i chipu. Ustawienia — CategoryDialog.
 import type { CSSProperties } from "react";
 import { useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";

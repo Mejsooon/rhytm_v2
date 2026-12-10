@@ -44,12 +44,6 @@ describe("FirstSteps", () => {
     expect(screen.getByRole("link", { name: "Włącz" })).toHaveAttribute("href", "/ustawienia/powiadomienia");
   });
 
-  it("telefon (compact) zostaje przy 6 krokach z „Dodaj moduł”", () => {
-    render(<FirstSteps compact done={done} onOpen={vi.fn()} />);
-    expect(screen.getByText("1 z 6 zrobione · ok. 4 minuty")).toBeInTheDocument();
-    expect(screen.getByText("Dodaj moduł")).toBeInTheDocument();
-  });
-
   it("klik w pole odhacza krok od razu i zapisuje", async () => {
     render(<FirstSteps done={done} onOpen={vi.fn()} />);
     await userEvent.click(screen.getByRole("checkbox", { name: "Oznacz jako zrobione: Utwórz pierwszy nawyk" }));

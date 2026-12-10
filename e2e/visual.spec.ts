@@ -127,7 +127,7 @@ test("zrzut /dev/kontrolki (bez makiety)", async ({ page }, info) => {
 test.describe("ekrany z sesją", () => {
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test("zrzut /dzis, pusty (makiety S2EmptyToday, CMEmptyToday)", async ({
+  test("zrzut /dzis, pusty (makieta S2EmptyToday)", async ({
     page,
   }, info) => {
     const email = uniqueEmail(info.project.name);
@@ -135,16 +135,13 @@ test.describe("ekrany z sesją", () => {
     await createConfirmedUser(email, haslo);
     await logInViaForm(page, email, haslo);
     await expect(page).toHaveURL(/\/dzis$/);
-    // Ten sam tekst pustego planu jest w obu układach — zawężamy do aktywnego
     await expect(
-      info.project.name === "web"
-        ? page.getByTestId("web-dzis").getByText("Brak bloków na dziś")
-        : page.getByTestId("m-dzis").getByText("Nie masz jeszcze bloków na dziś."),
+      page.getByTestId("web-dzis").getByText("Brak bloków na dziś"),
     ).toBeVisible();
     await zrzut(page, "dzis", info.project.name);
   });
 
-  test("zrzuty /dzis, pełne (makiety S2Today, CMToday, CMQuickAdd)", async ({
+  test("zrzuty /dzis, pełne (makieta S2Today)", async ({
     page,
   }, info) => {
     const projekt = info.project.name;
@@ -205,29 +202,17 @@ test.describe("ekrany z sesją", () => {
     for (let i = 0; i < 4; i++)
       await zasiejSen(userId, i, i % 2 === 0 ? "23:15" : "00:05", "07:00");
     await page.goto("/dzis");
-    if (projekt === "web") {
-      const web = page.getByTestId("web-dzis");
-      await expect(
-        web.getByRole("heading", { name: "Godziny w blokach · 7 dni" }),
-      ).toBeVisible();
-      await zrzut(page, "dzis-pelne", projekt);
+    const web = page.getByTestId("web-dzis");
+    await expect(
+      web.getByRole("heading", { name: "Godziny w blokach · 7 dni" }),
+    ).toBeVisible();
+    await zrzut(page, "dzis-pelne", projekt);
 
-      // Okno „Podsumuj dzień” (CMDaySummary)
-      // Wieczorem karta „Teraz” ma drugi przycisk „Podsumuj dzień”; bierzemy ten z nagłówka (pierwszy w DOM)
-      await web.getByRole("button", { name: /^Podsumuj dzień/ }).first().click();
-      await expect(page.getByRole("dialog", { name: "Podsumuj dzień" })).toBeVisible();
-      await zrzut(page, "dzis-podsumuj-dzien", projekt);
-    } else {
-      const m = page.getByTestId("m-dzis");
-      await expect(m.getByRole("button", { name: /Woda 2 l/ })).toBeVisible();
-      await zrzut(page, "dzis-pelne", projekt);
-
-      await m.getByRole("button", { name: "Szybko dodaj" }).click();
-      await expect(
-        page.getByRole("dialog", { name: "Szybko dodaj" }),
-      ).toBeVisible();
-      await zrzut(page, "dzis-szybko-dodaj", projekt);
-    }
+    // Okno „Podsumuj dzień” (CMDaySummary)
+    // Wieczorem karta „Teraz” ma drugi przycisk „Podsumuj dzień”; bierzemy ten z nagłówka (pierwszy w DOM)
+    await web.getByRole("button", { name: /^Podsumuj dzień/ }).first().click();
+    await expect(page.getByRole("dialog", { name: "Podsumuj dzień" })).toBeVisible();
+    await zrzut(page, "dzis-podsumuj-dzien", projekt);
   });
 
   test("zrzuty /onboarding/1–5 (makiety NWOnboardingFlow / MNOnboardingFlow)", async ({
@@ -325,7 +310,7 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "404-zalogowany", info.project.name);
   });
 
-  test("zrzuty /kalendarz i /ustawienia/kalendarz (makiety Calendar…, MCalendar…, BlockDialog, ScopeDialog, CategoryDialog, Settings)", async ({
+  test("zrzuty /kalendarz i /ustawienia/kalendarz (makiety Calendar…, BlockDialog, ScopeDialog, CategoryDialog, Settings)", async ({
     page,
   }, info) => {
     const projekt = info.project.name;
@@ -363,87 +348,59 @@ test.describe("ekrany z sesją", () => {
     const tydzien = `/kalendarz?widok=tydzien&data=${WTOREK}`;
     const blok = page.getByRole("button", { name: /Matematyka/ });
 
-    if (projekt === "web") {
-      await page.goto(tydzien);
-      await expect(blok).toBeVisible();
-      await zrzut(page, "kalendarz-tydzien", projekt);
+    await page.goto(tydzien);
+    await expect(blok).toBeVisible();
+    await zrzut(page, "kalendarz-tydzien", projekt);
 
-      // Dymek bloku i okno zakresu (edycja bloku z serii)
-      await blok.click();
-      await expect(
-        page.getByRole("dialog", { name: "Szczegóły bloku" }),
-      ).toContainText("Powtórka wzorów");
-      await zrzut(page, "kalendarz-dymek-bloku", projekt);
-      await page.getByRole("button", { name: "Edytuj" }).click();
-      await expect(
-        page.getByRole("dialog", { name: "Edytuj blok" }),
-      ).toBeVisible();
-      await page.getByRole("button", { name: "Zapisz zmiany" }).click();
-      await expect(
-        page.getByRole("dialog", {
-          name: "Zapisać zmianę w bloku cyklicznym?",
-        }),
-      ).toBeVisible();
-      await zrzut(page, "kalendarz-okno-zakresu", projekt);
-      await page.getByRole("button", { name: "Anuluj" }).click();
-      // Anuluj w oknie zakresu wraca do formularza bloku
-      await expect(
-        page.getByRole("dialog", { name: "Edytuj blok" }),
-      ).toBeVisible();
-      await page.getByRole("button", { name: "Anuluj" }).click();
-      await expect(page.getByRole("dialog")).toBeHidden();
+    // Dymek bloku i okno zakresu (edycja bloku z serii)
+    await blok.click();
+    await expect(
+      page.getByRole("dialog", { name: "Szczegóły bloku" }),
+    ).toContainText("Powtórka wzorów");
+    await zrzut(page, "kalendarz-dymek-bloku", projekt);
+    await page.getByRole("button", { name: "Edytuj" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Edytuj blok" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Zapisz zmiany" }).click();
+    await expect(
+      page.getByRole("dialog", {
+        name: "Zapisać zmianę w bloku cyklicznym?",
+      }),
+    ).toBeVisible();
+    await zrzut(page, "kalendarz-okno-zakresu", projekt);
+    await page.getByRole("button", { name: "Anuluj" }).click();
+    // Anuluj w oknie zakresu wraca do formularza bloku
+    await expect(
+      page.getByRole("dialog", { name: "Edytuj blok" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Anuluj" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
 
-      await page.getByRole("button", { name: "Nowy blok" }).click();
-      await expect(
-        page.getByRole("dialog", { name: "Nowy blok" }),
-      ).toBeVisible();
-      await zrzut(page, "kalendarz-okno-nowy-blok", projekt);
+    await page.getByRole("button", { name: "Nowy blok" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Nowy blok" }),
+    ).toBeVisible();
+    await zrzut(page, "kalendarz-okno-nowy-blok", projekt);
 
-      // Web nie ma panelu kategorii: okno kategorii z „+ Nowa” w oknie bloku
-      await page.getByRole("button", { name: "+ Nowa" }).click();
-      await expect(
-        page.getByRole("dialog", { name: "Nowa kategoria" }),
-      ).toBeVisible();
-      await zrzut(page, "kalendarz-okno-kategorii", projekt);
-      // Anuluj w oknie kategorii wraca do okna bloku
-      await page.getByRole("button", { name: "Anuluj" }).click();
-      await expect(page.getByRole("dialog", { name: "Nowy blok" })).toBeVisible();
-      await page.getByRole("button", { name: "Anuluj" }).click();
+    // Web nie ma panelu kategorii: okno kategorii z „+ Nowa” w oknie bloku
+    await page.getByRole("button", { name: "+ Nowa" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Nowa kategoria" }),
+    ).toBeVisible();
+    await zrzut(page, "kalendarz-okno-kategorii", projekt);
+    // Anuluj w oknie kategorii wraca do okna bloku
+    await page.getByRole("button", { name: "Anuluj" }).click();
+    await expect(page.getByRole("dialog", { name: "Nowy blok" })).toBeVisible();
+    await page.getByRole("button", { name: "Anuluj" }).click();
 
-      await page.goto(`/kalendarz?widok=dzien&data=${WTOREK}`);
-      await expect(page.getByTestId("przewijanie")).toBeVisible();
-      await zrzut(page, "kalendarz-dzien", projekt);
+    await page.goto(`/kalendarz?widok=dzien&data=${WTOREK}`);
+    await expect(page.getByTestId("przewijanie")).toBeVisible();
+    await zrzut(page, "kalendarz-dzien", projekt);
 
-      await page.goto(`/kalendarz?widok=miesiac&data=${WTOREK}`);
-      await expect(page.getByTestId(`komorka-${WTOREK}`)).toBeVisible();
-      await zrzut(page, "kalendarz-miesiac", projekt);
-    } else {
-      // Telefon: dzień (domyślny widok), tydzień, miesiąc i arkusz nowego bloku
-      await page.goto(`/kalendarz?widok=dzien&data=${WTOREK}`);
-      await expect(blok).toBeVisible();
-      await zrzut(page, "kalendarz-dzien", projekt);
-
-      await page
-        .getByRole("button", { name: "Nowy wpis", exact: true })
-        .click();
-      await page
-        .getByRole("dialog", { name: "Nowy wpis" })
-        .getByRole("button", { name: /^Blok/ })
-        .click();
-      await expect(
-        page.getByRole("dialog", { name: "Nowy blok" }),
-      ).toBeVisible();
-      await zrzut(page, "kalendarz-arkusz-bloku", projekt);
-      await page.getByRole("button", { name: "Anuluj" }).click();
-
-      await page.goto(tydzien);
-      await expect(blok).toBeVisible();
-      await zrzut(page, "kalendarz-tydzien", projekt);
-
-      await page.goto(`/kalendarz?widok=miesiac&data=${WTOREK}`);
-      await expect(page.getByTestId("kropka-kategorii").first()).toBeVisible();
-      await zrzut(page, "kalendarz-miesiac", projekt);
-    }
+    await page.goto(`/kalendarz?widok=miesiac&data=${WTOREK}`);
+    await expect(page.getByTestId(`komorka-${WTOREK}`)).toBeVisible();
+    await zrzut(page, "kalendarz-miesiac", projekt);
 
     await page.goto("/ustawienia/kalendarz");
     await expect(
@@ -454,7 +411,7 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "ustawienia-kategorie", projekt);
   });
 
-  test("zrzuty odnowień w kalendarzu (makiety S2Calendar, S2CalendarRenewal, S2CalendarMonth; telefon: CMCalendarDay, CMCalendarWeek, CMCalendarMonth, CMRenewalSheet)", async ({
+  test("zrzuty odnowień w kalendarzu (makiety S2Calendar, S2CalendarRenewal, S2CalendarMonth)", async ({
     page,
   }, info) => {
     const projekt = info.project.name;
@@ -471,31 +428,6 @@ test.describe("ekrany z sesją", () => {
       amount: 43,
       date: "2027-01-16",
     });
-
-    if (projekt === "mobile") {
-      // Telefon: plakietka w pasku nad osią dnia, arkusz podglądu, lista tygodnia i miesiąc z kropką
-      await page.goto("/kalendarz?widok=dzien&data=2027-01-16");
-      const plakietka = page.getByRole("button", { name: "↻ Netflix · 43,00 zł" });
-      await expect(plakietka).toBeVisible();
-      await zrzut(page, "kalendarz-dzien-odnowienie", projekt);
-      await plakietka.click();
-      await expect(
-        page.getByRole("dialog", { name: "Odnowienie Netflix" }),
-      ).toContainText("Tylko podgląd");
-      await zrzut(page, "kalendarz-arkusz-odnowienia", projekt);
-      await page.getByRole("button", { name: "Zamknij" }).click();
-
-      await page.goto(`/kalendarz?widok=tydzien&data=${WTOREK}`);
-      await expect(
-        page.getByRole("button", { name: /↻ Netflix/ }),
-      ).toBeVisible();
-      await zrzut(page, "kalendarz-tydzien-odnowienie", projekt);
-
-      await page.goto(`/kalendarz?widok=miesiac&data=2027-01-16`);
-      await expect(page.getByTestId("kropka-odnowienia")).toBeVisible();
-      await zrzut(page, "kalendarz-miesiac-odnowienie", projekt);
-      return;
-    }
 
     await page.goto(`/kalendarz?widok=tydzien&data=${WTOREK}`);
     const wpis = page.getByRole("button", { name: "Netflix · 43,00 zł" });
@@ -516,7 +448,7 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "kalendarz-miesiac-odnowienie", projekt);
   });
 
-  test("zrzuty /nawyki i /nawyki/[id] (makiety Habits, HabitDetail, HabitDialog, SleepDialog, CMHabits, CMSleep, CMHabitNew, CMHabitDetail)", async ({
+  test("zrzuty /nawyki i /nawyki/[id] (makiety Habits, HabitDetail, HabitDialog, SleepDialog)", async ({
     page,
   }, info) => {
     const projekt = info.project.name;
@@ -559,70 +491,35 @@ test.describe("ekrany z sesją", () => {
       );
 
     await page.goto("/nawyki");
-    if (projekt === "web") {
-      const web = page.getByTestId("web-nawyki");
-      await expect(web.getByRole("link", { name: "Woda 2 l" })).toBeVisible();
-      await zrzut(page, "nawyki", projekt);
+    const web = page.getByTestId("web-nawyki");
+    await expect(web.getByRole("link", { name: "Woda 2 l" })).toBeVisible();
+    await zrzut(page, "nawyki", projekt);
 
-      await web
-        .getByRole("button", { name: "Dodaj nawyk", exact: true })
-        .click();
-      await expect(
-        page.getByRole("dialog", { name: "Nowy nawyk" }),
-      ).toBeVisible();
-      await zrzut(page, "nawyki-okno-nawyku", projekt);
-      await page.getByRole("button", { name: "Anuluj" }).click();
-      await expect(page.getByRole("dialog")).toBeHidden();
+    await web
+      .getByRole("button", { name: "Dodaj nawyk", exact: true })
+      .click();
+    await expect(
+      page.getByRole("dialog", { name: "Nowy nawyk" }),
+    ).toBeVisible();
+    await zrzut(page, "nawyki-okno-nawyku", projekt);
+    await page.getByRole("button", { name: "Anuluj" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
 
-      await web.getByRole("button", { name: "+ Wpis snu" }).click();
-      await expect(
-        page.getByRole("dialog", { name: "Wpis snu" }),
-      ).toBeVisible();
-      await zrzut(page, "nawyki-okno-snu", projekt);
-      await page.getByRole("button", { name: "Anuluj" }).click();
-      await expect(page.getByRole("dialog")).toBeHidden();
+    await web.getByRole("button", { name: "+ Wpis snu" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Wpis snu" }),
+    ).toBeVisible();
+    await zrzut(page, "nawyki-okno-snu", projekt);
+    await page.getByRole("button", { name: "Anuluj" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
 
-      await page.goto(`/nawyki/${woda}`);
-      await expect(
-        page
-          .getByTestId("web-nawyk")
-          .getByRole("heading", { name: "Woda 2 l", level: 1 }),
-      ).toBeVisible();
-      await zrzut(page, "nawyk-szczegoly", projekt);
-    } else {
-      const m = page.getByTestId("m-nawyki");
-      await expect(m.getByRole("checkbox", { name: "Woda 2 l" })).toBeVisible();
-      await zrzut(page, "nawyki", projekt);
-
-      await m.getByRole("button", { name: "Dodaj nawyk", exact: true }).click();
-      await expect(
-        page.getByRole("dialog", { name: "Nowy nawyk" }),
-      ).toBeVisible();
-      await zrzut(page, "nawyki-arkusz-nawyku", projekt);
-      await page.getByRole("button", { name: "Anuluj" }).click();
-      await expect(page.getByRole("dialog")).toBeHidden();
-
-      await m.getByRole("button", { name: "Dodaj wpis snu" }).scrollIntoViewIfNeeded();
-      await expect(
-        m.getByRole("button", { name: "Dodaj wpis snu" }),
-      ).toBeVisible();
-      await zrzut(page, "nawyki-sen", projekt);
-      await m.getByRole("button", { name: "Dodaj wpis snu" }).click();
-      await expect(
-        page.getByRole("dialog", { name: "Wpis snu" }),
-      ).toBeVisible();
-      await zrzut(page, "nawyki-arkusz-snu", projekt);
-      await page.getByRole("button", { name: "Anuluj" }).click();
-      await expect(page.getByRole("dialog")).toBeHidden();
-
-      await page.goto(`/nawyki/${woda}`);
-      await expect(
-        page
-          .getByTestId("m-nawyk")
-          .getByRole("heading", { name: "Woda 2 l", level: 1 }),
-      ).toBeVisible();
-      await zrzut(page, "nawyk-szczegoly", projekt);
-    }
+    await page.goto(`/nawyki/${woda}`);
+    await expect(
+      page
+        .getByTestId("web-nawyk")
+        .getByRole("heading", { name: "Woda 2 l", level: 1 }),
+    ).toBeVisible();
+    await zrzut(page, "nawyk-szczegoly", projekt);
   });
 
   test("zrzuty /sport i podstron (makiety Sport, RunDialog, GymLog, WorkoutTemplates, TemplateEditor, ExerciseDetail, CMSport, CMRunNew, CMGym, CMWorkoutTemplates, CMExerciseDetail)", async ({

@@ -86,7 +86,6 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
   return (
     <CalendarView
       view={view}
-      hasExplicitView={jawnyWidok}
       date={date}
       today={dzis}
       nowMinutes={teraz}

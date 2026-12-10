@@ -187,40 +187,12 @@ describe("HabitMonth", () => {
     expect(dalej).toBeDisabled();
   });
 
-  it("telefon: strzałki 44 px z aria-disabled, karta COSS, dni sąsiednich miesięcy niewidoczne", async () => {
-    render(
-      <HabitMonth
-        habit={nawyk([codziennie("2026-09-01")])}
-        checks={new Set()}
-        today="2026-11-17"
-        weekStart="mon"
-        maxMonth="2026-11"
-        phone
-      />,
-    );
-    const wstecz = screen.getByRole("button", { name: "Poprzedni miesiąc" });
-    const dalej = screen.getByRole("button", { name: "Następny miesiąc" });
-    expect(wstecz.className).toContain("max-[799px]:w-11");
-    expect(wstecz.className).toContain("max-[799px]:h-11");
-    // Najpóźniejszy miesiąc: strzałka w przód ma aria-disabled i nic nie robi
-    expect(dalej).toHaveAttribute("aria-disabled", "true");
-    expect(dalej).not.toBeDisabled();
-    await userEvent.click(dalej);
-    expect(
-      screen.getByRole("heading", { name: "Listopad 2026" }),
-    ).toBeInTheDocument();
-    const karta = wstecz.closest("section, div.shadow-card") as HTMLElement;
-    expect(karta.className).toContain("shadow-card");
-    // 26.10 to poniedziałek przed 1.11 — zajmuje miejsce, ale go nie widać
-    const sasiad = document.querySelector('[data-day="2026-10-31"]');
-    expect(sasiad?.className).toContain("invisible");
-  });
   describe("web: klikalny kalendarz (NWHabitDetail)", () => {
     // Od 1.11 pn, śr, pt; dziś wt 17.11; zrobione 16.11, pominięte 13.11 (pt)
     const pnSrPt = nawyk([
       { validFrom: "2026-11-01", type: "weekdays", weekdays: [1, 3, 5], timesPerWeek: null },
     ]);
-    function renderuj(onToggle?: (d: string) => void, phone = false) {
+    function renderuj(onToggle?: (d: string) => void) {
       return render(
         <HabitMonth
           habit={pnSrPt}
@@ -229,7 +201,6 @@ describe("HabitMonth", () => {
           weekStart="mon"
           maxMonth="2026-11"
           onToggle={onToggle}
-          phone={phone}
         />,
       );
     }
@@ -265,13 +236,10 @@ describe("HabitMonth", () => {
       expect(komorka("2026-11-13").tagName).toBe("BUTTON");
     });
 
-    it("bez onToggle i na telefonie żadna komórka nie jest przyciskiem", () => {
-      const { unmount } = renderuj();
+    it("bez onToggle żadna komórka nie jest przyciskiem", () => {
+      renderuj();
       expect(document.querySelectorAll("button[data-day]")).toHaveLength(0);
       expect(screen.queryByText(/Kliknij zrobiony/)).toBeNull();
-      unmount();
-      renderuj(vi.fn(), true);
-      expect(document.querySelectorAll("button[data-day]")).toHaveLength(0);
     });
 
     it("style stanów, legenda i podpowiedź nad siatką", () => {

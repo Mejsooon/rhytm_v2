@@ -30,8 +30,6 @@ vi.mock("./actions", () => ({
   saveSleepLog,
   setHabitPinned,
 }));
-// Drzewo telefonu (w DOM obok webu) ma własne testy; tu sprawdzamy web
-vi.mock("./mobile/m-habits", () => ({ MHabits: () => null }));
 
 import { HabitsView } from "./habits-view";
 import type { HabitsPageData } from "./load-habits";

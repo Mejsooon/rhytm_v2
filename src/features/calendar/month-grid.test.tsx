@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { buildMonthGrid } from "@/components/controls/calendar-math";
 import type { TaskRow } from "@/features/tasks/model";
 import type { CategoryRow, RenewalItem } from "./load-calendar";
-import { planZSzablonu, trening } from "./mobile/fixtures";
+import { planZSzablonu, trening } from "./fixtures";
 import { MonthGrid } from "./month-grid";
 import type { Occurrence } from "./occurrences";
 

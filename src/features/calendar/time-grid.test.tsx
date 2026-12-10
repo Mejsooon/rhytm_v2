@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { TaskRow } from "@/features/tasks/model";
 import type { CategoryRow, RenewalItem } from "./load-calendar";
-import { planZSzablonu, trening } from "./mobile/fixtures";
+import { planZSzablonu, trening } from "./fixtures";
 import type { Occurrence } from "./occurrences";
 import { TimeGrid } from "./time-grid";
 

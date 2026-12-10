@@ -1,7 +1,7 @@
 // Dane testowe wspólne dla testów widoków kalendarza (nie trafia do bundla aplikacji).
 import type { SportItem } from "@/features/sport/model";
-import type { CategoryRow, RenewalItem } from "../load-calendar";
-import type { Occurrence } from "../occurrences";
+import type { CategoryRow, RenewalItem } from "./load-calendar";
+import type { Occurrence } from "./occurrences";
 
 export function kategoria(
   id: string,
