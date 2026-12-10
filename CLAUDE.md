@@ -69,3 +69,9 @@ Każda rozmowa zaczyna się od przeczytania dwóch plików:
   - Ryzykowne etapy (sejf, migracje danych, dużo plików) idą przez subagent-driven-development: wykonawca i recenzent na każde zadanie, na końcu przegląd całej gałęzi.
   - Małe pakiety Claude robi sam, z jednym przeglądem całej gałęzi na końcu, żeby oszczędzać tokeny.
 - **Odłożone drobne uwagi** z przeglądów trafiają do `docs/superpowers/odlozone.md`.
+- **Testy przy redesignie (decyzja Mejsona z 2026-12-10):**
+  - stare testy ekranu (`*.test.tsx`: role, teksty, klasy, układ) **usuwamy zamiast przepisywać**;
+  - nowy ekran dostaje kilka testów zachowania, które nie zależą od wyglądu, np. „Cofnij przywraca usunięty wpis”, „bez czasu bieg zapisuje się jako plan”, walidacja formularza;
+  - testy logiki (`*.test.ts`: modele, akcje, schematy, bezpieczeństwo, sejf), pgTAP i e2e zostają; e2e poprawiamy tylko w selektorach;
+  - testów wyglądu (sprawdzanie klas CSS, kolejności elementów, dokładnych tekstów pomocniczych) nie piszemy — wygląd sprawdza zrzut porównany z makietą.
+- **Uruchamianie testów:** `vitest.config.ts` ma dwie grupy: `logika` (`*.test.ts`, bez przeglądarki) i `ekrany` (`*.test.tsx` i hooki `use-*.test.ts`, jsdom w puli `vmThreads`). Pojedyncza grupa: `pnpm -s vitest run --project logika`.

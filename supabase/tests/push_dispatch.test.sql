@@ -314,9 +314,16 @@ select is(
 );
 
 -- dispatch_notifications bez sekretów w Vault: 0 i bez zmian w push_log (claim nie jest wołany)
-create temp table log_przed as select count(*) as n from public.push_log;
+-- Liczymy tylko wpisy z ostatnich 7 dni: starsze dispatch i tak sprząta, a dane testu mają stałe daty
+create temp table log_przed as
+  select count(*) as n from public.push_log as pl
+  where pl.for_date >= (now() at time zone 'UTC')::date - 7;
 select is(public.dispatch_notifications(), 0, 'dispatch bez sekretów zwraca 0');
-select is((select count(*) from public.push_log), (select lp.n from log_przed as lp), 'dispatch bez sekretów nie zmienia push_log');
+select is(
+  (select count(*) from public.push_log as pl where pl.for_date >= (now() at time zone 'UTC')::date - 7),
+  (select lp.n from log_przed as lp),
+  'dispatch bez sekretów nie zmienia push_log'
+);
 
 -- remove_push_subscriptions ze złym sekretem (anon, jak trasa crona)
 set local role anon;
