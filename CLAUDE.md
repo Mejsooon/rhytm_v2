@@ -18,6 +18,14 @@ Każda rozmowa zaczyna się od przeczytania dwóch plików:
 - **Gałąź:** dziennik commitujesz na bieżącej gałęzi roboczej, nie na `main`.
 - **Stan projektu:** przy zmianie etapu albo gałęzi zaktualizuj też `stan-projektu.md`.
 
+## Kierunek (decyzja Mejsona z 2026-12-10)
+
+1. **Pełny redesign webu od A do Z** według makiet z kanwy, sekcja po sekcji, tylko układ na laptopa.
+2. **Potem aplikacja desktopowa w Electronie** (Windows i macOS), zbudowana z tego webu.
+3. **Telefon dopiero na końcu**, gdy wersja na laptopa będzie dopracowana i przetestowana przez Mejsona: wtedy osobny projekt wyglądu i wdrożenia mobilnego.
+
+Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki poniżej 800 px, makiety telefonu w repo i przebieg `mobile` w e2e są usuwane. Strona „Mobile Design” na kanwie zostaje nietknięta na później.
+
 ## Stałe zasady
 
 - **Odpowiadaj po polsku.**

@@ -18,15 +18,6 @@ export default defineConfig({
   projects: [
     // Układ webowy (od 800 px)
     { name: "web", use: { viewport: { width: 1440, height: 900 } } },
-    // Układ telefonu (poniżej 800 px)
-    {
-      name: "mobile",
-      use: {
-        viewport: { width: 390, height: 844 },
-        isMobile: true,
-        hasTouch: true,
-      },
-    },
   ],
   webServer: {
     // W CI aplikacja jest już zbudowana osobnym krokiem
