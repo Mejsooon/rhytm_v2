@@ -16,7 +16,7 @@ import {
 import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { CategoryRow, RenewalItem } from "./load-calendar";
-import { DNI_PELNE, MIESIACE_DOP } from "./mobile/pl";
+import { DNI_PELNE, MIESIACE_DOP } from "./pl";
 import type { Occurrence } from "./occurrences";
 import { weekdayOf } from "./view-range";
 

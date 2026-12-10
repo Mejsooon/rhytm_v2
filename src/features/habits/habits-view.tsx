@@ -18,9 +18,6 @@ import { HabitHeatmap } from "./habit-heatmap";
 import { HabitsKpis } from "./habits-kpis";
 import { HabitsTable } from "./habits-table";
 import type { HabitsPageData } from "./load-habits";
-import { MHabitSheet } from "./mobile/m-habit-sheet";
-import { MHabits } from "./mobile/m-habits";
-import { MSleepSheet } from "./mobile/m-sleep-sheet";
 import { SleepCard } from "./sleep-card";
 import { archivedSince, dayStats, habitsKpis, isPlanned, type Habit } from "./model";
 import { addDays } from "@/features/calendar/view-range";
@@ -53,44 +50,34 @@ export function HabitsView({
   openOnLoad,
 }: {
   data: HabitsPageData;
-  // Zakładka „sen” (?tab=sen) — liczy się na telefonie; web pokazuje wszystko naraz
+  // Zakładka „sen” (?tab=sen); web pokazuje wszystko naraz, więc adres tylko ją zachowuje
   initialTab: "sen" | null;
   // Okno do otwarcia od razu (?nowy=nawyk|sen); „sen” otwiera wpis na dziś
   openOnLoad: "nawyk" | "sen" | null;
 }) {
   const { checks, toggle } = useHabitsStore(data);
 
-  // Otwarte okno: nowy nawyk albo wpis snu z datą pobudki (okno samo znajdzie wpis z tego dnia).
-  // `tel`: otwarte na telefonie, więc zamiast okna web pokazuje się pełnoekranowy arkusz
-  // (jak MBlockSheet w kalendarzu). Zawsze montowany jest tylko jeden wariant — bez dwóch pułapek fokusu.
+  // Otwarte okno: nowy nawyk albo wpis snu z datą pobudki (okno samo znajdzie wpis z tego dnia)
   const [otwarteOkno, setOtwarteOkno] = useState<
-    | { rodzaj: "nawyk"; tel: boolean }
-    | { rodzaj: "sen"; date: IsoDate; tel: boolean }
-    | null
+    { rodzaj: "nawyk" } | { rodzaj: "sen"; date: IsoDate } | null
   >(null);
   const { replace } = useRouter();
 
   // ?nowy=nawyk|sen: otwieramy okno (także gdy widok już działa), a potem czyścimy adres,
   // żeby odświeżenie ani „wstecz” nie otwierały go drugi raz; pozostałe parametry (tab) zostają.
-  // Wariant (arkusz czy okno) wybiera matchMedia — dopiero w efekcie, po hydratacji, więc HTML
-  // z serwera i pierwszy render klienta są takie same (okno jest wtedy jeszcze zamknięte).
   useEffect(() => {
     if (!openOnLoad) return;
-    const tel =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(max-width: 799px)").matches;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- otwarcie okna jest reakcją na parametr adresu
     setOtwarteOkno(
       openOnLoad === "nawyk"
-        ? { rodzaj: "nawyk", tel }
-        : { rodzaj: "sen", date: data.today, tel },
+        ? { rodzaj: "nawyk" }
+        : { rodzaj: "sen", date: data.today },
     );
     replace(initialTab ? `/nawyki?tab=${initialTab}` : "/nawyki");
   }, [openOnLoad, initialTab, data.today, replace]);
-  // Przyciski web otwierają okna, przyciski telefonu (tel = true) — arkusze
-  const onNewHabit = (tel = false) => setOtwarteOkno({ rodzaj: "nawyk", tel });
-  const onNewSleep = (date?: IsoDate, tel = false) =>
-    setOtwarteOkno({ rodzaj: "sen", date: date ?? data.today, tel });
+  const onNewHabit = () => setOtwarteOkno({ rodzaj: "nawyk" });
+  const onNewSleep = (date?: IsoDate) =>
+    setOtwarteOkno({ rodzaj: "sen", date: date ?? data.today });
   const zamknijOkno = (otwarte: boolean) => {
     if (!otwarte) setOtwarteOkno(null);
   };
@@ -162,41 +149,15 @@ export function HabitsView({
     };
   });
 
-  // Oba układy są w DOM; przełącza je wyłącznie CSS (800 px)
   return (
     <>
       <div
-        data-testid="m-nawyki"
-        className="flex min-w-0 flex-col min-[800px]:hidden"
-      >
-        {noweKonto ? (
-          <>
-            <header className="m-head">
-              <h1 className="m-title">Nawyki i sen</h1>
-            </header>
-            <div className="px-4 max-[799px]:[&_button]:min-h-11">
-              <HabitsEmpty onNewHabit={() => onNewHabit(true)} onNewSleep={() => onNewSleep(data.today, true)} />
-            </div>
-          </>
-        ) : (
-        <MHabits
-          data={{ ...data, habits: aktywne }}
-          checks={checks}
-          initialTab={initialTab}
-          onToggle={(habitId, date) => void toggle(habitId, date)}
-          onNewHabit={() => onNewHabit(true)}
-          onNewSleep={(date) => onNewSleep(date, true)}
-        />
-        )}
-      </div>
-      <div
         data-testid="web-nawyki"
-        className="flex min-w-0 flex-col max-[799px]:hidden"
+        className="flex min-w-0 flex-col"
       >
         {/* .topbar z CHabits: sam tytuł, data jako .hint, akcje .btn i .btnp (32 px) */}
         <ModuleHeader
           title="Nawyki i sen"
-          webOnly
           webAction={
             <>
               {/* Zawsze widoczne (S2Habits); liczba tylko, gdy coś jest w archiwum */}
@@ -390,33 +351,15 @@ export function HabitsView({
         />
       )}
 
-      {otwarteOkno?.rodzaj === "nawyk" && otwarteOkno.tel && (
-        <MHabitSheet
-          weekStart={data.weekStart}
-          clock={data.clock}
-          today={data.today}
-          onDone={() => setOtwarteOkno(null)}
-        />
-      )}
       <HabitDialog
-        open={otwarteOkno?.rodzaj === "nawyk" && !otwarteOkno.tel}
+        open={otwarteOkno?.rodzaj === "nawyk"}
         onOpenChange={zamknijOkno}
         weekStart={data.weekStart}
         clock={data.clock}
         today={data.today}
         naDzisTeraz={aktywne.filter((h) => h.showOnToday).length}
       />
-      {otwarteOkno?.rodzaj === "sen" && otwarteOkno.tel && (
-        <MSleepSheet
-          key={otwarteOkno.date}
-          date={otwarteOkno.date}
-          logs={data.sleepLogs}
-          goalMin={data.sleepGoalMin}
-          clock={data.clock}
-          onDone={() => setOtwarteOkno(null)}
-        />
-      )}
-      {otwarteOkno?.rodzaj === "sen" && !otwarteOkno.tel && (
+      {otwarteOkno?.rodzaj === "sen" && (
         <SleepDialog
           // Klucz wymusza świeży formularz przy każdym otwarciu na inną datę
           key={otwarteOkno.date}

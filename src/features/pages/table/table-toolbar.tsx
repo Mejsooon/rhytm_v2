@@ -12,7 +12,7 @@ import type { EffectiveView } from "../table-views";
 // Przycisk paska (.tb z S2Table): 30 px, szary 13 px; „on” (aktywne grupowanie, filtr, ukryte pola) z tłem 5 %
 export const PRZYCISK_PASKA =
   "inline-flex h-[30px] flex-none cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 font-[inherit] text-[13px] font-medium whitespace-nowrap text-muted-foreground outline-none hover:bg-black/[.04] hover:text-foreground focus-visible:shadow-focus aria-expanded:bg-black/[.04] aria-expanded:text-foreground";
-export const PRZYCISK_PASKA_ON = "bg-black/[.05] text-foreground min-[800px]:bg-brand-soft min-[800px]:text-brand-foreground min-[800px]:hover:bg-brand-soft min-[800px]:hover:text-brand-foreground min-[800px]:aria-expanded:bg-brand-soft min-[800px]:aria-expanded:text-brand-foreground";
+export const PRZYCISK_PASKA_ON = "bg-brand-soft text-brand-foreground hover:bg-brand-soft hover:text-brand-foreground aria-expanded:bg-brand-soft aria-expanded:text-brand-foreground";
 // Plakietka liczby przy przycisku (.bdg.sec)
 export const PLAKIETKA =
   "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-md bg-muted px-[5px] text-xs leading-none font-medium text-foreground tabular-nums";
@@ -27,7 +27,7 @@ const POZYCJA_WYBORU = cn(MENU_ITEM, "justify-between");
 
 // Pasek narzędzi tabeli (S2Table): Tabela / Tablica, „Grupuj”, filtr (gniazdo `filter`), sortowanie, „Pola”,
 // szukajka i menu „⋯” (gniazdo `menu`). Zmiany idą do bieżącego widoku przez wywołania zwrotne;
-// fraza szukania jest stanem klienta (nie zapisuje się). Na telefonie zostają filtr, „Pola”, szukajka i „⋯”.
+// fraza szukania jest stanem klienta (nie zapisuje się).
 export function TableToolbar({
   fields,
   view,
@@ -74,7 +74,7 @@ export function TableToolbar({
 
   return (
     <div className="relative flex flex-wrap items-center gap-1 pb-1.5">
-      <div role="group" aria-label="Typ widoku" className={cn(SEGMENT, "max-[799px]:hidden")}>
+      <div role="group" aria-label="Typ widoku" className={cn(SEGMENT)}>
         <button
           type="button"
           aria-pressed={view.layout === "table"}
@@ -95,7 +95,7 @@ export function TableToolbar({
         </button>
       </div>
 
-      <div className="max-[799px]:hidden">
+      <div>
         <ActionPopover
           open={otwarte === "grupuj"}
           onOpenChange={(o) => setOtwarte(o ? "grupuj" : null)}
@@ -140,7 +140,7 @@ export function TableToolbar({
 
       {filter}
 
-      <div className="max-[799px]:hidden">
+      <div>
         <ActionPopover
           open={otwarte === "sortuj"}
           onOpenChange={(o) => setOtwarte(o ? "sortuj" : null)}
@@ -246,7 +246,7 @@ export function TableToolbar({
             placeholder="Szukaj…"
             value={query}
             onChange={(e) => onQuery(e.target.value)}
-            className="h-[30px] w-[170px] min-w-0 rounded-md border border-field-border bg-white bg-clip-padding pr-2 pl-[30px] text-[13px] text-foreground shadow-xs outline-none placeholder:text-faint-foreground focus:border-ring focus:shadow-halo max-[799px]:h-11 max-[799px]:w-[200px] max-[799px]:text-base"
+            className="h-[30px] w-[170px] min-w-0 rounded-md border border-field-border bg-white bg-clip-padding pr-2 pl-[30px] text-[13px] text-foreground shadow-xs outline-none placeholder:text-faint-foreground focus:border-ring focus:shadow-halo"
           />
         </label>
       )}

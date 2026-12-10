@@ -45,7 +45,7 @@ function dane(): TemplatesData {
   };
 }
 
-// „Nowy szablon” w nagłówku web (primary); drugi taki link to „+” w nagłówku telefonu
+// „Nowy szablon” w nagłówku (primary)
 const webNowy = () =>
   screen
     .getAllByRole("link", { name: "Nowy szablon" })
@@ -81,55 +81,8 @@ describe("TemplatesList", () => {
       "href",
       "/sport",
     );
-    // Web: h1 w treści; telefon (.m-head): „Szablony” jak w MNWorkoutTemplates
     expect(screen.getByRole("heading", { name: "Szablony treningów" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Szablony" })).toBeInTheDocument();
-    expect(screen.getByText(/widać w kolumnie „Poprzednio”/).closest("p")).toHaveClass("max-[799px]:hidden");
     expect(webNowy()).toHaveAttribute("href", "/sport/szablony/nowy");
-  });
-
-  it("telefon: nagłówek .m-head ze strzałką do Sportu i „+” do edytora; web bez okruszków", () => {
-    render(<TemplatesList data={dane()} flash={null} />);
-    const naglowek = screen
-      .getAllByRole("banner")
-      .find((h) => h.classList.contains("m-head"));
-    expect(naglowek).toBeDefined();
-    expect(
-      within(naglowek as HTMLElement).getByRole("link", { name: "Wstecz" }),
-    ).toHaveAttribute("href", "/sport");
-    expect(
-      within(naglowek as HTMLElement).getByRole("link", {
-        name: "Nowy szablon",
-      }),
-    ).toHaveAttribute("href", "/sport/szablony/nowy");
-    // Okruszki web znikają na telefonie
-    expect(
-      screen.getByRole("navigation", { name: "Okruszki" }).closest("header"),
-    ).toHaveClass("max-[799px]:hidden");
-  });
-
-  it("telefon (MNWorkoutTemplates): liczba szablonów, mięśnie, serie, „ostatnio”, Rozpocznij / Zaplanuj", async () => {
-    render(<TemplatesList data={dane()} flash={null} />);
-    expect(screen.getByText("2 szablony siłowni")).toHaveClass("min-[800px]:hidden");
-    const push_ = karta("Push");
-    expect(within(push_).getByTestId("tel-opis")).toHaveTextContent(/ · 2 ćwiczenia$/);
-    expect(within(push_).getByText("7 serii")).toBeInTheDocument();
-    expect(within(push_).getByText("ostatnio czw 12.11")).toBeInTheDocument();
-    expect(within(karta("Nogi")).getByText("nieużywany")).toBeInTheDocument();
-    expect(within(push_).getByRole("link", { name: "Edytuj: Push" })).toHaveAttribute("href", `/sport/szablony/${SZABLON_PUSH}`);
-    await userEvent.click(within(push_).getByRole("button", { name: "Zaplanuj" }));
-    expect(screen.getByRole("dialog", { name: /Zaplanuj trening/ })).toBeInTheDocument();
-    // Web: meta i odznaki ćwiczeń chowają się na telefonie
-    expect(within(push_).getByText("2 ćwiczenia · 7 serii · Cz")).toHaveClass("max-[799px]:hidden");
-  });
-
-  it("„Zaplanuj” → „Pusty” → „Rozpocznij teraz” startuje pusty trening, nie szablon", async () => {
-    render(<TemplatesList data={dane()} flash={null} />);
-    await userEvent.click(within(karta("Push")).getByRole("button", { name: "Zaplanuj" }));
-    const okno = screen.getByRole("dialog", { name: /Zaplanuj trening/ });
-    await userEvent.click(within(okno).getByRole("radio", { name: /^Pusty/ }));
-    await userEvent.click(within(okno).getAllByRole("button", { name: "Rozpocznij teraz" })[0]);
-    expect(createGymSession).toHaveBeenCalledWith(expect.objectContaining({ templateId: undefined }));
   });
 
   it("karta: „ostatnio”, liczba ćwiczeń i serii, dni, lista ćwiczeń, „Edytuj”", () => {
@@ -167,11 +120,10 @@ describe("TemplatesList", () => {
     // Rozpocznij = primary sm (na telefonie 44 px), Edytuj = secondary sm tylko na webie
     expect(
       within(push_).getByRole("button", { name: "Rozpocznij" }),
-    ).toHaveClass("bg-primary", "h-7", "max-[799px]:h-11");
+    ).toHaveClass("bg-primary", "h-7");
     expect(within(push_).getByRole("link", { name: "Edytuj" })).toHaveClass(
       "bg-white",
       "h-7",
-      "max-[799px]:hidden",
     );
     // „Nowy szablon” w nagłówku = primary md (32 px)
     expect(webNowy()).toHaveClass("bg-primary", "h-8");

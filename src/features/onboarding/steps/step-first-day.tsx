@@ -63,7 +63,7 @@ export function StepFirstDay({
               type="button"
               disabled={pelno}
               onClick={() => dodaj(p)}
-              className="inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-border-strong bg-white px-3 text-[13px] text-soft-foreground outline-none hover:border-solid hover:bg-panel focus-visible:shadow-focus max-[799px]:h-11"
+              className="inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-border-strong bg-white px-3 text-[13px] text-soft-foreground outline-none hover:border-solid hover:bg-panel focus-visible:shadow-focus"
             >
               <Kropka kolor={CATEGORY_COLORS[p.category]} />
               {p.title} · {p.start}
@@ -77,16 +77,16 @@ export function StepFirstDay({
 
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {blocks.map((b, i) => (
-          // Web: siatka wiersza z makiety (.brow), kreska między godzinami; telefon bez zmian (flex)
+          // Siatka wiersza z makiety (.brow), kreska między godzinami
           <li
             key={`${i}|${b.title}`}
-            className="flex flex-wrap items-center gap-2 rounded-md border border-border px-2.5 py-2 min-[800px]:grid min-[800px]:grid-cols-[8px_64px_14px_64px_minmax(0,1fr)_auto] min-[800px]:rounded-[10px] min-[800px]:border-black/[.08]"
+            className="flex-wrap items-center gap-2 border px-2.5 py-2 grid grid-cols-[8px_64px_14px_64px_minmax(0,1fr)_auto] rounded-[10px] border-black/[.08]"
           >
             <Kropka kolor={CATEGORY_COLORS[b.category]} />
             {(["start", "end"] as const).map((pole) => (
               <React.Fragment key={pole}>
                 {pole === "end" && (
-                  <span aria-hidden="true" className="text-center text-xs text-muted-foreground max-[799px]:hidden">
+                  <span aria-hidden="true" className="text-center text-xs text-muted-foreground">
                     –
                   </span>
                 )}
@@ -100,7 +100,7 @@ export function StepFirstDay({
                 />
               </React.Fragment>
             ))}
-            <span className="min-w-0 flex-1 truncate min-[800px]:font-medium">{b.title}</span>
+            <span className="min-w-0 flex-1 truncate font-medium">{b.title}</span>
             {b.saved ? (
               <span className="text-xs text-muted-foreground">w kalendarzu</span>
             ) : (
@@ -117,7 +117,7 @@ export function StepFirstDay({
           </li>
         ))}
         {blocks.length === 0 && (
-          <li className="text-xs text-muted-foreground min-[800px]:rounded-[10px] min-[800px]:border min-[800px]:border-dashed min-[800px]:border-black/15 min-[800px]:p-[18px] min-[800px]:text-center min-[800px]:text-[13px]">Kliknij podpowiedź albo wpisz własny blok poniżej.</li>
+          <li className="text-muted-foreground rounded-[10px] border border-dashed border-black/15 p-[18px] text-center text-[13px] leading-4">Kliknij podpowiedź albo wpisz własny blok poniżej.</li>
         )}
       </ul>
       {blocks.some((b) => !b.saved && !blockValid(b)) && (

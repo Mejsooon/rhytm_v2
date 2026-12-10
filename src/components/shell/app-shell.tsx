@@ -11,12 +11,11 @@ import { createClient } from "@/lib/supabase/server";
 import { AppSidebar } from "./app-sidebar";
 import { loadSidebar } from "./load-sidebar";
 import { SidebarStateProvider } from "./sidebar-state";
-import { TabBar } from "./tab-bar";
 import { OfflineBar } from "./offline-bar";
 import { LimitDialog } from "@/features/plan/limit-dialog";
 import { loadPlan } from "@/features/plan/load-plan";
 
-// Czyta użytkownika i profil, a potem układa sidebar + <main> + dolny pasek.
+// Czyta użytkownika i profil, a potem układa sidebar + <main> .
 // Dane zależą od ciasteczek, więc (cacheComponents) komponent musi stać w Suspense.
 async function Powloka({
   children,
@@ -91,12 +90,10 @@ async function Powloka({
           counts={pasek.counts}
           pinned={pasek.pinned}
         />
-        {/* Telefon: odstęp na dolny pasek i boczne wcięcia ekranu (notch w poziomie) */}
-        <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none min-[800px]:bg-[#fafafa] pb-(--tabbar-h) max-[799px]:pr-[env(safe-area-inset-right)] max-[799px]:pl-[env(safe-area-inset-left)] min-[800px]:pb-0">
+        <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none bg-[#fafafa]">
           <OfflineBar />
           {children}
         </main>
-        <TabBar />
         <CommandMenu />
         <LimitDialog />
       </SidebarStateProvider>
@@ -119,7 +116,7 @@ export function AppShell({
           // Gdy ciasteczko mówi „schowany” (data-sidebar ustawia skrypt w layoucie), szkielet ma szerokość szyny 56 px
           <div
             data-testid="sidebar-skeleton"
-            className="hidden w-[240px] flex-none border-r border-border-soft bg-white min-[800px]:block [html[data-sidebar=collapsed]_&]:w-14 [html[data-sidebar=collapsed]_&]:bg-panel"
+            className="w-[240px] flex-none border-r border-border-soft bg-white block [html[data-sidebar=collapsed]_&]:w-14 [html[data-sidebar=collapsed]_&]:bg-panel"
           />
         }
       >

@@ -69,10 +69,6 @@ test.describe("Dziś (web)", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test.beforeEach(({}, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
-  });
-
   test("✓ w „Do potwierdzenia” → wiersz znika, toast, „zrobione” w bazie, także po odświeżeniu", async ({
     page,
   }, info) => {
@@ -260,10 +256,6 @@ test.describe("Dziś: menu i pierwsze kroki (web)", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test.beforeEach(({}, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
-  });
-
   test("ręczne odhaczenie kroku zostaje po odświeżeniu, ukryta lista znika", async ({
     page,
   }, info) => {
@@ -326,80 +318,5 @@ test.describe("Dziś: menu i pierwsze kroki (web)", () => {
       .toEqual([
         { type: "run", start_local: `${przesunDate(dzisWarszawa(), 1)}T18:00:00` },
       ]);
-  });
-});
-
-test.describe("Dziś (telefon)", () => {
-  test.use({ actionTimeout: 10_000 });
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
-
-  test.beforeEach(({}, info) => {
-    test.skip(info.project.name !== "mobile", "układ telefonu");
-  });
-
-  test("„+” → Blok „Kupić mleko” „Jutro” → Dodaj → toast „Dodano”, blok w bazie na jutro 09:00", async ({
-    page,
-  }, info) => {
-    const { userId } = await zalozPelneDzis(page, info.project.name);
-    const jutro = przesunDate(dzisWarszawa(), 1);
-    const m = page.getByTestId("m-dzis");
-
-    await m.getByRole("button", { name: "Szybko dodaj" }).click();
-    const arkusz = page.getByRole("dialog", { name: "Szybko dodaj" });
-    // Domyślny rodzaj to „Blok” (rodzaju „Zadanie” nie ma)
-    await expect(
-      arkusz.getByRole("radio", { name: "Blok" }),
-    ).toHaveAttribute("aria-checked", "true");
-    await arkusz.getByRole("textbox").fill("Kupić mleko");
-    const chipJutro = arkusz
-      .getByRole("group", { name: "Kiedy" })
-      .getByRole("button", { name: "Jutro", exact: true });
-    await chipJutro.click();
-    await expect(chipJutro).toHaveAttribute("aria-pressed", "true");
-    await arkusz.getByRole("button", { name: "Dodaj blok", exact: true }).click();
-
-    await expect(arkusz).toBeHidden();
-    await expect(page.getByText("Dodano", { exact: true })).toBeVisible();
-    await expect
-      .poll(async () => {
-        const { data } = await adminClient()
-          .from("blocks")
-          .select("start_local, duration_min")
-          .eq("user_id", userId)
-          .eq("title", "Kupić mleko");
-        return data ?? [];
-      })
-      .toEqual([{ start_local: `${jutro}T09:00:00`, duration_min: 60 }]);
-  });
-
-  test("„+” → Siłownia → „Rozpocznij teraz” otwiera dziennik", async ({ page }, info) => {
-    await zalozPelneDzis(page, info.project.name);
-    await page.getByTestId("m-dzis").getByRole("button", { name: "Szybko dodaj" }).click();
-    const arkusz = page.getByRole("dialog", { name: "Szybko dodaj" });
-    await arkusz.getByRole("radio", { name: "Siłownia" }).click();
-    await arkusz.getByRole("button", { name: "Rozpocznij teraz" }).click();
-    await expect(page).toHaveURL(/\/sport\/trening\/[0-9a-f-]+$/);
-  });
-
-  test("nawyk odhaczony na Dziś → kółko „Czytanie” wciśnięte, licznik „1/1”, także po odświeżeniu", async ({
-    page,
-  }, info) => {
-    await zalozPelneDzis(page, info.project.name);
-    const m = page.getByTestId("m-dzis");
-    // Sekcja „Nawyki dziś” z kółkami (aria-pressed) i licznikiem „x/y”
-    const nawyki = m.getByRole("region", { name: "Nawyki dziś" });
-    const czytanie = nawyki.getByRole("button", { name: "Czytanie" });
-    await expect(czytanie).toHaveAttribute("aria-pressed", "false");
-    await expect(nawyki).toContainText("0/1");
-
-    const zapis = poZapisie(page);
-    await czytanie.click();
-    await expect(czytanie).toHaveAttribute("aria-pressed", "true");
-    await expect(nawyki).toContainText("1/1");
-    await zapis;
-
-    await page.reload();
-    await expect(czytanie).toHaveAttribute("aria-pressed", "true");
-    await expect(nawyki).toContainText("1/1");
   });
 });

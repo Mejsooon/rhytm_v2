@@ -54,7 +54,7 @@ function SidebarProvider({
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
-  // rhytm: poniżej 800 px nawigacją jest TabBar, a pasek chowa CSS (min-[800px]:block) — bez trybu mobilnego z arkuszem
+  // rhytm: bez trybu mobilnego z arkuszem
   const isMobile = false
   const [openMobile, setOpenMobile] = React.useState(false)
 
@@ -156,7 +156,7 @@ function Sidebar({
   // rhytm: próg 800 px zamiast md (jak reszta powłoki), a przy ograniczonym ruchu pasek zwija się bez animacji
   return (
     <div
-      className="group peer hidden text-sidebar-foreground min-[800px]:block"
+      className="group peer text-sidebar-foreground block"
       data-state={state}
       data-collapsible={state === "collapsed" ? collapsible : ""}
       data-variant={variant}
@@ -178,7 +178,7 @@ function Sidebar({
       <div
         data-slot="sidebar-container"
         className={cn(
-          "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear motion-reduce:transition-none min-[800px]:flex",
+          "fixed inset-y-0 z-10 h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear motion-reduce:transition-none flex",
           side === "left"
             ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
             : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",

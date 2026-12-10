@@ -28,9 +28,10 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { AccountPopover, type SidebarUser } from "./account-popover";
-import { AddModuleMenu } from "./add-module-menu";
+import { AddModuleMenu, prosbaMenu } from "./add-module-menu";
 import type { SidebarData } from "./load-sidebar";
 import { NAV_MODULES } from "./nav-items";
+import { useSidebarState } from "./sidebar-state";
 
 // Pozycja z NWSidebar: 32 px, odstęp 10 px, promień 8 px, 14 px / 500 (nadpisuje wygląd SidebarMenuButton;
 // fokus to nasz cień zamiast pierścienia shadcn)
@@ -68,11 +69,11 @@ function kolorNawyku(procent: number) {
 const BEZ_STRON: PageSummary[] = [];
 
 // Pasek boczny web (CMToday.dc.html, .sb-*) na shadcn Sidebar (wzór sidebar-07, collapsible="icon"): 240 px,
-// przyklejony do góry (fixed + odstęp shadcn), poniżej 800 px ukryty (jest TabBar). Wymaga SidebarStateProvider.
+// przyklejony do góry (fixed + odstęp shadcn), poniżej 800 px ukryty. Wymaga SidebarStateProvider.
 // Kolejność: logo, „Szukaj”, Dziś…Nawyki i sen z licznikami, Ulubione (gdy są),
 // Moduły z „+” (Subskrypcje i Hasła pierwsze), Przypięte nawyki (gdy są), Pomoc, Ustawienia, Kosz, konto z planem.
 // Schowany (Ctrl+\) zamienia się w szynę 56 px z ikonami (NWSidebarCollapsed).
-// Moduły: kolejność z `position`, ukryte (przełącznik na telefonie) nie są pokazywane; ulubione są tylko
+// Moduły: kolejność z `position`, ukryte nie są pokazywane; ulubione są tylko
 // w sekcji „Ulubione”. Przeciąganie w obrębie sekcji zmienia kolejność, upuszczenie w drugiej sekcji
 // przełącza ulubione. F2 zmienia nazwę aktywnego, „⋯” otwiera menu modułu (PageMenu). Pusty tytuł → „Bez tytułu”.
 export function AppSidebar({
@@ -91,6 +92,21 @@ export function AppSidebar({
   const sciezka = usePathname();
   // Stan z SidebarProvider, którym steruje useSidebarState (ciasteczko rhytm_sidebar, Ctrl+\)
   const collapsed = useSidebar().state === "collapsed";
+  const { toggle } = useSidebarState();
+  // Zwinięta szyna nie ma menu „+”: rozwijamy pasek i zostawiamy prośbę, którą odczyta montowane menu
+  const zwiniety = React.useRef(collapsed);
+  React.useEffect(() => {
+    zwiniety.current = collapsed;
+  }, [collapsed]);
+  React.useEffect(() => {
+    const rozwin = () => {
+      if (!zwiniety.current) return;
+      prosbaMenu.otworzPrzyMontazu = true;
+      toggle();
+    };
+    window.addEventListener("rhytm:dodaj-modul", rozwin);
+    return () => window.removeEventListener("rhytm:dodaj-modul", rozwin);
+  }, [toggle]);
   const store = usePagesStore(pages);
   const strony = store.pages;
   const widoczne = strony.filter((s) => !s.hidden);
@@ -551,7 +567,7 @@ export function AppSidebar({
             <SidebarMenuItem>
               <HelpMenu email={user.email} />
             </SidebarMenuItem>
-            {/* Web prowadzi wprost do „Ogólne” (/ustawienia to na telefonie indeks), ale aktywna jest każda podstrona /ustawienia */}
+            {/* Prowadzi wprost do „Ogólne”, ale aktywna jest każda podstrona /ustawienia */}
             {pozycja(
               "/ustawienia/ogolne",
               <>

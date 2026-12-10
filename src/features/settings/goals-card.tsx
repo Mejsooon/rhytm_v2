@@ -134,7 +134,7 @@ export function GoalsCard({ saved }: { saved: GoalsValues }) {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-2 gap-4 max-[799px]:grid-cols-1">
+        <div className="grid grid-cols-2 gap-4">
           <div className="flex flex-col gap-1.5">
             <span className="text-[13px] font-medium">Cel snu</span>
             <Stepper

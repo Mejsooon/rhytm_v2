@@ -113,23 +113,14 @@ describe("RegisterForm", () => {
     );
   });
 
-  it("telefon: te same pasek siły i lista reguł co web, placeholdery bez nakładki nazwy", async () => {
+  it("pasek siły i placeholdery pól", async () => {
     const user = userEvent.setup();
     render(<RegisterForm />);
-    // Lista reguł i pasek siły widoczne na obu szerokościach (CMRegister)
-    const lista = screen.getByText(/co najmniej 10 znaków/).closest("ul");
-    expect(lista).not.toHaveClass("max-[799px]:hidden");
-    expect(screen.getByRole("img", { name: /Siła hasła/ })).not.toHaveClass(
-      "max-[799px]:hidden",
-    );
     expect(screen.getAllByTestId("strength-segment")).toHaveLength(4);
-    // Placeholdery: hasło — telefon w polu, web w nakładce ukrywanej na telefonie; nazwa — jedna wersja
+    // Placeholdery: hasło w nakładce nad polem (placeholder pola przezroczysty), nazwa w polu
     expect(screen.getByLabelText("Hasło")).toHaveAttribute(
       "placeholder",
       "Min. 10 znaków",
-    );
-    expect(screen.getByText("Wpisz, żeby zobaczyć wymagania")).toHaveClass(
-      "max-[799px]:hidden",
     );
     expect(screen.getByLabelText("Nazwa")).toHaveAttribute(
       "placeholder",
@@ -142,18 +133,7 @@ describe("RegisterForm", () => {
     }
   });
 
-  it("telefon: karta m-auth-card, a „lub” i Google pod formularzem", () => {
-    render(<RegisterForm />);
-    const tytul = screen.getByRole("heading", { name: "Załóż konto" });
-    expect(tytul.parentElement?.parentElement).toHaveClass("max-[799px]:m-auth-card");
-    // Google na telefonie (CMRegister) jest widoczny, po separatorze „lub”
-    expect(
-      screen.getByRole("button", { name: /Kontynuuj z Google/ }).closest("form"),
-    ).toHaveClass("max-[799px]:order-7");
-    expect(screen.getByText("lub")).toHaveClass("min-[800px]:hidden");
-  });
-
-  it("hasło z wycieku: powód widać w liście reguł (web i telefon)", async () => {
+  it("hasło z wycieku: powód widać w liście reguł", async () => {
     vi.mocked(checkPasswordLeak).mockResolvedValue(true);
     const user = userEvent.setup();
     render(<RegisterForm />);

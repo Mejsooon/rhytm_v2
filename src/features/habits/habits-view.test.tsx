@@ -30,8 +30,6 @@ vi.mock("./actions", () => ({
   saveSleepLog,
   setHabitPinned,
 }));
-// Drzewo telefonu (w DOM obok webu) ma własne testy; tu sprawdzamy web
-vi.mock("./mobile/m-habits", () => ({ MHabits: () => null }));
 
 import { HabitsView } from "./habits-view";
 import type { HabitsPageData } from "./load-habits";
@@ -417,7 +415,7 @@ describe("archiwum na webie (NWHabitsArchive)", () => {
     const { HabitsArchive } = await import("./habits-archive");
     render(<HabitsArchive data={dane()} />);
     const tresc = screen.getByRole("heading", { name: "Zarchiwizowane nawyki" }).parentElement!.parentElement!;
-    expect(tresc).toHaveClass("max-w-[1400px]", "pt-[30px]", "pb-10", "min-[800px]:gap-5");
+    expect(tresc).toHaveClass("max-w-[1400px]", "pt-[30px]", "pb-10", "gap-5");
     expect(tresc).not.toHaveClass("mx-auto");
   });
 });

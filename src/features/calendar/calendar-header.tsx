@@ -1,19 +1,12 @@
 "use client";
 
 // Nagłówek kalendarza.
-// Web (CMCalendar.dc.html): pasek górny z okruszkami, „Szukaj w kalendarzu” (Ctrl K, okno ⌘K z zakresem
+// CMCalendar.dc.html: pasek górny z okruszkami, „Szukaj w kalendarzu” (Ctrl K, okno ⌘K z zakresem
 // „Kalendarz”) i „Nowy blok”; pod nim wiersz: „Listopad 2026” + „tydz. N”, grupa ‹ Dziś ›, chipy warstw
 // „Treningi” / „Odnowienia” ze Switch i Tabs Dzień / Tydzień / Miesiąc / Agenda (linki z `?widok=`).
-// Telefon (CMCalendarDay/Week/Month.dc.html): dzień „Listopad” + „tydz. N” z ikonami Kategorie i Szukaj;
-// tydzień etykieta „RRRR · tydzień N” + zakres dni, Szukaj, Nowy blok i strzałki; miesiąc etykieta roku + nazwa
-// i strzałki; pod spodem segment widoków (linki). Kategorie na telefonie tylko w dniu (tydzień i miesiąc
-// jak w makietach bez ikony). Nowy blok w dniu i miesiącu dodaje pływający przycisk widoku.
-// Oba układy są w DOM, przełącza je CSS (800 px).
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 
-import { Button } from "@/components/controls";
 import { Badge } from "@/components/ui/badge";
 import { Button as UiButton } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -21,9 +14,6 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
 import { openSearch } from "@/features/search/open-search";
-import { CategorySheet } from "./category-filters";
-import type { CategoryRow, RenewalSource } from "./load-calendar";
-import { MIESIACE_DOP } from "./mobile/pl";
 import {
   addDays,
   isoWeekNumber,
@@ -62,17 +52,9 @@ function adres(view: CalendarView | "agenda", date: IsoDate): string {
 export function CalendarHeader({
   view,
   agenda = false,
-  mobileView = view,
   date,
   today,
   weekStart,
-  categories = [],
-  onToggleCategory = () => {},
-  onAddCategory = () => {},
-  onAddCategoryPhone,
-  onNewBlockPhone,
-  renewalSources = [],
-  onToggleRenewalSource = () => {},
   onNewBlock,
   showSport = true,
   showRenewals = true,
@@ -82,21 +64,9 @@ export function CalendarHeader({
   view: CalendarView;
   // Web: zakładka „Agenda” (`?widok=agenda`): tytuł to zakres 14 dni, strzałki przesuwają o 14 dni
   agenda?: boolean;
-  // Widok pokazywany na telefonie, gdy różni się od webowego (bez `widok` w adresie: dzień zamiast tygodnia)
-  mobileView?: CalendarView;
   date: IsoDate;
   today: IsoDate;
   weekStart: "mon" | "sun";
-  // Kategorie i źródła odnowień w arkuszu „Kategorie” na telefonie
-  categories?: CategoryRow[];
-  onToggleCategory?: (category: CategoryRow) => void;
-  // „Kategoria” w arkuszu
-  onAddCategory?: () => void;
-  // Telefon: osobne wejścia (arkusz „Nowa kategoria”, „Nowy wpis”); bez nich działają te same co na webie
-  onAddCategoryPhone?: () => void;
-  onNewBlockPhone?: () => void;
-  renewalSources?: RenewalSource[];
-  onToggleRenewalSource?: (source: RenewalSource) => void;
   onNewBlock?: () => void;
   // Warstwy web (chipy ze Switch): treningi ze Sportu i odnowienia z Subskrypcji
   showSport?: boolean;
@@ -104,7 +74,6 @@ export function CalendarHeader({
   onToggleSport?: () => void;
   onToggleRenewals?: () => void;
 }) {
-  const router = useRouter();
   const [rok, miesiac] = date.split("-").map(Number);
   const nazwaMiesiaca = MIESIACE[miesiac - 1];
   const miesiacWielka =
@@ -119,15 +88,8 @@ export function CalendarHeader({
   const naprzod = agenda ? addDays(date, 14) : shiftDate(view, date, 1);
 
   // Numer ISO tygodnia liczymy ze środka tygodnia (przy tygodniu od niedzieli niedziela należy do poprzedniego)
-  // Zakres dni tygodnia do nagłówka telefonu: „9–15 listopada” albo „28 listopada – 4 grudnia”
   const dniTygodnia = viewRange("tydzien", date, weekStart).days;
   const numerTygodnia = isoWeekNumber(dniTygodnia[3]);
-  const [, mPierwszy, dPierwszy] = dniTygodnia[0].split("-").map(Number);
-  const [, mOstatni, dOstatni] = dniTygodnia[6].split("-").map(Number);
-  const zakresTygodnia =
-    mPierwszy === mOstatni
-      ? `${dPierwszy}–${dOstatni} ${MIESIACE_DOP[mOstatni - 1]}`
-      : `${dPierwszy} ${MIESIACE_DOP[mPierwszy - 1]} – ${dOstatni} ${MIESIACE_DOP[mOstatni - 1]}`;
 
   // Chip warstwy (.lay z makiety): kropka, nazwa i Switch; klik w cały chip przełącza
   const warstwa = (nazwa: string, kolor: string, wlaczona: boolean, przelacz: () => void) => (
@@ -150,7 +112,6 @@ export function CalendarHeader({
       {/* Pasek górny web (.top z CMCalendar): okruszki, „Szukaj w kalendarzu” i „Nowy blok” */}
       <ModuleHeader
         title="Kalendarz"
-        webOnly
         webAction={
           <>
             <UiButton
@@ -172,7 +133,7 @@ export function CalendarHeader({
         }
       />
       {/* Wiersz narzędzi (.tb): tytuł z plakietką tygodnia, ‹ Dziś ›, warstwy i zakładki widoków */}
-      <header className="flex flex-none flex-wrap items-center justify-between gap-3 px-7 pt-5 pb-3.5 max-[799px]:hidden">
+      <header className="flex flex-none flex-wrap items-center justify-between gap-3 px-7 pt-5 pb-3.5">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="m-0 text-2xl leading-[30px] font-semibold tracking-[-0.02em] whitespace-nowrap">
             {agenda ? tytulAgendy : `${miesiacWielka} ${rok}`}
@@ -226,114 +187,6 @@ export function CalendarHeader({
           </Tabs>
         </div>
       </header>
-
-      <div className="flex-none min-[800px]:hidden">
-        {/* Nagłówek telefonu wg CM*: dzień „Listopad” + „tydz. N”, tydzień etykieta + zakres dni, miesiąc etykieta roku + nazwa */}
-        <header className="m-head">
-          {mobileView === "dzien" ? (
-            <div className="min-w-0 flex-1">
-              <h2 className="m-title">{miesiacWielka}</h2>
-              <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                {`${rok} · tydzień ${isoWeekNumber(dniTygodnia[3])}`}
-              </span>
-            </div>
-          ) : mobileView === "tydzien" ? (
-            <div className="min-w-0 flex-1">
-              <div className="text-xs font-medium text-muted-foreground tabular-nums">
-                {`${dniTygodnia[3].slice(0, 4)} · tydzień ${isoWeekNumber(dniTygodnia[3])}`}
-              </div>
-              <h2 className="m-title truncate">{zakresTygodnia}</h2>
-            </div>
-          ) : (
-            <div className="min-w-0 flex-1">
-              <div className="text-xs font-medium text-muted-foreground tabular-nums">
-                {rok}
-              </div>
-              <h2 className="m-title">{miesiacWielka}</h2>
-            </div>
-          )}
-          {mobileView === "dzien" && (
-            <>
-              <CategorySheet
-                categories={categories}
-                onToggle={onToggleCategory}
-                onAdd={onAddCategoryPhone ?? onAddCategory}
-                sources={renewalSources}
-                onToggleSource={onToggleRenewalSource}
-              />
-              <Button variant="ghost" icon asChild>
-                <Link href="/szukaj" aria-label="Szukaj">
-                  <Search size={20} aria-hidden="true" />
-                </Link>
-              </Button>
-            </>
-          )}
-          {mobileView === "tydzien" && (
-            <>
-              <Button variant="ghost" icon asChild>
-                <Link href="/szukaj" aria-label="Szukaj">
-                  <Search size={20} aria-hidden="true" />
-                </Link>
-              </Button>
-              <Button
-                variant="ghost"
-                icon
-                aria-label="Nowy wpis"
-                onClick={onNewBlockPhone ?? onNewBlock}
-              >
-                <Plus size={20} aria-hidden="true" />
-              </Button>
-            </>
-          )}
-          {/* Dzień ma nawigację w pasku tygodnia; tydzień i miesiąc mają strzałki */}
-          {mobileView !== "dzien" && (
-            <>
-              <Button
-                variant="ghost"
-                icon
-                aria-label={`Poprzedni ${OKRES[mobileView]}`}
-                onClick={() =>
-                  router.push(
-                    adres(mobileView, shiftDate(mobileView, date, -1)),
-                  )
-                }
-              >
-                <ChevronLeft size={20} aria-hidden="true" />
-              </Button>
-              <Button
-                variant="ghost"
-                icon
-                aria-label={`Następny ${OKRES[mobileView]}`}
-                onClick={() =>
-                  router.push(adres(mobileView, shiftDate(mobileView, date, 1)))
-                }
-              >
-                <ChevronRight size={20} aria-hidden="true" />
-              </Button>
-            </>
-          )}
-        </header>
-        {/* Segment widoków jako linki (.seg z makiety): aktualny widok ma aria-current="page" */}
-        <nav
-          aria-label="Widok kalendarza"
-          className="mx-4 mt-3 mb-2 flex gap-0.5 rounded-md bg-muted p-0.5 text-sm"
-        >
-          {OPCJE_WIDOKU.map((opcja) => (
-            <Link
-              key={opcja.value}
-              href={adres(opcja.value, date)}
-              aria-current={opcja.value === mobileView ? "page" : undefined}
-              className={`inline-flex h-10 min-w-0 flex-1 items-center justify-center truncate rounded-[8px] px-2 font-medium no-underline outline-none focus-visible:shadow-focus ${
-                opcja.value === mobileView
-                  ? "bg-white text-foreground shadow-[0_1px_2px_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.05)]"
-                  : "text-muted-foreground"
-              }`}
-            >
-              {opcja.label}
-            </Link>
-          ))}
-        </nav>
-      </div>
     </>
   );
 }

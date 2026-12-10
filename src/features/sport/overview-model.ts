@@ -143,7 +143,7 @@ export function runRecords(items: SportItem[], formatTime: (s: number) => string
 const liczba = (n: number) => n.toLocaleString("pl-PL", { maximumFractionDigits: 1 });
 const godzina = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
-// Dane potrzebne do liczenia szczegółów, rekordów i podsumowania okresu (web i telefon)
+// Dane potrzebne do liczenia szczegółów, rekordów i podsumowania okresu
 export type Dane = { exercises: ExerciseRow[]; setsHistory: SessionSets[]; templates: TemplateWithItems[]; profile: SportProfile };
 
 // Pola, ćwiczenia i napis głównego przycisku rozwiniętej aktywności

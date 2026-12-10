@@ -72,7 +72,7 @@ export function ExercisePicker({
     >
       <div className="flex flex-col">
         {/* .igroup bez ramki, z linią pod spodem (CGymLog) */}
-        <label className="mb-1 flex h-8 items-center gap-2 border-b border-border px-[11px] text-muted-foreground transition-colors focus-within:border-ring max-[799px]:h-11">
+        <label className="mb-1 flex h-8 items-center gap-2 border-b border-border px-[11px] text-muted-foreground transition-colors focus-within:border-ring">
           <SearchIcon aria-hidden="true" className="size-4 flex-none" />
           <input
             type="text"
@@ -92,7 +92,7 @@ export function ExercisePicker({
             }}
             placeholder="Szukaj albo wpisz własne…"
             aria-label="Szukaj ćwiczenia"
-            className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-foreground outline-none placeholder:text-faint-foreground max-[799px]:text-[15px]"
+            className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-foreground outline-none placeholder:text-faint-foreground"
           />
         </label>
         <div className="flex max-h-[260px] flex-col overflow-y-auto">

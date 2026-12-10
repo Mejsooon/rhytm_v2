@@ -105,14 +105,11 @@ describe("CalendarHeader", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Kalendarz" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ustawienia kalendarza" })).toBeNull();
     expect(screen.queryByRole("button", { name: /panel kalendarza/ })).toBeNull();
-    // Telefon w tygodniu: bez „Kategorie” (jak w makiecie)
-    expect(screen.queryByRole("button", { name: /Kategorie/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^Szukaj w kalendarzu/ }));
     expect(zdarzenia).toEqual([{ zakres: "cal" }]);
     window.removeEventListener("rhytm:szukaj", sluchacz);
     await userEvent.click(screen.getByRole("button", { name: "Nowy blok" }));
     expect(onNewBlock).toHaveBeenCalledTimes(1);
-    expect(screen.getAllByRole("button", { name: "Nowy wpis" })).toHaveLength(1);
   });
 
   it("tydzień od niedzieli: plakietka i strzałki", () => {
@@ -139,81 +136,6 @@ describe("CalendarHeader", () => {
     // Klik w napis chipa też przełącza
     await userEvent.click(screen.getByText("Odnowienia"));
     expect(onToggleRenewals).toHaveBeenCalledTimes(1);
-  });
-
-  it("telefon: segment to linki z aria-current przy aktualnym widoku; dzień bez strzałek", () => {
-    wyrenderuj({ mobileView: "dzien" });
-    const nawigacja = screen.getByRole("navigation", {
-      name: "Widok kalendarza",
-    });
-    expect(
-      within(nawigacja).getByRole("link", { name: "Dzień" }),
-    ).toHaveAttribute("aria-current", "page");
-    expect(
-      within(nawigacja).getByRole("link", { name: "Tydzień" }),
-    ).not.toHaveAttribute("aria-current");
-    expect(
-      within(nawigacja).getByRole("link", { name: "Miesiąc" }),
-    ).toHaveAttribute("href", "/kalendarz?widok=miesiac&data=2026-11-18");
-    expect(
-      screen.queryByRole("button", { name: "Następny dzień" }),
-    ).not.toBeInTheDocument();
-    // Dzień: nazwa miesiąca i pod nią „rok · tydzień N” (MNCalendarDay)
-    expect(screen.getByRole("heading", { level: 2, name: "Listopad" })).toBeInTheDocument();
-    expect(screen.getByText("2026 · tydzień 47")).toBeInTheDocument();
-    // Telefon: „Szukaj” to link do /szukaj, a „Kategorie” otwiera okno
-    expect(screen.getByRole("link", { name: "Szukaj" })).toHaveAttribute(
-      "href",
-      "/szukaj",
-    );
-    expect(screen.getByRole("button", { name: "Kategorie" })).toHaveAttribute(
-      "aria-haspopup",
-      "dialog",
-    );
-  });
-
-  it("telefon: tydzień ma etykietę, zakres dni, Szukaj, Nowy blok i strzałki", async () => {
-    const { onNewBlock } = wyrenderuj({ mobileView: "tydzien" });
-    expect(screen.getByText("2026 · tydzień 47")).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { level: 2, name: "16–22 listopada" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Szukaj" })).toHaveAttribute(
-      "href",
-      "/szukaj",
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Nowy wpis" }));
-    expect(onNewBlock).toHaveBeenCalledTimes(1);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Następny tydzień" }),
-    );
-    expect(push).toHaveBeenCalledWith(
-      "/kalendarz?widok=tydzien&data=2026-11-25",
-    );
-  });
-
-  it("telefon: tydzień na przełomie miesięcy pokazuje oba miesiące", () => {
-    wyrenderuj({ mobileView: "tydzien", date: "2026-12-02" });
-    expect(
-      screen.getByRole("heading", {
-        level: 2,
-        name: "30 listopada – 6 grudnia",
-      }),
-    ).toBeInTheDocument();
-  });
-
-  it("telefon: miesiąc ma etykietę roku, nazwę i strzałki bez Szukaj i Kategorii", async () => {
-    wyrenderuj({ mobileView: "miesiac", view: "miesiac" });
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Listopad" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Szukaj" })).toBeNull();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Poprzedni miesiąc" }),
-    );
-    expect(push).toHaveBeenCalledWith(
-      "/kalendarz?widok=miesiac&data=2026-10-18",
-    );
   });
 
   it("przy schowanym pasku nagłówek ma „Pokaż pasek boczny”, a zawsze dzwonek", () => {

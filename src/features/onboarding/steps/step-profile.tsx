@@ -121,9 +121,8 @@ export function StepProfile({
         title="Jak mamy się do Ciebie zwracać?"
         subtitle={
           <>
-            {/* Web: NWOnboardingFlow; telefon: MNOnboardingFlow */}
-            <span className="max-[799px]:hidden">Imię zobaczysz w powitaniu na ekranie „Dziś”. Resztę wykryliśmy sami.</span>
-            <span className="min-[800px]:hidden">Imię zobaczysz w powitaniu na ekranie Dziś.</span>
+            {/* NWOnboardingFlow */}
+            <span>Imię zobaczysz w powitaniu na ekranie „Dziś”. Resztę wykryliśmy sami.</span>
           </>
         }
       />
@@ -169,10 +168,10 @@ export function StepProfile({
 
       <div className="flex flex-col gap-4 rounded-xl border border-border p-4">
         <div className="flex items-center gap-3">
-          {/* Zielony znacznik z NWOnboardingFlow (tylko web; telefon bez zmian) */}
+          {/* Zielony znacznik z NWOnboardingFlow */}
           <span
             aria-hidden="true"
-            className="grid size-7 flex-none place-items-center rounded-[8px] bg-[#e3ede5] text-brand-foreground max-[799px]:hidden"
+            className="grid size-7 flex-none place-items-center rounded-[8px] bg-[#e3ede5] text-brand-foreground"
           >
             <Check className="size-3.5" strokeWidth={3} />
           </span>

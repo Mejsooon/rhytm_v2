@@ -114,12 +114,6 @@ describe("tokeny globals.css", () => {
     expect(css).toContain('font-feature-settings: "cv11"');
   });
 
-  it("--tabbar-h: 56 px treści paska + max(8 px, safe-area)", () => {
-    expect(css).toMatch(
-      /--tabbar-h:\s*calc\(56px \+ max\(8px, env\(safe-area-inset-bottom\)\)\)/,
-    );
-  });
-
   it("ograniczony ruch, gdy system o to prosi", () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*animation-duration:\s*\.01ms !important[\s\S]*transition-duration:\s*\.01ms !important/);
   });
@@ -135,33 +129,13 @@ describe("tokeny globals.css", () => {
     expect(body).toMatch(/font-size:\s*14px/);
   });
 
-  it("narzędzia CM-BASE telefonu (@utility) z wartościami z makiet CM*", () => {
-    const narzedzie = (nazwa: string) => {
-      const m = css.match(new RegExp(`@utility ${nazwa} \\{([\\s\\S]*?)\\n\\}`));
-      expect(m, nazwa).not.toBeNull();
-      return m?.[1] ?? "";
-    };
-    const wszystkie = ["m-head", "m-title", "m-row", "m-grab", "m-step", "m-fab", "m-hit", "m-stats", "m-stat", "m-stat-v", "m-sec-h", "m-plan-block"];
-    for (const n of wszystkie) narzedzie(n);
-    expect(narzedzie("m-head")).toContain("min-height: 52px");
-    expect(narzedzie("m-head")).toContain("padding: 0 12px 0 16px");
-    expect(narzedzie("m-head")).toContain("border-bottom: 1px solid var(--border)");
-    expect(narzedzie("m-title")).toContain("font-size: 18px");
-    expect(narzedzie("m-title")).toContain("letter-spacing: -.011em");
-    expect(narzedzie("m-row")).toContain("min-height: 48px");
-    expect(narzedzie("m-row")).toMatch(/&:last-child \{\s*border-bottom: 0;/);
-    expect(narzedzie("m-grab")).toContain("width: 36px");
-    expect(narzedzie("m-grab")).toContain("background: rgba(0, 0, 0, .14)");
-    expect(narzedzie("m-step")).toMatch(/& button \{[^}]*width: 44px;[^}]*height: 44px;/);
-    expect(narzedzie("m-step")).toMatch(/& span \{[^}]*min-width: 48px;/);
-    expect(narzedzie("m-fab")).toContain("width: 56px");
-    expect(narzedzie("m-fab")).toContain("height: 56px");
-    expect(narzedzie("m-fab")).toContain("position: fixed");
-    expect(narzedzie("m-fab")).toContain("bottom: calc(var(--tabbar-h) + 20px)");
-    expect(narzedzie("m-hit")).toMatch(/&::before \{[^}]*inset: -14px;/);
-    expect(narzedzie("m-stats")).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
-    expect(narzedzie("m-stat-v")).toContain("font-size: 22px");
-    expect(narzedzie("m-plan-block")).toContain("min-height: 56px");
+  it("narzędzie m-row (@utility) z wartościami z makiet CM-BASE, a html ma min. 800 px", () => {
+    const m = css.match(/@utility m-row \{([\s\S]*?)\n\}/);
+    expect(m).not.toBeNull();
+    expect(m?.[1]).toContain("min-height: 48px");
+    expect(m?.[1]).toMatch(/&:last-child \{\s*border-bottom: 0;/);
+    expect(css).not.toMatch(/@utility m-(head|title|grab|step|hit|stats?|stat-v|sec-h|plan-block|auth-card) /);
+    expect(css).toMatch(/html \{\s*min-width: 800px;/);
     // „*/” w środku komentarza (np. ścieżka z gwiazdką) zamyka go za wcześnie i psuje cały arkusz
     expect(css.split("/*").length).toBe(css.split("*/").length);
   });
@@ -170,7 +144,7 @@ describe("tokeny globals.css", () => {
 // Ręcznie stylowane checkboxy, radia i pola poza kontrolkami: obrys ≥ 3:1 (WCAG 1.4.11)
 it("ręczne checkboxy i pola mają obrys 3:1, a błąd sejfu pełną czerwień", () => {
   const czytaj = (p: string) => readFileSync(join(process.cwd(), "src/features", p), "utf8");
-  for (const p of ["today/today-habits.tsx", "today/mobile/m-today.tsx", "habits/mobile/m-habits.tsx", "sport/gym-dialogs.tsx"]) {
+  for (const p of ["today/today-habits.tsx", "sport/gym-dialogs.tsx"]) {
     expect(czytaj(p), p).not.toMatch(/border-black\/(20|25|30)(?!\d)/);
     expect(czytaj(p), p).toContain("border-field-border");
   }

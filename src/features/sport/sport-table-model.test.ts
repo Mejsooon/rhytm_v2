@@ -8,9 +8,6 @@ import {
   tableCells,
   applyView,
   headlineStats,
-  monthTotals,
-  ownSport,
-  phoneSubline,
   nextTraining,
   recentRecords,
   sportStatus,
@@ -257,37 +254,5 @@ describe("sportSubline", () => {
   });
   it("bez rekordów i bez innych sportów pomija te części", () => {
     expect(sportSubline([], DZIS, 0)).toBe("Grudzień: 0,0 km biegu · 0 treningów na siłowni");
-  });
-});
-
-describe("telefon: Twój sport i liczby nagłówka", () => {
-  it("ownSport: tylko jeden włączony inny sport", () => {
-    expect(ownSport({ run: { on: true, goal: null }, gym: { on: true, goal: null } })).toBeNull();
-    expect(ownSport({ run: { on: false, goal: null }, gym: { on: false, goal: null }, "pole dance": { on: true, goal: 2 } })).toBe("pole dance");
-    expect(ownSport({ run: { on: false, goal: null }, gym: { on: false, goal: null }, tenis: { on: true, goal: null }, joga: { on: true, goal: null } })).toBeNull();
-    expect(ownSport({ run: { on: true, goal: null }, gym: { on: false, goal: null }, tenis: { on: true, goal: null } })).toBeNull();
-    expect(ownSport(undefined)).toBeNull();
-  });
-
-  it("phoneSubline: km, siłownie i inne z bieżącego miesiąca", () => {
-    const items = [
-      poz({ date: "2026-12-01", distanceKm: 10.4, durationS: 3600 }),
-      poz({ key: "g1", kind: "gym", title: "Push", date: "2026-12-01" }),
-      poz({ key: "o1", kind: "other", title: "Tenis", date: "2026-12-01" }),
-      poz({ key: "p1", kind: "gym", title: "Pull", date: "2026-12-05", planned: true }),
-      poz({ key: "x", date: "2026-11-20", distanceKm: 5, durationS: 1800 }),
-    ];
-    expect(phoneSubline(items, DZIS)).toBe("Grudzień: 10,4 km · 1 siłownia · 1 inny");
-    expect(phoneSubline([], DZIS)).toBe("Grudzień: 0,0 km");
-  });
-
-  it("monthTotals: tylko wykonane z bieżącego miesiąca", () => {
-    const items = [
-      poz({ date: "2026-12-01", distanceKm: 6, durationS: 1800 }),
-      poz({ key: "g1", kind: "gym", date: "2026-12-01", durationS: 3600 }),
-      poz({ key: "p1", date: "2026-12-05", planned: true, distanceKm: 10 }),
-      poz({ key: "x", date: "2026-11-20", distanceKm: 5, durationS: 1800 }),
-    ];
-    expect(monthTotals(items, DZIS)).toEqual({ km: 6, done: 2, durationS: 5400 });
   });
 });

@@ -66,29 +66,23 @@ describe("404", () => {
     render(<NotFound />);
     const liczba = screen.getByText("404", { selector: "span" });
     expect(liczba).toHaveClass(
-      "text-[64px]",
+      "text-[96px]",
       "font-semibold",
       "tabular-nums",
       "leading-none",
     );
     expect(liczba).not.toHaveClass("font-mono");
     expect(screen.getByRole("heading", { level: 1 })).toHaveClass(
-      "text-[22px]",
+      "text-[26px]",
       "font-semibold",
     );
   });
 
-  it("przyciski „Wróć do Dziś” (primary) i „Szukaj ⌘K” (otwiera okno) w rozmiarze z makiety", () => {
+  it("przycisk „Wróć do Dziś” (primary) w rozmiarze z makiety", () => {
     render(<NotFound />);
     const wroc = screen.getByRole("link", { name: "Wróć do Dziś" });
     expect(wroc).toHaveAttribute("href", "/dzis");
     expect(wroc).toHaveClass("bg-primary", "h-8");
-    const szukaj = screen.getByRole("button", { name: /Szukaj/ });
-    expect(szukaj).not.toHaveAttribute("aria-disabled");
-    expect(szukaj).toHaveClass("h-8");
-    const kbd = screen.getByText("⌘K");
-    expect(kbd.tagName).toBe("KBD");
-    expect(kbd).not.toHaveClass("font-mono");
   });
 
   it("link do kosza zostaje (/ustawienia/kosz)", () => {
@@ -99,7 +93,7 @@ describe("404", () => {
     );
   });
 
-  it("web: przycisk „Otwórz kosz” i karta „Czego szukasz?”", () => {
+  it("przycisk „Otwórz kosz” i karta „Czego szukasz?”", () => {
     render(<NotFound />);
     expect(screen.getByRole("link", { name: "Otwórz kosz" })).toHaveAttribute("href", "/ustawienia/kosz");
     expect(screen.getByRole("heading", { name: "Czego szukasz?" })).toBeInTheDocument();

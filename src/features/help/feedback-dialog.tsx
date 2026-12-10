@@ -99,7 +99,6 @@ export function FeedbackDialog({
       description={
         wyslane ? `Jeśli kontakt był zaznaczony, odpiszemy na ${email ?? "adres Twojego konta"}.` : "Czytamy każdą."
       }
-      descriptionClassName="max-[799px]:block"
       footer={
         wyslane ? (
           <Button variant="primary" onClick={onClose}>
@@ -134,7 +133,7 @@ export function FeedbackDialog({
               maxLength={4000}
               onChange={(e) => setTekst(e.target.value)}
               placeholder={POLE[kind].ph}
-              className={cn(FIELD, "h-auto min-h-[120px] resize-y py-2.5 leading-normal max-[799px]:h-auto")}
+              className={cn(FIELD, "h-auto min-h-[120px] resize-y py-2.5 leading-normal")}
             />
           </label>
           {kind === "bug" && (

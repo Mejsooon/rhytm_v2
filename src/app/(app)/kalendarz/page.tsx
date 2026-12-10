@@ -46,21 +46,21 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
     parametry.widok === "dzien" ||
     parametry.widok === "tydzien" ||
     parametry.widok === "miesiac";
-  // ?widok=agenda: zakładka „Agenda” na webie (14 dni od `data`); telefon zostaje przy dniu
+  // ?widok=agenda: zakładka „Agenda” (14 dni od `data`)
   const agenda = parametry.widok === "agenda";
-  // Bez `widok` w adresie web otwiera widok z ustawień (telefon zostaje przy dniu)
+  // Bez `widok` w adresie otwiera się widok z ustawień
   const view = agenda ? "tydzien" : jawnyWidok ? widokZAdresu : ustawienia.view;
-  // Dzień na telefonie pokazuje pasek tygodnia z kropkami, więc dane obejmują cały tydzień
+  // Dzień pokazuje pasek tygodnia z kropkami, więc dane obejmują cały tydzień
   const tydzienLubWidok = viewRange(
     view === "dzien" ? "tydzien" : view,
     date,
     profil.weekStart,
   );
-  // Agenda potrzebuje 14 dni od `data`; tydzień zostaje dla dnia na telefonie (zaczyna się nie później niż `data`)
+  // Agenda potrzebuje 14 dni od `data`; tydzień zostaje dla dnia (zaczyna się nie później niż `data`)
   const zakres = agenda
     ? { from: tydzienLubWidok.from, to: addDays(date, 13) }
     : tydzienLubWidok;
-  // Odnowienia subskrypcji wczytuje tylko ta strona (Dziś ich nie wczytuje); web i telefon dostają te same, równolegle z kalendarzem
+  // Odnowienia subskrypcji wczytuje tylko ta strona (Dziś ich nie wczytuje); równolegle z kalendarzem
   const [dane, odnowienia] = await Promise.all([
     loadCalendar(supabase, user.id, zakres, profil),
     loadRenewals(supabase, user.id, zakres),
@@ -86,7 +86,6 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
   return (
     <CalendarView
       view={view}
-      hasExplicitView={jawnyWidok}
       date={date}
       today={dzis}
       nowMinutes={teraz}

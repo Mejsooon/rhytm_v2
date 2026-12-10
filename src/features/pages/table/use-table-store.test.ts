@@ -294,7 +294,7 @@ describe("useTableStore", () => {
     });
   });
 
-  describe("zapis wiersza w toku (arkusz telefonu)", () => {
+  describe("zapis wiersza w toku (arkusz wiersza)", () => {
     it("drugi zapis w trakcie pierwszego: toast „Poczekaj, zapisuję poprzednią zmianę.” zamiast cichego false", async () => {
       const b = blok();
       const autor = b.fields.find((f) => f.name === "Autor")!;
@@ -399,7 +399,7 @@ describe("useTableStore", () => {
       expect(result.current.rows).toHaveLength(3);
     });
 
-    it("checkbox z default_checked daje nowemu wierszowi true (addRowInline i addRowDraft)", async () => {
+    it("checkbox z default_checked daje nowemu wierszowi true", async () => {
       const b = stronaTestowa("subscriptions", "Subskrypcje", []).blocks[0];
       const aktywna = b.fields.find((f) => f.name === "Aktywna")!;
       const kategoria = b.fields.find((f) => f.name === "Kategoria")!;
@@ -415,10 +415,6 @@ describe("useTableStore", () => {
         [kategoria.id]: kategoria.config.default_option,
         [aktywna.id]: true,
       });
-      await act(async () => {
-        await result.current.addRowDraft();
-      });
-      expect(result.current.editing?.values[aktywna.id]).toBe(true);
     });
 
     it("błąd zwraca null i pokazuje toast", async () => {

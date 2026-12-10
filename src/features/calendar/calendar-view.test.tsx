@@ -51,14 +51,10 @@ vi.mock("@/features/tasks/actions", () => ({
 vi.mock("sonner", () => ({ toast: Object.assign(toastShow, { error: toastError, dismiss: toastDismiss }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, refresh }) }));
 
-// Układ telefonu (te same bloki w DOM) ma własny plik testów; tu sprawdzamy web
-vi.mock("./mobile/m-calendar-day", () => ({ MCalendarDay: () => null }));
-vi.mock("./mobile/m-calendar-week", () => ({ MCalendarWeek: () => null }));
-vi.mock("./mobile/m-calendar-month", () => ({ MCalendarMonth: () => null }));
 
 import { CalendarView } from "./calendar-view";
 import type { CalendarData, RenewalsData } from "./load-calendar";
-import { planZSzablonu, trening } from "./mobile/fixtures";
+import { planZSzablonu, trening } from "./fixtures";
 
 function blok(id: string, title: string, categoryId: string) {
   return {

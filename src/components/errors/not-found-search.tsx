@@ -25,7 +25,7 @@ export function NotFoundSearch() {
   const trafienia = przycieta ? STRONY.filter((s) => `${s.tytul} ${s.opis}`.toLowerCase().includes(male)) : STRONY.slice(0, 6);
 
   return (
-    <section aria-labelledby="nf-t" className="overflow-hidden rounded-lg border border-border bg-white shadow-card max-[799px]:hidden">
+    <section aria-labelledby="nf-t" className="overflow-hidden rounded-lg border border-border bg-white shadow-card">
       <div className="flex items-center justify-between gap-3 px-4 pt-4">
         <h2 id="nf-t" className="m-0 text-base font-semibold">
           Czego szukasz?

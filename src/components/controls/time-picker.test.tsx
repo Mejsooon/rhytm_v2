@@ -217,7 +217,6 @@ describe("TimePicker — wyzwalacz", () => {
       "shadow-xs",
       "px-[11px]",
       "tabular-nums",
-      "max-[799px]:h-11",
     );
     expect(przycisk.className).not.toContain("font-mono");
     const ikony = przycisk.querySelectorAll("svg");

@@ -13,7 +13,7 @@ describe("Kosz (web)", () => {
   it("kontener na całą szerokość do 1400 px, bez centrowania, odstęp 20 px", () => {
     render(<KoszPage />);
     const kontener = screen.getByRole("heading", { name: "Kosz" }).parentElement!.parentElement!;
-    expect(kontener).toHaveClass("max-w-[1400px]", "min-[800px]:gap-5");
+    expect(kontener).toHaveClass("max-w-[1400px]", "gap-5");
     expect(kontener).not.toHaveClass("mx-auto");
   });
 });

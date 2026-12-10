@@ -42,7 +42,6 @@ vi.mock("./sidebar-state", () => ({
   SidebarStateProvider: ({ children }: { children: React.ReactNode }) =>
     children,
 }));
-vi.mock("./tab-bar", () => ({ TabBar: () => null }));
 vi.mock("@/features/search/command-menu", () => ({ CommandMenu: () => null }));
 vi.mock("@/features/plan/limit-dialog", () => ({ LimitDialog: () => null }));
 
@@ -82,7 +81,7 @@ describe("AppShell", () => {
       error: null,
     });
     const { container } = render(await powloka());
-    expect(container.querySelector("main#tresc")).toHaveClass("min-[800px]:bg-[#fafafa]");
+    expect(container.querySelector("main#tresc")).toHaveClass("bg-[#fafafa]");
   });
 
   it("konto aktywne → powłoka się renderuje", async () => {

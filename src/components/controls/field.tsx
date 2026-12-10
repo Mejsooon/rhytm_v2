@@ -22,10 +22,10 @@ export function MonoLabel({
   );
 }
 
-// Klasy pola wg .inp z coss.css: 32 px (na telefonie 44 px), promień 10 px, cień xs,
+// Klasy pola wg .inp z coss.css: 32 px, promień 10 px, cień xs,
 // fokus: ramka ring + halo 3 px; błąd: czerwona ramka (aria-invalid)
 export const FIELD =
-  "block h-8 w-full min-w-0 rounded-md border border-field-border bg-white bg-clip-padding px-[11px] text-sm font-normal text-foreground shadow-xs outline-none transition-[box-shadow,border-color] duration-150 placeholder:text-faint-foreground focus:border-ring focus:shadow-halo aria-[invalid=true]:border-destructive-strong aria-[invalid=true]:focus:shadow-[0_0_0_3px_rgba(239,68,68,.16)] disabled:cursor-not-allowed disabled:opacity-[.64] max-[799px]:h-11 max-[799px]:text-base";
+  "block h-8 w-full min-w-0 rounded-md border border-field-border bg-white bg-clip-padding px-[11px] text-sm font-normal text-foreground shadow-xs outline-none transition-[box-shadow,border-color] duration-150 placeholder:text-faint-foreground focus:border-ring focus:shadow-halo aria-[invalid=true]:border-destructive-strong aria-[invalid=true]:focus:shadow-[0_0_0_3px_rgba(239,68,68,.16)] disabled:cursor-not-allowed disabled:opacity-[.64]";
 
 // Pole tekstowe z etykietą (.inp z coss.css)
 export function TextField({
@@ -47,7 +47,7 @@ export function TextField({
   const inputId = id ?? autoId;
   const opisId = error || hint ? `${inputId}-opis` : undefined;
   return (
-    <div className="flex flex-col gap-1.5 text-[13px] font-medium max-[799px]:text-[13px]">
+    <div className="flex flex-col gap-1.5 text-[13px] font-medium">
       <label htmlFor={inputId}>{label}</label>
       <div className="relative">
         <input
@@ -57,7 +57,7 @@ export function TextField({
           className={cn(
             "peer",
             FIELD,
-            webPlaceholder && "min-[800px]:placeholder:text-transparent",
+            webPlaceholder && "placeholder:text-transparent",
             className,
           )}
           {...props}
@@ -65,7 +65,7 @@ export function TextField({
         {webPlaceholder && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-[11px] -translate-y-1/2 text-sm leading-[1.21] text-faint-foreground opacity-0 peer-placeholder-shown:opacity-100 max-[799px]:hidden"
+            className="pointer-events-none absolute top-1/2 left-[11px] -translate-y-1/2 text-sm leading-[1.21] text-faint-foreground opacity-0 peer-placeholder-shown:opacity-100"
           >
             {webPlaceholder}
           </span>

@@ -258,7 +258,7 @@ function HabitForm({
           options={TRYBY}
         />
         {tryb === "weekdays" && (
-          <div className="flex flex-wrap gap-1.5 font-normal max-[799px]:gap-1">
+          <div className="flex flex-wrap gap-1.5 font-normal">
             {kolejnosc.map((numer) => {
               const wybrany = dni.includes(numer);
               return (
@@ -275,9 +275,9 @@ function HabitForm({
                     )
                   }
                   // 36 px, promień 10 px (jak dni w oknie bloku); wybrany jak przycisk główny,
-                  // pozostałe jak .btn; na telefonie cel 44 px
+                  // pozostałe jak .btn
                   className={cn(
-                    "size-9 cursor-pointer rounded-md border bg-clip-padding text-[13px] font-medium outline-none focus-visible:shadow-focus max-[799px]:size-11",
+                    "size-9 cursor-pointer rounded-md border bg-clip-padding text-[13px] font-medium outline-none focus-visible:shadow-focus",
                     wybrany
                       ? "border-primary bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_1px_2px_rgba(24,24,27,.24)]"
                       : "border-input bg-white text-soft-foreground shadow-xs",

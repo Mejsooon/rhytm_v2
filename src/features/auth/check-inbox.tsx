@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
@@ -10,9 +10,8 @@ import { cn } from "@/lib/utils";
 import type { AuthFormState } from "./actions";
 
 // Stan „Sprawdź skrzynkę”: ikona, tekst, „Wyślij ponownie” z odliczaniem.
-// kind="signup" — CRegister.dc.html / CMCheckEmail.dc.html (koperta, tekst o potwierdzeniu);
-// kind="reset" — CForgot.dc.html / CMForgot.dc.html (na telefonie zielony „ptaszek” w kafelku, własny tekst i slot `before`).
-// Na telefonie treść jest kartą `.empty` (m-auth-card), stąd klasy `max-[799px]:`.
+// kind="signup" — CRegister.dc.html (koperta, tekst o potwierdzeniu);
+// kind="reset" — CForgot.dc.html (własny tekst i slot `before`).
 export function CheckInbox({
   onResend,
   cooldownSeconds = 60,
@@ -76,49 +75,31 @@ export function CheckInbox({
   const reset = kind === "reset";
 
   return (
-    <div className={cn("flex flex-col items-center gap-3.5 text-center max-[799px]:m-auth-card max-[799px]:gap-2 max-[799px]:px-5 max-[799px]:py-7", reset && "min-[800px]:gap-4")}>
-      {/* Kafelek ikony 40 px (.empty-ic z makiet); w resecie na telefonie zielony „ptaszek” zamiast koperty */}
-      <span
-        className={cn(
-          "flex size-10 items-center justify-center rounded-md border border-border bg-white text-muted-foreground shadow-xs",
-          reset && "max-[799px]:text-success",
-        )}
-      >
-        <Mail
-          aria-hidden="true"
-          className={cn("size-5", reset && "max-[799px]:hidden")}
-          strokeWidth={2}
-        />
-        {reset && (
-          <Check
-            aria-hidden="true"
-            className="size-5 min-[800px]:hidden"
-            strokeWidth={2}
-          />
-        )}
+    <div className={cn("flex flex-col items-center gap-3.5 text-center", reset && "gap-4")}>
+      {/* Kafelek ikony 40 px (.empty-ic z makiet) */}
+      <span className="flex size-10 items-center justify-center rounded-md border border-border bg-white text-muted-foreground shadow-xs">
+        <Mail aria-hidden="true" className="size-5" strokeWidth={2} />
       </span>
-      <h1 className="m-0 text-xl font-semibold max-[799px]:mt-2 max-[799px]:text-lg max-[799px]:tracking-[-0.011em]">
+      <h1 className="m-0 text-xl font-semibold">
         Sprawdź skrzynkę
       </h1>
-      <p className="m-0 leading-normal text-muted-foreground max-[799px]:max-w-[290px]">
+      <p className="m-0 leading-normal text-muted-foreground">
         {description ??
           "Jeśli adres jest poprawny, wysłaliśmy na niego link potwierdzający. Link wygasa po 1 godzinie."}
       </p>
       {before}
       <form
         onSubmit={ponownie}
-        className="flex flex-col items-center max-[799px]:w-full"
+        className="flex flex-col items-center"
       >
         <TurnstileWidget resetKey={odnowienia} />
         <Button
           type="submit"
           disabled={pozostalo > 0 || wysylanie}
-          className="max-[799px]:w-full max-[799px]:border-transparent max-[799px]:bg-transparent max-[799px]:shadow-none"
         >
           Wyślij ponownie
           {pozostalo > 0 && (
-            // Na telefonie licznik jako plakietka `bdg sec num` (CMCheckEmail)
-            <span className="tabular-nums text-muted-foreground max-[799px]:inline-flex max-[799px]:h-[18px] max-[799px]:items-center max-[799px]:rounded-sm max-[799px]:bg-muted max-[799px]:px-[5px] max-[799px]:text-xs max-[799px]:text-foreground">
+            <span className="tabular-nums text-muted-foreground">
               {licznik}
             </span>
           )}

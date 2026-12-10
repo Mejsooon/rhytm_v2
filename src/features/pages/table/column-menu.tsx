@@ -20,10 +20,7 @@ import {
 
 import {
   ActionPopover,
-  Button,
-  Chip,
   FIELD,
-  FormDialog,
   MENU_ITEM,
   MENU_ITEM_DANGER,
   MENU_LABEL,
@@ -40,14 +37,14 @@ import { NAZWY_PODSUMOWAN } from "./summary-cell";
 const POZYCJA = cn(MENU_ITEM, "disabled:cursor-not-allowed disabled:opacity-[.64] disabled:hover:bg-transparent");
 // Ikona pozycji: lucide 16 px w kolorze muted-foreground
 const IKONA = "size-4 flex-none text-muted-foreground";
-// Podmenu (.pop): obok menu, odstęp 8 px (w prawo albo w lewo, gdy brakuje miejsca); na telefonie pod pozycją
+// Podmenu (.pop): obok menu, odstęp 8 px (w prawo albo w lewo, gdy brakuje miejsca)
 const PODMENU =
-  "absolute top-0 z-10 w-[210px] rounded-lg border border-border bg-white bg-clip-padding p-1 shadow-lg max-[799px]:static max-[799px]:mt-1 max-[799px]:w-auto max-[799px]:shadow-none";
+  "absolute top-0 z-10 w-[210px] rounded-lg border border-border bg-white bg-clip-padding p-1 shadow-lg";
 
 // Menu kolumny z ColumnMenu.dc.html: nazwa, „Typ: … ›”, sort, „Filtruj po tym polu”, „Grupuj po tym polu” (Wybór,
 // Status; S2Table), „Podsumowanie … ›”,
 // „Pokaż w kalendarzu” (tylko Data), „Ukryj kolumnę” i „Usuń pole”. Wyzwalaczem jest nagłówek kolumny;
-// podmenu (typy, podsumowania) otwierają się obok menu, na telefonie pod pozycją.
+// podmenu (typy, podsumowania) otwierają się obok menu.
 // Opcjonalnie (blok PageTable): „Przesuń w lewo / w prawo” i dla Wyboru sekcja „Opcje” z polem „Nowa opcja…”.
 // `locked` (stałe kolumny modułu Hasła): bez zmiany nazwy, typu, przesuwania i usuwania; nagłówek Sekretu
 // ma plakietkę „szyfr.” (S2Passwords.dc.html).
@@ -123,8 +120,6 @@ export function ColumnMenu({
   }
 
   const [nowaOpcja, setNowaOpcja] = React.useState("");
-  // Telefon: zamiast dymku arkusz „Kolumna” (decyzja w chwili otwarcia)
-  const [wArkuszu, setWArkuszu] = React.useState(false);
 
   const meta = FIELD_TYPE_META[field.type];
   const jestWyborem = field.type === "select" || field.type === "status";
@@ -191,7 +186,7 @@ export function ColumnMenu({
                     type="button"
                     aria-label={`Usuń opcję ${o.label}`}
                     onClick={() => onRemoveOption?.(o.id)}
-                    className="cursor-pointer border-0 bg-transparent p-0 pl-0.5 font-[inherit] text-inherit opacity-60 outline-none focus-visible:shadow-focus max-[799px]:min-h-11 max-[799px]:min-w-11"
+                    className="cursor-pointer border-0 bg-transparent p-0 pl-0.5 font-[inherit] text-inherit opacity-60 outline-none focus-visible:shadow-focus"
                   >
                     ×
                   </button>
@@ -523,16 +518,13 @@ export function ColumnMenu({
   );
 
   return (
-    <>
     <ActionPopover
-      open={open && !wArkuszu}
+      open={open}
       onOpenChange={(o) => {
         if (!o) {
           setPodmenu(null);
           if (!locked) zapiszNazwe();
         }
-        // Telefon (poniżej 800 px): zamiast dymku otwiera się arkusz „Kolumna”; sprawdzamy w chwili otwarcia
-        if (o) setWArkuszu(typeof window.matchMedia === "function" && window.matchMedia("(max-width: 799px)").matches);
         onOpenChange(o);
       }}
       width={260}
@@ -546,7 +538,7 @@ export function ColumnMenu({
           aria-expanded={open}
           // .colbtn: padding 3 × 6 px zjedzony ujemnym marginesem, tło rgba(0,0,0,.05) i ciemny tekst po najechaniu;
           // długa nazwa ucina się wielokropkiem w szerokości kolumny
-          className="-mx-1.5 -my-[3px] inline-flex max-w-[calc(100%+12px)] min-w-0 cursor-pointer items-center rounded-md border-0 bg-transparent px-1.5 py-[3px] font-[inherit] font-medium text-muted-foreground outline-none hover:bg-black/5 hover:text-foreground focus-visible:shadow-focus aria-expanded:bg-black/5 aria-expanded:text-foreground max-[799px]:min-h-11"
+          className="-mx-1.5 -my-[3px] inline-flex max-w-[calc(100%+12px)] min-w-0 cursor-pointer items-center rounded-md border-0 bg-transparent px-1.5 py-[3px] font-[inherit] font-medium text-muted-foreground outline-none hover:bg-black/5 hover:text-foreground focus-visible:shadow-focus aria-expanded:bg-black/5 aria-expanded:text-foreground"
         >
           {/* Ikona typu pola: 14 px, jasnoszara, odstęp 6 px jak w nagłówkach makiety */}
           <meta.Icon
@@ -649,107 +641,5 @@ export function ColumnMenu({
 {blokUsun}
       </div>
     </ActionPopover>
-
-      {/* Telefon (CMEditor, „Ustawienia kolumny”): arkusz „Kolumna” z „Gotowe”. Nazwa, typ pola jako chipy w 2 kolumnach,
-          przesuwanie i usuwanie jak w makiecie; reszta menu (sortowanie, filtr, podsumowanie, kalendarz, cykle, opcje,
-          ukrywanie) zostaje poniżej, żeby telefon niczego nie tracił względem webu. Stałe kolumny modułu bez typu, przesuwania i usuwania. */}
-      <FormDialog
-        open={open && wArkuszu}
-        onOpenChange={(o) => {
-          if (!o) {
-            setPodmenu(null);
-            if (!locked) zapiszNazwe();
-          }
-          onOpenChange(o);
-        }}
-        title="Kolumna"
-        phoneClose={false}
-        headerAction={
-          <Button
-            variant="ghost"
-            onClick={() => {
-              // Pole nazwy odmontuje się bez blur, więc zapisujemy nazwę przed zamknięciem
-              setPodmenu(null);
-              if (!locked) zapiszNazwe();
-              onOpenChange(false);
-            }}
-            className="font-semibold"
-          >
-            Gotowe
-          </Button>
-        }
-      >
-        <div className="flex flex-col gap-4 pb-6">
-          {locked ? (
-            <div className="text-base font-medium">{field.name}</div>
-          ) : (
-            <input
-              type="text"
-              value={nazwa}
-              onChange={(e) => setNazwa(e.target.value)}
-              onBlur={zapiszNazwe}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  e.currentTarget.blur();
-                }
-              }}
-              aria-label="Nazwa kolumny"
-              className={FIELD}
-            />
-          )}
-          {!locked && (
-            <>
-              <span className="text-xs font-medium text-muted-foreground">Typ pola</span>
-              <div className="grid grid-cols-2 gap-2">
-                {/* Sekret wybiera się tylko przy dodawaniu pola; zmiana typu z i na Sekret jest zablokowana */}
-                {(Object.keys(FIELD_TYPE_META) as FieldType[])
-                  .filter((t) => t !== "secret")
-                  .map((t) => (
-                    <Chip
-                      key={t}
-                      selected={t === field.type}
-                      disabled={field.isTitle || field.type === "secret" || staly}
-                      onClick={() => {
-                        if (t === field.type) return;
-                        wykonaj(() => onPickType(t));
-                      }}
-                      className="justify-start"
-                    >
-                      {React.createElement(FIELD_TYPE_META[t].Icon, {
-                        size: 16,
-                        "aria-hidden": true,
-                        className: "flex-none text-muted-foreground",
-                      })}
-                      {FIELD_TYPE_META[t].label}
-                    </Chip>
-                  ))}
-              </div>
-              {onMoveLeft && onMoveRight && (
-                <div className="grid grid-cols-2 gap-2">
-                  <Button disabled={firstColumn} onClick={() => wykonaj(onMoveLeft)}>
-                    ← W lewo
-                  </Button>
-                  <Button disabled={lastColumn} onClick={() => wykonaj(onMoveRight)}>
-                    W prawo →
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-          <div ref={menuRef} role="menu" aria-label={`Więcej opcji kolumny ${field.name}`} className="-mx-2 flex flex-col">
-            {blokOpcje}
-            {blokSortFiltr}
-            {blokPodsumowanie}
-            {blokUkryj}
-          </div>
-          {!locked && !staly && (
-            <Button variant="destructive-outline" disabled={field.isTitle} onClick={() => wykonaj(onDelete)}>
-              Usuń kolumnę
-            </Button>
-          )}
-        </div>
-      </FormDialog>
-    </>
   );
 }

@@ -49,26 +49,6 @@ describe("Stepper", () => {
     expect(onDec).not.toHaveBeenCalled();
   });
 
-  it("przyciski na telefonie mają fokus wewnątrz (ramka z overflow-hidden go nie utnie)", () => {
-    ustaw();
-    for (const nazwa of ["Zmniejsz Cel tygodniowy", "Zwiększ Cel tygodniowy"]) {
-      expect(screen.getByRole("button", { name: nazwa })).toHaveClass(
-        "max-[799px]:focus-visible:shadow-focus-inset",
-      );
-    }
-  });
-
-  it("telefon: przyciski 44×44 jak m-step, bez ramek i bez ucinania pierścienia fokusu", () => {
-    ustaw();
-    for (const nazwa of ["Zmniejsz Cel tygodniowy", "Zwiększ Cel tygodniowy"]) {
-      expect(screen.getByRole("button", { name: nazwa })).toHaveClass(
-        "max-[799px]:size-11",
-        "max-[799px]:border-0",
-        "max-[799px]:focus-visible:shadow-focus-inset",
-      );
-    }
-  });
-
   it("wide: jedna ramka na pełną szerokość, wartość bez font-mono", () => {
     ustaw({ wide: true });
     const grupa = screen.getByRole("group", { name: "Cel tygodniowy" });
@@ -87,10 +67,10 @@ describe("Stepper", () => {
   it("domyślny wariant bez zmian", () => {
     ustaw();
     expect(screen.getByRole("group", { name: "Cel tygodniowy" }).className).toBe(
-      "flex items-center gap-1.5 max-[799px]:inline-flex max-[799px]:gap-0 max-[799px]:overflow-hidden max-[799px]:rounded-md max-[799px]:border max-[799px]:border-field-border max-[799px]:shadow-xs",
+      "flex items-center gap-1.5",
     );
     expect(screen.getByText("25 km").className).toBe(
-      "inline-flex h-7 min-w-16 items-center justify-center rounded-md border border-field-border bg-white px-3 font-mono text-sm text-foreground shadow-xs max-[799px]:h-11 max-[799px]:min-w-12 max-[799px]:rounded-none max-[799px]:border-0 max-[799px]:px-2 max-[799px]:font-sans max-[799px]:tabular-nums max-[799px]:shadow-none",
+      "inline-flex h-7 min-w-16 items-center justify-center rounded-md border border-field-border bg-white px-3 font-mono text-sm text-foreground shadow-xs",
     );
   });
 });

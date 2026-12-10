@@ -14,7 +14,6 @@ import {
   MENU_ITEM,
   MENU_ITEM_DANGER,
   MENU_SEPARATOR,
-  StatusBadge,
   TextField,
   type IsoDate,
 } from "@/components/controls";
@@ -50,7 +49,7 @@ import { BulkBar } from "./bulk-bar";
 import { ColumnMenu } from "./column-menu";
 import { CsvImportDialog } from "./csv-import-dialog";
 import { FilterPopover } from "./filter-popover";
-import { MRowSheet } from "./mobile/m-row-sheet";
+import { RowSheet } from "./row-sheet";
 import { OptionBadge } from "./option-badge";
 import { SubscriptionCards } from "./subscription-cards";
 import { SummaryCell } from "./summary-cell";
@@ -59,55 +58,21 @@ import { PRZYCISK_PASKA, PRZYCISK_PASKA_ON, TableToolbar } from "./table-toolbar
 import { PREFIKS_TYMCZASOWY, useTableStore } from "./use-table-store";
 import { ViewTabs } from "./view-tabs";
 
-// Nagłówek tabeli (.th): 40 px, ikona typu i nazwa; liczby do prawej
-// Telefon (th-cell z CMEditor): 44 px, tło .02, linia pod spodem .08 i prawa linia komórki
+// Nagłówek tabeli (.th): 42 px, ikona typu i nazwa; liczby do prawej
 const NAGLOWEK =
-  "h-10 border-b border-border px-3 font-medium min-[800px]:h-[42px] min-[800px]:bg-subtle whitespace-nowrap text-muted-foreground max-[799px]:h-11 max-[799px]:border-r max-[799px]:border-b-black/[.08] max-[799px]:border-r-border max-[799px]:bg-black/[.02]";
+  "border-b border-border px-3 font-medium h-[42px] bg-subtle whitespace-nowrap text-muted-foreground";
 
 // Uchwyt zmiany szerokości (.colrs): 8 px na prawej krawędzi nagłówka, niebieska kreska 2 px po najechaniu,
-// przy fokusie z klawiatury i w trakcie przeciągania (data-on); na telefonie bez uchwytu
+// przy fokusie z klawiatury i w trakcie przeciągania (data-on)
 const UCHWYT_KOLUMNY =
-  "absolute top-0 -right-1 bottom-0 z-[3] w-2 cursor-col-resize touch-none outline-none after:absolute after:top-1.5 after:bottom-1.5 after:left-[3px] after:w-0.5 after:rounded-sm after:bg-transparent after:transition-colors after:duration-[120ms] after:content-[''] group-hover/kol:after:bg-[rgba(59,130,246,.6)] focus-visible:after:bg-[rgba(59,130,246,.6)] data-[on=true]:after:bg-[rgba(59,130,246,.6)] max-[799px]:hidden";
+  "absolute top-0 -right-1 bottom-0 z-[3] w-2 cursor-col-resize touch-none outline-none after:absolute after:top-1.5 after:bottom-1.5 after:left-[3px] after:w-0.5 after:rounded-sm after:bg-transparent after:transition-colors after:duration-[120ms] after:content-[''] group-hover/kol:after:bg-[rgba(59,130,246,.6)] focus-visible:after:bg-[rgba(59,130,246,.6)] data-[on=true]:after:bg-[rgba(59,130,246,.6)]";
 
-// Ramka tabeli (.frame): obramowanie 1,5 px (web od 800 px: 1 px, rgba(0,0,0,.08)), promień 12 px; w środku tabela z przewijaniem i stopka „Nowy wiersz”
-const RAMKA = "min-w-0 rounded-xl border-[1.5px] border-black/[.14] bg-white min-[800px]:border min-[800px]:border-black/[.08]";
+// Ramka tabeli (.frame): obramowanie 1 px rgba(0,0,0,.08), promień 12 px; w środku tabela z przewijaniem i stopka „Nowy wiersz”
+const RAMKA = "min-w-0 rounded-xl bg-white border border-black/[.08]";
 // Poziome przewijanie tabeli z cienkim suwakiem (.tbl-wrap)
 const RAMKA_PRZEWIJANA =
   "overflow-x-auto overflow-y-hidden rounded-t-xl [scrollbar-color:rgba(0,0,0,.2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-white [&::-webkit-scrollbar-thumb]:bg-black/[.18] [&::-webkit-scrollbar-thumb:hover]:bg-black/30 [&::-webkit-scrollbar-track]:bg-transparent";
 
-// Co moduł Hasła dostaje od tabeli na telefonie (prop `renderPhone`): te same wiersze i pola co tabela webu,
-// czyli jeden stan (bez drugiego wczytywania), oraz akcje magazynu i arkusza wiersza
-export type PhoneTableApi = {
-  fields: PageField[];
-  // Wiersze po filtrze modułu (wyszukiwarka i Kategoria), bez usuniętych
-  rows: PageRow[];
-  // Wszystkie żywe wiersze, bez filtrów (karty Subskrypcji)
-  allRows: PageRow[];
-  readOnly: boolean;
-  createOption: (field: PageField, label: string) => Promise<string | null>;
-  removeOption: (field: PageField, optionId: string) => Promise<boolean>;
-  // „Nowe hasło”: pusty szkic w arkuszu wiersza
-  newRow: () => void;
-  // „Edytuj”: arkusz wiersza z polami modułu
-  editRow: (row: PageRow) => void;
-  // Zapis jednej komórki od razu (arkusz MRowDetail), jak store.updateCell
-  updateCell: (row: PageRow, field: PageField, value: unknown) => Promise<boolean>;
-  // Wiersz od razu na serwerze (jak „Nowy wiersz” na webie); null przy błędzie (toast pokazany)
-  addRow: (values?: Record<string, unknown>) => Promise<PageRow | null>;
-  // Miękkie usunięcie jak na webie: toast „Usunięto” z „Cofnij”
-  deleteRow: (row: PageRow) => Promise<boolean>;
-  duplicateRow: (row: PageRow) => Promise<boolean>;
-  today: IsoDate;
-  // Tablica webu (BoardView) z wierszy telefonu dla przełącznika „Tablica”; karta woła onOpen (arkusz telefonu).
-  // null bez pola Wyboru albo Statusu
-  board: ((onOpen: (row: PageRow) => void) => React.ReactNode) | null;
-  // Hasło trafiło do schowka (bez tekstu): tabela planuje czyszczenie po 30 s tym samym mechanizmem co komórki webu.
-  // Zwraca false, gdy sejf zablokował się albo tabela zniknęła w trakcie zapisu (schowek wyczyszczony od razu).
-  planClipboardClear: () => boolean;
-};
-
-// Układ telefonu modułu (prop `renderPhone`) jako osobny komponent: funkcja renderująca dostaje akcje oparte na
-// refach tabeli (schowek), więc wywołujemy ją tu, a nie w ciele PageTable
 // Własny układ webu zamiast tabeli (Subskrypcje: widok „Karty”); tabela zostaje zamontowana, ale ukryta
 export type WebTableApi = {
   fields: PageField[];
@@ -119,20 +84,10 @@ export type WebTableApi = {
   exportCsv: () => void;
 };
 
-function UkladTelefonu({
-  render,
-  api,
-}: {
-  render: (api: PhoneTableApi) => React.ReactNode;
-  api: PhoneTableApi;
-}) {
-  return <>{render(api)}</>;
-}
-
 // Przycisk akcji wiersza (.row-del): widoczny po najechaniu na wiersz i przy fokusie w wierszu;
-// na telefonie zawsze, 44 px, #a3a3a3 (CMEditor); „pointer-events-auto” przebija regułę wiersza z [&_button]
+// „pointer-events-auto” przebija regułę wiersza z [&_button]
 const AKCJA_WIERSZA =
-  "opacity-0 transition-opacity duration-[120ms] group-focus-within/wiersz:opacity-100 group-hover/wiersz:opacity-100 focus-visible:opacity-100 max-[799px]:size-11 max-[799px]:rounded-none max-[799px]:text-faint-foreground max-[799px]:opacity-100 max-[799px]:pointer-events-auto!";
+  "opacity-0 transition-opacity duration-[120ms] group-focus-within/wiersz:opacity-100 group-hover/wiersz:opacity-100 focus-visible:opacity-100";
 
 // Pozycja menu „⋯”; wyłączona: opacity .64
 const POZYCJA = cn(MENU_ITEM, "disabled:cursor-not-allowed disabled:opacity-[.64] disabled:hover:bg-transparent");
@@ -157,7 +112,7 @@ function zrobioneOpcje(
 // pasek narzędzi (Tabela/Tablica, Grupuj, Filtruj, sort, Pola, szukajka, menu „⋯”), ramka z tabelą (zaznaczanie i „#”,
 // menu kolumn, „+” dodające pole, zwijane grupy, wiersze z komórkami edytowanymi wprost jak w Notion, kosz po najechaniu,
 // puste stany, podsumowania kolumn) i stopką ramki („Nowy wiersz” i „11 książek · …”) oraz pasek akcji zaznaczonych.
-// Na telefonie dotknięcie wiersza otwiera arkusz.
+// Karta tablicy otwiera arkusz wiersza.
 // Działa tylko na danych bloku — bez tytułu strony.
 // `module="passwords"` (moduł Hasła, S2Passwords.dc.html): stałe kolumny (menu kolumny zablokowane, bez „+”
 // dodającego kolumnę), kolumna „Akcje” z oczkiem i „Kopiuj hasło”, a przy zamkniętym sejfie cała tabela
@@ -168,7 +123,6 @@ export function PageTable({
   today,
   module,
   templateKey = null,
-  renderPhone,
   newRowRef,
   addRowRef,
   importRef,
@@ -183,11 +137,6 @@ export function PageTable({
   module?: "passwords";
   // Szablon strony bloku (strona Haseł: "passwords"); tabela bez zapisanych widoków dostaje te z szablonu
   templateKey?: TemplateKey | "passwords" | null;
-  // Układ telefonu z tego samego magazynu co tabela (moduł Hasła: CMPasswords; moduł Subskrypcje: MNSubs).
-  // Oba układy są w DOM:
-  // wynik funkcji widać poniżej 800 px, a tabelę webu (z paskiem, kartami i „Nowy wiersz”) tylko od 800 px.
-  // Arkusz wiersza (MRowSheet) i okna zostają wspólne.
-  renderPhone?: (api: PhoneTableApi) => React.ReactNode;
   // Przycisk główny w nagłówku strony („Dodaj książkę”): tabela wpisuje tu funkcję dodającą wiersz jak „Nowy wiersz”
   newRowRef?: React.RefObject<(() => void) | null>;
   // Okno w nagłówku strony („Dodaj subskrypcję”): dodaje wiersz z gotowymi wartościami; true = zapisany
@@ -284,15 +233,6 @@ export function PageTable({
     // Odszyfrowane hasła kafelków też nie zostają w pamięci po blokadzie
     setHasla(null);
   }
-  // Zmiana układu (próg 800 px) chowa odsłonięte sekrety, żeby tekst nie zostawał w ukrytym układzie
-  React.useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const zapytanie = window.matchMedia("(min-width: 800px)");
-    if (typeof zapytanie?.addEventListener !== "function") return;
-    const schowaj = () => setOdsloniete([]);
-    zapytanie.addEventListener("change", schowaj);
-    return () => zapytanie.removeEventListener("change", schowaj);
-  }, []);
   // Status widziany po await (po blokadzie nic nie trafia do schowka)
   const statusRef = React.useRef(vault.status);
   React.useEffect(() => {
@@ -316,7 +256,7 @@ export function PageTable({
     };
   }, []);
 
-  // Edycja w arkuszu (telefon); na webie komórki edytują się wprost
+  // Edycja w arkuszu (karta tablicy); w tabeli komórki edytują się wprost
   const [wArkuszu, setWArkuszu] = React.useState(false);
   // Moduł: zamknięty sejf kończy edycję w arkuszu (po odblokowaniu arkusz nie wraca sam ze starym szkicem)
   if (tylkoOdczyt && (wArkuszu || editing !== null)) {
@@ -370,11 +310,6 @@ export function PageTable({
     const v = effectiveView(settings);
     return searchRows(fields, visibleRows(fields, rows, { ...settings, filters: v.filters, sort: v.sort }, null, today), store.query);
   }, [fields, rows, settings, store.query, today]);
-  // Telefon (MSubs, MPasswords) nie zna zakładek webu ani szukajki: dostaje wiersze po samych filtrach i sorcie „Wszystkich”
-  const wierszeTelefonu = React.useMemo(
-    () => visibleRows(fields, rows, { ...settings, filters: settings.filters, sort: settings.sort }, null, today),
-    [fields, rows, settings, today],
-  );
   // Przypięty wiersz usunięty (kosz, odświeżenie): przypięcie znika, widok liczy się normalnie
   if (przypiety && !zywe.some((r) => r.id === przypiety.id)) setPrzypiety(null);
   const widoczneWiersze = React.useMemo(() => {
@@ -460,7 +395,7 @@ export function PageTable({
   // Podsumowanie w nagłówku grupy (klucz grupy → tekst). Szablon: średnia ocena „śr. ocena 4,1”, suma miesięczna
   // „96,98 zł / mies.” albo „najbliższy termin: nazwa · za 4 dni”. Bez szablonu: pierwsza widoczna kolumna
   // z podsumowaniem (poza polem grupy i samą liczbą wierszy), bez „Σ” i bez „—”.
-  // Funkcja, bo tablica telefonu liczy podsumowania z własnych wierszy (bez zakładki i szukajki webu)
+  // Funkcja, bo tablica liczy podsumowania z własnych wierszy
   const sumyDla = (grupyPodsumowan: typeof grupy, grupowanePo: string | null) => {
     const wynik = new Map<string, string>();
     const sz = podsumowaniaSzablonu.group;
@@ -591,7 +526,7 @@ export function PageTable({
   // Czyszczenie schowka po skopiowaniu hasła: plan nie trzyma skopiowanego tekstu. Schowek da się zapisać tylko
   // z fokusem, więc bez fokusu czekamy jednorazowo na powrót do karty. Nowe kopiowanie zastępuje stary plan.
   // Nie sprawdzamy, co jest w schowku (readText wymaga uprawnienia), więc czyszczenie nadpisuje go bezwarunkowo.
-  // Używają go komórki webu i lista telefonu. Zwraca false, gdy sejf zablokował się albo tabela zniknęła
+  // Używają go komórki tabeli. Zwraca false, gdy sejf zablokował się albo tabela zniknęła
   // w trakcie zapisu do schowka (czyścimy od razu).
   function zaplanujSchowek(): boolean {
     if (schowekRef.current) clearTimeout(schowekRef.current.timer);
@@ -624,18 +559,8 @@ export function PageTable({
     return true;
   }
 
-  // Telefon (poniżej 800 px) edytuje wiersz w arkuszu; sprawdzamy w chwili kliknięcia
-  function naTelefonie() {
-    return typeof window.matchMedia === "function" && window.matchMedia("(max-width: 799px)").matches;
-  }
-
-  // Telefon: szkic w arkuszu, jak dotąd. Web: wiersz najpierw na serwerze, potem kursor w tytule.
+  // Wiersz najpierw na serwerze, potem kursor w tytule.
   async function nowyWiersz() {
-    if (naTelefonie()) {
-      setWArkuszu(true);
-      void store.addRowDraft();
-      return;
-    }
     setDodawanie(true);
     // Kolejność widoczna w chwili kliknięcia; nowy wiersz stanie na jej końcu, także gdy filtr go odrzuca
     const kolejnosc = widoczneWiersze.map((r) => r.id);
@@ -697,7 +622,7 @@ export function PageTable({
         ? (edytowany.values[tytulowe.id] as string)
         : (tytulowe?.config.empty_label ?? "Bez tytułu");
 
-  // Tablica webu; telefon Projektów (MProjects, przełącznik „Tablica”) rysuje ją ze swoimi wierszami i arkuszem
+  // Tablica (BoardView); karta otwiera arkusz wiersza
   const tablicaDla = (wiersze: PageRow[], sumy: Map<string, string>, onOpen: (r: PageRow) => void) => (
     <BoardView
       fields={fields}
@@ -746,37 +671,7 @@ export function PageTable({
 
   return (
     <>
-      {renderPhone && (
-        <div className="min-[800px]:hidden">
-          <UkladTelefonu render={renderPhone} api={{
-            fields,
-            rows: wierszeTelefonu,
-            allRows: zywe,
-            readOnly: tylkoOdczyt,
-            createOption: store.createOption,
-            removeOption: store.removeOption,
-            newRow: () => {
-              setWArkuszu(true);
-              void store.addRowDraft();
-            },
-            editRow: (r) => {
-              setWArkuszu(true);
-              void store.startEdit(r);
-            },
-            updateCell: store.updateCell,
-            addRow: (values) => store.addRowInline(values),
-            deleteRow: (r) => store.removeRow(r),
-            duplicateRow: (r) => store.duplicateRows([r.id]),
-            today,
-            // Wiersze telefonu (bez zakładki i szukajki webu); szukajka MProjects tablicy nie zawęża
-            board: poleTablicy
-              ? (onOpen) => tablicaDla(wierszeTelefonu, sumyDla(groupRows(fields, wierszeTelefonu, poleTablicy.id), poleTablicy.id), onOpen)
-              : null,
-            planClipboardClear: () => zaplanujSchowek(),
-          }} />
-        </div>
-      )}
-      <div className={cn("flex min-w-0 flex-col gap-3", renderPhone && "max-[799px]:hidden")}>
+      <div className="flex min-w-0 flex-col gap-3">
         {renderWeb?.({
           fields,
           allRows: zywe,
@@ -876,10 +771,7 @@ export function PageTable({
               <FilterPopover
                 fields={fields}
                 filters={filtry}
-                today={today}
                 rows={zywe}
-                shown={widoczneWiersze.length}
-                total={zywe.length}
                 open={filtrOtwarty}
                 onOpenChange={setFiltrOtwarty}
                 onChange={(filters) => void store.patchView({ filters })}
@@ -891,31 +783,7 @@ export function PageTable({
                         void dodajWidok(true);
                       }
                 }
-                triggerClassName={cn(PRZYCISK_PASKA, filtry.length > 0 && PRZYCISK_PASKA_ON, "max-[799px]:border max-[799px]:border-input")}
-                // Telefon: sortowanie w tym samym arkuszu co filtr (zapis od razu do bieżącego widoku)
-                sort={widok.sort}
-                onSortChange={(sort) => void store.patchView({ sort })}
-                group={{
-                  value: widok.group_by ?? null,
-                  // Jak w menu „Grupuj”: widoczne kolumny poza Sekretem
-                  options: fields
-                    .filter((f) => f.type !== "secret" && !widok.hidden_field_ids.includes(f.id))
-                    .map((f) => ({
-                      id: f.id,
-                      label: f.name,
-                      how:
-                        f.type === "select" || f.type === "status" || f.type === "checkbox"
-                          ? "jak opcje"
-                          : f.type === "rating"
-                            ? "od najwyższej"
-                            : f.type === "date" || f.type === "renewal"
-                              ? "po miesiącach"
-                              : f.type === "recurring"
-                                ? "po przedziałach"
-                                : "po wartości",
-                    })),
-                  onChange: (id) => void store.setGroupBy(id),
-                }}
+                triggerClassName={cn(PRZYCISK_PASKA, filtry.length > 0 && PRZYCISK_PASKA_ON)}
               />
             }
             menu={
@@ -940,7 +808,7 @@ export function PageTable({
                     icon
                     aria-label="Menu tabeli"
                     aria-expanded={menuTabeli}
-                    className="size-[30px] aria-expanded:bg-accent max-[799px]:size-11"
+                    className="size-[30px] aria-expanded:bg-accent"
                   >
                     <Ellipsis aria-hidden="true" className="size-4" />
                   </Button>
@@ -1029,15 +897,15 @@ export function PageTable({
         {!tablica && (
         <div className={RAMKA}>
         <div className={RAMKA_PRZEWIJANA}>
-          {/* table-layout: fixed; --szerokosc-tabeli = suma kolumn + 56 px (kolumna „+” albo „Akcje” z koszem); od 800 px
-              klasa dolicza 76 px kolumn zaznaczania (36) i „#” (40), których na telefonie nie ma. Nie węższa niż ramka. */}
+          {/* table-layout: fixed; --szerokosc-tabeli = suma kolumn + 56 px (kolumna „+” albo „Akcje” z koszem);
+              klasa dolicza 76 px kolumn zaznaczania (36) i „#” (40). Nie węższa niż ramka. */}
           <table
-            className="w-[calc(var(--szerokosc-tabeli)+76px)] border-collapse text-sm max-[799px]:w-(--szerokosc-tabeli)"
+            className="w-[calc(var(--szerokosc-tabeli)+76px)] border-collapse text-sm"
             style={{ tableLayout: "fixed", "--szerokosc-tabeli": `${sumaSzerokosci + 56}px`, minWidth: "100%" } as React.CSSProperties}
           >
             <colgroup>
-              <col className="max-[799px]:hidden" style={{ width: 36 }} />
-              <col className="max-[799px]:hidden" style={{ width: 40 }} />
+              <col style={{ width: 36 }} />
+              <col style={{ width: 40 }} />
               {widocznePola.map((f, i) => (
                 <col key={f.id} style={{ width: szerokosci[i] }} />
               ))}
@@ -1047,7 +915,7 @@ export function PageTable({
             <thead>
               <tr>
                 {/* „Zaznacz wszystkie widoczne” (.ck) i „#” (szary, #a3a3a3) */}
-                <th scope="col" className={cn(NAGLOWEK, "w-9 pr-0 pl-3 max-[799px]:hidden")}>
+                <th scope="col" className={cn(NAGLOWEK, "w-9 pr-0 pl-3")}>
                   {!tylkoOdczyt && (
                     <span className="inline-flex align-middle">
                       <Checkbox
@@ -1058,7 +926,7 @@ export function PageTable({
                     </span>
                   )}
                 </th>
-                <th scope="col" className={cn(NAGLOWEK, "text-left font-normal text-faint-foreground max-[799px]:hidden")}>
+                <th scope="col" className={cn(NAGLOWEK, "text-left font-normal text-faint-foreground")}>
                   #
                 </th>
                 {widocznePola.map((f, kolumna) => {
@@ -1280,7 +1148,7 @@ export function PageTable({
                       <tr>
                         <td
                           colSpan={widocznePola.length + 3}
-                          className="h-9 border-b border-black/[.06] bg-[#fafafa] px-3 max-[799px]:px-2"
+                          className="h-9 border-b border-black/[.06] bg-[#fafafa] px-3"
                         >
                           <span className="flex items-center gap-2">
                             <Button
@@ -1327,19 +1195,6 @@ export function PageTable({
                       ? { opacity: 0.55 }
                       : undefined
                   }
-                  // Telefon: dotknięcie wiersza otwiera arkusz zamiast zmieniać komórkę (sprawdzamy w chwili dotknięcia)
-                  onClickCapture={(e) => {
-                    // Moduł przy zamkniętym sejfie: arkusz się nie otwiera
-                    if (!naTelefonie() || tylkoOdczyt) return;
-                    // Checkbox, plakietka Wyboru i kosz działają w wierszu od razu (CMEditor)
-                    if (e.target instanceof Element && e.target.closest("[data-m-akcja]")) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    // Wiersz w trakcie zapisu (tymczasowe id) store otworzy sam po odpowiedzi serwera
-                    if (editing?.rowId === r.id) return;
-                    setWArkuszu(true);
-                    void store.startEdit(r);
-                  }}
                   // Fokus w wierszu przypina go (pozycja i widoczność). Przejście z innego wiersza zostawia
                   // zapamiętaną kolejność, żeby przeliczenie nie przeniosło w DOM wiersza z fokusem.
                   onFocus={() => {
@@ -1357,12 +1212,11 @@ export function PageTable({
                     if (cel instanceof Element && cel.closest("tr")?.parentElement === e.currentTarget.parentElement) return;
                     setPrzypiety(null);
                   }}
-                  // Na telefonie pola i przyciski komórek nie łapią dotyku: dostaje go wiersz.
                   // Zaznaczony wiersz ma niebieskawe tło (tr.row.sel td: #f5f8ff)
-                  className="group/wiersz data-[zaznaczony=true]:[&>td]:bg-[#f5f8ff] max-[799px]:cursor-pointer max-[799px]:[&_a]:pointer-events-none max-[799px]:[&_button]:pointer-events-none max-[799px]:[&_input]:pointer-events-none"
+                  className="group/wiersz data-[zaznaczony=true]:[&>td]:bg-[#f5f8ff]"
                 >
                   {/* Zaznaczanie wiersza (.ck) i numer („#”, szary) — tylko web */}
-                  <td className="h-11 border-b border-border pr-0 pl-3 group-last/wiersz:border-b-0 max-[799px]:hidden">
+                  <td className="h-11 border-b border-border pr-0 pl-3 group-last/wiersz:border-b-0">
                     {!tylkoOdczyt && (
                       <span className="inline-flex align-middle">
                         <Checkbox
@@ -1379,7 +1233,7 @@ export function PageTable({
                       </span>
                     )}
                   </td>
-                  <td className="h-11 border-b border-border px-3 text-xs text-muted-foreground tabular-nums group-last/wiersz:border-b-0 max-[799px]:hidden">
+                  <td className="h-11 border-b border-border px-3 text-xs text-muted-foreground tabular-nums group-last/wiersz:border-b-0">
                     {nr}
                   </td>
                   {widocznePola.map((f) => (
@@ -1429,10 +1283,8 @@ export function PageTable({
                         size="xs"
                         icon
                         aria-label="Usuń wiersz"
-                        data-m-akcja=""
-                        // Telefon: bez potwierdzenia, z toastem „Cofnij” jak na webie (T17)
                         onClick={() => void store.removeRow(r)}
-                        className={cn(AKCJA_WIERSZA, "text-destructive-foreground hover:text-destructive-foreground max-[799px]:text-faint-foreground")}
+                        className={cn(AKCJA_WIERSZA, "text-destructive-foreground hover:text-destructive-foreground")}
                       >
                         <Trash2 aria-hidden="true" className="size-3.5" />
                       </Button>
@@ -1449,8 +1301,8 @@ export function PageTable({
             {saPodsumowania && (
               <tfoot>
                 <tr className="bg-black/[.02]">
-                  <td className="border-t border-border max-[799px]:hidden" />
-                  <td className="border-t border-border max-[799px]:hidden" />
+                  <td className="border-t border-border" />
+                  <td className="border-t border-border" />
                   {widocznePola.map((f) => (
                     <SummaryCell
                       key={f.id}
@@ -1468,14 +1320,14 @@ export function PageTable({
           </table>
         </div>
         {/* Stopka ramki: „Nowy wiersz” (.tb) i opis liczby wierszy („11 książek · 9 przeczytanych”); w module przy
-            zamkniętym sejfie bez przycisku. Telefon (CMEditor): plakietka z liczbą wierszy po prawej */}
+            zamkniętym sejfie bez przycisku */}
         <div className="flex min-h-12 items-center justify-between gap-3 border-t border-black/[.06] px-3 py-1.5 text-[13px] text-muted-foreground">
           {!tylkoOdczyt ? (
             <button
               type="button"
               disabled={dodawanie}
               onClick={() => void nowyWiersz()}
-              className={cn(PRZYCISK_PASKA, "-ml-2.5 disabled:cursor-not-allowed disabled:opacity-[.64] max-[799px]:h-11")}
+              className={cn(PRZYCISK_PASKA, "-ml-2.5 disabled:cursor-not-allowed disabled:opacity-[.64]")}
             >
               <Plus aria-hidden="true" className="size-3.5" />
               Nowy wiersz
@@ -1484,14 +1336,11 @@ export function PageTable({
             <span />
           )}
           {!tylkoOdczyt && (
-            <span className="mr-auto ml-3 text-[13px] max-[799px]:hidden">
+            <span className="mr-auto ml-3 text-[13px]">
               Kliknij komórkę, żeby ją zmienić. Enter zapisuje, Esc anuluje.
             </span>
           )}
-          <span className="tabular-nums max-[799px]:hidden">{tekstStopki}</span>
-          <StatusBadge tone="gray" className="min-[800px]:hidden">
-            {rowsLabel(widoczneWiersze.length)}
-          </StatusBadge>
+          <span className="tabular-nums">{tekstStopki}</span>
         </div>
         </div>
         )}
@@ -1542,7 +1391,7 @@ export function PageTable({
           />
         )}
 
-        <MRowSheet
+        <RowSheet
           open={editing !== null && wArkuszu}
           title={tytulArkusza}
           fields={widocznePola}

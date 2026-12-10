@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { DNI_PELNE, MIESIACE_DOP } from "@/features/calendar/mobile/pl";
+import { DNI_PELNE, MIESIACE_DOP } from "@/features/calendar/pl";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { rowsForm } from "@/features/pages/rows-label";

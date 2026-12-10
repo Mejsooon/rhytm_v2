@@ -200,6 +200,15 @@ describe("AppSidebar", () => {
     expect(screen.queryByText("Ulubione")).toBeNull();
   });
 
+  it("zdarzenie rhytm:dodaj-modul (z ⌘K) otwiera menu „+”", async () => {
+    render(<AppSidebar user={uzytkownik} pages={[]} />);
+    expect(screen.queryByRole("menu", { name: "Dostępne moduły" })).toBeNull();
+    act(() => {
+      window.dispatchEvent(new Event("rhytm:dodaj-modul"));
+    });
+    expect(await screen.findByRole("menu", { name: "Dostępne moduły" })).toBeInTheDocument();
+  });
+
   it("„+” przy Moduły pokazuje brakujące i ukryte moduły z katalogu; wybór woła addModule i blokuje przycisk", async () => {
     const user = userEvent.setup();
     let zakoncz: (v: unknown) => void = () => {};
@@ -523,6 +532,23 @@ describe("AppSidebar", () => {
     expect(reorderPages).toHaveBeenCalledWith(["b", "a"]);
   });
 
+  it("zdarzenie rhytm:dodaj-modul przy zwiniętym pasku rozwija go raz i otwiera menu „+”", async () => {
+    render(
+      <SidebarStateProvider initialCollapsed>
+        <AppSidebar user={uzytkownik} pages={[]} />
+      </SidebarStateProvider>,
+    );
+    expect(screen.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeInTheDocument();
+    act(() => {
+      window.dispatchEvent(new Event("rhytm:dodaj-modul"));
+    });
+    expect(await screen.findByRole("menu", { name: "Dostępne moduły" })).toBeInTheDocument();
+    // Pasek został rozwinięty i nie wrócił do zwiniętego
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeNull();
+    expect(screen.getByRole("menu", { name: "Dostępne moduły" })).toBeInTheDocument();
+  });
+
   it("rozwinięty pasek nie ma zwiniętej nawigacji", () => {
     render(
       <SidebarStateProvider initialCollapsed={false}>
@@ -550,11 +576,11 @@ describe("AppSidebar", () => {
     const szyna = screen.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" });
     expect(szyna).toHaveClass("bg-panel");
     expect(szyna).not.toHaveClass("bg-white");
-    // shadcn Sidebar w trybie ikon, szyna 56 px; poniżej 800 px ukryta CSS-em (bez arkusza mobilnego)
+    // shadcn Sidebar w trybie ikon, szyna 56 px (bez arkusza mobilnego)
     const pasek = szyna.closest("[data-slot=sidebar]")!;
     expect(pasek).toHaveAttribute("data-state", "collapsed");
     expect(pasek).toHaveAttribute("data-collapsible", "icon");
-    expect(pasek).toHaveClass("hidden", "min-[800px]:block");
+    expect(pasek).toHaveClass("block");
     expect(szyna.closest<HTMLElement>("[data-slot=sidebar-wrapper]")!.style.getPropertyValue("--sidebar-width-icon")).toBe("56px");
     expect(document.querySelector("[role=dialog]")).toBeNull();
     // Kreski między grupami szyny: 24 px (nadpisane w-full Separatora)

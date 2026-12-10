@@ -1,8 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { ChevronLeft, Lock, LockOpen, Plus } from "lucide-react";
+import { Lock, LockOpen, Plus } from "lucide-react";
 
 import { Button, StatusBadge } from "@/components/controls";
 import { EmptyModule, ModuleHeader } from "@/components/shell/module-header";
@@ -14,7 +13,6 @@ import { useVault } from "@/features/vault/vault-provider";
 import { VaultSetup } from "@/features/vault/vault-setup";
 import { VaultUnlockCard } from "@/features/vault/vault-unlock-card";
 import { cn } from "@/lib/utils";
-import { MPasswords } from "./mobile/m-passwords";
 
 // Ekran modułu Hasła (S2Passwords / S2Vault / S2VaultSetup.dc.html — warianty S2Table kind="passwords"):
 // nagłówek z okruszkami „Moduły / Hasła”, „Zablokuj teraz” (tylko odblokowany) i „Dodaj hasło”; pod nim tytuł
@@ -22,18 +20,12 @@ import { MPasswords } from "./mobile/m-passwords";
 // Praca / Studia / Prywatne, pasek z szukajką, grupowanie po Kategorii) w trybie modułu: stałe kolumny,
 // w menu „⋯” „Zresetuj sejf…”, stopka „N haseł · sekrety nie są przeszukiwane”. Stan sejfu:
 // - brak: tabela tylko do odczytu, a nad nią przyciemnienie i okno ustawiania hasła głównego (treść pod nim `inert`,
-//   fokus w „Hasło główne”, Esc z dowolnego miejsca zamyka; po „Anuluj” przycisk „Ustaw hasło główne”);
-//   telefon (CMVaultSetup): pełny ekran poza opakowaniem treści, a „Anuluj” prowadzi do listy stron,
+//   fokus w „Hasło główne”, Esc z dowolnego miejsca zamyka; po „Anuluj” przycisk „Ustaw hasło główne”),
 // - ladowanie: sama głowa strony, bez tabeli i bez nakładki (nie mignie tabela przed sprawdzeniem sejfu),
-// - telefon (CMVault, CMPasswords): przy „ladowanie” sam nagłówek z linkiem „Wstecz”, przy zablokowanym sejfie pełny
-//   ekran „Sejf jest zablokowany” (bez tabeli pod rozmyciem), przy odblokowanym lista `MPasswords` (MNPasswords) z tego samego
-//   magazynu co tabela (prop `renderPhone`). Układy webu i telefonu są oba w DOM, przełącza je CSS (800 px),
 // - zablokowany (S2Vault): tabela tylko do odczytu (sekrety jako „zablokowane”) pod rozmyciem, a na środku okno
 //   „Odblokuj sejf”; treść pod nakładką jest `inert` i `aria-hidden`, a wiersza tytułu nie ma (decyzja C1),
 // - odblokowany: tabela edytowalna,
 // - nieobslugiwany: baner z komunikatem i tabela tylko do odczytu.
-// Szukajka i chipy Kategorii telefonu to stan MPasswords (nie jest zapisywany); zawężają tylko listę telefonu,
-// po jawnych kolumnach Serwis, Login i URL (sekretów nie przeszukują). Web szuka szukajką paska tabeli.
 export function PasswordsView({ data }: { data: LoadedPage }) {
   const vault = useVault();
   const blok = data.blocks.find((b) => b.type === "table");
@@ -54,18 +46,14 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
   // Jeszcze nieznany stan sejfu: tabela ukryta (`hidden`), ale zamontowana, żeby po sprawdzeniu nie mignęła;
   // przy zamkniętym sejfie tabela jest widoczna (tylko do odczytu), a sekrety czyści sama tabela
   const bezTabeli = vault.status === "ladowanie";
-  // Telefon bez tabeli: sam nagłówek (ładowanie) albo ekran blokady (zablokowany)
-  const telefonBezTresci = vault.status === "ladowanie" || zablokowany;
   // Treść pod oknem (zamknięty sejf albo ustawianie hasła głównego) jest `inert` i `aria-hidden`
   const podOknem = zablokowany || ustawianie;
 
-  // Esc zamyka okno ustawiania na webie z dowolnego miejsca (treść pod spodem jest inert, więc fokus bywa na body);
-  // telefon ma pełny ekran z linkiem „Anuluj”, więc tam Esc nic nie robi
+  // Esc zamyka okno ustawiania z dowolnego miejsca (treść pod spodem jest inert, więc fokus bywa na body)
   React.useEffect(() => {
     if (!ustawianie) return;
     const naKlawisz = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (typeof window.matchMedia === "function" && !window.matchMedia("(min-width: 800px)").matches) return;
       setAnulowano(true);
     };
     document.addEventListener("keydown", naKlawisz);
@@ -75,47 +63,17 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
 
   return (
     <div className="relative flex min-w-0 flex-1 flex-col">
-      {/* Telefon (CMVault): nagłówek z linkiem „Wstecz” bez tytułu i, przy zablokowanym sejfie, pełny ekran odblokowania */}
-      {telefonBezTresci && (
-        <div className="flex min-h-0 flex-1 flex-col min-[800px]:hidden">
-          <header className="m-head px-2">
-            <Button variant="ghost" icon asChild>
-              <Link href="/wiecej" aria-label="Wstecz">
-                <ChevronLeft size={20} aria-hidden="true" />
-              </Link>
-            </Button>
-            <div className="flex-1" />
-            <span aria-hidden="true" className="w-11 flex-none" />
-          </header>
-          {zablokowany && <VaultUnlockCard ekran />}
-        </div>
-      )}
-      {/* Telefon, ustawianie hasła głównego (CMVaultSetup): nagłówek „Hasła” z linkiem „Wstecz” i pełny ekran,
-          poza opakowaniem, które jest wtedy `inert` pod oknem webu */}
-      {ustawianie && (
-        <div className="flex min-h-0 flex-1 flex-col min-[800px]:hidden">
-          <ModuleHeader title="Hasła" phoneOnly phoneBack={{ href: "/wiecej", label: "Wstecz" }} phoneCenterTitle />
-          <div className="px-4 py-4">
-            <VaultSetup ekran onCancel={() => setAnulowano(true)} />
-          </div>
-        </div>
-      )}
       {/* Opakowanie zawsze to samo (tabela się nie przemontowuje po odblokowaniu); pod oknem (zamknięty sejf,
-          ustawianie hasła głównego) `inert`. Telefon przy ładowaniu, zablokowanym sejfie i ustawianiu ma własny
-          ekran powyżej, więc to opakowanie chowa */}
+          ustawianie hasła głównego) `inert` */}
       <div
         inert={podOknem}
         aria-hidden={podOknem ? "true" : undefined}
-        className={cn("flex min-w-0 flex-1 flex-col", (telefonBezTresci || ustawianie) && "max-[799px]:hidden")}
+        className="flex min-w-0 flex-1 flex-col"
       >
-        {/* Telefon ma własny nagłówek: w MPasswords (odblokowany: „Zablokuj sejf”, „Dodaj hasło”) albo na ekranie
-            ładowania i blokady powyżej. Web (S2Passwords .topbar): „Zablokuj teraz” i główny „Dodaj hasło” */}
+        {/* S2Passwords .topbar: „Zablokuj teraz” i główny „Dodaj hasło” */}
         <ModuleHeader
           title="Hasła"
           webParent="Moduły"
-          webOnly={odblokowany || telefonBezTresci || ustawianie}
-          phoneBack={{ href: "/wiecej", label: "Wstecz" }}
-          phoneCenterTitle
           webAction={
             <>
               {odblokowany && (
@@ -135,15 +93,12 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <div
             className={cn(
-              "flex w-full min-w-0 flex-col gap-4 px-6 pt-6 pb-10 max-[799px]:gap-5 max-[799px]:px-4 max-[799px]:py-4",
-              // Lista telefonu (MPasswords) ma własne odstępy i nagłówek na całą szerokość
-              odblokowany && "max-[799px]:p-0",
+              "flex w-full min-w-0 flex-col gap-4 px-6 pt-6 pb-10",
             )}
           >
-            {/* Tytuł i opis tylko na webie (telefon ma tytuł w nagłówku albo w MPasswords); przy zamkniętym sejfie
-                bez tytułu (C1, S2Vault) */}
+            {/* Tytuł i opis; przy zamkniętym sejfie bez tytułu (C1, S2Vault) */}
             {!zablokowany && (
-              <div className="max-[799px]:hidden">
+              <div>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <p className="m-0 text-2xl font-semibold tracking-[-0.02em]">Hasła</p>
                   {odblokowany && (
@@ -186,10 +141,14 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
                   templateKey="passwords"
                   title="Hasła"
                   newRowRef={nowyWierszRef}
-                  // Telefon (MNPasswords): lista z tego samego magazynu co tabela; poza odblokowanym sejfem nic
-                  // (odmontowanie zrzuca stan listy i szczegółów)
-                  renderPhone={(api) => (odblokowany ? <MPasswords api={api} timezone={data.timezone} /> : null)}
                 />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Ustawianie hasła głównego na webie                />
               </div>
             )}
           </div>
@@ -200,12 +159,12 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
           modułu, nad tabelą tylko do odczytu */}
       {ustawianie && (
         <>
-          <div aria-hidden="true" className="fixed inset-0 z-40 bg-black/[.32] max-[799px]:hidden" />
+          <div aria-hidden="true" className="fixed inset-0 z-40 bg-black/[.32]" />
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Ustaw hasło główne sejfu"
-            className="absolute top-24 left-1/2 z-50 w-[min(460px,calc(100%-32px))] -translate-x-1/2 max-[799px]:hidden"
+            className="absolute top-24 left-1/2 z-50 w-[min(460px,calc(100%-32px))] -translate-x-1/2"
           >
             <VaultSetup onCancel={() => setAnulowano(true)} />
           </div>
@@ -217,10 +176,10 @@ export function PasswordsView({ data }: { data: LoadedPage }) {
           {/* Rozmycie jak S2Vault: biała zasłona 60% i blur 3 px na całym ekranie modułu */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 z-10 bg-white/60 backdrop-blur-[3px] max-[799px]:hidden"
+            className="absolute inset-0 z-10 bg-white/60 backdrop-blur-[3px]"
           />
           {/* Okno „Odblokuj sejf”: poza `inert`, pozycję nadaje rodzic */}
-          <div className="absolute top-[160px] left-1/2 z-20 w-[min(400px,calc(100%-32px))] -translate-x-1/2 max-[799px]:hidden">
+          <div className="absolute top-[160px] left-1/2 z-20 w-[min(400px,calc(100%-32px))] -translate-x-1/2">
             <VaultUnlockCard />
           </div>
         </>

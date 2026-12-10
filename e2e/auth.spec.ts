@@ -13,23 +13,11 @@ import {
 test.describe("konto", () => {
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  // Po zalogowaniu widać nawigację właściwą dla szerokości: sidebar (web) albo dolny pasek (telefon)
-  async function oczekujNawigacji(page: Page, projekt: string) {
-    if (projekt === "web") {
-      await expect(
-        page.getByRole("navigation", { name: "Główna nawigacja" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("navigation", { name: "Główne sekcje" }),
-      ).toBeHidden();
-    } else {
-      await expect(
-        page.getByRole("navigation", { name: "Główne sekcje" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("navigation", { name: "Główna nawigacja" }),
-      ).toBeHidden();
-    }
+  // Po zalogowaniu widać pasek boczny z główną nawigacją
+  async function oczekujNawigacji(page: Page) {
+    await expect(
+      page.getByRole("navigation", { name: "Główna nawigacja" }),
+    ).toBeVisible();
   }
 
   test("rejestracja → mail → potwierdzenie → onboarding → /dzis", async ({
@@ -70,17 +58,12 @@ test.describe("konto", () => {
 
     await logInViaForm(page, ` ${email} `, haslo);
     await expect(page).toHaveURL(/\/dzis$/);
-    await oczekujNawigacji(page, info.project.name);
+    await oczekujNawigacji(page);
   });
 
   test("wylogowanie przez dymek konta, potem ponowne logowanie", async ({
     page,
   }, info) => {
-    // Dymek konta jest tylko w sidebarze; na telefonie wylogowanie powstanie z Ustawieniami
-    test.skip(
-      info.project.name !== "web",
-      "dymek konta istnieje tylko na webie",
-    );
     const email = uniqueEmail(info.project.name);
     const haslo = randomPassword();
     await createConfirmedUser(email, haslo);
@@ -101,22 +84,6 @@ test.describe("konto", () => {
 
     await logInViaForm(page, ` ${email} `, haslo);
     await expect(page).toHaveURL(/\/dzis$/);
-  });
-
-  test("telefon: wylogowanie z indeksu Ustawień", async ({ page }, info) => {
-    test.skip(info.project.name !== "mobile", "indeks ustawień jest ekranem telefonu");
-    const email = uniqueEmail(info.project.name);
-    const haslo = randomPassword();
-    await createConfirmedUser(email, haslo);
-    await logInViaForm(page, email, haslo);
-    await expect(page).toHaveURL(/\/dzis$/);
-
-    await page.goto("/ustawienia");
-    await expect(
-      page.getByRole("link", { name: "Konto i bezpieczeństwo" }).filter({ visible: true }),
-    ).toBeVisible();
-    await page.getByRole("button", { name: "Wyloguj się" }).filter({ visible: true }).click();
-    await expect(page).toHaveURL(/\/logowanie$/);
   });
 
   test("złe hasło → „Nieprawidłowy e-mail lub hasło”", async ({
@@ -162,8 +129,6 @@ test.describe("konto", () => {
     const kontekst = await browser.newContext({
       baseURL,
       viewport: page.viewportSize(),
-      isMobile: info.project.use.isMobile,
-      hasTouch: info.project.use.hasTouch,
     });
     const druga = await kontekst.newPage();
     await logInViaForm(druga, email, noweHaslo);
@@ -251,6 +216,6 @@ test.describe("konto", () => {
     await expect(
       page.getByRole("heading", { name: "Tej strony nie ma" }),
     ).toBeVisible();
-    await oczekujNawigacji(page, info.project.name);
+    await oczekujNawigacji(page);
   });
 });

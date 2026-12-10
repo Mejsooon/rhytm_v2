@@ -66,7 +66,7 @@ export function SubscriptionTiles({ api, today, leading }: { api: WebTableApi; t
   ];
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 min-[800px]:gap-5">
+    <div className="flex min-w-0 flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2">
         {leading}
         <ActionPopover

@@ -56,7 +56,7 @@ describe("runRecords", () => {
   });
 });
 
-describe("wspólne liczenie przeglądu (web i telefon)", () => {
+describe("liczenie przeglądu", () => {
   const dane = daneSportu();
 
   it("bieg bez dystansu i czasu pokazuje „—”", () => {

@@ -4,8 +4,6 @@
 // Nowy szablon | Edycja: X”, nazwa, chipy dni pn–nd z godziną startu (tylko przy wybranych dniach),
 // tabela ćwiczeń (serie −/+, powt., przerwa „m:ss”, ↑ ↓ ✕), „+ Ćwiczenie”, Zapisz / Anuluj / Usuń.
 // Okno czeka na serwer: przyciski są zablokowane w trakcie, a błąd zostaje na ekranie.
-// Jedno drzewo dla webu i telefonu (CMWorkoutTemplates, arkusz „Nowy szablon”): poniżej 800 px nagłówek .m-head
-// ze strzałką do listy i „Zapisz”, dni tygodnia jako siatka 7 chipów, tabela ćwiczeń przewija się poziomo.
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,7 +18,6 @@ import {
   XIcon,
 } from "lucide-react";
 
-import { ModuleHeader } from "@/components/shell/module-header";
 import {
   Button,
   FIELD,
@@ -56,12 +53,12 @@ const DNI = ["Pn", "Wt", "Śr", "Cz", "Pt", "Sb", "Nd"]; // indeks + 1 = dzień 
 const DOMYSLNA_GODZINA = "17:00";
 // Wiersz tabeli jak .exrow z makiety: 32 / 1fr / 126 / 96 / 96 / 108 px, odstęp 10 px
 const SIATKA =
-  "grid grid-cols-[32px_minmax(0,1fr)_126px_96px_96px_108px] items-center gap-2.5 max-[799px]:grid-cols-[32px_minmax(140px,1fr)_160px_96px_96px_148px]";
+  "grid grid-cols-[32px_minmax(0,1fr)_126px_96px_96px_108px] items-center gap-2.5";
 // Pole powtórzeń i przerwy: .inp 30 px (na telefonie 44 px z FIELD)
 const POLE = cn(FIELD, "h-[30px] tabular-nums");
 // Przycisk ikony .btng.ic.sm (28 px, na telefonie 44 px), fokus w środku przycisku
 const IKONA =
-  "max-[799px]:size-11 focus-visible:shadow-focus-inset aria-disabled:opacity-35";
+  "focus-visible:shadow-focus-inset aria-disabled:opacity-35";
 // Przycisk serii w jednej ramce: bez własnej ramki i promienia, z linią oddzielającą
 const SERIA = cn(IKONA, "rounded-none border-0 border-black/[.08]");
 
@@ -202,25 +199,8 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
 
   return (
     <div className="flex min-w-0 flex-col">
-      {/* Telefon: .m-head — wstecz do listy szablonów, tytuł na środku, „Zapisz” (jak „Zapisz szablon” na webie) */}
-      <ModuleHeader
-        title={template ? "Edytuj szablon" : "Nowy szablon"}
-        phoneOnly
-        phoneCenterTitle
-        phoneBack={{ href: "/sport/szablony", label: "Wstecz" }}
-        phoneActions={
-          <Button
-            variant="primary"
-            aria-disabled={valid ? "false" : "true"}
-            disabled={zapisuje}
-            onClick={() => void zapisz()}
-          >
-            Zapisz
-          </Button>
-        }
-      />
       {/* .topbar z okruszkami .crumb (CWorkoutTemplates) */}
-      <header className="box-content flex min-h-9 flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-2.5 max-[799px]:hidden">
+      <header className="box-content flex min-h-9 flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-2.5">
         <nav
           aria-label="Okruszki"
           className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"
@@ -228,7 +208,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
           <HeaderSidebarToggle />
           <Link
             href="/sport"
-            className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus max-[799px]:inline-flex max-[799px]:min-h-11 max-[799px]:items-center"
+            className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus"
           >
             Sport
           </Link>
@@ -238,7 +218,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
             asChild
             variant="ghost"
             size="xs"
-            className="-ml-[7px] text-sm font-normal text-muted-foreground hover:text-foreground max-[799px]:h-11"
+            className="-ml-[7px] text-sm font-normal text-muted-foreground hover:text-foreground"
           >
             <Link href="/sport/szablony">Szablony treningów</Link>
           </Button>
@@ -252,19 +232,19 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
         </div>
       </header>
 
-      <div className="box-border flex w-full flex-col gap-6 px-6 py-7 max-[799px]:gap-3.5 max-[799px]:px-4 max-[799px]:pt-4 max-[799px]:pb-6">
+      <div className="box-border flex w-full flex-col gap-6 px-6 py-7">
         <div>
-          <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em] max-[799px]:hidden">
+          <h1 className="m-0 text-2xl font-semibold tracking-[-0.02em]">
             {template ? "Edytuj szablon" : "Nowy szablon"}
           </h1>
-          <p className="m-0 mt-1.5 text-[13px] text-muted-foreground tabular-nums max-[799px]:mt-0 max-[799px]:text-xs">
+          <p className="m-0 mt-1.5 text-[13px] text-muted-foreground tabular-nums">
             {meta}
           </p>
         </div>
 
         {/* .card z coss.css (jak Card): pola, tabela ćwiczeń i stopka .foot */}
         <section className="relative flex flex-col rounded-xl border border-border bg-white bg-clip-padding shadow-card">
-          <div className="grid grid-cols-2 gap-4 border-b border-black/[.08] px-6 py-5 max-[799px]:grid-cols-1 max-[799px]:px-[18px]">
+          <div className="grid grid-cols-2 gap-4 border-b border-black/[.08] px-6 py-5">
             <TextField
               label="Nazwa szablonu"
               type="text"
@@ -286,7 +266,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
                 <div
                   role="group"
                   aria-label="Dni tygodnia"
-                  className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md bg-muted p-0.5 font-normal max-[799px]:grid max-[799px]:w-full max-[799px]:grid-cols-7"
+                  className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md bg-muted p-0.5 font-normal"
                 >
                   {DNI.map((etykieta, i) => {
                     const dzien = i + 1;
@@ -305,7 +285,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
                           }))
                         }
                         className={cn(
-                          "inline-flex h-7 w-9 cursor-pointer items-center justify-center rounded-[8px] border-0 px-0 text-sm font-medium whitespace-nowrap outline-none focus-visible:shadow-focus max-[799px]:h-11 max-[799px]:w-full",
+                          "inline-flex h-7 w-9 cursor-pointer items-center justify-center rounded-[8px] border-0 px-0 text-sm font-medium whitespace-nowrap outline-none focus-visible:shadow-focus",
                           wlaczony
                             ? "bg-white text-foreground shadow-[0_1px_2px_rgba(0,0,0,.08),0_0_0_1px_rgba(0,0,0,.05)]"
                             : "bg-transparent text-muted-foreground hover:text-foreground",
@@ -332,8 +312,8 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
             </div>
           </div>
 
-          <div className="flex flex-col px-6 pt-2 pb-5 max-[799px]:px-[18px]">
-            <div className="max-[799px]:-mx-[18px] max-[799px]:overflow-x-auto max-[799px]:px-[18px]">
+          <div className="flex flex-col px-6 pt-2 pb-5">
+            <div>
               <div
                 className={cn(
                   SIATKA,
@@ -367,7 +347,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
                     {/* Serie −/+ w jednej ramce (30 px) jak w makiecie */}
                     <span
                       data-testid="stepper-serii"
-                      className="inline-flex h-[30px] max-[799px]:h-11 items-center justify-self-start overflow-hidden rounded-md border border-field-border bg-white shadow-xs"
+                      className="inline-flex h-[30px] items-center justify-self-start overflow-hidden rounded-md border border-field-border bg-white shadow-xs"
                     >
                       <Button
                         variant="ghost"
@@ -521,19 +501,17 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
           <div
             data-testid="stopka-szablonu"
             className={cn(
-              "flex flex-wrap items-center justify-between gap-2.5 rounded-b-[15px] border-t border-border bg-black/[.025] px-6 py-3.5 max-[799px]:px-[18px]",
+              "flex flex-wrap items-center justify-between gap-2.5 rounded-b-[15px] border-t border-border bg-black/[.025] px-6 py-3.5",
               // Telefon: Zapisz jest w nagłówku, więc stopka zostaje tylko z „Usuń szablon”
-              !template && "max-[799px]:hidden",
             )}
           >
-            <div className="flex gap-2 max-[799px]:hidden">
+            <div className="flex gap-2">
               {przyciskZapisz}
               {przyciskAnuluj}
             </div>
             {template && (
               <Button
                 variant="destructive-outline"
-                className="max-[799px]:w-full"
                 disabled={zapisuje}
                 onClick={() => void usun()}
               >

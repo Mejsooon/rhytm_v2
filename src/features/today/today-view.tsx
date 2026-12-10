@@ -3,7 +3,6 @@
 // Ekran Dziś. Web (CMToday, spec „Dziś v3”): pasek górny, wiersz nagłówka (data, powitanie, chip, „Podsumuj dzień”,
 // zakres wykresu), lewa kolumna (hero, KPI, pierścień bloków i nawyki, rok nawyków) i prawa 330 px (Teraz, odnowienie,
 // wniosek, wskazówka). Statusy bloków zmieniają się optymistycznie z „Cofnij”; przeniesienie i podsumowanie bez optymizmu.
-// Telefon: MToday (makieta CMToday, wariant F). Oba drzewa są w DOM, przełącza je wyłącznie CSS (800 px).
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,7 +20,7 @@ import {
   type BlockDialogInitial,
 } from "@/features/calendar/block-dialog";
 import { minutesNow } from "@/features/calendar/load-calendar";
-import { DNI_PELNE, MIESIACE_DOP } from "@/features/calendar/mobile/pl";
+import { DNI_PELNE, MIESIACE_DOP } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { HabitDialog } from "@/features/habits/habit-dialog";
 import { SleepDialog } from "@/features/habits/sleep-dialog";
@@ -39,8 +38,6 @@ import { HeroCard } from "./hero-card";
 import { weekInsight } from "./insight-model";
 import { KpiCards } from "./kpi-cards";
 import type { TodayData } from "./load-today";
-import { MQuickAdd } from "./mobile/m-quick-add";
-import { MToday } from "./mobile/m-today";
 import { todayHabits } from "./model";
 import { MoveDialog } from "./move-dialog";
 import { NowCard } from "./now-card";
@@ -73,8 +70,7 @@ export function TodayView({
 }: {
   data: TodayData;
   name: string;
-  // ?szybko=… (⌘K, skróty, ekran Szukaj): od razu otwiera okno. „blok” na telefonie to arkusz
-  // szybkiego dodawania, na webie okno „Nowy blok”
+  // ?szybko=… (⌘K, skróty, ekran Szukaj): od razu otwiera okno
   openOnLoad?: QuickAction | null;
   // Karta „Odnowienie”: dane, „empty” (moduł bez aktywnych) albo null (moduł ukryty / brak)
   subscriptions?: TodaySubscriptions | "empty" | null;
@@ -83,12 +79,12 @@ export function TodayView({
   // Ograniczony ruch: karty od razu w stanie końcowym (nie zmienia renderu, więc bez rozjazdu z SSR)
   const bezRuchu = useReducedMotion();
   // Dane z optymistycznymi zmianami: statusy bloków, zadania i odhaczenia nawyków zmieniają od razu
-  // wszystkie karty webu i telefonu
+  // wszystkie karty
   const { data, applyOptimistic, toggleHabit } = useTodayStore(daneSerwera);
   const { profile, today } = data;
   const { timezone } = profile;
 
-  // Jeden zegar dla obu drzew (web i MToday): start z wartości serwera, potem na początku
+  // Jeden zegar dla wszystkich kart: start z wartości serwera, potem na początku
   // każdej pełnej minuty w strefie profilu; nowa wartość z serwera (odświeżenie) zastępuje zegar.
   // Po północy dane są z wczoraj → jedno odświeżenie strony.
   const [teraz, setTeraz] = useState(data.nowMin);
@@ -138,8 +134,6 @@ export function TodayView({
   const [tekstSzybki, setTekstSzybki] = useState("");
   // Otwarte okno nowego bloku (dane startowe) albo null
   const [nowyBlok, setNowyBlok] = useState<BlockDialogInitial | null>(null);
-  // Otwarty arkusz szybkiego dodawania MQuickAdd (pływający „+” na telefonie)
-  const [szybkieDodawanie, setSzybkieDodawanie] = useState(false);
   // Otwarte okno nowego nawyku (kafelek „Utwórz nowy nawyk”)
   const [nowyNawyk, setNowyNawyk] = useState(false);
   // Zakres hero „Ten tydzień / Poprzedni”
@@ -246,18 +240,13 @@ export function TodayView({
   const godzinaTeraz = `${String(Math.floor(teraz / 60)).padStart(2, "0")}:${String(teraz % 60).padStart(2, "0")}`;
 
   // ?szybko=…: otwieramy okno (także gdy widok już działa), a potem czyścimy adres, żeby odświeżenie
-  // ani „wstecz” nie otwierały go drugi raz. Wariant wybiera matchMedia dopiero w efekcie, po hydratacji,
-  // więc HTML z serwera i pierwszy render klienta są takie same (nic nie jest jeszcze otwarte).
+  // ani „wstecz” nie otwierały go drugi raz.
   useEffect(() => {
     if (!openOnLoad) return;
     const prosba = takeQuickRequest();
-    const tel =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(max-width: 799px)").matches;
     /* eslint-disable react-hooks/set-state-in-effect -- otwarcie okna jest reakcją na parametr adresu */
     if (openOnLoad === "blok") {
-      if (tel) setSzybkieDodawanie(true);
-      else otworzNowyBlok();
+      otworzNowyBlok();
     } else if (openOnLoad === "dodaj") {
       if (prosba !== null) setTekstSzybki(prosba);
       setOkno("szybko");
@@ -304,8 +293,7 @@ export function TodayView({
   // Lista „Pierwsze kroki” i układ nowego konta (CMEmptyToday): lista widoczna i brak statystyk
   const listaKrokow =
     !data.firstSteps.hidden && !Object.values(data.firstSteps.done).every(Boolean);
-  // Telefon liczy 6 kroków, web pokazuje 5 (bez „strona”), więc nowe konto webu liczy się z tych samych 5
-  const noweKontoTel = listaKrokow && !data.hasStats;
+  // Web pokazuje 5 kroków (bez „strona”), więc nowe konto liczy się z tych samych 5
   const noweKonto =
     !data.firstSteps.hidden &&
     Object.entries(data.firstSteps.done).some(([k, v]) => k !== "strona" && !v) &&
@@ -473,51 +461,15 @@ export function TodayView({
 
   return (
     <>
-      <div
-        data-testid="m-dzis"
-        className="flex min-w-0 flex-1 flex-col bg-white min-[800px]:hidden"
-      >
-        <MToday
-          data={data}
-          nowMin={teraz}
-          name={name}
-          noweKonto={noweKontoTel}
-          firstSteps={
-            <FirstStepsSlot show={listaKrokow}>
-              <FirstSteps compact done={data.firstSteps.done} onOpen={otworzKrok} />
-            </FirstStepsSlot>
-          }
-          applyOptimistic={applyOptimistic}
-          onToggleHabit={(habitId) => void toggleHabit(habitId, today)}
-          onQuickAdd={() => setSzybkieDodawanie(true)}
-          onNewHabit={() => setNowyNawyk(true)}
-        />
-      </div>
-      {/* Arkusz szybkiego dodawania (pływający „+” na telefonie) */}
-      {szybkieDodawanie && (
-        <MQuickAdd
-          today={today}
-          nowMin={teraz}
-          weekStart={profile.weekStart}
-          categories={data.categories}
-          templates={data.templates}
-          kinds={activityKinds(data.activityKinds)}
-          sleepLogs={data.sleepLogs}
-          onFullActivity={() => setOkno("aktywnosc")}
-          onClose={() => setSzybkieDodawanie(false)}
-        />
-      )}
-
       {/* Wejście kart przez motion; przy ograniczonym ruchu bez animacji (styl startowy z SSR zdejmuje globals.css) */}
       <MotionConfig skipAnimations={bezRuchu === true}>
       <div
         data-testid="web-dzis"
-        className="flex min-w-0 flex-1 flex-col max-[799px]:hidden"
+        className="flex min-w-0 flex-1 flex-col"
       >
         {/* Pasek górny (.top z CMToday): okruszki, zegar ze strefą, dzwonek, zakres tygodnia i „Dodaj blok” */}
         <ModuleHeader
           title="Dziś"
-          webOnly
           webBefore={
             <span className="mr-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
               <Clock size={16} aria-hidden="true" />

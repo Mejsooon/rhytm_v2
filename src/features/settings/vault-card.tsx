@@ -55,7 +55,7 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
   return (
     <>
       <Card role="region" aria-labelledby={`${id}-sejf`} data-testid="karta-sejf">
-        <CardContent className="flex flex-wrap items-center gap-3 py-5 max-[799px]:px-4">
+        <CardContent className="flex flex-wrap items-center gap-3 py-5">
           <span className="flex size-10 flex-none items-center justify-center rounded-full border border-border bg-black/[.03]">
             <Lock aria-hidden="true" className="size-4" />
           </span>
@@ -94,13 +94,13 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
             )}
           </div>
           {status === "brak" && (
-            <Button variant="primary" onClick={() => setUstawianie(true)} className="max-[799px]:h-12">
+            <Button variant="primary" onClick={() => setUstawianie(true)}>
               <Lock aria-hidden="true" className="size-4" />
               Ustaw sejf
             </Button>
           )}
           {istnieje && (
-            <span className="flex flex-wrap gap-2 max-[799px]:w-full max-[799px]:[&>*]:h-12 max-[799px]:[&>*]:flex-1">
+            <span className="flex flex-wrap gap-2">
               <Button asChild>
                 <Link href="/hasla">{status === "odblokowany" ? "Otwórz Hasła" : "Odblokuj"}</Link>
               </Button>
@@ -126,7 +126,7 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
             data-testid="karta-sejf-strefa"
             className="border-destructive-border"
           >
-            <CardContent className="flex flex-wrap items-center justify-between gap-3 py-5 max-[799px]:flex-col max-[799px]:items-stretch max-[799px]:bg-destructive/[.04] max-[799px]:px-4">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 py-5">
               <div>
                 <CardTitle as="h2" id={`${id}-strefa`}>
                   Zresetuj sejf
@@ -135,7 +135,7 @@ export function VaultCard({ liczbaHasel }: { liczbaHasel?: number }) {
                   Gdy nie pamiętasz hasła głównego. Usuwa wszystkie sekrety; serwisy, loginy i URL-e zostają.
                 </CardDescription>
               </div>
-              <Button variant="destructive" onClick={() => setReset(true)} className="max-[799px]:h-12">
+              <Button variant="destructive" onClick={() => setReset(true)}>
                 Zresetuj sejf…
               </Button>
             </CardContent>
@@ -180,7 +180,7 @@ function Blokada() {
           <CardDescription>Sejf blokuje się sam. Hasło główne nigdy nie opuszcza urządzenia.</CardDescription>
         </div>
       </CardHeader>
-      <CardContent className="max-[799px]:px-4">
+      <CardContent>
         {wiersz(
           "Automatyczna blokada",
           `Po ${czasBlokady(settings.lockMin)} bez aktywności`,
@@ -320,7 +320,7 @@ function ZmianaHasla() {
               }}
               error={blad === ZLE_HASLO ? blad : undefined}
             />
-            <div className="grid grid-cols-2 gap-3 max-[799px]:grid-cols-1">
+            <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
                 <TextField
                   label="Nowe hasło główne"
@@ -372,7 +372,7 @@ function ZmianaHasla() {
             zapasowe nadal otwiera stare hasło.
           </p>
         </CardContent>
-        <CardFooter className="max-[799px]:flex-col max-[799px]:items-stretch">
+        <CardFooter>
           <span
             role={bladStopki ? "alert" : "status"}
             className={cn(
@@ -390,7 +390,6 @@ function ZmianaHasla() {
             variant="primary"
             type="submit"
             disabled={!mozna}
-            className="max-[799px]:h-12"
           >
             Zmień hasło główne
           </Button>

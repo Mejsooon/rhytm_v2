@@ -30,10 +30,6 @@ test.describe("nawyki i sen (web)", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test.beforeEach(({}, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
-  });
-
   test("nowy nawyk codziennie → odhaczenie dziś → „1/1” i stan po odświeżeniu", async ({
     page,
   }, info) => {
@@ -234,10 +230,6 @@ test.describe("nawyki: archiwum i ilość (web)", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test.beforeEach(({}, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
-  });
-
   test("archiwizacja z menu → archiwum → przywrócenie", async ({ page }, info) => {
     const userId = await zalozKontoNawykow(page, info.project.name);
     await zasiejNawyk(userId, { name: "Medytacja" });
@@ -285,77 +277,9 @@ test.describe("nawyki: archiwum i ilość (web)", () => {
   });
 });
 
-test.describe("nawyki i sen (telefon)", () => {
-  test.use({ actionTimeout: 10_000 });
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
-
-  test.beforeEach(({}, info) => {
-    test.skip(info.project.name !== "mobile", "układ telefonu");
-  });
-
-  test("cel „Ilość”: „Cały cel” odhacza; archiwizacja i przywrócenie", async ({ page }, info) => {
-    const userId = await zalozKontoNawykow(page, info.project.name);
-    await zasiejNawyk(userId, { name: "Woda" });
-    const { error } = await adminClient().from("habits").update({ goal_qty: 2, goal_unit: "l" }).eq("user_id", userId);
-    expect(error).toBeNull();
-    await page.goto("/nawyki");
-    const m = page.getByTestId("m-nawyki");
-
-    await m.getByRole("button", { name: "Woda: 0 z 2 l" }).click();
-    const zapis = poZapisie(page);
-    await page.getByRole("dialog", { name: "Ilość: Woda" }).getByRole("button", { name: "Cały cel" }).click();
-    await zapis;
-    await expect(m.getByRole("button", { name: "Woda: 2 z 2 l" })).toBeVisible();
-
-    await m.getByRole("link", { name: /Woda/ }).click();
-    await page.getByRole("button", { name: "Archiwizuj nawyk" }).click();
-    await expect(page).toHaveURL(/\/nawyki$/);
-    await page.goto("/nawyki/archiwum");
-    await page.getByRole("button", { name: "Przywróć" }).click();
-    await expect(page.getByText("Archiwum jest puste.")).toBeVisible();
-  });
-
-  test("segment „Sen” → „Dodaj wpis snu” → −/+ → Zapisz → słupek; „Nawyki” → duży checkbox → pierścień „1 z 1”", async ({
-    page,
-  }, info) => {
-    const userId = await zalozKontoNawykow(page, info.project.name);
-    await zasiejNawyk(userId, { name: "Czytanie" });
-    await page.goto("/nawyki");
-    const m = page.getByTestId("m-nawyki");
-
-    await m.getByRole("button", { name: "Dodaj wpis snu" }).click();
-    const arkusz = page.getByRole("dialog", { name: "Wpis snu" });
-    // 23:00 → 22:45 (−) i 07:00 → 07:15 (+): razem 8:30
-    await arkusz.getByRole("button", { name: "Zasnąłem wcześniej" }).click();
-    await arkusz.getByRole("button", { name: "Wstałem później" }).click();
-    await expect(arkusz.getByTestId("zasniecie")).toHaveText("22:45");
-    await expect(arkusz.getByTestId("pobudka")).toHaveText("07:15");
-    await arkusz.getByRole("button", { name: "Zapisz", exact: true }).click();
-    await expect(arkusz).toBeHidden();
-
-    // Dzisiejsza noc to ostatni słupek wykresu
-    await expect(m.getByRole("button", { name: /· 8:30 h$/ })).toHaveCount(1);
-    await expect(m.getByRole("button", { name: /· 8:30 h$/ })).toBeVisible();
-
-    const zapis = poZapisie(page);
-    await m.getByRole("checkbox", { name: "Czytanie" }).click();
-    await expect(m.getByRole("checkbox", { name: "Czytanie" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
-    await expect(m.getByRole("img", { name: "1 z 1 nawyków" })).toBeVisible();
-    await expect(m.getByText("1 z 1 zrobione dziś")).toBeVisible();
-    await zapis;
-  });
-});
-
 test.describe("Dziś: nawyki na dziś (web)", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
-
-  test.beforeEach(({}, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
-  });
 
   test("nowe konto: „Dodaj nawyk” z Pierwszych kroków → okno → zapis → kwadrat nawyku → klik odhacza", async ({
     page,

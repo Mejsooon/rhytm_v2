@@ -477,3 +477,13 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - Agenda: wiersz bloku bez `aria-haspopup`; odnowienia w dniach spoza miesiąca w widoku miesiąca; brak kreski przy kolumnie numerów tygodni.
 - `switch.tsx` bez znacznika `rhytm:` przy `bg-brand`; `data-day` w `ui/calendar` zależne od locale.
 - `pagehide` w opóźnionym usuwaniu bez `keepalive` (sprzed pakietu).
+
+## Web bez telefonu (10.12, `feat/bez-telefonu`)
+
+- Kalendarz: widok dnia nadal wczytuje cały tydzień (`src/app/(app)/kalendarz/page.tsx`), ślad po pasku tygodnia na telefonie; zawęzić przy redesignie Kalendarza.
+- Brak testu filtra ukrytego źródła odnowień (`shown:false`) w `calendar-view.test.tsx` (pokrywał go usunięty test telefonu).
+- `command-menu` bez testów spóźnionej odpowiedzi, frazy < 2 znaków, uszkodzonego „Ostatnio” i toastu błędu.
+- Flaga `prosbaMenu` (pasek boczny → menu „+”) zostaje `true`, gdy rozwinięcie się nie uda.
+- e2e ⌘K w `search.spec.ts`: Ctrl+K w `toPass()` może przy wolnym otwarciu zamknąć okno kolejną próbą (Ctrl+K przełącza) — lepiej czekać na element po hydratacji.
+- `form-dialog.tsx`: propsy `phoneHeader/phoneCancel/phoneSubmit` zostają do decyzji o arkuszu wiersza (zobacz „Do decyzji” w dzienniku 10.12).
+- W `docs/design/mockups` leży jeszcze ok. 55 starych makiet telefonu o nazwach obecnych ekranów webu (`CM*`); znikną przy odświeżaniu sekcji z kanwy.

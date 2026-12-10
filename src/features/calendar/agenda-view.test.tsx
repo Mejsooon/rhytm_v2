@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { TaskRow } from "@/features/tasks/model";
 import { AgendaView } from "./agenda-view";
 import type { CategoryRow, RenewalItem } from "./load-calendar";
-import { trening } from "./mobile/fixtures";
+import { trening } from "./fixtures";
 import type { Occurrence } from "./occurrences";
 import { addDays } from "./view-range";
 

@@ -5,9 +5,9 @@ import { Popover } from "radix-ui";
 
 import { cn } from "@/lib/utils";
 
-// Pozycje menu wg coss.css (.mi, .mi.bad, .mi-sep, .mi-lbl); na telefonie cel dotykowy 44 px.
+// Pozycje menu wg coss.css (.mi, .mi.bad, .mi-sep, .mi-lbl).
 export const MENU_ITEM =
-  "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-2 text-left text-sm text-foreground no-underline outline-none hover:bg-accent focus-visible:bg-accent max-[799px]:min-h-11";
+  "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent px-2 text-left text-sm text-foreground no-underline outline-none hover:bg-accent focus-visible:bg-accent";
 export const MENU_ITEM_DANGER =
   "text-destructive-foreground hover:bg-destructive/[.06] focus-visible:bg-destructive/[.06]";
 export const MENU_SEPARATOR = "-mx-1 my-1 h-px bg-border";

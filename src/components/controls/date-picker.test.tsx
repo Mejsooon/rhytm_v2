@@ -66,7 +66,6 @@ describe("DatePicker", () => {
       "rounded-md",
       "shadow-xs",
       "px-[11px]",
-      "max-[799px]:h-11",
     );
     const ikony = przycisk.querySelectorAll("svg");
     expect(ikony).toHaveLength(1);
@@ -146,12 +145,12 @@ describe("DatePicker", () => {
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
 
-  it("oznacza dziś szarym tłem (makiety S2), a wybrany dzień aria-pressed", async () => {
+  it("oznacza dziś pogrubieniem, a wybrany dzień aria-pressed", async () => {
     const u = userEvent.setup();
     ustaw();
     await u.click(screen.getByRole("button", { name: "Termin" }));
     const dzis = screen.getByRole("button", { name: "16" });
-    expect(dzis).toHaveClass("bg-black/5", "font-semibold");
+    expect(dzis).toHaveClass("font-semibold");
     expect(dzis.className).not.toContain("border-border-strong");
     // Dni bezszeryfowe 13 px, bez mono
     expect(dzis).toHaveClass("text-[13px]");
@@ -168,12 +167,12 @@ describe("DatePicker", () => {
 });
 
 describe("DatePicker — kolory webu (NWCalendar)", () => {
-  it("dziś zielone, wybrany jasnozielony, dziś wybrane z pierścieniem (tylko od 800 px)", async () => {
+  it("dziś zielone, wybrany jasnozielony", async () => {
     const u = userEvent.setup();
     ustaw("2026-11-20");
     await u.click(screen.getByRole("button", { name: "Termin" }));
-    expect(screen.getByRole("button", { name: "16" })).toHaveClass("min-[800px]:bg-brand", "min-[800px]:text-white");
-    expect(screen.getByRole("button", { name: "20" })).toHaveClass("min-[800px]:bg-[#e3ede5]", "min-[800px]:text-brand-foreground");
+    expect(screen.getByRole("button", { name: "16" })).toHaveClass("bg-brand", "text-white");
+    expect(screen.getByRole("button", { name: "20" })).toHaveClass("bg-[#e3ede5]", "text-brand-foreground");
   });
 
   it("dziś wybrane: zielone z pierścieniem", async () => {
@@ -181,8 +180,8 @@ describe("DatePicker — kolory webu (NWCalendar)", () => {
     ustaw("2026-11-16");
     await u.click(screen.getByRole("button", { name: "Termin" }));
     expect(screen.getByRole("button", { name: "16" })).toHaveClass(
-      "min-[800px]:bg-brand",
-      "min-[800px]:shadow-[0_0_0_2px_#fff,0_0_0_4px_#a7c4ae]",
+      "bg-brand",
+      "shadow-[0_0_0_2px_#fff,0_0_0_4px_#a7c4ae]",
     );
   });
 });

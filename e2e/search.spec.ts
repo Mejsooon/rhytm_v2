@@ -5,12 +5,12 @@ import { adminClient } from "./helpers/konto";
 import { dzisWarszawa, przesunDate, zasiejNawyk } from "./helpers/nawyki";
 import { utworzBooks, zalozKontoStron } from "./helpers/strony";
 
-// Szukaj (CMSearch): jedno drzewo dla telefonu i webu, więc teksty nie dublują się w DOM.
 // Dane: blok „Matematyka”, nawyk „Czytanie”, strona Books z wierszem „Dune” oraz wiersz „GitHub” w module Hasła.
+// Wyszukiwanie (okno ⌘K), Pomoc i opinie oraz dzwonek powiadomień w pasku.
 test.describe("szukaj", () => {
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test("wyniki w grupach, wiersz tabeli, brak wierszy Haseł i pusty stan", async ({
+  test("web: ⌘K — wyniki w grupach, wiersz tabeli, brak wierszy Haseł i pusty stan", async ({
     page,
   }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
@@ -71,72 +71,85 @@ test.describe("szukaj", () => {
     });
     if (bladGithub) throw new Error(`Nie udało się zasiać wiersza Haseł: ${bladGithub.message}`);
 
-    await page.goto("/szukaj");
-    // Treść modułu: pasek boczny na webie ma własne linki, np. „Kalendarz” i „Hasła”
-    const tresc = page.locator("main");
-    const poleSzukaj = tresc.getByRole("searchbox", { name: "Szukaj" });
-    await expect(poleSzukaj).toBeVisible();
-    await expect(tresc.getByText("Szybkie akcje")).toBeVisible();
+    await page.goto("/dzis");
+    const okno = page.getByRole("dialog", { name: "Szukaj" });
+    const szukaj = okno.getByRole("combobox", { name: "Szukaj" });
+    const wyniki = okno.getByRole("listbox", { name: "Wyniki" });
+    // Skrót naciśnięty przed hydratacją przepada, więc powtarzamy go do skutku
+    const otworz = async () => {
+      await expect(async () => {
+        await page.keyboard.press("Control+k");
+        await expect(okno).toBeVisible({ timeout: 1000 });
+      }).toPass();
+    };
 
-    // „mat” → blok w grupie „Kalendarz”, link prowadzi do dnia bloku
-    await poleSzukaj.fill("mat");
-    await expect(tresc.getByText("Kalendarz", { exact: true })).toBeVisible();
-    const blok = tresc.getByRole("link", { name: /Matematyka/ });
+    // „mat” → blok w grupie „Kalendarz”, wybór prowadzi do dnia bloku
+    await otworz();
+    await szukaj.fill("mat");
+    const blok = wyniki.getByRole("option", { name: /Matematyka/ });
     await expect(blok).toContainText("10:00");
-    await expect(blok).toHaveAttribute(
-      "href",
-      `/kalendarz?widok=dzien&data=${jutro}`,
-    );
     await blok.click();
     await expect(page).toHaveURL(new RegExp(`/kalendarz\\?widok=dzien&data=${jutro}`));
 
-    // „dune” → wiersz w grupie „Wiersze stron”, link do strony Books
-    await page.goto("/szukaj");
-    await poleSzukaj.fill("dune");
-    await expect(tresc.getByText("Wiersze stron", { exact: true })).toBeVisible();
-    const wiersz = tresc.getByRole("link", { name: /Dune/ });
+    // „dune” → wiersz w grupie „Wiersze stron”, wybór prowadzi do strony Books
+    await otworz();
+    await szukaj.fill("dune");
+    const wiersz = wyniki.getByRole("option", { name: /Dune/ });
     await expect(wiersz).toContainText("w Książki");
-    await expect(wiersz).toHaveAttribute("href", `/strony/${books.id}`);
+    await wiersz.click();
+    await expect(page).toHaveURL(new RegExp(`/strony/${books.id}$`));
 
     // „czyt” → nawyk z serią
-    await poleSzukaj.fill("czyt");
-    await expect(tresc.getByText("Nawyki i sen", { exact: true })).toBeVisible();
-    await expect(tresc.getByRole("link", { name: /Czytanie/ })).toContainText("seria");
+    await otworz();
+    await szukaj.fill("czyt");
+    await expect(wyniki.getByRole("option", { name: /Czytanie/ })).toContainText("seria");
 
     // „git”: wiersz „GitHub” i login „git-konto” z Haseł nie trafiają do wyników
-    await poleSzukaj.fill("git");
-    await expect(tresc.getByText("Nic nie znaleziono dla „git”")).toBeVisible();
-    await expect(tresc.getByRole("link", { name: /GitHub/ })).toHaveCount(0);
-    await expect(tresc.getByText("git-konto")).toHaveCount(0);
-
-    // Sama strona Hasła jest dostępna po tytule (bez wierszy i liczników)
-    await poleSzukaj.fill("hasła");
-    const stronaHasel = tresc.getByRole("link", { name: /Hasła/ });
-    await expect(stronaHasel).toHaveAttribute("href", "/hasla");
-    await expect(stronaHasel).toContainText("moduł");
+    await szukaj.fill("git");
+    await expect(wyniki.getByText("Brak wyników")).toBeVisible();
+    await expect(wyniki.getByText("GitHub")).toHaveCount(0);
+    await expect(wyniki.getByText("git-konto")).toHaveCount(0);
 
     // „xyz” → pusty stan
-    await poleSzukaj.fill("xyz");
-    await expect(tresc.getByText("Nic nie znaleziono dla „xyz”")).toBeVisible();
+    await szukaj.fill("xyz");
+    await expect(wyniki.getByText("Brak wyników")).toBeVisible();
   });
 
-  test("wejście z aplikacji: lupa na Dziś (telefon), pole w pasku bocznym i Ctrl+K (web)", async ({
+  test("web: ⌘K — akcje „Zapisz sen” i „Nowy blok” otwierają okna w modułach", async ({ page }, info) => {
+    await zalozKontoStron(page, info.project.name);
+    const okno = page.getByRole("dialog", { name: "Szukaj" });
+    const szukaj = okno.getByRole("combobox", { name: "Szukaj" });
+    const wyniki = okno.getByRole("listbox", { name: "Wyniki" });
+    // Skrót naciśnięty przed hydratacją przepada, więc powtarzamy go do skutku
+    const otworz = async () => {
+      await expect(async () => {
+        await page.keyboard.press("Control+k");
+        await expect(okno).toBeVisible({ timeout: 1000 });
+      }).toPass();
+    };
+
+    await page.goto("/dzis");
+    await otworz();
+    await szukaj.fill("zapisz sen");
+    await wyniki.getByRole("option", { name: /Zapisz sen/ }).click();
+    await expect(page).toHaveURL(/\/nawyki/);
+    await expect(page.getByRole("dialog", { name: "Wpis snu" })).toBeVisible();
+
+    await page.goto("/dzis");
+    await otworz();
+    await szukaj.fill("nowy blok");
+    await wyniki.getByRole("option", { name: /Nowy blok/ }).first().click();
+    await expect(page).toHaveURL(/\/dzis/);
+    await expect(
+      page.getByRole("dialog", { name: /^(Nowy blok|Szybko dodaj)$/ }),
+    ).toBeVisible();
+  });
+
+  test("wejście z aplikacji: pole w pasku bocznym i Ctrl+K", async ({
     page,
   }, info) => {
     await zalozKontoStron(page, info.project.name);
-    if (info.project.name === "mobile") {
-      await page
-        .getByRole("link", { name: "Szukaj", exact: true })
-        .filter({ visible: true })
-        .click();
-      await expect(page).toHaveURL(/\/szukaj$/);
-      // Telefon: pole ma fokus od razu, „Anuluj” wraca na Dziś
-      await expect(page.getByRole("searchbox", { name: "Szukaj" })).toBeFocused();
-      await page.getByRole("button", { name: "Anuluj" }).click();
-      await expect(page).toHaveURL(/\/dzis$/);
-      return;
-    }
-    // Web: pole w pasku bocznym i Ctrl+K otwierają okno nad bieżącym ekranem
+    // Pole w pasku bocznym i Ctrl+K otwierają okno nad bieżącym ekranem
     const okno = page.getByRole("dialog", { name: "Szukaj" });
     await page
       .getByRole("navigation", { name: "Główna nawigacja" })
@@ -157,7 +170,6 @@ test.describe("szukaj", () => {
   });
 
   test("web: ⌘K — zakres Sport zawęża listę, „Wszystko” ją przywraca", async ({ page }, info) => {
-    test.skip(info.project.name === "mobile", "zakresy są tylko w oknie ⌘K na webie");
     await zalozKontoStron(page, info.project.name);
     const okno = page.getByRole("dialog", { name: "Szukaj" });
     await page
@@ -184,7 +196,6 @@ test.describe("szukaj", () => {
   });
 
   test("web: „Szukaj w kalendarzu” otwiera ⌘K z zakresem „Kalendarz”", async ({ page }, info) => {
-    test.skip(info.project.name === "mobile", "przycisk jest tylko w pasku webu");
     await zalozKontoStron(page, info.project.name);
     await page.goto("/kalendarz");
     await page.getByRole("button", { name: /^Szukaj w kalendarzu/ }).click();
@@ -199,7 +210,6 @@ test.describe("szukaj", () => {
   });
 
   test("web: „Pomoc i opinie” zapisuje opinię w bazie", async ({ page }, info) => {
-    test.skip(info.project.name === "mobile", "pasek boczny jest tylko w web");
     await zalozKontoStron(page, info.project.name);
     await page.getByRole("button", { name: "Pomoc i opinie" }).click();
     await page.getByRole("button", { name: "Wyślij opinię" }).click();
@@ -209,7 +219,6 @@ test.describe("szukaj", () => {
   });
 
   test("web: dzwonek pokazuje wpis z bazy i oznacza go jako przeczytany", async ({ page }, info) => {
-    test.skip(info.project.name === "mobile", "dzwonek jest tylko w web");
     const userId = await zalozKontoStron(page, info.project.name);
     const { error } = await adminClient().from("notifications").insert({
       user_id: userId,
@@ -228,22 +237,5 @@ test.describe("szukaj", () => {
     await expect(page).toHaveURL(/\/nawyki$/);
     await page.reload();
     await expect(page.getByRole("button", { name: "Powiadomienia", exact: true })).toBeVisible();
-  });
-
-  test("szybkie akcje otwierają okna w modułach", async ({ page }, info) => {
-    await zalozKontoStron(page, info.project.name);
-    await page.goto("/szukaj");
-    await page.getByRole("link", { name: "Wpis snu" }).click();
-    await expect(page).toHaveURL(/\/nawyki/);
-    await expect(
-      page.getByRole("dialog", { name: "Wpis snu" }).filter({ visible: true }),
-    ).toBeVisible();
-
-    await page.goto("/szukaj");
-    await page.getByRole("link", { name: "Nowy blok" }).click();
-    await expect(page).toHaveURL(/\/dzis$/);
-    await expect(
-      page.getByRole("dialog", { name: /^(Nowy blok|Szybko dodaj)$/ }).filter({ visible: true }),
-    ).toBeVisible();
   });
 });

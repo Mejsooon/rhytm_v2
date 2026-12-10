@@ -102,13 +102,13 @@ export function DatePicker({
           aria-haspopup="dialog"
           className={cn(
             variant === "bare"
-              ? "inline-flex min-h-5 cursor-pointer items-center rounded-sm border-0 bg-transparent p-0 font-[inherit] text-[13px] text-foreground outline-none focus-visible:shadow-focus max-[799px]:min-h-11"
+              ? "inline-flex min-h-5 cursor-pointer items-center rounded-sm border-0 bg-transparent p-0 font-[inherit] text-[13px] text-foreground outline-none focus-visible:shadow-focus"
               : cn(
                   // .igroup: ramka input, promień 10 px, cień xs, ikona muted, tekst sans z cyframi tabelarycznymi
                   "inline-flex min-w-0 cursor-pointer items-center rounded-md border border-field-border bg-white bg-clip-padding text-left text-foreground tabular-nums shadow-xs outline-none transition-[box-shadow,border-color] duration-150 focus-visible:shadow-focus aria-expanded:border-ring aria-expanded:shadow-halo",
                   size === "sm"
                     ? "h-7 gap-1.5 px-2 text-xs whitespace-nowrap"
-                    : "h-8 gap-2 px-[11px] text-sm max-[799px]:h-11",
+                    : "h-8 gap-2 px-[11px] text-sm",
                 ),
             className,
           )}
@@ -183,10 +183,10 @@ export function DatePicker({
                 // Dziś: szare tło i pogrubienie (makiety S2), wybrany dzień: czarne tło
                 c.date === dzis && "bg-black/5 font-semibold",
                 c.date === value && "bg-primary font-semibold text-primary-foreground hover:bg-primary",
-                // Web (NWCalendar): dziś zielone, wybrany jasnozielony, dziś wybrane zielone z pierścieniem; telefon bez zmian
-                c.date === value && c.date !== dzis && "min-[800px]:bg-[#e3ede5] min-[800px]:text-brand-foreground min-[800px]:hover:bg-[#e3ede5]",
-                c.date === dzis && "min-[800px]:bg-brand min-[800px]:text-white min-[800px]:hover:bg-brand-foreground",
-                c.date === dzis && c.date === value && "min-[800px]:shadow-[0_0_0_2px_#fff,0_0_0_4px_#a7c4ae]",
+                // NWCalendar: dziś zielone, wybrany jasnozielony, dziś wybrane zielone z pierścieniem
+                c.date === value && c.date !== dzis && "bg-[#e3ede5] text-brand-foreground hover:bg-[#e3ede5]",
+                c.date === dzis && "bg-brand text-white hover:bg-brand-foreground",
+                c.date === dzis && c.date === value && "shadow-[0_0_0_2px_#fff,0_0_0_4px_#a7c4ae]",
               )}
             >
               {Number(c.date.slice(8))}

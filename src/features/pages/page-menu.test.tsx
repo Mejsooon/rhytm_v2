@@ -52,21 +52,21 @@ function strona(id: string, title: string, reszta: Partial<PageSummary> = {}): P
 const POCZATKOWE = [strona("a", "Alfa"), strona("b", "Books"), strona("c", "Gamma")];
 
 // Menu strony „Books” z prawdziwym magazynem (optymistyczne zmiany widać w `pages`)
-function Uprzaz({ onRename = vi.fn(), sheet = false }: { onRename?: () => void; sheet?: boolean }) {
+function Uprzaz({ onRename = vi.fn() }: { onRename?: () => void }) {
   const store = usePagesStore(POCZATKOWE);
   const books = store.pages.find((p) => p.id === "b");
   return (
     <>
       <output data-testid="kolejnosc">{store.pages.map((p) => p.id).join(",")}</output>
       <output data-testid="ikona">{books?.icon}</output>
-      {books && <PageMenu page={books} pages={store.pages} store={store} onRename={onRename} sheet={sheet} />}
+      {books && <PageMenu page={books} pages={store.pages} store={store} onRename={onRename} />}
     </>
   );
 }
 
-async function otworz(sheet = false) {
+async function otworz() {
   const user = userEvent.setup();
-  render(<Uprzaz sheet={sheet} />);
+  render(<Uprzaz />);
   await user.click(screen.getByRole("button", { name: "Menu strony Books" }));
   return user;
 }
@@ -98,11 +98,6 @@ describe("PageMenu", () => {
     expect(screen.queryByRole("button", { name: "Przenieś wyżej" })).toBeNull();
   });
 
-  it("arkusz (telefon) zostawia „Przenieś wyżej / niżej”", async () => {
-    await otworz(true);
-    expect(screen.getByText("Przenieś wyżej / niżej")).toBeInTheDocument();
-  });
-
   it("„Zmień nazwę” zamyka menu i woła onRename", async () => {
     const onRename = vi.fn();
     const user = userEvent.setup();
@@ -113,17 +108,18 @@ describe("PageMenu", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("„Przenieś wyżej / niżej” w arkuszu woła reorderPages ze zamienioną kolejnością", async () => {
-    const user = await otworz(true);
-    await user.click(screen.getByRole("button", { name: "Przenieś wyżej" }));
+  it("„Przenieś w górę / w dół” woła reorderPages ze zamienioną kolejnością", async () => {
+    const user = await otworz();
+    await user.click(screen.getByRole("menuitem", { name: /Przenieś w górę/ }));
     expect(reorderPages).toHaveBeenLastCalledWith(["b", "a", "c"]);
     expect(screen.getByTestId("kolejnosc")).toHaveTextContent("b,a,c");
 
-    await user.click(screen.getByRole("button", { name: "Przenieś niżej" }));
+    await user.click(screen.getByRole("button", { name: "Menu strony Books" }));
+    await user.click(screen.getByRole("menuitem", { name: /Przenieś w dół/ }));
     expect(reorderPages).toHaveBeenLastCalledWith(["a", "b", "c"]);
   });
 
-  it("w arkuszu przenosi w obrębie sekcji: ulubiona strona zamienia się z sąsiednią ulubioną", async () => {
+  it("przenosi w obrębie sekcji: ulubiona strona zamienia się z sąsiednią ulubioną", async () => {
     const lista = [strona("a", "Alfa", { favorite: true }), strona("x", "Iks"), strona("b", "Books", { favorite: true })];
     function UprzazUlubione() {
       const store = usePagesStore(lista);
@@ -131,7 +127,7 @@ describe("PageMenu", () => {
       return (
         <>
           <output data-testid="kolejnosc">{store.pages.map((p) => p.id).join(",")}</output>
-          <PageMenu page={books} pages={store.pages} store={store} onRename={vi.fn()} sheet />
+          <PageMenu page={books} pages={store.pages} store={store} onRename={vi.fn()} />
         </>
       );
     }
@@ -139,16 +135,16 @@ describe("PageMenu", () => {
     render(<UprzazUlubione />);
     await user.click(screen.getByRole("button", { name: "Menu strony Books" }));
     // Books jest ostatnia wśród ulubionych, choć Iks (nieulubiona) stoi przed nią w pełnej liście
-    expect(screen.getByRole("button", { name: "Przenieś niżej" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Przenieś wyżej" }));
+    expect(screen.getByRole("menuitem", { name: /Przenieś w dół/ })).toHaveAttribute("aria-disabled", "true");
+    await user.click(screen.getByRole("menuitem", { name: /Przenieś w górę/ }));
     expect(reorderPages).toHaveBeenLastCalledWith(["b", "x", "a"]);
     expect(screen.getByTestId("kolejnosc")).toHaveTextContent("b,x,a");
   });
 
   it("błąd zapisu kolejności cofa zmianę i pokazuje toast", async () => {
     reorderPages.mockResolvedValue({ ok: false, message: "x" });
-    const user = await otworz(true);
-    await user.click(screen.getByRole("button", { name: "Przenieś wyżej" }));
+    const user = await otworz();
+    await user.click(screen.getByRole("menuitem", { name: /Przenieś w górę/ }));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie."),
     );
@@ -187,7 +183,7 @@ describe("PageMenu", () => {
     expect(setFavorite).toHaveBeenCalledWith("b", true);
   });
 
-  it("„Usuń stronę” pyta o potwierdzenie; po „Usuń” woła deletePage, toast z „Cofnij”, wraca na /wiecej", async () => {
+  it("„Usuń stronę” pyta o potwierdzenie; po „Usuń” woła deletePage, toast z „Cofnij”, wraca na /dzis", async () => {
     const user = await otworz();
     await user.click(screen.getByRole("menuitem", { name: /Usuń stronę/ }));
 
@@ -200,7 +196,7 @@ describe("PageMenu", () => {
 
     await user.click(within(okno).getByRole("button", { name: "Usuń" }));
     await waitFor(() => expect(deletePage).toHaveBeenCalledWith("b"));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/wiecej"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/dzis"));
     await waitFor(() => expect(screen.getByTestId("kolejnosc")).toHaveTextContent("a,c"));
 
     expect(toast).toHaveBeenCalledWith(
@@ -230,7 +226,7 @@ describe("PageMenu", () => {
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Usuń" }));
     expect(deletePage).toHaveBeenCalledWith("b");
     // Odpowiedź (z odświeżoną trasą usuniętej strony) jeszcze nie wróciła, a nawigacja już ruszyła
-    expect(replace).toHaveBeenCalledWith("/wiecej");
+    expect(replace).toHaveBeenCalledWith("/dzis");
     expect(toast).not.toHaveBeenCalled();
     zakoncz({ ok: true });
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Usunięto", expect.anything()));
@@ -317,49 +313,11 @@ describe("PageMenu", () => {
     const { DeletePageDialog } = await import("./delete-page-dialog");
     render(<DeletePageDialog page={strona("b", "Books", { rowCount: 3 })} open onOpenChange={vi.fn()} onDeleted={vi.fn()} />);
     const okno = screen.getByRole("alertdialog");
-    expect(okno.className).toContain("min-[800px]:shadow-pop");
+    expect(okno.className).toContain("shadow-pop");
     expect(okno.className).toContain("w-[min(400px,calc(100%-32px))]");
     const usun = within(okno).getByRole("button", { name: "Usuń" });
     expect(usun.querySelector("svg")).not.toBeNull();
-    expect(usun.parentElement?.className).toContain("min-[800px]:bg-black/[.025]");
+    expect(usun.parentElement?.className).toContain("bg-black/[.025]");
   });
 
-  it("na telefonie okno usuwania to arkusz od dołu z uchwytem, a opis jest powiązany przez aria-describedby", async () => {
-    const { DeletePageDialog } = await import("./delete-page-dialog");
-    render(<DeletePageDialog page={strona("b", "Books", { rowCount: 3 })} open onOpenChange={vi.fn()} onDeleted={vi.fn()} />);
-    const okno = screen.getByRole("alertdialog");
-    expect(okno).toHaveClass("max-[799px]:inset-x-0", "max-[799px]:bottom-0", "max-[799px]:rounded-t-2xl", "max-[799px]:rounded-b-none");
-    expect(okno.querySelector(".m-grab")).toHaveClass("min-[800px]:hidden");
-    const opis = screen.getByText(/do kosza na 30 dni/);
-    expect(opis.id).not.toBe("");
-    expect(okno).toHaveAttribute("aria-describedby", opis.id);
-  });
-
-  it("arkusz (telefon): nagłówek z ikoną i dopiskiem, pozycje bez skrótu F2", async () => {
-    const user = userEvent.setup();
-    render(<PageMenuZDopiskiem />);
-    await user.click(screen.getByRole("button", { name: "Menu strony Books" }));
-    expect(screen.getByText("11 wierszy · 5 pól")).toBeInTheDocument();
-    expect(screen.queryByText("F2")).toBeNull();
-  });
-
-  it("arkusz (telefon): „Zmień nazwę” otwiera widok z polem i zapisuje nową nazwę", async () => {
-    const onRename = vi.fn();
-    const user = userEvent.setup();
-    render(<Uprzaz onRename={onRename} sheet />);
-    await user.click(screen.getByRole("button", { name: "Menu strony Books" }));
-    await user.click(screen.getByRole("menuitem", { name: /Zmień nazwę/ }));
-    expect(onRename).not.toHaveBeenCalled();
-    const pole = screen.getByRole("textbox", { name: "Nazwa strony" });
-    await user.clear(pole);
-    await user.type(pole, "Biblioteka");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    expect(renamePage).toHaveBeenCalledWith("b", "Biblioteka");
-  });
 });
-
-function PageMenuZDopiskiem() {
-  const store = usePagesStore(POCZATKOWE);
-  const books = store.pages.find((p) => p.id === "b")!;
-  return <PageMenu page={books} pages={store.pages} store={store} onRename={vi.fn()} sheet meta="11 wierszy · 5 pól" />;
-}

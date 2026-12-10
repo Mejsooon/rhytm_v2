@@ -15,7 +15,7 @@ describe("TypeChangeDialog", () => {
     expect(screen.getByText(tekst)).toBeTruthy();
     // .dlg: tekst 14 px, okno z promieniem 12 px i cieniem pop, szara stopka
     expect(screen.getByText(tekst)).toHaveClass("text-sm");
-    expect(screen.getByRole("dialog")).toHaveClass("rounded-[14px]", "min-[800px]:shadow-pop", "min-[800px]:border-border");
+    expect(screen.getByRole("dialog")).toHaveClass("rounded-[14px]", "shadow-pop", "border-border");
   });
 
   it("Anuluj i Zmień typ wołają odpowiednie wywołania", async () => {

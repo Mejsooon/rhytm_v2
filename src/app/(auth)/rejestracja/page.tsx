@@ -10,7 +10,6 @@ export default function RejestracjaPage() {
   return (
     <AuthShell
       headerAction={{ href: "/logowanie", label: "Zaloguj się" }}
-      phoneBack="/logowanie"
       aside={
         <AuthAside
           pill="Plan Free · bez karty"

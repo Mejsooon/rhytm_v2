@@ -1,13 +1,6 @@
-import { ModuleHeader } from "@/components/shell/module-header";
-import { SearchView } from "@/features/search/search-view";
+import { redirect } from "next/navigation";
 
-// Szukaj (CMSearch): web ma nagłówek modułu, telefon własny nagłówek z polem i „Anuluj” w SearchView.
-// Strona nie czyta danych sesji — wyszukiwanie to akcja serwerowa wołana z klienta.
-export default function SzukajPage() {
-  return (
-    <>
-      <ModuleHeader title="Szukaj" webOnly />
-      <SearchView />
-    </>
-  );
+// Trasa z czasów wersji na telefon; web ma odpowiednik w pasku bocznym i dzwonku
+export default function Page() {
+  redirect("/dzis");
 }

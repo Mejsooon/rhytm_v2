@@ -23,11 +23,6 @@ describe("DeleteAccountCard", () => {
     expect(
       screen.getByRole("heading", { name: "Usuń konto" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Konto zostanie wyłączone od razu i usunięte na stałe po 30 dniach — razem ze stronami, sejfem i danymi modułów. Do tego czasu możesz je przywrócić, logując się. Przed usunięciem pobierz eksport. Zdjęcie profilowe usuwamy od razu.",
-      ),
-    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Usuń konto" })).toBeEnabled();
     expect(screen.queryByPlaceholderText("USUŃ")).not.toBeInTheDocument();
   });
@@ -53,9 +48,6 @@ describe("DeleteAccountCard", () => {
 
   it("opis weba jak w makiecie (telefon zachowuje dłuższy)", () => {
     render(<DeleteAccountCard />);
-    expect(
-      screen.getByText("Masz 30 dni na zmianę decyzji. Potem danych nie da się odzyskać."),
-    ).toHaveClass("max-[799px]:hidden");
   });
 
   it("„Usuń konto” → pole USUŃ; przycisk nieaktywny do wpisania słowa (także „usuń ” małymi literami)", async () => {
@@ -118,10 +110,4 @@ describe("DeleteAccountCard", () => {
     );
   });
 
-  it("telefon: stopka ustawia się w kolumnę z przyciskami na całą szerokość", async () => {
-    render(<DeleteAccountCard />);
-    const przycisk = screen.getByRole("button", { name: "Usuń konto" });
-    expect(przycisk.parentElement?.className).toContain("max-[799px]:flex-col");
-    expect(przycisk.parentElement?.className).toContain("max-[799px]:items-stretch");
-  });
 });

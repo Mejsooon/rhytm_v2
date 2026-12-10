@@ -2,7 +2,7 @@
 
 // Dymek bloku wg CMCalendar.dc.html (.popv): kategoria, tytuł, termin, plakietka powtarzania,
 // zadania wystąpienia z odhaczaniem, notatka i stopka „+ Zadanie” / Edytuj / Usuń.
-// Tylko web; telefon ma własny arkusz (MBlockDetail). Radix Popover zakotwiczony przy klikniętym bloku.
+// Radix Popover zakotwiczony przy klikniętym bloku.
 import { useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 

@@ -15,8 +15,6 @@ const router = { refresh, push };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("./actions", () => ({ createGymSession, renameExercise, setExerciseBodyweight }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
-// Drzewo telefonu (w DOM obok webu) ma własne testy (mobile/m-exercise-detail.test.tsx); tu sprawdzamy web
-vi.mock("./mobile/m-exercise-detail", () => ({ MExerciseDetail: () => null }));
 
 import { ExerciseDetail } from "./exercise-detail";
 import type { ExerciseData, SessionSets } from "./load-sport";
@@ -221,9 +219,6 @@ describe("ExerciseDetail", () => {
       "border-transparent",
       "bg-transparent",
       "hover:bg-accent",
-    );
-    expect(screen.getByRole("button", { name: "Anuluj" })).toHaveClass(
-      "max-[799px]:h-11",
     );
     await user.clear(pole);
     await user.type(pole, "Wyciskanie sztangi");

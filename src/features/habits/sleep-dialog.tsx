@@ -159,7 +159,7 @@ function SleepForm({
       open
       onOpenChange={zmienOtwarcie}
       title="Wpis snu"
-      description={nightTitle(date).web}
+      description={nightTitle(date)}
       footer={
         <>
           {blad ? (
@@ -251,7 +251,7 @@ function SleepForm({
                 </div>
               )}
               <div className="mt-1.5 text-xs text-muted-foreground tabular-nums">
-                {goalText(minuty, goalMin).web}
+                {goalText(minuty, goalMin)}
               </div>
             </>
           )}

@@ -31,8 +31,7 @@ function Zapisz() {
   );
 }
 
-// Krok 3 resetu hasła (CForgot.dc.html / CMNewPassword.dc.html): nowe hasło z regułami i notką o sejfie.
-// Układ telefonu — te same pola, klasy breakpointów; na telefonie formularz jest kartą (`m-auth-card`).
+// Krok 3 resetu hasła (CForgot.dc.html): nowe hasło z regułami i notką o sejfie.
 export function NewPasswordForm() {
   const [state, formAction] = useActionState(updatePassword, POCZATKOWY);
   const [password, setPassword] = useState("");
@@ -61,13 +60,9 @@ export function NewPasswordForm() {
   return (
     <form
       action={formAction}
-      className="flex flex-col gap-4 max-[799px]:m-auth-card max-[799px]:px-6 max-[799px]:py-6"
+      className="flex flex-col gap-4"
     >
-      <div className="max-[799px]:mb-1">
-        {/* Telefon: etykieta kroku nad tytułem (web ma ją w nagłówku strony) */}
-        <span className="mb-1 block text-xs font-medium text-muted-foreground tabular-nums min-[800px]:hidden">
-          krok 3 / 3
-        </span>
+      <div>
         <h1 className="m-0 text-xl font-semibold tracking-[-0.015em]">
           Ustaw nowe hasło
         </h1>

@@ -85,19 +85,14 @@ describe("DeleteSessionDialog", () => {
     // Rozmiar md: 32 px na webie i 44 px na telefonie (przyciski arkusza obok siebie)
     expect(screen.getByRole("button", { name: "Anuluj" })).toHaveClass(
       "h-8",
-      "max-[799px]:h-11",
     );
     // Okno w stylu .dlg: promień 16 px, ramka border, cień pop, szara stopka
     expect(screen.getByRole("alertdialog")).toHaveClass(
-      "min-[800px]:rounded-xl",
-      "min-[800px]:border-border",
-      "min-[800px]:shadow-pop",
+      "rounded-xl",
+      "border-border",
+      "shadow-pop",
     );
     // Telefon: arkusz od dołu (jak pozostałe okna usuwania)
-    expect(screen.getByRole("alertdialog")).toHaveClass(
-      "max-[799px]:bottom-0",
-      "max-[799px]:rounded-t-2xl",
-    );
     await userEvent.click(screen.getByRole("button", { name: "Usuń" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Nie znaleziono treningu.",

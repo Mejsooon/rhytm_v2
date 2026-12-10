@@ -7,8 +7,7 @@ import { FIELD } from "@/components/controls/field";
 import { cn } from "@/lib/utils";
 
 // Pole hasła z przyciskiem „Pokaż hasło” / „Ukryj hasło”.
-// Układ siatką: web — etykieta i link w jednym wierszu nad polem (CLogin.dc.html),
-// telefon — link pod polem, wyrównany do prawej, cel 44 px (CMLogin.dc.html). Jeden link w DOM, różnice tylko CSS.
+// Układ siatką: etykieta i link w jednym wierszu nad polem (CLogin.dc.html).
 export function PasswordInput({
   name,
   label,
@@ -48,7 +47,7 @@ export function PasswordInput({
         {label}
       </label>
       {rightLink && (
-        <div className="col-start-2 row-start-1 font-normal max-[799px]:col-span-2 max-[799px]:row-start-3 max-[799px]:-mt-0.5 max-[799px]:-mb-3 max-[799px]:justify-self-end">
+        <div className="col-start-2 row-start-1 font-normal">
           {rightLink}
         </div>
       )}
@@ -65,16 +64,16 @@ export function PasswordInput({
           onChange={onChange ? (e) => onChange(e.target.value) : undefined}
           className={cn(
             FIELD,
-            "peer pr-11 max-[799px]:pr-[52px]",
+            "peer pr-11",
             webPlaceholder
-              ? "min-[800px]:placeholder:text-transparent"
-              : !placeholder && "min-[800px]:placeholder:opacity-0",
+              ? "placeholder:text-transparent"
+              : !placeholder && "placeholder:opacity-0",
           )}
         />
         {webPlaceholder && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-[11px] -translate-y-1/2 text-sm leading-[1.21] text-faint-foreground opacity-0 peer-placeholder-shown:opacity-100 max-[799px]:hidden"
+            className="pointer-events-none absolute top-1/2 left-[11px] -translate-y-1/2 text-sm leading-[1.21] text-faint-foreground opacity-0 peer-placeholder-shown:opacity-100"
           >
             {webPlaceholder}
           </span>
@@ -84,17 +83,17 @@ export function PasswordInput({
           aria-label={shown ? "Ukryj hasło" : "Pokaż hasło"}
           aria-pressed={shown}
           onClick={() => setShown((v) => !v)}
-          className="absolute top-1 right-1 flex size-6 cursor-pointer items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-accent focus-visible:shadow-focus max-[799px]:top-0 max-[799px]:right-0 max-[799px]:size-11 max-[799px]:rounded-md"
+          className="absolute top-1 right-1 flex size-6 cursor-pointer items-center justify-center rounded-[8px] border-0 bg-transparent p-0 text-muted-foreground outline-none hover:bg-accent focus-visible:shadow-focus"
         >
           {shown ? (
             <EyeOff
               aria-hidden="true"
-              className="size-4 max-[799px]:size-[18px]"
+              className="size-4"
             />
           ) : (
             <Eye
               aria-hidden="true"
-              className="size-4 max-[799px]:size-[18px]"
+              className="size-4"
             />
           )}
         </button>

@@ -23,9 +23,9 @@ const ZAWSZE = ["Dziś", "Kalendarz", "Sport", "Nawyki i sen", "Subskrypcje"];
 const MAKS_SPORTOW = 20;
 
 const GRUPA = "mb-2 text-xs font-semibold tracking-[0.04em] text-[#8a8a93] uppercase";
-// .uc z makiety; zaznaczona ciemna, na telefonie cel 44 px jak dotąd
+// .uc z makiety; zaznaczona ciemna
 const PIGULKA =
-  "inline-flex h-8 cursor-pointer items-center rounded-full border border-black/[.12] bg-white px-3 text-[13px] whitespace-nowrap text-[#27272a] outline-none hover:bg-panel focus-visible:shadow-focus aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground max-[799px]:h-11 max-[799px]:px-3.5 max-[799px]:text-sm";
+  "inline-flex h-8 cursor-pointer items-center rounded-full border border-black/[.12] bg-white px-3 text-[13px] whitespace-nowrap text-[#27272a] outline-none hover:bg-panel focus-visible:shadow-focus aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground";
 
 // „7,5” → 7.5; pusty albo zły → NaN
 const liczba = (t: string) => (t.trim() === "" ? Number.NaN : Number(t.trim().replace(",", ".")));
@@ -117,12 +117,9 @@ export function StepModules({
         title="Dodaj moduły"
         subtitle={
           <>
-            {/* Web: NWOnboardingFlow; telefon: MNOnboardingFlow (na telefonie nie ma paska bocznego) */}
-            <span className="max-[799px]:hidden">
+            {/* NWOnboardingFlow */}
+            <span>
               Podstawy są zawsze w aplikacji. Moduły dodasz albo schowasz w każdej chwili, przyciskiem „+” w pasku bocznym.
-            </span>
-            <span className="min-[800px]:hidden">
-              Podstawy są zawsze w aplikacji. Moduły dodasz albo schowasz w każdej chwili w zakładce „Więcej”.
             </span>
           </>
         }
@@ -150,14 +147,14 @@ export function StepModules({
             {`· ${wybraneModuly ? `wybrane ${wybraneModuly}` : "żaden nie wybrany"}`}
           </span>
         </div>
-        <div role="group" aria-label="Moduły" className="grid grid-cols-3 gap-1.5 max-[799px]:grid-cols-2 max-[799px]:gap-2">
+        <div role="group" aria-label="Moduły" className="grid grid-cols-3 gap-1.5">
           {MODULE_OPTIONS.map(([k, nazwa, kolor, litera]) => (
             <button
               key={k}
               type="button"
               aria-pressed={uses.includes(k)}
               onClick={() => przelacz(k)}
-              className="group relative flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-black/10 bg-white px-2.5 py-[9px] text-left text-sm whitespace-nowrap text-foreground outline-none hover:bg-panel focus-visible:shadow-focus aria-pressed:border-brand aria-pressed:shadow-[inset_0_0_0_1px_#3f7350] max-[799px]:h-[52px] max-[799px]:rounded-[14px] max-[799px]:font-medium"
+              className="group relative flex min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-black/10 bg-white px-2.5 py-[9px] text-left text-sm whitespace-nowrap text-foreground outline-none hover:bg-panel focus-visible:shadow-focus aria-pressed:border-brand aria-pressed:shadow-[inset_0_0_0_1px_#3f7350]"
             >
               <span
                 aria-hidden="true"

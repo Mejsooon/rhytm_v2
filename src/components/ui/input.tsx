@@ -9,7 +9,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
       type={type}
       data-slot="input"
       className={cn(
-        // FIELD ma już na telefonie font 16 px (iOS nie powiększa strony) i wysokość 44 px
+        // rhytm: FIELD ma własny font i wysokość
         FIELD,
         className,
       )}

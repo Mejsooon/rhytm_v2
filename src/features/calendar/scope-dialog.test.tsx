@@ -126,28 +126,3 @@ describe("ScopeDialog (web)", () => {
   });
 });
 
-describe("ScopeDialog (telefon, CMScopeSheet bez zmian)", () => {
-  it("arkusz z dawnym tytułem, opisami i przyciskiem „Zapisz zmianę”", async () => {
-    const { onPick } = wyrenderuj({ tel: true, subtitle: "„rhytm — kod” · co tydzień" });
-    expect(
-      screen.getByRole("dialog", { name: "Zmieniasz blok, który się powtarza" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("wt 17.11 · 10:00–12:30. Inne tygodnie zostają bez zmian."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Anuluj" })).toHaveClass(
-      "max-[799px]:border-input",
-      "max-[799px]:bg-white",
-    );
-    await userEvent.click(screen.getByLabelText(/To i następne/));
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz zmianę" }));
-    expect(onPick).toHaveBeenCalledWith("following");
-  });
-
-  it("usuwanie na telefonie: „Usuwasz blok, który się powtarza”", () => {
-    wyrenderuj({ tel: true, intent: "delete" });
-    expect(
-      screen.getByRole("dialog", { name: "Usuwasz blok, który się powtarza" }),
-    ).toBeInTheDocument();
-  });
-});

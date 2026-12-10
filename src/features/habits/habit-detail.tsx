@@ -22,7 +22,7 @@ import {
   MENU_ITEM_DANGER,
   type KpiItem,
 } from "@/components/controls";
-import { DNI_PELNE, MIESIACE_DOP } from "@/features/calendar/mobile/pl";
+import { DNI_PELNE, MIESIACE_DOP } from "@/features/calendar/pl";
 import { rowsForm } from "@/features/pages/rows-label";
 import { formatDatePl } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
@@ -34,7 +34,6 @@ import { HabitDialog } from "./habit-dialog";
 import { HabitMonth } from "./habit-month";
 import { HabitNotes } from "./habit-notes";
 import type { HabitDetailData } from "./load-habits";
-import { MHabitDetail } from "./mobile/m-habit-detail";
 import {
   archivedSince,
   habitColor,
@@ -262,15 +261,11 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
     })
     .filter((w) => w.klucz !== biezaca?.validFrom);
 
-  // Oba układy są w DOM; przełącza je wyłącznie CSS (800 px). Telefon ma własne okna edycji i usuwania.
   return (
     <>
-      <div data-testid="m-nawyk" className="min-[800px]:hidden">
-        <MHabitDetail data={data} />
-      </div>
       <div
         data-testid="web-nawyk"
-        className="flex min-w-0 flex-col max-[799px]:hidden"
+        className="flex min-w-0 flex-col"
       >
         {/* .topbar z coss.css: okruszki .crumb (rodzic jako link, nazwa skracana wielokropkiem) i akcje */}
         <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border bg-white px-8 py-2">

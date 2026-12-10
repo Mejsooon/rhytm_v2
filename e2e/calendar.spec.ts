@@ -18,7 +18,7 @@ import { adminClient } from "./helpers/konto";
 // Wszystkie testy pracują na stałym tygodniu (pn 11.01.2027, wt 12.01), niezależnym od „dziś”.
 const TYDZIEN = `/kalendarz?widok=tydzien&data=${WTOREK}`;
 
-// Blok w siatce (web) albo na osi (telefon) po fragmencie tytułu
+// Blok w siatce po fragmencie tytułu
 const blok = (page: Page, tytul: string) =>
   page.getByRole("button", { name: new RegExp(tytul) });
 
@@ -29,10 +29,6 @@ const warstwa = (page: Page, nazwa: "Treningi" | "Odnowienia") =>
 test.describe("kalendarz (web)", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
-
-  test.beforeEach(({}, info) => {
-    test.skip(info.project.name !== "web", "układ webowy");
-  });
 
   test("klik w pusty slot → Nowy wpis → blok cykliczny co tydzień", async ({
     page,
@@ -373,142 +369,5 @@ test.describe("kalendarz (web)", () => {
     await page.reload();
     await expect(warstwa(page, "Odnowienia")).toHaveAttribute("aria-checked", "false");
     await expect(wpis).toHaveCount(0);
-  });
-});
-
-test.describe("kalendarz (telefon)", () => {
-  test.use({ actionTimeout: 10_000 });
-  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
-
-  test.beforeEach(({}, info) => {
-    test.skip(info.project.name !== "mobile", "układ telefonu");
-  });
-
-  test("odnowienie subskrypcji: plakietka w dniu, arkusz podglądu z linkiem, kropka w miesiącu, ukrycie źródła", async ({
-    page,
-  }, info) => {
-    const { userId } = await zalozKontoKalendarza(page, info.project.name);
-    await zasiejOdnowienie(page, userId, {
-      title: "Netflix",
-      amount: 43,
-      date: SRODA,
-    });
-
-    // Dzień: plakietka w pasku nad osią (układ web jest ukryty, więc rola wskazuje tylko telefon)
-    await page.goto(`/kalendarz?widok=dzien&data=${SRODA}`);
-    const plakietka = page.getByRole("button", { name: "↻ Netflix · 43,00 zł" });
-    await expect(plakietka).toBeVisible();
-    await plakietka.click();
-    const arkusz = page.getByRole("dialog", { name: "Odnowienie Netflix" });
-    await expect(arkusz).toContainText("Odnowienie · Subskrypcje");
-    await expect(arkusz).toContainText("13.02.2027");
-    await expect(arkusz).toContainText("Tylko podgląd");
-    await arkusz.getByRole("link", { name: "Otwórz w Subskrypcje" }).click();
-    await expect(page).toHaveURL(/\/subskrypcje$/);
-
-    // Miesiąc: kropka odnowienia w komórce 13 stycznia
-    await page.goto(`/kalendarz?widok=miesiac&data=${SRODA}`);
-    await expect(
-      page
-        .getByRole("button", { name: "13 stycznia" })
-        .getByTestId("kropka-odnowienia"),
-    ).toBeVisible();
-
-    // Ukrycie źródła w arkuszu „Kategorie” chowa odnowienie
-    await page.goto(`/kalendarz?widok=dzien&data=${SRODA}`);
-    await expect(plakietka).toBeVisible();
-    await page.getByRole("button", { name: "Kategorie", exact: true }).click();
-    const zapis = poZapisie(page);
-    await page
-      .getByRole("switch", { name: "Pokaż odnowienia Subskrypcje" })
-      .click();
-    await zapis;
-    await page.keyboard.press("Escape");
-    await expect(plakietka).toHaveCount(0);
-  });
-
-  test("„+” → arkusz → blok na osi dnia; miesiąc z kropką kategorii", async ({
-    page,
-  }, info) => {
-    await zalozKontoKalendarza(page, info.project.name);
-    await page.goto(`/kalendarz?widok=dzien&data=${WTOREK}`);
-
-    // „+” otwiera „Nowy wpis”; wiersz „Blok” prowadzi do arkusza nowego bloku
-    await page.getByRole("button", { name: "Nowy wpis", exact: true }).click();
-    await page
-      .getByRole("dialog", { name: "Nowy wpis" })
-      .getByRole("button", { name: /^Blok/ })
-      .click();
-    const arkusz = page.getByRole("dialog", { name: "Nowy blok" });
-    await arkusz.getByLabel("Nazwa bloku").fill("Fizyka");
-    await arkusz.getByRole("button", { name: "Nauka" }).click();
-    // Domyślnie 09:00–10:00; „Od” wstecz o dwa kroki po 15 minut
-    await arkusz.getByRole("button", { name: "Zmniejsz Od" }).click();
-    await arkusz.getByRole("button", { name: "Zmniejsz Od" }).click();
-    await expect(arkusz.getByRole("group", { name: "Od" })).toContainText(
-      "08:30",
-    );
-    await expect(arkusz.getByText("Czas trwania: 1 h 30 min")).toBeVisible();
-    await arkusz.getByRole("button", { name: "Zapisz blok" }).click();
-    await expect(arkusz).toBeHidden();
-
-    await expect(blok(page, "Fizyka")).toContainText("08:30–10:00");
-
-    // Miesiąc: dzień z blokiem ma kropkę w kolorze kategorii
-    await page.goto(`/kalendarz?widok=miesiac&data=${WTOREK}`);
-    await expect(page.getByTestId("kropka-kategorii")).toHaveCount(1);
-    // Kropka jest w komórce 12 stycznia
-    await expect(
-      page
-        .getByRole("button", { name: "12 stycznia" })
-        .getByTestId("kropka-kategorii"),
-    ).toHaveCount(1);
-    await expect(page.getByRole("button", { name: /Fizyka/ })).toBeVisible();
-  });
-
-  test("ikona „Kategorie” otwiera arkusz; przełącznik chowa blok z osi dnia", async ({
-    page,
-  }, info) => {
-    const { userId, kategorie } = await zalozKontoKalendarza(
-      page,
-      info.project.name,
-    );
-    await zasiejBlok(userId, {
-      title: "Matematyka",
-      date: WTOREK,
-      startMin: 600,
-      categoryId: kategorie["Nauka"],
-    });
-    await page.goto(`/kalendarz?widok=dzien&data=${WTOREK}`);
-    await expect(blok(page, "Matematyka")).toBeVisible();
-
-    await page.getByRole("button", { name: "Kategorie", exact: true }).click();
-    const arkusz = page.getByRole("dialog", { name: "Kategorie" });
-    const przelacznik = arkusz.getByRole("switch", {
-      name: "Pokaż kategorię Nauka",
-    });
-    await expect(przelacznik).toHaveAttribute("aria-checked", "true");
-    const zapis = poZapisie(page);
-    await przelacznik.click();
-    await expect(przelacznik).toHaveAttribute("aria-checked", "false");
-    await zapis;
-    await arkusz.getByRole("button", { name: "Zamknij" }).click();
-    await expect(arkusz).toBeHidden();
-    await expect(blok(page, "Matematyka")).toHaveCount(0);
-
-    // Oś dnia wypełnia ekran: kończy się nad dolnym paskiem, strona się nie przewija
-    const os = (await page.getByTestId("m-os-dnia").boundingBox())!;
-    const pasek = (await page
-      .getByRole("navigation", { name: "Główne sekcje" })
-      .boundingBox())!;
-    expect(Math.round(os.y + os.height)).toBeLessThanOrEqual(
-      Math.round(pasek.y) + 1,
-    );
-    expect(Math.round(pasek.y + pasek.height)).toBe(844);
-    expect(
-      await page.evaluate(
-        () => document.scrollingElement!.scrollHeight <= window.innerHeight,
-      ),
-    ).toBe(true);
   });
 });

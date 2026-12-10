@@ -8,8 +8,6 @@ import {
   blockStats,
   blockStatus,
   dayBlocksFrom,
-  planItemStatus,
-  type PlanItem,
   rangeSummary,
   trackedWithDefaults,
   type DayBlock,
@@ -192,35 +190,5 @@ describe("dayBlocksFrom", () => {
     expect(wynik).toEqual([
       { day: "2026-11-04", startMin: 540, durationMin: 90, tasksDone: 1, tasksTotal: 2, title: "Nauka" },
     ]);
-  });
-});
-
-describe("planItemStatus", () => {
-  const trening = (planned: boolean): PlanItem => ({
-    key: "s:1",
-    kind: "run",
-    title: "Bieg",
-    startMin: 960,
-    endMin: 1020,
-    color: "#000",
-    categoryName: "Sport",
-    planned,
-    tasksDone: 0,
-    tasksTotal: 0,
-    occurrence: null,
-    sportKey: "s:1",
-  });
-  const dzis = d("2026-11-17");
-  it("wykonany trening jest zrobiony", () => {
-    expect(planItemStatus(trening(false), dzis, 600)).toBe("done");
-  });
-  it("zaplanowany trening: przed startem zaplanowany, w trakcie w toku, po czasie pominięty", () => {
-    expect(planItemStatus(trening(true), dzis, 900)).toBe("planned");
-    expect(planItemStatus(trening(true), dzis, 990)).toBe("running");
-    expect(planItemStatus(trening(true), dzis, 1100)).toBe("skipped");
-  });
-  it("blok idzie przez blockStatus", () => {
-    const blokPlan: PlanItem = { ...trening(false), kind: "block", tasksTotal: 2, tasksDone: 0 };
-    expect(planItemStatus(blokPlan, dzis, 1100)).toBe("skipped");
   });
 });

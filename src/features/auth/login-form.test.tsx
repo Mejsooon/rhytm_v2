@@ -29,14 +29,6 @@ import { signIn, signInWithGoogle } from "./actions";
 import { LoginForm } from "./login-form";
 
 describe("LoginForm", () => {
-  it("ma oba warianty przycisku Google (web i telefon) w osobnych kontenerach breakpointów", () => {
-    render(<LoginForm />);
-    const web = screen.getByText("Zaloguj się przez Google");
-    const telefon = screen.getByText("Kontynuuj z Google");
-    expect(web.className).toContain("max-[799px]:hidden");
-    expect(telefon.className).toContain("min-[800px]:hidden");
-  });
-
   it("linki: reset hasła i rejestracja", () => {
     render(<LoginForm />);
     expect(
@@ -45,10 +37,6 @@ describe("LoginForm", () => {
     expect(
       screen.getByRole("link", { name: "Zarejestruj się" }),
     ).toHaveAttribute("href", "/rejestracja");
-    expect(screen.getByRole("link", { name: "Załóż konto" })).toHaveAttribute(
-      "href",
-      "/rejestracja",
-    );
   });
 
   it("po wysłaniu pokazuje alert z błędem logowania", async () => {
@@ -131,22 +119,6 @@ describe("LoginForm", () => {
     ).not.toHaveClass("font-mono");
   });
 
-  it("telefon (CMLogin): grupa karty m-auth-card, link zapomnianego hasła 44 px, stopka pod kartą z celem 44 px", () => {
-    render(<LoginForm />);
-    const grupa = screen.getByRole("heading", { level: 1 }).parentElement
-      ?.parentElement;
-    expect(grupa).toHaveClass("max-[799px]:m-auth-card");
-    expect(
-      screen.getByRole("link", { name: "Nie pamiętasz hasła?" }),
-    ).toHaveClass("max-[799px]:min-h-11");
-    const zalozKonto = screen.getByRole("link", { name: "Załóż konto" });
-    expect(zalozKonto).toHaveClass("min-h-11", "font-medium");
-    // Stopka jest rodzeństwem karty, nie jej częścią
-    expect(grupa).not.toContainElement(zalozKonto);
-    // Separator „lub” 12 px bez nadpisań koloru telefonu
-    expect(screen.getByText("lub")).toHaveClass("text-xs", "min-[800px]:hidden");
-  });
-
   it("pusty e-mail: komunikat z makiety, aria-invalid, akcja nie wywołana", async () => {
     const user = userEvent.setup();
     vi.mocked(signIn).mockClear();
@@ -202,7 +174,7 @@ describe("LoginForm", () => {
     await user.type(screen.getByLabelText("Hasło"), "haslo12345");
     await user.click(screen.getByRole("button", { name: "Zaloguj się" }));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveClass("min-[800px]:bg-[#fef2f2]", "min-[800px]:rounded-[10px]");
+    expect(alert).toHaveClass("bg-[#fef2f2]", "rounded-[10px]");
     expect(alert.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
 });

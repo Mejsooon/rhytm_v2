@@ -208,22 +208,6 @@ export function useTableStore(
     setEditing({ rowId: row.id, values: { ...row.values }, original: { ...row.values } });
   }
 
-  // „Nowy wiersz”: szkic w trybie edycji na końcu tabeli, z opcjami domyślnymi pól (z makiet).
-  // original = wartości startowe, żeby nietknięty szkic nie liczył się jako zmieniony
-  async function addRowDraft() {
-    if (zapisWTokuRef.current && !(await zapisWTokuRef.current)) return;
-    if (szkicZmieniony() && !(await zapiszSzkic())) return;
-    const values: Record<string, unknown> = {};
-    for (const f of fields) {
-      const domyslna = f.config.default_option;
-      if (domyslna !== undefined && (f.config.options ?? []).some((o) => o.id === domyslna)) {
-        values[f.id] = domyslna;
-      }
-      if (f.type === "checkbox" && f.config.default_checked === true) values[f.id] = true;
-    }
-    setEditing({ rowId: null, values, original: { ...values } });
-  }
-
   function setEditValue(fieldId: string, value: unknown) {
     setEditing((e) => (e ? { ...e, values: { ...e.values, [fieldId]: value } } : e));
   }
@@ -422,7 +406,7 @@ export function useTableStore(
     return udane;
   }
 
-  // „+ Nowy” w tabeli: wiersz od razu na serwerze (z opcjami domyślnymi pól, jak addRowDraft),
+  // „+ Nowy” w tabeli: wiersz od razu na serwerze (z opcjami domyślnymi pól),
   // bez tymczasowego id. Zwraca nowy wiersz albo null (toast pokazany).
   // `initial`: wartości startowe ponad domyślnymi (np. „Dodaj” w kolumnie tablicy: opcja tej kolumny)
   async function addRowInline(initial: Record<string, unknown> = {}): Promise<PageRow | null> {
@@ -1407,7 +1391,6 @@ export function useTableStore(
     setYearGoal,
     toggleGroup,
     startEdit,
-    addRowDraft,
     addRowInline,
     updateCell,
     setEditValue,

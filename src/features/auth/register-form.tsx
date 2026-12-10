@@ -50,7 +50,7 @@ function UtworzKonto({ gotowe }: { gotowe: boolean }) {
   );
 }
 
-// Jeden formularz dla web i telefonu (CRegister.dc.html / CMRegister.dc.html). Różnice: tylko klasy breakpointów.
+// Formularz rejestracji (CRegister.dc.html).
 export function RegisterForm() {
   const [state, formAction] = useActionState(signUp, POCZATKOWY);
   // Pola trzymamy w stanie, bo React czyści pola formularza po wysłaniu akcji
@@ -93,43 +93,30 @@ export function RegisterForm() {
   const silaHasla = passwordStrength(password, leak === "ok");
 
   return (
-    // Kontener: grupa karty (na telefonie `m-auth-card`, CMRegister) i stopka „Masz już konto?” poza kartą.
-    // W grupie kolejność bloków: `order-*` (web) i `max-[799px]:order-*` (telefon: formularz, „lub”, Google).
+    // Kontener: grupa karty i stopka „Masz już konto?” poza kartą; w grupie kolejność bloków `order-*`.
     // Google to osobny <form> (Enter w polach wysyła rejestrację hasłem).
     <div className="flex flex-1 flex-col gap-4">
-      <div className="flex flex-col gap-4 max-[799px]:m-auth-card max-[799px]:px-6 max-[799px]:py-6">
-        <div className="order-1 min-[800px]:mb-1 max-[799px]:mb-1">
+      <div className="flex flex-col gap-4">
+        <div className="order-1 mb-1">
           <h1 className="m-0 text-xl font-semibold tracking-[-0.015em]">
             Załóż konto
           </h1>
           <p className="mt-1 mb-0 text-muted-foreground">
-            <span className="max-[799px]:hidden">
-              Wyślemy link, żeby potwierdzić Twój e-mail.
-            </span>
-            <span className="min-[800px]:hidden">
-              Kalendarz, nawyki, sport i strony w jednym miejscu.
-            </span>
+            <span>Wyślemy link, żeby potwierdzić Twój e-mail.</span>
           </p>
         </div>
 
         <form
           action={signInWithGoogle}
-          className="order-2 max-[799px]:order-7"
+          className="order-2"
         >
           <GoogleButton webLabel="Kontynuuj z Google" />
         </form>
-        <OrSeparator
-          label="lub e-mailem"
-          className="order-3 max-[799px]:hidden"
-        />
-        <OrSeparator
-          label="lub"
-          className="order-3 min-[800px]:hidden max-[799px]:order-6"
-        />
+        <OrSeparator label="lub e-mailem" className="order-3" />
 
         <form
           action={formAction}
-          className="order-4 flex flex-col gap-4 max-[799px]:order-2"
+          className="order-4 flex flex-col gap-4"
         >
           <TextField
             label="Nazwa"
@@ -169,14 +156,14 @@ export function RegisterForm() {
                 setLeak("unknown");
               }}
             />
-            {/* Pasek siły i lista zasad: te same na webie i telefonie (CMRegister) */}
+            {/* Pasek siły i lista zasad */}
             <StrengthBar score={silaHasla} className="mt-2" />
             <PasswordRulesList password={password} leak={leak} className="mt-2" />
           </div>
 
           {/* Własny checkbox nie jest natywnym polem — jego stan przekazujemy ukrytym inputem */}
           {tos && <input type="hidden" name="tos" value="on" />}
-          <div className="max-[799px]:text-soft-foreground">
+          <div>
             <Checkbox
               checked={tos}
               onChange={setTos}
@@ -196,7 +183,7 @@ export function RegisterForm() {
             />
           </div>
 
-          <TurnstileWidget resetKey={state} phoneStatus />
+          <TurnstileWidget resetKey={state} />
 
           <div className="flex flex-col gap-4">
             {(state.status === "error" && state.message) ||
@@ -217,7 +204,7 @@ export function RegisterForm() {
         Masz już konto?{" "}
         <Link
           href="/logowanie"
-          className="font-medium text-foreground underline max-[799px]:inline-flex max-[799px]:min-h-11 max-[799px]:items-center max-[799px]:no-underline"
+          className="font-medium text-foreground underline"
         >
           Zaloguj się
         </Link>

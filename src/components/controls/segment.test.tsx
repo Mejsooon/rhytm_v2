@@ -47,7 +47,7 @@ describe("Segment", () => {
   it("wybrany ma bg-white, a przycisk 28 px (40 px na telefonie)", () => {
     render(<Wrapper />);
     const wybrany = screen.getByRole("radio", { name: "Pn" });
-    expect(wybrany).toHaveClass("bg-white", "h-7", "max-[799px]:h-10");
+    expect(wybrany).toHaveClass("bg-white", "h-7");
     expect(screen.getByRole("radio", { name: "Nd" })).not.toHaveClass(
       "bg-white",
     );
@@ -98,10 +98,4 @@ describe("Segment", () => {
     expect(screen.getByRole("radio", { name: "Pn" })).toHaveClass("flex-1");
   });
 
-  it("telefon: przyciski flex-1 i min-w-0, etykieta ucinana wielokropkiem", () => {
-    render(<Wrapper />);
-    const przycisk = screen.getByRole("radio", { name: "Pn" });
-    expect(przycisk).toHaveClass("max-[799px]:h-10", "max-[799px]:flex-1", "max-[799px]:min-w-0");
-    expect(przycisk.querySelector("span")).toHaveClass("max-[799px]:truncate", "max-[799px]:min-w-0");
-  });
 });

@@ -34,8 +34,7 @@ export function AppearanceCard({ clock }: { clock: "24" | "12" }) {
   }
 
   return (
-    // Tylko web: telefon (CMSettings) nie ma tej karty
-    <Card data-testid="karta-wyglad" className="max-[799px]:hidden">
+    <Card data-testid="karta-wyglad">
       <CardHeader>
         <div>
           <CardTitle as="h2">Wygląd i region</CardTitle>

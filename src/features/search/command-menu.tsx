@@ -23,6 +23,7 @@ type Pozycja = {
   meta?: string;
   // Adres albo prośba o okno na Dziś
   href?: string;
+  zdarzenie?: string;
   akcja?: QuickAction;
   tekst?: string;
   skrot?: string;
@@ -47,7 +48,7 @@ const AKCJE: Pozycja[] = [
   { grupa: "Akcje", title: "Dodaj aktywność", meta: "tenis, rower…", akcja: "aktywnosc" },
   { grupa: "Akcje", title: "Zapisz sen", href: "/nawyki?nowy=sen" },
   { grupa: "Akcje", title: "Nowy nawyk", akcja: "nawyk" },
-  { grupa: "Akcje", title: "Dodaj moduł", href: "/wiecej/moduly" },
+  { grupa: "Akcje", title: "Dodaj moduł", zdarzenie: "rhytm:dodaj-modul" },
 ];
 
 // Zakresy wg SC z NWCommandK; „Przejdź do” i „Ostatnio” są tylko we „Wszystko”
@@ -77,13 +78,13 @@ const PRZEJSCIA_ZAKRESU: Record<string, string[]> = {
 };
 
 const IKONY: Record<string, [string, string]> = {
-  Kalendarz: ["▦", "min-[800px]:bg-[#eff6ff] min-[800px]:text-[#1d4ed8]"],
-  Sport: ["", "bg-black/[.06] text-[#404040] min-[800px]:bg-[#fef6e0] min-[800px]:text-[#92400e]"],
-  Moduły: ["", "min-[800px]:bg-[#ecfdf3] min-[800px]:text-[#15803d]"],
-  "Wiersze stron": ["", "min-[800px]:bg-[#ecfdf3] min-[800px]:text-[#15803d]"],
-  "Nawyki i sen": ["N", "bg-success-soft text-success min-[800px]:bg-brand-soft min-[800px]:text-brand-foreground"],
+  Kalendarz: ["▦", "bg-[#eff6ff] text-[#1d4ed8]"],
+  Sport: ["", "bg-[#fef6e0] text-[#92400e]"],
+  Moduły: ["", "bg-[#ecfdf3] text-[#15803d]"],
+  "Wiersze stron": ["", "bg-[#ecfdf3] text-[#15803d]"],
+  "Nawyki i sen": ["N", "bg-brand-soft text-brand-foreground"],
   "Przejdź do": ["→", ""],
-  Akcje: ["+", "min-[800px]:bg-[#e3ede5] min-[800px]:text-brand-foreground"],
+  Akcje: ["+", "bg-[#e3ede5] text-brand-foreground"],
 };
 
 function czytajOstatnie(): Pozycja[] {
@@ -137,7 +138,7 @@ export function CommandMenu() {
   return (
     <Dialog.Root open={otwarte} onOpenChange={setOtwarte}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/[.32] backdrop-blur-[4px] max-[799px]:backdrop-blur-none" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/[.32] backdrop-blur-[4px]" />
         <Dialog.Content
           aria-describedby={undefined}
           className="fixed top-[12vh] left-1/2 z-50 flex max-h-[min(560px,76vh)] w-[min(640px,calc(100%-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-border bg-white bg-clip-padding text-sm text-foreground shadow-pop outline-none"
@@ -222,6 +223,10 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
       router.push(quickHref(p.akcja, p.tekst));
       return;
     }
+    if (p.zdarzenie) {
+      window.dispatchEvent(new Event(p.zdarzenie));
+      return;
+    }
     if (!p.href) return;
     if (p.grupa !== "Akcje") {
       const nowe = [
@@ -261,7 +266,7 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
     return (
       <>
         {t.slice(0, i)}
-        <b className="font-semibold min-[800px]:rounded-[3px] min-[800px]:px-px min-[800px]:bg-[#e3ede5] min-[800px]:text-brand-foreground">{t.slice(i, i + male.length)}</b>
+        <b className="font-semibold rounded-[3px] px-px bg-[#e3ede5] text-brand-foreground">{t.slice(i, i + male.length)}</b>
         {t.slice(i + male.length)}
       </>
     );
@@ -287,11 +292,11 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
           }}
           onKeyDown={naKlawisz}
           placeholder="Szukaj stron, bloków, treningów i akcji…"
-          className="h-12 min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-foreground outline-none placeholder:text-faint-foreground max-[799px]:text-base"
+          className="h-12 min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-foreground outline-none placeholder:text-faint-foreground"
         />
         <Kbd>esc</Kbd>
       </div>
-      <div role="group" aria-label="Zakres wyszukiwania" className="flex flex-none gap-1.5 overflow-x-auto border-b border-border-soft px-4 py-2.5 max-[799px]:hidden">
+      <div role="group" aria-label="Zakres wyszukiwania" className="flex flex-none gap-1.5 overflow-x-auto border-b border-border-soft px-4 py-2.5">
         {ZAKRESY.map(([klucz, nazwa]) => {
           const licznik = wZakresie(klucz).length;
           const wlaczony = klucz === zakres;
@@ -324,9 +329,9 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
           return (
             <React.Fragment key={`${i}|${p.grupa}|${p.title}`}>
               {pozycje[i - 1]?.grupa !== p.grupa && (
-                <div role="presentation" className={cn(MENU_LABEL, "min-[800px]:flex min-[800px]:items-center min-[800px]:justify-between")}>
+                <div role="presentation" className={cn(MENU_LABEL, "flex items-center justify-between")}>
                   {p.grupa}
-                  <span className="tabular-nums max-[799px]:hidden">{liczbyGrup.get(p.grupa)}</span>
+                  <span className="tabular-nums">{liczbyGrup.get(p.grupa)}</span>
                 </div>
               )}
               <div
@@ -335,7 +340,7 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
                 aria-selected={i === sel}
                 onMouseMove={() => setWybrany(i)}
                 onClick={() => otworz(p)}
-                className={cn("flex min-h-11 cursor-pointer items-center gap-2 rounded-sm px-2", i === sel && "bg-black/5 min-[800px]:bg-[#e9f1eb] min-[800px]:shadow-[inset_2px_0_0_#3f7350]")}
+                className={cn("flex min-h-11 cursor-pointer items-center gap-2 rounded-sm px-2", i === sel && "bg-[#e9f1eb] shadow-[inset_2px_0_0_#3f7350]")}
               >
                 <span
                   aria-hidden="true"

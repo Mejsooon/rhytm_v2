@@ -81,14 +81,4 @@ describe("LinkExpired", () => {
     expect(container.querySelector(".font-mono")).toBeNull();
   });
 
-  it("telefon (CMEmailLink): karta, ważność nowego linku i „Zaloguj się” tylko poniżej 800 px", () => {
-    const { container } = render(<LinkExpired type="recovery" />);
-    expect(container.firstElementChild).toHaveClass("max-[799px]:m-auth-card");
-    expect(screen.getByText("Nowy link będzie ważny 1 godzinę.")).toHaveClass(
-      "min-[800px]:hidden",
-    );
-    expect(screen.getByRole("link", { name: "Zaloguj się" })).toHaveClass(
-      "min-[800px]:hidden",
-    );
-  });
 });
