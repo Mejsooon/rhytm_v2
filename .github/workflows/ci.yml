@@ -32,6 +32,11 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    # Trzy równoległe zadania, każde z własną bazą i buildem; testy dzielone przez --shard
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
       CI: "true"
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
@@ -67,11 +72,11 @@ jobs:
       # NEXT_PUBLIC_* wchodzą do bundla przy budowaniu, więc build po ustawieniu zmiennych
       - run: pnpm build
       # Playwright sam uruchamia `pnpm start` na porcie 3000 (webServer w playwright.config.ts)
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-wyniki
+          name: e2e-wyniki-${{ matrix.shard }}
           path: |
             test-results/
             playwright-report/
