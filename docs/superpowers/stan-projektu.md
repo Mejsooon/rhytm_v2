@@ -4,7 +4,7 @@ Ostatnia aktualizacja: 2026-12-09 (Kalendarz na gotowych komponentach scalony `1
 
 ## Następny krok (start w nowym czacie)
 
-**Kierunek od 2026-12-10 (Mejson):** pełny redesign webu A–Z (tylko laptop) → aplikacja desktopowa w Electronie → telefon dopiero na końcu, osobnym projektem. Kod i makiety telefonu są usuwane (spec `specs/2026-12-10-bez-telefonu.md`, plan `plans/2026-12-10-bez-telefonu.md`, gałąź `feat/bez-telefonu`). Wszystko poniżej o telefonie (etap 6 część 2b, pakiety telefonu) jest nieaktualne.
+**Kierunek od 2026-12-10 (Mejson):** pełny redesign webu A–Z (tylko laptop) → aplikacja desktopowa w Electronie → telefon dopiero na końcu, osobnym projektem. Kod i makiety telefonu usunięte na gałęzi `feat/bez-telefonu` (spec `specs/2026-12-10-bez-telefonu.md`, plan `plans/2026-12-10-bez-telefonu.md`); PR czeka na CI i „scal do main”, „Do decyzji” w `dziennik/2026-12-10.md`. Wszystko poniżej o telefonie (etap 6 część 2b, pakiety telefonu) jest nieaktualne.
 
 00. **Sport na gotowych komponentach, część A (`feat/sport-shadcn`)** wstrzymana przed zadaniem 6; po scaleniu `feat/bez-telefonu` dociągnąć `main` (gałęzie telefonu w Sporcie znikną).
 01. **Szybsze testy (PR 54)** scalone 10.12; **szybsze e2e** (3 zadania × 4 procesy, cache Chromium, stała wersja Supabase CLI) na `feat/e2e-szybsze`, w pomiarze.
