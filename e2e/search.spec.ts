@@ -212,7 +212,7 @@ test.describe("szukaj", () => {
   test("web: „Pomoc i opinie” zapisuje opinię w bazie", async ({ page }, info) => {
     await zalozKontoStron(page, info.project.name);
     await page.getByRole("button", { name: "Pomoc i opinie" }).click();
-    await page.getByRole("button", { name: "Wyślij opinię" }).click();
+    await page.getByRole("menuitem", { name: "Wyślij opinię" }).click();
     await page.getByRole("textbox", { name: "Co by Ci pomogło?" }).fill("Widok tablicy");
     await page.getByRole("button", { name: "Wyślij" }).click();
     await expect(page.getByRole("dialog", { name: "Dzięki, dostaliśmy to" })).toBeVisible();

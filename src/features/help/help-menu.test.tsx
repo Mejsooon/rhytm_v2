@@ -28,7 +28,7 @@ async function zMenu(pozycja: string | RegExp) {
   const user = userEvent.setup();
   render(<HelpMenu email="a@example.com" />);
   await user.click(screen.getByRole("button", { name: "Pomoc i opinie" }));
-  await user.click(await screen.findByRole("button", { name: pozycja }));
+  await user.click(await screen.findByRole("menuitem", { name: pozycja }));
   return user;
 }
 
@@ -94,12 +94,12 @@ describe("HelpMenu", () => {
     render(<HelpMenu email="a@example.com" />);
     await user.click(screen.getByRole("button", { name: "Pomoc i opinie" }));
     expect(await screen.findByText("Nowe")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Co nowego/ }));
+    await user.click(screen.getByRole("menuitem", { name: /Co nowego/ }));
     expect(screen.getByText(NOWOSCI[0].tytul)).toBeInTheDocument();
     expect(localStorage.getItem(KLUCZ_NOWOSCI)).toBe(NOWOSCI[0].data);
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Pomoc i opinie" }));
-    await screen.findByRole("button", { name: /Skróty klawiszowe/ });
+    await screen.findByRole("menuitem", { name: /Skróty klawiszowe/ });
     expect(screen.queryByText("Nowe")).toBeNull();
   });
 });
