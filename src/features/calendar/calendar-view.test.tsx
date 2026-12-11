@@ -25,7 +25,9 @@ const {
   setBlockStatus,
   moveOccurrence,
   restoreOccurrence,
+  loadMoveBusy,
 } = vi.hoisted(() => ({
+  loadMoveBusy: vi.fn(),
   setBlockStatus: vi.fn(),
   moveOccurrence: vi.fn(),
   restoreOccurrence: vi.fn(),
@@ -47,7 +49,7 @@ vi.mock("@/features/categories/actions", () => ({
   createCategory,
 }));
 vi.mock("./settings-actions", () => ({ saveCalendarSettings }));
-vi.mock("./actions", () => ({ createBlock, changeOccurrence }));
+vi.mock("./actions", () => ({ createBlock, changeOccurrence, loadMoveBusy }));
 vi.mock("@/features/pages/actions", () => ({ updateField }));
 vi.mock("@/features/today/status-actions", () => ({ setBlockStatus, moveOccurrence, restoreOccurrence }));
 vi.mock("@/features/tasks/actions", () => ({
@@ -1353,6 +1355,7 @@ describe("CalendarView — status w dymku bloku", () => {
     setBlockStatus.mockResolvedValue({ ok: true });
     moveOccurrence.mockResolvedValue({ ok: true });
     restoreOccurrence.mockResolvedValue({ ok: true });
+    loadMoveBusy.mockResolvedValue({ ok: true, busy: [] });
   });
 
   it("„Do potwierdzenia”: Zrobione zapisuje status i Cofnij go zdejmuje", async () => {
@@ -1375,7 +1378,8 @@ describe("CalendarView — status w dymku bloku", () => {
     wyrenderuj(doPotwierdzenia());
     await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
     await userEvent.click(screen.getByRole("button", { name: "Niezrobione" }));
-    const okno = screen.getByRole("dialog", { name: "Algebra — niezrobione?" });
+    const okno = await screen.findByRole("dialog", { name: "Algebra — niezrobione?" });
+    expect(loadMoveBusy).toHaveBeenCalledWith("b1:2026-11-17");
     await userEvent.click(within(okno).getByRole("radio", { name: /Zostaw jako niezrobiony/ }));
     await userEvent.click(within(okno).getByRole("radio", { name: "Zmęczenie" }));
     await userEvent.click(within(okno).getByRole("button", { name: "Zostaw jako niezrobiony" }));
@@ -1388,7 +1392,7 @@ describe("CalendarView — status w dymku bloku", () => {
     wyrenderuj(doPotwierdzenia());
     await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
     await userEvent.click(screen.getByRole("button", { name: "Niezrobione" }));
-    const okno = screen.getByRole("dialog", { name: "Algebra — niezrobione?" });
+    const okno = await screen.findByRole("dialog", { name: "Algebra — niezrobione?" });
     await userEvent.click(within(okno).getByRole("button", { name: /^Przenieś na/ }));
     expect(moveOccurrence).toHaveBeenCalledWith(
       expect.objectContaining({ blockId: "b1", date: "2026-11-17", scope: "all" }),
@@ -1403,5 +1407,33 @@ describe("CalendarView — status w dymku bloku", () => {
       to: { date: "2026-11-17", startMin: 480, durationMin: 60 },
       status: null,
     });
+  });
+
+  it("propozycje omijają zajęte terminy z serwera (spoza widoku i z ukrytych kategorii)", async () => {
+    // Bez zajętych: domyślna propozycja X
+    const { unmount } = wyrenderuj(doPotwierdzenia());
+    await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Niezrobione" }));
+    let okno = await screen.findByRole("dialog", { name: "Algebra — niezrobione?" });
+    await userEvent.click(within(okno).getByRole("button", { name: /^Przenieś na/ }));
+    const x = moveOccurrence.mock.calls[0][0].to;
+    unmount();
+    // Serwer zgłasza X jako zajęte (np. blok ukrytej kategorii albo poza widocznym tygodniem)
+    loadMoveBusy.mockResolvedValue({ ok: true, busy: [{ day: x.date, startMin: x.startMin, endMin: x.startMin + 60 }] });
+    wyrenderuj(doPotwierdzenia());
+    await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Niezrobione" }));
+    okno = await screen.findByRole("dialog", { name: "Algebra — niezrobione?" });
+    await userEvent.click(within(okno).getByRole("button", { name: /^Przenieś na/ }));
+    expect(moveOccurrence.mock.calls[1][0].to).not.toEqual(x);
+  });
+
+  it("błąd wczytania zajętych terminów: toast, okno się nie otwiera", async () => {
+    loadMoveBusy.mockResolvedValue({ ok: false });
+    wyrenderuj(doPotwierdzenia());
+    await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Niezrobione" }));
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog", { name: "Algebra — niezrobione?" })).not.toBeInTheDocument();
   });
 });

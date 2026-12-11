@@ -52,10 +52,10 @@ const MIESIACE = [
   "grudnia",
 ];
 const PREFIKS_TYMCZASOWY = "tmp-";
-// Odznaka statusu wg STX/STS z makiety; „Częściowo” (brak w makiecie) zielone jak zrobione
+// Odznaka statusu wg STX/STS z makiety; „Częściowo” (brak w makiecie) bursztynowe jak częściowe na Dziś
 const STATUS: Record<OccStatus, { tekst: string; klasa: string }> = {
   done: { tekst: "Zrobione", klasa: "bg-[#ecf5ee] text-[#2f5239]" },
-  partial: { tekst: "Częściowo", klasa: "bg-[#ecf5ee] text-[#2f5239]" },
+  partial: { tekst: "Częściowo", klasa: "bg-[#fbf3e2] text-[#8a6a1f]" },
   missed: { tekst: "Niezrobione", klasa: "bg-[#fdecec] text-[#b42318]" },
   pending: { tekst: "Do potwierdzenia", klasa: "bg-[#fdf4d7] text-[#7a5a06]" },
   running: { tekst: "Trwa", klasa: "bg-[#ecf5ee] text-[#2f5239]" },

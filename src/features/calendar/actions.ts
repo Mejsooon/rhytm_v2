@@ -7,7 +7,10 @@ import type { Database, Json } from "@/types/database";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
-import type { IsoDate } from "@/components/controls/calendar-math";
+import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
+import type { Busy } from "@/features/today/slots-model";
+import { loadCalendar, loadCalendarProfile } from "./load-calendar";
+import { addDays } from "./view-range";
 import { loadOccurrence } from "./load-occurrence";
 import { planScopeChange, type BlockPatch, type Scope } from "./scope";
 import { changeOccurrenceSchema, createBlockSchema } from "./schemas";
@@ -441,4 +444,36 @@ export async function changeOccurrence(input: {
 
   revalidatePath("/kalendarz");
   return { ok: true };
+}
+
+// Zajęte terminy dla okna „Zostaw albo przenieś” z kalendarza: jak na Dziś — wszystkie wystąpienia
+// (bez filtra kategorii) i treningi od dziś do dziś+6 w strefie profilu, bez przenoszonego wystąpienia
+export async function loadMoveBusy(
+  excludeKey: string,
+): Promise<{ ok: true; busy: Busy[] } | { ok: false }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+  if (typeof excludeKey !== "string") return { ok: false };
+  try {
+    const profil = await loadCalendarProfile(supabase, user.id);
+    const dzis = todayIso(profil.timezone);
+    const koniec = addDays(dzis, 6);
+    const dane = await loadCalendar(supabase, user.id, { from: dzis, to: koniec }, profil, dzis, {
+      wszystkieTreningi: true,
+    });
+    return {
+      ok: true,
+      busy: [
+        ...expandOccurrences(dane.blocks, dane.exceptions, dzis, koniec)
+          .filter((o) => o.key !== excludeKey)
+          .map((o) => ({ day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
+        ...dane.sport.map((i) => ({ day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
+      ],
+    };
+  } catch {
+    return { ok: false };
+  }
 }

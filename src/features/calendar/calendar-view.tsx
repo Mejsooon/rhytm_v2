@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import type { NewCategory } from "@/features/categories/category-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
-import { changeOccurrence } from "./actions";
+import { changeOccurrence, loadMoveBusy } from "./actions";
 import { AgendaView } from "./agenda-view";
 import { BlockDialog, type BlockDialogInitial } from "./block-dialog";
 import { BlockPopover } from "./block-popover";
@@ -180,7 +180,8 @@ export function CalendarView({
   const [kotwicaWpisu, setKotwicaWpisu] = useState<HTMLElement | null>(null);
   // Miejsce, w którym blok stoi po puszczeniu, zanim zapis się skończy (albo „Anuluj” go cofnie)
   // Blok w oknie „Zostaw albo przenieś” (z „Niezrobione” w dymku)
-  const [przenoszony, setPrzenoszony] = useState<TodayBlock | null>(null);
+  // busy: zajęte terminy z serwera (dziś..dziś+6, wszystkie kategorie), wczytane przy otwarciu okna
+  const [przenoszony, setPrzenoszony] = useState<{ block: TodayBlock; busy: Busy[] } | null>(null);
   const [podgladBloku, setPodgladBloku] = useState<
     ({ key: string } & DragResult) | null
   >(null);
@@ -681,7 +682,7 @@ export function CalendarView({
   async function przenies(b: TodayBlock, to: { date: IsoDate; startMin: number }, scope: "all" | "rest") {
     const prev = poprzedni(b);
     // Wystąpienie serii zachowuje klucz, blok jednorazowy dostaje nową datę
-    const seria = widoczne.find((o) => o.key === b.key)?.recurring ?? false;
+    const seria = wystapienia.find((o) => o.key === b.key)?.recurring ?? false;
     const wynik = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to, scope }).catch(() => null);
     if (!wynik?.ok) {
       toast.error(wynik?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void przenies(b, to, scope) } });
@@ -704,13 +705,15 @@ export function CalendarView({
     );
     router.refresh();
   }
-  // Zajęte terminy do propozycji (jak na Dziś): inne widoczne wystąpienia i treningi
-  const zajete: Busy[] = [
-    ...widoczne
-      .filter((o) => o.key !== przenoszony?.key)
-      .map((o) => ({ day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
-    ...data.sport.map((i) => ({ day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
-  ];
+  // „Niezrobione”: okno otwiera się dopiero z zajętymi terminami z serwera (propozycje sięgają dziś+6)
+  async function otworzPrzeniesienie(b: TodayBlock) {
+    const wynik = await loadMoveBusy(b.key).catch(() => null);
+    if (!wynik?.ok) {
+      toast.error("Nie udało się wczytać kalendarza. Spróbuj ponownie.");
+      return;
+    }
+    setPrzenoszony({ block: b, busy: wynik.busy });
+  }
 
   return (
     <>
@@ -836,8 +839,9 @@ export function CalendarView({
             if (b) void potwierdz(b);
           }}
           onMissed={() => {
+            const b = statusy.get(wybraneWystapienie.key);
             setWybrany(null);
-            setPrzenoszony(statusy.get(wybraneWystapienie.key) ?? null);
+            if (b) void otworzPrzeniesienie(b);
           }}
           align={wyrownanie(wybraneWystapienie.date)}
           // Wiersze agendy są na całą szerokość karty: dymek pod wierszem
@@ -868,14 +872,14 @@ export function CalendarView({
       )}
       {przenoszony && (
         <MoveDialog
-          block={przenoszony}
-          busy={zajete}
+          block={przenoszony.block}
+          busy={przenoszony.busy}
           today={today}
           nowMin={nowMinutes}
           clock={data.profile.clock}
-          categoryName={data.categories.find((k) => k.id === przenoszony.categoryId)?.name ?? null}
-          onLeave={(reason) => zostaw(przenoszony, reason)}
-          onMove={(to, scope) => przenies(przenoszony, to, scope)}
+          categoryName={data.categories.find((k) => k.id === przenoszony.block.categoryId)?.name ?? null}
+          onLeave={(reason) => zostaw(przenoszony.block, reason)}
+          onMove={(to, scope) => przenies(przenoszony.block, to, scope)}
           onClose={() => setPrzenoszony(null)}
         />
       )}
