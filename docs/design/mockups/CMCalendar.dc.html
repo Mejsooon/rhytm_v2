@@ -9,7 +9,7 @@
 <x-dc>
 <helmet>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=DM+Sans:opsz,wght@9..40,400..700&display=swap" rel="stylesheet">
 <style>
 html,body{margin:0;min-height:100%;background:#fafafa}
 a{color:#2f5239}a:hover{color:#1f3a28}
@@ -62,7 +62,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 
 .page{padding:24px 28px 40px;display:flex;flex-direction:column;gap:20px}
 .hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
-.hd h1{margin:0;font-size:28px;line-height:34px;font-weight:600;letter-spacing:-.02em}
+.hd h1{margin:0;font-size:28px;line-height:34px;font-weight:500;letter-spacing:-.02em}
 .hd p{margin:4px 0 0}
 .seg{display:inline-flex;padding:3px;border-radius:9px;background:#f0f0f2;gap:2px}
 .seg button{border:0;background:transparent;height:28px;padding:0 12px;border-radius:7px;color:#52525b;font-weight:500;cursor:pointer}
@@ -79,7 +79,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .col{display:flex;flex-direction:column;gap:20px;min-width:0}
 .card{background:#fff;border:1px solid #ececef;border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .ch{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 18px 0}
-.ch h2{margin:0;font-size:15px;line-height:20px;font-weight:600}
+.ch h2{margin:0;font-size:15px;line-height:20px;font-weight:500}
 .cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:6px;background:#f4f4f5;color:#52525b;font-size:12px;font-weight:500}
 
 
@@ -104,7 +104,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 
 .page{padding:20px 28px 32px;display:flex;flex-direction:column;gap:14px}
 .tb{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-.tb h1{margin:0;font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.02em}
+.tb h1{margin:0;font-size:24px;line-height:30px;font-weight:500;letter-spacing:-.02em}
 .nav2{display:inline-flex;border:1px solid #e4e4e7;border-radius:8px;overflow:hidden;background:#fff}
 .nav2 button{border:0;background:#fff;height:32px;padding:0 10px;cursor:pointer;color:#18181b;display:grid;place-items:center;font-weight:500}
 .nav2 button+button{border-left:1px solid #e4e4e7}
@@ -127,6 +127,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .scroll{position:relative}
 .hrs{display:flex;flex-direction:column}
 .hrs .hl{display:block;height:48px;padding:0 8px;font-size:11px;color:#71717a;text-align:right;transform:translateY(-7px)}
+.hrs .hl:first-child{transform:translateY(2px)}
 .day{position:relative;border-left:1px solid #f0f0f2}
 .cell{height:48px;border-bottom:1px solid #f4f4f5;cursor:pointer}
 .cell:nth-child(2n){border-bottom-color:#ececef}
@@ -153,7 +154,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .dot{width:7px;height:7px;border-radius:50%;flex:none}
 
 .popv{position:absolute;z-index:30;width:300px;padding:14px;border-radius:12px;background:#fff;border:1px solid #e4e4e7;box-shadow:0 16px 40px rgba(16,24,40,.16);animation:pop .25s cubic-bezier(.16,1,.3,1) both;cursor:default}
-.popv h3{margin:6px 0 2px;font-size:16px;line-height:22px;font-weight:600}
+.popv h3{margin:6px 0 2px;font-size:16px;line-height:22px;font-weight:500}
 .tks{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
 .tks li{display:flex;align-items:center;gap:8px;padding:6px 4px;border-radius:6px;font-size:13px}
 .tks li:hover{background:#fafafa}
@@ -182,12 +183,20 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .mi .nm2{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mi.ok{opacity:.72}
 .mi.wo{border-style:dashed;background:#fff !important}
+.mi .hid{display:none}
+.mi .dot.pend{box-shadow:0 0 0 2px #fdf4d7;background:#e2b93b !important}
+.mi .mk{flex:none;width:10px;font-size:11px;font-weight:700;line-height:1;text-align:center}
+.mi .mk.ok{color:#2f5239}
+.mi .mk.no{color:#b42318}
+.mi.no .nm2{text-decoration:line-through;text-decoration-color:rgba(180,35,24,.55)}
+.msum{position:absolute;top:9px;right:8px;font-size:11px;font-weight:500;color:#71717a}
+.msum.all{color:#2f5239}
 .mre{align-self:flex-start;border:0;background:transparent;padding:0 6px;font:inherit;font-size:12px;font-weight:500;color:#52525b;cursor:pointer;border-radius:6px}
 .mre:hover{background:#f4f4f5;color:#18181b}
 .ag{padding:8px 0}
 .ag-d{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;padding:12px 20px;border-bottom:1px solid #f4f4f5}
 .ag-d:last-child{border-bottom:0}
-.ag-d h3{margin:0;font-size:13px;font-weight:600}
+.ag-d h3{margin:0;font-size:13px;font-weight:500}
 .ag-i{display:flex;align-items:center;gap:12px;padding:7px 10px;border-radius:8px;cursor:pointer;border:0;background:transparent;width:100%;text-align:left;font:inherit}
 .ag-i:hover{background:#fafafa}
 .ag-i .t{width:96px;font-size:13px;color:#52525b}
@@ -212,7 +221,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .dlg{position:fixed;left:50%;top:50%;z-index:61;width:min(540px,calc(100vw - 32px));max-height:calc(100vh - 48px);display:flex;flex-direction:column;background:#fff;border:1px solid #e4e4e7;border-radius:16px;box-shadow:0 24px 60px rgba(9,9,11,.25);transform:translate(-50%,-50%);animation:cmdlg .3s cubic-bezier(.16,1,.3,1) both}
 .dlg.wide{width:min(680px,calc(100vw - 32px))}
 .dlg-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 20px 4px}
-.dlg-h h2{margin:0 0 2px;font-size:18px;line-height:24px;font-weight:600;letter-spacing:-.01em}
+.dlg-h h2{margin:0 0 2px;font-size:18px;line-height:24px;font-weight:500;letter-spacing:-.01em}
 .dlg-h p{margin:0}
 .dlg-b{display:flex;flex-direction:column;gap:8px;padding:14px 20px;overflow:auto}
 .dlg-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid #f0f0f2}
@@ -299,6 +308,11 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .inp.big{height:40px;font-size:14px;border-radius:10px}
 .inp[aria-invalid="true"],.sel-t.bad{border-color:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.12)}
 .ferr{font-size:12px;color:#b42318}
+.bhint{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:10px;font-size:13px;line-height:18px;animation:selin .2s cubic-bezier(.16,1,.3,1) both}
+.bhint svg{flex:none}
+.bhint .bh-t{flex:1;min-width:0}
+.bhint.warn{background:#fdf8e4;border:1px solid #f2e2a6;color:#5c4605}
+.bhint.good{background:#f6faf7;border:1px solid #dcebe0;color:#2f5239}
 .chipb{display:inline-flex;align-items:center;gap:6px}
 .chipb.cat[aria-checked="true"]{background:#fff;color:#18181b;border-color:#18181b;box-shadow:0 0 0 1px #18181b}
 .chipb.dash{border-style:dashed;color:#52525b}
@@ -312,7 +326,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .wd{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:4px;padding:4px;border-radius:12px;background:#f4f4f5}
 .wdb{width:100%;min-width:0;height:40px;padding:0;border:0;border-radius:9px;background:transparent;font:inherit;font-size:13px;font-weight:500;color:#52525b;cursor:pointer;transition:background .15s,color .15s}
 .wdb:hover{background:#fff;color:#18181b}
-.wdb[aria-pressed="true"]{background:#3f7350;color:#fff;font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.15)}
+.wdb[aria-pressed="true"]{background:#18181b;color:#fff;font-weight:600;box-shadow:0 1px 2px rgba(16,24,40,.15)}
 .inp.ta{height:auto;min-height:60px;padding:8px 10px;resize:vertical;line-height:20px}
 .swrow{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:1px solid #f0f0f2;border-radius:12px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:#18181b}
 .swrow b{display:block;font-weight:500;font-size:13px}
@@ -351,32 +365,133 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .rn-l{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:12px 0 0;padding:12px 0 0;border-top:1px solid #f0f0f2}
 .rn-l dt{font-size:11px;color:#71717a}
 .rn-l dd{margin:2px 0 0;font-size:13px;font-weight:500}
-.chip[aria-expanded="true"]{box-shadow:0 0 0 2px #5b21b6}
+.chip[aria-expanded="true"]{box-shadow:0 0 0 2px #3f3f46}
 
 /* płynne pierścienie i wykresy kołowe */
 .ring,.ring-a,.sr-a,.don-c circle{transition:stroke-dasharray .8s cubic-bezier(.16,1,.3,1),stroke-dashoffset .8s cubic-bezier(.16,1,.3,1),stroke .3s}
+/* przypięte nawyki w pasku bocznym (jak w Nawykach) */
+.sb-p{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px 0 12px;border-radius:8px}
+.sb-p:hover{background:#f4f4f5}
+.sb-pc{flex:none;width:16px;height:16px;padding:0;display:grid;place-items:center;border:1.5px solid #c4c4cc;border-radius:5px;background:#fff;color:transparent;cursor:pointer;transition:all .15s}
+.sb-pc:hover{border-color:#3f7350}
+.sb-pc[aria-checked="true"],.sb-pc[data-on="true"]{background:#3f7350;border-color:#3f7350;color:#fff}
+.sb-pc[aria-disabled="true"]{opacity:.4;border-style:dashed;cursor:not-allowed}
+.sb-pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3f3f46;text-decoration:none;font-size:13px}
+.sb-pn:hover{color:#18181b;text-decoration:underline}
+.sb-ps{display:inline-flex;align-items:center;gap:2px;font-size:12px}
+.sb-pe{margin:2px 8px 0 12px}
+/* ===== Rhytm Data Design: kalendarz w nowym stylu (tokeny i wzory z src/components/ui) ===== */
+.cm{--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mut:rgba(0,0,0,.04);--mono:"Geist Mono",ui-monospace,monospace;background:#fafafa}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.top{border-bottom-color:var(--bd)}
+/* Button */
+.btn{height:36px;padding:0 16px;border:1px solid var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05);font-size:14px}
+.btn:hover{background:#f6f6f6}
+.btn.p{box-shadow:none}.btn.p:hover{background:rgba(24,24,27,.9)}
+.btn.g{box-shadow:none;border-color:transparent}.btn.g:hover{background:var(--mut)}
+.btn.s{height:32px;padding:0 12px;font-size:13.5px}
+.btn.ic{width:36px;padding:0}
+/* ToggleGroup zamiast szarego „seg” */
+.seg{padding:0;gap:0;border:1px solid var(--inp);border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);overflow:hidden}
+.seg button{height:32px;border-radius:0;border-left:1px solid var(--inp)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"],.seg button[aria-checked="true"]{background:rgba(0,0,0,.06);box-shadow:none;color:#18181b}
+.nav2{border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.lay{height:36px;border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+/* odznaki i karty */
+.pill{border-radius:4px}.pill i{border-radius:2px}
+.card,.cal{border-color:var(--bd);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.ch h2{font-family:var(--mono);font-size:11px;line-height:16px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:#18181b}
+.tb h1,.hd h1{font-size:30px;line-height:36px;letter-spacing:-.035em}
+/* siatka tygodnia: nagłówki dni i godziny w mono, „teraz” pomarańczowe jak na Dziś */
+.dh{border-bottom-color:var(--bd);border-left-color:var(--bd);font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#71717a}
+.dh .dn{font-family:var(--mono);font-size:14px;letter-spacing:0;border-radius:6px}
+.hrs .hl{font-family:var(--mono);font-size:10.5px;color:#8a8a86}
+.cell{border-bottom-color:rgba(0,0,0,.04)}
+.cell:hover{background:rgba(0,0,0,.02)}
+.ev{border-radius:6px}
+.ev small{font-family:var(--mono);font-size:10.5px}
+.chip{border-radius:4px}
+.nowl{border-top-color:#d0682a}
+.nowl::before{background:#d0682a !important}
+.nowt{font-family:var(--mono);font-weight:500;color:#d0682a}
+.adl{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}
+/* okienko bloku (Popover) i pola wyboru (Checkbox) */
+.popv{border:1px solid var(--bd);border-radius:8px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.chk{width:16px;height:16px;border:1px solid var(--inp);border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.chk[aria-pressed="true"]{background:#3f7350;border-color:#3f7350;color:#fff}
+.xbtn{border-radius:6px}
+/* miesiąc i agenda */
+.mo-h span{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase}
+.mc{border-color:var(--bd)}
+.mn{font-family:var(--mono);font-weight:500;border-radius:6px}
+.mi{border-radius:4px}
+.mi .tm{font-family:var(--mono);font-size:10.5px}
+.msum{font-family:var(--mono)}
+.ag-d h3{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.ag-i .t{font-family:var(--mono);font-size:12px}
+/* okna (Dialog), opcje (RadioGroup), chipy, pola */
+.scrim{background:rgba(0,0,0,.5)}
+.dlg{border:1px solid var(--bd);border-radius:10px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.dlg-f{border-top-color:var(--bd)}
+.opt,.slot{border-color:var(--bd);border-radius:8px}
+.opt[aria-checked="true"],.slot[aria-checked="true"]{border-color:#18181b;box-shadow:none}
+.lbl{font-family:var(--mono);font-size:10.5px;font-weight:400;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.chipb{height:30px;border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05);font-size:13px}
+.chipb:hover{background:var(--mut)}
+.inp,.sel-t{border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.inp{height:36px;font-size:14px}
+.sel-p{border:1px solid var(--bd);border-radius:8px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.tp-o,.sel-o,.mcd{border-radius:6px}
+.wdb{border-radius:6px}
+.swb{border-radius:6px}
+.bhint{border-radius:8px}
+.toast{border-radius:8px}
+.demo{border-radius:10px}
+/* ===== pasek boczny w nowym stylu ===== */
+.sb{border-right-color:var(--bd)}
+.sb-g{padding:16px 8px 4px;font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;font-weight:400;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.sb-g .sb-c{font-size:10.5px;letter-spacing:0}
+.sb-c{font-family:"Geist Mono",ui-monospace,monospace;font-size:11.5px;color:#8a8a86}
+.sb-i,.sb-p,.sb-ws{border-radius:6px}
+.sb-i:hover,.sb-p:hover,.sb-ws:hover{background:rgba(0,0,0,.04)}
+.sb-i[aria-current="page"]{position:relative;background:rgba(0,0,0,.05);box-shadow:none}
+.sb-i[aria-current="page"]::before{content:"";position:absolute;left:-8px;top:7px;bottom:7px;width:3px;border-radius:0 2px 2px 0;background:#3f7350}
+.sb-search{height:34px;border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.kbd{font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;border-color:var(--inp);background:#fff;color:#52525b}
+.sb-pc{border:1px solid var(--inp);border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.sb-pc svg{width:12px;height:12px}
+.sb-pc svg path{stroke-width:2}
+.sb-ps{font-weight:500;color:#52525b !important;font-size:11.5px}
+.sb-u{border-top-color:var(--bd)}
+
+/* branding: nagłówki DM Sans 500 */
+:where(h1,h2,h3,h4){font-family:'DM Sans',Inter,system-ui,sans-serif;font-weight:500;font-optical-sizing:auto}
 </style>
 </helmet>
 <div class="cm {{animC}}">
   <!-- Sidebar: shadcn Sidebar (sidebar-07, collapsible="icon") -->
   <nav class="sb" aria-label="Główna nawigacja">
     <div style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px">
-      <svg viewBox="0 0 131.964 27.5" width="132" height="27.5" role="img" aria-label="rhytm" style="display: block; flex: none" shape-rendering="crispEdges"><g transform="translate(0,2.003)"><rect x="0" y="16" width="2" height="2" fill="#F3A06F"></rect><rect x="2" y="16" width="2" height="2" fill="#F0CF72"></rect><rect x="4" y="16" width="2" height="2" fill="#F3A06F"></rect><rect x="6" y="16" width="2" height="2" fill="#F0CF72"></rect><rect x="8" y="16" width="2" height="2" fill="#F3A06F"></rect><rect x="10" y="16" width="8" height="2" fill="#F0CF72"></rect><rect x="18" y="16" width="2" height="2" fill="#86CFA0"></rect><rect x="44" y="16" width="6" height="2" fill="#3F7350"></rect><rect x="50" y="16" width="2" height="2" fill="#1D3527"></rect><rect x="52" y="16" width="2" height="2" fill="#3F7350"></rect><rect x="54" y="16" width="2" height="2" fill="#1D3527"></rect><rect x="56" y="16" width="2" height="2" fill="#3F7350"></rect><rect x="60" y="16" width="2" height="2" fill="#1D3527"></rect><rect x="2" y="10" width="2" height="2" fill="#F3A06F"></rect><rect x="18" y="10" width="6" height="2" fill="#F0CF72"></rect><rect x="24" y="10" width="2" height="2" fill="#86CFA0"></rect><rect x="26" y="10" width="2" height="2" fill="#F0CF72"></rect><rect x="30" y="10" width="2" height="2" fill="#86CFA0"></rect><rect x="34" y="10" width="6" height="2" fill="#86CFA0"></rect><rect x="40" y="10" width="2" height="2" fill="#3F7350"></rect><rect x="42" y="10" width="2" height="2" fill="#86CFA0"></rect><rect x="44" y="10" width="4" height="2" fill="#3F7350"></rect><rect x="58" y="10" width="2" height="2" fill="#3F7350"></rect><rect x="2" y="12" width="2" height="2" fill="#F0CF72"></rect><rect x="4" y="12" width="2" height="2" fill="#F3A06F"></rect><rect x="12" y="12" width="2" height="2" fill="#F0CF72"></rect><rect x="16" y="12" width="2" height="2" fill="#F0CF72"></rect><rect x="18" y="12" width="2" height="2" fill="#86CFA0"></rect><rect x="20" y="12" width="2" height="2" fill="#F0CF72"></rect><rect x="22" y="12" width="4" height="2" fill="#86CFA0"></rect><rect x="40" y="12" width="10" height="2" fill="#3F7350"></rect><rect x="60" y="12" width="2" height="2" fill="#1D3527"></rect><rect x="2" y="14" width="6" height="2" fill="#F3A06F"></rect><rect x="8" y="14" width="2" height="2" fill="#F0CF72"></rect><rect x="10" y="14" width="2" height="2" fill="#F3A06F"></rect><rect x="12" y="14" width="2" height="2" fill="#F0CF72"></rect><rect x="14" y="14" width="2" height="2" fill="#F3A06F"></rect><rect x="16" y="14" width="8" height="2" fill="#F0CF72"></rect><rect x="42" y="14" width="2" height="2" fill="#86CFA0"></rect><rect x="44" y="14" width="2" height="2" fill="#3F7350"></rect><rect x="46" y="14" width="2" height="2" fill="#86CFA0"></rect><rect x="48" y="14" width="8" height="2" fill="#3F7350"></rect><rect x="56" y="14" width="2" height="2" fill="#1D3527"></rect><rect x="58" y="14" width="2" height="2" fill="#3F7350"></rect><rect x="2" y="18" width="6" height="2" fill="#F3A06F"></rect><rect x="8" y="18" width="2" height="2" fill="#F0CF72"></rect><rect x="10" y="18" width="2" height="2" fill="#F3A06F"></rect><rect x="12" y="18" width="8" height="2" fill="#F0CF72"></rect><rect x="46" y="18" width="10" height="2" fill="#3F7350"></rect><rect x="56" y="18" width="2" height="2" fill="#1D3527"></rect><rect x="58" y="18" width="2" height="2" fill="#3F7350"></rect><rect x="4" y="20" width="2" height="2" fill="#F3A06F"></rect><rect x="8" y="20" width="6" height="2" fill="#F0CF72"></rect><rect x="48" y="20" width="6" height="2" fill="#3F7350"></rect><rect x="54" y="20" width="2" height="2" fill="#1D3527"></rect><rect x="56" y="20" width="2" height="2" fill="#3F7350"></rect><rect x="6" y="22" width="2" height="2" fill="#F3A06F"></rect><rect x="10" y="22" width="2" height="2" fill="#F3A06F"></rect><rect x="50" y="22" width="2" height="2" fill="#3F7350"></rect><rect x="54" y="22" width="2" height="2" fill="#3F7350"></rect><rect x="20" y="8" width="2" height="2" fill="#F0CF72"></rect><rect x="22" y="8" width="2" height="2" fill="#86CFA0"></rect><rect x="24" y="8" width="2" height="2" fill="#F0CF72"></rect><rect x="26" y="8" width="8" height="2" fill="#86CFA0"></rect><rect x="34" y="8" width="2" height="2" fill="#3F7350"></rect><rect x="36" y="8" width="2" height="2" fill="#86CFA0"></rect><rect x="38" y="8" width="2" height="2" fill="#3F7350"></rect><rect x="40" y="8" width="2" height="2" fill="#86CFA0"></rect><rect x="42" y="8" width="2" height="2" fill="#3F7350"></rect><rect x="22" y="6" width="2" height="2" fill="#F0CF72"></rect><rect x="24" y="6" width="2" height="2" fill="#86CFA0"></rect><rect x="26" y="6" width="2" height="2" fill="#F0CF72"></rect><rect x="28" y="6" width="2" height="2" fill="#86CFA0"></rect><rect x="30" y="6" width="2" height="2" fill="#F0CF72"></rect><rect x="32" y="6" width="8" height="2" fill="#86CFA0"></rect><rect x="40" y="6" width="2" height="2" fill="#3F7350"></rect><rect x="42" y="6" width="2" height="2" fill="#86CFA0"></rect><rect x="24" y="4" width="10" height="2" fill="#86CFA0"></rect><rect x="34" y="4" width="2" height="2" fill="#3F7350"></rect><rect x="36" y="4" width="2" height="2" fill="#86CFA0"></rect><rect x="26" y="2" width="2" height="2" fill="#F0CF72"></rect><rect x="28" y="2" width="8" height="2" fill="#86CFA0"></rect><rect x="32" y="0" width="2" height="2" fill="#86CFA0"></rect></g><g transform="translate(71,0)"><path d="M1.482421875 22.0H4.275390625V14.931640625C4.275390625 13.40625 5.4248046875 12.33203125 6.982421875 12.33203125C7.4765625 12.33203125 8.0673828125 12.4072265625 8.3037109375 12.4716796875V9.904296875C8.03515625 9.861328125 7.5947265625 9.8291015625 7.283203125 9.8291015625C5.908203125 9.8291015625 4.748046875 10.61328125 4.318359375 11.9990234375H4.189453125V9.990234375H1.482421875ZM12.5687890625 14.9638671875C12.5687890625 13.2236328125 13.6430078125 12.2138671875 15.136171875 12.2138671875C16.597109375000002 12.2138671875 17.477968750000002 13.1806640625 17.477968750000002 14.7919921875V22.0H20.281679687500002V14.3623046875C20.281679687500002 11.47265625 18.638125000000002 9.83984375 16.167421875000002 9.83984375C14.4594140625 9.83984375 13.245546875 10.634765625 12.5258203125 12.2138671875V5.994140625H9.7758203125V22.0H12.5687890625ZM22.688359375 26.2861328125C23.0643359375 26.4365234375 23.762578125 26.576171875 24.5575 26.576171875C26.727421875 26.576171875 27.9627734375 25.4697265625 28.6932421875 23.546875L33.849492187500005 9.990234375H30.895390625L28.6287890625 16.521484375C28.274296875 17.552734375 28.0057421875 18.5947265625 27.7371875 19.6474609375C27.500859375 18.5947265625 27.26453125 17.5634765625 26.92078125 16.521484375L24.729375 9.990234375H21.743046875L26.27625 22.04296875L26.104375 22.8056640625C25.8143359375 24.1806640625 24.9334765625 24.5244140625 23.676640625 24.19140625L23.3436328125 24.10546875ZM40.8645703125 9.990234375H38.5442578125V7.1328125H35.7512890625V9.990234375H34.04328125V12.181640625H35.7512890625V18.8525390625C35.7512890625 20.9794921875 37.029609375 22.1611328125 39.3284375 22.1611328125C39.9192578125 22.1611328125 40.5852734375 22.0859375 41.197578125 21.9033203125L40.7571484375 19.744140625C40.48859375 19.80859375 39.994453125 19.8837890625 39.736640625 19.8837890625C38.8880078125 19.8837890625 38.5442578125 19.486328125 38.5442578125 18.6162109375V12.181640625H40.8645703125ZM42.6374609375 22.0H45.4304296875V14.6416015625C45.4304296875 13.041015625 46.4401953125 12.181640625 47.6648046875 12.181640625C48.8464453125 12.181640625 49.695078125 12.9765625 49.695078125 14.201171875V22.0H52.42359375V14.458984375C52.42359375 13.1162109375 53.2507421875 12.181640625 54.6042578125 12.181640625C55.753671875 12.181640625 56.6775 12.84765625 56.6775 14.330078125V22.0H59.4812109375V13.900390625C59.4812109375 11.236328125 57.8269140625 9.796875 55.667734375 9.796875C53.9812109375 9.796875 52.4773046875 10.677734375 51.8327734375 12.4072265625C51.3171484375 10.69921875 50.296640625 9.796875 48.749765625 9.796875C47.3210546875 9.796875 45.9675390625 10.5703125 45.3444921875 12.2783203125L45.2585546875 9.990234375H42.6374609375Z" fill="#18181B"></path></g></svg>
+      <svg viewBox="0 0 93.4 28" style="height: 26px; width: auto; display: block; flex: none" role="img" aria-label="rhytm"><g transform="translate(0 3) scale(0.458333)"><rect x="0" y="0" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="17.5" y="0" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="35.0" y="0" width="13" height="13" rx="3.6" fill="#F3A06F"/><rect x="0" y="17.5" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="17.5" y="17.5" width="13" height="13" rx="3.6" fill="#1D3527"/><rect x="35.0" y="17.5" width="13" height="13" rx="3.6" fill="#3F7350"/><rect x="0" y="35.0" width="13" height="13" rx="3.6" fill="#1D3527"/><rect x="17.5" y="35.0" width="13" height="13" rx="3.6" fill="#3F7350"/><rect x="35.0" y="35.0" width="13" height="13" rx="3.6" fill="#86CFA0"/></g><path d="M31.541 19.796V8.203999999999999H34.002L34.255 10.366Q34.669 9.607 35.29 9.0665Q35.911 8.526 36.7505 8.227Q37.59 7.927999999999999 38.602000000000004 7.927999999999999V10.849H37.636Q36.946 10.849 36.325 11.0215Q35.704 11.193999999999999 35.2555 11.5735Q34.807 11.953 34.554 12.6085Q34.301 13.264 34.301 14.253V19.796Z" fill="#1D3527"/><path d="M39.751999999999995 19.796V3.2360000000000007H42.512V9.998Q43.086999999999996 9.055 44.07599999999999 8.491499999999998Q45.065 7.927999999999999 46.307 7.927999999999999Q47.733 7.927999999999999 48.721999999999994 8.514499999999998Q49.711 9.100999999999999 50.2285 10.2395Q50.745999999999995 11.378 50.745999999999995 13.079999999999998V19.796H48.009V13.332999999999998Q48.009 11.838 47.3765 11.056Q46.744 10.274 45.455999999999996 10.274Q44.628 10.274 43.961 10.676499999999999Q43.294 11.078999999999999 42.903 11.8265Q42.512 12.574 42.512 13.655V19.796Z" fill="#1D3527"/><path d="M54.15 24.855999999999998 56.979 18.508H56.288999999999994L51.666 8.203999999999999H54.678999999999995L58.129 16.07L61.394999999999996 8.203999999999999H64.316L57.071 24.855999999999998Z" fill="#1D3527"/><path d="M70.434 19.796Q69.261 19.796 68.3985 19.427999999999997Q67.536 19.06 67.053 18.209Q66.57 17.358 66.57 15.908999999999999V10.527H64.592V8.203999999999999H66.57L66.892 5.145H69.33V8.203999999999999H72.481V10.527H69.33V15.908999999999999Q69.33 16.783 69.70949999999999 17.116500000000002Q70.089 17.45 70.98599999999999 17.45H72.41199999999999V19.796Z" fill="#1D3527"/><path d="M74.16 19.796V8.203999999999999H76.598L76.828 9.791Q77.38 8.917 78.2885 8.4225Q79.197 7.927999999999999 80.37 7.927999999999999Q81.244 7.927999999999999 81.94550000000001 8.158Q82.647 8.388 83.1875 8.847999999999999Q83.728 9.308 84.07300000000001 9.998Q84.717 9.032 85.75200000000001 8.48Q86.787 7.927999999999999 88.006 7.927999999999999Q89.455 7.927999999999999 90.467 8.514499999999998Q91.479 9.100999999999999 92.00800000000001 10.2395Q92.537 11.378 92.537 13.033999999999999V19.796H89.8V13.309999999999999Q89.8 11.838 89.202 11.056Q88.604 10.274 87.431 10.274Q86.626 10.274 86.01650000000001 10.665Q85.407 11.056 85.062 11.8035Q84.717 12.550999999999998 84.717 13.632V19.796H81.98V13.309999999999999Q81.98 11.838 81.382 11.056Q80.78399999999999 10.274 79.588 10.274Q78.829 10.274 78.2195 10.665Q77.61 11.056 77.265 11.8035Q76.92 12.550999999999998 76.92 13.632V19.796Z" fill="#1D3527"/></svg>
 
     </div>
     <a href="#" class="sb-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Szukaj<span class="kbd">Ctrl K</span></a>
-    <a href="CMToday.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dziś</a>
+    <a href="CMTodayFlow.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dziś</a>
     <a href="CMCalendar.dc.html" class="sb-i" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Kalendarz<span class="sb-c">4</span></a>
     <a href="CMSport.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Sport<span class="sb-c">2</span></a>
     <a href="CMHabits.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen<span class="sb-c">3/5</span></a>
+    <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">1/2</span></div>
+    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
+    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color: #a1a1aa"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
+    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color: #a1a1aa"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
     <div class="sb-g">Moduły<button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
-    <a href="CMSubs.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>Subskrypcje<span class="sb-c">6</span></a><a href="CMBudget.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Budżet</a>
+    <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
     <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
-    <a href="CMBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Książki<span class="sb-c">11</span></a>
+    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
     <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
-    <a href="CMCourses.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Kursy<span class="sb-c">5</span></a>
     <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
-    <a href="CMRecipes.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg>Przepisy<span class="sb-c">8</span></a>
+    <a href="CMNutrition.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
     <div class="sb-g">Strony<a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: #71717a"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <a href="CMPage.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></svg>Pluginy Claude Code<span class="sb-c">7</span></a>
     <a href="CMPageCards.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>Strony internetowe<span class="sb-c">8</span></a>
@@ -395,8 +510,9 @@ a{color:#2f5239}a:hover{color:#1f3a28}
     <header class="top">
       <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><span>rhytm</span><span aria-hidden="true">/</span><b>Kalendarz</b></div>
       <div class="acts">
-        <a href="#" class="btn" style="color: #52525b; font-weight: 400"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Szukaj w kalendarzu<span class="kbd">Ctrl K</span></a>
-        <button type="button" class="btn p" onClick="{{newBlock}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nowy blok</button>
+        <a href="#" class="btn" style="color: #52525b; font-weight: 400"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Szukaj w kalendarzu</a>
+        <button type="button" class="btn ic g" aria-label="Powiadomienia" style="width: 34px; padding: 0; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button>
+        <button type="button" class="btn p" onClick="{{newBlock}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj blok</button>
       </div>
     </header>
 
@@ -409,7 +525,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
         </div>
         <div class="acts">
           <button type="button" class="lay" aria-pressed="{{lw}}" onClick="{{togWo}}"><span class="dot" style="background: #c2410c"></span>Treningi<span class="sw" aria-hidden="true"></span></button>
-          <button type="button" class="lay" aria-pressed="{{lr}}" onClick="{{togRe}}"><span class="dot" style="background: #7c3aed"></span>Odnowienia<span class="sw" aria-hidden="true"></span></button>
+          <button type="button" class="lay" aria-pressed="{{lr}}" onClick="{{togRe}}"><span class="dot" style="background: #71717a"></span>Odnowienia<span class="sw" aria-hidden="true"></span></button>
           <div class="seg" role="group" aria-label="Widok"><button type="button" aria-pressed="{{v1}}" onClick="{{vDay}}">Dzień</button><button type="button" aria-pressed="{{v2}}" onClick="{{vWeek}}">Tydzień</button><button type="button" aria-pressed="{{v4}}" onClick="{{vMonth}}">Miesiąc</button><button type="button" aria-pressed="{{v3}}" onClick="{{vAg}}">Agenda</button></div>
         </div>
       </div>
@@ -462,7 +578,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
           <sc-if value="{{rnWeek}}" hint-placeholder-val="{{false}}">
               <div class="popv rnp" role="dialog" aria-label="Odnowienie {{RN.name}}" style="{{RN.pos}}">
                 <button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeRn}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-                <span class="pill" style="background: #f3effe; color: #5b21b6"><i></i>Odnowienie</span>
+                <span class="pill" style="background: #f4f4f5; color: #3f3f46"><i></i>Odnowienie</span>
                 <h3>{{RN.name}}</h3>
                 <span class="sm mut">{{RN.when}}</span>
                 <dl class="rn-l"><div><dt>Kwota</dt><dd class="num">{{RN.amt}}</dd></div><div><dt>Cykl</dt><dd>co miesiąc</dd></div><div><dt>Następne odnowienie</dt><dd class="num">{{RN.next}}</dd></div><div><dt>Kategoria</dt><dd>{{RN.cat}}</dd></div></dl>
@@ -478,10 +594,10 @@ a{color:#2f5239}a:hover{color:#1f3a28}
           <div class="mo-h" aria-hidden="true"><span>pon.</span><span>wt.</span><span>śr.</span><span>czw.</span><span>pt.</span><span>sob.</span><span>niedz.</span></div>
           <div class="mo">
             <sc-for list="{{month}}" as="m" hint-placeholder-count="42"><div class="{{m.cls}}">
-              <button type="button" class="mn num" aria-label="{{m.aria}}" onClick="{{m.pick}}">{{m.n}}</button>
-              <sc-for list="{{m.ad}}" as="a" hint-placeholder-count="0"><button type="button" class="chip" style="background: #f3effe; color: #5b21b6; height: 22px" aria-haspopup="dialog" aria-expanded="{{a.exp}}" onClick="{{a.go}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>{{a.t}}</button></sc-for>
-              <sc-for list="{{m.items}}" as="e" hint-placeholder-count="2"><button type="button" class="{{e.cls}}" style="{{e.s}}" onClick="{{e.go}}" aria-expanded="{{e.exp}}" aria-label="{{e.aria}}"><span class="dot" style="{{e.dotS}}"></span><span class="tm num">{{e.tm}}</span><span class="nm2">{{e.t}}</span></button></sc-for>
-              <sc-for list="{{m.wos}}" as="e" hint-placeholder-count="0"><button type="button" class="{{e.cls}}" style="{{e.s}}" onClick="{{e.go}}" aria-expanded="{{e.exp}}" aria-label="{{e.aria}}"><span class="dot" style="{{e.dotS}}"></span><span class="tm num">{{e.tm}}</span><span class="nm2">{{e.t}}</span></button></sc-for>
+              <button type="button" class="mn num" aria-label="{{m.aria}}" onClick="{{m.pick}}">{{m.n}}</button><sc-if value="{{m.sumOn}}" hint-placeholder-val="{{false}}"><span class="{{m.sumC}}" title="{{m.sumA}}" aria-label="{{m.sumA}}">{{m.sum}}</span></sc-if>
+              <sc-for list="{{m.ad}}" as="a" hint-placeholder-count="0"><button type="button" class="chip" style="background: #f4f4f5; color: #3f3f46; height: 22px" aria-haspopup="dialog" aria-expanded="{{a.exp}}" onClick="{{a.go}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>{{a.t}}</button></sc-for>
+              <sc-for list="{{m.items}}" as="e" hint-placeholder-count="2"><button type="button" class="{{e.cls}}" style="{{e.s}}" onClick="{{e.go}}" aria-expanded="{{e.exp}}" aria-label="{{e.aria}}"><span class="{{e.dotC}}" style="{{e.dotS}}"></span><span class="{{e.mkC}}" aria-hidden="true">{{e.mk}}</span><span class="tm num">{{e.tm}}</span><span class="nm2">{{e.t}}</span></button></sc-for>
+              <sc-for list="{{m.wos}}" as="e" hint-placeholder-count="0"><button type="button" class="{{e.cls}}" style="{{e.s}}" onClick="{{e.go}}" aria-expanded="{{e.exp}}" aria-label="{{e.aria}}"><span class="{{e.dotC}}" style="{{e.dotS}}"></span><span class="{{e.mkC}}" aria-hidden="true">{{e.mk}}</span><span class="tm num">{{e.tm}}</span><span class="nm2">{{e.t}}</span></button></sc-for>
               <sc-if value="{{m.hasMore}}" hint-placeholder-val="{{false}}"><button type="button" class="mre" style="order: 99" onClick="{{m.pick}}">+{{m.more}} więcej</button></sc-if>
               <sc-if value="{{m.popOn}}" hint-placeholder-val="{{false}}">
                 <div class="popv" role="dialog" aria-label="{{m.P.t}}" style="{{m.P.pos}}">
@@ -503,7 +619,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
               <sc-if value="{{m.rnOn}}" hint-placeholder-val="{{false}}">
                 <div class="popv rnp" role="dialog" aria-label="Odnowienie {{RN.name}}" style="{{m.rnPos}}">
                 <button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeRn}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-                <span class="pill" style="background: #f3effe; color: #5b21b6"><i></i>Odnowienie</span>
+                <span class="pill" style="background: #f4f4f5; color: #3f3f46"><i></i>Odnowienie</span>
                 <h3>{{RN.name}}</h3>
                 <span class="sm mut">{{RN.when}}</span>
                 <dl class="rn-l"><div><dt>Kwota</dt><dd class="num">{{RN.amt}}</dd></div><div><dt>Cykl</dt><dd>co miesiąc</dd></div><div><dt>Następne odnowienie</dt><dd class="num">{{RN.next}}</dd></div><div><dt>Kategoria</dt><dd>{{RN.cat}}</dd></div></dl>
@@ -553,6 +669,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
           <span class="sm mut num dur">{{BD.dur}}</span>
         </div>
         <sc-if value="{{BD.timeErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Godzina „Do” musi być później niż „Od”.</span></sc-if>
+        <sc-if value="{{BD.hintOn}}" hint-placeholder-val="{{false}}"><div class="{{BD.hintC}}" role="status"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></svg><span class="bh-t">{{BD.hintT}}</span><sc-if value="{{BD.hintFix}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s" onClick="{{BD.hintGo}}">{{BD.hintBtn}}</button></sc-if></div></sc-if>
         <div class="fld"><span class="lbl">Powtarzanie</span>
           <div class="chips reps" role="radiogroup" aria-label="Powtarzanie"><sc-for list="{{BD.reps}}" as="r" hint-placeholder-count="5"><button type="button" role="radio" class="chipb" aria-checked="{{r.on}}" aria-pressed="{{r.on}}" onClick="{{r.pick}}">{{r.t}}</button></sc-for></div>
           <sc-if value="{{BD.showWd}}" hint-placeholder-val="{{false}}"><div class="wd" role="group" aria-label="Dni tygodnia"><sc-for list="{{BD.wds}}" as="w" hint-placeholder-count="7"><button type="button" class="wdb" aria-pressed="{{w.on}}" aria-label="{{w.aria}}" onClick="{{w.tog}}">{{w.t}}</button></sc-for></div></sc-if>
@@ -630,7 +747,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
         <button type="button" class="dbtn" onClick="{{demoRenew}}">Odnowienie</button>
         <button type="button" class="dbtn" onClick="{{demoDel}}">Usuń blok</button>
         <span class="demo-sep" aria-hidden="true"></span>
-        <a class="dbtn" href="CMToday.dc.html">← Dziś</a>
+        <a class="dbtn" href="CMTodayFlow.dc.html">← Dziś</a>
       </sc-if>
       <button type="button" class="dbtn ic" aria-label="{{demoLbl}}" onClick="{{togDemo}}">{{demoIc}}</button>
     </div>
@@ -683,7 +800,7 @@ class Component extends DCLogic {
     const st0 = this.state || {};
     const anim = (P.anim ?? true) !== false && P.anim !== 'false';
     const demo = P.demo !== false && P.demo !== 'false';
-    const NEWB = { mode: 'new', dom: 19, s: 17, e: 18.5, t: 'Angielski — słówka', c: 'Studia', note: 'Rozdział 4 i powtórka fiszek.', remind: true, rep: 'weekly', wd: { 3: true } };
+    const NEWB = { mode: 'new', dom: 19, s: 18.5, e: 20, t: 'Angielski — słówka', c: 'Studia', note: 'Rozdział 4 i powtórka fiszek.', remind: true, rep: 'weekly', wd: { 3: true } };
     const INIT = {
       newblock: { bd: NEWB },
       scope: { sc: { mode: 'edit', id: 'b2', patch: { s: 11, e: 13.5 }, choice: 'one' } },
@@ -703,7 +820,7 @@ class Component extends DCLogic {
     const tint = (col) => ({ bg: mixW(col, 0.92), bd: mixW(col, 0.74), ink: mixK(col, 0.55), dot: col });
     const CAT = {
       Studia: { bg: '#eef2fd', bd: '#d3ddfa', ink: '#1d3b8f', dot: '#2f5fd0' },
-      Projekty: { bg: '#ecf8f0', bd: '#cfe9d8', ink: '#14532d', dot: '#3f7350' },
+      Projekty: tint('#7c3aed'),
       Sport: { bg: '#fff1e8', bd: '#fbd5bd', ink: '#9a3412', dot: '#c2410c' },
       Dom: { bg: '#fdf6dc', bd: '#f2e2a6', ink: '#713f12', dot: '#b7860b' }
     };
@@ -759,8 +876,8 @@ class Component extends DCLogic {
     const DN = [16, 17, 18, 19, 20, 21, 22];
     const wdOf = (dom) => (dom + 5) % 7;
     const dayTxt = (dom) => WD[wdOf(dom)] + ' ' + dom + ' lis';
-    const STX = { ok: 'Zrobione', pend: 'Do potwierdzenia', live: 'Trwa', plan: 'Zaplanowane' };
-    const STS = { ok: 'background:#ecf5ee;color:#2f5239', pend: 'background:#fdf4d7;color:#7a5a06', live: 'background:#ecf5ee;color:#2f5239', plan: 'background:#f4f4f5;color:#52525b' };
+    const STX = { ok: 'Zrobione', no: 'Niezrobione', pend: 'Do potwierdzenia', live: 'Trwa', plan: 'Zaplanowane' };
+    const STS = { ok: 'background:#ecf5ee;color:#2f5239', no: 'background:#fdecec;color:#b42318', pend: 'background:#fdf4d7;color:#7a5a06', live: 'background:#ecf5ee;color:#2f5239', plan: 'background:#f4f4f5;color:#52525b' };
     const open = st.open;
     const openEv = (b) => () => set({ open: open === b.id ? null : b.id, rn: null });
 
@@ -773,7 +890,7 @@ class Component extends DCLogic {
 
     const selD = st.selD ?? TODAY;
     const dayIdx = view === 'day' ? [selD] : [0, 1, 2, 3, 4, 5, 6];
-    const hours = []; for (let h = H0; h < H1; h++) hours.push(h === H0 ? '' : String(h).padStart(2, '0') + ':00');
+    const hours = []; for (let h = H0; h < H1; h++) hours.push(String(h).padStart(2, '0') + ':00');
     const over = st.over;
 
     const cols = dayIdx.map((d, ci) => {
@@ -815,7 +932,7 @@ class Component extends DCLogic {
       return {
         wd: WD[d], dn: DN[d], isToday: td,
         hc: 'dh' + (td ? ' td' : ''), cc: 'day' + (td ? ' td' : ''),
-        ad: re ? SUBS.map((r, k) => ({ r, k })).filter((x) => x.r.d === d).map((x) => ({ t: x.r.n + ' · ' + x.r.amt, s: 'background:#f3effe;color:#5b21b6', exp: st.rn && st.rn.i === x.k ? 'true' : 'false', go: () => set({ rn: st.rn && st.rn.i === x.k ? null : { i: x.k }, open: null }) })) : [],
+        ad: re ? SUBS.map((r, k) => ({ r, k })).filter((x) => x.r.d === d).map((x) => ({ t: x.r.n + ' · ' + x.r.amt, s: 'background:#f4f4f5;color:#3f3f46', exp: st.rn && st.rn.i === x.k ? 'true' : 'false', go: () => set({ rn: st.rn && st.rn.i === x.k ? null : { i: x.k }, open: null }) })) : [],
         cells, evs, hasPast: pastH > 0, pastS: 'height:' + pastH + 'px'
       };
     });
@@ -880,7 +997,9 @@ class Component extends DCLogic {
       const mo = st.mo;
       let MP = null;
       const list = src.slice().sort((a, b) => a.s - b.s).map((b, j) => {
-        const stt = isCur ? b.st : past ? 'ok' : 'plan';
+        // przeszłe dni (dane do makiety, zgodne z wnioskiem): od 17:00 co trzeci–drugi blok niezrobiony, rano prawie wszystko zrobione
+        const late = b.s >= 17, miss = late ? (dom + Math.round(b.s)) % 5 < 2 : (dom * 3 + Math.round(b.s)) % 13 === 0;
+        const stt = isCur ? b.st : past ? (miss ? 'no' : 'ok') : 'plan';
         const C = catOf(b.c);
         const isOpen = !!(mo && mo.i === i && mo.id === b.id);
         if (isOpen) {
@@ -905,21 +1024,26 @@ class Component extends DCLogic {
           wo: !!b.wo,
           t: b.t, tm: fmt(b.s), dotS: 'background:' + C.dot,
           s: 'background:' + C.bg + ';border-color:' + (b.wo ? C.dot : C.bd) + ';color:' + C.ink + ';order:' + (10 + j) + ';animation-delay:' + (anim ? ((i % 7) * 25 + Math.floor(i / 7) * 35 + j * 30) : 0) + 'ms',
-          cls: 'mi' + (stt === 'ok' ? ' ok' : '') + (b.wo ? ' wo' : ''),
+          stt, cls: 'mi' + (stt === 'ok' ? ' ok' : stt === 'no' ? ' no' : '') + (b.wo ? ' wo' : ''),
+          mk: stt === 'ok' ? '✓' : stt === 'no' ? '×' : '', mkC: 'mk' + (stt === 'ok' || stt === 'no' ? ' ' + stt : ' hid'),
+          dotC: 'dot' + (stt === 'ok' || stt === 'no' ? ' hid' : '') + (stt === 'pend' ? ' pend' : ''),
           exp: isOpen ? 'true' : 'false',
-          aria: b.t + ', ' + dom + ' ' + MN + ', ' + fmt(b.s) + '–' + fmt(b.e),
+          aria: b.t + ', ' + dom + ' ' + MN + ', ' + fmt(b.s) + '–' + fmt(b.e) + (stt === 'plan' ? '' : ', ' + STX[stt].toLowerCase()),
           go: () => set({ mo: isOpen ? null : { i, id: b.id }, rn: null })
         };
       });
       const ad = re && inM ? SUBS.map((r, k) => ({ r, k })).filter((x) => x.r.dom === dom).map((x) => ({ t: x.r.n + ' · ' + x.r.amt, exp: st.rn && st.rn.i === x.k ? 'true' : 'false', go: () => set({ rn: st.rn && st.rn.i === x.k ? null : { i: x.k }, mo: null }) })) : [];
       const rnHere = !!(st.rn && re && view === 'month' && inM && SUBS[st.rn.i].dom === dom);
       const max = ad.length ? 2 : 3;
+      const dn = list.filter((x) => x.stt === 'ok').length, closed = list.filter((x) => x.stt === 'ok' || x.stt === 'no').length;
+      const sumOn = inM && (past || isTd) && closed > 0;
       month.push({
         n: dom, cls: 'mc' + (inM ? '' : ' out') + (isCur ? ' cw' : '') + (isTd ? ' td' : ''),
         aria: (isCur ? 'Pokaż dzień ' : '') + dom + (inM ? ' listopada' : ' października'),
         pick: isCur ? () => set({ view: 'day', selD: wd, open: null, rn: null }) : () => {},
         ad, items: list.slice(0, max).filter((x) => !x.wo), wos: list.slice(0, max).filter((x) => x.wo), hasMore: list.length > max, more: list.length - max,
         popOn: !!MP, P: MP || {},
+        sumOn, sum: dn + '/' + list.length, sumC: 'msum num' + (dn === list.length ? ' all' : ''), sumA: 'Zrobione ' + dn + ' z ' + list.length + ' bloków',
         rnOn: rnHere, rnPos: (wd < 5 ? 'left:calc(100% - 6px);' : 'right:calc(100% - 6px);') + 'top:6px'
       });
     }
@@ -966,6 +1090,12 @@ class Component extends DCLogic {
         togDay: togPk('day'), togFrom: togPk('from'), togTo: togPk('to'),
         toC: 'sel-t pk' + (bd.timeErr && timeBad ? ' bad' : ''), timeErr: !!(bd.timeErr && timeBad), timeInv: bd.timeErr && timeBad ? 'true' : 'false',
         dur: timeBad ? '' : durF(bd.e - bd.s),
+        // wniosek z 4 tygodni (ten sam co na Dziś): 10–13 → 92%, po 18:00 → 61%
+        hintOn: !timeBad && (bd.s >= 18 || (bd.s >= 10 && bd.s < 13)), hintFix: bd.s >= 18,
+        hintC: bd.s >= 18 ? 'bhint warn' : 'bhint good',
+        hintT: bd.s >= 18 ? 'Bloki po 18:00 kończysz w 61%, a te między 10 a 13 — w 92% (ostatnie 4 tygodnie).' : 'Dobra pora: bloki między 10 a 13 kończysz w 92% (ostatnie 4 tygodnie).',
+        hintBtn: 'Ustaw ' + fmt(10) + '–' + fmt(10 + (bd.e - bd.s)),
+        hintGo: () => set({ bd: Object.assign({}, bd, { s: 10, e: 10 + (bd.e - bd.s), timeErr: false }), pk: null }),
         reps: REPS.map(([k, t]) => ({ t, on: bd.rep === k ? 'true' : 'false', pick: () => setBd({ rep: k }) })),
         showWd: bd.rep === 'weekly' || bd.rep === 'custom',
         wds: ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'].map((w, k) => ({ t: w, aria: WDL[k], on: bd.wd && bd.wd[k] ? 'true' : 'false', tog: () => setBd({ wd: Object.assign({}, bd.wd, { [k]: !(bd.wd && bd.wd[k]) }) }) })),
@@ -1056,7 +1186,7 @@ class Component extends DCLogic {
     // ---------- dialog „Nowa kategoria” ----------
     const cd = st.cd;
     let CD = {};
-    const PAL = [['#2f5fd0', 'niebieski'], ['#3f7350', 'zielony'], ['#c2410c', 'pomarańczowy'], ['#b7860b', 'złoty'], ['#be185d', 'malinowy'], ['#7c3aed', 'fioletowy'], ['#0e7490', 'morski'], ['#4d7c0f', 'oliwkowy'], ['#a16207', 'miodowy'], ['#475569', 'grafitowy']];
+    const PAL = [['#2f5fd0', 'niebieski'], ['#c2410c', 'pomarańczowy'], ['#b7860b', 'złoty'], ['#be185d', 'malinowy'], ['#7c3aed', 'fioletowy'], ['#0e7490', 'morski'], ['#4d7c0f', 'oliwkowy'], ['#a16207', 'miodowy'], ['#475569', 'grafitowy']];
     if (cd) {
       const used = Object.keys(CAT).map((n) => CAT[n].dot);
       const nm = (cd.name || '').trim();

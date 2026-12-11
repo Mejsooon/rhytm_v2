@@ -1,29 +1,26 @@
 # Makiety rhytm (wzorzec wyglądu)
 
-Klikalne ekrany aplikacji (web i telefon `M*`) skopiowane z płótna „Rhytm Design”.
-Implementacja ma wyglądać **identycznie** jak te ekrany.
+**Od 2026-12-10 wiążąca jest kanwa „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 114 ekranów na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
 
-**Od 2026-11-30 wiążące są makiety „Northwind”:** `NW*.dc.html` (web) i `MN*.dc.html` (telefon), z arkuszami
-`coss/coss.css`, `coss/a11y.css`, `coss/northwind.css` i `coss/northwind-2.css` (w tej kolejności). Wygrywają ze
-wszystkim niżej; `S2*` i `CM*` to od teraz archiwum. Strony Trenera nie są pobrane.
+- Implementacja ma wyglądać i zachowywać się jak te ekrany: czytaj też skrypt na końcu pliku (klasa `Component`), nie tylko zrzut.
+- Pod każdą makietą na kanwie jest notatka „… — z czego się składa” (bloki shadcn / ReUI / Kibo / Magic UI). Notatki są tylko na kanwie (`project/canvas.json`).
+- Małe pliki (ok. 750 B) to warianty większej makiety: `<dc-import name="…">` z innym propsem (`open`, `mode`, `empty`…).
+- `support.js` to lokalny podgląd makiet; `index.html` — lista ekranów po sekcjach kanwy.
+- Odświeżenie: pobierz pliki `project/*` z artefaktu i podmień w całości (makiety nie odwołują się już do `/_blob/` ani do `coss/`).
+- Zrzut: `pnpm -s mockups:shots <Nazwa…>` (1440 × 900) albo `node .superpowers/shots.mjs docs/design/mockups <katalog> <Nazwa…>`.
 
-**Od 2026-11-20 wiążące są makiety COSS:** `C*.dc.html` (web) i `CM*.dc.html` (telefon), ze wspólnym
-arkuszem `coss/coss.css`. Stare pliki bez prefiksu `C` (web i `M*`) to **archiwum**, tylko do porównania.
-**Od 2026-11-23 dla Stron 2.0 wiążące są makiety `S2*.dc.html`** (spec `docs/superpowers/specs/2026-11-22-strony-2-design.md`, punkt 15). Wygrywają z odpowiednikami `C*`. `S2Today` i `S2EmptyToday` należą do projektu Dziś, a `S2Main` (Subscriptions) do projektu Subscriptions.
+## Ekrany według sekcji kanwy
 
-**2026-11-26: pełne odświeżenie z kanwy** (95 plików zmienionych, 79 nowych). Kanwa ma teraz trzy strony makiet:
-„Web Design” (`S2*`, wiążące dla całego webu — m.in. `S2Table` jako jedna makieta wszystkich tabel, kalendarz
-z warstwami i panelem dnia, nowy Sport z „Dodaj aktywność”, Plan Free/Pro, kosz, import CSV), „Mobile Design”
-(`CM*`) i „Trener — propozycje” (`Tr*`, jeszcze nie do wdrożenia). Lista różnic: dziennik `docs/superpowers/dziennik/2026-11-26.md`.
-
-**2026-11-29: odświeżona strona „Web Design”** (7 plików; lista różnic w dzienniku 29.11). `S2CardDialog` i `S2CardMenu`
-nie ma już na tej stronie kanwy — to archiwum.
-
-Ekrany C* są kopiowane z kanwy etapami: każdy etap przejścia na COSS (spec
-`docs/superpowers/specs/2026-11-20-coss-ui-design.md`) dokłada makiety, których potrzebuje.
-
-Podgląd: `npx serve docs/design/mockups` i otwórz `index.html` (spis ekranów w grupach).
-
-- `*.dc.html` — jeden plik na ekran; szablon w `<x-dc>`, dane i interakcje w `<script data-dc-script>`.
-- `support.js` — mały runtime, który renderuje szablony (tylko do podglądu makiet, nie do aplikacji).
-- Źródło: https://claude.ai/artifact/KvjE15fBZZYBKr1gkScxdJ · Figma Make: https://www.figma.com/make/Uff5jAlN1nfHtoiacBVu5K
+- **Dziś** (18): `CMTodayFlow`, `CMEmptyToday`, `CMTodayEnded`, `CMDaySummary`, `CMMoveBlock`, `CMTodayFree`, `CMTodayPole`, `CMNotifications`, `CMNotificationsEmpty`, `CMHelp`, `CMQuickAdd`, `CMCommandK`, `CMFeedback`, `CMServerError`, `CMPanelNotif`, `CMPanelHelp`, `CMPanelQuick`, `CMPanelCmd`
+- **Kalendarz** (8): `CMCalendar`, `CMCalendarDay`, `CMCalendarMonth`, `CMBlockDialog`, `CMScopeDialog`, `CMCategoryDialog`, `CMCalendarRenewal`, `CMDeleteBlockDialog`
+- **Sport** (14): `CMSport`, `CMSportCalendar`, `CMRunDialog`, `CMGymLog`, `CMExerciseDetail`, `CMWorkoutTemplates`, `CMActivityDialog`, `CMGymSummary`, `CMSportEmpty`, `CMGymPlan`, `CMGymPlanEdit`, `CMSportPole`, `CMRunResult`, `CMRunStats`
+- **Nawyki i sen** (6): `CMHabits`, `CMHabitDetail`, `CMHabitDialog`, `CMSleepDialog`, `CMHabitsEmpty`, `CMHabitsArchive`
+- **Pieniądze** (5): `CMMoney`, `CMMoneySubs`, `CMMoneyAdd`, `CMMoneySubsAdd`, `CMMoneySubsCards`
+- **Nauka** (7): `CMLearnBooks`, `CMLearnCourses`, `CMLearnBooksTable`, `CMLearnBooksAdd`, `CMLearnBooksFinish`, `CMLearnCourseSheet`, `CMLearnCoursesAdd`
+- **Projekty** (7): `CMProjects`, `CMProject`, `CMProjectsBoard`, `CMProjectsAdd`, `CMProjectList`, `CMProjectTask`, `CMProjectEdit`
+- **Hasła** (5): `CMPasswords`, `CMVaultLocked`, `CMVaultSetup`, `CMVaultReset`, `CMPasswordAdd`
+- **Odżywianie** (7): `CMNutrition`, `CMNutritionPlan`, `CMNutritionRecipes`, `CMNutritionAdd`, `CMNutritionRecipe`, `CMNutritionRecipeAdd`, `CMNutritionProduct`
+- **Podróże** (6): `CMTravel`, `CMTrip`, `CMTravelAdd`, `CMTripBooking`, `CMTripPacking`, `CMTripEdit`
+- **Strony** (7): `CMPage`, `CMPageCards`, `CMPageBoard`, `CMPageFilms`, `CMPageEmpty`, `CMPageNew`, `CMPageColumn`
+- **Ustawienia i Kosz** (9): `CMSettings`, `CMSettingsAccount`, `CMSettingsPlan`, `CMSettingsPlanPro`, `CMSettingsNotifications`, `CMSettingsCalendar`, `CMSettingsVault`, `CMTrash`, `CMTrashEmpty`
+- **Logowanie i Onboarding** (15): `CMOnboarding`, `CMOnboardingModules`, `CMOnboardingCalendar`, `CMOnboardingToday`, `CMOnboardingNotify`, `CMOnboardingDone`, `CMLoginBoard`, `CMLoginBoardError`, `CMLoginBoardLocked`, `CMRegisterBoard`, `CMRegisterCodeBoard`, `CMRegisterCodeExpiredBoard`, `CMForgotBoard`, `CMEmailConfirmedBoard`, `CMAccountDeletionBoard`

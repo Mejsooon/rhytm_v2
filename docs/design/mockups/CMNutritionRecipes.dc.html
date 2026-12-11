@@ -1,0 +1,1694 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Odżywianie / przepisy — moduł (komponenty)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=DM+Sans:opsz,wght@9..40,400..700&display=swap" rel="stylesheet">
+<style>
+
+html,body{margin:0;min-height:100%;background:#fafafa}
+a{color:#2f5239}a:hover{color:#1f3a28}
+.cm{display:flex;flex-wrap:wrap;align-items:stretch;min-height:100vh;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:20px;color:#18181b;background:#fafafa;-webkit-font-smoothing:antialiased}
+.cm *{box-sizing:border-box}
+.cm button{font:inherit}
+.num{font-variant-numeric:tabular-nums}
+.mut{color:#52525b}
+.sm{font-size:13px;line-height:18px}
+.xs{font-size:12px;line-height:16px}
+.cm a:focus-visible,.cm button:focus-visible{outline:2px solid #3f7350;outline-offset:2px}
+/* sidebar (shadcn sidebar-07) */
+.sb{flex:1 1 240px;max-width:256px;min-width:220px;background:#fff;border-right:1px solid #ececef;padding:12px 8px;display:flex;flex-direction:column;gap:2px}
+.sb-ws{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;border:0;background:transparent;width:100%;text-align:left;cursor:pointer;color:#18181b}
+.sb-ws:hover{background:#f4f4f5}
+.logo{width:28px;height:28px;border-radius:8px;background:#18181b;display:grid;grid-template-columns:repeat(3,4px);gap:2px;place-content:center;flex:none}
+.logo i{width:4px;height:4px;border-radius:1px;background:#f6e7a6}
+.logo i:nth-child(2n){background:#a8c7b0}
+.sb-search{display:flex;align-items:center;gap:8px;height:34px;margin:8px 0 10px;padding:0 10px;border:1px solid #ececef;border-radius:8px;color:#71717a;text-decoration:none;background:#fff}
+.kbd{margin-left:auto;font-size:11px;line-height:16px;padding:0 5px;border:1px solid #e4e4e7;border-radius:4px;color:#71717a;background:#fafafa}
+.sb-i{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:8px;color:#3f3f46;text-decoration:none;font-weight:500}
+.sb-i:hover{background:#f4f4f5;color:#18181b}
+.sb-i[aria-current="page"]{background:#fff;color:#18181b;box-shadow:0 0 0 1px #e4e4e7,0 1px 2px rgba(0,0,0,.05)}
+.sb-i svg{flex:none;color:#71717a}
+.sb-i[aria-current="page"] svg{color:#2f5239}
+.sb-c{margin-left:auto;font-size:12px;color:#71717a;font-variant-numeric:tabular-nums}
+.sb-g{display:flex;align-items:center;justify-content:space-between;padding:16px 8px 4px;font-size:12px;font-weight:500;color:#71717a}
+.sb-g button{border:0;background:transparent;color:#71717a;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;cursor:pointer}
+.sb-g button:hover{background:#f4f4f5;color:#18181b}
+.sb-sp{flex:1}
+.sb-u{display:flex;align-items:center;gap:10px;padding:8px;margin-top:8px;border-top:1px solid #f0f0f2}
+.av{width:30px;height:30px;border-radius:50%;background:#e7efe9;color:#2f5239;display:grid;place-items:center;font-weight:600;font-size:13px;flex:none}
+
+/* top bar */
+.main{flex:999 1 640px;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:10px 28px;background:#fff;border-bottom:1px solid #ececef}
+.crumb{display:flex;align-items:center;gap:8px;color:#71717a}
+.crumb b{color:#18181b;font-weight:500}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;color:#18181b;text-decoration:none;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#f4f4f5;color:#18181b}
+.btn.p{background:#18181b;border-color:#18181b;color:#fff}
+.btn.p:hover{background:#27272a;color:#fff}
+.btn.g{border-color:transparent;background:transparent}
+.btn.g:hover{background:#f4f4f5}
+.btn.ic{width:34px;padding:0;justify-content:center}
+.btn.s{height:30px;padding:0 10px;font-size:13px}
+.btn.lime{background:#f6e7a6;border-color:#ecd77d;color:#3d3206}
+.btn.lime:hover{background:#f1dd86;color:#3d3206}
+
+.page{padding:24px 28px 40px;display:flex;flex-direction:column;gap:20px}
+.hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.hd h1{margin:0;font-size:28px;line-height:34px;font-weight:500;letter-spacing:-.02em}
+.hd p{margin:4px 0 0}
+.seg{display:inline-flex;padding:3px;border-radius:9px;background:#f0f0f2;gap:2px}
+.seg button{border:0;background:transparent;height:28px;padding:0 12px;border-radius:7px;color:#52525b;font-weight:500;cursor:pointer}
+.seg button[aria-pressed="true"]{background:#fff;color:#18181b;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.pill i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.ok{background:#ecf5ee;color:#2f5239}
+.pill.warn{background:#fdf4d7;color:#7a5a06}
+.pill.bad{background:#fdecec;color:#b42318}
+.pill.info{background:#eef2fd;color:#2643a8}
+.pill.gr{background:#f4f4f5;color:#52525b}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.card{background:#fff;border:1px solid #ececef;border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 18px 0}
+.ch h2{margin:0;font-size:15px;line-height:20px;font-weight:500}
+.cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:6px;background:#f4f4f5;color:#52525b;font-size:12px;font-weight:500}
+.pill.live{background:#ecf5ee;color:#2f5239}
+.pill.live .pulse{margin-right:2px}
+.anc{position:relative;display:inline-flex}
+.mx{position:fixed;inset:0;z-index:35}
+.menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:flex;flex-direction:column;gap:2px;padding:6px;border:1px solid #e4e4e7;border-radius:12px;background:#fff;box-shadow:0 16px 40px rgba(16,24,40,.16);animation:mnin .18s cubic-bezier(.16,1,.3,1) both}
+@keyframes mnin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.addm{width:320px}
+.mlbl{display:block;padding:6px 8px 4px;font-size:11px;font-weight:500;color:#71717a}
+.mit{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:transparent;text-align:left;color:#18181b;cursor:pointer}
+.mit:hover,.mit[aria-checked="true"]{background:#f4f4f5}
+.mit.sm1{padding:6px 8px}
+.mt{flex:1;min-width:0;display:flex;flex-direction:column}
+.mt b{font-weight:500;font-size:13px}
+.mt small{font-size:12px;line-height:16px;color:#71717a}
+.msep{height:1px;background:#f0f0f2;margin:4px -6px}
+.mchips{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 6px}
+.chipb{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid #e4e4e7;border-radius:999px;background:#fff;font-size:12px;font-weight:500;color:#3f3f46;cursor:pointer}
+.chipb:hover{background:#f4f4f5}
+.chipb[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.ico{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center}
+.ico.lg{display:grid;width:42px;height:42px;border-radius:11px}
+.ico.tro{background:#fdf6dc;color:#8a6408}
+
+/* hero */
+.hero{position:relative;display:grid;grid-template-columns:280px minmax(0,1fr);gap:28px;padding:24px;border-radius:16px;background:#1d3527;color:#f4f7f4;overflow:hidden}
+.hero-k{display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.06em;font-weight:600;color:#bcd3c2;text-transform:uppercase}
+.hero-k .tag{padding:2px 7px;border-radius:6px;background:rgba(246,231,166,.16);color:#f6e7a6;letter-spacing:.04em}
+.hero h2{margin:14px 0 8px;font-size:26px;line-height:32px;font-weight:500;letter-spacing:-.02em;color:#fff}
+.hero p{margin:0;color:#c5d6ca}
+.gls{display:flex;flex-direction:column;gap:16px;margin-top:22px}
+.gl-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.gl-h .lb{font-size:13px;color:#d3e0d7}
+.gl-h b{font-size:24px;line-height:28px;font-weight:600;color:#fff;letter-spacing:-.02em}
+.gl-h b small{font-size:13px;font-weight:500;color:#a9c2b0;margin-left:2px}
+.gbar{display:flex;height:10px;margin:8px 0 6px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.gbar i{display:block;height:100%;transition:width .8s cubic-bezier(.16,1,.3,1)}
+.gbar .gd{background:#f6e7a6;border-radius:999px}
+.gbar .gp{background:repeating-linear-gradient(45deg,rgba(246,231,166,.55) 0 3px,rgba(246,231,166,.12) 3px 7px)}
+.gl-s{font-size:12px;color:#a9c2b0}
+.hc-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.hc-h h3{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;color:#bcd3c2;font-family:inherit}
+.lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:#d3e0d7}
+.lg span{display:inline-flex;align-items:center;gap:6px}
+.lg i{width:10px;height:10px;border-radius:3px}
+.lg .lgp{background:repeating-linear-gradient(45deg,rgba(246,231,166,.7) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px rgba(246,231,166,.6)}
+.plot{position:relative;height:200px}
+.plot svg{display:block;width:100%;height:200px;overflow:visible}
+.hz{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.hz button{border:0;background:transparent;cursor:crosshair;padding:0;border-radius:8px}
+.hz button:hover,.hz button:focus-visible{background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,.05))}
+.xl{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:8px;font-size:12px;color:#a9c2b0;text-align:center}
+.xl .td{color:#f6e7a6;font-weight:600}
+.tip{position:absolute;top:6px;z-index:3;width:190px;padding:10px 12px;border-radius:10px;background:#fff;color:#18181b;box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none;transform:translateX(-50%)}
+.tip b{display:block;font-size:13px;margin-bottom:6px}
+.tip div{display:flex;align-items:center;gap:8px;font-size:12px;line-height:20px;color:#3f3f46}
+.tip div i{width:8px;height:8px;border-radius:2px}
+.tip div .v{margin-left:auto;font-weight:600;color:#18181b}
+.grow{transform-origin:50% 100%;transform-box:fill-box;animation:spgrow .9s cubic-bezier(.16,1,.3,1) both}
+@keyframes spgrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+
+/* karty statystyk (dashboard-01) */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.st{padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.st-l{font-size:13px;color:#52525b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-v{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.st b{font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.02em}
+.st small{font-size:13px;font-weight:500;color:#71717a;margin-left:2px}
+.d{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 6px;border-radius:6px;font-size:12px;font-weight:500}
+.d.up{background:#ecf5ee;color:#2f5239}.d.dn{background:#fdecec;color:#b42318}.d.eq{background:#fdf6dc;color:#7a5a06}
+
+/* donut + tempo */
+.row2{display:grid;grid-template-columns:270px minmax(0,1fr);gap:20px}
+.don{display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 18px}
+.don-c{position:relative;width:132px;height:132px;flex:none}
+.don-c svg{width:132px;height:132px;transform:rotate(-90deg)}
+.ring{transition:stroke-dasharray .8s cubic-bezier(.16,1,.3,1)}
+.don-m{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.don-m b{font-size:26px;line-height:28px;font-weight:600;letter-spacing:-.02em}
+.don-l{list-style:none;margin:0;padding:0;width:100%;display:flex;flex-direction:column;gap:7px}
+.don-l li{display:grid;grid-template-columns:10px minmax(0,1fr) auto 34px;align-items:center;gap:8px;font-size:13px}
+.don-l li i{width:10px;height:10px;border-radius:3px}
+.don-l li b{font-weight:500;font-size:12px}
+.don-l li .xs{text-align:right}
+.pace{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:18px 18px 0;flex:1}
+.pace-y{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:#a1a1aa;height:180px;margin-top:-7px}
+.pace-p{position:relative;height:180px}
+.pace-p svg{display:block;width:100%;height:180px;overflow:visible}
+.pp{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2.5px #3f7350}
+.pp .pl{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font-size:11px;font-weight:600;color:#2f5239;white-space:nowrap;padding:1px 5px;border-radius:5px;background:#fff}
+.pp.best{background:#f6e7a6;box-shadow:0 0 0 2.5px #8a6408}
+.pp.best .pl{background:#fdf6dc;color:#713f12}
+.pace-x{display:flex;justify-content:space-between;padding:8px 18px 16px 60px}
+.draw{stroke-dasharray:1400;stroke-dashoffset:0;animation:spdraw 1.4s cubic-bezier(.16,1,.3,1) both .3s}
+@keyframes spdraw{from{stroke-dashoffset:1400}to{stroke-dashoffset:0}}
+.fade{animation:spfade .8s ease both .7s}
+@keyframes spfade{from{opacity:0}to{opacity:1}}
+
+/* prawa kolumna */
+.now{background:linear-gradient(180deg,#f6faf7,#fff 60%)}
+.ch h2{display:inline-flex;align-items:center;gap:8px}
+.pulse{position:relative;width:8px;height:8px;border-radius:50%;background:#3f7350;flex:none;display:inline-block}
+.pulse::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid #3f7350;opacity:.35;animation:pl 1.8s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes pl{from{transform:scale(.6);opacity:.5}to{transform:scale(1.5);opacity:0}}
+.nw-b{display:flex;align-items:center;gap:12px;padding:14px 18px 12px}
+.nw-t{display:block;font-size:16px;line-height:22px;font-weight:600}
+.nw-b .xs{display:block}
+.prg{height:6px;margin:0 18px;border-radius:999px;background:#e7efe9;overflow:hidden}
+.prg i{display:block;height:100%;border-radius:999px;background:#3f7350}
+.nw-a{display:flex;gap:8px;padding:14px 18px 16px}
+.nw-a .btn{flex:1;justify-content:center}
+.tl{list-style:none;margin:0;padding:10px 10px 12px;display:flex;flex-direction:column}
+.tl li{position:relative;display:grid;grid-template-columns:40px 30px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px;border-radius:10px}
+.tl li:hover{background:#fafafa}
+.tl li.nx{background:#fdf8e4}
+.tl-d{display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:13px;color:#71717a}
+.tl-d b{font-size:17px;line-height:20px;color:#18181b;font-weight:600}
+.tl-n{min-width:0;display:flex;flex-direction:column}
+.tl-n b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-n .xs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-a{display:flex;gap:2px;opacity:.55;transition:opacity .15s}
+.tl li:hover .tl-a,.tl li:focus-within .tl-a{opacity:1}
+.btn.ic.s{width:30px;padding:0}
+.btn svg{flex:none}
+.tl-e{padding:8px}
+.prl{list-style:none;margin:0;padding:10px 18px 16px;display:flex;flex-direction:column;gap:12px}
+.prl li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px}
+
+/* historia */
+.hist{overflow:visible}
+.hi-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid #f0f0f2}
+.hi-h h2{margin:0;font-size:15px;font-weight:500}
+.tabs{display:inline-flex;gap:2px;padding:3px;border-radius:9px;background:#f0f0f2}
+.tabs button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:#52525b;font-weight:500;cursor:pointer}
+.tabs button[aria-selected="true"]{background:#fff;color:#18181b;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.tcn{font-size:11px;color:#a1a1aa}
+.srch{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;color:#71717a;width:190px}
+.srch input{border:0;outline:0;font:inherit;font-size:13px;width:100%;color:#18181b;background:transparent}
+.srch:focus-within{border-color:#3f7350;box-shadow:0 0 0 3px rgba(63,115,80,.15)}
+.btn.on{background:#ecf5ee;border-color:#cfe3d5;color:#2f5239}
+.fcnt{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:999px;background:#3f7350;color:#fff;font-size:11px}
+.fpop,.spop{width:290px;gap:4px}
+.spop{width:220px}
+.fp-h{display:flex;align-items:center;justify-content:space-between;padding:4px 8px}
+.fp-f{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 2px;margin-top:4px;border-top:1px solid #f0f0f2}
+.lnk{border:0;background:transparent;padding:0;font-size:12px;font-weight:500;color:#2f5239;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.fpop .seg{margin:0 8px 6px}
+.swrow{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:transparent;font-size:13px;text-align:left;cursor:pointer;color:#18181b}
+.swrow:hover{background:#f4f4f5}
+.sw2{flex:none;position:relative;width:32px;height:18px;border-radius:999px;background:#d4d4d8;transition:background .2s}
+.sw2::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .2s}
+.swrow[aria-checked="true"] .sw2{background:#3f7350}
+.swrow[aria-checked="true"] .sw2::after{transform:translateX(14px)}
+.bulk{display:flex;align-items:center;gap:8px;padding:8px 16px;background:#f6faf7;border-bottom:1px solid #e7efe9;animation:mnin .2s both}
+.bulk b{margin-right:auto;font-weight:500;font-size:13px}
+.tw{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{height:38px;padding:0 12px;text-align:left;font-size:12px;font-weight:500;color:#71717a;background:#fafafa;border-bottom:1px solid #f0f0f2;white-space:nowrap}
+.tbl td{padding:10px 12px;border-bottom:1px solid #f4f4f5;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr{transition:background .12s}
+.tbl tbody tr:hover{background:#fafafa}
+.tbl tbody tr.on{background:#f6faf7}
+.tbl tbody tr.live{background:#fbfdfb;box-shadow:inset 3px 0 0 #3f7350}
+.tbl .r{text-align:right}
+.tbl .ck{width:40px;padding-right:0}
+.nowr{white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.cbx{width:16px;height:16px;padding:0;display:grid;place-items:center;border:1.5px solid #c4c4cc;border-radius:4px;background:#fff;color:transparent;cursor:pointer}
+.cbx[aria-checked="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.cbx[aria-checked="mixed"]{background:#18181b;border-color:#18181b;color:#fff}
+.tn{display:flex;align-items:center;gap:10px;min-width:0}
+.tn .ico{width:28px;height:28px}
+.tn-t{display:flex;align-items:center;gap:8px}
+.tn-t b{font-weight:500}
+.note{display:block;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rpe{display:inline-flex;align-items:center;gap:8px}
+.rpe-b{width:56px;height:6px;border-radius:999px;background:#f0f0f2;overflow:hidden}
+.rpe-b i{display:block;height:100%;border-radius:999px}
+.pulse.sm2{width:6px;height:6px}
+.ra{display:inline-flex;gap:2px;opacity:.6}
+.tbl tr:hover .ra,.tbl tr:focus-within .ra{opacity:1}
+.emp{display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px 0}
+.hi-f{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:10px 16px;border-top:1px solid #f0f0f2}
+.mcal2{padding:0 16px 8px}
+.mc2-h,.mc2-r{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 110px}
+.mc2-h span{padding:10px 8px;font-size:12px;color:#71717a}
+.mc2-h span:last-child{text-align:right}
+.mc2-r{border-top:1px solid #f0f0f2}
+.mc2{min-height:92px;padding:6px;border-right:1px solid #f4f4f5;display:flex;flex-direction:column;gap:4px;min-width:0}
+.mc2.out .mc2-n{color:#d4d4d8}
+.mc2-n{font-size:12px;color:#52525b;width:22px;height:22px;display:grid;place-items:center;border-radius:999px}
+.mc2.td .mc2-n{background:#18181b;color:#fff;font-weight:600}
+.ev2{display:flex;align-items:center;gap:5px;height:24px;padding:0 7px;border:1px solid transparent;border-radius:7px;font-size:12px;font-weight:500;min-width:0;animation:mnin .3s both}
+.ev2 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev2 svg{flex:none}
+.ev2.plan{background:#fff;border-style:dashed}
+.ev2.skip{background:#fff;border:1px dashed #d4d4d8;color:#a1a1aa;text-decoration:line-through}
+.ev2.live{box-shadow:0 0 0 1.5px #3f7350}
+.mc2-w{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:2px;padding:6px 4px;background:#fafafa}
+.mc2-w b{font-size:14px;font-weight:600}
+.lgs{display:inline-flex;gap:14px}
+.lgs span{display:inline-flex;align-items:center;gap:6px}
+.lgs i{width:12px;height:10px;border-radius:3px}
+.lg-d{background:#fff1e8;border:1px solid #f3c6a8}
+.lg-p{border:1px dashed #c2410c}
+.lg-s{border:1px dashed #d4d4d8}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 16px;border-radius:12px;background:#18181b;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.25);font-size:13px;min-height:44px;animation:up .35s cubic-bezier(.16,1,.3,1) both}
+.toast button{border:0;background:rgba(255,255,255,.1);color:#fff;height:28px;padding:0 10px;border-radius:7px;cursor:pointer;font-weight:500}
+@keyframes up{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+.rise{animation:rise .6s cubic-bezier(.16,1,.3,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.noanim .rise,.noanim .grow,.noanim .draw,.noanim .fade,.noanim .toast,.noanim .ev2{animation:none}
+@media (prefers-reduced-motion:reduce){.rise,.grow,.draw,.fade,.pulse::after,.toast,.ev2,.menu{animation:none}}
+@media (max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr)}.row2{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* stany „Jak poszło?”, wieczór, dialogi (shadcn Dialog, RadioGroup, ToggleGroup, Select) */
+.dot8{width:8px;height:8px;border-radius:50%;flex:none}
+.sug{display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#fdf8e4;color:#5c4605;font-size:13px;line-height:18px}
+.sug svg{flex:none;margin-top:1px}
+.lnk{border:0;background:transparent;padding:0;font:inherit;font-size:12px;font-weight:500;color:#2f5239;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.scrim{position:fixed;inset:0;z-index:60;background:rgba(9,9,11,.45)}
+.dlg{position:fixed;left:50%;top:50%;z-index:61;width:min(540px,calc(100vw - 32px));max-height:calc(100vh - 48px);display:flex;flex-direction:column;background:#fff;border:1px solid #e4e4e7;border-radius:16px;box-shadow:0 24px 60px rgba(9,9,11,.25);transform:translate(-50%,-50%);animation:cmdlg .3s cubic-bezier(.16,1,.3,1) both}
+.dlg.wide{width:min(680px,calc(100vw - 32px))}
+.dlg-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 20px 4px}
+.dlg-h h2{margin:0 0 2px;font-size:18px;line-height:24px;font-weight:500;letter-spacing:-.01em}
+.dlg-h p{margin:0}
+.dlg-b{display:flex;flex-direction:column;gap:8px;padding:14px 20px;overflow:auto}
+.dlg-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid #f0f0f2}
+@keyframes cmfade{from{opacity:0}to{opacity:1}}
+@keyframes cmdlg{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt,.slot{display:flex;align-items:flex-start;gap:12px;width:100%;padding:12px 14px;border:1px solid #e4e4e7;border-radius:12px;background:#fff;text-align:left;font:inherit;color:#18181b;cursor:pointer}
+.opt:hover,.slot:hover{border-color:#c4c4cc}
+.opt[aria-checked="true"],.slot[aria-checked="true"]{border-color:#3f7350;background:#f6faf7;box-shadow:0 0 0 1px #3f7350}
+.opt b,.slot b{display:block;font-weight:500}
+.opt .sub,.slot .sub{display:block;font-size:12px;line-height:16px;color:#71717a;margin-top:1px}
+.slot{padding:9px 12px}
+.rd{flex:none;width:16px;height:16px;margin-top:2px;border-radius:50%;border:1.5px solid #a1a1aa;background:#fff}
+[aria-checked="true"]>.rd{border:5px solid #3f7350}
+.subp{display:flex;flex-direction:column;gap:6px;padding:4px 4px 6px 42px}
+.subp .seg{align-self:flex-start}
+.lbl{display:block;font-size:12px;font-weight:500;color:#52525b}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chipb{height:28px;padding:0 10px;border:1px solid #e4e4e7;border-radius:999px;background:#fff;font:inherit;font-size:12px;font-weight:500;color:#3f3f46;cursor:pointer}
+.chipb:hover{background:#f4f4f5}
+.chipb[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.slots{display:flex;flex-direction:column;gap:6px}
+.own{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;margin-top:4px}
+.own-d{flex-basis:100%;display:flex;flex-direction:column;gap:6px}
+.own label{display:flex;flex-direction:column;gap:4px}
+.inp{height:34px;padding:0 10px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#18181b}
+.inp:focus{outline:2px solid #3f7350;outline-offset:1px}
+.sr{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid #f0f0f2;border-radius:12px}
+.sr-h{display:flex;align-items:center;gap:10px}
+.sr .seg button{height:26px;padding:0 10px;font-size:12px}
+.sugl{display:flex;align-items:center;gap:6px;font-size:12px;color:#7a5a06;padding-left:40px}
+.sr .chips,.mvto{padding-left:40px}
+.mvto{display:flex;align-items:center;gap:8px}
+.sel{position:relative;flex:1;min-width:0}
+.sel-t{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 10px;border:1px solid #e4e4e7;border-radius:10px;background:#fff;font:inherit;text-align:left;color:#18181b;cursor:pointer}
+.sel-t:hover{border-color:#c4c4cc}
+.sel-t[aria-expanded="true"]{border-color:#3f7350;box-shadow:0 0 0 3px rgba(63,115,80,.15)}
+.sel-t>svg{flex:none;color:#71717a}
+.sel-v{flex:1;min-width:0;display:flex;flex-direction:column}
+.sel-v b{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sel-v span{font-size:11px;line-height:14px;color:#71717a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sel-p{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;padding:4px;border:1px solid #e4e4e7;border-radius:12px;background:#fff;box-shadow:0 14px 34px rgba(16,24,40,.16);animation:selin .2s cubic-bezier(.16,1,.3,1) both}
+@keyframes selin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.sel-p.selfl{right:auto;top:auto;z-index:20}
+.sel-x{position:absolute;inset:0;z-index:19}
+.own-t{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.tp-t{width:auto;min-height:36px;padding:0 10px;gap:8px}
+.tp-t b{font-weight:600;font-size:14px}
+.sel-p.tp{width:236px}
+.tp-c{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 4px}
+.tp-col{display:flex;flex-direction:column;gap:2px;max-height:196px;overflow-y:auto;padding:2px}
+.tp-o{height:30px;border:0;border-radius:7px;background:transparent;font:inherit;font-size:13px;color:#18181b;cursor:pointer}
+.tp-o:hover{background:#f4f4f5}
+.tp-o[aria-selected="true"]{background:#18181b;color:#fff;font-weight:600}
+.tp-f{margin-top:6px;padding:8px 8px 6px;border-top:1px solid #f0f0f2}
+.sel-h{display:block;padding:6px 8px 4px;font-size:11px;font-weight:500;color:#71717a}
+.sel-o{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:transparent;font:inherit;text-align:left;color:#18181b;cursor:pointer}
+.sel-o:hover,.sel-o[aria-selected="true"]{background:#f4f4f5}
+.chipb[aria-checked="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.noanim .scrim,.noanim .dlg{animation:none}
+@media (prefers-reduced-motion:reduce){.scrim,.dlg{animation:none}}
+
+
+
+
+.xbtn{position:absolute;top:10px;right:10px;width:26px;height:26px;border:0;border-radius:6px;background:transparent;display:grid;place-items:center;cursor:pointer;color:#52525b}
+.xbtn:hover{background:#f4f4f5}
+.ferr{font-size:12px;color:#b42318}
+.mc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.mc-h b{font-size:13px;font-weight:600}
+.mc-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.mc-g>span{font-size:11px;color:#a1a1aa;padding:4px 0}
+.mcd{height:32px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:13px;color:#18181b;cursor:pointer;font-variant-numeric:tabular-nums}
+.mcd:hover{background:#f4f4f5}
+.mcd.out{color:#d4d4d8;cursor:default}
+.mcd.pst{color:#a1a1aa}
+.mcd.td{box-shadow:inset 0 0 0 1px #3f7350;color:#2f5239;font-weight:600}
+.mcd[aria-pressed="true"]{background:#18181b;color:#fff;font-weight:600}
+.mc-f{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid #f0f0f2}
+.sel-t.pk{width:auto;min-height:38px;gap:8px;padding:0 10px}
+.sel-t.pk b{font-size:13px;font-weight:600}
+.sel-p.mcal{width:268px;padding:10px}
+.swb{width:30px;height:30px;border-radius:50%;border:0;background:var(--c);cursor:pointer;box-shadow:0 0 0 2px #fff,0 0 0 3px transparent;transition:box-shadow .15s,transform .15s}
+.swb:hover{transform:scale(1.08)}
+.swb[aria-checked="true"]{opacity:1;box-shadow:0 0 0 2px #fff,0 0 0 4px #18181b}
+.sws{display:flex;flex-wrap:wrap;gap:8px}
+.inp[aria-invalid="true"],.sel-t.bad{border-color:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.12)}
+.dlg.sm2{width:min(440px,calc(100vw - 32px))}
+
+/* okna Sportu */
+.dlg .swrow{border:1px solid #f0f0f2;border-radius:12px;padding:10px 12px}
+.dlg .swrow b{display:block;font-weight:500;font-size:13px}
+.dlg .swrow .xs{display:block}
+.fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.frow3{display:grid;grid-template-columns:1.3fr .8fr 1fr 1fr;gap:10px;align-items:end;margin-top:6px}
+.inp{width:100%}
+.inp-u{position:relative;display:block}
+.inp-u i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:12px;color:#71717a;pointer-events:none}
+.sel-t.pk{min-height:34px;border-radius:8px}
+.calc{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;margin-top:6px;border:1px solid #f0f0f2;border-radius:12px;overflow:hidden;background:#f0f0f2}
+.calc>div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:#fafafa}
+.calc b{font-size:18px;line-height:24px;font-weight:600;letter-spacing:-.01em}
+.calc-bar{display:block;height:4px;margin-top:4px;border-radius:999px;background:#e4e4e7;overflow:hidden}
+.calc-bar i{display:block;height:100%;background:#c2410c;border-radius:999px}
+.rpe10{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.r10{height:32px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;font:inherit;font-size:13px;font-weight:500;color:#52525b;cursor:pointer}
+.r10:hover{background:#f4f4f5}
+.r10.lo[aria-checked="true"]{background:#3f7350;border-color:#3f7350;color:#fff}
+.r10.md[aria-checked="true"]{background:#e2a23b;border-color:#e2a23b;color:#fff}
+.r10.hi[aria-checked="true"]{background:#c2410c;border-color:#c2410c;color:#fff}
+.srch.big{width:100%;height:36px}
+.sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sgb{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border:1px solid #e4e4e7;border-radius:10px;background:#fff;font:inherit;font-size:13px;font-weight:500;color:#18181b;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgb i{flex:none;width:8px;height:8px;border-radius:50%}
+.sgb:hover{border-color:#c4c4cc}
+.sgb[aria-checked="true"]{border-color:#18181b;box-shadow:0 0 0 1px #18181b}
+.sgb.dash{border-style:dashed;color:#52525b;justify-content:center}
+.colr{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:10px 12px;border-radius:12px;background:#fafafa}
+.swb.sm{width:24px;height:24px}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tgrid .opt{padding:10px 12px}
+.dayrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.dayrow .sel-t.pk{width:auto}
+.sug{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:10px;background:#fdf8e4;color:#5c4605;font-size:13px;line-height:18px}
+.sug svg{flex:none;margin-top:1px}
+/* nowe konto */
+.emp-hero{display:flex;flex-direction:column;align-items:center;gap:10px;padding:44px 24px 36px;text-align:center;background:radial-gradient(ellipse at top,#f6faf7,#fff 70%)}
+.emp-hero h2{margin:6px 0 0;font-size:24px;line-height:30px;font-weight:500;letter-spacing:-.02em}
+.emp-hero p{margin:0 0 6px;max-width:520px}
+.emp-ic{display:flex;gap:10px}
+.emp-ic span{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;box-shadow:0 1px 2px rgba(16,24,40,.06)}
+.emp-ic span:nth-child(2){transform:translateY(-6px)}
+.emp-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.emp-c{display:flex;flex-direction:column;gap:8px;padding:18px}
+.emp-c b{font-weight:600}
+.ghost{display:flex;flex-direction:column;gap:7px;margin-top:8px;padding:12px;border-radius:10px;background:#fafafa}
+.ghost i{display:block;height:8px;border-radius:999px;background:#ececef}
+.ghost.bars{flex-direction:row;align-items:flex-end;height:64px;gap:8px}
+.ghost.bars i{flex:1;border-radius:4px 4px 0 0}
+.setgoal{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px}
+.setgoal b{display:block;font-weight:600}
+.polec .pc-g{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:14px 18px}
+.polec .pc-g>div{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:12px;background:#fdecf3}
+.polec .pc-g b{font-size:16px;font-weight:600;color:#9d174d}
+.prl-a{color:inherit;text-decoration:none}
+.prl-a:hover b{text-decoration:underline}
+
+/* przypięte nawyki w pasku bocznym */
+.sb-p{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px 0 12px;border-radius:8px}
+.sb-p:hover{background:#f4f4f5}
+.sb-pc{flex:none;width:16px;height:16px;padding:0;display:grid;place-items:center;border:1.5px solid #c4c4cc;border-radius:5px;background:#fff;color:transparent;cursor:pointer;transition:all .15s}
+.sb-pc:hover{border-color:#3f7350}
+.sb-pc[aria-checked="true"],.sb-pc[data-on="true"]{background:#3f7350;border-color:#3f7350;color:#fff}
+.sb-pc[aria-disabled="true"]{opacity:.4;border-style:dashed;cursor:not-allowed}
+.sb-pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3f3f46;text-decoration:none;font-size:13px}
+.sb-pn:hover{color:#18181b;text-decoration:underline}
+.sb-ps{display:inline-flex;align-items:center;gap:2px;font-size:12px}
+.sb-pe{margin:2px 8px 0 12px}
+
+/* ekran */
+.crumb b{color:#18181b;font-weight:500}
+.page{position:relative}
+.cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#f4f4f5;font-size:12px;color:#52525b;font-weight:500}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.lnk{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:0;font:inherit;color:#3f7350;font-weight:500;cursor:pointer;text-decoration:none}
+.lnk:hover{text-decoration:underline}
+/* hero */
+.pw-hero{grid-template-columns:minmax(0,1fr) 420px;align-items:center}
+.pw-hl{display:flex;align-items:center;gap:22px}
+.ring-w{position:relative;flex:none;width:120px;height:120px}
+.ring{width:120px;height:120px}
+.ring-m{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring-m b{font-size:28px;line-height:30px;font-weight:600;color:#fff}
+.ring-m em{font-style:normal;font-size:11px;color:#a9c2b0}
+.pw-hl h2{margin:10px 0 6px;font-size:22px;line-height:28px}
+.iss{display:flex;flex-direction:column;gap:6px}
+.iss-r{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 10px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:rgba(255,255,255,.04);font:inherit;color:#e6efe8;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
+.iss-r:hover{background:rgba(255,255,255,.08)}
+.iss-r[aria-pressed="true"]{border-color:#f6e7a6;background:rgba(246,231,166,.1)}
+.iss-i{width:30px;height:30px;border-radius:9px;display:grid;place-items:center}
+.iss-n{display:flex;flex-direction:column}
+.iss-n b{font-size:13px;font-weight:600}
+.iss-n em{font-style:normal;font-size:11px;color:#a9c2b0}
+.iss-v{font-size:18px;color:#fff}
+/* układ */
+.pw-g{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.lst{padding-bottom:4px}
+.ls-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid #f0f0f2}
+.lsh-t{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.ls-h .srch{width:170px}
+.fbar{display:flex;align-items:center;justify-content:space-between;padding:6px 18px;background:#fffbea;border-bottom:1px solid #f6ebc4;color:#7a5a06}
+.pl{list-style:none;margin:0;padding:6px 10px}
+.pl li{display:flex;align-items:center;gap:6px;border-radius:10px;padding-right:6px;animation:rise .35s cubic-bezier(.16,1,.3,1) both;transition:background .15s}
+.pl li:hover{background:#fafafa}
+.pl li.sel{background:#f6faf7;box-shadow:inset 0 0 0 1px #cfe3d5}
+.pl-b{flex:1;min-width:0;display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:12px;padding:9px 8px;border:0;background:none;font:inherit;color:#18181b;text-align:left;cursor:pointer}
+.fav{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:13px;font-weight:700}
+.fav.lg{width:48px;height:48px;border-radius:13px;font-size:17px}
+.pl-n{display:flex;flex-direction:column;min-width:0}
+.pl-n b{font-weight:500}
+.pl-n span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-s{display:flex;align-items:center;gap:8px}
+.sbar{display:inline-grid;grid-template-columns:repeat(4,14px);gap:3px}
+.sbar i{display:block;height:5px;border-radius:999px;transition:background .3s}
+.flag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:999px;font-size:11px;font-weight:500}
+.flag.weak{background:#fdecec;color:#b42318}.flag.reuse{background:#fdf6dc;color:#8a6408}.flag.old{background:#f4f4f5;color:#52525b}.flag.tfa{background:#eef2fd;color:#2643a8}
+.hi-f{display:flex;justify-content:space-between;padding:10px 18px}
+/* szczegóły */
+.dt{position:sticky;top:20px;overflow:visible;z-index:36}
+.dt-h{display:flex;align-items:center;gap:14px;padding:18px 18px 14px;border-bottom:1px solid #f0f0f2}
+.dt-h h2{margin:0;font-size:18px;line-height:24px}
+.dt-b{display:flex;flex-direction:column;gap:16px;padding:16px 18px 18px}
+.fv{display:flex;flex-direction:column;gap:6px}
+.fv-r{display:flex;align-items:center;gap:4px;min-height:38px;padding:0 4px 0 12px;border:1px solid #ececef;border-radius:10px;background:#fafafa}
+.fv-v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.fv-v.mono{letter-spacing:.04em}
+.str{display:flex;align-items:center;gap:10px;margin-top:4px}
+.str .sbar{grid-template-columns:repeat(4,1fr);flex:1}
+.wbox{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border-radius:12px;background:#fff7f6;border:1px solid #f6d6d2;color:#7a271a}
+.wbox .btn{margin-top:6px}
+.dm{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}
+.dm div:last-child{grid-column:1/-1}
+.dm dt{font-size:12px;color:#71717a;margin-bottom:3px}.dm dd{margin:0;font-size:14px}
+/* blokada */
+.lk-bg{display:flex;flex-direction:column;gap:12px;padding:20px;filter:blur(5px);opacity:.55;pointer-events:none}
+.lk-bg span{display:flex;align-items:center;gap:12px;height:48px;padding:0 14px;border-radius:12px;background:#fff;border:1px solid #ececef}
+.lk-bg i{width:32px;height:32px;border-radius:9px;background:#e7efe9}.lk-bg em{width:40%;height:10px;border-radius:999px;background:#ececef}
+.vlt{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:420px;display:flex;flex-direction:column;align-items:center;gap:12px;padding:30px 30px 22px;text-align:center;box-shadow:0 30px 80px rgba(16,24,40,.18);animation:pop .45s cubic-bezier(.16,1,.3,1) both}
+.vlt.wide{width:480px;position:relative;left:auto;top:auto;transform:none;margin:30px auto 0;text-align:left;align-items:flex-start}
+@keyframes pop{from{opacity:0;transform:translate(-50%,10px) scale(.98)}}
+.vlt.wide{animation:rise .45s both}
+.vlt h2{margin:4px 0 0;font-size:20px}
+.vlt p{margin:0}
+.vlt-ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:#1d3527;color:#f6e7a6}
+.ig{display:flex;align-items:center;gap:6px}
+.ig .inp{flex:1}
+.btn.big{height:40px;align-self:stretch;justify-content:center}
+.vlt-f{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;white-space:nowrap}
+.vlt-f i{width:3px;height:3px;border-radius:50%;background:#c4c4cc}
+.al-w{display:flex;flex-direction:column;gap:2px;align-self:stretch;padding:10px 12px;border-radius:10px;background:#fdf6dc;color:#7a5a06}
+.ckr{display:flex;align-items:flex-start;gap:10px;padding:0;border:0;background:none;font:inherit;color:#18181b;text-align:left;cursor:pointer}
+.cbx2{flex:none;width:18px;height:18px;margin-top:1px;border-radius:5px;border:1.5px solid #c4c4cc;display:grid;place-items:center;color:transparent;transition:all .15s}
+.ckr[aria-checked="true"] .cbx2{background:#3f7350;border-color:#3f7350;color:#fff}
+.req{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;color:#71717a}
+.req li{display:inline-flex;align-items:center;gap:6px}
+.req li i{width:8px;height:8px;border-radius:50%;background:#d4d4d8}
+.req li.ok{color:#2f5239}.req li.ok i{background:#3f7350}
+.btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+
+/* wiarygodny wygląd sejfu */
+.vbar{display:flex;align-items:center;gap:14px;padding:12px 16px;border:1px solid #dfe8e2;border-radius:14px;background:linear-gradient(180deg,#f7faf8,#fff)}
+.vb-ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:#e3ede5;color:#1d3527;flex:none}
+.vb-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.vb-tm{display:flex;align-items:center;gap:8px;padding:0 14px;border-left:1px solid #ececef;border-right:1px solid #ececef}
+.vb-tm b{font-size:15px;min-width:42px}
+.vb-p{width:64px;height:4px;border-radius:999px;background:#ececef;overflow:hidden}
+.vb-p i{display:block;height:100%;background:#3f7350;transition:width 1s linear}
+.aud{display:grid;grid-template-columns:260px minmax(0,1fr);gap:0;padding:0;overflow:hidden}
+.aud-s{display:flex;flex-direction:column;gap:8px;padding:18px 20px;border-right:1px solid #f0f0f2;background:#fcfcfc}
+.aud-v{display:flex;align-items:baseline;gap:4px}
+.aud-v b{font-size:30px;line-height:34px;font-weight:600;letter-spacing:-.02em}
+.aud-s .pill{align-self:flex-start}
+.aud-b{height:6px;border-radius:999px;background:#ececef;overflow:hidden}
+.aud-b i{display:block;height:100%;border-radius:999px;transition:width .6s cubic-bezier(.16,1,.3,1)}
+.aud-l{display:grid;grid-template-columns:1fr 1fr}
+.aud-r{display:grid;grid-template-columns:30px minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;column-gap:12px;padding:14px 18px;border:0;border-bottom:1px solid #f0f0f2;border-right:1px solid #f0f0f2;background:#fff;font:inherit;color:#18181b;text-align:left;cursor:pointer;transition:background .15s}
+.aud-r:nth-child(2n){border-right:0}.aud-r:nth-child(n+3){border-bottom:0}
+.aud-r:hover{background:#fafafa}
+.aud-r[aria-pressed="true"]{background:#f6faf7;box-shadow:inset 3px 0 0 #3f7350}
+.aud-i{grid-row:1/3;width:30px;height:30px;border-radius:9px;display:grid;place-items:center}
+.aud-n{display:flex;flex-direction:column;min-width:0}
+.aud-c{font-size:20px;font-weight:600;text-align:right}
+.aud-a{grid-column:3;color:#3f7350;font-weight:500;text-align:right}
+.enc{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 7px;border-radius:999px;background:#f4f4f5;color:#52525b;font-size:11px;font-weight:500;vertical-align:middle}
+.pwv .dg{color:#2643a8}.pwv .sy{color:#b42318}.pwv .up{color:#18181b}.pwv .lo{color:#3f3f46}
+.totp b{flex:1;font-size:20px;letter-spacing:.12em;font-weight:600}
+.tt-ring{position:relative;width:22px;height:22px;margin-right:4px}
+.tt-ring em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:8px;font-weight:600;color:#52525b}
+.tt-ring circle{transition:stroke-dasharray 1s linear}
+.acc ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.acc li{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:10px}
+.acc li i{width:6px;height:6px;border-radius:50%;background:#c4c4cc}
+.acc li:first-child i{background:#3f7350}
+.lkv{position:absolute;inset:-30px -32px -40px;min-height:820px;background:#f4f4f5;border-radius:0}
+.lkv::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(24,24,27,.06) 1px,transparent 1px);background-size:18px 18px}
+.vlt.rise:not(.wide){z-index:2;top:110px;border:1px solid rgba(255,255,255,.08)}
+.vlt-f>span{display:inline-flex;align-items:center;gap:5px}
+.lk-bg+.vlt.wide{position:absolute;left:0;right:0;top:60px;margin:0 auto;z-index:2}
+.fav{background:#f4f4f5!important;color:#18181b!important;border:1px solid #ececef}
+/* okna */
+.rsg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rsg>div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px}
+.rs-x{background:#fdecec;color:#7a271a}.rs-k{background:#ecf5ee;color:#1d3527}
+.btn.danger{background:#b42318;border-color:#b42318;color:#fff}
+.frow2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.gen{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:12px;background:#fafafa;border:1px solid #f0f0f2}
+.gen-r{display:flex;align-items:center;gap:12px}
+.gen-r input{flex:1;accent-color:#3f7350}
+.gen-r b{width:24px;text-align:right}
+.ta{height:auto;padding:8px 10px;resize:none;line-height:18px}
+
+
+/* płynne pierścienie i wykresy kołowe */
+.ring,.ring-a,.sr-a,.don-c circle{transition:stroke-dasharray .8s cubic-bezier(.16,1,.3,1),stroke-dashoffset .8s cubic-bezier(.16,1,.3,1),stroke .3s}
+/* ===== Rhytm Data Design: wzory z Nawyków ===== */
+.cm{--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mut:rgba(0,0,0,.04);--mono:"Geist Mono",ui-monospace,monospace;background:#fafafa}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.top{border-bottom-color:var(--bd)}
+/* Button */
+.btn{height:36px;padding:0 16px;border:1px solid var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05);font-size:14px}
+.btn:hover{background:#f6f6f6}
+.btn.p{box-shadow:none}.btn.p:hover{background:rgba(24,24,27,.9)}
+.btn.g{box-shadow:none;border-color:transparent}.btn.g:hover{background:var(--mut)}
+.btn.s{height:32px;padding:0 12px;font-size:13.5px}
+.btn.ic{width:36px;padding:0}
+/* ToggleGroup zamiast szarego „seg” */
+.seg{padding:0;gap:0;border:1px solid var(--inp);border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);overflow:hidden}
+.seg button{height:32px;border-radius:0;border-left:1px solid var(--inp)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"],.seg button[aria-checked="true"]{background:rgba(0,0,0,.06);box-shadow:none;color:#18181b}
+.nav2{border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.lay{height:36px;border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+/* odznaki i karty */
+.pill{border-radius:4px}.pill i{border-radius:2px}
+.card,.cal{border-color:var(--bd);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.ch h2{font-family:var(--mono);font-size:11px;line-height:16px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:#18181b}
+.tb h1,.hd h1{font-size:30px;line-height:36px;letter-spacing:-.035em}
+/* siatka tygodnia: nagłówki dni i godziny w mono, „teraz” pomarańczowe jak na Dziś */
+.dh{border-bottom-color:var(--bd);border-left-color:var(--bd);font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#71717a}
+.dh .dn{font-family:var(--mono);font-size:14px;letter-spacing:0;border-radius:6px}
+.hrs .hl{font-family:var(--mono);font-size:10.5px;color:#8a8a86}
+.cell{border-bottom-color:rgba(0,0,0,.04)}
+.cell:hover{background:rgba(0,0,0,.02)}
+.ev{border-radius:6px}
+.ev small{font-family:var(--mono);font-size:10.5px}
+.chip{border-radius:4px}
+.nowl{border-top-color:#d0682a}
+.nowl::before{background:#d0682a !important}
+.nowt{font-family:var(--mono);font-weight:500;color:#d0682a}
+.adl{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}
+/* okienko bloku (Popover) i pola wyboru (Checkbox) */
+.popv{border:1px solid var(--bd);border-radius:8px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.chk{width:16px;height:16px;border:1px solid var(--inp);border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.chk[aria-pressed="true"]{background:#3f7350;border-color:#3f7350;color:#fff}
+.xbtn{border-radius:6px}
+/* miesiąc i agenda */
+.mo-h span{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase}
+.mc{border-color:var(--bd)}
+.mn{font-family:var(--mono);font-weight:500;border-radius:6px}
+.mi{border-radius:4px}
+.mi .tm{font-family:var(--mono);font-size:10.5px}
+.msum{font-family:var(--mono)}
+.ag-d h3{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.ag-i .t{font-family:var(--mono);font-size:12px}
+/* okna (Dialog), opcje (RadioGroup), chipy, pola */
+.scrim{background:rgba(0,0,0,.5)}
+.dlg{border:1px solid var(--bd);border-radius:10px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.dlg-f{border-top-color:var(--bd)}
+.opt,.slot{border-color:var(--bd);border-radius:8px}
+.opt[aria-checked="true"],.slot[aria-checked="true"]{border-color:#18181b;box-shadow:none}
+.lbl{font-family:var(--mono);font-size:10.5px;font-weight:400;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.chipb{height:30px;border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05);font-size:13px}
+.chipb:hover{background:var(--mut)}
+.inp,.sel-t{border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.inp{height:36px;font-size:14px}
+.sel-p{border:1px solid var(--bd);border-radius:8px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.tp-o,.sel-o,.mcd{border-radius:6px}
+.wdb{border-radius:6px}
+.swb{border-radius:6px}
+.bhint{border-radius:8px}
+.toast{border-radius:8px}
+.demo{border-radius:10px}
+/* ===== pasek boczny w nowym stylu ===== */
+.sb{border-right-color:var(--bd)}
+.sb-g{padding:16px 8px 4px;font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;font-weight:400;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.sb-g .sb-c{font-size:10.5px;letter-spacing:0}
+.sb-c{font-family:"Geist Mono",ui-monospace,monospace;font-size:11.5px;color:#8a8a86}
+.sb-i,.sb-p,.sb-ws{border-radius:6px}
+.sb-i:hover,.sb-p:hover,.sb-ws:hover{background:rgba(0,0,0,.04)}
+.sb-i[aria-current="page"]{position:relative;background:rgba(0,0,0,.05);box-shadow:none}
+.sb-i[aria-current="page"]::before{content:"";position:absolute;left:-8px;top:7px;bottom:7px;width:3px;border-radius:0 2px 2px 0;background:#3f7350}
+.sb-search{height:34px;border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.kbd{font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;border-color:var(--inp);background:#fff;color:#52525b}
+.sb-pc{border:1px solid var(--inp);border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.sb-pc svg{width:12px;height:12px}
+.sb-pc svg path{stroke-width:2}
+.sb-ps{font-weight:500;color:#52525b !important;font-size:11.5px}
+.sb-u{border-top-color:var(--bd)}
+/* ===== Nawyki i sen w stylu przyrządu (Rhytm Data Design) ===== */
+.page{max-width:1240px}
+.sx-kk{font-family:var(--mono);font-size:11px;line-height:14px;letter-spacing:.07em;text-transform:uppercase;color:#71717a;white-space:nowrap}
+.sx-kk b{font-weight:500;color:#18181b}
+.sx-mh{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.sx-mh h1{margin:6px 0 0;font-size:44px;line-height:46px;font-weight:500;letter-spacing:-.04em}
+.sx-mh h1 span{color:#b4b4b0;font-weight:500}
+.sx-lead{margin:6px 0 0;font-size:14px;color:#52525b}
+.sx-pn{position:relative;background:#fff;border:1px solid var(--bd);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.sx-ph{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:10px 24px;border-bottom:1px solid var(--bd)}
+.sx-ro{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.sx-roc{display:flex;flex-direction:column;gap:6px;min-width:0;padding:20px 24px;border-left:1px solid var(--bd)}
+.sx-roc:first-child{border-left:0}
+.sx-rov{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+.sx-rov b{font-size:32px;line-height:36px;font-weight:600;letter-spacing:-.03em}
+.sx-rov small{font-family:var(--mono);font-size:12px;color:#8a8a86}
+.sx-pg2{position:relative;display:block;height:8px;border-radius:999px;background:rgba(0,0,0,.06);overflow:hidden}
+.sx-pg2 i{position:absolute;top:0;bottom:0;left:0;height:auto;min-width:0;padding:0;margin:0;border:0;border-radius:999px;background:#3f7350}
+.sx-rod{font-size:13px;color:#52525b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sx-rod.up{color:#2f5239}.sx-rod.dn{color:#b42318}
+.sx-ros{font-size:12px;color:#8a8a86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sx-ros:empty{display:none}
+.sx-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.sx-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.sx-lg{display:inline-flex;gap:12px}
+.sx-lg span{display:inline-flex;align-items:center;gap:6px}
+.sx-lg i{width:8px;height:8px;border-radius:2px}
+.sx-lg i.d{background:#3f7350}.sx-lg i.t{border:1px solid #a1a1aa;background:#fff}.sx-lg i.s{background:#dbe4f7}
+.pill{border-radius:6px !important}
+/* okna: ten sam krój co strona, pola w szerokości okna */
+.dlg,.dlg button,.dlg input,.dlg textarea{font-family:'Inter',system-ui,sans-serif}
+.dlg{color:#18181b;--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mut:rgba(0,0,0,.04);--mono:"Geist Mono",ui-monospace,monospace}
+.dlg input,.dlg textarea{box-sizing:border-box;max-width:100%}
+/* dymki odczytu: jak na Dziś */
+.sx-roc{position:relative;cursor:default;outline:none}
+.sx-roc:hover,.sx-roc:focus-visible{background:#fafaf8}
+.sx-roc:first-child:hover{border-radius:12px 0 0 12px}.sx-roc:last-child:hover{border-radius:0 12px 12px 0}
+.sx-roc:focus-visible{box-shadow:inset 0 0 0 2px #1f3a2b}
+.ro-tip{position:absolute;left:12px;top:calc(100% - 6px);z-index:10;width:max-content;max-width:240px;display:none;flex-direction:column;gap:2px;padding:6px 12px;border-radius:6px;background:#18181b;color:#fafafa;font-size:12px;line-height:16px}
+.ro-tip b{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:#a1a1aa}
+.ro-tip::before{content:"";position:absolute;left:20px;top:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
+.sx-roc:last-child .ro-tip{left:auto;right:12px}.sx-roc:last-child .ro-tip::before{left:auto;right:20px}
+.sx-roc:hover .ro-tip,.sx-roc:focus-visible .ro-tip{display:flex}
+.sx-ro{z-index:5}
+/* tabela w panelu (jak w Archiwum nawyków) */
+.sx-tt{width:100%;border-collapse:collapse;font-size:14px}
+.sx-tt th{height:40px;padding:0 12px;text-align:left;font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:#71717a;background:#fafafa;border-bottom:1px solid var(--bd);white-space:nowrap}
+.sx-tt td{height:44px;padding:0 12px;border-top:1px solid var(--bd);vertical-align:middle}
+.sx-tt tbody tr:first-child td{border-top:0}
+.sx-tt tbody tr:hover{background:#fcfcfb}
+.sx-tt th:first-child,.sx-tt td:first-child{padding-left:24px}
+.sx-tt th:last-child,.sx-tt td:last-child{padding-right:24px}
+.sx-tt .r{text-align:right;font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+.sx-tt th.r{font-size:11px}
+.sx-ft{display:flex;align-items:center;gap:6px;margin:0;padding:12px 24px;border-top:1px solid var(--bd);font-family:var(--mono);font-size:11.5px;color:#8a8a86}
+.sx-ft b{font-weight:500;color:#18181b}
+.sx-ft .lnk{margin-left:auto;font-family:'Inter',system-ui,sans-serif;font-size:13px}
+.sx-srch{width:220px;height:32px;border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.sx-srch:focus-within{outline:0;border-color:#3f7350;box-shadow:0 0 0 3px rgba(63,115,80,.15)}
+/* ===== Pieniądze / subskrypcje w stylu przyrządu ===== */
+.sx-mh{margin-bottom:0}
+.sx-ro{margin-bottom:0;z-index:40}
+.sx-cols{margin-bottom:0}
+.sx-rov b{overflow:hidden;text-overflow:ellipsis}
+/* przełącznik modułu: zwykłe linki w ToggleGroup */
+.seg a{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-left:1px solid var(--inp);color:#52525b;font-size:14px;font-weight:500;text-decoration:none;white-space:nowrap}
+.seg a:first-child{border-left:0}
+.seg a:hover{background:var(--mut);color:#18181b}
+.seg a[aria-pressed="true"]{background:rgba(0,0,0,.06);color:#18181b}
+/* z warstwy Sportu (style-sx.css) */
+.sx-pb{padding:16px 24px}
+.sx-stk{display:flex;height:12px;border-radius:999px;overflow:hidden;gap:2px;background:rgba(0,0,0,.05)}
+.sx-stk i{display:block;height:100%}
+.sx-dot{display:inline-block;width:8px;height:8px;margin-right:10px;border-radius:2px;vertical-align:1px;flex:none}
+.sx-rov b.txt{font-family:'Inter',system-ui,sans-serif;font-size:28px;letter-spacing:-.03em}
+.sx-rod.nx{color:#2f5239}
+.sheet,.sheet button,.sheet input{font-family:'Inter',system-ui,sans-serif}
+.sheet{color:#18181b;--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mut:rgba(0,0,0,.04);--mono:"Geist Mono",ui-monospace,monospace}
+.sx-pg2 i{transition:width .5s cubic-bezier(.16,1,.3,1)}
+.sx-pg2.c i{background:#a9c7b2}
+.sx-roc .sx-pg2{margin:7px 0 3px}
+.sx-ph .seg button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.sx-ph .seg .dot8{width:8px;height:8px;flex:none}
+/* ===== Hasła / sejf w stylu przyrządu (wzór: Projekty / portfel) ===== */
+.mono{font-family:var(--mono)}
+.sx-ro{z-index:40}
+/* pasek stanu sejfu: cienki panel */
+.pw-vb{display:flex;align-items:center;gap:16px;min-height:56px;padding:10px 16px 10px 12px}
+.pw-vb-ic{display:grid;place-items:center;width:32px;height:32px;border-radius:6px;background:#ecf5ee;color:#2f5239;flex:none}
+.pw-vb-t{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.pw-vb-t b{font-size:13.5px;font-weight:600}
+.pw-vb-t .sx-kk{letter-spacing:.05em;overflow:hidden;text-overflow:ellipsis}
+.pw-vb-tm{display:flex;align-items:center;gap:10px;height:32px;padding:0 16px;border-left:1px solid var(--bd);border-right:1px solid var(--bd);white-space:nowrap}
+.pw-vb-tm b{font-family:var(--mono);font-size:14px;font-weight:500;min-width:36px}
+.pw-vb-tm .sx-pg2{width:96px}
+.pw-vb-tm .sx-pg2 i{transition:width 1s linear}
+/* odczyt: komórki są przyciskami (filtr listy) */
+button.sx-roc{border:0;border-left:1px solid var(--bd);background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
+button.sx-roc:first-child{border-left:0}
+button.sx-roc:focus-visible{outline:0}
+.sx-roc[aria-pressed="true"]{background:#f4f4f3;box-shadow:inset 0 -2px 0 #18181b}
+.sx-roc[aria-pressed="true"]:hover{background:#efefed}
+.sx-rod.rk{color:#c2410c}.sx-rod.dn{color:#b42318}.sx-rod.up{color:#2f5239}
+.sx-roc .sx-pg2{margin:7px 0 3px}
+.sx-ros.on{color:#18181b}
+/* układ: tabela + prawa kolumna 380 px */
+.pw-cols{grid-template-columns:minmax(0,1fr) 380px}
+.pw-lst{position:relative;z-index:30}
+.pw-lst .ls-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;border-bottom:1px solid var(--bd)}
+.pw-lst .tabs button{height:28px}
+.pw-fb{display:inline-flex;align-items:center;gap:8px}
+.pw-fb .btn{height:26px;padding:0 8px;font-size:12.5px}
+/* tabela wpisów: wiersz 44 px */
+.pw-t{table-layout:fixed}
+.pw-t th,.pw-t td{padding-left:8px;padding-right:8px;white-space:nowrap}
+.pw-t th:first-child,.pw-t td:first-child{padding-left:24px}
+.pw-t th:last-child,.pw-t td:last-child{padding-right:16px}
+.pw-t td{height:44px}
+.pw-t tbody tr{cursor:pointer;transition:background .15s}
+.pw-t tbody tr.sel td{background:#f3f7f4}
+.pw-t tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 #3f7350}
+.pw-sv{display:flex;align-items:center;gap:10px;min-width:0;max-width:100%;padding:0;border:0;background:none;font:inherit;color:#18181b;text-align:left;cursor:pointer}
+.pw-sv b{font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.pw-sv:hover b{text-decoration:underline;text-underline-offset:3px}
+.pw-in{display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--bd);border-radius:6px;background:#f4f4f5;font-size:10.5px;font-weight:600;color:#18181b;flex:none}
+.pw-in.lg{width:40px;height:40px;border-radius:8px;font-size:14px}
+.pw-lg{display:block;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono);font-size:12.5px;color:#3f3f46}
+.pw-ct{font-size:13px;color:#52525b}
+.pw-sq{display:inline-flex;gap:3px;vertical-align:middle}
+.pw-sq i{display:block;width:8px;height:4px;border-radius:2px;background:#ececef;transition:background .3s}
+.pw-fl{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap}
+.pw-fl i{width:6px;height:6px;border-radius:1px;background:currentColor;flex:none}
+.pw-fl.weak{background:#fdecec;color:#b42318}
+.pw-fl.reuse,.pw-fl.old{background:#fff7ed;color:#c2410c}
+.pw-fl.none{padding:0;background:none;color:#a1a1aa;font-family:var(--mono);font-size:12px}
+.pw-dt{font-family:var(--mono);font-size:12.5px}
+.pw-dt.old{color:#c2410c}
+.pw-ac{display:flex;justify-content:flex-end}
+.pw-ac .btn.ic{width:28px;height:28px;padding:0;justify-content:center}
+.pw-lst .emp{padding:28px 24px}
+/* prawa kolumna: szczegóły wpisu */
+.pw-dh{display:flex;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid var(--bd)}
+.pw-dh h2{margin:0;font-size:18px;line-height:24px;font-weight:500;letter-spacing:-.02em;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.pw-dh .lnk{font-size:12.5px;font-family:var(--mono);font-weight:400}
+.pw-enc{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:4px;background:#f4f4f5;color:#52525b;font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+.pw-db{display:flex;flex-direction:column;gap:14px;padding:16px 24px 20px}
+.pw-db .fv{display:flex;flex-direction:column;gap:6px}
+.pw-db .fv-r{display:flex;align-items:center;gap:2px;height:36px;min-height:36px;padding:0 2px 0 12px;border:1px solid var(--inp);border-radius:6px;background:#fafafa;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.pw-db .fv-v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.pw-db .fv-v.mono{font-family:var(--mono);font-size:13.5px;letter-spacing:.03em}
+.pw-db .fv-r .btn.ic{width:30px;height:30px;padding:0;justify-content:center}
+.pw-st{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.pw-st .xs{font-family:var(--mono);font-size:11.5px}
+.pw-tt{display:flex;align-items:center;gap:10px;height:44px;padding:0 2px 0 12px;border:1px solid var(--inp);border-radius:6px;background:#fafafa}
+.pw-tt b{flex:1;font-family:var(--mono);font-size:20px;font-weight:500;letter-spacing:.12em}
+.pw-tt .sx-pg2{width:56px}
+.pw-tt .sx-pg2 i{transition:width 1s linear,background .3s}
+.pw-tt em{width:26px;font-style:normal;font-family:var(--mono);font-size:11.5px;color:#52525b;text-align:right}
+.pw-tt .btn.ic{width:30px;height:30px;padding:0;justify-content:center}
+.pw-wb{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 12px;border:1px solid #f6d6d2;border-radius:6px;background:#fff7f6;color:#7a271a}
+.pw-wb.rk{border-color:#fbd9bd;background:#fff7ed;color:#7c2d12}
+.pw-wb .btn{margin-top:6px;background:#fff}
+.pw-m{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--bd);border-radius:6px}
+.pw-m span{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-left:1px solid var(--bd);font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#8a8a86;white-space:nowrap;min-width:0}
+.pw-m span:first-child{border-left:0}
+.pw-m b{font-family:'Inter',system-ui,sans-serif;font-size:13px;letter-spacing:0;text-transform:none;color:#18181b;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.pw-m b.ok{color:#2f5239}.pw-m b.rk{color:#c2410c}
+.pw-m b.num{font-family:var(--mono);font-size:12.5px}
+.pwv .dg{color:#2643a8}.pwv .sy{color:#b42318}.pwv .up{color:#18181b}.pwv .lo{color:#3f3f46}
+.pw-col .menu{z-index:45}
+.pw-dl{position:relative;z-index:36}
+.pw-hs td:last-child{color:#71717a}
+.pw-hs{table-layout:fixed}
+.pw-hs th.r{width:152px}
+.pw-hs td{height:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}
+.pw-hs .sx-dot{background:#d4d4d8}
+.pw-hs tr:first-child .sx-dot{background:#3f7350}
+/* zablokowany sejf, pierwsze uruchomienie: rozmyty szkielet + karta */
+.lk-bg{display:flex;flex-direction:column;gap:16px;padding:0;filter:blur(5px);opacity:.6;pointer-events:none}
+.lk-bg .g-h{display:flex;flex-direction:column;gap:10px;padding:8px 0 4px}
+.lk-bg .g-h i{display:block;width:260px;height:10px;border-radius:2px;background:#e4e4e7}
+.lk-bg .g-h em{display:block;width:340px;height:40px;border-radius:6px;background:#e4e4e7}
+.lk-bg .g-ro{display:grid;grid-template-columns:repeat(6,1fr);height:120px;border:1px solid var(--bd);border-radius:12px;background:#fff}
+.lk-bg .g-ro span{border-left:1px solid var(--bd)}.lk-bg .g-ro span:first-child{border-left:0}
+.lk-bg .g-t{display:flex;flex-direction:column;border:1px solid var(--bd);border-radius:12px;background:#fff;overflow:hidden}
+.lk-bg .g-t span{display:flex;align-items:center;gap:12px;height:44px;padding:0 24px;border-top:1px solid var(--bd)}
+.lk-bg .g-t span:first-child{border-top:0;background:#fafafa}
+.lk-bg .g-t i{width:24px;height:24px;border-radius:6px;background:#e7efe9}.lk-bg .g-t em{width:40%;height:8px;border-radius:2px;background:#ececef}
+.vlt{position:absolute;left:50%;top:120px;transform:translateX(-50%);width:420px;display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:28px 28px 20px;text-align:left;background:#fff;border:1px solid var(--bd);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 24px 60px rgba(16,24,40,.14);animation:pop .45s cubic-bezier(.16,1,.3,1) both;z-index:2}
+.vlt.rise:not(.wide){top:120px;border:1px solid var(--bd)}
+.vlt.wide{width:480px;left:50%;top:60px;right:auto;margin:0;transform:translateX(-50%);align-items:stretch;text-align:left;animation:pop .45s cubic-bezier(.16,1,.3,1) both}
+.lk-bg+.vlt.wide{position:absolute;left:50%;right:auto;top:60px;margin:0}
+.vlt-hd{display:flex;align-items:center;gap:12px}
+.vlt-ic{display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:#1d3527;color:#f6e7a6;flex:none}
+.vlt h2{margin:2px 0 0;font-size:20px;line-height:26px;font-weight:500;letter-spacing:-.02em}
+.vlt p{margin:0}
+.vlt .btn.big{height:36px;border-radius:6px;justify-content:center;align-self:stretch}
+.vlt .ig{display:flex;align-items:center;gap:6px}
+.vlt .ig .inp{flex:1}
+.vlt .ig .btn.ic{width:36px;height:36px;padding:0;justify-content:center}
+.vlt-f{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:#71717a;white-space:nowrap}
+.vlt-f>span{display:inline-flex;align-items:center;gap:5px}
+.vlt-f b{font-weight:500;color:#18181b}
+.vlt-f i{width:3px;height:3px;border-radius:1px;background:#c4c4cc}
+.vlt-f .bad{color:#b42318}
+.vlt>.lnk{align-self:center}
+.al-w{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid #fbd9bd;border-radius:6px;background:#fff7ed;color:#7c2d12}
+.ckr{display:flex;align-items:flex-start;gap:10px;padding:0;border:0;background:none;font:inherit;color:#18181b;text-align:left;cursor:pointer}
+.ckr .cbx2{width:16px;height:16px;margin-top:1px;border-radius:4px;border:1px solid var(--inp);box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.ckr[aria-checked="true"] .cbx2{background:#3f7350;border-color:#3f7350;color:#fff}
+.req{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-family:var(--mono);font-size:11px;letter-spacing:.03em;color:#71717a}
+.req li{display:inline-flex;align-items:center;gap:6px}
+.req li i{width:8px;height:8px;border-radius:2px;background:#d4d4d8}
+.req li.ok{color:#2f5239}.req li.ok i{background:#3f7350}
+.pw-str{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;margin-top:2px}
+.pw-str .xs{font-family:var(--mono);font-size:11.5px}
+/* okna: reset i dodawanie */
+.dlg .rsg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dlg .rsg>div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:6px}
+.dlg .rsg b{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+.rs-x{background:#fdecec;color:#7a271a}.rs-k{background:#f4f4f5;color:#18181b}
+.dlg .btn.danger{background:#b42318;border-color:#b42318;color:#fff;box-shadow:none}
+.dlg .btn.danger:hover{background:#9b1d14}
+.dlg .ig{display:flex;align-items:center;gap:6px}
+.dlg .ig .inp{flex:1;min-width:0}
+.dlg .ig .btn.ic{width:36px;height:36px;padding:0;justify-content:center}
+.dlg .ig .btn.s{height:36px}
+.dlg .gen{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--bd);border-radius:8px;background:#fafaf8}
+.dlg .gen-r{display:flex;align-items:center;gap:12px}
+.dlg .gen-r input{flex:1;accent-color:#3f7350}
+.dlg .gen-r b{width:28px;font-family:var(--mono);font-size:13px;font-weight:500;text-align:right}
+.dlg .gen .chips{display:flex;flex-wrap:wrap;gap:6px}
+.dlg .chipb[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.dlg .frow2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dlg .swrow{height:36px;padding:0 10px;border:1px solid var(--inp);border-radius:6px}
+.dlg .swrow .sw2{border-radius:4px}.dlg .swrow .sw2::after{border-radius:3px}
+.dlg .seg{display:inline-flex;align-self:flex-start}
+.dlg .seg button{padding:0 12px;border-top:0;border-bottom:0;border-right:0;background:#fff;color:#52525b;font-weight:500;cursor:pointer}
+.dlg .ta{height:auto;min-height:56px;padding:8px 10px;resize:vertical;line-height:20px}
+.pw-ru{display:flex;align-items:center;gap:6px;font-size:12px;color:#c2410c}
+.pw-ru i{width:6px;height:6px;border-radius:1px;background:currentColor}
+/* ===== Odżywianie / przepisy w stylu przyrządu (Rhytm Data Design) ===== */
+.nr-cols{grid-template-columns:minmax(0,1fr) 320px}
+.sx-mh .seg{flex:none}
+.sx-rov b.txt{font-size:24px}
+.sx-roc{cursor:default}
+/* kolory makro: białko, tłuszcz, węgle */
+.mB{background:#3f7350}.mT{background:#b7791f}.mW{background:#2f5fd0}
+.cB{color:#3f7350}.cT{color:#b7791f}.cW{color:#2f5fd0}
+/* kafel przepisu: płaski kolor posiłku + ikona Lucide */
+.nr-tile{display:grid;place-items:center;width:32px;height:32px;border-radius:6px;flex:none}
+.nr-tile svg{width:18px;height:18px}
+.nr-tile.lg{width:48px;height:48px;border-radius:8px}
+.nr-tile.lg svg{width:26px;height:26px}
+.nr-tile.sm{width:28px;height:28px}
+.nr-tile.sm svg{width:16px;height:16px}
+/* nagłówek listy: zakładki + opis sortowania */
+.nr-lh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;border-bottom:1px solid var(--bd)}
+.nr-lh .tabs{border-radius:6px;background:rgba(0,0,0,.05)}
+.nr-lh .tabs button{height:28px;border-radius:4px;white-space:nowrap}
+/* tabela przepisów: wiersz 52 px */
+.nr-t{table-layout:fixed}
+/* szerokości kolumn w CSS (colgroup nie zawsze dociera do kanwy); pierwsza kolumna bierze resztę */
+.nr-t:not(.p44) th:nth-child(2){width:56px}.nr-t:not(.p44) th:nth-child(3),.nr-t:not(.p44) th:nth-child(4),.nr-t:not(.p44) th:nth-child(5),.nr-t:not(.p44) th:nth-child(9){width:44px}.nr-t:not(.p44) th:nth-child(6){width:66px}.nr-t:not(.p44) th:nth-child(7){width:60px}.nr-t:not(.p44) th:nth-child(8){width:58px}.nr-t:not(.p44) th:nth-child(10){width:104px}
+.nr-t.p44 th:nth-child(2){width:70px}.nr-t.p44 th:nth-child(6){width:124px}
+.nr-t.p44 th:nth-child(6),.nr-t.p44 td:nth-child(6){padding-left:24px;padding-right:16px;text-align:right;white-space:nowrap}.nr-t.p44 th:nth-child(3),.nr-t.p44 th:nth-child(4),.nr-t.p44 th:nth-child(5){width:44px}.nr-t.p44 th:nth-child(7){width:104px}
+.nr-t td:last-child .btn{white-space:nowrap}
+.nr-nm>span:last-child{flex:1 1 auto}
+.nr-t th,.nr-t td{padding-left:6px;padding-right:6px;white-space:nowrap}
+.nr-t th:first-child,.nr-t td:first-child{padding-left:24px}
+.nr-t th:last-child,.nr-t td:last-child{padding-right:16px}
+.nr-t td{height:52px}
+.nr-t.p44 td{height:44px}
+.nr-t tbody tr{cursor:pointer;transition:background .15s}
+.nr-t tbody tr.nw td{background:#f3f7f4}
+.nr-t tbody tr.nw td:first-child{box-shadow:inset 3px 0 0 #3f7350}
+.nr-t th.c,.nr-t td.c{text-align:center}
+.nr-sb{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0;border:0;background:none;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;cursor:pointer;white-space:nowrap}
+.nr-sb:hover{color:#18181b}
+.nr-sb svg{flex:none;opacity:.35}
+th[aria-sort="ascending"] .nr-sb,th[aria-sort="descending"] .nr-sb{color:#18181b}
+th[aria-sort="ascending"] .nr-sb svg,th[aria-sort="descending"] .nr-sb svg{opacity:1}
+.nr-nm{display:flex;align-items:center;gap:10px;min-width:0}
+.nr-nm>span:last-child{display:flex;flex-direction:column;min-width:0;max-width:240px}
+.nr-nm b span,.nr-nm small span{display:inline}
+.nr-nm>.nr-tile{display:grid}
+.nr-nm b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nr-nm small{font-size:12px;line-height:16px;color:#71717a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+tr:hover .nr-nm b{text-decoration:underline;text-underline-offset:3px}
+.nr-t td.r b{font-weight:500;color:#18181b}
+.nr-t td.r{color:#3f3f46}
+.nr-t td.mut2{color:#8a8a86}
+.nr-mx{display:flex;gap:2px;width:100%;height:8px;border-radius:999px;overflow:hidden;background:rgba(0,0,0,.05)}
+.nr-mx i{display:block;height:100%}
+.nr-fav{display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid var(--inp);border-radius:6px;background:#fff;color:#a1a1aa;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.nr-fav:hover{color:#18181b;background:#fafafa}
+.nr-fav[aria-pressed="true"]{border-color:#ecd77d;background:#fdf6dc;color:#b7791f}
+.nr-fav[aria-pressed="true"] svg{fill:currentColor}
+.nr-t .nr-add{height:28px;padding:0 8px;font-family:'Inter',system-ui,sans-serif;font-size:12.5px;gap:4px}
+.nr-t .r .u{color:#a1a1aa;font-size:11px}
+.nr-dom{display:inline-block;width:8px;height:8px;border-radius:2px;flex:none}
+.nr-un{font-family:var(--mono);font-size:11px;color:#a1a1aa;margin-left:6px}
+.nr-nm>span.nr-un{display:inline;flex:none;white-space:nowrap;max-width:none}
+.nr-ft2{display:flex;align-items:center;gap:8px}
+.nr-ft2 .btn{height:26px;padding:0 8px;font-size:12.5px;font-family:'Inter',system-ui,sans-serif}
+/* prawa kolumna */
+.nr-li{list-style:none;margin:0;padding:8px 12px 12px;display:flex;flex-direction:column}
+.nr-li li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:48px;padding:6px 12px;border-top:1px solid var(--bd)}
+.nr-li li:first-child{border-top:0}
+.nr-li .tx{display:flex;flex-direction:column;min-width:0}
+.nr-li .tx b{font-weight:500;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nr-li .tx small{font-size:12px;line-height:16px;color:#71717a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nr-li .tx .sx-pg2{height:6px;margin-top:5px}
+.nr-li .tx .sx-pg2 i{background:#3f7350}
+.nr-li .v{font-family:var(--mono);font-size:12.5px;color:#18181b;white-space:nowrap}
+.nr-li .v.m{color:#71717a;font-size:12px}
+.nr-li li.nw{background:#f3f7f4;border-radius:6px}
+.nr-pi{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--bd);border-radius:6px;background:#f4f4f5;font-family:var(--mono);font-size:10.5px;font-weight:500;color:#3f3f46}
+.nr-how{display:flex;flex-direction:column;gap:8px;padding:14px 24px 16px;font-size:13px;color:#52525b}
+.nr-how code{font-family:var(--mono);font-size:12px;color:#18181b;background:#f4f4f5;border-radius:4px;padding:1px 5px}
+/* panel szczegółów przepisu (z prawej) */
+.nr-sh{position:fixed;top:0;right:0;bottom:0;z-index:61;width:min(480px,100vw);display:flex;flex-direction:column;background:#fff;border-left:1px solid var(--bd);box-shadow:-16px 0 40px rgba(9,9,11,.14);font-family:'Inter',system-ui,sans-serif;color:#18181b;--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mut:rgba(0,0,0,.04);--mono:"Geist Mono",ui-monospace,monospace;animation:nrsh .35s cubic-bezier(.16,1,.3,1) both}
+@keyframes nrsh{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+.noanim .nr-sh{animation:none}
+@media (prefers-reduced-motion:reduce){.nr-sh{animation:none}}
+.nr-sh-h{position:relative;display:flex;align-items:center;gap:14px;padding:20px 56px 16px 24px;border-bottom:1px solid var(--bd)}
+.nr-sh-h h2{margin:4px 0 2px;font-size:20px;line-height:26px;font-weight:500;letter-spacing:-.02em}
+.nr-sh-h .xs{font-family:var(--mono);font-size:11.5px;color:#71717a}
+.nr-sh-h .nr-fav{position:absolute;top:16px;right:52px}
+.nr-sh-h .xbtn{top:16px;right:16px;width:28px;height:28px}
+.nr-sh-b{flex:1;overflow:auto;display:flex;flex-direction:column;gap:16px;padding:16px 24px 20px}
+.nr-mk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--bd);border-radius:8px}
+.nr-mk>span{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-left:1px solid var(--bd);min-width:0}
+.nr-mk>span:first-child{border-left:0}
+.nr-mk b{font-size:20px;line-height:24px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.nr-mk b small{font-family:var(--mono);font-size:11px;font-weight:400;color:#8a8a86;margin-left:2px}
+.nr-mk em{display:flex;align-items:center;gap:6px;font-style:normal;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#71717a}
+.nr-mk em i{width:8px;height:8px;border-radius:2px}
+.nr-sec{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.nr-stp{display:inline-flex;align-items:center;border:1px solid var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05);overflow:hidden;background:#fff}
+.nr-stp button{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;background:#fff;color:#18181b;cursor:pointer}
+.nr-stp button:hover{background:var(--mut)}
+.nr-stp button[aria-disabled="true"]{color:#d4d4d8;cursor:not-allowed;background:#fff}
+.nr-stp output{min-width:84px;height:32px;display:grid;place-items:center;padding:0 8px;border-left:1px solid var(--inp);border-right:1px solid var(--inp);font-size:13.5px;font-weight:500;white-space:nowrap}
+.nr-ing{list-style:none;margin:0;padding:0;border:1px solid var(--bd);border-radius:8px}
+.nr-ing li{display:grid;grid-template-columns:16px minmax(0,1fr) 64px 64px;align-items:center;gap:10px;height:40px;padding:0 12px;border-top:1px solid var(--bd)}
+.nr-ing li:first-child{border-top:0}
+.nr-ing li.hd{height:32px;background:#fafafa;border-radius:8px 8px 0 0}
+.nr-ing li.hd span{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.nr-ing li.sum{background:#fafafa;border-radius:0 0 8px 8px}
+.nr-ing li.sum b{font-weight:600}
+.nr-ing .q,.nr-ing .k{font-family:var(--mono);font-size:12.5px;text-align:right;white-space:nowrap}
+.nr-ing .k{color:#71717a}
+.nr-ing .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
+.nr-ing li[data-on="true"] .nm{color:#a1a1aa;text-decoration:line-through}
+.nr-ck{display:grid;place-items:center;width:16px;height:16px;padding:0;border:1px solid var(--inp);border-radius:4px;background:#fff;color:transparent;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.nr-ck[aria-checked="true"]{background:#3f7350;border-color:#3f7350;color:#fff}
+.nr-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.nr-steps li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:start;font-size:13.5px;line-height:20px}
+.nr-steps li b{display:grid;place-items:center;width:24px;height:20px;border-radius:4px;background:#f4f4f5;font-family:var(--mono);font-size:11px;font-weight:500}
+.nr-sh-f{display:flex;flex-direction:column;gap:10px;padding:14px 24px 16px;border-top:1px solid var(--bd);background:#fff}
+.nr-fr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+.nr-fr .seg{display:flex;width:100%}
+.nr-fr .seg button{flex:1;padding:0 4px;font-size:12.5px;white-space:nowrap;border-top:0;border-bottom:0;border-right:0;background:#fff;color:#52525b;font-weight:500;cursor:pointer}
+.nr-fr .seg button[aria-pressed="true"]{background:rgba(0,0,0,.06);color:#18181b}
+.nr-fr .btn{width:132px;justify-content:center}
+/* okna: nowy przepis, nowy produkt, do dziś */
+.dlg.nr-w{width:min(760px,calc(100vw - 32px))}
+.dlg .nr-g3{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:12px;align-items:start}
+.dlg .nr-g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.dlg .nr-g2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+.dlg .seg{display:inline-flex;align-self:flex-start}
+.dlg .seg button{padding:0 11px;border-top:0;border-bottom:0;border-right:0;background:#fff;color:#52525b;font-weight:500;cursor:pointer;white-space:nowrap}
+.dlg .seg button[aria-pressed="true"]{background:rgba(0,0,0,.06);color:#18181b}
+.dlg .ta{height:auto;min-height:64px;padding:8px 10px;resize:vertical;line-height:20px}
+.nr-ib{position:relative;display:flex;flex-direction:column;gap:6px}
+.nr-ib .srch{width:100%;height:36px;border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.nr-sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;gap:1px;padding:4px;border:1px solid var(--bd);border-radius:8px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.nr-sug button{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:6px;background:#fff;font:inherit;font-size:13.5px;color:#18181b;text-align:left;cursor:pointer}
+.nr-sug button:hover,.nr-sug button:focus-visible{background:var(--mut)}
+.nr-sug button small{font-family:var(--mono);font-size:11.5px;color:#71717a}
+.nr-sug button.new{grid-template-columns:16px minmax(0,1fr);color:#2f5239;font-weight:500}
+.nr-it{border:1px solid var(--bd);border-radius:8px}
+.nr-it li{display:grid;grid-template-columns:minmax(0,1fr) 112px 64px 150px 28px;align-items:center;gap:10px;height:44px;padding:0 8px 0 12px;border-top:1px solid var(--bd)}
+.nr-it{list-style:none;margin:0;padding:0}
+.nr-it li:first-child{border-top:0}
+.nr-it li.hd{height:30px;background:#fafafa;border-radius:8px 8px 0 0}
+.nr-it li.hd span{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.nr-it .nm{display:flex;align-items:center;gap:8px;min-width:0;font-size:13.5px}
+.nr-it .nm b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nr-it .inp-u .inp{height:32px;padding-right:30px;font-family:var(--mono);font-size:13px;text-align:right}
+.nr-it .k{font-family:var(--mono);font-size:12.5px;text-align:right;white-space:nowrap}
+.nr-it .m{font-family:var(--mono);font-size:11.5px;color:#71717a;white-space:nowrap;text-align:right}
+.nr-it .xb{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:transparent;color:#71717a;cursor:pointer}
+.nr-it .xb:hover{background:var(--mut);color:#b42318}
+.nr-it .emp{padding:16px 0;gap:2px}
+.nr-live{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.4fr);border:1px solid var(--bd);border-radius:8px;background:#fafaf8}
+.nr-live>span{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-left:1px solid var(--bd);min-width:0}
+.nr-live>span:first-child{border-left:0}
+.nr-live em{display:flex;align-items:center;gap:6px;font-style:normal;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#71717a;white-space:nowrap}
+.nr-live em i{width:8px;height:8px;border-radius:2px}
+.nr-live b{font-size:18px;line-height:22px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.nr-live b small{font-family:var(--mono);font-size:11px;font-weight:400;color:#8a8a86;margin-left:2px}
+.nr-live .nr-mx{margin-top:8px}
+.nr-prev{border:1px dashed var(--inp);border-radius:8px;overflow:hidden}
+.nr-prev table{margin:0}
+.nr-prev td{border-top:0}
+.nr-prev td:nth-child(2),.nr-prev td:nth-child(6){width:70px}.nr-prev td:nth-child(3),.nr-prev td:nth-child(4),.nr-prev td:nth-child(5){width:44px}.nr-prev td:nth-child(7){width:62px}
+.nr-prev .nr-nm>span:last-child{max-width:none}
+.nr-warn{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid #fbd9bd;border-radius:6px;background:#fff7ed;color:#7c2d12;font-size:13px}
+.nr-warn b{font-weight:600}
+.nr-ok{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11.5px;color:#2f5239}
+.nr-ok i{width:8px;height:8px;border-radius:2px;background:#3f7350}
+.nr-ok.mut2{color:#71717a}.nr-ok.mut2 i{background:#d4d4d8}
+.nr-hint{font-family:var(--mono);font-size:11.5px;color:#71717a}
+.dlg .inp-u .inp{padding-right:44px}
+.dlg .inp-u i{font-family:var(--mono);font-size:11.5px}
+.nr-left{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:6px;background:#f4f4f3;font-size:13px}
+.nr-left b{font-family:var(--mono);font-size:13px;font-weight:500}
+.nr-left.bad{background:#fdecec;color:#7a271a}
+.nr-sp{flex:1}
+.dlg-f .nr-sp{order:0}
+
+/* branding: nagłówki DM Sans 500 */
+:where(h1,h2,h3,h4){font-family:'DM Sans',Inter,system-ui,sans-serif;font-weight:500;font-optical-sizing:auto}
+</style>
+</helmet>
+<div class="cm {{animC}}">
+  <!-- ikony Lucide do kafli przepisów (użycie: <use href="#ic-…">) -->
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true"><symbol id="ic-egg" viewBox="0 0 24 24"><path d="M8 12.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M3 8c0-3.5 2.5-6 6.5-6 5 0 4.83 3 7.5 5s5 2 5 6c0 4.5-2.5 6.5-7 6.5-2.5 0-2.5 2.5-6 2.5s-7-2-7-5.5c0-3 1.5-3 1.5-5C3.5 10 3 9 3 8Z"/></symbol><symbol id="ic-soup" viewBox="0 0 24 24"><path d="M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9ZM7 21h10M19.5 12 22 6M16.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.73 1.62M11.25 3c.27.1.8.53.74 1.36-.05.83-.93 1.2-.98 2.02-.06.78.33 1.24.72 1.62M6.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.74 1.62"/></symbol><symbol id="ic-drum" viewBox="0 0 24 24"><path d="M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23M8.29 12.71l-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59"/></symbol><symbol id="ic-pot" viewBox="0 0 24 24"><path d="M2 12h20M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8M4 8l16-4M8.86 6.78l-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8"/></symbol><symbol id="ic-fish" viewBox="0 0 24 24"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6ZM18 12v.5M16 17.93a9.77 9.77 0 0 1 0-11.86M7 10.67C7 8 5.58 5.97 2.73 5.5c-1 1.5-1 5 .23 6.5-1.24 1.5-1.24 5-.23 6.5C5.58 18.03 7 16 7 13.33"/></symbol><symbol id="ic-salad" viewBox="0 0 24 24"><path d="M7 21h10M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9ZM11.38 12a2.4 2.4 0 0 1-.4-4.77 2.4 2.4 0 0 1 3.2-2.77 2.4 2.4 0 0 1 3.47-.63 2.4 2.4 0 0 1 3.37 3.37 2.4 2.4 0 0 1-1.1 3.7 2.51 2.51 0 0 1 .03 1.1M13 12l4-4M10.9 7.25A3.99 3.99 0 0 0 4 10c0 .73.2 1.41.54 2"/></symbol><symbol id="ic-cherry" viewBox="0 0 24 24"><path d="M2 17a5 5 0 0 0 10 0c0-2.76-2.5-5-5-3-2.5-2-5 .24-5 3ZM12 17a5 5 0 0 0 10 0c0-2.76-2.5-5-5-3-2.5-2-5 .24-5 3ZM7 14c3.22-2.91 4.29-8.75 5-12 1.66 2.38 4.94 9 5 12M22 9c-4.29 0-7.14-2.33-10-7 5.71 0 10 4.67 10 7Z"/></symbol><symbol id="ic-cup" viewBox="0 0 24 24"><path d="m6 8 1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8M5 8h14M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0m-5-7 1-6h2"/></symbol></svg>
+  <!-- Sidebar: shadcn Sidebar (sidebar-07) -->
+  <!-- Sidebar: shadcn Sidebar (sidebar-07) -->
+  <nav class="sb" aria-label="Główna nawigacja">
+    <div style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px">
+      <svg viewBox="0 0 93.4 28" style="height: 26px; width: auto; display: block; flex: none" role="img" aria-label="rhytm"><g transform="translate(0 3) scale(0.458333)"><rect x="0" y="0" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="17.5" y="0" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="35.0" y="0" width="13" height="13" rx="3.6" fill="#F3A06F"/><rect x="0" y="17.5" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="17.5" y="17.5" width="13" height="13" rx="3.6" fill="#1D3527"/><rect x="35.0" y="17.5" width="13" height="13" rx="3.6" fill="#3F7350"/><rect x="0" y="35.0" width="13" height="13" rx="3.6" fill="#1D3527"/><rect x="17.5" y="35.0" width="13" height="13" rx="3.6" fill="#3F7350"/><rect x="35.0" y="35.0" width="13" height="13" rx="3.6" fill="#86CFA0"/></g><path d="M31.541 19.796V8.203999999999999H34.002L34.255 10.366Q34.669 9.607 35.29 9.0665Q35.911 8.526 36.7505 8.227Q37.59 7.927999999999999 38.602000000000004 7.927999999999999V10.849H37.636Q36.946 10.849 36.325 11.0215Q35.704 11.193999999999999 35.2555 11.5735Q34.807 11.953 34.554 12.6085Q34.301 13.264 34.301 14.253V19.796Z" fill="#1D3527"/><path d="M39.751999999999995 19.796V3.2360000000000007H42.512V9.998Q43.086999999999996 9.055 44.07599999999999 8.491499999999998Q45.065 7.927999999999999 46.307 7.927999999999999Q47.733 7.927999999999999 48.721999999999994 8.514499999999998Q49.711 9.100999999999999 50.2285 10.2395Q50.745999999999995 11.378 50.745999999999995 13.079999999999998V19.796H48.009V13.332999999999998Q48.009 11.838 47.3765 11.056Q46.744 10.274 45.455999999999996 10.274Q44.628 10.274 43.961 10.676499999999999Q43.294 11.078999999999999 42.903 11.8265Q42.512 12.574 42.512 13.655V19.796Z" fill="#1D3527"/><path d="M54.15 24.855999999999998 56.979 18.508H56.288999999999994L51.666 8.203999999999999H54.678999999999995L58.129 16.07L61.394999999999996 8.203999999999999H64.316L57.071 24.855999999999998Z" fill="#1D3527"/><path d="M70.434 19.796Q69.261 19.796 68.3985 19.427999999999997Q67.536 19.06 67.053 18.209Q66.57 17.358 66.57 15.908999999999999V10.527H64.592V8.203999999999999H66.57L66.892 5.145H69.33V8.203999999999999H72.481V10.527H69.33V15.908999999999999Q69.33 16.783 69.70949999999999 17.116500000000002Q70.089 17.45 70.98599999999999 17.45H72.41199999999999V19.796Z" fill="#1D3527"/><path d="M74.16 19.796V8.203999999999999H76.598L76.828 9.791Q77.38 8.917 78.2885 8.4225Q79.197 7.927999999999999 80.37 7.927999999999999Q81.244 7.927999999999999 81.94550000000001 8.158Q82.647 8.388 83.1875 8.847999999999999Q83.728 9.308 84.07300000000001 9.998Q84.717 9.032 85.75200000000001 8.48Q86.787 7.927999999999999 88.006 7.927999999999999Q89.455 7.927999999999999 90.467 8.514499999999998Q91.479 9.100999999999999 92.00800000000001 10.2395Q92.537 11.378 92.537 13.033999999999999V19.796H89.8V13.309999999999999Q89.8 11.838 89.202 11.056Q88.604 10.274 87.431 10.274Q86.626 10.274 86.01650000000001 10.665Q85.407 11.056 85.062 11.8035Q84.717 12.550999999999998 84.717 13.632V19.796H81.98V13.309999999999999Q81.98 11.838 81.382 11.056Q80.78399999999999 10.274 79.588 10.274Q78.829 10.274 78.2195 10.665Q77.61 11.056 77.265 11.8035Q76.92 12.550999999999998 76.92 13.632V19.796Z" fill="#1D3527"/></svg>
+
+    </div>
+    <a href="#" class="sb-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Szukaj<span class="kbd">Ctrl K</span></a>
+    <a href="CMTodayFlow.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dziś</a>
+    <a href="CMCalendar.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Kalendarz<span class="sb-c">4</span></a>
+    <a href="CMSport.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Sport<span class="sb-c">2</span></a>
+    <a href="CMHabits.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen<span class="sb-c">3/5</span></a>
+    <!-- Przypięte nawyki: SidebarGroup + SidebarMenuSub (shadcn) -->
+    <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">1/2</span></div>
+    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
+    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color: #a1a1aa"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
+    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color: #a1a1aa"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
+    <div class="sb-g">Moduły<button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+    <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
+    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
+    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
+    <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
+    <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
+    <a href="CMNutrition.dc.html" class="sb-i" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
+    <div class="sb-g">Strony<a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: #71717a"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
+    <a href="CMPage.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></svg>Pluginy Claude Code<span class="sb-c">7</span></a>
+    <a href="CMPageCards.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>Strony internetowe<span class="sb-c">8</span></a>
+    <div class="sb-sp"></div>
+    <a href="#" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Pomoc i opinie</a>
+    <a href="CMSettings.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></svg>Ustawienia</a>
+    <a href="CMTrash.dc.html" class="sb-i" style="color: #b42318"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b42318" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Kosz</a>
+    <div class="sb-u">
+      <span class="av" aria-hidden="true">M</span>
+      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Mejson</b><span class="xs mut">Plan Free</span></span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+    </div>
+  </nav>
+  <main class="main" id="tresc" onKeyDown="{{escKey}}">
+    <header class="top">
+      <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">rhytm</a><span aria-hidden="true">/</span><a href="CMNutrition.dc.html" class="cr">Odżywianie</a><span aria-hidden="true">/</span><b>Przepisy</b></div>
+      <div class="acts">
+        <button type="button" class="btn" onClick="{{openProd}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nowy produkt</button>
+        <button type="button" class="btn p" onClick="{{openAdd}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nowy przepis</button>
+      </div>
+    </header>
+    <div class="page">
+      <!-- Masthead + przełącznik modułu (zwykłe linki) -->
+      <div class="sx-mh rise">
+        <div><span class="sx-kk">:: 01 · Odżywianie · przepisy i produkty</span><h1>Odżywianie<span> / przepisy</span></h1><p class="sx-lead">{{lead}}</p></div>
+        <nav class="seg" aria-label="Widok modułu Odżywianie"><a href="CMNutrition.dc.html">Dziś</a><a href="CMNutritionPlan.dc.html">Plan</a><a href="CMNutritionRecipes.dc.html" aria-pressed="true">Przepisy</a></nav>
+      </div>
+
+      <!-- Odczyt: 6 liczb z dymkami -->
+      <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Podsumowanie bazy">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="sx-kk">{{r.k}}</span>
+          <span class="sx-rov"><b class="{{r.vC}}">{{r.v}}</b><small>{{r.u}}</small></span>
+          <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" aria-hidden="true"><i style="{{r.barS}}"></i></span></sc-if>
+          <span class="sx-rod">{{r.d}}</span>
+          <span class="sx-ros">{{r.sub}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+        </div></sc-for>
+      </section>
+
+      <div class="sx-cols nr-cols">
+        <div class="sx-col">
+          <!-- Przepisy: zakładki + wyszukiwarka (też po składnikach) + tabela 52 px z sortowaniem -->
+          <section class="sx-pn rise" style="animation-delay: 80ms" aria-labelledby="rc-t">
+            <div class="sx-ph"><span class="sx-kk" id="rc-t">:: 02 · <b>Przepisy</b> · <span class="num">{{allN}}</span></span>
+              <label class="srch sx-srch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="text" placeholder="Przepis lub składnik" aria-label="Szukaj przepisu lub składnika" value="{{q}}" onInput="{{onQ}}" onChange="{{onQ}}"></label>
+            </div>
+            <div class="nr-lh">
+              <div class="tabs" role="tablist" aria-label="Posiłek"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="6"><button type="button" role="tab" aria-selected="{{t.p}}" onClick="{{t.pick}}">{{t.t}}<span class="tcn num">{{t.n}}</span></button></sc-for></div>
+              <span class="sx-kk">sortuj: <b>{{sortT}}</b></span>
+            </div>
+            <sc-if value="{{hasRows}}" hint-placeholder-val="{{true}}">
+            <table class="sx-tt nr-t">
+              <colgroup><col></col><col style="width: 56px"></col><col style="width: 44px"></col><col style="width: 44px"></col><col style="width: 44px"></col><col style="width: 66px"></col><col style="width: 60px"></col><col style="width: 58px"></col><col style="width: 44px"></col><col style="width: 104px"></col></colgroup>
+              <thead><tr><sc-for list="{{cols1}}" as="c" hint-placeholder-count="5"><th class="{{c.cls}}" aria-sort="{{c.ar}}"><button type="button" class="nr-sb" onClick="{{c.pick}}" aria-label="{{c.al}}">{{c.t}}<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><sc-if value="{{c.up}}" hint-placeholder-val="{{false}}"><path d="m18 15-6-6-6 6"/></sc-if><sc-if value="{{c.dn}}" hint-placeholder-val="{{true}}"><path d="m6 9 6 6 6-6"/></sc-if></svg></button></th></sc-for><th>Makro</th><sc-for list="{{cols2}}" as="c" hint-placeholder-count="2"><th class="{{c.cls}}" aria-sort="{{c.ar}}"><button type="button" class="nr-sb" onClick="{{c.pick}}" aria-label="{{c.al}}">{{c.t}}<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><sc-if value="{{c.up}}" hint-placeholder-val="{{false}}"><path d="m18 15-6-6-6 6"/></sc-if><sc-if value="{{c.dn}}" hint-placeholder-val="{{true}}"><path d="m6 9 6 6 6-6"/></sc-if></svg></button></th></sc-for><th class="c">Ulub.</th><th></th></tr></thead>
+              <tbody><sc-for list="{{rows}}" as="p" hint-placeholder-count="8"><tr class="{{p.rc}}" onClick="{{p.open}}">
+                <td><span class="nr-nm"><span class="nr-tile" style="{{p.tileS}}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-{{p.ic}}"></use></svg></span><span><b>{{p.t}}</b><small>{{p.tag}} · {{p.ingN}}</small></span></span></td>
+                <td class="r"><b>{{p.kcal}}</b></td>
+                <td class="r">{{p.b}}</td>
+                <td class="r">{{p.f}}</td>
+                <td class="r">{{p.c}}</td>
+                <td><span class="nr-mx" role="img" aria-label="{{p.mxA}}"><i class="mB" style="{{p.bS}}"></i><i class="mT" style="{{p.fS}}"></i><i class="mW" style="{{p.cS}}"></i></span></td>
+                <td class="r">{{p.time}}</td>
+                <td class="r">{{p.n}}</td>
+                <td class="c"><button type="button" class="nr-fav" aria-pressed="{{p.fav}}" aria-label="{{p.favL}}" onClick="{{p.togFav}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></button></td>
+                <td class="r"><button type="button" class="btn s nr-add" aria-label="{{p.addL}}" onClick="{{p.today}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>do dziś</button></td>
+              </tr></sc-for></tbody>
+            </table>
+            </sc-if>
+            <sc-if value="{{noHit}}" hint-placeholder-val="{{false}}"><div class="emp"><b>Brak przepisów</b><span class="sm mut">Zmień zakładkę albo wyszukiwanie — szukamy też w składnikach.</span></div></sc-if>
+            <p class="sx-ft"><span class="num">{{listN}} z {{allN}}</span> · makro na 1 porcję, liczone ze składników · klik w wiersz otwiera przepis</p>
+          </section>
+
+          <!-- Produkty: własna baza na 100 g / 100 ml -->
+          <section class="sx-pn rise" style="animation-delay: 120ms" aria-labelledby="pr-t">
+            <div class="sx-ph"><span class="sx-kk" id="pr-t">:: 03 · <b>Produkty</b> · <span class="num">{{prN}}</span> · na 100 g</span>
+              <label class="srch sx-srch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="text" placeholder="Szukaj produktu" aria-label="Szukaj produktu" value="{{pq}}" onInput="{{onPq}}" onChange="{{onPq}}"></label>
+            </div>
+            <sc-if value="{{pHas}}" hint-placeholder-val="{{true}}">
+            <table class="sx-tt nr-t p44">
+              <colgroup><col></col><col style="width: 84px"></col><col style="width: 60px"></col><col style="width: 60px"></col><col style="width: 60px"></col><col style="width: 120px"></col><col style="width: 104px"></col></colgroup>
+              <thead><tr><th>Produkt</th><th class="r">kcal</th><th class="r">B</th><th class="r">T</th><th class="r">W</th><th class="r">W przepisach</th><th></th></tr></thead>
+              <tbody><sc-for list="{{prods}}" as="p" hint-placeholder-count="10"><tr class="{{p.rc}}" onClick="{{p.today}}">
+                <td><span class="nr-nm"><i class="nr-dom" style="{{p.domS}}" title="{{p.domT}}"></i><b>{{p.t}}</b><span class="nr-un">/ 100 {{p.u}}</span></span></td>
+                <td class="r"><b>{{p.k}}</b></td>
+                <td class="r">{{p.b}}</td>
+                <td class="r">{{p.f}}</td>
+                <td class="r">{{p.c}}</td>
+                <td class="{{p.useC}}" title="{{p.useT}}">{{p.use}}</td>
+                <td class="r"><button type="button" class="btn s nr-add" aria-label="{{p.addL}}" onClick="{{p.today}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>do dziś</button></td>
+              </tr></sc-for></tbody>
+            </table>
+            </sc-if>
+            <sc-if value="{{pNo}}" hint-placeholder-val="{{false}}"><div class="emp"><b>Nie ma takiego produktu</b><span class="sm mut">Dodaj go do bazy — kcal i makro z etykiety.</span><button type="button" class="btn s" onClick="{{openProdQ}}">+ Nowy produkt „{{pq}}”</button></div></sc-if>
+            <div class="sx-ft"><span class="num">{{pListN}} z {{prN}}</span> · wartości na 100 g albo 100 ml · klik w wiersz dodaje do dziś
+              <span class="lnk nr-ft2"><sc-if value="{{pMore}}" hint-placeholder-val="{{true}}"><button type="button" class="btn g" onClick="{{togAll}}">{{pMoreT}}</button></sc-if></span></div>
+          </section>
+        </div>
+
+        <aside class="sx-col">
+          <!-- Najczęściej gotowane w listopadzie -->
+          <section class="sx-pn rise" style="animation-delay: 100ms" aria-labelledby="top-t">
+            <div class="sx-ph"><span class="sx-kk" id="top-t">:: 04 · <b>Najczęściej gotowane</b></span><span class="sx-kk">listopad</span></div>
+            <ul class="nr-li"><sc-for list="{{top}}" as="t" hint-placeholder-count="5"><li>
+              <span class="nr-tile sm" style="{{t.tileS}}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-{{t.ic}}"></use></svg></span>
+              <span class="tx"><b>{{t.t}}</b><span class="sx-pg2" aria-hidden="true"><i style="{{t.barS}}"></i></span></span>
+              <span class="v">{{t.n}}×</span>
+            </li></sc-for></ul>
+            <p class="sx-ft">z odhaczonych posiłków · 1–17.11</p>
+          </section>
+          <!-- Ostatnio dodane -->
+          <section class="sx-pn rise" style="animation-delay: 140ms" aria-labelledby="new-t">
+            <div class="sx-ph"><span class="sx-kk" id="new-t">:: 05 · <b>Ostatnio dodane</b></span></div>
+            <ul class="nr-li"><sc-for list="{{recent}}" as="t" hint-placeholder-count="5"><li class="{{t.rc}}">
+              <sc-if value="{{t.isR}}" hint-placeholder-val="{{true}}"><span class="nr-tile sm" style="{{t.tileS}}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-{{t.ic}}"></use></svg></span></sc-if>
+              <sc-if value="{{t.isP}}" hint-placeholder-val="{{false}}"><span class="nr-pi" aria-hidden="true">{{t.ini}}</span></sc-if>
+              <span class="tx"><b>{{t.t}}</b><small>{{t.s}}</small></span>
+              <span class="v m">{{t.d}}</span>
+            </li></sc-for></ul>
+          </section>
+          <!-- Jak liczymy -->
+          <section class="sx-pn rise" style="animation-delay: 180ms" aria-labelledby="how-t">
+            <div class="sx-ph"><span class="sx-kk" id="how-t">:: 06 · <b>Jak liczymy makro</b></span></div>
+            <div class="nr-how">
+              <span>Przepis to lista produktów z gramami. Makro porcji = suma <code>g × wartość / 100</code>, podzielona przez liczbę porcji.</span>
+              <span>Popraw produkt w bazie, a przeliczą się wszystkie przepisy, w których jest.</span>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <!-- Szczegóły przepisu: panel z prawej -->
+  <sc-if value="{{shOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeSh}}"></div>
+    <aside class="nr-sh" role="dialog" aria-modal="true" aria-labelledby="sh-t" onKeyDown="{{dlgKey}}">
+      <div class="nr-sh-h">
+        <span class="nr-tile lg" style="{{S.tileS}}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-{{S.ic}}"></use></svg></span>
+        <div style="min-width: 0"><span class="sx-kk">:: przepis · {{S.tag}}</span><h2 id="sh-t">{{S.t}}</h2><span class="xs">{{S.meta}}</span></div>
+        <button type="button" class="nr-fav" aria-pressed="{{S.fav}}" aria-label="{{S.favL}}" onClick="{{S.togFav}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></button>
+        <button type="button" class="xbtn" aria-label="Zamknij przepis" onClick="{{closeSh}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      </div>
+      <div class="nr-sh-b">
+        <div class="nr-mk" data-mk="1"><sc-for list="{{S.mk}}" as="m" hint-placeholder-count="4"><span><b>{{m.v}}<small>{{m.u}}</small></b><em><i style="{{m.dS}}"></i>{{m.l}}</em></span></sc-for></div>
+        <div class="nr-sec"><span class="sx-kk">Składniki · z bazy produktów</span>
+          <span class="nr-stp" role="group" aria-label="Liczba porcji"><button type="button" aria-label="Mniej porcji" aria-disabled="{{S.minA}}" onClick="{{S.dn}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output data-srv="1">{{S.srvT}}</output><button type="button" aria-label="Więcej porcji" aria-disabled="{{S.maxA}}" onClick="{{S.up}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></span>
+        </div>
+        <ul class="nr-ing">
+          <li class="hd"><span></span><span>produkt</span><span class="q">ilość</span><span class="q">kcal</span></li>
+          <sc-for list="{{S.ing}}" as="i" hint-placeholder-count="5"><li data-on="{{i.p}}"><button type="button" class="nr-ck" role="checkbox" aria-checked="{{i.p}}" aria-label="{{i.ckL}}" onClick="{{i.tog}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><span class="nm">{{i.t}}</span><span class="q" data-q="1">{{i.q}}</span><span class="k">{{i.k}}</span></li></sc-for>
+          <li class="sum"><span></span><b class="nm">Razem · {{S.srvT}}</b><span class="q">{{S.gT}}</span><span class="q"><b>{{S.kT}}</b></span></li>
+        </ul>
+        <span class="sx-kk">Przygotowanie</span>
+        <ol class="nr-steps"><sc-for list="{{S.st}}" as="s" hint-placeholder-count="3"><li><b>{{s.n}}</b><span>{{s.t}}</span></li></sc-for></ol>
+      </div>
+      <div class="nr-sh-f">
+        <div class="nr-fr"><div class="seg" role="radiogroup" aria-label="Posiłek dziś"><sc-for list="{{S.meals}}" as="m" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div><button type="button" class="btn p" onClick="{{S.toToday}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj do dziś</button></div>
+        <div class="nr-fr"><div class="seg" role="radiogroup" aria-label="Dzień planu"><sc-for list="{{S.days}}" as="d" hint-placeholder-count="5"><button type="button" role="radio" aria-checked="{{d.on}}" aria-pressed="{{d.on}}" onClick="{{d.pick}}">{{d.t}}</button></sc-for></div><button type="button" class="btn" onClick="{{S.toPlan}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Do planu</button></div>
+      </div>
+    </aside>
+  </sc-if>
+
+  <!-- Nowy przepis: składniki z bazy, makro liczone na żywo -->
+  <sc-if value="{{addOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeDlg}}"></div>
+    <div class="dlg nr-w" role="dialog" aria-modal="true" aria-labelledby="ad-t" onKeyDown="{{dlgKey}}">
+      <div class="dlg-h"><div><span class="sx-kk">:: przepisy · nowy</span><h2 id="ad-t">Nowy przepis</h2><p class="sm mut">Wybierz składniki z bazy i wpisz gramy — kcal i makro policzymy sami.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b" style="gap: 14px">
+        <div class="nr-g3">
+          <label class="fld"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Omlet z twarożkiem" aria-label="Nazwa przepisu" value="{{D.t}}" aria-invalid="{{D.tInv}}" onInput="{{D.onT}}" onChange="{{D.onT}}"><sc-if value="{{D.tErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{D.tErrT}}</span></sc-if></label>
+          
+          <label class="fld"><span class="lbl">Czas</span><span class="inp-u"><input class="inp" inputmode="numeric" aria-label="Czas w minutach" value="{{D.time}}" aria-invalid="{{D.timeInv}}" onInput="{{D.onTime}}" onChange="{{D.onTime}}"><i>min</i></span><sc-if value="{{D.timeErr}}" hint-placeholder-val="{{false}}"><span class="ferr">1–600 min.</span></sc-if></label>
+          <div class="fld"><span class="lbl">Porcje</span><span class="nr-stp" role="group" aria-label="Porcje z przepisu"><button type="button" aria-label="Mniej porcji w przepisie" aria-disabled="{{D.srvMinA}}" onClick="{{D.srvDn}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output>{{D.srvT}}</output><button type="button" aria-label="Więcej porcji w przepisie" aria-disabled="{{D.srvMaxA}}" onClick="{{D.srvUp}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></span></div>
+        </div>
+                <div class="fld"><span class="lbl">Posiłek</span><div class="seg" role="radiogroup" aria-label="Posiłek"><sc-for list="{{D.meals}}" as="m" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div></div>
+        <div class="fld"><span class="lbl">Składniki · {{D.ingN}} · z bazy produktów</span>
+          <div class="nr-ib">
+            <label class="srch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="text" placeholder="Szukaj produktu w bazie, np. jajko" aria-label="Szukaj produktu w bazie" value="{{D.q}}" onInput="{{D.onQ}}" onChange="{{D.onQ}}" onKeyDown="{{D.qKey}}"></label>
+            <sc-if value="{{D.sugOn}}" hint-placeholder-val="{{false}}"><div class="nr-sug" role="listbox" aria-label="Produkty z bazy"><sc-for list="{{D.sug}}" as="s" hint-placeholder-count="4"><button type="button" role="option" aria-selected="false" onClick="{{s.add}}"><i class="nr-dom" style="{{s.domS}}"></i><span>{{s.t}}</span><small>{{s.k}} kcal · B {{s.b}} / 100 {{s.u}}</small></button></sc-for>
+              <button type="button" class="new" onClick="{{D.newProd}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>{{D.newT}}</span></button></div></sc-if>
+          </div>
+          <ul class="nr-it" aria-invalid="{{D.ingInv}}">
+            <li class="hd"><span>produkt</span><span style="text-align: right">ilość</span><span style="text-align: right">kcal</span><span style="text-align: right">B · T · W</span><span></span></li>
+            <sc-for list="{{D.ings}}" as="i" hint-placeholder-count="3"><li>
+              <span class="nm"><i class="nr-dom" style="{{i.domS}}"></i><b>{{i.t}}</b></span>
+              <span class="inp-u"><input class="inp" inputmode="decimal" aria-label="{{i.al}}" value="{{i.g}}" aria-invalid="{{i.inv}}" onInput="{{i.on}}" onChange="{{i.on}}"><i>{{i.u}}</i></span>
+              <span class="k">{{i.k}}</span>
+              <span class="m">{{i.m}}</span>
+              <button type="button" class="xb" aria-label="{{i.rmL}}" onClick="{{i.rm}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+            </li></sc-for>
+            <sc-if value="{{D.noIng}}" hint-placeholder-val="{{false}}"><li style="height: 52px; grid-template-columns: minmax(0,1fr)"><span class="sm mut">Brak składników. Wyszukaj produkt powyżej — dodamy go ze 100 g.</span></li></sc-if>
+          </ul>
+          <sc-if value="{{D.ingErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{D.ingErrT}}</span></sc-if>
+        </div>
+        <div class="nr-live" aria-live="polite" data-live="1">
+          <span><em>kcal · porcja</em><b>{{D.kcal}}</b></span>
+          <span><em><i class="mB"></i>białko</em><b>{{D.b}}<small>g</small></b></span>
+          <span><em><i class="mT"></i>tłuszcz</em><b>{{D.f}}<small>g</small></b></span>
+          <span><em><i class="mW"></i>węgle</em><b>{{D.c}}<small>g</small></b></span>
+          <span><em>proporcje · {{D.tot}}</em><span class="nr-mx" aria-hidden="true"><i class="mB" style="{{D.bS}}"></i><i class="mT" style="{{D.fS}}"></i><i class="mW" style="{{D.cS}}"></i></span></span>
+        </div>
+        <label class="fld"><span class="lbl">Kroki · każdy w nowej linii</span><textarea class="inp ta" rows="3" aria-label="Kroki przygotowania" placeholder="Rozbij jajka…" value="{{D.st}}" onInput="{{D.onSt}}" onChange="{{D.onSt}}"></textarea></label>
+        <div class="fld"><span class="lbl">Podgląd wiersza w tabeli</span>
+          <div class="nr-prev"><table class="sx-tt nr-t"><colgroup><col></col><col style="width: 70px"></col><col style="width: 44px"></col><col style="width: 44px"></col><col style="width: 44px"></col><col style="width: 70px"></col><col style="width: 62px"></col></colgroup><tbody><tr>
+            <td><span class="nr-nm"><span class="nr-tile" style="{{D.tileS}}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#ic-{{D.ic}}"></use></svg></span><span><b>{{D.prevT}}</b><small>{{D.meal}} · {{D.ingN}}</small></span></span></td>
+            <td class="r"><b>{{D.kcal}}</b></td><td class="r">{{D.b}}</td><td class="r">{{D.f}}</td><td class="r">{{D.c}}</td>
+            <td><span class="nr-mx" aria-hidden="true"><i class="mB" style="{{D.bS}}"></i><i class="mT" style="{{D.fS}}"></i><i class="mW" style="{{D.cS}}"></i></span></td>
+            <td class="r">{{D.timeT}}</td>
+          </tr></tbody></table></div>
+        </div>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{D.save}}">Zapisz przepis</button></div>
+    </div>
+  </sc-if>
+
+  <!-- Nowy produkt: kcal i makro na 100 g, ostrzeżenie przy niespójnych kcal -->
+  <sc-if value="{{prodOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeProd}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="np-t" onKeyDown="{{dlgKey}}">
+      <div class="dlg-h"><div><span class="sx-kk">:: baza · nowy produkt</span><h2 id="np-t">Nowy produkt</h2><p class="sm mut">{{E.lead}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeProd}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b" style="gap: 14px">
+        <div class="nr-g2">
+          <label class="fld"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Twaróg półtłusty" aria-label="Nazwa produktu" value="{{E.t}}" aria-invalid="{{E.tInv}}" onInput="{{E.onT}}" onChange="{{E.onT}}"><sc-if value="{{E.tErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{E.tErrT}}</span></sc-if></label>
+          <div class="fld"><span class="lbl">Jednostka domyślna</span><div class="seg" role="radiogroup" aria-label="Jednostka"><sc-for list="{{E.units}}" as="u" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{u.on}}" aria-pressed="{{u.on}}" onClick="{{u.pick}}">{{u.t}}</button></sc-for></div></div>
+        </div>
+        <div class="nr-g4"><sc-for list="{{E.fs}}" as="x" hint-placeholder-count="4"><label class="fld"><span class="lbl">{{x.l}}</span><span class="inp-u"><input class="inp" inputmode="decimal" aria-label="{{x.al}}" value="{{x.v}}" aria-invalid="{{x.inv}}" onInput="{{x.on}}" onChange="{{x.on}}"><i>{{x.u}}</i></span></label></sc-for></div>
+        <sc-if value="{{E.numErr}}" hint-placeholder-val="{{false}}"><span class="ferr" role="alert">{{E.numErrT}}</span></sc-if>
+        <sc-if value="{{E.warn}}" hint-placeholder-val="{{false}}"><div class="nr-warn" role="alert" data-warn="1"><b>Kcal nie pasują do makro</b><span>Z makro wychodzi {{E.est}} kcal (4·B + 9·T + 4·W), a wpisano {{E.k}} — różnica {{E.diff}}. Sprawdź etykietę.</span></div></sc-if>
+        <sc-if value="{{E.okOn}}" hint-placeholder-val="{{true}}"><span class="{{E.okC}}"><i></i>{{E.okT}}</span></sc-if>
+        <span class="nr-hint">{{E.hint}}</span>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeProd}}">Anuluj</button><button type="button" class="btn p" onClick="{{E.save}}">{{E.saveT}}</button></div>
+    </div>
+  </sc-if>
+
+  <!-- Do dziś: przepis (porcje) albo produkt (gramy) -->
+  <sc-if value="{{tdOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeTd}}"></div>
+    <div class="dlg sm2" role="dialog" aria-modal="true" aria-labelledby="td-t" onKeyDown="{{dlgKey}}">
+      <div class="dlg-h"><div><span class="sx-kk">:: dziś · wt. 17.11</span><h2 id="td-t">{{T.t}}</h2><p class="sm mut">{{T.lead}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeTd}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b" style="gap: 14px">
+        <div class="fld"><span class="lbl">Posiłek</span><div class="seg" role="radiogroup" aria-label="Posiłek dla dziś"><sc-for list="{{T.meals}}" as="m" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div></div>
+        <sc-if value="{{T.isR}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Porcje · 0,5–10</span><span class="nr-stp" role="group" aria-label="Porcje dziś"><button type="button" aria-label="Pół porcji mniej" aria-disabled="{{T.minA}}" onClick="{{T.dn}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output>{{T.srvT}}</output><button type="button" aria-label="Pół porcji więcej" aria-disabled="{{T.maxA}}" onClick="{{T.up}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></span></div></sc-if>
+        <sc-if value="{{T.isP}}" hint-placeholder-val="{{false}}"><label class="fld"><span class="lbl">Ilość · 1–2000 {{T.u}}</span><span class="inp-u"><input class="inp" inputmode="decimal" aria-label="Ilość produktu" value="{{T.g}}" aria-invalid="{{T.gInv}}" onInput="{{T.onG}}" onChange="{{T.onG}}"><i>{{T.u}}</i></span><sc-if value="{{T.gErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz ilość od 1 do 2000 {{T.u}}.</span></sc-if></label></sc-if>
+        <div class="nr-live" style="grid-template-columns: repeat(4,minmax(0,1fr))"><span><em>kcal</em><b>{{T.kcal}}</b></span><span><em><i class="mB"></i>białko</em><b>{{T.b}}<small>g</small></b></span><span><em><i class="mT"></i>tłuszcz</em><b>{{T.f}}<small>g</small></b></span><span><em><i class="mW"></i>węgle</em><b>{{T.c}}<small>g</small></b></span></div>
+        <div class="{{T.leftC}}"><span>Po dodaniu zostanie do zapotrzebowania (3 040 kcal z biegiem)</span><b>{{T.left}} kcal</b></div>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeTd}}">Anuluj</button><button type="button" class="btn p" onClick="{{T.save}}">Dodaj do dziś</button></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
+    <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if></div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","sheet","add","product"],"default":""},"$preview":{"width":1440,"height":1800}}'>
+class Component extends DCLogic {
+  _cuRun() {
+    if (typeof document === 'undefined') return;
+    const RX = /\d{1,3}(?:[  ]\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g;
+    const memo = this._cuMemo || (this._cuMemo = new WeakMap());
+    const runs = this._cuRuns || (this._cuRuns = new Map());
+    const num = (t) => parseFloat(t.replace(/[  ]/g, '').replace(',', '.'));
+    const fmt = (v, t) => { const dec = (t.split(',')[1] || '').length; let s = v.toFixed(dec).replace('.', ','); const g = /[  ]/.exec(t); if (g) { const p = s.split(','); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, g[0]); s = p.join(','); } return s; };
+    document.querySelectorAll('.cu').forEach((el) => {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const now = n.nodeValue, prev = memo.get(n);
+        if (prev === undefined) { memo.set(n, now); continue; }
+        const run = runs.get(n);
+        if (run && now === run.frame) continue;
+        if (prev === now) continue;
+        memo.set(n, now);
+        if (run) { cancelAnimationFrame(run.id); runs.delete(n); }
+        const a = prev.match(RX) || [], b = now.match(RX) || [];
+        if (!a.length || a.length !== b.length || prev.replace(RX, '#') !== now.replace(RX, '#')) continue;
+        const t0 = performance.now(), D = 650;
+        const step = (t) => {
+          const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3);
+          let i = 0;
+          const s = k >= 1 ? now : now.replace(RX, (m) => { const v = num(a[i]) + (num(m) - num(a[i])) * e; i++; return fmt(v, m); });
+          const r = runs.get(n);
+          if (r) r.frame = s;
+          n.nodeValue = s;
+          if (k < 1) { if (r) r.id = requestAnimationFrame(step); } else runs.delete(n);
+        };
+        runs.set(n, { to: now, frame: prev, id: requestAnimationFrame(step) });
+      }
+    });
+  }
+  componentDidUpdate() { this._cuRun(); }
+  componentDidMount() { this._cuRun(); }
+  componentWillUnmount() { if (this._cuRuns) this._cuRuns.forEach((r) => cancelAnimationFrame(r.id)); document.removeEventListener('keydown', this._esc); }
+  renderVals() {
+    const st = this.state || {};
+    const P = this.props || {};
+    // Escape zamyka okno i panel także wtedy, gdy fokus jest poza nimi (runtime nie woła componentDidMount)
+    if (!this._esc && typeof document !== 'undefined') { this._esc = (e) => { if (e.key === 'Escape') this.setState({ inited: true, dlg: null, sh: null, f: null, pf: null }); }; document.addEventListener('keydown', this._esc); }
+    const anim = P.anim !== false && P.anim !== 'false';
+    const O = P.open || '';
+    // stan początkowy z propsa open: '' | sheet | add | product
+    const D0 = st.inited ? { sh: st.sh, dlg: st.dlg, f: st.f, pf: st.pf } : {
+      sh: O === 'sheet' ? 'kur' : null, dlg: O === 'add' || O === 'product' ? O : null,
+      f: O === 'add' ? { t: 'Omlet z twarożkiem', meal: 'Śniadanie', time: '12', srv: 1, ings: [{ id: 'jaj', g: '150' }, { id: 'sky', g: '100' }, { id: 'chl', g: '40' }], q: '', st: 'Roztrzep jajka ze skyrem.\nSmaż pod przykryciem 5 minut.' } : null,
+      pf: O === 'product' ? { t: 'Twaróg półtłusty', u: 'g', k: '313', b: '18', f: '4,7', c: '3,7' } : null };
+    const set = (o) => this.setState(Object.assign({ inited: true, sh: D0.sh, dlg: D0.dlg, f: D0.f, pf: D0.pf }, o));
+    const fmt = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const d1 = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+    const nv = (v) => { const s = String(v == null ? '' : v).trim().replace(',', '.'); return s === '' ? NaN : /^\d+(\.\d+)?$/.test(s) ? +s : NaN; };
+    const plural = (n, a, b, c) => n === 1 ? a : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? b : c;
+    // ---------- baza produktów: na 100 g / 100 ml [id, nazwa, jednostka, kcal, B, T, W] ----------
+    const PB = [
+      ['ban', 'Banan', 'g', 89, 1.1, 0.3, 22.8], ['kur', 'Pierś z kurczaka', 'g', 110, 23, 1.5, 0], ['ryz', 'Ryż jaśminowy', 'g', 352, 7, 0.6, 79],
+      ['sky', 'Skyr naturalny', 'g', 63, 11, 0.2, 4], ['owi', 'Płatki owsiane', 'g', 372, 13, 7, 60], ['jaj', 'Jajko', 'g', 143, 12.6, 9.9, 0.7],
+      ['awo', 'Awokado', 'g', 160, 2, 15, 9], ['los', 'Łosoś', 'g', 208, 20, 13, 0], ['gra', 'Granola', 'g', 450, 9, 15, 66], ['bor', 'Borówki', 'g', 57, 0.7, 0.3, 14],
+      ['mle', 'Mleko 2%', 'ml', 51, 3.3, 2, 4.9], ['odz', 'Odżywka białkowa', 'g', 393, 75, 6, 9.5], ['cyn', 'Cynamon', 'g', 247, 4, 1.2, 55],
+      ['mas', 'Masło', 'g', 735, 0.7, 81, 0.7], ['chl', 'Chleb żytni', 'g', 230, 6.5, 1.8, 42], ['szc', 'Szczypiorek', 'g', 30, 3.3, 0.7, 2.8],
+      ['ter', 'Sos teriyaki', 'ml', 89, 5.9, 0, 15.6], ['bro', 'Brokuł', 'g', 34, 2.8, 0.4, 4.4], ['sez', 'Sezam', 'g', 573, 17.7, 49.7, 23.4],
+      ['mio', 'Miód', 'g', 304, 0.3, 0, 82], ['mak', 'Makaron pełnoziarnisty', 'g', 350, 13, 2.5, 64], ['tun', 'Tuńczyk w sosie własnym', 'g', 116, 26, 1, 0],
+      ['pom', 'Pomidory krojone', 'g', 21, 1, 0.2, 4], ['czo', 'Czosnek', 'g', 149, 6.4, 0.5, 33], ['oli', 'Oliwa', 'ml', 820, 0, 91, 0],
+      ['rsu', 'Ryż do sushi', 'g', 360, 6.5, 0.6, 80], ['eda', 'Edamame', 'g', 125, 11, 5, 9], ['ogo', 'Ogórek', 'g', 15, 0.7, 0.1, 3],
+      ['soj', 'Sos sojowy', 'ml', 60, 8, 0.5, 6], ['sal', 'Mix sałat', 'g', 20, 1.5, 0.2, 3.5], ['fet', 'Feta light', 'g', 160, 17, 9, 2],
+      ['pmk', 'Pomidorki koktajlowe', 'g', 18, 0.9, 0.2, 3.9], ['mor', 'Masło orzechowe', 'g', 600, 25, 50, 16]
+    ].map(([id, t, u, k, b, f, c]) => ({ id, t, u, k, b, f, c }));
+    const PR = PB.concat(st.addedP || []);
+    const pById = (id) => PR.find((p) => p.id === id);
+    // ---------- przepisy: składniki z bazy w gramach na 1 porcję ----------
+    const BASE = [
+      { id: 'ow', t: 'Owsianka proteinowa z bananem', tag: 'Śniadanie', time: 10, n: 14, ic: 'soup', ing: [['owi', 58], ['mle', 284], ['odz', 27], ['ban', 62], ['cyn', 1]], st: ['Zagotuj mleko i wsyp płatki, gotuj 3 minuty, mieszając.', 'Zdejmij z ognia, wmieszaj odżywkę białkową.', 'Dodaj pokrojonego banana i posyp cynamonem.'] },
+      { id: 'skyr', t: 'Skyr z owocami i granolą', tag: 'Przekąska', time: 5, n: 11, ic: 'cherry', ing: [['sky', 187], ['bor', 50], ['gra', 33], ['mio', 5]], st: ['Przełóż skyr do miseczki.', 'Dodaj borówki i granolę, polej miodem.'] },
+      { id: 'kur', t: 'Kurczak teriyaki z ryżem', tag: 'Obiad', time: 30, n: 9, ic: 'drum', ing: [['kur', 150], ['ryz', 79], ['ter', 22], ['bro', 179], ['sez', 10], ['oli', 6]], st: ['Pokrój kurczaka w kostkę i podsmaż na oliwie 6–7 minut.', 'Ugotuj ryż, brokuł gotuj na parze 5 minut.', 'Wlej sos teriyaki do kurczaka, duś 2 minuty i posyp sezamem.'] },
+      { id: 'shk', t: 'Shake potreningowy', tag: 'Przekąska', time: 3, n: 8, ic: 'cup', ing: [['mle', 120], ['odz', 35], ['ban', 145], ['mor', 4]], st: ['Wrzuć wszystko do blendera i dolej 150 ml zimnej wody.', 'Miksuj 30 sekund i od razu wypij.'] },
+      { id: 'jaj', t: 'Jajecznica na maśle z awokado', tag: 'Śniadanie', time: 10, n: 6, ic: 'egg', ing: [['jaj', 193], ['mas', 10], ['awo', 49], ['chl', 20], ['szc', 5]], st: ['Rozgrzej masło na małym ogniu.', 'Wbij jajka i mieszaj powoli, aż się zetną.', 'Podaj z awokado na chlebie, posyp szczypiorkiem.'] },
+      { id: 'mak', t: 'Makaron z tuńczykiem i pomidorami', tag: 'Obiad', time: 20, n: 5, ic: 'pot', ing: [['mak', 100], ['tun', 90], ['pom', 190], ['czo', 6], ['oli', 9]], st: ['Ugotuj makaron al dente.', 'Na oliwie podsmaż czosnek, dodaj pomidory i duś 8 minut.', 'Wmieszaj tuńczyka i makaron, dopraw pieprzem.'] },
+      { id: 'bow', t: 'Bowl z łososiem', tag: 'Kolacja', time: 25, n: 4, ic: 'fish', ing: [['los', 120], ['rsu', 60], ['eda', 39], ['ogo', 100], ['soj', 11], ['sez', 10]], st: ['Ugotuj ryż i lekko go przestudź.', 'Upiecz łososia 12 minut w 200°C.', 'Ułóż w misce ryż, łososia, edamame i ogórek, polej sosem i posyp sezamem.'] },
+      { id: 'sal', t: 'Sałatka z kurczakiem i fetą', tag: 'Kolacja', time: 15, n: 3, ic: 'salad', ing: [['kur', 80], ['sal', 150], ['fet', 75], ['pmk', 110], ['oli', 11], ['mio', 9]], st: ['Podsmaż kurczaka i pokrój w paski.', 'Wymieszaj sałatę, pomidorki i pokruszoną fetę.', 'Dodaj kurczaka i skrop oliwą wymieszaną z miodem.'] }
+    ];
+    const ALL = BASE.concat(st.added || []);
+    const rById = (id) => ALL.find((r) => r.id === id);
+    // makro z listy [id produktu, gramy]: suma g × wartość / 100
+    const mac = (ing, div) => { const s = { k: 0, b: 0, f: 0, c: 0, g: 0 }; ing.forEach(([id, g]) => { const p = pById(id); if (!p) return; s.k += p.k * g / 100; s.b += p.b * g / 100; s.f += p.f * g / 100; s.c += p.c * g / 100; s.g += g; }); const d = div || 1; return { k: s.k / d, b: s.b / d, f: s.f / d, c: s.c / d, g: s.g / d }; };
+    const MCOL = { 'Śniadanie': ['#fdf1d6', '#8a6408'], 'Obiad': ['#fde6d6', '#c2410c'], 'Kolacja': ['#e1ecf0', '#2f5f6a'], 'Przekąska': ['#eee7f6', '#6b3fa0'] };
+    const tileS = (tag) => 'background:' + MCOL[tag][0] + ';color:' + MCOL[tag][1];
+    const MIC = { 'Śniadanie': 'egg', 'Obiad': 'pot', 'Kolacja': 'salad', 'Przekąska': 'cherry' };
+    const mxS = (m) => { const t = m.b * 4 + m.f * 9 + m.c * 4 || 1; return { bS: 'flex:' + (m.b * 4 / t).toFixed(3), fS: 'flex:' + (m.f * 9 / t).toFixed(3), cS: 'flex:' + (m.c * 4 / t).toFixed(3) }; };
+    const domOf = (p) => { const a = [[p.b * 4, '#3f7350', 'białko'], [p.f * 9, '#b7791f', 'tłuszcz'], [p.c * 4, '#2f5fd0', 'węglowodany']].sort((x, y) => y[0] - x[0])[0]; return { domS: 'background:' + a[1], domT: 'Najwięcej kcal daje: ' + a[2] }; };
+    const favs = st.favs || { ow: true, skyr: true, kur: true };
+    const todayK = st.todayK || 0;
+    const snap = { favs, added: st.added || [], addedP: st.addedP || [], recentAdd: st.recentAdd || [], todayK };
+    const MEALS = ['Śniadanie', 'Obiad', 'Przekąska', 'Kolacja'];
+    // ---------- lista przepisów ----------
+    const tab = st.tab || 'Wszystkie', q = (st.q || '').trim().toLowerCase();
+    const sort = st.sort || { k: 'n', d: -1 };
+    const TABS = ['Wszystkie', 'Śniadanie', 'Obiad', 'Kolacja', 'Przekąska', 'Ulubione'];
+    const inTab = (r, t) => t === 'Wszystkie' || (t === 'Ulubione' ? !!favs[r.id] : r.tag === t);
+    const RM = ALL.map((r) => Object.assign({}, r, { m: mac(r.ing, r.srv || 1) }));
+    const sv = (r, k) => k === 't' ? r.t : k === 'kcal' ? r.m.k : k === 'b' ? r.m.b : k === 'f' ? r.m.f : k === 'c' ? r.m.c : k === 'time' ? r.time : r.n;
+    const L = RM.filter((r) => inTab(r, tab)).filter((r) => !q || r.t.toLowerCase().includes(q) || r.ing.some(([id]) => (pById(id) || { t: '' }).t.toLowerCase().includes(q)))
+      .sort((a, b) => { const x = sv(a, sort.k), y = sv(b, sort.k); return (typeof x === 'string' ? x.localeCompare(y, 'pl') : x - y) * sort.d || b.n - a.n; });
+    const COLS = [['t', 'Przepis', ''], ['kcal', 'kcal', 'r'], ['b', 'B', 'r'], ['f', 'T', 'r'], ['c', 'W', 'r'], ['time', 'Czas', 'r'], ['n', 'Gotow.', 'r']];
+    const SORTT = { t: 'nazwa', kcal: 'kcal na porcję', b: 'białko', f: 'tłuszcz', c: 'węglowodany', time: 'czas', n: 'najczęściej gotowane' };
+    const colV = (k, t, cls) => ({ t, cls, ar: sort.k === k ? (sort.d < 0 ? 'descending' : 'ascending') : 'none', up: sort.k === k && sort.d > 0, dn: sort.k !== k || sort.d < 0, al: 'Sortuj: ' + SORTT[k],
+      pick: () => set({ sort: { k, d: sort.k === k ? -sort.d : (k === 't' ? 1 : -1) } }) });
+    const togFav = (r) => (e) => { if (e && e.stopPropagation) e.stopPropagation(); set({ favs: Object.assign({}, favs, { [r.id]: !favs[r.id] }), toast: favs[r.id] ? 'Usunięto z ulubionych: ' + r.t : 'Dodano do ulubionych: ' + r.t, canUndo: true, last: snap }); };
+    const openTd = (kind, id) => (e) => { if (e && e.stopPropagation) e.stopPropagation(); const r = kind === 'r' ? rById(id) : null; set({ dlg: 'today', td: { kind, id, meal: r ? r.tag : 'Przekąska', srv: 1, g: '100' } }); };
+    const newIds = {}; (st.recentAdd || []).forEach((x) => { newIds[x.id] = true; });
+    // ---------- produkty ----------
+    const pq = (st.pq || '').trim().toLowerCase();
+    const useOf = (pid) => ALL.filter((r) => r.ing.some(([id]) => id === pid));
+    const PL = PR.filter((p) => !pq || p.t.toLowerCase().includes(pq));
+    const pAll = !!st.pAll || !!pq;
+    const PV = pAll ? PL : PL.slice(0, 10);
+    const usedN = PR.filter((p) => useOf(p.id).length).length;
+    // ---------- odczyt ----------
+    const favL = ALL.filter((r) => favs[r.id]);
+    const topR = RM.slice().sort((a, b) => b.n - a.n);
+    const avgB = RM.reduce((s, r) => s + r.m.b, 0) / (RM.length || 1);
+    const avgT = RM.reduce((s, r) => s + r.time, 0) / (RM.length || 1);
+    const fast = RM.slice().sort((a, b) => a.time - b.time)[0], slow = RM.slice().sort((a, b) => b.time - a.time)[0];
+    const short = (t) => t.split(' ')[0];
+    const ro = [
+      { k: 'Przepisy', v: String(ALL.length), u: 'w bazie', d: favL.length + ' ' + plural(favL.length, 'ulubiony', 'ulubione', 'ulubionych') + ' · 4 posiłki', sub: 'makro ze składników', tip: 'Każdy przepis to produkty z gramami. Kcal i B/T/W na porcję liczą się same.' },
+      { k: 'Produkty', v: String(PR.length), u: 'na 100 g', d: usedN + ' w przepisach', sub: (PR.length - usedN) + ' ' + plural(PR.length - usedN, 'czeka', 'czekają', 'czeka') + ' na użycie', tip: 'Własna baza z etykiet: kcal i makro na 100 g albo 100 ml. Zmiana produktu przelicza przepisy.' },
+      { k: 'Ulubione', v: String(favL.length), u: plural(favL.length, 'przepis', 'przepisy', 'przepisów'), d: favL.slice(0, 2).map((r) => short(r.t)).join(', ') + (favL.length > 2 ? ' +' + (favL.length - 2) : '') || '—', sub: 'gwiazdka w tabeli', tip: 'Ulubione mają własną zakładkę i są pierwsze w „Dodaj posiłek” na Dziś.' },
+      { k: 'Najczęściej', v: short(topR[0].t), vC: 'txt', u: topR[0].n + '×', d: 'w listopadzie', sub: 'potem ' + short(topR[1].t) + ' ' + topR[1].n + '×', tip: 'Liczymy posiłki odhaczone jako zjedzone na Dziś, od 1 listopada.' },
+      { k: 'Śr. białko / porcję', v: String(Math.round(avgB)), u: 'g', bar: true, barS: 'width:' + Math.min(100, avgB / 40 * 100).toFixed(1) + '%', d: 'cel na posiłek: 40 g', sub: '160 g ÷ 4 posiłki', tip: 'Średnia ze wszystkich przepisów, na 1 porcję. Cel dzienny białka: 160 g.' },
+      { k: 'Śr. czas', v: String(Math.round(avgT)), u: 'min', d: 'od ' + fast.time + ' do ' + slow.time + ' min', sub: 'najszybszy: ' + short(fast.t), tip: 'Czas przygotowania z przepisu, bez czekania na piekarnik.' }
+    ].map((r, i) => Object.assign({ id: 'ro-' + i, vC: 'cu', bar: false }, r));
+    // ---------- prawa kolumna ----------
+    const RECENT0 = [
+      { id: 'r-mor', isP: true, t: 'Masło orzechowe', s: 'produkt · 600 kcal / 100 g', d: '12.11' },
+      { id: 'r-sal', isR: true, rid: 'sal', t: 'Sałatka z kurczakiem i fetą', s: 'przepis · Kolacja', d: '09.11' },
+      { id: 'r-fet', isP: true, t: 'Feta light', s: 'produkt · 160 kcal / 100 g', d: '09.11' },
+      { id: 'r-bow', isR: true, rid: 'bow', t: 'Bowl z łososiem', s: 'przepis · Kolacja', d: '02.11' },
+      { id: 'r-eda', isP: true, t: 'Edamame', s: 'produkt · 125 kcal / 100 g', d: '02.11' }
+    ];
+    const recent = (st.recentAdd || []).concat(RECENT0).slice(0, 5).map((x) => { const r = x.isR ? rById(x.rid) : null;
+      return { t: x.t, s: x.s, d: x.d, isR: !!x.isR, isP: !!x.isP, ini: x.t.slice(0, 2), ic: r ? r.ic : 'pot', tileS: r ? tileS(r.tag) : '', rc: x.nw ? 'nw' : '' }; });
+    // ---------- panel przepisu ----------
+    const sr = D0.sh ? RM.find((r) => r.id === D0.sh) : null;
+    const srv = st.srv || 1, chk = st.chk || {};
+    const shMeal = st.shMeal || (sr ? sr.tag : 'Obiad'), shDay = st.shDay || 'czw';
+    const DAYS = [['śr', 'śr 18.11'], ['czw', 'czw 19.11'], ['pt', 'pt 20.11'], ['sob', 'sob 21.11'], ['nd', 'nd 22.11']];
+    const S = sr ? (() => { const m = sr.m, per = sr.srv || 1;
+      return { t: sr.t, tag: sr.tag, ic: sr.ic, tileS: tileS(sr.tag), meta: sr.time + ' min · gotowane ' + sr.n + '× w listopadzie · ' + sr.ing.length + ' ' + plural(sr.ing.length, 'składnik', 'składniki', 'składników'),
+        fav: favs[sr.id] ? 'true' : 'false', favL: favs[sr.id] ? 'Usuń z ulubionych' : 'Dodaj do ulubionych', togFav: togFav(sr),
+        mk: [[fmt(m.k * srv), 'kcal', 'kcal', 'display:none'], [fmt(m.b * srv), 'g', 'białko', 'background:#3f7350'], [fmt(m.f * srv), 'g', 'tłuszcz', 'background:#b7791f'], [fmt(m.c * srv), 'g', 'węgle', 'background:#2f5fd0']].map(([v, u, l, dS]) => ({ v, u, l, dS })),
+        srvT: srv + ' ' + plural(srv, 'porcja', 'porcje', 'porcji'), minA: srv <= 1 ? 'true' : 'false', maxA: srv >= 8 ? 'true' : 'false',
+        dn: () => { if (srv > 1) set({ srv: srv - 1 }); }, up: () => { if (srv < 8) set({ srv: srv + 1 }); },
+        ing: sr.ing.map(([id, g], i) => { const p = pById(id) || { t: id, u: 'g', k: 0 }; const gg = g / per * srv; return { t: p.t, q: fmt(gg) + ' ' + p.u, k: fmt(p.k * gg / 100), p: chk[i] ? 'true' : 'false', ckL: 'Mam: ' + p.t, tog: () => set({ chk: Object.assign({}, chk, { [i]: !chk[i] }) }) }; }),
+        gT: fmt(m.g * srv) + ' g', kT: fmt(m.k * srv),
+        st: sr.st.map((t, i) => ({ n: String(i + 1), t })),
+        meals: MEALS.map((x) => ({ t: x, on: shMeal === x ? 'true' : 'false', pick: () => set({ shMeal: x }) })),
+        days: DAYS.map(([k, t]) => ({ t: k, on: shDay === k ? 'true' : 'false', pick: () => set({ shDay: k }) })),
+        toToday: () => set({ sh: null, todayK: todayK + m.k * srv, toast: 'Dodano do dziś · ' + shMeal + ': ' + sr.t + ' × ' + srv + ' (' + fmt(m.k * srv) + ' kcal)', canUndo: true, last: snap }),
+        toPlan: () => set({ sh: null, toast: 'W planie: ' + DAYS.find((d) => d[0] === shDay)[1] + ' · ' + shMeal + ' — ' + sr.t + ' × ' + srv, canUndo: false }) }; })() : {};
+    // ---------- okno: nowy przepis ----------
+    const f = D0.f || { t: '', meal: 'Obiad', time: '', srv: 1, ings: [], q: '', st: '' };
+    const up = (o) => set({ f: Object.assign({}, f, o) });
+    const fIngs = f.ings || [];
+    const gOk = (g) => { const v = nv(g); return !isNaN(v) && v >= 1 && v <= 2000; };
+    const fm = mac(fIngs.filter((x) => gOk(x.g)).map((x) => [x.id, nv(x.g)]), f.srv);
+    const tim = nv(f.time);
+    const dupR = !!(f.t || '').trim() && ALL.some((r) => r.t.toLowerCase() === f.t.trim().toLowerCase());
+    const tErr = (!!f.tried && !(f.t || '').trim()) || dupR, timeErr = !!f.tried && (isNaN(tim) || tim < 1 || tim > 600 || tim % 1 !== 0);
+    const badG = fIngs.some((x) => !gOk(x.g));
+    const ingErr = (!!f.tried && !fIngs.length) || badG;
+    const fq = (f.q || '').trim().toLowerCase();
+    const sugL = fq ? PR.filter((p) => p.t.toLowerCase().includes(fq) && !fIngs.some((x) => x.id === p.id)).slice(0, 5) : [];
+    const addIng = (p) => () => { up({ ings: fIngs.concat([{ id: p.id, g: '100' }]), q: '' }); setTimeout(() => { const el = document.querySelector('[aria-label="Ilość: ' + p.t + '"]'); if (el) { el.focus(); el.select(); } }, 60); };
+    const saveR = () => {
+      const t = (f.t || '').trim();
+      if (!t || dupR || isNaN(tim) || tim < 1 || tim > 600 || tim % 1 !== 0 || !fIngs.length || badG) return up({ tried: true });
+      const id = 'n' + ((st.added || []).length + 1);
+      const steps = (f.st || '').split('\n').map((x) => x.trim()).filter(Boolean);
+      const r = { id, t, tag: f.meal, time: tim, n: 0, ic: MIC[f.meal], srv: f.srv, ing: fIngs.map((x) => [x.id, nv(x.g)]), st: steps.length ? steps : ['Kroki dodasz później.'] };
+      set({ added: (st.added || []).concat([r]), recentAdd: [{ id: 'r-' + id, isR: true, rid: id, t, s: 'przepis · ' + f.meal + ' · ' + fmt(fm.k) + ' kcal', d: 'dziś', nw: true }].concat(st.recentAdd || []),
+        dlg: null, f: null, tab: 'Wszystkie', q: '', toast: 'Zapisano przepis: ' + t + ' · ' + fmt(fm.k) + ' kcal na porcję', canUndo: true, last: snap });
+    };
+    const D = { t: f.t || '', tInv: tErr ? 'true' : 'false', tErr, tErrT: dupR ? 'Taki przepis już jest w bazie.' : 'Podaj nazwę przepisu.', onT: (e) => up({ t: e.target.value }),
+      meals: MEALS.map((m) => ({ t: m, on: f.meal === m ? 'true' : 'false', pick: () => up({ meal: m }) })), meal: f.meal, ic: MIC[f.meal], tileS: tileS(f.meal),
+      time: f.time || '', timeInv: timeErr ? 'true' : 'false', timeErr, onTime: (e) => up({ time: e.target.value }), timeT: isNaN(tim) ? '— min' : tim + ' min',
+      srvT: f.srv + ' ' + plural(f.srv, 'porcja', 'porcje', 'porcji'), srvMinA: f.srv <= 1 ? 'true' : 'false', srvMaxA: f.srv >= 8 ? 'true' : 'false',
+      srvDn: () => { if (f.srv > 1) up({ srv: f.srv - 1 }); }, srvUp: () => { if (f.srv < 8) up({ srv: f.srv + 1 }); },
+      q: f.q || '', onQ: (e) => up({ q: e.target.value }), qKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); if (sugL[0]) addIng(sugL[0])(); } },
+      sugOn: !!fq, sug: sugL.map((p) => Object.assign({ t: p.t, k: fmt(p.k), b: d1(p.b), u: p.u, add: addIng(p) }, domOf(p))),
+      newT: sugL.length ? 'Nie ma na liście? Nowy produkt „' + f.q.trim() + '”' : 'Brak w bazie — dodaj produkt „' + f.q.trim() + '”',
+      newProd: () => set({ dlg: 'product', f: Object.assign({}, f, { q: '' }), pf: { t: f.q.trim().replace(/^./, (x) => x.toUpperCase()), u: 'g', k: '', b: '', f: '', c: '', ret: 'add' } }),
+      ingN: fIngs.length + ' ' + plural(fIngs.length, 'składnik', 'składniki', 'składników'), noIng: !fIngs.length, ingInv: ingErr ? 'true' : 'false',
+      ings: fIngs.map((x, i) => { const p = pById(x.id) || { t: x.id, u: 'g', k: 0, b: 0, f: 0, c: 0 }; const ok = gOk(x.g), g = ok ? nv(x.g) : 0;
+        return Object.assign({ t: p.t, u: p.u, g: x.g, al: 'Ilość: ' + p.t, inv: ok ? 'false' : 'true', k: ok ? fmt(p.k * g / 100) : '—', m: ok ? d1(p.b * g / 100) + ' · ' + d1(p.f * g / 100) + ' · ' + d1(p.c * g / 100) : '1–2000 ' + p.u,
+          on: (e) => up({ ings: fIngs.map((y, j) => j === i ? { id: y.id, g: e.target.value } : y) }), rmL: 'Usuń składnik: ' + p.t, rm: () => up({ ings: fIngs.filter((y, j) => j !== i) }) }, domOf(p)); }),
+      ingErr, ingErrT: badG ? 'Ilość każdego składnika: od 1 do 2000 g.' : 'Dodaj co najmniej jeden składnik z bazy.',
+      kcal: fIngs.length ? fmt(fm.k) : '—', b: fmt(fm.b), f: fmt(fm.f), c: fmt(fm.c), tot: fmt(fm.g * f.srv) + ' g razem',
+      prevT: (f.t || '').trim() || 'Nowy przepis', st: f.st || '', onSt: (e) => up({ st: e.target.value }), save: saveR };
+    Object.assign(D, mxS(fm));
+    // ---------- okno: nowy produkt ----------
+    const pf = D0.pf || { t: '', u: 'g', k: '', b: '', f: '', c: '' };
+    const upP = (o) => set({ pf: Object.assign({}, pf, o) });
+    const pk = nv(pf.k), pb = nv(pf.b), pff = nv(pf.f), pc = nv(pf.c);
+    const est = (isNaN(pb) ? 0 : pb) * 4 + (isNaN(pff) ? 0 : pff) * 9 + (isNaN(pc) ? 0 : pc) * 4;
+    const allNum = [pk, pb, pff, pc].every((x) => !isNaN(x));
+    const rangeBad = allNum && (pk > 900 || pb > 100 || pff > 100 || pc > 100 || pb + pff + pc > 100);
+    const fBad = (v, max) => { const x = nv(v); return String(v || '').trim() !== '' && (isNaN(x) || x > max); };
+    const warn = allNum && !rangeBad && est > 0 && Math.abs(pk - est) / est > 0.15;
+    const dupP = !!(pf.t || '').trim() && PR.some((p) => p.t.toLowerCase() === pf.t.trim().toLowerCase());
+    const ptErr = (!!pf.tried && !(pf.t || '').trim()) || dupP;
+    const numErr = (!!pf.tried && !allNum) || rangeBad;
+    const saveP = () => {
+      const t = (pf.t || '').trim();
+      if (!t || dupP || !allNum || rangeBad) return upP({ tried: true });
+      const p = { id: 'p' + ((st.addedP || []).length + 1), t, u: pf.u, k: pk, b: pb, f: pff, c: pc };
+      const rec = [{ id: 'r-' + p.id, isP: true, t, s: 'produkt · ' + fmt(pk) + ' kcal / 100 ' + pf.u, d: 'dziś', nw: true }].concat(st.recentAdd || []);
+      const back = pf.ret === 'add';
+      set({ addedP: (st.addedP || []).concat([p]), recentAdd: rec, pf: null, dlg: back ? 'add' : null, f: back ? Object.assign({}, f, { ings: fIngs.concat([{ id: p.id, g: '100' }]) }) : f,
+        pq: '', toast: 'Dodano produkt: ' + t + (back ? ' · jest już w składnikach' : ''), canUndo: !back, last: snap });
+    };
+    const E = { lead: pf.ret === 'add' ? 'Po zapisie wrócisz do przepisu, a produkt trafi do składników.' : 'Wartości z etykiety, na 100 g albo 100 ml.',
+      t: pf.t || '', tInv: ptErr ? 'true' : 'false', tErr: ptErr, tErrT: dupP ? 'Ten produkt już jest w bazie.' : 'Podaj nazwę produktu.', onT: (e) => upP({ t: e.target.value }),
+      units: [['g', 'gramy (g)'], ['ml', 'mililitry (ml)']].map(([k, t]) => ({ t, on: pf.u === k ? 'true' : 'false', pick: () => upP({ u: k }) })),
+      fs: [['k', 'kcal', 'kcal', 'Kcal na 100', 900], ['b', 'Białko', 'g', 'Białko na 100', 100], ['f', 'Tłuszcz', 'g', 'Tłuszcz na 100', 100], ['c', 'Węgle', 'g', 'Węglowodany na 100', 100]].map(([k, l, u, al, max]) => ({
+        l: l + ' / 100 ' + pf.u, u, al, v: pf[k] || '', inv: (pf.tried && isNaN(nv(pf[k]))) || fBad(pf[k], max) ? 'true' : 'false', on: (e) => upP({ [k]: e.target.value }) })),
+      numErr, numErrT: rangeBad ? 'Na 100 ' + pf.u + ': kcal do 900, a białko + tłuszcz + węgle razem najwyżej 100 g.' : 'Wpisz kcal i makro jako liczby (np. 4,7).',
+      warn, est: fmt(est), k: fmt(pk), diff: allNum && est ? Math.round(Math.abs(pk - est) / est * 100) + '%' : '',
+      okOn: !warn, okC: allNum && !rangeBad ? 'nr-ok' : 'nr-ok mut2', okT: allNum && !rangeBad ? 'Zgadza się z makro: 4·B + 9·T + 4·W = ' + fmt(est) + ' kcal' : 'Sprawdzimy, czy kcal pasują do makro (±15%).',
+      hint: 'Jednostka domyślna podpowiada się przy dodawaniu do przepisu i do dziś.', saveT: warn ? 'Zapisz mimo różnicy' : 'Zapisz produkt', save: saveP };
+    // ---------- okno: do dziś ----------
+    const td = st.td || null;
+    const tR = td && td.kind === 'r' ? RM.find((r) => r.id === td.id) : null, tP = td && td.kind === 'p' ? pById(td.id) : null;
+    const tg = td ? nv(td.g) : NaN, tgOk = !isNaN(tg) && tg >= 1 && tg <= 2000;
+    const tm = tR ? { k: tR.m.k * td.srv, b: tR.m.b * td.srv, f: tR.m.f * td.srv, c: tR.m.c * td.srv } : tP && tgOk ? { k: tP.k * tg / 100, b: tP.b * tg / 100, f: tP.f * tg / 100, c: tP.c * tg / 100 } : { k: 0, b: 0, f: 0, c: 0 };
+    const upT = (o) => set({ td: Object.assign({}, td, o) });
+    const left = 1469 - todayK - tm.k;
+    const T = td ? { t: tR ? tR.t : tP ? tP.t : '', isR: !!tR, isP: !!tP, lead: tR ? 'Przepis · ' + fmt(tR.m.k) + ' kcal na porcję' : tP ? 'Produkt · ' + fmt(tP.k) + ' kcal / 100 ' + tP.u : '', u: tP ? tP.u : 'g',
+      meals: MEALS.map((m) => ({ t: m, on: td.meal === m ? 'true' : 'false', pick: () => upT({ meal: m }) })),
+      srvT: d1(td.srv) + ' ' + (td.srv % 1 ? 'porcji' : plural(td.srv, 'porcja', 'porcje', 'porcji')), minA: td.srv <= 0.5 ? 'true' : 'false', maxA: td.srv >= 10 ? 'true' : 'false',
+      dn: () => { if (td.srv > 0.5) upT({ srv: td.srv - 0.5 }); }, up: () => { if (td.srv < 10) upT({ srv: td.srv + 0.5 }); },
+      g: td.g, gInv: tgOk ? 'false' : 'true', gErr: !tgOk, onG: (e) => upT({ g: e.target.value }),
+      kcal: fmt(tm.k), b: d1(tm.b), f: d1(tm.f), c: d1(tm.c), left: fmt(left), leftC: left < 0 ? 'nr-left bad' : 'nr-left',
+      save: () => { if (tP && !tgOk) return; const what = tR ? tR.t + ' × ' + d1(td.srv) : tP.t + ' ' + fmt(tg) + ' ' + tP.u;
+        set({ dlg: null, td: null, todayK: todayK + tm.k, toast: 'Dodano do dziś · ' + td.meal + ': ' + what + ' (' + fmt(tm.k) + ' kcal)', canUndo: true, last: snap }); } } : {};
+    return {
+      animC: anim ? '' : 'noanim',
+      lead: ALL.length + ' ' + plural(ALL.length, 'przepis', 'przepisy', 'przepisów') + ' · ' + PR.length + ' ' + plural(PR.length, 'produkt', 'produkty', 'produktów') + ' · makro liczone ze składników',
+      ro,
+      allN: String(ALL.length), listN: String(L.length), q: st.q || '', onQ: (e) => set({ q: e.target.value }),
+      tabs: TABS.map((t) => ({ t, n: String(RM.filter((r) => inTab(r, t)).length), p: tab === t ? 'true' : 'false', pick: () => set({ tab: t }) })),
+      sortT: SORTT[sort.k] + (sort.d < 0 ? ' ↓' : ' ↑'),
+      cols1: COLS.slice(0, 5).map(([k, t, cls]) => colV(k, t, cls)), cols2: COLS.slice(5).map(([k, t, cls]) => colV(k, t, cls)),
+      hasRows: L.length > 0, noHit: !L.length,
+      rows: L.map((r) => Object.assign({ t: r.t, tag: r.tag, ic: r.ic, tileS: tileS(r.tag), ingN: r.ing.length + ' ' + plural(r.ing.length, 'składnik', 'składniki', 'składników'), kcal: fmt(r.m.k), b: fmt(r.m.b), f: fmt(r.m.f), c: fmt(r.m.c),
+        mxA: 'Makro na porcję: białko ' + fmt(r.m.b) + ' g, tłuszcz ' + fmt(r.m.f) + ' g, węglowodany ' + fmt(r.m.c) + ' g', time: r.time + ' min', n: r.n + '×', rc: newIds['r-' + r.id] ? 'nw' : '',
+        fav: favs[r.id] ? 'true' : 'false', favL: (favs[r.id] ? 'Usuń z ulubionych: ' : 'Dodaj do ulubionych: ') + r.t, togFav: togFav(r),
+        addL: 'Do dziś: ' + r.t, today: openTd('r', r.id), open: () => set({ sh: r.id, srv: 1, chk: {}, shMeal: r.tag }) }, mxS(r.m))),
+      prN: String(PR.length), pq: st.pq || '', onPq: (e) => set({ pq: e.target.value }), pHas: PL.length > 0, pNo: !PL.length, pListN: String(PV.length),
+      pMore: PL.length > 10 && !pq, pMoreT: st.pAll ? 'Pokaż mniej' : 'Pokaż wszystkie (' + PL.length + ')', togAll: () => set({ pAll: !st.pAll }),
+      openProdQ: () => set({ dlg: 'product', pf: { t: (st.pq || '').trim().replace(/^./, (x) => x.toUpperCase()), u: 'g', k: '', b: '', f: '', c: '' } }),
+      prods: PV.map((p) => { const us = useOf(p.id);
+        return Object.assign({ t: p.t, u: p.u, k: fmt(p.k), b: d1(p.b), f: d1(p.f), c: d1(p.c), rc: newIds['r-' + p.id] ? 'nw' : '',
+          use: us.length ? us.length + ' ' + plural(us.length, 'przepis', 'przepisy', 'przepisów') : '—', useC: us.length ? 'r' : 'r mut2', useT: us.map((r) => r.t).join(', '),
+          addL: 'Do dziś: ' + p.t, today: openTd('p', p.id) }, domOf(p)); }),
+      top: topR.slice(0, 5).map((r) => ({ t: r.t, ic: r.ic, tileS: tileS(r.tag), n: String(r.n), barS: 'width:' + (r.n / topR[0].n * 100).toFixed(1) + '%' })),
+      recent,
+      shOn: !!sr, S, closeSh: () => set({ sh: null }),
+      addOn: D0.dlg === 'add', D,
+      openAdd: () => set({ dlg: 'add', sh: null, f: { t: '', meal: 'Obiad', time: '', srv: 1, ings: [], q: '', st: '' } }),
+      closeDlg: () => set({ dlg: null, f: null }),
+      prodOn: D0.dlg === 'product', E,
+      openProd: () => set({ dlg: 'product', sh: null, pf: { t: '', u: 'g', k: '', b: '', f: '', c: '' } }),
+      closeProd: () => set(pf.ret === 'add' ? { dlg: 'add', pf: null } : { dlg: null, pf: null }),
+      tdOn: D0.dlg === 'today' && !!td, T, closeTd: () => set({ dlg: null, td: null }),
+      dlgKey: (e) => { if (e && e.key === 'Escape') { e.stopPropagation(); set(D0.dlg === 'product' && pf.ret === 'add' ? { dlg: 'add', pf: null } : { dlg: null, sh: null }); } },
+      escKey: (e) => { if (e && e.key === 'Escape') set({ dlg: null, sh: null }); },
+      toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
+      undo: () => { const l = st.last || {}; set({ favs: l.favs, added: l.added || [], addedP: l.addedP || [], recentAdd: l.recentAdd || [], todayK: l.todayK || 0, toast: null, last: null, canUndo: false }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

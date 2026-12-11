@@ -1,0 +1,1203 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Dziś · rhytm (przyrząd, propozycja)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=DM+Sans:opsz,wght@9..40,400..700&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;min-height:100%;background:#fafafa}
+a{color:#2f5239}a:hover{color:#1f3a28}
+.cm{display:flex;flex-wrap:wrap;align-items:stretch;min-height:100vh;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:20px;color:#18181b;background:#fafafa;-webkit-font-smoothing:antialiased}
+.cm *{box-sizing:border-box}
+.cm button{font:inherit}
+.num{font-variant-numeric:tabular-nums}
+.mut{color:#52525b}
+.sm{font-size:13px;line-height:18px}
+.xs{font-size:12px;line-height:16px}
+.cm a:focus-visible,.cm button:focus-visible{outline:2px solid #3f7350;outline-offset:2px}
+
+/* sidebar (shadcn sidebar-07) */
+.sb{flex:1 1 240px;max-width:256px;min-width:220px;background:#fff;border-right:1px solid #ececef;padding:12px 8px;display:flex;flex-direction:column;gap:2px}
+.sb-ws{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;border:0;background:transparent;width:100%;text-align:left;cursor:pointer;color:#18181b}
+.sb-ws:hover{background:#f4f4f5}
+.logo{width:28px;height:28px;border-radius:8px;background:#18181b;display:grid;grid-template-columns:repeat(3,4px);gap:2px;place-content:center;flex:none}
+.logo i{width:4px;height:4px;border-radius:1px;background:#f6e7a6}
+.logo i:nth-child(2n){background:#a8c7b0}
+.sb-search{display:flex;align-items:center;gap:8px;height:34px;margin:8px 0 10px;padding:0 10px;border:1px solid #ececef;border-radius:8px;color:#71717a;text-decoration:none;background:#fff}
+.kbd{margin-left:auto;font-size:11px;line-height:16px;padding:0 5px;border:1px solid #e4e4e7;border-radius:4px;color:#71717a;background:#fafafa}
+.sb-i{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:8px;color:#3f3f46;text-decoration:none;font-weight:500}
+.sb-i:hover{background:#f4f4f5;color:#18181b}
+.sb-i[aria-current="page"]{background:#fff;color:#18181b;box-shadow:0 0 0 1px #e4e4e7,0 1px 2px rgba(0,0,0,.05)}
+.sb-i svg{flex:none;color:#71717a}
+.sb-i[aria-current="page"] svg{color:#2f5239}
+.sb-c{margin-left:auto;font-size:12px;color:#71717a;font-variant-numeric:tabular-nums}
+.sb-g{display:flex;align-items:center;justify-content:space-between;padding:16px 8px 4px;font-size:12px;font-weight:500;color:#71717a}
+.sb-g button{border:0;background:transparent;color:#71717a;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;cursor:pointer}
+.sb-g button:hover{background:#f4f4f5;color:#18181b}
+.sb-sp{flex:1}
+.sb-u{display:flex;align-items:center;gap:10px;padding:8px;margin-top:8px;border-top:1px solid #f0f0f2}
+.av{width:30px;height:30px;border-radius:50%;background:#e7efe9;color:#2f5239;display:grid;place-items:center;font-weight:600;font-size:13px;flex:none}
+
+/* top bar */
+.main{flex:999 1 640px;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:10px 28px;background:#fff;border-bottom:1px solid #ececef}
+.crumb{display:flex;align-items:center;gap:8px;color:#71717a}
+.crumb b{color:#18181b;font-weight:500}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;color:#18181b;text-decoration:none;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#f4f4f5;color:#18181b}
+.btn.p{background:#18181b;border-color:#18181b;color:#fff}
+.btn.p:hover{background:#27272a;color:#fff}
+.btn.g{border-color:transparent;background:transparent}
+.btn.g:hover{background:#f4f4f5}
+.btn.ic{width:34px;padding:0;justify-content:center}
+.btn.s{height:30px;padding:0 10px;font-size:13px}
+.btn.s.ic{padding:0}
+.btn svg{flex:none}
+.btn.lime{background:#f6e7a6;border-color:#ecd77d;color:#3d3206}
+.btn.lime:hover{background:#f1dd86;color:#3d3206}
+
+.page{padding:24px 28px 40px;display:flex;flex-direction:column;gap:20px}
+.sb-p{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px 0 12px;border-radius:8px}
+.sb-p:hover{background:#f4f4f5}
+.sb-pc{flex:none;width:16px;height:16px;padding:0;display:grid;place-items:center;border:1.5px solid #c4c4cc;border-radius:5px;background:#fff;color:transparent;cursor:pointer;transition:all .15s}
+.sb-pc:hover{border-color:#3f7350}
+.sb-pc[aria-checked="true"],.sb-pc[data-on="true"]{background:#3f7350;border-color:#3f7350;color:#fff}
+.sb-pc[aria-disabled="true"]{opacity:.4;border-style:dashed;cursor:not-allowed}
+.sb-pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3f3f46;text-decoration:none;font-size:13px}
+.sb-pn:hover{color:#18181b;text-decoration:underline}
+.sb-ps{display:inline-flex;align-items:center;gap:2px;font-size:12px}
+.sb-pe{margin:2px 8px 0 12px}
+.sb-ps svg{display:none}
+.sb-ps::after{content:" d";color:#a1a1aa;font-weight:400}
+.sb-ps{font-family:"Geist Mono",ui-monospace,monospace;font-weight:600}
+
+/* ===== Dziś „przyrząd” (propozycja 9.12): mono + kratki + jeden akcent ===== */
+.cm{background:#fafafa}
+.mono{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.kk{font-family:"Geist Mono",ui-monospace,monospace;font-size:11px;line-height:14px;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.kk b{color:#18181b;font-weight:500}
+.dz{display:flex;flex-direction:column;gap:16px}
+.pn{background:#fff;border:1px solid #e6e6e3;border-radius:8px}
+.pn-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px dashed #e6e6e3}
+.up{color:#2f5239}.dn{color:#b42318}.ac{color:#d0682a}
+/* masthead */
+.mh{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.mh h1{margin:6px 0 0;font-size:44px;line-height:46px;font-weight:500;letter-spacing:-.04em}
+.mh h1 span{color:#b4b4b0;font-weight:500}
+/* odczyt */
+.ro{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.ro>div{padding:14px 16px 16px;border-left:1px solid #ececea;min-width:0;display:flex;flex-direction:column;gap:6px}
+.ro>div:first-child{border-left:0}
+.ro-v{font-size:34px;line-height:36px;font-weight:600;letter-spacing:-.04em;white-space:nowrap}
+.ro-v small{font-family:"Geist Mono",ui-monospace,monospace;font-size:12px;font-weight:400;letter-spacing:0;color:#8a8a86;margin-left:3px}
+.ro-s{font-size:13px;line-height:18px;font-weight:500;color:#52525b}
+.ro-c{position:relative;cursor:default;outline:none}
+.ro-c:hover,.ro-c:focus-visible{background:#fafaf8}
+.ro-c:focus-visible{box-shadow:inset 0 0 0 2px #1f3a2b}
+.ro-tip{position:absolute;left:12px;top:calc(100% - 6px);z-index:10;width:max-content;max-width:240px;display:none;flex-direction:column;gap:2px;padding:10px 12px;border-radius:6px;background:#18181b;color:#e4e4e7;font-size:12px;line-height:17px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.ro-tip b{font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:#a1a1aa}
+.ro-c:hover .ro-tip,.ro-c:focus-visible .ro-tip{display:flex}
+.ro{overflow:visible}
+.pn{position:relative}
+.pn:hover,.pn:focus-within{z-index:30}
+.mt{display:grid;grid-template-columns:repeat(10,1fr);gap:0;border-radius:2px;overflow:hidden}
+.mt i{height:6px;background:#ececea}
+.mt i.d{background:#1f3a2b}.mt i.p{background:#cfdcd2}.mt i.w{background:#d0682a}
+/* oś dnia */
+.ax{padding:8px 16px 0}
+.ax-r{position:relative;height:20px;margin-left:88px}
+.ax-r span{position:absolute;top:2px;transform:translateX(-50%);font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;color:#8a8a86}
+.ax-l{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;border-top:1px solid #f0f0ee}
+.ax-ln{font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;letter-spacing:.06em;color:#71717a}
+.ax-t{position:relative;height:44px;background-image:linear-gradient(90deg,#f2f2f0 1px,transparent 1px);background-size:calc(100% / 9) 100%}
+.ax-t.s{height:30px}
+.ax-past{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(90deg,rgba(24,24,27,.025) 0 2px,transparent 2px 4px)}
+.blk{position:absolute;top:9px;height:26px;display:block;padding:0 7px;border:0;font:inherit;font-size:11.5px;font-weight:500;text-align:left;white-space:nowrap;border-radius:3px;background:var(--c);color:#18181b;cursor:pointer;transition:transform .12s,box-shadow .12s,opacity .12s}
+.blk .bt{display:block;overflow:hidden;text-overflow:ellipsis;line-height:26px}
+.ax-t:hover .blk{opacity:.55}
+.ax-t .blk:hover,.ax-t .blk:focus-visible,.ax-t .blk[aria-expanded="true"]{opacity:1;z-index:4;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #18181b;outline:none}
+.blk .bh{position:absolute;left:0;bottom:calc(100% + 6px);display:none;flex-direction:column;gap:1px;padding:6px 9px;border-radius:5px;background:#18181b;color:#e4e4e7;font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;line-height:14px;white-space:nowrap;z-index:6;pointer-events:none}
+.blk .bh b{font-family:"Inter",system-ui,sans-serif;font-size:12px;font-weight:600;color:#fff}
+.blk:hover .bh,.blk:focus-visible .bh{display:flex}
+.blk[aria-expanded="true"] .bh{display:none}
+.bp-x{position:fixed;inset:0;z-index:7}
+.bp{position:absolute;top:calc(100% - 4px);z-index:8;width:280px;padding:14px 16px 12px;background:#fff;border:1px solid #e4e4e7;border-radius:8px;box-shadow:0 18px 40px rgba(16,24,40,.18);display:flex;flex-direction:column;gap:2px;animation:rise .18s cubic-bezier(.16,1,.3,1) both}
+.bp h4{margin:4px 0 0;font-size:16px;line-height:22px;font-weight:500;letter-spacing:-.01em}
+.bp-w{font-size:12px;color:#71717a}
+.bp-c{position:absolute;top:8px;right:8px;width:26px;height:26px;padding:0;border:0;border-radius:6px;background:transparent;color:#71717a;cursor:pointer;display:grid;place-content:center}
+.bp-c svg{display:block}
+.bp-c:hover{background:#f4f4f5}
+.bp-l{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.bp-l li{display:flex;align-items:center;gap:8px;font-size:13px}
+.bp-l li.dn{color:#a1a1aa;text-decoration:line-through}
+.bp-e{margin:10px 0 0;font-size:13px;color:#71717a}
+.bp-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid #f0f0ee}
+.blk em{font-style:normal;font-family:"Geist Mono",ui-monospace,monospace;font-size:10px;color:#8a8a86}
+.blk.plan{background:#fff;border:1px dashed #b9b9b4;color:#52525b;background-image:none;line-height:24px}
+.blk.plan .bt{line-height:24px}
+.blk.pend{background:#fff;box-shadow:inset 0 0 0 1.5px var(--c);padding-right:16px}
+.blk.pend::after{content:"?";position:absolute;right:5px;top:0;line-height:26px;font-family:"Geist Mono",ui-monospace,monospace;font-size:11px;font-weight:600;color:#d0682a}
+.blk.live{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #d0682a}
+.hk{position:absolute;top:7px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px}
+.hk-tip{position:absolute;right:-8px;bottom:calc(100% + 8px);font-family:"Inter",system-ui,sans-serif !important;font-size:12px !important;display:none;padding:6px 12px;border-radius:6px;background:#18181b;color:#fafafa !important;font-size:12px;line-height:16px;white-space:nowrap;z-index:6;pointer-events:none}
+.hk-tip::after{content:"";position:absolute;right:11px;bottom:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
+.hk:hover .hk-tip,.hk:focus-within .hk-tip{display:block}
+.hk span{font-family:"Geist Mono",ui-monospace,monospace;font-size:9.5px;line-height:11px;color:#71717a;white-space:nowrap;text-align:center}
+.ax-ln small{display:block;margin-top:3px;font-size:9.5px;letter-spacing:0;color:#a1a1aa}
+.ax-ln small.on{color:#2f5239}
+.hk.on span{color:#a1a1aa;text-decoration:line-through}
+.slp{position:absolute;top:9px;bottom:9px;background:#d9dfe9;border-radius:2px}
+.slp.p{background:#fff;border:1px dashed #b9c3d3;background-image:none}
+.now{position:absolute;top:-20px;bottom:0;width:0;border-left:1.5px solid #d0682a;z-index:3}
+.now b{position:absolute;top:0;left:4px;font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;color:#d0682a}
+.tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:24px;margin-top:4px;padding:14px 16px;border-top:1px dashed #e6e6e3}
+.tr h3{margin:2px 0 0;font-size:18px;line-height:24px;font-weight:500;letter-spacing:-.02em}
+.flap{display:flex;gap:3px;align-items:center}
+.flap i{display:grid;place-items:center;width:26px;height:36px;border-radius:3px;background:#1f3a2b;color:#f6f6f4;font-style:normal;font-family:"Geist Mono",ui-monospace,monospace;font-size:20px;font-weight:500;position:relative}
+.flap i::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid rgba(0,0,0,.35)}
+.flap span{font-family:"Geist Mono",ui-monospace,monospace;font-size:20px;color:#1f3a2b}
+.tk{display:flex;flex-direction:column;gap:6px;min-width:120px}
+/* tydzień */
+.wk{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.wk th{padding:8px 6px;font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;font-weight:400;letter-spacing:.05em;text-transform:uppercase;color:#71717a;text-align:center}
+.wk th:first-child{text-align:left;padding-left:16px}
+.wk td{padding:3px;text-align:center}
+.wk td:first-child{text-align:left;padding-left:16px;font-size:12.5px;white-space:nowrap}
+.wk td:first-child i{display:inline-block;width:9px;height:9px;margin-right:8px;border-radius:3px;background:var(--c)}
+.wk .cl{display:grid;place-items:center;height:28px;border-radius:4px;font-family:"Geist Mono",ui-monospace,monospace;font-size:12px;color:#18181b}
+.wk .cl.z{color:#c4c4c0}
+.wk .cl.f{color:#a1a1aa}
+.wk .td{background:#f1f1ee;font-weight:600}
+.wk td{border-bottom:1px solid #f4f4f2}
+.wk tr.sm td{border-top:1px solid #e6e6e3;padding-top:6px}
+.wk tr.sm .cl{font-weight:600}
+.wk .sg{font-family:"Geist Mono",ui-monospace,monospace;font-size:12px;text-align:right;padding-right:16px;white-space:nowrap}
+.wk .sg em{font-style:normal;color:#a1a1aa}
+/* nawyki */
+.hb{width:100%;border-collapse:collapse}
+.hb td{padding:7px 8px;border-top:1px solid #f0f0ee;vertical-align:middle;white-space:nowrap}
+.hb td:first-child{padding-left:16px;width:28px}
+.hb td:last-child{padding-right:16px}
+.hb .nm{font-size:13px;font-weight:500}
+.hb .nm small{display:block;font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;font-weight:400;color:#8a8a86}
+.ck{width:16px;height:16px;flex:none;padding:0;border:1px solid #e4e4e7;border-radius:4px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);display:grid;place-content:center;color:transparent;cursor:pointer;transition:box-shadow .15s}
+.ck svg{display:block}
+.ck:focus-visible{outline:none;border-color:#3f7350;box-shadow:0 0 0 3px rgba(63,115,80,.25)}
+.ck[aria-pressed="true"]{background:#3f7350;border-color:#3f7350;color:#fff}
+.st14{display:grid;grid-template-columns:repeat(14,10px);gap:2px}
+.st14 i{height:14px;background:#ececea}
+.st14 i.d{background:#1f3a2b}.st14 i.t{box-shadow:inset 0 0 0 1.5px #18181b}.st14 i.t.d{box-shadow:inset 0 0 0 1.5px #d0682a}
+.hb .r{text-align:right;font-family:"Geist Mono",ui-monospace,monospace;font-size:12px}
+.hb .r em{font-style:normal;color:#a1a1aa}
+/* nawyki — czytelne dla każdego */
+.pn-h2{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:14px 16px 10px}
+.pn-h2 h2{margin:2px 0 0;font-size:17px;line-height:22px;font-weight:500;letter-spacing:-.01em}
+.hb-sub{display:block;margin-top:2px;font-size:13px;color:#52525b}
+.hb th{padding:6px 8px;border-top:1px solid #ececea;font-size:12px;font-weight:500;color:#71717a;text-align:left;white-space:nowrap}
+.hb th:first-child{padding-left:16px}.hb th:last-child{padding-right:16px}
+.hb th.c,.hb td.c{text-align:center}
+.hb th.r{text-align:right}
+.wd{display:flex;justify-content:center;gap:6px;margin-top:4px}
+.wd i{width:16px;font-style:normal;font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;color:#a1a1aa;text-align:center}
+.wd i.t{color:#18181b;font-weight:600}
+.d7{display:inline-flex;gap:6px}
+.d7 i{width:16px;height:16px;border-radius:4px;background:#ececea}
+.d7 i.d{background:#3f7350}
+.d7 i.t{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #18181b}
+.d7 i.n{background:#fff;box-shadow:inset 0 0 0 1.5px #e4e4e7}
+.hb .r{font-family:inherit;font-size:13px;color:#52525b}
+.hb .r b{font-weight:600;color:#18181b}
+.pc{display:inline-flex;align-items:center;gap:8px}
+.pc-t{width:56px;height:6px;border-radius:3px;background:#ececea;overflow:hidden}
+.pc-t i{display:block;height:100%;background:#3f7350}
+.pc b.lo{color:#b45309}
+.hb tr.left .nm small{color:#b45309}
+.hb .nm small{font-family:inherit;font-size:12px;color:#71717a}
+.hb-f{margin:0;padding:10px 16px 14px;border-top:1px solid #f0f0ee;font-size:12px;color:#71717a}
+/* prawa kolumna */
+.q{list-style:none;margin:0;padding:6px 0}
+.q li{display:grid;grid-template-columns:44px 8px minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 16px;font-size:13px}
+.q li .t{font-family:"Geist Mono",ui-monospace,monospace;font-size:11.5px;color:#71717a}
+.q li i{width:8px;height:8px;background:var(--c)}
+.q li b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q li .m{font-family:"Geist Mono",ui-monospace,monospace;font-size:11px;color:#71717a;white-space:nowrap}
+.q li.lv .m{color:#d0682a}
+.q .sep{display:block;padding:10px 16px 4px;border-top:1px dashed #e6e6e3;margin-top:4px}
+.q .ok,.q .no{width:28px;height:28px;padding:0;border:1px solid #e4e4e7;background:#fff;border-radius:6px;display:grid;place-content:center;cursor:pointer}
+.q .ok svg,.q .no svg{display:block}
+.q .ok:hover,.q .no:hover{background:#f4f4f5}
+.q .ok{color:#2f5239}.q .no{color:#b42318}
+.q .pb{display:flex;gap:4px}
+.wn{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.wn-row{display:grid;grid-template-columns:78px minmax(0,1fr) 40px;align-items:center;gap:8px;font-family:"Geist Mono",ui-monospace,monospace;font-size:11px;color:#52525b}
+.wn-row b{text-align:right;color:#18181b;font-weight:600}
+.cb{display:grid;grid-template-columns:repeat(20,1fr);gap:0;border-radius:2px;overflow:hidden}
+.cb i{height:8px;background:#ececea}
+.cb i.d{background:#1f3a2b}.cb i.w{background:#d0682a}
+.wn p{margin:0;font-size:13px;line-height:19px}
+.wn-b{display:flex;gap:6px;align-items:center}
+.wq{position:relative}
+.sg-w{position:relative;display:inline-flex}
+.sg-tip{position:absolute;left:0;top:calc(100% + 8px);z-index:10;width:260px;display:none;flex-direction:column;gap:2px;padding:10px 12px;border-radius:6px;background:#18181b;color:#e4e4e7;font-size:12px;line-height:17px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.sg-tip b{font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:#a1a1aa}
+.sg-w:hover .sg-tip,.sg-w:focus-within .sg-tip{display:flex}
+.wq-x{position:fixed;inset:0;z-index:5}
+.wq-p{position:absolute;right:0;bottom:calc(100% + 8px);z-index:6;width:280px;padding:12px 14px;background:#fff;border:1px solid #e4e4e7;border-radius:6px;box-shadow:0 14px 34px rgba(16,24,40,.16);font-family:"Geist Mono",ui-monospace,monospace;font-size:11px;line-height:17px;color:#52525b;display:flex;flex-direction:column;gap:2px}
+.wq-p b{color:#18181b}
+.sl{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.sl-c{position:relative;display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:80px}
+.sl-c::after{content:"cel 8:00";position:absolute;left:0;right:0;bottom:64px;border-top:1px dashed #8a8a86;font-family:"Geist Mono",ui-monospace,monospace;font-size:9.5px;line-height:12px;color:#71717a;text-align:right;padding-top:1px}
+.sl-c span{display:flex;flex-direction:column-reverse;gap:0;height:100%}
+.sl-c span i:last-child{border-radius:2px 2px 0 0}
+.sl-c span i{height:4px;background:#cfd6e2}
+.sl-c span.lo i{background:#e3c79c}.sl-c span.t i{background:#1f3a2b}
+
+.rn{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;font-size:13px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.rise{animation:rise .5s cubic-bezier(.16,1,.3,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.rise{animation:none}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;padding:10px 14px;border-radius:6px;background:#18181b;color:#fff;font-family:"Geist Mono",ui-monospace,monospace;font-size:12px}
+@media (max-width:1180px){.cols{grid-template-columns:minmax(0,1fr)}.ro{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* ===== 02 · przebieg dnia (wariant B, interaktywny) ===== */
+@keyframes grow{from{transform:scaleX(0)}to{transform:none}}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:none}}
+@keyframes flash{0%{background:rgba(63,115,80,.14)}100%{background:transparent}}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(24,24,27,.35)}100%{box-shadow:0 0 0 8px rgba(24,24,27,0)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(208,104,42,.25)}50%{box-shadow:0 0 0 6px rgba(208,104,42,.08)}}
+@keyframes popin{from{opacity:0;transform:translateY(-4px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes zoom{from{opacity:0;transform:translate(-50%,-50%) scale(.95)}to{opacity:1;transform:translate(-50%,-50%)}}
+@keyframes gone{0%{opacity:1;max-height:48px}60%{opacity:0;max-height:48px}100%{opacity:0;max-height:0;min-height:0;padding-top:0;padding-bottom:0;border-top-width:0}}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.lg-sum{transition:color .2s}
+.lg-o{padding:14px 24px 6px}
+.lg-bar{position:relative;height:10px;border-radius:999px;background:rgba(0,0,0,.05);overflow:hidden}
+.lg-bar .sg{position:absolute;top:0;bottom:0;border-radius:2px;transform-origin:left;animation:grow .7s cubic-bezier(.16,1,.3,1) both;transition:left .4s,width .4s,opacity .3s}
+.lg-bar .sg.plan{opacity:.45}
+.lg-bar .sg.pend{opacity:.7}
+.lg-bar .sg.miss{opacity:.35;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.7) 0 2px,transparent 2px 5px) !important}
+.lg-bar .sg.part{background-image:linear-gradient(90deg,transparent 50%,rgba(255,255,255,.55) 50%)}
+.lg-bar .sg.out{opacity:0;width:0 !important}
+.lg-bar .sg.live{box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.lg-bar .lg-past{position:absolute;left:0;top:0;bottom:0;background:rgba(0,0,0,.04)}
+.lg-now{position:absolute;top:-2px;bottom:-2px;width:2px;background:#d0682a;transform:translateX(-1px)}
+.lg-hr{position:relative;height:16px;margin-top:4px}
+.lg-hr span{position:absolute;transform:translateX(-50%);font-family:"Geist Mono",ui-monospace,monospace;font-size:11px;color:#8a8a86}
+.lg-hr span.f{left:0;transform:none}.lg-hr span.l{left:auto;right:0;transform:none}
+.lg{list-style:none;margin:0;padding:4px 0 8px}
+.lg-r{position:relative;display:grid;grid-template-columns:104px 24px minmax(0,1fr) 120px 48px 232px;grid-template-rows:48px auto;align-items:center;column-gap:12px;min-height:48px;padding:0 24px;border-top:1px solid var(--bd);font-size:14px;animation:rise .4s cubic-bezier(.16,1,.3,1) both;transition:background .2s}
+.lg-r:first-child{border-top:0}
+.lg-r:hover{background:rgba(0,0,0,.02)}
+.lg-r.fl{animation:flash 1.6s ease-out both}
+.lg-r.gone{animation:gone .7s ease-in forwards;overflow:hidden;pointer-events:none}
+.lg-r.hid{display:none}
+.ready .rise,.ready .lg-r,.ready .lg-bar .sg{animation:none}
+.ready .lg-r.fl{animation:flash 1.6s ease-out both}.ready .lg-r.gone{animation:gone .7s ease-in forwards}
+.lg-r.menu,.lg-r.mv{z-index:21}
+.lg-tm{font-size:12.5px;color:#52525b;white-space:nowrap;transition:color .2s}
+.lg-ld{display:grid;place-items:center}
+.lg-ld .lst,.lg-ld .ck{display:none}
+.lst{position:relative;width:16px;height:16px;border-radius:999px;display:grid;place-content:center;color:transparent;border:1px solid var(--inp);background:#fff;transition:background .2s,border-color .2s}
+.lst svg{display:block;width:10px;height:10px}
+.lg-r.b .lst,.lg-r.s .lst{display:grid}
+.lg-r.done .lst{background:#3f7350;border-color:#3f7350;color:#fff}
+.lg-r.fl .lst,.lg-r.fl .ck svg{animation:pop .35s cubic-bezier(.34,1.56,.64,1)}
+.lg-r.part .lst{border-color:#3f7350;background:linear-gradient(90deg,#3f7350 50%,#fff 50%)}
+.lg-r.miss .lst{border-color:#b42318;background:#fff}
+.lg-r.miss .lst svg{display:none}.lg-r.miss .lst::after{content:"";width:8px;height:1.5px;background:#b42318}
+.lg-r.pend .lst{border-color:#d08a2a}.lg-r.pend .lst svg{display:none}.lg-r.pend .lst::after{content:"?";font-size:10px;line-height:10px;font-weight:600;color:#b45309}
+.lg-r.live .lst{border:0;background:#d0682a;animation:pulse 1s ease-in-out infinite}
+.lg-r.plan .lst{border-style:dashed}
+.lg-r.s:not(.plan) .lst{background:#c3ccdb;border-color:#c3ccdb;color:#fff}
+.lg-r.h .ck{display:grid}
+.ck[aria-pressed="true"]{transition:background .15s,border-color .15s}
+.lg-n{display:flex;align-items:center;gap:10px;min-width:0;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:default}
+.lg-r.has .lg-n,.lg-r.h .lg-n{cursor:pointer}
+.lg-r.has .lg-n:hover b{text-decoration:underline;text-underline-offset:3px;text-decoration-color:#d4d4d8}
+.lg-n b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .2s}
+.lg-cat{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#71717a;white-space:nowrap}
+.lg-cat i{width:8px;height:8px;border-radius:3px}
+.lg-chev{display:none;flex:none;color:#a1a1aa;transition:transform .25s}
+.lg-r.has .lg-chev{display:block}
+.lg-r.open .lg-chev{transform:rotate(180deg)}
+.lg-tk{display:grid;grid-template-columns:minmax(0,1fr) 34px;align-items:center;gap:8px;font-size:12px;color:#52525b}
+.lg-tk .mono{text-align:right}
+.lg-r:not(.has) .lg-tk{visibility:hidden}
+.lg-d{font-size:12.5px;color:#52525b;text-align:right}
+.lg-i{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:16px;font-size:12px;color:#71717a;white-space:nowrap}
+.lg-m{transition:color .2s}
+.lg-i .pb,.lg-fin,.lg-more,.lg-mv,.lg-pop{display:none !important}
+.lg-r.pend:not(.gone) .lg-i .pb{display:flex !important;gap:4px}
+.lg-fin+.lg-more{margin-left:-10px}
+.lg-r.pend .lg-m{color:#b45309}
+.lg-r.live .lg-fin,.lg-r.live .lg-more{display:inline-flex !important}
+.lg-more{width:32px;padding:0 !important;justify-content:center}
+.lg-r.live .lg-m{color:#d0682a;font-weight:500;font-variant-numeric:tabular-nums}
+.lg-r.live.over .lg-m{color:#b42318}
+.lg-r.plan:hover .lg-mv,.lg-r.plan.mv .lg-mv,.lg-r.miss .lg-mv,.lg-r.pend:hover .lg-mv{display:inline-flex !important}
+.lg-r.pend:hover .lg-m{display:none}
+.lg-r.done .lg-m,.lg-r.h.on .lg-m,.lg-r.part .lg-m{color:#2f5239}
+.lg-r.part .lg-m{color:#8a6a1f}
+.lg-r.miss .lg-m{color:#b42318}
+.lg-r.next .lg-m{color:#18181b;font-weight:500}
+.lg-r .pb .ok,.lg-r .pb .no{width:32px;height:32px;padding:0;border:1px solid var(--inp);border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);display:grid;place-content:center;cursor:pointer;transition:background .15s}
+.lg-r .pb .ok:hover{background:rgba(63,115,80,.08)}.lg-r .pb .no:hover{background:rgba(180,35,24,.06)}
+.lg-r .pb .ok{color:#2f5239}.lg-r .pb .no{color:#b42318}
+.lg-r .pb svg{display:block}
+.lg-r.live{background:rgba(208,104,42,.05);box-shadow:inset 3px 0 0 #d0682a}
+.lg-r.live .lg-tm{color:#d0682a}
+.lg-r.alldone .lg-fin{animation:ring 1s ease-out infinite}
+.lg-r.done .lg-n b,.lg-r.h.on .lg-n b,.lg-r.part .lg-n b{color:#52525b}
+.lg-r.miss .lg-n b{color:#71717a;text-decoration:line-through;text-decoration-color:#d4d4d8}
+.lg-r.fut .lg-tm{color:#8a8a86}
+.lg-r.h .lg-n b,.lg-r.s .lg-n b{font-weight:400}
+.lg-r.h{min-height:40px;grid-template-rows:40px}
+.lg-tbar{display:none;position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(208,104,42,.12)}
+.lg-tbar i{display:block;height:100%;background:#d0682a;transition:width 1s linear}
+.lg-r.live .lg-tbar{display:block}
+/* rozwinięcie zadań */
+.lg-x{grid-column:3 / -1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s cubic-bezier(.16,1,.3,1)}
+.lg-r.open .lg-x{grid-template-rows:1fr}
+@keyframes expand{from{grid-template-rows:0fr}to{grid-template-rows:1fr}}
+.lg-r.xin .lg-x{animation:expand .3s cubic-bezier(.16,1,.3,1)}
+.lg-xi{overflow:hidden;min-height:0}
+.lg-tl{list-style:none;margin:0;padding:2px 0 12px;display:flex;flex-direction:column;gap:8px}
+.lg-tl li{display:flex;align-items:center;gap:8px;font-size:13px;transition:color .2s}
+.lg-tl li.dn{color:#a1a1aa;text-decoration:line-through}
+.lg-hint{display:none;align-items:center;gap:12px;margin:0 0 14px;padding:8px 8px 8px 12px;border:1px solid rgba(63,115,80,.25);border-radius:8px;background:rgba(63,115,80,.06);font-size:13px;color:#2f5239}
+.lg-r.alldone .lg-hint{display:flex}
+.lg-hint span{flex:1}
+/* menu i okienko przeniesienia (DropdownMenu, Popover) */
+.lg-scrim{position:fixed;inset:0;z-index:20}
+.lg-pop{position:absolute;top:calc(100% + 4px);right:0;z-index:22;flex-direction:column;align-items:stretch;padding:4px;min-width:224px;border:1px solid var(--bd);border-radius:8px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);white-space:normal}
+.lg-r.pin .lg-pop{animation:popin .16s cubic-bezier(.16,1,.3,1) both}
+.lg-r.menu .lg-menu,.lg-r.mv .lg-slots{display:flex !important}
+.lg-menu button{display:flex;align-items:center;justify-content:space-between;gap:12px;height:32px;padding:0 8px;border:0;border-radius:4px;background:none;font:inherit;font-size:14px;color:#18181b;text-align:left;cursor:pointer}
+.lg-menu button:hover,.lg-menu button:focus-visible{background:rgba(0,0,0,.04);outline:none}
+.lg-menu small{font-size:11.5px;color:#8a8a86}
+.lg-menu .dg{color:#b42318}
+.lg-sep{height:1px;margin:4px -4px;background:var(--bd)}
+.lg-slots{width:288px;padding:12px;gap:6px}
+.lg-slots .kk{padding:0 4px 4px}
+.lg-slot{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border:1px solid var(--bd);border-radius:6px;background:#fff;font:inherit;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
+.lg-slot:hover{background:rgba(0,0,0,.03)}
+.lg-slot b{font-size:13.5px;font-weight:500;color:#18181b}
+.lg-slot small{font-size:12px;color:#71717a}
+.lg-slot.rec{border-color:rgba(63,115,80,.35);background:rgba(63,115,80,.05)}
+.lg-slot.rec small{color:#2f5239}
+.lg-cal{padding:6px 4px 2px;font-size:12.5px;color:#52525b;text-decoration:none}
+.lg-cal:hover{color:#18181b}
+/* Dialog */
+.dlg-o{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5)}
+.dlg-o.in{animation:fade .2s both}
+.dlg{position:fixed;left:50%;top:50%;z-index:41;transform:translate(-50%,-50%);width:480px;display:flex;flex-direction:column;gap:10px;padding:24px;border:1px solid var(--bd);border-radius:10px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.dlg.in{animation:zoom .2s cubic-bezier(.16,1,.3,1) both}
+.dlg h3{margin:0;font-size:18px;line-height:24px;font-weight:500;letter-spacing:-.01em}
+.dlg-d{margin:0 0 6px;font-size:14px;color:#6b6b73}
+.dlg-c{position:absolute;top:12px;right:12px}
+.dlg-l{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:8px}
+.dlg-l li{display:flex;align-items:center;gap:8px;font-size:14px}
+.dlg-l li.dn{color:#a1a1aa;text-decoration:line-through}
+.dlg-rest{display:flex;flex-direction:column;gap:10px}
+.dlg.all .dlg-rest{display:none}
+.rg{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+.rgi{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--bd);border-radius:8px;background:#fff;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.rgi:hover{background:rgba(0,0,0,.02)}
+.rgi[aria-checked="true"]{border-color:#18181b}
+.rgd{flex:none;width:16px;height:16px;margin-top:2px;border-radius:999px;border:1px solid var(--inp);box-shadow:0 1px 2px rgba(0,0,0,.05);display:grid;place-content:center}
+.rgi[aria-checked="true"] .rgd{border-color:#18181b}
+.rgi[aria-checked="true"] .rgd::after{content:"";width:8px;height:8px;border-radius:999px;background:#18181b}
+.rgi b{display:block;font-size:14px;font-weight:500}
+.rgi small{display:block;margin-top:2px;font-size:12.5px;color:#71717a}
+.tg{display:inline-flex;align-self:flex-start;border:1px solid var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05);overflow:hidden}
+.tg button{height:32px;padding:0 12px;border:0;border-left:1px solid var(--inp);background:#fff;font:inherit;font-size:13.5px;color:#52525b;cursor:pointer;transition:background .15s,color .15s}
+.tg button:first-child{border-left:0}
+.tg button[aria-checked="true"]{background:rgba(0,0,0,.06);color:#18181b;font-weight:500}
+.dlg-ok{display:none;align-items:center;gap:8px;margin:0;padding:10px 12px;border-radius:8px;background:rgba(63,115,80,.08);color:#2f5239;font-size:14px}
+.dlg.all .dlg-ok{display:flex}
+.dlg-b{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+/* Toast (Sonner) */
+.toast{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:8px;font-family:"Inter",system-ui,sans-serif;font-size:13.5px;box-shadow:0 10px 15px -3px rgba(0,0,0,.2)}
+.toast.in{animation:toastin .25s cubic-bezier(.16,1,.3,1) both}
+.toast .tb{height:28px;padding:0 10px;border:0;border-radius:6px;background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.toast .tb:hover{background:rgba(255,255,255,.24)}
+.ovl{position:absolute;inset:0;z-index:70;pointer-events:none}
+.cm{position:relative}
+/* ===== tryby: belki, „Jak poszło?”, okna przeniesienia i podsumowania ===== */
+.ban{margin:0 24px 8px;padding:14px 16px;border:1px solid var(--bd);border-radius:8px;background:rgba(0,0,0,.02)}
+.ban.eve{border-color:rgba(208,104,42,.3);background:rgba(208,104,42,.05)}
+.ban.eve.done{border-color:rgba(63,115,80,.3);background:rgba(63,115,80,.06)}
+.ban-h{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.ban-t{display:flex;flex-direction:column;gap:2px}
+.ban-t b{font-size:16px;font-weight:600;letter-spacing:-.01em}
+.ban-t p{margin:0;font-size:13.5px;color:#52525b}
+.ban.eve .ban-t .kk{color:#b45309}.ban.eve.done .ban-t .kk{color:#2f5239}
+.ban-a{display:flex;gap:8px;flex:none}
+.ban-k{display:block;margin:14px 0 6px}
+.ban-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;border-top:1px solid var(--bd)}
+.ban-i{display:grid;grid-template-columns:8px minmax(0,180px) minmax(0,1fr) auto;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid var(--bd);font-size:14px}
+.ban-i:last-child{border-bottom:0}
+.ban-i i{width:8px;height:8px;border-radius:3px}
+.ban-i b{font-weight:500}
+.ban-i span{font-size:12px;color:#71717a}
+.ban-i.on span{color:#2f5239}
+.ban-i .btn[aria-pressed="true"]{background:rgba(63,115,80,.08);border-color:rgba(63,115,80,.35);color:#2f5239}
+.lg-ask{display:none;align-items:center;gap:8px;margin:0 0 14px;padding:8px 8px 8px 12px;border:1px solid rgba(208,138,42,.35);border-radius:8px;background:rgba(208,138,42,.07);font-size:13px;color:#7a5a06}
+.lg-ask span{flex:1}
+.lg-r.ask .lg-ask{display:flex}
+.lg-r.pend.ask:not(.gone) .lg-i .pb{display:none !important}
+.lg-r.ask .lg-m{color:#b45309}
+.lg-r.ask{background:rgba(208,138,42,.04);box-shadow:inset 3px 0 0 #d08a2a}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{height:30px;padding:0 10px;border:1px solid var(--inp);border-radius:6px;background:#fff;font:inherit;font-size:13px;color:#3f3f46;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.05);transition:background .15s,border-color .15s}
+.chip:hover{background:rgba(0,0,0,.03)}
+.chip[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.chip.free{position:relative;padding-left:20px}
+.chip.free::before{content:"";position:absolute;left:9px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:2px;background:#3f7350}
+.chip.free[aria-pressed="true"]::before{background:#86cfa0}
+.dlg{max-height:calc(100vh - 48px);overflow:auto}
+.dlg-mv,.dlg-sum{width:560px}
+.dlg-mv .kk,.dlg-sum .kk{margin-top:4px}
+.mv-lv,.mv-mo,.mv-own{display:none;flex-direction:column;gap:10px}
+.dlg-mv.lv .mv-lv,.dlg-mv.mo .mv-mo,.dlg-mv.own .mv-own{display:flex}
+.mv-what{display:none;flex-direction:column;gap:8px}
+.dlg-mv.ht .mv-what{display:flex}
+.mv-sl .rgi.rec small{color:#2f5239}
+.mv-own{padding:12px;border:1px solid var(--bd);border-radius:8px;background:rgba(0,0,0,.02)}
+.mv-end{font-size:12px;color:#52525b}
+.sm-l{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column}
+.sm-r{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-top:1px solid var(--bd)}
+.sm-r:first-child{border-top:0}
+.sm-h{display:flex;align-items:baseline;gap:8px;min-width:0}
+.sm-h i{flex:none;width:8px;height:8px;border-radius:3px;align-self:center}
+.sm-h b{font-weight:500;white-space:nowrap}
+.sm-h span{font-size:11.5px;color:#71717a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm-c{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sm-s{font-size:12.5px;color:#71717a}
+.sm-no,.sm-mv{display:none}
+.sm-r.no .sm-no{display:flex}
+.sm-pick{display:none;align-items:center;gap:8px;font-size:13px}
+.sm-pick b{font-weight:500;white-space:nowrap}
+.sm-r.mv:not(.open) .sm-pick{display:flex}
+.sm-r.mv.open .sm-mv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.sm-mv .lg-slot{padding:6px 8px}
+.sm-mv .lg-slot b{font-size:12.5px}.sm-mv .lg-slot small{font-size:11.5px}
+.lg-slot.on{border-color:#18181b;box-shadow:inset 0 0 0 1px #18181b}
+.sm-e{display:none;margin:12px 0;font-size:14px;color:#71717a}
+.dlg-sum.none .sm-e{display:block}
+.dlg-sum.none .sm-all{display:none}
+.dlg-b .btn.g{border-color:transparent;box-shadow:none;background:transparent}
+.dlg-b .btn.g:hover{background:rgba(0,0,0,.04)}
+/* teksty w kafelkach terminów i opcjach zawsze w jednej linii; okna szersze, żeby się mieściły */
+.lg-slot b,.lg-slot small,.rgi b,.rgi small{white-space:nowrap}
+.dlg-sum{width:560px;transition:width .3s cubic-bezier(.16,1,.3,1)}
+.dlg-sum.wide{width:900px}
+.dlg-mv{width:560px}
+.lg-slots{width:auto;min-width:288px}
+/* ===== pasek boczny w nowym stylu ===== */
+.sb{border-right-color:var(--bd)}
+.sb-g{padding:16px 8px 4px;font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;font-weight:400;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.sb-g .sb-c{font-size:10.5px;letter-spacing:0}
+.sb-c{font-family:"Geist Mono",ui-monospace,monospace;font-size:11.5px;color:#8a8a86}
+.sb-i,.sb-p,.sb-ws{border-radius:6px}
+.sb-i:hover,.sb-p:hover,.sb-ws:hover{background:rgba(0,0,0,.04)}
+.sb-i[aria-current="page"]{position:relative;background:rgba(0,0,0,.05);box-shadow:none}
+.sb-i[aria-current="page"]::before{content:"";position:absolute;left:-8px;top:7px;bottom:7px;width:3px;border-radius:0 2px 2px 0;background:#3f7350}
+.sb-search{height:34px;border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.kbd{font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;border-color:var(--inp);background:#fff;color:#52525b}
+.sb-pc{border:1px solid var(--inp);border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.sb-pc svg{width:12px;height:12px}
+.sb-pc svg path{stroke-width:2}
+.sb-ps{font-weight:500;color:#52525b !important;font-size:11.5px}
+.sb-u{border-top-color:var(--bd)}
+/* ===== Wzory komponentów z src/components/ui + tokeny z globals.css (9.12) ===== */
+.cm{--fg:#18181b;--mfg:#6b6b73;--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mut:rgba(0,0,0,.04);--ok:#3f7350;--warn:#d08a2a}
+/* Card: rounded-xl border shadow-sm; nagłówek i treść px-6 */
+.pn{border-radius:12px;border:1px solid var(--bd);background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.pn-h{padding:16px 24px;border-bottom:1px solid var(--bd)}.pn-h .kk{white-space:nowrap}
+.ro>div{padding:20px 24px;border-left-color:var(--bd)}
+.wn,.sl{padding:16px 24px}
+.q li{padding:8px 24px}.q .sep{padding:12px 24px 4px;border-top:1px solid var(--bd)}
+.hb-f{padding:12px 24px 16px;border-top:1px solid var(--bd)}
+/* Button: rounded-md; default h-9 px-4; sm h-8 px-3; outline = border + shadow-xs; ghost = hover:bg-accent */
+.btn{height:36px;padding:0 16px;border-radius:6px;border:1px solid var(--inp);background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);font-size:14px;font-weight:500;gap:8px}
+.btn:hover{background:#f6f6f6}
+.btn.p{background:var(--fg);border-color:var(--fg);color:#fafafa;box-shadow:none}.btn.p:hover{background:rgba(24,24,27,.9)}
+.btn.s{height:32px;padding:0 12px;gap:6px}
+.q .ok,.q .no{width:32px;height:32px;border-radius:6px;border:1px solid var(--inp);box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.bp-c{width:32px;height:32px;border-radius:6px}.bp-c:hover{background:var(--mut)}
+/* Progress: h-2 rounded-full, tor kolor/20, wskaźnik kolor */
+.pg{position:relative;display:block;width:100%;height:8px;overflow:hidden;border-radius:999px;background:rgba(63,115,80,.2)}
+.pg i{display:block;height:100%;border-radius:999px;background:var(--ok);transition:width .3s}
+.pg.w{background:rgba(208,138,42,.2)}.pg.w i{background:var(--warn)}
+.wn-row{grid-template-columns:84px minmax(0,1fr) 40px}
+/* Table: th h-10 px-2 font-medium; td p-2; wiersz border-b + hover:bg-muted/50 */
+.wk th,.hb th{height:40px;padding:0 8px;font-family:inherit;font-size:13px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--fg);border-bottom:1px solid var(--bd);border-top:0}
+.wk th:first-child,.hb th:first-child,.wk td:first-child,.hb td:first-child{padding-left:24px}
+.wk th:last-child,.hb th:last-child,.wk td:last-child,.hb td:last-child{padding-right:24px}
+.wk td,.hb td{padding:8px;border-top:0;border-bottom:1px solid var(--bd)}
+.wk tbody tr:hover,.hb tbody tr:hover{background:rgba(0,0,0,.02)}
+.wk tr:last-child td,.hb tr:last-child td{border-bottom:0}
+/* Tooltip: bg-foreground text-background px-3 py-1.5 text-xs rounded-md + strzałka */
+.ro-tip,.blk .bh,.sg-tip{padding:6px 12px;border-radius:6px;background:var(--fg);color:#fafafa;font-size:12px;line-height:16px;box-shadow:none}
+.ro-tip::before,.sg-tip::before{content:"";position:absolute;left:20px;top:-4px;width:10px;height:10px;border-radius:2px;background:var(--fg);transform:rotate(45deg)}
+.blk .bh::after{content:"";position:absolute;left:14px;bottom:-4px;width:10px;height:10px;border-radius:2px;background:var(--fg);transform:rotate(45deg)}
+/* Popover: w-72 rounded-lg border p-4 shadow-lg */
+.bp,.wq-p{width:288px;padding:16px;border-radius:8px;border:1px solid var(--bd);box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.wq-p{font-family:inherit;font-size:13px;line-height:19px}
+/* Chart (Recharts BarChart): słupki radius [4,4,0,0], linia odniesienia = cel */
+.sl-c{gap:6px;height:96px}
+.sl-c span{display:block;border-radius:4px 4px 0 0;background:#cfd6e2}
+.sl-c span.lo{background:#e3c79c}.sl-c span.t{background:var(--ok)}
+.sl-c::after{bottom:85px;border-top-color:var(--mfg)}
+
+/* branding: nagłówki DM Sans 500 */
+:where(h1,h2,h3,h4){font-family:'DM Sans',Inter,system-ui,sans-serif;font-weight:500;font-optical-sizing:auto}
+</style>
+</helmet>
+<div class="{{rootC}}">
+
+  <!-- Sidebar: shadcn Sidebar (sidebar-07, collapsible="icon") -->
+  <nav class="sb" aria-label="Główna nawigacja">
+    <div style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px">
+      <svg viewBox="0 0 93.4 28" style="height: 26px; width: auto; display: block; flex: none" role="img" aria-label="rhytm"><g transform="translate(0 3) scale(0.458333)"><rect x="0" y="0" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="17.5" y="0" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="35.0" y="0" width="13" height="13" rx="3.6" fill="#F3A06F"/><rect x="0" y="17.5" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="17.5" y="17.5" width="13" height="13" rx="3.6" fill="#1D3527"/><rect x="35.0" y="17.5" width="13" height="13" rx="3.6" fill="#3F7350"/><rect x="0" y="35.0" width="13" height="13" rx="3.6" fill="#1D3527"/><rect x="17.5" y="35.0" width="13" height="13" rx="3.6" fill="#3F7350"/><rect x="35.0" y="35.0" width="13" height="13" rx="3.6" fill="#86CFA0"/></g><path d="M31.541 19.796V8.203999999999999H34.002L34.255 10.366Q34.669 9.607 35.29 9.0665Q35.911 8.526 36.7505 8.227Q37.59 7.927999999999999 38.602000000000004 7.927999999999999V10.849H37.636Q36.946 10.849 36.325 11.0215Q35.704 11.193999999999999 35.2555 11.5735Q34.807 11.953 34.554 12.6085Q34.301 13.264 34.301 14.253V19.796Z" fill="#1D3527"/><path d="M39.751999999999995 19.796V3.2360000000000007H42.512V9.998Q43.086999999999996 9.055 44.07599999999999 8.491499999999998Q45.065 7.927999999999999 46.307 7.927999999999999Q47.733 7.927999999999999 48.721999999999994 8.514499999999998Q49.711 9.100999999999999 50.2285 10.2395Q50.745999999999995 11.378 50.745999999999995 13.079999999999998V19.796H48.009V13.332999999999998Q48.009 11.838 47.3765 11.056Q46.744 10.274 45.455999999999996 10.274Q44.628 10.274 43.961 10.676499999999999Q43.294 11.078999999999999 42.903 11.8265Q42.512 12.574 42.512 13.655V19.796Z" fill="#1D3527"/><path d="M54.15 24.855999999999998 56.979 18.508H56.288999999999994L51.666 8.203999999999999H54.678999999999995L58.129 16.07L61.394999999999996 8.203999999999999H64.316L57.071 24.855999999999998Z" fill="#1D3527"/><path d="M70.434 19.796Q69.261 19.796 68.3985 19.427999999999997Q67.536 19.06 67.053 18.209Q66.57 17.358 66.57 15.908999999999999V10.527H64.592V8.203999999999999H66.57L66.892 5.145H69.33V8.203999999999999H72.481V10.527H69.33V15.908999999999999Q69.33 16.783 69.70949999999999 17.116500000000002Q70.089 17.45 70.98599999999999 17.45H72.41199999999999V19.796Z" fill="#1D3527"/><path d="M74.16 19.796V8.203999999999999H76.598L76.828 9.791Q77.38 8.917 78.2885 8.4225Q79.197 7.927999999999999 80.37 7.927999999999999Q81.244 7.927999999999999 81.94550000000001 8.158Q82.647 8.388 83.1875 8.847999999999999Q83.728 9.308 84.07300000000001 9.998Q84.717 9.032 85.75200000000001 8.48Q86.787 7.927999999999999 88.006 7.927999999999999Q89.455 7.927999999999999 90.467 8.514499999999998Q91.479 9.100999999999999 92.00800000000001 10.2395Q92.537 11.378 92.537 13.033999999999999V19.796H89.8V13.309999999999999Q89.8 11.838 89.202 11.056Q88.604 10.274 87.431 10.274Q86.626 10.274 86.01650000000001 10.665Q85.407 11.056 85.062 11.8035Q84.717 12.550999999999998 84.717 13.632V19.796H81.98V13.309999999999999Q81.98 11.838 81.382 11.056Q80.78399999999999 10.274 79.588 10.274Q78.829 10.274 78.2195 10.665Q77.61 11.056 77.265 11.8035Q76.92 12.550999999999998 76.92 13.632V19.796Z" fill="#1D3527"/></svg>
+
+    </div>
+    <a href="#" class="sb-search" onClick="{{openCmd}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Szukaj<span class="kbd">Ctrl K</span></a>
+    <a href="CMTodayFlow.dc.html" class="sb-i" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dziś</a>
+    <a href="CMCalendar.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Kalendarz<span class="sb-c">4</span></a>
+    <a href="CMSport.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Sport<span class="sb-c">2</span></a>
+    <a href="CMHabits.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen<span class="sb-c">{{habDone}}/5</span></a>
+    <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">1/2</span></div>
+    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
+    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color: #a1a1aa"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
+    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color: #a1a1aa"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
+    <div class="sb-g">Moduły<button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+    <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
+    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
+    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
+    <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
+    <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
+    <a href="CMNutrition.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
+    <div class="sb-g">Strony<a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: #71717a"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
+    <a href="CMPage.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></svg>Pluginy Claude Code<span class="sb-c">7</span></a>
+    <a href="CMPageCards.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>Strony internetowe<span class="sb-c">8</span></a>
+    <div class="sb-sp"></div>
+    <a href="#" class="sb-i" onClick="{{openHelp}}" aria-haspopup="menu" aria-expanded="{{helpE}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Pomoc i opinie</a>
+    <a href="CMSettings.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></svg>Ustawienia</a>
+    <a href="CMTrash.dc.html" class="sb-i" style="color: #b42318"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b42318" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Kosz</a>
+    <div class="sb-u">
+      <span class="av" aria-hidden="true">M</span>
+      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Mejson</b><span class="xs mut">Plan Free</span></span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+    </div>
+  </nav>
+
+  <main class="main" id="tresc">
+    <header class="top">
+      <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><span>rhytm</span><span aria-hidden="true">/</span><b>Dziś</b></div>
+      <div class="acts">
+        <span class="sm mut num" style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>{{clk}} · Warszawa</span>
+        <button type="button" class="btn ic g" aria-label="{{bellLbl}}" aria-haspopup="dialog" aria-expanded="{{notifE}}" onClick="{{openNotif}}" style="position: relative"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg><sc-if value="{{bellDot}}" hint-placeholder-val="{{true}}"><span aria-hidden="true" style="position: absolute; top: 7px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: #c2410c; box-shadow: 0 0 0 2px #fff"></span></sc-if></button>
+        <a href="CMCalendar.dc.html" class="btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>16–22 lis</a>
+        <button type="button" class="btn p" aria-haspopup="dialog" onClick="{{openQuick}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj blok</button>
+      </div>
+    </header>
+
+    <div class="page">
+
+      <div class="dz">
+        <!-- 01 · nagłówek -->
+        <div class="mh rise">
+          <div><span class="kk">:: 01 · Dziś · tydz. 47 · dzień 2 z 7</span><h1>Wtorek 17.11<span> / {{clk}}</span></h1></div>
+          <div class="acts"><button type="button" class="{{sumBC}}" onClick="{{toastSum}}">Podsumuj dzień <span class="kk" style="margin-left: 4px">{{pendT}}</span></button></div>
+        </div>
+
+        <!-- odczyt: sześć liczb dnia, każda z miernikiem z kratek -->
+        <section class="pn ro rise" style="animation-delay: 40ms" aria-label="Odczyt dnia">
+          <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="ro-c" tabindex="0" aria-describedby="{{r.id}}">
+            <span class="kk">{{r.k}}</span>
+            <span class="ro-v">{{r.v}}<small>{{r.u}}</small></span>
+            <span class="pg" role="progressbar" aria-label="{{r.aria}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i style="{{r.pS}}"></i></span>
+            <span class="ro-s {{r.dc}}">{{r.d}}</span>
+            <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.s}}</span>
+          </div></sc-for>
+        </section>
+
+        <!-- 02 · przebieg dnia: bloki, nawyki i sen w jednej tabeli według godzin -->
+        <section class="pn rise" style="animation-delay: 80ms" aria-labelledby="lg-t">
+          <div class="pn-h"><span class="kk" id="lg-t">:: 02 · <b>Przebieg dnia</b> · <span class="lg-sum">{{lgSum}}</span></span><a href="CMCalendar.dc.html" class="kk">Kalendarz →</a></div>
+          <div class="lg-o" aria-hidden="true">
+            <div class="lg-bar"><span class="lg-past" style="{{pastS}}"></span><sc-for list="{{segs}}" as="g" hint-placeholder-count="6"><i class="{{g.c}}" style="{{g.s}}"></i></sc-for><b class="lg-now" style="{{nowA}}"></b></div>
+            <div class="lg-hr"><span class="f">06:00</span><sc-for list="{{hrs4}}" as="h" hint-placeholder-count="2"><span style="{{h.s}}">{{h.t}}</span></sc-for><span class="l">24:00</span></div>
+          </div>
+          <sc-if value="{{banOn}}" hint-placeholder-val="{{false}}"><div class="{{banC}}">
+            <div class="ban-h"><div class="ban-t"><span class="kk">{{banK}}</span><b>{{banH}}</b><p>{{banP}}</p></div>
+              <div class="ban-a"><sc-if value="{{banSum}}" hint-placeholder-val="{{true}}"><button type="button" class="btn p" onClick="{{toastSum}}">Podsumuj dzień</button></sc-if><sc-if value="{{banFree}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{openQuick}}">Dodaj blok</button><button type="button" class="btn" onClick="{{tpl}}">Z szablonu dnia</button></sc-if></div></div>
+            <sc-if value="{{banFree}}" hint-placeholder-val="{{false}}"><span class="kk ban-k">Podpowiedzi na dziś</span><ul class="ban-l"><sc-for list="{{freeS}}" as="f" hint-placeholder-count="3"><li class="{{f.c}}"><i style="{{f.dot}}"></i><b>{{f.t}}</b><span class="mono">{{f.m}}</span><button type="button" class="btn s" aria-pressed="{{f.p}}" onClick="{{f.go}}">{{f.bt}}</button></li></sc-for></ul></sc-if>
+          </div></sc-if>
+          <sc-if value="{{popAny}}" hint-placeholder-val="{{false}}"><span class="lg-scrim" aria-hidden="true" onClick="{{closePops}}"></span></sc-if>
+          <ol class="lg" aria-label="Plan dnia w kolejności godzin">
+            <sc-for list="{{lg}}" as="r" hint-placeholder-count="10"><li class="{{r.c}}" style="{{r.st}}">
+              <span class="lg-tm mono">{{r.time}}</span>
+              <span class="lg-ld"><span class="lst" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><button type="button" class="ck" aria-pressed="{{r.p}}" aria-label="{{r.lbl}}" onClick="{{r.tog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></span>
+              <button type="button" class="lg-n" aria-expanded="{{r.ex}}" onClick="{{r.go}}"><b>{{r.n}}</b><span class="lg-cat"><i style="{{r.dot}}"></i>{{r.cat}}</span><svg class="lg-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+              <span class="lg-tk"><span class="pg" role="progressbar" aria-label="{{r.tkA}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.tkP}}"><i style="{{r.tkS}}"></i></span><span class="mono">{{r.tk}}</span></span>
+              <span class="lg-d mono">{{r.dur}}</span>
+              <span class="lg-i">
+                <span class="lg-m mono">{{r.info}}</span>
+                <span class="pb"><button type="button" class="ok" aria-label="{{r.okL}}" onClick="{{r.ok}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><button type="button" class="no" aria-label="{{r.noL}}" onClick="{{r.no}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></span>
+                <button type="button" class="btn s lg-mv" aria-haspopup="dialog" aria-expanded="{{r.mvEx}}" onClick="{{r.mvGo}}">Przenieś</button>
+                <button type="button" class="btn s p lg-fin" onClick="{{r.fin}}">Zakończ</button>
+                <button type="button" class="btn s lg-more" aria-label="Więcej działań" aria-haspopup="menu" aria-expanded="{{r.mnEx}}" onClick="{{r.more}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
+                <span class="lg-pop lg-menu" role="menu">
+                  <button type="button" role="menuitem" onClick="{{r.ext}}">Przedłuż o 15 min<small class="mono">do {{r.extT}}</small></button>
+                  <button type="button" role="menuitem" onClick="{{r.fin}}">Zakończ teraz…</button>
+                  <span class="lg-sep"></span>
+                  <button type="button" role="menuitem" class="dg" onClick="{{r.skip}}">Pomiń blok</button>
+                </span>
+                <span class="lg-pop lg-slots" role="dialog" aria-label="Przenieś blok">
+                  <span class="kk">Przenieś · {{r.n}}</span>
+                  <sc-for list="{{r.slots}}" as="s" hint-placeholder-count="3"><button type="button" class="{{s.c}}" onClick="{{s.go}}"><b>{{s.t}}</b><small>{{s.m}}</small></button></sc-for>
+                  <a href="CMCalendar.dc.html" class="lg-cal">Wybierz w kalendarzu →</a>
+                </span>
+              </span>
+              <div class="lg-x"><div class="lg-xi">
+                <ul class="lg-tl"><sc-for list="{{r.tasks}}" as="t" hint-placeholder-count="3"><li class="{{t.c}}"><button type="button" class="ck" aria-pressed="{{t.p}}" aria-label="{{t.lbl}}" onClick="{{t.tog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>{{t.t}}</li></sc-for></ul>
+                <div class="lg-ask"><span><b>Sugestia: zrobiony.</b> {{r.askT}}</span><button type="button" class="btn s p" onClick="{{r.ok}}">Zrobione</button><button type="button" class="btn s" onClick="{{r.no}}">Niezrobione…</button><button type="button" class="btn s g" onClick="{{r.lat}}">Później</button></div>
+                <div class="lg-hint"><span>Wszystkie zadania zrobione. Zakończyć blok {{r.earlyT}}?</span><button type="button" class="btn s p" onClick="{{r.fin}}">Zakończ blok</button></div>
+              </div></div>
+              <span class="lg-tbar" aria-hidden="true"><i style="{{r.tbS}}"></i></span>
+            </li></sc-for>
+          </ol>
+        </section>
+
+        <div class="cols">
+          <div class="col">
+            <!-- 03 · tydzień: godziny w blokach, kategoria × dzień -->
+            <section class="pn rise" style="animation-delay: 120ms" aria-labelledby="wk-t">
+              <div class="pn-h"><span class="kk" id="wk-t">:: 03 · <b>Tydzień</b> · godziny w blokach · 16–22.11</span><span class="kk">zrobione <b class="mono">{{wkDone}} h</b> / plan <b class="mono">{{wkPlan}} h</b></span></div>
+              <table class="wk">
+                <thead><tr><th>Kategoria</th><sc-for list="{{days}}" as="d" hint-placeholder-count="7"><th>{{d}}</th></sc-for><th style="text-align: right; padding-right: 16px">Σ</th></tr></thead>
+                <tbody>
+                  <sc-for list="{{rows}}" as="r" hint-placeholder-count="5"><tr class="{{r.c}}"><td><i style="{{r.dot}}"></i>{{r.n}}</td><sc-for list="{{r.cells}}" as="x" hint-placeholder-count="7"><td><span class="{{x.c}}" style="{{x.s}}">{{x.v}}</span></td></sc-for><td class="sg">{{r.sum}}<em> / {{r.plan}}</em></td></tr></sc-for>
+                </tbody>
+              </table>
+              <div style="height: 10px"></div>
+            </section>
+
+            <!-- 04 · nawyki: zwykłym językiem, tydzień z literami dni, seria i skuteczność opisane słowami -->
+            <section class="pn rise" style="animation-delay: 160ms" aria-labelledby="hb-t">
+              <div class="pn-h"><span class="kk" id="hb-t">:: 04 · <b>Nawyki</b> · dziś {{habDone}}/5 · {{habLeftT}}</span><a href="CMHabits.dc.html" class="kk">Wszystkie →</a></div>
+              <table class="hb">
+                <thead><tr><th></th><th>Nawyk</th><th class="c" aria-label="Ostatnie 7 dni"><span class="wd"><sc-for list="{{wdL}}" as="w" hint-placeholder-count="7"><i class="{{w.c}}">{{w.t}}</i></sc-for></span></th><th class="r">Seria</th><th class="r">Ostatnie 30 dni</th></tr></thead>
+                <tbody>
+                  <sc-for list="{{habits}}" as="h" hint-placeholder-count="5"><tr class="{{h.rc}}">
+                    <td><button type="button" class="ck" aria-pressed="{{h.p}}" aria-label="{{h.lbl}}" onClick="{{h.tog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></td>
+                    <td class="nm">{{h.t}}<small>{{h.f}}</small></td>
+                    <td class="c"><span class="d7" role="img" aria-label="{{h.a}}"><sc-for list="{{h.c7}}" as="c" hint-placeholder-count="7"><i class="{{c}}"></i></sc-for></span></td>
+                    <td class="r"><b>{{h.s}}</b> {{h.sU}}</td>
+                    <td class="r"><span class="pc"><span class="{{h.pgC}}" role="progressbar" aria-label="{{h.t}}: {{h.pct}} procent w 30 dni" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{h.pct}}" style="width: 56px"><i style="{{h.pcW}}"></i></span><b class="{{h.pcC}}">{{h.pct}}%</b></span></td>
+                  </tr></sc-for>
+                </tbody>
+              </table>
+              <p class="hb-f">Seria liczy dni z rzędu, w których nawyk był zrobiony. Kwadrat w obwódce to dziś.</p>
+            </section>
+          </div>
+
+          <div class="col">
+            <!-- 06 · wniosek -->
+            <section class="pn rise" style="animation-delay: 180ms" aria-labelledby="wn-t">
+              <div class="pn-h"><span class="kk" id="wn-t">:: 05 · <b>Wniosek</b> · 4 tyg.</span><span class="kk">n = 38</span></div>
+              <div class="wn">
+                <div class="wn-row"><span>start 10–13</span><span class="pg" role="progressbar" aria-label="Start 10–13: 92 procent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="92"><i style="width: 92%"></i></span><b>92%</b></div>
+                <div class="wn-row"><span>po 18:00</span><span class="pg w" role="progressbar" aria-label="Po 18:00: 61 procent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="61"><i style="width: 61%"></i></span><b class="ac">61%</b></div>
+                <div class="wn-b"><span class="sg-w"><button type="button" class="btn s p" onClick="{{toastMove}}" aria-describedby="sg-tip">{{moveT}}</button><span class="sg-tip" role="tooltip" id="sg-tip"><b>Sugestia</b>„Nauka do kolokwium” stoi dziś na 18:30 — w porze, w której kończysz 61% bloków. Jutro 10:00–11:30 jest wolne.</span></span><span class="wq"><button type="button" class="btn s g" aria-expanded="{{whyA}}" aria-haspopup="dialog" onClick="{{why}}">Skąd to wiem?</button><sc-if value="{{whyOn}}" hint-placeholder-val="{{false}}"><span class="wq-x" aria-hidden="true" onClick="{{why}}"></span><span class="wq-p" role="dialog" aria-label="Skąd ten wniosek"><b>38 bloków · 4 tygodnie</b><span>start 10–13: 24/26 zrobione</span><span>po 18:00: 8/13 zrobione</span><span>liczą się bloki zrobione i niezrobione; pora = start bloku</span></span></sc-if></span></div>
+              </div>
+            </section>
+
+            <!-- 07 · sen -->
+            <section class="pn rise" style="animation-delay: 220ms" aria-labelledby="sl-t">
+              <div class="pn-h"><span class="kk" id="sl-t">:: 06 · <b>Sen</b></span><span class="kk">14 nocy · śr. <b class="mono">7:39</b></span></div>
+              <div class="sl">
+                <div class="sl-c" role="img" aria-label="Długość snu z 14 nocy, linia to cel 8 godzin"><sc-for list="{{sleep}}" as="n" hint-placeholder-count="14"><span class="{{n.c}}" style="{{n.h}}" title="{{n.tip}}"></span></sc-for></div>
+                <span class="kk"><span class="ac">■</span> krócej niż 7:30 · ■ ostatnia noc</span>
+              </div>
+            </section>
+
+            <a href="CMMoneySubs.dc.html" class="pn rn rise" style="animation-delay: 240ms; text-decoration: none; color: inherit"><span><span class="kk">Jutro · odnowienie</span><br><b style="font-weight: 500">Netflix</b></span><span class="mono" style="font-size: 15px; font-weight: 600">43,00 zł</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <sc-if value="{{dlgOn}}" hint-placeholder-val="{{false}}"><div class="{{dlgOC}}" aria-hidden="true" onClick="{{dlgX}}"></div><div class="{{D.c}}" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+    <button type="button" class="bp-c dlg-c" aria-label="Zamknij" onClick="{{dlgX}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    <h3 id="dlg-t">Zakończyć „{{D.t}}”?</h3>
+    <p class="dlg-d">{{D.sub}}</p>
+    <span class="kk">Niezrobione zadania · odhacz, jeśli jednak zrobione</span>
+    <ul class="dlg-l"><sc-for list="{{D.tasks}}" as="t" hint-placeholder-count="2"><li class="{{t.c}}"><button type="button" class="ck" aria-pressed="{{t.p}}" aria-label="{{t.lbl}}" onClick="{{t.tog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>{{t.t}}</li></sc-for></ul>
+    <div class="dlg-rest">
+      <span class="kk">Co z resztą?</span>
+      <div class="rg" role="radiogroup" aria-label="Co z niezrobionymi zadaniami"><sc-for list="{{D.opts}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" class="rgi" aria-checked="{{o.p}}" onClick="{{o.go}}"><span class="rgd" aria-hidden="true"></span><span><b>{{o.t}}</b><small>{{o.m}}</small></span></button></sc-for></div>
+      <span class="kk">Zapisz blok jako</span>
+      <div class="tg" role="radiogroup" aria-label="Status bloku"><sc-for list="{{D.res}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div>
+    </div>
+    <p class="dlg-ok"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Wszystkie zadania zrobione, blok zapiszemy jako zrobiony.</span></p>
+    <div class="dlg-b"><button type="button" class="btn" onClick="{{dlgX}}">Wróć</button><button type="button" class="btn p" onClick="{{D.ok}}">{{D.okT}}</button></div>
+  </div></sc-if>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}"><div class="{{toastC}}" role="status"><span>{{toast}}</span><sc-if value="{{undoOn}}" hint-placeholder-val="{{false}}"><button type="button" class="tb" onClick="{{undo}}">Cofnij</button></sc-if></div></sc-if>
+  <sc-if value="{{mvOn}}" hint-placeholder-val="{{false}}"><div class="dlg-o" aria-hidden="true" onClick="{{mvX}}"></div><div class="{{M.c}}" role="dialog" aria-modal="true" aria-labelledby="mv-t">
+    <button type="button" class="bp-c dlg-c" aria-label="Zamknij" onClick="{{mvX}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    <h3 id="mv-t">{{M.t}} — niezrobione?</h3>
+    <p class="dlg-d mono">{{M.sub}}</p>
+    <div class="rg" role="radiogroup" aria-label="Co zrobić z blokiem">
+      <button type="button" role="radio" class="rgi" aria-checked="{{M.pL}}" onClick="{{M.chL}}"><span class="rgd" aria-hidden="true"></span><span><b>Zostaw jako niezrobiony</b><small>Zostanie w historii i w statystykach jako niezrobiony.</small></span></button>
+      <button type="button" role="radio" class="rgi" aria-checked="{{M.pM}}" onClick="{{M.chM}}"><span class="rgd" aria-hidden="true"></span><span><b>Przenieś na inny termin</b><small>Podpowiadamy wolne miejsca w kalendarzu albo wybierzesz własny termin.</small></span></button>
+    </div>
+    <div class="mv-lv"><span class="kk">Powód (opcjonalnie)</span><div class="chips"><sc-for list="{{M.reasons}}" as="o" hint-placeholder-count="4"><button type="button" class="chip" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div></div>
+    <div class="mv-mo">
+      <div class="mv-what"><span class="kk">Co przenieść?</span><div class="tg" role="radiogroup" aria-label="Co przenieść"><sc-for list="{{M.whats}}" as="o" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div></div>
+      <span class="kk">Propozycje</span>
+      <div class="rg mv-sl" role="radiogroup" aria-label="Nowy termin"><sc-for list="{{M.slots}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" class="{{o.c}}" aria-checked="{{o.p}}" onClick="{{o.go}}"><span class="rgd" aria-hidden="true"></span><span><b>{{o.t}}</b><small>{{o.m}}</small></span></button></sc-for>
+        <button type="button" role="radio" class="rgi" aria-checked="{{M.pO}}" onClick="{{M.own}}"><span class="rgd" aria-hidden="true"></span><span><b>Własny termin</b><small>Wybierz dzień i godzinę startu.</small></span></button></div>
+      <div class="mv-own">
+        <span class="kk">Dzień</span><div class="chips"><sc-for list="{{M.days}}" as="o" hint-placeholder-count="6"><button type="button" class="chip" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div>
+        <span class="kk">Start · kropka = wolne w kalendarzu</span><div class="chips"><sc-for list="{{M.times}}" as="o" hint-placeholder-count="6"><button type="button" class="{{o.c}}" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div>
+        <span class="mv-end mono">{{M.endT}}</span>
+      </div>
+    </div>
+    <div class="dlg-b"><button type="button" class="btn" onClick="{{mvX}}">Anuluj</button><button type="button" class="btn p" onClick="{{M.ok}}">{{M.okT}}</button></div>
+  </div></sc-if>
+  <sc-if value="{{sumOn}}" hint-placeholder-val="{{false}}"><div class="dlg-o" aria-hidden="true" onClick="{{sumX}}"></div><div class="{{S.c}}" role="dialog" aria-modal="true" aria-labelledby="sum-t">
+    <button type="button" class="bp-c dlg-c" aria-label="Zamknij" onClick="{{sumX}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    <h3 id="sum-t">Podsumuj dzień</h3>
+    <p class="dlg-d">{{S.sub}}</p>
+    <ul class="sm-l"><sc-for list="{{S.rows}}" as="r" hint-placeholder-count="4"><li class="{{r.c}}">
+      <div class="sm-h"><i style="{{r.dot}}"></i><b>{{r.t}}</b><span class="mono">{{r.meta}}</span></div>
+      <div class="sm-c"><div class="tg" role="radiogroup" aria-label="{{r.t}}"><sc-for list="{{r.opts}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div><span class="sm-s">{{r.sug}}</span></div>
+      <div class="sm-no chips"><sc-for list="{{r.reasons}}" as="o" hint-placeholder-count="4"><button type="button" class="chip" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div>
+      <div class="sm-pick"><span class="kk">Na</span><b>{{r.pickT}}</b><button type="button" class="btn s g" onClick="{{r.chg}}">Zmień termin</button></div>
+      <div class="sm-mv"><sc-for list="{{r.slots}}" as="o" hint-placeholder-count="3"><button type="button" class="{{o.c}}" onClick="{{o.go}}"><b>{{o.t}}</b><small>{{o.m}}</small></button></sc-for></div>
+    </li></sc-for></ul>
+    <p class="sm-e">Nic nie czeka na potwierdzenie.</p>
+    <div class="dlg-b"><button type="button" class="btn g sm-all" onClick="{{S.allOk}}">Resztę oznacz jako zrobione</button><span style="flex: 1"></span><button type="button" class="btn" onClick="{{S.later}}">Później</button><button type="button" class="btn p" onClick="{{S.save}}">{{S.saveT}}</button></div>
+  </div></sc-if>
+  <!-- nakładki: komponenty CMPanel* (Popover / DropdownMenu / Dialog / Command) -->
+  <sc-if value="{{ovNotif}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelNotif" none="{{notifNone}}" on-close="{{closeOv}}" hint-size="100%,100%"></dc-import></div></sc-if>
+  <sc-if value="{{ovHelp}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelHelp" on-close="{{closeOv}}" hint-size="100%,100%"></dc-import></div></sc-if>
+  <sc-if value="{{ovQuick}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelQuick" on-close="{{closeOv}}" on-done="{{ovDone}}" hint-size="100%,100%"></dc-import></div></sc-if>
+  <sc-if value="{{ovCmd}}" hint-placeholder-val="{{false}}"><div class="ovl"><dc-import name="CMPanelCmd" on-close="{{closeOv}}" on-done="{{ovDone}}" hint-size="100%,100%"></dc-import></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["day","ended","evening","free"],"default":"day"},"open":{"editor":"enum","options":["","summary","move"],"default":""},"pole":{"editor":"boolean","default":false},"ov":{"editor":"enum","options":["","notif","help","quick","cmd"],"default":""},"notifNone":{"editor":null,"default":false},"quietBell":{"editor":null,"default":false},"$preview":{"width":1440,"height":2020}}'>
+
+class Component extends DCLogic {
+  componentDidMount() { this.start(); }
+  start() {
+    if (this.iv) return;
+    this.t0 = Date.now();
+    this.iv = setInterval(() => {
+      const s = this.state || {};
+      const o = {};
+      if (!s.ready && Date.now() - this.t0 > 1500) o.ready = true;
+      if (!(s.bs && s.bs[3])) o.sec = (s.sec !== undefined ? s.sec : 2400) - 1;
+      if (s.toast) { if (s.toastKey !== s.toast) { o.toastKey = s.toast; o.toastAt = Date.now(); } else if (Date.now() - s.toastAt > 6000) { o.toast = ''; o.undo = null; } }
+      this.setState(o);
+    }, 1000);
+    this.kd = (e) => { if (e.key === 'Escape') this.setState({ dlg: null, menu: null, mv: null }); };
+    window.addEventListener('keydown', this.kd);
+  }
+  componentWillUnmount() { clearInterval(this.iv); window.removeEventListener('keydown', this.kd); }
+  renderVals() {
+    const st = this.state || {};
+    const set = (o) => this.setState(o);
+    const H0 = 6, SPAN = 18, NOW = ({ ended: 17 + 5 / 60, evening: 22 + 5 / 60 })[(this.props || {}).mode] || 16 + 20 / 60;
+    const pos = (a, b) => 'left:' + ((a - H0) / SPAN * 100).toFixed(2) + '%;width:' + ((b - a) / SPAN * 100).toFixed(2) + '%';
+    const at = (h) => 'left:' + ((h - H0) / SPAN * 100).toFixed(2) + '%';
+    const C = { Studia: '#9fb1cb', Projekty: '#b2aad3', Sport: '#e5a57f', Dom: '#dcc68a' };
+    const fmt = (h) => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round((h % 1) * 60)).padStart(2, '0');
+    const meter = (d, p, w) => { const a = []; for (let i = 0; i < 10; i++) a.push(i < d ? (w ? 'w' : 'd') : i < d + p ? 'p' : ''); return a; };
+    const tf = (v) => String(v).replace('.', ',');
+    // nawyki (te same dane co moduł Nawyki i sen)
+    const HB = [
+      ['Woda 2 l', 'codziennie · 20:00', [1,1,1,1,1,0,1,1,1,1,1,1,1], 12, 92],
+      ['Czytanie 20 min', 'codziennie · 21:30', [1,1,0,1,1,1,0,1,0,1,1,1,1], 6, 86],
+      ['Bez telefonu po 23:00', 'codziennie · 22:45', [0,0,1,0,1,0,0,0,1,0,0,1,0], 1, 58],
+      ['Suplementy', 'codziennie · 08:00', [1,1,1,1,1,1,1,1,1,1,1,1,1], 21, 97],
+      ['Bez słodyczy', 'cały dzień', [0,1,1,0,1,0,1,0,0,1,0,1,1], 2, 64]
+    ];
+    const hb = st.hb || { 0: true, 1: false, 2: false, 3: true, 4: true };
+    const habDone = [0, 1, 2, 3, 4].filter((i) => hb[i]).length;
+    const habits = HB.map(([t, f, d13, s, pct], i) => ({
+      t, f, s: String(s - (i === 0 || i === 3 || i === 4 ? 1 : 0) + (hb[i] ? 1 : 0)), pct: String(pct), p: hb[i] ? 'true' : 'false',
+      lbl: (hb[i] ? 'Odznacz: ' : 'Odhacz: ') + t,
+      c: d13.map((v) => v ? 'd' : '').concat([(hb[i] ? 'd ' : '') + 't']),
+      a: t + ': ' + (d13.slice(-6).filter(Boolean).length + (hb[i] ? 1 : 0)) + ' z 7 ostatnich dni',
+      c7: d13.slice(-6).map((v) => v ? 'd' : '').concat([hb[i] ? 'd t' : 'n t']),
+      sU: (() => { const n = s - (i === 0 || i === 3 || i === 4 ? 1 : 0) + (hb[i] ? 1 : 0); return n === 1 ? 'dzień' : 'dni'; })(),
+      pcW: 'width:' + pct + '%', pgC: 'pg' + (pct >= 70 ? '' : ' w'), pcC: pct >= 70 ? '' : 'lo',
+      rc: hb[i] ? '' : 'left', f: hb[i] ? f : (i === 4 ? 'cały dzień' : 'do zrobienia · ' + f.split(' · ')[1]),
+      tog: () => set({ hb: Object.assign({}, hb, { [i]: !hb[i] }) })
+    }));
+    // bloki dnia
+    const BL = [
+      [7, 7.5, 'Poranna rutyna', 'Dom', 'done'], [10, 12.5, 'rhytm — kod', 'Projekty', 'done'], [13, 14.5, 'Wykład — SO', 'Studia', 'pend'],
+      [16, 17, 'Bieg 10 km', 'Sport', 'live'], [18.5, 20, 'Nauka do kolokwium', 'Studia', 'plan'], [21.5, 22, 'Czytanie', 'Dom', 'plan']
+    ];
+    const TASKS = [[['Woda', 1], ['Rozciąganie', 1]], [['Migracje Supabase', 1], ['Widok tygodnia', 1], ['Testy kalendarza', 1], ['Deploy na Vercel', 0]], [], [['Rozgrzewka 10 min', 1], ['8 km w tempie 5:30', 0], ['Rozciąganie po biegu', 0]], [['Rozdział 3', 0], ['Zadania z listy 2', 0], ['Fiszki', 0], ['Próbny test', 0]], []];
+    const STL = { done: 'zrobione', pend: 'do potwierdzenia', live: 'trwa', plan: 'zaplanowane' };
+    const tk = st.tk || {};
+    const sel = st.sel;
+    const blocks = BL.map(([a, b, t, c, s], i) => ({ t, in: (b - a) >= 1.5 ? t : '', when: fmt(a) + '–' + fmt(b) + ' · ' + STL[s], c: 'blk ' + s, s: pos(a, b) + ';--c:' + C[c], tip: t + ', ' + fmt(a) + '–' + fmt(b) + ', ' + c + ', ' + STL[s], ex: sel === i ? 'true' : 'false', go: () => set({ sel: sel === i ? null : i }) }));
+    let P = {};
+    if (sel !== null && sel !== undefined) {
+      const [a, b, t, c, s] = BL[sel];
+      const tasks = TASKS[sel].map(([tt, d0], j) => { const key = sel + ':' + j; const d = tk[key] !== undefined ? tk[key] : !!d0; return { t: tt, c: d ? 'dn' : '', p: d ? 'true' : 'false', lbl: (d ? 'Odznacz: ' : 'Odhacz: ') + tt, tog: () => set({ tk: Object.assign({}, tk, { [key]: !d }) }) }; });
+      const x = (a - H0) / SPAN * 100;
+      P = { t, cat: c, st: STL[s], catS: 'color:' + C[c].replace(/^#/, '#'), when: fmt(a) + '–' + fmt(b) + ' · ' + String(b - a).replace('.', ',') + ' h', tasks, hasT: tasks.length > 0, noT: tasks.length === 0, tAll: String(tasks.length), tDone: String(tasks.filter((q) => q.c).length),
+        empty: s === 'pend' ? 'Blok z Kalendarza Google, bez zadań. Potwierdź, czy się odbył.' : 'Brak zadań. Dodasz je w kalendarzu.',
+        isLive: s === 'live', isPend: s === 'pend',
+        ok: () => set({ sel: null, toast: t + ' · zrobione' }), no: () => set({ sel: null, toast: t + ' · niezrobione' }),
+        pos: x > 70 ? 'right:' + (100 - (b - H0) / SPAN * 100).toFixed(2) + '%' : 'left:' + x.toFixed(2) + '%' };
+    }
+    const HK = [[8, 'Supl.', 3], [20, 'Woda', 0], [21.5, 'Czyt.', 1], [22.75, 'Tel.', 2]];
+    const hks = HK.map(([h, t, i]) => ({ t, m: fmt(h), c: 'hk' + (hb[i] ? ' on' : ''), s: at(h), tip: HB[i][0] + ' · ' + fmt(h) + (hb[i] ? ' · zrobione' : ' · do zrobienia'), p: hb[i] ? 'true' : 'false', lbl: (hb[i] ? 'Odznacz: ' : 'Odhacz: ') + HB[i][0], tog: () => set({ hb: Object.assign({}, hb, { [i]: !hb[i] }) }) }));
+    const hrs = []; for (let h = 6; h <= 24; h += 2) hrs.push({ t: String(h).padStart(2, '0'), s: at(h) });
+    // tydzień: kategoria × dzień (godziny), wt = dziś, dalej plan
+    const DAYS = ['pn 16', 'wt 17', 'śr 18', 'cz 19', 'pt 20', 'sb 21', 'nd 22'];
+    const W = { Studia: [4, 3, 1.5, 4, 0, 0, 0], Projekty: [1.5, 2.5, 4, 0, 5, 2, 0], Sport: [1.5, 1, 1.5, 0.5, 1.5, 1.5, 0], Dom: [0, 1, 0.5, 1, 0.5, 1, 1.5] };
+    const DONE = { Studia: [2, 0, 0, 0, 0, 0, 0], Projekty: [1.5, 2.5, 0, 0, 0, 0, 0], Sport: [1.5, 0, 0, 0, 0, 0, 0], Dom: [0, 0.5, 0, 0, 0, 0, 0] };
+    if ((this.props || {}).mode === 'free') Object.keys(W).forEach((k) => { W[k][1] = 0; DONE[k][1] = 0; });
+    const sumA = (a) => a.reduce((x, y) => x + y, 0);
+    const rows = Object.keys(W).map((k) => ({
+      n: k, c: '', dot: '--c:' + C[k], sum: tf(sumA(DONE[k])), plan: tf(sumA(W[k])),
+      cells: W[k].map((v, i) => {
+        const past = i < 1, td = i === 1, dv = DONE[k][i];
+        if (!v) return { v: '·', c: 'cl z' + (td ? ' td' : ''), s: '' };
+        if (past || td) { const a = Math.min(1, dv / 4); return { v: tf(dv) + (dv < v ? '/' + tf(v) : ''), c: 'cl' + (td ? ' td' : ''), s: '' }; }
+        return { v: tf(v), c: 'cl f', s: '' };
+      })
+    }));
+    const tot = DAYS.map((d, i) => sumA(Object.keys(W).map((k) => W[k][i])));
+    const totD = DAYS.map((d, i) => sumA(Object.keys(W).map((k) => DONE[k][i])));
+    rows.push({ n: 'Razem', c: 'sm', dot: '--c:#18181b', sum: tf(sumA(totD)), plan: tf(sumA(tot)), cells: tot.map((v, i) => ({ v: i <= 1 ? tf(totD[i]) + '/' + tf(v) : tf(v), c: 'cl' + (i > 1 ? ' f' : '') + (i === 1 ? ' td' : ''), s: '' })) });
+    // kolejka
+    const queue = [
+      ['16:00', 'Bieg 10 km', 'Sport', 'trwa · 40 min', 'lv'], ['18:30', 'Nauka do kolokwium', 'Studia', 'za 2:10', ''], ['21:30', 'Czytanie', 'Dom', 'za 5:10', ''], ['22:45', 'Bez telefonu', 'Dom', 'nawyk', '']
+    ].map(([t, n, c, m, cl]) => ({ t, n, m, c: cl, dot: '--c:' + C[c] }));
+    const conf = st.conf || {};
+    const pend = [['13:00', 'Wykład — Systemy operacyjne', 'Studia'], ['wczor.', 'Matematyka — ćwiczenia', 'Studia']]
+      .filter((x) => !conf[x[1]])
+      .map(([t, n, c]) => ({ t, n, dot: '--c:' + C[c], okL: 'Zrobione: ' + n, noL: 'Niezrobione: ' + n,
+        ok: () => set({ conf: Object.assign({}, conf, { [n]: 1 }), toast: n + ' · zrobione' }), no: () => set({ conf: Object.assign({}, conf, { [n]: 1 }), toast: n + ' · niezrobione' }) }));
+    this.start();
+    // nakładki z paska górnego i bocznego
+    const PR = this.props || {};
+    const yes = (v) => v === true || v === 'true';
+    const ov = st.ov !== undefined ? st.ov : (PR.ov || null);
+    const ovVals = {
+      ovNotif: ov === 'notif', ovHelp: ov === 'help', ovQuick: ov === 'quick', ovCmd: ov === 'cmd', notifNone: yes(PR.notifNone),
+      openNotif: () => set({ ov: ov === 'notif' ? null : 'notif' }),
+      openHelp: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ ov: ov === 'help' ? null : 'help' }); },
+      openQuick: () => set({ ov: 'quick' }),
+      openCmd: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ ov: 'cmd' }); },
+      closeOv: () => set({ ov: null }),
+      ovDone: (msg) => set({ ov: null, toast: msg, toastKey: msg, toastAt: Date.now() }),
+      bellDot: !yes(PR.quietBell), bellLbl: yes(PR.quietBell) ? 'Powiadomienia' : 'Powiadomienia, 3 nieprzeczytane'
+    };
+    // ===== tryby ekranu: dzień / koniec bloku / wieczór / dzień wolny; Pole dance =====
+    const MODE = ['ended', 'evening', 'free'].indexOf(PR.mode) >= 0 ? PR.mode : 'day';
+    const POLE = yes(PR.pole);
+    if (POLE) { BL[3][2] = 'Pole dance'; TASKS[3] = [['Rozgrzewka i mobilność', 1], ['Nowa figura: Butterfly', 0], ['Stretching', 0]]; }
+    if (MODE === 'ended' || MODE === 'evening') { BL[3][4] = MODE === 'ended' ? 'ask' : 'pend'; TASKS[3][1][1] = 1; }
+    if (MODE === 'evening') { BL[4][4] = 'pend'; TASKS[4][0][1] = 1; TASKS[4][1][1] = 1; BL[5][4] = 'pend'; }
+    const fsel = st.fs || {};   // dzień wolny: podpowiedzi dodane na dziś
+    const FREE = [['Bieg 10 km', 'Sport', 18, 19, 'z planu na środę · 1 h'], ['Matematyka', 'Studia', 17, 19, 'zaległe z wczoraj · 2 h'], ['Czytanie', 'Dom', 21.5, 22, 'nawyk na dziś · 30 min']];
+    if (MODE === 'free') { BL.splice(0); TASKS.splice(0); FREE.forEach(([t, c, a, b], k) => { if (fsel[k]) { BL.push([a, b, t, c, 'plan']); TASKS.push([]); } }); }
+    // ===== przebieg dnia: stan i zachowania =====
+    const sec = st.sec !== undefined ? st.sec : 2400;          // trwający blok: sekundy do końca
+    const bs = st.bs || {};                                    // nadpisane statusy bloków: done | part | miss
+    const ends = st.ends || {};                                // przedłużone końce
+    const mvd = st.mvd || {};                                  // przeniesione: godzina albo 'jutro'
+    const extra = st.extra || {};                              // dopisek w kolumnie „co dalej”
+    const op = st.op !== undefined ? st.op : (MODE === 'day' || MODE === 'ended' ? 3 : -1);
+    const menu = st.menu, mvO = st.mv, dlg = st.dlg;
+    const pad = (n) => String(n).padStart(2, '0');
+    const hm = (h) => Math.floor(h) + ':' + pad(Math.round((h % 1) * 60));
+    const tdone = (i, j) => tk[i + ':' + j] !== undefined ? tk[i + ':' + j] : !!TASKS[i][j][1];
+    const snap = () => ({ bs, ends, mvd, tk, hb, extra, sec, op, confB, fs: fsel });
+    const now = Date.now();
+    const fresh = (k, ms) => !!st[k] && now - st[k] < ms;
+    const act = (o, msg, i) => set(Object.assign({ undo: snap(), toast: msg, undoFor: msg, toastKey: msg, toastAt: Date.now(), menu: null, mv: null, dlg: null, fl: i === undefined ? null : i, flAt: Date.now() }, o));
+    const flOn = (i) => st.fl === i && fresh('flAt', 1600);
+    const popIn = fresh('popAt', 450) ? ' pin' : '';
+    const undo = () => { if (st.undo) set(Object.assign({}, st.undo, { undo: null, toast: '', fl: null })); };
+    const confB = st.confB || {};
+    const early = (s) => s > 90 ? Math.round(s / 60) + ' min przed czasem' : (s < -60 ? Math.round(-s / 60) + ' min po czasie' : 'o czasie');
+    // wiersze
+    const items = [];
+    const blank = { tk: '', tkS: '', tkP: '0', tkA: '', p: 'false', lbl: '', tog: () => {}, ex: 'false', go: () => {}, tasks: [], okL: '', noL: '', ok: () => {}, no: () => {},
+      mvEx: 'false', mvGo: () => {}, lat: () => {}, askT: '', fin: () => {}, more: () => {}, mnEx: 'false', ext: () => {}, extT: '', skip: () => {}, slots: [], earlyT: '', tbS: '', st: '' };
+    const yS = confB.y || (MODE === 'day' || MODE === 'ended' ? null : 'skip');
+    items.push({ h: -1, r: Object.assign({}, blank, { c: 'lg-r b ' + (yS ? yS + (flOn('y') ? ' gone' : ' hid') : 'pend'), time: 'wczoraj', n: 'Matematyka — ćwiczenia', cat: 'Studia', dot: 'background:' + C.Studia, dur: '1,5 h', info: yS === 'done' ? 'zrobione' : yS === 'miss' ? 'niezrobione' : yS === 'moved' ? 'przeniesione' : 'potwierdź',
+      okL: 'Zrobione: Matematyka — ćwiczenia', noL: 'Niezrobione: Matematyka — ćwiczenia',
+      ok: () => act({ confB: Object.assign({}, confB, { y: 'done' }) }, 'Matematyka — ćwiczenia (wczoraj) · zrobione', 'y'),
+      no: () => set({ mvD: { k: 'y' }, mvDAt: Date.now() }) }) });
+    items.push({ h: 0, r: Object.assign({}, blank, { c: 'lg-r s', time: '23:40–07:20', n: 'Sen', cat: '20 min poniżej celu 8:00', dot: 'background:#c3ccdb', dur: '7:40 h', info: '' }) });
+    let liveOn = false, nextSet = false;
+    const cnt = { done: 0, live: 0, plan: 0, pend: 0, all: 0 };
+    BL.forEach(([a0, b0, t, c, s0], i) => {
+      const mv = mvd[i];
+      const a = typeof mv === 'number' ? mv : a0;
+      const b = (typeof mv === 'number' ? mv + (b0 - a0) : (ends[i] || b0));
+      const s = bs[i] || s0;
+      const sc = s === 'ask' ? 'pend ask' : s === 'later' ? 'pend' : s;
+      const gone = mv === 'jutro';
+      if (!gone) { cnt.all++; if (s === 'done' || s === 'part') cnt.done++; else if (s === 'live') cnt.live++; else if (s === 'plan') cnt.plan++; else if (s === 'pend' || s === 'ask' || s === 'later') cnt.pend++; }
+      if (s === 'live') liveOn = true;
+      const tasks = TASKS[i].map(([tt], j) => { const d = tdone(i, j); return { t: tt, c: d ? 'dn' : '', p: d ? 'true' : 'false', lbl: (d ? 'Odznacz: ' : 'Odhacz: ') + tt, tog: () => set({ tk: Object.assign({}, tk, { [i + ':' + j]: !d }) }) }; });
+      const dn = tasks.filter((q) => q.c).length, all = tasks.length;
+      const left = sec;
+      const fin = () => {
+        const open = TASKS[i].map((x, j) => j).filter((j) => !tdone(i, j));
+        if (!open.length) act({ bs: Object.assign({}, bs, { [i]: 'done' }), extra: Object.assign({}, extra, { [i]: early(left) }), op: -1 }, t + ' · zrobione, ' + early(left), i);
+        else set({ dlg: { i: i, ids: open, opt: 'jutro', res: 'part' }, dlgAt: Date.now(), menu: null, mv: null });
+      };
+      const dur = b - a;
+      const slots = [
+        { c: 'lg-slot rec', t: 'Jutro · 10:00–' + fmt(10 + dur), m: 'Najlepsza pora: 92% bloków zrobionych', go: () => act({ mvd: Object.assign({}, mvd, { [i]: 'jutro' }) }, t + ' → jutro 10:00', i) },
+        { c: 'lg-slot', t: 'Dziś · ' + fmt(Math.min(a + 1.5, 24 - dur)) + '–' + fmt(Math.min(a + 1.5, 24 - dur) + dur), m: 'Wolne · później niż teraz', go: () => act({ mvd: Object.assign({}, mvd, { [i]: Math.min(a + 1.5, 24 - dur) }) }, t + ' → dziś ' + fmt(Math.min(a + 1.5, 24 - dur)), i) },
+        { c: 'lg-slot', t: 'Czw 19.11 · 10:00–' + fmt(10 + dur), m: 'Wolne', go: () => act({ mvd: Object.assign({}, mvd, { [i]: 'jutro' }) }, t + ' → czw 19.11, 10:00', i) }
+      ];
+      let info = '';
+      if (gone) info = 'przeniesione';
+      else if (s === 'done') info = extra[i] ? 'zrobione · ' + extra[i] : 'zrobione';
+      else if (s === 'part') info = 'częściowo · ' + (extra[i] || '');
+      else if (s === 'miss') info = 'niezrobione' + (extra[i] ? ' · ' + extra[i] : '');
+      else if (s === 'pend') info = 'potwierdź';
+      else if (s === 'later') info = 'potwierdź później';
+      else if (s === 'ask') info = 'skończył się o ' + fmt(b);
+      else if (s === 'live') info = left >= 0 ? 'zostało ' + Math.floor(left / 60) + ':' + pad(left % 60) : 'po czasie ' + Math.floor(-left / 60) + ':' + pad(-left % 60);
+      else if (s === 'plan') info = a > NOW ? 'za ' + hm(a - NOW) : '';
+      let cl = 'lg-r b ' + sc + (op === i && all ? ' open' : '') + (all ? ' has' : '') + (gone ? (flOn(i) ? ' gone' : ' hid') : '') + (menu === i ? ' menu' + popIn : '') + (mvO === i ? ' mv' + popIn : '') + (flOn(i) ? ' fl' : '') + (op === i && fresh('opAt', 400) ? ' xin' : '');
+      if (s === 'live' && all && dn === all) cl += ' alldone';
+      if (s === 'live' && left < 0) cl += ' over';
+      if (s === 'plan' && !gone && !nextSet && !items.some((x) => x.r.c.indexOf(' live') >= 0) && !BL.some((x, k) => (bs[k] || x[4]) === 'live')) { nextSet = true; cl += ' next'; info = 'następny · ' + info; }
+      items.push({ h: a, r: Object.assign({}, blank, { c: cl, time: fmt(a) + '–' + fmt(b), n: t, cat: c, dot: 'background:' + C[BL[i][3]], dur: String(Math.round(dur * 4) / 4).replace('.', ',') + ' h', info: info,
+        tk: all ? dn + '/' + all : '—', tkS: 'width:' + (all ? Math.round(dn / all * 100) : 0) + '%', tkP: String(all ? Math.round(dn / all * 100) : 0), tkA: 'Zadania ' + t + ': ' + dn + ' z ' + all,
+        ex: op === i ? 'true' : 'false', go: () => { if (all) set({ op: op === i ? -1 : i, opAt: Date.now() }); }, tasks: tasks, earlyT: s === 'live' ? early(left) : '',
+        okL: 'Zrobione: ' + t, noL: 'Niezrobione: ' + t,
+        ok: () => act({ bs: Object.assign({}, bs, { [i]: 'done' }) }, t + ' · zrobione', i),
+        no: () => set({ mvD: { k: i }, mvDAt: Date.now() }), lat: () => act({ bs: Object.assign({}, bs, { [i]: 'later' }) }, 'Później zapytamy ponownie', i), askT: dn + ' z ' + all + ' zadań odhaczone.',
+        mvEx: mvO === i ? 'true' : 'false', mvGo: () => set({ mv: mvO === i ? null : i, menu: null, popAt: Date.now() }), slots: slots,
+        fin: fin, more: () => set({ menu: menu === i ? null : i, mv: null, popAt: Date.now() }), mnEx: menu === i ? 'true' : 'false',
+        ext: () => act({ ends: Object.assign({}, ends, { [i]: b + 0.25 }), sec: sec + 900 }, t + ' · przedłużony do ' + fmt(b + 0.25), i), extT: fmt(b + 0.25),
+        skip: () => act({ bs: Object.assign({}, bs, { [i]: 'miss' }), op: -1 }, t + ' · pominięty', i),
+        tbS: s === 'live' ? 'width:' + Math.max(0, Math.min(100, (1 - left / ((b - a) * 3600)) * 100)).toFixed(2) + '%' : '' }) });
+    });
+    [[8, 3], [20, 0], [21.5, 1], [22.75, 2]].forEach(([h, i]) => {
+      const on = hb[i];
+      items.push({ h: h + 0.01, r: Object.assign({}, blank, { c: 'lg-r h' + (on ? ' on' : '') + (flOn('h' + i) ? ' fl' : ''), time: fmt(h), n: HB[i][0], cat: 'nawyk', dot: 'background:#3f7350', dur: '', info: on ? 'zrobiony' : (h > NOW ? 'za ' + hm(h - NOW) : 'po czasie'),
+        p: on ? 'true' : 'false', lbl: (on ? 'Odznacz: ' : 'Odhacz: ') + HB[i][0], tog: () => set({ hb: Object.assign({}, hb, { [i]: !on }), fl: 'h' + i, flAt: Date.now() }), go: () => set({ hb: Object.assign({}, hb, { [i]: !on }), fl: 'h' + i, flAt: Date.now() }) }) });
+    });
+    items.push({ h: 23.5, r: Object.assign({}, blank, { c: 'lg-r s plan', time: 'od 23:30', n: 'Sen', cat: 'cel 8:00 · pobudka 07:30', dot: 'background:#c3ccdb', dur: '8:00 h', info: 'za ' + hm(23.5 - NOW) }) });
+    const lg = items.sort((x, y) => x.h - y.h).map((x, k) => { x.r.st = 'animation-delay:' + (120 + k * 35) + 'ms'; return x.r; });
+    let pastLive = false;
+    lg.forEach((r) => { if (r.c.indexOf(' live') >= 0) pastLive = true; else if (pastLive) r.c += ' fut'; });
+    const segs = BL.map(([a0, b0, t, c, s0], i) => {
+      const mv = mvd[i]; const a = typeof mv === 'number' ? mv : a0; const b = typeof mv === 'number' ? mv + (b0 - a0) : (ends[i] || b0);
+      return { c: 'sg ' + ({ ask: 'pend', later: 'pend' }[bs[i] || s0] || bs[i] || s0) + (mv === 'jutro' ? ' out' : ''), s: pos(a, b) + ';background:' + C[c] + ';animation-delay:' + (200 + i * 60) + 'ms' };
+    });
+    const hrs4 = [12, 18].map((h) => ({ t: h + ':00', s: at(h) }));
+    const pendN = cnt.pend + (yS ? 0 : 1);
+    const lgSum = !cnt.all && MODE === 'free' ? 'dzień bez bloków' : cnt.done + ' zrobione · ' + (cnt.live ? '1 trwa · ' : '') + cnt.plan + ' przed Tobą' + (pendN ? ' · ' + pendN + ' do potwierdzenia' : '');
+    const roB = { v: cnt.all ? cnt.done + '/' + cnt.all : '0', p: Math.round(cnt.done / Math.max(1, cnt.all) * 100), d: !cnt.all ? 'wolny dzień' : cnt.live || cnt.plan ? (cnt.live ? '1 trwa · ' : '') + cnt.plan + ' przed Tobą' : pendN ? pendN + ' do potwierdzenia' : 'wszystko za Tobą' };
+    const nowA = at(NOW);
+    // okno „Zakończyć niepełny blok?”
+    let D = { c: 'dlg', t: '', sub: '', tasks: [], opts: [], res: [], okT: '', ok: () => {} };
+    if (dlg) {
+      const i = dlg.i, t = BL[i][2];
+      const ids = dlg.ids;
+      const leftN = ids.filter((j) => !tdone(i, j)).length;
+      const allDone = leftN === 0;
+      const OPT = [['jutro', 'Przenieś na jutro', 'śr 18.11 · trafią do zadań dnia'], ['next', 'Dołącz do następnego biegu', 'sb 21.11 · Długi bieg 14 km'], ['drop', 'Usuń z planu', 'Zadania znikną, blok zostanie']];
+      const RES = [['part', 'Częściowo'], ['done', 'Zrobiony'], ['miss', 'Niezrobiony']];
+      const optShort = { jutro: ' → jutro', next: ' → sobota', drop: ' usunięte' };
+      const resL = { part: 'częściowo zrobiony', done: 'zrobiony', miss: 'niezrobiony' };
+      D = {
+        c: 'dlg' + (allDone ? ' all' : '') + (fresh('dlgAt', 450) ? ' in' : ''), t: t,
+        sub: (allDone ? 'Wszystkie zadania zrobione' : leftN + ' z ' + TASKS[i].length + ' zadań niezrobione') + ' · kończysz ' + early(sec) + '.',
+        tasks: ids.map((j) => { const d = tdone(i, j), tt = TASKS[i][j][0]; return { t: tt, c: d ? 'dn' : '', p: d ? 'true' : 'false', lbl: (d ? 'Odznacz: ' : 'Odhacz: ') + tt, tog: () => set({ tk: Object.assign({}, tk, { [i + ':' + j]: !d }) }) }; }),
+        opts: OPT.map(([k, tt, m]) => ({ t: tt, m: m, p: dlg.opt === k ? 'true' : 'false', go: () => set({ dlg: Object.assign({}, dlg, { opt: k }) }) })),
+        res: RES.map(([k, tt]) => ({ t: tt, p: dlg.res === k ? 'true' : 'false', go: () => set({ dlg: Object.assign({}, dlg, { res: k }) }) })),
+        okT: allDone ? 'Zakończ jako zrobiony' : 'Zakończ blok',
+        ok: () => {
+          const res = allDone ? 'done' : dlg.res;
+          const ex = allDone ? early(sec) : (leftN === 1 ? '1 zadanie' : leftN + ' zadania') + optShort[dlg.opt];
+          act({ bs: Object.assign({}, bs, { [i]: res }), extra: Object.assign({}, extra, { [i]: ex }), op: -1 }, t + ' · ' + resL[res] + (allDone ? '' : ' · ' + ex), i);
+        }
+      };
+    }
+    const flowVals = {
+      lg, segs, hrs4, lgSum, nowA, D, dlgOn: !!dlg, dlgOC: 'dlg-o' + (fresh('dlgAt', 450) ? ' in' : ''), toastC: 'toast' + (fresh('toastAt', 450) || !st.toastAt ? ' in' : ''), rdy: st.ready ? ' ready' : '', dlgX: () => set({ dlg: null }),
+      popAny: menu !== null && menu !== undefined || mvO !== null && mvO !== undefined, closePops: () => set({ menu: null, mv: null }),
+      undoOn: !!st.undo && st.undoFor === st.toast, undo
+    };
+    // ===== tryby: zegar, belki, okna „Podsumuj dzień” i „niezrobione — zostaw albo przenieś” =====
+    const CLK = { day: '16:20', ended: '17:05', evening: '22:05', free: '16:20' }[MODE];
+    const plB = (n) => n === 1 ? 'blok czeka' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'bloki czekają' : 'bloków czeka';
+    const KEY = { 2: 'w', y: 'm', 3: 'r', 4: 'n', 5: 'c' };
+    const SL = {
+      w: [['Jutro, śr 18.11 · 13:00–14:30', 'ta sama pora, jutro wolna', 'śr 18.11, 13:00', 'jutro'], ['Czw 19.11 · 17:30–19:00', 'między treningiem a „Sprzątaniem”', 'czw 19.11, 17:30', 'jutro'], ['Sob 21.11 · 11:30–13:00', 'najdłuższy wolny czas w tym tygodniu', 'sob 21.11, 11:30', 'jutro']],
+      m: [['Jutro, śr 18.11 · 11:00–13:00', 'pierwsze wolne 2 h', 'śr 18.11, 11:00', 'jutro'], ['Czw 19.11 · 10:00–12:00', 'wolne przedpołudnie', 'czw 19.11, 10:00', 'jutro'], ['Sob 21.11 · 11:30–13:30', 'najdłuższy wolny czas w tym tygodniu', 'sob 21.11, 11:30', 'jutro']],
+      r: MODE === 'evening'
+        ? [['Jutro, śr 18.11 · 16:00–17:00', 'ta sama pora', 'śr 18.11, 16:00', 'jutro'], ['Pt 20.11 · 16:00–17:00', 'dzień bez treningu', 'pt 20.11, 16:00', 'jutro'], ['Sob 21.11 · 11:30–12:30', 'najdłuższy wolny czas w tym tygodniu', 'sob 21.11, 11:30', 'jutro']]
+        : [['Dziś · 20:00–21:00', 'wolne po „Nauce do kolokwium”', 'dziś, 20:00', 20], ['Jutro, śr 18.11 · 16:00–17:00', 'ta sama pora', 'śr 18.11, 16:00', 'jutro'], ['Sob 21.11 · 11:30–12:30', 'najdłuższy wolny czas w tym tygodniu', 'sob 21.11, 11:30', 'jutro']],
+      n: [['Jutro, śr 18.11 · 10:00–11:30', 'rano kończysz 92% bloków, po 18:00 — 61%', 'śr 18.11, 10:00', 'jutro'], ['Jutro, śr 18.11 · 15:00–16:30', 'wolne popołudnie przed „Bazami danych”', 'śr 18.11, 15:00', 'jutro'], ['Sob 21.11 · 11:30–13:00', 'najdłuższy wolny czas w tym tygodniu', 'sob 21.11, 11:30', 'jutro']],
+      c: [['Jutro, śr 18.11 · 21:30–22:00', 'ta sama pora', 'śr 18.11, 21:30', 'jutro'], ['Czw 19.11 · 21:00–21:30', 'po „Sprzątaniu”', 'czw 19.11, 21:00', 'jutro'], ['Sob 21.11 · 20:00–20:30', 'wolny wieczór', 'sob 21.11, 20:00', 'jutro']]
+    };
+    const DEF = { w: 'ok', m: 'mv', r: 'ok', n: 'mv', c: 'no' };
+    const SUG = { w: 'Sugestia: zrobiony — wykład z planu zajęć', m: 'Sugestia: częściowo — 1 z 3 zadań', r: 'Sugestia: zrobiony — 2 z 3 zadań odhaczone', n: 'Sugestia: przenieś resztę — 2 z 4 zadań zostały', c: 'Sugestia: niezrobiony — nawyk nieodhaczony' };
+    const REASONS = ['Brak czasu', 'Zmęczenie', 'Coś wypadło', 'Zapomniałem'];
+    const binfo = (k) => {
+      if (k === 'y') return { t: 'Matematyka — ćwiczenia', cat: 'Studia', when: 'Wczoraj 08:00–10:00', a: 8, dur: 2, all: 3, left: 2, meta: '1/3 zadań' };
+      const [a, b, t, c] = BL[k]; const all = TASKS[k].length; const dn = TASKS[k].filter((x, j) => tdone(k, j)).length;
+      return { t, cat: c, when: 'Dziś ' + fmt(a) + '–' + fmt(b), a, dur: b - a, all, left: all - dn, meta: all ? dn + '/' + all + ' zadań' : (k === 2 ? 'z Kalendarza Google' : k === 5 ? 'nawyk „Czytanie 20 min” nieodhaczony' : '') };
+    };
+    // zbiera zmiany kilku decyzji w jeden zapis
+    const draft = () => ({ bs: Object.assign({}, bs), mvd: Object.assign({}, mvd), extra: Object.assign({}, extra), confB: Object.assign({}, confB) });
+    const putDone = (d, k) => { if (k === 'y') d.confB.y = 'done'; else d.bs[k] = 'done'; };
+    const putMiss = (d, k, why) => { if (k === 'y') d.confB.y = 'miss'; else { d.bs[k] = 'miss'; d.extra[k] = why ? why.toLowerCase() : ''; } };
+    const putMove = (d, k, val) => { if (k === 'y') d.confB.y = 'moved'; else { d.mvd[k] = val; d.bs[k] = 'plan'; } };
+    // okno „niezrobione — zostaw albo przenieś”
+    const mvS = st.mvD !== undefined ? st.mvD : (PR.open === 'move' && MODE !== 'free' ? { k: MODE === 'evening' ? 4 : 2 } : null);
+    let M = { c: 'dlg dlg-mv', t: '', sub: '', reasons: [], slots: [], days: [], times: [], whats: [], okT: '', ok: () => {}, endT: '', chL: () => {}, chM: () => {}, pL: 'false', pM: 'true', own: () => {}, pO: 'false' };
+    if (mvS) {
+      const k = mvS.k, bi = binfo(k), key = KEY[k] || 'w', sl = SL[key];
+      const ch = mvS.ch || 'move', slot = mvS.slot === undefined ? 0 : mvS.slot, day = mvS.day === undefined ? 1 : mvS.day, time = mvS.time || '15:00';
+      const upd = (o) => set({ mvD: Object.assign({}, mvS, o) });
+      const DAYS = ['dziś, wt 17.11', 'jutro, śr 18.11', 'czw 19.11', 'pt 20.11', 'sob 21.11', 'nd 22.11'];
+      const TIMES = [['07:00', ''], ['10:00', ''], ['13:00', ''], ['15:00', 'wolne'], ['17:30', 'wolne'], ['20:00', 'wolne']];
+      const tH = (x) => +x.slice(0, 2) + (+x.slice(3) / 60);
+      const durT = (bi.dur >= 1 ? Math.floor(bi.dur) + ' h' : '') + (bi.dur % 1 ? ' ' + Math.round((bi.dur % 1) * 60) + ' min' : '');
+      const own = slot === 'own';
+      const short = own ? DAYS[day] + ', ' + time : sl[slot][2];
+      M = {
+        c: 'dlg dlg-mv ' + (ch === 'leave' ? 'lv' : 'mo') + (own ? ' own' : '') + (bi.all ? ' ht' : '') + (fresh('mvDAt', 450) ? ' in' : ''),
+        t: bi.t, sub: bi.when + ' · ' + bi.cat + (bi.all ? ' · ' + bi.meta : ''),
+        pL: ch === 'leave' ? 'true' : 'false', pM: ch === 'move' ? 'true' : 'false', chL: () => upd({ ch: 'leave' }), chM: () => upd({ ch: 'move' }),
+        reasons: REASONS.map((r) => ({ t: r, p: mvS.why === r ? 'true' : 'false', go: () => upd({ why: mvS.why === r ? null : r }) })),
+        whats: [['rest', 'Tylko niezrobione zadania (' + bi.left + ')'], ['all', 'Cały blok']].map(([w, tt]) => ({ t: tt, p: (mvS.what || 'rest') === w ? 'true' : 'false', go: () => upd({ what: w }) })),
+        slots: sl.map(([lb, why], j) => ({ c: 'rgi' + (j === 0 ? ' rec' : ''), t: lb, m: why, p: slot === j ? 'true' : 'false', go: () => upd({ slot: j }) })),
+        pO: own ? 'true' : 'false', own: () => upd({ slot: 'own' }),
+        days: DAYS.map((d, j) => ({ t: d, p: day === j ? 'true' : 'false', go: () => upd({ day: j }) })),
+        times: TIMES.map(([x, f]) => ({ t: x, c: 'chip' + (f ? ' free' : ''), p: time === x ? 'true' : 'false', go: () => upd({ time: x }) })),
+        endT: 'do ' + fmt(tH(time) + bi.dur) + ' · ' + durT.trim() + ', tyle co blok',
+        okT: ch === 'leave' ? 'Zostaw jako niezrobiony' : 'Przenieś na ' + short,
+        ok: () => {
+          const d = draft();
+          if (ch === 'leave') { putMiss(d, k, mvS.why); return act(Object.assign(d, { mvD: null }), '„' + bi.t + '” niezrobione' + (mvS.why ? ' · ' + mvS.why.toLowerCase() : ''), k); }
+          putMove(d, k, own ? (day === 0 ? tH(time) : 'jutro') : sl[slot][3]);
+          act(Object.assign(d, { mvD: null }), '„' + bi.t + '” przeniesione na ' + short, k);
+        }
+      };
+    }
+    // okno „Podsumuj dzień”
+    const sumOn = st.sumO !== undefined ? st.sumO : (PR.open === 'summary');
+    const pendK = [];
+    if (!yS) pendK.push('y');
+    BL.forEach((x, i) => { const s = bs[i] || x[4]; if ((s === 'pend' || s === 'ask' || s === 'later') && mvd[i] !== 'jutro') pendK.push(i); });
+    const sd = st.sd || {}, ss = st.ss || {}, sr = st.sr || {}, sx = st.sx || {};
+    const decOf = (k) => sd[k] || DEF[KEY[k]] || 'ok';
+    const S = {
+      c: 'dlg dlg-sum' + (pendK.some((k) => sx[k] && decOf(k) === 'mv') ? ' wide' : '') + (pendK.length ? '' : ' none') + (fresh('sumAt', 450) ? ' in' : ''),
+      sub: (MODE === 'evening' ? 'Wtorek, 17 listopada · ' : '') + pendK.length + ' ' + plB(pendK.length) + ' na decyzję' + (MODE === 'evening' ? '' : ' (z dziś i wczoraj)'),
+      rows: pendK.map((k) => {
+        const bi = binfo(k), key = KEY[k] || 'w', dec = decOf(k), slot = ss[k] || 0;
+        return { c: 'sm-r ' + dec + (sx[k] ? ' open' : ''), t: bi.t, pickT: SL[key][slot][0], chg: () => set({ sx: Object.assign({}, sx, { [k]: true }) }), meta: bi.when + (bi.meta ? ' · ' + bi.meta : ''), dot: 'background:' + C[bi.cat], sug: SUG[key] || '',
+          opts: [['ok', 'Zrobione'], ['no', 'Niezrobione'], ['mv', 'Przenieś']].map(([v, tt]) => ({ t: tt, p: dec === v ? 'true' : 'false', go: () => set({ sd: Object.assign({}, sd, { [k]: v }), sx: Object.assign({}, sx, { [k]: v === 'mv' }) }) })),
+          reasons: REASONS.map((r) => ({ t: r, p: sr[k] === r ? 'true' : 'false', go: () => set({ sr: Object.assign({}, sr, { [k]: sr[k] === r ? null : r }) }) })),
+          slots: SL[key].map(([lb, why], j) => ({ c: 'lg-slot' + (slot === j ? ' on' : ''), t: lb, m: why, go: () => set({ ss: Object.assign({}, ss, { [k]: j }), sx: Object.assign({}, sx, { [k]: false }) }) })) };
+      }),
+      allOk: () => set({ sd: Object.assign({}, sd, Object.fromEntries(pendK.map((k) => [k, 'ok']))) }),
+      later: () => set({ sumO: false }),
+      saveT: 'Zapisz (' + pendK.length + ')',
+      save: () => {
+        const d = draft(); const n = { ok: 0, mv: 0, no: 0 };
+        pendK.forEach((k) => { const dec = decOf(k); n[dec]++; if (dec === 'ok') putDone(d, k); else if (dec === 'no') putMiss(d, k, sr[k]); else putMove(d, k, SL[KEY[k] || 'w'][ss[k] || 0][3]); });
+        const parts = [[n.ok, 'zrobione'], [n.mv, 'przeniesione'], [n.no, 'niezrobione']].filter((x) => x[0]).map((x) => x[0] + ' ' + x[1]);
+        act(Object.assign(d, { sumO: false, sd: {}, ss: {}, sr: {}, sx: {} }), 'Zapisano podsumowanie: ' + parts.join(', '));
+      }
+    };
+    // belka na górze przebiegu: wieczór i dzień wolny
+    const fBan = MODE === 'free', eBan = MODE === 'evening';
+    const freeS = FREE.map(([t, c, a, b, m], k) => ({ c: 'ban-i' + (fsel[k] ? ' on' : ''), t, dot: 'background:' + C[c], m: fsel[k] ? 'dodane na dziś · ' + fmt(a) + '–' + fmt(b) : m, p: fsel[k] ? 'true' : 'false', bt: fsel[k] ? 'Dodane' : 'Na dziś',
+      go: () => act({ fs: Object.assign({}, fsel, { [k]: !fsel[k] }) }, fsel[k] ? '„' + t + '” usunięte z dziś' : '„' + t + '” na dziś, ' + fmt(a) + '–' + fmt(b)) }));
+    const modeVals = {
+      CLK, M, mvOn: !!mvS, mvX: () => set({ mvD: null }), S, sumOn, sumX: () => set({ sumO: false }),
+      openSum: () => set({ sumO: true, sumAt: Date.now() }),
+      moveN: () => { if (MODE === 'free') act({}, '„Nauka do kolokwium” przeniesiona na jutro 10:00–11:30'); else set({ mvD: { k: 4 }, mvDAt: Date.now() }); },
+      moveT: MODE === 'evening' ? 'Przenieś na jutro rano' : MODE === 'free' ? 'Przenieś na 10:00' : 'Przenieś naukę na 10:00',
+      sumBC: 'btn' + (MODE === 'evening' && pendN ? ' p' : ''), pendT: String(pendN),
+      banOn: fBan || eBan, banC: 'ban' + (fBan ? ' free' : ' eve') + (eBan && !pendN ? ' done' : ''),
+      banK: fBan ? 'Dziś bez bloków · 16:20' : 'Koniec dnia · 22:05',
+      banH: fBan ? 'Wolny dzień' : pendN ? 'Czas na podsumowanie' : 'Dzień podsumowany',
+      banP: fBan ? 'Nic nie zaplanowane. Odpocznij albo wstaw coś w wolny czas — od teraz do 23:00 masz 6 h 40 min.' : pendN ? pendN + ' ' + plB(pendN) + ' na decyzję. Zajmie to minutę.' : 'Dobranoc. Jutro o 07:00: Poranna rutyna.',
+      banSum: eBan && pendN > 0, banFree: fBan, freeS,
+      tpl: () => act({}, 'Szablon „Wtorek” — 4 bloki jak w zeszły wtorek. Wybierz, które wstawić.'),
+      roPole: POLE
+    };
+    // czas w blokach: tylko zrobione (i częściowo) bloki
+    let czD = 0, czP = 0;
+    BL.forEach(([a, b], i) => { if (mvd[i] === 'jutro') return; const s = bs[i] || BL[i][4]; const d = (ends[i] || b) - a; czP += d; if (s === 'done' || s === 'part') czD += d; });
+    const cz = (h) => h.toFixed(1).replace('.', ',');
+    const tkN = 1;
+    const cells = (n, k) => { const a = []; for (let i = 0; i < 20; i++) a.push(i < n ? k : ''); return a; };
+    const NIGHTS = [7.8, 7.1, 8.1, 8.2, 7.9, 7.2, 8.0, 7.6, 7.4, 7.7, 7.3, 7.9, 8.1, 7.67];
+    const sleep = NIGHTS.map((h, i) => ({ c: i === 13 ? 't' : h < 7.5 ? 'lo' : '', tip: (i === 13 ? 'ostatnia noc · ' : '') + fmt(h) + ' h', h: 'height:' + (h / 9 * 100).toFixed(1) + '%' }));
+    const ro = [
+      { k: 'Bloki dziś', v: roB.v, u: '', p: roB.p, d: roB.d, dc: '', s: 'Zrobione: Poranna rutyna, rhytm — kod. Trwa: Bieg 10 km. Przed Tobą: Nauka do kolokwium, Czytanie, Wykład do potwierdzenia.', aria: '2 z 6 bloków' },
+      { k: 'Czas w blokach', v: cz(czD), u: 'h', p: Math.round(czD / Math.max(1, czP) * 100), d: czP ? 'z ' + cz(czP) + ' h w planie' : 'wolny dzień', dc: '', s: 'Liczą się tylko zrobione bloki. +1,5 h czeka na potwierdzenie (Wykład 13:00). Średnio 3,1 h dziennie w ostatnich 4 tygodniach.', aria: '3 z 7,5 godziny' },
+      { k: 'Nawyki', v: habDone + '/5', u: '', p: habDone * 20, d: (5 - habDone) + ' zostały na dziś', dc: '', s: 'Do zrobienia: Czytanie 20 min (21:30), Bez telefonu po 23:00 (22:45). Zrobione: Woda 2 l, Suplementy, Bez słodyczy.', aria: habDone + ' z 5 nawyków' },
+      { k: 'Sen', v: '7:40', u: 'h', p: 96, d: '20 min poniżej celu', dc: 'dn', s: 'Zaśnięcie 23:40, pobudka 07:20. Cel 8:00. Średnia z 14 nocy: 7:39, cel osiągnięty w 3 nocach.', aria: '7 godzin 40 minut snu' },
+      { k: POLE ? 'Pole dance · tydz.' : 'Bieg · tydz.', v: POLE ? '2' : '0', u: POLE ? '/3 tren.' : '/25 km', p: POLE ? 67 : 0, d: POLE ? 'dziś trzeci trening' : '10 km w trakcie', dc: 'ac', s: 'Cel 25 km. Zaplanowane jeszcze 24 km (Bieg 10 km dziś, Długi bieg 14 km w sobotę) — do celu brakuje 1 km.', aria: '0 z 25 km, 10 km w trakcie' },
+      { k: 'Plan tygodnia', v: '64', u: '%', p: 64, d: '+8 pkt vs średnia', dc: 'up', s: '9 z 14 bloków, których termin minął, jest zrobionych. Średnia z 4 tygodni: 56%.', aria: '64 procent planu' }
+    ];
+    ro.forEach((r, i) => { r.id = 'ro-tip-' + i; r.pS = 'width:' + r.p + '%'; });
+    return {
+      ...flowVals,
+      ...ovVals,
+      ...modeVals,
+      rootC: 'cm' + flowVals.rdy, clk: modeVals.CLK, habDone: String(habDone),
+      habLeftT: habDone === 5 ? 'komplet' : 'zostały ' + (5 - habDone) + ' do 22:45',
+      wdL: ['Ś', 'C', 'P', 'S', 'N', 'P', 'W'].map((t, i) => ({ t, c: i === 6 ? 't' : '' })),
+      openCmd: () => {}, openHelp: () => {}, helpE: 'false', bellLbl: 'Powiadomienia, 3 nieprzeczytane', bellDot: true, notifE: 'false', openNotif: () => {}, openQuick: () => {},
+      allDayT: (hb[4] ? '✓ ' : '□ ') + 'bez słodyczy', allDayC: hb[4] ? 'on' : '',
+      popOn: sel !== null && sel !== undefined, P, closePop: () => set({ sel: null }),
+      ro, hrs, blocks, hks, pastS: 'width:' + ((NOW - H0) / SPAN * 100).toFixed(2) + '%', nowS: at(NOW), nowS2: at(NOW) + ';top:0',
+      tkN: String(tkN), tkM: ['d', '', ''],
+      days: DAYS, rows, wkDone: tf(sumA(totD)), wkPlan: tf(sumA(tot)),
+      habits, queue, pend, pendN: String(pend.length),
+      cb1: cells(18, 'd'), cb2: cells(12, 'w'),
+      whyOn: !!st.why, whyA: st.why ? 'true' : 'false', why: () => set({ why: !st.why }),
+      sleep,
+      toastOn: !!st.toast, toast: st.toast || '',
+      toastSum: modeVals.openSum, toastDone: () => set({ toast: 'Bieg 10 km · zapisz wynik' }), toastMove: modeVals.moveN
+    };
+  }
+}
+
+</script>
+</body>
+</html>

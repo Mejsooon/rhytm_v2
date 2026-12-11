@@ -2,161 +2,1479 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<title>Telefon — Nawyki i sen (COSS UI)</title>
+<title>Nawyki i sen — redesign z gotowych komponentów</title>
 <script src="./support.js"></script>
-<link rel="stylesheet" href="coss/coss.css">
 </head>
 <body>
 <x-dc>
 <helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=DM+Sans:opsz,wght@9..40,400..700&display=swap" rel="stylesheet">
 <style>
-/* CM-BASE — wspólne dodatki mobilne COSS. Ten blok ma być IDENTYCZNY w każdym pliku CM*.
-   Wszystko inne bierzemy z arkusza coss/coss.css (klasy .btn/.btnp/.btng/.btns/.btnd/.btndo,
-   .inp/.igroup/.dd, .fld/.lbl/.hint/.err, .cbx/.sw/input[type=checkbox|radio], .seg/.tabs/.chip/.dot, .bdg.*,
-   .card/.card-h/.card-t/.card-d/.card-p/.foot, .frame>.inner, .sep, .pop/.mi/.mi-sep/.mi-lbl, .backdrop, .dlg*,
-   .toast, .alert.*, .kbd, .prog, .avatar, .empty/.empty-ic, .num, .muted, .h-title). */
 
-/* Ekran telefonu */
-html body .m-screen{position:relative;width:390px;height:844px;overflow:hidden;background:#fff;color:var(--foreground);font-size:14px}
-html body .m-status{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:14px;font-weight:600}
-html body .m-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:0 12px 0 16px;border-bottom:1px solid var(--border);background:#fff}
-html body .m-title{margin:0;font-size:18px;font-weight:600;letter-spacing:-.011em}
-html body .m-body{padding:16px}
+html,body{margin:0;min-height:100%;background:#fafafa}
+a{color:#2f5239}a:hover{color:#1f3a28}
+.cm{display:flex;flex-wrap:wrap;align-items:stretch;min-height:100vh;font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:20px;color:#18181b;background:#fafafa;-webkit-font-smoothing:antialiased}
+.cm *{box-sizing:border-box}
+.cm button{font:inherit}
+.num{font-variant-numeric:tabular-nums}
+.mut{color:#52525b}
+.sm{font-size:13px;line-height:18px}
+.xs{font-size:12px;line-height:16px}
+.cm a:focus-visible,.cm button:focus-visible{outline:2px solid #3f7350;outline-offset:2px}
+/* sidebar (shadcn sidebar-07) */
+.sb{flex:1 1 240px;max-width:256px;min-width:220px;background:#fff;border-right:1px solid #ececef;padding:12px 8px;display:flex;flex-direction:column;gap:2px}
+.sb-ws{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;border:0;background:transparent;width:100%;text-align:left;cursor:pointer;color:#18181b}
+.sb-ws:hover{background:#f4f4f5}
+.logo{width:28px;height:28px;border-radius:8px;background:#18181b;display:grid;grid-template-columns:repeat(3,4px);gap:2px;place-content:center;flex:none}
+.logo i{width:4px;height:4px;border-radius:1px;background:#f6e7a6}
+.logo i:nth-child(2n){background:#a8c7b0}
+.sb-search{display:flex;align-items:center;gap:8px;height:34px;margin:8px 0 10px;padding:0 10px;border:1px solid #ececef;border-radius:8px;color:#71717a;text-decoration:none;background:#fff}
+.kbd{margin-left:auto;font-size:11px;line-height:16px;padding:0 5px;border:1px solid #e4e4e7;border-radius:4px;color:#71717a;background:#fafafa}
+.sb-i{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:8px;color:#3f3f46;text-decoration:none;font-weight:500}
+.sb-i:hover{background:#f4f4f5;color:#18181b}
+.sb-i[aria-current="page"]{background:#fff;color:#18181b;box-shadow:0 0 0 1px #e4e4e7,0 1px 2px rgba(0,0,0,.05)}
+.sb-i svg{flex:none;color:#71717a}
+.sb-i[aria-current="page"] svg{color:#2f5239}
+.sb-c{margin-left:auto;font-size:12px;color:#71717a;font-variant-numeric:tabular-nums}
+.sb-g{display:flex;align-items:center;justify-content:space-between;padding:16px 8px 4px;font-size:12px;font-weight:500;color:#71717a}
+.sb-g button{border:0;background:transparent;color:#71717a;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;cursor:pointer}
+.sb-g button:hover{background:#f4f4f5;color:#18181b}
+.sb-sp{flex:1}
+.sb-u{display:flex;align-items:center;gap:10px;padding:8px;margin-top:8px;border-top:1px solid #f0f0f2}
+.av{width:30px;height:30px;border-radius:50%;background:#e7efe9;color:#2f5239;display:grid;place-items:center;font-weight:600;font-size:13px;flex:none}
 
-/* Cele dotykowe ≥44 px na telefonie (nadpisują rozmiary webowe arkusza) */
-html body .m-screen :is(.btn,.btnp,.btnd,.btng,.btns,.btndo){height:44px}
-html body .m-screen :is(.btn,.btnp,.btnd,.btng,.btns,.btndo).ic{width:44px}
-html body .m-screen :is(.inp,.dd,.igroup){height:44px;font-size:16px}
-html body .m-screen textarea.inp{height:auto}
-html body .m-screen .seg :is(a,button){height:40px}
-html body .m-screen .chip{height:36px}
-html body .m-screen .mi{min-height:44px}
-html body .m-hit{position:relative}
-html body .m-hit::before{content:"";position:absolute;inset:-14px}
+/* top bar */
+.main{flex:999 1 640px;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:10px 28px;background:#fff;border-bottom:1px solid #ececef}
+.crumb{display:flex;align-items:center;gap:8px;color:#71717a}
+.crumb b{color:#18181b;font-weight:500}
+.acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;color:#18181b;text-decoration:none;font-weight:500;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#f4f4f5;color:#18181b}
+.btn.p{background:#18181b;border-color:#18181b;color:#fff}
+.btn.p:hover{background:#27272a;color:#fff}
+.btn.g{border-color:transparent;background:transparent}
+.btn.g:hover{background:#f4f4f5}
+.btn.ic{width:34px;padding:0;justify-content:center}
+.btn.s{height:30px;padding:0 10px;font-size:13px}
+.btn.lime{background:#f6e7a6;border-color:#ecd77d;color:#3d3206}
+.btn.lime:hover{background:#f1dd86;color:#3d3206}
 
-/* Wiersz listy (ustawienia, strony, wyniki wyszukiwania) */
-html body .m-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;border-bottom:1px solid var(--border);text-decoration:none;color:inherit}
-html body .m-row:last-child{border-bottom:0}
+.page{padding:24px 28px 40px;display:flex;flex-direction:column;gap:20px}
+.hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.hd h1{margin:0;font-size:28px;line-height:34px;font-weight:500;letter-spacing:-.02em}
+.hd p{margin:4px 0 0}
+.seg{display:inline-flex;padding:3px;border-radius:9px;background:#f0f0f2;gap:2px}
+.seg button{border:0;background:transparent;height:28px;padding:0 12px;border-radius:7px;color:#52525b;font-weight:500;cursor:pointer}
+.seg button[aria-pressed="true"]{background:#fff;color:#18181b;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap}
+.pill i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.ok{background:#ecf5ee;color:#2f5239}
+.pill.warn{background:#fdf4d7;color:#7a5a06}
+.pill.bad{background:#fdecec;color:#b42318}
+.pill.info{background:#eef2fd;color:#2643a8}
+.pill.gr{background:#f4f4f5;color:#52525b}
 
-/* Arkusz od dołu = .dlg przyklejony do dołu */
-html body .m-sheet{position:absolute;left:0;right:0;bottom:0;border-radius:16px 16px 0 0;max-height:88%;overflow:auto}
-html body .m-grab{width:36px;height:4px;border-radius:2px;background:rgba(0,0,0,.14);margin:8px auto 0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.card{background:#fff;border:1px solid #ececef;border-radius:14px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 18px 0}
+.ch h2{margin:0;font-size:15px;line-height:20px;font-weight:500}
+.cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:6px;background:#f4f4f5;color:#52525b;font-size:12px;font-weight:500}
+.pill.live{background:#ecf5ee;color:#2f5239}
+.pill.live .pulse{margin-right:2px}
+.anc{position:relative;display:inline-flex}
+.mx{position:fixed;inset:0;z-index:35}
+.menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:flex;flex-direction:column;gap:2px;padding:6px;border:1px solid #e4e4e7;border-radius:12px;background:#fff;box-shadow:0 16px 40px rgba(16,24,40,.16);animation:mnin .18s cubic-bezier(.16,1,.3,1) both}
+@keyframes mnin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.addm{width:320px}
+.mlbl{display:block;padding:6px 8px 4px;font-size:11px;font-weight:500;color:#71717a}
+.mit{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:transparent;text-align:left;color:#18181b;cursor:pointer}
+.mit:hover,.mit[aria-checked="true"]{background:#f4f4f5}
+.mit.sm1{padding:6px 8px}
+.mt{flex:1;min-width:0;display:flex;flex-direction:column}
+.mt b{font-weight:500;font-size:13px}
+.mt small{font-size:12px;line-height:16px;color:#71717a}
+.msep{height:1px;background:#f0f0f2;margin:4px -6px}
+.mchips{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px 6px}
+.chipb{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid #e4e4e7;border-radius:999px;background:#fff;font-size:12px;font-weight:500;color:#3f3f46;cursor:pointer}
+.chipb:hover{background:#f4f4f5}
+.chipb[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.ico{flex:none;width:30px;height:30px;border-radius:8px;display:grid;place-items:center}
+.ico.lg{display:grid;width:42px;height:42px;border-radius:11px}
+.ico.tro{background:#fdf6dc;color:#8a6408}
 
-/* Krok +/− */
-html body .m-step{display:inline-flex;align-items:center;border:1px solid var(--input);border-radius:var(--radius);box-shadow:var(--shadow-xs5);overflow:hidden}
-html body .m-step button{width:44px;height:44px;padding:0;border:0;background:#fff;font:inherit;font-size:18px;line-height:1;display:grid;place-items:center;cursor:pointer;color:var(--foreground)}
-html body .m-step span{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
+/* hero */
+.hero{position:relative;display:grid;grid-template-columns:280px minmax(0,1fr);gap:28px;padding:24px;border-radius:16px;background:#1d3527;color:#f4f7f4;overflow:hidden}
+.hero-k{display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.06em;font-weight:600;color:#bcd3c2;text-transform:uppercase}
+.hero-k .tag{padding:2px 7px;border-radius:6px;background:rgba(246,231,166,.16);color:#f6e7a6;letter-spacing:.04em}
+.hero h2{margin:14px 0 8px;font-size:26px;line-height:32px;font-weight:500;letter-spacing:-.02em;color:#fff}
+.hero p{margin:0;color:#c5d6ca}
+.gls{display:flex;flex-direction:column;gap:16px;margin-top:22px}
+.gl-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.gl-h .lb{font-size:13px;color:#d3e0d7}
+.gl-h b{font-size:24px;line-height:28px;font-weight:600;color:#fff;letter-spacing:-.02em}
+.gl-h b small{font-size:13px;font-weight:500;color:#a9c2b0;margin-left:2px}
+.gbar{display:flex;height:10px;margin:8px 0 6px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.gbar i{display:block;height:100%;transition:width .8s cubic-bezier(.16,1,.3,1)}
+.gbar .gd{background:#f6e7a6;border-radius:999px}
+.gbar .gp{background:repeating-linear-gradient(45deg,rgba(246,231,166,.55) 0 3px,rgba(246,231,166,.12) 3px 7px)}
+.gl-s{font-size:12px;color:#a9c2b0}
+.hc-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.hc-h h3{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;color:#bcd3c2;font-family:inherit}
+.lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:#d3e0d7}
+.lg span{display:inline-flex;align-items:center;gap:6px}
+.lg i{width:10px;height:10px;border-radius:3px}
+.lg .lgp{background:repeating-linear-gradient(45deg,rgba(246,231,166,.7) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px rgba(246,231,166,.6)}
+.plot{position:relative;height:200px}
+.plot svg{display:block;width:100%;height:200px;overflow:visible}
+.hz{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.hz button{border:0;background:transparent;cursor:crosshair;padding:0;border-radius:8px}
+.hz button:hover,.hz button:focus-visible{background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,.05))}
+.xl{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:8px;font-size:12px;color:#a9c2b0;text-align:center}
+.xl .td{color:#f6e7a6;font-weight:600}
+.tip{position:absolute;top:6px;z-index:3;width:190px;padding:10px 12px;border-radius:10px;background:#fff;color:#18181b;box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none;transform:translateX(-50%)}
+.tip b{display:block;font-size:13px;margin-bottom:6px}
+.tip div{display:flex;align-items:center;gap:8px;font-size:12px;line-height:20px;color:#3f3f46}
+.tip div i{width:8px;height:8px;border-radius:2px}
+.tip div .v{margin-left:auto;font-weight:600;color:#18181b}
+.grow{transform-origin:50% 100%;transform-box:fill-box;animation:spgrow .9s cubic-bezier(.16,1,.3,1) both}
+@keyframes spgrow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 
-/* Przycisk pływający (FAB) — nad paskiem zakładek */
-html body .m-fab{position:absolute;right:16px;bottom:84px;width:56px;height:56px;border-radius:16px;border:1px solid var(--primary);background:var(--primary);color:var(--primary-foreground);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 8px 16px -4px rgba(38,38,38,.32);cursor:pointer}
+/* karty statystyk (dashboard-01) */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.st{padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.st-l{font-size:13px;color:#52525b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-v{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.st b{font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.02em}
+.st small{font-size:13px;font-weight:500;color:#71717a;margin-left:2px}
+.d{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 6px;border-radius:6px;font-size:12px;font-weight:500}
+.d.up{background:#ecf5ee;color:#2f5239}.d.dn{background:#fdecec;color:#b42318}.d.eq{background:#fdf6dc;color:#7a5a06}
 
-body{margin:0;background:#ffffff}
+/* donut + tempo */
+.row2{display:grid;grid-template-columns:270px minmax(0,1fr);gap:20px}
+.don{display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 18px}
+.don-c{position:relative;width:132px;height:132px;flex:none}
+.don-c svg{width:132px;height:132px;transform:rotate(-90deg)}
+.ring{transition:stroke-dasharray .8s cubic-bezier(.16,1,.3,1)}
+.don-m{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.don-m b{font-size:26px;line-height:28px;font-weight:600;letter-spacing:-.02em}
+.don-l{list-style:none;margin:0;padding:0;width:100%;display:flex;flex-direction:column;gap:7px}
+.don-l li{display:grid;grid-template-columns:10px minmax(0,1fr) auto 34px;align-items:center;gap:8px;font-size:13px}
+.don-l li i{width:10px;height:10px;border-radius:3px}
+.don-l li b{font-weight:500;font-size:12px}
+.don-l li .xs{text-align:right}
+.pace{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:18px 18px 0;flex:1}
+.pace-y{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:#a1a1aa;height:180px;margin-top:-7px}
+.pace-p{position:relative;height:180px}
+.pace-p svg{display:block;width:100%;height:180px;overflow:visible}
+.pp{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2.5px #3f7350}
+.pp .pl{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font-size:11px;font-weight:600;color:#2f5239;white-space:nowrap;padding:1px 5px;border-radius:5px;background:#fff}
+.pp.best{background:#f6e7a6;box-shadow:0 0 0 2.5px #8a6408}
+.pp.best .pl{background:#fdf6dc;color:#713f12}
+.pace-x{display:flex;justify-content:space-between;padding:8px 18px 16px 60px}
+.draw{stroke-dasharray:1400;stroke-dashoffset:0;animation:spdraw 1.4s cubic-bezier(.16,1,.3,1) both .3s}
+@keyframes spdraw{from{stroke-dashoffset:1400}to{stroke-dashoffset:0}}
+.fade{animation:spfade .8s ease both .7s}
+@keyframes spfade{from{opacity:0}to{opacity:1}}
+
+/* prawa kolumna */
+.now{background:linear-gradient(180deg,#f6faf7,#fff 60%)}
+.ch h2{display:inline-flex;align-items:center;gap:8px}
+.pulse{position:relative;width:8px;height:8px;border-radius:50%;background:#3f7350;flex:none;display:inline-block}
+.pulse::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid #3f7350;opacity:.35;animation:pl 1.8s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes pl{from{transform:scale(.6);opacity:.5}to{transform:scale(1.5);opacity:0}}
+.nw-b{display:flex;align-items:center;gap:12px;padding:14px 18px 12px}
+.nw-t{display:block;font-size:16px;line-height:22px;font-weight:600}
+.nw-b .xs{display:block}
+.prg{height:6px;margin:0 18px;border-radius:999px;background:#e7efe9;overflow:hidden}
+.prg i{display:block;height:100%;border-radius:999px;background:#3f7350}
+.nw-a{display:flex;gap:8px;padding:14px 18px 16px}
+.nw-a .btn{flex:1;justify-content:center}
+.tl{list-style:none;margin:0;padding:10px 10px 12px;display:flex;flex-direction:column}
+.tl li{position:relative;display:grid;grid-template-columns:40px 30px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px;border-radius:10px}
+.tl li:hover{background:#fafafa}
+.tl li.nx{background:#fdf8e4}
+.tl-d{display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:13px;color:#71717a}
+.tl-d b{font-size:17px;line-height:20px;color:#18181b;font-weight:600}
+.tl-n{min-width:0;display:flex;flex-direction:column}
+.tl-n b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-n .xs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-a{display:flex;gap:2px;opacity:.55;transition:opacity .15s}
+.tl li:hover .tl-a,.tl li:focus-within .tl-a{opacity:1}
+.btn.ic.s{width:30px;padding:0}
+.btn svg{flex:none}
+.tl-e{padding:8px}
+.prl{list-style:none;margin:0;padding:10px 18px 16px;display:flex;flex-direction:column;gap:12px}
+.prl li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px}
+
+/* historia */
+.hist{overflow:visible}
+.hi-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid #f0f0f2}
+.hi-h h2{margin:0;font-size:15px;font-weight:500}
+.tabs{display:inline-flex;gap:2px;padding:3px;border-radius:9px;background:#f0f0f2}
+.tabs button{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:#52525b;font-weight:500;cursor:pointer}
+.tabs button[aria-selected="true"]{background:#fff;color:#18181b;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.tcn{font-size:11px;color:#a1a1aa}
+.srch{display:flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;color:#71717a;width:190px}
+.srch input{border:0;outline:0;font:inherit;font-size:13px;width:100%;color:#18181b;background:transparent}
+.srch:focus-within{border-color:#3f7350;box-shadow:0 0 0 3px rgba(63,115,80,.15)}
+.btn.on{background:#ecf5ee;border-color:#cfe3d5;color:#2f5239}
+.fcnt{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:999px;background:#3f7350;color:#fff;font-size:11px}
+.fpop,.spop{width:290px;gap:4px}
+.spop{width:220px}
+.fp-h{display:flex;align-items:center;justify-content:space-between;padding:4px 8px}
+.fp-f{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 2px;margin-top:4px;border-top:1px solid #f0f0f2}
+.lnk{border:0;background:transparent;padding:0;font-size:12px;font-weight:500;color:#2f5239;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.fpop .seg{margin:0 8px 6px}
+.swrow{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:transparent;font-size:13px;text-align:left;cursor:pointer;color:#18181b}
+.swrow:hover{background:#f4f4f5}
+.sw2{flex:none;position:relative;width:32px;height:18px;border-radius:999px;background:#d4d4d8;transition:background .2s}
+.sw2::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .2s}
+.swrow[aria-checked="true"] .sw2{background:#3f7350}
+.swrow[aria-checked="true"] .sw2::after{transform:translateX(14px)}
+.bulk{display:flex;align-items:center;gap:8px;padding:8px 16px;background:#f6faf7;border-bottom:1px solid #e7efe9;animation:mnin .2s both}
+.bulk b{margin-right:auto;font-weight:500;font-size:13px}
+.tw{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{height:38px;padding:0 12px;text-align:left;font-size:12px;font-weight:500;color:#71717a;background:#fafafa;border-bottom:1px solid #f0f0f2;white-space:nowrap}
+.tbl td{padding:10px 12px;border-bottom:1px solid #f4f4f5;vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr{transition:background .12s}
+.tbl tbody tr:hover{background:#fafafa}
+.tbl tbody tr.on{background:#f6faf7}
+.tbl tbody tr.live{background:#fbfdfb;box-shadow:inset 3px 0 0 #3f7350}
+.tbl .r{text-align:right}
+.tbl .ck{width:40px;padding-right:0}
+.nowr{white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.cbx{width:16px;height:16px;padding:0;display:grid;place-items:center;border:1.5px solid #c4c4cc;border-radius:4px;background:#fff;color:transparent;cursor:pointer}
+.cbx[aria-checked="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.cbx[aria-checked="mixed"]{background:#18181b;border-color:#18181b;color:#fff}
+.tn{display:flex;align-items:center;gap:10px;min-width:0}
+.tn .ico{width:28px;height:28px}
+.tn-t{display:flex;align-items:center;gap:8px}
+.tn-t b{font-weight:500}
+.note{display:block;max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rpe{display:inline-flex;align-items:center;gap:8px}
+.rpe-b{width:56px;height:6px;border-radius:999px;background:#f0f0f2;overflow:hidden}
+.rpe-b i{display:block;height:100%;border-radius:999px}
+.pulse.sm2{width:6px;height:6px}
+.ra{display:inline-flex;gap:2px;opacity:.6}
+.tbl tr:hover .ra,.tbl tr:focus-within .ra{opacity:1}
+.emp{display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px 0}
+.hi-f{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:10px 16px;border-top:1px solid #f0f0f2}
+.mcal2{padding:0 16px 8px}
+.mc2-h,.mc2-r{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) 110px}
+.mc2-h span{padding:10px 8px;font-size:12px;color:#71717a}
+.mc2-h span:last-child{text-align:right}
+.mc2-r{border-top:1px solid #f0f0f2}
+.mc2{min-height:92px;padding:6px;border-right:1px solid #f4f4f5;display:flex;flex-direction:column;gap:4px;min-width:0}
+.mc2.out .mc2-n{color:#d4d4d8}
+.mc2-n{font-size:12px;color:#52525b;width:22px;height:22px;display:grid;place-items:center;border-radius:999px}
+.mc2.td .mc2-n{background:#18181b;color:#fff;font-weight:600}
+.ev2{display:flex;align-items:center;gap:5px;height:24px;padding:0 7px;border:1px solid transparent;border-radius:7px;font-size:12px;font-weight:500;min-width:0;animation:mnin .3s both}
+.ev2 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev2 svg{flex:none}
+.ev2.plan{background:#fff;border-style:dashed}
+.ev2.skip{background:#fff;border:1px dashed #d4d4d8;color:#a1a1aa;text-decoration:line-through}
+.ev2.live{box-shadow:0 0 0 1.5px #3f7350}
+.mc2-w{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:2px;padding:6px 4px;background:#fafafa}
+.mc2-w b{font-size:14px;font-weight:600}
+.lgs{display:inline-flex;gap:14px}
+.lgs span{display:inline-flex;align-items:center;gap:6px}
+.lgs i{width:12px;height:10px;border-radius:3px}
+.lg-d{background:#fff1e8;border:1px solid #f3c6a8}
+.lg-p{border:1px dashed #c2410c}
+.lg-s{border:1px dashed #d4d4d8}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 16px;border-radius:12px;background:#18181b;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.25);font-size:13px;min-height:44px;animation:up .35s cubic-bezier(.16,1,.3,1) both}
+.toast button{border:0;background:rgba(255,255,255,.1);color:#fff;height:28px;padding:0 10px;border-radius:7px;cursor:pointer;font-weight:500}
+@keyframes up{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+.rise{animation:rise .6s cubic-bezier(.16,1,.3,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.noanim .rise,.noanim .grow,.noanim .draw,.noanim .fade,.noanim .toast,.noanim .ev2{animation:none}
+@media (prefers-reduced-motion:reduce){.rise,.grow,.draw,.fade,.pulse::after,.toast,.ev2,.menu{animation:none}}
+@media (max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr)}.row2{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* stany „Jak poszło?”, wieczór, dialogi (shadcn Dialog, RadioGroup, ToggleGroup, Select) */
+.dot8{width:8px;height:8px;border-radius:50%;flex:none}
+.sug{display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding:10px 12px;border-radius:10px;background:#fdf8e4;color:#5c4605;font-size:13px;line-height:18px}
+.sug svg{flex:none;margin-top:1px}
+.lnk{border:0;background:transparent;padding:0;font:inherit;font-size:12px;font-weight:500;color:#2f5239;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.scrim{position:fixed;inset:0;z-index:60;background:rgba(9,9,11,.45)}
+.dlg{position:fixed;left:50%;top:50%;z-index:61;width:min(540px,calc(100vw - 32px));max-height:calc(100vh - 48px);display:flex;flex-direction:column;background:#fff;border:1px solid #e4e4e7;border-radius:16px;box-shadow:0 24px 60px rgba(9,9,11,.25);transform:translate(-50%,-50%);animation:cmdlg .3s cubic-bezier(.16,1,.3,1) both}
+.dlg.wide{width:min(680px,calc(100vw - 32px))}
+.dlg-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px 20px 4px}
+.dlg-h h2{margin:0 0 2px;font-size:18px;line-height:24px;font-weight:500;letter-spacing:-.01em}
+.dlg-h p{margin:0}
+.dlg-b{display:flex;flex-direction:column;gap:8px;padding:14px 20px;overflow:auto}
+.dlg-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid #f0f0f2}
+@keyframes cmfade{from{opacity:0}to{opacity:1}}
+@keyframes cmdlg{from{opacity:0;transform:translate(-50%,-48%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt,.slot{display:flex;align-items:flex-start;gap:12px;width:100%;padding:12px 14px;border:1px solid #e4e4e7;border-radius:12px;background:#fff;text-align:left;font:inherit;color:#18181b;cursor:pointer}
+.opt:hover,.slot:hover{border-color:#c4c4cc}
+.opt[aria-checked="true"],.slot[aria-checked="true"]{border-color:#3f7350;background:#f6faf7;box-shadow:0 0 0 1px #3f7350}
+.opt b,.slot b{display:block;font-weight:500}
+.opt .sub,.slot .sub{display:block;font-size:12px;line-height:16px;color:#71717a;margin-top:1px}
+.slot{padding:9px 12px}
+.rd{flex:none;width:16px;height:16px;margin-top:2px;border-radius:50%;border:1.5px solid #a1a1aa;background:#fff}
+[aria-checked="true"]>.rd{border:5px solid #3f7350}
+.subp{display:flex;flex-direction:column;gap:6px;padding:4px 4px 6px 42px}
+.subp .seg{align-self:flex-start}
+.lbl{display:block;font-size:12px;font-weight:500;color:#52525b}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chipb{height:28px;padding:0 10px;border:1px solid #e4e4e7;border-radius:999px;background:#fff;font:inherit;font-size:12px;font-weight:500;color:#3f3f46;cursor:pointer}
+.chipb:hover{background:#f4f4f5}
+.chipb[aria-pressed="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.slots{display:flex;flex-direction:column;gap:6px}
+.own{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;margin-top:4px}
+.own-d{flex-basis:100%;display:flex;flex-direction:column;gap:6px}
+.own label{display:flex;flex-direction:column;gap:4px}
+.inp{height:34px;padding:0 10px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;font:inherit;font-size:13px;color:#18181b}
+.inp:focus{outline:2px solid #3f7350;outline-offset:1px}
+.sr{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid #f0f0f2;border-radius:12px}
+.sr-h{display:flex;align-items:center;gap:10px}
+.sr .seg button{height:26px;padding:0 10px;font-size:12px}
+.sugl{display:flex;align-items:center;gap:6px;font-size:12px;color:#7a5a06;padding-left:40px}
+.sr .chips,.mvto{padding-left:40px}
+.mvto{display:flex;align-items:center;gap:8px}
+.sel{position:relative;flex:1;min-width:0}
+.sel-t{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 10px;border:1px solid #e4e4e7;border-radius:10px;background:#fff;font:inherit;text-align:left;color:#18181b;cursor:pointer}
+.sel-t:hover{border-color:#c4c4cc}
+.sel-t[aria-expanded="true"]{border-color:#3f7350;box-shadow:0 0 0 3px rgba(63,115,80,.15)}
+.sel-t>svg{flex:none;color:#71717a}
+.sel-v{flex:1;min-width:0;display:flex;flex-direction:column}
+.sel-v b{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sel-v span{font-size:11px;line-height:14px;color:#71717a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sel-p{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;padding:4px;border:1px solid #e4e4e7;border-radius:12px;background:#fff;box-shadow:0 14px 34px rgba(16,24,40,.16);animation:selin .2s cubic-bezier(.16,1,.3,1) both}
+@keyframes selin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.sel-p.selfl{right:auto;top:auto;z-index:20}
+.sel-x{position:absolute;inset:0;z-index:19}
+.own-t{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.tp-t{width:auto;min-height:36px;padding:0 10px;gap:8px}
+.tp-t b{font-weight:600;font-size:14px}
+.sel-p.tp{width:236px}
+.tp-c{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 4px}
+.tp-col{display:flex;flex-direction:column;gap:2px;max-height:196px;overflow-y:auto;padding:2px}
+.tp-o{height:30px;border:0;border-radius:7px;background:transparent;font:inherit;font-size:13px;color:#18181b;cursor:pointer}
+.tp-o:hover{background:#f4f4f5}
+.tp-o[aria-selected="true"]{background:#18181b;color:#fff;font-weight:600}
+.tp-f{margin-top:6px;padding:8px 8px 6px;border-top:1px solid #f0f0f2}
+.sel-h{display:block;padding:6px 8px 4px;font-size:11px;font-weight:500;color:#71717a}
+.sel-o{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:transparent;font:inherit;text-align:left;color:#18181b;cursor:pointer}
+.sel-o:hover,.sel-o[aria-selected="true"]{background:#f4f4f5}
+.chipb[aria-checked="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.noanim .scrim,.noanim .dlg{animation:none}
+@media (prefers-reduced-motion:reduce){.scrim,.dlg{animation:none}}
+
+
+
+
+.xbtn{position:absolute;top:10px;right:10px;width:26px;height:26px;border:0;border-radius:6px;background:transparent;display:grid;place-items:center;cursor:pointer;color:#52525b}
+.xbtn:hover{background:#f4f4f5}
+.ferr{font-size:12px;color:#b42318}
+.mc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.mc-h b{font-size:13px;font-weight:600}
+.mc-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.mc-g>span{font-size:11px;color:#a1a1aa;padding:4px 0}
+.mcd{height:32px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:13px;color:#18181b;cursor:pointer;font-variant-numeric:tabular-nums}
+.mcd:hover{background:#f4f4f5}
+.mcd.out{color:#d4d4d8;cursor:default}
+.mcd.pst{color:#a1a1aa}
+.mcd.td{box-shadow:inset 0 0 0 1px #3f7350;color:#2f5239;font-weight:600}
+.mcd[aria-pressed="true"]{background:#18181b;color:#fff;font-weight:600}
+.mc-f{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid #f0f0f2}
+.sel-t.pk{width:auto;min-height:38px;gap:8px;padding:0 10px}
+.sel-t.pk b{font-size:13px;font-weight:600}
+.sel-p.mcal{width:268px;padding:10px}
+.swb{width:30px;height:30px;border-radius:50%;border:0;background:var(--c);cursor:pointer;box-shadow:0 0 0 2px #fff,0 0 0 3px transparent;transition:box-shadow .15s,transform .15s}
+.swb:hover{transform:scale(1.08)}
+.swb[aria-checked="true"]{opacity:1;box-shadow:0 0 0 2px #fff,0 0 0 4px #18181b}
+.sws{display:flex;flex-wrap:wrap;gap:8px}
+.inp[aria-invalid="true"],.sel-t.bad{border-color:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.12)}
+.dlg.sm2{width:min(440px,calc(100vw - 32px))}
+
+/* okna Sportu */
+.dlg .swrow{border:1px solid #f0f0f2;border-radius:12px;padding:10px 12px}
+.dlg .swrow b{display:block;font-weight:500;font-size:13px}
+.dlg .swrow .xs{display:block}
+.fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.frow3{display:grid;grid-template-columns:1.3fr .8fr 1fr 1fr;gap:10px;align-items:end;margin-top:6px}
+.inp{width:100%}
+.inp-u{position:relative;display:block}
+.inp-u i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:12px;color:#71717a;pointer-events:none}
+.sel-t.pk{min-height:34px;border-radius:8px}
+.calc{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;margin-top:6px;border:1px solid #f0f0f2;border-radius:12px;overflow:hidden;background:#f0f0f2}
+.calc>div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:#fafafa}
+.calc b{font-size:18px;line-height:24px;font-weight:600;letter-spacing:-.01em}
+.calc-bar{display:block;height:4px;margin-top:4px;border-radius:999px;background:#e4e4e7;overflow:hidden}
+.calc-bar i{display:block;height:100%;background:#c2410c;border-radius:999px}
+.rpe10{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.r10{height:32px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;font:inherit;font-size:13px;font-weight:500;color:#52525b;cursor:pointer}
+.r10:hover{background:#f4f4f5}
+.r10.lo[aria-checked="true"]{background:#3f7350;border-color:#3f7350;color:#fff}
+.r10.md[aria-checked="true"]{background:#e2a23b;border-color:#e2a23b;color:#fff}
+.r10.hi[aria-checked="true"]{background:#c2410c;border-color:#c2410c;color:#fff}
+.srch.big{width:100%;height:36px}
+.sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sgb{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border:1px solid #e4e4e7;border-radius:10px;background:#fff;font:inherit;font-size:13px;font-weight:500;color:#18181b;cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgb i{flex:none;width:8px;height:8px;border-radius:50%}
+.sgb:hover{border-color:#c4c4cc}
+.sgb[aria-checked="true"]{border-color:#18181b;box-shadow:0 0 0 1px #18181b}
+.sgb.dash{border-style:dashed;color:#52525b;justify-content:center}
+.colr{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:10px 12px;border-radius:12px;background:#fafafa}
+.swb.sm{width:24px;height:24px}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tgrid .opt{padding:10px 12px}
+.dayrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.dayrow .sel-t.pk{width:auto}
+.sug{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:10px;background:#fdf8e4;color:#5c4605;font-size:13px;line-height:18px}
+.sug svg{flex:none;margin-top:1px}
+/* nowe konto */
+.emp-hero{display:flex;flex-direction:column;align-items:center;gap:10px;padding:44px 24px 36px;text-align:center;background:radial-gradient(ellipse at top,#f6faf7,#fff 70%)}
+.emp-hero h2{margin:6px 0 0;font-size:24px;line-height:30px;font-weight:500;letter-spacing:-.02em}
+.emp-hero p{margin:0 0 6px;max-width:520px}
+.emp-ic{display:flex;gap:10px}
+.emp-ic span{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;box-shadow:0 1px 2px rgba(16,24,40,.06)}
+.emp-ic span:nth-child(2){transform:translateY(-6px)}
+.emp-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.emp-c{display:flex;flex-direction:column;gap:8px;padding:18px}
+.emp-c b{font-weight:600}
+.ghost{display:flex;flex-direction:column;gap:7px;margin-top:8px;padding:12px;border-radius:10px;background:#fafafa}
+.ghost i{display:block;height:8px;border-radius:999px;background:#ececef}
+.ghost.bars{flex-direction:row;align-items:flex-end;height:64px;gap:8px}
+.ghost.bars i{flex:1;border-radius:4px 4px 0 0}
+.setgoal{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px}
+.setgoal b{display:block;font-weight:600}
+.polec .pc-g{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:14px 18px}
+.polec .pc-g>div{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:12px;background:#fdecf3}
+.polec .pc-g b{font-size:16px;font-weight:600;color:#9d174d}
+.prl-a{color:inherit;text-decoration:none}
+.prl-a:hover b{text-decoration:underline}
+
+/* przypięte nawyki w pasku bocznym */
+.sb-p{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px 0 12px;border-radius:8px}
+.sb-p:hover{background:#f4f4f5}
+.sb-pc{flex:none;width:16px;height:16px;padding:0;display:grid;place-items:center;border:1.5px solid #c4c4cc;border-radius:5px;background:#fff;color:transparent;cursor:pointer;transition:all .15s}
+.sb-pc:hover{border-color:#3f7350}
+.sb-pc[aria-checked="true"],.sb-pc[data-on="true"]{background:#3f7350;border-color:#3f7350;color:#fff}
+.sb-pc[aria-disabled="true"]{opacity:.4;border-style:dashed;cursor:not-allowed}
+.sb-pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3f3f46;text-decoration:none;font-size:13px}
+.sb-pn:hover{color:#18181b;text-decoration:underline}
+.sb-ps{display:inline-flex;align-items:center;gap:2px;font-size:12px}
+.sb-pe{margin:2px 8px 0 12px}
+
+/* ekran */
+.crumb b{color:#18181b;font-weight:500}
+.crumb .cr{color:#71717a;text-decoration:none}.crumb .cr:hover{color:#18181b}
+.ht .tn-t{flex-wrap:wrap}
+.hist .tw{overflow:visible}
+.hist{position:relative;z-index:36}
+.hist .menu{z-index:45}
+a.mit{text-decoration:none;color:#18181b}
+.rate-b{width:90px}
+.hero{position:relative;display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px;padding:24px;border-radius:16px;background:#1d3527;color:#f4f7f4;overflow:hidden}
+.hr-l{display:flex;flex-direction:column;align-items:flex-start}
+.hero h2{margin:12px 0 10px;font-size:20px;line-height:26px}
+.ring-w{position:relative;width:120px;height:120px;margin-top:16px}
+.ring{width:120px;height:120px;transform:rotate(-90deg)}
+.ring-a{transition:stroke-dasharray .8s cubic-bezier(.16,1,.3,1);animation:ringin 1.1s cubic-bezier(.16,1,.3,1) backwards .2s}
+@keyframes ringin{from{stroke-dasharray:0 400}}
+.ring-m{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring-m b{font-size:28px;line-height:30px;font-weight:600;color:#fff}
+.ring-m em{font-style:normal;font-size:11px;color:#a9c2b0}
+.left{display:flex;flex-wrap:wrap;gap:6px}
+.lchip{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px 0 6px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(255,255,255,.06);font:inherit;font-size:12px;color:#e6efe8;cursor:pointer}
+.lchip:hover{background:rgba(255,255,255,.12)}
+.rr{display:flex;align-items:center;gap:16px;margin:14px 0 14px}
+.rr .ring-w{flex:none;width:96px;height:96px;margin:0}
+.rr .ring{width:96px;height:96px}
+.rr .ring-m b{font-size:22px;line-height:24px}
+.rr h2{margin:0;font-size:19px;line-height:25px}
+.lck{width:16px;height:16px;display:grid;place-items:center;border-radius:5px;border:1.5px solid rgba(246,231,166,.7);color:transparent;transition:all .15s}
+.lchip{transition:background .15s,color .15s,border-color .15s}
+.lchip[aria-checked="true"]{color:#a9c2b0;border-color:rgba(255,255,255,.1);background:transparent}
+.lchip[aria-checked="true"] .lck{background:#f6e7a6;border-color:#f6e7a6;color:#1d3527}
+.lg2.hl{display:flex;gap:12px;font-size:12px;color:#d3e0d7}.lg2.hl span{display:inline-flex;align-items:center;gap:6px}.lg2.hl i{width:10px;height:10px;border-radius:3px}
+.plot{height:200px;position:relative}
+.hb2{display:flex;align-items:flex-end;gap:6px;height:200px}
+.hb2-c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.hb2-c i{display:block;width:100%;max-width:30px;border-radius:6px 6px 3px 3px;transform-origin:bottom;animation:spgrow .9s cubic-bezier(.16,1,.3,1) both}
+.hb2-c i.full{background:#f6e7a6}.hb2-c i.part{background:rgba(246,231,166,.45)}.hb2-c i.td{background:repeating-linear-gradient(45deg,#f6e7a6 0 3px,rgba(246,231,166,.4) 3px 6px)}
+.hb2-v{font-size:10px;color:#a9c2b0;min-height:12px}
+.xl2{display:flex;gap:6px;margin-top:8px;font-size:11px;color:#a9c2b0}
+.xl2 span{flex:1;text-align:center}
+.xl2 .td{color:#f6e7a6;font-weight:600}
+.ht td{padding:10px 12px}
+.ht tr.off td{background:#fcfcfc}
+.ht .c{text-align:center}
+.hck{width:26px;height:26px;padding:0;display:grid;place-items:center;border:1.5px solid #c4c4cc;border-radius:8px;background:#fff;color:transparent;cursor:pointer;transition:all .15s}
+.hck:hover{border-color:#3f7350}
+.hck[aria-checked="true"]{background:#3f7350;border-color:#3f7350;color:#fff;animation:pk .3s cubic-bezier(.16,1,.3,1)}
+.hck[aria-disabled="true"]{opacity:.35;cursor:not-allowed;border-style:dashed}
+@keyframes pk{0%{transform:scale(.85)}60%{transform:scale(1.08)}100%{transform:none}}
+.hn{color:#18181b;font-weight:500;text-decoration:none}.hn:hover{text-decoration:underline}
+.pinic{color:#a1a1aa}
+.wk{display:inline-flex;gap:4px}
+.wd{width:16px;height:16px;padding:0;border:0;border-radius:5px;cursor:pointer;transition:transform .12s}
+.wd:hover{transform:scale(1.18)}
+.wd.d{background:#3f7350}.wd.n{background:#e3ede5;box-shadow:inset 0 0 0 1px rgba(47,82,57,.18)}.wd.x{background:transparent;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);cursor:default}.wd.x:hover{transform:none}
+.wd.t{outline:2px solid #18181b;outline-offset:1px}
+.stk{display:inline-flex;align-items:center;gap:5px}.stk b{font-weight:600}
+.rate{display:flex;align-items:center;gap:8px}
+.rate-b{width:80px;height:6px;border-radius:999px;background:#f0f0f2;overflow:hidden}
+.rate-b i{display:block;height:100%;border-radius:999px;transition:width .6s}
+.lk{display:inline-block;width:12px;height:12px;border-radius:4px}
+.lk.d{background:#3f7350}.lk.n{background:#e3ede5;box-shadow:inset 0 0 0 1px rgba(47,82,57,.18)}.lk.x{box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.hmb{display:flex;align-items:baseline;gap:8px;padding:10px 18px 0}
+.hmb b{font-size:26px;line-height:32px;font-weight:600}
+.hm{padding:12px 18px 16px}
+.hm-m{position:relative;height:16px;margin-left:28px}
+.hm-m span{position:absolute;top:0}
+.hm-w{display:flex;gap:6px}
+.hm-d{display:grid;grid-template-rows:repeat(7,1fr);width:22px;font-size:10px;line-height:1}
+.hm-d span{display:flex;align-items:center}
+.hm-g{flex:1;display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
+.hm-g i{aspect-ratio:1;border-radius:3px;transition:transform .1s}
+.hm-g i:hover{transform:scale(1.3);outline:1.5px solid #18181b}
+.l0{background:#f0f0f2}.l1{background:#cfe3d5}.l2{background:#93bb9e}.l3{background:#5b8c69}.l4{background:#2f5239}.lx{background:transparent}
+.hm-f{display:flex;justify-content:space-between;gap:10px;margin-top:10px}
+.hm-l{display:inline-flex;align-items:center;gap:3px}.hm-l i{width:11px;height:11px;border-radius:3px}
+.ln{display:flex;align-items:baseline;gap:6px;padding:10px 18px 0}
+.ln b{font-size:34px;line-height:40px;font-weight:600;letter-spacing:-.02em}
+.d.dn{background:#fdecec;color:#b42318}
+.ln-t{display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:12px;padding:10px 18px 0}
+.ln-t b{display:block;font-size:15px;font-weight:600}
+.ln-bar{height:8px;margin-bottom:6px;border-radius:999px;background:linear-gradient(90deg,#2f5239,#6b9a78,#f6e7a6)}
+.sls{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;margin:12px 18px 0;border-radius:12px;overflow:hidden;background:#f0f0f2;border:1px solid #f0f0f2}
+.sls>div{display:flex;flex-direction:column;gap:2px;padding:8px 10px;background:#fafafa}
+.sls b{font-size:16px;font-weight:600}
+.sls .d{align-self:flex-start;height:18px;font-size:11px}
+.slp{position:relative;height:150px;margin:16px 18px 0}
+.slb{position:absolute;inset:0;display:grid;gap:4px;align-items:end}
+.slc{height:100%;display:flex;align-items:flex-end;cursor:crosshair}
+.slc i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:#93bb9e;transform-origin:bottom;animation:spgrow .8s cubic-bezier(.16,1,.3,1) both;transition:background .15s}
+.slc i.lo{background:#e2c98a}.slc i.last{background:#3f7350}.slc i.h{background:#2f5239}
+.slc i.tm{border-radius:4px;animation-name:spfade}
+.sl-goal{position:absolute;left:0;right:0;border-top:1.5px dashed #a1a1aa;z-index:1;pointer-events:none}
+.sl-goal em{position:absolute;right:0;top:-18px;font-style:normal;color:#71717a;background:#fff;padding:0 4px}
+.slx{display:flex;justify-content:space-between;padding:6px 18px 8px}
+.tip.lt{top:-8px;width:190px;border:1px solid #ececef;box-shadow:0 10px 30px rgba(16,24,40,.16);z-index:3}
+.ins{display:flex;gap:12px;padding:14px 16px;background:linear-gradient(180deg,#fffdf4,#fff)}
+.nw-a{display:flex;gap:6px;padding:14px 18px 16px}
+/* okna nawyku i snu */
+.hn-row{display:flex;align-items:flex-start;gap:14px}
+.hpv{flex:none;width:52px;height:52px;margin-top:4px;border-radius:14px;display:grid;place-items:center;transition:background .2s,color .2s}
+.frow2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.icg{display:grid;grid-template-columns:repeat(5,34px);gap:6px}
+.icg button{width:34px;height:34px;display:grid;place-items:center;border:1px solid #e4e4e7;border-radius:9px;background:#fff;color:#3f3f46;cursor:pointer;transition:all .15s}
+.icg button:hover{background:#f4f4f5}
+.icg button[aria-checked="true"]{background:#18181b;border-color:#18181b;color:#fff}
+.goal-r{display:flex;align-items:center;gap:10px}
+.qty{display:grid;grid-template-columns:80px 90px;gap:6px}
+.wdt{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;padding:3px;border-radius:10px;background:#f0f0f2}
+.wdt button{height:36px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:13px;font-weight:500;color:#52525b;cursor:pointer;transition:all .15s}
+.wdt button:hover{background:rgba(255,255,255,.6)}
+.wdt button[aria-pressed="true"]{background:#18181b;color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.stp{display:inline-flex;align-items:center;gap:10px}
+.stp button{width:32px;height:32px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;font:inherit;font-size:16px;cursor:pointer}
+.stp button:hover{background:#f4f4f5}
+.stp b{min-width:18px;text-align:center;font-size:16px;font-weight:600}
+.dlg .opts .opt{flex:1}
+.rem-r{display:flex;align-items:center;gap:10px}
+.rem-r .swrow{flex:1}
+.rem-t{width:84px;flex:none}
+.pvr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px 14px;padding:12px 14px;border:1px dashed #d4d4d8;border-radius:12px;background:#fafafa}
+.pvr-l{grid-column:1/-1}
+.pvr>.xs:last-child{grid-column:1/-1}
+.sdg{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:20px;align-items:center}
+.sdg-f{display:flex;flex-direction:column;gap:12px}
+.tstep{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:6px}
+.tstep button{height:34px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;font:inherit;font-size:12px;color:#52525b;cursor:pointer}
+.tstep button:hover{background:#f4f4f5}
+.tstep .inp{text-align:center;font-size:15px;font-weight:600}
+.sring{position:relative;width:112px;height:112px}
+.sr-a{transition:stroke-dasharray .5s cubic-bezier(.16,1,.3,1),stroke .3s}
+.sr-m{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.sr-m b{font-size:22px;line-height:26px;font-weight:600}
+.sr-m em{font-style:normal;font-size:11px;color:#71717a}
+.s7-w{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:12px 14px;border-radius:12px;background:#fafafa;border:1px solid #f0f0f2}
+.s7{flex:1;max-width:300px;display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:64px;align-items:end}
+.s7-c{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:3px}
+.s7-c i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:#c9dccd;transition:height .4s cubic-bezier(.16,1,.3,1)}
+.s7-c i.lo{background:#ecdcab}.s7-c i.on{background:#2f5239}
+.s7-c em{font-style:normal;font-size:10px;color:#a1a1aa}
+.seg.moods{display:grid;grid-template-columns:repeat(5,1fr)}
+.seg.moods button{height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:12px;line-height:14px}
+.seg.moods button b{font-size:14px;line-height:16px}
+/* pusty stan */
+.he{display:flex;flex-direction:column;gap:16px}
+.he-h{display:flex;flex-direction:column;align-items:center;text-align:center;padding:40px 24px 30px}
+.he-h h2{margin:18px 0 6px;font-size:22px;line-height:28px}
+.he-h>p{max-width:460px;margin:0}
+.he-art{position:relative;width:120px;height:84px}
+.he-b{position:absolute;bottom:0;width:22px;border-radius:6px 6px 3px 3px;background:#e3ede5;animation:spgrow .9s cubic-bezier(.16,1,.3,1) both}
+.he-b.b1{left:18px;height:40px}.he-b.b2{left:49px;height:62px;animation-delay:.1s;background:#cfe3d5}.he-b.b3{left:80px;height:30px;animation-delay:.2s}
+.he-ic{position:absolute;right:0;top:0;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#3f7350;color:#fff;box-shadow:0 6px 16px rgba(47,82,57,.3)}
+.he-a{display:flex;gap:8px;margin-top:20px}
+.he-q{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:24px;padding-top:20px;border-top:1px solid #f0f0f2;width:100%;max-width:620px}
+.he-q .chipb{display:inline-flex;align-items:center;gap:6px}
+.he-l{display:flex;flex-direction:column;gap:8px;width:100%;max-width:520px;margin-top:18px;text-align:left}
+.he-r{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #e4e4e7;border-radius:12px;animation:rise .4s cubic-bezier(.16,1,.3,1) both}
+.he-g{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.he-c{padding:16px 18px}
+.he-c p{margin:4px 0 0}
+.he-pv{height:76px;margin-bottom:12px;border-radius:10px;background:#fafafa;border:1px solid #f0f0f2;padding:10px}
+.he-pv.hm-g{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:2px}
+.he-pv.hm-g i{aspect-ratio:auto}
+.he-sl{display:flex;align-items:flex-end;gap:6px}
+.he-sl i{flex:1;border-radius:4px 4px 2px 2px;background:#e3ede5}
+.he-bell{display:flex;align-items:center;gap:10px}
+.he-nt{display:flex;flex-direction:column;padding:8px 10px;border-radius:10px;background:#fff;box-shadow:0 4px 14px rgba(16,24,40,.08);flex:1}
+
+
+/* płynne pierścienie i wykresy kołowe */
+.ring,.ring-a,.sr-a,.don-c circle{transition:stroke-dasharray .8s cubic-bezier(.16,1,.3,1),stroke-dashoffset .8s cubic-bezier(.16,1,.3,1),stroke .3s}
+
+/* Rytm dnia (jasny hero nawyków) */
+.nrd{display:flex;flex-direction:column;gap:18px;padding:20px 22px 18px}
+.nrd-h{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.nrd-l{display:flex;align-items:center;gap:16px;min-width:0}
+.nrd .nrd-ring{flex:none;width:76px;height:76px;margin:0}
+.nrd .nrd-ring .ring{width:76px;height:76px}
+.nrd .ring-m b{font-size:19px;line-height:22px;color:#18181b}
+.nrd-k{display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.06em;font-weight:600;color:#71717a;text-transform:uppercase}
+.nrd-k .tag{padding:2px 7px;border-radius:6px;background:#fdf6dc;color:#7a5a06;letter-spacing:.04em}
+.nrd h2{margin:6px 0 4px;font-size:20px;line-height:26px;font-weight:500;letter-spacing:-.02em;color:#18181b}
+.nrd-lg{display:flex;gap:12px;color:#52525b;white-space:nowrap}
+.nrd-lg span{display:inline-flex;align-items:center;gap:6px}
+.nrd-lg i{width:10px;height:10px;border-radius:3px}
+.nrd-lg .d{background:#3f7350}.nrd-lg .t{background:#fff;box-shadow:inset 0 0 0 1.5px #a1a1aa}.nrd-lg .s{background:#e0e7fb}
+.ntl{position:relative}
+.ntl-all{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ntl-pl{position:relative;height:118px}
+.ntm{position:absolute;bottom:0;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start}
+.ntm.end{align-items:flex-end;transform:translateX(-100%)}
+.ntm-st{display:block;width:1.5px;background:#d4d4d8;margin-left:0}
+.ntm.end .ntm-st{margin-right:-.75px}.ntm:not(.end) .ntm-st{margin-left:-.75px}
+.tch{pointer-events:auto;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 10px 0 7px;border:1px solid #e4e4e7;border-radius:999px;background:#fff;font:inherit;font-size:12px;color:#18181b;cursor:pointer;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:background .15s,border-color .15s,color .15s,transform .15s}
+.tch:hover{background:#fafafa;transform:translateY(-1px)}
+.tch b{font-weight:500}
+.tch em{font-style:normal;color:#8a8a93}
+.tck{width:16px;height:16px;display:grid;place-items:center;border-radius:5px;border:1.5px solid #a1a1aa;color:transparent;transition:all .15s}
+.tch[aria-checked="true"]{background:#f1f6f2;border-color:#cfe3d5;color:#2f5239}
+.tch[aria-checked="true"] em{color:#5d8a6a}
+.tch[aria-checked="true"] .tck{background:#3f7350;border-color:#3f7350;color:#fff}
+.tch.late:not([aria-checked="true"]){border-color:#f3c9a5}
+.ntl-zz{position:absolute;bottom:10px;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#1d3b8f;white-space:nowrap}
+.ntl-zz b{font-weight:500}.ntl-zz em{font-style:normal;color:#6b7bb5}
+.ntl-ax{position:relative;height:14px;border-radius:999px;background:#f4f4f5}
+.ntl-ax>i{position:absolute;top:0;bottom:0;display:block}
+.ntl-past{left:0;border-radius:999px 0 0 999px;background:repeating-linear-gradient(135deg,#eceeec 0 4px,#f4f4f5 4px 8px)}
+.ntl-sl{background:#e0e7fb;border-radius:999px;animation:tlgrow .9s cubic-bezier(.16,1,.3,1) backwards .15s;transform-origin:left}
+.ntl-pln{border-radius:999px 0 0 999px;background:repeating-linear-gradient(135deg,#e0e7fb 0 3px,transparent 3px 6px);box-shadow:inset 0 0 0 1px #c7d2f5}
+.ntl-ax>i.tdot{top:3px;bottom:auto;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #a1a1aa;animation:tlpop .5s cubic-bezier(.16,1,.3,1) backwards}
+.ntl-ax>i.tdot.on{background:#3f7350;box-shadow:0 0 0 2px #fff}
+.ntl-now{position:absolute;top:-6px;bottom:-6px;width:2px;margin-left:-1px;background:#dc2626;border-radius:2px}
+.ntl-now::before{content:"";position:absolute;top:-3px;left:-3px;width:8px;height:8px;border-radius:50%;background:#dc2626}
+.ntl-now em{background:#fff;padding:0 4px;position:absolute;top:24px;left:50%;transform:translateX(-50%);font-style:normal;font-size:11px;font-weight:600;color:#dc2626}
+.ntl-x{position:relative;height:18px;margin-top:6px;font-size:11px;color:#8a8a93}
+.ntl-x span{position:absolute;transform:translateX(-50%)}
+@keyframes tlgrow{from{transform:scaleX(0)}}
+@keyframes tlpop{from{transform:scale(0)}}
+.noanim .ntl-sl,.noanim .ntl-ax>i.tdot{animation:none}
+.wn{display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:#f6faf7;border-color:#dcebe0}
+.wn-k{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#2f5239}
+.wn-r{display:grid;grid-template-columns:104px minmax(0,1fr) 44px;align-items:center;gap:8px;font-size:12px;color:#3f3f46}
+.wn-r b{text-align:right;font-weight:600;color:#18181b}
+.wn-tr{height:6px;border-radius:99px;background:#e4ece6;overflow:hidden}
+.wn-tr i{display:block;height:100%;border-radius:99px;background:#3f7350}
+.wn-tr i.lo{background:#c2410c}
+.wn-t{margin:0;font-size:13px;line-height:19px;color:#27272a}
+.wn-b{display:flex;gap:6px;flex-wrap:wrap}
+.wn-wq{position:relative;display:inline-flex}
+.wn-x0{position:fixed;inset:0;z-index:5}
+.wn-why{position:absolute;right:0;bottom:calc(100% + 8px);z-index:6;width:290px;display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:12px;background:#fff;border:1px solid #e4e4e7;box-shadow:0 14px 34px rgba(16,24,40,.16);font-size:12px;line-height:18px;color:#52525b}
+.wn-why b{font-weight:600;color:#18181b}
+.arh{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:10px;background:#eef2fd;border:1px solid #d3ddfa;color:#1d3b8f;font-size:13px;line-height:18px}
+.arh span{flex:1;min-width:0}
+/* ===== Rhytm Data Design: kalendarz w nowym stylu (tokeny i wzory z src/components/ui) ===== */
+.cm{--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mut:rgba(0,0,0,.04);--mono:"Geist Mono",ui-monospace,monospace;background:#fafafa}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.top{border-bottom-color:var(--bd)}
+/* Button */
+.btn{height:36px;padding:0 16px;border:1px solid var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05);font-size:14px}
+.btn:hover{background:#f6f6f6}
+.btn.p{box-shadow:none}.btn.p:hover{background:rgba(24,24,27,.9)}
+.btn.g{box-shadow:none;border-color:transparent}.btn.g:hover{background:var(--mut)}
+.btn.s{height:32px;padding:0 12px;font-size:13.5px}
+.btn.ic{width:36px;padding:0}
+/* ToggleGroup zamiast szarego „seg” */
+.seg{padding:0;gap:0;border:1px solid var(--inp);border-radius:6px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05);overflow:hidden}
+.seg button{height:32px;border-radius:0;border-left:1px solid var(--inp)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"],.seg button[aria-checked="true"]{background:rgba(0,0,0,.06);box-shadow:none;color:#18181b}
+.nav2{border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.lay{height:36px;border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+/* odznaki i karty */
+.pill{border-radius:4px}.pill i{border-radius:2px}
+.card,.cal{border-color:var(--bd);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.ch h2{font-family:var(--mono);font-size:11px;line-height:16px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:#18181b}
+.tb h1,.hd h1{font-size:30px;line-height:36px;letter-spacing:-.035em}
+/* siatka tygodnia: nagłówki dni i godziny w mono, „teraz” pomarańczowe jak na Dziś */
+.dh{border-bottom-color:var(--bd);border-left-color:var(--bd);font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#71717a}
+.dh .dn{font-family:var(--mono);font-size:14px;letter-spacing:0;border-radius:6px}
+.hrs .hl{font-family:var(--mono);font-size:10.5px;color:#8a8a86}
+.cell{border-bottom-color:rgba(0,0,0,.04)}
+.cell:hover{background:rgba(0,0,0,.02)}
+.ev{border-radius:6px}
+.ev small{font-family:var(--mono);font-size:10.5px}
+.chip{border-radius:4px}
+.nowl{border-top-color:#d0682a}
+.nowl::before{background:#d0682a !important}
+.nowt{font-family:var(--mono);font-weight:500;color:#d0682a}
+.adl{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}
+/* okienko bloku (Popover) i pola wyboru (Checkbox) */
+.popv{border:1px solid var(--bd);border-radius:8px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.chk{width:16px;height:16px;border:1px solid var(--inp);border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.chk[aria-pressed="true"]{background:#3f7350;border-color:#3f7350;color:#fff}
+.xbtn{border-radius:6px}
+/* miesiąc i agenda */
+.mo-h span{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase}
+.mc{border-color:var(--bd)}
+.mn{font-family:var(--mono);font-weight:500;border-radius:6px}
+.mi{border-radius:4px}
+.mi .tm{font-family:var(--mono);font-size:10.5px}
+.msum{font-family:var(--mono)}
+.ag-d h3{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.ag-i .t{font-family:var(--mono);font-size:12px}
+/* okna (Dialog), opcje (RadioGroup), chipy, pola */
+.scrim{background:rgba(0,0,0,.5)}
+.dlg{border:1px solid var(--bd);border-radius:10px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.dlg-f{border-top-color:var(--bd)}
+.opt,.slot{border-color:var(--bd);border-radius:8px}
+.opt[aria-checked="true"],.slot[aria-checked="true"]{border-color:#18181b;box-shadow:none}
+.lbl{font-family:var(--mono);font-size:10.5px;font-weight:400;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.chipb{height:30px;border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05);font-size:13px}
+.chipb:hover{background:var(--mut)}
+.inp,.sel-t{border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.inp{height:36px;font-size:14px}
+.sel-p{border:1px solid var(--bd);border-radius:8px;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.tp-o,.sel-o,.mcd{border-radius:6px}
+.wdb{border-radius:6px}
+.swb{border-radius:6px}
+.bhint{border-radius:8px}
+.toast{border-radius:8px}
+.demo{border-radius:10px}
+/* ===== pasek boczny w nowym stylu ===== */
+.sb{border-right-color:var(--bd)}
+.sb-g{padding:16px 8px 4px;font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;font-weight:400;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.sb-g .sb-c{font-size:10.5px;letter-spacing:0}
+.sb-c{font-family:"Geist Mono",ui-monospace,monospace;font-size:11.5px;color:#8a8a86}
+.sb-i,.sb-p,.sb-ws{border-radius:6px}
+.sb-i:hover,.sb-p:hover,.sb-ws:hover{background:rgba(0,0,0,.04)}
+.sb-i[aria-current="page"]{position:relative;background:rgba(0,0,0,.05);box-shadow:none}
+.sb-i[aria-current="page"]::before{content:"";position:absolute;left:-8px;top:7px;bottom:7px;width:3px;border-radius:0 2px 2px 0;background:#3f7350}
+.sb-search{height:34px;border-color:var(--inp);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.kbd{font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;border-color:var(--inp);background:#fff;color:#52525b}
+.sb-pc{border:1px solid var(--inp);border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.sb-pc svg{width:12px;height:12px}
+.sb-pc svg path{stroke-width:2}
+.sb-ps{font-weight:500;color:#52525b !important;font-size:11.5px}
+.sb-u{border-top-color:var(--bd)}
+/* ===== Nawyki i sen w stylu przyrządu (Rhytm Data Design) ===== */
+.page{max-width:1240px}
+.sx-kk{font-family:var(--mono);font-size:11px;line-height:14px;letter-spacing:.07em;text-transform:uppercase;color:#71717a;white-space:nowrap}
+.sx-kk b{font-weight:500;color:#18181b}
+.sx-mh{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.sx-mh h1{margin:6px 0 0;font-size:44px;line-height:46px;font-weight:500;letter-spacing:-.04em}
+.sx-mh h1 span{color:#b4b4b0;font-weight:500}
+.sx-lead{margin:6px 0 0;font-size:14px;color:#52525b}
+.sx-pn{position:relative;background:#fff;border:1px solid var(--bd);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.sx-ph{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:10px 24px;border-bottom:1px solid var(--bd)}
+.sx-ro{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.sx-roc{display:flex;flex-direction:column;gap:6px;min-width:0;padding:20px 24px;border-left:1px solid var(--bd)}
+.sx-roc:first-child{border-left:0}
+.sx-rov{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
+.sx-rov b{font-size:32px;line-height:36px;font-weight:600;letter-spacing:-.03em}
+.sx-rov small{font-family:var(--mono);font-size:12px;color:#8a8a86}
+.sx-pg2{position:relative;display:block;height:8px;border-radius:999px;background:rgba(0,0,0,.06);overflow:hidden}
+.sx-pg2 i{position:absolute;top:0;bottom:0;left:0;height:auto;min-width:0;padding:0;margin:0;border:0;border-radius:999px;background:#3f7350}
+.sx-rod{font-size:13px;color:#52525b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sx-rod.up{color:#2f5239}.sx-rod.dn{color:#b42318}
+.sx-ros{font-size:12px;color:#8a8a86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sx-ros:empty{display:none}
+.sx-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.sx-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.sx-lg{display:inline-flex;gap:12px}
+.sx-lg span{display:inline-flex;align-items:center;gap:6px}
+.sx-lg i{width:8px;height:8px;border-radius:2px}
+.sx-lg i.d{background:#3f7350}.sx-lg i.t{border:1px solid #a1a1aa;background:#fff}.sx-lg i.s{background:#dbe4f7}
+/* oś dnia jako panel */
+.page{gap:16px}
+.hb-day .ntl{padding:16px 24px 20px}
+.ntl-x span{font-family:var(--mono);font-size:10.5px}
+.ntl-now em{font-family:var(--mono)}
+.tch{border-radius:6px !important}
+/* tabela nawyków */
+.hist .tbl th{height:40px;font-weight:500;color:#18181b}
+.hist .tbl td{height:56px}
+.hist .tbl th:first-child,.hist .tbl td:first-child{padding-left:24px}
+.hist .tbl th:last-child,.hist .tbl td:last-child{padding-right:24px}
+.hist .num{font-family:var(--mono);font-size:12.5px}
+.hi-f{font-family:var(--mono);font-size:11px;padding-left:24px !important;padding-right:24px !important}
+.wk button{border-radius:4px !important}
+.hck{border-radius:4px !important}
+.ico{border-radius:6px !important}
+.tabs button .tcn{font-family:var(--mono)}
+/* historia */
+.hmb{padding:16px 24px 4px !important}
+.hm{padding-left:24px !important;padding-right:24px !important}
+.hm-m,.hm-d,.hm-f{font-family:var(--mono);font-size:10.5px}
+.hm-g i,.hm-l i{border-radius:3px !important}
+/* prawa kolumna */
+.now .ln-t{padding:16px 24px 0 !important}
+.now .ln-t b{font-family:var(--mono)}
+.now .chips{padding:12px 24px 0 !important}
+.nw-a{padding:16px 24px !important}
+.sls{margin:16px 24px 0 !important}
+.sls b{font-family:var(--mono)}
+.slp{margin-left:24px !important;margin-right:24px !important}
+.slx{padding-left:24px !important;padding-right:24px !important;font-family:var(--mono);font-size:10.5px}
+.slb i{border-radius:3px 3px 0 0 !important}
+.sx-pn p.xs.mut[style*="padding: 0 18px 16px"]{padding:8px 24px 16px !important}
+.pill{border-radius:6px !important}
+.sx-pn.wn{display:block;padding:0;gap:0;background:#fff;border-color:var(--bd)}
+.wn .wn-r{grid-template-columns:120px minmax(0,1fr) 64px;margin:0 24px;height:32px;font-size:13px}
+.wn .wn-r:nth-child(2){margin-top:12px}
+.wn .wn-r b{font-family:var(--mono);font-size:12.5px;font-weight:500;white-space:nowrap}
+.wn .wn-t{margin:8px 24px 0;font-size:13.5px;line-height:20px}
+.wn .wn-b{padding:16px 24px}
+.sx-ph .seg button{height:28px;padding:0 10px;font-size:13px}
+/* okna: ten sam krój co strona, pola w szerokości okna */
+.dlg,.dlg button,.dlg input,.dlg textarea{font-family:'Inter',system-ui,sans-serif}
+.dlg{color:#18181b;--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mut:rgba(0,0,0,.04);--mono:"Geist Mono",ui-monospace,monospace}
+.dlg input,.dlg textarea{box-sizing:border-box;max-width:100%}
+/* dymki odczytu: jak na Dziś */
+.sx-roc{position:relative;cursor:default;outline:none}
+.sx-roc:hover,.sx-roc:focus-visible{background:#fafaf8}
+.sx-roc:first-child:hover{border-radius:12px 0 0 12px}.sx-roc:last-child:hover{border-radius:0 12px 12px 0}
+.sx-roc:focus-visible{box-shadow:inset 0 0 0 2px #1f3a2b}
+.ro-tip{position:absolute;left:12px;top:calc(100% - 6px);z-index:10;width:max-content;max-width:240px;display:none;flex-direction:column;gap:2px;padding:6px 12px;border-radius:6px;background:#18181b;color:#fafafa;font-size:12px;line-height:16px}
+.ro-tip b{font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:#a1a1aa}
+.ro-tip::before{content:"";position:absolute;left:20px;top:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
+.sx-roc:last-child .ro-tip{left:auto;right:12px}.sx-roc:last-child .ro-tip::before{left:auto;right:20px}
+.sx-roc:hover .ro-tip,.sx-roc:focus-visible .ro-tip{display:flex}
+.sx-ro{z-index:5}
+
+/* branding: nagłówki DM Sans 500 */
+:where(h1,h2,h3,h4){font-family:'DM Sans',Inter,system-ui,sans-serif;font-weight:500;font-optical-sizing:auto}
 </style>
 </helmet>
-<div class="m-screen" style="display: flex; flex-direction: column">
+<div class="cm {{animC}}">
+  <sc-if value="{{popOn}}" hint-placeholder-val="{{false}}"><div class="mx" aria-hidden="true" onClick="{{closePop}}"></div></sc-if>
+  <!-- Sidebar: shadcn Sidebar (sidebar-07) -->
+  <nav class="sb" aria-label="Główna nawigacja">
+    <div style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px">
+      <svg viewBox="0 0 93.4 28" style="height: 26px; width: auto; display: block; flex: none" role="img" aria-label="rhytm"><g transform="translate(0 3) scale(0.458333)"><rect x="0" y="0" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="17.5" y="0" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="35.0" y="0" width="13" height="13" rx="3.6" fill="#F3A06F"/><rect x="0" y="17.5" width="13" height="13" rx="3.6" fill="#DCE7DF"/><rect x="17.5" y="17.5" width="13" height="13" rx="3.6" fill="#1D3527"/><rect x="35.0" y="17.5" width="13" height="13" rx="3.6" fill="#3F7350"/><rect x="0" y="35.0" width="13" height="13" rx="3.6" fill="#1D3527"/><rect x="17.5" y="35.0" width="13" height="13" rx="3.6" fill="#3F7350"/><rect x="35.0" y="35.0" width="13" height="13" rx="3.6" fill="#86CFA0"/></g><path d="M31.541 19.796V8.203999999999999H34.002L34.255 10.366Q34.669 9.607 35.29 9.0665Q35.911 8.526 36.7505 8.227Q37.59 7.927999999999999 38.602000000000004 7.927999999999999V10.849H37.636Q36.946 10.849 36.325 11.0215Q35.704 11.193999999999999 35.2555 11.5735Q34.807 11.953 34.554 12.6085Q34.301 13.264 34.301 14.253V19.796Z" fill="#1D3527"/><path d="M39.751999999999995 19.796V3.2360000000000007H42.512V9.998Q43.086999999999996 9.055 44.07599999999999 8.491499999999998Q45.065 7.927999999999999 46.307 7.927999999999999Q47.733 7.927999999999999 48.721999999999994 8.514499999999998Q49.711 9.100999999999999 50.2285 10.2395Q50.745999999999995 11.378 50.745999999999995 13.079999999999998V19.796H48.009V13.332999999999998Q48.009 11.838 47.3765 11.056Q46.744 10.274 45.455999999999996 10.274Q44.628 10.274 43.961 10.676499999999999Q43.294 11.078999999999999 42.903 11.8265Q42.512 12.574 42.512 13.655V19.796Z" fill="#1D3527"/><path d="M54.15 24.855999999999998 56.979 18.508H56.288999999999994L51.666 8.203999999999999H54.678999999999995L58.129 16.07L61.394999999999996 8.203999999999999H64.316L57.071 24.855999999999998Z" fill="#1D3527"/><path d="M70.434 19.796Q69.261 19.796 68.3985 19.427999999999997Q67.536 19.06 67.053 18.209Q66.57 17.358 66.57 15.908999999999999V10.527H64.592V8.203999999999999H66.57L66.892 5.145H69.33V8.203999999999999H72.481V10.527H69.33V15.908999999999999Q69.33 16.783 69.70949999999999 17.116500000000002Q70.089 17.45 70.98599999999999 17.45H72.41199999999999V19.796Z" fill="#1D3527"/><path d="M74.16 19.796V8.203999999999999H76.598L76.828 9.791Q77.38 8.917 78.2885 8.4225Q79.197 7.927999999999999 80.37 7.927999999999999Q81.244 7.927999999999999 81.94550000000001 8.158Q82.647 8.388 83.1875 8.847999999999999Q83.728 9.308 84.07300000000001 9.998Q84.717 9.032 85.75200000000001 8.48Q86.787 7.927999999999999 88.006 7.927999999999999Q89.455 7.927999999999999 90.467 8.514499999999998Q91.479 9.100999999999999 92.00800000000001 10.2395Q92.537 11.378 92.537 13.033999999999999V19.796H89.8V13.309999999999999Q89.8 11.838 89.202 11.056Q88.604 10.274 87.431 10.274Q86.626 10.274 86.01650000000001 10.665Q85.407 11.056 85.062 11.8035Q84.717 12.550999999999998 84.717 13.632V19.796H81.98V13.309999999999999Q81.98 11.838 81.382 11.056Q80.78399999999999 10.274 79.588 10.274Q78.829 10.274 78.2195 10.665Q77.61 11.056 77.265 11.8035Q76.92 12.550999999999998 76.92 13.632V19.796Z" fill="#1D3527"/></svg>
 
-  <header class="m-head" style="flex: none; padding-top: 4px; padding-bottom: 4px"><div style="flex: 1; min-width: 0"><div class="lbl">Wtorek · 17 listopada</div><h1 class="m-title">Nawyki i sen</h1></div><a href="CMHabitsArchive.dc.html" class="btng" style="color: var(--muted-foreground)">Archiwum</a><a href="CMHabitNew.dc.html" class="btng ic" aria-label="Nowy nawyk"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a></header>
-  <div class="seg" role="group" aria-label="Widok" style="display: flex; flex: none; margin: 12px 16px 8px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button type="button" aria-pressed="{{t.p}}" onClick="{{t.pick}}" style="flex: 1">{{t.t}}</button></sc-for></div>
-  <div style="flex: 1; overflow-y: auto; padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 16px">
-    <sc-if value="{{showHab}}" hint-placeholder-val="{{true}}">
-      <div class="card" style="padding: 14px; flex-direction: row; align-items: center; gap: 14px">
-        <svg width="56" height="56" viewBox="0 0 36 36" role="img" aria-label="{{ringLabel}}"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(0,0,0,.06)" stroke-width="4"></circle><circle cx="18" cy="18" r="15" fill="none" stroke="#15803d" stroke-width="4" stroke-linecap="round" stroke-dasharray="{{dash}}" transform="rotate(-90 18 18)"></circle></svg>
-        <div style="flex: 1"><div class="num" style="font-size: 18px; font-weight: 600">{{doneTxt}}</div><div class="hint" style="margin-top: 2px">Najdłuższa seria: Suplementy · 21 dni</div></div>
+    </div>
+    <a href="#" class="sb-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Szukaj<span class="kbd">Ctrl K</span></a>
+    <a href="CMTodayFlow.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Dziś</a>
+    <a href="CMCalendar.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Kalendarz<span class="sb-c">4</span></a>
+    <a href="CMSport.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Sport<span class="sb-c">2</span></a>
+    <a href="CMHabits.dc.html" class="sb-i" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen<span class="sb-c">{{doneN}}/{{dueN}}</span></a>
+    <!-- Przypięte nawyki: SidebarGroup + SidebarMenuSub (shadcn) -->
+    <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">{{pinDone}}</span></div>
+    <sc-for list="{{pinL}}" as="p" hint-placeholder-count="3"><div class="sb-p"><button type="button" class="sb-pc" role="checkbox" aria-checked="{{p.p}}" aria-disabled="{{p.offA}}" aria-label="{{p.lbl}}" onClick="{{p.tog}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><a href="CMHabitDetail.dc.html" class="sb-pn">{{p.t}}</a><span class="sb-ps num" style="{{p.flS}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>{{p.s}}</span></div></sc-for>
+    <sc-if value="{{noPins}}" hint-placeholder-val="{{false}}"><p class="xs mut sb-pe">Przypnij nawyk z menu ⋯ w tabeli, żeby odhaczać go stąd.</p></sc-if>
+    <div class="sb-g">Moduły<button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+    <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
+    <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
+    <a href="CMLearnBooks.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>Nauka<span class="sb-c">5</span></a>
+    <a href="CMProjects.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Projekty<span class="sb-c">8</span></a>
+    <a href="CMTravel.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>Podróże<span class="sb-c">2</span></a>
+    <a href="CMNutrition.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.528V3a1 1 0 0 1 1-1h0"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/></svg>Odżywianie<span class="sb-c">8</span></a>
+    <div class="sb-g">Strony<a href="CMPageNew.dc.html" aria-label="Nowa strona" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: #71717a"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
+    <a href="CMPage.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></svg>Pluginy Claude Code<span class="sb-c">7</span></a>
+    <a href="CMPageCards.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>Strony internetowe<span class="sb-c">8</span></a>
+    <div class="sb-sp"></div>
+    <a href="#" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>Pomoc i opinie</a>
+    <a href="CMSettings.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></svg>Ustawienia</a>
+    <a href="CMTrash.dc.html" class="sb-i" style="color: #b42318"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b42318" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>Kosz</a>
+    <div class="sb-u">
+      <span class="av" aria-hidden="true">M</span>
+      <span style="flex: 1; min-width: 0"><b style="display: block; font-weight: 500">Mejson</b><span class="xs mut">Plan Free</span></span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+    </div>
+  </nav>
+  <main class="main" id="tresc" onKeyDown="{{escKey}}">
+    <header class="top">
+      <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">rhytm</a><span aria-hidden="true">/</span><b>Nawyki i sen</b></div>
+      <div class="acts"><button type="button" class="btn ic g" aria-label="Powiadomienia"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button><a href="CMHabitsArchive.dc.html" class="btn g">Archiwum<span class="cnt num">{{archN}}</span></a><button type="button" class="btn" onClick="{{goSleep}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>Wpis snu</button><button type="button" class="btn p" onClick="{{goAdd}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj nawyk</button></div>
+    </header>
+    <div class="page">
+      <div class="sx-mh rise">
+        <div><span class="sx-kk">:: 01 · Nawyki i sen · wt. 17.11 · teraz 16:20</span><h1>Nawyki<span> / i sen</span></h1><p class="sx-lead">{{lead}}</p></div>
+        <sc-if value="{{notEmpty}}" hint-placeholder-val="{{true}}"><div class="seg" role="group" aria-label="Zakres"><sc-for list="{{rng}}" as="r" hint-placeholder-count="3"><button type="button" aria-pressed="{{r.on}}" onClick="{{r.pick}}">{{r.t}}</button></sc-for></div></sc-if>
       </div>
-      <div class="card"><sc-for list="{{habits}}" as="h" hint-placeholder-count="6"><div class="m-row" style="padding-top: 8px; padding-bottom: 8px"><button type="button" class="cbx m-hit" role="checkbox" aria-checked="{{h.on}}" aria-label="{{h.t}}" onClick="{{h.toggle}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></button><a href="CMHabitDetail.dc.html" style="flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{h.t}}</span><span style="display: flex; align-items: center; gap: 6px; margin-top: 4px"><span class="hint">{{h.freq}}</span><span class="bdg sec num"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>seria {{h.streak}}</span></span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a3a3a3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></a></div></sc-for></div>
-      <section class="card" style="padding: 14px">
-        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px"><h2 class="card-t" style="font-size: 15px">{{rngTitle}}</h2><span class="hint num">{{hovTxt}}</span></div>
-        <div class="seg" role="group" aria-label="Zakres heatmapy" style="display: flex; margin-bottom: 10px"><sc-for list="{{rngs}}" as="r" hint-placeholder-count="4"><button type="button" style="flex: 1; padding: 0 4px" aria-pressed="{{r.p}}" onClick="{{r.pick}}">{{r.t}}</button></sc-for></div>
-        <sc-if value="{{isDays}}" hint-placeholder-val="{{true}}"><div class="lbl" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; text-align: center; margin-bottom: 4px"><span>pn</span><span>wt</span><span>śr</span><span>cz</span><span>pt</span><span>sb</span><span>nd</span></div></sc-if>
-        <sc-if value="{{isWeeks}}" hint-placeholder-val="{{false}}"><div class="hint num" style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px"><span>{{wkFirst}}</span><span>kolumna = tydzień, od pn do nd</span><span>dziś</span></div></sc-if>
-        <sc-if value="{{notYear}}" hint-placeholder-val="{{true}}"><div style="{{heatS}}"><sc-for list="{{heat}}" as="c" hint-placeholder-count="28"><button type="button" aria-label="{{c.label}}" onClick="{{c.pick}}" style="{{c.s}}"></button></sc-for></div></sc-if>
-        <sc-if value="{{isYear}}" hint-placeholder-val="{{false}}"><div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px"><sc-for list="{{months}}" as="c" hint-placeholder-count="12"><button type="button" aria-label="{{c.label}}" onClick="{{c.pick}}" style="{{c.s}}"><span style="font-size: 12px">{{c.m}}</span><b class="num" style="font-size: 15px; font-weight: 600">{{c.v}}</b></button></sc-for></div></sc-if>
-        <div class="hint" style="display: flex; align-items: center; gap: 4px; justify-content: flex-end; margin-top: 10px">mniej<sc-for list="{{legend}}" as="l" hint-placeholder-count="4"><span style="{{l.s}}"></span></sc-for>więcej</div>
-      </section>
-    </sc-if>
-    <sc-if value="{{showSleep}}" hint-placeholder-val="{{false}}">
-      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
-        <div class="card" style="padding: 14px"><div class="lbl">Ostatnia noc</div><div class="num" style="font-size: 24px; font-weight: 600; letter-spacing: -.02em; margin-top: 6px">7:12<span class="muted" style="font-size: 14px; font-weight: 400"> h</span></div><div class="hint num" style="margin-top: 2px">23:48 → 07:00</div></div>
-        <div class="card" style="padding: 14px"><div class="lbl">Średnio {{rangeTxt}}</div><div class="num" style="font-size: 24px; font-weight: 600; letter-spacing: -.02em; margin-top: 6px">{{avg}}<span class="muted" style="font-size: 14px; font-weight: 400"> h</span></div><div class="hint num" style="margin-top: 2px">cel 8:00</div></div>
-      </div>
-      <section class="card" style="padding: 14px">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px"><h2 class="card-t" style="font-size: 15px">Sen</h2><div class="seg" style="width: 150px"><sc-for list="{{ranges}}" as="r" hint-placeholder-count="2"><button type="button" aria-pressed="{{r.p}}" onClick="{{r.pick}}" style="flex: 1">{{r.t}}</button></sc-for></div></div>
-        <div class="num" style="font-size: 12px; min-height: 18px; margin-bottom: 6px">{{barTxt}}</div>
-        <div style="{{barsS}}">
-          <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 105px; border-top: 1px dashed #15803d"></div>
-          <sc-for list="{{bars}}" as="b" hint-placeholder-count="14"><button type="button" aria-label="{{b.label}}" onClick="{{b.pick}}" style="{{b.s}}"></button></sc-for>
+
+      <sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+      <!-- Pusty stan: shadcn Empty + Card + Badge (szybki start) -->
+      <div class="he">
+        <section class="card he-h rise" style="animation-delay: 60ms" aria-labelledby="he-t">
+          <div class="he-art" aria-hidden="true"><span class="he-b b1"></span><span class="he-b b2"></span><span class="he-b b3"></span><span class="he-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span></div>
+          <h2 id="he-t">Dodaj pierwszy nawyk albo wpis snu</h2>
+          <p class="sm mut">Nawyki odhaczasz tutaj albo na ekranie Dziś. Sen zapisujesz rano: wystarczą godziny zaśnięcia i pobudki.</p>
+          <div class="he-a"><button type="button" class="btn p" onClick="{{goAdd}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj nawyk</button><button type="button" class="btn" onClick="{{goSleep}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>Zapisz sen</button></div>
+          <div class="he-q"><span class="xs mut">Szybki start, kliknij, żeby dopasować:</span><div class="chips" style="justify-content: center"><sc-for list="{{quick}}" as="q" hint-placeholder-count="5"><button type="button" class="chipb" onClick="{{q.pick}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{q.d}}"/></svg>{{q.t}}</button></sc-for></div></div>
+          <sc-if value="{{hasMine}}" hint-placeholder-val="{{false}}">
+            <div class="he-l" aria-label="Twoje nawyki"><sc-for list="{{mine}}" as="m" hint-placeholder-count="1"><div class="he-r"><button type="button" class="hck" role="checkbox" aria-checked="{{m.p}}" aria-label="{{m.lbl}}" onClick="{{m.tog}}">✓</button><span class="ico" style="{{m.icS}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{m.icD}}"/></svg></span><span style="min-width: 0; flex: 1"><b class="sm" style="display: block; font-weight: 500">{{m.t}}</b><span class="xs mut">{{m.sch}}</span></span><span class="pill gr">seria startuje dziś</span></div></sc-for></div>
+          </sc-if>
+          <sc-if value="{{hasSleep}}" hint-placeholder-val="{{false}}"><p class="pill ok" style="margin: 14px auto 0"><i></i>{{sleepSaved}}</p></sc-if>
+        </section>
+        <div class="he-g">
+          <section class="card he-c rise" style="animation-delay: 120ms"><div class="he-pv hm-g" aria-hidden="true"><sc-for list="{{ghostHm}}" as="g" hint-placeholder-count="60"><i class="{{g.c}}"></i></sc-for></div><b class="sm">Heatmapa nawyków</b><p class="xs mut">Dni z celem z ostatnich 6 miesięcy. Pierwsze kratki zapełnią się po kilku dniach.</p></section>
+          <section class="card he-c rise" style="animation-delay: 160ms"><div class="he-pv he-sl" aria-hidden="true"><sc-for list="{{ghostSl}}" as="g" hint-placeholder-count="10"><i style="{{g.s}}"></i></sc-for></div><b class="sm">Sen</b><p class="xs mut">Średnia długość, pora zasypiania i noce z celem 8 h.</p></section>
+          <section class="card he-c rise" style="animation-delay: 200ms"><div class="he-pv he-bell" aria-hidden="true"><span class="ico" style="background: #fdf6dc; color: #8a6408"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></svg></span><span class="he-nt"><b class="xs">Czytanie 20 min</b><span class="xs mut">21:30 · dziś w planie</span></span></div><b class="sm">Przypomnienia</b><p class="xs mut">Push o wybranej godzinie, tylko w dni, w które nawyk obowiązuje.</p></section>
         </div>
-        <div class="hint num" style="display: flex; justify-content: space-between; margin-top: 6px"><span>{{firstLbl}}</span><span>dziś</span></div>
+      </div>
+      </sc-if>
+      <sc-if value="{{notEmpty}}" hint-placeholder-val="{{true}}">
+      <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Odczyt nawyków i snu">
+        <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
+          <span class="sx-kk">{{r.k}}</span>
+          <span class="sx-rov"><b class="num">{{r.v}}</b><small>{{r.u}}</small></span>
+          <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" role="progressbar" aria-label="{{r.k}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i class="d" style="{{r.dS}}"></i></span></sc-if>
+          <span class="{{r.dC}}">{{r.d}}</span>
+          <span class="sx-ros">{{r.sub}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+        </div></sc-for>
       </section>
-      <a href="CMSleep.dc.html" class="btnp" style="width: 100%"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg>Dodaj wpis snu</a>
-    </sc-if>
-  </div>
-  <dc-import name="CMTabBar" active="habits" hint-size="390px,64px"></dc-import>
+
+      <section class="sx-pn hb-day rise" style="animation-delay: 80ms" aria-labelledby="hero-t">
+        <div class="sx-ph"><span class="sx-kk" id="hero-t">:: 02 · <b>Dziś</b> · oś dnia · {{heroT}}</span><span class="sx-kk sx-lg"><span><i class="d"></i>zrobione</span><span><i class="t"></i>do zrobienia</span><span><i class="s"></i>sen</span></span></div>
+        <div class="ntl">
+              <div class="ntl-all"><span class="xs mut">Cały dzień</span><sc-for list="{{tlAll}}" as="m" hint-placeholder-count="1"><button type="button" class="{{m.c}}" role="checkbox" aria-checked="{{m.p}}" aria-label="{{m.lbl}}" onClick="{{m.tog}}"><span class="tck"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>{{m.t}}</button></sc-for></div>
+              <div class="ntl-pl">
+                <span class="ntl-zz" style="{{tlSleepL}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><b>Sen {{tlSleepT}}</b><em>{{tlSleepR}}</em></span>
+                <sc-for list="{{tlM}}" as="m" hint-placeholder-count="4"><span class="{{m.w}}" style="{{m.s}}"><button type="button" class="{{m.c}}" role="checkbox" aria-checked="{{m.p}}" aria-label="{{m.lbl}}" onClick="{{m.tog}}"><span class="tck"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><b>{{m.t}}</b><em class="num">{{m.tm}}</em></button><i class="ntm-st" style="{{m.st}}"></i></span></sc-for>
+              </div>
+              <div class="ntl-ax">
+                <i class="ntl-past" style="{{tlPast}}"></i>
+                <i class="ntl-sl" style="{{tlSleep}}"></i>
+                <i class="ntl-pln" style="{{tlPlan}}" title="Plan snu: w łóżku o 23:30"></i>
+                <sc-for list="{{tlM}}" as="m" hint-placeholder-count="4"><i class="{{m.dc}}" style="{{m.ds}}"></i></sc-for>
+                <span class="ntl-now" style="{{tlNow}}"><em>16:20</em></span>
+              </div>
+              <div class="ntl-x"><sc-for list="{{tlX}}" as="x" hint-placeholder-count="7"><span style="{{x.s}}">{{x.t}}</span></sc-for></div>
+        </div>
+      </section>
+
+      <div class="sx-cols">
+        <div class="sx-col">
+          <section class="sx-pn hist rise" style="animation-delay: 120ms" aria-labelledby="hab-t">
+            <div class="sx-ph"><span class="sx-kk" id="hab-t">:: 03 · <b>Nawyki</b> · {{habN}} · dziś <b class="num">{{doneN}} z {{dueN}}</b>{{leftTxt}}</span>
+              <div class="tabs" role="tablist" aria-label="Filtr nawyków"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}">{{t.t}}<span class="tcn num">{{t.n}}</span></button></sc-for></div>
+            </div>
+            <div class="tw">
+              <table class="tbl ht">
+                <thead><tr><th class="c" style="width: 58px">Dziś</th><th>Nawyk</th><th>Ostatnie 7 dni</th><th>Seria</th><th>Skuteczność 30 dni</th><th class="r"><span class="sr">Akcje</span></th></tr></thead>
+                <tbody>
+                  <sc-for list="{{habits}}" as="h" hint-placeholder-count="6"><tr class="{{h.rowC}}">
+                    <td class="c"><button type="button" class="hck" role="checkbox" aria-checked="{{h.p}}" aria-disabled="{{h.offA}}" aria-label="{{h.lbl}}" onClick="{{h.toggle}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></td>
+                    <td><span class="tn"><span class="ico" style="{{h.icS}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{h.icD}}"/></svg></span><span style="min-width: 0"><span class="tn-t"><a href="CMHabitDetail.dc.html" class="hn">{{h.t}}</a><sc-if value="{{h.off}}" hint-placeholder-val="{{false}}"><span class="pill gr" style="height: 20px">nie dziś</span></sc-if><sc-if value="{{h.pin}}" hint-placeholder-val="{{false}}"><svg class="pinic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="przypięty"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></sc-if></span><span class="xs mut">{{h.sch}}{{h.rem}}</span></span></span></td>
+                    <td><span class="wk" role="group" aria-label="{{h.wkA}}"><sc-for list="{{h.wk}}" as="w" hint-placeholder-count="7"><button type="button" class="{{w.c}}" title="{{w.a}}" aria-label="{{w.a}}" aria-pressed="{{w.p}}" onClick="{{w.tog}}"></button></sc-for></span></td>
+                    <td><span class="stk num"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{h.flS}}"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg><b>{{h.streak}}</b><span class="xs mut">{{h.streakU}}</span></span></td>
+                    <td><span class="rate"><span class="rate-b"><i style="{{h.barS}}"></i></span><span class="num sm">{{h.rate}}</span></span></td>
+                    <td class="r"><span class="anc"><button type="button" class="btn g ic s" aria-label="Akcje: {{h.t}}" aria-haspopup="menu" aria-expanded="{{h.mE}}" onClick="{{h.menu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
+                      <sc-if value="{{h.mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 230px"><a href="CMHabitDetail.dc.html" role="menuitem" class="mit sm1"><span class="mt"><b>Szczegóły i historia</b></span></a><button type="button" role="menuitem" class="mit sm1" onClick="{{h.edit}}"><span class="mt"><b>Edytuj</b></span></button><button type="button" role="menuitem" class="mit sm1" onClick="{{h.pinT}}"><span class="mt"><b>{{h.pinTxt}}</b></span></button><div class="msep"></div><button type="button" role="menuitem" class="mit sm1" onClick="{{h.archive}}"><span class="mt"><b>Archiwizuj</b></span></button><button type="button" role="menuitem" class="mit sm1" style="color: #b42318" onClick="{{h.del}}"><span class="mt"><b>Usuń nawyk</b></span></button></div></sc-if></span></td>
+                  </tr></sc-for>
+                </tbody>
+              </table>
+            </div>
+            <div class="hi-f xs mut"><span class="lgs"><span><i class="lk d"></i>zrobione</span><span><i class="lk n"></i>niezrobione</span><span><i class="lk x"></i>nie w planie</span></span><span>Kliknij dzień w „Ostatnie 7 dni”, żeby go zmienić.</span></div>
+          </section>
+
+          <section class="sx-pn rise" style="animation-delay: 160ms" aria-labelledby="hm-t">
+            <div class="sx-ph"><span class="sx-kk" id="hm-t">:: 04 · <b>Historia nawyków</b> · 26 tygodni</span><div class="tabs" role="tablist" aria-label="Nawyk"><sc-for list="{{hmOpts}}" as="o" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{o.on}}" onClick="{{o.pick}}">{{o.t}}</button></sc-for></div></div>
+            <div class="hmb"><b class="num">{{hmV}}</b><span class="sm mut">{{hmD}}</span></div>
+            <div class="hm" onMouseLeave="{{hmOff}}">
+              <div class="hm-m xs mut"><sc-for list="{{months}}" as="m" hint-placeholder-count="6"><span style="{{m.s}}">{{m.t}}</span></sc-for></div>
+              <div class="hm-w"><div class="hm-d xs mut"><span>pn</span><span></span><span>śr</span><span></span><span>pt</span><span></span><span>nd</span></div>
+                <div class="hm-g" role="img" aria-label="{{hmAria}}"><sc-for list="{{cells}}" as="c" hint-placeholder-count="182"><i class="{{c.c}}" onMouseEnter="{{c.on}}"></i></sc-for></div></div>
+              <div class="hm-f xs mut"><span>{{hmTip}}</span><span class="hm-l">mniej <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> więcej</span></div>
+            </div>
+          </section>
+        </div>
+        <aside class="sx-col">
+          <section class="sx-pn now rise" style="animation-delay: 100ms" aria-labelledby="ln-t">
+            <div class="sx-ph"><span class="sx-kk" id="ln-t">:: 05 · <b>Ostatnia noc</b> · {{LN.dur}} h</span><span class="sx-kk num">{{LN.date}}</span></div>
+            <div class="ln-t"><div><span class="xs mut">Zasnąłem</span><b class="num">{{LN.from}}</b></div><div class="ln-bar"><i></i></div><div style="text-align: right"><span class="xs mut">Wstałem</span><b class="num">{{LN.to}}</b></div></div>
+            <div class="chips" style="padding: 12px 18px 0"><sc-for list="{{LN.pills}}" as="p" hint-placeholder-count="3"><span class="{{p.c}}"><i></i>{{p.t}}</span></sc-for></div>
+            <div class="nw-a"><button type="button" class="btn s" onClick="{{editSleep}}">Edytuj wpis</button><button type="button" class="btn s g" onClick="{{goSleep}}">Nowy wpis</button></div>
+          </section>
+
+          <section class="sx-pn wn rise" style="animation-delay: 140ms" aria-labelledby="wn-t">
+            <div class="sx-ph"><span class="sx-kk" id="wn-t">:: 06 · <b>Wniosek</b> · 14 nocy</span></div>
+            <div class="wn-r"><span>Z „Bez telefonu”</span><span class="wn-tr"><i style="width: 93%"></i></span><b class="num">7:52 h</b></div>
+            <div class="wn-r"><span>Bez tego nawyku</span><span class="wn-tr"><i class="lo" style="width: 65%"></i></span><b class="num">7:18 h</b></div>
+            <p class="wn-t">W noce z odhaczonym „Bez telefonu po 23:00” śpisz średnio o 34 min dłużej. Dziś jeszcze nieodhaczony.</p>
+            <div class="wn-b"><button type="button" class="btn s p" onClick="{{wnGo}}">Przypomnij o 22:30</button><span class="wn-wq"><button type="button" class="btn s g" onClick="{{wnWhy}}" aria-expanded="{{wnOpenA}}" aria-haspopup="dialog">Skąd to wiem?</button><sc-if value="{{wnOpen}}" hint-placeholder-val="{{false}}"><span class="wn-x0" aria-hidden="true" onClick="{{wnWhy}}"></span><div class="wn-why" role="dialog" aria-label="Skąd ten wniosek"><b>Z 14 ostatnich nocy</b><span>6 nocy z odhaczonym nawykiem: średnio 7:52 h</span><span>8 nocy bez niego: średnio 7:18 h</span><span>Liczymy noce z wpisem snu; nawyk liczy się, gdy był odhaczony tego wieczoru.</span></div></sc-if></span></div>
+          </section>
+
+          <section class="sx-pn rise" style="animation-delay: 180ms" aria-labelledby="sl-t">
+            <div class="sx-ph"><span class="sx-kk" id="sl-t">:: 07 · <b>Sen</b> · {{slN}} n.</span><div class="seg" role="group" aria-label="Widok snu"><sc-for list="{{slV}}" as="v" hint-placeholder-count="2"><button type="button" aria-pressed="{{v.on}}" onClick="{{v.pick}}">{{v.t}}</button></sc-for></div></div>
+            <div class="sls"><sc-for list="{{slStats}}" as="x" hint-placeholder-count="3"><div><span class="xs mut">{{x.k}}</span><b class="num">{{x.v}}</b><span class="{{x.dC}}">{{x.d}}</span></div></sc-for></div>
+            <div class="slp" onMouseLeave="{{slOff}}">
+              <span class="sl-goal" style="{{goalS}}"><em class="xs">{{goalT}}</em></span>
+              <div class="slb" style="{{slCols}}"><sc-for list="{{nights}}" as="n" hint-placeholder-count="14"><div class="slc" onMouseEnter="{{n.on}}"><i class="{{n.c}}" style="{{n.s}}"></i></div></sc-for></div>
+              <sc-if value="{{slTipOn}}" hint-placeholder-val="{{false}}"><div class="tip lt" style="{{slTip.pos}}"><b class="num">{{slTip.a}}</b><div><i style="background: #3f7350"></i>{{slTip.b}}</div><div class="xs mut num">{{slTip.c}}</div></div></sc-if>
+            </div>
+            <div class="slx xs mut num"><span>{{slFrom}}</span><span>17.11</span></div>
+            <p class="xs mut" style="margin: 0; padding: 0 18px 16px">{{slNote}}</p>
+          </section>
+        </aside>
+      </div>
+      </sc-if>
+    </div>
+  </main>
+
+    </div>
+  </main>
+  <!-- Nowy / edycja nawyku: shadcn Dialog + Input + Toggle Group + Switch + RadioGroup (karty) -->
+  <sc-if value="{{hdOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeDlg}}"></div>
+    <div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="hd-t" onKeyDown="{{dlgKey}}">
+      <div class="dlg-h"><div><h2 id="hd-t">{{HD.title}}</h2><p class="sm mut">{{HD.desc}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b">
+        <div class="hn-row">
+          <span class="hpv" style="{{HD.icS}}" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{HD.icD}}"/></svg></span>
+          <label class="fld" style="flex: 1"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Woda 2 l, Czytanie 20 min" value="{{HD.name}}" aria-invalid="{{HD.nameInv}}" onInput="{{HD.onName}}" onChange="{{HD.onName}}"><sc-if value="{{HD.nameErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz nazwę nawyku.</span></sc-if></label>
+        </div>
+        <sc-if value="{{HD.archOn}}" hint-placeholder-val="{{false}}"><div class="arh" role="status"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>{{HD.archT}}</span><button type="button" class="btn s" onClick="{{HD.archGo}}">Przywróć z historią</button></div></sc-if>
+        <div class="frow2">
+          <div class="fld"><span class="lbl">Ikona</span><div class="icg" role="radiogroup" aria-label="Ikona"><sc-for list="{{HD.icons}}" as="i" hint-placeholder-count="10"><button type="button" role="radio" aria-checked="{{i.on}}" aria-label="{{i.l}}" onClick="{{i.pick}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.d}}"/></svg></button></sc-for></div></div>
+          <div class="fld"><span class="lbl">Kolor</span><div class="sws" role="radiogroup" aria-label="Kolor" style="display: flex; gap: 10px; padding-top: 6px"><sc-for list="{{HD.colors}}" as="c" hint-placeholder-count="5"><button type="button" class="swb sm" role="radio" aria-checked="{{c.on}}" aria-label="{{c.l}}" style="{{c.s}}" onClick="{{c.pick}}"></button></sc-for></div></div>
+        </div>
+        <div class="fld"><span class="lbl">Cel na dzień</span>
+          <div class="goal-r"><div class="seg" role="radiogroup" aria-label="Cel na dzień"><sc-for list="{{HD.goals}}" as="g" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{g.on}}" aria-pressed="{{g.on}}" onClick="{{g.pick}}">{{g.t}}</button></sc-for></div>
+          <sc-if value="{{HD.isQty}}" hint-placeholder-val="{{false}}"><span class="qty"><input class="inp num" aria-label="Ilość" value="{{HD.qty}}" onInput="{{HD.onQty}}" onChange="{{HD.onQty}}"><input class="inp" aria-label="Jednostka" value="{{HD.unit}}" onInput="{{HD.onUnit}}" onChange="{{HD.onUnit}}"></span></sc-if></div>
+          <span class="xs mut">{{HD.goalHint}}</span>
+        </div>
+        <div class="fld"><span class="lbl">Harmonogram</span>
+          <div class="seg" role="radiogroup" aria-label="Harmonogram" style="align-self: flex-start"><sc-for list="{{HD.modes}}" as="m" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div>
+          <sc-if value="{{HD.isDays}}" hint-placeholder-val="{{false}}"><div class="wdt" role="group" aria-label="Dni tygodnia"><sc-for list="{{HD.days}}" as="d" hint-placeholder-count="7"><button type="button" aria-pressed="{{d.on}}" aria-label="{{d.a}}" onClick="{{d.tog}}">{{d.t}}</button></sc-for></div></sc-if>
+          <sc-if value="{{HD.isTimes}}" hint-placeholder-val="{{false}}"><div class="stp"><button type="button" aria-label="Mniej" onClick="{{HD.dec}}">−</button><b class="num" aria-live="polite">{{HD.n}}</b><button type="button" aria-label="Więcej" onClick="{{HD.inc}}">+</button><span class="sm mut">razy w tygodniu, w dowolne dni</span></div></sc-if>
+          <span class="xs mut">{{HD.summary}}</span>
+        </div>
+        <div class="fld"><span class="lbl">W planie dnia</span>
+          <div class="opts" role="radiogroup" aria-label="W planie dnia" style="flex-direction: row"><sc-for list="{{HD.places}}" as="p" hint-placeholder-count="2"><button type="button" class="opt" role="radio" aria-checked="{{p.on}}" onClick="{{p.pick}}"><span><b>{{p.t}}</b><span class="sub">{{p.s}}</span></span></button></sc-for></div>
+          <sc-if value="{{HD.isBlock}}" hint-placeholder-val="{{false}}"><div class="chips" role="radiogroup" aria-label="Blok"><sc-for list="{{HD.blocks}}" as="b" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{b.on}}" onClick="{{b.pick}}"><i class="dot8" style="{{b.dot}}"></i>{{b.t}} <span class="num" style="opacity: .7">{{b.h}}</span></button></sc-for></div></sc-if>
+        </div>
+        <div class="rem-r">
+          <button type="button" class="swrow" role="switch" aria-checked="{{HD.rem}}" onClick="{{HD.togRem}}"><span class="sw2" aria-hidden="true"></span><span><b>Przypomnienie</b><span class="xs mut">{{HD.remHint}}</span></span></button>
+          <sc-if value="{{HD.remOn}}" hint-placeholder-val="{{false}}"><input class="inp num rem-t" aria-label="Godzina przypomnienia" value="{{HD.time}}" aria-invalid="{{HD.timeInv}}" onInput="{{HD.onTime}}" onChange="{{HD.onTime}}"></sc-if>
+        </div>
+        <button type="button" class="swrow" role="switch" aria-checked="{{HD.today}}" onClick="{{HD.togToday}}"><span class="sw2" aria-hidden="true"></span><span><b>Pokazuj na ekranie Dziś</b><span class="xs mut">{{HD.todayHint}}</span></span></button>
+        <div class="pvr" aria-label="Podgląd w tabeli nawyków"><span class="xs mut pvr-l">Podgląd w tabeli</span>
+          <span class="tn"><span class="ico" style="{{HD.icS}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{HD.icD}}"/></svg></span><span style="min-width: 0"><b class="sm" style="display: block; font-weight: 500">{{HD.pvName}}</b><span class="xs mut">{{HD.pvSch}}</span></span></span>
+          <span class="wk" aria-hidden="true"><sc-for list="{{HD.pvWk}}" as="w" hint-placeholder-count="7"><i class="{{w.c}}"></i></sc-for></span>
+          <span class="xs mut">seria od pierwszego odhaczenia</span>
+        </div>
+      </div>
+      <div class="dlg-f"><span class="xs mut" style="margin-right: auto; align-self: center">{{HD.foot}}</span><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{HD.save}}">{{HD.saveT}}</button></div>
+    </div>
+  </sc-if>
+  <!-- Wpis snu: shadcn Dialog + Input + Radial Chart + Toggle Group + Badge (multi) -->
+  <sc-if value="{{sdOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeDlg}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="sd-t" onKeyDown="{{dlgKey}}">
+      <div class="dlg-h"><div><h2 id="sd-t">{{SD.title}}</h2><p class="sm mut">{{SD.nightTxt}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b">
+        <div class="fld"><span class="lbl">Noc</span><div class="seg" role="radiogroup" aria-label="Dzień pobudki" style="align-self: flex-start"><sc-for list="{{SD.nights}}" as="n" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{n.on}}" aria-pressed="{{n.on}}" onClick="{{n.pick}}">{{n.t}}</button></sc-for></div></div>
+        <div class="sdg">
+          <div class="sdg-f">
+            <label class="fld"><span class="lbl">Zaśnięcie</span><span class="tstep"><button type="button" aria-label="15 minut wcześniej" onClick="{{SD.fromDn}}">−15</button><input class="inp num" value="{{SD.from}}" aria-invalid="{{SD.fromInv}}" onInput="{{SD.onFrom}}" onChange="{{SD.onFrom}}" placeholder="gg:mm"><button type="button" aria-label="15 minut później" onClick="{{SD.fromUp}}">+15</button></span></label>
+            <label class="fld"><span class="lbl">Pobudka</span><span class="tstep"><button type="button" aria-label="15 minut wcześniej" onClick="{{SD.toDn}}">−15</button><input class="inp num" value="{{SD.to}}" aria-invalid="{{SD.toInv}}" onInput="{{SD.onTo}}" onChange="{{SD.onTo}}" placeholder="gg:mm"><button type="button" aria-label="15 minut później" onClick="{{SD.toUp}}">+15</button></span></label>
+            <sc-if value="{{SD.timeErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz godziny w formacie GG:MM, np. 23:30.</span></sc-if>
+          </div>
+          <div class="sring">
+            <svg width="112" height="112" viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="46" fill="none" stroke="#eef2ef" stroke-width="10"/><circle class="sr-a" cx="56" cy="56" r="46" fill="none" stroke="{{SD.arcC}}" stroke-width="10" stroke-linecap="round" stroke-dasharray="{{SD.arcD}}" transform="rotate(-90 56 56)"/></svg>
+            <div class="sr-m"><b class="num">{{SD.dur}}</b><em>z 8:00</em></div>
+          </div>
+        </div>
+        <div class="s7-w"><div class="s7" aria-label="Ostatnie 7 nocy, ta noc ciemniejsza"><sc-for list="{{SD.s7}}" as="s" hint-placeholder-count="7"><span class="s7-c"><i class="{{s.c}}" style="{{s.s}}"></i><em>{{s.l}}</em></span></sc-for></div><span class="{{SD.goalPc}}">{{SD.goalTxt}}</span></div>
+        <div class="fld"><span class="lbl">Samopoczucie po pobudce</span><div class="seg moods" role="radiogroup" aria-label="Samopoczucie"><sc-for list="{{SD.moods}}" as="m" hint-placeholder-count="5"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}"><b class="num">{{m.n}}</b>{{m.t}}</button></sc-for></div></div>
+        <div class="frow2" style="grid-template-columns: 1fr 150px">
+          <div class="fld"><span class="lbl">Co mogło wpłynąć <span class="mut" style="font-weight: 400">kilka naraz</span></span><div class="chips"><sc-for list="{{SD.tags}}" as="t" hint-placeholder-count="6"><button type="button" class="chipb" aria-pressed="{{t.on}}" onClick="{{t.tog}}">{{t.t}}</button></sc-for></div></div>
+          <div class="fld"><span class="lbl">Pobudki w nocy</span><div class="stp"><button type="button" aria-label="Mniej" onClick="{{SD.wDn}}">−</button><b class="num">{{SD.wak}}</b><button type="button" aria-label="Więcej" onClick="{{SD.wUp}}">+</button></div></div>
+        </div>
+        <label class="fld"><span class="lbl">Notatka <span class="mut" style="font-weight: 400">opcjonalnie</span></span><input class="inp" placeholder="np. sąsiedzi, późna kawa, sen o egzaminie" value="{{SD.note}}" onInput="{{SD.onNote}}" onChange="{{SD.onNote}}"></label>
+      </div>
+      <div class="dlg-f"><span class="xs mut" style="margin-right: auto; align-self: center">Zapis trafi do wykresu snu</span><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{SD.save}}">{{SD.saveT}}</button></div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
+    <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if></div>
+  </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 390, "height": 844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","habit","sleep"],"default":""},"empty":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
-  renderVals() {
-    // dane z konta testowego (te same co S2Habits): [klucz, nazwa, harmonogram, seria bez dziś, zaplanowany dziś]
-    const HAB = [
-      ['w', 'Woda 2 l', 'Codziennie', 11, 1],
-      ['r', 'Czytanie 20 min', 'Codziennie', 5, 1],
-      ['s', 'Rozciąganie', 'Pn, Śr, Pt, Nd', 3, 0],
-      ['t', 'Bez telefonu po 23:00', 'Codziennie', 1, 1],
-      ['p', 'Suplementy', 'Codziennie', 21, 1],
-      ['b', 'Bez słodyczy', 'Pn–Pt', 1, 1]
-    ];
-    // dzień po dniu od 25.11.2025 do 17.11.2026: dwie cyfry — zrobione, zaplanowane
-    const DAYS = '0000000000000022222222222222122222222222222222222222222222222222222222222222221222222212221222221222222212222222122222122222221222222222122212222222122212221212222222122222222222222222222222221233333333333333332333333323333333233333333333333333233313333333333333333323333333333333333333233323333333233333332333332333232333333323333323232333331323333313332333333323333333333333233323333323233333333323333333343444443424444444244444342434243444444444444434444444444444443434144444444444443444444424444445355545353555555555353555555646664646666656466646564656566656555545355555454545455555354555554545455555354555554545454545564545554635555546466645455666353555554434445544243455442455445656555635664445465546455644456635';
-    const S = this.state || {};
-    const tab = S.tab || 'hab';
-    const T = S.done || { w: true, r: true, b: true };
-    const live = HAB.filter((h) => h[4]);
-    const done = live.filter((h) => T[h[0]]).length;
-    // 0 → puste, do 40% → jasny, do 80% → średni, więcej → pełny (jak heatmapa na webie)
-    const shade = ['rgba(0,0,0,.05)', '#bbe5cc', '#bbe5cc', '#86c99f', '#86c99f', '#15803d'];
-    const hov = S.hov;
-    const range = S.range || 14;
-    const SLEEP = [480, 504, 455, 438, 469, 542, 494, 483, 464, 427, 458, 468, 532, 466, 516, 485, 458, 427, 523, 537, 485, 409, 472, 503, 488, 439, 515, 546, 458, 432].map((m) => m / 60);
-    const sl = SLEEP.slice(-range);
-    const hm = (h) => { const m = Math.round(h * 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
-    const dayLbl = (back) => { const d = new Date(Date.UTC(2026, 10, 17 - back)); return String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
-    const avg = sl.reduce((a, b) => a + b, 0) / sl.length;
-    const sb = S.sb;
-    const rng = (this.state || {}).rng || '30';
-    const RNG = [['30', '30 dni', 'Ostatnie 30 dni'], ['90', '3 mies.', 'Ostatnie 3 miesiące'], ['180', '6 mies.', 'Ostatnie 6 miesięcy'], ['365', 'Rok', 'Ostatni rok']];
-    const nDays = rng === '90' ? 91 : rng === '180' ? 182 : 28;
-    // [zrobione, zaplanowane] dnia sprzed `back` dni (0 = dziś)
-    const day = (back) => { if (back === 0) return [done, live.length]; const i = 358 - back; return i < 0 ? [0, 0] : [+DAYS[i * 2], +DAYS[i * 2 + 1]]; };
-    const lvl = (x) => { if (!x[1] || !x[0]) return 0; const p = x[0] / x[1]; return p <= 0.4 ? 1 : p <= 0.8 ? 3 : 5; };
-    const heatCells = [];
-    for (let i = 0; i < nDays; i++) { const back = nDays - 1 - i, x = day(back); heatCells.push({ label: dayLbl(back) + ': ' + (x[1] ? x[0] + ' z ' + x[1] + ' nawyków' : 'bez planu'), pick: () => this.setState({ hov: back }),
-      s: 'aspect-ratio:1;border:0;padding:0;cursor:pointer;width:100%;border-radius:' + (nDays > 28 ? (nDays > 100 ? '2px' : '3px') : '8px') + ';background:' + shade[lvl(x)] + (hov === back ? ';box-shadow:0 0 0 1.5px #fff,0 0 0 3px #262626' : '') }); }
-    const heatS = nDays === 28 ? 'display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px' : 'display:grid;grid-template-rows:repeat(7,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:' + (nDays > 100 ? '2px' : '3px');
-    const MN = ['gru', 'sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis'];
-    // średni % dnia w miesiącu (grudzień 2025 – listopad 2026), z danych powyżej
-    const MP = [98, 85, 88, 94, 93, 85, 85, 92, 83, 86, 84, 84];
-    const months = MN.map((m, i) => { const v = MP[i], n = v >= 78 ? 5 : v >= 70 ? 4 : v >= 62 ? 3 : 1; const key = 'm' + i; return { m: m + (i === 11 ? ' (trwa)' : ''), v: v + ' %', label: m + ': ' + v + ' % dni z celem', pick: () => this.setState({ hov: key }),
-      s: 'display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border-radius:10px;border:0;cursor:pointer;font:inherit;text-align:left;color:' + (n >= 4 ? '#fff' : '#262626') + ';background:' + shade[n] + (hov === key ? ';box-shadow:0 0 0 2px #fff,0 0 0 4px #262626' : '') }; });
-    const hovTxt = hov == null ? (rng === '365' ? 'stuknij miesiąc' : 'stuknij dzień') : typeof hov === 'string' ? MN[+hov.slice(1)] + ' · ' + MP[+hov.slice(1)] + ' % dni z celem' : dayLbl(hov) + ' · ' + day(hov)[0] + '/' + day(hov)[1];
-    const rngVals = { rngTitle: RNG.find((r) => r[0] === rng)[2], rngs: RNG.map((r) => ({ t: r[1], p: r[0] === rng ? 'true' : 'false', pick: () => this.setState({ rng: r[0], hov: null }) })) };
-    return Object.assign(rngVals, {
-      tabs: [['hab', 'Nawyki'], ['sleep', 'Sen']].map((x) => ({ t: x[1], p: x[0] === tab ? 'true' : 'false', pick: () => this.setState({ tab: x[0] }) })),
-      showHab: tab === 'hab', showSleep: tab === 'sleep',
-      habits: HAB.map((h) => { const n = h[3] + (h[4] && T[h[0]] ? 1 : 0); return { t: h[1], freq: h[2], streak: n === 1 ? '1 dzień' : n + ' dni', on: T[h[0]] ? 'true' : 'false',
-        toggle: () => { if (h[4]) this.setState({ done: Object.assign({}, T, { [h[0]]: !T[h[0]] }) }); } }; }),
-      doneTxt: done + ' z ' + live.length + ' zrobione dziś', ringLabel: done + ' z ' + live.length + ' nawyków',
-      dash: (done / live.length * 94.2).toFixed(1) + ' 94.2',
-      heat: heatCells, heatS, isDays: rng === '30', isWeeks: rng === '90' || rng === '180', notYear: rng !== '365', isYear: rng === '365', months, wkFirst: rng === '90' ? dayLbl(nDays - 1) : rng === '180' ? dayLbl(nDays - 1) : '',
-      hovTxt,
-      legend: [0, 1, 3, 5].map((n) => ({ s: 'width:12px;height:12px;border-radius:3px;background:' + shade[n] })),
-      ranges: [14, 30].map((r) => ({ t: r + ' dni', p: r === range ? 'true' : 'false', pick: () => this.setState({ range: r, sb: null }) })),
-      rangeTxt: range + ' dni', avg: hm(avg), barsS: 'position:relative;height:140px;display:flex;align-items:flex-end;gap:' + (range === 14 ? 6 : 3) + 'px;border-bottom:1px solid var(--border)',
-      firstLbl: dayLbl(range - 1),
-      barTxt: sb == null ? 'Stuknij słupek, żeby zobaczyć szczegóły' : dayLbl(range - 1 - sb) + ' · ' + hm(sl[sb]) + ' h',
-      bars: sl.map((v, i) => ({ label: dayLbl(range - 1 - i) + ': ' + hm(v) + ' h', pick: () => this.setState({ sb: i }),
-        s: 'flex:1;border:0;padding:0;cursor:pointer;border-radius:4px 4px 0 0;height:' + Math.round((v - 4) / 5 * 140) + 'px;background:' + (v >= 8 ? '#15803d' : 'rgba(0,0,0,.12)') + (sb === i ? ';box-shadow:0 0 0 2px #262626' : '') }))
+  _cuRun() {
+    if (typeof document === 'undefined') return;
+    const RX = /\d{1,3}(?:[  ]\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g;
+    const memo = this._cuMemo || (this._cuMemo = new WeakMap());
+    const runs = this._cuRuns || (this._cuRuns = new Map());
+    const num = (t) => parseFloat(t.replace(/[  ]/g, '').replace(',', '.'));
+    const fmt = (v, t) => { const dec = (t.split(',')[1] || '').length; let s = v.toFixed(dec).replace('.', ','); const g = /[  ]/.exec(t); if (g) { const p = s.split(','); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, g[0]); s = p.join(','); } return s; };
+    document.querySelectorAll('.st-v b, .ring-m b, .don-m b, .sr-m b, .sub-hero h2, .pjk b, .gstep b, .cu').forEach((el) => {
+      const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const now = n.nodeValue, prev = memo.get(n);
+        if (prev === undefined) { memo.set(n, now); continue; }
+        const run = runs.get(n);
+        const target = run ? run.to : now;
+        if (run && now === run.frame) continue;
+        if (prev === now) continue;
+        memo.set(n, now);
+        if (run) { cancelAnimationFrame(run.id); runs.delete(n); }
+        const a = prev.match(RX) || [], b = now.match(RX) || [];
+        if (!a.length || a.length !== b.length || prev.replace(RX, '#') !== now.replace(RX, '#')) continue;
+        const t0 = performance.now(), D = 650;
+        const step = (t) => {
+          const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3);
+          let i = 0;
+          const s = k >= 1 ? now : now.replace(RX, (m) => { const v = num(a[i]) + (num(m) - num(a[i])) * e; i++; return fmt(v, m); });
+          const r = runs.get(n);
+          if (r) r.frame = s;
+          n.nodeValue = s;
+          if (k < 1) { if (r) r.id = requestAnimationFrame(step); } else runs.delete(n);
+        };
+        runs.set(n, { to: now, frame: prev, id: requestAnimationFrame(step) });
+      }
     });
+  }
+  _cuStop() { if (this._cuRuns) { this._cuRuns.forEach((r) => cancelAnimationFrame(r.id)); this._cuRuns.clear(); } }
+  componentWillUnmount() { this._cuStop(); }
+  componentDidUpdate() { this._cuRun(); }
+  componentDidMount() { this._cuRun(); }
+  renderVals() {
+    // nowy układ (Rhytm Data Design): odczyt sześciu liczb z danych starego ekranu
+    const v = this.renderVals0();
+    const done = +v.doneN || 0, due = +v.dueN || 0;
+    const st = (v.stats || []).map((s) => ({ k: s.k, v: s.v, u: String(s.u || '').trim(), bar: false, p: '0', dS: '', d: s.d || s.sub, dC: 'sx-rod' + (String(s.dC).indexOf('up') >= 0 ? ' up' : String(s.dC).indexOf('dn') >= 0 ? ' dn' : ''), sub: s.d ? s.sub : '' }));
+    const nx = /.* o (\d{1,2}:\d{2})/.exec(v.rdNext || '');
+    const fix = { 'Najsłabszy nawyk': (s) => Object.assign(s, { d: String(s.d).replace(' po 23:00', '') }), 'Ten tydzień': (s) => Object.assign(s, { sub: 'vs poprzedni tydzień' }) };
+    st.forEach((s) => fix[s.k] && fix[s.k](s));
+    const ro = [{ k: 'Dziś', v: done + '/' + due, u: 'nawyków', bar: true, p: String(due ? Math.round(done / due * 100) : 0), dS: 'width:' + (due ? done / due * 100 : 0).toFixed(1) + '%', d: nx ? 'następny o ' + nx[1] : (due - done ? 'bez godziny' : 'komplet'), dC: 'sx-rod', sub: '' }]
+      .concat(st, [{ k: 'Ostatnia noc', v: v.LN.dur, u: 'h', bar: false, p: '0', dS: '', d: v.LN.dT, dC: 'sx-rod' + (String(v.LN.dC).indexOf('up') >= 0 ? ' up' : ' dn'), sub: v.LN.from + '–' + v.LN.to }]);
+    // dymki po najechaniu, jak na Dziś
+    const S = {}; (v.stats || []).forEach((s) => { S[s.k] = s; });
+    const wk = parseInt((S['Ten tydzień'] || {}).v, 10) || 0;
+    const TIP = {
+      'Dziś': 'Odhaczone ' + done + ' z ' + due + ' nawyków zaplanowanych na dziś. ' + v.rdNext + '.',
+      'Najsłabszy nawyk': S['Najsłabszy nawyk'] ? (S['Najsłabszy nawyk'].sub || '').replace(' · 30 dni', '') + ': odhaczony w ' + S['Najsłabszy nawyk'].v + '% dni z planu w ostatnich 30 dniach.' : '',
+      'Ten tydzień': wk + '% nawyków odhaczonych od poniedziałku do dziś. W tych samych dniach poprzedniego tygodnia: ' + (wk - 6) + '%.',
+      'Najdłuższa seria': 'Suplementy odhaczane 21 dni z rzędu, od 27.10. To najdłuższa trwająca seria.',
+      'Sen, średnio': S['Sen, średnio'] ? 'Średnio ' + S['Sen, średnio'].v + ' h snu z ostatnich ' + (v.nights || []).length + ' nocy, przy celu 8 h. To o ' + S['Sen, średnio'].d.replace(/^[▼▲] /, '') + (S['Sen, średnio'].d.charAt(0) === '▲' ? ' więcej' : ' mniej') + ' niż w poprzednim okresie.' : '',
+      'Ostatnia noc': 'Noc ' + v.LN.date + ': zaśnięcie ' + v.LN.from + ', pobudka ' + v.LN.to + '. ' + (v.LN.dT.charAt(0) === '−' ? 'Do celu 8 h zabrakło ' + v.LN.dT.slice(1).replace(' do celu', '') + '.' : 'Cel 8 h osiągnięty.')
+    };
+    ro.forEach((x, i) => { x.id = 'hro-' + i; x.tip = TIP[x.k] || x.d; });
+    return Object.assign(v, { ro, lead: v.isEmpty ? 'Nowe konto · dodaj pierwszy nawyk albo zapisz sen' : v.heroT + ' · ' + v.rdNext.charAt(0).toLowerCase() + v.rdNext.slice(1), slN: String((v.nights || []).length) });
+  }
+
+  renderVals0() {
+    const st = this.state || {};
+    const P = this.props || {};
+    const anim = P.anim !== false && P.anim !== 'false';
+    const dlg = st.inited ? st.dlg : (P.open === 'habit' || P.open === 'sleep' ? P.open : null);
+    const set = (o) => this.setState(Object.assign({ inited: true, dlg }, o));
+    const ICON = {
+      water: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z',
+      book: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5',
+      phone: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM3 3l18 18',
+      pill: 'M10.5 20.5 3.5 13.5a5 5 0 0 1 7-7l7 7a5 5 0 0 1-7 7zM8.5 8.5l7 7',
+      cookie: 'M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5zM8.5 8.5h.01M16 15.5h.01M12 12h.01M11 17h.01',
+      act: 'M22 12h-4l-3 9L9 3l-3 9H2',
+      moon: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z',
+      leaf: 'M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10ZM2 21c0-3 1.85-5.36 5.08-6',
+      pen: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z',
+      sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'
+    };
+    const HC = { szalwia: ['#ecf5ee', '#2f5239'], oliwka: ['#f7fee7', '#3f6212'], piasek: ['#f5f5f4', '#57534e'], grafit: ['#f4f4f5', '#3f3f46'], lupek: ['#eef2fd', '#1d3b8f'] };
+    const DL = ['śr. 11.11', 'czw. 12.11', 'pt. 13.11', 'sob. 14.11', 'niedz. 15.11', 'pon. 16.11', 'wt. 17.11'];
+    const H0 = [
+      ['woda', 'Woda 2 l', 'water', 'lupek', 'Codziennie', true, 12, 92, [1, 1, 1, 1, 1, 1, 1], '20:00', true, ''],
+      ['czyt', 'Czytanie 20 min', 'book', 'szalwia', 'Codziennie · blok w Kalendarzu', true, 6, 86, [1, 0, 1, 1, 1, 1, 0], '21:30', false, ''],
+      ['tel', 'Bez telefonu po 23:00', 'phone', 'grafit', 'Codziennie', true, 1, 58, [0, 1, 0, 0, 1, 0, 0], '22:45', false, ''],
+      ['supl', 'Suplementy', 'pill', 'oliwka', 'Codziennie', true, 21, 97, [1, 1, 1, 1, 1, 1, 1], '08:00', true, ''],
+      ['slod', 'Bez słodyczy', 'cookie', 'piasek', 'Codziennie', true, 2, 64, [1, 0, 0, 1, 0, 1, 1], null, true, ''],
+      ['roz', 'Rozciąganie', 'act', 'szalwia', 'pn · śr · pt', false, 3, 71, [1, -1, 1, -1, -1, 1, -1], '07:25', false, '']
+    ];
+    const isEmptyP = P.empty === true || P.empty === 'true';
+    const ed = st.ed || {}, add = st.add || [];
+    const H = (isEmptyP ? [] : H0).map((h) => { const e = ed[h[0]]; if (!e) return h; const x = h.slice(); x[1] = e.name; x[2] = e.ic; x[3] = e.col; x[4] = e.sch; x[5] = e.due; x[9] = e.rem; return x; })
+      .concat(add.map((r) => [r.id, r.name, r.ic, r.col, r.sch, r.due, 0, 0, [-1, -1, -1, -1, -1, -1, -1], r.rem, false, '']));
+    const done = st.done || {}, hist = st.hist || {}, gone = st.gone || {};
+    const pins = st.pins || { woda: true, czyt: true, roz: true };
+    const snap = { done, hist, gone, pins, add, ed, sleep: st.sleep || null };
+    const DN0 = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'];
+    const HD0b = { name: '', ic: 'act', col: 'szalwia', goal: 'check', qty: '20', unit: 'min', mode: 'daily', on: [0, 1, 2, 3, 4], n: 3, place: 'list', block: 'Poranna rutyna', rem: true, time: '08:00', today: true, tried: false };
+    const vis = H.filter((h) => !gone[h[0]]);
+    const isDone = (h) => done[h[0]] === undefined ? h[10] : done[h[0]];
+    const dayVal = (h, i) => { if (i === 6) return h[5] ? (isDone(h) ? 1 : 0) : -1; const o = (hist[h[0]] || {})[i]; return o === undefined ? h[8][i] : o; };
+    const due = vis.filter((h) => h[5]);
+    const doneN = due.filter(isDone).length;
+    const leftH = due.filter((h) => !isDone(h));
+    const tab = st.tab || 'all';
+    const shown = vis.filter((h) => tab === 'all' || (tab === 'today' ? h[5] : !isDone(h) && h[5]));
+    const plural = (n) => n === 1 ? 'dzień' : 'dni';
+    const habits = shown.map((h) => {
+      const d = isDone(h), mOn = st.menu === h[0];
+      return {
+        t: h[1], icD: ICON[h[2]], icS: 'background:' + HC[h[3]][0] + ';color:' + HC[h[3]][1], sch: h[4],
+        off: !h[5], offA: h[5] ? 'false' : 'true', rowC: h[5] ? '' : 'off', p: d && h[5] ? 'true' : 'false', pin: !!pins[h[0]],
+        lbl: h[5] ? (d ? 'Cofnij odhaczenie: ' : 'Odhacz dziś: ') + h[1] : h[1] + ' — dziś nie w planie',
+        toggle: () => h[5] && set({ done: Object.assign({}, done, { [h[0]]: !d }), toast: (d ? 'Cofnięto „' : 'Odhaczono „') + h[1] + '”', canUndo: true, last: snap }),
+        wk: DL.map((l, i) => { const v = dayVal(h, i); return { c: 'wd ' + (v === 1 ? 'd' : v === 0 ? 'n' : 'x') + (i === 6 ? ' t' : ''), p: v === 1 ? 'true' : 'false', a: l + ': ' + (v < 0 ? 'nie w planie' : v === 1 ? 'zrobione' : 'niezrobione'),
+          tog: () => { if (v < 0) return; if (i === 6) return set({ done: Object.assign({}, done, { [h[0]]: v !== 1 }) }); set({ hist: Object.assign({}, hist, { [h[0]]: Object.assign({}, hist[h[0]] || {}, { [i]: v === 1 ? 0 : 1 }) }), toast: '„' + h[1] + '”, ' + l + ': ' + (v === 1 ? 'cofnięte' : 'odhaczone'), canUndo: true, last: snap }); } }; }),
+        wkA: h[1] + ': ostatnie 7 dni',
+        streak: String(h[6] + (h[5] && d && !h[10] ? 1 : 0) - (h[5] && !d && h[10] ? h[6] : 0)), streakU: h[4].indexOf('Codziennie') === 0 ? plural(h[6]) : 'razy', flS: 'color:' + (h[6] >= 7 ? '#c2410c' : '#a1a1aa'),
+        rate: h[7] + '%', barS: 'width:' + h[7] + '%;background:' + (h[7] >= 85 ? '#3f7350' : h[7] >= 65 ? '#93bb9e' : '#e2c98a'),
+        rem: h[9] ? ' · przypomnienie ' + h[9] : '',
+        mOn, mE: mOn ? 'true' : 'false', menu: () => set({ menu: mOn ? null : h[0], pop: mOn ? null : 'm' }),
+        pinTxt: pins[h[0]] ? 'Odepnij z paska bocznego' : 'Przypnij w pasku bocznym',
+        pinT: () => set({ pins: Object.assign({}, pins, { [h[0]]: !pins[h[0]] }), menu: null, pop: null, toast: (pins[h[0]] ? 'Odpięto „' : 'Przypięto „') + h[1] + '”', canUndo: true, last: snap }),
+        archive: () => set({ gone: Object.assign({}, gone, { [h[0]]: 'arch' }), menu: null, pop: null, toast: 'Zarchiwizowano „' + h[1] + '”', canUndo: true, last: snap }),
+        edit: () => set({ dlg: 'habit', editId: h[0], menu: null, pop: null, hd: Object.assign({}, HD0b, { name: h[1], ic: h[2], col: h[3], mode: h[4].indexOf('Codziennie') === 0 ? 'daily' : /×/.test(h[4]) ? 'times' : 'days', on: h[4].split(' · ').map((x) => DN0.indexOf(x)).filter((i) => i >= 0), rem: !!h[9], time: h[9] || '08:00', place: /blok|Poranna|Nauka|Wieczór/.test(h[4]) ? 'block' : 'list' }) }),
+        del: () => set({ gone: Object.assign({}, gone, { [h[0]]: 'del' }), menu: null, pop: null, toast: 'Usunięto „' + h[1] + '”', canUndo: true, last: snap })
+      };
+    });
+    // zrobione nawyki dziennie (ostatnie 7 / 14 dni)
+    const R = st.r || '14';
+    const nD = Number(R);
+    const OLD = [4, 3, 5, 4, 2, 4, 5, 3, 4, 4, 5, 2, 3, 4, 5, 4, 3, 5, 4, 3, 5, 4, 4];
+    const dLab = ['3', '4', '5', '6', '7', '8', '9', '10'];
+    const dayDone = (i) => vis.filter((h) => dayVal(h, i) === 1).length, dayDue = (i) => vis.filter((h) => dayVal(h, i) >= 0).length;
+    const series = [];
+    for (let k = 0; k < 23; k++) { const dd = new Date(Date.UTC(2026, 9, 19 + k)); series.push({ l: String(dd.getUTCDate()), v: OLD[k], a: 5 }); }
+    DL.forEach((l, i) => series.push({ l: l.split(' ')[1].split('.')[0], v: dayDone(i), a: dayDue(i) }));
+    const sv = series.slice(30 - nD);
+    const days = sv.map((x, i) => { const last = i === sv.length - 1; const showL = nD < 30 || (sv.length - 1 - i) % 4 === 0; return { l: last ? 'dziś' : showL ? x.l : '', lc: last ? 'td' : '', v: nD === 30 ? '' : x.v + '/' + x.a, tip: x.v + ' z ' + x.a + ' nawyków', c: last ? 'td' : x.v >= x.a ? 'full' : 'part', s: 'height:' + Math.max(4, x.v / 6 * 100) + '%;animation-delay:' + (anim ? 200 + i * (nD === 30 ? 15 : 40) : 0) + 'ms' }; });
+    let wD = 0, wA = 0;
+    vis.forEach((h) => [5, 6].forEach((i) => { const v = dayVal(h, i); if (v >= 0) { wA++; if (v === 1) wD++; } }));
+    const weekPct = wA ? Math.round(wD / wA * 100) : 0;
+    // sen
+    const SL = [480, 504, 455, 438, 469, 542, 494, 483, 464, 427, 458, 468, 532, 466, 516, 485, 458, 427, 523, 537, 485, 409, 472, 432, 447, 439, 455, 421, 461, 460];
+    if (st.sleep) { const sx = st.sleep, fa = /^(\d{1,2}):(\d{2})$/.exec(sx.from), fb = /^(\d{1,2}):(\d{2})$/.exec(sx.to); if (fa && fb) SL[29 - sx.night] = ((+fb[1] * 60 + +fb[2]) - (+fa[1] * 60 + +fa[2]) + 1440) % 1440; }
+    const BED = SL.map((m, i) => i === 29 ? 1420 : 1380 + ((i * 29 + 7) % 71) - 30);
+    const slN = nD;
+    const ns = SL.slice(30 - slN), beds = BED.slice(30 - slN);
+    const hm = (m) => Math.floor(m / 60) + ':' + String(Math.round(m % 60)).padStart(2, '0');
+    const clk = (t) => { const x = ((Math.round(t) % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+    const avg = ns.reduce((a, b) => a + b, 0) / ns.length;
+    const slView = st.slv || 'dur';
+    const sh = st.sh;
+    const nl = (i) => { const d = new Date(Date.UTC(2026, 10, 17) - (slN - 1 - i) * 86400000); return d.getUTCDate() + '.' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
+    const nights = ns.map((m, i) => {
+      const last = i === ns.length - 1;
+      if (slView === 'dur') return { c: (last ? 'last' : m < 450 ? 'lo' : '') + (sh === i ? ' h' : ''), s: 'height:' + (m / 600 * 100) + '%;animation-delay:' + (anim ? 150 + i * 30 : 0) + 'ms', on: () => set({ sh: i }) };
+      const b = beds[i] - 1260, top = b / 720 * 100, hgt = m / 720 * 100;
+      return { c: 'tm' + (last ? ' last' : '') + (sh === i ? ' h' : ''), s: 'height:' + hgt + '%;margin-bottom:' + (100 - top - hgt) + '%;animation-delay:' + (anim ? 150 + i * 30 : 0) + 'ms', on: () => set({ sh: i }) };
+    });
+    const rngs = [['7', '7 dni'], ['14', '14 dni'], ['30', '30 dni']];
+    // heatmapa 26 tygodni
+    const hmSel = st.hmS || 'all';
+    const seed = (k) => { const x = Math.sin(k * 12.9898 + (hmSel === 'all' ? 1 : hmSel.length * 3.1)) * 43758.5453; return x - Math.floor(x); };
+    const cells = [];
+    let sum = 0, cnt = 0;
+    for (let i = 0; i < 182; i++) {
+      const future = i > 176; // od środy do niedzieli tego tygodnia
+      const r = seed(i), trend = i / 182;
+      let lv = future ? -1 : Math.min(4, Math.floor((r * 0.75 + trend * 0.45) * 5));
+      if (hmSel !== 'all') lv = future ? -1 : (r + trend * 0.3 > 0.55 ? 4 : 0);
+      if (lv >= 0) { sum += lv; cnt++; }
+      const dt = new Date(Date.UTC(2026, 4, 25) + i * 86400000);
+      cells.push({ c: lv < 0 ? 'lx' : 'l' + lv, on: () => set({ hmT: dt.getUTCDate() + '.' + String(dt.getUTCMonth() + 1).padStart(2, '0') + ': ' + (lv < 0 ? 'jeszcze przed nami' : hmSel === 'all' ? Math.round(lv / 4 * 5) + ' z 5 nawyków' : (lv ? 'zrobione' : 'niezrobione')) }) });
+    }
+    const MN = [['cze', 1], ['lip', 5], ['sie', 10], ['wrz', 14], ['paź', 18], ['lis', 23]];
+    const archN = (isEmptyP ? 0 : 3) + Object.keys(gone).filter((k) => gone[k] === 'arch').length;
+    const RINGC = 2 * Math.PI * 50;
+    // ——— okna: nowy / edycja nawyku, wpis snu ———
+    const DN = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'], DNF = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
+    const ICL = [['act', 'Ruch'], ['water', 'Woda'], ['book', 'Książka'], ['pill', 'Tabletka'], ['phone', 'Telefon'], ['cookie', 'Słodycze'], ['moon', 'Księżyc'], ['leaf', 'Liść'], ['pen', 'Pióro'], ['sun', 'Słońce']];
+    const COLS = [['szalwia', 'Szałwia', '#6b9a78'], ['oliwka', 'Oliwka', '#8aa05a'], ['piasek', 'Piasek', '#a8a29e'], ['grafit', 'Grafit', '#71717a'], ['lupek', 'Łupek', '#7b93d6']];
+    const BLK = [['Poranna rutyna', '07:00', '#3f7350'], ['Nauka', '16:00', '#2f5fd0'], ['Wieczór', '21:00', '#8a6408']];
+    const HD0 = { name: '', ic: 'act', col: 'szalwia', goal: 'check', qty: '20', unit: 'min', mode: 'daily', on: [0, 1, 2, 3, 4], n: 3, place: 'list', block: 'Poranna rutyna', rem: true, time: '08:00', today: true, tried: false };
+    const HDdemo = Object.assign({}, HD0, { name: 'Medytacja 10 min', ic: 'leaf', mode: 'days', on: [0, 1, 2, 3, 4], place: 'block', time: '07:10' });
+    const hd = st.hd || (P.open === 'habit' ? HDdemo : HD0);
+    const ARCHH = { 'medytacja 10 min': ['Medytacja 10 min', '78 odhaczeń, najdłuższa seria 19 dni'], 'dziennik wieczorny': ['Dziennik wieczorny', '44 odhaczenia, najdłuższa seria 4 dni'], 'zimny prysznic': ['Zimny prysznic', '62 odhaczenia, najdłuższa seria 10 dni'] };
+    const LN0 = { night: 0, from: '23:40', to: '07:20', mood: 4, tags: ['Ekran w łóżku'], wak: 1, note: '' };
+    const sleep = st.sleep || null;
+    const LNs = sleep || LN0;
+    const sd = st.sd || Object.assign({}, LN0, { from: '23:48', to: '07:00', mood: 3, tags: ['Ekran w łóżku', 'Kawa po 16:00'], wak: 0, edit: false });
+    const setHd = (o) => set({ hd: Object.assign({}, hd, o) });
+    const setSd = (o) => set({ sd: Object.assign({}, sd, o) });
+    const toM = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim()); return m && +m[1] < 24 && +m[2] < 60 ? (+m[1]) * 60 + (+m[2]) : null; };
+    const fmt = (m) => String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0') + ':' + String(((m % 60) + 60) % 60).padStart(2, '0');
+    const nm = (hd.name || '').trim();
+    const schTxt = (h) => h.mode === 'daily' ? 'Codziennie' : h.mode === 'days' ? (h.on.length === 7 ? 'Codziennie' : h.on.length ? h.on.slice().sort().map((i) => DN[i]).join(' · ') : 'wybierz dni') : h.n + '× w tygodniu';
+    const schOn = hd.mode === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : hd.mode === 'days' ? hd.on : [];
+    const colOf = (k) => HC[k];
+    const editId = st.editId;
+    const nameErr = !!hd.tried && !nm, timeInv = hd.rem && toM(hd.time) === null, daysErr = hd.mode === 'days' && !hd.on.length;
+    const saveHabit = () => {
+      if (!nm || timeInv || daysErr) return setHd({ tried: true });
+      const sch = schTxt(hd) + (hd.place === 'block' ? ' · ' + hd.block : '');
+      const dueT = hd.mode !== 'days' || hd.on.includes(1);
+      const rec = { name: nm, ic: hd.ic, col: hd.col, sch, due: dueT, rem: hd.rem ? hd.time : null };
+      if (editId) return set({ ed: Object.assign({}, ed, { [editId]: rec }), dlg: null, editId: null, toast: 'Zapisano zmiany w „' + nm + '”', canUndo: true, last: snap });
+      const id = 'n' + (add.length + 1);
+      set({ add: add.concat([Object.assign({ id }, rec)]), dlg: null, toast: 'Dodano „' + nm + '”' + (dueT ? ', jest już na dziś' : ''), canUndo: true, last: snap });
+    };
+    const HDv = {
+      title: editId ? 'Edytuj nawyk' : 'Nowy nawyk', desc: editId ? 'Zmiana harmonogramu nie przelicza przeszłych dni.' : 'Pojawi się w tabeli nawyków i na ekranie Dziś.',
+      name: hd.name, onName: (e) => setHd({ name: e.target.value }), nameErr, nameInv: nameErr ? 'true' : 'false',
+      // ten sam nawyk leży w archiwum: zaproponuj przywrócenie zamiast nowego od zera
+      archOn: !editId && !!ARCHH[(hd.name || '').trim().toLowerCase()], archT: (() => { const a = ARCHH[(hd.name || '').trim().toLowerCase()]; return a ? '„' + a[0] + '” jest w archiwum: ' + a[1] + '. Przywrócony liczy serię dalej.' : ''; })(),
+      archGo: () => set({ dlg: null, hd: null, toast: 'Przywrócono „' + hd.name.trim() + '” z historią' }),
+      icS: 'background:' + colOf(hd.col)[0] + ';color:' + colOf(hd.col)[1], icD: ICON[hd.ic],
+      icons: ICL.map(([k, l]) => ({ l, d: ICON[k], on: hd.ic === k ? 'true' : 'false', pick: () => setHd({ ic: k }) })),
+      colors: COLS.map(([k, l, c]) => ({ l, on: hd.col === k ? 'true' : 'false', s: '--c:' + c, pick: () => setHd({ col: k }) })),
+      goals: [['check', 'Zrobione / nie'], ['qty', 'Ilość']].map(([k, t]) => ({ t, on: hd.goal === k ? 'true' : 'false', pick: () => setHd({ goal: k }) })),
+      isQty: hd.goal === 'qty', qty: hd.qty, unit: hd.unit, onQty: (e) => setHd({ qty: e.target.value }), onUnit: (e) => setHd({ unit: e.target.value }),
+      goalHint: hd.goal === 'qty' ? 'Możesz odhaczać częściowo, np. 10 z ' + hd.qty + ' ' + hd.unit + '. Dzień liczy się po osiągnięciu celu.' : 'Jedno kliknięcie w tabeli odhacza dzień.',
+      modes: [['daily', 'Codziennie'], ['days', 'Wybrane dni'], ['times', 'X razy w tygodniu']].map(([k, t]) => ({ t, on: hd.mode === k ? 'true' : 'false', pick: () => setHd({ mode: k }) })),
+      isDays: hd.mode === 'days', isTimes: hd.mode === 'times', n: String(hd.n),
+      days: DN.map((t, i) => ({ t, a: DNF[i], on: hd.on.includes(i) ? 'true' : 'false', tog: () => setHd({ on: hd.on.includes(i) ? hd.on.filter((x) => x !== i) : hd.on.concat([i]) }) })),
+      inc: () => setHd({ n: Math.min(6, hd.n + 1) }), dec: () => setHd({ n: Math.max(1, hd.n - 1) }),
+      summary: daysErr ? 'Zaznacz co najmniej jeden dzień.' : hd.mode === 'times' ? 'Seria liczy pełne tygodnie z ' + hd.n + ' odhaczeniami.' : hd.mode === 'daily' ? 'Seria liczy kolejne dni.' : 'Seria liczy tylko zaznaczone dni (' + hd.on.length + ' w tygodniu); pozostałe jej nie psują.',
+      places: [['list', 'Osobno na liście', 'odhaczasz o dowolnej porze'], ['block', 'Zadanie w bloku', 'pojawi się w bloku w Kalendarzu']].map(([k, t, s]) => ({ t, s, on: hd.place === k ? 'true' : 'false', pick: () => setHd({ place: k }) })),
+      isBlock: hd.place === 'block',
+      blocks: BLK.map(([t, h, c]) => ({ t, h, dot: 'background:' + c, on: hd.block === t ? 'true' : 'false', pick: () => setHd({ block: t }) })),
+      rem: hd.rem ? 'true' : 'false', remOn: hd.rem, togRem: () => setHd({ rem: !hd.rem }), time: hd.time, onTime: (e) => setHd({ time: e.target.value }), timeInv: timeInv ? 'true' : 'false',
+      remHint: hd.rem ? (timeInv ? 'Wpisz godzinę jako GG:MM' : 'push o ' + hd.time + (hd.mode === 'days' ? ', tylko w ' + (hd.on.length ? hd.on.slice().sort().map((i) => DN[i]).join(', ') : '—') : '')) : 'bez powiadomień',
+      today: hd.today ? 'true' : 'false', togToday: () => setHd({ today: !hd.today }), todayHint: hd.today ? 'na liście „Nawyki” w dni z harmonogramu' : 'tylko tutaj, w tabeli nawyków',
+      pvName: nm || 'Nazwa nawyku', pvSch: schTxt(hd) + (hd.rem && !timeInv ? ' · przypomnienie ' + hd.time : ''),
+      pvWk: DN.map((_, i) => ({ c: 'lk ' + (hd.mode === 'times' || schOn.includes(i) ? 'n' : 'x') })),
+      foot: daysErr ? 'Brakuje dni harmonogramu' : (hd.mode !== 'days' || hd.on.includes(1)) ? 'Dziś (wtorek) już w planie' : 'Pierwszy raz: ' + DNF[[2, 3, 4, 5, 6, 0].find((i) => hd.on.includes(i))],
+      saveT: editId ? 'Zapisz zmiany' : 'Dodaj nawyk', save: saveHabit
+    };
+    // sen
+    const NIGHTS = [['wt. 17.11', 'Noc z poniedziałku na wtorek', 29], ['pn. 16.11', 'Noc z niedzieli na poniedziałek', 28], ['niedz. 15.11', 'Noc z soboty na niedzielę', 27]];
+    const a = toM(sd.from), b = toM(sd.to), okT = a !== null && b !== null;
+    const mins = okT ? ((b - a + 1440) % 1440) : 0;
+    const diff = 480 - mins;
+    const C46 = 2 * Math.PI * 46;
+    const sl7 = SL.slice(23, 30).map((m, i) => (23 + i === NIGHTS[sd.night][2] && okT ? mins : m));
+    const TAGS = ['Kawa po 16:00', 'Ekran w łóżku', 'Trening wieczorem', 'Alkohol', 'Stres', 'Późny posiłek'];
+    const MOODS = ['Fatalnie', 'Słabo', 'OK', 'Dobrze', 'Świetnie'];
+    const nudge = (k, d) => () => { const v = toM(sd[k]); if (v !== null) setSd({ [k]: fmt(v + d) }); };
+    const SDv = {
+      title: sd.edit ? 'Edytuj wpis snu' : 'Wpis snu', nightTxt: NIGHTS[sd.night][1] + (sd.edit ? ' · zapisane wcześniej' : ''),
+      nights: NIGHTS.map((n, i) => ({ t: (i === 0 ? 'dziś, ' : '') + n[0], on: sd.night === i ? 'true' : 'false', pick: () => setSd({ night: i }) })),
+      from: sd.from, to: sd.to, onFrom: (e) => setSd({ from: e.target.value }), onTo: (e) => setSd({ to: e.target.value }),
+      fromInv: a === null ? 'true' : 'false', toInv: b === null ? 'true' : 'false', timeErr: !okT,
+      fromDn: nudge('from', -15), fromUp: nudge('from', 15), toDn: nudge('to', -15), toUp: nudge('to', 15),
+      dur: okT ? Math.floor(mins / 60) + ':' + String(mins % 60).padStart(2, '0') : '—',
+      arcC: mins >= 480 ? '#3f7350' : mins >= 420 ? '#6b9a78' : '#d0a93c', arcD: (Math.min(1, mins / 480) * C46).toFixed(1) + ' ' + C46.toFixed(1),
+      goalPc: !okT ? 'pill gr' : diff > 0 ? 'pill warn' : 'pill ok', goalTxt: !okT ? 'uzupełnij godziny' : diff > 0 ? Math.floor(diff / 60) + ':' + String(diff % 60).padStart(2, '0') + ' h do celu' : 'cel 8 h osiągnięty',
+      s7: sl7.map((m, i) => ({ c: 23 + i === NIGHTS[sd.night][2] ? 'on' : m < 450 ? 'lo' : '', s: 'height:' + Math.round(m / 600 * 100) + '%', l: String(11 + i) })),
+      moods: MOODS.map((t, i) => ({ t, n: String(i + 1), on: sd.mood === i + 1 ? 'true' : 'false', pick: () => setSd({ mood: i + 1 }) })),
+      tags: TAGS.map((t) => ({ t, on: sd.tags.includes(t) ? 'true' : 'false', tog: () => setSd({ tags: sd.tags.includes(t) ? sd.tags.filter((x) => x !== t) : sd.tags.concat([t]) }) })),
+      wak: String(sd.wak), wUp: () => setSd({ wak: Math.min(9, sd.wak + 1) }), wDn: () => setSd({ wak: Math.max(0, sd.wak - 1) }),
+      note: sd.note, onNote: (e) => setSd({ note: e.target.value }),
+      saveT: sd.edit ? 'Zapisz zmiany' : 'Zapisz sen',
+      save: () => { if (!okT) return; set({ sleep: Object.assign({}, sd), dlg: null, toast: 'Zapisano sen: ' + Math.floor(mins / 60) + ':' + String(mins % 60).padStart(2, '0') + ' h, ' + NIGHTS[sd.night][0], canUndo: true, last: snap }); }
+    };
+    // ostatnia noc (karta)
+    const la = toM(LNs.from), lb = toM(LNs.to), lm = (lb - la + 1440) % 1440, ld = lm - 480;
+    const late = (la < 720 ? la + 1440 : la) - 1380;
+    const LN = {
+      date: ['16/17.11', '15/16.11', '14/15.11'][LNs.night], dur: Math.floor(lm / 60) + ':' + String(lm % 60).padStart(2, '0'),
+      dC: ld >= 0 ? 'd up num' : 'd dn num', dT: ld >= 0 ? 'cel osiągnięty' : '−' + (-ld >= 60 ? Math.floor(-ld / 60) + ' h ' : '') + (-ld % 60) + ' min do celu', from: LNs.from, to: LNs.to,
+      pills: [[LNs.mood >= 4 ? 'pill ok' : LNs.mood === 3 ? 'pill gr' : 'pill bad', MOODS[LNs.mood - 1].toLowerCase()], ['pill gr', LNs.wak === 0 ? 'bez pobudek' : LNs.wak === 1 ? '1 pobudka' : LNs.wak + ' pobudki']].concat(late > 10 ? [['pill warn', late + ' min po planie']] : []).concat(LNs.tags.slice(0, 1).map((t) => ['pill info', t])).map(([c, t]) => ({ c, t }))
+    };
+    const openSleep = () => set({ dlg: 'sleep', sd: Object.assign({}, LN0, { from: '23:30', to: '07:00', mood: 4, tags: [], wak: 0, note: '', edit: false }) });
+    const editSleep = () => set({ dlg: 'sleep', sd: Object.assign({}, LNs, { edit: true }) });
+    const openAdd = (pre) => set({ dlg: 'habit', editId: null, hd: Object.assign({}, HD0, pre || {}) });
+    const tlP = (m) => ((m + 120) / 1560 * 100).toFixed(2) + '%';
+    const tMin = (t) => { const x = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return x ? +x[1] * 60 + +x[2] : null; };
+    const NOW = 980;
+    const slF0 = tMin((sleep || LN0).from), slT0 = tMin((sleep || LN0).to);
+    const slF = slF0 >= 720 ? slF0 - 1440 : slF0, slT = slT0;
+    const slD = (slT - slF + 1440) % 1440;
+    const tlTog = (h) => { const d = isDone(h); return () => set({ done: Object.assign({}, done, { [h[0]]: !d }), toast: (d ? 'Cofnięto „' : 'Odhaczono „') + h[1] + '”', canUndo: true, last: snap }); };
+    const timed = due.filter((h) => tMin(h[9]) !== null).sort((x, y) => tMin(x[9]) - tMin(y[9]));
+    let lane = 0, prevM = -9999;
+    const tlM = timed.map((h) => { const m = tMin(h[9]); lane = m - prevM < 150 ? lane + 1 : 0; prevM = m; const d = isDone(h); const pc = (m + 120) / 1560 * 100; const end = pc > 62;
+      return { t: h[1], tm: h[9], p: d ? 'true' : 'false', lbl: (d ? 'Cofnij odhaczenie: ' : 'Odhacz dziś: ') + h[1] + ' (' + h[9] + ')', tog: tlTog(h), c: 'tch' + (!d && m < NOW ? ' late' : ''), w: 'ntm' + (end ? ' end' : ''), s: 'left:' + tlP(m), st: 'height:' + (12 + lane * 36) + 'px', dc: 'tdot' + (d ? ' on' : ''), ds: 'left:' + tlP(m) }; });
+    const nextH = timed.filter((h) => !isDone(h) && tMin(h[9]) >= NOW)[0];
+    const fmtIn = (mm) => (mm >= 60 ? Math.floor(mm / 60) + ' h ' : '') + (mm % 60 ? (mm % 60) + ' min' : '');
+    const toastTo = (t) => () => set({ toast: t, canUndo: false });
+    return {
+      animC: anim ? '' : 'noanim',
+      rng: rngs.map(([k, t]) => ({ t, on: R === k ? 'true' : 'false', pick: () => set({ r: k, sh: null }) })), rngT: nD + ' dni', xlS: nD === 30 ? 'gap:3px' : '',
+      ringDa: (due.length ? doneN / due.length * RINGC : 0).toFixed(1) + ' ' + RINGC.toFixed(1),
+      doneN: String(doneN), dueN: String(due.length), ringT: doneN + '/' + due.length,
+      heroT: leftH.length ? (leftH.length === 1 ? 'Został 1 nawyk' : 'Zostały ' + leftH.length + ' nawyki') + ' na dziś' : 'Komplet na dziś 🎉'.replace(' 🎉', ''),
+      rdNext: nextH ? 'Następny: ' + nextH[1] + ' o ' + nextH[9] + ' · za ' + fmtIn(tMin(nextH[9]) - NOW) : (leftH.length ? 'Pozostałe nawyki nie mają godziny' : 'Wszystko odhaczone — zostaje tylko sen o 23:30'),
+      tlM, tlAll: due.filter((h) => tMin(h[9]) === null).map((h) => { const d = isDone(h); return { t: h[1], p: d ? 'true' : 'false', lbl: (d ? 'Cofnij odhaczenie: ' : 'Odhacz dziś: ') + h[1], tog: tlTog(h), c: 'tch' }; }),
+      tlSleep: 'left:' + tlP(slF) + ';width:' + (slD / 1560 * 100).toFixed(2) + '%', tlSleepL: 'left:calc(' + tlP(slF) + ' + 4px)', tlSleepT: Math.floor(slD / 60) + ':' + String(slD % 60).padStart(2, '0') + ' h', tlSleepR: (sleep || LN0).from + '–' + (sleep || LN0).to,
+      tlPlan: 'left:' + tlP(1410) + ';right:0', tlPast: 'width:' + tlP(NOW), tlNow: 'left:' + tlP(NOW),
+      tlX: [[-120, '22:00'], [120, '02:00'], [360, '06:00'], [600, '10:00'], [840, '14:00'], [1080, '18:00'], [1320, '22:00']].map(([m, t], i) => ({ t, s: 'left:' + tlP(m) + (i === 0 ? ';transform:none' : '') })),
+      leftL: due.map((h) => { const d = isDone(h); return { t: h[1], p: d ? 'true' : 'false', lbl: (d ? 'Cofnij odhaczenie: ' : 'Odhacz dziś: ') + h[1], tog: () => set({ done: Object.assign({}, done, { [h[0]]: !d }), toast: (d ? 'Cofnięto „' : 'Odhaczono „') + h[1] + '”', canUndo: true, last: snap }) }; }),
+      leftTxt: leftH.length ? ' · zostało ' + leftH.length : ' · komplet na dziś',
+      days,
+      stats: [
+        // pierścień nad kartami już pokazuje dziś x/y, tu najsłabszy nawyk (30 dni)
+        (() => { const w = vis.slice().sort((a, b) => a[7] - b[7])[0]; return w ? ['Najsłabszy nawyk', String(w[7]), '%', '', '', w[1] + ' · 30 dni'] : ['Najsłabszy nawyk', '—', '', '', '', 'pojawi się po pierwszym tygodniu']; })(),
+        ['Ten tydzień', String(weekPct), '%', '▲ 6 pkt', 'd up', 'pon.–wt. vs poprzedni tydzień'],
+        ['Najdłuższa seria', '21', ' dni', '', '', 'Suplementy · od 27.10'],
+        ['Sen, średnio', hm(avg), ' h', avg >= 465 ? '▲ 9 min' : '▼ 12 min', avg >= 465 ? 'd up' : 'd dn', 'ostatnie ' + slN + ' nocy · cel 8 h']
+      ].map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], hasD: !!s[3], dC: s[4], sub: s[5], dl: 'animation-delay:' + (120 + i * 40) + 'ms' })),
+      habN: String(vis.length),
+      tabs: [['all', 'Wszystkie', vis.length], ['today', 'Na dziś', due.length], ['left', 'Do zrobienia', leftH.length]].map(([k, t, n]) => ({ t, n: String(n), on: tab === k ? 'true' : 'false', pick: () => set({ tab: k }) })),
+      habits,
+      hmOpts: [['all', 'Wszystkie'], ['woda', 'Woda'], ['czyt', 'Czytanie'], ['tel', 'Telefon']].map(([k, t]) => ({ t, on: hmSel === k ? 'true' : 'false', pick: () => set({ hmS: k, hmT: null }) })),
+      hmV: hmSel === 'all' ? Math.round(sum / cnt / 4 * 100) + '%' : Math.round(cells.filter((c) => c.c === 'l4').length / cnt * 100) + '%',
+      hmD: hmSel === 'all' ? 'średnio zrobionych nawyków dziennie' : 'dni z odhaczonym nawykiem',
+      months: MN.map(([t, w]) => ({ t, s: 'left:' + (w / 26 * 100) + '%' })), cells, hmAria: 'Mapa nawyków z 26 tygodni',
+      hmTip: st.hmT || 'Najedź na dzień, żeby zobaczyć szczegóły.', hmOff: () => set({ hmT: null }),
+      slV: [['dur', 'Długość'], ['time', 'Pora']].map(([k, t]) => ({ t, on: slView === k ? 'true' : 'false', pick: () => set({ slv: k, sh: null }) })),
+      slStats: [['Średnio', hm(avg) + ' h', avg >= 465 ? '+9 min' : '−12 min', avg >= 465 ? 'd up' : 'd dn'], ['Zasypianie', '23:31', '±24 min', 'd eq'], ['Cel 8 h', ns.filter((m) => m >= 480).length + '/' + slN, 'nocy', 'd eq']].map((x) => ({ k: x[0], v: x[1], d: x[2], dC: x[3] })),
+      slCols: 'grid-template-columns:repeat(' + slN + ',1fr)' + (slN === 30 ? ';gap:2px' : ''), nights,
+      goalS: slView === 'dur' ? 'bottom:' + (480 / 600 * 100) + '%' : 'top:' + ((1380 - 1260) / 720 * 100) + '%', goalT: slView === 'dur' ? 'cel 8 h' : 'plan: zasypiam 23:00',
+      slTipOn: sh !== undefined && sh !== null && sh < slN, slOff: () => set({ sh: null }),
+      slTip: sh !== undefined && sh !== null && sh < slN ? { a: 'Noc na ' + nl(sh), b: hm(ns[sh]) + ' h snu', c: clk(beds[sh]) + ' – ' + clk(beds[sh] + ns[sh]), pos: 'left:clamp(95px,' + ((sh + 0.5) / slN * 100) + '%,calc(100% - 95px))' } : {},
+      slFrom: nl(0), slNote: slView === 'dur' ? 'Żółte słupki: noce krótsze niż 7,5 h. Ciemny: ostatnia noc.' : 'Słupek pokazuje, od której do której spałeś (21:00 u góry, 9:00 na dole).',
+      archN: String(archN),
+      wnOpen: !!st.wnOpen, wnOpenA: st.wnOpen ? 'true' : 'false', wnWhy: () => set({ wnOpen: !st.wnOpen }),
+      wnGo: () => set({ toast: 'Przypomnienie o 22:30: „Bez telefonu po 23:00”' }),
+      goSleep: openSleep, goAdd: () => openAdd(), editSleep,
+      pinL: vis.filter((h) => pins[h[0]]).map((h) => { const d = isDone(h) && h[5]; return { t: h[1], p: d ? 'true' : 'false', offA: h[5] ? 'false' : 'true', lbl: h[5] ? (d ? 'Cofnij odhaczenie: ' : 'Odhacz dziś: ') + h[1] : h[1] + ' — dziś nie w planie', s: String(h[6] + (h[5] && d && !h[10] ? 1 : 0) - (h[5] && !d && h[10] ? h[6] : 0)), flS: 'color:' + (h[6] >= 7 ? '#c2410c' : '#a1a1aa'),
+        tog: () => h[5] && set({ done: Object.assign({}, done, { [h[0]]: !d }), toast: (d ? 'Cofnięto „' : 'Odhaczono „') + h[1] + '”', canUndo: true, last: snap }) }; }),
+      pinDone: (() => { const p = vis.filter((h) => pins[h[0]] && h[5]); return p.filter(isDone).length + '/' + p.length; })(),
+      noPins: !vis.some((h) => pins[h[0]]),
+      hdOn: dlg === 'habit', sdOn: dlg === 'sleep', HD: HDv, SD: SDv, LN,
+      closeDlg: () => set({ dlg: null, editId: null }), dlgKey: (e) => { if (e && e.key === 'Escape') set({ dlg: null, editId: null }); },
+      isEmpty: isEmptyP, notEmpty: !isEmptyP,
+      quick: [['Woda 2 l', 'water', 'lupek'], ['Czytanie 20 min', 'book', 'szalwia'], ['Rozciąganie', 'act', 'oliwka'], ['Bez telefonu po 23:00', 'phone', 'grafit'], ['Medytacja 10 min', 'leaf', 'szalwia']].map(([t, ic, col]) => ({ t, d: ICON[ic], pick: () => openAdd({ name: t, ic, col }) })),
+      hasMine: isEmptyP && vis.length > 0,
+      mine: vis.map((h) => ({ t: h[1], sch: h[4] + (h[9] ? ' · przypomnienie ' + h[9] : ''), icD: ICON[h[2]], icS: 'background:' + HC[h[3]][0] + ';color:' + HC[h[3]][1], p: isDone(h) && h[5] ? 'true' : 'false', lbl: 'Odhacz dziś: ' + h[1], tog: () => h[5] && set({ done: Object.assign({}, done, { [h[0]]: !isDone(h) }) }) })),
+      hasSleep: isEmptyP && !!st.sleep, sleepSaved: 'Pierwsza noc zapisana: ' + LN.dur + ' h. Wykres pojawi się po 3 nocach.',
+      ghostHm: Array.from({ length: 210 }, (_, i) => ({ c: i < 203 ? 'l0' : ['l1', 'l2', 'l1', 'l3', 'l2', 'l1', 'l0'][i - 203] })),
+      ghostSl: [62, 70, 55, 74, 66, 58, 72, 68, 60, 76].map((v) => ({ s: 'height:' + v + '%' })),
+      popOn: !!st.pop, closePop: () => set({ pop: null, menu: null }),
+      escKey: (e) => { if (e && e.key === 'Escape') set({ pop: null, menu: null, dlg: null, editId: null }); },
+      toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
+      undo: () => { const l = st.last || {}; set({ done: l.done || {}, hist: l.hist || {}, gone: l.gone || {}, pins: l.pins, add: l.add || [], ed: l.ed || {}, sleep: l.sleep || null, toast: null, last: null }); }
+    };
   }
 }
 </script>

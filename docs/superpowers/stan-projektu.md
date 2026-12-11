@@ -4,10 +4,11 @@ Ostatnia aktualizacja: 2026-12-09 (Kalendarz na gotowych komponentach scalony `1
 
 ## Następny krok (start w nowym czacie)
 
-**Kierunek od 2026-12-10 (Mejson):** pełny redesign webu A–Z (tylko laptop) → aplikacja desktopowa w Electronie → telefon dopiero na końcu, osobnym projektem. Kod i makiety telefonu usunięte na gałęzi `feat/bez-telefonu` (spec `specs/2026-12-10-bez-telefonu.md`, plan `plans/2026-12-10-bez-telefonu.md`); PR czeka na CI i „scal do main”, „Do decyzji” w `dziennik/2026-12-10.md`. Wszystko poniżej o telefonie (etap 6 część 2b, pakiety telefonu) jest nieaktualne.
+**Kierunek od 2026-12-10 (Mejson):** pełny redesign webu A–Z (tylko laptop) → aplikacja desktopowa w Electronie → telefon dopiero na końcu, osobnym projektem. Kod i makiety telefonu usunięte i scalone (PR 57, `a50280e`); „Do decyzji” w `dziennik/2026-12-10.md`. Wszystko poniżej o telefonie (etap 6 część 2b, pakiety telefonu) jest nieaktualne.
 
-00. **Sport na gotowych komponentach, część A (`feat/sport-shadcn`)** wstrzymana przed zadaniem 6; po scaleniu `feat/bez-telefonu` dociągnąć `main` (gałęzie telefonu w Sporcie znikną).
-01. **Szybsze testy (PR 54)** scalone 10.12; **szybsze e2e** (3 zadania × 4 procesy, cache Chromium, stała wersja Supabase CLI) na `feat/e2e-szybsze`, w pomiarze.
+0. **Makiety:** wiążąca kanwa „Rhytm Data Design” (`9fcc947b-…`), komplet 114 ekranów w `docs/design/mockups` (od 10.12).
+00. **Sport na gotowych komponentach, część A (`feat/sport-shadcn`)** wstrzymana przed zadaniem 6. Przed wznowieniem: dociągnąć `main` (telefon usunięty) i zaktualizować spec/plan do nowego CMSport (zmiany opisane w `dziennik/2026-12-10.md`).
+01. **Szybsze testy (PR 54) i szybsze e2e (PR 56)** scalone 10.12: unit ok. 55–85 s, e2e ok. 5 min.
 
 0. **Dziś i Kalendarz na gotowych komponentach scalone** (PR 50 `e69bc80`, PR 52 `1ad4c50`). Czekają na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji” z `dziennik/2026-12-09.md`. Kolejne ekrany webu przechodzą na shadcn (`src/components/ui/`) przy swoich pakietach, na sygnał Mejsona.
 0a. **Kolejne sekcje webu na gotowych komponentach** (jak Dziś i Kalendarz), każda na sygnał Mejsona: pobrać makiety i notatki ze strony kanwy (plik `project/canvas.json`, notatki „… — z czego się składa”), skopiować do `docs/design/mockups`, zadać pytania z rekomendacją, spec + plan, wykonanie przez subagentów. Wskazówki:

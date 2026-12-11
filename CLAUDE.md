@@ -24,7 +24,7 @@ Każda rozmowa zaczyna się od przeczytania dwóch plików:
 2. **Potem aplikacja desktopowa w Electronie** (Windows i macOS), zbudowana z tego webu.
 3. **Telefon dopiero na końcu**, gdy wersja na laptopa będzie dopracowana i przetestowana przez Mejsona: wtedy osobny projekt wyglądu i wdrożenia mobilnego.
 
-Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki poniżej 800 px, makiety telefonu w repo i przebieg `mobile` w e2e są usuwane. Strona „Mobile Design” na kanwie zostaje nietknięta na później.
+Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki poniżej 800 px, makiety telefonu w repo i przebieg `mobile` w e2e są usuwane. Makiety telefonu zostają tylko na starej kanwie „Rhytm — Web Design” (strona „Mobile Design”), na później.
 
 ## Stałe zasady
 
@@ -54,10 +54,10 @@ Do tego czasu nie projektujemy ani nie budujemy niczego dla telefonu: widoki pon
   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
   Claude-Session: <link do bieżącej sesji>
   ```
-- **Makiety na kanwie „Rhytm Design”** (artefakt `9944efef-e205-44c2-b3d9-bd664070ef9d`) są wiążące w sprawach wyglądu i wygrywają z planem.
-  - Kopie makiet leżą w `docs/design/mockups`.
-  - Zrzut makiety: `PW_CHANNEL=chrome pnpm -s mockups:shots <Nazwa>`.
-  - Przy kopiowaniu z kanwy zamień `/_blob/80c2d54ff511454fab6252a309224534` na `coss/coss.css`.
+- **Makiety na kanwie „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`, od 2026-12-10) są wiążące w sprawach wyglądu i wygrywają z planem. Stara kanwa „Rhytm — Web Design” (`9944efef-…`) to archiwum.
+  - Kopia całej kanwy (114 ekranów) leży w `docs/design/mockups`; przy zmianach na kanwie podmień pliki 1:1 (bez zamian ścieżek). Opis i lista sekcji: `docs/design/mockups/README.md`.
+  - Notatki „… — z czego się składa” są tylko w `project/canvas.json` artefaktu.
+  - Zrzut makiety (1440 × 900): `PW_CHANNEL=chrome pnpm -s mockups:shots <Nazwa>`.
 - **Komentarze na kanwie:** odpowiadaj w wątku i nie rozwiązuj go. W rozmowie wystarczy jedna krótka linijka.
 - **Na koniec etapu** daj Mejsonowi listę „Do decyzji”: rzeczy do potwierdzenia i decyzje podjęte po drodze, każdą z kosztem pomyłki.
 
