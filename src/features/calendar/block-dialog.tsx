@@ -70,18 +70,18 @@ const DNI_KROTKO = ["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
 const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 
 // Klasy z CMCalendar: .lbl, .chipb, .reps, .wdb, .sel-t.pk, .btn
-const LBL = "block text-xs font-medium text-[#52525b]";
+const LBL = "block font-mono text-[10.5px] font-normal tracking-[.07em] text-[#71717a] uppercase";
 const CHIP =
-  "h-7 gap-1.5 rounded-full border border-[#e4e4e7] bg-white px-2.5 text-xs font-medium text-[#3f3f46] shadow-none hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus";
+  "h-[30px] gap-1.5 rounded-[6px] border border-black/10 shadow-xs bg-white px-2.5 text-xs font-medium text-[#3f3f46] shadow-none hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus";
 const REP =
-  "h-9 w-full rounded-[10px] border border-[#e4e4e7] bg-white px-1.5 text-[13px] font-medium text-[#3f3f46] shadow-none hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-[#18181b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white";
+  "h-9 w-full rounded-[6px] border border-black/10 bg-white px-1.5 text-[13px] font-medium text-[#3f3f46] shadow-none hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-[#18181b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white";
 const WD =
   "h-10 w-full min-w-0 rounded-[9px] p-0 text-[13px] font-medium text-[#52525b] transition-colors hover:bg-white hover:text-[#18181b] focus-visible:ring-0 focus-visible:shadow-focus disabled:opacity-100 data-[state=on]:bg-[#3f7350] data-[state=on]:font-semibold data-[state=on]:text-white data-[state=on]:shadow-[0_1px_2px_rgba(16,24,40,.15)]";
 const PK =
-  "h-[38px] rounded-[10px] border-[#e4e4e7] px-2.5 text-[13px] font-semibold shadow-none hover:border-[#c4c4cc] aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)]";
+  "h-9 rounded-[6px] border-black/10 px-2.5 text-[13px] font-semibold shadow-none hover:border-[#c4c4cc] aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)]";
 const BLAD = "border-[#d92d20] shadow-[0_0_0_3px_rgba(217,45,32,.12)]";
-const BTN = "h-[34px] rounded-[8px] border-[#e4e4e7] bg-white px-3 shadow-none hover:bg-[#f4f4f5] hover:text-foreground";
-const BTN_P = "h-[34px] rounded-[8px] px-3 hover:bg-[#27272a]";
+const BTN = "h-9 rounded-[6px] border-black/10 bg-white px-4 shadow-xs hover:bg-[#f4f4f5] hover:text-foreground";
+const BTN_P = "h-9 rounded-[6px] px-4 hover:bg-[#27272a]";
 
 function naGodzine(minuty: number): string {
   return `${String(Math.floor(minuty / 60)).padStart(2, "0")}:${String(minuty % 60).padStart(2, "0")}`;
@@ -408,7 +408,7 @@ export function BlockDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-2xl border-[#e4e4e7] p-0 text-sm shadow-[0_24px_60px_rgba(9,9,11,.25)] sm:max-w-none">
+      <DialogContent className="flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)] sm:max-w-none">
         <div className="flex-none px-5 pt-5 pr-14 pb-1">
           <DialogTitle className="m-0 mb-0.5 text-lg leading-6 tracking-[-.01em]">
             {mode === "create" ? "Nowy blok" : "Edytuj blok"}
@@ -434,7 +434,7 @@ export function BlockDialog({
                 aria-invalid={bladTytulu}
                 aria-describedby={bladTytulu ? "blad-tytulu" : undefined}
                 onChange={(e) => setTitle(e.target.value)}
-                className={cn("h-10 rounded-[10px] text-sm", bladTytulu && BLAD)}
+                className={cn("h-9 rounded-[6px] text-sm", bladTytulu && BLAD)}
               />
             </label>
             {bladTytulu && (
@@ -495,7 +495,7 @@ export function BlockDialog({
                   </Button>
                 </PopoverPrimitive.Trigger>
                 {/* .mcal: dymek poza obrysem okna (portal), więc nic nie wymusza przewijania */}
-                <PopoverContent align="start" aria-label="Wybierz dzień" className="w-auto rounded-[12px] border-[#e4e4e7] p-2.5 shadow-[0_14px_34px_rgba(16,24,40,.16)]">
+                <PopoverContent align="start" aria-label="Wybierz dzień" className="w-auto rounded-[8px] border-black/[.07] p-2.5 shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]">
                   <Calendar
                     mode="single"
                     required
@@ -639,7 +639,7 @@ export function BlockDialog({
           </label>
 
           {/* .swrow: przełącznik w wierszu-karcie, klik w całą kartę przełącza */}
-          <label className="flex w-full cursor-pointer items-center gap-3 rounded-[12px] border border-[#f0f0f2] bg-white px-3 py-2.5">
+          <label className="flex w-full cursor-pointer items-center gap-3 rounded-[8px] border border-black/[.07] bg-white px-3 py-2.5">
             <Switch
               checked={remind}
               onCheckedChange={setRemind}
@@ -653,7 +653,7 @@ export function BlockDialog({
           </label>
         </div>
 
-        <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-[#f0f0f2] px-5 py-3.5">
+        <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-black/[.07] px-5 py-3.5">
           {blad && (
             <p role="alert" className="mr-auto text-xs text-destructive-foreground">
               {blad}

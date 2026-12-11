@@ -275,8 +275,8 @@ export function TimeGrid({
                         aria-haspopup="dialog"
                         title={`Odnowienie ze strony ${r.pageTitle} — tylko podgląd`}
                         onClick={(e) => onRenewalClick?.(r, e.currentTarget)}
-                        className="box-border flex h-6 w-full min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-[4px] border-0 bg-[#f3effe] px-2 text-left text-xs font-medium whitespace-nowrap text-[#5b21b6] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                        style={{ boxShadow: otwarte ? "0 0 0 2px rgba(91,33,182,.3)" : undefined }}
+                        className="box-border flex h-6 w-full min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-[4px] border-0 bg-[#f4f4f5] px-2 text-left text-xs font-medium whitespace-nowrap text-[#3f3f46] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        style={{ boxShadow: otwarte ? "0 0 0 2px rgba(63,63,70,.3)" : undefined }}
                       >
                         <CreditCard size={12} aria-hidden="true" className="flex-none" />
                         <span className="min-w-0 truncate">

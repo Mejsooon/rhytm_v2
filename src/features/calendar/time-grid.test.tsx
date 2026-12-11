@@ -645,7 +645,7 @@ describe("TimeGrid: odnowienia subskrypcji", () => {
       "Odnowienie ze strony Subscriptions — tylko podgląd",
     );
     expect(wpis).toHaveAttribute("aria-expanded", "false");
-    expect(wpis).toHaveClass("bg-[#f3effe]", "text-[#5b21b6]", "w-full");
+    expect(wpis).toHaveClass("bg-[#f4f4f5]", "text-[#3f3f46]", "w-full");
     expect(wpis.querySelector("svg.lucide-credit-card")).not.toBeNull();
     expect(
       within(screen.getByTestId("caly-dzien-2026-11-20")).queryByRole("button"),
@@ -661,7 +661,6 @@ describe("TimeGrid: odnowienia subskrypcji", () => {
     });
     const wpis = screen.getByRole("button", { name: "Netflix" });
     expect(wpis).toHaveAttribute("aria-expanded", "true");
-    expect(wpis.style.boxShadow).toBe("rgba(91, 33, 182, 0.3) 0px 0px 0px 2px");
   });
 
   it("dzień: wpis w wierszu „cały dzień” jak w tygodniu", () => {

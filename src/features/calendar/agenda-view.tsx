@@ -31,7 +31,7 @@ const PLAKIETKA = {
   zolta: "bg-[#fdf4d7] text-[#7a5a06]",
   szara: "bg-[#f4f4f5] text-[#52525b]",
   trening: "bg-[#fff1e8] text-[#9a3412]",
-  odnowienie: "bg-[#f3effe] text-[#5b21b6]",
+  odnowienie: "bg-[#f4f4f5] text-[#3f3f46]",
 };
 const STAN: Record<OccStatus, { nazwa: string; klasa: string }> = {
   done: { nazwa: "Zrobione", klasa: PLAKIETKA.zielona },
@@ -131,7 +131,7 @@ export function AgendaView({
                   className={WIERSZ}
                 >
                   <span className="w-24 flex-none font-mono text-xs text-[#52525b]">cały dzień</span>
-                  <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-[#7c3aed]" />
+                  <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-[#71717a]" />
                   <b className="min-w-0 flex-1 truncate font-medium">
                     {o.title + (o.amount !== null ? ` · ${formatMoney(o.amount)} zł` : "")}
                   </b>

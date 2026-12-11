@@ -146,7 +146,7 @@ export function RenewalPopover({
           <X className="size-3.5" aria-hidden="true" />
         </Button>
         {/* .pill w kolorze odnowień z kropką */}
-        <Badge className="h-6 gap-1.5 bg-[#f3effe] px-[9px] text-[#5b21b6]">
+        <Badge className="h-6 gap-1.5 bg-[#f4f4f5] px-[9px] text-[#3f3f46]">
           <span
             aria-hidden="true"
             className="size-1.5 rounded-full bg-current"

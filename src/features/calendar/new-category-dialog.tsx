@@ -16,9 +16,9 @@ import { createCategory } from "@/features/categories/actions";
 import type { NewCategory } from "@/features/categories/category-dialog";
 import { CATEGORY_COLORS } from "@/features/categories/colors";
 
-const LBL = "block text-xs font-medium text-[#52525b]";
-const BTN = "h-[34px] rounded-[8px] border-[#e4e4e7] bg-white px-3 shadow-none hover:bg-[#f4f4f5] hover:text-foreground";
-const BTN_P = "h-[34px] rounded-[8px] px-3 hover:bg-[#27272a]";
+const LBL = "block font-mono text-[10.5px] font-normal tracking-[.07em] text-[#71717a] uppercase";
+const BTN = "h-9 rounded-[6px] border-black/10 bg-white px-4 shadow-xs hover:bg-[#f4f4f5] hover:text-foreground";
+const BTN_P = "h-9 rounded-[6px] px-4 hover:bg-[#27272a]";
 
 export function NewCategoryDialog({
   usedColors,
@@ -60,7 +60,7 @@ export function NewCategoryDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="flex max-h-[calc(100vh-48px)] w-[min(440px,calc(100vw-32px))] flex-col gap-0 rounded-2xl border-[#e4e4e7] p-0 text-sm shadow-[0_24px_60px_rgba(9,9,11,.25)] sm:max-w-none">
+      <DialogContent className="flex max-h-[calc(100vh-48px)] w-[min(440px,calc(100vw-32px))] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)] sm:max-w-none">
         <div className="flex-none px-5 pt-5 pr-14 pb-1">
           <DialogTitle className="m-0 mb-0.5 text-lg leading-6 tracking-[-.01em]">Nowa kategoria</DialogTitle>
           <DialogPrimitive.Description className="m-0 text-[13px] leading-[18px] text-[#52525b]">
@@ -80,7 +80,7 @@ export function NewCategoryDialog({
               aria-describedby={duplikat ? "blad-nazwy-kategorii" : undefined}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && zapisz()}
-              className="h-10 rounded-[10px] text-sm aria-invalid:border-[#d92d20] aria-invalid:shadow-[0_0_0_3px_rgba(217,45,32,.12)]"
+              className="h-9 rounded-[6px] text-sm aria-invalid:border-[#d92d20] aria-invalid:shadow-[0_0_0_3px_rgba(217,45,32,.12)]"
             />
           </label>
             {duplikat && <span id="blad-nazwy-kategorii" className="text-xs text-[#b42318]">Taka kategoria już jest.</span>}
@@ -135,7 +135,7 @@ export function NewCategoryDialog({
             </div>
           </div>
         </div>
-        <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-[#f0f0f2] px-5 py-3.5">
+        <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-black/[.07] px-5 py-3.5">
           {error && (
             <p role="alert" className="mr-auto text-xs text-destructive-foreground">
               {error}
