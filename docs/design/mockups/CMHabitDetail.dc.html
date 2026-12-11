@@ -661,6 +661,22 @@ table th{font-weight:500}
 .sx-rod.up{color:#2f5239}
 .sx-ros{font-size:12px;color:#8a8a86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sx-ros:empty{display:none}
+/* znaczek zmiany przy wyniku: trójkąt, dymek z różnicą pod wynikiem (jak Sport) */
+.cmp-tri{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;color:#2f5239;background:rgba(63,115,80,.12);cursor:help;outline:none}
+.cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
+.cmp-tri svg{display:block}
+.cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.off{display:none}
+.cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
+.cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
+.cmp-tip::after{content:"";position:absolute;left:calc(50% - 5px);bottom:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
+.cmp-tri:hover .cmp-tip,.cmp-tri:focus .cmp-tip{display:flex}
+.sx-rov .cmp-tri{flex:none;align-self:center;margin-left:8px}
+.sx-rov .cmp-tip{top:calc(100% + 8px);bottom:auto;z-index:20;font-size:12px;line-height:16px;white-space:normal;text-align:left;letter-spacing:0}
+.sx-rov .cmp-tip::after{top:-4px;bottom:auto}
+.sx-rod:empty{display:none}
+.sx-roc:has(.cmp-tri:hover) .ro-tip,.sx-roc:has(.cmp-tri:focus) .ro-tip{display:none}
 .sx-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start;margin-bottom:16px}
 .sx-col{display:flex;flex-direction:column;gap:16px;min-width:0}
 .sx-g2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px}
@@ -819,7 +835,7 @@ table th{font-weight:500}
       </div>
       <!-- pasek odczytu zamiast kart liczb -->
       <section class="sx-pn sx-ro rise" style="margin-bottom: 0" aria-label="Podsumowanie">
-        <sc-for list="{{stats}}" as="s" hint-placeholder-count="4"><div class="sx-roc"><span class="sx-kk">{{s.k}}</span><span class="sx-rov"><b class="num cu">{{s.v}}</b><small>{{s.u}}</small></span><span class="{{s.dC}}">{{s.d}}</span><span class="sx-ros num">{{s.sub}}</span></div></sc-for>
+        <sc-for list="{{stats}}" as="s" hint-placeholder-count="4"><div class="sx-roc"><span class="sx-kk">{{s.k}}</span><span class="sx-rov"><b class="num cu">{{s.v}}</b><small>{{s.u}}</small><sc-if value="{{s.tri}}" hint-placeholder-val="{{false}}"><span class="{{s.triC}}" tabindex="0" role="img" aria-label="{{s.triH}}: {{s.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{s.triH}}</b><span>{{s.triD}}</span></span></span></sc-if></span><span class="{{s.dC}}">{{s.d}}</span><span class="sx-ros num">{{s.sub}}</span></div></sc-for>
       </section>
       <div class="sx-cols" style="margin-bottom: 0">
         <div class="sx-col">
@@ -1007,10 +1023,12 @@ class Component extends DCLogic {
       // pasek odczytu: każda komórka ma linię zmiany i podpis, żeby wiersze były równe
       stats: [
         ['Seria', String(streak), streak === 1 ? 'raz' : 'razy', 'pn · śr · pt', 'sx-rod eq', 'z rzędu w dni z planu'],
-        ['Skuteczność', String(rate), '%', R === 'all' ? 'od 1 października' : '▲ 8 pkt', R === 'all' ? 'sx-rod' : 'sx-rod up', R === '7' ? 'ostatnie 3 dni z planu' : R === '30' ? 'listopad, 7 dni z planu' : 'od początku śledzenia'],
+        // zmiana względem poprzedniego okresu: znaczek przy wyniku z dymkiem zamiast linijki
+        ['Skuteczność', String(rate), '%', R === 'all' ? 'od 1 października' : '', 'sx-rod', R === '7' ? 'ostatnie 3 dni z planu' : R === '30' ? 'listopad, 7 dni z planu' : 'od początku śledzenia',
+          R === 'all' ? null : 'up', '+8 pkt więcej niż w poprzednich ' + R + ' dniach', 'Teraz ' + rate + '%, w poprzednich ' + R + ' dniach ' + (rate - 8) + '%.'],
         ['Odhaczeń łącznie', String(doneTot), 'razy', 'paź ' + doneOct + ' · lis ' + doneNov, 'sx-rod', 'od 1 października'],
         ['Najdłuższa seria', '6', 'razy', '20–31 października', 'sx-rod', 'rekord nawyku']
-      ].map((s) => ({ k: s[0], v: s[1], u: s[2], d: s[3], dC: s[4] + ' num', sub: s[5] })),
+      ].map((s) => ({ k: s[0], v: s[1], u: s[2], d: s[3], dC: s[4] + ' num', sub: s[5], tri: !!s[6], triC: 'cmp-tri' + (s[6] === 'dn' ? ' dn' : ''), triH: s[7] || '', triD: s[8] || '' })),
       mLabel: MONF[month].charAt(0).toUpperCase() + MONF[month].slice(1) + ' 2026',
       prevDis: off <= -1 ? 'true' : 'false', nextDis: off >= 0 ? 'true' : 'false',
       prevM: () => off > -1 && set({ off: off - 1, gk: (st.gk || 0) + 1, sel: '9-31' }), nextM: () => off < 0 && set({ off: off + 1, gk: (st.gk || 0) + 1, sel: '10-16' }),

@@ -651,6 +651,19 @@ table th{font-weight:500}
 .sx-rod.up{color:#2f5239}
 .sx-ros{font-size:12px;color:#8a8a86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sx-ros:empty{display:none}
+.cmp-tri{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;color:#2f5239;background:rgba(63,115,80,.12);cursor:help;outline:none}
+.cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
+.cmp-tri svg{display:block}
+.cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.off{display:none}
+.cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
+.cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
+.cmp-tip::after{content:"";position:absolute;left:calc(50% - 5px);bottom:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
+.cmp-tri:hover .cmp-tip,.cmp-tri:focus .cmp-tip{display:flex}
+.sx-rov .cmp-tri{flex:none;align-self:center;margin-left:8px}
+.sx-rov .cmp-tip{top:calc(100% + 8px);bottom:auto;z-index:20;font-size:12px;line-height:16px;white-space:normal;text-align:left;letter-spacing:0}
+.sx-rov .cmp-tip::after{top:-4px;bottom:auto}
 .sx-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start;margin-bottom:16px}
 .sx-col{display:flex;flex-direction:column;gap:16px;min-width:0}
 .sx-g2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px}
@@ -788,7 +801,7 @@ table th{font-weight:500}
         <div class="acts"><span class="sx-kk">Zacznij od szablonu</span><div class="seg" role="radiogroup" aria-label="Szablon"><sc-for list="{{tpls}}" as="t" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{t.on}}" aria-pressed="{{t.on}}" onClick="{{t.pick}}">{{t.t}}</button></sc-for></div></div>
       </div>
       <section class="sx-pn sx-ro rise" style="margin-bottom: 0">
-        <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4"><div class="sx-roc"><span class="sx-kk">{{k.l}}</span><span class="sx-rov"><b class="num cu">{{k.v}}</b><small>{{k.u}}</small></span><sc-if value="{{k.pgOn}}" hint-placeholder-val="{{true}}"><span class="sx-pg2"><i class="d" style="{{k.pgD}}"></i><i class="p" style="{{k.pgP}}"></i></span></sc-if><sc-if value="{{k.hasD}}" hint-placeholder-val="{{false}}"><span class="sx-rod {{k.dC}}">{{k.d}}</span></sc-if><span class="sx-ros">{{k.s}}</span></div></sc-for>
+        <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4"><div class="sx-roc"><span class="sx-kk">{{k.l}}</span><span class="sx-rov"><b class="num cu">{{k.v}}</b><small>{{k.u}}</small><sc-if value="{{k.tri}}" hint-placeholder-val="{{false}}"><span class="{{k.triC}}" tabindex="0" role="img" aria-label="{{k.triH}}: {{k.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{k.triH}}</b><span>{{k.triD}}</span></span></span></sc-if></span><sc-if value="{{k.pgOn}}" hint-placeholder-val="{{true}}"><span class="sx-pg2"><i class="d" style="{{k.pgD}}"></i><i class="p" style="{{k.pgP}}"></i></span></sc-if><sc-if value="{{k.hasD}}" hint-placeholder-val="{{false}}"><span class="sx-rod {{k.dC}}">{{k.d}}</span></sc-if><span class="sx-ros">{{k.s}}</span></div></sc-for>
       </section>
       <div class="sx-cols" style="margin-bottom: 0">
         <div class="sx-col">
@@ -1053,11 +1066,12 @@ class Component extends DCLogic {
       start: st.start !== undefined ? st.start : '16:00', onStart: (e) => set({ start: e.target.value }),
       dur: st.dur !== undefined ? st.dur : '1:05', onDur: (e) => set({ dur: e.target.value }),
       kpis: [
-        ['Objętość', fmtV(vol), ' kg', vol ? (vol >= 4322.5 ? '▲ ' + Math.round((vol / 4322.5 - 1) * 100) + '%' : Math.round(vol / 4322.5 * 100) + '% ost.') : '', vol >= 4322.5 ? 'd up' : 'd eq', 'ostatni Push: 4 322 kg'],
+        // w trakcie wpisywania mniejsza objętość to nie spadek: szary postęp zamiast znaczka
+        ['Objętość', fmtV(vol), ' kg', vol && vol < 4322.5 ? Math.round(vol / 4322.5 * 100) + '% ost.' : '', vol >= 4322.5 ? 'd up' : 'd eq', 'ostatni Push: 4 322 kg', vol >= 4322.5 ? 'up' : null, vol >= 4322.5 ? '+' + Math.round((vol / 4322.5 - 1) * 100) + '% więcej niż ostatni Push' : Math.round(vol / 4322.5 * 100) + '% objętości ostatniego Push', 'Ostatni Push: 4 322 kg, dziś: ' + fmtV(vol) + ' kg.'],
         ['Serie wpisane', doneN + '/' + totN, '', '', '', left ? 'puste: ' + left : 'wszystkie wpisane'],
         ['Ćwiczenia', exDone + '/' + EX.length, '', '', '', 'wpisane w całości'],
         ['Czas', st.dur || '1:05', ' h', '', '', 'start ' + (st.start || '16:00')]
-      ].map((k, i) => ({ l: k[0], v: k[1], u: k[2], d: k[3], hasD: !!k[3], dC: k[4], s: k[5], dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
+      ].map((k, i) => ({ l: k[0], v: k[1], u: k[2], d: k[3], hasD: !!k[3], dC: k[4], s: k[5], tri: k[6] || null, triH: k[7] || '', triD: k[8] || '', triC: 'cmp-tri' + (k[6] === 'dn' ? ' dn' : ''), dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
       isEmpty: EX.length === 0, ex,
       planTxt: exDone + ' z ' + EX.length + ' wpisane',
       restT: mmss(rest), restS: 'width:' + (rest / RESTMAX * 100) + '%', restAfter: st.restFor || 'po: Wyciskanie na ławce · seria 2',

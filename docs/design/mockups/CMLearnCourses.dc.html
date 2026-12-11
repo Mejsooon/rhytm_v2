@@ -702,6 +702,14 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .ro-tip::before{content:"";position:absolute;left:20px;top:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
 .sx-roc:last-child .ro-tip{left:auto;right:12px}.sx-roc:last-child .ro-tip::before{left:auto;right:20px}
 .sx-roc:hover .ro-tip,.sx-roc:focus-visible .ro-tip{display:flex}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską (ro-tt/ro-tn, bo .tn jest już zajęte) */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .ro-tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .ro-tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .ro-tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .ro-tn{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
+.ro-tip b+.ro-tn{margin-top:0;padding-top:0;border-top:0;color:#fafafa}
 .sx-ro{z-index:5}
 /* tabela w panelu (jak w Archiwum nawyków) */
 .sx-tt{width:100%;border-collapse:collapse;font-size:14px}
@@ -1023,7 +1031,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
           <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" aria-hidden="true"><i style="{{r.barS}}"></i></span></sc-if>
           <span class="{{r.dC}}">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="ro-tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1300,13 +1308,13 @@ class Component extends DCLogic {
     const nxParts = nxName.split(' — ');
     const dl0 = dls[0];
     const ro = [
-      ['W trakcie', String(active.length), 'z ' + C.length, plan.length + ' ' + plural(plan.length, ['planowany', 'planowane', 'planowanych']), 'sx-rod', '+ 2 książki = ' + (active.length + 2) + ' w toku', 'Kursy ze statusem W trakcie (' + certs.length + ' ukończone są w zakładce obok). Razem z 2 czytanymi książkami to licznik „Nauka” w pasku bocznym.'],
-      ['Następna lekcja', nxParts[0] || '—', '', fc ? (nxParts[1] ? nxParts[1] + ' · ' : '') + 'śr. 19:00' : 'brak kursu w trakcie', 'sx-rod nx', fc ? 'lekcja ' + (fc.done + 1) + ' z ' + fc.tot + ' · ' + fc.mins + ' min' : '', fc ? 'Blok w Kalendarzu: środa 19:00, kategoria Kursy. „Ukończ lekcję” przesuwa go na następną.' : 'Zacznij kurs, żeby zaplanować lekcję.', 'txt'],
-      ['Lekcje w tygodniu', String(lessons), plural(lessons, ['lekcja', 'lekcje', 'lekcji']), hmL(kMin) + ' kursów', 'sx-rod nx', 'pn 3 · dziś ' + (1 + extraL), 'Ukończone lekcje z 7 dni do dziś, po 30 min każda. Wliczają się w czas nauki.'],
-      ['Najbliższy termin', dl0 ? String(days(dl0[0])) : '—', dl0 ? plural(days(dl0[0]), ['dzień', 'dni', 'dni']) : '', dl0 ? dl0[1] : 'brak terminów', 'sx-rod', dl0 ? dl0[0].slice(0, 5) + ' · ' + dl0[3] : '', dl0 ? dl0[1] + ' do ' + dl0[0] + ' — ' + dl0[2] + '.' : 'Żaden kurs nie ma terminu.'],
-      ['Certyfikaty', String(certs.length), '', lastCert ? 'ostatni ' + (lastCert.fin || '17.11.2026').slice(0, 5) : 'jeszcze żaden', 'sx-rod', lastCert ? lastCert.t : '', 'Ukończenie ostatniej lekcji kursu dodaje certyfikat do panelu 06.'],
-      ['Nauka · tydzień', hm(tMin), '/ ' + goal + ' h', wkPctN + '% · ' + (tMin >= gMin ? 'cel osiągnięty' : 'zostało ' + hm(gMin - tMin)), tMin >= gMin ? 'sx-rod nx' : 'sx-rod', '', 'Kursy ' + hmL(kMin) + ' (lekcje i bloki Kursy w Kalendarzu) + czytanie ' + hmL(cMin) + ' (nawyk „Czytanie 20 min” × 4). Ta sama liczba na planszy Książki.', '', true]
-    ].map(([k, v, u, d, dC, sub, tip, vc, bar], i) => ({ id: 'ro' + (i + 1), k, v, u, d, dC, sub, tip, vc: vc || '', bar: !!bar, barS: 'width:' + Math.min(100, wkPctN) + '%' }));
+      ['W trakcie', String(active.length), 'z ' + C.length, plan.length + ' ' + plural(plan.length, ['planowany', 'planowane', 'planowanych']), 'sx-rod', '+ 2 książki = ' + (active.length + 2) + ' w toku', { rows: [{ k: 'Kursy W trakcie', v: String(active.length) }, { k: 'Ukończone', v: String(certs.length) }, { k: 'Czytane książki', v: '2' }, { k: 'Licznik „Nauka”', v: String(active.length + 2) }], note: 'Ukończone są w zakładce obok. Kursy w trakcie razem z czytanymi książkami dają licznik „Nauka” w pasku bocznym.' }],
+      ['Następna lekcja', nxParts[0] || '—', '', fc ? (nxParts[1] ? nxParts[1] + ' · ' : '') + 'śr. 19:00' : 'brak kursu w trakcie', 'sx-rod nx', fc ? 'lekcja ' + (fc.done + 1) + ' z ' + fc.tot + ' · ' + fc.mins + ' min' : '', fc ? { rows: [{ k: 'Blok w Kalendarzu', v: 'środa 19:00' }, { k: 'Kategoria', v: 'Kursy' }], note: '„Ukończ lekcję” przesuwa blok na następną.' } : { rows: [], note: 'Zacznij kurs, żeby zaplanować lekcję.' }, 'txt'],
+      ['Lekcje w tygodniu', String(lessons), plural(lessons, ['lekcja', 'lekcje', 'lekcji']), hmL(kMin) + ' kursów', 'sx-rod nx', 'pn 3 · dziś ' + (1 + extraL), { rows: [{ k: 'Ukończone lekcje', v: String(lessons) }, { k: 'Okres', v: '7 dni do dziś' }, { k: 'Jedna lekcja', v: '30 min' }], note: 'Wliczają się w czas nauki.' }],
+      ['Najbliższy termin', dl0 ? String(days(dl0[0])) : '—', dl0 ? plural(days(dl0[0]), ['dzień', 'dni', 'dni']) : '', dl0 ? dl0[1] : 'brak terminów', 'sx-rod', dl0 ? dl0[0].slice(0, 5) + ' · ' + dl0[3] : '', dl0 ? { rows: [{ k: 'Kurs', v: dl0[1] }, { k: 'Termin', v: dl0[0] }, { k: 'Szczegóły', v: dl0[2] }], note: '' } : { rows: [], note: 'Żaden kurs nie ma terminu.' }],
+      ['Certyfikaty', String(certs.length), '', lastCert ? 'ostatni ' + (lastCert.fin || '17.11.2026').slice(0, 5) : 'jeszcze żaden', 'sx-rod', lastCert ? lastCert.t : '', { rows: [], note: 'Ukończenie ostatniej lekcji kursu dodaje certyfikat do panelu 06.' }],
+      ['Nauka · tydzień', hm(tMin), '/ ' + goal + ' h', wkPctN + '% · ' + (tMin >= gMin ? 'cel osiągnięty' : 'zostało ' + hm(gMin - tMin)), tMin >= gMin ? 'sx-rod nx' : 'sx-rod', '', { rows: [{ k: 'Kursy', v: hmL(kMin) }, { k: 'Czytanie', v: hmL(cMin) }], note: 'Kursy to lekcje i bloki Kursy w Kalendarzu, czytanie to nawyk „Czytanie 20 min” × 4. Ta sama liczba na planszy Książki.' }, '', true]
+    ].map(([k, v, u, d, dC, sub, tip, vc, bar], i) => ({ id: 'ro' + (i + 1), k, v, u, d, dC, sub, rows: tip.rows, note: tip.note, vc: vc || '', bar: !!bar, barS: 'width:' + Math.min(100, wkPctN) + '%' }));
     return {
       animC: anim ? '' : 'noanim',
       lead: active.length + ' ' + plural(active.length, ['kurs', 'kursy', 'kursów']) + ' w trakcie · ' + certs.length + ' ' + plural(certs.length, ['certyfikat', 'certyfikaty', 'certyfikatów']) + ' · lekcje i bloki z Kalendarza liczą się do wspólnego celu nauki',

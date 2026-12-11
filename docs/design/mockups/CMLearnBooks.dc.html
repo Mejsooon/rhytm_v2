@@ -783,6 +783,14 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .ro-tip::before{content:"";position:absolute;left:20px;top:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
 .sx-roc:last-child .ro-tip{left:auto;right:12px}.sx-roc:last-child .ro-tip::before{left:auto;right:20px}
 .sx-roc:hover .ro-tip,.sx-roc:focus-visible .ro-tip{display:flex}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską (ro-tt/ro-tn, bo .tn jest już zajęte) */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .ro-tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .ro-tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .ro-tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .ro-tn{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
+.ro-tip b+.ro-tn{margin-top:0;padding-top:0;border-top:0;color:#fafafa}
 .sx-ro{z-index:5}
 /* ===== Pieniądze / listopad (Rhytm Data Design) ===== */
 .sx-pb{padding:16px 24px}
@@ -1058,7 +1066,7 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
           <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" role="progressbar" aria-label="{{r.k}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i class="d" style="{{r.dS}}"></i></span></sc-if>
           <span class="{{r.dC}}">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="ro-tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1355,17 +1363,17 @@ class Component extends DCLogic {
     const chP = Math.min(100, Math.round(read26.length / goal * 100)), lrP = Math.round(learn / WEEK_GOAL * 100);
     const ro = [
       { k: 'Wyzwanie 2026', v: String(read26.length), u: '/ ' + goal, bar: true, p: String(chP), dS: 'width:' + chP + '%', d: read26.length >= goal ? 'cel osiągnięty' : late ? 'brakuje ' + Math.ceil(-diff) + ' do tempa' : 'w tempie', dC: 'sx-rod' + (late ? ' dn' : ' up'), sub: read26.length >= goal ? 'możesz podnieść cel' : 'zostało ' + (goal - read26.length) + ' do końca roku',
-        tip: 'Przeczytane w 2026: ' + read26.length + ' z ' + goal + '. Tempo na dziś to ' + expect.toFixed(1).replace('.', ',') + ' książki. Ostatnia: ' + (lastRead ? lastRead[1] : '—') + '.' },
+        rows: [{ k: 'Przeczytane w 2026', v: read26.length + ' z ' + goal }, { k: 'Tempo na dziś', v: expect.toFixed(1).replace('.', ',') + ' książki' }, { k: 'Ostatnia', v: lastRead ? lastRead[1] : '—' }], note: '' },
       { k: 'Czytam teraz', v: String(reading.length), u: plural(reading.length, ['książka', 'książki', 'książek']), d: reading.map((b) => Math.round(b[5] / b[4] * 100) + '%').join(' · ') || 'nic w trakcie', dC: 'sx-rod', sub: reading.map((b) => short(b[1].split(':')[0])).join(', '),
-        tip: reading.length ? reading.map((b) => b[1] + ': strona ' + b[5] + ' z ' + b[4]).join('. ') + '. Czytanie liczy się do czasu nauki przez nawyk „Czytanie 20 min”.' : 'Zacznij książkę z listy „Do przeczytania”.' },
+        rows: reading.map((b) => ({ k: b[1].split(':')[0], v: 'str. ' + b[5] + ' z ' + b[4] })), note: reading.length ? 'Czytanie liczy się do czasu nauki przez nawyk „Czytanie 20 min”.' : 'Zacznij książkę z listy „Do przeczytania”.' },
       { k: 'Strony', v: nbsp(pages26), u: 'str.', d: 'w 2026, z bieżącymi', dC: 'sx-rod', sub: nbsp(read26.reduce((a, b) => a + b[4], 0)) + ' z przeczytanych',
-        tip: 'Przeczytane w całości: ' + nbsp(read26.reduce((a, b) => a + b[4], 0)) + ' str. Z książek w trakcie: ' + reading.reduce((a, b) => a + b[5], 0) + ' str.' },
+        rows: [{ k: 'Przeczytane w całości', v: nbsp(read26.reduce((a, b) => a + b[4], 0)) + ' str.' }, { k: 'Z książek w trakcie', v: reading.reduce((a, b) => a + b[5], 0) + ' str.' }], note: '' },
       { k: 'Średnia ocena', v: avg, u: '/ 5', d: rated.length + ' ' + plural(rated.length, ['ocena', 'oceny', 'ocen']), dC: 'sx-rod', sub: 'także z 2025',
-        tip: [5, 4, 3, 2, 1].map((n) => [n, rated.filter((b) => b[6] === n).length]).filter((x) => x[1]).map((x) => x[0] + '★ ' + x[1]).join(' · ') + '. Ocenę zmienisz gwiazdkami w bibliotece.' },
+        rows: [5, 4, 3, 2, 1].map((n) => [n, rated.filter((b) => b[6] === n).length]).filter((x) => x[1]).map((x) => ({ k: x[0] + '★', v: String(x[1]) })), note: 'Ocenę zmienisz gwiazdkami w bibliotece.' },
       { k: 'Do przeczytania', v: String(want.length), u: '', d: 'na półce czeka', dC: 'sx-rod', sub: nbsp(want.reduce((a, b) => a + b[4], 0)) + ' str. razem',
-        tip: want.length ? want.map((b) => b[1]).join(', ') + '.' : 'Lista jest pusta.' },
+        rows: want.map((b, i) => ({ k: i ? '' : 'Tytuły', v: b[1] })), note: want.length ? '' : 'Lista jest pusta.' },
       { k: 'Nauka · tydzień', v: hm(learn), u: '/ 5 h', bar: true, p: String(lrP), dS: 'width:' + lrP + '%', d: 'kursy ' + hm(CRS_MIN), dC: 'sx-rod', sub: 'czytanie ' + hm(READ_MIN) + ' · 11–17.11',
-        tip: '11–17.11: kursy ' + hmL(CRS_MIN) + ' (pn 1:30, dziś 0:30; lekcje i bloki „Kursy” w Kalendarzu) + czytanie ' + hmL(READ_MIN) + ' (nawyk „Czytanie 20 min” 4 × w cz–nd). Do celu 5 h brakuje ' + hmL(WEEK_GOAL - learn) + '.' }
+        rows: [{ k: 'Tydzień', v: '11–17.11' }, { k: 'Kursy', v: hmL(CRS_MIN) }, { k: 'Czytanie', v: hmL(READ_MIN) }, { k: 'Do celu 5 h brakuje', v: hmL(WEEK_GOAL - learn) }], note: 'Kursy: pn 1:30, dziś 0:30 (lekcje i bloki „Kursy” w Kalendarzu). Czytanie: nawyk „Czytanie 20 min” 4 × w cz–nd.' }
     ].map((r, i) => Object.assign({ bar: false, p: '0', dS: '', sub: '', id: 'ro-' + i }, r));
     const CRS = [['TH', '#b91c1c', 'Jr Penetration Tester', 'TryHackMe · lekcja śr. 19:00', 14, 32], ['PY', '#1d4ed8', 'Python od podstaw', 'Udemy · bez terminu', 41, 64], ['CC', '#0e7490', 'Sieci komputerowe — CCNA 1', 'Cisco NetAcad · do 20.12', 6, 17]];
     return {

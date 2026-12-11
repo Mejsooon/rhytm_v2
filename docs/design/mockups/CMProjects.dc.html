@@ -702,6 +702,14 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .ro-tip::before{content:"";position:absolute;left:20px;top:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
 .sx-roc:last-child .ro-tip{left:auto;right:12px}.sx-roc:last-child .ro-tip::before{left:auto;right:20px}
 .sx-roc:hover .ro-tip,.sx-roc:focus-visible .ro-tip{display:flex}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .ro-tn{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
+.ro-tip b+.ro-tn{margin-top:0;padding-top:0;border-top:0;color:#fafafa}
 .sx-ro{z-index:5}
 /* tabela w panelu (jak w Archiwum nawyków) */
 .sx-tt{width:100%;border-collapse:collapse;font-size:14px}
@@ -1180,7 +1188,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
           <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" aria-hidden="true"><i style="{{r.barS}}"></i></span></sc-if>
           <span class="{{r.dC}}">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1458,13 +1466,13 @@ class Component extends DCLogic {
     const lastDone = doneY.slice().sort((a, b) => parse(b.fin) - parse(a.fin))[0];
     const r0 = risky[0];
     const ro = [
-      ['W toku', String(wip.length), 'z ' + L.length, okN + ' na czas', 'sx-rod', L.filter((p) => p.st === 'plan').length + ' planowane · ' + L.filter((p) => p.st === 'hold').length + ' wstrz.', 'Projekty w stanie W toku. Tylko dla nich rhytm liczy kondycję: z tempa zamykania zadań (ostatnie 2 tygodnie od pn 09.11) i dni do terminu.'],
-      ['Zagrożone', String(risky.length), '', r0 ? r0.short + ' · prognoza ' + dm(K[r0.id].fc || TODAY) : 'wszystko na czas', r0 ? 'sx-rod dn' : 'sx-rod up', r0 ? 'termin ' + r0.due.slice(0, 5) + ' · +' + dni(-K[r0.id].slack) : '', 'Zagrożony: prognoza końca wypada później niż 3 dni przed terminem. Po terminie: termin minął, a zadania są otwarte.', r0 ? 'rk' : ''],
-      ['Najbliższy termin', next ? String(days(next.due)) : '—', next ? plural(days(next.due), ['dzień', 'dni', 'dni']) : '', next ? next.short + ' · ' + next.due.slice(0, 5) : 'brak terminów', 'sx-rod', next ? 'zostały ' + (next.tot - next.done) + ' · ' + K[next.id].t.toLowerCase() : '', next ? next.name + ' — termin ' + next.due + ', ' + rel(days(next.due)) + '.' : 'Żaden projekt w toku nie ma terminu.'],
-      ['Zadania w tygodniu', String(wkD), '/ ' + wkP, (wkP ? Math.round(wkD / wkP * 100) : 0) + '% planu tygodnia', 'sx-rod', 'zostało ' + (wkP - wkD) + ' do niedzieli', 'Zamknięte od poniedziałku z zaplanowanych na tydzień: ' + wip.map((p) => p.short + ' ' + p.wk[0] + '/' + p.wk[1]).join(' · ') + '.'],
-      ['Czas w tygodniu', hm(tmD), '/ ' + hP + ' h', tmPct + '% · zostało ' + hm(Math.max(0, tmPl - tmD)), 'sx-rod', '', 'Z bloków w Kalendarzu przypiętych do projektów: ' + wip.filter((p) => p.tmPlan).map((p) => p.short + ' ' + hm(p.tm) + '/' + hm(p.tmPlan)).join(' · ') + '.', '', true],
-      ['Oddane w 2026', String(doneY.length), '', lastDone ? lastDone.short + ' · ' + lastDone.fin.slice(0, 5) : 'jeszcze żaden', 'sx-rod', lastDone ? lastDone.done + '/' + lastDone.tot + ' zadań' : '', 'Projekty oznaczone jako zrobione w 2026 roku.']
-    ].map(([k, v, u, d, dC, sub, tip, vc, bar], i) => ({ id: 'ro' + (i + 1), k, v, u, d, dC, sub, tip, vc: vc || '', bar: !!bar, barS: 'width:' + Math.min(100, tmPct) + '%' }));
+      ['W toku', String(wip.length), 'z ' + L.length, okN + ' na czas', 'sx-rod', L.filter((p) => p.st === 'plan').length + ' planowane · ' + L.filter((p) => p.st === 'hold').length + ' wstrz.', { rows: [{ k: 'Kondycja z', v: 'tempa i dni do terminu' }, { k: 'Tempo z', v: '2 ost. tyg. · od pn 09.11' }], note: 'Projekty w stanie W toku. Tylko dla nich rhytm liczy kondycję.' }],
+      ['Zagrożone', String(risky.length), '', r0 ? r0.short + ' · prognoza ' + dm(K[r0.id].fc || TODAY) : 'wszystko na czas', r0 ? 'sx-rod dn' : 'sx-rod up', r0 ? 'termin ' + r0.due.slice(0, 5) + ' · +' + dni(-K[r0.id].slack) : '', { rows: [], note: 'Zagrożony: prognoza końca wypada później niż 3 dni przed terminem. Po terminie: termin minął, a zadania są otwarte.' }, r0 ? 'rk' : ''],
+      ['Najbliższy termin', next ? String(days(next.due)) : '—', next ? plural(days(next.due), ['dzień', 'dni', 'dni']) : '', next ? next.short + ' · ' + next.due.slice(0, 5) : 'brak terminów', 'sx-rod', next ? 'zostały ' + (next.tot - next.done) + ' · ' + K[next.id].t.toLowerCase() : '', next ? { rows: [{ k: 'Projekt', v: next.name }, { k: 'Termin', v: next.due }, { k: 'Kiedy', v: rel(days(next.due)) }], note: '' } : { rows: [], note: 'Żaden projekt w toku nie ma terminu.' }],
+      ['Zadania w tygodniu', String(wkD), '/ ' + wkP, (wkP ? Math.round(wkD / wkP * 100) : 0) + '% planu tygodnia', 'sx-rod', 'zostało ' + (wkP - wkD) + ' do niedzieli', { rows: wip.map((p) => ({ k: p.short, v: p.wk[0] + '/' + p.wk[1] })), note: 'Zamknięte od poniedziałku z zaplanowanych na tydzień.' }],
+      ['Czas w tygodniu', hm(tmD), '/ ' + hP + ' h', tmPct + '% · zostało ' + hm(Math.max(0, tmPl - tmD)), 'sx-rod', '', { rows: wip.filter((p) => p.tmPlan).map((p) => ({ k: p.short, v: hm(p.tm) + '/' + hm(p.tmPlan) })), note: 'Z bloków w Kalendarzu przypiętych do projektów.' }, '', true],
+      ['Oddane w 2026', String(doneY.length), '', lastDone ? lastDone.short + ' · ' + lastDone.fin.slice(0, 5) : 'jeszcze żaden', 'sx-rod', lastDone ? lastDone.done + '/' + lastDone.tot + ' zadań' : '', { rows: [], note: 'Projekty oznaczone jako zrobione w 2026 roku.' }]
+    ].map(([k, v, u, d, dC, sub, tip, vc, bar], i) => ({ id: 'ro' + (i + 1), k, v, u, d, dC, sub, rows: tip.rows, note: tip.note, vc: vc || '', bar: !!bar, barS: 'width:' + Math.min(100, tmPct) + '%' }));
 
     // oś czasu: 01.11.2026 – 28.02.2027
     const G0 = Date.UTC(2026, 10, 1), G1 = Date.UTC(2027, 2, 1), GW = G1 - G0;

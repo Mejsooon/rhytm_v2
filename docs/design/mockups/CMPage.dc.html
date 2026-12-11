@@ -975,6 +975,14 @@ button.sx-roc:focus-visible{outline:0}
 .pg-roe{display:flex;align-items:center;gap:12px;min-width:0;padding:20px 24px;border-left:1px solid var(--bd);font-size:13px;color:#52525b}
 .pg-roe>i{flex:none;width:8px;height:8px;border-radius:2px;background:#d4d4d8}
 .ro-tip{max-width:260px;white-space:normal}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską (.tnote, bo .tn jest już zajęte) */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .tnote{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
+.ro-tip:not(:has(.tt)) .tnote{margin-top:0;padding-top:0;border-top:0}
 /* panel tabeli */
 .pg-pn{z-index:36}
 .pg-ph .sx-kk{overflow:hidden;text-overflow:ellipsis}
@@ -1233,7 +1241,7 @@ button.sx-roc:focus-visible{outline:0}
           <sc-if value="{{r.bar}}" hint-placeholder-val="{{true}}"><span class="sx-pg2" aria-hidden="true"><i style="{{r.bS}}"></i></span></sc-if>
           <span class="sx-rod">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="tnote">{{r.note}}</span></sc-if></span>
         </div></sc-for>
         <sc-if value="{{noSum}}" hint-placeholder-val="{{false}}"><div class="pg-roe"><i></i><span>Liczby pojawią się same, gdy dodasz kolumnę ze statusem, kwotą, datą albo oceną.</span></div></sc-if>
       </section>
@@ -1433,27 +1441,27 @@ class Component extends DCLogic {
     // odczyt: liczby z typów kolumn (dawne karty podsumowania)
     const ro = [];
     const RW = rows.length;
-    ro.push({ k: 'Wiersze', v: String(RW), u: plW(RW, 'wiersz', 'wiersze', 'wierszy'), d: cols.length + ' ' + plW(cols.length, 'kolumna', 'kolumny', 'kolumn'), sub: q ? 'widoczne ' + vis.length : 'wszystkie w tabeli', tip: 'Wszystkie wiersze tabeli, bez filtra wyszukiwania.' });
+    ro.push({ k: 'Wiersze', v: String(RW), u: plW(RW, 'wiersz', 'wiersze', 'wierszy'), d: cols.length + ' ' + plW(cols.length, 'kolumna', 'kolumny', 'kolumn'), sub: q ? 'widoczne ' + vis.length : 'wszystkie w tabeli', rows: [], note: 'Wszystkie wiersze tabeli, bez filtra wyszukiwania.' });
     const sC = colOf('status');
     if (sC) sC[3].slice(0, 2).forEach((o) => { const n = rows.filter((r) => r[sC[0]] === o).length; const pc = RW ? Math.round(n / RW * 100) : 0;
-      ro.push({ k: (base.roL || {})[o] || o, v: String(n), u: 'z ' + RW, bar: true, bS: 'width:' + pc + '%', d: pc + '% wierszy', sub: '', tip: 'Wiersze, które w kolumnie „' + sC[1] + '” mają wartość „' + o + '”.' }); });
+      ro.push({ k: (base.roL || {})[o] || o, v: String(n), u: 'z ' + RW, bar: true, bS: 'width:' + pc + '%', d: pc + '% wierszy', sub: '', rows: [{ k: 'Kolumna', v: sC[1] }, { k: 'Wartość', v: o }], note: 'Wiersze z tą wartością w kolumnie.' }); });
     const dC = colOf('date');
     if (base.done && sC && dC) { const all = rows.filter((r) => r[sC[0]] === base.done); const y = all.filter((r) => String(r[dC[0]] || '').endsWith('.2026'));
-      ro.push({ k: base.done + ' w 2026', v: String(y.length), u: 'z ' + all.length, d: y.length ? 'ostatnio ' + y.sort((a, b) => dkey(b[dC[0]]).localeCompare(dkey(a[dC[0]])))[0].name : 'jeszcze nic', sub: '', tip: 'Status „' + base.done + '” i data z 2026 w kolumnie „' + dC[1] + '”.' }); }
+      ro.push({ k: base.done + ' w 2026', v: String(y.length), u: 'z ' + all.length, d: y.length ? 'ostatnio ' + y.sort((a, b) => dkey(b[dC[0]]).localeCompare(dkey(a[dC[0]])))[0].name : 'jeszcze nic', sub: '', rows: [{ k: 'Status', v: base.done }, { k: 'Data z roku', v: '2026' }, { k: 'Kolumna daty', v: dC[1] }], note: '' }); }
     const cC = colOf('currency');
-    if (cC) { const paid = rows.filter((r) => +r[cC[0]] > 0).length; ro.push({ k: 'Suma · ' + cC[1], v: nf0(rows.reduce((a, r) => a + (+r[cC[0]] || 0), 0)), u: 'zł', d: paid + ' ' + plW(paid, 'płatny', 'płatne', 'płatnych') + ' z ' + RW, sub: '', tip: 'Suma kolumny „' + cC[1] + '” (kwota).' }); }
+    if (cC) { const paid = rows.filter((r) => +r[cC[0]] > 0).length; ro.push({ k: 'Suma · ' + cC[1], v: nf0(rows.reduce((a, r) => a + (+r[cC[0]] || 0), 0)), u: 'zł', d: paid + ' ' + plW(paid, 'płatny', 'płatne', 'płatnych') + ' z ' + RW, sub: '', rows: [{ k: 'Kolumna', v: cC[1] }, { k: 'Typ', v: 'kwota' }], note: '' }); }
     const rC = colOf('rating');
     if (rC) { const rr = rows.filter((r) => r[rC[0]] > 0); const avg = rr.length ? rr.reduce((a, r) => a + r[rC[0]], 0) / rr.length : 0;
-      ro.push({ k: 'Średnia ocena', v: rr.length ? avg.toFixed(1).replace('.', ',') : '—', u: '/ 5', bar: true, bS: 'width:' + Math.round(avg / 5 * 100) + '%', d: rr.length + ' z ' + RW + ' ocenionych', sub: '', tip: 'Średnia z kolumny „' + rC[1] + '”, liczona tylko z ocenionych wierszy.' }); }
+      ro.push({ k: 'Średnia ocena', v: rr.length ? avg.toFixed(1).replace('.', ',') : '—', u: '/ 5', bar: true, bS: 'width:' + Math.round(avg / 5 * 100) + '%', d: rr.length + ' z ' + RW + ' ocenionych', sub: '', rows: [{ k: 'Kolumna', v: rC[1] }], note: 'Liczona tylko z ocenionych wierszy.' }); }
     const gC = (base.topK && cols.find((c) => c[0] === base.topK)) || colOf('select');
     if (gC) { const cnt = {}; rows.forEach((r) => { if (r[gC[0]]) cnt[r[gC[0]]] = (cnt[r[gC[0]]] || 0) + 1; }); const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
-      if (top) ro.push({ k: 'Najczęściej', v: top, vc: 'txt', u: '×' + cnt[top], d: '„' + gC[1] + '” · ' + cnt[top] + ' z ' + RW, sub: '', tip: 'Najczęstsza wartość w kolumnie „' + gC[1] + '” (wybór).' }); }
+      if (top) ro.push({ k: 'Najczęściej', v: top, vc: 'txt', u: '×' + cnt[top], d: '„' + gC[1] + '” · ' + cnt[top] + ' z ' + RW, sub: '', rows: [{ k: 'Kolumna', v: gC[1] }, { k: 'Typ', v: 'wybór' }], note: 'Najczęstsza wartość w kolumnie.' }); }
     if (dC) { const ds = rows.filter((r) => r[dC[0]]).sort((a, b) => dkey(b[dC[0]]).localeCompare(dkey(a[dC[0]])));
-      if (ds[0]) ro.push({ k: 'Ostatnio · ' + dC[1], v: String(ds[0][dC[0]]).slice(0, 5), u: String(ds[0][dC[0]]).slice(6), d: ds[0].name, sub: '', tip: 'Najnowsza data w kolumnie „' + dC[1] + '”.' }); }
+      if (ds[0]) ro.push({ k: 'Ostatnio · ' + dC[1], v: String(ds[0][dC[0]]).slice(0, 5), u: String(ds[0][dC[0]]).slice(6), d: ds[0].name, sub: '', rows: [{ k: 'Kolumna', v: dC[1] }], note: 'Najnowsza data w kolumnie.' }); }
     const kC = colOf('check');
-    if (kC) { const n = rows.filter((r) => r[kC[0]]).length; const pc = Math.round(n / Math.max(1, RW) * 100); ro.push({ k: kC[1], v: String(pc), u: '%', bar: true, bS: 'width:' + pc + '%', d: n + ' z ' + RW + ' zaznaczonych', sub: '', tip: 'Odsetek zaznaczonych w kolumnie „' + kC[1] + '” (checkbox).' }); }
+    if (kC) { const n = rows.filter((r) => r[kC[0]]).length; const pc = Math.round(n / Math.max(1, RW) * 100); ro.push({ k: kC[1], v: String(pc), u: '%', bar: true, bS: 'width:' + pc + '%', d: n + ' z ' + RW + ' zaznaczonych', sub: '', rows: [{ k: 'Kolumna', v: kC[1] }, { k: 'Typ', v: 'checkbox' }], note: 'Odsetek zaznaczonych w kolumnie.' }); }
     const nC = !base.films && colOf('number');
-    if (nC) ro.push({ k: 'Suma · ' + nC[1], v: nf0(rows.reduce((a, r) => a + (+r[nC[0]] || 0), 0)), u: '', d: 'z ' + RW + ' wierszy', sub: '', tip: 'Suma kolumny „' + nC[1] + '” (liczba).' });
+    if (nC) ro.push({ k: 'Suma · ' + nC[1], v: nf0(rows.reduce((a, r) => a + (+r[nC[0]] || 0), 0)), u: '', d: 'z ' + RW + ' wierszy', sub: '', rows: [{ k: 'Kolumna', v: nC[1] }, { k: 'Typ', v: 'liczba' }], note: '' });
     const roOut = ro.slice(0, 6).map((r, i) => Object.assign({ vc: 'cu', bar: false, bS: '', id: 'pg-ro-' + i }, r, { vc: r.vc === 'txt' ? 'txt' : 'cu' }));
     // nowa kolumna
     const colOpen = st.colOpen !== undefined ? st.colOpen : (!st.inited && P.open === 'col');

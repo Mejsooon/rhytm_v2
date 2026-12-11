@@ -806,6 +806,22 @@ a.mit{text-decoration:none;color:#18181b}
 .sx-rod.up{color:#2f5239}.sx-rod.dn{color:#b42318}
 .sx-ros{font-size:12px;color:#8a8a86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sx-ros:empty{display:none}
+/* znaczek zmiany przy wyniku: trójkąt, dymek z różnicą pod wynikiem (jak Sport) */
+.cmp-tri{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;color:#2f5239;background:rgba(63,115,80,.12);cursor:help;outline:none}
+.cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
+.cmp-tri svg{display:block}
+.cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.off{display:none}
+.cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
+.cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
+.cmp-tip::after{content:"";position:absolute;left:calc(50% - 5px);bottom:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
+.cmp-tri:hover .cmp-tip,.cmp-tri:focus .cmp-tip{display:flex}
+.sx-rov .cmp-tri{flex:none;align-self:center;margin-left:8px}
+.sx-rov .cmp-tip{top:calc(100% + 8px);bottom:auto;z-index:20;font-size:12px;line-height:16px;white-space:normal;text-align:left;letter-spacing:0}
+.sx-rov .cmp-tip::after{top:-4px;bottom:auto}
+.sx-rod:empty{display:none}
+.sx-roc:has(.cmp-tri:hover) .ro-tip,.sx-roc:has(.cmp-tri:focus) .ro-tip{display:none}
 .sx-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
 .sx-col{display:flex;flex-direction:column;gap:16px;min-width:0}
 .sx-lg{display:inline-flex;gap:12px}
@@ -867,6 +883,14 @@ a.mit{text-decoration:none;color:#18181b}
 .ro-tip::before{content:"";position:absolute;left:20px;top:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
 .sx-roc:last-child .ro-tip{left:auto;right:12px}.sx-roc:last-child .ro-tip::before{left:auto;right:20px}
 .sx-roc:hover .ro-tip,.sx-roc:focus-visible .ro-tip{display:flex}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską (ro-tt/ro-tn, bo .tn jest już zajęte) */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .ro-tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .ro-tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .ro-tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .ro-tn{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
+.ro-tip b+.ro-tn{margin-top:0;padding-top:0;border-top:0;color:#fafafa}
 .sx-ro{z-index:5}
 
 /* branding: nagłówki DM Sans 500 */
@@ -946,11 +970,11 @@ a.mit{text-decoration:none;color:#18181b}
       <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Odczyt nawyków i snu">
         <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
           <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="num">{{r.v}}</b><small>{{r.u}}</small></span>
+          <span class="sx-rov"><b class="num">{{r.v}}</b><small>{{r.u}}</small><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
           <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" role="progressbar" aria-label="{{r.k}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i class="d" style="{{r.dS}}"></i></span></sc-if>
           <span class="{{r.dC}}">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="ro-tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1169,22 +1193,33 @@ class Component extends DCLogic {
     const done = +v.doneN || 0, due = +v.dueN || 0;
     const st = (v.stats || []).map((s) => ({ k: s.k, v: s.v, u: String(s.u || '').trim(), bar: false, p: '0', dS: '', d: s.d || s.sub, dC: 'sx-rod' + (String(s.dC).indexOf('up') >= 0 ? ' up' : String(s.dC).indexOf('dn') >= 0 ? ' dn' : ''), sub: s.d ? s.sub : '' }));
     const nx = /.* o (\d{1,2}:\d{2})/.exec(v.rdNext || '');
-    const fix = { 'Najsłabszy nawyk': (s) => Object.assign(s, { d: String(s.d).replace(' po 23:00', '') }), 'Ten tydzień': (s) => Object.assign(s, { sub: 'vs poprzedni tydzień' }) };
+    const fix = { 'Najsłabszy nawyk': (s) => Object.assign(s, { d: String(s.d).replace(' po 23:00', '') }), 'Ten tydzień': (s) => Object.assign(s, { sub: 'od pn do dziś' }) };
     st.forEach((s) => fix[s.k] && fix[s.k](s));
     const ro = [{ k: 'Dziś', v: done + '/' + due, u: 'nawyków', bar: true, p: String(due ? Math.round(done / due * 100) : 0), dS: 'width:' + (due ? done / due * 100 : 0).toFixed(1) + '%', d: nx ? 'następny o ' + nx[1] : (due - done ? 'bez godziny' : 'komplet'), dC: 'sx-rod', sub: '' }]
       .concat(st, [{ k: 'Ostatnia noc', v: v.LN.dur, u: 'h', bar: false, p: '0', dS: '', d: v.LN.dT, dC: 'sx-rod' + (String(v.LN.dC).indexOf('up') >= 0 ? ' up' : ' dn'), sub: v.LN.from + '–' + v.LN.to }]);
     // dymki po najechaniu, jak na Dziś
     const S = {}; (v.stats || []).forEach((s) => { S[s.k] = s; });
     const wk = parseInt((S['Ten tydzień'] || {}).v, 10) || 0;
+    const NW = /^Następny: (.*) o (\d{1,2}:\d{2}) · (za .*)$/.exec(v.rdNext || '');
+    const SW = S['Najsłabszy nawyk'], SS = S['Sen, średnio'];
+    // dymek: wiersze etykieta → wartość, zdanie objaśniające w przypisie
     const TIP = {
-      'Dziś': 'Odhaczone ' + done + ' z ' + due + ' nawyków zaplanowanych na dziś. ' + v.rdNext + '.',
-      'Najsłabszy nawyk': S['Najsłabszy nawyk'] ? (S['Najsłabszy nawyk'].sub || '').replace(' · 30 dni', '') + ': odhaczony w ' + S['Najsłabszy nawyk'].v + '% dni z planu w ostatnich 30 dniach.' : '',
-      'Ten tydzień': wk + '% nawyków odhaczonych od poniedziałku do dziś. W tych samych dniach poprzedniego tygodnia: ' + (wk - 6) + '%.',
-      'Najdłuższa seria': 'Suplementy odhaczane 21 dni z rzędu, od 27.10. To najdłuższa trwająca seria.',
-      'Sen, średnio': S['Sen, średnio'] ? 'Średnio ' + S['Sen, średnio'].v + ' h snu z ostatnich ' + (v.nights || []).length + ' nocy, przy celu 8 h. To o ' + S['Sen, średnio'].d.replace(/^[▼▲] /, '') + (S['Sen, średnio'].d.charAt(0) === '▲' ? ' więcej' : ' mniej') + ' niż w poprzednim okresie.' : '',
-      'Ostatnia noc': 'Noc ' + v.LN.date + ': zaśnięcie ' + v.LN.from + ', pobudka ' + v.LN.to + '. ' + (v.LN.dT.charAt(0) === '−' ? 'Do celu 8 h zabrakło ' + v.LN.dT.slice(1).replace(' do celu', '') + '.' : 'Cel 8 h osiągnięty.')
+      'Dziś': { rows: [{ k: 'Odhaczone dziś', v: done + ' z ' + due }].concat(NW ? [{ k: 'Następny', v: NW[1] }, { k: 'Godzina', v: NW[2] + ' · ' + NW[3] }] : []), note: NW ? '' : v.rdNext + '.' },
+      'Najsłabszy nawyk': SW ? { rows: [{ k: 'Nawyk', v: (SW.sub || '').replace(' · 30 dni', '') }, { k: 'Dni z planu', v: SW.v + '%' }, { k: 'Okres', v: 'ostatnie 30 dni' }], note: '' } : null,
+      'Ten tydzień': { rows: [{ k: 'Od pn do dziś', v: wk + '%' }, { k: 'Poprzedni tydzień', v: (wk - 6) + '%' }], note: 'Odsetek odhaczonych nawyków; poprzedni tydzień w tych samych dniach.' },
+      'Najdłuższa seria': { rows: [{ k: 'Nawyk', v: 'Suplementy' }, { k: 'Dni z rzędu', v: '21' }, { k: 'Od', v: '27.10' }], note: 'To najdłuższa trwająca seria.' },
+      'Sen, średnio': SS ? { rows: [{ k: 'Średnio', v: SS.v + ' h' }, { k: 'Nocy', v: String((v.nights || []).length) }, { k: 'Cel', v: '8 h' }, { k: 'Vs poprzedni okres', v: SS.d.replace(/^[▼▲] /, '') + (SS.d.charAt(0) === '▲' ? ' więcej' : ' mniej') }], note: '' } : null,
+      'Ostatnia noc': { rows: [{ k: 'Noc', v: v.LN.date }, { k: 'Zaśnięcie', v: v.LN.from }, { k: 'Pobudka', v: v.LN.to }, { k: 'Cel 8 h', v: v.LN.dT.charAt(0) === '−' ? 'zabrakło ' + v.LN.dT.slice(1).replace(' do celu', '') : 'osiągnięty' }], note: '' }
     };
-    ro.forEach((x, i) => { x.id = 'hro-' + i; x.tip = TIP[x.k] || x.d; });
+    // zmiana względem poprzedniego okresu: znaczek przy wyniku z dymkiem zamiast linijki na karcie
+    const sUp = !!SS && SS.d.charAt(0) === '▲', sD = SS ? parseInt(SS.d.slice(2), 10) : 0;
+    const sM = SS ? String(SS.v).split(':') : ['0', '0'], sPrev = +sM[0] * 60 + +sM[1] + (sUp ? -sD : sD);
+    const TRI = {
+      'Ten tydzień': ['up', '+6 pkt więcej niż w poprzednim tygodniu', 'Od pn do dziś ' + wk + '% odhaczonych nawyków, w tych samych dniach poprzedniego tygodnia ' + (wk - 6) + '%.'],
+      'Sen, średnio': SS ? [sUp ? 'up' : 'dn', (sUp ? '+' : '−') + sD + ' min ' + (sUp ? 'więcej' : 'mniej') + ' niż w poprzednim okresie', 'Średnio ' + SS.v + ' h z ostatnich ' + (v.nights || []).length + ' nocy, w poprzednim okresie ' + Math.floor(sPrev / 60) + ':' + String(sPrev % 60).padStart(2, '0') + ' h.'] : null
+    };
+    ro.forEach((x, i) => { x.id = 'hro-' + i; const t = TIP[x.k] || { rows: [], note: x.d }; x.rows = t.rows; x.note = t.note;
+      const tr = TRI[x.k]; x.tri = !!tr; x.triC = 'cmp-tri' + (tr && tr[0] === 'dn' ? ' dn' : ''); x.triH = tr ? tr[1] : ''; x.triD = tr ? tr[2] : ''; if (tr) x.d = ''; });
     return Object.assign(v, { ro, lead: v.isEmpty ? 'Nowe konto · dodaj pierwszy nawyk albo zapisz sen' : v.heroT + ' · ' + v.rdNext.charAt(0).toLowerCase() + v.rdNext.slice(1), slN: String((v.nights || []).length) });
   }
 

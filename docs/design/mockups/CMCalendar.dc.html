@@ -143,7 +143,11 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .ev small{font-size:11px;line-height:14px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev.short{padding:3px 8px;justify-content:center}
 .ev.wo{border-style:dashed;background:#fff !important}
-.ev.done{opacity:.72}
+.ev.done,.ev.no{opacity:.72}
+.chipb[aria-pressed="true"]:hover,.chipb[aria-checked="true"]:hover{background:#27272a}
+.chipb.free::before{content:"";width:6px;height:6px;border-radius:2px;background:#3f7350}
+.chipb.free[aria-pressed="true"]::before{background:#86cfa0}
+.nb-own{display:flex;flex-direction:column;gap:8px;margin-top:4px;padding:12px;border:1px solid var(--bd);border-radius:8px;background:rgba(0,0,0,.02)}
 .ev.live{box-shadow:0 0 0 2px #3f7350}
 .ev.drag{opacity:.35}
 @keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
@@ -159,6 +163,17 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .tks li{display:flex;align-items:center;gap:8px;padding:6px 4px;border-radius:6px;font-size:13px}
 .tks li:hover{background:#fafafa}
 .tks li.dn span{color:#71717a;text-decoration:line-through}
+.cfm{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}
+.cfm .btn{justify-content:center;gap:6px}
+.tks li span{transition:color .2s}
+.tks .chk{transition:background .15s,border-color .15s}
+.tks li.fl0 .chk svg,.tks li.fl1 .chk svg{animation:ckpop .35s cubic-bezier(.34,1.56,.64,1)}
+.tks li.fl0{animation:tkfl0 1.2s ease-out}
+.tks li.fl1{animation:tkfl1 1.2s ease-out}
+@keyframes ckpop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:none}}
+@keyframes tkfl0{0%{background:rgba(63,115,80,.14)}100%{background:transparent}}
+@keyframes tkfl1{0%{background:rgba(63,115,80,.14)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.tks li,.tks li .chk svg{animation:none}}
 .chk{width:18px;height:18px;border-radius:5px;border:1.5px solid #c4c4cc;background:#fff;display:grid;place-items:center;color:transparent;cursor:pointer;padding:0;flex:none}
 .chk[aria-pressed="true"]{background:#3f7350;border-color:#3f7350;color:#fff}
 .pf{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:12px;border-top:1px solid #f0f0f2}
@@ -199,6 +214,11 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .ag-d h3{margin:0;font-size:13px;font-weight:500}
 .ag-i{display:flex;align-items:center;gap:12px;padding:7px 10px;border-radius:8px;cursor:pointer;border:0;background:transparent;width:100%;text-align:left;font:inherit}
 .ag-i:hover{background:#fafafa}
+.ag-w{position:relative}
+.ag-i[aria-expanded="true"]{background:#f4f4f5}
+.cal.ag{overflow:visible}
+.ag-d .popv{z-index:31}
+.ag-d .popv h3{margin:6px 0 2px;font-family:inherit;font-size:16px;line-height:22px;font-weight:500;letter-spacing:0;text-transform:none;color:inherit}
 .ag-i .t{width:96px;font-size:13px;color:#52525b}
 .ag-i .nm{font-weight:500;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
@@ -550,7 +570,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
                 <sc-if value="{{c.hasPast}}" hint-placeholder-val="{{false}}"><div class="past" style="{{c.pastS}}"></div></sc-if>
                 <sc-for list="{{c.cells}}" as="x" hint-placeholder-count="16"><div class="{{x.cls}}" onClick="{{x.click}}" onDragOver="{{x.over}}" onDragLeave="{{x.leave}}" onDrop="{{x.drop}}"></div></sc-for>
                 <sc-for list="{{c.evs}}" as="e" hint-placeholder-count="3"><button type="button" class="{{e.cls}}" style="{{e.s}}" draggable="true" onDragStart="{{e.ds}}" onDragEnd="{{dragEnd}}" onClick="{{e.open}}" aria-expanded="{{e.exp}}" aria-label="{{e.aria}}">
-                  <b><sc-if value="{{e.isLive}}" hint-placeholder-val="{{false}}"><span class="pulse" aria-hidden="true"></span></sc-if><sc-if value="{{e.isOk}}" hint-placeholder-val="{{false}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M20 6 9 17l-5-5"/></svg></sc-if><sc-if value="{{e.isPend}}" hint-placeholder-val="{{false}}"><span class="dot" style="background: #e2b93b" aria-hidden="true"></span></sc-if><sc-if value="{{e.isWo}}" hint-placeholder-val="{{false}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg></sc-if><span class="tt">{{e.t}}</span></b>
+                  <b><sc-if value="{{e.isLive}}" hint-placeholder-val="{{false}}"><span class="pulse" aria-hidden="true"></span></sc-if><sc-if value="{{e.isOk}}" hint-placeholder-val="{{false}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M20 6 9 17l-5-5"/></svg></sc-if><sc-if value="{{e.isNo}}" hint-placeholder-val="{{false}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#b42318" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></sc-if><sc-if value="{{e.isPend}}" hint-placeholder-val="{{false}}"><span class="dot" style="background: #e2b93b" aria-hidden="true"></span></sc-if><sc-if value="{{e.isWo}}" hint-placeholder-val="{{false}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg></sc-if><span class="tt">{{e.t}}</span></b>
                   <sc-if value="{{e.tall}}" hint-placeholder-val="{{true}}"><small class="num">{{e.tm}}</small></sc-if>
                 </button></sc-for>
                 <sc-if value="{{c.isToday}}" hint-placeholder-val="{{false}}"><div class="nowl" style="{{nowS}}"></div><span class="nowt num" style="{{nowS}}">16:20</span></sc-if>
@@ -568,9 +588,10 @@ a{color:#2f5239}a:hover{color:#1f3a28}
                   <sc-for list="{{O.tasks}}" as="t" hint-placeholder-count="2"><li class="{{t.c}}"><button type="button" class="chk" aria-pressed="{{t.p}}" aria-label="{{t.lbl}}" onClick="{{t.tog}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><span>{{t.t}}</span></li></sc-for>
                 </ul>
                 <sc-if value="{{O.noTasks}}" hint-placeholder-val="{{false}}"><p class="sm mut" style="margin: 10px 0 0">{{O.empty}}</p></sc-if>
+                <sc-if value="{{O.pend}}" hint-placeholder-val="{{false}}"><div class="cfm"><button type="button" class="btn s p" onClick="{{O.ok}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Zrobione</button><button type="button" class="btn s" onClick="{{O.no}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Niezrobione</button></div></sc-if>
                 <div class="pf">
                   <sc-if value="{{O.editable}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Zadanie</button><button type="button" class="btn s" onClick="{{O.edit}}">Edytuj</button><button type="button" class="btn s g" style="color: #b42318" onClick="{{O.del}}">Usuń</button></sc-if>
-                  <sc-if value="{{O.ro}}" hint-placeholder-val="{{false}}"><span class="xs mut">Trening z modułu Sport. Edytujesz go w Sporcie.</span></sc-if>
+                  <sc-if value="{{O.ro}}" hint-placeholder-val="{{false}}"><a href="CMSport.dc.html" class="btn s">Przejdź do treningu</a></sc-if>
                 </div>
               </div>
             </sc-if>
@@ -610,9 +631,10 @@ a{color:#2f5239}a:hover{color:#1f3a28}
                     <sc-for list="{{m.P.tasks}}" as="t" hint-placeholder-count="2"><li class="{{t.c}}"><button type="button" class="chk" aria-pressed="{{t.p}}" aria-label="{{t.lbl}}" onClick="{{t.tog}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><span>{{t.t}}</span></li></sc-for>
                   </ul>
                   <sc-if value="{{m.P.noTasks}}" hint-placeholder-val="{{false}}"><p class="sm mut" style="margin: 10px 0 0">{{m.P.empty}}</p></sc-if>
+                  <sc-if value="{{m.P.pend}}" hint-placeholder-val="{{false}}"><div class="cfm"><button type="button" class="btn s p" onClick="{{m.P.ok}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Zrobione</button><button type="button" class="btn s" onClick="{{m.P.no}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Niezrobione</button></div></sc-if>
                   <div class="pf">
                     <sc-if value="{{m.P.editable}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Zadanie</button><button type="button" class="btn s" onClick="{{m.P.edit}}">Edytuj</button><button type="button" class="btn s g" style="color: #b42318" onClick="{{m.P.del}}">Usuń</button></sc-if>
-                    <sc-if value="{{m.P.ro}}" hint-placeholder-val="{{false}}"><span class="xs mut">Trening z modułu Sport. Edytujesz go w Sporcie.</span></sc-if>
+                    <sc-if value="{{m.P.ro}}" hint-placeholder-val="{{false}}"><a href="CMSport.dc.html" class="btn s">Przejdź do treningu</a></sc-if>
                   </div>
                 </div>
               </sc-if>
@@ -635,7 +657,24 @@ a{color:#2f5239}a:hover{color:#1f3a28}
         <div class="cal ag">
           <sc-for list="{{agenda}}" as="g" hint-placeholder-count="7"><div class="ag-d">
             <div><h3>{{g.wd}}</h3><span class="xs mut num">{{g.date}}</span></div>
-            <div><sc-for list="{{g.items}}" as="e" hint-placeholder-count="3"><button type="button" class="ag-i" onClick="{{e.openAg}}"><span class="t num">{{e.tm}}</span><span class="dot" style="{{e.dotS}}"></span><b class="nm">{{e.t}}</b><span class="pill" style="{{e.stS}}">{{e.stTxt}}</span></button></sc-for></div>
+            <div><sc-for list="{{g.items}}" as="e" hint-placeholder-count="3"><div class="ag-w"><button type="button" class="ag-i" onClick="{{e.openAg}}" aria-expanded="{{e.exp}}"><span class="t num">{{e.tm}}</span><span class="dot" style="{{e.dotS}}"></span><b class="nm">{{e.t}}</b><span class="pill" style="{{e.stS}}">{{e.stTxt}}</span></button><sc-if value="{{e.isOpen}}" hint-placeholder-val="{{false}}">
+              <div class="popv" role="dialog" aria-label="{{O.t}}" style="{{O.pos}}">
+                <button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closePop}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+                <span class="pill" style="{{O.pillS}}"><i></i>{{O.c}}</span>
+                <h3>{{O.t}}</h3>
+                <span class="sm mut num">{{O.when}}</span>
+                <sc-if value="{{O.hasSt}}" hint-placeholder-val="{{false}}"><div style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px"><span class="pill" style="{{O.stS}}"><i></i>{{O.st}}</span><sc-if value="{{O.rec}}" hint-placeholder-val="{{false}}"><span class="pill" style="background: #f4f4f5; color: #52525b">co tydzień</span></sc-if><sc-if value="{{O.one}}" hint-placeholder-val="{{false}}"><span class="pill" style="background: #f4f4f5; color: #52525b">jednorazowy</span></sc-if></div></sc-if>
+                <ul class="tks">
+                  <sc-for list="{{O.tasks}}" as="t" hint-placeholder-count="2"><li class="{{t.c}}"><button type="button" class="chk" aria-pressed="{{t.p}}" aria-label="{{t.lbl}}" onClick="{{t.tog}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><span>{{t.t}}</span></li></sc-for>
+                </ul>
+                <sc-if value="{{O.noTasks}}" hint-placeholder-val="{{false}}"><p class="sm mut" style="margin: 10px 0 0">{{O.empty}}</p></sc-if>
+                <sc-if value="{{O.pend}}" hint-placeholder-val="{{false}}"><div class="cfm"><button type="button" class="btn s p" onClick="{{O.ok}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Zrobione</button><button type="button" class="btn s" onClick="{{O.no}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Niezrobione</button></div></sc-if>
+                <div class="pf">
+                  <sc-if value="{{O.editable}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Zadanie</button><button type="button" class="btn s" onClick="{{O.edit}}">Edytuj</button><button type="button" class="btn s g" style="color: #b42318" onClick="{{O.del}}">Usuń</button></sc-if>
+                  <sc-if value="{{O.ro}}" hint-placeholder-val="{{false}}"><a href="CMSport.dc.html" class="btn s">Przejdź do treningu</a></sc-if>
+                </div>
+              </div>
+            </sc-if></div></sc-for></div>
           </div></sc-for>
         </div>
       </sc-if>
@@ -711,6 +750,26 @@ a{color:#2f5239}a:hover{color:#1f3a28}
         <span class="xs mut">{{SC.note}}</span>
       </div>
       <div class="dlg-f"><button type="button" class="btn" onClick="{{closeSc}}">Anuluj</button><button type="button" class="{{SC.btnC}}" onClick="{{SC.apply}}">{{SC.btn}}</button></div>
+    </div>
+  </sc-if>
+
+  <!-- shadcn Dialog + RadioGroup: niezrobione — zostaw albo przenieś (jak na Dziś) -->
+  <sc-if value="{{nbOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" aria-hidden="true" onClick="{{closeNb}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="nb-t" onKeyDown="{{escAll}}">
+      <div class="dlg-h">
+        <div><h2 id="nb-t">{{NB.t}} — niezrobione?</h2><p class="sm mut num">{{NB.sub}}</p></div>
+        <button type="button" class="btn ic g" aria-label="Zamknij" onClick="{{closeNb}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      </div>
+      <div class="dlg-b">
+        <div class="opts" role="radiogroup" aria-label="Co zrobić z blokiem">
+          <button type="button" role="radio" class="opt" aria-checked="{{NB.pL}}" onClick="{{NB.chL}}"><span class="rd" aria-hidden="true"></span><span><b>Zostaw jako niezrobiony</b><span class="sub">Zostanie w historii i w statystykach jako niezrobiony.</span></span></button>
+          <button type="button" role="radio" class="opt" aria-checked="{{NB.pM}}" onClick="{{NB.chM}}"><span class="rd" aria-hidden="true"></span><span><b>Przenieś na inny termin</b><span class="sub">Podpowiadamy wolne miejsca w kalendarzu.</span></span></button>
+        </div>
+        <sc-if value="{{NB.lv}}" hint-placeholder-val="{{false}}"><span class="lbl" style="margin-top: 8px">Powód (opcjonalnie)</span><div class="chips"><sc-for list="{{NB.reasons}}" as="o" hint-placeholder-count="4"><button type="button" class="chipb" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div></sc-if>
+        <sc-if value="{{NB.mo}}" hint-placeholder-val="{{true}}"><sc-if value="{{NB.mixed}}" hint-placeholder-val="{{true}}"><span class="lbl" style="margin-top: 8px">Co przenieść?</span><div class="chips" role="radiogroup" aria-label="Co przenieść"><sc-for list="{{NB.whats}}" as="o" hint-placeholder-count="2"><button type="button" role="radio" class="chipb" aria-checked="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div></sc-if><span class="lbl" style="margin-top: 8px">Propozycje</span><div class="opts" role="radiogroup" aria-label="Nowy termin"><sc-for list="{{NB.slots}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" class="slot" aria-checked="{{o.p}}" onClick="{{o.go}}"><span class="rd" aria-hidden="true"></span><span><b class="num">{{o.t}}</b><span class="sub">{{o.m}}</span></span></button></sc-for><button type="button" role="radio" class="slot" aria-checked="{{NB.pO}}" onClick="{{NB.own}}"><span class="rd" aria-hidden="true"></span><span><b>Własny termin</b><span class="sub">Wybierz dzień i godzinę startu.</span></span></button></div><sc-if value="{{NB.isOwn}}" hint-placeholder-val="{{false}}"><div class="nb-own"><span class="lbl">Dzień</span><div class="chips"><sc-for list="{{NB.days}}" as="o" hint-placeholder-count="6"><button type="button" class="chipb" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div><span class="lbl">Start · kropka = wolne w kalendarzu</span><div class="chips"><sc-for list="{{NB.times}}" as="o" hint-placeholder-count="6"><button type="button" class="{{o.c}}" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div><span class="xs mut num">{{NB.endT}}</span></div></sc-if></sc-if>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeNb}}">Anuluj</button><button type="button" class="btn p" onClick="{{NB.ok}}">{{NB.okT}}</button></div>
     </div>
   </sc-if>
 
@@ -865,8 +924,10 @@ class Component extends DCLogic {
       { n: 'Spotify', amt: '23,99 zł', cat: 'Muzyka', d: 5, dom: 21, next: '21 grudnia' }
     ];
 
-    const mv = st.mv || {}, del = st.del || {}, tk = st.tk || {}, added = st.added || [], ed = st.ed || {};
+    const mv = st.mv || {}, del = st.del || {}, tk = st.tk || {}, added = st.added || [], ed = st.ed || {}, tkF = st.tkF || {};
     const snap = () => ({ mv, del, ed, added, re, cats });
+    // potwierdzenie bloku „Do potwierdzenia” prosto z okienka, z Cofnij w toaście
+    const confirmSt = (b, s) => s === 'no' ? set({ nb: { id: b.id }, open: null, mo: null }) : set({ ed: Object.assign({}, ed, { [b.id]: Object.assign({}, ed[b.id] || {}, { st: s }) }), toast: '„' + b.t + '” — ' + (s === 'ok' ? 'zrobione' : 'niezrobione'), last: snap() });
     const own = BASE.concat(added).filter((b) => !del[b.id]).map((b) => Object.assign({}, b, ed[b.id] || {}, mv[b.id] || {}));
     const all = own.concat(wo ? WO : []);
     const fmt = (x) => { const h = Math.floor(x + 1e-6), m = Math.round((x - h) * 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };
@@ -874,6 +935,53 @@ class Component extends DCLogic {
     const WD = ['pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.', 'niedz.'];
     const WDL = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
     const DN = [16, 17, 18, 19, 20, 21, 22];
+    // okno „niezrobione — zostaw albo przenieś” (jak na Dziś), otwierane z „Niezrobione” w okienku bloku
+    const REASONS = ['Brak czasu', 'Zmęczenie', 'Coś wypadło', 'Zapomniałem'];
+    const nbS = st.nb || null;
+    let NB = null;
+    const nbB = nbS && own.find((x) => x.id === nbS.id);
+    if (nbB) {
+      const b = nbB, ch = nbS.ch || 'move', dur = b.e - b.s, slot = nbS.slot || 0;
+      const upd = (o) => set({ nb: Object.assign({}, nbS, o) });
+      const busy = (d, s, e) => own.concat(WO).some((x) => x.id !== b.id && x.d === d && x.s < e && s < x.e);
+      const cand = [];
+      for (let d = TODAY; d < 7 && cand.length < 3; d++) {
+        const hs = (d === TODAY ? [18, 20] : [b.s, 18, 10]).filter((s) => (d > TODAY || s > NOW) && s + dur <= H1);
+        const s = hs.find((s) => !busy(d, s, s + dur));
+        if (s !== undefined) cand.push({ d, s });
+      }
+      const day = (c) => (c.d === TODAY ? 'Dziś' : c.d === TODAY + 1 ? 'Jutro' : WDL[c.d]) + ', ' + DN[c.d] + '.11';
+      // własny termin: dzień i godzina startu, kropka = wolne w kalendarzu
+      const TIMES = [7, 10, 13, 15, 17.5, 20].filter((s) => s + dur <= H1);
+      const oD = nbS.oD === undefined ? Math.min(6, TODAY + 1) : nbS.oD, oS = nbS.oS === undefined ? 15 : nbS.oS;
+      const isOwn = slot === 'own';
+      const pick = isOwn ? { d: oD, s: oS } : cand[slot];
+      // co przenieść: tylko niezrobione zadania albo cały blok (gdy część zadań jest zrobiona)
+      const tDone = (t) => { const k = b.id + ':' + t.id; return tk[k] !== undefined ? tk[k] : t.d; };
+      const left = b.tasks.filter((t) => !tDone(t));
+      const mixed = left.length > 0 && left.length < b.tasks.length;
+      const what = mixed ? (nbS.what || 'rest') : 'all';
+      const setSt = (s) => Object.assign({}, ed, { [b.id]: Object.assign({}, ed[b.id] || {}, { st: s }) });
+      NB = {
+        t: b.t, sub: WDL[b.d] + ', ' + DN[b.d] + ' listopada · ' + fmt(b.s) + '–' + fmt(b.e) + ' · ' + b.c,
+        pL: ch === 'leave' ? 'true' : 'false', pM: ch === 'move' ? 'true' : 'false',
+        chL: () => upd({ ch: 'leave' }), chM: () => upd({ ch: 'move' }), lv: ch === 'leave', mo: ch === 'move',
+        reasons: REASONS.map((r) => ({ t: r, p: nbS.why === r ? 'true' : 'false', go: () => upd({ why: nbS.why === r ? null : r }) })),
+        slots: cand.map((c, j) => ({ t: day(c) + ' · ' + fmt(c.s) + '–' + fmt(c.s + dur), m: j === 0 ? 'Najbliższe wolne miejsce w kalendarzu' : 'Wolne w kalendarzu', p: slot === j ? 'true' : 'false', go: () => upd({ slot: j }) })),
+        pO: isOwn ? 'true' : 'false', own: () => upd({ slot: 'own' }), isOwn,
+        days: [0, 1, 2, 3, 4, 5, 6].filter((d) => d >= TODAY).map((d) => ({ t: (d === TODAY ? 'dziś, ' : d === TODAY + 1 ? 'jutro, ' : '') + WD[d] + ' ' + DN[d] + '.11', p: oD === d ? 'true' : 'false', go: () => upd({ oD: d }) })),
+        times: TIMES.map((s) => ({ t: fmt(s), c: 'chipb' + (busy(oD, s, s + dur) || (oD === TODAY && s < NOW) ? '' : ' free'), p: oS === s ? 'true' : 'false', go: () => upd({ oS: s }) })),
+        endT: 'do ' + fmt(oS + dur) + ' · ' + (dur >= 1 ? Math.floor(dur) + ' h' : '') + (dur % 1 ? ' ' + Math.round((dur % 1) * 60) + ' min' : '') + ', tyle co blok' + (busy(oD, oS, oS + dur) ? ' · nachodzi na inny blok' : ''),
+        mixed, whats: [['rest', 'Tylko niezrobione zadania (' + left.length + ')'], ['all', 'Cały blok']].map(([w, tt]) => ({ t: tt, p: what === w ? 'true' : 'false', go: () => upd({ what: w }) })),
+        okT: ch === 'leave' ? 'Zostaw jako niezrobiony' : pick ? (what === 'rest' ? 'Przenieś zadania na ' : 'Przenieś na ') + day(pick).split(',')[0].toLowerCase() + ', ' + fmt(pick.s) : 'Przenieś',
+        ok: () => ch === 'leave'
+          ? set({ nb: null, ed: setSt('no'), toast: '„' + b.t + '” niezrobione' + (nbS.why ? ' · ' + nbS.why.toLowerCase() : ''), last: snap() })
+          : !pick ? null
+          : what === 'rest'
+          ? set({ nb: null, ed: setSt('no'), added: added.concat({ id: 'n' + Date.now(), d: pick.d, s: pick.s, e: pick.s + dur, t: b.t, c: b.c, st: 'plan', tasks: left.map((t, j) => ({ id: j, t: t.t, d: false })) }), toast: left.length + ' ' + (left.length === 1 ? 'zadanie' : left.length < 5 ? 'zadania' : 'zadań') + ' z „' + b.t + '” przeniesione na ' + day(pick) + ' ' + fmt(pick.s), last: snap() })
+          : set({ nb: null, ed: setSt('plan'), mv: Object.assign({}, mv, { [b.id]: { d: pick.d, s: pick.s, e: pick.s + dur } }), toast: '„' + b.t + '” przeniesione na ' + day(pick) + ' ' + fmt(pick.s), last: snap() })
+      };
+    }
     const wdOf = (dom) => (dom + 5) % 7;
     const dayTxt = (dom) => WD[wdOf(dom)] + ' ' + dom + ' lis';
     const STX = { ok: 'Zrobione', no: 'Niezrobione', pend: 'Do potwierdzenia', live: 'Trwa', plan: 'Zaplanowane' };
@@ -916,12 +1024,12 @@ class Component extends DCLogic {
       const evs = all.filter((b) => b.d === d).map((b, i) => {
         const C = catOf(b.c);
         const top = (b.s - H0) * RH + 1, hgt = Math.max(22, (b.e - b.s) * RH - 3);
-        const cls = 'ev' + (hgt < 34 ? ' short' : '') + (b.wo ? ' wo' : '') + (b.st === 'ok' ? ' done' : '') + (b.st === 'live' ? ' live' : '') + (st.drag === b.id ? ' drag' : '');
+        const cls = 'ev' + (hgt < 34 ? ' short' : '') + (b.wo ? ' wo' : '') + (b.st === 'ok' ? ' done' : '') + (b.st === 'no' ? ' no' : '') + (b.st === 'live' ? ' live' : '') + (st.drag === b.id ? ' drag' : '');
         return {
           t: b.t, tm: fmt(b.s) + '–' + fmt(b.e) + (b.src ? ' · ' + b.src : ''),
           tall: hgt >= 40, cls,
           s: 'top:' + top + 'px;height:' + hgt + 'px;background:' + C.bg + ';border-color:' + (b.wo ? C.dot : C.bd) + ';color:' + C.ink + ';animation-delay:' + (anim ? (ci * 40 + i * 30) : 0) + 'ms',
-          isLive: b.st === 'live', isOk: b.st === 'ok' && !b.wo, isPend: b.st === 'pend', isWo: !!b.wo,
+          isLive: b.st === 'live', isOk: b.st === 'ok' && !b.wo, isPend: b.st === 'pend', isNo: b.st === 'no', isWo: !!b.wo,
           exp: open === b.id ? 'true' : 'false',
           aria: b.t + ', ' + WDL[d] + ' ' + fmt(b.s) + '–' + fmt(b.e) + ', ' + STX[b.st],
           ds: (e) => { if (e && e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', b.id); } catch (x) {} } set({ drag: b.id, open: null }); },
@@ -938,7 +1046,7 @@ class Component extends DCLogic {
     });
 
     let O = {}, popOn = false;
-    if (open && (view === 'week' || view === 'day')) {
+    if (open && (view === 'week' || view === 'day' || view === 'agenda')) {
       const b = all.find((x) => x.id === open);
       const ci = b ? dayIdx.indexOf(b.d) : -1;
       if (b && ci >= 0) {
@@ -950,7 +1058,7 @@ class Component extends DCLogic {
         const left = n === 1 ? 'calc(100% - 320px)' : right ? 'calc(64px + ' + colW + ' * ' + (ci + 1) + ' + 8px)' : 'calc(64px + ' + colW + ' * ' + ci + ' - 308px)';
         const tasks = b.tasks.map((t) => {
           const k = b.id + ':' + t.id; const dn = tk[k] !== undefined ? tk[k] : t.d;
-          return { t: t.t, c: dn ? 'dn' : '', p: dn ? 'true' : 'false', lbl: (dn ? 'Odznacz: ' : 'Zaznacz: ') + t.t, tog: () => set({ tk: Object.assign({}, tk, { [k]: !dn }) }) };
+          return { t: t.t, c: (dn ? 'dn' : '') + (dn && tkF.k === k ? ' fl' + (tkF.n % 2) : ''), p: dn ? 'true' : 'false', lbl: (dn ? 'Odznacz: ' : 'Zaznacz: ') + t.t, tog: () => set({ tk: Object.assign({}, tk, { [k]: !dn }), tkF: { k: k, n: (tkF.n || 0) + 1 } }) };
         });
         O = {
           t: b.t, c: b.wo ? 'Trening' : b.c,
@@ -960,7 +1068,8 @@ class Component extends DCLogic {
           tasks, noTasks: tasks.length === 0,
           empty: b.wo ? 'Szczegóły treningu są w module Sport.' : 'Brak zadań. Dodaj pierwsze.',
           editable: !b.wo, ro: !!b.wo,
-          pos: 'top:' + Math.max(8, (b.s - H0) * RH - 10) + 'px;left:' + left,
+          pend: b.st === 'pend', ok: () => confirmSt(b, 'ok'), no: () => confirmSt(b, 'no'),
+          pos: view === 'agenda' ? 'top:calc(100% + 4px);left:96px' : 'top:' + Math.max(8, (b.s - H0) * RH - 10) + 'px;left:' + left,
           edit: () => openEdit(b, DN[b.d]),
           del: () => askDel(b, DN[b.d])
         };
@@ -1006,7 +1115,7 @@ class Component extends DCLogic {
           const tasks = b.tasks.map((t) => {
             const k = isCur ? b.id + ':' + t.id : 'd' + dom + ':' + b.id + ':' + t.id;
             const dn = tk[k] !== undefined ? tk[k] : (isCur ? t.d : past);
-            return { t: t.t, c: dn ? 'dn' : '', p: dn ? 'true' : 'false', lbl: (dn ? 'Odznacz: ' : 'Zaznacz: ') + t.t, tog: () => set({ tk: Object.assign({}, tk, { [k]: !dn }) }) };
+            return { t: t.t, c: (dn ? 'dn' : '') + (dn && tkF.k === k ? ' fl' + (tkF.n % 2) : ''), p: dn ? 'true' : 'false', lbl: (dn ? 'Odznacz: ' : 'Zaznacz: ') + t.t, tog: () => set({ tk: Object.assign({}, tk, { [k]: !dn }), tkF: { k: k, n: (tkF.n || 0) + 1 } }) };
           });
           MP = {
             t: b.t, c: b.wo ? 'Trening' : b.c, pillS: 'background:' + C.bg + ';color:' + C.ink,
@@ -1015,6 +1124,7 @@ class Component extends DCLogic {
             tasks, noTasks: tasks.length === 0,
             empty: b.wo ? 'Szczegóły treningu są w module Sport.' : 'Brak zadań. Dodaj pierwsze.',
             editable: !b.wo, ro: !!b.wo,
+            pend: stt === 'pend', ok: () => confirmSt(b, 'ok'), no: () => confirmSt(b, 'no'),
             pos: (wd < 5 ? 'left:calc(100% - 6px);' : 'right:calc(100% - 6px);') + (i >= 28 ? 'bottom:6px' : 'top:6px'),
             edit: () => openEdit(b, dom),
             del: () => askDel(b, dom)
@@ -1053,7 +1163,8 @@ class Component extends DCLogic {
       items: all.filter((b) => b.d === d).sort((a, b) => a.s - b.s).map((b) => ({
         t: b.t, tm: fmt(b.s) + '–' + fmt(b.e), dotS: 'background:' + catOf(b.c).dot,
         stTxt: b.wo ? 'Trening' : STX[b.st], stS: b.wo ? 'background:#fff1e8;color:#9a3412' : STS[b.st],
-        openAg: () => set({ view: 'week', open: b.id })
+        // w agendzie klik otwiera to samo okienko bloku co w tygodniu, pod wierszem
+        openAg: () => set({ open: open === b.id ? null : b.id }), isOpen: popOn && open === b.id, exp: open === b.id ? 'true' : 'false'
       }))
     }));
 
@@ -1210,7 +1321,7 @@ class Component extends DCLogic {
     const closeAll = () => {
       if (cd) return set({ cd: null });
       if (pk) return set({ pk: null });
-      set({ bd: null, sc: null });
+      set({ bd: null, sc: null, nb: null });
     };
 
     const last = st.last;
@@ -1234,6 +1345,7 @@ class Component extends DCLogic {
       pkOn: !!(bd && pk), pkCal, pkTime, pkDays, pkTimes, pkLbl, pkS, closePk: () => { if (pk) set({ pk: null }); },
       pkToday: () => bd && set({ bd: Object.assign({}, bd, { dom: 17 }), pk: null }), pkTomorrow: () => bd && set({ bd: Object.assign({}, bd, { dom: 18 }), pk: null }),
       scOn: !!sc, SC, closeSc: () => set({ sc: null }),
+      nbOn: !!NB, NB: NB || {}, closeNb: () => set({ nb: null }),
       cdOn: !!cd, CD, closeCd: () => set({ cd: null }),
       demo, demoOpen: !st.demoC, demoLbl: st.demoC ? 'Pokaż pasek prototypu' : 'Zwiń pasek prototypu', demoIc: st.demoC ? '‹' : '›', togDemo: () => set({ demoC: !st.demoC }),
       demoScope: () => set({ view: 'week', open: null, bd: null, cd: null, sc: { mode: 'edit', id: 'b2', patch: { s: 11, e: 13.5 }, choice: 'one' } }),

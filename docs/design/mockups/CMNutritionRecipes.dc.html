@@ -738,6 +738,14 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .ro-tip::before{content:"";position:absolute;left:20px;top:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
 .sx-roc:last-child .ro-tip{left:auto;right:12px}.sx-roc:last-child .ro-tip::before{left:auto;right:20px}
 .sx-roc:hover .ro-tip,.sx-roc:focus-visible .ro-tip{display:flex}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską (.tnote, bo .tn jest już zajęte) */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .tnote{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
+.ro-tip:not(:has(.tt)) .tnote{margin-top:0;padding-top:0;border-top:0}
 .sx-ro{z-index:5}
 /* tabela w panelu (jak w Archiwum nawyków) */
 .sx-tt{width:100%;border-collapse:collapse;font-size:14px}
@@ -1185,7 +1193,7 @@ tr:hover .nr-nm b{text-decoration:underline;text-underline-offset:3px}
           <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" aria-hidden="true"><i style="{{r.barS}}"></i></span></sc-if>
           <span class="sx-rod">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="tnote">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1532,12 +1540,12 @@ class Component extends DCLogic {
     const fast = RM.slice().sort((a, b) => a.time - b.time)[0], slow = RM.slice().sort((a, b) => b.time - a.time)[0];
     const short = (t) => t.split(' ')[0];
     const ro = [
-      { k: 'Przepisy', v: String(ALL.length), u: 'w bazie', d: favL.length + ' ' + plural(favL.length, 'ulubiony', 'ulubione', 'ulubionych') + ' · 4 posiłki', sub: 'makro ze składników', tip: 'Każdy przepis to produkty z gramami. Kcal i B/T/W na porcję liczą się same.' },
-      { k: 'Produkty', v: String(PR.length), u: 'na 100 g', d: usedN + ' w przepisach', sub: (PR.length - usedN) + ' ' + plural(PR.length - usedN, 'czeka', 'czekają', 'czeka') + ' na użycie', tip: 'Własna baza z etykiet: kcal i makro na 100 g albo 100 ml. Zmiana produktu przelicza przepisy.' },
-      { k: 'Ulubione', v: String(favL.length), u: plural(favL.length, 'przepis', 'przepisy', 'przepisów'), d: favL.slice(0, 2).map((r) => short(r.t)).join(', ') + (favL.length > 2 ? ' +' + (favL.length - 2) : '') || '—', sub: 'gwiazdka w tabeli', tip: 'Ulubione mają własną zakładkę i są pierwsze w „Dodaj posiłek” na Dziś.' },
-      { k: 'Najczęściej', v: short(topR[0].t), vC: 'txt', u: topR[0].n + '×', d: 'w listopadzie', sub: 'potem ' + short(topR[1].t) + ' ' + topR[1].n + '×', tip: 'Liczymy posiłki odhaczone jako zjedzone na Dziś, od 1 listopada.' },
-      { k: 'Śr. białko / porcję', v: String(Math.round(avgB)), u: 'g', bar: true, barS: 'width:' + Math.min(100, avgB / 40 * 100).toFixed(1) + '%', d: 'cel na posiłek: 40 g', sub: '160 g ÷ 4 posiłki', tip: 'Średnia ze wszystkich przepisów, na 1 porcję. Cel dzienny białka: 160 g.' },
-      { k: 'Śr. czas', v: String(Math.round(avgT)), u: 'min', d: 'od ' + fast.time + ' do ' + slow.time + ' min', sub: 'najszybszy: ' + short(fast.t), tip: 'Czas przygotowania z przepisu, bez czekania na piekarnik.' }
+      { k: 'Przepisy', v: String(ALL.length), u: 'w bazie', d: favL.length + ' ' + plural(favL.length, 'ulubiony', 'ulubione', 'ulubionych') + ' · 4 posiłki', sub: 'makro ze składników', rows: [], note: 'Każdy przepis to produkty z gramami. Kcal i B/T/W na porcję liczą się same.' },
+      { k: 'Produkty', v: String(PR.length), u: 'na 100 g', d: usedN + ' w przepisach', sub: (PR.length - usedN) + ' ' + plural(PR.length - usedN, 'czeka', 'czekają', 'czeka') + ' na użycie', rows: [{ k: 'Kcal i makro', v: 'na 100 g albo 100 ml' }], note: 'Własna baza z etykiet. Zmiana produktu przelicza przepisy.' },
+      { k: 'Ulubione', v: String(favL.length), u: plural(favL.length, 'przepis', 'przepisy', 'przepisów'), d: favL.slice(0, 2).map((r) => short(r.t)).join(', ') + (favL.length > 2 ? ' +' + (favL.length - 2) : '') || '—', sub: 'gwiazdka w tabeli', rows: [], note: 'Ulubione mają własną zakładkę i są pierwsze w „Dodaj posiłek” na Dziś.' },
+      { k: 'Najczęściej', v: short(topR[0].t), vC: 'txt', u: topR[0].n + '×', d: 'w listopadzie', sub: 'potem ' + short(topR[1].t) + ' ' + topR[1].n + '×', rows: [{ k: 'Liczone od', v: '1 listopada' }], note: 'Liczymy posiłki odhaczone jako zjedzone na Dziś.' },
+      { k: 'Śr. białko / porcję', v: String(Math.round(avgB)), u: 'g', bar: true, barS: 'width:' + Math.min(100, avgB / 40 * 100).toFixed(1) + '%', d: 'cel na posiłek: 40 g', sub: '160 g ÷ 4 posiłki', rows: [{ k: 'Cel dzienny białka', v: '160 g' }], note: 'Średnia ze wszystkich przepisów, na 1 porcję.' },
+      { k: 'Śr. czas', v: String(Math.round(avgT)), u: 'min', d: 'od ' + fast.time + ' do ' + slow.time + ' min', sub: 'najszybszy: ' + short(fast.t), rows: [], note: 'Czas przygotowania z przepisu, bez czekania na piekarnik.' }
     ].map((r, i) => Object.assign({ id: 'ro-' + i, vC: 'cu', bar: false }, r));
     // ---------- prawa kolumna ----------
     const RECENT0 = [

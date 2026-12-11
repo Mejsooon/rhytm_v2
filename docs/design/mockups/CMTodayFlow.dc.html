@@ -104,7 +104,33 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .ro-tip{position:absolute;left:12px;top:calc(100% - 6px);z-index:10;width:max-content;max-width:240px;display:none;flex-direction:column;gap:2px;padding:10px 12px;border-radius:6px;background:#18181b;color:#e4e4e7;font-size:12px;line-height:17px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
 .ro-tip b{font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:#a1a1aa}
 .ro-c:hover .ro-tip,.ro-c:focus-visible .ro-tip{display:flex}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .tn{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
 .ro{overflow:visible}
+/* znaczek zmiany przy wyniku: trójkąt, dymek z różnicą pod wynikiem (jak Sport) */
+.cmp-tri{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;color:#2f5239;background:rgba(63,115,80,.12);cursor:help;outline:none}
+.cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
+.cmp-tri svg{display:block}
+.cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.off{display:none}
+.cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
+.cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
+.cmp-tip::after{content:"";position:absolute;left:calc(50% - 5px);bottom:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
+.cmp-tri:hover .cmp-tip,.cmp-tri:focus .cmp-tip{display:flex}
+.ro-v .cmp-tri{flex:none;align-self:center;margin-left:8px}
+.ro-v .cmp-tip{top:calc(100% + 8px);bottom:auto;z-index:20;font-size:12px;line-height:16px;white-space:normal;text-align:left;letter-spacing:0}
+.ro-v .cmp-tip::after{top:-4px;bottom:auto}
+/* ostatnia karta przy prawej krawędzi: dymek wyrównany do prawej */
+.ro-c:last-child .ro-v .cmp-tip{left:auto;right:-6px;transform:none}.ro-c:last-child .ro-v .cmp-tip::after{left:auto;right:10px}
+.ro-s:empty{display:none}
+.ro-c:has(.cmp-tri:hover) .ro-tip,.ro-c:has(.cmp-tri:focus) .ro-tip{display:none}
+.ro-v{display:flex;align-items:baseline}
 .pn{position:relative}
 .pn:hover,.pn:focus-within{z-index:30}
 .mt{display:grid;grid-template-columns:repeat(10,1fr);gap:0;border-radius:2px;overflow:hidden}
@@ -220,6 +246,22 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .pc b.lo{color:#b45309}
 .hb tr.left .nm small{color:#b45309}
 .hb .nm small{font-family:inherit;font-size:12px;color:#71717a}
+.hb .ck{transition:background .15s,border-color .15s,box-shadow .15s}
+.d7 i{transition:background .25s}
+.hb .nm small{transition:color .2s}
+.ready .hb .ck[aria-pressed="true"] svg{animation:pop .35s cubic-bezier(.34,1.56,.64,1)}
+.ready .hb .d7 i.t.d{animation:pop .35s cubic-bezier(.34,1.56,.64,1) .05s}
+.hb .pc .pg i{transition:width .5s cubic-bezier(.16,1,.3,1),background .25s}
+.hb .pc b{display:inline-block;min-width:34px;transition:color .2s}
+.hb .pc b.n0{animation:pcA .4s cubic-bezier(.34,1.56,.64,1)}
+.hb .pc b.n1{animation:pcB .4s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pcA{0%{transform:translateY(3px);opacity:.4}100%{transform:none;opacity:1}}
+@keyframes pcB{0%{transform:translateY(3px);opacity:.4}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.ready .hb .ck svg,.ready .hb .d7 i,.hb .pc b{animation:none}.hb .pc .pg i{transition:none}}
+.hb th:nth-child(1),.hb td:nth-child(1){width:52px}
+.hb th:nth-child(3),.hb td:nth-child(3){width:172px}
+.hb th:nth-child(4),.hb td:nth-child(4){width:84px}
+.hb th:nth-child(5),.hb td:nth-child(5){width:136px}
 .hb-f{margin:0;padding:10px 16px 14px;border-top:1px solid #f0f0ee;font-size:12px;color:#71717a}
 /* prawa kolumna */
 .q{list-style:none;margin:0;padding:6px 0}
@@ -253,7 +295,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .wq-p b{color:#18181b}
 .sl{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
 .sl-c{position:relative;display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:80px}
-.sl-c::after{content:"cel 8:00";position:absolute;left:0;right:0;bottom:64px;border-top:1px dashed #8a8a86;font-family:"Geist Mono",ui-monospace,monospace;font-size:9.5px;line-height:12px;color:#71717a;text-align:right;padding-top:1px}
+.sl-c::after{content:"";position:absolute;left:0;right:0;bottom:64px;border-top:1px dashed #8a8a86}
 .sl-c span{display:flex;flex-direction:column-reverse;gap:0;height:100%}
 .sl-c span i:last-child{border-radius:2px 2px 0 0}
 .sl-c span i{height:4px;background:#cfd6e2}
@@ -289,6 +331,12 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .lg-bar .sg.part{background-image:linear-gradient(90deg,transparent 50%,rgba(255,255,255,.55) 50%)}
 .lg-bar .sg.out{opacity:0;width:0 !important}
 .lg-bar .sg.live{box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.lg-bar .sg{display:block;padding:0;border:0;cursor:pointer}
+.lg-bar .sg:hover{filter:brightness(.88)}
+.lg-bar .sg:focus-visible{outline:none;box-shadow:inset 0 0 0 2px #18181b}
+.lg-bar .sg.dim:not(.out){opacity:.15}
+.lg-fx{display:flex;align-items:center;gap:12px}
+.lg-fx .btn i{width:8px;height:8px;border-radius:3px}
 .lg-bar .lg-past{position:absolute;left:0;top:0;bottom:0;background:rgba(0,0,0,.04)}
 .lg-now{position:absolute;top:-2px;bottom:-2px;width:2px;background:#d0682a;transform:translateX(-1px)}
 .lg-hr{position:relative;height:16px;margin-top:4px}
@@ -301,6 +349,22 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .lg-r.fl{animation:flash 1.6s ease-out both}
 .lg-r.gone{animation:gone .7s ease-in forwards;overflow:hidden;pointer-events:none}
 .lg-r.hid{display:none}
+/* filtr kategorii: wiersze spoza kategorii zwijają się płynnie (cfo), wracające rozwijają (cfi); lista renderuje się od nowa, więc animacje, nie przejścia */
+.lg-r.cf{height:0;min-height:0;border-top-width:0;opacity:0;overflow:hidden;pointer-events:none}
+.lg-r.cfo,.ready .lg-r.cfo{animation:cfo .42s cubic-bezier(.16,1,.3,1) both}
+.lg-r.cfi,.ready .lg-r.cfi{animation:cfi .42s cubic-bezier(.16,1,.3,1) backwards;overflow:hidden}
+.lg-r.cfo,.lg-r.cfi{animation-delay:0s !important}
+/* wiersze nawyków (.lg-r.h) mają 40 px i własne min-height */
+.lg-r.cf:not(.cfo){height:0 !important;min-height:0 !important}
+.lg-r.h.cfo,.ready .lg-r.h.cfo{animation-name:cfoh}
+.lg-r.h.cfi,.ready .lg-r.h.cfi{animation-name:cfih}
+@keyframes cfoh{from{height:40px;min-height:40px;border-top-width:1px;opacity:1;transform:none}to{height:0;min-height:0;border-top-width:0;opacity:0;transform:translateY(-6px)}}
+@keyframes cfih{from{height:0;min-height:0;border-top-width:0;opacity:0;transform:translateY(-6px)}to{height:40px;min-height:40px;border-top-width:1px;opacity:1;transform:none}}
+/* height:auto w klatkach działa dzięki interpolate-size (Chrome 129+), więc wyższe wiersze też zwijają się bez skoku */
+.lg-r{interpolate-size:allow-keywords}
+@keyframes cfo{from{height:auto;border-top-width:1px;opacity:1;transform:none}to{height:0;min-height:0;border-top-width:0;opacity:0;transform:translateY(-6px)}}
+@keyframes cfi{from{height:0;min-height:0;border-top-width:0;opacity:0;transform:translateY(-6px)}to{height:auto;border-top-width:1px;opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.lg-r.cfo,.lg-r.cfi,.ready .lg-r.cfo,.ready .lg-r.cfi{animation:none}}
 .ready .rise,.ready .lg-r,.ready .lg-bar .sg{animation:none}
 .ready .lg-r.fl{animation:flash 1.6s ease-out both}.ready .lg-r.gone{animation:gone .7s ease-in forwards}
 .lg-r.menu,.lg-r.mv{z-index:21}
@@ -627,19 +691,19 @@ a{color:#2f5239}a:hover{color:#1f3a28}
         <section class="pn ro rise" style="animation-delay: 40ms" aria-label="Odczyt dnia">
           <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="ro-c" tabindex="0" aria-describedby="{{r.id}}">
             <span class="kk">{{r.k}}</span>
-            <span class="ro-v">{{r.v}}<small>{{r.u}}</small></span>
+            <span class="ro-v">{{r.v}}<small>{{r.u}}</small><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
             <span class="pg" role="progressbar" aria-label="{{r.aria}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i style="{{r.pS}}"></i></span>
             <span class="ro-s {{r.dc}}">{{r.d}}</span>
-            <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.s}}</span>
+            <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="tn">{{r.note}}</span></sc-if></span>
           </div></sc-for>
         </section>
 
         <!-- 02 · przebieg dnia: bloki, nawyki i sen w jednej tabeli według godzin -->
         <section class="pn rise" style="animation-delay: 80ms" aria-labelledby="lg-t">
-          <div class="pn-h"><span class="kk" id="lg-t">:: 02 · <b>Przebieg dnia</b> · <span class="lg-sum">{{lgSum}}</span></span><a href="CMCalendar.dc.html" class="kk">Kalendarz →</a></div>
-          <div class="lg-o" aria-hidden="true">
-            <div class="lg-bar"><span class="lg-past" style="{{pastS}}"></span><sc-for list="{{segs}}" as="g" hint-placeholder-count="6"><i class="{{g.c}}" style="{{g.s}}"></i></sc-for><b class="lg-now" style="{{nowA}}"></b></div>
-            <div class="lg-hr"><span class="f">06:00</span><sc-for list="{{hrs4}}" as="h" hint-placeholder-count="2"><span style="{{h.s}}">{{h.t}}</span></sc-for><span class="l">24:00</span></div>
+          <div class="pn-h"><span class="kk" id="lg-t">:: 02 · <b>Przebieg dnia</b> · <span class="lg-sum">{{lgSum}}</span></span><span class="lg-fx"><sc-if value="{{catOn}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s" aria-label="Usuń filtr: {{catF}}" onClick="{{catClear}}"><i style="{{catDot}}"></i>{{catF}}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></sc-if><a href="CMCalendar.dc.html" class="kk">Kalendarz →</a></span></div>
+          <div class="lg-o">
+            <div class="lg-bar" role="group" aria-label="Filtr kategorii"><span class="lg-past" style="{{pastS}}" aria-hidden="true"></span><sc-for list="{{segs}}" as="g" hint-placeholder-count="6"><button type="button" class="{{g.c}}" style="{{g.s}}" aria-pressed="{{g.p}}" aria-label="{{g.lbl}}" title="{{g.lbl}}" onClick="{{g.go}}"></button></sc-for><b class="lg-now" style="{{nowA}}" aria-hidden="true"></b></div>
+            <div class="lg-hr" aria-hidden="true"><span class="f">06:00</span><sc-for list="{{hrs4}}" as="h" hint-placeholder-count="2"><span style="{{h.s}}">{{h.t}}</span></sc-for><span class="l">24:00</span></div>
           </div>
           <sc-if value="{{banOn}}" hint-placeholder-val="{{false}}"><div class="{{banC}}">
             <div class="ban-h"><div class="ban-t"><span class="kk">{{banK}}</span><b>{{banH}}</b><p>{{banP}}</p></div>
@@ -839,17 +903,19 @@ class Component extends DCLogic {
     ];
     const hb = st.hb || { 0: true, 1: false, 2: false, 3: true, 4: true };
     const habDone = [0, 1, 2, 3, 4].filter((i) => hb[i]).length;
-    const habits = HB.map(([t, f, d13, s, pct], i) => ({
+    const HB0 = { 0: 1, 1: 0, 2: 0, 3: 1, 4: 1 };
+    const hbN = st.hbN || {};
+    const habits = HB.map(([t, f, d13, s, pct0], i) => { const pct = Math.max(0, Math.min(100, Math.round(pct0 + ((hb[i] ? 1 : 0) - HB0[i]) * 100 / 30))); return ({
       t, f, s: String(s - (i === 0 || i === 3 || i === 4 ? 1 : 0) + (hb[i] ? 1 : 0)), pct: String(pct), p: hb[i] ? 'true' : 'false',
       lbl: (hb[i] ? 'Odznacz: ' : 'Odhacz: ') + t,
       c: d13.map((v) => v ? 'd' : '').concat([(hb[i] ? 'd ' : '') + 't']),
       a: t + ': ' + (d13.slice(-6).filter(Boolean).length + (hb[i] ? 1 : 0)) + ' z 7 ostatnich dni',
       c7: d13.slice(-6).map((v) => v ? 'd' : '').concat([hb[i] ? 'd t' : 'n t']),
       sU: (() => { const n = s - (i === 0 || i === 3 || i === 4 ? 1 : 0) + (hb[i] ? 1 : 0); return n === 1 ? 'dzień' : 'dni'; })(),
-      pcW: 'width:' + pct + '%', pgC: 'pg' + (pct >= 70 ? '' : ' w'), pcC: pct >= 70 ? '' : 'lo',
+      pcW: 'width:' + pct + '%', pgC: 'pg' + (pct >= 70 ? '' : ' w'), pcC: (pct >= 70 ? '' : 'lo') + (hbN[i] ? ' n' + (hbN[i] % 2) : ''),
       rc: hb[i] ? '' : 'left', f: hb[i] ? f : (i === 4 ? 'cały dzień' : 'do zrobienia · ' + f.split(' · ')[1]),
-      tog: () => set({ hb: Object.assign({}, hb, { [i]: !hb[i] }) })
-    }));
+      tog: () => set({ hb: Object.assign({}, hb, { [i]: !hb[i] }), hbN: Object.assign({}, hbN, { [i]: (hbN[i] || 0) + 1 }) })
+    }); });
     // bloki dnia
     const BL = [
       [7, 7.5, 'Poranna rutyna', 'Dom', 'done'], [10, 12.5, 'rhytm — kod', 'Projekty', 'done'], [13, 14.5, 'Wykład — SO', 'Studia', 'pend'],
@@ -950,7 +1016,7 @@ class Component extends DCLogic {
     const blank = { tk: '', tkS: '', tkP: '0', tkA: '', p: 'false', lbl: '', tog: () => {}, ex: 'false', go: () => {}, tasks: [], okL: '', noL: '', ok: () => {}, no: () => {},
       mvEx: 'false', mvGo: () => {}, lat: () => {}, askT: '', fin: () => {}, more: () => {}, mnEx: 'false', ext: () => {}, extT: '', skip: () => {}, slots: [], earlyT: '', tbS: '', st: '' };
     const yS = confB.y || (MODE === 'day' || MODE === 'ended' ? null : 'skip');
-    items.push({ h: -1, r: Object.assign({}, blank, { c: 'lg-r b ' + (yS ? yS + (flOn('y') ? ' gone' : ' hid') : 'pend'), time: 'wczoraj', n: 'Matematyka — ćwiczenia', cat: 'Studia', dot: 'background:' + C.Studia, dur: '1,5 h', info: yS === 'done' ? 'zrobione' : yS === 'miss' ? 'niezrobione' : yS === 'moved' ? 'przeniesione' : 'potwierdź',
+    items.push({ h: -1, k: 'Studia', r: Object.assign({}, blank, { c: 'lg-r b ' + (yS ? yS + (flOn('y') ? ' gone' : ' hid') : 'pend'), time: 'wczoraj', n: 'Matematyka — ćwiczenia', cat: 'Studia', dot: 'background:' + C.Studia, dur: '1,5 h', info: yS === 'done' ? 'zrobione' : yS === 'miss' ? 'niezrobione' : yS === 'moved' ? 'przeniesione' : 'potwierdź',
       okL: 'Zrobione: Matematyka — ćwiczenia', noL: 'Niezrobione: Matematyka — ćwiczenia',
       ok: () => act({ confB: Object.assign({}, confB, { y: 'done' }) }, 'Matematyka — ćwiczenia (wczoraj) · zrobione', 'y'),
       no: () => set({ mvD: { k: 'y' }, mvDAt: Date.now() }) }) });
@@ -994,7 +1060,7 @@ class Component extends DCLogic {
       if (s === 'live' && all && dn === all) cl += ' alldone';
       if (s === 'live' && left < 0) cl += ' over';
       if (s === 'plan' && !gone && !nextSet && !items.some((x) => x.r.c.indexOf(' live') >= 0) && !BL.some((x, k) => (bs[k] || x[4]) === 'live')) { nextSet = true; cl += ' next'; info = 'następny · ' + info; }
-      items.push({ h: a, r: Object.assign({}, blank, { c: cl, time: fmt(a) + '–' + fmt(b), n: t, cat: c, dot: 'background:' + C[BL[i][3]], dur: String(Math.round(dur * 4) / 4).replace('.', ',') + ' h', info: info,
+      items.push({ h: a, k: c, r: Object.assign({}, blank, { c: cl, time: fmt(a) + '–' + fmt(b), n: t, cat: c, dot: 'background:' + C[BL[i][3]], dur: String(Math.round(dur * 4) / 4).replace('.', ',') + ' h', info: info,
         tk: all ? dn + '/' + all : '—', tkS: 'width:' + (all ? Math.round(dn / all * 100) : 0) + '%', tkP: String(all ? Math.round(dn / all * 100) : 0), tkA: 'Zadania ' + t + ': ' + dn + ' z ' + all,
         ex: op === i ? 'true' : 'false', go: () => { if (all) set({ op: op === i ? -1 : i, opAt: Date.now() }); }, tasks: tasks, earlyT: s === 'live' ? early(left) : '',
         okL: 'Zrobione: ' + t, noL: 'Niezrobione: ' + t,
@@ -1012,12 +1078,14 @@ class Component extends DCLogic {
         p: on ? 'true' : 'false', lbl: (on ? 'Odznacz: ' : 'Odhacz: ') + HB[i][0], tog: () => set({ hb: Object.assign({}, hb, { [i]: !on }), fl: 'h' + i, flAt: Date.now() }), go: () => set({ hb: Object.assign({}, hb, { [i]: !on }), fl: 'h' + i, flAt: Date.now() }) }) });
     });
     items.push({ h: 23.5, r: Object.assign({}, blank, { c: 'lg-r s plan', time: 'od 23:30', n: 'Sen', cat: 'cel 8:00 · pobudka 07:30', dot: 'background:#c3ccdb', dur: '8:00 h', info: 'za ' + hm(23.5 - NOW) }) });
-    const lg = items.sort((x, y) => x.h - y.h).map((x, k) => { x.r.st = 'animation-delay:' + (120 + k * 35) + 'ms'; return x.r; });
+    const catF = st.catF || null;
+    const lg = items.sort((x, y) => x.h - y.h).map((x, k) => { x.r.st = 'animation-delay:' + (120 + k * 35) + 'ms'; if (x.r.c.indexOf(' hid') < 0) { const now0 = !catF || x.k === catF, was = !st.catP || x.k === st.catP, anim = fresh('catAt', 450); if (!now0) x.r.c += ' cf' + (anim && was ? ' cfo' : ''); else if (anim && !was) x.r.c += ' cfi'; } return x.r; });
     let pastLive = false;
     lg.forEach((r) => { if (r.c.indexOf(' live') >= 0) pastLive = true; else if (pastLive) r.c += ' fut'; });
     const segs = BL.map(([a0, b0, t, c, s0], i) => {
       const mv = mvd[i]; const a = typeof mv === 'number' ? mv : a0; const b = typeof mv === 'number' ? mv + (b0 - a0) : (ends[i] || b0);
-      return { c: 'sg ' + ({ ask: 'pend', later: 'pend' }[bs[i] || s0] || bs[i] || s0) + (mv === 'jutro' ? ' out' : ''), s: pos(a, b) + ';background:' + C[c] + ';animation-delay:' + (200 + i * 60) + 'ms' };
+      return { c: 'sg ' + ({ ask: 'pend', later: 'pend' }[bs[i] || s0] || bs[i] || s0) + (mv === 'jutro' ? ' out' : '') + (catF && catF !== c ? ' dim' : ''), s: pos(a, b) + ';background:' + C[c] + ';animation-delay:' + (200 + i * 60) + 'ms',
+        p: catF === c ? 'true' : 'false', lbl: catF === c ? 'Usuń filtr: ' + c : 'Pokaż tylko: ' + c + ' (' + t + ')', go: () => set({ catF: catF === c ? null : c, catP: catF, catAt: Date.now(), menu: null, mv: null }) };
     });
     const hrs4 = [12, 18].map((h) => ({ t: h + ':00', s: at(h) }));
     const pendN = cnt.pend + (yS ? 0 : 1);
@@ -1050,7 +1118,7 @@ class Component extends DCLogic {
       };
     }
     const flowVals = {
-      lg, segs, hrs4, lgSum, nowA, D, dlgOn: !!dlg, dlgOC: 'dlg-o' + (fresh('dlgAt', 450) ? ' in' : ''), toastC: 'toast' + (fresh('toastAt', 450) || !st.toastAt ? ' in' : ''), rdy: st.ready ? ' ready' : '', dlgX: () => set({ dlg: null }),
+      lg, segs, hrs4, lgSum, catOn: !!catF, catF: catF || '', catDot: catF ? 'background:' + C[catF] : '', catClear: () => set({ catF: null, catP: catF, catAt: Date.now() }), nowA, D, dlgOn: !!dlg, dlgOC: 'dlg-o' + (fresh('dlgAt', 450) ? ' in' : ''), toastC: 'toast' + (fresh('toastAt', 450) || !st.toastAt ? ' in' : ''), rdy: st.ready ? ' ready' : '', dlgX: () => set({ dlg: null }),
       popAny: menu !== null && menu !== undefined || mvO !== null && mvO !== undefined, closePops: () => set({ menu: null, mv: null }),
       undoOn: !!st.undo && st.undoFor === st.toast, undo
     };
@@ -1167,14 +1235,15 @@ class Component extends DCLogic {
     const NIGHTS = [7.8, 7.1, 8.1, 8.2, 7.9, 7.2, 8.0, 7.6, 7.4, 7.7, 7.3, 7.9, 8.1, 7.67];
     const sleep = NIGHTS.map((h, i) => ({ c: i === 13 ? 't' : h < 7.5 ? 'lo' : '', tip: (i === 13 ? 'ostatnia noc · ' : '') + fmt(h) + ' h', h: 'height:' + (h / 9 * 100).toFixed(1) + '%' }));
     const ro = [
-      { k: 'Bloki dziś', v: roB.v, u: '', p: roB.p, d: roB.d, dc: '', s: 'Zrobione: Poranna rutyna, rhytm — kod. Trwa: Bieg 10 km. Przed Tobą: Nauka do kolokwium, Czytanie, Wykład do potwierdzenia.', aria: '2 z 6 bloków' },
-      { k: 'Czas w blokach', v: cz(czD), u: 'h', p: Math.round(czD / Math.max(1, czP) * 100), d: czP ? 'z ' + cz(czP) + ' h w planie' : 'wolny dzień', dc: '', s: 'Liczą się tylko zrobione bloki. +1,5 h czeka na potwierdzenie (Wykład 13:00). Średnio 3,1 h dziennie w ostatnich 4 tygodniach.', aria: '3 z 7,5 godziny' },
-      { k: 'Nawyki', v: habDone + '/5', u: '', p: habDone * 20, d: (5 - habDone) + ' zostały na dziś', dc: '', s: 'Do zrobienia: Czytanie 20 min (21:30), Bez telefonu po 23:00 (22:45). Zrobione: Woda 2 l, Suplementy, Bez słodyczy.', aria: habDone + ' z 5 nawyków' },
-      { k: 'Sen', v: '7:40', u: 'h', p: 96, d: '20 min poniżej celu', dc: 'dn', s: 'Zaśnięcie 23:40, pobudka 07:20. Cel 8:00. Średnia z 14 nocy: 7:39, cel osiągnięty w 3 nocach.', aria: '7 godzin 40 minut snu' },
-      { k: POLE ? 'Pole dance · tydz.' : 'Bieg · tydz.', v: POLE ? '2' : '0', u: POLE ? '/3 tren.' : '/25 km', p: POLE ? 67 : 0, d: POLE ? 'dziś trzeci trening' : '10 km w trakcie', dc: 'ac', s: 'Cel 25 km. Zaplanowane jeszcze 24 km (Bieg 10 km dziś, Długi bieg 14 km w sobotę) — do celu brakuje 1 km.', aria: '0 z 25 km, 10 km w trakcie' },
-      { k: 'Plan tygodnia', v: '64', u: '%', p: 64, d: '+8 pkt vs średnia', dc: 'up', s: '9 z 14 bloków, których termin minął, jest zrobionych. Średnia z 4 tygodni: 56%.', aria: '64 procent planu' }
+      { k: 'Bloki dziś', v: roB.v, u: '', p: roB.p, d: roB.d, dc: '', rows: [{ k: 'Zrobione', v: 'Poranna rutyna, rhytm — kod' }, { k: 'Trwa', v: 'Bieg 10 km' }, { k: 'Do potwierdzenia', v: 'Wykład 13:00' }, { k: 'Przed Tobą', v: 'Nauka do kolokwium, Czytanie' }], note: '', aria: '2 z 6 bloków' },
+      { k: 'Czas w blokach', v: cz(czD), u: 'h', p: Math.round(czD / Math.max(1, czP) * 100), d: czP ? 'z ' + cz(czP) + ' h w planie' : 'wolny dzień', dc: '', rows: [{ k: 'Zrobione', v: '3,0 h' }, { k: 'W planie', v: '7,5 h' }, { k: 'Do potwierdzenia', v: '+1,5 h · Wykład 13:00' }, { k: 'Średnio dziennie (4 tyg.)', v: '3,1 h' }], note: 'Liczą się tylko zrobione bloki.', aria: '3 z 7,5 godziny' },
+      { k: 'Nawyki', v: habDone + '/5', u: '', p: habDone * 20, d: (5 - habDone) + ' zostały na dziś', dc: '', rows: [{ k: 'Zrobione', v: 'Woda 2 l, Suplementy, Bez słodyczy' }, { k: 'Czytanie 20 min', v: '21:30' }, { k: 'Bez telefonu po 23:00', v: '22:45' }], note: '', aria: habDone + ' z 5 nawyków' },
+      { k: 'Sen', v: '7:40', u: 'h', p: 96, d: '20 min poniżej celu', dc: 'dn', rows: [{ k: 'Zaśnięcie', v: '23:40' }, { k: 'Pobudka', v: '07:20' }, { k: 'Cel', v: '8:00 h' }, { k: 'Średnia z 14 nocy', v: '7:39 h' }, { k: 'Cel osiągnięty', v: '3 z 14 nocy' }], note: '', aria: '7 godzin 40 minut snu' },
+      { k: POLE ? 'Pole dance · tydz.' : 'Bieg · tydz.', v: POLE ? '2' : '0', u: POLE ? '/3 tren.' : '/25 km', p: POLE ? 67 : 0, d: POLE ? 'dziś trzeci trening' : '10 km w trakcie', dc: 'ac', rows: POLE ? [{ k: 'Cel tygodnia', v: '3 treningi' }, { k: 'Zrobione', v: '2' }, { k: 'Dziś', v: 'trzeci trening' }] : [{ k: 'Cel tygodnia', v: '25 km' }, { k: 'Przebiegnięte', v: '0 km' }, { k: 'Dziś, w trakcie', v: 'Bieg 10 km' }, { k: 'Sobota', v: 'Długi bieg 14 km' }], note: POLE ? '' : 'Po zaplanowanych biegach do celu brakuje 1 km.', aria: '0 z 25 km, 10 km w trakcie' },
+      { k: 'Plan tygodnia', v: '64', u: '%', p: 64, d: '', dc: '', tri: 'up', triH: '+8 pkt więcej niż średnia', triD: 'Ten tydzień 64%, średnia z 4 tygodni 56%.', rows: [{ k: 'Zrobione', v: '9 z 14 bloków' }, { k: 'Ten tydzień', v: '64%' }, { k: 'Średnia z 4 tygodni', v: '56%' }], note: 'Liczone z bloków, których termin już minął.', aria: '64 procent planu' }
     ];
-    ro.forEach((r, i) => { r.id = 'ro-tip-' + i; r.pS = 'width:' + r.p + '%'; });
+    // zmiana względem średniej: znaczek przy wyniku z dymkiem zamiast linijki na karcie
+    ro.forEach((r, i) => { r.id = 'ro-tip-' + i; r.pS = 'width:' + r.p + '%'; r.triC = 'cmp-tri' + (r.tri === 'dn' ? ' dn' : ''); r.triH = r.triH || ''; r.triD = r.triD || ''; r.tri = !!r.tri; });
     return {
       ...flowVals,
       ...ovVals,
