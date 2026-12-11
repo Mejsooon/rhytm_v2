@@ -14,7 +14,8 @@ vi.mock("@/features/today/actions", () => ({ setFirstStepsHidden }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }), usePathname: () => "/kalendarz" }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
-import { HelpMenu } from "./help-menu";
+import { FIRST_STEP_KEYS } from "@/features/today/first-steps-model";
+import { HelpMenu, KLUCZ_NOWOSCI, NOWOSCI } from "./help-menu";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -59,7 +60,7 @@ describe("HelpMenu", () => {
   });
 
   it("„Pierwsze kroki” pokazują licznik, przywracają kartę i prowadzą na Dziś", async () => {
-    await zMenu(/Pierwsze kroki\s*1 \/ 6/);
+    await zMenu(new RegExp(`Pierwsze kroki\\s*1 / ${FIRST_STEP_KEYS.length}`));
     expect(setFirstStepsHidden).toHaveBeenCalledWith(false);
     expect(push).toHaveBeenCalledWith("/dzis");
   });
@@ -80,5 +81,25 @@ describe("HelpMenu", () => {
     expect(screen.getByText("Ctrl K")).toBeInTheDocument();
     expect(screen.getByText("Ctrl ⇧ K")).toBeInTheDocument();
     expect(screen.getByText("Na macOS zamiast Ctrl użyj ⌘.")).toBeInTheDocument();
+  });
+
+  it("lista skrótów zawiera D, W, M w kalendarzu", async () => {
+    await zMenu(/Skróty klawiszowe/);
+    expect(screen.getByText("Widok dnia / tygodnia / miesiąca (Kalendarz)")).toBeInTheDocument();
+    expect(screen.getByText("D / W / M")).toBeInTheDocument();
+  });
+
+  it("Co nowego: pierwszy wpis z NOWOSCI, plakietka Nowe znika po otwarciu", async () => {
+    const user = userEvent.setup();
+    render(<HelpMenu email="a@example.com" />);
+    await user.click(screen.getByRole("button", { name: "Pomoc i opinie" }));
+    expect(await screen.findByText("Nowe")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Co nowego/ }));
+    expect(screen.getByText(NOWOSCI[0].tytul)).toBeInTheDocument();
+    expect(localStorage.getItem(KLUCZ_NOWOSCI)).toBe(NOWOSCI[0].data);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Pomoc i opinie" }));
+    await screen.findByRole("button", { name: /Skróty klawiszowe/ });
+    expect(screen.queryByText("Nowe")).toBeNull();
   });
 });

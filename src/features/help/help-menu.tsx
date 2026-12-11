@@ -18,6 +18,7 @@ import {
   StatusBadge,
 } from "@/components/controls";
 import { setFirstStepsHidden } from "@/features/today/actions";
+import { FIRST_STEP_KEYS } from "@/features/today/first-steps-model";
 import { quickHref } from "@/features/today/quick-request";
 import { cn } from "@/lib/utils";
 import { firstStepsCount } from "./actions";
@@ -28,12 +29,16 @@ const SKROTY: [string, string][] = [
   ["Szukaj", "Ctrl K"],
   ["Szybkie dodawanie", "Ctrl ⇧ K"],
   ["Schowaj pasek boczny", "Ctrl \\"],
+  ["Widok dnia / tygodnia / miesiąca (Kalendarz)", "D / W / M"],
   ["Zmień nazwę strony", "F2"],
   ["Ta lista", "?"],
 ];
 
 // „Co nowego”: dopisuj na górze przy większych zmianach
 export const NOWOSCI = [
+  { data: "11.12.2026", tytul: "Nowy ekran Dziś", opis: "Tryby dnia, szybkie dodawanie, przenoszenie bloków i podsumowanie dnia." },
+  { data: "10.12.2026", tytul: "Bez widoku telefonu", opis: "Rhytm jest teraz dopracowywany na laptopa; telefon wróci osobno." },
+  { data: "08.12.2026", tytul: "Dziś z potwierdzaniem bloków", opis: "Zakończone bloki czekają na Twoje „zrobione” lub „pominięte”." },
   { data: "27.11.2026", tytul: "Kosz i nowe Ustawienia", opis: "Przywracanie usuniętych stron i wierszy, ustawienia sejfu." },
   { data: "24.11.2026", tytul: "Subskrypcje z odnowieniami w kalendarzu", opis: "Nowy szablon strony. Przypomnienie dzień przed odnowieniem." },
   { data: "22.11.2026", tytul: "Strony 2.0", opis: "Filtr, sortowanie, karty i podsumowania w każdej tabeli." },
@@ -157,7 +162,7 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
           <button type="button" className={MENU_ITEM} onClick={() => void pierwszeKroki()}>
             Pierwsze kroki
             {kroki !== null && (
-              <span className="ml-auto text-xs text-muted-foreground tabular-nums">{kroki} / 6</span>
+              <span className="ml-auto text-xs text-muted-foreground tabular-nums">{kroki} / {FIRST_STEP_KEYS.length}</span>
             )}
           </button>
           <div className={MENU_SEPARATOR} />
