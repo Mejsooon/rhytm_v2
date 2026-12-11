@@ -42,9 +42,10 @@ import { useSidebarState } from "./sidebar-state";
 const POZYCJA =
   "relative flex h-8 items-center gap-2.5 rounded-[6px] px-2 text-sm font-medium no-underline transition-colors outline-none focus-visible:shadow-focus focus-visible:ring-0";
 // Aktywna pozycja .sb-i (Rhytm Data Design): szare tło bez ramki i zielona kreska 3 px przy krawędzi paska
-// (left -8 px = wcięcie listy), ikona w kolorze brand; hover/active shadcn nie zmienia tła
+// (left -8 px = wcięcie listy), ikona w kolorze brand; hover/active shadcn nie zmienia tła.
+// overflow-visible: SidebarMenuButton ma overflow-hidden, które ucinało kreskę wysuniętą poza pozycję
 const TLO_AKTYWNE =
-  "bg-black/5 hover:bg-black/5 active:bg-black/5 before:absolute before:top-[7px] before:bottom-[7px] before:-left-2 before:w-[3px] before:rounded-r-[2px] before:bg-[#3f7350] before:content-['']";
+  "overflow-visible bg-black/5 hover:bg-black/5 active:bg-black/5 before:absolute before:top-[7px] before:bottom-[7px] before:-left-2 before:w-[3px] before:rounded-r-[2px] before:bg-[#3f7350] before:content-['']";
 const POZYCJA_AKTYWNA = `${TLO_AKTYWNE} text-foreground [&>svg]:text-[#2f5239]`;
 // Nieaktywna: tekst #3f3f46, ikona #71717a, najechanie tło rgba(0,0,0,.04)
 const POZYCJA_ZWYKLA = "text-[#3f3f46] hover:bg-black/[.04] hover:text-foreground [&>svg]:text-[#71717a]";
