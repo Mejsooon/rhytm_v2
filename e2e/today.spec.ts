@@ -198,28 +198,7 @@ test.describe("Dziś (web)", () => {
   test("pole nawyku „Czytanie” w „04 · Nawyki” → odhaczony, licznik „1/1”, także po odświeżeniu", async ({
     page,
   }, info) => {
-    const { userId } = await zalozPelneDzis(page, info.project.name);
-    // DIAG: każda akcja serwera z wynikiem i stan bazy w kolejnych momentach
-    const slad: string[] = [];
-    const t0 = Date.now();
-    const zapisz = (t: string) => slad.push(`${Date.now() - t0} ${t}`);
-    const baza = async (kiedy: string) => {
-      const { data } = await adminClient().from("habit_checks").select("date").eq("user_id", userId);
-      zapisz(`baza ${kiedy}: ${JSON.stringify(data)}`);
-    };
-    page.on("request", (r) => {
-      if (r.method() === "POST") zapisz(`POST ${r.url()} ${r.headers()["next-action"]?.slice(0, 10)} ${r.postData()?.slice(0, 120)}`);
-    });
-    page.on("response", async (o) => {
-      if (o.request().method() !== "POST") return;
-      const h = o.headers();
-      zapisz(`odp ${o.status()} ${h["x-action-redirect"] ?? ""} ${h["x-action-revalidated"] ?? ""}`);
-      const tekst = await o.text().catch((e) => `brak tresci ${e}`);
-      zapisz(`tresc ${tekst.match(/\{"ok":[^}]*\}/)?.[0] ?? tekst.slice(0, 200)}`);
-    });
-    page.on("requestfailed", (r) => zapisz(`padlo ${r.method()} ${r.url().slice(0, 90)} ${r.failure()?.errorText}`));
-    page.on("console", (m) => m.type() === "error" && zapisz(`konsola ${m.text().slice(0, 200)}`));
-    page.on("pageerror", (e) => zapisz(`blad ${e.message.slice(0, 200)}`));
+    await zalozPelneDzis(page, info.project.name);
     const web = page.getByTestId("web-dzis");
     // Sekcja „04 · Nawyki”: nazwa regionu z etykiety, w niej licznik „dziś n/m”
     const nawyki = web.getByRole("region", { name: /· Nawyki · / });
@@ -231,17 +210,10 @@ test.describe("Dziś (web)", () => {
     await czytanie.click();
     await expect(czytanie).toHaveAttribute("aria-pressed", "true");
     await expect(nawyki).toHaveAccessibleName(/dziś 1\/1/);
-    zapisz("klik widoczny");
     await zapis;
-    await baza("po zapisie");
-    zapisz(`przed reload aria=${await czytanie.getAttribute("aria-pressed")} toast=${await page.locator("[data-sonner-toast]").allInnerTexts()}`);
 
     await page.reload();
-    await baza("po reload");
-    const ok = await expect(czytanie).toHaveAttribute("aria-pressed", "true").then(() => true, () => false);
-    await baza("koniec");
-    console.log(`DIAG ${ok ? "OK" : "PADL"} ${userId}\n  ${(ok ? slad.slice(-12) : slad).join("\n  ")}`);
-    expect(ok).toBe(true);
+    await expect(czytanie).toHaveAttribute("aria-pressed", "true");
     await expect(nawyki).toHaveAccessibleName(/dziś 1\/1/);
   });
 

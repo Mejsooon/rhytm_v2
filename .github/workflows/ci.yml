@@ -85,12 +85,7 @@ jobs:
       # NEXT_PUBLIC_* wchodzą do bundla przy budowaniu, więc build po ustawieniu zmiennych
       - run: pnpm build
       # Playwright sam uruchamia `pnpm start` na porcie 3000 (webServer w playwright.config.ts)
-      - run: |
-          case ${{ matrix.shard }} in
-            1) pnpm exec playwright test e2e/today.spec.ts -g "pole nawyku" --repeat-each=80 --retries=0 ;;
-            2) pnpm exec playwright test e2e/today.spec.ts --repeat-each=12 --retries=0 ;;
-            3) pnpm exec playwright test --shard=3/3 --repeat-each=4 --retries=0 ;;
-          esac
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
