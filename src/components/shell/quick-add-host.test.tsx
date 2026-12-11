@@ -74,6 +74,35 @@ describe("QuickAddHost", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("drugie otwarcie ładuje świeże dane", async () => {
+    render(<QuickAddHost />);
+    skrot();
+    await screen.findByRole("dialog");
+    await userEvent.keyboard("{Escape}");
+    let oddaj: (d: unknown) => void = () => {};
+    loadQuickAddData.mockReturnValueOnce(new Promise((r) => (oddaj = r)));
+    skrot();
+    // Bez starych danych: okno czeka na świeże
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await act(async () => oddaj({ ...DANE, today: "2026-11-20" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "bieg 5 km jutro 18:00{Enter}");
+    expect(loadQuickAddData).toHaveBeenCalledTimes(2);
+    expect(saveRun).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-21" }));
+  });
+
+  it("rhytm:szybko przy otwartym oknie podmienia tekst", async () => {
+    render(<QuickAddHost />);
+    act(() => {
+      window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: { tekst: "nawyk woda" } }));
+    });
+    await screen.findByDisplayValue("nawyk woda");
+    act(() => {
+      window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: { tekst: "bieg 10 km" } }));
+    });
+    expect(await screen.findByDisplayValue("bieg 10 km")).toBeInTheDocument();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+
   it("błąd ładowania danych: komunikat w oknie, bez zapisu", async () => {
     loadQuickAddData.mockResolvedValue({ ok: false, message: "Nie udało się wczytać danych." });
     render(<QuickAddHost />);

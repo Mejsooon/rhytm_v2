@@ -64,7 +64,7 @@ describe("QuickAddDialog", () => {
     render(<QuickAddDialog {...props} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "bieg 10 km jutro 18:00{Enter}");
     expect(saveRun).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-18", start: "18:00", distanceKm: 10 }));
-    expect(toast.success).toHaveBeenCalledWith("Dodano: bieg · jutro, śr 18.11, 18:00");
+    expect(toast.success).toHaveBeenCalledWith("Dodano: bieg · jutro, śr 18.11, 18:00", { duration: 6000 });
   });
 
   it("puste pole: bez „Rozpoznane”, „Dodaj” wyłączony, pełny formularz przekazuje typ", async () => {

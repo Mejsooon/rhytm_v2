@@ -2,8 +2,8 @@
 
 // „Szybkie dodawanie” nad każdym ekranem (CMPanelQuick): Ctrl/⌘ ⇧ K albo zdarzenie okna `rhytm:szybko`
 // (z `detail.tekst` jako tekstem startowym) otwiera okno bez zmiany trasy. Dane okna ładuje akcja serwera
-// przy otwarciu; ostatnie dane zostają, więc kolejne otwarcie jest natychmiastowe i tylko je odświeża.
-import { useEffect, useState } from "react";
+// przy każdym otwarciu (świeże „dziś” i sen); okno pokazuje się, gdy dojdą.
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -15,17 +15,22 @@ type Dane = Awaited<ReturnType<typeof loadQuickAddData>>;
 
 export function QuickAddHost() {
   const router = useRouter();
-  // Tekst startowy otwartego okna albo null, gdy zamknięte
-  const [tekst, setTekst] = useState<string | null>(null);
+  // Numer otwarcia: przyjmujemy tylko odpowiedź bieżącego otwarcia, a nowe otwarcie przemontowuje okno
+  const licznik = useRef(0);
+  // Otwarte okno (numer i tekst startowy) albo null, gdy zamknięte
+  const [okno, setOkno] = useState<{ n: number; tekst: string } | null>(null);
   const [dane, setDane] = useState<Dane | null>(null);
 
   useEffect(() => {
     function otworz(start: string) {
-      setTekst(start);
+      const n = ++licznik.current;
+      setOkno({ n, tekst: start });
+      setDane(null);
       void loadQuickAddData()
         .catch((): Dane => ({ ok: false, message: "Nie udało się wczytać danych. Spróbuj ponownie." }))
-        // Błąd odświeżenia nie zabiera okna, które już ma dane
-        .then((wynik) => setDane((stare) => (wynik.ok || !stare?.ok ? wynik : stare)));
+        .then((wynik) => {
+          if (n === licznik.current) setDane(wynik);
+        });
     }
     const klawisz = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
@@ -42,10 +47,10 @@ export function QuickAddHost() {
     };
   }, []);
 
-  if (tekst === null || dane === null) return null;
+  if (okno === null || dane === null) return null;
   if (!dane.ok) {
     return (
-      <Dialog open onOpenChange={(o) => !o && setTekst(null)}>
+      <Dialog open onOpenChange={(o) => !o && setOkno(null)}>
         <DialogContent aria-describedby={undefined} className="top-[120px] translate-y-0 sm:max-w-[620px]">
           <DialogTitle>Szybkie dodawanie</DialogTitle>
           <p role="alert" className="m-0 text-sm text-destructive-foreground">
@@ -57,15 +62,16 @@ export function QuickAddHost() {
   }
   return (
     <QuickAddDialog
+      key={okno.n}
       today={dane.today}
       nowMin={dane.nowMin}
       templates={dane.templates}
       kinds={dane.kinds}
       sleepLogs={dane.sleepLogs}
-      initialText={tekst}
-      onClose={() => setTekst(null)}
+      initialText={okno.tekst}
+      onClose={() => setOkno(null)}
       onFullForm={(typ) => {
-        setTekst(null);
+        setOkno(null);
         // Pełny formularz to okno na Dziś (z innych ekranów przejście na Dziś z otwartym oknem)
         router.push(
           quickHref(

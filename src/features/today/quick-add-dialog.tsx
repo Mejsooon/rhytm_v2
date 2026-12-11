@@ -166,7 +166,7 @@ export function QuickAddDialog({
       showLimit(wynik);
       return;
     }
-    toast.success(`Dodano: ${nazwa.toLowerCase()} · ${dzien}${godziny === "—" ? "" : `, ${godziny}`}`);
+    toast.success(`Dodano: ${nazwa.toLowerCase()} · ${dzien}${godziny === "—" ? "" : `, ${godziny}`}`, { duration: 6000 });
     router.refresh();
     onClose();
   }
