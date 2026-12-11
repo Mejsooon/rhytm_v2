@@ -150,6 +150,6 @@ describe("AgendaView", () => {
 
   it("bez wpisów pusty stan", () => {
     wyrenderuj();
-    expect(screen.getByText("Brak bloków w tych 14 dniach. Kliknij „Nowy blok”, żeby coś zaplanować.")).toBeInTheDocument();
+    expect(screen.getByText("Brak bloków w tych 14 dniach. Kliknij „Dodaj blok”, żeby coś zaplanować.")).toBeInTheDocument();
   });
 });

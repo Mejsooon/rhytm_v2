@@ -175,7 +175,7 @@ describe("CalendarView", () => {
     render(
       <CalendarView agenda view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={{ ...dane(), blocks: [] }} />,
     );
-    expect(screen.getByText("Brak bloków w tych 14 dniach. Kliknij „Nowy blok”, żeby coś zaplanować.")).toBeInTheDocument();
+    expect(screen.getByText("Brak bloków w tych 14 dniach. Kliknij „Dodaj blok”, żeby coś zaplanować.")).toBeInTheDocument();
   });
 
   it("ukryte kategorie: pod siatką liczba i link do ustawień; bez ukrytych nic", () => {
@@ -240,7 +240,7 @@ describe("CalendarView", () => {
   it("„Nowy blok” z nagłówka bierze dziś i najbliższą pełną godzinę na 60 min", async () => {
     wyrenderuj();
     await userEvent.click(
-      screen.getByRole("button", { name: "Nowy blok" }),
+      screen.getByRole("button", { name: "Dodaj blok" }),
     );
     const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
     // today = 2026-11-17, nowMinutes = 600 (10:00) -> 11:00–12:00
@@ -259,7 +259,7 @@ describe("CalendarView", () => {
     createBlock.mockResolvedValue({ ok: true, id: "b9" });
     changeOccurrence.mockResolvedValue({ ok: true });
     wyrenderuj();
-    await userEvent.click(screen.getByRole("button", { name: "Nowy blok" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
     await userEvent.type(within(okno).getByLabelText("Tytuł"), "Algebra");
     await userEvent.click(within(okno).getByRole("button", { name: "Dodaj blok" }));
@@ -280,14 +280,14 @@ describe("CalendarView", () => {
   it("Anuluj i ✕ zamykają okno bloku bez zmiany adresu", async () => {
     wyrenderuj();
     await userEvent.click(
-      screen.getByRole("button", { name: "Nowy blok" }),
+      screen.getByRole("button", { name: "Dodaj blok" }),
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "Anuluj" }),
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole("button", { name: "Nowy blok" }),
+      screen.getByRole("button", { name: "Dodaj blok" }),
     );
     await userEvent.click(
       await screen.findByRole("button", { name: "Zamknij" }),

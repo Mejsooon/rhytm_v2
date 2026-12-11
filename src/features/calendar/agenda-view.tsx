@@ -84,7 +84,7 @@ export function AgendaView({
     <div className="min-h-0 flex-1 overflow-y-auto rounded-[14px] border border-[#ececef] bg-card py-2 shadow-[0_1px_2px_rgba(16,24,40,.04)]">
       {sekcje.length === 0 && (
         <p className="m-0 px-5 py-10 text-center text-sm text-muted-foreground">
-          Brak bloków w tych 14 dniach. Kliknij „Nowy blok”, żeby coś zaplanować.
+          Brak bloków w tych 14 dniach. Kliknij „Dodaj blok”, żeby coś zaplanować.
         </p>
       )}
       {sekcje.map(({ dzien, odnowienia, wpisy }) => {

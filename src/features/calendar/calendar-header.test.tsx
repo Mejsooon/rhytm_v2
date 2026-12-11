@@ -94,7 +94,7 @@ describe("CalendarHeader", () => {
     );
   });
 
-  it("pasek górny: okruszki „Kalendarz”, „Szukaj w kalendarzu” z zakresem bloków i „Nowy blok”", async () => {
+  it("pasek górny: okruszki „Kalendarz”, „Szukaj w kalendarzu” z zakresem bloków i „Dodaj blok”", async () => {
     const zdarzenia: unknown[] = [];
     const sluchacz = (e: Event) => {
       e.preventDefault();
@@ -108,7 +108,7 @@ describe("CalendarHeader", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Szukaj w kalendarzu/ }));
     expect(zdarzenia).toEqual([{ zakres: "cal" }]);
     window.removeEventListener("rhytm:szukaj", sluchacz);
-    await userEvent.click(screen.getByRole("button", { name: "Nowy blok" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     expect(onNewBlock).toHaveBeenCalledTimes(1);
   });
 
