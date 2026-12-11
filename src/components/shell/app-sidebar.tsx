@@ -2,11 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { ChevronDown, Check, Search, Settings, Trash2 } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Flame, Search, Settings, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { RhytmLogo } from "@/components/brand/rhytm-logo";
+import type { IsoDate } from "@/components/controls/calendar-math";
 import { FIELD, Kbd } from "@/components/controls";
+import { Checkbox } from "@/components/ui/checkbox";
+import { setHabitCheck } from "@/features/habits/actions";
 import type { PageSummary } from "@/features/pages/load-pages";
 import { PageIcon } from "@/features/pages/page-icon";
 import { PageMenu } from "@/features/pages/page-menu";
@@ -58,20 +62,14 @@ const POZYCJA_SZYNY =
 // (Separator ma data-[orientation=horizontal]:w-full, więc szerokość nadpisujemy tym samym wariantem)
 const KRESKA_SZYNY = "mx-0 my-1.5 h-px w-6 flex-none bg-black/[.08] data-[orientation=horizontal]:w-6";
 
-// Kropka przypiętego nawyku: kolor wg % dni (NWSidebar: 92 zielony, 86 szałwia, 64 bursztyn)
-function kolorNawyku(procent: number) {
-  if (procent >= 90) return "bg-[#ecfdf3] text-[#15803d]";
-  if (procent >= 75) return "bg-[#f1f6f2] text-[#3f7350]";
-  return "bg-[#fef6e0] text-[#92400e]";
-}
-
 // Stała pusta lista: nowa [] przy każdym renderze resetowałaby magazyn stron w pętli
 const BEZ_STRON: PageSummary[] = [];
+const BEZ_PRZYPIETYCH: SidebarData["pinned"] = [];
 
 // Pasek boczny web (CMToday.dc.html, .sb-*) na shadcn Sidebar (wzór sidebar-07, collapsible="icon"): 240 px,
 // przyklejony do góry (fixed + odstęp shadcn), poniżej 800 px ukryty. Wymaga SidebarStateProvider.
-// Kolejność: logo, „Szukaj”, Dziś…Nawyki i sen z licznikami, Ulubione (gdy są),
-// Moduły z „+” (Subskrypcje i Hasła pierwsze), Przypięte nawyki (gdy są), Pomoc, Ustawienia, Kosz, konto z planem.
+// Kolejność: logo, „Szukaj”, Dziś…Nawyki i sen z licznikami,
+// Przypięte nawyki (gdy są nawyki), Ulubione (gdy są), Moduły z „+” (Subskrypcje i Hasła pierwsze), Pomoc, Ustawienia, Kosz, konto z planem.
 // Schowany (Ctrl+\) zamienia się w szynę 56 px z ikonami (NWSidebarCollapsed).
 // Moduły: kolejność z `position`, ukryte nie są pokazywane; ulubione są tylko
 // w sekcji „Ulubione”. Przeciąganie w obrębie sekcji zmienia kolejność, upuszczenie w drugiej sekcji
@@ -81,15 +79,47 @@ export function AppSidebar({
   pages = BEZ_STRON,
   plan,
   counts = {},
-  pinned = [],
+  pinned = BEZ_PRZYPIETYCH,
+  hasHabits = false,
+  today = new Date().toISOString().slice(0, 10) as IsoDate,
 }: {
   user: SidebarUser;
   pages?: PageSummary[];
   plan?: "free" | "pro";
   counts?: SidebarData["counts"];
   pinned?: SidebarData["pinned"];
+  hasHabits?: boolean;
+  today?: IsoDate;
 }) {
   const sciezka = usePathname();
+  const router = useRouter();
+  // Odhaczenie od razu na ekranie; po świeżych danych z serwera (nowy `pinned`) nadpisania znikają
+  const [nadpisane, setNadpisane] = React.useState<Record<string, boolean>>({});
+  const [poprzednie, setPoprzednie] = React.useState(pinned);
+  if (poprzednie !== pinned) {
+    setPoprzednie(pinned);
+    setNadpisane({});
+  }
+  const zrobiony = (h: SidebarData["pinned"][number]) => nadpisane[h.id] ?? h.doneToday;
+  // `cofniecie`: wynik „Cofnij” z toastu — bez drugiego toastu
+  async function odhacz(h: SidebarData["pinned"][number], done: boolean, cofniecie = false) {
+    setNadpisane((n) => ({ ...n, [h.id]: done }));
+    const wynik = await setHabitCheck(h.id, today, done).catch(() => null);
+    if (!wynik?.ok) {
+      setNadpisane((n) => ({ ...n, [h.id]: !done }));
+      toast.error("Nie udało się zapisać. Spróbuj ponownie.");
+      return;
+    }
+    if (!cofniecie) {
+      toast(`„${h.name}” ${done ? "odhaczone" : "odznaczone"}`, {
+        duration: 6000,
+        action: { label: "Cofnij", onClick: () => void odhacz(h, !done, true) },
+      });
+    }
+    router.refresh();
+  }
+  const zaplanowane = pinned.filter((h) => h.scheduledToday);
+  const zrobione = zaplanowane.filter(zrobiony).length;
   // Stan z SidebarProvider, którym steruje useSidebarState (ciasteczko rhytm_sidebar, Ctrl+\)
   const collapsed = useSidebar().state === "collapsed";
   const { toggle } = useSidebarState();
@@ -460,6 +490,43 @@ export function AppSidebar({
             ))}
           </SidebarMenu>
 
+          {(pinned.length > 0 || hasHabits) && (
+            <SidebarGroup className="gap-[3px] p-0">
+              <SidebarGroupLabel className={cn(GRUPA, GRUPA_SHADCN, "px-2 pt-4 pb-1")}>
+                Przypięte nawyki
+                <span className={cn(LICZNIK, "mr-1")}>{`${zrobione}/${zaplanowane.length}`}</span>
+              </SidebarGroupLabel>
+              <SidebarMenu className="gap-[3px]">
+                {pinned.map((h) => (
+                  <SidebarMenuItem key={h.id}>
+                    <div className="flex h-8 items-center gap-2.5 rounded-[8px] px-2 text-sm font-medium text-[#3f3f46] hover:bg-[#f4f4f5]">
+                      <Checkbox
+                        aria-label={`Odhacz: ${h.name}`}
+                        checked={zrobiony(h)}
+                        disabled={!h.scheduledToday}
+                        onCheckedChange={(v) => void odhacz(h, v === true)}
+                        className={cn("size-4 flex-none rounded-[5px]", !h.scheduledToday && "border-dashed")}
+                      />
+                      <Link href={`/nawyki/${h.id}`} className="min-w-0 flex-1 truncate text-inherit no-underline">
+                        {h.name}
+                      </Link>
+                      <span
+                        className="flex flex-none items-center gap-0.5 text-xs tabular-nums"
+                        style={{ color: h.streak >= 7 ? "#d0682a" : "#a1a1aa" }}
+                      >
+                        <Flame size={11} aria-hidden="true" />
+                        <span aria-label={`Seria: ${h.streak}`}>{h.streak}</span>
+                      </span>
+                    </div>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+              {pinned.length === 0 && (
+                <p className="px-2 text-xs text-[#71717a]">Przypnij nawyk z menu ⋯ w tabeli, żeby odhaczać go stąd.</p>
+              )}
+            </SidebarGroup>
+          )}
+
           {/* Wyjście kursora poza listy modułów czyści wskaźnik upuszczenia */}
           <div
             className="flex flex-col gap-0.5"
@@ -528,36 +595,6 @@ export function AppSidebar({
               {pasKonca(false)}
             </SidebarGroup>
           </div>
-
-          {pinned.length > 0 && (
-            <SidebarGroup className="gap-[3px] p-0">
-              <SidebarGroupLabel className={cn(GRUPA, GRUPA_SHADCN, "gap-1 px-2 pt-4 pb-1")}>
-                Przypięte nawyki
-                <ChevronDown size={12} aria-hidden="true" />
-              </SidebarGroupLabel>
-              <SidebarMenu className="gap-[3px]">
-                {pinned.map((h) => (
-                  <React.Fragment key={h.id}>
-                    {pozycja(
-                      `/nawyki/${h.id}`,
-                      <>
-                        <span
-                          aria-hidden="true"
-                          className={cn("grid size-4 flex-none place-items-center rounded-[5px]", kolorNawyku(h.percent))}
-                        >
-                          <Check size={10} strokeWidth={3} />
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{h.name}</span>
-                        <span className={LICZNIK} aria-label={`${h.percent}% dni w tym miesiącu`}>
-                          {`${h.percent}%`}
-                        </span>
-                      </>,
-                    )}
-                  </React.Fragment>
-                ))}
-              </SidebarMenu>
-            </SidebarGroup>
-          )}
 
           <div className="min-h-6 flex-1" />
         </SidebarContent>
