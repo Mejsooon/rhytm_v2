@@ -31,11 +31,11 @@ export function WeekTable({
   };
   const wiersz = (key: string, nazwa: React.ReactNode, cells: WeekCell[], sum: WeekCell, razem = false) => (
     <TableRow key={key} className={cn("hover:bg-black/[.02]", razem && "border-t border-black/[.12]")}>
-      <TableCell className="py-2 pr-2 pl-6 text-[12.5px] whitespace-nowrap">{nazwa}</TableCell>
+      <TableCell className={cn("py-2 pr-2 pl-6 text-[12.5px] whitespace-nowrap", razem && "pt-1.5")}>{nazwa}</TableCell>
       {cells.map((c, i) => {
         const k = komorka(c, table.days[i].state, razem);
         return (
-          <TableCell key={table.days[i].day} className="p-[3px] text-center">
+          <TableCell key={table.days[i].day} className={cn("p-2 text-center", razem && "pt-1.5")}>
             <span
               className={cn(
                 "grid h-7 place-items-center rounded-[4px] font-mono text-xs text-[#18181b] tabular-nums",
@@ -48,7 +48,7 @@ export function WeekTable({
           </TableCell>
         );
       })}
-      <TableCell className={cn("py-2 pr-6 pl-2 text-right font-mono text-xs whitespace-nowrap tabular-nums", razem && "font-semibold")}>
+      <TableCell className={cn("py-2 pr-6 pl-2 text-right font-mono text-xs whitespace-nowrap tabular-nums", razem && "pt-1.5 font-semibold")}>
         {h1(sum.done)}
         <em className="text-[#a1a1aa] not-italic"> / {h1(sum.plan)}</em>
       </TableCell>
