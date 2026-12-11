@@ -5,7 +5,7 @@ import {
   randomPassword,
   uniqueEmail,
 } from "./konto";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Response } from "@playwright/test";
 import { idSubskrypcji, utworzSubscriptions } from "./strony";
 
 // Stały tydzień testów: poniedziałek 11.01.2027, wtorek 12.01, kolejny wtorek 19.01.
@@ -123,12 +123,17 @@ export async function kliknijSlot(page: Page, dzien: string, minuta: number) {
   await page.getByTestId(`kolumna-${dzien}`).click({ position: { x: 40, y: (minuta / 60) * godzina + godzina / 4 } });
 }
 
-// Czeka na zakończenie zapisu, żeby odświeżenie go nie ucięło: tylko POST akcji serwera (nagłówek next-action,
-// nie inne żądania strony) i cała odpowiedź, bo nagłówki przychodzą, zanim akcja i odświeżenie danych skończą strumień
+// Odpowiedź akcji serwera, która coś zapisuje: POST z nagłówkiem next-action i argumentami. Akcje bez argumentów
+// (treść „[]”) to odczyty, np. getVault wołane przy każdym wczytaniu strony. Next wysyła akcje po kolei, więc zapis
+// czeka na odczyt: złapanie odczytu kończyło czekanie, zanim zapis doszedł do serwera, i odświeżenie go ucinało
+export const akcjaZapisu = (o: Response) =>
+  o.request().method() === "POST" &&
+  o.request().headers()["next-action"] !== undefined &&
+  o.request().postData() !== "[]";
+
+// Czeka na zakończenie zapisu (całą odpowiedź, razem z odświeżonymi danymi), żeby odświeżenie strony go nie ucięło
 export async function poZapisie(page: Page) {
-  const odp = await page.waitForResponse(
-    (o) => o.request().method() === "POST" && o.request().headers()["next-action"] !== undefined,
-  );
+  const odp = await page.waitForResponse(akcjaZapisu);
   await odp.finished();
 }
 

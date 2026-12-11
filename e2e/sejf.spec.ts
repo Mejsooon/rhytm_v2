@@ -1,14 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import { expect, test, type Response } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
+import { akcjaZapisu } from "./helpers/kalendarz";
 import { zalozKontoStron } from "./helpers/strony";
-
-// Odpowiedź akcji serwera Next: POST z nagłówkiem next-action (zapis komórki)
-const AKCJA_SERWERA = (o: Response) =>
-  o.request().method() === "POST" &&
-  o.request().headers()["next-action"] !== undefined;
 
 // Sejf zero-knowledge w module Hasła (/hasla): przepływ od ustawienia do resetu, z kontrolą,
 // że hasła nie opuszczają przeglądarki.
@@ -157,7 +153,7 @@ test.describe("sejf", () => {
     await expect(komorkaSerwis).toBeFocused();
 
     // Serwis i Login: wpis i Enter (zapis od razu)
-    const zapisSerwisu = page.waitForResponse(AKCJA_SERWERA);
+    const zapisSerwisu = page.waitForResponse(akcjaZapisu);
     await komorkaSerwis.fill(serwis);
     await komorkaSerwis.press("Enter");
     await zapisSerwisu;
@@ -165,7 +161,7 @@ test.describe("sejf", () => {
       name: "Login",
       exact: true,
     });
-    const zapisLoginu = page.waitForResponse(AKCJA_SERWERA);
+    const zapisLoginu = page.waitForResponse(akcjaZapisu);
     await komorkaLogin.fill(login);
     await komorkaLogin.press("Enter");
     await zapisLoginu;
@@ -178,7 +174,7 @@ test.describe("sejf", () => {
       await wiersz.getByRole("button", { name: `${nazwa}: puste` }).click();
       const pole = wiersz.getByRole("textbox", { name: nazwa, exact: true });
       await pole.fill(tekst);
-      const zapisSekretu = page.waitForResponse(AKCJA_SERWERA);
+      const zapisSekretu = page.waitForResponse(akcjaZapisu);
       await pole.press("Enter");
       await zapisSekretu;
       await expect(
