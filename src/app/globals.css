@@ -265,6 +265,16 @@
   }
 }
 
+/* Odhaczenie zadania w dymku bloku kalendarza (CMCalendar .tks li.fl): zielony błysk wiersza */
+@keyframes rh-tkfl {
+  from {
+    background: rgba(63, 115, 80, .14);
+  }
+  to {
+    background: transparent;
+  }
+}
+
 /* Etykieta sekcji Dziś („:: 02 · NAZWA · meta”, Rhytm Data Design: .kk); <b> w środku ciemniejszy */
 @utility kk {
   font-family: var(--font-mono);

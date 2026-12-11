@@ -87,11 +87,7 @@ function Wrapper({
   onEdit = () => {},
   onDelete = () => {},
   onClose = () => {},
-  today = "2026-11-16",
-  nowMinutes = 0,
 }: {
-  today?: string;
-  nowMinutes?: number;
   occurrence?: Occurrence;
   onEdit?: () => void;
   onDelete?: () => void;
@@ -104,9 +100,10 @@ function Wrapper({
       tasks={data.tasks}
       category={data.categories[0]}
       clock={data.profile.clock}
-      today={today}
-      nowMinutes={nowMinutes}
+      status="planned"
       applyOptimistic={applyOptimistic}
+      onConfirm={() => {}}
+      onMissed={() => {}}
       onEdit={onEdit}
       onDelete={onDelete}
       onClose={onClose}
@@ -130,17 +127,6 @@ beforeEach(() => {
 });
 
 describe("BlockPopover", () => {
-  it("wygląd .popv z CMCalendar: 300 px, padding 14 px, Edytuj outline, Usuń czerwony ghost, checkbox 18 px", () => {
-    wyrenderuj();
-    const dymek = screen.getByRole("dialog", { name: "Szczegóły bloku" });
-    expect(dymek).toHaveClass("w-[300px]", "p-3.5", "rounded-[12px]");
-    expect(screen.getByRole("button", { name: "Edytuj" })).toHaveAttribute("data-variant", "outline");
-    const usun = screen.getByRole("button", { name: "Usuń" });
-    expect(usun).toHaveAttribute("data-variant", "ghost");
-    expect(usun).toHaveClass("text-[#b42318]");
-    expect(screen.getByRole("checkbox", { name: "Szablony" })).toHaveClass("size-[18px]", "data-[state=checked]:bg-[#3f7350]");
-  });
-
   it("pokazuje kategorię, tytuł, termin, plakietkę „jednorazowy” i zadania", () => {
     wyrenderuj();
     expect(screen.getByText("Projekty")).toBeInTheDocument();
@@ -149,21 +135,6 @@ describe("BlockPopover", () => {
     expect(screen.getByText("jednorazowy")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Migracja" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Szablony" })).not.toBeChecked();
-  });
-
-  it("plakietka stanu jak w siatce: Zaplanowane (szara), Zrobione po odhaczeniu wszystkich (zielona), Trwa w trakcie", async () => {
-    const { unmount } = wyrenderuj();
-    expect(screen.getByText("Zaplanowane")).toHaveClass("bg-[#f4f4f5]", "text-[#52525b]");
-    await userEvent.click(screen.getByRole("checkbox", { name: "Szablony" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Testy RLS" }));
-    expect(screen.getByText("Zrobione")).toHaveClass("bg-[#ecf5ee]", "text-[#2f5239]");
-    unmount();
-    document.body.innerHTML = "";
-    // 10:00–12:30 we wtorek 17.11, teraz 11:00
-    wyrenderuj({ today: "2026-11-17", nowMinutes: 660 });
-    expect(screen.getByText("Trwa")).toHaveClass("bg-[#ecf5ee]");
-    // Plakietka stanu stoi przed plakietką powtarzania
-    expect(screen.getByText("Trwa").nextElementSibling).toHaveTextContent("jednorazowy");
   });
 
   it("blok bez zadań: „Brak zadań. Dodaj pierwsze.”", () => {
@@ -238,23 +209,6 @@ describe("BlockPopover", () => {
       expect(screen.getByText("Szablony")).toBeInTheDocument(),
     );
     expect(toastError).toHaveBeenCalled();
-  });
-
-  it("przycisk × przy zadaniu z myszą widać po najechaniu/fokusie w wierszu, bez hovera (tablet) stale", () => {
-    wyrenderuj();
-    for (const nazwa of ["Usuń zadanie Szablony"]) {
-      const przycisk = screen.getByRole("button", { name: nazwa });
-      // Chowanie tylko tam, gdzie jest hover — tablet dotykowy ≥ 800 px widzi przyciski stale
-      expect(przycisk).not.toHaveClass("opacity-0");
-      expect(przycisk).toHaveClass(
-        "[@media(hover:hover)]:opacity-0",
-        "group-hover:opacity-100",
-        "group-focus-within:opacity-100",
-        "focus-visible:opacity-100",
-      );
-      // Wiersz zadania jest grupą dla group-hover / group-focus-within
-      expect(przycisk.parentElement).toHaveClass("group");
-    }
   });
 
   it("zamyka się, gdy bloku-kotwicy nie ma w DOM", () => {

@@ -28,7 +28,19 @@ import {
 } from "./load-calendar";
 import { MonthGrid } from "./month-grid";
 import { NewEntryPopover } from "./new-entry-popover";
-import { buildTodayBlocks } from "@/features/today/status-model";
+import { MoveDialog } from "@/features/today/move-dialog";
+import { slotShort, type Busy } from "@/features/today/slots-model";
+import {
+  moveOccurrence,
+  restoreOccurrence,
+  setBlockStatus,
+} from "@/features/today/status-actions";
+import {
+  buildTodayBlocks,
+  POWODY,
+  type MissReason,
+  type TodayBlock,
+} from "@/features/today/status-model";
 import { expandOccurrences, type Occurrence } from "./occurrences";
 import { repeatsText } from "./recurrence-text";
 import { RenewalPopover } from "./renewal-popover";
@@ -167,6 +179,8 @@ export function CalendarView({
   const [okno, setOkno] = useState<Okno | null>(null);
   const [kotwicaWpisu, setKotwicaWpisu] = useState<HTMLElement | null>(null);
   // Miejsce, w którym blok stoi po puszczeniu, zanim zapis się skończy (albo „Anuluj” go cofnie)
+  // Blok w oknie „Zostaw albo przenieś” (z „Niezrobione” w dymku)
+  const [przenoszony, setPrzenoszony] = useState<TodayBlock | null>(null);
   const [podgladBloku, setPodgladBloku] = useState<
     ({ key: string } & DragResult) | null
   >(null);
@@ -206,7 +220,7 @@ export function CalendarView({
     [wystapienia, ukryte, odroczone.hidden],
   );
   // Status każdego widocznego wystąpienia (jak w Dziś), po kluczu `blockId:origDate`.
-  // Siatka dostaje go jako prop `statuses`; miesiąc, agenda i dymek dostaną go w kolejnych zadaniach.
+  // Siatka dostaje go jako prop `statuses`, dymek bloku jako odznakę.
   const statusy = useMemo(
     () =>
       new Map(
@@ -612,6 +626,92 @@ export function CalendarView({
     });
   }
 
+  // Statusy jak na Dziś (today-view): optymistycznie, toast 6 s z „Cofnij”, potem świeże dane
+  const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+  function oglos(tekst: string, cofnij: (() => void) | null) {
+    if (cofnij) toast(tekst, { duration: 6000, action: { label: "Cofnij", onClick: cofnij } });
+    else toast(tekst, { duration: 6000 });
+  }
+  function poCofnieciu(w: { ok: boolean; message?: string } | null) {
+    if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
+    router.refresh();
+  }
+  // Wiersz statusu sprzed zmiany (do „Cofnij”)
+  function poprzedni(b: TodayBlock) {
+    const w = data.statuses.find((s) => s.blockId === b.blockId && s.date === b.origDate);
+    return w ? { status: w.status, reason: w.reason, decidedAt: w.decidedAt, moves: w.moves, movedAt: w.movedAt } : null;
+  }
+  async function zapiszStatus(b: TodayBlock, status: "done" | "missed" | "partial" | null, reason: MissReason | null) {
+    const decidedAt = status === null ? null : new Date().toISOString();
+    const udane = await applyOptimistic(
+      (d) => ({
+        ...d,
+        statuses: [
+          ...d.statuses.filter((w) => !(w.blockId === b.blockId && w.date === b.origDate)),
+          { blockId: b.blockId, date: b.origDate, status, reason, moves: b.moves, movedAt: b.movedAt, decidedAt },
+        ],
+      }),
+      () => setBlockStatus({ blockId: b.blockId, date: b.origDate, status, reason }),
+    );
+    if (udane) router.refresh();
+    return udane;
+  }
+  // „Zrobione” w dymku bloku „Do potwierdzenia”
+  async function potwierdz(b: TodayBlock) {
+    const prev = poprzedni(b);
+    if (!(await zapiszStatus(b, "done", null))) return;
+    oglos(`„${b.title}” — zrobione`, () => void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null));
+  }
+  // „Zostaw jako niezrobiony” z okna: bez optymizmu, błąd zostawia okno otwarte
+  async function zostaw(b: TodayBlock, reason: MissReason | null) {
+    const prev = poprzedni(b);
+    const wynik = await setBlockStatus({ blockId: b.blockId, date: b.origDate, status: "missed", reason }).catch(() => null);
+    if (!wynik?.ok) {
+      toast.error(wynik?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void zostaw(b, reason) } });
+      return;
+    }
+    setPrzenoszony(null);
+    oglos(
+      `„${b.title}” niezrobione${reason ? ` · ${POWODY[reason].toLowerCase()}` : ""}`,
+      () => void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null),
+    );
+    router.refresh();
+  }
+  // Przeniesienie z okna; „Cofnij” tylko dla całego bloku (stary termin ze starym statusem)
+  async function przenies(b: TodayBlock, to: { date: IsoDate; startMin: number }, scope: "all" | "rest") {
+    const prev = poprzedni(b);
+    // Wystąpienie serii zachowuje klucz, blok jednorazowy dostaje nową datę
+    const seria = widoczne.find((o) => o.key === b.key)?.recurring ?? false;
+    const wynik = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to, scope }).catch(() => null);
+    if (!wynik?.ok) {
+      toast.error(wynik?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void przenies(b, to, scope) } });
+      return;
+    }
+    setPrzenoszony(null);
+    oglos(
+      `„${b.title}” przeniesione na ${slotShort(to.date, to.startMin, today, data.profile.clock)}`,
+      scope === "all"
+        ? () =>
+            void restoreOccurrence({
+              blockId: b.blockId,
+              date: seria ? b.origDate : to.date,
+              to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin },
+              status: prev,
+            })
+              .catch(() => null)
+              .then(poCofnieciu)
+        : null,
+    );
+    router.refresh();
+  }
+  // Zajęte terminy do propozycji (jak na Dziś): inne widoczne wystąpienia i treningi
+  const zajete: Busy[] = [
+    ...widoczne
+      .filter((o) => o.key !== przenoszony?.key)
+      .map((o) => ({ day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
+    ...data.sport.map((i) => ({ day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
+  ];
+
   return (
     <>
       <div className="flex min-h-0 flex-col h-dvh bg-white">
@@ -730,8 +830,15 @@ export function CalendarView({
             (k) => k.id === wybraneWystapienie.categoryId,
           )}
           clock={data.profile.clock}
-          today={today}
-          nowMinutes={nowMinutes}
+          status={statusy.get(wybraneWystapienie.key)?.status ?? "planned"}
+          onConfirm={() => {
+            const b = statusy.get(wybraneWystapienie.key);
+            if (b) void potwierdz(b);
+          }}
+          onMissed={() => {
+            setWybrany(null);
+            setPrzenoszony(statusy.get(wybraneWystapienie.key) ?? null);
+          }}
           align={wyrownanie(wybraneWystapienie.date)}
           // Wiersze agendy są na całą szerokość karty: dymek pod wierszem
           side={agenda ? "bottom" : "right"}
@@ -757,6 +864,19 @@ export function CalendarView({
             }
           }}
           onClose={() => setWybrany(null)}
+        />
+      )}
+      {przenoszony && (
+        <MoveDialog
+          block={przenoszony}
+          busy={zajete}
+          today={today}
+          nowMin={nowMinutes}
+          clock={data.profile.clock}
+          categoryName={data.categories.find((k) => k.id === przenoszony.categoryId)?.name ?? null}
+          onLeave={(reason) => zostaw(przenoszony, reason)}
+          onMove={(to, scope) => przenies(przenoszony, to, scope)}
+          onClose={() => setPrzenoszony(null)}
         />
       )}
       {odnowienie && otwarteOdnowienie && (

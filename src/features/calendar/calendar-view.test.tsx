@@ -22,7 +22,13 @@ const {
   changeOccurrence,
   updateField,
   saveCalendarSettings,
+  setBlockStatus,
+  moveOccurrence,
+  restoreOccurrence,
 } = vi.hoisted(() => ({
+  setBlockStatus: vi.fn(),
+  moveOccurrence: vi.fn(),
+  restoreOccurrence: vi.fn(),
   toastShow: vi.fn(),
   toastDismiss: vi.fn(),
   updateField: vi.fn(),
@@ -43,6 +49,7 @@ vi.mock("@/features/categories/actions", () => ({
 vi.mock("./settings-actions", () => ({ saveCalendarSettings }));
 vi.mock("./actions", () => ({ createBlock, changeOccurrence }));
 vi.mock("@/features/pages/actions", () => ({ updateField }));
+vi.mock("@/features/today/status-actions", () => ({ setBlockStatus, moveOccurrence, restoreOccurrence }));
 vi.mock("@/features/tasks/actions", () => ({
   addTask: vi.fn(),
   toggleTask: vi.fn(),
@@ -1329,5 +1336,72 @@ describe("CalendarView: odnowienia subskrypcji", () => {
         name: "Netflix · 43,00 zł",
       }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("CalendarView — status w dymku bloku", () => {
+  // Algebra 17.11 08:00–09:00, teraz 10:00: skończony i niepotwierdzony = „Do potwierdzenia”
+  function doPotwierdzenia() {
+    const d = dane();
+    d.blocks = [{ ...blok("b1", "Algebra", "c1"), start_local: "2026-11-17T08:00:00" }];
+    return d;
+  }
+  const cofnij = (tekst: string) =>
+    toastShow.mock.calls.find((c) => String(c[0]).includes(tekst))![1].action.onClick;
+
+  beforeEach(() => {
+    setBlockStatus.mockResolvedValue({ ok: true });
+    moveOccurrence.mockResolvedValue({ ok: true });
+    restoreOccurrence.mockResolvedValue({ ok: true });
+  });
+
+  it("„Do potwierdzenia”: Zrobione zapisuje status i Cofnij go zdejmuje", async () => {
+    wyrenderuj(doPotwierdzenia());
+    await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
+    const dymek = screen.getByRole("dialog", { name: "Szczegóły bloku" });
+    expect(within(dymek).getByText("Do potwierdzenia")).toBeInTheDocument();
+    await userEvent.click(within(dymek).getByRole("button", { name: "Zrobione" }));
+    expect(setBlockStatus).toHaveBeenCalledWith({ blockId: "b1", date: "2026-11-17", status: "done", reason: null });
+    // Od razu na ekranie: odznaka „Zrobione”, przyciski potwierdzenia znikają
+    expect(within(dymek).queryByRole("button", { name: "Niezrobione" })).not.toBeInTheDocument();
+    await waitFor(() => expect(toastShow).toHaveBeenCalledWith("„Algebra” — zrobione", expect.anything()));
+    expect(refresh).toHaveBeenCalled();
+    await act(async () => cofnij("zrobione")());
+    expect(setBlockStatus).toHaveBeenLastCalledWith({ blockId: "b1", date: "2026-11-17", status: null, reason: null });
+    expect(within(dymek).getByRole("button", { name: "Niezrobione" })).toBeInTheDocument();
+  });
+
+  it("„Niezrobione” otwiera okno przeniesienia; „Zostaw” zapisuje missed z powodem", async () => {
+    wyrenderuj(doPotwierdzenia());
+    await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Niezrobione" }));
+    const okno = screen.getByRole("dialog", { name: "Algebra — niezrobione?" });
+    await userEvent.click(within(okno).getByRole("radio", { name: /Zostaw jako niezrobiony/ }));
+    await userEvent.click(within(okno).getByRole("radio", { name: "Zmęczenie" }));
+    await userEvent.click(within(okno).getByRole("button", { name: "Zostaw jako niezrobiony" }));
+    expect(setBlockStatus).toHaveBeenCalledWith({ blockId: "b1", date: "2026-11-17", status: "missed", reason: "tired" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Algebra — niezrobione?" })).not.toBeInTheDocument());
+    expect(toastShow).toHaveBeenCalledWith("„Algebra” niezrobione · zmęczenie", expect.anything());
+  });
+
+  it("przeniesienie z okna woła moveOccurrence i Cofnij przywraca termin", async () => {
+    wyrenderuj(doPotwierdzenia());
+    await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Niezrobione" }));
+    const okno = screen.getByRole("dialog", { name: "Algebra — niezrobione?" });
+    await userEvent.click(within(okno).getByRole("button", { name: /^Przenieś na/ }));
+    expect(moveOccurrence).toHaveBeenCalledWith(
+      expect.objectContaining({ blockId: "b1", date: "2026-11-17", scope: "all" }),
+    );
+    await waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining("przeniesione na"), expect.anything()));
+    await act(async () => cofnij("przeniesione na")());
+    // Blok jednorazowy po przeniesieniu ma klucz z nową datą; wraca na 17.11 08:00 ze starym statusem
+    const cel = moveOccurrence.mock.calls[0][0].to;
+    expect(restoreOccurrence).toHaveBeenCalledWith({
+      blockId: "b1",
+      date: cel.date,
+      to: { date: "2026-11-17", startMin: 480, durationMin: 60 },
+      status: null,
+    });
   });
 });
