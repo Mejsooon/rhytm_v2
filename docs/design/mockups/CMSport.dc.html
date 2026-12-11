@@ -190,6 +190,8 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .prg i{display:block;height:100%;border-radius:999px;background:#3f7350}
 .nw-a{display:flex;gap:8px;padding:14px 18px 16px}
 .nw-a .btn{flex:1;justify-content:center}
+.nw-a{flex-wrap:wrap}
+.nw-a .btn.nw-x{flex-basis:100%;color:#b42318}
 .tl{list-style:none;margin:0;padding:10px 10px 12px;display:flex;flex-direction:column}
 .tl li{position:relative;display:grid;grid-template-columns:40px 30px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px;border-radius:10px}
 .tl li:hover{background:#fafafa}
@@ -433,6 +435,10 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .sws{display:flex;flex-wrap:wrap;gap:8px}
 .inp[aria-invalid="true"],.sel-t.bad{border-color:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.12)}
 .dlg.sm2{width:min(440px,calc(100vw - 32px))}
+.nz-l{margin-top:8px;font-family:var(--mono,ui-monospace,monospace);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:#71717a}
+.chipb.free::before{content:"";width:6px;height:6px;border-radius:2px;background:#3f7350}
+.chipb.free[aria-pressed="true"]::before{background:#86cfa0}
+.chipb[aria-pressed="true"]:hover{background:#27272a}
 
 /* okna Sportu */
 .inp.ta{height:auto;min-height:72px;padding:8px 10px;resize:vertical;line-height:20px}
@@ -549,7 +555,21 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .swk-t.live .swk-st{color:#dc2626}
 .swk-t.live .swk-st::before{content:"";display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;background:#dc2626;vertical-align:1px;animation:swkpulse 1.4s ease-in-out infinite}
 .swk-t.done .swk-st{color:#3f7350}
-.swk-t.skip{opacity:.55}.swk-t.skip b{text-decoration:line-through}
+/* niezrobiony: czytelny tekst, szara belka zamiast koloru kategorii, czerwony × jak w Kalendarzu */
+.swk-t.skip{border-left-color:#d4d4d8;background:#fafafa;border-style:solid}
+.swk-t.skip b{color:#52525b}
+.swk-t.skip .swk-ti{filter:grayscale(1);opacity:.6}
+.swk-t.skip .swk-st{color:#b42318;font-size:13px;font-weight:700;top:6px}
+/* okienko trwającego treningu: najpierw wybór zrobiony / niezrobiony, wynik dopiero po „zrobiony” */
+.swk-c{position:relative}
+.swk-d:has(.swk-pop),.sx-pn:has(.swk-pop),.sx-col:has(.swk-pop){overflow:visible}
+.sx-pn:has(.swk-pop){z-index:6}
+.swk-pop{position:absolute;z-index:30;margin-top:128px;left:6px;width:236px;display:flex;flex-direction:column;gap:2px;padding:12px;border:1px solid var(--bd,#e4e4e7);border-radius:8px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);animation:swkpop .18s cubic-bezier(.16,1,.3,1) both}
+.swk-pop b{font-size:14px;font-weight:500;padding-right:28px}
+.swk-pop .xbtn{position:absolute;top:8px;right:8px}
+.swk-pa{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.swk-pa .btn{justify-content:center}
+@keyframes swkpop{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
 .swk-free{margin:auto 0;text-align:center;font-size:11px;color:#b4b4bb}
 .swk-f{display:flex;align-items:center;gap:12px;padding-top:12px;border-top:1px solid #f0f0f1}
 .swk-mini{display:flex;align-items:flex-end;gap:4px;height:28px}
@@ -893,7 +913,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
     <a href="CMCalendar.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Kalendarz<span class="sb-c">4</span></a>
     <a href="CMSport.dc.html" class="sb-i" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Sport<span class="sb-c">2</span></a>
     <a href="CMHabits.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen<span class="sb-c">3/5</span></a>
-    <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">1/2</span></div>
+    <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">1/2</span><a href="CMHabits.dc.html" aria-label="Przypnij nawyk" title="Przypnij nawyk" style="display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: #71717a"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></a></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color: #a1a1aa"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
     <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color: #a1a1aa"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
@@ -967,7 +987,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
             <div class="swk-d" role="list" aria-label="Treningi w tym tygodniu">
               <sc-for list="{{wkDays}}" as="d" hint-placeholder-count="7"><div class="{{d.c}}" role="listitem">
                 <div class="swk-dh"><span>{{d.w}}</span><b class="num">{{d.n}}</b></div>
-                <sc-for list="{{d.items}}" as="t" hint-placeholder-count="1"><button type="button" class="{{t.c}}" style="{{t.s}}" title="{{t.tip}}" onClick="{{t.go}}"><span class="swk-ti" style="{{t.icS}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"/></svg></span><b>{{t.t}}</b><em class="num">{{t.sub}}</em><span class="swk-st">{{t.st}}</span></button></sc-for>
+                <sc-for list="{{d.items}}" as="t" hint-placeholder-count="1"><button type="button" class="{{t.c}}" style="{{t.s}}" title="{{t.tip}}" onClick="{{t.go}}"><span class="swk-ti" style="{{t.icS}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"/></svg></span><b>{{t.t}}</b><em class="num">{{t.sub}}</em><span class="swk-st">{{t.st}}</span></button><sc-if value="{{t.popOn}}" hint-placeholder-val="{{false}}"><div class="swk-pop" role="dialog" aria-label="{{t.t}}"><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{t.close}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button><b>{{t.t}}</b><span class="xs mut num">{{t.when}}</span><div class="swk-pa"><sc-for list="{{t.acts}}" as="a" hint-placeholder-count="2"><button type="button" class="{{a.c}}" onClick="{{a.go}}">{{a.t}}</button></sc-for></div></div></sc-if></sc-for>
                 <sc-if value="{{d.free}}" hint-placeholder-val="{{false}}"><span class="swk-free">{{d.freeT}}</span></sc-if>
               </div></sc-for>
             </div>
@@ -1016,7 +1036,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
               </div>
               <div class="prg" role="progressbar" aria-label="Minęło 20 z 60 minut" aria-valuemin="0" aria-valuemax="60" aria-valuenow="20"><i style="width: 33%"></i></div>
               <div class="xs mut num" style="display: flex; justify-content: space-between; padding: 6px 18px 0"><span>20 min za Tobą</span><span>40 min zostało</span></div>
-              <div class="nw-a"><button type="button" class="btn p s" onClick="{{lv.save}}">Zapisz wynik</button><button type="button" class="btn s" onClick="{{lv.finish}}">Oznacz jako zrobiony</button></div>
+              <div class="nw-a"><button type="button" class="btn p s" onClick="{{lv.save}}">Zapisz wynik</button><button type="button" class="btn s" onClick="{{lv.finish}}">Oznacz jako zrobiony</button><button type="button" class="btn s g nw-x" onClick="{{lv.miss}}">Oznacz jako niezrobiony</button></div>
             </section>
           </sc-if>
           <sc-if value="{{nextOn}}" hint-placeholder-val="{{false}}">
@@ -1142,7 +1162,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
               <div class="{{w.cls}}"><span class="mc2-wl">{{w.wl}}</span><b class="num">{{w.km}}</b><sc-if value="{{w.hasBar}}" hint-placeholder-val="{{true}}"><span class="mc2-bar" aria-hidden="true"><i class="d" style="{{w.barS}}"></i><i class="p" style="{{w.planS}}"></i></span></sc-if><span class="xs mut num">{{w.cnt}}</span></div>
             </div></sc-for>
           </div>
-          <div class="hi-f xs mut"><span class="lgs"><span><i class="lg-d"></i>zrobiony</span><span><i class="lg-p"></i>zaplanowany</span><span><i class="lg-s"></i>pominięty</span></span><span>Kolumna „Tydzień” sumuje kilometry biegu.</span></div>
+          <div class="hi-f xs mut"><span class="lgs"><span><i class="lg-d"></i>zrobiony</span><span><i class="lg-p"></i>zaplanowany</span><span><i class="lg-s"></i>niezrobiony</span></span><span>Kolumna „Tydzień” sumuje kilometry biegu.</span></div>
         </sc-if>
       </section>
       </sc-if>
@@ -1297,6 +1317,26 @@ a{color:#2f5239}a:hover{color:#1f3a28}
   </sc-if>
 
   <!-- Zapisz wynik biegu: Dialog + porównanie plan / wynik -->
+  <!-- shadcn Dialog + RadioGroup: niezrobiony — zostaw albo przenieś (jak na Dziś i w Kalendarzu) -->
+  <sc-if value="{{nzOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" aria-hidden="true" onClick="{{closeNz}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="nz-t">
+      <div class="dlg-h">
+        <div><h2 id="nz-t">{{NZ.h}}</h2><p class="sm mut num">{{NZ.sub}}</p></div>
+        <button type="button" class="btn ic g" aria-label="Zamknij" onClick="{{closeNz}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      </div>
+      <div class="dlg-b">
+        <sc-if value="{{NZ.both}}" hint-placeholder-val="{{true}}"><div class="opts" role="radiogroup" aria-label="Co zrobić z treningiem">
+          <button type="button" role="radio" class="opt" aria-checked="{{NZ.pL}}" onClick="{{NZ.chL}}"><span class="rd" aria-hidden="true"></span><span><b>Zostaw jako niezrobiony</b><span class="sub">Zostanie w historii i w statystykach jako niezrobiony.</span></span></button>
+          <button type="button" role="radio" class="opt" aria-checked="{{NZ.pM}}" onClick="{{NZ.chM}}"><span class="rd" aria-hidden="true"></span><span><b>Przenieś na inny dzień</b><span class="sub">Trening wróci do planu w wybranym dniu tego tygodnia.</span></span></button>
+        </div></sc-if>
+        <sc-if value="{{NZ.lv}}" hint-placeholder-val="{{false}}"><span class="nz-l">Powód (opcjonalnie)</span><div class="chips"><sc-for list="{{NZ.reasons}}" as="o" hint-placeholder-count="5"><button type="button" class="chipb" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div></sc-if>
+        <sc-if value="{{NZ.mo}}" hint-placeholder-val="{{true}}"><span class="nz-l">Dzień · kropka = bez innego treningu</span><div class="chips"><sc-for list="{{NZ.days}}" as="o" hint-placeholder-count="5"><button type="button" class="{{o.c}}" aria-pressed="{{o.p}}" onClick="{{o.go}}">{{o.t}}</button></sc-for></div><span class="xs mut">{{NZ.dayNote}}</span></sc-if>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{closeNz}}">Anuluj</button><button type="button" class="btn p" onClick="{{NZ.ok}}">{{NZ.okT}}</button></div>
+    </div>
+  </sc-if>
+
   <sc-if value="{{rsOn}}" hint-placeholder-val="{{false}}">
     <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="rs-t" onKeyDown="{{dlgKey}}">
       <div class="dlg-h"><div><h2 id="rs-t">{{RS.title}}</h2><p class="sm mut num">wt. 17.11 · 16:00–17:00 · plan: 10 km w tempie 5:30</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
@@ -1379,7 +1419,10 @@ class Component extends DCLogic {
     });
     const statRo = (v.stats || []).map((s) => ({ k: s.k, v: s.v, u: s.u, bar: false, dS: '', pS: '', d: s.tri ? '' : s.d, dC: 'sx-rod ' + (String(s.dC || '').indexOf('up') >= 0 ? 'up' : ''), sub: s.sub, aria: '',
       tri: !!s.tri, triC: 'cmp-tri' + (s.tri === 'dn' ? ' dn' : ''), triH: s.triH || '', triD: s.triD || '' }));
-    const donBar = (v.donut || []).map((d) => ({ t: d.t, v: d.v, pct: d.pct, s: 'width:' + d.pct + ';background:' + d.c, dot: 'background:' + d.c }));
+    // wykresy w stonowanych odcieniach kolorów sportów: pełne kolory zostają na ikonach i kafelkach
+    const MUTE = { '#475569': '#a3adbb', '#c2410c': '#e3a687', '#2f5fd0': '#9fb2e6', '#be185d': '#dfa0bd', '#0e7490': '#93c2cf', '#0369a1': '#93bcd8', '#7c3aed': '#bba6ec', '#b45309': '#ddb58c', '#4d7c0f': '#adc48f', '#a16207': '#d6bd8a', '#db2777': '#eaa5c4' };
+    const mute = (c) => MUTE[c] || c;
+    const donBar = (v.donut || []).map((d) => ({ t: d.t, v: d.v, pct: d.pct, s: 'width:' + d.pct + ';background:' + mute(d.c), dot: 'background:' + mute(d.c) }));
     // aktywność 8 tygodni (minuty wg sportu): listopad zgadza się z „Czas wg sportu” (11,0 h)
     const AW = ['28.09', '5.10', '12.10', '19.10', '26.10', '2.11', '9.11', '16.11'];
     const AS = [['Siłownia', '#475569', [150, 125, 182, 90, 128, 215, 62, 0]], ['Bieg', '#c2410c', [62, 58, 71, 42, 96, 95, 104, 0]], ['Tenis', '#2f5fd0', [0, 75, 0, 60, 0, 0, 75, 0]], ['Pole dance', '#be185d', [60, 0, 60, 0, 0, 60, 0, 0]]];
@@ -1387,10 +1430,10 @@ class Component extends DCLogic {
     const hh = (m) => (Math.round(m / 6) / 10).toFixed(1).replace('.', ',') + ' h';
     const act = AW.map((w, i) => ({ c: 'sx-aw' + (i === 7 ? ' td' : ''), h: tot[i] ? hh(tot[i]) : 'trwa', l: i === 7 ? 'ten tydz.' : w,
       tip: w + ': ' + (AS.filter((s) => s[2][i]).map((s) => s[0] + ' ' + hh(s[2][i])).join(', ') || 'jeszcze nic zapisanego'),
-      seg: AS.filter((s) => s[2][i]).map((s) => ({ s: 'height:' + Math.max(3, Math.round(s[2][i] / mx * 150)) + 'px;background:' + s[1] })) }));
+      seg: AS.filter((s) => s[2][i]).map((s) => ({ s: 'height:' + Math.max(3, Math.round(s[2][i] / mx * 150)) + 'px;background:' + mute(s[1]) })) }));
     const past = tot.slice(0, 7); const avgW = past.reduce((a, b) => a + b, 0) / past.length; const mxI = past.indexOf(Math.max(...past));
     const actSum = [['Średnio na tydzień', hh(avgW)], ['Najwięcej', hh(past[mxI]) + ' · ' + AW[mxI]]].map(([k, v]) => ({ k, v }));
-    const actLg = AS.map((s) => ({ t: s[0], s: 'background:' + s[1] }));
+    const actLg = AS.map((s) => ({ t: s[0], s: 'background:' + mute(s[1]) }));
     const actAria = 'Czas treningów w ostatnich 8 tygodniach: ' + AW.map((w, i) => w + ' ' + hh(tot[i])).join(', ');
     return Object.assign(v, { ro: ringRo.concat(statRo), donBar, act, actLg, actAria, actSum });
   }
@@ -1468,8 +1511,11 @@ class Component extends DCLogic {
 
     const DEL = st.del || {}, STX = st.stx || {};
     const RES = st.res || {};
-    const L = ALL.filter((x) => !DEL[x[0] + x[2]]).map((x) => (STX[x[0] + x[2]] ? x.slice(0, 7).concat([STX[x[0] + x[2]]], x.slice(8)) : x)).map((x) => RES[x[0] + x[2]] ? Object.assign(x.slice(), RES[x[0] + x[2]]) : x);
-    const snap = { del: DEL, stx: STX, res: st.res || {} };
+    // przeniesione treningi (okno „niezrobiony — zostaw albo przenieś”): klucz dzień+nazwa → nowy dzień
+    const MVX = st.mvx || {};
+    const L = ALL.filter((x) => !DEL[x[0] + x[2]]).map((x) => (MVX[x[0] + x[2]] ? [MVX[x[0] + x[2]]].concat(x.slice(1)) : x)).map((x) => (STX[x[0] + x[2]] ? x.slice(0, 7).concat([STX[x[0] + x[2]]], x.slice(8)) : x)).map((x) => RES[x[0] + x[2]] ? Object.assign(x.slice(), RES[x[0] + x[2]]) : x);
+    const snap = { del: DEL, stx: STX, res: st.res || {}, mvx: MVX };
+    const askMiss = (dn, t) => set({ nz: { k: dn + t, t, d: dn }, wkp: null, cp: null });
     const pop = st.pop || null;
     const live = L.find((x) => x[7] === 'live');
     const liveDone = ALL.find((x) => x[7] === 'live' && STX[x[0] + x[2]] === 'done');
@@ -1496,6 +1542,33 @@ class Component extends DCLogic {
     const dTxt = (d) => WDS[new Date(Date.UTC(2026, 10, d)).getUTCDay()] + ' ' + d + '.11';
     const openDlg = (k, extra) => (e) => { if (e && e.preventDefault) e.preventDefault(); set(Object.assign({ dlg: k, pop: null, dp: null, rf: null, af: null, pfm: null }, extra || {})); };
     const closeDlg = () => set({ dlg: null, dp: null });
+    // okno „… — niezrobiony?” jak na Dziś: zostaw z powodem albo przenieś na inny dzień tygodnia
+    const NZS = st.nz || null;
+    let NZ = null;
+    if (NZS) {
+      const ch = NZS.only ? 'move' : NZS.ch || 'move', DAYN = ['pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.', 'niedz.'];
+      // trening już raz przeniesiony: zapis pod jego pierwotnym kluczem, żeby drugie przeniesienie zadziałało
+      const origK = Object.keys(MVX).find((o) => MVX[o] === NZS.d && o.endsWith(NZS.t)) || NZS.k;
+      const busy = (d) => L.some((x) => x[0] === d && x[0] + x[2] !== NZS.k && x[7] !== 'skip');
+      const days = [18, 19, 20, 21, 22].filter((d) => d !== NZS.d).map((d) => ({ d, free: !busy(d) }));
+      const pick = NZS.day || (days.find((x) => x.free) || days[0]).d;
+      const lab = (d) => (d === 18 ? 'jutro, ' : '') + DAYN[d - 16] + ' ' + d + '.11';
+      const upd = (o) => set({ nz: Object.assign({}, NZS, o) });
+      const REASONS = ['Brak czasu', 'Zmęczenie', 'Kontuzja', 'Pogoda', 'Coś wypadło'];
+      NZ = {
+        t: NZS.t, h: NZS.only ? 'Przenieś „' + NZS.t + '”' : NZS.t + ' — niezrobiony?', both: !NZS.only,
+        sub: DAYN[NZS.d - 16] + ' ' + NZS.d + '.11 · ' + (NZS.d === 17 ? 'trwa' : 'w planie'),
+        pL: ch === 'leave' ? 'true' : 'false', pM: ch === 'move' ? 'true' : 'false', lv: ch === 'leave', mo: ch === 'move',
+        chL: () => upd({ ch: 'leave' }), chM: () => upd({ ch: 'move' }),
+        reasons: REASONS.map((r) => ({ t: r, p: NZS.why === r ? 'true' : 'false', go: () => upd({ why: NZS.why === r ? null : r }) })),
+        days: days.map((x) => ({ t: lab(x.d), c: 'chipb' + (x.free ? ' free' : ''), p: pick === x.d ? 'true' : 'false', go: () => upd({ day: x.d }) })),
+        dayNote: busy(pick) ? 'Tego dnia masz już inny trening.' : 'Ten dzień jest wolny od treningów.',
+        okT: ch === 'leave' ? 'Zostaw jako niezrobiony' : 'Przenieś na ' + lab(pick).replace('jutro, ', ''),
+        ok: () => ch === 'leave'
+          ? set({ nz: null, stx: Object.assign({}, STX, { [NZS.k]: 'skip' }), toast: '„' + NZS.t + '” niezrobiony' + (NZS.why ? ' · ' + NZS.why.toLowerCase() : ''), canUndo: true, last: snap })
+          : set({ nz: null, mvx: Object.assign({}, MVX, { [origK]: pick }), stx: Object.assign({}, STX, { [pick + NZS.t]: 'plan' }), toast: '„' + NZS.t + '” przeniesiony na ' + lab(pick).replace('jutro, ', ''), canUndo: true, last: snap })
+      };
+    }
     const dp = st.dp;
     const togDp = (k) => (e) => {
       if (dp) return set({ dp: null });
@@ -1718,11 +1791,11 @@ class Component extends DCLogic {
       ['Sesje w listopadzie', String(nov.length), '', '▲ 1', 'd up', 'cel: 8 w miesiącu', 'up', 'Więcej niż w październiku', 'O 1 sesję więcej niż miesiąc wcześniej.'],
       ['Czas na drążku', String(Math.round(nov.reduce((a, x) => a + secs(x[5]), 0) / 360) / 10).replace('.', ','), ' h', '▲ 1 h', 'd up', 'śr. 1 h na sesję', 'up', 'Dłużej niż w październiku', 'O 1 h więcej na drążku niż miesiąc wcześniej.'],
       ['Nowe figury', String(prN), '', prN ? 'nowe' : '—', 'd eq', 'ayesha bez pomocy', prN ? 'up' : null, 'Nowa figura', 'W tym miesiącu opanowana pierwszy raz.'],
-      ['Pominięte', String(L.filter((x) => x[7] === 'skip').length), '', '—', 'd eq', 'w listopadzie']
+      ['Niezrobione', String(L.filter((x) => x[7] === 'skip').length), '', '—', 'd eq', 'w listopadzie']
     ] : [
       ['Bieg w listopadzie', num(runKm.toFixed(1)), ' km', '▲ 6,1 km', 'd up', 'październik: ' + num((runKm - 6.1).toFixed(1)) + ' km', 'up', '+6,1 km więcej niż w październiku', 'Październik: ' + num((runKm - 6.1).toFixed(1)) + ' km, listopad: ' + num(runKm.toFixed(1)) + ' km.'],
       ['Objętość siłowni', '19 260', ' kg', '▲ 4%', 'd up', nov.filter((x) => x[1] === 'gym').length + ' treningi · ' + '47 serii', 'up', '+4% więcej niż w październiku', 'Suma ciężaru × powtórzeń ze wszystkich serii w miesiącu.'],
-      ['Treningi zrobione', String(nov.length), '', '▲ 2', 'd up', 'pominięte: ' + L.filter((x) => x[7] === 'skip').length, 'up', '+2 treningi więcej niż w październiku', 'Liczą się treningi oznaczone jako zrobione.'],
+      ['Treningi zrobione', String(nov.length), '', '▲ 2', 'd up', 'niezrobione: ' + L.filter((x) => x[7] === 'skip').length, 'up', '+2 treningi więcej niż w październiku', 'Liczą się treningi oznaczone jako zrobione.'],
       ['Rekordy', String(prN), '', prN ? 'nowe' : '—', prN ? 'd eq' : 'd eq', 'najlepszy miesiąc od sierpnia', prN ? 'up' : null, 'Nowe rekordy w listopadzie', 'Najlepszy miesiąc od sierpnia.']
     ]).map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], dC: s[4], sub: s[5], tri: s[6] || null, triH: s[7] || '', triD: s[8] || '', dl: 'animation-delay:' + (120 + i * 40) + 'ms' }));
 
@@ -1780,7 +1853,7 @@ class Component extends DCLogic {
     const KF = { date: (x) => x[0], dist: (x) => x[3] || 0, time: (x) => secs(x[5]), rpe: (x) => x[6] || 0, name: (x) => x[2] };
     const hist = L.filter((x) => x[7] !== 'plan' && inTab(x) && passF(x) && qOk(x)).sort((a, b) => { const ka = KF[SK](a), kb = KF[SK](b); const c = typeof ka === 'string' ? ka.localeCompare(kb, 'pl') : ka - kb; return c ? c * SD : b[0] - a[0]; });
     const sel = st.sel || {};
-    const STT = { done: ['Zrobiony', 'pill ok'], live: ['Trwa', 'pill live'], skip: ['Pominięty', 'pill bad'], plan: ['Zaplanowany', 'pill gr'] };
+    const STT = { done: ['Zrobiony', 'pill ok'], live: ['Trwa', 'pill live'], skip: ['Niezrobiony', 'pill bad'], plan: ['Zaplanowany', 'pill gr'] };
     const res = (x) => x[1] === 'run' ? (x[7] === 'live' ? 'plan ' + num(x[3]) + ' km' : num(Number(x[3]).toFixed(1)) + ' km · ' + x[4] + ' /km') : x[1] === 'gym' ? (x[9] + (x[8] ? ' · ' + x[8] : '')) : (x[8] || '—');
     const rows = hist.map((x) => {
       const id = x[0] + x[2], on = !!sel[id];
@@ -1830,7 +1903,8 @@ class Component extends DCLogic {
           { t: 'Pomiń', c: 'btn s g', href: '#', go: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ cp: null, stx: Object.assign({}, STX, { [id]: 'skip' }), toast: 'Pominięto „' + cx[2] + '” · ' + cx[0] + '.11', canUndo: true, last: snap }); } }]
         : stx === 'live' ? [
           { t: 'Oznacz jako zrobiony', c: 'btn p s', href: '#', go: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ cp: null, stx: Object.assign({}, STX, { [id]: 'done' }), toast: '„' + cx[2] + '” oznaczony jako zrobiony', canUndo: true, last: snap }); } },
-          { t: 'Zapisz wynik', c: 'btn s', href: '#', go: openDlg('result', close) }]
+          { t: 'Zapisz wynik', c: 'btn s', href: '#', go: openDlg('result', close) },
+          { t: 'Niezrobione', c: 'btn s g', href: '#', go: (e) => { if (e && e.preventDefault) e.preventDefault(); askMiss(cx[0], cx[2]); } }]
         : [{ t: 'Przywróć do planu', c: 'btn s', href: '#', go: (e) => { if (e && e.preventDefault) e.preventDefault(); set({ cp: null, stx: Object.assign({}, STX, { [id]: 'plan' }), toast: 'Przywrócono „' + cx[2] + '”', canUndo: true, last: snap }); } }];
       CP = {
         t: cx[2], d: IC[cx[1]], icS: 'background:' + c0.bg + ';color:' + c0.ink, pillS: 'background:' + c0.bg + ';color:' + c0.ink, sport: c0.n, pr: cx[10] === 1,
@@ -1862,13 +1936,23 @@ class Component extends DCLogic {
     }
 
     const WKD = ['pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.', 'niedz.'];
-    const STL = { done: '✓', live: 'TRWA', plan: 'PLAN', skip: 'POMINIĘTY' };
+    const STL = { done: '✓', live: 'TRWA', plan: 'PLAN', skip: '×' };
     const wkDays = WKD.map((w, i) => { const dn = 16 + i; const its = L.filter((x) => x[0] === dn);
       return { w, n: String(dn), c: 'swk-c' + (dn === 17 ? ' td' : '') + (dn < 17 ? ' past' : ''), free: !its.length, freeT: dn < 17 ? 'odpoczynek' : 'wolne',
         items: its.map((x, j) => ({ t: x[2], d: IC[x[1]], icS: icS(x), s: '--c:' + col(x).c + ';animation-delay:' + (120 + i * 50 + j * 40) + 'ms', c: 'swk-t ' + x[7], st: STL[x[7]] || '',
           sub: x[1] === 'run' ? num(x[3]) + ' km' : x[1] === 'gym' ? (x[9] || 'siłownia') : x[3] ? num(x[3]) + ' km' : scOf(key(x)).n,
-          tip: x[2] + ' · ' + dn + '.11 · ' + (x[7] === 'live' ? 'trwa, kliknij, żeby zapisać wynik' : x[7] === 'plan' ? 'zaplanowany' : x[7] === 'done' ? 'zrobiony' : 'pominięty'),
-          go: x[7] === 'live' ? openDlg('result') : x[7] === 'plan' ? () => set({ toast: '„' + x[2] + '” zaplanowany na ' + w + ' ' + dn + '.11', canUndo: false }) : () => {} })) }; });
+          tip: x[2] + ' · ' + dn + '.11 · ' + (x[7] === 'live' ? 'trwa, kliknij, żeby oznaczyć jako zrobiony albo niezrobiony' : x[7] === 'plan' ? 'zaplanowany' : x[7] === 'done' ? 'zrobiony' : 'niezrobiony'),
+          popOn: (x[7] === 'live' || x[7] === 'plan') && st.wkp === dn + x[2], when: w + ' ' + dn + '.11 · ' + (x[7] === 'live' ? 'trwa' : 'w planie'), close: () => set({ wkp: null }),
+          // trwający: zrobiony / niezrobiony; w planie: przenieś, edytuj plan (siłownia), pomiń
+          acts: x[7] === 'live' ? [
+            { t: 'Oznacz jako zrobiony', c: 'btn s p', go: openDlg('result', { rs: null, rsDone: true, wkp: null }) },
+            { t: 'Niezrobione', c: 'btn s', go: () => askMiss(dn, x[2]) }
+          ] : [
+            { t: 'Przenieś na inny dzień', c: 'btn s p', go: () => set({ wkp: null, nz: { k: dn + x[2], t: x[2], d: dn, only: 'move' } }) }
+          ].concat(x[1] === 'gym' ? [{ t: 'Edytuj plan treningu', c: 'btn s', go: openDlg('planEdit', { wkp: null }) }] : [], [
+            { t: 'Pomiń', c: 'btn s g', go: () => set({ wkp: null, stx: Object.assign({}, STX, { [dn + x[2]]: 'skip' }), toast: 'Pominięto „' + x[2] + '” · ' + w + ' ' + dn + '.11', canUndo: true, last: snap }) }
+          ]),
+          go: x[7] === 'live' || x[7] === 'plan' ? () => set({ wkp: st.wkp === dn + x[2] ? null : dn + x[2] }) : () => {} })) }; });
     const MX = Math.max(...W.map((w) => w[1] + w[2]), pole ? 2 : 25);
     const mini = W.map((w, i) => ({ l: i === W.length - 1 ? 'ten' : w[0], c: i === W.length - 1 ? 'cur' : '', ds: 'height:' + (w[1] / MX * 100).toFixed(1) + '%', ps: 'height:' + (w[2] / MX * 100).toFixed(1) + '%', tip: 'tydz. ' + w[0] + ': ' + num(Math.round(w[1] * 10) / 10) + (pole ? ' sesji' : ' km') + (w[2] ? ' + ' + num(w[2]) + (pole ? '' : ' km') + ' w planie' : '') }));
     const avgW = W.slice(0, 6).reduce((a, w) => a + w[1], 0) / 6;
@@ -1955,7 +2039,9 @@ class Component extends DCLogic {
       openRun: openDlg('run'), openAct: openDlg('activity'),
       lv: { t: 'Bieg 10 km', d: IC.run, icS: 'background:#fff1e8;color:#9a3412',
         save: openDlg('result', { rs: null, rsDone: false }),
-        finish: openDlg('result', { rs: null, rsDone: true }) },
+        finish: openDlg('result', { rs: null, rsDone: true }),
+        miss: () => askMiss(17, 'Bieg 10 km') },
+      nzOn: !!NZ, NZ: NZ || {}, closeNz: () => set({ nz: null }),
       ups, upN: String(ups.length), noUp: ups.length === 0, prs,
       addOpen: pop === 'add', addExp: pop === 'add' ? 'true' : 'false', toggleAdd: () => set({ pop: pop === 'add' ? null : 'add' }),
       addItems: [
@@ -1969,7 +2055,7 @@ class Component extends DCLogic {
       tabs, q: st.q || '', onQ: (e) => set({ q: e.target.value, sel: {} }),
       fOpen: pop === 'f', fExp: pop === 'f' ? 'true' : 'false', toggleF: () => set({ pop: pop === 'f' ? null : 'f' }),
       fActive: fN > 0, fN: String(fN), fBtnC: 'btn s' + (fN ? ' on' : ''), clearF: () => set({ f: {}, q: '', tab: 'all' }),
-      fSt: [['done', 'Zrobione'], ['skip', 'Pominięte'], ['live', 'Trwa']].map(([k, t]) => ({ t, n: String(L.filter((x) => inTab(x) && x[7] === k).length), p: fs[k] ? 'true' : 'false', tog: () => setF({ st: Object.assign({}, fs, { [k]: !fs[k] }) }) })),
+      fSt: [['done', 'Zrobione'], ['skip', 'Niezrobione'], ['live', 'Trwa']].map(([k, t]) => ({ t, n: String(L.filter((x) => inTab(x) && x[7] === k).length), p: fs[k] ? 'true' : 'false', tog: () => setF({ st: Object.assign({}, fs, { [k]: !fs[k] }) }) })),
       fRpe: [[0, 'Dowolny'], [5, '5+'], [7, '7+'], [9, '9+']].map(([v, t]) => ({ t, p: rpeMin === v ? 'true' : 'false', pick: () => setF({ rpe: v }) })),
       fPr: F.pr ? 'true' : 'false', togPr: () => setF({ pr: !F.pr }), fNote: F.note ? 'true' : 'false', togNote: () => setF({ note: !F.note }),
       fRes: hist.length + tr(hist.length),
@@ -1988,7 +2074,7 @@ class Component extends DCLogic {
       delSel: () => { const ids = rows.filter((r) => r.on).map((r) => r.id); const nd = Object.assign({}, DEL); ids.forEach((i) => { nd[i] = true; }); set({ del: nd, sel: {}, toast: 'Usunięto ' + ids.length + tr(ids.length), canUndo: true, last: snap }); },
       weeks, CP, closeCp: () => set({ cp: null }),
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
-      undo: () => { const l = st.last || {}; set({ del: l.del || {}, stx: l.stx || {}, res: l.res || {}, add: l.add !== undefined ? l.add : (st.add || []), toast: null, last: null }); },
+      undo: () => { const l = st.last || {}; set({ del: l.del || {}, stx: l.stx || {}, res: l.res || {}, mvx: l.mvx || {}, add: l.add !== undefined ? l.add : (st.add || []), toast: null, last: null }); },
       escKey: (e) => { if (e && e.key === 'Escape') { if (st.cp) set({ cp: null }); else if (pop) closePop(); } },
       animC: anim ? '' : 'noanim'
     };

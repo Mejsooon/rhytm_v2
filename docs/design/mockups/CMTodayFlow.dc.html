@@ -583,6 +583,16 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .sb-pc svg{width:12px;height:12px}
 .sb-pc svg path{stroke-width:2}
 .sb-ps{font-weight:500;color:#52525b !important;font-size:11.5px}
+/* „+” przy Przypiętych nawykach: lista z ptaszkami, klik przypina albo odpina */
+.sb-pw{position:relative;height:0;margin-bottom:-2px}
+.sb-pv{position:fixed;inset:0;z-index:39}
+.sb-pm{position:absolute;z-index:40;top:2px;left:8px;right:8px;display:flex;flex-direction:column;padding:4px;border:1px solid var(--bd);border-radius:8px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.sb-pm.in{animation:popin .16s cubic-bezier(.16,1,.3,1) both}
+.sb-pm button{font-size:13px}
+.sb-pm button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-pm svg{flex:none;color:#3f7350;visibility:hidden}
+.sb-pm [aria-checked="true"] svg{visibility:visible}
+@media (prefers-reduced-motion:reduce){.sb-pm.in{animation:none}}
 .sb-u{border-top-color:var(--bd)}
 /* ===== Wzory komponentów z src/components/ui + tokeny z globals.css (9.12) ===== */
 .cm{--fg:#18181b;--mfg:#6b6b73;--bd:rgba(0,0,0,.07);--inp:rgba(0,0,0,.1);--mut:rgba(0,0,0,.04);--ok:#3f7350;--warn:#d08a2a}
@@ -642,10 +652,9 @@ a{color:#2f5239}a:hover{color:#1f3a28}
     <a href="CMCalendar.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>Kalendarz<span class="sb-c">4</span></a>
     <a href="CMSport.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Sport<span class="sb-c">2</span></a>
     <a href="CMHabits.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen<span class="sb-c">{{habDone}}/5</span></a>
-    <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">1/2</span></div>
-    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Woda 2 l: zrobione dziś" data-on="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Woda 2 l</a><span class="sb-ps num" style="color: #c2410c"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>12</span></div>
-    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Czytanie 20 min: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Czytanie 20 min</a><span class="sb-ps num" style="color: #a1a1aa"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>6</span></div>
-    <div class="sb-p"><span class="sb-pc" role="img" aria-label="Rozciąganie: do zrobienia" data-on="false"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">Rozciąganie</a><span class="sb-ps num" style="color: #a1a1aa"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>3</span></div>
+    <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">{{pinC}}</span><button type="button" aria-label="Przypnij nawyk" title="Przypnij nawyk" aria-haspopup="menu" aria-expanded="{{pinE}}" onClick="{{pinTog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+    <sc-if value="{{pinOn}}" hint-placeholder-val="{{false}}"><div class="sb-pv" aria-hidden="true" onClick="{{pinX}}"></div><div class="sb-pw"><div class="{{pinMC}}" role="menu" aria-label="Przypięte nawyki"><sc-for list="{{pinL}}" as="h" hint-placeholder-count="6"><button type="button" role="menuitemcheckbox" aria-checked="{{h.p}}" onClick="{{h.go}}"><span>{{h.t}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></sc-for></div></div></sc-if>
+    <sc-for list="{{pinR}}" as="h" hint-placeholder-count="3"><div class="sb-p"><span class="sb-pc" role="img" aria-label="{{h.a}}" data-on="{{h.on}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><a href="CMHabitDetail.dc.html" class="sb-pn">{{h.t}}</a><span class="sb-ps num">{{h.s}}</span></div></sc-for>
     <div class="sb-g">Moduły<button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
     <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
     <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
@@ -879,7 +888,7 @@ class Component extends DCLogic {
       if (s.toast) { if (s.toastKey !== s.toast) { o.toastKey = s.toast; o.toastAt = Date.now(); } else if (Date.now() - s.toastAt > 6000) { o.toast = ''; o.undo = null; } }
       this.setState(o);
     }, 1000);
-    this.kd = (e) => { if (e.key === 'Escape') this.setState({ dlg: null, menu: null, mv: null }); };
+    this.kd = (e) => { if (e.key === 'Escape') this.setState({ dlg: null, menu: null, mv: null, pinO: false }); };
     window.addEventListener('keydown', this.kd);
   }
   componentWillUnmount() { clearInterval(this.iv); window.removeEventListener('keydown', this.kd); }
@@ -902,6 +911,10 @@ class Component extends DCLogic {
       ['Bez słodyczy', 'cały dzień', [0,1,1,0,1,0,1,0,0,1,0,1,1], 2, 64]
     ];
     const hb = st.hb || { 0: true, 1: false, 2: false, 3: true, 4: true };
+    // przypięte nawyki w pasku: [nazwa, seria, numer w HB albo null, gdy dziś nie wypada]
+    const PINH = HB.map((h, i) => [h[0], h[3], i]).concat([['Rozciąganie', 3, null]]);
+    const pins = st.pins || { 'Woda 2 l': true, 'Czytanie 20 min': true, 'Rozciąganie': true };
+    const pinD = PINH.filter((h) => pins[h[0]]), pinT = pinD.filter((h) => h[2] !== null);
     const habDone = [0, 1, 2, 3, 4].filter((i) => hb[i]).length;
     const HB0 = { 0: 1, 1: 0, 2: 0, 3: 1, 4: 1 };
     const hbN = st.hbN || {};
@@ -1245,6 +1258,9 @@ class Component extends DCLogic {
     // zmiana względem średniej: znaczek przy wyniku z dymkiem zamiast linijki na karcie
     ro.forEach((r, i) => { r.id = 'ro-tip-' + i; r.pS = 'width:' + r.p + '%'; r.triC = 'cmp-tri' + (r.tri === 'dn' ? ' dn' : ''); r.triH = r.triH || ''; r.triD = r.triD || ''; r.tri = !!r.tri; });
     return {
+      pinC: pinT.filter((h) => hb[h[2]]).length + '/' + pinT.length, pinOn: !!st.pinO, pinE: st.pinO ? 'true' : 'false', pinTog: () => set({ pinO: !st.pinO, pinAt: Date.now() }), pinMC: 'lg-menu sb-pm' + (fresh('pinAt', 200) ? ' in' : ''), pinX: () => set({ pinO: false }),
+      pinL: PINH.map((h) => ({ t: h[0], p: pins[h[0]] ? 'true' : 'false', go: () => set({ pins: Object.assign({}, pins, { [h[0]]: !pins[h[0]] }) }) })),
+      pinR: pinD.map((h) => { const on = h[2] !== null && !!hb[h[2]]; return { t: h[0], s: String(h[1]), on: on ? 'true' : 'false', a: h[0] + (on ? ': zrobione dziś' : ': do zrobienia') }; }),
       ...flowVals,
       ...ovVals,
       ...modeVals,
