@@ -392,6 +392,7 @@ const szablon = (o: Partial<TemplateRow> = {}): TemplateRow => ({
   start_time: "18:30:00",
   last_used_at: null,
   created_at: null,
+  plan_since: "2026-01-01",
   ...o,
 });
 
@@ -437,6 +438,8 @@ describe("sessionItems", () => {
   const sesja = (o: Partial<SessionRow>): SessionRow => ({
     started_at: null,
     skipped_at: null,
+    skip_reason: null,
+    draft: false,
     id: "s1",
     user_id: "u",
     type: "run",
@@ -461,6 +464,7 @@ describe("sessionItems", () => {
     difficulty: null,
     weight_kg_snapshot: 72,
     kcal: 700,
+    feeling: null,
     ...o,
   });
   it("bieg wykonany ma czas z duration_s, plan 60 min, siłownia 90 min", () => {

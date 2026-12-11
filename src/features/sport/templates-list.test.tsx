@@ -39,6 +39,7 @@ function dane(): TemplatesData {
         start_time: "17:00:00",
         last_used_at: null,
         created_at: null,
+        plan_since: "2026-01-01",
         items: [],
       },
     ],

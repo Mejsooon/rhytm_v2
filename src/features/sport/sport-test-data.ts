@@ -214,6 +214,7 @@ export function daneSportu(
         start_time: "15:00:00",
         last_used_at: null,
         created_at: null,
+        plan_since: "2026-01-01",
         items: [
           {
             id: "ti1",
