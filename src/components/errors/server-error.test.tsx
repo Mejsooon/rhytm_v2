@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/features/notifications/inbox-actions", () => ({ markRead: vi.fn() }));
-vi.mock("@/features/help/feedback-dialog", () => ({ FeedbackDialog: () => null }));
+vi.mock("@/features/help/feedback-dialog", () => ({
+  FeedbackDialog: ({ code }: { code?: string }) => <div role="dialog">Okno opinii {code}</div>,
+}));
 
 import { SidebarStateProvider } from "@/components/shell/sidebar-state";
 import { ServerError } from "./server-error";
@@ -38,7 +40,7 @@ describe("ServerError", () => {
 
   it("„Kopiuj” zapisuje tylko digest do schowka i zmienia tekst na „Skopiowano”", async () => {
     render(<ServerError error={Object.assign(new Error("tajne dane"), { digest: "7f3a-91c2" })} retry={() => {}} />);
-    expect(screen.getByText(/kod: 7f3a-91c2/)).toBeInTheDocument();
+    expect(screen.getByText("7f3a-91c2", { exact: false })).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Kopiuj kod błędu" }));
     });
@@ -64,7 +66,7 @@ describe("ServerError", () => {
 
   it("bez digestu nie ma pola z kodem", () => {
     render(<ServerError error={new Error("x")} retry={() => {}} />);
-    expect(screen.queryByText(/kod:/)).toBeNull();
+    expect(screen.queryByLabelText("Kopiuj kod błędu")).toBeNull();
   });
 
   it("„Odśwież” woła retry, pokazuje „Sprawdzam…” i po chwili komunikat", () => {
@@ -82,16 +84,26 @@ describe("ServerError", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Nadal nie działa (próba 1). Spróbuj za chwilę.");
   });
 
-  it("układ web: dwie kolumny i 500 z żółtym podkreśleniem", () => {
+  it("druga nieudana próba zwiększa licznik", () => {
     render(<ServerError error={null} retry={() => {}} />);
-    expect(screen.getByText("500")).toHaveClass("text-[96px]");
-    expect(screen.queryByText("Status usług")).toBeNull();
+    for (let i = 0; i < 2; i++) {
+      fireEvent.click(screen.getByRole("button", { name: "Odśwież" }));
+      act(() => {
+        vi.advanceTimersByTime(900);
+      });
+    }
+    expect(screen.getByRole("status")).toHaveTextContent("próba 2");
   });
 
-  it("bez digestu kontener kodu jest ukryty na telefonie (bez pustego odstępu)", () => {
-    render(<ServerError error={new Error("x")} retry={() => {}} />);
+  it("„Zgłoś błąd” otwiera okno opinii z kodem", () => {
+    render(<ServerError error={{ digest: "abc-123" }} retry={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Zgłoś błąd" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("abc-123");
   });
-  it("z digestem kontener kodu jest widoczny na telefonie", () => {
-    render(<ServerError error={{ digest: "abc" }} retry={() => {}} />);
+
+  it("nie obiecuje, że niezapisane zmiany zostają w karcie", () => {
+    render(<ServerError error={null} retry={() => {}} />);
+    expect(screen.getByText(/mogły przepaść/)).toBeInTheDocument();
+    expect(screen.queryByText(/zostają w tej karcie/)).toBeNull();
   });
 });

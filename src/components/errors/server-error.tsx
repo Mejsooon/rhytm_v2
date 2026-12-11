@@ -54,45 +54,71 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
         </nav>
         <NotificationBell />
       </header>
-      <div className="mx-auto flex w-full flex-1 items-center px-6 max-w-[1180px] justify-start py-8 min-[1101px]:px-14 min-[1101px]:py-12">
-        <div className="block max-w-none p-0 text-left">
-          <span className="leading-none font-semibold text-foreground tabular-nums inline-block text-[96px] tracking-[-0.05em] bg-[linear-gradient(transparent_72%,#fde68a_72%,#fde68a_92%,transparent_92%)]">
-            500
+      <div className="mx-auto flex w-full max-w-[1180px] flex-1 flex-col gap-4 px-6 py-8 min-[1101px]:px-14 min-[1101px]:py-12">
+        <div>
+          <span className="font-mono text-[11px] leading-[14px] tracking-[.07em] text-muted-foreground uppercase">
+            :: błąd 500
           </span>
-          <h1 className="m-0 font-semibold mt-[18px] text-[26px] leading-[34px] tracking-[-0.02em]">
-            Coś poszło nie tak po naszej stronie
+          <h1 className="m-0 mt-1.5 text-[44px] leading-[46px] font-medium tracking-[-0.04em]">
+            Coś poszło nie tak <span className="text-[#b4b4b0]">po naszej stronie</span>
           </h1>
-          <p className="m-0 mt-2.5 max-w-[460px] text-[15px] leading-[1.55] text-[#52525b]">
+          <p className="m-0 mt-1.5 max-w-[560px] text-[15px] text-[#52525b]">
             Twoje dane są bezpieczne. Odśwież stronę za chwilę. Jeśli błąd wróci, zgłoś go, a dołączymy kod błędu.
           </p>
-          <div className="flex flex-wrap items-center gap-2 mt-[18px] justify-start">
-            {kod && (
-              <span className="inline-flex items-center gap-2 py-0.5 tabular-nums h-[30px] rounded-lg bg-subtle pr-1 pl-2.5 text-[13px] leading-4 font-normal text-[#3f3f46]">
-                kod: {kod}
-                <Button size="xs" variant="ghost" aria-label="Kopiuj kod błędu" onClick={kopiuj}>
-                  {kopiowanie === "ok" ? "Skopiowano" : kopiowanie === "blad" ? "Nie udało się" : "Kopiuj"}
-                </Button>
-              </span>
-            )}
-            <span role="status" className="text-sm text-muted-foreground">
-              {!sprawdzam && proby > 0 ? `Nadal nie działa (próba ${proby}). Spróbuj za chwilę.` : ""}
+        </div>
+        <section aria-labelledby="blad-co-teraz" className="max-w-[560px] rounded-lg border border-[#e6e6e3] bg-white">
+          <div className="flex items-center justify-between gap-3 border-b border-dashed border-[#e6e6e3] px-4 py-3 font-mono text-[11px] leading-[14px] tracking-[.07em] text-muted-foreground uppercase">
+            <span id="blad-co-teraz">
+              :: 01 · <b className="font-medium text-foreground">Co teraz</b>
+            </span>
+            <span>
+              próby: <b className="font-medium text-foreground tabular-nums">{proby}</b>
             </span>
           </div>
-          <div className="flex flex-wrap gap-2 mt-6 justify-start">
-            <Button
-              variant="primary"
-              onClick={odswiez}
-              aria-disabled={sprawdzam}
-              className={sprawdzam ? "cursor-progress opacity-60" : undefined}
+          <div className="flex flex-col gap-3.5 p-4">
+            {kod && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase">kod błędu</span>
+                <span className="inline-flex items-center gap-2 font-mono text-[13px] tabular-nums">
+                  {kod}
+                  <Button size="xs" variant="secondary" aria-label="Kopiuj kod błędu" onClick={kopiuj}>
+                    {kopiowanie === "ok" ? "Skopiowano" : kopiowanie === "blad" ? "Nie udało się" : "Kopiuj"}
+                  </Button>
+                </span>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="primary"
+                onClick={odswiez}
+                aria-disabled={sprawdzam}
+                className={sprawdzam ? "cursor-progress opacity-60" : undefined}
+              >
+                {sprawdzam ? "Sprawdzam…" : "Odśwież"}
+              </Button>
+              <Button asChild variant="secondary">
+                <Link href="/dzis">Wróć do Dziś</Link>
+              </Button>
+              <Button variant="ghost" onClick={() => setZgloszenie(true)}>
+                Zgłoś błąd
+              </Button>
+            </div>
+            <div
+              role="status"
+              className={
+                !sprawdzam && proby > 0
+                  ? "rounded-lg border border-[#d08a2a]/35 bg-[#d08a2a]/[.07] px-3 py-2.5 text-[13.5px] text-[#3f3f46]"
+                  : "sr-only"
+              }
             >
-              {sprawdzam ? "Sprawdzam…" : "Odśwież"}
-            </Button>
-            <Button onClick={() => setZgloszenie(true)}>Zgłoś błąd</Button>
-            <Button asChild variant="ghost">
-              <Link href="/dzis">Wróć do Dziś</Link>
-            </Button>
+              {!sprawdzam && proby > 0 ? `Nadal nie działa (próba ${proby}). Spróbuj za chwilę.` : ""}
+            </div>
+            <div className="rounded-lg border border-border bg-black/[.02] px-3 py-2.5 text-[13.5px] text-[#3f3f46]">
+              To, co zapisałeś przed błędem, jest bezpieczne. Zmiany z tego widoku, których nie zdążyłeś zapisać, mogły
+              przepaść.
+            </div>
           </div>
-        </div>
+        </section>
       </div>
       {zgloszenie && <FeedbackDialog kind="bug" code={kod} onClose={() => setZgloszenie(false)} />}
     </div>
