@@ -153,6 +153,26 @@ describe("flowMode", () => {
     // Blok w planie po 21:00 i nic do decyzji → zwykły dzień
     expect(tryb([blok(DZIS, "planned", { startMin: 1350 })], 1325).mode).toBe("day");
   });
+
+  describe("ustawienia potwierdzania", () => {
+    const zUstawieniami = (blocks: TodayBlock[], nowMin: number, u: { confirmAsk?: boolean; eveningSummary?: boolean; eveningSummaryMin?: number }) =>
+      flowMode({ ...u, blocks, today: DZIS, nowMin, isNew: false });
+
+    it("confirmAsk: false → brak trybu „ended”, blok czeka jako „potwierdź”", () => {
+      const b = blok(DZIS, "pending", { startMin: 960, durationMin: 60 });
+      expect(zUstawieniami([b], 1025, { confirmAsk: false })).toEqual({ mode: "day", endedKey: null, summarized: false });
+    });
+
+    it("eveningSummaryMin: 1200 → tryb wieczorny od 20:00", () => {
+      const b = blok(DZIS, "pending", { startMin: 1080 });
+      expect(zUstawieniami([b], 1199, { eveningSummaryMin: 1200 }).mode).not.toBe("evening");
+      expect(zUstawieniami([b], 1200, { eveningSummaryMin: 1200 }).mode).toBe("evening");
+    });
+
+    it("eveningSummary: false → brak trybu wieczornego", () => {
+      expect(zUstawieniami([blok(DZIS, "done"), blok(DZIS, "missed")], 1325, { eveningSummary: false }).mode).toBe("day");
+    });
+  });
 });
 
 describe("dayCounts i lgSum", () => {

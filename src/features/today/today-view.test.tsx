@@ -591,3 +591,85 @@ describe("TodayView — tryby", () => {
     });
   });
 });
+
+describe("TodayView — potwierdzanie bloków wg ustawień", () => {
+  // „Bieg 10 km” trwa (10:00–11:00); cykliczny, gdy rutyna = true. Zostało ostatnie zadanie „Bieg”.
+  function zRutyna(rutyna: boolean) {
+    const d = pelne();
+    d.occurrences = d.occurrences.map((o) => (o.blockId === "r1" ? { ...o, recurring: rutyna } : o));
+    d.tasks = [
+      zadanie("r-a", "r1", "2026-11-17", "Rozgrzewka", true, 1),
+      zadanie("r-b", "r1", "2026-11-17", "Bieg", false, 2),
+    ];
+    return d;
+  }
+
+  it("ostatnie zadanie trwającej rutyny → blok „zrobione” z toastem; „Cofnij” zdejmuje status", async () => {
+    toggleTask.mockResolvedValue({ ok: true });
+    setBlockStatus.mockResolvedValue({ ok: true });
+    render(<TodayView data={zRutyna(true)} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Odhacz: Bieg" }));
+    expect(toggleTask).toHaveBeenCalledWith({ id: "r-b", done: true });
+    await waitFor(() =>
+      expect(setBlockStatus).toHaveBeenCalledWith({ blockId: "r1", date: "2026-11-17", status: "done", reason: null }),
+    );
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith("Bieg 10 km · zrobione automatycznie", expect.anything()),
+    );
+    const cofnij = toast.mock.calls.find((c) => c[0] === "Bieg 10 km · zrobione automatycznie")![1].action.onClick as () => void;
+    act(() => cofnij());
+    expect(setBlockStatus).toHaveBeenLastCalledWith({ blockId: "r1", date: "2026-11-17", status: null, reason: null });
+  });
+
+  it("odznaczenie zadania po auto-rutynie zdejmuje też status bloku", async () => {
+    toggleTask.mockResolvedValue({ ok: true });
+    setBlockStatus.mockResolvedValue({ ok: true });
+    render(<TodayView data={zRutyna(true)} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Odhacz: Bieg" }));
+    await waitFor(() => expect(setBlockStatus).toHaveBeenCalledTimes(1));
+    // Zrobiony blok nie jest już rozwinięty: rozwijamy go, żeby odznaczyć zadanie
+    const bieg = screen.getByRole("button", { name: /^Bieg 10 km/ });
+    if (bieg.getAttribute("aria-expanded") !== "true") await userEvent.click(bieg);
+    await userEvent.click(screen.getByRole("button", { name: "Odznacz: Bieg" }));
+    expect(toggleTask).toHaveBeenLastCalledWith({ id: "r-b", done: false });
+    await waitFor(() =>
+      expect(setBlockStatus).toHaveBeenLastCalledWith({ blockId: "r1", date: "2026-11-17", status: null, reason: null }),
+    );
+  });
+
+  it("blok jednorazowy: bez auto-statusu, tylko podpowiedź „Zakończyć blok?”", async () => {
+    toggleTask.mockResolvedValue({ ok: true });
+    render(<TodayView data={zRutyna(false)} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Odhacz: Bieg" }));
+    expect(await screen.findByText(/Wszystkie zadania zrobione/)).toBeInTheDocument();
+    expect(setBlockStatus).not.toHaveBeenCalled();
+  });
+
+  it("rutyna przy wyłączonym autoRoutines: bez auto-statusu", async () => {
+    toggleTask.mockResolvedValue({ ok: true });
+    const d = zRutyna(true);
+    d.profile.autoRoutines = false;
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Odhacz: Bieg" }));
+    expect(await screen.findByText(/Wszystkie zadania zrobione/)).toBeInTheDocument();
+    expect(setBlockStatus).not.toHaveBeenCalled();
+  });
+
+  it("wyłączone podsumowanie wieczorne: bez belki wieczoru, „Podsumuj dzień” dalej otwiera okno", async () => {
+    const d = pelne();
+    d.nowMin = 22 * 60;
+    d.profile.eveningSummary = false;
+    render(<TodayView data={d} name="Mejson" />);
+    expect(screen.queryByText("Czas na podsumowanie")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Podsumuj dzień/ }));
+    expect(screen.getByRole("dialog", { name: "Podsumuj dzień" })).toBeInTheDocument();
+  });
+
+  it("włączone podsumowanie o 20:00: belka wieczoru od tej godziny", () => {
+    const d = pelne();
+    d.nowMin = 20 * 60;
+    d.profile.eveningSummaryMin = 1200;
+    render(<TodayView data={d} name="Mejson" />);
+    expect(screen.getByText("Czas na podsumowanie")).toBeInTheDocument();
+  });
+});
