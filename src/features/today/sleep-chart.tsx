@@ -82,11 +82,9 @@ export function SleepChart({
             {/* Linia celu */}
             <span
               aria-hidden="true"
-              className="absolute inset-x-0 border-t border-dashed border-[#6b6b73] pt-px text-right font-mono text-[9.5px] leading-3 text-[#71717a]"
+              className="absolute inset-x-0 border-t border-dashed border-[#6b6b73]"
               style={{ bottom: Math.round((goalMin / SKALA) * WYS) }}
-            >
-              cel {hm(goalMin)}
-            </span>
+            />
           </div>
           <span className="kk">
             <span className="text-[#e3c79c]">■</span> krócej niż {hm(prog)} · <span className="text-[#3f7350]">■</span> ostatnia noc

@@ -4,6 +4,7 @@
 // (harmonogram i godzina), ostatnie 7 dni z dzisiejszym kwadratem w obwódce, seria i skuteczność z 30 dni.
 // Bez nawyków: pusty stan z CMEmptyToday. Lista przychodzi gotowa z `todayHabits` (model.ts).
 import Link from "next/link";
+import { useState } from "react";
 import { Check } from "lucide-react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -45,6 +46,16 @@ export function TodayHabits({
   progress?: Array<{ habitId: string; qty: number }>;
 }) {
   const odhaczone = habits.filter((h) => h.done).length;
+  // Licznik zmian odhaczenia z tej sesji: nowy klucz uruchamia animację (pop znacznika i kwadratu, procent),
+  // przy pierwszym renderze 0 = bez animacji (makieta: .ready)
+  const [stan0, setStan0] = useState(() => Object.fromEntries(habits.map((h) => [h.id, h.done])));
+  const [zmiany, setZmiany] = useState<Record<string, number>>({});
+  if (habits.some((h) => stan0[h.id] !== undefined && stan0[h.id] !== h.done) || habits.some((h) => stan0[h.id] === undefined)) {
+    const nowe = { ...zmiany };
+    for (const h of habits) if (stan0[h.id] !== undefined && stan0[h.id] !== h.done) nowe[h.id] = (nowe[h.id] ?? 0) + 1;
+    setZmiany(nowe);
+    setStan0(Object.fromEntries(habits.map((h) => [h.id, h.done])));
+  }
   const godzina = (h: TodayHabit) => allHabits.find((x) => x.id === h.id)?.remindAt?.slice(0, 5) ?? null;
   const pokaz = (t: string) => formatClockTime(Number(t.slice(0, 2)), Number(t.slice(3, 5)), clock);
   // „zostały 2 do 22:45”: najpóźniejsza godzina z nieodhaczonych
@@ -89,9 +100,9 @@ export function TodayHabits({
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className={TH} />
+                <TableHead className={cn(TH, "w-[52px]")} />
                 <TableHead className={TH}>Nawyk</TableHead>
-                <TableHead className={cn(TH, "text-center")} aria-label="Ostatnie 7 dni">
+                <TableHead className={cn(TH, "w-[172px] text-center")} aria-label="Ostatnie 7 dni">
                   <span className="mt-1 flex justify-center gap-1.5">
                     {dni.map((d) => (
                       <i
@@ -106,8 +117,8 @@ export function TodayHabits({
                     ))}
                   </span>
                 </TableHead>
-                <TableHead className={cn(TH, "w-24 text-right")}>Seria</TableHead>
-                <TableHead className={cn(TH, "text-right")}>Ostatnie 30 dni</TableHead>
+                <TableHead className={cn(TH, "w-[84px] text-right")}>Seria</TableHead>
+                <TableHead className={cn(TH, "w-[136px] text-right")}>Ostatnie 30 dni</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -121,6 +132,7 @@ export function TodayHabits({
                 const siedem = [...(pelny ? lastSevenDays(pelny, checks, today) : []).slice(0, 6).map((s) => s === "done"), h.done];
                 const procent = pelny ? successRate30(pelny, checks, today) : null;
                 const slaby = procent !== null && procent < 70;
+                const zm = zmiany[h.id] ?? 0;
                 const kwadrat = (
                   <button
                     type="button"
@@ -130,7 +142,12 @@ export function TodayHabits({
                     aria-label={`${h.done ? "Odznacz" : "Odhacz"}: ${h.name}`}
                     onClick={h.goal ? undefined : () => onToggle(h.id)}
                   >
-                    <Check size={14} aria-hidden="true" />
+                    <Check
+                      key={zm}
+                      size={14}
+                      aria-hidden="true"
+                      className={cn(zm > 0 && h.done && "animate-[rh-pop_.35s_cubic-bezier(.34,1.56,.64,1)]")}
+                    />
                   </button>
                 );
                 return (
@@ -162,9 +179,10 @@ export function TodayHabits({
                       >
                         {siedem.map((on, i) => (
                           <i
-                            key={i}
+                            key={i === 6 ? `d${zm}` : i}
                             className={cn(
-                              "size-4 rounded-[4px]",
+                              "size-4 rounded-[4px] transition-[background] duration-250",
+                              i === 6 && zm > 0 && on && "animate-[rh-pop_.35s_cubic-bezier(.34,1.56,.64,1)_.05s]",
                               on ? "bg-[#3f7350]" : "bg-[#ececea]",
                               i === 6 && "shadow-[0_0_0_2px_#fff,0_0_0_3.5px_#18181b]",
                               i === 6 && !on && "bg-white shadow-[inset_0_0_0_1.5px_#e4e4e7,0_0_0_2px_#fff,0_0_0_3.5px_#18181b]",
@@ -187,9 +205,16 @@ export function TodayHabits({
                           aria-valuenow={procent ?? 0}
                           className={cn("block h-1.5 w-14 overflow-hidden rounded-full bg-[rgba(63,115,80,.2)]", slaby && "bg-[rgba(208,138,42,.2)]")}
                         >
-                          <i className={cn("block h-full rounded-full bg-[#3f7350]", slaby && "bg-[#d08a2a]")} style={{ width: `${procent ?? 0}%` }} />
+                          <i className={cn("block h-full rounded-full bg-[#3f7350] transition-[width,background] duration-500 ease-[cubic-bezier(.16,1,.3,1)]", slaby && "bg-[#d08a2a]")} style={{ width: `${procent ?? 0}%` }} />
                         </span>
-                        <b className={cn("inline-block min-w-[5ch] text-right font-semibold tabular-nums", slaby && "text-[#b45309]")}>{procent === null ? "—" : `${procent}%`}</b>
+                        <b
+                          key={zm}
+                          className={cn(
+                            "inline-block min-w-[5ch] text-right font-semibold tabular-nums transition-colors",
+                            slaby && "text-[#b45309]",
+                            zm > 0 && "animate-[rh-pc_.4s_cubic-bezier(.34,1.56,.64,1)]",
+                          )}
+                        >{procent === null ? "—" : `${procent}%`}</b>
                       </span>
                     </TableCell>
                   </TableRow>

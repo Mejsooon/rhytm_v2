@@ -246,6 +246,28 @@ function zadanie(id: string, blockId: string, date: string, title: string, done:
 }
 
 describe("TodayView — Przebieg dnia", () => {
+  it("bloki bez kategorii też da się przefiltrować", async () => {
+    render(<TodayView data={pelne()} name="Mejson" />);
+    const wiersz = (nazwa: RegExp) => screen.getByText(nazwa, { selector: "b" }).closest("li")!;
+    const segment = screen.getByRole("button", { name: "Pokaż tylko: Bez kategorii (Nauka)" });
+    expect(segment).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(segment);
+    expect(wiersz(/^Nauka/)).not.toHaveAttribute("aria-hidden");
+    expect(wiersz(/^Bieg 10 km/)).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("segment paska filtruje wiersze do jednej kategorii, „Usuń filtr” przywraca wszystkie", async () => {
+    render(<TodayView data={pelne()} name="Mejson" />);
+    const wiersz = (nazwa: RegExp) => screen.getByText(nazwa, { selector: "b" }).closest("li")!;
+    await userEvent.click(screen.getByRole("button", { name: "Pokaż tylko: Sport (Bieg 10 km)" }));
+    expect(wiersz(/^Bieg 10 km/)).not.toHaveAttribute("aria-hidden");
+    expect(wiersz(/^Nauka/)).toHaveAttribute("aria-hidden", "true");
+    // Ta sama etykieta ma wciśnięty segment; przycisk w nagłówku nie ma aria-pressed
+    const wyczysc = screen.getAllByRole("button", { name: "Usuń filtr: Sport" }).find((el) => !el.hasAttribute("aria-pressed"))!;
+    await userEvent.click(wyczysc);
+    expect(wiersz(/^Nauka/)).not.toHaveAttribute("aria-hidden");
+  });
+
   it("✓ przy bloku z wczoraj zapisuje „zrobione” i pokazuje toast z „Cofnij”, który przywraca poprzedni status", async () => {
     setBlockStatus.mockResolvedValue({ ok: true });
     render(<TodayView data={pelne()} name="Mejson" />);
