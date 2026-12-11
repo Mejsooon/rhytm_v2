@@ -377,7 +377,7 @@ export function TodayView({
   }
 
   // Status wystąpienia od razu na ekranie; błąd cofa zmianę z toastem (useTodayStore)
-  function zapiszStatus(b: TodayBlock, status: "done" | "missed" | null, reason: MissReason | null) {
+  function zapiszStatus(b: TodayBlock, status: "done" | "partial" | "missed" | null, reason: MissReason | null) {
     const decidedAt = status === null ? null : new Date().toISOString();
     return applyOptimistic(
       (d) => ({

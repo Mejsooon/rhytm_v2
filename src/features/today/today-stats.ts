@@ -64,6 +64,8 @@ export function weekCounts(blocks: TodayBlock[], from: IsoDate, to: IsoDate) {
     if (b.day < from || b.day > to) continue;
     w.total += 1;
     if (b.status === "running" || b.status === "planned") w.planned += 1;
+    // Częściowo liczy się jako zrobione (makieta: „zrobione = done + part”)
+    else if (b.status === "partial") w.done += 1;
     else w[b.status] += 1;
   }
   return w;
@@ -74,7 +76,7 @@ export function blockStreak(blocks: TodayBlock[], today: IsoDate): number {
   const zrobione = new Map<IsoDate, boolean>();
   for (const b of blocks) {
     if (b.day > today) continue;
-    zrobione.set(b.day, (zrobione.get(b.day) ?? false) || b.status === "done");
+    zrobione.set(b.day, (zrobione.get(b.day) ?? false) || b.status === "done" || b.status === "partial");
   }
   if (zrobione.size === 0) return 0;
   const najstarszy = [...zrobione.keys()].sort()[0];
@@ -90,7 +92,7 @@ export function blockStreak(blocks: TodayBlock[], today: IsoDate): number {
 
 const doneHours = (blocks: TodayBlock[], from: IsoDate, to: IsoDate) =>
   blocks
-    .filter((b) => b.status === "done" && b.day >= from && b.day <= to)
+    .filter((b) => (b.status === "done" || b.status === "partial") && b.day >= from && b.day <= to)
     .reduce((s, b) => s + b.durationMin, 0) / 60;
 
 export function focusToday(blocks: TodayBlock[], today: IsoDate, weekStartDate: IsoDate) {
@@ -153,7 +155,7 @@ export function weekBars(
   const stan = (d: IsoDate): "past" | "today" | "plan" =>
     range === "prev" || d < today ? "past" : d === today ? "today" : "plan";
   const licz = (b: TodayBlock, s: "past" | "today" | "plan") =>
-    s === "past" ? b.status === "done" : s === "today" ? b.status !== "missed" : true;
+    s === "past" ? b.status === "done" || b.status === "partial" : s === "today" ? b.status !== "missed" : true;
 
   const wTygodniu = new Map<string, number>();
   for (const d of dni) {
@@ -221,4 +223,69 @@ export function nextUp(blocks: TodayBlock[], today: IsoDate): TodayBlock | null 
   if (dzis[0]) return dzis[0];
   const jutro = addDays(today, 1);
   return blocks.filter((b) => b.day === jutro).sort(poStarcie)[0] ?? null;
+}
+
+// Karta „Plan tygodnia %” (spec, Decyzja 9): % zrobionych (z częściowymi) wśród bloków, których termin
+// minął w tym tygodniu, i różnica do średniej z 4 poprzednich tygodni (łącznie, nie średnia procentów).
+// shortcut: 4 tygodnie wstecz mogą wyjść poza okno danych Dziś (początek poprzedniego miesiąca) — wtedy liczy z tego, co jest
+export function weekPlanKpi(blocks: TodayBlock[], weekStartDate: IsoDate, today: IsoDate) {
+  const biezacy = endedShare(blocks, weekStartDate, today);
+  const srednia = endedShare(blocks, addDays(weekStartDate, -28), addDays(weekStartDate, -1));
+  return {
+    percent: biezacy.percent,
+    done: biezacy.done,
+    ended: biezacy.ended,
+    avgPercent: srednia.percent,
+    deltaPoints: biezacy.percent !== null && srednia.percent !== null ? biezacy.percent - srednia.percent : null,
+  };
+}
+
+// Skróty dni jak w nagłówku tabeli „03 · Tydzień” w makiecie
+const DNI_TABELI = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
+
+export type WeekCell = { done: number; plan: number };
+export type WeekTable = {
+  days: { day: IsoDate; label: string; state: "past" | "today" | "plan" }[];
+  rows: { key: string; name: string; color: string; cells: WeekCell[]; sum: WeekCell }[];
+  total: { cells: WeekCell[]; sum: WeekCell };
+};
+
+// „03 · Tydzień”: godziny w blokach kategoria × dzień. plan = wszystkie wystąpienia dnia,
+// done = zrobione i częściowo. Wiersze kategorii z planem w tygodniu (malejąco), bez kategorii → „Inne”.
+export function weekTable(
+  blocks: TodayBlock[],
+  categories: CategoryRow[],
+  from: IsoDate,
+  today: IsoDate,
+): WeekTable {
+  const dni = Array.from({ length: 7 }, (_, i) => addDays(from, i));
+  const znane = new Map(categories.map((c) => [c.id, c]));
+  const puste = () => dni.map(() => ({ done: 0, plan: 0 }));
+  const wiersze = new Map<string, WeekCell[]>();
+  for (const b of blocks) {
+    const i = dni.indexOf(b.day);
+    if (i < 0) continue;
+    const key = b.categoryId && znane.has(b.categoryId) ? b.categoryId : "inne";
+    const komorki = wiersze.get(key) ?? puste();
+    komorki[i].plan += b.durationMin / 60;
+    if (b.status === "done" || b.status === "partial") komorki[i].done += b.durationMin / 60;
+    wiersze.set(key, komorki);
+  }
+  const suma = (k: WeekCell[]) => k.reduce((s, c) => ({ done: s.done + c.done, plan: s.plan + c.plan }), { done: 0, plan: 0 });
+  const rows = [...wiersze.entries()]
+    .map(([key, cells]) => {
+      const c = znane.get(key);
+      return { key, name: c?.name ?? "Inne", color: c?.color ?? KOLOR_INNE, cells, sum: suma(cells) };
+    })
+    .sort((a, b) => (a.key === "inne" ? 1 : b.key === "inne" ? -1 : b.sum.plan - a.sum.plan));
+  const totalCells = dni.map((_, i) => suma(rows.map((r) => r.cells[i])));
+  return {
+    days: dni.map((day) => ({
+      day,
+      label: `${DNI_TABELI[weekdayOf(day) - 1]} ${Number(day.slice(8))}`,
+      state: day < today ? "past" : day === today ? "today" : "plan",
+    })),
+    rows,
+    total: { cells: totalCells, sum: suma(totalCells) },
+  };
 }

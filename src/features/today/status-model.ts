@@ -19,14 +19,15 @@ export const POWODY: Record<MissReason, string> = {
 export type BlockStatusRow = {
   blockId: string;
   date: IsoDate;
-  status: "done" | "missed" | null;
+  // „partial” = częściowo (od migracji 20261217100000; stara baza zapisuje „done”)
+  status: "done" | "partial" | "missed" | null;
   reason: MissReason | null;
   moves: number;
   movedAt: string | null;
   decidedAt: string | null;
 };
 
-export type OccStatus = "done" | "missed" | "pending" | "running" | "planned";
+export type OccStatus = "done" | "partial" | "missed" | "pending" | "running" | "planned";
 
 export type TodayBlock = {
   key: string;

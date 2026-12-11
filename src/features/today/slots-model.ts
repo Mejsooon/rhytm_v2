@@ -1,7 +1,9 @@
 // Wolne terminy dla „Zostaw albo przenieś” (spec „Dziś v3”: propozycje terminu, wolne w kalendarzu).
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
+import { canCheck, type Checks, type Habit } from "@/features/habits/model";
 import { formatClockTime } from "@/lib/time/timezones";
+import type { TodayBlock } from "./status-model";
 
 export type Busy = { day: IsoDate; startMin: number; endMin: number };
 export type Proposal = { date: IsoDate; startMin: number; label: string; short: string; why: string };
@@ -122,5 +124,102 @@ export function moveProposals(input: {
   }
   if (najdluzsza) dodaj(najdluzsza.date, najdluzsza.start, "najdłuższy wolny czas w tym tygodniu");
 
+  return wynik;
+}
+
+// „na środę” (biernik), indeks 0 = pn
+const DNI_BIERNIK = ["poniedziałek", "wtorek", "środę", "czwartek", "piątek", "sobotę", "niedzielę"];
+
+export type DaySuggestion = {
+  key: string;
+  kind: "plan" | "overdue" | "habit";
+  title: string;
+  categoryId: string | null;
+  meta: string; // „z planu na środę · 1 h”, „zaległe z wczoraj · 2 h”, „nawyk na dziś · 30 min”
+  startMin: number; // proponowany start dziś
+  durationMin: number;
+  // Blok: moveOccurrence({ blockId, date, to: { date: dziś, startMin }, scope: "all" }); date = oryginalna
+  block: { blockId: string; date: IsoDate } | null;
+  // Nawyk: createBlock jednorazowy w jego godzinie
+  habitId: string | null;
+};
+
+// „Podpowiedzi na dziś” w dniu wolnym (spec, Decyzja 5), najwyżej po jednej z reguły:
+// najbliższy blok z planu na 7 dni, zaległy z wczoraj (niezrobiony albo niepotwierdzony), nawyk z godziną nieodhaczony.
+// Blok trafia na swoją godzinę, jeśli dziś jest wolna, inaczej na pierwszy wolny start.
+export function todaySuggestions(input: {
+  blocks: TodayBlock[];
+  habits: Habit[];
+  checks: Checks;
+  today: IsoDate;
+  nowMin: number;
+}): DaySuggestion[] {
+  const { blocks, today, nowMin } = input;
+  const busy: Busy[] = blocks
+    .filter((b) => b.day === today)
+    .map((b) => ({ day: today, startMin: b.startMin, endMin: b.startMin + b.durationMin }));
+  const najwczesniej = Math.max(360, Math.ceil((nowMin + 15) / 15) * 15);
+  const startDzis = (b: TodayBlock): number | null => {
+    const wlasny =
+      b.startMin >= najwczesniej &&
+      b.startMin + b.durationMin <= 1380 &&
+      !busy.some((z) => z.startMin < b.startMin + b.durationMin && z.endMin > b.startMin);
+    if (wlasny) return b.startMin;
+    return freeStarts({ day: today, durationMin: b.durationMin, busy, today, nowMin })[0] ?? null;
+  };
+  const czas = (min: number) => {
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
+  };
+  const poStarcie = (a: TodayBlock, b: TodayBlock) => (a.day === b.day ? a.startMin - b.startMin : a.day < b.day ? -1 : 1);
+  const wynik: DaySuggestion[] = [];
+  const zBloku = (b: TodayBlock | undefined, kind: "plan" | "overdue", meta: string) => {
+    if (!b) return;
+    const start = startDzis(b);
+    if (start === null) return;
+    wynik.push({
+      key: b.key,
+      kind,
+      title: b.title,
+      categoryId: b.categoryId,
+      meta: `${meta} · ${czas(b.durationMin)}`,
+      startMin: start,
+      durationMin: b.durationMin,
+      block: { blockId: b.blockId, date: b.origDate },
+      habitId: null,
+    });
+  };
+
+  const plan = blocks
+    .filter((b) => b.status === "planned" && b.day > today && b.day <= addDays(today, 7))
+    .sort(poStarcie)
+    .find((b) => startDzis(b) !== null);
+  zBloku(plan, "plan", plan ? `z planu na ${DNI_BIERNIK[weekdayOf(plan.day) - 1]}` : "");
+
+  const zalegly = blocks
+    .filter((b) => b.day === addDays(today, -1) && (b.status === "missed" || b.status === "pending"))
+    .sort(poStarcie)
+    .find((b) => startDzis(b) !== null);
+  zBloku(zalegly, "overdue", "zaległe z wczoraj");
+
+  const nawyk = input.habits
+    .filter((h) => h.remindAt && canCheck(h, today, today) && !input.checks.get(h.id)?.has(today))
+    .map((h) => ({ h, start: Number(h.remindAt!.slice(0, 2)) * 60 + Number(h.remindAt!.slice(3, 5)) }))
+    .filter((x) => x.start >= nowMin && x.start + 30 <= 1440)
+    .sort((a, b) => a.start - b.start)[0];
+  if (nawyk) {
+    wynik.push({
+      key: `nawyk:${nawyk.h.id}`,
+      kind: "habit",
+      title: nawyk.h.name,
+      categoryId: null,
+      meta: "nawyk na dziś · 30 min",
+      startMin: nawyk.start,
+      durationMin: 30,
+      block: null,
+      habitId: nawyk.h.id,
+    });
+  }
   return wynik;
 }

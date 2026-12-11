@@ -10,6 +10,8 @@ import {
   topCategory,
   weekBars,
   weekCounts,
+  weekPlanKpi,
+  weekTable,
 } from "./today-stats";
 
 // Wtorek 2026-12-08; tydzień pn 12-07 … nd 12-13
@@ -226,5 +228,71 @@ describe("nextUp", () => {
     expect(nextUp([a, b, j], DZIS)).toBe(b);
     expect(nextUp([blok(DZIS, "done"), j], DZIS)).toBe(j);
     expect(nextUp([blok(DZIS, "done")], DZIS)).toBeNull();
+  });
+});
+
+describe("częściowo = zrobione", () => {
+  it("weekCounts liczy partial jako done", () => {
+    expect(weekCounts([blok(DZIS, "partial"), blok(DZIS, "missed")], DZIS, DZIS)).toMatchObject({ done: 1, missed: 1 });
+  });
+});
+
+describe("weekPlanKpi", () => {
+  it("% zrobionych z tych, których termin minął, i różnica do 4 tygodni (łącznie)", () => {
+    const k = weekPlanKpi(
+      [
+        blok("2026-12-07", "done"),
+        blok("2026-12-07", "partial"),
+        blok(DZIS, "missed"),
+        blok(DZIS, "planned"),
+        // 4 poprzednie tygodnie: 1 z 2 = 50%
+        blok("2026-11-10", "done"),
+        blok("2026-12-06", "missed"),
+        // Sprzed 4 tygodni — nie liczy się
+        blok("2026-11-08", "missed"),
+      ],
+      "2026-12-07",
+      DZIS,
+    );
+    expect(k).toEqual({ percent: 67, done: 2, ended: 3, avgPercent: 50, deltaPoints: 17 });
+  });
+
+  it("bez zakończonych bloków → null", () => {
+    expect(weekPlanKpi([blok(DZIS, "planned")], "2026-12-07", DZIS)).toMatchObject({ percent: null, deltaPoints: null });
+  });
+});
+
+describe("weekTable", () => {
+  it("kategoria × dzień: zrobione i plan w godzinach, Σ, Razem; bez kategorii na końcu jako „Inne”", () => {
+    const t = weekTable(
+      [
+        blok("2026-12-07", "done", { categoryId: "s", durationMin: 120 }),
+        blok("2026-12-07", "missed", { categoryId: "s", durationMin: 60 }),
+        blok(DZIS, "partial", { categoryId: "p", durationMin: 30 }),
+        blok("2026-12-10", "planned", { categoryId: "p", durationMin: 240 }),
+        blok("2026-12-10", "planned", { durationMin: 60 }),
+        blok("2026-12-14", "planned", { categoryId: "s" }),
+      ],
+      [kat("s", "#1d4ed8", "Studia"), kat("p", "#7c3aed", "Projekty")],
+      "2026-12-07",
+      DZIS,
+    );
+    expect(t.days.map((d) => `${d.label}:${d.state}`)).toEqual([
+      "pn 7:past",
+      "wt 8:today",
+      "śr 9:plan",
+      "cz 10:plan",
+      "pt 11:plan",
+      "sb 12:plan",
+      "nd 13:plan",
+    ]);
+    expect(t.rows.map((r) => [r.name, r.sum])).toEqual([
+      ["Projekty", { done: 0.5, plan: 4.5 }],
+      ["Studia", { done: 2, plan: 3 }],
+      ["Inne", { done: 0, plan: 1 }],
+    ]);
+    expect(t.rows[1].cells[0]).toEqual({ done: 2, plan: 3 });
+    expect(t.total.cells[3]).toEqual({ done: 0, plan: 5 });
+    expect(t.total.sum).toEqual({ done: 2.5, plan: 8.5 });
   });
 });
