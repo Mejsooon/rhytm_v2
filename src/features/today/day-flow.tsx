@@ -327,7 +327,7 @@ export function DayFlow({
                     INFO[r.state],
                     r.isNext && "font-medium text-[#18181b]",
                     live && zostalo < 0 && "text-[#b42318]",
-                    doPotwierdzenia && "group-hover/r:hidden",
+                    doPotwierdzenia && "group-focus-within/r:hidden group-hover/r:hidden",
                   )}
                 >
                   {info}
@@ -487,7 +487,7 @@ function PrzeniesPopover({
           variant="outline"
           size="sm"
           aria-haspopup="dialog"
-          className={cn(BTN_S, "hidden group-hover/r:inline-flex focus-visible:inline-flex", (always || open) && "inline-flex")}
+          className={cn(BTN_S, "hidden group-focus-within/r:inline-flex group-hover/r:inline-flex", (always || open) && "inline-flex")}
         >
           Przenieś
         </Button>

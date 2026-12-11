@@ -134,6 +134,15 @@ describe("flowMode", () => {
     expect(tryb([b], 1140).mode).toBe("day");
   });
 
+  it("skończony blok czeka, ale inny trwa → day, a skończony jest „pending” z „potwierdź”", () => {
+    const wyklad = blok(DZIS, "pending", { startMin: 780, durationMin: 90 });
+    const bieg = blok(DZIS, "running", { startMin: 960, durationMin: 60 });
+    const t = tryb([wyklad, bieg], TERAZ);
+    expect(t).toEqual({ mode: "day", endedKey: null, summarized: false });
+    const w = wiersze([wyklad, bieg], { mode: "day", endedKey: t.endedKey }).find((r) => r.key === wyklad.key)!;
+    expect(w).toMatchObject({ state: "pending", next: "potwierdź" });
+  });
+
   it("po 21:00 z blokami do decyzji → evening; wszystko rozstrzygnięte → podsumowany", () => {
     expect(tryb([blok(DZIS, "pending", { startMin: 1110 })], 1325)).toEqual({
       mode: "evening",

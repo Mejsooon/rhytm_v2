@@ -411,6 +411,8 @@ export function TodayView({
     rest: Parameters<typeof finishBlock>[0]["rest"],
     tekst: string,
     dopisek: string | null,
+    // Zadania odhaczone w oknie „Zakończyć…?”: „Cofnij” je odznacza
+    odhaczone: string[] = [],
   ) {
     // Pudełko na wynik akcji z wnętrza applyOptimistic
     const wynik: { v: Awaited<ReturnType<typeof finishBlock>> | null } = { v: null };
@@ -434,6 +436,12 @@ export function TodayView({
         delete reszta[b.key];
         return reszta;
       });
+      for (const id of odhaczone) {
+        void applyOptimistic(
+          (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, done: false } : t)) }),
+          () => toggleTask({ id, done: false }),
+        );
+      }
       void undoFinishBlock({ blockId: b.blockId, date: b.origDate, undo: w.undo }).catch(() => null).then(poCofnieciu);
     });
     // Zadania mogły się przenieść albo zniknąć
@@ -465,7 +473,7 @@ export function TodayView({
     const dopisek =
       n === 0 ? null : c.rest === "drop" ? `${zadan} usunięte` : cel ? `${zadan} → ${cel.day === addDays(today, 1) ? "jutro" : DNI_PELNE[weekdayOf(cel.day)].toLowerCase()}` : null;
     const jako = { partial: "częściowo zrobiony", done: "zrobiony", missed: "niezrobiony" }[c.status];
-    await zapiszKoniec(b, c.status, rest, `${b.title} · ${jako}${dopisek ? ` · ${dopisek}` : ""}`, dopisek);
+    await zapiszKoniec(b, c.status, rest, `${b.title} · ${jako}${dopisek ? ` · ${dopisek}` : ""}`, dopisek, c.checked);
   }
 
   // „Przedłuż o 15 min” (tylko to wystąpienie); „Cofnij” przywraca termin
@@ -604,7 +612,7 @@ export function TodayView({
               <span className="kk">
                 :: 01 · Dziś · tydz. {isoWeekNumber(today)} · {noweKonto ? "nowe konto" : `dzień ${dzienTygodnia} z 7`}
               </span>
-              <h1 className="m-0 mt-1.5 text-[44px] leading-[46px] font-medium tracking-[-.04em]">
+              <h1 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
                 {noweKonto ? `Cześć, ${name}!` : `${DNI_PELNE[dzien]} ${today.slice(8)}.${today.slice(5, 7)}`}
                 <span className="text-[#b4b4b0]"> / {zegar}</span>
               </h1>

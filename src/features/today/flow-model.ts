@@ -102,7 +102,8 @@ export function flowMode(input: {
   if (nowMin >= 1260 && (c.pending > 0 || podsumowany)) {
     return { mode: "evening", endedKey: null, summarized: c.pending === 0 };
   }
-  if (skonczony) return { mode: "ended", endedKey: skonczony.key, summarized: false };
+  // „Koniec bloku” tylko, gdy nic nie trwa (makieta: tryb ended to chwila między blokami)
+  if (skonczony && c.running === 0) return { mode: "ended", endedKey: skonczony.key, summarized: false };
   return { mode: "day", endedKey: null, summarized: false };
 }
 

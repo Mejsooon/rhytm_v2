@@ -1,8 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { GeistMono } from "geist/font/mono";
+import { DM_Sans } from "next/font/google";
 import "@fontsource-variable/inter";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
+
+// DM Sans tylko do tytułu Dziś (Rhytm Data Design), jako zmienna --font-dm-sans
+const dmSans = DM_Sans({ subsets: ["latin", "latin-ext"], weight: ["500"], variable: "--font-dm-sans" });
 
 export const metadata: Metadata = {
   title: "rhytm",
@@ -39,7 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="pl"
       // Skrypt poniżej dopisuje data-sidebar przed hydratacją
       suppressHydrationWarning
-      className={`${GeistMono.variable} h-full antialiased`}
+      className={`${GeistMono.variable} ${dmSans.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <script dangerouslySetInnerHTML={{ __html: SKRYPT_PASKA }} />

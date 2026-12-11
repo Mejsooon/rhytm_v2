@@ -306,6 +306,31 @@ describe("TodayView — Przebieg dnia", () => {
     expect(undoFinishBlock).toHaveBeenCalledWith({ blockId: "r1", date: "2026-11-17", undo });
   });
 
+  it("zadanie odhaczone w oknie „Zakończyć…?” zapisuje się przed finishBlock, a „Cofnij” je odznacza", async () => {
+    const undo = { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] };
+    toggleTask.mockResolvedValue({ ok: true });
+    finishBlock.mockResolvedValue({ ok: true, moved: 0, undo });
+    undoFinishBlock.mockResolvedValue({ ok: true });
+    const d = pelne();
+    d.tasks = [zadanie("r-a", "r1", "2026-11-17", "Rozgrzewka", false, 1)];
+    render(<TodayView data={d} name="Mejson" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    const okno = await screen.findByRole("dialog", { name: "Zakończyć „Bieg 10 km”?" });
+    await userEvent.click(within(okno).getByRole("button", { name: "Odhacz: Rozgrzewka" }));
+    await userEvent.click(within(okno).getByRole("button", { name: "Zakończ jako zrobiony" }));
+
+    expect(toggleTask).toHaveBeenCalledWith({ id: "r-a", done: true });
+    await waitFor(() =>
+      expect(finishBlock).toHaveBeenCalledWith({ blockId: "r1", date: "2026-11-17", status: "done", rest: null }),
+    );
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Bieg 10 km · zrobiony", expect.anything()));
+    const cofnij = toast.mock.calls.at(-1)![1].action.onClick as () => void;
+    act(() => cofnij());
+    expect(toggleTask).toHaveBeenLastCalledWith({ id: "r-a", done: false });
+    expect(undoFinishBlock).toHaveBeenCalledWith({ blockId: "r1", date: "2026-11-17", undo });
+  });
+
   it("„Zakończ”, gdy wszystkie zadania zrobione, kończy blok od razu jako zrobiony", async () => {
     finishBlock.mockResolvedValue({ ok: true, moved: 0, undo: { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] } });
     const d = pelne();
