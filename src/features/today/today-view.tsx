@@ -370,20 +370,20 @@ export function TodayView({
       await zakonczBlok();
     }
     async function zakonczBlok() {
-    const n = niezrobione.length - c.checked.length;
-    const cele = finishTargets({
-      occurrences: data.occurrences,
-      current: { key: b.key, blockId: b.blockId, categoryId: b.categoryId },
-      today,
-      nowMin: teraz,
-    });
-    const cel = c.rest === "tomorrow" ? cele.tomorrow : c.rest === "next" ? cele.next : null;
-    const rest = n === 0 ? null : c.rest === "drop" ? ({ kind: "delete" } as const) : cel ? ({ kind: "move", to: { blockId: cel.blockId, date: cel.date } } as const) : null;
-    const zadan = n === 1 ? "1 zadanie" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? `${n} zadania` : `${n} zadań`;
-    const dopisek =
-      n === 0 ? null : c.rest === "drop" ? `${zadan} usunięte` : cel ? `${zadan} → ${cel.day === addDays(today, 1) ? "jutro" : DNI_PELNE[weekdayOf(cel.day)].toLowerCase()}` : null;
-    const jako = { partial: "częściowo zrobiony", done: "zrobiony", missed: "niezrobiony" }[c.status];
-    await zapiszKoniec(b, c.status, rest, `${b.title} · ${jako}${dopisek ? ` · ${dopisek}` : ""}`, dopisek, c.checked);
+      const n = niezrobione.length - c.checked.length;
+      const cele = finishTargets({
+        occurrences: data.occurrences,
+        current: { key: b.key, blockId: b.blockId, categoryId: b.categoryId },
+        today,
+        nowMin: teraz,
+      });
+      const cel = c.rest === "tomorrow" ? cele.tomorrow : c.rest === "next" ? cele.next : null;
+      const rest = n === 0 ? null : c.rest === "drop" ? ({ kind: "delete" } as const) : cel ? ({ kind: "move", to: { blockId: cel.blockId, date: cel.date } } as const) : null;
+      const zadan = n === 1 ? "1 zadanie" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? `${n} zadania` : `${n} zadań`;
+      const dopisek =
+        n === 0 ? null : c.rest === "drop" ? `${zadan} usunięte` : cel ? `${zadan} → ${cel.day === addDays(today, 1) ? "jutro" : DNI_PELNE[weekdayOf(cel.day)].toLowerCase()}` : null;
+      const jako = { partial: "częściowo zrobiony", done: "zrobiony", missed: "niezrobiony" }[c.status];
+      await zapiszKoniec(b, c.status, rest, `${b.title} · ${jako}${dopisek ? ` · ${dopisek}` : ""}`, dopisek, c.checked);
     }
     await odhaczaj(0);
   }

@@ -328,8 +328,6 @@ describe("TodayView — Przebieg dnia", () => {
     act(() => ponow());
     await waitFor(() => expect(finishBlock).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Bieg 10 km · zrobione, 40 min przed czasem", expect.anything()));
-    // Bez podwójnego nałożenia: jeden wpis statusu bloku
-    expect(finishBlock).toHaveBeenCalledTimes(2);
   });
 
   it("błąd odhaczenia w oknie „Zakończyć…?”: Ponów dokańcza odhaczenia i kończy blok", async () => {
