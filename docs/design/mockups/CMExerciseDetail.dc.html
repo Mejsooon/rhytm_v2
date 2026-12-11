@@ -630,6 +630,19 @@ table th{font-weight:500}
 .sx-rod.up{color:#2f5239}
 .sx-ros{font-size:12px;color:#8a8a86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sx-ros:empty{display:none}
+.cmp-tri{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;color:#2f5239;background:rgba(63,115,80,.12);cursor:help;outline:none}
+.cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
+.cmp-tri svg{display:block}
+.cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.off{display:none}
+.cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
+.cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
+.cmp-tip::after{content:"";position:absolute;left:calc(50% - 5px);bottom:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
+.cmp-tri:hover .cmp-tip,.cmp-tri:focus .cmp-tip{display:flex}
+.sx-ro .sx-rov .cmp-tri{flex:none;align-self:center;margin-left:8px}
+.sx-ro .sx-rov .cmp-tip{top:calc(100% + 8px);bottom:auto;z-index:20;font-size:12px;line-height:16px;white-space:normal;text-align:left;letter-spacing:0}
+.sx-ro .sx-rov .cmp-tip::after{top:-4px;bottom:auto}
 .sx-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start;margin-bottom:16px}
 .sx-col{display:flex;flex-direction:column;gap:16px;min-width:0}
 .sx-g2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px}
@@ -737,7 +750,7 @@ table th{font-weight:500}
         <div class="acts"><a href="CMGymLog.dc.html" class="btn p">Zapisz trening</a></div>
       </div>
       <section class="sx-pn sx-ro rise" style="margin-bottom: 0" aria-label="Podsumowanie">
-        <sc-for list="{{stats}}" as="s" hint-placeholder-count="4"><div class="sx-roc"><span class="sx-kk">{{s.k}}</span><span class="sx-rov"><b class="num cu">{{s.v}}</b><small>{{s.u}}</small></span><sc-if value="{{s.hasD}}" hint-placeholder-val="{{false}}"><span class="sx-rod up num">▲ {{s.d}}</span></sc-if><span class="sx-ros num">{{s.sub}}</span></div></sc-for>
+        <sc-for list="{{stats}}" as="s" hint-placeholder-count="4"><div class="sx-roc"><span class="sx-kk">{{s.k}}</span><span class="sx-rov"><b class="num cu">{{s.v}}</b><small>{{s.u}}</small><sc-if value="{{s.tri}}" hint-placeholder-val="{{false}}"><span class="{{s.triC}}" tabindex="0" role="img" aria-label="{{s.triH}}: {{s.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{s.triH}}</b><span>{{s.triD}}</span></span></span></sc-if></span><span class="sx-ros num">{{s.sub}}</span></div></sc-for>
       </section>
       <div class="sx-cols" style="margin-bottom: 0">
         <div class="sx-col">
@@ -866,6 +879,8 @@ class Component extends DCLogic {
     const rm = (h) => Math.max(...work(h).map((s) => (s[0] + (bwOn ? BW : 0)) * (1 + s[1] / 30)));
     const mxw = (h) => Math.max(...work(h).map((s) => s[0] + (bwOn ? BW : 0)));
     const vol = (h) => h[2].reduce((a, s) => a + (s[0] + (bwOn ? BW : 0)) * s[1], 0);
+    // zmiana względem poprzedniego treningu (H[1]) do znaczka przy wyniku
+    const dRm = rm(H[0]) - rm(H[1]), dVol = Math.round((vol(H[0]) / vol(H[1]) - 1) * 100);
     const metric = st.m || 'rm', range = st.r || '3m';
     const nPts = range === '3m' ? 8 : 12;
     const pts = H.slice(0, nPts).reverse();
@@ -892,11 +907,11 @@ class Component extends DCLogic {
       subline: 'Klatka · sztanga · 12 treningów od 20 sierpnia' + (bwOn ? ' · liczone z masą ciała (72 kg)' : ''),
       bw: bwOn ? 'true' : 'false', togBw: () => set({ bw: !bwOn }),
       stats: [
-        ['Szac. 1RM', fmt(rm(H[0])).replace(/\s/g, ' '), ' kg', '+0,6 kg', 'z serii 72,5 × 5'],
+        ['Szac. 1RM', fmt(rm(H[0])).replace(/\s/g, ' '), ' kg', '', 'z serii 72,5 × 5', dRm >= 0 ? 'up' : 'dn', (dRm >= 0 ? '+' : '−') + num(Math.abs(dRm).toFixed(1)) + ' kg ' + (dRm >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + num(rm(H[1]).toFixed(1)) + ' kg, ' + H[0][0] + ': ' + num(rm(H[0]).toFixed(1)) + ' kg.'],
         ['Najlepsza seria', '72,5 × 5', '', '', '12.11 · rekord'],
-        ['Objętość ostatnio', Math.round(vol(H[0])).toLocaleString('pl-PL'), ' kg', '+6%', 'vs 05.11'],
+        ['Objętość ostatnio', Math.round(vol(H[0])).toLocaleString('pl-PL'), ' kg', '', H[1][0] + ': ' + Math.round(vol(H[1])).toLocaleString('pl-PL') + ' kg', dVol >= 0 ? 'up' : 'dn', (dVol >= 0 ? '+' : '−') + Math.abs(dVol) + '% ' + (dVol >= 0 ? 'więcej' : 'mniej') + ' niż ' + H[1][0], H[1][0] + ': ' + Math.round(vol(H[1])).toLocaleString('pl-PL') + ' kg, ' + H[0][0] + ': ' + Math.round(vol(H[0])).toLocaleString('pl-PL') + ' kg.'],
         ['Postęp od sierpnia', '+12,5', ' kg', '', 'najcięższa seria: 60 → 72,5 kg']
-      ].map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], hasD: !!s[3], sub: s[4], dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
+      ].map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], hasD: !!s[3], sub: s[4], tri: s[5] || null, triH: s[6] || '', triD: s[7] || '', triC: 'cmp-tri' + (s[5] === 'dn' ? ' dn' : ''), dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
       metrics: [['rm', 'Szac. 1RM'], ['max', 'Najcięższa seria'], ['vol', 'Objętość']].map(([k, t]) => ({ t, on: metric === k ? 'true' : 'false', pick: () => set({ m: k, h: null }) })),
       ranges: [['3m', '3 mies.'], ['6m', '6 mies.'], ['all', 'Wszystko']].map(([k, t]) => ({ t, on: range === k ? 'true' : 'false', pick: () => set({ r: k, h: null }) })),
       chT: metric === 'rm' ? 'szacowany 1RM' : metric === 'max' ? 'najcięższa seria' : 'objętość',

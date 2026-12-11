@@ -943,6 +943,14 @@ button.sx-roc:focus-visible{outline:0}
 /* odczyt: komórki z dymkiem (pełna wysokość, nad panelami) */
 .sx-roc .sx-pg2{margin:7px 0 3px}
 .ro-tip{top:calc(100% - 6px);bottom:auto;height:auto;max-width:260px}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .ro-tn{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
+.ro-tip b+.ro-tn{margin-top:0;padding-top:0;border-top:0;color:#fafafa}
 .sx-rod.rk{color:#c2410c}.sx-rod.dn{color:#b42318}.sx-rod.up{color:#2f5239}.sx-rod.tr{color:#c2410c}
 /* paski: tor 8 px, wypełnienie tej samej wysokości, plan kreskowany za zjedzonym */
 .sx-pg2 i.p,.nd-st i.p,.nd-wb .p{background:repeating-linear-gradient(-45deg,#3f7350 0 2px,#d7e5db 2px 5px)}
@@ -1211,7 +1219,7 @@ button.sx-roc:focus-visible{outline:0}
           <sc-if value="{{r.bar}}" hint-placeholder-val="{{true}}"><span class="sx-pg2 tp-bar" role="img" aria-label="{{r.barA}}"><sc-for list="{{r.segs}}" as="g" hint-placeholder-count="1"><i style="{{g.s}}"></i></sc-for></span></sc-if>
           <span class="{{r.dC}}">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1711,16 +1719,16 @@ class Component extends DCLogic {
       moneyT: TR.money ? 'kategoria Podróże · 14.11.2026' : 'poza Pieniędzmi', calOff: !TR.cal,
       addPlanTop: () => { const di = dSel !== 'all' ? dSel : Math.max(0, PL.findIndex((d) => !d.length)); set({ addDi: di, dr: { tm: '', tx: '', c: '' } }); setTimeout(() => { const el = document.querySelector('[aria-label="Dzień ' + (di + 1) + ': godzina"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } }, 60); },
       ro: [
-        { id: 'ro-go', k: 'Do wyjazdu', v: String(Math.max(0, TO_GO)), u: 'dni', bar: false, d: DAYS[0][0] + ' ' + DAYS[0][1] + (TR.from === TRIP0.from ? ' · wylot 06:35' : ' · ' + TR.code), dC: 'sx-rod up', sub: 'dziś wt 17.11.2026', tip: 'Liczone od dziś do dnia wylotu. W dniu wyjazdu karta wyjazdu pojawi się na Dziś.' },
-        { id: 'ro-tm', k: 'Termin', v: rngShort(D0, D1), u: '', bar: false, d: nTxt(NIGHTS) + ' · ' + ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'][D0.getMonth()] + ' ' + D0.getFullYear(), dC: 'sx-rod', sub: DAYS[0][0] + ' → ' + DAYS[NDAYS - 1][0] + ' · ' + NDAYS + ' dni', tip: 'Od ' + DAYS[0][0] + ' ' + DAYS[0][1] + ' do ' + DAYS[NDAYS - 1][0] + ' ' + DAYS[NDAYS - 1][1] + '. Zmienisz w oknie Edytuj wyjazd.' },
+        { id: 'ro-go', k: 'Do wyjazdu', v: String(Math.max(0, TO_GO)), u: 'dni', bar: false, d: DAYS[0][0] + ' ' + DAYS[0][1] + (TR.from === TRIP0.from ? ' · wylot 06:35' : ' · ' + TR.code), dC: 'sx-rod up', sub: 'dziś wt 17.11.2026', rows: [], note: 'Liczone od dziś do dnia wylotu. W dniu wyjazdu karta wyjazdu pojawi się na Dziś.' },
+        { id: 'ro-tm', k: 'Termin', v: rngShort(D0, D1), u: '', bar: false, d: nTxt(NIGHTS) + ' · ' + ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'][D0.getMonth()] + ' ' + D0.getFullYear(), dC: 'sx-rod', sub: DAYS[0][0] + ' → ' + DAYS[NDAYS - 1][0] + ' · ' + NDAYS + ' dni', rows: [{ k: 'Od', v: DAYS[0][0] + ' ' + DAYS[0][1] }, { k: 'Do', v: DAYS[NDAYS - 1][0] + ' ' + DAYS[NDAYS - 1][1] }], note: 'Zmienisz w oknie Edytuj wyjazd.' },
         { id: 'ro-bd', k: 'Budżet', v: num(spent), u: '/ ' + num(BUDGET), bar: true, barA: 'Wydane i zarezerwowane ' + zl(spent) + ' z ' + zl(BUDGET), segs: bParts.map((p) => ({ s: p.s })),
           d: leftV >= 0 ? 'zostaje ' + zl(leftV) : 'ponad budżet o ' + zl(-leftV), dC: leftV >= 0 ? 'sx-rod up' : 'sx-rod dn', sub: num(sumBk) + ' + ' + num(sumPl) + ' + ' + num(sumEx) + ' zł',
-          tip: 'Rezerwacje ' + zl(sumBk) + ' (zapłacone 14.11), koszty z planu dni ' + zl(sumPl) + ', inne wydatki ' + zl(sumEx) + '. W Pieniądzach: kategoria Podróże.' },
-        { id: 'ro-bk', k: 'Rezerwacje', v: String(BK.length), u: zl(sumBk), bar: false, d: BK.map((b) => IC[b.k] ? { pl: 'lot', bed: 'nocleg', tic: 'bilet', oth: 'inne' }[b.k] : '').join(' · '), dC: 'sx-rod', sub: '0 do opłacenia', tip: 'Lot TAP (kod QX7R2M), Casa Alfama (HB-88213) i Lisboa Card 72 h. Kody skopiujesz w panelu Rezerwacje.' },
+          rows: [{ k: 'Rezerwacje · zapłacone 14.11', v: zl(sumBk) }, { k: 'Koszty z planu dni', v: zl(sumPl) }, { k: 'Inne wydatki', v: zl(sumEx) }, { k: 'W Pieniądzach', v: 'kategoria Podróże' }], note: '' },
+        { id: 'ro-bk', k: 'Rezerwacje', v: String(BK.length), u: zl(sumBk), bar: false, d: BK.map((b) => IC[b.k] ? { pl: 'lot', bed: 'nocleg', tic: 'bilet', oth: 'inne' }[b.k] : '').join(' · '), dC: 'sx-rod', sub: '0 do opłacenia', rows: [{ k: 'Lot TAP', v: 'QX7R2M' }, { k: 'Casa Alfama', v: 'HB-88213' }, { k: 'Lisboa Card', v: '72 h' }], note: 'Kody skopiujesz w panelu Rezerwacje.' },
         { id: 'ro-pl', k: 'Plan', v: String(planned), u: 'z ' + NDAYS + ' dni', bar: false, d: planned < NDAYS ? 'dzień ' + PL.map((d, k) => d.length ? 0 : k + 1).filter(Boolean).join(', ') + ' pusty' : 'wszystkie dni zaplanowane', dC: planned < NDAYS ? 'sx-rod rk' : 'sx-rod up',
-          sub: itemN + ' ' + plural(itemN, ['punkt', 'punkty', 'punktów']) + ' · ' + zl(sumPl), tip: 'Dni z co najmniej jednym punktem planu. Punkty z godziną możesz wysłać do Kalendarza.' },
+          sub: itemN + ' ' + plural(itemN, ['punkt', 'punkty', 'punktów']) + ' · ' + zl(sumPl), rows: [], note: 'Dni z co najmniej jednym punktem planu. Punkty z godziną możesz wysłać do Kalendarza.' },
         { id: 'ro-pk', k: 'Spakowane', v: String(nP), u: '/ ' + allP.length, bar: true, barA: 'Spakowane ' + nP + ' z ' + allP.length, segs: [{ s: 'left:0;width:' + (allP.length ? nP / allP.length * 100 : 0).toFixed(2) + '%;background:#3f7350;border-radius:999px' }],
-          d: allP.length - nP ? allP.length - nP + ' do spakowania' : 'wszystko spakowane', dC: 'sx-rod', sub: 'szablon ' + TPLN, tip: 'Lista z szablonu ' + TPLN + '. Adapter niepotrzebny: Portugalia ma gniazdka typu F jak w Polsce.' }
+          d: allP.length - nP ? allP.length - nP + ' do spakowania' : 'wszystko spakowane', dC: 'sx-rod', sub: 'szablon ' + TPLN, rows: [{ k: 'Szablon', v: TPLN }], note: 'Adapter niepotrzebny: Portugalia ma gniazdka typu F jak w Polsce.' }
       ],
       // mapa
       segs: [['all', 'Wszystkie', '#18181b']].concat(DAYS.map((d, k) => [k, 'Dzień ' + (k + 1), COL[k % COL.length]])).map(([k, t, c]) => ({ al: t, t: NDAYS > 5 && k !== 'all' ? 'D' + (k + 1) : t, on: dSel === k ? 'true' : 'false', dot: 'background:' + c, pick: () => set({ day: k, sp: null, hv: null }) })),

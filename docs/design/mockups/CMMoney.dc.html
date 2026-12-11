@@ -690,6 +690,22 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .sx-rod.up{color:#2f5239}.sx-rod.dn{color:#b42318}
 .sx-ros{font-size:12px;color:#8a8a86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sx-ros:empty{display:none}
+/* znaczek zmiany przy wyniku: trójkąt, dymek z różnicą pod wynikiem (jak Sport) */
+.cmp-tri{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;color:#2f5239;background:rgba(63,115,80,.12);cursor:help;outline:none}
+.cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
+.cmp-tri svg{display:block}
+.cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.off{display:none}
+.cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
+.cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
+.cmp-tip::after{content:"";position:absolute;left:calc(50% - 5px);bottom:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
+.cmp-tri:hover .cmp-tip,.cmp-tri:focus .cmp-tip{display:flex}
+.sx-rov .cmp-tri{flex:none;align-self:center;margin-left:8px}
+.sx-rov .cmp-tip{top:calc(100% + 8px);bottom:auto;z-index:20;font-size:12px;line-height:16px;white-space:normal;text-align:left;letter-spacing:0}
+.sx-rov .cmp-tip::after{top:-4px;bottom:auto}
+.sx-rod:empty{display:none}
+.sx-roc:has(.cmp-tri:hover) .ro-tip,.sx-roc:has(.cmp-tri:focus) .ro-tip{display:none}
 .sx-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
 .sx-col{display:flex;flex-direction:column;gap:16px;min-width:0}
 .sx-lg{display:inline-flex;gap:12px}
@@ -751,6 +767,14 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .ro-tip::before{content:"";position:absolute;left:20px;top:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
 .sx-roc:last-child .ro-tip{left:auto;right:12px}.sx-roc:last-child .ro-tip::before{left:auto;right:20px}
 .sx-roc:hover .ro-tip,.sx-roc:focus-visible .ro-tip{display:flex}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską (ro-tt/ro-tn, bo .tn jest już zajęte) */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .ro-tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .ro-tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .ro-tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .ro-tn{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
+.ro-tip b+.ro-tn{margin-top:0;padding-top:0;border-top:0;color:#fafafa}
 .sx-ro{z-index:5}
 /* ===== Pieniądze / listopad (Rhytm Data Design) ===== */
 .sx-pb{padding:16px 24px}
@@ -934,11 +958,11 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
       <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Odczyt miesiąca">
         <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc" tabindex="0" aria-describedby="{{r.id}}">
           <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="num cu">{{r.v}}</b><small>{{r.u}}</small></span>
+          <span class="sx-rov"><b class="num cu">{{r.v}}</b><small>{{r.u}}</small><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
           <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" role="progressbar" aria-label="{{r.k}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i class="d" style="{{r.dS}}"></i></span></sc-if>
           <span class="{{r.dC}}">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="ro-tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1236,21 +1260,21 @@ class Component extends DCLogic {
     const delta = (name) => (st.added || []).filter((t) => t[4] === name).reduce((s, t) => s + t[5], 0);
     const afterFix = left - restNovSum;
     const save = Math.max(0, Math.round(left / Math.max(1, income) * 100));
-    const incNames = inc.map((t) => t[2].split(',')[0] + ' ' + zl(t[5], 0) + ' (' + t[1] + '.11)');
     const fixN = exp.filter((t) => t[3] === 'fixed').length;
+    // zmiana względem poprzedniego okresu: znaczek przy wyniku z dymkiem zamiast linijki na karcie
     const ro = [
       { k: 'Zostało do wydania', v: nz(left), u: 'zł', d: 'ok. ' + zl(Math.max(0, left) / 13, 0) + ' dziennie', dC: 'sx-rod' + (left < 0 ? ' dn' : ''), sub: 'do końca 13 dni',
-        tip: 'Przychody ' + zl(income) + ' minus wydane ' + zl(spent) + '. Po odnowieniach do 30.11 (' + zl(restNovSum) + ') zostaje ' + zl(afterFix) + '.' },
-      { k: 'Przychody', v: nz(income, 0), u: 'zł', d: '▲ 12% vs październik', dC: 'sx-rod up', sub: inc.length + ' wpływy w listopadzie', tip: incNames.join(', ') + '.' },
-      { k: 'Wydane', v: nz(spent, 0), u: 'zł', d: spent > expectSpent ? '▲ szybciej niż plan' : 'w planie', dC: 'sx-rod' + (spent > expectSpent ? ' dn' : ' up'), sub: zl(spent / TD, 0) + ' średnio dziennie',
-        tip: 'Dokładnie ' + zl(spent) + ' w ' + exp.length + ' wydatkach, w tym stałe płatności ' + zl(fixPaid) + '. Plan na 17 dni: ' + zl(expectSpent, 0) + '.' },
+        rows: [{ k: 'Przychody', v: zl(income) }, { k: 'Minus wydane', v: zl(spent) }, { k: 'Odnowienia do 30.11', v: zl(restNovSum) }, { k: 'Po odnowieniach zostaje', v: zl(afterFix) }], note: '' },
+      { k: 'Przychody', v: nz(income, 0), u: 'zł', d: '', dC: 'sx-rod', sub: inc.length + ' wpływy w listopadzie', tri: 'up', triH: '+12% więcej niż w październiku', triD: 'W listopadzie ' + zl(income, 0) + ', w październiku ok. ' + zl(income / 1.12, 0) + '.', rows: inc.map((t) => ({ k: t[2].split(',')[0] + ' (' + t[1] + '.11)', v: zl(t[5], 0) })), note: '' },
+      { k: 'Wydane', v: nz(spent, 0), u: 'zł', d: spent > expectSpent ? '' : 'w planie', dC: 'sx-rod' + (spent > expectSpent ? '' : ' up'), tri: spent > expectSpent ? 'dn' : null, triH: 'Tempo o ' + zl(spent - expectSpent, 0) + ' szybsze niż plan', triD: 'Wydane ' + zl(spent, 0) + ', plan na ' + TD + ' dni to ' + zl(expectSpent, 0) + '.', sub: zl(spent / TD, 0) + ' średnio dziennie',
+        rows: [{ k: 'Dokładnie', v: zl(spent) }, { k: 'Wydatków', v: String(exp.length) }, { k: 'W tym stałe płatności', v: zl(fixPaid) }, { k: 'Plan na 17 dni', v: zl(expectSpent, 0) }], note: '' },
       { k: 'Stałe płatności', v: nz(monthly), u: 'zł', d: act.length + ' aktywnych', dC: 'sx-rod', sub: zl(restNovSum) + ' do 30.11',
-        tip: zl(monthly) + ' miesięcznie, roczne rozłożone na 12; ' + zl(restNovSum) + ' jeszcze w listopadzie. W listopadzie zapłacone ' + zl(fixPaid) + ' (' + fixN + ' odnowień), do 30.11: ' + restNov.map((x) => x[1]).join(' i ') + '.' },
+        rows: [{ k: 'Miesięcznie', v: zl(monthly) }, { k: 'Jeszcze w listopadzie', v: zl(restNovSum) }, { k: 'Zapłacone w listopadzie', v: zl(fixPaid) }, { k: 'Odnowień zapłaconych', v: String(fixN) }, { k: 'Do 30.11', v: restNov.map((x) => x[1]).join(' i ') }], note: 'Roczne płatności są rozłożone na 12 miesięcy.' },
       { k: 'Następna płatność', v: nx ? nz(nx[0][2]) : '—', u: nx ? 'zł' : '', d: nx ? nx[0][1] + ' · ' + whenT(nx[1]) : 'brak w 30 dniach', dC: 'sx-rod', sub: nx ? String(nx[0][4]).padStart(2, '0') + '.' + String(nx[0][5]).padStart(2, '0') + ' · karta' : '',
-        tip: nx ? nx[0][1] + ' odnowi się ' + String(nx[0][4]).padStart(2, '0') + '.' + String(nx[0][5]).padStart(2, '0') + ' i trafi do Stałych płatności. Przypomnienie jest w Kalendarzu dzień wcześniej.' : 'Żadna subskrypcja nie odnawia się w najbliższych 30 dniach.' },
+        rows: nx ? [{ k: 'Subskrypcja', v: nx[0][1] }, { k: 'Odnowienie', v: String(nx[0][4]).padStart(2, '0') + '.' + String(nx[0][5]).padStart(2, '0') }] : [], note: nx ? 'Trafi do Stałych płatności. Przypomnienie jest w Kalendarzu dzień wcześniej.' : 'Żadna subskrypcja nie odnawia się w najbliższych 30 dniach.' },
       { k: 'Oszczędności', v: String(save), u: '%', bar: true, p: String(Math.min(100, save)), dS: 'width:' + Math.min(100, save) + '%', d: 'przychodów zostaje', dC: 'sx-rod', sub: '',
-        tip: 'Zostało ' + zl(left) + ' z ' + zl(income) + ' przychodów. Po odnowieniach do końca listopada: ' + Math.max(0, Math.round(afterFix / Math.max(1, income) * 100)) + '%.' }
-    ].map((r, i) => Object.assign({ bar: false, p: '0', dS: '', id: 'ro-' + i }, r));
+        rows: [{ k: 'Zostało', v: zl(left) }, { k: 'Z przychodów', v: zl(income) }, { k: 'Po odnowieniach do 30.11', v: Math.max(0, Math.round(afterFix / Math.max(1, income) * 100)) + '%' }], note: '' }
+    ].map((r, i) => Object.assign({ bar: false, p: '0', dS: '', id: 'ro-' + i }, r, { tri: !!r.tri, triC: 'cmp-tri' + (r.tri === 'dn' ? ' dn' : ''), triH: r.tri ? r.triH : '', triD: r.tri ? r.triD : '' }));
     return {
       animC: anim ? '' : 'noanim', ro,
       lead: 'Zostało ' + zl(left) + ' do wydania · ' + (spent <= expectSpent ? 'tempo w planie, ' + zl(expectSpent - spent, 0) + ' zapasu' : 'tempo o ' + zl(spent - expectSpent, 0) + ' szybsze niż plan') + ' · następna płatność: ' + (nx ? nx[0][1] + ' ' + whenT(nx[1]) : 'brak'),

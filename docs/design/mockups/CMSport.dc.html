@@ -789,6 +789,11 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .sx-pg2 i.d{background:#3f7350;z-index:1}.sx-pg2 i.p{background:#c9dccd}
 .sx-rod{font-size:13px;color:#52525b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sx-rod.up{color:#2f5239}
+.sx-rod:empty{display:none}
+/* znaczek zmiany przy wyniku karty; wyjaśnienie w dymku po najechaniu */
+.sx-rov .cmp-tri{flex:none;align-self:center;margin-left:8px}
+.sx-rov .cmp-tip{top:calc(100% + 8px);bottom:auto;z-index:20;font-size:12px;line-height:16px;white-space:normal;text-align:left;letter-spacing:0}
+.sx-rov .cmp-tip::after{top:-4px;bottom:auto}
 .sx-ros{font-size:12px;color:#8a8a86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sx-ros:empty{display:none}
 .sx-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start;margin-bottom:16px}
@@ -947,7 +952,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
       <section class="sx-pn sx-ro rise" style="animation-delay: 40ms" aria-label="Odczyt tygodnia i miesiąca">
         <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="sx-roc">
           <span class="sx-kk">{{r.k}}</span>
-          <span class="sx-rov"><b class="num cu">{{r.v}}</b><small>{{r.u}}</small></span>
+          <span class="sx-rov"><b class="num cu">{{r.v}}</b><small>{{r.u}}</small><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
           <sc-if value="{{r.bar}}" hint-placeholder-val="{{true}}"><span class="sx-pg2" role="img" aria-label="{{r.aria}}"><i class="d" style="{{r.dS}}"></i><i class="p" style="{{r.pS}}"></i></span></sc-if>
           <span class="{{r.dC}}">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
@@ -1372,7 +1377,8 @@ class Component extends DCLogic {
       return { k: r.t + ' · tydz.', v: r.v, u: r.of, bar: true, dS: 'width:' + dp.toFixed(1) + '%', pS: 'left:' + dp.toFixed(1) + '%;width:' + pp.toFixed(1) + '%',
         d: 'w planie ' + String(planned).replace('.', ',') + (unit ? ' ' + unit : '') + ' z ' + String(goal).replace('.', ','), dC: 'sx-rod', sub: '', aria: r.t + ': ' + r.v + ' ' + r.of + ', w planie ' + planned };
     });
-    const statRo = (v.stats || []).map((s) => ({ k: s.k, v: s.v, u: s.u, bar: false, dS: '', pS: '', d: s.d, dC: 'sx-rod ' + (String(s.dC || '').indexOf('up') >= 0 ? 'up' : ''), sub: s.sub, aria: '' }));
+    const statRo = (v.stats || []).map((s) => ({ k: s.k, v: s.v, u: s.u, bar: false, dS: '', pS: '', d: s.tri ? '' : s.d, dC: 'sx-rod ' + (String(s.dC || '').indexOf('up') >= 0 ? 'up' : ''), sub: s.sub, aria: '',
+      tri: !!s.tri, triC: 'cmp-tri' + (s.tri === 'dn' ? ' dn' : ''), triH: s.triH || '', triD: s.triD || '' }));
     const donBar = (v.donut || []).map((d) => ({ t: d.t, v: d.v, pct: d.pct, s: 'width:' + d.pct + ';background:' + d.c, dot: 'background:' + d.c }));
     // aktywność 8 tygodni (minuty wg sportu): listopad zgadza się z „Czas wg sportu” (11,0 h)
     const AW = ['28.09', '5.10', '12.10', '19.10', '26.10', '2.11', '9.11', '16.11'];
@@ -1709,16 +1715,16 @@ class Component extends DCLogic {
     const secs = (t) => { if (!t) return 0; return String(t).split(':').map(Number).reduce((a, v) => a * 60 + v, 0); };
     const prN = nov.filter((x) => x[10] === 1).length;
     const stats = (pole ? [
-      ['Sesje w listopadzie', String(nov.length), '', '▲ 1', 'd up', 'cel: 8 w miesiącu'],
-      ['Czas na drążku', String(Math.round(nov.reduce((a, x) => a + secs(x[5]), 0) / 360) / 10).replace('.', ','), ' h', '▲ 1 h', 'd up', 'śr. 1 h na sesję'],
-      ['Nowe figury', String(prN), '', prN ? 'nowe' : '—', 'd eq', 'ayesha bez pomocy'],
+      ['Sesje w listopadzie', String(nov.length), '', '▲ 1', 'd up', 'cel: 8 w miesiącu', 'up', 'Więcej niż w październiku', 'O 1 sesję więcej niż miesiąc wcześniej.'],
+      ['Czas na drążku', String(Math.round(nov.reduce((a, x) => a + secs(x[5]), 0) / 360) / 10).replace('.', ','), ' h', '▲ 1 h', 'd up', 'śr. 1 h na sesję', 'up', 'Dłużej niż w październiku', 'O 1 h więcej na drążku niż miesiąc wcześniej.'],
+      ['Nowe figury', String(prN), '', prN ? 'nowe' : '—', 'd eq', 'ayesha bez pomocy', prN ? 'up' : null, 'Nowa figura', 'W tym miesiącu opanowana pierwszy raz.'],
       ['Pominięte', String(L.filter((x) => x[7] === 'skip').length), '', '—', 'd eq', 'w listopadzie']
     ] : [
-      ['Bieg w listopadzie', num(runKm.toFixed(1)), ' km', '▲ 6,1 km', 'd up', 'październik: ' + num((runKm - 6.1).toFixed(1)) + ' km'],
-      ['Objętość siłowni', '19 260', ' kg', '▲ 4%', 'd up', nov.filter((x) => x[1] === 'gym').length + ' treningi · ' + '47 serii'],
-      ['Treningi zrobione', String(nov.length), '', '▲ 2', 'd up', 'pominięte: ' + L.filter((x) => x[7] === 'skip').length],
-      ['Rekordy', String(prN), '', prN ? 'nowe' : '—', prN ? 'd eq' : 'd eq', 'najlepszy miesiąc od sierpnia']
-    ]).map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], dC: s[4], sub: s[5], dl: 'animation-delay:' + (120 + i * 40) + 'ms' }));
+      ['Bieg w listopadzie', num(runKm.toFixed(1)), ' km', '▲ 6,1 km', 'd up', 'październik: ' + num((runKm - 6.1).toFixed(1)) + ' km', 'up', '+6,1 km więcej niż w październiku', 'Październik: ' + num((runKm - 6.1).toFixed(1)) + ' km, listopad: ' + num(runKm.toFixed(1)) + ' km.'],
+      ['Objętość siłowni', '19 260', ' kg', '▲ 4%', 'd up', nov.filter((x) => x[1] === 'gym').length + ' treningi · ' + '47 serii', 'up', '+4% więcej niż w październiku', 'Suma ciężaru × powtórzeń ze wszystkich serii w miesiącu.'],
+      ['Treningi zrobione', String(nov.length), '', '▲ 2', 'd up', 'pominięte: ' + L.filter((x) => x[7] === 'skip').length, 'up', '+2 treningi więcej niż w październiku', 'Liczą się treningi oznaczone jako zrobione.'],
+      ['Rekordy', String(prN), '', prN ? 'nowe' : '—', prN ? 'd eq' : 'd eq', 'najlepszy miesiąc od sierpnia', prN ? 'up' : null, 'Nowe rekordy w listopadzie', 'Najlepszy miesiąc od sierpnia.']
+    ]).map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], dC: s[4], sub: s[5], tri: s[6] || null, triH: s[7] || '', triD: s[8] || '', dl: 'animation-delay:' + (120 + i * 40) + 'ms' }));
 
     // ---------- donut: czas wg sportu ----------
     const mins = {};

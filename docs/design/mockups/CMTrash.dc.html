@@ -975,6 +975,14 @@ button.sx-roc:focus-visible{outline:0}
 .pg-roe{display:flex;align-items:center;gap:12px;min-width:0;padding:20px 24px;border-left:1px solid var(--bd);font-size:13px;color:#52525b}
 .pg-roe>i{flex:none;width:8px;height:8px;border-radius:2px;background:#d4d4d8}
 .ro-tip{max-width:260px;white-space:normal}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .ro-tn{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
+.ro-tip b+.ro-tn{margin-top:0;padding-top:0;border-top:0;color:#fafafa}
 /* panel tabeli */
 .pg-pn{z-index:36}
 .pg-ph .sx-kk{overflow:hidden;text-overflow:ellipsis}
@@ -1310,7 +1318,7 @@ button.sx-roc:focus-visible{outline:0}
           <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" aria-hidden="true"><i class="{{r.bC}}" style="{{r.bS}}"></i></span></sc-if>
           <span class="{{r.dC}}">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.kt}}</b>{{r.tip}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.kt}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1421,12 +1429,12 @@ class Component extends DCLogic {
     const backN = 2 + back.length;
     const leftT = (n) => n === 1 ? 'jutro' : 'za ' + n + ' dni';
     const ro = [
-      { k: 'Elementy', v: String(L.length), u: plural(L.length, ['element', 'elementy', 'elementów']), d: ((n) => n ? n + ' ' + plural(n, ['zniknie', 'znikną', 'zniknie']) + ' w ciągu 3 dni' : 'nic nie znika wkrótce')(L.filter((b) => b[6] <= 3).length), sub: 'każdy leży tu do 30 dni', tip: 'Wszystko, co usunąłeś w ostatnich 30 dniach, ze wszystkich modułów i stron.' },
-      { k: 'Najbliższy', kt: 'Najbliższy do usunięcia', v: near ? String(near[6]) : '—', u: near ? plural(near[6], ['dzień', 'dni', 'dni']) : '', vc: near && near[6] <= 3 ? 'dn' : '', bar: !!near, bS: near ? 'width:' + Math.round(near[6] / 30 * 100) + '%' : '', bC: near && near[6] <= 3 ? 'dn' : '', d: near ? near[1] : 'nic nie czeka', dn: !!near && near[6] <= 3, sub: '', tip: 'Ten element zniknie pierwszy. Przywróć go, jeśli jeszcze go potrzebujesz.' },
-      { k: 'Z modułów', v: String(mods.length), u: plural(mods.length, ['moduł', 'moduły', 'modułów']), d: top ? M[top[0]][0] + ' ×' + top[1] : 'brak', sub: top ? 'najwięcej z jednego' : '', tip: 'Z ilu modułów i stron pochodzą elementy w koszu.' },
-      { k: 'Najstarszy', v: old ? old[5].slice(0, 5) : '—', u: old ? old[5].slice(6) : '', d: old ? old[1] : 'brak', sub: old ? (30 - old[6]) + ' dni w koszu' : '', tip: 'Element, który leży w koszu najdłużej. Zniknie razem z upływem 30 dni.' },
-      { k: 'W środku', v: String(inside), u: plural(inside, ['wpis', 'wpisy', 'wpisów']), d: big && big[7] ? big[1] : 'brak wpisów', sub: big && big[7] ? 'najwięcej: ' + big[7] : '', tip: 'Wpisy, podzadania, notatki i płatności zapisane w usuniętych elementach. Znikną razem z nimi.' },
-      { k: 'Przywrócone', kt: 'Przywrócone w tym miesiącu', v: String(backN), u: plural(backN, ['element', 'elementy', 'elementów']), d: back.length ? back[back.length - 1] : 'Czytanie 20 min', sub: 'ostatnio przywrócony', tip: 'Ile elementów wróciło z kosza do modułów w tym miesiącu.' }
+      { k: 'Elementy', v: String(L.length), u: plural(L.length, ['element', 'elementy', 'elementów']), d: ((n) => n ? n + ' ' + plural(n, ['zniknie', 'znikną', 'zniknie']) + ' w ciągu 3 dni' : 'nic nie znika wkrótce')(L.filter((b) => b[6] <= 3).length), sub: 'każdy leży tu do 30 dni', rows: [], note: 'Wszystko, co usunąłeś w ostatnich 30 dniach, ze wszystkich modułów i stron.' },
+      { k: 'Najbliższy', kt: 'Najbliższy do usunięcia', v: near ? String(near[6]) : '—', u: near ? plural(near[6], ['dzień', 'dni', 'dni']) : '', vc: near && near[6] <= 3 ? 'dn' : '', bar: !!near, bS: near ? 'width:' + Math.round(near[6] / 30 * 100) + '%' : '', bC: near && near[6] <= 3 ? 'dn' : '', d: near ? near[1] : 'nic nie czeka', dn: !!near && near[6] <= 3, sub: '', rows: [], note: 'Ten element zniknie pierwszy. Przywróć go, jeśli jeszcze go potrzebujesz.' },
+      { k: 'Z modułów', v: String(mods.length), u: plural(mods.length, ['moduł', 'moduły', 'modułów']), d: top ? M[top[0]][0] + ' ×' + top[1] : 'brak', sub: top ? 'najwięcej z jednego' : '', rows: [], note: 'Z ilu modułów i stron pochodzą elementy w koszu.' },
+      { k: 'Najstarszy', v: old ? old[5].slice(0, 5) : '—', u: old ? old[5].slice(6) : '', d: old ? old[1] : 'brak', sub: old ? (30 - old[6]) + ' dni w koszu' : '', rows: [], note: 'Element, który leży w koszu najdłużej. Zniknie razem z upływem 30 dni.' },
+      { k: 'W środku', v: String(inside), u: plural(inside, ['wpis', 'wpisy', 'wpisów']), d: big && big[7] ? big[1] : 'brak wpisów', sub: big && big[7] ? 'najwięcej: ' + big[7] : '', rows: [], note: 'Wpisy, podzadania, notatki i płatności zapisane w usuniętych elementach. Znikną razem z nimi.' },
+      { k: 'Przywrócone', kt: 'Przywrócone w tym miesiącu', v: String(backN), u: plural(backN, ['element', 'elementy', 'elementów']), d: back.length ? back[back.length - 1] : 'Czytanie 20 min', sub: 'ostatnio przywrócony', rows: [], note: 'Ile elementów wróciło z kosza do modułów w tym miesiącu.' }
     ].map((r, i) => Object.assign({ vc: '', bar: false, bS: '', bC: '', dn: false }, r, { id: 'tr-ro' + i, kt: r.kt || r.k, dC: 'sx-rod' + (r.dn ? ' dn' : '') }));
     return {
       animC: anim ? '' : 'noanim',

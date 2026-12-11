@@ -105,6 +105,21 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .ro-tip b{font-family:"Geist Mono",ui-monospace,monospace;font-size:10.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:#a1a1aa}
 .ro-c:hover .ro-tip,.ro-c:focus-visible .ro-tip{display:flex}
 .ro{overflow:visible}
+.cmp-tri{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;color:#2f5239;background:rgba(63,115,80,.12);cursor:help;outline:none}
+.cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
+.cmp-tri svg{display:block}
+.cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.off{display:none}
+.cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
+.cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
+.cmp-tip::after{content:"";position:absolute;left:calc(50% - 5px);bottom:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
+.cmp-tri:hover .cmp-tip,.cmp-tri:focus .cmp-tip{display:flex}
+.ro-v .cmp-tri{flex:none;align-self:center;margin-left:8px}
+.ro-v .cmp-tip{top:calc(100% + 8px);bottom:auto;z-index:20;font-size:12px;line-height:16px;white-space:normal;text-align:left;letter-spacing:0}
+.ro-v .cmp-tip::after{top:-4px;bottom:auto}
+.ro-v{display:flex;align-items:baseline}
+.ro-s:empty{display:none}
 .pn{position:relative}
 .pn:hover,.pn:focus-within{z-index:30}
 .mt{display:grid;grid-template-columns:repeat(10,1fr);gap:0;border-radius:2px;overflow:hidden}
@@ -709,7 +724,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
         <section class="pn ro rise" style="animation-delay: 40ms" aria-label="Odczyt biegów">
           <sc-for list="{{ro}}" as="r" hint-placeholder-count="6"><div class="ro-c">
             <span class="kk">{{r.k}}</span>
-            <span class="ro-v">{{r.v}}<small>{{r.u}}</small></span>
+            <span class="ro-v">{{r.v}}<small>{{r.u}}</small><sc-if value="{{r.tri}}" hint-placeholder-val="{{false}}"><span class="{{r.triC}}" tabindex="0" role="img" aria-label="{{r.triH}}: {{r.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{r.triH}}</b><span>{{r.triD}}</span></span></span></sc-if></span>
             <span class="{{r.bc}}"><span class="pg" role="progressbar" aria-label="{{r.k}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{r.p}}"><i style="{{r.pS}}"></i></span></span>
             <span class="{{r.dc}}">{{r.d}}</span>
           </div></sc-for>
@@ -808,8 +823,8 @@ class Component extends DCLogic {
       dS: 'height:' + (d / MAXK * 170).toFixed(1) + 'px', pS: 'height:' + (p / MAXK * 170).toFixed(1) + 'px', tip: l + ': ' + kmF(d) + ' km' + (p ? ', w planie ' + p + ' km' : '') }));
     const vals = {
       addRun: () => say('Otwieramy okno „Nowy bieg”'), extend: () => say('„Długi bieg” wydłużony do 15 km · plan pokrywa cel'),
-      ro: [['Km · tydz.', '0', '/ 25 km', 0, 'w planie 24 km', ''], ['Km · listopad', '42,4', 'km', -1, '▲ 6,1 km vs paźdz.', 'up'], ['Śr. tempo', mm(avg), '/km', -1, 'z ' + done.length + ' biegów' + (easy ? ' spokojnych' : ''), ''], ['Najdłuższy', '12,0', 'km', -1, 'Długi bieg · 15.11', ''], ['Biegi', '6', '', -1, '5 zrobionych · 1 trwa', ''], ['Najszybsze tempo', '5:18', '/km', -1, 'Interwały · 10.11', '']]
-        .map(([k, v, u, p, d, dc]) => ({ k, v, u, p: String(Math.max(0, p)), pS: 'width:' + Math.max(0, p) + '%', bc: p < 0 ? 'rs-nob' : '', d, dc: 'ro-s ' + dc })),
+      ro: [['Km · tydz.', '0', '/ 25 km', 0, 'w planie 24 km', ''], ['Km · listopad', '42,4', 'km', -1, '', 'up', 'up', '+6,1 km więcej niż w październiku', 'Październik: 36,3 km, listopad: 42,4 km.'], ['Śr. tempo', mm(avg), '/km', -1, 'z ' + done.length + ' biegów' + (easy ? ' spokojnych' : ''), ''], ['Najdłuższy', '12,0', 'km', -1, 'Długi bieg · 15.11', ''], ['Biegi', '6', '', -1, '5 zrobionych · 1 trwa', ''], ['Najszybsze tempo', '5:18', '/km', -1, 'Interwały · 10.11', '']]
+        .map(([k, v, u, p, d, dc, tri, triH, triD]) => ({ k, v, u, p: String(Math.max(0, p)), pS: 'width:' + Math.max(0, p) + '%', bc: p < 0 ? 'rs-nob' : '', d, dc: 'ro-s ' + dc, tri: !!tri, triC: 'cmp-tri' + (tri === 'dn' ? ' dn' : ''), triH: triH || '', triD: triD || '' })),
       wk, goalS: 'bottom:' + (25 / MAXK * 170 + 18).toFixed(1) + 'px', kmAria: 'Kilometry tygodniowo: ' + W.map((w) => w[0] + ' ' + kmF(w[1])).join(', '),
       pf: [['Wszystkie', false], ['Spokojne', true]].map(([t, e]) => ({ t, p: easy === e ? 'true' : 'false', go: () => set({ easy: e }) })),
       line, avgY: yOf(avg).toFixed(1), avgS: 'top:' + (yOf(avg) / 180 * 100).toFixed(1) + '%', avgT: mm(avg) + ' /km',

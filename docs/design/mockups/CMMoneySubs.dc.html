@@ -702,6 +702,14 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .ro-tip::before{content:"";position:absolute;left:20px;top:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
 .sx-roc:last-child .ro-tip{left:auto;right:12px}.sx-roc:last-child .ro-tip::before{left:auto;right:20px}
 .sx-roc:hover .ro-tip,.sx-roc:focus-visible .ro-tip{display:flex}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską (ro-tt/ro-tn, bo .tn jest już zajęte) */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .ro-tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .ro-tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .ro-tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .ro-tn{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
+.ro-tip b+.ro-tn{margin-top:0;padding-top:0;border-top:0;color:#fafafa}
 .sx-ro{z-index:5}
 /* tabela w panelu (jak w Archiwum nawyków) */
 .sx-tt{width:100%;border-collapse:collapse;font-size:14px}
@@ -890,7 +898,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
           <span class="sx-rov"><b class="{{r.vc}}">{{r.v}}</b><small>{{r.u}}</small></span>
           <span class="{{r.dC}}">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="ro-tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1197,13 +1205,13 @@ class Component extends DCLogic {
     const icOn = ic ? isOn(ic) : false;
     const cloudSum = clouds.filter(isOn).reduce((a, x) => a + mon(x), 0);
     const ro = [
-      ['Miesięcznie', n2(total), 'zł', '+40 zł od października', 'sx-rod', 'GitHub Copilot', 'Aktywne miesięczne ' + zl(monthlyOnly) + ' plus roczne rozłożone na 12 (' + zl(yearly.reduce((a, x) => a + x[2], 0) / 12) + '). Wstrzymane się nie liczą.'],
-      ['Rocznie', grp(String(Math.round(yearC / 100))), 'zł', 'szacunkowo', 'sx-rod', 'roczne ' + zl(yearly.reduce((a, x) => a + x[2], 0)), 'Miesięczne razy 12 plus pełne ceny rocznych subskrypcji, przy obecnych cenach.'],
-      ['Jeszcze w listopadzie', n2(leftMonth), 'zł', nov.length ? nov.length + ' ' + plural(nov.length, 'odnowienie', 'odnowienia', 'odnowień') + ' do 30.11' : 'nic więcej do 30.11', 'sx-rod', 'zapłacone ' + zl(paid), (nov.map((x) => x[1] + ' ' + x[4].slice(0, 5)).join(', ') || 'Bez odnowień') + ' do 30.11. Razem w listopadzie ' + zl(paid + leftMonth) + ', tyle ma plan kategorii Stałe płatności w budżecie.'],
-      ['Następne odnowienie', nx ? nx[1] : '—', '', nx ? whenT(days(nx[4])) + ' · ' + zl(nx[2]) : 'brak w 30 dniach', 'sx-rod nx', nx ? nx[4].slice(0, 5) + ' · ' + (st.calOff || noCal[nx[0]] ? 'bez kalendarza' : 'w kalendarzu ' + (days(nx[4]) <= 1 ? 'dziś' : dm(parse(nx[4]) - 86400000))) : '', 'Blok w Kalendarzu i kartka na Dziś pojawiają się dzień przed płatnością.'],
-      ['Aktywne', String(act.length), 'z ' + L.length, off.length ? off.length + ' ' + plural(off.length, 'wstrzymana', 'wstrzymane', 'wstrzymanych') : 'wszystkie aktywne', 'sx-rod', off.map((x) => x[1]).join(', '), 'Wstrzymane zostają na liście, ale nie liczą się do sum, budżetu ani kalendarza.'],
-      ['Udział w wydatkach', (paid / novAll * 100).toFixed(1).replace('.', ','), '%', n2(paid) + ' z ' + zl(novAll), 'sx-rod', 'wydatków listopada', 'Stałe płatności zapłacone w listopadzie podzielone przez wszystkie wydatki listopada z pulpitu Pieniądze / listopad.']
-    ].map((r, i) => ({ id: 'rot' + i, vc: i === 3 ? 'txt' : 'num cu', k: r[0], v: r[1], u: r[2], d: r[3], dC: r[4], sub: r[5], tip: r[6] }));
+      ['Miesięcznie', n2(total), 'zł', '+40 zł od października', 'sx-rod', 'GitHub Copilot', { rows: [{ k: 'Aktywne miesięczne', v: zl(monthlyOnly) }, { k: 'Roczne rozłożone na 12', v: zl(yearly.reduce((a, x) => a + x[2], 0) / 12) }], note: 'Wstrzymane się nie liczą.' }],
+      ['Rocznie', grp(String(Math.round(yearC / 100))), 'zł', 'szacunkowo', 'sx-rod', 'roczne ' + zl(yearly.reduce((a, x) => a + x[2], 0)), { rows: [], note: 'Miesięczne razy 12 plus pełne ceny rocznych subskrypcji, przy obecnych cenach.' }],
+      ['Jeszcze w listopadzie', n2(leftMonth), 'zł', nov.length ? nov.length + ' ' + plural(nov.length, 'odnowienie', 'odnowienia', 'odnowień') + ' do 30.11' : 'nic więcej do 30.11', 'sx-rod', 'zapłacone ' + zl(paid), { rows: nov.map((x) => ({ k: x[1], v: x[4].slice(0, 5) })).concat([{ k: 'Razem w listopadzie', v: zl(paid + leftMonth) }]), note: (nov.length ? '' : 'Bez odnowień do 30.11. ') + 'Razem tyle, ile ma plan kategorii Stałe płatności w budżecie.' }],
+      ['Następne odnowienie', nx ? nx[1] : '—', '', nx ? whenT(days(nx[4])) + ' · ' + zl(nx[2]) : 'brak w 30 dniach', 'sx-rod nx', nx ? nx[4].slice(0, 5) + ' · ' + (st.calOff || noCal[nx[0]] ? 'bez kalendarza' : 'w kalendarzu ' + (days(nx[4]) <= 1 ? 'dziś' : dm(parse(nx[4]) - 86400000))) : '', { rows: [], note: 'Blok w Kalendarzu i kartka na Dziś pojawiają się dzień przed płatnością.' }],
+      ['Aktywne', String(act.length), 'z ' + L.length, off.length ? off.length + ' ' + plural(off.length, 'wstrzymana', 'wstrzymane', 'wstrzymanych') : 'wszystkie aktywne', 'sx-rod', off.map((x) => x[1]).join(', '), { rows: [], note: 'Wstrzymane zostają na liście, ale nie liczą się do sum, budżetu ani kalendarza.' }],
+      ['Udział w wydatkach', (paid / novAll * 100).toFixed(1).replace('.', ','), '%', n2(paid) + ' z ' + zl(novAll), 'sx-rod', 'wydatków listopada', { rows: [], note: 'Stałe płatności zapłacone w listopadzie podzielone przez wszystkie wydatki listopada z pulpitu Pieniądze / listopad.' }]
+    ].map((r, i) => ({ id: 'rot' + i, vc: i === 3 ? 'txt' : 'num cu', k: r[0], v: r[1], u: r[2], d: r[3], dC: r[4], sub: r[5], rows: r[6].rows, note: r[6].note }));
     return {
       animC: anim ? '' : 'noanim',
       lead: zl(total) + ' miesięcznie · ' + act.length + ' ' + plural(act.length, 'aktywna', 'aktywne', 'aktywnych') + ' · odnowienia trafiają do Kalendarza dzień wcześniej',

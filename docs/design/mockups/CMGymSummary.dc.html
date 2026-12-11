@@ -631,6 +631,19 @@ table th{font-weight:500}
 .sx-rod.up{color:#2f5239}
 .sx-ros{font-size:12px;color:#8a8a86;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sx-ros:empty{display:none}
+.cmp-tri{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;color:#2f5239;background:rgba(63,115,80,.12);cursor:help;outline:none}
+.cmp-tri:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #3f7350}
+.cmp-tri svg{display:block}
+.cmp-tri.dn{color:#b45309;background:rgba(208,138,42,.15)}.cmp-tri.dn svg{transform:rotate(180deg)}
+.cmp-tri.eq{color:#71717a;background:rgba(0,0,0,.05)}.cmp-tri.eq svg{display:none}.cmp-tri.eq::before{content:"=";font-size:11px;font-weight:600}
+.cmp-tri.off{display:none}
+.cmp-tip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:none;flex-direction:column;gap:2px;width:max-content;max-width:240px;padding:6px 12px;border-radius:6px;background:#18181b;color:#d4d4d8;font-family:"Inter",system-ui,sans-serif;font-size:12px;line-height:16px;font-weight:400;white-space:normal;text-align:left;z-index:20;pointer-events:none}
+.cmp-tip b{font-size:12px !important;line-height:16px !important;font-weight:600 !important;color:#fff;letter-spacing:0 !important}
+.cmp-tip::after{content:"";position:absolute;left:calc(50% - 5px);bottom:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
+.cmp-tri:hover .cmp-tip,.cmp-tri:focus .cmp-tip{display:flex}
+.sx-rov .cmp-tri{flex:none;align-self:center;margin-left:8px}
+.sx-rov .cmp-tip{top:calc(100% + 8px);bottom:auto;z-index:20;font-size:12px;line-height:16px;white-space:normal;text-align:left;letter-spacing:0}
+.sx-rov .cmp-tip::after{top:-4px;bottom:auto}
 .sx-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start;margin-bottom:16px}
 .sx-col{display:flex;flex-direction:column;gap:16px;min-width:0}
 .sx-g2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px}
@@ -766,7 +779,7 @@ h2.sx-kk{margin:0;font-weight:400}
         <div class="acts"><span class="pill ok"><i></i>zakończony</span></div>
       </div>
       <section class="sx-pn sx-ro rise" style="animation-delay: 60ms" aria-label="Odczyt treningu">
-        <sc-for list="{{stats}}" as="s" hint-placeholder-count="4"><div class="sx-roc"><span class="sx-kk">{{s.k}}</span><div class="sx-rov"><b class="num cu">{{s.v}}</b><small>{{s.u}}</small></div><sc-if value="{{s.hasPg}}" hint-placeholder-val="{{false}}"><span class="sx-pg2"><i class="d" style="{{s.pgS}}"></i></span></sc-if><sc-if value="{{s.hasD}}" hint-placeholder-val="{{false}}"><span class="sx-rod up">{{s.d}}</span></sc-if><span class="sx-ros">{{s.sub}}</span></div></sc-for>
+        <sc-for list="{{stats}}" as="s" hint-placeholder-count="4"><div class="sx-roc"><span class="sx-kk">{{s.k}}</span><div class="sx-rov"><b class="num cu">{{s.v}}</b><small>{{s.u}}</small><sc-if value="{{s.tri}}" hint-placeholder-val="{{false}}"><span class="{{s.triC}}" tabindex="0" role="img" aria-label="{{s.triH}}: {{s.triD}}"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5 9.2 8.5H.8z" fill="currentColor"/></svg><span class="cmp-tip" role="tooltip"><b>{{s.triH}}</b><span>{{s.triD}}</span></span></span></sc-if></div><sc-if value="{{s.hasPg}}" hint-placeholder-val="{{false}}"><span class="sx-pg2"><i class="d" style="{{s.pgS}}"></i></span></sc-if><sc-if value="{{s.hasD}}" hint-placeholder-val="{{false}}"><span class="sx-rod up">{{s.d}}</span></sc-if><span class="sx-ros">{{s.sub}}</span></div></sc-for>
         <div class="sx-roc"><span class="sx-kk">Rekordy</span><div class="sx-rov"><b class="num cu">3</b><small>nowe</small></div><span class="sx-ros">ławka · hantle skos · poręcze</span></div>
       </section>
       <div class="sx-cols">
@@ -876,7 +889,7 @@ class Component extends DCLogic {
     const mx = 1600;
     return {
       animC: anim ? '' : 'noanim',
-      stats: [['Czas', '1 h 02', ' min', '', '16:00–17:02'], ['Objętość', '4 322,5', ' kg', '▲ 7%', 'vs poprzedni Push (4 040 kg)'], ['Serie', '13', '', '', '1 rozgrzewkowa, 1 drop set'], ['Trudność', '8', ' / 10', '', 'ciężko, ale czysto technicznie']].map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], hasD: !!s[3], sub: s[4], dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
+      stats: [['Czas', '1 h 02', ' min', '', '16:00–17:02'], ['Objętość', '4 322,5', ' kg', '', 'poprzedni Push: 4 040 kg', 'up', '+7% więcej niż poprzedni Push', 'Poprzedni Push: 4 040 kg, ten trening: 4 322,5 kg.'], ['Serie', '13', '', '', '1 rozgrzewkowa, 1 drop set'], ['Trudność', '8', ' / 10', '', 'ciężko, ale czysto technicznie']].map((s, i) => ({ k: s[0], v: s[1], u: s[2], d: s[3], hasD: !!s[3], sub: s[4], tri: s[5] || null, triH: s[6] || '', triD: s[7] || '', triC: 'cmp-tri' + (s[5] === 'dn' ? ' dn' : ''), dl: 'animation-delay:' + (60 + i * 30) + 'ms' })),
       ex: EX.map((e, i) => ({ n: e[0], ini: e[1], icS: 'background:' + e[2][0] + ';color:' + e[2][1], plan: e[3], pr: e[4],
         sets: e[5].map((s) => ({ l: s[0], t: s[1], c: s[2] })), vol: e[6] ? String(e[6]).replace('.', ',') + ' kg' : 'masa ciała',
         open: !!open[i], exp: open[i] ? 'true' : 'false', tog: () => set({ open: Object.assign({}, open, { [i]: !open[i] }) }), detail: e[8] })),

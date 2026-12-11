@@ -943,6 +943,14 @@ button.sx-roc:focus-visible{outline:0}
 /* odczyt: komórki z dymkiem (pełna wysokość, nad panelami) */
 .sx-roc .sx-pg2{margin:7px 0 3px}
 .ro-tip{top:calc(100% - 6px);bottom:auto;height:auto;max-width:260px}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską (.tnote, bo .tn jest już zajęte) */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .tnote{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
+.ro-tip:not(:has(.tt)) .tnote{margin-top:0;padding-top:0;border-top:0}
 .sx-rod.rk{color:#c2410c}.sx-rod.dn{color:#b42318}.sx-rod.up{color:#2f5239}.sx-rod.tr{color:#c2410c}
 /* paski: tor 8 px, wypełnienie tej samej wysokości, plan kreskowany za zjedzonym */
 .sx-pg2 i.p,.nd-st i.p,.nd-wb .p{background:repeating-linear-gradient(-45deg,#3f7350 0 2px,#d7e5db 2px 5px)}
@@ -1156,7 +1164,7 @@ button.sx-roc:focus-visible{outline:0}
           <sc-if value="{{r.bar}}" hint-placeholder-val="{{true}}"><span class="{{r.barC}}" aria-hidden="true"><i class="p" style="{{r.pS}}"></i><i class="d" style="{{r.dS}}"></i></span></sc-if>
           <span class="{{r.dC}}">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="tnote">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1431,13 +1439,13 @@ class Component extends DCLogic {
       d: 'z planem ' + Math.round(E[m] + PL[m]) + ' g', dC: 'sx-rod', sub: Math.round(E[m] / g * 100) + '% celu zjedzone' }, two(E[m], PL[m], g), extra);
     const ro = [
       Object.assign({ k: 'Zjedzone', v: fmt(E.kcal), u: '/ ' + fmt(need) + ' kcal', bar: true, barC: 'sx-pg2', mcS: '', d: 'z planem ' + fmt(withPlan) + ' kcal', dC: 'sx-rod', sub: eatN + ' z ' + itemN + ' pozycji zjedzone',
-        tip: 'Pełny pasek: zjedzone. Kreskowany: zaplanowane na dziś, jeszcze niezjedzone (' + fmt(PL.kcal) + ' kcal).' }, two(E.kcal, PL.kcal, need)),
-      { k: 'Zapotrzebowanie', v: fmt(need), u: 'kcal', bar: false, mcS: '', d: fmt(BASE) + ' + ' + fmt(TR.kcal) + ' z biegu', dC: 'sx-rod tr', sub: 'cel: utrzymanie', tip: 'Podstawa 2 400 kcal plus kcal z treningu w Sporcie. Bieg jest jeszcze w planie, więc liczymy szacunek; po zapisie w Sporcie weźmiemy wynik.' },
+        rows: [{ k: 'Zaplanowane, niezjedzone', v: fmt(PL.kcal) + ' kcal' }], note: 'Pełny pasek: zjedzone. Kreskowany: zaplanowane na dziś, jeszcze niezjedzone.' }, two(E.kcal, PL.kcal, need)),
+      { k: 'Zapotrzebowanie', v: fmt(need), u: 'kcal', bar: false, mcS: '', d: fmt(BASE) + ' + ' + fmt(TR.kcal) + ' z biegu', dC: 'sx-rod tr', sub: 'cel: utrzymanie', rows: [{ k: 'Podstawa', v: fmt(BASE) + ' kcal' }, { k: 'Trening (Sport)', v: '+' + fmt(TR.kcal) + ' kcal' }], note: 'Bieg jest jeszcze w planie, więc liczymy szacunek; po zapisie w Sporcie weźmiemy wynik.' },
       { k: left >= 0 ? 'Zostało' : 'Ponad', v: fmt(Math.abs(left)), u: 'kcal', bar: false, mcS: '', d: left >= 0 ? 'bez planu: ' + fmt(need - E.kcal) + ' kcal' : 'ponad zapotrzebowanie', dC: left >= 0 ? 'sx-rod up' : 'sx-rod dn', sub: slots.filter((s) => s.empty).map((s) => s.meal.toLowerCase()).join(', ') ? slots.filter((s) => s.empty).map((s) => s.meal.toLowerCase()).join(', ') + ' wolna' : 'wszystkie posiłki zaplanowane',
-        tip: 'Zapotrzebowanie minus zjedzone i zaplanowane. Tyle zmieści się jeszcze w wolnych posiłkach.' },
-      roMac('p', 'Białko', G.p, { tip: 'Cel 160 g (ok. 2 g na kg). Brakuje ' + fmt(pLeft) + ' g po planie — kolacja może to dobić.' }),
-      roMac('f', 'Tłuszcz', G.f, { tip: 'Cel 75 g. Pełny pasek: zjedzone, kreskowany: plan.' }),
-      roMac('c', 'Węgle', Gc, { sub: '+' + (Gc - G.c) + ' g za trening', tip: 'Cel bazowy 260 g + ' + (Gc - G.c) + ' g za bieg: dodatkowe kcal z treningu idą w węglowodany (1 g na 4 kcal).' })
+        rows: [{ k: 'Zapotrzebowanie', v: fmt(need) + ' kcal' }, { k: 'Zjedzone', v: '−' + fmt(E.kcal) + ' kcal' }, { k: 'Zaplanowane', v: '−' + fmt(PL.kcal) + ' kcal' }], note: 'Tyle zmieści się jeszcze w wolnych posiłkach.' },
+      roMac('p', 'Białko', G.p, { rows: [{ k: 'Cel', v: '160 g · ok. 2 g na kg' }, { k: 'Brakuje po planie', v: fmt(pLeft) + ' g' }], note: 'Kolacja może to dobić.' }),
+      roMac('f', 'Tłuszcz', G.f, { rows: [{ k: 'Cel', v: '75 g' }], note: 'Pełny pasek: zjedzone, kreskowany: plan.' }),
+      roMac('c', 'Węgle', Gc, { sub: '+' + (Gc - G.c) + ' g za trening', rows: [{ k: 'Cel bazowy', v: '260 g' }, { k: 'Za bieg', v: '+' + (Gc - G.c) + ' g' }], note: 'Dodatkowe kcal z treningu idą w węglowodany (1 g na 4 kcal).' })
     ].map((r, i) => Object.assign(r, { id: 'ro-' + i }));
     // ---------- bilans ----------
     const scale = Math.max(need, withPlan);

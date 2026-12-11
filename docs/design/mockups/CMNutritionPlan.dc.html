@@ -738,6 +738,14 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .ro-tip::before{content:"";position:absolute;left:20px;top:-4px;width:10px;height:10px;border-radius:2px;background:#18181b;transform:rotate(45deg)}
 .sx-roc:last-child .ro-tip{left:auto;right:12px}.sx-roc:last-child .ro-tip::before{left:auto;right:20px}
 .sx-roc:hover .ro-tip,.sx-roc:focus-visible .ro-tip{display:flex}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską (.tnote, bo .tn jest już zajęte) */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .tnote{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
+.ro-tip:not(:has(.tt)) .tnote{margin-top:0;padding-top:0;border-top:0}
 .sx-ro{z-index:5}
 /* tabela w panelu (jak w Archiwum nawyków) */
 .sx-tt{width:100%;border-collapse:collapse;font-size:14px}
@@ -1121,7 +1129,7 @@ div.sx-roc{position:relative;outline:none}
           <sc-if value="{{r.bar}}" hint-placeholder-val="{{false}}"><span class="sx-pg2" aria-hidden="true"><i class="d" style="{{r.barS}}"></i></span></sc-if>
           <span class="{{r.dC}}">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="tnote">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1376,12 +1384,12 @@ class Component extends DCLogic {
     const notFull = day.map((D, i) => (D.full ? null : DAYS[i][0] + (D.n ? ' bez ' + MEALS.filter(([m]) => !plan[i][m].length).map(([m]) => GEN[m]).join(', ') : ' pusta'))).filter(Boolean);
     const kPct = Math.round(avgK / avgNeed * 100), pPct = Math.round(avgP / G.p * 100);
     const ro = [
-      { k: 'Dni zaplanowane', v: String(fullN), u: '/ 7', d: notFull.length ? notFull.length + ' ' + pl(notFull.length, 'niepełny', 'niepełne', 'niepełnych') + ': ' + day.map((D, i) => (D.full ? '' : DAYS[i][0])).filter(Boolean).join(', ') : 'cały tydzień pełny', sub: 'dzień = 4 posiłki', tip: 'Dzień jest zaplanowany, gdy ma śniadanie, obiad, przekąskę i kolację. ' + (notFull.length ? 'Brakuje: ' + notFull.join('; ') + '.' : '') },
-      { k: 'Średnio kcal / dzień', v: fmt(avgK), u: '/ ' + fmt(avgNeed), bar: true, barS: 'width:' + Math.min(100, kPct) + '%;background:' + SC[stat(avgK, avgNeed)][0], d: kPct + '% zapotrzebowania', sub: 'z ' + planned.length + ' ' + pl(planned.length, 'dnia', 'dni', 'dni') + ' z planem', tip: 'Plan (z zjedzonym) podzielony przez dni z planem. Zapotrzebowanie: 2 400 kcal + kcal z treningu danego dnia.' },
-      { k: 'Białko średnio', v: fmt(avgP), u: '/ 160 g', bar: true, barS: 'width:' + Math.min(100, pPct) + '%;background:#3f7350', d: pPct + '% celu', sub: 'cel stały', tip: 'Średnie białko z dni z planem. Cel 160 g na dzień (profil: utrzymanie).' },
-      { k: 'Treningi w tygodniu', v: String(trN), u: '· +' + fmt(trK) + ' kcal', d: trDone + ' zrobiony · ' + (trN - trDone) + ' w planie', sub: 'z modułu Sport', tip: 'Kcal z Sportu. Trening liczy się z planu, dopóki nie zapiszesz go w Sporcie. Dodatkowe kcal idą w węglowodany (+1 g na 4 kcal).' },
-      { k: 'Lista zakupów', v: String(allN), u: pl(allN, 'pozycja', 'pozycje', 'pozycji'), d: 'z czego ' + inHome.length + ' w domu', sub: boughtN ? 'kupione ' + boughtN + ' z ' + toBuy.length : 'do kupienia ' + toBuy.length, tip: 'Składniki zaplanowanych, jeszcze niezjedzonych posiłków od dziś (wt 17.11) do niedzieli.' },
-      { k: 'Przepisy w planie', v: String(recCnt), u: 'od dziś', d: Object.keys(recBy).length + ' różnych', sub: topRec ? R[topRec].s + ' ×' + recBy[topRec] : '', tip: 'Karty przepisów w planie od dziś do niedzieli, bez zjedzonych. Produkty (np. ryż w gramach) nie są liczone.' }
+      { k: 'Dni zaplanowane', v: String(fullN), u: '/ 7', d: notFull.length ? notFull.length + ' ' + pl(notFull.length, 'niepełny', 'niepełne', 'niepełnych') + ': ' + day.map((D, i) => (D.full ? '' : DAYS[i][0])).filter(Boolean).join(', ') : 'cały tydzień pełny', sub: 'dzień = 4 posiłki', rows: notFull.map((s) => ({ k: s.slice(0, s.indexOf(' ')), v: s.slice(s.indexOf(' ') + 1) })), note: 'Dzień jest zaplanowany, gdy ma śniadanie, obiad, przekąskę i kolację.' },
+      { k: 'Średnio kcal / dzień', v: fmt(avgK), u: '/ ' + fmt(avgNeed), bar: true, barS: 'width:' + Math.min(100, kPct) + '%;background:' + SC[stat(avgK, avgNeed)][0], d: kPct + '% zapotrzebowania', sub: 'z ' + planned.length + ' ' + pl(planned.length, 'dnia', 'dni', 'dni') + ' z planem', rows: [{ k: 'Dni z planem', v: String(planned.length) }, { k: 'Zapotrzebowanie', v: '2 400 kcal + trening' }], note: 'Plan (z zjedzonym) podzielony przez dni z planem. Kcal z treningu liczone dla danego dnia.' },
+      { k: 'Białko średnio', v: fmt(avgP), u: '/ 160 g', bar: true, barS: 'width:' + Math.min(100, pPct) + '%;background:#3f7350', d: pPct + '% celu', sub: 'cel stały', rows: [{ k: 'Cel', v: '160 g na dzień' }, { k: 'Profil', v: 'utrzymanie' }], note: 'Średnie białko z dni z planem.' },
+      { k: 'Treningi w tygodniu', v: String(trN), u: '· +' + fmt(trK) + ' kcal', d: trDone + ' zrobiony · ' + (trN - trDone) + ' w planie', sub: 'z modułu Sport', rows: [{ k: 'Źródło kcal', v: 'Sport' }, { k: 'Dodatkowe kcal', v: 'węgle, +1 g na 4 kcal' }], note: 'Trening liczy się z planu, dopóki nie zapiszesz go w Sporcie.' },
+      { k: 'Lista zakupów', v: String(allN), u: pl(allN, 'pozycja', 'pozycje', 'pozycji'), d: 'z czego ' + inHome.length + ' w domu', sub: boughtN ? 'kupione ' + boughtN + ' z ' + toBuy.length : 'do kupienia ' + toBuy.length, rows: [{ k: 'Zakres', v: 'od dziś (wt 17.11) do niedzieli' }], note: 'Składniki zaplanowanych, jeszcze niezjedzonych posiłków.' },
+      { k: 'Przepisy w planie', v: String(recCnt), u: 'od dziś', d: Object.keys(recBy).length + ' różnych', sub: topRec ? R[topRec].s + ' ×' + recBy[topRec] : '', rows: [{ k: 'Zakres', v: 'od dziś do niedzieli' }], note: 'Karty przepisów w planie, bez zjedzonych. Produkty (np. ryż w gramach) nie są liczone.' }
     ].map((x, i) => Object.assign({ id: 'ro' + i, dC: 'sx-rod', bar: false }, x));
     // makro tygodnia
     const mk = [

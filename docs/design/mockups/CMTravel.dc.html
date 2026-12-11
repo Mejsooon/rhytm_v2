@@ -1098,6 +1098,14 @@ button.sx-roc:focus-visible{outline:0}
 /* ===== Podróże / wyjazdy (tv-*) ===== */
 .tv-ro{z-index:20}
 .tv-ro .ro-tip{top:calc(100% - 6px);bottom:auto;height:auto}
+/* dymek karty: tabelka etykieta → wartość, przypis pod kreską */
+.ro-tip{min-width:220px;max-width:300px}
+.ro-tip b{margin-bottom:4px}
+.ro-tip .tt{display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:2px 0}
+.ro-tip .tt>span{color:#a1a1aa;white-space:nowrap}
+.ro-tip .tt em{font-style:normal;font-weight:500;color:#fafafa;text-align:right;font-variant-numeric:tabular-nums}
+.ro-tip .ro-tn{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14);color:#a1a1aa}
+.ro-tip b+.ro-tn{margin-top:0;padding-top:0;border-top:0;color:#fafafa}
 .tv-mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 /* mapa wyjazdów */
 .tv-mp{display:flex;min-width:0}
@@ -1328,7 +1336,7 @@ button.sx-roc:focus-visible{outline:0}
           <sc-if value="{{r.bar}}" hint-placeholder-val="{{true}}"><span class="sx-pg2" aria-hidden="true"><i class="p" style="{{r.pS}}"></i><i class="d" style="{{r.dS}}"></i></span></sc-if>
           <span class="sx-rod">{{r.d}}</span>
           <span class="sx-ros">{{r.sub}}</span>
-          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b>{{r.tip}}</span>
+          <span class="ro-tip" role="tooltip" id="{{r.id}}"><b>{{r.k}}</b><sc-for list="{{r.rows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{r.note}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{r.note}}</span></sc-if></span>
         </div></sc-for>
       </section>
 
@@ -1544,18 +1552,18 @@ class Component extends DCLogic {
     const bkUp = sum(up, 'bk');
     const ro = [
       { k: 'Nadchodzące', v: String(up.length), u: plural(up.length, ['wyjazd', 'wyjazdy', 'wyjazdów']), d: up.map((t) => t.t).join(', ') || 'brak', sub: past.length + ' ' + plural(past.length, ['miniony', 'minione', 'minionych']) + ' w 2026',
-        tip: 'Wyjazdy, które jeszcze się nie skończyły. Minione zostają w zakładce „Minione”.' },
+        rows: [], note: 'Wyjazdy, które jeszcze się nie skończyły. Minione zostają w zakładce „Minione”.' },
       { k: 'Najbliższy', v: nx ? String(Math.max(0, nx.days)) : '—', u: nx ? plural(nx.days, ['dzień', 'dni', 'dni']) : '', d: nx ? nx.t + ' · ' + dd(nx.a) + '–' + dd(nx.b) : 'nic w planie', sub: nx ? (nx.days > 0 ? 'do wyjazdu' : 'trwa') : '',
-        tip: 'Liczone od dziś, wt. 17.11.2026, do dnia wyjazdu.' },
+        rows: [{ k: 'Dziś', v: 'wt. 17.11.2026' }], note: 'Liczone od dziś do dnia wyjazdu.' },
       { k: 'Noce w 2027', v: String(n27), u: plural(n27, ['noc', 'noce', 'nocy']), d: y27.map((t) => t.t + ' ' + t.nights).join(' · ') || '—', sub: 'w 2026: ' + sum(y26, 'nights') + ' ' + plural(sum(y26, 'nights'), ['noc', 'noce', 'nocy']),
-        tip: 'Suma nocy wyjazdów zaczynających się w 2027.' },
+        rows: [], note: 'Suma nocy wyjazdów zaczynających się w 2027.' },
       { k: 'Budżet 2027', v: fmt(b27), u: 'zł', bar: true, dS: 'width:' + pct(r27, b27), pS: 'width:' + pct(s27, b27), d: 'rezerwacje ' + zl(r27), sub: 'z planem dni ' + zl(s27),
-        tip: 'Pełny pasek: rezerwacje zapłacone z góry. Jaśniejszy: z planem dni i innymi wydatkami (Lizbona 384 + 89 zł).' },
+        rows: [{ k: 'Pełny pasek', v: 'rezerwacje zapłacone z góry' }, { k: 'Jaśniejszy', v: 'z planem dni i innymi wydatkami' }, { k: 'Lizbona', v: '384 + 89 zł' }], note: '' },
       { k: 'Rezerwacje', v: String(bkUp), u: plural(bkUp, ['rezerwacja', 'rezerwacje', 'rezerwacji']), d: '0 do opłacenia', sub: up.filter((t) => t.bk).map((t) => t.t + ' ' + t.bk).join(' · '),
-        tip: 'Loty, noclegi i bilety nadchodzących wyjazdów. Wszystkie są już opłacone.' },
+        rows: [{ k: 'Opłacone', v: 'wszystkie' }], note: 'Loty, noclegi i bilety nadchodzących wyjazdów.' },
       { k: 'Spakowane', v: nx && nx.pack ? nx.pack[0] + '/' + nx.pack[1] : '—', u: nx ? nx.t : '', bar: !!(nx && nx.pack && nx.pack[1]), dS: nx && nx.pack ? 'width:' + pct(nx.pack[0], nx.pack[1]) : '', pS: 'width:0',
         d: nx && nx.pack ? (nx.pack[1] - nx.pack[0]) + ' ' + plural(nx.pack[1] - nx.pack[0], ['rzecz', 'rzeczy', 'rzeczy']) + ' zostało' : 'bez listy', sub: nx && nx.pack ? 'szablon ' + TPL[nx.tpl][0] : '',
-        tip: 'Lista do spakowania najbliższego wyjazdu, z szablonu. Odhaczasz na stronie wyjazdu.' }
+        rows: [], note: 'Lista do spakowania najbliższego wyjazdu, z szablonu. Odhaczasz na stronie wyjazdu.' }
     ].map((r, i) => Object.assign({ bar: false }, r, { id: 'ro-' + i }));
     // ---------- mapa ----------
     const onMap = TR.filter((t) => t.ll);
