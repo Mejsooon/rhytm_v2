@@ -31,6 +31,26 @@ export const RUN_KIND_LABEL: Record<RunKind, string> = {
   race: "Zawody",
 };
 
+// Powody niezrobionego treningu i samopoczucie po biegu (lustro check-ów w bazie)
+export type SkipReason = "no_time" | "tired" | "injury" | "weather" | "unexpected";
+
+export const SKIP_REASONS: Record<SkipReason, string> = {
+  no_time: "Brak czasu",
+  tired: "Zmęczenie",
+  injury: "Kontuzja",
+  weather: "Pogoda",
+  unexpected: "Coś wypadło",
+};
+
+export type Feeling = "great" | "good" | "hard" | "pain";
+
+export const FEELINGS: Record<Feeling, string> = {
+  great: "Świetnie",
+  good: "Dobrze",
+  hard: "Ciężko",
+  pain: "Coś bolało",
+};
+
 export type SportItem = {
   key: string; // s:{id} dla sesji, t:{templateId}:{date} dla wystąpienia szablonu
   kind: "run" | "gym" | "other";
@@ -44,16 +64,38 @@ export type SportItem = {
   title: string;
   planned: boolean;
   showInCalendar: boolean;
+  // Dokładne czasy sesji; null dla wystąpień szablonu i sesji bez końca
+  startLocal: string | null;
+  endLocal: string | null;
   distanceKm: number | null;
   durationS: number | null;
   kcal: number | null;
   difficulty: number | null;
   runKind: RunKind | null;
   note: string | null;
+  skipReason: SkipReason | null;
+  feeling: Feeling | null;
   // Znaczniki z sport_sessions (brak dla wystąpień szablonu); status liczy sportStatus
   startedAt?: string | null;
   skippedAt?: string | null;
 };
+
+export type SportStatus = "planned" | "live" | "toConfirm" | "done" | "missed";
+// „Teraz” w strefie profilu: dzień i minuty od północy
+export type SportClock = { today: IsoDate; nowMin: number };
+
+// Jedyny status treningu (Sport, Kalendarz, Dziś, pasek, Ctrl K). `startedAt` nie ma wpływu.
+export function sportStatus(i: SportItem, c: SportClock): SportStatus {
+  if (!i.planned) return "done";
+  if (i.skippedAt) return "missed";
+  const koniec = i.startMin + i.durationMin; // po północy przekracza 1440
+  if (i.date > c.today) return "planned";
+  if (i.date === c.today) {
+    if (c.nowMin < i.startMin) return "planned";
+    return c.nowMin < koniec ? "live" : "toConfirm";
+  }
+  return i.date === addDays(c.today, -1) && c.nowMin < koniec - 1440 ? "live" : "missed";
+}
 
 const dwie = (n: number) => String(n).padStart(2, "0");
 
@@ -346,29 +388,26 @@ export function parseRepsInput(text: string): number | null | undefined {
 const minutyZGodziny = (godzina: string) =>
   Number(godzina.slice(0, 2)) * 60 + Number(godzina.slice(3, 5));
 
-// Wystąpienia szablonów: tylko daty od dziś włącznie w przód, w dni z weekdays,
-// bez template_skips i bez dat, na które istnieje już sesja z tego szablonu.
+// Wystąpienia szablonów od plan_since (także minione), w dni z weekdays, bez template_skips
+// i bez dat, na które istnieje już sesja z tego szablonu. Szkic wpisu nie zastępuje wystąpienia.
 export function templateOccurrences(
   templates: TemplateRow[],
   skips: SkipRow[],
   sessions: SessionRow[],
   from: IsoDate,
   to: IsoDate,
-  today: IsoDate,
 ): SportItem[] {
   const wynik: SportItem[] = [];
-  const start = from > today ? from : today;
+  const zajete = new Set([
+    ...skips.map((s) => `${s.template_id}:${s.date}`),
+    ...sessions.filter((s) => !s.draft).map((s) => `${s.template_id}:${s.template_date}`),
+  ]);
 
-  for (let data = start; data <= to; data = addDays(data, 1)) {
+  for (let data = from; data <= to; data = addDays(data, 1)) {
     const dzien = weekdayOf(data);
     for (const t of templates) {
-      if (!t.weekdays.includes(dzien)) continue;
-      if (skips.some((s) => s.template_id === t.id && s.date === data))
-        continue;
-      if (
-        sessions.some((s) => s.template_id === t.id && s.template_date === data)
-      )
-        continue;
+      if (data < t.plan_since || !t.weekdays.includes(dzien)) continue;
+      if (zajete.has(`${t.id}:${data}`)) continue;
       wynik.push({
         key: `t:${t.id}:${data}`,
         kind: "gym",
@@ -380,16 +419,26 @@ export function templateOccurrences(
         title: t.name,
         planned: true,
         showInCalendar: true,
+        startLocal: null,
+        endLocal: null,
         distanceKm: null,
         durationS: null,
         kcal: null,
         difficulty: null,
         runKind: null,
         note: null,
+        skipReason: null,
+        feeling: null,
       });
     }
   }
   return wynik;
+}
+
+// Szacowany czas treningu z szablonu (makieta CMWorkoutTemplates): 5 min + serie × (45 s + przerwa)
+export function estimateMinutes(items: { sets_count: number; rest_s: number }[]): number {
+  if (items.length === 0) return 60;
+  return Math.round(items.reduce((suma, i) => suma + i.sets_count * (0.75 + i.rest_s / 60), 5));
 }
 
 // Sesje (bieg + siłownia) jako elementy kalendarza.
@@ -442,6 +491,8 @@ export function sessionItems(
       title: s.title,
       planned,
       showInCalendar: s.show_in_calendar,
+      startLocal: s.start_local,
+      endLocal: s.end_local,
       distanceKm: (bieg ?? inna)?.distance_km ?? null,
       durationS: (bieg ?? inna)?.duration_s ?? null,
       kcal: (bieg ?? inna)?.kcal ?? null,
@@ -449,6 +500,8 @@ export function sessionItems(
       ...(kind === "other" && { color: kolory.get(s.title.toLowerCase()) ?? ACTIVITY_COLORS[0] }),
       runKind: bieg ? (bieg.kind as RunKind) : null,
       note: s.note,
+      skipReason: s.skip_reason as SkipReason | null,
+      feeling: (bieg?.feeling ?? null) as Feeling | null,
       startedAt: s.started_at,
       skippedAt: s.skipped_at,
     };

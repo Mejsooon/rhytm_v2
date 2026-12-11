@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 import {
   loadExercise,
-  loadSportMonth,
+  loadSport,
   loadSportRun,
   loadTemplate,
   loadWorkout,
@@ -70,13 +70,63 @@ const seria = (
   done: true,
 });
 
+// Baza w pamięci: filtruje i sortuje jak PostgREST (eq także po tabeli złączonej z !inner)
+type Wiersz = Record<string, unknown>;
+function baza(dane: Record<string, Wiersz[]>, bledy: Record<string, string> = {}) {
+  return {
+    from: (nazwa: string) => {
+      let wiersze = dane[nazwa] ?? [];
+      const klucze: [string, number][] = [];
+      let zakres: [number, number] = [0, Infinity];
+      let jeden = false;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- atrapa zapytania
+      const q: any = {
+        select: () => q,
+        eq: (k: string, v: unknown) => {
+          const [a, b] = k.split(".");
+          wiersze = wiersze.filter((w) => (b ? (w[a] as Wiersz[]).some((x) => x[b] === v) : w[k] === v));
+          return q;
+        },
+        order: (k: string, o?: { ascending?: boolean }) => {
+          klucze.push([k, o?.ascending === false ? -1 : 1]);
+          return q;
+        },
+        range: (od: number, doo: number) => {
+          zakres = [od, doo + 1];
+          return q;
+        },
+        limit: (n: number) => {
+          zakres = [0, n];
+          return q;
+        },
+        maybeSingle: () => {
+          jeden = true;
+          return q;
+        },
+        then: (ok: (v: unknown) => unknown, zle: (e: unknown) => unknown) => {
+          const lista = [...wiersze]
+            .sort((x, y) => {
+              for (const [k, znak] of klucze) {
+                if (x[k] !== y[k]) return String(x[k]) < String(y[k]) ? -znak : znak;
+              }
+              return 0;
+            })
+            .slice(...zakres);
+          const error = bledy[nazwa] ? { message: bledy[nazwa] } : null;
+          return Promise.resolve({ data: jeden ? (lista[0] ?? null) : lista, error }).then(ok, zle);
+        },
+      };
+      return q;
+    },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- atrapa klienta
+  } as any;
+}
+
 let tables: Record<string, Fake | Fake[]>;
-let miesiacSesji: Fake;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-18T10:00:00Z")); // środa
-  miesiacSesji = fakeTable({ data: [sesjaBiegu, sesjaSilowa] });
   tables = {
     profiles: fakeTable({
       single: {
@@ -90,29 +140,6 @@ beforeEach(() => {
         weekly_km_goal: 30,
       },
     }),
-    sport_sessions: [
-      miesiacSesji,
-      fakeTable({ data: [sesjaBiegu] }), // ostatnie biegi
-      fakeTable({ data: [sesjaSilowa] }), // ostatnie siłowe
-      fakeTable({ data: [] }), // ostatnie inne aktywności
-      // sesje siłowe do historii serii (celowo malejąco)
-      fakeTable({
-        data: [
-          {
-            id: SILA,
-            start_local: "2026-11-17T17:00:00",
-            title: "Trening siłowy",
-            completed: true,
-          },
-          {
-            id: STARA,
-            start_local: "2026-11-10T17:00:00",
-            title: "Push",
-            completed: true,
-          },
-        ],
-      }),
-    ],
     runs: fakeTable({
       data: [
         {
@@ -206,11 +233,57 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("loadSportMonth", () => {
-  it("profil z wartościami domyślnymi celów", async () => {
-    const d = await loadSportMonth(klient(tables), "u1", "2026-11");
-    expect(d.today).toBe("2026-11-18");
-    expect(d.month).toBe("2026-11");
+describe("loadSport", () => {
+  const szablonPush = {
+    id: SZABLON,
+    user_id: "u1",
+    name: "Push",
+    weekdays: [3, 5],
+    start_time: "17:00:00",
+    last_used_at: null,
+    created_at: null,
+    plan_since: "2026-11-13",
+  };
+  const sesja = { ...sesjaSilowa, draft: false, skipped_at: null, skip_reason: null, created_at: "2026-11-01T10:00:00Z" };
+  const szkic = { ...sesja, completed: false, draft: true, title: "Push" };
+  const cwiczenie = { user_id: "u1", muscle_group: "nogi", created_at: null };
+  const pozycja = { template_id: SZABLON, user_id: "u1", sets_count: 3, reps_text: "5", rest_s: 120 };
+  let dane: Record<string, Wiersz[]>;
+
+  beforeEach(() => {
+    dane = {
+      profiles: [
+        {
+          user_id: "u1",
+          timezone: "Europe/Warsaw",
+          week_start: "mon",
+          clock: "24",
+          weight_kg: 72.5,
+          workouts_goal_on: true,
+          weekly_workouts_goal: null,
+          km_goal_on: false,
+          weekly_km_goal: 30,
+        },
+      ],
+      sport_sessions: [{ ...sesjaBiegu, draft: false }, sesja],
+      runs: [{ session_id: BIEG, user_id: "u1", kind: "easy", distance_km: 8, duration_s: 2880, difficulty: 4, kcal: 600, feeling: "good" }],
+      workout_templates: [szablonPush],
+      workout_template_items: [
+        { ...pozycja, id: "p2", exercise_id: MARTWY, position: 2 },
+        { ...pozycja, id: "p1", exercise_id: PRZYSIAD, position: 1 },
+      ],
+      template_skips: [{ template_id: SZABLON, user_id: "u1", date: "2026-11-20" }],
+      exercises: [
+        { ...cwiczenie, id: MARTWY, name: "Martwy ciąg" },
+        { ...cwiczenie, id: PRZYSIAD, name: "Przysiad" },
+      ],
+      gym_sets: [seria("s3", SILA, PRZYSIAD, 1, 2, 65), seria("s2", SILA, PRZYSIAD, 1, 1, 62.5), seria("s1", STARA, PRZYSIAD, 1, 1, 60)],
+    };
+  });
+
+  it("profil z wartościami domyślnymi celów, dzień i minuty w strefie profilu", async () => {
+    const d = await loadSport(baza(dane), "u1", "2026-11");
+    expect(d).toMatchObject({ today: "2026-11-18", nowMin: 660, month: "2026-11", draft: null, activityKinds: [] });
     expect(d.profile).toEqual({
       timezone: "Europe/Warsaw",
       weekStart: "mon",
@@ -225,86 +298,108 @@ describe("loadSportMonth", () => {
     });
   });
 
-  it("sesje z siatki miesiąca i 12 ostatnich tygodni", async () => {
-    await loadSportMonth(klient(tables), "u1", "2026-11");
-    const filtr = vi.mocked(miesiacSesji.or).mock.calls[0][0] as string;
-    // siatka 26.10–6.12, wykres 31.08–22.11
-    expect(filtr).toContain("start_local.gte.2026-10-26T00:00:00");
-    expect(filtr).toContain("start_local.lt.2026-12-07T00:00:00");
-    expect(filtr).toContain("start_local.gte.2026-08-31T00:00:00");
-    expect(filtr).toContain("start_local.lt.2026-11-23T00:00:00");
-  });
-
   it("zły miesiąc → bieżący", async () => {
-    const d = await loadSportMonth(klient(tables), "u1", "2026-13");
-    expect(d.month).toBe("2026-11");
+    expect((await loadSport(baza(dane), "u1", "2026-13")).month).toBe("2026-11");
   });
 
-  it("elementy: sesje z danymi biegu i wystąpienia szablonu od dziś, bez pominięć", async () => {
-    const d = await loadSportMonth(klient(tables), "u1", "2026-11");
-    const klucze = d.items.map((i) => i.key);
-    expect(klucze.slice(0, 3)).toEqual([
+  it("items: wszystkie sesje i wystąpienia od plan_since do końca siatki, bez pominiętych", async () => {
+    dane.sport_sessions.push({ ...sesja, id: STARA, start_local: "2024-01-05T17:00:00" });
+    const d = await loadSport(baza(dane), "u1", "2026-11");
+    expect(d.items.map((i) => i.key)).toEqual([
+      `s:${STARA}`,
+      `t:${SZABLON}:2026-11-13`,
       `s:${BIEG}`,
       `s:${SILA}`,
       `t:${SZABLON}:2026-11-18`,
+      // pt 20.11 jest w template_skips
+      `t:${SZABLON}:2026-11-25`,
+      `t:${SZABLON}:2026-11-27`,
+      `t:${SZABLON}:2026-12-02`,
+      `t:${SZABLON}:2026-12-04`,
     ]);
-    // pt 13.11 jest w przeszłości, pt 20.11 pominięty
-    expect(klucze).not.toContain(`t:${SZABLON}:2026-11-13`);
-    expect(klucze).not.toContain(`t:${SZABLON}:2026-11-20`);
-    expect(klucze).toContain(`t:${SZABLON}:2026-11-25`);
-    expect(klucze).toContain(`t:${SZABLON}:2026-12-04`);
-    expect(klucze).not.toContain(`t:${SZABLON}:2026-12-09`);
-    // każde wystąpienie tylko raz, choć zakresy się nakładają
-    expect(new Set(klucze).size).toBe(klucze.length);
-    const bieg = d.items.find((i) => i.key === `s:${BIEG}`);
-    expect(bieg).toMatchObject({ planned: false, distanceKm: 8, kcal: 600 });
+    expect(d.items.find((i) => i.key === `s:${BIEG}`)).toMatchObject({ planned: false, distanceKm: 8, kcal: 600, feeling: "good" });
   });
 
-  it("ostatnie treningi malejąco po dacie", async () => {
-    const d = await loadSportMonth(klient(tables), "u1", "2026-11");
-    expect(d.recent.map((i) => i.key)).toEqual([`s:${SILA}`, `s:${BIEG}`]);
+  it("miniony miesiąc: wystąpienia i tak sięgają 14 dni od dziś", async () => {
+    const d = await loadSport(baza(dane), "u1", "2026-09");
+    expect(d.items.at(-1)?.key).toBe(`t:${SZABLON}:2026-12-02`);
+  });
+
+  it("wystąpienie przeniesione na inny miesiąc nie pokazuje się w starym dniu", async () => {
+    dane.sport_sessions.push({
+      ...sesja,
+      id: STARA,
+      completed: false,
+      start_local: "2027-01-08T17:00:00",
+      template_id: SZABLON,
+      template_date: "2026-11-13",
+    });
+    const klucze = (await loadSport(baza(dane), "u1", "2026-11")).items.map((i) => i.key);
+    expect(klucze).not.toContain(`t:${SZABLON}:2026-11-13`);
+    expect(klucze).toContain(`s:${STARA}`);
+  });
+
+  it("szkic nie trafia do items; draft tylko z wpisaną serią", async () => {
+    const PUSTY = "b1000000-0000-4000-8000-000000000004";
+    dane.sport_sessions.push(
+      { ...szkic, id: STARA, template_id: SZABLON, template_date: "2026-11-18", start_local: "2026-11-18T09:00:00", gym_sets: [{ done: true }, { done: false }] },
+      // Nowszy, ale bez wpisanej serii
+      { ...szkic, id: PUSTY, created_at: "2026-11-18T09:00:00Z", gym_sets: [{ done: false }] },
+    );
+    const d = await loadSport(baza(dane), "u1", "2026-11");
+    const klucze = d.items.map((i) => i.key);
+    expect(klucze).not.toContain(`s:${STARA}`);
+    expect(klucze).not.toContain(`s:${PUSTY}`);
+    expect(klucze).toContain(`t:${SZABLON}:2026-11-18`);
+    expect(d.draft).toEqual({ id: STARA, title: "Push", date: "2026-11-18" });
+    // Serie szkicu nie są historią
+    expect(d.setsHistory.map((h) => h.sessionId)).toEqual([SILA]);
+  });
+
+  it("z kilku szkiców bierze najnowszy", async () => {
+    dane.sport_sessions = [
+      { ...szkic, id: STARA, created_at: "2026-11-10T09:00:00Z", gym_sets: [{ done: true }] },
+      { ...szkic, id: SILA, created_at: "2026-11-12T09:00:00Z", gym_sets: [{ done: true }] },
+    ];
+    expect((await loadSport(baza(dane), "u1", "2026-11")).draft?.id).toBe(SILA);
   });
 
   it("szablony z pozycjami w kolejności i nazwami ćwiczeń", async () => {
-    const d = await loadSportMonth(klient(tables), "u1", "2026-11");
-    expect(d.templates[0].items.map((i) => i.exerciseName)).toEqual([
-      "Przysiad",
-      "Martwy ciąg",
-    ]);
+    const d = await loadSport(baza(dane), "u1", "2026-11");
+    expect(d.templates[0].items.map((i) => i.exerciseName)).toEqual(["Przysiad", "Martwy ciąg"]);
   });
 
-  it("historia serii pogrupowana po sesji, rosnąco po starcie", async () => {
-    const d = await loadSportMonth(klient(tables), "u1", "2026-11");
+  it("historia serii pogrupowana po sesji, rosnąco po starcie, przy remisie po id", async () => {
+    dane.sport_sessions.push({ ...sesja, id: STARA, start_local: "2026-11-10T17:00:00" });
+    const d = await loadSport(baza(dane), "u1", "2026-11");
     expect(d.setsHistory.map((h) => h.sessionId)).toEqual([STARA, SILA]);
     expect(d.setsHistory[1].sets.map((s) => s.id)).toEqual(["s2", "s3"]);
+
+    dane.sport_sessions[2] = { ...sesja, id: STARA };
+    const remis = await loadSport(baza(dane), "u1", "2026-11");
+    expect(remis.setsHistory.map((h) => h.sessionId)).toEqual([SILA, STARA]);
   });
 
-  it("historia: przy tym samym starcie kolejność po id sesji (stała dla REKORDU)", async () => {
-    (tables.sport_sessions as ReturnType<typeof fakeTable>[])[4] = fakeTable({
-      data: [
-        {
-          id: STARA,
-          start_local: "2026-11-17T17:00:00",
-          title: "Push",
-          completed: true,
-        },
-        {
-          id: SILA,
-          start_local: "2026-11-17T17:00:00",
-          title: "Trening siłowy",
-          completed: true,
-        },
-      ],
-    });
-    const d = await loadSportMonth(klient(tables), "u1", "2026-11");
-    expect(d.setsHistory.map((h) => h.sessionId)).toEqual([SILA, STARA]);
+  it("więcej niż 1000 sesji czyta stronami", async () => {
+    dane.sport_sessions = Array.from({ length: 1001 }, (_, i) => ({ ...sesja, id: `x${String(i).padStart(4, "0")}` }));
+    dane.workout_templates = [];
+    expect((await loadSport(baza(dane), "u1", "2026-11")).items).toHaveLength(1001);
   });
 
-  it("błąd zapytania trafia do granicy błędu", async () => {
-    tables.workout_templates = fakeTable({ error: { message: "x" } });
-    await expect(
-      loadSportMonth(klient(tables), "u1", "2026-11"),
-    ).rejects.toThrow("x");
+  it.each(["sport_sessions", "runs", "workout_templates", "template_skips", "activity_kinds"])("błąd zapytania %s trafia do granicy błędu", async (tabela) => {
+    await expect(loadSport(baza(dane, { [tabela]: "x" }), "u1", "2026-11")).rejects.toThrow("x");
+  });
+
+  it("loadWorkout: otwarty szkic ma swoje serie w historii, inne szkice nie", async () => {
+    dane.sport_sessions = [
+      { ...sesja, id: STARA, start_local: "2026-11-10T17:00:00" },
+      { ...szkic, id: SILA },
+      { ...szkic, id: BIEG },
+    ];
+    dane.gym_sets.push(seria("s9", BIEG, PRZYSIAD, 1, 1, 90));
+    const d = await loadWorkout(baza(dane), "u1", SILA);
+    expect(d?.history.map((h) => h.sessionId)).toEqual([STARA, SILA]);
+    expect(d?.history[1].sets.map((s) => s.id)).toEqual(["s2", "s3"]);
   });
 });
 

@@ -22,19 +22,23 @@ const plan: SportItem = {
   difficulty: null,
   runKind: null,
   note: null,
+  startLocal: null,
+  endLocal: null,
+  skipReason: null,
+  feeling: null,
 };
 
 describe("SportStatsRow", () => {
   it("pokazuje etykiety z wartościami", () => {
-    render(<SportStatsRow stats={[{ label: "Ten tydzień", value: "0 / 4" }, { label: "Pominięte", value: "1" }]} />);
+    render(<SportStatsRow stats={[{ label: "Ten tydzień", value: "0 / 4" }, { label: "Niezrobione", value: "1" }]} />);
     const lista = screen.getByRole("list", { name: "Podsumowanie" });
     expect(lista).toHaveTextContent("Ten tydzień 0 / 4");
-    expect(lista).toHaveTextContent("Pominięte 1");
+    expect(lista).toHaveTextContent("Niezrobione 1");
     // Telefon i stary wygląd: bez kafelków
     expect(lista.className).toContain("flex flex-wrap gap-x-6");
   });
   it("tiles: kafelki w siatce auto-fit na #fafafa, etykieta nad wartością", () => {
-    render(<SportStatsRow tiles stats={[{ label: "Ten tydzień", value: "0 / 4" }, { label: "Pominięte", value: "1" }]} />);
+    render(<SportStatsRow tiles stats={[{ label: "Ten tydzień", value: "0 / 4" }, { label: "Niezrobione", value: "1" }]} />);
     const lista = screen.getByRole("list", { name: "Podsumowanie" });
     expect(lista.className).toContain("grid-cols-[repeat(auto-fit,minmax(120px,1fr))]");
     expect(lista.className).toContain("bg-[#fafafa]");
@@ -110,14 +114,16 @@ describe("RecordsCard", () => {
 });
 
 describe("StatusPill", () => {
-  it("plan z minionym dniem to Pominięty", () => {
-    render(<StatusPill item={{ ...plan, date: "2026-11-30" }} today="2026-12-02" />);
-    expect(screen.getByText("Pominięty")).toBeInTheDocument();
-  });
-  it("zaplanowany i w toku", () => {
-    const { rerender } = render(<StatusPill item={plan} today="2026-12-02" />);
+  it("mówi status treningu słowami", () => {
+    const teraz = { today: "2026-12-02", nowMin: 0 };
+    const { rerender } = render(<StatusPill item={plan} clock={teraz} />);
     expect(screen.getByText("Zaplanowany")).toBeInTheDocument();
-    rerender(<StatusPill item={{ ...plan, startedAt: "2026-12-02T07:00:00Z" }} today="2026-12-02" />);
+    const dzis = { ...plan, date: "2026-12-02" };
+    rerender(<StatusPill item={dzis} clock={{ ...teraz, nowMin: dzis.startMin }} />);
     expect(screen.getByText("W toku")).toBeInTheDocument();
+    rerender(<StatusPill item={dzis} clock={{ ...teraz, nowMin: dzis.startMin + dzis.durationMin }} />);
+    expect(screen.getByText("Do potwierdzenia")).toBeInTheDocument();
+    rerender(<StatusPill item={{ ...plan, date: "2026-11-30" }} clock={teraz} />);
+    expect(screen.getByText("Niezrobiony")).toBeInTheDocument();
   });
 });

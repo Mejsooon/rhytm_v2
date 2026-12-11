@@ -10,12 +10,12 @@ import {
   headlineStats,
   nextTraining,
   recentRecords,
-  sportStatus,
   weekGoalProgress,
   type SportViewFilter,
 } from "./sport-table-model";
 
 const DZIS = "2026-12-02"; // środa
+const TERAZ = { today: DZIS, nowMin: 360 }; // 6:00, przed planami z godziną 7:00
 
 function poz(p: Partial<SportItem>): SportItem {
   return {
@@ -35,6 +35,10 @@ function poz(p: Partial<SportItem>): SportItem {
     difficulty: null,
     runKind: null,
     note: null,
+    startLocal: null,
+    endLocal: null,
+    skipReason: null,
+    feeling: null,
     ...p,
   };
 }
@@ -63,39 +67,15 @@ const domyslny: SportViewFilter = {
   sort: { by: "date", dir: "asc" },
 };
 
-describe("sportStatus", () => {
-  it("zrobiony trening to done", () => {
-    expect(sportStatus(poz({ planned: false }), DZIS)).toBe("done");
-  });
-  it("plan z started_at to in_progress", () => {
-    expect(sportStatus(poz({ planned: true, startedAt: "2026-12-02T07:00:00Z" }), DZIS)).toBe("in_progress");
-  });
-  it("plan w przyszłości to planned", () => {
-    expect(sportStatus(poz({ planned: true, date: "2026-12-05" }), DZIS)).toBe("planned");
-  });
-  it("plan na dziś to jeszcze planned", () => {
-    expect(sportStatus(poz({ planned: true, date: DZIS }), DZIS)).toBe("planned");
-  });
-  it("plan z minionym dniem to skipped", () => {
-    expect(sportStatus(poz({ planned: true, date: "2026-12-01" }), DZIS)).toBe("skipped");
-  });
-  it("skipped_at wygrywa z planned i in_progress", () => {
-    expect(sportStatus(poz({ planned: true, date: "2026-12-05", skippedAt: "2026-12-02T08:00:00Z" }), DZIS)).toBe("skipped");
-  });
-  it("rozpoczęty trening starszy niż doba to skipped, wczorajszy dalej in_progress", () => {
-    expect(sportStatus(poz({ planned: true, date: "2026-11-29", startedAt: "2026-11-29T07:00:00Z" }), DZIS)).toBe("skipped");
-    expect(sportStatus(poz({ planned: true, date: "2026-12-01", startedAt: "2026-12-01T07:00:00Z" }), DZIS)).toBe("in_progress");
-  });
-  it("wystąpienie szablonu w przyszłości to planned", () => {
-    expect(sportStatus(poz({ key: "t:a:2026-12-04", sessionId: null, templateId: "a", planned: true, date: "2026-12-04", kind: "gym" }), DZIS)).toBe("planned");
-  });
-});
-
 describe("nextTraining i „W toku”", () => {
   it("trening w toku nie jest „Następnym” (nie da się go pominąć ani przenieść)", () => {
     const wToku = poz({ key: "a", planned: true, date: DZIS, startedAt: "2026-12-02T07:00:00Z" });
     const dalej = poz({ key: "b", planned: true, date: "2026-12-04" });
-    expect(nextTraining([wToku, dalej], DZIS)?.key).toBe("b");
+    expect(nextTraining([wToku, dalej], TERAZ)?.key).toBe("b");
+  });
+  it("dzisiejszy plan po swojej godzinie dalej jest „Następnym”", () => {
+    const dzis = poz({ key: "a", planned: true, date: DZIS });
+    expect(nextTraining([dzis], { today: DZIS, nowMin: 1200 })?.key).toBe("a");
   });
 });
 
@@ -106,12 +86,14 @@ describe("applyView", () => {
     poz({ key: "c", title: "Żółw", kind: "other", date: "2026-12-04", planned: true }),
     poz({ key: "d", title: "Bieg długi", date: "2026-11-28", distanceKm: 15, durationS: 5400 }),
   ];
-  const ctx = { today: DZIS, weekStart: "mon" as const };
+  const ctx = { ...TERAZ, weekStart: "mon" as const };
 
   it("filtr rodzaju", () => {
     expect(applyView(lista, { ...domyslny, kind: "gym" }, ctx).map((i) => i.key)).toEqual(["b"]);
   });
-  it("kind planned zostawia tylko zaplanowane", () => {
+  it("kind planned zostawia to, co w planie, bez niezrobionych", () => {
+    const miniony = poz({ key: "e", planned: true, date: "2026-12-01" });
+    expect(applyView([...lista, miniony], { ...domyslny, kind: "planned" }, ctx).map((i) => i.key)).toEqual(["c"]);
     expect(applyView(lista, { ...domyslny, kind: "planned" }, ctx).map((i) => i.key)).toEqual(["c"]);
   });
   it("szukanie bez wielkości liter i polskich znaków", () => {
@@ -152,12 +134,12 @@ describe("applyView", () => {
 
 describe("headlineStats", () => {
   it("bez biegów nie daje NaN", () => {
-    const s = headlineStats([poz({ kind: "gym", date: "2026-12-01" })], dane, DZIS);
+    const s = headlineStats([poz({ kind: "gym", date: "2026-12-01" })], dane, TERAZ);
     expect(s.monthRunKm).toBe(0);
     expect(s.paceS).toBeNull();
     expect(Number.isNaN(s.gymVolumeKg)).toBe(false);
   });
-  it("liczy tydzień, km, tempo i pominięte", () => {
+  it("liczy tydzień, km, tempo i niezrobione", () => {
     const s = headlineStats(
       [
         poz({ key: "1", date: "2026-12-01", distanceKm: 10, durationS: 3000 }),
@@ -165,16 +147,16 @@ describe("headlineStats", () => {
         poz({ key: "3", date: "2026-12-01", planned: true }),
       ],
       dane,
-      DZIS,
+      TERAZ,
     );
     expect(s.weekDone).toBe(1);
     expect(s.weekGoal).toBe(4);
     expect(s.monthRunKm).toBe(10);
     expect(s.paceS).toBe(300);
-    expect(s.skipped).toBe(1);
+    expect(s.missed).toBe(1);
   });
   it("cel 0 daje weekGoal null", () => {
-    expect(headlineStats([], { ...dane, profile: { ...profil, weeklyWorkoutsGoal: 0 } }, DZIS).weekGoal).toBeNull();
+    expect(headlineStats([], { ...dane, profile: { ...profil, weeklyWorkoutsGoal: 0 } }, TERAZ).weekGoal).toBeNull();
   });
 });
 
@@ -204,10 +186,10 @@ describe("nextTraining", () => {
     const a = poz({ key: "a", planned: true, date: "2026-12-06" });
     const b = poz({ key: "b", planned: true, date: "2026-12-04" });
     const stary = poz({ key: "c", planned: true, date: "2026-12-01" });
-    expect(nextTraining([a, b, stary], DZIS)?.key).toBe("b");
+    expect(nextTraining([a, b, stary], TERAZ)?.key).toBe("b");
   });
   it("brak planu daje null", () => {
-    expect(nextTraining([poz({})], DZIS)).toBeNull();
+    expect(nextTraining([poz({})], TERAZ)).toBeNull();
   });
 });
 
@@ -229,21 +211,21 @@ describe("recentRecords", () => {
 describe("activeFilterCount", () => {
   it("liczy tylko włączone grupy filtrów", () => {
     expect(activeFilterCount(domyslny)).toBe(0);
-    expect(activeFilterCount({ ...domyslny, statuses: ["done", "skipped"], minEffort: 7, onlyNotes: true })).toBe(3);
+    expect(activeFilterCount({ ...domyslny, statuses: ["done", "missed"], minEffort: 7, onlyNotes: true })).toBe(3);
   });
 });
 
 describe("tableCells", () => {
   it("bieg: dystans, tempo, czas, wysiłek", () => {
-    const c = tableCells(poz({ distanceKm: 12, durationS: 4212, difficulty: 7, note: "dobrze" }), dane, DZIS);
+    const c = tableCells(poz({ distanceKm: 12, durationS: 4212, difficulty: 7, note: "dobrze" }), dane, TERAZ);
     expect(c).toMatchObject({ status: "done", dist: "12,0 km", pace: "5:51 /km", time: "1:10:12", effort: 7, note: "dobrze" });
   });
   it("plan bez danych daje kreski", () => {
-    const c = tableCells(poz({ planned: true, date: "2026-12-10", kind: "gym" }), dane, DZIS);
+    const c = tableCells(poz({ planned: true, date: "2026-12-10", kind: "gym" }), dane, TERAZ);
     expect(c).toMatchObject({ status: "planned", dist: "—", pace: "—", time: "—", effort: null, note: "—" });
   });
   it("inny sport z kcal", () => {
-    expect(tableCells(poz({ kind: "other", kcal: 655, durationS: 4500 }), dane, DZIS).dist).toBe("≈ 655 kcal");
+    expect(tableCells(poz({ kind: "other", kcal: 655, durationS: 4500 }), dane, TERAZ).dist).toBe("≈ 655 kcal");
   });
 });
 

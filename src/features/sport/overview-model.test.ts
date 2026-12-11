@@ -8,7 +8,7 @@ function wpis(over: Partial<SportItem>): SportItem {
   return {
     key: "k", kind: "run", sessionId: "s", templateId: null, date: "2026-11-10", startMin: 600, durationMin: 60,
     title: "Spokojny", planned: false, showInCalendar: true, distanceKm: 10, durationS: 3600, kcal: null,
-    difficulty: null, runKind: null, note: null, ...over,
+    difficulty: null, runKind: null, note: null, startLocal: null, endLocal: null, skipReason: null, feeling: null, ...over,
   };
 }
 

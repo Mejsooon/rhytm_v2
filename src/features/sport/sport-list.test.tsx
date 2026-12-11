@@ -39,6 +39,10 @@ function poz(p: Partial<SportItem>): SportItem {
     difficulty: 7,
     runKind: "long",
     note: "Ostatnie 2 km mocniej",
+    startLocal: null,
+    endLocal: null,
+    skipReason: null,
+    feeling: null,
     ...p,
   };
 }
@@ -53,7 +57,7 @@ function tabela(items: SportItem[], over: Partial<Parameters<typeof SportTable>[
     onSkip: vi.fn(),
     onDelete: vi.fn(),
   };
-  render(<SportTable items={items} dane={dane} today={TODAY} recordKeys={new Set()} selected={new Set()} {...akcje} {...over} />);
+  render(<SportTable items={items} dane={dane} clock={{ today: TODAY, nowMin: 12 * 60 }} recordKeys={new Set()} selected={new Set()} {...akcje} {...over} />);
   return akcje;
 }
 
@@ -63,6 +67,14 @@ describe("SportTable", () => {
     expect(screen.queryByRole("button", { name: "Pomiń: Rower" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Zmień termin: Rower" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Rozpocznij: Rower" })).toBeNull();
+  });
+
+  it("dzisiejszy plan po swojej godzinie dalej da się rozpocząć, pominąć i przenieść", () => {
+    tabela([poz({ planned: true, title: "Rower", date: TODAY })]);
+    expect(screen.getByText("Do potwierdzenia")).toBeInTheDocument();
+    for (const akcja of ["Rozpocznij", "Zmień termin", "Pomiń"]) {
+      expect(screen.getByRole("button", { name: `${akcja}: Rower` })).toBeInTheDocument();
+    }
   });
 
   it("wiersz wykonanego biegu: status, dystans, tempo, czas, wysiłek i notatka", () => {
@@ -108,7 +120,7 @@ describe("SportTable", () => {
 
 describe("filtry i sortowanie", () => {
   const filtr = { ...BUILTIN_VIEWS[0].filter };
-  const liczniki = { planned: 4, in_progress: 1, done: 10, skipped: 1 };
+  const liczniki = { planned: 4, live: 1, toConfirm: 0, done: 10, missed: 1 };
 
   it("szukanie przekazuje wpisany tekst", async () => {
     const onChange = vi.fn();
@@ -122,8 +134,8 @@ describe("filtry i sortowanie", () => {
     expect(screen.queryByText(/^\d$/)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /Filtruj/ }));
     const okno = screen.getByRole("dialog", { name: "Filtry treningów" });
-    await userEvent.click(within(okno).getByRole("button", { name: /Pominięty/ }));
-    expect(onChange).toHaveBeenLastCalledWith({ ...filtr, statuses: ["skipped"] });
+    await userEvent.click(within(okno).getByRole("button", { name: /Niezrobiony/ }));
+    expect(onChange).toHaveBeenLastCalledWith({ ...filtr, statuses: ["missed"] });
     await userEvent.click(within(okno).getByRole("radio", { name: "7+" }));
     expect(onChange).toHaveBeenLastCalledWith({ ...filtr, minEffort: 7 });
     await userEvent.click(within(okno).getByRole("switch", { name: "Tylko z notatką" }));
@@ -151,37 +163,15 @@ describe("filtry i sortowanie", () => {
 });
 
 describe("SportViewsBar", () => {
-  const zakladki = [
-    { id: "all", name: "Wszystkie treningi", count: 16, saved: false },
-    { id: "v1", name: "Moje biegi", count: 7, saved: true },
-  ];
   it("zakładki z licznikami i stopka 1–n z m", async () => {
     const onSelect = vi.fn();
-    render(<SportViewsBar tabs={zakladki} activeId="all" visible={7} total={16} onSelect={onSelect} onSave={vi.fn()} onDelete={vi.fn()} />);
+    const zakladki = [
+      { id: "all", name: "Wszystkie treningi", count: 16 },
+      { id: "week", name: "Ten tydzień", count: 7 },
+    ];
+    render(<SportViewsBar tabs={zakladki} activeId="all" visible={7} total={16} onSelect={onSelect} />);
     expect(screen.getByText("1–7 z 16")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Moje biegi/ }));
-    expect(onSelect).toHaveBeenCalledWith("v1");
-  });
-  it("Nowy widok zapisuje nazwę, a błąd zostaje w oknie", async () => {
-    const onSave = vi.fn().mockResolvedValueOnce("Możesz mieć maksymalnie 20 widoków.").mockResolvedValueOnce(null);
-    render(<SportViewsBar tabs={zakladki} activeId="all" visible={16} total={16} onSelect={vi.fn()} onSave={onSave} onDelete={vi.fn()} />);
-    await userEvent.click(screen.getByRole("button", { name: /Nowy widok/ }));
-    await userEvent.type(screen.getByLabelText("Nazwa widoku"), "Rekordy lata");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz widok" }));
-    expect(onSave).toHaveBeenCalledWith("Rekordy lata");
-    expect(await screen.findByText("Możesz mieć maksymalnie 20 widoków.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz widok" }));
-    expect(onSave).toHaveBeenCalledTimes(2);
-  });
-  it("aktywny zapisany widok da się usunąć z menu", async () => {
-    const onDelete = vi.fn();
-    render(<SportViewsBar tabs={zakladki} activeId="v1" visible={7} total={16} onSelect={vi.fn()} onSave={vi.fn()} onDelete={onDelete} />);
-    await userEvent.click(screen.getByRole("button", { name: "Menu widoku Moje biegi" }));
-    await userEvent.click(screen.getByRole("button", { name: "Usuń widok" }));
-    expect(onDelete).toHaveBeenCalledWith("v1");
-  });
-  it("wbudowany widok nie ma menu", () => {
-    render(<SportViewsBar tabs={zakladki} activeId="all" visible={16} total={16} onSelect={vi.fn()} onSave={vi.fn()} onDelete={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: /Menu widoku/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Ten tydzień/ }));
+    expect(onSelect).toHaveBeenCalledWith("week");
   });
 });

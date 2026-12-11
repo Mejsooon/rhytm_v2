@@ -1,21 +1,13 @@
-// Logika listy Sportu (NWSport): statusy treningów, widoki tabeli i liczby nagłówka.
+// Logika listy Sportu (NWSport): widoki tabeli i liczby nagłówka.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { MIESIACE } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import type { SportProfile } from "./load-sport";
-import { formatDuration, formatKm, formatPace, formatVolume, plPlural, sessionVolume, weekStats, type SportItem } from "./model";
+import { formatDuration, formatKm, formatPace, formatVolume, plPlural, sessionVolume, sportStatus, weekStats, type SportClock, type SportItem, type SportStatus } from "./model";
 import { sportRecords, stats, weekStartOf, wZakresie, type Dane, type Filtr, type Rekord } from "./overview-model";
 
-export type SportStatus = "planned" | "in_progress" | "done" | "skipped";
-
-// Zrobiony; pominięty (jawnie albo plan z minionym dniem); w toku (started_at); reszta to plan
-export function sportStatus(item: SportItem, today: IsoDate): SportStatus {
-  if (!item.planned) return "done";
-  if (item.skippedAt) return "skipped";
-  // Rozpoczęty, ale zapomniany (starszy niż doba) trening nie wisi w toku w nieskończoność
-  if (item.startedAt && item.date >= addDays(today, -1)) return "in_progress";
-  return item.date < today ? "skipped" : "planned";
-}
+// Trening do zrobienia: zaplanowany, trwa albo czeka na potwierdzenie
+export const wPlanie = (i: SportItem, c: SportClock) => ["planned", "live", "toConfirm"].includes(sportStatus(i, c));
 
 export type SportViewFilter = {
   kind: Filtr | "planned";
@@ -53,15 +45,15 @@ const prosty = (t: string) =>
 export function applyView(
   items: SportItem[],
   filter: SportViewFilter,
-  ctx: { today: IsoDate; weekStart: "mon" | "sun"; recordKeys?: Set<string> },
+  ctx: SportClock & { weekStart: "mon" | "sun"; recordKeys?: Set<string> },
 ): SportItem[] {
   const zapytanie = prosty(filter.query.trim());
   const odTygodnia = weekStartOf(ctx.today, ctx.weekStart);
   const doTygodnia = addDays(odTygodnia, 6);
 
   const lista = items.filter((i) => {
-    if (filter.kind === "planned" ? !i.planned : filter.kind !== "all" && i.kind !== filter.kind) return false;
-    if (filter.statuses.length > 0 && !filter.statuses.includes(sportStatus(i, ctx.today))) return false;
+    if (filter.kind === "planned" ? !wPlanie(i, ctx) : filter.kind !== "all" && i.kind !== filter.kind) return false;
+    if (filter.statuses.length > 0 && !filter.statuses.includes(sportStatus(i, ctx))) return false;
     if (filter.minEffort > 0 && (i.difficulty ?? 0) < filter.minEffort) return false;
     if (filter.range === "week" && (i.date < odTygodnia || i.date > doTygodnia)) return false;
     if (filter.range === "30" && (i.planned || i.date > ctx.today || i.date < addDays(ctx.today, -29))) return false;
@@ -130,10 +122,10 @@ export function weekGoalProgress(
   return wynik;
 }
 
-// Najbliższy zaplanowany trening od dziś (bez pominiętych)
-export function nextTraining(items: SportItem[], today: IsoDate): SportItem | null {
+// Najbliższy trening do zrobienia od dziś (bez niezrobionych i rozpoczętych)
+export function nextTraining(items: SportItem[], clock: SportClock): SportItem | null {
   const plan = items
-    .filter((i) => i.planned && i.date >= today && sportStatus(i, today) === "planned")
+    .filter((i) => i.date >= clock.today && !i.startedAt && wPlanie(i, clock))
     .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin));
   return plan[0] ?? null;
 }
@@ -145,8 +137,9 @@ export function recentRecords(items: SportItem[], dane: Dane, n: number): Rekord
     .slice(0, n);
 }
 
-// Kafelki nagłówka: tydzień x / y, bieg w miesiącu, tempo, objętość siłowni, pominięte
-export function headlineStats(items: SportItem[], dane: Dane, today: IsoDate) {
+// Kafelki nagłówka: tydzień x / y, bieg w miesiącu, tempo, objętość siłowni, niezrobione
+export function headlineStats(items: SportItem[], dane: Dane, clock: SportClock) {
+  const { today } = clock;
   const { profile } = dane;
   const tydzien = weekStats(items, weekStartOf(today, profile.weekStart));
   const od = `${today.slice(0, 7)}-01`;
@@ -167,7 +160,7 @@ export function headlineStats(items: SportItem[], dane: Dane, today: IsoDate) {
     monthRunKm: s.km,
     paceS: s.paceS,
     gymVolumeKg,
-    skipped: miesiac.filter((i) => sportStatus(i, today) === "skipped").length,
+    missed: miesiac.filter((i) => sportStatus(i, clock) === "missed").length,
   };
 }
 
@@ -176,8 +169,8 @@ export const activeFilterCount = (f: SportViewFilter) =>
   (f.statuses.length > 0 ? 1 : 0) + (f.minEffort > 0 ? 1 : 0) + (f.range !== "all" ? 1 : 0) + (f.onlyRecords ? 1 : 0) + (f.onlyNotes ? 1 : 0);
 
 // Komórki wiersza tabeli: dystans lub objętość / kcal, tempo lub serie, czas, wysiłek, notatka
-export function tableCells(i: SportItem, dane: Dane, today: IsoDate) {
-  const status = sportStatus(i, today);
+export function tableCells(i: SportItem, dane: Dane, clock: SportClock) {
+  const status = sportStatus(i, clock);
   const serie = dane.setsHistory.find((x) => x.sessionId === i.sessionId)?.sets ?? [];
   const zMasaCiala = new Set(dane.exercises.filter((e) => e.bodyweight).map((e) => e.id));
   const wykonany = status === "done";

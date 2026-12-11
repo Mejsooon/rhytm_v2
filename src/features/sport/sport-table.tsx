@@ -4,12 +4,11 @@
 import { CalendarClock, Play, SkipForward, SquareArrowOutUpRight, Trash2 } from "lucide-react";
 
 import { Button, Checkbox } from "@/components/controls";
-import type { IsoDate } from "@/components/controls/calendar-math";
 import { cn } from "@/lib/utils";
-import type { SportItem } from "./model";
+import type { SportClock, SportItem } from "./model";
 import type { Dane } from "./overview-model";
 import { dzienKrotko, KindIcon, StatusPill } from "./sport-cards";
-import { tableCells } from "./sport-table-model";
+import { tableCells, wPlanie } from "./sport-table-model";
 
 const KOLUMNY = ["Trening", "Status", "Data", "Dystans / objętość", "Tempo / serie", "Czas", "Wysiłek", "Notatka"];
 const PRAWE = new Set(["Dystans / objętość", "Tempo / serie", "Czas"]);
@@ -19,7 +18,7 @@ const PRZYCISK_WIERSZA = "size-7 min-w-0 p-0";
 export function SportTable({
   items,
   dane,
-  today,
+  clock,
   recordKeys,
   selected,
   onToggle,
@@ -32,7 +31,7 @@ export function SportTable({
 }: {
   items: SportItem[];
   dane: Dane;
-  today: IsoDate;
+  clock: SportClock;
   recordKeys: Set<string>;
   selected: Set<string>;
   onToggle: (key: string) => void;
@@ -65,9 +64,11 @@ export function SportTable({
         </thead>
         <tbody>
           {items.map((i) => {
-            const c = tableCells(i, dane, today);
+            const c = tableCells(i, dane, clock);
             const plan = c.status === "planned";
-            const wToku = c.status === "in_progress";
+            const wToku = c.status === "live";
+            // Rozpoczętego treningu serwer nie pozwala pominąć ani przenieść
+            const doZrobienia = wPlanie(i, clock) && !i.startedAt;
             return (
               <tr
                 key={i.key}
@@ -103,7 +104,7 @@ export function SportTable({
                   </span>
                 </td>
                 <td className={KOMORKA}>
-                  <StatusPill item={i} today={today} />
+                  <StatusPill item={i} clock={clock} />
                 </td>
                 <td className={cn(KOMORKA, "whitespace-nowrap tabular-nums")}>{dzienKrotko(i.date)}.</td>
                 <td className={cn(KOMORKA, "text-right tabular-nums")}>{c.dist}</td>
@@ -122,7 +123,7 @@ export function SportTable({
                 </td>
                 <td className={cn(KOMORKA, "whitespace-nowrap")}>
                   <span className="inline-flex justify-end gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-                    {plan && (
+                    {doZrobienia && (
                       <>
                         <Button variant="ghost" size="xs" icon className={PRZYCISK_WIERSZA} aria-label={`Rozpocznij: ${i.title}`} onClick={() => onStart(i)}>
                           <Play size={14} aria-hidden="true" />

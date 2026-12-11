@@ -5,15 +5,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { CalendarDays } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button, Card, Segment } from "@/components/controls";
-import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
+import { MIESIACE } from "@/components/controls/calendar-math";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { cn } from "@/lib/utils";
-import { deleteSportView, saveSportView } from "./view-actions";
-import { formatKm, formatPace, formatVolume, plPlural, type SportItem } from "./model";
-import type { SavedSportView } from "./load-sport";
+import { formatKm, formatPace, formatVolume, plPlural, type SportClock, type SportItem, type SportStatus } from "./model";
 import { sportRecords, weekStartOf, type Dane, type Rekord } from "./overview-model";
 import { GoalCard, NextCard, RecordsCard, SportStatsRow } from "./sport-cards";
 import { SportFilterMenu, SportSearch, SportSortMenu } from "./sport-filters";
@@ -25,7 +22,6 @@ import {
   nextTraining,
   sportSubline,
   weekGoalProgress,
-  type SportStatus,
   type SportViewFilter,
 } from "./sport-table-model";
 import { SportViewsBar, type ViewTab } from "./sport-views-bar";
@@ -39,13 +35,12 @@ const RODZAJE: { id: SportViewFilter["kind"]; label: string }[] = [
 ];
 
 const BAZA: SportViewFilter = BUILTIN_VIEWS[0].filter;
-const STATUSY: SportStatus[] = ["planned", "in_progress", "done", "skipped"];
+const STATUSY: SportStatus[] = ["planned", "live", "toConfirm", "done", "missed"];
 
 export function SportWeb({
   items,
   dane,
-  today,
-  savedViews,
+  clock,
   mode,
   onMode,
   addMenu,
@@ -60,8 +55,7 @@ export function SportWeb({
 }: {
   items: SportItem[];
   dane: Dane;
-  today: IsoDate;
-  savedViews: SavedSportView[];
+  clock: SportClock;
   mode: "list" | "calendar";
   onMode: (m: "list" | "calendar") => void;
   addMenu: ReactNode;
@@ -76,16 +70,16 @@ export function SportWeb({
   // Nowe konto: stan pusty zamiast metryk, kart i tabeli
   empty?: ReactNode;
 }) {
+  const { today } = clock;
   const [filter, setFilter] = useState<SportViewFilter>(BAZA);
   const [activeView, setActiveView] = useState("all");
-  const [saved, setSaved] = useState(savedViews);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const rekordy = useMemo(() => sportRecords(items, dane), [items, dane]);
   const recordKeys = useMemo(() => new Set(rekordy.flatMap((r) => (r.itemKey ? [r.itemKey] : []))), [rekordy]);
   const miesiac = today.slice(0, 7);
   const rekordyMiesiaca = rekordy.filter((r) => r.date.slice(0, 7) === miesiac).sort((a, b) => (a.date < b.date ? 1 : -1));
-  const ctx = { today, weekStart: dane.profile.weekStart, recordKeys };
+  const ctx = { ...clock, weekStart: dane.profile.weekStart, recordKeys };
 
   const wiersze = applyView(items, filter, ctx);
   // Liczniki zakładek rodzaju i statusów liczone z widoku bez własnego filtra rodzaju / statusu
@@ -93,10 +87,10 @@ export function SportWeb({
   const licznikStatusu = (s: SportStatus) => applyView(items, { ...filter, statuses: [s] }, ctx).length;
   const statusCounts = Object.fromEntries(STATUSY.map((s) => [s, licznikStatusu(s)])) as Record<SportStatus, number>;
 
-  const naglowek = headlineStats(items, dane, today);
+  const naglowek = headlineStats(items, dane, clock);
   const tydzienOd = weekStartOf(today, dane.profile.weekStart);
   const cele = weekGoalProgress(items, dane.profile, tydzienOd);
-  const nastepny = nextTraining(items, today);
+  const nastepny = nextTraining(items, clock);
   const nazwaMiesiaca = MIESIACE[Number(miesiac.slice(5, 7)) - 1];
   const dzien = (iso: string) => `${Number(iso.slice(8, 10))}.${iso.slice(5, 7)}`;
   const koniecTygodnia = new Date(`${tydzienOd}T00:00:00Z`);
@@ -108,7 +102,7 @@ export function SportWeb({
     { label: `Bieg w ${nazwaMiesiaca}`, value: `${formatKm(naglowek.monthRunKm)} km` },
     { label: "Śr. tempo", value: naglowek.paceS !== null ? `${formatPace(naglowek.paceS)} /km` : "—" },
     { label: "Objętość siłowni", value: `${formatVolume(naglowek.gymVolumeKg)} kg` },
-    { label: "Pominięte", value: String(naglowek.skipped) },
+    { label: "Niezrobione", value: String(naglowek.missed) },
   ];
 
   const metaNastepnego = nastepny
@@ -124,18 +118,13 @@ export function SportWeb({
         : "Inny sport"
     : "";
 
-  const zakladki: ViewTab[] = [
-    ...BUILTIN_VIEWS.map((v) => ({ id: v.id, name: v.name, saved: false, count: applyView(items, { ...v.filter, kind: "all" }, ctx).length })),
-    ...saved.map((v) => ({ id: v.id, name: v.name, saved: true, count: applyView(items, v.filter, ctx).length })),
-  ];
+  const zakladki: ViewTab[] = BUILTIN_VIEWS.map((v) => ({ id: v.id, name: v.name, count: applyView(items, v.filter, ctx).length }));
 
   function wybierzWidok(id: string) {
-    const wbudowany = BUILTIN_VIEWS.find((v) => v.id === id);
-    const zapisany = saved.find((v) => v.id === id);
-    const f = wbudowany?.filter ?? zapisany?.filter;
+    const f = BUILTIN_VIEWS.find((v) => v.id === id)?.filter;
     if (!f) return;
     setActiveView(id);
-    setFilter({ ...f, scope: f.scope, query: f.query || filter.query });
+    setFilter({ ...f, query: filter.query });
     setSelected(new Set());
   }
 
@@ -143,25 +132,6 @@ export function SportWeb({
   function zmien(f: SportViewFilter) {
     setFilter(f);
     setSelected(new Set());
-  }
-
-  async function zapiszWidok(nazwa: string): Promise<string | null> {
-    // Widok bez zakresu wbudowanego: zapisujemy to, co użytkownik widzi
-    const wynik = await saveSportView({ name: nazwa, filter });
-    if (!wynik.ok) return wynik.message;
-    setSaved((s) => [...s, { id: wynik.id!, name: nazwa.trim(), filter }]);
-    setActiveView(wynik.id!);
-    return null;
-  }
-
-  async function usunWidok(id: string) {
-    const wynik = await deleteSportView(id);
-    if (!wynik.ok) {
-      toast.error(wynik.message);
-      return;
-    }
-    setSaved((s) => s.filter((v) => v.id !== id));
-    wybierzWidok("all");
   }
 
   return (
@@ -263,7 +233,7 @@ export function SportWeb({
             <SportTable
               items={wiersze}
               dane={dane}
-              today={today}
+              clock={clock}
               recordKeys={recordKeys}
               selected={selected}
               onToggle={(klucz) =>
@@ -286,8 +256,6 @@ export function SportWeb({
               visible={wiersze.length}
               total={items.length}
               onSelect={wybierzWidok}
-              onSave={zapiszWidok}
-              onDelete={(id) => void usunWidok(id)}
             />
           </Card>
         ) : (

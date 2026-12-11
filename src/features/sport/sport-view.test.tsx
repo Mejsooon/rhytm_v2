@@ -10,8 +10,6 @@ const {
   deleteSession,
   skipTemplateOccurrence,
   saveRun,
-  saveSportView,
-  deleteSportView,
   startSession,
   skipSession,
 } = vi.hoisted(() => ({
@@ -22,14 +20,11 @@ const {
   deleteSession: vi.fn(),
   skipTemplateOccurrence: vi.fn(),
   saveRun: vi.fn(),
-  saveSportView: vi.fn(),
-  deleteSportView: vi.fn(),
   startSession: vi.fn(),
   skipSession: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
-vi.mock("./view-actions", () => ({ saveSportView, deleteSportView }));
 vi.mock("./session-actions", () => ({ startSession, skipSession, rescheduleSession: vi.fn() }));
 vi.mock("./actions", () => ({
   createGymSession,
@@ -134,7 +129,7 @@ describe("SportView", () => {
   it("wiersze: zaplanowany z paskiem #a7c4ae, trwający z #1d4ed8, zrobiony bez paska", () => {
     const data = daneSportu();
     const i = data.items.findIndex((x) => x.planned && x.date === "2026-11-17");
-    data.items[i] = { ...data.items[i], startedAt: "2026-11-17T16:00:00Z" };
+    data.nowMin = data.items[i].startMin;
     render(<SportView data={data} selectedKey={null} newGym={null} />);
     const wiersze = within(screen.getByRole("table")).getAllByRole("row").slice(1);
     expect(wiersze.filter((w) => w.className.includes("#1d4ed8"))).toHaveLength(1);
@@ -157,22 +152,6 @@ describe("SportView", () => {
     await userEvent.type(pole, "pull");
     await userEvent.click(screen.getByRole("button", { name: /^Ten tydzień/ }));
     expect(pole).toHaveValue("pull");
-  });
-
-  it("Nowy widok zapisuje szukanie jako zakładkę, a usunięcie ją zdejmuje", async () => {
-    saveSportView.mockResolvedValue({ ok: true, id: "w1" });
-    deleteSportView.mockResolvedValue({ ok: true });
-    render(<SportView data={daneSportu()} selectedKey={null} newGym={null} />);
-    await userEvent.type(screen.getByRole("textbox", { name: "Szukaj treningów" }), "pull");
-    await userEvent.click(screen.getByRole("button", { name: /Nowy widok/ }));
-    await userEvent.type(screen.getByLabelText("Nazwa widoku"), "Moje pull");
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz widok" }));
-    expect(saveSportView).toHaveBeenCalledWith({ name: "Moje pull", filter: expect.objectContaining({ query: "pull" }) });
-    expect(await screen.findByRole("button", { name: /^Moje pull/ })).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(screen.getByRole("button", { name: "Menu widoku Moje pull" }));
-    await userEvent.click(screen.getByRole("button", { name: "Usuń widok" }));
-    expect(deleteSportView).toHaveBeenCalledWith("w1");
-    await waitFor(() => expect(screen.queryByRole("button", { name: /^Moje pull/ })).toBeNull());
   });
 
   it("„Pomiń” w tabeli pomija zaplanowany trening z szablonu", async () => {

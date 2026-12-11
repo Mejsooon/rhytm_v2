@@ -26,6 +26,8 @@ import {
   sessionItems,
   sessionVolume,
   sportItemHref,
+  estimateMinutes,
+  sportStatus,
   templateOccurrences,
   weekStats,
   type GymSetRow,
@@ -396,41 +398,108 @@ const szablon = (o: Partial<TemplateRow> = {}): TemplateRow => ({
   ...o,
 });
 
+const pozycja = (o: Partial<SportItem> = {}): SportItem => ({
+  key: "s:1",
+  kind: "gym",
+  sessionId: "1",
+  templateId: null,
+  date: "2026-11-18",
+  startMin: 600,
+  durationMin: 60,
+  title: "Push",
+  planned: true,
+  showInCalendar: true,
+  startLocal: null,
+  endLocal: null,
+  distanceKm: null,
+  durationS: null,
+  kcal: null,
+  difficulty: null,
+  runKind: null,
+  note: null,
+  skipReason: null,
+  feeling: null,
+  ...o,
+});
+
+describe("sportStatus", () => {
+  // Środa 18.11, plan 10:00–11:00
+  const o = (nowMin: number) => ({ today: "2026-11-18", nowMin });
+  it("zrobiony trening to done, także ze starym skipped_at", () => {
+    expect(sportStatus(pozycja({ planned: false }), o(0))).toBe("done");
+    expect(sportStatus(pozycja({ planned: false, skippedAt: "2026-11-18T08:00:00Z" }), o(0))).toBe("done");
+  });
+  it("skipped_at to missed, także w przyszłości", () => {
+    expect(sportStatus(pozycja({ date: "2026-11-20", skippedAt: "2026-11-18T08:00:00Z" }), o(630))).toBe("missed");
+  });
+  it("dziś przed startem to planned", () => {
+    expect(sportStatus(pozycja(), o(599))).toBe("planned");
+  });
+  it("dziś od startu do końca to live", () => {
+    expect(sportStatus(pozycja(), o(600))).toBe("live");
+    expect(sportStatus(pozycja(), o(659))).toBe("live");
+  });
+  it("dziś od końca to toConfirm", () => {
+    expect(sportStatus(pozycja(), o(660))).toBe("toConfirm");
+  });
+  it("trening 23:30–00:30 o 00:15 następnego dnia nadal trwa", () => {
+    const nocny = pozycja({ date: "2026-11-17", startMin: 1410 });
+    expect(sportStatus(nocny, { today: "2026-11-17", nowMin: 1439 })).toBe("live");
+    expect(sportStatus(nocny, o(15))).toBe("live");
+    expect(sportStatus(nocny, o(30))).toBe("missed");
+    expect(sportStatus(pozycja({ date: "2026-11-16", startMin: 1410 }), o(15))).toBe("missed");
+  });
+  it("wcześniejszy dzień to missed, późniejszy to planned", () => {
+    expect(sportStatus(pozycja({ date: "2026-11-17" }), o(0))).toBe("missed");
+    expect(sportStatus(pozycja({ date: "2026-11-19" }), o(1439))).toBe("planned");
+  });
+  it("rozpoczęty i porzucony trening sprzed tygodnia jest niezrobiony", () => {
+    expect(sportStatus(pozycja({ date: "2026-11-11", startedAt: "2026-11-11T09:00:00Z" }), o(600))).toBe("missed");
+    // started_at nie robi z planu treningu w toku
+    expect(sportStatus(pozycja({ startedAt: "2026-11-18T07:00:00Z" }), o(500))).toBe("planned");
+  });
+});
+
+describe("estimateMinutes", () => {
+  it("5 min + serie × (0,75 min + przerwa)", () => {
+    expect(estimateMinutes([{ sets_count: 4, rest_s: 120 }, { sets_count: 3, rest_s: 90 }])).toBe(23);
+  });
+  it("pusta lista to 60 min", () => {
+    expect(estimateMinutes([])).toBe(60);
+  });
+});
+
 describe("templateOccurrences", () => {
-  // 2026-11-16 to poniedziałek, 2026-11-18 środa
+  // 2026-11-16 to poniedziałek, 2026-11-19 czwartek
   const od = "2026-11-16";
   const doo = "2026-11-22";
-  it("pomija przeszłość, bierze czwartek z godziną szablonu", () => {
-    const w = templateOccurrences([szablon()], [], [], od, doo, "2026-11-18");
-    expect(w.map((i) => i.key)).toEqual(["t:t1:2026-11-19"]);
-    expect(w[0].startMin).toBe(18 * 60 + 30);
-    expect(w[0].planned).toBe(true);
-    expect(w[0].kind).toBe("gym");
-    expect(w[0].title).toBe("Push");
+  it("miniony dzień od plan_since jest wystąpieniem, dzień przed nim nie", () => {
+    const w = templateOccurrences([szablon({ plan_since: "2026-11-12" })], [], [], "2026-11-01", doo);
+    // pn 9.11 wypada przed plan_since
+    expect(w.map((i) => i.key)).toEqual(["t:t1:2026-11-12", "t:t1:2026-11-16", "t:t1:2026-11-19"]);
+    expect(w[0]).toMatchObject({ startMin: 18 * 60 + 30, planned: true, kind: "gym", title: "Push", sessionId: null });
   });
-  it("dzisiaj jest włączone", () => {
-    const w = templateOccurrences([szablon()], [], [], od, doo, "2026-11-19");
-    expect(w.map((i) => i.key)).toEqual(["t:t1:2026-11-19"]);
+  it("każdy szablon ma własne plan_since", () => {
+    const w = templateOccurrences(
+      [szablon(), szablon({ id: "t2", plan_since: "2026-11-19" })],
+      [],
+      [],
+      od,
+      doo,
+    );
+    expect(w.map((i) => i.key)).toEqual(["t:t1:2026-11-16", "t:t1:2026-11-19", "t:t2:2026-11-19"]);
   });
-  it("pomija dni z template_skips", () => {
-    const skip: SkipRow = {
-      template_id: "t1",
-      date: "2026-11-19",
-      user_id: "u",
-    };
-    expect(
-      templateOccurrences([szablon()], [skip], [], od, doo, "2026-11-18"),
-    ).toEqual([]);
+  it("dzień z template_skips nie wraca", () => {
+    const skip: SkipRow = { template_id: "t1", date: "2026-11-16", user_id: "u" };
+    expect(templateOccurrences([szablon()], [skip], [], od, doo).map((i) => i.date)).toEqual(["2026-11-19"]);
   });
-  it("pomija dni z już utworzoną sesją", () => {
-    const sesja = {
-      id: "s1",
-      template_id: "t1",
-      template_date: "2026-11-19",
-    } as SessionRow;
-    expect(
-      templateOccurrences([szablon()], [], [sesja], od, doo, "2026-11-18"),
-    ).toEqual([]);
+  it("sesja z tym template_date zastępuje wystąpienie", () => {
+    const sesja = { id: "s1", template_id: "t1", template_date: "2026-11-19", draft: false } as SessionRow;
+    expect(templateOccurrences([szablon()], [], [sesja], od, doo).map((i) => i.date)).toEqual(["2026-11-16"]);
+  });
+  it("szkic nie zastępuje wystąpienia", () => {
+    const szkic = { id: "s1", template_id: "t1", template_date: "2026-11-19", draft: true } as SessionRow;
+    expect(templateOccurrences([szablon()], [], [szkic], od, doo).map((i) => i.date)).toEqual(["2026-11-16", "2026-11-19"]);
   });
 });
 
@@ -506,6 +575,17 @@ describe("sessionItems", () => {
     );
     expect(items[0]).toMatchObject({ planned: false, durationMin: 75 });
   });
+  it("przenosi daty, powód i samopoczucie", () => {
+    const [b, g] = sessionItems(
+      [
+        sesja({ end_local: "2026-11-16T08:00:00" }),
+        sesja({ id: "s3", type: "gym", skipped_at: "2026-11-16T09:00:00Z", skip_reason: "tired" }),
+      ],
+      [bieg({ feeling: "good" })],
+    );
+    expect(b).toMatchObject({ startLocal: "2026-11-16T07:00:00", endLocal: "2026-11-16T08:00:00", feeling: "good", skipReason: null });
+    expect(g).toMatchObject({ endLocal: null, feeling: null, skipReason: "tired" });
+  });
   it("trudność: bieg z runs, trening siłowy z sesji", () => {
     const items = sessionItems(
       [
@@ -543,6 +623,10 @@ describe("weekStats", () => {
     difficulty: null,
     runKind: "easy",
     note: null,
+    startLocal: null,
+    endLocal: null,
+    skipReason: null,
+    feeling: null,
   });
   it("sumuje km, tempo i kcal wykonanych biegów", () => {
     const w = weekStats(
@@ -586,6 +670,10 @@ describe("weekStats (tydzień od niedzieli)", () => {
       difficulty: null,
       runKind: "easy",
       note: null,
+      startLocal: null,
+      endLocal: null,
+      skipReason: null,
+      feeling: null,
     });
     const w = weekStats(
       [b("2026-11-14"), b("2026-11-15"), b("2026-11-20"), b("2026-11-22")],
@@ -616,6 +704,10 @@ describe("weekStats (tydzień od niedzieli)", () => {
           difficulty: null,
           runKind: "easy",
           note: null,
+          startLocal: null,
+          endLocal: null,
+          skipReason: null,
+          feeling: null,
         },
         {
           key: "b",
@@ -634,6 +726,10 @@ describe("weekStats (tydzień od niedzieli)", () => {
           difficulty: null,
           runKind: "easy",
           note: null,
+          startLocal: null,
+          endLocal: null,
+          skipReason: null,
+          feeling: null,
         },
       ],
       "2026-11-16",

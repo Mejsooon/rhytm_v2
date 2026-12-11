@@ -5,9 +5,9 @@ import { Play } from "lucide-react";
 
 import { Button, Card, StatusBadge } from "@/components/controls";
 import { cn } from "@/lib/utils";
-import type { SportItem } from "./model";
+import { sportStatus, type SportClock, type SportItem } from "./model";
 import type { Rekord } from "./overview-model";
-import { sportStatus, type weekGoalProgress } from "./sport-table-model";
+import type { weekGoalProgress } from "./sport-table-model";
 
 // Litera i kolory rodzaju (B bieg, S siłownia, I inny sport)
 const RODZAJ = {
@@ -201,12 +201,12 @@ export function RecordsCard({
   );
 }
 
-// Tony plakietek statusu (Zaplanowany szary, W toku niebieski, Zrobiony zielony, Pominięty czerwony)
-export const STATUS_NAZWA = { planned: "Zaplanowany", in_progress: "W toku", done: "Zrobiony", skipped: "Pominięty" } as const;
-export const STATUS_TON = { planned: "gray", in_progress: "blue", done: "green", skipped: "red" } as const;
+// Tony plakietek statusu (Zaplanowany szary, W toku niebieski, Do potwierdzenia pomarańczowy, Zrobiony zielony, Niezrobiony czerwony)
+export const STATUS_NAZWA = { planned: "Zaplanowany", live: "W toku", toConfirm: "Do potwierdzenia", done: "Zrobiony", missed: "Niezrobiony" } as const;
+export const STATUS_TON = { planned: "gray", live: "blue", toConfirm: "orange", done: "green", missed: "red" } as const;
 
-export function StatusPill({ item, today }: { item: SportItem; today: string }) {
-  const s = sportStatus(item, today);
+export function StatusPill({ item, clock }: { item: SportItem; clock: SportClock }) {
+  const s = sportStatus(item, clock);
   return (
     <StatusBadge tone={STATUS_TON[s]} className={s === "planned" ? "before:content-[''] before:size-1.5 before:flex-none before:rounded-full before:bg-current" : undefined}>
       {STATUS_NAZWA[s]}

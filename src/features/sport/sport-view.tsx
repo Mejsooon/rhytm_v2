@@ -21,7 +21,7 @@ import { ActivityDialog } from "./activity-dialog";
 import { SportEmpty } from "./sport-empty";
 import { DeleteSessionDialog } from "./delete-session-dialog";
 import type { RunRequest } from "./item-popover";
-import type { SportMonthData } from "./load-sport";
+import type { SportData } from "./load-sport";
 import { weekStats, type SportItem } from "./model";
 import { weekStartOf } from "./overview-model";
 import { BIEG, MonthCalendar, SILA } from "./month-calendar";
@@ -36,9 +36,8 @@ export function SportView({
   runId = null,
   newRun = null,
   runItem = null,
-  all,
 }: {
-  data: SportMonthData;
+  data: SportData;
   // ?wybrany={klucz} (z kalendarza głównego) — dymek tego treningu otwarty od razu
   selectedKey: string | null;
   // ?nowy=silownia&data&godzina — pusty trening do utworzenia od razu (null w polu = dziś / teraz)
@@ -49,8 +48,6 @@ export function SportView({
   newRun?: { date: IsoDate | null; start: string | null } | null;
   // Bieg z `?bieg=` spoza wczytanych danych (wczytany po stronie serwera)
   runItem?: SportItem | null;
-  // Wszystkie sesje (przegląd); bez nich przegląd liczy z danych miesiąca
-  all?: SportItem[];
 }) {
   const router = useRouter();
   const { profile, month, today } = data;
@@ -224,23 +221,18 @@ export function SportView({
   const godzinaAktywnosci = (i: SportItem | null | undefined) =>
     i ? `${String(Math.floor(i.startMin / 60)).padStart(2, "0")}:${String(i.startMin % 60).padStart(2, "0")}` : null;
 
-  // Przegląd: wszystkie sesje plus wystąpienia szablonów (te nie mają jeszcze sesji)
-  const wszystkie = [
-    ...(all ?? [...new Map([...data.items, ...data.recent].map((i) => [i.key, i])).values()].filter((i) => i.sessionId !== null)),
-    ...data.items.filter((i) => i.sessionId === null),
-  ];
   // ?wybrany= prowadzi do dymka w kalendarzu
   // Kafelki okna biegu: bieżący tydzień i średnie tempo ze zrobionych biegów
   const tydzienOd = weekStartOf(today, profile.weekStart);
-  const staty = weekStats(wszystkie, tydzienOd);
-  const zrobioneBiegi = wszystkie.filter((i) => i.kind === "run" && !i.planned && i.distanceKm && i.durationS);
+  const staty = weekStats(data.items, tydzienOd);
+  const zrobioneBiegi = data.items.filter((i) => i.kind === "run" && !i.planned && i.distanceKm && i.durationS);
   const sumaKm = zrobioneBiegi.reduce((a, i) => a + (i.distanceKm ?? 0), 0);
   const sredniaTempo = sumaKm > 0 ? zrobioneBiegi.reduce((a, i) => a + (i.durationS ?? 0), 0) / sumaKm : null;
   const [tryb, setTryb] = useState<"list" | "calendar">(selectedKey ? "calendar" : "list");
   const [doZmianyTerminu, setDoZmianyTerminu] = useState<SportItem | null>(null);
 
   // Nowe konto: nic nie zapisane i żadnego szablonu w planie
-  const pusto = wszystkie.length === 0 && data.templates.length === 0;
+  const pusto = data.items.length === 0 && data.templates.length === 0;
 
   const godzinaZMinut = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
@@ -300,10 +292,9 @@ export function SportView({
   return (
     <>
       <SportWeb
-        items={wszystkie}
+        items={data.items}
         dane={{ exercises: data.exercises, setsHistory: data.setsHistory, templates: data.templates, profile }}
-        today={today}
-        savedViews={data.views ?? []}
+        clock={{ today, nowMin: data.nowMin }}
         mode={tryb}
         onMode={(m) => {
           if (m === tryb) return;
@@ -336,7 +327,7 @@ export function SportView({
           ) : null
         }
         onOpenRecord={(r) => {
-          const i = wszystkie.find((x) => x.key === r.itemKey);
+          const i = data.items.find((x) => x.key === r.itemKey);
           if (i) otworzZPrzegladu(i);
         }}
         calendar={(widoczne) => (
@@ -364,7 +355,7 @@ export function SportView({
 
             <MonthCalendar
               data={data}
-              items={widoczne.filter((i) => data.items.some((x) => x.key === i.key))}
+              items={widoczne}
               selectedKey={wybrany}
               onOpenActivity={(item, dzien) => {
                 setWybrany(null);
@@ -393,7 +384,7 @@ export function SportView({
                 <span className="size-2 rounded-full" style={{ background: SILA }} />
                 Siłownia
               </span>
-              {[...new Map(data.items.filter((i) => i.kind === "other").map((i) => [i.title, i.color])).entries()].map(([nazwa, kolor]) => (
+              {[...new Map(data.items.filter((i) => i.kind === "other" && i.date.slice(0, 7) === month).map((i) => [i.title, i.color])).entries()].map(([nazwa, kolor]) => (
                 <span key={nazwa} className="flex items-center gap-1.5">
                   <span className="size-2 rounded-full" style={{ background: kolor }} />
                   {nazwa}
@@ -444,7 +435,7 @@ export function SportView({
           date={aktywnosc?.date ?? dzienAktywnosci ?? today}
           start={godzinaAktywnosci(aktywnosc) ?? godzinaTeraz()}
           profile={profile}
-          kinds={data.activityKinds ?? []}
+          kinds={data.activityKinds}
           onDelete={(item) => {
             setAktywnosc(undefined);
             setDoUsuniecia(item);

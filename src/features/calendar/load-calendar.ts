@@ -336,15 +336,15 @@ export async function loadCalendar(
     biegi = (data ?? []) as RunRow[];
   }
   const aktywnosci = await loadActivities(supabase, userId, pokazane);
+  const dzis = today ?? todayIso(profil.timezone);
   const sport = [
     ...sessionItems(pokazane, biegi, aktywnosci),
     ...templateOccurrences(
       (szablonyRes.data ?? []) as TemplateRow[],
       (pominieciaRes.data ?? []) as SkipRow[],
       sesje,
-      from,
+      from > dzis ? from : dzis,
       to,
-      today ?? todayIso(profil.timezone),
     ),
   ].sort((a, b) =>
     a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin,

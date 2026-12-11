@@ -18,9 +18,8 @@ import { weekdayOf } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import type { GymSessionInput } from "./actions";
 import { ItemPopover, type RunRequest } from "./item-popover";
-import type { SportMonthData } from "./load-sport";
-import { formatKm, monthGrid, weekStats, type SportItem } from "./model";
-import { sportStatus } from "./sport-table-model";
+import type { SportData } from "./load-sport";
+import { formatKm, monthGrid, sportStatus, weekStats, type SportItem } from "./model";
 
 // Kolory danych z makiety CSport: bieg = token warning (#f59e0b), siłownia #525252
 export const BIEG = "#f59e0b";
@@ -46,7 +45,7 @@ export function MonthCalendar({
   suspended = false,
   onOpenActivity,
 }: {
-  data: SportMonthData;
+  data: SportData;
   // Treningi po filtrze Wszystko / Bieg / Siłownia
   items: SportItem[];
   selectedKey: string | null;
@@ -192,8 +191,8 @@ export function MonthCalendar({
                     {naDzien.map((item) => {
                       const kolor = item.kind === "run" ? BIEG : item.kind === "other" ? (item.color ?? SILA) : SILA;
                       const wcisniety = item.key === selectedKey;
-                      // Pominięty (jawnie albo plan z minionym dniem): czerwone tło i przekreślenie
-                      const pominiety = sportStatus(item, data.today) === "skipped";
+                      // Niezrobiony: czerwone tło i przekreślenie
+                      const niezrobiony = sportStatus(item, data) === "missed";
                       // Bieg wykonany: „8,0”; zaplanowany: „10 km” (bez dystansu — tytuł); siłownia: nazwa
                       let krotko = item.title;
                       if (item.kind === "run" && item.distanceKm !== null) {
@@ -211,11 +210,11 @@ export function MonthCalendar({
                           // Fokus przez outline, bo cień zaznaczenia zajmuje box-shadow w style
                           className={cn(
                             "mt-1 flex w-full cursor-pointer items-center gap-1.5 overflow-hidden rounded-sm px-1.5 py-0.5 text-left text-xs font-medium whitespace-nowrap text-foreground tabular-nums outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring",
-                            pominiety && "text-[#b91c1c] line-through",
+                            niezrobiony && "text-[#b91c1c] line-through",
                           )}
                           style={{
-                            background: pominiety ? "#fef2f2" : item.planned ? "#ffffff" : `${kolor}14`,
-                            border: pominiety
+                            background: niezrobiony ? "#fef2f2" : item.planned ? "#ffffff" : `${kolor}14`,
+                            border: niezrobiony
                               ? "1px solid #fecaca"
                               : item.planned
                                 ? `1px dashed ${kolor}`

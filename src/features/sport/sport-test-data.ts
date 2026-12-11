@@ -1,5 +1,5 @@
 // Dane testowe ekranu Sport (listopad 2026, tydzień od poniedziałku, dziś = wt 17.11).
-import type { SportMonthData } from "./load-sport";
+import type { SportData } from "./load-sport";
 import type { GymSetRow, SportItem } from "./model";
 
 export const WYCISKANIE = "e1000000-0000-4000-8000-000000000001";
@@ -25,6 +25,10 @@ const pusty: SportItem = {
   difficulty: null,
   runKind: null,
   note: null,
+  startLocal: null,
+  endLocal: null,
+  skipReason: null,
+  feeling: null,
 };
 
 export function bieg(
@@ -67,8 +71,8 @@ const seria = (
 });
 
 export function daneSportu(
-  zmiany: Partial<SportMonthData> = {},
-): SportMonthData {
+  zmiany: Partial<SportData> = {},
+): SportData {
   const items: SportItem[] = [
     {
       ...pusty,
@@ -144,6 +148,7 @@ export function daneSportu(
   ];
   return {
     today: "2026-11-17",
+    nowMin: 12 * 60,
     month: "2026-11",
     profile: {
       timezone: "Europe/Warsaw",
@@ -156,9 +161,6 @@ export function daneSportu(
       weeklyKmGoal: 25,
     },
     items,
-    recent: items
-      .filter((i) => !i.planned)
-      .sort((a, b) => (a.date > b.date ? -1 : 1)),
     exercises: [
       {
         id: POMPKI,
@@ -205,6 +207,8 @@ export function daneSportu(
         ],
       },
     ],
+    activityKinds: [],
+    draft: null,
     templates: [
       {
         id: SZABLON_PUSH,

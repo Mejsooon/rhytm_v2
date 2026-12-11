@@ -15,9 +15,10 @@ import {
 } from "@/components/controls";
 import { cn } from "@/lib/utils";
 import { STATUS_NAZWA } from "./sport-cards";
-import { activeFilterCount, type SportStatus, type SportViewFilter } from "./sport-table-model";
+import type { SportStatus } from "./model";
+import { activeFilterCount, type SportViewFilter } from "./sport-table-model";
 
-const KROPKA: Record<SportStatus, string> = { planned: "#a1a1aa", in_progress: "#2563eb", done: "#3f7350", skipped: "#dc2626" };
+const KROPKA: Record<SportStatus, string> = { planned: "#a1a1aa", live: "#2563eb", toConfirm: "#d97706", done: "#3f7350", missed: "#dc2626" };
 const SORTY = [
   { by: "date", label: "Data", znak: "D" },
   { by: "distance", label: "Dystans", znak: "km" },
