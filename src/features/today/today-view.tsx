@@ -4,7 +4,7 @@
 // „:: 01 · Dziś” z „Podsumuj dzień N”, sześć kart odczytu, „02 · Przebieg dnia” z belką trybu (wieczór, dzień
 // wolny), poniżej tydzień, nawyki, wniosek, sen i odnowienie. Statusy i zadania zmieniają się optymistycznie;
 // każda akcja ma toast z „Cofnij”.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Clock, Plus } from "lucide-react";
@@ -125,8 +125,9 @@ export function TodayView({
   const [dopiski, setDopiski] = useState<Record<string, string>>({});
   // „Później” w trybie „koniec bloku”: klucze bloków, o które zapytamy ponownie (do przeładowania strony)
   const [pozniej, setPozniej] = useState<string[]>([]);
-  // Rutyny oznaczone automatycznie w tej sesji: klucz wystąpienia → status sprzed (odznaczenie zadania go przywraca)
-  const [autoRutyny, setAutoRutyny] = useState<Record<string, PrevStatus | null>>({});
+  // Rutyny oznaczone automatycznie w tej sesji: klucz wystąpienia → status sprzed (odznaczenie zadania go przywraca).
+  // Ref, nie stan: odznaczenie może przyjść, zanim zapis „zrobione” wróci z serwera.
+  const autoRutyny = useRef(new Map<string, PrevStatus | null>());
 
   // „Nowy blok”: dziś, najbliższa pełna godzina (najpóźniej 23:00), 60 min — jak w kalendarzu.
   // Dzień i godzina liczone w chwili kliknięcia, w strefie profilu (strona mogła być otwarta długo).
@@ -303,13 +304,6 @@ export function TodayView({
 
   // Odhaczenie zadania. Ustawienie „Rutyny oznaczaj automatycznie”: ostatnie zadanie trwającego albo czekającego
   // bloku cyklicznego daje „zrobione” z toastem i „Cofnij”; odznaczenie zadania zdejmuje ten status.
-  function zapomnijRutyne(key: string) {
-    setAutoRutyny((a) => {
-      const reszta = { ...a };
-      delete reszta[key];
-      return reszta;
-    });
-  }
   async function odhaczZadanie(taskId: string, done: boolean) {
     const t = data.tasks.find((z) => z.id === taskId);
     const b = t && bloki.find((x) => x.blockId === t.block_id && x.origDate === t.occurrence_date);
@@ -329,20 +323,31 @@ export function TodayView({
       () => toggleTask({ id: taskId, done }),
     );
     if (!ok || !b) return;
-    if (!done && b.key in autoRutyny && b.status === "done") {
-      const prev = autoRutyny[b.key];
-      zapomnijRutyne(b.key);
+    const mapa = autoRutyny.current;
+    if (!done && mapa.has(b.key) && b.status === "done") {
+      const prev = mapa.get(b.key);
+      mapa.delete(b.key);
       void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null);
       return;
     }
     if (!rutyna) return;
     const prev = poprzedni(rutyna);
-    if (!(await zapiszStatus(rutyna, "done", null))) return;
-    setAutoRutyny((a) => ({ ...a, [rutyna.key]: prev }));
-    oglos(`${rutyna.title} · zrobione automatycznie`, () => {
-      zapomnijRutyne(rutyna.key);
-      void zapiszStatus(rutyna, prev?.status ?? null, prev?.reason ?? null);
-    });
+    const tekst = `${rutyna.title}${rutyna.day < today ? " (wczoraj)" : ""} · zrobione automatycznie`;
+    const poSukcesie = () => {
+      mapa.set(rutyna.key, prev);
+      oglos(tekst, () => {
+        mapa.delete(rutyna.key);
+        void zapiszStatus(rutyna, prev?.status ?? null, prev?.reason ?? null);
+      });
+    };
+    // Wpis przed zapisem: odznaczenie w trakcie zapisu też zdejmie status
+    mapa.set(rutyna.key, prev);
+    if (!(await zapiszStatus(rutyna, "done", null, poSukcesie))) {
+      mapa.delete(rutyna.key);
+      return;
+    }
+    // Odznaczone w trakcie zapisu: status już cofnięty, bez toastu
+    if (mapa.has(rutyna.key)) poSukcesie();
   }
 
   // „Zakończ”: wszystkie zadania zrobione → od razu, inaczej okno „Zakończyć…?”

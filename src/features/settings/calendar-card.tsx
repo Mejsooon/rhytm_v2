@@ -44,14 +44,20 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
 
   async function zapisz(patch: Partial<CalendarSettings>, ok = "Zapisano", pokaz = setKomunikat) {
     const przed = stan;
-    setStan({ ...przed, ...patch });
+    setStan((s) => ({ ...s, ...patch }));
     let wynik;
     try {
       wynik = await saveCalendarSettings(patch);
     } catch {
       wynik = { ok: false as const, message: "Nie udało się zapisać. Spróbuj ponownie." };
     }
-    if (!wynik.ok) setStan(przed);
+    // Błąd cofa tylko pola tej zmiany (inna szybka zmiana w tym czasie zostaje)
+    if (!wynik.ok) {
+      const cofniete = Object.fromEntries(
+        Object.keys(patch).map((k) => [k, przed[k as keyof CalendarSettings]]),
+      ) as Partial<CalendarSettings>;
+      setStan((s) => ({ ...s, ...cofniete }));
+    }
     pokaz(wynik.ok ? ok : wynik.message);
   }
   const zapiszPotw = (patch: Partial<CalendarSettings>) => void zapisz(patch, "Zapisano", setKomunikatPotw);

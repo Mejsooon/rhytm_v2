@@ -637,6 +637,55 @@ describe("TodayView — potwierdzanie bloków wg ustawień", () => {
     );
   });
 
+  it("odznaczenie, zanim zapis „zrobione” wróci: status zdjęty, bez toastu auto-rutyny", async () => {
+    toggleTask.mockResolvedValue({ ok: true });
+    let zwolnij!: (w: { ok: boolean }) => void;
+    setBlockStatus
+      .mockImplementationOnce(() => new Promise((r) => (zwolnij = r)))
+      .mockResolvedValue({ ok: true });
+    render(<TodayView data={zRutyna(true)} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Odhacz: Bieg" }));
+    await waitFor(() => expect(setBlockStatus).toHaveBeenCalledTimes(1));
+    const bieg = screen.getByRole("button", { name: /^Bieg 10 km/ });
+    if (bieg.getAttribute("aria-expanded") !== "true") await userEvent.click(bieg);
+    await userEvent.click(screen.getByRole("button", { name: "Odznacz: Bieg" }));
+    await waitFor(() =>
+      expect(setBlockStatus).toHaveBeenLastCalledWith({ blockId: "r1", date: "2026-11-17", status: null, reason: null }),
+    );
+    await act(async () => zwolnij({ ok: true }));
+    expect(toast).not.toHaveBeenCalledWith("Bieg 10 km · zrobione automatycznie", expect.anything());
+  });
+
+  it("błąd zapisu auto-statusu → „Ponów” zapisuje i pokazuje toast z „Cofnij”", async () => {
+    toggleTask.mockResolvedValue({ ok: true });
+    setBlockStatus.mockResolvedValueOnce({ ok: false }).mockResolvedValue({ ok: true });
+    render(<TodayView data={zRutyna(true)} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Odhacz: Bieg" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(toast).not.toHaveBeenCalledWith("Bieg 10 km · zrobione automatycznie", expect.anything());
+    const ponow = toast.error.mock.calls.at(-1)![1].action.onClick as () => void;
+    act(() => ponow());
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith("Bieg 10 km · zrobione automatycznie", expect.anything()),
+    );
+    expect(setBlockStatus).toHaveBeenLastCalledWith({ blockId: "r1", date: "2026-11-17", status: "done", reason: null });
+  });
+
+  it("wczorajsza rutyna do potwierdzenia: toast z dopiskiem „(wczoraj)”", async () => {
+    toggleTask.mockResolvedValue({ ok: true });
+    setBlockStatus.mockResolvedValue({ ok: true });
+    const d = pelne();
+    d.occurrences = d.occurrences.map((o) => (o.blockId === "w1" ? { ...o, recurring: true } : o));
+    d.tasks = [zadanie("w-a", "w1", "2026-11-16", "Notatki", false, 1)];
+    render(<TodayView data={d} name="Mejson" />);
+    const wyklad = screen.getByRole("button", { name: /^Wykład — Systemy operacyjne/ });
+    if (wyklad.getAttribute("aria-expanded") !== "true") await userEvent.click(wyklad);
+    await userEvent.click(screen.getByRole("button", { name: "Odhacz: Notatki" }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith("Wykład — Systemy operacyjne (wczoraj) · zrobione automatycznie", expect.anything()),
+    );
+  });
+
   it("blok jednorazowy: bez auto-statusu, tylko podpowiedź „Zakończyć blok?”", async () => {
     toggleTask.mockResolvedValue({ ok: true });
     render(<TodayView data={zRutyna(false)} name="Mejson" />);

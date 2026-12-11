@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(7);
 
 -- Potwierdzanie bloków w profilu: domyślne wartości, zapis przez RLS i siatka godziny podsumowania.
 insert into auth.users (id, email)
@@ -26,6 +26,10 @@ select lives_ok(
 select throws_ok(
   $$update public.profiles set evening_summary_min = 1150 where user_id = '00000000-0000-0000-0000-00000000c0a1'$$,
   '23514', null, 'godzina spoza siatki 30 min odrzucona'
+);
+select throws_ok(
+  $$update public.profiles set evening_summary_min = 1110 where user_id = '00000000-0000-0000-0000-00000000c0a1'$$,
+  '23514', null, 'godzina przed 19:00 odrzucona (wielokrotność 30)'
 );
 select throws_ok(
   $$update public.profiles set evening_summary_min = 1400 where user_id = '00000000-0000-0000-0000-00000000c0a1'$$,
