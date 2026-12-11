@@ -246,6 +246,16 @@ function zadanie(id: string, blockId: string, date: string, title: string, done:
 }
 
 describe("TodayView — Przebieg dnia", () => {
+  it("bloki bez kategorii też da się przefiltrować", async () => {
+    render(<TodayView data={pelne()} name="Mejson" />);
+    const wiersz = (nazwa: RegExp) => screen.getByText(nazwa, { selector: "b" }).closest("li")!;
+    const segment = screen.getByRole("button", { name: "Pokaż tylko: Bez kategorii (Nauka)" });
+    expect(segment).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(segment);
+    expect(wiersz(/^Nauka/)).not.toHaveAttribute("aria-hidden");
+    expect(wiersz(/^Bieg 10 km/)).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("segment paska filtruje wiersze do jednej kategorii, „Usuń filtr” przywraca wszystkie", async () => {
     render(<TodayView data={pelne()} name="Mejson" />);
     const wiersz = (nazwa: RegExp) => screen.getByText(nazwa, { selector: "b" }).closest("li")!;

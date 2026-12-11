@@ -137,9 +137,17 @@ export function DayFlow({
 }) {
   // Rozwinięty blok: undefined = domyślnie trwający (jeśli ma zadania), null = żaden
   const [otwarty, setOtwarty] = useState<string | null | undefined>(undefined);
-  // Filtr kategorii (CMTodayFlow .lg-bar .sg jako przyciski): zostają bloki tej kategorii, reszta wierszy się zwija
+  // Filtr kategorii (CMTodayFlow .lg-bar .sg jako przyciski): zostają bloki tej kategorii, reszta wierszy się zwija.
+  // null = bez filtra, "" = bloki bez kategorii (categoryId null nie może znaczyć dwóch rzeczy naraz)
   const [filtr, setFiltr] = useState<string | null>(null);
+  // Po pierwszym użyciu filtra wiersze wracają bez opóźnienia wejścia (makieta: .cfi animation-delay 0)
+  const [filtrowano, setFiltrowano] = useState(false);
+  const kat = (id: string | null) => id ?? "";
   const nazwaKategorii = (id: string | null) => categories.find((c) => c.id === id)?.name ?? "Bez kategorii";
+  const ustawFiltr = (f: string | null) => {
+    setFiltr(f);
+    setFiltrowano(true);
+  };
   const trwajacy = rows.find((r) => r.state === "running");
 
   // Odliczanie trwającego bloku co sekundę. Start z minuty serwera (ten sam HTML przy hydratacji),
@@ -180,7 +188,7 @@ export function DayFlow({
               size="sm"
               className="h-8 gap-1.5 rounded-md px-3 text-[13px] shadow-xs"
               aria-label={`Usuń filtr: ${nazwaKategorii(filtr)}`}
-              onClick={() => setFiltr(null)}
+              onClick={() => ustawFiltr(null)}
             >
               <i aria-hidden="true" className="size-2 rounded-[3px]" style={{ background: kolor(filtr) }} />
               {nazwaKategorii(filtr)}
@@ -201,7 +209,7 @@ export function DayFlow({
             const klasa = cn(
               "absolute inset-y-0 origin-left animate-[rh-sgin_.7s_cubic-bezier(.16,1,.3,1)_both] rounded-[2px] transition-[left,width,opacity] duration-400",
               SEG[s.state],
-              filtr !== null && s.kind === "block" && s.categoryId !== filtr && "opacity-15!",
+              filtr !== null && s.kind === "block" && kat(s.categoryId) !== filtr && "opacity-15!",
             );
             const styl = {
               left: `${s.left}%`,
@@ -211,24 +219,25 @@ export function DayFlow({
             };
             if (s.kind !== "block") return <i key={s.key} aria-hidden="true" className={klasa} style={styl} />;
             const nazwa = nazwaKategorii(s.categoryId);
+            const wlaczony = filtr === kat(s.categoryId);
             const opis =
-              filtr === s.categoryId
+              wlaczony
                 ? `Usuń filtr: ${nazwa}`
                 : `Pokaż tylko: ${nazwa} (${rows.find((x) => x.key === s.key)?.title ?? ""})`;
             return (
               <button
                 key={s.key}
                 type="button"
-                aria-pressed={filtr === s.categoryId}
+                aria-pressed={wlaczony}
                 aria-label={opis}
                 title={opis}
                 className={cn(klasa, "cursor-pointer border-0 p-0 outline-none hover:brightness-[.88] focus-visible:shadow-[inset_0_0_0_2px_#18181b]")}
                 style={styl}
-                onClick={() => setFiltr(filtr === s.categoryId ? null : s.categoryId)}
+                onClick={() => ustawFiltr(wlaczony ? null : kat(s.categoryId))}
               />
             );
           })}
-          <b aria-hidden="true" className="absolute -inset-y-0.5 w-0.5 -translate-x-px bg-[#d0682a]" style={{ left: `${bar.now}%` }} />
+          <b aria-hidden="true" className="pointer-events-none absolute -inset-y-0.5 w-0.5 -translate-x-px bg-[#d0682a]" style={{ left: `${bar.now}%` }} />
         </div>
         <div aria-hidden="true" className="relative mt-1 h-4 font-mono text-[11px] text-[#8a8a86]">
           <span className="absolute left-0">06:00</span>
@@ -286,7 +295,7 @@ export function DayFlow({
           const doPotwierdzenia = r.state === "pending";
           const przenies = b && (r.state === "planned" || r.state === "missed" || doPotwierdzenia || pyta);
           // Poza filtrem: wiersz zwija się do zera (height auto ↔ 0 dzięki interpolate-size) i wypada z fokusu
-          const ukryty = filtr !== null && (r.kind !== "block" || r.categoryId !== filtr);
+          const ukryty = filtr !== null && (r.kind !== "block" || kat(r.categoryId) !== filtr);
           return (
             <li
               key={r.key}
@@ -301,7 +310,7 @@ export function DayFlow({
                 live && "bg-[rgba(208,104,42,.05)] shadow-[inset_3px_0_0_#d0682a] hover:bg-[rgba(208,104,42,.05)]",
                 r.state === "ask" && "bg-[rgba(208,138,42,.04)] shadow-[inset_3px_0_0_#d08a2a]",
               )}
-              style={{ animationDelay: `${120 + k * 35}ms` }}
+              style={{ animationDelay: filtrowano ? "0ms" : `${120 + k * 35}ms` }}
             >
               <span
                 className={cn(

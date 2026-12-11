@@ -4,6 +4,8 @@
 // bloki dziś, czas w blokach, nawyki, sen, sport w tygodniu i plan tygodnia. Karta ma tabIndex, więc
 // tooltip (shadcn Tooltip) otwiera się też z klawiatury i podpina pod aria-describedby. Dymek to tabelka
 // „etykieta → wartość” z przypisem pod kreską; zmiana planu tygodnia to znaczek z trójkątem przy wyniku.
+import { useState } from "react";
+
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DNI_PELNE } from "@/features/calendar/pl";
@@ -48,6 +50,9 @@ export function Readouts({
   empty: boolean;
 }) {
   const { today, profile, weekStartDate } = data;
+  // Dymek karty z dymkiem znaczka zmiany: nad znaczkiem karta milknie (makieta: .ro-c:has(.cmp-tri:hover) .ro-tip)
+  const [kartaOtwarta, setKartaOtwarta] = useState(false);
+  const [nadZnaczkiem, setNadZnaczkiem] = useState(false);
   const c = dayCounts(blocks, today);
   const dzis = blocks.filter((b) => b.day === today).sort((a, b) => a.startMin - b.startMin);
   const tytuly = (s: TodayBlock["status"][]) => dzis.filter((b) => s.includes(b.status)).map((b) => b.title);
@@ -199,7 +204,7 @@ export function Readouts({
       dc: "",
       rows: [
         ...(zrobioneN.length ? [["Zrobione", lista(zrobioneN.map((h) => h.name))] as [string, string]] : []),
-        ...nawyki.filter((h) => !h.done).map((h): [string, string] => [h.name, godzinaNawyku(h.id) ?? "dziś"]),
+        ...nawyki.filter((h) => !h.done).map((h): [string, string] => [h.name, godzinaNawyku(h.id) ?? "bez godziny"]),
       ],
       aria: `${zrobioneN.length} z ${nawyki.length} nawyków`,
     },
@@ -293,6 +298,10 @@ export function Readouts({
                       <span
                         tabIndex={0}
                         role="img"
+                        onPointerEnter={() => setNadZnaczkiem(true)}
+                        onPointerLeave={() => setNadZnaczkiem(false)}
+                        onFocus={() => setNadZnaczkiem(true)}
+                        onBlur={() => setNadZnaczkiem(false)}
                         aria-label={`${r.tri.h}: ${r.tri.d}`}
                         className={cn(
                           "ml-2 inline-grid size-[18px] flex-none cursor-help place-items-center self-center rounded-[4px] text-[11px] font-semibold tracking-normal outline-none focus-visible:shadow-[0_0_0_2px_#fff,0_0_0_4px_#3f7350]",
@@ -328,12 +337,15 @@ export function Readouts({
           // Nowe konto: karty bez tooltipów (spec makiety §2)
           if (empty) return <div key={r.k} className="contents">{tresc}</div>;
           return (
-            <Tooltip key={r.k}>
+            <Tooltip
+              key={r.k}
+              {...(r.tri ? { open: kartaOtwarta && !nadZnaczkiem, onOpenChange: setKartaOtwarta } : {})}
+            >
               <TooltipTrigger asChild>{tresc}</TooltipTrigger>
               <TooltipContent side="bottom" align="start" className="flex max-w-[300px] min-w-[220px] flex-col gap-0.5 text-xs leading-[17px]">
                 <b className="mb-1 font-mono text-[10.5px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">{r.k}</b>
-                {r.rows.map(([k, v]) => (
-                  <span key={k} className="flex items-baseline justify-between gap-5 py-0.5">
+                {r.rows.map(([k, v], i) => (
+                  <span key={`${i}-${k}`} className="flex items-baseline justify-between gap-5 py-0.5">
                     <span className="whitespace-nowrap text-[#a1a1aa]">{k}</span>
                     <em className="text-right font-medium text-[#fafafa] not-italic tabular-nums">{v}</em>
                   </span>
