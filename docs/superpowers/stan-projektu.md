@@ -1,14 +1,21 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-11 (Kalendarz K2 gotowy na `feat/kalendarz-k2`, migracja do puszczenia przez Mejsona przed scaleniem; „Do decyzji” w `dziennik/2026-12-11.md`).
+Ostatnia aktualizacja: 2026-12-11 (Dziś i Kalendarz wg „Rhytm Data Design” scalone do `main`, ostatni PR 72; „Do decyzji” w `dziennik/2026-12-11.md`).
 
 ## Następny krok (start w nowym czacie)
 
 **Kierunek od 2026-12-10 (Mejson):** pełny redesign webu A–Z (tylko laptop) → aplikacja desktopowa w Electronie → telefon dopiero na końcu, osobnym projektem. Kod i makiety telefonu usunięte i scalone (PR 57, `a50280e`); „Do decyzji” w `dziennik/2026-12-10.md`. Wszystko poniżej o telefonie (etap 6 część 2b, pakiety telefonu) jest nieaktualne.
 
 0. **Makiety:** wiążąca kanwa „Rhytm Data Design” (`9fcc947b-…`), komplet 114 ekranów w `docs/design/mockups` (od 10.12).
-00. **Dziś wg „Rhytm Data Design”, część A** scalone 11.12 (PR 60): ekran Dziś z trybami i oknami; migracja `20261217100000_status_czesciowo.sql` do puszczenia przez Mejsona (`pnpm exec supabase db push --remote` na `main`). Część B (przypięte nawyki w pasku, powiadomienia, pomoc, szybkie dodawanie nad każdym ekranem, Ctrl K z kontekstem, toasty/offline/„Ponów”, strona 500) gotowa 11.12 na `feat/dzis-czesc-b` (bez migracji), PR do otwarcia; scalenie po „scal do main”. Dalej: kolejne sekcje A–Z na sygnał Mejsona. Sport część A porzucony 11.12, kod na `origin/feat/sport-shadcn` (do odzyskania: migracja `runs.feeling`, `restoreSession`, komponenty `dropdown-menu`/`alert`/`item`/`timeline`).
-000. **Kalendarz K1 wg „Rhytm Data Design”** scalony 11.12 (PR 70, `aecbb96`, bez migracji). **K2 — potwierdzanie bloków** gotowe 11.12 na `feat/kalendarz-k2`: sekcja „:: 03 · Potwierdzanie bloków” w Ustawieniach → Kalendarz (pytanie po końcu bloku, wieczorne podsumowanie z godziną, automatyczne rutyny) działająca na Dziś. Migracja `20261218100000_potwierdzanie_blokow.sql` — Mejson puszcza ją (`pnpm exec supabase db push --remote`) przed scaleniem, potem „scal do main”. Spec `specs/2026-12-11-kalendarz-design.md`, plan `plans/2026-12-11-kalendarz-k2.md`.
+00. **Dziś wg „Rhytm Data Design” (części A i B) scalone 11.12**, razem z poprawkami paska, logo i animacjami. Migracja `20261217100000_status_czesciowo` jest na produkcji.
+000. **Kalendarz wg „Rhytm Data Design” scalony 11.12:** K1 (PR 70), K2 — potwierdzanie bloków (PR 71), animacja dymków i bloków (PR 72, `5afd19d`). Migracja `20261218100000_potwierdzanie_blokow` jest na produkcji (ostatnia na liście).
+0000. **Następna sekcja, na sygnał Mejsona: Sport i trening siłowy**, potem Nawyki i sen. Przed startem:
+   - pobrać aktualne makiety z kanwy do `docs/design/mockups`: 11.12 po 22:40 inna sesja zmieniła 29 makiet (m.in. `CMSport`, `CMGymLog`, `CMHabits`, `CMCalendar`, `CMTodayFlow`) w głównym folderze, bez commita. Nie kasować ich; porównać z kanwą i sprawdzić, czy zmieniło się też coś w gotowych już Dziś i Kalendarzu;
+   - w makietach czytać też skrypt i style animacji, nie tylko zrzut;
+   - kod porzuconego Sportu A leży na `origin/feat/sport-shadcn` (do odzyskania: migracja `runs.feeling`, `restoreSession`, komponenty `dropdown-menu`/`alert`/`item`/`timeline`);
+   - kolejność pracy: pytania z rekomendacją → spec → plan → wykonanie przez subagentów (wykonawca i recenzent) → PR → „scal do main”.
+   - **Kopie robocze:** pracować w `git worktree` od `origin/main`, bo główny folder stoi na starej gałęzi `feat/dzis-czesc-b` z niezacommitowanymi makietami. Na Windowsie zwykłe `git worktree remove` pada na „Filename too long”: kopię usuwa PowerShell `Remove-Item -LiteralPath "\\?\C:\…" -Recurse -Force`, potem `git worktree prune`.
+   - Nieobejrzane przez Claude na prawdziwym koncie: Dziś B, Kalendarz K1/K2 (brak logowania lokalnie); wygląd sprawdza Mejson.
 01. **Szybsze testy (PR 54) i szybsze e2e (PR 56)** scalone 10.12: unit ok. 55–85 s, e2e ok. 5 min.
 
 0. **Dziś i Kalendarz na gotowych komponentach scalone** (PR 50 `e69bc80`, PR 52 `1ad4c50`). Czekają na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji” z `dziennik/2026-12-09.md`. Kolejne ekrany webu przechodzą na shadcn (`src/components/ui/`) przy swoich pakietach, na sygnał Mejsona.
