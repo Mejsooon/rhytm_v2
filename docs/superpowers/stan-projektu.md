@@ -7,7 +7,7 @@ Ostatnia aktualizacja: 2026-12-09 (Kalendarz na gotowych komponentach scalony `1
 **Kierunek od 2026-12-10 (Mejson):** pełny redesign webu A–Z (tylko laptop) → aplikacja desktopowa w Electronie → telefon dopiero na końcu, osobnym projektem. Kod i makiety telefonu usunięte i scalone (PR 57, `a50280e`); „Do decyzji” w `dziennik/2026-12-10.md`. Wszystko poniżej o telefonie (etap 6 część 2b, pakiety telefonu) jest nieaktualne.
 
 0. **Makiety:** wiążąca kanwa „Rhytm Data Design” (`9fcc947b-…`), komplet 114 ekranów w `docs/design/mockups` (od 10.12).
-00. **Sport na gotowych komponentach, część A (`feat/sport-shadcn`)** wstrzymana przed zadaniem 6. Przed wznowieniem: dociągnąć `main` (telefon usunięty) i zaktualizować spec/plan do nowego CMSport (zmiany opisane w `dziennik/2026-12-10.md`).
+00. **Następny krok: pełny redesign od Dziś** według „Rhytm Data Design”, sekcja po sekcji (pytania z rekomendacją → spec → plan → wykonanie). Sport część A porzucony 11.12: kod zadań 1–5 leży tylko na `origin/feat/sport-shadcn` (do odzyskania przy Sporcie: migracja `runs.feeling` + pgTAP, `restoreSession`, komponenty `dropdown-menu`/`alert`/`item`/`timeline`, część modeli).
 01. **Szybsze testy (PR 54) i szybsze e2e (PR 56)** scalone 10.12: unit ok. 55–85 s, e2e ok. 5 min.
 
 0. **Dziś i Kalendarz na gotowych komponentach scalone** (PR 50 `e69bc80`, PR 52 `1ad4c50`). Czekają na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji” z `dziennik/2026-12-09.md`. Kolejne ekrany webu przechodzą na shadcn (`src/components/ui/`) przy swoich pakietach, na sygnał Mejsona.
