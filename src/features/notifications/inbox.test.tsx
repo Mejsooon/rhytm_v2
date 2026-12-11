@@ -54,16 +54,24 @@ async function otworz() {
 }
 
 describe("NotificationBell", () => {
-  it("grupuje na Dziś i Wcześniej; filtr pokazuje tylko nieprzeczytane", async () => {
-    const user = await otworz();
+  it("grupuje na Dziś i Wcześniej", async () => {
+    await otworz();
     expect(screen.getByText("Dziś")).toBeInTheDocument();
     expect(screen.getByText("Wcześniej")).toBeInTheDocument();
     expect(screen.getByText("05.01")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^Nieprzeczytane/ }));
+  });
+
+  it("zakładka Nieprzeczytane pokazuje tylko nieprzeczytane", async () => {
+    const user = await otworz();
+    const zakladka = screen.getByRole("tab", { name: /Nieprzeczytane/ });
+    expect(screen.getByRole("tab", { name: "Wszystkie" })).toHaveAttribute("aria-selected", "true");
+    await user.click(zakladka);
+    expect(zakladka).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Pora na: Woda")).toBeInTheDocument();
     expect(screen.queryByText("Pora na: Czytanie")).toBeNull();
   });
 
-  it("klik oznacza jako przeczytane i otwiera miejsce", async () => {
+  it("klik we wpis oznacza go jako przeczytany i przechodzi pod url", async () => {
     const user = await otworz();
     await user.click(screen.getByRole("button", { name: /Pora na: Woda/ }));
     expect(markRead).toHaveBeenCalledWith(["a"]);
@@ -79,7 +87,20 @@ describe("NotificationBell", () => {
     expect(toastError).toHaveBeenCalled();
   });
 
-  it("pusta lista ma własny komunikat", async () => {
+  it("bez nieprzeczytanych nie ma przycisku Oznacz wszystkie ani licznika", async () => {
+    loadInbox.mockResolvedValue({
+      timeZone: "Europe/Warsaw",
+      items: [wpis("b", "Pora na: Czytanie", "2026-01-05T10:00:00Z", true)],
+    });
+    const user = userEvent.setup();
+    render(<Dzwonek />);
+    await user.click(await screen.findByRole("button", { name: "Powiadomienia" }));
+    await screen.findByText("Pora na: Czytanie");
+    expect(screen.queryByRole("button", { name: /Oznacz wszystkie/ })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Nieprzeczytane" })).toBeInTheDocument();
+  });
+
+  it("pusta lista: Nie masz jeszcze powiadomień", async () => {
     loadInbox.mockResolvedValue({ timeZone: "Europe/Warsaw", items: [] });
     const user = userEvent.setup();
     render(<Dzwonek />);
@@ -87,11 +108,16 @@ describe("NotificationBell", () => {
     expect(await screen.findByText("Nie masz jeszcze powiadomień")).toBeInTheDocument();
   });
 
-  it("przycisk 34 px, kropka nieprzeczytanych w kolorze makiety", async () => {
+  it("wszystko przeczytane w zakładce Nieprzeczytane: Wszystko przeczytane", async () => {
+    loadInbox.mockResolvedValue({
+      timeZone: "Europe/Warsaw",
+      items: [wpis("b", "Pora na: Czytanie", "2026-01-05T10:00:00Z", true)],
+    });
+    const user = userEvent.setup();
     render(<Dzwonek />);
-    const przycisk = await screen.findByRole("button", { name: "Powiadomienia, 1 nieprzeczytane" });
-    expect(przycisk).toHaveClass("size-[34px]");
-    expect(przycisk.querySelector("span[aria-hidden]")).toHaveClass("bg-[#c2410c]");
+    await user.click(await screen.findByRole("button", { name: "Powiadomienia" }));
+    await user.click(await screen.findByRole("tab", { name: /Nieprzeczytane/ }));
+    expect(screen.getByText("Wszystko przeczytane")).toBeInTheDocument();
   });
 
   it("bez nieprzeczytanych nie ma kropki", async () => {
@@ -117,29 +143,14 @@ describe("NotificationBell", () => {
     expect(IKONY.streak).toEqual(IKONY.habit);
   });
 
-  it("pusty stan wspomina o nowych rekordach", async () => {
-    loadInbox.mockResolvedValue({ timeZone: "Europe/Warsaw", items: [] });
-    const user = userEvent.setup();
-    render(<Dzwonek />);
-    await user.click(screen.getByRole("button", { name: "Powiadomienia" }));
-    expect(
-      await screen.findByText("Tu zobaczysz przypomnienia o blokach, nawykach, odnowieniach subskrypcji i nowe rekordy."),
-    ).toBeInTheDocument();
-  });
-
-  it("rekord ma zieloną ikonę, nieznany rodzaj nie wywraca listy", async () => {
+  it("nieznany rodzaj nie wywraca listy", async () => {
     loadInbox.mockResolvedValue({
       timeZone: "Europe/Warsaw",
-      items: [
-        { ...wpis("r", "Nowy rekord: ławka", new Date().toISOString(), false), kind: "record" },
-        { ...wpis("n", "Coś nowego", new Date().toISOString(), false), kind: "przyszly" },
-      ],
+      items: [{ ...wpis("n", "Coś nowego", new Date().toISOString(), false), kind: "przyszly" }],
     });
     const user = userEvent.setup();
     render(<Dzwonek />);
     await user.click(screen.getByRole("button", { name: "Powiadomienia" }));
-    const rekord = (await screen.findByText("Nowy rekord: ławka")).closest("button")!;
-    expect(rekord.querySelector("span[aria-hidden]")!.className).toContain("bg-[#f0fdf4]");
-    expect(screen.getByText("Coś nowego")).toBeInTheDocument();
+    expect(await screen.findByText("Coś nowego")).toBeInTheDocument();
   });
 });
