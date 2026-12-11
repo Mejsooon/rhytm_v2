@@ -459,6 +459,38 @@ describe("CalendarView — przeciąganie", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("przeciągnięcie bloku jednorazowego zapisuje termin i pokazuje toast z Cofnij, które przywraca poprzedni termin", async () => {
+    changeOccurrence.mockResolvedValue({ ok: true });
+    wyrenderuj();
+    przeciagnij(
+      screen.getByRole("button", { name: /^Algebra/ }),
+      { x: X_SRODA, y: 394 },
+      { x: X_SRODA + 100, y: 394 + 48 },
+    );
+    expect(changeOccurrence).toHaveBeenCalledWith({
+      blockId: "b1",
+      date: "2026-11-18",
+      scope: "all",
+      patch: { date: "2026-11-19", startMin: 540 },
+    });
+    await waitFor(() =>
+      expect(toastShow).toHaveBeenCalledWith(
+        "„Algebra” przeniesiony na czw. 09:00",
+        expect.objectContaining({ action: expect.objectContaining({ label: "Cofnij" }) }),
+      ),
+    );
+    const opcje = toastShow.mock.calls.find((c) => String(c[0]).includes("przeniesiony"))![1];
+    act(() => opcje.action.onClick());
+    // Cofnij zapisuje stary termin tą samą akcją, a blok od razu wraca na miejsce (08:00 = 384 px)
+    expect(changeOccurrence).toHaveBeenLastCalledWith({
+      blockId: "b1",
+      date: "2026-11-19",
+      scope: "all",
+      patch: { date: "2026-11-18", startMin: 480 },
+    });
+    expect(screen.getByTestId("blok-b1:2026-11-18").style.top).toBe("384px");
+  });
+
   it("przesunięcie na inny dzień zmienia date w patchu", async () => {
     changeOccurrence.mockResolvedValue({ ok: true });
     wyrenderuj();

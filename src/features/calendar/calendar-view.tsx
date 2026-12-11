@@ -45,6 +45,9 @@ import { useCalendarStore, type CalendarChange } from "./use-calendar-store";
 import { isHiddenByJob, useDeferredDelete } from "./use-deferred-delete";
 import { addDays, viewRange, weekdayOf, type CalendarView } from "./view-range";
 
+// Krótkie nazwy dni (makieta): toast „przeniesiony na czw. 09:00” i okno zakresu „nowy dzień: czw.”
+const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+
 function godzina(minuty: number): string {
   const h = String(Math.floor(minuty / 60)).padStart(2, "0");
   const m = String(minuty % 60).padStart(2, "0");
@@ -188,25 +191,35 @@ export function CalendarView({
     [data.blocks, data.exceptions, zakres.from, zakres.to],
   );
 
-  const ukryte = new Set(
-    data.categories.filter((k) => k.hidden).map((k) => k.id),
+  const ukryte = useMemo(
+    () => new Set(data.categories.filter((k) => k.hidden).map((k) => k.id)),
+    [data.categories],
   );
-  const widocznyBlok = (o: Occurrence) =>
-    (!o.categoryId || !ukryte.has(o.categoryId)) &&
-    !odroczone.hidden.some((j) => isHiddenByJob(o, j));
-  const widoczne = wystapienia.filter(widocznyBlok);
+  // Stała tożsamość między renderami (zależność statusów poniżej)
+  const widoczne = useMemo(
+    () =>
+      wystapienia.filter(
+        (o) =>
+          (!o.categoryId || !ukryte.has(o.categoryId)) &&
+          !odroczone.hidden.some((j) => isHiddenByJob(o, j)),
+      ),
+    [wystapienia, ukryte, odroczone.hidden],
+  );
   // Status każdego widocznego wystąpienia (jak w Dziś), po kluczu `blockId:origDate`.
-  // Do przekazania jako prop `statuses` siatce, miesiącowi, agendzie i dymkowi (kolejne zadania).
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- użyje go zadanie 3 (siatka)
-  const statusy = new Map(
-    buildTodayBlocks({
-      occurrences: widoczne,
-      tasks: data.tasks,
-      statuses: data.statuses,
-      today,
-      nowMin: nowMinutes,
-      since: data.statusSince,
-    }).map((b) => [b.key, b]),
+  // Siatka dostaje go jako prop `statuses`; miesiąc, agenda i dymek dostaną go w kolejnych zadaniach.
+  const statusy = useMemo(
+    () =>
+      new Map(
+        buildTodayBlocks({
+          occurrences: widoczne,
+          tasks: data.tasks,
+          statuses: data.statuses,
+          today,
+          nowMin: nowMinutes,
+          since: data.statusSince,
+        }).map((b) => [b.key, b]),
+      ),
+    [widoczne, data.tasks, data.statuses, today, nowMinutes, data.statusSince],
   );
   // Warstwa „Treningi” chowa tylko wpisy z modułu Sport, nie bloki
   const treningi = warstwy.showSport ? data.sport : [];
@@ -357,7 +370,7 @@ export function CalendarView({
       return d;
     };
 
-    void applyOptimistic(zmiana, () =>
+    return applyOptimistic(zmiana, () =>
       changeOccurrence({
         blockId: o.blockId,
         date: dataOryginalna,
@@ -367,6 +380,7 @@ export function CalendarView({
     ).then((udane) => {
       // Podział serii nie ma zmiany optymistycznej: podgląd zostaje do nowych danych serwera
       if (!udane || plan?.kind !== "split") setPodgladBloku(null);
+      return udane;
     });
   }
 
@@ -383,7 +397,31 @@ export function CalendarView({
     if (!o.recurring) {
       // Otwarty dymek „Nowy wpis” zamyka się razem z ruchem
       setOkno((w) => (w?.typ === "wpis" ? null : w));
-      zapiszPrzeciagniecie(o, "all", wynik);
+      // Blok jednorazowy ma klucz z bieżącą datą: po przeniesieniu to `blockId:nowa data`
+      const przeniesiony: Occurrence = {
+        ...o,
+        ...wynik,
+        key: `${o.blockId}:${wynik.date}`,
+      };
+      void zapiszPrzeciagniecie(o, "all", wynik).then((udane) => {
+        if (!udane) return;
+        // Id jak w BlockDialog: kolejna edycja, przeciągnięcie albo usunięcie tego bloku chowa „Cofnij”
+        toast(
+          `„${o.title}” przeniesiony na ${DNI_KROTKO[weekdayOf(wynik.date)]} ${formatClockTime(Math.floor(wynik.startMin / 60), wynik.startMin % 60, data.profile.clock)}`,
+          {
+            id: `edycja-bloku-${o.blockId}`,
+            action: {
+              label: "Cofnij",
+              onClick: () =>
+                void zapiszPrzeciagniecie(przeniesiony, "all", {
+                  date: o.date,
+                  startMin: o.startMin,
+                  durationMin: o.durationMin,
+                }),
+            },
+          },
+        );
+      });
       return;
     }
     setPodgladBloku({ key: o.key, ...wynik });
@@ -501,7 +539,7 @@ export function CalendarView({
       occurrences={naSiatce}
       sport={treningi}
       categories={data.categories}
-      tasks={data.tasks}
+      statuses={statusy}
       clock={data.profile.clock}
       today={today}
       nowMinutes={nowMinutes}
@@ -611,7 +649,7 @@ export function CalendarView({
         )}
         {!agenda && view !== "miesiac" && (
           // Karta siatki (.cal): zaokrąglona ramka, przewija się tylko jej wnętrze
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-[#ececef] bg-card shadow-[0_1px_2px_rgba(16,24,40,.04)]">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-black/[.07] bg-card shadow-[0_1px_2px_rgba(0,0,0,.05)]">
             {siatka}
           </div>
         )}
@@ -789,7 +827,7 @@ export function CalendarView({
           subtitle={`${[
             `„${okno.occurrence.title}” powtarza się ${okno.occurrence.recurrence ? repeatsText(okno.occurrence.recurrence) : "co tydzień"}`,
             okno.wynik.date !== okno.occurrence.date
-              ? `nowy dzień: ${["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."][weekdayOf(okno.wynik.date) - 1]}`
+              ? `nowy dzień: ${DNI_KROTKO[weekdayOf(okno.wynik.date)]}`
               : null,
             `nowa godzina: ${formatClockTime(Math.floor(okno.wynik.startMin / 60), okno.wynik.startMin % 60, data.profile.clock)}–${formatClockTime(Math.floor((okno.wynik.startMin + okno.wynik.durationMin) / 60), (okno.wynik.startMin + okno.wynik.durationMin) % 60, data.profile.clock)}`,
           ]
