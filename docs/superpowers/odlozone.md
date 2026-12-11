@@ -161,7 +161,7 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 - `e2e/helpers/kalendarz.ts:121`: komentarz „+10 px = środek 30 minut” nieścisły (środek to +12 px); wynik poprawny.
 - `duplicate_page` kopiuje wartości Sekret: dla starej niesystemowej strony z polem Sekret i szyfrogramem starej generacji duplikat zakończy się ogólnym błędem (dane bezpieczne). Na później: zerować pola `secret` w kopii.
 - Strażnik `page_rows` robi przy każdym zapisie dodatkowe zapytanie do `page_blocks` (bez „szybkiego wyjścia” ze specu); koszt pomijalny.
-- Niestabilny `[mobile] today.spec.ts:185` (nawyk odhaczony na Dziś → 1/1) — przyczyna niezbadana.
+- ~~Niestabilny `[mobile] today.spec.ts:185` (nawyk odhaczony na Dziś → 1/1)~~ — dziś to `today.spec.ts:198`; przyczyna znaleziona i naprawiona 11.12 (`feat/e2e-nawyk-dzis`, opis w `dziennik/2026-12-11.md`): czekanie na zapis łapało odczyt sejfu.
 
 ## Ustawienia i sejf — web: odłożone (stan 2026-11-24)
 - `?email=potwierdzono` zostaje w adresie, komunikat wraca po odświeżeniu.
@@ -279,7 +279,7 @@ Final review: Important #1 phone delete dialog leak → fix; #2 heat-2 → Do de
 
 - Subskrypcje-moduł: `PinnedCard`, `pinned_cards` w schemacie i `use-table-store` zostają dla zgodności danych (UI ich nie czyta, poza „zrobione” w starych stronach Projektów).
 
-- Niestabilny e2e: `[web] today.spec.ts:89` (kafelek nawyku) padł raz w PR 24, w drugim przebiegu przeszedł.
+- ~~Niestabilny e2e: `[web] today.spec.ts:89` (kafelek nawyku) padł raz w PR 24~~ — ten sam test nawyku co wyżej (`today.spec.ts:198`), najpewniej ta sama przyczyna; naprawione 11.12.
 
 ## Northwind, etap 0 (przegląd 2026-11-30)
 - Kropka statusu na plakietkach, które nie są statusem: „szyfr.” (column-menu), „z masą ciała” (exercise-detail), „cel X h” (sleep-card), kategoria (m-renewal-sheet), add-field-dialog, „TO” (devices-card), „✓ zakończony” (gym-summary).
@@ -519,3 +519,8 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - Agenda bez odznaki tygodnia.
 - Ok. 10 zapytań przy otwarciu okna bloku (`loadBlockInsight` liczy cały wniosek z 28 dni) — węższe zapytanie.
 - „Ponów” w toastach Kalendarza (`useCalendarStore` bez ponowienia).
+
+## Niestabilny e2e nawyku (11.12, `feat/e2e-nawyk-dzis`)
+
+- Aplikacja: `getVault` (akcja serwera z `VaultProvider`) leci przy każdym wczytaniu strony, a Next wysyła akcje po kolei, więc pierwszy zapis po wejściu czeka na odczyt sejfu. Odświeżenie albo zamknięcie karty w tym krótkim oknie gubi zapis, choć ekran już go pokazuje. Pomysł: czytać sejf przez trasę GET zamiast akcji.
+- `shell.spec.ts:78` padł raz na 4 powtórzenia: Ctrl+\ naciśnięte zaraz po odświeżeniu nic nie zrobiło. Prawdopodobnie skrót wysłany przed hydratacją (niesprawdzone); podobny test Ctrl+Shift+K w `today.spec.ts` ponawia skrót do skutku.
