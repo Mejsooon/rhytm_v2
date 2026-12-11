@@ -497,3 +497,15 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - Brak „{km} w trakcie” na karcie Bieg i średniej z 4 tygodni w dymku „Czas w blokach”; karta „Bloki dziś” wlicza wczorajsze do „do potwierdzenia”.
 - `dayCounts` bez osobnego testu na bloku sprzed 3 dni; wcięcie JSX przy `FreeDayBanner`.
 - „Z szablonu dnia” przy różnej strefie źródłowego bloku i profilu.
+
+## Dziś część B (11.12, `feat/dzis-czesc-b`)
+
+- Pasek: błąd historii daje serię 0 zamiast braku płomienia; drugie zapytanie o historię sekwencyjne (można równolegle); fallback dnia w UTC przy błędzie `loadSidebar`.
+- Pasek: wyścig nadpisań przy szybkim odhaczeniu dwóch nawyków; brak „tyg.” przy serii tygodniowej; mylny komentarz w `load-sidebar.test.ts:144`.
+- Powiadomienia: „Oznacz wszystkie” jako zwykły button; długie klasy `TabsList` (wariant w `tabs.tsx`); brak testu powrotu do „Wszystkie”.
+- Pomoc: kolory osi czasu „Co nowego” na sztywno; skróty jako jeden `Kbd` zamiast osobnych klawiszy.
+- Szybkie dodawanie: pełny formularz na Dziś przez `router.push`; słaby test „jedno okno”; Ctrl ⇧ K na 404 bez sesji; brak testu błędu ładowania przy ponownym otwarciu.
+- Ctrl K: Enter przy braku wyników nic nie robi + button w `role=listbox` (warte poprawy); dwa komunikaty naraz (błąd szukania + brak wyników).
+- Ctrl K: kontekst wszystko-albo-nic (`allSettled`); brak limitu stron; duplikat Subskrypcji przy nieprzejętej stronie; data snu z zegara przeglądarki.
+- Ponów: brak asercji „jeden wpis statusu po Ponów”; brak testu odmontowania; `zakonczBlok` po Ponów z domknięcia ze starymi danymi.
+- 500: synchroniczny wyjątek z `retry` zostawia „Sprawdzam…”; `global-error` bez `dmSans.variable` (sprawdzić czcionkę nagłówka).
