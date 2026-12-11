@@ -89,16 +89,29 @@ export async function loadSidebar(
     hasHabits = aktywne.length > 0;
     const przypiete = aktywne.filter((h) => h.pinned);
     if (przypiete.length > 0) {
-      // shortcut: bez stronicowania (limit 1000 wierszy PostgREST, ok. 2,7 roku jednego nawyku), wtedy czytać stronami jak loadChecks
-      const { data: historia, error: bladHistorii } = await supabase
-        .from("habit_checks")
-        .select("habit_id, date")
-        .eq("user_id", userId)
-        .in("habit_id", przypiete.map((h) => h.id))
-        .gte("date", addDays(today, -366))
-        .lte("date", today);
+      // PostgREST obcina odpowiedź do 1000 wierszy (wspólnie dla wszystkich przypiętych): czytamy stronami
+      const historia: { habit_id: string; date: IsoDate }[] = [];
+      let bladHistorii = false;
+      for (let od = 0; ; od += 1000) {
+        const { data, error } = await supabase
+          .from("habit_checks")
+          .select("habit_id, date")
+          .eq("user_id", userId)
+          .in("habit_id", przypiete.map((h) => h.id))
+          .gte("date", addDays(today, -366))
+          .lte("date", today)
+          .order("date", { ascending: true })
+          .order("habit_id", { ascending: true })
+          .range(od, od + 999);
+        if (error) {
+          bladHistorii = true;
+          break;
+        }
+        historia.push(...(data ?? []));
+        if ((data ?? []).length < 1000) break;
+      }
       const seria: Checks = new Map();
-      for (const c of bladHistorii ? [] : (historia ?? [])) {
+      for (const c of bladHistorii ? [] : historia) {
         const daty = seria.get(c.habit_id) ?? new Set<IsoDate>();
         daty.add(c.date);
         seria.set(c.habit_id, daty);

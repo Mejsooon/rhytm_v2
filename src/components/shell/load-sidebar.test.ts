@@ -119,6 +119,33 @@ describe("loadSidebar", () => {
     expect(habit_checks.gte).toHaveBeenCalledWith("date", "2025-12-02");
   });
 
+  it("historia przypiętych czytana stronami: ponad 1000 wierszy wszystkie wliczone", async () => {
+    // 3 nawyki × 366 dni = 1098 wierszy: pełna pierwsza strona (1000) i reszta na drugiej
+    const wiersze = ["a", "b", "c"].flatMap((id) =>
+      Array.from({ length: 366 }, (_, i) => ({
+        habit_id: id,
+        date: new Date(Date.UTC(2026, 11, 3 - i)).toISOString().slice(0, 10),
+      })),
+    );
+    const habit_checks = fakeTable({ data: [], pages: [wiersze.slice(0, 1000), wiersze.slice(1000)] });
+    const { pinned } = await loadSidebar(
+      baza({
+        habits: fakeTable({
+          data: [nawyk("a", "A", { pinned: true }), nawyk("b", "B", { pinned: true }), nawyk("c", "C", { pinned: true })],
+        }),
+        habit_schedules: fakeTable({
+          data: ["a", "b", "c"].map((id) => wersja(id, "daily", "2025-01-01")),
+        }),
+        habit_checks,
+      }) as never,
+      "u1",
+      TERAZ,
+    );
+    // nawyk „c” leży w całości na drugiej stronie (wiersze 732–1097)
+    expect(pinned.map((p) => p.streak)).toEqual([366, 366, 366]);
+    expect(habit_checks.range).toHaveBeenCalledWith(1000, 1999);
+  });
+
   it("nawyk spoza planu na dziś ma scheduledToday: false", async () => {
     // 3.12.2026 to czwartek; nawyk tylko w weekendy (6, 7)
     const { pinned } = await loadSidebar(
