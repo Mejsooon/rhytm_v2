@@ -14,9 +14,10 @@ import {
   sportItemHref,
   type SportItem,
 } from "@/features/sport/model";
-import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
+import type { OccStatus, TodayBlock } from "@/features/today/status-model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { CategoryRow, RenewalItem } from "./load-calendar";
+import { monthSummary } from "./month-summary";
 import { DNI_PELNE, MIESIACE_DOP } from "./pl";
 import type { Occurrence } from "./occurrences";
 import { odcien } from "./time-grid";
@@ -25,6 +26,15 @@ import { isoWeekNumber, weekdayOf } from "./view-range";
 const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
 // Kolor bloku bez kategorii — ten sam co w time-grid (tydzień, dzień)
 const KOLOR_BRAK = "#a3a3a3";
+// Nazwa statusu w nazwie dostępnej wpisu (jak w time-grid)
+const NAZWA_STATUSU: Record<OccStatus, string> = {
+  done: "Zrobione",
+  partial: "Częściowo",
+  missed: "Niezrobione",
+  pending: "Do potwierdzenia",
+  running: "Trwa",
+  planned: "Zaplanowane",
+};
 
 export function MonthGrid({
   days,
@@ -32,9 +42,8 @@ export function MonthGrid({
   occurrences,
   sport = [],
   categories,
-  tasks,
+  statuses,
   today,
-  nowMinutes,
   clock,
   activeEntryKey,
   activeDay,
@@ -54,11 +63,9 @@ export function MonthGrid({
   // Podgląd treningów (tylko do odczytu): klik prowadzi na /sport
   sport?: SportItem[];
   categories: CategoryRow[];
-  // Zadania wystąpień: wszystkie odhaczone = blok zrobiony (wyblakły, „Zrobione” w nazwie)
-  tasks: TaskRow[];
+  // Status wystąpienia po kluczu (z buildTodayBlocks): ✓/× przy wpisie i podsumowanie dni przeszłych
+  statuses: Map<string, TodayBlock>;
   today: IsoDate;
-  // Minuty od północy w strefie profilu: blok dziś obejmujący tę chwilę „Trwa”
-  nowMinutes: number;
   clock: "24" | "12";
   // Wpis z otwartym dymkiem i dzień z otwartym „Nowy wpis” dostają obwódkę
   activeEntryKey?: string | null;
@@ -127,6 +134,11 @@ export function MonthGrid({
             const ile = odnowieniaDnia.length ? 2 : 3;
             const kiedy = `${String(d).padStart(2, "0")}.${String(m).padStart(2, "0")}`;
             const dataSlownie = `${d} ${MIESIACE_DOP[m - 1]}`;
+            const podsumowanie = monthSummary(
+              dzien,
+              today,
+              wpisy.flatMap((w) => (w.typ === "blok" ? [statuses.get(w.o.key)?.status ?? "planned"] : [])),
+            );
 
             return (
               <Fragment key={dzien}>
@@ -179,6 +191,16 @@ export function MonthGrid({
                 >
                   <Plus className="size-3.5" aria-hidden="true" />
                 </button>
+                {podsumowanie && (
+                  <span
+                    data-testid={`podsumowanie-${dzien}`}
+                    title={`Zrobione ${podsumowanie.done} z ${podsumowanie.total} bloków`}
+                    aria-label={`Zrobione ${podsumowanie.done} z ${podsumowanie.total} bloków`}
+                    className={`absolute top-[9px] right-2 font-mono text-[11px] font-medium tabular-nums ${podsumowanie.done === podsumowanie.total ? "text-[#2f5239]" : "text-[#71717a]"}`}
+                  >
+                    {`${podsumowanie.done}/${podsumowanie.total}`}
+                  </span>
+                )}
                 {odnowieniaDnia.map((r) => {
                   const otwarte = openRenewalKey === r.key;
                   // Chip odnowienia jak w tygodniu: fiolet, ikona karty, „Netflix · 43,00 zł”
@@ -232,20 +254,19 @@ export function MonthGrid({
                     KOLOR_BRAK;
                   const kolor = odcien(barwa);
                   const zaznaczony = activeEntryKey === o.key;
-                  // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
-                  const postep = occurrenceProgress(tasks, o.blockId, o.key.slice(o.blockId.length + 1));
-                  const zrobiony = postep.total > 0 && postep.done === postep.total;
-                  const trwa = o.date === today && o.startMin <= nowMinutes && nowMinutes < o.startMin + o.durationMin;
+                  const status = statuses.get(o.key)?.status ?? "planned";
+                  // ✓ zrobione i częściowo, × niezrobione; reszta zostaje z kropką (do potwierdzenia: żółta obwódka)
+                  const znacznik = status === "done" || status === "partial" ? "✓" : status === "missed" ? "×" : null;
                   return (
                     <button
                       key={o.key}
                       type="button"
                       data-occurrence-key={o.key}
-                      data-zrobiony={zrobiony || undefined}
+                      data-status={status}
                       aria-expanded={zaznaczony}
                       title={`${formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)} ${o.title}`}
                       // Nazwa dostępna jak w tygodniu (time-grid), z datą: „Tytuł, Wtorek 17 listopada 09:00–10:30, Zaplanowane”
-                      aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny(o.startMin, o.durationMin)}, ${trwa ? "Trwa" : zrobiony ? "Zrobione" : "Zaplanowane"}${o.recurring ? ", cykliczny" : ""}`}
+                      aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny(o.startMin, o.durationMin)}, ${NAZWA_STATUSU[status]}${o.recurring ? ", cykliczny" : ""}`}
                       onClick={(e) => onEntryClick(o.key, e.currentTarget)}
                       // .mi: tło i ramka w odcieniu kategorii; otwarty dymek: czarny pierścień 2 px w inline boxShadow,
                       // więc fokus to outline z odstępem, żeby pierścień go nie zasłonił
@@ -255,13 +276,23 @@ export function MonthGrid({
                         color: kolor.tekst,
                         boxShadow: zaznaczony ? "0 0 0 2px #18181b" : undefined,
                       }}
-                      className={`box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 text-left text-xs font-medium outline-none hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${zrobiony ? "opacity-[.72]" : ""}`}
+                      className={`box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 text-left text-xs font-medium outline-none hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${status === "done" || status === "partial" ? "opacity-[.72]" : ""}`}
                     >
-                      <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: barwa }} />
-                      <span className="flex-none text-[11px] font-normal tabular-nums opacity-75">
+                      {znacznik ? (
+                        <span aria-hidden="true" className={`w-2.5 flex-none text-center text-[11px] leading-none font-bold ${znacznik === "✓" ? "text-[#2f5239]" : "text-[#b42318]"}`}>
+                          {znacznik}
+                        </span>
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="size-[7px] flex-none rounded-full"
+                          style={{ background: status === "pending" ? "#e2b93b" : barwa, boxShadow: status === "pending" ? "0 0 0 2px #fdf4d7" : undefined }}
+                        />
+                      )}
+                      <span className="flex-none font-mono text-[10.5px] font-normal tabular-nums opacity-75">
                         {formatClockTime(Math.floor(o.startMin / 60), o.startMin % 60, clock)}
                       </span>
-                      <span className="min-w-0 flex-1 truncate">{o.title}</span>
+                      <span className={`min-w-0 flex-1 truncate ${status === "missed" ? "line-through decoration-[#b42318]/55" : ""}`}>{o.title}</span>
                     </button>
                   );
                 })}

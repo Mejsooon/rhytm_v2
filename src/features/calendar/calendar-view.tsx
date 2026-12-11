@@ -1,7 +1,7 @@
 "use client";
 
 // Klientowy korzeń kalendarza: nagłówek z warstwami i wybrany widok.
-// Web: tydzień i dzień to siatka godzin, miesiąc to MonthGrid, ?widok=agenda to AgendaView (14 dni).
+// Web: tydzień i dzień to siatka godzin, miesiąc to MonthGrid, ?widok=agenda to AgendaView (7 dni tygodnia).
 // Kalendarz wypełnia całe okno: strona się nie przewija, przewija się tylko siatka.
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -55,7 +55,7 @@ import {
 import { TimeGrid } from "./time-grid";
 import { useCalendarStore, type CalendarChange } from "./use-calendar-store";
 import { isHiddenByJob, useDeferredDelete } from "./use-deferred-delete";
-import { addDays, viewRange, weekdayOf, type CalendarView } from "./view-range";
+import { viewRange, weekdayOf, type CalendarView } from "./view-range";
 
 // Krótkie nazwy dni (makieta): toast „przeniesiony na czw. 09:00” i okno zakresu „nowy dzień: czw.”
 const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
@@ -161,12 +161,11 @@ export function CalendarView({
     return () => window.clearInterval(id);
   }, [strefa]);
   const { today, nowMinutes } = zegar;
-  // Agenda: 14 dni od wybranej daty; inne widoki wg view-range
-  const zakres = useMemo(() => {
-    if (!agenda) return viewRange(view, date, weekStart);
-    const days = Array.from({ length: 14 }, (_, i) => addDays(date, i));
-    return { from: date, to: days[13], days };
-  }, [agenda, view, date, weekStart]);
+  // Agenda to 7 dni widocznego tygodnia; inne widoki wg view-range
+  const zakres = useMemo(
+    () => viewRange(agenda ? "tydzien" : view, date, weekStart),
+    [agenda, view, date, weekStart],
+  );
 
   // Wybrany blok: klucz wystąpienia i element, przy którym otwiera się dymek
   const [wybrany, setWybrany] = useState<string | null>(null);
@@ -741,8 +740,8 @@ export function CalendarView({
             renewals={odnowienia}
             categories={data.categories}
             tasks={data.tasks}
+            statuses={statusy}
             today={today}
-            nowMinutes={nowMinutes}
             clock={data.profile.clock}
             selectedKey={wybrany}
             openRenewalKey={odnowienie?.key ?? null}
@@ -769,9 +768,8 @@ export function CalendarView({
                 occurrences={widoczne}
                 sport={treningi}
                 categories={data.categories}
-                tasks={data.tasks}
+                statuses={statusy}
                 today={today}
-                nowMinutes={nowMinutes}
                 clock={data.profile.clock}
                 activeEntryKey={wybrany}
                 activeDay={okno?.typ === "wpis" ? okno.date : null}

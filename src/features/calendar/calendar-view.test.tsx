@@ -167,24 +167,24 @@ describe("CalendarView", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("agenda obejmuje 14 dni od wybranej daty; bez wpisów pusty stan", () => {
+  it("agenda obejmuje 7 dni tygodnia z wybranej daty; bez wpisów pusty stan", () => {
     const d = dane();
     d.blocks = [
-      { ...blok("b3", "Ostatni dzień", "c1"), start_local: "2026-12-01T08:00:00" },
-      { ...blok("b4", "Za daleko", "c1"), start_local: "2026-12-02T08:00:00" },
-      { ...blok("b5", "Wczoraj", "c1"), start_local: "2026-11-17T08:00:00" },
+      { ...blok("b3", "Niedziela", "c1"), start_local: "2026-11-22T08:00:00" },
+      { ...blok("b4", "Za daleko", "c1"), start_local: "2026-11-23T08:00:00" },
+      { ...blok("b5", "Poniedzialek", "c1"), start_local: "2026-11-16T08:00:00" },
     ];
     const { unmount } = render(
       <CalendarView agenda view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={d} />,
     );
-    expect(screen.getByRole("button", { name: /^Ostatni dzień/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Niedziela/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Poniedzialek/ })).toBeInTheDocument();
     expect(screen.queryByText("Za daleko")).toBeNull();
-    expect(screen.queryByText("Wczoraj")).toBeNull();
     unmount();
     render(
       <CalendarView agenda view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={{ ...dane(), blocks: [] }} />,
     );
-    expect(screen.getByText("Brak bloków w tych 14 dniach. Kliknij „Dodaj blok”, żeby coś zaplanować.")).toBeInTheDocument();
+    expect(screen.getByText(/Brak bloków w tym tygodniu/)).toBeInTheDocument();
   });
 
   it("ukryte kategorie: pod siatką liczba i link do ustawień; bez ukrytych nic", () => {

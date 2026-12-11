@@ -1,6 +1,6 @@
 "use client";
 
-// Agenda (web, ?widok=agenda) wg CMCalendar.dc.html (view="agenda"): karta z listą dni, które mają wpisy.
+// Agenda (web, ?widok=agenda) wg CMCalendar.dc.html (view="agenda"): karta z 7 dniami widocznego tygodnia.
 // Dzień to wiersz siatki 120 px | reszta: z lewej nazwa dnia („Wtorek · dziś”) i data, z prawej wiersze
 // z godziną, kropką kategorii, tytułem, postępem zadań i plakietką stanu. Odnowienia jako „cały dzień”.
 import Link from "next/link";
@@ -14,6 +14,7 @@ import {
   type SportItem,
 } from "@/features/sport/model";
 import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
+import type { OccStatus, TodayBlock } from "@/features/today/status-model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { CategoryRow, RenewalItem } from "./load-calendar";
 import { DNI_PELNE, MIESIACE_DOP } from "./pl";
@@ -25,9 +26,19 @@ const KOLOR_BRAK = "#a3a3a3";
 // Plakietki stanu z makiety (STS): zrobione i trwa zielone, zaplanowane szare, trening pomarańczowy, odnowienie fioletowe
 const PLAKIETKA = {
   zielona: "bg-[#ecf5ee] text-[#2f5239]",
+  czerwona: "bg-[#fdecec] text-[#b42318]",
+  zolta: "bg-[#fdf4d7] text-[#7a5a06]",
   szara: "bg-[#f4f4f5] text-[#52525b]",
   trening: "bg-[#fff1e8] text-[#9a3412]",
   odnowienie: "bg-[#f3effe] text-[#5b21b6]",
+};
+const STAN: Record<OccStatus, { nazwa: string; klasa: string }> = {
+  done: { nazwa: "Zrobione", klasa: PLAKIETKA.zielona },
+  partial: { nazwa: "Częściowo", klasa: PLAKIETKA.zielona },
+  missed: { nazwa: "Niezrobione", klasa: PLAKIETKA.czerwona },
+  pending: { nazwa: "Do potwierdzenia", klasa: PLAKIETKA.zolta },
+  running: { nazwa: "Trwa", klasa: PLAKIETKA.zielona },
+  planned: { nazwa: "Zaplanowane", klasa: PLAKIETKA.szara },
 };
 // .ag-i: wiersz na całą szerokość, zaokrąglony, jaśniejszy pod kursorem
 const WIERSZ =
@@ -40,15 +51,15 @@ export function AgendaView({
   renewals,
   categories,
   tasks,
+  statuses,
   today,
-  nowMinutes,
   clock,
   selectedKey,
   openRenewalKey,
   onBlockClick,
   onRenewalClick,
 }: {
-  // Dni agendy (14 od wybranej daty)
+  // Dni agendy (7 dni widocznego tygodnia)
   days: IsoDate[];
   // Widoczne wystąpienia (bez ukrytych kategorii)
   occurrences: Occurrence[];
@@ -56,8 +67,9 @@ export function AgendaView({
   renewals: RenewalItem[];
   categories: CategoryRow[];
   tasks: TaskRow[];
+  // Status wystąpienia po kluczu (z buildTodayBlocks)
+  statuses: Map<string, TodayBlock>;
   today: IsoDate;
-  nowMinutes: number;
   clock: "24" | "12";
   // Wiersz z otwartym dymkiem
   selectedKey: string | null;
@@ -76,15 +88,15 @@ export function AgendaView({
         ...occurrences.filter((o) => o.date === dzien).map((o) => ({ typ: "blok" as const, o, startMin: o.startMin })),
         ...sport.filter((i) => i.date === dzien).map((i) => ({ typ: "sport" as const, i, startMin: i.startMin })),
       ].sort((a, b) => a.startMin - b.startMin),
-    }))
-    .filter((s) => s.odnowienia.length > 0 || s.wpisy.length > 0);
+    }));
+  const pusty = sekcje.every((s) => s.odnowienia.length === 0 && s.wpisy.length === 0);
 
   return (
     // Karta .cal.ag: ramka #ececef, promień 14 px, przewija się tylko wnętrze
     <div className="min-h-0 flex-1 overflow-y-auto rounded-[14px] border border-[#ececef] bg-card py-2 shadow-[0_1px_2px_rgba(16,24,40,.04)]">
-      {sekcje.length === 0 && (
+      {pusty && (
         <p className="m-0 px-5 py-10 text-center text-sm text-muted-foreground">
-          Brak bloków w tych 14 dniach. Kliknij „Dodaj blok”, żeby coś zaplanować.
+          Brak bloków w tym tygodniu. Kliknij „Dodaj blok”, żeby coś zaplanować.
         </p>
       )}
       {sekcje.map(({ dzien, odnowienia, wpisy }) => {
@@ -99,7 +111,7 @@ export function AgendaView({
             className="grid grid-cols-[120px_minmax(0,1fr)] gap-4 border-b border-[#f4f4f5] px-5 py-3 last:border-b-0"
           >
             <div>
-              <h3 className={`m-0 text-[13px] font-semibold ${dzis ? "text-[#2f5239]" : ""}`}>
+              <h3 className={`m-0 font-mono text-[11px] font-medium tracking-[.07em] uppercase ${dzis ? "text-[#2f5239]" : "text-[#71717a]"}`}>
                 {`${DNI_PELNE[weekdayOf(dzien)]}${dzis ? " · dziś" : ""}`}
               </h3>
               <span className="text-xs text-[#52525b] tabular-nums">
@@ -117,7 +129,7 @@ export function AgendaView({
                   onClick={(e) => onRenewalClick(o, e.currentTarget)}
                   className={WIERSZ}
                 >
-                  <span className="w-24 flex-none text-[13px] text-[#52525b]">cały dzień</span>
+                  <span className="w-24 flex-none font-mono text-xs text-[#52525b]">cały dzień</span>
                   <span aria-hidden="true" className="size-[7px] flex-none rounded-full bg-[#7c3aed]" />
                   <b className="min-w-0 flex-1 truncate font-medium">
                     {o.title + (o.amount !== null ? ` · ${formatMoney(o.amount)} zł` : "")}
@@ -136,7 +148,7 @@ export function AgendaView({
                       aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${i.planned ? "Zaplanowane" : "Zrobione"}, trening`}
                       className={WIERSZ}
                     >
-                      <span className="w-24 flex-none text-[13px] text-[#52525b] tabular-nums">{godziny}</span>
+                      <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">{godziny}</span>
                       <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: SPORT_COLOR }} />
                       <b className="min-w-0 flex-1 truncate font-medium">{i.title}</b>
                       <Badge className={`h-[22px] px-2 ${PLAKIETKA.trening}`}>Trening</Badge>
@@ -148,9 +160,7 @@ export function AgendaView({
                 const godziny = `${godzina(o.startMin)}–${godzina(Math.min(o.startMin + o.durationMin, 1440))}`;
                 // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
                 const postep = occurrenceProgress(tasks, o.blockId, o.key.slice(o.blockId.length + 1));
-                const zrobiony = postep.total > 0 && postep.done === postep.total;
-                const trwa = dzis && o.startMin <= nowMinutes && nowMinutes < o.startMin + o.durationMin;
-                const stan = trwa ? "Trwa" : zrobiony ? "Zrobione" : "Zaplanowane";
+                                const stan = STAN[statuses.get(o.key)?.status ?? "planned"];
                 return (
                   <button
                     key={o.key}
@@ -158,17 +168,17 @@ export function AgendaView({
                     data-occurrence-key={o.key}
                     aria-expanded={selectedKey === o.key}
                     // Nazwa dostępna jak w miesiącu, z postępem zadań
-                    aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${stan}${o.recurring ? ", cykliczny" : ""}${postep.total > 0 ? `, zadania ${postep.done}/${postep.total}` : ""}`}
+                    aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${stan.nazwa}${o.recurring ? ", cykliczny" : ""}${postep.total > 0 ? `, zadania ${postep.done}/${postep.total}` : ""}`}
                     onClick={(e) => onBlockClick(o.key, e.currentTarget)}
                     className={WIERSZ}
                   >
-                    <span className="w-24 flex-none text-[13px] text-[#52525b] tabular-nums">{godziny}</span>
+                    <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">{godziny}</span>
                     <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: kolor }} />
                     <b className="min-w-0 flex-1 truncate font-medium">{o.title}</b>
                     {postep.total > 0 && (
                       <span className="flex-none text-xs text-[#52525b] tabular-nums">{`${postep.done}/${postep.total}`}</span>
                     )}
-                    <Badge className={`h-[22px] px-2 ${trwa || zrobiony ? PLAKIETKA.zielona : PLAKIETKA.szara}`}>{stan}</Badge>
+                    <Badge className={`h-[22px] px-2 ${stan.klasa}`}>{stan.nazwa}</Badge>
                   </button>
                 );
               })}

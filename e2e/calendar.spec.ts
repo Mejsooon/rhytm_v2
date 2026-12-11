@@ -318,7 +318,7 @@ test.describe("kalendarz (web)", () => {
     await expect(page).toHaveURL(new RegExp(`data=${SRODA}`));
   });
 
-  test("Agenda: blok w sekcji dnia, klik otwiera dymek bloku; strzałka przesuwa o 14 dni", async ({
+  test("Agenda: blok w sekcji dnia, klik otwiera dymek bloku; strzałka przesuwa o tydzień", async ({
     page,
   }, info) => {
     const { userId } = await zalozKontoKalendarza(page, info.project.name);
@@ -334,9 +334,9 @@ test.describe("kalendarz (web)", () => {
     await expect(page.getByRole("dialog", { name: "Szczegóły bloku" })).toContainText("Matematyka");
     await page.keyboard.press("Escape");
 
-    await page.getByRole("link", { name: "Następne 14 dni" }).click();
-    await expect(page).toHaveURL(/widok=agenda&data=2027-01-26/);
-    await expect(page.getByText("Brak bloków w tych 14 dniach.", { exact: false })).toBeVisible();
+    await page.getByRole("link", { name: "Następny tydzień" }).click();
+    await expect(page).toHaveURL(/widok=agenda&data=/);
+    await expect(page.getByText("Brak bloków w tym tygodniu.", { exact: false })).toBeVisible();
   });
 
   test("odnowienie subskrypcji w kalendarzu", async ({ page }, info) => {

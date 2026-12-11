@@ -12,7 +12,7 @@ import {
   minutesNow,
 } from "@/features/calendar/load-calendar";
 import { loadCalendarSettings } from "@/features/calendar/settings";
-import { addDays, parseCalendarParams, viewRange } from "@/features/calendar/view-range";
+import { parseCalendarParams, viewRange } from "@/features/calendar/view-range";
 import { createClient } from "@/lib/supabase/server";
 
 type Parametry = Promise<{
@@ -46,7 +46,7 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
     parametry.widok === "dzien" ||
     parametry.widok === "tydzien" ||
     parametry.widok === "miesiac";
-  // ?widok=agenda: zakładka „Agenda” (14 dni od `data`)
+  // ?widok=agenda: zakładka „Agenda” (tydzień z `data`)
   const agenda = parametry.widok === "agenda";
   // Bez `widok` w adresie otwiera się widok z ustawień
   const view = agenda ? "tydzien" : jawnyWidok ? widokZAdresu : ustawienia.view;
@@ -56,10 +56,7 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
     date,
     profil.weekStart,
   );
-  // Agenda potrzebuje 14 dni od `data`; tydzień zostaje dla dnia (zaczyna się nie później niż `data`)
-  const zakres = agenda
-    ? { from: tydzienLubWidok.from, to: addDays(date, 13) }
-    : tydzienLubWidok;
+  const zakres = tydzienLubWidok;
   // Odnowienia subskrypcji wczytuje tylko ta strona (Dziś ich nie wczytuje); równolegle z kalendarzem
   const [dane, odnowienia] = await Promise.all([
     loadCalendar(supabase, user.id, zakres, profil, undefined, { zeStatusami: true }),

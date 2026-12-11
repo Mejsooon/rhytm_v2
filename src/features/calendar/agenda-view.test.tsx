@@ -7,9 +7,10 @@ import { AgendaView } from "./agenda-view";
 import type { CategoryRow, RenewalItem } from "./load-calendar";
 import { trening } from "./fixtures";
 import type { Occurrence } from "./occurrences";
+import type { OccStatus, TodayBlock } from "@/features/today/status-model";
 import { addDays } from "./view-range";
 
-const dni = Array.from({ length: 14 }, (_, i) => addDays("2026-11-17", i));
+const dni = Array.from({ length: 7 }, (_, i) => addDays("2026-11-16", i));
 
 const kategorie: CategoryRow[] = [
   {
@@ -74,7 +75,7 @@ const NETFLIX: RenewalItem = {
 function wyrenderuj(nadpisz: Partial<Parameters<typeof AgendaView>[0]> = {}) {
   const onBlockClick = vi.fn();
   const onRenewalClick = vi.fn();
-  render(
+  const wynik = render(
     <AgendaView
       days={dni}
       occurrences={[]}
@@ -82,8 +83,8 @@ function wyrenderuj(nadpisz: Partial<Parameters<typeof AgendaView>[0]> = {}) {
       renewals={[]}
       categories={kategorie}
       tasks={[]}
+      statuses={new Map()}
       today="2026-11-17"
-      nowMinutes={0}
       clock="24"
       selectedKey={null}
       openRenewalKey={null}
@@ -92,20 +93,31 @@ function wyrenderuj(nadpisz: Partial<Parameters<typeof AgendaView>[0]> = {}) {
       {...nadpisz}
     />,
   );
-  return { onBlockClick, onRenewalClick };
+  return { ...wynik, onBlockClick, onRenewalClick };
 }
 
 describe("AgendaView", () => {
-  it("dni z wpisami jako sekcje; dziś z dopiskiem „· dziś”; dni bez wpisów pominięte", () => {
-    wyrenderuj({
-      occurrences: [wystapienie("b1", "2026-11-17", 540), wystapienie("b2", "2026-11-30", 600)],
+  it("agenda pokazuje 7 dni widocznego tygodnia; pusty tydzień → pusty stan", () => {
+    const { unmount } = wyrenderuj({
+      occurrences: [wystapienie("b1", "2026-11-17", 540), wystapienie("b2", "2026-11-22", 600)],
     });
-    const dzis = screen.getByTestId("agenda-2026-11-17");
-    expect(within(dzis).getByRole("heading", { name: "Wtorek · dziś" })).toBeInTheDocument();
-    expect(dzis).toHaveTextContent("17.11.2026");
-    expect(dzis).toHaveAttribute("aria-current", "date");
-    expect(within(screen.getByTestId("agenda-2026-11-30")).getByRole("heading", { name: "Poniedziałek" })).toBeInTheDocument();
-    expect(screen.queryByTestId("agenda-2026-11-18")).toBeNull();
+    expect(screen.getAllByTestId(/^agenda-/)).toHaveLength(7);
+    expect(within(screen.getByTestId("agenda-2026-11-17")).getByRole("heading", { name: "Wtorek · dziś" })).toBeInTheDocument();
+    expect(screen.queryByText(/Brak bloków/)).toBeNull();
+    unmount();
+    wyrenderuj();
+    expect(screen.getByText(/Brak bloków w tym tygodniu/)).toBeInTheDocument();
+  });
+
+  it("plakietka wiersza wg statusu z buildTodayBlocks", () => {
+    const st: [string, OccStatus][] = [["b1:2026-11-16", "missed"], ["b2:2026-11-16", "pending"], ["b3:2026-11-16", "done"]];
+    wyrenderuj({
+      occurrences: [wystapienie("b1", "2026-11-16", 480), wystapienie("b2", "2026-11-16", 600), wystapienie("b3", "2026-11-16", 720)],
+      statuses: new Map(st.map(([key, status]) => [key, { key, status } as TodayBlock])),
+    });
+    expect(screen.getByRole("button", { name: /^Wpis b1/ })).toHaveAccessibleName(/, Niezrobione$/);
+    expect(screen.getByRole("button", { name: /^Wpis b2/ })).toHaveAccessibleName(/, Do potwierdzenia$/);
+    expect(screen.getByRole("button", { name: /^Wpis b3/ })).toHaveTextContent("Zrobione");
   });
 
   it("wiersz: godziny, kropka kategorii, tytuł, postęp zadań i stan; klik woła onBlockClick z kluczem i wierszem", async () => {
@@ -114,7 +126,7 @@ describe("AgendaView", () => {
       tasks: [zadanie("t1", true), zadanie("t2", false), zadanie("t3", false)],
     });
     const wiersz = screen.getByRole("button", { name: /^Wpis b1/ });
-    expect(wiersz).toHaveTextContent("09:00–10:30Wpis b11/3Zaplanowane");
+    expect(wiersz).toHaveTextContent("Wpis b11/3Zaplanowane");
     expect(wiersz).toHaveAccessibleName("Wpis b1, Wtorek 17 listopada 09:00–10:30, Zaplanowane, zadania 1/3");
     expect(wiersz).toHaveAttribute("data-occurrence-key", "b1:2026-11-17");
     expect(wiersz.querySelector("span[aria-hidden]")).toHaveStyle({ background: "#0070f3" });
@@ -146,10 +158,5 @@ describe("AgendaView", () => {
     expect(wiersze[0]).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(wiersze[0]);
     expect(onRenewalClick).toHaveBeenCalledWith(NETFLIX, wiersze[0]);
-  });
-
-  it("bez wpisów pusty stan", () => {
-    wyrenderuj();
-    expect(screen.getByText("Brak bloków w tych 14 dniach. Kliknij „Dodaj blok”, żeby coś zaplanować.")).toBeInTheDocument();
   });
 });
