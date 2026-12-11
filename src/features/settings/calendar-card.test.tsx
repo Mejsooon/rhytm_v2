@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DOMYSLNE_USTAWIENIA } from "@/features/calendar/settings";
@@ -16,14 +16,14 @@ describe("CalendarSettingsCard", () => {
     render(<CalendarSettingsCard settings={DOMYSLNE_USTAWIENIA} />);
     fireEvent.click(screen.getByRole("radio", { name: "Miesiąc" }));
     expect(zapis).toHaveBeenCalledWith({ view: "miesiac" });
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Zapisano. Domyślny widok kalendarza: miesiąc"));
+    await waitFor(() => expect(within(screen.getByTestId("karta-widok")).getByRole("status")).toHaveTextContent("Zapisano. Domyślny widok kalendarza: miesiąc"));
   });
 
   it("po błędzie wraca poprzednia wartość", async () => {
     zapis.mockResolvedValue({ ok: false, message: "Nie udało się." });
     render(<CalendarSettingsCard settings={DOMYSLNE_USTAWIENIA} />);
     fireEvent.click(screen.getByRole("switch", { name: "Numery tygodni" }));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Nie udało się."));
+    await waitFor(() => expect(within(screen.getByTestId("karta-widok")).getByRole("status")).toHaveTextContent("Nie udało się."));
     expect(screen.getByRole("switch", { name: "Numery tygodni" })).toHaveAttribute("aria-checked", "true");
   });
 
@@ -39,5 +39,42 @@ describe("CalendarSettingsCard", () => {
     render(<CalendarSettingsCard settings={DOMYSLNE_USTAWIENIA} />);
     expect(screen.queryByText("Godziny siatki")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Siatka od" })).not.toBeInTheDocument();
+  });
+
+  describe("Potwierdzanie bloków", () => {
+    it.each([
+      ["Pytaj po końcu bloku", { confirmAsk: false }],
+      ["Wieczorne podsumowanie", { eveningSummary: false }],
+      ["Rutyny automatycznie", { autoRoutines: false }],
+    ])("przełącznik %s zapisuje swoje pole", async (nazwa, patch) => {
+      zapis.mockResolvedValue({ ok: true });
+      render(<CalendarSettingsCard settings={DOMYSLNE_USTAWIENIA} />);
+      fireEvent.click(screen.getByRole("switch", { name: nazwa }));
+      expect(zapis).toHaveBeenCalledWith(patch);
+      await waitFor(() => expect(screen.getByRole("switch", { name: nazwa })).toHaveAttribute("aria-checked", "false"));
+    });
+
+    it("zmiana godziny podsumowania zapisuje minuty", async () => {
+      zapis.mockResolvedValue({ ok: true });
+      render(<CalendarSettingsCard settings={DOMYSLNE_USTAWIENIA} />);
+      fireEvent.click(screen.getByRole("button", { name: "Godzina podsumowania" }));
+      fireEvent.click(await screen.findByRole("option", { name: "20:00" }));
+      expect(zapis).toHaveBeenCalledWith({ eveningSummaryMin: 1200 });
+    });
+
+    it("przy wyłączonym podsumowaniu wybór godziny jest nieaktywny", () => {
+      render(<CalendarSettingsCard settings={{ ...DOMYSLNE_USTAWIENIA, eveningSummary: false }} />);
+      expect(screen.getByRole("button", { name: "Godzina podsumowania" })).toBeDisabled();
+    });
+
+    it("błąd zapisu cofa przełącznik", async () => {
+      zapis.mockResolvedValue({ ok: false, message: "Nie udało się." });
+      render(<CalendarSettingsCard settings={DOMYSLNE_USTAWIENIA} />);
+      fireEvent.click(screen.getByRole("switch", { name: "Rutyny automatycznie" }));
+      await waitFor(() =>
+        expect(within(screen.getByTestId("karta-potwierdzanie")).getByRole("status")).toHaveTextContent("Nie udało się."),
+      );
+      expect(screen.getByRole("switch", { name: "Rutyny automatycznie" })).toHaveAttribute("aria-checked", "true");
+    });
   });
 });

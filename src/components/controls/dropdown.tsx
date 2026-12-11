@@ -28,6 +28,7 @@ export function Dropdown<T extends string>({
   width,
   compact = false,
   variant = "menu",
+  disabled = false,
 }: {
   value: T | null;
   onChange: (v: T) => void;
@@ -39,6 +40,7 @@ export function Dropdown<T extends string>({
   compact?: boolean;
   // "select" = .dd z coss.css (pole formularza): ikona góra-dół i podpowiedź wybranej opcji w wyzwalaczu
   variant?: "menu" | "select";
+  disabled?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const [aktywny, setAktywny] = React.useState(0);
@@ -91,6 +93,7 @@ export function Dropdown<T extends string>({
           type="button"
           aria-label={ariaLabel}
           aria-haspopup="listbox"
+          disabled={disabled}
           style={width && !compact ? { width } : undefined}
           className={cn(
             FIELD,
