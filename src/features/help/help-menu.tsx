@@ -1,25 +1,23 @@
 "use client";
 
-// „Pomoc i opinie” w pasku bocznym wg S2Help: menu, okna pomocy i skróty „?” oraz ⌘⇧K.
+// „Pomoc i opinie” w pasku bocznym wg S2Help: menu, okna pomocy i skrót „?” (⌘⇧K obsługuje QuickAddHost).
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { CircleHelp } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Bug, CircleCheckBig, CircleHelp, Keyboard, MessageCircle, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
+import { Button, Kbd } from "@/components/controls";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
-  ActionPopover,
-  Button,
-  FormDialog,
-  Kbd,
-  MENU_ITEM,
-  MENU_LABEL,
-  MENU_SEPARATOR,
-  StatusBadge,
-} from "@/components/controls";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { setFirstStepsHidden } from "@/features/today/actions";
-import { quickHref } from "@/features/today/quick-request";
-import { cn } from "@/lib/utils";
+import { FIRST_STEP_KEYS } from "@/features/today/first-steps-model";
 import { firstStepsCount } from "./actions";
 import { FeedbackDialog, type FeedbackKind } from "./feedback-dialog";
 import { WERSJA } from "./version";
@@ -28,12 +26,16 @@ const SKROTY: [string, string][] = [
   ["Szukaj", "Ctrl K"],
   ["Szybkie dodawanie", "Ctrl ⇧ K"],
   ["Schowaj pasek boczny", "Ctrl \\"],
+  ["Widok dnia / tygodnia / miesiąca (Kalendarz)", "D / W / M"],
   ["Zmień nazwę strony", "F2"],
   ["Ta lista", "?"],
 ];
 
 // „Co nowego”: dopisuj na górze przy większych zmianach
 export const NOWOSCI = [
+  { data: "11.12.2026", tytul: "Nowy ekran Dziś", opis: "Tryby dnia, szybkie dodawanie, przenoszenie bloków i podsumowanie dnia." },
+  { data: "10.12.2026", tytul: "Bez widoku telefonu", opis: "Rhytm jest teraz dopracowywany na laptopa; telefon wróci osobno." },
+  { data: "08.12.2026", tytul: "Dziś z potwierdzaniem bloków", opis: "Zakończone bloki czekają na Twoje „zrobione” lub „pominięte”." },
   { data: "27.11.2026", tytul: "Kosz i nowe Ustawienia", opis: "Przywracanie usuniętych stron i wierszy, ustawienia sejfu." },
   { data: "24.11.2026", tytul: "Subskrypcje z odnowieniami w kalendarzu", opis: "Nowy szablon strony. Przypomnienie dzień przed odnowieniem." },
   { data: "22.11.2026", tytul: "Strony 2.0", opis: "Filtr, sortowanie, karty i podsumowania w każdej tabeli." },
@@ -48,7 +50,6 @@ type Okno = "skroty" | "nowosci" | FeedbackKind | null;
 
 export function HelpMenu({ email, compact = false }: { email: string; compact?: boolean }) {
   const router = useRouter();
-  const sciezka = usePathname();
   const [menu, setMenu] = React.useState(false);
   const [okno, setOkno] = React.useState<Okno>(null);
   const [kroki, setKroki] = React.useState<number | null>(null);
@@ -62,15 +63,10 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
         e.preventDefault();
         setOkno("skroty");
       }
-      // Na Dziś ⌘⇧K obsługuje sam ekran
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "k" && sciezka !== "/dzis") {
-        e.preventDefault();
-        router.push(quickHref("dodaj"));
-      }
     }
     window.addEventListener("keydown", klawisz);
     return () => window.removeEventListener("keydown", klawisz);
-  }, [router, sciezka]);
+  }, []);
 
   function przelaczMenu(otwarte: boolean) {
     setMenu(otwarte);
@@ -106,23 +102,24 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
   }
 
   const zamknij = () => setOkno(null);
-  const stopka = (
-    <Button variant="primary" onClick={zamknij}>
-      Zamknij
-    </Button>
+  const naglowek = (tytul: string, opis: string) => (
+    <div className="px-5 pt-5 pb-1 pr-14">
+      <DialogTitle className="font-medium tracking-[-0.01em]">{tytul}</DialogTitle>
+      <p className="m-0 text-[13px] leading-[18px] text-muted-foreground">{opis}</p>
+    </div>
   );
+  const stopka = (
+    <div className="flex justify-end gap-2 border-t border-border-soft px-5 py-3.5">
+      <Button onClick={zamknij}>Zamknij</Button>
+    </div>
+  );
+  const pozycja = "h-9 gap-2.5 rounded-md px-2.5 text-sm text-foreground";
 
   return (
     <>
-      <ActionPopover
-        open={menu}
-        onOpenChange={przelaczMenu}
-        side="top"
-        width={240}
-        className="p-1"
-        ariaLabel="Pomoc i opinie"
-        trigger={
-          compact ? (
+      <DropdownMenu open={menu} onOpenChange={przelaczMenu}>
+        <DropdownMenuTrigger asChild>
+          {compact ? (
             <button
               type="button"
               aria-label="Pomoc i opinie"
@@ -139,37 +136,45 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
               <CircleHelp size={16} aria-hidden="true" />
               Pomoc i opinie
             </button>
-          )
-        }
-      >
-        <div className="flex flex-col">
-          <button type="button" className={MENU_ITEM} onClick={() => otworz("skroty")}>
-            Skróty klawiszowe<Kbd className="ml-auto">?</Kbd>
-          </button>
-          <button type="button" className={MENU_ITEM} onClick={() => otworz("nowosci")}>
+          )}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top" align="start" aria-label="Pomoc i opinie" className="w-72 rounded-[10px] p-1 shadow-pop">
+          <DropdownMenuItem className={pozycja} onSelect={() => otworz("skroty")}>
+            <Keyboard aria-hidden="true" />
+            Skróty klawiszowe
+            <Kbd className="ml-auto">?</Kbd>
+          </DropdownMenuItem>
+          <DropdownMenuItem className={pozycja} onSelect={() => otworz("nowosci")}>
+            <Sparkles aria-hidden="true" />
             Co nowego
             {nowe && (
-              <StatusBadge tone="green" className="ml-auto">
+              <span className="ml-auto inline-flex h-[22px] items-center rounded-[4px] bg-[#f6e7a6] px-2 text-xs font-medium text-[#3d3206]">
                 Nowe
-              </StatusBadge>
+              </span>
             )}
-          </button>
-          <button type="button" className={MENU_ITEM} onClick={() => void pierwszeKroki()}>
+          </DropdownMenuItem>
+          <DropdownMenuItem className={pozycja} onSelect={() => void pierwszeKroki()}>
+            <CircleCheckBig aria-hidden="true" />
             Pierwsze kroki
             {kroki !== null && (
-              <span className="ml-auto text-xs text-muted-foreground tabular-nums">{kroki} / 6</span>
+              <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                {/* Jak karta na Dziś: bez kroku „strona” */}
+                {kroki} / {FIRST_STEP_KEYS.filter((k) => k !== "strona").length}
+              </span>
             )}
-          </button>
-          <div className={MENU_SEPARATOR} />
-          <button type="button" className={MENU_ITEM} onClick={() => otworz("idea")}>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator className="mx-1.5 bg-black/[.07]" />
+          <DropdownMenuItem className={pozycja} onSelect={() => otworz("idea")}>
+            <MessageCircle aria-hidden="true" />
             Wyślij opinię
-          </button>
-          <button type="button" className={MENU_ITEM} onClick={() => otworz("bug")}>
+          </DropdownMenuItem>
+          <DropdownMenuItem className={pozycja} onSelect={() => otworz("bug")}>
+            <Bug aria-hidden="true" />
             Zgłoś błąd
-          </button>
-          <div className={MENU_SEPARATOR} />
-          <div className={cn(MENU_LABEL, "font-normal")}>
-            rhytm · wersja {WERSJA} ·{" "}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator className="mx-1.5 bg-black/[.07]" />
+          <div className="px-2.5 py-1.5 text-xs text-muted-foreground">
+            Rhytm · wersja {WERSJA} ·{" "}
             <Link href="/regulamin" className="underline">
               Regulamin
             </Link>{" "}
@@ -178,45 +183,46 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
               Prywatność
             </Link>
           </div>
-        </div>
-      </ActionPopover>
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       {okno === "skroty" && (
-        <FormDialog
-          open
-          onOpenChange={(o) => !o && zamknij()}
-          title="Skróty klawiszowe"
-          description="Na macOS zamiast Ctrl użyj ⌘."
-          footer={stopka}
-        >
-          <dl className="m-0">
-            {SKROTY.map(([nazwa, klawisze]) => (
-              <div key={nazwa} className="flex items-center justify-between border-t border-border-soft py-2.5 first:border-t-0">
-                <dt>{nazwa}</dt>
-                <dd className="m-0">
-                  <Kbd>{klawisze}</Kbd>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </FormDialog>
+        <Dialog open onOpenChange={(o) => !o && zamknij()}>
+          <DialogContent className="gap-0 p-0 sm:max-w-[520px]" aria-describedby={undefined}>
+            {naglowek("Skróty klawiszowe", "Na macOS zamiast Ctrl użyj ⌘.")}
+            <dl className="m-0 mt-2 px-5 pb-2">
+              {SKROTY.map(([nazwa, klawisze]) => (
+                <div key={nazwa} className="flex items-center justify-between gap-3 border-t border-border-soft py-2.5 first:border-t-0">
+                  <dt>{nazwa}</dt>
+                  <dd className="m-0">
+                    <Kbd>{klawisze}</Kbd>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {stopka}
+          </DialogContent>
+        </Dialog>
       )}
       {okno === "nowosci" && (
-        <FormDialog
-          open
-          onOpenChange={(o) => !o && zamknij()}
-          title="Co nowego"
-          description="Zmiany w rhytm z ostatnich tygodni."
-          footer={stopka}
-        >
-          {NOWOSCI.map((n) => (
-            <div key={n.data} className="flex flex-col">
-              <span className="text-xs text-muted-foreground tabular-nums">{n.data}</span>
-              <span className="font-medium">{n.tytul}</span>
-              <span className="text-xs text-muted-foreground">{n.opis}</span>
-            </div>
-          ))}
-        </FormDialog>
+        <Dialog open onOpenChange={(o) => !o && zamknij()}>
+          <DialogContent className="gap-0 p-0 sm:max-w-[520px]" aria-describedby={undefined}>
+            {naglowek("Co nowego", "Zmiany w rhytm z ostatnich tygodni.")}
+            <ol className="relative m-0 mt-2.5 max-h-[50vh] list-none overflow-y-auto py-0 pr-5 pb-2.5 pl-9 before:absolute before:top-3.5 before:bottom-5 before:left-6 before:w-px before:bg-black/[.07]">
+              {NOWOSCI.map((n) => (
+                <li
+                  key={n.data}
+                  className="relative flex flex-col gap-0.5 pt-2 pb-3 before:absolute before:top-[13px] before:-left-4 before:size-[9px] before:rounded-[3px] before:border-2 before:border-[#3f7350] before:bg-white"
+                >
+                  <span className="font-mono text-[11px] text-[#8a8a86] tabular-nums">{n.data}</span>
+                  <b className="font-semibold">{n.tytul}</b>
+                  <span className="text-[13px] leading-[18px] text-muted-foreground">{n.opis}</span>
+                </li>
+              ))}
+            </ol>
+            {stopka}
+          </DialogContent>
+        </Dialog>
       )}
       {(okno === "idea" || okno === "bug" || okno === "other") && (
         <FeedbackDialog kind={okno} email={email} onClose={zamknij} />

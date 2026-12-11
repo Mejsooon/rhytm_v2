@@ -43,6 +43,7 @@ vi.mock("./sidebar-state", () => ({
     children,
 }));
 vi.mock("@/features/search/command-menu", () => ({ CommandMenu: () => null }));
+vi.mock("./quick-add-host", () => ({ QuickAddHost: () => null }));
 vi.mock("@/features/plan/limit-dialog", () => ({ LimitDialog: () => null }));
 
 import { AppShell } from "./app-shell";

@@ -213,10 +213,15 @@ describe("TodayView — ?szybko=blok", () => {
     expect(replace).toHaveBeenCalledWith("/dzis");
   });
 
-  it("?szybko=dodaj otwiera szybkie dodawanie z tekstem z okna szukania", () => {
+  it("?szybko=dodaj prosi powłokę o szybkie dodawanie z tekstem z okna szukania", async () => {
     sessionStorage.setItem("rhytm_szybko", "bieg 10 km");
+    const sluchacz = vi.fn();
+    window.addEventListener("rhytm:szybko", sluchacz);
     render(<TodayView data={dane()} name="Mejson" openOnLoad="dodaj" />);
-    expect(screen.getByDisplayValue("bieg 10 km")).toBeInTheDocument();
+    await waitFor(() => expect(sluchacz).toHaveBeenCalledTimes(1));
+    window.removeEventListener("rhytm:szybko", sluchacz);
+    expect(sluchacz.mock.calls[0][0].detail).toEqual({ tekst: "bieg 10 km" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(sessionStorage.getItem("rhytm_szybko")).toBeNull();
   });
 
@@ -311,6 +316,39 @@ describe("TodayView — Przebieg dnia", () => {
     expect(undoFinishBlock).toHaveBeenCalledWith({ blockId: "r1", date: "2026-11-17", undo });
   });
 
+  it("błąd zapisu statusu bloku: toast z Ponów, Ponów woła akcję drugi raz", async () => {
+    const undo = { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] };
+    finishBlock.mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true, moved: 0, undo });
+    const d = pelne();
+    d.tasks = [zadanie("r-a", "r1", "2026-11-17", "Rozgrzewka", true, 1)];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ action: expect.objectContaining({ label: "Ponów" }) })));
+    const ponow = toast.error.mock.calls.at(-1)![1].action.onClick as () => void;
+    act(() => ponow());
+    await waitFor(() => expect(finishBlock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Bieg 10 km · zrobione, 40 min przed czasem", expect.anything()));
+  });
+
+  it("błąd odhaczenia w oknie „Zakończyć…?”: Ponów dokańcza odhaczenia i kończy blok", async () => {
+    const undo = { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] };
+    toggleTask.mockResolvedValueOnce({ ok: false }).mockResolvedValue({ ok: true });
+    finishBlock.mockResolvedValue({ ok: true, moved: 0, undo });
+    const d = pelne();
+    d.tasks = [zadanie("r-a", "r1", "2026-11-17", "Rozgrzewka", false, 1), zadanie("r-b", "r1", "2026-11-17", "Bieg", false, 2)];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    const okno = await screen.findByRole("dialog", { name: "Zakończyć „Bieg 10 km”?" });
+    await userEvent.click(within(okno).getByRole("button", { name: "Odhacz: Rozgrzewka" }));
+    await userEvent.click(within(okno).getByRole("button", { name: "Odhacz: Bieg" }));
+    await userEvent.click(within(okno).getByRole("button", { name: "Zakończ jako zrobiony" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(finishBlock).not.toHaveBeenCalled();
+    act(() => toast.error.mock.calls.at(-1)![1].action.onClick());
+    await waitFor(() => expect(finishBlock).toHaveBeenCalledTimes(1));
+    expect(toggleTask).toHaveBeenCalledTimes(3);
+  });
+
   it("zadanie odhaczone w oknie „Zakończyć…?” zapisuje się przed finishBlock, a „Cofnij” je odznacza", async () => {
     const undo = { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] };
     toggleTask.mockResolvedValue({ ok: true });
@@ -373,12 +411,6 @@ describe("TodayView — Przebieg dnia", () => {
       expect.objectContaining({ title: "Algebra", date: "2026-11-17", startMin: 11 * 60, durationMin: 60 }),
     );
     await waitFor(() => expect(refresh).toHaveBeenCalled());
-  });
-
-  it("skrót Ctrl+Shift+K otwiera „Szybkie dodawanie”", async () => {
-    render(<TodayView data={dane()} name="Mejson" />);
-    await userEvent.keyboard("{Control>}{Shift>}K{/Shift}{/Control}");
-    expect(screen.getByRole("dialog", { name: "Szybkie dodawanie" })).toBeInTheDocument();
   });
 
   it("zegar co minutę; po północy jedno odświeżenie", () => {

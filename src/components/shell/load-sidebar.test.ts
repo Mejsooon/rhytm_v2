@@ -46,7 +46,7 @@ describe("loadSidebar", () => {
 
   it("nowe konto: bez liczników i bez przypiętych nawyków (zera ukryte)", async () => {
     const wynik = await loadSidebar(baza({}) as never, "u1", TERAZ);
-    expect(wynik).toEqual({ counts: {}, pinned: [] });
+    expect(wynik).toEqual({ counts: {}, pinned: [], hasHabits: false, today: "2026-12-03" });
   });
 
   it("„dziś” i tydzień liczy w strefie profilu", async () => {
@@ -62,7 +62,7 @@ describe("loadSidebar", () => {
       "2026-12-04",
       { wszystkieTreningi: true },
     );
-    expect(odhaczenia.gte).toHaveBeenCalledWith("date", "2026-12-01");
+    expect(odhaczenia.gte).toHaveBeenCalledWith("date", "2026-12-04");
     expect(odhaczenia.lte).toHaveBeenCalledWith("date", "2026-12-04");
   });
 
@@ -98,35 +98,81 @@ describe("loadSidebar", () => {
     expect(counts.nawyki).toBe("1/2");
   });
 
-  it("przypięte: % zaplanowanych dni miesiąca do dziś; bez planu 0% (bez dzielenia przez zero)", async () => {
+  it("przypięty nawyk: seria z odhaczeń sprzed miesiąca", async () => {
+    // odhaczenia od 40 dni wstecz do wczoraj (2.12), dziś (3.12) jeszcze nie
+    const odhaczenia = Array.from({ length: 40 }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 11, 2 - i));
+      return { habit_id: "a", date: d.toISOString().slice(0, 10) };
+    });
+    const habit_checks = fakeTable({ data: odhaczenia });
+    const { pinned } = await loadSidebar(
+      baza({
+        habits: fakeTable({ data: [nawyk("a", "Woda 2 l", { pinned: true }), nawyk("c", "Nieprzypięty")] }),
+        habit_schedules: fakeTable({ data: [wersja("a", "daily", "2026-01-01"), wersja("c", "daily", "2026-01-01")] }),
+        habit_checks,
+      }) as never,
+      "u1",
+      TERAZ,
+    );
+    expect(pinned).toEqual([{ id: "a", name: "Woda 2 l", streak: 40, doneToday: false, scheduledToday: true }]);
+    expect(habit_checks.in).toHaveBeenCalledWith("habit_id", ["a"]);
+    expect(habit_checks.gte).toHaveBeenCalledWith("date", "2025-12-02");
+  });
+
+  it("historia przypiętych czytana stronami: ponad 1000 wierszy wszystkie wliczone", async () => {
+    // 3 nawyki × 366 dni = 1098 wierszy: pełna pierwsza strona (1000) i reszta na drugiej
+    const wiersze = ["a", "b", "c"].flatMap((id) =>
+      Array.from({ length: 366 }, (_, i) => ({
+        habit_id: id,
+        date: new Date(Date.UTC(2026, 11, 3 - i)).toISOString().slice(0, 10),
+      })),
+    );
+    const habit_checks = fakeTable({ data: [], pages: [wiersze.slice(0, 1000), wiersze.slice(1000)] });
     const { pinned } = await loadSidebar(
       baza({
         habits: fakeTable({
-          data: [
-            nawyk("a", "Woda 2 l", { pinned: true }),
-            nawyk("b", "Bieganie", { pinned: true }),
-            nawyk("c", "Nieprzypięty"),
-            nawyk("d", "W archiwum", { pinned: true }),
-          ],
+          data: [nawyk("a", "A", { pinned: true }), nawyk("b", "B", { pinned: true }), nawyk("c", "C", { pinned: true })],
         }),
         habit_schedules: fakeTable({
-          data: [wersja("a", "daily"), wersja("b", "times_per_week"), wersja("c", "daily"), wersja("d", "paused")],
+          data: ["a", "b", "c"].map((id) => wersja(id, "daily", "2025-01-01")),
         }),
-        // 1–3 grudnia: Woda odhaczona 2 z 3 dni; listopad się nie liczy
-        habit_checks: fakeTable({
-          data: [
-            { habit_id: "a", date: "2026-12-01" },
-            { habit_id: "a", date: "2026-12-03" },
-          ],
+        habit_checks,
+      }) as never,
+      "u1",
+      TERAZ,
+    );
+    // nawyk „c” leży w całości na drugiej stronie (wiersze 732–1097)
+    expect(pinned.map((p) => p.streak)).toEqual([366, 366, 366]);
+    expect(habit_checks.range).toHaveBeenCalledWith(1000, 1999);
+  });
+
+  it("nawyk spoza planu na dziś ma scheduledToday: false", async () => {
+    // 3.12.2026 to czwartek; nawyk tylko w weekendy (6, 7)
+    const { pinned } = await loadSidebar(
+      baza({
+        habits: fakeTable({ data: [nawyk("a", "Długi spacer", { pinned: true })] }),
+        habit_schedules: fakeTable({
+          data: [{ habit_id: "a", valid_from: "2026-11-01", schedule_type: "weekdays", weekdays: [6, 7], times_per_week: null }],
         }),
       }) as never,
       "u1",
       TERAZ,
     );
-    expect(pinned).toEqual([
-      { id: "a", name: "Woda 2 l", percent: 67 },
-      { id: "b", name: "Bieganie", percent: 0 },
-    ]);
+    expect(pinned).toHaveLength(1);
+    expect(pinned[0].scheduledToday).toBe(false);
+  });
+
+  it("bez przypiętych, z aktywnymi nawykami: pinned [] i hasHabits true", async () => {
+    const { pinned, hasHabits } = await loadSidebar(
+      baza({
+        habits: fakeTable({ data: [nawyk("a", "Woda")] }),
+        habit_schedules: fakeTable({ data: [wersja("a", "daily")] }),
+      }) as never,
+      "u1",
+      TERAZ,
+    );
+    expect(pinned).toEqual([]);
+    expect(hasHabits).toBe(true);
   });
 
   it("Subskrypcje = aktywne wiersze, Hasła = liczba wpisów (tabele stron systemowych)", async () => {

@@ -13,6 +13,8 @@ import {
 import type { PageRow } from "@/features/pages/table-model";
 
 export type TodaySubscriptions = {
+  // liczba aktywnych subskrypcji (Ctrl K: „N aktywnych”)
+  active: number;
   monthly: number;
   yearly: number;
   byCategory: { name: string; amount: number }[];
@@ -66,6 +68,7 @@ export function summarizeSubscriptions(
 
   if (ileAktywnych === 0) return null;
   return {
+    active: ileAktywnych,
     monthly,
     yearly,
     byCategory: [...kategorie.entries()]

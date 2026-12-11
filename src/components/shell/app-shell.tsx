@@ -12,6 +12,7 @@ import { AppSidebar } from "./app-sidebar";
 import { loadSidebar } from "./load-sidebar";
 import { SidebarStateProvider } from "./sidebar-state";
 import { OfflineBar } from "./offline-bar";
+import { QuickAddHost } from "./quick-add-host";
 import { LimitDialog } from "@/features/plan/limit-dialog";
 import { loadPlan } from "@/features/plan/load-plan";
 
@@ -68,7 +69,7 @@ async function Powloka({
     loadPages(),
     loadPlan(supabase, user.id),
     // Liczniki to dodatek: nieoczekiwany błąd nie może zatrzymać całej aplikacji
-    loadSidebar(supabase, user.id).catch(() => ({ counts: {}, pinned: [] })),
+    loadSidebar(supabase, user.id).catch(() => ({ counts: {}, pinned: [], hasHabits: false, today: undefined })),
   ]);
   // Stan paska bocznego z ciasteczka — czytany na serwerze, żeby schowany pasek nie mignął po odświeżeniu
   const schowany = (await cookies()).get("rhytm_sidebar")?.value === "collapsed";
@@ -89,12 +90,15 @@ async function Powloka({
           plan={plan}
           counts={pasek.counts}
           pinned={pasek.pinned}
+          hasHabits={pasek.hasHabits}
+          today={pasek.today}
         />
         <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none bg-[#fafafa]">
           <OfflineBar />
           {children}
         </main>
         <CommandMenu />
+        <QuickAddHost />
         <LimitDialog />
       </SidebarStateProvider>
     </VaultProvider>

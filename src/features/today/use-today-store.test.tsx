@@ -105,7 +105,26 @@ describe("useTodayStore", () => {
     expect(result.current.data.tasks[0].done).toBe(false);
     expect(toastError).toHaveBeenCalledWith(
       "Nie udało się zapisać. Spróbuj ponownie.",
+      expect.objectContaining({ action: expect.objectContaining({ label: "Ponów" }) }),
     );
+  });
+
+  it("Ponów po nowych danych serwera nakłada zmianę dokładnie raz i jej nie gubi", async () => {
+    const dodaj: TodayChange = (d) => ({ ...d, tasks: [...d.tasks, zadanie("t2", false)] });
+    const akcja = vi.fn().mockResolvedValueOnce({ ok: false, message: "x" }).mockResolvedValue({ ok: true });
+    const d1 = dane([zadanie("t1", false)]);
+    const { result, rerender } = renderHook(({ d }) => useTodayStore(d), { initialProps: { d: d1 } });
+    await act(async () => {
+      await result.current.applyOptimistic(dodaj, akcja);
+    });
+    expect(result.current.data.tasks).toHaveLength(1);
+    // Przed kliknięciem „Ponów” przychodzą nowe dane serwera (np. po router.refresh innej akcji)
+    rerender({ d: dane([zadanie("t1", false)]) });
+    const ponow = toastError.mock.calls.at(-1)![1].action.onClick as () => void;
+    await act(async () => {
+      ponow();
+    });
+    expect(result.current.data.tasks.map((t) => t.id)).toEqual(["t1", "t2"]);
   });
 
   it("wyjątek akcji też cofa zmianę", async () => {

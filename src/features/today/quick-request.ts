@@ -1,6 +1,6 @@
-// Prośba o otwarcie okna na Dziś (z ⌘K i skrótów). Znacznik w sessionStorage sprawia, że sam adres
-// otwarty z zewnątrz nie utworzy treningu.
-export const QUICK_ACTIONS = ["blok", "dodaj", "trening", "aktywnosc", "nawyk"] as const;
+// Prośba o otwarcie okna na Dziś (z ⌘K, skrótów i pełnego formularza szybkiego dodawania). Znacznik
+// w sessionStorage sprawia, że sam adres otwarty z zewnątrz nie utworzy treningu.
+export const QUICK_ACTIONS = ["blok", "dodaj", "trening", "aktywnosc", "nawyk", "bieg", "sen"] as const;
 
 export type QuickAction = (typeof QUICK_ACTIONS)[number];
 

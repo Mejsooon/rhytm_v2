@@ -13,18 +13,22 @@ function Toaster(props: ToasterProps) {
       mobileOffset={{ bottom: "var(--toast-bottom)" }}
       className="toaster group"
       toastOptions={{
+        // 6 s: tyle czasu na „Cofnij” / „Ponów” (domyślne 4 s sonnera to za mało)
+        duration: 6000,
         classNames: {
           // .toast z coss.css; wersje z „!” przebijają własne style sonnera
           toast:
-            "items-center! gap-3! rounded-lg! border! border-border! py-3! pr-3! pl-4! text-sm! shadow-[var(--shadow-lg),0_16px_32px_-12px_rgba(0,0,0,.14)]!",
+            "items-center! gap-3! rounded-[8px]! border-0! py-2.5! pr-2.5! pl-4! text-[13.5px]! shadow-[0_10px_15px_-3px_rgba(0,0,0,.2)]!",
+          // Akcja („Cofnij”, „Ponów”) na jasnym tle przycisku, jak .tb w CMFeedback
+          actionButton: "h-7! rounded-[6px]! bg-white/[.14]! px-2.5! text-[13px]! font-medium! text-white! hover:bg-white/[.24]!",
         },
       }}
       style={
         {
-          "--normal-bg": "var(--background)",
-          "--normal-text": "var(--foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "12px",
+          "--normal-bg": "#18181b",
+          "--normal-text": "#fff",
+          "--normal-border": "#18181b",
+          "--border-radius": "8px",
         } as React.CSSProperties
       }
       {...props}

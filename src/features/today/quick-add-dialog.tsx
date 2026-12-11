@@ -1,16 +1,19 @@
 "use client";
 
-// Okno „Szybko dodaj” wg S2QuickAdd: jedno pole, podgląd „Rozpoznane”, przykłady.
-// Enter zapisuje istniejącą akcją modułu, Esc zamyka.
+// Okno „Szybkie dodawanie” wg CMPanelQuick: jedno pole, karta „Rozpoznane”, przykłady.
+// Enter zapisuje istniejącą akcją modułu, Esc zamyka. Otwiera je powłoka (QuickAddHost) nad każdym ekranem.
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Info, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button, Chip, Kbd } from "@/components/controls";
+import { Kbd, StatusBadge } from "@/components/controls";
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { createBlock } from "@/features/calendar/actions";
+import { DNI_SKROT } from "@/features/calendar/pl";
+import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { createHabit, saveSleepLog } from "@/features/habits/actions";
 import type { SleepLog } from "@/features/habits/sleep";
 import { createGymSession, saveRun } from "@/features/sport/actions";
@@ -30,13 +33,14 @@ const PRZYKLADY = [
   "nawyk woda 2 l",
 ];
 
-const TYPY: Record<QuickAdd["type"], { nazwa: string; zapisz: string; kolor: string; opis: string }> = {
-  run: { nazwa: "Bieg", zapisz: "Zapisz bieg", kolor: "bg-[rgba(245,158,11,.14)] text-[#b45309]", opis: "Zapiszemy jako zaplanowany bieg w Sporcie i w kalendarzu. Czas i tempo uzupełnisz po treningu." },
-  gym: { nazwa: "Siłownia", zapisz: "Zaplanuj trening", kolor: "bg-black/[.06] text-[#404040]", opis: "Zaplanujemy trening. W dniu treningu klikniesz Rozpocznij i odhaczysz serie." },
-  other: { nazwa: "Aktywność", zapisz: "Zapisz trening", kolor: "bg-black/[.06] text-[#404040]", opis: "Zapiszemy jako trening w Sporcie, w jej kolorze." },
-  sleep: { nazwa: "Sen", zapisz: "Zapisz sen", kolor: "bg-[rgba(79,70,229,.1)] text-[#4338ca]", opis: "Zapiszemy jako ostatnią noc w Nawykach i śnie." },
-  habit: { nazwa: "Nawyk", zapisz: "Dodaj nawyk", kolor: "bg-success-soft text-success", opis: "Dodamy nowy nawyk do odhaczania na ekranie Dziś." },
-  block: { nazwa: "Blok", zapisz: "Zapisz blok", kolor: "bg-black/[.05] text-muted-foreground", opis: "Zapiszemy jako blok w kalendarzu. Kategorię i zadania dodasz w dymku bloku." },
+// Nazwa, litera i kolor ikony typu wg CMPanelQuick; opis mówi, gdzie naprawdę trafi wpis
+const TYPY: Record<QuickAdd["type"], { nazwa: string; litera: string; kolor: string; opis: string }> = {
+  run: { nazwa: "Bieg", litera: "B", kolor: "bg-[#fff1e8] text-[#9a3412]", opis: "Zapiszemy jako zaplanowany bieg w Sporcie i w kalendarzu. Czas i tempo uzupełnisz po treningu." },
+  gym: { nazwa: "Trening siłowy", litera: "S", kolor: "bg-[#f4f4f5] text-[#3f3f46]", opis: "Zaplanujemy trening. W dniu treningu klikniesz Rozpocznij i odhaczysz serie." },
+  other: { nazwa: "Aktywność", litera: "A", kolor: "bg-[#f4f4f5] text-[#3f3f46]", opis: "Zapiszemy jako trening w Sporcie, w jej kolorze." },
+  sleep: { nazwa: "Sen", litera: "Z", kolor: "bg-[#eef2fd] text-[#2643a8]", opis: "Zapiszemy jako ostatnią noc w Nawykach i śnie." },
+  habit: { nazwa: "Nawyk", litera: "N", kolor: "bg-[#ecf5ee] text-[#2f5239]", opis: "Dodamy nowy nawyk do odhaczania na ekranie Dziś." },
+  block: { nazwa: "Blok", litera: "▦", kolor: "bg-[#ecf8f0] text-[#14532d]", opis: "Zapiszemy jako blok w kalendarzu. Kategorię i zadania dodasz w dymku bloku." },
 };
 
 const gg = (min: number) =>
@@ -51,6 +55,7 @@ export function QuickAddDialog({
   onFullForm,
   onClose,
   initialText = "",
+  wczytuje = false,
 }: {
   today: IsoDate;
   nowMin: number;
@@ -62,6 +67,8 @@ export function QuickAddDialog({
   onClose: () => void;
   // Tekst wpisany wcześniej w oknie szukania
   initialText?: string;
+  // Dane okna (dziś, szablony, rodzaje) jeszcze nie doszły: pole działa, zapis i rozpoznanie czekają
+  wczytuje?: boolean;
 }) {
   const router = useRouter();
   const [tekst, setTekst] = useState(initialText);
@@ -83,10 +90,12 @@ export function QuickAddDialog({
   const dlugosc = p.endMin === null || p.startMin === null ? null : (p.endMin - p.startMin + 1440) % 1440;
   const czas = dlugosc === null ? "—" : `${Math.floor(dlugosc / 60)} h${dlugosc % 60 ? ` ${dlugosc % 60} min` : ""}`;
 
+  const nazwa = p.type === "other" ? p.activity!.name : typ.nazwa;
+  // „dziś, wt 17.11”, „jutro, śr 18.11”, „sb 21.11”
   const dzien =
     p.type === "sleep"
       ? "ostatnia noc"
-      : `${p.date === today ? "dziś " : ""}${p.date.slice(8, 10)}.${p.date.slice(5, 7)}`;
+      : `${p.date === today ? "dziś, " : p.date === addDays(today, 1) ? "jutro, " : ""}${DNI_SKROT[weekdayOf(p.date)]} ${p.date.slice(8, 10)}.${p.date.slice(5, 7)}`;
   const godziny =
     p.type === "habit"
       ? "—"
@@ -109,7 +118,7 @@ export function QuickAddDialog({
           : ["Czas trwania", czas];
 
   const puste = tekst.trim() === "";
-  const etykietaGodzin = p.type === "sleep" ? "Od – do" : p.endMin !== null ? "Godziny" : "Godzina";
+  const etykietaGodzin = p.type === "sleep" ? "Od–do" : p.endMin !== null ? "Godziny" : "Godzina";
   // Czego nie rozpoznano z tekstu (nawyk nie ma godziny)
   const braki = [
     ...(godziny === "—" && p.type !== "habit" ? [etykietaGodzin] : []),
@@ -117,7 +126,7 @@ export function QuickAddDialog({
   ].map((e) => e.toLowerCase());
 
   async function zapisz() {
-    if (puste || zapisuje.current) return;
+    if (puste || wczytuje || zapisuje.current) return;
     const brak =
       (p.type === "block" || p.type === "habit") && p.title === ""
         ? "Dopisz nazwę."
@@ -160,14 +169,18 @@ export function QuickAddDialog({
       showLimit(wynik);
       return;
     }
-    toast.success("Dodano");
+    toast.success(`Dodano: ${nazwa.toLowerCase()} · ${dzien}${godziny === "—" ? "" : `, ${godziny}`}`, { duration: 6000 });
     router.refresh();
     onClose();
   }
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent showCloseButton={false} aria-describedby={undefined} className="top-[111px] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[638px]">
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        className="top-[120px] w-[min(620px,calc(100%-32px))] translate-y-0 gap-0 overflow-hidden rounded-[10px] border-black/[.07] p-0 shadow-lg sm:max-w-[620px]"
+      >
         <DialogTitle className="sr-only">Szybkie dodawanie</DialogTitle>
         <form
           onSubmit={(e) => {
@@ -175,10 +188,8 @@ export function QuickAddDialog({
             void zapisz();
           }}
         >
-          <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-            <span aria-hidden="true" className="grid size-7 flex-none place-items-center rounded-lg bg-[#18181b] text-[#fde68a]">
-              <Plus size={15} strokeWidth={2.5} />
-            </span>
+          <div className="flex items-center gap-2.5 border-b border-black/[.07] px-4 py-3.5">
+            <Plus size={18} aria-hidden="true" className="flex-none text-[#52525b]" />
             <input
               autoFocus
               value={tekst}
@@ -186,77 +197,92 @@ export function QuickAddDialog({
                 setTekst(e.target.value);
                 setBlad("");
               }}
-              aria-label="Co dodać?"
-              placeholder="Np. bieg 10 km jutro 18:00"
+              aria-label="Co chcesz dodać?"
+              placeholder="Np. bieg 10 km jutro 7:00"
               maxLength={80}
-              className="min-w-0 flex-1 border-0 bg-transparent text-[17px] outline-none"
+              className="min-w-0 flex-1 border-0 bg-transparent text-base leading-6 outline-none"
             />
             <Kbd>esc</Kbd>
           </div>
 
-          <div className="flex flex-col gap-3 px-5 pt-4 pb-5">
-            {!puste && (
-              <>
-                <span className="text-xs font-medium text-muted-foreground">Rozpoznane</span>
-                <dl data-testid="rozumiem" role="status" aria-live="polite" className="m-0 grid grid-cols-4 divide-x divide-border overflow-hidden rounded-xl border border-border bg-[#fafafa]">
-                  {[
-                    ["Typ", p.type === "other" ? p.activity!.name : typ.nazwa],
-                    ["Dzień", dzien],
-                    [etykietaGodzin, godziny],
-                    czwarta,
-                  ].map(([etykieta, wartosc], i) => (
-                    <div key={etykieta} className="px-4 py-3.5">
-                      <dt className="text-[13px] font-medium text-[#52525b]">{etykieta}</dt>
-                      <dd className={`m-0 mt-1.5 flex items-center gap-2 text-base leading-[26px] tracking-[-.01em] tabular-nums ${wartosc === "—" ? "font-medium text-[#a1a1aa]" : "font-semibold"}`}>
-                        {i === 0 && (
-                          <span aria-hidden="true" className={`grid size-6 flex-none place-items-center rounded-[6px] text-xs font-semibold ${typ.kolor}`}>
-                            {wartosc[0]}
-                          </span>
-                        )}
-                        {wartosc}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="m-0 flex items-start gap-2 rounded-[10px] bg-brand-soft px-3 py-2.5 text-[13px] leading-[1.45] text-brand-foreground">
-                  <Info size={15} aria-hidden="true" className="mt-0.5 flex-none" />
-                  {p.type === "other" && p.activity ? `Zapiszemy jako trening „${p.activity.name}” w Sporcie, w jej kolorze.` : typ.opis}
-                </p>
-                {braki.length > 0 && (
-                  <p className="m-0 flex items-center gap-2 text-[13px] text-[#92400e]">
-                    <i aria-hidden="true" className="size-1.5 flex-none rounded-full bg-[#ea580c]" />
-                    {`Nie rozpoznano: ${braki.join(", ")}. Dopisz w tekście albo uzupełnij w pełnym formularzu.`}
-                  </p>
-                )}
-              </>
-            )}
-            {puste && <p className="m-0 pt-1.5 pb-0.5 text-sm leading-normal text-[#52525b]">Napisz, co chcesz dodać: bieg, trening, blok, sen albo nawyk. Dzień i godzinę rozpoznamy z tekstu.</p>}
-            {blad && (
-              <p role="alert" className="m-0 text-[13px] text-destructive-foreground">
-                {blad}
+          {!puste && wczytuje && (
+            <p role="status" className="mx-4 mt-3.5 mb-0 text-[13px] leading-[18px] text-muted-foreground">
+              Wczytuję…
+            </p>
+          )}
+          {!puste && !wczytuje && (
+            <div data-testid="rozumiem" role="status" aria-live="polite" className="mx-4 mt-3.5 rounded-lg border border-black/[.07] bg-black/[.02] px-3.5 py-3">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs text-muted-foreground">Rozpoznane</span>
+                <StatusBadge tone="green">{nazwa}</StatusBadge>
+              </div>
+              <dl className="m-0 grid grid-cols-4 gap-3">
+                {[
+                  ["Typ", nazwa],
+                  ["Dzień", dzien],
+                  [etykietaGodzin, godziny],
+                  czwarta,
+                ].map(([etykieta, wartosc], i) => (
+                  <div key={etykieta} className="min-w-0">
+                    <dt className="font-mono text-[10.5px] tracking-[.06em] text-[#71717a] uppercase">{etykieta}</dt>
+                    <dd className={`m-0 mt-0.5 flex items-center gap-1.5 overflow-hidden font-semibold text-ellipsis whitespace-nowrap tabular-nums ${wartosc === "—" ? "text-[#a1a1aa]" : ""}`}>
+                      {i === 0 && (
+                        <span aria-hidden="true" className={`grid size-[22px] flex-none place-items-center rounded-md text-[11px] font-bold ${typ.kolor}`}>
+                          {typ.litera}
+                        </span>
+                      )}
+                      {wartosc}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="m-0 mt-2.5 text-xs text-muted-foreground">
+                {p.type === "other" && p.activity ? `Zapiszemy jako trening „${p.activity.name}” w Sporcie, w jej kolorze.` : typ.opis}
               </p>
-            )}
-            <span className="text-xs font-medium text-muted-foreground">Przykłady</span>
-            <div className="flex flex-wrap gap-1.5">
+              {braki.length > 0 && (
+                <p className="m-0 mt-1.5 text-xs text-warning-foreground">
+                  {`Nie rozpoznano: ${braki.join(", ")}. Dopisz w tekście albo uzupełnij w pełnym formularzu.`}
+                </p>
+              )}
+            </div>
+          )}
+          {puste && (
+            <p className="mx-4 mt-3.5 mb-0 text-[13px] leading-[18px] text-muted-foreground">
+              Napisz, co chcesz dodać: bieg, trening, blok, sen albo nawyk. Dzień i godzinę rozpoznamy z tekstu.
+            </p>
+          )}
+          {blad && (
+            <p role="alert" className="mx-4 mt-2.5 mb-0 text-[13px] text-destructive-foreground">
+              {blad}
+            </p>
+          )}
+          <div className="px-4 pt-3.5">
+            <span className="text-xs text-muted-foreground">Przykłady</span>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
               {PRZYKLADY.map((x) => (
-                <Chip key={x} selected={x === tekst} onClick={() => setTekst(x)}>
+                <button
+                  key={x}
+                  type="button"
+                  aria-pressed={x === tekst}
+                  onClick={() => setTekst(x)}
+                  className="h-7 cursor-pointer rounded-md border border-black/10 bg-white px-2.5 text-[12.5px] font-medium text-[#3f3f46] hover:bg-black/[.04] aria-pressed:bg-black/[.06] aria-pressed:text-foreground"
+                >
                   {x}
-                </Chip>
+                </button>
               ))}
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-border bg-panel px-5 py-3.5">
-            <Button type="button" onClick={() => onFullForm(p.type)}>
+          <div className="mt-3.5 flex items-center gap-2.5 border-t border-black/[.07] bg-black/[.02] px-3 py-2.5">
+            <Button type="button" variant="ghost" size="sm" className="text-[13.5px] hover:bg-black/[.04]" disabled={wczytuje} onClick={() => onFullForm(p.type)}>
               Otwórz pełny formularz
             </Button>
-            <div className="flex items-center gap-2">
-              <Kbd>↵</Kbd>
-              <span className="text-xs text-muted-foreground">zapisz</span>
-              <Button type="submit" variant="primary" disabled={puste || pending}>
-                {puste ? "Zapisz" : typ.zapisz}
-              </Button>
-            </div>
+            <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Kbd>↵</Kbd> zapisz
+            </span>
+            <Button type="submit" size="sm" className="text-[13.5px]" disabled={puste || pending || wczytuje}>
+              {puste || wczytuje ? "Dodaj" : `Dodaj: ${nazwa.toLowerCase()}`}
+            </Button>
           </div>
         </form>
       </DialogContent>

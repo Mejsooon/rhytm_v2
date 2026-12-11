@@ -7,7 +7,7 @@ import { loadCalendar } from "@/features/calendar/load-calendar";
 import { expandOccurrences } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
 import { mapHabits } from "@/features/habits/load-habits";
-import { archivedSince, dayStats, type Checks } from "@/features/habits/model";
+import { archivedSince, canCheck, currentStreak, dayStats, type Checks } from "@/features/habits/model";
 import { rowActive, type PageField } from "@/features/pages/fields";
 import { weekStart } from "@/features/today/model";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -15,8 +15,12 @@ import type { Database } from "@/types/database";
 
 export type SidebarData = {
   counts: { kalendarz?: number; sport?: number; nawyki?: string; subskrypcje?: number; hasla?: number };
-  // % zaplanowanych dni tego miesiąca (do dziś), w których nawyk odhaczono
-  pinned: { id: string; name: string; percent: number }[];
+  // seria: wartość z currentStreak (dni albo tygodnie); scheduledToday = można dziś odhaczyć
+  pinned: { id: string; name: string; streak: number; doneToday: boolean; scheduledToday: boolean }[];
+  // są aktywne nawyki (pusty stan grupy „Przypięte nawyki”)
+  hasHabits: boolean;
+  // dziś w strefie użytkownika (data odhaczeń z paska)
+  today: IsoDate;
 };
 
 export async function loadSidebar(
@@ -26,6 +30,7 @@ export async function loadSidebar(
 ): Promise<SidebarData> {
   const counts: SidebarData["counts"] = {};
   const pinned: SidebarData["pinned"] = [];
+  let hasHabits = false;
 
   const { data: p } = await supabase
     .from("profiles")
@@ -39,7 +44,6 @@ export async function loadSidebar(
   };
   const today = todayIso(profil.timezone, now);
   const koniecTygodnia = addDays(weekStart(today, profil.weekStart), 6);
-  const poczatekMiesiaca = `${today.slice(0, 8)}01` as IsoDate;
 
   const [kalendarz, nawykiRes, wersjeRes, odhaczeniaRes, systemoweRes] = await Promise.all([
     loadCalendar(supabase, userId, { from: today, to: koniecTygodnia }, profil, today, { wszystkieTreningi: true }).catch(
@@ -52,13 +56,8 @@ export async function loadSidebar(
       .order("created_at", { ascending: true })
       .order("id", { ascending: true }),
     supabase.from("habit_schedules").select("*").eq("user_id", userId).order("valid_from", { ascending: true }),
-    // shortcut: bez stronicowania (limit 1000 wierszy PostgREST = ponad 30 nawyków odhaczanych codziennie), wtedy czytać stronami jak loadChecks
-    supabase
-      .from("habit_checks")
-      .select("habit_id, date")
-      .eq("user_id", userId)
-      .gte("date", poczatekMiesiaca)
-      .lte("date", today),
+    // tylko dzisiejsze odhaczenia (licznik); historia serii przypiętych jest czytana niżej
+    supabase.from("habit_checks").select("habit_id, date").eq("user_id", userId).gte("date", today).lte("date", today),
     supabase
       .from("pages")
       .select("id, template_key")
@@ -87,20 +86,45 @@ export async function loadSidebar(
     );
     const dzis = dayStats(aktywne, checks, today, today);
     if (dzis.planned > 0) counts.nawyki = `${dzis.done}/${dzis.planned}`;
-    for (const h of aktywne) {
-      if (!h.pinned) continue;
-      let zrobione = 0;
-      let zaplanowane = 0;
-      for (let d = poczatekMiesiaca; d <= today; d = addDays(d, 1)) {
-        const dzien = dayStats([h], checks, d, today);
-        zrobione += dzien.done;
-        zaplanowane += dzien.planned;
+    hasHabits = aktywne.length > 0;
+    const przypiete = aktywne.filter((h) => h.pinned);
+    if (przypiete.length > 0) {
+      // PostgREST obcina odpowiedź do 1000 wierszy (wspólnie dla wszystkich przypiętych): czytamy stronami
+      const historia: { habit_id: string; date: IsoDate }[] = [];
+      let bladHistorii = false;
+      for (let od = 0; ; od += 1000) {
+        const { data, error } = await supabase
+          .from("habit_checks")
+          .select("habit_id, date")
+          .eq("user_id", userId)
+          .in("habit_id", przypiete.map((h) => h.id))
+          .gte("date", addDays(today, -366))
+          .lte("date", today)
+          .order("date", { ascending: true })
+          .order("habit_id", { ascending: true })
+          .range(od, od + 999);
+        if (error) {
+          bladHistorii = true;
+          break;
+        }
+        historia.push(...(data ?? []));
+        if ((data ?? []).length < 1000) break;
       }
-      pinned.push({
-        id: h.id,
-        name: h.name,
-        percent: zaplanowane === 0 ? 0 : Math.round((zrobione / zaplanowane) * 100),
-      });
+      const seria: Checks = new Map();
+      for (const c of bladHistorii ? [] : historia) {
+        const daty = seria.get(c.habit_id) ?? new Set<IsoDate>();
+        daty.add(c.date);
+        seria.set(c.habit_id, daty);
+      }
+      for (const h of przypiete) {
+        pinned.push({
+          id: h.id,
+          name: h.name,
+          streak: currentStreak(h, seria, today, profil.weekStart).value,
+          doneToday: checks.get(h.id)?.has(today) ?? false,
+          scheduledToday: canCheck(h, today, today),
+        });
+      }
     }
   }
 
@@ -142,5 +166,5 @@ export async function loadSidebar(
     }
   }
 
-  return { counts, pinned };
+  return { counts, pinned, hasHabits, today };
 }

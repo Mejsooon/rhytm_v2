@@ -1,13 +1,13 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-09 (Kalendarz na gotowych komponentach scalony `1ad4c50`, PR 52; Dziś na gotowych komponentach `e69bc80`; czekają na sprawdzenie przez Mejsona).
+Ostatnia aktualizacja: 2026-12-11 (Dziś część B gotowa na `feat/dzis-czesc-b`, PR do otwarcia; „Do decyzji” w `dziennik/2026-12-11.md`).
 
 ## Następny krok (start w nowym czacie)
 
 **Kierunek od 2026-12-10 (Mejson):** pełny redesign webu A–Z (tylko laptop) → aplikacja desktopowa w Electronie → telefon dopiero na końcu, osobnym projektem. Kod i makiety telefonu usunięte i scalone (PR 57, `a50280e`); „Do decyzji” w `dziennik/2026-12-10.md`. Wszystko poniżej o telefonie (etap 6 część 2b, pakiety telefonu) jest nieaktualne.
 
 0. **Makiety:** wiążąca kanwa „Rhytm Data Design” (`9fcc947b-…`), komplet 114 ekranów w `docs/design/mockups` (od 10.12).
-00. **Dziś wg „Rhytm Data Design”, część A** scalone 11.12 (PR 60): ekran Dziś z trybami i oknami; migracja `20261217100000_status_czesciowo.sql` do puszczenia przez Mejsona (`pnpm exec supabase db push --remote` na `main`). Dalej: część B (pasek boczny, panele powłoki, komunikaty, 500), potem kolejne sekcje A–Z. Sport część A porzucony 11.12, kod na `origin/feat/sport-shadcn` (do odzyskania: migracja `runs.feeling`, `restoreSession`, komponenty `dropdown-menu`/`alert`/`item`/`timeline`).
+00. **Dziś wg „Rhytm Data Design”, część A** scalone 11.12 (PR 60): ekran Dziś z trybami i oknami; migracja `20261217100000_status_czesciowo.sql` do puszczenia przez Mejsona (`pnpm exec supabase db push --remote` na `main`). Część B (przypięte nawyki w pasku, powiadomienia, pomoc, szybkie dodawanie nad każdym ekranem, Ctrl K z kontekstem, toasty/offline/„Ponów”, strona 500) gotowa 11.12 na `feat/dzis-czesc-b` (bez migracji), PR do otwarcia; scalenie po „scal do main”. Dalej: kolejne sekcje A–Z na sygnał Mejsona. Sport część A porzucony 11.12, kod na `origin/feat/sport-shadcn` (do odzyskania: migracja `runs.feeling`, `restoreSession`, komponenty `dropdown-menu`/`alert`/`item`/`timeline`).
 01. **Szybsze testy (PR 54) i szybsze e2e (PR 56)** scalone 10.12: unit ok. 55–85 s, e2e ok. 5 min.
 
 0. **Dziś i Kalendarz na gotowych komponentach scalone** (PR 50 `e69bc80`, PR 52 `1ad4c50`). Czekają na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji” z `dziennik/2026-12-09.md`. Kolejne ekrany webu przechodzą na shadcn (`src/components/ui/`) przy swoich pakietach, na sygnał Mejsona.

@@ -1,0 +1,192 @@
+"use server";
+
+import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
+import { loadCalendar, loadCalendarProfile } from "@/features/calendar/load-calendar";
+import { expandOccurrences } from "@/features/calendar/occurrences";
+import { addDays } from "@/features/calendar/view-range";
+import { mapHabits } from "@/features/habits/load-habits";
+import { archivedSince, currentStreak, scheduleOn, type Checks } from "@/features/habits/model";
+import { describeSchedule, streakLabel } from "@/features/habits/text";
+import { formatMoney } from "@/features/pages/fields";
+import { rowsForm } from "@/features/pages/rows-label";
+import { loadTodaySubscriptions } from "@/features/today/load-subscriptions-card";
+import { createClient } from "@/lib/supabase/server";
+import { formatClockTime } from "@/lib/time/timezones";
+
+// Ctrl K przy pustym polu: dzisiejszy kontekst (bloki, treningi, nawyki z serią, moduły).
+// Tylko dane zalogowanego użytkownika (RLS + jawny filtr user_id). Moduł Hasła nigdy nie jest czytany.
+
+export type ContextGroup = {
+  scope: "cal" | "sport" | "hab" | "mod";
+  title: "Kalendarz" | "Sport" | "Nawyki" | "Moduły";
+  items: { title: string; meta: string; href: string }[];
+};
+export type ContextResult = { ok: true; groups: ContextGroup[] } | { ok: false; message: string };
+
+const BLOKI = 5;
+const SPORT = 3;
+const NAWYKI = 5;
+const DNI_ODHACZEN = 366;
+const DNI_ODNOWIENIA = 7;
+const RODZAJ: Record<string, string> = { run: "bieg", gym: "siłownia", other: "aktywność" };
+
+export async function loadSearchContext(): Promise<ContextResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, message: "Zaloguj się ponownie." };
+
+  try {
+    const profil = await loadCalendarProfile(supabase, user.id);
+    const dzis = todayIso(profil.timezone);
+    const godzina = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, profil.clock);
+
+    const [kalendarz, nawykiRes, wersjeRes, szablonyRes, stronyRes, subskrypcje] = await Promise.all([
+      loadCalendar(supabase, user.id, { from: dzis, to: dzis }, profil, dzis, { wszystkieTreningi: true }),
+      supabase.from("habits").select("*").eq("user_id", user.id).order("created_at", { ascending: true }),
+      supabase.from("habit_schedules").select("*").eq("user_id", user.id).order("valid_from", { ascending: true }),
+      supabase
+        .from("workout_templates")
+        .select("id, name, workout_template_items(count)")
+        .eq("user_id", user.id)
+        .order("name", { ascending: true })
+        .limit(SPORT),
+      // Strony z katalogu (bez systemowych: Hasła i Subskrypcje), z liczbą wierszy
+      supabase
+        .from("pages")
+        .select("id, title, is_system, template_key, page_blocks(page_rows(count))")
+        .eq("user_id", user.id)
+        .eq("is_system", false)
+        .eq("hidden", false)
+        .is("deleted_at", null)
+        .is("page_blocks.deleted_at", null)
+        .is("page_blocks.page_rows.deleted_at", null)
+        .order("position", { ascending: true }),
+      loadTodaySubscriptions(),
+    ]);
+    if ([nawykiRes, wersjeRes, szablonyRes, stronyRes].some((w) => w.error)) {
+      return { ok: false, message: "Nie udało się wczytać kontekstu." };
+    }
+
+    const groups: ContextGroup[] = [];
+
+    // ---------- Kalendarz: dzisiejsze bloki ----------
+    const kategorie = new Map(kalendarz.categories.map((k) => [k.id, k.name]));
+    const bloki = expandOccurrences(kalendarz.blocks, kalendarz.exceptions, dzis, dzis)
+      .sort((a, b) => a.startMin - b.startMin)
+      .slice(0, BLOKI)
+      .map((o) => {
+        const kategoria = o.categoryId ? kategorie.get(o.categoryId) : undefined;
+        return {
+          title: o.title,
+          meta: `dziś ${godzina(o.startMin)}–${godzina((o.startMin + o.durationMin) % 1440)}${kategoria ? ` · ${kategoria}` : ""}`,
+          href: `/kalendarz?widok=dzien&data=${dzis}`,
+        };
+      });
+    if (bloki.length > 0) groups.push({ scope: "cal", title: "Kalendarz", items: bloki });
+
+    // ---------- Sport: dzisiejsze treningi, potem szablony siłowni ----------
+    const sport = kalendarz.sport
+      .filter((s) => s.date === dzis)
+      .map((s) => ({
+        title: s.title,
+        meta: `dziś ${godzina(s.startMin)} · ${RODZAJ[s.kind]}`,
+        href: !s.sessionId
+          ? `/sport/szablony/${s.templateId}`
+          : s.kind === "run"
+            ? `/sport?miesiac=${dzis.slice(0, 7)}&bieg=${s.sessionId}`
+            : s.kind === "other"
+              ? `/sport?miesiac=${dzis.slice(0, 7)}&wybrany=s:${s.sessionId}`
+              : `/sport/trening/${s.sessionId}`,
+      }));
+    for (const t of szablonyRes.data ?? []) {
+      const ile = t.workout_template_items?.[0]?.count ?? 0;
+      const forma = rowsForm(ile);
+      sport.push({
+        title: `Szablon ${t.name}`,
+        meta: `siłownia · ${ile} ${forma === "one" ? "ćwiczenie" : forma === "few" ? "ćwiczenia" : "ćwiczeń"}`,
+        href: `/sport/szablony/${t.id}`,
+      });
+    }
+    if (sport.length > 0) groups.push({ scope: "sport", title: "Sport", items: sport.slice(0, SPORT) });
+
+    // ---------- Nawyki: aktywne, malejąco po serii ----------
+    const aktywne = mapHabits(nawykiRes.data ?? [], wersjeRes.data ?? []).filter((h) => archivedSince(h, dzis) === null);
+    if (aktywne.length > 0) {
+      // PostgREST obcina odpowiedź do 1000 wierszy: czytamy stronami
+      const historia: { habit_id: string; date: IsoDate }[] = [];
+      for (let od = 0; ; od += 1000) {
+        const { data, error } = await supabase
+          .from("habit_checks")
+          .select("habit_id, date")
+          .eq("user_id", user.id)
+          .in("habit_id", aktywne.map((h) => h.id))
+          .gte("date", addDays(dzis, -DNI_ODHACZEN))
+          .lte("date", dzis)
+          .order("date", { ascending: true })
+          .order("habit_id", { ascending: true })
+          .range(od, od + 999);
+        if (error) return { ok: false, message: "Nie udało się wczytać kontekstu." };
+        historia.push(...(data ?? []));
+        if ((data ?? []).length < 1000) break;
+      }
+      const odhaczenia: Checks = new Map();
+      for (const c of historia) {
+        const daty = odhaczenia.get(c.habit_id) ?? new Set<IsoDate>();
+        daty.add(c.date);
+        odhaczenia.set(c.habit_id, daty);
+      }
+      const nawyki = aktywne
+        .map((h) => ({ h, seria: currentStreak(h, odhaczenia, dzis, profil.weekStart) }))
+        // tygodnie liczymy jak 7 dni, żeby porównać serie obu rodzajów
+        .sort((a, b) => b.seria.value * (b.seria.unit === "weeks" ? 7 : 1) - a.seria.value * (a.seria.unit === "weeks" ? 7 : 1))
+        .slice(0, NAWYKI)
+        .map(({ h, seria }) => {
+          const wersja = scheduleOn(h, dzis);
+          return {
+            title: h.name,
+            meta: `${wersja ? `${describeSchedule(wersja)} · ` : ""}seria ${streakLabel(seria)}`,
+            href: `/nawyki/${h.id}`,
+          };
+        });
+      groups.push({ scope: "hab", title: "Nawyki", items: nawyki });
+    }
+
+    // ---------- Moduły: Subskrypcje z najbliższym odnowieniem, potem strony użytkownika ----------
+    const moduly: ContextGroup["items"] = [];
+    if (subskrypcje && subskrypcje !== "empty") {
+      const n = subskrypcje.active;
+      const forma = rowsForm(n);
+      moduly.push({
+        title: "Subskrypcje",
+        meta: `${n} ${forma === "one" ? "aktywna" : forma === "few" ? "aktywne" : "aktywnych"} · ${formatMoney(subskrypcje.monthly)} zł / mies.`,
+        href: "/subskrypcje",
+      });
+      const nast = subskrypcje.next;
+      const dni = nast ? Math.round((Date.parse(nast.date) - Date.parse(dzis)) / 86_400_000) : -1;
+      if (nast && dni >= 0 && dni <= DNI_ODNOWIENIA) {
+        moduly.push({
+          title: nast.title.trim() === "" ? "Subskrypcja" : nast.title,
+          meta: `Subskrypcje${nast.amount !== null ? ` · ${formatMoney(nast.amount)} zł` : ""} · odnowienie ${dni === 0 ? "dziś" : dni === 1 ? "jutro" : `za ${dni} dni`}`,
+          href: "/subskrypcje",
+        });
+      }
+    }
+    // Strona systemowa odrzucana jeszcze raz po stronie serwera aplikacji (obrona w głąb)
+    for (const s of (stronyRes.data ?? []).filter((s) => !s.is_system && s.template_key !== "passwords")) {
+      const n = (s.page_blocks ?? []).reduce((suma, b) => suma + (b.page_rows ?? []).reduce((m, r) => m + (r.count ?? 0), 0), 0);
+      const forma = rowsForm(n);
+      moduly.push({
+        title: s.title.trim() === "" ? "Bez tytułu" : s.title,
+        meta: `${n} ${forma === "one" ? "pozycja" : forma === "few" ? "pozycje" : "pozycji"}`,
+        href: `/strony/${s.id}`,
+      });
+    }
+    if (moduly.length > 0) groups.push({ scope: "mod", title: "Moduły", items: moduly });
+
+    return { ok: true, groups };
+  } catch {
+    return { ok: false, message: "Nie udało się wczytać kontekstu." };
+  }
+}

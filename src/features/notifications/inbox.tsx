@@ -4,10 +4,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Activity, Bell, CalendarDays, CircleCheck, RefreshCw, Trophy } from "lucide-react";
+import { Activity, Bell, CalendarDays, CreditCard, ListChecks, Trophy } from "lucide-react";
 import { toast } from "sonner";
 
-import { ActionPopover, Button, StatusBadge } from "@/components/controls";
+import { ActionPopover, Button } from "@/components/controls";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { todayIso } from "@/components/controls/calendar-math";
 import { useInShell } from "@/components/shell/sidebar-state";
 import { cn } from "@/lib/utils";
@@ -31,16 +32,20 @@ const loadInbox = (): Promise<Inbox | null> =>
     .then((r) => (r.ok ? (r.json() as Promise<Inbox>) : null))
     .catch(() => null);
 
+// Kolory ikon wg CMPanelNotif (tło + znak); seria to wpis typu habit
+const NIEBIESKI = "bg-[#eef2fd] text-[#2643a8]";
+const FIOLETOWY = "bg-[#f3effe] text-[#5b21b6]";
+const POMARANCZOWY = "bg-[#fff1e8] text-[#9a3412]";
+const ZIELONY = "bg-[#ecf5ee] text-[#2f5239]";
+const ZOLTY = "bg-[#fdf4d7] text-[#7a5a06]";
 export const IKONY = {
-  block: { Ikona: CalendarDays, klasa: "bg-black/[.04] text-foreground" },
-  habit: { Ikona: CircleCheck, klasa: "bg-black/[.04] text-foreground" },
-  renewal: { Ikona: RefreshCw, klasa: "bg-[#fff7ed] text-[#c2410c]" },
-  // Makieta NWNotifications: trening to ikona tętna (Activity), nie hantla z briefu
-  sport: { Ikona: Activity, klasa: "bg-black/[.04] text-foreground" },
-  renewed: { Ikona: RefreshCw, klasa: "bg-[#fff7ed] text-[#c2410c]" },
-  record: { Ikona: Trophy, klasa: "bg-[#f0fdf4] text-[#15803d]" },
-  // Makieta NWNotifications: seria to wpis typu habit
-  streak: { Ikona: CircleCheck, klasa: "bg-black/[.04] text-foreground" },
+  block: { Ikona: CalendarDays, klasa: NIEBIESKI },
+  habit: { Ikona: ListChecks, klasa: ZIELONY },
+  renewal: { Ikona: CreditCard, klasa: FIOLETOWY },
+  sport: { Ikona: Activity, klasa: POMARANCZOWY },
+  renewed: { Ikona: CreditCard, klasa: FIOLETOWY },
+  record: { Ikona: Trophy, klasa: ZOLTY },
+  streak: { Ikona: ListChecks, klasa: ZIELONY },
 };
 // Rodzaj spoza listy (przyszły) dostaje dzwonek zamiast wyjątku
 const ikonaRodzaju = (kind: string) =>
@@ -135,7 +140,7 @@ function DzwonekPowloki() {
         setOtwarte(o);
         if (o) void wczytaj();
       }}
-      width={380}
+      width={410}
       ariaLabel="Powiadomienia"
       className="flex max-h-[min(560px,80vh)] flex-col overflow-hidden p-0"
       trigger={
@@ -160,30 +165,43 @@ function DzwonekPowloki() {
         </button>
       }
     >
-      <header className="flex flex-none items-center justify-between gap-2 px-4 pt-3">
-        <h2 className="m-0 text-sm font-semibold">Powiadomienia</h2>
-        <Button variant="ghost" size="xs" disabled={ile === 0} onClick={() => void oznacz(nieprzeczytane.map((w) => w.id))}>
-          Oznacz wszystkie jako przeczytane
-        </Button>
-      </header>
-      <div role="group" aria-label="Filtr powiadomień" className="flex flex-none gap-1 border-b border-border px-3 py-2">
-        {[false, true].map((nowe) => (
+      <header className="flex flex-none items-center justify-between gap-2 px-4 pt-3.5 pb-2">
+        <h2 className="m-0 text-[15px] font-medium">Powiadomienia</h2>
+        {ile > 0 && (
           <button
-            key={String(nowe)}
             type="button"
-            aria-pressed={tylkoNowe === nowe}
-            onClick={() => setTylkoNowe(nowe)}
-            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border-0 bg-transparent px-2.5 text-[13px] font-medium text-muted-foreground outline-none focus-visible:shadow-focus aria-pressed:bg-black/[.06] aria-pressed:text-foreground"
+            onClick={() => void oznacz(nieprzeczytane.map((w) => w.id))}
+            className="cursor-pointer border-0 bg-transparent p-0 text-[12.5px] font-medium text-muted-foreground underline decoration-[#d4d4d8] underline-offset-[3px] outline-none hover:text-foreground focus-visible:shadow-focus"
           >
-            {nowe ? "Nieprzeczytane" : "Wszystkie"}
-            {nowe && <StatusBadge tone="gray">{ile}</StatusBadge>}
+            Oznacz wszystkie jako przeczytane
           </button>
-        ))}
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+        )}
+      </header>
+      <Tabs value={tylkoNowe ? "nowe" : "wszystkie"} onValueChange={(v) => setTylkoNowe(v === "nowe")} className="flex-none gap-0">
+        <TabsList aria-label="Filtr powiadomień" className="mx-4 h-8 w-auto gap-0 overflow-hidden rounded-[6px] border border-input bg-white p-0 shadow-xs group-data-[orientation=horizontal]/tabs:h-8">
+          {[
+            ["wszystkie", "Wszystkie"],
+            ["nowe", "Nieprzeczytane"],
+          ].map(([wartosc, etykieta]) => (
+            <TabsTrigger
+              key={wartosc}
+              value={wartosc}
+              className="h-8 rounded-none border-0 border-l border-input px-3 text-sm text-muted-foreground first:border-l-0 data-[state=active]:bg-black/[.06] data-[state=active]:text-foreground data-[state=active]:shadow-none dark:data-[state=active]:bg-black/[.06]"
+            >
+              {etykieta}
+              {wartosc === "nowe" && ile > 0 && (
+                <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] bg-foreground px-1.5 font-mono text-[11px] font-medium text-white tabular-nums">
+                  {ile}
+                </span>
+              )}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pt-1.5 pb-2">
         {grupy.map(([grupa, lista]) => (
           <React.Fragment key={grupa}>
-            <div className="px-4 pt-3 pb-1.5 text-xs font-medium text-muted-foreground">{grupa}</div>
+            <div className="px-2 pt-2.5 pb-1 font-mono text-[10.5px] tracking-[.07em] text-[#71717a] uppercase">{grupa}</div>
             {lista.map((w) => {
               const { Ikona, klasa } = ikonaRodzaju(w.kind);
               return (
@@ -191,18 +209,26 @@ function DzwonekPowloki() {
                   key={w.id}
                   type="button"
                   onClick={() => otworz(w)}
-                  className="flex w-full cursor-pointer gap-3 border-0 border-t border-border-soft bg-transparent px-4 py-3 text-left text-sm text-foreground outline-none hover:bg-panel focus-visible:bg-panel"
+                  className={cn(
+                    "flex w-full cursor-pointer items-center gap-3 rounded-[6px] border-0 py-2.5 pr-2.5 pl-2 text-left text-sm text-foreground outline-none hover:bg-black/[.04] focus-visible:bg-black/[.04]",
+                    w.read ? "bg-transparent" : "bg-[rgba(208,104,42,.04)]",
+                  )}
                 >
-                  <span aria-hidden="true" className={cn("grid size-8 flex-none place-items-center rounded-[8px]", klasa)}>
+                  <span aria-hidden="true" className={cn("grid size-8 flex-none place-items-center rounded-[6px]", klasa)}>
                     <Ikona size={16} />
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className={w.read ? "font-medium" : "font-semibold"}>{w.title}</span>
-                    <span className="text-xs text-muted-foreground">{w.body}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block", w.read ? "font-medium text-[#3f3f46]" : "font-semibold")}>{w.title}</span>
+                    <span className="mt-px block text-xs leading-4 text-[#71717a]">{w.body}</span>
                   </span>
-                  <span className="flex flex-none flex-col items-end gap-1.5">
-                    <span className="text-xs text-muted-foreground tabular-nums">{kiedy(w.createdAt)}</span>
-                    {!w.read && <span role="img" aria-label="nieprzeczytane" className="size-2 rounded-full bg-info-foreground" />}
+                  <span className="flex flex-none items-center gap-2">
+                    <span className="font-mono text-[11px] text-[#8a8a86] tabular-nums">{kiedy(w.createdAt)}</span>
+                    {/* Kropka zajmuje miejsce także po przeczytaniu, żeby godziny się nie przesuwały */}
+                    {w.read ? (
+                      <span aria-hidden="true" className="size-2" />
+                    ) : (
+                      <span role="img" aria-label="nieprzeczytane" className="size-2 rounded-[2px] bg-[#d0682a]" />
+                    )}
                   </span>
                 </button>
               );
@@ -211,11 +237,14 @@ function DzwonekPowloki() {
         ))}
         {grupy.length === 0 &&
           (dane ? (
-            <div className="flex flex-col items-center gap-1 px-6 py-8 text-center">
-              <b className="font-medium">
+            <div className="flex flex-col items-center gap-1 px-7 pt-10 pb-11 text-center">
+              <span aria-hidden="true" className="grid size-11 place-items-center rounded-[8px] bg-black/[.04] text-muted-foreground">
+                <Bell size={20} />
+              </span>
+              <b className="mt-2 text-[15px] font-semibold">
                 {wszystkie.length > 0 ? "Wszystko przeczytane" : "Nie masz jeszcze powiadomień"}
               </b>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-[13px] leading-[18px] text-muted-foreground">
                 {wszystkie.length > 0
                   ? "Nowe przypomnienia o blokach, nawykach i odnowieniach pojawią się tutaj."
                   : "Tu zobaczysz przypomnienia o blokach, nawykach, odnowieniach subskrypcji i nowe rekordy."}
@@ -227,7 +256,7 @@ function DzwonekPowloki() {
             </p>
           ))}
       </div>
-      <footer className="flex flex-none items-center justify-between gap-2 border-t border-border bg-black/[.025] px-4 py-2">
+      <footer className="flex flex-none items-center justify-between gap-2 border-t border-border bg-black/[.02] py-2 pr-2 pl-4">
         <span className="text-xs text-muted-foreground">Starsze niż 30 dni znikają same.</span>
         <Button asChild variant="ghost" size="xs">
           <Link href="/ustawienia/powiadomienia" onClick={() => setOtwarte(false)}>

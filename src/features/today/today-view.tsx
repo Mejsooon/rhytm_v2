@@ -107,20 +107,6 @@ export function TodayView({
   }, [timezone, today, router]);
   // Okno dodawania otwarte z menu, skrótu albo adresu
   const [okno, setOkno] = useState<AddWindow>(null);
-  // Skrót Ctrl/⌘+Shift+K: „Szybko dodaj”
-  useEffect(() => {
-    const klawisz = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setOkno("szybko");
-      }
-    };
-    window.addEventListener("keydown", klawisz);
-    return () => window.removeEventListener("keydown", klawisz);
-  }, []);
-
-  // Tekst z „Szybko dodaj „…”” w oknie szukania
-  const [tekstSzybki, setTekstSzybki] = useState("");
   // Otwarte okno nowego bloku (dane startowe) albo null
   const [nowyBlok, setNowyBlok] = useState<BlockDialogInitial | null>(null);
   // Otwarte okno nowego nawyku
@@ -181,10 +167,11 @@ export function TodayView({
     if (openOnLoad === "blok") {
       otworzNowyBlok();
     } else if (openOnLoad === "dodaj") {
-      if (prosba !== null) setTekstSzybki(prosba);
-      setOkno("szybko");
-    } else if (openOnLoad === "aktywnosc") {
-      setOkno("aktywnosc");
+      // Szybkie dodawanie to okno powłoki (QuickAddHost), z tekstem z okna szukania. Po bieżącym kroku,
+      // bo przy pełnym ładowaniu strony efekt powłoki (nasłuch) rusza po efektach ekranu
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: { tekst: prosba ?? "" } })));
+    } else if (openOnLoad === "aktywnosc" || openOnLoad === "bieg" || openOnLoad === "sen") {
+      setOkno(openOnLoad);
     } else if (openOnLoad === "nawyk") {
       setNowyNawyk(true);
     } else if (prosba !== null) {
@@ -274,7 +261,12 @@ export function TodayView({
   }
 
   // Status wystąpienia od razu na ekranie; błąd cofa zmianę z toastem (useTodayStore)
-  function zapiszStatus(b: TodayBlock, status: "done" | "partial" | "missed" | null, reason: MissReason | null) {
+  function zapiszStatus(
+    b: TodayBlock,
+    status: "done" | "partial" | "missed" | null,
+    reason: MissReason | null,
+    poPonowieniu?: () => void,
+  ) {
     const decidedAt = status === null ? null : new Date().toISOString();
     return applyOptimistic(
       (d) => ({
@@ -285,16 +277,18 @@ export function TodayView({
         ],
       }),
       () => setBlockStatus({ blockId: b.blockId, date: b.origDate, status, reason }),
+      poPonowieniu,
     );
   }
 
   // ✓ przy bloku do potwierdzenia albo „Pomiń blok” z menu „⋯”
   async function naStatus(b: TodayBlock, status: "done" | "missed") {
     const prev = poprzedni(b);
-    if (!(await zapiszStatus(b, status, null))) return;
     const tekst =
       status === "missed" ? `${b.title} · pominięty` : `${b.title}${b.day < today ? " (wczoraj)" : ""} · zrobione`;
-    oglos(tekst, () => void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null));
+    const poSukcesie = () => oglos(tekst, () => void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null));
+    if (!(await zapiszStatus(b, status, null, poSukcesie))) return;
+    poSukcesie();
   }
 
   // „Zakończ”: wszystkie zadania zrobione → od razu, inaczej okno „Zakończyć…?”
@@ -320,6 +314,28 @@ export function TodayView({
   ) {
     // Pudełko na wynik akcji z wnętrza applyOptimistic
     const wynik: { v: Awaited<ReturnType<typeof finishBlock>> | null } = { v: null };
+    // Reszta po udanym zapisie (też po „Ponów”): dopisek, toast z „Cofnij”
+    const poSukcesie = () => {
+      const w = wynik.v;
+      if (!w?.ok) return;
+      if (dopisek) setDopiski((d) => ({ ...d, [b.key]: dopisek }));
+      if (w.fallback) toast(BEZ_CZESCIOWO);
+      oglos(tekst, () => {
+        setDopiski((d) => {
+          const reszta = { ...d };
+          delete reszta[b.key];
+          return reszta;
+        });
+        for (const id of odhaczone) {
+          void applyOptimistic(
+            (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, done: false } : t)) }),
+            () => toggleTask({ id, done: false }),
+          );
+        }
+        void undoFinishBlock({ blockId: b.blockId, date: b.origDate, undo: w.undo }).catch(() => null).then(poCofnieciu);
+      });
+      if (rest) router.refresh();
+    };
     const udane = await applyOptimistic(
       (d) => ({
         ...d,
@@ -329,27 +345,10 @@ export function TodayView({
         ],
       }),
       async () => (wynik.v = await finishBlock({ blockId: b.blockId, date: b.origDate, status, rest })),
+      poSukcesie,
     );
-    const w = wynik.v;
-    if (!udane || !w?.ok) return;
-    if (dopisek) setDopiski((d) => ({ ...d, [b.key]: dopisek }));
-    if (w.fallback) toast(BEZ_CZESCIOWO);
-    oglos(tekst, () => {
-      setDopiski((d) => {
-        const reszta = { ...d };
-        delete reszta[b.key];
-        return reszta;
-      });
-      for (const id of odhaczone) {
-        void applyOptimistic(
-          (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, done: false } : t)) }),
-          () => toggleTask({ id, done: false }),
-        );
-      }
-      void undoFinishBlock({ blockId: b.blockId, date: b.origDate, undo: w.undo }).catch(() => null).then(poCofnieciu);
-    });
-    // Zadania mogły się przenieść albo zniknąć
-    if (rest) router.refresh();
+    if (!udane) return;
+    poSukcesie();
   }
 
   // Zatwierdzenie okna „Zakończyć…?”: najpierw zadania odhaczone w oknie, potem status i reszta zadań
@@ -357,34 +356,43 @@ export function TodayView({
     if (!konczony) return;
     const { block: b, tasks: niezrobione } = konczony;
     setKonczony(null);
-    for (const id of c.checked) {
-      const ok = await applyOptimistic(
-        (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, done: true } : t)) }),
-        () => toggleTask({ id, done: true }),
-      );
-      if (!ok) return;
+    // Odhaczenia od i-tego; błąd zostawia „Ponów”, który dokończa resztę i kończy blok
+    async function odhaczaj(od: number): Promise<void> {
+      for (let i = od; i < c.checked.length; i++) {
+        const id = c.checked[i];
+        const ok = await applyOptimistic(
+          (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, done: true } : t)) }),
+          () => toggleTask({ id, done: true }),
+          () => void odhaczaj(i + 1),
+        );
+        if (!ok) return;
+      }
+      await zakonczBlok();
     }
-    const n = niezrobione.length - c.checked.length;
-    const cele = finishTargets({
-      occurrences: data.occurrences,
-      current: { key: b.key, blockId: b.blockId, categoryId: b.categoryId },
-      today,
-      nowMin: teraz,
-    });
-    const cel = c.rest === "tomorrow" ? cele.tomorrow : c.rest === "next" ? cele.next : null;
-    const rest = n === 0 ? null : c.rest === "drop" ? ({ kind: "delete" } as const) : cel ? ({ kind: "move", to: { blockId: cel.blockId, date: cel.date } } as const) : null;
-    const zadan = n === 1 ? "1 zadanie" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? `${n} zadania` : `${n} zadań`;
-    const dopisek =
-      n === 0 ? null : c.rest === "drop" ? `${zadan} usunięte` : cel ? `${zadan} → ${cel.day === addDays(today, 1) ? "jutro" : DNI_PELNE[weekdayOf(cel.day)].toLowerCase()}` : null;
-    const jako = { partial: "częściowo zrobiony", done: "zrobiony", missed: "niezrobiony" }[c.status];
-    await zapiszKoniec(b, c.status, rest, `${b.title} · ${jako}${dopisek ? ` · ${dopisek}` : ""}`, dopisek, c.checked);
+    async function zakonczBlok() {
+      const n = niezrobione.length - c.checked.length;
+      const cele = finishTargets({
+        occurrences: data.occurrences,
+        current: { key: b.key, blockId: b.blockId, categoryId: b.categoryId },
+        today,
+        nowMin: teraz,
+      });
+      const cel = c.rest === "tomorrow" ? cele.tomorrow : c.rest === "next" ? cele.next : null;
+      const rest = n === 0 ? null : c.rest === "drop" ? ({ kind: "delete" } as const) : cel ? ({ kind: "move", to: { blockId: cel.blockId, date: cel.date } } as const) : null;
+      const zadan = n === 1 ? "1 zadanie" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? `${n} zadania` : `${n} zadań`;
+      const dopisek =
+        n === 0 ? null : c.rest === "drop" ? `${zadan} usunięte` : cel ? `${zadan} → ${cel.day === addDays(today, 1) ? "jutro" : DNI_PELNE[weekdayOf(cel.day)].toLowerCase()}` : null;
+      const jako = { partial: "częściowo zrobiony", done: "zrobiony", missed: "niezrobiony" }[c.status];
+      await zapiszKoniec(b, c.status, rest, `${b.title} · ${jako}${dopisek ? ` · ${dopisek}` : ""}`, dopisek, c.checked);
+    }
+    await odhaczaj(0);
   }
 
   // „Przedłuż o 15 min” (tylko to wystąpienie); „Cofnij” przywraca termin
   async function przedluz(b: TodayBlock) {
     const w = await extendOccurrence({ blockId: b.blockId, date: b.origDate }).catch(() => null);
     if (!w?.ok) {
-      toast.error(w?.message ?? BLAD_ZAPISU);
+      toast.error(w?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void przedluz(b) } });
       return;
     }
     oglos(`${b.title} · przedłużony do ${godz(b.startMin + b.durationMin + 15)}`, () =>
@@ -400,7 +408,7 @@ export function TodayView({
       () => null,
     );
     if (!w?.ok) {
-      toast.error(w?.message ?? BLAD_ZAPISU);
+      toast.error(w?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void przeniesSzybko(b, p) } });
       return;
     }
     // Wystąpienie serii zachowuje klucz, blok jednorazowy dostaje nową datę
@@ -423,7 +431,7 @@ export function TodayView({
     const prev = poprzedni(b);
     const wynik = await setBlockStatus({ blockId: b.blockId, date: b.origDate, status: "missed", reason }).catch(() => null);
     if (!wynik?.ok) {
-      toast.error(wynik?.message ?? BLAD_ZAPISU);
+      toast.error(wynik?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void zostaw(b, reason) } });
       return;
     }
     setPrzenoszony(null);
@@ -441,7 +449,7 @@ export function TodayView({
     const seria = data.occurrences.find((o) => o.key === b.key)?.recurring ?? false;
     const wynik = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to, scope }).catch(() => null);
     if (!wynik?.ok) {
-      toast.error(wynik?.message ?? BLAD_ZAPISU);
+      toast.error(wynik?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void przenies(b, to, scope) } });
       return;
     }
     setPrzenoszony(null);
@@ -698,17 +706,12 @@ export function TodayView({
       <AddDialogs
         data={data}
         zegar={zegar}
-        teraz={teraz}
         okno={okno}
         setOkno={setOkno}
-        tekstSzybki={tekstSzybki}
-        setTekstSzybki={setTekstSzybki}
         nowyBlok={nowyBlok}
         setNowyBlok={setNowyBlok}
         nowyNawyk={nowyNawyk}
         setNowyNawyk={setNowyNawyk}
-        otworzNowyBlok={otworzNowyBlok}
-        rozpocznijTrening={rozpocznijTrening}
       />
     </>
   );

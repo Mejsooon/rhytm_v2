@@ -3,11 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let sciezka = "/dzis";
-const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+const { push, refresh } = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
   usePathname: () => sciezka,
-  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, refresh, back: vi.fn(), replace: vi.fn() }),
 }));
+const { setHabitCheck } = vi.hoisted(() => ({ setHabitCheck: vi.fn() }));
+vi.mock("@/features/habits/actions", () => ({ setHabitCheck }));
 const { addModule, reorderPages, renamePage, setFavorite, movePage } = vi.hoisted(() => ({
   movePage: vi.fn(),
   addModule: vi.fn(),
@@ -84,6 +86,7 @@ describe("AppSidebar", () => {
     renamePage.mockResolvedValue({ ok: true });
     setFavorite.mockResolvedValue({ ok: true });
     movePage.mockResolvedValue({ ok: true });
+    setHabitCheck.mockResolvedValue({ ok: true });
   });
 
   it("„Szukaj” z keycapem Ctrl K otwiera okno szukania", async () => {
@@ -103,7 +106,8 @@ describe("AppSidebar", () => {
         user={uzytkownik}
         plan="pro"
         pages={[strona("u", "Ulubiona", 0, { favorite: true }), strona("b", "Książki", 1)]}
-        pinned={[{ id: "h1", name: "Woda 2 l", percent: 92 }]}
+        pinned={[{ id: "h1", name: "Woda 2 l", streak: 3, doneToday: false, scheduledToday: true }]}
+        hasHabits
       />,
     );
     const nav = screen.getByRole("navigation", { name: "Główna nawigacja" });
@@ -116,6 +120,8 @@ describe("AppSidebar", () => {
       within(nav).getByRole("link", { name: "Kalendarz" }),
       within(nav).getByRole("link", { name: "Sport" }),
       within(nav).getByRole("link", { name: "Nawyki i sen" }),
+      within(nav).getByText("Przypięte nawyki"),
+      within(nav).getByRole("link", { name: /Woda 2 l/ }),
       within(nav).getByText("Ulubione"),
       within(nav).getByRole("link", { name: "Ulubiona" }),
       within(nav).getByText("Moduły"),
@@ -123,8 +129,6 @@ describe("AppSidebar", () => {
       within(nav).getByRole("link", { name: "Subskrypcje" }),
       within(nav).getByRole("link", { name: "Hasła" }),
       within(nav).getByRole("link", { name: "Książki" }),
-      within(nav).getByText("Przypięte nawyki"),
-      within(nav).getByRole("link", { name: /Woda 2 l/ }),
       within(nav).getByRole("button", { name: "Pomoc i opinie" }),
       within(nav).getByRole("link", { name: "Ustawienia" }),
       within(nav).getByRole("link", { name: "Kosz" }),
@@ -266,20 +270,61 @@ describe("AppSidebar", () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać."));
   });
 
-  it("przypięte nawyki: link do nawyku, procent z opisem dla czytnika", () => {
-    render(
-      <AppSidebar
-        user={uzytkownik}
-        pinned={[
-          { id: "h1", name: "Woda 2 l", percent: 92 },
-          { id: "h2", name: "Bez słodyczy", percent: 64 },
-        ]}
-      />,
-    );
-    const woda = screen.getByRole("link", { name: /Woda 2 l/ });
-    expect(woda).toHaveAttribute("href", "/nawyki/h1");
-    expect(within(woda).getByText("92%")).toHaveAttribute("aria-label", "92% dni w tym miesiącu");
-    expect(screen.getByRole("link", { name: /Bez słodyczy/ })).toHaveAttribute("href", "/nawyki/h2");
+  describe("przypięte nawyki", () => {
+    const woda = { id: "h1", name: "Woda 2 l", streak: 9, doneToday: false, scheduledToday: true };
+    const bieg = { id: "h2", name: "Bieganie", streak: 0, doneToday: true, scheduledToday: true };
+    const spacer = { id: "h3", name: "Spacer", streak: 2, doneToday: false, scheduledToday: false };
+
+    it("klik w checkbox wywołuje setHabitCheck(id, dziś, true) i toast z Cofnij; Cofnij odznacza", async () => {
+      const user = userEvent.setup();
+      render(<AppSidebar user={uzytkownik} pinned={[woda]} hasHabits today="2026-12-03" />);
+      expect(screen.getByRole("link", { name: "Woda 2 l" })).toHaveAttribute("href", "/nawyki/h1");
+      await user.click(screen.getByRole("checkbox", { name: "Odhacz: Woda 2 l" }));
+      expect(setHabitCheck).toHaveBeenCalledWith("h1", "2026-12-03", true);
+      await waitFor(() => expect(toast).toHaveBeenCalledOnce());
+      const [tekst, opcje] = toast.mock.calls[0];
+      expect(tekst).toBe("„Woda 2 l” odhaczone");
+      expect(opcje).toMatchObject({ duration: 6000, action: { label: "Cofnij" } });
+      opcje.action.onClick();
+      await waitFor(() => expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-12-03", false));
+      expect(toast).toHaveBeenCalledOnce();
+    });
+
+    it("nawyk spoza planu: checkbox wyłączony", () => {
+      render(<AppSidebar user={uzytkownik} pinned={[spacer]} hasHabits today="2026-12-03" />);
+      expect(screen.getByRole("checkbox", { name: "Odhacz: Spacer" })).toBeDisabled();
+    });
+
+    it("licznik grupy pokazuje odhaczone/zaplanowane dziś", () => {
+      render(<AppSidebar user={uzytkownik} pinned={[woda, bieg, spacer]} hasHabits today="2026-12-03" />);
+      expect(screen.getByText("Przypięte nawyki")).toHaveTextContent("1/2");
+    });
+
+    it("pusty stan, gdy nic nieprzypięte", () => {
+      render(<AppSidebar user={uzytkownik} pinned={[]} hasHabits today="2026-12-03" />);
+      expect(screen.getByText("Przypnij nawyk z menu ⋯ w tabeli, żeby odhaczać go stąd.")).toBeInTheDocument();
+    });
+
+    it("odhaczenie odświeża trasę; błąd zapisu cofa checkbox i pokazuje toast błędu", async () => {
+      const user = userEvent.setup();
+      render(<AppSidebar user={uzytkownik} pinned={[woda]} hasHabits today="2026-12-03" />);
+      await user.click(screen.getByRole("checkbox", { name: "Odhacz: Woda 2 l" }));
+      await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+
+      setHabitCheck.mockResolvedValue({ ok: false, message: "x" });
+      render(<AppSidebar user={uzytkownik} pinned={[bieg]} hasHabits today="2026-12-03" />);
+      const bieganie = screen.getByRole("checkbox", { name: "Odhacz: Bieganie" });
+      expect(bieganie).toBeChecked();
+      await user.click(bieganie);
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie.", expect.anything()));
+      expect(bieganie).toBeChecked();
+      expect(refresh).toHaveBeenCalledOnce();
+      // „Ponów” woła setHabitCheck drugi raz z tymi samymi argumentami
+      setHabitCheck.mockClear();
+      setHabitCheck.mockResolvedValue({ ok: true });
+      act(() => toast.error.mock.calls.at(-1)![1].action.onClick());
+      await waitFor(() => expect(setHabitCheck).toHaveBeenCalledWith(bieg.id, "2026-12-03", false));
+    });
   });
 
   it("bez karty planu: plan tylko w wierszu konta („Plan Free” / „Plan Pro”)", () => {
