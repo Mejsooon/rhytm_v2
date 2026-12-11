@@ -105,6 +105,7 @@ describe("useTodayStore", () => {
     expect(result.current.data.tasks[0].done).toBe(false);
     expect(toastError).toHaveBeenCalledWith(
       "Nie udało się zapisać. Spróbuj ponownie.",
+      expect.objectContaining({ action: expect.objectContaining({ label: "Ponów" }) }),
     );
   });
 

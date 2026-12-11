@@ -107,7 +107,9 @@ export function AppSidebar({
     const wynik = await setHabitCheck(h.id, today, done).catch(() => null);
     if (!wynik?.ok) {
       setNadpisane((n) => ({ ...n, [h.id]: !done }));
-      toast.error("Nie udało się zapisać. Spróbuj ponownie.");
+      toast.error("Nie udało się zapisać. Spróbuj ponownie.", {
+        action: { label: "Ponów", onClick: () => void odhacz(h, done, cofniecie) },
+      });
       return;
     }
     if (!cofniecie) {

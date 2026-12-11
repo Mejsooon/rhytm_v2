@@ -41,10 +41,12 @@ export function useTodayStore(initial: TodayData) {
   }
 
   const applyOptimistic = useCallback(
-    async (
+    async function zastosuj(
       zmiana: TodayChange,
       akcja: () => Promise<ActionResult>,
-    ): Promise<boolean> => {
+      // Co zrobić po udanym „Ponów” (toast z „Cofnij” itp.); wołający robi to sam po udanym pierwszym razie
+      poPonowieniu?: () => void,
+    ): Promise<boolean> {
       const id = ++licznik.current;
       const zrodlo = initial;
       setStan((s) => ({
@@ -68,7 +70,14 @@ export function useTodayStore(initial: TodayData) {
           ? { ...s, baza: zmiana(s.baza), oczekujace: reszta }
           : { ...s, oczekujace: reszta };
       });
-      if (!udane) toast.error(BLAD_ZAPISU);
+      if (!udane) {
+        toast.error(BLAD_ZAPISU, {
+          action: {
+            label: "Ponów",
+            onClick: () => void zastosuj(zmiana, akcja, poPonowieniu).then((ok) => ok && poPonowieniu?.()),
+          },
+        });
+      }
       return udane;
     },
     [initial],

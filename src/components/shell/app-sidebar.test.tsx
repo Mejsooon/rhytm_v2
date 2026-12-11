@@ -316,9 +316,14 @@ describe("AppSidebar", () => {
       const bieganie = screen.getByRole("checkbox", { name: "Odhacz: Bieganie" });
       expect(bieganie).toBeChecked();
       await user.click(bieganie);
-      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie."));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie.", expect.anything()));
       expect(bieganie).toBeChecked();
       expect(refresh).toHaveBeenCalledOnce();
+      // „Ponów” woła setHabitCheck drugi raz z tymi samymi argumentami
+      setHabitCheck.mockClear();
+      setHabitCheck.mockResolvedValue({ ok: true });
+      act(() => toast.error.mock.calls.at(-1)![1].action.onClick());
+      await waitFor(() => expect(setHabitCheck).toHaveBeenCalledWith(bieg.id, "2026-12-03", false));
     });
   });
 

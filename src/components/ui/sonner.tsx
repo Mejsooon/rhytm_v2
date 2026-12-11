@@ -16,14 +16,16 @@ function Toaster(props: ToasterProps) {
         classNames: {
           // .toast z coss.css; wersje z „!” przebijają własne style sonnera
           toast:
-            "items-center! gap-3! rounded-lg! border! border-border! py-3! pr-3! pl-4! text-sm! shadow-[var(--shadow-lg),0_16px_32px_-12px_rgba(0,0,0,.14)]!",
+            "items-center! gap-3! rounded-xl! border-0! py-2.5! pr-2.5! pl-4! text-[13.5px]! shadow-[0_10px_15px_-3px_rgba(0,0,0,.2)]!",
+          // Akcja („Cofnij”, „Ponów”) na jasnym tle przycisku, jak .tb w CMFeedback
+          actionButton: "h-7! rounded-md! bg-white/15! px-2.5! text-[13px]! font-medium! text-white! hover:bg-white/25!",
         },
       }}
       style={
         {
-          "--normal-bg": "var(--background)",
-          "--normal-text": "var(--foreground)",
-          "--normal-border": "var(--border)",
+          "--normal-bg": "#18181b",
+          "--normal-text": "#fff",
+          "--normal-border": "#18181b",
           "--border-radius": "12px",
         } as React.CSSProperties
       }
