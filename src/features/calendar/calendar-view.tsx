@@ -843,6 +843,8 @@ export function CalendarView({
       </div>
       {wybrany && wybraneWystapienie && (
         <BlockPopover
+          // Klucz: przejście z bloku na blok otwiera dymek od nowa, z animacją wejścia (makieta)
+          key={wybraneWystapienie.key}
           occurrence={wybraneWystapienie}
           tasks={data.tasks}
           category={data.categories.find(
@@ -901,6 +903,7 @@ export function CalendarView({
       )}
       {odnowienie && otwarteOdnowienie && (
         <RenewalPopover
+          key={otwarteOdnowienie.key}
           item={otwarteOdnowienie}
           anchor={odnowienie.anchor}
           today={today}

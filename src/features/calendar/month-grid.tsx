@@ -237,7 +237,7 @@ export function MonthGrid({
                         title={`${formatClockTime(Math.floor(i.startMin / 60), i.startMin % 60, clock)} ${i.title}`}
                         aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny(i.startMin, i.durationMin)}, ${i.planned ? "Zaplanowane" : "Zrobione"}, trening`}
                         style={{ border: `1px dashed ${SPORT_COLOR}`, color: kolor.tekst }}
-                        className={`box-border flex h-[22px] w-full min-w-0 flex-none items-center gap-1.5 rounded-[4px] bg-background px-1.5 text-left text-xs font-medium no-underline outline-none hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${i.planned ? "" : "opacity-[.72]"}`}
+                        className={`box-border flex h-[22px] w-full min-w-0 flex-none items-center gap-1.5 rounded-[4px] bg-background px-1.5 text-left text-xs font-medium no-underline outline-none transition-shadow duration-150 hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${i.planned ? "" : "opacity-[.72]"}`}
                       >
                         <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: SPORT_COLOR }} />
                         <span className="flex-none text-[11px] font-normal tabular-nums opacity-75">
@@ -276,7 +276,7 @@ export function MonthGrid({
                         color: kolor.tekst,
                         boxShadow: zaznaczony ? "0 0 0 2px #18181b" : undefined,
                       }}
-                      className={`box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 rounded-[4px] px-1.5 text-left text-xs font-medium outline-none hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${status === "done" || status === "partial" ? "opacity-[.72]" : ""}`}
+                      className={`box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 rounded-[4px] px-1.5 text-left text-xs font-medium outline-none transition-shadow duration-150 hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${status === "done" || status === "partial" ? "opacity-[.72]" : ""}`}
                     >
                       {znacznik ? (
                         <span aria-hidden="true" className={`w-2.5 flex-none text-center text-[11px] leading-none font-bold ${status === "partial" ? "text-[#8a6a1f]" : znacznik === "✓" ? "text-[#2f5239]" : "text-[#b42318]"}`}>

@@ -167,6 +167,22 @@ describe("CalendarView", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("klik w inny blok przy otwartym dymku: zostaje otwarty dymek nowego bloku", async () => {
+    const d = dane();
+    const algebra = d.blocks.find((b) => b.title === "Algebra")!;
+    d.blocks = [algebra, { ...algebra, id: "drugi", title: "Fizyka", start_local: "2026-11-18T14:00:00" }];
+    render(<CalendarView view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={d} />);
+    await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Fizyka/, hidden: true }));
+    // Zamykany dymek oddaje fokus w następnym takcie; nie może zabrać go nowemu i go zamknąć
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(
+      within(screen.getByRole("dialog", { name: "Szczegóły bloku" })).getByRole("heading", { name: "Fizyka" }),
+    ).toBeInTheDocument();
+  });
+
   it("agenda obejmuje 7 dni tygodnia z wybranej daty; bez wpisów pusty stan", () => {
     const d = dane();
     d.blocks = [

@@ -204,7 +204,8 @@ export function BlockPopover({
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          if (anchor.isConnected) anchor.focus();
+          // Klik w inny blok otworzył już następny dymek: oddanie fokusu zamknęłoby go od razu
+          if (anchor.isConnected && !document.querySelector("[data-slot=popover-content]")) anchor.focus();
         }}
         // .popv: 300 px, padding 14 px, promień 8 px, ramka czarna 7%, cień shadow-lg
         className="relative flex max-h-(--radix-popover-content-available-height) w-[300px] flex-col overflow-y-auto rounded-[8px] border-black/[.07] p-3.5 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]"
