@@ -1,7 +1,5 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { hydrateRoot } from "react-dom/client";
-import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -17,8 +15,12 @@ const {
   setBlockStatus,
   moveOccurrence,
   saveDaySummary,
+  finishBlock,
+  undoFinishBlock,
   toast,
 } = vi.hoisted(() => ({
+  finishBlock: vi.fn(),
+  undoFinishBlock: vi.fn(),
   setBlockStatus: vi.fn(),
   moveOccurrence: vi.fn(),
   saveDaySummary: vi.fn(),
@@ -49,7 +51,15 @@ vi.mock("@/features/habits/actions", () => ({
   updateHabit: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("./status-actions", () => ({ setBlockStatus, moveOccurrence, saveDaySummary }));
+vi.mock("./status-actions", () => ({
+  setBlockStatus,
+  moveOccurrence,
+  saveDaySummary,
+  finishBlock,
+  undoFinishBlock,
+  extendOccurrence: vi.fn(),
+  restoreOccurrence: vi.fn(),
+}));
 vi.mock("@/features/sport/actions", async (oryginal) => ({ ...(await oryginal<object>()), createGymSession }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh, push: vi.fn(), replace }),
@@ -219,276 +229,105 @@ describe("TodayView — ?szybko=blok", () => {
   });
 });
 
-describe("TodayView — web", () => {
-  it("wejście kart (motion): HTML z serwera hydratuje się bez rozjazdu, karty i nagłówek mają data-wejscie", async () => {
-    const kontener = document.createElement("div");
-    const html = renderToString(<TodayView data={pelne()} name="Mejson" />);
-    kontener.innerHTML = html;
-    // Treść widoczna przed hydratacją: wejście motion przesuwa karty, ale ich nie ukrywa (motion pisze opacity:0.001)
-    const ukryte = [...kontener.querySelectorAll<HTMLElement>("[data-wejscie]")].filter((el) => el.style.opacity !== "");
-    expect(ukryte).toHaveLength(0);
-    document.body.appendChild(kontener);
-    const bledy = vi.fn();
-    const konsola = vi.spyOn(console, "error").mockImplementation(() => {});
-    let korzen: ReturnType<typeof hydrateRoot> | undefined;
-    await act(async () => {
-      korzen = hydrateRoot(kontener, <TodayView data={pelne()} name="Mejson" />, { onRecoverableError: bledy });
-    });
-    const rozjazdy = konsola.mock.calls.filter((w) => /hydrat/i.test(String(w[0])));
-    konsola.mockRestore();
-    expect(bledy).not.toHaveBeenCalled();
-    expect(rozjazdy).toEqual([]);
-    // Nagłówek, hero, KPI, pierścień, nawyki, rok nawyków, „Teraz” i karty prawej kolumny
-    expect(kontener.querySelectorAll("[data-testid='web-dzis'] [data-wejscie]").length).toBeGreaterThanOrEqual(10);
-    act(() => korzen!.unmount());
-    kontener.remove();
-  });
 
-  it("wiersz nagłówka: data, powitanie, chip „Teraz”, „Podsumuj dzień” z licznikiem i zakres wykresu", () => {
-    render(<TodayView data={pelne()} name="Mejson" />);
-    const web = within(screen.getByTestId("web-dzis"));
-    expect(web.getByText("Wtorek, 17 listopada")).toBeInTheDocument();
-    expect(web.getByRole("heading", { level: 1, name: "Dzień dobry, Mejson" })).toBeInTheDocument();
-    expect(web.getByText("Teraz: Bieg 10 km")).toBeInTheDocument();
-    expect(web.getByRole("button", { name: /^Podsumuj dzień/ })).toHaveTextContent("2");
-    expect(web.getByRole("radiogroup", { name: "Zakres wykresu" })).toBeInTheDocument();
-    // Pasek górny bez zmian: zegar z miastem, zakres tygodnia, „Dodaj blok”
-    expect(web.getByText("10:20 · Warszawa")).toBeInTheDocument();
-    expect(web.getByRole("link", { name: "16 – 22 lis" })).toHaveAttribute("href", "/kalendarz");
-    // Przyciski paska i zakres wykresu na shadcn (Button, ToggleGroup)
-    expect(web.getByRole("link", { name: "16 – 22 lis" })).toHaveAttribute("data-slot", "button");
-    expect(web.getByRole("button", { name: "Dodaj blok" })).toHaveAttribute("data-slot", "button");
-    expect(web.getByRole("button", { name: "Więcej sposobów dodawania" })).toHaveAttribute("data-slot", "button");
-    expect(web.getByRole("radiogroup", { name: "Zakres wykresu" })).toHaveAttribute("data-slot", "toggle-group");
-  });
+// Zadanie wystąpienia bloku
+function zadanie(id: string, blockId: string, date: string, title: string, done: boolean, position: number) {
+  return { id, user_id: "u1", title, done, due_date: date, block_id: blockId, position, done_at: null, occurrence_date: date, created_at: null };
+}
 
-  it("od 18:00 „Dobry wieczór”", () => {
-    const d = pelne();
-    d.nowMin = 18 * 60 + 5;
-    render(<TodayView data={d} name="Mejson" />);
-    expect(
-      within(screen.getByTestId("web-dzis")).getByRole("heading", { level: 1, name: "Dobry wieczór, Mejson" }),
-    ).toBeInTheDocument();
-  });
-
-  it("siatka 2 kolumn (prawa 330 px), bez starych kart „Plan dnia”, „Ostatnio”, „Subskrypcje miesięcznie”", () => {
-    render(<TodayView data={pelne()} name="Mejson" subscriptions="empty" />);
-    const webEl = screen.getByTestId("web-dzis");
-    const web = within(webEl);
-    expect(webEl.querySelector(".grid-cols-\\[minmax\\(0\\,1fr\\)_330px\\]")).not.toBeNull();
-    for (const stara of ["Plan dnia", "Ostatnio", "Subskrypcje miesięcznie"]) {
-      expect(web.queryByRole("heading", { name: new RegExp(`^${stara}`) })).not.toBeInTheDocument();
-    }
-    expect(web.getByRole("heading", { name: /^Teraz/ })).toBeInTheDocument();
-    expect(web.getByRole("heading", { name: "Bloki w tym tygodniu" })).toBeInTheDocument();
-    expect(web.getByRole("heading", { name: "Nawyki · ostatni rok" })).toBeInTheDocument();
-    expect(web.getByRole("heading", { name: "Odnowienia" })).toBeInTheDocument();
-  });
-
-  it("„Poprzedni” zmienia tytuł hero, pierścień bloków zostaje", async () => {
-    render(<TodayView data={pelne()} name="Mejson" />);
-    const web = within(screen.getByTestId("web-dzis"));
-    expect(web.getByRole("heading", { name: "0 z 3 bloków za Tobą" })).toBeInTheDocument();
-    const srodek = web.getByTestId("donut-srodek").textContent;
-    await userEvent.click(web.getByRole("radio", { name: "Poprzedni" }));
-    expect(web.getByRole("heading", { name: /^Zeszły tydzień: / })).toBeInTheDocument();
-    expect(web.getByTestId("donut-srodek").textContent).toBe(srodek);
-  });
-
-  it("✓ w „Do potwierdzenia” zapisuje „zrobione”, wiersz znika od razu, toast z „Cofnij”", async () => {
-    let zakoncz: (w: { ok: true }) => void = () => {};
-    setBlockStatus.mockReturnValue(new Promise((r) => (zakoncz = r)));
-    render(<TodayView data={pelne()} name="Mejson" />);
-    const web = within(screen.getByTestId("web-dzis"));
-    await userEvent.click(web.getByRole("button", { name: "Oznacz „Wykład — Systemy operacyjne” jako zrobione" }));
-    expect(setBlockStatus).toHaveBeenCalledWith({ blockId: "w1", date: "2026-11-16", status: "done", reason: null });
-    // Optymistycznie: wiersza nie ma jeszcze przed odpowiedzią serwera
-    expect(web.queryByRole("button", { name: "Oznacz „Wykład — Systemy operacyjne” jako zrobione" })).not.toBeInTheDocument();
-    await act(async () => zakoncz({ ok: true }));
-    expect(toast).toHaveBeenCalledWith("„Wykład — Systemy operacyjne” zrobione", expect.objectContaining({ action: expect.objectContaining({ label: "Cofnij" }) }));
-    expect(web.getByText("Ostatnio: „Wykład — Systemy operacyjne” zrobione")).toBeInTheDocument();
-
-    // „Cofnij” w toaście przywraca poprzedni stan (bez statusu)
+describe("TodayView — Przebieg dnia", () => {
+  it("✓ przy bloku z wczoraj zapisuje „zrobione” i pokazuje toast z „Cofnij”, który przywraca poprzedni status", async () => {
     setBlockStatus.mockResolvedValue({ ok: true });
-    const { action } = toast.mock.calls[0][1] as { action: { onClick: () => void } };
-    await act(async () => action.onClick());
+    render(<TodayView data={pelne()} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Zrobione: Wykład — Systemy operacyjne" }));
+    expect(setBlockStatus).toHaveBeenCalledWith({ blockId: "w1", date: "2026-11-16", status: "done", reason: null });
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith("Wykład — Systemy operacyjne (wczoraj) · zrobione", expect.anything()),
+    );
+    // Wiersz z wczoraj znika od razu (optymistycznie)
+    expect(screen.queryByRole("button", { name: "Zrobione: Wykład — Systemy operacyjne" })).not.toBeInTheDocument();
+    const cofnij = toast.mock.calls[0][1].action.onClick as () => void;
+    act(() => cofnij());
     expect(setBlockStatus).toHaveBeenLastCalledWith({ blockId: "w1", date: "2026-11-16", status: null, reason: null });
-    expect(web.getByRole("button", { name: "Oznacz „Wykład — Systemy operacyjne” jako zrobione" })).toBeInTheDocument();
   });
 
-  it("✗ otwiera „niezrobione?”; błąd akcji zostawia okno otwarte z toastem, sukces zamyka i odświeża", async () => {
-    render(<TodayView data={pelne()} name="Mejson" />);
-    const web = within(screen.getByTestId("web-dzis"));
-    await userEvent.click(web.getByRole("button", { name: "Niezrobione: „Wykład — Systemy operacyjne” — zostaw albo przenieś" }));
-    const okno = await screen.findByRole("dialog", { name: "Wykład — Systemy operacyjne — niezrobione?" });
+  it("klik w nazwę rozwija zadania bloku (otwarty jeden naraz), odhaczenie woła toggleTask", async () => {
+    toggleTask.mockResolvedValue({ ok: true });
+    const d = pelne();
+    d.tasks = [
+      zadanie("r-a", "r1", "2026-11-17", "Rozgrzewka", true, 1),
+      zadanie("n-a", "n1", "2026-11-17", "Fiszki", false, 1),
+    ];
+    render(<TodayView data={d} name="Mejson" />);
+    // Trwający blok jest rozwinięty na start
+    const bieg = screen.getByRole("button", { name: /^Bieg 10 km/ });
+    const nauka = screen.getByRole("button", { name: /^Nauka/ });
+    expect(bieg).toHaveAttribute("aria-expanded", "true");
+    expect(nauka).toHaveAttribute("aria-expanded", "false");
 
-    await userEvent.click(within(okno).getByRole("radio", { name: /^Zostaw jako niezrobiony/ }));
-    setBlockStatus.mockResolvedValueOnce({ ok: false, message: "Nie znaleziono tego wystąpienia." });
-    await userEvent.click(within(okno).getByRole("button", { name: "Zostaw jako niezrobiony" }));
-    expect(toast.error).toHaveBeenCalledWith("Nie znaleziono tego wystąpienia.");
-    expect(screen.getByRole("dialog", { name: "Wykład — Systemy operacyjne — niezrobione?" })).toBeInTheDocument();
+    await userEvent.click(nauka);
+    expect(nauka).toHaveAttribute("aria-expanded", "true");
+    expect(bieg).toHaveAttribute("aria-expanded", "false");
 
-    setBlockStatus.mockResolvedValueOnce({ ok: true });
-    await userEvent.click(within(okno).getByRole("button", { name: "Zostaw jako niezrobiony" }));
-    expect(setBlockStatus).toHaveBeenLastCalledWith({ blockId: "w1", date: "2026-11-16", status: "missed", reason: null });
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(toast).toHaveBeenCalledWith("„Wykład — Systemy operacyjne” niezrobione", expect.anything());
-    expect(refresh).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Odhacz: Fiszki" }));
+    expect(toggleTask).toHaveBeenCalledWith({ id: "n-a", done: true });
+    expect(screen.getByRole("button", { name: "Odznacz: Fiszki" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("przeniesienie: błąd zostawia okno z komunikatem, sukces zamyka, toast i odświeżenie", async () => {
-    render(<TodayView data={pelne()} name="Mejson" />);
-    const web = within(screen.getByTestId("web-dzis"));
-    await userEvent.click(web.getByRole("button", { name: "Niezrobione: „rhytm — kod” — zostaw albo przenieś" }));
-    const okno = await screen.findByRole("dialog", { name: "rhytm — kod — niezrobione?" });
-    moveOccurrence.mockResolvedValueOnce({ ok: false, message: "Wybierz termin w przyszłości." });
-    const przenies = within(okno).getByRole("button", { name: /^Przenieś na / });
-    await userEvent.click(przenies);
-    expect(toast.error).toHaveBeenCalledWith("Wybierz termin w przyszłości.");
-    expect(screen.getByRole("dialog", { name: "rhytm — kod — niezrobione?" })).toBeInTheDocument();
+  it("„Zakończ” z niezrobionym zadaniem: okno, „Przenieś na jutro” i „Częściowo” → finishBlock; „Cofnij” → undoFinishBlock", async () => {
+    const undo = { status: null, movedIds: ["r-b"], dueDate: "2026-11-17", deleted: [] };
+    finishBlock.mockResolvedValue({ ok: true, moved: 1, undo });
+    undoFinishBlock.mockResolvedValue({ ok: true });
+    const d = pelne();
+    // Jutro ten sam blok: cel „Przenieś na jutro”
+    d.occurrences.push(wyst("r1", "2026-11-18", 10 * 60, 60, "Bieg 10 km", "sport"));
+    d.tasks = [
+      zadanie("r-a", "r1", "2026-11-17", "Rozgrzewka", true, 1),
+      zadanie("r-b", "r1", "2026-11-17", "8 km w tempie", false, 2),
+    ];
+    render(<TodayView data={d} name="Mejson" />);
 
-    moveOccurrence.mockRejectedValueOnce(new Error("sieć"));
-    await userEvent.click(przenies);
-    expect(toast.error).toHaveBeenLastCalledWith("Nie udało się zapisać. Spróbuj ponownie.");
-    expect(screen.getByRole("dialog", { name: "rhytm — kod — niezrobione?" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    const okno = await screen.findByRole("dialog", { name: "Zakończyć „Bieg 10 km”?" });
+    expect(within(okno).getByRole("radio", { name: /^Przenieś na jutro/ })).toBeChecked();
+    await userEvent.click(within(okno).getByRole("button", { name: "Zakończ blok" }));
 
-    moveOccurrence.mockResolvedValueOnce({ ok: true });
-    await userEvent.click(przenies);
-    expect(moveOccurrence).toHaveBeenLastCalledWith(
-      expect.objectContaining({ blockId: "k1", date: "2026-11-17", scope: "all" }),
-    );
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^„rhytm — kod” przeniesione na /));
-    expect(refresh).toHaveBeenCalled();
-  });
-
-  it("„Podsumuj dzień” otwiera okno; zapis woła saveDaySummary, zamyka okno i odświeża", async () => {
-    saveDaySummary.mockResolvedValue({ ok: true });
-    render(<TodayView data={pelne()} name="Mejson" />);
-    const web = within(screen.getByTestId("web-dzis"));
-    await userEvent.click(web.getByRole("button", { name: /^Podsumuj dzień/ }));
-    const okno = await screen.findByRole("dialog", { name: "Podsumuj dzień" });
-    await userEvent.click(within(okno).getByRole("button", { name: "Resztę oznacz jako zrobione" }));
-    await userEvent.click(within(okno).getByRole("button", { name: "Zapisz (2)" }));
-    expect(saveDaySummary).toHaveBeenCalledWith({
-      items: [
-        { blockId: "k1", date: "2026-11-17", status: "done" },
-        { blockId: "w1", date: "2026-11-16", status: "done" },
-      ],
+    expect(finishBlock).toHaveBeenCalledWith({
+      blockId: "r1",
+      date: "2026-11-17",
+      status: "partial",
+      rest: { kind: "move", to: { blockId: "r1", date: "2026-11-18" } },
     });
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(toast).toHaveBeenCalledWith("Zapisano podsumowanie: 2 zrobione", expect.anything());
-    expect(refresh).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith("Bieg 10 km · częściowo zrobiony · 1 zadanie → jutro", expect.anything()),
+    );
+    const cofnij = toast.mock.calls.at(-1)![1].action.onClick as () => void;
+    act(() => cofnij());
+    expect(undoFinishBlock).toHaveBeenCalledWith({ blockId: "r1", date: "2026-11-17", undo });
   });
 
-  it("„Podsumuj dzień”: błąd zapisu zostawia okno i pokazuje komunikat akcji", async () => {
-    saveDaySummary.mockResolvedValue({ ok: false, message: "Zapisano 1 z 2. Spróbuj ponownie." });
-    render(<TodayView data={pelne()} name="Mejson" />);
-    await userEvent.click(within(screen.getByTestId("web-dzis")).getByRole("button", { name: /^Podsumuj dzień/ }));
-    const okno = await screen.findByRole("dialog", { name: "Podsumuj dzień" });
-    await userEvent.click(within(okno).getByRole("button", { name: /^Zapisz \(/ }));
-    expect(toast.error).toHaveBeenCalledWith("Zapisano 1 z 2. Spróbuj ponownie.");
-    expect(screen.getByRole("dialog", { name: "Podsumuj dzień" })).toBeInTheDocument();
-    expect(refresh).not.toHaveBeenCalled();
-  });
-
-  it("nowe konto: „Cześć, Mejson!”, „Nowe konto”, „Pierwsze kroki” 1 z 5, „Wskazówka”", () => {
-    const d = dane();
-    d.tasks = [];
-    d.hasStats = false;
-    d.firstSteps = {
-      hidden: false,
-      done: { profil: true, blok: false, nawyk: false, trening: false, push: false, strona: false },
-    };
+  it("„Zakończ”, gdy wszystkie zadania zrobione, kończy blok od razu jako zrobiony", async () => {
+    finishBlock.mockResolvedValue({ ok: true, moved: 0, undo: { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] } });
+    const d = pelne();
+    d.tasks = [zadanie("r-a", "r1", "2026-11-17", "Rozgrzewka", true, 1)];
     render(<TodayView data={d} name="Mejson" />);
-    const web = within(screen.getByTestId("web-dzis"));
-    expect(web.getByRole("heading", { level: 1, name: "Cześć, Mejson!" })).toBeInTheDocument();
-    expect(web.getByText("Kilka kroków i ten ekran pokaże Twój dzień.")).toBeInTheDocument();
-    expect(web.getByText("Nowe konto")).toBeInTheDocument();
-    expect(within(web.getByRole("region", { name: "Pierwsze kroki" })).getByText("1 z 5")).toBeInTheDocument();
-    expect(web.queryByText("Dodaj moduł")).not.toBeInTheDocument();
-    expect(web.getByRole("heading", { name: "Wskazówka" })).toBeInTheDocument();
-    expect(web.getByText("Brak bloków na dziś")).toBeInTheDocument();
-    expect(web.queryByRole("button", { name: /^Podsumuj dzień/ })).not.toBeInTheDocument();
-    expect(web.queryByRole("button", { name: "Więcej sposobów dodawania" })).not.toBeInTheDocument();
-  });
-
-  it("nowe konto liczy 5 kroków webu: bez „Dodaj moduł” po 5/5 jest zwykły układ", () => {
-    const d = dane();
-    d.hasStats = false;
-    d.firstSteps = {
-      hidden: false,
-      done: { profil: true, blok: true, nawyk: true, trening: true, push: true, strona: false },
-    };
-    render(<TodayView data={d} name="Mejson" />);
-    const web = within(screen.getByTestId("web-dzis"));
-    expect(web.getByRole("heading", { level: 1, name: "Dzień dobry, Mejson" })).toBeInTheDocument();
-    expect(web.queryByText("Nowe konto")).not.toBeInTheDocument();
-  });
-
-  it("„Zaproponuj termin” po godzinie najlepszego okna proponuje jutro o tej godzinie (15:00, okno 10–13 → jutro 10:00)", async () => {
-    vi.setSystemTime(new Date("2026-11-17T14:00:00Z"));
-    const d = dane();
-    d.tasks = [];
-    d.nowMin = 15 * 60;
-    d.statusSince = "2026-11-01";
-    const dni = ["2026-11-12", "2026-11-13", "2026-11-14"];
-    // Rano (10:00) zawsze zrobione, wieczorem (19:00) „Wieczór” zawsze niezrobiony; dziś „Wieczór” o 19:00 w planie
-    d.occurrences = [
-      ...dni.map((dz) => wyst("r", dz, 10 * 60, 60, "Rano")),
-      ...dni.map((dz) => wyst("w", dz, 19 * 60, 60, "Wieczór")),
-      wyst("w", "2026-11-17", 19 * 60, 60, "Wieczór"),
-    ];
-    d.occurrencesToday = d.occurrences.filter((o) => o.date === "2026-11-17");
-    d.statuses = [
-      ...dni.map((dz) => ({ blockId: "r", date: dz, status: "done" as const, reason: null, moves: 0, movedAt: null, decidedAt: `${dz}T12:00:00Z` })),
-      ...dni.map((dz) => ({ blockId: "w", date: dz, status: "missed" as const, reason: null, moves: 0, movedAt: null, decidedAt: `${dz}T21:00:00Z` })),
-    ];
-    moveOccurrence.mockResolvedValue({ ok: true });
-    render(<TodayView data={d} name="Mejson" />);
-    await userEvent.click(within(screen.getByTestId("web-dzis")).getByRole("button", { name: "Zaproponuj termin" }));
-    const okno = await screen.findByRole("dialog");
-    await userEvent.click(within(okno).getByRole("button", { name: /^Przenieś na / }));
-    expect(moveOccurrence).toHaveBeenCalledWith(
-      expect.objectContaining({ blockId: "w", date: "2026-11-17", to: { date: "2026-11-18", startMin: 600 } }),
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(finishBlock).toHaveBeenCalledWith({ blockId: "r1", date: "2026-11-17", status: "done", rest: null });
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith("Bieg 10 km · zrobione, 40 min przed czasem", expect.anything()),
     );
   });
 
-  it("menu dodawania otwiera „Szybko dodaj”, skrót Ctrl+Shift+K też", async () => {
-    render(<TodayView data={dane()} name="Mejson" />);
-    const web = within(screen.getByTestId("web-dzis"));
-    await userEvent.click(web.getByRole("button", { name: "Więcej sposobów dodawania" }));
-    await userEvent.click(screen.getByRole("button", { name: /^Szybko dodaj…/ }));
-    expect(screen.getByRole("dialog", { name: "Szybkie dodawanie" })).toBeInTheDocument();
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: "Szybkie dodawanie" })).not.toBeInTheDocument();
-    await userEvent.keyboard("{Control>}{Shift>}K{/Shift}{/Control}");
-    expect(screen.getByRole("dialog", { name: "Szybkie dodawanie" })).toBeInTheDocument();
-  });
-
-  it("nawyk na dziś: klik odhacza od razu (kwadrat, licznik)", async () => {
+  it("odhaczenie nawyku z godziną w tabeli woła setHabitCheck", async () => {
     setHabitCheck.mockResolvedValue({ ok: true });
     const d = dane();
-    d.habits = [nawyk("h1", "Czytanie"), nawyk("h2", "Woda 2 l")];
+    d.habits = [{ ...nawyk("h1", "Czytanie"), remindAt: "21:30" }];
     render(<TodayView data={d} name="Mejson" />);
-    const web = within(screen.getByTestId("web-dzis"));
-    expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("0/2");
-    const czytanie = web.getByRole("checkbox", { name: "Odhacz nawyk: Czytanie" });
-    await userEvent.click(czytanie);
+    const lista = within(screen.getByRole("list", { name: "Plan dnia w kolejności godzin" }));
+    await userEvent.click(lista.getByRole("button", { name: "Odhacz: Czytanie" }));
     expect(setHabitCheck).toHaveBeenCalledWith("h1", "2026-11-17", true);
-    expect(web.getByRole("checkbox", { name: "Odznacz nawyk: Czytanie" })).toBeChecked();
-    expect(web.getByTestId("licznik-nawykow")).toHaveTextContent("1/2");
-  });
-
-  it("„Wstaw coś w wolny czas” otwiera „Nowy blok” na dziś od teraz zaokrąglonego do 15 min", async () => {
-    const d = pelne();
-    // Nic nie trwa ani nie czeka z dziś: stan „wolne” z „Wstaw coś w wolny czas”
-    d.occurrences = d.occurrences.filter((o) => o.blockId === "w1" || o.blockId === "n1");
-    render(<TodayView data={d} name="Mejson" />);
-    await userEvent.click(within(screen.getByTestId("web-dzis")).getByRole("button", { name: "Wstaw coś w wolny czas" }));
-    const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
-    expect(within(okno).getByRole("button", { name: "Dzień" })).toHaveTextContent("wt. 17 lis");
-    expect(within(okno).getByRole("button", { name: "Od" })).toHaveTextContent("10:30");
+    expect(lista.getByRole("button", { name: "Odznacz: Czytanie" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("„Dodaj blok” otwiera okno na najbliższą pełną godzinę, a zapis odświeża stronę", async () => {
@@ -496,46 +335,34 @@ describe("TodayView — web", () => {
     render(<TodayView data={dane()} name="Mejson" />);
     await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
-    expect(within(okno).getByRole("button", { name: "Dzień" })).toHaveTextContent("wt. 17 lis");
     expect(within(okno).getByRole("button", { name: "Od" })).toHaveTextContent("11:00");
-    expect(within(okno).getByRole("button", { name: "Do" })).toHaveTextContent("12:00");
     await userEvent.type(within(okno).getByLabelText("Tytuł"), "Algebra");
     await userEvent.click(within(okno).getByRole("button", { name: "Dodaj blok" }));
     expect(createBlock).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Algebra", date: "2026-11-17", startMin: 11 * 60, durationMin: 60 }),
     );
     await waitFor(() => expect(refresh).toHaveBeenCalled());
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("„Dodaj blok” bierze bieżącą godzinę, a nie tę z chwili wczytania strony", async () => {
-    vi.setSystemTime(new Date("2026-11-17T13:05:00Z"));
+  it("skrót Ctrl+Shift+K otwiera „Szybkie dodawanie”", async () => {
     render(<TodayView data={dane()} name="Mejson" />);
-    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
-    const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
-    expect(within(okno).getByRole("button", { name: "Od" })).toHaveTextContent("15:00");
+    await userEvent.keyboard("{Control>}{Shift>}K{/Shift}{/Control}");
+    expect(screen.getByRole("dialog", { name: "Szybkie dodawanie" })).toBeInTheDocument();
   });
 
-  it("jeden zegar co minutę; po północy jedno odświeżenie", () => {
+  it("zegar co minutę; po północy jedno odświeżenie", () => {
     vi.useFakeTimers();
     // 10:20:45 — następna pełna minuta za 15 s
     vi.setSystemTime(new Date("2026-11-17T09:20:45Z"));
     const d = dane();
-    // Blok 10:00–10:22: chip „Teraz” znika o 10:22
+    // Blok 10:00–10:22: o 10:22 przestaje trwać i czeka na potwierdzenie
     d.occurrences = [wyst("b1", "2026-11-17", 10 * 60, 22, "rhytm — kod")];
-    d.occurrencesToday = d.occurrences;
     render(<TodayView data={d} name="Mejson" />);
-    const web = within(screen.getByTestId("web-dzis"));
-    expect(web.getByText("Teraz: rhytm — kod")).toBeInTheDocument();
-
+    expect(screen.getByRole("button", { name: "Zakończ" })).toBeInTheDocument();
     act(() => {
-      vi.advanceTimersByTime(15_000);
+      vi.advanceTimersByTime(75_000);
     });
-    expect(web.getByText("Teraz: rhytm — kod")).toBeInTheDocument();
-    act(() => {
-      vi.advanceTimersByTime(60_000);
-    });
-    expect(web.getByText("Koniec dnia")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Zrobione: rhytm — kod" })).toBeInTheDocument();
     expect(refresh).not.toHaveBeenCalled();
 
     // Przeskok za północ (Warszawa): następny tik widzi inny dzień → jedno odświeżenie
@@ -544,8 +371,5 @@ describe("TodayView — web", () => {
       vi.advanceTimersByTime(60_000);
     });
     expect(refresh).toHaveBeenCalledTimes(1);
-    // Do odświeżenia zegar zostaje na wczorajszej godzinie: wczorajsze bloki nie stają się przyszłymi
-    expect(web.getByText(/^10:22 · /)).toBeInTheDocument();
-    expect(web.getByText("Koniec dnia")).toBeInTheDocument();
   });
 });

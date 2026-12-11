@@ -81,11 +81,11 @@ test.describe("sport (web)", () => {
     await expect(page).toHaveURL(/\/sport\?miesiac=.*&wybrany=s:/);
     await expect(page.getByRole("dialog", { name: "Spokojny" })).toBeVisible();
 
-    // Dziś: karta „Bieg w tygodniu” liczy dzisiejszy bieg
+    // Dziś: karta „Bieg · tydz.” liczy dzisiejszy bieg
     await page.goto("/dzis");
     await expect(
-      page.getByTestId("web-dzis").getByRole("region", { name: "Bieg w tygodniu" }),
-    ).toContainText("+10 km po dzisiejszym biegu");
+      page.getByTestId("web-dzis").getByRole("region", { name: "Odczyt dnia" }),
+    ).toContainText("+10 km dziś");
   });
 
   test("szablon „Push” → plan w kalendarzu → Rozpocznij → puste serie → ✓ → Zakończ → drugi start z wynikami w „Poprzednio”", async ({

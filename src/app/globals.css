@@ -213,13 +213,16 @@
     transform: none !important;
   }
 }
-/* Animacje Dziś z makiety CMToday: .grow (słupki), sgin (segmenty paska dnia) */
-@keyframes rh-grow {
+/* Animacje Dziś z makiety CMTodayFlow: rise (wiersze i karty), sgin (segmenty paska 06–24),
+   pulse (ikona trwającego bloku), ring (przycisk „Zakończ”, gdy wszystkie zadania odhaczone) */
+@keyframes rh-rise {
   from {
-    transform: scaleY(0);
+    opacity: 0;
+    transform: translateY(6px);
   }
   to {
-    transform: scaleY(1);
+    opacity: 1;
+    transform: none;
   }
 }
 @keyframes rh-sgin {
@@ -230,15 +233,35 @@
     transform: scaleX(1);
   }
 }
-/* Pulsująca kropka „TRWA” w karcie „Teraz” (CMToday: .pulse::after, keyframes pl) */
 @keyframes rh-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px rgba(208, 104, 42, .25);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(208, 104, 42, .08);
+  }
+}
+@keyframes rh-ring {
   from {
-    transform: scale(.6);
-    opacity: .5;
+    box-shadow: 0 0 0 0 rgba(24, 24, 27, .35);
   }
   to {
-    transform: scale(1.5);
-    opacity: 0;
+    box-shadow: 0 0 0 8px rgba(24, 24, 27, 0);
+  }
+}
+
+/* Etykieta sekcji Dziś („:: 02 · NAZWA · meta”, Rhytm Data Design: .kk); <b> w środku ciemniejszy */
+@utility kk {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: #71717a;
+  & b {
+    color: #18181b;
+    font-weight: 500;
   }
 }
 
