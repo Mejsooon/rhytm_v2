@@ -137,6 +137,9 @@ export function DayFlow({
 }) {
   // Rozwinięty blok: undefined = domyślnie trwający (jeśli ma zadania), null = żaden
   const [otwarty, setOtwarty] = useState<string | null | undefined>(undefined);
+  // Filtr kategorii (CMTodayFlow .lg-bar .sg jako przyciski): zostają bloki tej kategorii, reszta wierszy się zwija
+  const [filtr, setFiltr] = useState<string | null>(null);
+  const nazwaKategorii = (id: string | null) => categories.find((c) => c.id === id)?.name ?? "Bez kategorii";
   const trwajacy = rows.find((r) => r.state === "running");
 
   // Odliczanie trwającego bloku co sekundę. Start z minuty serwera (ten sam HTML przy hydratacji),
@@ -170,33 +173,64 @@ export function DayFlow({
         <span className="kk whitespace-nowrap" id="lg-t">
           :: {num} · <b>Przebieg dnia</b> · {empty ? "brak bloków" : summary}
         </span>
-        <Link href="/kalendarz" className="kk text-[#71717a] underline hover:text-[#18181b]">
-          Kalendarz →
-        </Link>
+        <span className="flex items-center gap-3">
+          {filtr !== null && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 rounded-md px-3 text-[13px] shadow-xs"
+              aria-label={`Usuń filtr: ${nazwaKategorii(filtr)}`}
+              onClick={() => setFiltr(null)}
+            >
+              <i aria-hidden="true" className="size-2 rounded-[3px]" style={{ background: kolor(filtr) }} />
+              {nazwaKategorii(filtr)}
+              <X size={14} aria-hidden="true" />
+            </Button>
+          )}
+          <Link href="/kalendarz" className="kk text-[#71717a] underline hover:text-[#18181b]">
+            Kalendarz →
+          </Link>
+        </span>
       </div>
 
-      {/* Pasek 06–24 (.lg-o), tylko obraz: treść jest w tabeli */}
-      <div aria-hidden="true" className="px-6 pt-3.5 pb-1.5">
-        <div className="relative h-2.5 overflow-hidden rounded-full bg-black/5">
-          <span className="absolute inset-y-0 left-0 bg-black/[.04]" style={{ width: `${bar.now}%` }} />
-          {bar.segments.map((s, i) => (
-            <i
-              key={s.key}
-              className={cn(
-                "absolute inset-y-0 origin-left animate-[rh-sgin_.7s_cubic-bezier(.16,1,.3,1)_both] rounded-[2px] transition-[left,width,opacity] duration-400",
-                SEG[s.state],
-              )}
-              style={{
-                left: `${s.left}%`,
-                width: `${s.width}%`,
-                background: s.kind === "sleep" ? "#d9dfe9" : kolor(s.categoryId),
-                animationDelay: `${200 + i * 60}ms`,
-              }}
-            />
-          ))}
-          <b className="absolute -inset-y-0.5 w-0.5 -translate-x-px bg-[#d0682a]" style={{ left: `${bar.now}%` }} />
+      {/* Pasek 06–24 (.lg-o): segmenty bloków to przyciski filtra kategorii, sen i godziny tylko obraz */}
+      <div className="px-6 pt-3.5 pb-1.5">
+        <div role="group" aria-label="Filtr kategorii" className="relative h-2.5 overflow-hidden rounded-full bg-black/5">
+          <span aria-hidden="true" className="absolute inset-y-0 left-0 bg-black/[.04]" style={{ width: `${bar.now}%` }} />
+          {bar.segments.map((s, i) => {
+            const klasa = cn(
+              "absolute inset-y-0 origin-left animate-[rh-sgin_.7s_cubic-bezier(.16,1,.3,1)_both] rounded-[2px] transition-[left,width,opacity] duration-400",
+              SEG[s.state],
+              filtr !== null && s.kind === "block" && s.categoryId !== filtr && "opacity-15!",
+            );
+            const styl = {
+              left: `${s.left}%`,
+              width: `${s.width}%`,
+              background: s.kind === "sleep" ? "#d9dfe9" : kolor(s.categoryId),
+              animationDelay: `${200 + i * 60}ms`,
+            };
+            if (s.kind !== "block") return <i key={s.key} aria-hidden="true" className={klasa} style={styl} />;
+            const nazwa = nazwaKategorii(s.categoryId);
+            const opis =
+              filtr === s.categoryId
+                ? `Usuń filtr: ${nazwa}`
+                : `Pokaż tylko: ${nazwa} (${rows.find((x) => x.key === s.key)?.title ?? ""})`;
+            return (
+              <button
+                key={s.key}
+                type="button"
+                aria-pressed={filtr === s.categoryId}
+                aria-label={opis}
+                title={opis}
+                className={cn(klasa, "cursor-pointer border-0 p-0 outline-none hover:brightness-[.88] focus-visible:shadow-[inset_0_0_0_2px_#18181b]")}
+                style={styl}
+                onClick={() => setFiltr(filtr === s.categoryId ? null : s.categoryId)}
+              />
+            );
+          })}
+          <b aria-hidden="true" className="absolute -inset-y-0.5 w-0.5 -translate-x-px bg-[#d0682a]" style={{ left: `${bar.now}%` }} />
         </div>
-        <div className="relative mt-1 h-4 font-mono text-[11px] text-[#8a8a86]">
+        <div aria-hidden="true" className="relative mt-1 h-4 font-mono text-[11px] text-[#8a8a86]">
           <span className="absolute left-0">06:00</span>
           <span className="absolute left-1/3 -translate-x-1/2">12:00</span>
           <span className="absolute left-2/3 -translate-x-1/2">18:00</span>
@@ -251,12 +285,18 @@ export function DayFlow({
               : r.next;
           const doPotwierdzenia = r.state === "pending";
           const przenies = b && (r.state === "planned" || r.state === "missed" || doPotwierdzenia || pyta);
+          // Poza filtrem: wiersz zwija się do zera (height auto ↔ 0 dzięki interpolate-size) i wypada z fokusu
+          const ukryty = filtr !== null && (r.kind !== "block" || r.categoryId !== filtr);
           return (
             <li
               key={r.key}
+              inert={ukryty}
+              aria-hidden={ukryty || undefined}
               className={cn(
-                "group/r relative grid grid-cols-[104px_24px_minmax(0,1fr)_120px_48px_232px] grid-rows-[48px_auto] items-center gap-x-3 border-t border-black/[.07] px-6 text-sm transition-colors first:border-t-0 hover:bg-black/[.02]",
-                "animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both]",
+                "group/r relative grid h-auto grid-cols-[104px_24px_minmax(0,1fr)_120px_48px_232px] grid-rows-[48px_auto] items-center gap-x-3 border-t border-black/[.07] px-6 text-sm transition-[background-color,height,opacity,transform,border-width] duration-[420ms] ease-[cubic-bezier(.16,1,.3,1)] [interpolate-size:allow-keywords] first:border-t-0 hover:bg-black/[.02]",
+                ukryty
+                  ? "pointer-events-none h-0 -translate-y-1.5 overflow-hidden border-t-0 opacity-0"
+                  : "animate-[rh-rise_.4s_cubic-bezier(.16,1,.3,1)_both]",
                 nawyk && "grid-rows-[40px_auto]",
                 live && "bg-[rgba(208,104,42,.05)] shadow-[inset_3px_0_0_#d0682a] hover:bg-[rgba(208,104,42,.05)]",
                 r.state === "ask" && "bg-[rgba(208,138,42,.04)] shadow-[inset_3px_0_0_#d08a2a]",
