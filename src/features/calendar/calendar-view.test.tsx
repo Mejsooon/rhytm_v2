@@ -539,6 +539,30 @@ describe("CalendarView — przeciąganie", () => {
     });
   });
 
+  it("rozciągnięcie bloku jednorazowego: toast z nową godziną końca, Cofnij przywraca czas trwania", async () => {
+    changeOccurrence.mockResolvedValue({ ok: true });
+    wyrenderuj();
+    przeciagnij(
+      screen.getByTestId("uchwyt-b1:2026-11-18"),
+      { x: X_SRODA, y: 440 },
+      { x: X_SRODA, y: 440 + 48 },
+    );
+    await waitFor(() =>
+      expect(toastShow).toHaveBeenCalledWith(
+        "„Algebra” do 10:00",
+        expect.objectContaining({ action: expect.objectContaining({ label: "Cofnij" }) }),
+      ),
+    );
+    const opcje = toastShow.mock.calls.find((c) => c[0] === "„Algebra” do 10:00")![1];
+    act(() => opcje.action.onClick());
+    expect(changeOccurrence).toHaveBeenLastCalledWith({
+      blockId: "b1",
+      date: "2026-11-18",
+      scope: "all",
+      patch: { durationMin: 60 },
+    });
+  });
+
   it("blok cykliczny: okno zakresu, „Anuluj” przywraca blok na stare miejsce", async () => {
     wyrenderuj(cykliczne("2026-11-11"));
     przeciagnij(

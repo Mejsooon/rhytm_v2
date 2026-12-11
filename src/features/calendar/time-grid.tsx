@@ -151,6 +151,19 @@ export function TimeGrid({
     onBlock: onBlockDrag,
   });
 
+  // Wejście bloków (pop z opóźnieniem) tylko po pierwszym montażu siatki, jak `anim` w makiecie.
+  // Później zamontowany blok (upuszczony w innej kolumnie, Cofnij, podział serii) pojawia się od razu.
+  // Flaga gaśnie dopiero po końcu animacji: zdjęcie klasy w trakcie urwałoby wejście.
+  const [wejscie, setWejscie] = useState(true);
+  useEffect(() => {
+    const id = window.setTimeout(() => setWejscie(false), 1500);
+    return () => window.clearTimeout(id);
+  }, []);
+  // Klasy wejścia (makieta: pop .45s cubic-bezier(.16,1,.3,1))
+  const klasyWejscia = wejscie
+    ? " animate-in fade-in-0 zoom-in-96 fill-mode-both duration-[450ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:animate-none"
+    : "";
+
   // Przy montażu: do trwającego bloku z dzisiejszej kolumny, a gdy go nie ma — do 07:00
   useEffect(() => {
     const trwajacy = occurrences.find(
@@ -481,13 +494,16 @@ export function TimeGrid({
                         // Odstępy wg makiety: 4 px z boków, 1 px nad i 2 px pod.
                         // Krótki blok (kompakt) bez odstępów w pionie: przycisk zajmuje całą wysokość
                         // Wejście (pop) z opóźnieniem jak w makiecie: 40 ms na kolumnę, 30 ms na blok
-                        className={`absolute box-border animate-in fade-in-0 zoom-in-96 fill-mode-both px-1 duration-[450ms] ease-[cubic-bezier(.16,1,.3,1)] focus-within:z-[2] motion-reduce:animate-none ${zaznaczony ? "z-[1]" : ""}${kompakt ? "" : " pt-px pb-0.5"}${podglad?.key === o.key ? " opacity-40" : ""}`}
+                        data-wejscie={wejscie || undefined}
+                        className={`absolute box-border px-1 focus-within:z-[2]${klasyWejscia} ${zaznaczony ? "z-[1]" : ""}${kompakt ? "" : " pt-px pb-0.5"}${podglad?.key === o.key ? " opacity-40" : ""}`}
                         style={{
                           top: (o.startMin / 60) * wysokoscGodziny,
                           height: (czas / 60) * wysokoscGodziny,
                           left: `${(kolumna / kolumn) * 100}%`,
                           width: `${100 / kolumn}%`,
-                          animationDelay: `${indeksDnia * 40 + indeksBloku * 30}ms`,
+                          animationDelay: wejscie
+                            ? `${indeksDnia * 40 + indeksBloku * 30}ms`
+                            : undefined,
                         }}
                       >
                         <button
@@ -589,13 +605,15 @@ export function TimeGrid({
                       <div
                         key={i.key}
                         data-testid={`sport-${i.key}`}
-                        className={`absolute box-border animate-in fade-in-0 zoom-in-96 fill-mode-both px-1 duration-[450ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:animate-none${kompakt ? "" : " pt-px pb-0.5"}`}
+                        className={`absolute box-border px-1${klasyWejscia}${kompakt ? "" : " pt-px pb-0.5"}`}
                         style={{
                           top: (i.startMin / 60) * wysokoscGodziny,
                           height: (czas / 60) * wysokoscGodziny,
                           left: `${(kolumna / kolumn) * 100}%`,
                           width: `${100 / kolumn}%`,
-                          animationDelay: `${indeksDnia * 40 + (dnia.length + indeksTreningu) * 30}ms`,
+                          animationDelay: wejscie
+                            ? `${indeksDnia * 40 + (dnia.length + indeksTreningu) * 30}ms`
+                            : undefined,
                         }}
                       >
                         {/* Link (nie przycisk): kolumna nie zaczyna na nim przeciągania, a klik

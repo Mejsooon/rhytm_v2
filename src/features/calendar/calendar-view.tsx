@@ -406,8 +406,12 @@ export function CalendarView({
       void zapiszPrzeciagniecie(o, "all", wynik).then((udane) => {
         if (!udane) return;
         // Id jak w BlockDialog: kolejna edycja, przeciągnięcie albo usunięcie tego bloku chowa „Cofnij”
+        // Uchwyt rozciągania zmienia tylko koniec: toast mówi o nowej godzinie końca
+        const koniec = wynik.startMin + wynik.durationMin;
         toast(
-          `„${o.title}” przeniesiony na ${DNI_KROTKO[weekdayOf(wynik.date)]} ${formatClockTime(Math.floor(wynik.startMin / 60), wynik.startMin % 60, data.profile.clock)}`,
+          wynik.date === o.date && wynik.startMin === o.startMin
+            ? `„${o.title}” do ${formatClockTime(Math.floor(koniec / 60), koniec % 60, data.profile.clock)}`
+            : `„${o.title}” przeniesiony na ${DNI_KROTKO[weekdayOf(wynik.date)]} ${formatClockTime(Math.floor(wynik.startMin / 60), wynik.startMin % 60, data.profile.clock)}`,
           {
             id: `edycja-bloku-${o.blockId}`,
             action: {

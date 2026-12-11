@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -103,6 +103,34 @@ describe("TimeGrid: statusy", () => {
     expect(screen.getByRole("button", { name: "Czeka, Wtorek 12:00–13:00, Do potwierdzenia" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Połowa, Wtorek 14:00–15:00, Częściowo" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Potem, Środa 08:00–09:00, Zaplanowane" })).toBeInTheDocument();
+  });
+});
+
+describe("TimeGrid: wejście bloków", () => {
+  it("bloki z pierwszego renderu wchodzą z animacją, a blok zamontowany później (np. po upuszczeniu) już bez niej", () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = wyrenderuj({ occurrences: [wystapienie({ blockId: "a1" })] });
+      expect(screen.getByTestId("blok-a1:2026-11-17")).toHaveAttribute("data-wejscie", "true");
+      act(() => vi.advanceTimersByTime(2000));
+      rerender(
+        <TimeGrid
+          days={TYDZIEN}
+          occurrences={[wystapienie({ blockId: "a1" }), wystapienie({ blockId: "a2", date: "2026-11-18" })]}
+          categories={kategorie}
+          statuses={new Map()}
+          clock="24"
+          today="2026-11-17"
+          nowMinutes={600}
+          variant="week"
+          onSlotClick={vi.fn()}
+          onBlockClick={vi.fn()}
+        />,
+      );
+      expect(screen.getByTestId("blok-a2:2026-11-18")).not.toHaveAttribute("data-wejscie");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
