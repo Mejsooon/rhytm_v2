@@ -73,7 +73,8 @@ const sesja = (o: Record<string, unknown>) => ({
 
 describe("loadToday", () => {
   it("składa profil, dziś, teraz i początek tygodnia wg week_start", async () => {
-    const { supabase } = klient({ profiles: [PROFIL] });
+    // Drugie zapytanie profilu (potwierdzanie bloków) bez wiersza → domyślne
+    const { supabase } = klient({ profiles: [PROFIL, { data: null }] });
     const wynik = await loadToday(supabase, "u1", TERAZ);
     expect(wynik.today).toBe("2026-11-19");
     expect(wynik.nowMin).toBe(11 * 60 + 30);
@@ -91,6 +92,39 @@ describe("loadToday", () => {
       weeklyWorkoutsGoal: 3,
       weightKg: null,
       sleepBedtime: "23:00",
+      confirmAsk: true,
+      eveningSummary: true,
+      eveningSummaryMin: 1260,
+      autoRoutines: true,
+    });
+  });
+
+  it("mapuje potwierdzanie bloków z profilu", async () => {
+    const { supabase } = klient({
+      profiles: [
+        PROFIL,
+        { single: { confirm_ask: false, evening_summary: false, evening_summary_min: 1200, auto_routines: false } },
+      ],
+    });
+    const wynik = await loadToday(supabase, "u1", TERAZ);
+    expect(wynik.profile).toMatchObject({
+      confirmAsk: false,
+      eveningSummary: false,
+      eveningSummaryMin: 1200,
+      autoRoutines: false,
+    });
+  });
+
+  it("brak kolumn potwierdzania (wdrożenie przed migracją) → domyślne, bez błędu ekranu", async () => {
+    const { supabase } = klient({
+      profiles: [PROFIL, { error: { message: "column profiles.confirm_ask does not exist" } }],
+    });
+    const wynik = await loadToday(supabase, "u1", TERAZ);
+    expect(wynik.profile).toMatchObject({
+      confirmAsk: true,
+      eveningSummary: true,
+      eveningSummaryMin: 1260,
+      autoRoutines: true,
     });
   });
 
