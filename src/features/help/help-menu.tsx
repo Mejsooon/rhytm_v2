@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Bug, CircleCheckBig, CircleHelp, Keyboard, MessageCircle, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button, Kbd, StatusBadge } from "@/components/controls";
+import { Button, Kbd } from "@/components/controls";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -148,9 +148,9 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
             <Sparkles aria-hidden="true" />
             Co nowego
             {nowe && (
-              <StatusBadge tone="orange" className="ml-auto">
+              <span className="ml-auto inline-flex h-[22px] items-center rounded-[4px] bg-[#f6e7a6] px-2 text-xs font-medium text-[#3d3206]">
                 Nowe
-              </StatusBadge>
+              </span>
             )}
           </DropdownMenuItem>
           <DropdownMenuItem className={pozycja} onSelect={() => void pierwszeKroki()}>
@@ -173,7 +173,7 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
           </DropdownMenuItem>
           <DropdownMenuSeparator className="mx-1.5 bg-black/[.07]" />
           <div className="px-2.5 py-1.5 text-xs text-muted-foreground">
-            rhytm · wersja {WERSJA} ·{" "}
+            Rhytm · wersja {WERSJA} ·{" "}
             <Link href="/regulamin" className="underline">
               Regulamin
             </Link>{" "}

@@ -16,9 +16,9 @@ function Toaster(props: ToasterProps) {
         classNames: {
           // .toast z coss.css; wersje z „!” przebijają własne style sonnera
           toast:
-            "items-center! gap-3! rounded-xl! border-0! py-2.5! pr-2.5! pl-4! text-[13.5px]! shadow-[0_10px_15px_-3px_rgba(0,0,0,.2)]!",
+            "items-center! gap-3! rounded-[8px]! border-0! py-2.5! pr-2.5! pl-4! text-[13.5px]! shadow-[0_10px_15px_-3px_rgba(0,0,0,.2)]!",
           // Akcja („Cofnij”, „Ponów”) na jasnym tle przycisku, jak .tb w CMFeedback
-          actionButton: "h-7! rounded-md! bg-white/15! px-2.5! text-[13px]! font-medium! text-white! hover:bg-white/25!",
+          actionButton: "h-7! rounded-[6px]! bg-white/[.14]! px-2.5! text-[13px]! font-medium! text-white! hover:bg-white/[.24]!",
         },
       }}
       style={
@@ -26,7 +26,7 @@ function Toaster(props: ToasterProps) {
           "--normal-bg": "#18181b",
           "--normal-text": "#fff",
           "--normal-border": "#18181b",
-          "--border-radius": "12px",
+          "--border-radius": "8px",
         } as React.CSSProperties
       }
       {...props}

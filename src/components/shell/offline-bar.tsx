@@ -33,14 +33,14 @@ export function OfflineBar() {
 
   if (!online) {
     return (
-      <div role="status" className="mx-6 mt-2 flex-none rounded-lg border border-[rgba(208,138,42,.35)] bg-[rgba(208,138,42,.07)] px-3 py-2.5 text-[13.5px] text-[#3f3f46]">
+      <div role="status" className="mx-6 mt-2 flex-none rounded-[8px] border border-[rgba(208,138,42,.35)] bg-[rgba(208,138,42,.07)] px-3 py-2.5 text-[13.5px] text-[#3f3f46]">
         Jesteś offline. Zmiany nie zapiszą się, dopóki nie wróci internet.
       </div>
     );
   }
   if (powrot) {
     return (
-      <div role="status" className="mx-6 mt-2 flex-none rounded-lg border border-[rgba(63,115,80,.3)] bg-[rgba(63,115,80,.07)] px-3 py-2.5 text-[13.5px] text-[#3f3f46]">
+      <div role="status" className="mx-6 mt-2 flex-none rounded-[8px] border border-[rgba(63,115,80,.3)] bg-[rgba(63,115,80,.07)] px-3 py-2.5 text-[13.5px] text-[#3f3f46]">
         Znów online.
       </div>
     );

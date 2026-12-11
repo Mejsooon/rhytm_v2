@@ -501,19 +501,22 @@ export function AppSidebar({
               <SidebarMenu className="gap-[3px]">
                 {pinned.map((h) => (
                   <SidebarMenuItem key={h.id}>
-                    <div className="flex h-8 items-center gap-2.5 rounded-[8px] px-2 text-sm font-medium text-[#3f3f46] hover:bg-[#f4f4f5]">
+                    <div className="flex h-[30px] items-center gap-2 rounded-[8px] pr-2 pl-3 text-[13px] text-[#3f3f46] hover:bg-[#f4f4f5]">
                       <Checkbox
                         aria-label={`Odhacz: ${h.name}`}
                         checked={zrobiony(h)}
                         disabled={!h.scheduledToday}
                         onCheckedChange={(v) => void odhacz(h, v === true)}
-                        className={cn("size-4 flex-none rounded-[5px]", !h.scheduledToday && "border-dashed")}
+                        className={cn(
+                          "size-4 flex-none data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white",
+                          !h.scheduledToday && "border-dashed",
+                        )}
                       />
-                      <Link href={`/nawyki/${h.id}`} className="min-w-0 flex-1 truncate text-inherit no-underline">
+                      <Link href={`/nawyki/${h.id}`} className="min-w-0 flex-1 truncate text-inherit no-underline hover:text-foreground hover:underline">
                         {h.name}
                       </Link>
                       <span
-                        className="flex flex-none items-center gap-0.5 text-xs tabular-nums"
+                        className="flex flex-none items-center gap-0.5 font-mono text-[11.5px] font-medium tabular-nums"
                         style={{ color: h.streak >= 7 ? "#d0682a" : "#a1a1aa" }}
                       >
                         <Flame size={11} aria-hidden="true" />

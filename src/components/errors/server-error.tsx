@@ -66,8 +66,8 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
             Twoje dane są bezpieczne. Odśwież stronę za chwilę. Jeśli błąd wróci, zgłoś go, a dołączymy kod błędu.
           </p>
         </div>
-        <section aria-labelledby="blad-co-teraz" className="max-w-[560px] rounded-lg border border-[#e6e6e3] bg-white">
-          <div className="flex items-center justify-between gap-3 border-b border-dashed border-[#e6e6e3] px-4 py-3 font-mono text-[11px] leading-[14px] tracking-[.07em] text-muted-foreground uppercase">
+        <section aria-labelledby="blad-co-teraz" className="max-w-[560px] rounded-[12px] border border-black/[.07] bg-white shadow-xs">
+          <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4 font-mono text-[11px] leading-[14px] tracking-[.07em] text-muted-foreground uppercase">
             <span id="blad-co-teraz">
               :: 01 · <b className="font-medium text-foreground">Co teraz</b>
             </span>
@@ -75,12 +75,12 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
               próby: <b className="font-medium text-foreground tabular-nums">{proby}</b>
             </span>
           </div>
-          <div className="flex flex-col gap-3.5 p-4">
+          <div className="flex flex-col gap-3.5 px-6 py-4">
             {kod && (
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[11px] tracking-[.07em] text-muted-foreground uppercase">kod błędu</span>
-                <span className="inline-flex items-center gap-2 font-mono text-[13px] tabular-nums">
-                  {kod}
+                <span className="inline-flex items-center gap-2.5 rounded-[6px] border border-black/[.07] bg-black/[.02] py-1.5 pr-1.5 pl-3">
+                  <b className="font-mono text-[13px] font-semibold tabular-nums">{kod}</b>
                   <Button size="xs" variant="secondary" aria-label="Kopiuj kod błędu" onClick={kopiuj}>
                     {kopiowanie === "ok" ? "Skopiowano" : kopiowanie === "blad" ? "Nie udało się" : "Kopiuj"}
                   </Button>
@@ -107,13 +107,13 @@ export function ServerError({ error, retry }: { error: unknown; retry: () => voi
               role="status"
               className={
                 !sprawdzam && proby > 0
-                  ? "rounded-lg border border-[#d08a2a]/35 bg-[#d08a2a]/[.07] px-3 py-2.5 text-[13.5px] text-[#3f3f46]"
+                  ? "rounded-[8px] border border-[#d08a2a]/35 bg-[#d08a2a]/[.07] px-3 py-2.5 text-[13.5px] text-[#3f3f46]"
                   : "sr-only"
               }
             >
               {!sprawdzam && proby > 0 ? `Nadal nie działa (próba ${proby}). Spróbuj za chwilę.` : ""}
             </div>
-            <div className="rounded-lg border border-border bg-black/[.02] px-3 py-2.5 text-[13.5px] text-[#3f3f46]">
+            <div className="rounded-[8px] border border-black/[.07] bg-black/[.02] px-3 py-2.5 text-[13.5px] text-[#3f3f46]">
               To, co zapisałeś przed błędem, jest bezpieczne. Zmiany z tego widoku, których nie zdążyłeś zapisać, mogły
               przepaść.
             </div>
