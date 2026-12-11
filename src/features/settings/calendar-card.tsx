@@ -2,19 +2,8 @@
 
 // Karta „Widok” (S2SettingsCalendar): każda zmiana zapisuje się od razu, błąd cofa wybór.
 import { useState } from "react";
-import Link from "next/link";
 
-import {
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-  Segment,
-  Switch,
-} from "@/components/controls";
+import { Segment, Switch } from "@/components/controls";
 import type { CalendarSettings } from "@/features/calendar/settings";
 import { saveCalendarSettings } from "@/features/calendar/settings-actions";
 
@@ -26,10 +15,10 @@ const OPIS_WIDOKU = {
 
 function Wiersz({ nazwa, opis, children }: { nazwa: string; opis: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-t border-border py-3.5 first:border-t-0">
+    <div className="flex min-h-14 items-center justify-between gap-4 border-t border-border px-6 py-2">
       <div className="min-w-0">
-        <div className="font-medium">{nazwa}</div>
-        <div className="text-[13px] text-muted-foreground">{opis}</div>
+        <div className="truncate text-sm font-medium leading-5">{nazwa}</div>
+        <div className="truncate text-[12.5px] leading-[17px] text-muted-foreground">{opis}</div>
       </div>
       {children}
     </div>
@@ -60,14 +49,16 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
   }
 
   return (
-    <Card data-testid="karta-widok">
-      <CardHeader>
-        <div>
-          <CardTitle as="h2">Widok</CardTitle>
-          <CardDescription>Jak kalendarz otwiera się po wejściu.</CardDescription>
+    <section data-testid="karta-widok" className="grid grid-cols-[260px_minmax(0,1fr)] gap-x-10 py-6">
+      <div>
+        <h2 className="mb-1.5 text-base font-medium tracking-tight">Widok</h2>
+        <p className="text-[13.5px] leading-5 text-muted-foreground">Jak Kalendarz otwiera się po wejściu.</p>
+      </div>
+      <div className="rounded-xl border border-border bg-card shadow-xs">
+        <div className="flex min-h-12 items-center justify-between gap-3 border-b border-border px-6 py-2">
+          <span className="kk">:: 02 · <b>Widok</b></span>
+          <span role="status" className="kk">{komunikat}</span>
         </div>
-      </CardHeader>
-      <CardContent>
         <Wiersz nazwa="Widok domyślny" opis={OPIS_WIDOKU[stan.view]}>
           <Segment
             ariaLabel="Widok domyślny"
@@ -92,29 +83,21 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
             ]}
           />
         </Wiersz>
-        <Wiersz nazwa="Pokazuj odnowienia subskrypcji" opis="Chipy ze stron typu Subskrypcje nad dniem">
+        <Wiersz nazwa="Odnowienia subskrypcji" opis="Chipy z modułu Subskrypcje nad dniem">
           <Switch
-            ariaLabel="Pokazuj odnowienia subskrypcji"
+            ariaLabel="Odnowienia subskrypcji"
             checked={stan.showRenewals}
             onChange={(showRenewals) => void zapisz({ showRenewals })}
           />
         </Wiersz>
-        <Wiersz nazwa="Numery tygodni" opis="W widoku miesiąca i mini-kalendarzu">
+        <Wiersz nazwa="Numery tygodni" opis="W widoku miesiąca i w mini-kalendarzu">
           <Switch
             ariaLabel="Numery tygodni"
             checked={stan.weekNumbers}
             onChange={(weekNumbers) => void zapisz({ weekNumbers })}
           />
         </Wiersz>
-      </CardContent>
-      <CardFooter>
-        <span role="status" className="text-[13px] text-muted-foreground">
-          {komunikat}
-        </span>
-        <Button asChild>
-          <Link href="/kalendarz">Otwórz kalendarz</Link>
-        </Button>
-      </CardFooter>
-    </Card>
+      </div>
+    </section>
   );
 }
