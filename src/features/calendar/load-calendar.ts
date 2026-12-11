@@ -292,6 +292,29 @@ export async function loadCalendar(
     tasks.sort((a, b) => a.position - b.position);
   }
 
+  // Statusy wystąpień przeniesionych do zakresu z dnia spoza niego (status leży pod oryginalną datą),
+  // dociągane po parze (blok, oryginalna data) jak zadania wyżej
+  const wierszeStatusow = [...(statusyRes.data ?? [])];
+  if (opcje.zeStatusami && spozaZakresu.length > 0) {
+    const { data, error } = await supabase
+      .from("block_statuses")
+      .select("block_id, occurrence_date, status, reason, moves, moved_at, decided_at")
+      .eq("user_id", userId)
+      .in("block_id", [...new Set(spozaZakresu.map((w) => w.block_id))])
+      .in("occurrence_date", [
+        ...new Set(spozaZakresu.map((w) => w.occurrence_date)),
+      ]);
+    if (error) throw new Error(error.message);
+    const pary = new Set(
+      spozaZakresu.map((w) => `${w.block_id}:${w.occurrence_date}`),
+    );
+    wierszeStatusow.push(
+      ...(data ?? []).filter((w) =>
+        pary.has(`${w.block_id}:${w.occurrence_date}`),
+      ),
+    );
+  }
+
   // Podgląd treningów: sesje ze startem w zakresie i show_in_calendar (biegi z danymi biegu)
   // oraz wystąpienia szablonów od dziś (Ruling „Wystąpienia z szablonów”)
   const sesje = (sesjeRes.data ?? []) as SessionRow[];
@@ -334,7 +357,7 @@ export async function loadCalendar(
     categories: (kategorieRes.data ?? []) as CategoryRow[],
     profile: profil,
     sport,
-    statuses: (statusyRes.data ?? []).map((w) => ({
+    statuses: wierszeStatusow.map((w) => ({
       blockId: w.block_id,
       date: w.occurrence_date,
       // Wartości pilnują check-i w bazie

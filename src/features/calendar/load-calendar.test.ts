@@ -295,8 +295,8 @@ describe("loadCalendar", () => {
         "u1",
         LISTOPAD,
         profil,
-      undefined,
-      { zeStatusami: true },
+        undefined,
+        { zeStatusami: true },
       );
       expect(statusy.gte).toHaveBeenCalledWith("occurrence_date", "2026-11-01");
       expect(statusy.lte).toHaveBeenCalledWith("occurrence_date", "2026-11-30");
@@ -354,6 +354,53 @@ describe("loadCalendar", () => {
       expect(wynik.statusSince).toBe("2026-11-05");
     });
 
+    it("dociąga status wystąpienia przeniesionego do zakresu z dnia spoza niego", async () => {
+      const seria = blok("b1", "2026-10-06T08:00:00", { freq: "weekly" });
+      const wyjatek = {
+        block_id: "b1",
+        user_id: "u1",
+        occurrence_date: "2026-10-27",
+        kind: "modified",
+        new_start_local: "2026-11-02T09:00:00",
+        new_duration_min: null,
+        new_title: null,
+      };
+      const poza = { ...wiersz, occurrence_date: "2026-10-27" };
+      const statusy = fakeTable({ data: [] });
+      let wywolania = 0;
+      const oryginalnyThen = statusy.then;
+      statusy.then = (
+        ok: (v: unknown) => unknown,
+        blad?: (e: unknown) => unknown,
+      ) => {
+        wywolania += 1;
+        if (wywolania === 2) {
+          return Promise.resolve({
+            data: [poza, { ...wiersz, occurrence_date: "2026-10-20" }],
+            error: null,
+          }).then(ok, blad);
+        }
+        return oryginalnyThen(ok, blad);
+      };
+      const wynik = await loadCalendar(
+        klient({
+          ...pusteTabele(),
+          blocks: fakeTable({ data: [seria] }),
+          block_exceptions: fakeTable({ data: [wyjatek] }),
+          block_statuses: statusy,
+        }),
+        "u1",
+        LISTOPAD,
+        profil,
+        undefined,
+        { zeStatusami: true },
+      );
+      expect(statusy.in).toHaveBeenCalledWith("occurrence_date", [
+        "2026-10-27",
+      ]);
+      expect(wynik.statuses.map((w) => w.date)).toEqual(["2026-10-27"]);
+    });
+
     it("status przeniesionego wystąpienia trafia pod klucz blockId:origDate", async () => {
       // Wtorek 10.11 przeniesiony na środę 11.11; status dotyczy ORYGINALNEJ daty
       const seria = blok("b1", "2026-11-03T08:00:00", { freq: "weekly" });
@@ -380,8 +427,8 @@ describe("loadCalendar", () => {
         "u1",
         LISTOPAD,
         profil,
-      undefined,
-      { zeStatusami: true },
+        undefined,
+        { zeStatusami: true },
       );
       const bloki = buildTodayBlocks({
         occurrences: wystapienia,
@@ -545,20 +592,75 @@ describe("loadRenewals", () => {
       id: "b1",
       page_id: "p1",
       deleted_at: null,
-      pages: { id: "p1", title: "Subscriptions", deleted_at: null, is_system: false },
+      pages: {
+        id: "p1",
+        title: "Subscriptions",
+        deleted_at: null,
+        is_system: false,
+      },
     },
   });
   const polaTabeli = (renewalConfig: Record<string, unknown> = {}) => [
-    { id: "f-nazwa", block_id: "b1", name: "Nazwa", type: "text", config: { empty_label: "Bez nazwy" }, position: 0, is_title: true },
-    { id: "f-kw", block_id: "b1", name: "Kwota cykliczna", type: "recurring", config: { default_cycle: "month" }, position: 1, is_title: false },
-    { id: "f-ren", block_id: "b1", name: "Data odnowienia", type: "renewal", config: { cycle_field_id: "f-kw", active_field_id: "f-akt", ...renewalConfig }, position: 2, is_title: false },
-    { id: "f-kat", block_id: "b1", name: "Kategoria", type: "select", config: { options: [{ id: "o1", label: "Rozrywka", color: "" }] }, position: 3, is_title: false },
-    { id: "f-akt", block_id: "b1", name: "Aktywna", type: "checkbox", config: {}, position: 4, is_title: false },
+    {
+      id: "f-nazwa",
+      block_id: "b1",
+      name: "Nazwa",
+      type: "text",
+      config: { empty_label: "Bez nazwy" },
+      position: 0,
+      is_title: true,
+    },
+    {
+      id: "f-kw",
+      block_id: "b1",
+      name: "Kwota cykliczna",
+      type: "recurring",
+      config: { default_cycle: "month" },
+      position: 1,
+      is_title: false,
+    },
+    {
+      id: "f-ren",
+      block_id: "b1",
+      name: "Data odnowienia",
+      type: "renewal",
+      config: {
+        cycle_field_id: "f-kw",
+        active_field_id: "f-akt",
+        ...renewalConfig,
+      },
+      position: 2,
+      is_title: false,
+    },
+    {
+      id: "f-kat",
+      block_id: "b1",
+      name: "Kategoria",
+      type: "select",
+      config: { options: [{ id: "o1", label: "Rozrywka", color: "" }] },
+      position: 3,
+      is_title: false,
+    },
+    {
+      id: "f-akt",
+      block_id: "b1",
+      name: "Aktywna",
+      type: "checkbox",
+      config: {},
+      position: 4,
+      is_title: false,
+    },
   ];
   const netflix = {
     id: "r1",
     block_id: "b1",
-    values: { "f-nazwa": "Netflix", "f-kw": { amount: 43, cycle: "month" }, "f-ren": "2026-10-21", "f-kat": "o1", "f-akt": true },
+    values: {
+      "f-nazwa": "Netflix",
+      "f-kw": { amount: 43, cycle: "month" },
+      "f-ren": "2026-10-21",
+      "f-kat": "o1",
+      "f-akt": true,
+    },
   };
 
   // page_fields jest pytane dwa razy: najpierw pola odnowienia (z osadzoną stroną), potem pola bloków
@@ -581,7 +683,10 @@ describe("loadRenewals", () => {
   }
 
   it("czyta wiersze stronami po 1000", async () => {
-    const pelna = Array.from({ length: 1000 }, (_, i) => ({ ...netflix, id: `w${i}` }));
+    const pelna = Array.from({ length: 1000 }, (_, i) => ({
+      ...netflix,
+      id: `w${i}`,
+    }));
     const wynik = await loadRenewals(
       klientOdnowien(
         fakeTable({ data: [poleOdnowienia()] }),
@@ -621,7 +726,12 @@ describe("loadRenewals", () => {
       },
     ]);
     expect(tydzien.sources).toEqual([
-      expect.objectContaining({ fieldId: "f-ren", pageId: "p1", name: "Subscriptions", shown: true }),
+      expect.objectContaining({
+        fieldId: "f-ren",
+        pageId: "p1",
+        name: "Subscriptions",
+        shown: true,
+      }),
     ]);
 
     const miesiac = await loadRenewals(
@@ -642,7 +752,11 @@ describe("loadRenewals", () => {
     const wiersze = fakeTable({
       data: [
         netflix,
-        { ...netflix, id: "r2", values: { ...netflix.values, "f-nazwa": "Disney+", "f-akt": false } },
+        {
+          ...netflix,
+          id: "r2",
+          values: { ...netflix.values, "f-nazwa": "Disney+", "f-akt": false },
+        },
       ],
     });
     const wynik = await loadRenewals(
@@ -653,7 +767,10 @@ describe("loadRenewals", () => {
     expect(wynik.items.map((i) => i.title)).toEqual(["Netflix"]);
     expect(pierwsze.eq).toHaveBeenCalledWith("type", "renewal");
     expect(pierwsze.is).toHaveBeenCalledWith("page_blocks.deleted_at", null);
-    expect(pierwsze.is).toHaveBeenCalledWith("page_blocks.pages.deleted_at", null);
+    expect(pierwsze.is).toHaveBeenCalledWith(
+      "page_blocks.pages.deleted_at",
+      null,
+    );
     expect(wiersze.is).toHaveBeenCalledWith("deleted_at", null);
   });
 
@@ -676,21 +793,35 @@ describe("loadRenewals", () => {
       klientOdnowien(
         fakeTable({ data: [poleOdnowienia()] }),
         fakeTable({ data: polaTabeli() }),
-        fakeTable({ data: [{ ...netflix, values: { ...netflix.values, "f-ren": "2027-01-31" } }] }),
+        fakeTable({
+          data: [
+            {
+              ...netflix,
+              values: { ...netflix.values, "f-ren": "2027-01-31" },
+            },
+          ],
+        }),
       ),
       "u1",
       { from: "2027-02-01", to: "2027-02-28" },
     );
     expect(wynik.items).toHaveLength(1);
-    expect(wynik.items[0]).toMatchObject({ date: "2027-02-28", next: "2027-03-31" });
+    expect(wynik.items[0]).toMatchObject({
+      date: "2027-02-28",
+      next: "2027-03-31",
+    });
   });
 
   it("bez pola kwoty amount to null, a cykl bierze się z własnego cyklu", async () => {
     const wynik = await loadRenewals(
       klientOdnowien(
-        fakeTable({ data: [poleOdnowienia({ cycle_field_id: undefined, cycle: "year" })] }),
         fakeTable({
-          data: polaTabeli({ cycle_field_id: undefined, cycle: "year" }).filter((f) => f.id !== "f-kw"),
+          data: [poleOdnowienia({ cycle_field_id: undefined, cycle: "year" })],
+        }),
+        fakeTable({
+          data: polaTabeli({ cycle_field_id: undefined, cycle: "year" }).filter(
+            (f) => f.id !== "f-kw",
+          ),
         }),
         fakeTable({ data: [netflix] }),
       ),
@@ -698,7 +829,12 @@ describe("loadRenewals", () => {
       { from: "2027-10-01", to: "2027-10-31" },
     );
     expect(wynik.items).toHaveLength(1);
-    expect(wynik.items[0]).toMatchObject({ amount: null, cycle: "year", date: "2027-10-21", next: "2028-10-21" });
+    expect(wynik.items[0]).toMatchObject({
+      amount: null,
+      cycle: "year",
+      date: "2027-10-21",
+      next: "2028-10-21",
+    });
   });
 
   it("bez pól odnowienia zwraca puste listy bez dalszych zapytań", async () => {
@@ -715,7 +851,11 @@ describe("loadRenewals", () => {
   });
 
   it("kilka pól odnowienia na stronie: nazwa źródła z nazwą pola; błąd zapytania rzuca", async () => {
-    const drugiePole = { ...poleOdnowienia(), id: "f-ren2", name: "Koniec próby" };
+    const drugiePole = {
+      ...poleOdnowienia(),
+      id: "f-ren2",
+      name: "Koniec próby",
+    };
     const wynik = await loadRenewals(
       klientOdnowien(
         fakeTable({ data: [poleOdnowienia(), drugiePole] }),
