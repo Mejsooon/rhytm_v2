@@ -13,7 +13,7 @@ import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { changeOccurrence } from "@/features/calendar/actions";
 import { loadOccurrence } from "@/features/calendar/load-occurrence";
 import { minutesNow } from "@/features/calendar/load-calendar";
-import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
+import { idSchema, isoDateSchema, zadanieTytul } from "@/features/calendar/schemas";
 import type { MissReason } from "./status-model";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -354,7 +354,7 @@ const finishBlockSchema = kluczWystapienia.extend({
 // Zadanie usunięte przy „Zakończ” (do przywrócenia z tym samym id)
 const usunieteZadanie = z.object({
   id: idSchema,
-  title: z.string().min(1).max(500),
+  title: zadanieTytul,
   done: z.boolean(),
   done_at: z.string().max(40).nullable(),
   position: z.number().int(),
@@ -478,7 +478,7 @@ export async function finishBlock(input: {
   return { ok: true, ...(zapis.fallback ? { fallback: true as const } : {}), undo, moved: undo.movedIds.length };
 }
 
-// „Cofnij” po „Zakończ”: poprzedni status, zadania wracają do wystąpienia, usunięte wracają z tym samym id.
+// „Cofnij” po „Zakończ”: poprzedni status, zadania wracają do wystąpienia, usunięte (zawsze niezrobione) wracają z tym samym id.
 export async function undoFinishBlock(input: { blockId: string; date: IsoDate; undo: FinishUndo }): Promise<ActionResult> {
   const supabase = await createClient();
   const {
@@ -514,7 +514,7 @@ export async function undoFinishBlock(input: { blockId: string; date: IsoDate; u
     // RLS: blok musi należeć do użytkownika
     const { error: blad } = await supabase
       .from("tasks")
-      .insert(undo.deleted.map((t) => ({ ...t, user_id: user.id, block_id: blockId, occurrence_date: date })));
+      .insert(undo.deleted.map((t) => ({ ...t, done: false, done_at: null, user_id: user.id, block_id: blockId, occurrence_date: date })));
     if (blad) return { ok: false, message: BLAD_ZAPISU };
   }
 

@@ -497,6 +497,18 @@ describe("undoFinishBlock", () => {
       { ...zadanie(T3, false), user_id: "u1", block_id: B1, occurrence_date: "2026-12-08" },
     ]);
   });
+
+  it("zadanie z klienta wraca jako niezrobione, a zły tytuł odrzuca całość", async () => {
+    const undo = { status: null, movedIds: [], dueDate: "2026-12-08", deleted: [zadanie(T3, true)] };
+    expect(await undoFinishBlock({ blockId: B1, date: "2026-12-08", undo })).toEqual({ ok: true });
+    expect(tables.tasks.insert).toHaveBeenCalledWith([
+      expect.objectContaining({ id: T3, done: false, done_at: null }),
+    ]);
+    tables.tasks.insert.mockClear();
+    const zly = { ...undo, deleted: [{ ...zadanie(T3, false), title: "x".repeat(201) }] };
+    expect((await undoFinishBlock({ blockId: B1, date: "2026-12-08", undo: zly })).ok).toBe(false);
+    expect(tables.tasks.insert).not.toHaveBeenCalled();
+  });
 });
 
 describe("extendOccurrence", () => {

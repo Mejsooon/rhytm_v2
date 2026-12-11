@@ -190,7 +190,6 @@ export function flowRows(input: {
     else if (state === "missed") next = `niezrobione${b.reason ? ` · ${POWODY[b.reason].toLowerCase()}` : ""}`;
     else if (state === "pending") next = "potwierdź";
     else if (state === "ask") next = `skończył się o ${zegar(koniec, clock)}`;
-    else if (state === "running") next = `zostało ${koniec - nowMin}:00`;
     else if (state === "planned") next = b.startMin > nowMin ? `za ${hm(b.startMin - nowMin)}` : "";
     wiersze.push({
       ...pusty,

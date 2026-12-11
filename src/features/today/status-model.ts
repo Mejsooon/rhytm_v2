@@ -101,9 +101,9 @@ export function buildTodayBlocks(input: {
   });
 }
 
-// „Do potwierdzenia”: pending z ostatnich 7 dni (today − 6 … today), dzień malejąco, w dniu start rosnąco
+// „Do potwierdzenia”: pending z dziś i wczoraj (tak samo liczy dayCounts), dzień malejąco, w dniu start rosnąco
 export function pendingBlocks(blocks: TodayBlock[], today: IsoDate): TodayBlock[] {
-  const od = addDays(today, -6);
+  const od = addDays(today, -1);
   return blocks
     .filter((b) => b.status === "pending" && b.day >= od && b.day <= today)
     .sort((a, b) => (a.day === b.day ? a.startMin - b.startMin : a.day < b.day ? 1 : -1));
