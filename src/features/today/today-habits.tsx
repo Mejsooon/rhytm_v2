@@ -106,7 +106,7 @@ export function TodayHabits({
                     ))}
                   </span>
                 </TableHead>
-                <TableHead className={cn(TH, "text-right")}>Seria</TableHead>
+                <TableHead className={cn(TH, "w-24 text-right")}>Seria</TableHead>
                 <TableHead className={cn(TH, "text-right")}>Ostatnie 30 dni</TableHead>
               </TableRow>
             </TableHeader>
@@ -189,7 +189,7 @@ export function TodayHabits({
                         >
                           <i className={cn("block h-full rounded-full bg-[#3f7350]", slaby && "bg-[#d08a2a]")} style={{ width: `${procent ?? 0}%` }} />
                         </span>
-                        <b className={cn("font-semibold tabular-nums", slaby && "text-[#b45309]")}>{procent === null ? "—" : `${procent}%`}</b>
+                        <b className={cn("inline-block min-w-[5ch] text-right font-semibold tabular-nums", slaby && "text-[#b45309]")}>{procent === null ? "—" : `${procent}%`}</b>
                       </span>
                     </TableCell>
                   </TableRow>
