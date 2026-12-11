@@ -356,13 +356,20 @@ export function TodayView({
     if (!konczony) return;
     const { block: b, tasks: niezrobione } = konczony;
     setKonczony(null);
-    for (const id of c.checked) {
-      const ok = await applyOptimistic(
-        (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, done: true } : t)) }),
-        () => toggleTask({ id, done: true }),
-      );
-      if (!ok) return;
+    // Odhaczenia od i-tego; błąd zostawia „Ponów”, który dokończa resztę i kończy blok
+    async function odhaczaj(od: number): Promise<void> {
+      for (let i = od; i < c.checked.length; i++) {
+        const id = c.checked[i];
+        const ok = await applyOptimistic(
+          (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, done: true } : t)) }),
+          () => toggleTask({ id, done: true }),
+          () => void odhaczaj(i + 1),
+        );
+        if (!ok) return;
+      }
+      await zakonczBlok();
     }
+    async function zakonczBlok() {
     const n = niezrobione.length - c.checked.length;
     const cele = finishTargets({
       occurrences: data.occurrences,
@@ -377,6 +384,8 @@ export function TodayView({
       n === 0 ? null : c.rest === "drop" ? `${zadan} usunięte` : cel ? `${zadan} → ${cel.day === addDays(today, 1) ? "jutro" : DNI_PELNE[weekdayOf(cel.day)].toLowerCase()}` : null;
     const jako = { partial: "częściowo zrobiony", done: "zrobiony", missed: "niezrobiony" }[c.status];
     await zapiszKoniec(b, c.status, rest, `${b.title} · ${jako}${dopisek ? ` · ${dopisek}` : ""}`, dopisek, c.checked);
+    }
+    await odhaczaj(0);
   }
 
   // „Przedłuż o 15 min” (tylko to wystąpienie); „Cofnij” przywraca termin

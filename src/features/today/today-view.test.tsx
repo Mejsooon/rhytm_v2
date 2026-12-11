@@ -328,6 +328,27 @@ describe("TodayView — Przebieg dnia", () => {
     act(() => ponow());
     await waitFor(() => expect(finishBlock).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(toast).toHaveBeenCalledWith("Bieg 10 km · zrobione, 40 min przed czasem", expect.anything()));
+    // Bez podwójnego nałożenia: jeden wpis statusu bloku
+    expect(finishBlock).toHaveBeenCalledTimes(2);
+  });
+
+  it("błąd odhaczenia w oknie „Zakończyć…?”: Ponów dokańcza odhaczenia i kończy blok", async () => {
+    const undo = { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] };
+    toggleTask.mockResolvedValueOnce({ ok: false }).mockResolvedValue({ ok: true });
+    finishBlock.mockResolvedValue({ ok: true, moved: 0, undo });
+    const d = pelne();
+    d.tasks = [zadanie("r-a", "r1", "2026-11-17", "Rozgrzewka", false, 1), zadanie("r-b", "r1", "2026-11-17", "Bieg", false, 2)];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    const okno = await screen.findByRole("dialog", { name: "Zakończyć „Bieg 10 km”?" });
+    await userEvent.click(within(okno).getByRole("button", { name: "Odhacz: Rozgrzewka" }));
+    await userEvent.click(within(okno).getByRole("button", { name: "Odhacz: Bieg" }));
+    await userEvent.click(within(okno).getByRole("button", { name: "Zakończ jako zrobiony" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(finishBlock).not.toHaveBeenCalled();
+    act(() => toast.error.mock.calls.at(-1)![1].action.onClick());
+    await waitFor(() => expect(finishBlock).toHaveBeenCalledTimes(1));
+    expect(toggleTask).toHaveBeenCalledTimes(3);
   });
 
   it("zadanie odhaczone w oknie „Zakończyć…?” zapisuje się przed finishBlock, a „Cofnij” je odznacza", async () => {

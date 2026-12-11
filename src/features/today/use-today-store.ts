@@ -4,7 +4,7 @@
 // Plan dnia („x/y” bloków), dymek bloku i kafelki telefonu liczą się z tych samych `data.tasks`,
 // więc jedno odhaczenie zmienia od razu wszystkie miejsca. Odhaczenia nawyków (web i telefon)
 // zmieniają `data.checks` — kafelki/listę nawyków i pasek „Nawyki”.
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { setHabitCheck } from "@/features/habits/actions";
@@ -31,6 +31,11 @@ export function useTodayStore(initial: TodayData) {
     oczekujace: [],
   });
   const licznik = useRef(0);
+  // Najnowsze dane serwera: „Ponów” z toastu może przyjść po router.refresh, a domknięcie trzyma starsze
+  const aktualne = useRef(initial);
+  useEffect(() => {
+    aktualne.current = initial;
+  }, [initial]);
 
   // Nowe dane z serwera (np. po router.refresh) stają się bazą — Next 16 (Activity) nie montuje
   // trasy od nowa. Zmiany, których akcje jeszcze trwają, zostają nałożone na nową bazę.
@@ -48,7 +53,7 @@ export function useTodayStore(initial: TodayData) {
       poPonowieniu?: () => void,
     ): Promise<boolean> {
       const id = ++licznik.current;
-      const zrodlo = initial;
+      const zrodlo = aktualne.current;
       setStan((s) => ({
         ...s,
         oczekujace: [...s.oczekujace, { id, zmiana, zrodlo }],
@@ -80,7 +85,7 @@ export function useTodayStore(initial: TodayData) {
       }
       return udane;
     },
-    [initial],
+    [],
   );
 
   const data = biezacy.oczekujace.reduce((d, o) => o.zmiana(d), biezacy.baza);
