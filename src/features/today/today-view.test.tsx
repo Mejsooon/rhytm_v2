@@ -406,6 +406,12 @@ describe("TodayView — Przebieg dnia", () => {
   });
 });
 
+// Klik „Cofnij” w ostatnim toaście z akcją
+function cofnijOstatni() {
+  const z = toast.mock.calls.filter((c: unknown[]) => (c[1] as { action?: unknown } | undefined)?.action).at(-1);
+  return (z![1] as { action: { onClick: () => unknown } }).action.onClick();
+}
+
 describe("TodayView — tryby", () => {
   it("koniec bloku: panel „Sugestia”, „Później” go chowa i zostawia „potwierdź później”", async () => {
     const d = dane();
@@ -456,5 +462,50 @@ describe("TodayView — tryby", () => {
     await userEvent.click(within(okno).getByRole("button", { name: "Wstaw (1)" }));
     expect(insertFromTemplate).toHaveBeenCalledWith({ items: [{ blockId: "a", date: "2026-11-10" }] });
     expect(toast).toHaveBeenCalledWith("Wstawiono 1 blok z szablonu „Wtorek”", expect.objectContaining({ duration: 6000 }));
+    // „Cofnij” usuwa dokładnie wstawione bloki
+    changeOccurrence.mockResolvedValue({ ok: true });
+    await act(async () => cofnijOstatni());
+    expect(changeOccurrence).toHaveBeenCalledTimes(1);
+    expect(changeOccurrence).toHaveBeenCalledWith({ blockId: "x1", date: "2026-11-17", scope: "this", delete: true });
+  });
+
+  it("„Podsumuj dzień” z przeniesieniem: „Cofnij” przywraca termin i poprzedni status", async () => {
+    saveDaySummary.mockResolvedValue({ ok: true });
+    restoreOccurrence.mockResolvedValue({ ok: true });
+    setBlockStatus.mockResolvedValue({ ok: true });
+    const d = pelne();
+    const prev = { blockId: "w1", date: "2026-11-16", status: null, reason: null, moves: 1, movedAt: "2026-11-15T10:00:00Z", decidedAt: null };
+    d.statuses = [prev];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: /^Podsumuj dzień/ }));
+    const okno = screen.getByRole("dialog", { name: "Podsumuj dzień" });
+    await userEvent.click(within(within(okno).getByRole("radiogroup", { name: "Status: Wykład — Systemy operacyjne" })).getByRole("radio", { name: "Przenieś" }));
+    await userEvent.click(within(okno).getByRole("button", { name: /^Zapisz/ }));
+    const przeniesienie = saveDaySummary.mock.calls[0][0].items.find((i: { blockId: string }) => i.blockId === "w1");
+    await act(async () => cofnijOstatni());
+    expect(restoreOccurrence).toHaveBeenCalledWith({
+      blockId: "w1",
+      date: przeniesienie.to.date,
+      to: { date: "2026-11-16", startMin: 9 * 60, durationMin: 90 },
+      status: { status: null, reason: null, decidedAt: null, moves: 1, movedAt: "2026-11-15T10:00:00Z" },
+    });
+  });
+
+  it("przeniesienie całego bloku z „Zostaw albo przenieś”: „Cofnij” wraca na stary termin", async () => {
+    moveOccurrence.mockResolvedValue({ ok: true });
+    restoreOccurrence.mockResolvedValue({ ok: true });
+    render(<TodayView data={pelne()} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Niezrobione: Wykład — Systemy operacyjne" }));
+    const okno = screen.getByRole("dialog", { name: "Wykład — Systemy operacyjne — niezrobione?" });
+    await userEvent.click(within(okno).getByRole("button", { name: /^Przenieś na / }));
+    const { to } = moveOccurrence.mock.calls[0][0];
+    expect(moveOccurrence.mock.calls[0][0]).toMatchObject({ blockId: "w1", date: "2026-11-16", scope: "all" });
+    await act(async () => cofnijOstatni());
+    expect(restoreOccurrence).toHaveBeenCalledWith({
+      blockId: "w1",
+      date: to.date,
+      to: { date: "2026-11-16", startMin: 9 * 60, durationMin: 90 },
+      status: null,
+    });
   });
 });

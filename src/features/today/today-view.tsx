@@ -230,10 +230,12 @@ export function TodayView({
   });
   const liczby = dayCounts(bloki, today);
   const tryb = flowMode({ blocks: bloki, today, nowMin: teraz, isNew: !data.hasStats && data.habits.length === 0 });
-  // Dzień wolny zostaje na ekranie po „Na dziś” i „Z szablonu dnia” (dziś są już bloki), aż do przeładowania.
-  // shortcut: belka znika dopiero po przeładowaniu strony; gdyby przeszkadzała, wiązać ją z dodanymi blokami
+  // Dzień wolny zostaje po „Na dziś” i „Z szablonu dnia” (dziś są już bloki), dopóki dziś nic nie trwa
+  // i nic nie czeka na decyzję. Ukryta belka zostaje zamontowana, żeby podpowiedzi pamiętały „Dodane”.
   const [wolny, setWolny] = useState(tryb.mode === "free");
   if (tryb.mode === "free" && !wolny) setWolny(true);
+  const dzisZajety = bloki.some((b) => b.day === today && (b.status === "running" || b.status === "pending"));
+  const belkaWolna = tryb.mode === "free" || (tryb.mode === "day" && !dzisZajety);
   const wiersze = flowRows({
     blocks: bloki,
     categories: data.categories,
@@ -438,19 +440,35 @@ export function TodayView({
     router.refresh();
   }
 
-  // Przeniesienie z okna: bez optymizmu i bez „Cofnij”, błąd zostawia okno otwarte
+  // Przeniesienie z okna: bez optymizmu, błąd zostawia okno otwarte. „Cofnij” tylko dla całego bloku
+  // (wraca na stary termin ze starym statusem); same niezrobione zadania nie mają akcji odwrotnej.
   async function przenies(b: TodayBlock, to: { date: IsoDate; startMin: number }, scope: "all" | "rest") {
+    const prev = poprzedni(b);
+    const seria = data.occurrences.find((o) => o.key === b.key)?.recurring ?? false;
     const wynik = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to, scope }).catch(() => null);
     if (!wynik?.ok) {
       toast.error(wynik?.message ?? BLAD_ZAPISU);
       return;
     }
     setPrzenoszony(null);
-    oglos(`„${b.title}” przeniesione na ${slotShort(to.date, to.startMin, today, profile.clock)}`, null);
+    oglos(
+      `„${b.title}” przeniesione na ${slotShort(to.date, to.startMin, today, profile.clock)}`,
+      scope === "all"
+        ? () =>
+            void restoreOccurrence({
+              blockId: b.blockId,
+              date: seria ? b.origDate : to.date,
+              to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin },
+              status: prev,
+            })
+              .catch(() => null)
+              .then(poCofnieciu)
+        : null,
+    );
     router.refresh();
   }
 
-  // „Podsumuj dzień”: zapis, toast z „Cofnij” (cofa statusy, nie przeniesienia), odświeżenie
+  // „Podsumuj dzień”: zapis, toast z „Cofnij” (statusy i przeniesienia), odświeżenie
   async function zapiszPodsumowanie(items: Parameters<typeof saveDaySummary>[0]["items"]) {
     const wynik = await saveDaySummary({ items }).catch(() => null);
     if (!wynik?.ok) {
@@ -468,13 +486,14 @@ export function TodayView({
       const b = bloki.find((x) => x.blockId === i.blockId && x.origDate === i.date);
       const seria = data.occurrences.find((o) => o.key === b?.key)?.recurring ?? false;
       const nowa = i.to.date;
+      const prev = b ? poprzedni(b) : null;
       return () =>
         b
           ? restoreOccurrence({
               blockId: i.blockId,
               date: seria ? i.date : nowa,
               to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin },
-              status: null,
+              status: prev,
             })
           : Promise.resolve({ ok: true as const });
     });
@@ -587,6 +606,7 @@ export function TodayView({
                     onSummary={() => setPodsumowanie(true)}
                   />
                 ) : wolny && tryb.mode !== "new" ? (
+                  <div hidden={!belkaWolna}>
                   <FreeDayBanner
                     today={today}
                     nowMin={teraz}
@@ -600,6 +620,7 @@ export function TodayView({
                     weekdayName={DNI_PELNE[dzien]}
                     onAdd={() => otworzNowyBlok()}
                   />
+                  </div>
                 ) : null
               }
               onToggleHabit={(habitId) => void toggleHabit(habitId, today)}
