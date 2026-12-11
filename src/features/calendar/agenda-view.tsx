@@ -26,6 +26,7 @@ const KOLOR_BRAK = "#a3a3a3";
 // Plakietki stanu z makiety (STS): zrobione i trwa zielone, zaplanowane szare, trening pomarańczowy, odnowienie fioletowe
 const PLAKIETKA = {
   zielona: "bg-[#ecf5ee] text-[#2f5239]",
+  czesciowa: "bg-[#fbf3e2] text-[#8a6a1f]",
   czerwona: "bg-[#fdecec] text-[#b42318]",
   zolta: "bg-[#fdf4d7] text-[#7a5a06]",
   szara: "bg-[#f4f4f5] text-[#52525b]",
@@ -34,7 +35,7 @@ const PLAKIETKA = {
 };
 const STAN: Record<OccStatus, { nazwa: string; klasa: string }> = {
   done: { nazwa: "Zrobione", klasa: PLAKIETKA.zielona },
-  partial: { nazwa: "Częściowo", klasa: PLAKIETKA.zielona },
+  partial: { nazwa: "Częściowo", klasa: PLAKIETKA.czesciowa },
   missed: { nazwa: "Niezrobione", klasa: PLAKIETKA.czerwona },
   pending: { nazwa: "Do potwierdzenia", klasa: PLAKIETKA.zolta },
   running: { nazwa: "Trwa", klasa: PLAKIETKA.zielona },
@@ -160,7 +161,7 @@ export function AgendaView({
                 const godziny = `${godzina(o.startMin)}–${godzina(Math.min(o.startMin + o.durationMin, 1440))}`;
                 // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
                 const postep = occurrenceProgress(tasks, o.blockId, o.key.slice(o.blockId.length + 1));
-                                const stan = STAN[statuses.get(o.key)?.status ?? "planned"];
+                const stan = STAN[statuses.get(o.key)?.status ?? "planned"];
                 return (
                   <button
                     key={o.key}

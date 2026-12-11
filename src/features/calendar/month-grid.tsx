@@ -279,7 +279,7 @@ export function MonthGrid({
                       className={`box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 text-left text-xs font-medium outline-none hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${status === "done" || status === "partial" ? "opacity-[.72]" : ""}`}
                     >
                       {znacznik ? (
-                        <span aria-hidden="true" className={`w-2.5 flex-none text-center text-[11px] leading-none font-bold ${znacznik === "✓" ? "text-[#2f5239]" : "text-[#b42318]"}`}>
+                        <span aria-hidden="true" className={`w-2.5 flex-none text-center text-[11px] leading-none font-bold ${status === "partial" ? "text-[#8a6a1f]" : znacznik === "✓" ? "text-[#2f5239]" : "text-[#b42318]"}`}>
                           {znacznik}
                         </span>
                       ) : (
