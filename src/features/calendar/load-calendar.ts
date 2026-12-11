@@ -7,6 +7,7 @@ import type { Database } from "@/types/database";
 import type { BlockRow, ExceptionRow, Recurrence } from "./occurrences";
 import { addDays } from "./view-range";
 import type { TaskRow } from "@/features/tasks/model";
+import type { BlockStatusRow, MissReason } from "@/features/today/status-model";
 import { loadActivities } from "@/features/sport/load-sport";
 import {
   sessionItems,
@@ -46,6 +47,9 @@ export type CalendarData = {
   profile: CalendarProfile;
   // Treningi do podglądu: sesje z show_in_calendar i wystąpienia szablonów od dziś, rosnąco
   sport: SportItem[];
+  // Statusy wystąpień zakresu (po oryginalnej dacie) i granica historii: starsze wystąpienia mają status pochodny
+  statuses: BlockStatusRow[];
+  statusSince: IsoDate;
   // Odnowienia subskrypcji (tylko web /kalendarz; loadCalendar ich nie wczytuje, dokłada je loadRenewals)
   renewals?: RenewalsData;
 };
@@ -137,7 +141,8 @@ export async function loadCalendar(
   // „Dziś” do wystąpień szablonów; domyślnie z profilu (parametr dla testów)
   today?: IsoDate,
   // Dziś liczymy wszystkie treningi, także ukryte w kalendarzu (show_in_calendar = false)
-  opcje: { wszystkieTreningi?: boolean } = {},
+  // zeStatusami: statusy wystąpień i granica historii (tylko /kalendarz; Dziś czyta je sam)
+  opcje: { wszystkieTreningi?: boolean; zeStatusami?: boolean } = {},
 ): Promise<CalendarData> {
   const { from, to } = range;
   const nastepnyDzien = addDays(to, 1);
@@ -150,6 +155,8 @@ export async function loadCalendar(
     sesjeRes,
     szablonyRes,
     pominieciaRes,
+    statusyRes,
+    granicaRes,
     profil,
   ] = await Promise.all([
     supabase
@@ -197,6 +204,21 @@ export async function loadCalendar(
       .eq("user_id", userId)
       .gte("date", from)
       .lte("date", to),
+    opcje.zeStatusami
+      ? supabase
+          .from("block_statuses")
+          .select("block_id, occurrence_date, status, reason, moves, moved_at, decided_at")
+          .eq("user_id", userId)
+          .gte("occurrence_date", from)
+          .lte("occurrence_date", to)
+      : Promise.resolve({ data: [], error: null }),
+    opcje.zeStatusami
+      ? supabase
+          .from("profiles")
+          .select("block_status_since")
+          .eq("user_id", userId)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
     profile ? Promise.resolve(profile) : loadCalendarProfile(supabase, userId),
   ]);
 
@@ -209,6 +231,8 @@ export async function loadCalendar(
     sesjeRes,
     szablonyRes,
     pominieciaRes,
+    statusyRes,
+    granicaRes,
   ]) {
     if (wynik.error) throw new Error(wynik.error.message);
   }
@@ -310,6 +334,21 @@ export async function loadCalendar(
     categories: (kategorieRes.data ?? []) as CategoryRow[],
     profile: profil,
     sport,
+    statuses: (statusyRes.data ?? []).map((w) => ({
+      blockId: w.block_id,
+      date: w.occurrence_date,
+      // Wartości pilnują check-i w bazie
+      status: w.status as BlockStatusRow["status"],
+      reason: w.reason as MissReason | null,
+      moves: w.moves,
+      movedAt: w.moved_at,
+      decidedAt: w.decided_at,
+    })),
+    // Brak profilu → wszystko do dziś pochodne (jak w Dziś)
+    statusSince:
+      granicaRes.data?.block_status_since ??
+      today ??
+      todayIso(profil.timezone),
   };
 }
 

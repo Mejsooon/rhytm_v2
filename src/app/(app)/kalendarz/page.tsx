@@ -62,7 +62,7 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
     : tydzienLubWidok;
   // Odnowienia subskrypcji wczytuje tylko ta strona (Dziś ich nie wczytuje); równolegle z kalendarzem
   const [dane, odnowienia] = await Promise.all([
-    loadCalendar(supabase, user.id, zakres, profil),
+    loadCalendar(supabase, user.id, zakres, profil, undefined, { zeStatusami: true }),
     loadRenewals(supabase, user.id, zakres),
   ]);
 

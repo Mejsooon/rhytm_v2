@@ -57,6 +57,8 @@ function wystapienie(nadpisz: Partial<Occurrence> = {}): Occurrence {
 }
 
 const dane: CalendarData = {
+  statuses: [],
+  statusSince: "2026-11-17",
   blocks: [],
   exceptions: [],
   tasks: [

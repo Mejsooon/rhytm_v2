@@ -28,6 +28,7 @@ import {
 } from "./load-calendar";
 import { MonthGrid } from "./month-grid";
 import { NewEntryPopover } from "./new-entry-popover";
+import { buildTodayBlocks } from "@/features/today/status-model";
 import { expandOccurrences, type Occurrence } from "./occurrences";
 import { repeatsText } from "./recurrence-text";
 import { RenewalPopover } from "./renewal-popover";
@@ -194,6 +195,19 @@ export function CalendarView({
     (!o.categoryId || !ukryte.has(o.categoryId)) &&
     !odroczone.hidden.some((j) => isHiddenByJob(o, j));
   const widoczne = wystapienia.filter(widocznyBlok);
+  // Status każdego widocznego wystąpienia (jak w Dziś), po kluczu `blockId:origDate`.
+  // Do przekazania jako prop `statuses` siatce, miesiącowi, agendzie i dymkowi (kolejne zadania).
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- użyje go zadanie 3 (siatka)
+  const statusy = new Map(
+    buildTodayBlocks({
+      occurrences: widoczne,
+      tasks: data.tasks,
+      statuses: data.statuses,
+      today,
+      nowMin: nowMinutes,
+      since: data.statusSince,
+    }).map((b) => [b.key, b]),
+  );
   // Warstwa „Treningi” chowa tylko wpisy z modułu Sport, nie bloki
   const treningi = warstwy.showSport ? data.sport : [];
 

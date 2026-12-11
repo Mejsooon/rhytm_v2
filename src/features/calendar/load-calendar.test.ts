@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
-import type { BlockRow } from "./occurrences";
+import { buildTodayBlocks } from "@/features/today/status-model";
+import { expandOccurrences, type BlockRow } from "./occurrences";
 import {
   loadCalendar,
   loadRenewals,
@@ -268,6 +269,137 @@ describe("loadCalendar", () => {
     expect(zadania.in).toHaveBeenCalledWith("block_id", ["seria"]);
     expect(zadania.in).toHaveBeenCalledWith("occurrence_date", ["2026-10-27"]);
     expect(wynik.tasks.map((t) => t.id)).toEqual(["t2", "t1"]);
+  });
+
+  describe("statusy bloków", () => {
+    const wiersz = {
+      block_id: "b1",
+      occurrence_date: "2026-11-10",
+      status: "missed",
+      reason: "tired",
+      moves: 1,
+      moved_at: "2026-11-10T09:00:00Z",
+      decided_at: "2026-11-10T10:00:00Z",
+    };
+    const pusteTabele = () => ({
+      blocks: fakeTable({ data: [] }),
+      block_exceptions: fakeTable({ data: [] }),
+      tasks: fakeTable({ data: [] }),
+      categories: fakeTable({ data: [] }),
+    });
+
+    it("czyta statusy zakresu widoku i mapuje je na BlockStatusRow", async () => {
+      const statusy = fakeTable({ data: [wiersz] });
+      const wynik = await loadCalendar(
+        klient({ ...pusteTabele(), block_statuses: statusy }),
+        "u1",
+        LISTOPAD,
+        profil,
+      undefined,
+      { zeStatusami: true },
+      );
+      expect(statusy.gte).toHaveBeenCalledWith("occurrence_date", "2026-11-01");
+      expect(statusy.lte).toHaveBeenCalledWith("occurrence_date", "2026-11-30");
+      expect(wynik.statuses).toEqual([
+        {
+          blockId: "b1",
+          date: "2026-11-10",
+          status: "missed",
+          reason: "tired",
+          moves: 1,
+          movedAt: "2026-11-10T09:00:00Z",
+          decidedAt: "2026-11-10T10:00:00Z",
+        },
+      ]);
+    });
+
+    it("bez zeStatusami nie pyta o block_statuses", async () => {
+      const statusy = fakeTable({ data: [wiersz] });
+      const wynik = await loadCalendar(
+        klient({ ...pusteTabele(), block_statuses: statusy }),
+        "u1",
+        LISTOPAD,
+        profil,
+        "2026-11-17",
+      );
+      expect(statusy.select).not.toHaveBeenCalled();
+      expect(wynik.statuses).toEqual([]);
+      expect(wynik.statusSince).toBe("2026-11-17");
+    });
+
+    it("brak block_status_since → since = today", async () => {
+      const wynik = await loadCalendar(
+        klient({ ...pusteTabele(), profiles: fakeTable({ single: null }) }),
+        "u1",
+        LISTOPAD,
+        profil,
+        "2026-11-17",
+        { zeStatusami: true },
+      );
+      expect(wynik.statusSince).toBe("2026-11-17");
+    });
+
+    it("block_status_since z profilu trafia do statusSince", async () => {
+      const wynik = await loadCalendar(
+        klient({
+          ...pusteTabele(),
+          profiles: fakeTable({ single: { block_status_since: "2026-11-05" } }),
+        }),
+        "u1",
+        LISTOPAD,
+        profil,
+        "2026-11-17",
+        { zeStatusami: true },
+      );
+      expect(wynik.statusSince).toBe("2026-11-05");
+    });
+
+    it("status przeniesionego wystąpienia trafia pod klucz blockId:origDate", async () => {
+      // Wtorek 10.11 przeniesiony na środę 11.11; status dotyczy ORYGINALNEJ daty
+      const seria = blok("b1", "2026-11-03T08:00:00", { freq: "weekly" });
+      const wyjatek = {
+        block_id: "b1",
+        user_id: "u1",
+        occurrence_date: "2026-11-10",
+        kind: "modified",
+        new_start_local: "2026-11-11T09:00:00",
+        new_duration_min: null,
+        new_title: null,
+      } as never;
+      const wystapienia = expandOccurrences(
+        [seria],
+        [wyjatek],
+        "2026-11-10",
+        "2026-11-12",
+      );
+      const wynik = await loadCalendar(
+        klient({
+          ...pusteTabele(),
+          block_statuses: fakeTable({ data: [wiersz] }),
+        }),
+        "u1",
+        LISTOPAD,
+        profil,
+      undefined,
+      { zeStatusami: true },
+      );
+      const bloki = buildTodayBlocks({
+        occurrences: wystapienia,
+        tasks: [],
+        statuses: wynik.statuses,
+        today: "2026-11-20",
+        nowMin: 600,
+        since: "2026-11-01",
+      });
+      expect(bloki).toHaveLength(1);
+      expect(bloki[0]).toMatchObject({
+        key: "b1:2026-11-10",
+        day: "2026-11-11",
+        origDate: "2026-11-10",
+        status: "missed",
+        reason: "tired",
+      });
+    });
   });
 
   describe("sport (podgląd w kalendarzu głównym)", () => {

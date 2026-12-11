@@ -9,6 +9,8 @@ import { useCalendarStore } from "./use-calendar-store";
 
 function dane(hidden = false): CalendarData {
   return {
+    statuses: [],
+    statusSince: "2026-11-17",
     blocks: [],
     exceptions: [],
     tasks: [],

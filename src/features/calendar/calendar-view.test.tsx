@@ -75,6 +75,8 @@ function blok(id: string, title: string, categoryId: string) {
 
 function dane(): CalendarData {
   return {
+    statuses: [],
+    statusSince: "2026-11-17",
     blocks: [blok("b1", "Algebra", "c1"), blok("b2", "Sprzątanie", "c2")],
     exceptions: [],
     tasks: [],
