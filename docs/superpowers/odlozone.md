@@ -497,3 +497,4 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - Brak „{km} w trakcie” na karcie Bieg i średniej z 4 tygodni w dymku „Czas w blokach”; karta „Bloki dziś” wlicza wczorajsze do „do potwierdzenia”.
 - `dayCounts` bez osobnego testu na bloku sprzed 3 dni; wcięcie JSX przy `FreeDayBanner`.
 - „Z szablonu dnia” przy różnej strefie źródłowego bloku i profilu.
+- e2e `calendar.spec.ts:342` („odnowienie subskrypcji w kalendarzu”): przeładowanie zaraz po wyłączeniu warstwy „Odnowienia” bywa szybsze niż zapis ustawienia — czekać na zapis (odpowiedź akcji) przed `reload()`.

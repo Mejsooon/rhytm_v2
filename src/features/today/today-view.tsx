@@ -230,12 +230,6 @@ export function TodayView({
   });
   const liczby = dayCounts(bloki, today);
   const tryb = flowMode({ blocks: bloki, today, nowMin: teraz, isNew: !data.hasStats && data.habits.length === 0 });
-  // Dzień wolny zostaje po „Na dziś” i „Z szablonu dnia” (dziś są już bloki), dopóki dziś nic nie trwa
-  // i nic nie czeka na decyzję. Ukryta belka zostaje zamontowana, żeby podpowiedzi pamiętały „Dodane”.
-  const [wolny, setWolny] = useState(tryb.mode === "free");
-  if (tryb.mode === "free" && !wolny) setWolny(true);
-  const dzisZajety = bloki.some((b) => b.day === today && (b.status === "running" || b.status === "pending"));
-  const belkaWolna = tryb.mode === "free" || (tryb.mode === "day" && !dzisZajety);
   const wiersze = flowRows({
     blocks: bloki,
     categories: data.categories,
@@ -605,8 +599,8 @@ export function TodayView({
                     tomorrow={jutro ? { time: godz(jutro.startMin), title: jutro.title } : null}
                     onSummary={() => setPodsumowanie(true)}
                   />
-                ) : wolny && tryb.mode !== "new" ? (
-                  <div hidden={!belkaWolna}>
+                ) : tryb.mode === "free" ? (
+                  // Belka tylko w dniu bez bloków: po dodaniu bloku znika, cofnięcie jest w toaście
                   <FreeDayBanner
                     today={today}
                     nowMin={teraz}
@@ -620,7 +614,6 @@ export function TodayView({
                     weekdayName={DNI_PELNE[dzien]}
                     onAdd={() => otworzNowyBlok()}
                   />
-                  </div>
                 ) : null
               }
               onToggleHabit={(habitId) => void toggleHabit(habitId, today)}
