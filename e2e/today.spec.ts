@@ -199,13 +199,6 @@ test.describe("Dziś (web)", () => {
     page,
   }, info) => {
     await zalozPelneDzis(page, info.project.name);
-    if (process.env.DIAG_OPOZNIJ) {
-      await page.route("**/dzis", async (r) => {
-        if (r.request().method() === "POST" && r.request().postData() === "[]") await new Promise((k) => setTimeout(k, 1500));
-        await r.continue().catch(() => {});
-      });
-      await page.reload();
-    }
     const web = page.getByTestId("web-dzis");
     // Sekcja „04 · Nawyki”: nazwa regionu z etykiety, w niej licznik „dziś n/m”
     const nawyki = web.getByRole("region", { name: /· Nawyki · / });
