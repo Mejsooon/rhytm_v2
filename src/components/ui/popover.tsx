@@ -28,6 +28,8 @@ function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
+          // Wejście z makiety (.popv: pop .25s): lekkie powiększenie i rozjaśnienie
+          "animate-in fade-in-0 zoom-in-96 duration-[250ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:animate-none",
           "z-50 w-72 rounded-lg border border-border bg-background bg-clip-padding p-4 text-foreground shadow-lg outline-hidden",
           className,
         )}

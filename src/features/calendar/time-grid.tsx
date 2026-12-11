@@ -519,7 +519,7 @@ export function TimeGrid({
                           // Nazwa dostępna wg makiety: tytuł, dzień i godziny, status; seria dopisuje „cykliczny”
                           aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyBloku}, ${NAZWA_STATUSU[status]}${o.recurring ? ", cykliczny" : ""}`}
                           // Fokus jako outline z odstępem: inline boxShadow zaznaczenia nie może go zasłonić
-                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch gap-px overflow-hidden rounded-[6px] px-2 text-left outline-none hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${przygaszony ? " opacity-[.72]" : ""}`}
+                          className={`box-border flex h-full w-full cursor-pointer flex-col items-stretch gap-px overflow-hidden rounded-[6px] px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${przygaszony ? " opacity-[.72]" : ""}`}
                           style={{
                             // .ev: tło i ramka w odcieniu kategorii, tekst w ciemnym odcieniu
                             background: kolor.tlo,
@@ -625,7 +625,7 @@ export function TimeGrid({
                           draggable={false}
                           title={`${i.title} ${godzinyTreningu}`}
                           aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyTreningu}, ${i.planned ? "Zaplanowane" : "Zrobione"}, trening`}
-                          className={`box-border flex h-full w-full flex-col items-stretch gap-px overflow-hidden rounded-[6px] bg-background px-2 text-left outline-none hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${i.planned ? "" : " opacity-[.72]"}`}
+                          className={`box-border flex h-full w-full flex-col items-stretch gap-px overflow-hidden rounded-[6px] bg-background px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${i.planned ? "" : " opacity-[.72]"}`}
                           style={{
                             border: `1px dashed ${SPORT_COLOR}`,
                             color: kolor.tekst,
