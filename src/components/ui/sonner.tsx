@@ -13,6 +13,8 @@ function Toaster(props: ToasterProps) {
       mobileOffset={{ bottom: "var(--toast-bottom)" }}
       className="toaster group"
       toastOptions={{
+        // 6 s: tyle czasu na „Cofnij” / „Ponów” (domyślne 4 s sonnera to za mało)
+        duration: 6000,
         classNames: {
           // .toast z coss.css; wersje z „!” przebijają własne style sonnera
           toast:

@@ -82,12 +82,38 @@ describe("QuickAddHost", () => {
     let oddaj: (d: unknown) => void = () => {};
     loadQuickAddData.mockReturnValueOnce(new Promise((r) => (oddaj = r)));
     skrot();
-    // Bez starych danych: okno czeka na świeże
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    // Bez starych danych: zapis czeka na świeże
+    expect(screen.getByRole("button", { name: /^Dodaj/ })).toBeDisabled();
     await act(async () => oddaj({ ...DANE, today: "2026-11-20" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "bieg 5 km jutro 18:00{Enter}");
     expect(loadQuickAddData).toHaveBeenCalledTimes(2);
     expect(saveRun).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-21" }));
+  });
+
+  it("okno widać od razu, zapis zablokowany do przyjścia danych", async () => {
+    let oddaj: (d: unknown) => void = () => {};
+    loadQuickAddData.mockReturnValueOnce(new Promise((r) => (oddaj = r)));
+    render(<QuickAddHost />);
+    skrot();
+    const pole = screen.getByRole("textbox", { name: "Co chcesz dodać?" });
+    await userEvent.type(pole, "bieg 10 km jutro 18:00{Enter}");
+    expect(screen.getByRole("button", { name: /^Dodaj/ })).toBeDisabled();
+    expect(saveRun).not.toHaveBeenCalled();
+    await act(async () => oddaj(DANE));
+    // Wpisany tekst zostaje, po danych Enter zapisuje
+    expect(screen.getByRole("textbox", { name: "Co chcesz dodać?" })).toHaveValue("bieg 10 km jutro 18:00");
+    expect(screen.getByRole("button", { name: /^Dodaj/ })).toBeEnabled();
+    await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "{Enter}");
+    expect(saveRun).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-18", distanceKm: 10 }));
+  });
+
+  it("ponowne Ctrl ⇧ K przy otwartym oknie nie kasuje tekstu", async () => {
+    render(<QuickAddHost />);
+    skrot();
+    await userEvent.type(await screen.findByRole("textbox", { name: "Co chcesz dodać?" }), "bieg 5 km");
+    skrot();
+    expect(screen.getByRole("textbox", { name: "Co chcesz dodać?" })).toHaveValue("bieg 5 km");
+    expect(loadQuickAddData).toHaveBeenCalledTimes(1);
   });
 
   it("rhytm:szybko przy otwartym oknie podmienia tekst", async () => {

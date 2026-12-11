@@ -40,7 +40,8 @@ export async function sendFeedback(input: FeedbackInput): Promise<ActionResult> 
   return error ? { ok: false, message: "Nie udało się wysłać. Spróbuj ponownie." } : { ok: true };
 }
 
-// „Pierwsze kroki n / 6” w menu pomocy. Liczone dopiero po otwarciu menu.
+// „Pierwsze kroki n / 5” w menu pomocy. Liczone dopiero po otwarciu menu.
+// Jak karta na Dziś: 5 kroków, bez „strona”.
 // shortcut: wczytuje całe dane Dziś; osobne zapytanie, jeśli menu zacznie się dłużyć.
 export async function firstStepsCount(): Promise<number | null> {
   const supabase = await createClient();
@@ -49,5 +50,5 @@ export async function firstStepsCount(): Promise<number | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
   const dane = await loadToday(supabase, user.id).catch(() => null);
-  return dane ? Object.values(dane.firstSteps.done).filter(Boolean).length : null;
+  return dane ? Object.entries(dane.firstSteps.done).filter(([k, v]) => k !== "strona" && v).length : null;
 }

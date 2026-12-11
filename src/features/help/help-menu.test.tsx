@@ -14,7 +14,6 @@ vi.mock("@/features/today/actions", () => ({ setFirstStepsHidden }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }), usePathname: () => "/kalendarz" }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
-import { FIRST_STEP_KEYS } from "@/features/today/first-steps-model";
 import { HelpMenu, KLUCZ_NOWOSCI, NOWOSCI } from "./help-menu";
 
 beforeEach(() => {
@@ -60,7 +59,7 @@ describe("HelpMenu", () => {
   });
 
   it("„Pierwsze kroki” pokazują licznik, przywracają kartę i prowadzą na Dziś", async () => {
-    await zMenu(new RegExp(`Pierwsze kroki\\s*1 / ${FIRST_STEP_KEYS.length}`));
+    await zMenu(/Pierwsze kroki\s*1 \/ 5/);
     expect(setFirstStepsHidden).toHaveBeenCalledWith(false);
     expect(push).toHaveBeenCalledWith("/dzis");
   });

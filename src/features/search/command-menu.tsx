@@ -191,6 +191,12 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
 
   function naKlawisz(e: React.KeyboardEvent) {
     const n = pozycje.length;
+    // Brak wyników: Enter jak przycisk „Szybkiego dodawania” (z wpisaną frazą)
+    if (n === 0 && e.key === "Enter" && pusto) {
+      e.preventDefault();
+      zamknij();
+      window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: { tekst: przyciete } }));
+    }
     if (n === 0) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -257,27 +263,28 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
           );
         })}
       </div>
+      {/* Komunikaty poza listą: listbox zawiera tylko opcje */}
+      {aktualny?.blad && <p className="m-0 px-2 py-3 text-center text-muted-foreground">Nie udało się wyszukać</p>}
+      {pusto && !aktualny?.blad && (
+        <div className="flex flex-col items-center gap-1 px-5 py-9 text-center">
+          <b className="font-medium">Brak wyników dla „{przyciete}”</b>
+          <span className="text-[13px] leading-[18px] text-[#52525b]">
+            Spróbuj krótszej nazwy albo użyj{" "}
+            <button
+              type="button"
+              onClick={() => {
+                zamknij();
+                window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: { tekst: przyciete } }));
+              }}
+              className="cursor-pointer underline decoration-[#d4d4d8] underline-offset-2"
+            >
+              Szybkiego dodawania
+            </button>{" "}
+            (Ctrl ⇧ K).
+          </span>
+        </div>
+      )}
       <div id={listaId} role="listbox" aria-label="Wyniki" aria-busy={czeka} className="max-h-[440px] min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-2">
-        {aktualny?.blad && <p className="m-0 px-2 py-3 text-center text-muted-foreground">Nie udało się wyszukać</p>}
-        {pusto && (
-          <div className="flex flex-col items-center gap-1 px-5 py-9 text-center">
-            <b className="font-medium">Brak wyników dla „{przyciete}”</b>
-            <span className="text-[13px] leading-[18px] text-[#52525b]">
-              Spróbuj krótszej nazwy albo użyj{" "}
-              <button
-                type="button"
-                onClick={() => {
-                  zamknij();
-                  window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: { tekst: przyciete } }));
-                }}
-                className="cursor-pointer underline decoration-[#d4d4d8] underline-offset-2"
-              >
-                Szybkiego dodawania
-              </button>{" "}
-              (Ctrl ⇧ K).
-            </span>
-          </div>
-        )}
         {pozycje.map((p, i) => {
           const [grupa, znak, kolor] = GRUPY[p.zakres];
           return (

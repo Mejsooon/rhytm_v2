@@ -158,7 +158,8 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
             Pierwsze kroki
             {kroki !== null && (
               <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                {kroki} / {FIRST_STEP_KEYS.length}
+                {/* Jak karta na Dziś: bez kroku „strona” */}
+                {kroki} / {FIRST_STEP_KEYS.filter((k) => k !== "strona").length}
               </span>
             )}
           </DropdownMenuItem>

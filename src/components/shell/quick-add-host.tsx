@@ -2,7 +2,7 @@
 
 // „Szybkie dodawanie” nad każdym ekranem (CMPanelQuick): Ctrl/⌘ ⇧ K albo zdarzenie okna `rhytm:szybko`
 // (z `detail.tekst` jako tekstem startowym) otwiera okno bez zmiany trasy. Dane okna ładuje akcja serwera
-// przy każdym otwarciu (świeże „dziś” i sen); okno pokazuje się, gdy dojdą.
+// przy każdym otwarciu (świeże „dziś” i sen); okno widać od razu, a zapis i rozpoznanie czekają na dane.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -20,9 +20,15 @@ export function QuickAddHost() {
   // Otwarte okno (numer i tekst startowy) albo null, gdy zamknięte
   const [okno, setOkno] = useState<{ n: number; tekst: string } | null>(null);
   const [dane, setDane] = useState<Dane | null>(null);
+  // Otwarte okno dla skrótu (bez czekania na render): ponowne Ctrl ⇧ K nie kasuje wpisanego tekstu
+  const otwarte = useRef(false);
+  useEffect(() => {
+    otwarte.current = okno !== null;
+  }, [okno]);
 
   useEffect(() => {
     function otworz(start: string) {
+      otwarte.current = true;
       const n = ++licznik.current;
       setOkno({ n, tekst: start });
       setDane(null);
@@ -35,7 +41,7 @@ export function QuickAddHost() {
     const klawisz = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        otworz("");
+        if (!otwarte.current) otworz("");
       }
     };
     const zdarzenie = (e: Event) => otworz((e as CustomEvent<{ tekst?: string }>).detail?.tekst ?? "");
@@ -47,8 +53,8 @@ export function QuickAddHost() {
     };
   }, []);
 
-  if (okno === null || dane === null) return null;
-  if (!dane.ok) {
+  if (okno === null) return null;
+  if (dane !== null && !dane.ok) {
     return (
       <Dialog open onOpenChange={(o) => !o && setOkno(null)}>
         <DialogContent aria-describedby={undefined} className="top-[120px] translate-y-0 sm:max-w-[620px]">
@@ -63,11 +69,13 @@ export function QuickAddHost() {
   return (
     <QuickAddDialog
       key={okno.n}
-      today={dane.today}
-      nowMin={dane.nowMin}
-      templates={dane.templates}
-      kinds={dane.kinds}
-      sleepLogs={dane.sleepLogs}
+      // Do przyjścia danych zastępcze wartości: okno ich nie pokazuje ani nie zapisuje (wczytuje)
+      wczytuje={dane === null}
+      today={dane?.today ?? "2000-01-01"}
+      nowMin={dane?.nowMin ?? 0}
+      templates={dane?.templates ?? []}
+      kinds={dane?.kinds ?? []}
+      sleepLogs={dane?.sleepLogs ?? []}
       initialText={okno.tekst}
       onClose={() => setOkno(null)}
       onFullForm={(typ) => {

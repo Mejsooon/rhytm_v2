@@ -102,6 +102,29 @@ describe("CommandMenu", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("brak wyników: Enter otwiera Szybkie dodawanie z frazą, komunikat poza listą opcji", async () => {
+    searchAll.mockResolvedValue({ ok: true, groups: [] });
+    const sluchacz = vi.fn();
+    window.addEventListener("rhytm:szybko", sluchacz);
+    await otworz();
+    fireEvent.change(pole(), { target: { value: "bieg 10 km" } });
+    await czekaj();
+    expect(within(screen.getByRole("listbox")).queryByText(/Brak wyników/)).toBeNull();
+    fireEvent.keyDown(pole(), { key: "Enter" });
+    window.removeEventListener("rhytm:szybko", sluchacz);
+    expect((sluchacz.mock.calls[0]?.[0] as CustomEvent | undefined)?.detail).toEqual({ tekst: "bieg 10 km" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("błąd wyszukiwania: tylko komunikat błędu, bez „Brak wyników”", async () => {
+    searchAll.mockResolvedValue({ ok: false, message: "x" });
+    await otworz();
+    fireEvent.change(pole(), { target: { value: "bieg 10 km" } });
+    await czekaj();
+    expect(screen.getByText("Nie udało się wyszukać")).toBeInTheDocument();
+    expect(screen.queryByText(/Brak wyników/)).toBeNull();
+  });
+
   it("błąd kontekstu nie blokuje akcji", async () => {
     loadSearchContext.mockRejectedValue(new Error("sieć"));
     const sluchacz = vi.fn();

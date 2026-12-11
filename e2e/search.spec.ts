@@ -106,13 +106,13 @@ test.describe("szukaj", () => {
 
     // „git”: wiersz „GitHub” i login „git-konto” z Haseł nie trafiają do wyników
     await szukaj.fill("git");
-    await expect(wyniki.getByText("Brak wyników")).toBeVisible();
+    await expect(okno.getByText("Brak wyników")).toBeVisible();
     await expect(wyniki.getByText("GitHub")).toHaveCount(0);
     await expect(wyniki.getByText("git-konto")).toHaveCount(0);
 
     // „xyz” → pusty stan
     await szukaj.fill("xyz");
-    await expect(wyniki.getByText("Brak wyników")).toBeVisible();
+    await expect(okno.getByText("Brak wyników")).toBeVisible();
   });
 
   test("web: ⌘K — akcje „Zapisz sen” i „Dodaj blok” otwierają okna w modułach", async ({ page }, info) => {

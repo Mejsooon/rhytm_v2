@@ -55,6 +55,7 @@ export function QuickAddDialog({
   onFullForm,
   onClose,
   initialText = "",
+  wczytuje = false,
 }: {
   today: IsoDate;
   nowMin: number;
@@ -66,6 +67,8 @@ export function QuickAddDialog({
   onClose: () => void;
   // Tekst wpisany wcześniej w oknie szukania
   initialText?: string;
+  // Dane okna (dziś, szablony, rodzaje) jeszcze nie doszły: pole działa, zapis i rozpoznanie czekają
+  wczytuje?: boolean;
 }) {
   const router = useRouter();
   const [tekst, setTekst] = useState(initialText);
@@ -123,7 +126,7 @@ export function QuickAddDialog({
   ].map((e) => e.toLowerCase());
 
   async function zapisz() {
-    if (puste || zapisuje.current) return;
+    if (puste || wczytuje || zapisuje.current) return;
     const brak =
       (p.type === "block" || p.type === "habit") && p.title === ""
         ? "Dopisz nazwę."
@@ -202,7 +205,12 @@ export function QuickAddDialog({
             <Kbd>esc</Kbd>
           </div>
 
-          {!puste && (
+          {!puste && wczytuje && (
+            <p role="status" className="mx-4 mt-3.5 mb-0 text-[13px] leading-[18px] text-muted-foreground">
+              Wczytuję…
+            </p>
+          )}
+          {!puste && !wczytuje && (
             <div data-testid="rozumiem" role="status" aria-live="polite" className="mx-4 mt-3.5 rounded-lg border border-black/[.07] bg-black/[.02] px-3.5 py-3">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs text-muted-foreground">Rozpoznane</span>
@@ -266,14 +274,14 @@ export function QuickAddDialog({
           </div>
 
           <div className="mt-3.5 flex items-center gap-2.5 border-t border-black/[.07] bg-black/[.02] px-3 py-2.5">
-            <Button type="button" variant="ghost" size="sm" className="text-[13.5px] hover:bg-black/[.04]" onClick={() => onFullForm(p.type)}>
+            <Button type="button" variant="ghost" size="sm" className="text-[13.5px] hover:bg-black/[.04]" disabled={wczytuje} onClick={() => onFullForm(p.type)}>
               Otwórz pełny formularz
             </Button>
             <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
               <Kbd>↵</Kbd> zapisz
             </span>
-            <Button type="submit" size="sm" className="text-[13.5px]" disabled={puste || pending}>
-              {puste ? "Dodaj" : `Dodaj: ${nazwa.toLowerCase()}`}
+            <Button type="submit" size="sm" className="text-[13.5px]" disabled={puste || pending || wczytuje}>
+              {puste || wczytuje ? "Dodaj" : `Dodaj: ${nazwa.toLowerCase()}`}
             </Button>
           </div>
         </form>
