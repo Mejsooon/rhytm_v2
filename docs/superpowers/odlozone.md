@@ -509,3 +509,13 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - Ctrl K: kontekst wszystko-albo-nic (`allSettled`); brak limitu stron; duplikat Subskrypcji przy nieprzejętej stronie; data snu z zegara przeglądarki.
 - Ponów: brak asercji „jeden wpis statusu po Ponów”; brak testu odmontowania; `zakonczBlok` po Ponów z domknięcia ze starymi danymi.
 - 500: synchroniczny wyjątek z `retry` zostawia „Sprawdzam…”; `global-error` bez `dmSans.variable` (sprawdzić czcionkę nagłówka).
+
+## Kalendarz K1 (11.12, `feat/kalendarz-k1`)
+
+- Wspólne id toastu przeciągnięcia i edycji bloku (konwencja z `BlockDialog`).
+- Zmiana tygodnia nie animuje wejścia bloków (animacja tylko po montażu siatki).
+- Brak wskaźnika ładowania między „Niezrobione” a oknem przeniesienia.
+- Hoverowy „+” w komórce miesiąca zasłania licznik „3/4” (jak w makiecie).
+- Agenda bez odznaki tygodnia.
+- Ok. 10 zapytań przy otwarciu okna bloku (`loadBlockInsight` liczy cały wniosek z 28 dni) — węższe zapytanie.
+- „Ponów” w toastach Kalendarza (`useCalendarStore` bez ponowienia).
