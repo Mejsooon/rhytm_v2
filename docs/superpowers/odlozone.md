@@ -498,3 +498,4 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - `dayCounts` bez osobnego testu na bloku sprzed 3 dni; wcięcie JSX przy `FreeDayBanner`.
 - „Z szablonu dnia” przy różnej strefie źródłowego bloku i profilu.
 - e2e `calendar.spec.ts:342` („odnowienie subskrypcji w kalendarzu”): przeładowanie zaraz po wyłączeniu warstwy „Odnowienia” bywa szybsze niż zapis ustawienia — czekać na zapis (odpowiedź akcji) przed `reload()`.
+- e2e `habits.spec.ts:99` (klik we wczorajszy dzień): ten sam wyścig co `calendar.spec.ts:342` — `poZapisie` (`e2e/helpers/kalendarz.ts`) łapie dowolny POST; czekać na odpowiedź akcji serwera (nagłówek `next-action`) i jej treść przed przeładowaniem.
