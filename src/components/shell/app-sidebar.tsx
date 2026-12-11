@@ -40,13 +40,14 @@ import { useSidebarState } from "./sidebar-state";
 // Pozycja z NWSidebar: 32 px, odstęp 10 px, promień 8 px, 14 px / 500 (nadpisuje wygląd SidebarMenuButton;
 // fokus to nasz cień zamiast pierścienia shadcn)
 const POZYCJA =
-  "flex h-8 items-center gap-2.5 rounded-[8px] px-2 text-sm font-medium no-underline transition-colors outline-none focus-visible:shadow-focus focus-visible:ring-0";
-// Aktywna pozycja .sb-i: białe tło z ramką i cieniem, ikona w kolorze brand
-// hover/active: shadcn SidebarMenuButton zmienia tło na szare — aktywna pozycja zostaje biała
-const TLO_AKTYWNE = "bg-white hover:bg-white active:bg-white shadow-[0_0_0_1px_#e4e4e7,0_1px_2px_rgba(0,0,0,.05)]";
+  "relative flex h-8 items-center gap-2.5 rounded-[6px] px-2 text-sm font-medium no-underline transition-colors outline-none focus-visible:shadow-focus focus-visible:ring-0";
+// Aktywna pozycja .sb-i (Rhytm Data Design): szare tło bez ramki i zielona kreska 3 px przy krawędzi paska
+// (left -8 px = wcięcie listy), ikona w kolorze brand; hover/active shadcn nie zmienia tła
+const TLO_AKTYWNE =
+  "bg-black/5 hover:bg-black/5 active:bg-black/5 before:absolute before:top-[7px] before:bottom-[7px] before:-left-2 before:w-[3px] before:rounded-r-[2px] before:bg-[#3f7350] before:content-['']";
 const POZYCJA_AKTYWNA = `${TLO_AKTYWNE} text-foreground [&>svg]:text-[#2f5239]`;
-// Nieaktywna: tekst #3f3f46, ikona #71717a, najechanie tło #f4f4f5
-const POZYCJA_ZWYKLA = "text-[#3f3f46] hover:bg-[#f4f4f5] hover:text-foreground [&>svg]:text-[#71717a]";
+// Nieaktywna: tekst #3f3f46, ikona #71717a, najechanie tło rgba(0,0,0,.04)
+const POZYCJA_ZWYKLA = "text-[#3f3f46] hover:bg-black/[.04] hover:text-foreground [&>svg]:text-[#71717a]";
 // Nagłówek grupy .sb-g z odstępem 16 px
 const GRUPA = "text-xs font-medium text-[#71717a]";
 // SidebarGroupLabel: bez stałej wysokości 32 px i bez chowania w trybie ikon (szyna ma osobny układ)
@@ -455,7 +456,7 @@ export function AppSidebar({
         {/* Logo z napisem (132 × 27,5) w wierszu 44 px; dzwonek i zwijanie są w górnym pasku ekranu */}
         <SidebarHeader className="gap-0 p-0">
           <div className="flex h-11 items-center gap-2 pr-1 pl-2">
-            <RhytmLogo size={27.5} withWordmark className="mr-auto" />
+            <RhytmLogo size={26} withWordmark className="mr-auto" />
           </div>
 
           {/* „Szukaj” w ramce .sb-search (34 px) z keycapem; ⌘K / Ctrl+K robi to samo z klawiatury */}
