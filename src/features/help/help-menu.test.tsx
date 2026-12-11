@@ -65,7 +65,7 @@ describe("HelpMenu", () => {
     expect(push).toHaveBeenCalledWith("/dzis");
   });
 
-  it("„?” otwiera skróty, ale nie w polu tekstowym; ⌘⇧K prowadzi do szybkiego dodawania", () => {
+  it("„?” otwiera skróty, ale nie w polu tekstowym", () => {
     render(
       <>
         <input aria-label="pole" />
@@ -74,8 +74,6 @@ describe("HelpMenu", () => {
     );
     fireEvent.keyDown(screen.getByRole("textbox", { name: "pole" }), { key: "?" });
     expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.keyDown(window, { key: "K", ctrlKey: true, shiftKey: true });
-    expect(push).toHaveBeenCalledWith("/dzis?szybko=dodaj");
     fireEvent.keyDown(window, { key: "?" });
     expect(screen.getByRole("dialog", { name: "Skróty klawiszowe" })).toBeInTheDocument();
     expect(screen.getByText("Ctrl K")).toBeInTheDocument();

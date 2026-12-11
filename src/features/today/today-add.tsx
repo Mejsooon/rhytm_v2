@@ -1,7 +1,7 @@
 "use client";
 
 // Dodawanie na Dziś: przycisk dzielony „Dodaj blok” z menu „Więcej sposobów dodawania” i okna dodawania
-// (szybkie dodawanie, bieg, aktywność, sen, nowy blok, nowy nawyk). Stan okien trzyma today-view.
+// (bieg, aktywność, sen, nowy blok, nowy nawyk). Stan okien trzyma today-view; „Szybko dodaj…” otwiera okno powłoki.
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Plus } from "lucide-react";
@@ -11,13 +11,11 @@ import { Button } from "@/components/ui/button";
 import { BlockDialog, type BlockDialogInitial } from "@/features/calendar/block-dialog";
 import { HabitDialog } from "@/features/habits/habit-dialog";
 import { SleepDialog } from "@/features/habits/sleep-dialog";
-import { activityKinds } from "@/features/sport/activities";
 import { ActivityDialog } from "@/features/sport/activity-dialog";
 import { RunDialog } from "@/features/sport/run-dialog";
 import type { TodayData } from "./load-today";
-import { QuickAddDialog } from "./quick-add-dialog";
 
-export type AddWindow = "szybko" | "bieg" | "aktywnosc" | "sen" | null;
+export type AddWindow = "bieg" | "aktywnosc" | "sen" | null;
 
 // .btn.p z makiety CMTodayFlow (36 px, promień 6)
 const BTN_P = "h-9 rounded-md px-4 shadow-none hover:bg-primary/90 has-[>svg]:px-3.5";
@@ -35,7 +33,8 @@ export function AddButton({
 }) {
   const [menu, setMenu] = useState(false);
   const pozycje: [string, () => void][] = [
-    ["Szybko dodaj…", () => onWindow("szybko")],
+    // Jedno okno szybkiego dodawania: to z powłoki (QuickAddHost)
+    ["Szybko dodaj…", () => window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: {} }))],
     ["Zapisz bieg", () => onWindow("bieg")],
     ["Rozpocznij trening", onGym],
     ["Dodaj aktywność", () => onWindow("aktywnosc")],
@@ -83,31 +82,21 @@ export function AddButton({
 export function AddDialogs({
   data,
   zegar,
-  teraz,
   okno,
   setOkno,
-  tekstSzybki,
-  setTekstSzybki,
   nowyBlok,
   setNowyBlok,
   nowyNawyk,
   setNowyNawyk,
-  otworzNowyBlok,
-  rozpocznijTrening,
 }: {
   data: TodayData;
   zegar: string;
-  teraz: number;
   okno: AddWindow;
   setOkno: (okno: AddWindow) => void;
-  tekstSzybki: string;
-  setTekstSzybki: (t: string) => void;
   nowyBlok: BlockDialogInitial | null;
   setNowyBlok: (b: BlockDialogInitial | null) => void;
   nowyNawyk: boolean;
   setNowyNawyk: (o: boolean) => void;
-  otworzNowyBlok: () => void;
-  rozpocznijTrening: () => Promise<void>;
 }) {
   const router = useRouter();
   const { profile, today } = data;
@@ -127,26 +116,6 @@ export function AddDialogs({
   };
   return (
     <>
-      {okno === "szybko" && (
-        <QuickAddDialog
-          today={today}
-          nowMin={teraz}
-          templates={data.templates}
-          kinds={activityKinds(data.activityKinds)}
-          sleepLogs={data.sleepLogs}
-          initialText={tekstSzybki}
-          onClose={() => {
-            setOkno(null);
-            setTekstSzybki("");
-          }}
-          onFullForm={(typ) => {
-            setOkno(typ === "run" ? "bieg" : typ === "other" ? "aktywnosc" : typ === "sleep" ? "sen" : null);
-            if (typ === "block") otworzNowyBlok();
-            if (typ === "habit") setNowyNawyk(true);
-            if (typ === "gym") void rozpocznijTrening();
-          }}
-        />
-      )}
       {okno === "bieg" && <RunDialog item={null} date={today} start={zegar} profile={profilSportu} onClose={zamknij} />}
       {okno === "aktywnosc" && (
         <ActivityDialog item={null} date={today} start={zegar} profile={profilSportu} kinds={data.activityKinds} onClose={zamknij} onDelete={zamknij} />

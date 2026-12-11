@@ -1,9 +1,9 @@
 "use client";
 
-// „Pomoc i opinie” w pasku bocznym wg S2Help: menu, okna pomocy i skróty „?” oraz ⌘⇧K.
+// „Pomoc i opinie” w pasku bocznym wg S2Help: menu, okna pomocy i skrót „?” (⌘⇧K obsługuje QuickAddHost).
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Bug, CircleCheckBig, CircleHelp, Keyboard, MessageCircle, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
@@ -18,7 +18,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { setFirstStepsHidden } from "@/features/today/actions";
 import { FIRST_STEP_KEYS } from "@/features/today/first-steps-model";
-import { quickHref } from "@/features/today/quick-request";
 import { firstStepsCount } from "./actions";
 import { FeedbackDialog, type FeedbackKind } from "./feedback-dialog";
 import { WERSJA } from "./version";
@@ -51,7 +50,6 @@ type Okno = "skroty" | "nowosci" | FeedbackKind | null;
 
 export function HelpMenu({ email, compact = false }: { email: string; compact?: boolean }) {
   const router = useRouter();
-  const sciezka = usePathname();
   const [menu, setMenu] = React.useState(false);
   const [okno, setOkno] = React.useState<Okno>(null);
   const [kroki, setKroki] = React.useState<number | null>(null);
@@ -65,15 +63,10 @@ export function HelpMenu({ email, compact = false }: { email: string; compact?: 
         e.preventDefault();
         setOkno("skroty");
       }
-      // Na Dziś ⌘⇧K obsługuje sam ekran
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "k" && sciezka !== "/dzis") {
-        e.preventDefault();
-        router.push(quickHref("dodaj"));
-      }
     }
     window.addEventListener("keydown", klawisz);
     return () => window.removeEventListener("keydown", klawisz);
-  }, [router, sciezka]);
+  }, []);
 
   function przelaczMenu(otwarte: boolean) {
     setMenu(otwarte);

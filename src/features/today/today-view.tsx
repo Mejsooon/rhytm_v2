@@ -107,20 +107,6 @@ export function TodayView({
   }, [timezone, today, router]);
   // Okno dodawania otwarte z menu, skrótu albo adresu
   const [okno, setOkno] = useState<AddWindow>(null);
-  // Skrót Ctrl/⌘+Shift+K: „Szybko dodaj”
-  useEffect(() => {
-    const klawisz = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setOkno("szybko");
-      }
-    };
-    window.addEventListener("keydown", klawisz);
-    return () => window.removeEventListener("keydown", klawisz);
-  }, []);
-
-  // Tekst z „Szybko dodaj „…”” w oknie szukania
-  const [tekstSzybki, setTekstSzybki] = useState("");
   // Otwarte okno nowego bloku (dane startowe) albo null
   const [nowyBlok, setNowyBlok] = useState<BlockDialogInitial | null>(null);
   // Otwarte okno nowego nawyku
@@ -181,10 +167,11 @@ export function TodayView({
     if (openOnLoad === "blok") {
       otworzNowyBlok();
     } else if (openOnLoad === "dodaj") {
-      if (prosba !== null) setTekstSzybki(prosba);
-      setOkno("szybko");
-    } else if (openOnLoad === "aktywnosc") {
-      setOkno("aktywnosc");
+      // Szybkie dodawanie to okno powłoki (QuickAddHost), z tekstem z okna szukania. Po bieżącym kroku,
+      // bo przy pełnym ładowaniu strony efekt powłoki (nasłuch) rusza po efektach ekranu
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: { tekst: prosba ?? "" } })));
+    } else if (openOnLoad === "aktywnosc" || openOnLoad === "bieg" || openOnLoad === "sen") {
+      setOkno(openOnLoad);
     } else if (openOnLoad === "nawyk") {
       setNowyNawyk(true);
     } else if (prosba !== null) {
@@ -698,17 +685,12 @@ export function TodayView({
       <AddDialogs
         data={data}
         zegar={zegar}
-        teraz={teraz}
         okno={okno}
         setOkno={setOkno}
-        tekstSzybki={tekstSzybki}
-        setTekstSzybki={setTekstSzybki}
         nowyBlok={nowyBlok}
         setNowyBlok={setNowyBlok}
         nowyNawyk={nowyNawyk}
         setNowyNawyk={setNowyNawyk}
-        otworzNowyBlok={otworzNowyBlok}
-        rozpocznijTrening={rozpocznijTrening}
       />
     </>
   );

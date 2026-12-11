@@ -213,10 +213,15 @@ describe("TodayView — ?szybko=blok", () => {
     expect(replace).toHaveBeenCalledWith("/dzis");
   });
 
-  it("?szybko=dodaj otwiera szybkie dodawanie z tekstem z okna szukania", () => {
+  it("?szybko=dodaj prosi powłokę o szybkie dodawanie z tekstem z okna szukania", async () => {
     sessionStorage.setItem("rhytm_szybko", "bieg 10 km");
+    const sluchacz = vi.fn();
+    window.addEventListener("rhytm:szybko", sluchacz);
     render(<TodayView data={dane()} name="Mejson" openOnLoad="dodaj" />);
-    expect(screen.getByDisplayValue("bieg 10 km")).toBeInTheDocument();
+    await waitFor(() => expect(sluchacz).toHaveBeenCalledTimes(1));
+    window.removeEventListener("rhytm:szybko", sluchacz);
+    expect(sluchacz.mock.calls[0][0].detail).toEqual({ tekst: "bieg 10 km" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(sessionStorage.getItem("rhytm_szybko")).toBeNull();
   });
 
@@ -373,12 +378,6 @@ describe("TodayView — Przebieg dnia", () => {
       expect.objectContaining({ title: "Algebra", date: "2026-11-17", startMin: 11 * 60, durationMin: 60 }),
     );
     await waitFor(() => expect(refresh).toHaveBeenCalled());
-  });
-
-  it("skrót Ctrl+Shift+K otwiera „Szybkie dodawanie”", async () => {
-    render(<TodayView data={dane()} name="Mejson" />);
-    await userEvent.keyboard("{Control>}{Shift>}K{/Shift}{/Control}");
-    expect(screen.getByRole("dialog", { name: "Szybkie dodawanie" })).toBeInTheDocument();
   });
 
   it("zegar co minutę; po północy jedno odświeżenie", () => {

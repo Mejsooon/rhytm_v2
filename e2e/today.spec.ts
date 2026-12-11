@@ -297,9 +297,9 @@ test.describe("Dziś: menu i pierwsze kroki (web)", () => {
       await page.keyboard.press("Control+Shift+K");
       await expect(okno).toBeVisible({ timeout: 1000 });
     }).toPass();
-    await okno.getByLabel("Co dodać?").fill("bieg 10 km jutro 18:00");
+    await okno.getByLabel("Co chcesz dodać?").fill("bieg 10 km jutro 18:00");
     await expect(okno.getByTestId("rozumiem")).toContainText("10 km");
-    await okno.getByLabel("Co dodać?").press("Enter");
+    await okno.getByLabel("Co chcesz dodać?").press("Enter");
     await expect(okno).toBeHidden();
     await expect
       .poll(async () => {

@@ -1,0 +1,85 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { loadQuickAddData, push, refresh, sciezka, saveRun } = vi.hoisted(() => ({
+  loadQuickAddData: vi.fn(),
+  push: vi.fn(),
+  refresh: vi.fn(),
+  sciezka: { v: "/kalendarz" },
+  saveRun: vi.fn(),
+}));
+vi.mock("@/features/today/quick-add-data", () => ({ loadQuickAddData }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }), usePathname: () => sciezka.v }));
+vi.mock("@/features/sport/actions", () => ({ saveRun, createGymSession: vi.fn() }));
+vi.mock("@/features/sport/activity-actions", () => ({ saveActivity: vi.fn() }));
+vi.mock("@/features/calendar/actions", () => ({ createBlock: vi.fn() }));
+vi.mock("@/features/habits/actions", () => ({ createHabit: vi.fn(), saveSleepLog: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/features/plan/limits", () => ({ showLimit: vi.fn() }));
+
+import { activityKinds } from "@/features/sport/activities";
+import { QuickAddHost } from "./quick-add-host";
+
+const DANE = { ok: true, today: "2026-11-17", nowMin: 620, templates: [], kinds: activityKinds([]), sleepLogs: [] };
+const skrot = () => fireEvent.keyDown(window, { key: "K", ctrlKey: true, shiftKey: true });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  sciezka.v = "/kalendarz";
+  loadQuickAddData.mockResolvedValue(DANE);
+  saveRun.mockResolvedValue({ ok: true });
+});
+
+describe("QuickAddHost", () => {
+  it("Ctrl ⇧ K otwiera okno bez zmiany trasy", async () => {
+    render(<QuickAddHost />);
+    skrot();
+    expect(await screen.findByRole("dialog", { name: "Szybkie dodawanie" })).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    expect(loadQuickAddData).toHaveBeenCalledTimes(1);
+  });
+
+  it("zdarzenie rhytm:szybko z tekstem wypełnia pole", async () => {
+    render(<QuickAddHost />);
+    act(() => {
+      window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: { tekst: "bieg 10 km" } }));
+    });
+    expect(await screen.findByDisplayValue("bieg 10 km")).toBeInTheDocument();
+  });
+
+  it("Ctrl ⇧ K na /dzis otwiera jedno okno", async () => {
+    sciezka.v = "/dzis";
+    render(<QuickAddHost />);
+    skrot();
+    await screen.findByRole("dialog");
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+
+  it("pełny formularz poza Dziś przechodzi pod quickHref(typ)", async () => {
+    render(<QuickAddHost />);
+    skrot();
+    await userEvent.type(await screen.findByRole("textbox", { name: "Co chcesz dodać?" }), "bieg jutro");
+    await userEvent.click(screen.getByRole("button", { name: "Otwórz pełny formularz" }));
+    expect(push).toHaveBeenCalledWith("/dzis?szybko=bieg");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("zapis odświeża trasę i zamyka okno", async () => {
+    render(<QuickAddHost />);
+    skrot();
+    await userEvent.type(await screen.findByRole("textbox", { name: "Co chcesz dodać?" }), "bieg 10 km jutro 18:00{Enter}");
+    expect(saveRun).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-18", start: "18:00", distanceKm: 10 }));
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("błąd ładowania danych: komunikat w oknie, bez zapisu", async () => {
+    loadQuickAddData.mockResolvedValue({ ok: false, message: "Nie udało się wczytać danych." });
+    render(<QuickAddHost />);
+    skrot();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się wczytać danych.");
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(saveRun).not.toHaveBeenCalled();
+  });
+});

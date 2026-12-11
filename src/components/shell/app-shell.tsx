@@ -12,6 +12,7 @@ import { AppSidebar } from "./app-sidebar";
 import { loadSidebar } from "./load-sidebar";
 import { SidebarStateProvider } from "./sidebar-state";
 import { OfflineBar } from "./offline-bar";
+import { QuickAddHost } from "./quick-add-host";
 import { LimitDialog } from "@/features/plan/limit-dialog";
 import { loadPlan } from "@/features/plan/load-plan";
 
@@ -97,6 +98,7 @@ async function Powloka({
           {children}
         </main>
         <CommandMenu />
+        <QuickAddHost />
         <LimitDialog />
       </SidebarStateProvider>
     </VaultProvider>
