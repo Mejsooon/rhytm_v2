@@ -118,8 +118,8 @@ export function FreeDayBanner({
     return k ? (PASTEL[k.color.toLowerCase()] ?? "#c4c4cc") : "#c4c4cc";
   };
 
-  async function cofnij(key: string, tytul: string) {
-    const odwrot = dodane[key];
+  // Toast przekazuje odwrotność wprost: jego domknięcie ma stan sprzed dodania, a belka mogła już zniknąć
+  async function cofnij(key: string, tytul: string, odwrot = dodane[key]) {
     if (!odwrot) return;
     setZajete(key);
     const w = await odwrot().catch(() => null);
@@ -183,7 +183,7 @@ export function FreeDayBanner({
     setDodane((d) => ({ ...d, [s.key]: cofniecie }));
     toast(`„${s.title}” na dziś, ${godz(s.startMin)}–${godz(s.startMin + s.durationMin)}`, {
       duration: 6000,
-      action: { label: "Cofnij", onClick: () => void cofnij(s.key, s.title) },
+      action: { label: "Cofnij", onClick: () => void cofnij(s.key, s.title, cofniecie) },
     });
     router.refresh();
   }

@@ -450,6 +450,30 @@ describe("TodayView — tryby", () => {
     expect(await screen.findByRole("button", { name: "Na dziś" })).toBeInTheDocument();
   });
 
+  it("dzień wolny: „Cofnij” z toastu po „Na dziś” cofa przeniesienie", async () => {
+    moveOccurrence.mockResolvedValue({ ok: true });
+    restoreOccurrence.mockResolvedValue({ ok: true });
+    const d = dane();
+    d.statusSince = "2026-11-01";
+    d.occurrences = [wyst("b1", "2026-11-18", 18 * 60, 60, "Bieg 10 km")];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Na dziś" }));
+    await act(async () => {
+      await cofnijOstatni();
+    });
+    expect(restoreOccurrence).toHaveBeenCalledWith(
+      expect.objectContaining({ blockId: "b1", date: "2026-11-17", to: { date: "2026-11-18", startMin: 18 * 60, durationMin: 60 } }),
+    );
+  });
+
+  it("blok zaplanowany na dziś: bez belki „Wolny dzień”", () => {
+    const d = dane();
+    d.statusSince = "2026-11-01";
+    d.occurrences = [wyst("b1", "2026-11-17", 20 * 60, 60, "Nauka C#")];
+    render(<TodayView data={d} name="Mejson" />);
+    expect(screen.queryByText("Wolny dzień")).not.toBeInTheDocument();
+  });
+
   it("dzień wolny: „Z szablonu dnia” wstawia tylko zaznaczone bloki sprzed tygodnia", async () => {
     insertFromTemplate.mockResolvedValue({ ok: true, ids: ["x1"] });
     const d = dane();
