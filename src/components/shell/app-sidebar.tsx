@@ -455,7 +455,7 @@ export function AppSidebar({
         {/* Logo z napisem (132 × 27,5) w wierszu 44 px; dzwonek i zwijanie są w górnym pasku ekranu */}
         <SidebarHeader className="gap-0 p-0">
           <div className="flex h-11 items-center gap-2 pr-1 pl-2">
-            <RhytmLogo size={27.5} withWordmark className="mr-auto" />
+            <RhytmLogo size={26} withWordmark className="mr-auto" />
           </div>
 
           {/* „Szukaj” w ramce .sb-search (34 px) z keycapem; ⌘K / Ctrl+K robi to samo z klawiatury */}

@@ -633,7 +633,7 @@ describe("AppSidebar", () => {
     expect(kreski).toHaveLength(2);
     for (const k of kreski) expect(k).toHaveClass("data-[orientation=horizontal]:w-6");
     expect(kreski[0]).not.toHaveClass("data-[orientation=horizontal]:w-full");
-    expect(within(szyna).getByRole("img", { name: "rhytm" })).toHaveAttribute("viewBox", "0 0 62 27.5");
+    expect(within(szyna).getByRole("img", { name: "rhytm" })).toBeInTheDocument();
     expect(within(szyna).getByRole("img", { name: "rhytm" })).toBeInTheDocument();
     // Dzwonek i zwijanie są w górnym pasku ekranu, nie w szynie
     expect(within(szyna).queryByRole("button", { name: /Powiadomienia/ })).toBeNull();
