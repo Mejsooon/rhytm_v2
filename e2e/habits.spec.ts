@@ -281,14 +281,14 @@ test.describe("Dziś: nawyki na dziś (web)", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test("nowe konto: „Dodaj nawyk” z Pierwszych kroków → okno → zapis → kwadrat nawyku → klik odhacza", async ({
+  test("nowe konto: „Dodaj nawyk” z Pierwszych kroków → okno → zapis → pole nawyku → klik odhacza", async ({
     page,
   }, info) => {
     await zalozKontoNawykow(page, info.project.name);
     await page.goto("/dzis");
     const nawyki = page
       .getByTestId("web-dzis")
-      .getByRole("region", { name: "Nawyki na dziś" });
+      .getByRole("region", { name: /· Nawyki · / });
 
     await page
       .getByTestId("web-dzis")
@@ -300,14 +300,14 @@ test.describe("Dziś: nawyki na dziś (web)", () => {
     await okno.getByRole("button", { name: "Dodaj nawyk" }).click();
     await expect(okno).toBeHidden();
 
-    const woda = nawyki.getByRole("checkbox", { name: /nawyk: Woda$/ });
-    await expect(woda).toHaveAttribute("aria-checked", "false");
-    await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("0/1");
+    const woda = nawyki.getByRole("button", { name: /^(Odhacz|Odznacz): Woda$/ });
+    await expect(woda).toHaveAttribute("aria-pressed", "false");
+    await expect(nawyki).toHaveAccessibleName(/dziś 0\/1/);
 
     const zapis = poZapisie(page);
     await woda.click();
-    await expect(woda).toHaveAttribute("aria-checked", "true");
-    await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("1/1");
+    await expect(woda).toHaveAttribute("aria-pressed", "true");
+    await expect(nawyki).toHaveAccessibleName(/dziś 1\/1/);
     await zapis;
   });
 });

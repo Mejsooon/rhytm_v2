@@ -51,7 +51,7 @@ test.describe("powłoka aplikacji", () => {
     // Wcześniejszy wstrzyknięty element zniknąłby przy podmianie, a strona nie dałaby się przewinąć.
     const tresc = page
       .getByTestId("web-dzis")
-      .getByText("Brak bloków na dziś");
+      .getByRole("region", { name: "Odczyt dnia" });
     await expect(tresc).toBeVisible();
     const sidebar = page.getByRole("navigation", { name: "Główna nawigacja" });
     await expect(sidebar).toBeVisible();
@@ -105,7 +105,7 @@ test.describe("powłoka aplikacji", () => {
     await expect(
       page
         .getByTestId("web-dzis")
-        .getByText("Brak bloków na dziś"),
+        .getByRole("region", { name: "Odczyt dnia" }),
     ).toBeVisible();
     await expect(nawigacja).toBeHidden();
 

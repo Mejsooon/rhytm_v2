@@ -19,14 +19,15 @@ export const POWODY: Record<MissReason, string> = {
 export type BlockStatusRow = {
   blockId: string;
   date: IsoDate;
-  status: "done" | "missed" | null;
+  // „partial” = częściowo (od migracji 20261217100000; stara baza zapisuje „done”)
+  status: "done" | "partial" | "missed" | null;
   reason: MissReason | null;
   moves: number;
   movedAt: string | null;
   decidedAt: string | null;
 };
 
-export type OccStatus = "done" | "missed" | "pending" | "running" | "planned";
+export type OccStatus = "done" | "partial" | "missed" | "pending" | "running" | "planned";
 
 export type TodayBlock = {
   key: string;
@@ -100,9 +101,9 @@ export function buildTodayBlocks(input: {
   });
 }
 
-// „Do potwierdzenia”: pending z ostatnich 7 dni (today − 6 … today), dzień malejąco, w dniu start rosnąco
+// „Do potwierdzenia”: pending z dziś i wczoraj (tak samo liczy dayCounts), dzień malejąco, w dniu start rosnąco
 export function pendingBlocks(blocks: TodayBlock[], today: IsoDate): TodayBlock[] {
-  const od = addDays(today, -6);
+  const od = addDays(today, -1);
   return blocks
     .filter((b) => b.status === "pending" && b.day >= od && b.day <= today)
     .sort((a, b) => (a.day === b.day ? a.startMin - b.startMin : a.day < b.day ? 1 : -1));

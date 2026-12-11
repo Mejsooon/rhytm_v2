@@ -13,7 +13,7 @@ import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { changeOccurrence } from "@/features/calendar/actions";
 import { loadOccurrence } from "@/features/calendar/load-occurrence";
 import { minutesNow } from "@/features/calendar/load-calendar";
-import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
+import { idSchema, isoDateSchema, zadanieTytul } from "@/features/calendar/schemas";
 import type { MissReason } from "./status-model";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -26,7 +26,7 @@ const setBlockStatusSchema = z
   .object({
     blockId: idSchema,
     date: isoDateSchema,
-    status: z.enum(["done", "missed"]).nullable(),
+    status: z.enum(["done", "partial", "missed"]).nullable(),
     reason: powod,
   })
   .refine((s) => !s.reason || s.status === "missed", { message: BLAD_ZAPISU });
@@ -58,12 +58,13 @@ const saveDaySummarySchema = z.object({
 });
 
 // Ustawia albo cofa (null) status wystąpienia, które już się zaczęło. Licznika przeniesień nie rusza.
+// „partial” na starej bazie (check bez 'partial', błąd 23514) zapisuje się jako „done” z flagą `fallback`.
 export async function setBlockStatus(input: {
   blockId: string;
   date: IsoDate;
-  status: "done" | "missed" | null;
+  status: "done" | "partial" | "missed" | null;
   reason?: MissReason | null;
-}): Promise<ActionResult> {
+}): Promise<ActionResult & { fallback?: true }> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -92,22 +93,22 @@ export async function setBlockStatus(input: {
     return { ok: false, message: "Ten blok jeszcze się nie zaczął." };
   }
 
-  const { error } = await supabase.from("block_statuses").upsert(
-    {
-      block_id: dane.blockId,
-      user_id: user.id,
-      occurrence_date: dane.date,
-      status: dane.status,
-      reason: dane.status === "missed" ? (dane.reason ?? null) : null,
-      decided_at: dane.status === null ? null : new Date().toISOString(),
-    },
-    NA_KLUCZU,
-  );
+  const wiersz = {
+    block_id: dane.blockId,
+    user_id: user.id,
+    occurrence_date: dane.date,
+    status: dane.status,
+    reason: dane.status === "missed" ? (dane.reason ?? null) : null,
+    decided_at: dane.status === null ? null : new Date().toISOString(),
+  };
+  let { error } = await supabase.from("block_statuses").upsert(wiersz, NA_KLUCZU);
+  const fallback = error?.code === "23514" && dane.status === "partial";
+  if (fallback) ({ error } = await supabase.from("block_statuses").upsert({ ...wiersz, status: "done" }, NA_KLUCZU));
   if (error) return { ok: false, message: BLAD_ZAPISU };
 
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
-  return { ok: true };
+  return fallback ? { ok: true, fallback: true } : { ok: true };
 }
 
 // Przenosi wystąpienie: cały blok („all”, jak przesunięcie w kalendarzu) albo tylko niezrobione zadania
@@ -314,4 +315,358 @@ export async function saveDaySummary(input: {
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
   return { ok: true };
+}
+
+// ===== Przebieg dnia (Dziś wg „Rhytm Data Design”): Zakończ, Przedłuż, Cofnij, Z szablonu dnia =====
+
+// Stan wiersza block_statuses sprzed zmiany (do „Cofnij”); null = wiersza nie było
+export type PrevStatus = {
+  status: "done" | "partial" | "missed" | null;
+  reason: MissReason | null;
+  decidedAt: string | null;
+  moves: number;
+  movedAt: string | null;
+};
+
+const prevStatusSchema = z
+  .object({
+    status: z.enum(["done", "partial", "missed"]).nullable(),
+    reason: powod,
+    decidedAt: z.string().max(40).nullable(),
+    moves: z.number().int().min(0).max(999),
+    movedAt: z.string().max(40).nullable(),
+  })
+  .nullable();
+
+const kluczWystapienia = z.object({ blockId: idSchema, date: isoDateSchema });
+
+const finishBlockSchema = kluczWystapienia.extend({
+  status: z.enum(["done", "partial", "missed"]),
+  // Niezrobione zadania: przenieś do wystąpienia `to` (jutro / następny blok kategorii) albo usuń
+  rest: z
+    .discriminatedUnion("kind", [
+      z.object({ kind: z.literal("move"), to: kluczWystapienia }),
+      z.object({ kind: z.literal("delete") }),
+    ])
+    .nullable(),
+});
+
+// Zadanie usunięte przy „Zakończ” (do przywrócenia z tym samym id)
+const usunieteZadanie = z.object({
+  id: idSchema,
+  title: zadanieTytul,
+  done: z.boolean(),
+  done_at: z.string().max(40).nullable(),
+  position: z.number().int(),
+  due_date: isoDateSchema.nullable(),
+});
+
+const undoFinishSchema = kluczWystapienia.extend({
+  undo: z.object({
+    status: prevStatusSchema,
+    movedIds: z.array(idSchema).max(200),
+    dueDate: isoDateSchema,
+    deleted: z.array(usunieteZadanie).max(200),
+  }),
+});
+
+export type FinishUndo = z.infer<typeof undoFinishSchema>["undo"];
+
+const restoreSchema = kluczWystapienia.extend({
+  to: termin.extend({ durationMin: z.number().int().min(5).max(1440) }),
+  // undefined = statusu nie ruszamy
+  status: prevStatusSchema.optional(),
+});
+
+const templateSchema = z.object({ items: z.array(kluczWystapienia).min(1).max(50) });
+
+// Poprzedni wiersz statusu (do „Cofnij”)
+async function poprzedniStatus(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  blockId: string,
+  date: IsoDate,
+): Promise<PrevStatus | null> {
+  const { data } = await supabase
+    .from("block_statuses")
+    .select("status, reason, decided_at, moves, moved_at")
+    .eq("block_id", blockId)
+    .eq("occurrence_date", date)
+    .maybeSingle();
+  if (!data) return null;
+  return {
+    status: data.status as PrevStatus["status"],
+    reason: data.reason as MissReason | null,
+    decidedAt: data.decided_at,
+    moves: data.moves,
+    movedAt: data.moved_at,
+  };
+}
+
+// „Zakończ”: status wystąpienia + los niezrobionych zadań. Zwraca `undo` dla undoFinishBlock.
+export async function finishBlock(input: {
+  blockId: string;
+  date: IsoDate;
+  status: "done" | "partial" | "missed";
+  rest: { kind: "move"; to: { blockId: string; date: IsoDate } } | { kind: "delete" } | null;
+}): Promise<{ ok: true; fallback?: true; undo: FinishUndo; moved: number } | { ok: false; message: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  const parsed = finishBlockSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  const dane = parsed.data;
+
+  const wczytane = await loadOccurrence(supabase, dane.blockId, dane.date);
+  if (!wczytane) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
+
+  // Cel przeniesienia musi być innym, własnym wystąpieniem (RLS ukrywa cudze bloki)
+  let cel: { blockId: string; date: IsoDate; day: IsoDate } | null = null;
+  if (dane.rest?.kind === "move") {
+    const { to } = dane.rest;
+    if (to.blockId === dane.blockId && to.date === dane.date) return { ok: false, message: BLAD_ZAPISU };
+    const docelowe = await loadOccurrence(supabase, to.blockId, to.date);
+    if (!docelowe) return { ok: false, message: "Nie znaleziono bloku, do którego mają trafić zadania." };
+    cel = { blockId: to.blockId, date: to.date, day: docelowe.occurrence.date };
+  }
+
+  const { data: zadania, error: bladZadan } = await supabase
+    .from("tasks")
+    .select("id, title, done, done_at, position, due_date")
+    .eq("block_id", dane.blockId)
+    .eq("occurrence_date", dane.date);
+  if (bladZadan || !zadania) return { ok: false, message: BLAD_ZAPISU };
+  const niezrobione = zadania.filter((t) => !t.done);
+  const idy = niezrobione.map((t) => t.id);
+
+  const status = await poprzedniStatus(supabase, dane.blockId, dane.date);
+  // Status najpierw: tu jest sprawdzenie „blok jeszcze się nie zaczął”
+  const zapis = await setBlockStatus({ blockId: dane.blockId, date: dane.date, status: dane.status });
+  if (!zapis.ok) return zapis;
+
+  const undo: FinishUndo = { status, movedIds: [], dueDate: wczytane.occurrence.date, deleted: [] };
+  if (idy.length > 0 && dane.rest) {
+    const { error } = cel
+      ? await supabase
+          .from("tasks")
+          .update({ block_id: cel.blockId, occurrence_date: cel.date, due_date: cel.day })
+          .in("id", idy)
+      : await supabase.from("tasks").delete().in("id", idy);
+    if (error) {
+      // Bez zadań status nie zgadzałby się z wyborem — wracamy do poprzedniego
+      await supabase.from("block_statuses").upsert(
+        {
+          block_id: dane.blockId,
+          user_id: user.id,
+          occurrence_date: dane.date,
+          status: status?.status ?? null,
+          reason: status?.reason ?? null,
+          decided_at: status?.decidedAt ?? null,
+        },
+        NA_KLUCZU,
+      );
+      return { ok: false, message: BLAD_ZAPISU };
+    }
+    if (cel) undo.movedIds = idy;
+    else undo.deleted = niezrobione;
+  }
+
+  revalidatePath("/dzis");
+  revalidatePath("/kalendarz");
+  return { ok: true, ...(zapis.fallback ? { fallback: true as const } : {}), undo, moved: undo.movedIds.length };
+}
+
+// „Cofnij” po „Zakończ”: poprzedni status, zadania wracają do wystąpienia, usunięte (zawsze niezrobione) wracają z tym samym id.
+export async function undoFinishBlock(input: { blockId: string; date: IsoDate; undo: FinishUndo }): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  const parsed = undoFinishSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  const { blockId, date, undo } = parsed.data;
+
+  const { error } = await supabase.from("block_statuses").upsert(
+    {
+      block_id: blockId,
+      user_id: user.id,
+      occurrence_date: date,
+      status: undo.status?.status ?? null,
+      reason: undo.status?.reason ?? null,
+      decided_at: undo.status?.decidedAt ?? null,
+    },
+    NA_KLUCZU,
+  );
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+
+  if (undo.movedIds.length > 0) {
+    const { error: blad } = await supabase
+      .from("tasks")
+      .update({ block_id: blockId, occurrence_date: date, due_date: undo.dueDate })
+      .in("id", undo.movedIds);
+    if (blad) return { ok: false, message: BLAD_ZAPISU };
+  }
+  if (undo.deleted.length > 0) {
+    // RLS: blok musi należeć do użytkownika
+    const { error: blad } = await supabase
+      .from("tasks")
+      .insert(undo.deleted.map((t) => ({ ...t, done: false, done_at: null, user_id: user.id, block_id: blockId, occurrence_date: date })));
+    if (blad) return { ok: false, message: BLAD_ZAPISU };
+  }
+
+  revalidatePath("/dzis");
+  revalidatePath("/kalendarz");
+  return { ok: true };
+}
+
+// „Przedłuż o 15 min”: koniec tego wystąpienia (seria się nie zmienia). `undo` → restoreOccurrence({ to: undo }).
+export async function extendOccurrence(input: {
+  blockId: string;
+  date: IsoDate;
+}): Promise<{ ok: true; undo: { date: IsoDate; startMin: number; durationMin: number } } | { ok: false; message: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  const parsed = kluczWystapienia.safeParse(input);
+  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+
+  const wczytane = await loadOccurrence(supabase, parsed.data.blockId, parsed.data.date);
+  if (!wczytane) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
+  const { occurrence } = wczytane;
+
+  const wynik = await changeOccurrence({
+    ...parsed.data,
+    scope: "this",
+    patch: { durationMin: occurrence.durationMin + 15 },
+  });
+  if (!wynik.ok) return wynik;
+
+  revalidatePath("/dzis");
+  return {
+    ok: true,
+    undo: { date: occurrence.date, startMin: occurrence.startMin, durationMin: occurrence.durationMin },
+  };
+}
+
+// „Cofnij” po przesunięciu, przedłużeniu albo „Na dziś”: termin wystąpienia (także w przeszłości)
+// i opcjonalnie poprzedni wiersz statusu. `date` = klucz wystąpienia TERAZ (blok jednorazowy po
+// przeniesieniu ma klucz z nową datą).
+export async function restoreOccurrence(input: {
+  blockId: string;
+  date: IsoDate;
+  to: { date: IsoDate; startMin: number; durationMin: number };
+  status?: PrevStatus | null;
+}): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  const parsed = restoreSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  const dane = parsed.data;
+
+  const wczytane = await loadOccurrence(supabase, dane.blockId, dane.date);
+  if (!wczytane) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
+  const { occurrence } = wczytane;
+
+  if (
+    occurrence.date !== dane.to.date ||
+    occurrence.startMin !== dane.to.startMin ||
+    occurrence.durationMin !== dane.to.durationMin
+  ) {
+    const wynik = await changeOccurrence({
+      blockId: dane.blockId,
+      date: dane.date,
+      scope: "this",
+      patch: dane.to,
+    });
+    if (!wynik.ok) return wynik;
+  }
+
+  if (dane.status !== undefined) {
+    // Blok jednorazowy zmienia klucz razem z datą
+    const klucz = occurrence.recurring ? dane.date : dane.to.date;
+    const p = dane.status;
+    const { error } = await supabase.from("block_statuses").upsert(
+      {
+        block_id: dane.blockId,
+        user_id: user.id,
+        occurrence_date: klucz,
+        status: p?.status ?? null,
+        reason: p?.reason ?? null,
+        decided_at: p?.decidedAt ?? null,
+        moves: p?.moves ?? 0,
+        moved_at: p?.movedAt ?? null,
+      },
+      NA_KLUCZU,
+    );
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+    // Wiersz pod starym kluczem bloku jednorazowego jest już nieaktualny
+    if (klucz !== dane.date) {
+      await supabase.from("block_statuses").delete().eq("block_id", dane.blockId).eq("occurrence_date", dane.date);
+    }
+  }
+
+  revalidatePath("/dzis");
+  revalidatePath("/kalendarz");
+  return { ok: true };
+}
+
+// „Z szablonu dnia”: bloki jednorazowe dziś z wybranych wystąpień (te same godziny, nazwy i kategorie,
+// bez zadań). „Cofnij” = changeOccurrence({ blockId: id, date: dziś, scope: "this", delete: true }) dla każdego id.
+export async function insertFromTemplate(input: {
+  items: { blockId: string; date: IsoDate }[];
+}): Promise<{ ok: true; ids: string[] } | { ok: false; message: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  const parsed = templateSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+
+  const { data: profil } = await supabase
+    .from("profiles")
+    .select("timezone")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  const strefa = safeTimezone(profil?.timezone);
+  const dzis = todayIso(strefa);
+
+  const wiersze = [];
+  for (const k of parsed.data.items) {
+    const wczytane = await loadOccurrence(supabase, k.blockId, k.date);
+    if (!wczytane) return { ok: false, message: "Nie znaleziono tego wystąpienia." };
+    const o = wczytane.occurrence;
+    const hh = String(Math.floor(o.startMin / 60)).padStart(2, "0");
+    const mm = String(o.startMin % 60).padStart(2, "0");
+    wiersze.push({
+      user_id: user.id,
+      title: o.title,
+      category_id: o.categoryId,
+      note: o.note,
+      remind: o.remind,
+      duration_min: o.durationMin,
+      timezone: strefa,
+      start_local: `${dzis}T${hh}:${mm}:00`,
+      recurrence: null,
+    });
+  }
+
+  const { data, error } = await supabase.from("blocks").insert(wiersze).select("id");
+  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+
+  revalidatePath("/dzis");
+  revalidatePath("/kalendarz");
+  return { ok: true, ids: data.map((b) => b.id) };
 }

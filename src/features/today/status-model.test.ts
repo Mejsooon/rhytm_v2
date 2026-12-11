@@ -192,27 +192,17 @@ const blok = (o: Partial<TodayBlock>): TodayBlock => ({
 });
 
 describe("pendingBlocks", () => {
-  it("7 dni wstecz, dzień malejąco, start rosnąco; inne statusy i starsze pominięte", () => {
+  it("dziś i wczoraj, dzień malejąco, start rosnąco; inne statusy i starsze (też sprzed 3 dni) pominięte", () => {
     const lista = [
       blok({ key: "wczoraj 8", day: "2026-12-07", startMin: 480 }),
       blok({ key: "dziś 16", startMin: 960 }),
       blok({ key: "8 dni temu", day: "2026-11-30" }),
-      blok({ key: "6 dni temu", day: "2026-12-02" }),
+      blok({ key: "3 dni temu", day: "2026-12-05" }),
       blok({ key: "dziś 13", startMin: 780 }),
       blok({ key: "zrobiony", status: "done" }),
       blok({ key: "trwa", status: "running" }),
     ];
-    expect(pendingBlocks(lista, DZIS).map((b) => b.key)).toEqual([
-      "dziś 13",
-      "dziś 16",
-      "wczoraj 8",
-      "6 dni temu",
-    ]);
-  });
-
-  it("dokładnie 7 dni: today − 6 jest, today − 7 nie", () => {
-    const lista = [blok({ key: "−6", day: "2026-12-02" }), blok({ key: "−7", day: "2026-12-01" })];
-    expect(pendingBlocks(lista, DZIS).map((b) => b.key)).toEqual(["−6"]);
+    expect(pendingBlocks(lista, DZIS).map((b) => b.key)).toEqual(["dziś 13", "dziś 16", "wczoraj 8"]);
   });
 });
 

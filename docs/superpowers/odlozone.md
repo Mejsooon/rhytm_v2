@@ -487,3 +487,13 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - e2e ⌘K w `search.spec.ts`: Ctrl+K w `toPass()` może przy wolnym otwarciu zamknąć okno kolejną próbą (Ctrl+K przełącza) — lepiej czekać na element po hydratacji.
 - `form-dialog.tsx`: propsy `phoneHeader/phoneCancel/phoneSubmit` zostają do decyzji o arkuszu wiersza (zobacz „Do decyzji” w dzienniku 10.12).
 - W `docs/design/mockups` leży jeszcze ok. 55 starych makiet telefonu o nazwach obecnych ekranów webu (`CM*`); znikną przy odświeżaniu sekcji z kanwy.
+
+## Dziś wg Rhytm Data Design (11.12, `feat/dzis-data-design`)
+
+- `finishBlock`/`undoFinishBlock` bez atomowości (rollback statusu jest); `undoFinishBlock` bez filtra `block_id` celu; `restoreOccurrence` nie sprawdza błędu `delete` starego klucza.
+- N+1 w `insertFromTemplate` (do 50 wywołań).
+- Przyciski nazw bez akcji (sen, blok bez zadań); podwójny przycisk nawyku (checkbox i nazwa).
+- Błędy akcji pokazują ogólny toast zamiast komunikatu akcji (`applyOptimistic`).
+- Brak „{km} w trakcie” na karcie Bieg i średniej z 4 tygodni w dymku „Czas w blokach”; karta „Bloki dziś” wlicza wczorajsze do „do potwierdzenia”.
+- `dayCounts` bez osobnego testu na bloku sprzed 3 dni; wcięcie JSX przy `FreeDayBanner`.
+- „Z szablonu dnia” przy różnej strefie źródłowego bloku i profilu.

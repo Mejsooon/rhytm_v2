@@ -1,46 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { IsoDate } from "@/components/controls/calendar-math";
-import type { SleepLog } from "@/features/habits/sleep";
 import type { Occurrence } from "@/features/calendar/occurrences";
-import type { SportItem } from "@/features/sport/model";
 import type { TaskRow } from "@/features/tasks/model";
 import {
-  blockStats,
   blockStatus,
   dayBlocksFrom,
-  rangeSummary,
   trackedWithDefaults,
-  type DayBlock,
 } from "./model";
 
 const d = (s: string) => s as IsoDate;
-const blok = (day: string, startMin: number, durationMin: number, done = 0, total = 0): DayBlock => ({
-  day: d(day),
-  startMin,
-  durationMin,
-  tasksDone: done,
-  tasksTotal: total,
-  title: "Blok",
-});
-const sport = (p: Partial<SportItem>): SportItem => ({
-  key: "s:1",
-  kind: "gym",
-  sessionId: "1",
-  templateId: null,
-  date: d("2026-11-17"),
-  startMin: 600,
-  durationMin: 60,
-  title: "Siłownia",
-  planned: false,
-  showInCalendar: true,
-  distanceKm: null,
-  durationS: null,
-  kcal: null,
-  difficulty: null,
-  runKind: null,
-  note: null,
-  ...p,
-});
 
 describe("blockStatus", () => {
   const base = { day: d("2026-11-17"), today: d("2026-11-17"), startMin: 600, durationMin: 60, tasksDone: 0, tasksTotal: 0 };
@@ -63,91 +31,6 @@ describe("blockStatus", () => {
   });
   it("blok kończący się o północy jest w toku o 23:59", () => {
     expect(blockStatus({ ...base, startMin: 1380, durationMin: 60, nowMin: 1439 })).toBe("running");
-  });
-});
-
-describe("blockStats", () => {
-  it("11 z 13 bloków daje 85%", () => {
-    const items = [
-      ...Array.from({ length: 11 }, () => blok("2026-11-16", 480, 60)),
-      blok("2026-11-17", 420, 30, 0, 2),
-      blok("2026-11-17", 960, 60),
-    ];
-    const s = blockStats(items, d("2026-11-17"), 990);
-    expect(s).toMatchObject({ done: 11, skipped: 1, running: 1, total: 13, percent: 85 });
-  });
-  it("konto bez bloków daje percent null, nie NaN", () => {
-    expect(blockStats([], d("2026-11-17"), 600).percent).toBeNull();
-  });
-  it("bloki zaplanowane nie wchodzą do mianownika", () => {
-    const s = blockStats([blok("2026-11-18", 600, 60)], d("2026-11-17"), 600);
-    expect(s).toMatchObject({ total: 0, percent: null });
-  });
-});
-
-describe("rangeSummary", () => {
-  const wspolne = {
-    nowMin: 990,
-    habits: [],
-    checks: new Map(),
-    sleepLogs: [] as SleepLog[],
-    sleepGoalMin: 480,
-    kmGoalOn: true,
-    weeklyKmGoal: 25,
-    workoutsGoalOn: true,
-    weeklyWorkoutsGoal: 4,
-    tracked: trackedWithDefaults({}),
-  };
-  it("tydzień od niedzieli porównuje niedzielę–wtorek z poprzednim tygodniem", () => {
-    const s = rangeSummary({
-      ...wspolne,
-      range: "week",
-      today: d("2026-11-17"),
-      weekStartDate: d("2026-11-15"),
-      items: [blok("2026-11-15", 480, 60), blok("2026-11-16", 480, 60), blok("2026-11-08", 480, 60, 0, 1), blok("2026-11-09", 480, 60)],
-      sportItems: [],
-    });
-    expect(s.percent).toBe(100);
-    // poprzedni tydzień: 1 pominięty + 1 zrobiony = 50%
-    expect(s.deltaPoints).toBe(50);
-  });
-  it("miesiąc listopada ma 30 dni i cel treningów skalowany", () => {
-    const s = rangeSummary({
-      ...wspolne,
-      range: "month",
-      today: d("2026-11-17"),
-      weekStartDate: d("2026-11-16"),
-      items: [],
-      sportItems: [sport({ date: d("2026-11-03") })],
-    });
-    expect(s.range).toEqual({ from: "2026-11-01", to: "2026-11-30" });
-    const tren = s.kpis.find((k) => k.key === "workouts");
-    expect(tren).toMatchObject({ value: "1", unit: "/ 17" });
-  });
-  it("konto bez danych: brak NaN w kafelkach", () => {
-    const s = rangeSummary({
-      ...wspolne,
-      range: "week",
-      today: d("2026-11-17"),
-      weekStartDate: d("2026-11-16"),
-      items: [],
-      sportItems: [],
-    });
-    expect(s.percent).toBeNull();
-    for (const k of s.kpis) expect(`${k.value}${k.unit}${k.delta}`).not.toMatch(/NaN|undefined/);
-  });
-  it("tylko Pole dance śledzone: kafelek sportu zamiast Treningów i Biegu", () => {
-    const s = rangeSummary({
-      ...wspolne,
-      tracked: trackedWithDefaults({ run: { on: false, goal: null }, gym: { on: false, goal: null }, "pole dance": { on: true, goal: 2 } }),
-      range: "week",
-      today: d("2026-11-17"),
-      weekStartDate: d("2026-11-16"),
-      items: [],
-      sportItems: [sport({ kind: "other", title: "Pole dance", date: d("2026-11-16") })],
-    });
-    expect(s.kpis.map((k) => k.key)).toEqual(["sport:pole dance", "habits", "sleep"]);
-    expect(s.kpis[0]).toMatchObject({ label: "Pole dance", value: "1", unit: "/ 2 sesje" });
   });
 });
 

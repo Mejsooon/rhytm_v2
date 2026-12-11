@@ -1,23 +1,16 @@
 // Dziś: kafelki tygodnia i dnia, szybkie dodawanie biegu i przejście ze stanu pustego — czyste
 // funkcje. Daty to 'YYYY-MM-DD', godziny to minuty od północy w strefie profilu (dostają je z zewnątrz jako `today` i `nowMin`).
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { DNI_SKROT } from "@/features/calendar/pl";
 import type { Occurrence } from "@/features/calendar/occurrences";
-import {
-  addDays,
-  viewRange,
-  weekdayOf,
-} from "@/features/calendar/view-range";
+import { viewRange } from "@/features/calendar/view-range";
 import {
   currentStreak,
-  dayStats,
   isPlanned,
   scheduleOn,
   type Checks,
   type Habit,
 } from "@/features/habits/model";
-import { sleepMinutes, type SleepLog } from "@/features/habits/sleep";
-import type { RunKind, SportItem } from "@/features/sport/model";
+import type { RunKind } from "@/features/sport/model";
 import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
 
 // Numer tygodnia ISO 8601 — ten sam co w kalendarzu
@@ -187,51 +180,6 @@ export function dayBlocksFrom(occurrences: Occurrence[], tasks: TaskRow[]): DayB
   });
 }
 
-function statusOf(b: DayBlock, today: IsoDate, nowMin: number): BlockStatus {
-  return blockStatus({ ...b, today, nowMin });
-}
-
-// Zrobione z 13 = 85%: do mianownika wchodzą bloki, które już się zaczęły
-export function blockStats(items: DayBlock[], today: IsoDate, nowMin: number) {
-  let done = 0;
-  let skipped = 0;
-  let running = 0;
-  for (const b of items) {
-    const s = statusOf(b, today, nowMin);
-    if (s === "done") done++;
-    else if (s === "skipped") skipped++;
-    else if (s === "running") running++;
-  }
-  const total = done + skipped + running;
-  return { done, skipped, running, total, percent: total === 0 ? null : Math.round((done / total) * 100) };
-}
-
-export type Kpi = {
-  key: string;
-  label: string;
-  value: string;
-  unit: string;
-  delta: string;
-  tone: "up" | "dn" | "eq";
-};
-
-export type RangeSummary = {
-  range: { from: IsoDate; to: IsoDate };
-  prev: { from: IsoDate; to: IsoDate };
-  percent: number | null;
-  done: number;
-  total: number;
-  skipped: number;
-  running: number;
-  deltaPoints: number | null;
-  kpis: Kpi[];
-};
-
-const liczba = (n: number, miejsca = 1) =>
-  (Math.round(n * 10 ** miejsca) / 10 ** miejsca).toString().replace(".", ",");
-const znak = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "");
-const hm = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
-
 function daysInMonth(date: IsoDate): number {
   const [r, m] = date.split("-").map(Number);
   return new Date(Date.UTC(r, m, 0)).getUTCDate();
@@ -241,175 +189,3 @@ export function monthBounds(date: IsoDate): { from: IsoDate; to: IsoDate } {
   const [r, m] = date.split("-");
   return { from: `${r}-${m}-01` as IsoDate, to: `${r}-${m}-${String(daysInMonth(date)).padStart(2, "0")}` as IsoDate };
 }
-
-const wRange = (d: IsoDate, from: IsoDate, to: IsoDate) => d >= from && d <= to;
-
-// Podsumowanie tygodnia albo miesiąca; porównanie z tym samym odcinkiem poprzedniego okresu
-export function rangeSummary(input: {
-  range: "week" | "month";
-  today: IsoDate;
-  nowMin: number;
-  weekStartDate: IsoDate;
-  items: DayBlock[];
-  sportItems: SportItem[];
-  habits: Habit[];
-  checks: Checks;
-  sleepLogs: SleepLog[];
-  sleepGoalMin: number;
-  tracked: TrackedSports;
-  kmGoalOn: boolean;
-  weeklyKmGoal: number;
-  workoutsGoalOn: boolean;
-  weeklyWorkoutsGoal: number;
-}): RangeSummary {
-  const { today, nowMin, tracked } = input;
-  let from: IsoDate;
-  let to: IsoDate;
-  let prevFrom: IsoDate;
-  let prevTo: IsoDate;
-  if (input.range === "week") {
-    from = input.weekStartDate;
-    to = addDays(from, 6);
-    prevFrom = addDays(from, -7);
-    prevTo = addDays(to, -7);
-  } else {
-    ({ from, to } = monthBounds(today));
-    const poprz = monthBounds(addDays(from, -1));
-    prevFrom = poprz.from;
-    prevTo = poprz.to;
-  }
-  // Ile dni minęło (od 0): koniec odcinka do porównania
-  const uplynelo = daysBetween(from, today);
-  const elapsedEnd = today < to ? today : to;
-  const prevElapsedEnd = minDate(addDays(prevFrom, uplynelo), prevTo);
-
-  const cur = blockStats(input.items.filter((b) => wRange(b.day, from, to)), today, nowMin);
-  const prevS = blockStats(
-    input.items.filter((b) => wRange(b.day, prevFrom, prevElapsedEnd)),
-    prevElapsedEnd,
-    nowMin,
-  );
-  const deltaPoints = cur.percent !== null && prevS.percent !== null ? cur.percent - prevS.percent : null;
-
-  // Skala celów tygodniowych na długość zakresu
-  const dni = daysBetween(from, to) + 1;
-  const skala = dni / 7;
-  const eq = input.range === "week" ? `jak ${DNI_SKROT[weekdayOf(from)]}–${DNI_SKROT[weekdayOf(today)]}` : "bez zmian";
-  const ton = (n: number): Kpi["tone"] => (n > 0 ? "up" : n < 0 ? "dn" : "eq");
-
-  const zrobione = (od: IsoDate, doo: IsoDate) =>
-    input.sportItems.filter((i) => !i.planned && wRange(i.date, od, doo));
-  const czyŚledzony = (i: SportItem) =>
-    i.kind === "other" ? tracked[i.title.toLowerCase()]?.on === true : tracked[i.kind]?.on === true;
-  const kpis: Kpi[] = [];
-
-  const sesje = (od: IsoDate, doo: IsoDate) =>
-    zrobione(od, doo).filter((i) => i.kind !== "run" && czyŚledzony(i)).length;
-  const bezBiegu = Object.entries(tracked).filter(([k, v]) => v.on && k !== "run" && k !== "gym");
-
-  if (tracked.gym?.on) {
-    const v = sesje(from, elapsedEnd);
-    const d = v - sesje(prevFrom, prevElapsedEnd);
-    const cel = input.workoutsGoalOn
-      ? Math.round(input.weeklyWorkoutsGoal * skala)
-      : input.sportItems.filter((i) => i.kind !== "run" && wRange(i.date, from, to) && czyŚledzony(i)).length;
-    kpis.push({ key: "workouts", label: "Treningi", value: String(v), unit: cel > 0 ? `/ ${cel}` : "", delta: d === 0 ? eq : `${znak(d)}${Math.abs(d)}`, tone: ton(d) });
-  } else {
-    for (const [klucz, w] of bezBiegu) {
-      const ile = (od: IsoDate, doo: IsoDate) =>
-        zrobione(od, doo).filter((i) => i.kind === "other" && i.title.toLowerCase() === klucz).length;
-      const v = ile(from, elapsedEnd);
-      const d = v - ile(prevFrom, prevElapsedEnd);
-      const cel = w.goal !== null ? Math.round(w.goal * skala) : v;
-      kpis.push({ key: `sport:${klucz}`, label: klucz.charAt(0).toUpperCase() + klucz.slice(1), value: String(v), unit: `/ ${cel} sesje`, delta: d === 0 ? eq : `${znak(d)}${Math.abs(d)}`, tone: ton(d) });
-    }
-  }
-
-  if (tracked.run?.on) {
-    const km = (od: IsoDate, doo: IsoDate) =>
-      zrobione(od, doo)
-        .filter((i) => i.kind === "run" && i.distanceKm !== null && i.durationS !== null)
-        .reduce((s, i) => s + (i.distanceKm ?? 0), 0);
-    const v = km(from, elapsedEnd);
-    const d = v - km(prevFrom, prevElapsedEnd);
-    const cel = input.kmGoalOn ? Math.round(input.weeklyKmGoal * skala) : null;
-    kpis.push({
-      key: "run",
-      label: "Bieg",
-      value: liczba(v),
-      unit: cel === null ? "km" : `/ ${cel} km`,
-      delta: Math.abs(d) < 0.05 ? eq : `${znak(d)}${liczba(Math.abs(d))} km`,
-      tone: ton(Math.abs(d) < 0.05 ? 0 : d),
-    });
-  }
-
-  const nawyki = (od: IsoDate, doo: IsoDate, jakoDzis: IsoDate) => {
-    let suma = 0;
-    let dniZPlanem = 0;
-    for (let x = od; x <= doo; x = addDays(x, 1)) {
-      const s = dayStats(input.habits, input.checks, x, jakoDzis);
-      if (s.percent === null) continue;
-      suma += s.done / s.planned;
-      dniZPlanem++;
-    }
-    return dniZPlanem === 0 ? null : (suma / dniZPlanem) * 100;
-  };
-  const nCur = nawyki(from, elapsedEnd, today);
-  const nPrev = nawyki(prevFrom, prevElapsedEnd, prevElapsedEnd);
-  const nd = nCur !== null && nPrev !== null ? Math.round(nCur) - Math.round(nPrev) : 0;
-  kpis.push({
-    key: "habits",
-    label: "Nawyki",
-    value: nCur === null ? "—" : String(Math.round(nCur)),
-    unit: "% dni",
-    delta: nd === 0 ? eq : `${znak(nd)}${Math.abs(nd)} pkt`,
-    tone: ton(nd),
-  });
-
-  const sen = (od: IsoDate, doo: IsoDate) => {
-    const noce = new Set<IsoDate>();
-    let suma = 0;
-    for (const l of input.sleepLogs) {
-      if (!wRange(l.date, od, doo) || noce.has(l.date)) continue;
-      const m = sleepMinutes(l.sleptAt, l.wokeAt);
-      if (m === null) continue;
-      noce.add(l.date);
-      suma += m;
-    }
-    return noce.size === 0 ? null : Math.round(suma / noce.size);
-  };
-  const sCur = sen(from, elapsedEnd);
-  const sPrev = sen(prevFrom, prevElapsedEnd);
-  const sd = sCur !== null && sPrev !== null ? sCur - sPrev : 0;
-  kpis.push({
-    key: "sleep",
-    label: "Sen",
-    value: sCur === null ? "—" : hm(sCur),
-    unit: `śr. / ${hm(input.sleepGoalMin)}`,
-    delta: sd === 0 ? eq : `${znak(sd)}${Math.abs(sd)} min`,
-    tone: ton(sd),
-  });
-
-  return {
-    range: { from, to },
-    prev: { from: prevFrom, to: prevTo },
-    percent: cur.percent,
-    done: cur.done,
-    total: cur.total,
-    skipped: cur.skipped,
-    running: cur.running,
-    deltaPoints,
-    kpis,
-  };
-}
-
-function daysBetween(a: IsoDate, b: IsoDate): number {
-  const ms = (s: IsoDate) => {
-    const [r, m, d] = s.split("-").map(Number);
-    return Date.UTC(r, m - 1, d);
-  };
-  return Math.round((ms(b) - ms(a)) / 86_400_000);
-}
-
-const minDate = (a: IsoDate, b: IsoDate) => (a < b ? a : b);
-

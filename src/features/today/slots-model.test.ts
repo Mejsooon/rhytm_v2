@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { dayChoices, freeStarts, moveProposals, slotShort } from "./slots-model";
+import type { Habit } from "@/features/habits/model";
+import { dayChoices, freeStarts, moveProposals, slotShort, todaySuggestions } from "./slots-model";
+import type { OccStatus, TodayBlock } from "./status-model";
 
 const dzis = "2026-11-17"; // wtorek
 const teraz = 16 * 60 + 20;
@@ -78,5 +80,72 @@ describe("dayChoices i slotShort", () => {
   it("slotShort", () => {
     expect(slotShort(dzis, 1200, dzis, "12")).toBe("dziś, 8:00 PM");
     expect(slotShort("2026-11-18", 960, dzis, "24")).toBe("śr 18.11, 16:00");
+  });
+});
+
+describe("todaySuggestions", () => {
+  let n = 0;
+  const blok = (day: string, status: OccStatus, o: Partial<TodayBlock> = {}): TodayBlock => {
+    n += 1;
+    return {
+      key: `b${n}:${day}`,
+      blockId: `b${n}`,
+      origDate: day,
+      day,
+      startMin: 600,
+      durationMin: 60,
+      title: `Blok ${n}`,
+      categoryId: null,
+      tasksDone: 0,
+      tasksTotal: 0,
+      status,
+      reason: null,
+      moves: 0,
+      movedAt: null,
+      decidedAt: null,
+      ...o,
+    };
+  };
+  const nawyk = (id: string, name: string, remindAt: string | null): Habit => ({
+    id,
+    name,
+    remindAt,
+    showOnToday: true,
+    createdAt: "2026-01-01",
+    schedules: [{ validFrom: "2026-01-01", type: "daily", weekdays: [], timesPerWeek: null }],
+  });
+
+  it("dzień wolny: blok z planu na jutro, zaległy z wczoraj, nawyk z godziną (jak w makiecie)", () => {
+    const bieg = blok("2026-11-18", "planned", { title: "Bieg 10 km", startMin: 1080, categoryId: "sport" });
+    const mat = blok("2026-11-16", "missed", { title: "Matematyka", startMin: 480, durationMin: 120 });
+    const s = todaySuggestions({
+      blocks: [blok("2026-11-25", "planned"), bieg, mat, blok("2026-11-16", "done")],
+      habits: [nawyk("h1", "Woda 2 l", "08:00"), nawyk("h2", "Czytanie", "21:30"), nawyk("h3", "Suplementy", "22:00")],
+      checks: new Map([["h3", new Set([dzis])]]),
+      today: dzis,
+      nowMin: teraz,
+    });
+    expect(s.map((x) => [x.kind, x.title, x.meta, x.startMin])).toEqual([
+      ["plan", "Bieg 10 km", "z planu na środę · 1 h", 1080],
+      // 08:00 już minęła → pierwszy wolny start od teraz + 15 min
+      ["overdue", "Matematyka", "zaległe z wczoraj · 2 h", 1005],
+      ["habit", "Czytanie", "nawyk na dziś · 30 min", 1290],
+    ]);
+    expect(s[0].block).toEqual({ blockId: bieg.blockId, date: "2026-11-18" });
+    expect(s[2]).toMatchObject({ block: null, habitId: "h2", durationMin: 30 });
+  });
+
+  it("godzina bloku zajęta dziś → pierwszy wolny start; nic nie pasuje → brak podpowiedzi", () => {
+    const s = todaySuggestions({
+      blocks: [blok(dzis, "planned", { startMin: 1080, durationMin: 120 }), blok("2026-11-19", "planned", { startMin: 1080 })],
+      habits: [],
+      checks: new Map(),
+      today: dzis,
+      nowMin: teraz,
+    });
+    expect(s.map((x) => x.startMin)).toEqual([1005]);
+    expect(
+      todaySuggestions({ blocks: [blok("2026-11-19", "planned", { durationMin: 600 })], habits: [], checks: new Map(), today: dzis, nowMin: teraz }),
+    ).toEqual([]);
   });
 });

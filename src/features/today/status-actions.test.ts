@@ -21,7 +21,16 @@ vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@/features/calendar/actions", () => ({ changeOccurrence }));
 vi.mock("@/features/calendar/load-occurrence", () => ({ loadOccurrence }));
 
-import { moveOccurrence, saveDaySummary, setBlockStatus } from "./status-actions";
+import {
+  extendOccurrence,
+  finishBlock,
+  insertFromTemplate,
+  moveOccurrence,
+  restoreOccurrence,
+  saveDaySummary,
+  setBlockStatus,
+  undoFinishBlock,
+} from "./status-actions";
 
 const B1 = "b1000000-0000-4000-8000-000000000001";
 const B2 = "b2000000-0000-4000-8000-000000000002";
@@ -137,6 +146,29 @@ describe("setBlockStatus", () => {
     loadOccurrence.mockResolvedValue(null);
     const w = await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "done" });
     expect(w.ok).toBe(false);
+  });
+
+  it("partial → zapis „częściowo”", async () => {
+    const w = await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "partial" });
+    expect(w).toEqual({ ok: true });
+    expect(tables.block_statuses.upsert).toHaveBeenCalledWith(expect.objectContaining({ status: "partial" }), expect.anything());
+  });
+
+  it("partial na starej bazie (23514) → zapis „zrobione” i fallback", async () => {
+    tables.block_statuses.upsert = vi
+      .fn()
+      .mockReturnValueOnce(fakeTable({ error: { code: "23514", message: "check" } }))
+      .mockReturnValue(fakeTable());
+    const w = await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "partial" });
+    expect(w).toEqual({ ok: true, fallback: true });
+    expect(tables.block_statuses.upsert).toHaveBeenLastCalledWith(expect.objectContaining({ status: "done" }), expect.anything());
+  });
+
+  it("inny błąd przy done → bez ponowienia, ok: false", async () => {
+    tables.block_statuses.upsert = vi.fn(() => fakeTable({ error: { code: "23514", message: "check" } }));
+    const w = await setBlockStatus({ blockId: B1, date: "2026-12-08", status: "done" });
+    expect(w.ok).toBe(false);
+    expect(tables.block_statuses.upsert).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -345,5 +377,217 @@ describe("saveDaySummary", () => {
     });
     expect(w.ok).toBe(false);
     expect(tables.block_statuses.upsert).not.toHaveBeenCalled();
+  });
+});
+
+const B3 = "b3000000-0000-4000-8000-000000000003";
+const T1 = "71000000-0000-4000-8000-000000000001";
+const T2 = "72000000-0000-4000-8000-000000000002";
+const T3 = "73000000-0000-4000-8000-000000000003";
+const zadanie = (id: string, done: boolean) => ({
+  id,
+  title: `Zadanie ${id.slice(0, 2)}`,
+  done,
+  done_at: done ? "2026-12-08T09:00:00Z" : null,
+  position: 0,
+  due_date: "2026-12-08",
+});
+const BEZ_STATUSU = { status: null, reason: null, decided_at: null, moves: 0, moved_at: null };
+
+describe("finishBlock", () => {
+  beforeEach(() => {
+    tables.block_statuses = fakeTable({ single: BEZ_STATUSU });
+    tables.tasks = fakeTable({ data: [zadanie(T1, true), zadanie(T2, false), zadanie(T3, false)] });
+    // B3 = blok docelowy jutro (przeniesione wystąpienie: klucz 12-09, dzień 12-10)
+    loadOccurrence.mockImplementation(async (_s: unknown, id: string, date: string) =>
+      id === B3 ? { ...wystapienie("2026-12-10", 600), occurrence: { ...wystapienie("2026-12-10", 600).occurrence, key: `${B3}:${date}`, blockId: B3 } } : wystapienie("2026-12-08", 480),
+    );
+  });
+
+  it("częściowo + przenieś niezrobione → status, zadania do celu, dane do cofnięcia", async () => {
+    const w = await finishBlock({
+      blockId: B1,
+      date: "2026-12-08",
+      status: "partial",
+      rest: { kind: "move", to: { blockId: B3, date: "2026-12-09" } },
+    });
+    expect(w).toEqual({
+      ok: true,
+      moved: 2,
+      undo: {
+        status: { status: null, reason: null, decidedAt: null, moves: 0, movedAt: null },
+        movedIds: [T2, T3],
+        dueDate: "2026-12-08",
+        deleted: [],
+      },
+    });
+    expect(tables.block_statuses.upsert).toHaveBeenCalledWith(expect.objectContaining({ status: "partial" }), expect.anything());
+    expect(tables.tasks.update).toHaveBeenCalledWith({ block_id: B3, occurrence_date: "2026-12-09", due_date: "2026-12-10" });
+    expect(tables.tasks.in).toHaveBeenCalledWith("id", [T2, T3]);
+  });
+
+  it("usuń z planu → zadania usunięte, w undo pełne wiersze", async () => {
+    const w = await finishBlock({ blockId: B1, date: "2026-12-08", status: "done", rest: { kind: "delete" } });
+    expect(w.ok && w.undo.deleted).toEqual([zadanie(T2, false), zadanie(T3, false)]);
+    expect(tables.tasks.delete).toHaveBeenCalled();
+    expect(tables.tasks.in).toHaveBeenCalledWith("id", [T2, T3]);
+  });
+
+  it("blok jeszcze się nie zaczął → błąd, zadania nietknięte", async () => {
+    loadOccurrence.mockResolvedValue(wystapienie("2026-12-08", 840));
+    const w = await finishBlock({ blockId: B1, date: "2026-12-08", status: "done", rest: { kind: "delete" } });
+    expect(w).toEqual({ ok: false, message: "Ten blok jeszcze się nie zaczął." });
+    expect(tables.tasks.delete).not.toHaveBeenCalled();
+  });
+
+  it("cel to to samo wystąpienie albo cudzy blok → odrzucone", async () => {
+    const sam = await finishBlock({
+      blockId: B1,
+      date: "2026-12-08",
+      status: "done",
+      rest: { kind: "move", to: { blockId: B1, date: "2026-12-08" } },
+    });
+    expect(sam.ok).toBe(false);
+    loadOccurrence.mockImplementation(async (_s: unknown, id: string) => (id === B3 ? null : wystapienie("2026-12-08", 480)));
+    const cudzy = await finishBlock({
+      blockId: B1,
+      date: "2026-12-08",
+      status: "done",
+      rest: { kind: "move", to: { blockId: B3, date: "2026-12-09" } },
+    });
+    expect(cudzy.ok).toBe(false);
+    expect(tables.block_statuses.upsert).not.toHaveBeenCalled();
+  });
+
+  it("błąd przeniesienia zadań → status wraca do poprzedniego", async () => {
+    tables.tasks.update = vi.fn(() => fakeTable({ error: { message: "x" } }));
+    const w = await finishBlock({
+      blockId: B1,
+      date: "2026-12-08",
+      status: "partial",
+      rest: { kind: "move", to: { blockId: B3, date: "2026-12-09" } },
+    });
+    expect(w.ok).toBe(false);
+    expect(tables.block_statuses.upsert).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: null, decided_at: null }),
+      expect.anything(),
+    );
+  });
+});
+
+describe("undoFinishBlock", () => {
+  it("przywraca status, przenosi zadania z powrotem i wstawia usunięte z tym samym id", async () => {
+    const w = await undoFinishBlock({
+      blockId: B1,
+      date: "2026-12-08",
+      undo: {
+        status: { status: "missed", reason: "tired", decidedAt: "2026-12-08T09:00:00Z", moves: 1, movedAt: null },
+        movedIds: [T2],
+        dueDate: "2026-12-08",
+        deleted: [zadanie(T3, false)],
+      },
+    });
+    expect(w).toEqual({ ok: true });
+    expect(tables.block_statuses.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "missed", reason: "tired", decided_at: "2026-12-08T09:00:00Z" }),
+      expect.anything(),
+    );
+    expect(tables.tasks.update).toHaveBeenCalledWith({ block_id: B1, occurrence_date: "2026-12-08", due_date: "2026-12-08" });
+    expect(tables.tasks.insert).toHaveBeenCalledWith([
+      { ...zadanie(T3, false), user_id: "u1", block_id: B1, occurrence_date: "2026-12-08" },
+    ]);
+  });
+
+  it("zadanie z klienta wraca jako niezrobione, a zły tytuł odrzuca całość", async () => {
+    const undo = { status: null, movedIds: [], dueDate: "2026-12-08", deleted: [zadanie(T3, true)] };
+    expect(await undoFinishBlock({ blockId: B1, date: "2026-12-08", undo })).toEqual({ ok: true });
+    expect(tables.tasks.insert).toHaveBeenCalledWith([
+      expect.objectContaining({ id: T3, done: false, done_at: null }),
+    ]);
+    tables.tasks.insert.mockClear();
+    const zly = { ...undo, deleted: [{ ...zadanie(T3, false), title: "x".repeat(201) }] };
+    expect((await undoFinishBlock({ blockId: B1, date: "2026-12-08", undo: zly })).ok).toBe(false);
+    expect(tables.tasks.insert).not.toHaveBeenCalled();
+  });
+});
+
+describe("extendOccurrence", () => {
+  it("+15 min tylko dla tego wystąpienia, undo = poprzedni termin", async () => {
+    const w = await extendOccurrence({ blockId: B1, date: "2026-12-08" });
+    expect(changeOccurrence).toHaveBeenCalledWith({
+      blockId: B1,
+      date: "2026-12-08",
+      scope: "this",
+      patch: { durationMin: 75 },
+    });
+    expect(w).toEqual({ ok: true, undo: { date: "2026-12-08", startMin: 480, durationMin: 60 } });
+  });
+
+  it("błąd zmiany (np. północ) → ten sam komunikat", async () => {
+    changeOccurrence.mockResolvedValue({ ok: false, message: "Blok nie może przechodzić przez północ." });
+    expect(await extendOccurrence({ blockId: B1, date: "2026-12-08" })).toEqual({
+      ok: false,
+      message: "Blok nie może przechodzić przez północ.",
+    });
+  });
+});
+
+describe("restoreOccurrence", () => {
+  it("blok jednorazowy przeniesiony na jutro → wraca (także w przeszłość), status pod starym kluczem", async () => {
+    loadOccurrence.mockResolvedValue(wystapienie("2026-12-09", 600, false));
+    const w = await restoreOccurrence({
+      blockId: B1,
+      date: "2026-12-09",
+      to: { date: "2026-12-07", startMin: 480, durationMin: 60 },
+      status: { status: "missed", reason: null, decidedAt: "2026-12-07T10:00:00Z", moves: 0, movedAt: null },
+    });
+    expect(w).toEqual({ ok: true });
+    expect(changeOccurrence).toHaveBeenCalledWith({
+      blockId: B1,
+      date: "2026-12-09",
+      scope: "this",
+      patch: { date: "2026-12-07", startMin: 480, durationMin: 60 },
+    });
+    expect(tables.block_statuses.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ occurrence_date: "2026-12-07", status: "missed", moves: 0 }),
+      expect.anything(),
+    );
+    expect(tables.block_statuses.delete).toHaveBeenCalled();
+    expect(tables.block_statuses.eq).toHaveBeenCalledWith("occurrence_date", "2026-12-09");
+  });
+
+  it("ten sam termin, bez statusu → nic nie zmienia", async () => {
+    const w = await restoreOccurrence({ blockId: B1, date: "2026-12-08", to: { date: "2026-12-08", startMin: 480, durationMin: 60 } });
+    expect(w).toEqual({ ok: true });
+    expect(changeOccurrence).not.toHaveBeenCalled();
+    expect(tables.block_statuses.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("insertFromTemplate", () => {
+  it("bloki jednorazowe dziś w tych samych godzinach, bez zadań; zwraca id", async () => {
+    tables.blocks = fakeTable({ data: [{ id: NOWY }, { id: B3 }] });
+    loadOccurrence.mockImplementation(async (_s: unknown, id: string, date: string) =>
+      id === B2 ? { ...wystapienie(date, 900), occurrence: { ...wystapienie(date, 900).occurrence, title: "Bieg", categoryId: null } } : wystapienie(date, 480),
+    );
+    const w = await insertFromTemplate({
+      items: [
+        { blockId: B1, date: "2026-12-01" },
+        { blockId: B2, date: "2026-12-01" },
+      ],
+    });
+    expect(w).toEqual({ ok: true, ids: [NOWY, B3] });
+    expect(tables.blocks.insert).toHaveBeenCalledWith([
+      expect.objectContaining({ title: "Nauka", start_local: "2026-12-08T08:00:00", recurrence: null, duration_min: 60 }),
+      expect.objectContaining({ title: "Bieg", category_id: null, start_local: "2026-12-08T15:00:00" }),
+    ]);
+    expect(tables.tasks.insert).not.toHaveBeenCalled();
+  });
+
+  it("brak wystąpienia → ok: false, nic nie wstawione", async () => {
+    loadOccurrence.mockResolvedValue(null);
+    const w = await insertFromTemplate({ items: [{ blockId: B1, date: "2026-12-01" }] });
+    expect(w.ok).toBe(false);
+    expect(tables.blocks.insert).not.toHaveBeenCalled();
   });
 });

@@ -63,82 +63,6 @@ const status = (tytul: string) => screen.getByRole("radiogroup", { name: `Status
 const wybrane = (tytul: string) => within(status(tytul)).getByRole("radio", { checked: true }).textContent;
 
 describe("DaySummaryDialog", () => {
-  it("tytuł, opis wieczoru, szerokość 680 px i wiersze w kolejności startu", () => {
-    okno();
-    const dlg = screen.getByRole("dialog", { name: "Podsumuj dzień" });
-    expect(dlg.className).toContain("w-[min(680px,calc(100vw-32px))]");
-    expect(within(dlg).getByText("Wtorek, 17 listopada · 4 bloki czekają na decyzję")).toBeInTheDocument();
-    expect(screen.getAllByRole("radiogroup", { name: /^Status:/ }).map((g) => g.getAttribute("aria-label"))).toEqual([
-      "Status: Wykład — Systemy operacyjne",
-      "Status: Trening",
-      "Status: Nauka do kolokwium",
-      "Status: Czytanie",
-    ]);
-    expect(screen.getByText("dziś 18:30–20:00 · 2/4 zadań")).toBeInTheDocument();
-    expect(screen.getByText("dziś 13:00–14:30")).toBeInTheDocument();
-  });
-
-  it("opis w dzień", () => {
-    okno({ evening: false });
-    expect(screen.getByText("4 bloki z dziś i wczoraj czekają na decyzję")).toBeInTheDocument();
-  });
-
-  it("1 blok czeka; 5 bloków czeka; wczoraj w meta", () => {
-    const { unmount } = render(
-      <DaySummaryDialog blocks={[NAUKA]} busy={[]} today={DZIS} nowMin={h(22, 5)} clock="24" evening onSave={vi.fn()} onClose={vi.fn()} />,
-    );
-    expect(screen.getByText("Wtorek, 17 listopada · 1 blok czeka na decyzję")).toBeInTheDocument();
-    unmount();
-    const wczoraj = blok({ blockId: "x", title: "X", startMin: h(8), day: "2026-11-16", key: "x:2026-11-16", origDate: "2026-11-16" });
-    okno({ blocks: [WYKLAD, TRENING, NAUKA, CZYTANIE, wczoraj], evening: false });
-    expect(screen.getByText("5 bloków z dziś i wczoraj czeka na decyzję")).toBeInTheDocument();
-    expect(screen.getByText("wczoraj 08:00–09:00")).toBeInTheDocument();
-  });
-
-  it("start z sugestii i linia sugestii", () => {
-    okno();
-    expect(wybrane("Wykład — Systemy operacyjne")).toBe("Zrobione");
-    expect(wybrane("Trening")).toBe("Zrobione");
-    expect(wybrane("Nauka do kolokwium")).toBe("Przenieś");
-    expect(wybrane("Czytanie")).toBe("Niezrobione");
-    expect(screen.getByText("Sugestia: przenieś resztę — 2 z 4 zadań zostały")).toBeInTheDocument();
-    expect(screen.getByText("Sugestia: niezrobiony — 0 z 1 zadania")).toBeInTheDocument();
-    expect(screen.getByText("Sugestia: zrobiony — blok bez zadań")).toBeInTheDocument();
-  });
-
-  it("Niezrobione → chipy powodu; Przenieś → „Na” z pierwszą propozycją i listą wolnych terminów", () => {
-    okno();
-    // Na starcie chipy ma tylko „Czytanie”
-    const powody = screen.getAllByRole("radiogroup", { name: "Powód" });
-    expect(powody).toHaveLength(1);
-    expect(within(powody[0]).getAllByRole("radio").map((b) => b.textContent)).toEqual([
-      "Brak czasu",
-      "Zmęczenie",
-      "Coś wypadło",
-      "Zapomniałem",
-    ]);
-    expect(screen.getByText("Na", { selector: "span:not([aria-hidden])" })).toBeInTheDocument();
-    const na = screen.getByRole("combobox", { name: "Przenieś „Nauka do kolokwium” na: Jutro, śr 18.11 · 15:00–16:30" });
-    expect(na).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(na);
-    const lista = screen.getByRole("listbox", { name: "Wolne terminy" });
-    expect(within(lista).getByText("Wolne terminy w kalendarzu")).toBeInTheDocument();
-    const opcje = within(lista).getAllByRole("option");
-    // Radix Select: aria-selected idzie za fokusem, wybór niesie data-state
-    expect(opcje[0]).toHaveAttribute("data-state", "checked");
-    expect(opcje[0]).toHaveAccessibleName("Jutro, śr 18.11 · 15:00–16:30 pierwsze wolne 1 h 30 min");
-    // Ptaszek wybranej opcji zielony (#2f5239 z makiety), nie szary z shadcn
-    expect(opcje[0].className).toContain("[&_svg]:text-[#2f5239]!");
-    const druga = opcje[1].querySelector("b")!.textContent;
-    fireEvent.click(opcje[1]);
-    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: `Przenieś „Nauka do kolokwium” na: ${druga}` })).toBeInTheDocument();
-    // Niezrobione w „Nauce” pokazuje drugi zestaw chipów i chowa „Na”
-    fireEvent.click(within(status("Nauka do kolokwium")).getByRole("radio", { name: "Niezrobione" }));
-    expect(screen.getAllByRole("radiogroup", { name: "Powód" })).toHaveLength(2);
-    expect(screen.queryByText("Na", { selector: "span:not([aria-hidden])" })).not.toBeInTheDocument();
-  });
-
   it("„Resztę oznacz jako zrobione” bez zapisu; „Później” zamyka", () => {
     const p = okno();
     // Stopka na shadcn Button
@@ -156,7 +80,7 @@ describe("DaySummaryDialog", () => {
 
   it("Zapisz (4) → onSave z 4 pozycjami", async () => {
     const p = okno();
-    const zmeczenie = within(screen.getByRole("radiogroup", { name: "Powód" })).getByRole("radio", { name: "Zmęczenie" });
+    const zmeczenie = within(screen.getByRole("radiogroup", { name: "Powód: Czytanie" })).getByRole("radio", { name: "Zmęczenie" });
     // Drugi klik odznacza powód, trzeci znowu go wybiera
     fireEvent.click(zmeczenie);
     fireEvent.click(zmeczenie);
@@ -194,6 +118,20 @@ describe("DaySummaryDialog", () => {
     expect(zapisz).toBeDisabled();
     await act(async () => odrzuc(new Error("sieć")));
     expect(zapisz).toBeEnabled();
+  });
+
+  it("„Zmień termin” → druga propozycja → zapis przeniesienia na nią", async () => {
+    const p = okno();
+    fireEvent.click(screen.getByRole("button", { name: "Zmień termin" }));
+    const terminy = within(screen.getByRole("group", { name: "Wolne terminy: Nauka do kolokwium" })).getAllByRole("button");
+    fireEvent.click(terminy[1]);
+    expect(screen.queryByRole("group", { name: "Wolne terminy: Nauka do kolokwium" })).not.toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Zapisz (4)" }));
+    });
+    const nauka = ((p.onSave as unknown as { mock: { calls: unknown[][] } }).mock.calls[0] as unknown as [{ blockId: string; to?: unknown }[]])[0].find((i) => i.blockId === "n");
+    expect(nauka).toMatchObject({ status: "move" });
+    expect(nauka?.to).not.toEqual({ date: "2026-11-18", startMin: h(15) });
   });
 
   it("pusto: „Nic nie czeka na potwierdzenie.”", () => {

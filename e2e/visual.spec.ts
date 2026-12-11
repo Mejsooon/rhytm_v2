@@ -136,7 +136,7 @@ test.describe("ekrany z sesją", () => {
     await logInViaForm(page, email, haslo);
     await expect(page).toHaveURL(/\/dzis$/);
     await expect(
-      page.getByTestId("web-dzis").getByText("Brak bloków na dziś"),
+      page.getByTestId("web-dzis").getByRole("region", { name: "Odczyt dnia" }),
     ).toBeVisible();
     await zrzut(page, "dzis", info.project.name);
   });
@@ -204,12 +204,12 @@ test.describe("ekrany z sesją", () => {
     await page.goto("/dzis");
     const web = page.getByTestId("web-dzis");
     await expect(
-      web.getByRole("heading", { name: "Godziny w blokach · 7 dni" }),
+      web.getByRole("region", { name: "Odczyt dnia" }),
     ).toBeVisible();
     await zrzut(page, "dzis-pelne", projekt);
 
     // Okno „Podsumuj dzień” (CMDaySummary)
-    // Wieczorem karta „Teraz” ma drugi przycisk „Podsumuj dzień”; bierzemy ten z nagłówka (pierwszy w DOM)
+    // Przycisk z nagłówka (pierwszy w DOM)
     await web.getByRole("button", { name: /^Podsumuj dzień/ }).first().click();
     await expect(page.getByRole("dialog", { name: "Podsumuj dzień" })).toBeVisible();
     await zrzut(page, "dzis-podsumuj-dzien", projekt);
