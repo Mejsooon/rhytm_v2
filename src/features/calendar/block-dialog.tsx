@@ -4,8 +4,8 @@
 // Jedno okno na tworzenie i edycję (Kalendarz i Dziś). Kroki: formularz -> zakres (edycja bloku cyklicznego);
 // „+ Nowa” otwiera zagnieżdżone okno kategorii nad formularzem. Stan formularza zostaje w tym komponencie,
 // więc po powrocie z innego okna pola są nietknięte.
-import { useRef, useState } from "react";
-import { CalendarIcon, ChevronDownIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CalendarIcon, ChartLineIcon, ChevronDownIcon } from "lucide-react";
 import { Dialog as DialogPrimitive, Popover as PopoverPrimitive } from "radix-ui";
 import { toast } from "sonner";
 
@@ -20,10 +20,12 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { NewCategory } from "@/features/categories/category-dialog";
+import type { StartInsight } from "@/features/today/insight-model";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { changeOccurrence, createBlock } from "./actions";
+import { loadBlockInsight } from "./insight-actions";
 import type { CategoryRow } from "./load-calendar";
 import { NewCategoryDialog } from "./new-category-dialog";
 import type { Recurrence } from "./occurrences";
@@ -72,7 +74,7 @@ const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz",
 // Klasy z CMCalendar: .lbl, .chipb, .reps, .wdb, .sel-t.pk, .btn
 const LBL = "block font-mono text-[10.5px] font-normal tracking-[.07em] text-[#71717a] uppercase";
 const CHIP =
-  "h-[30px] gap-1.5 rounded-[6px] border border-black/10 shadow-xs bg-white px-2.5 text-xs font-medium text-[#3f3f46] shadow-none hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus";
+  "h-[30px] gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-xs font-medium text-[#3f3f46] shadow-xs hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus";
 const REP =
   "h-9 w-full rounded-[6px] border border-black/10 bg-white px-1.5 text-[13px] font-medium text-[#3f3f46] shadow-none hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-[#18181b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white";
 const WD =
@@ -133,6 +135,19 @@ export function BlockDialog({
   const [probaZapisu, setProbaZapisu] = useState(false);
   // Blokada podwójnego zapisu (dwa szybkie kliknięcia, zanim stan pending się odświeży)
   const zapisuje = useRef(false);
+  // Wniosek z 4 tygodni do ostrzeżenia o porze; błąd wczytania = brak ostrzeżenia
+  const [wniosek, setWniosek] = useState<StartInsight | null>(null);
+  useEffect(() => {
+    let aktywne = true;
+    loadBlockInsight()
+      .then((w) => {
+        if (aktywne && w.ok) setWniosek(w.insight);
+      })
+      .catch(() => {});
+    return () => {
+      aktywne = false;
+    };
+  }, []);
 
   // Powtarzanie: wybór, dni „Wybranych dni” i data końca
   const powtarzanie0: Powtarzanie = initial.recurrence?.freq ?? "none";
@@ -174,6 +189,15 @@ export function BlockDialog({
 
   const bladTytulu = probaZapisu && title.trim() === "";
   const bladCzasu = durationMin < 15;
+  // Ostrzeżenie o porze (CMCalendar hintOn/hintFix), liczone na żywo z godziny startu
+  const best = wniosek?.ready && !bladCzasu ? wniosek.best : null;
+  const pora: "warn" | "good" | null = !best
+    ? null
+    : startMin >= 1080 && wniosek?.evening
+      ? "warn"
+      : startMin >= best.from * 60 && startMin < best.to * 60
+        ? "good"
+        : null;
   let bladPol = "";
   if (durationMin <= 0) bladPol = "Godzina „Do” musi być później niż „Od”.";
   else if (bladCzasu) bladPol = "Koniec musi być co najmniej 15 minut po początku.";
@@ -570,6 +594,40 @@ export function BlockDialog({
             <p role="alert" className="m-0 text-xs text-[#b42318]">
               {bladPol}
             </p>
+          )}
+
+          {pora && best && (
+            // .bhint: bursztynowe ostrzeżenie po 18:00 z przyciskiem albo zielona „Dobra pora”
+            <div
+              role="status"
+              className={cn(
+                "flex items-center gap-2 rounded-[8px] border py-2 pr-2 pl-3 text-[13px] leading-[18px] animate-in fade-in-0 slide-in-from-top-1 duration-200 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:animate-none",
+                pora === "warn"
+                  ? "border-[#f2e2a6] bg-[#fdf8e4] text-[#5c4605]"
+                  : "border-[#dcebe0] bg-[#f6faf7] text-[#2f5239]",
+              )}
+            >
+              <ChartLineIcon aria-hidden="true" className="size-[15px] flex-none" />
+              <span className="min-w-0 flex-1">
+                {pora === "warn"
+                  ? `Bloki po 18:00 kończysz w ${wniosek?.evening?.rate}%, a te między ${best.from} a ${best.to} — w ${best.rate}% (ostatnie 4 tygodnie).`
+                  : `Dobra pora: bloki między ${best.from} a ${best.to} kończysz w ${best.rate}% (ostatnie 4 tygodnie).`}
+              </span>
+              {pora === "warn" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    // Początek najlepszego okna, ta sama długość bloku
+                    setStartMin(best.from * 60);
+                    setEndMin(Math.min(best.from * 60 + durationMin, 1440));
+                  }}
+                  className="h-8 rounded-[6px] border-black/10 bg-white px-3 text-[13.5px] text-[#18181b] shadow-xs hover:bg-[#f4f4f5] hover:text-[#18181b]"
+                >
+                  Ustaw {godz(best.from * 60)}–{godz(Math.min(best.from * 60 + durationMin, 1440))}
+                </Button>
+              )}
+            </div>
           )}
 
           <div className="mb-1.5 flex flex-col gap-1.5">

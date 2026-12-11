@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 const { changeOccurrence } = vi.hoisted(() => ({ changeOccurrence: vi.fn() }));
 vi.mock("./actions", () => ({ changeOccurrence, createBlock: vi.fn() }));
 vi.mock("@/features/categories/actions", () => ({ createCategory: vi.fn() }));
+vi.mock("./insight-actions", () => ({ loadBlockInsight: async () => ({ ok: false }) }));
 
 import { Toaster } from "@/components/ui/sonner";
 import { BlockDialog, type BlockDialogInitial } from "./block-dialog";
