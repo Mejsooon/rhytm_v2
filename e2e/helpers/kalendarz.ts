@@ -123,9 +123,13 @@ export async function kliknijSlot(page: Page, dzien: string, minuta: number) {
   await page.getByTestId(`kolumna-${dzien}`).click({ position: { x: 40, y: (minuta / 60) * godzina + godzina / 4 } });
 }
 
-// Czeka na zakończenie zapisu (akcja serwera to POST na adres strony), żeby odświeżenie go nie ucięło
-export function poZapisie(page: Page) {
-  return page.waitForResponse((odp) => odp.request().method() === "POST");
+// Czeka na zakończenie zapisu, żeby odświeżenie go nie ucięło: tylko POST akcji serwera (nagłówek next-action,
+// nie inne żądania strony) i cała odpowiedź, bo nagłówki przychodzą, zanim akcja i odświeżenie danych skończą strumień
+export async function poZapisie(page: Page) {
+  const odp = await page.waitForResponse(
+    (o) => o.request().method() === "POST" && o.request().headers()["next-action"] !== undefined,
+  );
+  await odp.finished();
 }
 
 // Moduł Subskrypcje założony przy pierwszym wejściu na /subskrypcje i jego wiersz zasiany przez API administratora
