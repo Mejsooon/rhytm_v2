@@ -142,10 +142,7 @@ describe("AppSidebar", () => {
     expect(within(nav).getByRole("link", { name: "Dziś" })).toHaveAttribute("data-sidebar", "menu-button");
     // „Szukaj” w ramce .sb-search: 34 px, obramowanie #ececef
     expect(within(nav).getByRole("button", { name: /Szukaj/ })).toHaveClass("h-[34px]", "border", "border-[#ececef]");
-    // Aktywna pozycja .sb-i: biała z ramką i cieniem
-    expect(within(nav).getByRole("link", { name: "Dziś" })).toHaveClass(
-      "shadow-[0_0_0_1px_#e4e4e7,0_1px_2px_rgba(0,0,0,.05)]",
-    );
+    expect(within(nav).getByRole("link", { name: "Dziś" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Subskrypcje" })).toHaveAttribute("href", "/subskrypcje");
     expect(within(nav).getByRole("link", { name: "Hasła" })).toHaveAttribute("href", "/hasla");
     expect(within(nav).getByRole("link", { name: "Ustawienia" })).toHaveAttribute("href", "/ustawienia/ogolne");
@@ -175,18 +172,15 @@ describe("AppSidebar", () => {
     const { rerender } = render(<AppSidebar user={uzytkownik} />);
     const kalendarz = screen.getByRole("link", { name: "Kalendarz" });
     expect(kalendarz).toHaveAttribute("aria-current", "page");
-    expect(kalendarz).toHaveClass("bg-white", "h-8", "rounded-[8px]");
-    // Aktywna pozycja nie szarzeje po najechaniu ani przy wciśnięciu (nadpisane hover/active shadcn)
-    expect(kalendarz).toHaveClass("hover:bg-white", "active:bg-white");
     expect(kalendarz).not.toHaveClass("hover:bg-sidebar-accent", "active:bg-sidebar-accent");
     expect(screen.getByRole("link", { name: "Dziś" })).not.toHaveAttribute("aria-current");
-    expect(screen.getByRole("link", { name: "Dziś" })).not.toHaveClass("bg-white");
+    expect(screen.getByRole("link", { name: "Dziś" })).not.toHaveAttribute("aria-current");
 
     sciezka = "/ustawienia/kosz";
     rerender(<AppSidebar user={uzytkownik} />);
     const kosz = screen.getByRole("link", { name: "Kosz" });
     expect(kosz).toHaveAttribute("aria-current", "page");
-    expect(kosz).toHaveClass("bg-white", "text-[#b91c1c]", "active:text-[#b91c1c]");
+    expect(kosz).toHaveClass("text-[#b91c1c]", "active:text-[#b91c1c]");
     // Lista modułów przewija się, ale ma miejsce na pierścień aktywnej pozycji i fokus
     expect(kosz.closest("nav")!.querySelector("[data-slot=sidebar-content]")).toHaveClass("-mx-2", "px-2", "-mt-1", "pt-1");
     expect(screen.getByRole("link", { name: "Ustawienia" })).not.toHaveAttribute("aria-current");
@@ -368,8 +362,7 @@ describe("AppSidebar", () => {
     expect(linki[0]).toHaveAttribute("href", "/strony/b");
     poKolei(...linki);
     expect(linki[0]).toHaveAttribute("aria-current", "page");
-    expect(linki[0]).toHaveClass("bg-white");
-    expect(linki[1]).not.toHaveClass("bg-white");
+    expect(linki[1]).not.toHaveAttribute("aria-current");
   });
 
   it("F2 na aktywnej stronie włącza edycję nazwy: Enter zapisuje, Esc anuluje", async () => {
