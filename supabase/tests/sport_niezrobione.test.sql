@@ -1,5 +1,5 @@
 begin;
-select plan(10);
+select plan(12);
 
 -- Sport: samopoczucie po biegu, powód niezrobionego treningu, szkic wpisu, początek liczenia dni szablonu.
 insert into auth.users (id, email)
@@ -10,7 +10,8 @@ values
 insert into public.sport_sessions (id, user_id, type, title, start_local)
 values
   ('00000000-0000-0000-0000-0000000051a1', '00000000-0000-0000-0000-0000000050a1', 'run', 'Bieg', '2026-12-19 07:00'),
-  ('00000000-0000-0000-0000-0000000051a2', '00000000-0000-0000-0000-0000000050a1', 'gym', 'Siłownia', '2026-12-19 18:00');
+  ('00000000-0000-0000-0000-0000000051a2', '00000000-0000-0000-0000-0000000050a1', 'gym', 'Siłownia', '2026-12-19 18:00'),
+  ('00000000-0000-0000-0000-0000000051a3', '00000000-0000-0000-0000-0000000050a1', 'gym', 'Siłownia 2', '2026-12-20 18:00');
 insert into public.runs (session_id, user_id)
 values ('00000000-0000-0000-0000-0000000051a1', '00000000-0000-0000-0000-0000000050a1');
 insert into public.workout_templates (id, user_id, name)
@@ -45,8 +46,16 @@ select lives_ok(
   'powód ze skipped_at przechodzi'
 );
 select throws_ok(
-  $$update public.sport_sessions set draft = true, completed = true where id = '00000000-0000-0000-0000-0000000051a2'$$,
+  $$update public.sport_sessions set draft = true, completed = true where id = '00000000-0000-0000-0000-0000000051a3'$$,
   '23514', null, 'szkic ukończonego treningu odrzucony'
+);
+select lives_ok(
+  $$update public.sport_sessions set draft = true where id = '00000000-0000-0000-0000-0000000051a3'$$,
+  'szkic otwartej siłowni przechodzi'
+);
+select throws_ok(
+  $$update public.sport_sessions set draft = true where id = '00000000-0000-0000-0000-0000000051a2'$$,
+  '23514', null, 'szkic niezrobionego treningu odrzucony'
 );
 select throws_ok(
   $$update public.sport_sessions set draft = true where id = '00000000-0000-0000-0000-0000000051a1'$$,
