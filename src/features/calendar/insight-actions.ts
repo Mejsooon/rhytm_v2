@@ -32,7 +32,8 @@ export async function loadBlockInsight(): Promise<{ ok: true; insight: StartInsi
       since: dane.statusSince,
     });
     return { ok: true, insight: startInsight(bloki, dzis) };
-  } catch {
+  } catch (e) {
+    console.error("loadBlockInsight", e);
     return { ok: false };
   }
 }

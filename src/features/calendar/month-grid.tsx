@@ -111,8 +111,8 @@ export function MonthGrid({
   return (
     <div className="overflow-x-auto">
       {/* Karta .cal: ramka #ececef, promień 14 px, lekki cień */}
-      <div className="min-w-[760px] rounded-[14px] border border-[#ececef] bg-card shadow-[0_1px_2px_rgba(16,24,40,.04)]">
-        <div className="grid grid-cols-7 border-b border-[#ececef]" style={kolumny}>
+      <div className="min-w-[760px] rounded-[12px] border border-black/[.07] bg-card shadow-[0_1px_2px_rgba(0,0,0,.05)]">
+        <div className="grid grid-cols-7 border-b border-black/[.07]" style={kolumny}>
           {weekNumbers && <span />}
           {days.slice(0, 7).map((dzien) => (
             <span
@@ -203,7 +203,7 @@ export function MonthGrid({
                 )}
                 {odnowieniaDnia.map((r) => {
                   const otwarte = openRenewalKey === r.key;
-                  // Chip odnowienia jak w tygodniu: fiolet, ikona karty, „Netflix · 43,00 zł”
+                  // Chip odnowienia jak w tygodniu: szare, ikona karty, „Netflix · 43,00 zł”
                   return (
                     <button
                       key={r.key}
@@ -213,7 +213,7 @@ export function MonthGrid({
                       aria-haspopup="dialog"
                       title={`Odnowienie ze strony ${r.pageTitle} — tylko podgląd`}
                       onClick={(e) => onRenewalClick?.(r, e.currentTarget)}
-                      className="box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 overflow-hidden rounded-[6px] border-0 bg-[#f4f4f5] px-2 text-left text-xs font-medium whitespace-nowrap text-[#3f3f46] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className="box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 overflow-hidden rounded-[4px] border-0 bg-[#f4f4f5] px-2 text-left text-xs font-medium whitespace-nowrap text-[#3f3f46] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       style={{ boxShadow: otwarte ? "0 0 0 2px rgba(63,63,70,.3)" : undefined }}
                     >
                       <CreditCard size={11} aria-hidden="true" className="flex-none" />
@@ -237,7 +237,7 @@ export function MonthGrid({
                         title={`${formatClockTime(Math.floor(i.startMin / 60), i.startMin % 60, clock)} ${i.title}`}
                         aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny(i.startMin, i.durationMin)}, ${i.planned ? "Zaplanowane" : "Zrobione"}, trening`}
                         style={{ border: `1px dashed ${SPORT_COLOR}`, color: kolor.tekst }}
-                        className={`box-border flex h-[22px] w-full min-w-0 flex-none items-center gap-1.5 rounded-[6px] bg-background px-1.5 text-left text-xs font-medium no-underline outline-none hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${i.planned ? "" : "opacity-[.72]"}`}
+                        className={`box-border flex h-[22px] w-full min-w-0 flex-none items-center gap-1.5 rounded-[4px] bg-background px-1.5 text-left text-xs font-medium no-underline outline-none hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${i.planned ? "" : "opacity-[.72]"}`}
                       >
                         <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: SPORT_COLOR }} />
                         <span className="flex-none text-[11px] font-normal tabular-nums opacity-75">
@@ -276,7 +276,7 @@ export function MonthGrid({
                         color: kolor.tekst,
                         boxShadow: zaznaczony ? "0 0 0 2px #18181b" : undefined,
                       }}
-                      className={`box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 rounded-[6px] px-1.5 text-left text-xs font-medium outline-none hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${status === "done" || status === "partial" ? "opacity-[.72]" : ""}`}
+                      className={`box-border flex h-[22px] w-full min-w-0 flex-none cursor-pointer items-center gap-1.5 rounded-[4px] px-1.5 text-left text-xs font-medium outline-none hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${status === "done" || status === "partial" ? "opacity-[.72]" : ""}`}
                     >
                       {znacznik ? (
                         <span aria-hidden="true" className={`w-2.5 flex-none text-center text-[11px] leading-none font-bold ${status === "partial" ? "text-[#8a6a1f]" : znacznik === "✓" ? "text-[#2f5239]" : "text-[#b42318]"}`}>

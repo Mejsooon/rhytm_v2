@@ -127,10 +127,10 @@ export function NewCategoryDialog({
                 </b>
                 <small className="text-xs tabular-nums opacity-80">18:00–19:00</small>
               </span>
-              <span className="inline-flex h-7 flex-none items-center gap-1.5 rounded-full border border-[#e4e4e7] bg-white px-2.5 text-xs font-medium text-[#3f3f46]">
+              <span className="inline-flex h-[30px] flex-none items-center gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-[13px] font-medium text-[#3f3f46] shadow-xs">
                 <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: color }} />
                 {nazwa || "Nowa kategoria"}
-                <span className="ml-1 text-[#52525b] tabular-nums">0</span>
+                <span className="ml-1 font-mono text-[#52525b] tabular-nums">0</span>
               </span>
             </div>
           </div>

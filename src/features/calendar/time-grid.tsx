@@ -266,7 +266,7 @@ export function TimeGrid({
                   .map((r) => {
                     const otwarte = openRenewalKey === r.key;
                     return (
-                      // Chip odnowienia (.chip): fiolet, ikona karty 12 px, „Netflix · 43,00 zł” ucinany wielokropkiem
+                      // Chip odnowienia (.chip): szare, ikona karty 12 px, „Netflix · 43,00 zł” ucinany wielokropkiem
                       <button
                         key={r.key}
                         type="button"

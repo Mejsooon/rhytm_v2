@@ -23,7 +23,7 @@ import { weekdayOf } from "./view-range";
 
 // Kolor bloku bez kategorii — ten sam co w time-grid i month-grid
 const KOLOR_BRAK = "#a3a3a3";
-// Plakietki stanu z makiety (STS): zrobione i trwa zielone, zaplanowane szare, trening pomarańczowy, odnowienie fioletowe
+// Plakietki stanu z makiety (STS): zrobione i trwa zielone, zaplanowane szare, trening pomarańczowy, odnowienie szare
 const PLAKIETKA = {
   zielona: "bg-[#ecf5ee] text-[#2f5239]",
   czesciowa: "bg-[#fbf3e2] text-[#8a6a1f]",
@@ -94,7 +94,7 @@ export function AgendaView({
 
   return (
     // Karta .cal.ag: ramka #ececef, promień 14 px, przewija się tylko wnętrze
-    <div className="min-h-0 flex-1 overflow-y-auto rounded-[14px] border border-[#ececef] bg-card py-2 shadow-[0_1px_2px_rgba(16,24,40,.04)]">
+    <div className="min-h-0 flex-1 overflow-y-auto rounded-[12px] border border-black/[.07] bg-card py-2 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
       {pusty && (
         <p className="m-0 px-5 py-10 text-center text-sm text-muted-foreground">
           Brak bloków w tym tygodniu. Kliknij „Dodaj blok”, żeby coś zaplanować.

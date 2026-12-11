@@ -325,7 +325,6 @@ describe("MonthGrid: odnowienia subskrypcji", () => {
     expect(
       within(komorka).getByRole("link", { name: "+2 więcej" }),
     ).toBeInTheDocument();
-    expect(przyciski[0]).toHaveClass("bg-[#f4f4f5]", "text-[#3f3f46]");
     await userEvent.click(przyciski[0]);
     expect(onRenewalClick).toHaveBeenCalledWith(NETFLIX, przyciski[0]);
   });

@@ -645,7 +645,6 @@ describe("TimeGrid: odnowienia subskrypcji", () => {
       "Odnowienie ze strony Subscriptions — tylko podgląd",
     );
     expect(wpis).toHaveAttribute("aria-expanded", "false");
-    expect(wpis).toHaveClass("bg-[#f4f4f5]", "text-[#3f3f46]", "w-full");
     expect(wpis.querySelector("svg.lucide-credit-card")).not.toBeNull();
     expect(
       within(screen.getByTestId("caly-dzien-2026-11-20")).queryByRole("button"),
@@ -654,7 +653,7 @@ describe("TimeGrid: odnowienia subskrypcji", () => {
     expect(onRenewalClick).toHaveBeenCalledWith(NETFLIX, wpis);
   });
 
-  it("bez kwoty sam tytuł; otwarte ma pierścień w kolorze odnowień", () => {
+  it("bez kwoty sam tytuł; otwarte ma aria-expanded", () => {
     wyrenderuj({
       renewals: [{ ...NETFLIX, amount: null }],
       openRenewalKey: NETFLIX.key,

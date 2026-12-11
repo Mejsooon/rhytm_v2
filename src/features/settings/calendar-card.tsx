@@ -55,7 +55,7 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
         <p className="text-[13.5px] leading-5 text-muted-foreground">Jak Kalendarz otwiera się po wejściu.</p>
       </div>
       <div className="rounded-xl border border-border bg-card shadow-xs">
-        <div className="flex min-h-12 items-center justify-between gap-3 border-b border-border px-6 py-2">
+        <div className="flex min-h-12 items-center justify-between gap-3 px-6 py-2">
           <span className="kk">:: 02 · <b>Widok</b></span>
           <span role="status" className="kk">{komunikat}</span>
         </div>

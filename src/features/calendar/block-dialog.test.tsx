@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -643,7 +643,18 @@ describe("BlockDialog", () => {
       loadBlockInsight.mockResolvedValue({ ok: true, insight: { ...WNIOSEK, ready: false } });
       wyrenderuj("create", { ...NOWY, startMin: 19 * 60 });
       await waitFor(() => expect(loadBlockInsight).toHaveBeenCalled());
-      await Promise.resolve();
+      await act(async () => {});
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
+
+    it("wieczór kończony równie dobrze jak najlepsze okno → bez ostrzeżenia", async () => {
+      loadBlockInsight.mockResolvedValue({
+        ok: true,
+        insight: { ...WNIOSEK, evening: { done: 9, n: 10, rate: 90 } },
+      });
+      wyrenderuj("create", { ...NOWY, startMin: 19 * 60 });
+      await waitFor(() => expect(loadBlockInsight).toHaveBeenCalled());
+      await act(async () => {});
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
   });

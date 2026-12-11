@@ -74,11 +74,11 @@ const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz",
 // Klasy z CMCalendar: .lbl, .chipb, .reps, .wdb, .sel-t.pk, .btn
 const LBL = "block font-mono text-[10.5px] font-normal tracking-[.07em] text-[#71717a] uppercase";
 const CHIP =
-  "h-[30px] gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-xs font-medium text-[#3f3f46] shadow-xs hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus";
+  "h-[30px] gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-[13px] font-medium text-[#3f3f46] shadow-xs hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus";
 const REP =
   "h-9 w-full rounded-[6px] border border-black/10 bg-white px-1.5 text-[13px] font-medium text-[#3f3f46] shadow-none hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-[#18181b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white";
 const WD =
-  "h-10 w-full min-w-0 rounded-[9px] p-0 text-[13px] font-medium text-[#52525b] transition-colors hover:bg-white hover:text-[#18181b] focus-visible:ring-0 focus-visible:shadow-focus disabled:opacity-100 data-[state=on]:bg-[#3f7350] data-[state=on]:font-semibold data-[state=on]:text-white data-[state=on]:shadow-[0_1px_2px_rgba(16,24,40,.15)]";
+  "h-10 w-full min-w-0 rounded-[6px] p-0 text-[13px] font-medium text-[#52525b] transition-colors hover:bg-white hover:text-[#18181b] focus-visible:ring-0 focus-visible:shadow-focus disabled:opacity-100 data-[state=on]:bg-[#3f7350] data-[state=on]:font-semibold data-[state=on]:text-white data-[state=on]:shadow-[0_1px_2px_rgba(16,24,40,.15)]";
 const PK =
   "h-9 rounded-[6px] border-black/10 px-2.5 text-[13px] font-semibold shadow-none hover:border-[#c4c4cc] aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)]";
 const BLAD = "border-[#d92d20] shadow-[0_0_0_3px_rgba(217,45,32,.12)]";
@@ -193,7 +193,7 @@ export function BlockDialog({
   const best = wniosek?.ready && !bladCzasu ? wniosek.best : null;
   const pora: "warn" | "good" | null = !best
     ? null
-    : startMin >= 1080 && wniosek?.evening
+    : startMin >= 1080 && wniosek?.evening && wniosek.evening.rate < best.rate
       ? "warn"
       : startMin >= best.from * 60 && startMin < best.to * 60
         ? "good"
@@ -692,7 +692,7 @@ export function BlockDialog({
               maxLength={2000}
               placeholder="Np. najpierw migracje, potem UI."
               onChange={(e) => setNote(e.target.value)}
-              className="min-h-[60px] resize-y rounded-[8px] border-[#e4e4e7] px-2.5 py-2 text-[13px] leading-5 shadow-none md:text-[13px]"
+              className="min-h-[60px] resize-y rounded-[6px] border-black/10 px-2.5 py-2 text-[13px] leading-5 shadow-xs md:text-[13px]"
             />
           </label>
 

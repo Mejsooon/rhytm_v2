@@ -246,7 +246,7 @@ describe("CalendarView", () => {
     );
   });
 
-  it("„Nowy blok” z nagłówka bierze dziś i najbliższą pełną godzinę na 60 min", async () => {
+  it("„Dodaj blok” z nagłówka bierze dziś i najbliższą pełną godzinę na 60 min", async () => {
     wyrenderuj();
     await userEvent.click(
       screen.getByRole("button", { name: "Dodaj blok" }),
