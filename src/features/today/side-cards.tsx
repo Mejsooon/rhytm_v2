@@ -1,169 +1,163 @@
 "use client";
 
-// Karty boczne Dziś (CMToday / CMEmptyToday: .renew, „Wniosek tygodnia”, „Wskazówka”).
-// Odnowienie z loadTodaySubscriptions, wniosek z weekInsight (insight-model.ts).
-// shadcn Card, Badge (plakietka terminu), Button i Empty („Brak subskrypcji”).
-import { useEffect, useId, useState } from "react";
-import { motion } from "motion/react";
+// Prawa kolumna Dziś (CMTodayFlow / CMEmptyToday; spec makiety §6): „05 · Wniosek” (najlepsza pora startu
+// kontra bloki po 18:00, z „Skąd to wiem?”), karta odnowienia subskrypcji i „Wskazówka” nowego konta.
 import Link from "next/link";
-import { CreditCard } from "lucide-react";
+import { Popover as PopoverPrimitive } from "radix-ui";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Empty, EmptyDescription, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent } from "@/components/ui/popover";
+import { Progress } from "@/components/ui/progress";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatMoney } from "@/features/pages/fields";
+import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
+import type { StartInsight } from "./insight-model";
 import type { TodaySubscriptions } from "./subscriptions-summary";
-import { wejscie } from "./wejscie";
 
-// Card z wejściem przez motion (makieta CMToday: .rise .6s, opóźnienia kolejnych kart)
-const RuchomaKarta = motion.create(Card);
+const KARTA = "min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs";
+const NAGLOWEK = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
+const WIERSZ = "grid grid-cols-[84px_minmax(0,1fr)_40px] items-center gap-2 font-mono text-[11px] text-[#52525b]";
+const ZIELONY = "bg-[rgba(63,115,80,.2)] *:data-[slot=progress-indicator]:bg-[#3f7350]";
+const POMARANCZ = "bg-[rgba(208,138,42,.2)] *:data-[slot=progress-indicator]:bg-[#d08a2a]";
 
-const KARTA =
-  "gap-0 rounded-[14px] border-[#ececef] bg-white py-0 shadow-[0_1px_2px_rgba(16,24,40,.04)]";
-const H2 = "m-0 text-[15px] leading-5 font-semibold";
-// .btn.s z makiety na przycisku shadcn
-const BTN_S =
-  "h-[30px] rounded-[8px] px-2.5 text-[13px] shadow-none has-[>svg]:px-2.5 hover:bg-[#f4f4f5] hover:text-[#18181b] text-[#18181b]";
-const KLUCZ_UKRYTY = "rhytm:wniosek-ukryty";
+export function InsightCard({
+  insight,
+  num = "05",
+  clock,
+  // Termin dla przycisku „Przenieś…” (dziś albo jutro o początku najlepszego okna); null = bez przycisku
+  target,
+  onMove,
+}: {
+  insight: StartInsight;
+  num?: string;
+  clock: "24" | "12";
+  target: { date: IsoDate; startMin: number; label: string; free: boolean } | null;
+  onMove: () => void;
+}) {
+  const { best, evening, candidate } = insight;
+  const godz = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
+  const jak = (
+    <Popover>
+      <PopoverPrimitive.Trigger asChild>
+        <Button variant="ghost" size="sm" aria-haspopup="dialog" className="h-8 px-3">
+          {insight.ready ? "Skąd to wiem?" : "Jak to liczymy?"}
+        </Button>
+      </PopoverPrimitive.Trigger>
+      <PopoverContent align="end" aria-label="Skąd ten wniosek" className="flex w-72 flex-col gap-0.5 text-[13px] leading-[19px] text-[#52525b]">
+        <b className="text-[#18181b]">{`${insight.n} bloków · 4 tygodnie`}</b>
+        {best && <span>{`start ${best.from}–${best.to}: ${best.done}/${best.n} zrobione`}</span>}
+        {evening && <span>{`po 18:00: ${evening.done}/${evening.n} zrobione`}</span>}
+        <span>liczą się bloki zrobione i niezrobione; pora = start bloku</span>
+      </PopoverContent>
+    </Popover>
+  );
 
-export function RenewalCard({ summary, today }: { summary: TodaySubscriptions | "empty" | null; today: IsoDate }) {
-  const id = useId();
-  if (summary === null) return null;
-  if (summary === "empty") {
+  if (!insight.ready) {
     return (
-      <RuchomaKarta role="region" aria-labelledby={id} className={cn(KARTA, "p-4")} {...wejscie(0.16)}>
-        <CardHeader className="mb-2.5 gap-0 px-0">
-          <CardTitle id={id} role="heading" aria-level={2} className={H2}>
-            Odnowienia
-          </CardTitle>
-        </CardHeader>
-        <Empty className="gap-1 rounded-none p-[8px_8px_4px] md:p-[8px_8px_4px]">
-          <EmptyMedia
-            variant="icon"
-            aria-hidden="true"
-            className="mb-0 size-10 rounded-[10px] bg-[#f4f4f5] text-[#52525b] [&_svg:not([class*='size-'])]:size-[18px]"
-          >
-            <CreditCard />
-          </EmptyMedia>
-          <EmptyTitle className="mt-1.5 text-[15px] font-semibold tracking-normal">Brak subskrypcji</EmptyTitle>
-          <EmptyDescription className="text-[13px] leading-[18px] text-[#52525b]">
-            Przypomnimy dzień przed odnowieniem.
-          </EmptyDescription>
-          <Button asChild variant="outline" size="sm" className={cn(BTN_S, "mt-1.5 border-[#e4e4e7] bg-white")}>
-            <Link href="/subskrypcje">Dodaj subskrypcję</Link>
-          </Button>
-        </Empty>
-      </RuchomaKarta>
+      <section aria-labelledby="wn-t" className={KARTA}>
+        <div className={NAGLOWEK}>
+          <span className="kk whitespace-nowrap" id="wn-t">
+            :: {num} · <b>Wniosek</b> · zbieramy dane
+          </span>
+          <span className="kk">n = {insight.doneCount}</span>
+        </div>
+        <div className="flex flex-col gap-2.5 px-6 py-4">
+          <div className={WIERSZ}>
+            <span>bloki</span>
+            <Progress value={(100 * Math.min(20, insight.doneCount)) / 20} aria-label="Zrobione bloki" className={ZIELONY} />
+            <b className="text-right font-semibold text-[#18181b]">{insight.doneCount}/20</b>
+          </div>
+          <p className="m-0 text-[13px] text-[#71717a]">
+            Po 20 zrobionych blokach (zwykle ok. 2 tygodni) pokażemy, o jakiej porze kończysz je najczęściej i co warto
+            przesunąć.
+          </p>
+          <div>{jak}</div>
+        </div>
+      </section>
     );
   }
-  const next = summary.next;
+
+  return (
+    <section aria-labelledby="wn-t" className={KARTA}>
+      <div className={NAGLOWEK}>
+        <span className="kk whitespace-nowrap" id="wn-t">
+          :: {num} · <b>Wniosek</b> · 4 tyg.
+        </span>
+        <span className="kk">n = {insight.n}</span>
+      </div>
+      <div className="flex flex-col gap-2.5 px-6 py-4">
+        {best && (
+          <div className={WIERSZ}>
+            <span>{`start ${best.from}–${best.to}`}</span>
+            <Progress value={best.rate} aria-label={`Start ${best.from}–${best.to}: ${best.rate} procent`} className={ZIELONY} />
+            <b className="text-right font-semibold text-[#18181b]">{best.rate}%</b>
+          </div>
+        )}
+        {evening && (
+          <div className={WIERSZ}>
+            <span>po 18:00</span>
+            <Progress value={evening.rate} aria-label={`Po 18:00: ${evening.rate} procent`} className={POMARANCZ} />
+            <b className="text-right font-semibold text-[#d0682a]">{evening.rate}%</b>
+          </div>
+        )}
+        <div className="flex items-center gap-1.5">
+          {target && candidate && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button size="sm" className="h-8 px-3 shadow-none" onClick={onMove}>
+                    {`Przenieś na ${target.label}`}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" align="start" className="flex max-w-65 flex-col gap-0.5 text-xs leading-4">
+                  <b className="font-mono text-[10.5px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">Sugestia</b>
+                  {`„${candidate.title}” stoi dziś na ${godz(candidate.startMin)}${evening ? ` — w porze, w której kończysz ${evening.rate}% bloków` : ""}.`}
+                  {target.free && ` ${target.label.charAt(0).toUpperCase() + target.label.slice(1)}–${godz(target.startMin + candidate.durationMin)} jest wolne.`}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
+          {jak}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// Karta-link odnowienia subskrypcji (.rn); bez najbliższego odnowienia nic
+export function RenewalCard({ summary, today }: { summary: TodaySubscriptions | "empty" | null; today: IsoDate }) {
+  const next = summary && summary !== "empty" ? summary.next : null;
   if (!next) return null;
   // Dni kalendarzowe między datami ISO (bez stref)
   const ms = (s: string) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)));
   const dni = Math.round((ms(next.date) - ms(today)) / 86_400_000);
-  const plakietka = dni === 0 ? "dziś" : dni === 1 ? "jutro" : dni <= 7 ? `za ${dni} dni` : `${next.date.slice(8, 10)}.${next.date.slice(5, 7)}`;
+  const kiedy = dni === 0 ? "Dziś" : dni === 1 ? "Jutro" : dni <= 7 ? `Za ${dni} dni` : `${next.date.slice(8, 10)}.${next.date.slice(5, 7)}`;
   return (
-    <RuchomaKarta className={cn(KARTA, "has-[a:hover]:border-[#d4d4d8]")} {...wejscie(0.16)}>
-      <Link
-        href="/subskrypcje"
-        className="flex items-center gap-3 rounded-[13px] px-4 py-3.5 text-inherit no-underline hover:text-inherit"
-      >
-        <span aria-hidden="true" className="grid size-[30px] flex-none place-items-center rounded-[8px] bg-[#f4f4f5] text-[#3f3f46]">
-          <CreditCard size={15} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <b className="block font-medium">{`${dni === 0 ? "Dziś" : dni === 1 ? "Jutro" : "Najbliższe"} odnowienie: ${next.title}`}</b>
-          <span className="text-xs leading-4 text-[#52525b] tabular-nums">
-            {next.amount !== null ? `${formatMoney(next.amount)} zł · Subskrypcje` : "Subskrypcje"}
-          </span>
-        </span>
-        <Badge className={cn("h-6 gap-1.5 px-[9px] py-0", dni <= 1 ? "bg-[#fdf4d7] text-[#7a5a06]" : "bg-[#f4f4f5] text-[#52525b]")}>
-          <i aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-          {plakietka}
-        </Badge>
-      </Link>
-    </RuchomaKarta>
-  );
-}
-
-export function InsightCard({
-  insight,
-  weekStartDate,
-  onPropose,
-}: {
-  insight: { text: string; blockId: string | null } | null;
-  weekStartDate: IsoDate;
-  onPropose: (blockId: string) => void;
-}) {
-  const id = useId();
-  // Serwer nie zna localStorage: do odczytu po montażu karta jest ukryta
-  const [ukrytyDo, setUkrytyDo] = useState<string | null>(weekStartDate);
-  useEffect(() => {
-    try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- odczyt zewnętrznego magazynu po montażu
-      setUkrytyDo(localStorage.getItem(KLUCZ_UKRYTY));
-    } catch {
-      setUkrytyDo(null);
-    }
-  }, []);
-
-  if (!insight || ukrytyDo === weekStartDate) return null;
-  const blockId = insight.blockId;
-  return (
-    <RuchomaKarta role="region" aria-labelledby={id} className={cn(KARTA, "p-4")} {...wejscie(0.2)}>
-      <CardHeader className="mb-1.5 gap-0 px-0">
-        <CardTitle id={id} role="heading" aria-level={2} className={H2}>
-          Wniosek tygodnia
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="px-0">
-        <p className="m-0 text-[13px] leading-[18px] text-[#52525b]">{insight.text}</p>
-        <div className="mt-3.5 flex flex-wrap gap-2">
-          {blockId && (
-            <Button variant="outline" size="sm" className={cn(BTN_S, "border-[#e4e4e7] bg-white")} onClick={() => onPropose(blockId)}>
-              Zaproponuj termin
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            className={BTN_S}
-            onClick={() => {
-              setUkrytyDo(weekStartDate);
-              try {
-                localStorage.setItem(KLUCZ_UKRYTY, weekStartDate);
-              } catch {
-                // Bez magazynu karta znika tylko do przeładowania
-              }
-            }}
-          >
-            Ukryj
-          </Button>
-        </div>
-      </CardContent>
-    </RuchomaKarta>
+    <Link
+      href="/subskrypcje"
+      className={cn(KARTA, "flex items-center justify-between gap-2 px-4 py-3 text-[13px] text-inherit no-underline hover:border-black/[.14] hover:text-inherit")}
+    >
+      <span>
+        <span className="kk">{kiedy} · odnowienie</span>
+        <br />
+        <b className="font-medium">{next.title}</b>
+      </span>
+      {next.amount !== null && <span className="font-mono text-[15px] font-semibold tabular-nums">{formatMoney(next.amount)} zł</span>}
+    </Link>
   );
 }
 
 export function TipCard() {
-  const id = useId();
   return (
-    <RuchomaKarta role="region" aria-labelledby={id} className={cn(KARTA, "p-4")} {...wejscie(0.2)}>
-      <CardHeader className="mb-1.5 gap-0 px-0">
-        <CardTitle id={id} role="heading" aria-level={2} className={H2}>
-          Wskazówka
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="px-0 text-[13px] leading-[18px] text-[#52525b]">
+    <div role="note" aria-label="Wskazówka" className={cn(KARTA, "block px-6 py-4")}>
+      <span className="kk">Wskazówka</span>
+      <p className="m-0 mt-1.5 text-[13px]">
         Wciśnij{" "}
-        <kbd className="rounded-[4px] border border-[#e4e4e7] bg-[#fafafa] px-[5px] font-sans text-[11px] leading-4 text-[#71717a]">
-          Ctrl ⇧ K
-        </kbd>{" "}
-        i wpisz np. „bieg 10 km jutro 7:00”. Rozpoznamy typ, dzień i godzinę.
-      </CardContent>
-    </RuchomaKarta>
+        <kbd className="rounded-[4px] border border-black/10 bg-white px-1 font-mono text-[10.5px] text-[#52525b]">Ctrl ⇧ K</kbd> i
+        wpisz np. „bieg 10 km jutro 7:00”. Rozpoznamy typ, dzień i godzinę.
+      </p>
+    </div>
   );
 }

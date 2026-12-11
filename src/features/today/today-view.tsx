@@ -1,46 +1,35 @@
 "use client";
 
-// Ekran Dziś wg „Rhytm Data Design” (CMTodayFlow, spec makiety §1–3): pasek górny, nagłówek „:: 01 · Dziś”
-// z „Podsumuj dzień N”, sześć kart odczytu, „02 · Przebieg dnia” (tabela bloków, nawyków i snu), poniżej
-// nawyki na dziś i karty boczne. Statusy i zadania zmieniają się optymistycznie; każda akcja ma toast z „Cofnij”.
+// Ekran Dziś wg „Rhytm Data Design” (CMTodayFlow, CMEmptyToday; spec makiety §1–6): pasek górny, nagłówek
+// „:: 01 · Dziś” z „Podsumuj dzień N”, sześć kart odczytu, „02 · Przebieg dnia” z belką trybu (wieczór, dzień
+// wolny), poniżej tydzień, nawyki, wniosek, sen i odnowienie. Statusy i zadania zmieniają się optymistycznie;
+// każda akcja ma toast z „Cofnij”.
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronDown, Clock, Plus } from "lucide-react";
-import { MotionConfig, useReducedMotion } from "motion/react";
+import { CalendarDays, Clock, Plus } from "lucide-react";
 import { toast } from "sonner";
 
-import { ActionPopover, Kbd, MENU_ITEM } from "@/components/controls";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { ModuleHeader } from "@/components/shell/module-header";
-import {
-  BlockDialog,
-  type BlockDialogInitial,
-} from "@/features/calendar/block-dialog";
+import type { BlockDialogInitial } from "@/features/calendar/block-dialog";
 import { minutesNow } from "@/features/calendar/load-calendar";
 import { DNI_PELNE } from "@/features/calendar/pl";
 import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-range";
-import { HabitDialog } from "@/features/habits/habit-dialog";
-import { SleepDialog } from "@/features/habits/sleep-dialog";
 import { createGymSession } from "@/features/sport/actions";
-import { activityKinds } from "@/features/sport/activities";
-import { ActivityDialog } from "@/features/sport/activity-dialog";
-import { RunDialog } from "@/features/sport/run-dialog";
 import { toggleTask } from "@/features/tasks/actions";
 import { formatClockTime, timezoneOptions } from "@/lib/time/timezones";
-import { DayFlow, FinishDialog, przedCzasem, type FinishChoice } from "./day-flow";
+import { DayFlow, przedCzasem } from "./day-flow";
 import { DaySummaryDialog } from "./day-summary-dialog";
+import { FinishDialog, type FinishChoice } from "./finish-dialog";
 import { FirstSteps } from "./first-steps";
-import { dayCounts, finishTargets, flowBar, flowMode, flowRows, lgSum } from "./flow-model";
-import { weekInsight } from "./insight-model";
+import { dayCounts, finishTargets, flowBar, flowMode, flowRows, lgSum, templateBlocks } from "./flow-model";
+import { EveningBanner, FreeDayBanner } from "./free-day";
 import type { TodayData } from "./load-today";
-import { todayHabits } from "./model";
 import { MoveDialog } from "./move-dialog";
-import { QuickAddDialog } from "./quick-add-dialog";
 import { takeQuickRequest, type QuickAction } from "./quick-request";
 import { Readouts } from "./readouts";
-import { InsightCard, RenewalCard, TipCard } from "./side-cards";
 import type { Busy, Proposal } from "./slots-model";
 import { slotShort } from "./slots-model";
 import {
@@ -55,8 +44,9 @@ import {
 } from "./status-actions";
 import { buildTodayBlocks, POWODY, type MissReason, type TodayBlock } from "./status-model";
 import type { TodaySubscriptions } from "./subscriptions-summary";
-import { TodayHabits } from "./today-habits";
+import { AddButton, AddDialogs, type AddWindow } from "./today-add";
 import { useTodayStore } from "./use-today-store";
+import { TodayLower } from "./today-lower";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const BEZ_CZESCIOWO = "Zapisano jako zrobiony (częściowo będzie dostępne po aktualizacji)";
@@ -79,8 +69,6 @@ export function TodayView({
   subscriptions?: TodaySubscriptions | "empty" | null;
 }) {
   const router = useRouter();
-  // Ograniczony ruch: karty od razu w stanie końcowym (nie zmienia renderu, więc bez rozjazdu z SSR)
-  const bezRuchu = useReducedMotion();
   // Dane z optymistycznymi zmianami: statusy bloków, zadania i odhaczenia nawyków zmieniają od razu cały ekran
   const { data, applyOptimistic, toggleHabit } = useTodayStore(daneSerwera);
   const { profile, today } = data;
@@ -117,9 +105,8 @@ export function TodayView({
       window.clearInterval(interwal);
     };
   }, [timezone, today, router]);
-  // Menu „Więcej sposobów dodawania” i okno z niego otwarte
-  const [menu, setMenu] = useState(false);
-  const [okno, setOkno] = useState<"szybko" | "bieg" | "aktywnosc" | "sen" | null>(null);
+  // Okno dodawania otwarte z menu, skrótu albo adresu
+  const [okno, setOkno] = useState<AddWindow>(null);
   // Skrót Ctrl/⌘+Shift+K: „Szybko dodaj”
   useEffect(() => {
     const klawisz = (e: KeyboardEvent) => {
@@ -150,6 +137,8 @@ export function TodayView({
   } | null>(null);
   // Dopiski w „co dalej” po akcji z tej sesji („2 zadania → jutro”), po kluczu wystąpienia
   const [dopiski, setDopiski] = useState<Record<string, string>>({});
+  // „Później” w trybie „koniec bloku”: klucze bloków, o które zapytamy ponownie (do przeładowania strony)
+  const [pozniej, setPozniej] = useState<string[]>([]);
 
   // „Nowy blok”: dziś, najbliższa pełna godzina (najpóźniej 23:00), 60 min — jak w kalendarzu.
   // Dzień i godzina liczone w chwili kliknięcia, w strefie profilu (strona mogła być otwarta długo).
@@ -177,72 +166,11 @@ export function TodayView({
     else toast.error(BLAD_ZAPISU);
   }
 
-  const pozycje: [string, () => void][] = [
-    ["Szybko dodaj…", () => setOkno("szybko")],
-    ["Zapisz bieg", () => setOkno("bieg")],
-    ["Rozpocznij trening", () => void rozpocznijTrening()],
-    ["Dodaj aktywność", () => setOkno("aktywnosc")],
-    ["Zapisz sen", () => setOkno("sen")],
-    ["Nowy nawyk", () => setNowyNawyk(true)],
-  ];
-
   // Zegar i miasto ze strefy profilu (pasek górny), zakres tygodnia z linkiem do kalendarza
   const miasto =
     timezoneOptions(new Date(), timezone).find((o) => o.value === timezone)?.city ??
     timezone.split("/").pop()!.replace(/_/g, " ");
   const zegar = `${String(Math.floor(teraz / 60)).padStart(2, "0")}:${String(teraz % 60).padStart(2, "0")}`;
-
-  const przyciskNowyBlok = (
-    // Przycisk dzielony „Dodaj blok” + strzałka z menu (makieta: .btn.p)
-    <div className="flex">
-      <Button onClick={() => otworzNowyBlok()} className={`${BTN_P} rounded-r-none`}>
-        <Plus size={15} aria-hidden="true" />
-        Dodaj blok
-      </Button>
-      <ActionPopover
-        open={menu}
-        onOpenChange={setMenu}
-        align="end"
-        width={240}
-        className="p-1"
-        trigger={
-          <Button aria-label="Więcej sposobów dodawania" className={`${BTN_P} w-8 rounded-l-none border-l border-l-white/20 px-0 has-[>svg]:px-0`}>
-            <ChevronDown size={16} aria-hidden="true" />
-          </Button>
-        }
-      >
-        {pozycje.map(([nazwa, akcja], i) => (
-          <button
-            key={nazwa}
-            type="button"
-            className={MENU_ITEM}
-            onClick={() => {
-              setMenu(false);
-              akcja();
-            }}
-          >
-            {nazwa}
-            {i === 0 && <Kbd className="ml-auto">Ctrl⇧K</Kbd>}
-          </button>
-        ))}
-      </ActionPopover>
-    </div>
-  );
-
-  const profilSportu = {
-    timezone,
-    weekStart: profile.weekStart,
-    clock: profile.clock,
-    weightKg: profile.weightKg,
-    workoutsGoalOn: profile.workoutsGoalOn,
-    weeklyWorkoutsGoal: profile.weeklyWorkoutsGoal,
-    kmGoalOn: profile.kmGoalOn,
-    weeklyKmGoal: profile.weeklyKmGoal,
-  };
-  const zamknij = () => {
-    setOkno(null);
-    router.refresh();
-  };
 
   // ?szybko=…: otwieramy okno (także gdy widok już działa), a potem czyścimy adres, żeby odświeżenie
   // ani „wstecz” nie otwierały go drugi raz.
@@ -276,25 +204,6 @@ export function TodayView({
     else setOkno("bieg");
   }
 
-  const oknoBloku = nowyBlok && (
-    <BlockDialog
-      mode="create"
-      initial={nowyBlok}
-      categories={data.categories}
-      clock={profile.clock}
-      weekStart={profile.weekStart}
-      today={today}
-      onSaved={() => {
-        setNowyBlok(null);
-        // Akcje bloku odświeżają tylko /kalendarz, więc Dziś pobiera dane sam
-        router.refresh();
-      }}
-      onCancel={() => setNowyBlok(null)}
-      // „Cofnij” w toaście usunął blok: Dziś pobiera dane sam
-      onUndone={() => router.refresh()}
-    />
-  );
-
   // Lista „Pierwsze kroki” i układ nowego konta (CMEmptyToday): lista widoczna i brak statystyk
   const listaKrokow =
     !data.firstSteps.hidden && !Object.values(data.firstSteps.done).every(Boolean);
@@ -321,6 +230,10 @@ export function TodayView({
   });
   const liczby = dayCounts(bloki, today);
   const tryb = flowMode({ blocks: bloki, today, nowMin: teraz, isNew: !data.hasStats && data.habits.length === 0 });
+  // Dzień wolny zostaje na ekranie po „Na dziś” i „Z szablonu dnia” (dziś są już bloki), aż do przeładowania.
+  // shortcut: belka znika dopiero po przeładowaniu strony; gdyby przeszkadzała, wiązać ją z dodanymi blokami
+  const [wolny, setWolny] = useState(tryb.mode === "free");
+  if (tryb.mode === "free" && !wolny) setWolny(true);
   const wiersze = flowRows({
     blocks: bloki,
     categories: data.categories,
@@ -334,8 +247,8 @@ export function TodayView({
     timezone,
     clock: profile.clock,
     mode: tryb.mode,
-    endedKey: tryb.endedKey,
-  });
+    endedKey: tryb.endedKey && !pozniej.includes(tryb.endedKey) ? tryb.endedKey : null,
+  }).map((r) => (pozniej.includes(r.key) && r.state === "pending" ? { ...r, next: "potwierdź później" } : r));
 
   // Zajęte terminy do propozycji: inne wystąpienia bloków i treningi
   const zajete: Busy[] = [
@@ -345,13 +258,8 @@ export function TodayView({
     ...data.sportItems.map((i) => ({ day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
   ];
 
-  // „Wniosek tygodnia”: „Zaproponuj termin” tylko, gdy blok ma zaplanowane wystąpienie w 7 dniach
-  const wniosek = weekInsight(bloki, today);
-  const doPrzeniesienia = wniosek?.blockId
-    ? (bloki
-        .filter((b) => b.blockId === wniosek.blockId && b.status === "planned" && b.day <= addDays(today, 6))
-        .sort((a, b) => (a.day === b.day ? a.startMin - b.startMin : a.day < b.day ? -1 : 1))[0] ?? null)
-    : null;
+  const jutro = data.occurrences.filter((o) => o.date === addDays(today, 1)).sort((a, b) => a.startMin - b.startMin)[0];
+  const nr = (n: number) => `0${n + (noweKonto ? 1 : 0)}`;
 
   // Toast Dziś (6 s) z „Cofnij”, gdy się da
   function oglos(tekst: string, cofnij: (() => void) | null) {
@@ -554,26 +462,33 @@ export function TodayView({
     const czesci = ([["done", "zrobione"], ["move", "przeniesione"], ["missed", "niezrobione"]] as const)
       .filter(([s]) => ile(s) > 0)
       .map(([s, t]) => `${ile(s)} ${t}`);
-    const statusy = items.filter((i) => i.status !== "move");
-    oglos(
-      `Zapisano podsumowanie: ${czesci.join(", ")}`,
-      statusy.length > 0
-        ? () =>
-            void Promise.all(
-              statusy.map((i) => setBlockStatus({ blockId: i.blockId, date: i.date, status: null, reason: null }).catch(() => null)),
-            ).then((wyniki) => {
-              if (wyniki.some((w) => !w?.ok)) toast.error(BLAD_ZAPISU);
-              router.refresh();
+    // „Cofnij” cofa pełny stan: statusy na „do potwierdzenia”, przeniesione bloki na stary termin
+    const cofniecia = items.map((i) => {
+      if (i.status !== "move" || !i.to) return () => setBlockStatus({ blockId: i.blockId, date: i.date, status: null, reason: null });
+      const b = bloki.find((x) => x.blockId === i.blockId && x.origDate === i.date);
+      const seria = data.occurrences.find((o) => o.key === b?.key)?.recurring ?? false;
+      const nowa = i.to.date;
+      return () =>
+        b
+          ? restoreOccurrence({
+              blockId: i.blockId,
+              date: seria ? i.date : nowa,
+              to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin },
+              status: null,
             })
-        : null,
+          : Promise.resolve({ ok: true as const });
+    });
+    oglos(`Zapisano podsumowanie: ${czesci.join(", ")}`, () =>
+      void Promise.all(cofniecia.map((c) => c().catch(() => null))).then((wyniki) => {
+        if (wyniki.some((w) => !w?.ok)) toast.error(BLAD_ZAPISU);
+        router.refresh();
+      }),
     );
     router.refresh();
   }
 
   return (
     <>
-      {/* Karty z motion (nawyki, karty boczne); przy ograniczonym ruchu bez animacji */}
-      <MotionConfig skipAnimations={bezRuchu === true}>
       <div data-testid="web-dzis" className="flex min-w-0 flex-1 flex-col">
         {/* Pasek górny (.top): okruszki, zegar ze strefą, dzwonek, zakres tygodnia i „Dodaj blok” */}
         <ModuleHeader
@@ -598,7 +513,12 @@ export function TodayView({
                   Dodaj blok
                 </Button>
               ) : (
-                przyciskNowyBlok
+                <AddButton
+                  onBlock={() => otworzNowyBlok()}
+                  onWindow={setOkno}
+                  onHabit={() => setNowyNawyk(true)}
+                  onGym={() => void rozpocznijTrening()}
+                />
               )}
             </>
           }
@@ -631,14 +551,16 @@ export function TodayView({
             )}
           </div>
 
-          {/* Po ukryciu lista zostaje w drzewie, żeby pokazać pasek z „Pokaż” */}
-          <FirstStepsSlot show={listaKrokow}>
-            <FirstSteps done={data.firstSteps.done} onOpen={otworzKrok} />
-          </FirstStepsSlot>
-
           <div className="animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:40ms]">
             <Readouts data={data} blocks={bloki} empty={noweKonto} />
           </div>
+
+          {/* Po ukryciu lista zostaje w drzewie, żeby pokazać pasek z „Pokaż” */}
+          <FirstStepsSlot show={listaKrokow}>
+            <div className="animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:80ms]">
+              <FirstSteps done={data.firstSteps.done} onOpen={otworzKrok} />
+            </div>
+          </FirstStepsSlot>
 
           <div className="animate-[rh-rise_.5s_cubic-bezier(.16,1,.3,1)_both] [animation-delay:80ms]">
             <DayFlow
@@ -653,6 +575,33 @@ export function TodayView({
               categories={data.categories}
               busy={zajete}
               notes={dopiski}
+              num={nr(2)}
+              empty={tryb.mode === "new"}
+              onAdd={() => otworzNowyBlok()}
+              banner={
+                tryb.mode === "evening" ? (
+                  <EveningBanner
+                    clock={zegar}
+                    pending={liczby.pending}
+                    tomorrow={jutro ? { time: godz(jutro.startMin), title: jutro.title } : null}
+                    onSummary={() => setPodsumowanie(true)}
+                  />
+                ) : wolny && tryb.mode !== "new" ? (
+                  <FreeDayBanner
+                    today={today}
+                    nowMin={teraz}
+                    clock={profile.clock}
+                    blocks={bloki}
+                    occurrences={data.occurrences}
+                    habits={data.habits}
+                    checks={data.checks}
+                    categories={data.categories}
+                    templates={templateBlocks(data.occurrences, today)}
+                    weekdayName={DNI_PELNE[dzien]}
+                    onAdd={() => otworzNowyBlok()}
+                  />
+                ) : null
+              }
               onToggleHabit={(habitId) => void toggleHabit(habitId, today)}
               onToggleTask={(taskId, done) =>
                 void applyOptimistic(
@@ -666,48 +615,28 @@ export function TodayView({
               onExtend={(b) => void przedluz(b)}
               onSkip={(b) => void naStatus(b, "missed")}
               onMove={(b, p) => void przeniesSzybko(b, p)}
+              onLater={(key) => {
+                setPozniej((p) => [...p, key]);
+                oglos("Później zapytamy ponownie", null);
+              }}
             />
           </div>
 
-          {/* Dolne sekcje (do przebudowy w kolejnym zadaniu): nawyki na dziś i karty boczne 340 px */}
-          <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1180px]:grid-cols-1">
-            <div className="flex min-w-0 flex-col gap-4">
-              <TodayHabits
-                habits={todayHabits({
-                  today,
-                  weekStart: profile.weekStart,
-                  habits: data.habits,
-                  checks: data.checks,
-                })}
-                allHabits={data.habits}
-                checks={data.checks}
-                onToggle={(habitId) => void toggleHabit(habitId, today)}
-                onCreate={() => setNowyNawyk(true)}
-                today={today}
-                progress={data.progress}
-              />
-            </div>
-            <aside className="flex min-w-0 flex-col gap-4">
-              <InsightCard
-                insight={wniosek && { text: wniosek.text, blockId: doPrzeniesienia ? wniosek.blockId : null }}
-                weekStartDate={data.weekStartDate}
-                onPropose={() =>
-                  doPrzeniesienia &&
-                  wniosek &&
-                  setPrzenoszony({
-                    block: doPrzeniesienia,
-                    // Dziś, jeśli start jest za co najmniej 15 min, inaczej jutro o tej samej godzinie
-                    own: { date: wniosek.startMin >= teraz + 15 ? today : addDays(today, 1), startMin: wniosek.startMin },
-                  })
-                }
-              />
-              <RenewalCard summary={subscriptions} today={today} />
-              {noweKonto && <TipCard />}
-            </aside>
-          </div>
+          <TodayLower
+            data={data}
+            blocks={bloki}
+            nowMin={teraz}
+            evening={tryb.mode === "evening"}
+            busy={zajete}
+            fresh={noweKonto}
+            subscriptions={subscriptions}
+            onToggleHabit={(habitId) => void toggleHabit(habitId, today)}
+            onCreateHabit={() => setNowyNawyk(true)}
+            onSleep={() => setOkno("sen")}
+            onMove={(block, own) => setPrzenoszony({ block, own })}
+          />
         </div>
       </div>
-      </MotionConfig>
 
       {konczony && (
         <FinishDialog
@@ -752,56 +681,20 @@ export function TodayView({
           onClose={() => setPodsumowanie(false)}
         />
       )}
-      {okno === "szybko" && (
-        <QuickAddDialog
-          today={today}
-          nowMin={teraz}
-          templates={data.templates}
-          kinds={activityKinds(data.activityKinds)}
-          sleepLogs={data.sleepLogs}
-          initialText={tekstSzybki}
-          onClose={() => {
-            setOkno(null);
-            setTekstSzybki("");
-          }}
-          onFullForm={(typ) => {
-            setOkno(typ === "run" ? "bieg" : typ === "other" ? "aktywnosc" : typ === "sleep" ? "sen" : null);
-            if (typ === "block") otworzNowyBlok();
-            if (typ === "habit") setNowyNawyk(true);
-            if (typ === "gym") void rozpocznijTrening();
-          }}
-        />
-      )}
-      {okno === "bieg" && (
-        <RunDialog item={null} date={today} start={zegar} profile={profilSportu} onClose={zamknij} />
-      )}
-      {okno === "aktywnosc" && (
-        <ActivityDialog item={null} date={today} start={zegar} profile={profilSportu} kinds={data.activityKinds} onClose={zamknij} onDelete={zamknij} />
-      )}
-      {okno === "sen" && (
-        <SleepDialog
-          open
-          onOpenChange={(otwarte) => !otwarte && zamknij()}
-          date={today}
-          logs={data.sleepLogs}
-          goalMin={profile.sleepGoalMin}
-          clock={profile.clock}
-          weekStart={profile.weekStart}
-          today={today}
-        />
-      )}
-      {oknoBloku}
-      {/* Okno nowego nawyku z modułu Nawyki; akcja odświeża /dzis, a refresh dociąga dane od razu */}
-      <HabitDialog
-        open={nowyNawyk}
-        onOpenChange={(otwarte) => {
-          if (otwarte) return;
-          setNowyNawyk(false);
-          router.refresh();
-        }}
-        weekStart={profile.weekStart}
-        clock={profile.clock}
-        today={today}
+      <AddDialogs
+        data={data}
+        zegar={zegar}
+        teraz={teraz}
+        okno={okno}
+        setOkno={setOkno}
+        tekstSzybki={tekstSzybki}
+        setTekstSzybki={setTekstSzybki}
+        nowyBlok={nowyBlok}
+        setNowyBlok={setNowyBlok}
+        nowyNawyk={nowyNawyk}
+        setNowyNawyk={setNowyNawyk}
+        otworzNowyBlok={otworzNowyBlok}
+        rozpocznijTrening={rozpocznijTrening}
       />
     </>
   );

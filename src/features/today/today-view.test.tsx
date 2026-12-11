@@ -17,8 +17,12 @@ const {
   saveDaySummary,
   finishBlock,
   undoFinishBlock,
+  restoreOccurrence,
+  insertFromTemplate,
   toast,
 } = vi.hoisted(() => ({
+  restoreOccurrence: vi.fn(),
+  insertFromTemplate: vi.fn(),
   finishBlock: vi.fn(),
   undoFinishBlock: vi.fn(),
   setBlockStatus: vi.fn(),
@@ -58,7 +62,8 @@ vi.mock("./status-actions", () => ({
   finishBlock,
   undoFinishBlock,
   extendOccurrence: vi.fn(),
-  restoreOccurrence: vi.fn(),
+  restoreOccurrence,
+  insertFromTemplate,
 }));
 vi.mock("@/features/sport/actions", async (oryginal) => ({ ...(await oryginal<object>()), createGymSession }));
 vi.mock("next/navigation", () => ({
@@ -358,7 +363,8 @@ describe("TodayView — Przebieg dnia", () => {
   it("„Dodaj blok” otwiera okno na najbliższą pełną godzinę, a zapis odświeża stronę", async () => {
     createBlock.mockResolvedValue({ ok: true, id: "b9" });
     render(<TodayView data={dane()} name="Mejson" />);
-    await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
+    // Pierwszy to przycisk paska górnego (drugi może być w belce dnia wolnego)
+    await userEvent.click(screen.getAllByRole("button", { name: "Dodaj blok" })[0]);
     const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
     expect(within(okno).getByRole("button", { name: "Od" })).toHaveTextContent("11:00");
     await userEvent.type(within(okno).getByLabelText("Tytuł"), "Algebra");
@@ -387,7 +393,8 @@ describe("TodayView — Przebieg dnia", () => {
     act(() => {
       vi.advanceTimersByTime(75_000);
     });
-    expect(screen.getByRole("button", { name: "Zrobione: rhytm — kod" })).toBeInTheDocument();
+    // Tryb „koniec bloku”: panel „Sugestia” z „Zrobione” i „Później”
+    expect(screen.getByRole("button", { name: "Później" })).toBeInTheDocument();
     expect(refresh).not.toHaveBeenCalled();
 
     // Przeskok za północ (Warszawa): następny tik widzi inny dzień → jedno odświeżenie
@@ -396,5 +403,58 @@ describe("TodayView — Przebieg dnia", () => {
       vi.advanceTimersByTime(60_000);
     });
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("TodayView — tryby", () => {
+  it("koniec bloku: panel „Sugestia”, „Później” go chowa i zostawia „potwierdź później”", async () => {
+    const d = dane();
+    d.statusSince = "2026-11-01";
+    d.occurrences = [wyst("k1", "2026-11-17", 9 * 60, 60, "rhytm — kod")];
+    render(<TodayView data={d} name="Mejson" />);
+    expect(screen.getByText("Sugestia: zrobiony.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Później" }));
+    expect(toast).toHaveBeenCalledWith("Później zapytamy ponownie", { duration: 6000 });
+    expect(screen.queryByRole("button", { name: "Później" })).not.toBeInTheDocument();
+    expect(screen.getByText("potwierdź później")).toBeInTheDocument();
+  });
+
+  it("dzień wolny: „Na dziś” przenosi blok z planu na dziś, „Dodane” cofa przeniesienie", async () => {
+    moveOccurrence.mockResolvedValue({ ok: true });
+    restoreOccurrence.mockResolvedValue({ ok: true });
+    const d = dane();
+    d.statusSince = "2026-11-01";
+    d.occurrences = [wyst("b1", "2026-11-18", 18 * 60, 60, "Bieg 10 km")];
+    render(<TodayView data={d} name="Mejson" />);
+    expect(screen.getByText("Wolny dzień")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Na dziś" }));
+    expect(moveOccurrence).toHaveBeenCalledWith({
+      blockId: "b1",
+      date: "2026-11-18",
+      to: { date: "2026-11-17", startMin: 18 * 60 },
+      scope: "all",
+    });
+    expect(toast).toHaveBeenCalledWith("„Bieg 10 km” na dziś, 18:00–19:00", expect.objectContaining({ duration: 6000 }));
+    const dodane = screen.getByRole("button", { name: "Dodane" });
+    expect(dodane).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(dodane);
+    expect(restoreOccurrence).toHaveBeenCalledWith(
+      expect.objectContaining({ blockId: "b1", date: "2026-11-17", to: { date: "2026-11-18", startMin: 18 * 60, durationMin: 60 } }),
+    );
+    expect(await screen.findByRole("button", { name: "Na dziś" })).toBeInTheDocument();
+  });
+
+  it("dzień wolny: „Z szablonu dnia” wstawia tylko zaznaczone bloki sprzed tygodnia", async () => {
+    insertFromTemplate.mockResolvedValue({ ok: true, ids: ["x1"] });
+    const d = dane();
+    d.statusSince = "2026-11-01";
+    d.occurrences = [wyst("a", "2026-11-10", 8 * 60, 60, "Poranna rutyna"), wyst("b", "2026-11-10", 12 * 60, 90, "Wykład")];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Z szablonu dnia" }));
+    const okno = screen.getByRole("dialog", { name: "Szablon „Wtorek”" });
+    await userEvent.click(within(okno).getByRole("button", { name: "Odznacz: Wykład" }));
+    await userEvent.click(within(okno).getByRole("button", { name: "Wstaw (1)" }));
+    expect(insertFromTemplate).toHaveBeenCalledWith({ items: [{ blockId: "a", date: "2026-11-10" }] });
+    expect(toast).toHaveBeenCalledWith("Wstawiono 1 blok z szablonu „Wtorek”", expect.objectContaining({ duration: 6000 }));
   });
 });

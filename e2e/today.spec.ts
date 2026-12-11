@@ -195,25 +195,26 @@ test.describe("Dziś (web)", () => {
     );
   });
 
-  test("kwadrat nawyku „Czytanie” → odhaczony, licznik „1/1”, także po odświeżeniu", async ({
+  test("pole nawyku „Czytanie” w „04 · Nawyki” → odhaczony, licznik „1/1”, także po odświeżeniu", async ({
     page,
   }, info) => {
     await zalozPelneDzis(page, info.project.name);
     const web = page.getByTestId("web-dzis");
-    const nawyki = web.getByRole("region", { name: "Nawyki na dziś" });
-    const czytanie = nawyki.getByRole("checkbox", { name: /nawyk: Czytanie$/ });
-    await expect(czytanie).toHaveAttribute("aria-checked", "false");
-    await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("0/1");
+    // Sekcja „04 · Nawyki”: nazwa regionu z etykiety, w niej licznik „dziś n/m”
+    const nawyki = web.getByRole("region", { name: /· Nawyki · / });
+    const czytanie = nawyki.getByRole("button", { name: /^(Odhacz|Odznacz): Czytanie$/ });
+    await expect(czytanie).toHaveAttribute("aria-pressed", "false");
+    await expect(nawyki).toHaveAccessibleName(/dziś 0\/1/);
 
     const zapis = poZapisie(page);
     await czytanie.click();
-    await expect(czytanie).toHaveAttribute("aria-checked", "true");
-    await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("1/1");
+    await expect(czytanie).toHaveAttribute("aria-pressed", "true");
+    await expect(nawyki).toHaveAccessibleName(/dziś 1\/1/);
     await zapis;
 
     await page.reload();
-    await expect(czytanie).toHaveAttribute("aria-checked", "true");
-    await expect(nawyki.getByTestId("licznik-nawykow")).toHaveText("1/1");
+    await expect(czytanie).toHaveAttribute("aria-pressed", "true");
+    await expect(nawyki).toHaveAccessibleName(/dziś 1\/1/);
   });
 
   test("„Dodaj blok” → okno → zapis → blok w „Przebiegu dnia” i w bazie", async ({
@@ -222,7 +223,8 @@ test.describe("Dziś (web)", () => {
     const { userId } = await zalozPelneDzis(page, info.project.name);
     const web = page.getByTestId("web-dzis");
 
-    await web.getByRole("button", { name: "Dodaj blok", exact: true }).click();
+    // Pierwszy to przycisk paska górnego; dziś bez bloków jest też „Dodaj blok” w belce „Wolny dzień”
+    await web.getByRole("button", { name: "Dodaj blok", exact: true }).first().click();
     const okno = page.getByRole("dialog", { name: "Nowy blok" });
     await okno.getByLabel("Tytuł").fill("Algebra");
     await okno.getByRole("button", { name: "Dodaj blok" }).click();

@@ -1,39 +1,31 @@
 "use client";
 
-// Okno „Podsumuj dzień” (CMDaySummary / CMToday: .sr, .sr-h, .sugl, .mvto, .sel-t, .sel-p) na shadcn Dialog,
-// ToggleGroup i Select. Reguły: spec „Dziś v3”, sekcja „Okno „Podsumuj dzień””. Komponent tylko pokazuje i woła callbacki; zapis podpina rodzic.
+// Okno „Podsumuj dzień” (CMDaySummary: .dlg-sum, .sm-r, .tg, .chip, .sm-pick, .sm-mv; spec makiety §5) na shadcn
+// Dialog i ToggleGroup. Komponent tylko pokazuje i woła callbacki; zapis podpina rodzic.
 import { useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { Calendar, Star } from "lucide-react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DNI_PELNE, MIESIACE_DOP } from "@/features/calendar/pl";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { rowsForm } from "@/features/pages/rows-label";
 import { formatClockTime } from "@/lib/time/timezones";
+import { cn } from "@/lib/utils";
 import { blocksCountLabel } from "./model";
+import { CHIP } from "./move-dialog";
 import { moveProposals, type Busy, type Proposal } from "./slots-model";
 import type { saveDaySummary } from "./status-actions";
 import { POWODY, pendingBlocks, suggestion, type MissReason, type TodayBlock } from "./status-model";
-import { CHIP_KATEGORII } from "./today-stats";
+import { PASTEL } from "./today-stats";
 
 type Pozycja = Parameters<typeof saveDaySummary>[0]["items"][number];
 type Wybor = { s: "done" | "missed" | "move"; reason: MissReason | null; slot: number };
 
 const DNI = ["pn", "wt", "śr", "czw", "pt", "sob", "nd"];
-const CHIP_INNE = { bg: "#f4f4f5", fg: "#3f3f46" };
-// Przyciski stopki (.btng / .btn / .btnp z makiety, 32 px) na shadcn Button
-const BTN_G = "h-8 px-[11px] hover:text-foreground";
-const BTN_OBW = "h-8 border-input bg-white px-[11px] shadow-btn hover:bg-panel hover:text-foreground";
-const BTN_P = "h-8 px-[11px] shadow-[0_1px_2px_rgba(0,0,0,.18)] hover:bg-primary-hover";
-// Chip powodu jak Chip variant="solid" (zaznaczony = ciemne wypełnienie), jak dni w „Zostaw albo przenieś”
-const POWOD =
-  "h-7 rounded-[8px] border border-input bg-white px-[9px] text-foreground shadow-xs hover:bg-panel hover:text-foreground focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:shadow-none";
 
 export function DaySummaryDialog({
   blocks,
@@ -52,7 +44,7 @@ export function DaySummaryDialog({
   nowMin: number;
   clock: "24" | "12";
   evening: boolean;
-  // Kolor i skrót chipu wiersza (.it-c); bez kategorii szary chip z tytułu
+  // Kolor kropki wiersza
   categories?: CategoryRow[];
   onSave: (items: Pozycja[]) => Promise<void>;
   onClose: () => void;
@@ -69,6 +61,8 @@ export function DaySummaryDialog({
       ),
   );
   const [wybory, setWybory] = useState<Record<string, Wybor>>({});
+  // Wiersz z otwartą listą „Zmień termin” (okno robi się szersze)
+  const [zmiana, setZmiana] = useState<string | null>(null);
   // Zapis w toku: ref blokuje drugi klik w tej samej klatce, stan rysuje `disabled`
   const wToku = useRef(false);
   const [zajete, setZajete] = useState(false);
@@ -80,33 +74,23 @@ export function DaySummaryDialog({
     const pick = suggestion(b).pick;
     return { s: pick === "move" && slotyOf(b).length === 0 ? "missed" : pick, reason: null, slot: 0 };
   };
-  const ustaw = (b: TodayBlock, zmiana: Partial<Wybor>) =>
-    setWybory((w) => ({ ...w, [b.key]: { ...(w[b.key] ?? wyborOf(b)), ...zmiana } }));
+  const ustaw = (b: TodayBlock, zm: Partial<Wybor>) =>
+    setWybory((w) => ({ ...w, [b.key]: { ...(w[b.key] ?? wyborOf(b)), ...zm } }));
 
   const godz = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
   const wczoraj = addDays(today, -1);
   const dzien = (d: IsoDate) =>
-    d === today ? "dziś" : d === wczoraj ? "wczoraj" : `${DNI[weekdayOf(d) - 1]} ${Number(d.slice(8))}.${Number(d.slice(5, 7))}`;
-  const chip = (b: TodayBlock) => {
-    const k = categories.find((c) => c.id === b.categoryId) ?? null;
-    const kolor = (k && CHIP_KATEGORII[k.color.toLowerCase()]) ?? CHIP_INNE;
-    const skrot = (k?.name ?? b.title).slice(0, 2);
-    return (
-      <span
-        aria-hidden="true"
-        className="grid size-[30px] flex-none place-items-center rounded-[8px] text-xs font-semibold"
-        style={{ background: kolor.bg, color: kolor.fg }}
-      >
-        {skrot.charAt(0).toUpperCase() + skrot.slice(1)}
-      </span>
-    );
+    d === today ? "Dziś" : d === wczoraj ? "Wczoraj" : `${DNI[weekdayOf(d) - 1]} ${Number(d.slice(8))}.${Number(d.slice(5, 7))}`;
+  const kolor = (b: TodayBlock) => {
+    const k = categories.find((c) => c.id === b.categoryId);
+    return k ? (PASTEL[k.color.toLowerCase()] ?? "#c4c4cc") : "#c4c4cc";
   };
 
   const n = lista.length;
   const czeka = `${blocksCountLabel(n)} ${rowsForm(n) === "few" ? "czekają" : "czeka"} na decyzję`;
   const opis = evening
     ? `${DNI_PELNE[weekdayOf(today)]}, ${Number(today.slice(8))} ${MIESIACE_DOP[Number(today.slice(5, 7)) - 1]} · ${czeka}`
-    : `${blocksCountLabel(n)} z dziś i wczoraj ${rowsForm(n) === "few" ? "czekają" : "czeka"} na decyzję`;
+    : `${czeka} (z dziś i wczoraj)`;
 
   function wszystkoZrobione() {
     setWybory(Object.fromEntries(lista.map((b) => [b.key, { ...wyborOf(b), s: "done" as const }])));
@@ -135,135 +119,119 @@ export function DaySummaryDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[calc(100%-64px)] w-[min(680px,calc(100vw-32px))] flex-col gap-0 p-0 text-sm sm:max-w-none">
-        <div className="flex-none px-6 pt-6 pr-14 pb-4">
-          <DialogTitle className="m-0">Podsumuj dzień</DialogTitle>
-          <DialogPrimitive.Description className="m-0 mt-1 text-sm text-muted-foreground">{opis}</DialogPrimitive.Description>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-6 pb-5">
-          {lista.map((b) => {
-            const w = wyborOf(b);
-            const sloty = slotyOf(b);
-            const sug = suggestion(b);
-            const cel = sloty[w.slot];
-            return (
-              // .sr: wiersz bloku; chipy, sugestia i „Na” wcięte o 40 px pod tytuł
-              <div key={b.key} className="flex flex-col gap-2 rounded-[12px] border border-[#f0f0f2] p-3">
-                <div className="flex items-center gap-2.5">
-                  {chip(b)}
-                  <span className="min-w-0 flex-1">
-                    <b className="block overflow-hidden font-medium text-ellipsis whitespace-nowrap text-[#18181b]">
-                      {b.title}
-                    </b>{" "}
-                    <span className="block overflow-hidden text-xs text-ellipsis whitespace-nowrap text-[#71717a] tabular-nums">
-                      {`${dzien(b.day)} ${godz(b.startMin)}–${godz(b.startMin + b.durationMin)}${b.tasksTotal > 0 ? ` · ${b.tasksDone}/${b.tasksTotal} zadań` : ""}`}
-                    </span>
-                  </span>
-                  <ToggleGroup
-                    type="single"
-                    aria-label={`Status: ${b.title}`}
-                    value={w.s}
-                    // Pojedynczy ToggleGroup pozwala odznaczyć wybór (""), a status musi zostać
-                    onValueChange={(s) => s && ustaw(b, { s: s as Wybor["s"] })}
-                    spacing={0.5}
-                    className="flex-none rounded-[9px] bg-[#f0f0f2] p-[3px]"
-                  >
-                    {[
-                      { value: "done", label: "Zrobione" },
-                      { value: "missed", label: "Niezrobione" },
-                      ...(sloty.length > 0 ? [{ value: "move", label: "Przenieś" }] : []),
-                    ].map((o) => (
-                      <ToggleGroupItem
-                        key={o.value}
-                        value={o.value}
-                        className="h-[26px] rounded-[7px] px-2.5 text-xs text-[#52525b] hover:bg-transparent hover:text-[#18181b] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:bg-white data-[state=on]:text-[#18181b] data-[state=on]:shadow-[0_1px_2px_rgba(0,0,0,.08)]"
-                      >
-                        {o.label}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                </div>
-                <span className="flex items-center gap-1.5 pl-10 text-xs text-[#7a5a06]">
-                  <Star size={12} aria-hidden="true" />
-                  {`Sugestia: ${sug.verdict} — ${sug.detail}`}
-                </span>
-                {w.s === "missed" && (
-                  <ToggleGroup
-                    type="single"
-                    aria-label="Powód"
-                    value={w.reason ?? ""}
-                    // Drugi klik w wybrany powód odznacza go ("" = bez powodu)
-                    onValueChange={(r) => ustaw(b, { reason: (r || null) as MissReason | null })}
-                    spacing={1.5}
-                    className="flex-wrap pl-10"
-                  >
-                    {(Object.keys(POWODY) as MissReason[]).map((r) => (
-                      <ToggleGroupItem key={r} value={r} className={POWOD}>
-                        {POWODY[r]}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                )}
-                {w.s === "move" && cel && (
-                  // .mvto: „Na” + .sel-t z wybraną propozycją; lista .sel-p w portalu nad oknem (z-[70])
-                  <div className="flex items-center gap-2 pl-10">
-                    <span className="block text-xs font-medium text-[#52525b]">Na</span>
-                    <Select value={String(w.slot)} onValueChange={(v) => ustaw(b, { slot: Number(v) })}>
-                      <SelectTrigger
-                        aria-label={`Przenieś „${b.title}” na: ${cel.label}`}
-                        className="min-h-10 min-w-0 flex-1 gap-2.5 rounded-[10px] border-[#e4e4e7] bg-white px-2.5 py-1.5 text-left text-[#18181b] shadow-none hover:border-[#c4c4cc] aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] data-[size=default]:h-auto"
-                      >
-                        <Calendar size={14} aria-hidden="true" className="flex-none text-[#71717a]" />
-                        {/* Bez SelectValue: wyzwalacz pokazuje termin w dwóch liniach (.sel-t), nie kopię opcji */}
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <b className="truncate text-[13px] font-medium tabular-nums">{cel.label}</b>
-                          <span className="truncate text-[11px] leading-[14px] text-[#71717a]">{cel.why}</span>
-                        </span>
-                      </SelectTrigger>
-                      <SelectContent
-                        aria-label="Wolne terminy"
-                        position="popper"
-                        align="start"
-                        sideOffset={6}
-                        collisionPadding={8}
-                        className="z-[70] rounded-[12px] border-[#e4e4e7] bg-white text-[#18181b] shadow-[0_14px_34px_rgba(16,24,40,.16)] data-[side=bottom]:translate-y-0"
-                      >
-                        <SelectGroup>
-                          <SelectLabel className="px-2 pt-1.5 pb-1 text-[11px] font-medium text-[#71717a]">
-                            Wolne terminy w kalendarzu
-                          </SelectLabel>
-                          {sloty.map((p, i) => (
-                            <SelectItem
-                              key={`${p.date}:${p.startMin}`}
-                              value={String(i)}
-                              // Ptaszek zielony z makiety; `!`, bo shadcn barwi svg na szaro regułą o wyższej specyficzności
-                              className="cursor-pointer rounded-[8px] py-[7px] pl-2 text-[#18181b] focus:bg-[#f4f4f5] focus:text-[#18181b] data-[state=checked]:bg-[#f4f4f5] [&_svg]:text-[#2f5239]!"
-                            >
-                              {/* Termin w dwóch liniach (.sel-p): własna kolumna zamiast nadpisywania spanu Radix */}
-                              <span className="flex min-w-0 flex-col">
-                                <b className="truncate text-[13px] font-medium tabular-nums">{p.label}</b>{" "}
-                                <span className="truncate text-[11px] leading-[14px] text-[#71717a]">{p.why}</span>
-                              </span>
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
+      <DialogContent
+        className={cn(
+          "flex max-h-[calc(100vh-48px)] w-[560px] flex-col gap-2.5 overflow-auto p-6 transition-[width] duration-300 ease-[cubic-bezier(.16,1,.3,1)] sm:max-w-[calc(100vw-48px)]",
+          zmiana && "w-[900px]",
+        )}
+      >
+        <DialogTitle className="text-lg leading-6 font-medium tracking-[-.01em]">Podsumuj dzień</DialogTitle>
+        <DialogPrimitive.Description className="m-0 mb-1.5 text-sm text-[#6b6b73]">{opis}</DialogPrimitive.Description>
+        {n === 0 ? (
+          <p className="my-3 text-sm text-[#71717a]">Nic nie czeka na potwierdzenie.</p>
+        ) : (
+          <ul className="m-0 mt-1 flex list-none flex-col p-0">
+            {lista.map((b) => {
+              const w = wyborOf(b);
+              const sloty = slotyOf(b);
+              const sug = suggestion(b);
+              const cel = sloty[w.slot];
+              const meta = `${dzien(b.day)} ${godz(b.startMin)}–${godz(b.startMin + b.durationMin)}${b.tasksTotal > 0 ? ` · ${b.tasksDone}/${b.tasksTotal} zadań` : ""}`;
+              return (
+                // .sm-r
+                <li key={b.key} className="flex flex-col gap-2 border-t border-black/[.07] py-3 first:border-t-0">
+                  <div className="flex min-w-0 items-baseline gap-2">
+                    <i aria-hidden="true" className="size-2 flex-none self-center rounded-[3px]" style={{ background: kolor(b) }} />
+                    <b className="font-medium whitespace-nowrap">{b.title}</b>
+                    <span className="truncate font-mono text-[11.5px] text-[#71717a] tabular-nums">{meta}</span>
                   </div>
-                )}
-              </div>
-            );
-          })}
-          {n === 0 && <p className="m-0 text-sm text-muted-foreground">Nic nie czeka na potwierdzenie.</p>}
-        </div>
-        <div className="flex flex-none flex-wrap items-center justify-end gap-2 rounded-b-[13px] border-t border-border bg-panel px-6 py-4">
-          <Button type="button" variant="ghost" onClick={wszystkoZrobione} className={`${BTN_G} mr-auto`}>
-            Resztę oznacz jako zrobione
-          </Button>
-          <Button type="button" variant="outline" onClick={onClose} className={BTN_OBW}>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      aria-label={`Status: ${b.title}`}
+                      value={w.s}
+                      // Pojedynczy ToggleGroup pozwala odznaczyć wybór (""), a status musi zostać
+                      onValueChange={(s) => s && ustaw(b, { s: s as Wybor["s"] })}
+                    >
+                      <ToggleGroupItem value="done" className="h-8 px-3">
+                        Zrobione
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="missed" className="h-8 px-3">
+                        Niezrobione
+                      </ToggleGroupItem>
+                      {sloty.length > 0 && (
+                        <ToggleGroupItem value="move" className="h-8 px-3">
+                          Przenieś
+                        </ToggleGroupItem>
+                      )}
+                    </ToggleGroup>
+                    <span className="text-[12.5px] text-[#71717a]">{`Sugestia: ${sug.verdict} — ${sug.detail}`}</span>
+                  </div>
+                  {w.s === "missed" && (
+                    <ToggleGroup
+                      type="single"
+                      aria-label={`Powód: ${b.title}`}
+                      value={w.reason ?? ""}
+                      // Drugi klik w wybrany powód odznacza go ("" = bez powodu)
+                      onValueChange={(r) => ustaw(b, { reason: (r || null) as MissReason | null })}
+                      spacing={1.5}
+                      className="flex-wrap"
+                    >
+                      {(Object.keys(POWODY) as MissReason[]).map((r) => (
+                        <ToggleGroupItem key={r} value={r} className={CHIP}>
+                          {POWODY[r]}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  )}
+                  {w.s === "move" && cel && zmiana !== b.key && (
+                    <div className="flex items-center gap-2 text-[13px]">
+                      <span className="kk">Na</span>
+                      <b className="font-medium whitespace-nowrap tabular-nums">{cel.label}</b>
+                      <Button type="button" variant="ghost" size="sm" className="h-8 px-3" onClick={() => setZmiana(b.key)}>
+                        Zmień termin
+                      </Button>
+                    </div>
+                  )}
+                  {w.s === "move" && zmiana === b.key && (
+                    <div role="group" aria-label={`Wolne terminy: ${b.title}`} className="grid grid-cols-3 gap-1.5">
+                      {sloty.map((p, i) => (
+                        <button
+                          key={`${p.date}:${p.startMin}`}
+                          type="button"
+                          aria-pressed={i === w.slot}
+                          onClick={() => {
+                            ustaw(b, { slot: i });
+                            setZmiana(null);
+                          }}
+                          className={cn(
+                            "flex cursor-pointer flex-col items-start gap-0.5 rounded-md border border-black/[.07] bg-white px-2 py-1.5 text-left whitespace-nowrap transition-colors outline-none hover:bg-black/[.03] focus-visible:shadow-focus",
+                            i === w.slot && "border-[#18181b] shadow-[inset_0_0_0_1px_#18181b]",
+                          )}
+                        >
+                          <b className="text-[12.5px] font-medium tabular-nums">{p.label}</b>
+                          <small className="text-[11.5px] text-[#71717a]">{p.why}</small>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div className="mt-2 flex items-center gap-2">
+          {n > 0 && (
+            <Button type="button" variant="ghost" onClick={wszystkoZrobione}>
+              Resztę oznacz jako zrobione
+            </Button>
+          )}
+          <span className="flex-1" />
+          <Button type="button" variant="outline" onClick={onClose}>
             Później
           </Button>
-          <Button type="button" onClick={zapisz} disabled={zajete || n === 0} className={BTN_P}>
+          <Button type="button" onClick={zapisz} disabled={zajete || n === 0}>
             {`Zapisz (${n})`}
           </Button>
         </div>

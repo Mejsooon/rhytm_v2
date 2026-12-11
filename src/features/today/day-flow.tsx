@@ -3,15 +3,14 @@
 // „02 · Przebieg dnia” (CMTodayFlow: .lg-o, .lg-bar, .lg, .lg-r, .lg-x, .lg-pop; spec makiety §3):
 // pasek 06–24, tabela bloków, nawyków i snu według godzin, rozwijane zadania (otwarty jeden blok),
 // ✓/× potwierdzania, „Zakończ” i „⋯” trwającego bloku, „Przenieś” bloków w planie i niezrobionych.
-// Okno „Zakończyć „{blok}”?” (FinishDialog) też tu. Zapis podpina rodzic (today-view).
-import { useEffect, useState } from "react";
+// Zapis podpina rodzic (today-view); okno „Zakończyć…?” jest w finish-dialog.tsx.
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, Ellipsis, X } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,18 +20,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import { minutesNow } from "@/features/calendar/load-calendar";
-import { DNI_SKROT } from "@/features/calendar/pl";
-import { weekdayOf } from "@/features/calendar/view-range";
 import type { TaskRow } from "@/features/tasks/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import type { FinishTarget, FlowRow, flowBar } from "./flow-model";
+import type { FlowRow, flowBar } from "./flow-model";
 import { moveProposals, type Busy, type Proposal } from "./slots-model";
-import type { TodayBlock } from "./status-model";
+import { suggestion, type TodayBlock } from "./status-model";
 import { PASTEL } from "./today-stats";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -43,7 +38,7 @@ export const przedCzasem = (s: number) =>
 // .btn.s z makiety (32 px, px 12) na shadcn Button
 const BTN_S = "h-8 rounded-md px-3 text-sm shadow-xs";
 // .ck: kwadratowy checkbox 16 px (nawyk, zadanie)
-const CK =
+export const CK =
   "grid size-4 flex-none cursor-pointer place-content-center rounded-[4px] border border-[#e4e4e7] bg-white p-0 text-transparent shadow-xs outline-none focus-visible:border-[#3f7350] focus-visible:shadow-[0_0_0_3px_rgba(63,115,80,.25)] aria-pressed:border-[#3f7350] aria-pressed:bg-[#3f7350] aria-pressed:text-white";
 
 // Ikona stanu wiersza (.lst): kółko 16 px
@@ -104,6 +99,11 @@ export function DayFlow({
   onExtend,
   onSkip,
   onMove,
+  onLater,
+  num = "02",
+  banner = null,
+  empty = false,
+  onAdd,
 }: {
   rows: FlowRow[];
   bar: ReturnType<typeof flowBar>;
@@ -126,6 +126,14 @@ export function DayFlow({
   onExtend: (b: TodayBlock) => void;
   onSkip: (b: TodayBlock) => void;
   onMove: (b: TodayBlock, p: Proposal) => void;
+  // „Później” w panelu „Sugestia” bloku, który właśnie się skończył (tryb „koniec bloku”)
+  onLater: (key: string) => void;
+  // Numer sekcji (nowe konto przesuwa numerację o 1) i belka trybu (wieczór, dzień wolny) nad tabelą
+  num?: string;
+  banner?: ReactNode;
+  // Nowe konto: zamiast tabeli stan pusty z „Dodaj blok”
+  empty?: boolean;
+  onAdd: () => void;
 }) {
   // Rozwinięty blok: undefined = domyślnie trwający (jeśli ma zadania), null = żaden
   const [otwarty, setOtwarty] = useState<string | null | undefined>(undefined);
@@ -160,7 +168,7 @@ export function DayFlow({
     <section aria-labelledby="lg-t" className="relative rounded-[12px] border border-black/[.07] bg-white shadow-xs">
       <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
         <span className="kk whitespace-nowrap" id="lg-t">
-          :: 02 · <b>Przebieg dnia</b> · {summary}
+          :: {num} · <b>Przebieg dnia</b> · {empty ? "brak bloków" : summary}
         </span>
         <Link href="/kalendarz" className="kk text-[#71717a] underline hover:text-[#18181b]">
           Kalendarz →
@@ -196,13 +204,39 @@ export function DayFlow({
         </div>
       </div>
 
+      {banner}
+
+      {empty ? (
+        // Nowe konto (CMEmptyToday .emp)
+        <div className="flex flex-col items-start gap-1.5 px-6 py-5">
+          <span className="kk">Nic teraz nie trwa</span>
+          <b className="text-[15px] font-semibold">Zaplanuj pierwszy blok</b>
+          <p className="m-0 max-w-[520px] text-[13.5px] text-[#71717a]">
+            Tutaj zobaczysz, co robisz, ile zostało i listę zadań na ten blok. Bloki, nawyki i sen ułożą się w jedną tabelę
+            według godzin.
+          </p>
+          <div className="mt-1.5 flex items-center gap-2">
+            <Button className="h-9 rounded-md px-4 shadow-none" onClick={onAdd}>
+              Dodaj blok
+            </Button>
+            <span className="text-[13px] text-[#71717a]">
+              albo wciśnij{" "}
+              <kbd className="rounded-[4px] border border-black/10 bg-white px-1 font-mono text-[10.5px] text-[#52525b]">Ctrl ⇧ K</kbd>{" "}
+              i wpisz „bieg 10 km jutro 7:00”
+            </span>
+          </div>
+        </div>
+      ) : (
       <ol aria-label="Plan dnia w kolejności godzin" className="m-0 list-none px-0 pt-1 pb-2">
         {rows.map((r, k) => {
           const b = r.block;
           const lista = b ? zadaniaBloku(b) : [];
           const ma = lista.length > 0;
+          // Blok, który właśnie się skończył: rozwinięcie z panelem „Sugestia” także bez zadań
+          const pyta = r.state === "ask" && b !== null;
+          const rozw = ma || pyta;
           const zrobione = lista.filter((t) => t.done).length;
-          const otw = ma && (otwarty === undefined ? r.state === "running" : otwarty === r.key);
+          const otw = rozw && (otwarty === undefined ? r.state === "running" || pyta : otwarty === r.key);
           const nawyk = r.kind === "habit";
           const zrobionyNawyk = r.state === "habitDone";
           const live = r.state === "running";
@@ -215,9 +249,8 @@ export function DayFlow({
             : notes[r.key]
               ? `${r.next} · ${notes[r.key]}`
               : r.next;
-          // „ask” (blok skończył się przed chwilą) też z ✓/×, dopóki nie ma panelu „Sugestia” w rozwinięciu
-          const doPotwierdzenia = r.state === "pending" || r.state === "ask";
-          const przenies = b && (r.state === "planned" || r.state === "missed" || doPotwierdzenia);
+          const doPotwierdzenia = r.state === "pending";
+          const przenies = b && (r.state === "planned" || r.state === "missed" || doPotwierdzenia || pyta);
           return (
             <li
               key={r.key}
@@ -266,14 +299,14 @@ export function DayFlow({
 
               <button
                 type="button"
-                aria-expanded={ma ? otw : undefined}
+                aria-expanded={rozw ? otw : undefined}
                 onClick={() => {
                   if (nawyk) onToggleHabit(r.habitId!);
-                  else if (ma) setOtwarty(otw ? null : r.key);
+                  else if (rozw) setOtwarty(otw ? null : r.key);
                 }}
                 className={cn(
                   "flex min-w-0 cursor-default items-center gap-2.5 border-0 bg-transparent p-0 text-left outline-none focus-visible:shadow-focus",
-                  (ma || nawyk) && "cursor-pointer",
+                  (rozw || nawyk) && "cursor-pointer",
                 )}
               >
                 <b
@@ -294,7 +327,7 @@ export function DayFlow({
                   />
                   {r.sub}
                 </span>
-                {ma && (
+                {rozw && (
                   <ChevronDown
                     size={14}
                     aria-hidden="true"
@@ -385,7 +418,7 @@ export function DayFlow({
               </span>
 
               {/* Rozwinięcie zadań (.lg-x): wysokość 0fr → 1fr; zwinięte jest nieaktywne dla klawiatury */}
-              {ma && (
+              {rozw && (
                 <div
                   inert={!otw}
                   className={cn(
@@ -394,7 +427,7 @@ export function DayFlow({
                   )}
                 >
                   <div className="min-h-0 overflow-hidden">
-                    <ul className="m-0 flex list-none flex-col gap-2 p-0 pt-0.5 pb-3">
+                    <ul className={cn("m-0 flex list-none flex-col gap-2 p-0 pt-0.5 pb-3", !ma && "hidden")}>
                       {lista.map((t) => (
                         <li
                           key={t.id}
@@ -413,6 +446,24 @@ export function DayFlow({
                         </li>
                       ))}
                     </ul>
+                    {pyta && (
+                      // Panel „Sugestia” (.lg-ask): blok skończył się przed chwilą i czeka na decyzję
+                      <div className="mb-3.5 flex items-center gap-2 rounded-lg border border-[rgba(208,138,42,.35)] bg-[rgba(208,138,42,.07)] py-2 pr-2 pl-3 text-[13px] text-[#7a5a06]">
+                        <span className="flex-1">
+                          <b className="font-semibold">Sugestia: {suggestion(b).verdict}.</b>{" "}
+                          {suggestion(b).detail.charAt(0).toUpperCase() + suggestion(b).detail.slice(1)}.
+                        </span>
+                        <Button size="sm" className={cn(BTN_S, "shadow-none")} onClick={() => onConfirm(b)}>
+                          Zrobione
+                        </Button>
+                        <Button size="sm" variant="outline" className={BTN_S} onClick={() => onReject(b)}>
+                          Niezrobione…
+                        </Button>
+                        <Button size="sm" variant="ghost" className={cn(BTN_S, "shadow-none")} onClick={() => onLater(r.key)}>
+                          Później
+                        </Button>
+                      </div>
+                    )}
                     {wszystkie && b && (
                       <div className="mb-3.5 flex items-center gap-3 rounded-lg border border-[rgba(63,115,80,.25)] bg-[rgba(63,115,80,.06)] py-2 pr-2 pl-3 text-[13px] text-[#2f5239]">
                         <span className="flex-1">Wszystkie zadania zrobione. Zakończyć blok {przedCzasem(zostalo)}?</span>
@@ -440,6 +491,7 @@ export function DayFlow({
           );
         })}
       </ol>
+      )}
     </section>
   );
 }
@@ -517,140 +569,5 @@ function PrzeniesPopover({
         </Link>
       </PopoverContent>
     </Popover>
-  );
-}
-
-export type FinishChoice = {
-  // Zadania odhaczone w oknie (zapisuje rodzic przez toggleTask przed finishBlock)
-  checked: string[];
-  rest: "tomorrow" | "next" | "drop";
-  status: "done" | "partial" | "missed";
-};
-
-const dzienKrotko = (d: IsoDate) => `${DNI_SKROT[weekdayOf(d)]} ${Number(d.slice(8))}.${d.slice(5, 7)}`;
-
-// Okno „Zakończyć „{blok}”?” (makieta: .dlg, .rg, .tg, .dlg-ok)
-export function FinishDialog({
-  block,
-  tasks,
-  total,
-  leftSec,
-  targets,
-  onSubmit,
-  onClose,
-}: {
-  block: TodayBlock;
-  // Niezrobione zadania z chwili otwarcia
-  tasks: TaskRow[];
-  total: number;
-  leftSec: number;
-  targets: { tomorrow: FinishTarget | null; next: FinishTarget | null };
-  onSubmit: (c: FinishChoice) => void;
-  onClose: () => void;
-}) {
-  const [odhaczone, setOdhaczone] = useState<string[]>([]);
-  const [reszta, setReszta] = useState<FinishChoice["rest"]>(
-    targets.tomorrow ? "tomorrow" : targets.next ? "next" : "drop",
-  );
-  const [status, setStatus] = useState<FinishChoice["status"]>("partial");
-  const zostalo = tasks.length - odhaczone.length;
-  const wszystkie = zostalo === 0;
-  const opcje: { v: FinishChoice["rest"]; t: string; m: string; off: boolean }[] = [
-    {
-      v: "tomorrow",
-      t: "Przenieś na jutro",
-      m: targets.tomorrow ? `${dzienKrotko(targets.tomorrow.day)} · trafią do zadań dnia` : "Jutro nie ma bloku tej kategorii",
-      off: !targets.tomorrow,
-    },
-    {
-      v: "next",
-      t: "Dołącz do następnego bloku",
-      m: targets.next ? `${dzienKrotko(targets.next.day)} · ${targets.next.title}` : "Brak następnego bloku tej kategorii",
-      off: !targets.next,
-    },
-    { v: "drop", t: "Usuń z planu", m: "Zadania znikną, blok zostanie", off: false },
-  ];
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent aria-describedby="zak-d" className="flex w-[480px] flex-col gap-2.5 sm:max-w-[480px]">
-        <DialogTitle className="text-lg leading-6 font-medium tracking-[-.01em]">Zakończyć „{block.title}”?</DialogTitle>
-        <p id="zak-d" className="m-0 mb-1.5 text-sm text-[#6b6b73]">
-          {wszystkie ? "Wszystkie zadania zrobione" : `${zostalo} z ${total} zadań niezrobione`} · kończysz {przedCzasem(leftSec)}.
-        </p>
-        <span className="kk">Niezrobione zadania · odhacz, jeśli jednak zrobione</span>
-        <ul className="m-0 mb-1.5 flex list-none flex-col gap-2 p-0">
-          {tasks.map((t) => {
-            const on = odhaczone.includes(t.id);
-            return (
-              <li key={t.id} className={cn("flex items-center gap-2 text-sm", on && "text-[#a1a1aa] line-through")}>
-                <button
-                  type="button"
-                  className={CK}
-                  aria-pressed={on}
-                  aria-label={`${on ? "Odznacz" : "Odhacz"}: ${t.title}`}
-                  onClick={() => setOdhaczone(on ? odhaczone.filter((x) => x !== t.id) : [...odhaczone, t.id])}
-                >
-                  <Check size={14} aria-hidden="true" />
-                </button>
-                {t.title}
-              </li>
-            );
-          })}
-        </ul>
-        {wszystkie ? (
-          <p className="m-0 flex items-center gap-2 rounded-lg bg-[rgba(63,115,80,.08)] px-3 py-2.5 text-sm text-[#2f5239]">
-            <Check size={14} aria-hidden="true" />
-            Wszystkie zadania zrobione, blok zapiszemy jako zrobiony.
-          </p>
-        ) : (
-          <div className="flex flex-col gap-2.5">
-            <span className="kk">Co z resztą?</span>
-            <RadioGroup
-              aria-label="Co z niezrobionymi zadaniami"
-              value={reszta}
-              onValueChange={(v) => setReszta(v as FinishChoice["rest"])}
-              className="mb-1.5 gap-1.5"
-            >
-              {opcje.map((o) => (
-                <label
-                  key={o.v}
-                  className={cn(
-                    "flex cursor-pointer items-start gap-2.5 rounded-lg border border-black/[.07] bg-white px-3 py-2.5 hover:bg-black/[.02] has-data-[state=checked]:border-[#18181b]",
-                    o.off && "cursor-not-allowed opacity-50",
-                  )}
-                >
-                  <RadioGroupItem value={o.v} disabled={o.off} className="mt-0.5" />
-                  <span>
-                    <b className="block text-sm font-medium whitespace-nowrap">{o.t}</b>
-                    <small className="mt-0.5 block text-[12.5px] whitespace-nowrap text-[#71717a]">{o.m}</small>
-                  </span>
-                </label>
-              ))}
-            </RadioGroup>
-            <span className="kk">Zapisz blok jako</span>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              aria-label="Status bloku"
-              value={status}
-              onValueChange={(v) => v && setStatus(v as FinishChoice["status"])}
-              className="self-start"
-            >
-              <ToggleGroupItem value="partial" className="h-8 px-3">Częściowo</ToggleGroupItem>
-              <ToggleGroupItem value="done" className="h-8 px-3">Zrobiony</ToggleGroupItem>
-              <ToggleGroupItem value="missed" className="h-8 px-3">Niezrobiony</ToggleGroupItem>
-            </ToggleGroup>
-          </div>
-        )}
-        <div className="mt-2 flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>
-            Wróć
-          </Button>
-          <Button onClick={() => onSubmit({ checked: odhaczone, rest: reszta, status: wszystkie ? "done" : status })}>
-            {wszystkie ? "Zakończ jako zrobiony" : "Zakończ blok"}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
