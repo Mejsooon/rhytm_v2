@@ -49,18 +49,20 @@ Reguły:
 2. **Siłownia:** „Oznacz jako zrobiony”, „Zapisz wynik” i „Zacznij trening” prowadzą do wpisu treningu (okno „Zapisz wynik” jest tylko dla biegu). Inny sport otwiera swoje okno z danymi planu. Koszt: mały.
 3. **Dni do wyboru w „przenieś”:** najbliższe 6 dni od jutra, jak okno na Dziś, a nie tylko reszta tygodnia (w niedzielę lista byłaby pusta). Opis: „Trening wróci do planu w wybranym dniu.” Godzina zostaje ta sama. Koszt: jedna linia.
 4. **„Wydłuż do X km”** zwiększa dystans najbliższego pod koniec tygodnia zaplanowanego biegu o brakujące kilometry i proporcjonalnie wydłuża blok; toast z „Cofnij”. Bez takiego biegu przycisk brzmi „Zaplanuj bieg”. Gdy cel km jest wyłączony, karta liczy treningi i proponuje „Zaplanuj trening”. Gdy oba cele są wyłączone, karta pokazuje sam tydzień. Koszt: mały.
-5. **Plan biegu po zapisie wyniku** nie jest zachowywany (wynik nadpisuje dystans i czas), jak dziś. Plan tempa = długość bloku / dystans. Koszt: dwie kolumny, gdyby porównanie plan–wynik było potrzebne później.
+5. **Plan biegu po zapisie wyniku** nie jest zachowywany (wynik nadpisuje dystans i czas), jak dziś. Plan tempa = długość bloku / dystans, dlatego szacowany czas w oknie planu jest co do minuty, a nie co 5 minut. Koszt: dwie kolumny, gdyby porównanie plan–wynik było potrzebne później.
 6. **Zmiana terminu** działa w oknie „Zmień termin” dla każdego rodzaju (makieta dla biegu i innego sportu odsyła toastem do Kalendarza). Koszt: brak.
 7. **Usuwanie** bez pytania, z „Cofnij” (odroczone usunięcie, wzór z Kalendarza). Koszt: zamknięcie karty w trakcie toastu = usunięte.
 8. **Wariant „Twój sport”** włącza się, gdy w ustawieniach nie ma biegu ani siłowni. „Nowe figury” i „Ostatnia figura” nie mają danych, więc zamiast nich są: śr. trudność i ostatnia sesja z notatką. Przycisk „Statystyki biegu” jest wtedy ukryty. Koszt: kosmetyka.
 9. **Szukaj treningów** otwiera Ctrl K z zakresem Sport. Skrót `P` poza polami tekstowymi otwiera „Zaplanuj trening”.
-10. **Liczby tylko z danych.** Gdy nie ma z czym porównać, nie ma znaczka. „Najlepszy miesiąc od …” liczymy z rekordów; bez danych podpisu nie ma.
+10. **Liczby tylko z danych.** Gdy nie ma z czym porównać, nie ma znaczka. W trwającym miesiącu znaczek pokazuje tylko wzrost, bo niepełny miesiąc to nie spadek. „Najlepszy miesiąc od …” pomijamy. Koszt: kosmetyka.
 11. **Statystyki biegu** dotyczą bieżącego miesiąca i 8 tygodni, rekordy całej historii. W górnym pasku jest dzwonek, a główną akcją „Zapisz bieg” (w makiecie został tam pasek z Dziś). „Najszybsze 10 km” = czas biegu o długości 9,8–10,4 km, jak dziś. „Spokojne” = bez interwałów, tempa i zawodów.
 12. **Zapis na bieżąco we wpisie siłowni zostaje** (serie trafiają do bazy podczas pisania), żeby odświeżenie nie kasowało pracy. Szczegóły w sekcji „Wpis siłowni a plan”. Koszt: jedna kolumna.
 13. **Data, start i czas trwania** wpisuje się ręcznie; domyślnie z planu, a bez planu dziś, z czasem trwania oszacowanym z szablonu (serie, przerwy, 5 min rozgrzewki) i końcem „teraz”. Blok wystąpienia szablonu w Kalendarzu i na osi „trwa” ma nadal 90 minut, jak dziś. Zmiana szablonu przy wpisanych seriach wymaga potwierdzenia.
 14. **Przełącznik szablonu** ma opis „dzisiejsze ćwiczenia i liczba serii staną się planem na następny raz”, domyślnie wyłączony (w makiecie włączony), bo jednorazowa zmiana nie powinna po cichu przerabiać szablonu. Bez szablonu zamiast niego jest „Zapisz jako szablon”. Koszt: jedna wartość domyślna.
 15. **Przerwa w szablonie** zostaje jako pole i wchodzi do szacowanego czasu; zdanie o minutniku znika.
 16. **„Cel na ostatnią serię”** liczy istniejące `nextGoal`; bez danych karta go nie pokazuje.
+17. **Historia pokazuje jeden miesiąc** (lista i kalendarz), ze strzałkami ‹ › i „Dziś”, których makieta nie ma; szukanie obejmuje całą historię. Koszt: mały.
+18. **Godzina startu szablonu** zostaje w edycji, choć makieta jej nie ma, bo z niej bierze się godzina planu. Koszt: jedno pole.
 
 ## Wpis siłowni a plan
 
@@ -68,7 +70,7 @@ Reguły:
 - Porzucony szkic pokazuje się na ekranie Sport jako jedna linia „Niedokończony wpis: Push · 17.11” z „Dokończ” i „Odrzuć”.
 - **„Anuluj”** przy wpisanych seriach pyta „Odrzucić trening?”. Szkic jest usuwany. Trening zaplanowany wcześniej (`draft = false`) zostaje w planie z terminem, a jego serie wracają do pustych serii z szablonu.
 - **„Zapisz trening”** zdejmuje `draft`, ustawia `completed`, start i koniec z wpisanej daty, startu i czasu trwania.
-- **Który dzień planu zamyka wpis:** przy zapisie, jeśli szablon wypada w dniu wpisu i ten dzień nie ma jeszcze sesji, `template_date` = dzień wpisu; w przeciwnym razie zostaje dzień, z którego wpis otwarto, o ile data się nie zmieniła; inaczej `null`. Drugi wpis z tego samego szablonu jednego dnia jest osobnym treningiem bez `template_date`.
+- **Który dzień planu zamyka wpis:** przy zapisie, jeśli szablon wypada w dniu wpisu i ten dzień nie ma jeszcze sesji, `template_date` = dzień wpisu; w przeciwnym razie zostaje dzień planu, z którego wpis otwarto (trening z czwartku zrobiony w środę zamyka czwartek). Trening zaplanowany wcześniej zachowuje swój dzień zawsze. Drugi wpis z tego samego szablonu jednego dnia jest osobnym treningiem bez `template_date`.
 - **Edycja zakończonego treningu** działa jak dziś: zapis na bieżąco i „Gotowe”, bez „Anuluj”.
 
 ## Pułapki w obecnym kodzie (z recenzji, do uwzględnienia w planie)
