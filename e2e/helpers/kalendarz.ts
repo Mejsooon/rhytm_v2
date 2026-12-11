@@ -129,7 +129,7 @@ export async function kliknijSlot(page: Page, dzien: string, minuta: number) {
 export const akcjaZapisu = (o: Response) =>
   o.request().method() === "POST" &&
   o.request().headers()["next-action"] !== undefined &&
-  o.request().postData() !== "[]";
+  (process.env.DIAG_STARE === "1" || o.request().postData() !== "[]");
 
 // Czeka na zakończenie zapisu (całą odpowiedź, razem z odświeżonymi danymi), żeby odświeżenie strony go nie ucięło
 export async function poZapisie(page: Page) {
