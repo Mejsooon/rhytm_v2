@@ -338,8 +338,26 @@ export function CalendarView({
     const zmiana: CalendarChange = (d) => {
       if (plan?.kind === "updateBlock") {
         const p = plan.patch;
+        // Jednorazowy blok na inny dzień: status i zadania idą za nim (jak w actions.ts)
+        const staraData = blok?.start_local.slice(0, 10);
+        const przeniesiony =
+          !o.recurring && !!p.date && !!staraData && p.date !== staraData;
         return {
           ...d,
+          statuses: przeniesiony
+            ? d.statuses.map((w) =>
+                w.blockId === o.blockId && w.date === staraData
+                  ? { ...w, date: p.date! }
+                  : w,
+              )
+            : d.statuses,
+          tasks: przeniesiony
+            ? d.tasks.map((z) =>
+                z.block_id === o.blockId
+                  ? { ...z, occurrence_date: p.date!, due_date: p.date! }
+                  : z,
+              )
+            : d.tasks,
           blocks: d.blocks.map((b) =>
             b.id !== o.blockId
               ? b

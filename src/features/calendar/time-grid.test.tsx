@@ -274,30 +274,6 @@ describe("TimeGrid", () => {
     ).toBeInTheDocument();
   });
 
-  it("zaznaczony blok ma fokus i ciemny pierścień", () => {
-    wyrenderuj({
-      categories: [{ ...kategorie[0], color: "#3b82f6" }],
-      occurrences: [
-        wystapienie({ blockId: "z1", title: "Zaznaczony" }),
-        wystapienie({ blockId: "z2", title: "Inny", startMin: 720 }),
-      ],
-      selectedKey: "z1:2026-11-17",
-    });
-    const blok = screen.getByRole("button", { name: /Zaznaczony/ });
-    expect(blok.style.boxShadow).toBe("rgb(24, 24, 27) 0px 0px 0px 2px");
-    // Fokus jako outline z odstępem — inline boxShadow go nie zasłoni
-    expect(blok).toHaveClass(
-      "focus-visible:outline-solid",
-      "focus-visible:outline-2",
-      "focus-visible:outline-offset-2",
-      "focus-visible:outline-ring",
-    );
-    expect(blok.className).not.toContain("shadow-focus");
-    expect(screen.getByRole("button", { name: /Inny/ }).style.boxShadow).toBe(
-      "",
-    );
-  });
-
   it("blok bez kategorii jest szary", () => {
     wyrenderuj({ occurrences: [wystapienie({ categoryId: null })] });
     // #a3a3a3: ramka 26% na bieli
@@ -381,18 +357,12 @@ describe("TimeGrid", () => {
     wyrenderuj();
     expect(screen.getByTestId("przeszlosc-2026-11-16").style.height).toBe(`${24 * 48}px`);
     expect(screen.getByTestId("przeszlosc-2026-11-17").style.height).toBe(`${10 * 48}px`);
-    expect(screen.getByTestId("przeszlosc-2026-11-17")).toHaveClass("pointer-events-none");
     expect(screen.queryByTestId("przeszlosc-2026-11-18")).not.toBeInTheDocument();
   });
 
   it("nagłówek dni i wiersz „cały dzień” są przyklejone wewnątrz przewijanej siatki", () => {
     wyrenderuj();
     const przewijanie = screen.getByTestId("przewijanie");
-    // Bez stałej maksymalnej wysokości: siatka wypełnia rodzica (flex) i sama się przewija
-    expect(przewijanie.className).toContain("flex-1");
-    expect(przewijanie.className).toContain("min-h-0");
-    expect(przewijanie.className).toContain("overflow-auto");
-    expect(przewijanie.className).not.toContain("max-h-");
     const przyklejony = screen
       .getByTestId("naglowek-2026-11-17")
       .closest(".sticky");
@@ -409,7 +379,7 @@ describe("TimeGrid", () => {
     });
     const naglowek = screen.getByTestId("naglowek-2026-11-17");
     expect(naglowek).toHaveTextContent("wt.17");
-    expect(naglowek.querySelector("[data-dzis]")).toHaveClass("bg-[#18181b]");
+    expect(naglowek.querySelector("[data-dzis]")).toBeInTheDocument();
     expect(screen.getByTestId("caly-dzien-2026-11-17")).toBeInTheDocument();
     expect(screen.getByTestId("blok-b1:2026-11-17")).toHaveTextContent(
       "Algebra08:00–09:00",

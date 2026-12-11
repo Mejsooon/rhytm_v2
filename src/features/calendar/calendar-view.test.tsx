@@ -500,6 +500,50 @@ describe("CalendarView — przeciąganie", () => {
     expect(screen.getByTestId("blok-b1:2026-11-18").style.top).toBe("384px");
   });
 
+  it("Cofnij po odświeżeniu danych serwera nadal przywraca pierwotny termin", async () => {
+    changeOccurrence.mockResolvedValue({ ok: true });
+    const { rerender } = wyrenderuj();
+    przeciagnij(
+      screen.getByRole("button", { name: /^Algebra/ }),
+      { x: X_SRODA, y: 394 },
+      { x: X_SRODA + 100, y: 394 + 48 },
+    );
+    await waitFor(() => expect(toastShow).toHaveBeenCalled());
+    // router.refresh() przynosi nowe dane: blok stoi już na czw. 09:00
+    const odswiezone = dane();
+    odswiezone.blocks[0] = { ...odswiezone.blocks[0], start_local: "2026-11-19T09:00:00" };
+    rerender(
+      <CalendarView view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={odswiezone} />,
+    );
+    const opcje = toastShow.mock.calls.find((c) => String(c[0]).includes("przeniesiony"))![1];
+    act(() => opcje.action.onClick());
+    expect(changeOccurrence).toHaveBeenLastCalledWith({
+      blockId: "b1",
+      date: "2026-11-19",
+      scope: "all",
+      patch: { date: "2026-11-18", startMin: 480 },
+    });
+  });
+
+  it("„Zrobione” blok jednorazowy przeciągnięty na inny dzień zachowuje status przed odświeżeniem", async () => {
+    changeOccurrence.mockResolvedValue({ ok: true });
+    const d = dane();
+    d.statuses = [
+      { blockId: "b1", date: "2026-11-18", status: "done", reason: null, moves: 0, movedAt: null, decidedAt: "2026-11-17T09:00:00Z" },
+    ];
+    wyrenderuj(d);
+    przeciagnij(
+      screen.getByRole("button", { name: /^Algebra/ }),
+      { x: X_SRODA, y: 394 },
+      { x: X_SRODA + 100, y: 394 },
+    );
+    await waitFor(() => expect(toastShow).toHaveBeenCalled());
+    await userEvent.click(within(screen.getByTestId("blok-b1:2026-11-19")).getAllByRole("button")[0]);
+    const dymek = screen.getByRole("dialog", { name: "Szczegóły bloku" });
+    expect(within(dymek).getByText("Zrobione")).toBeInTheDocument();
+    expect(within(dymek).queryByText("Do potwierdzenia")).not.toBeInTheDocument();
+  });
+
   it("przesunięcie na inny dzień zmienia date w patchu", async () => {
     changeOccurrence.mockResolvedValue({ ok: true });
     wyrenderuj();
@@ -1407,6 +1451,27 @@ describe("CalendarView — status w dymku bloku", () => {
       to: { date: "2026-11-17", startMin: 480, durationMin: 60 },
       status: null,
     });
+  });
+
+  it("seria, zrobione część zadań: przeniesienie „Tylko niezrobione” woła moveOccurrence z zakresem rest i bez „Cofnij”", async () => {
+    const d = doPotwierdzenia();
+    d.blocks[0] = { ...d.blocks[0], start_local: "2026-11-10T08:00:00", recurrence: { freq: "weekly" } } as never;
+    const zad = (id: string, done: boolean) => ({
+      id, user_id: "u1", title: id, done, done_at: null, due_date: "2026-11-17", block_id: "b1",
+      occurrence_date: "2026-11-17", position: 0, created_at: null,
+    });
+    d.tasks = [zad("Zrobione zadanie", true), zad("Otwarte zadanie", false)];
+    wyrenderuj(d);
+    await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Niezrobione" }));
+    const okno = await screen.findByRole("dialog", { name: "Algebra — niezrobione?" });
+    await userEvent.click(within(okno).getByRole("button", { name: /^Przenieś na/ }));
+    expect(moveOccurrence).toHaveBeenCalledWith(
+      expect.objectContaining({ blockId: "b1", date: "2026-11-17", scope: "rest" }),
+    );
+    await waitFor(() => expect(toastShow).toHaveBeenCalledWith(expect.stringContaining("przeniesione na"), expect.anything()));
+    const opcje = toastShow.mock.calls.find((c) => String(c[0]).includes("przeniesione na"))![1];
+    expect(opcje.action).toBeUndefined();
   });
 
   it("propozycje omijają zajęte terminy z serwera (spoza widoku i z ukrytych kategorii)", async () => {

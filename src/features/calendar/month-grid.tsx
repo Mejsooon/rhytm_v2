@@ -110,7 +110,7 @@ export function MonthGrid({
 
   return (
     <div className="overflow-x-auto">
-      {/* Karta .cal: ramka #ececef, promień 14 px, lekki cień */}
+      {/* Karta .cal: ramka czarna 7%, promień 12 px, lekki cień */}
       <div className="min-w-[760px] rounded-[12px] border border-black/[.07] bg-card shadow-[0_1px_2px_rgba(0,0,0,.05)]">
         <div className="grid grid-cols-7 border-b border-black/[.07]" style={kolumny}>
           {weekNumbers && <span />}

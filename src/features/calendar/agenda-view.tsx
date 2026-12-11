@@ -93,7 +93,7 @@ export function AgendaView({
   const pusty = sekcje.every((s) => s.odnowienia.length === 0 && s.wpisy.length === 0);
 
   return (
-    // Karta .cal.ag: ramka #ececef, promień 14 px, przewija się tylko wnętrze
+    // Karta .cal.ag: ramka czarna 7%, promień 12 px, przewija się tylko wnętrze
     <div className="min-h-0 flex-1 overflow-y-auto rounded-[12px] border border-black/[.07] bg-card py-2 shadow-[0_1px_2px_rgba(0,0,0,.05)]">
       {pusty && (
         <p className="m-0 px-5 py-10 text-center text-sm text-muted-foreground">

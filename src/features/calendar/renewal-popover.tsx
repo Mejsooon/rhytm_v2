@@ -133,7 +133,7 @@ export function RenewalPopover({
           )
             kotwica.focus();
         }}
-        // .popv.rnp: 340 px, padding 14 px, promień 12 px, ramka #e4e4e7, cień 0 16px 40px
+        // .popv.rnp: 340 px, padding 14 px, promień 8 px, ramka czarna 7%, cień shadow-lg
         className="relative flex max-h-(--radix-popover-content-available-height) w-[340px] flex-col overflow-y-auto rounded-[8px] border-black/[.07] p-3.5 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]"
       >
         <Button

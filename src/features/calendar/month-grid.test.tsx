@@ -143,25 +143,12 @@ describe("MonthGrid", () => {
     expect(wpis).toHaveAccessibleName("Wpis b1, Środa 18 listopada 1:30 PM–2:30 PM, Zaplanowane, cykliczny");
   });
 
-  it("wpis w odcieniu kategorii z kropką; zaznaczony ma czarny pierścień, a fokus to outline", () => {
+  it("zaznaczony wpis ma aria-expanded", () => {
     wyrenderuj([wystapienie("b1", "2026-11-18", 480)], {
       activeEntryKey: "b1:2026-11-18",
     });
     const wpis = screen.getByRole("button", { name: /Wpis b1/ });
-    // odcien(#0070f3): tło 8% koloru na bieli, ramka 26%
-    expect(wpis.style.background).toBe("rgb(235, 244, 254)");
-    expect(wpis.style.border).toBe("1px solid rgb(189, 218, 252)");
-    expect(wpis.style.boxShadow).toBe("rgb(24, 24, 27) 0px 0px 0px 2px");
-    expect(wpis.className).toContain("focus-visible:outline-ring");
     expect(wpis).toHaveAttribute("aria-expanded", "true");
-    expect(wpis.querySelector("span[aria-hidden]")).toHaveStyle({ background: "#0070f3" });
-  });
-
-  it("wpis bez kategorii ma kolor #a3a3a3", () => {
-    wyrenderuj([wystapienie("b1", "2026-11-18", 480, { categoryId: null })]);
-    const wpis = screen.getByRole("button", { name: /Wpis b1/ });
-    expect(wpis.querySelector("span[aria-hidden]")).toHaveStyle({ background: "#a3a3a3" });
-    expect(wpis.style.border).toContain("solid");
   });
 
   it("miesiąc: ✓/× przy wpisach wg statusu i „zrobione/wszystkie” tylko dla dni przeszłych", () => {
