@@ -133,8 +133,8 @@ export function RenewalPopover({
           )
             kotwica.focus();
         }}
-        // .popv.rnp: 340 px, padding 14 px, promień 12 px, ramka #e4e4e7, cień 0 16px 40px
-        className="relative flex max-h-(--radix-popover-content-available-height) w-[340px] flex-col overflow-y-auto rounded-[12px] border-[#e4e4e7] p-3.5 text-sm shadow-[0_16px_40px_rgba(16,24,40,.16)]"
+        // .popv.rnp: 340 px, padding 14 px, promień 8 px, ramka czarna 7%, cień shadow-lg
+        className="relative flex max-h-(--radix-popover-content-available-height) w-[340px] flex-col overflow-y-auto rounded-[8px] border-black/[.07] p-3.5 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]"
       >
         <Button
           variant="ghost"
@@ -146,7 +146,7 @@ export function RenewalPopover({
           <X className="size-3.5" aria-hidden="true" />
         </Button>
         {/* .pill w kolorze odnowień z kropką */}
-        <Badge className="h-6 gap-1.5 bg-[#f3effe] px-[9px] text-[#5b21b6]">
+        <Badge className="h-6 gap-1.5 bg-[#f4f4f5] px-[9px] text-[#3f3f46]">
           <span
             aria-hidden="true"
             className="size-1.5 rounded-full bg-current"

@@ -374,7 +374,7 @@ test.describe("ekrany z sesją", () => {
     await page.getByRole("button", { name: "Anuluj" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
 
-    await page.getByRole("button", { name: "Nowy blok" }).click();
+    await page.getByRole("button", { name: "Dodaj blok", exact: true }).click();
     await expect(
       page.getByRole("dialog", { name: "Nowy blok" }),
     ).toBeVisible();

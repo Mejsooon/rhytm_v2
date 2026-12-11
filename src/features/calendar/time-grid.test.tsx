@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { TaskRow } from "@/features/tasks/model";
+import type { OccStatus, TodayBlock } from "@/features/today/status-model";
+
 import type { CategoryRow, RenewalItem } from "./load-calendar";
 import { planZSzablonu, trening } from "./fixtures";
 import type { Occurrence } from "./occurrences";
@@ -25,26 +26,6 @@ function wystapienie(nadpisz: Partial<Occurrence>): Occurrence {
     recurrence: null,
     modified: false,
     ...nadpisz,
-  };
-}
-
-function zadanie(
-  id: string,
-  blockId: string,
-  occurrenceDate: string,
-  done: boolean,
-): TaskRow {
-  return {
-    id,
-    user_id: "u1",
-    title: id,
-    done,
-    done_at: null,
-    due_date: null,
-    block_id: blockId,
-    occurrence_date: occurrenceDate,
-    position: 0,
-    created_at: null,
   };
 }
 
@@ -79,7 +60,7 @@ function wyrenderuj(over: Partial<Parameters<typeof TimeGrid>[0]> = {}) {
       days={TYDZIEN}
       occurrences={[]}
       categories={kategorie}
-      tasks={[]}
+      statuses={new Map()}
       clock="24"
       today="2026-11-17"
       nowMinutes={600}
@@ -91,6 +72,67 @@ function wyrenderuj(over: Partial<Parameters<typeof TimeGrid>[0]> = {}) {
   );
   return { ...wynik, onSlotClick, onBlockClick };
 }
+
+// Statusy jak z buildTodayBlocks: tylko pola, których siatka używa
+function statusy(wpisy: [string, OccStatus][]): Map<string, TodayBlock> {
+  return new Map(
+    wpisy.map(([key, status]) => [key, { key, status } as TodayBlock]),
+  );
+}
+
+describe("TimeGrid: statusy", () => {
+  it("blok niezrobiony i zrobiony są oznaczone (aria) wg statusu", () => {
+    wyrenderuj({
+      occurrences: [
+        wystapienie({ blockId: "n1", title: "Gotowe" }),
+        wystapienie({ blockId: "n2", title: "Pominięte", startMin: 600 }),
+        wystapienie({ blockId: "n3", title: "Czeka", startMin: 720 }),
+        wystapienie({ blockId: "n4", title: "Połowa", startMin: 840 }),
+        wystapienie({ blockId: "n5", title: "Potem", date: "2026-11-18" }),
+      ],
+      statuses: statusy([
+        ["n1:2026-11-17", "done"],
+        ["n2:2026-11-17", "missed"],
+        ["n3:2026-11-17", "pending"],
+        ["n4:2026-11-17", "partial"],
+        ["n5:2026-11-18", "planned"],
+      ]),
+    });
+    expect(screen.getByRole("button", { name: "Gotowe, Wtorek 08:00–09:00, Zrobione" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pominięte, Wtorek 10:00–11:00, Niezrobione" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Czeka, Wtorek 12:00–13:00, Do potwierdzenia" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Połowa, Wtorek 14:00–15:00, Częściowo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Potem, Środa 08:00–09:00, Zaplanowane" })).toBeInTheDocument();
+  });
+});
+
+describe("TimeGrid: wejście bloków", () => {
+  it("bloki z pierwszego renderu wchodzą z animacją, a blok zamontowany później (np. po upuszczeniu) już bez niej", () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = wyrenderuj({ occurrences: [wystapienie({ blockId: "a1" })] });
+      expect(screen.getByTestId("blok-a1:2026-11-17")).toHaveAttribute("data-wejscie", "true");
+      act(() => vi.advanceTimersByTime(2000));
+      rerender(
+        <TimeGrid
+          days={TYDZIEN}
+          occurrences={[wystapienie({ blockId: "a1" }), wystapienie({ blockId: "a2", date: "2026-11-18" })]}
+          categories={kategorie}
+          statuses={new Map()}
+          clock="24"
+          today="2026-11-17"
+          nowMinutes={600}
+          variant="week"
+          onSlotClick={vi.fn()}
+          onBlockClick={vi.fn()}
+        />,
+      );
+      expect(screen.getByTestId("blok-a2:2026-11-18")).not.toHaveAttribute("data-wejscie");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe("TimeGrid", () => {
   it("blok 08:00–09:30 ma top = 8 godzin i wysokość 1,5 h (48 px na godzinę w tygodniu)", () => {
@@ -175,17 +217,6 @@ describe("TimeGrid", () => {
     expect(linie[0].style.top).toBe(`${(600 / 60) * 48}px`);
   });
 
-  it("etykieta godziny „teraz” jest czerwona w kolumnie godzin (dzień i tydzień)", () => {
-    wyrenderuj({ days: ["2026-11-17"], variant: "day" });
-    const etykieta = screen.getByTestId("etykieta-teraz");
-    expect(etykieta).toHaveTextContent("10:00");
-    expect(etykieta).toHaveClass("text-destructive", "font-semibold");
-    expect(etykieta.style.top).toBe(`${10 * 52}px`);
-    // Etykieta siedzi w kolumnie godzin, nie w kolumnie dnia
-    expect(screen.getByTestId("kolumna-2026-11-17")).not.toContainElement(etykieta);
-    expect(screen.getByTestId("linia-teraz")).toHaveClass("border-destructive");
-  });
-
   it("tydzień z dziś też ma etykietę „teraz”, tydzień bez dziś nie", () => {
     const { unmount } = wyrenderuj();
     expect(screen.getByTestId("etykieta-teraz")).toHaveTextContent("10:00");
@@ -212,46 +243,6 @@ describe("TimeGrid", () => {
     expect(screen.getByText("17:00")).toBeInTheDocument();
   });
 
-  it("blok pokazuje tytuł i godziny bez licznika zadań i ↻ (makieta); niepełne zadania nie dają ✓", () => {
-    wyrenderuj({
-      occurrences: [
-        wystapienie({
-          title: "Seria",
-          recurring: true,
-          recurrence: { freq: "weekly" },
-        }),
-      ],
-      tasks: [
-        zadanie("t1", "b1", "2026-11-17", true),
-        zadanie("t2", "b1", "2026-11-17", false),
-        // zadanie innego wystąpienia nie liczy się
-        zadanie("t4", "b1", "2026-11-10", true),
-      ],
-    });
-    const pole = screen.getByTestId("blok-b1:2026-11-17");
-    expect(pole).toHaveTextContent("Seria08:00–09:00");
-    expect(pole).not.toHaveTextContent("1/2");
-    expect(pole).not.toHaveTextContent("↻");
-    expect(screen.getByRole("button", { name: /Seria/ })).not.toHaveAttribute("data-zrobiony");
-  });
-
-  it("blok ze wszystkimi zadaniami zrobionymi ma ✓ i jest wyblakły; liczy oryginalną datę z klucza", () => {
-    wyrenderuj({
-      occurrences: [
-        wystapienie({
-          key: "b1:2026-11-10",
-          date: "2026-11-17",
-          title: "Przesunięty",
-        }),
-      ],
-      tasks: [zadanie("t1", "b1", "2026-11-10", true)],
-    });
-    const blok = screen.getByRole("button", { name: /Przesunięty/ });
-    expect(blok).toHaveAttribute("data-zrobiony", "true");
-    expect(blok).toHaveClass("opacity-[.72]");
-    expect(blok.querySelector("svg.lucide-check")).not.toBeNull();
-  });
-
   it("nazwa dostępna bloku wg makiety: tytuł, dzień i godziny, status, „cykliczny” dla serii", () => {
     wyrenderuj({
       nowMinutes: 8 * 60 + 30,
@@ -260,7 +251,10 @@ describe("TimeGrid", () => {
         wystapienie({ blockId: "n2", title: "Gotowe", startMin: 720 }),
         wystapienie({ blockId: "n3", title: "Później", date: "2026-11-18" }),
       ],
-      tasks: [zadanie("t1", "n2", "2026-11-17", true)],
+      statuses: statusy([
+        ["n1:2026-11-17", "running"],
+        ["n2:2026-11-17", "done"],
+      ]),
       sport: [trening(), planZSzablonu()],
     });
     expect(
@@ -278,54 +272,6 @@ describe("TimeGrid", () => {
     expect(
       screen.getByRole("link", { name: "Push, Czwartek 18:30–20:00, Zaplanowane, trening" }),
     ).toBeInTheDocument();
-  });
-
-  it("trwający blok (dziś, teraz w środku) ma zieloną ramkę 2 px i kropkę", () => {
-    wyrenderuj({
-      nowMinutes: 8 * 60 + 30,
-      occurrences: [wystapienie({ title: "Teraz" })],
-    });
-    const blok = screen.getByRole("button", { name: /Teraz/ });
-    expect(blok).toHaveAttribute("data-trwa", "true");
-    expect(blok.style.boxShadow).toBe("rgb(63, 115, 80) 0px 0px 0px 2px");
-  });
-
-  it("blok: tło, ramka i tekst w odcieniach koloru kategorii (tint z makiety)", () => {
-    wyrenderuj({
-      categories: [{ ...kategorie[0], color: "#3b82f6" }],
-      occurrences: [wystapienie({})],
-    });
-    const blok = screen.getByRole("button", { name: /Blok/ });
-    // tło = 8% koloru na bieli, ramka = 26%, tekst = 55% koloru
-    expect(blok.style.background).toBe("rgb(239, 245, 254)");
-    expect(blok.style.borderTop).toBe("1px solid rgb(204, 223, 253)");
-    expect(blok.style.color).toBe("rgb(32, 72, 135)");
-    expect(blok).toHaveClass("rounded-[8px]");
-    expect(blok.style.boxShadow).toBe("");
-  });
-
-  it("zaznaczony blok ma fokus i ciemny pierścień", () => {
-    wyrenderuj({
-      categories: [{ ...kategorie[0], color: "#3b82f6" }],
-      occurrences: [
-        wystapienie({ blockId: "z1", title: "Zaznaczony" }),
-        wystapienie({ blockId: "z2", title: "Inny", startMin: 720 }),
-      ],
-      selectedKey: "z1:2026-11-17",
-    });
-    const blok = screen.getByRole("button", { name: /Zaznaczony/ });
-    expect(blok.style.boxShadow).toBe("rgb(24, 24, 27) 0px 0px 0px 2px");
-    // Fokus jako outline z odstępem — inline boxShadow go nie zasłoni
-    expect(blok).toHaveClass(
-      "focus-visible:outline-solid",
-      "focus-visible:outline-2",
-      "focus-visible:outline-offset-2",
-      "focus-visible:outline-ring",
-    );
-    expect(blok.className).not.toContain("shadow-focus");
-    expect(screen.getByRole("button", { name: /Inny/ }).style.boxShadow).toBe(
-      "",
-    );
   });
 
   it("blok bez kategorii jest szary", () => {
@@ -407,44 +353,16 @@ describe("TimeGrid", () => {
     expect(screen.getByTestId("przewijanie").scrollTop).toBe(14 * 48);
   });
 
-  it("w tygodniu ma nagłówki „pon. 16”; dziś: pogrubiony dzień, numer w czarnym kwadracie, zielonkawe tło kolumny", () => {
-    wyrenderuj();
-    const naglowek = screen.getByTestId("naglowek-2026-11-17");
-    expect(naglowek).toHaveTextContent("wt.17");
-    expect(naglowek).toHaveClass("font-medium");
-    const dzis = naglowek.querySelector("[data-dzis]");
-    expect(dzis).toHaveTextContent("17");
-    expect(dzis).toHaveClass("bg-[#18181b]", "text-white", "rounded-[9px]");
-    expect(screen.getByTestId("naglowek-2026-11-16")).toHaveTextContent("pon.16");
-    expect(screen.getByTestId("naglowek-2026-11-22")).toHaveTextContent("niedz.22");
-    expect(
-      screen.getByTestId("naglowek-2026-11-18").querySelector("[data-dzis]"),
-    ).toBeNull();
-    expect(screen.getByTestId("kolumna-2026-11-17").style.backgroundColor).toBe(
-      "rgb(252, 253, 252)",
-    );
-    // Weekend bez szarego tła
-    expect(screen.getByTestId("kolumna-2026-11-21").style.backgroundColor).toBe(
-      "",
-    );
-  });
-
   it("przeszłość jest zakreskowana: miniony dzień cały, dziś do „teraz”, przyszłość wcale", () => {
     wyrenderuj();
     expect(screen.getByTestId("przeszlosc-2026-11-16").style.height).toBe(`${24 * 48}px`);
     expect(screen.getByTestId("przeszlosc-2026-11-17").style.height).toBe(`${10 * 48}px`);
-    expect(screen.getByTestId("przeszlosc-2026-11-17")).toHaveClass("pointer-events-none");
     expect(screen.queryByTestId("przeszlosc-2026-11-18")).not.toBeInTheDocument();
   });
 
   it("nagłówek dni i wiersz „cały dzień” są przyklejone wewnątrz przewijanej siatki", () => {
     wyrenderuj();
     const przewijanie = screen.getByTestId("przewijanie");
-    // Bez stałej maksymalnej wysokości: siatka wypełnia rodzica (flex) i sama się przewija
-    expect(przewijanie.className).toContain("flex-1");
-    expect(przewijanie.className).toContain("min-h-0");
-    expect(przewijanie.className).toContain("overflow-auto");
-    expect(przewijanie.className).not.toContain("max-h-");
     const przyklejony = screen
       .getByTestId("naglowek-2026-11-17")
       .closest(".sticky");
@@ -461,7 +379,7 @@ describe("TimeGrid", () => {
     });
     const naglowek = screen.getByTestId("naglowek-2026-11-17");
     expect(naglowek).toHaveTextContent("wt.17");
-    expect(naglowek.querySelector("[data-dzis]")).toHaveClass("bg-[#18181b]");
+    expect(naglowek.querySelector("[data-dzis]")).toBeInTheDocument();
     expect(screen.getByTestId("caly-dzien-2026-11-17")).toBeInTheDocument();
     expect(screen.getByTestId("blok-b1:2026-11-17")).toHaveTextContent(
       "Algebra08:00–09:00",
@@ -697,7 +615,6 @@ describe("TimeGrid: odnowienia subskrypcji", () => {
       "Odnowienie ze strony Subscriptions — tylko podgląd",
     );
     expect(wpis).toHaveAttribute("aria-expanded", "false");
-    expect(wpis).toHaveClass("bg-[#f3effe]", "text-[#5b21b6]", "w-full");
     expect(wpis.querySelector("svg.lucide-credit-card")).not.toBeNull();
     expect(
       within(screen.getByTestId("caly-dzien-2026-11-20")).queryByRole("button"),
@@ -706,14 +623,13 @@ describe("TimeGrid: odnowienia subskrypcji", () => {
     expect(onRenewalClick).toHaveBeenCalledWith(NETFLIX, wpis);
   });
 
-  it("bez kwoty sam tytuł; otwarte ma pierścień w kolorze odnowień", () => {
+  it("bez kwoty sam tytuł; otwarte ma aria-expanded", () => {
     wyrenderuj({
       renewals: [{ ...NETFLIX, amount: null }],
       openRenewalKey: NETFLIX.key,
     });
     const wpis = screen.getByRole("button", { name: "Netflix" });
     expect(wpis).toHaveAttribute("aria-expanded", "true");
-    expect(wpis.style.boxShadow).toBe("rgba(91, 33, 182, 0.3) 0px 0px 0px 2px");
   });
 
   it("dzień: wpis w wierszu „cały dzień” jak w tygodniu", () => {

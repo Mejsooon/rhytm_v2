@@ -1,7 +1,7 @@
 "use client";
 
 // Klientowy korzeń kalendarza: nagłówek z warstwami i wybrany widok.
-// Web: tydzień i dzień to siatka godzin, miesiąc to MonthGrid, ?widok=agenda to AgendaView (14 dni).
+// Web: tydzień i dzień to siatka godzin, miesiąc to MonthGrid, ?widok=agenda to AgendaView (7 dni tygodnia).
 // Kalendarz wypełnia całe okno: strona się nie przewija, przewija się tylko siatka.
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import type { NewCategory } from "@/features/categories/category-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
-import { changeOccurrence } from "./actions";
+import { changeOccurrence, loadMoveBusy } from "./actions";
 import { AgendaView } from "./agenda-view";
 import { BlockDialog, type BlockDialogInitial } from "./block-dialog";
 import { BlockPopover } from "./block-popover";
@@ -28,6 +28,19 @@ import {
 } from "./load-calendar";
 import { MonthGrid } from "./month-grid";
 import { NewEntryPopover } from "./new-entry-popover";
+import { MoveDialog } from "@/features/today/move-dialog";
+import { slotShort, type Busy } from "@/features/today/slots-model";
+import {
+  moveOccurrence,
+  restoreOccurrence,
+  setBlockStatus,
+} from "@/features/today/status-actions";
+import {
+  buildTodayBlocks,
+  POWODY,
+  type MissReason,
+  type TodayBlock,
+} from "@/features/today/status-model";
 import { expandOccurrences, type Occurrence } from "./occurrences";
 import { repeatsText } from "./recurrence-text";
 import { RenewalPopover } from "./renewal-popover";
@@ -42,7 +55,10 @@ import {
 import { TimeGrid } from "./time-grid";
 import { useCalendarStore, type CalendarChange } from "./use-calendar-store";
 import { isHiddenByJob, useDeferredDelete } from "./use-deferred-delete";
-import { addDays, viewRange, weekdayOf, type CalendarView } from "./view-range";
+import { viewRange, weekdayOf, type CalendarView } from "./view-range";
+
+// Krótkie nazwy dni (makieta): toast „przeniesiony na czw. 09:00” i okno zakresu „nowy dzień: czw.”
+const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
 
 function godzina(minuty: number): string {
   const h = String(Math.floor(minuty / 60)).padStart(2, "0");
@@ -145,12 +161,11 @@ export function CalendarView({
     return () => window.clearInterval(id);
   }, [strefa]);
   const { today, nowMinutes } = zegar;
-  // Agenda: 14 dni od wybranej daty; inne widoki wg view-range
-  const zakres = useMemo(() => {
-    if (!agenda) return viewRange(view, date, weekStart);
-    const days = Array.from({ length: 14 }, (_, i) => addDays(date, i));
-    return { from: date, to: days[13], days };
-  }, [agenda, view, date, weekStart]);
+  // Agenda to 7 dni widocznego tygodnia; inne widoki wg view-range
+  const zakres = useMemo(
+    () => viewRange(agenda ? "tydzien" : view, date, weekStart),
+    [agenda, view, date, weekStart],
+  );
 
   // Wybrany blok: klucz wystąpienia i element, przy którym otwiera się dymek
   const [wybrany, setWybrany] = useState<string | null>(null);
@@ -163,6 +178,9 @@ export function CalendarView({
   const [okno, setOkno] = useState<Okno | null>(null);
   const [kotwicaWpisu, setKotwicaWpisu] = useState<HTMLElement | null>(null);
   // Miejsce, w którym blok stoi po puszczeniu, zanim zapis się skończy (albo „Anuluj” go cofnie)
+  // Blok w oknie „Zostaw albo przenieś” (z „Niezrobione” w dymku)
+  // busy: zajęte terminy z serwera (dziś..dziś+6, wszystkie kategorie), wczytane przy otwarciu okna
+  const [przenoszony, setPrzenoszony] = useState<{ block: TodayBlock; busy: Busy[] } | null>(null);
   const [podgladBloku, setPodgladBloku] = useState<
     ({ key: string } & DragResult) | null
   >(null);
@@ -187,13 +205,36 @@ export function CalendarView({
     [data.blocks, data.exceptions, zakres.from, zakres.to],
   );
 
-  const ukryte = new Set(
-    data.categories.filter((k) => k.hidden).map((k) => k.id),
+  const ukryte = useMemo(
+    () => new Set(data.categories.filter((k) => k.hidden).map((k) => k.id)),
+    [data.categories],
   );
-  const widocznyBlok = (o: Occurrence) =>
-    (!o.categoryId || !ukryte.has(o.categoryId)) &&
-    !odroczone.hidden.some((j) => isHiddenByJob(o, j));
-  const widoczne = wystapienia.filter(widocznyBlok);
+  // Stała tożsamość między renderami (zależność statusów poniżej)
+  const widoczne = useMemo(
+    () =>
+      wystapienia.filter(
+        (o) =>
+          (!o.categoryId || !ukryte.has(o.categoryId)) &&
+          !odroczone.hidden.some((j) => isHiddenByJob(o, j)),
+      ),
+    [wystapienia, ukryte, odroczone.hidden],
+  );
+  // Status każdego widocznego wystąpienia (jak w Dziś), po kluczu `blockId:origDate`.
+  // Siatka dostaje go jako prop `statuses`, dymek bloku jako odznakę.
+  const statusy = useMemo(
+    () =>
+      new Map(
+        buildTodayBlocks({
+          occurrences: widoczne,
+          tasks: data.tasks,
+          statuses: data.statuses,
+          today,
+          nowMin: nowMinutes,
+          since: data.statusSince,
+        }).map((b) => [b.key, b]),
+      ),
+    [widoczne, data.tasks, data.statuses, today, nowMinutes, data.statusSince],
+  );
   // Warstwa „Treningi” chowa tylko wpisy z modułu Sport, nie bloki
   const treningi = warstwy.showSport ? data.sport : [];
 
@@ -297,8 +338,26 @@ export function CalendarView({
     const zmiana: CalendarChange = (d) => {
       if (plan?.kind === "updateBlock") {
         const p = plan.patch;
+        // Jednorazowy blok na inny dzień: status i zadania idą za nim (jak w actions.ts)
+        const staraData = blok?.start_local.slice(0, 10);
+        const przeniesiony =
+          !o.recurring && !!p.date && !!staraData && p.date !== staraData;
         return {
           ...d,
+          statuses: przeniesiony
+            ? d.statuses.map((w) =>
+                w.blockId === o.blockId && w.date === staraData
+                  ? { ...w, date: p.date! }
+                  : w,
+              )
+            : d.statuses,
+          tasks: przeniesiony
+            ? d.tasks.map((z) =>
+                z.block_id === o.blockId
+                  ? { ...z, occurrence_date: p.date!, due_date: p.date! }
+                  : z,
+              )
+            : d.tasks,
           blocks: d.blocks.map((b) =>
             b.id !== o.blockId
               ? b
@@ -343,7 +402,7 @@ export function CalendarView({
       return d;
     };
 
-    void applyOptimistic(zmiana, () =>
+    return applyOptimistic(zmiana, () =>
       changeOccurrence({
         blockId: o.blockId,
         date: dataOryginalna,
@@ -353,6 +412,7 @@ export function CalendarView({
     ).then((udane) => {
       // Podział serii nie ma zmiany optymistycznej: podgląd zostaje do nowych danych serwera
       if (!udane || plan?.kind !== "split") setPodgladBloku(null);
+      return udane;
     });
   }
 
@@ -369,7 +429,35 @@ export function CalendarView({
     if (!o.recurring) {
       // Otwarty dymek „Nowy wpis” zamyka się razem z ruchem
       setOkno((w) => (w?.typ === "wpis" ? null : w));
-      zapiszPrzeciagniecie(o, "all", wynik);
+      // Blok jednorazowy ma klucz z bieżącą datą: po przeniesieniu to `blockId:nowa data`
+      const przeniesiony: Occurrence = {
+        ...o,
+        ...wynik,
+        key: `${o.blockId}:${wynik.date}`,
+      };
+      void zapiszPrzeciagniecie(o, "all", wynik).then((udane) => {
+        if (!udane) return;
+        // Id jak w BlockDialog: kolejna edycja, przeciągnięcie albo usunięcie tego bloku chowa „Cofnij”
+        // Uchwyt rozciągania zmienia tylko koniec: toast mówi o nowej godzinie końca
+        const koniec = wynik.startMin + wynik.durationMin;
+        toast(
+          wynik.date === o.date && wynik.startMin === o.startMin
+            ? `„${o.title}” do ${formatClockTime(Math.floor(koniec / 60), koniec % 60, data.profile.clock)}`
+            : `„${o.title}” przeniesiony na ${DNI_KROTKO[weekdayOf(wynik.date)]} ${formatClockTime(Math.floor(wynik.startMin / 60), wynik.startMin % 60, data.profile.clock)}`,
+          {
+            id: `edycja-bloku-${o.blockId}`,
+            action: {
+              label: "Cofnij",
+              onClick: () =>
+                void zapiszPrzeciagniecie(przeniesiony, "all", {
+                  date: o.date,
+                  startMin: o.startMin,
+                  durationMin: o.durationMin,
+                }),
+            },
+          },
+        );
+      });
       return;
     }
     setPodgladBloku({ key: o.key, ...wynik });
@@ -487,7 +575,7 @@ export function CalendarView({
       occurrences={naSiatce}
       sport={treningi}
       categories={data.categories}
-      tasks={data.tasks}
+      statuses={statusy}
       clock={data.profile.clock}
       today={today}
       nowMinutes={nowMinutes}
@@ -556,6 +644,94 @@ export function CalendarView({
     });
   }
 
+  // Statusy jak na Dziś (today-view): optymistycznie, toast 6 s z „Cofnij”, potem świeże dane
+  const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+  function oglos(tekst: string, cofnij: (() => void) | null) {
+    if (cofnij) toast(tekst, { duration: 6000, action: { label: "Cofnij", onClick: cofnij } });
+    else toast(tekst, { duration: 6000 });
+  }
+  function poCofnieciu(w: { ok: boolean; message?: string } | null) {
+    if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
+    router.refresh();
+  }
+  // Wiersz statusu sprzed zmiany (do „Cofnij”)
+  function poprzedni(b: TodayBlock) {
+    const w = data.statuses.find((s) => s.blockId === b.blockId && s.date === b.origDate);
+    return w ? { status: w.status, reason: w.reason, decidedAt: w.decidedAt, moves: w.moves, movedAt: w.movedAt } : null;
+  }
+  async function zapiszStatus(b: TodayBlock, status: "done" | "missed" | "partial" | null, reason: MissReason | null) {
+    const decidedAt = status === null ? null : new Date().toISOString();
+    const udane = await applyOptimistic(
+      (d) => ({
+        ...d,
+        statuses: [
+          ...d.statuses.filter((w) => !(w.blockId === b.blockId && w.date === b.origDate)),
+          { blockId: b.blockId, date: b.origDate, status, reason, moves: b.moves, movedAt: b.movedAt, decidedAt },
+        ],
+      }),
+      () => setBlockStatus({ blockId: b.blockId, date: b.origDate, status, reason }),
+    );
+    if (udane) router.refresh();
+    return udane;
+  }
+  // „Zrobione” w dymku bloku „Do potwierdzenia”
+  async function potwierdz(b: TodayBlock) {
+    const prev = poprzedni(b);
+    if (!(await zapiszStatus(b, "done", null))) return;
+    oglos(`„${b.title}” — zrobione`, () => void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null));
+  }
+  // „Zostaw jako niezrobiony” z okna: bez optymizmu, błąd zostawia okno otwarte
+  async function zostaw(b: TodayBlock, reason: MissReason | null) {
+    const prev = poprzedni(b);
+    const wynik = await setBlockStatus({ blockId: b.blockId, date: b.origDate, status: "missed", reason }).catch(() => null);
+    if (!wynik?.ok) {
+      toast.error(wynik?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void zostaw(b, reason) } });
+      return;
+    }
+    setPrzenoszony(null);
+    oglos(
+      `„${b.title}” niezrobione${reason ? ` · ${POWODY[reason].toLowerCase()}` : ""}`,
+      () => void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null),
+    );
+    router.refresh();
+  }
+  // Przeniesienie z okna; „Cofnij” tylko dla całego bloku (stary termin ze starym statusem)
+  async function przenies(b: TodayBlock, to: { date: IsoDate; startMin: number }, scope: "all" | "rest") {
+    const prev = poprzedni(b);
+    // Wystąpienie serii zachowuje klucz, blok jednorazowy dostaje nową datę
+    const seria = wystapienia.find((o) => o.key === b.key)?.recurring ?? false;
+    const wynik = await moveOccurrence({ blockId: b.blockId, date: b.origDate, to, scope }).catch(() => null);
+    if (!wynik?.ok) {
+      toast.error(wynik?.message ?? BLAD_ZAPISU, { action: { label: "Ponów", onClick: () => void przenies(b, to, scope) } });
+      return;
+    }
+    setPrzenoszony(null);
+    oglos(
+      `„${b.title}” przeniesione na ${slotShort(to.date, to.startMin, today, data.profile.clock)}`,
+      scope === "all"
+        ? () =>
+            void restoreOccurrence({
+              blockId: b.blockId,
+              date: seria ? b.origDate : to.date,
+              to: { date: b.day, startMin: b.startMin, durationMin: b.durationMin },
+              status: prev,
+            })
+              .catch(() => null)
+              .then(poCofnieciu)
+        : null,
+    );
+    router.refresh();
+  }
+  // „Niezrobione”: okno otwiera się dopiero z zajętymi terminami z serwera (propozycje sięgają dziś+6)
+  async function otworzPrzeniesienie(b: TodayBlock) {
+    const wynik = await loadMoveBusy(b.key).catch(() => null);
+    if (!wynik?.ok) {
+      toast.error("Nie udało się wczytać kalendarza. Spróbuj ponownie.");
+      return;
+    }
+    setPrzenoszony({ block: b, busy: wynik.busy });
+  }
+
   return (
     <>
       <div className="flex min-h-0 flex-col h-dvh bg-white">
@@ -582,8 +758,8 @@ export function CalendarView({
             renewals={odnowienia}
             categories={data.categories}
             tasks={data.tasks}
+            statuses={statusy}
             today={today}
-            nowMinutes={nowMinutes}
             clock={data.profile.clock}
             selectedKey={wybrany}
             openRenewalKey={odnowienie?.key ?? null}
@@ -597,7 +773,7 @@ export function CalendarView({
         )}
         {!agenda && view !== "miesiac" && (
           // Karta siatki (.cal): zaokrąglona ramka, przewija się tylko jej wnętrze
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] border border-[#ececef] bg-card shadow-[0_1px_2px_rgba(16,24,40,.04)]">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] border border-black/[.07] bg-card shadow-[0_1px_2px_rgba(0,0,0,.05)]">
             {siatka}
           </div>
         )}
@@ -610,9 +786,8 @@ export function CalendarView({
                 occurrences={widoczne}
                 sport={treningi}
                 categories={data.categories}
-                tasks={data.tasks}
+                statuses={statusy}
                 today={today}
-                nowMinutes={nowMinutes}
                 clock={data.profile.clock}
                 activeEntryKey={wybrany}
                 activeDay={okno?.typ === "wpis" ? okno.date : null}
@@ -674,8 +849,16 @@ export function CalendarView({
             (k) => k.id === wybraneWystapienie.categoryId,
           )}
           clock={data.profile.clock}
-          today={today}
-          nowMinutes={nowMinutes}
+          status={statusy.get(wybraneWystapienie.key)?.status ?? "planned"}
+          onConfirm={() => {
+            const b = statusy.get(wybraneWystapienie.key);
+            if (b) void potwierdz(b);
+          }}
+          onMissed={() => {
+            const b = statusy.get(wybraneWystapienie.key);
+            setWybrany(null);
+            if (b) void otworzPrzeniesienie(b);
+          }}
           align={wyrownanie(wybraneWystapienie.date)}
           // Wiersze agendy są na całą szerokość karty: dymek pod wierszem
           side={agenda ? "bottom" : "right"}
@@ -701,6 +884,19 @@ export function CalendarView({
             }
           }}
           onClose={() => setWybrany(null)}
+        />
+      )}
+      {przenoszony && (
+        <MoveDialog
+          block={przenoszony.block}
+          busy={przenoszony.busy}
+          today={today}
+          nowMin={nowMinutes}
+          clock={data.profile.clock}
+          categoryName={data.categories.find((k) => k.id === przenoszony.block.categoryId)?.name ?? null}
+          onLeave={(reason) => zostaw(przenoszony.block, reason)}
+          onMove={(to, scope) => przenies(przenoszony.block, to, scope)}
+          onClose={() => setPrzenoszony(null)}
         />
       )}
       {odnowienie && otwarteOdnowienie && (
@@ -775,7 +971,7 @@ export function CalendarView({
           subtitle={`${[
             `„${okno.occurrence.title}” powtarza się ${okno.occurrence.recurrence ? repeatsText(okno.occurrence.recurrence) : "co tydzień"}`,
             okno.wynik.date !== okno.occurrence.date
-              ? `nowy dzień: ${["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."][weekdayOf(okno.wynik.date) - 1]}`
+              ? `nowy dzień: ${DNI_KROTKO[weekdayOf(okno.wynik.date)]}`
               : null,
             `nowa godzina: ${formatClockTime(Math.floor(okno.wynik.startMin / 60), okno.wynik.startMin % 60, data.profile.clock)}–${formatClockTime(Math.floor((okno.wynik.startMin + okno.wynik.durationMin) / 60), (okno.wynik.startMin + okno.wynik.durationMin) % 60, data.profile.clock)}`,
           ]

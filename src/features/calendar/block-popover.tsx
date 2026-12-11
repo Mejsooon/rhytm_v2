@@ -1,10 +1,11 @@
 "use client";
 
-// Dymek bloku wg CMCalendar.dc.html (.popv): kategoria, tytuł, termin, plakietka powtarzania,
-// zadania wystąpienia z odhaczaniem, notatka i stopka „+ Zadanie” / Edytuj / Usuń.
+// Dymek bloku wg CMCalendar.dc.html (.popv): kategoria, tytuł, termin, odznaka statusu i powtarzania,
+// zadania wystąpienia z odhaczaniem, przy „Do potwierdzenia” Zrobione / Niezrobione,
+// notatka i stopka „+ Zadanie” / Edytuj / Usuń. Zapis statusu robi rodzic (kalendarz).
 // Radix Popover zakotwiczony przy klikniętym bloku.
 import { useEffect, useRef, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,8 @@ import {
   PopoverContent,
 } from "@/components/ui/popover";
 import { addTask, deleteTask, toggleTask } from "@/features/tasks/actions";
-import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
+import type { TaskRow } from "@/features/tasks/model";
+import type { OccStatus } from "@/features/today/status-model";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { CategoryRow } from "./load-calendar";
@@ -50,9 +52,15 @@ const MIESIACE = [
   "grudnia",
 ];
 const PREFIKS_TYMCZASOWY = "tmp-";
-// Plakietka stanu wg STS z makiety: trwa i zrobione zielone, zaplanowane szare
-const STAN_ZIELONY = "bg-[#ecf5ee] text-[#2f5239]";
-const STAN_SZARY = "bg-[#f4f4f5] text-[#52525b]";
+// Odznaka statusu wg STX/STS z makiety; „Częściowo” (brak w makiecie) bursztynowe jak częściowe na Dziś
+const STATUS: Record<OccStatus, { tekst: string; klasa: string }> = {
+  done: { tekst: "Zrobione", klasa: "bg-[#ecf5ee] text-[#2f5239]" },
+  partial: { tekst: "Częściowo", klasa: "bg-[#fbf3e2] text-[#8a6a1f]" },
+  missed: { tekst: "Niezrobione", klasa: "bg-[#fdecec] text-[#b42318]" },
+  pending: { tekst: "Do potwierdzenia", klasa: "bg-[#fdf4d7] text-[#7a5a06]" },
+  running: { tekst: "Trwa", klasa: "bg-[#ecf5ee] text-[#2f5239]" },
+  planned: { tekst: "Zaplanowane", klasa: "bg-[#f4f4f5] text-[#52525b]" },
+};
 // .btn.s z makiety: 30 px, promień 8 px, 13 px
 const PRZYCISK =
   "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px] has-[>svg]:px-2.5";
@@ -71,9 +79,10 @@ export function BlockPopover({
   tasks,
   category,
   clock,
-  today,
-  nowMinutes,
+  status,
   applyOptimistic,
+  onConfirm,
+  onMissed,
   onEdit,
   onDelete,
   onClose,
@@ -85,10 +94,12 @@ export function BlockPopover({
   tasks: TaskRow[];
   category?: CategoryRow;
   clock: "24" | "12";
-  // „Dziś” i minuta w strefie profilu: z nich stan „Trwa” jak w siatce
-  today: string;
-  nowMinutes: number;
+  // Status wystąpienia z buildTodayBlocks (ten sam co w siatce)
+  status: OccStatus;
   applyOptimistic: ApplyOptimistic;
+  // „Do potwierdzenia”: Zrobione i Niezrobione (to drugie otwiera okno przeniesienia)
+  onConfirm: () => void;
+  onMissed: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onClose: () => void;
@@ -101,6 +112,8 @@ export function BlockPopover({
   // Pole nowego zadania pokazuje „+ Zadanie” w stopce
   const [dodawanie, setDodawanie] = useState(false);
   const licznikTymczasowych = useRef(0);
+  // Właśnie odhaczone zadanie: błysk wiersza i „wyskok” znacznika (.tks li.fl z makiety)
+  const [blysk, setBlysk] = useState<string | null>(null);
 
   // Kotwica to przycisk bloku w siatce, szukany po kluczu wystąpienia (element mógł zostać
   // podmieniony przy odświeżeniu); bez niego dymek się zamyka
@@ -127,14 +140,10 @@ export function BlockPopover({
   const [, miesiac, dzien] = o.date.split("-").map(Number);
   const kiedy = `${DNI[weekdayOf(o.date)]}, ${dzien} ${MIESIACE[miesiac]} · ${godziny}`;
   const kolor = category?.color ?? "#a3a3a3";
-  // Stan jak w siatce (time-grid): trwa teraz > wszystkie zadania odhaczone > zaplanowane
-  const postep = occurrenceProgress(tasks, o.blockId, dataOryginalna);
-  const zrobiony = postep.total > 0 && postep.done === postep.total;
-  const trwa = o.date === today && o.startMin <= nowMinutes && nowMinutes < koniec;
-  const stan = trwa ? "Trwa" : zrobiony ? "Zrobione" : "Zaplanowane";
 
   function przelacz(zadanie: TaskRow) {
     const wykonane = !zadanie.done;
+    if (wykonane) setBlysk(zadanie.id);
     void applyOptimistic(
       (d) => ({
         ...d,
@@ -197,8 +206,8 @@ export function BlockPopover({
           e.preventDefault();
           if (anchor.isConnected) anchor.focus();
         }}
-        // .popv: 300 px, padding 14 px, promień 12 px, ramka #e4e4e7, cień 0 16px 40px
-        className="relative flex max-h-(--radix-popover-content-available-height) w-[300px] flex-col overflow-y-auto rounded-[12px] border-[#e4e4e7] p-3.5 text-sm shadow-[0_16px_40px_rgba(16,24,40,.16)]"
+        // .popv: 300 px, padding 14 px, promień 8 px, ramka czarna 7%, cień shadow-lg
+        className="relative flex max-h-(--radix-popover-content-available-height) w-[300px] flex-col overflow-y-auto rounded-[8px] border-black/[.07] p-3.5 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]"
       >
         <Button
           variant="ghost"
@@ -230,14 +239,12 @@ export function BlockPopover({
           {kiedy}
         </span>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          <Badge
-            className={`h-6 gap-1.5 px-[9px] ${trwa || zrobiony ? STAN_ZIELONY : STAN_SZARY}`}
-          >
+          <Badge className={`h-6 gap-1.5 px-[9px] ${STATUS[status].klasa}`}>
             <span
               aria-hidden="true"
               className="size-1.5 rounded-full bg-current"
             />
-            {stan}
+            {STATUS[status].tekst}
           </Badge>
           <Badge className="h-6 bg-[#f4f4f5] px-[9px] text-[#52525b]">
             {o.recurrence
@@ -251,10 +258,11 @@ export function BlockPopover({
           <ul className="mt-3 mb-0 flex list-none flex-col gap-0.5 p-0">
             {zadania.map((t) => {
               const tymczasowe = t.id.startsWith(PREFIKS_TYMCZASOWY);
+              const blyska = t.done && blysk === t.id;
               return (
                 <li
                   key={t.id}
-                  className="group flex items-center gap-1 rounded-[6px] px-1 py-1.5 text-[13px] hover:bg-[#fafafa]"
+                  className={`group flex items-center gap-1 rounded-[6px] px-1 py-1.5 text-[13px] hover:bg-[#fafafa] ${blyska ? "animate-[rh-tkfl_1.2s_ease-out] [&_svg]:animate-[rh-pop_.35s_cubic-bezier(.34,1.56,.64,1)]" : ""}`}
                 >
                   <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                     {/* .chk: 18 px, promień 5 px, ramka 1,5 px; zaznaczone zielone #3f7350 */}
@@ -265,7 +273,7 @@ export function BlockPopover({
                       className="size-[18px] rounded-[5px] border-[1.5px] border-[#c4c4cc] bg-white shadow-none data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white [&_svg]:size-[11px] [&_svg]:stroke-[3]"
                     />
                     <span
-                      className={`min-w-0 break-words ${t.done ? "text-[#71717a] line-through" : ""}`}
+                      className={`min-w-0 break-words transition-colors duration-200 ${t.done ? "text-[#71717a] line-through" : ""}`}
                     >
                       {t.title}
                     </span>
@@ -308,6 +316,25 @@ export function BlockPopover({
             }}
             className="mt-2 h-[30px] rounded-[8px] border border-[#e4e4e7] bg-white px-2.5 text-[13px] outline-none placeholder:text-faint-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
           />
+        )}
+
+        {/* .cfm: dwie kolumny, odstęp 6 px */}
+        {status === "pending" && (
+          <div className="mt-3 grid grid-cols-2 gap-1.5">
+            <Button size="sm" onClick={onConfirm} className={PRZYCISK}>
+              <Check className="size-[13px]" aria-hidden="true" />
+              Zrobione
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onMissed}
+              className={PRZYCISK}
+            >
+              <X className="size-[13px]" aria-hidden="true" />
+              Niezrobione
+            </Button>
+          </div>
         )}
 
         {o.note && (

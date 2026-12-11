@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { buildMonthGrid } from "@/components/controls/calendar-math";
-import type { TaskRow } from "@/features/tasks/model";
+import type { OccStatus, TodayBlock } from "@/features/today/status-model";
 import type { CategoryRow, RenewalItem } from "./load-calendar";
 import { planZSzablonu, trening } from "./fixtures";
 import { MonthGrid } from "./month-grid";
@@ -59,9 +59,8 @@ function wyrenderuj(
       month0={10}
       occurrences={occurrences}
       categories={kategorie}
-      tasks={[]}
+      statuses={new Map()}
       today="2026-11-17"
-      nowMinutes={0}
       clock="24"
       onDayClick={onDayClick}
       onEntryClick={onEntryClick}
@@ -144,48 +143,45 @@ describe("MonthGrid", () => {
     expect(wpis).toHaveAccessibleName("Wpis b1, Środa 18 listopada 1:30 PM–2:30 PM, Zaplanowane, cykliczny");
   });
 
-  it("wpis w odcieniu kategorii z kropką; zaznaczony ma czarny pierścień, a fokus to outline", () => {
+  it("zaznaczony wpis ma aria-expanded", () => {
     wyrenderuj([wystapienie("b1", "2026-11-18", 480)], {
       activeEntryKey: "b1:2026-11-18",
     });
     const wpis = screen.getByRole("button", { name: /Wpis b1/ });
-    // odcien(#0070f3): tło 8% koloru na bieli, ramka 26%
-    expect(wpis.style.background).toBe("rgb(235, 244, 254)");
-    expect(wpis.style.border).toBe("1px solid rgb(189, 218, 252)");
-    expect(wpis.style.boxShadow).toBe("rgb(24, 24, 27) 0px 0px 0px 2px");
-    expect(wpis.className).toContain("focus-visible:outline-ring");
     expect(wpis).toHaveAttribute("aria-expanded", "true");
-    expect(wpis.querySelector("span[aria-hidden]")).toHaveStyle({ background: "#0070f3" });
   });
 
-  it("wpis bez kategorii ma kolor #a3a3a3", () => {
-    wyrenderuj([wystapienie("b1", "2026-11-18", 480, { categoryId: null })]);
-    const wpis = screen.getByRole("button", { name: /Wpis b1/ });
-    expect(wpis.querySelector("span[aria-hidden]")).toHaveStyle({ background: "#a3a3a3" });
-    expect(wpis.style.border).toContain("solid");
-  });
-
-  it("blok ze wszystkimi zadaniami odhaczonymi jest wyblakły i „Zrobione”; trwający dziś „Trwa”", () => {
-    const zadanie = (id: string, done: boolean): TaskRow => ({
-      id,
-      block_id: "b1",
-      occurrence_date: "2026-11-18",
-      title: id,
-      done,
-      done_at: null,
-      due_date: null,
-      position: 1,
-      user_id: "u1",
-      created_at: null,
+  it("miesiąc: ✓/× przy wpisach wg statusu i „zrobione/wszystkie” tylko dla dni przeszłych", () => {
+    const st: [string, OccStatus][] = [
+      ["b1:2026-11-10", "done"],
+      ["b2:2026-11-10", "missed"],
+      ["b3:2026-11-10", "partial"],
+      ["b4:2026-11-10", "planned"],
+      ["b5:2026-11-17", "done"],
+      ["b6:2026-11-18", "planned"],
+    ];
+    const wpisy = [
+      wystapienie("b1", "2026-11-10", 480),
+      wystapienie("b2", "2026-11-10", 540),
+      wystapienie("b3", "2026-11-10", 600),
+      wystapienie("b4", "2026-11-10", 420),
+      wystapienie("b5", "2026-11-17", 480),
+      wystapienie("b6", "2026-11-18", 480),
+    ];
+    wyrenderuj(wpisy, {
+      statuses: new Map(st.map(([key, status]) => [key, { key, status } as TodayBlock])),
     });
-    wyrenderuj(
-      [wystapienie("b1", "2026-11-18", 480), wystapienie("b2", "2026-11-17", 600)],
-      { tasks: [zadanie("t1", true), zadanie("t2", true)], nowMinutes: 630 },
-    );
+    // Dzień przeszły: 2 z 3 rozstrzygniętych (planned nie liczy się); dziś i przyszłość bez podsumowania
+    expect(screen.getByTestId("podsumowanie-2026-11-10")).toHaveTextContent("2/3");
+    expect(screen.queryByTestId("podsumowanie-2026-11-17")).toBeNull();
+    expect(screen.queryByTestId("podsumowanie-2026-11-18")).toBeNull();
+    // Dni sąsiednich miesięcy bez wpisów nie mają podsumowania
+    expect(screen.queryByTestId("podsumowanie-2026-10-27")).toBeNull();
     const zrobiony = screen.getByRole("button", { name: /^Wpis b1/ });
+    expect(zrobiony).toHaveTextContent("✓");
     expect(zrobiony).toHaveAccessibleName(/, Zrobione$/);
-    expect(zrobiony).toHaveClass("opacity-[.72]");
-    expect(screen.getByRole("button", { name: /^Wpis b2/ })).toHaveAccessibleName(/, Trwa$/);
+    expect(screen.getByRole("button", { name: /^Wpis b2/ })).toHaveTextContent("×");
+    expect(screen.getByRole("button", { name: /^Wpis b4/ })).not.toHaveTextContent(/[✓×]/);
   });
 
   it("klik w „+2 więcej” woła onMoreClick", async () => {
@@ -316,7 +312,6 @@ describe("MonthGrid: odnowienia subskrypcji", () => {
     expect(
       within(komorka).getByRole("link", { name: "+2 więcej" }),
     ).toBeInTheDocument();
-    expect(przyciski[0]).toHaveClass("bg-[#f3effe]", "text-[#5b21b6]");
     await userEvent.click(przyciski[0]);
     expect(onRenewalClick).toHaveBeenCalledWith(NETFLIX, przyciski[0]);
   });

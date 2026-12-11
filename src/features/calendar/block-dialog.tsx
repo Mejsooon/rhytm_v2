@@ -4,8 +4,8 @@
 // Jedno okno na tworzenie i edycję (Kalendarz i Dziś). Kroki: formularz -> zakres (edycja bloku cyklicznego);
 // „+ Nowa” otwiera zagnieżdżone okno kategorii nad formularzem. Stan formularza zostaje w tym komponencie,
 // więc po powrocie z innego okna pola są nietknięte.
-import { useRef, useState } from "react";
-import { CalendarIcon, ChevronDownIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CalendarIcon, ChartLineIcon, ChevronDownIcon } from "lucide-react";
 import { Dialog as DialogPrimitive, Popover as PopoverPrimitive } from "radix-ui";
 import { toast } from "sonner";
 
@@ -20,10 +20,12 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { NewCategory } from "@/features/categories/category-dialog";
+import type { StartInsight } from "@/features/today/insight-model";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { changeOccurrence, createBlock } from "./actions";
+import { loadBlockInsight } from "./insight-actions";
 import type { CategoryRow } from "./load-calendar";
 import { NewCategoryDialog } from "./new-category-dialog";
 import type { Recurrence } from "./occurrences";
@@ -70,18 +72,18 @@ const DNI_KROTKO = ["pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
 const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
 
 // Klasy z CMCalendar: .lbl, .chipb, .reps, .wdb, .sel-t.pk, .btn
-const LBL = "block text-xs font-medium text-[#52525b]";
+const LBL = "block font-mono text-[10.5px] font-normal tracking-[.07em] text-[#71717a] uppercase";
 const CHIP =
-  "h-7 gap-1.5 rounded-full border border-[#e4e4e7] bg-white px-2.5 text-xs font-medium text-[#3f3f46] shadow-none hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus";
+  "h-[30px] gap-1.5 rounded-[6px] border border-black/10 bg-white px-2.5 text-[13px] font-medium text-[#3f3f46] shadow-xs hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus";
 const REP =
-  "h-9 w-full rounded-[10px] border border-[#e4e4e7] bg-white px-1.5 text-[13px] font-medium text-[#3f3f46] shadow-none hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-[#18181b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white";
+  "h-9 w-full rounded-[6px] border border-black/10 bg-white px-1.5 text-[13px] font-medium text-[#3f3f46] shadow-none hover:bg-[#f4f4f5] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-[#18181b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white";
 const WD =
-  "h-10 w-full min-w-0 rounded-[9px] p-0 text-[13px] font-medium text-[#52525b] transition-colors hover:bg-white hover:text-[#18181b] focus-visible:ring-0 focus-visible:shadow-focus disabled:opacity-100 data-[state=on]:bg-[#3f7350] data-[state=on]:font-semibold data-[state=on]:text-white data-[state=on]:shadow-[0_1px_2px_rgba(16,24,40,.15)]";
+  "h-10 w-full min-w-0 rounded-[6px] p-0 text-[13px] font-medium text-[#52525b] transition-colors hover:bg-white hover:text-[#18181b] focus-visible:ring-0 focus-visible:shadow-focus disabled:opacity-100 data-[state=on]:bg-[#3f7350] data-[state=on]:font-semibold data-[state=on]:text-white data-[state=on]:shadow-[0_1px_2px_rgba(16,24,40,.15)]";
 const PK =
-  "h-[38px] rounded-[10px] border-[#e4e4e7] px-2.5 text-[13px] font-semibold shadow-none hover:border-[#c4c4cc] aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)]";
+  "h-9 rounded-[6px] border-black/10 px-2.5 text-[13px] font-semibold shadow-none hover:border-[#c4c4cc] aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)]";
 const BLAD = "border-[#d92d20] shadow-[0_0_0_3px_rgba(217,45,32,.12)]";
-const BTN = "h-[34px] rounded-[8px] border-[#e4e4e7] bg-white px-3 shadow-none hover:bg-[#f4f4f5] hover:text-foreground";
-const BTN_P = "h-[34px] rounded-[8px] px-3 hover:bg-[#27272a]";
+const BTN = "h-9 rounded-[6px] border-black/10 bg-white px-4 shadow-xs hover:bg-[#f4f4f5] hover:text-foreground";
+const BTN_P = "h-9 rounded-[6px] px-4 hover:bg-[#27272a]";
 
 function naGodzine(minuty: number): string {
   return `${String(Math.floor(minuty / 60)).padStart(2, "0")}:${String(minuty % 60).padStart(2, "0")}`;
@@ -133,6 +135,19 @@ export function BlockDialog({
   const [probaZapisu, setProbaZapisu] = useState(false);
   // Blokada podwójnego zapisu (dwa szybkie kliknięcia, zanim stan pending się odświeży)
   const zapisuje = useRef(false);
+  // Wniosek z 4 tygodni do ostrzeżenia o porze; błąd wczytania = brak ostrzeżenia
+  const [wniosek, setWniosek] = useState<StartInsight | null>(null);
+  useEffect(() => {
+    let aktywne = true;
+    loadBlockInsight()
+      .then((w) => {
+        if (aktywne && w.ok) setWniosek(w.insight);
+      })
+      .catch(() => {});
+    return () => {
+      aktywne = false;
+    };
+  }, []);
 
   // Powtarzanie: wybór, dni „Wybranych dni” i data końca
   const powtarzanie0: Powtarzanie = initial.recurrence?.freq ?? "none";
@@ -174,6 +189,15 @@ export function BlockDialog({
 
   const bladTytulu = probaZapisu && title.trim() === "";
   const bladCzasu = durationMin < 15;
+  // Ostrzeżenie o porze (CMCalendar hintOn/hintFix), liczone na żywo z godziny startu
+  const best = wniosek?.ready && !bladCzasu ? wniosek.best : null;
+  const pora: "warn" | "good" | null = !best
+    ? null
+    : startMin >= 1080 && wniosek?.evening && wniosek.evening.rate < best.rate
+      ? "warn"
+      : startMin >= best.from * 60 && startMin < best.to * 60
+        ? "good"
+        : null;
   let bladPol = "";
   if (durationMin <= 0) bladPol = "Godzina „Do” musi być później niż „Od”.";
   else if (bladCzasu) bladPol = "Koniec musi być co najmniej 15 minut po początku.";
@@ -408,7 +432,7 @@ export function BlockDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-2xl border-[#e4e4e7] p-0 text-sm shadow-[0_24px_60px_rgba(9,9,11,.25)] sm:max-w-none">
+      <DialogContent className="flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)] sm:max-w-none">
         <div className="flex-none px-5 pt-5 pr-14 pb-1">
           <DialogTitle className="m-0 mb-0.5 text-lg leading-6 tracking-[-.01em]">
             {mode === "create" ? "Nowy blok" : "Edytuj blok"}
@@ -434,7 +458,7 @@ export function BlockDialog({
                 aria-invalid={bladTytulu}
                 aria-describedby={bladTytulu ? "blad-tytulu" : undefined}
                 onChange={(e) => setTitle(e.target.value)}
-                className={cn("h-10 rounded-[10px] text-sm", bladTytulu && BLAD)}
+                className={cn("h-9 rounded-[6px] text-sm", bladTytulu && BLAD)}
               />
             </label>
             {bladTytulu && (
@@ -495,7 +519,7 @@ export function BlockDialog({
                   </Button>
                 </PopoverPrimitive.Trigger>
                 {/* .mcal: dymek poza obrysem okna (portal), więc nic nie wymusza przewijania */}
-                <PopoverContent align="start" aria-label="Wybierz dzień" className="w-auto rounded-[12px] border-[#e4e4e7] p-2.5 shadow-[0_14px_34px_rgba(16,24,40,.16)]">
+                <PopoverContent align="start" aria-label="Wybierz dzień" className="w-auto rounded-[8px] border-black/[.07] p-2.5 shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)]">
                   <Calendar
                     mode="single"
                     required
@@ -572,6 +596,40 @@ export function BlockDialog({
             </p>
           )}
 
+          {pora && best && (
+            // .bhint: bursztynowe ostrzeżenie po 18:00 z przyciskiem albo zielona „Dobra pora”
+            <div
+              role="status"
+              className={cn(
+                "flex items-center gap-2 rounded-[8px] border py-2 pr-2 pl-3 text-[13px] leading-[18px] animate-in fade-in-0 slide-in-from-top-1 duration-200 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:animate-none",
+                pora === "warn"
+                  ? "border-[#f2e2a6] bg-[#fdf8e4] text-[#5c4605]"
+                  : "border-[#dcebe0] bg-[#f6faf7] text-[#2f5239]",
+              )}
+            >
+              <ChartLineIcon aria-hidden="true" className="size-[15px] flex-none" />
+              <span className="min-w-0 flex-1">
+                {pora === "warn"
+                  ? `Bloki po 18:00 kończysz w ${wniosek?.evening?.rate}%, a te między ${best.from} a ${best.to} — w ${best.rate}% (ostatnie 4 tygodnie).`
+                  : `Dobra pora: bloki między ${best.from} a ${best.to} kończysz w ${best.rate}% (ostatnie 4 tygodnie).`}
+              </span>
+              {pora === "warn" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    // Początek najlepszego okna, ta sama długość bloku
+                    setStartMin(best.from * 60);
+                    setEndMin(Math.min(best.from * 60 + durationMin, 1440));
+                  }}
+                  className="h-8 rounded-[6px] border-black/10 bg-white px-3 text-[13.5px] text-[#18181b] shadow-xs hover:bg-[#f4f4f5] hover:text-[#18181b]"
+                >
+                  Ustaw {godz(best.from * 60)}–{godz(Math.min(best.from * 60 + durationMin, 1440))}
+                </Button>
+              )}
+            </div>
+          )}
+
           <div className="mb-1.5 flex flex-col gap-1.5">
             <span className={LBL}>Powtarzanie</span>
             <ToggleGroup
@@ -634,12 +692,12 @@ export function BlockDialog({
               maxLength={2000}
               placeholder="Np. najpierw migracje, potem UI."
               onChange={(e) => setNote(e.target.value)}
-              className="min-h-[60px] resize-y rounded-[8px] border-[#e4e4e7] px-2.5 py-2 text-[13px] leading-5 shadow-none md:text-[13px]"
+              className="min-h-[60px] resize-y rounded-[6px] border-black/10 px-2.5 py-2 text-[13px] leading-5 shadow-xs md:text-[13px]"
             />
           </label>
 
           {/* .swrow: przełącznik w wierszu-karcie, klik w całą kartę przełącza */}
-          <label className="flex w-full cursor-pointer items-center gap-3 rounded-[12px] border border-[#f0f0f2] bg-white px-3 py-2.5">
+          <label className="flex w-full cursor-pointer items-center gap-3 rounded-[8px] border border-black/[.07] bg-white px-3 py-2.5">
             <Switch
               checked={remind}
               onCheckedChange={setRemind}
@@ -653,7 +711,7 @@ export function BlockDialog({
           </label>
         </div>
 
-        <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-[#f0f0f2] px-5 py-3.5">
+        <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-black/[.07] px-5 py-3.5">
           {blad && (
             <p role="alert" className="mr-auto text-xs text-destructive-foreground">
               {blad}

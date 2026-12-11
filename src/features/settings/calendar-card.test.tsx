@@ -27,6 +27,14 @@ describe("CalendarSettingsCard", () => {
     expect(screen.getByRole("switch", { name: "Numery tygodni" })).toHaveAttribute("aria-checked", "true");
   });
 
+  it("przełącznik Odnowienia subskrypcji zapisuje showRenewals", async () => {
+    zapis.mockResolvedValue({ ok: true });
+    render(<CalendarSettingsCard settings={DOMYSLNE_USTAWIENIA} />);
+    fireEvent.click(screen.getByRole("switch", { name: "Odnowienia subskrypcji" }));
+    expect(zapis).toHaveBeenCalledWith({ showRenewals: false });
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Odnowienia subskrypcji" })).toHaveAttribute("aria-checked", "false"));
+  });
+
   it("nie ma ustawienia godzin siatki: kalendarz pokazuje całą dobę z przewijaniem", () => {
     render(<CalendarSettingsCard settings={DOMYSLNE_USTAWIENIA} />);
     expect(screen.queryByText("Godziny siatki")).not.toBeInTheDocument();

@@ -16,7 +16,7 @@ import { weekdayOf } from "./view-range";
 
 // .opt / .rd z CMCalendar (jak w MoveDialog): karta-opcja, zaznaczona = zielona ramka i tło
 const OPT =
-  "flex w-full cursor-pointer items-start gap-3 rounded-[12px] border border-[#e4e4e7] bg-white px-3.5 py-3 text-left text-foreground hover:border-[#c4c4cc] has-focus-visible:shadow-focus has-disabled:cursor-not-allowed has-disabled:opacity-[.64] has-data-[state=checked]:border-[#3f7350] has-data-[state=checked]:bg-[#f6faf7] has-data-[state=checked]:shadow-[0_0_0_1px_#3f7350]";
+  "flex w-full cursor-pointer items-start gap-3 rounded-[8px] border border-black/[.07] bg-white px-3.5 py-3 text-left text-foreground hover:border-[#c4c4cc] has-focus-visible:shadow-focus has-disabled:cursor-not-allowed has-disabled:opacity-[.64] has-data-[state=checked]:border-[#18181b]";
 const RD =
   "mt-0.5 size-4 border-[1.5px] border-[#a1a1aa] bg-white shadow-none focus-visible:ring-0 disabled:opacity-100 data-[state=checked]:border-[5px] data-[state=checked]:border-[#3f7350] [&_svg]:hidden";
 const DNI_WEB = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
@@ -112,7 +112,7 @@ export function ScopeDialog({
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-2xl border-[#e4e4e7] p-0 text-sm shadow-[0_24px_60px_rgba(9,9,11,.25)] sm:max-w-none">
+      <DialogContent className="flex max-h-[calc(100vh-48px)] w-[min(540px,calc(100vw-32px))] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm shadow-[0_10px_15px_-3px_rgba(0,0,0,.1),0_4px_6px_-4px_rgba(0,0,0,.1)] sm:max-w-none">
         <div className="flex-none px-5 pt-5 pr-14 pb-1">
           <DialogTitle className="m-0 mb-0.5 text-lg leading-6 tracking-[-.01em]">
             {intent === "delete"
@@ -154,7 +154,7 @@ export function ScopeDialog({
               : "Zadania z wystąpień, które znikną ze zmienionej serii, zostaną usunięte."}
           </span>
         </div>
-        <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-[#f0f0f2] px-5 py-3.5">
+        <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-black/[.07] px-5 py-3.5">
           {error && (
             <p role="alert" className="mr-auto text-xs text-destructive-foreground">
               {error}
@@ -164,7 +164,7 @@ export function ScopeDialog({
             type="button"
             variant="outline"
             onClick={onCancel}
-            className="h-[34px] rounded-[8px] border-[#e4e4e7] bg-white px-3 shadow-none hover:bg-[#f4f4f5] hover:text-foreground"
+            className="h-9 rounded-[6px] border-black/10 bg-white px-4 shadow-xs hover:bg-[#f4f4f5] hover:text-foreground"
           >
             Anuluj
           </UiButton>
@@ -174,7 +174,7 @@ export function ScopeDialog({
             disabled={pending || wszystkieWylaczone}
             onClick={() => onPick(wybrany)}
             className={cn(
-              "h-[34px] rounded-[8px] px-3",
+              "h-9 rounded-[6px] px-4",
               intent === "delete" ? "bg-[#b42318] hover:bg-[#9b1c13]" : "hover:bg-[#27272a]",
             )}
           >

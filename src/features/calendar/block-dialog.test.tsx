@@ -1,16 +1,18 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createBlock, changeOccurrence, createCategory, toast } = vi.hoisted(() => ({
+const { createBlock, changeOccurrence, createCategory, toast, loadBlockInsight } = vi.hoisted(() => ({
   createBlock: vi.fn(),
   changeOccurrence: vi.fn(),
   createCategory: vi.fn(),
   toast: vi.fn(),
+  loadBlockInsight: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: Object.assign(toast, { error: vi.fn() }) }));
 vi.mock("./actions", () => ({ createBlock, changeOccurrence }));
 vi.mock("@/features/categories/actions", () => ({ createCategory }));
+vi.mock("./insight-actions", () => ({ loadBlockInsight }));
 
 import { BlockDialog, type BlockDialogInitial } from "./block-dialog";
 import type { CategoryRow } from "./load-calendar";
@@ -80,7 +82,20 @@ function wyrenderuj(
   return { onSaved, onCancel };
 }
 
-beforeEach(() => vi.clearAllMocks());
+// Wniosek z 4 tygodni: 10–13 kończysz w 90%, po 18:00 w 55%
+const WNIOSEK = {
+  n: 40,
+  doneCount: 30,
+  ready: true,
+  best: { from: 10, to: 13, done: 18, n: 20, rate: 90 },
+  evening: { done: 6, n: 11, rate: 55 },
+  candidate: null,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  loadBlockInsight.mockResolvedValue({ ok: false });
+});
 
 describe("BlockDialog", () => {
   it("pokazuje dzień, od i do z initial; kategorie bez systemowych", () => {
@@ -600,5 +615,47 @@ describe("BlockDialog", () => {
       "Np. najpierw migracje, potem UI.",
     );
     expect(screen.getByText("Powiadomienie push przed startem bloku.")).toBeInTheDocument();
+  });
+
+  describe("ostrzeżenie o porze", () => {
+    it("start ≥ 18:00 przy insight.ready i evening → ostrzeżenie z „Ustaw HH:MM–HH:MM”, klik ustawia godziny", async () => {
+      loadBlockInsight.mockResolvedValue({ ok: true, insight: WNIOSEK });
+      wyrenderuj("create", { ...NOWY, startMin: 19 * 60, durationMin: 90 });
+      const hint = await screen.findByRole("status");
+      expect(hint).toHaveTextContent("55%");
+      expect(hint).toHaveTextContent("90%");
+      await userEvent.click(within(hint).getByRole("button", { name: "Ustaw 10:00–11:30" }));
+      expect(screen.getByRole("button", { name: "Od" })).toHaveTextContent("10:00");
+      expect(screen.getByRole("button", { name: "Do" })).toHaveTextContent("11:30");
+      // Po przestawieniu start leży w najlepszym oknie
+      expect(screen.getByRole("status")).toHaveTextContent(/^Dobra pora/);
+    });
+
+    it("start w najlepszym oknie → „Dobra pora…”", async () => {
+      loadBlockInsight.mockResolvedValue({ ok: true, insight: WNIOSEK });
+      wyrenderuj("create", { ...NOWY, startMin: 11 * 60 });
+      const hint = await screen.findByRole("status");
+      expect(hint).toHaveTextContent(/^Dobra pora/);
+      expect(within(hint).queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("bez ready → nic", async () => {
+      loadBlockInsight.mockResolvedValue({ ok: true, insight: { ...WNIOSEK, ready: false } });
+      wyrenderuj("create", { ...NOWY, startMin: 19 * 60 });
+      await waitFor(() => expect(loadBlockInsight).toHaveBeenCalled());
+      await act(async () => {});
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
+
+    it("wieczór kończony równie dobrze jak najlepsze okno → bez ostrzeżenia", async () => {
+      loadBlockInsight.mockResolvedValue({
+        ok: true,
+        insight: { ...WNIOSEK, evening: { done: 9, n: 10, rate: 90 } },
+      });
+      wyrenderuj("create", { ...NOWY, startMin: 19 * 60 });
+      await waitFor(() => expect(loadBlockInsight).toHaveBeenCalled());
+      await act(async () => {});
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
   });
 });
