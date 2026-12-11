@@ -11,6 +11,7 @@ import {
   type BlockRow,
   type Occurrence,
 } from "@/features/calendar/occurrences";
+import { loadCalendarSettings } from "@/features/calendar/settings";
 import { addDays } from "@/features/calendar/view-range";
 import {
   loadChecks,
@@ -58,6 +59,11 @@ export type TodayData = {
     weightKg: number | null;
     // Pora snu 'HH:MM' (z profiles.sleep_bedtime)
     sleepBedtime: string;
+    // Potwierdzanie bloków (Ustawienia → Kalendarz)
+    confirmAsk: boolean;
+    eveningSummary: boolean;
+    eveningSummaryMin: number;
+    autoRoutines: boolean;
   };
   // Szablony siłowni i własne rodzaje aktywności (menu dodawania i „Szybko dodaj”)
   templates: { id: string; name: string }[];
@@ -108,7 +114,7 @@ export async function loadToday(
 
   const timezone = safeTimezone(p?.timezone);
   const startTygodnia: "mon" | "sun" = p?.week_start === "sun" ? "sun" : "mon";
-  const profile: TodayData["profile"] = {
+  const profile = {
     timezone,
     weekStart: startTygodnia,
     clock: p?.clock === "12" ? "12" : "24",
@@ -121,7 +127,7 @@ export async function loadToday(
     weeklyWorkoutsGoal: p?.weekly_workouts_goal ?? DOMYSLNY_CEL_TRENINGOW,
     weightKg: p?.weight_kg ?? null,
     sleepBedtime: (p?.sleep_bedtime ?? "23:00").slice(0, 5),
-  };
+  } satisfies Omit<TodayData["profile"], "confirmAsk" | "eveningSummary" | "eveningSummaryMin" | "autoRoutines">;
 
   const today = todayIso(timezone, now);
   const nowMin = minutesNow(timezone, now);
@@ -145,6 +151,7 @@ export async function loadToday(
     rodzajeRes,
     progress,
     statusyRes,
+    potwierdzanie,
   ] = await Promise.all([
     // Bloki, wyjątki, zadania tygodnia, kategorie i treningi tygodnia (wszystkie)
     loadCalendar(
@@ -201,6 +208,8 @@ export async function loadToday(
       .gte("occurrence_date", odPoprzedniego)
       .lte("occurrence_date", koniecOkna)
       .order("occurrence_date", { ascending: false }),
+    // Osobno od profilu: bez migracji K2 (wdrożenie przed nią) daje domyślne zamiast błędu ekranu
+    loadCalendarSettings(supabase, userId),
   ]);
 
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pusty ekran
@@ -251,7 +260,13 @@ export async function loadToday(
       }),
     },
     hasStats: bloki || treningi || noce || odhaczenia.length > 0,
-    profile,
+    profile: {
+      ...profile,
+      confirmAsk: potwierdzanie.confirmAsk,
+      eveningSummary: potwierdzanie.eveningSummary,
+      eveningSummaryMin: potwierdzanie.eveningSummaryMin,
+      autoRoutines: potwierdzanie.autoRoutines,
+    },
     progress,
     templates: szablonyRes.data ?? [],
     activityKinds: rodzajeRes.data ?? [],

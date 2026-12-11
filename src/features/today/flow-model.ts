@@ -83,13 +83,18 @@ export function lgSum(c: ReturnType<typeof dayCounts>): string {
 
 // Tryb ekranu z danych i zegara (spec, Decyzja 10). `isNew` = brak bloków, nawyków i snu w ogóle.
 // endedKey: blok, który skończył się < 2 h temu i czeka na decyzję (wiersz „ask”).
+// Ustawienia potwierdzania (Ustawienia → Kalendarz): bez pytania nie ma trybu „ended”,
+// tryb wieczorny od eveningSummaryMin albo wcale.
 export function flowMode(input: {
   blocks: TodayBlock[];
   today: IsoDate;
   nowMin: number;
   isNew: boolean;
+  confirmAsk?: boolean;
+  eveningSummary?: boolean;
+  eveningSummaryMin?: number;
 }): { mode: FlowMode; endedKey: string | null; summarized: boolean } {
-  const { blocks, today, nowMin } = input;
+  const { blocks, today, nowMin, confirmAsk = true, eveningSummary = true, eveningSummaryMin = 1260 } = input;
   const c = dayCounts(blocks, today);
   const skonczony = blocks
     .filter((b) => b.day === today && b.status === "pending")
@@ -99,11 +104,11 @@ export function flowMode(input: {
   const podsumowany = c.total > 0 && c.running + c.planned + c.pending === 0;
   if (input.isNew && c.total === 0) return { mode: "new", endedKey: null, summarized: false };
   if (c.total === 0) return { mode: "free", endedKey: null, summarized: false };
-  if (nowMin >= 1260 && (c.pending > 0 || podsumowany)) {
+  if (eveningSummary && nowMin >= eveningSummaryMin && (c.pending > 0 || podsumowany)) {
     return { mode: "evening", endedKey: null, summarized: c.pending === 0 };
   }
   // „Koniec bloku” tylko, gdy nic nie trwa (makieta: tryb ended to chwila między blokami)
-  if (skonczony && c.running === 0) return { mode: "ended", endedKey: skonczony.key, summarized: false };
+  if (confirmAsk && skonczony && c.running === 0) return { mode: "ended", endedKey: skonczony.key, summarized: false };
   return { mode: "day", endedKey: null, summarized: false };
 }
 

@@ -792,6 +792,10 @@ export type Database = {
           calendar_to_hour: number;
           calendar_view: string;
           calendar_week_numbers: boolean;
+          auto_routines: boolean;
+          confirm_ask: boolean;
+          evening_summary: boolean;
+          evening_summary_min: number;
           clock: string | null;
           created_at: string | null;
           currency: string | null;
@@ -834,6 +838,10 @@ export type Database = {
           calendar_to_hour?: number;
           calendar_view?: string;
           calendar_week_numbers?: boolean;
+          auto_routines?: boolean;
+          confirm_ask?: boolean;
+          evening_summary?: boolean;
+          evening_summary_min?: number;
           clock?: string | null;
           created_at?: string | null;
           currency?: string | null;
@@ -876,6 +884,10 @@ export type Database = {
           calendar_to_hour?: number;
           calendar_view?: string;
           calendar_week_numbers?: boolean;
+          auto_routines?: boolean;
+          confirm_ask?: boolean;
+          evening_summary?: boolean;
+          evening_summary_min?: number;
           clock?: string | null;
           created_at?: string | null;
           currency?: string | null;

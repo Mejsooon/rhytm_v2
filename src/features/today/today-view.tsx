@@ -4,7 +4,7 @@
 // „:: 01 · Dziś” z „Podsumuj dzień N”, sześć kart odczytu, „02 · Przebieg dnia” z belką trybu (wieczór, dzień
 // wolny), poniżej tydzień, nawyki, wniosek, sen i odnowienie. Statusy i zadania zmieniają się optymistycznie;
 // każda akcja ma toast z „Cofnij”.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Clock, Plus } from "lucide-react";
@@ -125,6 +125,9 @@ export function TodayView({
   const [dopiski, setDopiski] = useState<Record<string, string>>({});
   // „Później” w trybie „koniec bloku”: klucze bloków, o które zapytamy ponownie (do przeładowania strony)
   const [pozniej, setPozniej] = useState<string[]>([]);
+  // Rutyny oznaczone automatycznie w tej sesji: klucz wystąpienia → status sprzed (odznaczenie zadania go przywraca).
+  // Ref, nie stan: odznaczenie może przyjść, zanim zapis „zrobione” wróci z serwera.
+  const autoRutyny = useRef(new Map<string, PrevStatus | null>());
 
   // „Nowy blok”: dziś, najbliższa pełna godzina (najpóźniej 23:00), 60 min — jak w kalendarzu.
   // Dzień i godzina liczone w chwili kliknięcia, w strefie profilu (strona mogła być otwarta długo).
@@ -216,7 +219,15 @@ export function TodayView({
     since: data.statusSince,
   });
   const liczby = dayCounts(bloki, today);
-  const tryb = flowMode({ blocks: bloki, today, nowMin: teraz, isNew: !data.hasStats && data.habits.length === 0 });
+  const tryb = flowMode({
+    blocks: bloki,
+    today,
+    nowMin: teraz,
+    isNew: !data.hasStats && data.habits.length === 0,
+    confirmAsk: profile.confirmAsk,
+    eveningSummary: profile.eveningSummary,
+    eveningSummaryMin: profile.eveningSummaryMin,
+  });
   const wiersze = flowRows({
     blocks: bloki,
     categories: data.categories,
@@ -289,6 +300,54 @@ export function TodayView({
     const poSukcesie = () => oglos(tekst, () => void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null));
     if (!(await zapiszStatus(b, status, null, poSukcesie))) return;
     poSukcesie();
+  }
+
+  // Odhaczenie zadania. Ustawienie „Rutyny oznaczaj automatycznie”: ostatnie zadanie trwającego albo czekającego
+  // bloku cyklicznego daje „zrobione” z toastem i „Cofnij”; odznaczenie zadania zdejmuje ten status.
+  async function odhaczZadanie(taskId: string, done: boolean) {
+    const t = data.tasks.find((z) => z.id === taskId);
+    const b = t && bloki.find((x) => x.blockId === t.block_id && x.origDate === t.occurrence_date);
+    const cykliczny = b && data.occurrences.some((o) => o.key === b.key && o.recurring);
+    const rutyna =
+      done &&
+      profile.autoRoutines &&
+      b &&
+      cykliczny &&
+      (b.status === "running" || b.status === "pending") &&
+      !t.done &&
+      b.tasksTotal - b.tasksDone === 1
+        ? b
+        : null;
+    const ok = await applyOptimistic(
+      (d) => ({ ...d, tasks: d.tasks.map((z) => (z.id === taskId ? { ...z, done } : z)) }),
+      () => toggleTask({ id: taskId, done }),
+    );
+    if (!ok || !b) return;
+    const mapa = autoRutyny.current;
+    if (!done && mapa.has(b.key) && b.status === "done") {
+      const prev = mapa.get(b.key);
+      mapa.delete(b.key);
+      void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null);
+      return;
+    }
+    if (!rutyna) return;
+    const prev = poprzedni(rutyna);
+    const tekst = `${rutyna.title}${rutyna.day < today ? " (wczoraj)" : ""} · zrobione automatycznie`;
+    const poSukcesie = () => {
+      mapa.set(rutyna.key, prev);
+      oglos(tekst, () => {
+        mapa.delete(rutyna.key);
+        void zapiszStatus(rutyna, prev?.status ?? null, prev?.reason ?? null);
+      });
+    };
+    // Wpis przed zapisem: odznaczenie w trakcie zapisu też zdejmie status
+    mapa.set(rutyna.key, prev);
+    if (!(await zapiszStatus(rutyna, "done", null, poSukcesie))) {
+      mapa.delete(rutyna.key);
+      return;
+    }
+    // Odznaczone w trakcie zapisu: status już cofnięty, bez toastu
+    if (mapa.has(rutyna.key)) poSukcesie();
   }
 
   // „Zakończ”: wszystkie zadania zrobione → od razu, inaczej okno „Zakończyć…?”
@@ -625,12 +684,7 @@ export function TodayView({
                 ) : null
               }
               onToggleHabit={(habitId) => void toggleHabit(habitId, today)}
-              onToggleTask={(taskId, done) =>
-                void applyOptimistic(
-                  (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === taskId ? { ...t, done } : t)) }),
-                  () => toggleTask({ id: taskId, done }),
-                )
-              }
+              onToggleTask={(taskId, done) => void odhaczZadanie(taskId, done)}
               onConfirm={(b) => void naStatus(b, "done")}
               onReject={(b) => setPrzenoszony({ block: b })}
               onFinish={zakoncz}

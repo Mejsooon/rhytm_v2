@@ -17,6 +17,11 @@ const schemat = z
     weekNumbers: z.boolean(),
     showSport: z.boolean(),
     showRenewals: z.boolean(),
+    confirmAsk: z.boolean(),
+    eveningSummary: z.boolean(),
+    // 19:00–23:00 co 30 min (jak check w bazie)
+    eveningSummaryMin: z.number().int().min(1140).max(1380).multipleOf(30),
+    autoRoutines: z.boolean(),
   })
   .partial();
 
@@ -40,11 +45,16 @@ export async function saveCalendarSettings(patch: Partial<CalendarSettings>): Pr
       ...(p.weekNumbers !== undefined && { calendar_week_numbers: p.weekNumbers }),
       ...(p.showSport !== undefined && { calendar_show_sport: p.showSport }),
       ...(p.showRenewals !== undefined && { calendar_show_renewals: p.showRenewals }),
+      ...(p.confirmAsk !== undefined && { confirm_ask: p.confirmAsk }),
+      ...(p.eveningSummary !== undefined && { evening_summary: p.eveningSummary }),
+      ...(p.eveningSummaryMin !== undefined && { evening_summary_min: p.eveningSummaryMin }),
+      ...(p.autoRoutines !== undefined && { auto_routines: p.autoRoutines }),
     })
     .eq("user_id", user.id);
   if (error) return { ok: false, message: BLAD_ZAPISU };
 
   revalidatePath("/kalendarz");
   revalidatePath("/ustawienia/kalendarz");
+  revalidatePath("/dzis");
   return { ok: true };
 }
