@@ -33,7 +33,8 @@ Jedna migracja `20261219100000_sport_niezrobione.sql` z testem pgTAP. Tylko dok�
 
 - `runs.feeling text` (nullable, check `great | good | hard | pain`).
 - `sport_sessions.skip_reason text` (nullable, check `no_time | tired | injury | weather | unexpected`; niepusty tylko przy `skipped_at is not null`). Kto czyści `skipped_at`, czyści też powód.
-- `workout_templates.plan_since date not null default current_date` — od kiedy minione dni szablonu liczą się jako niezrobione. Istniejące szablony dostają dzień migracji, więc historia nie zaleje się wstecz. Zmiana dni tygodnia w szablonie ustawia tę datę na dziś.
+- `workout_templates.plan_since date not null default current_date` — od kiedy minione dni szablonu liczą się jako niezrobione. Istniejące szablony dostają dzień migracji, więc historia nie zaleje się wstecz. Zmiana dni tygodnia ustawia tę datę na dziś, ale najpierw zapisuje dotychczasowe minione niezrobione dni jako sesje z `skipped_at`; tak samo usunięcie szablonu. Historia i statystyki nie znikają.
+- `sport_sessions.draft boolean not null default false` — wpis siłowni otwarty z marszu i jeszcze niezapisany (patrz „Wpis siłowni a plan”).
 
 Reguły:
 - **Minione wystąpienie szablonu** (od `plan_since` do wczoraj, dzień w `weekdays`, bez sesji z tym `template_date` i bez wpisu w `template_skips`) jest pozycją „niezrobiony”, liczoną przy odczycie, bez zapisu do bazy.
@@ -55,11 +56,30 @@ Reguły:
 9. **Szukaj treningów** otwiera Ctrl K z zakresem Sport. Skrót `P` poza polami tekstowymi otwiera „Zaplanuj trening”.
 10. **Liczby tylko z danych.** Gdy nie ma z czym porównać, nie ma znaczka. „Najlepszy miesiąc od …” liczymy z rekordów; bez danych podpisu nie ma.
 11. **Statystyki biegu** dotyczą bieżącego miesiąca i 8 tygodni, rekordy całej historii. W górnym pasku jest dzwonek, a główną akcją „Zapisz bieg” (w makiecie został tam pasek z Dziś). „Najszybsze 10 km” = czas biegu o długości 9,8–10,4 km, jak dziś. „Spokojne” = bez interwałów, tempa i zawodów.
-12. **Zapis na bieżąco we wpisie siłowni zostaje** (serie trafiają do bazy podczas pisania, trening jest nieukończony do „Zapisz trening”), żeby odświeżenie nie kasowało pracy. Seria liczy się, gdy ma powtórzenia (przy ćwiczeniach na czas lub dystans: czas albo dystans); puste znikają przy zapisie. Opuszczony wpis wraca jako plan na swój dzień. „Anuluj” przy wpisanych seriach pyta „Odrzucić trening?”; nowy trening wtedy znika, a zaplanowany wraca do planu bez serii.
-13. **Data, start i czas trwania** wpisuje się ręcznie; domyślnie z planu albo dziś, teraz minus czas trwania szablonu. Zmiana szablonu przy wpisanych seriach wymaga potwierdzenia.
+12. **Zapis na bieżąco we wpisie siłowni zostaje** (serie trafiają do bazy podczas pisania), żeby odświeżenie nie kasowało pracy. Szczegóły w sekcji „Wpis siłowni a plan”. Koszt: jedna kolumna.
+13. **Data, start i czas trwania** wpisuje się ręcznie; domyślnie z planu, a bez planu dziś, z czasem trwania oszacowanym z szablonu (serie, przerwy, 5 min rozgrzewki) i końcem „teraz”. Blok wystąpienia szablonu w Kalendarzu i na osi „trwa” ma nadal 90 minut, jak dziś. Zmiana szablonu przy wpisanych seriach wymaga potwierdzenia.
 14. **Przełącznik szablonu** ma opis „dzisiejsze ćwiczenia i liczba serii staną się planem na następny raz”, domyślnie wyłączony (w makiecie włączony), bo jednorazowa zmiana nie powinna po cichu przerabiać szablonu. Bez szablonu zamiast niego jest „Zapisz jako szablon”. Koszt: jedna wartość domyślna.
 15. **Przerwa w szablonie** zostaje jako pole i wchodzi do szacowanego czasu; zdanie o minutniku znika.
 16. **„Cel na ostatnią serię”** liczy istniejące `nextGoal`; bez danych karta go nie pokazuje.
+
+## Wpis siłowni a plan
+
+- Każdy wpis otwarty bez istniejącej sesji (pusty, z szablonu, z wystąpienia szablonu) to wiersz z `draft = true`. Szkiców nie widać w Kalendarzu, na Dziś, w tabeli, liczbach ani w wyszukiwarce; wystąpienie szablonu dalej stoi jako plan, a klik w nie otwiera szkic.
+- Porzucony szkic pokazuje się na ekranie Sport jako jedna linia „Niedokończony wpis: Push · 17.11” z „Dokończ” i „Odrzuć”.
+- **„Anuluj”** przy wpisanych seriach pyta „Odrzucić trening?”. Szkic jest usuwany. Trening zaplanowany wcześniej (`draft = false`) zostaje w planie z terminem, a jego serie wracają do pustych serii z szablonu.
+- **„Zapisz trening”** zdejmuje `draft`, ustawia `completed`, start i koniec z wpisanej daty, startu i czasu trwania.
+- **Który dzień planu zamyka wpis:** przy zapisie, jeśli szablon wypada w dniu wpisu i ten dzień nie ma jeszcze sesji, `template_date` = dzień wpisu; w przeciwnym razie zostaje dzień, z którego wpis otwarto, o ile data się nie zmieniła; inaczej `null`. Drugi wpis z tego samego szablonu jednego dnia jest osobnym treningiem bez `template_date`.
+- **Edycja zakończonego treningu** działa jak dziś: zapis na bieżąco i „Gotowe”, bez „Anuluj”.
+
+## Pułapki w obecnym kodzie (z recenzji, do uwzględnienia w planie)
+
+- `finishWorkout` kasuje serie z `done = false`, a objętość, rekordy i „Poprzednio” też patrzą na `done`. `done` trzeba wyliczać z wartości przy każdym zapisie serii. `copyWorkout` ma kopiować serie bez wartości, inaczej niewykonane by się liczyły.
+- `finishWorkout` liczy koniec z licznika; ma brać wpisany czas. Nowy wpis nie woła `startWorkout` ani `startSession` (nadpisują start); warunki `started_at is null` w pomijaniu i przenoszeniu znikają, żeby stare rozpoczęte treningi nie utknęły.
+- `discardWorkout` kasuje wiersz, także zaplanowany; potrzebne rozróżnienie wyżej.
+- `loadSportMonth` szuka sesji tylko po `start_local`. Przeniesione wystąpienie poza zakres pokazałoby stary dzień jako niezrobiony, więc potrzebne też zapytanie po `template_date` (jak w `loadCalendar`). `template_skips` trzeba czytać dla całego pokazywanego zakresu, nie od dziś.
+- `saveRun` i `saveActivity` nie ruszają `end_local`: zapis wyniku z późniejszym startem może odrzucić baza. Wynik ustawia koniec ze startu i czasu. Planowany bieg zapisuje koniec z tempa docelowego; starsze plany bez końca pokazują samo „plan 10 km”, bez tempa.
+- Pominięcie wystąpienia nie może iść przez `createGymSession` (dodaje serie i zmienia „ostatnio używany”).
+- Miejsca, które liczą `planned` po swojemu i muszą przejść na wspólny status: kilometry w planie i propozycje terminów na Dziś, `calendar/actions.ts`, Ctrl K, Agenda i miesiąc w Kalendarzu.
 
 ## Poza zakresem
 
@@ -77,7 +97,7 @@ Telefon, dane o figurach, planowane ciężary w szablonie, eksport GPS i zegarki
 - Kod płaski, komentarze i teksty po polsku, `AS` w SQL, kontrolki z `src/components/ui`.
 - Testy: stare testy ekranów Sportu usuwamy; nowe tylko na zachowanie (niżej). Testy logiki, akcji i pgTAP zostają i rosną. W e2e poprawiamy selektory.
 - Z `origin/feat/sport-shadcn` wolno przenosić kawałki (komponenty `timeline`, `alert`, `item`, wynik `runs.feeling`, `restoreSession`, szerokości kolumn), ale makieta karty celu i wykresów jest już inna.
-- Testy zachowania, minimum: „Cofnij” po niezrobionym i po usunięciu przywraca trening; miniony dzień szablonu jest niezrobiony dopiero od `plan_since`; bieg bez czasu zapisuje się jako plan; wydłużenie biegu domyka cel; seria bez powtórzeń nie zapisuje się; anulowanie zaplanowanego treningu zostawia plan; walidacja czasu i dystansu.
+- Testy zachowania i logiki, minimum: szkic nie pojawia się w planie ani w liczbach; zapis wpisu nie gubi serii z wartościami; zmiana dni szablonu nie kasuje historii niezrobionych; przeniesione wystąpienie nie liczy się dwa razy; „Cofnij” po niezrobionym i po usunięciu przywraca trening; miniony dzień szablonu jest niezrobiony dopiero od `plan_since`; bieg bez czasu zapisuje się jako plan; wydłużenie biegu domyka cel; seria bez powtórzeń nie zapisuje się; anulowanie zaplanowanego treningu zostawia plan; walidacja czasu i dystansu.
 
 ## Podejścia
 
