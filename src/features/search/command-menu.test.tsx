@@ -1,162 +1,126 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { searchAll, push } = vi.hoisted(() => ({ searchAll: vi.fn(), push: vi.fn() }));
+const { searchAll, loadSearchContext, push } = vi.hoisted(() => ({
+  searchAll: vi.fn(),
+  loadSearchContext: vi.fn(),
+  push: vi.fn(),
+}));
 vi.mock("./actions", () => ({ searchAll }));
+vi.mock("./context-actions", () => ({ loadSearchContext }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/dzis" }));
 
 import { CommandMenu } from "./command-menu";
 import { openSearch } from "./open-search";
 
-const pole = () => screen.getByRole("combobox", { name: "Szukaj" });
-const wybrana = () => screen.getByRole("option", { selected: true });
-const klawisz = (key: string) => fireEvent.keyDown(pole(), { key });
+const AKCJE = ["Dodaj blok", "Zapisz bieg", "Zapisz trening na siłowni", "Zapisz sen", "Szybkie dodawanie", "Nowy nawyk", "Dodaj moduł"];
+const pole = () => screen.getByRole("combobox", { name: /Szukaj/ });
+const opcje = () => screen.queryAllByRole("option").map((o) => o.textContent ?? "");
+const zakres = (nazwa: string) =>
+  within(screen.getByRole("group", { name: "Zakres" })).getByRole("button", { name: new RegExp(`^${nazwa}`) });
 const czekaj = () =>
   act(async () => {
     await vi.advanceTimersByTimeAsync(250);
   });
 
-function otworz() {
+async function otworz() {
   render(<CommandMenu />);
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  // kontekst przychodzi z serwera
+  await act(async () => {});
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers();
-  localStorage.clear();
   sessionStorage.clear();
+  loadSearchContext.mockResolvedValue({
+    ok: true,
+    groups: [
+      { scope: "cal", title: "Kalendarz", items: [{ title: "rhytm — kod", meta: "dziś 10:00–12:30 · Projekty", href: "/kalendarz?widok=dzien&data=2026-11-26" }] },
+      { scope: "hab", title: "Nawyki", items: [{ title: "Woda 2 l", meta: "codziennie · seria 12 dni", href: "/nawyki/h1" }] },
+      { scope: "mod", title: "Moduły", items: [{ title: "Subskrypcje", meta: "6 aktywnych · 128,96 zł / mies.", href: "/subskrypcje" }] },
+    ],
+  });
   searchAll.mockResolvedValue({
     ok: true,
-    groups: [{ title: "Moduły", items: [{ title: "Subskrypcje", meta: "13 wierszy", href: "/strony/s1" }] }],
+    groups: [{ title: "Nawyki i sen", items: [{ title: "Wieczorne czytanie", meta: "seria 3 dni", href: "/nawyki/h2" }] }],
   });
 });
 afterEach(() => vi.useRealTimers());
 
 describe("CommandMenu", () => {
-  it("Ctrl+K otwiera okno z akcjami; strzałki i Enter otwierają akcję", () => {
-    otworz();
-    expect(wybrana()).toHaveTextContent("Szybko dodaj…");
-    klawisz("ArrowDown");
-    expect(wybrana()).toHaveTextContent("Nowy blok");
-    klawisz("Enter");
-    expect(push).toHaveBeenCalledWith("/dzis?szybko=blok");
+  it("puste pole: grupy kontekstu i Szybkie akcje", async () => {
+    await otworz();
+    expect(loadSearchContext).toHaveBeenCalledTimes(1);
+    for (const t of [...AKCJE, "rhytm — kod", "Woda 2 l", "Subskrypcje"]) {
+      expect(opcje().some((o) => o.includes(t)), t).toBe(true);
+    }
+    expect(searchAll).not.toHaveBeenCalled();
+  });
+
+  it("zakres Nawyki pokazuje tylko nawyki i akcje", async () => {
+    await otworz();
+    fireEvent.click(zakres("Nawyki"));
+    expect(zakres("Nawyki")).toHaveAttribute("aria-pressed", "true");
+    expect(opcje()).toHaveLength(AKCJE.length + 1);
+    expect(opcje().some((o) => o.includes("Woda 2 l"))).toBe(true);
+    expect(opcje().some((o) => o.includes("rhytm — kod"))).toBe(false);
+  });
+
+  it("fraza 2+ znaków woła searchAll, akcje filtrowane frazą zostają", async () => {
+    await otworz();
+    fireEvent.change(pole(), { target: { value: "czyt" } });
+    await czekaj();
+    expect(searchAll).toHaveBeenCalledWith("czyt");
+    expect(opcje().some((o) => o.includes("Wieczorne czytanie"))).toBe(true);
+    // „Zapisz sen” nie pasuje do „czyt”, kontekst (Woda) znika
+    expect(opcje().some((o) => o.includes("Zapisz sen"))).toBe(false);
+    expect(opcje().some((o) => o.includes("Woda 2 l"))).toBe(false);
+
+    fireEvent.change(pole(), { target: { value: "zapisz" } });
+    await czekaj();
+    expect(opcje().filter((o) => o.includes("Zapisz"))).toHaveLength(3);
+    fireEvent.keyDown(pole(), { key: "Enter" });
+    expect(push).toHaveBeenCalledWith("/sport?nowy=bieg");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("„Dodaj moduł” zamyka okno i wysyła zdarzenie otwarcia menu „+”, bez nawigacji", () => {
+  it("brak wyników: odesłanie do Szybkiego dodawania otwiera okno (rhytm:szybko z frazą)", async () => {
+    searchAll.mockResolvedValue({ ok: true, groups: [] });
+    const sluchacz = vi.fn();
+    window.addEventListener("rhytm:szybko", sluchacz);
+    await otworz();
+    fireEvent.change(pole(), { target: { value: "bieg 10 km" } });
+    await czekaj();
+    expect(screen.getByText(/Brak wyników/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Szybkiego dodawania/ }));
+    window.removeEventListener("rhytm:szybko", sluchacz);
+    expect(sluchacz).toHaveBeenCalledTimes(1);
+    expect((sluchacz.mock.calls[0][0] as CustomEvent).detail).toEqual({ tekst: "bieg 10 km" });
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("błąd kontekstu nie blokuje akcji", async () => {
+    loadSearchContext.mockRejectedValue(new Error("sieć"));
     const sluchacz = vi.fn();
     window.addEventListener("rhytm:dodaj-modul", sluchacz);
-    otworz();
-    fireEvent.change(pole(), { target: { value: "Dodaj moduł" } });
+    await otworz();
+    expect(opcje()).toHaveLength(AKCJE.length);
     fireEvent.click(screen.getAllByRole("option").find((o) => o.textContent?.includes("Dodaj moduł"))!);
     window.removeEventListener("rhytm:dodaj-modul", sluchacz);
     expect(sluchacz).toHaveBeenCalledTimes(1);
-    expect(push).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("na webie wybrana opcja jest zielona, a trafienie w tytule ma zielone tło", async () => {
-    otworz();
-    fireEvent.change(pole(), { target: { value: "sub" } });
-    await czekaj();
-    expect(wybrana()).toHaveClass("bg-[#e9f1eb]", "shadow-[inset_2px_0_0_#3f7350]");
-    expect(wybrana().querySelector("b")).toHaveClass("bg-[#e3ede5]", "text-brand-foreground");
-  });
-
-  it("Enter przed odpowiedzią serwera nic nie otwiera; potem otwiera wynik i zapamiętuje go", async () => {
-    otworz();
-    fireEvent.change(pole(), { target: { value: "sub" } });
-    klawisz("Enter");
-    expect(push).not.toHaveBeenCalled();
-    await czekaj();
-    expect(wybrana()).toHaveTextContent("Subskrypcje");
-    klawisz("Enter");
-    expect(push).toHaveBeenCalledWith("/strony/s1");
-
-    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    expect(screen.getByText("Ostatnio")).toBeInTheDocument();
-    expect(wybrana()).toHaveTextContent("Subskrypcje");
-  });
-
-  it("bez trafień: „Brak wyników” i „Szybko dodaj” z wpisanym tekstem", async () => {
-    searchAll.mockResolvedValue({ ok: true, groups: [] });
-    otworz();
-    fireEvent.change(pole(), { target: { value: "bieg 10 km" } });
-    await czekaj();
-    expect(screen.getByText("Brak wyników")).toBeInTheDocument();
-    klawisz("Enter");
-    expect(push).toHaveBeenCalledWith("/dzis?szybko=dodaj");
-    expect(sessionStorage.getItem("rhytm_szybko")).toBe("bieg 10 km");
-  });
-  it("zakres „Sport” zostawia tylko grupę Sport; liczniki i liczby w nagłówkach z istniejącego wyniku", async () => {
-    searchAll.mockResolvedValue({
-      ok: true,
-      groups: [
-        { title: "Moduły", items: [{ title: "Sporty zimowe", meta: "moduł", href: "/strony/s1" }] },
-        {
-          title: "Sport",
-          items: [
-            { title: "Bieg 10 km", meta: "dziś", href: "/sport" },
-            { title: "Sport siłowy", meta: "szablon", href: "/sport" },
-          ],
-        },
-      ],
-    });
-    otworz();
-    fireEvent.change(pole(), { target: { value: "spo" } });
-    await czekaj();
-    expect(searchAll).toHaveBeenCalledTimes(1);
-
-    const grupa = screen.getByRole("group", { name: "Zakres wyszukiwania" });
-    const wszystko = within(grupa).getByRole("button", { name: /^Wszystko/ });
-    expect(wszystko).toHaveAttribute("aria-pressed", "true");
-    expect(wszystko).toHaveTextContent(String(screen.getAllByRole("option").length));
-    expect(within(grupa).getByRole("button", { name: /^Sport/ })).toHaveTextContent("Sport2");
-    // Nagłówek grupy Sport pokazuje liczbę pozycji
-    expect(screen.getByText("Sport", { selector: "[role=presentation]" })).toHaveTextContent("Sport2");
-
-    fireEvent.click(within(grupa).getByRole("button", { name: /^Sport/ }));
-    expect(within(grupa).getByRole("button", { name: /^Sport/ })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getAllByRole("option")).toHaveLength(2);
-    expect(screen.queryByText("Moduły")).toBeNull();
-    expect(searchAll).toHaveBeenCalledTimes(1);
-  });
-
-  it("pusta fraza: każdy zakres ma wiersze, a licznik chipa = długość listy", () => {
-    otworz();
-    for (const [nazwa, oczekiwane] of [
-      ["Strony", ["Subskrypcje", "Hasła", "Kosz"]],
-      ["Sport", ["Sport"]],
-      ["Nawyki", ["Nawyki i sen", "Archiwum nawyków"]],
-      ["Kalendarz", ["Kalendarz"]],
-      ["Akcje", null],
-    ] as const) {
-      const chip = within(screen.getByRole("group", { name: "Zakres wyszukiwania" })).getByRole("button", { name: new RegExp(`^${nazwa}`) });
-      fireEvent.click(chip);
-      const opcje = screen.getAllByRole("option");
-      expect(screen.queryByText("Brak wyników")).toBeNull();
-      expect(chip).toHaveTextContent(String(opcje.length));
-      if (oczekiwane) for (const t of oczekiwane) expect(screen.getAllByRole("option").some((o) => o.textContent?.includes(t))).toBe(true);
-    }
-    expect(screen.getAllByRole("option")).toHaveLength(7);
-    expect(screen.getByText("hasła nie są przeszukiwane")).toBeInTheDocument();
-  });
-
-  it("openSearch(\"cal\") otwiera okno z zakresem „Kalendarz”; Ctrl+K dalej zaczyna od „Wszystko”", () => {
+  it("openSearch(\"cal\") otwiera okno z zakresem „Kalendarz”; Ctrl+K dalej zaczyna od „Wszystko”", async () => {
     render(<CommandMenu />);
     act(() => openSearch("cal"));
-    const zakresy = () => within(screen.getByRole("group", { name: "Zakres wyszukiwania" }));
-    expect(zakresy().getByRole("button", { name: /^Kalendarz/ })).toHaveAttribute("aria-pressed", "true");
-    expect(zakresy().getByRole("button", { name: /^Wszystko/ })).toHaveAttribute("aria-pressed", "false");
-    // Zamknięcie i Ctrl+K: zakres wraca do „Wszystko”
+    expect(zakres("Kalendarz")).toHaveAttribute("aria-pressed", "true");
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    expect(zakresy().getByRole("button", { name: /^Wszystko/ })).toHaveAttribute("aria-pressed", "true");
-    // Nieznany zakres w zdarzeniu = „Wszystko”
-    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-    act(() => openSearch("toString"));
-    expect(zakresy().getByRole("button", { name: /^Wszystko/ })).toHaveAttribute("aria-pressed", "true");
+    expect(zakres("Wszystko")).toHaveAttribute("aria-pressed", "true");
+    await act(async () => {});
   });
 });

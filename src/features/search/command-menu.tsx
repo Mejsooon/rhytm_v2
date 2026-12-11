@@ -1,103 +1,75 @@
 "use client";
 
-// Okno szukania wg S2CommandK: nad bieżącym ekranem, ⌘K / Ctrl+K, strzałki i Enter.
+// Okno szukania wg CMPanelCmd: nad bieżącym ekranem, Ctrl K / ⌘K, strzałki i Enter.
+// Puste pole = dzisiejszy kontekst (loadSearchContext), fraza 2+ znaków = searchAll; „Szybkie akcje” zawsze.
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { Dialog } from "radix-ui";
 
-import { Kbd, MENU_LABEL } from "@/components/controls";
+import { Kbd } from "@/components/controls";
 import { quickHref, type QuickAction } from "@/features/today/quick-request";
 import { cn } from "@/lib/utils";
 import { searchAll, type SearchGroup } from "./actions";
+import { loadSearchContext, type ContextGroup } from "./context-actions";
 import { OPEN_SEARCH_EVENT } from "./open-search";
 
-const KLUCZ_OSTATNIO = "rhytm_cmdk_ostatnio";
-const MAX_OSTATNICH = 4;
 const MIN_ZNAKOW = 2;
 const OPOZNIENIE_MS = 250;
+const KBD = "h-4 rounded-[4px] px-[5px] font-mono text-[10.5px] font-normal";
 
+type Zakres = "act" | ContextGroup["scope"];
 type Pozycja = {
-  grupa: string;
+  zakres: Zakres;
   title: string;
-  meta?: string;
-  // Adres albo prośba o okno na Dziś
+  meta: string;
   href?: string;
-  zdarzenie?: string;
+  // Okno na Dziś (quickHref) albo zdarzenie okna (np. rhytm:dodaj-modul)
   akcja?: QuickAction;
-  tekst?: string;
-  skrot?: string;
+  zdarzenie?: string;
 };
 
-const PRZEJDZ: [string, string, string][] = [
-  ["Dziś", "", "/dzis"],
-  ["Kalendarz", "", "/kalendarz"],
-  ["Sport", "", "/sport"],
-  ["Nawyki i sen", "", "/nawyki"],
-  ["Subskrypcje", "", "/subskrypcje"],
-  ["Hasła", "sejf", "/hasla"],
-  ["Archiwum nawyków", "", "/nawyki/archiwum"],
-  ["Kosz", "usunięte strony · 30 dni", "/ustawienia/kosz"],
-  ["Ustawienia", "", "/ustawienia/ogolne"],
-];
-
-const AKCJE: Pozycja[] = [
-  { grupa: "Akcje", title: "Nowy blok", akcja: "blok" },
-  { grupa: "Akcje", title: "Rozpocznij trening", meta: "siłownia", akcja: "trening" },
-  { grupa: "Akcje", title: "Zapisz bieg", href: "/sport?nowy=bieg" },
-  { grupa: "Akcje", title: "Dodaj aktywność", meta: "tenis, rower…", akcja: "aktywnosc" },
-  { grupa: "Akcje", title: "Zapisz sen", href: "/nawyki?nowy=sen" },
-  { grupa: "Akcje", title: "Nowy nawyk", akcja: "nawyk" },
-  { grupa: "Akcje", title: "Dodaj moduł", zdarzenie: "rhytm:dodaj-modul" },
-];
-
-// Zakresy wg SC z NWCommandK; „Przejdź do” i „Ostatnio” są tylko we „Wszystko”
 const ZAKRESY: [string, string][] = [
   ["all", "Wszystko"],
-  ["pages", "Strony"],
+  ["cal", "Kalendarz"],
   ["sport", "Sport"],
   ["hab", "Nawyki"],
-  ["cal", "Kalendarz"],
-  ["act", "Akcje"],
+  ["mod", "Moduły"],
 ];
-const GRUPY_ZAKRESU: Record<string, string[] | null> = {
-  all: null,
-  pages: ["Moduły", "Wiersze stron"],
-  sport: ["Sport"],
-  hab: ["Nawyki i sen"],
-  cal: ["Kalendarz"],
-  act: ["Akcje"],
+// Nazwa grupy, znak i kolory ikony wg CMPanelCmd
+const GRUPY: Record<Zakres, [string, string, string]> = {
+  act: ["Szybkie akcje", "+", "bg-[#f6e7a6] text-[#3d3206]"],
+  cal: ["Kalendarz", "▦", "bg-[#eef2fd] text-[#2643a8]"],
+  sport: ["Sport", "S", "bg-[#fff1e8] text-[#9a3412]"],
+  hab: ["Nawyki", "✓", "bg-[#ecf5ee] text-[#2f5239]"],
+  mod: ["Moduły", "", "bg-[#f3effe] text-[#5b21b6]"],
+};
+// Grupy searchAll → zakresy okna
+const ZAKRES_WYNIKU: Record<SearchGroup["title"], Zakres> = {
+  Kalendarz: "cal",
+  Sport: "sport",
+  "Nawyki i sen": "hab",
+  Moduły: "mod",
+  "Wiersze stron": "mod",
 };
 
-// Przejścia, które przy pustej frazie wchodzą do zakresu (w makiecie to wiersze danych tych grup)
-const PRZEJSCIA_ZAKRESU: Record<string, string[]> = {
-  pages: ["Subskrypcje", "Hasła", "Kosz"],
-  sport: ["Sport"],
-  hab: ["Nawyki i sen", "Archiwum nawyków"],
-  cal: ["Kalendarz"],
-};
-
-const IKONY: Record<string, [string, string]> = {
-  Kalendarz: ["▦", "bg-[#eff6ff] text-[#1d4ed8]"],
-  Sport: ["", "bg-[#fef6e0] text-[#92400e]"],
-  Moduły: ["", "bg-[#ecfdf3] text-[#15803d]"],
-  "Wiersze stron": ["", "bg-[#ecfdf3] text-[#15803d]"],
-  "Nawyki i sen": ["N", "bg-brand-soft text-brand-foreground"],
-  "Przejdź do": ["→", ""],
-  Akcje: ["+", "bg-[#e3ede5] text-brand-foreground"],
-};
-
-function czytajOstatnie(): Pozycja[] {
-  try {
-    const zapis: unknown = JSON.parse(localStorage.getItem(KLUCZ_OSTATNIO) ?? "[]");
-    return Array.isArray(zapis)
-      ? zapis
-          .filter((p): p is Pozycja => typeof p?.title === "string" && typeof p?.href === "string" && p.href.startsWith("/"))
-          .slice(0, MAX_OSTATNICH)
-      : [];
-  } catch {
-    return [];
-  }
+function akcje(): Pozycja[] {
+  const dzis = new Date();
+  const wczoraj = new Date(dzis.getTime() - 86_400_000);
+  return [
+    { zakres: "act", title: "Dodaj blok", meta: "w kalendarzu, dziś albo na wybrany dzień", akcja: "blok" },
+    { zakres: "act", title: "Zapisz bieg", meta: "dystans, czas, tempo", href: "/sport?nowy=bieg" },
+    { zakres: "act", title: "Zapisz trening na siłowni", meta: "z szablonu albo od zera", akcja: "trening" },
+    {
+      zakres: "act",
+      title: "Zapisz sen",
+      meta: `noc z ${wczoraj.getDate()} na ${dzis.getDate()}.${String(dzis.getMonth() + 1).padStart(2, "0")}`,
+      href: "/nawyki?nowy=sen",
+    },
+    { zakres: "act", title: "Szybkie dodawanie", meta: "bieg, blok, sen… jednym zdaniem", zdarzenie: "rhytm:szybko" },
+    { zakres: "act", title: "Nowy nawyk", meta: "harmonogram i przypomnienie", akcja: "nawyk" },
+    { zakres: "act", title: "Dodaj moduł", meta: "strona z katalogu", zdarzenie: "rhytm:dodaj-modul" },
+  ];
 }
 
 export function CommandMenu() {
@@ -117,7 +89,7 @@ export function CommandMenu() {
     const otworz = (e: Event) => {
       e.preventDefault();
       const zakres: unknown = (e as CustomEvent<{ zakres?: unknown } | null>).detail?.zakres;
-      setZakresStartowy(typeof zakres === "string" && Object.hasOwn(GRUPY_ZAKRESU, zakres) ? zakres : "all");
+      setZakresStartowy(typeof zakres === "string" && ZAKRESY.some(([k]) => k === zakres) ? zakres : "all");
       setOtwarte(true);
     };
     window.addEventListener("keydown", klawisz);
@@ -138,13 +110,13 @@ export function CommandMenu() {
   return (
     <Dialog.Root open={otwarte} onOpenChange={setOtwarte}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/[.32] backdrop-blur-[4px]" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed top-[12vh] left-1/2 z-50 flex max-h-[min(560px,76vh)] w-[min(640px,calc(100%-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-xl border border-border bg-white bg-clip-padding text-sm text-foreground shadow-pop outline-none"
+          className="fixed top-[110px] left-1/2 z-50 flex max-h-[calc(100vh-140px)] w-[min(640px,calc(100%-32px))] -translate-x-1/2 flex-col overflow-hidden rounded-[10px] border border-black/[.07] bg-white bg-clip-padding text-sm text-foreground shadow-lg outline-none"
         >
           <Dialog.Title className="sr-only">Szukaj</Dialog.Title>
-          {/* Zawartość montuje się przy otwarciu, więc każde otwarcie zaczyna od pustego pola */}
+          {/* Zawartość montuje się przy otwarciu: każde otwarcie zaczyna od pustego pola i świeżego kontekstu */}
           <Wyniki zakresStartowy={zakresStartowy} zamknij={() => setOtwarte(false)} />
         </Dialog.Content>
       </Dialog.Portal>
@@ -158,14 +130,26 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
   const [fraza, setFraza] = React.useState("");
   // Wynik razem z frazą, dla której powstał (stary wynik nie udaje nowego)
   const [wynik, setWynik] = React.useState<{ fraza: string; grupy: SearchGroup[]; blad?: boolean } | null>(null);
+  // Błąd kontekstu = brak kontekstu; akcje działają dalej
+  const [kontekst, setKontekst] = React.useState<ContextGroup[]>([]);
   const [wybrany, setWybrany] = React.useState(0);
   const [zakres, setZakres] = React.useState(zakresStartowy);
-  const [ostatnie] = React.useState(czytajOstatnie);
+  const [stale] = React.useState(akcje);
   const ostatniaFraza = React.useRef("");
 
   const przyciete = fraza.trim();
   const male = przyciete.toLowerCase();
   const aktualny = wynik?.fraza === przyciete ? wynik : null;
+
+  React.useEffect(() => {
+    let zywy = true;
+    loadSearchContext()
+      .then((o) => zywy && o.ok && setKontekst(o.groups))
+      .catch(() => {});
+    return () => {
+      zywy = false;
+    };
+  }, []);
 
   React.useEffect(() => {
     ostatniaFraza.current = przyciete;
@@ -179,67 +163,30 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
     return () => window.clearTimeout(timer);
   }, [przyciete]);
 
-  const pasuje = (p: Pozycja) => `${p.title} ${p.meta ?? ""}`.toLowerCase().includes(male);
-  const wszystkie: Pozycja[] =
-    przyciete === ""
-      ? [
-          ...ostatnie.map((p) => ({ ...p, grupa: "Ostatnio" })),
-          { grupa: "Akcje", title: "Szybko dodaj…", meta: "bieg, blok, sen…", akcja: "dodaj" as const, skrot: "Ctrl ⇧ K" },
-          ...AKCJE.slice(0, 4),
-        ]
-      : [
-          ...(aktualny?.grupy.flatMap((g) => g.items.map((it) => ({ ...it, grupa: g.title }))) ?? []),
-          ...PRZEJDZ.map(([title, meta, href]) => ({ grupa: "Przejdź do", title, meta, href })).filter(pasuje),
-          ...AKCJE.filter(pasuje),
-          { grupa: "Akcje", title: `Szybko dodaj „${przyciete}”`, akcja: "dodaj" as const, tekst: przyciete, skrot: "Ctrl ⇧ K" },
-        ];
-  // Zakres zawęża listę; przy pustej frazie i zakresie ≠ „Wszystko” pokazuje wszystkie przejścia i akcje z zakresu
-  // Pusta fraza: zakres = ostatnio otwarte z jego grup + przejścia i akcje zakresu; ta sama lista liczy chipy
-  const wZakresie = (klucz: string): Pozycja[] => {
-    const grupy = GRUPY_ZAKRESU[klucz];
-    if (!grupy) return wszystkie;
-    if (przyciete !== "") return wszystkie.filter((p) => grupy.includes(p.grupa));
-    const ostatnioWZakresie = ostatnie.filter((p) => grupy.includes(p.grupa));
-    return [
-      ...ostatnioWZakresie,
-      ...PRZEJDZ.filter(([title, , href]) => PRZEJSCIA_ZAKRESU[klucz]?.includes(title) && !ostatnioWZakresie.some((o) => o.href === href)).map(([title, meta, href]) => ({ grupa: "Przejdź do", title, meta, href })),
-      ...AKCJE.filter((p) => grupy.includes(p.grupa)),
-    ];
-  };
-  const pozycje: Pozycja[] = wZakresie(zakres);
+  const pasuje = (p: Pozycja) => `${p.title} ${p.meta}`.toLowerCase().includes(male);
+  // Fraza 2+ znaków: wyniki serwera; krótsza: kontekst dnia zawężony frazą
+  const dane: Pozycja[] =
+    przyciete.length >= MIN_ZNAKOW
+      ? (aktualny?.grupy ?? []).flatMap((g) => g.items.map((it) => ({ ...it, zakres: ZAKRES_WYNIKU[g.title] })))
+      : kontekst.flatMap((g) => g.items.map((it) => ({ ...it, zakres: g.scope }))).filter(pasuje);
+  // Kolejność grup jak w makiecie: akcje, Kalendarz, Sport, Nawyki, Moduły
+  const wszystkie: Pozycja[] = [
+    ...stale.filter(pasuje),
+    ...(["cal", "sport", "hab", "mod"] as const).flatMap((z) => dane.filter((p) => p.zakres === z)),
+  ];
+  const wZakresie = (klucz: string) =>
+    wszystkie.filter((p) => klucz === "all" || p.zakres === klucz || p.zakres === "act");
+  const pozycje = wZakresie(zakres);
   const sel = Math.min(wybrany, Math.max(pozycje.length - 1, 0));
   // Czekamy na serwer: Enter nie może otworzyć akcji, zanim przyjdą wyniki
   const czeka = przyciete.length >= MIN_ZNAKOW && !aktualny;
-  // „Brak wyników”: nic poza „Szybko dodaj”
-  const komunikat = aktualny?.blad
-    ? "Nie udało się wyszukać"
-    : !czeka && (przyciete !== "" || pozycje.length === 0) && pozycje.every((p) => p.akcja === "dodaj")
-      ? "Brak wyników"
-      : null;
+  const pusto = przyciete !== "" && !czeka && pozycje.length === 0;
 
   function otworz(p: Pozycja) {
     zamknij();
-    if (p.akcja) {
-      router.push(quickHref(p.akcja, p.tekst));
-      return;
-    }
-    if (p.zdarzenie) {
-      window.dispatchEvent(new Event(p.zdarzenie));
-      return;
-    }
-    if (!p.href) return;
-    if (p.grupa !== "Akcje") {
-      const nowe = [
-        { grupa: p.grupa, title: p.title, meta: p.meta, href: p.href },
-        ...ostatnie.filter((o) => o.href !== p.href || o.title !== p.title),
-      ].slice(0, MAX_OSTATNICH);
-      try {
-        localStorage.setItem(KLUCZ_OSTATNIO, JSON.stringify(nowe));
-      } catch {
-        // Tryb prywatny: „Ostatnio” zostaje puste
-      }
-    }
-    router.push(p.href);
+    if (p.akcja) router.push(quickHref(p.akcja));
+    else if (p.zdarzenie) window.dispatchEvent(new CustomEvent(p.zdarzenie, { detail: {} }));
+    else if (p.href) router.push(p.href);
   }
 
   function naKlawisz(e: React.KeyboardEvent) {
@@ -256,26 +203,13 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
     }
   }
 
-  const liczbyGrup = new Map<string, number>();
-  for (const p of pozycje) liczbyGrup.set(p.grupa, (liczbyGrup.get(p.grupa) ?? 0) + 1);
-
-  // Trafiony fragment pogrubiony
-  function tytul(t: string) {
-    const i = male ? t.toLowerCase().indexOf(male) : -1;
-    if (i < 0) return t;
-    return (
-      <>
-        {t.slice(0, i)}
-        <b className="font-semibold rounded-[3px] px-px bg-[#e3ede5] text-brand-foreground">{t.slice(i, i + male.length)}</b>
-        {t.slice(i + male.length)}
-      </>
-    );
-  }
+  const liczbyGrup = new Map<Zakres, number>();
+  for (const p of pozycje) liczbyGrup.set(p.zakres, (liczbyGrup.get(p.zakres) ?? 0) + 1);
 
   return (
     <>
-      <div className="flex flex-none items-center gap-2 border-b border-border px-4">
-        <Search size={16} aria-hidden="true" className="flex-none text-muted-foreground" />
+      <div className="flex flex-none items-center gap-2.5 border-b border-black/[.07] px-4 py-3.5">
+        <Search size={18} aria-hidden="true" className="flex-none text-[#52525b]" />
         <input
           autoFocus
           type="text"
@@ -283,7 +217,7 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
           aria-expanded="true"
           aria-controls={listaId}
           aria-activedescendant={pozycje.length > 0 ? `${listaId}-${sel}` : undefined}
-          aria-label="Szukaj"
+          aria-label="Szukaj w Rhytm"
           value={fraza}
           maxLength={80}
           onChange={(e) => {
@@ -291,14 +225,15 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
             setWybrany(0);
           }}
           onKeyDown={naKlawisz}
-          placeholder="Szukaj stron, bloków, treningów i akcji…"
-          className="h-12 min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-foreground outline-none placeholder:text-faint-foreground"
+          placeholder="Szukaj bloków, treningów, modułów albo wpisz akcję…"
+          className="min-w-0 flex-1 border-0 bg-transparent p-0 text-base leading-6 text-foreground outline-none placeholder:text-faint-foreground"
         />
-        <Kbd>esc</Kbd>
+        <Kbd className={KBD}>esc</Kbd>
       </div>
-      <div role="group" aria-label="Zakres wyszukiwania" className="flex flex-none gap-1.5 overflow-x-auto border-b border-border-soft px-4 py-2.5">
+      <div role="group" aria-label="Zakres" className="flex flex-none flex-wrap gap-1.5 px-3 pt-2.5 pb-1">
         {ZAKRESY.map(([klucz, nazwa]) => {
-          const licznik = wZakresie(klucz).length;
+          // Licznik jak w makiecie: pozycje samego zakresu („Wszystko” razem z akcjami)
+          const licznik = klucz === "all" ? wszystkie.length : wszystkie.filter((p) => p.zakres === klucz).length;
           const wlaczony = klucz === zakres;
           return (
             <button
@@ -312,26 +247,45 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
                 setWybrany(0);
               }}
               className={cn(
-                "inline-flex h-7 flex-none cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-medium whitespace-nowrap",
-                wlaczony ? "border-brand-border bg-brand-soft text-brand-foreground" : "border-black/10 bg-white text-[#3f3f46]",
+                "inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium",
+                wlaczony ? "border-[#18181b] bg-[#18181b] text-white" : "border-black/10 bg-white text-[#3f3f46]",
               )}
             >
               {nazwa}
-              <span className={cn("text-xs font-normal", wlaczony ? "text-[#52705b]" : "text-[#6b6b73]")}>{licznik}</span>
+              <span className={cn("tabular-nums", wlaczony ? "text-[#d4d4d8]" : "text-[#a1a1aa]")}>{licznik}</span>
             </button>
           );
         })}
       </div>
-      <div id={listaId} role="listbox" aria-label="Wyniki" aria-busy={czeka} className="min-h-0 flex-1 overflow-y-auto p-1">
-        {komunikat && <p className="m-0 px-2 py-3 text-center text-muted-foreground">{komunikat}</p>}
+      <div id={listaId} role="listbox" aria-label="Wyniki" aria-busy={czeka} className="max-h-[440px] min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-2">
+        {aktualny?.blad && <p className="m-0 px-2 py-3 text-center text-muted-foreground">Nie udało się wyszukać</p>}
+        {pusto && (
+          <div className="flex flex-col items-center gap-1 px-5 py-9 text-center">
+            <b className="font-medium">Brak wyników dla „{przyciete}”</b>
+            <span className="text-[13px] leading-[18px] text-[#52525b]">
+              Spróbuj krótszej nazwy albo użyj{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  zamknij();
+                  window.dispatchEvent(new CustomEvent("rhytm:szybko", { detail: { tekst: przyciete } }));
+                }}
+                className="cursor-pointer underline decoration-[#d4d4d8] underline-offset-2"
+              >
+                Szybkiego dodawania
+              </button>{" "}
+              (Ctrl ⇧ K).
+            </span>
+          </div>
+        )}
         {pozycje.map((p, i) => {
-          const [znak, kolor] = IKONY[p.grupa] ?? ["", ""];
+          const [grupa, znak, kolor] = GRUPY[p.zakres];
           return (
-            <React.Fragment key={`${i}|${p.grupa}|${p.title}`}>
-              {pozycje[i - 1]?.grupa !== p.grupa && (
-                <div role="presentation" className={cn(MENU_LABEL, "flex items-center justify-between")}>
-                  {p.grupa}
-                  <span className="tabular-nums">{liczbyGrup.get(p.grupa)}</span>
+            <React.Fragment key={`${i}|${p.zakres}|${p.title}`}>
+              {pozycje[i - 1]?.zakres !== p.zakres && (
+                <div role="presentation" className="flex items-center gap-1.5 px-2 pt-2.5 pb-1 font-mono text-[10.5px] tracking-[.07em] text-[#71717a] uppercase">
+                  {grupa}
+                  <span className="text-[#a1a1aa] tabular-nums">{liczbyGrup.get(p.zakres)}</span>
                 </div>
               )}
               <div
@@ -340,32 +294,28 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
                 aria-selected={i === sel}
                 onMouseMove={() => setWybrany(i)}
                 onClick={() => otworz(p)}
-                className={cn("flex min-h-11 cursor-pointer items-center gap-2 rounded-sm px-2", i === sel && "bg-[#e9f1eb] shadow-[inset_2px_0_0_#3f7350]")}
+                className={cn("flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-black/[.04]", i === sel && "bg-black/[.04]")}
               >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "inline-flex size-6 flex-none items-center justify-center rounded-[7px] bg-black/5 text-xs font-semibold text-muted-foreground",
-                    kolor,
-                  )}
-                >
+                <span aria-hidden="true" className={cn("grid size-[30px] flex-none place-items-center rounded-md text-[13px] font-bold", kolor)}>
                   {znak || Array.from(p.title)[0]?.toLocaleUpperCase("pl")}
                 </span>
-                <span className="min-w-0 flex-1 truncate">{tytul(p.title)}</span>
-                {p.meta && <span className="max-w-[45%] truncate text-xs text-muted-foreground tabular-nums">{p.meta}</span>}
-                {p.skrot && <Kbd>{p.skrot}</Kbd>}
-                {i === sel && <Kbd>↵</Kbd>}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{p.title}</span>
+                  {p.meta && <span className="block truncate text-xs text-[#71717a] tabular-nums">{p.meta}</span>}
+                </span>
+                {i === sel && <Kbd className={KBD}>↵</Kbd>}
               </div>
             </React.Fragment>
           );
         })}
       </div>
-      <div className="flex flex-none flex-wrap items-center gap-3 border-t border-border bg-black/[.025] px-4 py-2 text-xs text-muted-foreground">
+      <div className="flex flex-none items-center gap-3.5 border-t border-black/[.07] bg-black/[.02] px-3.5 py-2.5 font-mono text-[11px] text-[#71717a]">
         <span>
-          <Kbd>↑</Kbd> <Kbd>↓</Kbd> wybierz
+          <Kbd className={cn(KBD, "mr-[3px]")}>↑</Kbd>
+          <Kbd className={cn(KBD, "mr-[3px]")}>↓</Kbd> wybierz
         </span>
         <span>
-          <Kbd>↵</Kbd> otwórz
+          <Kbd className={cn(KBD, "mr-[3px]")}>↵</Kbd> otwórz
         </span>
         <span className="ml-auto">hasła nie są przeszukiwane</span>
       </div>

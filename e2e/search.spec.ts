@@ -115,7 +115,7 @@ test.describe("szukaj", () => {
     await expect(wyniki.getByText("Brak wyników")).toBeVisible();
   });
 
-  test("web: ⌘K — akcje „Zapisz sen” i „Nowy blok” otwierają okna w modułach", async ({ page }, info) => {
+  test("web: ⌘K — akcje „Zapisz sen” i „Dodaj blok” otwierają okna w modułach", async ({ page }, info) => {
     await zalozKontoStron(page, info.project.name);
     const okno = page.getByRole("dialog", { name: "Szukaj" });
     const szukaj = okno.getByRole("combobox", { name: "Szukaj" });
@@ -137,8 +137,8 @@ test.describe("szukaj", () => {
 
     await page.goto("/dzis");
     await otworz();
-    await szukaj.fill("nowy blok");
-    await wyniki.getByRole("option", { name: /Nowy blok/ }).first().click();
+    await szukaj.fill("dodaj blok");
+    await wyniki.getByRole("option", { name: /Dodaj blok/ }).first().click();
     await expect(page).toHaveURL(/\/dzis/);
     await expect(
       page.getByRole("dialog", { name: /^(Nowy blok|Szybko dodaj)$/ }),
@@ -160,39 +160,41 @@ test.describe("szukaj", () => {
     await page.keyboard.press("Escape");
     await expect(okno).toHaveCount(0);
     await page.keyboard.press("Control+k");
-    await okno.getByRole("combobox", { name: "Szukaj" }).fill("kosz");
-    await expect(okno.getByRole("option", { name: /Kosz/ }).first()).toBeVisible();
-    // „Przejdź do” widać od razu, ale Enter działa dopiero po odpowiedzi serwera
+    await okno.getByRole("combobox", { name: "Szukaj" }).fill("zapisz sen");
+    await expect(okno.getByRole("option", { name: /Zapisz sen/ }).first()).toBeVisible();
+    // Akcje widać od razu, ale Enter działa dopiero po odpowiedzi serwera
     await expect(okno.getByRole("listbox", { name: "Wyniki" })).toHaveAttribute("aria-busy", "false");
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/ustawienia\/kosz$/);
+    await expect(page).toHaveURL(/\/nawyki/);
     await expect(okno).toHaveCount(0);
   });
 
   test("web: ⌘K — zakres Sport zawęża listę, „Wszystko” ją przywraca", async ({ page }, info) => {
-    await zalozKontoStron(page, info.project.name);
+    const userId = await zalozKontoStron(page, info.project.name);
+    await zasiejNawyk(userId, { name: "Czytanie" });
+    await page.reload();
     const okno = page.getByRole("dialog", { name: "Szukaj" });
     await page
       .getByRole("navigation", { name: "Główna nawigacja" })
       .getByRole("button", { name: /^Szukaj/ })
       .click();
     await expect(okno).toBeVisible();
-    const zakresy = okno.getByRole("group", { name: "Zakres wyszukiwania" });
+    const zakresy = okno.getByRole("group", { name: "Zakres", exact: true });
     const opcje = okno.getByRole("listbox", { name: "Wyniki" }).getByRole("option");
 
-    // Pusta fraza, „Wszystko”: akcje, m.in. „Nowy blok”
+    // Pusta fraza, „Wszystko”: Szybkie akcje i dzisiejszy kontekst (nawyk z serią)
     await expect(zakresy.getByRole("button", { name: /^Wszystko/ })).toHaveAttribute("aria-pressed", "true");
-    await expect(opcje.filter({ hasText: "Nowy blok" })).toHaveCount(1);
+    await expect(opcje.filter({ hasText: "Dodaj blok" })).toHaveCount(1);
+    await expect(opcje.filter({ hasText: "Czytanie" })).toHaveCount(1);
 
-    // „Sport” zostawia tylko przejście do Sportu
+    // „Sport” chowa nawyki; Szybkie akcje zostają
     await zakresy.getByRole("button", { name: /^Sport/ }).click();
     await expect(zakresy.getByRole("button", { name: /^Sport/ })).toHaveAttribute("aria-pressed", "true");
-    await expect(opcje).toHaveCount(1);
-    await expect(opcje.first()).toContainText("Sport");
-    await expect(opcje.filter({ hasText: "Nowy blok" })).toHaveCount(0);
+    await expect(opcje.filter({ hasText: "Czytanie" })).toHaveCount(0);
+    await expect(opcje.filter({ hasText: "Dodaj blok" })).toHaveCount(1);
 
     await zakresy.getByRole("button", { name: /^Wszystko/ }).click();
-    await expect(opcje.filter({ hasText: "Nowy blok" })).toHaveCount(1);
+    await expect(opcje.filter({ hasText: "Czytanie" })).toHaveCount(1);
   });
 
   test("web: „Szukaj w kalendarzu” otwiera ⌘K z zakresem „Kalendarz”", async ({ page }, info) => {
@@ -200,7 +202,7 @@ test.describe("szukaj", () => {
     await page.goto("/kalendarz");
     await page.getByRole("button", { name: /^Szukaj w kalendarzu/ }).click();
     const okno = page.getByRole("dialog", { name: "Szukaj" });
-    const zakresy = okno.getByRole("group", { name: "Zakres wyszukiwania" });
+    const zakresy = okno.getByRole("group", { name: "Zakres", exact: true });
     await expect(zakresy.getByRole("button", { name: /^Kalendarz/ })).toHaveAttribute("aria-pressed", "true");
     // Globalne Ctrl+K dalej zaczyna od „Wszystko”
     await page.keyboard.press("Escape");
