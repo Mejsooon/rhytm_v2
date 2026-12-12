@@ -59,7 +59,7 @@ export const fieldConfigSchema = z.object({
   active_field_id: z.string().min(1).max(64).optional(),
   // Checkbox: nowy wiersz zaznaczony
   default_checked: z.boolean().optional(),
-  // Stała kolumna modułu Subskrypcje (ustawia baza; strażnik nie pozwala jej zdjąć)
+  // Stała kolumna strony systemowej Subskrypcji (ustawia baza; strażnik nie pozwala jej zdjąć)
   system: z.boolean().optional(),
 });
 

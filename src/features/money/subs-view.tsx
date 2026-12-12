@@ -33,7 +33,7 @@ import { SUB_KINDS, subscriptionFields, subsTotals, type Subscription } from "./
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const TH =
   "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-6";
-const TD = "h-10 border-t border-black/[.07] px-3 py-0 group-first/r:border-t-0 last:pr-6";
+const TD = "h-[41px] border-t border-black/[.07] px-3 py-0 group-first/r:border-t-0 last:pr-6";
 const KWOTA = "text-right font-mono text-[12.5px] whitespace-nowrap";
 const POZYCJA = "rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-[#f4f4f5]";
 
@@ -150,7 +150,7 @@ export function SubsView({
         }
       />
 
-      <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
+      <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
         <div className={cn("flex flex-wrap items-end justify-between gap-4", WEJSCIE)}>
           <div>
             <span className="kk">:: 01 · Pieniądze · stałe płatności</span>
@@ -207,7 +207,7 @@ export function SubsView({
                         <th className={TH}>Rodzaj</th>
                         <th className={TH}>Subskrypcje</th>
                         <th className={cn(TH, "w-[140px] text-right")}>Miesięcznie</th>
-                        <th className={cn(TH, "w-[92px] text-right")}>Udział</th>
+                        <th className={cn(TH, "w-20 text-right")}>Udział</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -227,7 +227,7 @@ export function SubsView({
                                 type="button"
                                 aria-pressed={wybrany}
                                 onClick={() => setFiltr({ ...filtr, kind: wybrany ? null : r.rodzaj })}
-                                className="inline-flex h-[39px] w-full cursor-pointer items-center rounded border-0 bg-transparent p-0 pl-3 text-left align-middle text-[#18181b] outline-none hover:text-[#2f5239] hover:underline focus-visible:shadow-focus-inset"
+                                className="inline-flex h-10 w-full cursor-pointer items-center rounded border-0 bg-transparent p-0 pl-3 text-left align-middle text-[#18181b] outline-none hover:text-[#2f5239] hover:underline focus-visible:shadow-focus-inset"
                               >
                                 <i aria-hidden="true" className="mr-2.5 size-2 flex-none rounded-[2px]" style={{ background: r.kolor }} />
                                 <span className="truncate">{r.rodzaj}</span>

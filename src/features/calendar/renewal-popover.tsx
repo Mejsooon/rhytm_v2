@@ -1,7 +1,7 @@
 "use client";
 
 // Dymek odnowienia subskrypcji wg CMCalendar.dc.html (open="renewal"): plakietka „Odnowienie”, nazwa,
-// termin, lista Kwota / Cykl / Następne odnowienie / kategoria, dopisek o module Subskrypcje
+// termin, lista Kwota / Cykl / Następne odnowienie / kategoria, dopisek o module Pieniądze
 // i stopka „Otwórz w Subskrypcjach” / „Ukryj odnowienia”. Tylko podgląd: odnowienia nie da się edytować w kalendarzu.
 // Kotwiczenie jak w BlockPopover (Radix Popover przy klikniętym wpisie); Esc, „Zamknij” i klik obok zamykają.
 import { useEffect, useRef } from "react";
@@ -173,13 +173,13 @@ export function RenewalPopover({
           ))}
         </dl>
         <p className="mt-2.5 mb-0 text-xs text-[#52525b]">
-          Odnowienia pochodzą z modułu Subskrypcje — w kalendarzu tylko je
+          Odnowienia pochodzą z modułu Pieniądze — w kalendarzu tylko je
           widać.
         </p>
         {/* .pf: kreska #f0f0f2, odstęp 6 px */}
         <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#f0f0f2] pt-3">
           <Button variant="outline" size="sm" asChild className={PRZYCISK}>
-            <Link href={`/strony/${item.pageId}`}>Otwórz w Subskrypcjach</Link>
+            <Link href="/pieniadze/subskrypcje">Otwórz w Subskrypcjach</Link>
           </Button>
           <Button
             variant="ghost"

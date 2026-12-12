@@ -29,6 +29,7 @@ import {
   idSubskrypcji,
   utworzSubscriptions,
   zalozKontoStron,
+  zasiejStroneSubskrypcji,
   zasiejWiersze,
 } from "./helpers/strony";
 import {
@@ -833,95 +834,33 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "strony-websites", projekt);
   });
 
-  // Karty, tabela i okno „Nowe pole”
-  test("zrzuty /strony Subscriptions (makiety S2Main, S2AddField)", async ({
-    page,
-  }, info) => {
+  // Pieniądze: miesiąc i subskrypcje (tabela, karty), a okno „Nowe pole” na zwykłej stronie z szablonu
+  test("zrzuty /pieniadze i /pieniadze/subskrypcje", async ({ page }, info) => {
     const projekt = info.project.name;
     const userId = await zalozKontoStron(page, projekt);
     await utworzSubscriptions(page);
+    const dzis = dzisWarszawa();
+    const kwota = (amount: number, cycle: "month" | "year") => ({ amount, cycle });
+    await zasiejWiersze(userId, await idSubskrypcji(userId), [
+      { Nazwa: "Spotify", "Kwota cykliczna": kwota(23.99, "month"), "Data odnowienia": dzis, Kategoria: "Rozrywka", Aktywna: true },
+      { Nazwa: "Netflix", "Kwota cykliczna": kwota(43, "month"), "Data odnowienia": przesunDate(dzis, 6), Kategoria: "Rozrywka", Aktywna: true },
+      { Nazwa: "Strava", "Kwota cykliczna": kwota(249.99, "year"), "Data odnowienia": przesunDate(dzis, 40), Kategoria: "Sport", Aktywna: true },
+      { Nazwa: "Disney+", "Kwota cykliczna": kwota(37.99, "month"), "Data odnowienia": przesunDate(dzis, 9), Kategoria: "Rozrywka", Aktywna: false },
+    ]);
 
-    // Kilka wierszy zasiewamy przez API administratora (wartości po id pól), bo tabela wstawia je po jednym
-    const idStrony = await idSubskrypcji(userId);
-    const admin = adminClient();
-    const { data: blok } = await admin
-      .from("page_blocks")
-      .select("id")
-      .eq("page_id", idStrony)
-      .eq("type", "table")
-      .single();
-    const { data: pola } = await admin
-      .from("page_fields")
-      .select("id, name, config")
-      .eq("block_id", blok!.id);
-    const pole = (nazwa: string) => pola!.find((f) => f.name === nazwa)!;
-    const opcja = (nazwa: string, etykieta: string) =>
-      (pole(nazwa).config.options as { id: string; label: string }[]).find(
-        (o) => o.label === etykieta,
-      )!.id;
-    const wiersz = (
-      nazwa: string,
-      kwota: { amount: number; cycle: "month" | "year" },
-      data: string,
-      kategoria: string,
-      aktywna: boolean,
-      position: number,
-    ) => ({
-      // API administratora nie ma auth.uid(), więc user_id podajemy wprost (kolumna NOT NULL)
-      user_id: userId,
-      block_id: blok!.id,
-      position,
-      values: {
-        [pole("Nazwa").id]: nazwa,
-        [pole("Kwota cykliczna").id]: kwota,
-        [pole("Data odnowienia").id]: data,
-        [pole("Kategoria").id]: opcja("Kategoria", kategoria),
-        [pole("Aktywna").id]: aktywna,
-      },
-    });
-    const dzis = new Date();
-    const za = (dni: number) =>
-      new Date(dzis.getTime() + dni * 86_400_000).toISOString().slice(0, 10);
-    const { error } = await admin
-      .from("page_rows")
-      .insert([
-        wiersz(
-          "Netflix",
-          { amount: 43, cycle: "month" },
-          za(6),
-          "Rozrywka",
-          true,
-          0,
-        ),
-        wiersz(
-          "Strava",
-          { amount: 249.99, cycle: "year" },
-          za(40),
-          "Sport",
-          true,
-          1,
-        ),
-        wiersz(
-          "Disney+",
-          { amount: 37.99, cycle: "month" },
-          za(9),
-          "Rozrywka",
-          false,
-          2,
-        ),
-      ]);
-    if (error)
-      throw new Error(`Nie udało się zasiać wierszy: ${error.message}`);
-    await page.reload();
-    // Startuje w widoku „Karty” (NWMain): trzy kafelki w grupach
-    await expect(page.getByRole("article")).toHaveCount(3);
-    await zrzut(page, "strony-subscriptions-karty", projekt);
-    await page.getByRole("radio", { name: "Tabela" }).click();
-    await expect(page.locator("tbody tr:has(input)")).toHaveCount(3);
-    await expect(page.getByTestId("karta").filter({ visible: true })).toHaveCount(4);
-    await zrzut(page, "strony-subscriptions", projekt);
+    await page.goto("/pieniadze");
+    await expect(page.getByRole("row").filter({ hasText: "Spotify" })).toHaveCount(1);
+    await zrzut(page, "pieniadze", projekt);
 
-    // Okno „Nowe pole” z wybraną Kwotą cykliczną (S2AddField)
+    await page.goto("/pieniadze/subskrypcje");
+    // Tabela „Subskrypcje”, nie podział na rodzaje nad nią
+    await expect(page.getByRole("row").filter({ hasText: /Spotify|Netflix|Strava|Disney/ })).toHaveCount(4);
+    await zrzut(page, "pieniadze-subskrypcje", projekt);
+    await page.getByRole("radio", { name: "Karty" }).click();
+    await expect(page.getByRole("article")).toHaveCount(4);
+    await zrzut(page, "pieniadze-subskrypcje-karty", projekt);
+
+    await page.goto(`/strony/${await zasiejStroneSubskrypcji(userId)}`);
     await page.getByRole("button", { name: "Dodaj kolumnę" }).click();
     const okno = page.getByRole("dialog", { name: "Nowe pole" });
     await okno.getByRole("button", { name: /Kwota cykliczna/ }).click();

@@ -138,7 +138,7 @@ export function SubsSide({
               {` · ${chmury.length === 2 ? "dwie chmury" : plPlural(chmury.length, "chmura", "chmury", "chmur")}`}
             </span>
           </div>
-          <ul className="m-0 list-none px-6 pt-3">
+          <ul className="m-0 list-none px-6">
             {chmury.map(({ sub, miesiecznie }) => (
               <li key={sub.rowId} className="grid h-8 grid-cols-[118px_minmax(0,1fr)_minmax(72px,auto)] items-center gap-3 text-[13px]">
                 <span className="truncate" title={sub.name}>

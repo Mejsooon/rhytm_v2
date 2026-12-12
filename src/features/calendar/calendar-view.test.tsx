@@ -1475,7 +1475,7 @@ describe("CalendarView: odnowienia subskrypcji", () => {
     expect(dymek).toHaveTextContent("sobota, 21 listopada");
     expect(
       within(dymek).getByRole("link", { name: "Otwórz w Subskrypcjach" }),
-    ).toHaveAttribute("href", "/strony/p1");
+    ).toHaveAttribute("href", "/pieniadze/subskrypcje");
     expect(wpis).toHaveAttribute("aria-expanded", "true");
 
     await userEvent.keyboard("{Escape}");

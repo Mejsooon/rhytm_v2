@@ -106,7 +106,7 @@ export function ColumnMenu({
   onRemoveOption?: (optionId: string) => void;
   locked?: boolean;
 }) {
-  // Stała kolumna modułu Subskrypcje: nazwę można zmienić, typu i istnienia nie
+  // Stała kolumna strony systemowej Subskrypcji: nazwę można zmienić, typu i istnienia nie
   const staly = field.config.system === true;
   const [podmenu, setPodmenu] = React.useState<"typ" | "podsumowanie" | "cykl" | "aktywne" | "domyslnyCykl" | null>(null);
   // Strona otwarcia podmenu: w lewo, gdy menu stoi przy prawej krawędzi okna

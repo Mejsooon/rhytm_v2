@@ -45,11 +45,11 @@ describe("RenewalPopover", () => {
     expect(dymek).toHaveTextContent("Następne odnowienie21 grudnia");
     expect(dymek).toHaveTextContent("KategoriaRozrywka");
     expect(dymek).toHaveTextContent(
-      "Odnowienia pochodzą z modułu Subskrypcje — w kalendarzu tylko je widać.",
+      "Odnowienia pochodzą z modułu Pieniądze — w kalendarzu tylko je widać.",
     );
     expect(
       screen.getByRole("link", { name: "Otwórz w Subskrypcjach" }),
-    ).toHaveAttribute("href", "/strony/p1");
+    ).toHaveAttribute("href", "/pieniadze/subskrypcje");
   });
 
   it("jutro: „jutro, sob. 21 listopada”; „Ukryj odnowienia” woła onHide", async () => {

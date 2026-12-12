@@ -241,7 +241,7 @@ export const TEMPLATES: Record<TemplateKey, TemplateConfig> = {
   subscriptions: {
     name: "Subskrypcje",
     icon: "lucide:wallet",
-    desc: "Stałe płatności i odnowienia. Odnowienia pokazujemy w kalendarzu dzień wcześniej.",
+    desc: "Stałe płatności i odnowienia. Przypomnienie dzień wcześniej.",
     newLabel: "Dodaj subskrypcję",
     noun: ["subskrypcja", "subskrypcje", "subskrypcji"],
     views: [

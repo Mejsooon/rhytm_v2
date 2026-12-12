@@ -137,7 +137,7 @@ export async function poZapisie(page: Page) {
   await odp.finished();
 }
 
-// Moduł Subskrypcje założony przy pierwszym wejściu na /subskrypcje i jego wiersz zasiany przez API administratora
+// Strona systemowa z subskrypcjami założona przy pierwszym wejściu na /pieniadze/subskrypcje i jej wiersz zasiany przez API administratora
 // (wartości po id pól: Nazwa, Kwota cykliczna, Data odnowienia = kotwica serii, Aktywna); zwraca id strony
 export async function zasiejOdnowienie(
   page: Page,
