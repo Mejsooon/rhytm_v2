@@ -236,7 +236,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
         </div>
 
         <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4">
-          <div className="flex min-w-0 flex-col gap-5">
+          <div className="flex min-w-0 flex-col gap-4">
             <section aria-labelledby="ed-szablon" className={cn(KARTA, WEJSCIE)} style={{ animationDelay: "60ms" }}>
               <div className={NAGLOWEK}>
                 <h2 id="ed-szablon" className="kk m-0 font-normal">
@@ -392,7 +392,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
             </section>
           </div>
 
-          <aside className="flex min-w-0 flex-col gap-5">
+          <aside className="flex min-w-0 flex-col gap-4">
             <section aria-labelledby="ed-biblioteka" className={cn(KARTA, WEJSCIE)} style={{ animationDelay: "120ms" }}>
               <div className={NAGLOWEK}>
                 <h2 id="ed-biblioteka" className="kk m-0 font-normal">

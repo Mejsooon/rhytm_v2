@@ -36,6 +36,8 @@ describe("runStats", () => {
     expect(w.readouts[5]).toMatchObject({ v: "5:00", sub: "Spokojny · 4.11" });
     expect(w.records.find((r) => r.label === "Najszybsze tempo")).toMatchObject({ value: "5:00 /km", when: "4.11" });
     expect(w.recordKeys).not.toContain(w.rows.find((i) => i.distanceKm === 0.5)!.key);
+    expect(w.pace.points.map((p) => [p.item.distanceKm, p.best])).toEqual([[0.5, false], [5, true]]);
+    expect(stat([b("2026-11-03", 0.5, 100)]).pace.points[0].best).toBe(false);
   });
 
   it("średnie tempo jest ważone dystansem", () => {

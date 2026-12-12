@@ -104,6 +104,8 @@ describe("zakres, rodzaje i odczyt", () => {
       ["Najwięcej powtórzeń", "12 powt.", true],
       ["Powtórzenia w treningu", "20 powt.", true],
     ]);
+    const remis = exerciseSessions([dzien("a", "2026-11-05", [[null, 12]]), dzien("b", "2026-11-12", [[null, 12]])], "e", "bw", 72);
+    expect(exerciseRecords(remis, "bw")[0]).toMatchObject({ value: "12 powt.", day: "2026-11-12" });
   });
 
   it("odczyt ze znaczkami do poprzedniego treningu i postępem od pierwszego", () => {

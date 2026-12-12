@@ -142,7 +142,7 @@ export function ItemPopover({
     );
   } else if (status === "missed") {
     przyciski.push(
-      // Tylko jawnie pominięty ma dokąd wrócić, i tylko gdy jego dzień jeszcze nie minął
+      // Tylko trening z przyciskiem „Pomiń” ma dokąd wrócić, i tylko gdy jego dzień jeszcze nie minął
       item.skippedAt && item.date >= clock.today
         ? { napis: "Przywróć do planu", akcja: () => akcje.onRestore(item) }
         : { napis: "Przenieś na inny dzień", akcja: () => akcje.onMove(item) },

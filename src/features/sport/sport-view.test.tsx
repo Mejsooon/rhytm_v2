@@ -191,7 +191,7 @@ describe("fokus po oknie niezrobionego", () => {
   });
 });
 
-describe("pominięty trening", () => {
+describe("niezrobiony trening z „Pomiń”", () => {
   const pominiety = (): SportData => {
     const dane = tydzien();
     const push = dane.items.find((i) => i.sessionId === null)!;

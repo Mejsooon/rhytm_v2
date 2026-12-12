@@ -224,7 +224,8 @@ export function exerciseRecords(sessions: ExerciseSession[], kind: ExerciseKind)
   const seria = (s: GymSetRow) => `${formatKg(s.weight_kg, bw)} × ${s.reps}`;
   if (kind === "bw")
     return [
-      ...rekord("Najwięcej powtórzeń", (s) => s.reps, (_, v) => `${v} powt.`),
+      // Bez ciężaru przy remisie decyduje już tylko późniejszy trening
+      ...rekord("Najwięcej powtórzeń", (s) => s.reps, (_, v) => `${v} powt.`, () => 0),
       ...rekord("Powtórzenia w treningu", (s) => s.totalReps, (_, v) => `${v} powt.`),
     ];
   if (kind === "dur")

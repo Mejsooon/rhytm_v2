@@ -576,7 +576,7 @@ describe("loadTemplate i loadExercise", () => {
     const sesje = [
       // Dziś 09:00–10:30, a jest 11:00: do potwierdzenia, nie „następny”
       { ...plan, id: "e1000000-0000-4000-8000-000000000001", start_local: "2026-11-18T09:00:00", end_local: "2026-11-18T10:30:00" },
-      // Jutro, ale pominięty
+      // Jutro, ale niezrobiony
       { ...plan, id: "e1000000-0000-4000-8000-000000000002", start_local: "2026-11-19T17:00:00", skipped_at: "2026-11-18T08:00:00Z" },
       { ...plan, id: "e1000000-0000-4000-8000-000000000003", start_local: "2026-11-21T17:00:00" },
     ];

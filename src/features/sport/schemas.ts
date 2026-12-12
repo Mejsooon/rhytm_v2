@@ -180,8 +180,6 @@ export const setPatchSchema = z.object({
   distance_km: z.number().positive("Dystans od 0 do 300 km.").max(300, "Dystans od 0 do 300 km.").nullable().optional(),
 });
 
-export const difficultySchema = trudnosc;
-
 export const templateInputSchema = z.object({
   id: idSchema.optional(),
   name: z

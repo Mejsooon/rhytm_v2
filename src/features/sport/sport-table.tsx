@@ -26,7 +26,7 @@ const TD = "truncate border-b border-[#f4f4f5] px-3 py-2.5 align-middle";
 const LICZBY = "font-mono text-[12.5px] tabular-nums";
 const POLE =
   "block border-[1.5px] border-[#c4c4cc] bg-white shadow-none data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground";
-const IKONA = "size-[30px] p-0 text-[#52525b]";
+const IKONA = "size-8 p-0 text-[#52525b]";
 
 export function SportTable({
   items,

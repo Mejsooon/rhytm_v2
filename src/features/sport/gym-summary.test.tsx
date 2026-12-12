@@ -100,7 +100,7 @@ describe("podsumowanie treningu", () => {
     const d = zakonczony();
     d.history = d.history.map((h) => (h.sessionId === SESJA ? h : { ...h, sets: h.sets.map((s) => ({ ...s, weight_kg: null })) }));
     render(<GymSummary data={d} onEdit={() => {}} />);
-    expect(screen.queryByText(/poprzedni Push: /)).toBeNull();
+    expect(screen.queryByText(/poprzedni Push/)).toBeNull();
     expect(screen.queryByText(/pierwszy taki trening/)).toBeNull();
     expect(screen.queryByRole("img", { name: /niż poprzedni/ })).toBeNull();
   });

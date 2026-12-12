@@ -138,11 +138,6 @@ const dwie = (n: number) => String(n).padStart(2, "0");
 // 990 -> "16:30"
 export const hhmm = (min: number) => `${dwie(Math.floor(min / 60))}:${dwie(min % 60)}`;
 
-// Tempo w sekundach na kilometr
-export function paceSPerKm(distanceKm: number, durationS: number): number {
-  return durationS / distanceKm;
-}
-
 // 348 -> "5:48"
 export function formatPace(s: number): string {
   const razem = Math.round(s);
@@ -394,45 +389,6 @@ export function recordSetIds(
     poprzedniMax = poprzedniMax === null ? max : Math.max(poprzedniMax, max);
   }
   return wynik;
-}
-
-// „+2,5 kg vs ostatnio”: maks. ciężar zrobionych serii ćwiczenia w sesji sessionId − to samo
-// w ostatniej wcześniejszej (wg historyOrder) zakończonej sesji z zrobioną serią z ciężarem tego ćwiczenia.
-// null, gdy w jednej z nich nie ma zrobionej serii z ciężarem.
-// Ćwiczenie z masą ciała porównuje efektywny ciężar (waga z profilu + dociążenie).
-export function kgVsLast(
-  history: HistorySession[],
-  sessionId: string,
-  exerciseId: string,
-  bodyweight: boolean,
-  profileWeight: number | null,
-): number | null {
-  const maksimum = (sets: GymSetRow[]) => {
-    let max: number | null = null;
-    for (const s of sets) {
-      const kg = effectiveKg(s.weight_kg, bodyweight, profileWeight);
-      if (s.exercise_id !== exerciseId || !liczySieDoRekordu(s) || kg === null)
-        continue;
-      if (max === null || kg > max) max = kg;
-    }
-    return max;
-  };
-
-  const biezaca = history.find((h) => h.sessionId === sessionId);
-  if (!biezaca) return null;
-  const teraz = maksimum(biezaca.sets);
-  if (teraz === null) return null;
-
-  // Ostatnia wcześniejsza (wg historyOrder) zakończona sesja z taką serią
-  let poprzednia: { h: HistorySession; max: number } | null = null;
-  for (const h of history) {
-    if (!h.completed || historyOrder(h, biezaca) >= 0) continue;
-    const max = maksimum(h.sets);
-    if (max === null) continue;
-    if (poprzednia === null || historyOrder(h, poprzednia.h) > 0)
-      poprzednia = { h, max };
-  }
-  return poprzednia === null ? null : teraz - poprzednia.max;
 }
 
 // Pole „kg” w treningu: "72,5" / "72.5" -> 72.5; puste albo „mc” -> null (masa ciała);

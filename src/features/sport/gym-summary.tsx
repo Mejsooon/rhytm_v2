@@ -193,16 +193,14 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       k: "Czas",
       v: czasMin === null ? "—" : formatMinutes(czasMin).replace(/ min$/, ""),
       u: czasMin === null ? "" : "min",
-      sub: "",
-      note: godziny,
+      sub: godziny,
     },
     {
       k: "Objętość",
       v: formatVolume(razem),
       u: "kg",
-      sub: "",
       // Poprzedni bez objętości (same serie bez ciężaru) nie daje porównania
-      ...(!poprzedni ? { note: "pierwszy taki trening" } : objetoscPoprzedniego > 0 && { note: `poprzedni ${nazwa}: ${formatVolume(objetoscPoprzedniego)} kg` }),
+      sub: !poprzedni ? "pierwszy taki trening" : objetoscPoprzedniego > 0 ? `poprzedni ${nazwa}: ${formatVolume(objetoscPoprzedniego)} kg` : "",
       ...(poprzedni &&
         objetoscPoprzedniego > 0 && {
           tri: {
@@ -216,8 +214,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       k: "Serie",
       v: String(zrobione.length),
       u: "",
-      sub: "",
-      note: [rozgrzewkowe > 0 && plPlural(rozgrzewkowe, "rozgrzewkowa", "rozgrzewkowe", "rozgrzewkowych"), dropy > 0 && plPlural(dropy, "drop set", "drop sety", "drop setów")]
+      sub: [rozgrzewkowe > 0 && plPlural(rozgrzewkowe, "rozgrzewkowa", "rozgrzewkowe", "rozgrzewkowych"), dropy > 0 && plPlural(dropy, "drop set", "drop sety", "drop setów")]
         .filter(Boolean)
         .join(", "),
     },
@@ -225,8 +222,8 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       k: "Trudność",
       v: session.difficulty === null ? "—" : String(session.difficulty),
       u: session.difficulty === null ? "" : "/ 10",
-      sub: "",
-      ...(session.difficulty !== null && { bar: { done: session.difficulty * 10, planned: 0 }, note: trudnoscSlownie(session.difficulty) }),
+      sub: session.difficulty === null ? "" : trudnoscSlownie(session.difficulty),
+      ...(session.difficulty !== null && { bar: { done: session.difficulty * 10, planned: 0 } }),
     },
     {
       k: "Rekordy",
@@ -324,8 +321,8 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
         }
       />
 
-      <div data-testid="gym-summary" className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
-        <div className={cn("flex flex-wrap items-end justify-between gap-4 pb-4", WEJSCIE)}>
+      <div data-testid="gym-summary" className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
+        <div className={cn("flex flex-wrap items-end justify-between gap-4", WEJSCIE)}>
           <div className="min-w-0">
             <span className="kk">{`:: 01 · Sport · podsumowanie · ${dataKrotko(dzien)}`}</span>
             <h2 className="m-0 mt-1.5 -mb-1 truncate pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
@@ -384,7 +381,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                     const otwarte = rozwiniete.includes(c.id);
                     return [
                       <tr key={c.id} className="border-b border-black/[.07] last:border-b-0 hover:bg-black/[.015]">
-                        <td className="h-14 py-2.5 pr-5 pl-6">
+                        <td className="h-14 py-2.5 pr-2 pl-6">
                           <div className="flex items-center gap-3">
                             <ExerciseIcon name={c.name} group={c.grupa} />
                             <span className="flex min-w-0 flex-col">
@@ -451,9 +448,9 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
                   <span className="kk inline-flex gap-3">
                     <span className="inline-flex items-center gap-1.5">
                       <i aria-hidden="true" className="size-2 rounded-[2px] bg-[#3f7350]" />
-                      dziś
+                      {dzien === today ? "dziś" : "ten trening"}
                     </span>
-                    {poprzedni && (
+                    {poprzedni && slupki.some((c) => c.wPoprzednim > 0) && (
                       <span className="inline-flex items-center gap-1.5">
                         <i aria-hidden="true" className="size-2 rounded-[2px] bg-[#c9dccd]" />
                         {`poprzedni ${nazwa} (${Number(poprzedni.startLocal.slice(8, 10))}.${poprzedni.startLocal.slice(5, 7)})`}

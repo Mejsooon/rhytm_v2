@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { EXERCISE_LIBRARY, searchExercises } from "./library";
+import { EXERCISE_LIBRARY } from "./library";
 import {
   effectiveKg,
   epley1rm,
-  kgVsLast,
   parseKgInput,
   parseRepsInput,
   firstReps,
@@ -19,7 +18,6 @@ import {
   parseKm,
   formatVolume,
   monthGrid,
-  paceSPerKm,
   recordSetIds,
   runKcal,
   runFormInput,
@@ -59,8 +57,7 @@ const set = (o: Partial<GymSetRow>): GymSetRow => ({
 });
 
 describe("tempo i formatowanie", () => {
-  it("liczy tempo i formatuje", () => {
-    expect(paceSPerKm(10, 3480)).toBe(348);
+  it("formatuje tempo, czas, dystans i ciężar", () => {
     expect(formatPace(348)).toBe("5:48");
     expect(formatDuration(3725)).toBe("1:02:05");
     expect(formatDuration(2700)).toBe("45:00");
@@ -361,37 +358,6 @@ describe("historia: tylko zakończone treningi, stała kolejność przy tej same
     };
     expect([...recordSetIds([a, b], "e1", false, null)]).toEqual(["b1"]);
     expect([...recordSetIds([b, a], "e1", false, null)]).toEqual(["b1"]);
-  });
-
-  it("kgVsLast pomija niezakończone wcześniejsze sesje; remis startu → sessionId", () => {
-    const historia = [
-      {
-        sessionId: "a",
-        startLocal: "2026-11-10T10:00:00",
-        completed: true,
-        sets: [set({ id: "a1", weight_kg: 60 })],
-      },
-      {
-        sessionId: "n",
-        startLocal: "2026-11-12T10:00:00",
-        completed: false,
-        sets: [set({ id: "n1", weight_kg: 90, reps: 3 })],
-      },
-      {
-        sessionId: "b",
-        startLocal: "2026-11-10T10:00:00",
-        completed: true,
-        sets: [set({ id: "b1", weight_kg: 62.5 })],
-      },
-      {
-        sessionId: "teraz",
-        startLocal: "2026-11-17T10:00:00",
-        completed: true,
-        sets: [set({ id: "t1", weight_kg: 65 })],
-      },
-    ];
-    expect(kgVsLast(historia, "teraz", "e1", false, null)).toBe(2.5);
-    expect(kgVsLast(historia, "b", "e1", false, null)).toBe(2.5);
   });
 });
 
@@ -773,19 +739,7 @@ describe("firstReps", () => {
   });
 });
 
-describe("searchExercises", () => {
-  it("bez duplikatów i wykluczonych", () => {
-    const w = searchExercises(
-      "wyc",
-      [{ id: "1", name: "Wyciskanie na ławce", muscle_group: "klatka" }],
-      ["Wyciskanie żołnierskie"],
-    );
-    const nazwy = w.map((e) => e.name.toLowerCase());
-    expect(nazwy.filter((n) => n === "wyciskanie na ławce")).toHaveLength(1);
-    expect(nazwy).not.toContain("wyciskanie żołnierskie");
-    expect(w[0].id).toBe("1");
-    expect(w.find((e) => e.name === "Wyciskanie hantli skos")?.id).toBeNull();
-  });
+describe("biblioteka ćwiczeń", () => {
   it("biblioteka ma „Dipy” i flagę masy ciała dla ćwiczeń bez sztangi", () => {
     const zMasaCiala = EXERCISE_LIBRARY.filter((e) => e.bodyweight)
       .map((e) => e.name)
@@ -843,89 +797,6 @@ describe("pola treningu siłowego", () => {
     expect(parseRepsInput("1000")).toBeUndefined();
     expect(parseRepsInput("8,5")).toBeUndefined();
     expect(parseRepsInput("x")).toBeUndefined();
-  });
-});
-
-describe("kgVsLast", () => {
-  const historia = [
-    {
-      sessionId: "s1",
-      startLocal: "2026-11-03T10:00:00",
-      completed: true,
-      sets: [set({ id: "a1", weight_kg: 65 })],
-    },
-    {
-      sessionId: "s2",
-      startLocal: "2026-11-10T10:00:00",
-      completed: true,
-      sets: [
-        set({ id: "b1", weight_kg: 70 }),
-        set({ id: "b2", weight_kg: 75, done: false, set_no: 2 }),
-      ],
-    },
-    {
-      sessionId: "s3",
-      startLocal: "2026-11-17T10:00:00",
-      completed: true,
-      sets: [
-        set({ id: "c1", weight_kg: 70 }),
-        set({ id: "c2", weight_kg: 72.5, set_no: 2 }),
-        set({ id: "c3", weight_kg: 80, done: false, set_no: 3 }),
-      ],
-    },
-  ];
-
-  it("maks. zrobionej serii teraz − maks. w poprzedniej sesji z ćwiczeniem", () => {
-    expect(kgVsLast(historia, "s3", "e1", false, null)).toBe(2.5);
-    expect(kgVsLast(historia, "s2", "e1", false, null)).toBe(5);
-  });
-
-  it("pierwsza sesja, brak zrobionych serii z ciężarem albo inne ćwiczenie → null", () => {
-    expect(kgVsLast(historia, "s1", "e1", false, null)).toBeNull();
-    expect(kgVsLast(historia, "s3", "e2", false, null)).toBeNull();
-    expect(
-      kgVsLast(
-        [
-          historia[0],
-          {
-            sessionId: "s4",
-            startLocal: "2026-11-20T10:00:00",
-            completed: true,
-            sets: [set({ id: "d1", weight_kg: null })],
-          },
-        ],
-        "s4",
-        "e1",
-        false,
-        null,
-      ),
-    ).toBeNull();
-  });
-
-  it("poprzednia sesja bez zrobionych serii z ciężarem jest pomijana", () => {
-    expect(
-      kgVsLast(
-        [
-          historia[0],
-          {
-            sessionId: "s2",
-            startLocal: "2026-11-10T10:00:00",
-            completed: true,
-            sets: [set({ id: "b1", weight_kg: 90, done: false })],
-          },
-          {
-            sessionId: "s3",
-            startLocal: "2026-11-17T10:00:00",
-            completed: true,
-            sets: [set({ id: "c1", weight_kg: 62.5 })],
-          },
-        ],
-        "s3",
-        "e1",
-        false,
-        null,
-      ),
-    ).toBe(-2.5);
   });
 });
 
@@ -1006,13 +877,8 @@ describe("ćwiczenia z masą ciała w historii", () => {
     expect([...recordSetIds(historia, "e1", true, 72)]).toEqual(["b2"]);
   });
 
-  it("bez wagi w profilu nie ma REKORDU ani „vs ostatnio”", () => {
+  it("bez wagi w profilu nie ma REKORDU", () => {
     expect(recordSetIds(historia, "e1", true, null).size).toBe(0);
-    expect(kgVsLast(historia, "s2", "e1", true, null)).toBeNull();
-  });
-
-  it("„vs ostatnio” porównuje mc + dociążenie", () => {
-    expect(kgVsLast(historia, "s2", "e1", true, 72)).toBe(5);
   });
 });
 
@@ -1037,7 +903,6 @@ describe("typy serii i rodzaje ćwiczeń", () => {
 
   it("rekord pomija rozgrzewkę i drop set", () => {
     expect([...recordSetIds(historia, "e1", false, null)]).toEqual(["b3"]);
-    expect(kgVsLast(historia, "b", "e1", false, null)).toBe(2.5);
   });
 
   it("poprzednio to zrobione serie ostatniej wcześniejszej sesji", () => {

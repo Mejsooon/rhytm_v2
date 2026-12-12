@@ -359,7 +359,7 @@ export function TemplatesList({
                         const dni = [...t.weekdays].sort((a, b) => kolejnosc.indexOf(a) - kolejnosc.indexOf(b));
                         return (
                           <tr key={t.id} aria-labelledby={naglowek} className="hover:bg-[#fcfcfb]">
-                            <td className={cn(TD, "max-w-[420px]")}>
+                            <td className={cn(TD, "w-full max-w-0")}>
                               <span className="flex min-w-0 items-center gap-2.5">
                                 <ExerciseIcon name={t.name} group="Inne" />
                                 <span className="min-w-0">
@@ -383,7 +383,7 @@ export function TemplatesList({
                             <td className={TD}>
                               <span className="flex flex-nowrap gap-1">
                                 {dni.map((d) => (
-                                  <span key={d} className="inline-flex h-[22px] items-center rounded-full bg-[#ecf5ee] px-[7px] font-mono text-[11px] tracking-[.07em] text-[#2f5239] uppercase">
+                                  <span key={d} className="inline-flex h-[22px] items-center rounded-[4px] bg-[#ecf5ee] px-[7px] font-mono text-[11px] tracking-[.07em] text-[#2f5239] uppercase">
                                     {DNI[d]}
                                   </span>
                                 ))}

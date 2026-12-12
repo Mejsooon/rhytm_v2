@@ -4,7 +4,7 @@
 // Czyste dane z propsów; zapisy robi ekran przez wywołania zwrotne.
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarDays, Check, CircleX, Trophy } from "lucide-react";
+import { Calendar, Check, CircleX, Trophy } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -364,7 +364,7 @@ export function SportSide({
             trening”.
           </p>
         ) : (
-          <ol className="m-0 flex list-none flex-col px-4 pt-0.5 pb-3">
+          <ol className="m-0 flex list-none flex-col px-4 pt-2.5 pb-3">
             {wPlanie.slice(0, 5).map((i, n) => (
               <li
                 key={i.key}
@@ -397,7 +397,7 @@ export function SportSide({
                     disabled={busy}
                     onClick={() => onReschedule(i)}
                   >
-                    <CalendarDays aria-hidden="true" className="size-3.5" />
+                    <Calendar aria-hidden="true" className="size-3.5" />
                   </Button>
                   <Button
                     variant="ghost"
@@ -433,7 +433,7 @@ export function SportSide({
             W tym miesiącu jeszcze bez rekordów.
           </p>
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-3 px-6 pt-1 pb-4">
+          <ul className="m-0 flex list-none flex-col gap-3 px-4 pt-2.5 pb-4">
             {rekordy.map((r) => {
               const wpis = items.find((i) => i.key === r.itemKey);
               const href =

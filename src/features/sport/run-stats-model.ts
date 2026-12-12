@@ -22,7 +22,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const wPlanie = (s: SportStatus) => s === "planned" || s === "live" || s === "toConfirm";
 const maPace = (i: SportItem) => !!i.distanceKm && !!i.durationS;
 const pace = (i: SportItem) => i.durationS! / i.distanceKm!;
-// Do „najszybszego tempa” (odczyt, rekord, plakietka) liczą się biegi od 1 km: ułamek kilometra dałby bezsensowne tempo
+// Do „najszybszego tempa” (odczyt, rekord, plakietka, wyróżniony punkt) liczą się biegi od 1 km: ułamek kilometra dałby bezsensowne tempo
 const maRekord = (i: SportItem) => maPace(i) && i.distanceKm! >= 1;
 const krotko = (d: string, rok: string) => `${Number(d.slice(8, 10))}.${d.slice(5, 7)}${d.slice(0, 4) === rok ? "" : `.${d.slice(0, 4)}`}`;
 const wielka = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
@@ -62,7 +62,7 @@ export function runStats(items: SportItem[], p: SportProfile, c: SportClock, eas
     .filter((i) => !easyOnly || !MOCNE.includes(i.runKind))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.startMin - b.startMin))
     .map((item) => ({ item, paceS: pace(item), best: false }));
-  const najszybszy = punkty.reduce<number>((naj, x, k) => (naj < 0 || x.paceS < punkty[naj].paceS ? k : naj), -1);
+  const najszybszy = punkty.reduce<number>((naj, x, k) => (maRekord(x.item) && (naj < 0 || x.paceS < punkty[naj].paceS) ? k : naj), -1);
   if (najszybszy >= 0) punkty[najszybszy].best = true;
   const sumaKm = punkty.reduce((a, x) => a + x.item.distanceKm!, 0);
   const avgS = punkty.length > 0 ? punkty.reduce((a, x) => a + x.item.durationS!, 0) / sumaKm : null;

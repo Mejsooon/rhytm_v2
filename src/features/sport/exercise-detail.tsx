@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, PencilIcon } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
@@ -111,7 +111,9 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
     if (punkty.length > 0) uwaga = `Brak treningów w ostatnich ${zakres === "3m" ? "3 miesiącach" : "6 miesiącach"}, więc pokazuję całą historię.`;
   }
   const ostatni = punkty.at(-1);
-  const roznica = ostatni && punkty.length > 1 ? ostatni.value - punkty[0].value : null;
+  // Różnica w zapisie z ekranu: „+0,0” to brak zmiany, także w kolorze
+  const surowa = ostatni && punkty.length > 1 ? ostatni.value - punkty[0].value : null;
+  const roznica = surowa !== null && m.bare(Math.abs(surowa)) === m.bare(0) ? 0 : surowa;
 
   const odczyt = exerciseReadouts(sesje, licz, rodzaj);
   const rekordy = exerciseRecords(sesje, licz);
@@ -237,14 +239,13 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
               setOkno(true);
             }}
           >
-            <PencilIcon aria-hidden="true" className="size-4" />
             Zmień nazwę
           </Button>
         </div>
       </header>
 
-      <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
-        <div className={cn("flex flex-wrap items-end justify-between gap-4 pb-2", WEJSCIE)}>
+      <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
+        <div className={cn("flex flex-wrap items-end justify-between gap-4 pb-4", WEJSCIE)}>
           <div className="min-w-0">
             <span className="kk inline-flex items-center gap-2">
               <ExerciseIcon name={exercise.name} group={meta?.group ?? "Inne"} className="size-[22px] rounded-[4px] text-[9.5px]" />
@@ -336,7 +337,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                         </span>
                         {roznica !== null && (
                           <span data-testid="zmiana-wykresu" className={cn("font-mono text-[13px] tabular-nums", roznica > 0 ? "text-[#2f5239]" : "text-[#52525b]")}>
-                            {m.bare(Math.abs(roznica)) === m.bare(0) ? `bez zmian od ${punkty[0].label}` : `${roznica > 0 ? "+" : "−"}${m.bare(Math.abs(roznica))} od ${punkty[0].label}`}
+                            {roznica === 0 ? `bez zmian od ${punkty[0].label}` : `${roznica > 0 ? "+" : "−"}${m.bare(Math.abs(roznica))} od ${punkty[0].label}`}
                           </span>
                         )}
                       </div>
@@ -476,22 +477,23 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                   </div>
                   <div className="px-6 py-4">
                     <b className="block text-[22px] leading-7 font-semibold tracking-[-.02em]">{nastepny.title}</b>
-                    <span className="text-xs leading-4 text-[#52525b] tabular-nums">
+                    <span className="font-mono text-xs leading-4 text-[#52525b] tabular-nums">
                       {`${new Intl.DateTimeFormat("pl-PL", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${nastepny.date}T00:00:00Z`))} · ${formatClockTime(Math.floor(nastepny.startMin / 60), nastepny.startMin % 60, profile.clock)}`}
                     </span>
                     {cel && (
                       <div data-testid="cel" className="my-4 flex flex-col gap-1.5 rounded-[6px] border border-black/[.07] border-l-[3px] border-l-[#d0682a] bg-[#fdfaf7] p-4">
                         <span className="kk">Cel na ostatnią serię</span>
                         <b className="text-[28px] leading-8 font-semibold tracking-[-.03em] tabular-nums">{cel.goal}</b>
-                        <span className="text-xs text-[#8a8a86] tabular-nums">{`ostatnio ${cel.last} · ${cel.change}`}</span>
+                        <span className="font-mono text-xs text-[#8a8a86] tabular-nums">{`ostatnio ${cel.last} · ${cel.change}`}</span>
                       </div>
                     )}
                     {nastepny.sessionId ? (
-                      <Button asChild className={cn("w-full justify-center", !cel && "mt-4")}>
+                      <Button asChild size="sm" className={cn("w-full justify-center", !cel && "mt-4")}>
                         <Link href={`/sport/trening/${nastepny.sessionId}`}>Zapisz trening</Link>
                       </Button>
                     ) : (
                       <Button
+                        size="sm"
                         className={cn("w-full justify-center", !cel && "mt-4")}
                         disabled={startuje}
                         onClick={() =>
@@ -525,7 +527,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                         <li key={r.label} className="flex h-[52px] items-center justify-between gap-3 border-t border-black/[.07] first:border-t-0">
                           <span className="min-w-0">
                             <span className="block text-xs leading-4 text-[#8a8a86]">{r.label}</span>
-                            <b className="block font-medium tabular-nums">{r.value}</b>
+                            <b className="block font-mono font-medium tabular-nums">{r.value}</b>
                           </span>
                           <span className="flex items-center gap-2 font-mono text-[12.5px] whitespace-nowrap">
                             {r.fresh && <span className={ZNACZEK}>nowy</span>}

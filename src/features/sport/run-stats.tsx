@@ -157,7 +157,7 @@ export function RunStats({ data }: { data: SportData }) {
         ) : (
           <TooltipProvider>
             <div className={cn("[animation-delay:40ms]", WEJSCIE)}>
-              <SportReadouts goals={[]} month={stat.readouts} />
+              <SportReadouts goals={[]} month={stat.readouts.map((r) => ({ ...r, note: r.sub, sub: "" }))} />
             </div>
 
             <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
@@ -416,7 +416,7 @@ export function RunStats({ data }: { data: SportData }) {
                     {nast && <span className="kk whitespace-nowrap">{dataKrotko(nast.date)}</span>}
                   </div>
                   <div className="flex flex-col gap-2.5 px-6 py-4">
-                    {nast && <b className="text-base font-medium">{`${nast.title}${nast.distanceKm ? ` · plan ${liczba(nast.distanceKm)} km` : ""}`}</b>}
+                    {nast && <b className="text-base font-semibold">{`${nast.title}${nast.distanceKm ? ` · plan ${liczba(nast.distanceKm)} km` : ""}`}</b>}
                     <span className="text-sm leading-5 text-[#52525b]">{opisNastepnego}</span>
                     <div className="flex items-center gap-2">
                       {wydluzanie ? (

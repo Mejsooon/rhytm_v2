@@ -15,7 +15,7 @@ import { EXERCISE_LIBRARY } from "./library";
 import { EXERCISE_KINDS, kindOf, type ExerciseKind, type ExerciseRow } from "./model";
 import { FERR, FLD, LBL, POLE, RpeScale, SportDialog, SwitchRow } from "./sport-dialog";
 
-export const PARTIE = ["Klatka", "Barki", "Plecy", "Nogi", "Biceps", "Triceps", "Brzuch"];
+const PARTIE = ["Klatka", "Barki", "Plecy", "Nogi", "Biceps", "Triceps", "Brzuch"];
 // „Ramiona” i „Inne” mają tylko własne ćwiczenia
 const PARTIE_WLASNE = [...PARTIE, "Ramiona", "Inne"];
 const SPRZET = ["Sztanga", "Hantle", "Kettlebell", "Wyciąg", "Maszyna", "Masa ciała", "Guma", "Brak / inne"];

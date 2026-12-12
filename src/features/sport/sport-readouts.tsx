@@ -109,7 +109,7 @@ export function SportReadouts({ goals, month, label = "Odczyt tygodnia i miesią
           <div key={r.k} role="group" aria-label={r.k} className={KARTA}>
             <span className="kk truncate">{r.k}</span>
             <Wynik v={r.v} u={r.u} tri={r.tri} />
-            {r.bar && <Pasek done={r.bar.done} planned={r.bar.planned} label={`${r.k}: ${r.v} ${r.u}, ${r.sub}`} />}
+            {r.bar && <Pasek done={r.bar.done} planned={r.bar.planned} label={`${r.k}: ${r.v} ${r.u}, ${r.sub || r.note}`} />}
             {r.note && <span className="truncate text-[13px] leading-5 text-[#52525b]">{r.note}</span>}
             {r.sub && <span className="truncate text-xs leading-5 text-[#8a8a86]">{r.sub}</span>}
           </div>
