@@ -165,7 +165,7 @@ describe("openGymLog", () => {
 });
 
 describe("switchDraftTemplate", () => {
-  const szkic = (p: object = {}) => fakeTable({ data: [{ id: SESJA }], single: { template_id: SZABLON, draft: true, ...p } });
+  const szkic = (p: object = {}) => fakeTable({ data: [{ id: SESJA }], single: { template_id: SZABLON, draft: true, start_local: "2026-11-18T09:00:00", ...p } });
 
   it("zmienia szablon, tytuł i serie, a dzień planu zdejmuje", async () => {
     tables.sport_sessions = szkic();
@@ -173,7 +173,8 @@ describe("switchDraftTemplate", () => {
     expect(await switchDraftTemplate(SESJA, SZABLON2)).toEqual({ ok: true, id: SESJA });
     expect(tabela("gym_sets").delete).toHaveBeenCalled();
     expect(tabela("gym_sets").insert).toHaveBeenCalled();
-    expect(tabela("sport_sessions").update).toHaveBeenCalledWith({ title: "Pull", template_id: SZABLON2, template_date: null });
+    // Czas trwania z nowego szablonu: 5 + 4 × (0,75 + 3) = 20 min
+    expect(tabela("sport_sessions").update).toHaveBeenCalledWith({ title: "Pull", template_id: SZABLON2, template_date: null, end_local: "2026-11-18T09:20:00" });
     expect(tabela("sport_sessions").eq).toHaveBeenCalledWith("draft", true);
   });
 
@@ -181,7 +182,7 @@ describe("switchDraftTemplate", () => {
     tables.sport_sessions = szkic();
     expect(await switchDraftTemplate(SESJA, null)).toEqual({ ok: true, id: SESJA });
     expect(tabela("gym_sets").insert).not.toHaveBeenCalled();
-    expect(tabela("sport_sessions").update).toHaveBeenCalledWith({ title: "Trening siłowy", template_id: null, template_date: null });
+    expect(tabela("sport_sessions").update).toHaveBeenCalledWith({ title: "Trening siłowy", template_id: null, template_date: null, end_local: "2026-11-18T10:00:00" });
   });
 
   it("ten sam szablon niczego nie kasuje; plan, zrobiony trening i cudzy szablon też nie", async () => {
@@ -199,7 +200,7 @@ describe("switchDraftTemplate", () => {
 
 describe("switchDraftTemplate — przerwana zmiana", () => {
   const PONOW = { ok: false, message: "Szablon nie zmienił się do końca. Wybierz go jeszcze raz." };
-  const szkic = () => fakeTable({ data: [{ id: SESJA }], single: { template_id: SZABLON, draft: true } });
+  const szkic = () => fakeTable({ data: [{ id: SESJA }], single: { template_id: SZABLON, draft: true, start_local: "2026-11-18T09:00:00" } });
 
   it("błąd ostatniego zapisu każe wybrać szablon jeszcze raz, a wybór starego odtwarza jego serie", async () => {
     tables.sport_sessions = [szkic(), blad()];
@@ -212,7 +213,7 @@ describe("switchDraftTemplate — przerwana zmiana", () => {
     expect(tabela("gym_sets").delete).toHaveBeenCalled();
     expect(vi.mocked(tabela("gym_sets").insert).mock.calls[0][0][0]).toMatchObject({ exercise_id: PRZYSIAD });
     // Ten sam szablon zachowuje dzień planu
-    expect(tabela("sport_sessions").update).toHaveBeenCalledWith({ title: "Push", template_id: SZABLON });
+    expect(tabela("sport_sessions").update).toHaveBeenCalledWith({ title: "Push", template_id: SZABLON, end_local: "2026-11-18T09:20:00" });
   });
 
   it("błąd wstawiania serii też każe wybrać szablon jeszcze raz", async () => {

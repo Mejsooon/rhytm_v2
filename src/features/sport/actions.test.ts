@@ -25,11 +25,10 @@ vi.mock("./load-sport", async (oryginal) => ({ ...(await oryginal<typeof import(
 import {
   addExercise,
   addSet,
-  deleteSet,
+  deleteSets,
   deleteTemplate,
   moveExercise,
   planGymSession,
-  removeExercise,
   renameExercise,
   saveRun,
   saveSessionAsTemplate,
@@ -48,6 +47,7 @@ const PRZYSIAD = "d1000000-0000-4000-8000-000000000001";
 const MARTWY = "d1000000-0000-4000-8000-000000000002";
 const LAWKA = "d1000000-0000-4000-8000-000000000003";
 const SERIA = "e1000000-0000-4000-8000-000000000001";
+const SERIA2 = "e1000000-0000-4000-8000-000000000002";
 
 type Fake = ReturnType<typeof fakeTable>;
 // Tabela może mieć kolejkę atrap: kolejne from(nazwa) dostają kolejne atrapy (ostatnia zostaje)
@@ -102,8 +102,7 @@ describe("bez sesji", () => {
     ["addExercise", () => addExercise(SESJA, "Przysiad")],
     ["updateSet", () => updateSet(SERIA, { reps: 8 })],
     ["addSet", () => addSet(SESJA, PRZYSIAD)],
-    ["deleteSet", () => deleteSet(SERIA)],
-    ["removeExercise", () => removeExercise(SESJA, PRZYSIAD)],
+    ["deleteSets", () => deleteSets([SERIA])],
     ["moveExercise", () => moveExercise(SESJA, PRZYSIAD, MARTWY)],
     ["copyWorkout", () => copyWorkout(SESJA)],
     ["saveExercise", () => saveExercise({ name: "Plank", kind: "dur", group: "", equipment: "" })],
@@ -422,14 +421,22 @@ describe("serie", () => {
   });
 });
 
-describe("usuwanie serii i ćwiczenia", () => {
-  it("usunięte wcześniej w drugiej karcie to też sukces, a ekran dostaje świeże dane", async () => {
+describe("deleteSets", () => {
+  it("usuwa dokładnie podane serie użytkownika, a brakujące to też sukces", async () => {
     tables.gym_sets = fakeTable({ data: [] });
-    expect(await deleteSet(SERIA)).toEqual({ ok: true });
-    expect(await removeExercise(SESJA, PRZYSIAD)).toEqual({ ok: true });
+    expect(await deleteSets([SERIA, SERIA2])).toEqual({ ok: true });
+    const t = tables.gym_sets as Fake;
+    expect(t.in).toHaveBeenCalledWith("id", [SERIA, SERIA2]);
+    expect(t.eq.mock.calls).toEqual([["user_id", "u1"]]);
     expect(revalidatePath).toHaveBeenCalledWith("/sport/trening/[id]", "page");
+  });
+
+  it("pusta lista, zły identyfikator i błąd bazy zwracają błąd", async () => {
+    expect(await deleteSets([])).toMatchObject({ ok: false });
+    expect(await deleteSets(["zly"])).toMatchObject({ ok: false });
+    expect((tables.gym_sets as Fake).delete).not.toHaveBeenCalled();
     tables.gym_sets = fakeTable({ error: { message: "x" } });
-    expect(await deleteSet(SERIA)).toMatchObject({ ok: false });
+    expect(await deleteSets([SERIA])).toMatchObject({ ok: false });
   });
 });
 

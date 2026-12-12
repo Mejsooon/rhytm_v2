@@ -12,7 +12,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { powiadomORekordach } from "./gym-records";
-import { BLAD_PRZYSZLOSCI, estimateMinutes, templateOccurrences } from "./model";
+import { BLAD_PRZYSZLOSCI, estimateMinutes, PRZERWANA_ZMIANA, templateOccurrences } from "./model";
 import { gymLogInputSchema, gymLogSaveSchema, idSchema } from "./schemas";
 import { serieDoPlanu, serieZSzablonu, sesjeZWpisanymi } from "./template-sets";
 
@@ -20,7 +20,6 @@ const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const BRAK_TRENINGU = "Nie znaleziono treningu.";
 const BRAK_SZABLONU = "Nie znaleziono szablonu.";
 const ZAKONCZONY = "Ten trening jest już zapisany jako zrobiony.";
-const PRZERWANA_ZMIANA = "Szablon nie zmienił się do końca. Wybierz go jeszcze raz.";
 const PUSTY_TYTUL = "Trening siłowy";
 
 // saved: trening jest już zapisany jako zrobiony, nie udało się tylko sprzątanie albo szablon
@@ -153,25 +152,24 @@ export async function switchDraftTemplate(id: string, templateId: string | null)
 
   const { data: sesja, error } = await supabase
     .from("sport_sessions")
-    .select("template_id, draft")
+    .select("template_id, draft, start_local")
     .eq("id", id)
     .eq("user_id", userId)
     .maybeSingle();
   if (error) return { ok: false, message: BLAD_ZAPISU };
   if (!sesja) return { ok: false, message: BRAK_TRENINGU };
   if (!sesja.draft) return { ok: false, message: "Szablon można zmienić tylko w niezapisanym wpisie." };
+  const { data: pozycje, error: bladPozycji } = templateId
+    ? await supabase.from("workout_template_items").select("exercise_id, sets_count, rest_s").eq("template_id", templateId).eq("user_id", userId)
+    : { data: [], error: null };
+  if (bladPozycji) return { ok: false, message: BLAD_ZAPISU };
   const tenSam = sesja.template_id === templateId;
   if (tenSam) {
     // Po przerwanej zmianie szkic ma stary szablon, a serie nowego: wtedy odtwarzamy je mimo tego samego wyboru
-    const [serieRes, pozycjeRes] = await Promise.all([
-      supabase.from("gym_sets").select("exercise_id").eq("session_id", id).eq("user_id", userId),
-      templateId
-        ? supabase.from("workout_template_items").select("exercise_id").eq("template_id", templateId).eq("user_id", userId)
-        : { data: [], error: null },
-    ]);
-    if (serieRes.error || pozycjeRes.error) return { ok: false, message: BLAD_ZAPISU };
-    const wSzkicu = new Set((serieRes.data ?? []).map((s) => s.exercise_id));
-    const wSzablonie = new Set((pozycjeRes.data ?? []).map((p) => p.exercise_id));
+    const { data: serie, error: bladSerii } = await supabase.from("gym_sets").select("exercise_id").eq("session_id", id).eq("user_id", userId);
+    if (bladSerii) return { ok: false, message: BLAD_ZAPISU };
+    const wSzkicu = new Set((serie ?? []).map((s) => s.exercise_id));
+    const wSzablonie = new Set((pozycje ?? []).map((p) => p.exercise_id));
     if (wSzkicu.size === wSzablonie.size && [...wSzkicu].every((e) => wSzablonie.has(e))) return { ok: true, id };
   }
 
@@ -199,7 +197,12 @@ export async function switchDraftTemplate(id: string, templateId: string | null)
   }
   const { data: zmienione, error: bladZmiany } = await supabase
     .from("sport_sessions")
-    .update({ title: tytul, template_id: templateId, ...(!tenSam && { template_date: null }) })
+    .update({
+      title: tytul,
+      template_id: templateId,
+      end_local: plusMinuty(sesja.start_local.slice(0, 19), estimateMinutes(pozycje ?? [])),
+      ...(!tenSam && { template_date: null }),
+    })
     .eq("id", id)
     .eq("user_id", userId)
     .eq("draft", true)

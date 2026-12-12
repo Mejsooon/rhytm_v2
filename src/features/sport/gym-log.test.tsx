@@ -6,8 +6,7 @@ const { akcje, gym, router, toast } = vi.hoisted(() => ({
   akcje: {
     updateSet: vi.fn(),
     addSet: vi.fn(),
-    deleteSet: vi.fn(),
-    removeExercise: vi.fn(),
+    deleteSets: vi.fn(),
     addExercise: vi.fn(),
     moveExercise: vi.fn(),
     copyWorkout: vi.fn(),
@@ -28,6 +27,7 @@ vi.mock("./gym-actions", () => gym);
 import { daneTreningu, SESJA, SZABLON_PULL } from "./gym-test-data";
 import { GymView } from "./gym-view";
 import type { WorkoutData } from "./load-sport";
+import { PRZERWANA_ZMIANA } from "./model";
 import { POMPKI, SZABLON_PUSH, WYCISKANIE } from "./sport-test-data";
 
 const WYC = "Wyciskanie na ławce";
@@ -36,6 +36,9 @@ const przycisk = (name: string | RegExp) => screen.getByRole("button", { name })
 const okno = (name: string) => screen.getByRole("dialog", { name });
 const cofnij = () => act(async () => toast.mock.calls.at(-1)![1].action.onClick());
 
+const planPush = [WYCISKANIE, POMPKI].map((exercise_id, i) => ({
+  id: `i${i}`, user_id: "u1", template_id: SZABLON_PUSH, exercise_id, position: i + 1, sets_count: 3, reps_text: "8", rest_s: 90,
+}));
 // Szkic otwarty z marszu; `puste` = bez żadnej wpisanej serii
 function szkic({ puste = false, ...zmiany }: Partial<WorkoutData> & { puste?: boolean } = {}): WorkoutData {
   const d = daneTreningu(zmiany);
@@ -122,7 +125,7 @@ describe("serie", () => {
     expect(screen.queryByRole("region", { name: WYC })).toBeNull();
     await cofnij();
     expect(pole(3, "ciężar")).toHaveValue("72,5");
-    expect(akcje.removeExercise).not.toHaveBeenCalled();
+    expect(akcje.deleteSets).not.toHaveBeenCalled();
   });
 
   it("usunięte ćwiczenie schodzi z bazy przed zapisem treningu", async () => {
@@ -133,8 +136,8 @@ describe("serie", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "Usuń z treningu" }));
     await userEvent.click((await otworzZapis()).getByRole("button", { name: "Zapisz trening" }));
     await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalled());
-    expect(akcje.removeExercise).toHaveBeenCalledWith(SESJA, WYCISKANIE);
-    expect(akcje.removeExercise.mock.invocationCallOrder[0]).toBeLessThan(gym.saveGymLog.mock.invocationCallOrder[0]);
+    expect(akcje.deleteSets).toHaveBeenCalledWith(["w1", "w2", "w3", "w4"]);
+    expect(akcje.deleteSets.mock.invocationCallOrder[0]).toBeLessThan(gym.saveGymLog.mock.invocationCallOrder[0]);
   });
 
   it("ćwiczenie na czas zapisuje sekundy", async () => {
@@ -261,16 +264,70 @@ describe("zapis i wyjście", () => {
     expect(gym.switchDraftTemplate).not.toHaveBeenCalled();
     await userEvent.click(within(screen.getByRole("alertdialog", { name: "Zmienić szablon?" })).getByRole("button", { name: "Zmień szablon" }));
     await waitFor(() => expect(gym.switchDraftTemplate).toHaveBeenCalledWith(SESJA, SZABLON_PULL));
-    // Wybór tego samego szablonu też może skasować serie
-    await userEvent.click(screen.getByRole("radio", { name: "Push" }));
-    expect(screen.getByRole("alertdialog", { name: "Zmienić szablon?" })).toBeInTheDocument();
     unmount();
 
-    render(<GymView data={szkic({ puste: true })} />);
-    await userEvent.click(screen.getByRole("radio", { name: "Push" }));
-    await waitFor(() => expect(gym.switchDraftTemplate).toHaveBeenLastCalledWith(SESJA, SZABLON_PUSH));
+    render(<GymView data={szkic({ puste: true, templateItems: planPush })} />);
     await userEvent.click(screen.getByRole("radio", { name: "Pusty" }));
     await waitFor(() => expect(gym.switchDraftTemplate).toHaveBeenLastCalledWith(SESJA, null));
+  });
+
+  it("klik w wybrany szablon nic nie robi, dopiero po przerwanej zmianie ją ponawia", async () => {
+    render(<GymView data={szkic({ puste: true, templateItems: planPush })} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Push" }));
+    expect(gym.switchDraftTemplate).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    gym.switchDraftTemplate.mockResolvedValueOnce({ ok: false, message: PRZERWANA_ZMIANA });
+    await userEvent.click(screen.getByRole("radio", { name: "Pull" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(PRZERWANA_ZMIANA));
+    await userEvent.click(screen.getByRole("radio", { name: "Push" }));
+    await waitFor(() => expect(gym.switchDraftTemplate).toHaveBeenLastCalledWith(SESJA, SZABLON_PUSH));
+    // Udana zmiana kończy wyjątek
+    gym.switchDraftTemplate.mockClear();
+    await userEvent.click(screen.getByRole("radio", { name: "Push" }));
+    expect(gym.switchDraftTemplate).not.toHaveBeenCalled();
+  });
+
+  it("pusty wpis z dodanymi ćwiczeniami bez serii pyta przed zmianą szablonu", async () => {
+    const d = szkic({ puste: true, templateName: null });
+    d.session = { ...d.session, template_id: null };
+    render(<GymView data={d} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Push" }));
+    expect(screen.getByRole("alertdialog", { name: "Zmienić szablon?" })).toBeInTheDocument();
+    expect(gym.switchDraftTemplate).not.toHaveBeenCalled();
+  });
+
+  it("czas trwania idzie za szablonem, chyba że wpisano własny", async () => {
+    const d = szkic({ puste: true });
+    const { rerender } = render(<GymView data={d} />);
+    const czas = screen.getByRole("textbox", { name: "Czas trwania" });
+    const poZmianie = (koniec: string) => rerender(<GymView data={{ ...d, session: { ...d.session, end_local: koniec } }} />);
+    poZmianie("2026-11-19T15:40:00");
+    expect(czas).toHaveValue("0:40");
+    fireEvent.change(czas, { target: { value: "0:55" } });
+    poZmianie("2026-11-19T16:10:00");
+    expect(czas).toHaveValue("0:55");
+  });
+
+  it("podczas zapisu pola serii są zablokowane", async () => {
+    let odpowiedz!: (v: { ok: true }) => void;
+    const d = zakonczony();
+    render(<GymView data={d} />);
+    await userEvent.click(przycisk("Edytuj"));
+    gym.saveGymLog.mockReturnValue(new Promise((r) => (odpowiedz = r)));
+    fireEvent.change(screen.getByRole("textbox", { name: "Start" }), { target: { value: "14:30" } });
+    await userEvent.click(przycisk("Gotowe"));
+    expect(pole(1, "ciężar")).toBeDisabled();
+    expect(przycisk(`Opcje ćwiczenia ${WYC}`)).toBeDisabled();
+    await act(async () => odpowiedz({ ok: true }));
+  });
+
+  it("odrzucenie planu bez szablonu mówi, że usunięte serie nie wrócą", async () => {
+    const d = daneTreningu({ templateName: null });
+    d.session = { ...d.session, template_id: null };
+    render(<GymView data={d} />);
+    await userEvent.click(przycisk("Anuluj"));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("usunięte ćwiczenia i serie nie wrócą");
   });
 
   it("edycja zakończonego treningu ma Gotowe, bez Anuluj", async () => {

@@ -96,6 +96,21 @@ describe("QuickAddDialog", () => {
     expect(planGymSession).not.toHaveBeenCalled();
   });
 
+  it("siłownia dziś o późniejszej godzinie to plan, a bez godziny wpis", async () => {
+    planGymSession.mockResolvedValue({ ok: true, id: "plan", before: null });
+    openGymLog.mockResolvedValue({ ok: true, id: "wpis" });
+    const { unmount } = render(<QuickAddDialog {...props} />);
+    const pole = () => screen.getByRole("textbox", { name: "Co chcesz dodać?" });
+    await userEvent.type(pole(), "siłownia dziś 18:00–19:15{Enter}");
+    expect(planGymSession).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-17", start: "18:00", end: "19:15", endDate: "2026-11-17" }));
+    expect(openGymLog).not.toHaveBeenCalled();
+    unmount();
+    render(<QuickAddDialog {...props} />);
+    await userEvent.type(pole(), "siłownia dziś{Enter}");
+    expect(openGymLog).toHaveBeenCalledWith({ date: "2026-11-17", start: undefined, templateId: undefined });
+    expect(planGymSession).toHaveBeenCalledTimes(1);
+  });
+
   it("puste pole: bez „Rozpoznane”, „Dodaj” wyłączony, pełny formularz przekazuje typ", async () => {
     render(<QuickAddDialog {...props} />);
     expect(screen.queryByText("Rozpoznane")).not.toBeInTheDocument();

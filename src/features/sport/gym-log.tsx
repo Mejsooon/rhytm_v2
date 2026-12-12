@@ -32,6 +32,7 @@ import {
   kindOf,
   parseHour,
   plPlural,
+  PRZERWANA_ZMIANA,
   recordSetIds,
   sessionVolume,
   type GymSetRow,
@@ -108,7 +109,9 @@ export function GymLog({
     : estimateMinutes(data.templateItems);
   const [dataTxt, setDataTxt] = useState(() => dataPelna(dzienSesji > data.today ? data.today : dzienSesji));
   const [startTxt, setStartTxt] = useState(startSesji);
-  const [czasTxt, setCzasTxt] = useState(() => gmm(minutySesji));
+  // null = nikt nie zmienił, więc po zmianie szablonu idzie za czasem z bazy
+  const [czasWpisany, setCzasWpisany] = useState<string | null>(null);
+  const czasTxt = czasWpisany ?? gmm(minutySesji);
   const dzien = czytajDate(dataTxt);
   const startMin = parseHour(startTxt);
   const minuty = czytajCzasTrwania(czasTxt);
@@ -129,6 +132,8 @@ export function GymLog({
   const [okno, setOkno] = useState<"dodaj" | "zapisz" | "odrzuc" | null>(null);
   // Szablon wybrany przy wpisanych seriach czeka na potwierdzenie (templateId null = „Pusty”)
   const [zmiana, setZmiana] = useState<{ templateId: string | null } | null>(null);
+  // Poprzednia zmiana szablonu padła w połowie: można wybrać ten sam jeszcze raz
+  const [przerwana, setPrzerwana] = useState(false);
   const [zaznaczone, setZaznaczone] = useState<string[]>([]);
   const [formularz, setFormularz] = useState<ExerciseInput | null>(null);
   const [blad, setBlad] = useState("");
@@ -147,6 +152,8 @@ export function GymLog({
     return s ? [{ id: e.id, tekst: `${e.name} ${e.kind === "wr" ? `${formatKg(s.weight_kg)} kg × ${s.reps}` : formatSet(s, e.kind)}` }] : [];
   });
   const wpisaneCwiczenia = exercises.filter((e) => e.sets.every((s) => s.done)).length;
+  // Ćwiczenia spoza szablonu, dołożone przez użytkownika
+  const dodane = exercises.filter((e) => !data.templateItems.some((i) => i.exercise_id === e.id)).length;
   const puste = sklep.totalCount - sklep.doneCount;
   const powrot = `/sport?miesiac=${dzienSesji.slice(0, 7)}`;
 
@@ -268,12 +275,14 @@ export function GymLog({
     const w = await sklep.replaceAll(() => switchDraftTemplate(session.id, templateId));
     setCzeka(false);
     setZmiana(null);
+    setPrzerwana(!w.ok && w.message === PRZERWANA_ZMIANA);
     if (!w.ok) toast.error(w.message);
   }
   function wybierzSzablon(wartosc: string) {
-    // Klik w wybrany szablon oddaje pusty tekst; serwer odtworzy jego serie, jeśli ćwiczenia się różnią, więc też pytamy
+    // Klik w wybrany szablon oddaje pusty tekst
+    if (wartosc === "" && !przerwana) return;
     const templateId = wartosc === "pusty" ? null : wartosc || session.template_id;
-    if (sklep.filledCount > 0) setZmiana({ templateId });
+    if (sklep.filledCount > 0 || (dodane > 0 && !przerwana)) setZmiana({ templateId });
     else void zmienSzablon(templateId);
   }
 
@@ -387,14 +396,15 @@ export function GymLog({
         </div>
 
         <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
-          <div className="flex min-w-0 flex-col gap-4">
+          {/* Wartość wpisana w trakcie zapisu albo zmiany szablonu przepadłaby, więc pola są wtedy zablokowane */}
+          <fieldset disabled={zajete} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
             <section aria-label="Dane treningu" className={cn(KARTA, "flex flex-wrap items-end gap-4 px-6 py-4 [animation-delay:40ms]", WEJSCIE)}>
               <span className="kk mr-1 self-center">
                 :: <b>Dane treningu</b>
               </span>
               {poleTerminu("Data", "dd.mm.rrrr", dataTxt, dzien === null || dzien > today, setDataTxt)}
               {poleTerminu("Start", "gg:mm", startTxt, startMin === null, setStartTxt)}
-              {poleTerminu("Czas trwania", "g:mm", czasTxt, minuty === null, setCzasTxt)}
+              {poleTerminu("Czas trwania", "g:mm", czasTxt, minuty === null, setCzasWpisany)}
               {bladTerminu && (
                 <p id="blad-terminu" role="alert" className={cn(FERR, "min-w-[160px] flex-1 self-center")}>
                   {bladTerminu}
@@ -409,7 +419,7 @@ export function GymLog({
                 </span>
                 <b className="text-sm leading-5 font-semibold">Pusty trening</b>
                 <span className="text-[13px] leading-[18px] text-[#52525b]">Dodaj pierwsze ćwiczenie, żeby zacząć zapisywać serie.</span>
-                <Button className="h-8 px-3 text-[13.5px]" disabled={zajete} onClick={() => setOkno("dodaj")}>
+                <Button className="h-8 px-3 text-[13.5px]" onClick={() => setOkno("dodaj")}>
                   Dodaj ćwiczenie
                 </Button>
               </section>
@@ -435,7 +445,6 @@ export function GymLog({
             {exercises.length > 0 && (
               <button
                 type="button"
-                disabled={zajete}
                 onClick={() => setOkno("dodaj")}
                 className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[12px] border-[1.5px] border-dashed border-black/10 bg-white text-sm font-medium text-[#52525b] outline-none hover:border-[#3f7350] hover:bg-[#f6faf7] hover:text-[#2f5239] focus-visible:shadow-focus"
               >
@@ -447,7 +456,7 @@ export function GymLog({
               „Poprzednio” to ta sama seria z ostatniego treningu — kliknij, żeby ją skopiować. Literka serii zmienia jej typ: R rozgrzewka, D drop set, F do
               upadku. Puste serie nie zostaną zapisane.
             </p>
-          </div>
+          </fieldset>
 
           <aside aria-label="Panel treningu" className="flex min-w-0 flex-col gap-4">
             {exercises.length > 0 && (
@@ -596,7 +605,9 @@ export function GymLog({
         <SportDialog
           alert
           title="Odrzucić trening?"
-          description={`Wpisane serie (${sklep.filledCount}) nie zostaną zapisane.${session.draft ? "" : " Trening zostanie w planie."}`}
+          description={`Wpisane serie (${sklep.filledCount}) nie zostaną zapisane.${
+            session.draft ? "" : session.template_id ? " Trening zostanie w planie." : " Trening zostanie w planie, ale usunięte ćwiczenia i serie nie wrócą."
+          }`}
           cancelLabel="Wróć"
           pending={czeka}
           onClose={() => setOkno(null)}
@@ -611,7 +622,9 @@ export function GymLog({
         <SportDialog
           alert
           title="Zmienić szablon?"
-          description={`Wpisane serie (${sklep.filledCount}) przepadną, a ćwiczenia będą takie jak w wybranym szablonie.`}
+          description={`${sklep.filledCount > 0 ? `Wpisane serie (${sklep.filledCount}) przepadną` : `Dodane ćwiczenia (${dodane}) znikną`}${
+            zmiana.templateId === null ? " i zostanie pusty trening." : ", a ćwiczenia będą takie jak w wybranym szablonie."
+          }`}
           cancelLabel="Wróć"
           pending={czeka}
           onClose={() => setZmiana(null)}

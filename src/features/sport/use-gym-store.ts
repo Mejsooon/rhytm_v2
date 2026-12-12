@@ -11,9 +11,8 @@ import type { ActionResult } from "@/lib/action-result";
 import {
   addExercise as addExerciseAction,
   addSet as addSetAction,
-  deleteSet as deleteSetAction,
+  deleteSets as deleteSetsAction,
   moveExercise as moveExerciseAction,
-  removeExercise as removeExerciseAction,
   updateExercise,
   updateSet,
   type SetPatch,
@@ -75,8 +74,7 @@ export const isTempId = (id: string) => id.startsWith(TYMCZASOWE);
 type Operacja =
   | { typ: "zmiana"; setId: string; patch: SetPatch }
   | { typ: "seria"; setId: string; exerciseId: string }
-  | { typ: "usunSerie"; setId: string }
-  | { typ: "usunCwiczenie"; exerciseId: string }
+  | { typ: "usunSerie"; setIds: string[] }
   | { typ: "przesun"; exerciseId: string; beforeId: string }
   | {
       typ: "cwiczenie";
@@ -107,8 +105,8 @@ type Stan = {
   bledy: Set<string>; // id serii i ćwiczeń, których ostatni zapis się nie udał
 };
 
-// Usunięcie z „Cofnij”: całe ćwiczenie albo jedna seria (exerciseId = null). Ukrywamy serie po id, więc ćwiczenie
-// dodane drugi raz (nowe serie) jest widoczne.
+// Usunięcie z „Cofnij”: całe ćwiczenie albo jedna seria (exerciseId = null). Ukrywa i usuwa dokładnie serie z setIds:
+// seria cofnięta osobno i ćwiczenie dodane drugi raz zostają.
 type Usuwane = { id: string; exerciseId: string | null; setIds: string[] };
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -153,12 +151,7 @@ function nalozOperacje(b: Baza, op: Operacja): Baza {
       return { ...b, sets: [...b.sets, nowa] };
     }
     case "usunSerie":
-      return { ...b, sets: b.sets.filter((s) => s.id !== op.setId) };
-    case "usunCwiczenie":
-      return {
-        ...b,
-        sets: b.sets.filter((s) => s.exercise_id !== op.exerciseId),
-      };
+      return { ...b, sets: b.sets.filter((s) => !op.setIds.includes(s.id)) };
     case "przesun": {
       const kolejnosc = [...new Set([...b.sets].sort((x, y) => x.exercise_position - y.exercise_position).map((s) => s.exercise_id))].filter(
         (id) => id !== op.exerciseId,
@@ -240,10 +233,7 @@ export function useGymStore(data: WorkoutData) {
 
   const odroczone = useDeferredDelete<Usuwane>({
     delayMs: 6000,
-    commit: ({ id, exerciseId }) =>
-      exerciseId === null
-        ? wykonaj({ typ: "usunSerie", setId: id }, () => deleteSetAction(id))
-        : wykonaj({ typ: "usunCwiczenie", exerciseId }, () => removeExerciseAction(sessionId, exerciseId)),
+    commit: ({ setIds }) => wykonaj({ typ: "usunSerie", setIds }, () => deleteSetsAction(setIds)),
   });
   const ukryte = new Set(odroczone.hidden.flatMap((j) => j.setIds));
 
@@ -365,7 +355,8 @@ export function useGymStore(data: WorkoutData) {
       return { ...s, szkice, bledy };
     };
     const wysylana = wyslane.current.get(setId);
-    if (wysylana === undefined && Object.entries(patch).every(([k, w]) => w === seria[k as "reps"])) {
+    // Po błędzie wysyłamy także starą wartość: zapis bez odpowiedzi mógł dojść do bazy
+    if (wysylana === undefined && !biezacy.bledy.has(setId) && Object.entries(patch).every(([k, w]) => w === seria[k as "reps"])) {
       setStan(zapisane);
       return;
     }
@@ -408,11 +399,8 @@ export function useGymStore(data: WorkoutData) {
     const zapisana = zapisaneNotatki.current.get(exerciseId) ?? data.exercises.find((e) => e.id === exerciseId)?.note ?? "";
     const wysylana = wyslane.current.get(exerciseId);
     if (note === undefined || wysylana === note) return;
-    if (wysylana === undefined && note === zapisana) {
-      // Wrócił zapisany tekst: nie ma czego ponawiać
-      if (biezacy.bledy.has(exerciseId)) setStan((s) => ({ ...s, bledy: new Set([...s.bledy].filter((id) => id !== exerciseId)) }));
-      return;
-    }
+    // Po błędzie wysyłamy także starą treść, jak w commitSet
+    if (wysylana === undefined && note === zapisana && !biezacy.bledy.has(exerciseId)) return;
     wyslane.current.set(exerciseId, note);
     const wynik = await wKolejce(() => updateExercise(exerciseId, { note }));
     if (wyslane.current.get(exerciseId) === note) wyslane.current.delete(exerciseId);
@@ -446,7 +434,7 @@ export function useGymStore(data: WorkoutData) {
     if (cwiczenie.sets.length === 1) removeExercise(cwiczenie);
     else if (wpisana(cwiczenie.sets[nr]))
       odroczone.schedule({ id: setId, exerciseId: null, setIds: [setId] }, `Usunięto serię ${setLabels(cwiczenie.sets)[nr]} · ${cwiczenie.name}`);
-    else void wykonajZToastem({ typ: "usunSerie", setId }, () => deleteSetAction(setId));
+    else void wykonajZToastem({ typ: "usunSerie", setIds: [setId] }, () => deleteSetsAction([setId]));
   }
 
   async function moveUp(exerciseId: string) {
@@ -456,7 +444,7 @@ export function useGymStore(data: WorkoutData) {
 
   // Nowe ćwiczenie z 3 pustymi seriami; id serii przyjdą z odświeżeniem danych serwera
   async function addExercise(name: string) {
-    // Usunięte przed chwilą i dodane znowu: najpierw kończymy usunięcie, bo inaczej zabrałoby też nowe serie
+    // Usunięte przed chwilą i dodane znowu: najpierw kończymy usunięcie, bo serwer nie doda ćwiczenia, które jeszcze ma serie
     const usuwane = odroczone.hidden.some((j) => j.exerciseId && biezacy.baza.names.get(j.exerciseId)?.toLowerCase() === name.toLowerCase());
     if (usuwane && !(await odroczone.flush())) return;
     const n = ++licznik.current;

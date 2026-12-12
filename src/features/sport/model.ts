@@ -58,6 +58,8 @@ export type SportItem = {
   color?: string;
   sessionId: string | null;
   templateId: string | null;
+  // Dzień planu sesji z szablonu; po przeniesieniu inny niż `date`
+  templateDate?: IsoDate | null;
   date: IsoDate;
   startMin: number;
   durationMin: number;
@@ -238,6 +240,9 @@ export const isRunKm = (km: number | null): km is number => km !== null && km >=
 
 // Zrobiony trening ma datę najpóźniej dzisiejszą (okna i akcje zapisu)
 export const BLAD_PRZYSZLOSCI = "Zrobiony trening nie może być w przyszłości.";
+
+// Zmiana szablonu padła w połowie: tylko wtedy ekran pozwala wybrać ten sam szablon jeszcze raz
+export const PRZERWANA_ZMIANA = "Szablon nie zmienił się do końca. Wybierz go jeszcze raz.";
 
 // Formularz biegu (RunDialog) → ładunek saveRun albo błędy pól.
 // Puste pole to null (bieg bez czasu jest planem); czas ponad 24 h sprawdza saveRun.
@@ -548,6 +553,7 @@ export function sessionItems(
       kind,
       sessionId: s.id,
       templateId: s.template_id,
+      templateDate: s.template_date,
       date: s.start_local.slice(0, 10),
       startMin,
       durationMin,

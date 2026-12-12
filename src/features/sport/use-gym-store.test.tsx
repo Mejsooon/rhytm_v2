@@ -6,8 +6,7 @@ const { toast, akcje } = vi.hoisted(() => ({
   akcje: {
     updateSet: vi.fn(),
     addSet: vi.fn(),
-    deleteSet: vi.fn(),
-    removeExercise: vi.fn(),
+    deleteSets: vi.fn(),
     addExercise: vi.fn(),
     moveExercise: vi.fn(),
     updateExercise: vi.fn(),
@@ -15,7 +14,7 @@ const { toast, akcje } = vi.hoisted(() => ({
 }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./actions", () => akcje);
-const { updateSet, addSet, deleteSet, removeExercise, addExercise } = akcje;
+const { updateSet, addSet, deleteSets, addExercise } = akcje;
 
 import { daneTreningu, SESJA, seriaTreningu } from "./gym-test-data";
 import type { WorkoutData } from "./load-sport";
@@ -201,7 +200,7 @@ describe("useGymStore", () => {
       void result.current.deleteSet(id);
     });
     expect(updateSet).not.toHaveBeenCalled();
-    expect(deleteSet).not.toHaveBeenCalled();
+    expect(deleteSets).not.toHaveBeenCalled();
   });
 
   it("nowe ćwiczenie: 3 puste serie na końcu, po sukcesie z id ćwiczenia", async () => {
@@ -262,7 +261,7 @@ describe("useGymStore", () => {
   });
 
   it("wyjątek akcji cofa usunięcie pustej serii i pokazuje toast", async () => {
-    deleteSet.mockRejectedValue(new Error("sieć"));
+    deleteSets.mockRejectedValue(new Error("sieć"));
     const d = daneTreningu();
     const { result } = renderHook(() => useGymStore(d));
     await act(async () => result.current.deleteSet("w4"));
@@ -364,16 +363,28 @@ describe("zapisy serii", () => {
     expect(updateSet).toHaveBeenLastCalledWith("w4", { reps: 6 });
   });
 
-  it("przywrócenie zapisanej notatki po błędzie zdejmuje ostrzeżenie bez zapisu", async () => {
-    akcje.updateExercise.mockResolvedValueOnce({ ok: false, message: "x" });
+  it("powrót do starej wartości po błędzie też się wysyła, bo utracony zapis mógł dojść do bazy", async () => {
+    updateSet.mockRejectedValueOnce(new Error("sieć"));
+    akcje.updateExercise.mockRejectedValueOnce(new Error("sieć"));
     const d = daneTreningu();
     const { result } = renderHook(() => useGymStore(d));
-    act(() => result.current.setNote(WYCISKANIE, "łopatki"));
-    await act(async () => void result.current.commitNote(WYCISKANIE));
-    act(() => result.current.setNote(WYCISKANIE, ""));
-    await act(async () => void result.current.commitNote(WYCISKANIE));
+    act(() => {
+      result.current.setDraft("w1", "kg", "80");
+      result.current.setNote(WYCISKANIE, "łopatki");
+    });
+    await act(async () => void (await result.current.flush()));
+    expect([...result.current.failed].sort()).toEqual([WYCISKANIE, "w1"].sort());
+    act(() => {
+      result.current.setDraft("w1", "kg", "70");
+      result.current.setNote(WYCISKANIE, "");
+    });
+    await act(async () => {
+      void result.current.commitSet("w1");
+      void result.current.commitNote(WYCISKANIE);
+    });
+    expect(updateSet).toHaveBeenLastCalledWith("w1", { weight_kg: 70 });
+    expect(akcje.updateExercise).toHaveBeenLastCalledWith(WYCISKANIE, { note: "" });
     expect(result.current.failed.size).toBe(0);
-    expect(akcje.updateExercise).toHaveBeenCalledTimes(1);
   });
 
   it("notatka po błędzie zostaje i flush ją dosyła", async () => {
@@ -396,13 +407,45 @@ describe("usuwanie i kolejność", () => {
     const { result } = renderHook(() => useGymStore(d));
     await act(async () => result.current.deleteSet("w3"));
     expect(serieWyciskania(result).map((s) => s.id)).toEqual(["w1", "w2", "w4"]);
-    expect(deleteSet).not.toHaveBeenCalled();
+    expect(deleteSets).not.toHaveBeenCalled();
     await cofnij();
     expect(serieWyciskania(result)[2]).toMatchObject({ id: "w3", reps: 5 });
 
     await act(async () => result.current.deleteSet("w3"));
     await act(async () => void (await result.current.flush()));
-    expect(deleteSet).toHaveBeenCalledWith("w3");
+    expect(deleteSets).toHaveBeenCalledWith(["w3"]);
+  });
+
+  // „Cofnij” w toaście o tej treści
+  const cofnijToast = (tekst: RegExp) =>
+    act(async () => toast.mock.calls.find(([t]) => tekst.test(t))![1].action.onClick());
+  const dwieSerie = () => daneTreningu({ sets: daneTreningu().sets.filter((s) => ["w1", "w2", "p1", "p2"].includes(s.id)) });
+
+  it("Cofnij jednej serii po usunięciu ostatniej: przywrócona zostaje, znika tylko druga", async () => {
+    const d = dwieSerie();
+    const { result } = renderHook(() => useGymStore(d));
+    await act(async () => result.current.deleteSet("w1"));
+    await act(async () => result.current.deleteSet("w2"));
+    expect(serieWyciskania(result)).toHaveLength(0);
+    await cofnijToast(/^Usunięto serię 1/);
+    act(() => result.current.setDraft("w1", "reps", "9"));
+    let udany: boolean | undefined;
+    await act(async () => void (udany = await result.current.flush()));
+    expect(udany).toBe(true);
+    expect(deleteSets.mock.calls).toEqual([[["w2"]]]);
+    expect(updateSet).toHaveBeenCalledWith("w1", { reps: 9 });
+    expect(serieWyciskania(result)).toMatchObject([{ id: "w1", weight_kg: 70, reps: 9 }]);
+  });
+
+  it("Cofnij serii po „Usuń z treningu” przywraca tylko ją", async () => {
+    const d = dwieSerie();
+    const { result } = renderHook(() => useGymStore(d));
+    await act(async () => result.current.deleteSet("w1"));
+    await act(async () => result.current.removeExercise(result.current.exercises[0]));
+    await cofnijToast(/^Usunięto serię 1/);
+    await act(async () => void (await result.current.flush()));
+    expect(deleteSets.mock.calls).toEqual([[["w2"]]]);
+    expect(serieWyciskania(result).map((s) => s.id)).toEqual(["w1"]);
   });
 
   it("ćwiczenie usunięte i dodane od razu: usunięcie idzie pierwsze, a ćwiczenie jest widoczne", async () => {
@@ -410,7 +453,7 @@ describe("usuwanie i kolejność", () => {
     const { result } = renderHook(() => useGymStore(d));
     await act(async () => result.current.removeExercise(result.current.exercises[0]));
     await act(async () => result.current.addExercise("Wyciskanie na ławce"));
-    expect(removeExercise.mock.invocationCallOrder[0]).toBeLessThan(addExercise.mock.invocationCallOrder[0]);
+    expect(deleteSets.mock.invocationCallOrder[0]).toBeLessThan(addExercise.mock.invocationCallOrder[0]);
     expect(result.current.exercises.at(-1)).toMatchObject({ name: "Wyciskanie na ławce" });
     expect(result.current.exercises.at(-1)!.sets).toHaveLength(3);
   });

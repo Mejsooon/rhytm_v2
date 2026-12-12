@@ -325,10 +325,10 @@ export function SportView({
     const { sessionId, templateId } = i;
     // Niezrobiony dzień szablonu zapisujemy bez serii, pod swoim dniem planu: openGymLog dokłada puste serie,
     // a trening przestaje być niezrobiony dopiero po „Zapisz trening”
-    const bezSerii = i.skippedAt && templateId && !data.setsHistory.some((s) => s.sessionId === sessionId);
+    const bezSerii = i.skippedAt && templateId && i.templateDate && !data.setsHistory.some((s) => s.sessionId === sessionId);
     if (sessionId === null || bezSerii) {
-      const dzien = sessionId === null ? dzienPlanu(i) : i.date;
-      void przejdzDoWpisu(() => openGymLog({ date: i.date, start: hhmm(i.startMin), templateId: templateId ?? undefined, occurrenceDate: dzien }));
+      const occurrenceDate = i.templateDate ?? dzienPlanu(i);
+      void przejdzDoWpisu(() => openGymLog({ date: i.date, start: hhmm(i.startMin), templateId: templateId ?? undefined, occurrenceDate }));
     } else {
       router.push(`/sport/trening/${sessionId}`);
     }

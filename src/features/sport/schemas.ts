@@ -159,6 +159,8 @@ export const exerciseNameSchema = z
   .min(1, "Podaj nazwę ćwiczenia.")
   .max(60, "Nazwa może mieć maksymalnie 60 znaków.");
 
+export const setIdsSchema = z.array(idSchema).min(1).max(500);
+
 export const setPatchSchema = z.object({
   weight_kg: z
     .number()

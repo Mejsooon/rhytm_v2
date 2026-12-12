@@ -41,6 +41,7 @@ import {
   idSchema,
   isoDateSchema,
   runInputSchema,
+  setIdsSchema,
   setPatchSchema,
   templateInputSchema,
   templateNameSchema,
@@ -714,48 +715,18 @@ export async function addSet(
   return { ok: true, id: nowaId };
 }
 
-export async function deleteSet(id: string): Promise<ActionResult> {
+// Dokładnie podane serie: całe ćwiczenie z ekranu też przychodzi jako lista, żeby seria przywrócona „Cofnij” nie zginęła.
+// Brak serii (usunięta w drugiej karcie) to też sukces: inaczej wisiałaby na ekranie i blokowała zapis treningu.
+export async function deleteSets(ids: string[]): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  if (!idSchema.safeParse(id).success)
-    return { ok: false, message: BLAD_ZAPISU };
+  if (!setIdsSchema.safeParse(ids).success) return { ok: false, message: BLAD_ZAPISU };
 
-  // Brak serii (usunięta w drugiej karcie) to też sukces: inaczej wisiałaby na ekranie i blokowała zapis treningu
-  const { error } = await supabase.from("gym_sets").delete().eq("id", id).eq("user_id", user.id);
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-
-  revalidateSport();
-  revalidatePath("/sport/trening/[id]", "page");
-  return { ok: true };
-}
-
-export async function removeExercise(
-  sessionId: string,
-  exerciseId: string,
-): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  if (
-    !idSchema.safeParse(sessionId).success ||
-    !idSchema.safeParse(exerciseId).success
-  )
-    return { ok: false, message: BLAD_ZAPISU };
-
-  // Brak serii ćwiczenia (usunięte w drugiej karcie) to też sukces, jak w deleteSet
-  const { error } = await supabase
-    .from("gym_sets")
-    .delete()
-    .eq("session_id", sessionId)
-    .eq("exercise_id", exerciseId)
-    .eq("user_id", user.id);
+  const { error } = await supabase.from("gym_sets").delete().in("id", ids).eq("user_id", user.id);
   if (error) return { ok: false, message: BLAD_ZAPISU };
 
   revalidateSport();

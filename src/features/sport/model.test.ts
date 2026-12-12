@@ -533,6 +533,11 @@ describe("sessionItems", () => {
     created_at: null,
     ...o,
   });
+  it("trening przeniesiony na inny dzień zachowuje dzień planu z szablonu", () => {
+    const [i] = sessionItems([sesja({ type: "gym", template_id: "t1", template_date: "2026-11-12", start_local: "2026-11-16T17:00:00" })], []);
+    expect(i).toMatchObject({ date: "2026-11-16", templateDate: "2026-11-12" });
+  });
+
   const bieg = (o: Partial<RunRow>): RunRow => ({
     session_id: "s1",
     user_id: "u",

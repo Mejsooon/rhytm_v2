@@ -195,7 +195,7 @@ describe("pominięty trening", () => {
   const pominiety = (): SportData => {
     const dane = tydzien();
     const push = dane.items.find((i) => i.sessionId === null)!;
-    dane.items = dane.items.map((i) => (i === push ? { ...i, key: "s:p1", sessionId: "p1", skippedAt: "2026-11-17T10:00:00Z", skipReason: "tired" as const } : i));
+    dane.items = dane.items.map((i) => (i === push ? { ...i, key: "s:p1", sessionId: "p1", templateDate: "2026-11-18", skippedAt: "2026-11-17T10:00:00Z", skipReason: "tired" as const } : i));
     return dane;
   };
 
@@ -214,7 +214,7 @@ describe("pominięty trening", () => {
     await userEvent.click(kafelek(/^Push, czw\. 19\.11, niezrobiony/));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Zapisz wynik" }));
     await waitFor(() => expect(m.push).toHaveBeenCalledWith("/sport/trening/wpis"));
-    expect(m.openGymLog).toHaveBeenCalledWith(expect.objectContaining({ templateId: SZABLON_PUSH, occurrenceDate: "2026-11-19" }));
+    expect(m.openGymLog).toHaveBeenCalledWith(expect.objectContaining({ templateId: SZABLON_PUSH, occurrenceDate: "2026-11-18" }));
     expect(m.restoreToPlan).not.toHaveBeenCalled();
   });
 });

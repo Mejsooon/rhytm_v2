@@ -91,6 +91,9 @@ export function QuickAddDialog({
   const dlugosc = p.endMin === null || p.startMin === null ? null : (p.endMin - p.startMin + 1440) % 1440;
   const czas = dlugosc === null ? "—" : `${Math.floor(dlugosc / 60)} h${dlugosc % 60 ? ` ${dlugosc % 60} min` : ""}`;
 
+  // Siłownia później niż teraz to plan; bez godziny albo wcześniej trening już był, więc otwieramy jego wpis
+  const planSilowni = p.date > today || (p.date === today && p.startMin !== null && p.startMin > nowMin);
+
   const nazwa = p.type === "other" ? p.activity!.name : typ.nazwa;
   // „dziś, wt 17.11”, „jutro, śr 18.11”, „sb 21.11”
   const dzien =
@@ -148,8 +151,7 @@ export function QuickAddDialog({
       if (p.type === "run") {
         wynik = await saveRun({ kind: p.runKind, date: p.date, start: gg(start), distanceKm: p.distanceKm, durationS: null, difficulty: null, note: "", showInCalendar: true, plannedMin: null, feeling: null });
       } else if (p.type === "gym") {
-        if (p.date <= today) {
-          // Dziś i w przeszłości trening już był: otwieramy jego wpis
+        if (!planSilowni) {
           const wpis = await openGymLog({ date: p.date, start: p.startMin === null ? undefined : gg(p.startMin), templateId: p.template?.id });
           if (wpis.ok && wpis.id) {
             router.push(`/sport/trening/${wpis.id}`);
@@ -257,7 +259,7 @@ export function QuickAddDialog({
                 ))}
               </dl>
               <p className="m-0 mt-2.5 text-xs text-muted-foreground">
-                {p.type === "gym" && p.date <= today
+                {p.type === "gym" && !planSilowni
                   ? "Otworzymy wpis treningu, w którym dodasz ćwiczenia i serie."
                   : p.type === "other" && p.activity ? `Zapiszemy jako trening „${p.activity.name}” w Sporcie, w jej kolorze.` : typ.opis}
               </p>
