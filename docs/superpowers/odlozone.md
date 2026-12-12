@@ -551,3 +551,6 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - Zapytania o harmonogramy i powiązania na liście nawyków nie są stronicowane (limit 1000 wierszy). Harmonogramy idą od najstarszych, więc po przekroczeniu limitu pierwsze wypadną najnowsze wersje. Szczegóły mają już osobne zapytanie.
 - Trzy drobne różnice od makiety: strzałka dymka w odczycie jest na środku, kwadraty „Ostatnie 7 dni” są ok. 2,5 px niżej, zakładki historii ucinają długie nazwy.
 - `CMHabitDetail` (makieta): najechanie na słupek tygodnia psuje ekran makiety; dymek odtworzony ze stylów.
+- Dziś pokazuje „Brak nawyków / Dodaj nawyk”, gdy wszystkie nawyki są „X razy w tygodniu” i mają spełniony cel. Lepszy byłby tekst „Na dziś nic nie zostało”.
+- Licznik przy „Przypięte nawyki” w pasku bocznym liczy każdy nawyk, który da się dziś odhaczyć; główny licznik pomija te ze spełnionym celem tygodnia.
+- Pasek boczny: odhaczenie częściowej ilości i ponowne kliknięcie (zamiast „Cofnij”) kończy na 0.
