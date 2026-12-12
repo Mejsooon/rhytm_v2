@@ -89,6 +89,7 @@ function dane(): TodayData {
       timezone: "Europe/Warsaw",
       weekStart: "mon",
       clock: "24",
+      currency: "zł",
       displayName: "Mejson",
       avatarPath: null,
       sleepGoalMin: 480,
@@ -255,6 +256,18 @@ describe("TodayView — ?szybko=blok", () => {
 function zadanie(id: string, blockId: string, date: string, title: string, done: boolean, position: number) {
   return { id, user_id: "u1", title, done, due_date: date, block_id: blockId, position, done_at: null, occurrence_date: date, created_at: null };
 }
+
+describe("TodayView — kartka odnowienia", () => {
+  it("kwota w walucie z profilu", () => {
+    const d = dane();
+    const renewal = {
+      rowId: "s1", name: "Netflix", initials: "N", kind: { id: null, label: "Inne" }, price: 4300, cycle: "month" as const, anchor: "2026-11-18",
+      next: "2026-11-18", days: 1, active: true, soon: true, remind: true, accountId: null, createdOn: "2026-10-05",
+    };
+    render(<TodayView data={{ ...d, profile: { ...d.profile, currency: "€" }, renewal }} name="Mejson" />);
+    expect(screen.getByRole("link", { name: /Netflix/ })).toHaveTextContent("43,00 €");
+  });
+});
 
 describe("TodayView — Przebieg dnia", () => {
   it("bloki bez kategorii też da się przefiltrować", async () => {

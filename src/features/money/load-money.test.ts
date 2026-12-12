@@ -96,6 +96,15 @@ describe("loadMoney", () => {
     expect(syncRenewals).toHaveBeenCalledWith(expect.anything(), "u1", "2026-11-17", SUBS);
   });
 
+  it("odnowienia w kalendarzu: włączone tylko, gdy włączone są i profil, i pole", async () => {
+    const pole = (show_in_calendar?: boolean) => ({ ...SUBS, fields: [{ id: "r", name: "Data", type: "renewal", position: 0, isTitle: false, config: { system: true, show_in_calendar } }] });
+    tabele.profiles = fakeTable({ single: { timezone: "Europe/Warsaw", calendar_show_renewals: true } });
+    for (const [pokazane, wynik] of [[undefined, true], [true, true], [false, false]] as const) {
+      loadSubscriptions.mockResolvedValue(pole(pokazane));
+      expect([pokazane, (await wczytaj()).showRenewals]).toEqual([pokazane, wynik]);
+    }
+  });
+
   it("starszy miesiąc: jego transakcje i salda na jego koniec, obok dzisiejszych", async () => {
     const d = await wczytaj("2026-10");
     expect(d).toMatchObject({ month: "2026-10", accounts: [{ balance: 144152, balanceToday: 41265 }, {}] });

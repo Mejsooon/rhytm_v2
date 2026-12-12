@@ -97,6 +97,13 @@ describe("odczyt pliku", () => {
     expect(skipped.map((s) => [s.description, s.reason])).toEqual([["Hotel", "niezakończona"], ["Dziwna", "nieczytelna opłata"]]);
   });
 
+  it("kolumna „Stan” poza plikiem Revoluta nic nie znaczy", () => {
+    const { rows, skipped } = odczytaj("Data,Opis,Kwota,Stan\n2026-11-05,Lidl,-10.00,zaksięgowana\n2026-11-06,Żabka,-5.00,");
+    expect([rows.length, skipped]).toEqual([2, []]);
+    // Sama data rozpoczęcia wystarcza, żeby poznać Revoluta
+    expect(odczytaj("Started Date,Completed Date,Description,Amount,State\n2026-11-04,2026-11-05,Lidl,-10.00,PENDING").skipped).toMatchObject([{ reason: "niezakończona" }]);
+  });
+
   it("cudzysłów w środku opisu nie połyka następnych wierszy", () => {
     expect(odczytaj('Data;Opis;Kwota\n05.11.2026;Rura 5" sklep;-10\n06.11.2026;Lidl;-20').rows.map((r) => [r.description, r.amount])).toEqual([['Rura 5" sklep', -1000], ["Lidl", -2000]]);
   });
@@ -156,6 +163,48 @@ describe("powtórzenia", () => {
     expect(stany([kawa], [reczna])).toEqual(["duplicate"]);
     expect(stany([kawa], [{ ...reczna, deleted: true }])).toEqual(["new"]);
     expect(stany([kawa], [{ ...reczna, kind: "income", categoryId: null }])).toEqual(["new"]);
+  });
+});
+
+describe("podobne do ręcznych", () => {
+  const reczna = znany({ date: "2026-11-10", amount: 4310, description: "Biedronka" });
+  const bank = (date: string, opis = "JMP S.A. BIEDRONKA 3312") => wiersz(date, -4310, opis);
+
+  it("ta sama kwota i konto do 3 dni: podobna, z opisem ręcznego wpisu", () => {
+    expect(matchRows([bank("2026-11-13")], [reczna], "karta")).toEqual([{ state: "similar", similarTo: "Biedronka", categoryId: null }]);
+    const inne: [ImportRow, Partial<KnownTx>, string?][] = [
+      [bank("2026-11-14"), {}],
+      [bank("2026-11-10"), {}, "osobiste"],
+      [bank("2026-11-10"), { kind: "income" }],
+      [bank("2026-11-10"), { amount: 4311 }],
+      [bank("2026-11-10"), { deleted: true }],
+      [bank("2026-11-10"), { kind: "correction", amount: -4310 }],
+      // Wpis z importu ma już swój wiersz w banku
+      [bank("2026-11-10"), { importKey: "2026-11-10|-4310|inny sklep" }],
+    ];
+    for (const [w, o, konto] of inne) expect([o, stany([w], [{ ...reczna, ...o }], konto)]).toEqual([o, ["new"]]);
+  });
+
+  it("wpis zużywa jeden, najbliższy wiersz, a dokładne powtórzenie ma pierwszeństwo", () => {
+    expect(stany([bank("2026-11-12"), bank("2026-11-11")], [reczna])).toEqual(["new", "similar"]);
+    expect(stany([bank("2026-11-10"), bank("2026-11-11", "Biedronka"), bank("2026-11-10", "biedronka")], [reczna])).toEqual(["new", "new", "duplicate"]);
+    // Odnowienie przed ręcznym wpisem
+    expect(stany([bank("2026-11-10")], [reczna, { ...reczna, renewal: true, date: "2026-11-12" }])).toEqual(["renewal"]);
+  });
+});
+
+describe("nadchodzące odnowienia", () => {
+  const netflix = { date: "2026-11-18", amount: 4300 };
+  const w = (date: string, amount = -4300) => wiersz(date, amount, "NETFLIX.COM");
+
+  it("wiersz pobrany przed terminem zapisze się jako odnowienie", () => {
+    expect(matchRows([w("2026-11-16")], [], "karta", [netflix])).toEqual([{ state: "upcoming", renewalDate: "2026-11-18", categoryId: null }]);
+    expect(matchRows([w("2026-11-14"), w("2026-11-16", 4300), w("2026-11-16", -4301)], [], "karta", [netflix]).map((x) => x.state)).toEqual(["new", "new", "new"]);
+  });
+
+  it("jedno odnowienie zużywa najbliższy wiersz, już zapisany wiersz zostaje powtórzeniem", () => {
+    expect(matchRows([w("2026-11-15"), w("2026-11-16")], [], "karta", [netflix]).map((x) => x.state)).toEqual(["new", "upcoming"]);
+    expect(matchRows([w("2026-11-16")], [zImportu(w("2026-11-16"))], "karta", [netflix]).map((x) => x.state)).toEqual(["duplicate"]);
   });
 });
 

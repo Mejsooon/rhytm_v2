@@ -61,7 +61,7 @@ describe("loadSidebar", () => {
       expect.anything(),
       "u1",
       { from: "2026-12-04", to: "2026-12-06" },
-      { timezone: "Pacific/Kiritimati", weekStart: "mon", clock: "24" },
+      { timezone: "Pacific/Kiritimati", weekStart: "mon", clock: "24", currency: "zł" },
       "2026-12-04",
       { wszystkieTreningi: true },
     );

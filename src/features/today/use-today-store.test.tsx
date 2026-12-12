@@ -34,6 +34,7 @@ function dane(tasks: TaskRow[]): TodayData {
       timezone: "Europe/Warsaw",
       weekStart: "mon",
       clock: "24",
+      currency: "zł",
       displayName: null,
       avatarPath: null,
       sleepGoalMin: 480,

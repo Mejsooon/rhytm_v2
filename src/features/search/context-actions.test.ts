@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-26T10:00:00Z"));
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
-  loadCalendarProfile.mockResolvedValue({ timezone: "Europe/Warsaw", weekStart: "mon", clock: "24" });
+  loadCalendarProfile.mockResolvedValue({ timezone: "Europe/Warsaw", weekStart: "mon", clock: "24", currency: "€" });
   loadCalendar.mockResolvedValue({ blocks: [], exceptions: [], tasks: [], categories: [], sport: [], profile: {} });
   loadSubscriptions.mockResolvedValue(null);
   tables = {
@@ -79,9 +79,16 @@ describe("loadSearchContext", () => {
     const wynik = await loadSearchContext();
     if (!wynik.ok) throw new Error(wynik.message);
     expect(wynik.groups.find((g) => g.scope === "mod")?.items).toEqual([
-      { title: "Pieniądze", meta: "2 aktywne subskrypcje · 63,00 zł / mies.", href: "/pieniadze" },
-      { title: "Netflix", meta: "Subskrypcje · 43,00 zł · odnowienie jutro", href: "/pieniadze/subskrypcje" },
+      { title: "Pieniądze", meta: "2 aktywne subskrypcje · 63,00 € / mies.", href: "/pieniadze" },
+      { title: "Netflix", meta: "Subskrypcje · 43,00 € · odnowienie jutro", href: "/pieniadze/subskrypcje" },
     ]);
+  });
+
+  it("Pieniądze bez aktywnych subskrypcji i przed pierwszym wejściem: sam moduł, bez sumy", async () => {
+    const modul = [{ scope: "mod", title: "Moduły", items: [{ title: "Pieniądze", meta: "moduł", href: "/pieniadze" }] }];
+    expect(await loadSearchContext()).toEqual({ ok: true, groups: modul });
+    loadSubscriptions.mockResolvedValue({ hidden: false, subs: [{ name: "A", active: false, price: 100, cycle: "month", next: "2026-11-27", days: 1 }] });
+    expect(await loadSearchContext()).toEqual({ ok: true, groups: modul });
   });
 
   it("ukryty moduł i błąd odczytu: bez pozycji Subskrypcji, reszta działa", async () => {
@@ -103,6 +110,7 @@ describe("loadSearchContext", () => {
     if (!wynik.ok) throw new Error(wynik.message);
     expect(tables.pages.eq).toHaveBeenCalledWith("is_system", false);
     expect(wynik.groups.find((g) => g.scope === "mod")?.items).toEqual([
+      { title: "Pieniądze", meta: "moduł", href: "/pieniadze" },
       { title: "Książki", meta: "11 pozycji", href: "/strony/p1" },
     ]);
     expect(JSON.stringify(wynik)).not.toContain("Hasła");

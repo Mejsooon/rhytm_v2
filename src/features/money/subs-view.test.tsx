@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { router, toast, akcje, restoreRow, saveCalendarSettings } = vi.hoisted(() => ({
+const { router, toast, akcje, restoreRow, updateField, saveCalendarSettings } = vi.hoisted(() => ({
   router: { refresh: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
   akcje: {
@@ -15,12 +15,13 @@ const { router, toast, akcje, restoreRow, saveCalendarSettings } = vi.hoisted(()
     updateSubscription: vi.fn(),
   },
   restoreRow: vi.fn(),
+  updateField: vi.fn(),
   saveCalendarSettings: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./subscription-actions", () => akcje);
-vi.mock("@/features/pages/actions", () => ({ restoreRow, importCsvRows: vi.fn() }));
+vi.mock("@/features/pages/actions", () => ({ restoreRow, updateField, importCsvRows: vi.fn() }));
 vi.mock("@/features/calendar/settings-actions", () => ({ saveCalendarSettings }));
 
 import { MonthSide } from "./month-side";
@@ -32,7 +33,7 @@ import { moneyData } from "./test-data";
 const undo = { rowId: "s1", at: "2026-11-17T12:00:00+00:00", values: { a: true }, remind: true, accountId: null };
 beforeEach(() => {
   vi.resetAllMocks();
-  for (const a of [...Object.values(akcje), restoreRow, saveCalendarSettings]) a.mockResolvedValue({ ok: true });
+  for (const a of [...Object.values(akcje), restoreRow, updateField, saveCalendarSettings]) a.mockResolvedValue({ ok: true });
   akcje.setSubscriptionActive.mockResolvedValue({ ok: true, undo });
 });
 
@@ -170,9 +171,26 @@ it("przełącznik Kalendarza zmienia się od razu, a błąd go cofa", async () =
   await user.click(przelacznik);
   expect(przelacznik).not.toBeChecked();
   expect(saveCalendarSettings).toHaveBeenCalledWith({ showRenewals: false });
+  expect(updateField).not.toHaveBeenCalled();
   await act(async () => odpowiedz({ ok: false, message: "Błąd" }));
   await waitFor(() => expect(przelacznik).toBeChecked());
   expect(toast.error).toHaveBeenCalledWith("Błąd");
+});
+
+it("włączenie odnowień w kalendarzu włącza też pole ukryte dawnym menu", async () => {
+  const { subs } = moneyData();
+  const fields = subs.fields.map((f) => (f.type === "renewal" ? { ...f, config: { ...f.config, show_in_calendar: false } } : f));
+  render(<SubsView data={moneyData("2026-11", { showRenewals: false, subs: { ...subs, fields } })} initialView="tabela" />);
+  const przelacznik = screen.getByRole("switch", { name: "Odnowienia w kalendarzu" });
+  updateField.mockResolvedValueOnce({ ok: false, message: "Błąd pola" });
+  await userEvent.click(przelacznik);
+  expect(toast.error).toHaveBeenCalledWith("Błąd pola");
+  expect(saveCalendarSettings).not.toHaveBeenCalled();
+  expect(przelacznik).not.toBeChecked();
+
+  await userEvent.click(przelacznik);
+  expect(updateField).toHaveBeenLastCalledWith("r", { config: { system: true, cycle_field_id: "p", active_field_id: "a", show_in_calendar: true } });
+  expect(saveCalendarSettings).toHaveBeenCalledWith({ showRenewals: true });
 });
 
 it("Edytuj otwiera okno z tą subskrypcją, a dodana wraca na zakładkę Wszystkie", async () => {

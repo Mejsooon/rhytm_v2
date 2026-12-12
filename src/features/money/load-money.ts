@@ -7,7 +7,7 @@ import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import { SYMBOLE, toGrosze, type Account, type Category, type MoneyData, type Tx } from "./model";
 import { syncRenewals } from "./renewals-sync";
-import { ensureSubscriptionsPage, loadSubscriptions } from "./subscriptions";
+import { ensureSubscriptionsPage, loadSubscriptions, subscriptionFields } from "./subscriptions";
 
 // Zły, przyszły albo zbyt wczesny monthParam daje bieżący miesiąc; błąd odczytu rzuca
 export async function loadMoney(supabase: SupabaseClient<Database>, userId: string, monthParam?: string): Promise<MoneyData> {
@@ -136,7 +136,8 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
     firstMonth,
     weekStart: profil?.week_start === "sun" ? "sun" : "mon",
     currency: SYMBOLE[profil?.currency ?? "PLN"] ?? "zł",
-    showRenewals: profil?.calendar_show_renewals ?? true,
+    // Pole mogło zostać ukryte dawnym menu kolumny; wtedy nie ma też powiadomień
+    showRenewals: (profil?.calendar_show_renewals ?? true) && subscriptionFields(subs.fields).odnowienie?.config.show_in_calendar !== false,
     todayRenewals: profil?.today_show_renewals ?? true,
     accounts,
     defaultAccountId,

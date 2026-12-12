@@ -98,7 +98,7 @@ export function TodayLower({
           }}
         />
         <SleepChart logs={data.sleepLogs} goalMin={profile.sleepGoalMin} today={today} num={nr(6)} onAdd={onSleep} />
-        <RenewalCard renewal={data.renewal} />
+        <RenewalCard renewal={data.renewal} currency={profile.currency} />
         {fresh && <TipCard />}
       </div>
     </div>

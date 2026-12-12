@@ -103,6 +103,11 @@ describe("parseCsv", () => {
     expect(parseCsv('"a;b;""c""",d\n1,2').header).toEqual(['a;b;"c"', "d"]);
   });
 
+  it("spacje przed cudzysłowem nie psują pola ani wyboru separatora", () => {
+    expect(parseCsv('Nazwa,"Opis",Cena\nNetflix, "film, seriale", 43')).toEqual({ header: ["Nazwa", "Opis", "Cena"], rows: [["Netflix", "film, seriale", " 43"]] });
+    expect(parseCsv('Data, "a;b;c;d",Kwota\n1,2,3').header).toEqual(["Data", "a;b;c;d", "Kwota"]);
+  });
+
   it("rozpoznaje ; z Excela", () => {
     expect(parseCsv("a;b\r\n1;2\r\n")).toEqual({ header: ["a", "b"], rows: [["1", "2"]] });
   });

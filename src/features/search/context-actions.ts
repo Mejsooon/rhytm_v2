@@ -64,8 +64,8 @@ export async function loadSearchContext(): Promise<ContextResult> {
         .is("page_blocks.deleted_at", null)
         .is("page_blocks.page_rows.deleted_at", null)
         .order("position", { ascending: true }),
-      // Błąd odczytu chowa tylko pozycje Subskrypcji
-      loadSubscriptions(supabase, user.id, dzis, profil.timezone).catch(() => null),
+      // Błąd odczytu chowa tylko Pieniądze (nie wiadomo, czy są ukryte); null = moduł jeszcze nieotwarty
+      loadSubscriptions(supabase, user.id, dzis, profil.timezone).catch(() => undefined),
     ]);
     if ([nawykiRes, wersjeRes, szablonyRes, stronyRes].some((w) => w.error)) {
       return { ok: false, message: "Nie udało się wczytać kontekstu." };
@@ -158,20 +158,23 @@ export async function loadSearchContext(): Promise<ContextResult> {
 
     // ---------- Moduły: Pieniądze z najbliższym odnowieniem, potem strony użytkownika ----------
     const moduly: ContextGroup["items"] = [];
-    const suma = subskrypcje && !subskrypcje.hidden ? subsTotals(subskrypcje.subs) : null;
-    if (suma && suma.active > 0) {
+    if (subskrypcje !== undefined && !subskrypcje?.hidden) {
+      const suma = subsTotals(subskrypcje?.subs ?? []);
       const n = suma.active;
       const forma = rowsForm(n);
       moduly.push({
         title: "Pieniądze",
-        meta: `${n} ${forma === "one" ? "aktywna subskrypcja" : forma === "few" ? "aktywne subskrypcje" : "aktywnych subskrypcji"} · ${formatMoney(suma.monthly / 100)} zł / mies.`,
+        meta:
+          n === 0
+            ? "moduł"
+            : `${n} ${forma === "one" ? "aktywna subskrypcja" : forma === "few" ? "aktywne subskrypcje" : "aktywnych subskrypcji"} · ${formatMoney(suma.monthly / 100)} ${profil.currency} / mies.`,
         href: "/pieniadze",
       });
       const nast = suma.next;
       if (nast && nast.days !== null && nast.days <= DNI_ODNOWIENIA) {
         moduly.push({
           title: nast.name,
-          meta: `Subskrypcje · ${formatMoney((nast.price ?? 0) / 100)} zł · odnowienie ${nast.days === 0 ? "dziś" : nast.days === 1 ? "jutro" : `za ${nast.days} dni`}`,
+          meta: `Subskrypcje · ${formatMoney((nast.price ?? 0) / 100)} ${profil.currency} · odnowienie ${nast.days === 0 ? "dziś" : nast.days === 1 ? "jutro" : `za ${nast.days} dni`}`,
           href: "/pieniadze/subskrypcje",
         });
       }

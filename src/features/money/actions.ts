@@ -306,20 +306,15 @@ export async function removeAccount(id: string): Promise<ActionResult & { undo?:
 export async function unarchiveAccount(id: string): Promise<ActionResult & { undo?: Json }> {
   const { supabase, userId } = await zaloguj();
   if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_KONTA };
-  const [konto, ustawienia] = await Promise.all([
-    supabase.from("money_accounts").select("*").eq("id", id).eq("user_id", userId).is("deleted_at", null).maybeSingle(),
-    supabase.from("money_settings").select("default_account_id").eq("user_id", userId).maybeSingle(),
-  ]);
-  if (konto.error || ustawienia.error) return { ok: false, message: BLAD_ZAPISU };
+  const konto = await supabase.from("money_accounts").select("*").eq("id", id).eq("user_id", userId).is("deleted_at", null).maybeSingle();
+  if (konto.error) return { ok: false, message: BLAD_ZAPISU };
   if (!konto.data) return { ok: false, message: BRAK_KONTA };
 
   const { error } = await supabase.from("money_accounts").update({ archived_at: null }).eq("id", id).eq("user_id", userId);
   if (error) return { ok: false, message: BLAD_ZAPISU };
   odswiez();
-  return {
-    ok: true,
-    undo: { id, created: false, before: konto.data, correction_id: null, default_before: ustawienia.data?.default_account_id ?? null },
-  };
+  // Konto domyślne się nie zmieniło, więc cofnięcie go nie rusza
+  return { ok: true, undo: { id, created: false, before: konto.data, correction_id: null, default_before: null } };
 }
 
 export async function undoAccount(undo: Json): Promise<ActionResult> {

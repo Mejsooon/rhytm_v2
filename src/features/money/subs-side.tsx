@@ -8,13 +8,14 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { saveCalendarSettings } from "@/features/calendar/settings-actions";
+import { updateField } from "@/features/pages/actions";
 import { plPlural } from "@/features/sport/model";
 import { BLAD_ZAPISU, SwitchRow } from "@/features/sport/sport-dialog";
 import { nazwaMiesiaca } from "@/features/sport/stats-model";
 import { cn } from "@/lib/utils";
 import { dzienMies, formatZl, kiedy, type MoneyData } from "./model";
 import { setTodayRenewals } from "./subscription-actions";
-import { SUB_KINDS, subsTotals, upcomingRenewals, type Subscription } from "./subscriptions";
+import { SUB_KINDS, subscriptionFields, subsTotals, upcomingRenewals, type Subscription } from "./subscriptions";
 
 const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 // Długa suma przechodzi pod tytuł
@@ -108,6 +109,12 @@ export function SubsSide({
             onChange={(v) =>
               startTransition(async () => {
                 setWKalendarzu(v);
+                // Pole ukryte dawnym menu kolumny chowa odnowienia i wyłącza powiadomienia mimo ustawienia w profilu
+                const pole = subscriptionFields(data.subs.fields).odnowienie;
+                if (v && pole?.config.show_in_calendar === false) {
+                  const p = await updateField(pole.id, { config: { ...pole.config, show_in_calendar: true } }).catch(() => null);
+                  if (!p?.ok) return void toast.error(p?.message ?? BLAD_ZAPISU);
+                }
                 const w = await saveCalendarSettings({ showRenewals: v }).catch(() => null);
                 if (w?.ok) toast(v ? "Odnowienia wróciły do kalendarza" : "Odnowienia ukryte w kalendarzu");
                 else toast.error(w?.message ?? BLAD_ZAPISU);

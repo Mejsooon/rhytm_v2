@@ -237,7 +237,7 @@ describe("konta", () => {
     tabele.money_accounts = fakeTable({ data: [{ id: KARTA }], single: konto });
     const w = await unarchiveAccount(KARTA);
     expect(tabele.money_accounts.update).toHaveBeenCalledWith({ archived_at: null });
-    expect(w).toEqual({ ok: true, undo: { id: KARTA, created: false, before: konto, correction_id: null, default_before: OSOBISTE } });
+    expect(w).toEqual({ ok: true, undo: { id: KARTA, created: false, before: konto, correction_id: null, default_before: null } });
     expect(await undoAccount(w.undo!)).toEqual({ ok: true });
   });
 

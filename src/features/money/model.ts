@@ -7,7 +7,7 @@ import { shortDate } from "@/features/habits/text";
 import { plPlural } from "@/features/sport/model";
 import { miejscownik, type Readout } from "@/features/sport/stats-model";
 import { monthBounds } from "@/features/today/model";
-import { renewalsBetween, subsTotals, type Subscription, type SubscriptionsData } from "./subscriptions";
+import { renewalsBetween, subscriptionFields, subsTotals, type Subscription, type SubscriptionsData } from "./subscriptions";
 
 export type Account = {
   id: string;
@@ -337,9 +337,9 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
       k: "Zostało do wydania",
       v: liczba(s.left),
       u,
-      note: `ok. ${zl(Math.max(0, s.left) / Math.max(1, s.daysLeft), 0)} dziennie`,
+      note: s.daysLeft === 0 ? "ostatni dzień miesiąca" : `ok. ${zl(Math.max(0, s.left) / s.daysLeft, 0)} dziennie`,
       noteTone: s.left < 0 ? "down" : undefined,
-      sub: `do końca ${plPlural(s.daysLeft, "dzień", "dni", "dni")}`,
+      sub: s.daysLeft === 0 ? undefined : `do końca ${plPlural(s.daysLeft, "dzień", "dni", "dni")}`,
       tip: { rows: [...bilans, { k: `Odnowienia do ${doKonca}`, v: zl(s.fixedLeft) }, { k: "Po odnowieniach zostaje", v: zl(poOdnowieniach) }] },
     },
     przychody,
@@ -426,6 +426,8 @@ export function subsReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
   const nowe = aktywne.filter((x) => x.price !== null && x.createdOn.startsWith(d.month)).sort((a, b) => naMiesiac(b) - naMiesiac(a));
   const doOdnowienia = renewalsBetween(d.subs.subs, addDays(d.today, 1), koniec);
   const nx = najblizsze(d);
+  // Samo ustawienie profilu chowa odnowienia tylko w Kalendarzu, a wyłączone pole wyłącza też powiadomienia
+  const bezPrzypomnien = subscriptionFields(d.subs.fields).odnowienie?.config.show_in_calendar === false;
   return [
     {
       k: "Miesięcznie",
@@ -466,16 +468,18 @@ export function subsReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
       nazwa: nx !== null,
       noteTone: nx ? "up" : undefined,
       note: nx ? `${kiedy(nx.days)} · ${zl(nx.price ?? 0)}` : "brak w 30 dniach",
-      sub: nx ? `${dzienMies(nx.next)} · ${przypomnienie(nx)}` : undefined,
+      sub: nx ? `${dzienMies(nx.next)} · ${bezPrzypomnien ? "bez przypomnienia" : przypomnienie(nx)}` : undefined,
       tip: {
         // Pełna nazwa, bo na karcie może być skrócona
         rows: nx ? [{ k: "Subskrypcja", v: nx.name }] : [],
         note:
           nx && !nx.remind
             ? "Ta subskrypcja jest ukryta w Kalendarzu, więc nie ma też przypomnienia ani kartki na Dziś."
-            : `${d.showRenewals ? "W Kalendarzu widać je w dniu płatności." : "Odnowienia są ukryte w Kalendarzu."} ${
-                d.todayRenewals ? "Przypomnienie i kartka na Dziś pojawiają się dzień wcześniej." : "Przypomnienie pojawia się dzień wcześniej."
-              }`,
+            : bezPrzypomnien
+              ? `Odnowienia są ukryte w Kalendarzu i nie mają przypomnień.${d.todayRenewals ? " Kartka na Dziś pojawia się dzień wcześniej." : ""}`
+              : `${d.showRenewals ? "W Kalendarzu widać je w dniu płatności." : "Odnowienia są ukryte w Kalendarzu."} ${
+                  d.todayRenewals ? "Przypomnienie i kartka na Dziś pojawiają się dzień wcześniej." : "Przypomnienie pojawia się dzień wcześniej."
+                }`,
       },
     },
     {

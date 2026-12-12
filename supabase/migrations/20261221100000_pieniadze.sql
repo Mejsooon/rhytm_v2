@@ -421,7 +421,9 @@ begin
 
   return jsonb_build_object(
     'id', v_id, 'created', p_id is null, 'before', v_before,
-    'correction_id', v_correction_id, 'default_before', v_default_before
+    -- tylko gdy ten zapis zmienił konto domyślne
+    'correction_id', v_correction_id,
+    'default_before', case when p_default and v_old.archived_at is null and v_default_before is distinct from v_id then v_default_before end
   );
 end;
 $$;
@@ -473,7 +475,8 @@ begin
 
   return jsonb_build_object(
     'id', p_id, 'created', false, 'before', v_before,
-    'correction_id', null, 'default_before', v_default_before
+    -- tylko gdy ten zapis zmienił konto domyślne
+    'correction_id', null, 'default_before', case when v_default_before = p_id then v_default_before end
   );
 end;
 $$;
@@ -510,8 +513,8 @@ begin
     end if;
   end if;
 
-  -- Domyślne jest zawsze aktywne: wraca poprzednie, jeśli nadal jest aktywne; inaczej zostaje obecne,
-  -- a gdy i ono zniknęło z wyboru, pierwsze aktywne
+  -- Domyślne jest zawsze aktywne: wraca poprzednie, jeśli cofany zapis je zmienił (default_before) i nadal jest
+  -- aktywne; inaczej zostaje obecne, a gdy i ono zniknęło z wyboru, pierwsze aktywne
   select a.id into v_default
   from public.money_accounts as a
   where a.user_id = auth.uid() and a.archived_at is null and a.deleted_at is null

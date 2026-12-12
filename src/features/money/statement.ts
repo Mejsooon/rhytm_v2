@@ -15,7 +15,7 @@ export type Statement = { header: string[]; rows: string[][]; guess: Columns };
 export type ImportRow = { date: IsoDate; description: string; amount: number; key: string };
 // Teksty z pliku i powód pominięcia
 export type SkippedRow = { date: string; description: string; amount: string; reason: string };
-export type ImportState = "new" | "duplicate" | "renewal" | "transfer";
+export type ImportState = "new" | "duplicate" | "renewal" | "transfer" | "similar" | "upcoming";
 export type KnownTx = {
   kind: Tx["kind"];
   date: IsoDate;
@@ -103,9 +103,10 @@ export function toImportRows(s: Statement, kolumny: Columns, today: IsoDate, cur
   // Waluta stoi zwykle zaraz za kwotą
   const waluty = s.header.flatMap((n, i) => (/^#?(waluta|currency)\b/i.test(n.trim()) ? [i] : []));
   const kolumnaWaluty = waluty.find((i) => i > kolumny.amount) ?? waluty[0] ?? -1;
-  // Revolut: opłata osobno od kwoty i stan płatności
+  // Revolut: opłata osobno od kwoty i stan płatności. W plikach innych banków „Stan” znaczy co innego, np. saldo
   const kolumnaOplaty = s.header.findIndex((n) => /^(fee|opłata)$/i.test(n.trim()));
-  const kolumnaStanu = s.header.findIndex((n) => /^(state|stan)$/i.test(n.trim()));
+  const revolut = kolumnaOplaty >= 0 || s.header.some((n) => /^(started date|data rozpoczęcia)$/i.test(n.trim()));
+  const kolumnaStanu = revolut ? s.header.findIndex((n) => /^(state|stan)$/i.test(n.trim())) : -1;
 
   const rows: ImportRow[] = [];
   const skipped: SkippedRow[] = [];
@@ -142,20 +143,28 @@ export function toImportRows(s: Statement, kolumny: Columns, today: IsoDate, cur
 
 // Stan każdego wiersza wyciągu konta accountId. Jeden znany wpis zużywa jeden wiersz, więc dwie takie same kawy
 // z jednego dnia wchodzą obie. otherAccountId: konto odnowienia, gdy jest inne, albo drugie konto przelewu.
-// categoryId: kategoria ostatniego wydatku o tym samym opisie, null = „Inne” albo przychód.
+// similarTo: opis wpisu ręcznego, do którego wiersz jest podobny. upcoming: odnowienia, które dopiero się zapiszą,
+// renewalDate: termin tego, którym jest wiersz. categoryId: kategoria ostatniego wydatku o tym samym opisie, null = „Inne” albo przychód.
 export function matchRows(
   rows: ImportRow[],
   known: KnownTx[],
   accountId: string,
-): { state: ImportState; otherAccountId?: string; categoryId: string | null }[] {
+  upcoming: { date: IsoDate; amount: number }[] = [],
+): { state: ImportState; otherAccountId?: string; similarTo?: string; renewalDate?: IsoDate; categoryId: string | null }[] {
   // Powtórzenia: z importu po danych z banku (także usunięte), ręczne po dacie, kwocie i opisie
-  const zapisane = new Map<string, number>();
+  const zapisane = new Map<string, KnownTx[]>();
+  const reczne = new Set<KnownTx>();
   const kategorie = new Map<string, { date: IsoDate; categoryId: string }>();
   for (const k of known) {
-    const reczna = k.importKey === null && !k.renewal && !k.deleted && (k.kind === "expense" || k.kind === "income");
-    if (k.importKey !== null ? k.accountId === accountId || k.toAccountId === accountId : reczna && k.accountId === accountId) {
+    const reczna = k.accountId === accountId && k.importKey === null && !k.renewal && !k.deleted && (k.kind === "expense" || k.kind === "income");
+    if (k.importKey !== null ? k.accountId === accountId || k.toAccountId === accountId : reczna) {
       const key = k.importKey ?? rowKey(k.date, k.kind === "expense" ? -k.amount : k.amount, k.description);
-      zapisane.set(key, (zapisane.get(key) ?? 0) + 1);
+      const wpisy = zapisane.get(key) ?? [];
+      // Najpierw zużywa się wpis z importu, ręczny może jeszcze być podobny do innego wiersza
+      if (reczna) wpisy.push(k);
+      else wpisy.unshift(k);
+      zapisane.set(key, wpisy);
+      if (reczna) reczne.add(k);
     }
     if (k.kind === "expense" && k.categoryId !== null && !k.deleted) {
       // Opis wpisany ręcznie i opis z banku
@@ -165,37 +174,42 @@ export function matchRows(
     }
   }
   const wynik: ReturnType<typeof matchRows> = rows.map((r) => {
-    const ile = zapisane.get(r.key) ?? 0;
-    if (ile > 0) zapisane.set(r.key, ile - 1);
+    const wpis = zapisane.get(r.key)?.shift();
+    if (wpis) reczne.delete(wpis);
     return {
-      state: ile > 0 ? "duplicate" : "new",
+      state: wpis ? "duplicate" : "new",
       categoryId: r.amount < 0 ? (kategorie.get(opisKey(r.description))?.categoryId ?? null) : null,
     };
   });
 
-  // Odnowienia z dowolnego konta i przelewy z tym kontem po dowolnej stronie: ta sama kwota, do 3 dni, najpierw najbliższe
-  const pary: { i: number; k: KnownTx; dni: number }[] = [];
+  // Ta sama kwota, do 3 dni, każdy wpis zużywa jeden, najbliższy wiersz. Najpierw odnowienia z dowolnego konta i przelewy
+  // z tym kontem po dowolnej stronie, potem wpisy ręczne, na końcu odnowienia, których jeszcze nie ma
+  const szukane: { date: IsoDate; kwota: number; grupa: number; wynik: Omit<(typeof wynik)[number], "categoryId"> }[] = [];
   for (const k of known) {
     if (k.deleted || !(k.kind === "transfer" || (k.kind === "expense" && k.renewal))) continue;
     const kwota = k.kind === "expense" || k.accountId === accountId ? -k.amount : k.toAccountId === accountId ? k.amount : null;
     // Przelew wczytany z wyciągu tego samego konta ma już swój wiersz
     if (kwota === null || (k.importKey !== null && Number(k.importKey.split("|")[1]) === kwota)) continue;
-    rows.forEach((r, i) => {
-      if (r.amount !== kwota || wynik[i].state !== "new") return;
-      const dni = Math.abs(Date.parse(r.date) - Date.parse(k.date)) / 86_400_000;
-      if (dni <= 3) pary.push({ i, k, dni });
-    });
-  }
-  const zuzyte = new Set<KnownTx>();
-  for (const { i, k } of pary.sort((a, b) => a.dni - b.dni)) {
-    if (zuzyte.has(k) || wynik[i].state !== "new") continue;
-    zuzyte.add(k);
     const drugie = k.accountId === accountId ? k.toAccountId : k.accountId;
-    wynik[i] = {
-      state: k.kind === "transfer" ? "transfer" : "renewal",
-      ...(drugie !== null && { otherAccountId: drugie }),
-      categoryId: wynik[i].categoryId,
-    };
+    szukane.push({ date: k.date, kwota, grupa: 0, wynik: { state: k.kind === "transfer" ? "transfer" : "renewal", ...(drugie !== null && { otherAccountId: drugie }) } });
+  }
+  for (const k of reczne) {
+    szukane.push({ date: k.date, kwota: k.kind === "expense" ? -k.amount : k.amount, grupa: 1, wynik: { state: "similar", similarTo: k.description } });
+  }
+  for (const o of upcoming) szukane.push({ date: o.date, kwota: -o.amount, grupa: 2, wynik: { state: "upcoming", renewalDate: o.date } });
+
+  const pary = szukane.flatMap((s) =>
+    rows.flatMap((r, i) => {
+      if (r.amount !== s.kwota || wynik[i].state !== "new") return [];
+      const dni = Math.abs(Date.parse(r.date) - Date.parse(s.date)) / 86_400_000;
+      return dni <= 3 ? [{ i, s, dni }] : [];
+    }),
+  );
+  const zuzyte = new Set<(typeof szukane)[number]>();
+  for (const { i, s } of pary.sort((a, b) => a.s.grupa - b.s.grupa || a.dni - b.dni)) {
+    if (zuzyte.has(s) || wynik[i].state !== "new") continue;
+    zuzyte.add(s);
+    wynik[i] = { ...s.wynik, categoryId: wynik[i].categoryId };
   }
   return wynik;
 }

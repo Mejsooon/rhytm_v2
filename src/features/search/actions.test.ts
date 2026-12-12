@@ -119,9 +119,16 @@ describe("searchAll", () => {
 
   it("moduł Pieniądze: znajduje go nazwa i dawna strona Subskrypcje, zawsze jeden wpis", async () => {
     const modul = { title: "Moduły", items: [{ title: "Pieniądze", meta: "moduł", href: "/pieniadze" }] };
-    expect(await searchAll("Pieni")).toEqual({ ok: true, groups: [modul] });
+    for (const fraza of ["Pieni", "pieniadze", "PIENIĄDZE"]) expect([fraza, await searchAll(fraza)]).toEqual([fraza, { ok: true, groups: [modul] }]);
     tables.pages = fakeTable({ data: [{ id: STRONA_SYS, title: "Subskrypcje", is_system: true, hidden: false, template_key: "subscriptions", page_blocks: [] }] });
     expect(await searchAll("subskr")).toEqual({ ok: true, groups: [modul] });
+  });
+
+  it("ukryty moduł Pieniądze nie wychodzi po nazwie", async () => {
+    tables.page_fields = fakeTable({
+      data: [{ id: POLE, block_id: BLOK_TAB, page_blocks: { id: BLOK_TAB, page_id: STRONA_SYS, pages: { id: STRONA_SYS, title: "Subskrypcje", is_system: true, hidden: true, template_key: "subscriptions" } } }],
+    });
+    expect(await searchAll("pieniądze")).toEqual({ ok: true, groups: [] });
   });
 
   it("gwiazdki są usuwane z frazy (PostgREST traktuje * jak %)", async () => {

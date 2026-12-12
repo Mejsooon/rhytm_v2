@@ -127,7 +127,7 @@ export function InsightCard({
 }
 
 // Karta-link odnowienia subskrypcji (.rn): dziś albo jutro; bez niego nic
-export function RenewalCard({ renewal }: { renewal: Subscription | null }) {
+export function RenewalCard({ renewal, currency }: { renewal: Subscription | null; currency: string }) {
   if (!renewal) return null;
   return (
     <Link
@@ -139,7 +139,7 @@ export function RenewalCard({ renewal }: { renewal: Subscription | null }) {
         <br />
         <b className="font-medium">{renewal.name}</b>
       </span>
-      <span className="font-mono text-[15px] font-semibold tabular-nums">{formatMoney((renewal.price ?? 0) / 100)} zł</span>
+      <span className="font-mono text-[15px] font-semibold tabular-nums">{`${formatMoney((renewal.price ?? 0) / 100)} ${currency}`}</span>
     </Link>
   );
 }

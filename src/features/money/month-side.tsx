@@ -81,7 +81,10 @@ export function MonthSide({
 
   const n = s.daysLeft;
   const forma = new Intl.PluralRules("pl").select(n);
-  const doKonca = forma === "one" ? "został 1 dzień" : forma === "few" ? `zostały ${n} dni` : `zostało ${n} dni`;
+  const doKonca =
+    n === 0
+      ? "dziś ostatni dzień miesiąca"
+      : `a do końca miesiąca ${forma === "one" ? "został 1 dzień" : forma === "few" ? `zostały ${n} dni` : `zostało ${n} dni`}`;
 
   return (
     <aside className="flex min-w-0 flex-col gap-4">
@@ -269,7 +272,7 @@ export function MonthSide({
             <b className="text-[13.5px] leading-5 font-semibold">{`${s.over.map((o) => o.category.name).join(", ")} ponad limit`}</b>
             <p className="m-0 mt-0.5 text-xs leading-4 text-[#52525b]">
               {`${s.over.map((o) => `o ${zl(o.by)}`).join(", ")}${
-                s.past ? ` ${wMiesiacu(data.month)}.` : `, a do końca miesiąca ${doKonca}. Kliknij kwotę limitu, żeby go zmienić.`
+                s.past ? ` ${wMiesiacu(data.month)}.` : `, ${doKonca}. Kliknij kwotę limitu, żeby go zmienić.`
               }`}
             </p>
           </div>

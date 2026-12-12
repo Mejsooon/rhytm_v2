@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { addDays } from "@/features/calendar/view-range";
 import { CSV_MAX_BYTES } from "@/features/pages/csv";
 import { plPlural } from "@/features/sport/model";
 import { BLAD_ZAPISU, FERR, FLD, LBL, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { importStatement, loadKnown, undoImport } from "./import-actions";
 import { dzienMies, formatZl, type MoneyData } from "./model";
 import { decodeStatement, matchRows, MAX_WIERSZY, readStatement, toImportRows, type Columns, type ImportRow, type Statement } from "./statement";
+import { renewalsBetween } from "./subscriptions";
 
 type Porownanie = ReturnType<typeof matchRows>[number];
 // cel: „kat:<id>” = wydatek, „konto:<id>” = przelew, pusty = przychód
@@ -91,7 +93,9 @@ export function ImportDialog({
     const w = await loadKnown(daty[0], daty[daty.length - 1]).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
     setSprawdza(false);
     if (!w.ok) return setBlad(w.message);
-    const wynik = matchRows(rows, w.known, kontoId);
+    // Wiersz jest najpóźniej z dziś, a szukamy do 3 dni od niego; dzisiejsze odnowienie jest już zapisane
+    const nadchodzace = renewalsBetween(data.subs.subs, addDays(dzis, 1), addDays(dzis, 3)).map((o) => ({ date: o.date, amount: o.sub.price ?? 0 }));
+    const wynik = matchRows(rows, w.known, kontoId, nadchodzace);
     const inne = data.categories.find((c) => c.system === "other")?.id;
     setPorownanie(wynik);
     setImportId(crypto.randomUUID());
@@ -406,7 +410,7 @@ export function ImportDialog({
 const Wiersz = memo(function Wiersz({
   nr,
   row,
-  porownanie: { state, otherAccountId },
+  porownanie: { state, otherAccountId, similarTo, renewalDate },
   wybor,
   kontoId,
   data,
@@ -427,6 +431,8 @@ const Wiersz = memo(function Wiersz({
     duplicate: "już zapisana wcześniej",
     renewal: `już jest jako odnowienie${drugie ? ` z konta „${drugie}”` : ""}`,
     transfer: `już jest jako przelew${drugie ? ` ${row.amount < 0 ? "na" : "z"} „${drugie}”` : ""}`,
+    similar: similarTo ? `podobna do wpisu »${similarTo}«` : "podobna do wpisu bez opisu",
+    upcoming: `zapisze się jako odnowienie ${renewalDate ? dzienMies(renewalDate) : ""}`,
   }[state];
   const dzien = `${dzienMies(row.date)}${row.date.slice(0, 4) === data.today.slice(0, 4) ? "" : `.${row.date.slice(0, 4)}`}`;
   const opis = `${row.description}, ${dzien}`;

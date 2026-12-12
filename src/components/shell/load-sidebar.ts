@@ -9,6 +9,7 @@ import { addDays } from "@/features/calendar/view-range";
 import { dueToday } from "@/features/habits/overview-model";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince, canCheck, currentStreak, type Checks } from "@/features/habits/model";
+import { SYMBOLE } from "@/features/money/model";
 import { loadSubscriptions, subsTotals } from "@/features/money/subscriptions";
 import { sportStatus } from "@/features/sport/model";
 import { weekStart } from "@/features/today/model";
@@ -37,13 +38,14 @@ export async function loadSidebar(
 
   const { data: p } = await supabase
     .from("profiles")
-    .select("timezone, week_start, clock")
+    .select("timezone, week_start, clock, currency")
     .eq("user_id", userId)
     .maybeSingle();
   const profil = {
     timezone: safeTimezone(p?.timezone),
     weekStart: (p?.week_start === "sun" ? "sun" : "mon") as "mon" | "sun",
     clock: (p?.clock === "12" ? "12" : "24") as "12" | "24",
+    currency: SYMBOLE[p?.currency ?? "PLN"] ?? "zł",
   };
   const today = todayIso(profil.timezone, now);
   const koniecTygodnia = addDays(weekStart(today, profil.weekStart), 6);

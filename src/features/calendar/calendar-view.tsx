@@ -987,6 +987,7 @@ export function CalendarView({
           item={otwarteOdnowienie}
           anchor={odnowienie.anchor}
           today={today}
+          currency={data.profile.currency}
           // Tydzień i dzień: pod wpisem (makieta); miesiąc: obok wpisu, jak dymek bloku
           side={view === "miesiac" ? "right" : "bottom"}
           align={

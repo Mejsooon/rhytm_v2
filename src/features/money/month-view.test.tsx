@@ -57,6 +57,13 @@ describe("MonthView", () => {
     expect(screen.queryByRole("region", { name: /Najbliższe płatności/ })).toBeNull();
   });
 
+  it("ostatniego dnia miesiąca ostrzeżenie o limicie nie mówi „zostało 0 dni”", () => {
+    render(<MonthView data={moneyData("2026-11", { today: "2026-11-30" })} />);
+    const panel = screen.getByText(/Kliknij kwotę limitu/);
+    expect(panel).toHaveTextContent("dziś ostatni dzień miesiąca.");
+    expect(panel).not.toHaveTextContent("0 dni");
+  });
+
   it("bez limitów nie ma linii limitu ani tempa", () => {
     const { rerender } = render(<MonthView data={moneyData()} />);
     expect(screen.getByRole("img", { name: /^Wydatki dziennie/ })).toHaveAccessibleName(/Limit dzienny bez stałych: 57\s/);

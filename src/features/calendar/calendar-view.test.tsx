@@ -119,7 +119,7 @@ function dane(): CalendarData {
         created_at: null,
       },
     ],
-    profile: { timezone: "Europe/Warsaw", weekStart: "mon", clock: "24" },
+    profile: { timezone: "Europe/Warsaw", weekStart: "mon", clock: "24", currency: "zł" },
     sport: [],
   };
 }
@@ -1475,7 +1475,7 @@ describe("CalendarView: odnowienia subskrypcji", () => {
     expect(dymek).toHaveTextContent("sobota, 21 listopada");
     expect(
       within(dymek).getByRole("link", { name: "Otwórz w Subskrypcjach" }),
-    ).toHaveAttribute("href", "/pieniadze/subskrypcje");
+    ).toHaveAttribute("href", "/strony/p1");
     expect(wpis).toHaveAttribute("aria-expanded", "true");
 
     await userEvent.keyboard("{Escape}");

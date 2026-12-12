@@ -1,5 +1,5 @@
 begin;
-select plan(78);
+select plan(81);
 
 -- Pieniądze: konta, kategorie, limity, transakcje, salda i czyszczenie Kosza.
 -- Cały test to jedna transakcja, więc now() stoi w miejscu: „po start_set_at” to created_at w przyszłości.
@@ -342,6 +342,28 @@ select public.undo_money_account(jsonb_set(current_setting('test.undo_karty')::j
 select is(
   (select s.default_account_id from public.money_settings as s),
   current_setting('test.karta')::uuid, 'przywrócone konto wraca jako domyślne'
+);
+
+-- Cofnięcie archiwizacji konta, które nie było domyślne, nie rusza domyślnego zmienionego po niej
+select set_config('test.undo', public.remove_money_account(current_setting('test.osobiste')::uuid)::text, true);
+select set_config('test.undo_nowego', public.save_money_account(null, 'Tymczasowe', 'cash', '', true, null, null, '2026-12-10')::text, true);
+select public.undo_money_account(current_setting('test.undo')::jsonb);
+select results_eq(
+  $$select d.name, o.archived_at is null and o.deleted_at is null
+    from public.money_settings as s
+    join public.money_accounts as d on d.id = s.default_account_id
+    join public.money_accounts as o on o.id = current_setting('test.osobiste')::uuid$$,
+  $$values ('Tymczasowe'::text, true)$$,
+  'cofnięcie archiwizacji przywraca konto, a domyślne zostaje'
+);
+select public.undo_money_account(current_setting('test.undo_nowego')::jsonb);
+select is(
+  (select s.default_account_id from public.money_settings as s),
+  current_setting('test.karta')::uuid, 'cofnięcie zapisu, który zmienił domyślne, oddaje poprzednie'
+);
+select is(
+  public.save_money_account(current_setting('test.karta')::uuid, 'Karta', 'card', '', true, null, null, '2026-12-10') -> 'default_before',
+  'null'::jsonb, 'zapis konta, które już jest domyślne, nie zmienia domyślnego'
 );
 
 -- Kategorie: kolejność, stałe nazwy, limity z historią

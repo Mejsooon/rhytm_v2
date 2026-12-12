@@ -105,7 +105,7 @@ describe("monthStats", () => {
     expect(s.perDay[16]).toMatchObject({ free: 17640, noLimit: 9000 });
   });
 
-  it("ostatni dzień miesiąca: 0 dni do końca, kwota dziennie = zostało, dzisiejsze odnowienie w zapłaconych", () => {
+  it("ostatni dzień miesiąca: bez kwoty dziennej, dzisiejsze odnowienie w zapłaconych", () => {
     const today = "2026-11-30";
     const subs = readSubscriptions(POLA, [wiersz("z", { n: "Hosting", p: { amount: 20, cycle: "month" }, r: today, a: true })], today, STREFA);
     const d = moneyData("2026-11", { today, subs: { ...moneyData().subs, subs } });
@@ -113,7 +113,7 @@ describe("monthStats", () => {
     expect(s).toMatchObject({ day: 30, daysLeft: 0, left: 95213, fixedPaid: 36397, fixedLeft: 0 });
     expect(s.expected).toBe(s.limitSum);
     expect(s.byCategory.find((c) => c.category.id === "fixed")?.limit).toBe(36397);
-    expect(karty(monthReadout(d, s))[0]).toBe("Zostało do wydania: 952,13 zł | ok. 952 zł dziennie | do końca 0 dni");
+    expect(karty(monthReadout(d, s))[0]).toBe("Zostało do wydania: 952,13 zł | ostatni dzień miesiąca");
   });
 
   it("pusty miesiąc: zera i kreski, bez NaN", () => {
@@ -226,6 +226,13 @@ describe("odczyt subskrypcji", () => {
     };
     expect(dymek({})).toBe("W Kalendarzu widać je w dniu płatności. Przypomnienie i kartka na Dziś pojawiają się dzień wcześniej.");
     expect(dymek({ showRenewals: false, todayRenewals: false })).toBe("Odnowienia są ukryte w Kalendarzu. Przypomnienie pojawia się dzień wcześniej.");
+    // Pole wyłączone dawnym menu wyłącza też powiadomienia
+    const fields = POLA.map((f) => (f.type === "renewal" ? { ...f, config: { ...f.config, show_in_calendar: false } } : f));
+    const ukryte = { showRenewals: false, subs: { ...moneyData().subs, fields } };
+    expect(dymek(ukryte)).toBe("Odnowienia są ukryte w Kalendarzu i nie mają przypomnień. Kartka na Dziś pojawia się dzień wcześniej.");
+    expect(dymek({ ...ukryte, todayRenewals: false })).toBe("Odnowienia są ukryte w Kalendarzu i nie mają przypomnień.");
+    const d = moneyData("2026-11", ukryte);
+    expect(subsReadout(d, monthStats(d))[3].sub).toBe("18.11 · bez przypomnienia");
     const subs = moneyData().subs.subs.map((x) => ({ ...x, remind: x.name !== "Netflix" }));
     expect(dymek({ subs: { ...moneyData().subs, subs } })).toMatch(/nie ma też przypomnienia ani kartki na Dziś/);
   });

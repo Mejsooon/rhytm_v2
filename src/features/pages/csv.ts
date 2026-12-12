@@ -51,14 +51,16 @@ export function parseCsv(text: string): { header: string[]; rows: string[][] } {
   let przecinki = 0;
   let sredniki = 0;
   let wCudzyslowie = false;
+  let poczatekPola = true;
   for (let i = 0; i < tekst.length; i++) {
     const z = tekst[i];
-    // Cudzysłów w środku pola (np. 5") to zwykły znak
+    // Cudzysłów w środku pola (np. 5") to zwykły znak; przed otwierającym mogą stać spacje
     if (z === '"' && wCudzyslowie && tekst[i + 1] === '"') i++;
-    else if (z === '"' && (wCudzyslowie || i === 0 || tekst[i - 1] === "," || tekst[i - 1] === ";")) wCudzyslowie = !wCudzyslowie;
+    else if (z === '"' && (wCudzyslowie || poczatekPola)) wCudzyslowie = !wCudzyslowie;
     else if (!wCudzyslowie && (z === "\n" || z === "\r")) break;
     else if (!wCudzyslowie && z === ",") przecinki++;
     else if (!wCudzyslowie && z === ";") sredniki++;
+    if (z.trim() !== "") poczatekPola = !wCudzyslowie && (z === "," || z === ";");
   }
   const sep = sredniki > przecinki ? ";" : ",";
 
@@ -74,8 +76,10 @@ export function parseCsv(text: string): { header: string[]; rows: string[][] } {
         i++;
       } else if (z === '"') cudzyslow = false;
       else pole += z;
-    } else if (z === '"' && pole === "") cudzyslow = true;
-    else if (z === sep) {
+    } else if (z === '"' && pole.trim() === "") {
+      cudzyslow = true;
+      pole = "";
+    } else if (z === sep) {
       wiersz.push(pole);
       pole = "";
     } else if (z === "\n" || z === "\r") {

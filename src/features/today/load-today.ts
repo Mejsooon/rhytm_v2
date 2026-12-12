@@ -22,6 +22,7 @@ import {
 } from "@/features/habits/load-habits";
 import type { Checks, Habit } from "@/features/habits/model";
 import type { SleepLog } from "@/features/habits/sleep";
+import { SYMBOLE } from "@/features/money/model";
 import { loadSubscriptions, subsTotals, type Subscription } from "@/features/money/subscriptions";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { SportItem } from "@/features/sport/model";
@@ -50,6 +51,8 @@ export type TodayData = {
     timezone: string;
     weekStart: "mon" | "sun";
     clock: "24" | "12";
+    // symbol, np. „zł”
+    currency: string;
     displayName: string | null;
     avatarPath: string | null;
     sleepGoalMin: number;
@@ -110,7 +113,7 @@ export async function loadToday(
   const { data: p, error: blad } = await supabase
     .from("profiles")
     .select(
-      "timezone, week_start, clock, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, height_cm, first_steps, first_steps_hidden, tracked_sports, block_status_since, sleep_bedtime, today_show_renewals",
+      "timezone, week_start, clock, currency, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, height_cm, first_steps, first_steps_hidden, tracked_sports, block_status_since, sleep_bedtime, today_show_renewals",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -122,6 +125,7 @@ export async function loadToday(
     timezone,
     weekStart: startTygodnia,
     clock: p?.clock === "12" ? "12" : "24",
+    currency: SYMBOLE[p?.currency ?? "PLN"] ?? "zł",
     displayName: p?.display_name ?? null,
     avatarPath: p?.avatar_path ?? null,
     sleepGoalMin: p?.sleep_goal_min ?? DOMYSLNY_CEL_SNU_MIN,
@@ -168,6 +172,7 @@ export async function loadToday(
         timezone,
         weekStart: startTygodnia,
         clock: profile.clock,
+        currency: profile.currency,
       },
       today,
       { wszystkieTreningi: true },

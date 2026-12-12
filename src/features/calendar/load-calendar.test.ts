@@ -105,6 +105,7 @@ describe("loadCalendar", () => {
     timezone: "Europe/Warsaw",
     weekStart: "mon" as const,
     clock: "24" as const,
+    currency: "zł",
   };
 
   it("zwraca wybrane bloki, wyjątki, zadania, kategorie i profil", async () => {

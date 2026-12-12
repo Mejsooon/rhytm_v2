@@ -148,6 +148,24 @@ it("data z innego roku ma rok", async () => {
   expect(screen.getByRole("row", { name: /05\.11/ })).not.toHaveTextContent("2026");
 });
 
+it("podobna do ręcznej i nadchodzące odnowienie są odznaczone, ale da się je zaznaczyć", async () => {
+  akcje.loadKnown.mockResolvedValue({ ok: true, known: [znany({ date: "2026-11-14", amount: 4310, description: "Biedronka" })] });
+  // Netflix z makiety odnawia się jutro, 18.11, wstrzymane Disney+ i dalsze odnowienia się nie liczą
+  const user = await wczytaj("Data,Opis,Kwota\n2026-11-15,JMP BIEDRONKA,-43.10\n2026-11-16,NETFLIX.COM,-43.00\n2026-11-17,DISNEY,-37.99");
+  await screen.findByText("historia.csv");
+  await dalej(user);
+  const podobna = await screen.findByRole("checkbox", { name: "Importuj: JMP BIEDRONKA, 15.11" });
+  expect(podobna).not.toBeChecked();
+  expect(podobna).toHaveAccessibleDescription("podobna do wpisu »Biedronka«");
+  const netflix = screen.getByRole("checkbox", { name: "Importuj: NETFLIX.COM, 16.11" });
+  expect(netflix).not.toBeChecked();
+  expect(netflix).toHaveAccessibleDescription("zapisze się jako odnowienie 18.11");
+  expect(screen.getByRole("checkbox", { name: "Importuj: DISNEY, 17.11" })).toBeChecked();
+  await user.click(podobna);
+  await user.click(importuj());
+  expect(akcje.importStatement.mock.calls[0][1].map((w: { description: string }) => w.description)).toEqual(["JMP BIEDRONKA", "DISNEY"]);
+});
+
 it("duży plik pokazuje pierwsze 200 wierszy, ale zapisuje wszystkie", async () => {
   const user = await wczytaj(["Data,Opis,Kwota", ...Array.from({ length: 230 }, (_, i) => `2026-11-05,Zakup ${i},-1.00`)].join("\n"));
   await screen.findByText("historia.csv");
