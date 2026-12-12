@@ -1,5 +1,5 @@
 begin;
-select plan(74);
+select plan(81);
 
 -- Nauka: założenie modułu, zapis kursu z dziennikiem i blokami, cofanie, limit stron i czyszczenie Kosza.
 -- „Teraz” dla bloków podajemy wprost; 2026-12-16 to środa.
@@ -176,15 +176,30 @@ select results_eq(
 select throws_ok(
   $$select public.save_learn_course(current_setting('test.kurs')::uuid, current_setting('test.wersja')::timestamptz, '{"done":1}',
       '{"op":"add","from":1,"to":1,"date":"2026-12-16","minutes":30}', null)$$,
-  '40001', 'course_changed', 'zapis ze starej wersji kursu odrzucony'
+  'P0001', 'course_changed', 'zapis ze starej wersji kursu odrzucony'
 );
 select throws_ok(
   $$select public.save_learn_course(current_setting('test.kurs')::uuid, null, '{"done":1}', null, null)$$,
-  '40001', 'course_changed', 'i zapis bez wersji'
+  'P0001', 'course_changed', 'i zapis bez wersji'
 );
 select public.undo_learn_course(current_setting('test.undo')::jsonb);
 select is(pg_temp.stan(current_setting('test.kurs')::uuid), current_setting('test.przed')::jsonb, 'cofnięcie lekcji oddaje dokładny stan');
 select is((select count(*) from public.learn_lesson_log), 0::bigint, 'bez wpisów w dzienniku');
+
+-- Dwa zapisy: starszego nie da się cofnąć przed nowszym, po kolei tak
+select set_config('test.undo1', pg_temp.zapisz(current_setting('test.kurs')::uuid, '{"done":1}',
+  '{"op":"add","from":1,"to":1,"date":"2026-12-16","minutes":30}', null)::text, true);
+select set_config('test.undo2', pg_temp.zapisz(current_setting('test.kurs')::uuid, '{"done":2}',
+  '{"op":"add","from":2,"to":2,"date":"2026-12-16","minutes":30}', null)::text, true);
+select set_config('test.po', pg_temp.stan(current_setting('test.kurs')::uuid)::text, true);
+select throws_ok(
+  $$select public.undo_learn_course(current_setting('test.undo1')::jsonb)$$,
+  'P0001', 'course_changed', 'cofnięcie starszego zapisu po nowszym odrzucone'
+);
+select is(pg_temp.stan(current_setting('test.kurs')::uuid), current_setting('test.po')::jsonb, 'i niczego nie zmienia');
+select public.undo_learn_course(current_setting('test.undo2')::jsonb);
+select public.undo_learn_course(current_setting('test.undo1')::jsonb);
+select is(pg_temp.stan(current_setting('test.kurs')::uuid), current_setting('test.przed')::jsonb, 'cofnięcie drugiego, potem pierwszego oddaje początek');
 
 -- Kurs ukończony lekcjami → „W trakcie” → ostatnia lekcja jeszcze raz
 select pg_temp.zapisz(current_setting('test.kurs')::uuid, '{"done":10,"status":"fin","finished_on":"2026-12-10"}',
@@ -293,7 +308,7 @@ select results_eq(
   'zostaje przeszłość, a dzisiejsza przyszła godzina znika'
 );
 select is(
-  pg_temp.zapisz(current_setting('test.sql')::uuid, '{}', null, '{"op":"end","now":"2026-12-16T12:00"}') -> 'blocks_before',
+  public.end_learn_blocks(current_setting('test.sql')::uuid, '2026-12-16 12:00'),
   '[]'::jsonb, 'zakończona seria zostaje nietknięta'
 );
 select public.undo_learn_course(current_setting('test.undo')::jsonb);
@@ -326,7 +341,7 @@ select results_eq(
   'seria kończy się po nim, jego zadanie i decyzje zostają'
 );
 select is(
-  pg_temp.zapisz(current_setting('test.sql')::uuid, '{}', null, '{"op":"end","now":"2026-12-16T12:00"}') -> 'blocks_before',
+  public.end_learn_blocks(current_setting('test.sql')::uuid, '2026-12-16 12:00'),
   '[]'::jsonb, 'drugie zakończenie nic nie zmienia'
 );
 select public.undo_learn_course(current_setting('test.undo')::jsonb);
@@ -391,6 +406,42 @@ select results_eq(
 );
 select public.undo_learn_course(current_setting('test.undo')::jsonb);
 select is(pg_temp.stan(current_setting('test.jeden')::uuid), current_setting('test.przed')::jsonb, 'cofnięcie usunięcia kursu oddaje kurs i bloki jednorazowe');
+
+-- Seria w poniedziałki i czwartki: czwartek 24.12 przeniesiony na dziś rano i zrobiony
+select set_config('test.undo1', public.save_learn_course(null, null,
+  jsonb_build_object('title', 'Dwa dni', 'platform', 'Inna', 'lessons', current_setting('test.lekcje')::jsonb, 'status', 'active'), null,
+  '{"op":"start","start_local":"2026-12-07T18:00","duration_min":60,"days":[1,4],"timezone":"Europe/Warsaw","title":"Dwa dni"}')::text, true);
+select set_config('test.dwa', current_setting('test.undo1')::jsonb ->> 'id', true);
+select set_config('test.blok2', current_setting('test.undo1')::jsonb ->> 'block_created', true);
+insert into public.block_exceptions (block_id, user_id, occurrence_date, kind, new_start_local) values
+  (current_setting('test.blok2')::uuid, '00000000-0000-0000-0000-00000000000a', '2026-12-24', 'modified', '2026-12-16 09:00');
+insert into public.block_statuses (block_id, user_id, occurrence_date, status, decided_at) values
+  (current_setting('test.blok2')::uuid, '00000000-0000-0000-0000-00000000000a', '2026-12-24', 'done', now());
+select throws_ok(
+  $$select pg_temp.zapisz(current_setting('test.dwa')::uuid, '{}', null, '{"op":"end"}')$$,
+  '22004', 'now_required', 'zakończenie bez chwili „teraz” odrzucone'
+);
+select set_config('test.undo2', pg_temp.zapisz(current_setting('test.dwa')::uuid, '{}', null, '{"op":"end","now":"2026-12-16T12:00"}')::text, true);
+select results_eq(
+  $$select e.occurrence_date, e.kind, b.recurrence ->> 'until', (select s.status from public.block_statuses as s where s.block_id = b.id)
+    from public.block_exceptions as e join public.blocks as b on b.id = e.block_id
+    where b.id = current_setting('test.blok2')::uuid order by e.occurrence_date$$,
+  $$values ('2026-12-17'::date, 'cancelled'::text, '2026-12-24'::text, 'done'::text), ('2026-12-21', 'cancelled', '2026-12-24', 'done'),
+           ('2026-12-24', 'modified', '2026-12-24', 'done')$$,
+  'odwołane są tylko dni z planu serii przed rozliczonym wystąpieniem'
+);
+select throws_ok(
+  $$select public.undo_learn_course(current_setting('test.undo1')::jsonb)$$,
+  'P0001', 'course_changed', 'nowego kursu zmienionego później nie da się cofnąć'
+);
+select public.undo_learn_course(current_setting('test.undo2')::jsonb);
+select public.undo_learn_course(current_setting('test.undo1')::jsonb);
+select results_eq(
+  $$select (select count(*) from public.learn_courses as c where c.id = current_setting('test.dwa')::uuid),
+      (select count(*) from public.blocks as b where b.id = current_setting('test.blok2')::uuid)$$,
+  $$values (0::bigint, 0::bigint)$$,
+  'po kolei znika kurs i jego blok'
+);
 insert into public.learn_terms (course_id, name, date, start_min) values (current_setting('test.sql')::uuid, 'Egzamin', '2026-12-30', 600);
 select set_config('test.gatunek', (select g.id::text from public.learn_genres as g where g.name = 'Historia'), true);
 

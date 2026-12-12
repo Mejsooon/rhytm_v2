@@ -344,6 +344,10 @@ declare
   v_held date[];
   v_cancel date[];
 begin
+  -- Bez „teraz” porównania dałyby null i część przyszłych bloków zostałaby po cichu
+  if p_now is null then
+    raise exception 'now_required' using errcode = '22004';
+  end if;
   for v_block in
     select b.* from public.blocks as b
     join public.learn_course_blocks as cb on cb.block_id = b.id
@@ -458,20 +462,22 @@ declare
   v_blocks_before jsonb := '[]'::jsonb;
   v_block_created uuid;
   v_titles_before jsonb := '{}'::jsonb;
+  v_saved_at timestamptz;
 begin
   if p_id is null then
     insert into public.learn_courses (title, platform, lessons, done, lesson_min, due, status, finished_on, block_plan)
     select n.title, n.platform, n.lessons, coalesce(n.done, 0), coalesce(n.lesson_min, 30), n.due,
       coalesce(n.status, 'plan'), n.finished_on, n.block_plan
     from jsonb_populate_record(null::public.learn_courses, p_course) as n
-    returning id into v_id;
+    returning id, updated_at into v_id, v_saved_at;
   else
     select c.* into v_old from public.learn_courses as c where c.id = p_id for update;
     if not found then
       raise exception 'course_not_found' using errcode = 'P0002';
     end if;
+    -- Nie 40001: starszy PostgREST sam ponawia transakcję z tym kodem
     if v_old.updated_at is distinct from p_expected then
-      raise exception 'course_changed' using errcode = '40001';
+      raise exception 'course_changed' using errcode = 'P0001';
     end if;
     select coalesce(jsonb_agg(to_jsonb(l)), '[]'::jsonb) into v_log
     from public.learn_lesson_log as l where l.course_id = p_id;
@@ -487,7 +493,7 @@ begin
         deleted_at = n.deleted_at, updated_at = clock_timestamp()
     from jsonb_populate_record(v_old, coalesce(p_course, '{}'::jsonb)) as n
     where c.id = p_id
-    returning c.title into v_title;
+    returning c.title, c.updated_at into v_title, v_saved_at;
 
     if v_title <> v_old.title then
       select coalesce(jsonb_object_agg(b.id::text, b.title), '{}'::jsonb) into v_titles_before
@@ -528,14 +534,15 @@ begin
   end if;
 
   return jsonb_build_object(
-    'id', v_id, 'created', p_id is null, 'before', case when p_id is not null then to_jsonb(v_old) end,
+    'id', v_id, 'created', p_id is null, 'saved_at', v_saved_at, 'before', case when p_id is not null then to_jsonb(v_old) end,
     'log', v_log, 'log_ids', v_log_ids,
     'blocks_before', v_blocks_before, 'block_created', v_block_created, 'titles_before', v_titles_before
   );
 end;
 $$;
 
--- „Cofnij” zapisu kursu: p_undo to wynik save_learn_course
+-- „Cofnij” zapisu kursu: p_undo to wynik save_learn_course. Działa tylko na stanie z tego zapisu; przywraca też
+-- updated_at, więc kolejne zapisy da się cofać po kolei od najnowszego.
 create function public.undo_learn_course(p_undo jsonb)
 returns void
 language plpgsql
@@ -546,7 +553,16 @@ declare
   v_id uuid := (p_undo ->> 'id')::uuid;
   v_item jsonb;
   v_block uuid;
+  v_updated_at timestamptz;
 begin
+  select c.updated_at into v_updated_at from public.learn_courses as c where c.id = v_id for update;
+  if not found then
+    raise exception 'course_not_found' using errcode = 'P0002';
+  end if;
+  if v_updated_at is distinct from (p_undo ->> 'saved_at')::timestamptz then
+    raise exception 'course_changed' using errcode = 'P0001';
+  end if;
+
   delete from public.blocks as b where b.id = (p_undo ->> 'block_created')::uuid;
 
   if (p_undo ->> 'created')::boolean then
@@ -562,9 +578,6 @@ begin
       created_at = o.created_at, updated_at = o.updated_at, deleted_at = o.deleted_at
   from jsonb_populate_record(null::public.learn_courses, p_undo -> 'before') as o
   where c.id = v_id;
-  if not found then
-    raise exception 'course_not_found' using errcode = 'P0002';
-  end if;
 
   delete from public.learn_lesson_log as l where l.course_id = v_id;
   insert into public.learn_lesson_log
