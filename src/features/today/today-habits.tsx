@@ -157,8 +157,7 @@ export function TodayHabits({
                     <TableCell className={cn(TD, "w-7")}>
                       {h.goal ? (
                         <HabitQtyPopover
-                          habit={{ id: h.id, name: h.name, goalQty: h.goal.qty, goalUnit: h.goal.unit }}
-                          date={today}
+                          habit={{ name: h.name, goalQty: h.goal.qty, goalUnit: h.goal.unit }}
                           qty={progress.find((p) => p.habitId === h.id && p.date === today)?.qty ?? 0}
                           done={h.done}
                           trigger={kwadrat}

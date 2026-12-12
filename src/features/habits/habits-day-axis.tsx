@@ -56,7 +56,6 @@ export function HabitsDayAxis({
     return (
       <HabitDayToggle
         habit={a.habit}
-        date={today}
         state={stan}
         onChange={(v) => onChange(a.habit, v)}
         role="checkbox"

@@ -253,6 +253,7 @@ export function TodayView({
     categories: data.categories,
     habits: data.habits,
     checks: data.checks,
+    weekStart: profile.weekStart,
     habitItems: nawykiBlokow,
     sleepLogs: data.sleepLogs,
     sleepGoalMin: profile.sleepGoalMin,
@@ -775,6 +776,7 @@ export function TodayView({
                     occurrences={data.occurrences}
                     habits={data.habits}
                     checks={data.checks}
+                    weekStart={profile.weekStart}
                     categories={data.categories}
                     templates={templateBlocks(data.occurrences, today)}
                     weekdayName={DNI_PELNE[dzien]}

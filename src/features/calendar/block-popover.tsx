@@ -364,12 +364,10 @@ export function BlockPopover({
                   {zIloscia ? (
                     <HabitQtyPopover
                       habit={{
-                        id: habit.id,
                         name: habit.name,
                         goalQty: cel.qty,
                         goalUnit: cel.unit,
                       }}
-                      date={n.date}
                       qty={ilosc}
                       done={done}
                       trigger={pole}

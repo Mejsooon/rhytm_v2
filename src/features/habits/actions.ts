@@ -194,7 +194,7 @@ export async function createHabit(
       // Pominięte dostają wartości domyślne bazy
       icon: dane.icon,
       color: dane.color,
-      // Kolumny tylko przy celu ilościowym, żeby zwykły nawyk zapisał się także przed migracją
+      // Cel tylko przy nawyku ilościowym; zwykły ma puste kolumny
       ...(dane.goal ? { goal_qty: dane.goal.qty, goal_unit: dane.goal.unit } : {}),
     })
     .select("id")
@@ -625,7 +625,7 @@ export async function setHabitCheck(
   habitId: string,
   date: IsoDate,
   done: boolean,
-): Promise<ActionResult> {
+): Promise<ActionResult & { removedQty?: number }> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -690,22 +690,25 @@ export async function setHabitCheck(
     if (bladUsuniecia) return { ok: false, message: BLAD_ZAPISU };
   }
 
-  // Ręczne przełączenie dnia kasuje częściowy postęp (tabela pojawia się z migracją nawyków v2)
+  // Ręczne przełączenie dnia kasuje częściowy postęp; skasowana ilość wraca do wywołującego, żeby „Cofnij” mogło ją oddać
+  let removedQty: number | undefined;
   if (nawyk.goal_qty) {
-    const { error: bladPostepu } = await supabase
+    const { data: usuniete, error: bladPostepu } = await supabase
       .from("habit_progress")
       .delete()
       .eq("habit_id", habitId)
       .eq("date", date)
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      .select("qty");
     if (bladPostepu) return { ok: false, message: BLAD_ZAPISU };
+    removedQty = usuniete?.[0]?.qty;
   }
 
   // Seria liczona po odhaczeniu dzisiejszego dnia (odhaczenie dnia z przeszłości nie daje powiadomienia)
   if (habit && date === dzis) notifyStreak(supabase, user.id, habit, dzis);
 
   revalidateHabits();
-  return { ok: true };
+  return { ok: true, ...(removedQty !== undefined && { removedQty }) };
 }
 
 // Cel ilościowy: pełny cel = odhaczenie, mniej = sam postęp, 0 = nic

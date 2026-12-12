@@ -149,7 +149,6 @@ export function HabitDayPanel({
       {day.text && (
         <HabitDayToggle
           habit={habit}
-          date={date}
           state={day}
           onChange={onChange}
           aria-label={`Zmień ilość: ${day.text}`}

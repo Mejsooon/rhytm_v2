@@ -77,6 +77,7 @@ export function FreeDayBanner({
   occurrences,
   habits,
   checks,
+  weekStart,
   categories,
   templates,
   weekdayName,
@@ -89,6 +90,7 @@ export function FreeDayBanner({
   occurrences: Occurrence[];
   habits: Habit[];
   checks: Checks;
+  weekStart: "mon" | "sun";
   categories: CategoryRow[];
   templates: ReturnType<typeof templateBlocks>;
   // „Wtorek”
@@ -98,7 +100,7 @@ export function FreeDayBanner({
   const router = useRouter();
   // Podpowiedzi liczone raz: po „Na dziś” blok jest już dziś i model by go nie zaproponował, a wiersz ma zostać z „Dodane”
   const [podpowiedzi] = useState(() =>
-    todaySuggestions({ blocks, habits, checks, today, nowMin }).map((s) => ({
+    todaySuggestions({ blocks, habits, checks, weekStart, today, nowMin }).map((s) => ({
       s,
       b: blocks.find((b) => b.key === s.key) ?? null,
       seria: occurrences.find((o) => o.key === s.key)?.recurring ?? false,

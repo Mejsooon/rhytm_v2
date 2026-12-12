@@ -27,13 +27,11 @@ export function dayState(habit: Habit, checks: Checks, progress: HabitQty[], dat
 
 export function HabitDayToggle({
   habit,
-  date,
   state,
   onChange,
   ...props
 }: {
   habit: Habit;
-  date: IsoDate;
   state: ReturnType<typeof dayState>;
   onChange: (value: DayValue) => void;
 } & Omit<ComponentPropsWithoutRef<"button">, "onChange" | "onClick">) {
@@ -49,8 +47,7 @@ export function HabitDayToggle({
   if (!goal || qty === null) return przycisk;
   return (
     <HabitQtyPopover
-      habit={{ id: habit.id, name: habit.name, goalQty: goal.qty, goalUnit: goal.unit }}
-      date={date}
+      habit={{ name: habit.name, goalQty: goal.qty, goalUnit: goal.unit }}
       qty={qty}
       done={done}
       trigger={przycisk}

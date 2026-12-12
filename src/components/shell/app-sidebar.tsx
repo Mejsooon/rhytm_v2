@@ -11,7 +11,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button, FIELD, Kbd } from "@/components/controls";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { setHabitCheck, setHabitPinned } from "@/features/habits/actions";
+import { setHabitCheck, setHabitPinned, setHabitProgress } from "@/features/habits/actions";
 import type { PageSummary } from "@/features/pages/load-pages";
 import { PageIcon } from "@/features/pages/page-icon";
 import { PageMenu } from "@/features/pages/page-menu";
@@ -106,21 +106,23 @@ export function AppSidebar({
     setNadpisane({});
   }
   const zrobiony = (h: { id: string; doneToday: boolean }) => nadpisane[h.id] ?? h.doneToday;
-  // `cofniecie`: wynik „Cofnij” z toastu — bez drugiego toastu
-  async function odhacz(h: { id: string; name: string }, done: boolean, cofniecie = false) {
+  // `cofniecie`: wynik „Cofnij” z toastu — bez drugiego toastu; `qty`: częściowa ilość, którą „Cofnij” przywraca
+  async function odhacz(h: { id: string; name: string }, done: boolean, cofniecie = false, qty?: number) {
     setNadpisane((n) => ({ ...n, [h.id]: done }));
-    const wynik = await setHabitCheck(h.id, today, done).catch(() => null);
+    const zapis: ReturnType<typeof setHabitCheck> =
+      qty === undefined ? setHabitCheck(h.id, today, done) : setHabitProgress(h.id, today, qty);
+    const wynik = await zapis.catch(() => null);
     if (!wynik?.ok) {
       setNadpisane((n) => ({ ...n, [h.id]: !done }));
       toast.error("Nie udało się zapisać. Spróbuj ponownie.", {
-        action: { label: "Ponów", onClick: () => void odhacz(h, done, cofniecie) },
+        action: { label: "Ponów", onClick: () => void odhacz(h, done, cofniecie, qty) },
       });
       return;
     }
     if (!cofniecie) {
       toast(`„${h.name}” ${done ? "odhaczone" : "odznaczone"}`, {
         duration: 6000,
-        action: { label: "Cofnij", onClick: () => void odhacz(h, !done, true) },
+        action: { label: "Cofnij", onClick: () => void odhacz(h, !done, true, done ? wynik.removedQty : undefined) },
       });
     }
     router.refresh();

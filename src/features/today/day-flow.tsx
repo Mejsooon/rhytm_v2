@@ -347,10 +347,8 @@ export function DayFlow({
               <span className="grid place-items-center">
                 {nawyk ? (
                   <PoleNawyku
-                    id={r.habitId!}
                     name={r.title}
                     goal={r.goal ?? null}
-                    date={today}
                     qty={progress.find((p) => p.habitId === r.habitId && p.date === today)?.qty ?? 0}
                     done={zrobionyNawyk}
                     onToggle={(qty) => odhaczNawyk(r.habitId!, today, qty)}
@@ -374,6 +372,13 @@ export function DayFlow({
                 onPointerDown={(e) => {
                   okienkoOtwarte.current =
                     e.currentTarget.closest("li")?.querySelector('[data-pole-nawyku][aria-expanded="true"]') != null;
+                }}
+                // Wciśnięcie, po którym nie ma kliknięcia (wyjazd kursorem, przewijanie), nie może połknąć następnego
+                onPointerLeave={() => {
+                  okienkoOtwarte.current = false;
+                }}
+                onPointerCancel={() => {
+                  okienkoOtwarte.current = false;
                 }}
                 onClick={(e) => {
                   // Nazwa nawyku działa jak jego pole (ilościowy: otwiera okienko). Otwarte okienko zamknęło już samo
@@ -589,18 +594,14 @@ export function DayFlow({
 
 // Pole nawyku (wiersz i lista zadań bloku): zwykły odhacza od razu, ilościowy otwiera okienko z ilością tego dnia
 function PoleNawyku({
-  id,
   name,
   goal,
-  date,
   qty,
   done,
   onToggle,
 }: {
-  id: string;
   name: string;
   goal: { qty: number; unit: string } | null;
-  date: IsoDate;
   qty: number;
   done: boolean;
   onToggle: (qty?: number) => void;
@@ -620,8 +621,7 @@ function PoleNawyku({
   if (!goal) return pole;
   return (
     <HabitQtyPopover
-      habit={{ id, name, goalQty: goal.qty, goalUnit: goal.unit }}
-      date={date}
+      habit={{ name, goalQty: goal.qty, goalUnit: goal.unit }}
       qty={qty}
       done={done}
       trigger={pole}
@@ -637,7 +637,7 @@ function NawykBloku({ item, qty, onToggle }: { item: HabitBlockItem; qty: number
   const cel = habit.goalQty && habit.goalUnit ? { qty: habit.goalQty, unit: habit.goalUnit } : null;
   return (
     <li className={cn("flex items-center gap-2 text-[13px] transition-colors", done && "text-[#a1a1aa]")}>
-      <PoleNawyku id={habit.id} name={habit.name} goal={cel} date={item.date} qty={qty} done={done} onToggle={onToggle} />
+      <PoleNawyku name={habit.name} goal={cel} qty={qty} done={done} onToggle={onToggle} />
       <Link
         href={`/nawyki/${habit.id}`}
         className={cn(

@@ -169,7 +169,6 @@ export function HabitsTable({
                         <td className={cn(TD, "pr-0 pl-6")}>
                           <HabitDayToggle
                             habit={h}
-                            date={today}
                             state={dzis}
                             onChange={(v) => onChange(h, today, v, false)}
                             role="checkbox"
@@ -227,7 +226,6 @@ export function HabitsTable({
                                 <HabitDayToggle
                                   key={d}
                                   habit={h}
-                                  date={d}
                                   state={stan}
                                   onChange={(v) => onChange(h, d, v, d === today)}
                                   title={tekst}
