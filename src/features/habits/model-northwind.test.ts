@@ -3,7 +3,6 @@ import {
   HABIT_COLORS,
   habitColor,
   habitInitials,
-  habitsKpis,
   lastSevenDays,
   weeklyRates,
   type Checks,
@@ -65,27 +64,6 @@ describe("weeklyRates", () => {
   it("pn · śr · pt ma cel 3 w pełnym tygodniu", () => {
     const h = nawyk("r", [dni("2026-10-01", [1, 3, 5])]);
     expect(weeklyRates(h, new Map(), DZIS, "mon", 1)[0].target).toBe(3);
-  });
-});
-
-describe("habitsKpis", () => {
-  const baza = { today: DZIS, weekStart: "mon" as const, range: "week" as const, avgSleepMin: null, prevAvgSleepMin: null, goalMin: 480 };
-  it("brak nawyków: bez NaN, kreski i „brak danych”", () => {
-    const k = habitsKpis({ ...baza, habits: [], checks: new Map() });
-    expect(k).toHaveLength(4);
-    expect(k[0]).toMatchObject({ value: "—", delta: "brak danych" });
-    expect(k[2].value).toBe("—");
-    expect(JSON.stringify(k)).not.toContain("NaN");
-  });
-  it("dziś 1/2 → „zostało 1”; sen z różnicą", () => {
-    const hs = [nawyk("a", [codziennie("2026-11-01")]), nawyk("b", [codziennie("2026-11-01")])];
-    const k = habitsKpis({ ...baza, habits: hs, checks: odh("a", DZIS), avgSleepMin: 445, prevAvgSleepMin: 441 });
-    expect(k[0]).toMatchObject({ value: "1/2", delta: "zostało 1", tone: "eq" });
-    expect(k[3]).toMatchObject({ value: "7:25", unit: "/ 8:00", delta: "+4 min", tone: "up" });
-  });
-  it("miesiąc: etykieta to nazwa miesiąca", () => {
-    const k = habitsKpis({ ...baza, range: "month", habits: [nawyk("a", [codziennie("2026-11-01")])], checks: new Map() });
-    expect(k[2].label).toBe("Listopad");
   });
 });
 

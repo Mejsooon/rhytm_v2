@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/features/calendar/view-range";
 import type { Checks, Habit, ScheduleVersion } from "./model";
-import { dayAxis, dayLead, dueToday, habitReadouts } from "./overview-model";
+import { dayAxis, dayLead, dueToday, habitHistory, habitReadouts } from "./overview-model";
 import type { SleepLog } from "./sleep";
 
 // 2026-11-17 to wtorek
@@ -53,7 +53,7 @@ describe("habitReadouts na danych makiety", () => {
   });
 
   it("Najsłabszy nawyk: najniższa skuteczność z 30 dni", () => {
-    expect(r[1]).toMatchObject({ v: "0", u: "%", sub: "Czytanie · 30 dni" });
+    expect(r[1]).toMatchObject({ v: "0", u: "%", sub: "Czytanie", subEnd: " · 30 dni" });
   });
 
   it("Ten tydzień: porównanie z tymi samymi dniami poprzedniego", () => {
@@ -65,7 +65,7 @@ describe("habitReadouts na danych makiety", () => {
   });
 
   it("Najdłuższa seria: nazwa, długość i pierwszy dzień", () => {
-    expect(r[3]).toMatchObject({ v: "21", u: "dni", sub: "Suplementy · od 28.10" });
+    expect(r[3]).toMatchObject({ v: "21", u: "dni", sub: "Suplementy", subEnd: " · od 28.10" });
     expect(r[3].tip.rows).toEqual([
       { k: "Nawyk", v: "Suplementy" },
       { k: "Dni z rzędu", v: "21" },
@@ -113,7 +113,7 @@ describe("habitReadouts: Dziś z X/tydz., zegar, zakres, seria tygodniowa, archi
     const x = nawyk("X", null, [{ ...tydz, timesPerWeek: 1 }]);
     const ch: Checks = new Map([["X", new Set(["2026-11-04", "2026-11-10", DZIS])]]);
     const r = habitReadouts({ ...baza, habits: [x], checks: ch, sleepLogs: [] });
-    expect(r[3]).toMatchObject({ v: "3", u: "tyg.", sub: "X · od 02.11" });
+    expect(r[3]).toMatchObject({ v: "3", u: "tyg.", sub: "X", subEnd: " · od 02.11" });
   });
 
   it("nawyk z archiwum nie liczy się w Dziś, Najsłabszym, Najdłuższej serii ani na osi", () => {
@@ -127,8 +127,8 @@ describe("habitReadouts: Dziś z X/tydz., zegar, zakres, seria tygodniowa, archi
     ]);
     const r = habitReadouts({ ...baza, habits: [stary, stary2, woda], checks, sleepLogs: [] });
     expect(r[0].v).toBe("1/1");
-    expect(r[1].sub).toBe("Woda · 30 dni");
-    expect(r[3].sub).toMatch(/^Woda · od 16\.11$/);
+    expect(r[1].sub).toBe("Woda");
+    expect(r[3]).toMatchObject({ sub: "Woda", subEnd: " · od 16.11" });
     const o = dayAxis({ habits: [stary, stary2, woda], checks, sleep: null, bedtime: "23:30", today: DZIS, nowMin: 600, weekStart: "mon" });
     expect(o.allDay.map((x) => x.habit.id)).toEqual(["Woda"]);
   });
@@ -271,5 +271,40 @@ describe("dayLead", () => {
       next: "wszystko odhaczone — zostaje tylko sen o 23:30",
     });
     expect(lead([])).toEqual({ left: "Dziś nic nie jest zaplanowane", next: "" });
+  });
+});
+
+describe("habitHistory", () => {
+  const historia = (habits: Habit[], habit: Habit | null, checks: Checks) =>
+    habitHistory({ habits, habit, checks, today: DZIS, weekStart: "mon" });
+  const dzien = (h: ReturnType<typeof historia>, date: string) => h.weeks.flat().find((d) => d.date === date);
+
+  it("wszystkie: średni dzienny udział, także z nawykiem z archiwum", () => {
+    const a = nawyk("A", null, [{ ...codziennie, validFrom: "2026-11-16" }]);
+    const b = nawyk("B", null, [{ ...codziennie, validFrom: "2026-11-16" }, { ...codziennie, validFrom: DZIS, type: "paused" }]);
+    // 16.11: 1 z 2, 17.11: 1 z 1 (B już w archiwum)
+    const h = historia([a, b], null, new Map([["A", new Set(["2026-11-16", DZIS])]]));
+    expect(h.percent).toBe(75);
+    expect(h.weeks).toHaveLength(26);
+    expect(dzien(h, "2026-11-16")).toMatchObject({ level: 2, text: "16.11: 1 z 2 nawyków" });
+    expect(dzien(h, DZIS)).toMatchObject({ level: 4, text: "17.11: 1 z 1 nawyku" });
+    expect(dzien(h, "2026-11-15")).toMatchObject({ level: null, text: "15.11: nie w planie" });
+    expect(dzien(h, "2026-11-18")).toMatchObject({ level: null, text: "18.11: jeszcze przed nami" });
+  });
+
+  it("jeden nawyk: dni z planu, a „X razy w tygodniu” wobec oczekiwanych", () => {
+    const pnSr = nawyk("R", null, [{ validFrom: "2026-11-09", type: "weekdays", weekdays: [1, 3], timesPerWeek: null }]);
+    const h = historia([], pnSr, new Map([["R", new Set(["2026-11-09", "2026-11-16"])]]));
+    expect(h.percent).toBe(67);
+    expect(dzien(h, "2026-11-11")?.text).toBe("11.11: niezrobione");
+    expect(dzien(h, "2026-11-12")?.text).toBe("12.11: nie w planie");
+
+    // 14 dni × 3/7 = 6 oczekiwanych, 3 zrobione
+    const x = nawyk("X", null, [{ validFrom: "2026-11-04", type: "times_per_week", weekdays: [], timesPerWeek: 3 }]);
+    expect(historia([], x, new Map([["X", new Set(["2026-11-05", "2026-11-06", "2026-11-12"])]])).percent).toBe(50);
+  });
+
+  it("bez nawyków nie ma procentu", () => {
+    expect(historia([], null, new Map()).percent).toBeNull();
   });
 });

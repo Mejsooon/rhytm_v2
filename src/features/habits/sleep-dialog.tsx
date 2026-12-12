@@ -20,7 +20,7 @@ import { SLEEP_TAGS, TAG_LABELS } from "./schemas";
 import { nightTitle, sleepMinutes, type SleepLog } from "./sleep";
 import { formatDuration } from "./text";
 
-const SAMOPOCZUCIE = ["Fatalnie", "Słabo", "OK", "Dobrze", "Świetnie"];
+export const SAMOPOCZUCIE = ["Fatalnie", "Słabo", "OK", "Dobrze", "Świetnie"];
 // „wt. 17.11”; poniedziałek w makiecie Nawyków to „pn.”, w Sporcie „pon.”
 const nocKrotko = (d: IsoDate) => dataKrotko(d).replace("pon.", "pn.");
 type Wpis = Omit<SleepLog, "date">;

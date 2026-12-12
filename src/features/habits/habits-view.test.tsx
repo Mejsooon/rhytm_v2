@@ -3,12 +3,15 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { router, toast, akcje } = vi.hoisted(() => ({
-  router: { replace: vi.fn(), refresh: vi.fn() },
+  router: { replace: vi.fn(), refresh: vi.fn(), push: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn(), success: vi.fn() }),
   akcje: {
     setHabitCheck: vi.fn(),
     setHabitProgress: vi.fn(),
     setHabitPinned: vi.fn(),
+    setHabitReminder: vi.fn(),
+    createHabit: vi.fn(),
+    saveSleepLog: vi.fn(),
     setHabitArchived: vi.fn(),
     undoHabitArchive: vi.fn(),
     deleteHabit: vi.fn(),
@@ -273,5 +276,95 @@ describe("menu wiersza i okna", () => {
     expect(sen.getByText("8:00")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "30 dni" }));
     expect(sen.getByText("7:00")).toBeInTheDocument();
+  });
+});
+
+describe("sen, wniosek i pusty stan", () => {
+  const noc = (date: string, wokeAt = "07:00") => ({ date, sleptAt: "23:00", wokeAt, wakeups: null, feeling: null, tags: [], note: null });
+  // 12 nocy: po sześciu wieczorach z „Czytaniem” sen trwa godzinę dłużej
+  const zWnioskiem = (zmiany: Partial<HabitsPageData> = {}) => {
+    const daty = Array.from({ length: 12 }, (_, i) => String(17 - i).padStart(2, "0"));
+    return dane({
+      sleepBedtime: "23:00",
+      checks: daty.slice(0, 6).map((d) => ({ habitId: "h2", date: `2026-11-${String(Number(d) - 1).padStart(2, "0")}` })),
+      sleepLogs: daty.map((d, i) => noc(`2026-11-${d}`, i < 6 ? "08:00" : "07:00")),
+      ...zmiany,
+    });
+  };
+  const wybranaNoc = () => within(screen.getByRole("dialog")).getByRole("radio", { checked: true, name: /\d+\.11$/ });
+
+  it("klik w pusty słupek otwiera okno z tą nocą, także starszą", async () => {
+    pokaz(dane({ sleepLogs: [noc("2026-11-17")] }));
+    await userEvent.click(screen.getByRole("button", { name: /^Noc na 6\.11: brak wpisu/ }));
+    expect(screen.getByRole("dialog", { name: "Wpis snu" })).toBeInTheDocument();
+    expect(wybranaNoc()).toHaveAccessibleName("pt. 6.11");
+  });
+
+  it("słupek działa z klawiatury i otwiera zapisaną noc do edycji", async () => {
+    pokaz(dane({ sleepLogs: [noc("2026-11-16")] }));
+    screen.getByRole("button", { name: /^Noc na 16\.11: 8:00 h/ }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("dialog", { name: "Edytuj wpis snu" })).toBeInTheDocument();
+  });
+
+  it("„Nowy wpis” przy zapisanej dzisiejszej nocy otwiera najnowszą noc bez wpisu", async () => {
+    pokaz(dane({ sleepLogs: [noc("2026-11-17"), noc("2026-11-15")] }));
+    await userEvent.click(screen.getByRole("button", { name: "Nowy wpis" }));
+    expect(screen.getByRole("dialog", { name: "Wpis snu" })).toBeInTheDocument();
+    expect(wybranaNoc()).toHaveAccessibleName("pn. 16.11");
+  });
+
+  it("jedna noc: panel snu bez NaN, a bez dzisiejszej „Zapisz sen”", () => {
+    const { container } = pokaz(dane({ sleepLogs: [noc("2026-11-16")] }));
+    expect(container).not.toHaveTextContent(/NaN|Infinity/);
+    expect(screen.getByRole("button", { name: "Zapisz sen" })).toBeInTheDocument();
+  });
+
+  it("„Cofnij” po „Przypomnij” przywraca starą godzinę", async () => {
+    pokaz(zWnioskiem());
+    await userEvent.click(screen.getByRole("button", { name: "Przypomnij o 22:30" }));
+    expect(akcje.setHabitReminder).toHaveBeenLastCalledWith("h2", "22:30");
+    expect(toast).toHaveBeenCalledTimes(1);
+    await cofnij();
+    expect(akcje.setHabitReminder).toHaveBeenLastCalledWith("h2", "21:30");
+  });
+
+  it("przy wyłączonych powiadomieniach toast prowadzi do Ustawień", async () => {
+    pokaz(zWnioskiem({ habitPushOn: false }));
+    await userEvent.click(screen.getByRole("button", { name: "Przypomnij o 22:30" }));
+    await cofnij();
+    expect(router.push).toHaveBeenCalledWith("/ustawienia/powiadomienia");
+  });
+
+  it("nawyk, który ma już tę godzinę, nie dostaje przycisku", () => {
+    pokaz(zWnioskiem({ habits: [nawyk("h2", "Czytanie", { remindAt: "22:30" })] }));
+    expect(screen.getByRole("button", { name: "Skąd to wiem?" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Przypomnij o/ })).not.toBeInTheDocument();
+  });
+
+  it("podpowiedź z pustego stanu wypełnia okno", async () => {
+    pokaz(dane({ habits: [], checks: [] }));
+    await userEvent.click(screen.getByRole("button", { name: "Medytacja 10 min" }));
+    const okno = within(screen.getByRole("dialog", { name: "Nowy nawyk" }));
+    expect(okno.getByDisplayValue("Medytacja 10 min")).toBeInTheDocument();
+    expect(okno.getByRole("radio", { name: "Liść" })).toBeChecked();
+  });
+
+  it("historia: czwarty nawyk jest pod „Więcej”, a przypięty wśród zakładek", async () => {
+    pokaz(dane({ habits: [nawyk("a", "A1"), nawyk("b", "B1"), nawyk("c", "C1"), nawyk("d", "D1", { pinned: true })], checks: [] }));
+    const historia = within(screen.getByRole("region", { name: /Historia nawyków/ }));
+    expect(historia.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Wszystkie", "D1", "A1", "B1"]);
+    await userEvent.click(historia.getByRole("button", { name: "Więcej" }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: "C1" }));
+    expect(historia.getByText("dni z odhaczonym nawykiem")).toBeInTheDocument();
+  });
+
+  it("odhaczenie z klawiatury w „Do zrobienia” nie gubi fokusu", async () => {
+    pokaz();
+    await userEvent.click(screen.getByRole("tab", { name: /Do zrobienia/ }));
+    pole("Czytanie").focus();
+    await userEvent.keyboard(" ");
+    await vi.waitFor(() => expect(document.activeElement).toContainElement(screen.getByRole("tab", { name: /Do zrobienia/ })));
+    expect(document.body).not.toHaveFocus();
   });
 });

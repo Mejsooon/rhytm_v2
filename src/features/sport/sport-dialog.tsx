@@ -34,22 +34,20 @@ export const KROK = "size-8 rounded-[8px] border-[#e4e4e7] p-0 text-base font-no
 export const BTN = "h-9 border-black/10 bg-white px-4 hover:bg-[#f4f4f5] hover:text-foreground";
 
 // „Cofnij” woła serwer i odświeża ekran; bez `cofnij` sam komunikat
+// `inny`: dodatkowy przycisk obok „Cofnij”
 export function useUndoToast() {
   const router = useRouter();
-  return (tekst: string, cofnij?: () => Promise<ActionResult>) =>
-    void toast(
-      tekst,
-      cofnij && {
-        action: {
-          label: "Cofnij",
-          onClick: async () => {
-            const w = await cofnij().catch(() => null);
-            if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
-            router.refresh();
-          },
-        },
+  return (tekst: string, cofnij?: () => Promise<ActionResult>, inny?: { label: string; onClick: () => void }) => {
+    const przycisk = cofnij && {
+      label: "Cofnij",
+      onClick: async () => {
+        const w = await cofnij().catch(() => null);
+        if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
+        router.refresh();
       },
-    );
+    };
+    toast(tekst, inny ? { action: inny, cancel: przycisk } : przycisk && { action: przycisk });
+  };
 }
 
 // Zapis okna: jeden naraz, po odroczonych usunięciach (`flush`: false = nie udały się i komunikat już był, wynik null).

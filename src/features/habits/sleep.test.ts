@@ -5,9 +5,10 @@ import {
   sleepStats,
   sleepSummary,
   nightLog,
+  nightToLog,
+  sleepRegularity,
   type SleepLog,
 } from "./sleep";
-import { inSleepWindow, sleepRegularity } from "./sleep";
 
 describe("sleepMinutes", () => {
   it("liczy przez północ i zwraca null dla równych godzin", () => {
@@ -73,12 +74,10 @@ describe("sleepStats", () => {
   });
 });
 
-describe("regularność i okno snu", () => {
+describe("regularność", () => {
   it("godziny po obu stronach północy leżą obok siebie", () => {
     expect(sleepRegularity(["23:30", "00:30"])).toBe(30);
     expect(sleepRegularity([])).toBeNull();
-    expect(inSleepWindow("00:10", "23:45")).toBe(true);
-    expect(inSleepWindow("23:00", "23:45")).toBe(false);
   });
 });
 
@@ -94,5 +93,11 @@ describe("zakres 7 dni i nightLog", () => {
   it("nightLog zwraca tylko wpis z dzisiejszą datą pobudki", () => {
     expect(nightLog([wpis("2026-11-16")], "2026-11-17")).toBeNull();
     expect(nightLog([wpis("2026-11-16"), wpis("2026-11-17")], "2026-11-17")?.date).toBe("2026-11-17");
+  });
+
+  it("„Nowy wpis”: najnowsza noc bez wpisu z trzech ostatnich, a gdy wszystkie są — dzisiejsza", () => {
+    expect(nightToLog([], "2026-11-17")).toBe("2026-11-17");
+    expect(nightToLog([wpis("2026-11-17"), wpis("2026-11-15")], "2026-11-17")).toBe("2026-11-16");
+    expect(nightToLog(["2026-11-17", "2026-11-16", "2026-11-15"].map(wpis), "2026-11-17")).toBe("2026-11-17");
   });
 });

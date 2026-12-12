@@ -10,7 +10,7 @@ export type SleepInsight =
   | { state: "ready"; habit: Habit; withMin: number; withoutMin: number; withN: number; withoutN: number; diffMin: number; nights: number };
 
 // Progi (spec, „Zachowania…” 6)
-const MIN_NIGHTS = 10;
+export const MIN_NIGHTS = 10;
 const MIN_GROUP = 3;
 const MIN_DIFF = 10;
 const WINDOW = 30;

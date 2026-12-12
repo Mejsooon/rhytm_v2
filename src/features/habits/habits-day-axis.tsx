@@ -63,7 +63,7 @@ export function HabitsDayAxis({
         aria-checked={a.done}
         aria-label={pora ? `${nazwa} (${pora})` : nazwa}
         className={cn(
-          "pointer-events-auto inline-flex h-[30px] max-w-[300px] cursor-pointer items-center gap-[7px] rounded-md border bg-white pr-2.5 pl-[7px] text-sm whitespace-nowrap text-[#18181b] shadow-[0_1px_2px_rgba(0,0,0,.04)] transition-[background-color,border-color,color,transform] duration-150 outline-none hover:-translate-y-px hover:bg-[#fafafa] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3f7350]",
+          "pointer-events-auto inline-flex h-[30px] max-w-[300px] cursor-pointer items-center gap-[7px] rounded-md border bg-white pr-2.5 pl-[7px] text-sm whitespace-nowrap text-[#18181b] shadow-[0_1px_2px_rgba(0,0,0,.04)] transition-[background-color,border-color,color,translate] duration-150 outline-none hover:-translate-y-px hover:bg-[#fafafa] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3f7350]",
           a.done
             ? "border-[#cfe3d5] bg-[#f1f6f2] text-[#2f5239] hover:bg-[#f1f6f2]"
             : a.late

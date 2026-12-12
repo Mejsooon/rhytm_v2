@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Habit } from "./model";
-import { archivedChoices, describeSchedule, formatDuration, streakLabel } from "./text";
+import { archivedChoices, describeSchedule, formatDuration, streakLabel, streakUnit } from "./text";
 
 describe("describeSchedule", () => {
   it("teksty jak w makietach", () => {
@@ -76,4 +76,10 @@ describe("archivedChoices", () => {
       { id: "b", name: "b", note: "1 odhaczenie, najdłuższa seria 1 dzień" },
     ]);
   });
+});
+
+it("streakUnit: dni, razy i tygodnie wg harmonogramu", () => {
+  expect([0, 1, 2].map((n) => streakUnit("daily", n))).toEqual(["dni", "dzień", "dni"]);
+  expect([1, 5].map((n) => streakUnit("weekdays", n))).toEqual(["raz", "razy"]);
+  expect(streakUnit("times_per_week", 1)).toBe("tyg.");
 });

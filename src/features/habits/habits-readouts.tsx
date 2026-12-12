@@ -53,7 +53,12 @@ function Karta({ r, last }: { r: HabitReadout; last: boolean }) {
             </span>
           )}
           {/* Sam podpis bez drugiej linijki jest ciemniejszy, jak w makiecie */}
-          {r.sub && <span className={r.note || r.tri ? "truncate text-xs leading-5 text-[#8a8a86]" : OPIS}>{r.sub}</span>}
+          {r.sub && (
+            <span className={cn("flex min-w-0", r.note || r.tri ? "text-xs leading-5 text-[#8a8a86]" : OPIS)}>
+              <span className="truncate">{r.sub}</span>
+              {r.subEnd && <span className="flex-none whitespace-pre">{r.subEnd}</span>}
+            </span>
+          )}
         </div>
       </TooltipTrigger>
       <TooltipContent

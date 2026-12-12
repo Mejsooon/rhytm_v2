@@ -1,8 +1,8 @@
 "use client";
 
 // Ekran „Nawyki i sen” (CMHabits): pasek górny, nagłówek z zakresem, odczyt sześciu liczb, oś dnia, tabela nawyków
-// i historia, po prawej sen. Tu jest cały stan: zegar, odhaczenia, okna, usuwanie i komunikaty z „Cofnij”.
-import { useEffect, useRef, useState } from "react";
+// i historia, po prawej noc, wniosek i sen. Tu jest cały stan: zegar, odhaczenia, okna, usuwanie i komunikaty z „Cofnij”.
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Moon, Plus } from "lucide-react";
@@ -13,26 +13,30 @@ import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useDeferredDelete } from "@/features/calendar/use-deferred-delete";
+import { hhmm, parseHour } from "@/features/sport/model";
 import { useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { useSportClock } from "@/features/sport/use-sport-clock";
 import { dataKrotko } from "@/features/sport/week-model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { deleteHabit, setHabitArchived, setHabitPinned, undoHabitArchive } from "./actions";
+import { deleteHabit, setHabitArchived, setHabitPinned, setHabitReminder, undoHabitArchive } from "./actions";
 import { dayState } from "./habit-day-toggle";
 import { HabitDialog } from "./habit-dialog";
 import { HabitHeatmap } from "./habit-heatmap";
 import { formatQty } from "./habit-qty-popover";
 import { HabitsDayAxis } from "./habits-day-axis";
+import { HabitsEmpty, type HabitPreset } from "./habits-empty";
 import { HabitsReadouts } from "./habits-readouts";
+import { InsightPanel, LastNight } from "./habits-side";
 import { HabitsTable } from "./habits-table";
+import { sleepInsight } from "./insight";
 import type { HabitsPageData } from "./load-habits";
 import { archivedSince, canCheck, type Habit } from "./model";
-import { dayAxis, dayLead, habitReadouts } from "./overview-model";
-import { nightLog, type HabitRange } from "./sleep";
-import { SleepCard } from "./sleep-card";
+import { dayAxis, dayLead, dueToday, habitReadouts } from "./overview-model";
+import { nightLog, nightToLog, type HabitRange } from "./sleep";
 import { SleepDialog } from "./sleep-dialog";
+import { SleepPanel } from "./sleep-panel";
 import { archivedChoices } from "./text";
 import { useHabitsStore, type DayValue } from "./use-habits-store";
 
@@ -48,7 +52,7 @@ export function HabitsView({
   data: HabitsPageData;
   // Zakładka „sen” (?tab=sen); web pokazuje wszystko naraz, więc adres tylko ją zachowuje
   initialTab: "sen" | null;
-  // Okno do otwarcia od razu (?nowy=nawyk|sen); „sen” otwiera wpis na dziś
+  // Okno do otwarcia od razu (?nowy=nawyk|sen), to samo co „Dodaj nawyk” i „Wpis snu”
   openOnLoad: "nawyk" | "sen" | null;
 }) {
   const { today, weekStart, clock } = data;
@@ -71,26 +75,33 @@ export function HabitsView({
   const naDzisTeraz = aktywne.filter((h) => h.showOnToday).length;
   const pusto = habits.length === 0 && data.sleepLogs.length === 0;
 
-  // Otwarte okno: nowy nawyk, edycja nawyku albo wpis snu z datą pobudki (okno samo znajdzie wpis z tego dnia)
+  // Otwarte okno: nowy nawyk (pusty albo z podpowiedzi), edycja nawyku albo wpis snu z datą pobudki (okno samo znajdzie wpis z tego dnia)
   const [okno, setOkno] = useState<
-    { rodzaj: "nawyk"; habit?: Habit } | { rodzaj: "sen"; date: IsoDate } | null
+    { rodzaj: "nawyk"; habit?: Habit; preset?: HabitPreset } | { rodzaj: "sen"; date: IsoDate } | null
   >(null);
-  const { replace } = useRouter();
+  const { push, replace } = useRouter();
+
+  const { flush } = odroczone;
+  const onNewHabit = useCallback(
+    (preset?: HabitPreset) => {
+      // Usuwany nawyk nie może zajmować miejsca w limicie nowego
+      void flush();
+      setOkno({ rodzaj: "nawyk", preset });
+    },
+    [flush],
+  );
+  const onNight = useCallback((date: IsoDate) => setOkno({ rodzaj: "sen", date }), []);
+  const nowaNoc = nightToLog(data.sleepLogs, today);
 
   // ?nowy=nawyk|sen: otwieramy okno (także gdy widok już działa), a potem czyścimy adres,
   // żeby odświeżenie ani „wstecz” nie otwierały go drugi raz; pozostałe parametry (tab) zostają.
   useEffect(() => {
     if (!openOnLoad) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- otwarcie okna jest reakcją na parametr adresu
-    setOkno(openOnLoad === "nawyk" ? { rodzaj: "nawyk" } : { rodzaj: "sen", date: today });
+    if (openOnLoad === "nawyk") onNewHabit();
+    else onNight(nowaNoc);
     replace(initialTab ? `/nawyki?tab=${initialTab}` : "/nawyki");
-  }, [openOnLoad, initialTab, today, replace]);
-  const onNewHabit = () => {
-    // Usuwany nawyk nie może zajmować miejsca w limicie nowego
-    void odroczone.flush();
-    setOkno({ rodzaj: "nawyk" });
-  };
-  const onNewSleep = (date: IsoDate = today) => setOkno({ rodzaj: "sen", date });
+  }, [openOnLoad, initialTab, nowaNoc, onNewHabit, onNight, replace]);
   const zamknijOkno = (otwarte: boolean) => {
     if (otwarte) return;
     setOkno(null);
@@ -107,7 +118,10 @@ export function HabitsView({
     const zapisz = (v: DayValue) => {
       setOdbicie(id);
       void save(h.id, date, v).then((ok) => {
-        if (!ok) toast.dismiss(id);
+        if (ok) return;
+        toast.dismiss(id);
+        // Powrót do poprzedniego stanu nie jest odhaczeniem, więc się nie odbija
+        setOdbicie((o) => (o === id ? null : o));
       });
     };
     zapisz(value);
@@ -136,6 +150,8 @@ export function HabitsView({
   async function archiwizuj(h: Habit) {
     const wynik = await setHabitArchived(h.id, true).catch(() => null);
     if (!wynik?.ok) return void toast.error(wynik?.message ?? BLAD_ZAPISU);
+    // Wiersz zaraz zniknie razem z przyciskiem menu, który ma teraz fokus
+    if (tabela.current?.contains(document.activeElement)) tabela.current.focus({ preventScroll: true });
     undoToast(`Zarchiwizowano „${h.name}”`, () => undoHabitArchive(h.id, wynik.undo));
   }
 
@@ -143,6 +159,20 @@ export function HabitsView({
     const wynik = await setHabitPinned(h.id, !h.pinned).catch(() => null);
     if (!wynik?.ok) return void toast.error(wynik?.message ?? BLAD_ZAPISU);
     undoToast(`${h.pinned ? "Odpięto" : "Przypięto"} „${h.name}”`, () => setHabitPinned(h.id, h.pinned ?? false));
+  }
+
+  // Wniosek proponuje przypomnienie pół godziny przed porą snu
+  const przypomnienie = hhmm(((parseHour(bedtime) ?? 1380) + 1410) % 1440);
+  async function przypomnij(h: Habit) {
+    const wynik = await setHabitReminder(h.id, przypomnienie).catch(() => null);
+    if (!wynik?.ok) return void toast.error(wynik?.message ?? BLAD_ZAPISU);
+    const tekst = `Przypomnienie o ${formatClockTime(Number(przypomnienie.slice(0, 2)), Number(przypomnienie.slice(3)), clock)}: „${h.name}”`;
+    const cofnij = () => setHabitReminder(h.id, h.remindAt);
+    if (data.habitPushOn) return undoToast(tekst, cofnij);
+    undoToast(`${tekst}. Powiadomienia o nawykach są wyłączone.`, cofnij, {
+      label: "Ustawienia",
+      onClick: () => push("/ustawienia/powiadomienia"),
+    });
   }
 
   const noc = nightLog(data.sleepLogs, today);
@@ -159,6 +189,7 @@ export function HabitsView({
     range: zakres,
     goalMin: data.sleepGoalMin,
   });
+  const wniosek = sleepInsight(habits, checks, data.sleepLogs, today);
 
   return (
     <>
@@ -180,12 +211,12 @@ export function HabitsView({
               <Button
                 variant="outline"
                 className="gap-1.5 border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4"
-                onClick={() => onNewSleep()}
+                onClick={() => onNight(nowaNoc)}
               >
                 <Moon aria-hidden="true" className="size-[15px]" />
                 Wpis snu
               </Button>
-              <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={onNewHabit}>
+              <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => onNewHabit()}>
                 <Plus aria-hidden="true" className="size-[15px]" />
                 Dodaj nawyk
               </Button>
@@ -226,7 +257,7 @@ export function HabitsView({
           </div>
 
           {pusto ? (
-            <HabitsEmpty onNewHabit={onNewHabit} onNewSleep={() => onNewSleep()} />
+            <HabitsEmpty goalMin={data.sleepGoalMin} clock={clock} onNewHabit={onNewHabit} onNewSleep={() => onNight(nowaNoc)} />
           ) : (
             <>
               <div className={cn("[animation-delay:40ms]", WEJSCIE)}>
@@ -259,8 +290,12 @@ export function HabitsView({
                       clock={clock}
                       pop={odbicie}
                       onPopEnd={() => setOdbicie(null)}
-                      onChange={zmien}
-                      onNew={onNewHabit}
+                      onChange={(h, date, v, cicho) => {
+                        zmien(h, date, v, cicho);
+                        // Odhaczony wiersz znika z „Do zrobienia” razem z fokusem
+                        window.setTimeout(() => document.activeElement === document.body && tabela.current?.focus({ preventScroll: true }));
+                      }}
+                      onNew={() => onNewHabit()}
                       onEdit={(habit) => setOkno({ rodzaj: "nawyk", habit })}
                       onArchive={(h) => void archiwizuj(h)}
                       onDelete={(h) => {
@@ -271,17 +306,27 @@ export function HabitsView({
                       onPin={(h) => void przypnij(h)}
                     />
                   </div>
-                  <HabitHeatmap habits={habits} checks={checks} today={today} weekStart={weekStart} />
+                  <div className={cn("[animation-delay:160ms]", WEJSCIE)}>
+                    <HabitHeatmap habits={habits} checks={checks} today={today} weekStart={weekStart} />
+                  </div>
                 </div>
-                <aside className="min-w-0">
-                  <SleepCard
-                    sleepLogs={data.sleepLogs}
-                    today={today}
-                    goalMin={data.sleepGoalMin}
-                    bedtime={bedtime}
-                    clock={clock}
-                    onOpenLast={(log) => onNewSleep(log.date)}
-                  />
+                <aside className="flex min-w-0 flex-col gap-4">
+                  <div className={cn("[animation-delay:100ms]", WEJSCIE)}>
+                    <LastNight log={noc} today={today} bedtime={bedtime} clock={clock} onEdit={() => onNight(today)} onNew={() => onNight(nowaNoc)} />
+                  </div>
+                  <div className={cn("[animation-delay:140ms]", WEJSCIE)}>
+                    <InsightPanel
+                      insight={wniosek}
+                      goalMin={data.sleepGoalMin}
+                      remindAt={przypomnienie}
+                      clock={clock}
+                      pending={wniosek.state === "ready" && dueToday(wniosek.habit, checks, today, weekStart) && !checks.get(wniosek.habit.id)?.has(today)}
+                      onRemind={przypomnij}
+                    />
+                  </div>
+                  <div className={cn("[animation-delay:180ms]", WEJSCIE)}>
+                    <SleepPanel logs={data.sleepLogs} today={today} range={zakres} goalMin={data.sleepGoalMin} bedtime={bedtime} clock={clock} onNight={onNight} />
+                  </div>
                 </aside>
               </div>
             </>
@@ -294,6 +339,7 @@ export function HabitsView({
           open
           onOpenChange={zamknijOkno}
           habit={okno.habit}
+          preset={okno.preset}
           weekStart={weekStart}
           clock={clock}
           today={today}
@@ -316,42 +362,5 @@ export function HabitsView({
         />
       )}
     </>
-  );
-}
-
-// Nowe konto (S2HabitsEmpty)
-function HabitsEmpty({
-  onNewHabit,
-  onNewSleep,
-}: {
-  onNewHabit: () => void;
-  onNewSleep: () => void;
-}) {
-  return (
-    <div className="flex max-w-[640px] flex-col items-start gap-4 py-10 text-left">
-      <h2 className="m-0 text-xl font-semibold">Dodaj pierwszy nawyk albo wpis snu</h2>
-      <p className="m-0 text-muted-foreground">
-        Nawyki odhaczasz na ekranie Dziś. Sen zapisujesz rano: wystarczą godziny zaśnięcia i wstania.
-      </p>
-      <div className="flex gap-2">
-        <Button onClick={onNewHabit}>
-          Dodaj nawyk
-        </Button>
-        <Button variant="outline" onClick={onNewSleep}>Zapisz sen</Button>
-      </div>
-      <section aria-label="Co tu zobaczysz" className="mt-6 flex w-full flex-col gap-3 rounded-lg border border-dashed border-black/[.14] p-5 text-left">
-        <span className="text-xs font-medium text-muted-foreground">Co tu zobaczysz</span>
-        {[
-          ["Heatmapa nawyków", "Dni z celem w kalendarzu 30 dni, 3 mies., 6 mies. i roku"],
-          ["Sen", "Średnia długość, regularność i noce z celem"],
-          ["Przypomnienia", "Push o wybranej godzinie, w dni, w które nawyk obowiązuje"],
-        ].map(([t, o]) => (
-          <div key={t}>
-            <b className="font-medium">{t}</b>
-            <p className="m-0 text-muted-foreground">{o}</p>
-          </div>
-        ))}
-      </section>
-    </div>
   );
 }

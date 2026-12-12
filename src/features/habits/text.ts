@@ -6,6 +6,7 @@ import {
   totalChecks,
   type Checks,
   type Habit,
+  type ScheduleType,
   type ScheduleVersion,
 } from "./model";
 
@@ -36,6 +37,23 @@ export function streakLabel(streak: {
 }): string {
   if (streak.unit === "weeks") return `${streak.value} tyg.`;
   return streak.value === 1 ? "1 dzień" : `${streak.value} dni`;
+}
+
+// Jednostka serii w tabeli i odczycie: „dni” codziennie, „razy” w wybrane dni, „tyg.” przy X razy w tygodniu
+export function streakUnit(type: ScheduleType | undefined, value: number): string {
+  if (type === "times_per_week") return "tyg.";
+  if (type === "weekdays") return value === 1 ? "raz" : "razy";
+  return value === 1 ? "dzień" : "dni";
+}
+
+// Cel snu: „8 h”, „7:30 h”
+export function goalLabel(goalMin: number): string {
+  return goalMin % 60 === 0 ? `${goalMin / 60} h` : `${formatDuration(goalMin)} h`;
+}
+
+// Data na wykresach: „4.11”
+export function shortDate(date: IsoDate): string {
+  return `${Number(date.slice(8))}.${date.slice(5, 7)}`;
 }
 
 // Nawyki z archiwum dla okna nowego nawyku: „78 odhaczeń, najdłuższa seria 19 dni”

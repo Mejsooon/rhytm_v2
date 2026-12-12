@@ -12,6 +12,7 @@ import { BlockDialog, type BlockDialogInitial } from "@/features/calendar/block-
 import { HabitDialog } from "@/features/habits/habit-dialog";
 import { activeSeries } from "@/features/habits/block-items";
 import { archivedSince } from "@/features/habits/model";
+import { nightToLog } from "@/features/habits/sleep";
 import { SleepDialog } from "@/features/habits/sleep-dialog";
 import { archivedChoices } from "@/features/habits/text";
 import { ActivityDialog } from "@/features/sport/activity-dialog";
@@ -127,7 +128,7 @@ export function AddDialogs({
         <SleepDialog
           open
           onOpenChange={(otwarte) => !otwarte && zamknij()}
-          date={today}
+          date={nightToLog(data.sleepLogs, today)}
           logs={data.sleepLogs}
           goalMin={profile.sleepGoalMin}
           clock={profile.clock}

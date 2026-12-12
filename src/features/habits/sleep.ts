@@ -112,11 +112,6 @@ export function sleepRegularity(times: string[]): number | null {
   );
 }
 
-// Zaśnięcie „w oknie”: najwyżej 30 min od pory snu
-export function inSleepWindow(sleptAt: string, bedtime: string): boolean {
-  return Math.abs(bedtimeOffset(sleptAt) - bedtimeOffset(bedtime)) <= 30;
-}
-
 // Słupki „Pory snu”: początek (minuty od południa, jak bedtimeOffset) i długość; brak wpisu = null
 export function sleepTimeBars(
   logs: SleepLog[],
@@ -160,17 +155,17 @@ export function sleepSummary(
   return { avg, metGoal, nights: zasniecia.length, regularity, avgSleptAt, avgWokeAt };
 }
 
-// Średnia długość snu z wpisów w [od, do] (daty włącznie); null bez wpisów
-export function averageSleep(logs: SleepLog[], od: IsoDate, doo: IsoDate): number | null {
-  const minuty = logs.flatMap((l) => {
-    if (l.date < od || l.date > doo) return [];
-    const m = sleepMinutes(l.sleptAt, l.wokeAt);
-    return m === null ? [] : [m];
-  });
-  return minuty.length === 0 ? null : Math.round(minuty.reduce((a, b) => a + b, 0) / minuty.length);
-}
-
 // Ostatnia noc: wpis z dzisiejszą datą pobudki; bez niego null (nie starsza noc)
 export function nightLog(logs: SleepLog[], date: IsoDate): SleepLog | null {
   return logs.find((l) => l.date === date) ?? null;
+}
+
+// „Nowy wpis”: najnowsza z trzech ostatnich nocy bez wpisu, a gdy wszystkie są zapisane — edycja dzisiejszej
+export function nightToLog(logs: SleepLog[], today: IsoDate): IsoDate {
+  return [today, addDays(today, -1), addDays(today, -2)].find((d) => nightLog(logs, d) === null) ?? today;
+}
+
+// Noc z datą pobudki: „16/17.11”
+export function nightDates(date: IsoDate): string {
+  return `${addDays(date, -1).slice(8)}/${date.slice(8)}.${date.slice(5, 7)}`;
 }

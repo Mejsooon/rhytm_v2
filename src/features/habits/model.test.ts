@@ -6,7 +6,6 @@ import {
   dayStats,
   heatmapWeeks,
   isPlanned,
-  last30Comparison,
   longestStreak,
   scheduleOn,
   successRate30,
@@ -370,7 +369,7 @@ describe("serie", () => {
   });
 });
 
-describe("successRate30 / last30Comparison", () => {
+describe("successRate30", () => {
   it("X/tydz.: 15 odhaczeń w 30 dniach przy 3×/tydz. = 100 (obcięte)", () => {
     const h = nawyk("t", [razyWTyg("2026-09-01", 3)]);
     const daty = dni("2026-10-19", 30).filter((_, i) => i % 2 === 0); // 15 dat
@@ -420,48 +419,6 @@ describe("successRate30 / last30Comparison", () => {
       ["t", new Set(["2026-11-12", "2026-11-16"])],
     ]);
     expect(successRate30(h2, checks2, DZIS)).toBe(50);
-  });
-
-  it("średnia z nieokrąglonych proporcji dnia", () => {
-    // 3 nawyki od 15.11: 15.11 i 16.11 po 1/3, 17.11 3/3.
-    // Z zaokrąglonych procentów (33+33+100)/3 = 55,3 → 55; z proporcji 55,6 → 56
-    const hs = ["a", "b", "c"].map((id) =>
-      nawyk(id, [codziennie("2026-11-15")]),
-    );
-    const checks: Checks = new Map([
-      ["a", new Set(["2026-11-15", "2026-11-16", DZIS])],
-      ["b", new Set([DZIS])],
-      ["c", new Set([DZIS])],
-    ]);
-    expect(last30Comparison(hs, checks, DZIS)).toEqual({
-      percent: 56,
-      deltaPoints: null,
-    });
-  });
-
-  it("80% vs 74% → deltaPoints 6", () => {
-    // Okno bieżące 19.10–17.11 (30 dni, 24 zrobione = 80%),
-    // okno wcześniejsze 19.09–18.10: nawyk od 22.09, 27 dni, 20 zrobionych ≈ 74%
-    const h = nawyk("a", [codziennie("2026-09-22")]);
-    const daty = [...dni("2026-09-22", 20), ...dni("2026-10-19", 24)];
-    const checks: Checks = new Map([["a", new Set(daty)]]);
-    expect(last30Comparison([h], checks, DZIS)).toEqual({
-      percent: 80,
-      deltaPoints: 6,
-    });
-  });
-
-  it("bez planu we wcześniejszym oknie deltaPoints = null", () => {
-    const h = nawyk("a", [codziennie("2026-11-01")]);
-    const checks: Checks = new Map([["a", new Set(dni("2026-11-01", 17))]]);
-    expect(last30Comparison([h], checks, DZIS)).toEqual({
-      percent: 100,
-      deltaPoints: null,
-    });
-    expect(last30Comparison([], checks, DZIS)).toEqual({
-      percent: null,
-      deltaPoints: null,
-    });
   });
 });
 

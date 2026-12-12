@@ -23,9 +23,9 @@ import type { BlockSeries } from "./block-items";
 import { dayState, HabitDayToggle } from "./habit-day-toggle";
 import { HabitIcon } from "./habit-icon";
 import type { HabitQty } from "./load-habits";
-import { currentStreak, linkOn, scheduleOn, successRate30, type Checks, type Habit } from "./model";
+import { activeVersion, currentStreak, linkOn, scheduleOn, successRate30, type Checks, type Habit } from "./model";
 import { dueToday } from "./overview-model";
-import { describeSchedule, streakLabel } from "./text";
+import { describeSchedule, streakUnit } from "./text";
 import type { DayValue } from "./use-habits-store";
 
 const TH = "h-10 border-b border-[#f0f0f2] bg-[#fafafa] px-3 text-left text-xs font-medium whitespace-nowrap last:pr-6";
@@ -235,7 +235,7 @@ export function HabitsTable({
                                   aria-pressed={stan.done}
                                   onAnimationEnd={onPopEnd}
                                   className={cn(
-                                    "size-4 rounded-[4px] border-0 p-0 [transition:transform_.12s,background-color_.25s,box-shadow_.25s]",
+                                    "size-4 rounded-[4px] border-0 p-0 [transition:scale_.12s,background-color_.25s,box-shadow_.25s]",
                                     stan.done ? ZROBIONE : stan.active ? NIEZROBIONE : POZA,
                                     stan.active ? "cursor-pointer hover:scale-[1.18]" : "cursor-default",
                                     d === today && "outline-2 outline-offset-1 outline-[#18181b]",
@@ -256,7 +256,7 @@ export function HabitsTable({
                               className={seria.value * (seria.unit === "weeks" ? 7 : 1) >= 7 ? "text-[#c2410c]" : "text-[#a1a1aa]"}
                             />
                             <b className="font-semibold">{seria.value}</b>
-                            <span className="text-xs text-[#52525b]">{streakLabel(seria).split(" ")[1]}</span>
+                            <span className="text-xs text-[#52525b]">{streakUnit(activeVersion(h, today)?.type, seria.value)}</span>
                           </span>
                         </td>
                         <td className={TD}>
