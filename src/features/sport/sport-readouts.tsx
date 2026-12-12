@@ -15,8 +15,9 @@ const KARTA = "flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-6 py
 function Wynik({ v, u, tri }: { v: string; u: string; tri?: Readout["tri"] }) {
   const n = Number(v.replace(/\s/g, "").replace(",", "."));
   const miejsca = v.split(",")[1]?.length ?? 0;
+  // Plus przy przyroście („+12,5”) zostaje w trakcie przesuwania liczby
   const zapis = (x: number) =>
-    x.toFixed(miejsca).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    (v.startsWith("+") ? "+" : "") + x.toFixed(miejsca).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   return (
     <span className="flex items-baseline gap-1 whitespace-nowrap">
       <b className="text-[32px] leading-9 font-semibold tracking-[-.03em] tabular-nums">

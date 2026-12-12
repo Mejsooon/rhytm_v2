@@ -571,6 +571,22 @@ describe("loadTemplate i loadExercise", () => {
     expect(d?.next).toMatchObject({ templateId: SZABLON, title: "Push", date: d?.today, startMin: 1080, sessionId: null });
   });
 
+  it("loadExercise: następny trening pomija niezrobione i pominięte, bierze najbliższy zaplanowany", async () => {
+    const plan = { ...sesjaSilowa, completed: false, draft: false, template_id: null, skipped_at: null, skip_reason: null };
+    const sesje = [
+      // Dziś 09:00–10:30, a jest 11:00: do potwierdzenia, nie „następny”
+      { ...plan, id: "e1000000-0000-4000-8000-000000000001", start_local: "2026-11-18T09:00:00", end_local: "2026-11-18T10:30:00" },
+      // Jutro, ale pominięty
+      { ...plan, id: "e1000000-0000-4000-8000-000000000002", start_local: "2026-11-19T17:00:00", skipped_at: "2026-11-18T08:00:00Z" },
+      { ...plan, id: "e1000000-0000-4000-8000-000000000003", start_local: "2026-11-21T17:00:00" },
+    ];
+    tables.workout_template_items = fakeTable({ data: [] });
+    tables.gym_sets = fakeTable({ data: sesje.map((s, i) => seria(`g${i}`, s.id, PRZYSIAD, 1, 1, 60)) });
+    tables.sport_sessions = [fakeTable({ data: sesje }), fakeTable({ data: sesje })];
+    const d = await loadExercise(klient(tables), "u1", PRZYSIAD);
+    expect(d?.next?.sessionId).toBe("e1000000-0000-4000-8000-000000000003");
+  });
+
   it("loadExercise: nie-uuid → null", async () => {
     expect(await loadExercise(klient(tables), "u1", "x")).toBeNull();
   });

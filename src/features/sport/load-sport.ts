@@ -49,6 +49,8 @@ export type SessionSets = {
   // Szablon treningu (porównanie „poprzedni Push”); brak = nieznany
   templateId?: string | null;
   completed: boolean;
+  // Notatka sesji (historia ćwiczenia)
+  note?: string | null;
   sets: GymSetRow[];
 };
 
@@ -158,7 +160,7 @@ export async function loadSetsHistory(
   const sesje = await wszystkieWiersze((od, doo) =>
     supabase
       .from("sport_sessions")
-      .select("id, start_local, title, completed, template_id")
+      .select("id, start_local, title, completed, template_id, note")
       .eq("user_id", userId)
       .eq("type", "gym")
       .eq("draft", false)
@@ -182,6 +184,7 @@ export async function loadSetsHistory(
       title: s.title,
       templateId: s.template_id,
       completed: s.completed,
+      note: s.note,
       sets: jej,
     });
   }
@@ -600,16 +603,26 @@ export async function loadExercise(
   const today = todayIso(profile.timezone);
   const history = await loadSetsHistory(supabase, userId, [id]);
 
-  // Następny trening: zaplanowana sesja z tym ćwiczeniem albo wystąpienie szablonu w ciągu 14 dni
+  // Następny trening: sesja z tym ćwiczeniem albo wystąpienie szablonu w ciągu 14 dni. Status z sportStatus,
+  // więc niezrobione, pominięte i „do potwierdzenia” odpadają; historia nie zawiera szkiców.
   const doDnia = addDays(today, 13);
-  const zaplanowane: SportItem[] = history
-    .filter((h) => !h.completed && h.startLocal.slice(0, 10) >= today && h.startLocal.slice(0, 10) <= doDnia)
-    .map((h) =>
-      sessionItems(
-        [{ id: h.sessionId, type: "gym", title: h.title, start_local: h.startLocal, end_local: null, completed: false } as SessionRow],
-        [],
-      )[0],
-    );
+  const zegar = { today, nowMin: minutesNow(profile.timezone) };
+  const idPlanowanych = history.filter((h) => !h.completed && h.startLocal.slice(0, 10) >= today).map((h) => h.sessionId);
+  let wierszePlanowanych: SessionRow[] = [];
+  if (idPlanowanych.length > 0) {
+    const { data, error: bladSesji } = await supabase
+      .from("sport_sessions")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("draft", false)
+      .in("id", idPlanowanych);
+    if (bladSesji) throw new Error(bladSesji.message);
+    wierszePlanowanych = (data ?? []) as SessionRow[];
+  }
+  const zaplanowane: SportItem[] = sessionItems(
+    wierszePlanowanych.filter((s) => !s.completed && !s.draft),
+    [],
+  );
   if (szablonyZCwiczeniem.length > 0) {
     const ids = szablonyZCwiczeniem.map((t) => t.id);
     const [pominiete, sesje] = await Promise.all([
@@ -628,7 +641,9 @@ export async function loadExercise(
       ),
     );
   }
-  zaplanowane.sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin));
+  const kolejne = zaplanowane
+    .filter((i) => i.date <= doDnia && ["planned", "live"].includes(sportStatus(i, zegar)))
+    .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin));
 
   return {
     today,
@@ -637,6 +652,6 @@ export async function loadExercise(
     history,
     templateName,
     repsText,
-    next: zaplanowane[0] ?? null,
+    next: kolejne[0] ?? null,
   };
 }

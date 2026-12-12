@@ -58,11 +58,11 @@ export function exerciseCatalog(own: ExerciseRow[]): Pozycja[] {
 }
 
 // .exi.sm: inicjały ćwiczenia w kolorze partii
-export function ExerciseIcon({ name, group }: { name: string; group: string }) {
+export function ExerciseIcon({ name, group, className }: { name: string; group: string; className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className={cn("grid size-7 flex-none place-items-center rounded-[8px] text-[10px] font-bold tracking-[.02em]", KOLORY[group] ?? "bg-[#f1f5f9] text-[#334155]")}
+      className={cn("grid size-7 flex-none place-items-center rounded-[8px] text-[10px] font-bold tracking-[.02em]", KOLORY[group] ?? "bg-[#f1f5f9] text-[#334155]", className)}
     >
       {name.split(" ").filter((s) => s.length > 2).slice(0, 2).map((s) => s[0]).join("").toUpperCase()}
     </span>
