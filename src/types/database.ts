@@ -361,6 +361,45 @@ export type Database = {
         };
         Relationships: [];
       };
+      habit_blocks: {
+        Row: {
+          block_id: string;
+          habit_id: string;
+          user_id: string;
+          valid_from: string;
+          valid_to: string | null;
+        };
+        Insert: {
+          block_id: string;
+          habit_id: string;
+          user_id: string;
+          valid_from: string;
+          valid_to?: string | null;
+        };
+        Update: {
+          block_id?: string;
+          habit_id?: string;
+          user_id?: string;
+          valid_from?: string;
+          valid_to?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "habit_blocks_block_id_fkey";
+            columns: ["block_id"];
+            isOneToOne: false;
+            referencedRelation: "blocks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "habit_blocks_habit_id_fkey";
+            columns: ["habit_id"];
+            isOneToOne: false;
+            referencedRelation: "habits";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       habit_checks: {
         Row: {
           date: string;
@@ -480,9 +519,11 @@ export type Database = {
       };
       habits: {
         Row: {
+          color: string;
           created_at: string | null;
           goal_qty: number | null;
           goal_unit: string | null;
+          icon: string;
           id: string;
           name: string;
           pinned: boolean;
@@ -491,9 +532,11 @@ export type Database = {
           user_id: string;
         };
         Insert: {
+          color?: string;
           created_at?: string | null;
           goal_qty?: number | null;
           goal_unit?: string | null;
+          icon?: string;
           id?: string;
           name: string;
           pinned?: boolean;
@@ -502,9 +545,11 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          color?: string;
           created_at?: string | null;
           goal_qty?: number | null;
           goal_unit?: string | null;
+          icon?: string;
           id?: string;
           name?: string;
           pinned?: boolean;
@@ -1036,6 +1081,7 @@ export type Database = {
           tags: string[];
           updated_at: string | null;
           user_id: string;
+          wakeups: number | null;
           woke_at: string;
         };
         Insert: {
@@ -1047,6 +1093,7 @@ export type Database = {
           tags?: string[];
           updated_at?: string | null;
           user_id: string;
+          wakeups?: number | null;
           woke_at: string;
         };
         Update: {
@@ -1058,6 +1105,7 @@ export type Database = {
           tags?: string[];
           updated_at?: string | null;
           user_id?: string;
+          wakeups?: number | null;
           woke_at?: string;
         };
         Relationships: [];
