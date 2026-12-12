@@ -11,7 +11,7 @@ Ostatnia aktualizacja: 2026-12-12 (Nawyki i sen wg „Rhytm Data Design” scalo
 000. **Kalendarz wg „Rhytm Data Design” scalony 11.12:** K1 (PR 70), K2 — potwierdzanie bloków (PR 71), animacja dymków i bloków (PR 72, `5afd19d`). Migracja `20261218100000_potwierdzanie_blokow` jest na produkcji.
 0000. **Sport i trening siłowy wg „Rhytm Data Design” scalony 12.12** (PR 75; spec `specs/2026-12-12-sport-design.md`, plan `plans/2026-12-12-sport.md`). Migracja `20261219100000_sport_niezrobione` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji”.
 00000. **Nawyki i sen wg „Rhytm Data Design” scalone 12.12** (PR 76; spec `specs/2026-12-12-nawyki-sen-design.md`, plan `plans/2026-12-12-nawyki-sen.md`). Migracja `20261220100000_nawyki_data_design` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji”.
-000000. **Następna sekcja: Pieniądze** (`CMMoney`, `CMMoneySubs`, `CMMoneyAdd`, `CMMoneySubsAdd`, `CMMoneySubsCards`; kolejna na liście w `docs/design/mockups/README.md`), na sygnał Mejsona. Wskazówki z przygotowań (dotyczą wszystkich kolejnych sekcji):
+000000. **W toku: Pieniądze** (gałąź `feat/pieniadze-data-design`; spec `specs/2026-12-12-pieniadze-design.md` czeka na akceptację Mejsona, potem plan). 9 makiet `CMMoney*`. Obejmuje dawny etap 12 „Budżet”. Wskazówki dla wszystkich sekcji:
    - pobrać aktualne makiety z kanwy do `docs/design/mockups` (porównać sumy SHA-256 z `list_files` artefaktu) i sprawdzić, czy zmieniło się coś w gotowych Dziś, Kalendarzu, Sporcie i Nawykach;
    - ekrany na całą szerokość okna, nawet gdy makieta ma `max-width` (Mejson, 12.12); oprócz 1440 px sprawdzać też 1920 px;
    - w makietach czytać też skrypt i style animacji, nie tylko zrzut; komentarze Mejsona na kanwie (`read_comments`) wyjaśniają intencje;
@@ -32,7 +32,7 @@ Ostatnia aktualizacja: 2026-12-12 (Nawyki i sen wg „Rhytm Data Design” scalo
    - Decyzja Mejsona (4.12): Filmy od początku mają pola **Sezon** i **Odcinek**, żeby karta „Oglądam teraz” z przyciskami „+1 odcinek” i „Koniec sezonu” działała.
    - Makiety: `NWFilms` (web, wiążąca), `MNFilm*` (telefon, później). Zmiany z redesignu zapisane w `specs/2026-12-04-redesign-webu.md`, sekcja „Dla etapów 8–12”.
    - Migracja z testem pgTAP; puszcza Mejson (`pnpm exec supabase db push --remote`).
-2. Potem po kolei, każdy na sygnał Mejsona: **9 Przepisy**, **10 Kursy**, **11 Podróże**, **12 Budżet** (tylko web; telefon odłożony decyzją z 5.12).
+2. Potem po kolei, każdy na sygnał Mejsona: **9 Przepisy**, **10 Kursy**, **11 Podróże** (12 Budżet wszedł do sekcji Pieniądze; tylko web; telefon odłożony decyzją z 5.12).
 3. **Telefon odłożony:** etap 6 część 2b stoi na `feat/northwind-moduly-telefon-2b` (zadania 1–6 gotowe, zadanie 7 jako WIP `fc7cb8c`).
 4. Proces bez zmian: przed pakietem pytania z rekomendacją, spec → plan → wykonanie z recenzjami, PR, zielone CI, scalenie po „scal do main”, potem czekanie na sprawdzenie.
 

@@ -510,7 +510,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .hpill{display:inline-flex;align-items:center;gap:6px;margin-top:16px;padding:5px 10px;border-radius:999px;background:rgba(246,231,166,.14);color:#f6e7a6;font-size:12px;font-weight:500}
 .hc-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
 .hc-h h3{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#bcd3c2;font-weight:600;font-family:inherit}
-.dc{position:relative;display:grid;grid-template-columns:repeat(30,1fr);gap:4px;height:200px;margin-top:16px}
+.dc{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;height:200px;margin-top:16px}
 .dc-g{position:absolute;left:0;right:0;border-top:1.5px dashed rgba(246,231,166,.55);pointer-events:none;z-index:1}
 .dc-c{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;cursor:crosshair}
 .dc-t{flex:1;width:100%;display:flex;align-items:flex-end;border-radius:4px;background:rgba(255,255,255,.04)}
@@ -535,6 +535,16 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .cl-v>b{font-size:15px;font-weight:600}
 .lim{padding:0 4px;margin:0 -4px;border:0;border-radius:5px;background:none;font:inherit;color:#71717a;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
 .lim:hover{background:#f4f4f5;color:#18181b}
+.lim:disabled{background:none;color:#71717a;text-decoration:none;cursor:default}
+.dc .tt-r b{white-space:nowrap}
+/* przełączanie miesięcy: ten sam układ co w Kalendarzu */
+.mh-r{display:flex;align-items:center;gap:8px}
+.nav2{display:inline-flex;border:1px solid var(--inp);border-radius:6px;overflow:hidden;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.nav2 button{display:grid;place-items:center;height:32px;padding:0 10px;border:0;background:#fff;font:inherit;font-weight:500;color:#18181b;cursor:pointer}
+.nav2 button+button{border-left:1px solid var(--inp)}
+.nav2 button:hover:not(:disabled){background:#f4f4f5}
+.nav2 button:focus-visible{outline:2px solid #18181b;outline-offset:-2px}
+.nav2 button:disabled{color:#b4b4b8;cursor:default}
 .limp{width:220px;padding:12px;left:0;right:auto}
 .cl-v .pill{margin-left:auto}
 .clb{position:relative;display:flex;height:8px;border-radius:999px;background:#eef2ef;overflow:visible}
@@ -834,6 +844,20 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .cl-b{text-decoration:none}
 a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
 .cl-n .xs{white-space:nowrap}
+.cl-n{min-width:0}.cl-n b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* edycja kategorii: ołówek po najechaniu na wiersz albo z klawiatury; klik w nazwę dalej filtruje */
+.cl>div{position:relative}
+.cl-b{padding-right:28px}
+.cl-e{position:absolute;left:216px;top:50%;transform:translateY(-50%);opacity:0;transition:opacity .15s}
+.cl>div:hover .cl-e,.cl-e:focus-visible{opacity:1}
+.btn.danger{background:#b42318;border-color:#b42318;color:#fff}
+.btn.danger:hover{background:#912018;color:#fff}
+.sws{display:flex;flex-wrap:wrap;gap:7px;padding:4px 2px}
+.swb{width:25px;height:25px;border:0;border-radius:6px;background:var(--c);cursor:pointer;transition:box-shadow .15s}
+.swb.used{opacity:.32}
+.swb[aria-checked="true"]{opacity:1;box-shadow:0 0 0 2px #fff,0 0 0 4px #18181b}
+.chipb.new{border-style:dashed;color:#52525b}
+.inp:disabled{background:#fafafa;color:#71717a}
 .cl-v>b{font-family:var(--mono);font-size:13.5px;font-weight:500}
 .lim{font-family:var(--mono);font-size:12px}
 .cl-v .pill{height:22px;font-family:var(--mono);font-size:11.5px}
@@ -887,6 +911,20 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
 .acl li:first-child{border-top:0}
 .acl .ico{width:30px;height:30px;border-radius:6px !important;background:#f4f4f5;color:#3f3f46;font-family:var(--mono);font-size:12px;font-weight:500}
 .acl .num{font-size:12.5px;font-weight:500;white-space:nowrap}
+/* konta: cały wiersz otwiera okno konta */
+.ac-h{display:inline-flex;align-items:center;gap:6px;margin-right:-8px}
+.acb{display:flex;align-items:center;gap:12px;width:calc(100% + 16px);height:46px;margin:0 -8px;padding:0 8px;border:0;border-radius:6px;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.acb:hover{background:rgba(0,0,0,.04)}
+.acb:focus-visible{outline:2px solid #18181b;outline-offset:-2px}
+.acl-n{min-width:0}.acl-n>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acb .set{font-size:12.5px;font-weight:500;color:#2f5239;text-decoration:underline;text-underline-offset:3px}
+.ac-ar{padding:8px 24px 12px;border-top:1px solid var(--bd)}
+.ac-ar>button{padding:4px 0;border:0;background:transparent;font:inherit;font-size:12px;color:#71717a;cursor:pointer}
+.ac-ar ul{list-style:none;margin:4px 0 0;padding:0}
+.ac-ar li{display:flex;align-items:center;justify-content:space-between;height:40px;color:#71717a}
+.am-nb{color:#71717a;font-weight:500}
+.xfp{display:flex;flex-direction:column;gap:6px}
+.xfp>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .alrt{display:flex;gap:12px;padding:16px 24px;border-color:#f3d0cc;background:linear-gradient(180deg,#fff7f6,#fff)}
 .alrt .ico{width:30px;height:30px;border-radius:6px !important;background:#fdecec;color:#b42318}
 .alrt b{font-weight:600;font-size:13.5px}
@@ -944,14 +982,14 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
   </nav>
   <main class="main" id="tresc" onKeyDown="{{escKey}}">
     <header class="top">
-      <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">rhytm</a><span aria-hidden="true">/</span><span class="mut">Pieniądze</span><span aria-hidden="true">/</span><b>Listopad</b></div>
+      <div class="crumb sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><a href="CMTodayFlow.dc.html" class="cr">rhytm</a><span aria-hidden="true">/</span><span class="mut">Pieniądze</span><span aria-hidden="true">/</span><b>{{mCrumb}}</b></div>
       <div class="acts"><button type="button" class="btn" onClick="{{importCsv}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>Importuj wyciąg</button><button type="button" class="btn p" onClick="{{openAdd}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Dodaj transakcję</button></div>
     </header>
     <div class="page">
       <!-- Masthead: kicker + h1 + lead, po prawej przełącznik widoków modułu (ToggleGroup z linkami) -->
       <div class="sx-mh rise">
-        <div><span class="sx-kk">:: 01 · Pieniądze · listopad 2026 · dzień 17 z 30</span><h1>Pieniądze<span> / listopad</span></h1><p class="sx-lead">{{lead}}</p></div>
-        <nav class="seg" aria-label="Widok modułu Pieniądze"><a href="CMMoney.dc.html" aria-pressed="true" aria-current="page">Miesiąc</a><a href="CMMoneySubs.dc.html" aria-pressed="false">Subskrypcje</a></nav>
+        <div><span class="sx-kk">:: 01 · Pieniądze · {{mKick}}</span><h1>Pieniądze<span> / {{mName}}</span></h1><p class="sx-lead">{{lead}}</p></div>
+        <div class="mh-r"><div class="nav2" role="group" aria-label="Miesiąc"><button type="button" aria-label="{{prevL}}" title="{{prevL}}" disabled="{{noPrev}}" onClick="{{goPrev}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" disabled="{{noNext}}" onClick="{{goCur}}">Bieżący</button><button type="button" aria-label="{{nextL}}" title="{{nextL}}" disabled="{{noNext}}" onClick="{{goNext}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div><nav class="seg" aria-label="Widok modułu Pieniądze"><a href="CMMoney.dc.html" aria-pressed="true" aria-current="page">Miesiąc</a><a href="CMMoneySubs.dc.html" aria-pressed="false">Subskrypcje</a></nav></div>
       </div>
 
       <!-- Odczyt: 6 liczb z dymkami po najechaniu -->
@@ -977,7 +1015,7 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
                   <div><dt class="sm">Przychody</dt><dd class="num pos">+ <span class="cu">{{incT}}</span></dd></div>
                   <div><dt class="sm">Wydane</dt><dd class="num">− <span class="cu">{{spentT}}</span></dd></div>
                   <div><dt class="sm mut">w tym stałe</dt><dd class="num mut">{{fixPaidT}}</dd></div>
-                  <div class="eq-r"><dt class="sm">Zostało do wydania</dt><dd class="cu">{{leftT}}</dd></div>
+                  <div class="eq-r"><dt class="sm">{{leftL}}</dt><dd class="cu">{{leftT}}</dd></div>
                 </dl>
                 <div class="mp"><div class="mp-h xs"><span>Wydane z przychodów</span><b>{{spentP}}</b></div>
                   <div class="hb"><span class="hb-s" style="{{spentW}}"></span><span class="hb-d" style="{{dayPos}}" aria-hidden="true"><em>dziś</em></span></div>
@@ -992,13 +1030,14 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
 
           <!-- 03 · Budżety kategorii: klik filtruje tabelę, klik w limit otwiera Popover, „Stałe płatności” prowadzi do subskrypcji -->
           <section class="sx-pn cats rise" style="animation-delay: 120ms" aria-labelledby="bc-t">
-            <div class="sx-ph"><span class="sx-kk" id="bc-t">:: 03 · <b>Budżety kategorii</b> · {{catsOkT}}</span><sc-if value="{{catOn}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s" onClick="{{clearCat}}">Pokaż wszystkie</button></sc-if></div>
+            <div class="sx-ph"><span class="sx-kk" id="bc-t">:: 03 · <b>Budżety kategorii</b> · {{catsOkT}}</span><span class="ac-h"><sc-if value="{{catOn}}" hint-placeholder-val="{{false}}"><button type="button" class="btn s" onClick="{{clearCat}}">Pokaż wszystkie</button></sc-if><button type="button" class="btn g ic s" aria-label="Dodaj kategorię" title="Dodaj kategorię" onClick="{{addCat}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></span></div>
             <div class="cl"><sc-for list="{{cats}}" as="c" hint-placeholder-count="6"><div class="{{c.rc}}">
               <sc-if value="{{c.link}}" hint-placeholder-val="{{false}}"><a class="cl-b" href="CMMoneySubs.dc.html" title="Otwórz subskrypcje"><span class="ico" style="{{c.icS}}"><i class="dot8" style="{{c.dot}}"></i></span><span class="cl-n"><b class="sm">{{c.t}} →</b><span class="xs mut">{{c.txN}}</span></span></a></sc-if>
               <sc-if value="{{c.btn}}" hint-placeholder-val="{{true}}"><button type="button" class="cl-b" aria-pressed="{{c.sel}}" onClick="{{c.pick}}"><span class="ico" style="{{c.icS}}"><i class="dot8" style="{{c.dot}}"></i></span><span class="cl-n"><b class="sm">{{c.t}}</b><span class="xs mut">{{c.txN}}</span></span></button></sc-if>
-              <div class="cl-p"><div class="cl-v"><b class="num">{{c.spent}}</b><span class="xs mut">/</span><span class="anc"><button type="button" class="lim num xs" aria-haspopup="dialog" aria-expanded="{{c.lE}}" onClick="{{c.editLim}}" title="Zmień limit">{{c.lim}}</button>
-                <sc-if value="{{c.lOn}}" hint-placeholder-val="{{false}}"><div class="menu limp" role="dialog" aria-label="Limit: {{c.t}}"><label class="fld"><span class="lbl">Limit miesięczny</span><span class="inp-u"><input class="inp num" inputMode="decimal" value="{{limV}}" aria-invalid="{{limInv}}" onInput="{{onLim}}" onChange="{{onLim}}" onKeyDown="{{limKey}}"><i>zł</i></span></label><sc-if value="{{limErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj kwotę od 10 zł.</span></sc-if><div class="fp-f" style="padding: 8px 0 0"><button type="button" class="btn s g" onClick="{{closePop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{saveLim}}">Zapisz</button></div></div></sc-if></span><span class="{{c.leftC}}">{{c.left}}</span></div>
-                <div class="clb"><i class="{{c.barC}}" style="{{c.bar}}"></i><span class="clb-pace" style="{{c.pace}}" aria-hidden="true"></span></div></div>
+              <button type="button" class="btn g ic s cl-e" aria-label="Edytuj kategorię: {{c.t}}" title="Edytuj kategorię" onClick="{{c.edit}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button>
+              <div class="cl-p"><div class="cl-v"><b class="num">{{c.spent}}</b><sc-if value="{{c.has}}" hint-placeholder-val="{{true}}"><span class="xs mut">/</span></sc-if><span class="anc"><button type="button" class="lim num xs" aria-haspopup="dialog" aria-expanded="{{c.lE}}" disabled="{{c.ro}}" onClick="{{c.editLim}}" title="{{c.limH}}">{{c.lim}}</button>
+                <sc-if value="{{c.lOn}}" hint-placeholder-val="{{false}}"><div class="menu limp" role="dialog" aria-label="Limit: {{c.t}}"><label class="fld"><span class="lbl">Limit miesięczny</span><span class="inp-u"><input class="inp num" inputMode="decimal" value="{{limV}}" aria-invalid="{{limInv}}" onInput="{{onLim}}" onChange="{{onLim}}" onKeyDown="{{limKey}}"><i>zł</i></span></label><sc-if value="{{limErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj kwotę od 10 zł.</span></sc-if><div class="fp-f" style="padding: 8px 0 0"><button type="button" class="btn s g" onClick="{{closePop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{saveLim}}">Zapisz</button></div></div></sc-if></span><sc-if value="{{c.has}}" hint-placeholder-val="{{true}}"><span class="{{c.leftC}}">{{c.left}}</span></sc-if></div>
+                <sc-if value="{{c.has}}" hint-placeholder-val="{{true}}"><div class="clb"><i class="{{c.barC}}" style="{{c.bar}}"></i><span class="clb-pace" style="{{c.pace}}" aria-hidden="true"></span></div></sc-if></div>
             </div></sc-for></div>
           </section>
 
@@ -1016,7 +1055,7 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
                 <td class="mut sm">{{t.acc}}</td>
                 <td class="r"><b class="num {{t.ac}}">{{t.amt}}</b></td>
                 <td class="r"><span class="anc"><button type="button" class="btn g ic s" aria-label="Akcje: {{t.desc}}" aria-haspopup="menu" aria-expanded="{{t.mE}}" onClick="{{t.menu}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
-                  <sc-if value="{{t.mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 180px"><button type="button" role="menuitem" class="mit sm1" onClick="{{t.edit}}"><span class="mt"><b>Edytuj</b></span></button><button type="button" role="menuitem" class="mit sm1" onClick="{{t.dup}}"><span class="mt"><b>Duplikuj na dziś</b></span></button><div class="msep"></div><button type="button" role="menuitem" class="mit sm1" style="color: #b42318" onClick="{{t.del}}"><span class="mt"><b>Usuń</b></span></button></div></sc-if></span></td>
+                  <sc-if value="{{t.mOn}}" hint-placeholder-val="{{false}}"><div class="menu" role="menu" style="width: 180px"><sc-if value="{{t.canEd}}" hint-placeholder-val="{{true}}"><button type="button" role="menuitem" class="mit sm1" onClick="{{t.edit}}"><span class="mt"><b>Edytuj</b></span></button><button type="button" role="menuitem" class="mit sm1" onClick="{{t.dup}}"><span class="mt"><b>Duplikuj na dziś</b></span></button><div class="msep"></div></sc-if><button type="button" role="menuitem" class="mit sm1" style="color: #b42318" onClick="{{t.del}}"><span class="mt"><b>Usuń</b></span></button></div></sc-if></span></td>
               </tr></sc-for></tbody></table></div>
             <sc-if value="{{noTx}}" hint-placeholder-val="{{false}}"><div class="emp"><b>Brak transakcji</b><span class="sm mut">Zmień filtr albo wyszukiwanie.</span></div></sc-if>
             <sc-if value="{{moreOn}}" hint-placeholder-val="{{true}}"><div class="more"><button type="button" class="btn s" onClick="{{showAll}}">{{moreT}}</button></div></sc-if>
@@ -1027,24 +1066,21 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
         <aside class="sx-col">
           <!-- 05 · Najbliższe płatności: odnowienia subskrypcji w 30 dni, data w kwadracie -->
           <section class="sx-pn rise" style="animation-delay: 100ms" aria-labelledby="np-t">
-            <div class="sx-ph"><span class="sx-kk" id="np-t">:: 05 · <b>Najbliższe płatności</b> · 30 dni</span></div>
+            <div class="sx-ph"><span class="sx-kk" id="np-t">:: 05 · <b>{{upT}}</b> · {{upP}}</span></div>
             <ul class="upl"><sc-for list="{{ups}}" as="u" hint-placeholder-count="8"><li class="{{u.rc}}"><span class="upd"><b>{{u.dd}}</b><small>{{u.mm}}</small></span><span class="upn"><b>{{u.t}}</b><span>{{u.sub}}</span></span><span class="upv">{{u.v}}</span></li></sc-for></ul>
             <div class="pnf"><span>razem {{upSumT}}</span><a href="CMMoneySubs.dc.html">Wszystkie subskrypcje →</a></div>
           </section>
           <!-- 06 · Na co poszło: pasek struktury + tabela -->
           <section class="sx-pn rise" style="animation-delay: 140ms" aria-labelledby="dn-t">
-            <div class="sx-ph"><span class="sx-kk" id="dn-t">:: 06 · <b>Na co poszło</b> · listopad</span></div>
+            <div class="sx-ph"><span class="sx-kk" id="dn-t">:: 06 · <b>Na co poszło</b> · {{mName}}</span></div>
             <div class="sx-pb"><div class="sx-stk" aria-hidden="true"><sc-for list="{{donut}}" as="g" hint-placeholder-count="6"><i style="{{g.w}}"></i></sc-for></div>
               <table class="sx-tb"><tbody><sc-for list="{{donut}}" as="g" hint-placeholder-count="6"><tr><td><i class="sx-dot" style="{{g.dot}}"></i>{{g.t}}</td><td class="r">{{g.v}}</td><td class="r" style="width: 44px">{{g.pc}}</td></tr></sc-for></tbody></table></div>
           </section>
           <!-- 07 · Konta -->
           <section class="sx-pn rise" style="animation-delay: 180ms" aria-labelledby="ac-t">
-            <div class="sx-ph"><span class="sx-kk" id="ac-t">:: 07 · <b>Konta</b></span><span class="sx-kk"><b class="num">{{accSum}}</b></span></div>
-            <ul class="acl">
-              <li><span class="ico">PKO</span><span class="acl-n"><b class="sm">Konto osobiste</b><span class="xs mut">PKO · główne</span></span><b class="num sm cu">{{acc0}}</b></li>
-              <li><span class="ico">R</span><span class="acl-n"><b class="sm">Karta</b><span class="xs mut">Revolut · płatności</span></span><b class="num sm cu">{{acc1}}</b></li>
-              <li><span class="ico">O</span><span class="acl-n"><b class="sm">Oszczędności</b><span class="xs mut">cel: wyjazd w lato</span></span><b class="num sm cu">{{acc2}}</b></li>
-            </ul>
+            <div class="sx-ph"><span class="sx-kk" id="ac-t">:: 07 · <b>Konta</b>{{accAt}}</span><span class="ac-h"><span class="sx-kk"><b class="num">{{accSum}}</b></span><button type="button" class="btn g ic s" aria-label="Dodaj konto" title="Dodaj konto" onClick="{{addAcc}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></span></div>
+            <ul class="acl"><sc-for list="{{accL}}" as="a" hint-placeholder-count="3"><li><button type="button" class="acb" aria-label="{{a.lbl}}" onClick="{{a.go}}"><span class="ico">{{a.ic}}</span><span class="acl-n"><b class="sm">{{a.t}}</b><span class="xs mut">{{a.sub}}</span></span><b class="{{a.vc}}">{{a.v}}</b></button></li></sc-for></ul>
+            <sc-if value="{{hasArch}}" hint-placeholder-val="{{false}}"><div class="ac-ar"><button type="button" class="xs mut" aria-expanded="{{archE}}" onClick="{{archTog}}">{{archT}}</button><sc-if value="{{archOn}}" hint-placeholder-val="{{false}}"><ul><sc-for list="{{archL}}" as="a" hint-placeholder-count="1"><li><span class="sm">{{a.t}}</span><button type="button" class="btn s" onClick="{{a.back}}">Przywróć</button></li></sc-for></ul></sc-if></div></sc-if>
           </section>
           <!-- Alert przekroczenia limitu -->
           <sc-if value="{{hasOver}}" hint-placeholder-val="{{true}}"><section class="sx-pn alrt rise" style="animation-delay: 220ms" role="status"><span class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><div><b>{{overT}}</b><p class="xs mut" style="margin: 2px 0 0">{{overS}}</p></div></section></sc-if>
@@ -1058,26 +1094,66 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
     <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="td-t" onKeyDown="{{dlgKey}}">
       <div class="dlg-h"><div><h2 id="td-t">{{D.title}}</h2><p class="sm mut">{{D.sub}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
       <div class="dlg-b">
-        <div class="seg kd" role="radiogroup" aria-label="Rodzaj"><sc-for list="{{D.kinds}}" as="k" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{k.on}}" aria-pressed="{{k.on}}" onClick="{{k.pick}}">{{k.t}}</button></sc-for></div>
+        <sc-if value="{{D.hasKinds}}" hint-placeholder-val="{{true}}"><div class="seg kd" style="{{D.kdS}}" role="radiogroup" aria-label="Rodzaj"><sc-for list="{{D.kinds}}" as="k" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{k.on}}" aria-pressed="{{k.on}}" onClick="{{k.pick}}">{{k.t}}</button></sc-for></div></sc-if>
         <label class="fld"><span class="lbl">{{D.amtL}}</span><span class="amt"><em style="{{D.signS}}">{{D.sign}}</em><input class="inp num" inputMode="decimal" placeholder="0,00" value="{{D.amt}}" aria-invalid="{{D.amtInv}}" onInput="{{D.onAmt}}" onChange="{{D.onAmt}}"><i>zł</i></span><sc-if value="{{D.amtErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz kwotę większą od zera, np. 24,50.</span></sc-if></label>
-        <label class="fld"><span class="lbl">{{D.descL}}</span><input class="inp" placeholder="{{D.ph}}" value="{{D.desc}}" aria-invalid="{{D.descInv}}" onInput="{{D.onDesc}}" onChange="{{D.onDesc}}"><sc-if value="{{D.descErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{D.descErrT}}</span></sc-if></label>
+        <sc-if value="{{D.notXf}}" hint-placeholder-val="{{true}}"><label class="fld"><span class="lbl">{{D.descL}}</span><input class="inp" placeholder="{{D.ph}}" value="{{D.desc}}" aria-invalid="{{D.descInv}}" onInput="{{D.onDesc}}" onChange="{{D.onDesc}}"><sc-if value="{{D.descErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{D.descErrT}}</span></sc-if></label></sc-if>
         <sc-if value="{{D.isTx}}" hint-placeholder-val="{{true}}">
-          <div class="fld"><span class="lbl">Kategoria</span><div class="chips" role="radiogroup" aria-label="Kategoria"><sc-for list="{{D.cats}}" as="c" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}"><i class="dot8" style="{{c.d}}"></i>{{c.t}}</button></sc-for></div></div>
-          <div class="frow2">
-            <div class="fld"><span class="lbl">Data</span><div class="dt-r"><input class="inp num" style="width: 92px" placeholder="dd.mm" value="{{D.date}}" aria-invalid="{{D.dateInv}}" onInput="{{D.onDate}}" onChange="{{D.onDate}}"><div class="chips"><sc-for list="{{D.quick}}" as="q" hint-placeholder-count="2"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div><sc-if value="{{D.dateErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Data z listopada, np. 12.11.</span></sc-if></div>
-            <div class="fld"><span class="lbl">Konto</span><div class="seg" role="radiogroup" aria-label="Konto"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{a.on}}" aria-pressed="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
-          </div>
+          <div class="fld"><span class="lbl">Kategoria</span><div class="chips" role="radiogroup" aria-label="Kategoria"><sc-for list="{{D.cats}}" as="c" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}"><i class="dot8" style="{{c.d}}"></i>{{c.t}}</button></sc-for><sc-if value="{{D.isOut}}" hint-placeholder-val="{{true}}"><button type="button" class="chipb new" onClick="{{D.newCat}}">+ Nowa</button></sc-if></div></div>
+          <div class="fld"><span class="lbl">Konto</span><div class="chips" role="radiogroup" aria-label="Konto"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
         </sc-if>
+        <sc-if value="{{D.isXf}}" hint-placeholder-val="{{false}}">
+          <div class="fld"><span class="lbl">Z konta</span><div class="chips" role="radiogroup" aria-label="Z konta"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
+          <div class="fld"><span class="lbl">Na konto</span><div class="chips" role="radiogroup" aria-label="Na konto"><sc-for list="{{D.tos}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
+        </sc-if>
+        <sc-if value="{{D.hasDate}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">Data</span><div class="dt-r"><input class="inp num" style="width: 92px" placeholder="dd.mm" value="{{D.date}}" aria-invalid="{{D.dateInv}}" onInput="{{D.onDate}}" onChange="{{D.onDate}}"><div class="chips"><sc-for list="{{D.quick}}" as="q" hint-placeholder-count="2"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div><sc-if value="{{D.dateErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Data od 01.09 do 30.11, np. 12.11.</span></sc-if></div><sc-if value="{{D.oldT}}" hint-placeholder-val="{{false}}"><span class="xs mut">{{D.oldT}}</span></sc-if></sc-if>
         <sc-if value="{{D.isSub}}" hint-placeholder-val="{{false}}">
           <div class="frow2">
             <div class="fld"><span class="lbl">Następne odnowienie</span><div class="dt-r"><input class="inp num" style="width: 120px" placeholder="dd.mm.rrrr" value="{{D.next}}" aria-invalid="{{D.nextInv}}" onInput="{{D.onNext}}" onChange="{{D.onNext}}"><div class="chips"><sc-for list="{{D.nquick}}" as="q" hint-placeholder-count="2"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div><sc-if value="{{D.nextErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Data od jutra, np. 01.12.2026.</span></sc-if></div>
             <div class="fld"><span class="lbl">Cykl</span><div class="seg" role="radiogroup" aria-label="Cykl"><sc-for list="{{D.cycles}}" as="y" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{y.on}}" aria-pressed="{{y.on}}" onClick="{{y.pick}}">{{y.t}}</button></sc-for></div></div>
           </div>
-          <div class="fxn"><i></i><span>W budżecie: kategoria <b>Stałe płatności</b>. Każde odnowienie doda się samo jako wydatek z karty.</span></div>
+          <div class="fld"><span class="lbl">Konto</span><div class="chips" role="radiogroup" aria-label="Konto"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
+          <div class="fxn"><i></i><span>W budżecie: kategoria <b>Stałe płatności</b>. Każde odnowienie doda się samo jako wydatek z konta {{D.accN}}.</span></div>
         </sc-if>
+        <sc-if value="{{D.isXf}}" hint-placeholder-val="{{false}}"><div class="pvb"><div class="xfp"><sc-for list="{{D.xfp}}" as="r" hint-placeholder-count="2"><div><span class="sm">{{r.t}}</span><span class="num sm"><span class="mut">{{r.a}}</span> → <b>{{r.b}}</b></span></div></sc-for></div><span class="xs mut">{{D.xfT}}</span></div></sc-if>
         <sc-if value="{{D.hasPv}}" hint-placeholder-val="{{true}}"><div class="pvb"><div class="pvb-h"><span class="sm">{{D.pvH}} <b>{{D.pvCat}}</b></span><span class="num sm"><b class="{{D.pvC}}">{{D.pvAfter}}</b> <span class="mut">{{D.pvLim}}</span></span></div><div class="clb"><i style="{{D.pvBefore}}"></i><i class="add" style="{{D.pvAdd}}"></i></div><span class="xs mut">{{D.pvTxt}}</span></div></sc-if>
       </div>
       <div class="dlg-f"><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{D.save}}">{{D.saveT}}</button></div>
+    </div>
+  </sc-if>
+
+  <!-- Konto: shadcn Dialog; nowe = saldo startowe na dzień, edycja = poprawka salda zapisana jako korekta -->
+  <sc-if value="{{aOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeDlg}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ad-t" onKeyDown="{{dlgKey}}">
+      <div class="dlg-h"><div><h2 id="ad-t">{{A.title}}</h2><p class="sm mut">{{A.sub}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b">
+        <label class="fld"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Konto osobiste" value="{{A.n}}" aria-invalid="{{A.nInv}}" onInput="{{A.onN}}" onChange="{{A.onN}}"><sc-if value="{{A.nErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{A.nErrT}}</span></sc-if></label>
+        <div class="fld"><span class="lbl">Typ</span><div class="chips" role="radiogroup" aria-label="Typ konta"><sc-for list="{{A.types}}" as="y" hint-placeholder-count="4"><button type="button" class="chipb" role="radio" aria-checked="{{y.on}}" onClick="{{y.pick}}">{{y.t}}</button></sc-for></div></div>
+        <label class="fld"><span class="lbl">Bank albo podpis (opcjonalnie)</span><input class="inp" placeholder="np. PKO" value="{{A.bank}}" onInput="{{A.onBank}}" onChange="{{A.onBank}}"></label>
+        <div class="frow2" style="{{A.rowS}}">
+          <label class="fld"><span class="lbl">{{A.balL}}</span><span class="inp-u"><input class="inp num" inputMode="decimal" placeholder="0,00" value="{{A.bal}}" aria-invalid="{{A.balInv}}" onInput="{{A.onBal}}" onChange="{{A.onBal}}"><i>zł</i></span><sc-if value="{{A.balErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz kwotę, np. 1250,40.</span></sc-if></label>
+          <sc-if value="{{A.askDay}}" hint-placeholder-val="{{false}}"><label class="fld"><span class="lbl">Stan na dzień</span><input class="inp num" placeholder="dd.mm" value="{{A.day}}" aria-invalid="{{A.dayInv}}" onInput="{{A.onDay}}" onChange="{{A.onDay}}"><sc-if value="{{A.dayErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Dzień od 01.11 do dziś, np. 17.11.</span></sc-if></label></sc-if>
+        </div>
+        <span class="xs mut">{{A.hint}}</span>
+        <button type="button" class="swrow" role="switch" aria-checked="{{A.main}}" onClick="{{A.togMain}}"><span style="flex: 1"><b>Konto domyślne</b><span class="xs mut">Zaznaczone od razu przy nowej transakcji.</span></span><span class="sw2" aria-hidden="true"></span></button>
+      </div>
+      <div class="dlg-f"><sc-if value="{{A.canDel}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto; color: #b42318" onClick="{{A.del}}">{{A.delT}}</button></sc-if><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{A.save}}">{{A.saveT}}</button></div>
+    </div>
+  </sc-if>
+
+  <!-- Kategoria: shadcn Dialog jak „Nowa kategoria” w Kalendarzu; usuwanie z przeniesieniem transakcji -->
+  <sc-if value="{{cOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" style="z-index: 64" onClick="{{closeC}}"></div>
+    <div class="dlg sm2" style="z-index: 65" role="dialog" aria-modal="true" aria-labelledby="cd-t" onKeyDown="{{cKey}}">
+      <div class="dlg-h"><div><h2 id="cd-t">{{CD.title}}</h2><p class="sm mut">{{CD.sub}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeC}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <sc-if value="{{CD.form}}" hint-placeholder-val="{{true}}"><div class="dlg-b">
+        <label class="fld"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. Zwierzęta" value="{{CD.n}}" disabled="{{CD.sys}}" aria-invalid="{{CD.nInv}}" onInput="{{CD.onN}}" onChange="{{CD.onN}}"><sc-if value="{{CD.nErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{CD.nErrT}}</span></sc-if><sc-if value="{{CD.sys}}" hint-placeholder-val="{{false}}"><span class="xs mut">{{CD.sysT}}</span></sc-if></label>
+        <div class="fld"><span class="lbl">Kolor</span><div class="sws" role="radiogroup" aria-label="Kolor"><sc-for list="{{CD.colors}}" as="k" hint-placeholder-count="11"><button type="button" role="radio" class="{{k.c}}" style="{{k.s}}" aria-checked="{{k.on}}" aria-label="{{k.a}}" onClick="{{k.pick}}"></button></sc-for></div><span class="xs mut">Wyblakłe są już zajęte, ale można je wybrać.</span></div>
+        <label class="fld"><span class="lbl">Limit miesięczny (opcjonalnie)</span><span class="inp-u"><input class="inp num" inputMode="decimal" placeholder="{{CD.limPh}}" value="{{CD.lim}}" aria-invalid="{{CD.limInv}}" onInput="{{CD.onLim}}" onChange="{{CD.onLim}}"><i>zł</i></span><sc-if value="{{CD.limErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Podaj kwotę od 10 zł albo zostaw puste.</span></sc-if></label>
+        <span class="xs mut">{{CD.limT}}</span>
+      </div></sc-if>
+      <sc-if value="{{CD.moving}}" hint-placeholder-val="{{false}}"><div class="dlg-b"><div class="fld"><span class="lbl">Przenieś do</span><div class="chips" role="radiogroup" aria-label="Przenieś do"><sc-for list="{{CD.tos}}" as="c" hint-placeholder-count="5"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}"><i class="dot8" style="{{c.d}}"></i>{{c.t}}</button></sc-for></div></div></div></sc-if>
+      <div class="dlg-f"><sc-if value="{{CD.canDel}}" hint-placeholder-val="{{false}}"><button type="button" class="btn g" style="margin-right: auto; color: #b42318" onClick="{{CD.del}}">Usuń</button></sc-if><button type="button" class="btn" onClick="{{CD.back}}">{{CD.backT}}</button><button type="button" class="{{CD.saveC}}" onClick="{{CD.save}}">{{CD.saveT}}</button></div>
     </div>
   </sc-if>
 
@@ -1086,7 +1162,7 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","add"],"default":""},"$preview":{"width":1440,"height":1800}}'>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","add","acc","xfer","cat","prev"],"default":""},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
   _cuRun() {
     if (typeof document === 'undefined') return;
@@ -1130,13 +1206,23 @@ class Component extends DCLogic {
     const st = this.state || {};
     const P = this.props || {};
     const anim = P.anim !== false && P.anim !== 'false';
-    const dlg0 = st.inited ? st.dlg : (P.open === 'add' ? 'add' : null);
-    const set = (o) => this.setState(Object.assign({ inited: true, dlg: dlg0 }, o));
+    const dlg0 = st.inited ? st.dlg : (P.open === 'add' || P.open === 'xfer' ? 'add' : P.open === 'acc' ? 'acc' : null);
+    // miesiące z danymi; cur = bieżący (listopad). Wrzesień jest pierwszy, w przyszłość nie idziemy
+    const MON = [{ n: 9, t: 'wrzesień', g: 'września', w: 'we wrześniu', nd: 30 }, { n: 10, t: 'październik', g: 'października', w: 'w październiku', nd: 31 }, { n: 11, t: 'listopad', g: 'listopada', w: 'w listopadzie', nd: 30 }];
+    const mN = st.m || (!st.inited && P.open === 'prev' ? 10 : 11), mI = MON.findIndex((x) => x.n === mN), M = MON[mI], PM = MON[mI - 1], past = mN < 11;
+    const p2 = (v) => String(v).padStart(2, '0'), mo = (x) => x[7] || 11, abs = (x) => mo(x) * 100 + x[1];
+    const set = (o) => this.setState(Object.assign({ inited: true, dlg: dlg0, m: mN }, o));
+    const goM = (n) => () => set({ m: n, cat: null, kind: 'all', q: '', all: false, dh: null, menu: null, limFor: null });
     // „Stałe płatności” zastępują dawne „Subskrypcje”: każde odnowienie subskrypcji to wydatek w tej kategorii
-    const CATS = [['food', 'Jedzenie i zakupy', '#3f7350', '#ecf5ee'], ['fixed', 'Stałe płatności', '#a16207', '#fdf6dc'], ['trans', 'Transport', '#2643a8', '#eef2fd'], ['fun', 'Rozrywka', '#b45309', '#fff4e5'], ['sport', 'Sport i zdrowie', '#c2410c', '#fff1e8'], ['uni', 'Studia', '#6366f1', '#eef0fe']];
+    // kategorie na start; użytkownik dodaje własne. „fixed” (z subskrypcji) i „misc” (Inne) są stałe: tylko kolor i limit
+    const CATS0 = [['food', 'Jedzenie i zakupy', '#3f7350', '#ecf5ee'], ['fixed', 'Stałe płatności', '#a16207', '#fdf6dc'], ['trans', 'Transport', '#2643a8', '#eef2fd'], ['fun', 'Rozrywka', '#b45309', '#fff4e5'], ['sport', 'Sport i zdrowie', '#c2410c', '#fff1e8'], ['uni', 'Studia', '#6366f1', '#eef0fe'], ['misc', 'Inne', '#71717a', '#f4f4f5']];
+    const CATS = st.cats || CATS0, catDef = CATS[0][0] === 'fixed' ? 'misc' : CATS[0][0];
     const INC = [['inc', 'Przychód', '#15803d', '#ecfdf3']];
     const CM = {}; CATS.concat(INC).forEach((c) => { CM[c[0]] = c; });
     CM.other = ['other', 'Inne', '#71717a', '#f4f4f5'];
+    // ani wydatek, ani przychód: przelew między kontami [.., z konta, −kwota, na konto] i korekta salda
+    CM.xfer = ['xfer', 'Przelew', '#a1a1aa', '#f4f4f5']; CM.corr = ['corr', 'Korekta salda', '#a1a1aa', '#f4f4f5'];
+    const neu = (t) => t[3] === 'xfer' || t[3] === 'corr';
     // subskrypcje jak na planszy CMMoneySubs: [id, nazwa, cena, cykl, dzień, miesiąc, rok, aktywna]
     const SUBS0 = [
       ['s1', 'Netflix', 43.00, 'mies.', 18, 11, 2026, true], ['s2', 'YouTube Premium', 29.99, 'mies.', 24, 11, 2026, true],
@@ -1159,16 +1245,40 @@ class Component extends DCLogic {
       [12, 5, 'Żabka', 'food', 'Karta', -24.5], [14, 3, 'Biedronka', 'food', 'Karta', -118.3], [15, 2, 'Escape room', 'fun', 'Karta', -70],
       [24, 2, 'Spotify', 'fixed', 'Karta', -23.99], [25, 1, 'Siłownia — karnet', 'fixed', 'Karta', -129]
     ];
+    // starsze miesiące: [.., na konto, miesiąc] dopisywane niżej
+    const FIX = [[1, 'Siłownia — karnet', 129], [2, 'Spotify', 23.99], [5, 'Claude Pro', 99], [8, 'GitHub Copilot', 40], [12, 'Google One 2 TB', 46.99], [15, 'iCloud+', 4.99], [18, 'Netflix', 43], [24, 'YouTube Premium', 29.99]];
+    const K = 'Karta', KO = 'Konto osobiste', OS = 'Oszczędności';
+    const OLD = { 10: [[30, 'Biedronka', 'food', K, -112.3], [31, 'Halloween, przebranie', 'fun', K, -65], [26, 'Konto osobiste → Oszczędności', 'xfer', KO, -300, OS], [24, 'Koncert', 'fun', K, -120], [23, 'Lidl', 'food', K, -143.5], [20, 'Orlen', 'trans', K, -91], [17, 'Biedronka', 'food', K, -98.9], [15, 'Stypendium', 'inc', KO, 900], [14, 'Buty do biegania, dopłata', 'sport', K, -139], [13, 'Żabka', 'food', K, -31.4], [10, 'Kino', 'fun', K, -42], [9, 'Lidl', 'food', K, -156.2], [8, 'Zlecenie Framer, sklep', 'inc', KO, 975], [6, 'Bilet miesięczny MPK', 'trans', KO, -99], [5, 'Skrypty na studia', 'uni', K, -58], [3, 'Biedronka', 'food', K, -124.6], [2, 'Konto osobiste → Karta', 'xfer', KO, -1200, K]],
+      9: [[29, 'Lidl', 'food', K, -131.2], [27, 'Pizza', 'fun', K, -49], [25, 'Konto osobiste → Oszczędności', 'xfer', KO, -200, OS], [22, 'Biedronka', 'food', K, -104.8], [19, 'Zeszyty i druk', 'uni', K, -72.5], [16, 'Orlen', 'trans', K, -88], [15, 'Stypendium', 'inc', KO, 900], [12, 'Lidl', 'food', K, -149.9], [11, 'Zlecenie Framer, landing', 'inc', KO, 1100], [7, 'Bilet miesięczny MPK', 'trans', KO, -99], [6, 'Fizjoterapia', 'sport', K, -150], [4, 'Biedronka', 'food', K, -118.4], [2, 'Konto osobiste → Karta', 'xfer', KO, -1000, K]] };
+    const BOLD = [10, 9].reduce((r, m) => r.concat(OLD[m].concat(FIX.filter((x) => m > 9 || x[1] !== 'GitHub Copilot').map((x) => [x[0], x[1], 'fixed', K, -x[2]])).map((x, i) => [m * 100 + i, x[0], x[1], x[2], x[3], x[4], x[5], m])), []);
     const ed = st.ed || {}, gone = st.gone || {};
-    const L = (st.added || []).concat(BASE).filter((t) => !gone[t[0]]).map((t) => ed[t[0]] || t);
-    const snap = { ed, gone, added: st.added || [], lims: st.lims || {}, subsAdded: st.subsAdded || [] };
-    const TD = 17, ND = 30;
+    // ALL = wszystkie miesiące (salda kont, kategorie), L = oglądany miesiąc
+    const ALL = (st.added || []).concat(BASE, BOLD).filter((t) => !gone[t[0]]).map((t) => ed[t[0]] || t);
+    const L = ALL.filter((x) => mo(x) === mN);
+    const snap = { ed, gone, added: st.added || [], lims: st.lims || {}, subsAdded: st.subsAdded || [], accs: st.accs || null, cats: st.cats || null };
+    // konta: start = saldo na koniec dnia „from” (miesiąc*100 + dzień), null = nieustawione; skip = transakcje już w nim zawarte
+    const was = (id, v) => Math.round((v - BOLD.reduce((s, x) => s + (x[4] === id ? x[5] : x[6] === id ? -x[5] : 0), 0)) * 100) / 100; // saldo z 31.10 cofnięte do 31.08
+    const ACC0 = [
+      { id: 'Konto osobiste', n: 'Konto osobiste', type: 'own', bank: 'PKO', start: was(KO, 1479.2), from: 831 },
+      { id: 'Karta', n: 'Karta', type: 'card', bank: 'Revolut', start: was(K, 1441.52), from: 831, main: true },
+      { id: 'Oszczędności', n: 'Oszczędności', type: 'sav', bank: 'cel: wyjazd w lato', start: was(OS, 6200), from: 831 }
+    ];
+    const ATYPES = [['own', 'Osobiste'], ['card', 'Karta'], ['cash', 'Gotówka'], ['sav', 'Oszczędności']];
+    const accs = st.accs || ACC0, live = accs.filter((a) => !a.arch);
+    const acc = (id) => accs.find((a) => a.id === id) || accs[0];
+    const mainId = (live.find((a) => a.main) || live[0]).id;
+    const ofAcc = (id) => ALL.filter((t) => t[4] === id || t[6] === id);
+    const balOf = (a, end) => a.start === null ? null : Math.round((a.start + ofAcc(a.id).filter((t) => (abs(t) > a.from || (abs(t) === a.from && !(a.skip || []).includes(t[0]))) && (!end || abs(t) <= end)).reduce((s, t) => s + (t[6] === a.id ? -t[5] : t[5]), 0)) * 100) / 100;
+    const newId = 'u' + ((st.added || []).length + 1);
+    const ND = M.nd, TD = past ? ND : 17;
     const zl = (v, d) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d === undefined ? 2 : d).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' zł';
     const nz = (v, d) => zl(v, d).replace(' zł', '');
-    const exp = L.filter((t) => t[5] < 0), inc = L.filter((t) => t[5] > 0);
+    const exp = L.filter((t) => t[5] < 0 && !neu(t)), inc = L.filter((t) => t[5] > 0 && !neu(t));
     const spent = -exp.reduce((a, t) => a + t[5], 0), income = inc.reduce((a, t) => a + t[5], 0);
     const left = income - spent;
     const spentOf = (k) => -exp.filter((t) => t[3] === k).reduce((a, t) => a + t[5], 0);
+    const spentIn = (m, k) => -ALL.filter((x) => mo(x) === m && x[5] < 0 && !neu(x) && (!k || x[3] === k)).reduce((a, x) => a + x[5], 0);
+    const incIn = (m) => ALL.filter((x) => mo(x) === m && x[5] > 0 && !neu(x)).reduce((a, x) => a + x[5], 0);
     // subskrypcje: dni od dziś (17.11.2026), koszt miesięczny, odnowienia jeszcze w listopadzie
     const T0 = Date.UTC(2026, 10, 17);
     const dd = (x) => Math.round((Date.UTC(x[6], x[5] - 1, x[4]) - T0) / 86400000);
@@ -1178,8 +1288,15 @@ class Component extends DCLogic {
     const restNovSum = restNov.reduce((a, x) => a + x[2], 0);
     const fixPaid = spentOf('fixed');
     // plan kategorii „Stałe płatności” = cały listopad (zapłacone + odnowienia do 30.11), chyba że ustawiono ręcznie
-    const lims = Object.assign({}, lims0, { fixed: Math.round((fixPaid + restNovSum) * 100) / 100 }, st.lims || {});
-    const limSum = Object.keys(lims).reduce((a, k) => a + lims[k], 0);
+    // limity mają historię: zmiana działa od bieżącego miesiąca, starsze pokazują to, co wtedy obowiązywało
+    const LIMH = { 9: { food: 900, trans: 250, fun: 200, sport: 170, uni: 150 }, 10: { food: 950, trans: 250, fun: 200, sport: 170, uni: 150 } };
+    const limsNow = Object.assign({}, lims0, { fixed: Math.round((spentIn(11, 'fixed') + restNovSum) * 100) / 100 }, st.lims || {});
+    const limsOf = (m) => m === 11 ? limsNow : Object.assign({ fixed: spentIn(m, 'fixed') }, LIMH[m]);
+    const lims = limsOf(mN);
+    // kategoria bez limitu (brak kwoty) nie wchodzi do planu, limitu dziennego ani tempa
+    const hasLim = (k) => lims[k] > 0, limCats = CATS.filter((c) => hasLim(c[0]));
+    const limSum = limCats.reduce((a, c) => a + lims[c[0]], 0);
+    const paced = limCats.reduce((a, c) => a + spentOf(c[0]), 0);
     // limit dzienny dotyczy wydatków zmiennych; stałe płatności są w słupku osobno
     const dayLim = (limSum - lims.fixed) / ND;
     const ups = act.map((x) => [x, dd(x)]).filter((p) => p[1] > 0 && p[1] <= 30).sort((a, b) => a[1] - b[1]);
@@ -1193,107 +1310,200 @@ class Component extends DCLogic {
     const perDay = Array.from({ length: ND }, (_, i) => exp.filter((t) => t[1] === i + 1));
     const dsum = perDay.map((a) => -a.reduce((s, t) => s + t[5], 0));
     const dfix = perDay.map((a) => -a.filter((t) => t[3] === 'fixed').reduce((s, t) => s + t[5], 0));
+    const dfree = perDay.map((a) => -a.filter((t) => t[3] !== 'fixed' && !hasLim(t[3])).reduce((s, t) => s + t[5], 0));
     const maxV = Math.max(200, ...dsum) * 1.1;
     const dh = st.dh;
     const expectSpent = limSum * TD / ND;
     const menuId = st.menu;
-    const txs = L.filter((t) => (!cat || t[3] === cat) && (kind === 'all' || (kind === 'out' ? t[5] < 0 : t[5] > 0)) && (!q || t[2].toLowerCase().includes(q))).sort((a, b) => b[1] - a[1] || (typeof b[0] === 'string' ? 1 : 0) - (typeof a[0] === 'string' ? 1 : 0));
+    const txs = L.filter((t) => (!cat || t[3] === cat) && (kind === 'all' || (!neu(t) && (kind === 'out' ? t[5] < 0 : t[5] > 0))) && (!q || t[2].toLowerCase().includes(q))).sort((a, b) => b[1] - a[1] || (typeof b[0] === 'string' ? 1 : 0) - (typeof a[0] === 'string' ? 1 : 0));
     // limit popover
     const limFor = st.limFor || null;
-    const limV = st.limV !== undefined ? st.limV : (limFor ? String(lims[limFor]).replace('.', ',') : '');
+    const limV = st.limV !== undefined ? st.limV : (limFor && hasLim(limFor) ? String(lims[limFor]).replace('.', ',') : '');
     const limNum = parseFloat(String(limV).replace(/\s/g, '').replace(',', '.'));
     const limOk = limNum >= 10;
     const saveLim = () => { if (!limOk) return this.setState({ limErr: true }); set({ lims: Object.assign({}, st.lims || {}, { [limFor]: Math.round(limNum) }), limFor: null, limV: undefined, limErr: false, toast: 'Limit „' + CM[limFor][1] + '”: ' + zl(Math.round(limNum), 0), canUndo: true, last: snap }); };
+    const freeCol = (['#0e7490', '#be185d', '#7c3aed', '#4d7c0f', '#475569'].find((h) => !CATS.some((x) => x[2] === h)) || '#475569');
     // okno: wydatek, przychód albo stała płatność (subskrypcja)
-    const fx = st.f || (!st.inited && P.open === 'add' ? { kind: 'out', amt: '64,90', desc: 'Rossmann', cat: 'food', date: '17.11', acc: 'Karta', cyc: 'mies.', next: '01.12.2026', tried: false } : null);
+    const fx = st.f || (!st.inited && P.open === 'add' ? { kind: 'out', amt: '64,90', desc: 'Rossmann', cat: 'food', date: '17.11', acc: 'Karta', cyc: 'mies.', next: '01.12.2026', tried: false } : !st.inited && P.open === 'xfer' ? { kind: 'xfer', amt: '300', desc: '', cat: 'food', date: '17.11', acc: 'Konto osobiste', to: 'Oszczędności', cyc: 'mies.', next: '01.12.2026', tried: false } : null);
     const setF = (o) => set({ f: Object.assign({}, fx, o) });
     let D = {};
     if (fx) {
-      const out = fx.kind === 'out', sub = fx.kind === 'sub';
+      const out = fx.kind === 'out', sub = fx.kind === 'sub', xf = fx.kind === 'xfer';
+      const pickL = live.concat(accs.filter((x) => x.arch && (x.id === fx.acc || x.id === fx.to)));
+      const toId = fx.to && fx.to !== fx.acc ? fx.to : (live.find((x) => x.id !== fx.acc && x.type === 'sav') || live.find((x) => x.id !== fx.acc) || {}).id;
       const a = parseFloat(String(fx.amt || '').replace(/\s/g, '').replace(',', '.'));
-      const aOk = a > 0, dOk = /^(\d{1,2})\.11$/.test((fx.date || '').trim()) && +fx.date.split('.')[0] >= 1 && +fx.date.split('.')[0] <= 30, nOk = !!(fx.desc || '').trim();
+      const aOk = a > 0, dx = /^(\d{1,2})\.(\d{1,2})$/.exec((fx.date || '').trim()), dMo = dx && MON.find((x) => x.n === +dx[2]), dOk = !!dMo && +dx[1] >= 1 && +dx[1] <= dMo.nd, dM = dOk ? dMo.n : mN, dPast = dM < 11, nOk = !!(fx.desc || '').trim();
       const nm = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec((fx.next || '').trim());
       const nDay = nm ? [null, null, null, null, +nm[1], +nm[2], +nm[3]] : null;
       const nOk2 = !!nm && +nm[2] >= 1 && +nm[2] <= 12 && +nm[1] >= 1 && +nm[1] <= 31 && dd(nDay) > 0;
-      const c = sub ? 'fixed' : (fx.cat === 'inc' || fx.cat === 'other' ? 'food' : fx.cat);
+      const c = sub ? 'fixed' : (CATS.some((x) => x[0] === fx.cat) ? fx.cat : catDef);
       const prev = fx.id ? L.find((t) => t[0] === fx.id) : null;
-      const before = spentOf(c) - (prev && prev[3] === c && prev[5] < 0 ? -prev[5] : 0);
+      const before = spentIn(dM, c) - (prev && mo(prev) === dM && prev[3] === c && prev[5] < 0 ? -prev[5] : 0);
       const after = before + (out && aOk ? a : 0);
-      const lim = lims[c];
+      const lim = limsOf(dM)[c] || 0;
       const mAdd = sub && aOk ? (fx.cyc === 'rok' ? a / 12 : a) : 0;
-      D = { title: fx.id ? 'Edytuj transakcję' : sub ? 'Dodaj stałą płatność' : 'Dodaj transakcję', sub: fx.id ? 'Zmiany od razu przeliczą budżety.' : 'Wydatek, przychód albo stała płatność.', saveT: fx.id ? 'Zapisz zmiany' : sub ? 'Dodaj subskrypcję' : 'Dodaj transakcję',
-        kinds: (fx.id ? [['out', 'Wydatek'], ['in', 'Przychód']] : [['out', 'Wydatek'], ['in', 'Przychód'], ['sub', 'Stała płatność']]).map(([k, t]) => ({ t, on: fx.kind === k ? 'true' : 'false', pick: () => setF({ kind: k, cat: k === 'in' ? 'inc' : (fx.cat === 'inc' ? 'food' : fx.cat) }) })),
-        isTx: !sub, isSub: sub,
-        amtL: sub ? 'Cena za cykl' : 'Kwota', sign: out || sub ? '−' : '+', signS: 'color:' + (out || sub ? '#18181b' : '#15803d'),
+      D = { title: xf ? (fx.id ? 'Edytuj przelew' : 'Przelew między kontami') : fx.id ? 'Edytuj transakcję' : sub ? 'Dodaj stałą płatność' : 'Dodaj transakcję', sub: xf ? 'Zmienia salda, ale nie liczy się do wydatków ani przychodów.' : fx.id ? 'Zmiany od razu przeliczą budżety i saldo konta.' : 'Wydatek, przychód, stała płatność albo przelew.', saveT: xf && !fx.id ? 'Zapisz przelew' : fx.id ? 'Zapisz zmiany' : sub ? 'Dodaj subskrypcję' : 'Dodaj transakcję',
+        kinds: (fx.id ? [['out', 'Wydatek'], ['in', 'Przychód']] : [['out', 'Wydatek'], ['in', 'Przychód'], ['sub', 'Stała płatność']].concat(live.length > 1 ? [['xfer', 'Przelew']] : [])).map(([k, t]) => ({ t, on: fx.kind === k ? 'true' : 'false', pick: () => setF({ kind: k, cat: k === 'in' ? 'inc' : c }) })),
+        hasKinds: !(fx.id && xf), kdS: 'grid-template-columns:repeat(' + (fx.id ? 2 : live.length > 1 ? 4 : 3) + ',1fr)',
+        isTx: !sub && !xf, isSub: sub, isXf: xf, notXf: !xf, hasDate: !sub, accN: '„' + acc(fx.acc).n + '”',
+        oldT: !sub && dOk && acc(fx.acc).start !== null && dM * 100 + +dx[1] < acc(fx.acc).from ? 'Sprzed salda startowego konta „' + acc(fx.acc).n + '”, więc nie zmieni jego stanu.' : '',
+        tos: pickL.filter((x) => x.id !== fx.acc).map((x) => ({ t: x.n, on: toId === x.id ? 'true' : 'false', pick: () => setF({ to: x.id }) })),
+        xfp: xf ? [[acc(fx.acc), -1], [acc(toId), 1]].map(([x, s]) => { const p0 = prev ? (prev[4] === x.id ? -prev[5] : prev[6] === x.id ? prev[5] : 0) : 0, b = balOf(x); return { t: x.n, a: b === null ? 'brak salda' : zl(b + p0), b: b === null ? '—' : zl(b + p0 + (aOk ? s * a : 0)) }; }) : [],
+        xfT: xf && aOk && balOf(acc(fx.acc)) !== null && balOf(acc(fx.acc)) + (prev && prev[4] === fx.acc ? -prev[5] : 0) < a ? 'Na koncie „' + acc(fx.acc).n + '” zejdziesz poniżej zera. Możesz zapisać mimo to.' : 'Budżety i „Zostało do wydania” się nie zmienią.',
+        amtL: sub ? 'Cena za cykl' : 'Kwota', sign: xf ? '' : out || sub ? '−' : '+', signS: xf ? 'display:none' : 'color:' + (out || sub ? '#18181b' : '#15803d'),
         amt: fx.amt, onAmt: (e) => setF({ amt: e.target.value }), amtErr: fx.tried && !aOk, amtInv: fx.tried && !aOk ? 'true' : 'false',
         descL: sub ? 'Nazwa subskrypcji' : 'Opis', descErrT: sub ? 'Podaj nazwę, np. Netflix.' : 'Dodaj krótki opis, np. nazwę sklepu.',
         desc: fx.desc, onDesc: (e) => setF({ desc: e.target.value }), descErr: fx.tried && !nOk, descInv: fx.tried && !nOk ? 'true' : 'false', ph: sub ? 'np. Netflix' : out ? 'np. Biedronka' : 'np. Zlecenie Framer',
         cats: (out ? CATS : INC.concat([CM.other])).map((x) => ({ t: x[1], d: 'background:' + x[2], on: fx.cat === x[0] ? 'true' : 'false', pick: () => setF({ cat: x[0] }) })),
         date: fx.date, onDate: (e) => setF({ date: e.target.value }), dateErr: fx.tried && !dOk, dateInv: fx.tried && !dOk ? 'true' : 'false',
-        quick: [['Dziś', '17.11'], ['Wczoraj', '16.11']].map(([t, v]) => ({ t, on: fx.date === v ? 'true' : 'false', pick: () => setF({ date: v }) })),
-        accs: ['Karta', 'Konto osobiste'].map((t) => ({ t: t === 'Konto osobiste' ? 'Konto' : t, on: fx.acc === t ? 'true' : 'false', pick: () => setF({ acc: t }) })),
+        quick: (past ? [[ND + '.' + p2(mN), ND + '.' + p2(mN)], ['01.' + p2(mN), '01.' + p2(mN)]] : [['Dziś', '17.11'], ['Wczoraj', '16.11']]).map(([t, v]) => ({ t, on: fx.date === v ? 'true' : 'false', pick: () => setF({ date: v }) })),
+        accs: pickL.map((x) => ({ t: x.n, on: fx.acc === x.id ? 'true' : 'false', pick: () => setF({ acc: x.id, to: x.id === toId ? fx.acc : toId }) })),
         next: fx.next, onNext: (e) => setF({ next: e.target.value }), nextErr: fx.tried && !nOk2, nextInv: fx.tried && !nOk2 ? 'true' : 'false',
         nquick: [['1.12', '01.12.2026'], ['17.12', '17.12.2026']].map(([t, v]) => ({ t, on: fx.next === v ? 'true' : 'false', pick: () => setF({ next: v }) })),
         cycles: [['mies.', 'Miesięcznie'], ['rok', 'Rocznie']].map(([k, t]) => ({ t, on: fx.cyc === k ? 'true' : 'false', pick: () => setF({ cyc: k }) })),
-        hasPv: out || sub,
-        pvH: sub ? 'Stałe koszty:' : 'Budżet:', pvCat: sub ? '' : CM[c][1],
+        isOut: out, newCat: () => set({ c: { n: '', col: freeCol, lim: '', fromTx: true, tried: false } }),
+        hasPv: (out && lim > 0) || sub,
+        pvH: sub ? 'Stałe koszty:' : dPast ? 'Budżet, ' + MON.find((x) => x.n === dM).t + ':' : 'Budżet:', pvCat: sub ? '' : CM[c][1],
         pvLim: sub ? '/ mies.' : '/ ' + zl(lim, 0), pvAfter: sub ? zl(monthly + mAdd) : zl(after, 0), pvC: !sub && after > lim ? 't-ov' : '',
         pvBefore: sub ? 'width:' + (monthly / (monthly + mAdd) * 100) + '%;background:#a16207' : 'width:' + Math.min(100, before / lim * 100) + '%;background:' + (after > lim ? '#d1453b' : '#3f7350'),
         pvAdd: sub ? 'width:' + (mAdd / (monthly + mAdd) * 100) + '%' : 'width:' + Math.max(0, Math.min(100, after / lim * 100) - Math.min(100, before / lim * 100)) + '%',
-        pvTxt: !aOk ? (sub ? 'Wpisz cenę, żeby zobaczyć stałe koszty.' : 'Wpisz kwotę, żeby zobaczyć wpływ na budżet.') : sub ? 'Teraz ' + zl(monthly) + ' miesięcznie, po dodaniu +' + zl(mAdd) + '. Odnowienie trafi do Kalendarza dzień wcześniej.' : after > lim ? 'Przekroczysz limit o ' + zl(after - lim) + '.' : 'Zostanie ' + zl(lim - after) + ' do końca miesiąca.',
+        pvTxt: !aOk ? (sub ? 'Wpisz cenę, żeby zobaczyć stałe koszty.' : 'Wpisz kwotę, żeby zobaczyć wpływ na budżet.') : sub ? 'Teraz ' + zl(monthly) + ' miesięcznie, po dodaniu +' + zl(mAdd) + '. Odnowienie trafi do Kalendarza dzień wcześniej.' : after > lim ? (dPast ? 'Limit przekroczony o ' : 'Przekroczysz limit o ') + zl(after - lim) + '.' : 'Zostanie ' + zl(lim - after) + (dPast ? ' poniżej limitu.' : ' do końca miesiąca.'),
         save: () => {
           if (sub) {
             if (!aOk || !nOk || !nOk2) return setF({ tried: true });
-            const rec = ['u' + ((st.subsAdded || []).length + 1) + 's', fx.desc.trim(), a, fx.cyc, nDay[4], nDay[5], nDay[6], true];
+            const rec = ['u' + ((st.subsAdded || []).length + 1) + 's', fx.desc.trim(), a, fx.cyc, nDay[4], nDay[5], nDay[6], true, fx.acc];
             return set({ subsAdded: (st.subsAdded || []).concat([rec]), dlg: null, f: null, toast: 'Dodano subskrypcję „' + rec[1] + '” · w kalendarzu dzień wcześniej', canUndo: true, last: snap });
           }
-          if (!aOk || !dOk || !nOk) return setF({ tried: true });
-          const day = +fx.date.split('.')[0];
-          const rec = [fx.id || 'u' + ((st.added || []).length + 1), day, fx.desc.trim(), out ? fx.cat : (fx.cat === 'other' ? 'other' : 'inc'), fx.acc, out ? -a : a];
-          if (fx.id) set({ ed: Object.assign({}, ed, { [fx.id]: rec }), dlg: null, f: null, toast: 'Zapisano „' + rec[2] + '”', canUndo: true, last: snap });
-          else set({ added: [rec].concat(st.added || []), dlg: null, f: null, lastNew: rec[0], toast: (out ? 'Wydatek ' : 'Przychód ') + zl(Math.abs(rec[5])) + ' · ' + rec[2], canUndo: true, last: snap });
+          if (!aOk || !dOk || (!nOk && !xf)) return setF({ tried: true });
+          const day = +dx[1], inT = dM === mN ? '' : ' · zapisano ' + MON.find((x) => x.n === dM).w;
+          if (xf) {
+            const r = [fx.id || newId, day, acc(fx.acc).n + ' → ' + acc(toId).n, 'xfer', fx.acc, -a, toId, dM];
+            return set(Object.assign({ dlg: null, f: null, toast: 'Przelew ' + zl(a) + ' · ' + r[2] + inT, canUndo: true, last: snap }, fx.id ? { ed: Object.assign({}, ed, { [fx.id]: r }) } : { added: [r].concat(st.added || []), lastNew: r[0] }));
+          }
+          const rec = [fx.id || 'u' + ((st.added || []).length + 1), day, fx.desc.trim(), out ? c : (fx.cat === 'other' ? 'other' : 'inc'), fx.acc, out ? -a : a, undefined, dM];
+          if (fx.id) set({ ed: Object.assign({}, ed, { [fx.id]: rec }), dlg: null, f: null, toast: 'Zapisano „' + rec[2] + '”' + inT, canUndo: true, last: snap });
+          else set({ added: [rec].concat(st.added || []), dlg: null, f: null, lastNew: rec[0], toast: (out ? 'Wydatek ' : 'Przychód ') + zl(Math.abs(rec[5])) + ' · ' + rec[2] + inT, canUndo: true, last: snap });
         } };
     }
-    const overs = CATS.filter((c) => spentOf(c[0]) > lims[c[0]]);
+    // okno kategorii
+    const PAL = [['#3f7350', 'zielony'], ['#2643a8', 'granatowy'], ['#0e7490', 'morski'], ['#6366f1', 'niebieski'], ['#7c3aed', 'fioletowy'], ['#be185d', 'malinowy'], ['#c2410c', 'ceglany'], ['#b45309', 'pomarańczowy'], ['#a16207', 'złoty'], ['#4d7c0f', 'oliwkowy'], ['#475569', 'grafitowy'], ['#71717a', 'szary']];
+    const cx = st.c || (!st.inited && P.open === 'cat' ? { n: 'Zwierzęta', col: '#0e7490', lim: '120', tried: false } : null);
+    const CD = {};
+    if (cx) {
+      const setC = (o) => set({ c: Object.assign({}, cx, o) });
+      const me = cx.id ? CM[cx.id] : null, sys = cx.id === 'fixed' || cx.id === 'misc', nm = cx.n.trim();
+      const dup = CATS.some((x) => x[0] !== cx.id && x[1].toLowerCase() === nm.toLowerCase());
+      const le = !String(cx.lim).trim(), lv = parseFloat(String(cx.lim).replace(/[\s\u00a0]/g, '').replace(',', '.')), lOk = le || lv >= 10;
+      const mine = me ? ALL.filter((x) => x[3] === cx.id) : [], n = mine.length, mv = !!cx.mv, to = cx.to || 'misc';
+      const nT = n + ' ' + (n === 1 ? 'transakcję' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'transakcje' : 'transakcji');
+      const drop = (extra) => { const nl = Object.assign({}, st.lims || {}); nl[cx.id] = null; set(Object.assign({ cats: CATS.filter((x) => x[0] !== cx.id), lims: nl, c: null, cat: cat === cx.id ? null : cat, canUndo: true, last: snap }, extra)); };
+      Object.assign(CD, { title: mv ? 'Usunąć „' + me[1] + '”?' : me ? 'Kategoria „' + me[1] + '”' : 'Nowa kategoria', sub: mv ? 'Ma ' + nT + '. Wybierz, dokąd je przenieść.' : 'Kategoria wydatków w budżecie.', form: !mv, moving: mv, sys,
+        sysT: cx.id === 'fixed' ? 'Stała kategoria: zasilają ją subskrypcje.' : 'Stała kategoria na wydatki, które nigdzie nie pasują.',
+        n: cx.n, onN: (e) => setC({ n: e.target.value }), nErr: cx.tried && (!nm || dup), nInv: cx.tried && (!nm || dup) ? 'true' : 'false', nErrT: dup ? 'Taka kategoria już jest.' : 'Podaj nazwę kategorii.',
+        colors: PAL.map(([h, a]) => { const u = CATS.some((x) => x[2] === h && x[0] !== cx.id); return { c: 'swb' + (u ? ' used' : ''), s: '--c:' + h, on: cx.col === h ? 'true' : 'false', a: 'Kolor ' + a + (u ? ' (już używany)' : ''), pick: () => setC({ col: h }) }; }),
+        lim: cx.lim, onLim: (e) => setC({ lim: e.target.value }), limErr: cx.tried && !lOk, limInv: cx.tried && !lOk ? 'true' : 'false', limPh: cx.id === 'fixed' ? 'automatyczny' : 'bez limitu',
+        limT: cx.id === 'fixed' ? 'Puste pole: limit liczy się sam z odnowień w tym miesiącu.' : le ? 'Bez limitu widać tylko wydaną kwotę, bez paska i ostrzeżeń.' : 'Limit wchodzi do planu miesiąca i limitu dziennego.' + (past ? ' Zmiana działa od listopada.' : ''),
+        tos: CATS.filter((x) => x[0] !== cx.id && x[0] !== 'fixed').map((x) => ({ t: x[1], d: 'background:' + x[2], on: to === x[0] ? 'true' : 'false', pick: () => setC({ to: x[0] }) })),
+        canDel: !!me && !sys && !mv, del: () => n ? setC({ mv: true }) : drop({ toast: 'Usunięto kategorię „' + me[1] + '”' }),
+        back: () => mv ? setC({ mv: false }) : set({ c: null }), backT: mv ? 'Wróć' : 'Anuluj', saveC: mv ? 'btn danger' : 'btn p', saveT: mv ? 'Przenieś i usuń' : me ? 'Zapisz zmiany' : 'Dodaj kategorię',
+        save: () => {
+          if (mv) { const ne = Object.assign({}, ed); mine.forEach((x) => { const r = x.slice(); r[3] = to; ne[x[0]] = r; }); return drop({ ed: ne, toast: 'Usunięto „' + me[1] + '” · ' + nT + ' w „' + CM[to][1] + '”' }); }
+          if (!nm || dup || !lOk) return setC({ tried: true });
+          const id = cx.id || 'c' + Date.now(), rec = [id, nm, cx.col, cx.col + '1a'], nl = Object.assign({}, st.lims || {});
+          if (le && id === 'fixed') delete nl.fixed; else nl[id] = le ? null : Math.round(lv);
+          const i = CATS.findIndex((x) => x[0] === 'misc');
+          set(Object.assign({ cats: me ? CATS.map((x) => x[0] === id ? rec : x) : CATS.slice(0, i).concat([rec], CATS.slice(i)), lims: nl, c: null, toast: (me ? 'Zapisano kategorię „' : 'Dodano kategorię „') + nm + '”', canUndo: true, last: snap }, cx.fromTx ? { f: Object.assign({}, fx, { cat: id }) } : {}));
+        } });
+    }
+    const overs = limCats.filter((c) => spentOf(c[0]) > lims[c[0]]);
     const dParts = CATS.map((c) => [c, spentOf(c[0])]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]);
-    const accBal = { 'Konto osobiste': 3480.2, 'Karta': 412.65, 'Oszczędności': 6200 };
-    const delta = (name) => (st.added || []).filter((t) => t[4] === name).reduce((s, t) => s + t[5], 0);
-    const afterFix = left - restNovSum;
+    const num2 = (v) => parseFloat(String(v || '').replace(/[\s\u00a0]/g, '').replace('−', '-').replace(',', '.'));
+    const balS = (v) => v === null ? '' : v.toFixed(2).replace('.', ',');
+    const formOf = (a) => ({ id: a.id, n: a.n, type: a.type, bank: a.bank, bal: balS(balOf(a)), day: '17.11', main: a.id === mainId, tried: false });
+    const ax = st.a || (!st.inited && P.open === 'acc' ? Object.assign(formOf(acc('Karta')), { bal: '400,00' }) : null);
+    let A = {};
+    if (ax) {
+      const setA = (o) => set({ a: Object.assign({}, ax, o) });
+      const cur = ax.id ? acc(ax.id) : null, now = cur ? balOf(cur) : null, fix = now !== null;
+      const empty = !String(ax.bal).trim(), v = num2(ax.bal), vOk = empty ? !fix : /^[-−]?[\d\s\u00a0]+([.,]\d{1,2})?$/.test(String(ax.bal).trim());
+      const nm = ax.n.trim(), dup = accs.some((x) => x.id !== ax.id && x.n.toLowerCase() === nm.toLowerCase());
+      const dm = /^(\d{1,2})\.11$/.exec(String(ax.day).trim()), dOk = fix || empty || (!!dm && +dm[1] >= 1 && +dm[1] <= 17);
+      const diff = fix && vOk ? Math.round((v - now) * 100) / 100 : 0;
+      const txN = cur ? ofAcc(cur.id).length : 0;
+      const tr = ax.tried;
+      A = { title: cur ? 'Konto „' + cur.n + '”' : 'Nowe konto', sub: cur ? 'Nazwa, typ i saldo.' : 'Prowadzisz je ręcznie. Aplikacja nie łączy się z bankiem.', saveT: cur ? 'Zapisz zmiany' : 'Dodaj konto',
+        n: ax.n, onN: (e) => setA({ n: e.target.value }), nErr: tr && (!nm || dup), nInv: tr && (!nm || dup) ? 'true' : 'false', nErrT: dup ? 'Masz już konto o tej nazwie.' : 'Podaj nazwę konta.',
+        types: ATYPES.map(([k, t]) => ({ t, on: ax.type === k ? 'true' : 'false', pick: () => setA({ type: k }) })),
+        bank: ax.bank, onBank: (e) => setA({ bank: e.target.value }),
+        balL: fix ? past ? 'Saldo dziś, 17.11' : 'Saldo teraz' : 'Saldo', bal: ax.bal, onBal: (e) => setA({ bal: e.target.value }), balErr: tr && !vOk, balInv: tr && !vOk ? 'true' : 'false',
+        askDay: !fix, rowS: 'grid-template-columns:' + (fix ? '1fr' : '1fr 1fr'), day: ax.day, onDay: (e) => setA({ day: e.target.value }), dayErr: tr && !dOk, dayInv: tr && !dOk ? 'true' : 'false',
+        hint: fix ? (diff ? 'Różnica ' + (diff > 0 ? '+' : '') + zl(diff) + ' zapisze się dziś jako korekta. Nie liczy się do wydatków ani budżetów.' : 'Gdy kwota różni się od tej w banku, wpisz prawdziwą. Zapiszemy korektę.') : empty ? 'Możesz pominąć saldo i ustawić je później.' : 'Od tego dnia saldo zmieniają transakcje, odnowienia i przelewy.',
+        main: ax.main ? 'true' : 'false', togMain: () => (cur && cur.id === mainId ? null : setA({ main: !ax.main })),
+        canDel: !!cur && live.length > 1, delT: txN ? 'Archiwizuj' : 'Usuń konto',
+        del: () => { const rest = txN ? accs.map((x) => x.id === cur.id ? Object.assign({}, x, { arch: true, main: false }) : x) : accs.filter((x) => x.id !== cur.id);
+          set({ accs: rest, dlg: null, a: null, toast: (txN ? 'Zarchiwizowano konto „' : 'Usunięto konto „') + cur.n + '”' + (txN ? ' · transakcje zostają' : ''), canUndo: true, last: snap }); },
+        save: () => {
+          if (!nm || dup || !vOk || !dOk) return setA({ tried: true });
+          const id = cur ? cur.id : 'a' + (accs.length + 1) + '-' + nm, from = 1100 + (dm ? +dm[1] : 17);
+          const rec = Object.assign({}, cur || { id, start: null, from: 1117 }, { n: nm, type: ax.type, bank: ax.bank.trim(), main: ax.main });
+          if (!fix && !empty) Object.assign(rec, { start: v, from, skip: ofAcc(id).filter((x) => abs(x) === from).map((x) => x[0]) });
+          const next = (cur ? accs.map((x) => x.id === id ? rec : x) : accs.concat([rec])).map((x) => ax.main && x.id !== id ? Object.assign({}, x, { main: false }) : x);
+          set(Object.assign({ accs: next, dlg: null, a: null, toast: diff ? 'Saldo „' + nm + '”: ' + zl(v) + ' · korekta ' + (diff > 0 ? '+' : '') + zl(diff) : cur ? 'Zapisano konto „' + nm + '”' : 'Dodano konto „' + nm + '”', canUndo: true, last: snap },
+            diff ? { added: [[newId, 17, 'Korekta salda', 'corr', id, diff]].concat(st.added || []), lastNew: newId } : {}));
+        } };
+    }
+    const afterFix = left - restNovSum, mEnd = past ? mN * 100 + 31 : 0;
     const save = Math.max(0, Math.round(left / Math.max(1, income) * 100));
     const fixN = exp.filter((t) => t[3] === 'fixed').length;
     // zmiana względem poprzedniego okresu: znaczek przy wyniku z dymkiem zamiast linijki na karcie
-    const ro = [
+    const pI = PM ? incIn(PM.n) : 0, pS = PM ? spentIn(PM.n) : 0, pct = (a, b) => Math.round(Math.abs(a / b - 1) * 100);
+    const cmp = (a, b, more) => b && pct(a, b) ? { tri: (a > b) === more ? 'up' : 'dn', triH: (a > b ? '+' : '−') + pct(a, b) + '% ' + (a > b ? 'więcej' : 'mniej') + ' niż ' + PM.w, triD: M.w[0].toUpperCase() + M.w.slice(1) + ' ' + zl(a, 0) + ', ' + PM.w + ' ' + zl(b, 0) + '.' } : {};
+    const big = exp.filter((x) => x[3] !== 'fixed').sort((a, b) => a[5] - b[5])[0];
+    const ro = (past ? [
+      { k: 'Zostało', v: nz(left), u: 'zł', d: 'na koniec miesiąca', dC: 'sx-rod' + (left < 0 ? ' dn' : ''), sub: '', rows: [{ k: 'Przychody', v: zl(income) }, { k: 'Minus wydane', v: zl(spent) }], note: 'Nie przechodzi na kolejny miesiąc.' },
+      Object.assign({ k: 'Przychody', v: nz(income, 0), u: 'zł', d: '', dC: 'sx-rod', sub: inc.length + (inc.length === 1 ? ' wpływ' : inc.length % 10 > 1 && inc.length % 10 < 5 && (inc.length % 100 < 12 || inc.length % 100 > 14) ? ' wpływy' : ' wpływów'), rows: inc.map((x) => ({ k: x[2].split(',')[0] + ' (' + x[1] + '.' + p2(mN) + ')', v: zl(x[5], 0) })), note: '' }, cmp(income, pI, true)),
+      Object.assign({ k: 'Wydane', v: nz(spent, 0), u: 'zł', d: paced <= limSum ? 'w limitach' : 'ponad limity', dC: 'sx-rod' + (paced <= limSum ? ' up' : ' dn'), sub: zl(spent / ND, 0) + ' średnio dziennie', rows: [{ k: 'Dokładnie', v: zl(spent) }, { k: 'Wydatków', v: String(exp.length) }, { k: 'Suma limitów', v: zl(limSum, 0) }], note: '' }, cmp(spent, pS, false)),
+      { k: 'Stałe płatności', v: nz(fixPaid), u: 'zł', d: exp.filter((x) => x[3] === 'fixed').length + ' odnowień', dC: 'sx-rod', sub: Math.round(fixPaid / Math.max(1, spent) * 100) + '% wydatków', rows: [{ k: 'Zapłacone', v: zl(fixPaid) }], note: '' },
+      { k: 'Największy wydatek', v: big ? nz(-big[5]) : '—', u: big ? 'zł' : '', d: big ? big[2].split(',')[0] : 'brak', dC: 'sx-rod', sub: big ? p2(big[1]) + '.' + p2(mN) + ' · ' + CM[big[3]][1].toLowerCase() : '', rows: [], note: 'Bez stałych płatności.' },
+      { k: 'Zostaje z przychodów', v: String(Math.max(0, Math.round(left / Math.max(1, income) * 100))), u: '%', bar: true, p: String(Math.min(100, save)), dS: 'width:' + Math.min(100, save) + '%', d: zl(left, 0) + ' z ' + zl(income, 0), dC: 'sx-rod', sub: '', rows: [{ k: 'Zostało', v: zl(left) }, { k: 'Z przychodów', v: zl(income) }], note: '' }
+    ] : [
       { k: 'Zostało do wydania', v: nz(left), u: 'zł', d: 'ok. ' + zl(Math.max(0, left) / 13, 0) + ' dziennie', dC: 'sx-rod' + (left < 0 ? ' dn' : ''), sub: 'do końca 13 dni',
         rows: [{ k: 'Przychody', v: zl(income) }, { k: 'Minus wydane', v: zl(spent) }, { k: 'Odnowienia do 30.11', v: zl(restNovSum) }, { k: 'Po odnowieniach zostaje', v: zl(afterFix) }], note: '' },
-      { k: 'Przychody', v: nz(income, 0), u: 'zł', d: '', dC: 'sx-rod', sub: inc.length + ' wpływy w listopadzie', tri: 'up', triH: '+12% więcej niż w październiku', triD: 'W listopadzie ' + zl(income, 0) + ', w październiku ok. ' + zl(income / 1.12, 0) + '.', rows: inc.map((t) => ({ k: t[2].split(',')[0] + ' (' + t[1] + '.11)', v: zl(t[5], 0) })), note: '' },
-      { k: 'Wydane', v: nz(spent, 0), u: 'zł', d: spent > expectSpent ? '' : 'w planie', dC: 'sx-rod' + (spent > expectSpent ? '' : ' up'), tri: spent > expectSpent ? 'dn' : null, triH: 'Tempo o ' + zl(spent - expectSpent, 0) + ' szybsze niż plan', triD: 'Wydane ' + zl(spent, 0) + ', plan na ' + TD + ' dni to ' + zl(expectSpent, 0) + '.', sub: zl(spent / TD, 0) + ' średnio dziennie',
+      { k: 'Przychody', v: nz(income, 0), u: 'zł', d: '', dC: 'sx-rod', sub: inc.length + ' wpływy w listopadzie', tri: cmp(income, pI, true).tri, triH: cmp(income, pI, true).triH, triD: cmp(income, pI, true).triD, rows: inc.map((t) => ({ k: t[2].split(',')[0] + ' (' + t[1] + '.11)', v: zl(t[5], 0) })), note: '' },
+      { k: 'Wydane', v: nz(spent, 0), u: 'zł', d: paced > expectSpent ? '' : 'w planie', dC: 'sx-rod' + (paced > expectSpent ? '' : ' up'), tri: paced > expectSpent ? 'dn' : null, triH: 'Tempo o ' + zl(paced - expectSpent, 0) + ' szybsze niż plan', triD: 'W kategoriach z limitem wydane ' + zl(paced, 0) + ', plan na ' + TD + ' dni to ' + zl(expectSpent, 0) + '.', sub: zl(spent / TD, 0) + ' średnio dziennie',
         rows: [{ k: 'Dokładnie', v: zl(spent) }, { k: 'Wydatków', v: String(exp.length) }, { k: 'W tym stałe płatności', v: zl(fixPaid) }, { k: 'Plan na 17 dni', v: zl(expectSpent, 0) }], note: '' },
       { k: 'Stałe płatności', v: nz(monthly), u: 'zł', d: act.length + ' aktywnych', dC: 'sx-rod', sub: zl(restNovSum) + ' do 30.11',
         rows: [{ k: 'Miesięcznie', v: zl(monthly) }, { k: 'Jeszcze w listopadzie', v: zl(restNovSum) }, { k: 'Zapłacone w listopadzie', v: zl(fixPaid) }, { k: 'Odnowień zapłaconych', v: String(fixN) }, { k: 'Do 30.11', v: restNov.map((x) => x[1]).join(' i ') }], note: 'Roczne płatności są rozłożone na 12 miesięcy.' },
-      { k: 'Następna płatność', v: nx ? nz(nx[0][2]) : '—', u: nx ? 'zł' : '', d: nx ? nx[0][1] + ' · ' + whenT(nx[1]) : 'brak w 30 dniach', dC: 'sx-rod', sub: nx ? String(nx[0][4]).padStart(2, '0') + '.' + String(nx[0][5]).padStart(2, '0') + ' · karta' : '',
+      { k: 'Następna płatność', v: nx ? nz(nx[0][2]) : '—', u: nx ? 'zł' : '', d: nx ? nx[0][1] + ' · ' + whenT(nx[1]) : 'brak w 30 dniach', dC: 'sx-rod', sub: nx ? String(nx[0][4]).padStart(2, '0') + '.' + String(nx[0][5]).padStart(2, '0') + ' · ' + acc(nx[0][8] || 'Karta').n.toLowerCase() : '',
         rows: nx ? [{ k: 'Subskrypcja', v: nx[0][1] }, { k: 'Odnowienie', v: String(nx[0][4]).padStart(2, '0') + '.' + String(nx[0][5]).padStart(2, '0') }] : [], note: nx ? 'Trafi do Stałych płatności. Przypomnienie jest w Kalendarzu dzień wcześniej.' : 'Żadna subskrypcja nie odnawia się w najbliższych 30 dniach.' },
-      { k: 'Oszczędności', v: String(save), u: '%', bar: true, p: String(Math.min(100, save)), dS: 'width:' + Math.min(100, save) + '%', d: 'przychodów zostaje', dC: 'sx-rod', sub: '',
+      { k: 'Zostaje z przychodów', v: String(save), u: '%', bar: true, p: String(Math.min(100, save)), dS: 'width:' + Math.min(100, save) + '%', d: zl(left, 0) + ' z ' + zl(income, 0), dC: 'sx-rod', sub: '',
         rows: [{ k: 'Zostało', v: zl(left) }, { k: 'Z przychodów', v: zl(income) }, { k: 'Po odnowieniach do 30.11', v: Math.max(0, Math.round(afterFix / Math.max(1, income) * 100)) + '%' }], note: '' }
-    ].map((r, i) => Object.assign({ bar: false, p: '0', dS: '', id: 'ro-' + i }, r, { tri: !!r.tri, triC: 'cmp-tri' + (r.tri === 'dn' ? ' dn' : ''), triH: r.tri ? r.triH : '', triD: r.tri ? r.triD : '' }));
+    ]).map((r, i) => Object.assign({ bar: false, p: '0', dS: '', id: 'ro-' + i }, r, { tri: !!r.tri, triC: 'cmp-tri' + (r.tri === 'dn' ? ' dn' : ''), triH: r.tri ? r.triH : '', triD: r.tri ? r.triD : '' }));
     return {
       animC: anim ? '' : 'noanim', ro,
-      lead: 'Zostało ' + zl(left) + ' do wydania · ' + (spent <= expectSpent ? 'tempo w planie, ' + zl(expectSpent - spent, 0) + ' zapasu' : 'tempo o ' + zl(spent - expectSpent, 0) + ' szybsze niż plan') + ' · następna płatność: ' + (nx ? nx[0][1] + ' ' + whenT(nx[1]) : 'brak'),
+      mCrumb: M.t[0].toUpperCase() + M.t.slice(1), mName: M.t, mKick: M.t + ' 2026 · ' + (past ? 'zamknięty miesiąc' : 'dzień 17 z 30'),
+      noPrev: !PM, noNext: !past, goPrev: PM ? goM(PM.n) : () => {}, goNext: past ? goM(mN + 1) : () => {}, goCur: goM(11), prevL: PM ? 'Poprzedni miesiąc: ' + PM.t : 'To pierwszy miesiąc z transakcjami', nextL: past ? 'Następny miesiąc: ' + MON[mI + 1].t : 'To bieżący miesiąc',
+      lead: past ? 'Zostało ' + zl(left) + ' z ' + zl(income, 0) + ' przychodów · wydane ' + zl(spent, 0) + ' · ' + (overs.length ? 'ponad limit: ' + overs.map((c) => c[1]).join(', ') : 'wszystkie kategorie w limicie') : 'Zostało ' + zl(left) + ' do wydania · ' + (paced <= expectSpent ? 'tempo w planie, ' + zl(expectSpent - paced, 0) + ' zapasu' : 'tempo o ' + zl(paced - expectSpent, 0) + ' szybsze niż plan') + ' · następna płatność: ' + (nx ? nx[0][1] + ' ' + whenT(nx[1]) : 'brak'),
       leftT: zl(left), fixPaidT: zl(fixPaid),
-      spentT: zl(spent), incT: zl(income, 0), spentW: 'width:' + Math.min(100, spent / Math.max(1, income) * 100) + '%', dayPos: 'left:' + (TD / ND * 100) + '%',
-      spentP: Math.round(spent / Math.max(1, income) * 100) + '%', paceC: 'pace' + (spent <= expectSpent ? '' : ' bad'),
-      paceT: spent <= expectSpent ? zl(expectSpent - spent, 0) + ' mniej niż zakłada plan' : zl(spent - expectSpent, 0) + ' szybciej niż plan',
+      spentT: zl(spent), incT: zl(income, 0), spentW: 'width:' + Math.min(100, spent / Math.max(1, income) * 100) + '%', dayPos: past ? 'display:none' : 'left:' + (TD / ND * 100) + '%', leftL: past ? 'Zostało' : 'Zostało do wydania',
+      spentP: Math.round(spent / Math.max(1, income) * 100) + '%', paceC: 'pace' + (paced <= expectSpent ? '' : ' bad'),
+      paceT: past ? zl(Math.abs(limSum - paced), 0) + (paced <= limSum ? ' poniżej limitów' : ' ponad limity') : paced <= expectSpent ? zl(expectSpent - paced, 0) + ' mniej niż zakłada plan' : zl(paced - expectSpent, 0) + ' szybciej niż plan',
       dayLimT: zl(dayLim, 0),
       limLine: 'bottom:calc(' + (dayLim / maxV * 100).toFixed(2) + '% * (200 - 18) / 200 + 18px)',
-      daysL: dsum.map((v0, i) => { const f = dfix[i], v = v0 - f, fut = i + 1 > TD; return { fc: 'fx' + (v > 0 ? '' : ' solo'), fs: 'height:' + (fut ? 0 : f / maxV * 100) + '%;animation-delay:' + (anim ? 150 + i * 15 : 0) + 'ms', l: i + 1 === TD ? 'dziś' : (i + 1) % 5 === 0 || i === 0 ? String(i + 1) : '', lc: i + 1 === TD ? 'td' : '', c: (fut ? 'fut' : i + 1 === TD ? 'td' : v > dayLim ? 'ov' : '') + (f > 0 ? ' tp' : ''), s: 'height:' + (fut ? 4 : f > 0 && v <= 0 ? 0 : Math.max(2, v / maxV * 100)) + '%;animation-delay:' + (anim ? 150 + i * 15 : 0) + 'ms', on: () => set({ dh: i }) }; }),
-      dTipOn: dh !== undefined && dh !== null, dOff: () => set({ dh: null }),
-      dTip: dh !== undefined && dh !== null ? { a: (dh + 1) + ' listopada · ' + (dh + 1 > TD ? 'przed Tobą' : zl(dsum[dh])), rows: (perDay[dh] || []).map((t) => ({ t: t[2] + (t[3] === 'fixed' ? ' (subskrypcja)' : ''), v: zl(t[5]) })), pos: 'left:clamp(105px,' + ((dh + .5) / ND * 100) + '%,calc(100% - 105px))' } : {},
+      daysL: dsum.map((v0, i) => { const f = dfix[i], v = v0 - f, fut = i + 1 > TD; return { fc: 'fx' + (v > 0 ? '' : ' solo'), fs: 'height:' + (fut ? 0 : f / maxV * 100) + '%;animation-delay:' + (anim ? 150 + i * 15 : 0) + 'ms', l: !past && i + 1 === TD ? 'dziś' : (i + 1) % 5 === 0 || i === 0 ? String(i + 1) : '', lc: !past && i + 1 === TD ? 'td' : '', c: (fut ? 'fut' : !past && i + 1 === TD ? 'td' : v - dfree[i] > dayLim ? 'ov' : '') + (f > 0 ? ' tp' : ''), s: 'height:' + (fut ? 4 : f > 0 && v <= 0 ? 0 : Math.max(2, v / maxV * 100)) + '%;animation-delay:' + (anim ? 150 + i * 15 : 0) + 'ms', on: () => { if (st.dh !== i) set({ dh: i }); } }; }),
+      dTipOn: dh !== undefined && dh !== null, dOff: () => { if (dh !== null && dh !== undefined) set({ dh: null }); },
+      dTip: dh !== undefined && dh !== null ? { a: (dh + 1) + ' ' + M.g + ' · ' + (dh + 1 > TD ? 'przed Tobą' : zl(dsum[dh])), rows: (perDay[dh] || []).map((t) => ({ t: t[2] + (t[3] === 'fixed' ? ' (subskrypcja)' : ''), v: zl(t[5]) })), pos: 'left:clamp(105px,' + ((dh + .5) / ND * 100) + '%,calc(100% - 105px))' } : {},
       catOn: !!cat, clearCat: () => set({ cat: null }),
-      catsOkT: CATS.filter((c) => spentOf(c[0]) <= lims[c[0]]).length + ' z ' + CATS.length + ' w limicie',
-      cats: CATS.map((c) => { const sp = spentOf(c[0]), lim = lims[c[0]], r = sp / lim, n = exp.filter((t) => t[3] === c[0]).length, lOn = limFor === c[0], fix = c[0] === 'fixed';
-        return { t: c[1], dot: 'background:' + c[2], icS: 'background:' + c[3], link: fix, btn: !fix,
-          txN: fix ? n + ' odnowień · ' + zl(restNovSum) + ' do 30.11' : n + ' ' + (n === 1 ? 'transakcja' : n >= 2 && n <= 4 ? 'transakcje' : 'transakcji'),
-          spent: zl(sp, fix ? 2 : 0), lim: zl(lim, fix ? 2 : 0), left: sp > lim ? '+' + zl(sp - lim, 0) + ' ponad' : zl(lim - sp, fix ? 2 : 0) + (fix ? ' do odnowień' : ' zostało'), leftC: sp > lim ? 'pill bad' : !fix && r > .85 ? 'pill warn' : 'pill gr',
-          bar: 'width:' + Math.min(100, r * 100) + '%', barC: sp > lim ? 'ov' : !fix && r > .85 ? 'hot' : '', pace: 'left:' + (TD / ND * 100) + '%', rc: (cat === c[0] ? 'sel' : cat ? 'dim' : ''), sel: cat === c[0] ? 'true' : 'false',
+      catsOkT: (limCats.length - overs.length) + ' z ' + limCats.length + ' w limicie',
+      cOn: !!cx, CD, closeC: () => set({ c: null }), cKey: (e) => { if (e && e.key === 'Escape') { if (e.stopPropagation) e.stopPropagation(); set({ c: null }); } },
+      addCat: () => set({ menu: null, limFor: null, c: { n: '', col: freeCol, lim: '', tried: false } }),
+      cats: CATS.filter((c) => !past || hasLim(c[0]) || spentOf(c[0]) > 0).map((c) => { const sp = spentOf(c[0]), has = hasLim(c[0]), lim = has ? lims[c[0]] : 0, r = has ? sp / lim : 0, n = exp.filter((t) => t[3] === c[0]).length, lOn = limFor === c[0], fix = c[0] === 'fixed';
+        return { has, edit: () => set({ menu: null, limFor: null, c: { id: c[0], n: c[1], col: c[2], lim: (fix ? st.lims && st.lims.fixed : limsNow[c[0]]) ? String(limsNow[c[0]]).replace('.', ',') : '', tried: false } }),
+          ro: past, limH: past ? 'Limit ' + M.g : 'Zmień limit',
+          t: c[1], dot: 'background:' + c[2], icS: 'background:' + c[3], link: fix, btn: !fix,
+          txN: fix ? n + ' odnowień' + (past ? '' : ' · ' + zl(restNovSum) + ' do 30.11') : n + ' ' + (n === 1 ? 'transakcja' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'transakcje' : 'transakcji'),
+          spent: zl(sp, fix ? 2 : 0), lim: has ? zl(lim, fix ? 2 : 0) : past ? 'bez limitu' : 'ustaw limit', left: fix && past ? 'opłacone' : sp > lim ? '+' + zl(sp - lim, 0) + ' ponad' : zl(lim - sp, fix ? 2 : 0) + (fix && !past ? ' do odnowień' : ' zostało'), leftC: sp > lim ? 'pill bad' : !fix && !past && r > .85 ? 'pill warn' : 'pill gr',
+          bar: 'width:' + Math.min(100, r * 100) + '%', barC: fix && past ? '' : sp > lim ? 'ov' : !fix && !past && r > .85 ? 'hot' : '', pace: past ? 'display:none' : 'left:' + (TD / ND * 100) + '%', rc: (cat === c[0] ? 'sel' : cat ? 'dim' : ''), sel: cat === c[0] ? 'true' : 'false',
           pick: () => set({ cat: cat === c[0] ? null : c[0], kind: 'out' }),
           lOn, lE: lOn ? 'true' : 'false', editLim: () => set({ limFor: lOn ? null : c[0], limV: undefined, limErr: false, menu: null }) }; }),
       limV, onLim: (e) => this.setState({ limV: e.target.value, limErr: false }), limErr: !!st.limErr, limInv: st.limErr ? 'true' : 'false', saveLim,
@@ -1302,27 +1512,35 @@ class Component extends DCLogic {
       kinds: [['all', 'Wszystkie'], ['out', 'Wydatki'], ['in', 'Przychody']].map(([k, t]) => ({ t, p: kind === k ? 'true' : 'false', pick: () => set({ kind: k, cat: k === 'in' ? null : cat }) })),
       q: st.q || '', onQ: (e) => set({ q: e.target.value }),
       moreOn: txs.length > 8 && !st.all, moreT: 'Pokaż wszystkie (' + txs.length + ')', showAll: () => set({ all: true }),
-      txs: txs.slice(0, st.all ? 999 : 8).map((t) => { const mOn = menuId === t[0]; return { d: String(t[1]).padStart(2, '0') + '.11', desc: t[2], sub: t[3] === 'fixed', cat: CM[t[3]][1], dot: 'background:' + CM[t[3]][2], acc: t[4], amt: (t[5] > 0 ? '+' : '') + zl(t[5]), ac: t[5] > 0 ? 'am-in' : 'am-out', rc: st.lastNew === t[0] ? 'new' : '',
+      txs: txs.slice(0, st.all ? 999 : 8).map((t) => { const mOn = menuId === t[0]; return { d: p2(t[1]) + '.' + p2(mo(t)), desc: t[6] ? acc(t[4]).n + ' → ' + acc(t[6]).n : t[2], sub: t[3] === 'fixed', cat: CM[t[3]][1], dot: 'background:' + CM[t[3]][2], acc: t[6] ? '—' : acc(t[4]).n, canEd: t[3] !== 'corr', amt: t[6] ? zl(-t[5]) : (t[5] > 0 ? '+' : '') + zl(t[5]), ac: neu(t) ? 'am-nb' : t[5] > 0 ? 'am-in' : 'am-out', rc: st.lastNew === t[0] ? 'new' : '',
         mOn, mE: mOn ? 'true' : 'false', menu: () => set({ menu: mOn ? null : t[0], limFor: null }),
-        edit: () => set({ dlg: 'add', menu: null, f: { id: t[0], kind: t[5] < 0 ? 'out' : 'in', amt: Math.abs(t[5]).toFixed(2).replace('.', ','), desc: t[2], cat: t[3], date: String(t[1]).padStart(2, '0') + '.11', acc: t[4], cyc: 'mies.', next: '', tried: false } }),
-        dup: () => { const r = ['u' + ((st.added || []).length + 1), TD, t[2], t[3], t[4], t[5]]; set({ added: [r].concat(st.added || []), menu: null, lastNew: r[0], toast: 'Zduplikowano „' + t[2] + '” na dziś', canUndo: true, last: snap }); },
+        edit: () => set({ dlg: 'add', menu: null, f: { id: t[0], kind: t[6] ? 'xfer' : t[5] < 0 ? 'out' : 'in', to: t[6], amt: Math.abs(t[5]).toFixed(2).replace('.', ','), desc: t[2], cat: t[3], date: p2(t[1]) + '.' + p2(mo(t)), acc: t[4], cyc: 'mies.', next: '', tried: false } }),
+        dup: () => { const r = ['u' + ((st.added || []).length + 1), 17, t[2], t[3], t[4], t[5]].concat(t[6] ? [t[6]] : []); set({ added: [r].concat(st.added || []), menu: null, lastNew: r[0], toast: 'Zduplikowano „' + t[2] + '” na dziś', canUndo: true, last: snap }); },
         del: () => set({ gone: Object.assign({}, gone, { [t[0]]: true }), menu: null, toast: 'Usunięto „' + t[2] + '” (' + zl(t[5]) + ')', canUndo: true, last: snap }) }; }),
-      noTx: !txs.length, txSum: 'suma widocznych: ' + zl(txs.reduce((a, t) => a + t[5], 0)),
-      ups: ups.map(([x, n], i) => ({ dd: String(x[4]).padStart(2, '0'), mm: MO[x[5] - 1], t: x[1], sub: whenT(n) + ' · ' + (x[3] === 'rok' ? 'rocznie' : 'miesięcznie'), v: zl(x[2]), rc: i === 0 ? 'nx' : '' })),
-      upSumT: zl(ups.reduce((a, p) => a + p[0][2], 0)), upN: ups.length + ' odnowień',
+      noTx: !txs.length, txSum: 'suma widocznych: ' + zl(txs.filter((t) => !neu(t)).reduce((a, t) => a + t[5], 0)),
+      upT: past ? 'Opłacone płatności' : 'Najbliższe płatności', upP: past ? M.t : '30 dni',
+      ups: past ? exp.filter((x) => x[3] === 'fixed').sort((a, b) => a[1] - b[1]).map((x) => ({ dd: p2(x[1]), mm: MO[mN - 1], t: x[2], sub: 'z konta ' + acc(x[4]).n, v: zl(-x[5]), rc: '' })) : ups.map(([x, n], i) => ({ dd: String(x[4]).padStart(2, '0'), mm: MO[x[5] - 1], t: x[1], sub: whenT(n) + ' · ' + (x[3] === 'rok' ? 'rocznie' : 'miesięcznie'), v: zl(x[2]), rc: i === 0 ? 'nx' : '' })),
+      upSumT: zl(past ? fixPaid : ups.reduce((a, p) => a + p[0][2], 0)), upN: ups.length + ' odnowień',
       donut: dParts.map(([c, v]) => ({ t: c[1], v: zl(v, 0), pc: Math.round(v / Math.max(1, spent) * 100) + '%', dot: 'background:' + c[2], w: 'width:' + (v / Math.max(1, spent) * 100).toFixed(2) + '%;background:' + c[2] })),
-      acc0: zl(accBal['Konto osobiste'] + delta('Konto osobiste')), acc1: zl(accBal['Karta'] + delta('Karta')), acc2: zl(accBal['Oszczędności']),
-      accSum: zl(Object.keys(accBal).reduce((a, k) => a + accBal[k] + delta(k), 0), 0),
+      accAt: past ? ' · na ' + ND + '.' + p2(mN) : '',
+      accSum: zl(live.filter((a) => !past || a.from <= mEnd).reduce((s, a) => s + (balOf(a, mEnd) || 0), 0), 0),
+      accL: live.filter((a) => !past || (a.start !== null && a.from <= mEnd)).map((a) => { const b = balOf(a, mEnd); return { t: a.n, ic: (a.type !== 'sav' && a.bank ? (a.bank.length <= 4 ? a.bank : a.bank[0]) : a.n[0]).toUpperCase(),
+        sub: [a.bank || ATYPES.find((y) => y[0] === a.type)[1].toLowerCase()].concat(a.id === mainId ? ['domyślne'] : []).join(' · '), v: b === null ? 'Ustaw saldo' : zl(b), vc: b === null ? 'set' : 'num sm cu',
+        lbl: a.n + ', ' + (b === null ? 'ustaw saldo' : 'saldo ' + zl(b)) + ', edytuj', go: () => set({ dlg: 'acc', menu: null, limFor: null, a: formOf(a) }) }; }),
+      addAcc: () => set({ dlg: 'acc', menu: null, limFor: null, a: { n: '', type: 'own', bank: '', bal: '', day: '17.11', main: false, tried: false } }),
+      hasArch: accs.length > live.length, archT: 'Zarchiwizowane (' + (accs.length - live.length) + ')', archOn: !!st.archO, archE: st.archO ? 'true' : 'false', archTog: () => set({ archO: !st.archO }),
+      archL: accs.filter((a) => a.arch).map((a) => ({ t: a.n, back: () => set({ accs: accs.map((x) => x.id === a.id ? Object.assign({}, x, { arch: false }) : x), toast: 'Przywrócono konto „' + a.n + '”', canUndo: true, last: snap }) })),
+      aOn: !!ax && dlg0 === 'acc', A,
       hasOver: !!overs.length, overT: overs.length ? overs.map((c) => c[1]).join(', ') + ' ponad limit' : '',
-      overS: overs.length ? overs.map((c) => 'o ' + zl(spentOf(c[0]) - lims[c[0]])).join(', ') + ', a do końca miesiąca zostało 13 dni. Kliknij kwotę limitu, żeby go zmienić.' : '',
+      overS: overs.length ? overs.map((c) => 'o ' + zl(spentOf(c[0]) - lims[c[0]])).join(', ') + (past ? ' ' + M.w + '.' : ', a do końca miesiąca zostało 13 dni. Kliknij kwotę limitu, żeby go zmienić.') : '',
       dOn: !!fx && dlg0 === 'add', D,
-      openAdd: () => set({ dlg: 'add', menu: null, limFor: null, f: { kind: 'out', amt: '', desc: '', cat: cat && cat !== 'inc' ? cat : 'food', date: '17.11', acc: 'Karta', cyc: 'mies.', next: '01.12.2026', tried: false } }),
-      closeDlg: () => set({ dlg: null, f: null }), dlgKey: (e) => { if (e && e.key === 'Escape') set({ dlg: null, f: null }); },
+      openAdd: () => set({ dlg: 'add', menu: null, limFor: null, f: { kind: 'out', amt: '', desc: '', cat: cat && cat !== 'inc' ? cat : catDef, date: past ? ND + '.' + p2(mN) : '17.11', acc: mainId, cyc: 'mies.', next: '01.12.2026', tried: false } }),
+      closeDlg: () => set({ dlg: null, f: null, a: null }), dlgKey: (e) => { if (e && e.key === 'Escape') set(cx ? { c: null } : { dlg: null, f: null, a: null }); },
       importCsv: () => set({ toast: 'Import wyciągu otworzy kreator: plik CSV z banku → mapowanie kolumn', canUndo: false }),
       popOn: !!(st.menu || st.limFor), closePop: () => set({ menu: null, limFor: null, limErr: false }),
-      escKey: (e) => { if (e && e.key === 'Escape') set({ menu: null, limFor: null, dlg: null, f: null }); },
+      escKey: (e) => { if (e && e.key === 'Escape') set(cx ? { c: null } : { menu: null, limFor: null, dlg: null, f: null, a: null }); },
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
-      undo: () => { const l = st.last || {}; set({ ed: l.ed || {}, gone: l.gone || {}, added: l.added || [], lims: l.lims || {}, subsAdded: l.subsAdded || [], toast: null, last: null }); }
+      undo: () => { const l = st.last || {}; set({ ed: l.ed || {}, gone: l.gone || {}, added: l.added || [], lims: l.lims || {}, subsAdded: l.subsAdded || [], accs: l.accs || null, cats: l.cats || null, toast: null, last: null }); }
     };
   }
 }
