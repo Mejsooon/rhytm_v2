@@ -35,6 +35,7 @@ const pusty: ProfileRow = {
   display_name: null,
   goals: null,
   height_cm: null,
+  learn_goal_hours: 5,
   onboarded_at: null,
   onboarding_step: 1,
   pending_pages: null,

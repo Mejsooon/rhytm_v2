@@ -147,6 +147,13 @@ describe("GET /api/eksport", () => {
       "money_limits",
       "money_transactions",
       "money_subscriptions",
+      "learn_settings",
+      "learn_genres",
+      "learn_books",
+      "learn_courses",
+      "learn_lesson_log",
+      "learn_course_blocks",
+      "learn_terms",
       "vaults",
       "push_subscriptions",
     ]);
