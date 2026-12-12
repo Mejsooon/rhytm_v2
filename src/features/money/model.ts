@@ -97,6 +97,9 @@ export type MoneyReadout = {
   tip: { rows: { k: string; v: string }[]; note?: string };
 };
 
+// Waluty profilu
+export const SYMBOLE: Record<string, string> = { PLN: "zł", EUR: "€", USD: "$", GBP: "£" };
+
 export function toGrosze(v: number): number {
   return Math.round(v * 100);
 }

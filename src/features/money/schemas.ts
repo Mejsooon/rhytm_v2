@@ -2,7 +2,9 @@
 import { z } from "zod";
 
 import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
+import { BLAD_ZAPISU } from "@/features/pages/messages";
 import { rowIdsSchema } from "@/features/pages/schemas";
+import { MAX_WIERSZY, rowKey } from "./statement";
 
 export { idSchema, rowIdsSchema };
 
@@ -101,6 +103,25 @@ export const categoryUndoSchema = z
     limit_before: z.object({ amount: z.number().nullable() }).nullable(),
   })
   .refine((u) => u.created === (u.before === null));
+
+// Wiersze wyciągu z podglądu: kwota ze znakiem, klucz policzony z tych samych danych co na ekranie
+export const importRowsSchema = z
+  .array(
+    z
+      .object({
+        date: data,
+        amount: z.number().int().min(-MAKS, "Za duża kwota.").max(MAKS, "Za duża kwota.").refine((a) => a !== 0, "Kwota nie może być zerem."),
+        description: z.string().trim().min(1, "Brak opisu.").max(200, "Opis może mieć maksymalnie 200 znaków."),
+        key: z.string(),
+        categoryId: idSchema.nullable(),
+        transferAccountId: idSchema.nullable(),
+      })
+      .refine((w) => w.key === rowKey(w.date, w.amount, w.description), BLAD_ZAPISU)
+      .refine((w) => w.amount > 0 || w.categoryId !== null || w.transferAccountId !== null, "Wybierz kategorię."),
+  )
+  .min(1, "Zaznacz co najmniej jedną transakcję.")
+  .max(MAX_WIERSZY, "Wyciąg może mieć maksymalnie 2 000 wierszy.");
+export const importRangeSchema = z.object({ from: isoDateSchema, to: isoDateSchema });
 
 export const subInputSchema = z.object({
   // Nazwa trafia do opisu transakcji, a ten ma do 200 znaków

@@ -4,7 +4,7 @@
 // odczyt sześciu liczb, wydatki dziennie, budżety kategorii, transakcje i prawa kolumna.
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Upload } from "lucide-react";
 
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { AccountDialog } from "./account-dialog";
 import { Budgets } from "./budgets";
 import { CategoryDialog } from "./category-dialog";
 import { DailyChart } from "./daily-chart";
+import { ImportDialog } from "./import-dialog";
 import { monthLead, monthReadout, monthStats, poprzedni, type Account, type Category, type MoneyData, type Tx } from "./model";
 import { MonthSide } from "./month-side";
 import { MoneyReadouts, ViewSwitch } from "./readouts";
@@ -44,8 +45,9 @@ export function MonthView({ data }: { data: MoneyData }) {
   const [nowa, setNowa] = useState<string | null>(null);
   // Okno transakcji: bez `edit` nowa
   const [okno, setOkno] = useState<{ edit?: Tx } | null>(null);
-  // Okna konta i kategorii: bez `account` i `category` nowe
-  const [konto, setKonto] = useState<{ account?: Account } | null>(null);
+  const [importuje, setImportuje] = useState(false);
+  // Okna konta i kategorii: bez `account` i `category` nowe. `id` = konto po imporcie, już ze świeżych danych
+  const [konto, setKonto] = useState<{ account?: Account; id?: string } | null>(null);
   const [kategoria, setKategoria] = useState<{ category?: Category } | null>(null);
 
   // Strzałki: wstecz do pierwszego miesiąca z danymi, w przód do bieżącego; na krańcu zostaje zablokowany przycisk
@@ -71,10 +73,16 @@ export function MonthView({ data }: { data: MoneyData }) {
         title={nazwa.charAt(0).toUpperCase() + nazwa.slice(1)}
         webParent="Pieniądze"
         webAction={
-          <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => setOkno({})}>
-            <Plus aria-hidden="true" className="size-[15px]" />
-            Dodaj transakcję
-          </Button>
+          <>
+            <Button variant="outline" className="gap-1.5 border-black/10 bg-white has-[>svg]:px-4" onClick={() => setImportuje(true)}>
+              <Upload aria-hidden="true" className="size-[15px]" />
+              Importuj wyciąg
+            </Button>
+            <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => setOkno({})}>
+              <Plus aria-hidden="true" className="size-[15px]" />
+              Dodaj transakcję
+            </Button>
+          </>
         }
       />
 
@@ -147,7 +155,15 @@ export function MonthView({ data }: { data: MoneyData }) {
       {okno && (
         <TransactionDialog data={data} edit={okno.edit} categoryId={filtr.categoryId ?? undefined} onClose={() => setOkno(null)} onSaved={setNowa} />
       )}
-      {konto && <AccountDialog data={data} account={konto.account} onClose={() => setKonto(null)} onCorrection={setNowa} />}
+      {importuje && <ImportDialog data={data} onClose={() => setImportuje(false)} onFixBalance={(id) => setKonto({ id })} />}
+      {konto && (
+        <AccountDialog
+          data={data}
+          account={konto.id ? data.accounts.find((a) => a.id === konto.id) : konto.account}
+          onClose={() => setKonto(null)}
+          onCorrection={setNowa}
+        />
+      )}
       {kategoria && <CategoryDialog data={data} category={kategoria.category} onClose={() => setKategoria(null)} />}
     </div>
   );

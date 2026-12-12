@@ -5,11 +5,9 @@ import { todayIso } from "@/components/controls/calendar-math";
 import { monthBounds } from "@/features/today/model";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
-import { toGrosze, type Account, type Category, type MoneyData, type Tx } from "./model";
+import { SYMBOLE, toGrosze, type Account, type Category, type MoneyData, type Tx } from "./model";
 import { syncRenewals } from "./renewals-sync";
 import { ensureSubscriptionsPage, loadSubscriptions } from "./subscriptions";
-
-const SYMBOLE: Record<string, string> = { PLN: "zł", EUR: "€", USD: "$", GBP: "£" };
 
 // Zły, przyszły albo zbyt wczesny monthParam daje bieżący miesiąc; błąd odczytu rzuca
 export async function loadMoney(supabase: SupabaseClient<Database>, userId: string, monthParam?: string): Promise<MoneyData> {

@@ -18,6 +18,9 @@ const { router, toast, akcje } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./actions", () => akcje);
+vi.mock("./import-dialog", () => ({
+  ImportDialog: ({ onFixBalance }: { onFixBalance: (id: string) => void }) => <button onClick={() => onFixBalance("karta")}>Popraw saldo</button>,
+}));
 
 import { MonthView } from "./month-view";
 import { moneyData } from "./test-data";
@@ -61,6 +64,14 @@ describe("MonthView", () => {
     rerender(<MonthView data={moneyData("2026-11", { limits: [] })} />);
     expect(screen.getByRole("img", { name: /^Wydatki dziennie/ })).not.toHaveAccessibleName(/Limit/);
     expect(screen.queryByText(/niż zakłada plan|niż plan|ponad limit/)).toBeNull();
+  });
+
+  it("„Popraw saldo” po imporcie otwiera okno tego konta", async () => {
+    const user = userEvent.setup();
+    render(<MonthView data={moneyData()} />);
+    await user.click(screen.getByRole("button", { name: "Importuj wyciąg" }));
+    await user.click(screen.getByRole("button", { name: "Popraw saldo" }));
+    expect(screen.getByRole("dialog", { name: "Konto „Karta”" })).toBeInTheDocument();
   });
 
   it("konto z archiwum można przywrócić i cofnąć", async () => {

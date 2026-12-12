@@ -1,0 +1,177 @@
+// Wyciąg z banku (CSV): odczyt pliku, rozpoznanie kolumn, wiersze do importu i porównanie z zapisanymi
+// transakcjami — czyste funkcje. Kwoty w groszach.
+import type { IsoDate } from "@/components/controls/calendar-math";
+import { parseCsv } from "@/features/pages/csv";
+import { parseAmount, SYMBOLE, type Tx } from "./model";
+
+export const MAX_WIERSZY = 2000;
+// Jak w bazie (numeric(12,2)) i w schemas.ts
+const MAKS = 999_999_999;
+
+// Indeksy kolumn; -1 = nie ma takiej w pliku (tylko opis)
+export type Columns = { date: number; description: number; amount: number };
+export type Statement = { header: string[]; rows: string[][]; guess: Columns };
+// amount ze znakiem
+export type ImportRow = { date: IsoDate; description: string; amount: number; key: string };
+// Teksty z pliku i powód pominięcia
+export type SkippedRow = { date: string; description: string; amount: string; reason: string };
+export type ImportState = "new" | "duplicate" | "renewal" | "transfer";
+export type KnownTx = {
+  kind: Tx["kind"];
+  date: IsoDate;
+  amount: number;
+  description: string;
+  accountId: string;
+  toAccountId: string | null;
+  renewal: boolean;
+  importKey: string | null;
+  categoryId: string | null;
+  deleted: boolean;
+};
+
+// Banki zapisują pliki w UTF-8 albo w Windows-1250; tekst z Windows-1250 nie jest poprawnym UTF-8
+export function decodeStatement(bytes: ArrayBuffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1250").decode(bytes);
+  }
+}
+
+// Nagłówek to pierwszy wiersz z co najmniej 3 polami, nazwą daty i nazwą kwoty; opis nad nim odpada.
+// null = nie rozpoznano tabeli.
+export function readStatement(text: string): Statement | null {
+  const linie = text.split(/\r\n|\n|\r/);
+  for (let i = 0; i < linie.length; i++) {
+    // Separator liczy się z samego nagłówka, bo opis nad tabelą może mieć przecinki
+    const nazwy = parseCsv(linie[i]).header.map((n) => n.trim().toLowerCase());
+    if (nazwy.length < 3) continue;
+    const pierwsza = (...wzory: RegExp[]) => wzory.map((w) => nazwy.findIndex((n) => w.test(n))).find((n) => n >= 0) ?? -1;
+    const guess = {
+      // Revolut: odrzucone i oczekujące płatności nie mają daty zakończenia, więc same odpadają
+      date: pierwsza(/completed date|data (zrealizowania|zakończenia)/, /data (operacji|transakcji)/, /\b(data|date)\b/),
+      description: pierwsza(/opis|description/, /tytuł/, /kontrahent|odbiorc/),
+      // Saldo nigdy nie jest kwotą; kwota w walucie rachunku przed kwotą w walucie zakupu
+      amount: pierwsza(/^(?!.*(saldo|balance)).*\bkwota\b.*rachunku/, /^(?!.*(saldo|balance)).*\b(kwota|amount)\b/),
+    };
+    if (guess.date < 0 || guess.amount < 0) continue;
+    const { header, rows } = parseCsv(linie.slice(i).join("\n"));
+    return { header, rows: rows.filter((w) => w.some((k) => k.trim() !== "")), guess };
+  }
+  return null;
+}
+
+// RRRR-MM-DD albo DD.MM.RRRR (także z - i /), z godziną lub bez; null = nie ma takiej daty albo sprzed 2000 roku
+export function parseStatementDate(s: string): IsoDate | null {
+  const t = s.trim().replace(/[ T]\d{1,2}:\d{2}.*$/, "");
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
+  const pl = /^(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{4})$/.exec(t);
+  if (!iso && !pl) return null;
+  const data = iso ? t : `${pl?.[3]}-${pl?.[2].padStart(2, "0")}-${pl?.[1].padStart(2, "0")}`;
+  const d = new Date(`${data}T00:00:00Z`);
+  return data >= "2000-01-01" && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === data ? data : null;
+}
+
+const bezSpacji = (opis: string) => opis.trim().replace(/\s+/g, " ");
+
+// Opis do porównań: wielkość liter i odstępy się nie liczą
+export const opisKey = (opis: string) => bezSpacji(opis).toLowerCase();
+// Oryginalne dane z banku: po nich poznajemy powtórzenie, nawet gdy transakcja ma już inny opis
+export const rowKey = (date: IsoDate, amount: number, description: string) => `${date}|${amount}|${opisKey(description)}`;
+
+// Wiersze pliku według wybranych kolumn; currency to symbol z profilu
+export function toImportRows(s: Statement, kolumny: Columns, today: IsoDate, currency: string): { rows: ImportRow[]; skipped: SkippedRow[] } {
+  // Waluta stoi zwykle zaraz za kwotą
+  const waluty = s.header.flatMap((n, i) => (/^#?(waluta|currency)\b/i.test(n.trim()) ? [i] : []));
+  const kolumnaWaluty = waluty.find((i) => i > kolumny.amount) ?? waluty[0] ?? -1;
+
+  const rows: ImportRow[] = [];
+  const skipped: SkippedRow[] = [];
+  for (const w of s.rows) {
+    const [data, opis, kwota] = [kolumny.date, kolumny.description, kolumny.amount].map((i) => bezSpacji(w[i] ?? ""));
+    const date = parseStatementDate(data);
+    // „−1 234,56”, „-12,50 PLN”, „1.234,56”, „1,234.56”: waluta (do 3 znaków) osobno, a z dwóch znaków pierwszy dzieli tysiące
+    const m = /^([^\d\s.,+\-−–]{0,3}) ?([+\-−–]?)([\d\s.,]+?) ?([^\d\s.,]{0,3})$/.exec(kwota);
+    const cyfry = m ? (m[3].lastIndexOf(".") < m[3].lastIndexOf(",") ? m[3].replace(/\.(?=.*,)/g, "") : m[3].replace(/,(?=.*\.)/g, "")) : "";
+    const gr = m ? parseAmount(`${m[2] && m[2] !== "+" ? "-" : ""}${cyfry}`) : null;
+    const waluta = (w[kolumnaWaluty] ?? "").trim() || m?.[1] || m?.[4] || "";
+
+    const reason =
+      data === "" ? "brak daty"
+      : date === null ? "nieczytelna data"
+      : date > today ? "data w przyszłości"
+      : kwota === "" ? "brak kwoty"
+      : gr === null || Math.abs(gr) > MAKS ? "nieczytelna kwota"
+      : gr === 0 ? "kwota 0"
+      : waluta !== "" && (SYMBOLE[waluta.toUpperCase()] ?? waluta) !== currency ? `inna waluta (${waluta})`
+      : null;
+    if (reason !== null || date === null || gr === null) {
+      skipped.push({ date: data, description: opis, amount: kwota, reason: reason ?? "" });
+      continue;
+    }
+    // Opis transakcji ma do 200 znaków; ucięte w pół emoji odpada w całości
+    const description = opis.slice(0, 200).replace(/[\uD800-\uDBFF]$/, "").trim() || "Bez opisu";
+    rows.push({ date, description, amount: gr, key: rowKey(date, gr, description) });
+  }
+  return { rows, skipped };
+}
+
+// Stan każdego wiersza wyciągu konta accountId. Jeden znany wpis zużywa jeden wiersz, więc dwie takie same kawy
+// z jednego dnia wchodzą obie. otherAccountId: konto odnowienia, gdy jest inne, albo drugie konto przelewu.
+// categoryId: kategoria ostatniego wydatku o tym samym opisie, null = „Inne” albo przychód.
+export function matchRows(
+  rows: ImportRow[],
+  known: KnownTx[],
+  accountId: string,
+): { state: ImportState; otherAccountId?: string; categoryId: string | null }[] {
+  // Powtórzenia: z importu po danych z banku (także usunięte), ręczne po dacie, kwocie i opisie
+  const zapisane = new Map<string, number>();
+  const kategorie = new Map<string, { date: IsoDate; categoryId: string }>();
+  for (const k of known) {
+    const reczna = k.importKey === null && !k.renewal && !k.deleted && (k.kind === "expense" || k.kind === "income");
+    if (k.importKey !== null ? k.accountId === accountId || k.toAccountId === accountId : reczna && k.accountId === accountId) {
+      const key = k.importKey ?? rowKey(k.date, k.kind === "expense" ? -k.amount : k.amount, k.description);
+      zapisane.set(key, (zapisane.get(key) ?? 0) + 1);
+    }
+    if (k.kind === "expense" && k.categoryId !== null && !k.deleted) {
+      // Opis wpisany ręcznie i opis z banku
+      for (const opis of [opisKey(k.description), k.importKey?.split("|").slice(2).join("|")]) {
+        if (opis !== undefined && k.date > (kategorie.get(opis)?.date ?? "")) kategorie.set(opis, { date: k.date, categoryId: k.categoryId });
+      }
+    }
+  }
+  const wynik: ReturnType<typeof matchRows> = rows.map((r) => {
+    const ile = zapisane.get(r.key) ?? 0;
+    if (ile > 0) zapisane.set(r.key, ile - 1);
+    return {
+      state: ile > 0 ? "duplicate" : "new",
+      categoryId: r.amount < 0 ? (kategorie.get(opisKey(r.description))?.categoryId ?? null) : null,
+    };
+  });
+
+  // Odnowienia z dowolnego konta i przelewy z tym kontem po dowolnej stronie: ta sama kwota, do 3 dni, najpierw najbliższe
+  const pary: { i: number; k: KnownTx; dni: number }[] = [];
+  for (const k of known) {
+    if (k.deleted || !(k.kind === "transfer" || (k.kind === "expense" && k.renewal))) continue;
+    const kwota = k.kind === "expense" || k.accountId === accountId ? -k.amount : k.toAccountId === accountId ? k.amount : null;
+    // Przelew wczytany z wyciągu tego samego konta ma już swój wiersz
+    if (kwota === null || (k.importKey !== null && Number(k.importKey.split("|")[1]) === kwota)) continue;
+    rows.forEach((r, i) => {
+      if (r.amount !== kwota || wynik[i].state !== "new") return;
+      const dni = Math.abs(Date.parse(r.date) - Date.parse(k.date)) / 86_400_000;
+      if (dni <= 3) pary.push({ i, k, dni });
+    });
+  }
+  const zuzyte = new Set<KnownTx>();
+  for (const { i, k } of pary.sort((a, b) => a.dni - b.dni)) {
+    if (zuzyte.has(k) || wynik[i].state !== "new") continue;
+    zuzyte.add(k);
+    const drugie = k.accountId === accountId ? k.toAccountId : k.accountId;
+    wynik[i] = {
+      state: k.kind === "transfer" ? "transfer" : "renewal",
+      ...(drugie !== null && { otherAccountId: drugie }),
+      categoryId: wynik[i].categoryId,
+    };
+  }
+  return wynik;
+}
