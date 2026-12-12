@@ -3,11 +3,11 @@
 // Stan ekranu Dziś po stronie klienta z optymistycznymi zmianami (wzorzec jak useCalendarStore).
 // Plan dnia („x/y” bloków), dymek bloku i kafelki telefonu liczą się z tych samych `data.tasks`,
 // więc jedno odhaczenie zmienia od razu wszystkie miejsca. Odhaczenia nawyków (web i telefon)
-// zmieniają `data.checks` — kafelki/listę nawyków i pasek „Nawyki”.
+// zmieniają `data.checks` — listę nawyków, ich wiersze w „Przebiegu dnia” i pozycje w blokach.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { setHabitCheck } from "@/features/habits/actions";
+import { nalozZmiane, zapiszDzien, type DayValue, type KolejkaDni } from "@/features/habits/use-habits-store";
 import type { ActionResult } from "@/lib/action-result";
 import type { TodayData } from "./load-today";
 
@@ -51,6 +51,9 @@ export function useTodayStore(initial: TodayData) {
       akcja: () => Promise<ActionResult>,
       // Co zrobić po udanym „Ponów” (toast z „Cofnij” itp.); wołający robi to sam po udanym pierwszym razie
       poPonowieniu?: () => void,
+      // powtarzalna: zmianę można nałożyć drugi raz bez skutku, więc wchodzi też do nowszych danych serwera
+      // (inaczej przepada, gdy dane z wcześniejszego zapisu przyszły w trakcie tego); ponow: własne „Ponów”
+      { powtarzalna = false, ponow }: { powtarzalna?: boolean; ponow?: () => void } = {},
     ): Promise<boolean> {
       const id = ++licznik.current;
       const zrodlo = aktualne.current;
@@ -60,26 +63,31 @@ export function useTodayStore(initial: TodayData) {
       }));
 
       let udane = false;
+      // Nowszy wybór zastąpił ten zapis: zmiana znika bez toastu, wynik ogłosi ten nowszy
+      let zastapiona = false;
       try {
         const wynik = await akcja();
         udane = wynik.ok;
+        zastapiona = "superseded" in wynik;
       } catch {
         udane = false;
       }
 
       setStan((s) => {
         const reszta = s.oczekujace.filter((o) => o.id !== id);
-        // Sukces: zmiana wchodzi do bazy, o ile baza pochodzi z tych samych danych serwera;
+        // Sukces: zmiana wchodzi do bazy, o ile baza pochodzi z tych samych danych serwera albo zmiana jest powtarzalna;
         // błąd: zmiana znika (cofnięcie) i jest toast
-        return udane && s.zrodlo === zrodlo
+        return udane && (powtarzalna || s.zrodlo === zrodlo)
           ? { ...s, baza: zmiana(s.baza), oczekujace: reszta }
           : { ...s, oczekujace: reszta };
       });
-      if (!udane) {
+      if (!udane && !zastapiona) {
         toast.error(BLAD_ZAPISU, {
           action: {
             label: "Ponów",
-            onClick: () => void zastosuj(zmiana, akcja, poPonowieniu).then((ok) => ok && poPonowieniu?.()),
+            onClick:
+              ponow ??
+              (() => void zastosuj(zmiana, akcja, poPonowieniu, { powtarzalna }).then((ok) => ok && poPonowieniu?.())),
           },
         });
       }
@@ -90,23 +98,35 @@ export function useTodayStore(initial: TodayData) {
 
   const data = biezacy.oczekujace.reduce((d, o) => o.zmiana(d), biezacy.baza);
 
-  // Odhaczenie nawyku dziś (web i telefon): od razu kafelek, seria i pasek, błąd cofa zmianę z toastem.
-  // Klik odwraca to, co użytkownik właśnie widzi; zmiana ustawia stan wprost (nie odwraca),
-  // więc nałożona drugi raz na bazę daje ten sam wynik.
-  function toggleHabit(habitId: string, date: IsoDate) {
-    const done = !(data.checks.get(habitId)?.has(date) ?? false);
-    return applyOptimistic(
-      (d) => {
-        const checks = new Map(d.checks);
-        const dni = new Set(d.checks.get(habitId) ?? []);
-        if (done) dni.add(date);
-        else dni.delete(date);
-        checks.set(habitId, dni);
-        return { ...d, checks };
+  // Odhaczenia nawyków: zapisy jednego dnia idą po kolei, wygrywa ostatni wybór
+  const kolejka = useRef<KolejkaDni>(new Map());
+  // Numer ostatniego wyboru dla nawyk|dzień: „Ponów” ze starszego toastu nie przywraca wyboru, który już zmieniono
+  const ostatnie = useRef(new Map<string, number>());
+
+  // true = zapisane albo zastąpione nowszym wyborem tego dnia
+  async function saveHabit(habitId: string, date: IsoDate, value: DayValue, poPonowieniu?: () => void): Promise<boolean> {
+    const klucz = `${habitId}|${date}`;
+    const nr = (ostatnie.current.get(klucz) ?? 0) + 1;
+    ostatnie.current.set(klucz, nr);
+    let zastapiony = false;
+    const udane = await applyOptimistic(
+      (d) => ({ ...d, ...nalozZmiane({ checks: d.checks, progress: d.progress ?? [] }, { ...value, habitId, date }) }),
+      async () => {
+        const wynik = await zapiszDzien(kolejka.current, { ...value, habitId, date });
+        zastapiony = "superseded" in wynik;
+        return wynik;
       },
-      () => setHabitCheck(habitId, date, done),
+      undefined,
+      {
+        powtarzalna: true,
+        ponow: () => {
+          if (ostatnie.current.get(klucz) !== nr) poPonowieniu?.();
+          else void saveHabit(habitId, date, value, poPonowieniu).then((ok) => ok && poPonowieniu?.());
+        },
+      },
     );
+    return udane || zastapiony;
   }
 
-  return { data, applyOptimistic, toggleHabit };
+  return { data, applyOptimistic, saveHabit };
 }

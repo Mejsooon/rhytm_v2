@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import type { Occurrence } from "@/features/calendar/occurrences";
+import type { HabitBlockItem } from "@/features/habits/block-items";
 import type { Habit } from "@/features/habits/model";
 import type { OccStatus, TodayBlock } from "./status-model";
 import { dayCounts, finishTargets, flowBar, flowMode, flowRows, lgSum, templateBlocks } from "./flow-model";
@@ -47,7 +48,7 @@ const nawyk = (id: string, name: string, remindAt: string | null): Habit => ({
 });
 const studia = { id: "studia", name: "Studia", color: "#1d4ed8" } as CategoryRow;
 
-function wiersze(blocks: TodayBlock[], o: { nowMin?: number; mode?: "day" | "ended"; endedKey?: string | null } = {}) {
+function wiersze(blocks: TodayBlock[], o: { nowMin?: number; mode?: "day" | "ended"; endedKey?: string | null; habitItems?: Map<string, HabitBlockItem[]> } = {}) {
   return flowRows({
     blocks,
     categories: [studia],
@@ -62,10 +63,21 @@ function wiersze(blocks: TodayBlock[], o: { nowMin?: number; mode?: "day" | "end
     clock: "24",
     mode: o.mode ?? "day",
     endedKey: o.endedKey ?? null,
+    habitItems: o.habitItems,
   });
 }
 
 describe("flowRows", () => {
+  it("nawyk z dzisiejszego bloku nie ma osobnego wiersza; z wczorajszego bloku dalej go ma", () => {
+    const dzis = blok(DZIS, "planned");
+    const wczoraj = blok(WCZORAJ, "pending");
+    const pozycja = (id: string, date: string) => [{ habit: nawyk(id, id, "08:00"), date, done: false, canToggle: true }];
+    const r = wiersze([dzis, wczoraj], {
+      habitItems: new Map([[dzis.key, pozycja("h1", DZIS)], [wczoraj.key, pozycja("h2", WCZORAJ)]]),
+    });
+    expect(r.filter((w) => w.kind === "habit").map((w) => w.habitId)).toEqual(["h2"]);
+  });
+
   it("kolejność: wczoraj, sen, bloki i nawyki po godzinie, planowany sen; teksty „co dalej”", () => {
     const rano = blok(DZIS, "done", {
       title: "rhytm — kod",

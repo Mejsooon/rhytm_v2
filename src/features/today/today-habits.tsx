@@ -39,7 +39,8 @@ export function TodayHabits({
   habits: TodayHabit[];
   allHabits: Habit[];
   checks: Checks;
-  onToggle: (habitId: string) => void;
+  // qty = wpisana ilość nawyku ilościowego
+  onToggle: (habitId: string, qty?: number) => void;
   onCreate: () => void;
   today: IsoDate;
   clock: "24" | "12";
@@ -161,6 +162,7 @@ export function TodayHabits({
                           qty={progress.find((p) => p.habitId === h.id && p.date === today)?.qty ?? 0}
                           done={h.done}
                           trigger={kwadrat}
+                          onSave={(ile) => onToggle(h.id, ile)}
                         />
                       ) : (
                         kwadrat

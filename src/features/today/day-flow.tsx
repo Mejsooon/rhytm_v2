@@ -4,7 +4,7 @@
 // pasek 06–24, tabela bloków, nawyków i snu według godzin, rozwijane zadania (otwarty jeden blok),
 // ✓/× potwierdzania, „Zakończ” i „⋯” trwającego bloku, „Przenieś” bloków w planie i niezrobionych.
 // Zapis podpina rodzic (today-view); okno „Zakończyć…?” jest w finish-dialog.tsx.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, Ellipsis, X } from "lucide-react";
 import { Popover as PopoverPrimitive } from "radix-ui";
@@ -22,6 +22,9 @@ import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import { minutesNow } from "@/features/calendar/load-calendar";
+import type { HabitBlockItem } from "@/features/habits/block-items";
+import { formatQty, HabitQtyPopover } from "@/features/habits/habit-qty-popover";
+import type { HabitQty } from "@/features/habits/load-habits";
 import type { TaskRow } from "@/features/tasks/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
@@ -88,6 +91,8 @@ export function DayFlow({
   clock,
   today,
   tasks,
+  habitItems,
+  progress,
   categories,
   busy,
   notes,
@@ -113,11 +118,15 @@ export function DayFlow({
   clock: "24" | "12";
   today: IsoDate;
   tasks: TaskRow[];
+  // Nawyki w blokach po kluczu wystąpienia i częściowe ilości
+  habitItems: Map<string, HabitBlockItem[]>;
+  progress: HabitQty[];
   categories: CategoryRow[];
   busy: Busy[];
   // Dopiski po akcji z tej sesji („2 zadania → jutro”), po kluczu wystąpienia
   notes: Record<string, string>;
-  onToggleHabit: (habitId: string) => void;
+  // date = dzień wystąpienia (blok z wczoraj odhacza wczoraj); qty = wpisana ilość nawyku ilościowego
+  onToggleHabit: (habitId: string, date: IsoDate, qty?: number) => void;
   onToggleTask: (taskId: string, done: boolean) => void;
   onConfirm: (b: TodayBlock) => void;
   onReject: (b: TodayBlock) => void;
@@ -174,6 +183,14 @@ export function DayFlow({
       .filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate)
       .sort((a, c) => a.position - c.position);
   const godz = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
+  // „X razy w tygodniu” ponad cel zmienia miejsce po kliknięciu (znika z bloku albo do niego wraca): fokus zostaje w tabeli
+  const lista = useRef<HTMLOListElement>(null);
+  const odhaczNawyk = (habitId: string, date: IsoDate, qty?: number) => {
+    onToggleHabit(habitId, date, qty);
+    window.setTimeout(() => {
+      if (document.activeElement === document.body) lista.current?.focus({ preventScroll: true });
+    });
+  };
 
   return (
     <section aria-labelledby="lg-t" className="relative rounded-[12px] border border-black/[.07] bg-white shadow-xs">
@@ -270,21 +287,24 @@ export function DayFlow({
           </div>
         </div>
       ) : (
-      <ol aria-label="Plan dnia w kolejności godzin" className="m-0 list-none px-0 pt-1 pb-2">
+      <ol ref={lista} tabIndex={-1} aria-label="Plan dnia w kolejności godzin" className="m-0 list-none px-0 pt-1 pb-2 outline-none">
         {rows.map((r, k) => {
           const b = r.block;
-          const lista = b ? zadaniaBloku(b) : [];
-          const ma = lista.length > 0;
+          const zadania = b ? zadaniaBloku(b) : [];
+          const nawyki = (b && habitItems.get(b.key)) ?? [];
+          // Postęp liczy zadania i nawyki bloku
+          const razem = zadania.length + nawyki.length;
+          const ma = razem > 0;
           // Blok, który właśnie się skończył: rozwinięcie z panelem „Sugestia” także bez zadań
           const pyta = r.state === "ask" && b !== null;
           const rozw = ma || pyta;
-          const zrobione = lista.filter((t) => t.done).length;
+          const zrobione = zadania.filter((t) => t.done).length + nawyki.filter((n) => n.done).length;
           const otw = rozw && (otwarty === undefined ? r.state === "running" || pyta : otwarty === r.key);
           const nawyk = r.kind === "habit";
           const zrobionyNawyk = r.state === "habitDone";
           const live = r.state === "running";
           const zostalo = live ? r.endMin * 60 - sek : 0;
-          const wszystkie = live && ma && zrobione === lista.length;
+          const wszystkie = live && ma && zrobione === razem;
           const info = live
             ? zostalo >= 0
               ? `zostało ${Math.floor(zostalo / 60)}:${pad(zostalo % 60)}`
@@ -329,7 +349,7 @@ export function DayFlow({
                     className={CK}
                     aria-pressed={zrobionyNawyk}
                     aria-label={`${zrobionyNawyk ? "Odznacz" : "Odhacz"}: ${r.title}`}
-                    onClick={() => onToggleHabit(r.habitId!)}
+                    onClick={() => odhaczNawyk(r.habitId!, today)}
                   >
                     <Check size={14} aria-hidden="true" />
                   </button>
@@ -350,7 +370,7 @@ export function DayFlow({
                 type="button"
                 aria-expanded={rozw ? otw : undefined}
                 onClick={() => {
-                  if (nawyk) onToggleHabit(r.habitId!);
+                  if (nawyk) odhaczNawyk(r.habitId!, today);
                   else if (rozw) setOtwarty(otw ? null : r.key);
                 }}
                 className={cn(
@@ -389,12 +409,12 @@ export function DayFlow({
                 {ma && (
                   <>
                     <Progress
-                      value={Math.round((100 * zrobione) / lista.length)}
-                      aria-label={`Zadania ${r.title}: ${zrobione} z ${lista.length}`}
+                      value={Math.round((100 * zrobione) / razem)}
+                      aria-label={`${nawyki.length > 0 ? "Zadania i nawyki" : "Zadania"} ${r.title}: ${zrobione} z ${razem}`}
                       className="bg-[rgba(63,115,80,.2)] *:data-[slot=progress-indicator]:bg-[#3f7350]"
                     />
                     <span className="text-right font-mono tabular-nums">
-                      {zrobione}/{lista.length}
+                      {zrobione}/{razem}
                     </span>
                   </>
                 )}
@@ -477,7 +497,7 @@ export function DayFlow({
                 >
                   <div className="min-h-0 overflow-hidden">
                     <ul className={cn("m-0 flex list-none flex-col gap-2 p-0 pt-0.5 pb-3", !ma && "hidden")}>
-                      {lista.map((t) => (
+                      {zadania.map((t) => (
                         <li
                           key={t.id}
                           className={cn("flex items-center gap-2 text-[13px] transition-colors", t.done && "text-[#a1a1aa] line-through")}
@@ -493,6 +513,14 @@ export function DayFlow({
                           </button>
                           {t.title}
                         </li>
+                      ))}
+                      {nawyki.map((n) => (
+                        <NawykBloku
+                          key={n.habit.id}
+                          item={n}
+                          qty={progress.find((p) => p.habitId === n.habit.id && p.date === n.date)?.qty ?? 0}
+                          onToggle={(qty) => odhaczNawyk(n.habit.id, n.date, qty)}
+                        />
                       ))}
                     </ul>
                     {pyta && (
@@ -515,7 +543,10 @@ export function DayFlow({
                     )}
                     {wszystkie && b && (
                       <div className="mb-3.5 flex items-center gap-3 rounded-lg border border-[rgba(63,115,80,.25)] bg-[rgba(63,115,80,.06)] py-2 pr-2 pl-3 text-[13px] text-[#2f5239]">
-                        <span className="flex-1">Wszystkie zadania zrobione. Zakończyć blok {przedCzasem(zostalo)}?</span>
+                        <span className="flex-1">
+                          {nawyki.length > 0 ? "Wszystko zrobione." : "Wszystkie zadania zrobione."} Zakończyć blok{" "}
+                          {przedCzasem(zostalo)}?
+                        </span>
                         <Button size="sm" className={cn(BTN_S, "shadow-none")} onClick={() => onFinish(b, zostalo)}>
                           Zakończ blok
                         </Button>
@@ -542,6 +573,54 @@ export function DayFlow({
       </ol>
       )}
     </section>
+  );
+}
+
+// Nawyk na liście zadań bloku: wiersz jak zadanie, nazwa prowadzi do szczegółów, ilościowy otwiera okienko ilości
+function NawykBloku({ item, qty, onToggle }: { item: HabitBlockItem; qty: number; onToggle: (qty?: number) => void }) {
+  const { habit, done } = item;
+  const cel = habit.goalQty && habit.goalUnit ? { qty: habit.goalQty, unit: habit.goalUnit } : null;
+  const pole = (
+    <button
+      type="button"
+      className={CK}
+      aria-pressed={done}
+      aria-label={`${done ? "Odznacz" : "Odhacz"}: ${habit.name}`}
+      onClick={cel ? undefined : () => onToggle()}
+    >
+      <Check size={14} aria-hidden="true" />
+    </button>
+  );
+  return (
+    <li className={cn("flex items-center gap-2 text-[13px] transition-colors", done && "text-[#a1a1aa]")}>
+      {cel ? (
+        <HabitQtyPopover
+          habit={{ id: habit.id, name: habit.name, goalQty: cel.qty, goalUnit: cel.unit }}
+          date={item.date}
+          qty={qty}
+          done={done}
+          trigger={pole}
+          align="start"
+          onSave={onToggle}
+        />
+      ) : (
+        pole
+      )}
+      <Link
+        href={`/nawyki/${habit.id}`}
+        className={cn(
+          "rounded-[4px] outline-none hover:underline focus-visible:shadow-focus",
+          done && "line-through hover:[text-decoration-line:underline_line-through]",
+        )}
+      >
+        {habit.name}
+      </Link>
+      {cel && (
+        <span className="text-xs text-[#71717a] tabular-nums">
+          {formatQty(done ? cel.qty : qty)} z {formatQty(cel.qty)} {cel.unit}
+        </span>
+      )}
+    </li>
   );
 }
 

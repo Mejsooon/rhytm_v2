@@ -1,7 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
+const { toastError, setHabitCheck } = vi.hoisted(() => ({ toastError: vi.fn(), setHabitCheck: vi.fn() }));
+vi.mock("@/features/habits/actions", () => ({ setHabitCheck, setHabitProgress: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
 import type { TaskRow } from "@/features/tasks/model";
@@ -162,5 +163,43 @@ describe("useTodayStore", () => {
       ["t2", false],
     ]);
     await act(async () => zakoncz({ ok: true }));
+  });
+});
+
+describe("useTodayStore: nawyki", () => {
+  const DZIS = "2026-11-17";
+  const odhaczony = (d: TodayData) => d.checks.get("h1")?.has(DZIS) ?? false;
+  const wybor = (done: boolean) => ({ done, qty: null });
+
+  it("szybkie kliknięcia idą po kolei i zostaje ostatni wybór, także gdy dane z pierwszego już przyszły", async () => {
+    const koniec: ((w: { ok: boolean }) => void)[] = [];
+    setHabitCheck.mockImplementation(() => new Promise((r) => koniec.push(r)));
+    const { result, rerender } = renderHook(({ d }) => useTodayStore(d), { initialProps: { d: dane([]) } });
+    act(() => {
+      void result.current.saveHabit("h1", DZIS, wybor(true));
+      void result.current.saveHabit("h1", DZIS, wybor(false));
+    });
+    expect(setHabitCheck).toHaveBeenCalledTimes(1);
+    await act(async () => koniec[0]({ ok: true }));
+    rerender({ d: { ...dane([]), checks: new Map([["h1", new Set([DZIS])]]) } });
+    expect(odhaczony(result.current.data)).toBe(false);
+    await act(async () => koniec[1]({ ok: true }));
+    expect(setHabitCheck).toHaveBeenLastCalledWith("h1", DZIS, false);
+    expect(odhaczony(result.current.data)).toBe(false);
+  });
+
+  it("„Ponów” zapisuje nieudany wybór, ale nie przywraca go po nowszym kliknięciu", async () => {
+    const d = dane([]);
+    const { result } = renderHook(() => useTodayStore(d));
+    setHabitCheck.mockReset().mockResolvedValueOnce({ ok: false, message: "x" }).mockResolvedValue({ ok: true });
+    await act(async () => void (await result.current.saveHabit("h1", DZIS, wybor(true))));
+    expect(odhaczony(result.current.data)).toBe(false);
+    const ponow = toastError.mock.calls[0][1].action.onClick as () => void;
+    await act(async () => ponow());
+    expect(odhaczony(result.current.data)).toBe(true);
+    await act(async () => void (await result.current.saveHabit("h1", DZIS, wybor(false))));
+    await act(async () => ponow());
+    expect(setHabitCheck).toHaveBeenCalledTimes(3);
+    expect(odhaczony(result.current.data)).toBe(false);
   });
 });

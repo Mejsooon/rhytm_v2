@@ -5,6 +5,7 @@ import type { CategoryRow } from "@/features/calendar/load-calendar";
 import { minutesNow } from "@/features/calendar/load-calendar";
 import type { Occurrence } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
+import type { HabitBlockItem } from "@/features/habits/block-items";
 import { canCheck, type Checks, type Habit } from "@/features/habits/model";
 import { sleepMinutes, type SleepLog } from "@/features/habits/sleep";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -118,6 +119,8 @@ export function flowRows(input: {
   categories: CategoryRow[];
   habits: Habit[];
   checks: Checks;
+  // Nawyki w blokach (habitItemsByOccurrence)
+  habitItems?: Map<string, HabitBlockItem[]>;
   sleepLogs: SleepLog[];
   sleepGoalMin: number;
   sleepBedtime: string; // 'HH:MM'
@@ -214,8 +217,12 @@ export function flowRows(input: {
   }
 
   // 4. Nawyki z godziną (decyzja Mejsona: bez godziny tylko w „04 · Nawyki”)
+  // Nawyk widoczny w dzisiejszym bloku nie ma osobnego wiersza
+  const wBlokach = new Set(
+    input.blocks.filter((b) => b.day === today).flatMap((b) => (input.habitItems?.get(b.key) ?? []).map((n) => n.habit.id)),
+  );
   for (const h of input.habits) {
-    if (!h.remindAt || !canCheck(h, today, today)) continue;
+    if (!h.remindAt || wBlokach.has(h.id) || !canCheck(h, today, today)) continue;
     const start = minutyZ(h.remindAt);
     const zrobiony = input.checks.get(h.id)?.has(today) ?? false;
     wiersze.push({

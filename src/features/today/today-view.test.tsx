@@ -10,6 +10,7 @@ const {
   refresh,
   toggleTask,
   setHabitCheck,
+  setHabitProgress,
   createHabit,
   openGymLog,
   setBlockStatus,
@@ -37,6 +38,7 @@ const {
   refresh: vi.fn(),
   toggleTask: vi.fn(),
   setHabitCheck: vi.fn(),
+  setHabitProgress: vi.fn(),
   createHabit: vi.fn(),
 }));
 vi.mock("@/features/calendar/actions", () => ({
@@ -51,6 +53,7 @@ vi.mock("@/features/tasks/actions", () => ({
 }));
 vi.mock("@/features/habits/actions", () => ({
   setHabitCheck,
+  setHabitProgress,
   createHabit,
   updateHabit: vi.fn(),
 }));
@@ -723,5 +726,169 @@ describe("TodayView — potwierdzanie bloków wg ustawień", () => {
     d.profile.eveningSummaryMin = 1200;
     render(<TodayView data={d} name="Mejson" />);
     expect(screen.getByText("Czas na podsumowanie")).toBeInTheDocument();
+  });
+});
+
+describe("TodayView — nawyki w blokach", () => {
+  // „Rutyna” co dzień: wczoraj czeka na potwierdzenie, dziś trwa (10:00–11:00); „Czytanie” należy do bloku
+  function zNawykiem(zmiany: Partial<Habit> = {}): TodayData {
+    const d = pelne();
+    d.occurrences = ["2026-11-16", "2026-11-17"].map((dzien) => ({
+      ...wyst("ru", dzien, 10 * 60, 60, "Rutyna"),
+      recurring: true,
+    }));
+    d.tasks = [];
+    d.habits = [
+      { ...nawyk("h1", "Czytanie"), remindAt: "21:30", links: [{ blockId: "ru", from: "2026-11-01", to: null }], ...zmiany },
+    ];
+    return d;
+  }
+  const plan = () => screen.getByRole("list", { name: "Plan dnia w kolejności godzin" });
+  const tabela = () => within(screen.getByRole("region", { name: /· Nawyki · / }));
+  // Wiersze bloku: [wczoraj, dziś]
+  const wiersze = () => screen.getAllByText("Rutyna", { selector: "b" }).map((b) => b.closest("li")!);
+
+  it("odhaczenie w tabeli zmienia postęp bloku", async () => {
+    setHabitCheck.mockResolvedValue({ ok: true });
+    const d = zNawykiem();
+    d.profile.autoRoutines = false;
+    d.tasks = [zadanie("t-a", "ru", "2026-11-17", "Śniadanie", true, 1)];
+    render(<TodayView data={d} name="Mejson" />);
+    expect(wiersze()[1]).toHaveTextContent("1/2");
+    await userEvent.click(tabela().getByRole("button", { name: "Odhacz: Czytanie" }));
+    expect(wiersze()[1]).toHaveTextContent("2/2");
+    expect(within(wiersze()[1]).getByRole("button", { name: "Odznacz: Czytanie" })).toBeInTheDocument();
+    // W bloku z wczoraj nic się nie zmienia
+    expect(wiersze()[0]).toHaveTextContent("0/1");
+    expect(toggleTask).not.toHaveBeenCalled();
+    expect(setBlockStatus).not.toHaveBeenCalled();
+  });
+
+  it("wczorajszy blok odhacza wczoraj", async () => {
+    setHabitCheck.mockResolvedValue({ ok: true });
+    setBlockStatus.mockResolvedValue({ ok: true });
+    render(<TodayView data={zNawykiem()} name="Mejson" />);
+    const wczoraj = wiersze()[0];
+    await userEvent.click(within(wczoraj).getByRole("button", { name: /^Rutyna/ }));
+    await userEvent.click(within(wczoraj).getByRole("button", { name: "Odhacz: Czytanie" }));
+    expect(setHabitCheck).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-16", true);
+    expect(tabela().getByRole("button", { name: "Odhacz: Czytanie" })).toBeInTheDocument();
+    // Kończy się tylko wczorajsza rutyna
+    await waitFor(() =>
+      expect(setBlockStatus).toHaveBeenCalledExactlyOnceWith({ blockId: "ru", date: "2026-11-16", status: "done", reason: null }),
+    );
+  });
+
+  it("zadania 2/2 i otwarty nawyk: Zakończ kończy blok bez błędu", async () => {
+    const undo = { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] };
+    finishBlock.mockResolvedValue({ ok: true, moved: 0, undo });
+    const d = zNawykiem();
+    d.tasks = [zadanie("t-a", "ru", "2026-11-17", "Śniadanie", true, 1), zadanie("t-b", "ru", "2026-11-17", "Plan", true, 2)];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    const okno = await screen.findByRole("dialog", { name: "Zakończyć „Rutyna”?" });
+    expect(within(okno).getByRole("button", { name: "Odhacz: Czytanie" })).toBeInTheDocument();
+    expect(within(okno).queryByRole("radiogroup", { name: "Co z niezrobionymi zadaniami" })).not.toBeInTheDocument();
+    await userEvent.click(within(okno).getByRole("button", { name: "Zakończ jako zrobiony" }));
+    expect(finishBlock).toHaveBeenCalledWith({ blockId: "ru", date: "2026-11-17", status: "done", rest: null });
+    expect(setHabitCheck).not.toHaveBeenCalled();
+    expect(toggleTask).not.toHaveBeenCalled();
+  });
+
+  it("nawyk odhaczony w oknie zapisuje się przed finishBlock, a „Cofnij” oddaje poprzednią ilość", async () => {
+    const undo = { status: null, movedIds: [], dueDate: "2026-11-17", deleted: [] };
+    let zapisz!: (w: { ok: boolean }) => void;
+    setHabitCheck.mockImplementation(() => new Promise((r) => (zapisz = r)));
+    setHabitProgress.mockResolvedValue({ ok: true });
+    finishBlock.mockResolvedValue({ ok: true, moved: 0, undo });
+    undoFinishBlock.mockResolvedValue({ ok: true });
+    const d = zNawykiem({ goalQty: 2, goalUnit: "l" });
+    d.progress = [{ habitId: "h1", date: "2026-11-17", qty: 1.5 }];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Zakończ" }));
+    const okno = await screen.findByRole("dialog", { name: "Zakończyć „Rutyna”?" });
+    await userEvent.click(within(okno).getByRole("button", { name: "Odhacz: Czytanie" }));
+    await userEvent.click(within(okno).getByRole("button", { name: "Zakończ jako zrobiony" }));
+    expect(setHabitCheck).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-17", true);
+    expect(finishBlock).not.toHaveBeenCalled();
+    await act(async () => zapisz({ ok: true }));
+    expect(finishBlock).toHaveBeenCalledWith({ blockId: "ru", date: "2026-11-17", status: "done", rest: null });
+    await act(async () => cofnijOstatni());
+    expect(setHabitProgress).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-17", 1.5);
+    expect(undoFinishBlock).toHaveBeenCalled();
+  });
+
+  it("ostatni nawyk kończy rutynę, a odznaczenie zdejmuje status", async () => {
+    setHabitCheck.mockResolvedValue({ ok: true });
+    setBlockStatus.mockResolvedValue({ ok: true });
+    render(<TodayView data={zNawykiem()} name="Mejson" />);
+    await userEvent.click(tabela().getByRole("button", { name: "Odhacz: Czytanie" }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith("Rutyna · zrobione automatycznie", expect.anything()));
+    expect(setBlockStatus).toHaveBeenCalledExactlyOnceWith({ blockId: "ru", date: "2026-11-17", status: "done", reason: null });
+    await userEvent.click(tabela().getByRole("button", { name: "Odznacz: Czytanie" }));
+    await waitFor(() =>
+      expect(setBlockStatus).toHaveBeenLastCalledWith({ blockId: "ru", date: "2026-11-17", status: null, reason: null }),
+    );
+  });
+
+  it("odhaczenie i odznaczenie, zanim pierwszy zapis wróci: rutyna się nie kończy", async () => {
+    const koniec: ((w: { ok: boolean }) => void)[] = [];
+    setHabitCheck.mockImplementation(() => new Promise((r) => koniec.push(r)));
+    render(<TodayView data={zNawykiem()} name="Mejson" />);
+    await userEvent.click(tabela().getByRole("button", { name: "Odhacz: Czytanie" }));
+    await userEvent.click(within(plan()).getAllByRole("button", { name: "Odznacz: Czytanie" })[0]);
+    await act(async () => koniec[0]({ ok: true }));
+    await act(async () => koniec[1]({ ok: true }));
+    expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-17", false);
+    expect(setBlockStatus).not.toHaveBeenCalled();
+  });
+
+  it("odznaczenie innej pozycji, zanim zapis ostatniej wróci, też zdejmuje status", async () => {
+    let zapisz!: (w: { ok: boolean }) => void;
+    let odznacz!: (w: { ok: boolean }) => void;
+    setHabitCheck.mockImplementation(() => new Promise((r) => (zapisz = r)));
+    toggleTask.mockImplementation(() => new Promise((r) => (odznacz = r)));
+    setBlockStatus.mockResolvedValue({ ok: true });
+    const d = zNawykiem();
+    d.tasks = [zadanie("t-a", "ru", "2026-11-17", "Śniadanie", true, 1)];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(tabela().getByRole("button", { name: "Odhacz: Czytanie" }));
+    await userEvent.click(screen.getByRole("button", { name: "Odznacz: Śniadanie" }));
+    await act(async () => zapisz({ ok: true }));
+    await act(async () => odznacz({ ok: true }));
+    expect(setBlockStatus).toHaveBeenLastCalledWith({ blockId: "ru", date: "2026-11-17", status: null, reason: null });
+  });
+
+  it("ostatnie zadanie nie kończy rutyny, dopóki został nawyk", async () => {
+    toggleTask.mockResolvedValue({ ok: true });
+    const d = zNawykiem();
+    d.tasks = [zadanie("t-a", "ru", "2026-11-17", "Śniadanie", false, 1)];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Odhacz: Śniadanie" }));
+    expect(wiersze()[1]).toHaveTextContent("1/2");
+    expect(setBlockStatus).not.toHaveBeenCalled();
+  });
+
+  it("nawyk ilościowy w bloku: okienko z ilością tego dnia, cały cel od razu widać w tabeli", async () => {
+    setHabitProgress.mockReturnValue(new Promise(() => {}));
+    const d = zNawykiem({ goalQty: 2, goalUnit: "l" });
+    d.progress = [
+      { habitId: "h1", date: "2026-11-16", qty: 1.5 },
+      { habitId: "h1", date: "2026-11-17", qty: 0.5 },
+    ];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(within(wiersze()[1]).getByRole("button", { name: "Odhacz: Czytanie" }));
+    expect(screen.getByRole("textbox", { name: "Zrobiona ilość" })).toHaveValue("0,5");
+    await userEvent.click(screen.getByRole("button", { name: "Cały cel" }));
+    expect(setHabitProgress).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-17", 2);
+    expect(tabela().getByRole("button", { name: "Odznacz: Czytanie" })).toBeInTheDocument();
+  });
+
+  it("nawyk wraca jako wiersz, gdy blok odwołano", () => {
+    const d = zNawykiem();
+    const { rerender } = render(<TodayView data={d} name="Mejson" />);
+    expect(within(plan()).queryByText("Czytanie", { selector: "b" })).not.toBeInTheDocument();
+    rerender(<TodayView data={{ ...d, occurrences: d.occurrences.filter((o) => o.date !== "2026-11-17") }} name="Mejson" />);
+    expect(within(plan()).getByText("Czytanie", { selector: "b" })).toBeInTheDocument();
   });
 });

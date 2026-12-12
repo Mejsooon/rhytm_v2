@@ -38,7 +38,7 @@ export function TodayLower({
   // Nowe konto: dwie równe kolumny, numeracja od 04, „Wskazówka”
   fresh: boolean;
   subscriptions: TodaySubscriptions | "empty" | null;
-  onToggleHabit: (habitId: string) => void;
+  onToggleHabit: (habitId: string, qty?: number) => void;
   onCreateHabit: () => void;
   onSleep: () => void;
   // „Przenieś na …” z „Wniosku”: okno „Zostaw albo przenieś” z własnym terminem
