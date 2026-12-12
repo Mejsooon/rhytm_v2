@@ -231,6 +231,8 @@ export function runFormInput(form: {
     difficulty: form.difficulty,
     note: form.note,
     showInCalendar: form.showInCalendar,
+    plannedMin: null,
+    feeling: null,
   };
   if (form.id !== null) input.id = form.id;
   return { ok: true, input };

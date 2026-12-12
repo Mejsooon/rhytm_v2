@@ -9,6 +9,7 @@ import { after } from "next/server";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { todayIso } from "@/components/controls/calendar-math";
 import { minutesNow } from "@/features/calendar/load-calendar";
+import { addDays } from "@/features/calendar/view-range";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -25,8 +26,13 @@ import {
   recordSetIds,
   RUN_KIND_LABEL,
   runKcal,
+  templateOccurrences,
+  type Feeling,
   type RunKind,
+  type SessionRow,
+  type SkipRow,
   type TemplateItemRow,
+  type TemplateRow,
 } from "./model";
 import { runRecords } from "./overview-model";
 import {
@@ -43,6 +49,7 @@ import {
   templateInputSchema,
   templateNameSchema,
 } from "./schemas";
+import { serieDoPlanu, serieZSzablonu, sesjeZWpisanymi } from "./template-sets";
 import { limitResult } from "@/features/plan/limits";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -66,6 +73,8 @@ export type RunInput = {
   difficulty: number | null;
   note: string;
   showInCalendar: boolean;
+  plannedMin: number | null; // długość planu; przy biegu z czasem bez znaczenia
+  feeling: Feeling | null;
 };
 
 // Jak ActionResult, ale błąd walidacji wskazuje pole formularza biegu
@@ -211,12 +220,18 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
 
   // Bieg z czasem jest wykonany (sesja completed = true, żeby listy „wykonanych” nie musiały czytać runs)
   const wykonany = dane.durationS !== null;
+  const start = `${dane.date}T${dane.start}:00`;
+  const dlugoscS = dane.durationS ?? (dane.plannedMin !== null ? dane.plannedMin * 60 : null);
   const sesja = {
     title: RUN_KIND_LABEL[dane.kind],
-    start_local: `${dane.date}T${dane.start}:00`,
+    start_local: start,
+    end_local:
+      dlugoscS !== null ? new Date(Date.parse(`${start}Z`) + dlugoscS * 1000).toISOString().slice(0, 19) : null,
     note: dane.note,
     completed: wykonany,
     show_in_calendar: dane.showInCalendar,
+    // Wynik zamyka też bieg oznaczony wcześniej jako niezrobiony
+    ...(wykonany && { skipped_at: null, skip_reason: null }),
   };
 
   let sessionId: string;
@@ -224,7 +239,23 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
   let waga: number | null = null;
   // Wynik biegu sprzed edycji: powiadomienie o rekordzie tylko, gdy edycja go poprawia
   let poprzedni: { distance_km: number | null; duration_s: number | null } | null = null;
+  // Sesja sprzed edycji: wraca, gdy zapis danych biegu się nie uda
+  let staraSesja = null;
   if (dane.id) {
+    const [sesjaRes, biegRes] = await Promise.all([
+      supabase
+        .from("sport_sessions")
+        .select("title, start_local, end_local, note, completed, show_in_calendar, skipped_at, skip_reason")
+        .eq("id", dane.id)
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      supabase.from("runs").select("weight_kg_snapshot, distance_km, duration_s").eq("session_id", dane.id).maybeSingle(),
+    ]);
+    if (sesjaRes.error || biegRes.error) return { ok: false, message: BLAD_ZAPISU };
+    staraSesja = sesjaRes.data;
+    waga = biegRes.data?.weight_kg_snapshot ?? null;
+    poprzedni = biegRes.data;
+
     const { data: zmienione, error } = await supabase
       .from("sport_sessions")
       .update(sesja)
@@ -236,15 +267,6 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
     if (!zmienione || zmienione.length === 0)
       return { ok: false, message: BRAK_TRENINGU };
     sessionId = dane.id;
-
-    const { data: stary, error: bladBiegu } = await supabase
-      .from("runs")
-      .select("weight_kg_snapshot, distance_km, duration_s")
-      .eq("session_id", sessionId)
-      .maybeSingle();
-    if (bladBiegu) return { ok: false, message: BLAD_ZAPISU };
-    waga = stary?.weight_kg_snapshot ?? null;
-    poprzedni = stary;
   } else {
     const { data: nowa, error } = await supabase
       .from("sport_sessions")
@@ -264,6 +286,7 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
     distance_km: dane.distanceKm,
     duration_s: dane.durationS,
     difficulty: dane.difficulty,
+    feeling: dane.feeling,
     weight_kg_snapshot: waga,
     // Dystans jest wymagany przy czasie (walidacja), więc tu oba są liczbami
     kcal:
@@ -276,7 +299,11 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
     const { error } = await supabase
       .from("runs")
       .upsert(bieg, { onConflict: "session_id" });
-    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (error) {
+      if (staraSesja)
+        await supabase.from("sport_sessions").update(staraSesja).eq("id", sessionId).eq("user_id", user.id);
+      return { ok: false, message: BLAD_ZAPISU };
+    }
   } else {
     const { error } = await supabase.from("runs").insert(bieg);
     if (error) {
@@ -407,48 +434,6 @@ export async function skipTemplateOccurrence(
   return { ok: true };
 }
 
-// Puste serie z pozycji szablonu (poprzednie wyniki pokazuje kolumna „Poprzednio”) i przerwy ćwiczeń.
-// Ćwiczenie powtórzone w szablonie bierzemy raz (numer serii jest unikalny w sesji). false = nie udało się.
-async function serieZSzablonu(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  sessionId: string,
-  templateId: string,
-): Promise<boolean> {
-  const { data: pozycje, error: bladPozycji } = await supabase
-    .from("workout_template_items")
-    .select("*")
-    .eq("template_id", templateId)
-    .eq("user_id", userId)
-    .order("position", { ascending: true });
-  if (bladPozycji) return false;
-  const pierwsze = ((pozycje ?? []) as TemplateItemRow[]).filter(
-    (p, i, wszystkie) => wszystkie.findIndex((x) => x.exercise_id === p.exercise_id) === i,
-  );
-  if (pierwsze.length > 0) {
-    const { error } = await supabase.from("gym_sets").insert(
-      pierwsze.flatMap((p) =>
-        Array.from({ length: p.sets_count }, (_, i) => ({
-          user_id: userId,
-          session_id: sessionId,
-          exercise_id: p.exercise_id,
-          exercise_position: p.position,
-          set_no: i + 1,
-          weight_kg: null,
-          reps: null,
-          done: false,
-        })),
-      ),
-    );
-    if (error) return false;
-  }
-  // Przerwa należy do ćwiczenia — przepisujemy ją z szablonu (błąd nie cofa treningu)
-  for (const p of pierwsze) {
-    await supabase.from("exercises").update({ rest_s: p.rest_s }).eq("id", p.exercise_id).eq("user_id", userId);
-  }
-  return true;
-}
-
 // Zmiana treningu w zaplanowanej sesji. Serii z wpisanymi wynikami nie kasujemy. null = w porządku.
 async function zmienTrening(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -459,22 +444,18 @@ async function zmienTrening(
 ): Promise<string | null> {
   const { data: sesja, error } = await supabase
     .from("sport_sessions")
-    .select("template_id, template_date, started_at, completed")
+    .select("template_id, template_date, completed")
     .eq("id", sessionId)
     .eq("user_id", userId)
     .eq("type", "gym")
     .maybeSingle();
   if (error) return BLAD_ZAPISU;
-  if (!sesja || sesja.completed || sesja.started_at) return "Tego treningu nie można już zmienić.";
+  if (!sesja || sesja.completed) return "Tego treningu nie można już zmienić.";
   if (sesja.template_id === templateId) return null;
 
-  const { data: serie, error: bladSerii } = await supabase
-    .from("gym_sets")
-    .select("weight_kg, reps, done")
-    .eq("session_id", sessionId)
-    .eq("user_id", userId);
-  if (bladSerii) return BLAD_ZAPISU;
-  if (serie.some((x) => x.done || x.weight_kg !== null || x.reps !== null)) {
+  const wpisane = await sesjeZWpisanymi(supabase, userId, [sessionId]);
+  if (!wpisane) return BLAD_ZAPISU;
+  if (wpisane.size > 0) {
     return "Trening ma już wpisane serie. Zmień sam termin albo usuń go i zaplanuj nowy.";
   }
 
@@ -548,20 +529,30 @@ export async function planGymSession(input: z.input<typeof gymPlanSchema>): Prom
     if (blad) return { ok: false, message: blad };
   }
 
+  const { data: sesja, error: bladSesji } = await supabase
+    .from("sport_sessions")
+    .select("id, template_id, skipped_at")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (bladSesji) return { ok: false, message: BLAD_ZAPISU };
+  if (sesja && !(await serieDoPlanu(supabase, user.id, sesja))) return { ok: false, message: BLAD_ZAPISU };
+
   const { data, error } = await supabase
     .from("sport_sessions")
     .update({
       start_local: `${dane.date}T${dane.start}:00`,
-      end_local: `${dane.date}T${dane.end}:00`,
+      end_local: `${dane.endDate ?? dane.date}T${dane.end}:00`,
       show_in_calendar: dane.showInCalendar,
-      // Nowy termin cofa wcześniejsze „Pomiń”
+      // Nowy termin cofa wcześniejsze „Pomiń” i przejmuje niedokończony wpis tego dnia
       skipped_at: null,
+      skip_reason: null,
+      draft: false,
     })
     .eq("id", id)
     .eq("user_id", user.id)
     .eq("type", "gym")
     .eq("completed", false)
-    .is("started_at", null)
     .select("id");
   if (error) return { ok: false, message: BLAD_ZAPISU };
   if (!data?.length) return { ok: false, message: "Tego treningu nie można już przenieść." };
@@ -1276,6 +1267,78 @@ export async function updateExercise(
   return { ok: true };
 }
 
+// Minione niezrobione wystąpienia szablonu (plan_since – wczoraj) jako sesje ze skipped_at. Wołane przed zmianą
+// dni i usunięciem szablonu, bo potem nie da się ich już policzyć. Powtórka nic nie dubluje. false = nie udało się.
+async function zapiszNiezrobione(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  szablon: TemplateRow,
+  dzis: IsoDate,
+): Promise<boolean> {
+  // shortcut: PostgREST oddaje do 1000 wierszy, czyli ok. 3 lata codziennego szablonu; potem czytać stronami
+  const [pominieciaRes, sesjeRes] = await Promise.all([
+    supabase
+      .from("template_skips")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("template_id", szablon.id)
+      .gte("date", szablon.plan_since)
+      .lt("date", dzis),
+    supabase
+      .from("sport_sessions")
+      .select("id, template_id, template_date, draft")
+      .eq("user_id", userId)
+      .eq("template_id", szablon.id)
+      .gte("template_date", szablon.plan_since)
+      .lt("template_date", dzis),
+  ]);
+  if (pominieciaRes.error || sesjeRes.error) return false;
+  const sesje = (sesjeRes.data ?? []) as SessionRow[];
+
+  // Szkic z wpisanymi seriami zostaje i trzyma swój dzień; pusty ustępuje niezrobionemu
+  const wpisane = await sesjeZWpisanymi(supabase, userId, sesje.filter((s) => s.draft).map((s) => s.id));
+  if (!wpisane) return false;
+  const niezrobione = templateOccurrences(
+    [szablon],
+    (pominieciaRes.data ?? []) as SkipRow[],
+    sesje.filter((s) => !s.draft || wpisane.has(s.id)).map((s) => ({ ...s, draft: false })),
+    szablon.plan_since,
+    addDays(dzis, -1),
+  );
+  if (niezrobione.length === 0) return true;
+
+  const pusteSzkice = sesje.filter(
+    (s) => s.draft && !wpisane.has(s.id) && niezrobione.some((i) => i.date === s.template_date),
+  );
+  if (pusteSzkice.length > 0) {
+    const { error } = await supabase
+      .from("sport_sessions")
+      .delete()
+      .in("id", pusteSzkice.map((s) => s.id))
+      .eq("user_id", userId)
+      .eq("draft", true);
+    if (error) return false;
+  }
+
+  const { error } = await supabase.from("sport_sessions").upsert(
+    niezrobione.map((i) => {
+      const start = `${i.date}T${szablon.start_time.slice(0, 5)}:00`;
+      return {
+        user_id: userId,
+        type: "gym",
+        title: szablon.name,
+        start_local: start,
+        end_local: new Date(Date.parse(`${start}Z`) + i.durationMin * 60000).toISOString().slice(0, 19),
+        template_id: szablon.id,
+        template_date: i.date,
+        skipped_at: new Date().toISOString(),
+      };
+    }),
+    { onConflict: "template_id,template_date", ignoreDuplicates: true },
+  );
+  return !error;
+}
+
 export async function saveTemplate(
   input: TemplateInput,
 ): Promise<ActionResult> {
@@ -1293,6 +1356,9 @@ export async function saveTemplate(
     };
   }
   const dane = parsed.data;
+  const profil = await profileFor(supabase, user.id);
+  if (!profil) return { ok: false, message: BLAD_ZAPISU };
+  const dzis = todayIso(profil.timezone);
 
   const ids = await exerciseIdsByName(
     supabase,
@@ -1309,9 +1375,22 @@ export async function saveTemplate(
   let templateId: string;
   let starePozycje: TemplateItemRow[] = [];
   if (dane.id) {
+    const { data: szablon, error: bladSzablonu } = await supabase
+      .from("workout_templates")
+      .select("*")
+      .eq("id", dane.id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (bladSzablonu) return { ok: false, message: BLAD_ZAPISU };
+    if (!szablon) return { ok: false, message: BRAK_SZABLONU };
+    // Nowe dni liczą się od dziś; minione niezrobione wg starych dni zapisujemy, zanim przepadną
+    const noweDni = [...szablon.weekdays].sort().join() !== dane.weekdays.join();
+    if (noweDni && !(await zapiszNiezrobione(supabase, user.id, szablon, dzis)))
+      return { ok: false, message: BLAD_ZAPISU };
+
     const { data: zmienione, error } = await supabase
       .from("workout_templates")
-      .update(pola)
+      .update({ ...pola, ...(noweDni && { plan_since: dzis }) })
       .eq("id", dane.id)
       .eq("user_id", user.id)
       .select("id");
@@ -1339,7 +1418,7 @@ export async function saveTemplate(
   } else {
     const { data: nowy, error } = await supabase
       .from("workout_templates")
-      .insert({ ...pola, user_id: user.id })
+      .insert({ ...pola, user_id: user.id, plan_since: dzis })
       .select("id")
       .single();
     if (error || !nowy) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
@@ -1394,6 +1473,19 @@ export async function deleteTemplate(id: string): Promise<ActionResult> {
   if (!idSchema.safeParse(id).success)
     return { ok: false, message: BLAD_ZAPISU };
 
+  const profil = await profileFor(supabase, user.id);
+  if (!profil) return { ok: false, message: BLAD_ZAPISU };
+  const { data: szablon, error: bladSzablonu } = await supabase
+    .from("workout_templates")
+    .select("*")
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (bladSzablonu) return { ok: false, message: BLAD_ZAPISU };
+  if (!szablon) return { ok: false, message: BRAK_SZABLONU };
+  if (!(await zapiszNiezrobione(supabase, user.id, szablon, todayIso(profil.timezone))))
+    return { ok: false, message: BLAD_ZAPISU };
+
   // Pozycje i pominięcia usuwa kaskada; utworzone sesje zostają (template_id → null)
   const { data: usuniete, error } = await supabase
     .from("workout_templates")
@@ -1432,6 +1524,8 @@ export async function saveSessionAsTemplate(
     };
   }
 
+  const profil = await profileFor(supabase, user.id);
+  if (!profil) return { ok: false, message: BLAD_ZAPISU };
   const { data: sesja, error: bladSesji } = await supabase
     .from("sport_sessions")
     .select("id, start_local")
@@ -1479,6 +1573,7 @@ export async function saveSessionAsTemplate(
       name: parsedName.data,
       weekdays: [],
       start_time: sesja.start_local.slice(11, 16),
+      plan_since: todayIso(profil.timezone),
     })
     .select("id")
     .single();

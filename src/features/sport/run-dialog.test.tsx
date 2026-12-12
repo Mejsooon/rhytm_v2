@@ -160,6 +160,8 @@ describe("RunDialog", () => {
       difficulty: null,
       note: "",
       showInCalendar: true,
+      plannedMin: null,
+      feeling: null,
     });
     expect(onClose).toHaveBeenCalled();
   });

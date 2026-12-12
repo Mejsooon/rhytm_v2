@@ -34,6 +34,13 @@ export const runInputSchema = z
     difficulty: trudnosc.nullable(),
     note: notatka,
     showInCalendar: z.boolean(),
+    plannedMin: z
+      .number()
+      .int()
+      .min(1, "Bieg musi trwać co najmniej minutę.")
+      .max(1440, "Bieg może trwać maksymalnie 24 godziny.")
+      .nullable(),
+    feeling: z.enum(["great", "good", "hard", "pain"]).nullable(),
   })
   .superRefine((b, ctx) => {
     if (b.durationS !== null && (b.durationS <= 0 || b.durationS > 86400)) {
@@ -75,11 +82,13 @@ export const gymPlanSchema = z
     date: isoDateSchema,
     start: godzina,
     end: godzina,
+    // Dzień końca, gdy trening kończy się po północy; brak = dzień startu
+    endDate: isoDateSchema.optional(),
     showInCalendar: z.boolean(),
     // Zmiana treningu przy zmianie terminu: id szablonu albo null = pusty; brak = bez zmian
     newTemplateId: idSchema.nullable().optional(),
   })
-  .refine((v) => v.end > v.start, { message: "Koniec musi być po początku.", path: ["end"] });
+  .refine((v) => `${v.endDate ?? v.date}T${v.end}` > `${v.date}T${v.start}`, { message: "Koniec musi być po początku.", path: ["end"] });
 
 // Okno „Zmień termin treningu” dla biegu i innego sportu
 export const rescheduleSchema = z
@@ -91,6 +100,36 @@ export const rescheduleSchema = z
     showInCalendar: z.boolean(),
   })
   .refine((v) => v.end > v.start, { message: "Koniec musi być po początku.", path: ["end"] });
+
+// Cel akcji „niezrobiony” i „przenieś”: sesja albo wystąpienie szablonu
+export const sportTargetSchema = z.union([
+  z.object({ sessionId: idSchema }),
+  z.object({ templateId: idSchema, date: isoDateSchema }),
+]);
+
+export const skipReasonSchema = z.enum(["no_time", "tired", "injury", "weather", "unexpected"]);
+
+export const moveSchema = z.object({ date: isoDateSchema, start: godzina.optional(), end: godzina.optional() });
+
+export const runDistanceSchema = z
+  .number()
+  .positive("Dystans musi być większy od 0 i nie większy niż 300 km.")
+  .max(300, "Dystans musi być większy od 0 i nie większy niż 300 km.");
+
+// Stan do „Cofnij” wraca z przeglądarki, więc sprawdzamy go jak formularz (lustro check-ów w bazie)
+export const sessionBeforeSchema = z
+  .object({
+    startLocal: z.iso.datetime({ local: true }),
+    endLocal: z.iso.datetime({ local: true }).nullable(),
+    showInCalendar: z.boolean(),
+    skippedAt: z.iso.datetime({ offset: true }).nullable(),
+    skipReason: skipReasonSchema.nullable(),
+    distanceKm: runDistanceSchema.nullable().optional(),
+    draft: z.boolean().optional(),
+  })
+  .refine((b) => b.endLocal === null || b.endLocal > b.startLocal)
+  .refine((b) => b.skipReason === null || b.skippedAt !== null)
+  .nullable();
 
 // Zapisany widok listy Sportu: nazwa 1–40 znaków i filtr (lustro sport_views z migracji)
 export const sportViewSchema = z.object({

@@ -57,6 +57,26 @@ describe("saveActivity", () => {
     expect(tables.activity_kinds.insert).not.toHaveBeenCalled();
   });
 
+  it("koniec = start + czas trwania, bez czasu nie ma końca", async () => {
+    await saveActivity(wejscie);
+    expect(tables.sport_sessions.insert).toHaveBeenLastCalledWith(expect.objectContaining({ end_local: "2026-11-17T17:15:00" }));
+    await saveActivity({ ...wejscie, done: false, durationS: null });
+    expect(tables.sport_sessions.insert).toHaveBeenLastCalledWith(expect.objectContaining({ end_local: null }));
+  });
+
+  it("edycja: gdy zapis danych padnie, sesja wraca do stanu sprzed edycji", async () => {
+    const stara = { title: "Tenis", start_local: "2026-11-10T16:00:00", end_local: null, note: null, completed: false, show_in_calendar: true, skipped_at: null, skip_reason: null };
+    tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: stara });
+    tables.activities = fakeTable({ error: { message: "x" } });
+    // Odczyt przed edycją się udaje, dopiero zapis pada
+    let odczytane = false;
+    const zapis = tables.activities;
+    const odczyt = fakeTable({ single: { kind: "Tenis", distance_km: null } });
+    Object.defineProperty(tables, "activities", { get: () => (odczytane ? zapis : ((odczytane = true), odczyt)) });
+    expect((await saveActivity({ ...wejscie, id: "a1000000-0000-4000-8000-000000000001" })).ok).toBe(false);
+    expect(tables.sport_sessions.update).toHaveBeenLastCalledWith(stara);
+  });
+
   it("gdy zapis danych padnie, nowa sesja znika", async () => {
     tables.activities = fakeTable({ error: { message: "x" } });
     expect((await saveActivity(wejscie)).ok).toBe(false);

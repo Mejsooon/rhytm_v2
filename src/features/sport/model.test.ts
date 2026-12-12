@@ -186,6 +186,8 @@ describe("runFormInput", () => {
         difficulty: 7,
         note: "ok",
         showInCalendar: true,
+        plannedMin: null,
+        feeling: null,
       },
     });
   });

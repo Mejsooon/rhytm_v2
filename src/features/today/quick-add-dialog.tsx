@@ -145,7 +145,7 @@ export function QuickAddDialog({
     let wynik: ActionResult;
     try {
       if (p.type === "run") {
-        wynik = await saveRun({ kind: p.runKind, date: p.date, start: gg(start), distanceKm: p.distanceKm, durationS: null, difficulty: null, note: "", showInCalendar: true });
+        wynik = await saveRun({ kind: p.runKind, date: p.date, start: gg(start), distanceKm: p.distanceKm, durationS: null, difficulty: null, note: "", showInCalendar: true, plannedMin: null, feeling: null });
       } else if (p.type === "gym") {
         wynik = await createGymSession({ date: p.date, start: gg(start), templateId: p.template?.id });
       } else if (p.type === "other") {

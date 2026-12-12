@@ -70,21 +70,34 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
     if (error) return { ok: false, message: BLAD_ZAPISU };
   }
 
+  const start = `${a.date}T${a.start}:00`;
   const sesja = {
     title: nazwa,
-    start_local: `${a.date}T${a.start}:00`,
+    start_local: start,
+    end_local:
+      a.durationS !== null ? new Date(Date.parse(`${start}Z`) + a.durationS * 1000).toISOString().slice(0, 19) : null,
     note: a.note,
     completed: a.done,
     show_in_calendar: a.showInCalendar,
+    // Zrobiony trening przestaje być niezrobiony
+    ...(a.done && { skipped_at: null, skip_reason: null }),
   };
+  // Sesja sprzed edycji: wraca, gdy zapis danych aktywności się nie uda
+  let przedEdycja = null;
   // Stan sprzed edycji: powiadomienie o rekordzie tylko, gdy edycja go poprawia
   let poprzedni: { completed: boolean; kind: string; distance_km: number | null } | null = null;
   if (a.id) {
     const [staraSesja, staraAktywnosc] = await Promise.all([
-      supabase.from("sport_sessions").select("completed").eq("id", a.id).eq("user_id", user.id).maybeSingle(),
+      supabase
+        .from("sport_sessions")
+        .select("title, start_local, end_local, note, completed, show_in_calendar, skipped_at, skip_reason")
+        .eq("id", a.id)
+        .eq("user_id", user.id)
+        .maybeSingle(),
       supabase.from("activities").select("kind, distance_km").eq("session_id", a.id).eq("user_id", user.id).maybeSingle(),
     ]);
     if (staraSesja.error || staraAktywnosc.error) return { ok: false, message: BLAD_ZAPISU };
+    przedEdycja = staraSesja.data;
     if (staraSesja.data && staraAktywnosc.data) poprzedni = { completed: staraSesja.data.completed, ...staraAktywnosc.data };
   }
 
@@ -124,6 +137,8 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
   if (error) {
     // Nowa sesja bez danych aktywności nie zostaje
     if (!a.id) await supabase.from("sport_sessions").delete().eq("id", sessionId);
+    else if (przedEdycja)
+      await supabase.from("sport_sessions").update(przedEdycja).eq("id", sessionId).eq("user_id", user.id);
     return { ok: false, message: BLAD_ZAPISU };
   }
 
