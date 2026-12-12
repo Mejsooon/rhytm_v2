@@ -17,8 +17,9 @@ import { showLimit } from "@/features/plan/limits";
 import { cn } from "@/lib/utils";
 import { saveTemplate } from "./actions";
 import { exerciseCatalog, ExerciseIcon } from "./gym-dialogs";
+import { EXERCISE_LIBRARY } from "./library";
 import type { SportProfile, TemplateWithItems } from "./load-sport";
-import { estimateMinutes, formatLastUsed, formatRest, parseRest, type ExerciseRow } from "./model";
+import { DOMYSLNA_PRZERWA_S, estimateMinutes, formatLastUsed, formatRest, parseRest, type ExerciseRow } from "./model";
 import { BLAD_ZAPISU } from "./sport-dialog";
 import { SportReadouts } from "./sport-readouts";
 import { prosty } from "./sport-table-model";
@@ -45,7 +46,8 @@ const KARTA = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const NAGLOWEK = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const TH = "h-10 border-b border-black/[.07] bg-[#fafafa] px-3 text-left font-mono text-[11px] font-medium tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase first:pl-6 last:pr-6";
-const TD = "border-t border-black/[.07] px-3 py-1.5 align-middle first:pl-6 last:pr-6";
+// Komórki tabeli ćwiczeń mają 12 px po bokach (nagłówek 24 px), jak .sx-tt.et w makiecie
+const TD = "border-t border-black/[.07] px-3 py-1.5 align-middle";
 const POLE =
   "h-8 w-24 rounded-md border border-black/10 bg-white px-2.5 font-mono text-[13px] tabular-nums shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-[#d92d20] aria-invalid:shadow-[0_0_0_3px_rgba(217,45,32,.12)]";
 const KROK = "inline-flex h-8 w-7 cursor-pointer items-center justify-center border-0 bg-white text-[#52525b] outline-none hover:bg-[#f4f4f5] focus-visible:shadow-focus-inset";
@@ -89,7 +91,12 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
   const nazwa = name.trim();
   const serie = rows.reduce((a, r) => a + r.sets, 0);
   const zlaPrzerwa = rows.some((r) => parseRest(r.rest) === null);
-  const katalog = useMemo(() => exerciseCatalog(data.exercises), [data.exercises]);
+  // Kolejność biblioteki jak w EXERCISE_LIBRARY (najpopularniejsze wielostawowe na początku), własne ćwiczenia po niej
+  const katalog = useMemo(() => {
+    const kolejnosc = new Map(EXERCISE_LIBRARY.map((l, i) => [l.name.toLowerCase(), i]));
+    const miejsce = (n: string) => kolejnosc.get(n.toLowerCase()) ?? kolejnosc.size;
+    return exerciseCatalog(data.exercises).sort((a, b) => miejsce(a.name) - miejsce(b.name));
+  }, [data.exercises]);
   const grupa = (n: string) => katalog.find((p) => p.name.toLowerCase() === n.toLowerCase())?.group ?? "Inne";
 
   // Biblioteka: bez ćwiczeń już dodanych, do 8 pozycji (jak w makiecie); szukanie bez ogonków
@@ -102,7 +109,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
 
   function dodaj(n: string) {
     licznik.current += 1;
-    setForm((f) => ({ ...f, rows: [...f.rows, { key: `nowe-${licznik.current}`, name: n, sets: 3, reps: "8–10", rest: "1:30" }] }));
+    setForm((f) => ({ ...f, rows: [...f.rows, { key: `nowe-${licznik.current}`, name: n, sets: 3, reps: "8–10", rest: formatRest(DOMYSLNA_PRZERWA_S) }] }));
     setQ("");
   }
 
@@ -204,8 +211,8 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
         </div>
       </header>
 
-      <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
-        <div className={cn("flex flex-wrap items-end justify-between gap-4 pb-2", WEJSCIE)}>
+      <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
+        <div className={cn("flex flex-wrap items-end justify-between gap-4 pb-4", WEJSCIE)}>
           <div className="min-w-0">
             <span className="kk">:: 01 · Sport · szablony · edycja</span>
             <h1 className="m-0 mt-1.5 -mb-1 truncate pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
@@ -224,12 +231,12 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
           )}
         </div>
 
-        <div className={WEJSCIE} style={{ animationDelay: "30ms" }}>
+        <div className={cn(WEJSCIE, "mb-4")} style={{ animationDelay: "30ms" }}>
           <SportReadouts goals={[]} month={odczyt} label="Podsumowanie" />
         </div>
 
         <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4">
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-5">
             <section aria-labelledby="ed-szablon" className={cn(KARTA, WEJSCIE)} style={{ animationDelay: "60ms" }}>
               <div className={NAGLOWEK}>
                 <h2 id="ed-szablon" className="kk m-0 font-normal">
@@ -354,7 +361,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
                           <Button
                             variant="ghost"
                             size="icon-sm"
-                            className={cn(IKONA, "text-[#b42318] hover:text-[#b42318]")}
+                            className={IKONA}
                             aria-label={`Usuń: ${r.name}`}
                             onClick={() => setForm((f) => ({ ...f, rows: f.rows.filter((_, j) => j !== i) }))}
                           >
@@ -385,7 +392,7 @@ export function TemplateEditor({ data }: { data: TemplateEditorData }) {
             </section>
           </div>
 
-          <aside className="flex min-w-0 flex-col gap-4">
+          <aside className="flex min-w-0 flex-col gap-5">
             <section aria-labelledby="ed-biblioteka" className={cn(KARTA, WEJSCIE)} style={{ animationDelay: "120ms" }}>
               <div className={NAGLOWEK}>
                 <h2 id="ed-biblioteka" className="kk m-0 font-normal">

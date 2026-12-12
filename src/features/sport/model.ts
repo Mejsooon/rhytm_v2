@@ -636,6 +636,9 @@ export function parseRest(text: string): number | null {
   return s <= 1800 ? s : null;
 }
 
+// Przerwa nowego ćwiczenia w szablonie (1:30), też przy „Zapisz jako szablon”
+export const DOMYSLNA_PRZERWA_S = 90;
+
 // 120 -> "2:00", 45 -> "0:45"
 export function formatRest(s: number): string {
   return `${Math.floor(s / 60)}:${dwie(s % 60)}`;

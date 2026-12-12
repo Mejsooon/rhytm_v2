@@ -117,6 +117,34 @@ describe("openGymLog", () => {
     expect(tabela("gym_sets").insert).not.toHaveBeenCalled();
   });
 
+  it("wystąpienie z zrobionym treningiem: drugi trening tego dnia to osobny szkic bez dnia planu", async () => {
+    const odczyt = fakeTable({ single: { id: INNA, template_id: SZABLON, skipped_at: null, draft: false, completed: true } });
+    const drugi = fakeTable({ data: [], single: { id: SESJA } });
+    tables.sport_sessions = [fakeTable({ error: { code: "23505" } }), odczyt, drugi];
+    expect(await openGymLog({ date: "2026-11-17", templateId: SZABLON, occurrenceDate: "2026-11-17" })).toEqual({ ok: true, id: SESJA });
+    expect(drugi.insert).toHaveBeenCalledWith(expect.objectContaining({ template_id: SZABLON, template_date: null, draft: true }));
+    expect(vi.mocked(tabela("gym_sets").insert).mock.calls[0][0]).toHaveLength(4);
+  });
+
+  it("wystąpienie z zrobionym treningiem i pustym szkicem szablonu: wraca ten szkic", async () => {
+    const odczyt = fakeTable({ single: { id: INNA, template_id: SZABLON, skipped_at: null, draft: false, completed: true } });
+    const szkic = fakeTable({ data: [{ id: SESJA }] });
+    tables.sport_sessions = [fakeTable({ error: { code: "23505" } }), odczyt, szkic];
+    expect(await openGymLog({ date: "2026-11-17", templateId: SZABLON, occurrenceDate: "2026-11-17" })).toEqual({ ok: true, id: SESJA });
+    expect(szkic.update).toHaveBeenCalledWith(expect.objectContaining({ template_date: null }));
+    expect(szkic.insert).not.toHaveBeenCalled();
+  });
+
+  it("wystąpienie z otwartym szkicem albo niezrobionym zwraca istniejącą sesję", async () => {
+    for (const istniejaca of [
+      { id: INNA, template_id: SZABLON, skipped_at: null, draft: true, completed: false },
+      { id: INNA, template_id: SZABLON, skipped_at: "2026-11-17T20:00:00Z", draft: false, completed: false },
+    ]) {
+      tables.sport_sessions = [fakeTable({ error: { code: "23505" } }), fakeTable({ single: istniejaca })];
+      expect(await openGymLog({ date: "2026-11-17", templateId: SZABLON, occurrenceDate: "2026-11-17" })).toEqual({ ok: true, id: INNA });
+    }
+  });
+
   it("pusty wpis bez godziny kończy się teraz, także gdy zaczął się przed północą", async () => {
     await openGymLog({ date: "2026-11-18" });
     expect(tabela("sport_sessions").insert).toHaveBeenLastCalledWith(

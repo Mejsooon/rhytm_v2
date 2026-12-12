@@ -229,8 +229,8 @@ export function TemplatesList({
         </div>
       </header>
 
-      <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
-        <div className={cn("pb-2", WEJSCIE)}>
+      <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
+        <div className={cn("pb-4", WEJSCIE)}>
           <span className="kk">:: 01 · Sport · szablony treningów</span>
           <h1 className="m-0 mt-1.5 -mb-1 pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
             Szablony
@@ -243,12 +243,7 @@ export function TemplatesList({
           </h1>
           {szablony.length > 0 && (
             <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
-              {`${plPlural(szablony.length, "szablon", "szablony", "szablonów")} · ${plPlural(
-                szablony.reduce((a, t) => a + t.weekdays.length, 0),
-                "dzień",
-                "dni",
-                "dni",
-              )} w tygodniu z planem`}
+              {`${plPlural(szablony.length, "szablon", "szablony", "szablonów")} · ${plPlural(dniZPlanem, "dzień", "dni", "dni")} w tygodniu z planem`}
             </p>
           )}
         </div>
@@ -269,7 +264,7 @@ export function TemplatesList({
           </section>
         ) : (
           <>
-            <div className={WEJSCIE} style={{ animationDelay: "30ms" }}>
+            <div className={cn(WEJSCIE, "mb-4")} style={{ animationDelay: "30ms" }}>
               <SportReadouts goals={[]} month={odczyt} label="Odczyty szablonów" />
             </div>
 

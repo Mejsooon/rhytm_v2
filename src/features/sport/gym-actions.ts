@@ -73,8 +73,8 @@ export async function openGymLog(input: z.input<typeof gymLogInputSchema>): Prom
   }
   const termin = { start_local: start, end_local: plusMinuty(start, dlugosc) };
 
-  if (!dane.occurrenceDate) {
-    // Porzucony pusty szkic tego samego szablonu zamiast kolejnego
+  // Wpis bez wystąpienia: porzucony pusty szkic tego samego szablonu zamiast kolejnego (null = trzeba wstawić nowy)
+  async function wolnyWpis(): Promise<ActionResult | null> {
     // shortcut: po edycji szablonu szkic ma jeszcze stare ćwiczenia; odtwarzać serie, gdy to zacznie przeszkadzać
     const szkice = supabase.from("sport_sessions").select("id").eq("user_id", userId).eq("type", "gym").eq("draft", true);
     const { data, error } = await (dane.templateId ? szkice.eq("template_id", dane.templateId) : szkice.is("template_id", null));
@@ -106,33 +106,40 @@ export async function openGymLog(input: z.input<typeof gymLogInputSchema>): Prom
         return { ok: true, id: pusty.id };
       }
     }
+    return null;
   }
 
-  const { data: nowa, error } = await supabase
-    .from("sport_sessions")
-    .insert({
-      user_id: userId,
-      type: "gym",
-      title: tytul,
-      draft: true,
-      template_id: dane.templateId ?? null,
-      template_date: dane.occurrenceDate ?? null,
-      ...termin,
-    })
-    .select("id")
-    .single();
+  if (!dane.occurrenceDate) {
+    const wolny = await wolnyWpis();
+    if (wolny) return wolny;
+  }
+
+  const wstaw = (dzienPlanu: string | null) =>
+    supabase
+      .from("sport_sessions")
+      .insert({ user_id: userId, type: "gym", title: tytul, draft: true, template_id: dane.templateId ?? null, template_date: dzienPlanu, ...termin })
+      .select("id")
+      .single();
+  let { data: nowa, error } = await wstaw(dane.occurrenceDate ?? null);
   if (error?.code === "23505" && dane.templateId && dane.occurrenceDate) {
     // To wystąpienie ma już sesję (szkic, plan albo zrobiony trening)
     const { data: istniejaca, error: bladOdczytu } = await supabase
       .from("sport_sessions")
-      .select("id, template_id, skipped_at")
+      .select("id, template_id, skipped_at, draft, completed")
       .eq("user_id", userId)
       .eq("template_id", dane.templateId)
       .eq("template_date", dane.occurrenceDate)
       .maybeSingle();
     if (bladOdczytu || !istniejaca) return { ok: false, message: BLAD_ZAPISU };
-    if (!(await serieDoPlanu(supabase, userId, istniejaca))) return { ok: false, message: BLAD_ZAPISU };
-    return { ok: true, id: istniejaca.id };
+    if (!istniejaca.draft && istniejaca.completed) {
+      // Zrobiony trening z tego wystąpienia zostaje; drugi tego dnia to osobny wpis bez dnia planu
+      const wolny = await wolnyWpis();
+      if (wolny) return wolny;
+      ({ data: nowa, error } = await wstaw(null));
+    } else {
+      if (!(await serieDoPlanu(supabase, userId, istniejaca))) return { ok: false, message: BLAD_ZAPISU };
+      return { ok: true, id: istniejaca.id };
+    }
   }
   if (error || !nowa) return { ok: false, message: BLAD_ZAPISU };
 

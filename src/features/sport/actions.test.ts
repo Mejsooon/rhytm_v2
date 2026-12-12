@@ -806,12 +806,14 @@ describe("saveSessionAsTemplate", () => {
           position: 1,
           sets_count: 2,
           reps_text: "5",
+          rest_s: 90,
         }),
         expect.objectContaining({
           exercise_id: PRZYSIAD,
           position: 2,
           sets_count: 1,
           reps_text: "8–10",
+          rest_s: 90,
         }),
       ],
     );

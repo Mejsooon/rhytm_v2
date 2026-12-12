@@ -71,6 +71,15 @@ describe("TemplateEditor", () => {
     expect(screen.queryByRole("button", { name: /^Hip thrust/ })).not.toBeInTheDocument();
   });
 
+  it("biblioteka idzie w kolejności EXERCISE_LIBRARY, a własne ćwiczenia po niej", () => {
+    const d = dane(true);
+    render(<TemplateEditor data={{ ...d, exercises: [{ ...d.exercises[0], name: "Aaa własne" }] }} />);
+    const nazwy = screen.getAllByRole("button").map((b) => b.textContent ?? "");
+    expect(nazwy.findIndex((n) => n.includes("Wyciskanie żołnierskie"))).toBeGreaterThan(-1);
+    expect(nazwy.findIndex((n) => n.includes("Wyciskanie żołnierskie"))).toBeLessThan(nazwy.findIndex((n) => n.includes("Wyciskanie hantli nad głowę")));
+    expect(nazwy.some((n) => n.includes("Aaa własne"))).toBe(false);
+  });
+
   it("godzina startu pokazuje się przy wybranych dniach i zapisuje z szablonem", async () => {
     render(<TemplateEditor data={dane()} />);
     // Push ma czwartek i godzinę 15:00

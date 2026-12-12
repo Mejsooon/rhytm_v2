@@ -20,6 +20,7 @@ import {
   formatDuration,
   kindOf,
   BLAD_PRZYSZLOSCI,
+  DOMYSLNA_PRZERWA_S,
   RUN_KIND_LABEL,
   runKcal,
   sessionBefore,
@@ -1183,7 +1184,7 @@ export async function deleteTemplate(id: string): Promise<ActionResult> {
 }
 
 // „Zapisz jako szablon”: ćwiczenia w kolejności treningu, liczba serii jak w treningu,
-// powtórzenia z pierwszej serii (bez nich „8–10”), przerwa 2:00, godzina startu treningu, bez dni
+// powtórzenia z pierwszej serii (bez nich „8–10”), przerwa 1:30, godzina startu treningu, bez dni
 export async function saveSessionAsTemplate(
   sessionId: string,
   name: string,
@@ -1267,7 +1268,7 @@ export async function saveSessionAsTemplate(
         user_id: user.id,
         template_id: nowy.id,
         position: nr + 1,
-        rest_s: 120,
+        rest_s: DOMYSLNA_PRZERWA_S,
       })),
     );
   if (bladPozycji) {
