@@ -25,7 +25,7 @@ import { GymPlanDialog } from "./gym-plan-dialog";
 import type { RunRequest } from "./item-popover";
 import type { SportData } from "./load-sport";
 import { MissedDialog } from "./missed-dialog";
-import { plPlural, SKIP_REASONS, sportItemHref, sportStatus, weekStats, type SkipReason, type SportItem } from "./model";
+import { hhmm, plPlural, SKIP_REASONS, sportItemHref, sportStatus, weekStats, type SkipReason, type SportItem } from "./model";
 import { BIEG, MonthCalendar, SILA } from "./month-calendar";
 import { RescheduleDialog } from "./reschedule-dialog";
 import { RunDialog } from "./run-dialog";
@@ -46,7 +46,7 @@ import { sportSubline } from "./sport-table-model";
 import { SportWeb } from "./sport-web";
 import { SportWeek, weekRange, type PlanPrefill } from "./sport-week";
 import { monthReadouts } from "./stats-model";
-import { dataKrotko, liczba, moveDays, weekModel } from "./week-model";
+import { dataKrotko, liczba, MIESIACE_W_PRZOD, moveDays, weekModel } from "./week-model";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 // .btn i .btn.s z makiety
@@ -54,8 +54,9 @@ const BTN = "border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground h
 const BTN_S = "h-8 border-black/10 bg-white px-3 text-[13.5px] hover:bg-[#f6f6f6] hover:text-foreground";
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 
-const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-const cel = (i: SportItem): SportTarget => (i.sessionId ? { sessionId: i.sessionId } : { templateId: i.templateId ?? "", date: i.date });
+// Dzień planu wystąpienia szablonu z klucza t:{szablon}:{dzień}: `date` może być już po optymistycznym przeniesieniu
+const dzienPlanu = (i: SportItem): IsoDate => i.key.slice(-10);
+const cel = (i: SportItem): SportTarget => (i.sessionId ? { sessionId: i.sessionId } : { templateId: i.templateId ?? "", date: dzienPlanu(i) });
 
 // Odroczone usunięcie: treningi albo niedokończony wpis siłowni
 type Usuwane = { id: string; items: SportItem[]; draftId?: string };
@@ -124,11 +125,12 @@ export function SportView({
     commit: async ({ items, draftId }) => {
       const wyniki = draftId
         ? [await cancelGymLog(draftId)]
-        : await Promise.all(items.map((i) => (i.sessionId ? deleteSession(i.sessionId) : skipTemplateOccurrence(i.templateId ?? "", i.date))));
+        : await Promise.all(items.map((i) => (i.sessionId ? deleteSession(i.sessionId) : skipTemplateOccurrence(i.templateId ?? "", dzienPlanu(i)))));
       router.refresh();
       return wyniki.find((w) => !w.ok) ?? { ok: true };
     },
   });
+  const { flush } = odroczone;
   const items = useMemo(() => {
     const ukryte = new Set(odroczone.hidden.flatMap((j) => j.items.map((i) => i.key)));
     return treningi.filter((i) => !ukryte.has(i.key) && i.key !== deleteKey);
@@ -258,6 +260,11 @@ export function SportView({
   async function przejdzDoWpisu(akcja: () => Promise<{ ok: boolean; id?: string; message?: string }>) {
     if (otwiera.current) return;
     otwiera.current = true;
+    // Najpierw odroczone usunięcia: odrzucony szkic tego treningu wróciłby jako ten wpis i zniknął przy zmianie ekranu
+    if (!(await flush())) {
+      otwiera.current = false;
+      return;
+    }
     const wynik = await akcja().catch(() => null);
     otwiera.current = false;
     if (wynik?.ok && wynik.id) router.push(`/sport/trening/${wynik.id}`);
@@ -278,17 +285,17 @@ export function SportView({
     const klucz = `${nowyData}|${nowyStart}`;
     if (obsluzonyNowy.current === klucz) return;
     obsluzonyNowy.current = klucz;
-    void openGymLog({ date: nowyData, start: nowyStart })
-      .catch(() => null)
-      .then((wynik) => {
-        if (wynik?.ok && wynik.id) {
-          router.replace(`/sport/trening/${wynik.id}`);
-        } else {
-          toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
-          router.replace(`/sport?miesiac=${month}`);
-        }
-      });
-  }, [nowyData, nowyStart, month, router]);
+    void (async () => {
+      // Nieudane usunięcie pokazało już swój komunikat
+      const wynik = (await flush()) ? await openGymLog({ date: nowyData, start: nowyStart }).catch(() => null) : undefined;
+      if (wynik?.ok && wynik.id) {
+        router.replace(`/sport/trening/${wynik.id}`);
+        return;
+      }
+      if (wynik !== undefined) toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
+      router.replace(`/sport?miesiac=${month}`);
+    })();
+  }, [nowyData, nowyStart, month, router, flush]);
 
   // Okno innej aktywności: undefined = zamknięte, null = nowa (w dniu z kalendarza albo dziś)
   const [dzienAktywnosci, setDzienAktywnosci] = useState<IsoDate | null>(null);
@@ -307,11 +314,15 @@ export function SportView({
     const { sessionId } = i;
     if (sessionId === null) {
       void przejdzDoWpisu(() =>
-        openGymLog({ date: i.date, start: hhmm(i.startMin), templateId: i.templateId ?? undefined, occurrenceDate: i.date }),
+        openGymLog({ date: i.date, start: hhmm(i.startMin), templateId: i.templateId ?? undefined, occurrenceDate: dzienPlanu(i) }),
       );
     } else if (i.skippedAt && i.templateId && !data.setsHistory.some((s) => s.sessionId === sessionId)) {
-      // Niezrobiony dzień szablonu zapisujemy bez serii; powrót do planu je odtwarza
-      void przejdzDoWpisu(() => restoreToPlan(sessionId));
+      // Niezrobiony dzień szablonu zapisujemy bez serii; powrót do planu je odtwarza, a „Cofnij” oddaje pominięcie z powodem
+      void przejdzDoWpisu(async () => {
+        const w = await restoreToPlan(sessionId);
+        if (w.ok) oglos(`Przywrócono „${i.title}”`, w);
+        return w;
+      });
     } else {
       router.push(`/sport/trening/${sessionId}`);
     }
@@ -331,22 +342,32 @@ export function SportView({
     else planuj(p.date ?? today, p.templateId ?? p.item?.templateId ?? null, p.item ?? null);
   }
 
-  // Zapis jednej zmiany naraz; true = zapisane. Ref blokuje drugi klik, zanim `zapisuje` wyłączy przyciski.
+  // Zapis jednej zmiany naraz; true = zapisane. Ref blokuje drugi klik, zanim `zapisuje` wyłączy przyciski,
+  // i puszcza dopiero razem z nim, czyli gdy są już świeże dane z serwera.
   const wToku = useRef(false);
+  useEffect(() => {
+    if (!zapisuje) wToku.current = false;
+  }, [zapisuje]);
   function zmien(item: SportItem, zmiana: Partial<SportItem>, akcja: () => Promise<ChangeResult>, tekst: string): Promise<boolean> {
     if (wToku.current) return Promise.resolve(false);
     wToku.current = true;
     return new Promise((gotowe) =>
       startZapis(async () => {
         pokazZmiane({ key: item.key, zmiana });
+        if (!(await flush())) {
+          gotowe(false);
+          return;
+        }
         const w = await akcja().catch(() => null);
-        wToku.current = false;
-        if (w?.ok) toast(tekst, { action: { label: "Cofnij", onClick: () => void cofnij(w.id, w.before) } });
+        if (w?.ok) oglos(tekst, w);
         else toast.error(w?.message ?? BLAD_ZAPISU);
         router.refresh();
         gotowe(Boolean(w?.ok));
       }),
     );
+  }
+  function oglos(tekst: string, w: { id: string; before: SessionBefore }) {
+    toast(tekst, { action: { label: "Cofnij", onClick: () => void cofnij(w.id, w.before) } });
   }
   async function cofnij(id: string, before: SessionBefore) {
     const w = await undoSession(id, before).catch(() => null);
@@ -356,13 +377,28 @@ export function SportView({
 
   // Okno „niezrobiony?” (zostaw albo przenieś) i samo przeniesienie
   const [niezrobiony, setNiezrobiony] = useState<{ item: SportItem; onlyMove: boolean } | null>(null);
+  // Kafelek, z którego otwarto okno: po zamknięciu dostaje fokus (gdy już go nie ma, dostaje go karta tygodnia)
+  const kafelekOkna = useRef<string | null>(null);
+  const karta = useRef<HTMLDivElement>(null);
+  function zapytaj(item: SportItem, onlyMove: boolean) {
+    kafelekOkna.current = item.key;
+    setNiezrobiony({ item, onlyMove });
+  }
+  function oddajFokus(e: Event) {
+    e.preventDefault();
+    const cele = [...(karta.current?.querySelectorAll<HTMLElement>("[data-trening]") ?? [])];
+    (cele.find((k) => k.dataset.trening === kafelekOkna.current) ?? karta.current?.querySelector<HTMLElement>("section"))?.focus();
+  }
   const pominiety = (skipReason: SkipReason | null) => ({ skippedAt: new Date().toISOString(), skipReason });
   async function potwierdzNiezrobiony(i: SportItem, r: Parameters<Parameters<typeof MissedDialog>[0]["onConfirm"]>[0]) {
     const ok = await (r.kind === "leave"
       ? zmien(i, pominiety(r.reason), () => markMissed(cel(i), r.reason), `„${i.title}” niezrobiony${r.reason ? ` · ${SKIP_REASONS[r.reason].toLowerCase()}` : ""}`)
       : zmien(i, { date: r.date, skippedAt: null, skipReason: null }, () => moveSession(cel(i), r.date), `„${i.title}” przeniesiony na ${dataKrotko(r.date)}`));
     // Błąd zostawia okno otwarte
-    if (ok) setNiezrobiony(null);
+    if (!ok) return;
+    // Wystąpienie szablonu wraca z serwera jako sesja z nowym kluczem, więc jego kafelek zaraz zniknie
+    if (!i.sessionId) kafelekOkna.current = null;
+    setNiezrobiony(null);
   }
   const pomin = (i: SportItem) =>
     void zmien(i, pominiety(null), () => markMissed(cel(i), null), `Pominięto „${i.title}” · ${dataKrotko(i.date)}`);
@@ -402,6 +438,7 @@ export function SportView({
   const [rok, mies] = month.split("-").map(Number);
   const poprzedni = mies === 1 ? `${rok - 1}-12` : `${rok}-${String(mies - 1).padStart(2, "0")}`;
   const nastepny = mies === 12 ? `${rok + 1}-01` : `${rok}-${String(mies + 1).padStart(2, "0")}`;
+  const najdalszy = rok * 12 + mies - (Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7))) >= MIESIACE_W_PRZOD;
 
   return (
     <div data-testid="web-sport" className="flex min-w-0 flex-col">
@@ -499,14 +536,14 @@ export function SportView({
 
             {/* Druga kolumna (340 px) czeka na „Teraz”, „Nadchodzące” i „Rekordy” */}
             <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
-              <div className={cn("[animation-delay:80ms]", WEJSCIE)}>
+              <div ref={karta} className={cn("[animation-delay:80ms]", WEJSCIE)}>
                 <SportWeek
                   model={tydzien}
                   today={today}
                   dane={dane}
                   busy={zapisuje}
-                  onMissed={(item) => setNiezrobiony({ item, onlyMove: false })}
-                  onMove={(item) => setNiezrobiony({ item, onlyMove: true })}
+                  onMissed={(item) => zapytaj(item, false)}
+                  onMove={(item) => zapytaj(item, true)}
                   onSkip={pomin}
                   onRestore={przywroc}
                   onResult={wpiszWynik}
@@ -515,7 +552,8 @@ export function SportView({
                   onExtend={wydluz}
                   onCalendar={() => {
                     setTryb("calendar");
-                    historia.current?.scrollIntoView?.({ behavior: "smooth" });
+                    const bezRuchu = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+                    historia.current?.scrollIntoView?.({ behavior: bezRuchu ? "auto" : "smooth" });
                   }}
                 />
               </div>
@@ -527,6 +565,7 @@ export function SportView({
                 dane={dane}
                 clock={clock}
                 mode={tryb}
+                busy={zapisuje}
                 onMode={(m) => {
                   if (m === tryb) return;
                   setTryb(m);
@@ -549,11 +588,17 @@ export function SportView({
                         <Button asChild className="-ml-px rounded-none focus-visible:z-10">
                           <Link href={`/sport?miesiac=${today.slice(0, 7)}`}>Dziś</Link>
                         </Button>
-                        <Button asChild icon className="-ml-px rounded-l-none focus-visible:z-10">
-                          <Link href={`/sport?miesiac=${nastepny}`} aria-label="Następny">
+                        {najdalszy ? (
+                          <Button icon disabled aria-label="Następny" className="-ml-px rounded-l-none">
                             <ChevronRight size={16} aria-hidden="true" />
-                          </Link>
-                        </Button>
+                          </Button>
+                        ) : (
+                          <Button asChild icon className="-ml-px rounded-l-none focus-visible:z-10">
+                            <Link href={`/sport?miesiac=${nastepny}`} aria-label="Następny">
+                              <ChevronRight size={16} aria-hidden="true" />
+                            </Link>
+                          </Button>
+                        )}
                       </div>
                       <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">{`${MIESIACE[mies - 1]} ${rok}`}</span>
                     </div>
@@ -562,6 +607,7 @@ export function SportView({
                       data={{ ...data, items, nowMin: teraz }}
                       items={widoczne}
                       selectedKey={wybrany}
+                      busy={zapisuje}
                       onOpenActivity={(item, dzien) => {
                         zaznacz(null);
                         setDzienAktywnosci(dzien);
@@ -572,7 +618,10 @@ export function SportView({
                       onAddDay={dodajWDniu}
                       onOpenRun={otworzBieg}
                       // „Rozpocznij” w dymku wystąpienia szablonu: wpis za ten dzień planu
-                      onStartGym={(input) => void przejdzDoWpisu(() => openGymLog({ ...input, occurrenceDate: input.templateId ? input.date : undefined }))}
+                      onStartGym={() => {
+                        const i = items.find((x) => x.key === wybrany);
+                        if (i) wpiszWynik(i);
+                      }}
                       onPlanGym={(date, templateId) => planuj(date, templateId)}
                       onReschedule={zmienTermin}
                       onDelete={(i) => usun([i])}
@@ -618,6 +667,7 @@ export function SportView({
           onlyMove={niezrobiony.onlyMove}
           onConfirm={(r) => potwierdzNiezrobiony(niezrobiony.item, r)}
           onClose={() => setNiezrobiony(null)}
+          onCloseAutoFocus={oddajFokus}
         />
       )}
       {planSilowni && (

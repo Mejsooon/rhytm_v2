@@ -36,6 +36,7 @@ export function MissedDialog({
   onlyMove,
   onConfirm,
   onClose,
+  onCloseAutoFocus,
 }: {
   item: SportItem;
   status: SportStatus;
@@ -44,6 +45,8 @@ export function MissedDialog({
   onlyMove: boolean;
   onConfirm: (r: { kind: "leave"; reason: SkipReason | null } | { kind: "move"; date: IsoDate }) => Promise<void>;
   onClose: () => void;
+  // Fokus po zamknięciu oddaje rodzic (okno nie ma własnego przycisku otwierającego)
+  onCloseAutoFocus: (e: Event) => void;
 }) {
   const [opcja, setOpcja] = useState<"leave" | "move">("move");
   const [powod, setPowod] = useState<SkipReason | null>(null);
@@ -63,7 +66,10 @@ export function MissedDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[calc(100vh-48px)] w-[540px] flex-col gap-0 overflow-auto rounded-[10px] p-0 sm:max-w-[540px]">
+      <DialogContent
+        onCloseAutoFocus={onCloseAutoFocus}
+        className="flex max-h-[calc(100vh-48px)] w-[540px] flex-col gap-0 overflow-auto rounded-[10px] p-0 sm:max-w-[540px]"
+      >
         <div className="pt-5 pr-14 pl-5">
           <DialogTitle className="text-lg leading-6 font-medium tracking-[-.01em]">
             {onlyMove ? `Przenieś „${item.title}”` : `${item.title} — niezrobiony?`}

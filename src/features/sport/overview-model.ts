@@ -4,7 +4,7 @@ import { MIESIACE } from "@/components/controls/calendar-math";
 import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-range";
 import type { BadgeTone } from "@/components/controls";
 import type { SessionSets, SportProfile, TemplateWithItems } from "./load-sport";
-import { epley1rm, formatDuration, formatKm, formatPace, formatVolume, plPlural, sessionVolume, type ExerciseRow, type SportItem } from "./model";
+import { epley1rm, formatDuration, formatKm, formatPace, formatVolume, hhmm, plPlural, sessionVolume, type ExerciseRow, type SportItem } from "./model";
 
 export type Okres = "tydzien" | "miesiac" | "rok";
 export type Filtr = "all" | "run" | "gym" | "other";
@@ -141,7 +141,6 @@ export function runRecords(items: SportItem[], formatTime: (s: number) => string
 }
 
 const liczba = (n: number) => n.toLocaleString("pl-PL", { maximumFractionDigits: 1 });
-const godzina = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
 // Dane potrzebne do liczenia szczegółów, rekordów i podsumowania okresu
 export type Dane = { exercises: ExerciseRow[]; setsHistory: SessionSets[]; templates: TemplateWithItems[]; profile: SportProfile };
@@ -163,13 +162,13 @@ export function activityDetails(i: SportItem, dane: Dane): { pola: [string, stri
   let akcja: string;
   if (i.kind === "run") {
     pola = i.planned
-      ? [["Plan", dystans], ["Start", godzina(i.startMin)], ["Kcal", "—"]]
+      ? [["Plan", dystans], ["Start", hhmm(i.startMin)], ["Kcal", "—"]]
       : [["Dystans", dystans], ["Czas", trwanie], ["Tempo", i.distanceKm && i.durationS ? `${formatPace(i.durationS / i.distanceKm)} /km` : "—"], ["Kcal", kcal]];
     akcja = i.planned ? "Uzupełnij dane" : "Edytuj bieg";
   } else if (i.kind === "other") {
     pola = i.planned
-      ? [["Start", godzina(i.startMin)], ["Plan", dystans], ["Rodzaj", "inna aktywność"], ["Kcal", "—"]]
-      : [["Czas", trwanie], i.distanceKm !== null ? ["Dystans", dystans] : ["Trudność", trudnosc], ["Kcal", kcal], ["Start", godzina(i.startMin)]];
+      ? [["Start", hhmm(i.startMin)], ["Plan", dystans], ["Rodzaj", "inna aktywność"], ["Kcal", "—"]]
+      : [["Czas", trwanie], i.distanceKm !== null ? ["Dystans", dystans] : ["Trudność", trudnosc], ["Kcal", kcal], ["Start", hhmm(i.startMin)]];
     akcja = i.planned ? "Uzupełnij dane" : "Edytuj aktywność";
   } else {
     const serie = serieSesji(i);
@@ -182,7 +181,7 @@ export function activityDetails(i: SportItem, dane: Dane): { pola: [string, stri
         })
       : (szablon?.items ?? []).map((p) => ({ n: p.exerciseName, v: "jak ostatnio" }));
     pola = i.planned
-      ? [["Szablon", szablon?.name ?? "—"], ["Start", godzina(i.startMin)], ["Ćwiczenia", String(cwiczenia.length)], ["Serie", String(serie.length || (szablon?.items.reduce((a, p) => a + p.sets_count, 0) ?? 0))]]
+      ? [["Szablon", szablon?.name ?? "—"], ["Start", hhmm(i.startMin)], ["Ćwiczenia", String(cwiczenia.length)], ["Serie", String(serie.length || (szablon?.items.reduce((a, p) => a + p.sets_count, 0) ?? 0))]]
       : [["Objętość", `${formatVolume(objetoscSesji(i).kg)} kg`], ["Serie", plPlural(serie.length, "seria", "serie", "serii")], ["Czas", trwanie], ["Trudność", trudnosc]];
     akcja = i.planned ? "Rozpocznij trening" : "Otwórz trening";
   }

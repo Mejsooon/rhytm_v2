@@ -33,6 +33,7 @@ export function SportWeb({
   dane,
   clock,
   mode,
+  busy,
   onMode,
   calendar,
   onOpen,
@@ -45,6 +46,7 @@ export function SportWeb({
   dane: Dane;
   clock: SportClock;
   mode: "list" | "calendar";
+  busy: boolean;
   onMode: (m: "list" | "calendar") => void;
   // Kalendarz miesiąca dostaje elementy po filtrze rodzaju i szukaniu
   calendar: (visible: SportItem[]) => ReactNode;
@@ -136,6 +138,7 @@ export function SportWeb({
             clock={clock}
             recordKeys={recordKeys}
             selected={selected}
+            busy={busy}
             onToggle={(klucz) =>
               setSelected((s) => {
                 const nowe = new Set(s);

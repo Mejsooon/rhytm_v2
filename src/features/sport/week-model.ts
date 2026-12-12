@@ -11,7 +11,9 @@ export type WeekGap = {
   action: { kind: "extend"; item: SportItem; toKm: number } | { kind: "plan"; what: "run" | "gym" | "other"; label: string };
 };
 
-const DNI = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+export const DNI = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
+// Najdalszy miesiąc historii i kalendarza, licząc od bieżącego
+export const MIESIACE_W_PRZOD = 24;
 // 1 -> "1", 14.5 -> "14,5" (jak w makiecie, bez zer po przecinku)
 export const liczba = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
 // 2026-11-17 -> „wt. 17.11”

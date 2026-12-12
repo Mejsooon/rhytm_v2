@@ -21,6 +21,7 @@ export function SportTable({
   clock,
   recordKeys,
   selected,
+  busy = false,
   onToggle,
   onToggleAll,
   onOpen,
@@ -34,6 +35,8 @@ export function SportTable({
   clock: SportClock;
   recordKeys: Set<string>;
   selected: Set<string>;
+  // Zapis zmiany w toku: akcje wierszy zablokowane
+  busy?: boolean;
   onToggle: (key: string) => void;
   onToggleAll: (on: boolean) => void;
   onOpen: (i: SportItem) => void;
@@ -125,13 +128,13 @@ export function SportTable({
                   <span className="inline-flex justify-end gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                     {doZrobienia && (
                       <>
-                        <Button variant="ghost" size="xs" icon className={PRZYCISK_WIERSZA} aria-label={`Rozpocznij: ${i.title}`} onClick={() => onStart(i)}>
+                        <Button variant="ghost" size="xs" icon className={PRZYCISK_WIERSZA} aria-label={`Rozpocznij: ${i.title}`} disabled={busy} onClick={() => onStart(i)}>
                           <Play size={14} aria-hidden="true" />
                         </Button>
-                        <Button variant="ghost" size="xs" icon className={PRZYCISK_WIERSZA} aria-label={`Zmień termin: ${i.title}`} onClick={() => onReschedule(i)}>
+                        <Button variant="ghost" size="xs" icon className={PRZYCISK_WIERSZA} aria-label={`Zmień termin: ${i.title}`} disabled={busy} onClick={() => onReschedule(i)}>
                           <CalendarClock size={14} aria-hidden="true" />
                         </Button>
-                        <Button variant="ghost" size="xs" icon className={PRZYCISK_WIERSZA} aria-label={`Pomiń: ${i.title}`} onClick={() => onSkip(i)}>
+                        <Button variant="ghost" size="xs" icon className={PRZYCISK_WIERSZA} aria-label={`Pomiń: ${i.title}`} disabled={busy} onClick={() => onSkip(i)}>
                           <SkipForward size={14} aria-hidden="true" />
                         </Button>
                       </>
@@ -142,7 +145,7 @@ export function SportTable({
                       </Button>
                     )}
                     {i.sessionId !== null && (
-                      <Button variant="ghost" size="xs" icon className={cn(PRZYCISK_WIERSZA, "hover:bg-destructive-soft hover:text-destructive-foreground")} aria-label={`Usuń: ${i.title}`} onClick={() => onDelete(i)}>
+                      <Button variant="ghost" size="xs" icon className={cn(PRZYCISK_WIERSZA, "hover:bg-destructive-soft hover:text-destructive-foreground")} aria-label={`Usuń: ${i.title}`} disabled={busy} onClick={() => onDelete(i)}>
                         <Trash2 size={14} aria-hidden="true" />
                       </Button>
                     )}

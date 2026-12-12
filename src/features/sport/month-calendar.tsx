@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import type { GymSessionInput } from "./actions";
 import { ItemPopover, type RunRequest } from "./item-popover";
 import type { SportData } from "./load-sport";
-import { formatKm, monthGrid, sportStatus, weekStats, type SportItem } from "./model";
+import { formatKm, hhmm, monthGrid, sportStatus, weekStats, type SportItem } from "./model";
 
 // Kolory danych z makiety CSport: bieg = token warning (#f59e0b), siłownia #525252
 export const BIEG = "#f59e0b";
@@ -43,6 +43,7 @@ export function MonthCalendar({
   onPlanGym,
   onReschedule,
   suspended = false,
+  busy = false,
   onOpenActivity,
 }: {
   data: SportData;
@@ -60,6 +61,8 @@ export function MonthCalendar({
   onReschedule: (item: SportItem) => void;
   // Okno potwierdzenia usunięcia jest otwarte: Esc i klik poza kalendarzem nie zamykają dymka
   suspended?: boolean;
+  // Zapis zmiany w toku: akcje dymka zablokowane
+  busy?: boolean;
   // Edycja innej aktywności; null = nowa w wybranym dniu
   onOpenActivity?: (item: SportItem | null, date: IsoDate) => void;
 }) {
@@ -94,7 +97,7 @@ export function MonthCalendar({
   function godzinaTeraz() {
     const teraz = minutesNow(profile.timezone);
     const min = teraz - (teraz % 15);
-    return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+    return hhmm(min);
   }
 
   return (
@@ -244,6 +247,7 @@ export function MonthCalendar({
                         exercises={data.exercises}
                         setsHistory={data.setsHistory}
                         profileWeight={profile.weightKg}
+                        busy={busy}
                         onClose={() => onSelect(null)}
                         onOpenRun={onOpenRun}
                         onStartGym={onStartGym}

@@ -10,10 +10,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { weekdayOf } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import { STAN } from "./missed-dialog";
-import { plPlural, SKIP_REASONS, type IsoDate, type SportItem, type SportStatus } from "./model";
+import { hhmm, plPlural, SKIP_REASONS, type IsoDate, type SportItem, type SportStatus } from "./model";
 import type { Dane } from "./overview-model";
 import { SportIcon, sportColor } from "./sport-icon";
-import { dataKrotko, liczba, type weekModel } from "./week-model";
+import { dataKrotko, DNI, liczba, type weekModel } from "./week-model";
 
 // Wartości startowe okna planu: nowy trening danego rodzaju albo `item` do zmiany
 export type PlanPrefill = { kind: "gym" | "run" | "other"; date?: IsoDate; templateId?: string; item?: SportItem };
@@ -28,7 +28,6 @@ export type WeekActions = {
   onPlan: (prefill: PlanPrefill) => void;
 };
 
-const DNI = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
 const ZNAK: Record<SportStatus, string> = { done: "✓", live: "trwa", toConfirm: "?", planned: "plan", missed: "×" };
 
 // „16–22.11”, a na przełomie miesięcy „30.11–6.12”
@@ -66,14 +65,16 @@ export function SportWeek({
         dane.templates.find((t) => t.id === i.templateId)?.items.reduce((a, p) => a + p.sets_count, 0);
       return serie ? plPlural(serie, "seria", "serie", "serii") : "siłownia";
     }
-    return `${String(Math.floor(i.startMin / 60)).padStart(2, "0")}:${String(i.startMin % 60).padStart(2, "0")}`;
+    return hhmm(i.startMin);
   }
 
   return (
     <section
       aria-labelledby={model.title ? "sport-tydzien" : undefined}
       aria-label={model.title ? undefined : "Tydzień"}
-      className="rounded-[12px] border border-black/[.07] bg-white shadow-xs"
+      // Cel fokusu po oknie niezrobionego, gdy kafelka już nie ma
+      tabIndex={-1}
+      className="rounded-[12px] outline-none focus-visible:shadow-focus border border-black/[.07] bg-white shadow-xs"
     >
       <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
         <span className="kk">
@@ -218,6 +219,7 @@ function Kafelek({
   const kafelek = (
     <button
       type="button"
+      data-trening={item.key}
       aria-label={`${item.title}, ${kiedy}, ${STAN[status]}`}
       onClick={status === "done" ? () => onOpen(item) : undefined}
       className={cn(

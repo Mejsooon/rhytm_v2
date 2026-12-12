@@ -20,6 +20,7 @@ import {
   formatKg,
   formatKm,
   formatPace,
+  hhmm,
   formatVolume,
   recordSetIds,
   type ExerciseRow,
@@ -42,6 +43,7 @@ export function ItemPopover({
   exercises,
   setsHistory,
   profileWeight,
+  busy = false,
   onClose,
   onOpenRun,
   onStartGym,
@@ -58,6 +60,8 @@ export function ItemPopover({
   setsHistory: SessionSets[];
   // Waga z profilu: ćwiczenia z masą ciała liczą wagę + dociążenie
   profileWeight: number | null;
+  // Zapis zmiany w toku: przyciski zablokowane
+  busy?: boolean;
   onClose: () => void;
   onOpenRun: (req: RunRequest) => void;
   onStartGym: (input: GymSessionInput) => void;
@@ -319,10 +323,11 @@ export function ItemPopover({
           <Button
             variant="primary"
             size="sm"
+            disabled={busy}
             onClick={() =>
               onStartGym({
                 date: item.date,
-                start: `${String(Math.floor(item.startMin / 60)).padStart(2, "0")}:${String(item.startMin % 60).padStart(2, "0")}`,
+                start: hhmm(item.startMin),
                 templateId: item.templateId ?? undefined,
               })
             }
@@ -331,13 +336,14 @@ export function ItemPopover({
           </Button>
         )}
         {item.kind === "gym" && item.planned && onReschedule && (
-          <Button size="sm" onClick={() => onReschedule(item)}>
+          <Button size="sm" disabled={busy} onClick={() => onReschedule(item)}>
             Zmień termin
           </Button>
         )}
         <Button
           variant="destructive-outline"
           size="sm"
+          disabled={busy}
           onClick={() => onDelete(item)}
         >
           Usuń

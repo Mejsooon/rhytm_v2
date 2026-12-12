@@ -6,9 +6,8 @@ import { toast } from "sonner";
 
 import { Button, DatePicker, FormDialog, Switch, TimePicker, type IsoDate } from "@/components/controls";
 import { rescheduleSession } from "./session-actions";
-import type { SportItem } from "./model";
+import { hhmm, type SportItem } from "./model";
 
-const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 const minuty = (g: string) => Number(g.slice(0, 2)) * 60 + Number(g.slice(3, 5));
 const BLAD = "Nie udało się zapisać. Spróbuj ponownie.";
 

@@ -20,6 +20,7 @@ import { exerciseRecords, exerciseSessions, metrics, nextGoal, type ExerciseSess
 import { exerciseCatalog } from "./gym-dialogs";
 import type { ExerciseData } from "./load-sport";
 import {
+  hhmm,
   EXERCISE_KINDS,
   formatDuration,
   formatKg,
@@ -163,7 +164,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
     try {
       const wynik = await createGymSession({
         date: nastepny.date,
-        start: `${String(Math.floor(nastepny.startMin / 60)).padStart(2, "0")}:${String(nastepny.startMin % 60).padStart(2, "0")}`,
+        start: hhmm(nastepny.startMin),
         templateId: nastepny.templateId,
       });
       if (wynik.ok && wynik.id) {

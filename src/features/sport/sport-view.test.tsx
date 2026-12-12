@@ -160,6 +160,55 @@ describe("niezrobiony trening", () => {
   });
 });
 
+describe("fokus po oknie niezrobionego", () => {
+  async function otworzOkno() {
+    await userEvent.click(kafelek(/^Push, czw\. 19\.11/));
+    await userEvent.click(screen.getByRole("button", { name: "Przenieś na inny dzień" }));
+  }
+
+  it("Anuluj oddaje fokus kafelkowi", async () => {
+    widok();
+    await otworzOkno();
+    await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
+    await waitFor(() => expect(kafelek(/^Push, czw\. 19\.11/)).toHaveFocus());
+  });
+
+  it("po zapisie, który podmienia kafelek, fokus dostaje karta tygodnia", async () => {
+    widok();
+    await otworzOkno();
+    await userEvent.click(screen.getByRole("button", { name: /^Przenieś na śr/ }));
+    await waitFor(() => expect(karta()).toHaveFocus());
+  });
+});
+
+describe("pominięty trening", () => {
+  const pominiety = (): SportData => {
+    const dane = tydzien();
+    const push = dane.items.find((i) => i.sessionId === null)!;
+    dane.items = dane.items.map((i) => (i === push ? { ...i, key: "s:p1", sessionId: "p1", skippedAt: "2026-11-17T10:00:00Z", skipReason: "tired" as const } : i));
+    return dane;
+  };
+
+  it("Przywróć do planu przywraca termin i ma Cofnij", async () => {
+    widok(pominiety());
+    await userEvent.click(kafelek(/^Push, czw\. 19\.11, niezrobiony/));
+    await userEvent.click(screen.getByRole("button", { name: "Przywróć do planu" }));
+    expect(m.restoreToPlan).toHaveBeenCalledWith("p1");
+    await waitFor(() => expect(ostatniToast()).toBe("Przywrócono „Push”"));
+    await cofnij();
+    expect(m.undoSession).toHaveBeenCalledWith("s1", PRZED);
+  });
+
+  it("Zapisz wynik zdejmuje pominięcie z możliwością Cofnij", async () => {
+    widok(pominiety());
+    await userEvent.click(kafelek(/^Push, czw\. 19\.11, niezrobiony/));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz wynik" }));
+    await waitFor(() => expect(m.push).toHaveBeenCalledWith("/sport/trening/s1"));
+    await cofnij();
+    expect(m.undoSession).toHaveBeenCalledWith("s1", PRZED);
+  });
+});
+
 describe("cel tygodnia", () => {
   it("Wydłuż do 15 km zapisuje bieg i pokazuje, że plan pokrywa cel", async () => {
     const dane = tydzien();
@@ -197,6 +246,43 @@ describe("niedokończony wpis", () => {
     await odrzuc();
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(m.cancelGymLog).toHaveBeenCalledWith("szkic");
+  });
+
+  async function odrzucIZapisz() {
+    widok(tydzien({ draft }));
+    await userEvent.click(screen.getByRole("button", { name: "Odrzuć" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj trening" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Push" }));
+  }
+
+  it("Odrzuć, potem nowy wpis: cancelGymLog kończy się przed openGymLog", async () => {
+    let zakoncz: (w: unknown) => void = () => {};
+    m.cancelGymLog.mockReturnValue(new Promise((r) => (zakoncz = r)));
+    await odrzucIZapisz();
+    expect(m.cancelGymLog).toHaveBeenCalledTimes(1);
+    expect(m.openGymLog).not.toHaveBeenCalled();
+    await act(async () => zakoncz({ ok: true }));
+    expect(m.openGymLog).toHaveBeenCalledTimes(1);
+  });
+
+  it("nieudane odrzucenie nie otwiera wpisu", async () => {
+    m.cancelGymLog.mockResolvedValue({ ok: false, message: "Błąd" });
+    await odrzucIZapisz();
+    await waitFor(() => expect(m.toast.error).toHaveBeenCalledWith("Błąd"));
+    expect(m.openGymLog).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Dokończ" })).toBeInTheDocument();
+  });
+
+  it("Odrzuć, potem Pomiń: odrzucenie kończy się przed zmianą treningu", async () => {
+    let zakoncz: (w: unknown) => void = () => {};
+    m.cancelGymLog.mockReturnValue(new Promise((r) => (zakoncz = r)));
+    widok(tydzien({ draft }));
+    await userEvent.click(screen.getByRole("button", { name: "Odrzuć" }));
+    await userEvent.click(kafelek(/^Push, czw\. 19\.11/));
+    await userEvent.click(screen.getByRole("button", { name: "Pomiń" }));
+    expect(m.markMissed).not.toHaveBeenCalled();
+    await act(async () => zakoncz({ ok: true }));
+    expect(m.markMissed).toHaveBeenCalledTimes(1);
   });
 });
 

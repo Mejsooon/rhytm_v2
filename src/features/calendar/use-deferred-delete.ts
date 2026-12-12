@@ -51,25 +51,33 @@ export function useDeferredDelete<J extends { id: string } = DeleteJob>({
     onCommittedRef.current = onCommitted;
   });
 
-  const run = useCallback(async (id: string) => {
+  // Usunięcia już wysłane, żeby flush na nie poczekał; true = udane
+  const wyslane = useRef(new Set<Promise<boolean>>());
+
+  const run = useCallback((id: string) => {
     const wpis = czeka.current.get(id);
     if (!wpis) return;
     clearTimeout(wpis.timer);
     czeka.current.delete(id);
     // Toast z „Cofnij” znika razem z wykonaniem usunięcia (sonner wstrzymuje odliczanie przy najechaniu)
     toast.dismiss(wpis.toastId);
-    let wynik: ActionResult;
-    try {
-      wynik = await commitRef.current(wpis.job);
-    } catch {
-      wynik = { ok: false, message: BLAD_ZAPISU };
-    }
-    if (!wynik.ok) {
-      setHidden((h) => h.filter((j) => j.id !== id));
-      toast.error(wynik.message || BLAD_ZAPISU);
-      return;
-    }
-    onCommittedRef.current?.(wpis.job);
+    const praca = (async () => {
+      let wynik: ActionResult;
+      try {
+        wynik = await commitRef.current(wpis.job);
+      } catch {
+        wynik = { ok: false, message: BLAD_ZAPISU };
+      }
+      if (!wynik.ok) {
+        setHidden((h) => h.filter((j) => j.id !== id));
+        toast.error(wynik.message || BLAD_ZAPISU);
+        return false;
+      }
+      onCommittedRef.current?.(wpis.job);
+      return true;
+    })();
+    wyslane.current.add(praca);
+    void praca.finally(() => wyslane.current.delete(praca));
   }, []);
 
   const undo = useCallback((id: string) => {
@@ -83,7 +91,7 @@ export function useDeferredDelete<J extends { id: string } = DeleteJob>({
   const schedule = useCallback(
     (job: J, label: string) => {
       setHidden((h) => [...h, job]);
-      const timer = setTimeout(() => void run(job.id), delayMs);
+      const timer = setTimeout(() => run(job.id), delayMs);
       const toastId = toast(label, {
         duration: delayMs,
         action: { label: "Cofnij", onClick: () => undo(job.id) },
@@ -93,12 +101,11 @@ export function useDeferredDelete<J extends { id: string } = DeleteJob>({
     [delayMs, run, undo],
   );
 
-  const flush = useCallback(
-    async () => {
-      await Promise.all([...czeka.current.keys()].map((id) => run(id)));
-    },
-    [run],
-  );
+  // Wykonuje oczekujące i czeka także na wysłane wcześniej; false = któreś się nie udało (toast już jest)
+  const flush = useCallback(async () => {
+    for (const id of [...czeka.current.keys()]) run(id);
+    return (await Promise.all(wyslane.current)).every(Boolean);
+  }, [run]);
 
   // Zamknięcie karty i odmontowanie widoku wykonują oczekujące usunięcia od razu
   useEffect(() => {

@@ -21,6 +21,7 @@ import {
   formatDuration,
   formatKm,
   formatPace,
+  hhmm,
   paceSPerKm,
   parseDuration,
   parseKm,
@@ -112,7 +113,7 @@ export function RunDialog({
     naZywo && /^\d\d:\d\d$/.test(godzina)
       ? (() => {
           const m = (Number(godzina.slice(0, 2)) * 60 + Number(godzina.slice(3, 5)) + Math.round(sekundy / 60)) % 1440;
-          return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+          return hhmm(m);
         })()
       : null;
 

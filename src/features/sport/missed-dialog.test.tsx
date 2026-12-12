@@ -13,7 +13,7 @@ const days = [
 ];
 
 function okno(onConfirm = vi.fn(async () => {}), onlyMove = false) {
-  render(<MissedDialog item={item} status="live" days={days} today="2026-11-17" onlyMove={onlyMove} onConfirm={onConfirm} onClose={vi.fn()} />);
+  render(<MissedDialog item={item} status="live" days={days} today="2026-11-17" onlyMove={onlyMove} onConfirm={onConfirm} onClose={vi.fn()} onCloseAutoFocus={vi.fn()} />);
   return onConfirm;
 }
 

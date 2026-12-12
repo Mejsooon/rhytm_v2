@@ -138,6 +138,23 @@ describe("useDeferredDelete", () => {
     expect(commit).toHaveBeenCalledTimes(1);
   });
 
+  it("flush czeka też na usunięcie już wysłane i mówi, czy wszystko się udało", async () => {
+    let zakoncz: (w: { ok: false; message: string }) => void = () => {};
+    commit.mockReturnValueOnce(new Promise((r) => (zakoncz = r)));
+    const { result } = hook();
+    act(() => result.current.schedule(job("a"), "A"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    let wynik: boolean | null = null;
+    void result.current.flush().then((w) => (wynik = w));
+    await act(async () => {});
+    expect(wynik).toBeNull();
+    await act(async () => zakoncz({ ok: false, message: "Błąd" }));
+    expect(wynik).toBe(false);
+    expect(await result.current.flush()).toBe(true);
+  });
+
   it("odmontowanie flushuje oczekujące, zamknięcie karty (pagehide) też", async () => {
     const a = hook();
     act(() => a.result.current.schedule(job("a"), "A"));

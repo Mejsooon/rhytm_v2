@@ -133,6 +133,9 @@ export function sessionBefore(
 
 const dwie = (n: number) => String(n).padStart(2, "0");
 
+// 990 -> "16:30"
+export const hhmm = (min: number) => `${dwie(Math.floor(min / 60))}:${dwie(min % 60)}`;
+
 // Tempo w sekundach na kilometr
 export function paceSPerKm(distanceKm: number, durationS: number): number {
   return durationS / distanceKm;

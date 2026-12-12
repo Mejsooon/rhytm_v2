@@ -18,7 +18,7 @@ import { addDays } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import { planGymSession, type GymSessionInput } from "./actions";
 import type { TemplateWithItems } from "./load-sport";
-import type { SportItem } from "./model";
+import { hhmm, type SportItem } from "./model";
 
 const CZASY = [45, 60, 75, 90];
 const DOMYSLNY_CZAS = 60;
@@ -26,10 +26,7 @@ const BLAD = "Nie udało się zapisać. Spróbuj ponownie.";
 
 const minuty = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 // Do 23:59 — trening nie przechodzi przez północ
-const hhmm = (min: number) => {
-  const m = Math.min(min, 1439);
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-};
+const doPolnocy = (min: number) => hhmm(Math.min(min, 1439));
 
 export function GymPlanDialog({
   templates,
@@ -61,11 +58,11 @@ export function GymPlanDialog({
   onStartNow: (input: GymSessionInput) => void;
   onDelete: (item: SportItem) => void;
 }) {
-  const od0 = item ? hhmm(item.startMin) : start;
+  const od0 = item ? doPolnocy(item.startMin) : start;
   const [szablon, setSzablon] = useState(item ? item.templateId : templateId);
   const [dzien, setDzien] = useState<IsoDate | null>(item?.date ?? date);
   const [od, setOd] = useState(od0);
-  const [doG, setDo] = useState(hhmm(minuty(od0) + (item?.durationMin || DOMYSLNY_CZAS)));
+  const [doG, setDo] = useState(doPolnocy(minuty(od0) + (item?.durationMin || DOMYSLNY_CZAS)));
   const [wKalendarzu, setWKalendarzu] = useState(item?.showInCalendar ?? true);
   const [zapis, setZapis] = useState(false);
   // Zamierzona długość: przycięcie do północy nie może jej zmniejszyć na stałe
@@ -81,7 +78,7 @@ export function GymPlanDialog({
 
   // Zmiana początku zachowuje długość
   function zmienOd(v: string) {
-    setDo(hhmm(minuty(v) + zamiar));
+    setDo(doPolnocy(minuty(v) + zamiar));
     setPrzyciete(minuty(v) + zamiar > 1439);
     setOd(v);
   }
@@ -118,7 +115,7 @@ export function GymPlanDialog({
       title={item ? "Zmień termin treningu" : "Zaplanuj trening na siłowni"}
       description={
         item
-          ? `${item.title} · zaplanowany na ${item.date.slice(8, 10)}.${item.date.slice(5, 7)} · ${hhmm(item.startMin)}–${hhmm(item.startMin + (item.durationMin || DOMYSLNY_CZAS))}`
+          ? `${item.title} · zaplanowany na ${item.date.slice(8, 10)}.${item.date.slice(5, 7)} · ${doPolnocy(item.startMin)}–${doPolnocy(item.startMin + (item.durationMin || DOMYSLNY_CZAS))}`
           : "Trening pojawi się w kalendarzu sportu, a jeśli chcesz, także w kalendarzu głównym."
       }
       footerClassName="justify-between"
@@ -231,7 +228,7 @@ export function GymPlanDialog({
         <span className="text-xs text-muted-foreground">Długość:</span>
         {CZASY.map((c) => (
           <Chip key={c} selected={dlugosc === c} onClick={() => {
-              setDo(hhmm(minuty(od) + c));
+              setDo(doPolnocy(minuty(od) + c));
               setPrzyciete(minuty(od) + c > 1439);
               setZamiar(c);
             }}>

@@ -23,6 +23,7 @@ import {
 } from "./model";
 import type { ActivityKindRow } from "./activities";
 import { idSchema } from "./schemas";
+import { MIESIACE_W_PRZOD } from "./week-model";
 
 export type SportProfile = {
   timezone: string;
@@ -255,10 +256,10 @@ export async function loadSport(
   const profile = await loadSportProfile(supabase, userId);
   const teraz = new Date();
   const today = todayIso(profile.timezone, teraz);
-  // Zły miesiąc albo dalej niż 24 miesiące od dziś (każdy dzień zakresu liczy wystąpienia szablonów) → bieżący
+  // Zły miesiąc albo przyszłość dalej niż MIESIACE_W_PRZOD (każdy dzień do końca siatki liczy wystąpienia szablonów) → bieżący
   const nrMiesiaca = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
   const miesiac =
-    /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && Math.abs(nrMiesiaca(month) - nrMiesiaca(today)) <= 24
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month >= "2000-01" && nrMiesiaca(month) - nrMiesiaca(today) <= MIESIACE_W_PRZOD
       ? month
       : today.slice(0, 7);
 

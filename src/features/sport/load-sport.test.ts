@@ -301,12 +301,12 @@ describe("loadSport", () => {
     expect((await loadSport(baza(dane), "u1", "2026-13")).month).toBe("2026-11");
   });
 
-  it("miesiąc dalej niż 24 miesiące od dziś → bieżący", async () => {
+  it("przyszłość do 24 miesięcy, przeszłość od 2000-01, reszta → bieżący", async () => {
     const miesiac = async (m: string) => (await loadSport(baza(dane), "u1", m)).month;
     expect(await miesiac("2028-11")).toBe("2028-11");
     expect(await miesiac("2028-12")).toBe("2026-11");
-    expect(await miesiac("2024-11")).toBe("2024-11");
-    expect(await miesiac("2024-10")).toBe("2026-11");
+    expect(await miesiac("2000-01")).toBe("2000-01");
+    expect(await miesiac("1999-12")).toBe("2026-11");
   });
 
   it("items: wszystkie sesje i wystąpienia od plan_since do końca siatki, bez pominiętych", async () => {
