@@ -443,7 +443,7 @@ describe("deleteItems", () => {
   const INNA = "b1000000-0000-4000-8000-000000000002";
   const wystapienie = { templateId: SZABLON, date: "2026-11-20" };
 
-  it("usuwa własne sesje i pomija dni szablonów: podane oraz te z usuniętych sesji", async () => {
+  it("najpierw pomija dni szablonów (podane i te z sesji), potem usuwa własne sesje", async () => {
     tables.sport_sessions = fakeTable({
       data: [
         { template_id: SZABLON, template_date: "2026-11-19" },
@@ -453,8 +453,10 @@ describe("deleteItems", () => {
     expect(await deleteItems({ sessionIds: [SESJA, INNA], occurrences: [wystapienie] })).toEqual({ ok: true });
     const t = tabela("sport_sessions");
     expect(t.delete).toHaveBeenCalledTimes(1);
-    expect(t.in).toHaveBeenCalledWith("id", [SESJA, INNA]);
-    expect(t.eq).toHaveBeenCalledWith("user_id", "u1");
+    // Odczyt i usunięcie: oba po id i tylko własne wiersze
+    expect(t.in.mock.calls).toEqual([["id", [SESJA, INNA]], ["id", [SESJA, INNA]]]);
+    expect(t.eq.mock.calls).toEqual([["user_id", "u1"], ["user_id", "u1"]]);
+    expect(tabela("template_skips").upsert.mock.invocationCallOrder[0]).toBeLessThan(t.delete.mock.invocationCallOrder[0]);
     expect(tabela("template_skips").upsert).toHaveBeenCalledWith(
       [
         { template_id: SZABLON, user_id: "u1", date: "2026-11-20" },
@@ -471,20 +473,32 @@ describe("deleteItems", () => {
     expect(tabela("template_skips").upsert).not.toHaveBeenCalled();
   });
 
-  it("błąd drugiej paczki: pominięcia z pierwszej są zapisane, ekrany odświeżone, wynik z błędem", async () => {
-    const pierwsza = fakeTable({ data: [{ template_id: SZABLON, template_date: "2026-11-19" }] });
-    tables.sport_sessions = [pierwsza, fakeTable({ error: { code: "500" } })];
-    const ids = Array.from({ length: 150 }, (_, n) => `b1000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
-    expect(await deleteItems({ sessionIds: ids, occurrences: [] })).toMatchObject({ ok: false });
-    expect(pierwsza.in.mock.calls[0][1]).toHaveLength(100);
-    expect(tabela("template_skips").upsert).toHaveBeenCalledWith([{ template_id: SZABLON, user_id: "u1", date: "2026-11-19" }], expect.anything());
-    expect(revalidatePath).toHaveBeenCalledWith("/sport");
-  });
-
-  it("błąd pominięć po usunięciu sesji zwraca błąd i odświeża ekrany", async () => {
+  it("błąd zapisu pominięć niczego nie usuwa", async () => {
     tables.sport_sessions = fakeTable({ data: [{ template_id: SZABLON, template_date: "2026-11-19" }] });
     tables.template_skips = fakeTable({ error: { code: "500" } });
     expect(await deleteItems({ sessionIds: [SESJA], occurrences: [] })).toMatchObject({ ok: false });
+    expect(tabela("sport_sessions").delete).not.toHaveBeenCalled();
+  });
+
+  it("błąd odczytu sesji niczego nie zapisuje ani nie usuwa", async () => {
+    tables.sport_sessions = fakeTable({ error: { code: "500" } });
+    expect(await deleteItems({ sessionIds: [SESJA], occurrences: [wystapienie] })).toMatchObject({ ok: false });
+    expect(tabela("template_skips").upsert).not.toHaveBeenCalled();
+    expect(tabela("sport_sessions").delete).not.toHaveBeenCalled();
+  });
+
+  it("błąd drugiej paczki usuwania: wszystkie pominięcia są już zapisane, ekrany odświeżone, wynik z błędem", async () => {
+    const odczyt = (dzien: string) => fakeTable({ data: [{ template_id: SZABLON, template_date: dzien }] });
+    const usuwanie = fakeTable({ data: [] });
+    tables.sport_sessions = [odczyt("2026-11-12"), odczyt("2026-11-19"), usuwanie, fakeTable({ error: { code: "500" } })];
+    const ids = Array.from({ length: 150 }, (_, n) => `b1000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
+    expect(await deleteItems({ sessionIds: ids, occurrences: [] })).toMatchObject({ ok: false });
+    expect(tabela("template_skips").upsert).toHaveBeenCalledWith(
+      ["2026-11-12", "2026-11-19"].map((date) => ({ template_id: SZABLON, user_id: "u1", date })),
+      expect.anything(),
+    );
+    expect(usuwanie.delete).toHaveBeenCalled();
+    expect(usuwanie.in).toHaveBeenCalledWith("id", ids.slice(0, 100));
     expect(revalidatePath).toHaveBeenCalledWith("/sport");
   });
 

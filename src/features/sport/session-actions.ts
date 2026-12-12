@@ -349,8 +349,9 @@ export async function undoSession(id: string, before: SessionBefore): Promise<Ac
   return { ok: true };
 }
 
-// „Usuń”: bieg i serie sesji usuwa kaskada, a dni szablonów (podane i te z usuniętych sesji) dostają pominięcie,
-// żeby wystąpienie nie wróciło. Sesja, której już nie ma, liczy się jako usunięta.
+// „Usuń”: bieg i serie sesji usuwa kaskada. Dni szablonów (podane i te z sesji) dostają pominięcie przed usunięciem:
+// przerwanie w połowie zostawia najwyżej nieszkodliwe pominięcie, a nie wystąpienie, które wraca do planu.
+// Sesja, której już nie ma, liczy się jako usunięta.
 export async function deleteItems(input: {
   sessionIds: string[];
   occurrences: { templateId: string; date: IsoDate }[];
@@ -361,28 +362,34 @@ export async function deleteItems(input: {
   const { sessionIds, occurrences } = dane.data;
 
   const pominiecia = occurrences.map((o) => ({ template_id: o.templateId, user_id: userId, date: o.date }));
-  let blad = false;
   // Po 100, bo identyfikatory idą w adresie zapytania
-  for (let od = 0; od < sessionIds.length && !blad; od += 100) {
+  const paczki = Array.from({ length: Math.ceil(sessionIds.length / 100) }, (_, n) => sessionIds.slice(n * 100, (n + 1) * 100));
+  for (const ids of paczki) {
     const { data, error } = await supabase
       .from("sport_sessions")
-      .delete()
-      .in("id", sessionIds.slice(od, od + 100))
-      .eq("user_id", userId)
-      .select("template_id, template_date");
-    blad = Boolean(error);
+      .select("template_id, template_date")
+      .in("id", ids)
+      .eq("user_id", userId);
+    if (error) return { ok: false, message: BLAD_ZAPISU };
     for (const s of data ?? []) {
       if (s.template_id && s.template_date) pominiecia.push({ template_id: s.template_id, user_id: userId, date: s.template_date });
     }
   }
-  // Także po błędzie: pominięcia należą się sesjom już usuniętym. Cudzy szablon odrzuca RLS
+  // Cudzy szablon odrzuca RLS
   if (pominiecia.length > 0) {
     const { error } = await supabase
       .from("template_skips")
       .upsert(pominiecia, { onConflict: "template_id,date", ignoreDuplicates: true });
-    blad ||= Boolean(error);
+    if (error) return { ok: false, message: BLAD_ZAPISU };
   }
 
+  let blad = false;
+  for (const ids of paczki) {
+    const { error } = await supabase.from("sport_sessions").delete().in("id", ids).eq("user_id", userId);
+    blad = Boolean(error);
+    if (blad) break;
+  }
+  // Także po błędzie: część mogła się usunąć
   odswiez();
   return blad ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
 }
