@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CategoryRow } from "@/features/calendar/load-calendar";
 import type { Occurrence } from "@/features/calendar/occurrences";
 import type { HabitBlockItem } from "@/features/habits/block-items";
-import type { Habit } from "@/features/habits/model";
+import type { Checks, Habit } from "@/features/habits/model";
 import type { OccStatus, TodayBlock } from "./status-model";
 import { dayCounts, finishTargets, flowBar, flowMode, flowRows, lgSum, templateBlocks } from "./flow-model";
 
@@ -48,12 +48,13 @@ const nawyk = (id: string, name: string, remindAt: string | null): Habit => ({
 });
 const studia = { id: "studia", name: "Studia", color: "#1d4ed8" } as CategoryRow;
 
-function wiersze(blocks: TodayBlock[], o: { nowMin?: number; mode?: "day" | "ended"; endedKey?: string | null; habitItems?: Map<string, HabitBlockItem[]> } = {}) {
+function wiersze(blocks: TodayBlock[], o: { nowMin?: number; mode?: "day" | "ended"; endedKey?: string | null; habitItems?: Map<string, HabitBlockItem[]>; habits?: Habit[]; checks?: Checks } = {}) {
   return flowRows({
     blocks,
     categories: [studia],
-    habits: [nawyk("h1", "Suplementy", "08:00"), nawyk("h2", "Czytanie 20 min", "21:30"), nawyk("h3", "Bez słodyczy", null)],
-    checks: new Map([["h1", new Set([DZIS])]]),
+    habits: o.habits ?? [nawyk("h1", "Suplementy", "08:00"), nawyk("h2", "Czytanie 20 min", "21:30"), nawyk("h3", "Bez słodyczy", null)],
+    checks: o.checks ?? new Map([["h1", new Set([DZIS])]]),
+    weekStart: "mon",
     sleepLogs: [{ date: DZIS, sleptAt: "23:40", wokeAt: "07:20", wakeups: null, feeling: null, tags: [], note: null }],
     sleepGoalMin: 480,
     sleepBedtime: "23:30",
@@ -76,6 +77,21 @@ describe("flowRows", () => {
       habitItems: new Map([[dzis.key, pozycja("h1", DZIS)], [wczoraj.key, pozycja("h2", WCZORAJ)]]),
     });
     expect(r.filter((w) => w.kind === "habit").map((w) => w.habitId)).toEqual(["h2"]);
+  });
+
+  it("X/tydz. z celem spełnionym w tym tygodniu nie ma wiersza „po czasie”; odhaczony dziś zostaje", () => {
+    const raz: Habit = {
+      ...nawyk("x", "Siłownia", "08:00"),
+      schedules: [{ validFrom: "2026-01-01", type: "times_per_week", weekdays: [], timesPerWeek: 1 }],
+    };
+    const co = (dzien: string) =>
+      wiersze([], { habits: [raz], checks: new Map([["x", new Set([dzien])]]) })
+        .filter((w) => w.kind === "habit")
+        .map((w) => w.next);
+    expect(co(WCZORAJ)).toEqual([]);
+    expect(co(DZIS)).toEqual(["zrobiony"]);
+    // niedziela 15.11 to poprzedni tydzień
+    expect(co("2026-11-15")).toEqual(["po czasie"]);
   });
 
   it("kolejność: wczoraj, sen, bloki i nawyki po godzinie, planowany sen; teksty „co dalej”", () => {

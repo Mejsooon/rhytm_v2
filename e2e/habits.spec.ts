@@ -245,9 +245,12 @@ test.describe("nawyki: archiwum i ilość (web)", () => {
     const web = page.getByTestId("web-nawyki");
 
     await web.getByRole("button", { name: "Akcje: Medytacja" }).click();
+    // Wiersz i licznik zmieniają się od razu, a archiwum czyta bazę: najpierw zapis
+    const archiwizacja = poZapisie(page);
     await page.getByRole("menuitem", { name: "Archiwizuj" }).click();
     await expect(web.getByRole("link", { name: /^Archiwum\s*1$/ })).toBeVisible();
     await expect(web.getByRole("link", { name: "Medytacja" })).toHaveCount(0);
+    await archiwizacja;
 
     await web.getByRole("link", { name: /^Archiwum\s*1$/ }).click();
     await expect(page).toHaveURL(/\/nawyki\/archiwum$/);

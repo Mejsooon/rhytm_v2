@@ -444,6 +444,18 @@ describe("setHabitCheck", () => {
     expect(tables.habit_checks.upsert).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])("nawyk ilościowy (done = %s): oddaje skasowaną częściową ilość", async (done) => {
+    tables.habits = fakeTable({
+      single: { id: NAWYK, name: "Woda", remind_at: null, show_on_today: true, created_at: null, goal_qty: 2, goal_unit: "l" },
+    });
+    tables.habit_progress = fakeTable({ data: [{ qty: 1.5 }] });
+    expect(await setHabitCheck(NAWYK, "2026-11-17", done)).toEqual({ ok: true, removedQty: 1.5 });
+    expect(tables.habit_progress.delete).toHaveBeenCalledOnce();
+    // Bez częściowej ilości pola nie ma
+    tables.habit_progress = fakeTable({ data: [] });
+    expect(await setHabitCheck(NAWYK, "2026-11-17", done)).toEqual({ ok: true });
+  });
+
   it("cudzy albo nieistniejący nawyk → ok: false", async () => {
     tables.habits = fakeTable({ single: null });
     expect(await setHabitCheck(NAWYK, "2026-11-17", true)).toEqual({

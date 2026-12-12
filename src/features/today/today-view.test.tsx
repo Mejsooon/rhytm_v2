@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -1031,6 +1031,18 @@ describe("TodayView — nawyki w blokach", () => {
     expect(pole()).toHaveValue("1,5");
     expect(setHabitCheck).not.toHaveBeenCalled();
     expect(setHabitProgress).not.toHaveBeenCalled();
+  });
+
+  it.each(["pointerLeave", "pointerCancel"] as const)("wciśnięcie nazwy bez kliknięcia (%s) nie połyka następnego kliknięcia", async (zdarzenie) => {
+    render(<TodayView data={zNawykiem({ goalQty: 2, goalUnit: "l", links: [] })} name="Mejson" />);
+    const nazwa = within(plan()).getByRole("button", { name: /^Czytanie/ });
+    await userEvent.click(nazwa);
+    fireEvent.pointerDown(nazwa);
+    fireEvent[zdarzenie](nazwa);
+    await userEvent.keyboard("{Escape}");
+    // Enter na nazwie to klik bez wciśnięcia myszy
+    fireEvent.click(nazwa);
+    expect(screen.getByRole("textbox", { name: "Zrobiona ilość" })).toBeInTheDocument();
   });
 
   it("stare „Ponów” zadania nic nie robi, gdy zadanie kliknięto później", async () => {

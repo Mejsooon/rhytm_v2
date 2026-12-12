@@ -147,15 +147,24 @@ describe("todayHabits", () => {
     })[0];
     expect(trzy.streakLabel).toBe("3 dni z rzędu");
     expect(trzy.hot).toBe(true);
-    // X/tydz. spełnione w bieżącym tygodniu (pn, wt) → 1 tydzień
+    // X/tydz. spełnione w bieżącym tygodniu (pn i dziś) → 1 tydzień
     const tyg = todayHabits({
       today: DZIS,
       weekStart: "mon",
       habits: [tpt],
-      checks: new Map([["x", new Set(["2026-11-16", "2026-11-17"])]]),
+      checks: new Map([["x", new Set(["2026-11-16", DZIS])]]),
     })[0];
     expect(tyg.streak).toEqual({ value: 1, unit: "weeks" });
     expect(tyg.streakLabel).toBe("1 tyg. z rzędu");
+  });
+
+  it("X/tydz. z celem spełnionym w tym tygodniu znika, chyba że jest odhaczony dziś", () => {
+    const lista = (...dni: string[]) =>
+      todayHabits({ today: DZIS, weekStart: "mon", habits: [tpt], checks: new Map([["x", new Set(dni)]]) }).map((h) => h.done);
+    expect(lista("2026-11-16", "2026-11-17")).toEqual([]);
+    expect(lista("2026-11-16", "2026-11-17", DZIS)).toEqual([true]);
+    // niedziela 15.11 to poprzedni tydzień
+    expect(lista("2026-11-15", "2026-11-17")).toEqual([false]);
   });
 
   it("pomija nawyki z wyłączonym „pokaż na Dziś”", () => {

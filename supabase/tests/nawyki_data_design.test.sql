@@ -7,6 +7,9 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@test.pl'),
   ('00000000-0000-0000-0000-00000000000b', 'b@test.pl');
 
+-- Plan Pro: A ma więcej nawyków niż limit Free (10)
+update public.profiles set plan = 'pro';
+
 insert into public.habits (id, user_id, name) values
   ('d1000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'N1'),
   ('d2000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'N2'),

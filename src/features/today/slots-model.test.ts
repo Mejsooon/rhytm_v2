@@ -127,6 +127,7 @@ describe("todaySuggestions", () => {
       blocks: [blok("2026-11-25", "planned"), bieg, mat, blok("2026-11-16", "done")],
       habits: [nawyk("h1", "Woda 2 l", "08:00"), nawyk("h2", "Czytanie", "21:30"), nawyk("h3", "Suplementy", "22:00")],
       checks: new Map([["h3", new Set([dzis])]]),
+      weekStart: "mon",
       today: dzis,
       nowMin: teraz,
     });
@@ -140,17 +141,28 @@ describe("todaySuggestions", () => {
     expect(s[2]).toMatchObject({ block: null, habitId: "h2", durationMin: 30 });
   });
 
+  it("nawyk X/tydz. ze spełnionym celem tygodnia nie jest podpowiadany", () => {
+    const raz: Habit = {
+      ...nawyk("x", "Siłownia", "21:30"),
+      schedules: [{ validFrom: "2026-01-01", type: "times_per_week", weekdays: [], timesPerWeek: 1 }],
+    };
+    const ile = (dzien: string) =>
+      todaySuggestions({ blocks: [], habits: [raz], checks: new Map([["x", new Set([dzien])]]), weekStart: "mon", today: dzis, nowMin: teraz }).length;
+    expect([ile("2026-11-16"), ile("2026-11-15")]).toEqual([0, 1]);
+  });
+
   it("godzina bloku zajęta dziś → pierwszy wolny start; nic nie pasuje → brak podpowiedzi", () => {
     const s = todaySuggestions({
       blocks: [blok(dzis, "planned", { startMin: 1080, durationMin: 120 }), blok("2026-11-19", "planned", { startMin: 1080 })],
       habits: [],
       checks: new Map(),
+      weekStart: "mon",
       today: dzis,
       nowMin: teraz,
     });
     expect(s.map((x) => x.startMin)).toEqual([1005]);
     expect(
-      todaySuggestions({ blocks: [blok("2026-11-19", "planned", { durationMin: 600 })], habits: [], checks: new Map(), today: dzis, nowMin: teraz }),
+      todaySuggestions({ blocks: [blok("2026-11-19", "planned", { durationMin: 600 })], habits: [], checks: new Map(), weekStart: "mon", today: dzis, nowMin: teraz }),
     ).toEqual([]);
   });
 });

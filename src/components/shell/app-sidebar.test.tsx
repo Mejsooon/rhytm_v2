@@ -8,8 +8,12 @@ vi.mock("next/navigation", () => ({
   usePathname: () => sciezka,
   useRouter: () => ({ push, refresh, back: vi.fn(), replace: vi.fn() }),
 }));
-const { setHabitCheck, setHabitPinned } = vi.hoisted(() => ({ setHabitCheck: vi.fn(), setHabitPinned: vi.fn() }));
-vi.mock("@/features/habits/actions", () => ({ setHabitCheck, setHabitPinned }));
+const { setHabitCheck, setHabitPinned, setHabitProgress } = vi.hoisted(() => ({
+  setHabitCheck: vi.fn(),
+  setHabitPinned: vi.fn(),
+  setHabitProgress: vi.fn(),
+}));
+vi.mock("@/features/habits/actions", () => ({ setHabitCheck, setHabitPinned, setHabitProgress }));
 const { addModule, reorderPages, renamePage, setFavorite, movePage } = vi.hoisted(() => ({
   movePage: vi.fn(),
   addModule: vi.fn(),
@@ -284,6 +288,34 @@ describe("AppSidebar", () => {
       opcje.action.onClick();
       await waitFor(() => expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-12-03", false));
       expect(toast).toHaveBeenCalledOnce();
+    });
+
+    it("„Cofnij” odhaczenia z częściową ilością przywraca tę ilość, także po „Ponów”", async () => {
+      const user = userEvent.setup();
+      setHabitCheck.mockResolvedValue({ ok: true, removedQty: 1.5 });
+      render(<AppSidebar user={uzytkownik} pinned={[woda]} habits={nawyki(woda)} today="2026-12-03" />);
+      const pole = screen.getByRole("checkbox", { name: "Odhacz: Woda 2 l" });
+      await user.click(pole);
+      await waitFor(() => expect(toast).toHaveBeenCalledOnce());
+      setHabitProgress.mockResolvedValueOnce({ ok: false, message: "x" }).mockResolvedValue({ ok: true });
+      act(() => toast.mock.calls[0][1].action.onClick());
+      await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+      expect(pole).toBeChecked();
+      await act(async () => toast.error.mock.calls[0][1].action.onClick());
+      expect(setHabitProgress.mock.calls).toEqual([["h1", "2026-12-03", 1.5], ["h1", "2026-12-03", 1.5]]);
+      expect(setHabitCheck).toHaveBeenCalledOnce();
+      expect(pole).not.toBeChecked();
+    });
+
+    it("„Cofnij” odznaczenia pełnego nawyku ilościowego znów go odhacza, nawet gdy została po nim stara ilość", async () => {
+      const user = userEvent.setup();
+      setHabitCheck.mockResolvedValue({ ok: true, removedQty: 1.5 });
+      render(<AppSidebar user={uzytkownik} pinned={[bieg]} habits={nawyki(bieg)} today="2026-12-03" />);
+      await user.click(screen.getByRole("checkbox", { name: "Odhacz: Bieganie" }));
+      await waitFor(() => expect(toast).toHaveBeenCalledOnce());
+      await act(async () => toast.mock.calls[0][1].action.onClick());
+      expect(setHabitCheck.mock.calls).toEqual([["h2", "2026-12-03", false], ["h2", "2026-12-03", true]]);
+      expect(setHabitProgress).not.toHaveBeenCalled();
     });
 
     it("nawyk spoza planu: checkbox wyłączony", () => {
