@@ -144,8 +144,8 @@ export function SubsList({
       </div>
 
       <Tabs value={f.tab} onValueChange={(v) => onFilter({ ...f, tab: v as SubsFilter["tab"] })} className="gap-0">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-black/[.07] px-6 py-3">
-          <TabsList aria-label="Filtr subskrypcji" className="h-auto! gap-0.5 rounded-[9px] bg-[#f0f0f2]">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-black/[.07] px-6 py-3 @min-[740px]/lista:flex-nowrap">
+          <TabsList aria-label="Filtr subskrypcji" className="h-auto! flex-none gap-0.5 rounded-[9px] bg-[#f0f0f2]">
             {ZAKLADKI.map(([k, t, pasuje]) => (
               <TabsTrigger
                 key={k}
@@ -157,8 +157,8 @@ export function SubsList({
               </TabsTrigger>
             ))}
           </TabsList>
-          <div className="flex items-center gap-2">
-            <label className="flex h-8 w-[170px] items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+          <div className="flex min-w-0 items-center gap-2">
+            <label className="flex h-8 w-[170px] min-w-0 items-center gap-1.5 rounded-md border border-black/10 bg-white px-2.5 text-[#71717a] shadow-xs focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
               <Search aria-hidden="true" className="size-3.5 flex-none" />
               <input
                 placeholder="Szukaj"

@@ -8,14 +8,13 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { saveCalendarSettings } from "@/features/calendar/settings-actions";
-import { addDays } from "@/features/calendar/view-range";
 import { plPlural } from "@/features/sport/model";
 import { BLAD_ZAPISU, SwitchRow } from "@/features/sport/sport-dialog";
 import { nazwaMiesiaca } from "@/features/sport/stats-model";
 import { cn } from "@/lib/utils";
 import { dzienMies, formatZl, kiedy, type MoneyData } from "./model";
 import { setTodayRenewals } from "./subscription-actions";
-import { renewalsBetween, SUB_KINDS, subsTotals, type Subscription } from "./subscriptions";
+import { SUB_KINDS, subsTotals, upcomingRenewals, type Subscription } from "./subscriptions";
 
 const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 // Długa suma przechodzi pod tytuł
@@ -37,7 +36,7 @@ export function SubsSide({
   const [wKalendarzu, setWKalendarzu] = useOptimistic(data.showRenewals);
   const [naDzis, setNaDzis] = useOptimistic(data.todayRenewals);
 
-  const najblizsze = renewalsBetween(data.subs.subs, data.today, addDays(data.today, 30));
+  const najblizsze = upcomingRenewals(data.subs.subs, data.today);
 
   // Bez ceny nie wiadomo, która chmura jest tańsza; roczne liczą się w przeliczeniu na miesiąc
   const chmury = data.subs.subs
@@ -61,32 +60,29 @@ export function SubsSide({
           <p className="m-0 px-6 pt-3 pb-4 text-[13px] leading-[18px] text-[#52525b]">Brak odnowień w ciągu 30 dni.</p>
         ) : (
           <ol className="m-0 flex list-none flex-col gap-1 px-4 pt-2 pb-3">
-            {najblizsze.map(({ sub, date }) => {
-              const dni = Math.round((Date.parse(date) - Date.parse(data.today)) / 86_400_000);
-              return (
-                <li
-                  key={`${sub.rowId} ${date}`}
-                  className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-[#fafafa]"
+            {najblizsze.map(({ sub, date, days }) => (
+              <li
+                key={`${sub.rowId} ${date}`}
+                className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-[#fafafa]"
+              >
+                <span
+                  className={cn(
+                    "flex flex-col items-center rounded-[3px] border border-black/[.07] py-1 font-mono leading-none",
+                    days <= 7 && "border-[#ecd77d] bg-[#fffbea]",
+                  )}
                 >
-                  <span
-                    className={cn(
-                      "flex flex-col items-center rounded-[3px] border border-black/[.07] py-1 font-mono leading-none",
-                      dni <= 7 && "border-[#ecd77d] bg-[#fffbea]",
-                    )}
-                  >
-                    <small className="text-[9.5px] tracking-[.06em] text-[#71717a] uppercase">{nazwaMiesiaca(date).slice(0, 3)}</small>
-                    <b className="mt-0.5 text-[15px] font-medium">{Number(date.slice(8))}</b>
-                  </span>
-                  <span className="flex min-w-0 flex-col">
-                    <b className="truncate text-[13px] leading-[18px] font-medium" title={sub.name}>
-                      {sub.name}
-                    </b>
-                    <span className="truncate text-xs leading-4 text-[#52525b]">{`${kiedy(dni)}${sub.cycle === "year" ? " · roczna" : ""}`}</span>
-                  </span>
-                  <b className={LICZBA}>{zl(sub.price ?? 0)}</b>
-                </li>
-              );
-            })}
+                  <small className="text-[9.5px] tracking-[.06em] text-[#71717a] uppercase">{nazwaMiesiaca(date).slice(0, 3)}</small>
+                  <b className="mt-0.5 text-[15px] font-medium">{Number(date.slice(8))}</b>
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <b className="truncate text-[13px] leading-[18px] font-medium" title={sub.name}>
+                    {sub.name}
+                  </b>
+                  <span className="truncate text-xs leading-4 text-[#52525b]">{`${kiedy(days)}${sub.cycle === "year" ? " · roczna" : ""}`}</span>
+                </span>
+                <b className={LICZBA}>{zl(sub.price ?? 0)}</b>
+              </li>
+            ))}
           </ol>
         )}
       </section>

@@ -9,14 +9,13 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { NumberTicker } from "@/components/ui/number-ticker";
-import { addDays } from "@/features/calendar/view-range";
 import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import { nazwaMiesiaca } from "@/features/sport/stats-model";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { unarchiveAccount, undoAccount } from "./actions";
 import { dzienMies, formatZl, kiedy, wMiesiacu, type Account, type MoneyData, type MonthStats } from "./model";
-import { renewalsBetween } from "./subscriptions";
+import { upcomingRenewals } from "./subscriptions";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const PANEL = `rounded-[12px] border border-black/[.07] bg-white shadow-xs ${WEJSCIE}`;
@@ -56,11 +55,11 @@ export function MonthSide({
           sub: `z konta ${data.accounts.find((a) => a.id === t.accountId)?.name ?? "—"}`,
           amount: t.amount,
         }))
-    : renewalsBetween(data.subs.subs, addDays(data.today, 1), addDays(data.today, 30)).map(({ sub, date }) => ({
+    : upcomingRenewals(data.subs.subs, data.today).map(({ sub, date, days }) => ({
         id: `${sub.rowId} ${date}`,
         date,
         name: sub.name,
-        sub: `${kiedy(Math.round((Date.parse(date) - Date.parse(data.today)) / 86_400_000))} · ${sub.cycle === "year" ? "rocznie" : "miesięcznie"}`,
+        sub: `${kiedy(days)} · ${sub.cycle === "year" ? "rocznie" : "miesięcznie"}`,
         amount: sub.price ?? 0,
       }));
 

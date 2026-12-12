@@ -21,6 +21,8 @@ vi.mock("./subscription-actions", () => akcje);
 vi.mock("@/features/pages/actions", () => ({ restoreRow }));
 vi.mock("@/features/calendar/settings-actions", () => ({ saveCalendarSettings }));
 
+import { MonthSide } from "./month-side";
+import { monthStats } from "./model";
 import { SubsView } from "./subs-view";
 import type { Subscription } from "./subscriptions";
 import { moneyData } from "./test-data";
@@ -50,6 +52,27 @@ const zMenu = async (user: ReturnType<typeof userEvent.setup>, nazwa: string, po
 };
 // „Cofnij” z ostatniego komunikatu
 const cofnij = () => act(() => (toast.mock.lastCall![1] as { action: { onClick: () => Promise<void> } }).action.onClick());
+
+it("w dniu odnowienia najbliższe płatności są takie same na obu ekranach", () => {
+  const { subs } = moneyData();
+  const data = moneyData("2026-11", {
+    subs: { ...subs, subs: subs.subs.map((s) => (s.name === "Netflix" ? { ...s, anchor: "2026-11-17", next: "2026-11-17", days: 0 } : s)) },
+  });
+  render(<SubsView data={data} initialView="tabela" />);
+  render(<MonthSide data={data} stats={monthStats(data)} />);
+  const [subskrypcje, miesiac] = [/Najbliższe 30 dni/, /Najbliższe płatności/].map((name) => {
+    const panel = screen.getByRole("region", { name });
+    const wiersze = within(panel).getAllByRole("listitem").map((w) => w.textContent!);
+    return {
+      ile: wiersze.length,
+      dzis: wiersze.filter((w) => w.includes("Netflix") && w.includes("dziś")).length,
+      razem: /razem\s[\d\s]+,\d\d/.exec(panel.textContent!)?.[0].replace(/\s/g, " "),
+    };
+  });
+  expect(subskrypcje).toEqual(miesiac);
+  // Netflix dziś zamiast jutro, a za 30 dni jeszcze raz
+  expect(miesiac).toEqual({ ile: 9, dzis: 1, razem: "razem 459,96" });
+});
 
 it("filtr rodzaju i zakładka łączą się", async () => {
   const user = otworz();

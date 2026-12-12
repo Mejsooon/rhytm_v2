@@ -16,6 +16,7 @@ import {
 } from "@/features/pages/fields";
 import type { PageRow } from "@/features/pages/table-model";
 import { buildTemplateBlocks } from "@/features/pages/templates";
+import { addDays } from "@/features/calendar/view-range";
 import type { Database, Json } from "@/types/database";
 
 export type Subscription = {
@@ -201,6 +202,14 @@ export function subsTotals(subs: Subscription[]): { monthly: number; yearly: num
     if (s.next !== null && s.price !== null && (next?.next == null || s.next < next.next)) next = s;
   }
   return { monthly: Math.round(yearly / 12), yearly, active: aktywne.length, next };
+}
+
+// „Najbliższe 30 dni” obu ekranów Pieniędzy: od dziś włącznie; days = za ile dni
+export function upcomingRenewals(subs: Subscription[], today: IsoDate): { sub: Subscription; date: IsoDate; days: number }[] {
+  return renewalsBetween(subs, today, addDays(today, 30)).map((o) => ({
+    ...o,
+    days: Math.round((Date.parse(o.date) - Date.parse(today)) / 86_400_000),
+  }));
 }
 
 // Odnowienia aktywnych z ceną i datą w zakresie [from, to], rosnąco
