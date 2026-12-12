@@ -83,11 +83,11 @@ describe("syncRenewals", () => {
     expect(tabele.money_settings.update).not.toHaveBeenCalled();
   });
 
-  it("moduł nigdy nieotwarty: bez transakcji, data się przesuwa", async () => {
+  it("bez strony systemowej: bez transakcji, data zostaje", async () => {
     loadSubscriptions.mockResolvedValue(null);
     expect(await uruchom("2027-03-31")).toEqual({ ok: true });
     expect(tabele.money_transactions.upsert).not.toHaveBeenCalled();
-    expect(tabele.money_settings.update).toHaveBeenCalledWith({ renewals_from: "2027-03-31" });
+    expect(tabele.money_settings.update).not.toHaveBeenCalled();
   });
 
   it("data nigdy się nie cofa (zmiana strefy na wcześniejszą)", async () => {

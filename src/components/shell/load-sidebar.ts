@@ -61,7 +61,7 @@ export async function loadSidebar(
     supabase.from("habit_schedules").select("*").eq("user_id", userId).order("valid_from", { ascending: true }),
     // odhaczenia od początku tygodnia (licznik z X/tydz.); historia serii przypiętych jest czytana niżej
     supabase.from("habit_checks").select("habit_id, date").eq("user_id", userId).gte("date", weekStart(today, profil.weekStart)).lte("date", today),
-    loadSubscriptions(supabase, userId, today).catch(() => null),
+    loadSubscriptions(supabase, userId, today, profil.timezone).catch(() => null),
     // Hasła: sama liczba wpisów, bez wartości
     supabase
       .from("pages")

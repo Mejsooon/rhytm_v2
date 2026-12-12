@@ -219,7 +219,7 @@ export async function loadToday(
     // Osobno od profilu: bez migracji K2 (wdrożenie przed nią) daje domyślne zamiast błędu ekranu
     loadCalendarSettings(supabase, userId),
     // Błąd odczytu chowa tylko kartkę, nie cały ekran
-    p?.today_show_renewals === false ? null : loadSubscriptions(supabase, userId, today).catch(() => null),
+    p?.today_show_renewals === false ? null : loadSubscriptions(supabase, userId, today, timezone).catch(() => null),
   ]);
 
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pusty ekran

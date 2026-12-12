@@ -65,7 +65,7 @@ export async function loadSearchContext(): Promise<ContextResult> {
         .is("page_blocks.page_rows.deleted_at", null)
         .order("position", { ascending: true }),
       // Błąd odczytu chowa tylko pozycje Subskrypcji
-      loadSubscriptions(supabase, user.id, dzis).catch(() => null),
+      loadSubscriptions(supabase, user.id, dzis, profil.timezone).catch(() => null),
     ]);
     if ([nawykiRes, wersjeRes, szablonyRes, stronyRes].some((w) => w.error)) {
       return { ok: false, message: "Nie udało się wczytać kontekstu." };

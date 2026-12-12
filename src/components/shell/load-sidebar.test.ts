@@ -227,7 +227,7 @@ describe("loadSidebar", () => {
     });
     const hasla = fakeTable({ data: [{ page_blocks: [{ page_rows: [{ count: 3 }] }] }] });
     const { counts } = await loadSidebar(baza({ pages: hasla }) as never, "u1", TERAZ);
-    expect(loadSubscriptions).toHaveBeenCalledWith(expect.anything(), "u1", "2026-12-03");
+    expect(loadSubscriptions).toHaveBeenCalledWith(expect.anything(), "u1", "2026-12-03", "Europe/Warsaw");
     expect(hasla.eq).toHaveBeenCalledWith("template_key", "passwords");
     expect(hasla.eq).toHaveBeenCalledWith("is_system", true);
     expect(hasla.is).toHaveBeenCalledWith("page_blocks.page_rows.deleted_at", null);

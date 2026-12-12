@@ -2,7 +2,7 @@
 // Subskrypcje, ich sumy i odnowienia. Kwoty w groszach.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { IsoDate } from "@/components/controls/calendar-math";
+import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import {
   isRecurringValue,
   nextRenewal,
@@ -73,6 +73,7 @@ export async function loadSubscriptions(
   supabase: SupabaseClient<Database>,
   userId: string,
   today: IsoDate,
+  timezone: string,
 ): Promise<SubscriptionsData | null> {
   const { data: strona, error } = await supabase
     .from("pages")
@@ -127,10 +128,10 @@ export async function loadSubscriptions(
     if ((data ?? []).length < 1000) break;
   }
 
-  return { pageId: strona.id, blockId: blok.id, hidden: strona.hidden, fields, rows, subs: readSubscriptions(fields, rows, today) };
+  return { pageId: strona.id, blockId: blok.id, hidden: strona.hidden, fields, rows, subs: readSubscriptions(fields, rows, today, timezone) };
 }
 
-export function readSubscriptions(fields: PageField[], rows: SubscriptionRow[], today: IsoDate): Subscription[] {
+export function readSubscriptions(fields: PageField[], rows: SubscriptionRow[], today: IsoDate, timezone: string): Subscription[] {
   // Kolumny modułu mają config.system; własne kolumny użytkownika tego samego typu nie mogą ich podmienić
   const pole = (type: FieldType) =>
     fields.find((f) => f.type === type && f.config.system) ?? fields.find((f) => f.type === type);
@@ -176,8 +177,8 @@ export function readSubscriptions(fields: PageField[], rows: SubscriptionRow[], 
         soon: active && days !== null && days <= 7,
         remind: r.remind,
         accountId: r.accountId,
-        // shortcut: dzień w UTC, więc dodana tuż po północy ma wczorajszą datę; przy innym użyciu niż „od miesiąca” liczyć w strefie profilu
-        createdOn: r.createdAt.slice(0, 10),
+        // dzień w strefie profilu
+        createdOn: r.createdAt ? todayIso(timezone, new Date(r.createdAt)) : "",
       };
     });
 }

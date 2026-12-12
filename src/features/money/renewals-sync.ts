@@ -15,14 +15,16 @@ export async function syncRenewals(
   if (bladStartu) return { ok: false };
 
   const [dane, ustawienia] = await Promise.all([
-    // undefined = błąd odczytu, null = moduł nigdy nieotwarty
-    loadSubscriptions(supabase, userId, today).catch(() => undefined),
+    // undefined = błąd odczytu, null = brak strony systemowej; strefa dotyczy tylko createdOn, tu nieużywanego
+    loadSubscriptions(supabase, userId, today, "UTC").catch(() => undefined),
     supabase.from("money_settings").select("default_account_id, renewals_from").eq("user_id", userId).maybeSingle(),
   ]);
   if (dane === undefined || ustawienia.error || !ustawienia.data) return { ok: false };
+  // Data zostaje: starsza strona z szablonu może dopiero zostać przejęta jako moduł, razem z odnowieniami
+  if (dane === null) return { ok: true };
   const { default_account_id: domyslne, renewals_from: od } = ustawienia.data;
 
-  const odnowienia = renewalsBetween(dane?.subs ?? [], od, today);
+  const odnowienia = renewalsBetween(dane.subs, od, today);
   if (odnowienia.length > 0) {
     const [konta, stale] = await Promise.all([
       supabase.from("money_accounts").select("id").eq("user_id", userId).is("archived_at", null).is("deleted_at", null),
