@@ -1,7 +1,7 @@
 import { adminClient } from "./helpers/konto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
-import { poZapisie } from "./helpers/kalendarz";
+import { czekajNaSiatke, poZapisie, zasiejBlok } from "./helpers/kalendarz";
 import {
   dzisWarszawa,
   policzNawyki,
@@ -9,28 +9,16 @@ import {
   wpisySnu,
   zalozKontoNawykow,
   zasiejNawyk,
+  zasiejNawykWBloku,
 } from "./helpers/nawyki";
 
 // Nawyki działają na „dziś” w strefie profilu (Europe/Warsaw), więc dane zasiewamy względem prawdziwego dziś (helpers/nawyki.ts).
-
-// Wybór godziny w dymku TimePicker: klik przycisku, godzina, minuty (zamykają dymek)
-async function ustawGodzine(
-  page: Page,
-  pole: string,
-  godzina: string,
-  minuty: string,
-) {
-  await page.getByRole("button", { name: pole, exact: true }).click();
-  // Godziny mają etykiety „23”, minuty „:30”
-  await page.getByRole("button", { name: godzina, exact: true }).click();
-  await page.getByRole("button", { name: `:${minuty}`, exact: true }).click();
-}
 
 test.describe("nawyki i sen (web)", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test("nowy nawyk codziennie → odhaczenie dziś → „1/1” i stan po odświeżeniu", async ({
+  test("nowy nawyk codziennie → odhaczenie dziś → „dziś 1 z 1” i stan po odświeżeniu", async ({
     page,
   }, info) => {
     await zalozKontoNawykow(page, info.project.name);
@@ -49,19 +37,20 @@ test.describe("nawyki i sen (web)", () => {
     await expect(okno).toBeHidden();
     await expect(web.getByRole("link", { name: "Woda 2 l" })).toBeVisible();
 
+    // Pole w wierszu tabeli; drugie, o podobnej nazwie, jest na osi dnia
+    const tabela = web.getByRole("region", { name: /· Nawyki · / });
+    const pole = tabela.getByRole("row", { name: /Woda 2 l/ }).getByRole("checkbox");
+    await expect(pole).not.toBeChecked();
+    await expect(tabela).toHaveAccessibleName(/dziś 0 z 1/);
     const zapis = poZapisie(page);
-    await web.getByRole("button", { name: "Odhacz dziś: Woda 2 l" }).click();
-    await expect(
-      web.getByRole("button", { name: "Cofnij odhaczenie: Woda 2 l" }),
-    ).toBeVisible();
-    await expect(web.getByText(/1 z 1 dziś/)).toBeVisible();
+    await pole.click();
+    await expect(pole).toBeChecked();
+    await expect(tabela).toHaveAccessibleName(/dziś 1 z 1/);
     await zapis;
 
     await page.reload();
-    await expect(
-      web.getByRole("button", { name: "Cofnij odhaczenie: Woda 2 l" }),
-    ).toBeVisible();
-    await expect(web.getByText(/1 z 1 dziś/)).toBeVisible();
+    await expect(pole).toBeChecked();
+    await expect(tabela).toHaveAccessibleName(/dziś 1 z 1/);
   });
 
   test("zmiana na „Wybrane dni” dodaje drugą pozycję w historii harmonogramu", async ({
@@ -72,31 +61,31 @@ test.describe("nawyki i sen (web)", () => {
     await page.goto(`/nawyki/${id}`);
     const web = page.getByTestId("web-nawyk");
 
-    // Karta harmonogramu (NWHabitDetail): bieżąca wersja w nagłówku, poprzednie po „Historia”
-    const historia = web.getByRole("region", { name: /^Harmonogram/ });
-    await expect(historia).toContainText("codziennie");
-    await expect(historia).not.toContainText("pn, śr, pt");
+    // Oś harmonogramu: od najnowszej wersji
+    const wersje = web.getByRole("region", { name: /· Harmonogram/ }).getByRole("listitem");
+    await expect(wersje).toHaveCount(1);
+    await expect(wersje).toContainText("codziennie");
 
     await web.getByRole("button", { name: "Edytuj" }).click();
     const okno = page.getByRole("dialog", { name: "Edytuj nawyk" });
     await okno.getByRole("radio", { name: "Wybrane dni" }).click();
-    for (const dzien of ["poniedziałek", "środa", "piątek"]) {
+    // Na start zaznaczone są dni robocze; po odjęciu wtorku i czwartku zostają pn, śr, pt
+    for (const dzien of ["wtorek", "czwartek"]) {
       await okno.getByRole("button", { name: dzien, exact: true }).click();
     }
-    await okno.getByRole("button", { name: "Zapisz", exact: true }).click();
+    await okno.getByRole("button", { name: "Zapisz zmiany", exact: true }).click();
     await expect(okno).toBeHidden();
 
-    // Nowa wersja od dziś w nagłówku, stara („codziennie”) ze skończonym zakresem po rozwinięciu
-    await expect(historia).toContainText("pn, śr, pt");
-    await expect(historia.getByText(/^Harmonogram · od \d{2}\.\d{2}\.\d{4}$/)).toHaveCount(1);
-    await historia.getByRole("button", { name: "Historia" }).click();
-    await expect(historia).toContainText("codziennie");
-    await expect(
-      historia.getByText(/^\d{2}\.\d{2} – \d{2}\.\d{2}\.\d{4}$/),
-    ).toHaveCount(1);
+    // Nowa wersja od dziś, stara ze skończonym zakresem („2–11 grudnia”)
+    await expect(wersje).toHaveCount(2);
+    await expect(wersje.first()).toContainText("pn · śr · pt");
+    await expect(wersje.first()).toContainText(/od \d/);
+    await expect(wersje.last()).toContainText("codziennie");
+    await expect(wersje.last()).toContainText("–");
+    await expect(wersje.last()).toContainText("poprzedni harmonogram");
   });
 
-  test("szczegóły nawyku: klik w wczorajszy zrobiony dzień cofa odhaczenie, drugi klik przywraca", async ({
+  test("szczegóły nawyku: wczorajszy zrobiony dzień → „Pominięte” → „Zrobione”", async ({
     page,
   }, info) => {
     const userId = await zalozKontoNawykow(page, info.project.name);
@@ -118,67 +107,86 @@ test.describe("nawyki i sen (web)", () => {
       return web.locator(`button[data-day="${wczoraj}"]`);
     };
 
+    // Klik w dzień tylko go wybiera, status zmienia się w panelu obok
+    const status = (nazwa: string) =>
+      page.getByRole("radiogroup", { name: "Status dnia" }).getByRole("radio", { name: nazwa, exact: true });
+
     let komorka = await otworz();
-    await expect(komorka).toHaveAttribute("aria-pressed", "true");
-    const zapis = poZapisie(page);
+    await expect(komorka).toHaveAccessibleName(/, zrobione/);
     await komorka.click();
-    await expect(komorka).toHaveAttribute("aria-pressed", "false");
+    await expect(komorka).toHaveAttribute("aria-pressed", "true");
+    await expect(status("Zrobione")).toBeChecked();
+    const zapis = poZapisie(page);
+    await status("Pominięte").click();
+    await expect(status("Pominięte")).toBeChecked();
+    await expect(komorka).toHaveAccessibleName(/, pominięte/);
     await zapis;
 
-    // Po odświeżeniu nadal niezrobiony
+    // Po odświeżeniu nadal pominięty
     komorka = await otworz();
-    await expect(komorka).toHaveAttribute("aria-pressed", "false");
+    await expect(komorka).toHaveAccessibleName(/, pominięte/);
+    await komorka.click();
 
     const zapis2 = poZapisie(page);
-    await komorka.click();
-    await expect(komorka).toHaveAttribute("aria-pressed", "true");
+    await status("Zrobione").click();
+    await expect(komorka).toHaveAccessibleName(/, zrobione/);
     await zapis2;
   });
 
-  test("„Pory snu”: po wpisie 23:30 → 07:00 widać statystykę „Średnio zasypiasz”", async ({
+  test("wykres „Pora”: po wpisie 23:30 → 07:00 słupek ostatniej nocy i średnie zasypianie", async ({
     page,
   }, info) => {
     await zalozKontoNawykow(page, info.project.name);
     await page.goto("/nawyki");
     const web = page.getByTestId("web-nawyki");
-    await web.getByRole("button", { name: "+ Wpis snu" }).click();
+    await web.getByRole("button", { name: "Wpis snu", exact: true }).click();
     const okno = page.getByRole("dialog", { name: "Wpis snu" });
-    await ustawGodzine(page, "Zaśnięcie", "23", "30");
+    await okno.getByLabel("Zaśnięcie", { exact: true }).fill("23:30");
+    await okno.getByLabel("Pobudka", { exact: true }).fill("07:00");
     await okno.getByRole("button", { name: "Zapisz sen", exact: true }).click();
     await expect(okno).toBeHidden();
-    await web.getByRole("radio", { name: "Pory snu" }).click();
-    await expect(web.getByText("Średnio zasypiasz")).toBeVisible();
+    const sen = web.getByRole("region", { name: /:: 07 · Sen/ });
+    await sen.getByRole("radio", { name: "Pora", exact: true }).click();
+    await expect(sen.getByText("plan: zasypiam 23:00")).toBeVisible();
+    await expect(sen.getByRole("button", { name: /^Noc na / }).last()).toHaveAccessibleName(/7:30 h snu, 23:30 – 07:00$/);
+    await expect(sen.getByText("Zasypianie").locator("xpath=..")).toContainText("23:30");
   });
 
-  test("„+ Wpis snu” 23:30 → 07:00 daje „Ostatnia noc” 7:30; drugi wpis na ten sam dzień edytuje pierwszy", async ({
+  test("„Wpis snu” 23:30 → 07:00 daje „Ostatnia noc” 7:30; „Edytuj wpis” zmienia ten sam wpis", async ({
     page,
   }, info) => {
     const userId = await zalozKontoNawykow(page, info.project.name);
     await page.goto("/nawyki");
     const web = page.getByTestId("web-nawyki");
-    const kartaSnu = web
-      .locator("section")
-      .filter({ has: page.getByRole("heading", { name: "Sen", exact: true }) });
+    // Odczyt u góry też ma „Ostatnia noc”, ale jako grupę
+    const noc = web.getByRole("region", { name: /· Ostatnia noc/ });
 
-    await web.getByRole("button", { name: "+ Wpis snu" }).click();
+    await web.getByRole("button", { name: "Wpis snu", exact: true }).click();
     const okno = page.getByRole("dialog", { name: "Wpis snu" });
-    await ustawGodzine(page, "Zaśnięcie", "23", "30");
-    await expect(okno.getByText("7:30", { exact: true })).toBeVisible();
+    await okno.getByLabel("Zaśnięcie", { exact: true }).fill("23:30");
+    await okno.getByLabel("Pobudka", { exact: true }).fill("07:00");
+    await expect(okno.getByRole("group", { name: "Czas snu" })).toContainText("7:30");
     await okno.getByRole("button", { name: "Zapisz sen", exact: true }).click();
     await expect(okno).toBeHidden();
-    await expect(kartaSnu.getByText("Ostatnia noc").locator("xpath=..").getByText("7:30", { exact: true })).toBeVisible();
+    await expect(noc).toHaveAccessibleName(/7:30 h$/);
 
-    // Drugi wpis na dziś: okno startuje z zapisanymi godzinami i zapisuje zmianę w tym samym wpisie
-    await web.getByRole("button", { name: "+ Wpis snu" }).click();
-    const drugie = page.getByRole("dialog", { name: "Wpis snu" });
-    await expect(
-      page.getByRole("button", { name: "Zaśnięcie", exact: true }),
-    ).toHaveText("23:30");
-    await ustawGodzine(page, "Zaśnięcie", "23", "00");
-    await drugie.getByRole("button", { name: "Zapisz sen", exact: true }).click();
+    // Drugi „Wpis snu” otwiera najnowszą noc bez wpisu, więc nie nadpisze dzisiejszej
+    await web.getByRole("button", { name: "Wpis snu", exact: true }).click();
+    const dni = okno.getByRole("radiogroup", { name: "Dzień pobudki" }).getByRole("radio");
+    await expect(dni.nth(0)).not.toBeChecked();
+    await expect(dni.nth(1)).toBeChecked();
+    await okno.getByRole("button", { name: "Anuluj", exact: true }).click();
+    await expect(okno).toBeHidden();
+
+    // Edycja startuje z zapisanymi godzinami i zapisuje zmianę w tym samym wpisie
+    await noc.getByRole("button", { name: "Edytuj wpis" }).click();
+    const edycja = page.getByRole("dialog", { name: "Edytuj wpis snu" });
+    await expect(edycja.getByLabel("Zaśnięcie", { exact: true })).toHaveValue("23:30");
+    await edycja.getByLabel("Zaśnięcie", { exact: true }).fill("23:00");
+    await edycja.getByRole("button", { name: "Zapisz zmiany", exact: true }).click();
     // Błąd zapisu zostawiłby okno otwarte z komunikatem, więc zamknięcie oznacza brak błędu
-    await expect(drugie).toBeHidden();
-    await expect(kartaSnu.getByText("Ostatnia noc").locator("xpath=..").getByText("8:00", { exact: true })).toBeVisible();
+    await expect(edycja).toBeHidden();
+    await expect(noc).toHaveAccessibleName(/8:00 h$/);
 
     // Nadal jeden wpis (jeden na dzień), z nową godziną
     const wpisy = await wpisySnu(userId);
@@ -204,9 +212,9 @@ test.describe("nawyki i sen (web)", () => {
       .getByTestId("web-nawyk")
       .getByRole("button", { name: "Więcej akcji" })
       .click();
-    await page.getByRole("button", { name: "Usuń nawyk…" }).click();
+    await page.getByRole("menuitem", { name: "Usuń nawyk…" }).click();
     const okno = page.getByRole("alertdialog", {
-      name: "Usunąć nawyk „Do usunięcia”?",
+      name: "Usunąć „Do usunięcia”?",
     });
     await okno.getByRole("button", { name: "Usuń na zawsze" }).click();
 
@@ -236,15 +244,18 @@ test.describe("nawyki: archiwum i ilość (web)", () => {
     await page.goto("/nawyki");
     const web = page.getByTestId("web-nawyki");
 
-    await web.getByRole("button", { name: "Akcje nawyku Medytacja" }).click();
-    await page.getByRole("button", { name: "Archiwizuj" }).click();
+    await web.getByRole("button", { name: "Akcje: Medytacja" }).click();
+    await page.getByRole("menuitem", { name: "Archiwizuj" }).click();
     await expect(web.getByRole("link", { name: /^Archiwum\s*1$/ })).toBeVisible();
     await expect(web.getByRole("link", { name: "Medytacja" })).toHaveCount(0);
 
     await web.getByRole("link", { name: /^Archiwum\s*1$/ }).click();
     await expect(page).toHaveURL(/\/nawyki\/archiwum$/);
-    await page.getByRole("button", { name: "Przywróć" }).filter({ visible: true }).click();
-    await expect(page.getByText("Archiwum jest puste.")).toBeVisible();
+    // Wiersz znika od razu, więc na zapis trzeba poczekać osobno
+    const zapis = poZapisie(page);
+    await page.getByRole("button", { name: "Przywróć „Medytacja”" }).click();
+    await expect(page.getByText("Nie masz zarchiwizowanych nawyków")).toBeVisible();
+    await zapis;
     await page.goto("/nawyki");
     await expect(web.getByRole("link", { name: "Medytacja" })).toBeVisible();
   });
@@ -264,16 +275,58 @@ test.describe("nawyki: archiwum i ilość (web)", () => {
     await okno.getByRole("button", { name: "Dodaj nawyk" }).click();
     await expect(okno).toBeHidden();
 
-    await web.getByRole("button", { name: "Woda: 0 z 2 l" }).click();
+    // Pole w wierszu tabeli; drugie, o podobnej nazwie, jest na osi dnia
+    const tabela = web.getByRole("region", { name: /· Nawyki · / });
+    const pole = tabela.getByRole("row", { name: /Woda/ }).getByRole("checkbox");
+    await expect(pole).toHaveAccessibleName("Woda: 0 z 2 l");
+    await pole.click();
     const dymek = page.getByRole("dialog", { name: "Ilość: Woda" });
     await dymek.getByLabel("Zrobiona ilość").fill("1");
     await dymek.getByRole("button", { name: "Zapisz" }).click();
-    await expect(web.getByText(/0 z 1 dziś/)).toBeVisible();
+    await expect(pole).toHaveAccessibleName("Woda: 1 z 2 l");
+    await expect(pole).not.toBeChecked();
+    await expect(tabela).toHaveAccessibleName(/dziś 0 z 1/);
 
-    await web.getByRole("button", { name: "Woda: 1 z 2 l" }).click();
+    await pole.click();
     await dymek.getByRole("button", { name: "Cały cel" }).click();
-    await expect(web.getByRole("button", { name: "Woda: 2 z 2 l" })).toBeVisible();
-    await expect(web.getByText(/1 z 1 dziś/)).toBeVisible();
+    await expect(pole).toHaveAccessibleName("Woda: 2 z 2 l");
+    await expect(pole).toBeChecked();
+    await expect(tabela).toHaveAccessibleName(/dziś 1 z 1/);
+  });
+});
+
+test.describe("nawyk w bloku (web)", () => {
+  test.use({ actionTimeout: 10_000 });
+  test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
+
+  test("nawyk w bloku odhaczony w Kalendarzu jest odhaczony w Nawykach", async ({ page }, info) => {
+    const userId = await zalozKontoNawykow(page, info.project.name);
+    const dzis = dzisWarszawa();
+    const blokId = await zasiejBlok(userId, {
+      title: "Poranna rutyna",
+      date: dzis,
+      startMin: 600,
+      recurrence: { freq: "daily" },
+    });
+    const nawykId = await zasiejNawyk(userId, { name: "Czytanie" });
+    await zasiejNawykWBloku(userId, nawykId, blokId);
+
+    await page.goto(`/kalendarz?widok=dzien&data=${dzis}`);
+    await czekajNaSiatke(page);
+    await page.getByTestId(`kolumna-${dzis}`).getByRole("button", { name: /Poranna rutyna/ }).click();
+    const wBloku = page
+      .getByRole("dialog", { name: "Szczegóły bloku" })
+      .getByRole("checkbox", { name: "Czytanie", exact: true });
+    await expect(wBloku).not.toBeChecked();
+    const zapis = poZapisie(page);
+    await wBloku.click();
+    await expect(wBloku).toBeChecked();
+    await zapis;
+
+    await page.goto("/nawyki");
+    const tabela = page.getByTestId("web-nawyki").getByRole("region", { name: /· Nawyki · / });
+    await expect(tabela.getByRole("row", { name: /Czytanie/ }).getByRole("checkbox")).toBeChecked();
+    await expect(tabela).toHaveAccessibleName(/dziś 1 z 1/);
   });
 });
 
