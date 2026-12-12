@@ -13,8 +13,9 @@ export type WeekGap = {
 
 const DNI = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
 // 1 -> "1", 14.5 -> "14,5" (jak w makiecie, bez zer po przecinku)
-const liczba = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
-const dataKrotko = (d: IsoDate) => `${DNI[weekdayOf(d)]} ${Number(d.slice(8, 10))}.${d.slice(5, 7)}`;
+export const liczba = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
+// 2026-11-17 -> „wt. 17.11”
+export const dataKrotko = (d: IsoDate) => `${DNI[weekdayOf(d)]} ${Number(d.slice(8, 10))}.${d.slice(5, 7)}`;
 const wPlanie = (s: SportStatus) => s === "planned" || s === "live" || s === "toConfirm";
 
 // „Twój sport”: gdy bieg i siłownia są wyłączone, pierwszy włączony inny sport (nazwa z wielkiej litery)

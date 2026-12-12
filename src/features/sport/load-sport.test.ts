@@ -3,7 +3,6 @@ import { fakeTable } from "@/test-utils/fake-supabase";
 import {
   loadExercise,
   loadSport,
-  loadSportRun,
   loadTemplate,
   loadWorkout,
 } from "./load-sport";
@@ -302,6 +301,14 @@ describe("loadSport", () => {
     expect((await loadSport(baza(dane), "u1", "2026-13")).month).toBe("2026-11");
   });
 
+  it("miesiąc dalej niż 24 miesiące od dziś → bieżący", async () => {
+    const miesiac = async (m: string) => (await loadSport(baza(dane), "u1", m)).month;
+    expect(await miesiac("2028-11")).toBe("2028-11");
+    expect(await miesiac("2028-12")).toBe("2026-11");
+    expect(await miesiac("2024-11")).toBe("2024-11");
+    expect(await miesiac("2024-10")).toBe("2026-11");
+  });
+
   it("items: wszystkie sesje i wystąpienia od plan_since do końca siatki, bez pominiętych", async () => {
     dane.sport_sessions.push({ ...sesja, id: STARA, start_local: "2024-01-05T17:00:00" });
     const d = await loadSport(baza(dane), "u1", "2026-11");
@@ -519,40 +526,5 @@ describe("loadTemplate i loadExercise", () => {
 
   it("loadExercise: nie-uuid → null", async () => {
     expect(await loadExercise(klient(tables), "u1", "x")).toBeNull();
-  });
-});
-
-describe("loadSportRun", () => {
-  it("bieg z danymi jako element kalendarza", async () => {
-    const klientBiegu = klient({
-      sport_sessions: fakeTable({ single: sesjaBiegu }),
-      runs: fakeTable({
-        data: [
-          {
-            session_id: BIEG,
-            kind: "tempo",
-            distance_km: 10,
-            duration_s: 3480,
-            kcal: 700,
-            difficulty: 6,
-          },
-        ],
-      }),
-    });
-    const item = await loadSportRun(klientBiegu, "u1", BIEG);
-    expect(item).toMatchObject({
-      sessionId: BIEG,
-      kind: "run",
-      distanceKm: 10,
-      durationS: 3480,
-      runKind: "tempo",
-      planned: false,
-    });
-  });
-
-  it("brak sesji albo nie-uuid → null", async () => {
-    const pusty = klient({ sport_sessions: fakeTable({ single: null }) });
-    expect(await loadSportRun(pusty, "u1", BIEG)).toBeNull();
-    expect(await loadSportRun(pusty, "u1", "x")).toBeNull();
   });
 });

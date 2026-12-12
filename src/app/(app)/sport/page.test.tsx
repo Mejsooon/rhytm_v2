@@ -1,10 +1,7 @@
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { loadSport, loadSportRun } = vi.hoisted(() => ({
-  loadSport: vi.fn(),
-  loadSportRun: vi.fn(),
-}));
+const { loadSport } = vi.hoisted(() => ({ loadSport: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("@/lib/supabase/server", () => ({
@@ -12,10 +9,7 @@ vi.mock("@/lib/supabase/server", () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
   }),
 }));
-vi.mock("@/features/sport/load-sport", () => ({
-  loadSport,
-  loadSportRun,
-}));
+vi.mock("@/features/sport/load-sport", () => ({ loadSport }));
 vi.mock("@/features/sport/sport-view", () => ({ SportView: () => null }));
 
 import SportPage from "./page";
@@ -102,13 +96,10 @@ describe("/sport", () => {
     expect(p.newRun).toEqual({ date: "2026-12-03", start: null });
   });
 
-  it("?bieg= spoza wczytanych danych wczytuje bieg osobno", async () => {
-    const bieg = { sessionId: "abc", kind: "run" };
-    loadSportRun.mockResolvedValue(bieg);
-    const p = await propsWidoku({ miesiac: "2026-11", bieg: "abc" });
-    expect(loadSportRun).toHaveBeenCalledWith(expect.anything(), "u1", "abc");
+  it("?bieg= i ?usun= trafiają do widoku", async () => {
+    const p = await propsWidoku({ miesiac: "2026-11", bieg: "abc", nowy: "bieg", usun: "s:xyz" });
     expect(p.runId).toBe("abc");
-    expect(p.runItem).toBe(bieg);
     expect(p.newRun).toBeNull();
+    expect(p.deleteKey).toBe("s:xyz");
   });
 });

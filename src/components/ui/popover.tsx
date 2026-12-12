@@ -9,6 +9,12 @@ function Popover(props: React.ComponentProps<typeof PopoverPrimitive.Root>) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }
 
+function PopoverTrigger(
+  props: React.ComponentProps<typeof PopoverPrimitive.Trigger>,
+) {
+  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
+}
+
 function PopoverAnchor(
   props: React.ComponentProps<typeof PopoverPrimitive.Anchor>,
 ) {
@@ -39,4 +45,4 @@ function PopoverContent({
   );
 }
 
-export { Popover, PopoverContent, PopoverAnchor };
+export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor };

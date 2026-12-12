@@ -15,7 +15,6 @@ import {
   templateOccurrences,
   type ExerciseRow,
   type GymSetRow,
-  type RunRow,
   type SessionRow,
   type SkipRow,
   type SportItem,
@@ -256,9 +255,12 @@ export async function loadSport(
   const profile = await loadSportProfile(supabase, userId);
   const teraz = new Date();
   const today = todayIso(profile.timezone, teraz);
-  const miesiac = /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
-    ? month
-    : today.slice(0, 7);
+  // Zły miesiąc albo dalej niż 24 miesiące od dziś (każdy dzień zakresu liczy wystąpienia szablonów) → bieżący
+  const nrMiesiaca = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
+  const miesiac =
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && Math.abs(nrMiesiaca(month) - nrMiesiaca(today)) <= 24
+      ? month
+      : today.slice(0, 7);
 
   const [{ sesje, items, activityKinds }, pominiecia, setsHistory, szablonyRes, pozycjeRes, cwiczeniaRes, szkicRes] =
     await Promise.all([
@@ -418,37 +420,6 @@ export async function loadWorkout(
     history,
     templateItems,
   };
-}
-
-// Pojedynczy bieg do okna biegu (?bieg={id}), gdy sesji nie ma w wczytanym miesiącu; null, gdy jej nie ma,
-// jest cudza albo to trening siłowy
-export async function loadSportRun(
-  supabase: SupabaseClient<Database>,
-  userId: string,
-  sessionId: string,
-): Promise<SportItem | null> {
-  if (!idSchema.safeParse(sessionId).success) return null;
-
-  const { data: sesja, error } = await supabase
-    .from("sport_sessions")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("id", sessionId)
-    .eq("type", "run")
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!sesja) return null;
-
-  const { data: bieg, error: blad } = await supabase
-    .from("runs")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("session_id", sessionId);
-  if (blad) throw new Error(blad.message);
-
-  return (
-    sessionItems([sesja as SessionRow], (bieg ?? []) as RunRow[])[0] ?? null
-  );
 }
 
 // Lista szablonów (/sport/szablony)

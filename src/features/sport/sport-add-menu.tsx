@@ -1,15 +1,33 @@
 "use client";
 
-// Menu „Dodaj trening” (NWSport): Bieg, Siłownia (pusty trening, z szablonu), Inny sport, Zaplanuj trening
-import { useState } from "react";
-import Link from "next/link";
-import { CalendarClock, ChevronDown, Plus } from "lucide-react";
+// Menu „Dodaj trening” (CMSport .addm): zapis biegu, siłowni i innego sportu, szablony siłowni, „Zaplanuj trening”
+import { CalendarDays, ChevronDown, Plus } from "lucide-react";
 
-import { ActionPopover, Button, MENU_ITEM, MENU_SEPARATOR } from "@/components/controls";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { TemplateWithItems } from "./load-sport";
+import { SportIcon } from "./sport-icon";
 
-const IKONA = "grid size-7 flex-none place-items-center rounded-lg text-xs font-bold";
+// .mit, .mlbl i .msep z makiety
+const POZYCJA = "gap-2.5 rounded-lg px-2 py-[7px] text-foreground focus:bg-[#f4f4f5]";
+const ETYKIETA = "px-2 pt-1.5 pb-1 text-[11px] leading-4 font-medium text-[#71717a]";
+const KRESKA = "-mx-1.5 my-1 bg-[#f0f0f2]";
+
+function Opis({ tytul, opis }: { tytul: string; opis: string }) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col">
+      <b className="text-[13px] leading-5 font-medium">{tytul}</b>
+      <small className="text-xs leading-4 text-[#71717a]">{opis}</small>
+    </span>
+  );
+}
 
 export function SportAddMenu({
   templates,
@@ -26,61 +44,56 @@ export function SportAddMenu({
   onActivity: () => void;
   onPlan: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const zamknij = (akcja: () => void) => () => {
-    setOpen(false);
-    akcja();
-  };
-
   return (
-    <ActionPopover
-      open={open}
-      onOpenChange={setOpen}
-      align="end"
-      width={300}
-      ariaLabel="Dodaj trening"
-      className="p-1.5"
-      trigger={
-        <Button variant="primary">
-          <Plus size={16} aria-hidden="true" />
+    // modal={false}: pozycje otwierają okna, a menu modalne blokowałoby kliknięcia pod nimi
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button className="gap-1.5 px-4 shadow-none has-[>svg]:px-4">
+          <Plus aria-hidden="true" className="size-[15px]" />
           Dodaj trening
-          <ChevronDown size={16} aria-hidden="true" />
+          <ChevronDown aria-hidden="true" className="size-3.5" />
         </Button>
-      }
-    >
-      <div className="flex flex-col gap-0.5">
-        <button type="button" className={cn(MENU_ITEM, "h-auto gap-2.5 py-2")} onClick={zamknij(onRun)}>
-          <span aria-hidden="true" className={cn(IKONA, "bg-[#fef6e0] text-[#92400e]")}>B</span>
-          <span className="flex flex-col"><b className="font-medium">Bieg</b><small className="text-xs text-muted-foreground">dystans, czas, tempo</small></span>
-        </button>
-        <button type="button" className={cn(MENU_ITEM, "h-auto gap-2.5 py-2")} onClick={zamknij(onEmptyGym)}>
-          <span aria-hidden="true" className={cn(IKONA, "bg-[#f4f4f5] text-[#3f3f46]")}>S</span>
-          <span className="flex flex-col"><b className="font-medium">Siłownia · pusty trening</b><small className="text-xs text-muted-foreground">ćwiczenia i serie dodasz w trakcie</small></span>
-        </button>
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5 pr-2 pb-2 pl-[46px]">
-          <span className="w-full text-xs text-muted-foreground">Z szablonu</span>
-          {templates.slice(0, 4).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={zamknij(() => onTemplate(t.id))}
-              className="inline-flex h-[26px] cursor-pointer items-center rounded-full border border-input bg-white px-2.5 text-[13px] text-foreground outline-none hover:bg-accent focus-visible:shadow-focus"
-            >
-              {t.name}
-            </button>
-          ))}
-          <Link href="/sport/szablony" className="ml-auto text-xs text-[#52525b]">Wszystkie szablony</Link>
-        </div>
-        <div className={MENU_SEPARATOR} />
-        <button type="button" className={cn(MENU_ITEM, "h-auto gap-2.5 py-2")} onClick={zamknij(onActivity)}>
-          <span aria-hidden="true" className={cn(IKONA, "bg-[#fef3c7] text-[#713f12]")}>I</span>
-          <span className="flex flex-col"><b className="font-medium">Inny sport</b><small className="text-xs text-muted-foreground">tenis, rower, joga, pole dance…</small></span>
-        </button>
-        <button type="button" className={cn(MENU_ITEM, "h-auto gap-2.5 py-2")} onClick={zamknij(onPlan)}>
-          <span aria-hidden="true" className={cn(IKONA, "bg-[#f1f6f2] text-[#2f5239]")}><CalendarClock size={14} /></span>
-          <span className="flex flex-col"><b className="font-medium">Zaplanuj trening</b><small className="text-xs text-muted-foreground">dzień i godzina, trafi do kalendarza</small></span>
-        </button>
-      </div>
-    </ActionPopover>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={6} className="flex w-[320px] flex-col gap-0.5 rounded-lg border-black/[.07] p-1.5 shadow-lg">
+        <DropdownMenuLabel className={ETYKIETA}>Zapisz trening</DropdownMenuLabel>
+        <DropdownMenuItem className={POZYCJA} onSelect={onRun}>
+          <SportIcon kind="run" />
+          <Opis tytul="Bieg" opis="dystans, czas, tempo" />
+        </DropdownMenuItem>
+        <DropdownMenuItem className={POZYCJA} onSelect={onEmptyGym}>
+          <SportIcon kind="gym" />
+          <Opis tytul="Siłownia, pusty trening" opis="ćwiczenia i serie dodasz w trakcie" />
+        </DropdownMenuItem>
+        <DropdownMenuItem className={POZYCJA} onSelect={onActivity}>
+          <SportIcon kind="other" color="#2f5fd0" />
+          <Opis tytul="Inny sport" opis="tenis, rower, joga, pole dance…" />
+        </DropdownMenuItem>
+        {templates.length > 0 && (
+          <>
+            <DropdownMenuSeparator className={KRESKA} />
+            <DropdownMenuLabel className={ETYKIETA}>Z szablonu siłowni</DropdownMenuLabel>
+            <div className="flex flex-wrap gap-1.5 px-2 pb-1.5">
+              {templates.map((t) => (
+                <DropdownMenuItem
+                  key={t.id}
+                  onSelect={() => onTemplate(t.id)}
+                  className="h-[30px] cursor-pointer rounded-md border border-black/10 bg-white px-2.5 py-0 text-[13px] font-medium text-[#3f3f46] shadow-xs focus:bg-black/[.04]"
+                >
+                  {t.name}
+                </DropdownMenuItem>
+              ))}
+            </div>
+          </>
+        )}
+        <DropdownMenuSeparator className={KRESKA} />
+        <DropdownMenuItem className={POZYCJA} onSelect={onPlan}>
+          <span aria-hidden="true" className="grid size-[30px] flex-none place-items-center rounded-md bg-[#f4f4f5]">
+            <CalendarDays className="size-[15px] text-[#3f3f46]" />
+          </span>
+          <Opis tytul="Zaplanuj trening" opis="dzień i godzina, trafi do Kalendarza" />
+          <kbd className="rounded-[4px] border border-black/10 bg-white px-[5px] font-mono text-[10.5px] leading-4 text-[#52525b]">P</kbd>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
