@@ -163,7 +163,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
     const wPoprzednim = poprzedni ? objetosc(poprzedni.sets.filter((s) => s.exercise_id === id && s.done)) : 0;
     return {
       id,
-      name: e?.name ?? "",
+      name: e?.name ?? "Usunięte ćwiczenie",
       kind,
       serie,
       plan: pozycja ? `plan ${pozycja.sets_count} × ${pozycja.reps_text}` : null,
@@ -175,7 +175,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       wPoprzednim,
       objetosc:
         kind === "dur" ? formatDuration(czasSerii) : kind === "dist" ? `${formatKm(dystans)} km` : kg > 0 ? `${formatVolume(kg)} kg` : bw ? "masa ciała" : "—",
-      grupa: katalog.find((k) => k.name.toLowerCase() === (e?.name ?? "").toLowerCase())?.group ?? "Inne",
+      grupa: katalog.find((k) => k.name.toLowerCase() === (e?.name ?? "Usunięte ćwiczenie").toLowerCase())?.group ?? "Inne",
     };
   });
   const rekordy = cwiczenia.filter((c) => c.rekord);
@@ -201,7 +201,8 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       v: formatVolume(razem),
       u: "kg",
       sub: "",
-      note: poprzedni ? `poprzedni ${nazwa}: ${formatVolume(objetoscPoprzedniego)} kg` : "pierwszy taki trening",
+      // Poprzedni bez objętości (same serie bez ciężaru) nie daje porównania
+      ...(!poprzedni ? { note: "pierwszy taki trening" } : objetoscPoprzedniego > 0 && { note: `poprzedni ${nazwa}: ${formatVolume(objetoscPoprzedniego)} kg` }),
       ...(poprzedni &&
         objetoscPoprzedniego > 0 && {
           tri: {
@@ -335,8 +336,8 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
               {[`${DNI_DLUGIE[weekdayOf(dzien)]} ${dd}.${mm}.${rok}`, godziny, data.templateName && `z szablonu ${data.templateName}`].filter(Boolean).join(" · ")}
             </p>
           </div>
-          <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-[#ecf5ee] px-2.5 text-xs font-medium whitespace-nowrap text-[#2f5239]">
-            <i aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+          <span className="inline-flex h-6 items-center gap-1.5 rounded-[4px] bg-[#ecf5ee] px-2.5 text-xs font-medium whitespace-nowrap text-[#2f5239]">
+            <i aria-hidden="true" className="size-1.5 rounded-[2px] bg-current" />
             zakończony
           </span>
         </div>

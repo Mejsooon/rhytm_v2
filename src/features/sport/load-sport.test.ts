@@ -496,6 +496,18 @@ describe("loadWorkout", () => {
       expect((await zaladuj([{ template_id: SZABLON, date: "2026-11-19" }]))?.next?.key).toBe(`s:${BIEG}`);
     });
 
+    it("przeniesiona sesja nadal zajmuje swój dzień planu", async () => {
+      const sesjeSzablonu = fakeTable({ data: [{ ...planowana, id: BIEG, start_local: "2026-11-21T17:00:00", template_date: "2026-11-19" }] });
+      tables.sport_sessions = [fakeTable({ single: { ...sesjaSilowa, template_id: SZABLON } }), fakeTable({ data: [] }), sesjeSzablonu];
+      tables.workout_templates = fakeTable({ data: [{ id: SZABLON, name: "Push", weekdays: [4], start_time: "17:00:00", plan_since: "2026-01-01" }] });
+      tables.template_skips = fakeTable({ data: [] });
+      const d = await loadWorkout(klient(tables), "u1", SILA);
+      expect(d?.next?.key).toBe(`s:${BIEG}`);
+      // Zapytanie jest zawężone do dat i bez szkiców
+      expect(sesjeSzablonu.eq).toHaveBeenCalledWith("draft", false);
+      expect(sesjeSzablonu.or).toHaveBeenCalledWith("template_date.gte.2026-11-18,start_local.gte.2026-11-18T00:00:00");
+    });
+
     it("trening bez szablonu nie ma następnego", async () => {
       tables.sport_sessions = [fakeTable({ single: sesjaSilowa }), fakeTable({ data: [] })];
       expect((await loadWorkout(klient(tables), "u1", SILA))?.next).toBeNull();

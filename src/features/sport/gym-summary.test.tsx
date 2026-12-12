@@ -27,7 +27,7 @@ vi.mock("./actions", () => akcje);
 vi.mock("./gym-actions", () => gym);
 vi.mock("./session-actions", () => sesje);
 
-import { daneTreningu, seriaTreningu, SESJA } from "./gym-test-data";
+import { daneTreningu, seriaTreningu, SESJA, SZABLON_PULL } from "./gym-test-data";
 import { GymSummary } from "./gym-summary";
 import { GymView } from "./gym-view";
 import type { WorkoutData } from "./load-sport";
@@ -62,7 +62,7 @@ beforeEach(() => {
 
 describe("podsumowanie treningu", () => {
   // Cofnij żyje na ekranie Sportu (sport-view.test: „?usun= i Cofnij zostawia trening”): stąd tylko wyjście z adresem
-  it("Usuń trening i Cofnij przywraca go bez wołania serwera", async () => {
+  it("Usuń trening przechodzi na ekran Sportu z kluczem treningu, bez wołania serwera", async () => {
     render(<GymSummary data={zakonczony()} onEdit={() => {}} />);
     await wMenu(/Usuń trening/);
     expect(router.push).toHaveBeenCalledWith(`/sport?miesiac=2026-11&usun=s:${SESJA}`);
@@ -94,6 +94,36 @@ describe("podsumowanie treningu", () => {
     expect(screen.queryByText(/poprzedni/i)).toBeNull();
     expect(screen.queryByRole("img", { name: /niż poprzedni/ })).toBeNull();
     expect(screen.getAllByText("dziś").length).toBeGreaterThan(0);
+  });
+
+  it("poprzedni trening bez objętości nie daje porównania ani „pierwszy taki trening”", () => {
+    const d = zakonczony();
+    d.history = d.history.map((h) => (h.sessionId === SESJA ? h : { ...h, sets: h.sets.map((s) => ({ ...s, weight_kg: null })) }));
+    render(<GymSummary data={d} onEdit={() => {}} />);
+    expect(screen.queryByText(/poprzedni Push: /)).toBeNull();
+    expect(screen.queryByText(/pierwszy taki trening/)).toBeNull();
+    expect(screen.queryByRole("img", { name: /niż poprzedni/ })).toBeNull();
+  });
+
+  it("poprzedni trening z innego szablonu nie jest porównywany", () => {
+    const d = zakonczony();
+    d.history = d.history.map((h) => (h.sessionId === SESJA ? h : { ...h, templateId: SZABLON_PULL }));
+    render(<GymSummary data={d} onEdit={() => {}} />);
+    expect(screen.queryByText(/poprzedni/i)).toBeNull();
+    expect(screen.getByText("pierwszy taki trening")).toBeInTheDocument();
+  });
+
+  it("bez szablonu porównuje po nazwie", () => {
+    const d = zakonczony({ templateName: null });
+    d.session = { ...d.session, template_id: null };
+    d.history = d.history.map((h) => ({ ...h, templateId: null }));
+    render(<GymSummary data={d} onEdit={() => {}} />);
+    expect(screen.getByRole("img", { name: /więcej niż poprzedni Push/ })).toBeInTheDocument();
+  });
+
+  it("ćwiczenie bez wiersza ma nazwę zastępczą", () => {
+    render(<GymSummary data={zakonczony({ exercises: [] })} onEdit={() => {}} />);
+    expect(screen.getAllByText("Usunięte ćwiczenie").length).toBeGreaterThan(0);
   });
 
   it("pierwszy wynik ćwiczenia nie jest rekordem, a kolejny ma przyrost", () => {

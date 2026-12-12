@@ -900,11 +900,11 @@ describe("usuwanie szablonu", () => {
 
 describe("kopia i ćwiczenia", () => {
   it("kopia treningu nie ma wpisanych wartości", async () => {
-    tables.sport_sessions = fakeTable({ single: { id: SESJA, title: "Push", start_local: "2026-11-11T17:00:00" } });
+    tables.sport_sessions = fakeTable({ single: { id: SESJA, title: "Push", start_local: "2026-11-11T17:00:00", template_id: SZABLON } });
     tables.gym_sets = fakeTable({ data: [{ exercise_id: PRZYSIAD, exercise_position: 1, set_no: 1, weight_kg: 60, reps: 5, set_type: "W", done: true }] });
     expect(await copyWorkout(SESJA, "2026-11-25")).toEqual({ ok: true, id: SESJA });
     expect((tables.sport_sessions as Fake).insert).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Push", start_local: "2026-11-25T17:00:00" }),
+      expect.objectContaining({ title: "Push", start_local: "2026-11-25T17:00:00", template_id: SZABLON }),
     );
     expect((tables.gym_sets as Fake).insert).toHaveBeenCalledWith([
       {

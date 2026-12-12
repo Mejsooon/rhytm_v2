@@ -389,6 +389,7 @@ export async function loadWorkout(
       sessionId: sesja.id,
       startLocal: sesja.start_local,
       title: sesja.title,
+      templateId: sesja.template_id,
       completed: sesja.completed,
       sets,
     });
@@ -415,18 +416,27 @@ export async function loadWorkout(
   }
 
   // „Następny Push”: sesja albo wystąpienie szablonu w ciągu 14 dni. Status z sportStatus, więc niezrobione się pomija.
-  // shortcut: czyta wszystkie sesje szablonu (setki w latach), zawęzić do dat, gdy to zacznie ważyć
   const today = todayIso(profile.timezone);
   const szablon = (szablony ?? []).find((t) => t.id === sesja.template_id) as TemplateRow | undefined;
   let next: SportItem | null = null;
   if (sesja.completed && szablon) {
     const [pominieteRes, sesjeRes] = await Promise.all([
       supabase.from("template_skips").select("*").eq("user_id", userId).eq("template_id", szablon.id).gte("date", today),
-      supabase.from("sport_sessions").select("*").eq("user_id", userId).eq("template_id", szablon.id),
+      // Zaplanowane od dziś albo z dniem planu od dziś (przeniesiona sesja zajmuje swój dzień planu)
+      wszystkieWiersze((od, doo) =>
+        supabase
+          .from("sport_sessions")
+          .select("*")
+          .eq("user_id", userId)
+          .eq("template_id", szablon.id)
+          .eq("draft", false)
+          .or(`template_date.gte.${today},start_local.gte.${today}T00:00:00`)
+          .order("id", { ascending: true })
+          .range(od, doo),
+      ),
     ]);
     if (pominieteRes.error) throw new Error(pominieteRes.error.message);
-    if (sesjeRes.error) throw new Error(sesjeRes.error.message);
-    const sesjeSzablonu = (sesjeRes.data ?? []) as SessionRow[];
+    const sesjeSzablonu = sesjeRes as SessionRow[];
     const zegar = { today, nowMin: minutesNow(profile.timezone) };
     next =
       [

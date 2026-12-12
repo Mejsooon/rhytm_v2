@@ -793,7 +793,7 @@ export async function copyWorkout(id: string, date?: string): Promise<ActionResu
   if (!profil) return { ok: false, message: BLAD_ZAPISU };
   const { data: sesja, error: bladSesji } = await supabase
     .from("sport_sessions")
-    .select("title, start_local")
+    .select("title, start_local, template_id")
     .eq("id", id)
     .eq("user_id", user.id)
     .eq("type", "gym")
@@ -813,7 +813,8 @@ export async function copyWorkout(id: string, date?: string): Promise<ActionResu
     : `${todayIso(profil.timezone)}T${dwie(Math.floor(teraz / 60))}:${dwie(teraz % 60)}:00`;
   const { data: nowa, error } = await supabase
     .from("sport_sessions")
-    .insert({ user_id: user.id, type: "gym", title: sesja.title, start_local: start })
+    // Szablon zostaje (porównanie „poprzedni Push”); template_date puste, więc kopia nie zajmuje dnia planu
+    .insert({ user_id: user.id, type: "gym", title: sesja.title, start_local: start, template_id: sesja.template_id })
     .select("id")
     .single();
   if (error || !nowa) return { ok: false, message: BLAD_ZAPISU };
