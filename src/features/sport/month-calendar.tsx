@@ -1,7 +1,7 @@
 "use client";
 
 // Widok „Kalendarz” historii (CMSport .mcal2): sześć tygodni z przyciskami treningów w kolorach sportów,
-// kolumna „Tydzień” z kilometrami biegu i dymek treningu. Dni spoza miesiąca są puste.
+// kolumna „Tydzień” z kilometrami biegu, dymek treningu i „+” w każdym dniu. Dni spoza miesiąca są puste.
 import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
@@ -9,8 +9,9 @@ import { cn } from "@/lib/utils";
 import { weekdayOf } from "@/features/calendar/view-range";
 import { ItemPopover, type HistoryActions } from "./item-popover";
 import { STAN } from "./missed-dialog";
-import { monthGrid, sportStatus, type SportClock, type SportItem } from "./model";
+import { monthGrid, sportStatus, type IsoDate, type SportClock, type SportItem } from "./model";
 import type { Dane } from "./overview-model";
+import { DayAddMenu } from "./sport-add-menu";
 import { SportGlyph, sportColor } from "./sport-icon";
 import { calendarWeek, matchesTabAndQuery, type HistoryFilter } from "./sport-table-model";
 import { DNI, ownSport, ownSports } from "./week-model";
@@ -27,6 +28,7 @@ export function MonthCalendar({
   selectedKey,
   onSelect,
   busy,
+  onAdd,
   ...akcje
 }: HistoryActions & {
   items: SportItem[];
@@ -40,6 +42,8 @@ export function MonthCalendar({
   selectedKey: string | null;
   onSelect: Dispatch<SetStateAction<string | null>>;
   busy: boolean;
+  // „+” w dniu: rodzaj treningu i wybrany dzień
+  onAdd: (kind: SportItem["kind"], date: IsoDate) => void;
 }) {
   const { profile } = dane;
   const pasujace = items.filter((i) => matchesTabAndQuery(i, filter));
@@ -74,7 +78,7 @@ export function MonthCalendar({
                 const wMiesiacu = date.slice(0, 7) === month;
                 const dzien = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
                 return (
-                  <div key={date} className="flex min-h-[92px] min-w-0 flex-col gap-1 border-r border-[#f4f4f5] p-1.5">
+                  <div key={date} className="group/dzien relative flex min-h-[92px] min-w-0 flex-col gap-1 border-r border-[#f4f4f5] p-1.5">
                     <span
                       className={cn(
                         "grid size-[22px] place-items-center rounded-full font-mono text-[12.5px] text-[#52525b] tabular-nums",
@@ -84,6 +88,7 @@ export function MonthCalendar({
                     >
                       {Number(date.slice(8))}
                     </span>
+                    {wMiesiacu && <DayAddMenu date={date} day={dzien} future={date > clock.today} column={d} row={w} onAdd={onAdd} />}
                     {wMiesiacu &&
                       widoczne
                         .filter((i) => i.date === date)

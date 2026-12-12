@@ -32,6 +32,7 @@ function Historia({ items, month = "2026-11" }: { items?: SportItem[]; month?: s
       onSkip={nic}
       onMissed={nic}
       onMove={nic}
+      onAdd={nic}
       onRestore={nic}
     />
   );

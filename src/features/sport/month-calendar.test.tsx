@@ -22,6 +22,7 @@ function Kalendarz({ zmiany }: { zmiany?: Partial<Parameters<typeof MonthCalenda
       selectedKey={wybrany}
       onSelect={setWybrany}
       busy={false}
+      onAdd={nic}
       onOpen={nic}
       onDelete={nic}
       onResult={nic}

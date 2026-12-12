@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import type { HistoryActions } from "./item-popover";
-import type { SportClock, SportItem } from "./model";
+import type { IsoDate, SportClock, SportItem } from "./model";
 import { MonthCalendar } from "./month-calendar";
 import { sportRecords, type Dane } from "./overview-model";
 import { SEG, SEG_ITEM, SportFilters, SportSort } from "./sport-filters";
@@ -39,6 +39,7 @@ export function SportHistory({
   selectedKey,
   onSelect,
   busy,
+  onAdd,
   ...akcje
 }: HistoryActions & {
   items: SportItem[];
@@ -52,6 +53,8 @@ export function SportHistory({
   selectedKey: string | null;
   onSelect: Dispatch<SetStateAction<string | null>>;
   busy: boolean;
+  // „+” w dniu kalendarza
+  onAdd: (kind: SportItem["kind"], date: IsoDate) => void;
 }) {
   // „Twój sport” (bez biegu i siłowni w ustawieniach): zakładka na każdy śledzony sport, domyślnie pierwszy, i „Wszystkie”
   const wlasne = ownSports(dane.profile.tracked);
@@ -216,6 +219,7 @@ export function SportHistory({
                 selectedKey={selectedKey}
                 onSelect={onSelect}
                 busy={busy}
+                onAdd={onAdd}
                 {...akcje}
               />
               <div className="flex flex-wrap justify-between gap-2 border-t border-[#f0f0f2] px-4 py-2.5 font-mono text-[11px] leading-4 text-[#52525b]">

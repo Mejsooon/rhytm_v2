@@ -218,6 +218,17 @@
     transform: none;
   }
 }
+/* Menu dnia w kalendarzu Sportu (CMSport mnin) */
+@keyframes rh-mnin {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 @keyframes rh-sgin {
   from {
     transform: scaleX(0);

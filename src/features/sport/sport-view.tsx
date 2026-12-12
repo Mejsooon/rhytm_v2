@@ -315,9 +315,18 @@ export function SportView({
     })();
   }, [nowyData, nowyStart, nowyPlan, month, router, flush]);
 
-  // Okno innego sportu (item: null = nowy trening) i okno wyniku biegu
-  const [aktywnosc, setAktywnosc] = useState<{ item: SportItem | null; result?: boolean } | null>(null);
+  // Okno innego sportu (item: null = nowy trening, `date` = jego dzień zamiast dziś) i okno wyniku biegu
+  const [aktywnosc, setAktywnosc] = useState<{ item: SportItem | null; result?: boolean; date?: IsoDate } | null>(null);
   const [wynikBiegu, setWynikBiegu] = useState<{ item: SportItem; mode: "save" | "done" } | null>(null);
+
+  // „+” w dniu kalendarza: od jutra plan, do dziś zapis z tym dniem
+  function dodajWDniu(kind: SportItem["kind"], date: IsoDate) {
+    if (date > today) zaplanuj({ kind, date });
+    else if (kind === "run") otworzBieg({ date, start: godzinaTeraz() });
+    else if (kind === "other") setAktywnosc({ item: null, date });
+    // Miniony dzień z godziną: bez niej tuż po północy wpis trafiłby na dzień wcześniej
+    else void przejdzDoWpisu(() => openGymLog(date === today ? { date } : { date, start: godzinaTeraz() }));
+  }
 
   // Wynik treningu: siłownia idzie do wpisu, bieg i inny sport do swojego okna z danymi planu
   function wpiszWynik(i: SportItem, mode: "save" | "done") {
@@ -602,6 +611,7 @@ export function SportView({
                 selectedKey={wybrany}
                 onSelect={setWybrany}
                 busy={zapisuje}
+                onAdd={dodajWDniu}
                 onOpen={otworz}
                 onDelete={(lista) => {
                   usun(lista);
@@ -667,7 +677,7 @@ export function SportView({
         <ActivityDialog
           item={aktywnosc.item}
           result={aktywnosc.result}
-          date={!aktywnosc.item || (aktywnosc.result && aktywnosc.item.date > today) ? today : aktywnosc.item.date}
+          date={!aktywnosc.item ? (aktywnosc.date ?? today) : aktywnosc.result && aktywnosc.item.date > today ? today : aktywnosc.item.date}
           start={aktywnosc.item ? hhmm(aktywnosc.item.startMin) : godzinaTeraz()}
           today={today}
           profile={profile}

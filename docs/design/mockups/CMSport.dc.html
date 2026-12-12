@@ -284,6 +284,16 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .mc2-r{border-top:1px solid #f0f0f2}
 .mc2{position:relative;min-height:92px;padding:6px;border-right:1px solid #f4f4f5;display:flex;flex-direction:column;gap:4px;min-width:0}
 .mc2.out .mc2-n{color:#d4d4d8}
+/* „+” w rogu dnia: widoczny po najechaniu na kratkę albo z klawiatury */
+.mc2-a{position:absolute;top:6px;right:6px;width:22px;height:22px;padding:0;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#52525b;cursor:pointer;opacity:0;transition:opacity .15s,background .15s}
+.mc2:hover .mc2-a,.mc2-a:focus-visible,.mc2-a[aria-expanded="true"]{opacity:1}
+.mc2-a:hover,.mc2-a[aria-expanded="true"]{background:rgba(0,0,0,.06);color:#18181b}
+.mc2-a:focus-visible{outline:2px solid #18181b;outline-offset:1px}
+.mc2-m{width:208px}
+a.mit{text-decoration:none}
+/* karta z otwartym menu dnia nad warstwą zamykającą .mx; w samej karcie zamyka .mc2-x */
+section:has(.mc2-m){position:relative;z-index:45}
+.mc2-x{position:fixed;inset:0;z-index:39}
 .mc2-n{font-size:12px;color:#52525b;width:22px;height:22px;display:grid;place-items:center;border-radius:999px}
 .mc2.td .mc2-n{background:#18181b;color:#fff;font-weight:600}
 .ev2{display:flex;align-items:center;gap:5px;width:100%;height:24px;padding:0 7px;border:1px solid transparent;border-radius:7px;font:inherit;font-size:12px;font-weight:500;text-align:left;min-width:0;cursor:pointer;animation:mnin .3s both;transition:box-shadow .15s,transform .15s}
@@ -1148,7 +1158,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
           <div class="mcal2">
             <div class="mc2-h" aria-hidden="true"><span>pon.</span><span>wt.</span><span>śr.</span><span>czw.</span><span>pt.</span><span>sob.</span><span>niedz.</span><span>Tydzień</span></div>
             <sc-for list="{{weeks}}" as="w" hint-placeholder-count="6"><div class="mc2-r">
-              <sc-for list="{{w.days}}" as="d" hint-placeholder-count="7"><div class="{{d.cls}}" aria-label="{{d.aria}}"><span class="mc2-n num">{{d.n}}</span><sc-for list="{{d.items}}" as="c" hint-placeholder-count="1"><button type="button" class="{{c.cls}}" style="{{c.s}}" aria-haspopup="dialog" aria-expanded="{{c.exp}}" aria-label="{{c.aria}}" onClick="{{c.go}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{c.d}}"/></svg><span>{{c.t}}</span></button></sc-for><sc-if value="{{d.popOn}}" hint-placeholder-val="{{false}}"><div class="popv" role="dialog" aria-label="{{CP.t}}" style="{{d.popS}}">
+              <sc-for list="{{w.days}}" as="d" hint-placeholder-count="7"><div class="{{d.cls}}" aria-label="{{d.aria}}"><span class="mc2-n num">{{d.n}}</span><sc-if value="{{d.inM}}" hint-placeholder-val="{{true}}"><button type="button" class="mc2-a" aria-label="{{d.addL}}" title="{{d.addT}}" aria-haspopup="menu" aria-expanded="{{d.addE}}" onClick="{{d.addTog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></sc-if><sc-if value="{{d.addOn}}" hint-placeholder-val="{{false}}"><div class="mc2-x" aria-hidden="true" onClick="{{closePop}}"></div><div class="menu mc2-m" role="menu" aria-label="{{d.addL}}" style="{{d.addS}}"><span class="mlbl">{{d.addT}}</span><sc-for list="{{d.adds}}" as="a" hint-placeholder-count="3"><a href="{{a.href}}" role="menuitem" class="mit" onClick="{{a.go}}"><span class="ico" style="{{a.icS}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.d}}"/></svg></span><span class="mt"><b>{{a.t}}</b></span></a></sc-for></div></sc-if><sc-for list="{{d.items}}" as="c" hint-placeholder-count="1"><button type="button" class="{{c.cls}}" style="{{c.s}}" aria-haspopup="dialog" aria-expanded="{{c.exp}}" aria-label="{{c.aria}}" onClick="{{c.go}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{c.d}}"/></svg><span>{{c.t}}</span></button></sc-for><sc-if value="{{d.popOn}}" hint-placeholder-val="{{false}}"><div class="popv" role="dialog" aria-label="{{CP.t}}" style="{{d.popS}}">
                 <button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeCp}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
                 <div class="pv-h"><span class="ico" style="{{CP.icS}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{CP.d}}"/></svg></span><span class="pill" style="{{CP.pillS}}"><i></i>{{CP.sport}}</span><sc-if value="{{CP.pr}}" hint-placeholder-val="{{false}}"><span class="pill warn">rekord</span></sc-if></div>
                 <h3>{{CP.t}}</h3>
@@ -1923,6 +1933,14 @@ class Component extends DCLogic {
         const its = inM ? calSrc.filter((x) => x[0] === dn) : [];
         its.forEach((x) => { if (x[7] === 'done') { n++; if (x[1] === 'run') km += x[3]; } else if (x[7] === 'plan' || x[7] === 'live') { pn++; if (x[1] === 'run') pk += x[3]; } });
         days.push({
+          // „+”: do dziś zapisujesz trening, od jutra planujesz; okno dostaje od razu ten dzień
+          inM, addOn: inM && pop === 'd' + dn, addE: inM && pop === 'd' + dn ? 'true' : 'false', addTog: () => set({ pop: pop === 'd' + dn ? null : 'd' + dn, cp: null }),
+          addT: (dn > 17 ? 'Zaplanuj trening · ' : 'Zapisz trening · ') + dw(dn) + ' ' + dn + '.11', addL: (dn > 17 ? 'Zaplanuj trening: ' : 'Zapisz trening: ') + dn + ' listopada',
+          addS: (k < 4 ? 'left:6px;right:auto;' : 'right:6px;') + (w >= 3 ? 'top:auto;bottom:calc(100% - 4px)' : 'top:32px'),
+          adds: inM && pop === 'd' + dn ? [['Siłownia', 'gym', 'background:#ecf5ee;color:#2f5239', 'CMGymLog.dc.html'], ['Bieg', 'run', 'background:#fff1e8;color:#9a3412'], ['Inny sport', 'oth', 'background:#eef2fd;color:#1d3b8f']].map(([t, kd, s, h]) => {
+            const pd = { kind: kd, day: dn === 18 ? 'tomorrow' : 'other', date: dn, from: '17:30', to: { gym: '18:25', run: '18:20', oth: '18:30' }[kd] };
+            return { t, d: IC[kd], icS: s, href: dn <= 17 && h ? h : '#',
+              go: dn > 17 ? openDlg('plan', { pfm: pd }) : kd === 'run' ? openDlg('run', { rf: { day: dn } }) : kd === 'oth' ? openDlg('activity', { af: { day: dn } }) : () => {} }; }) : [],
           n: dn, cls: 'mc2' + (inM ? '' : ' out') + (inM && dn === 17 ? ' td' : ''), popOn: !!(inM && cp && cp.d === dn && its[cp.j]), popS: (k < 5 ? 'left:calc(100% - 6px);' : 'right:calc(100% - 6px);') + (w >= 3 ? 'bottom:6px;transform-origin:bottom ' + (k < 5 ? 'left' : 'right') : 'top:6px;transform-origin:top ' + (k < 5 ? 'left' : 'right')),
           aria: dn + (inM ? ' listopada' : '') + (its.length ? ': ' + its.map((x) => x[2]).join(', ') : ''),
           items: its.map((x, j) => ({ t: x[2], d: IC[x[1]], cls: 'ev2 ' + x[7], exp: cp && cp.d === dn && cp.j === j ? 'true' : 'false', aria: x[2] + ', ' + dn + ' listopada, ' + STT[x[7]][0].toLowerCase(), go: () => set({ cp: cp && cp.d === dn && cp.j === j ? null : { d: dn, j }, pop: null }), s: x[7] === 'plan' ? 'color:' + col(x).ink + ';border-color:' + col(x).c + '80' : x[7] === 'skip' ? '' : 'background:' + col(x).bg + ';color:' + col(x).ink + ';border-color:' + col(x).c + '40' }))

@@ -546,6 +546,29 @@ describe("dodawanie", () => {
     expect(m.push).toHaveBeenLastCalledWith(expect.stringContaining("nowy=bieg"), { scroll: false });
   });
 
+  it("„+” w minionym dniu kalendarza zapisuje trening z tą datą", async () => {
+    widok();
+    await userEvent.click(screen.getByRole("radio", { name: "Kalendarz" }));
+    const wybierz = async (rodzaj: string) => {
+      await userEvent.click(screen.getByRole("button", { name: "Zapisz trening: 12 listopada" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: rodzaj }));
+    };
+    await wybierz("Siłownia");
+    await waitFor(() => expect(m.openGymLog).toHaveBeenCalledWith({ date: "2026-11-12", start: expect.stringMatching(/^\d\d:\d\d$/) }));
+    await wybierz("Bieg");
+    expect(m.push).toHaveBeenLastCalledWith(expect.stringContaining("nowy=bieg&data=2026-11-12"), { scroll: false });
+    await wybierz("Inny sport");
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Data: czw. 12.11" })).toBeInTheDocument();
+  });
+
+  it("„+” w przyszłym dniu otwiera plan z tym dniem i nie tworzy wpisu", async () => {
+    widok();
+    await userEvent.click(screen.getByRole("radio", { name: "Kalendarz" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zaplanuj trening: 25 listopada" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Siłownia" }));
+    expect(within(screen.getByRole("dialog", { name: "Zaplanuj trening" })).getByRole("button", { name: "Data: śr. 25.11" })).toBeInTheDocument();
+    expect(m.openGymLog).not.toHaveBeenCalled();
+  });
 });
 
 describe("nowe konto", () => {
