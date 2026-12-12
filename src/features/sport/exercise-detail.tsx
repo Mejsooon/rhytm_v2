@@ -153,7 +153,8 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
     const kg = effectiveKg(x.weight_kg, isBodyweightKind(rodzaj), profile.weightKg);
     const ciezar = rodzaj === "wbw" ? `${formatKg(x.weight_kg, true)}${x.weight_kg ? " kg" : ""}` : x.weight_kg === null ? "—" : `${formatKg(x.weight_kg)} kg`;
     const powt = String(x.reps ?? "—");
-    if (zCiezarem) return [ciezar, powt, kg === null || x.reps === null ? "—" : `${formatVolume(kg * x.reps)} kg`];
+    // Rozgrzewka nie wchodzi do objętości treningu
+    if (zCiezarem) return [ciezar, powt, x.set_type === "W" || kg === null || x.reps === null ? "—" : `${formatVolume(kg * x.reps)} kg`];
     if (licz === "bw") return rodzaj === "wbw" ? [ciezar, powt] : [powt];
     const czas = x.duration_s === null ? "—" : formatDuration(x.duration_s);
     return licz === "dur" ? [czas] : [x.distance_km === null ? "—" : `${formatKg(x.distance_km)} km`, czas];
@@ -163,7 +164,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
   const nastepny = data.next;
   const prawe = [Boolean(nastepny), sesje.length > 0, zCiezarem && sesje.length > 0];
   const lewe = sesje.length > 0 ? 2 : 1;
-  const numer = (i: number) => String(1 + lewe + prawe.slice(0, i).filter(Boolean).length).padStart(2, "0");
+  const numer = (i: number) => String(2 + lewe + prawe.slice(0, i).filter(Boolean).length).padStart(2, "0");
 
   async function zapiszTrening(wejscie: Parameters<typeof openGymLog>[0]) {
     if (startuje) return;
@@ -259,7 +260,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
             <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">{podtytul}</p>
           </div>
           {sesje.length > 0 && (
-            <Button className="px-4" disabled={startuje} onClick={() => void zapiszTrening({ date: today })}>
+            <Button className="px-4" disabled={startuje} onClick={() => void zapiszTrening({ date: today, ...(data.templateId && { templateId: data.templateId }) })}>
               Zapisz trening
             </Button>
           )}
@@ -292,7 +293,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                 </div>
                 <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
                   <p className="m-0 text-sm text-[#52525b]">Nie ma jeszcze zapisanego treningu z tym ćwiczeniem. Po pierwszym pojawią się tu wykres, historia i rekordy.</p>
-                  <Button className="px-4" disabled={startuje} onClick={() => void zapiszTrening({ date: today })}>
+                  <Button className="px-4" disabled={startuje} onClick={() => void zapiszTrening({ date: today, ...(data.templateId && { templateId: data.templateId }) })}>
                     Zapisz trening
                   </Button>
                 </div>
@@ -335,7 +336,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                         </span>
                         {roznica !== null && (
                           <span data-testid="zmiana-wykresu" className={cn("font-mono text-[13px] tabular-nums", roznica > 0 ? "text-[#2f5239]" : "text-[#52525b]")}>
-                            {`${roznica >= 0 ? "+" : "−"}${m.bare(Math.abs(roznica))} od ${punkty[0].label}`}
+                            {m.bare(Math.abs(roznica)) === m.bare(0) ? `bez zmian od ${punkty[0].label}` : `${roznica > 0 ? "+" : "−"}${m.bare(Math.abs(roznica))} od ${punkty[0].label}`}
                           </span>
                         )}
                       </div>
@@ -408,7 +409,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                             <tr key={`${s.id}-serie`}>
                               <td colSpan={kolumnyHistorii.length + 3} className="bg-[#fcfcfb] pt-0 pr-4 pb-4 pl-6">
                                 <div className="flex flex-col gap-2 rounded-[6px] border border-black/[.07] bg-white px-4 py-3">
-                                  <table className="w-full max-w-[460px] border-collapse text-xs">
+                                  <table className="w-full border-collapse text-xs">
                                     <thead>
                                       <tr>
                                         {["Seria", ...kolumnySerii].map((n) => (
@@ -422,7 +423,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                                       {s.shown.map((x, j) => (
                                         <tr key={x.id}>
                                           {[etykiety[j], ...komorkiSerii(x)].map((k, c) => (
-                                            <td key={c} className="h-8 border-b border-black/[.04] pr-3 font-mono tabular-nums last-of-type:border-b-0">
+                                            <td key={c} className="h-8 border-b border-black/[.04] pr-3 font-mono tabular-nums">
                                               {k}
                                             </td>
                                           ))}
@@ -471,7 +472,7 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
                     <h2 id="nx-t" className="kk m-0 font-normal">
                       :: {numer(0)} · <b>Następny trening</b>
                     </h2>
-                    <span className="kk text-[#3f7350]">● zaplanowany</span>
+                    <span className="kk text-[#3f7350]">● {data.nextLive ? "trwa" : "zaplanowany"}</span>
                   </div>
                   <div className="px-6 py-4">
                     <b className="block text-[22px] leading-7 font-semibold tracking-[-.02em]">{nastepny.title}</b>

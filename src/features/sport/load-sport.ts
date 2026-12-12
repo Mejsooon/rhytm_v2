@@ -107,6 +107,8 @@ export type ExerciseData = {
   exercise: ExerciseRow;
   history: SessionSets[]; // tylko serie tego ćwiczenia
   templateName: string | null; // szablon z tym ćwiczeniem (przy kilku — ostatnio używany); null, gdy żadnego
+  templateId: string | null; // ten szablon: z niego otwiera się wpis z nagłówka
+  nextLive: boolean; // następny trening już trwa (status live)
   repsText: string | null; // zakres powtórzeń z tego szablonu (cel na następny trening)
   // Najbliższy zaplanowany trening z tym ćwiczeniem (14 dni): sesja albo wystąpienie szablonu
   next: SportItem | null;
@@ -576,6 +578,7 @@ export async function loadExercise(
     .eq("exercise_id", id);
   if (bladPozycji) throw new Error(bladPozycji.message);
   let templateName: string | null = null;
+  let templateId: string | null = null;
   let repsText: string | null = null;
   let szablonyZCwiczeniem: TemplateRow[] = [];
   const idSzablonow = [...new Set((pozycje ?? []).map((p) => p.template_id))];
@@ -597,6 +600,7 @@ export async function loadExercise(
       if (nowszy) najlepszy = t;
     }
     templateName = najlepszy?.name ?? null;
+    templateId = najlepszy?.id ?? null;
     repsText = (pozycje ?? []).find((p) => p.template_id === najlepszy?.id)?.reps_text ?? null;
   }
 
@@ -651,7 +655,9 @@ export async function loadExercise(
     exercise: cwiczenie as ExerciseRow,
     history,
     templateName,
+    templateId,
     repsText,
     next: kolejne[0] ?? null,
+    nextLive: kolejne[0] ? sportStatus(kolejne[0], zegar) === "live" : false,
   };
 }

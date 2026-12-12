@@ -1,5 +1,6 @@
 // Liczby ekranu szczegółów ćwiczenia: sesje, miary wykresu, rekordy i cel na następny trening.
-// Rozgrzewka (W) nie liczy się nigdzie; drop set (D) tylko do objętości.
+// Rozgrzewka (W) nie liczy się nigdzie (tylko widać ją w historii). Drop set (D) wchodzi do objętości i sum (powtórzenia,
+// czas, dystans), ale nie do 1RM, najcięższej serii, najlepszych powtórzeń ani serii roboczych.
 import type { Readout } from "./stats-model";
 import {
   effectiveKg,
@@ -26,6 +27,7 @@ export type ExerciseSession = {
   best: GymSetRow | null; // seria z tym 1RM
   heaviest: { set: GymSetRow; kg: number } | null;
   mostReps: GymSetRow | null;
+  mostRepsKg: number; // ciężar tej serii (efektywny), przy remisie powtórzeń wygrywa cięższa
   reps: number | null; // najwięcej powtórzeń w serii roboczej
   totalReps: number; // powtórzenia serii bez rozgrzewki
   volume: number; // kg × powt.
@@ -79,13 +81,17 @@ export function exerciseSessions(
     let best: GymSetRow | null = null;
     let heaviest: ExerciseSession["heaviest"] = null;
     let mostReps: GymSetRow | null = null;
+    let mostRepsKg = -1;
     let volume = 0;
     for (const s of sets) {
       const kg = effectiveKg(s.weight_kg, bw, profileWeight);
       if (kg !== null && s.reps !== null) volume += kg * s.reps;
       if (s.set_type === "D" || (s.reps ?? 0) < 1) continue;
       const powt = s.reps as number;
-      if (mostReps === null || powt > (mostReps.reps as number)) mostReps = s;
+      if (mostReps === null || powt > (mostReps.reps as number) || (powt === mostReps.reps && (kg ?? -1) > mostRepsKg)) {
+        mostReps = s;
+        mostRepsKg = kg ?? -1;
+      }
       if (kg === null) continue;
       if (heaviest === null || kg > heaviest.kg || (kg === heaviest.kg && powt > (heaviest.set.reps as number)))
         heaviest = { set: s, kg };
@@ -105,6 +111,7 @@ export function exerciseSessions(
       best,
       heaviest,
       mostReps,
+      mostRepsKg,
       reps: mostReps?.reps ?? null,
       totalReps: sets.reduce((a, s) => a + (s.reps ?? 0), 0),
       volume,
@@ -200,12 +207,13 @@ export type ExerciseRecord = { label: string; value: string; day: string; fresh:
 // Najlepsze wyniki z datą pierwszego osiągnięcia; „nowy” = z ostatniego treningu
 export function exerciseRecords(sessions: ExerciseSession[], kind: ExerciseKind): ExerciseRecord[] {
   const ostatni = sessions.at(-1)?.id;
-  const rekord = (label: string, value: (s: ExerciseSession) => number | null, opis: (s: ExerciseSession, v: number) => string): ExerciseRecord[] => {
+  // `remis`: przy równej wartości wygrywa większa liczba, a przy równej też późniejszy trening
+  const rekord = (label: string, value: (s: ExerciseSession) => number | null, opis: (s: ExerciseSession, v: number) => string, remis?: (s: ExerciseSession) => number): ExerciseRecord[] => {
     let s: ExerciseSession | null = null;
     let max = 0;
     for (const x of sessions) {
       const v = value(x);
-      if (v !== null && v > max) {
+      if (v !== null && (v > max || (remis && v === max && s && remis(x) >= remis(s)))) {
         s = x;
         max = v;
       }
@@ -233,7 +241,7 @@ export function exerciseRecords(sessions: ExerciseSession[], kind: ExerciseKind)
   return [
     ...rekord("Szacowany 1RM", (s) => s.rm, (_, v) => kgTxt(v)),
     ...rekord("Najcięższa seria", (s) => s.heaviest?.kg ?? null, (s) => seria((s.heaviest as NonNullable<ExerciseSession["heaviest"]>).set)),
-    ...rekord("Najwięcej powtórzeń", (s) => s.mostReps?.reps ?? null, (s) => seria(s.mostReps as GymSetRow)),
+    ...rekord("Najwięcej powtórzeń", (s) => s.mostReps?.reps ?? null, (s) => seria(s.mostReps as GymSetRow), (s) => s.mostRepsKg),
     ...rekord("Objętość treningu", (s) => s.volume, (_, v) => `${formatVolume(v)} kg`),
   ];
 }
@@ -282,7 +290,8 @@ export function exerciseReadouts(sessions: ExerciseSession[], kind: ExerciseKind
   // Znaczek: różnica (abs) albo procent (pct) względem poprzedniego; bez poprzedniej liczby go nie ma
   const znaczek = (cur: number | null, was: number | null | undefined, tekst: (v: number) => string, jak: "abs" | "pct"): Readout["tri"] => {
     if (!prev || cur === null || was === null || was === undefined || (jak === "pct" && was <= 0)) return undefined;
-    const roznica = Math.round((cur - was) * 100) / 100;
+    // Kierunek z różnicy zaokrąglonej do zapisu na ekranie: bez „+0,0”
+    const roznica = tekst(cur) === tekst(was) ? 0 : cur - was;
     const dir = roznica > 0 ? "up" : roznica < 0 ? "dn" : "eq";
     const ile = jak === "pct" ? `${Math.max(1, Math.round((Math.abs(cur - was) / was) * 100))}%` : tekst(Math.abs(roznica));
     return {
@@ -296,10 +305,11 @@ export function exerciseReadouts(sessions: ExerciseSession[], kind: ExerciseKind
   const postep = (od: number | null | undefined, doo: number | null | undefined, bare: (v: number) => string, u: string, opis: string): Readout[] => {
     if (sessions.length < 2 || od == null || doo == null) return [];
     const roznica = Math.round((doo - od) * 100) / 100;
+    const zero = bare(Math.abs(roznica)) === bare(0);
     return [
       {
         k: `Postęp od ${miesiacOd(first.day)}`,
-        v: `${roznica >= 0 ? "+" : "−"}${bare(Math.abs(roznica))}`,
+        v: zero ? bare(0) : `${roznica > 0 ? "+" : "−"}${bare(Math.abs(roznica))}`,
         u,
         sub: `${opis}: ${bare(od)} → ${bare(doo)}${u ? ` ${u}` : ""}`,
       },

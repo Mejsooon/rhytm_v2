@@ -67,8 +67,10 @@ function dane(zmiany: Partial<ExerciseData> = {}): ExerciseData {
       sesja("sd", "2026-11-12", [seriaTreningu("d1", "sd", WYCISKANIE, 1, 1, 70, 6, true), seriaTreningu("d2", "sd", WYCISKANIE, 1, 2, 80, 5, false)]),
     ],
     templateName: "Push",
+    templateId: null,
     repsText: "5–8",
     next: null,
+    nextLive: false,
     ...zmiany,
   };
 }
@@ -182,6 +184,59 @@ describe("ExerciseDetail", () => {
     render(<ExerciseDetail data={{ ...d, history }} />);
     expect(wierszeHistorii()).toHaveLength(5);
     expect(sekcja(/Rekordy/)).not.toHaveTextContent("100");
+  });
+
+  it("numeracja prawej kolumny idzie dalej po lewej, także przy pustej historii", () => {
+    const next = { date: "2026-11-26", startMin: 900, title: "Push", sessionId: null, templateId: "t1" } as ExerciseData["next"];
+    const { unmount } = render(<ExerciseDetail data={dane({ next })} />);
+    expect(sekcja(/Historia/)).toHaveTextContent(":: 03");
+    expect(sekcja(/Następny trening/)).toHaveTextContent(":: 04");
+    expect(sekcja(/Rekordy/)).toHaveTextContent(":: 05");
+    expect(sekcja(/Jak liczymy/)).toHaveTextContent(":: 06");
+    unmount();
+    render(<ExerciseDetail data={dane({ next, history: [] })} />);
+    expect(sekcja(/Historia/)).toHaveTextContent(":: 02");
+    expect(sekcja(/Następny trening/)).toHaveTextContent(":: 03");
+  });
+
+  it("trwający trening ma plakietkę „trwa”", () => {
+    const next = { date: "2026-11-19", startMin: 900, title: "Push", sessionId: "s9", templateId: "t1" } as ExerciseData["next"];
+    render(<ExerciseDetail data={dane({ next, nextLive: true })} />);
+    expect(sekcja(/Następny trening/)).toHaveTextContent("trwa");
+    expect(sekcja(/Następny trening/)).not.toHaveTextContent("zaplanowany");
+  });
+
+  it("zmiana zaokrąglona do zera nie ma znaku ani znaczka", () => {
+    const history = [
+      sesja("sa", "2026-11-05", [seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, 70, 6, true)]),
+      sesja("sb", "2026-11-12", [seriaTreningu("b1", "sb", WYCISKANIE, 1, 1, 70, 6, true)]),
+    ];
+    const { container } = render(<ExerciseDetail data={dane({ history })} />);
+    expect(screen.getByTestId("zmiana-wykresu")).toHaveTextContent("bez zmian od 05.11");
+    expect(container.textContent).not.toMatch(/\+0,0|\+0 /);
+    expect(within(odczyt("Szac. 1RM")).getByRole("img", { name: /Tyle samo/ })).toBeInTheDocument();
+  });
+
+  it("najwięcej powtórzeń: przy remisie cięższa seria", () => {
+    const history = [
+      sesja("sa", "2026-08-20", [seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, 57.5, 6, true)]),
+      sesja("sb", "2026-11-12", [seriaTreningu("b1", "sb", WYCISKANIE, 1, 1, 70, 6, true)]),
+    ];
+    render(<ExerciseDetail data={dane({ history })} />);
+    expect(sekcja(/Rekordy/)).toHaveTextContent("Najwięcej powtórzeń70 × 6nowy12.11");
+  });
+
+  it("rozgrzewka w tabeli serii ma „—” w objętości", () => {
+    const w = { ...seriaTreningu("r1", "sa", WYCISKANIE, 1, 1, 100, 5, true), set_type: "W" };
+    render(<ExerciseDetail data={dane({ history: [sesja("sa", "2026-11-12", [w, seriaTreningu("r2", "sa", WYCISKANIE, 1, 2, 70, 6, true)])] })} />);
+    expect(screen.getByText("100 kg").closest("tr")).toHaveTextContent("R100 kg5—");
+  });
+
+  it("nagłówkowy „Zapisz trening” otwiera wpis z szablonu tego ćwiczenia", async () => {
+    openGymLog.mockResolvedValue({ ok: true, id: "nowy" });
+    render(<ExerciseDetail data={dane({ templateId: "t1" })} />);
+    await userEvent.click(przycisk("Zapisz trening"));
+    expect(openGymLog).toHaveBeenCalledWith({ date: "2026-11-19", templateId: "t1" });
   });
 
   it("bez treningów: spokojny pusty stan z „Zapisz trening”", async () => {
