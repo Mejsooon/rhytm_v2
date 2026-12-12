@@ -1,7 +1,8 @@
 "use client";
 
 // Ekran miesiąca „Pieniądze / listopad” (CMMoney): nagłówek ze strzałkami miesięcy i przełącznikiem widoków,
-// odczyt sześciu liczb, wydatki dziennie i prawa kolumna.
+// odczyt sześciu liczb, wydatki dziennie, budżety kategorii, transakcje i prawa kolumna.
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -12,12 +13,15 @@ import { SEG } from "@/features/sport/sport-filters";
 import { nazwaMiesiaca } from "@/features/sport/stats-model";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
+import { Budgets } from "./budgets";
 import { DailyChart } from "./daily-chart";
 import { monthLead, monthReadout, monthStats, poprzedni, type MoneyData } from "./model";
 import { MonthSide } from "./month-side";
 import { MoneyReadouts, ViewSwitch } from "./readouts";
+import { TransactionsTable, type TxFilter } from "./transactions-table";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
+const BEZ_FILTRA: TxFilter = { kind: "all", categoryId: null, query: "", all: false };
 const STRZALKA =
   "h-8 rounded-none border-l border-black/10 px-2.5 first:border-l-0 hover:bg-[#f4f4f5] focus-visible:ring-inset has-[>svg]:px-2.5 disabled:pointer-events-auto disabled:cursor-default disabled:bg-white disabled:text-[#b4b4b8] disabled:opacity-100";
 
@@ -25,6 +29,14 @@ export function MonthView({ data }: { data: MoneyData }) {
   const s = monthStats(data);
   const nazwa = nazwaMiesiaca(data.month);
   const biezacy = data.today.slice(0, 7);
+  const [filtr, ustawFiltr] = useState(BEZ_FILTRA);
+  // Zmiana miesiąca czyści filtr; bez `key`, bo liczby mają się przesunąć, a nie zamontować od nowa
+  const [miesiacFiltra, setMiesiacFiltra] = useState(data.month);
+  if (miesiacFiltra !== data.month) {
+    setMiesiacFiltra(data.month);
+    ustawFiltr(BEZ_FILTRA);
+  }
+  const [nowa, setNowa] = useState<string | null>(null);
 
   // Strzałki: wstecz do pierwszego miesiąca z danymi, w przód do bieżącego; na krańcu zostaje zablokowany przycisk
   const wstecz = data.month > data.firstMonth ? poprzedni(data.month) : null;
@@ -86,6 +98,18 @@ export function MonthView({ data }: { data: MoneyData }) {
           <div className="flex min-w-0 flex-col gap-4">
             <div className={cn("[animation-delay:80ms]", WEJSCIE)}>
               <DailyChart data={data} stats={s} />
+            </div>
+            <div className={cn("[animation-delay:120ms]", WEJSCIE)}>
+              <Budgets
+                data={data}
+                stats={s}
+                selected={filtr.categoryId}
+                // Kategorie mają tylko wydatki, więc wybór przełącza też zakładkę tabeli
+                onSelect={(categoryId) => ustawFiltr({ ...filtr, categoryId, kind: categoryId === null ? filtr.kind : "expense" })}
+              />
+            </div>
+            <div className={cn("[animation-delay:160ms]", WEJSCIE)}>
+              <TransactionsTable data={data} filter={filtr} onFilter={ustawFiltr} highlightId={nowa} onHighlight={setNowa} />
             </div>
           </div>
           <MonthSide data={data} stats={s} />

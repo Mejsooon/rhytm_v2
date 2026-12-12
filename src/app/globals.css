@@ -296,6 +296,13 @@
   }
 }
 
+/* Transakcja dopisana przed chwilą (CMMoney hl): bursztynowy błysk wiersza */
+@keyframes rh-hl {
+  from {
+    background: #fffbea;
+  }
+}
+
 /* Etykieta sekcji Dziś („:: 02 · NAZWA · meta”, Rhytm Data Design: .kk); <b> w środku ciemniejszy */
 @utility kk {
   font-family: var(--font-mono);
