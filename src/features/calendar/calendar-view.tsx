@@ -497,7 +497,10 @@ export function CalendarView({
   if (wybrany && !wybraneWystapienie && !wybranyTrening) setWybrany(null);
 
   // Klik w trening: zamyka dymek odnowienia i „Nowy wpis”; ponowny klik w ten sam wpis zamyka dymek
-  function kliknietyTrening(item: SportItem) {
+  function kliknietyTrening(item: SportItem, e: React.MouseEvent) {
+    // Ctrl/⌘/Shift/Alt + klik zostaje zwykłym linkiem (nowa karta)
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
     setOdnowienie(null);
     setOkno((o) => (o?.typ === "wpis" ? null : o));
     setWybrany((w) => (w === item.key ? null : item.key));

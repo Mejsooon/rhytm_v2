@@ -18,8 +18,9 @@ export type SidebarData = {
   counts: { kalendarz?: number; sport?: number; nawyki?: string; subskrypcje?: number; hasla?: number };
   // seria: wartość z currentStreak (dni albo tygodnie); scheduledToday = można dziś odhaczyć
   pinned: { id: string; name: string; streak: number; doneToday: boolean; scheduledToday: boolean }[];
-  // wszystkie aktywne (niezarchiwizowane) nawyki: lista „Przypnij nawyk”; pusta = pusty stan grupy
-  habits: { id: string; name: string; pinned: boolean }[];
+  // wszystkie aktywne (niezarchiwizowane) nawyki: lista „Przypnij nawyk” (pusta = nie ma nawyków);
+  // null = nie udało się ich wczytać. Dziś z danych paska: nowo przypięty nawyk nie czeka na serię z serwera.
+  habits: { id: string; name: string; pinned: boolean; doneToday: boolean; scheduledToday: boolean }[] | null;
   // dziś w strefie użytkownika (data odhaczeń z paska)
   today: IsoDate;
 };
@@ -31,7 +32,7 @@ export async function loadSidebar(
 ): Promise<SidebarData> {
   const counts: SidebarData["counts"] = {};
   const pinned: SidebarData["pinned"] = [];
-  let habits: SidebarData["habits"] = [];
+  let habits: SidebarData["habits"] = null;
 
   const { data: p } = await supabase
     .from("profiles")
@@ -94,7 +95,13 @@ export async function loadSidebar(
     );
     const dzis = dayStats(aktywne, checks, today, today);
     if (dzis.planned > 0) counts.nawyki = `${dzis.done}/${dzis.planned}`;
-    habits = aktywne.map((h) => ({ id: h.id, name: h.name, pinned: h.pinned === true }));
+    habits = aktywne.map((h) => ({
+      id: h.id,
+      name: h.name,
+      pinned: h.pinned === true,
+      doneToday: checks.get(h.id)?.has(today) ?? false,
+      scheduledToday: canCheck(h, today, today),
+    }));
     const przypiete = aktywne.filter((h) => h.pinned);
     if (przypiete.length > 0) {
       // PostgREST obcina odpowiedź do 1000 wierszy (wspólnie dla wszystkich przypiętych): czytamy stronami

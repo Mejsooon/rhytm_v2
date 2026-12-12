@@ -8,8 +8,9 @@ import { toast } from "sonner";
 
 import { RhytmLogo } from "@/components/brand/rhytm-logo";
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { ActionPopover, Button, FIELD, Kbd } from "@/components/controls";
+import { Button, FIELD, Kbd } from "@/components/controls";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { setHabitCheck, setHabitPinned } from "@/features/habits/actions";
 import type { PageSummary } from "@/features/pages/load-pages";
 import { PageIcon } from "@/features/pages/page-icon";
@@ -67,7 +68,7 @@ const KRESKA_SZYNY = "mx-0 my-1.5 h-px w-6 flex-none bg-black/[.08] data-[orient
 // Stała pusta lista: nowa [] przy każdym renderze resetowałaby magazyn stron w pętli
 const BEZ_STRON: PageSummary[] = [];
 const BEZ_PRZYPIETYCH: SidebarData["pinned"] = [];
-const BEZ_NAWYKOW: SidebarData["habits"] = [];
+const BEZ_NAWYKOW: NonNullable<SidebarData["habits"]> = [];
 
 // Pasek boczny web (CMToday.dc.html, .sb-*) na shadcn Sidebar (wzór sidebar-07, collapsible="icon"): 240 px,
 // przyklejony do góry (fixed + odstęp shadcn), poniżej 800 px ukryty. Wymaga SidebarStateProvider.
@@ -91,6 +92,7 @@ export function AppSidebar({
   plan?: "free" | "pro";
   counts?: SidebarData["counts"];
   pinned?: SidebarData["pinned"];
+  // null = nie udało się wczytać nawyków (grupa „Przypięte nawyki” znika); [] = nie ma żadnych
   habits?: SidebarData["habits"];
   today?: IsoDate;
 }) {
@@ -103,9 +105,9 @@ export function AppSidebar({
     setPoprzednie(pinned);
     setNadpisane({});
   }
-  const zrobiony = (h: SidebarData["pinned"][number]) => nadpisane[h.id] ?? h.doneToday;
+  const zrobiony = (h: { id: string; doneToday: boolean }) => nadpisane[h.id] ?? h.doneToday;
   // `cofniecie`: wynik „Cofnij” z toastu — bez drugiego toastu
-  async function odhacz(h: SidebarData["pinned"][number], done: boolean, cofniecie = false) {
+  async function odhacz(h: { id: string; name: string }, done: boolean, cofniecie = false) {
     setNadpisane((n) => ({ ...n, [h.id]: done }));
     const wynik = await setHabitCheck(h.id, today, done).catch(() => null);
     if (!wynik?.ok) {
@@ -123,28 +125,46 @@ export function AppSidebar({
     }
     router.refresh();
   }
-  // Przypięcie z listy „+” od razu na ekranie; błąd je cofa, świeże dane z serwera (nowe `habits`) kasują nadpisania
-  const [przypiecia, setPrzypiecia] = React.useState<Record<string, boolean>>({});
+  // Przypięcie z listy „+” od razu na ekranie. Nadpisanie żyje, dopóki zapis tego nawyku trwa (wTrakcie) albo
+  // dane z serwera się z nim nie zgodzą; zapisy jednego nawyku idą po kolei, więc wygrywa ostatni klik.
+  // Błąd przywraca ostatnią potwierdzoną wartość.
+  const nawyki = habits ?? BEZ_NAWYKOW;
+  type Nawyk = NonNullable<SidebarData["habits"]>[number];
+  const [przypiecia, setPrzypiecia] = React.useState<Record<string, { wartosc: boolean; wTrakcie: number }>>({});
   const [poprzedniaLista, setPoprzedniaLista] = React.useState(habits);
   if (poprzedniaLista !== habits) {
     setPoprzedniaLista(habits);
-    setPrzypiecia({});
+    setPrzypiecia((n) =>
+      Object.fromEntries(
+        Object.entries(n).filter(([id, e]) => e.wTrakcie > 0 || nawyki.find((h) => h.id === id)?.pinned !== e.wartosc),
+      ),
+    );
   }
-  const [listaOtwarta, setListaOtwarta] = React.useState(false);
-  const przypiety = (h: SidebarData["habits"][number]) => przypiecia[h.id] ?? h.pinned;
-  async function przypnij(h: SidebarData["habits"][number], wartosc: boolean) {
-    setPrzypiecia((n) => ({ ...n, [h.id]: wartosc }));
-    const wynik = await setHabitPinned(h.id, wartosc).catch(() => null);
-    if (!wynik?.ok) {
-      setPrzypiecia((n) => ({ ...n, [h.id]: !wartosc }));
-      toast.error(wynik?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
-    }
+  const zapisy = React.useRef<Record<string, { kolejka: Promise<void>; potwierdzone: boolean }>>({});
+  const przypiety = (h: Nawyk) => przypiecia[h.id]?.wartosc ?? h.pinned;
+  function przypnij(h: Nawyk, wartosc: boolean) {
+    const z = (zapisy.current[h.id] ??= { kolejka: Promise.resolve(), potwierdzone: h.pinned });
+    // Bez zapisów w toku punktem wyjścia jest to, co widać teraz
+    if ((przypiecia[h.id]?.wTrakcie ?? 0) === 0) z.potwierdzone = przypiety(h);
+    setPrzypiecia((n) => ({ ...n, [h.id]: { wartosc, wTrakcie: (n[h.id]?.wTrakcie ?? 0) + 1 } }));
+    z.kolejka = z.kolejka.then(async () => {
+      const wynik = await setHabitPinned(h.id, wartosc).catch(() => null);
+      if (wynik?.ok) z.potwierdzone = wartosc;
+      else toast.error(wynik?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
+      setPrzypiecia((n) => {
+        const w = (n[h.id]?.wTrakcie ?? 1) - 1;
+        return { ...n, [h.id]: { wartosc: w > 0 ? n[h.id].wartosc : z.potwierdzone, wTrakcie: w } };
+      });
+    });
   }
-  // Wiersze paska z `habits` (kolejność jak na liście); świeżo przypięty nawyk nie ma jeszcze serii z serwera
-  // shortcut: do odświeżenia danych wiersz ma serię 0 i jest „do zrobienia dziś”, potem liczby z `pinned`
-  const wierszeNawykow = habits
+  // Wiersze paska z `habits` (kolejność jak na liście). Świeżo przypięty nawyk bierze dziś z listy,
+  // a serię pokazuje jako „–” do świeżych danych z serwera
+  const wierszeNawykow = nawyki
     .filter(przypiety)
-    .map((h) => pinned.find((p) => p.id === h.id) ?? { id: h.id, name: h.name, streak: 0, doneToday: false, scheduledToday: true });
+    .map(
+      (h): SidebarData["pinned"][number] | (Omit<SidebarData["pinned"][number], "streak"> & { streak: null }) =>
+        pinned.find((p) => p.id === h.id) ?? { id: h.id, name: h.name, streak: null, doneToday: h.doneToday, scheduledToday: h.scheduledToday },
+    );
   const zaplanowane = wierszeNawykow.filter((h) => h.scheduledToday);
   const zrobione = zaplanowane.filter(zrobiony).length;
   // Stan z SidebarProvider, którym steruje useSidebarState (ciasteczko rhytm_sidebar, Ctrl+\)
@@ -517,69 +537,47 @@ export function AppSidebar({
             ))}
           </SidebarMenu>
 
+          {habits !== null && (
           <SidebarGroup className="gap-[3px] p-0">
             <SidebarGroupLabel className={cn(GRUPA, GRUPA_SHADCN, "pt-4 pr-1 pb-1 pl-2")}>
               Przypięte nawyki
               <span className={cn(LICZNIK, "mr-1")}>{`${zrobione}/${zaplanowane.length}`}</span>
-              {habits.length > 0 && (
-                <ActionPopover
-                  open={listaOtwarta}
-                  onOpenChange={setListaOtwarta}
-                  width={224}
-                  align="end"
-                  className="flex flex-col p-1"
-                  ariaLabel="Przypnij nawyk"
-                  trigger={
+              {nawyki.length > 0 && (
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
                     <Button
                       variant="ghost"
                       size="xs"
                       icon
                       aria-label="Przypnij nawyk"
                       title="Przypnij nawyk"
-                      aria-haspopup="menu"
                       className="text-muted-foreground aria-expanded:bg-black/[.06] aria-expanded:text-foreground"
                     >
                       <Plus size={14} aria-hidden="true" />
                     </Button>
-                  }
-                >
-                  {/* Klik przypina albo odpina i zostawia listę otwartą; strzałki przenoszą fokus */}
-                  <div
-                    role="menu"
-                    aria-label="Przypięte nawyki"
-                    className="flex max-h-72 flex-col overflow-y-auto"
-                    onKeyDown={(e) => {
-                      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-                      e.preventDefault();
-                      const pozycje = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitemcheckbox]")];
-                      const i = pozycje.indexOf(document.activeElement as HTMLElement);
-                      const nastepna = e.key === "ArrowDown" ? i + 1 : i - 1;
-                      pozycje[(nastepna + pozycje.length) % pozycje.length]?.focus();
-                    }}
-                  >
-                    {habits.map((h) => (
-                      <button
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="max-h-72 w-56 rounded-[8px] p-1">
+                    {/* Klik przypina albo odpina i zostawia listę otwartą (preventDefault w onSelect) */}
+                    {nawyki.map((h) => (
+                      <DropdownMenuCheckboxItem
                         key={h.id}
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={przypiety(h)}
-                        onClick={() => void przypnij(h, !przypiety(h))}
-                        className="flex h-8 w-full cursor-pointer items-center justify-between gap-3 rounded-[4px] border-0 bg-transparent px-2 text-left text-[13px] text-foreground outline-none hover:bg-black/[.04] focus-visible:bg-black/[.04]"
+                        checked={przypiety(h)}
+                        onSelect={(e) => {
+                          e.preventDefault();
+                          przypnij(h, !przypiety(h));
+                        }}
+                        className="h-8 justify-between rounded-[4px] pl-2 text-[13px] [&>span:first-child]:hidden"
                       >
                         <span className="min-w-0 truncate">{h.name}</span>
-                        <Check
-                          size={14}
-                          aria-hidden="true"
-                          className={cn("flex-none text-[#3f7350]", !przypiety(h) && "invisible")}
-                        />
-                      </button>
+                        <Check size={14} aria-hidden="true" className={cn("flex-none text-[#3f7350]", !przypiety(h) && "invisible")} />
+                      </DropdownMenuCheckboxItem>
                     ))}
-                  </div>
-                </ActionPopover>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </SidebarGroupLabel>
             <SidebarMenu className="gap-[3px]">
-              {habits.length === 0 && (
+              {nawyki.length === 0 && (
                 // Bez nawyków: wiersz prowadzący do pierwszego (CMEmptyToday)
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild className={cn(POZYCJA, POZYCJA_ZWYKLA, "text-[#71717a]")}>
@@ -608,16 +606,17 @@ export function AppSidebar({
                     </Link>
                     <span
                       className="flex flex-none items-center gap-0.5 font-mono text-[11.5px] font-medium tabular-nums"
-                      style={{ color: h.streak >= 7 ? "#d0682a" : "#a1a1aa" }}
+                      style={{ color: (h.streak ?? 0) >= 7 ? "#d0682a" : "#a1a1aa" }}
                     >
                       <Flame size={11} aria-hidden="true" />
-                      <span aria-label={`Seria: ${h.streak}`}>{h.streak}</span>
+                      <span aria-label={`Seria: ${h.streak ?? "brak danych"}`}>{h.streak ?? "–"}</span>
                     </span>
                   </div>
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
           </SidebarGroup>
+          )}
 
           {/* Wyjście kursora poza listy modułów czyści wskaźnik upuszczenia */}
           <div

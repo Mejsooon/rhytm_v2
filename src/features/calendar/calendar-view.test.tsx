@@ -1182,11 +1182,32 @@ describe("CalendarView — podgląd treningów", () => {
     await screen.findByRole("dialog", { name: "Szczegóły bloku" });
     await userEvent.click(screen.getByRole("link", { name: /^Push/, hidden: true }));
     // Zamykany dymek oddaje fokus w następnym takcie; nie może zabrać go nowemu i go zamknąć
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 20));
+    await waitFor(() => {
+      const dymek = screen.getByRole("dialog", { name: "Trening Push" });
+      expect(dymek).toContainElement(document.activeElement as HTMLElement);
+      expect(screen.queryByRole("dialog", { name: "Szczegóły bloku" })).toBeNull();
     });
-    expect(screen.getByRole("dialog", { name: "Trening Push" })).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Szczegóły bloku" })).toBeNull();
+  });
+
+  it("Ctrl + klik w trening zostaje zwykłym linkiem (bez dymku), zwykły klik jest przechwycony", () => {
+    wyrenderuj(zeSportem(false));
+    const wpis = screen.getByRole("link", { name: /^Spokojny/ });
+    // fireEvent zwraca false, gdy ktoś zrobił preventDefault
+    expect(fireEvent.click(wpis, { ctrlKey: true })).toBe(true);
+    expect(screen.queryByRole("dialog", { name: "Trening Spokojny" })).toBeNull();
+    expect(fireEvent.click(wpis)).toBe(false);
+  });
+
+  it("miesiąc: klik w trening otwiera dymek z linkiem do Sportu", async () => {
+    render(
+      <CalendarView view="miesiac" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={zeSportem(false)} />,
+    );
+    await userEvent.click(screen.getByRole("link", { name: /^Push/ }));
+    const dymek = await screen.findByRole("dialog", { name: "Trening Push" });
+    expect(within(dymek).getByRole("link", { name: "Przejdź do treningu" })).toHaveAttribute(
+      "href",
+      "/sport?miesiac=2026-11&wybrany=t:t1:2026-11-19",
+    );
   });
 
   describe("?nowy=blok", () => {

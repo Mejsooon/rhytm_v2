@@ -129,7 +129,7 @@ export function TimeGrid({
   onRenewalClick?: (item: RenewalItem, anchorEl: HTMLElement) => void;
   // Klik w trening otwiera jego dymek (rodzic); bez tego wpis jest zwykłym linkiem na /sport
   openSportKey?: string | null;
-  onSportClick?: (item: SportItem) => void;
+  onSportClick?: (item: SportItem, e: React.MouseEvent) => void;
   // Strefa profilu do etykiety „GMT+1” w rogu siatki
   timeZone?: string;
   // Domyślna długość nowego bloku (duch pod kursorem)
@@ -633,12 +633,7 @@ export function TimeGrid({
                           data-sport-key={i.key}
                           aria-haspopup="dialog"
                           aria-expanded={openSportKey === i.key}
-                          onClick={(e) => {
-                            // Ctrl/⌘/Shift + klik zostaje zwykłym linkiem (nowa karta); zwykły klik otwiera dymek treningu
-                            if (!onSportClick || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                            e.preventDefault();
-                            onSportClick(i);
-                          }}
+                          onClick={(e) => onSportClick?.(i, e)}
                           data-planned={i.planned || undefined}
                           data-status={statusTreningu}
                           draggable={false}

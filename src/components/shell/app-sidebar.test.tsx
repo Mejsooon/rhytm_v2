@@ -108,7 +108,7 @@ describe("AppSidebar", () => {
         plan="pro"
         pages={[strona("u", "Ulubiona", 0, { favorite: true }), strona("b", "Książki", 1)]}
         pinned={[{ id: "h1", name: "Woda 2 l", streak: 3, doneToday: false, scheduledToday: true }]}
-        habits={[{ id: "h1", name: "Woda 2 l", pinned: true }]}
+        habits={[{ id: "h1", name: "Woda 2 l", pinned: true, doneToday: false, scheduledToday: true }]}
       />,
     );
     const nav = screen.getByRole("navigation", { name: "Główna nawigacja" });
@@ -269,7 +269,7 @@ describe("AppSidebar", () => {
     const bieg = { id: "h2", name: "Bieganie", streak: 0, doneToday: true, scheduledToday: true };
     const spacer = { id: "h3", name: "Spacer", streak: 2, doneToday: false, scheduledToday: false };
     // lista „Przypnij nawyk” z samych przypiętych
-    const nawyki = (...p: (typeof woda)[]) => p.map((h) => ({ id: h.id, name: h.name, pinned: true }));
+    const nawyki = (...p: (typeof woda)[]) => p.map((h) => ({ id: h.id, name: h.name, pinned: true, doneToday: h.doneToday, scheduledToday: h.scheduledToday }));
 
     it("klik w checkbox wywołuje setHabitCheck(id, dziś, true) i toast z Cofnij; Cofnij odznacza", async () => {
       const user = userEvent.setup();
@@ -302,30 +302,94 @@ describe("AppSidebar", () => {
       expect(screen.queryByRole("button", { name: "Przypnij nawyk" })).toBeNull();
     });
 
+    const joga = { id: "h4", name: "Joga", pinned: false, doneToday: false, scheduledToday: true };
+    const zrobionaDzis = { id: "h5", name: "Medytacja", pinned: false, doneToday: true, scheduledToday: true };
+    const wodaNaLiscie = { id: "h1", name: "Woda 2 l", pinned: true, doneToday: false, scheduledToday: true };
+    async function otworzListe(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole("button", { name: "Przypnij nawyk" }));
+      return screen.findByRole("menu", { name: "Przypnij nawyk" });
+    }
+
     it("przypięcie z listy dodaje nawyk do paska, błąd go cofa", async () => {
       const user = userEvent.setup();
-      const joga = { id: "h4", name: "Joga", pinned: false };
-      render(<AppSidebar user={uzytkownik} pinned={[woda]} habits={[{ id: "h1", name: "Woda 2 l", pinned: true }, joga]} today="2026-12-03" />);
-      await user.click(screen.getByRole("button", { name: "Przypnij nawyk" }));
-      const lista = await screen.findByRole("menu", { name: "Przypięte nawyki" });
+      render(<AppSidebar user={uzytkownik} pinned={[woda]} habits={[wodaNaLiscie, joga]} today="2026-12-03" />);
+      const lista = await otworzListe(user);
       const pozycjaJogi = within(lista).getByRole("menuitemcheckbox", { name: "Joga" });
       expect(pozycjaJogi).toHaveAttribute("aria-checked", "false");
       expect(screen.getByText("Przypięte nawyki")).toHaveTextContent("0/1");
 
       await user.click(pozycjaJogi);
       expect(setHabitPinned).toHaveBeenCalledWith("h4", true);
-      // zmiana widoczna od razu, lista zostaje otwarta
+      // zmiana widoczna od razu, lista zostaje otwarta, seria jeszcze nieznana
       expect(pozycjaJogi).toHaveAttribute("aria-checked", "true");
       expect(screen.getByRole("checkbox", { name: "Odhacz: Joga" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Seria: brak danych")).toHaveTextContent("–");
       expect(screen.getByText("Przypięte nawyki")).toHaveTextContent("0/2");
       expect(lista).toBeInTheDocument();
 
-      // błąd zapisu cofa zmianę i pokazuje komunikat z akcji
+      // błąd zapisu przywraca poprzednią wartość i pokazuje komunikat z akcji
       setHabitPinned.mockResolvedValueOnce({ ok: false, message: "Nie udało się zapisać." });
       await user.click(within(lista).getByRole("menuitemcheckbox", { name: "Woda 2 l" }));
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać."));
-      expect(within(lista).getByRole("menuitemcheckbox", { name: "Woda 2 l" })).toHaveAttribute("aria-checked", "true");
+      await waitFor(() =>
+        expect(within(lista).getByRole("menuitemcheckbox", { name: "Woda 2 l" })).toHaveAttribute("aria-checked", "true"),
+      );
       expect(screen.getByRole("checkbox", { name: "Odhacz: Woda 2 l" })).toBeInTheDocument();
+    });
+
+    it("przypięcie nawyku już odhaczonego dziś: od razu odhaczony i w liczniku", async () => {
+      const user = userEvent.setup();
+      render(<AppSidebar user={uzytkownik} habits={[zrobionaDzis]} today="2026-12-03" />);
+      const lista = await otworzListe(user);
+      await user.click(within(lista).getByRole("menuitemcheckbox", { name: "Medytacja" }));
+      expect(screen.getByRole("checkbox", { name: "Odhacz: Medytacja" })).toBeChecked();
+      expect(screen.getByText("Przypięte nawyki")).toHaveTextContent("1/1");
+    });
+
+    it("odświeżenie danych w trakcie zapisu nie zrzuca przypięcia", async () => {
+      const user = userEvent.setup();
+      let koniec!: (w: { ok: true }) => void;
+      setHabitPinned.mockReturnValueOnce(new Promise((r) => (koniec = r)));
+      const widok = (h: (typeof joga)[]) => <AppSidebar user={uzytkownik} habits={h} today="2026-12-03" />;
+      const { rerender } = render(widok([joga]));
+      const lista = await otworzListe(user);
+      await user.click(within(lista).getByRole("menuitemcheckbox", { name: "Joga" }));
+      // stare dane z serwera (nowa tablica, nadal nieprzypięty) w trakcie zapisu
+      rerender(widok([{ ...joga }]));
+      expect(within(lista).getByRole("menuitemcheckbox", { name: "Joga" })).toHaveAttribute("aria-checked", "true");
+      expect(screen.getByRole("checkbox", { name: "Odhacz: Joga" })).toBeInTheDocument();
+      await act(async () => koniec({ ok: true }));
+      // zapis skończony, ale dane jeszcze go nie widzą: przypięcie zostaje; po zgodnych danych nadpisanie znika
+      expect(within(lista).getByRole("menuitemcheckbox", { name: "Joga" })).toHaveAttribute("aria-checked", "true");
+      rerender(widok([{ ...joga, pinned: true }]));
+      expect(within(lista).getByRole("menuitemcheckbox", { name: "Joga" })).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("dwa szybkie kliknięcia tego samego nawyku: zapisy po kolei, wygrywa ostatni klik", async () => {
+      const user = userEvent.setup();
+      const konce: ((w: { ok: true }) => void)[] = [];
+      setHabitPinned.mockImplementation(() => new Promise((r) => konce.push(r)));
+      render(<AppSidebar user={uzytkownik} habits={[joga]} today="2026-12-03" />);
+      const lista = await otworzListe(user);
+      const pozycja = within(lista).getByRole("menuitemcheckbox", { name: "Joga" });
+      await user.click(pozycja);
+      await user.click(pozycja);
+      // drugi zapis czeka na pierwszy, widać ostatni klik (odpięty)
+      expect(setHabitPinned).toHaveBeenCalledTimes(1);
+      expect(setHabitPinned).toHaveBeenLastCalledWith("h4", true);
+      expect(pozycja).toHaveAttribute("aria-checked", "false");
+      await act(async () => konce[0]({ ok: true }));
+      await waitFor(() => expect(setHabitPinned).toHaveBeenCalledTimes(2));
+      expect(setHabitPinned).toHaveBeenLastCalledWith("h4", false);
+      await act(async () => konce[1]({ ok: true }));
+      expect(pozycja).toHaveAttribute("aria-checked", "false");
+      expect(screen.queryByRole("checkbox", { name: "Odhacz: Joga" })).toBeNull();
+    });
+
+    it("nie udało się wczytać nawyków (null): bez grupy, linku i „+”", () => {
+      render(<AppSidebar user={uzytkownik} habits={null} today="2026-12-03" />);
+      expect(screen.queryByText("Przypięte nawyki")).toBeNull();
+      expect(screen.queryByRole("link", { name: "Dodaj pierwszy nawyk" })).toBeNull();
     });
 
     it("odhaczenie odświeża trasę; błąd zapisu cofa checkbox i pokazuje toast błędu", async () => {

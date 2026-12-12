@@ -194,7 +194,7 @@ describe("loadSidebar", () => {
       TERAZ,
     );
     expect(pinned).toEqual([]);
-    expect(habits).toEqual([{ id: "a", name: "Woda", pinned: false }]);
+    expect(habits).toEqual([{ id: "a", name: "Woda", pinned: false, doneToday: false, scheduledToday: true }]);
   });
 
   it("Subskrypcje = aktywne wiersze, Hasła = liczba wpisów (tabele stron systemowych)", async () => {
@@ -237,7 +237,7 @@ describe("loadSidebar", () => {
 
   it("błąd odczytu chowa tylko swój licznik", async () => {
     loadCalendar.mockRejectedValue(new Error("x"));
-    const { counts, pinned } = await loadSidebar(
+    const { counts, pinned, habits } = await loadSidebar(
       baza({
         habits: fakeTable({ error: { message: "x" } }),
         pages: fakeTable({ data: [{ id: "p", template_key: "passwords" }] }),
@@ -249,5 +249,7 @@ describe("loadSidebar", () => {
     );
     expect(counts).toEqual({ hasla: 1 });
     expect(pinned).toEqual([]);
+    // błąd odczytu to nie „brak nawyków”
+    expect(habits).toBeNull();
   });
 });
