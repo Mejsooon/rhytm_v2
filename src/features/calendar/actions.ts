@@ -113,6 +113,8 @@ export async function createBlock(input: {
   }
 
   revalidatePath("/kalendarz");
+  revalidatePath("/dzis");
+  revalidatePath("/nawyki");
   return { ok: true, id: blok.id };
 }
 
@@ -444,6 +446,8 @@ export async function changeOccurrence(input: {
   }
 
   revalidatePath("/kalendarz");
+  revalidatePath("/dzis");
+  revalidatePath("/nawyki");
   return { ok: true };
 }
 

@@ -529,7 +529,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
               partial={new Set(data.progress.filter((p) => p.qty > 0).map((p) => p.date))}
             />
             <div className="flex min-w-0 flex-col gap-4">
-              <HabitNotes habitId={habit.id} notes={data.notes} />
+              <HabitNotes habitId={habit.id} today={data.today} notes={data.notes} />
               {/* Harmonogram: bieżąca wersja, „Historia” rozwija poprzednie */}
               <section
                 aria-labelledby="harmonogram-t"

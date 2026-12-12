@@ -178,7 +178,7 @@ describe("SleepDialog", () => {
       "06:30",
     );
     expect(screen.getByRole("radio", { name: /Super/ })).toBeChecked();
-    expect(screen.getByRole("button", { name: "Trening" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Trening wieczorem" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -244,9 +244,9 @@ describe("SleepDialog", () => {
   it("chipy tagów są wielokrotnego wyboru", async () => {
     const u = userEvent.setup();
     wyrenderuj({ date: "2026-11-15" });
-    await u.click(screen.getByRole("button", { name: "Kawa po 16" }));
+    await u.click(screen.getByRole("button", { name: "Kawa po 16:00" }));
     await u.click(screen.getByRole("button", { name: "Stres" }));
-    expect(screen.getByRole("button", { name: "Kawa po 16" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Kawa po 16:00" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -254,8 +254,8 @@ describe("SleepDialog", () => {
       "aria-pressed",
       "true",
     );
-    await u.click(screen.getByRole("button", { name: "Kawa po 16" }));
-    expect(screen.getByRole("button", { name: "Kawa po 16" })).toHaveAttribute(
+    await u.click(screen.getByRole("button", { name: "Kawa po 16:00" }));
+    expect(screen.getByRole("button", { name: "Kawa po 16:00" })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
@@ -266,7 +266,7 @@ describe("SleepDialog", () => {
     saveSleepLog.mockResolvedValue({ ok: true });
     const { onOpenChange } = wyrenderuj({ date: "2026-11-15" });
     await u.click(screen.getByRole("radio", { name: /OK/ }));
-    await u.click(screen.getByRole("button", { name: "Trening" }));
+    await u.click(screen.getByRole("button", { name: "Trening wieczorem" }));
     await u.type(screen.getByLabelText(/Notatka/), "kawa po 18");
     await u.click(screen.getByRole("button", { name: "Zapisz sen" }));
     await waitFor(() =>

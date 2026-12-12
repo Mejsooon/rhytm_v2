@@ -18,7 +18,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { addDays } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
 import { saveSleepLog } from "./actions";
-import { SLEEP_TAGS } from "./schemas";
+import { SLEEP_TAGS, TAG_LABELS } from "./schemas";
 import { goalText, nightTitle, sleepMinutes, type SleepLog } from "./sleep";
 import { formatDuration } from "./text";
 
@@ -137,7 +137,7 @@ function SleepForm({
         date,
         sleptAt,
         wokeAt,
-        feeling: feeling as 1 | 2 | 3 | 4 | 5 | null,
+        feeling,
         tags,
         note: note.trim() === "" ? null : note,
       });
@@ -327,7 +327,7 @@ function SleepForm({
                 )
               }
             >
-              {tag}
+              {TAG_LABELS[tag]}
             </Chip>
           ))}
         </div>

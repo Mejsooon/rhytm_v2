@@ -13,9 +13,11 @@ import { addHabitNote } from "./actions";
 
 export function HabitNotes({
   habitId,
+  today,
   notes,
 }: {
   habitId: string;
+  today: IsoDate;
   notes: { id: string; date: IsoDate; text: string }[];
 }) {
   const [tekst, setTekst] = useState("");
@@ -31,7 +33,7 @@ export function HabitNotes({
     setPending(true);
     setBlad("");
     try {
-      const wynik = await addHabitNote(habitId, przyciete);
+      const wynik = await addHabitNote(habitId, today, przyciete);
       if (!wynik.ok) {
         setBlad(wynik.message);
         return;

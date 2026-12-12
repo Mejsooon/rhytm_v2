@@ -11,9 +11,20 @@ export const SLEEP_TAGS = [
   "Trening",
   "Alkohol",
   "Stres",
+  "Późny posiłek",
 ] as const;
 
-const godzina = z
+// Podpisy tagów na ekranie; w bazie zostają wartości z SLEEP_TAGS
+export const TAG_LABELS: Record<(typeof SLEEP_TAGS)[number], string> = {
+  "Kawa po 16": "Kawa po 16:00",
+  "Ekran w łóżku": "Ekran w łóżku",
+  Trening: "Trening wieczorem",
+  Alkohol: "Alkohol",
+  Stres: "Stres",
+  "Późny posiłek": "Późny posiłek",
+};
+
+export const godzina = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Podaj godzinę w formacie GG:MM.");
 
@@ -96,6 +107,34 @@ export const habitInputSchema = z.object({
     }),
   remindAt: godzina.nullable(),
   showOnToday: z.boolean(),
+  // Pominięte = nie ruszaj; blockId null = bez bloku
+  icon: z
+    .enum(["act", "water", "book", "pill", "phone", "cookie", "moon", "leaf", "pen", "sun"])
+    .optional(),
+  color: z.enum(["szalwia", "oliwka", "piasek", "grafit", "lupek"]).optional(),
+  blockId: idSchema.nullish(),
+});
+
+// Ładunek „Cofnij” po edycji przychodzi od klienta, a baza nie pilnuje nakładania się powiązań
+export const habitUndoSchema = z.object({
+  input: habitInputSchema,
+  links: z
+    .array(
+      z.object({
+        blockId: idSchema,
+        from: isoDateSchema,
+        to: isoDateSchema.nullable(),
+      }),
+    )
+    .max(200)
+    .refine((links) => {
+      const rosnaco = [...links].sort((a, b) => (a.from < b.from ? -1 : 1));
+      return rosnaco.every((l, i) => {
+        const nastepne = rosnaco[i + 1];
+        if (l.to !== null && l.to < l.from) return false;
+        return !nastepne || (l.to !== null && l.to < nastepne.from);
+      });
+    }),
 });
 
 export const sleepInputSchema = z
@@ -120,6 +159,8 @@ export const sleepInputSchema = z
       .max(1000, "Notatka może mieć maksymalnie 1000 znaków.")
       .nullable()
       .transform((n) => (n === null || n.trim() === "" ? null : n)),
+    // Pominięte = nie ruszaj, null = nie podano
+    wakeups: z.number().int().min(0).max(9).nullish(),
   })
   .refine((s) => s.sleptAt !== s.wokeAt, {
     message: "Godziny zaśnięcia i pobudki muszą się różnić.",

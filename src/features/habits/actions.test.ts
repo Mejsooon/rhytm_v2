@@ -23,10 +23,15 @@ import {
   addHabitNote,
   createHabit,
   deleteHabit,
+  deleteHabitNote,
+  deleteSleepLog,
   saveSleepLog,
+  setHabitArchived,
   setHabitCheck,
   setHabitPinned,
   setHabitProgress,
+  setHabitReminder,
+  undoHabitEdit,
   updateHabit,
 } from "./actions";
 
@@ -82,6 +87,7 @@ beforeEach(() => {
     habit_schedules: fakeTable({ data: [wersjaDaily] }),
     habit_checks: fakeTable(),
     habit_notes: fakeTable(),
+    habit_blocks: fakeTable(),
     sleep_logs: fakeTable(),
   };
   from.mockImplementation((nazwa: string) => tables[nazwa]);
@@ -147,7 +153,9 @@ describe("createHabit — cofnięcie", () => {
   it("błąd samego cofnięcia daje osobny komunikat", async () => {
     tables.habits = fakeTable({ single: { id: NAWYK } });
     tables.habits.delete = vi.fn(() => ({
-      eq: () => Promise.resolve({ data: null, error: { message: "y" } }),
+      eq: () => ({
+        eq: () => Promise.resolve({ data: null, error: { message: "y" } }),
+      }),
     }));
     tables.habit_schedules = fakeTable({ error: { message: "x" } });
     const w = await createHabit(wejscie);
@@ -186,7 +194,7 @@ describe("updateHabit", () => {
       ...wejscie,
       name: "Czytanie książek",
     });
-    expect(w).toEqual({ ok: true });
+    expect(w).toMatchObject({ ok: true });
     expect(tables.habits.update).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Czytanie książek" }),
     );
@@ -204,7 +212,7 @@ describe("updateHabit", () => {
       ...wejscie,
       schedule: { type: "weekdays", weekdays: [1, 3], timesPerWeek: null },
     });
-    expect(w).toEqual({ ok: true });
+    expect(w).toMatchObject({ ok: true });
     expect(tables.habit_schedules.upsert).toHaveBeenCalledWith(
       {
         habit_id: NAWYK,
@@ -285,7 +293,7 @@ describe("updateHabit", () => {
       ],
     });
     const w = await updateHabit(NAWYK, wejscie);
-    expect(w).toEqual({ ok: true });
+    expect(w).toMatchObject({ ok: true });
     expect(tables.habit_schedules.upsert).not.toHaveBeenCalled();
     expect(tables.habit_schedules.delete).toHaveBeenCalledTimes(1);
     expect(tables.habit_schedules.eq).toHaveBeenCalledWith("habit_id", NAWYK);
@@ -331,7 +339,9 @@ describe("updateHabit", () => {
     });
     // pierwsze zapytanie (lista wersji) się udaje, usunięcie zwraca błąd
     tables.habit_schedules.delete = vi.fn(() => ({
-      eq: () => ({ eq: () => Promise.resolve({ error: { message: "x" } }) }),
+      eq: () => ({
+        eq: () => ({ eq: () => Promise.resolve({ error: { message: "x" } }) }),
+      }),
     }));
     expect(await updateHabit(NAWYK, wejscie)).toEqual({
       ok: false,
@@ -630,13 +640,14 @@ describe("powiadomienie o serii (setHabitCheck, setHabitProgress)", () => {
 });
 
 describe("addHabitNote", () => {
-  it("wstawia notatkę z dzisiejszą datą", async () => {
-    const w = await addHabitNote(NAWYK, "  Dobrze poszło ");
-    expect(w).toEqual({ ok: true });
+  it("wstawia notatkę do wybranego dnia i zwraca jej id", async () => {
+    tables.habit_notes = fakeTable({ single: { id: "n1" } });
+    const w = await addHabitNote(NAWYK, "2026-11-10", "  Dobrze poszło ");
+    expect(w).toEqual({ ok: true, id: "n1" });
     expect(tables.habit_notes.insert).toHaveBeenCalledWith({
       habit_id: NAWYK,
       user_id: "u1",
-      date: "2026-11-18",
+      date: "2026-11-10",
       text: "Dobrze poszło",
     });
     expect(revalidatePath).toHaveBeenCalledWith("/nawyki/[id]", "page");
@@ -644,17 +655,67 @@ describe("addHabitNote", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/dzis");
   });
 
+  it.each([
+    ["z przyszłości", "2026-11-19"],
+    ["sprzed początku nawyku", "2026-09-30"],
+    ["z nieistniejącą datą", "2026-02-30"],
+  ])("notatka %s jest odrzucona", async (_, data) => {
+    expect((await addHabitNote(NAWYK, data, "x")).ok).toBe(false);
+    expect(tables.habit_notes.insert).not.toHaveBeenCalled();
+  });
+
   it("cudzy nawyk → „Nie znaleziono nawyku.”", async () => {
     tables.habits = fakeTable({ single: null });
-    expect(await addHabitNote(NAWYK, "x")).toEqual({
+    expect(await addHabitNote(NAWYK, "2026-11-18", "x")).toEqual({
       ok: false,
       message: BRAK,
     });
   });
 
   it("pusta notatka → ok: false", async () => {
-    expect((await addHabitNote(NAWYK, "  ")).ok).toBe(false);
+    expect((await addHabitNote(NAWYK, "2026-11-18", "  ")).ok).toBe(false);
     expect(tables.habit_notes.insert).not.toHaveBeenCalled();
+  });
+});
+
+describe("usuwanie notatki i wpisu snu", () => {
+  it("notatka: tylko własna, 0 wierszy to błąd", async () => {
+    tables.habit_notes = fakeTable({ data: [{ id: NAWYK }] });
+    expect(await deleteHabitNote(NAWYK)).toEqual({ ok: true });
+    expect(tables.habit_notes.eq).toHaveBeenCalledWith("id", NAWYK);
+    expect(tables.habit_notes.eq).toHaveBeenCalledWith("user_id", "u1");
+    tables.habit_notes = fakeTable({ data: [] });
+    expect((await deleteHabitNote(NAWYK)).ok).toBe(false);
+    expect((await deleteHabitNote("x")).ok).toBe(false);
+  });
+
+  it("sen: kasuje własny wpis z dnia, błąd bazy zgłasza", async () => {
+    expect(await deleteSleepLog("2026-11-18")).toEqual({ ok: true });
+    expect(tables.sleep_logs.delete).toHaveBeenCalledTimes(1);
+    expect(tables.sleep_logs.eq).toHaveBeenCalledWith("user_id", "u1");
+    expect(tables.sleep_logs.eq).toHaveBeenCalledWith("date", "2026-11-18");
+    expect((await deleteSleepLog("2026-02-30")).ok).toBe(false);
+    tables.sleep_logs = fakeTable({ error: { message: "x" } });
+    expect(await deleteSleepLog("2026-11-18")).toEqual({
+      ok: false,
+      message: BLAD,
+    });
+  });
+});
+
+describe("setHabitReminder", () => {
+  it("zapisuje godzinę albo null u własnego nawyku; zła godzina i cudzy nawyk odrzucone", async () => {
+    expect(await setHabitReminder(NAWYK, "22:30")).toEqual({ ok: true });
+    expect(tables.habits.update).toHaveBeenCalledWith({ remind_at: "22:30" });
+    expect(tables.habits.eq).toHaveBeenCalledWith("user_id", "u1");
+    expect(await setHabitReminder(NAWYK, null)).toEqual({ ok: true });
+    expect((await setHabitReminder(NAWYK, "25:00")).ok).toBe(false);
+    expect(tables.habits.update).toHaveBeenCalledTimes(2);
+    tables.habits = fakeTable({ data: [] });
+    expect(await setHabitReminder(NAWYK, null)).toEqual({
+      ok: false,
+      message: BRAK,
+    });
   });
 });
 
@@ -679,6 +740,19 @@ describe("saveSleepLog", () => {
     });
     expect(typeof wiersz.updated_at).toBe("string");
     expect(revalidatePath).toHaveBeenCalledWith("/nawyki");
+  });
+
+  it("pominięte wakeups nie trafia do zapisu", async () => {
+    // To, co naprawdę poleci do bazy: JSON gubi undefined
+    const wyslane = (i: number) =>
+      JSON.parse(JSON.stringify(tables.sleep_logs.upsert.mock.calls[i][0]));
+    await saveSleepLog(sen);
+    expect(wyslane(0)).not.toHaveProperty("wakeups");
+    await saveSleepLog({ ...sen, wakeups: 2 });
+    expect(wyslane(1).wakeups).toBe(2);
+    await saveSleepLog({ ...sen, wakeups: null });
+    expect(wyslane(2).wakeups).toBeNull();
+    expect((await saveSleepLog({ ...sen, wakeups: 10 })).ok).toBe(false);
   });
 
   it("data z przyszłości → komunikat, bez upsert", async () => {
@@ -718,5 +792,567 @@ describe("saveSleepLog", () => {
   it("błąd bazy → ok: false", async () => {
     tables.sleep_logs = fakeTable({ error: { message: "x" } });
     expect(await saveSleepLog(sen)).toEqual({ ok: false, message: BLAD });
+  });
+});
+
+// Mała baza w pamięci: akcje robią tu kilka zapisów po kolei, a liczy się stan końcowy
+type Wiersz = Record<string, unknown>;
+function baza(dane: Record<string, Wiersz[]>) {
+  // "tabela.operacja" → zapis kończy się błędem i niczego nie zmienia
+  const bledy = new Set<string>();
+  const KLUCZE: Record<string, string[]> = {
+    habit_schedules: ["habit_id", "valid_from"],
+    habit_blocks: ["habit_id", "valid_from"],
+  };
+  from.mockImplementation((tabela: string) => {
+    const filtry: ((w: Wiersz) => boolean)[] = [];
+    let operacja = "select";
+    let wartosci: Wiersz[] = [];
+    let jeden = false;
+    const mniejsze = (a: unknown, b: unknown) =>
+      a != null && String(a) < String(b);
+    const q = {
+      select: () => q,
+      order: () => q,
+      insert: (w: Wiersz | Wiersz[]) => zapis("insert", w),
+      upsert: (w: Wiersz | Wiersz[]) => zapis("upsert", w),
+      update: (w: Wiersz) => zapis("update", w),
+      delete: () => zapis("delete", []),
+      eq: (k: string, v: unknown) => filtr((w) => w[k] === v),
+      neq: (k: string, v: unknown) => filtr((w) => w[k] !== v),
+      in: (k: string, v: unknown[]) => filtr((w) => v.includes(w[k])),
+      lt: (k: string, v: unknown) => filtr((w) => mniejsze(w[k], v)),
+      gte: (k: string, v: unknown) =>
+        filtr((w) => w[k] != null && !mniejsze(w[k], v)),
+      not: (k: string) => filtr((w) => w[k] != null),
+      or: (tekst: string) => {
+        const data = /^valid_to\.is\.null,valid_to\.gte\.(.+)$/.exec(tekst)![1];
+        return filtr((w) => w.valid_to == null || !mniejsze(w.valid_to, data));
+      },
+      single: () => ((jeden = true), q),
+      maybeSingle: () => ((jeden = true), q),
+      then: (ok: (v: unknown) => unknown) =>
+        Promise.resolve(wykonaj()).then(ok),
+    };
+    function filtr(f: (w: Wiersz) => boolean) {
+      filtry.push(f);
+      return q;
+    }
+    function zapis(jaka: string, w: Wiersz | Wiersz[]) {
+      operacja = jaka;
+      // Jak w żądaniu: undefined nie dociera do bazy
+      wartosci = JSON.parse(JSON.stringify([w].flat()));
+      return q;
+    }
+    function wykonaj() {
+      if (bledy.has(`${tabela}.${operacja}`))
+        return { data: null, error: { message: "x" } };
+      const wiersze = (dane[tabela] ??= []);
+      let wynik = wiersze.filter((w) => filtry.every((f) => f(w)));
+      if (operacja === "update")
+        for (const w of wynik) Object.assign(w, wartosci[0]);
+      if (operacja === "delete") {
+        dane[tabela] = wiersze.filter((w) => !wynik.includes(w));
+        // Kaskada po usunięciu nawyku
+        if (tabela === "habits")
+          for (const t of Object.keys(KLUCZE))
+            dane[t] = (dane[t] ?? []).filter(
+              (w) => !wynik.some((h) => h.id === w.habit_id),
+            );
+      }
+      if (operacja === "insert" || operacja === "upsert") {
+        const klucz = KLUCZE[tabela] ?? ["id"];
+        wynik = wartosci.map((w) => {
+          const jest = wiersze.find((x) => klucz.every((k) => x[k] === w[k]));
+          if (jest && operacja === "insert" && w[klucz[0]] !== undefined)
+            throw new Error(`Duplikat klucza w ${tabela}`);
+          if (jest) return Object.assign(jest, w);
+          const nowy = {
+            ...(tabela === "habits"
+              ? { id: "a1000000-0000-4000-8000-0000000000ff" }
+              : {}),
+            ...(tabela === "habit_blocks" ? { valid_to: null } : {}),
+            ...w,
+          };
+          wiersze.push(nowy);
+          return nowy;
+        });
+      }
+      const kopia = structuredClone(wynik);
+      return { data: jeden ? (kopia[0] ?? null) : kopia, error: null };
+    }
+    return q;
+  });
+  return { dane, bledy };
+}
+
+const A = "b1000000-0000-4000-8000-00000000000a";
+const B = "b1000000-0000-4000-8000-00000000000b";
+const C = "b1000000-0000-4000-8000-00000000000c";
+const CUDZY = "b1000000-0000-4000-8000-00000000000d";
+const JEDNORAZOWY = "b1000000-0000-4000-8000-00000000000e";
+const PELNA =
+  "Na Dziś jest już 5 z 5 nawyków. Wyłącz któryś, żeby dodać ten.";
+
+const wierszNawyku = (id: string, naDzis = true): Wiersz => ({
+  id,
+  user_id: "u1",
+  name: "Czytanie",
+  remind_at: "20:00:00",
+  show_on_today: naDzis,
+  created_at: "2026-10-01T00:00:00Z",
+  goal_qty: null,
+  goal_unit: null,
+  pinned: false,
+  icon: "book",
+  color: "piasek",
+});
+const wersja = (id: string, od: string, typ = "daily"): Wiersz => ({
+  habit_id: id,
+  user_id: "u1",
+  valid_from: od,
+  schedule_type: typ,
+  weekdays: [],
+  times_per_week: null,
+});
+const link = (
+  blok: string,
+  od: string,
+  koniec: string | null = null,
+): Wiersz => ({
+  habit_id: NAWYK,
+  user_id: "u1",
+  block_id: blok,
+  valid_from: od,
+  valid_to: koniec,
+});
+const inne = (ile: number) =>
+  Array.from(
+    { length: ile },
+    (_, i) => `a2000000-0000-4000-8000-00000000000${i}`,
+  );
+
+// Edytowany nawyk + `ile` innych pokazywanych na Dziś
+function zNawykami(
+  ile: number,
+  o: { naDzis?: boolean; wersje?: Wiersz[]; linki?: Wiersz[] } = {},
+) {
+  const daily = { freq: "daily" };
+  return baza({
+    profiles: [{ user_id: "u1", timezone: "Europe/Warsaw" }],
+    habits: [
+      wierszNawyku(NAWYK, o.naDzis),
+      ...inne(ile).map((id) => wierszNawyku(id)),
+    ],
+    habit_schedules: [
+      ...(o.wersje ?? [wersja(NAWYK, "2026-10-01")]),
+      ...inne(ile).map((id) => wersja(id, "2026-10-01")),
+    ],
+    habit_blocks: o.linki ?? [],
+    blocks: [
+      { id: A, user_id: "u1", recurrence: daily },
+      { id: B, user_id: "u1", recurrence: daily },
+      { id: C, user_id: "u1", recurrence: daily },
+      { id: CUDZY, user_id: "u2", recurrence: daily },
+      { id: JEDNORAZOWY, user_id: "u1", recurrence: null },
+    ],
+  });
+}
+const linki = (b: ReturnType<typeof baza>) =>
+  b.dane.habit_blocks
+    .map((l) => [l.block_id, l.valid_from, l.valid_to ?? null])
+    .sort((x, y) => String(x[1]).localeCompare(String(y[1])));
+const nawyk = (b: ReturnType<typeof baza>, id = NAWYK) =>
+  b.dane.habits.find((h) => h.id === id)!;
+
+describe("limit 5 na Dziś", () => {
+  it("dodanie przy pełnej liście: komunikat, a z fitToday zapis bez Dziś", async () => {
+    const b = zNawykami(4);
+    expect(await createHabit(wejscie)).toEqual({ ok: false, message: PELNA });
+    expect(b.dane.habits).toHaveLength(5);
+    const w = await createHabit(wejscie, { fitToday: true });
+    expect(w).toMatchObject({ ok: true, hiddenFromToday: true });
+    expect(nawyk(b, w.id).show_on_today).toBe(false);
+  });
+
+  it("nawyk poza Dziś dodaje się zawsze, a z miejscem na liście fitToday nic nie zmienia", async () => {
+    zNawykami(6);
+    expect((await createHabit({ ...wejscie, showOnToday: false })).ok).toBe(
+      true,
+    );
+    const b = zNawykami(3);
+    const w = await createHabit(wejscie, { fitToday: true });
+    expect(w.hiddenFromToday).toBeUndefined();
+    expect(nawyk(b, w.id).show_on_today).toBe(true);
+  });
+
+  it("nawyki z archiwum i cudze nie zajmują miejsca", async () => {
+    const b = zNawykami(4);
+    b.dane.habit_schedules.push(wersja(inne(1)[0], "2026-11-01", "paused"));
+    b.dane.habits.push({ ...wierszNawyku(CUDZY), user_id: "u2" });
+    expect((await createHabit(wejscie)).ok).toBe(true);
+  });
+
+  it("edycja false → true przy pełnej liście jest odrzucona przed zapisem", async () => {
+    const b = zNawykami(5, { naDzis: false });
+    expect(await updateHabit(NAWYK, { ...wejscie, name: "Inna" })).toEqual({
+      ok: false,
+      message: PELNA,
+    });
+    expect(nawyk(b).name).toBe("Czytanie");
+    zNawykami(4, { naDzis: false });
+    expect((await updateHabit(NAWYK, wejscie)).ok).toBe(true);
+  });
+
+  it("edycja przy 7 już pokazywanych przechodzi, a jej cofnięcie oddaje miejsce na Dziś", async () => {
+    const b = zNawykami(6);
+    expect((await updateHabit(NAWYK, wejscie)).ok).toBe(true);
+    const w = await updateHabit(NAWYK, { ...wejscie, showOnToday: false });
+    expect(nawyk(b).show_on_today).toBe(false);
+    expect(await undoHabitEdit(NAWYK, w.undo!)).toEqual({ ok: true });
+    expect(nawyk(b).show_on_today).toBe(true);
+  });
+
+  it("błąd odczytu listy → błąd zapisu, bez dodania", async () => {
+    const b = zNawykami(5);
+    b.bledy.add("habit_schedules.select");
+    expect(await createHabit(wejscie)).toEqual({ ok: false, message: BLAD });
+    expect(b.dane.habits).toHaveLength(6);
+  });
+});
+
+describe("nawyk w bloku", () => {
+  it("nowy nawyk: powiązanie od dziś, ikona i kolor", async () => {
+    const b = zNawykami(0);
+    const w = await createHabit({
+      ...wejscie,
+      icon: "water",
+      color: "lupek",
+      blockId: A,
+    });
+    expect(nawyk(b, w.id)).toMatchObject({ icon: "water", color: "lupek" });
+    expect(b.dane.habit_blocks).toEqual([
+      {
+        habit_id: w.id,
+        user_id: "u1",
+        block_id: A,
+        valid_from: "2026-11-18",
+        valid_to: null,
+      },
+    ]);
+  });
+
+  it("błąd powiązania przy dodaniu nie zostawia nawyku", async () => {
+    const b = zNawykami(0);
+    b.bledy.add("habit_blocks.insert");
+    expect(await createHabit({ ...wejscie, blockId: A })).toEqual({
+      ok: false,
+      message: BLAD,
+    });
+    expect(b.dane.habits).toHaveLength(1);
+  });
+
+  it("cudzy albo jednorazowy blok odrzucony", async () => {
+    const b = zNawykami(0, { linki: [link(A, "2026-10-01")] });
+    for (const blockId of [CUDZY, JEDNORAZOWY, NAWYK, "x"]) {
+      expect((await createHabit({ ...wejscie, blockId })).ok).toBe(false);
+      expect(
+        (await updateHabit(NAWYK, { ...wejscie, name: "Inna", blockId })).ok,
+      ).toBe(false);
+    }
+    expect(b.dane.habits).toHaveLength(1);
+    expect(nawyk(b).name).toBe("Czytanie");
+    expect(linki(b)).toEqual([[A, "2026-10-01", null]]);
+  });
+
+  it("dwie zmiany bloku jednego dnia nie nakładają powiązań", async () => {
+    const b = zNawykami(0, { linki: [link(A, "2026-10-01")] });
+    await updateHabit(NAWYK, { ...wejscie, blockId: B });
+    const poPierwszej = [
+      [A, "2026-10-01", "2026-11-17"],
+      [B, "2026-11-18", null],
+    ];
+    expect(linki(b)).toEqual(poPierwszej);
+    const w = await updateHabit(NAWYK, { ...wejscie, blockId: C });
+    expect(linki(b)).toEqual([
+      [A, "2026-10-01", "2026-11-17"],
+      [C, "2026-11-18", null],
+    ]);
+    // „Cofnij” przywraca poprzednie, a nie pierwsze
+    expect(await undoHabitEdit(NAWYK, w.undo!)).toEqual({ ok: true });
+    expect(linki(b)).toEqual(poPierwszej);
+  });
+
+  it("null odłącza od dziś razem z przyszłym powiązaniem, przeszłość zostaje", async () => {
+    const b = zNawykami(0, {
+      linki: [
+        link(C, "2026-09-01", "2026-09-30"),
+        link(A, "2026-10-01", "2026-12-31"),
+        link(B, "2027-01-01"),
+      ],
+    });
+    await updateHabit(NAWYK, { ...wejscie, blockId: null });
+    expect(linki(b)).toEqual([
+      [C, "2026-09-01", "2026-09-30"],
+      [A, "2026-10-01", "2026-11-17"],
+    ]);
+  });
+
+  it("ten sam blok i pominięte pola niczego nie ruszają", async () => {
+    const b = zNawykami(0, {
+      linki: [link(A, "2026-10-01", "2026-12-31"), link(B, "2027-01-01")],
+    });
+    const przed = linki(b);
+    await updateHabit(NAWYK, { ...wejscie, blockId: A });
+    await updateHabit(NAWYK, wejscie);
+    expect(linki(b)).toEqual(przed);
+    expect(nawyk(b)).toMatchObject({ icon: "book", color: "piasek" });
+  });
+
+  it.each(["delete", "update", "insert"])(
+    "błąd w połowie zmiany bloku (%s): historia zostaje, a ponowienie naprawia",
+    async (operacja) => {
+      const b = zNawykami(0, {
+        linki: [link(A, "2026-10-01", "2026-12-31"), link(B, "2027-01-01")],
+      });
+      b.bledy.add(`habit_blocks.${operacja}`);
+      expect(await updateHabit(NAWYK, { ...wejscie, blockId: C })).toEqual({
+        ok: false,
+        message: BLAD,
+      });
+      expect(linki(b)[0].slice(0, 2)).toEqual([A, "2026-10-01"]);
+      b.bledy.clear();
+      expect((await updateHabit(NAWYK, { ...wejscie, blockId: C })).ok).toBe(
+        true,
+      );
+      expect(linki(b)).toEqual([
+        [A, "2026-10-01", "2026-11-17"],
+        [C, "2026-11-18", null],
+      ]);
+    },
+  );
+
+  it("nawyk z archiwum: zmiana bloku się zapisuje, harmonogram zostaje „paused”", async () => {
+    const b = zNawykami(0, {
+      wersje: [
+        wersja(NAWYK, "2026-10-01"),
+        wersja(NAWYK, "2026-11-01", "paused"),
+      ],
+      linki: [link(A, "2026-10-01")],
+    });
+    const w = await updateHabit(NAWYK, { ...wejscie, blockId: B });
+    expect(linki(b)).toEqual([
+      [A, "2026-10-01", "2026-11-17"],
+      [B, "2026-11-18", null],
+    ]);
+    expect(b.dane.habit_schedules).toHaveLength(2);
+    expect(await undoHabitEdit(NAWYK, w.undo!)).toEqual({ ok: true });
+    expect(linki(b)).toEqual([[A, "2026-10-01", null]]);
+    expect(b.dane.habit_schedules).toHaveLength(2);
+  });
+});
+
+describe("undoHabitEdit", () => {
+  it("cofnięcie edycji przywraca datę powiązania", async () => {
+    const b = zNawykami(0, {
+      linki: [link(A, "2026-10-01", "2026-12-31"), link(B, "2027-01-01")],
+    });
+    const przed = structuredClone(b.dane);
+    const w = await updateHabit(NAWYK, {
+      name: "Inna",
+      schedule: { type: "weekdays", weekdays: [1], timesPerWeek: null },
+      remindAt: null,
+      showOnToday: false,
+      goal: { qty: 2, unit: "l" },
+      icon: "water",
+      color: "grafit",
+      blockId: C,
+    });
+    expect(nawyk(b)).toMatchObject({
+      name: "Inna",
+      goal_qty: 2,
+      icon: "water",
+    });
+    expect(await undoHabitEdit(NAWYK, w.undo!)).toEqual({ ok: true });
+    // Godzina idzie do bazy jako „20:00” (kolumna i tak jest typu time)
+    expect(nawyk(b)).toEqual({ ...przed.habits[0], remind_at: "20:00" });
+    expect(b.dane.habit_schedules).toEqual(przed.habit_schedules);
+    expect(linki(b)).toEqual([
+      [A, "2026-10-01", "2026-12-31"],
+      [B, "2027-01-01", null],
+    ]);
+  });
+
+  it("blok zniknął w międzyczasie: reszta wraca, nawyk zostaje bez bloku", async () => {
+    const b = zNawykami(0, { linki: [link(A, "2026-10-01")] });
+    const w = await updateHabit(NAWYK, {
+      ...wejscie,
+      name: "Inna",
+      blockId: B,
+    });
+    b.dane.blocks = b.dane.blocks.filter((x) => x.id !== A);
+    b.dane.habit_blocks = b.dane.habit_blocks.filter((x) => x.block_id !== A);
+    expect(await undoHabitEdit(NAWYK, w.undo!)).toEqual({ ok: true });
+    expect(nawyk(b).name).toBe("Czytanie");
+    expect(linki(b)).toEqual([]);
+  });
+
+  it("cudzy i jednorazowy blok od klienta nie trafia do zapisu", async () => {
+    const b = zNawykami(0);
+    await undoHabitEdit(NAWYK, {
+      input: wejscie,
+      links: [
+        { blockId: CUDZY, from: "2026-09-01", to: "2026-09-30" },
+        { blockId: JEDNORAZOWY, from: "2026-10-01", to: "2026-10-31" },
+        { blockId: A, from: "2026-11-01", to: null },
+      ],
+    });
+    expect(linki(b)).toEqual([[A, "2026-11-01", null]]);
+  });
+
+  it.each([
+    [
+      "nakładające się",
+      [
+        { blockId: A, from: "2026-10-01", to: null },
+        { blockId: B, from: "2026-11-01", to: null },
+      ],
+    ],
+    [
+      "ze wspólnym dniem, nie po kolei",
+      [
+        { blockId: B, from: "2026-11-01", to: null },
+        { blockId: A, from: "2026-10-01", to: "2026-11-01" },
+      ],
+    ],
+    [
+      "z końcem przed początkiem",
+      [{ blockId: A, from: "2026-10-01", to: "2026-09-01" }],
+    ],
+    ["ze złą datą", [{ blockId: A, from: "2026-02-30", to: null }]],
+    ["ze złym blokiem", [{ blockId: "x", from: "2026-10-01", to: null }]],
+  ])("powiązania %s → odrzucone bez zapisu", async (_, links) => {
+    const b = zNawykami(0, { linki: [link(C, "2026-10-01")] });
+    const w = await undoHabitEdit(NAWYK, {
+      input: { ...wejscie, name: "Inna" },
+      links,
+    });
+    expect(w.ok).toBe(false);
+    expect(nawyk(b).name).toBe("Czytanie");
+    expect(linki(b)).toEqual([[C, "2026-10-01", null]]);
+  });
+
+  it("cudzy nawyk i śmieciowy ładunek → ok: false", async () => {
+    const b = zNawykami(0);
+    nawyk(b).user_id = "u2";
+    expect(
+      await undoHabitEdit(NAWYK, { input: wejscie, links: [] }),
+    ).toEqual({ ok: false, message: BRAK });
+    expect((await undoHabitEdit(NAWYK, null as never)).ok).toBe(false);
+  });
+
+  it.each(["delete", "upsert"])(
+    "błąd w połowie cofania (%s): historia zostaje, to samo „Cofnij” naprawia",
+    async (operacja) => {
+      const b = zNawykami(0, {
+        linki: [link(C, "2026-09-01", "2026-09-30"), link(A, "2026-10-01")],
+      });
+      const w = await updateHabit(NAWYK, { ...wejscie, blockId: B });
+      b.bledy.add(`habit_blocks.${operacja}`);
+      expect(await undoHabitEdit(NAWYK, w.undo!)).toEqual({
+        ok: false,
+        message: BLAD,
+      });
+      expect(linki(b).slice(0, 2)).toEqual([
+        [C, "2026-09-01", "2026-09-30"],
+        [A, "2026-10-01", "2026-11-17"],
+      ]);
+      b.bledy.clear();
+      expect(await undoHabitEdit(NAWYK, w.undo!)).toEqual({ ok: true });
+      expect(linki(b)).toEqual([
+        [C, "2026-09-01", "2026-09-30"],
+        [A, "2026-10-01", null],
+      ]);
+    },
+  );
+});
+
+describe("setHabitArchived", () => {
+  const wersje = (b: ReturnType<typeof baza>) =>
+    b.dane.habit_schedules
+      .filter((w) => w.habit_id === NAWYK)
+      .map((w) => [w.valid_from, w.schedule_type])
+      .sort();
+  const zArchiwum = () => [
+    wersja(NAWYK, "2026-09-01"),
+    wersja(NAWYK, "2026-10-10", "paused"),
+  ];
+  const PIERWOTNE = [
+    ["2026-09-01", "daily"],
+    ["2026-10-10", "paused"],
+  ];
+
+  it("przywróć i cofnij tego samego dnia zostawia pierwotną pauzę", async () => {
+    const b = zNawykami(0, { wersje: zArchiwum() });
+    expect(await setHabitArchived(NAWYK, false)).toEqual({ ok: true });
+    expect(wersje(b)).toEqual([...PIERWOTNE, ["2026-11-18", "daily"]]);
+    expect(await setHabitArchived(NAWYK, true)).toEqual({ ok: true });
+    expect(wersje(b)).toEqual(PIERWOTNE);
+    expect(revalidatePath).toHaveBeenCalledWith("/nawyki/archiwum");
+  });
+
+  it("nawyk z dzisiejszą wersją bez wcześniejszej pauzy: harmonogram przechodzi na wczoraj", async () => {
+    const b = zNawykami(0, { wersje: [wersja(NAWYK, "2026-11-18")] });
+    await setHabitArchived(NAWYK, true);
+    expect(wersje(b)).toEqual([
+      ["2026-11-17", "daily"],
+      ["2026-11-18", "paused"],
+    ]);
+    await setHabitArchived(NAWYK, false);
+    expect(wersje(b)).toEqual([["2026-11-17", "daily"]]);
+  });
+
+  it("„Przywróć” z fitToday przy pełnej liście chowa z Dziś, a „Cofnij” oddaje poprzedni stan", async () => {
+    const b = zNawykami(5, { wersje: zArchiwum() });
+    expect(await setHabitArchived(NAWYK, false, { fitToday: true })).toEqual({
+      ok: true,
+      hiddenFromToday: true,
+    });
+    expect(nawyk(b).show_on_today).toBe(false);
+    expect(await setHabitArchived(NAWYK, true, { showOnToday: true })).toEqual({
+      ok: true,
+    });
+    expect(nawyk(b).show_on_today).toBe(true);
+    expect(wersje(b)).toEqual(PIERWOTNE);
+  });
+
+  it("„Cofnij” po archiwizacji (bez fitToday) oddaje nawyk na Dziś mimo pełnej listy", async () => {
+    const b = zNawykami(6);
+    await setHabitArchived(NAWYK, true);
+    expect(await setHabitArchived(NAWYK, false)).toEqual({ ok: true });
+    expect(nawyk(b).show_on_today).toBe(true);
+  });
+
+  it("przywrócenie nie włączy Dziś ponad limit", async () => {
+    const b = zNawykami(5, { naDzis: false, wersje: zArchiwum() });
+    expect(await setHabitArchived(NAWYK, false, { showOnToday: true })).toEqual(
+      { ok: false, message: PELNA },
+    );
+    expect(wersje(b)).toEqual(PIERWOTNE);
+  });
+
+  it("błąd zapisu Dziś po przywróceniu: ponowienie dokańcza", async () => {
+    const b = zNawykami(5, { wersje: zArchiwum() });
+    b.bledy.add("habits.update");
+    expect(await setHabitArchived(NAWYK, false, { fitToday: true })).toEqual({
+      ok: false,
+      message: BLAD,
+    });
+    b.bledy.clear();
+    expect(await setHabitArchived(NAWYK, false, { fitToday: true })).toEqual({
+      ok: true,
+      hiddenFromToday: true,
+    });
+    expect(nawyk(b).show_on_today).toBe(false);
   });
 });

@@ -246,7 +246,11 @@ describe("HabitDetail", () => {
     expect(screen.getByText("Nowsza notatka")).toBeInTheDocument();
     const pole = screen.getByPlaceholderText("Dodaj notatkę");
     await userEvent.type(pole, "  Mocny trening  {Enter}");
-    expect(addHabitNote).toHaveBeenCalledWith("h1", "Mocny trening");
+    expect(addHabitNote).toHaveBeenCalledWith(
+      "h1",
+      dane().today,
+      "Mocny trening",
+    );
     await waitFor(() => expect(pole).toHaveValue(""));
   });
 

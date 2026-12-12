@@ -2,7 +2,9 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { saveActivity, saveRun, createBlock, refresh, push, planGymSession, openGymLog } = vi.hoisted(() => ({
+const { createHabit, saveSleepLog, saveActivity, saveRun, createBlock, refresh, push, planGymSession, openGymLog } = vi.hoisted(() => ({
+  createHabit: vi.fn(),
+  saveSleepLog: vi.fn(),
   saveActivity: vi.fn(),
   saveRun: vi.fn(),
   createBlock: vi.fn(),
@@ -15,7 +17,7 @@ vi.mock("@/features/sport/activity-actions", () => ({ saveActivity }));
 vi.mock("@/features/sport/actions", () => ({ saveRun, planGymSession }));
 vi.mock("@/features/sport/gym-actions", () => ({ openGymLog }));
 vi.mock("@/features/calendar/actions", () => ({ createBlock }));
-vi.mock("@/features/habits/actions", () => ({ createHabit: vi.fn(), saveSleepLog: vi.fn() }));
+vi.mock("@/features/habits/actions", () => ({ createHabit, saveSleepLog }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/features/plan/limits", () => ({ showLimit: vi.fn() }));
@@ -109,6 +111,25 @@ describe("QuickAddDialog", () => {
     await userEvent.type(pole(), "siłownia dziś{Enter}");
     expect(openGymLog).toHaveBeenCalledWith({ date: "2026-11-17", start: undefined, templateId: undefined });
     expect(planGymSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("szybki sen zachowuje pobudki", async () => {
+    saveSleepLog.mockResolvedValue({ ok: true });
+    const wpis = { date: "2026-11-17", sleptAt: "23:00", wokeAt: "06:30", feeling: 4, tags: ["Stres"], note: "x", wakeups: 2 };
+    render(<QuickAddDialog {...props} sleepLogs={[wpis]} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "sen 23:40–7:10{Enter}");
+    expect(saveSleepLog).toHaveBeenCalledWith({ ...wpis, sleptAt: "23:40", wokeAt: "07:10" });
+  });
+
+  it("nawyk przy pełnej liście na Dziś zapisuje się bez niej i toast o tym mówi", async () => {
+    createHabit.mockResolvedValue({ ok: true, id: "n", hiddenFromToday: true });
+    render(<QuickAddDialog {...props} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "nawyk joga{Enter}");
+    expect(createHabit).toHaveBeenCalledWith(expect.objectContaining({ showOnToday: true }), { fitToday: true });
+    expect(toast.success).toHaveBeenCalledWith(expect.any(String), {
+      duration: 6000,
+      description: "Bez ekranu Dziś: jest tam już 5 nawyków.",
+    });
   });
 
   it("puste pole: bez „Rozpoznane”, „Dodaj” wyłączony, pełny formularz przekazuje typ", async () => {

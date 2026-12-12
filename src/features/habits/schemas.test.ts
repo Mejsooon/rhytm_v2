@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { habitInputSchema, sleepInputSchema, SLEEP_TAGS } from "./schemas";
+import {
+  habitInputSchema,
+  sleepInputSchema,
+  SLEEP_TAGS,
+  TAG_LABELS,
+} from "./schemas";
 
 const nawyk = {
   name: "Czytanie",
@@ -18,6 +23,14 @@ const sen = {
 };
 
 describe("habitInputSchema", () => {
+  it("ikona i kolor tylko z listy", () => {
+    const ok = (o: object) =>
+      habitInputSchema.safeParse({ ...nawyk, ...o }).success;
+    expect(ok({ icon: "water", color: "lupek" })).toBe(true);
+    expect(ok({ icon: "rakieta" })).toBe(false);
+    expect(ok({ color: "#fff" })).toBe(false);
+  });
+
   it("odrzuca pustą nazwę", () => {
     expect(habitInputSchema.safeParse({ ...nawyk, name: "   " }).success).toBe(
       false,
@@ -98,18 +111,38 @@ describe("habitInputSchema", () => {
 });
 
 describe("sleepInputSchema", () => {
+  it("pobudki: 0–9, null albo pominięte", () => {
+    const ok = (wakeups: unknown) =>
+      sleepInputSchema.safeParse({ ...sen, wakeups }).success;
+    expect([0, 9, null, undefined].map(ok)).toEqual([true, true, true, true]);
+    expect([-1, 10, 1.5, "2"].map(ok)).toEqual([false, false, false, false]);
+  });
+
   it("przyjmuje poprawny wpis", () => {
     expect(sleepInputSchema.safeParse(sen).success).toBe(true);
   });
 
-  it("odrzuca nieznany tag, przyjmuje wszystkie 5 stałych", () => {
+  it("odrzuca nieznany tag, przyjmuje wszystkie stałe i każdy ma podpis", () => {
     expect(
       sleepInputSchema.safeParse({ ...sen, tags: ["Pizza"] }).success,
     ).toBe(false);
     expect(
       sleepInputSchema.safeParse({ ...sen, tags: [...SLEEP_TAGS] }).success,
     ).toBe(true);
-    expect(SLEEP_TAGS).toHaveLength(5);
+    // Wartości w bazie zostają, zmienia się tylko podpis
+    expect(SLEEP_TAGS.map((t) => TAG_LABELS[t])).toEqual([
+      "Kawa po 16:00",
+      "Ekran w łóżku",
+      "Trening wieczorem",
+      "Alkohol",
+      "Stres",
+      "Późny posiłek",
+    ]);
+    expect(SLEEP_TAGS.slice(0, 3)).toEqual([
+      "Kawa po 16",
+      "Ekran w łóżku",
+      "Trening",
+    ]);
   });
 
   it("odrzuca równe godziny z właściwym komunikatem", () => {
