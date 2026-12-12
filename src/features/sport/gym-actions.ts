@@ -8,6 +8,7 @@ import type { z } from "zod";
 
 import { todayIso } from "@/components/controls/calendar-math";
 import { minutesNow } from "@/features/calendar/load-calendar";
+import { addDays } from "@/features/calendar/view-range";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
@@ -110,23 +111,33 @@ export async function openGymLog(input: z.input<typeof gymLogInputSchema>): Prom
     return null;
   }
 
-  // Sesja, która zajmuje dany dzień szablonu (szkic, plan, niezrobiony albo zrobiony trening)
-  const sesjaDnia = (templateId: string, dzien: string) =>
-    supabase
-      .from("sport_sessions")
-      .select("id, template_id, skipped_at, draft, completed")
-      .eq("user_id", userId)
-      .eq("template_id", templateId)
-      .eq("template_date", dzien)
-      .maybeSingle();
-
   if (!dane.occurrenceDate) {
     if (dane.templateId) {
-      // Niezakończony trening tego szablonu z tego dnia zamiast drugiego obok: inaczej plan zostałby niezrobiony
-      const { data: zDnia, error: bladDnia } = await sesjaDnia(dane.templateId, dane.date);
+      // Niezakończony trening tego szablonu zamiast drugiego obok: inaczej plan zostałby niezrobiony. Najpierw ten,
+      // który stoi tego dnia (też przeniesiony albo skopiowany), potem plan tego dnia przeniesiony gdzie indziej.
+      const { data: otwarte, error: bladDnia } = await supabase
+        .from("sport_sessions")
+        .select("id, template_id, start_local, skipped_at, draft")
+        .eq("user_id", userId)
+        .eq("template_id", dane.templateId)
+        .eq("completed", false)
+        .or(`template_date.eq.${dane.date},and(start_local.gte.${dane.date},start_local.lt.${addDays(dane.date, 1)})`)
+        .order("start_local", { ascending: true });
       if (bladDnia) return { ok: false, message: BLAD_ZAPISU };
-      if (zDnia && !zDnia.completed) {
+      const tegoDnia = (otwarte ?? []).filter((s) => s.start_local.slice(0, 10) === dane.date);
+      const zDnia = tegoDnia.find((s) => !s.skipped_at) ?? tegoDnia[0] ?? otwarte?.[0];
+      if (zDnia) {
         if (!(await serieDoPlanu(supabase, userId, zDnia))) return { ok: false, message: BLAD_ZAPISU };
+        if (zDnia.draft) {
+          // Pusty szkic sprzed kilku godzin dostaje nowy termin, a dzień planu zostaje
+          const wpisane = await sesjeZWpisanymi(supabase, userId, [zDnia.id]);
+          if (!wpisane) return { ok: false, message: BLAD_ZAPISU };
+          if (!wpisane.has(zDnia.id)) {
+            const { error: bladTerminu } = await supabase.from("sport_sessions").update(termin).eq("id", zDnia.id).eq("user_id", userId).eq("draft", true);
+            if (bladTerminu) return { ok: false, message: BLAD_ZAPISU };
+            odswiez();
+          }
+        }
         return { ok: true, id: zDnia.id };
       }
     }
@@ -143,7 +154,13 @@ export async function openGymLog(input: z.input<typeof gymLogInputSchema>): Prom
   let { data: nowa, error } = await wstaw(dane.occurrenceDate ?? null);
   if (error?.code === "23505" && dane.templateId && dane.occurrenceDate) {
     // To wystąpienie ma już sesję (szkic, plan albo zrobiony trening)
-    const { data: istniejaca, error: bladOdczytu } = await sesjaDnia(dane.templateId, dane.occurrenceDate);
+    const { data: istniejaca, error: bladOdczytu } = await supabase
+      .from("sport_sessions")
+      .select("id, template_id, skipped_at, draft, completed")
+      .eq("user_id", userId)
+      .eq("template_id", dane.templateId)
+      .eq("template_date", dane.occurrenceDate)
+      .maybeSingle();
     if (bladOdczytu || !istniejaca) return { ok: false, message: BLAD_ZAPISU };
     if (!istniejaca.draft && istniejaca.completed) {
       // Zrobiony trening z tego wystąpienia zostaje; drugi tego dnia to osobny wpis bez dnia planu

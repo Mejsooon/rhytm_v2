@@ -62,6 +62,26 @@ beforeEach(() => {
   for (const a of [...Object.values(akcje), ...Object.values(gym)]) a.mockResolvedValue({ ok: true, id: SESJA });
 });
 
+describe("termin z adresu", () => {
+  const zAdresu = { date: "2026-11-18", start: "09:00" };
+  const termin = () => ["Data", "Start"].map((n) => (screen.getByRole("textbox", { name: n }) as HTMLInputElement).value);
+
+  it("plan otwarty z wpisaną godziną pokazuje ją i dopiero zapis ją wysyła", async () => {
+    const d = szkic();
+    d.session = { ...d.session, draft: false };
+    render(<GymView data={d} initial={zAdresu} />);
+    expect(termin()).toEqual(["18.11.2026", "09:00"]);
+    await userEvent.click((await otworzZapis()).getByRole("button", { name: "Zapisz trening" }));
+    await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalledWith(SESJA, expect.objectContaining(zAdresu)));
+  });
+
+  it("edycja zrobionego treningu nie bierze terminu z adresu", async () => {
+    render(<GymView data={zakonczony()} initial={zAdresu} />);
+    await userEvent.click(przycisk("Edytuj"));
+    expect(termin()[0]).toBe("19.11.2026");
+  });
+});
+
 describe("serie", () => {
   it("zapis czeka na serię w toku i jej nie gubi", async () => {
     let odpowiedz!: (v: { ok: true }) => void;

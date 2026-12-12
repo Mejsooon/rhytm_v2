@@ -82,10 +82,13 @@ const dzienMiesiaca = (iso: string) => `${Number(iso.slice(8, 10))}.${iso.slice(
 
 export function GymLog({
   data,
+  initial = null,
   onDone,
   onCancelled,
 }: {
   data: WorkoutData;
+  // Data i start wpisane przed otwarciem, zamiast tych z planu
+  initial?: { date: string; start: string } | null;
   // Trening zapisany albo „Gotowe”
   onDone: () => void;
   // Po „Anuluj”, tuż przed wyjściem na Sport
@@ -107,8 +110,11 @@ export function GymLog({
   const minutySesji = session.end_local
     ? Math.round((Date.parse(`${session.end_local}Z`) - Date.parse(`${session.start_local}Z`)) / 60000)
     : estimateMinutes(data.templateItems);
-  const [dataTxt, setDataTxt] = useState(() => dataPelna(dzienSesji > data.today ? data.today : dzienSesji));
-  const [startTxt, setStartTxt] = useState(startSesji);
+  const [dataTxt, setDataTxt] = useState(() => {
+    const dzien0 = initial?.date ?? dzienSesji;
+    return dataPelna(dzien0 > data.today ? data.today : dzien0);
+  });
+  const [startTxt, setStartTxt] = useState(initial?.start ?? startSesji);
   // null = nikt nie zmienił, więc po zmianie szablonu idzie za czasem z bazy
   const [czasWpisany, setCzasWpisany] = useState<string | null>(null);
   const czasTxt = czasWpisany ?? gmm(minutySesji);

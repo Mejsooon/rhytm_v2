@@ -159,7 +159,7 @@ describe("openGymLog", () => {
 
   it("z marszu bierze pusty szkic tego szablonu z nową datą, a szkicu z seriami nie rusza", async () => {
     const zmiana = fakeTable({ data: [{ id: INNA }] });
-    tables.sport_sessions = [fakeTable({ single: null }), fakeTable({ data: [{ id: SESJA }, { id: INNA }] }), zmiana];
+    tables.sport_sessions = [fakeTable({ data: [] }), fakeTable({ data: [{ id: SESJA }, { id: INNA }] }), zmiana];
     tables.gym_sets = fakeTable({ data: [{ session_id: SESJA, done: true, weight_kg: null, reps: 8, duration_s: null, distance_km: null }] });
     expect(await openGymLog({ date: "2026-11-18", start: "09:00", templateId: SZABLON })).toEqual({ ok: true, id: INNA });
     expect(zmiana.update).toHaveBeenCalledWith({ title: "Push", start_local: "2026-11-18T09:00:00", end_local: "2026-11-18T09:20:00", template_date: null });
@@ -189,33 +189,67 @@ describe("openGymLog", () => {
   describe("szablon bez wystąpienia („Dodaj trening”)", () => {
     const otworz = () => openGymLog({ date: "2026-11-17", templateId: SZABLON });
 
-    it.each([
-      ["plan", { skipped_at: null, draft: false }],
-      ["szkic z seriami", { skipped_at: null, draft: true }],
-    ])("%s tego dnia wraca zamiast drugiego treningu", async (_n, stan) => {
-      const odczyt = fakeTable({ single: { id: INNA, template_id: SZABLON, completed: false, ...stan } });
-      tables.sport_sessions = odczyt;
-      expect(await otworz()).toEqual({ ok: true, id: INNA });
-      expect(odczyt.eq).toHaveBeenCalledWith("user_id", "u1");
-      expect(odczyt.eq).toHaveBeenCalledWith("template_id", SZABLON);
-      expect(odczyt.eq).toHaveBeenCalledWith("template_date", "2026-11-17");
-      expect(odczyt.insert).not.toHaveBeenCalled();
-      expect(odczyt.update).not.toHaveBeenCalled();
+    const PRZENIESIONY = "b1000000-0000-4000-8000-000000000003";
+    const sesja = (id: string, start_local: string, p: object = {}) => ({ id, template_id: SZABLON, start_local, skipped_at: null, draft: false, ...p });
+    const DZIS = "2026-11-17T17:00:00";
+    const bezNowego = () => {
+      expect(tabela("sport_sessions").insert).not.toHaveBeenCalled();
+      expect(tabela("sport_sessions").update).not.toHaveBeenCalled();
       expect(tabela("gym_sets").insert).not.toHaveBeenCalled();
+    };
+
+    it.each([
+      ["z tego dnia", "2026-11-17"],
+      ["przeniesiony na ten dzień", "2026-11-16"],
+      ["skopiowany", null],
+    ])("plan %s wraca bez zmian zamiast drugiego treningu", async (_n, template_date) => {
+      tables.sport_sessions = fakeTable({ data: [sesja(INNA, DZIS, { template_date })] });
+      expect(await otworz()).toEqual({ ok: true, id: INNA });
+      const t = tabela("sport_sessions");
+      expect(t.eq).toHaveBeenCalledWith("user_id", "u1");
+      expect(t.eq).toHaveBeenCalledWith("template_id", SZABLON);
+      expect(t.eq).toHaveBeenCalledWith("completed", false);
+      expect(t.or).toHaveBeenCalledWith("template_date.eq.2026-11-17,and(start_local.gte.2026-11-17,start_local.lt.2026-11-18)");
+      bezNowego();
+    });
+
+    it("plan tego dnia przeniesiony na inny dzień też wraca", async () => {
+      tables.sport_sessions = fakeTable({ data: [sesja(INNA, "2026-11-20T17:00:00")] });
+      expect(await otworz()).toEqual({ ok: true, id: INNA });
+      bezNowego();
+    });
+
+    it("trening stojący tego dnia wygrywa z przeniesionym na inny dzień, a niepominięty z pominiętym", async () => {
+      const stad = sesja(INNA, "2026-11-16T17:00:00");
+      tables.sport_sessions = fakeTable({ data: [stad, sesja(PRZENIESIONY, DZIS)] });
+      expect(await otworz()).toEqual({ ok: true, id: PRZENIESIONY });
+      const pominiety = sesja(INNA, "2026-11-17T08:00:00", { skipped_at: "2026-11-17T09:00:00Z" });
+      tables.sport_sessions = fakeTable({ data: [pominiety, sesja(PRZENIESIONY, DZIS), sesja(SESJA, "2026-11-17T19:00:00")] });
+      expect(await otworz()).toEqual({ ok: true, id: PRZENIESIONY });
+    });
+
+    it("szkic z seriami wraca bez zmian, a pusty dostaje nowy termin i zachowuje dzień planu", async () => {
+      tables.sport_sessions = fakeTable({ data: [sesja(INNA, DZIS, { draft: true })] });
+      tables.gym_sets = fakeTable({ data: [{ session_id: INNA, done: false, weight_kg: 60, reps: null, duration_s: null, distance_km: null }] });
+      expect(await otworz()).toEqual({ ok: true, id: INNA });
+      bezNowego();
+      tables.gym_sets = fakeTable({ data: [] });
+      expect(await openGymLog({ date: "2026-11-17", start: "09:00", templateId: SZABLON })).toEqual({ ok: true, id: INNA });
+      expect(tabela("sport_sessions").update).toHaveBeenCalledWith({ start_local: "2026-11-17T09:00:00", end_local: "2026-11-17T09:20:00" });
+      expect(tabela("sport_sessions").eq).toHaveBeenCalledWith("draft", true);
     });
 
     it("niezrobiony tego dnia wraca z seriami szablonu", async () => {
-      tables.sport_sessions = fakeTable({ single: { id: INNA, template_id: SZABLON, completed: false, skipped_at: "2026-11-17T20:00:00Z", draft: false } });
+      tables.sport_sessions = fakeTable({ data: [sesja(INNA, DZIS, { skipped_at: "2026-11-17T20:00:00Z" })] });
       expect(await otworz()).toEqual({ ok: true, id: INNA });
       expect(vi.mocked(tabela("gym_sets").insert).mock.calls[0][0]).toHaveLength(4);
       expect(tabela("sport_sessions").insert).not.toHaveBeenCalled();
     });
 
-    it("zrobiony tego dnia: powstaje osobny szkic bez dnia planu", async () => {
-      const nowy = fakeTable({ data: [], single: { id: SESJA } });
-      tables.sport_sessions = [fakeTable({ single: { id: INNA, template_id: SZABLON, completed: true, skipped_at: null, draft: false } }), nowy];
+    it("bez niezakończonego treningu tego dnia (zrobiony albo żaden) powstaje osobny szkic bez dnia planu", async () => {
+      tables.sport_sessions = fakeTable({ data: [], single: { id: SESJA } });
       expect(await otworz()).toEqual({ ok: true, id: SESJA });
-      expect(nowy.insert).toHaveBeenCalledWith(expect.objectContaining({ template_id: SZABLON, template_date: null, draft: true }));
+      expect(tabela("sport_sessions").insert).toHaveBeenCalledWith(expect.objectContaining({ template_id: SZABLON, template_date: null, draft: true }));
     });
 
     it("błąd odczytu niczego nie tworzy", async () => {

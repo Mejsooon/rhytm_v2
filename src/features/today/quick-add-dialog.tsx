@@ -154,7 +154,8 @@ export function QuickAddDialog({
         if (!planSilowni) {
           const wpis = await openGymLog({ date: p.date, start: p.startMin === null ? undefined : gg(p.startMin), templateId: p.template?.id });
           if (wpis.ok && wpis.id) {
-            router.push(`/sport/trening/${wpis.id}`);
+            // Może wrócić istniejący plan z inną godziną: wpis pokazuje tę wpisaną
+            router.push(`/sport/trening/${wpis.id}${p.startMin === null ? "" : `?data=${p.date}&godzina=${gg(p.startMin)}`}`);
             onClose();
             return;
           }

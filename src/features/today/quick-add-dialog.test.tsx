@@ -92,7 +92,7 @@ describe("QuickAddDialog", () => {
     render(<QuickAddDialog {...props} />);
     await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "siłownia dziś 9:00{Enter}");
     expect(openGymLog).toHaveBeenCalledWith({ date: "2026-11-17", start: "09:00", templateId: undefined });
-    expect(push).toHaveBeenCalledWith("/sport/trening/wpis");
+    expect(push).toHaveBeenCalledWith("/sport/trening/wpis?data=2026-11-17&godzina=09:00");
     expect(planGymSession).not.toHaveBeenCalled();
   });
 
