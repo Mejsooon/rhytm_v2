@@ -1,610 +1,432 @@
 "use client";
 
-// Szczegóły nawyku na komputerze (NWHabitDetail.dc.html): okruszki, karta skuteczności, klikalny kalendarz,
-// notatki i zwijana historia harmonogramu.
-import { useState } from "react";
-import { toast } from "sonner";
+// Szczegóły nawyku (CMHabitDetail): nagłówek z zakresem, odczyt czterech liczb, miesiąc z panelem dnia, notatki,
+// a po prawej następny raz, 8 tygodni i harmonogram. Tu jest cały stan: widoczny dzień, okna i komunikaty z „Cofnij”.
+import { useRef, useState } from "react";
 import Link from "next/link";
-import {
-  BellIcon,
-  CalendarIcon,
-  PenLineIcon,
-  EllipsisIcon,
-} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Ellipsis, PenLine } from "lucide-react";
+import { toast } from "sonner";
 
-import {
-  Button,
-  KpiStrip,
-  Segment,
-  StatusBadge,
-  ActionPopover,
-  MENU_ITEM,
-  MENU_ITEM_DANGER,
-  type KpiItem,
-} from "@/components/controls";
-import { DNI_PELNE, MIESIACE_DOP } from "@/features/calendar/pl";
-import { rowsForm } from "@/features/pages/rows-label";
-import { formatDatePl } from "@/components/controls/calendar-math";
-import { addDays } from "@/features/calendar/view-range";
-import { formatClockTime } from "@/lib/time/timezones";
-import { DeleteHabitDialog } from "./delete-habit-dialog";
+import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { addDays } from "@/features/calendar/view-range";
 import { NotificationBell } from "@/features/notifications/inbox";
+import { showLimit } from "@/features/plan/limits";
+import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
+import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
+import { Wynik, Znaczek } from "@/features/sport/sport-readouts";
+import { useSportClock } from "@/features/sport/use-sport-clock";
+import { formatClockTime } from "@/lib/time/timezones";
+import { cn } from "@/lib/utils";
+import { addHabitNote, deleteHabitNote, setHabitArchived, setHabitPinned, undoHabitArchive } from "./actions";
+import { DeleteHabitDialog } from "./delete-habit-dialog";
+import { HabitDayPanel, STAN_DNIA, type HabitNote } from "./habit-day-panel";
+import { dayState } from "./habit-day-toggle";
+import { LastWeeks, NextTime, ScheduleTimeline } from "./habit-detail-side";
 import { HabitDialog } from "./habit-dialog";
+import { HabitIcon } from "./habit-icon";
 import { HabitMonth } from "./habit-month";
 import { HabitNotes } from "./habit-notes";
+import { formatQty } from "./habit-qty-popover";
 import type { HabitDetailData } from "./load-habits";
 import {
+  activeVersion,
   archivedSince,
-  habitColor,
-  habitInitials,
-  isPlanned,
-  scheduleOn,
-  weeklyRates,
+  canCheck,
   currentStreak,
-  longestStreak,
-  successRate30,
+  isPlanned,
+  linkOn,
+  monthDayState,
+  recordStreak,
+  scheduleOn,
+  successRate,
+  TODAY_LIMIT,
   totalChecks,
 } from "./model";
-import { cn } from "@/lib/utils";
-import { setHabitArchived, setHabitPinned, undoHabitArchive } from "./actions";
-import { useHabitsStore } from "./use-habits-store";
-import { describeSchedule, streakLabel } from "./text";
-import { showLimit } from "@/features/plan/limits";
+import { describeSchedule, longDate, longRange, shortDate, streakUnit } from "./text";
+import { useHabitsStore, type DayValue } from "./use-habits-store";
 
-// „12 dni” → wartość „12” i jednostka „dni” (jednostka mniejszą czcionką jak „razy” w makiecie)
-function wartoscSerii(seria: { value: number; unit: "days" | "weeks" }) {
-  const [wartosc, ...jednostka] = streakLabel(seria).split(" ");
-  return { wartosc, jednostka: jednostka.join(" ") };
-}
+const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
+const OKRUSZEK = "rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus";
+const POZYCJA = "rounded-[6px] px-2 py-1.5 text-[13px] leading-5 font-medium text-foreground focus:bg-black/[.04]";
+const PLAKIETKA = "inline-flex h-5 items-center rounded-[4px] px-1.5 text-[10.5px] font-medium tracking-[.04em] normal-case";
+const ZAKRESY = [
+  [7, "7 dni"],
+  [30, "30 dni"],
+  ["all", "Od początku"],
+] as const;
 
 export function HabitDetail({ data }: { data: HabitDetailData }) {
+  const { today, weekStart, clock, series } = data;
   const habit = data.habits[0];
-  const [edycja, setEdycja] = useState(false);
-  const [usuwanie, setUsuwanie] = useState(false);
-  const [menu, setMenu] = useState(false);
-  const [zakres, setZakres] = useState<"30" | "all">("30");
-  const [historiaOtwarta, setHistoriaOtwarta] = useState(false);
-  // Odhaczenia z optymistycznymi zmianami (klik w kalendarzu); błąd zapisu cofa zmianę i pokazuje toast
-  const { checks, toggle } = useHabitsStore(data);
-  const zArchiwum = archivedSince(habit, data.today) !== null;
+  const { push } = useRouter();
+  const undoToast = useUndoToast();
+  // Tylko odświeżenie po północy, żeby wczoraj nie zostało „dziś”
+  useSportClock({ today, nowMin: data.nowMin, timezone: data.timezone });
+  const { checks, progress, save } = useHabitsStore(data);
+  const [zakres, setZakres] = useState<7 | 30 | "all">(30);
+  const [okno, setOkno] = useState<"edycja" | "usuwanie" | null>(null);
+  const menu = useRef<HTMLButtonElement>(null);
+  // Widoczny miesiąc i wybrany dzień; null = bieżący miesiąc i jego ostatni dzień z planu
+  const [widok, setWidok] = useState<{ month: string | null; date: IsoDate | null; moved: boolean }>({
+    month: null,
+    date: null,
+    moved: false,
+  });
+  // Usunięte notatki znikają od razu; błąd je przywraca
+  const [ukryte, setUkryte] = useState<string[]>([]);
+  const notes = data.notes.filter((n) => !ukryte.includes(n.id));
 
-  async function archiwizuj(czy: boolean) {
-    const wynik = await setHabitArchived(habit.id, czy).catch(() => null);
-    if (!wynik?.ok) {
-      if (!showLimit(wynik)) toast.error(wynik?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
-      return;
-    }
-    setUsuwanie(false);
-    toast.success(czy ? "Nawyk zarchiwizowany. Historia zostaje." : "Nawyk przywrócony.", {
-      action: {
-        label: "Cofnij",
-        onClick: async () => {
-          const cofniete = await undoHabitArchive(habit.id, wynik.undo).catch(() => null);
-          if (!cofniete?.ok && !showLimit(cofniete))
-            toast.error(cofniete?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
-        },
-      },
+  const miesiac = widok.month ?? today.slice(0, 7);
+  const ostatni = miesiac === today.slice(0, 7) ? today : addDays(`${addDays(`${miesiac}-28`, 4).slice(0, 7)}-01`, -1);
+  let dzien = widok.date;
+  for (let d = ostatni; dzien === null && d.slice(0, 7) === miesiac; d = addDays(d, -1)) {
+    if (canCheck(habit, d, today)) dzien = d;
+  }
+  const wybrany = dzien ?? ostatni;
+  const pokazDzien = (date: IsoDate) =>
+    setWidok((w) => ({ month: date.slice(0, 7), date, moved: w.moved || date.slice(0, 7) !== miesiac }));
+
+  const wArchiwum = archivedSince(habit, today) !== null;
+  const wersja = activeVersion(habit, today) ?? habit.schedules[0];
+  const harmonogram = wersja ? describeSchedule(wersja).replaceAll(", ", " · ") : "";
+  const poczatek = habit.schedules[0]?.validFrom;
+  const blok = wArchiwum ? undefined : series.find((s) => s.id === linkOn(habit, today)?.blockId);
+  const przypomnienie = habit.remindAt && formatClockTime(Number(habit.remindAt.slice(0, 2)), Number(habit.remindAt.slice(3, 5)), clock);
+
+  // Zmiana dnia od razu na całym ekranie; „Cofnij” oddaje poprzednie odhaczenie albo część ilości
+  function zmien(date: IsoDate, value: DayValue) {
+    const bylo = dayState(habit, checks, progress, date, today);
+    if (bylo.done === value.done && bylo.qty === value.qty) return;
+    const id = `${habit.id}|${date}`;
+    const zapisz = (v: DayValue) => void save(habit.id, date, v).then((ok) => !ok && toast.dismiss(id));
+    zapisz(value);
+    const stan = value.done
+      ? STAN_DNIA.done
+      : value.qty
+        ? `${formatQty(value.qty)} z ${formatQty(habit.goalQty ?? 0)} ${habit.goalUnit}`
+        : STAN_DNIA[monthDayState(habit, new Map(), date, today)];
+    toast(`${shortDate(date)}: ${stan}`, {
+      id,
+      // Odhaczenia spoza obecnego planu serwer nie przyjmie z powrotem
+      action: canCheck(habit, date, today) ? { label: "Cofnij", onClick: () => zapisz({ done: bylo.done, qty: bylo.qty }) } : undefined,
     });
   }
 
-  async function przypnij(czy: boolean) {
-    const wynik = await setHabitPinned(habit.id, czy).catch(() => null);
-    if (!wynik?.ok) {
-      if (!showLimit(wynik)) toast.error(wynik?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
+  async function dodajNotatke(date: IsoDate, tekst: string) {
+    const w = await addHabitNote(habit.id, date, tekst).catch(() => null);
+    if (!w?.ok) {
+      toast.error(w?.message ?? BLAD_ZAPISU);
+      return false;
     }
+    const { id } = w;
+    undoToast(`Dodano notatkę do ${longDate(date, today)}`, id ? () => deleteHabitNote(id) : undefined);
+    return true;
   }
 
-  const dniOdhaczone = checks.get(habit.id) ?? new Set<string>();
+  async function usunNotatke(n: HabitNote) {
+    setUkryte((u) => [...u, n.id]);
+    const w = await deleteHabitNote(n.id).catch(() => null);
+    if (!w?.ok) {
+      setUkryte((u) => u.filter((id) => id !== n.id));
+      toast.error(w?.message ?? BLAD_ZAPISU);
+      return;
+    }
+    undoToast(`Usunięto notatkę z ${shortDate(n.date)}`, () => addHabitNote(habit.id, n.date, n.text));
+  }
 
-  const obecnaSeria = currentStreak(habit, checks, data.today, data.weekStart);
-  const najdluzszaSeria = longestStreak(habit, checks, data.today, data.weekStart);
-  const seria = wartoscSerii(obecnaSeria);
-  const najdluzsza = wartoscSerii(najdluzszaSeria);
+  async function archiwizuj(czy: boolean) {
+    const w = await setHabitArchived(habit.id, czy, czy ? {} : { fitToday: true }).catch(() => null);
+    if (!w?.ok) {
+      if (!showLimit(w)) toast.error(w?.message ?? BLAD_ZAPISU);
+      return { ok: false };
+    }
+    const { undo, hiddenFromToday } = w;
+    undoToast(
+      czy
+        ? `Zarchiwizowano „${habit.name}”. Znajdziesz go w Archiwum.`
+        : `Przywrócono „${habit.name}”${hiddenFromToday ? `. Nie pokazujemy go na Dziś, bo jest tam już ${TODAY_LIMIT} nawyków.` : ""}`,
+      () => undoHabitArchive(habit.id, undo),
+    );
+    return { ok: true };
+  }
+
+  async function przypnij() {
+    const w = await setHabitPinned(habit.id, !habit.pinned).catch(() => null);
+    if (!w?.ok) return void toast.error(w?.message ?? BLAD_ZAPISU);
+    undoToast(habit.pinned ? "Odpięto z paska bocznego" : "Przypięto w pasku bocznym");
+  }
+
+  // Odczyt
+  const seria = currentStreak(habit, checks, today, weekStart);
+  const rekord = recordStreak(habit, checks, today, weekStart);
   const lacznie = totalChecks(habit.id, checks);
-
-  // Obowiązująca dziś wersja; gdy wszystkie są w przyszłości — pierwsza
-  const biezaca = scheduleOn(habit, data.today) ?? habit.schedules[0];
-  const pierwszaData = habit.schedules[0]?.validFrom;
-
-  // Podtytuł jako odznaki: harmonogram, przypomnienie (gdy włączone), „od” pierwszej wersji
-  const harmonogram = biezaca ? describeSchedule(biezaca) : "";
-  let przypomnienie: string | null = null;
-  let godzinaPrzypomnienia: string | null = null;
-  if (habit.remindAt) {
-    const [g, m] = habit.remindAt.split(":").map(Number);
-    godzinaPrzypomnienia = formatClockTime(g, m, data.clock);
-    przypomnienie = `przypomnienie ${godzinaPrzypomnienia}`;
-  }
-
-  // Skuteczność od początku: odhaczenia / oczekiwane od pierwszej wersji do dziś
-  // (dni z planu liczą się po 1, X/tydz. po X/7 na dzień — jak successRate30); odhaczenie poza planem
-  // (osierocone zmianą harmonogramu) się nie liczy, jak w successRate30; bez oczekiwanych → brak danych
-  let oczekiwaneOdPoczatku = 0;
-  let zrobioneOdPoczatku = 0;
-  for (let d = pierwszaData ?? data.today; pierwszaData && d <= data.today; d = addDays(d, 1)) {
-    const wersja = scheduleOn(habit, d);
-    if (wersja === null) continue;
-    const xNaTydzien = wersja.type === "times_per_week";
-    if (xNaTydzien) oczekiwaneOdPoczatku += (wersja.timesPerWeek ?? 0) / 7;
-    else if (isPlanned(habit, d)) oczekiwaneOdPoczatku++;
-    if (dniOdhaczone.has(d) && (xNaTydzien || isPlanned(habit, d))) zrobioneOdPoczatku++;
-  }
-  const skutecznoscOdPoczatku =
-    oczekiwaneOdPoczatku > 0
-      ? Math.min(100, Math.round((zrobioneOdPoczatku / oczekiwaneOdPoczatku) * 100))
-      : null;
-  const skutecznosc30 = successRate30(habit, checks, data.today);
-  const skutecznosc = zakres === "30" ? skutecznosc30 : skutecznoscOdPoczatku;
-  // Plakietka przy „Skuteczność”: zmiana względem poprzednich 30 dni albo „od początku”
-  const poprzednie30 = successRate30(habit, checks, addDays(data.today, -30));
-  let plakietka: { tekst: string; klasy: string } | null = null;
-  if (zakres === "all") {
-    plakietka = { tekst: "od początku", klasy: "bg-subtle text-[#52525b]" };
-  } else if (skutecznosc30 !== null && poprzednie30 !== null) {
-    const roznica = skutecznosc30 - poprzednie30;
-    plakietka = {
-      tekst: `${roznica > 0 ? "+" : roznica < 0 ? "−" : ""}${Math.abs(roznica)} pkt vs wcześniej`,
-      klasy:
-        roznica > 0
-          ? "bg-[#e3ede5] text-brand-foreground"
-          : roznica < 0
-            ? "bg-warning-soft text-warning-foreground"
-            : "bg-subtle text-[#52525b]",
-    };
-  }
-
-  // W tym miesiącu: odhaczone i pominięte (zaplanowane do wczoraj bez odhaczenia)
-  let zrobioneWMiesiacu = 0;
-  let pominieteWMiesiacu = 0;
-  for (let d = `${data.today.slice(0, 7)}-01`; d <= data.today; d = addDays(d, 1)) {
-    if (dniOdhaczone.has(d)) zrobioneWMiesiacu++;
-    else if (d < data.today && isPlanned(habit, d)) pominieteWMiesiacu++;
-  }
-  const formaPominietych = rowsForm(pominieteWMiesiacu);
-  const pominieteTekst = `${pominieteWMiesiacu} ${formaPominietych === "one" ? "pominięty" : formaPominietych === "few" ? "pominięte" : "pominiętych"}`;
-
-  // Tygodnie od startu (01.10 → 17.11 = 48 dni = 7 tygodni); start w przyszłości → 0 (bez plakietki)
-  const tygodnieOdStartu = pierwszaData
-    ? Math.max(0, Math.ceil(((Date.parse(data.today) - Date.parse(pierwszaData)) / 86_400_000 + 1) / 7))
-    : 0;
-  const formaTygodni = rowsForm(tygodnieOdStartu);
-
-  // „Nowy rekord” (makieta: streak > poprzedni rekord): rekord sprzed obecnej serii liczymy z odhaczeń
-  // bez tych, które tworzą obecną serię; plakietka tylko przy serii ≥ 3 („w formie”) ostro dłuższej od niego
-  const bezObecnejSerii = new Set(dniOdhaczone);
-  if (obecnaSeria.unit === "days") {
-    // seria dzienna = ostatnie N odhaczonych dni z planu
-    const dniSerii = [...dniOdhaczone].filter((d) => d <= data.today && isPlanned(habit, d)).sort().reverse();
-    for (const d of dniSerii.slice(0, obecnaSeria.value)) bezObecnejSerii.delete(d);
-  } else {
-    // seria tygodniowa = ostatnie N tygodni ze spełnionym celem
-    let doUsuniecia = obecnaSeria.value;
-    const wszystkieTygodnie = weeklyRates(habit, checks, data.today, data.weekStart, tygodnieOdStartu + 1);
-    for (const t of [...wszystkieTygodnie].reverse()) {
-      if (doUsuniecia === 0) break;
-      if (t.target === 0 || t.done < t.target) continue;
-      for (const d of dniOdhaczone) if (d >= t.from && d <= addDays(t.from, 6)) bezObecnejSerii.delete(d);
-      doUsuniecia--;
+  const skutecznosc = successRate(habit, checks, today, zakres);
+  let dniZPlanu = 0;
+  let tri: Parameters<typeof Znaczek>[0]["tri"] | undefined;
+  if (zakres !== "all") {
+    for (let i = 0; i < zakres; i++) if (isPlanned(habit, addDays(today, -i))) dniZPlanu++;
+    const poprzednio = successRate(habit, checks, addDays(today, -zakres), zakres);
+    // Nieodhaczony dzisiejszy plan zaniża wynik, więc spadek pokazujemy dopiero po nim (jak „Ten tydzień” na pulpicie)
+    const wToku = isPlanned(habit, today) && !checks.get(habit.id)?.has(today);
+    const roznica = skutecznosc === null || poprzednio === null ? 0 : skutecznosc - poprzednio;
+    if (roznica > 0 || (roznica < 0 && !wToku)) {
+      tri = {
+        dir: roznica > 0 ? "up" : "dn",
+        h: `${roznica > 0 ? "+" : "−"}${Math.abs(roznica)} pkt ${roznica > 0 ? "więcej" : "mniej"} niż w poprzednich ${zakres} dniach`,
+        d: `Teraz ${skutecznosc}%, w poprzednich ${zakres} dniach ${poprzednio}%.`,
+      };
     }
   }
-  const poprzedniRekord = longestStreak(
-    habit,
-    new Map([[habit.id, bezObecnejSerii]]),
-    data.today,
-    data.weekStart,
-  ).value;
-  const nowyRekord = obecnaSeria.value >= 3 && obecnaSeria.value > poprzedniRekord;
-
-  // 3 kafelki (makieta bez „Skuteczność”, ta jest w pierścieniu)
-  const kafelki: KpiItem[] = [
+  // Dwa ostatnie miesiące; poprzedni tylko, gdy nawyk już wtedy był
+  const daty = [...(checks.get(habit.id) ?? [])];
+  const miesiace = [addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7), today.slice(0, 7)]
+    .filter((m, i) => i === 1 || (poczatek && m >= poczatek.slice(0, 7)))
+    .map((m) => `${MIESIACE[Number(m.slice(5)) - 1].slice(0, 3)} ${daty.filter((d) => d.startsWith(m)).length}`);
+  const odPoczatku = poczatek ? `od ${longDate(poczatek, today)}` : "";
+  const odczyt = [
     {
-      label: "Obecna seria",
-      value: seria.wartosc,
-      unit: seria.jednostka,
-      delta: obecnaSeria.value >= 3 ? "w formie" : "odbuduj",
-      tone: obecnaSeria.value >= 3 ? "up" : "dn",
+      k: "Seria",
+      v: String(seria.value),
+      u: streakUnit(wersja?.type, seria.value),
+      d: harmonogram,
+      sub: wersja?.type === "times_per_week" ? "z rzędu ze spełnionym celem" : "z rzędu w dni z planu",
     },
     {
-      label: "Najdłuższa seria",
-      value: najdluzsza.wartosc,
-      unit: najdluzsza.jednostka,
-      ...(nowyRekord ? { delta: "nowy rekord", tone: "up" as const } : { tone: "eq" as const }),
+      k: "Skuteczność",
+      v: skutecznosc === null ? "—" : String(skutecznosc),
+      u: skutecznosc === null ? "" : "%",
+      tri,
+      d: zakres === "all" ? odPoczatku : "",
+      sub:
+        zakres === "all"
+          ? "od początku śledzenia"
+          : skutecznosc === null
+            ? "bez dni z planu w tym czasie"
+            : `ostatnie ${zakres} dni${scheduleOn(habit, today)?.type === "times_per_week" ? "" : `, ${dniZPlanu} z planu`}`,
     },
-    zakres === "30"
-      ? biezaca?.type === "times_per_week"
-        ? { label: "W tym miesiącu", value: String(zrobioneWMiesiacu), unit: "razy", tone: "eq" }
-        : {
-            label: "W tym miesiącu",
-            value: String(zrobioneWMiesiacu),
-            unit: `z ${zrobioneWMiesiacu + pominieteWMiesiacu}`,
-            delta: pominieteTekst,
-            tone: pominieteWMiesiacu > 0 ? "dn" : "up",
-          }
-      : {
-          label: "Łącznie",
-          value: String(lacznie),
-          unit: "razy",
-          delta: tygodnieOdStartu === 0 ? undefined : `${tygodnieOdStartu} ${formaTygodni === "one" ? "tydzień" : formaTygodni === "few" ? "tygodnie" : "tygodni"}`,
-          tone: "lime",
-        },
+    { k: "Odhaczeń łącznie", v: String(lacznie), u: lacznie === 1 ? "raz" : "razy", d: miesiace.join(" · "), sub: odPoczatku },
+    {
+      k: "Najdłuższa seria",
+      v: String(rekord.value),
+      u: streakUnit(wersja?.type, rekord.value),
+      d: rekord.value ? longRange(rekord.from, rekord.to, today) : "",
+      sub: rekord.value ? "rekord nawyku" : "po pierwszym odhaczeniu",
+    },
   ];
 
-  const kolor = habitColor(habit.name);
-  const tygodnie = weeklyRates(habit, checks, data.today, data.weekStart, 8);
-  const celTygodnia = tygodnie[tygodnie.length - 1].target;
-
-  // Następny dzień z harmonogramu: dziś, jeśli jest w planie i niezrobiony, inaczej najbliższy w ciągu 14 dni
-  let nastepny: string | null = null;
-  let dzisWPlanie = false;
-  for (let i = 0; i <= 14; i++) {
-    const d = addDays(data.today, i);
-    if (!isPlanned(habit, d)) continue;
-    if (i === 0) {
-      dzisWPlanie = true;
-      if (dniOdhaczone.has(d)) continue;
-    }
-    nastepny = d;
-    break;
-  }
-  // Numer dnia tygodnia 1 = pn … 7 = nd
-  const dzienTygodnia = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay() || 7;
-
-  // Historia: od najnowszej; zakres kończy się dzień przed początkiem następnej wersji.
-  // Bieżąca wersja jest w nagłówku karty, po rozwinięciu widać pozostałe.
-  const historia = [...habit.schedules]
-    .reverse()
-    .map((wersja, i, wszystkie) => {
-      const nastepna = i === 0 ? null : wszystkie[i - 1];
-      let zakres = `od ${formatDatePl(wersja.validFrom)}`;
-      if (nastepna) {
-        zakres = `${formatDatePl(wersja.validFrom).slice(0, 5)} – ${formatDatePl(addDays(nastepna.validFrom, -1))}`;
-      }
-      return {
-        klucz: wersja.validFrom,
-        zakres,
-        opis: describeSchedule(wersja),
-      };
-    })
-    .filter((w) => w.klucz !== biezaca?.validFrom);
-
   return (
-    <>
-      <div
-        data-testid="web-nawyk"
-        className="flex min-w-0 flex-col"
-      >
-        {/* .topbar z coss.css: okruszki .crumb (rodzic jako link, nazwa skracana wielokropkiem) i akcje */}
-        <header className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border bg-white px-8 py-2">
-          <div className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-            <HeaderSidebarToggle />
-            <span>rhytm</span>
-            <span>/</span>{" "}
-            <Link
-              href="/nawyki"
-              className="flex-none rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus"
-            >
-              Nawyki i sen
-            </Link>{" "}
-            <span>/</span>{" "}
-            <b className="min-w-0 truncate font-medium text-foreground">
-              {habit.name}
-            </b>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <NotificationBell />
-            {/* .btndo i .btnp z ikonami jak w makiecie */}
-            <Button onClick={() => setEdycja(true)}>
-              <PenLineIcon aria-hidden="true" className="size-4" />
-              Edytuj
-            </Button>
-            <ActionPopover
-              open={menu}
-              onOpenChange={setMenu}
-              align="end"
-              width={200}
-              className="p-1"
-              trigger={
-                <Button icon aria-label="Więcej akcji">
-                  <EllipsisIcon aria-hidden="true" className="size-4" />
-                </Button>
-              }
-            >
-              <button
-                type="button"
-                className={MENU_ITEM}
-                onClick={() => {
-                  setMenu(false);
-                  void przypnij(!habit.pinned);
-                }}
-              >
-                {habit.pinned ? "Odepnij" : "Przypnij"}
-              </button>
-              <button
-                type="button"
-                className={MENU_ITEM}
-                onClick={() => {
-                  setMenu(false);
-                  void archiwizuj(!zArchiwum);
-                }}
-              >
-                {zArchiwum ? "Przywróć" : "Archiwizuj"}
-              </button>
-              <button
-                type="button"
-                className={cn(MENU_ITEM, MENU_ITEM_DANGER)}
-                onClick={() => {
-                  setMenu(false);
-                  setUsuwanie(true);
-                }}
-              >
-                Usuń nawyk…
-              </button>
-            </ActionPopover>
-          </div>
-        </header>
-
-        {/* .nw-page: 30px 32px 40px, odstęp 20 px, do 1400 px */}
-        <div className="box-border flex w-full max-w-[1400px] flex-col gap-5 px-8 pt-[30px] pb-10">
-          {/* .nw-head: tytuł z odznakami po lewej, zakres po prawej */}
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-3.5">
-              <span
-                aria-hidden="true"
-                className="flex size-11 flex-none items-center justify-center rounded-xl text-sm font-semibold"
-                style={{ background: kolor.bg, color: kolor.fg }}
-              >
-                {habitInitials(habit.name)}
-              </span>
-              <div className="min-w-0">
-              <h1 className="m-0 truncate text-2xl font-semibold tracking-[-0.02em]">
-                {habit.name}
-              </h1>
-              {/* Odznaki .bdg.sec.lg z ikonami (kalendarz, dzwonek) i .bdg.out.lg z datą startu */}
-              <div
-                data-testid="web-podtytul"
-                className="mt-2 flex flex-wrap gap-1.5 tabular-nums"
-              >
-                {harmonogram && (
-                  <StatusBadge tone="gray" size="lg">
-                    <CalendarIcon aria-hidden="true" className="size-3" />
-                    {harmonogram}
-                  </StatusBadge>
-                )}
-                {przypomnienie && (
-                  <StatusBadge tone="gray" size="lg">
-                    <BellIcon aria-hidden="true" className="size-3" />
-                    {przypomnienie}
-                  </StatusBadge>
-                )}
-                {pierwszaData && (
-                  <StatusBadge tone="outline" size="lg">
-                    {`od ${formatDatePl(pierwszaData)}`}
-                  </StatusBadge>
-                )}
-                {habit.pinned && (
-                  <StatusBadge tone="outline" size="lg">
-                    w pasku bocznym
-                  </StatusBadge>
-                )}
-              </div>
-              </div>
-            </div>
-            <Segment
-              ariaLabel="Zakres statystyk"
-              value={zakres}
-              onChange={setZakres}
-              options={[
-                { value: "30", label: "30 dni" },
-                { value: "all", label: "Od początku" },
-              ]}
-            />
-          </div>
-
-          {/* Karta „hh”: lewa kolumna 304 px (pierścień i Następny raz), prawa: 3 kafelki i 8 tygodni */}
-          <section
-            aria-label="Podsumowanie nawyku"
-            className="grid grid-cols-[304px_minmax(0,1fr)] overflow-hidden rounded-lg border border-border bg-white max-[1100px]:grid-cols-1"
+    <div data-testid="web-nawyk" className="flex min-w-0 flex-col">
+      <header className="flex min-h-14 items-center justify-between gap-3 border-b border-border bg-white px-8 py-2">
+        <nav aria-label="Okruszki" className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+          <HeaderSidebarToggle />
+          <Link href="/dzis" className={OKRUSZEK}>
+            rhytm
+          </Link>
+          <span aria-hidden="true">/</span>
+          <Link href="/nawyki" className={cn(OKRUSZEK, "flex-none")}>
+            Nawyki i sen
+          </Link>
+          <span aria-hidden="true">/</span>
+          <b className="min-w-0 truncate font-medium text-foreground">{habit.name}</b>
+        </nav>
+        <div className="flex flex-none items-center gap-2">
+          <NotificationBell />
+          <Button
+            variant="outline"
+            className="gap-1.5 border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4"
+            onClick={() => setOkno("edycja")}
           >
-            <div className="flex flex-col gap-3.5 border-r border-black/[.07] bg-brand-soft px-6 py-5 max-[1100px]:border-r-0 max-[1100px]:border-b">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="m-0 text-[15px] font-semibold">Skuteczność</h2>
-                {plakietka && (
-                  <span
-                    className={cn(
-                      "inline-flex h-5 items-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap tabular-nums",
-                      plakietka.klasy,
-                    )}
-                  >
-                    {plakietka.tekst}
-                  </span>
-                )}
-              </div>
-              <div className="relative size-[132px] self-center">
-                <svg
-                  width="132"
-                  height="132"
-                  viewBox="0 0 132 132"
-                  role="img"
-                  aria-label={skutecznosc === null ? "Skuteczność: brak danych" : `Skuteczność ${skutecznosc}%`}
-                >
-                  <circle cx="66" cy="66" r="55" fill="none" stroke="#ffffff" strokeWidth="11" />
-                  <circle
-                    cx="66"
-                    cy="66"
-                    r="55"
-                    fill="none"
-                    className="stroke-brand"
-                    strokeWidth="11"
-                    strokeLinecap="round"
-                    pathLength={100}
-                    strokeDasharray={`${skutecznosc ?? 0} 100`}
-                    transform="rotate(-90 66 66)"
-                  />
-                </svg>
-                <div aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center gap-0.5">
-                  <b className="text-[32px] leading-[34px] font-semibold tracking-[-0.03em] text-brand-foreground tabular-nums">
-                    {skutecznosc === null ? "—" : `${skutecznosc}%`}
-                  </b>
-                  <span className="text-xs text-[#52525b]">
-                    {zakres === "30" || !pierwszaData ? "30 dni" : `od ${formatDatePl(pierwszaData).slice(0, 5)}`}
-                  </span>
-                </div>
-              </div>
-              <div className="flex flex-col gap-2.5 border-t border-[rgba(47,82,57,.14)] pt-3.5">
-                <h3 className="m-0 text-[13px] font-medium text-[#52525b]">Następny raz</h3>
-                {nastepny ? (
-                  <div className="flex items-center gap-3">
-                    <span className="grid size-11 flex-none place-items-center rounded-xl bg-[#18181b] font-semibold text-[#fde68a] tabular-nums">
-                      {Number(nastepny.slice(8))}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <b className="block font-semibold">
-                        {`${DNI_PELNE[dzienTygodnia(nastepny)]}, ${Number(nastepny.slice(8))} ${MIESIACE_DOP[Number(nastepny.slice(5, 7)) - 1]}`}
-                      </b>
-                      {godzinaPrzypomnienia && (
-                        <span className="text-xs text-muted-foreground">{`przypomnienie o ${godzinaPrzypomnienia}`}</span>
-                      )}
-                    </span>
-                  </div>
-                ) : (
-                  <p className="m-0 text-[15px] font-medium">Brak w planie</p>
-                )}
-                {!dzisWPlanie && (
-                  <p className="m-0 text-[13px] text-[#52525b]">
-                    {`Dziś (${DNI_PELNE[dzienTygodnia(data.today)].toLowerCase()}) nie ma go w planie, więc seria się nie psuje.`}
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="flex min-w-0 flex-col">
-              <KpiStrip bare items={kafelki} />
-              <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-1">
-                <span className="font-medium">Skuteczność tygodniowa</span>
-                <span className="text-xs text-muted-foreground">
-                  {celTygodnia > 0 ? `ostatnie 8 tygodni · cel ${celTygodnia} z ${celTygodnia}` : "ostatnie 8 tygodni"}
-                </span>
-              </div>
-              <div
-                role="img"
-                aria-label={`Skuteczność w ostatnich 8 tygodniach: ${tygodnie.map((t) => `${formatDatePl(t.from).slice(0, 5)} ${t.done} z ${t.target}`).join(", ")} (bieżący tydzień w toku).`}
-                className="grid flex-1 grid-cols-8 items-end gap-3 px-5 pt-2 pb-[18px]"
+            <PenLine aria-hidden="true" className="size-[15px]" />
+            Edytuj
+          </Button>
+          {/* modal={false}: „Usuń nawyk…” otwiera okno, a menu modalne blokowałoby kliknięcia pod nim */}
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                ref={menu}
+                variant="outline"
+                aria-label="Więcej akcji"
+                className="border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4"
               >
-                {tygodnie.map((t, i) => {
-                  const procent = t.target > 0 ? Math.round((Math.min(t.done, t.target) / t.target) * 100) : 0;
-                  const biezacy = i === tygodnie.length - 1;
-                  return (
-                    <div
-                      key={t.from}
-                      className={cn(
-                        "flex min-w-0 flex-col items-center gap-1.5 text-xs",
-                        biezacy ? "font-semibold text-foreground" : "text-[#52525b]",
-                      )}
-                    >
-                      <span className="tabular-nums">{`${t.done}/${t.target}`}</span>
-                      <span className="flex h-[150px] w-full max-w-14 items-end overflow-hidden rounded-md bg-subtle">
-                        {/* Bieżący tydzień żółty jak w skrypcie makiety; reszta: cel → brand, ≥ 2/3 → data, mniej → brand-border */}
-                        <i
-                          className={cn(
-                            "block w-full rounded-t-md",
-                            biezacy ? "bg-[#facc15]" : procent >= 100 ? "bg-brand" : procent >= 66 ? "bg-data" : "bg-brand-border",
-                          )}
-                          style={{ height: `${Math.max(4, procent)}%` }}
-                        />
-                      </span>
-                      <span className={cn("whitespace-nowrap", !biezacy && "text-[#6b6b73]")}>
-                        {formatDatePl(t.from).slice(0, 5)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
+                <Ellipsis aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              sideOffset={6}
+              className="flex w-60 flex-col gap-0.5 rounded-lg border-black/[.07] p-1.5 shadow-lg data-[state=open]:[animation:rh-mnin_.18s_cubic-bezier(.16,1,.3,1)_both]!"
+            >
+              <DropdownMenuItem className={POZYCJA} onSelect={() => void przypnij()}>
+                {habit.pinned ? "Odepnij z paska bocznego" : "Przypnij w pasku bocznym"}
+              </DropdownMenuItem>
+              <DropdownMenuItem className={cn(POZYCJA, "block")} onSelect={() => void archiwizuj(!wArchiwum)}>
+                {wArchiwum ? "Przywróć" : "Archiwizuj"}
+                {!wArchiwum && (
+                  <span className="block text-xs leading-4 font-normal text-[#52525b]">historia zostaje, przestaje przypominać</span>
+                )}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="-mx-1.5 my-1 bg-black/[.07]" />
+              <DropdownMenuItem className={cn(POZYCJA, "text-[#b42318] focus:text-[#b42318]")} onSelect={() => setOkno("usuwanie")}>
+                Usuń nawyk…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
 
-          {/* .hd: kalendarz | Notatki + Harmonogram (360 px) */}
-          <div className="grid grid-cols-[minmax(0,1fr)_360px] items-start gap-4 max-[1100px]:grid-cols-1">
-            <HabitMonth
-              // Klucz resetuje widok po przejściu północy na nowy miesiąc
-              key={data.today.slice(0, 7)}
-              habit={habit}
-              checks={dniOdhaczone}
-              today={data.today}
-              weekStart={data.weekStart}
-              maxMonth={data.today.slice(0, 7)}
-              onToggle={(date) => void toggle(habit.id, date)}
-              partial={new Set(data.progress.filter((p) => p.qty > 0).map((p) => p.date))}
-            />
-            <div className="flex min-w-0 flex-col gap-4">
-              <HabitNotes habitId={habit.id} today={data.today} notes={data.notes} />
-              {/* Harmonogram: bieżąca wersja, „Historia” rozwija poprzednie */}
-              <section
-                aria-labelledby="harmonogram-t"
-                className="relative flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white bg-clip-padding shadow-card"
-              >
-                <div className="flex items-center justify-between gap-2.5 px-5 py-3.5">
-                  <span className="min-w-0">
-                    <span id="harmonogram-t" className="block text-xs text-muted-foreground tabular-nums">
-                      {biezaca ? `Harmonogram · od ${formatDatePl(biezaca.validFrom)}` : "Harmonogram"}
-                    </span>
-                    <b className="font-medium">{harmonogram || "brak"}</b>
-                  </span>
-                  {historia.length > 0 && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-expanded={historiaOtwarta}
-                      onClick={() => setHistoriaOtwarta(!historiaOtwarta)}
-                    >
-                      {historiaOtwarta ? "Ukryj historię" : "Historia"}
-                    </Button>
-                  )}
-                </div>
-                {historiaOtwarta && (
-                  <>
-                    {historia.map((w) => (
-                      <div
-                        key={w.klucz}
-                        className="flex items-center justify-between gap-3 border-t border-black/[.06] px-5 py-[11px]"
-                      >
-                        <span className="min-w-0">
-                          <span className="block text-xs text-muted-foreground tabular-nums">{w.zakres}</span>
-                          <b className="font-medium">{w.opis}</b>
-                        </span>
-                        <StatusBadge tone="gray">{w.klucz > data.today ? "następny" : "poprzedni"}</StatusBadge>
-                      </div>
-                    ))}
-                    <p className="m-0 border-t border-black/[.06] px-5 pt-2.5 pb-3.5 text-xs text-muted-foreground">
-                      Zmiana harmonogramu nie przelicza przeszłych dni.
-                    </p>
-                  </>
-                )}
-              </section>
-            </div>
+      <div className="box-border flex w-full max-w-[1240px] flex-col gap-4 px-7 pt-6 pb-10">
+        <div className={cn("mb-4 flex items-end justify-between gap-4", WEJSCIE)}>
+          <div className="min-w-0">
+            <span className="kk inline-flex items-center gap-2">
+              <HabitIcon icon={habit.icon} color={habit.color} size="xs" />
+              :: 01 · Nawyki · szczegóły
+              {habit.pinned && <span className={cn(PLAKIETKA, "bg-[#f4f4f5] text-[#52525b]")}>przypięty</span>}
+              {wArchiwum && <span className={cn(PLAKIETKA, "bg-[#fdf4d7] text-[#7a5a06]")}>zarchiwizowany</span>}
+            </span>
+            <h1 className="m-0 mt-1.5 -mb-1 truncate pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
+              {habit.name}
+              <span aria-hidden="true" className="text-[#b4b4b0]">
+                {" / szczegóły"}
+              </span>
+            </h1>
+            <p className="m-0 mt-1.5 text-sm leading-5 break-words text-[#52525b]">
+              {[
+                harmonogram,
+                blok && `zadanie w bloku ${blok.title}`,
+                !wArchiwum && przypomnienie && `przypomnienie ${przypomnienie}`,
+                poczatek && `śledzony ${odPoczatku}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
           </div>
+          <ToggleGroup
+            type="single"
+            aria-label="Zakres statystyk"
+            value={String(zakres)}
+            onValueChange={(v) => {
+              const nowy = ZAKRESY.find(([z]) => String(z) === v);
+              if (nowy) setZakres(nowy[0]);
+            }}
+            className={cn(SEG, "flex-none")}
+          >
+            {ZAKRESY.map(([z, t]) => (
+              <ToggleGroupItem key={z} value={String(z)} className={cn(SEG_ITEM, "text-sm")}>
+                {t}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </div>
 
+        <TooltipProvider>
+          <section
+            aria-label="Podsumowanie"
+            className={cn("grid grid-cols-4 rounded-[12px] border border-black/[.07] bg-white shadow-xs [animation-delay:60ms] max-[1100px]:grid-cols-2", WEJSCIE)}
+          >
+            {odczyt.map((r) => (
+              <div key={r.k} role="group" aria-label={r.k} className="flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 first:border-l-0">
+                <span className="kk truncate">{r.k}</span>
+                <Wynik v={r.v} u={r.u} tri={r.tri} />
+                {r.d && (
+                  <span title={r.d} className={cn("truncate font-mono text-[13px] leading-5", r.k === "Seria" ? "text-[#7a5a06]" : "text-[#52525b]")}>
+                    {r.d}
+                  </span>
+                )}
+                {r.sub && <span className="truncate font-mono text-xs leading-5 text-[#8a8a86]">{r.sub}</span>}
+              </div>
+            ))}
+          </section>
+        </TooltipProvider>
+
+        <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className={cn("[animation-delay:120ms]", WEJSCIE)}>
+              <HabitMonth
+                habit={habit}
+                checks={checks}
+                progress={progress}
+                noteDays={new Set(notes.map((n) => n.date))}
+                today={today}
+                weekStart={weekStart}
+                month={miesiac}
+                date={wybrany}
+                animate={widok.moved}
+                onMonth={(month) => setWidok({ month, date: null, moved: true })}
+                onDate={pokazDzien}
+              >
+                <HabitDayPanel
+                  habit={habit}
+                  date={wybrany}
+                  today={today}
+                  status={monthDayState(habit, checks, wybrany, today)}
+                  day={dayState(habit, checks, progress, wybrany, today)}
+                  notes={notes.filter((n) => n.date === wybrany)}
+                  onChange={(v) => zmien(wybrany, v)}
+                  onAddNote={dodajNotatke}
+                  onDeleteNote={(n) => void usunNotatke(n)}
+                />
+              </HabitMonth>
+            </div>
+            <div className={cn("[animation-delay:180ms]", WEJSCIE)}>
+              <HabitNotes habit={habit} checks={checks} notes={notes} today={today} onDate={pokazDzien} />
+            </div>
+          </div>
+          <aside className="flex min-w-0 flex-col gap-4">
+            <div className={cn("[animation-delay:100ms]", WEJSCIE)}>
+              <NextTime habit={habit} checks={checks} series={series} remindAt={przypomnienie} today={today} weekStart={weekStart} clock={clock} />
+            </div>
+            <div className={cn("[animation-delay:140ms]", WEJSCIE)}>
+              <LastWeeks habit={habit} checks={checks} today={today} weekStart={weekStart} />
+            </div>
+            <div className={cn("[animation-delay:180ms]", WEJSCIE)}>
+              <ScheduleTimeline habit={habit} series={series} today={today} clock={clock} />
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      {okno === "edycja" && (
         <HabitDialog
-          open={edycja}
-          onOpenChange={setEdycja}
+          open
+          onOpenChange={(o) => !o && setOkno(null)}
           habit={habit}
-          weekStart={data.weekStart}
-          clock={data.clock}
-          today={data.today}
-          series={data.series}
+          weekStart={weekStart}
+          clock={clock}
+          today={today}
+          series={series}
           archived={[]}
           // todayCount liczy tylko aktywne nawyki, więc ten z archiwum w nim nie siedzi
-          naDzisTeraz={data.todayCount - (habit.showOnToday && !zArchiwum ? 1 : 0)}
+          naDzisTeraz={data.todayCount - (habit.showOnToday && !wArchiwum ? 1 : 0)}
         />
+      )}
+      {okno === "usuwanie" && (
         <DeleteHabitDialog
           habitId={habit.id}
           name={habit.name}
-          history={{ checks: lacznie, notes: data.notes.length }}
-          onArchive={zArchiwum ? undefined : () => archiwizuj(true)}
-          open={usuwanie}
-          onOpenChange={setUsuwanie}
+          checks={lacznie}
+          notes={notes.length}
+          blockTitle={blok?.title}
+          onArchive={wArchiwum ? undefined : () => archiwizuj(true)}
+          onDeleted={() => push("/nawyki")}
+          onClose={() => {
+            setOkno(null);
+            // Pozycja menu, która otworzyła okno, już zniknęła
+            window.setTimeout(() => menu.current?.focus());
+          }}
         />
-      </div>
-    </>
+      )}
+    </div>
   );
 }

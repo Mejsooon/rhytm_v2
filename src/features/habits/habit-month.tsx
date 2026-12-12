@@ -1,225 +1,161 @@
 "use client";
 
-// Kalendarz miesiąca jednego nawyku (NWHabitDetail.dc.html): zrobione / pominięte / szare / neutralne.
-import { useState } from "react";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+// „02 · Historia” (CMHabitDetail .hcal): miesiąc w kwadratach z wyborem dnia, obok panel wybranego dnia (children).
+import type { ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
-import {
-  Button,
-  CardHeader,
-  CardTitle,
-} from "@/components/controls";
-import { buildMonthGrid, MIESIACE } from "@/components/controls/calendar-math";
-import type { IsoDate } from "@/components/controls/calendar-math";
-import { canCheck, isPlanned, scheduleOn, type Habit } from "./model";
+import { buildMonthGrid, monthTitlePl, type IsoDate } from "@/components/controls/calendar-math";
+import { Button } from "@/components/ui/button";
+import { addDays } from "@/features/calendar/view-range";
+import { cn } from "@/lib/utils";
+import { dayState } from "./habit-day-toggle";
+import { STAN_DNIA } from "./habit-day-panel";
+import type { HabitQty } from "./load-habits";
+import { monthDayState, type Checks, type Habit, type MonthDayState } from "./model";
+import { longDate, SKROTY_DNI } from "./text";
 
-type StanDnia = "zrobione" | "pominiete" | "szare" | "neutralne" | "przyszlosc";
-
-const SKROTY_DNI = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
-
-// Web: komórki wg LOOK z NWHabitDetail.dc.html; dzień bez nawyku to „sam numer” (bez tła i ramki)
-const STYLE_STANU: Record<StanDnia, string> = {
-  zrobione: "border-brand bg-brand text-white",
-  pominiete: "border-[#fdba74] bg-[#fff7ed] text-[#9a3412]",
-  szare: "border-transparent bg-transparent text-[#8a8a92]",
-  neutralne: "border-black/[.06] bg-white text-[#8a8a92]",
-  przyszlosc: "border-dashed border-black/30 bg-white text-[#3f3f46]",
+const KWADRAT: Record<MonthDayState, string> = {
+  done: "bg-[#3f7350] text-white",
+  skip: "border-[1.5px] border-dashed border-[#b4472a] bg-white text-[#b4472a]",
+  neutral: "border border-black/[.07] bg-white text-[#71717a]",
+  future: "border border-dashed border-black/30 bg-white text-[#3f3f46]",
+  off: "bg-black/[.035] text-[#71717a]",
 };
-
-const OPIS_STANU: Record<StanDnia, string> = {
-  zrobione: "zrobione",
-  pominiete: "pominięte",
-  szare: "bez nawyku",
-  neutralne: "niezrobione",
-  przyszlosc: "zaplanowane",
-};
-
-// '2026-11-02' → „2 listopada 2026”
-const MIESIACE_DOPELNIACZ = [
-  "stycznia",
-  "lutego",
-  "marca",
-  "kwietnia",
-  "maja",
-  "czerwca",
-  "lipca",
-  "sierpnia",
-  "września",
-  "października",
-  "listopada",
-  "grudnia",
+const LEGENDA = [
+  ["zrobione", "size-2.5 bg-[#3f7350]"],
+  ["pominięte", "size-2.5 border-[1.5px] border-dashed border-[#b4472a]"],
+  ["przed Tobą", "size-2.5 border border-dashed border-black/35"],
+  ["poza planem", "size-2.5 bg-[#f4f4f5]"],
+  ["notatka", "size-1.5 bg-[#e2b53c]"],
 ];
-function dataSlownie(date: IsoDate): string {
-  return `${Number(date.slice(8))} ${MIESIACE_DOPELNIACZ[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
-}
-
-// '2026-11' → numer miesiąca do porównań i przesuwania
-function przesunMiesiac(miesiac: string, o: number): string {
-  const [r, m] = miesiac.split("-").map(Number);
-  const d = new Date(Date.UTC(r, m - 1 + o, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
+const STRZALKA = "size-8 border-black/10 bg-white hover:bg-black/[.04] aria-disabled:cursor-not-allowed aria-disabled:opacity-35";
 
 export function HabitMonth({
   habit,
   checks,
+  progress,
+  noteDays,
   today,
   weekStart,
-  minMonth,
-  maxMonth,
-  onToggle,
-  partial,
+  month,
+  date,
+  animate,
+  onMonth,
+  onDate,
+  children,
 }: {
   habit: Habit;
-  checks: Set<IsoDate>;
+  checks: Checks;
+  progress: HabitQty[];
+  noteDays: Set<IsoDate>;
   today: IsoDate;
   weekStart: "mon" | "sun";
-  // Najwcześniejszy miesiąc 'YYYY-MM'; zawsze przycinany do miesiąca startu nawyku
-  minMonth?: string;
-  // Najpóźniejszy miesiąc 'YYYY-MM' — zwykle bieżący
-  maxMonth: string;
-  // Web: klik w miniony dzień (zrobiony albo możliwy do odhaczenia) przełącza odhaczenie
-  onToggle?: (date: IsoDate) => void;
-  // Web: dni z częściowym postępem (nawyk ilościowy bez odhaczenia); klik odhacza cały cel
-  partial?: Set<IsoDate>;
+  // Widoczny miesiąc 'YYYY-MM' i wybrany dzień
+  month: string;
+  date: IsoDate;
+  // Wejście siatki po zmianie miesiąca (nie przy otwarciu ekranu)
+  animate: boolean;
+  onMonth: (month: string) => void;
+  onDate: (date: IsoDate) => void;
+  children: ReactNode;
 }) {
-  const [miesiac, setMiesiac] = useState(maxMonth);
+  const [rok, m] = month.split("-").map(Number);
+  const siatka = buildMonthGrid(rok, m - 1, weekStart);
+  // Siatka ma stałe 6 tygodni; puste na końcu pomijamy
+  const ostatni = siatka.findLastIndex((k) => k.inMonth);
+  const komorki = siatka.slice(0, Math.ceil((ostatni + 1) / 7) * 7);
+  // Od miesiąca pierwszej wersji harmonogramu do bieżącego
+  const pierwszy = habit.schedules[0]?.validFrom.slice(0, 7) ?? month;
+  const wstecz = month > pierwszy;
+  const dalej = month < today.slice(0, 7);
 
-  // Miesiąc startu nawyku (pierwsze validFrom); bez wersji harmonogramu nie ma kiedy cofać
-  const miesiacStartu = habit.schedules[0]?.validFrom.slice(0, 7) ?? maxMonth;
-  const dolny = minMonth && minMonth > miesiacStartu ? minMonth : miesiacStartu;
-
-  const [rok, m] = miesiac.split("-").map(Number);
-  const komorki = buildMonthGrid(rok, m - 1, weekStart);
-  // Siatka ma stałe 6 tygodni; ostatni pusty tydzień (same dni następnego miesiąca) pomijamy
-  const widoczne = komorki.slice(0, komorki[35].inMonth ? 42 : 35);
-  const naglowki =
-    weekStart === "mon"
-      ? SKROTY_DNI
-      : [SKROTY_DNI[6], ...SKROTY_DNI.slice(0, 6)];
-
-  function stanDnia(date: IsoDate, wMiesiacu: boolean): StanDnia {
-    if (!wMiesiacu) return "szare";
-    if (checks.has(date)) return "zrobione";
-    const wersja = scheduleOn(habit, date);
-    if (wersja === null) return "szare";
-    const zaplanowany = isPlanned(habit, date);
-    // Przy dniach tygodnia dzień poza planem to „dzień bez nawyku”
-    if (wersja.type === "weekdays" && !zaplanowany) return "szare";
-    if (date > today) return "przyszlosc";
-    // Dziś bez odhaczenia jeszcze nie jest pominięte; X/tydz. nigdy nie jest pominięte
-    if (date === today || !zaplanowany) return "neutralne";
-    return "pominiete";
-  }
-
-  // Nazwa miesiąca z wielkiej litery: „Listopad 2026”
-  const tytul = `${MIESIACE[m - 1][0].toUpperCase()}${MIESIACE[m - 1].slice(1)} ${rok}`;
-
-  const naglowkiDni = (
-    <div className="mb-2 grid grid-cols-7 gap-1.5 text-center text-xs font-medium text-[#6b6b73]">
-      {naglowki.map((n) => (
-        <span key={n}>{n}</span>
-      ))}
-    </div>
-  );
-
-  const siatka = (
-    <div className="grid grid-cols-7 gap-1.5">
-      {widoczne.map((k) => {
-        const stan = stanDnia(k.date, k.inMonth);
-        let wyglad = STYLE_STANU[stan];
-        // Web: dzień spoza miesiąca przezroczysty, jaśniejsza cyfra (.out z makiety)
-        if (!k.inMonth) {
-          wyglad = "border-transparent bg-transparent text-[#c4c4c8]";
-        }
-        const wlasciwosci = {
-          "data-day": k.date,
-          "data-state": stan,
-          "aria-label": `${dataSlownie(k.date)} · ${
-            k.inMonth && !checks.has(k.date) && partial?.has(k.date) ? "częściowo" : OPIS_STANU[stan]
-          }`,
-          // Dziś z pierścieniem (biała przerwa 2 px + obrys 2 px #18181b) jak w makiecie
-          className: `box-border flex h-11 items-center justify-center rounded-[9px] border p-0 font-[inherit] text-[13px] font-medium tabular-nums ${wyglad} ${
-            k.date === today ? "shadow-[0_0_0_2px_#fff,0_0_0_4px_#18181b]" : ""
-          }`,
-        };
-        // Klikalny: dzień tego miesiąca do dziś, odhaczony albo możliwy do odhaczenia (przyszłość i dzień bez nawyku nie)
-        const klikalny =
-          onToggle !== undefined &&
-          k.inMonth &&
-          k.date <= today &&
-          (checks.has(k.date) || canCheck(habit, k.date, today));
-        return klikalny ? (
-          <button
-            key={k.date}
-            type="button"
-            {...wlasciwosci}
-            aria-pressed={checks.has(k.date)}
-            onClick={() => onToggle?.(k.date)}
-            className={`${wlasciwosci.className} cursor-pointer outline-none focus-visible:shadow-focus`}
-          >
-            {Number(k.date.slice(8))}
-          </button>
-        ) : (
-          <span key={k.date} {...wlasciwosci}>
-            {Number(k.date.slice(8))}
-          </span>
-        );
-      })}
-    </div>
-  );
-
-  // Web (NWHabitDetail): karta .nw-card, nagłówek .nw-card-h (20px 20px 4px), podpowiedź nad siatką i legenda
   return (
-    <section className="relative flex min-w-0 flex-col rounded-lg border border-border bg-white bg-clip-padding pb-[18px] shadow-card">
-      <CardHeader className="items-center px-5 pt-5 pb-1">
-        <CardTitle as="h2">{tytul}</CardTitle>
-        <span className="flex gap-0.5">
+    <section aria-labelledby="mc-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
+      <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
+        <h2 id="mc-t" className="kk m-0 font-normal">
+          :: 02 · <b>Historia</b> · odhaczanie dni
+        </h2>
+        <div className="flex items-center gap-1.5">
           <Button
-            variant="ghost"
-            size="sm"
-            icon
+            variant="outline"
+            size="icon"
             aria-label="Poprzedni miesiąc"
-            disabled={miesiac <= dolny}
-            onClick={() => setMiesiac(przesunMiesiac(miesiac, -1))}
+            aria-disabled={!wstecz}
+            onClick={() => wstecz && onMonth(addDays(`${month}-01`, -1).slice(0, 7))}
+            className={STRZALKA}
           >
-            <ChevronLeftIcon aria-hidden="true" className="size-4" />
+            <ChevronLeft aria-hidden="true" />
           </Button>
+          <b aria-live="polite" className="min-w-[116px] text-center font-mono text-xs leading-5 font-medium tracking-[.04em] uppercase">
+            {monthTitlePl(rok, m - 1)}
+          </b>
           <Button
-            variant="ghost"
-            size="sm"
-            icon
+            variant="outline"
+            size="icon"
             aria-label="Następny miesiąc"
-            disabled={miesiac >= maxMonth}
-            onClick={() => setMiesiac(przesunMiesiac(miesiac, 1))}
+            aria-disabled={!dalej}
+            onClick={() => dalej && onMonth(addDays(`${month}-28`, 4).slice(0, 7))}
+            className={STRZALKA}
           >
-            <ChevronRightIcon aria-hidden="true" className="size-4" />
+            <ChevronRight aria-hidden="true" />
           </Button>
-        </span>
-      </CardHeader>
-      {onToggle && (
-        <p className="m-0 mx-5 mt-0.5 text-[13px] text-muted-foreground">
-          Kliknij zrobiony lub pominięty dzień, żeby go poprawić.
-        </p>
-      )}
-      <div className="px-5 pt-3.5">
-        {naglowkiDni}
-        {siatka}
-        <div className="mt-3.5 flex flex-wrap items-center gap-3.5 text-xs text-[#6b6b73]">
-          <span className="flex items-center gap-1.5">
-            <i className="block size-2.5 rounded-[3px] bg-brand" />
-            zrobione
-          </span>
-          <span className="flex items-center gap-1.5">
-            <i className="block size-2.5 rounded-[3px] bg-[#fff7ed] shadow-[inset_0_0_0_1px_#fdba74]" />
-            pominięte
-          </span>
-          <span className="flex items-center gap-1.5">
-            <i className="block size-2.5 rounded-[3px] bg-white shadow-[inset_0_0_0_1px_rgba(0,0,0,.3)]" />
-            przed Tobą
-          </span>
-          <span>sam numer = dzień bez nawyku</span>
         </div>
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_248px] gap-6 px-6 pt-4 pb-5">
+        <div>
+          <div aria-hidden="true" className="grid grid-cols-7 gap-1 text-center font-mono text-[10.5px] leading-5 tracking-[.07em] text-[#71717a] uppercase">
+            {(weekStart === "mon" ? [0, 1, 2, 3, 4, 5, 6] : [6, 0, 1, 2, 3, 4, 5]).map((i) => (
+              <span key={i} className="pb-1.5">
+                {SKROTY_DNI[i]}
+              </span>
+            ))}
+          </div>
+          <div key={month} className={cn("grid grid-cols-7 gap-1", animate && "animate-[rh-rise_.35s_cubic-bezier(.16,1,.3,1)_both]")}>
+            {komorki.map((k) => {
+              if (!k.inMonth) return <span key={k.date} className="h-12" />;
+              const stan = monthDayState(habit, checks, k.date, today);
+              const dzien = dayState(habit, checks, progress, k.date, today);
+              const opis = [
+                longDate(k.date, today),
+                STAN_DNIA[stan],
+                !dzien.done && dzien.qty ? dzien.text : null,
+                k.date === today && "dziś",
+                noteDays.has(k.date) && "ma notatkę",
+              ];
+              return (
+                <button
+                  key={k.date}
+                  type="button"
+                  data-day={k.date}
+                  aria-pressed={k.date === date}
+                  aria-label={opis.filter(Boolean).join(", ")}
+                  onClick={() => onDate(k.date)}
+                  className={cn(
+                    "relative h-12 cursor-pointer rounded-[6px] p-0 font-mono text-[13px] font-medium tabular-nums [transition:translate_.12s,box-shadow_.15s,background-color_.25s] hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3f7350]",
+                    KWADRAT[stan],
+                    k.date === date
+                      ? "shadow-[0_0_0_2px_#fff,0_0_0_3.5px_#e2a23b]"
+                      : k.date === today && "shadow-[0_0_0_2px_#fff,0_0_0_3.5px_#18181b]",
+                  )}
+                >
+                  {Number(k.date.slice(8))}
+                  {noteDays.has(k.date) && (
+                    <i aria-hidden="true" className="absolute top-[5px] right-[5px] size-1.5 rounded-[2px] bg-[#e2b53c] shadow-[0_0_0_1.5px_#fff]" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-3.5 font-mono text-[11px] leading-5 tracking-[.04em] text-[#71717a]">
+            {LEGENDA.map(([t, klasa]) => (
+              <span key={t} className="inline-flex items-center gap-1.5">
+                <i aria-hidden="true" className={cn("rounded-[2px]", klasa)} />
+                {t}
+              </span>
+            ))}
+          </div>
+        </div>
+        {children}
       </div>
     </section>
   );

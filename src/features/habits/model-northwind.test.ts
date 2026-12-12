@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  HABIT_COLORS,
-  habitColor,
   habitInitials,
   lastSevenDays,
   weeklyRates,
@@ -22,12 +20,7 @@ const dni = (validFrom: string, weekdays: number[]): ScheduleVersion => ({ valid
 const razy = (validFrom: string, n: number): ScheduleVersion => ({ validFrom, type: "times_per_week", weekdays: [], timesPerWeek: n });
 const odh = (id: string, ...daty: string[]): Checks => new Map([[id, new Set(daty)]]);
 
-describe("kolor i inicjały", () => {
-  it("ta sama nazwa daje ten sam kolor z palety 6", () => {
-    expect(habitColor("Woda 2 l")).toBe(habitColor("  woda 2 L "));
-    expect(HABIT_COLORS).toContain(habitColor("Cokolwiek"));
-    expect(HABIT_COLORS).toHaveLength(6);
-  });
+describe("habitInitials", () => {
   it("inicjały", () => {
     expect(habitInitials("Czytanie 20 min")).toBe("CZ");
     expect(habitInitials("Bez telefonu po 23:00")).toBe("BT");
@@ -51,6 +44,13 @@ describe("lastSevenDays", () => {
 });
 
 describe("weeklyRates", () => {
+  it("zmiana harmonogramu w niedzielę: tydzień liczy się celem z większości dni", () => {
+    const h = nawyk("a", [razy("2026-10-01", 3), dni("2026-11-01", [1, 3, 5])]);
+    const t = weeklyRates(h, odh("a", "2026-10-27", "2026-10-29"), DZIS, "mon", 4);
+    expect(t.map((x) => x.target)).toEqual([3, 3, 3, 3]);
+    expect(t[0]).toEqual({ from: "2026-10-26", done: 2, target: 3 });
+  });
+
   it("3× w tygodniu z 2 odhaczeniami → done 2, target 3; tygodnie przed założeniem mają target 0", () => {
     const h = nawyk("x", [razy("2026-11-02", 3)]);
     const w = weeklyRates(h, odh("x", "2026-11-16", "2026-11-17"), DZIS, "mon", 3);

@@ -1,5 +1,6 @@
 // Teksty nawyków dokładnie jak w makietach (Habits, HabitDetail, MHabits)
 import type { IsoDate } from "@/components/controls/calendar-math";
+import { MIESIACE_DOP } from "@/features/calendar/pl";
 import {
   archivedSince,
   longestStreak,
@@ -54,6 +55,20 @@ export function goalLabel(goalMin: number): string {
 // Data na wykresach: „4.11”
 export function shortDate(date: IsoDate): string {
   return `${Number(date.slice(8))}.${date.slice(5, 7)}`;
+}
+
+// „1 października”, w innym roku niż dzisiejszy „1 października 2025”
+export function longDate(date: IsoDate, today: IsoDate): string {
+  const rok = date.slice(0, 4);
+  return `${Number(date.slice(8))} ${MIESIACE_DOP[Number(date.slice(5, 7)) - 1]}${rok === today.slice(0, 4) ? "" : ` ${rok}`}`;
+}
+
+// „20–31 października”, „28 września – 3 października”; jeden dzień jako sama data
+export function longRange(from: IsoDate, to: IsoDate, today: IsoDate): string {
+  if (from === to) return longDate(to, today);
+  return from.slice(0, 7) === to.slice(0, 7)
+    ? `${Number(from.slice(8))}–${longDate(to, today)}`
+    : `${longDate(from, today)} – ${longDate(to, today)}`;
 }
 
 // Nawyki z archiwum dla okna nowego nawyku: „78 odhaczeń, najdłuższa seria 19 dni”

@@ -3,6 +3,7 @@
 // Archiwum nawyków (S2HabitsArchive): przywracanie i usuwanie na zawsze.
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button, Card } from "@/components/controls";
@@ -21,6 +22,7 @@ const odmien = (n: number) =>
   n === 1 ? "odhaczenie" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "odhaczenia" : "odhaczeń";
 
 export function HabitsArchive({ data }: { data: HabitsPageData }) {
+  const router = useRouter();
   const [usuwany, setUsuwany] = useState<{ id: string; name: string } | null>(null);
   const checks: Checks = new Map();
   for (const c of data.checks) {
@@ -94,10 +96,12 @@ export function HabitsArchive({ data }: { data: HabitsPageData }) {
         <DeleteHabitDialog
           habitId={usuwany.id}
           name={usuwany.name}
-          open
-          onOpenChange={(o) => !o && setUsuwany(null)}
-          after="/nawyki/archiwum"
-          onDeleted={() => setUsuwany(null)}
+          checks={totalChecks(usuwany.id, checks)}
+          onDeleted={() => {
+            router.refresh();
+            setUsuwany(null);
+          }}
+          onClose={() => setUsuwany(null)}
         />
       )}
     </div>

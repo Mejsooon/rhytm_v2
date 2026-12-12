@@ -8,6 +8,8 @@ import {
   isPlanned,
   longestStreak,
   scheduleOn,
+  recordStreak,
+  successRate,
   successRate30,
   totalChecks,
   weekProgress,
@@ -419,6 +421,37 @@ describe("successRate30", () => {
       ["t", new Set(["2026-11-12", "2026-11-16"])],
     ]);
     expect(successRate30(h2, checks2, DZIS)).toBe(50);
+  });
+});
+
+describe("successRate", () => {
+  it("trzy zakresy: 7 dni, 30 dni i od początku", () => {
+    // Codziennie od 1.10 (48 dni); odhaczone 1–10.10 i 14–17.11
+    const h = nawyk("a", [codziennie("2026-10-01")]);
+    const checks: Checks = new Map([["a", new Set([...dni("2026-10-01", 10), ...dni("2026-11-14", 4)])]]);
+    expect(successRate(h, checks, DZIS, 7)).toBe(57);
+    expect(successRate(h, checks, DZIS, 30)).toBe(13);
+    expect(successRate(h, checks, DZIS, "all")).toBe(29);
+  });
+
+  it("od początku: każdy dzień wersją, która wtedy obowiązywała, bez odhaczeń spoza planu", () => {
+    // 3×/tydz. przez 14 dni (oczekiwane 6), potem pn/śr/pt 15–17.11 (tylko pn 16.11)
+    const h = nawyk("t", [razyWTyg("2026-11-01", 3), wDni("2026-11-15", [1, 3, 5])]);
+    const checks: Checks = new Map([["t", new Set(["2026-11-02", "2026-11-04", "2026-11-06", "2026-11-15", "2026-11-16"])]]);
+    expect(successRate(h, checks, DZIS, "all")).toBe(57);
+    expect(successRate(nawyk("t", [codziennie("2026-12-01")]), checks, DZIS, "all")).toBeNull();
+  });
+});
+
+describe("recordStreak", () => {
+  it("daty rekordu w dniach i w tygodniach", () => {
+    const h = nawyk("a", [codziennie("2026-11-01")]);
+    const checks: Checks = new Map([["a", new Set([...dni("2026-11-03", 4), ...dni("2026-11-10", 2)])]]);
+    expect(recordStreak(h, checks, DZIS, "mon")).toEqual({ value: 4, unit: "days", from: "2026-11-03", to: "2026-11-06" });
+    // Start w środę 4.11: pierwszy tydzień rekordu nie może zaczynać się przed nawykiem
+    const t = nawyk("a", [razyWTyg("2026-11-04", 1)]);
+    const tChecks: Checks = new Map([["a", new Set(["2026-11-05", "2026-11-10"])]]);
+    expect(recordStreak(t, tChecks, DZIS, "mon")).toEqual({ value: 2, unit: "weeks", from: "2026-11-04", to: "2026-11-15" });
   });
 });
 

@@ -1,101 +1,74 @@
 "use client";
 
-// Notatki do nawyku (karta spoza makiety webowej — jak karta „Historia harmonogramu” z CHabitDetail): lista + pole dodawania.
-import { useRef, useState } from "react";
-
-import {
-  CardHeader,
-  CardTitle,
-  FIELD,
-} from "@/components/controls";
+// „03 · Notatki” (CMHabitDetail .sx-ht): wszystkie notatki nawyku; klik w datę pokazuje jej dzień w kalendarzu.
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { addHabitNote } from "./actions";
+import { cn } from "@/lib/utils";
+import { DayStatus, type HabitNote } from "./habit-day-panel";
+import { monthDayState, type Checks, type Habit } from "./model";
+
+const TH = "h-10 border-b border-black/[.07] px-3 text-left text-[13px] font-medium text-[#52525b] first:pl-6 last:pr-4";
+const TD = "h-10 border-t border-black/[.07] px-3 group-first/w:border-t-0 first:pl-6 last:pr-4";
 
 export function HabitNotes({
-  habitId,
-  today,
+  habit,
+  checks,
   notes,
+  today,
+  onDate,
 }: {
-  habitId: string;
+  habit: Habit;
+  checks: Checks;
+  // Od najnowszej
+  notes: HabitNote[];
   today: IsoDate;
-  notes: { id: string; date: IsoDate; text: string }[];
+  onDate: (date: IsoDate) => void;
 }) {
-  const [tekst, setTekst] = useState("");
-  const [pending, setPending] = useState(false);
-  const [blad, setBlad] = useState("");
-  // Blokada podwójnego zapisu (szybkie dwa Entery)
-  const zapisuje = useRef(false);
-
-  async function zapisz() {
-    const przyciete = tekst.trim();
-    if (przyciete === "" || zapisuje.current) return;
-    zapisuje.current = true;
-    setPending(true);
-    setBlad("");
-    try {
-      const wynik = await addHabitNote(habitId, today, przyciete);
-      if (!wynik.ok) {
-        setBlad(wynik.message);
-        return;
-      }
-      setTekst("");
-    } catch {
-      setBlad("Nie udało się zapisać. Spróbuj ponownie.");
-    } finally {
-      zapisuje.current = false;
-      setPending(false);
-    }
-  }
-
-  const karta = (
-    <>
-      {notes.map((n) => (
-        <div
-          key={n.id}
-          className="flex gap-3 border-b border-border-soft px-6 py-3"
-        >
-          <span className="flex-none pt-px text-xs text-muted-foreground tabular-nums">
-            {`${n.date.slice(8)}.${n.date.slice(5, 7)}`}
-          </span>
-          <span className="min-w-0 break-words">{n.text}</span>
-        </div>
-      ))}
-      <div className="px-6 py-4">
-        <input
-          type="text"
-          value={tekst}
-          readOnly={pending}
-          placeholder="Dodaj notatkę"
-          aria-label="Dodaj notatkę"
-          onChange={(e) => setTekst(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void zapisz();
-            }
-          }}
-          className={FIELD}
-        />
-        {blad && (
-          <p
-            role="alert"
-            className="m-0 mt-2 text-xs text-destructive-foreground"
-          >
-            {blad}
-          </p>
-        )}
-      </div>
-    </>
-  );
-
-  // Web: .card z nagłówkiem .card-h
   return (
-    // .card z nagłówkiem .card-h i linią nad listą jak w „Historii harmonogramu”
-    <section className="relative flex min-w-0 flex-col rounded-lg border border-border bg-white bg-clip-padding shadow-card">
-      <CardHeader className="pb-3.5">
-        <CardTitle as="h2">Notatki</CardTitle>
-      </CardHeader>
-      <div className="border-t border-border">{karta}</div>
+    <section aria-labelledby="nt-t" className="rounded-[12px] border border-black/[.07] bg-white shadow-xs">
+      <div className="flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4">
+        <h2 id="nt-t" className="kk m-0 font-normal">
+          :: 03 · <b>Notatki</b> · {notes.length}
+        </h2>
+        <span className="kk">dodajesz je po kliknięciu dnia</span>
+      </div>
+      {notes.length === 0 ? (
+        <p className="m-0 px-6 py-4 text-[13px] leading-[18px] text-[#52525b]">Brak notatek. Kliknij dzień w kalendarzu, żeby dodać pierwszą.</p>
+      ) : (
+        <table className="w-full table-fixed border-collapse text-sm">
+          <thead>
+            <tr>
+              <th className={cn(TH, "w-[84px] pr-0")}>Dzień</th>
+              <th className={cn(TH, "pl-0")}>Notatka</th>
+              <th className={cn(TH, "w-[200px] text-right font-mono text-[12.5px]")}>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {notes.map((n) => {
+              const dzien = `${n.date.slice(8)}.${n.date.slice(5, 7)}${n.date.slice(0, 4) === today.slice(0, 4) ? "" : `.${n.date.slice(0, 4)}`}`;
+              return (
+                <tr key={n.id} className="group/w hover:bg-[#fafafa]">
+                  <td className={cn(TD, "pr-0")}>
+                    <button
+                      type="button"
+                      aria-label={`Pokaż dzień ${dzien}`}
+                      onClick={() => onDate(n.date)}
+                      className="cursor-pointer rounded-sm border-0 bg-transparent p-0 text-sm text-[#18181b] tabular-nums underline decoration-black/20 underline-offset-[3px] outline-none hover:decoration-[#18181b] focus-visible:shadow-focus"
+                    >
+                      {dzien}
+                    </button>
+                  </td>
+                  <td className={cn(TD, "truncate pl-0")} title={n.text}>
+                    {n.text}
+                  </td>
+                  <td className={cn(TD, "text-right font-mono")}>
+                    <DayStatus state={monthDayState(habit, checks, n.date, today)} />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </section>
   );
 }

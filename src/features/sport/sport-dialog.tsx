@@ -75,6 +75,7 @@ export function SportDialog({
   mono = false,
   wide = false,
   alert = false,
+  closable = !alert,
   cancelLabel = "Anuluj",
   pending,
   info,
@@ -87,8 +88,9 @@ export function SportDialog({
   // Opis z datą i godziną cyframi mono
   mono?: boolean;
   wide?: boolean;
-  // Krótkie pytanie o potwierdzenie (.dlg.sm2): bez × i bez treści
+  // Krótkie pytanie o potwierdzenie (.dlg.sm2): bez treści, × tylko na życzenie
   alert?: boolean;
+  closable?: boolean;
   cancelLabel?: string;
   // Trwa zapis: Esc, ×, klik w tło i „Anuluj” nie zamykają okna, żeby błąd miał gdzie się pokazać
   pending: boolean;
@@ -103,7 +105,8 @@ export function SportDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent
-        {...(alert && { role: "alertdialog", showCloseButton: false })}
+        {...(alert && { role: "alertdialog" })}
+        showCloseButton={closable}
         onOpenAutoFocus={() => {
           przed.current = document.activeElement;
         }}

@@ -1,79 +1,84 @@
 "use client";
 
-// Potwierdzenie usunięcia nawyku (ConfirmDialog); po sukcesie wracamy na listę /nawyki.
-import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+// Potwierdzenie usunięcia nawyku (CMHabitDetail .dlg.sm2).
+import { useState } from "react";
 
-import { ConfirmDialog } from "@/components/controls";
-import type { ActionResult } from "@/lib/action-result";
+import { Button } from "@/components/ui/button";
+import { plPlural } from "@/features/sport/model";
+import { BTN, FERR, SportDialog, useSave } from "@/features/sport/sport-dialog";
 import { deleteHabit } from "./actions";
 
 export function DeleteHabitDialog({
   habitId,
   name,
-  open,
-  onOpenChange,
-  history,
+  checks,
+  notes,
+  blockTitle,
   onArchive,
-  after = "/nawyki",
   onDeleted,
+  onClose,
 }: {
   habitId: string;
   name: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  // Ile historii zniknie (web); bez tego krótszy opis (telefon)
-  // Bez liczby notatek (lista ich nie wczytuje) piszemy po prostu „i notatki”
-  history?: { checks: number; notes?: number };
-  onArchive?: () => void | Promise<void>;
-  // Dokąd przejść po usunięciu; onDeleted zamyka okno, gdy zostajemy na tej samej stronie
-  after?: string;
-  onDeleted?: () => void;
+  // Ile historii zniknie; lista archiwum nie wczytuje notatek
+  checks: number;
+  notes?: number;
+  // Blok, do którego nawyk dziś należy
+  blockTitle?: string;
+  // Brak = nawyk już jest w archiwum
+  onArchive?: () => Promise<{ ok: boolean }>;
+  // Po usunięciu okno zostaje zablokowane; zamyka je ekran (przejściem albo sam)
+  onDeleted: () => void;
+  onClose: () => void;
 }) {
-  const { push } = useRouter();
-  const [pending, setPending] = useState(false);
   const [blad, setBlad] = useState("");
-  // Blokada podwójnego usunięcia (szybkie dwa kliknięcia)
-  const usuwa = useRef(false);
+  const { pending, zapisz } = useSave();
 
   async function usun() {
-    if (usuwa.current) return;
-    usuwa.current = true;
-    setPending(true);
     setBlad("");
-    let wynik: ActionResult;
-    try {
-      wynik = await deleteHabit(habitId);
-    } catch {
-      wynik = { ok: false, message: "Nie udało się usunąć. Spróbuj ponownie." };
-    }
-    if (!wynik.ok) {
-      usuwa.current = false;
-      setPending(false);
-      setBlad(wynik.message);
-      return;
-    }
-    // Po sukcesie okno zostaje zablokowane aż do przejścia na listę
-    push(after);
-    onDeleted?.();
+    const w = await zapisz(() => deleteHabit(habitId));
+    if (!w) return;
+    if (!w.ok) return setBlad(w.message);
+    onDeleted();
+  }
+
+  async function archiwizuj(akcja: () => Promise<{ ok: boolean }>) {
+    const w = await zapisz(akcja);
+    if (w?.ok) onClose();
   }
 
   return (
-    <ConfirmDialog
-      open={open}
-      // Esc, tło i „Anuluj” są zablokowane na czas usuwania (pending w ConfirmDialog)
-      onOpenChange={onOpenChange}
-      title={`Usunąć nawyk „${name}”?`}
-      description={
-        history
-          ? `Zniknie też historia: ${history.checks} odhaczeń i ${history.notes === undefined ? "notatki" : `${history.notes} notatek`}. Jeśli chcesz tylko przestać go śledzić, wybierz Archiwizuj.`
-          : "Historia odhaczeń i notatki zostaną usunięte."
-      }
-      extra={onArchive ? { label: "Archiwizuj", onClick: onArchive } : undefined}
-      error={blad}
-      confirmLabel={history ? "Usuń na zawsze" : "Usuń"}
+    <SportDialog
+      alert
+      closable
+      title={`Usunąć „${name}”?`}
+      description={[
+        `Zniknie też historia: ${plPlural(checks, "odhaczenie", "odhaczenia", "odhaczeń")} i notatki${notes === undefined ? "" : ` (${notes})`}.`,
+        blockTitle && `Zadanie zniknie z bloku ${blockTitle}.`,
+        onArchive && "Jeśli chcesz tylko przestać go śledzić, wybierz Archiwizuj.",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       pending={pending}
-      onConfirm={usun}
-    />
+      onClose={onClose}
+      actions={
+        <>
+          {onArchive && (
+            <Button variant="outline" className={BTN} disabled={pending} onClick={() => void archiwizuj(onArchive)}>
+              Archiwizuj
+            </Button>
+          )}
+          <Button className="bg-[#b42318] px-4 text-white hover:bg-[#9a1c12]" disabled={pending} onClick={() => void usun()}>
+            Usuń na zawsze
+          </Button>
+        </>
+      }
+    >
+      {blad && (
+        <p role="alert" className={FERR}>
+          {blad}
+        </p>
+      )}
+    </SportDialog>
   );
 }
