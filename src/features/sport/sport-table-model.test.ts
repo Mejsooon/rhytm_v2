@@ -118,8 +118,15 @@ describe("calendarWeek: Twój sport", () => {
     const tydzien = [pole("1", "2026-12-01"), pole("2", "2026-12-04", { planned: true, durationS: null }), joga, poz({ key: "3", date: "2026-12-02", distanceKm: 9, durationS: 1 })];
     const w = calendarWeek(tydzien, "2026-11-30", "2026-12", null, TERAZ, { names: ["Pole dance", "Joga"], goal: 4 });
     expect(w).toMatchObject({ value: "2 ses.", caption: "2 zrob. · 1 w planie" });
-    expect(w.bar).toEqual({ done: 50, planned: 25 });
+    expect(w.bar).toEqual({ done: 25, planned: 25 });
     expect(calendarWeek(tydzien, "2026-12-07", "2026-12", null, TERAZ, { names: ["Pole dance", "Joga"], goal: 4 })).toMatchObject({ value: "—", bar: null });
+  });
+
+  it("pasek liczy tylko pierwszy sport: sesja Jogi nie wypełnia celu Pole dance", () => {
+    const joga = poz({ key: "j", kind: "other", title: "Joga", date: "2026-12-03", durationS: 3600 });
+    const w = calendarWeek([joga], "2026-11-30", "2026-12", null, TERAZ, { names: ["Pole dance", "Joga"], goal: 2 });
+    expect(w).toMatchObject({ value: "1 ses." });
+    expect(w.bar).toEqual({ done: 0, planned: 0 });
   });
 });
 

@@ -99,7 +99,8 @@ export function calendarWeek(items: SportItem[], from: IsoDate, month: string, g
   const zrobione = wpisy.filter((i) => sportStatus(i, c) === "done");
   const plan = wpisy.filter((i) => ["planned", "live", "toConfirm"].includes(sportStatus(i, c)));
   const km = (lista: SportItem[]) => lista.reduce((a, i) => a + (i.kind === "run" ? (i.distanceKm ?? 0) : 0), 0);
-  const ile = (lista: SportItem[]) => (own ? lista.length : km(lista));
+  // Pasek porównuje z celem tylko pierwszy sport (jego cel); „N ses.” i opis liczą wszystkie śledzone
+  const ile = (lista: SportItem[]) => (own ? lista.filter((i) => jestWlasny(i, own.names[0])).length : km(lista));
   const cel = own ? own.goal : goalKm;
   const state = from > c.today ? "future" : addDays(from, 6) < c.today ? "past" : "current";
   const n = zrobione.length;
