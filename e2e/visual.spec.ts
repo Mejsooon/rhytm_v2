@@ -519,7 +519,7 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "nawyk-szczegoly", projekt);
   });
 
-  test("zrzuty /sport i podstron (makiety Sport, RunDialog, GymLog, WorkoutTemplates, TemplateEditor, ExerciseDetail)", async ({
+  test("zrzuty /sport i podstron (makiety CMSport, CMRunDialog, CMRunStats, CMGymSummary, CMGymLog, CMWorkoutTemplates, CMExerciseDetail)", async ({
     page,
   }, info) => {
     const projekt = info.project.name;
@@ -580,11 +580,23 @@ test.describe("ekrany z sesją", () => {
     await page.getByRole("button", { name: "Anuluj" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
 
-    // Trening siłowy (GymLog)
-    await page.goto(`/sport/trening/${trening}`);
+    await web.getByRole("radio", { name: "Kalendarz" }).click();
+    await expect(web.getByTestId("kalendarz-sportu")).toBeVisible();
+    await zrzut(page, "sport-kalendarz", projekt);
+
+    // Statystyki biegu
+    await page.goto("/sport/bieg");
     await expect(
-      page.getByTestId("gym").getByRole("heading", { name: "Push", level: 1 }),
+      page.getByRole("heading", { name: "Bieg / statystyki", level: 2 }),
     ).toBeVisible();
+    await zrzut(page, "sport-bieg", projekt);
+
+    // Zrobiony trening siłowy: podsumowanie, a po „Edytuj” wpis
+    await page.goto(`/sport/trening/${trening}`);
+    await expect(page.getByTestId("gym-summary")).toBeVisible();
+    await zrzut(page, "sport-podsumowanie", projekt);
+    await page.getByRole("button", { name: "Edytuj", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Gotowe" })).toBeVisible();
     await zrzut(page, "sport-trening", projekt);
 
     // Szablony: lista i edytor; szczegóły ćwiczenia

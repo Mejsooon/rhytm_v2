@@ -49,6 +49,8 @@ export async function zasiejSzablon(
       name: szablon.name,
       weekdays: szablon.weekdays,
       start_time: `${szablon.startTime ?? "18:00"}:00`,
+      // Jak w aplikacji: dziś w strefie profilu (domyślna wartość w bazie liczy dzień w UTC)
+      plan_since: dzisWarszawa(),
     })
     .select("id")
     .single();
