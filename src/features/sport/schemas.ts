@@ -114,17 +114,6 @@ export const gymPlanSchema = z
   })
   .refine((v) => `${v.endDate ?? v.date}T${v.end}` > `${v.date}T${v.start}`, { message: "Koniec musi być po początku.", path: ["end"] });
 
-// Okno „Zmień termin treningu” dla biegu i innego sportu
-export const rescheduleSchema = z
-  .object({
-    id: idSchema,
-    date: isoDateSchema,
-    start: godzina,
-    end: godzina,
-    showInCalendar: z.boolean(),
-  })
-  .refine((v) => v.end > v.start, { message: "Koniec musi być po początku.", path: ["end"] });
-
 // Cel akcji „niezrobiony” i „przenieś”: sesja albo wystąpienie szablonu
 export const sportTargetSchema = z.union([
   z.object({ sessionId: idSchema }),
@@ -141,7 +130,14 @@ export const deleteItemsSchema = z
 
 export const skipReasonSchema = z.enum(["no_time", "tired", "injury", "weather", "unexpected"]);
 
-export const moveSchema = z.object({ date: isoDateSchema, start: godzina.optional(), end: godzina.optional() });
+export const moveSchema = z.object({
+  date: isoDateSchema,
+  start: godzina.optional(),
+  end: godzina.optional(),
+  // Dzień końca, gdy trening kończy się po północy; brak = dzień startu
+  endDate: isoDateSchema.optional(),
+  showInCalendar: z.boolean().optional(),
+});
 
 export const runDistanceSchema = z
   .number()

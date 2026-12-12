@@ -172,6 +172,8 @@ describe("runFormInput", () => {
     difficulty: 7,
     note: "ok",
     showInCalendar: true,
+    plannedMin: 46,
+    feeling: "good" as const,
   };
 
   it("poprawny formularz → ładunek saveRun (bez id dla nowego biegu)", () => {
@@ -186,8 +188,8 @@ describe("runFormInput", () => {
         difficulty: 7,
         note: "ok",
         showInCalendar: true,
-        plannedMin: null,
-        feeling: null,
+        plannedMin: 46,
+        feeling: "good",
       },
     });
   });
@@ -209,22 +211,27 @@ describe("runFormInput", () => {
     });
   });
 
-  it("zły zapis i brak daty → błędy pól", () => {
+  it("zły zapis i zła godzina → błędy pól, dystans wymagany przy czasie", () => {
     expect(
       runFormInput({
         ...formularz,
-        date: null,
+        start: "25:00",
         distanceText: "dużo",
         durationText: "5 min",
       }),
     ).toEqual({
       ok: false,
       errors: {
-        distanceKm: "Podaj dystans w km, np. 10,5.",
-        durationS: "Podaj czas jako h:mm:ss albo mm:ss, np. 58:00.",
-        date: "Wybierz datę.",
+        distanceKm: "Dystans musi być między 0,1 a 100 km.",
+        durationS: "Czas wpisz jako mm:ss albo g:mm:ss, np. 45:52.",
+        start: "Podaj godzinę w formacie GG:MM.",
       },
     });
+    expect(runFormInput({ ...formularz, start: "7:05", distanceText: "" })).toEqual({
+      ok: false,
+      errors: { distanceKm: "Dystans musi być między 0,1 a 100 km." },
+    });
+    expect(runFormInput({ ...formularz, start: "7:05" })).toMatchObject({ ok: true, input: { start: "07:05" } });
   });
 });
 

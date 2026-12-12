@@ -1,21 +1,36 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const m = vi.hoisted(() => ({
+  saveActivity: vi.fn(),
+  deleteItems: vi.fn(),
+  undoSession: vi.fn(),
+  toast: Object.assign(vi.fn(), { error: vi.fn() }),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("sonner", () => ({ toast: m.toast }));
+vi.mock("./activity-actions", () => ({ saveActivity: m.saveActivity }));
+vi.mock("./session-actions", () => ({ deleteItems: m.deleteItems, undoSession: m.undoSession }));
 
 import { ActivityDialog, parseActivityTime } from "./activity-dialog";
+import { bieg, daneSportu } from "./sport-test-data";
 
-const { saveActivity } = vi.hoisted(() => ({ saveActivity: vi.fn() }));
-vi.mock("./activity-actions", () => ({ saveActivity }));
+const { profile, today } = daneSportu();
+function okno(zmiany: Partial<Parameters<typeof ActivityDialog>[0]> = {}) {
+  const onClose = vi.fn();
+  render(<ActivityDialog item={null} date={today} start="16:00" today={today} profile={profile} kinds={[]} onClose={onClose} {...zmiany} />);
+  return { onClose };
+}
+const klik = (nazwa: string, rola = "button") => userEvent.click(screen.getByRole(rola, { name: nazwa }));
+const cofnij = () => act(async () => m.toast.mock.calls.at(-1)![1].action.onClick());
 
-const profile = {
-  timezone: "Europe/Warsaw",
-  weekStart: "mon" as const,
-  clock: "24" as const,
-  weightKg: 72,
-  workoutsGoalOn: true,
-  weeklyWorkoutsGoal: 3,
-  kmGoalOn: true,
-  weeklyKmGoal: 25,
-};
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.saveActivity.mockResolvedValue({ ok: true, id: "a1" });
+  m.deleteItems.mockResolvedValue({ ok: true });
+  m.undoSession.mockResolvedValue({ ok: true });
+});
 
 describe("parseActivityTime", () => {
   it("g:mm albo minuty", () => {
@@ -27,16 +42,40 @@ describe("parseActivityTime", () => {
 });
 
 describe("ActivityDialog", () => {
-  it("liczy kcal na żywo i zapisuje wybraną aktywność", async () => {
-    saveActivity.mockResolvedValue({ ok: true });
-    const onClose = vi.fn();
-    render(<ActivityDialog item={null} date="2026-11-17" start="16:00" profile={profile} kinds={[]} onClose={onClose} />);
-    fireEvent.change(screen.getByLabelText("Czas trwania"), { target: { value: "1:15" } });
+  it("liczy kcal na żywo, zapisuje trening, a Cofnij go usuwa", async () => {
+    const { onClose } = okno();
+    await klik("Zapisz trening");
+    expect(screen.getByRole("alert")).toHaveTextContent("Podaj czas trwania.");
+    await userEvent.type(screen.getByRole("textbox", { name: "Czas trwania" }), "1:15");
     expect(screen.getByTestId("kcal")).toHaveTextContent("≈ 657");
-    fireEvent.click(screen.getByRole("button", { name: "Zapisz: Tenis" }));
+    await klik("Zapisz trening");
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(saveActivity).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "Tenis", done: true, durationS: 4500, distanceKm: null, color: "#65a30d" }),
-    );
+    expect(m.saveActivity).toHaveBeenCalledWith(expect.objectContaining({ kind: "Tenis", done: true, durationS: 4500, distanceKm: null, color: "#2f5fd0" }));
+    await cofnij();
+    expect(m.deleteItems).toHaveBeenCalledWith({ sessionIds: ["a1"], occurrences: [] });
+  });
+
+  it("własny sport bierze nazwę z szukania, a plan nie wysyła trudności", async () => {
+    okno();
+    await userEvent.type(screen.getByRole("textbox", { name: "Szukaj sportu" }), "Kalistenika");
+    await userEvent.click(screen.getByRole("button", { name: "+ Dodaj „Kalistenika”" }));
+    await klik("Zaplanowane", "radio");
+    await klik("Zaplanuj");
+    expect(m.saveActivity).toHaveBeenCalledWith(expect.objectContaining({ kind: "Kalistenika", done: false, durationS: null, difficulty: null }));
+    await cofnij();
+    expect(m.undoSession).toHaveBeenCalledWith("a1", null);
+  });
+
+  it("wynik planu bierze czas z bloku, a Cofnij oddaje plan", async () => {
+    const plan = bieg("r1", today, {
+      kind: "other", title: "Rower", runKind: null, planned: true, startMin: 960, durationMin: 80, distanceKm: 25,
+      startLocal: "2026-11-17T16:00:00", endLocal: "2026-11-17T17:20:00",
+    });
+    okno({ item: plan, result: true });
+    await klik("Zapisz trening");
+    expect(m.saveActivity).toHaveBeenCalledWith(expect.objectContaining({ id: "r1", kind: "Rower", done: true, durationS: 4800, distanceKm: 25 }));
+    await cofnij();
+    expect(m.saveActivity).toHaveBeenLastCalledWith(expect.objectContaining({ id: "r1", done: false, durationS: null, distanceKm: 25 }));
+    expect(m.undoSession).toHaveBeenCalledWith("r1", expect.objectContaining({ endLocal: "2026-11-17T17:20:00", skippedAt: null }));
   });
 });

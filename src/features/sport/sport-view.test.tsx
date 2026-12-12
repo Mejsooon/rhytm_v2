@@ -25,13 +25,14 @@ vi.mock("./session-actions", () => ({
   extendRun: m.extendRun,
   undoSession: m.undoSession,
   deleteItems: m.deleteItems,
-  rescheduleSession: vi.fn(),
 }));
 vi.mock("./gym-actions", () => ({ openGymLog: m.openGymLog, cancelGymLog: m.cancelGymLog }));
 vi.mock("./actions", () => ({
   planGymSession: vi.fn(),
   saveRun: vi.fn(),
 }));
+vi.mock("./activity-actions", () => ({ saveActivity: vi.fn() }));
+vi.mock("@/features/calendar/actions", () => ({ loadMoveBusy: vi.fn().mockResolvedValue({ ok: false }) }));
 vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
 
 import type { SportData } from "./load-sport";
@@ -331,16 +332,24 @@ describe("parametry adresu", () => {
 
   it("?bieg= otwiera ten bieg, a zamknięcie czyści adres i zostawia miesiąc", async () => {
     widok(tydzien(), { runId: "a1000000-0000-4000-8000-000000000015" });
-    expect(screen.getByLabelText("Dystans (km)")).toHaveValue("12,0");
+    expect(screen.getByRole("textbox", { name: "Dystans" })).toHaveValue("12");
     await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
     expect(m.replace).toHaveBeenCalledWith("/sport?miesiac=2026-11", { scroll: false });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("?bieg= trwającego planu otwiera okno wyniku, a przyszłego edycję", () => {
+    const { unmount } = widok(tydzien(), { runId: BIEG_DZIS });
+    expect(screen.getByRole("dialog", { name: "Zapisz wynik: Spokojny" })).toBeInTheDocument();
+    unmount();
+    widok(tydzien(), { runId: DLUGI });
+    expect(screen.getByRole("dialog", { name: "Edytuj bieg" })).toBeInTheDocument();
+  });
+
   it("?nowy=bieg otwiera okno z datą i godziną z adresu", () => {
     widok(tydzien(), { newRun: { date: "2026-11-20", start: "07:30" } });
-    expect(screen.getByRole("button", { name: "Data" })).toHaveTextContent("20.11.2026");
-    expect(screen.getByRole("button", { name: "Start" })).toHaveTextContent("07:30");
+    expect(screen.getByRole("button", { name: "Data: pt. 20.11" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Start" })).toHaveValue("07:30");
   });
 
   it("wybrany w adresie otwiera dymek w widoku Kalendarz", async () => {
@@ -365,7 +374,7 @@ describe("parametry adresu", () => {
     expect(m.replace).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: /^Spokojny, 17 listopada/ }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Spokojny" })).getByRole("button", { name: "Zapisz wynik" }));
-    expect(m.push).toHaveBeenCalledWith(`/sport?miesiac=2026-11&bieg=${BIEG_DZIS}`, { scroll: false });
+    expect(screen.getByRole("dialog", { name: "Zapisz wynik: Spokojny" })).toBeInTheDocument();
     expect(m.replace).not.toHaveBeenCalled();
   });
 
@@ -451,6 +460,38 @@ describe("historia", () => {
     expect(within(historia()).getByRole("link", { name: /^Otwórz: Push, czw\. 12\.11/ })).toHaveAttribute("href", `/sport/trening/${SESJA_PUSH}`);
     await userEvent.click(przycisk(/^Otwórz: Interwały/));
     expect(m.push).toHaveBeenLastCalledWith(expect.stringContaining("bieg=a1000000-0000-4000-8000-000000000010"), { scroll: false });
+  });
+});
+
+describe("okna planu i wyniku", () => {
+  it("P otwiera okno planu, ale nie w polu tekstowym, z modyfikatorem ani przy otwartym oknie", async () => {
+    widok();
+    const okno = () => screen.queryByRole("dialog", { name: "Zaplanuj trening" });
+    await userEvent.type(screen.getByRole("textbox", { name: "Szukaj treningów" }), "p");
+    await userEvent.click(document.body);
+    await userEvent.keyboard("{Control>}p{/Control}");
+    expect(okno()).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Oznacz jako niezrobiony" }));
+    await userEvent.keyboard("p");
+    expect(okno()).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("p");
+    expect(okno()).toBeInTheDocument();
+  });
+
+  it("Oznacz jako zrobiony przy trwającym biegu otwiera okno wyniku w tym trybie", async () => {
+    widok();
+    await userEvent.click(screen.getByRole("button", { name: "Oznacz jako zrobiony" }));
+    expect(screen.getByRole("dialog", { name: "Oznacz jako zrobiony: Spokojny" })).toBeInTheDocument();
+  });
+
+  it("Zmień termin i Usuń trening usuwa wystąpienie z Cofnij", async () => {
+    widok();
+    await userEvent.click(within(screen.getByRole("region", { name: /Nadchodzące/ })).getByRole("button", { name: /^Zmień termin: Push/ }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Zmień termin treningu" })).getByRole("button", { name: "Usuń trening" }));
+    expect(within(karta()).queryByRole("button", { name: /^Push, czw\. 19\.11/ })).toBeNull();
+    await cofnij();
+    expect(kafelek(/^Push, czw\. 19\.11/)).toBeInTheDocument();
   });
 });
 

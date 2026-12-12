@@ -19,12 +19,12 @@ import { openSearch } from "@/features/search/open-search";
 import { cn } from "@/lib/utils";
 import { ActivityDialog } from "./activity-dialog";
 import { cancelGymLog, openGymLog } from "./gym-actions";
-import { GymPlanDialog } from "./gym-plan-dialog";
 import type { SportData } from "./load-sport";
 import { MissedDialog } from "./missed-dialog";
 import { hhmm, plPlural, SKIP_REASONS, sportItemHref, sportStatus, weekStats, type SkipReason, type SportItem } from "./model";
-import { RescheduleDialog } from "./reschedule-dialog";
+import { PlanDialog } from "./plan-dialog";
 import { RunDialog } from "./run-dialog";
+import { RunResultDialog } from "./run-result-dialog";
 import {
   deleteItems,
   extendRun,
@@ -37,6 +37,7 @@ import {
   type SportTarget,
 } from "./session-actions";
 import { SportAddMenu } from "./sport-add-menu";
+import { BLAD_ZAPISU, useUndoToast } from "./sport-dialog";
 import { SportEmpty } from "./sport-empty";
 import { SportHistory } from "./sport-history";
 import { SportReadouts } from "./sport-readouts";
@@ -47,7 +48,6 @@ import { SportWeek, weekRange, type PlanPrefill } from "./sport-week";
 import { monthReadouts } from "./stats-model";
 import { dataKrotko, liczba, moveDays, weekModel } from "./week-model";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 // .btn i .btn.s z makiety
 const BTN = "border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4";
 const BTN_S = "h-8 border-black/10 bg-white px-3 text-[13.5px] hover:bg-[#f6f6f6] hover:text-foreground";
@@ -225,6 +225,16 @@ export function SportView({
   }
   const edytowanyBieg = runId ? (items.find((i) => i.kind === "run" && i.sessionId === runId) ?? null) : null;
   const oknoBiegu = kluczBiegu !== null && kluczBiegu !== zamknietyBieg && (newRun !== null || edytowanyBieg !== null);
+  // Plan, którego pora już przyszła, dostaje okno wyniku; przyszły plan i zrobiony bieg — edycję. Wybór raz na adres,
+  // żeby upływ czasu ani świeże dane nie podmieniły otwartego okna.
+  const [oknoAdresu, setOknoAdresu] = useState<{ klucz: string; wynik: boolean } | null>(null);
+  if (kluczBiegu === null ? oknoAdresu !== null : oknoAdresu?.klucz !== kluczBiegu && oknoBiegu) {
+    setOknoAdresu(
+      kluczBiegu === null
+        ? null
+        : { klucz: kluczBiegu, wynik: edytowanyBieg !== null && edytowanyBieg.planned && sportStatus(edytowanyBieg, clock) !== "planned" },
+    );
+  }
   function zamknijBieg() {
     setZamknietyBieg(kluczBiegu);
     router.replace(`/sport?miesiac=${month}`, { scroll: false });
@@ -246,12 +256,23 @@ export function SportView({
     );
   }
 
-  // Okno planowania siłowni: nowy plan albo zmiana zaplanowanego treningu
-  const [planSilowni, setPlanSilowni] = useState<{ date: IsoDate; start: string; templateId: string | null; item: SportItem | null } | null>(null);
-  function planuj(date: IsoDate, templateId: string | null = null, item: SportItem | null = null) {
-    const szablon = data.templates.find((t) => t.id === templateId);
-    setPlanSilowni({ date, start: szablon ? szablon.start_time.slice(0, 5) : godzinaTeraz(), templateId, item });
-  }
+  // Okno planu: nowy trening albo zmiana terminu zaplanowanego
+  const [plan, setPlan] = useState<{ mode: "new" | "move"; prefill: PlanPrefill } | null>(null);
+  const zaplanuj = (prefill: PlanPrefill) => setPlan({ mode: prefill.item ? "move" : "new", prefill });
+  const zmienTermin = (item: SportItem) => zaplanuj({ kind: item.kind, item });
+
+  // „P” otwiera okno planu, ale nie podczas pisania ani przy otwartym oknie, dymku albo menu
+  useEffect(() => {
+    function klawisz(e: KeyboardEvent) {
+      if (e.key.toLowerCase() !== "p" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.defaultPrevented) return;
+      if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')) return;
+      e.preventDefault();
+      setPlan({ mode: "new", prefill: { kind: "gym" } });
+    }
+    window.addEventListener("keydown", klawisz);
+    return () => window.removeEventListener("keydown", klawisz);
+  }, []);
 
   // Wpis siłowni → ekran treningu. Blokada chroni przed drugim wpisem po podwójnym kliknięciu.
   const otwiera = useRef(false);
@@ -295,17 +316,18 @@ export function SportView({
     })();
   }, [nowyData, nowyStart, month, router, flush]);
 
-  // Okno innej aktywności: undefined = zamknięte, null = nowa
-  const [aktywnosc, setAktywnosc] = useState<SportItem | null | undefined>(undefined);
+  // Okno innego sportu (item: null = nowy trening) i okno wyniku biegu
+  const [aktywnosc, setAktywnosc] = useState<{ item: SportItem | null; result?: boolean } | null>(null);
+  const [wynikBiegu, setWynikBiegu] = useState<{ item: SportItem; mode: "save" | "done" } | null>(null);
 
   // Wynik treningu: siłownia idzie do wpisu, bieg i inny sport do swojego okna z danymi planu
-  function wpiszWynik(i: SportItem) {
+  function wpiszWynik(i: SportItem, mode: "save" | "done") {
     if (i.kind === "run") {
-      if (i.sessionId) otworzBieg({ sessionId: i.sessionId });
+      setWynikBiegu({ item: i, mode });
       return;
     }
     if (i.kind === "other") {
-      setAktywnosc({ ...i, planned: false });
+      setAktywnosc({ item: i, result: true });
       return;
     }
     const { sessionId } = i;
@@ -335,15 +357,9 @@ export function SportView({
       }
       setTryb("calendar");
       setWybrany(i.key);
-    } else if (i.kind === "other") setAktywnosc(i);
-    else wpiszWynik(i);
-  }
-
-  function zaplanuj(p: PlanPrefill) {
-    // Bieg bez czasu zapisuje się jako plan, a „Inny sport” ma status „Zaplanowane” w swoim oknie
-    if (p.kind === "run") otworzBieg({ date: p.date ?? today, start: godzinaTeraz() });
-    else if (p.kind === "other") setAktywnosc(null);
-    else planuj(p.date ?? today, p.templateId ?? p.item?.templateId ?? null, p.item ?? null);
+    } else if (i.kind === "other") setAktywnosc({ item: i });
+    else if (i.kind === "run" && i.sessionId) otworzBieg({ sessionId: i.sessionId });
+    else wpiszWynik(i, "save");
   }
 
   // Zapis jednej zmiany naraz; true = zapisane. Ref blokuje drugi klik, zanim `zapisuje` wyłączy przyciski,
@@ -370,13 +386,9 @@ export function SportView({
       }),
     );
   }
+  const undoToast = useUndoToast();
   function oglos(tekst: string, w: { id: string; before: SessionBefore }) {
-    toast(tekst, { action: { label: "Cofnij", onClick: () => void cofnij(w.id, w.before) } });
-  }
-  async function cofnij(id: string, before: SessionBefore) {
-    const w = await undoSession(id, before).catch(() => null);
-    if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
-    router.refresh();
+    undoToast(tekst, () => undoSession(w.id, w.before));
   }
 
   // Okno „niezrobiony?” (zostaw albo przenieś) i samo przeniesienie
@@ -420,17 +432,13 @@ export function SportView({
     void zmien(i, { distanceKm: km }, () => extendRun(id, km), `„${i.title}” wydłużony do ${liczba(km)} km${pokryte ? " · plan pokrywa cel" : ""}`);
   }
 
-  const [doZmianyTerminu, setDoZmianyTerminu] = useState<SportItem | null>(null);
-  // „Zmień termin”: siłownia ma własne okno, bieg i inny sport — krótkie okno terminu
-  function zmienTermin(item: SportItem) {
-    if (item.kind === "gym") planuj(item.date, item.templateId, item);
-    else setDoZmianyTerminu(item);
-  }
-
-  // Kafelki okna biegu: bieżący tydzień i średnie tempo ze zrobionych biegów
-  const zrobioneBiegi = items.filter((i) => i.kind === "run" && !i.planned && i.distanceKm && i.durationS);
-  const sumaKm = zrobioneBiegi.reduce((a, i) => a + (i.distanceKm ?? 0), 0);
-  const sredniaTempo = sumaKm > 0 ? zrobioneBiegi.reduce((a, i) => a + (i.durationS ?? 0), 0) / sumaKm : null;
+  // Okna biegu i innego sportu: bieżący tydzień i średnie tempo 10 ostatnich biegów, bez edytowanego treningu
+  const ostatnieBiegi = items.filter((i) => i.kind === "run" && !i.planned && i.distanceKm && i.durationS && i.key !== edytowanyBieg?.key).slice(-10);
+  const sumaKm = ostatnieBiegi.reduce((a, i) => a + (i.distanceKm ?? 0), 0);
+  const sredniaTempo = sumaKm > 0 ? ostatnieBiegi.reduce((a, i) => a + (i.durationS ?? 0), 0) / sumaKm : null;
+  const inneSporty = items.filter(
+    (i) => i.kind === "other" && !i.planned && i.date >= tydzien.from && i.date <= tydzien.to && i.key !== aktywnosc?.item?.key,
+  ).length;
 
   // Nowe konto: nic nie zapisane i żadnego szablonu w planie
   const pusto = data.items.length === 0 && data.templates.length === 0;
@@ -463,7 +471,7 @@ export function SportView({
               onRun={() => otworzBieg({ date: today, start: godzinaTeraz() })}
               onEmptyGym={() => void przejdzDoWpisu(() => openGymLog({ date: today }))}
               onTemplate={(templateId) => void przejdzDoWpisu(() => openGymLog({ date: today, templateId }))}
-              onActivity={() => setAktywnosc(null)}
+              onActivity={() => setAktywnosc({ item: null })}
               onPlan={() => zaplanuj({ kind: "gym" })}
             />
           </>
@@ -526,7 +534,7 @@ export function SportView({
           <SportEmpty
             onGym={() => void przejdzDoWpisu(() => openGymLog({ date: today }))}
             onRun={() => otworzBieg({ date: today, start: godzinaTeraz() })}
-            onActivity={() => setAktywnosc(null)}
+            onActivity={() => setAktywnosc({ item: null })}
           />
         ) : (
           <>
@@ -617,51 +625,54 @@ export function SportView({
           onCloseAutoFocus={oddajFokus}
         />
       )}
-      {planSilowni && (
-        <GymPlanDialog
-          templates={data.templates}
-          today={today}
-          clock={profile.clock}
-          weekStart={profile.weekStart}
-          date={planSilowni.date}
-          start={planSilowni.start}
-          now={godzinaTeraz()}
-          templateId={planSilowni.templateId}
-          item={planSilowni.item}
-          onClose={() => setPlanSilowni(null)}
-          onStartNow={(input) => void przejdzDoWpisu(() => openGymLog(input))}
+      {plan && (
+        <PlanDialog
+          mode={plan.mode}
+          prefill={plan.prefill}
+          data={data}
+          flush={flush}
+          onLogNow={(templateId) => void przejdzDoWpisu(() => openGymLog({ date: today, templateId: templateId ?? undefined }))}
           onDelete={(i) => usun([i])}
+          onClose={() => setPlan(null)}
         />
       )}
-      {oknoBiegu && (
-        <RunDialog
-          key={kluczBiegu}
-          item={edytowanyBieg}
-          date={edytowanyBieg?.date ?? newRun?.date ?? today}
-          start={edytowanyBieg ? hhmm(edytowanyBieg.startMin) : (newRun?.start ?? godzinaTeraz())}
-          profile={profile}
-          week={{ from: tydzien.from, km: weekStats(items, tydzien.from).km, goal: profile.kmGoalOn && profile.weeklyKmGoal > 0 ? profile.weeklyKmGoal : null }}
-          avgPaceS={sredniaTempo}
-          onClose={zamknijBieg}
-        />
+      {oknoBiegu &&
+        (oknoAdresu?.wynik && edytowanyBieg ? (
+          <RunResultDialog key={kluczBiegu} item={edytowanyBieg} mode="save" data={{ ...data, items }} flush={flush} onClose={zamknijBieg} />
+        ) : (
+          <RunDialog
+            key={kluczBiegu}
+            item={edytowanyBieg}
+            date={edytowanyBieg?.date ?? newRun?.date ?? today}
+            start={edytowanyBieg ? hhmm(edytowanyBieg.startMin) : (newRun?.start ?? godzinaTeraz())}
+            today={today}
+            profile={profile}
+            week={{ from: tydzien.from, km: weekStats(items, tydzien.from).km, goal: profile.kmGoalOn && profile.weeklyKmGoal > 0 ? profile.weeklyKmGoal : null }}
+            avgPaceS={sredniaTempo}
+            flush={flush}
+            onClose={zamknijBieg}
+          />
+        ))}
+      {wynikBiegu && (
+        <RunResultDialog item={wynikBiegu.item} mode={wynikBiegu.mode} data={{ ...data, items }} flush={flush} onClose={() => setWynikBiegu(null)} />
       )}
-      {aktywnosc !== undefined && (
+      {aktywnosc && (
         <ActivityDialog
-          key={aktywnosc?.key ?? "nowa"}
-          item={aktywnosc}
-          date={aktywnosc?.date ?? today}
-          start={aktywnosc ? hhmm(aktywnosc.startMin) : godzinaTeraz()}
+          item={aktywnosc.item}
+          result={aktywnosc.result}
+          date={aktywnosc.item?.date ?? today}
+          start={aktywnosc.item ? hhmm(aktywnosc.item.startMin) : godzinaTeraz()}
+          today={today}
           profile={profile}
           kinds={data.activityKinds}
+          week={{ from: tydzien.from, done: inneSporty }}
+          flush={flush}
           onDelete={(i) => {
-            setAktywnosc(undefined);
+            setAktywnosc(null);
             usun([i]);
           }}
-          onClose={() => setAktywnosc(undefined)}
+          onClose={() => setAktywnosc(null)}
         />
-      )}
-      {doZmianyTerminu && (
-        <RescheduleDialog item={doZmianyTerminu} today={today} clock={profile.clock} weekStart={profile.weekStart} onClose={() => setDoZmianyTerminu(null)} />
       )}
     </div>
   );

@@ -1,0 +1,207 @@
+"use client";
+
+// Wspólne części okien Sportu (CMSport .dlg): rama, pole daty z kalendarzykiem, skala trudności, wiersz przełącznika
+// i toast z „Cofnij”.
+import { useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { CalendarIcon } from "lucide-react";
+import { Dialog as DialogPrimitive, Popover as PopoverPrimitive } from "radix-ui";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Popover, PopoverContent } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { ActionResult } from "@/lib/action-result";
+import { cn } from "@/lib/utils";
+import type { IsoDate } from "./model";
+import { dataKrotko } from "./week-model";
+
+export const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+// .lbl, .inp, .ferr, .fld, .seg, .btn z makiety
+export const LBL = "block font-mono text-[10.5px] leading-4 font-normal tracking-[.07em] text-[#71717a] uppercase";
+export const POLE =
+  "h-9 rounded-[6px] border-black/10 px-2.5 font-mono text-sm tabular-nums aria-[invalid=true]:border-[#d92d20] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(217,45,32,.12)]";
+export const FERR = "m-0 text-xs leading-4 text-[#b42318]";
+export const FLD = "flex min-w-0 flex-col gap-1.5";
+export const SEG = "h-8 px-3 text-sm font-medium text-[#52525b] data-[state=on]:bg-black/[.06] data-[state=on]:text-[#18181b]";
+export const BTN = "h-9 border-black/10 bg-white px-4 hover:bg-[#f4f4f5] hover:text-foreground";
+
+// „Cofnij” woła serwer i odświeża ekran; bez `cofnij` sam komunikat
+export function useUndoToast() {
+  const router = useRouter();
+  return (tekst: string, cofnij?: () => Promise<ActionResult>) =>
+    void toast(
+      tekst,
+      cofnij && {
+        action: {
+          label: "Cofnij",
+          onClick: async () => {
+            const w = await cofnij().catch(() => null);
+            if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
+            router.refresh();
+          },
+        },
+      },
+    );
+}
+
+export function SportDialog({
+  title,
+  description,
+  mono = false,
+  wide = false,
+  footer,
+  onClose,
+  children,
+}: {
+  title: string;
+  description: string;
+  // Opis z datą i godziną cyframi mono
+  mono?: boolean;
+  wide?: boolean;
+  footer: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  // Okno nie ma własnego przycisku otwierającego, więc fokus wraca do elementu sprzed otwarcia
+  const przed = useRef<Element | null>(null);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        onOpenAutoFocus={() => {
+          przed.current = document.activeElement;
+        }}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          if (przed.current instanceof HTMLElement) przed.current.focus();
+        }}
+        className={cn(
+          "flex max-h-[calc(100vh-48px)] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none",
+          wide ? "w-[min(680px,calc(100vw-32px))]" : "w-[min(540px,calc(100vw-32px))]",
+        )}
+      >
+        <div className="flex-none px-5 pt-5 pb-1">
+          <DialogTitle className="m-0 mb-0.5 pr-9 font-[family-name:var(--font-dm-sans)] text-lg leading-6 font-medium tracking-[-.01em]">{title}</DialogTitle>
+          <DialogPrimitive.Description className={cn("m-0 text-[13px] leading-5 text-[#52525b]", mono && "font-mono tabular-nums")}>
+            {description}
+          </DialogPrimitive.Description>
+        </div>
+        <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-5 py-3.5">{children}</div>
+        <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-black/[.07] px-5 py-3.5">{footer}</div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// .sel-t.pk + .mcal: przycisk z datą i kalendarzyk ze skrótami („Dziś”, „Wczoraj” albo „Jutro”)
+export function DateField({
+  value,
+  onChange,
+  today,
+  weekStart,
+  shortcuts,
+  min,
+}: {
+  value: IsoDate;
+  onChange: (d: IsoDate) => void;
+  today: IsoDate;
+  weekStart: "mon" | "sun";
+  shortcuts: { label: string; date: IsoDate }[];
+  // Wcześniejsze dni są wyłączone
+  min?: IsoDate;
+}) {
+  const [otwarty, setOtwarty] = useState(false);
+  const data = (d: IsoDate) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8)));
+  function wybierz(d: IsoDate) {
+    onChange(d);
+    setOtwarty(false);
+  }
+  return (
+    <Popover open={otwarty} onOpenChange={setOtwarty}>
+      <PopoverPrimitive.Trigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={`Data: ${dataKrotko(value)}`}
+          className="h-9 justify-start gap-2 rounded-[6px] border-black/10 bg-white px-2.5 hover:border-[#c4c4cc] hover:bg-white aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] has-[>svg]:px-2.5"
+        >
+          <CalendarIcon aria-hidden="true" className="size-[15px] text-[#71717a]" />
+          <b className="font-mono text-[13px] font-semibold tabular-nums">{dataKrotko(value)}</b>
+        </Button>
+      </PopoverPrimitive.Trigger>
+      <PopoverContent align="start" aria-label="Wybierz datę" className="w-auto rounded-[8px] border-black/[.07] p-2.5">
+        <Calendar
+          mode="single"
+          required
+          selected={data(value)}
+          defaultMonth={data(value)}
+          today={data(today)}
+          weekStartsOn={weekStart === "sun" ? 0 : 1}
+          disabled={min ? { before: data(min) } : undefined}
+          onSelect={(d) =>
+            d && wybierz(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)
+          }
+          className="p-0"
+          classNames={{ today: "rounded-md font-semibold text-[#2f5239] shadow-[inset_0_0_0_1px_#3f7350]" }}
+        />
+        <div className="mt-2 flex gap-1.5 border-t border-[#f0f0f2] pt-2">
+          {shortcuts.map((s) => (
+            <Button key={s.label} type="button" variant="outline" size="sm" className="border-black/10 text-[13px]" onClick={() => wybierz(s.date)}>
+              {s.label}
+            </Button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// .rpe10: 1–4 zielony, 5–7 bursztynowy, 8–10 pomarańczowy; drugi klik zdejmuje wybór
+export function RpeScale({ value, onChange }: { value: number | null; onChange: (n: number | null) => void }) {
+  return (
+    <ToggleGroup
+      type="single"
+      aria-label="Trudność od 1 do 10"
+      value={value === null ? "" : String(value)}
+      onValueChange={(v) => onChange(v ? Number(v) : null)}
+      spacing={1}
+      className="grid w-full grid-cols-10"
+    >
+      {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+        <ToggleGroupItem
+          key={n}
+          value={String(n)}
+          className={cn(
+            "h-8 w-full rounded-[8px] border border-black/10 bg-white px-0 text-[13px] font-medium text-[#52525b] hover:bg-[#f4f4f5] hover:text-[#52525b] data-[state=on]:text-white",
+            n >= 8
+              ? "data-[state=on]:border-[#c2410c] data-[state=on]:bg-[#c2410c]"
+              : n >= 5
+                ? "data-[state=on]:border-[#e2a23b] data-[state=on]:bg-[#e2a23b]"
+                : "data-[state=on]:border-[#3f7350] data-[state=on]:bg-[#3f7350]",
+          )}
+        >
+          {n}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+export const trudnoscSlownie = (n: number | null) =>
+  n === null ? "wybierz" : n <= 3 ? "lekko" : n <= 6 ? "umiarkowanie" : n <= 8 ? "ciężko" : "maksymalnie";
+
+// .swrow: klik w całą kartę przełącza
+export function SwitchRow({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex w-full flex-none cursor-pointer items-center gap-2.5 rounded-[12px] border border-[#f0f0f2] bg-white px-3 py-2.5 hover:bg-[#fafafa]">
+      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
+      <span>
+        <b className="block text-[13px] leading-5 font-medium">{label}</b>
+        <span className="block text-xs leading-4 text-[#71717a]">{hint}</span>
+      </span>
+    </label>
+  );
+}

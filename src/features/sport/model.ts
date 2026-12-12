@@ -226,18 +226,30 @@ export function runKcal(
   return Math.round(((vo2 * weightKg * minuty) / 1000) * 5);
 }
 
+// Godzina wpisana ręcznie: "7:30" -> 450; zły zapis -> null
+export function parseHour(text: string): number | null {
+  const m = text.trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+// Zakres dystansu w oknach biegu (makieta); serwer przyjmuje do 300 km
+export const BLAD_DYSTANSU = "Dystans musi być między 0,1 a 100 km.";
+export const isRunKm = (km: number | null): km is number => km !== null && km >= 0.1 && km <= 100;
+
 // Formularz biegu (RunDialog) → ładunek saveRun albo błędy pól.
-// Puste pole to null (bieg bez czasu jest planem); zakresy (0 km, > 24 h) sprawdza saveRun.
+// Puste pole to null (bieg bez czasu jest planem); czas ponad 24 h sprawdza saveRun.
 export function runFormInput(form: {
   id: string | null; // null = nowy bieg
   kind: RunKind;
-  date: IsoDate | null;
+  date: IsoDate;
   start: string;
   distanceText: string;
   durationText: string;
   difficulty: number | null;
   note: string;
   showInCalendar: boolean;
+  plannedMin: number | null;
+  feeling: Feeling | null;
 }):
   | { ok: true; input: RunInput }
   | { ok: false; errors: Partial<Record<keyof RunInput, string>> } {
@@ -246,26 +258,28 @@ export function runFormInput(form: {
   const km = parseKm(form.distanceText);
   const sekundy = parseDuration(form.durationText);
 
+  const start = parseHour(form.start);
+
   const errors: Partial<Record<keyof RunInput, string>> = {};
-  if (!bezDystansu && km === null)
-    errors.distanceKm = "Podaj dystans w km, np. 10,5.";
-  if (!bezCzasu && sekundy === null)
-    errors.durationS = "Podaj czas jako h:mm:ss albo mm:ss, np. 58:00.";
-  if (form.date === null) errors.date = "Wybierz datę.";
-  if (form.date === null || Object.keys(errors).length > 0)
+  if (start === null) errors.start = "Podaj godzinę w formacie GG:MM.";
+  if (!bezCzasu && !sekundy)
+    errors.durationS = "Czas wpisz jako mm:ss albo g:mm:ss, np. 45:52.";
+  // Dystans jest wymagany przy czasie, plan może go nie mieć
+  if (!isRunKm(km) && !(bezDystansu && bezCzasu)) errors.distanceKm = BLAD_DYSTANSU;
+  if (start === null || Object.keys(errors).length > 0)
     return { ok: false, errors };
 
   const input: RunInput = {
     kind: form.kind,
     date: form.date,
-    start: form.start,
+    start: hhmm(start),
     distanceKm: bezDystansu ? null : km,
     durationS: bezCzasu ? null : sekundy,
     difficulty: form.difficulty,
     note: form.note,
     showInCalendar: form.showInCalendar,
-    plannedMin: null,
-    feeling: null,
+    plannedMin: form.plannedMin,
+    feeling: form.feeling,
   };
   if (form.id !== null) input.id = form.id;
   return { ok: true, input };

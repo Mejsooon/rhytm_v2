@@ -14,14 +14,12 @@ import {
   deleteItemsSchema,
   idSchema,
   moveSchema,
-  rescheduleSchema,
   runDistanceSchema,
   sessionBeforeSchema,
   skipReasonSchema,
   sportTargetSchema,
 } from "./schemas";
 import { serieDoPlanu, sesjeZWpisanymi } from "./template-sets";
-import type { z } from "zod";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const BRAK_TRENINGU = "Nie znaleziono treningu.";
@@ -195,10 +193,12 @@ export async function moveSession(
   date: IsoDate,
   start?: string,
   end?: string,
+  // endDate: dzień końca po północy; showInCalendar: brak = bez zmian
+  opcje: { endDate?: IsoDate; showInCalendar?: boolean } = {},
 ): Promise<ChangeResult> {
   const { supabase, userId } = await zalogowany();
   const cel = sportTargetSchema.safeParse(target);
-  const termin = moveSchema.safeParse({ date, start, end });
+  const termin = moveSchema.safeParse({ date, start, end, ...opcje });
   if (!cel.success) return { ok: false, message: BLAD_ZAPISU };
   if (!termin.success) return { ok: false, message: termin.error.issues[0]?.message ?? BLAD_ZAPISU };
 
@@ -224,7 +224,7 @@ export async function moveSession(
 
   const d = termin.data;
   const nowyStart = `${d.date}T${d.start ?? godzinaStartu}:00`;
-  const nowyKoniec = d.end ? `${d.date}T${d.end}:00` : dlugosc !== null ? plusMinuty(nowyStart, dlugosc) : null;
+  const nowyKoniec = d.end ? `${d.endDate ?? d.date}T${d.end}:00` : dlugosc !== null ? plusMinuty(nowyStart, dlugosc) : null;
   if (nowyKoniec !== null && nowyKoniec <= nowyStart) return { ok: false, message: "Koniec musi być po początku." };
 
   if (!sesja) {
@@ -236,7 +236,7 @@ export async function moveSession(
       start: nowyStart.slice(11, 16),
       endDate: nowyKoniec.slice(0, 10),
       end: nowyKoniec.slice(11, 16),
-      showInCalendar: true,
+      showInCalendar: d.showInCalendar ?? true,
     });
   }
 
@@ -247,6 +247,7 @@ export async function moveSession(
     skipped_at: null,
     skip_reason: null,
     draft: false,
+    ...(d.showInCalendar !== undefined && { show_in_calendar: d.showInCalendar }),
   });
   if (!zapisane) return { ok: false, message: BLAD_ZAPISU };
 
@@ -423,25 +424,6 @@ export async function startSession(id: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-// „Pomiń” starego ekranu: tylko niezakończony plan
-export async function skipSession(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await zalogowany();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: BLAD_ZAPISU };
-
-  const { data, error } = await supabase
-    .from("sport_sessions")
-    .update({ skipped_at: new Date().toISOString() })
-    .eq("id", id)
-    .eq("user_id", userId)
-    .eq("completed", false)
-    .select("id");
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!data?.length) return { ok: false, message: "Tego treningu nie można pominąć." };
-
-  odswiez();
-  return { ok: true };
-}
-
 // „Jak się czułeś?” z podsumowania siłowni: trudność zakończonego treningu (Ciężko 8, Dobrze 5, Lekko 3)
 export async function setSessionDifficulty(id: string, difficulty: number): Promise<ActionResult> {
   const { supabase, userId } = await zalogowany();
@@ -460,32 +442,5 @@ export async function setSessionDifficulty(id: string, difficulty: number): Prom
 
   odswiez();
   revalidatePath("/sport/trening/[id]", "page");
-  return { ok: true };
-}
-
-// „Zmień termin”: nowy termin przywraca też pominięty plan
-export async function rescheduleSession(input: z.input<typeof rescheduleSchema>): Promise<ActionResult> {
-  const { supabase, userId } = await zalogowany();
-  const parsed = rescheduleSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
-  const d = parsed.data;
-
-  const { data, error } = await supabase
-    .from("sport_sessions")
-    .update({
-      start_local: `${d.date}T${d.start}:00`,
-      end_local: `${d.date}T${d.end}:00`,
-      show_in_calendar: d.showInCalendar,
-      skipped_at: null,
-      skip_reason: null,
-    })
-    .eq("id", d.id)
-    .eq("user_id", userId)
-    .eq("completed", false)
-    .select("id");
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!data?.length) return { ok: false, message: "Tego treningu nie można już przenieść." };
-
-  odswiez();
   return { ok: true };
 }

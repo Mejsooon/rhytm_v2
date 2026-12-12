@@ -572,7 +572,7 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "sport", projekt);
 
     await web.getByRole("button", { name: "Dodaj trening" }).click();
-    await page.getByRole("button", { name: /^Bieg/ }).click();
+    await page.getByRole("menuitem", { name: /^Bieg/ }).click();
     await expect(
       page.getByRole("dialog", { name: "Nowy bieg" }),
     ).toBeVisible();

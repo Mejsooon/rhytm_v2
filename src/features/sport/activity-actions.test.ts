@@ -20,7 +20,7 @@ vi.mock("./load-sport", () => ({ loadSportAll }));
 
 const wejscie = {
   kind: "tenis",
-  color: "#65a30d",
+  color: "#2f5fd0",
   hasDistance: false,
   done: true,
   date: "2026-11-17",
@@ -46,7 +46,7 @@ describe("saveActivity", () => {
   });
 
   it("zapisuje sesję i dane: nazwa z rodzaju, kcal z wagi, bez dystansu dla rodzaju bez dystansu", async () => {
-    expect(await saveActivity(wejscie)).toEqual({ ok: true });
+    expect(await saveActivity(wejscie)).toEqual({ ok: true, id: "s1" });
     expect(tables.sport_sessions.insert).toHaveBeenCalledWith(
       expect.objectContaining({ type: "other", title: "Tenis", completed: true, note: null }),
     );
@@ -69,7 +69,7 @@ describe("saveActivity", () => {
     tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: stara });
     tables.activities = fakeTable({ single: { kind: "Tenis", distance_km: null } });
     const plan = { ...wejscie, id: "a1000000-0000-4000-8000-000000000001", done: false, durationS: null, note: "korty" };
-    expect(await saveActivity(plan)).toEqual({ ok: true });
+    expect(await saveActivity(plan)).toMatchObject({ ok: true });
     const zmiany = vi.mocked(tables.sport_sessions.update).mock.calls[0][0];
     expect(zmiany).toMatchObject({ start_local: "2026-11-17T16:00:00", end_local: "2026-11-17T17:30:00" });
     expect(zmiany).not.toHaveProperty("skipped_at");
@@ -113,7 +113,7 @@ describe("saveActivity", () => {
 
     it("trasa dłuższa niż wcześniejsze maksimum tego rodzaju → rekord", async () => {
       loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis("s9", "Bieg w terenie", 50), wpis("s1", "Rower", 42)]);
-      expect(await zapisz(rower)).toEqual({ ok: true });
+      expect(await zapisz(rower)).toMatchObject({ ok: true });
       expect(rpc).toHaveBeenCalledTimes(1);
       expect(rpc).toHaveBeenCalledWith("add_event_notification", {
         p_kind: "record",
@@ -160,7 +160,7 @@ describe("saveActivity", () => {
       it("bez poprawy dystansu → bez zdarzenia", async () => {
         edycja({ kind: "Rower", distance_km: 42 });
         loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis(ID, "Rower", 42)]);
-        expect(await zapisz({ ...rower, id: ID, note: "x" })).toEqual({ ok: true });
+        expect(await zapisz({ ...rower, id: ID, note: "x" })).toMatchObject({ ok: true });
         expect(rpc).not.toHaveBeenCalled();
       });
 
@@ -197,7 +197,7 @@ describe("saveActivity", () => {
       const blad = vi.spyOn(console, "error").mockImplementation(() => {});
       rpc.mockResolvedValue({ data: null, error: { message: "function not found" } });
       loadSportAll.mockResolvedValue([wpis("s0", "Rower", 30), wpis("s1", "Rower", 42)]);
-      expect(await zapisz(rower)).toEqual({ ok: true });
+      expect(await zapisz(rower)).toMatchObject({ ok: true });
       expect(blad).toHaveBeenCalled();
       blad.mockRestore();
     });

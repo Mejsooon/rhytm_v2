@@ -21,11 +21,11 @@ test.describe("sport (web)", () => {
     const web = page.getByTestId("web-sport");
 
     await web.getByRole("button", { name: "Dodaj trening" }).click();
-    await page.getByRole("button", { name: /Zaplanuj trening/ }).click();
-    const okno = page.getByRole("dialog", { name: "Zaplanuj trening na siłowni" });
+    await page.getByRole("menuitem", { name: /^Zaplanuj trening/ }).click();
+    const okno = page.getByRole("dialog", { name: "Zaplanuj trening" });
     await okno.getByRole("radio", { name: "Jutro" }).click();
     await okno.getByRole("button", { name: "90 min" }).click();
-    await okno.getByRole("button", { name: "Zaplanuj" }).click();
+    await okno.getByRole("button", { name: "Zaplanuj", exact: true }).click();
     await expect(okno).toBeHidden();
     await expect(page).toHaveURL(/\/sport/);
 
@@ -36,10 +36,7 @@ test.describe("sport (web)", () => {
       .eq("type", "gym");
     expect(data).toHaveLength(1);
     expect(data![0].start_local.slice(0, 10)).toBe(przesunDate(dzisWarszawa(), 1));
-    // Start to bieżąca godzina, a okno przycina koniec do 23:59, więc późnym wieczorem trening jest krótszy
-    const start = data![0].start_local;
-    const doPolnocy = 1439 - (Number(start.slice(11, 13)) * 60 + Number(start.slice(14, 16)));
-    expect(Date.parse(data![0].end_local!) - Date.parse(start)).toBe(Math.min(90, doPolnocy) * 60_000);
+    expect(Date.parse(data![0].end_local!) - Date.parse(data![0].start_local)).toBe(90 * 60_000);
     expect(data![0].completed).toBe(false);
   });
 
@@ -54,7 +51,7 @@ test.describe("sport (web)", () => {
     await web.getByRole("button", { name: "Dodaj trening" }).click();
     await page.getByRole("menuitem", { name: /^Bieg/ }).click();
     const okno = page.getByRole("dialog", { name: "Nowy bieg" });
-    await okno.getByLabel("Dystans (km)").fill("10");
+    await okno.getByLabel("Dystans", { exact: true }).fill("10");
     await okno.getByLabel("Czas", { exact: true }).fill("58:00");
     await expect(okno.getByTestId("tempo")).toHaveText("5:48 /km");
     await okno.getByRole("button", { name: "Zapisz bieg" }).click();
@@ -230,9 +227,7 @@ test.describe("sport (web)", () => {
       new RegExp(`/sport\\?nowy=bieg&data=${WTOREK}&godzina=10:00`),
     );
     const okno = page.getByRole("dialog", { name: "Nowy bieg" });
-    await expect(
-      okno.getByRole("button", { name: "Start", exact: true }),
-    ).toContainText("10:00");
+    await expect(okno.getByRole("textbox", { name: "Start" })).toHaveValue("10:00");
     await okno.getByRole("button", { name: "Anuluj" }).click();
 
     await page.goto(tydzien);

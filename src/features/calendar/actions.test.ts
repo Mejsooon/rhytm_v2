@@ -720,7 +720,12 @@ describe("loadMoveBusy", () => {
     tables.template_skips = fakeTable({ data: [] });
     expect(await loadMoveBusy("x")).toEqual({
       ok: true,
-      busy: [{ day: "2026-11-18", startMin: 480, endMin: 570 }],
+      busy: [{ title: "Push", day: "2026-11-18", startMin: 480, endMin: 570 }],
     });
+    // Okno planu: wybrany dzień z sąsiednimi, bez przenoszonego treningu
+    expect(await loadMoveBusy(null, "2026-11-19")).toEqual({ ok: true, busy: [expect.objectContaining({ title: "Push", day: "2026-11-18" })] });
+    expect(await loadMoveBusy(null, "2026-12-30")).toEqual({ ok: true, busy: [] });
+    expect(await loadMoveBusy("s:s2", "2026-11-18")).toEqual({ ok: true, busy: [] });
+    expect(await loadMoveBusy(null, "jutro")).toEqual({ ok: false });
   });
 });

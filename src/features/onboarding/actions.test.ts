@@ -101,8 +101,8 @@ describe("saveOnboardingStep", () => {
     expect(wynik).toEqual({ ok: true });
     expect(tables.activity_kinds.eq).toHaveBeenCalledWith("user_id", "u1");
     expect(tables.activity_kinds.insert).toHaveBeenCalledWith([
-      { user_id: "u1", name: "Tenis", color: "#65a30d", has_distance: false },
-      { user_id: "u1", name: "Kajaki", color: "#4f46e5", has_distance: false },
+      { user_id: "u1", name: "Tenis", color: "#2f5fd0", has_distance: false },
+      { user_id: "u1", name: "Kajaki", color: "#0e7490", has_distance: false },
     ]);
     expect(tables.profiles.update).toHaveBeenNthCalledWith(1, {
       roles: ["oth", "web"],

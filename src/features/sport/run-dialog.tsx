@@ -1,56 +1,67 @@
 "use client";
 
-// Okno biegu (RunDialog.dc.html): nowy bieg, edycja i „Uzupełnij dane” planu. Tempo i kcal liczą się
-// na żywo z wpisanego dystansu i czasu (waga z profilu). Bez czasu bieg zapisuje się jako plan.
-import { useState } from "react";
+// Okno „Nowy bieg” (CMRunDialog) i edycja biegu. Tempo, kcal i tydzień liczą się na żywo; bez czasu bieg zapisuje się
+// jako plan. Wynik zaplanowanego biegu wpisuje się w RunResultDialog.
+import { useRef, useState } from "react";
 
-import {
-  Button,
-  DatePicker,
-    FormDialog,
-  Switch,
-  TextField,
-  TimePicker,
-  type IsoDate,
-} from "@/components/controls";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { addDays } from "@/features/calendar/view-range";
+import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { saveRun, type RunInput } from "./actions";
 import type { SportProfile } from "./load-sport";
 import {
   formatDuration,
-  formatKm,
   formatPace,
   hhmm,
-  paceSPerKm,
-  parseDuration,
+  parseHour,
   parseKm,
+  RUN_KIND_LABEL,
   runFormInput,
   runKcal,
+  type IsoDate,
   type RunKind,
   type SportItem,
 } from "./model";
+import { deleteItems, undoSession } from "./session-actions";
+import {
+  BLAD_ZAPISU,
+  BTN,
+  DateField,
+  FERR,
+  FLD,
+  LBL,
+  POLE,
+  RpeScale,
+  SportDialog,
+  SwitchRow,
+  trudnoscSlownie,
+  useUndoToast,
+} from "./sport-dialog";
+import { Znaczek } from "./sport-readouts";
+import { liczba } from "./week-model";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-
-// Etykiety chipów jak w makiecie („Długi”); tytuł sesji w bazie to pełna etykieta rodzaju.
-export const RODZAJE: { kind: RunKind; label: string }[] = [
-  { kind: "easy", label: "Spokojny" },
-  { kind: "tempo", label: "Tempo" },
-  { kind: "intervals", label: "Interwały" },
-  { kind: "long", label: "Długi" },
-  { kind: "race", label: "Zawody" },
+// Kolejność i etykiety chipów z makiety; tytuł sesji w bazie to pełna etykieta rodzaju
+const RODZAJE: [RunKind, string][] = [
+  ["easy", "Spokojny"],
+  ["long", "Długi"],
+  ["intervals", "Interwały"],
+  ["tempo", "Tempo"],
+  ["race", "Zawody"],
 ];
-
-type Bledy = Partial<Record<keyof RunInput, string>>;
 
 export function RunDialog({
   item,
   date,
   start,
+  today,
   profile,
   week = null,
   avgPaceS = null,
+  flush,
   onClose,
 }: {
   // Bieg do edycji; null = nowy bieg
@@ -58,342 +69,272 @@ export function RunDialog({
   // Data i godzina startu (nowy bieg: z adresu; edycja: z biegu)
   date: IsoDate;
   start: string;
+  today: IsoDate;
   profile: SportProfile;
-  // Kafelek „Tydzień po zapisie”: początek tygodnia, dotychczasowe km i cel (null = bez celu km)
+  // „Tydzień po zapisie”: początek tygodnia, dotychczasowe km i cel (null = bez celu km)
   week?: { from: IsoDate; km: number; goal: number | null } | null;
-  // Średnie tempo (s/km) do porównania w kafelku Tempo
+  // Średnie tempo (s/km) ostatnich biegów do znaczka przy tempie
   avgPaceS?: number | null;
+  // Odroczone usunięcia idą przed zapisem; false = nie udały się (komunikat już był)
+  flush?: () => Promise<boolean>;
   onClose: () => void;
 }) {
   const [kind, setKind] = useState<RunKind>(item?.runKind ?? "easy");
-  const [dzien, setDzien] = useState<IsoDate | null>(date);
+  const [dzien, setDzien] = useState<IsoDate>(date);
   const [godzina, setGodzina] = useState(start);
-  const [dystans, setDystans] = useState(
-    item?.distanceKm != null
-      ? Number.isInteger(item.distanceKm)
-        ? formatKm(item.distanceKm)
-        : String(item.distanceKm).replace(".", ",")
-      : "",
-  );
-  const [czas, setCzas] = useState(
-    item?.durationS != null ? formatDuration(item.durationS) : "",
-  );
-  const [trudnosc, setTrudnosc] = useState<number | null>(
-    item?.difficulty ?? null,
-  );
+  const [dystans, setDystans] = useState(item?.distanceKm != null ? String(item.distanceKm).replace(".", ",") : "");
+  const [czas, setCzas] = useState(item?.durationS != null ? formatDuration(item.durationS) : "");
+  const [trudnosc, setTrudnosc] = useState<number | null>(item && !item.planned ? item.difficulty : (item?.difficulty ?? 5));
   const [notatka, setNotatka] = useState(item?.note ?? "");
   const [wKalendarzu, setWKalendarzu] = useState(item?.showInCalendar ?? true);
-  const [bledy, setBledy] = useState<Bledy>({});
-  const [blad, setBlad] = useState("");
+  // Brakujący dystans pokazujemy dopiero po próbie zapisu
+  const [proba, setProba] = useState(false);
+  const [zSerwera, setZSerwera] = useState<{ field?: keyof RunInput; message: string } | null>(null);
+  const wToku = useRef(false);
   const [pending, setPending] = useState(false);
+  const undoToast = useUndoToast();
 
-  // Na żywo: tempo i kcal tylko dla poprawnego dystansu i czasu
+  const bezCzasu = czas.trim() === "";
   const km = parseKm(dystans);
-  const sekundy = parseDuration(czas);
-  const naZywo = km !== null && km > 0 && sekundy !== null && sekundy > 0;
-  const tempo = naZywo ? `${formatPace(paceSPerKm(km, sekundy))} /km` : "—";
-  const kcalNaZywo = naZywo ? runKcal(km, sekundy, profile.weightKg) : null;
+  // Długość bloku planu zmienia się razem z dystansem (jak „Wydłuż”), więc tempo planu zostaje
+  const dlugoscPlanu =
+    item?.planned && item.endLocal !== null
+      ? Math.max(1, Math.round(item.durationMin * (item.distanceKm && km ? km / item.distanceKm : 1)))
+      : null;
+  const formularz = runFormInput({
+    id: item?.sessionId ?? null,
+    kind,
+    date: dzien,
+    start: godzina,
+    distanceText: dystans,
+    durationText: czas,
+    difficulty: bezCzasu ? (item?.difficulty ?? null) : trudnosc,
+    note: notatka,
+    showInCalendar: wKalendarzu,
+    plannedMin: dlugoscPlanu,
+    feeling: item?.feeling ?? null,
+  });
+  const bledy: Partial<Record<keyof RunInput, string>> = formularz.ok ? {} : { ...formularz.errors };
+  if (!proba && dystans.trim() === "") delete bledy.distanceKm;
+  if (zSerwera?.field) bledy[zSerwera.field] = zSerwera.message;
+  const bladPol = [bledy.date, bledy.start, bledy.durationS, bledy.distanceKm].filter(Boolean).join(" ");
 
-  // Tempo względem średniej: „−12 s vs śr. 5:52” (zielone, gdy szybciej)
-  const tempoS = naZywo ? paceSPerKm(km, sekundy) : null;
-  const roznica =
-    tempoS !== null && avgPaceS !== null ? Math.round(tempoS - avgPaceS) : null;
-  // Tydzień po zapisie: bez własnego biegu (przy edycji), tylko gdy wybrany dzień jest w tym tygodniu
-  const wTygodniu =
-    week !== null && dzien !== null && dzien >= week.from && dzien <= addDays(week.from, 6);
-  const wlasneKm =
-    item !== null && !item.planned && week !== null && item.date >= week.from && item.date <= addDays(week.from, 6)
-      ? (item.distanceKm ?? 0)
-      : 0;
+  // Na żywo: tylko dla poprawnego dystansu i czasu
+  const wynik = formularz.ok && formularz.input.durationS !== null && formularz.input.distanceKm !== null
+    ? { km: formularz.input.distanceKm, s: formularz.input.durationS }
+    : null;
+  const tempoS = wynik && wynik.s / wynik.km;
+  const roznica = tempoS !== null && avgPaceS !== null ? Math.round(tempoS - avgPaceS) : null;
+  const kcal = wynik && runKcal(wynik.km, wynik.s, profile.weightKg);
+
+  // Tydzień po zapisie: bez edytowanego biegu, tylko gdy wybrany dzień jest w tym tygodniu
+  const wTygodniu = (d: IsoDate) => week !== null && d >= week.from && d <= addDays(week.from, 6);
   const tydzienKm =
-    wTygodniu && week !== null ? Math.round((week.km - wlasneKm + (naZywo ? km : 0)) * 10) / 10 : null;
-  const celKm = week?.goal ?? null;
-  // Blok w kalendarzu: start i koniec liczone z czasu
-  const koniecBloku =
-    naZywo && /^\d\d:\d\d$/.test(godzina)
-      ? (() => {
-          const m = (Number(godzina.slice(0, 2)) * 60 + Number(godzina.slice(3, 5)) + Math.round(sekundy / 60)) % 1440;
-          return hhmm(m);
-        })()
+    week !== null && wTygodniu(dzien)
+      ? week.km - (item && !item.planned && wTygodniu(item.date) ? (item.distanceKm ?? 0) : 0) + (wynik?.km ?? 0)
       : null;
 
-  const plan = item !== null && item.planned;
-  const tytul =
-    item === null ? "Nowy bieg" : plan ? "Uzupełnij dane biegu" : "Edytuj bieg";
+  const startMin = parseHour(godzina);
+  const dlugoscMin = wynik ? Math.round(wynik.s / 60) : bezCzasu ? dlugoscPlanu : null;
+  const blok =
+    startMin === null ? "" : ` · ${hhmm(startMin)}${dlugoscMin !== null ? `–${hhmm((startMin + dlugoscMin) % 1440)}` : ""}`;
 
   async function zapisz() {
-    if (pending) return;
-    // Zły zapis łapiemy przed serwerem; zakresy (0 km, > 24 h) sprawdza saveRun
-    const formularz = runFormInput({
-      id: item?.sessionId ?? null,
-      kind,
-      date: dzien,
-      start: godzina,
-      distanceText: dystans,
-      durationText: czas,
-      difficulty: trudnosc,
-      note: notatka,
-      showInCalendar: wKalendarzu,
-    });
-    if (!formularz.ok) {
-      setBledy(formularz.errors);
-      setBlad("");
-      return;
-    }
-
+    setProba(true);
+    if (!formularz.ok || wToku.current) return;
+    wToku.current = true;
     setPending(true);
-    setBledy({});
-    setBlad("");
-    try {
-      const wynik = await saveRun(formularz.input);
-      if (wynik.ok) {
+    setZSerwera(null);
+    if (!flush || (await flush())) {
+      const w = await saveRun(formularz.input).catch(() => ({ ok: false as const, message: BLAD_ZAPISU, field: undefined }));
+      if (w.ok) {
+        const { id } = w;
+        const ile = km !== null ? ` ${liczba(km)} km` : "";
+        undoToast(
+          wynik ? `Zapisano bieg${ile} · ${formatPace(wynik.s / wynik.km)} /km` : `Zaplanowano bieg${ile}`,
+          // Zmienionego biegu nie cofamy: poprzednie wartości nadpisał zapis
+          item || !id ? undefined : () => (wynik ? deleteItems({ sessionIds: [id], occurrences: [] }) : undoSession(id, null)),
+        );
         onClose();
         return;
       }
-      if (wynik.field) {
-        setBledy({ [wynik.field]: wynik.message });
-      } else {
-        setBlad(wynik.message);
-      }
-    } catch {
-      setBlad(BLAD_ZAPISU);
+      setZSerwera(w);
     }
+    wToku.current = false;
     setPending(false);
   }
 
   return (
-    <FormDialog
-      open
-      onOpenChange={(otwarte) => {
-        if (!otwarte) onClose();
-      }}
-      title={tytul}
-      description="Tempo i kcal liczą się na żywo."
-      wide
+    <SportDialog
+      title={item ? "Edytuj bieg" : "Nowy bieg"}
+      description="Wpisz bieg po fakcie. Tempo i kcal policzymy z dystansu i czasu."
+      onClose={onClose}
       footer={
         <>
-          {blad && (
-            <p
-              role="alert"
-              className="m-0 mr-auto text-xs text-destructive-foreground"
-            >
-              {blad}
+          {zSerwera && !zSerwera.field ? (
+            <p role="alert" className={cn(FERR, "mr-auto")}>
+              {zSerwera.message}
             </p>
+          ) : (
+            bezCzasu && <span className="mr-auto text-xs text-[#71717a]">Bez czasu bieg zapisze się jako zaplanowany.</span>
           )}
-          {!blad && (
-            <span className="mr-auto text-xs text-muted-foreground">
-              Kcal liczone z wagi w profilu
-            </span>
-          )}
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="outline" className={BTN} onClick={onClose}>
             Anuluj
           </Button>
-          <Button
-            variant="primary"
-            disabled={pending}
-            onClick={() => void zapisz()}
-          >
-            Zapisz bieg
+          <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+            {!bezCzasu ? "Zapisz bieg" : item ? "Zapisz zmiany" : "Zaplanuj bieg"}
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-1.5 text-[13px] font-medium">
-        Rodzaj biegu
-        {/* Osobne chipy: wybrany rodzaj to ciemna pigułka (aria-pressed) */}
-        <div
-          role="group"
-          aria-label="Rodzaj biegu"
-          className="flex max-w-full flex-wrap gap-2 font-normal"
-        >
-          {RODZAJE.map((r) => (
-            <button
-              key={r.kind}
-              type="button"
-              aria-pressed={kind === r.kind}
-              onClick={() => setKind(r.kind)}
-              className={cn(
-                "inline-flex h-8 cursor-pointer items-center justify-center rounded-md border px-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:shadow-focus",
-                kind === r.kind
-                  ? "border-foreground bg-foreground text-[#fde68a]"
-                  : "border-input bg-white text-soft-foreground hover:bg-accent",
-              )}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <span className={LBL}>Rodzaj biegu</span>
+      <ToggleGroup
+        type="single"
+        aria-label="Rodzaj biegu"
+        value={kind}
+        onValueChange={(v) => v && setKind(v as RunKind)}
+        spacing={1.5}
+        className="flex-wrap"
+      >
+        {RODZAJE.map(([k, etykieta]) => (
+          <ToggleGroupItem key={k} value={k} className={CHIP}>
+            {etykieta}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
 
-      <div className="grid grid-cols-4 gap-3">
-        <div className="flex flex-col gap-1.5 text-[13px] font-medium">
-          Data
-          <DatePicker
+      <div className="mt-1.5 grid grid-cols-[1.3fr_.8fr_1fr_1fr] gap-2.5">
+        <div className={FLD}>
+          <span className={LBL}>Data</span>
+          <DateField
             value={dzien}
             onChange={setDzien}
+            today={today}
             weekStart={profile.weekStart}
-            ariaLabel="Data"
-          />
-          {bledy.date && (
-            <p className="m-0 text-xs font-normal text-destructive-foreground">
-              {bledy.date}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-col gap-1.5 text-[13px] font-medium">
-          Start
-          <TimePicker
-            value={godzina}
-            onChange={setGodzina}
-            ariaLabel="Start"
-            clock={profile.clock}
+            shortcuts={[
+              { label: "Dziś", date: today },
+              { label: "Wczoraj", date: addDays(today, -1) },
+            ]}
           />
         </div>
-        <TextField
-          label="Dystans (km)"
-          className="tabular-nums"
-          inputMode="decimal"
-          autoComplete="off"
-          value={dystans}
-          error={bledy.distanceKm}
-          onChange={(e) => setDystans(e.target.value)}
-        />
-        <TextField
-          label="Czas"
-          className="tabular-nums"
-          placeholder="h:mm:ss"
-          autoComplete="off"
-          value={czas}
-          error={bledy.durationS}
-          onChange={(e) => setCzas(e.target.value)}
-        />
-      </div>
-
-      {/* Kafelki na żywo: tempo, kcal, tydzień po zapisie */}
-      <div className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border">
-        <div className="flex flex-col gap-1 p-3">
-          <span className="text-xs text-muted-foreground">Tempo</span>
-          <b data-testid="tempo" className="text-xl font-semibold tabular-nums">
-            {tempo}
-          </b>
-          {roznica !== null && avgPaceS !== null && (
-            <span
-              className={cn(
-                "w-fit rounded-md px-1.5 py-0.5 text-xs font-medium tabular-nums",
-                roznica <= 0 ? "bg-success/10 text-success" : "bg-warning/10 text-warning-foreground",
-              )}
-            >
-              {`${roznica <= 0 ? "−" : "+"}${Math.abs(roznica)} s vs śr. ${formatPace(avgPaceS)}`}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-col gap-1 p-3">
-          <span className="text-xs text-muted-foreground">Kcal</span>
-          <b data-testid="kcal" className="text-xl font-semibold tabular-nums">
-            {kcalNaZywo !== null ? `≈ ${kcalNaZywo}` : "—"}
-          </b>
-          {profile.weightKg !== null && (
-            <span className="text-xs text-muted-foreground">{`z wagi ${profile.weightKg} kg`}</span>
-          )}
-        </div>
-        <div className="flex flex-col gap-1 p-3">
-          <span className="text-xs text-muted-foreground">Tydzień po zapisie</span>
-          <b data-testid="tydzien" className="text-xl font-semibold tabular-nums">
-            {tydzienKm === null
-              ? "—"
-              : celKm !== null
-                ? `${formatKm(tydzienKm)} / ${celKm} km`
-                : `${formatKm(tydzienKm)} km`}
-          </b>
-          {tydzienKm !== null && celKm !== null && (
-            <div className="h-1 overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-[#f5b301]"
-                style={{ width: `${Math.min(100, (tydzienKm / celKm) * 100)}%` }}
-              />
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-1.5 text-[13px] font-medium">
-        <span>
-          Trudność{" "}
-          <span className="text-xs font-normal text-muted-foreground">
-            1 = bardzo lekko, 10 = maks
+        <label className={FLD}>
+          <span className={LBL}>Start</span>
+          <Input className={POLE} placeholder="gg:mm" autoComplete="off" value={godzina} aria-invalid={Boolean(bledy.start)} onChange={(e) => setGodzina(e.target.value)} />
+        </label>
+        <label className={FLD}>
+          <span className={LBL}>Dystans</span>
+          <span className="relative block">
+            <Input
+              className={cn(POLE, "pr-9")}
+              inputMode="decimal"
+              autoComplete="off"
+              value={dystans}
+              aria-invalid={Boolean(bledy.distanceKm)}
+              onChange={(e) => {
+                setDystans(e.target.value);
+                setZSerwera(null);
+              }}
+            />
+            <i aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-[#71717a] not-italic">
+              km
+            </i>
           </span>
-        </span>
-        <div className="flex flex-wrap gap-1">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => {
-            // Kolor skali zależy od wybranej trudności: 1–4 zielony, 5–7 bursztynowy, 8–10 czerwony
-            const wysoka = trudnosc !== null && trudnosc >= 8;
-            const srednia = trudnosc !== null && trudnosc >= 5 && trudnosc < 8;
-            let stan = "border-input bg-white text-soft-foreground shadow-xs";
-            if (trudnosc === n) {
-              stan = wysoka
-                ? "border-destructive-strong bg-destructive-strong text-white shadow-[inset_0_1px_0_rgba(255,255,255,.2)]"
-                : srednia
-                  ? "border-warning bg-warning text-white shadow-[inset_0_1px_0_rgba(255,255,255,.2)]"
-                  : "border-success bg-success text-white shadow-[inset_0_1px_0_rgba(255,255,255,.2)]";
-            } else if (trudnosc !== null && n < trudnosc) {
-              stan = wysoka
-                ? "border-destructive/[.19] bg-destructive/[.09] text-soft-foreground"
-                : srednia
-                  ? "border-warning/[.19] bg-warning/[.09] text-soft-foreground"
-                  : "border-success/[.19] bg-success/[.09] text-soft-foreground";
-            }
-            return (
-              <button
-                key={n}
-                type="button"
-                aria-pressed={trudnosc === n}
-                onClick={() => setTrudnosc(trudnosc === n ? null : n)}
-                className={cn(
-                  "size-8 cursor-pointer rounded-md border text-[13px] font-medium tabular-nums outline-none focus-visible:shadow-focus",
-                  stan,
-                )}
-              >
-                {n}
-              </button>
-            );
-          })}
-        </div>
-        {bledy.difficulty && (
-          <p className="m-0 text-xs font-normal text-destructive-foreground">
-            {bledy.difficulty}
-          </p>
-        )}
+        </label>
+        <label className={FLD}>
+          <span className={LBL}>Czas</span>
+          <Input
+            className={POLE}
+            placeholder="g:mm:ss"
+            autoComplete="off"
+            value={czas}
+            aria-invalid={Boolean(bledy.durationS)}
+            onChange={(e) => {
+              setCzas(e.target.value);
+              setZSerwera(null);
+            }}
+          />
+        </label>
       </div>
+      {bladPol && (
+        <p role="alert" className={FERR}>
+          {bladPol}
+        </p>
+      )}
 
-      <TextField
-        label={
-          <>
-            Notatka{" "}
-            <span className="text-xs font-normal text-muted-foreground">
-              opcjonalnie
+      <TooltipProvider>
+        <div className="mt-1.5 grid flex-none grid-cols-3 divide-x divide-[#f0f0f2] rounded-[12px] border border-[#f0f0f2] bg-[#fafafa] [&>div]:flex [&>div]:flex-col [&>div]:gap-0.5 [&>div]:px-3 [&>div]:py-2.5">
+          <div>
+            <span className="text-xs text-[#71717a]">Tempo</span>
+            <span className="inline-flex items-center gap-2">
+              <b data-testid="tempo" className="font-mono text-lg leading-6 font-semibold tabular-nums">
+                {tempoS !== null ? `${formatPace(tempoS)} /km` : "—"}
+              </b>
+              {roznica !== null && avgPaceS !== null && (
+                <Znaczek
+                  side="top"
+                  tri={{
+                    dir: roznica < 0 ? "up" : roznica > 0 ? "dn" : "eq",
+                    h: roznica < 0 ? `Szybciej o ${-roznica} s/km` : roznica > 0 ? `Wolniej o ${roznica} s/km` : "Tak jak średnio",
+                    d: `${roznica === 0 ? "Twoje średnie tempo to" : "niż Twoje średnie tempo"} ${formatPace(avgPaceS)} /km z ostatnich biegów`,
+                  }}
+                />
+              )}
             </span>
-          </>
-        }
-        placeholder="trasa, pogoda, samopoczucie"
-        autoComplete="off"
-        value={notatka}
-        error={bledy.note}
-        onChange={(e) => setNotatka(e.target.value)}
-      />
-
-      <div className="flex items-center gap-2.5 text-sm">
-        <Switch
-          checked={wKalendarzu}
-          onChange={setWKalendarzu}
-          ariaLabel="Pokaż w kalendarzu głównym jako blok"
-        />
-        <div className="flex flex-col">
-          Pokaż w kalendarzu głównym jako blok
-          {koniecBloku !== null && (
-            <span className="text-xs text-muted-foreground">{`Blok ${godzina}–${koniecBloku} w kategorii Sport`}</span>
-          )}
+            {!wynik && <span className="text-xs text-[#71717a]">wpisz dystans i czas</span>}
+          </div>
+          <div>
+            <span className="text-xs text-[#71717a]">Kcal</span>
+            <b data-testid="kcal" className="font-mono text-lg leading-6 font-semibold tabular-nums">
+              {kcal !== null ? `≈ ${kcal}` : "—"}
+            </b>
+            <span className="text-xs text-[#71717a]">{profile.weightKg !== null ? `z wagi ${liczba(profile.weightKg)} kg` : "brak wagi w profilu"}</span>
+          </div>
+          <div>
+            <span className="text-xs text-[#71717a]">Tydzień po zapisie</span>
+            <b data-testid="tydzien" className="font-mono text-lg leading-6 font-semibold tabular-nums">
+              {tydzienKm === null ? "—" : `${liczba(tydzienKm)}${week?.goal ? ` / ${liczba(week.goal)}` : ""} km`}
+            </b>
+            {tydzienKm !== null && week?.goal && (
+              <span aria-hidden="true" className="mt-1 block h-1 overflow-hidden rounded-full bg-[#e4e4e7]">
+                <i className="block h-full rounded-full bg-[#c2410c]" style={{ width: `${Math.min(100, (tydzienKm / week.goal) * 100)}%` }} />
+              </span>
+            )}
+          </div>
         </div>
-      </div>
-    </FormDialog>
+      </TooltipProvider>
+
+      {/* Planu bez czasu nie da się jeszcze ocenić */}
+      {!bezCzasu && (
+        <>
+          <span className={cn(LBL, "mt-1")}>
+            Trudność <span className="text-[#52525b]">· {trudnoscSlownie(trudnosc)}</span>
+          </span>
+          <RpeScale value={trudnosc} onChange={setTrudnosc} />
+          {bledy.difficulty && <p role="alert" className={FERR}>{bledy.difficulty}</p>}
+        </>
+      )}
+
+      <label className={FLD}>
+        <span className={LBL}>
+          Notatka <span className="text-[#52525b]">opcjonalnie</span>
+        </span>
+        <Input
+          className="h-9 rounded-[6px] border-black/10 px-2.5"
+          placeholder="trasa, pogoda, samopoczucie"
+          autoComplete="off"
+          maxLength={1000}
+          value={notatka}
+          onChange={(e) => setNotatka(e.target.value)}
+        />
+      </label>
+      {bledy.note && <p role="alert" className={FERR}>{bledy.note}</p>}
+
+      <SwitchRow
+        label="Pokaż w kalendarzu jako blok"
+        hint={wKalendarzu ? `blok „${RUN_KIND_LABEL[kind]}”${blok}` : "bieg zostanie tylko w Sporcie"}
+        checked={wKalendarzu}
+        onChange={setWKalendarzu}
+      />
+    </SportDialog>
   );
 }

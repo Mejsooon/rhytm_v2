@@ -25,10 +25,8 @@ import {
   extendRun,
   markMissed,
   moveSession,
-  rescheduleSession,
   restoreToPlan,
   setSessionDifficulty,
-  skipSession,
   startSession,
   undoSession,
 } from "./session-actions";
@@ -66,8 +64,6 @@ beforeEach(() => {
 describe("bez sesji", () => {
   it.each([
     ["startSession", () => startSession(SESJA)],
-    ["skipSession", () => skipSession(SESJA)],
-    ["rescheduleSession", () => rescheduleSession({ id: SESJA, date: "2026-12-05", start: "07:00", end: "08:00", showInCalendar: true })],
     ["markMissed", () => markMissed({ sessionId: SESJA }, null)],
     ["moveSession", () => moveSession({ sessionId: SESJA }, "2026-12-05")],
     ["restoreToPlan", () => restoreToPlan(SESJA)],
@@ -106,41 +102,6 @@ describe("startSession", () => {
   it("zły identyfikator zwraca błąd bez zapytania", async () => {
     expect(await startSession("zly")).toMatchObject({ ok: false });
     expect(from).not.toHaveBeenCalled();
-  });
-});
-
-describe("skipSession", () => {
-  it("ustawia skipped_at tylko niezakończonemu, także dawno rozpoczętemu", async () => {
-    expect(await skipSession(SESJA)).toEqual({ ok: true });
-    const t = tabela("sport_sessions");
-    expect(t.update).toHaveBeenCalledWith({ skipped_at: "2026-12-02T10:00:00.000Z" });
-    expect(t.eq).toHaveBeenCalledWith("completed", false);
-    expect(t.is).not.toHaveBeenCalled();
-  });
-  it("brak pasującego wiersza zwraca błąd", async () => {
-    tables.sport_sessions = fakeTable({ data: [] });
-    expect(await skipSession(SESJA)).toMatchObject({ ok: false });
-  });
-});
-
-describe("rescheduleSession", () => {
-  it("przenosi termin i zdejmuje pominięcie", async () => {
-    expect(await rescheduleSession({ id: SESJA, date: "2026-12-05", start: "07:00", end: "08:00", showInCalendar: false })).toEqual({ ok: true });
-    expect(tabela("sport_sessions").update).toHaveBeenCalledWith({
-      start_local: "2026-12-05T07:00:00",
-      end_local: "2026-12-05T08:00:00",
-      show_in_calendar: false,
-      skipped_at: null,
-      skip_reason: null,
-    });
-  });
-  it("koniec przed początkiem jest odrzucony", async () => {
-    expect(await rescheduleSession({ id: SESJA, date: "2026-12-05", start: "08:00", end: "07:00", showInCalendar: true })).toMatchObject({ ok: false });
-    expect(from).not.toHaveBeenCalled();
-  });
-  it("brak pasującego wiersza zwraca błąd", async () => {
-    tables.sport_sessions = fakeTable({ data: [] });
-    expect(await rescheduleSession({ id: SESJA, date: "2026-12-05", start: "07:00", end: "08:00", showInCalendar: true })).toMatchObject({ ok: false });
   });
 });
 
@@ -268,6 +229,15 @@ describe("moveSession", () => {
     tables.sport_sessions = [fakeTable({ single: wiersz({ type: "run", end_local: null }) }), bezKonca];
     await moveSession({ sessionId: SESJA }, "2026-12-05", "08:00");
     expect(bezKonca.update).toHaveBeenCalledWith(expect.objectContaining({ start_local: "2026-12-05T08:00:00", end_local: null }));
+  });
+
+  it("nowa długość przez północ i przełącznik kalendarza idą do zapisu", async () => {
+    const zapis = fakeTable({ data: [{ id: SESJA }] });
+    tables.sport_sessions = [fakeTable({ single: wiersz() }), zapis];
+    await moveSession({ sessionId: SESJA }, "2026-12-05", "23:30", "00:45", { endDate: "2026-12-06", showInCalendar: false });
+    expect(zapis.update).toHaveBeenCalledWith(
+      expect.objectContaining({ start_local: "2026-12-05T23:30:00", end_local: "2026-12-06T00:45:00", show_in_calendar: false }),
+    );
   });
 
   it("wystąpienie planuje sesję z dniem szablonu, także gdy kończy się po północy", async () => {

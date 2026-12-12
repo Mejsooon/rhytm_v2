@@ -189,5 +189,5 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
   revalidatePath("/sport");
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");
-  return { ok: true };
+  return { ok: true, id: sessionId };
 }
