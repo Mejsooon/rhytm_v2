@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   push: vi.fn(),
@@ -35,8 +35,9 @@ function dane() {
   return d;
 }
 const widok = (data = dane()) => render(<RunStats data={data} />);
-const odczyt = (nazwa: string) => within(screen.getByRole("region", { name: "Odczyt tygodnia i miesiąca" })).getByText(nazwa).closest("div")!;
+const odczyt = (nazwa: string) => screen.getByRole("group", { name: nazwa });
 
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
   vi.clearAllMocks();
   m.saveRun.mockResolvedValue({ ok: true, id: "nowy" });
@@ -82,6 +83,40 @@ describe("RunStats", () => {
     expect(m.toast.mock.calls[0][0]).toContain("wydłużony do 15 km");
     await m.toast.mock.calls[0][1].action.onClick();
     expect(m.undoSession).toHaveBeenCalledWith("a1000000-0000-4000-8000-000000000104", PRZED);
+  });
+
+  it("nieudane Wydłuż pokazuje błąd, bez Cofnij", async () => {
+    m.extendRun.mockResolvedValue({ ok: false, message: "Nie udało się zapisać." });
+    widok();
+    await userEvent.click(screen.getByRole("button", { name: "Wydłuż do 15 km" }));
+    await waitFor(() => expect(m.toast.error).toHaveBeenCalledWith("Nie udało się zapisać."));
+    expect(m.toast).not.toHaveBeenCalled();
+    expect(m.undoSession).not.toHaveBeenCalled();
+  });
+
+  it("anulowanie okna nie odświeża ekranu", async () => {
+    widok();
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Anuluj" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(m.refresh).not.toHaveBeenCalled();
+  });
+
+  it("po upływie minuty trwający bieg przechodzi w „do potwierdzenia” bez przeładowania", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-17T15:20:30Z"));
+    const d = dane();
+    d.profile.timezone = "UTC";
+    d.items.push(bieg("a1000000-0000-4000-8000-000000000105", "2026-11-17", { title: "Bieg 10 km", planned: true, distanceKm: 10, startMin: 15 * 60, durationMin: 30 }));
+    d.nowMin = 15 * 60 + 20;
+    widok(d);
+    const wiersz = () => screen.getByText("Bieg 10 km").closest("tr")!;
+    expect(within(wiersz()).getByText("trwa")).toBeInTheDocument();
+    act(() => {
+      vi.setSystemTime(new Date("2026-11-17T15:31:00Z"));
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(within(wiersz()).getByText("do potwierdzenia")).toBeInTheDocument();
   });
 
   it("klik w wiersz otwiera edycję biegu; trwający bieg ma plan i plakietkę", async () => {

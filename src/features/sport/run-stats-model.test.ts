@@ -31,6 +31,13 @@ describe("runStats", () => {
     expect(spokojne.readouts[4]).toEqual(wszystkie.readouts[4]);
   });
 
+  it("najszybsze tempo liczy biegi od 1 km", () => {
+    const w = stat([b("2026-11-03", 0.5, 100), b("2026-11-04", 5, 1500), b("2026-10-01", 0.2, 30)]);
+    expect(w.readouts[5]).toMatchObject({ v: "5:00", sub: "Spokojny · 4.11" });
+    expect(w.records.find((r) => r.label === "Najszybsze tempo")).toMatchObject({ value: "5:00 /km", when: "4.11" });
+    expect(w.recordKeys).not.toContain(w.rows.find((i) => i.distanceKm === 0.5)!.key);
+  });
+
   it("średnie tempo jest ważone dystansem", () => {
     // 2 km w 6:00 i 10 km w 5:00: średnia prosta 5:30, ważona 5:10
     const w = stat([b("2026-11-03", 2, 720), b("2026-11-04", 10, 3000)]);

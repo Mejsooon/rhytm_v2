@@ -68,6 +68,7 @@ export function RunResultDialog({
   mode,
   data,
   flush,
+  onSaved,
   onClose,
 }: {
   item: SportItem;
@@ -75,6 +76,8 @@ export function RunResultDialog({
   data: SportData;
   // Odroczone usunięcia idą przed zapisem; false = nie udały się (komunikat już był)
   flush?: () => Promise<boolean>;
+  // Po udanym zapisie (przed onClose)
+  onSaved?: () => void;
   onClose: () => void;
 }) {
   const { profile } = data;
@@ -151,6 +154,7 @@ export function RunResultDialog({
       `${mode === "done" ? `Zrobione: ${item.title}` : "Zapisano bieg"} · ${liczba(wynik.km)} km · ${formatPace(wynik.tempo)} /km`,
       () => undoRunResult(item),
     );
+    onSaved?.();
     onClose();
   }
 

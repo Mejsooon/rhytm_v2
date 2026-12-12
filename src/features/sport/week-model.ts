@@ -6,9 +6,11 @@ import { plPlural, sportStatus, type IsoDate, type SportClock, type SportItem, t
 import { weekStartOf } from "./overview-model";
 
 export type WeekGoal = { key: "km" | "workouts" | "own"; label: string; done: number; planned: number; goal: number; missing: number };
+// Zaplanowany bieg z zapisanym dystansem (tylko taki da się wydłużyć)
+export type ExtendableRun = SportItem & { sessionId: string };
 export type WeekGap = {
   text: string;
-  action: { kind: "extend"; item: SportItem; toKm: number } | { kind: "plan"; what: "run" | "gym" | "other"; label: string };
+  action: { kind: "extend"; item: ExtendableRun; toKm: number } | { kind: "plan"; what: "run" | "gym" | "other"; label: string };
 };
 
 export const DNI = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
@@ -97,7 +99,9 @@ export function weekModel(items: SportItem[], p: SportProfile, c: SportClock) {
   const dziura = goals.find((g) => g.missing > 0);
   if (dziura?.key === "km") {
     // Wydłużamy ostatni zaplanowany bieg tygodnia z zapisanym dystansem; bez niego plan biegu
-    const ostatni = wszystkie.filter((x) => x.status === "planned" && x.item.kind === "run" && x.item.sessionId !== null && x.item.distanceKm !== null).pop();
+    const ostatni = wszystkie.flatMap((x) =>
+      x.status === "planned" && x.item.kind === "run" && x.item.sessionId !== null && x.item.distanceKm !== null ? [{ ...x, item: { ...x.item, sessionId: x.item.sessionId } }] : [],
+    ).pop();
     if (ostatni) {
       const doKm = Math.round((ostatni.item.distanceKm! + dziura.missing) * 10) / 10;
       gap = {

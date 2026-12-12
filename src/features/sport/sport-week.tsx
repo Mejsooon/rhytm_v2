@@ -13,7 +13,7 @@ import { STAN } from "./missed-dialog";
 import { hhmm, plPlural, SKIP_REASONS, type IsoDate, type SportItem, type SportStatus } from "./model";
 import type { Dane } from "./overview-model";
 import { SportIcon, sportColor } from "./sport-icon";
-import { dataKrotko, DNI, liczba, type weekModel } from "./week-model";
+import { dataKrotko, DNI, liczba, type ExtendableRun, type weekModel } from "./week-model";
 
 // Wartości startowe okna planu: nowy trening danego rodzaju albo `item` do zmiany
 export type PlanPrefill = { kind: "gym" | "run" | "other"; date?: IsoDate; templateId?: string; item?: SportItem };
@@ -50,7 +50,7 @@ export function SportWeek({
   dane: Pick<Dane, "setsHistory" | "templates">;
   // Zapis w toku: przyciski zmian zablokowane
   busy: boolean;
-  onExtend: (item: SportItem, toKm: number) => void;
+  onExtend: (item: ExtendableRun, toKm: number) => void;
   onCalendar: () => void;
 }) {
   const { gap, goals } = model;

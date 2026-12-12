@@ -22,6 +22,8 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const wPlanie = (s: SportStatus) => s === "planned" || s === "live" || s === "toConfirm";
 const maPace = (i: SportItem) => !!i.distanceKm && !!i.durationS;
 const pace = (i: SportItem) => i.durationS! / i.distanceKm!;
+// Do „najszybszego tempa” (odczyt, rekord, plakietka) liczą się biegi od 1 km: ułamek kilometra dałby bezsensowne tempo
+const maRekord = (i: SportItem) => maPace(i) && i.distanceKm! >= 1;
 const krotko = (d: string, rok: string) => `${Number(d.slice(8, 10))}.${d.slice(5, 7)}${d.slice(0, 4) === rok ? "" : `.${d.slice(0, 4)}`}`;
 const wielka = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 
@@ -67,7 +69,7 @@ export function runStats(items: SportItem[], p: SportProfile, c: SportClock, eas
 
   // Odczyty
   const najdluzszyM = [...zrobioneMiesiaca].filter((i) => i.distanceKm).sort((a, b) => b.distanceKm! - a.distanceKm!)[0];
-  const najszybszyM = [...zTempem].sort((a, b) => pace(a) - pace(b))[0];
+  const najszybszyM = [...zTempem.filter(maRekord)].sort((a, b) => pace(a) - pace(b))[0];
   const liczy = (s: SportStatus) => wMiesiacu.filter((i) => status.get(i.key) === s).length;
   const [nZrobionych, nTrwa, nDoPotw, nNiezrobionych] = [liczy("done"), liczy("live"), liczy("toConfirm"), liczy("missed")];
   const goalKm = p.kmGoalOn && p.weeklyKmGoal > 0 ? p.weeklyKmGoal : null;
@@ -116,7 +118,7 @@ export function runStats(items: SportItem[], p: SportProfile, c: SportClock, eas
   const records: { label: string; value: string; when: string }[] = [];
   const naj = [...zDystansem].sort((a, b) => b.distanceKm! - a.distanceKm!)[0];
   if (naj) records.push({ label: "Najdłuższy bieg", value: `${formatKm(naj.distanceKm!)} km`, when: krotko(naj.date, rok) });
-  const szybki = [...zrobione.filter(maPace)].sort((a, b) => pace(a) - pace(b))[0];
+  const szybki = [...zrobione.filter(maRekord)].sort((a, b) => pace(a) - pace(b))[0];
   if (szybki) records.push({ label: "Najszybsze tempo", value: `${formatPace(pace(szybki))} /km`, when: krotko(szybki.date, rok) });
   const tygodnie = new Map<string, number>();
   for (const i of zDystansem) {

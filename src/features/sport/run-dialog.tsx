@@ -64,6 +64,7 @@ export function RunDialog({
   week = null,
   avgPaceS = null,
   flush,
+  onSaved,
   onClose,
 }: {
   // Bieg do edycji; null = nowy bieg
@@ -81,6 +82,8 @@ export function RunDialog({
   avgPaceS?: number | null;
   // Odroczone usunięcia idą przed zapisem; false = nie udały się (komunikat już był)
   flush?: () => Promise<boolean>;
+  // Po udanym zapisie (przed onClose)
+  onSaved?: () => void;
   onClose: () => void;
 }) {
   const [kind, setKind] = useState<RunKind>(item?.runKind ?? "easy");
@@ -170,6 +173,7 @@ export function RunDialog({
           ? () => (wynik ? deleteItems({ sessionIds: [id], occurrences: [] }) : undoSession(id, null))
           : undefined,
     );
+    onSaved?.();
     onClose();
   }
 

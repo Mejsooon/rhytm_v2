@@ -105,7 +105,7 @@ export function SportReadouts({ goals, month }: { goals: WeekGoal[]; month: Read
           );
         })}
         {month.map((r) => (
-          <div key={r.k} className={KARTA}>
+          <div key={r.k} role="group" aria-label={r.k} className={KARTA}>
             <span className="kk truncate">{r.k}</span>
             <Wynik v={r.v} u={r.u} tri={r.tri} />
             {r.bar && <Pasek done={r.bar.done} planned={r.bar.planned} label={`${r.k}: ${r.v} ${r.u}, ${r.sub}`} />}

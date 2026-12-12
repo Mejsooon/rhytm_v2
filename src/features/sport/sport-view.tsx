@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { ClipboardList, Search } from "lucide-react";
 import { toast } from "sonner";
 
-import { MIESIACE, todayIso, type IsoDate } from "@/components/controls/calendar-math";
+import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button as UiButton } from "@/components/ui/button";
 import { minutesNow } from "@/features/calendar/load-calendar";
@@ -24,6 +24,7 @@ import type { SportData } from "./load-sport";
 import { MissedDialog } from "./missed-dialog";
 import { hhmm, plPlural, SKIP_REASONS, sportItemHref, sportStatus, type SkipReason, type SportItem } from "./model";
 import { runContext } from "./overview-model";
+import { extendText } from "./extend-run";
 import { PlanDialog } from "./plan-dialog";
 import { RunDialog } from "./run-dialog";
 import { RunResultDialog } from "./run-result-dialog";
@@ -49,7 +50,8 @@ import { sportSubline } from "./sport-table-model";
 import { SportTime } from "./sport-time";
 import { SportWeek, weekRange, type PlanPrefill } from "./sport-week";
 import { monthReadouts, ownReadouts, ownSummary } from "./stats-model";
-import { dataKrotko, jestWlasny, liczba, moveDays, ownSport, ownSports, weekModel } from "./week-model";
+import { useSportClock } from "./use-sport-clock";
+import { dataKrotko, jestWlasny, liczba, moveDays, ownSport, ownSports, weekModel, type ExtendableRun } from "./week-model";
 
 // .btn i .btn.s z makiety
 const BTN = "border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4";
@@ -87,33 +89,7 @@ export function SportView({
   const { profile, month, today } = data;
   const { timezone } = profile;
 
-  // Zegar stanów: start z wartości serwera (ten sam HTML przy hydratacji), potem co pełną minutę; nowa wartość
-  // z serwera go zastępuje. Po północy tylko odświeżenie, żeby wczorajszy plan nie stał się przyszłym.
-  const [teraz, setTeraz] = useState(data.nowMin);
-  const [terazDla, setTerazDla] = useState(data.nowMin);
-  if (terazDla !== data.nowMin) {
-    setTerazDla(data.nowMin);
-    setTeraz(data.nowMin);
-  }
-  useEffect(() => {
-    const tik = () => {
-      if (todayIso(timezone) !== today) router.refresh();
-      else setTeraz(minutesNow(timezone));
-    };
-    let interwal: number | undefined;
-    const start = window.setTimeout(
-      () => {
-        tik();
-        interwal = window.setInterval(tik, 60_000);
-      },
-      60_000 - (Date.now() % 60_000),
-    );
-    return () => {
-      window.clearTimeout(start);
-      window.clearInterval(interwal);
-    };
-  }, [timezone, today, router]);
-  const clock = useMemo(() => ({ today, nowMin: teraz }), [today, teraz]);
+  const clock = useSportClock({ today, nowMin: data.nowMin, timezone });
 
   // Zmiana widoczna od razu; po odpowiedzi serwera (także z błędem) zostają dane z serwera
   const [treningi, pokazZmiane] = useOptimistic(data.items, (lista, z: { key: string; zmiana: Partial<SportItem> }) =>
@@ -441,11 +417,8 @@ export function SportView({
     const id = i.sessionId;
     if (id) void zmien(i, { skippedAt: null, skipReason: null }, () => restoreToPlan(id), `Przywrócono „${i.title}”`);
   }
-  function wydluz(i: SportItem, km: number) {
-    const id = i.sessionId;
-    if (!id) return;
-    const pokryte = tydzien.goals.every((g) => g.key === "km" || g.missing === 0);
-    void zmien(i, { distanceKm: km }, () => extendRun(id, km), `„${i.title}” wydłużony do ${liczba(km)} km${pokryte ? " · plan pokrywa cel" : ""}`);
+  function wydluz(i: ExtendableRun, km: number) {
+    void zmien(i, { distanceKm: km }, () => extendRun(i.sessionId, km), extendText(i, km, tydzien.goals));
   }
 
   const inneSporty = items.filter(

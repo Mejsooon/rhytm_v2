@@ -6,7 +6,6 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 
 import { MIESIACE } from "@/components/controls/calendar-math";
 import { ModuleHeader } from "@/components/shell/module-header";
@@ -16,15 +15,15 @@ import { minutesNow } from "@/features/calendar/load-calendar";
 import { cn } from "@/lib/utils";
 import type { SportData } from "./load-sport";
 import { formatDuration, formatKm, formatPace, hhmm, plPlural, sportStatus, type SportItem } from "./model";
+import { useExtendRun } from "./extend-run";
 import { runContext } from "./overview-model";
 import { RunDialog } from "./run-dialog";
 import { RunResultDialog } from "./run-result-dialog";
 import { runStats } from "./run-stats-model";
-import { extendRun, undoSession } from "./session-actions";
-import { BLAD_ZAPISU, useUndoToast } from "./sport-dialog";
 import { SportReadouts } from "./sport-readouts";
 import { miejscownik } from "./stats-model";
-import { dataKrotko, liczba, weekModel } from "./week-model";
+import { useSportClock } from "./use-sport-clock";
+import { dataKrotko, liczba, weekModel, type ExtendableRun } from "./week-model";
 
 const KARTA = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const NAGLOWEK = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
@@ -59,13 +58,13 @@ function osTempa(paces: number[]) {
 export function RunStats({ data }: { data: SportData }) {
   const router = useRouter();
   const { profile, items, today } = data;
-  const clock = useMemo(() => ({ today, nowMin: data.nowMin }), [today, data.nowMin]);
+  const clock = useSportClock({ today, nowMin: data.nowMin, timezone: profile.timezone });
   const [spokojne, setSpokojne] = useState(false);
   // Po każdym przełączeniu wykres montuje się od nowa, co odtwarza animację przejścia
   const [przelaczenia, setPrzelaczenia] = useState(0);
   const [okno, setOkno] = useState<{ kind: "new" } | { kind: "edit"; item: SportItem } | null>(null);
   const [wydluza, setWydluza] = useState(false);
-  const undoToast = useUndoToast();
+  const extendRunTo = useExtendRun();
 
   const stat = useMemo(() => runStats(items, profile, clock, spokojne), [items, profile, clock, spokojne]);
   const status = (i: SportItem) => sportStatus(i, clock);
@@ -78,21 +77,14 @@ export function RunStats({ data }: { data: SportData }) {
   const kmMiesiaca = stat.kinds.reduce((a, k) => a + k.km, 0);
 
   const nowyBieg = () => setOkno({ kind: "new" });
-  function zamknij() {
-    setOkno(null);
-    router.refresh();
-  }
+  const zamknij = () => setOkno(null);
+  const odswiez = () => router.refresh();
 
-  // „Wydłuż do X km”: jak na ekranie Sport, z „Cofnij”
-  async function wydluz(i: SportItem, km: number) {
-    if (!i.sessionId || wydluza) return;
+  // „Wydłuż do X km”: wspólny zapis z ekranem Sport, z „Cofnij”
+  async function wydluz(i: ExtendableRun, km: number) {
+    if (wydluza) return;
     setWydluza(true);
-    const w = await extendRun(i.sessionId, km).catch(() => null);
-    if (w?.ok) {
-      const pokryte = weekModel(items, profile, clock).goals.every((g) => g.key === "km" || g.missing === 0);
-      undoToast(`„${i.title}” wydłużony do ${liczba(km)} km${pokryte ? " · plan pokrywa cel" : ""}`, () => undoSession(w.id, w.before));
-    } else toast.error(w?.message ?? BLAD_ZAPISU);
-    router.refresh();
+    await extendRunTo(i, km, weekModel(items, profile, clock).goals);
     setWydluza(false);
   }
 
@@ -199,7 +191,7 @@ export function RunStats({ data }: { data: SportData }) {
                     >
                       {goalKm && (
                         <span className="absolute inset-x-0 z-1 border-t border-dashed border-[#71717a]" style={{ bottom: DOL + (goalKm / maxKm) * SLUPEK }}>
-                          <em className="absolute -top-4 right-0 font-mono text-[10.5px] text-[#71717a] not-italic">{liczba(goalKm)}</em>
+                          <em className="absolute -top-4 right-0 bg-white px-0.5 font-mono text-[10.5px] text-[#71717a] not-italic">{liczba(goalKm)}</em>
                         </span>
                       )}
                       {stat.weeks.map((w, i) => (
@@ -208,7 +200,7 @@ export function RunStats({ data }: { data: SportData }) {
                           title={`${w.label}: ${formatKm(w.km)} km${w.plannedKm > 0 ? `, w planie ${liczba(w.plannedKm)} km` : ""}`}
                           className="flex h-full min-w-0 flex-col items-center justify-end gap-1"
                         >
-                          <span className="font-mono text-[10.5px] leading-[14px] whitespace-nowrap text-[#52525b]">
+                          <span className="relative z-2 bg-white px-0.5 font-mono text-[10.5px] leading-[14px] whitespace-nowrap text-[#52525b]">
                             {w.plannedKm > 0 ? `${liczba(w.km)} + ${liczba(w.plannedKm)}` : formatKm(w.km)}
                           </span>
                           <span className="flex w-full max-w-[36px] flex-col-reverse">
@@ -221,7 +213,7 @@ export function RunStats({ data }: { data: SportData }) {
                               style={{ height: px(w.plannedKm), animationDelay: `${150 + 60 * i}ms` }}
                             />
                           </span>
-                          <span className={cn("font-mono text-[10.5px] leading-[14px] whitespace-nowrap", w.current ? "font-medium text-[#18181b]" : "text-[#8a8a86]")}>
+                          <span className={cn("font-mono bg-white px-0.5 text-[10.5px] leading-[14px] whitespace-nowrap", w.current ? "font-medium text-[#18181b]" : "text-[#8a8a86]")}>
                             {w.label}
                           </span>
                         </div>
@@ -309,7 +301,7 @@ export function RunStats({ data }: { data: SportData }) {
                                   >
                                     <em
                                       className={cn(
-                                        "absolute left-1/2 -translate-x-1/2 font-mono text-[10.5px] whitespace-nowrap text-[#52525b] not-italic",
+                                        "absolute left-1/2 -translate-x-1/2 bg-white px-0.5 font-mono text-[10.5px] whitespace-nowrap text-[#52525b] not-italic",
                                         // Przy górnej krawędzi podpis idzie pod punkt
                                         y(p.paceS) < 0.14 ? "top-3" : "bottom-3",
                                         p.best && "font-semibold text-[#c2410c]",
@@ -325,7 +317,7 @@ export function RunStats({ data }: { data: SportData }) {
                               </Tooltip>
                             ))}
                             {stat.pace.avgS !== null && (
-                              <span className="kk absolute right-0 -translate-y-[120%] text-[10px]" style={{ top: `${y(stat.pace.avgS) * 100}%` }}>
+                              <span className="kk absolute right-0 -translate-y-[120%] bg-white px-1 text-[10px]" style={{ top: `${y(stat.pace.avgS) * 100}%` }}>
                                 {`średnio ${formatPace(stat.pace.avgS)} /km`}
                               </span>
                             )}
@@ -501,12 +493,12 @@ export function RunStats({ data }: { data: SportData }) {
       </div>
 
       {okno?.kind === "new" && (
-        <RunDialog item={null} date={today} start={godzinaTeraz()} today={today} profile={profile} {...runContext(items, profile, today)} onClose={zamknij} />
+        <RunDialog item={null} date={today} start={godzinaTeraz()} today={today} profile={profile} {...runContext(items, profile, today)} onSaved={odswiez} onClose={zamknij} />
       )}
       {/* Plan, którego pora już przyszła (trwa, do potwierdzenia, niezrobiony), dostaje okno wyniku; reszta edycję */}
       {okno?.kind === "edit" &&
         (okno.item.planned && status(okno.item) !== "planned" ? (
-          <RunResultDialog item={okno.item} mode="save" data={data} onClose={zamknij} />
+          <RunResultDialog item={okno.item} mode="save" data={data} onSaved={odswiez} onClose={zamknij} />
         ) : (
           <RunDialog
             item={okno.item}
@@ -515,6 +507,7 @@ export function RunStats({ data }: { data: SportData }) {
             today={today}
             profile={profile}
             {...runContext(items, profile, today, okno.item.key)}
+            onSaved={odswiez}
             onClose={zamknij}
           />
         ))}
