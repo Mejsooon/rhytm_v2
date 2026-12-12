@@ -57,14 +57,15 @@ export function TransactionDialog({
   const [rodzaj, setRodzaj] = useState<Rodzaj>(edit && edit.kind !== "correction" ? edit.kind : "expense");
   const [kwota, setKwota] = useState(edit ? (edit.amount / 100).toFixed(2).replace(".", ",") : "");
   const [opis, setOpis] = useState(edit?.description ?? "");
-  const [kategoriaId, setKategoriaId] = useState(
-    edit?.categoryId ?? categoryId ?? data.categories.find((c) => c.system !== "fixed")?.id ?? null,
-  );
+  const domyslna = edit?.categoryId ?? categoryId ?? data.categories.find((c) => c.system !== "fixed")?.id ?? null;
+  const [kategoriaId, setKategoriaId] = useState(domyslna);
   // Okno „+ Nowa” nad tym oknem i dodana w nim kategoria, zanim ekran się odświeży
   const [noweOkno, setNoweOkno] = useState(false);
   const [dodana, setDodana] = useState<Category | null>(null);
   if (dodana && data.categories.some((c) => c.id === dodana.id)) setDodana(null);
   const kategorie = data.categories.flatMap((c) => (dodana && c.system === "other" ? [dodana, c] : [c]));
+  // Wybrana kategoria zniknęła („Cofnij” po „+ Nowa”): wraca domyślna
+  if (kategoriaId !== domyslna && !kategorie.some((c) => c.id === kategoriaId)) setKategoriaId(domyslna);
   const [inny, setInny] = useState(edit?.incomeOther ?? false);
   const [kontoId, setKontoId] = useState(edit?.accountId ?? data.defaultAccountId);
   const [wybraneNa, setWybraneNa] = useState(edit?.toAccountId ?? null);

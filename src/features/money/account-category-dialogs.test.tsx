@@ -246,6 +246,9 @@ describe("CategoryDialog", () => {
     expect(screen.getByRole("radio", { name: "Zwierzęta" })).toBeChecked();
     await klik(user, "Dodaj transakcję");
     expect(akcje.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ amount: 6490, description: "Karma", categoryId: "nowa" }));
+    // Cofnięta kategoria znika z danych: wraca domyślna
+    rerender(okno(moneyData()));
+    expect(screen.getByRole("radio", { name: "Jedzenie i zakupy" })).toBeChecked();
   });
 });
 

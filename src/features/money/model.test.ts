@@ -219,6 +219,17 @@ describe("odczyt subskrypcji", () => {
     expect(t(subsLead(d))).toBe("517,79 zł miesięcznie · 12 aktywnych · przypomnienie dzień wcześniej");
   });
 
+  it("dymek następnego odnowienia obiecuje tylko to, co jest włączone", () => {
+    const dymek = (o: Partial<MoneyData>) => {
+      const d = moneyData("2026-11", o);
+      return subsReadout(d, monthStats(d))[3].tip.note;
+    };
+    expect(dymek({})).toBe("W Kalendarzu widać je w dniu płatności. Przypomnienie i kartka na Dziś pojawiają się dzień wcześniej.");
+    expect(dymek({ showRenewals: false, todayRenewals: false })).toBe("Odnowienia są ukryte w Kalendarzu. Przypomnienie pojawia się dzień wcześniej.");
+    const subs = moneyData().subs.subs.map((x) => ({ ...x, remind: x.name !== "Netflix" }));
+    expect(dymek({ subs: { ...moneyData().subs, subs } })).toMatch(/nie ma też przypomnienia ani kartki na Dziś/);
+  });
+
   it("nic nowego w tym miesiącu: bez „od października”; najbliższe za ponad 30 dni: brak", () => {
     const strava = SUBS0.filter((r) => r.values.n === "Strava");
     const d = moneyData("2026-11", { subs: { ...moneyData().subs, subs: readSubscriptions(POLA, strava, "2026-11-17", STREFA) } });
@@ -229,5 +240,6 @@ describe("odczyt subskrypcji", () => {
       "Następne odnowienie: — | brak w 30 dniach",
       "Aktywne: 1 z 1 | wszystkie aktywne",
     ]);
+    expect(r[2].tip.note).toBe("Bez odnowień do 30.11. Razem tyle, ile ma plan kategorii Stałe płatności w budżecie.");
   });
 });

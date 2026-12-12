@@ -34,6 +34,7 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
@@ -47,6 +48,11 @@ function DialogContent({
           "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[14px] border border-border bg-background bg-clip-padding p-6 shadow-pop sm:max-w-lg",
           className,
         )}
+        onInteractOutside={(e) => {
+          // Klik w toast („Cofnij”) nie zamyka okna z wpisanymi danymi
+          if ((e.target as Element | null)?.closest("[data-sonner-toaster]")) e.preventDefault();
+          onInteractOutside?.(e);
+        }}
         {...props}
       >
         {children}

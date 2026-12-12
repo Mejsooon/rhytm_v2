@@ -113,10 +113,6 @@ export function SportDialog({
       <DialogContent
         {...(alert && { role: "alertdialog" })}
         showCloseButton={closable}
-        onInteractOutside={(e) => {
-          // Klik w toast („Cofnij” po zapisie okna wyżej) nie zamyka okna z wpisanymi danymi
-          if ((e.target as Element | null)?.closest("[data-sonner-toaster]")) e.preventDefault();
-        }}
         onOpenAutoFocus={() => {
           // Okno otwarte z menu: pozycja menu zaraz znika, więc fokus wraca do przycisku tego menu
           const menu = document.activeElement?.closest("[role=menu]");

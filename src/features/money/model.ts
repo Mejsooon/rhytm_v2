@@ -446,7 +446,9 @@ export function subsReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
       tip: {
         rows: [...doOdnowienia.map((o) => ({ k: o.sub.name, v: dzienMies(o.date) })), { k: `Razem ${w}`, v: zl(s.fixedPaid + s.fixedLeft) }],
         // Przy ręcznym limicie plan kategorii jest inny
-        note: s.byCategory.some((c) => c.auto) ? "Razem tyle, ile ma plan kategorii Stałe płatności w budżecie." : undefined,
+        note: s.byCategory.some((c) => c.auto)
+          ? `${doOdnowienia.length > 0 ? "" : `Bez odnowień do ${dzienMies(koniec)}. `}Razem tyle, ile ma plan kategorii Stałe płatności w budżecie.`
+          : undefined,
       },
     },
     {
@@ -457,7 +459,15 @@ export function subsReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
       sub: nx
         ? `${dzienMies(nx.next)} · ${!nx.remind ? "bez przypomnienia" : `przypomnienie ${nx.days === 1 ? "dziś" : dzienMies(addDays(nx.next, -1))}`}`
         : undefined,
-      tip: { rows: [], note: "W Kalendarzu widać je w dniu płatności. Przypomnienie i kartka na Dziś pojawiają się dzień wcześniej." },
+      tip: {
+        rows: [],
+        note:
+          nx && !nx.remind
+            ? "Ta subskrypcja jest ukryta w Kalendarzu, więc nie ma też przypomnienia ani kartki na Dziś."
+            : `${d.showRenewals ? "W Kalendarzu widać je w dniu płatności." : "Odnowienia są ukryte w Kalendarzu."} ${
+                d.todayRenewals ? "Przypomnienie i kartka na Dziś pojawiają się dzień wcześniej." : "Przypomnienie pojawia się dzień wcześniej."
+              }`,
+      },
     },
     {
       k: "Aktywne",
