@@ -38,6 +38,9 @@ const nawyk = (id: string, name: string, remindAt: string | null): Habit => ({
   remindAt,
   showOnToday: true,
   createdAt: "2026-01-01",
+  icon: "act",
+  color: "szalwia",
+  links: [],
   schedules: [{ validFrom: "2026-01-01", type: "daily", weekdays: [], timesPerWeek: null }],
 });
 const studia = { id: "studia", name: "Studia", color: "#1d4ed8" } as CategoryRow;
@@ -48,7 +51,7 @@ function wiersze(blocks: TodayBlock[], o: { nowMin?: number; mode?: "day" | "end
     categories: [studia],
     habits: [nawyk("h1", "Suplementy", "08:00"), nawyk("h2", "Czytanie 20 min", "21:30"), nawyk("h3", "Bez słodyczy", null)],
     checks: new Map([["h1", new Set([DZIS])]]),
-    sleepLogs: [{ date: DZIS, sleptAt: "23:40", wokeAt: "07:20", feeling: null, tags: [], note: null }],
+    sleepLogs: [{ date: DZIS, sleptAt: "23:40", wokeAt: "07:20", wakeups: null, feeling: null, tags: [], note: null }],
     sleepGoalMin: 480,
     sleepBedtime: "23:30",
     today: DZIS,

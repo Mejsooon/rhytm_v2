@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
-import { loadHabitDetail, loadHabitsPage } from "./load-habits";
+import { loadBlockHabits, loadHabitDetail, loadHabitsPage } from "./load-habits";
 
 const NAWYK = "a1000000-0000-4000-8000-000000000001";
 
@@ -26,6 +26,8 @@ function tabele() {
           name: "Czytanie",
           remind_at: "07:30:00",
           show_on_today: true,
+          icon: "book",
+          color: "lupek",
           created_at: "2026-10-01T10:00:00Z",
         },
       ],
@@ -60,6 +62,21 @@ function tabele() {
       data: [{ habit_id: NAWYK, date: "2026-11-17" }],
     }),
     habit_progress: fakeTable({ data: [] }),
+    // celowo w złej kolejności
+    habit_blocks: fakeTable({
+      data: [
+        { habit_id: NAWYK, block_id: "b2", valid_from: "2026-11-10", valid_to: null },
+        { habit_id: NAWYK, block_id: "b1", valid_from: "2026-10-01", valid_to: "2026-11-09" },
+        { habit_id: "inny", block_id: "b1", valid_from: "2026-10-01", valid_to: null },
+      ],
+    }),
+    blocks: fakeTable({
+      data: [
+        { id: "b2", title: "Wieczór", start_local: "2026-11-02T21:00:00", duration_min: 60, category_id: "c1", recurrence: { freq: "daily" } },
+      ],
+    }),
+    categories: fakeTable({ data: [{ id: "c1", name: "Dom", color: "#123456" }] }),
+    notification_settings: fakeTable({ single: { habits_enabled: true } }),
     habit_notes: fakeTable({
       data: [{ id: "n1", date: "2026-11-17", text: "Dobrze poszło" }],
     }),
@@ -72,6 +89,7 @@ function tabele() {
           feeling: 4,
           tags: ["Stres"],
           note: null,
+          wakeups: 2,
         },
       ],
     }),
@@ -96,7 +114,18 @@ describe("loadHabitsPage", () => {
       name: "Czytanie",
       remindAt: "07:30",
       showOnToday: true,
+      icon: "book",
+      color: "lupek",
+      links: [
+        { blockId: "b1", from: "2026-10-01", to: "2026-11-09" },
+        { blockId: "b2", from: "2026-11-10", to: null },
+      ],
     });
+    expect(w.series).toEqual([
+      { id: "b2", title: "Wieczór", startMin: 1260, durationMin: 60, color: "#123456", weekdays: [1, 2, 3, 4, 5, 6, 7] },
+    ]);
+    expect(w.habitPushOn).toBe(true);
+    expect(w.todayCount).toBe(1);
     expect(w.habits[0].schedules).toEqual([
       {
         validFrom: "2026-10-01",
@@ -120,6 +149,7 @@ describe("loadHabitsPage", () => {
         feeling: 4,
         tags: ["Stres"],
         note: null,
+        wakeups: 2,
       },
     ]);
   });
@@ -149,6 +179,35 @@ describe("loadHabitsPage", () => {
     expect(t.habit_checks.range).toHaveBeenNthCalledWith(1, 0, 999);
     expect(t.habit_checks.range).toHaveBeenNthCalledWith(2, 1000, 1999);
     expect(t.habit_checks.range).toHaveBeenCalledTimes(2);
+  });
+
+  it("ilości z 7 dni mają daty", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-18T10:00:00Z"));
+    const t = tabele();
+    t.habit_progress = fakeTable({ data: [{ habit_id: NAWYK, date: "2026-11-16", qty: "1.5" }] });
+    const w = await loadHabitsPage(klient(t), "u1");
+    vi.useRealTimers();
+    expect(w.progress).toEqual([{ habitId: NAWYK, date: "2026-11-16", qty: 1.5 }]);
+    expect(t.habit_progress.gte).toHaveBeenCalledWith("date", "2026-11-12");
+    expect(t.habit_progress.lte).toHaveBeenCalledWith("date", "2026-11-18");
+  });
+
+  it("todayCount liczy aktywne nawyki z ekranu Dziś; brak ustawień = powiadomienia wyłączone", async () => {
+    const t = tabele();
+    const wiersz = (id: string, show_on_today: boolean) => ({ id, name: id, remind_at: null, show_on_today, created_at: "" });
+    t.habits = fakeTable({ data: [wiersz("a", true), wiersz("b", false), wiersz("c", true)] });
+    t.habit_schedules = fakeTable({
+      data: [
+        { habit_id: "a", valid_from: "2026-10-01", schedule_type: "daily", weekdays: [], times_per_week: null },
+        { habit_id: "b", valid_from: "2026-10-01", schedule_type: "daily", weekdays: [], times_per_week: null },
+        { habit_id: "c", valid_from: "2026-10-01", schedule_type: "paused", weekdays: [], times_per_week: null },
+      ],
+    });
+    t.notification_settings = fakeTable({ single: null });
+    const w = await loadHabitsPage(klient(t), "u1");
+    expect(w.todayCount).toBe(1);
+    expect(w.habitPushOn).toBe(false);
   });
 
   it("strefa: 23:30 UTC w Warszawie to już następny dzień", async () => {
@@ -196,25 +255,43 @@ describe("loadHabitDetail", () => {
     expect(t.habit_checks.range).toHaveBeenCalledTimes(2);
   });
 
-  it("nawyk ilościowy: dni z częściowym postępem (qty > 0)", async () => {
+  it("ma powiązania, serie do wyboru i todayCount wszystkich nawyków, nie tylko otwartego", async () => {
+    const t = tabele();
+    t.habits = fakeTable({
+      single: { id: NAWYK, name: "Czytanie", remind_at: null, show_on_today: false, created_at: "" },
+      data: [
+        { id: "x", name: "X", remind_at: null, show_on_today: true, created_at: "" },
+        { id: "y", name: "Y", remind_at: null, show_on_today: true, created_at: "" },
+      ],
+    });
+    const w = await loadHabitDetail(klient(t), "u1", NAWYK);
+    expect(w?.habits.map((h) => h.id)).toEqual([NAWYK]);
+    expect(w?.habits[0].schedules).toHaveLength(2);
+    expect(w?.habits[0].links.map((l) => l.blockId)).toEqual(["b1", "b2"]);
+    expect(w?.series.map((s) => s.id)).toEqual(["b2"]);
+    expect(w?.todayCount).toBe(2);
+  });
+
+  it("nawyk ilościowy: ilości z całej historii", async () => {
     const t = tabele();
     t.habits = fakeTable({
       single: { id: NAWYK, name: "Woda", remind_at: null, show_on_today: true, created_at: "2026-10-01T10:00:00Z", goal_qty: 3 },
     });
     t.habit_progress = fakeTable({
       data: [
-        { date: "2026-11-13", qty: 1.5 },
-        { date: "2026-11-14", qty: 0 },
+        { habit_id: NAWYK, date: "2026-11-13", qty: 1.5 },
       ],
     });
     const w = await loadHabitDetail(klient(t), "u1", NAWYK);
-    expect(w?.partialDays).toEqual(["2026-11-13"]);
+    expect(w?.progress).toEqual([{ habitId: NAWYK, date: "2026-11-13", qty: 1.5 }]);
+    expect(t.habit_progress.eq).toHaveBeenCalledWith("habit_id", NAWYK);
+    expect(t.habit_progress.gte).not.toHaveBeenCalled();
   });
 
   it("nawyk bez celu ilościowego nie pyta o postęp", async () => {
     const t = tabele();
     const w = await loadHabitDetail(klient(t), "u1", NAWYK);
-    expect(w?.partialDays).toEqual([]);
+    expect(w?.progress).toEqual([]);
     expect(t.habit_progress.select).not.toHaveBeenCalled();
   });
 
@@ -225,5 +302,37 @@ describe("loadHabitDetail", () => {
     expect(
       await loadHabitDetail(klient(tabele()), "u1", "nie-uuid"),
     ).toBeNull();
+  });
+});
+
+describe("loadBlockHabits", () => {
+  const ZAKRES = { from: "2026-11-16", to: "2026-11-22" };
+
+  it("nawyki z powiązaniem, ilości z zakresu i odhaczenia z całych tygodni", async () => {
+    const t = tabele();
+    t.habit_progress = fakeTable({ data: [{ habit_id: NAWYK, date: "2026-11-18", qty: 1 }] });
+    const w = await loadBlockHabits(klient(t), "u1", { from: "2026-11-18", to: "2026-11-18" });
+    expect(w.habits.map((h) => h.id)).toEqual([NAWYK]);
+    expect(w.habits[0].links).toHaveLength(2);
+    expect([...(w.checks.get(NAWYK) ?? [])]).toEqual(["2026-11-17"]);
+    expect(w.progress).toEqual([{ habitId: NAWYK, date: "2026-11-18", qty: 1 }]);
+    // Tydzień od pn (16–22.11) i od nd (15–21.11)
+    expect(t.habit_checks.gte).toHaveBeenCalledWith("date", "2026-11-12");
+    expect(t.habit_checks.lte).toHaveBeenCalledWith("date", "2026-11-24");
+    expect(t.habits.in).toHaveBeenCalledWith("id", [NAWYK, "inny"]);
+  });
+
+  it("loadBlockHabits bez powiązań nie pyta o odhaczenia", async () => {
+    const t = tabele();
+    t.habit_blocks = fakeTable({ data: [] });
+    expect(await loadBlockHabits(klient(t), "u1", ZAKRES)).toEqual({ habits: [], checks: new Map(), progress: [] });
+    expect(t.habit_checks.select).not.toHaveBeenCalled();
+    expect(t.habits.select).not.toHaveBeenCalled();
+  });
+
+  it("błąd zapytania rzuca wyjątek", async () => {
+    const t = tabele();
+    t.habit_blocks = fakeTable({ error: { message: "boom" } });
+    await expect(loadBlockHabits(klient(t), "u1", ZAKRES)).rejects.toThrow("boom");
   });
 });

@@ -16,6 +16,9 @@ function nawyk(id: string, name: string, validFrom: string): Habit {
     remindAt: null,
     showOnToday: true,
     createdAt: `${validFrom}T08:00:00Z`,
+    icon: "act",
+    color: "szalwia",
+    links: [],
     schedules: [{ validFrom, type: "daily", weekdays: [], timesPerWeek: null }],
   };
 }
@@ -64,6 +67,18 @@ describe("TodayHabits", () => {
     await userEvent.click(screen.getByRole("button", { name: "Odhacz: Bez telefonu po 23" }));
     expect(onToggle).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Ilość: Bez telefonu po 23" })).toBeInTheDocument();
+  });
+
+  it("okienko bierze dzisiejszą ilość, nie wczorajszą", async () => {
+    renderuj({
+      habits: [{ ...NAWYKI[1], goal: { qty: 2, unit: "l" } }],
+      progress: [
+        { habitId: "h2", date: addDays(DZIS, -1), qty: 1.5 },
+        { habitId: "h2", date: DZIS, qty: 0.5 },
+      ],
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Odhacz: Bez telefonu po 23" }));
+    expect(screen.getByRole("textbox")).toHaveValue("0,5");
   });
 
   it("bez nawyków na dziś: „Dodaj nawyk” woła onCreate", async () => {

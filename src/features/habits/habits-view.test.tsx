@@ -40,6 +40,10 @@ function dane(): HabitsPageData {
     weekStart: "mon",
     clock: "24",
     sleepGoalMin: 480,
+    progress: [],
+    series: [],
+    habitPushOn: true,
+    todayCount: 1,
     habits: [
       {
         id: "h1",
@@ -47,6 +51,9 @@ function dane(): HabitsPageData {
         remindAt: null,
         showOnToday: true,
         createdAt: "",
+        icon: "act",
+        color: "szalwia",
+        links: [],
         schedules: [
           {
             validFrom: "2026-11-01",
@@ -62,6 +69,9 @@ function dane(): HabitsPageData {
         remindAt: null,
         showOnToday: true,
         createdAt: "",
+        icon: "act",
+        color: "szalwia",
+        links: [],
         schedules: [
           {
             validFrom: "2026-11-01",
@@ -175,6 +185,7 @@ describe("HabitsView", () => {
         date: "2026-11-17",
         sleptAt: "23:48",
         wokeAt: "07:00",
+        wakeups: null,
         feeling: 4,
         tags: [],
         note: null,
@@ -194,6 +205,7 @@ describe("HabitsView", () => {
         date: "2026-11-16",
         sleptAt: "22:30",
         wokeAt: "06:30",
+        wakeups: null,
         feeling: null,
         tags: [],
         note: null,
@@ -281,6 +293,9 @@ describe("karta „Dziś” (NWHabits, .hh)", () => {
     remindAt: null,
     showOnToday: true,
     createdAt: "",
+    icon: "act" as const,
+    color: "szalwia" as const,
+    links: [],
     schedules: [{ validFrom, type: "daily" as const, weekdays: [], timesPerWeek: null }],
   });
   const karta = () => within(screen.getByTestId("web-nawyki")).getByRole("region", { name: "Podsumowanie" });
@@ -312,7 +327,7 @@ describe("karta „Dziś” (NWHabits, .hh)", () => {
     const d = dane();
     d.habits = [];
     d.checks = [];
-    d.sleepLogs = [{ date: "2026-11-17", sleptAt: "23:00", wokeAt: "07:00", feeling: null, tags: [], note: null }];
+    d.sleepLogs = [{ date: "2026-11-17", sleptAt: "23:00", wokeAt: "07:00", wakeups: null, feeling: null, tags: [], note: null }];
     render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
     const k = within(karta());
     const pierscien = k.getByRole("img", { name: "0 z 0 nawyków zrobione dziś" });
@@ -367,6 +382,9 @@ describe("karta „Dziś” (NWHabits, .hh)", () => {
       remindAt: null,
       showOnToday: true,
       createdAt: "",
+      icon: "act",
+      color: "szalwia",
+      links: [],
       schedules: [{ validFrom: "2026-11-01", type: "times_per_week" as const, weekdays: [], timesPerWeek: 3 }],
     });
     d.checks = [

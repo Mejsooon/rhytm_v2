@@ -16,7 +16,7 @@ import { sleepSummary, sleepTimeBars, type SleepLog } from "./sleep";
 const DZIS = "2026-11-17";
 
 function nawyk(id: string, schedules: ScheduleVersion[], name = id): Habit {
-  return { id, name, remindAt: null, showOnToday: true, createdAt: "2026-01-01T00:00:00Z", schedules };
+  return { id, name, remindAt: null, showOnToday: true, createdAt: "2026-01-01T00:00:00Z", icon: "act", color: "szalwia", links: [], schedules };
 }
 const codziennie = (validFrom: string): ScheduleVersion => ({ validFrom, type: "daily", weekdays: [], timesPerWeek: null });
 const dni = (validFrom: string, weekdays: number[]): ScheduleVersion => ({ validFrom, type: "weekdays", weekdays, timesPerWeek: null });
@@ -90,7 +90,7 @@ describe("habitsKpis", () => {
 });
 
 describe("sleep: pory i podsumowanie", () => {
-  const log = (date: string, sleptAt: string, wokeAt: string): SleepLog => ({ date, sleptAt, wokeAt, feeling: null, tags: [], note: null });
+  const log = (date: string, sleptAt: string, wokeAt: string): SleepLog => ({ date, sleptAt, wokeAt, wakeups: null, feeling: null, tags: [], note: null });
   it("słupki pór: 23:40→07:20 i po północy leży później; brak wpisu = null", () => {
     const b = sleepTimeBars([log("2026-11-17", "23:40", "07:20"), log("2026-11-16", "00:30", "08:00")], DZIS, 14);
     expect(b).toHaveLength(14);

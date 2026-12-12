@@ -19,6 +19,9 @@ function nawyk(id: string, validFrom: string): Habit {
     remindAt: null,
     showOnToday: true,
     createdAt: "2026-01-01T00:00:00Z",
+    icon: "act",
+    color: "szalwia",
+    links: [],
     schedules: [{ validFrom, type: "daily", weekdays: [], timesPerWeek: null }],
   };
 }

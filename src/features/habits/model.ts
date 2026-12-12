@@ -14,6 +14,31 @@ export type ScheduleVersion = {
   timesPerWeek: number | null;
 };
 
+// Ikony i kolory nawyku: klucze z bazy, rysunki i wartości w habit-icon.tsx
+export type HabitIconKey =
+  | "act"
+  | "water"
+  | "book"
+  | "pill"
+  | "phone"
+  | "cookie"
+  | "moon"
+  | "leaf"
+  | "pen"
+  | "sun";
+export type HabitColorKey =
+  | "szalwia"
+  | "oliwka"
+  | "piasek"
+  | "grafit"
+  | "lupek";
+
+// Nawyk jako pozycja w serii bloków od `from` do `to` włącznie (null = do odwołania)
+export type HabitLink = { blockId: string; from: IsoDate; to: IsoDate | null };
+
+// Tyle aktywnych nawyków mieści ekran Dziś
+export const TODAY_LIMIT = 5;
+
 export type Habit = {
   id: string;
   name: string;
@@ -26,6 +51,9 @@ export type Habit = {
   goalUnit?: string | null;
   // Przypięty w pasku bocznym (web)
   pinned?: boolean;
+  icon: HabitIconKey;
+  color: HabitColorKey;
+  links: HabitLink[]; // rosnąco po from, nie nakładają się
 };
 
 export type Checks = Map<string /* habitId */, Set<IsoDate>>;
@@ -62,6 +90,15 @@ export function scheduleOn(
     }
   }
   return wynik;
+}
+
+// Powiązanie z blokiem obowiązujące w dniu `date`
+export function linkOn(habit: Habit, date: IsoDate): HabitLink | null {
+  return (
+    habit.links.find(
+      (l) => l.from <= date && (l.to === null || l.to >= date),
+    ) ?? null
+  );
 }
 
 // Dzień archiwizacji, gdy nawyk jest dziś w archiwum; inaczej null

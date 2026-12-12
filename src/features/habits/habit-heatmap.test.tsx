@@ -14,6 +14,9 @@ function codzienny(id: string): Habit {
     remindAt: null,
     showOnToday: true,
     createdAt: "",
+    icon: "act",
+    color: "szalwia",
+    links: [],
     schedules: [
       {
         validFrom: "2026-11-10",

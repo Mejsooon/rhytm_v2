@@ -2,16 +2,34 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { todayIso } from "@/components/controls/calendar-math";
+import type { CategoryRow } from "@/features/calendar/load-calendar";
+import type { BlockRow } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
 import { idSchema } from "@/features/calendar/schemas";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
-import type { Habit, ScheduleType, ScheduleVersion } from "./model";
+import { activeSeries, type BlockSeries } from "./block-items";
+import {
+  archivedSince,
+  type Checks,
+  type Habit,
+  type HabitColorKey,
+  type HabitIconKey,
+  type ScheduleType,
+  type ScheduleVersion,
+} from "./model";
 import type { SleepLog } from "./sleep";
 
 type HabitRow = Database["public"]["Tables"]["habits"]["Row"];
 type ScheduleRow = Database["public"]["Tables"]["habit_schedules"]["Row"];
+type LinkRow = Pick<
+  Database["public"]["Tables"]["habit_blocks"]["Row"],
+  "habit_id" | "block_id" | "valid_from" | "valid_to"
+>;
 type SleepRow = Database["public"]["Tables"]["sleep_logs"]["Row"];
+
+// Częściowa ilość nawyku ilościowego w danym dniu
+export type HabitQty = { habitId: string; date: IsoDate; qty: number };
 
 export type HabitsPageData = {
   today: IsoDate;
@@ -21,23 +39,30 @@ export type HabitsPageData = {
   habits: Habit[];
   checks: Array<{ habitId: string; date: IsoDate }>;
   sleepLogs: SleepLog[];
-  // Pora snu 'HH:MM' i dzisiejszy częściowy postęp nawyków ilościowych
+  // Pora snu 'HH:MM'
   sleepBedtime?: string;
-  progress?: Array<{ habitId: string; qty: number }>;
+  // Lista: ostatnie 7 dni; szczegóły: cała historia nawyku
+  progress: HabitQty[];
+  // Trwające serie bloków do wyboru w oknie nawyku
+  series: BlockSeries[];
+  // Włączone powiadomienia o nawykach (Ustawienia → Powiadomienia)
+  habitPushOn: boolean;
+  // Aktywne nawyki pokazywane na Dziś — wszystkie, także na ekranie szczegółów (limit TODAY_LIMIT)
+  todayCount: number;
 };
 
 export type HabitDetailData = HabitsPageData & {
   notes: { id: string; date: IsoDate; text: string }[];
-  // Dni z częściowym postępem (nawyk ilościowy, bez odhaczenia) — opis w kalendarzu
-  partialDays?: IsoDate[];
 };
 
 const DOMYSLNY_CEL_SNU_MIN = 480;
 
-// Wiersze nawyków + wersji harmonogramu → Habit; wersje zawsze rosnąco po validFrom (model na tym polega)
+// Wiersze nawyków + wersji harmonogramu + powiązań z blokami → Habit; wersje i powiązania zawsze rosnąco
+// po dacie (model na tym polega). Bez `linkRows` nawyki mają puste `links`.
 export function mapHabits(
   habitRows: HabitRow[],
   scheduleRows: ScheduleRow[],
+  linkRows: LinkRow[] = [],
 ): Habit[] {
   return habitRows.map((h) => {
     const schedules: ScheduleVersion[] = scheduleRows
@@ -62,6 +87,17 @@ export function mapHabits(
       goalQty: h.goal_qty == null ? null : Number(h.goal_qty),
       goalUnit: h.goal_unit ?? null,
       pinned: h.pinned ?? false,
+      // Wartości pilnują check-i w bazie
+      icon: h.icon as HabitIconKey,
+      color: h.color as HabitColorKey,
+      links: linkRows
+        .filter((l) => l.habit_id === h.id)
+        .map((l) => ({
+          blockId: l.block_id,
+          from: l.valid_from,
+          to: l.valid_to,
+        }))
+        .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0)),
     };
   });
 }
@@ -74,6 +110,7 @@ export function mapSleepLogs(rows: SleepRow[]): SleepLog[] {
     feeling: r.feeling,
     tags: r.tags ?? [],
     note: r.note,
+    wakeups: r.wakeups,
   }));
 }
 
@@ -95,13 +132,46 @@ async function loadProfile(supabase: SupabaseClient<Database>, userId: string) {
   };
 }
 
+// Serie bloków do wyboru i przełącznik powiadomień — potrzebne na liście i w szczegółach
+async function loadSeriesAndPush(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  today: IsoDate,
+): Promise<{ series: BlockSeries[]; habitPushOn: boolean }> {
+  const [blokiRes, kategorieRes, powiadomieniaRes] = await Promise.all([
+    supabase
+      .from("blocks")
+      .select("*")
+      .eq("user_id", userId)
+      .not("recurrence", "is", null),
+    supabase.from("categories").select("*").eq("user_id", userId),
+    supabase
+      .from("notification_settings")
+      .select("habits_enabled")
+      .eq("user_id", userId)
+      .maybeSingle(),
+  ]);
+  for (const wynik of [blokiRes, kategorieRes, powiadomieniaRes]) {
+    if (wynik.error) throw new Error(wynik.error.message);
+  }
+  return {
+    series: activeSeries(
+      (blokiRes.data ?? []) as BlockRow[],
+      (kategorieRes.data ?? []) as CategoryRow[],
+      today,
+    ),
+    // Brak wiersza ustawień = wartość domyślna kolumny
+    habitPushOn: powiadomieniaRes.data?.habits_enabled ?? false,
+  };
+}
+
 const ROZMIAR_STRONY = 1000;
 
-// Wszystkie odhaczenia (PostgREST obcina odpowiedź do 1000 wierszy, więc czytamy stronami)
+// Odhaczenia, bez filtra cała historia (PostgREST obcina odpowiedź do 1000 wierszy, więc czytamy stronami)
 export async function loadChecks(
   supabase: SupabaseClient<Database>,
   userId: string,
-  filtr: { habitId?: string },
+  filtr: { habitIds?: string[]; from?: IsoDate; to?: IsoDate },
 ): Promise<Array<{ habitId: string; date: IsoDate }>> {
   const wynik: Array<{ habitId: string; date: IsoDate }> = [];
   for (let od = 0; ; od += ROZMIAR_STRONY) {
@@ -109,7 +179,9 @@ export async function loadChecks(
       .from("habit_checks")
       .select("habit_id, date")
       .eq("user_id", userId);
-    if (filtr.habitId) zapytanie = zapytanie.eq("habit_id", filtr.habitId);
+    if (filtr.habitIds) zapytanie = zapytanie.in("habit_id", filtr.habitIds);
+    if (filtr.from) zapytanie = zapytanie.gte("date", filtr.from);
+    if (filtr.to) zapytanie = zapytanie.lte("date", filtr.to);
     // Stabilna kolejność, żeby strony się nie zachodziły
     const { data, error } = await zapytanie
       .order("date", { ascending: true })
@@ -123,19 +195,91 @@ export async function loadChecks(
   return wynik;
 }
 
-// Częściowy postęp z jednego dnia
+// Częściowe ilości: wszystkie nawyki z zakresu dni albo cała historia jednego (stronami jak loadChecks)
 export async function loadProgress(
   supabase: SupabaseClient<Database>,
   userId: string,
-  date: IsoDate,
-): Promise<Array<{ habitId: string; qty: number }>> {
-  const { data, error } = await supabase
-    .from("habit_progress")
-    .select("habit_id, qty")
-    .eq("user_id", userId)
-    .eq("date", date);
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((w) => ({ habitId: w.habit_id, qty: Number(w.qty) }));
+  filtr: { from: IsoDate; to: IsoDate } | { habitId: string },
+): Promise<HabitQty[]> {
+  const wynik: HabitQty[] = [];
+  for (let od = 0; ; od += ROZMIAR_STRONY) {
+    const zapytanie = supabase
+      .from("habit_progress")
+      .select("habit_id, date, qty")
+      .eq("user_id", userId);
+    const { data, error } = await (
+      "habitId" in filtr
+        ? zapytanie.eq("habit_id", filtr.habitId)
+        : zapytanie.gte("date", filtr.from).lte("date", filtr.to)
+    )
+      .order("date", { ascending: true })
+      .order("habit_id", { ascending: true })
+      .range(od, od + ROZMIAR_STRONY - 1);
+    if (error) throw new Error(error.message);
+    for (const w of data ?? [])
+      wynik.push({ habitId: w.habit_id, date: w.date, qty: Number(w.qty) });
+    if ((data ?? []).length < ROZMIAR_STRONY) break;
+  }
+  return wynik;
+}
+
+export type BlockHabits = {
+  habits: Habit[];
+  checks: Checks;
+  progress: HabitQty[];
+};
+
+// Nawyki z powiązaniem (do pozycji w blokach z zakresu), ich odhaczenia i ilości
+export async function loadBlockHabits(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  range: { from: IsoDate; to: IsoDate },
+): Promise<BlockHabits> {
+  const powiazaniaRes = await supabase
+    .from("habit_blocks")
+    .select("*")
+    .eq("user_id", userId);
+  if (powiazaniaRes.error) throw new Error(powiazaniaRes.error.message);
+  const powiazania = powiazaniaRes.data ?? [];
+  const ids = [...new Set(powiazania.map((l) => l.habit_id))];
+  if (ids.length === 0) return { habits: [], checks: new Map(), progress: [] };
+
+  const [nawykiRes, wersjeRes, odhaczenia, progress] = await Promise.all([
+    supabase
+      .from("habits")
+      .select("*")
+      .eq("user_id", userId)
+      .in("id", ids)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true }),
+    supabase
+      .from("habit_schedules")
+      .select("*")
+      .eq("user_id", userId)
+      .in("habit_id", ids),
+    // Cel „X/tydz.” potrzebuje całych tygodni: zapas 6 dni wystarcza przy każdym początku tygodnia
+    loadChecks(supabase, userId, {
+      habitIds: ids,
+      from: addDays(range.from, -6),
+      to: addDays(range.to, 6),
+    }),
+    loadProgress(supabase, userId, range),
+  ]);
+  for (const wynik of [nawykiRes, wersjeRes]) {
+    if (wynik.error) throw new Error(wynik.error.message);
+  }
+
+  const checks: Checks = new Map();
+  for (const c of odhaczenia) {
+    const daty = checks.get(c.habitId) ?? new Set<IsoDate>();
+    daty.add(c.date);
+    checks.set(c.habitId, daty);
+  }
+  return {
+    habits: mapHabits(nawykiRes.data ?? [], wersjeRes.data ?? [], powiazania),
+    checks,
+    progress,
+  };
 }
 
 // Lista nawyków z odhaczeniami z całej historii i snem z 60 dni.
@@ -147,7 +291,15 @@ export async function loadHabitsPage(
   const profil = await loadProfile(supabase, userId);
   const odSnu = addDays(profil.today, -60);
 
-  const [nawykiRes, wersjeRes, odhaczenia, senRes, progress] = await Promise.all([
+  const [
+    nawykiRes,
+    wersjeRes,
+    powiazaniaRes,
+    odhaczenia,
+    senRes,
+    progress,
+    serie,
+  ] = await Promise.all([
     supabase
       .from("habits")
       .select("*")
@@ -159,6 +311,7 @@ export async function loadHabitsPage(
       .select("*")
       .eq("user_id", userId)
       .order("valid_from", { ascending: true }),
+    supabase.from("habit_blocks").select("*").eq("user_id", userId),
     loadChecks(supabase, userId, {}),
     supabase
       .from("sleep_logs")
@@ -166,19 +319,30 @@ export async function loadHabitsPage(
       .eq("user_id", userId)
       .gte("date", odSnu)
       .order("date", { ascending: true }),
-    loadProgress(supabase, userId, profil.today),
+    // Tyle dni da się kliknąć w tabeli
+    loadProgress(supabase, userId, {
+      from: addDays(profil.today, -6),
+      to: profil.today,
+    }),
+    loadSeriesAndPush(supabase, userId, profil.today),
   ]);
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pustą listę
-  for (const wynik of [nawykiRes, wersjeRes, senRes]) {
+  for (const wynik of [nawykiRes, wersjeRes, powiazaniaRes, senRes]) {
     if (wynik.error) throw new Error(wynik.error.message);
   }
 
+  const habits = mapHabits(
+    (nawykiRes.data ?? []) as HabitRow[],
+    (wersjeRes.data ?? []) as ScheduleRow[],
+    powiazaniaRes.data ?? [],
+  );
   return {
     ...profil,
-    habits: mapHabits(
-      (nawykiRes.data ?? []) as HabitRow[],
-      (wersjeRes.data ?? []) as ScheduleRow[],
-    ),
+    ...serie,
+    habits,
+    todayCount: habits.filter(
+      (h) => h.showOnToday && archivedSince(h, profil.today) === null,
+    ).length,
     checks: odhaczenia,
     sleepLogs: mapSleepLogs((senRes.data ?? []) as SleepRow[]),
     progress,
@@ -206,14 +370,33 @@ export async function loadHabitDetail(
   if (error) throw new Error(error.message);
   if (!nawyk) return null;
 
-  const [wersjeRes, odhaczenia, notatkiRes, senRes, postepRes] = await Promise.all([
+  const [
+    naDzisRes,
+    wersjeRes,
+    powiazaniaRes,
+    odhaczenia,
+    notatkiRes,
+    senRes,
+    progress,
+    serie,
+  ] = await Promise.all([
+    // Do todayCount: limit na Dziś liczy wszystkie nawyki, więc wersje niżej też są ze wszystkich
+    supabase
+      .from("habits")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("show_on_today", true),
     supabase
       .from("habit_schedules")
       .select("*")
       .eq("user_id", userId)
-      .eq("habit_id", habitId)
       .order("valid_from", { ascending: true }),
-    loadChecks(supabase, userId, { habitId }),
+    supabase
+      .from("habit_blocks")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("habit_id", habitId),
+    loadChecks(supabase, userId, { habitIds: [habitId] }),
     supabase
       .from("habit_notes")
       .select("id, date, text")
@@ -228,24 +411,22 @@ export async function loadHabitDetail(
       .gte("date", odSnu)
       .order("date", { ascending: true }),
     // Częściowy postęp ma tylko nawyk ilościowy
-    nawyk.goal_qty
-      ? supabase
-          .from("habit_progress")
-          .select("date, qty")
-          .eq("user_id", userId)
-          .eq("habit_id", habitId)
-      : { data: [], error: null },
+    nawyk.goal_qty ? loadProgress(supabase, userId, { habitId }) : [],
+    loadSeriesAndPush(supabase, userId, profil.today),
   ]);
-  for (const wynik of [wersjeRes, notatkiRes, senRes, postepRes]) {
+  for (const wynik of [naDzisRes, wersjeRes, powiazaniaRes, notatkiRes, senRes]) {
     if (wynik.error) throw new Error(wynik.error.message);
   }
 
+  const wersje = (wersjeRes.data ?? []) as ScheduleRow[];
   return {
     ...profil,
-    habits: mapHabits(
-      [nawyk as HabitRow],
-      (wersjeRes.data ?? []) as ScheduleRow[],
-    ),
+    ...serie,
+    habits: mapHabits([nawyk as HabitRow], wersje, powiazaniaRes.data ?? []),
+    todayCount: mapHabits(
+      (naDzisRes.data ?? []) as HabitRow[],
+      wersje,
+    ).filter((h) => archivedSince(h, profil.today) === null).length,
     checks: odhaczenia,
     sleepLogs: mapSleepLogs((senRes.data ?? []) as SleepRow[]),
     notes: (notatkiRes.data ?? []).map((n) => ({
@@ -253,6 +434,6 @@ export async function loadHabitDetail(
       date: n.date,
       text: n.text,
     })),
-    partialDays: (postepRes.data ?? []).filter((w) => Number(w.qty) > 0).map((w) => w.date),
+    progress,
   };
 }

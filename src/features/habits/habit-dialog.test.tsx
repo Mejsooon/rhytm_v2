@@ -32,6 +32,9 @@ const NAWYK: Habit = {
   remindAt: "20:30",
   showOnToday: false,
   createdAt: "",
+  icon: "act",
+  color: "szalwia",
+  links: [],
   schedules: [
     {
       validFrom: "2026-10-01",
@@ -320,6 +323,9 @@ describe("HabitDialog", () => {
       remindAt: null,
       showOnToday: true,
       createdAt: "",
+      icon: "act",
+      color: "szalwia",
+      links: [],
       schedules: [
         {
           validFrom: "2026-11-01",

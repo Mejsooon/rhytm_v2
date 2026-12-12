@@ -526,7 +526,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
               weekStart={data.weekStart}
               maxMonth={data.today.slice(0, 7)}
               onToggle={(date) => void toggle(habit.id, date)}
-              partial={new Set(data.partialDays)}
+              partial={new Set(data.progress.filter((p) => p.qty > 0).map((p) => p.date))}
             />
             <div className="flex min-w-0 flex-col gap-4">
               <HabitNotes habitId={habit.id} notes={data.notes} />

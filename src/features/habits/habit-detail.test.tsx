@@ -33,6 +33,10 @@ function dane(): HabitDetailData {
     weekStart: "mon",
     clock: "24",
     sleepGoalMin: 480,
+    progress: [],
+    series: [],
+    habitPushOn: true,
+    todayCount: 1,
     habits: [
       {
         id: "h1",
@@ -40,6 +44,9 @@ function dane(): HabitDetailData {
         remindAt: "20:30",
         showOnToday: true,
         createdAt: "",
+        icon: "act",
+        color: "szalwia",
+        links: [],
         schedules: [
           {
             validFrom: "2026-10-01",
@@ -557,7 +564,7 @@ describe("HabitDetail: poprawki po przeglądzie", () => {
     setHabitCheck.mockResolvedValue({ ok: true });
     const d = dane();
     d.habits[0].goalQty = 3;
-    d.partialDays = ["2026-11-13"];
+    d.progress = [{ habitId: d.habits[0].id, date: "2026-11-13", qty: 1 }];
     render(<HabitDetail data={d} />);
     const dzien = screen.getByRole("button", { name: "13 listopada 2026 · częściowo" });
     expect(dzien).toHaveAttribute("aria-pressed", "false");

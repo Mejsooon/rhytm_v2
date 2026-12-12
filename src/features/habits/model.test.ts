@@ -27,6 +27,9 @@ function nawyk(id: string, schedules: ScheduleVersion[]): Habit {
     remindAt: null,
     showOnToday: true,
     createdAt: "2026-01-01T00:00:00Z",
+    icon: "act",
+    color: "szalwia",
+    links: [],
     schedules,
   };
 }
@@ -525,6 +528,9 @@ describe("przerwa w harmonogramie (archiwum)", () => {
     remindAt: null,
     showOnToday: true,
     createdAt: "",
+    icon: "act" as const,
+    color: "szalwia" as const,
+    links: [],
     schedules,
   });
   const odhaczone = (...dni: string[]) => new Map([["h", new Set(dni)]]);

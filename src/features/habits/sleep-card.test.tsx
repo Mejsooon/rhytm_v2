@@ -10,6 +10,7 @@ const SEN: SleepLog[] = [
     date: "2026-11-16",
     sleptAt: "23:00",
     wokeAt: "07:30",
+    wakeups: null,
     feeling: null,
     tags: [],
     note: null,
@@ -18,6 +19,7 @@ const SEN: SleepLog[] = [
     date: "2026-11-17",
     sleptAt: "23:48",
     wokeAt: "07:00",
+    wakeups: null,
     feeling: 4,
     tags: [],
     note: null,
@@ -150,7 +152,7 @@ describe("SleepCard", () => {
 
   it("brak do celu ≥ 60 min w formacie h:mm", () => {
     const krotki: SleepLog[] = [
-      { date: "2026-11-17", sleptAt: "00:30", wokeAt: "07:25", feeling: null, tags: [], note: null },
+      { date: "2026-11-17", sleptAt: "00:30", wokeAt: "07:25", wakeups: null, feeling: null, tags: [], note: null },
     ];
     render(
       <SleepCard sleepLogs={krotki} today="2026-11-17" goalMin={480} clock="24" />,
@@ -163,7 +165,7 @@ describe("SleepCard", () => {
 
   it("dzień tygodnia liczony od daty (nd na koniec tygodnia)", () => {
     const niedziela: SleepLog[] = [
-      { date: "2026-11-15", sleptAt: "23:00", wokeAt: "07:00", feeling: null, tags: [], note: null },
+      { date: "2026-11-15", sleptAt: "23:00", wokeAt: "07:00", wakeups: null, feeling: null, tags: [], note: null },
     ];
     render(
       <SleepCard sleepLogs={niedziela} today="2026-11-17" goalMin={480} clock="24" />,

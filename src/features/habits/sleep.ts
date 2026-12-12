@@ -10,6 +10,7 @@ export type SleepLog = {
   feeling: number | null;
   tags: string[];
   note: string | null;
+  wakeups: number | null; // pobudki w nocy; null = nie podano
 };
 
 // Dni tygodnia (indeks 0 = pn): „z poniedziałku” i „na wtorek”

@@ -31,7 +31,7 @@ export type Occurrence = {
 };
 
 // '2026-11-03T08:00:00' -> minuty od północy (480)
-function minutyZStartu(startLocal: string): number {
+export function minutyZStartu(startLocal: string): number {
   const [h, m] = startLocal.slice(11, 16).split(":").map(Number);
   return h * 60 + m;
 }

@@ -12,6 +12,9 @@ function nawyk(schedules: ScheduleVersion[]): Habit {
     remindAt: null,
     showOnToday: true,
     createdAt: "",
+    icon: "act",
+    color: "szalwia",
+    links: [],
     schedules,
   };
 }

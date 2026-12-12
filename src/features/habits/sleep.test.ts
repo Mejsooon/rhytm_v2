@@ -49,6 +49,7 @@ describe("sleepStats", () => {
     date,
     sleptAt,
     wokeAt,
+    wakeups: null,
     feeling: null,
     tags: [],
     note: null,

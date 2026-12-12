@@ -5,7 +5,7 @@ import { HabitsTable } from "./habits-table";
 import type { Habit } from "./model";
 
 const nawyk = (id: string, name: string, schedules: Habit["schedules"], remindAt: string | null = null): Habit => ({
-  id, name, remindAt, showOnToday: true, createdAt: "", schedules,
+  id, name, remindAt, showOnToday: true, createdAt: "", icon: "act", color: "szalwia", links: [], schedules,
 });
 const WSZYSTKIE = { validFrom: "2026-10-01", type: "daily" as const, weekdays: [], timesPerWeek: null };
 

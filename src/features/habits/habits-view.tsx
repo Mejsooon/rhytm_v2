@@ -293,7 +293,7 @@ export function HabitsView({
                 <HabitsTable
                   habits={aktywne}
                   checks={checks}
-                  progress={data.progress ?? []}
+                  progress={data.progress}
                   today={data.today}
                   weekStart={data.weekStart}
                   onToggle={(habitId, date) => void toggle(habitId, date)}

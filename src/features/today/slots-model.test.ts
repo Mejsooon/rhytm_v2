@@ -112,6 +112,9 @@ describe("todaySuggestions", () => {
     remindAt,
     showOnToday: true,
     createdAt: "2026-01-01",
+    icon: "act",
+    color: "szalwia",
+    links: [],
     schedules: [{ validFrom: "2026-01-01", type: "daily", weekdays: [], timesPerWeek: null }],
   });
 

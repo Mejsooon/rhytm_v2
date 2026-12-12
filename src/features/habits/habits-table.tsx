@@ -22,6 +22,7 @@ import {
   type Habit,
   type WeekDayState,
 } from "./model";
+import type { HabitQty } from "./load-habits";
 import { describeSchedule, streakLabel } from "./text";
 
 const KWADRAT: Record<WeekDayState, string> = {
@@ -45,7 +46,7 @@ export function HabitsTable({
 }: {
   habits: Habit[];
   checks: Checks;
-  progress?: Array<{ habitId: string; qty: number }>;
+  progress?: HabitQty[];
   today: IsoDate;
   weekStart: "mon" | "sun";
   onToggle: (habitId: string, date: IsoDate) => void;
@@ -86,7 +87,7 @@ export function HabitsTable({
               habit.goalQty && habit.goalUnit
                 ? { id: habit.id, name: habit.name, goalQty: habit.goalQty, goalUnit: habit.goalUnit }
                 : null;
-            const postepDzis = progress.find((p) => p.habitId === habit.id)?.qty ?? 0;
+            const postepDzis = progress.find((p) => p.habitId === habit.id && p.date === today)?.qty ?? 0;
 
             const przycisk = (
               <button
