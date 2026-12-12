@@ -68,7 +68,7 @@ beforeEach(() => {
     runs: fakeTable({ data: [{ session_id: SESJA }], single: { distance_km: 14 } }),
     template_skips: fakeTable(),
   };
-  planGymSession.mockResolvedValue({ ok: true, id: SESJA });
+  planGymSession.mockResolvedValue({ ok: true, id: SESJA, before: null });
   from.mockImplementation((nazwa: string) => {
     const t = tables[nazwa];
     if (!Array.isArray(t)) return t;
@@ -234,6 +234,18 @@ describe("markMissed", () => {
     expect(wstawienie.insert).toHaveBeenCalledWith(expect.objectContaining({ template_id: SZABLON, template_date: "2026-12-01" }));
   });
 
+  it("gdy sesja tego dnia powstała w międzyczasie (23505), oznacza ją i oddaje jej stan", async () => {
+    const zapis = fakeTable({ data: [{ id: SESJA }] });
+    tables.sport_sessions = [
+      fakeTable({ single: null }),
+      fakeTable({ error: { code: "23505" }, single: null }),
+      fakeTable({ single: wiersz() }),
+      zapis,
+    ];
+    expect(await markMissed(wystapienie, "tired")).toMatchObject({ ok: true, id: SESJA, before: { startLocal: "2026-12-01T17:00:00" } });
+    expect(zapis.update).toHaveBeenCalledWith(expect.objectContaining({ skip_reason: "tired" }));
+  });
+
   it("zrobionego treningu i złego powodu nie przyjmuje", async () => {
     expect(await markMissed({ sessionId: SESJA }, "lenistwo" as never)).toMatchObject({ ok: false });
     expect(from).not.toHaveBeenCalled();
@@ -397,6 +409,12 @@ describe("undoSession", () => {
   it("nowej sesji z wpisaną serią nie kasuje", async () => {
     tables.gym_sets = fakeTable({ data: [seria({ reps: 8 })] });
     expect(await undoSession(SESJA, null)).toMatchObject({ ok: false });
+    expect(tabela("sport_sessions").delete).not.toHaveBeenCalled();
+  });
+
+  it("zrobionej sesji nie kasuje i mówi dlaczego", async () => {
+    tables.sport_sessions = fakeTable({ single: wiersz({ completed: true }) });
+    expect(await undoSession(SESJA, null)).toEqual({ ok: false, message: "Ten trening jest już zapisany jako zrobiony." });
     expect(tabela("sport_sessions").delete).not.toHaveBeenCalled();
   });
 

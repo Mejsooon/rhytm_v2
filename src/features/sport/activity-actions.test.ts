@@ -64,6 +64,19 @@ describe("saveActivity", () => {
     expect(tables.sport_sessions.insert).toHaveBeenLastCalledWith(expect.objectContaining({ end_local: null }));
   });
 
+  it("edycja notatki planu zachowuje 90 minut bloku; nowy dzień zdejmuje niezrobiony", async () => {
+    const stara = { start_local: "2026-11-17T18:00:00", end_local: "2026-11-17T19:30:00", completed: false };
+    tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: stara });
+    tables.activities = fakeTable({ single: { kind: "Tenis", distance_km: null } });
+    const plan = { ...wejscie, id: "a1000000-0000-4000-8000-000000000001", done: false, durationS: null, note: "korty" };
+    expect(await saveActivity(plan)).toEqual({ ok: true });
+    const zmiany = vi.mocked(tables.sport_sessions.update).mock.calls[0][0];
+    expect(zmiany).toMatchObject({ start_local: "2026-11-17T16:00:00", end_local: "2026-11-17T17:30:00" });
+    expect(zmiany).not.toHaveProperty("skipped_at");
+    await saveActivity({ ...plan, date: "2026-11-18" });
+    expect(tables.sport_sessions.update).toHaveBeenLastCalledWith(expect.objectContaining({ skipped_at: null, skip_reason: null }));
+  });
+
   it("edycja: gdy zapis danych padnie, sesja wraca do stanu sprzed edycji", async () => {
     const stara = { title: "Tenis", start_local: "2026-11-10T16:00:00", end_local: null, note: null, completed: false, show_in_calendar: true, skipped_at: null, skip_reason: null };
     tables.sport_sessions = fakeTable({ data: [{ id: "s1" }], single: stara });

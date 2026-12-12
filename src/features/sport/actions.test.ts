@@ -45,6 +45,7 @@ import {
   startWorkout,
   updateExercise,
 } from "./actions";
+import { moveSession } from "./session-actions";
 
 const SESJA = "b1000000-0000-4000-8000-000000000001";
 const SZABLON = "c1000000-0000-4000-8000-000000000001";
@@ -234,10 +235,24 @@ describe("saveRun — koniec, samopoczucie i nieudany zapis", () => {
   });
 
   it("plan bez czasu nie ma końca i nie rusza niezrobionego", async () => {
+    tables.sport_sessions = fakeTable({ data: [{ id: SESJA }], single: { start_local: "2026-11-18T07:00:00", end_local: null, completed: false } });
     await saveRun({ ...bieg, id: SESJA });
     const zmiany = vi.mocked((tables.sport_sessions as Fake).update).mock.calls[0][0];
     expect(zmiany.end_local).toBeNull();
     expect(zmiany).not.toHaveProperty("skipped_at");
+  });
+
+  it("edycja notatki planu zachowuje długość bloku; nowy dzień zdejmuje niezrobiony", async () => {
+    tables.sport_sessions = fakeTable({
+      data: [{ id: SESJA }],
+      single: { start_local: "2026-11-18T18:00:00", end_local: "2026-11-18T19:30:00", completed: false },
+    });
+    await saveRun({ ...bieg, id: SESJA, note: "las" });
+    const t = tables.sport_sessions as Fake;
+    expect(t.update).toHaveBeenLastCalledWith(expect.objectContaining({ start_local: "2026-11-18T07:00:00", end_local: "2026-11-18T08:30:00" }));
+    expect(vi.mocked(t.update).mock.calls[0][0]).not.toHaveProperty("skipped_at");
+    await saveRun({ ...bieg, id: SESJA, date: "2026-11-19" });
+    expect(t.update).toHaveBeenLastCalledWith(expect.objectContaining({ skipped_at: null, skip_reason: null }));
   });
 
   it("edycja: gdy wynik się nie zapisze, sesja wraca do planu", async () => {
@@ -383,7 +398,7 @@ describe("createGymSession", () => {
 
   it("pusty trening: tytuł „Trening siłowy”, bez szablonu", async () => {
     const w = await createGymSession({ date: "2026-11-18", start: "17:15" });
-    expect(w).toEqual({ ok: true, id: SESJA });
+    expect(w).toEqual({ ok: true, id: SESJA, created: true });
     expect((tables.sport_sessions as Fake).insert).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "gym",
@@ -421,8 +436,8 @@ describe("createGymSession", () => {
       templateId: SZABLON,
     });
 
-    expect(pierwsza).toEqual({ ok: true, id: SESJA });
-    expect(druga).toEqual({ ok: true, id: SESJA });
+    expect(pierwsza).toEqual({ ok: true, id: SESJA, created: true });
+    expect(druga).toEqual({ ok: true, id: SESJA, created: false });
     expect(odczyt.eq).toHaveBeenCalledWith("template_id", SZABLON);
     expect(odczyt.eq).toHaveBeenCalledWith("template_date", "2026-11-20");
     // Drugie kliknięcie nie dokłada serii
@@ -440,7 +455,7 @@ describe("createGymSession", () => {
       start: "09:00",
       templateId: SZABLON,
     });
-    expect(w).toEqual({ ok: true, id: SESJA });
+    expect(w).toEqual({ ok: true, id: SESJA, created: true });
     expect(wstawienie.insert).toHaveBeenCalledWith(
       expect.objectContaining({
         title: "Push",
@@ -1197,6 +1212,61 @@ describe("start, kopia i ćwiczenia", () => {
   });
 });
 
+describe("moveSession na wystąpieniu (przez prawdziwe planGymSession)", () => {
+  const cel = { templateId: SZABLON, date: "2026-11-16" };
+  const szablon = { id: SZABLON, name: "Push", start_time: "17:00:00" };
+  const sesja = {
+    id: SESJA,
+    template_id: SZABLON,
+    start_local: "2026-11-16T18:00:00",
+    end_local: "2026-11-16T19:00:00",
+    show_in_calendar: false,
+    skipped_at: null,
+    skip_reason: null,
+    draft: false,
+  };
+  const brak = () => fakeTable({ single: null });
+  beforeEach(() => {
+    tables.workout_templates = fakeTable({ single: szablon });
+  });
+
+  it("nowa sesja: before null i termin z godziną szablonu", async () => {
+    const zapis = fakeTable({ data: [{ id: SESJA }] });
+    tables.sport_sessions = [brak(), fakeTable({ single: { id: SESJA } }), fakeTable({ single: sesja }), zapis];
+    expect(await moveSession(cel, "2026-11-20")).toEqual({ ok: true, id: SESJA, before: null });
+    expect(zapis.update).toHaveBeenCalledWith(expect.objectContaining({ start_local: "2026-11-20T17:00:00", end_local: "2026-11-20T18:30:00" }));
+  });
+
+  it("gdy nowy termin się nie zapisze, świeżo utworzona sesja znika", async () => {
+    const kasowanie = fakeTable();
+    tables.sport_sessions = [
+      brak(),
+      fakeTable({ single: { id: SESJA } }),
+      fakeTable({ single: sesja }),
+      fakeTable({ error: { message: "x" } }),
+      kasowanie,
+    ];
+    expect(await moveSession(cel, "2026-11-20")).toMatchObject({ ok: false });
+    expect(kasowanie.delete).toHaveBeenCalled();
+    expect(kasowanie.eq).toHaveBeenCalledWith("id", SESJA);
+  });
+
+  it("sesja utworzona w międzyczasie oddaje swój stan, a po błędzie zostaje", async () => {
+    const konflikt = () => fakeTable({ error: { code: "23505" }, single: null });
+    const odczyt = () => fakeTable({ single: sesja });
+    tables.sport_sessions = [brak(), konflikt(), odczyt(), odczyt(), fakeTable({ data: [{ id: SESJA }] })];
+    expect(await moveSession(cel, "2026-11-20")).toEqual({
+      ok: true,
+      id: SESJA,
+      before: { startLocal: "2026-11-16T18:00:00", endLocal: "2026-11-16T19:00:00", showInCalendar: false, skippedAt: null, skipReason: null },
+    });
+    const nieudany = fakeTable({ error: { message: "x" } });
+    tables.sport_sessions = [brak(), konflikt(), odczyt(), odczyt(), nieudany];
+    expect(await moveSession(cel, "2026-11-20")).toMatchObject({ ok: false });
+    expect(nieudany.delete).not.toHaveBeenCalled();
+  });
+});
+
 describe("planGymSession — zmiana treningu", () => {
   const plan = { sessionId: SESJA, date: "2026-11-20", start: "18:00", end: "19:00", showInCalendar: true };
 
@@ -1229,7 +1299,7 @@ describe("planGymSession — zmiana treningu", () => {
       single: { template_id: SZABLON, template_date: "2026-11-19", started_at: null, completed: false },
     });
     tables.gym_sets = fakeTable({ data: [{ weight_kg: null, reps: null, done: false }] });
-    expect(await planGymSession({ ...plan, newTemplateId: null })).toEqual({ ok: true, id: SESJA });
+    expect(await planGymSession({ ...plan, newTemplateId: null })).toMatchObject({ ok: true, id: SESJA });
     expect((tables.template_skips as Fake).upsert).toHaveBeenCalledWith(
       { template_id: SZABLON, user_id: "u1", date: "2026-11-19" },
       expect.anything(),

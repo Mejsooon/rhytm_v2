@@ -70,18 +70,6 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
     if (error) return { ok: false, message: BLAD_ZAPISU };
   }
 
-  const start = `${a.date}T${a.start}:00`;
-  const sesja = {
-    title: nazwa,
-    start_local: start,
-    end_local:
-      a.durationS !== null ? new Date(Date.parse(`${start}Z`) + a.durationS * 1000).toISOString().slice(0, 19) : null,
-    note: a.note,
-    completed: a.done,
-    show_in_calendar: a.showInCalendar,
-    // Zrobiony trening przestaje być niezrobiony
-    ...(a.done && { skipped_at: null, skip_reason: null }),
-  };
   // Sesja sprzed edycji: wraca, gdy zapis danych aktywności się nie uda
   let przedEdycja = null;
   // Stan sprzed edycji: powiadomienie o rekordzie tylko, gdy edycja go poprawia
@@ -100,6 +88,23 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
     przedEdycja = staraSesja.data;
     if (staraSesja.data && staraAktywnosc.data) poprzedni = { completed: staraSesja.data.completed, ...staraAktywnosc.data };
   }
+
+  const start = `${a.date}T${a.start}:00`;
+  let dlugoscS = a.durationS;
+  // Edycja planu bez podanego czasu zachowuje długość bloku, liczoną od nowego startu
+  if (dlugoscS === null && przedEdycja?.end_local && !przedEdycja.completed)
+    dlugoscS = (Date.parse(`${przedEdycja.end_local}Z`) - Date.parse(`${przedEdycja.start_local}Z`)) / 1000;
+  const sesja = {
+    title: nazwa,
+    start_local: start,
+    end_local:
+      dlugoscS !== null ? new Date(Date.parse(`${start}Z`) + dlugoscS * 1000).toISOString().slice(0, 19) : null,
+    note: a.note,
+    completed: a.done,
+    show_in_calendar: a.showInCalendar,
+    // Wynik albo nowy dzień zdejmuje wcześniejsze „niezrobiony”
+    ...((a.done || (przedEdycja && przedEdycja.start_local.slice(0, 10) !== a.date)) && { skipped_at: null, skip_reason: null }),
+  };
 
   let sessionId = a.id;
   if (sessionId) {

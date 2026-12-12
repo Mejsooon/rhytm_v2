@@ -26,9 +26,11 @@ import {
   recordSetIds,
   RUN_KIND_LABEL,
   runKcal,
+  sessionBefore,
   templateOccurrences,
   type Feeling,
   type RunKind,
+  type SessionBefore,
   type SessionRow,
   type SkipRow,
   type TemplateItemRow,
@@ -87,6 +89,11 @@ export type GymSessionInput = {
   start: string; // "HH:MM"; przy szablonie godzina pochodzi z szablonu
   templateId?: string;
 };
+
+// created = wiersz powstał teraz; false = dla tego szablonu i dnia już był
+export type GymSessionResult = { ok: true; id: string; created: boolean } | { ok: false; message: string };
+// before: null = sesja powstała teraz, inaczej jej stan sprzed zmiany terminu
+export type GymPlanResult = { ok: true; id: string; before: SessionBefore } | { ok: false; message: string };
 
 export type SetPatch = {
   weight_kg?: number | null;
@@ -220,21 +227,6 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
 
   // Bieg z czasem jest wykonany (sesja completed = true, żeby listy „wykonanych” nie musiały czytać runs)
   const wykonany = dane.durationS !== null;
-  const start = `${dane.date}T${dane.start}:00`;
-  const dlugoscS = dane.durationS ?? (dane.plannedMin !== null ? dane.plannedMin * 60 : null);
-  const sesja = {
-    title: RUN_KIND_LABEL[dane.kind],
-    start_local: start,
-    end_local:
-      dlugoscS !== null ? new Date(Date.parse(`${start}Z`) + dlugoscS * 1000).toISOString().slice(0, 19) : null,
-    note: dane.note,
-    completed: wykonany,
-    show_in_calendar: dane.showInCalendar,
-    // Wynik zamyka też bieg oznaczony wcześniej jako niezrobiony
-    ...(wykonany && { skipped_at: null, skip_reason: null }),
-  };
-
-  let sessionId: string;
   // Waga z chwili biegu: przy edycji wykonanego biegu zostaje zapisana wcześniej
   let waga: number | null = null;
   // Wynik biegu sprzed edycji: powiadomienie o rekordzie tylko, gdy edycja go poprawia
@@ -255,7 +247,27 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
     staraSesja = sesjaRes.data;
     waga = biegRes.data?.weight_kg_snapshot ?? null;
     poprzedni = biegRes.data;
+  }
 
+  const start = `${dane.date}T${dane.start}:00`;
+  let dlugoscS = dane.durationS ?? (dane.plannedMin !== null ? dane.plannedMin * 60 : null);
+  // Edycja planu bez podanej długości zachowuje długość bloku, liczoną od nowego startu
+  if (dlugoscS === null && staraSesja?.end_local && !staraSesja.completed)
+    dlugoscS = (Date.parse(`${staraSesja.end_local}Z`) - Date.parse(`${staraSesja.start_local}Z`)) / 1000;
+  const sesja = {
+    title: RUN_KIND_LABEL[dane.kind],
+    start_local: start,
+    end_local:
+      dlugoscS !== null ? new Date(Date.parse(`${start}Z`) + dlugoscS * 1000).toISOString().slice(0, 19) : null,
+    note: dane.note,
+    completed: wykonany,
+    show_in_calendar: dane.showInCalendar,
+    // Wynik albo nowy dzień zdejmuje wcześniejsze „niezrobiony”
+    ...((wykonany || (staraSesja && staraSesja.start_local.slice(0, 10) !== dane.date)) && { skipped_at: null, skip_reason: null }),
+  };
+
+  let sessionId: string;
+  if (dane.id) {
     const { data: zmienione, error } = await supabase
       .from("sport_sessions")
       .update(sesja)
@@ -502,7 +514,7 @@ async function zmienTrening(
 }
 
 // Planowanie treningu siłowego i zmiana terminu. Nowy plan to zwykła sesja z przyszłym terminem i końcem.
-export async function planGymSession(input: z.input<typeof gymPlanSchema>): Promise<ActionResult> {
+export async function planGymSession(input: z.input<typeof gymPlanSchema>): Promise<GymPlanResult> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -514,6 +526,7 @@ export async function planGymSession(input: z.input<typeof gymPlanSchema>): Prom
   const dane = parsed.data;
 
   let id = dane.sessionId;
+  let utworzona = false;
   if (!id) {
     // Sesja (z seriami szablonu) powstaje jak przy starcie; `originalDate` trzyma template_date wystąpienia
     const nowa = await createGymSession({
@@ -522,21 +535,29 @@ export async function planGymSession(input: z.input<typeof gymPlanSchema>): Prom
       templateId: dane.templateId,
     });
     if (!nowa.ok) return nowa;
-    id = nowa.id!;
+    id = nowa.id;
+    utworzona = nowa.created;
   }
+  // Po błędzie sesja utworzona przed chwilą nie zostaje w dniu oryginału; istniejącej nie ruszamy
+  const przerwij = async (message: string) => {
+    if (utworzona)
+      await supabase.from("sport_sessions").delete().eq("id", id).eq("user_id", user.id).eq("completed", false);
+    return { ok: false as const, message };
+  };
   if (dane.newTemplateId !== undefined) {
     const blad = await zmienTrening(supabase, user.id, id, dane.newTemplateId, dane.date);
-    if (blad) return { ok: false, message: blad };
+    if (blad) return przerwij(blad);
   }
 
   const { data: sesja, error: bladSesji } = await supabase
     .from("sport_sessions")
-    .select("id, template_id, skipped_at")
+    .select("id, template_id, start_local, end_local, show_in_calendar, skipped_at, skip_reason, draft")
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle();
-  if (bladSesji) return { ok: false, message: BLAD_ZAPISU };
-  if (sesja && !(await serieDoPlanu(supabase, user.id, sesja))) return { ok: false, message: BLAD_ZAPISU };
+  if (bladSesji) return przerwij(BLAD_ZAPISU);
+  if (!sesja) return przerwij(BRAK_TRENINGU);
+  if (!(await serieDoPlanu(supabase, user.id, sesja))) return przerwij(BLAD_ZAPISU);
 
   const { data, error } = await supabase
     .from("sport_sessions")
@@ -554,19 +575,19 @@ export async function planGymSession(input: z.input<typeof gymPlanSchema>): Prom
     .eq("type", "gym")
     .eq("completed", false)
     .select("id");
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!data?.length) return { ok: false, message: "Tego treningu nie można już przenieść." };
+  if (error) return przerwij(BLAD_ZAPISU);
+  if (!data?.length) return przerwij("Tego treningu nie można już przenieść.");
 
   revalidateSport();
   revalidatePath("/dzis");
-  return { ok: true, id };
+  return { ok: true, id, before: utworzona ? null : sessionBefore(sesja) };
 }
 
 // Nowy trening siłowy: pusty albo z szablonu (wystąpienie szablonu w dniu `date`).
 // Z szablonu jest idempotentny: druga próba dla tej samej pary (szablon, data) zwraca istniejącą sesję.
 export async function createGymSession(
   input: GymSessionInput,
-): Promise<ActionResult> {
+): Promise<GymSessionResult> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -599,7 +620,7 @@ export async function createGymSession(
     if (error || !nowa) return { ok: false, message: BLAD_ZAPISU };
     revalidateSport();
     revalidatePath("/dzis");
-    return { ok: true, id: nowa.id };
+    return { ok: true, id: nowa.id, created: true };
   }
 
   const profil = await profileFor(supabase, user.id);
@@ -647,7 +668,7 @@ export async function createGymSession(
       .eq("template_date", dane.date)
       .maybeSingle();
     if (bladOdczytu || !istniejaca) return { ok: false, message: BLAD_ZAPISU };
-    return { ok: true, id: istniejaca.id };
+    return { ok: true, id: istniejaca.id, created: false };
   }
   if (bladSesji || !nowa) return { ok: false, message: BLAD_ZAPISU };
 
@@ -667,7 +688,7 @@ export async function createGymSession(
   revalidateSport();
   revalidatePath("/sport/szablony");
   revalidatePath("/dzis");
-  return { ok: true, id: nowa.id };
+  return { ok: true, id: nowa.id, created: true };
 }
 
 // Ćwiczenie do treningu (istniejące po nazwie bez wielkości liter albo nowe) z 3 pustymi seriami.
@@ -1311,6 +1332,7 @@ async function zapiszNiezrobione(
     (s) => s.draft && !wpisane.has(s.id) && niezrobione.some((i) => i.date === s.template_date),
   );
   if (pusteSzkice.length > 0) {
+    // shortcut: seria wpisana między sprawdzeniem a usunięciem szkicu przepadnie; funkcja w bazie, gdy to się zdarzy
     const { error } = await supabase
       .from("sport_sessions")
       .delete()
@@ -1460,6 +1482,7 @@ export async function saveTemplate(
   revalidateSport();
   revalidatePath("/sport/szablony");
   revalidatePath("/sport/szablony/[id]", "page");
+  revalidatePath("/dzis");
   return { ok: true, id: templateId };
 }
 
@@ -1499,6 +1522,7 @@ export async function deleteTemplate(id: string): Promise<ActionResult> {
 
   revalidateSport();
   revalidatePath("/sport/szablony");
+  revalidatePath("/dzis");
   return { ok: true };
 }
 

@@ -106,6 +106,31 @@ export const SPORT_STATUS_LABEL: Record<SportStatus, string> = {
   missed: "Niezrobione",
 };
 
+// Stan sesji do „Cofnij”; null = sesja powstała w tej akcji, więc cofnięcie ją usuwa (bez template_skips)
+export type SessionBefore = {
+  startLocal: string;
+  endLocal: string | null;
+  showInCalendar: boolean;
+  skippedAt: string | null;
+  skipReason: SkipReason | null;
+  distanceKm?: number | null;
+  // Przeniesienie przejęło niedokończony wpis: cofnięcie oddaje go jako szkic, razem z seriami
+  draft?: boolean;
+} | null;
+
+export function sessionBefore(
+  s: Pick<SessionRow, "start_local" | "end_local" | "show_in_calendar" | "skipped_at" | "skip_reason" | "draft">,
+): NonNullable<SessionBefore> {
+  return {
+    startLocal: s.start_local,
+    endLocal: s.end_local,
+    showInCalendar: s.show_in_calendar,
+    skippedAt: s.skipped_at,
+    skipReason: s.skip_reason as SkipReason | null,
+    ...(s.draft && { draft: true }),
+  };
+}
+
 const dwie = (n: number) => String(n).padStart(2, "0");
 
 // Tempo w sekundach na kilometr
