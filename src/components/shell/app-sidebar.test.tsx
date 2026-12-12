@@ -131,7 +131,7 @@ describe("AppSidebar", () => {
       within(nav).getByRole("link", { name: "Ulubiona" }),
       within(nav).getByText("Moduły"),
       within(nav).getByRole("button", { name: "Dodaj moduł" }),
-      within(nav).getByRole("link", { name: "Subskrypcje" }),
+      within(nav).getByRole("link", { name: "Pieniądze" }),
       within(nav).getByRole("link", { name: "Hasła" }),
       within(nav).getByRole("link", { name: "Książki" }),
       within(nav).getByRole("button", { name: "Pomoc i opinie" }),
@@ -148,7 +148,7 @@ describe("AppSidebar", () => {
     // „Szukaj” w ramce .sb-search: 34 px, obramowanie #ececef
     expect(within(nav).getByRole("button", { name: /Szukaj/ })).toHaveClass("h-[34px]", "border", "border-[#ececef]");
     expect(within(nav).getByRole("link", { name: "Dziś" })).toHaveAttribute("aria-current", "page");
-    expect(within(nav).getByRole("link", { name: "Subskrypcje" })).toHaveAttribute("href", "/subskrypcje");
+    expect(within(nav).getByRole("link", { name: "Pieniądze" })).toHaveAttribute("href", "/pieniadze");
     expect(within(nav).getByRole("link", { name: "Hasła" })).toHaveAttribute("href", "/hasla");
     expect(within(nav).getByRole("link", { name: "Ustawienia" })).toHaveAttribute("href", "/ustawienia/ogolne");
     expect(within(nav).getByRole("link", { name: "Kosz" })).toHaveAttribute("href", "/ustawienia/kosz");
@@ -168,7 +168,7 @@ describe("AppSidebar", () => {
     expect(screen.getByRole("link", { name: "Nawyki i sen 3/5" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Hasła 10" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sport" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Subskrypcje" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Pieniądze" })).toBeInTheDocument();
   });
 
   it("aktywna pozycja to biała karta z aria-current; Kosz nie zaznacza Ustawień", () => {
@@ -734,7 +734,7 @@ describe("AppSidebar", () => {
     expect(screen.queryByRole("navigation", { name: "Główna nawigacja (zwinięta)" })).toBeNull();
   });
 
-  it("NWSidebarCollapsed: szyna 56 px z ikonami modułów, Subskrypcjami i modułami, Ustawieniami i awatarem", async () => {
+  it("NWSidebarCollapsed: szyna 56 px z ikonami modułów, Pieniędzmi i modułami, Ustawieniami i awatarem", async () => {
     sciezka = "/strony/b";
     render(
       <SidebarStateProvider initialCollapsed>
@@ -779,7 +779,7 @@ describe("AppSidebar", () => {
       ["Sport", "/sport"],
       ["Nawyki i sen", "/nawyki"],
       ["Hasła", "/hasla"],
-      ["Subskrypcje", "/subskrypcje"],
+      ["Pieniądze", "/pieniadze"],
     ]) {
       const link = within(szyna).getByRole("link", { name: nazwa });
       expect(link).toHaveAttribute("href", href);
@@ -789,7 +789,7 @@ describe("AppSidebar", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Kalendarz");
     poKolei(
       within(szyna).getByRole("link", { name: "Hasła" }),
-      within(szyna).getByRole("link", { name: "Subskrypcje" }),
+      within(szyna).getByRole("link", { name: "Pieniądze" }),
     );
     // Moduły w kolejności paska: ulubione najpierw; ukryte pominięte; pusty tytuł → „Bez tytułu”
     const moduly = within(szyna)

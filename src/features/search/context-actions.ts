@@ -156,23 +156,23 @@ export async function loadSearchContext(): Promise<ContextResult> {
       groups.push({ scope: "hab", title: "Nawyki", items: nawyki });
     }
 
-    // ---------- Moduły: Subskrypcje z najbliższym odnowieniem, potem strony użytkownika ----------
+    // ---------- Moduły: Pieniądze z najbliższym odnowieniem, potem strony użytkownika ----------
     const moduly: ContextGroup["items"] = [];
     const suma = subskrypcje && !subskrypcje.hidden ? subsTotals(subskrypcje.subs) : null;
     if (suma && suma.active > 0) {
       const n = suma.active;
       const forma = rowsForm(n);
       moduly.push({
-        title: "Subskrypcje",
-        meta: `${n} ${forma === "one" ? "aktywna" : forma === "few" ? "aktywne" : "aktywnych"} · ${formatMoney(suma.monthly / 100)} zł / mies.`,
-        href: "/subskrypcje",
+        title: "Pieniądze",
+        meta: `${n} ${forma === "one" ? "aktywna subskrypcja" : forma === "few" ? "aktywne subskrypcje" : "aktywnych subskrypcji"} · ${formatMoney(suma.monthly / 100)} zł / mies.`,
+        href: "/pieniadze",
       });
       const nast = suma.next;
       if (nast && nast.days !== null && nast.days <= DNI_ODNOWIENIA) {
         moduly.push({
           title: nast.name,
           meta: `Subskrypcje · ${formatMoney((nast.price ?? 0) / 100)} zł · odnowienie ${nast.days === 0 ? "dziś" : nast.days === 1 ? "jutro" : `za ${nast.days} dni`}`,
-          href: "/subskrypcje",
+          href: "/pieniadze/subskrypcje",
         });
       }
     }

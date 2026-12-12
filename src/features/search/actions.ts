@@ -188,9 +188,13 @@ export async function searchAll(q: string): Promise<SearchResult> {
   // ---------- Moduły, osobno wiersze tabel ----------
   const elementyWierszy: SearchItem[] = [];
   const elementyModulow: SearchItem[] = [];
+  // Strona systemowa nazywa się „Subskrypcje”, a moduł „Pieniądze”: znajdują go obie nazwy
+  if ("pieniądze".includes(fraza.toLowerCase()) || (stronyWynik.data ?? []).some((s) => s.is_system && s.template_key === "subscriptions")) {
+    elementyModulow.push({ title: "Pieniądze", meta: "moduł", href: "/pieniadze" });
+  }
   for (const s of stronyWynik.data ?? []) {
     if (s.is_system) {
-      elementyModulow.push({ title: s.title, meta: "moduł", href: s.template_key === "subscriptions" ? "/subskrypcje" : "/hasla" });
+      if (s.template_key !== "subscriptions") elementyModulow.push({ title: s.title, meta: "moduł", href: "/hasla" });
       continue;
     }
     const wiersze = (s.page_blocks ?? []).reduce(
@@ -219,7 +223,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
     elementyWierszy.push({
       title: tytul,
       meta: `w ${strona.title.trim() === "" ? "Bez tytułu" : strona.title}`,
-      href: strona.template_key === "subscriptions" && strona.is_system ? "/subskrypcje" : `/strony/${strona.id}`,
+      href: strona.template_key === "subscriptions" && strona.is_system ? "/pieniadze/subskrypcje" : `/strony/${strona.id}`,
     });
   }
   if (elementyModulow.length > 0) grupy.push({ title: "Moduły", items: elementyModulow.slice(0, LIMIT) });

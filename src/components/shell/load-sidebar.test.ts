@@ -217,7 +217,7 @@ describe("loadSidebar", () => {
     expect(habits).toEqual([{ id: "a", name: "Woda", pinned: false, doneToday: false, scheduledToday: true }]);
   });
 
-  it("Subskrypcje = aktywne (także bez ceny), Hasła = liczba wpisów ze strony systemowej", async () => {
+  it("Pieniądze = aktywne subskrypcje (także bez ceny), Hasła = liczba wpisów ze strony systemowej", async () => {
     loadSubscriptions.mockResolvedValue({
       subs: [
         { active: true, price: 4300, cycle: "month", next: null },
@@ -231,7 +231,7 @@ describe("loadSidebar", () => {
     expect(hasla.eq).toHaveBeenCalledWith("template_key", "passwords");
     expect(hasla.eq).toHaveBeenCalledWith("is_system", true);
     expect(hasla.is).toHaveBeenCalledWith("page_blocks.page_rows.deleted_at", null);
-    expect(counts).toEqual({ subskrypcje: 2, hasla: 3 });
+    expect(counts).toEqual({ pieniadze: 2, hasla: 3 });
   });
 
   it("błąd odczytu chowa tylko swój licznik", async () => {

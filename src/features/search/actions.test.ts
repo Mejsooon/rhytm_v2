@@ -117,6 +117,13 @@ describe("searchAll", () => {
     expect(tables.page_rows.select).toHaveBeenCalledWith(`id,block_id,t0:values->>${POLE}`);
   });
 
+  it("moduł Pieniądze: znajduje go nazwa i dawna strona Subskrypcje, zawsze jeden wpis", async () => {
+    const modul = { title: "Moduły", items: [{ title: "Pieniądze", meta: "moduł", href: "/pieniadze" }] };
+    expect(await searchAll("Pieni")).toEqual({ ok: true, groups: [modul] });
+    tables.pages = fakeTable({ data: [{ id: STRONA_SYS, title: "Subskrypcje", is_system: true, hidden: false, template_key: "subscriptions", page_blocks: [] }] });
+    expect(await searchAll("subskr")).toEqual({ ok: true, groups: [modul] });
+  });
+
   it("gwiazdki są usuwane z frazy (PostgREST traktuje * jak %)", async () => {
     await searchAll("a*b");
     expect(tables.pages.ilike).toHaveBeenCalledWith("title", "%ab%");

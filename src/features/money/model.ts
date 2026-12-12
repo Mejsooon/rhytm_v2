@@ -179,12 +179,12 @@ export function monthStats(d: MoneyData): MonthStats {
 }
 
 // „18.11”
-const dzienMies = (date: IsoDate) => formatDatePl(date).slice(0, 5);
-const kiedy = (days: number) => (days === 0 ? "dziś" : days === 1 ? "jutro" : `za ${days} dni`);
+export const dzienMies = (date: IsoDate) => formatDatePl(date).slice(0, 5);
+export const kiedy = (days: number) => (days === 0 ? "dziś" : days === 1 ? "jutro" : `za ${days} dni`);
 const procent = (a: number, b: number) => Math.round((a / b) * 100);
 // „w listopadzie”, „we wrześniu”
-const wMiesiacu = (month: string) => `${month.endsWith("-09") ? "we" : "w"} ${miejscownik(month)}`;
-const poprzedni = (month: string) => addDays(`${month}-01`, -1).slice(0, 7);
+export const wMiesiacu = (month: string) => `${month.endsWith("-09") ? "we" : "w"} ${miejscownik(month)}`;
+export const poprzedni = (month: string) => addDays(`${month}-01`, -1).slice(0, 7);
 const nazwaKrotka = (t: Tx) => t.description.split(",")[0];
 // Najbliższe odnowienie (ta sama definicja co na Dziś i w Ctrl K), ale nie dalej niż za 30 dni
 const najblizsze = (d: MoneyData) => {

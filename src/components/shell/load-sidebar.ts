@@ -16,7 +16,7 @@ import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 
 export type SidebarData = {
-  counts: { kalendarz?: number; sport?: number; nawyki?: string; subskrypcje?: number; hasla?: number };
+  counts: { kalendarz?: number; sport?: number; nawyki?: string; pieniadze?: number; hasla?: number };
   // seria: wartość z currentStreak (dni albo tygodnie); scheduledToday = można dziś odhaczyć
   pinned: { id: string; name: string; streak: number; doneToday: boolean; scheduledToday: boolean }[];
   // wszystkie aktywne (niezarchiwizowane) nawyki: lista „Przypnij nawyk” (pusta = nie ma nawyków);
@@ -149,7 +149,7 @@ export async function loadSidebar(
   }
 
   const aktywneSubskrypcje = subskrypcje ? subsTotals(subskrypcje.subs).active : 0;
-  if (aktywneSubskrypcje > 0) counts.subskrypcje = aktywneSubskrypcje;
+  if (aktywneSubskrypcje > 0) counts.pieniadze = aktywneSubskrypcje;
   const hasla = (haslaRes.data ?? [])
     .flatMap((s) => s.page_blocks)
     .flatMap((b) => b.page_rows)

@@ -47,7 +47,7 @@ describe("StepModules", () => {
       "Kalendarz",
       "Sport",
       "Nawyki i sen",
-      "Subskrypcje",
+      "Pieniądze",
     ]);
     const moduly = within(screen.getByRole("group", { name: "Moduły" }));
     expect(moduly.getAllByRole("button").map((b) => b.textContent)).toEqual(["HHasła", "KKsiążki", "PProjekty", "WStrony WWW"]);

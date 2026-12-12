@@ -29,7 +29,7 @@ describe("LivePreview", () => {
     expect(screen.getByText("Cześć, Mejson")).toBeInTheDocument();
     expect(screen.getByText("Warszawa")).toBeInTheDocument();
     expect(screen.getByTestId("pv-cats")).toHaveTextContent("Studia");
-    expect(screen.getByTestId("pv-side")).toHaveTextContent("DziśKalendarzSportNawyki i senSubskrypcje");
+    expect(screen.getByTestId("pv-side")).toHaveTextContent("DziśKalendarzSportNawyki i senPieniądze");
     expect(screen.getByTestId("pv-block")).toHaveTextContent("2:00 PM");
     expect(screen.getByText("1 pozycja")).toBeInTheDocument();
     expect(screen.queryByTestId("pv-toast")).toBeNull();

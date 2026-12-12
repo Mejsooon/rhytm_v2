@@ -13,12 +13,12 @@ describe("NotFoundSearch", () => {
     expect(screen.getAllByRole("link")).toHaveLength(6);
   });
 
-  it("„kos” pasuje do tytułu Kosz i opisu Subskrypcji („koszty”)", () => {
+  it("„kos” pasuje do tytułu Kosz i opisu Pieniędzy („koszty”)", () => {
     render(<NotFoundSearch />);
     fireEvent.change(pole(), { target: { value: "kos" } });
     const linki = screen.getAllByRole("link");
     expect(linki).toHaveLength(2);
-    expect(linki.map((l) => l.getAttribute("href"))).toEqual(["/subskrypcje", "/ustawienia/kosz"]);
+    expect(linki.map((l) => l.getAttribute("href"))).toEqual(["/pieniadze", "/ustawienia/kosz"]);
   });
 
   it("fraza z opisu: „sejf” znajduje Hasła, „bieganie” Sport", () => {

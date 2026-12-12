@@ -67,7 +67,7 @@ describe("loadSearchContext", () => {
     expect(tables.habit_checks.eq).toHaveBeenCalledWith("user_id", "u1");
   });
 
-  it("Subskrypcje: suma miesięczna i najbliższe odnowienie", async () => {
+  it("Pieniądze: suma miesięczna i najbliższe odnowienie", async () => {
     loadSubscriptions.mockResolvedValue({
       hidden: false,
       subs: [
@@ -79,8 +79,8 @@ describe("loadSearchContext", () => {
     const wynik = await loadSearchContext();
     if (!wynik.ok) throw new Error(wynik.message);
     expect(wynik.groups.find((g) => g.scope === "mod")?.items).toEqual([
-      { title: "Subskrypcje", meta: "2 aktywne · 63,00 zł / mies.", href: "/subskrypcje" },
-      { title: "Netflix", meta: "Subskrypcje · 43,00 zł · odnowienie jutro", href: "/subskrypcje" },
+      { title: "Pieniądze", meta: "2 aktywne subskrypcje · 63,00 zł / mies.", href: "/pieniadze" },
+      { title: "Netflix", meta: "Subskrypcje · 43,00 zł · odnowienie jutro", href: "/pieniadze/subskrypcje" },
     ]);
   });
 

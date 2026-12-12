@@ -2,6 +2,7 @@
 
 // rhytm: serwer i pierwszy render pokazują wartość końcową (bez skoku od 0 i bez rozjazdu hydratacji)
 // rhytm: animacja tylko przy zmianie wartości (jak licznik w skrypcie makiety CMToday) i tylko przy dozwolonym ruchu
+// rhytm: sprężyna kończy w ok. sekundę (w makietach 650 ms); oryginalna dochodziła do pełnych groszy ponad 7 s
 // rhytm: format pl-PL (przecinek) albo własny `format`, kolor dziedziczony (bez text-black)
 import { useEffect, useRef, useState, type ComponentPropsWithoutRef } from "react"
 import { useMotionValue, useSpring } from "motion/react"
@@ -34,7 +35,7 @@ export function NumberTicker({
   // Tekst z pierwszego renderu zostaje w drzewie Reacta; kolejne wartości wpisujemy przez ref
   const [poczatek] = useState(() => napis(value, decimalPlaces, format))
   const motionValue = useMotionValue(value)
-  const springValue = useSpring(motionValue, { damping: 60, stiffness: 100 })
+  const springValue = useSpring(motionValue, { damping: 35, stiffness: 300 })
 
   useEffect(() => {
     if (motionValue.get() === value) return

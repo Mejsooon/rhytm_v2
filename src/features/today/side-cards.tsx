@@ -131,7 +131,7 @@ export function RenewalCard({ renewal }: { renewal: Subscription | null }) {
   if (!renewal) return null;
   return (
     <Link
-      href="/subskrypcje"
+      href="/pieniadze/subskrypcje"
       className={cn(KARTA, "flex items-center justify-between gap-2 px-4 py-3 text-[13px] text-inherit no-underline hover:border-black/[.14] hover:text-inherit")}
     >
       <span>

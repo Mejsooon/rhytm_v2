@@ -7,12 +7,22 @@ import { useState } from "react";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Wynik, Znaczek } from "@/features/sport/sport-readouts";
+import type { Readout } from "@/features/sport/stats-model";
 import { cn } from "@/lib/utils";
 import type { HabitReadout } from "./overview-model";
 
+// Ta sama karta służy Pieniądzom: opisy są tam opcjonalne, a kolor linijki pod wynikiem podaje noteTone
+type ReadoutCardItem = Omit<HabitReadout, "note" | "sub" | "tri" | "tip"> & {
+  note?: string;
+  noteTone?: "up" | "down";
+  sub?: string;
+  tri?: Readout["tri"];
+  tip: { rows: { k: string; v: string }[]; note?: string };
+};
+
 const OPIS = "truncate text-[13px] leading-5 text-[#52525b]";
 
-function Karta({ r, last }: { r: HabitReadout; last: boolean }) {
+export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) {
   // Nad znaczkiem zmiany dymek karty milknie (makieta: .sx-roc:has(.cmp-tri:hover) .ro-tip)
   const [otwarta, setOtwarta] = useState(false);
   const [nadZnaczkiem, setNadZnaczkiem] = useState(false);
@@ -48,7 +58,13 @@ function Karta({ r, last }: { r: HabitReadout; last: boolean }) {
             />
           )}
           {r.note && (
-            <span className={cn(OPIS, r.k === "Ostatnia noc" && (r.note.startsWith("−") ? "text-[#b42318]" : "text-[#2f5239]"))}>
+            <span
+              className={cn(
+                OPIS,
+                r.k === "Ostatnia noc" && (r.note.startsWith("−") ? "text-[#b42318]" : "text-[#2f5239]"),
+                r.noteTone && (r.noteTone === "down" ? "text-[#b42318]" : "text-[#2f5239]"),
+              )}
+            >
               {r.note}
             </span>
           )}
@@ -70,8 +86,8 @@ function Karta({ r, last }: { r: HabitReadout; last: boolean }) {
         className="flex max-w-[300px] min-w-[220px] flex-col gap-0.5 text-xs leading-4"
       >
         <b className="mb-1 font-mono text-[10.5px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">{r.k}</b>
-        {r.tip.rows.map((x) => (
-          <span key={x.k} className="flex items-baseline justify-between gap-5 py-0.5">
+        {r.tip.rows.map((x, i) => (
+          <span key={i} className="flex items-baseline justify-between gap-5 py-0.5">
             <span className="whitespace-nowrap text-[#a1a1aa]">{x.k}</span>
             <em className="text-right font-medium text-[#fafafa] not-italic tabular-nums">{x.v}</em>
           </span>
@@ -92,7 +108,7 @@ export function HabitsReadouts({ items }: { items: HabitReadout[] }) {
         className="grid grid-cols-6 rounded-[12px] border border-black/[.07] bg-white shadow-xs max-[1100px]:grid-cols-3"
       >
         {items.map((r, i) => (
-          <Karta key={r.k} r={r} last={i === items.length - 1} />
+          <ReadoutCard key={r.k} r={r} last={i === items.length - 1} />
         ))}
       </section>
     </TooltipProvider>
