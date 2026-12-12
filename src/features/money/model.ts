@@ -15,6 +15,8 @@ export type Account = {
   kind: "own" | "card" | "cash" | "savings";
   bank: string;
   startDate: IsoDate | null;
+  // chwila ustawienia salda startowego, z dokładnością bazy
+  startSetAt: string | null;
   // stan na koniec oglądanego miesiąca (w bieżącym = balanceToday); null = bez salda albo konto zaczęte później
   balance: number | null;
   balanceToday: number | null;
@@ -34,6 +36,8 @@ export type Tx = {
   accountId: string;
   toAccountId: string | null;
   renewal: boolean;
+  // z wyciągu banku
+  imported: boolean;
   createdAt: string;
 };
 export type LimitRow = { categoryId: string; month: string; amount: number | null };

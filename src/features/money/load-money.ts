@@ -52,7 +52,7 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
     supabase.from("money_settings").select("default_account_id").eq("user_id", userId).maybeSingle(),
     supabase
       .from("money_accounts")
-      .select("id, name, kind, bank, start_date, archived_at")
+      .select("id, name, kind, bank, start_date, start_set_at, archived_at")
       .eq("user_id", userId)
       .is("deleted_at", null)
       .order("position", { ascending: true })
@@ -87,7 +87,7 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
     stronami((pierwszy, ostatni) =>
       supabase
         .from("money_transactions")
-        .select("id, kind, date, description, amount, category_id, income_other, account_id, to_account_id, renewal_date, created_at")
+        .select("id, kind, date, description, amount, category_id, income_other, account_id, to_account_id, renewal_date, import_id, created_at")
         .eq("user_id", userId)
         .is("deleted_at", null)
         .gte("date", from)
@@ -122,6 +122,7 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
     kind: k.kind as Account["kind"],
     bank: k.bank,
     startDate: k.start_date,
+    startSetAt: k.start_set_at,
     balance: saldo((saldaKoniec ?? saldaDzis).data, k.id),
     balanceToday: saldo(saldaDzis.data, k.id),
     archived: k.archived_at !== null,
@@ -155,6 +156,7 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
       accountId: t.account_id,
       toAccountId: t.to_account_id,
       renewal: t.renewal_date !== null,
+      imported: t.import_id !== null,
       createdAt: t.created_at,
     })),
     subs,

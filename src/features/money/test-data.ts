@@ -91,6 +91,7 @@ const transakcje = (month: string): Tx[] =>
       accountId,
       toAccountId: to ?? null,
       renewal: kategoria === "fixed",
+      imported: false,
       createdAt: `${date}T12:00:00+00:00`,
     };
   });
@@ -131,7 +132,7 @@ const LIMITY: LimitRow[] = (
 
 export function moneyData(month: "2026-11" | "2026-10" = "2026-11", o: Partial<MoneyData> = {}): MoneyData {
   const listopad = month === "2026-11";
-  const konto = { startDate: "2026-08-31", archived: false, hasTx: true };
+  const konto = { startDate: "2026-08-31", startSetAt: "2026-08-31T10:00:00+00:00", archived: false, hasTx: true };
   return {
     today: DZIS,
     month,

@@ -164,6 +164,8 @@ export function DateField({
 }) {
   const [otwarty, setOtwarty] = useState(false);
   const data = (d: IsoDate) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8)));
+  // Rok tylko wtedy, gdy nie jest bieżący
+  const napis = `${dataKrotko(value)}${value.slice(0, 4) === today.slice(0, 4) ? "" : `.${value.slice(0, 4)}`}`;
   function wybierz(d: IsoDate) {
     onChange(d);
     setOtwarty(false);
@@ -174,12 +176,12 @@ export function DateField({
         <Button
           type="button"
           variant="outline"
-          aria-label={`Data: ${dataKrotko(value)}`}
+          aria-label={`Data: ${napis}`}
           aria-invalid={invalid}
           className="aria-[invalid=true]:border-[#d92d20] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(217,45,32,.12)] h-9 justify-start gap-2 rounded-[6px] border-black/10 bg-white px-2.5 hover:border-[#c4c4cc] hover:bg-white aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] has-[>svg]:px-2.5"
         >
           <CalendarIcon aria-hidden="true" className="size-[15px] text-[#71717a]" />
-          <b className="font-mono text-[13px] font-semibold tabular-nums">{dataKrotko(value)}</b>
+          <b className="font-mono text-[13px] font-semibold tabular-nums">{napis}</b>
         </Button>
       </PopoverPrimitive.Trigger>
       <PopoverContent align="start" aria-label="Wybierz datę" className="w-auto rounded-[8px] border-black/[.07] p-2.5">

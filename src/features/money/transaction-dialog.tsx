@@ -16,7 +16,7 @@ import { CHIP } from "@/features/today/move-dialog";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { addTransaction, deleteTransactions, updateTransaction, type TxInput } from "./actions";
-import { categoryLimit, dzienMies, formatZl, parseAmount, wMiesiacu, type MoneyData, type Tx } from "./model";
+import { categoryLimit, dzienMies, formatZl, parseAmount, wMiesiacu, type Account, type MoneyData, type Tx } from "./model";
 import { addSubscription, undoAddSubscription } from "./subscription-actions";
 import { subsTotals } from "./subscriptions";
 
@@ -92,12 +92,15 @@ export function TransactionDialog({
   // Budżet kategorii w miesiącu z wybranej daty, bez edytowanego wpisu
   const miesiac = dzien.slice(0, 7);
   const zamkniety = miesiac < biezacy;
+  const rok = miesiac.slice(0, 4) === biezacy.slice(0, 4) ? "" : ` ${miesiac.slice(0, 4)}`;
   const kategoria = data.categories.find((c) => c.id === kategoriaId);
   const przed =
     data.totals.filter((t) => t.month === miesiac && t.kind === "expense" && t.categoryId === kategoriaId).reduce((a, t) => a + t.total, 0) -
     (edit?.kind === "expense" && edit.categoryId === kategoriaId && edit.date.startsWith(miesiac) ? edit.amount : 0);
   const po = przed + (gr ?? 0);
-  const limit = rodzaj === "expense" && kategoria ? categoryLimit(data, kategoria, miesiac, po).limit : null;
+  const budzet = rodzaj === "expense" && kategoria ? categoryLimit(data, kategoria, miesiac, po) : null;
+  // Automatyczny limit zamkniętego miesiąca to same wydatki, więc nic nie mówi
+  const limit = budzet === null || (budzet.auto && zamkniety) ? null : budzet.limit;
   const doLimitu = (v: number) => Math.min(100, (v / (limit ?? 1)) * 100);
 
   // Stałe koszty miesięcznie po dodaniu subskrypcji
@@ -105,17 +108,20 @@ export function TransactionDialog({
   const doStalych = stala ? (gr ?? 0) / (cykl === "year" ? 12 : 1) : 0;
   const udzialStalych = stale + doStalych > 0 ? (stale / (stale + doStalych)) * 100 : 0;
 
-  // Dzisiejsze salda obu kont przelewu: bez edytowanego wpisu i po zapisie. Wpis sprzed dnia startu konta salda nie rusza.
-  // shortcut: w dniu startu liczy się każdy wpis, choć baza pomija dopisane przed ustawieniem salda; potrzebna byłaby
-  // godzina ustawienia salda w MoneyData
+  // Dzisiejsze salda obu kont przelewu: bez edytowanego wpisu i po zapisie. Wpis sprzed dnia startu konta salda nie rusza,
+  // a w dniu startu tylko dopisany ręcznie po ustawieniu salda, jak w money_balances. Chwile porównujemy jako teksty
+  // z bazy, bo Date gubi mikrosekundy.
+  const ruszaSaldo = (k: Account, date: IsoDate) =>
+    k.startDate !== null &&
+    (date > k.startDate || (date === k.startDate && (!edit || (!edit.imported && k.startSetAt !== null && edit.createdAt > k.startSetAt))));
   const salda = [konto, naKonto].map((k, i) => {
     if (!k || k.startDate === null || k.balanceToday === null) return { nazwa: k?.name ?? "—", teraz: null, potem: null };
-    const wplyw = !edit || edit.date < k.startDate ? 0 : edit.accountId === k.id ? -edit.amount : edit.toAccountId === k.id ? edit.amount : 0;
+    const wplyw = !edit || !ruszaSaldo(k, edit.date) ? 0 : edit.accountId === k.id ? -edit.amount : edit.toAccountId === k.id ? edit.amount : 0;
     const teraz = k.balanceToday - wplyw;
-    return { nazwa: k.name, teraz, potem: teraz + (dzien < k.startDate ? 0 : (gr ?? 0) * (i === 0 ? -1 : 1)) };
+    return { nazwa: k.name, teraz, potem: teraz + (ruszaSaldo(k, dzien) ? (gr ?? 0) * (i === 0 ? -1 : 1) : 0) };
   });
   const ponizejZera = salda[0].teraz !== null && salda[0].potem !== null && salda[0].potem < 0 && salda[0].potem < salda[0].teraz;
-  const sprzedStartu = stala ? [] : [konto, przelew ? naKonto : undefined].filter((k) => k && k.startDate !== null && dzien < k.startDate);
+  const sprzedStartu = stala ? [] : [konto, przelew ? naKonto : undefined].filter((k) => k && k.startDate !== null && !ruszaSaldo(k, dzien));
 
   const skroty = stary
     ? [zakres.to, zakres.from].map((date) => ({ label: dzienMies(date), date }))
@@ -164,7 +170,7 @@ export function TransactionDialog({
       accountId: kontoId,
       toAccountId: przelew ? naId : null,
     };
-    const gdzie = miesiac === data.month ? "" : ` · zapisano ${wMiesiacu(miesiac)}`;
+    const gdzie = miesiac === data.month ? "" : ` · zapisano ${wMiesiacu(miesiac)}${rok}`;
     const opisPrzelewu = `Przelew ${zl(gr)} · ${konto?.name} → ${naKonto?.name}${gdzie}`;
     if (edit) {
       const w = await wyslij(() => updateTransaction(edit.id, wpis));
@@ -447,7 +453,7 @@ export function TransactionDialog({
         <div role="group" aria-label={stala ? "Stałe koszty po dodaniu" : "Budżet po zapisie"} className={PODGLAD}>
           <div className="flex items-baseline justify-between gap-3 text-[13px] leading-[18px]">
             <span className="min-w-0 truncate">
-              {stala ? "Stałe koszty:" : zamkniety ? `Budżet, ${nazwaMiesiaca(miesiac)}: ` : "Budżet: "}
+              {stala ? "Stałe koszty:" : zamkniety ? `Budżet, ${nazwaMiesiaca(miesiac)}${rok}: ` : "Budżet: "}
               {!stala && <b>{kategoria?.name}</b>}
             </span>
             <span className="flex-none font-mono tabular-nums">

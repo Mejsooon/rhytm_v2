@@ -173,7 +173,7 @@ describe("TransactionDialog", () => {
     expect(akcje.undoAddSubscription).toHaveBeenCalledWith("nowa");
   });
 
-  it("w starszym miesiącu data to jego ostatni dzień, a wpis w innym miesiącu mówi gdzie trafił", async () => {
+  it("jutra nie da się wybrać, a wpis w innym miesiącu mówi, gdzie trafił", async () => {
     const { user } = otworz();
     await user.click(screen.getByRole("button", { name: /^Data:/ }));
     // Jutra nie da się wybrać
@@ -184,6 +184,35 @@ describe("TransactionDialog", () => {
     await user.type(opis(), "Kawa{Enter}");
     expect(akcje.addTransaction).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-10-30" }));
     expect((toast.mock.lastCall![0] as string).replace(/\s/g, " ")).toBe("Wydatek 10,00 zł · Kawa · zapisano w październiku");
+  });
+
+  it("inny rok widać w dacie, budżecie i komunikacie", async () => {
+    const lidl = { ...moneyData().txs.find((t) => t.description === "Lidl")!, date: "2025-10-17" };
+    const limits = [{ categoryId: "food", month: "2025-01", amount: 90000 }];
+    const { user } = otworz({ data: moneyData("2026-11", { limits }), edit: lidl });
+    expect(screen.getByRole("button", { name: "Data: pt. 17.10.2025" })).toBeInTheDocument();
+    expect(tekst(screen.getByRole("group", { name: "Budżet po zapisie" }))).toContain("Budżet, październik 2025: ");
+    // Automatyczny limit „Stałych” w zamkniętym miesiącu to same wydatki, więc podglądu nie ma
+    await user.click(wybierz("Kategoria", "Stałe płatności"));
+    expect(screen.queryByRole("group", { name: "Budżet po zapisie" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(toast.mock.lastCall![0]).toBe("Zapisano „Lidl” · zapisano w październiku 2025");
+  });
+
+  it("edycja wpisu już zawartego w saldzie startowym nie rusza salda", () => {
+    const start = { startDate: "2026-11-17", startSetAt: "2026-11-17T12:00:00.5+00:00" };
+    const accounts = moneyData().accounts.map((a) => (a.id === "karta" ? { ...a, ...start } : a));
+    const przelew = { ...moneyData().txs[0], kind: "transfer" as const, categoryId: null, accountId: "osobiste", toAccountId: "karta", amount: 10000 };
+    const saldoKarty = (o: object) => {
+      const { unmount } = render(<TransactionDialog data={moneyData("2026-11", { accounts })} edit={{ ...przelew, ...o }} onClose={vi.fn()} onSaved={vi.fn()} />);
+      const wynik = tekst(screen.getByRole("group", { name: "Salda po przelewie" }));
+      unmount();
+      return wynik;
+    };
+    // Dopisany przed ustawieniem salda albo z importu: saldo już go zawiera
+    expect(saldoKarty({ createdAt: "2026-11-17T12:00:00.4+00:00" })).toContain("Karta412,65 zł → 412,65 zł");
+    expect(saldoKarty({ createdAt: "2026-11-17T12:00:01+00:00", imported: true })).toContain("Karta412,65 zł → 412,65 zł");
+    expect(saldoKarty({ createdAt: "2026-11-17T12:00:00.51+00:00" })).toContain("Karta312,65 zł → 412,65 zł");
   });
 
   it("błąd serwera zostaje w oknie i pozwala zapisać jeszcze raz", async () => {

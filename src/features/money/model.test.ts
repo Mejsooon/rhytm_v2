@@ -32,6 +32,7 @@ const tx = (o: Partial<Tx>): Tx => ({
   accountId: "karta",
   toAccountId: null,
   renewal: false,
+  imported: false,
   createdAt: "2026-11-17T13:00:00+00:00",
   ...o,
 });

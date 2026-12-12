@@ -13,7 +13,7 @@ vi.mock("./renewals-sync", () => ({ syncRenewals }));
 import { loadMoney } from "./load-money";
 
 const SUBS = { pageId: "s", blockId: "b", hidden: false, fields: [], rows: [], subs: [] };
-const konto = (id: string, o = {}) => ({ id, name: id, kind: "own", bank: "", start_date: "2026-08-31", archived_at: null, ...o });
+const konto = (id: string, o = {}) => ({ id, name: id, kind: "own", bank: "", start_date: "2026-08-31", start_set_at: "2026-08-31T10:00:00+00:00", archived_at: null, ...o });
 const wBazie = (id: string, o = {}) => ({
   id,
   kind: "expense",
@@ -25,6 +25,7 @@ const wBazie = (id: string, o = {}) => ({
   account_id: "karta",
   to_account_id: null,
   renewal_date: null,
+  import_id: null,
   created_at: "2026-11-05T10:00:00+00:00",
   ...o,
 });
@@ -53,10 +54,10 @@ beforeEach(() => {
   tabele = {
     profiles: fakeTable({ single: { timezone: "Europe/Warsaw", week_start: "sun", currency: "EUR", calendar_show_renewals: false, today_show_renewals: true } }),
     money_settings: fakeTable({ single: { default_account_id: "karta" } }),
-    money_accounts: fakeTable({ data: [konto("karta", { kind: "card" }), konto("stare", { start_date: null, archived_at: "2026-11-01" })] }),
+    money_accounts: fakeTable({ data: [konto("karta", { kind: "card" }), konto("stare", { start_date: null, start_set_at: null, archived_at: "2026-11-01" })] }),
     money_categories: fakeTable({ data: [{ id: "food", name: "Jedzenie", color: "#3f7350", system_key: null }] }),
     money_limits: fakeTable({ data: [{ category_id: "food", month: "2026-10-01", amount: 950.5 }] }),
-    money_transactions: fakeTable({ pages: [[wBazie("t1", { renewal_date: "2026-11-05" })]] }),
+    money_transactions: fakeTable({ pages: [[wBazie("t1", { renewal_date: "2026-11-05", import_id: "i1" })]] }),
   };
 });
 afterEach(() => vi.useRealTimers());
@@ -72,8 +73,8 @@ describe("loadMoney", () => {
       showRenewals: false,
       todayRenewals: true,
       accounts: [
-        { id: "karta", name: "karta", kind: "card", bank: "", startDate: "2026-08-31", balance: 41265, balanceToday: 41265, archived: false, hasTx: true },
-        { id: "stare", name: "stare", kind: "own", bank: "", startDate: null, balance: null, balanceToday: null, archived: true, hasTx: false },
+        { id: "karta", name: "karta", kind: "card", bank: "", startDate: "2026-08-31", startSetAt: "2026-08-31T10:00:00+00:00", balance: 41265, balanceToday: 41265, archived: false, hasTx: true },
+        { id: "stare", name: "stare", kind: "own", bank: "", startDate: null, startSetAt: null, balance: null, balanceToday: null, archived: true, hasTx: false },
       ],
       defaultAccountId: "karta",
       categories: [{ id: "food", name: "Jedzenie", color: "#3f7350", system: null }],
@@ -85,7 +86,7 @@ describe("loadMoney", () => {
       txs: [
         {
           id: "t1", kind: "expense", date: "2026-11-05", description: "Lidl", amount: 1999, categoryId: "food", incomeOther: false,
-          accountId: "karta", toAccountId: null, renewal: true, createdAt: "2026-11-05T10:00:00+00:00",
+          accountId: "karta", toAccountId: null, renewal: true, imported: true, createdAt: "2026-11-05T10:00:00+00:00",
         },
       ],
       subs: SUBS,
