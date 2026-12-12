@@ -31,9 +31,12 @@ import {
   setHabitPinned,
   setHabitProgress,
   setHabitReminder,
+  undoHabitArchive,
   undoHabitEdit,
   updateHabit,
 } from "./actions";
+import { mapHabits } from "./load-habits";
+import { currentStreak } from "./model";
 
 const BLAD = "Nie udało się zapisać. Spróbuj ponownie.";
 const BRAK = "Nie znaleziono nawyku.";
@@ -845,6 +848,9 @@ function baza(dane: Record<string, Wiersz[]>) {
       return q;
     }
     function wykonaj() {
+      // Wyzwalacz limitu Free
+      if (bledy.has(`limit:${tabela}.${operacja}`))
+        return { data: null, error: { message: "limit_free:habits" } };
       if (bledy.has(`${tabela}.${operacja}`))
         return { data: null, error: { message: "x" } };
       const wiersze = (dane[tabela] ??= []);
@@ -1004,6 +1010,14 @@ describe("limit 5 na Dziś", () => {
     expect((await updateHabit(NAWYK, wejscie)).ok).toBe(true);
   });
 
+  it("ponowne „Przywróć” aktywnego nawyku liczy tylko inne nawyki i zostawia go na Dziś", async () => {
+    const b = zNawykami(4);
+    const w = await setHabitArchived(NAWYK, false, { fitToday: true });
+    expect(w).toMatchObject({ ok: true });
+    expect(w).not.toHaveProperty("hiddenFromToday");
+    expect(nawyk(b).show_on_today).toBe(true);
+  });
+
   it("edycja przy 7 już pokazywanych przechodzi, a jej cofnięcie oddaje miejsce na Dziś", async () => {
     const b = zNawykami(6);
     expect((await updateHabit(NAWYK, wejscie)).ok).toBe(true);
@@ -1153,6 +1167,38 @@ describe("nawyk w bloku", () => {
 });
 
 describe("undoHabitEdit", () => {
+  it("edycja bez zmiany bloku: „Cofnij” nie rusza powiązań zmienionych w międzyczasie", async () => {
+    const b = zNawykami(0, { linki: [link(A, "2026-10-01")] });
+    const w = await updateHabit(NAWYK, { ...wejscie, name: "Inna", blockId: A });
+    expect(w.undo).not.toHaveProperty("links");
+    // Podział serii „ten i następne”
+    b.dane.habit_blocks = [
+      link(A, "2026-10-01", "2026-11-17"),
+      link(B, "2026-11-18"),
+    ];
+    expect(await undoHabitEdit(NAWYK, w.undo!)).toEqual({ ok: true });
+    expect(nawyk(b).name).toBe("Czytanie");
+    expect(linki(b)).toEqual([
+      [A, "2026-10-01", "2026-11-17"],
+      [B, "2026-11-18", null],
+    ]);
+  });
+
+  it.each(["habit_schedules.upsert", "habit_blocks.insert"])(
+    "błąd po pierwszym zapisie (%s) i tak odświeża widoki",
+    async (blad) => {
+      const b = zNawykami(0);
+      b.bledy.add(blad);
+      const w = await updateHabit(NAWYK, {
+        ...wejscie,
+        schedule: { type: "weekdays", weekdays: [1], timesPerWeek: null },
+        blockId: A,
+      });
+      expect(w.ok).toBe(false);
+      expect(revalidatePath).toHaveBeenCalledWith("/nawyki");
+    },
+  );
+
   it("cofnięcie edycji przywraca datę powiązania", async () => {
     const b = zNawykami(0, {
       linki: [link(A, "2026-10-01", "2026-12-31"), link(B, "2027-01-01")],
@@ -1277,12 +1323,16 @@ describe("undoHabitEdit", () => {
   );
 });
 
-describe("setHabitArchived", () => {
-  const wersje = (b: ReturnType<typeof baza>) =>
+describe("setHabitArchived i undoHabitArchive", () => {
+  type Baza = ReturnType<typeof baza>;
+  const wiersze = (b: Baza) =>
     b.dane.habit_schedules
       .filter((w) => w.habit_id === NAWYK)
-      .map((w) => [w.valid_from, w.schedule_type])
-      .sort();
+      .sort((x, y) =>
+        String(x.valid_from).localeCompare(String(y.valid_from)),
+      );
+  const wersje = (b: Baza) =>
+    wiersze(b).map((w) => [w.valid_from, w.schedule_type]);
   const zArchiwum = () => [
     wersja(NAWYK, "2026-09-01"),
     wersja(NAWYK, "2026-10-10", "paused"),
@@ -1291,68 +1341,207 @@ describe("setHabitArchived", () => {
     ["2026-09-01", "daily"],
     ["2026-10-10", "paused"],
   ];
+  const pnSrPt = (od: string): Wiersz => ({
+    ...wersja(NAWYK, od, "weekdays"),
+    weekdays: [1, 3, 5],
+  });
+  async function zmien(archiwum: boolean, o?: { fitToday?: boolean }) {
+    const w = await setHabitArchived(NAWYK, archiwum, o);
+    if (!w.ok) throw new Error(w.message);
+    return w;
+  }
 
   it("przywróć i cofnij tego samego dnia zostawia pierwotną pauzę", async () => {
     const b = zNawykami(0, { wersje: zArchiwum() });
-    expect(await setHabitArchived(NAWYK, false)).toEqual({ ok: true });
+    const w = await zmien(false);
     expect(wersje(b)).toEqual([...PIERWOTNE, ["2026-11-18", "daily"]]);
-    expect(await setHabitArchived(NAWYK, true)).toEqual({ ok: true });
+    expect(await undoHabitArchive(NAWYK, w.undo)).toEqual({ ok: true });
     expect(wersje(b)).toEqual(PIERWOTNE);
     expect(revalidatePath).toHaveBeenCalledWith("/nawyki/archiwum");
+    // To samo bez „Cofnij”: zwykła archiwizacja w dniu przywrócenia
+    await zmien(false);
+    await zmien(true);
+    expect(wersje(b)).toEqual(PIERWOTNE);
   });
 
-  it("nawyk z dzisiejszą wersją bez wcześniejszej pauzy: harmonogram przechodzi na wczoraj", async () => {
+  it("nawyk dodany dziś: archiwizacja i „Cofnij” zostawiają dzisiejszy początek", async () => {
     const b = zNawykami(0, { wersje: [wersja(NAWYK, "2026-11-18")] });
-    await setHabitArchived(NAWYK, true);
+    const w = await zmien(true);
     expect(wersje(b)).toEqual([
       ["2026-11-17", "daily"],
       ["2026-11-18", "paused"],
     ]);
-    await setHabitArchived(NAWYK, false);
-    expect(wersje(b)).toEqual([["2026-11-17", "daily"]]);
+    expect(await undoHabitArchive(NAWYK, w.undo)).toEqual({ ok: true });
+    expect(wersje(b)).toEqual([["2026-11-18", "daily"]]);
+  });
+
+  it("harmonogram zmieniony dziś: „Cofnij” nie planuje wczoraj i nie zrywa serii", async () => {
+    const b = zNawykami(0, {
+      wersje: [pnSrPt("2026-10-01"), wersja(NAWYK, "2026-11-18")],
+    });
+    // pn 16.11, pt 13.11, śr 11.11; wt 17.11 bez planu
+    const checks = new Map([
+      [NAWYK, new Set(["2026-11-16", "2026-11-13", "2026-11-11"])],
+    ]);
+    const seria = () =>
+      currentStreak(
+        mapHabits([nawyk(b)] as never, wiersze(b) as never)[0],
+        checks,
+        "2026-11-18",
+        "mon",
+      ).value;
+    const przed = structuredClone(wiersze(b));
+    expect(seria()).toBe(3);
+    const w = await zmien(true);
+    expect(await undoHabitArchive(NAWYK, w.undo)).toEqual({ ok: true });
+    expect(wiersze(b)).toEqual(przed);
+    expect(seria()).toBe(3);
+  });
+
+  it("wersja z wczoraj nadpisana przy archiwizacji wraca", async () => {
+    const b = zNawykami(0, {
+      wersje: [
+        wersja(NAWYK, "2026-10-01"),
+        pnSrPt("2026-11-17"),
+        wersja(NAWYK, "2026-11-18"),
+      ],
+    });
+    const przed = structuredClone(wiersze(b));
+    const w = await zmien(true);
+    expect(await undoHabitArchive(NAWYK, w.undo)).toEqual({ ok: true });
+    expect(wiersze(b)).toEqual(przed);
+  });
+
+  it("przywrócenie, zmiana harmonogramu, archiwizacja i „Cofnij” oddaje dzisiejszą zmianę", async () => {
+    const b = zNawykami(0, { wersje: zArchiwum() });
+    await zmien(false);
+    await updateHabit(NAWYK, {
+      ...wejscie,
+      schedule: { type: "weekdays", weekdays: [1, 3, 5], timesPerWeek: null },
+    });
+    const przed = structuredClone(wiersze(b));
+    const w = await zmien(true);
+    expect(wersje(b)).toEqual(PIERWOTNE);
+    expect(await undoHabitArchive(NAWYK, w.undo)).toEqual({ ok: true });
+    expect(wiersze(b)).toEqual(przed);
   });
 
   it("„Przywróć” z fitToday przy pełnej liście chowa z Dziś, a „Cofnij” oddaje poprzedni stan", async () => {
     const b = zNawykami(5, { wersje: zArchiwum() });
-    expect(await setHabitArchived(NAWYK, false, { fitToday: true })).toEqual({
-      ok: true,
-      hiddenFromToday: true,
-    });
+    const w = await zmien(false, { fitToday: true });
+    expect(w.hiddenFromToday).toBe(true);
     expect(nawyk(b).show_on_today).toBe(false);
-    expect(await setHabitArchived(NAWYK, true, { showOnToday: true })).toEqual({
-      ok: true,
-    });
+    expect(await undoHabitArchive(NAWYK, w.undo)).toEqual({ ok: true });
     expect(nawyk(b).show_on_today).toBe(true);
     expect(wersje(b)).toEqual(PIERWOTNE);
   });
 
-  it("„Cofnij” po archiwizacji (bez fitToday) oddaje nawyk na Dziś mimo pełnej listy", async () => {
+  it("„Cofnij” po archiwizacji oddaje nawyk na Dziś mimo pełnej listy", async () => {
     const b = zNawykami(6);
-    await setHabitArchived(NAWYK, true);
-    expect(await setHabitArchived(NAWYK, false)).toEqual({ ok: true });
+    const w = await zmien(true);
+    expect(await undoHabitArchive(NAWYK, w.undo)).toEqual({ ok: true });
     expect(nawyk(b).show_on_today).toBe(true);
+    expect(wersje(b)).toEqual([["2026-10-01", "daily"]]);
   });
 
-  it("przywrócenie nie włączy Dziś ponad limit", async () => {
-    const b = zNawykami(5, { naDzis: false, wersje: zArchiwum() });
-    expect(await setHabitArchived(NAWYK, false, { showOnToday: true })).toEqual(
-      { ok: false, message: PELNA },
-    );
-    expect(wersje(b)).toEqual(PIERWOTNE);
+  it("„Cofnij” po północy: cofa wczorajszą archiwizację, nowszej wersji nie kasuje", async () => {
+    const b = zNawykami(0, { wersje: [wersja(NAWYK, "2026-11-18")] });
+    const w = await zmien(true);
+    vi.setSystemTime(new Date("2026-11-19T00:10:00Z"));
+    expect(await undoHabitArchive(NAWYK, w.undo)).toEqual({ ok: true });
+    expect(wersje(b)).toEqual([["2026-11-18", "daily"]]);
+
+    b.dane.habit_schedules = [
+      wersja(NAWYK, "2026-11-17"),
+      wersja(NAWYK, "2026-11-18", "paused"),
+      pnSrPt("2026-11-19"),
+    ];
+    expect(await undoHabitArchive(NAWYK, w.undo)).toEqual({ ok: true });
+    expect(wersje(b)).toEqual([
+      ["2026-11-18", "daily"],
+      ["2026-11-19", "weekdays"],
+    ]);
+    // Dwa dni później „Cofnij” jest nieaktualne
+    vi.setSystemTime(new Date("2026-11-20T10:00:00Z"));
+    expect((await undoHabitArchive(NAWYK, w.undo)).ok).toBe(false);
   });
 
-  it("błąd zapisu Dziś po przywróceniu: ponowienie dokańcza", async () => {
+  it.each(["habit_schedules.upsert", "habit_schedules.delete", "habits.update"])(
+    "błąd w połowie „Cofnij” (%s): zostaje harmonogram, ponowienie dokańcza, widoki się odświeżają",
+    async (blad) => {
+      const b = zNawykami(5, { wersje: [wersja(NAWYK, "2026-11-18")] });
+      const w = await zmien(true);
+      nawyk(b).show_on_today = false;
+      revalidatePath.mockClear();
+      b.bledy.add(blad);
+      expect((await undoHabitArchive(NAWYK, w.undo)).ok).toBe(false);
+      expect(wiersze(b).some((x) => x.schedule_type === "daily")).toBe(true);
+      expect(revalidatePath).toHaveBeenCalledWith("/nawyki");
+      b.bledy.clear();
+      expect(await undoHabitArchive(NAWYK, w.undo)).toEqual({ ok: true });
+      expect(wersje(b)).toEqual([["2026-11-18", "daily"]]);
+      expect(nawyk(b).show_on_today).toBe(true);
+    },
+  );
+
+  it("limit Free przy „Cofnij” wraca jako limit, nawyk zostaje w archiwum", async () => {
+    const b = zNawykami(0);
+    const w = await zmien(true);
+    b.bledy.add("limit:habit_schedules.delete");
+    expect(await undoHabitArchive(NAWYK, w.undo)).toMatchObject({
+      ok: false,
+      limit: "habits",
+    });
+    expect(wersje(b)).toEqual([
+      ["2026-10-01", "daily"],
+      ["2026-11-18", "paused"],
+    ]);
+  });
+
+  it("zły ładunek „Cofnij” i cudzy nawyk → odrzucone bez zapisu", async () => {
+    const b = zNawykami(0, { wersje: [wersja(NAWYK, "2026-11-18")] });
+    const przed = structuredClone(b.dane);
+    const v = {
+      validFrom: "2026-11-18",
+      type: "daily" as const,
+      weekdays: [] as number[],
+      timesPerWeek: null as number | null,
+    };
+    const dobry = { day: "2026-11-18", schedules: [v], showOnToday: false };
+    for (const zly of [
+      null,
+      { ...dobry, day: "2026-11-19" },
+      { ...dobry, day: "2026-11-16" },
+      { ...dobry, schedules: [{ ...v, validFrom: "2026-11-16" }] },
+      { ...dobry, schedules: [v, v] },
+      { ...dobry, schedules: [{ ...v, weekdays: [1] }] },
+      { ...dobry, schedules: [{ ...v, type: "weekdays" }] },
+      { ...dobry, schedules: [{ ...v, type: "paused", timesPerWeek: 2 }] },
+      { ...dobry, schedules: [{ ...v, type: "times_per_week", timesPerWeek: 8 }] },
+      // Nawyk zostałby bez harmonogramu do przywrócenia
+      { ...dobry, schedules: [] },
+      { ...dobry, schedules: [{ ...v, type: "paused" }] },
+    ])
+      expect((await undoHabitArchive(NAWYK, zly as never)).ok).toBe(false);
+    expect(b.dane).toEqual(przed);
+    nawyk(b).user_id = "u2";
+    expect(await undoHabitArchive(NAWYK, dobry)).toEqual({
+      ok: false,
+      message: BRAK,
+    });
+  });
+
+  it("błąd zapisu Dziś po przywróceniu: widoki się odświeżają, ponowienie dokańcza", async () => {
     const b = zNawykami(5, { wersje: zArchiwum() });
     b.bledy.add("habits.update");
     expect(await setHabitArchived(NAWYK, false, { fitToday: true })).toEqual({
       ok: false,
       message: BLAD,
     });
+    expect(revalidatePath).toHaveBeenCalledWith("/nawyki");
     b.bledy.clear();
-    expect(await setHabitArchived(NAWYK, false, { fitToday: true })).toEqual({
-      ok: true,
-      hiddenFromToday: true,
-    });
+    const w = await zmien(false, { fitToday: true });
+    expect(w.hiddenFromToday).toBe(true);
     expect(nawyk(b).show_on_today).toBe(false);
   });
 });

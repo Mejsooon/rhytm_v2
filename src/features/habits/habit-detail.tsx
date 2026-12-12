@@ -47,7 +47,7 @@ import {
   totalChecks,
 } from "./model";
 import { cn } from "@/lib/utils";
-import { setHabitArchived, setHabitPinned } from "./actions";
+import { setHabitArchived, setHabitPinned, undoHabitArchive } from "./actions";
 import { useHabitsStore } from "./use-habits-store";
 import { describeSchedule, streakLabel } from "./text";
 import { showLimit } from "@/features/plan/limits";
@@ -77,7 +77,14 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
     }
     setUsuwanie(false);
     toast.success(czy ? "Nawyk zarchiwizowany. Historia zostaje." : "Nawyk przywrócony.", {
-      action: { label: "Cofnij", onClick: () => void setHabitArchived(habit.id, !czy).then(showLimit) },
+      action: {
+        label: "Cofnij",
+        onClick: async () => {
+          const cofniete = await undoHabitArchive(habit.id, wynik.undo).catch(() => null);
+          if (!cofniete?.ok && !showLimit(cofniete))
+            toast.error(cofniete?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
+        },
+      },
     });
   }
 

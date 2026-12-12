@@ -11,7 +11,7 @@ import { Button, Segment } from "@/components/controls";
 import { ModuleHeader } from "@/components/shell/module-header";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { weekdayOf } from "@/features/calendar/view-range";
-import { setHabitArchived, setHabitPinned } from "./actions";
+import { setHabitArchived, setHabitPinned, undoHabitArchive } from "./actions";
 import { DeleteHabitDialog } from "./delete-habit-dialog";
 import { HabitDialog } from "./habit-dialog";
 import { HabitHeatmap } from "./habit-heatmap";
@@ -95,7 +95,14 @@ export function HabitsView({
       return;
     }
     toast.success(`Zarchiwizowano „${name}”. Historia zostaje.`, {
-      action: { label: "Cofnij", onClick: () => void setHabitArchived(id, false).then(showLimit) },
+      action: {
+        label: "Cofnij",
+        onClick: async () => {
+          const cofniete = await undoHabitArchive(id, wynik.undo).catch(() => null);
+          if (!cofniete?.ok && !showLimit(cofniete))
+            toast.error(cofniete?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
+        },
+      },
     });
   }
 

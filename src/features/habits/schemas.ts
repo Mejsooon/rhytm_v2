@@ -1,6 +1,7 @@
 // Walidacja danych nawyków i snu (lustro reguł z migracji habits_sleep.sql).
 import { z } from "zod";
 import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
+import { addDays } from "@/features/calendar/view-range";
 
 export { idSchema, isoDateSchema };
 
@@ -134,8 +135,39 @@ export const habitUndoSchema = z.object({
         if (l.to !== null && l.to < l.from) return false;
         return !nastepne || (l.to !== null && l.to < nastepne.from);
       });
-    }),
+    })
+    // Pominięte = edycja nie zmieniła bloku, więc „Cofnij” też go nie rusza
+    .optional(),
 });
+
+// „Cofnij” po archiwizacji i po przywróceniu: wersje od dnia przed zmianą, te same reguły co check-i w bazie
+export const habitArchiveUndoSchema = z
+  .object({
+    day: isoDateSchema,
+    schedules: z
+      .array(
+        z
+          .object({
+            validFrom: isoDateSchema,
+            type: z.enum(["daily", "weekdays", "times_per_week", "paused"]),
+            weekdays: z.array(z.number().int().min(1).max(7)).max(7),
+            timesPerWeek: z.number().int().min(1).max(7).nullable(),
+          })
+          .refine(
+            (v) =>
+              (v.type === "weekdays") === v.weekdays.length > 0 &&
+              (v.type === "times_per_week") === (v.timesPerWeek !== null),
+          ),
+      )
+      .max(50),
+    showOnToday: z.boolean(),
+  })
+  .refine(
+    (u) =>
+      new Set(u.schedules.map((v) => v.validFrom)).size ===
+        u.schedules.length &&
+      u.schedules.every((v) => v.validFrom >= addDays(u.day, -1)),
+  );
 
 export const sleepInputSchema = z
   .object({
