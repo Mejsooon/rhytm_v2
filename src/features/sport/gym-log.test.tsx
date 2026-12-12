@@ -1,202 +1,370 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const akcje = vi.hoisted(() => ({
-  updateSet: vi.fn(),
-  addSet: vi.fn(),
-  deleteSet: vi.fn(),
-  removeExercise: vi.fn(),
-  addExercise: vi.fn(),
-  finishWorkout: vi.fn(),
-  startWorkout: vi.fn(),
-  discardWorkout: vi.fn(),
-  copyWorkout: vi.fn(),
-  saveExercise: vi.fn(),
-  updateExercise: vi.fn(),
-  saveSessionAsTemplate: vi.fn(),
+const { akcje, gym, router, toast } = vi.hoisted(() => ({
+  akcje: {
+    updateSet: vi.fn(),
+    addSet: vi.fn(),
+    deleteSets: vi.fn(),
+    addExercise: vi.fn(),
+    moveExercise: vi.fn(),
+    copyWorkout: vi.fn(),
+    saveExercise: vi.fn(),
+    updateExercise: vi.fn(),
+    saveSessionAsTemplate: vi.fn(),
+  },
+  gym: { saveGymLog: vi.fn(), cancelGymLog: vi.fn(), switchDraftTemplate: vi.fn() },
+  router: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() },
+  toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }),
 }));
-const { push, toastError } = vi.hoisted(() => ({ push: vi.fn(), toastError: vi.fn() }));
-vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("sonner", () => ({ toast }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
 vi.mock("./actions", () => akcje);
-vi.mock("./delete-session-dialog", () => ({ DeleteSessionDialog: () => <div>usuwanie</div> }));
+vi.mock("./gym-actions", () => gym);
 
-import { daneTreningu, SESJA } from "./gym-test-data";
+import { daneTreningu, SESJA, SZABLON_PULL } from "./gym-test-data";
 import { GymView } from "./gym-view";
-import { WYCISKANIE } from "./sport-test-data";
+import type { WorkoutData } from "./load-sport";
+import { PRZERWANA_ZMIANA } from "./model";
+import { POMPKI, SZABLON_PUSH, WYCISKANIE } from "./sport-test-data";
 
 const WYC = "Wyciskanie na ławce";
-const karta = (nazwa: string) => screen.getByRole("region", { name: nazwa });
-const wiersz = (nr: number) => screen.getByTestId(`seria-${WYC}-${nr}`);
+const pole = (nr: number | string, co: string) => screen.getByRole("textbox", { name: `${WYC}, seria ${nr}, ${co}` });
+const przycisk = (name: string | RegExp) => screen.getByRole("button", { name });
+const okno = (name: string) => screen.getByRole("dialog", { name });
+const cofnij = () => act(async () => toast.mock.calls.at(-1)![1].action.onClick());
+
+const planPush = [WYCISKANIE, POMPKI].map((exercise_id, i) => ({
+  id: `i${i}`, user_id: "u1", template_id: SZABLON_PUSH, exercise_id, position: i + 1, sets_count: 3, reps_text: "8", rest_s: 90,
+}));
+// Szkic otwarty z marszu; `puste` = bez żadnej wpisanej serii
+function szkic({ puste = false, ...zmiany }: Partial<WorkoutData> & { puste?: boolean } = {}): WorkoutData {
+  const d = daneTreningu(zmiany);
+  d.session = { ...d.session, draft: true, end_local: "2026-11-19T16:05:00", ...zmiany.session };
+  if (puste) d.sets = d.sets.map((s) => ({ ...s, weight_kg: null, reps: null, done: false }));
+  return d;
+}
+function zakonczony(): WorkoutData {
+  const d = daneTreningu();
+  d.session = { ...d.session, completed: true, end_local: "2026-11-19T15:54:00", difficulty: 7, note: "dobra energia" };
+  d.sets = d.sets.filter((s) => s.done);
+  return d;
+}
+const otworzZapis = async () => {
+  await userEvent.click(przycisk("Zapisz trening"));
+  return within(okno("Zapisać trening?"));
+};
 
 beforeEach(() => {
-  vi.clearAllMocks();
-  for (const a of Object.values(akcje)) a.mockResolvedValue({ ok: true });
-  akcje.copyWorkout.mockResolvedValue({ ok: true, id: "kopia" });
+  vi.resetAllMocks();
+  for (const a of [...Object.values(akcje), ...Object.values(gym)]) a.mockResolvedValue({ ok: true, id: SESJA });
 });
 
-describe("dziennik przed startem i w trakcie", () => {
-  it("przed startem: ramka „Gotowy”, liczniki; „Rozpocznij” rusza licznik", async () => {
-    render(<GymView data={daneTreningu()} />);
-    expect(screen.getByText("Gotowy na Push? 2 ćwiczenia · 6 serii")).toBeInTheDocument();
-    expect(screen.getByTestId("objetosc")).toHaveTextContent("1 202,5 kg");
-    expect(screen.getByTestId("serie")).toHaveTextContent("3 / 6");
-    expect(screen.getByTestId("czas")).toHaveTextContent("—");
-    await userEvent.click(screen.getByRole("button", { name: "Rozpocznij" }));
-    expect(akcje.startWorkout).toHaveBeenCalledWith(SESJA);
-    expect(screen.getByTestId("czas")).toHaveTextContent("0:00:0");
-    expect(screen.getByRole("button", { name: "Odrzuć trening" })).toBeInTheDocument();
-    expect(screen.queryByText(/Gotowy na Push/)).not.toBeInTheDocument();
+describe("termin z adresu", () => {
+  const zAdresu = { date: "2026-11-18", start: "09:00" };
+  const termin = () => ["Data", "Start"].map((n) => (screen.getByRole("textbox", { name: n }) as HTMLInputElement).value);
+
+  it("plan otwarty z wpisaną godziną pokazuje ją i dopiero zapis ją wysyła", async () => {
+    const d = szkic();
+    d.session = { ...d.session, draft: false };
+    render(<GymView data={d} initial={zAdresu} />);
+    expect(termin()).toEqual(["18.11.2026", "09:00"]);
+    await userEvent.click((await otworzZapis()).getByRole("button", { name: "Zapisz trening" }));
+    await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalledWith(SESJA, expect.objectContaining(zAdresu)));
   });
 
-  it("kolumna „Poprzednio” pokazuje wynik z ostatniego treningu i kopiuje go po kliknięciu", async () => {
-    render(<GymView data={daneTreningu()} />);
-    await userEvent.click(within(wiersz(1)).getByRole("button", { name: /Wpisz poprzedni wynik 70 × 6/ }));
-    expect(akcje.updateSet).toHaveBeenCalledWith("w1", expect.objectContaining({ weight_kg: 70, reps: 6 }));
-    expect(within(wiersz(3)).getByRole("button", { name: /brak poprzedniego wyniku/ })).toBeDisabled();
+  it("edycja zrobionego treningu nie bierze terminu z adresu", async () => {
+    render(<GymView data={zakonczony()} initial={zAdresu} />);
+    await userEvent.click(przycisk("Edytuj"));
+    expect(termin()[0]).toBe("19.11.2026");
+  });
+});
+
+describe("serie", () => {
+  it("zapis czeka na serię w toku i jej nie gubi", async () => {
+    let odpowiedz!: (v: { ok: true }) => void;
+    akcje.updateSet.mockReturnValue(new Promise((r) => (odpowiedz = r)));
+    render(<GymView data={szkic()} />);
+    await userEvent.type(pole(4, "ciężar"), "72,5");
+    await userEvent.type(pole(4, "powtórzenia"), "4");
+    const o = await otworzZapis();
+    await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
+    expect(akcje.updateSet).toHaveBeenCalledTimes(1);
+    expect(gym.saveGymLog).not.toHaveBeenCalled();
+    await act(async () => odpowiedz({ ok: true }));
+    await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalledTimes(1));
+    expect(akcje.updateSet).toHaveBeenLastCalledWith("w4", { weight_kg: 72.5, reps: 4 });
   });
 
-  it("odhaczenie pustej serii wpisuje poprzedni wynik, uruchamia przerwę i licznik", async () => {
-    const d = daneTreningu();
-    d.sets = d.sets.map((s) => (s.id === "w2" ? { ...s, weight_kg: null, reps: null, done: false } : s));
+  it("nieudany zapis serii zatrzymuje zapis treningu, wartość zostaje w polu", async () => {
+    akcje.updateSet.mockRejectedValue(new Error("sieć"));
+    render(<GymView data={szkic()} />);
+    await userEvent.type(pole(4, "powtórzenia"), "4{Enter}");
+    expect(await screen.findByText("Ta seria się nie zapisała.")).toBeInTheDocument();
+    const o = await otworzZapis();
+    await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
+    expect(await o.findByRole("alert")).toBeInTheDocument();
+    expect(gym.saveGymLog).not.toHaveBeenCalled();
+
+    // Sieć wróciła: ten sam przycisk dosyła serię i zapisuje trening
+    akcje.updateSet.mockResolvedValue({ ok: true });
+    await userEvent.click(o.getByRole("button", { name: "Wróć do edycji" }));
+    expect(pole(4, "powtórzenia")).toHaveValue("4");
+    await userEvent.click((await otworzZapis()).getByRole("button", { name: "Zapisz trening" }));
+    await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalled());
+    expect(akcje.updateSet).toHaveBeenLastCalledWith("w4", { reps: 4 });
+  });
+
+  it("Poprzednio kopiuje ciężar i powtórzenia", async () => {
+    render(<GymView data={szkic({ puste: true })} />);
+    await userEvent.click(przycisk(/^Wpisz poprzedni wynik 70 × 5/));
+    expect(pole(2, "ciężar")).toHaveValue("70");
+    expect(pole(2, "powtórzenia")).toHaveValue("5");
+    expect(akcje.updateSet).toHaveBeenCalledWith("w2", { weight_kg: 70, reps: 5 });
+  });
+
+  it("typ serii zmienia się 1 → R → D → F → 1", async () => {
+    render(<GymView data={szkic()} />);
+    const wiersz = () => within(screen.getByRole("region", { name: WYC })).getAllByRole("row")[1];
+    const typ = () => within(wiersz()).getByRole("button", { name: /kliknij, żeby zmienić/ });
+    const napisy = [typ().textContent];
+    for (let i = 0; i < 4; i++) {
+      await userEvent.click(typ());
+      napisy.push(typ().textContent);
+    }
+    expect(napisy).toEqual(["1", "R", "D", "F", "1"]);
+    expect(akcje.updateSet.mock.calls.map(([, p]) => p.set_type)).toEqual(["W", "D", "F", "N"]);
+  });
+
+  it("usunięte ćwiczenie wraca z seriami po Cofnij", async () => {
+    render(<GymView data={szkic()} />);
+    await userEvent.click(przycisk(`Opcje ćwiczenia ${WYC}`));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Usuń z treningu" }));
+    expect(screen.queryByRole("region", { name: WYC })).toBeNull();
+    await cofnij();
+    expect(pole(3, "ciężar")).toHaveValue("72,5");
+    expect(akcje.deleteSets).not.toHaveBeenCalled();
+  });
+
+  it("usunięte ćwiczenie schodzi z bazy przed zapisem treningu", async () => {
+    const d = szkic();
+    d.sets = d.sets.map((s) => (s.exercise_id === POMPKI ? { ...s, reps: 10 } : s));
     render(<GymView data={d} />);
-    await userEvent.click(within(wiersz(2)).getByRole("button", { name: `${WYC}, seria 2 zrobiona` }));
-    expect(akcje.updateSet).toHaveBeenCalledWith("w2", expect.objectContaining({ done: true, weight_kg: 70, reps: 5 }));
-    expect(akcje.startWorkout).toHaveBeenCalledWith(SESJA);
-    expect(screen.getByText("Przerwa", { selector: "span.truncate" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Pomiń" }));
-    expect(screen.queryByRole("button", { name: "Pomiń" })).not.toBeInTheDocument();
+    await userEvent.click(przycisk(`Opcje ćwiczenia ${WYC}`));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Usuń z treningu" }));
+    await userEvent.click((await otworzZapis()).getByRole("button", { name: "Zapisz trening" }));
+    await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalled());
+    expect(akcje.deleteSets).toHaveBeenCalledWith(["w1", "w2", "w3", "w4"]);
+    expect(akcje.deleteSets.mock.invocationCallOrder[0]).toBeLessThan(gym.saveGymLog.mock.invocationCallOrder[0]);
   });
 
-  it("karta liczb ma cztery pola, a panel boczny plan treningu i objętość", () => {
-    render(<GymView data={daneTreningu()} />);
-    expect(screen.getByTestId("czas")).toBeInTheDocument();
-    expect(screen.getByTestId("rekordy")).toBeInTheDocument();
-    expect(screen.getByText("nie rozpoczęto")).toBeInTheDocument();
-    const panel = screen.getByRole("complementary", { name: "Panel treningu" });
-    expect(within(panel).getByRole("heading", { name: "Plan treningu" })).toBeInTheDocument();
-    expect(within(panel).getByText(WYC)).toBeInTheDocument();
-    expect(within(panel).getByRole("heading", { name: /^Objętość · / })).toBeInTheDocument();
-  });
-
-  it("klik w numer serii zmienia typ; rozgrzewka wypada z objętości", async () => {
-    render(<GymView data={daneTreningu()} />);
-    await userEvent.click(within(wiersz(1)).getByRole("button", { name: /typ: robocza/ }));
-    expect(akcje.updateSet).toHaveBeenCalledWith("w1", { set_type: "W" });
-    expect(screen.getByTestId("objetosc")).toHaveTextContent("782,5 kg");
-    expect(within(wiersz(1)).getByRole("button", { name: /typ: rozgrzewkowa/ })).toHaveTextContent("R");
-  });
-
-  it("przerwa ćwiczenia przełącza się chipem, notatka zapisuje się po wyjściu z pola", async () => {
-    render(<GymView data={daneTreningu()} />);
-    await userEvent.click(within(karta(WYC)).getByRole("button", { name: /Przerwa po serii 01:30/ }));
-    expect(akcje.updateExercise).toHaveBeenCalledWith(WYCISKANIE, { rest_s: 120 });
-    await userEvent.type(within(karta(WYC)).getByRole("textbox", { name: `Notatka: ${WYC}` }), "łopatki");
-    await userEvent.tab();
-    expect(akcje.updateExercise).toHaveBeenCalledWith(WYCISKANIE, { note: "łopatki" });
-  });
-
-  it("menu ćwiczenia: usunięcie z treningu", async () => {
-    render(<GymView data={daneTreningu()} />);
-    await userEvent.click(screen.getByRole("button", { name: `Więcej: ${WYC}` }));
-    await userEvent.click(screen.getByRole("button", { name: "Usuń z treningu" }));
-    expect(akcje.removeExercise).toHaveBeenCalledWith(SESJA, WYCISKANIE);
-  });
-
-  it("zakończenie: okno z liczbami, trudność i notatka trafiają do akcji, komputer wraca do Sportu", async () => {
-    render(<GymView data={daneTreningu()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Rozpocznij" }));
-    await userEvent.click(screen.getByRole("button", { name: /Zakończs*trening/ }));
-    const okno = screen.getByRole("dialog", { name: "Zakończyć trening?" });
-    expect(okno).toHaveTextContent("3 nieodhaczone serie zostaną pominięte.");
-    await userEvent.click(within(okno).getByRole("radio", { name: "7" }));
-    await userEvent.type(within(okno).getByLabelText("Notatka (opcjonalnie)"), "ok");
-    await userEvent.click(within(okno).getByRole("button", { name: "Zapisz trening" }));
-    expect(akcje.finishWorkout).toHaveBeenCalledWith(SESJA, { difficulty: 7, note: "ok" });
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/sport?miesiac=2026-11"));
-  });
-
-  it("odrzucenie wymaga potwierdzenia", async () => {
-    render(<GymView data={daneTreningu()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Rozpocznij" }));
-    await userEvent.click(screen.getByRole("button", { name: "Odrzuć trening" }));
-    expect(akcje.discardWorkout).not.toHaveBeenCalled();
-    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Odrzuć trening" }));
-    expect(akcje.discardWorkout).toHaveBeenCalledWith(SESJA);
-  });
-
-  it("dodawanie ćwiczeń: szukanie, kilka naraz, „w treningu” nieklikalne", async () => {
-    akcje.addExercise.mockResolvedValue({ ok: true, id: "nowe" });
-    render(<GymView data={daneTreningu()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Dodaj ćwiczenie" }));
-    const okno = screen.getByRole("dialog", { name: "Dodaj ćwiczenie" });
-    expect(within(okno).getByRole("checkbox", { name: new RegExp(WYC) })).toHaveAttribute("aria-disabled", "true");
-    await userEvent.click(within(okno).getByRole("checkbox", { name: /Martwy ciąg/ }));
-    await userEvent.click(within(okno).getByRole("checkbox", { name: /Face pull/ }));
-    await userEvent.click(within(okno).getByRole("button", { name: "Dodaj 2 ćwiczenia" }));
-    await waitFor(() => expect(akcje.addExercise).toHaveBeenCalledTimes(2));
-    expect(akcje.addExercise).toHaveBeenNthCalledWith(1, SESJA, "Martwy ciąg");
-  });
-
-  it("brak wyników → „Utwórz” otwiera formularz własnego ćwiczenia z rodzajem pomiaru", async () => {
-    render(<GymView data={daneTreningu()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Dodaj ćwiczenie" }));
-    await userEvent.type(screen.getByRole("searchbox", { name: "Szukaj ćwiczenia" }), "rower");
-    await userEvent.click(screen.getByRole("button", { name: "Utwórz „Rower”" }));
-    const form = screen.getByRole("dialog", { name: "Nowe ćwiczenie" });
-    await userEvent.click(within(form).getByRole("radio", { name: /Dystans i czas/ }));
-    await userEvent.click(within(form).getByRole("button", { name: "Utwórz ćwiczenie" }));
-    expect(akcje.saveExercise).toHaveBeenCalledWith(expect.objectContaining({ name: "Rower", kind: "dist" }), SESJA);
-  });
-
-  it("ćwiczenie na czas ma jedną kolumnę i zapisuje sekundy", async () => {
-    const d = daneTreningu();
+  it("ćwiczenie na czas zapisuje sekundy", async () => {
+    const d = szkic({ puste: true });
     d.exercises = d.exercises.map((e) => (e.id === WYCISKANIE ? { ...e, kind: "dur" } : e));
     render(<GymView data={d} />);
-    const pole = within(wiersz(1)).getByRole("textbox", { name: `${WYC}, seria 1, czas` });
-    await userEvent.type(pole, "1:30");
-    await act(async () => pole.blur());
+    await userEvent.type(pole(1, "czas"), "1:30{Enter}");
     expect(akcje.updateSet).toHaveBeenCalledWith("w1", { duration_s: 90 });
-    expect(within(wiersz(1)).queryByRole("textbox", { name: /ciężar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: `${WYC}, seria 1, ciężar` })).toBeNull();
+  });
+
+  it("dodawanie ćwiczeń: kilka naraz, obecne w treningu są zablokowane, brakujące można utworzyć", async () => {
+    render(<GymView data={szkic()} />);
+    await userEvent.click(przycisk("Dodaj ćwiczenie"));
+    const o = within(okno("Dodaj ćwiczenie"));
+    await userEvent.click(o.getByRole("checkbox", { name: new RegExp(WYC) }));
+    await userEvent.click(o.getByRole("checkbox", { name: /Martwy ciąg/ }));
+    await userEvent.type(o.getByRole("searchbox", { name: "Szukaj ćwiczenia" }), "rower");
+    await userEvent.click(o.getByRole("button", { name: "Utwórz „Rower”" }));
+    const form = within(okno("Nowe ćwiczenie"));
+    await userEvent.click(form.getByRole("radio", { name: /Dystans i czas/ }));
+    await userEvent.click(form.getByRole("button", { name: "Utwórz ćwiczenie" }));
+    expect(akcje.saveExercise).toHaveBeenCalledWith(expect.objectContaining({ name: "Rower", kind: "dist" }), SESJA);
+    await userEvent.click(await o.findByRole("button", { name: "Dodaj 2" }));
+    await waitFor(() => expect(akcje.addExercise.mock.calls).toEqual([[SESJA, "Martwy ciąg"], [SESJA, "Rower"]]));
   });
 });
 
-describe("zakończony trening", () => {
-  const zakonczony = () => {
+describe("zapis i wyjście", () => {
+  it("zapisuje termin, trudność i notatkę", async () => {
+    render(<GymView data={szkic()} />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Data" }), { target: { value: "18.11.2026" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Czas trwania" }), { target: { value: "0:50" } });
+    const o = await otworzZapis();
+    await userEvent.click(o.getByRole("radio", { name: "7" }));
+    await userEvent.type(o.getByRole("textbox", { name: /Notatka/ }), "ok");
+    await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
+    await waitFor(() =>
+      expect(gym.saveGymLog).toHaveBeenCalledWith(SESJA, { date: "2026-11-18", start: "15:00", durationMin: 50, difficulty: 7, note: "ok", updateTemplate: false }),
+    );
+  });
+
+  it("przyszła data i zły czas zatrzymują zapis, a plan na później dostaje dzisiejszą datę", async () => {
     const d = daneTreningu();
-    d.session = { ...d.session, completed: true, end_local: "2026-11-19T15:54:00", difficulty: 7, note: "dobra energia" };
-    d.sets = d.sets.filter((s) => s.done);
-    d.templateItems = [
-      { id: "i1", user_id: "u1", template_id: "t1", exercise_id: WYCISKANIE, position: 1, sets_count: 4, reps_text: "6", rest_s: 120 },
-    ];
-    return d;
-  };
-
-  it("podsumowanie: kafle, plan, porównanie i rekord", () => {
-    render(<GymView data={zakonczony()} />);
-    expect(screen.getByTestId("kafel-Czas")).toHaveTextContent("54 min");
-    expect(screen.getByTestId("kafel-Objętość")).toHaveTextContent("1 202,5 kg");
-    // Poprzedni „Push”: 70×6 + 70×5 = 770 → +56%
-    expect(screen.getByText("↑ 56% vs poprzedni")).toBeInTheDocument();
-    expect(screen.getByText("2 zgodnie z planem")).toBeInTheDocument();
-    expect(screen.getByText("plan 4 × 6")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Rekordy z tego treningu" })).toBeInTheDocument();
-    expect(screen.getByText("+2,5 kg")).toBeInTheDocument();
+    d.session = { ...d.session, start_local: "2026-11-21T18:00:00", end_local: "2026-11-21T19:00:00" };
+    render(<GymView data={d} />);
+    const data = screen.getByRole("textbox", { name: "Data" });
+    expect(data).toHaveValue("19.11.2026");
+    expect(screen.queryByRole("radiogroup", { name: "Szablon" })).toBeNull();
+    fireEvent.change(data, { target: { value: "20.11.2026" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Zrobiony trening nie może być w przyszłości.");
+    await userEvent.click(przycisk("Zapisz trening"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.change(data, { target: { value: "31.02.2026" } });
+    await userEvent.click(przycisk("Zapisz trening"));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("„Powtórz trening” tworzy kopię i do niej przechodzi", async () => {
-    render(<GymView data={zakonczony()} />);
-    await userEvent.click(screen.getAllByRole("button", { name: "Powtórz trening" })[0]);
-    expect(akcje.copyWorkout).toHaveBeenCalledWith(SESJA, undefined);
-    expect(push).toHaveBeenCalledWith("/sport/trening/kopia");
+  it("bez wpisanej serii Zapisz trening jest nieaktywne", async () => {
+    render(<GymView data={szkic({ puste: true })} />);
+    expect(przycisk("Zapisz trening")).toBeDisabled();
+    await userEvent.type(pole(1, "ciężar"), "60");
+    expect(przycisk("Zapisz trening")).toBeDisabled();
+    await userEvent.type(pole(1, "powtórzenia"), "5");
+    expect(przycisk("Zapisz trening")).toBeEnabled();
   });
 
-  it("„Edytuj” otwiera dziennik z „Gotowe”, bez licznika", async () => {
+  it("zapisany trening z błędem szablonu: ponowienie z tego samego okna, bez Anuluj", async () => {
+    gym.saveGymLog.mockResolvedValueOnce({ ok: false, saved: true, message: "Trening jest zapisany, ale szablon się nie zmienił. Spróbuj ponownie." });
+    const d = szkic();
+    const { rerender } = render(<GymView data={d} />);
+    const o = await otworzZapis();
+    await userEvent.click(o.getByRole("switch", { name: "Zaktualizuj szablon Push" }));
+    await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
+    // Odświeżone dane mówią już, że trening jest zrobiony, a okno zostaje
+    rerender(<GymView data={{ ...d, session: { ...d.session, draft: false, completed: true } }} />);
+    expect(await o.findByRole("alert")).toHaveTextContent("Trening jest zapisany");
+    expect(screen.queryByRole("button", { name: "Anuluj", hidden: true })).toBeNull();
+    await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
+    await waitFor(() => expect(gym.saveGymLog).toHaveBeenCalledTimes(2));
+    expect(gym.saveGymLog).toHaveBeenLastCalledWith(SESJA, expect.objectContaining({ updateTemplate: true }));
+    expect(await screen.findByRole("button", { name: "Edytuj" })).toBeInTheDocument();
+  });
+
+  it("bez szablonu przełącznik zapisuje nowy szablon po treningu", async () => {
+    const d = szkic({ templateName: null });
+    d.session = { ...d.session, template_id: null, title: "Trening siłowy" };
+    render(<GymView data={d} />);
+    const o = await otworzZapis();
+    await userEvent.click(o.getByRole("switch", { name: "Zapisz jako szablon" }));
+    await userEvent.click(o.getByRole("button", { name: "Zapisz trening" }));
+    await waitFor(() => expect(akcje.saveSessionAsTemplate).toHaveBeenCalledWith(SESJA, "Trening siłowy"));
+    expect(gym.saveGymLog.mock.invocationCallOrder[0]).toBeLessThan(akcje.saveSessionAsTemplate.mock.invocationCallOrder[0]);
+  });
+
+  it("Anuluj bez serii wychodzi bez pytania, z seriami pyta", async () => {
+    const { unmount } = render(<GymView data={szkic({ puste: true })} />);
+    await userEvent.click(przycisk("Anuluj"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/sport?miesiac=2026-11"));
+    expect(gym.cancelGymLog).toHaveBeenCalledWith(SESJA);
+    unmount();
+
+    gym.cancelGymLog.mockClear();
+    render(<GymView data={szkic()} />);
+    await userEvent.click(przycisk("Anuluj"));
+    const pytanie = within(screen.getByRole("alertdialog", { name: "Odrzucić trening?" }));
+    expect(gym.cancelGymLog).not.toHaveBeenCalled();
+    await userEvent.click(pytanie.getByRole("button", { name: "Odrzuć trening" }));
+    await waitFor(() => expect(gym.cancelGymLog).toHaveBeenCalledWith(SESJA));
+  });
+
+  it("nieudane anulowanie zostaje na ekranie", async () => {
+    gym.cancelGymLog.mockResolvedValue({ ok: false, message: "Ups." });
+    render(<GymView data={szkic({ puste: true })} />);
+    await userEvent.click(przycisk("Anuluj"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Ups."));
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(przycisk("Anuluj")).toBeEnabled();
+  });
+
+  it("zmiana szablonu przy wpisanych seriach pyta", async () => {
+    const { unmount } = render(<GymView data={szkic()} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Pull" }));
+    expect(gym.switchDraftTemplate).not.toHaveBeenCalled();
+    await userEvent.click(within(screen.getByRole("alertdialog", { name: "Zmienić szablon?" })).getByRole("button", { name: "Zmień szablon" }));
+    await waitFor(() => expect(gym.switchDraftTemplate).toHaveBeenCalledWith(SESJA, SZABLON_PULL));
+    unmount();
+
+    render(<GymView data={szkic({ puste: true, templateItems: planPush })} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Pusty" }));
+    await waitFor(() => expect(gym.switchDraftTemplate).toHaveBeenLastCalledWith(SESJA, null));
+  });
+
+  it("klik w wybrany szablon nic nie robi, dopiero po przerwanej zmianie ją ponawia", async () => {
+    render(<GymView data={szkic({ puste: true, templateItems: planPush })} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Push" }));
+    expect(gym.switchDraftTemplate).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    gym.switchDraftTemplate.mockResolvedValueOnce({ ok: false, message: PRZERWANA_ZMIANA });
+    await userEvent.click(screen.getByRole("radio", { name: "Pull" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(PRZERWANA_ZMIANA));
+    await userEvent.click(screen.getByRole("radio", { name: "Push" }));
+    await waitFor(() => expect(gym.switchDraftTemplate).toHaveBeenLastCalledWith(SESJA, SZABLON_PUSH));
+    // Udana zmiana kończy wyjątek
+    gym.switchDraftTemplate.mockClear();
+    await userEvent.click(screen.getByRole("radio", { name: "Push" }));
+    expect(gym.switchDraftTemplate).not.toHaveBeenCalled();
+  });
+
+  it("pusty wpis z dodanymi ćwiczeniami bez serii pyta przed zmianą szablonu", async () => {
+    const d = szkic({ puste: true, templateName: null });
+    d.session = { ...d.session, template_id: null };
+    render(<GymView data={d} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Push" }));
+    expect(screen.getByRole("alertdialog", { name: "Zmienić szablon?" })).toBeInTheDocument();
+    expect(gym.switchDraftTemplate).not.toHaveBeenCalled();
+  });
+
+  it("czas trwania idzie za szablonem, chyba że wpisano własny", async () => {
+    const d = szkic({ puste: true });
+    const { rerender } = render(<GymView data={d} />);
+    const czas = screen.getByRole("textbox", { name: "Czas trwania" });
+    const poZmianie = (koniec: string) => rerender(<GymView data={{ ...d, session: { ...d.session, end_local: koniec } }} />);
+    poZmianie("2026-11-19T15:40:00");
+    expect(czas).toHaveValue("0:40");
+    fireEvent.change(czas, { target: { value: "0:55" } });
+    poZmianie("2026-11-19T16:10:00");
+    expect(czas).toHaveValue("0:55");
+  });
+
+  it("podczas zapisu pola serii są zablokowane", async () => {
+    let odpowiedz!: (v: { ok: true }) => void;
+    const d = zakonczony();
+    render(<GymView data={d} />);
+    await userEvent.click(przycisk("Edytuj"));
+    gym.saveGymLog.mockReturnValue(new Promise((r) => (odpowiedz = r)));
+    fireEvent.change(screen.getByRole("textbox", { name: "Start" }), { target: { value: "14:30" } });
+    await userEvent.click(przycisk("Gotowe"));
+    expect(pole(1, "ciężar")).toBeDisabled();
+    expect(przycisk(`Opcje ćwiczenia ${WYC}`)).toBeDisabled();
+    await act(async () => odpowiedz({ ok: true }));
+  });
+
+  it("odrzucenie planu bez szablonu mówi, że usunięte serie nie wrócą", async () => {
+    const d = daneTreningu({ templateName: null });
+    d.session = { ...d.session, template_id: null };
+    render(<GymView data={d} />);
+    await userEvent.click(przycisk("Anuluj"));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("usunięte ćwiczenia i serie nie wrócą");
+  });
+
+  it("edycja zakończonego treningu ma Gotowe, bez Anuluj", async () => {
     render(<GymView data={zakonczony()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Edytuj" }));
-    expect(screen.queryByRole("button", { name: /Rozpocznij/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Gotowe" }));
-    expect(screen.getByText("✓ zakończony")).toBeInTheDocument();
+    await userEvent.click(przycisk("Edytuj"));
+    expect(screen.queryByRole("button", { name: "Anuluj" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Zapisz trening" })).toBeNull();
+    await userEvent.click(przycisk("Gotowe"));
+    expect(await screen.findByRole("button", { name: "Edytuj" })).toBeInTheDocument();
+    expect(gym.saveGymLog).not.toHaveBeenCalled();
+
+    // Zmieniony termin zapisuje się z dotychczasową trudnością i notatką
+    await userEvent.click(przycisk("Edytuj"));
+    fireEvent.change(screen.getByRole("textbox", { name: "Start" }), { target: { value: "14:30" } });
+    await userEvent.click(przycisk("Gotowe"));
+    await waitFor(() =>
+      expect(gym.saveGymLog).toHaveBeenCalledWith(SESJA, { date: "2026-11-19", start: "14:30", durationMin: 54, difficulty: 7, note: "dobra energia", updateTemplate: false }),
+    );
   });
 });

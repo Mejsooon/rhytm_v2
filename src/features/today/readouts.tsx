@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DNI_PELNE } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { sleepMinutes } from "@/features/habits/sleep";
+import { sportStatus } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import { dayCounts } from "./flow-model";
 import type { TodayData } from "./load-today";
@@ -115,7 +116,12 @@ export function Readouts({
     const celKm = profile.kmGoalOn ? profile.weeklyKmGoal : null;
     // Zaplanowane biegi od dziś do końca tygodnia: „Sobota → Długi bieg 14 km”
     const plan = data.sportItems.filter(
-      (i) => i.planned && i.kind === "run" && i.date >= today && i.date <= addDays(weekStartDate, 6),
+      (i) =>
+        i.planned &&
+        i.kind === "run" &&
+        i.date >= today &&
+        i.date <= addDays(weekStartDate, 6) &&
+        sportStatus(i, { today, nowMin: data.nowMin }) !== "missed",
     );
     const planKm = plan.reduce((s, i) => s + (i.distanceKm ?? 0), 0);
     sportKarta = {

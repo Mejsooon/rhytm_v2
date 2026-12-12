@@ -218,12 +218,32 @@
     transform: none;
   }
 }
+/* Menu dnia w kalendarzu Sportu (CMSport mnin) */
+@keyframes rh-mnin {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 @keyframes rh-sgin {
   from {
     transform: scaleX(0);
   }
   to {
     transform: scaleX(1);
+  }
+}
+/* Słupki „Czas wg sportu” (CMSport): rosną od dołu */
+@keyframes rh-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
   }
 }
 @keyframes rh-pulse {

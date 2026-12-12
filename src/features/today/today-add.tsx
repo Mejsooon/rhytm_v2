@@ -116,9 +116,9 @@ export function AddDialogs({
   };
   return (
     <>
-      {okno === "bieg" && <RunDialog item={null} date={today} start={zegar} profile={profilSportu} onClose={zamknij} />}
+      {okno === "bieg" && <RunDialog item={null} date={today} start={zegar} today={today} profile={profilSportu} onClose={zamknij} />}
       {okno === "aktywnosc" && (
-        <ActivityDialog item={null} date={today} start={zegar} profile={profilSportu} kinds={data.activityKinds} onClose={zamknij} onDelete={zamknij} />
+        <ActivityDialog item={null} date={today} start={zegar} today={today} profile={profilSportu} kinds={data.activityKinds} onClose={zamknij} />
       )}
       {okno === "sen" && (
         <SleepDialog

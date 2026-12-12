@@ -992,6 +992,7 @@ export type Database = {
           session_id: string;
           user_id: string;
           weight_kg_snapshot: number | null;
+          feeling: string | null;
         };
         Insert: {
           difficulty?: number | null;
@@ -1002,6 +1003,7 @@ export type Database = {
           session_id: string;
           user_id: string;
           weight_kg_snapshot?: number | null;
+          feeling?: string | null;
         };
         Update: {
           difficulty?: number | null;
@@ -1012,6 +1014,7 @@ export type Database = {
           session_id?: string;
           user_id?: string;
           weight_kg_snapshot?: number | null;
+          feeling?: string | null;
         };
         Relationships: [
           {
@@ -1103,6 +1106,8 @@ export type Database = {
           title: string;
           type: string;
           user_id: string;
+          draft: boolean;
+          skip_reason: string | null;
         };
         Insert: {
           started_at?: string | null;
@@ -1120,6 +1125,8 @@ export type Database = {
           title: string;
           type: string;
           user_id: string;
+          draft?: boolean;
+          skip_reason?: string | null;
         };
         Update: {
           started_at?: string | null;
@@ -1137,6 +1144,8 @@ export type Database = {
           title?: string;
           type?: string;
           user_id?: string;
+          draft?: boolean;
+          skip_reason?: string | null;
         };
         Relationships: [
           {
@@ -1311,6 +1320,7 @@ export type Database = {
           start_time: string;
           user_id: string;
           weekdays: number[];
+          plan_since: string;
         };
         Insert: {
           created_at?: string | null;
@@ -1320,6 +1330,7 @@ export type Database = {
           start_time?: string;
           user_id: string;
           weekdays?: number[];
+          plan_since?: string;
         };
         Update: {
           created_at?: string | null;
@@ -1329,6 +1340,7 @@ export type Database = {
           start_time?: string;
           user_id?: string;
           weekdays?: number[];
+          plan_since?: string;
         };
         Relationships: [];
       };

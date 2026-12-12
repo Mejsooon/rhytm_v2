@@ -274,6 +274,20 @@ describe("TimeGrid", () => {
     ).toBeInTheDocument();
   });
 
+  it("status treningu z jednego źródła: trwa, do potwierdzenia, niezrobiony", () => {
+    wyrenderuj({
+      nowMinutes: 8 * 60 + 30,
+      sport: [
+        trening({ key: "s:a", title: "Teraz", planned: true, startMin: 8 * 60, durationMin: 60 }),
+        trening({ key: "s:b", title: "Po", planned: true, startMin: 6 * 60, durationMin: 60 }),
+        trening({ key: "s:c", title: "Pominięty", planned: true, startMin: 9 * 60, durationMin: 60, skippedAt: "2026-11-17T06:00:00Z" }),
+      ],
+    });
+    expect(screen.getByRole("link", { name: /^Teraz, .*, Trwa, trening$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Po, .*, Do potwierdzenia, trening$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Pominięty, .*, Niezrobione, trening$/ })).toBeInTheDocument();
+  });
+
   it("blok bez kategorii jest szary", () => {
     wyrenderuj({ occurrences: [wystapienie({ categoryId: null })] });
     // #a3a3a3: ramka 26% na bieli

@@ -28,7 +28,7 @@ const RGI_S = "mt-0.5 block text-[12.5px] whitespace-nowrap text-[#71717a]";
 // .chip: 30 px, wybrany czarny; .chip.free z kropką „wolne w kalendarzu”
 export const CHIP =
   "h-[30px] rounded-md border border-black/10 bg-white px-2.5 text-[13px] text-[#3f3f46] shadow-xs hover:bg-black/[.03] hover:text-[#3f3f46] focus-visible:ring-0 focus-visible:shadow-focus data-[state=on]:border-[#18181b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white";
-const KROPKA =
+export const KROPKA =
   "relative pl-5 before:absolute before:top-1/2 before:left-[9px] before:-mt-[3px] before:size-1.5 before:rounded-[2px] before:bg-[#3f7350] data-[state=on]:before:bg-[#86cfa0]";
 
 export function MoveDialog({

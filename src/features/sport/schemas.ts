@@ -34,6 +34,13 @@ export const runInputSchema = z
     difficulty: trudnosc.nullable(),
     note: notatka,
     showInCalendar: z.boolean(),
+    plannedMin: z
+      .number()
+      .int()
+      .min(1, "Bieg musi trwać co najmniej minutę.")
+      .max(1440, "Bieg może trwać maksymalnie 24 godziny.")
+      .nullable(),
+    feeling: z.enum(["great", "good", "hard", "pain"]).nullable(),
   })
   .superRefine((b, ctx) => {
     if (b.durationS !== null && (b.durationS <= 0 || b.durationS > 86400)) {
@@ -59,10 +66,28 @@ export const runInputSchema = z
     }
   });
 
-export const gymSessionInputSchema = z.object({
+// Otwarcie wpisu siłowni; occurrenceDate = dzień wystąpienia szablonu
+export const gymLogInputSchema = z
+  .object({
+    date: isoDateSchema,
+    start: godzina.optional(),
+    templateId: idSchema.optional(),
+    occurrenceDate: isoDateSchema.optional(),
+  })
+  .refine((v) => !v.occurrenceDate || v.templateId, "Wybierz szablon.");
+
+// Okno „Zapisać trening?”
+export const gymLogSaveSchema = z.object({
   date: isoDateSchema,
   start: godzina,
-  templateId: idSchema.optional(),
+  durationMin: z
+    .number()
+    .int("Czas trwania to pełne minuty.")
+    .min(1, "Trening musi trwać co najmniej minutę.")
+    .max(1440, "Trening może trwać maksymalnie 24 godziny."),
+  difficulty: trudnosc.nullable(),
+  note: notatka.nullable(),
+  updateTemplate: z.boolean(),
 });
 
 // Okno „Zaplanuj trening siłowy”: nowy plan albo nowy termin
@@ -75,47 +100,66 @@ export const gymPlanSchema = z
     date: isoDateSchema,
     start: godzina,
     end: godzina,
+    // Dzień końca, gdy trening kończy się po północy; brak = dzień startu
+    endDate: isoDateSchema.optional(),
     showInCalendar: z.boolean(),
     // Zmiana treningu przy zmianie terminu: id szablonu albo null = pusty; brak = bez zmian
     newTemplateId: idSchema.nullable().optional(),
   })
-  .refine((v) => v.end > v.start, { message: "Koniec musi być po początku.", path: ["end"] });
+  .refine((v) => `${v.endDate ?? v.date}T${v.end}` > `${v.date}T${v.start}`, { message: "Koniec musi być po początku.", path: ["end"] });
 
-// Okno „Zmień termin treningu” dla biegu i innego sportu
-export const rescheduleSchema = z
+// Cel akcji „niezrobiony” i „przenieś”: sesja albo wystąpienie szablonu
+export const sportTargetSchema = z.union([
+  z.object({ sessionId: idSchema }),
+  z.object({ templateId: idSchema, date: isoDateSchema }),
+]);
+
+// „Usuń” w historii: sesje i wystąpienia szablonów naraz
+export const deleteItemsSchema = z
   .object({
-    id: idSchema,
-    date: isoDateSchema,
-    start: godzina,
-    end: godzina,
-    showInCalendar: z.boolean(),
+    sessionIds: z.array(idSchema),
+    occurrences: z.array(z.object({ templateId: idSchema, date: isoDateSchema })),
   })
-  .refine((v) => v.end > v.start, { message: "Koniec musi być po początku.", path: ["end"] });
+  .refine((v) => v.sessionIds.length + v.occurrences.length <= 500);
 
-// Zapisany widok listy Sportu: nazwa 1–40 znaków i filtr (lustro sport_views z migracji)
-export const sportViewSchema = z.object({
-  name: z.string().trim().min(1, "Podaj nazwę widoku.").max(40, "Nazwa może mieć maksymalnie 40 znaków."),
-  filter: z.object({
-    kind: z.enum(["all", "run", "gym", "other", "planned"]),
-    statuses: z.array(z.enum(["planned", "in_progress", "done", "skipped"])).max(4),
-    minEffort: z.number().int().min(0).max(10),
-    range: z.enum(["all", "week", "30"]),
-    onlyRecords: z.boolean(),
-    onlyNotes: z.boolean(),
-    query: z.string().max(100),
-    sort: z.object({
-      by: z.enum(["date", "title", "distance", "duration", "effort"]),
-      dir: z.enum(["asc", "desc"]),
-    }),
-    scope: z.enum(["week", "records"]).optional(),
-  }),
+export const skipReasonSchema = z.enum(["no_time", "tired", "injury", "weather", "unexpected"]);
+
+export const moveSchema = z.object({
+  date: isoDateSchema,
+  start: godzina.optional(),
+  end: godzina.optional(),
+  // Dzień końca, gdy trening kończy się po północy; brak = dzień startu
+  endDate: isoDateSchema.optional(),
+  showInCalendar: z.boolean().optional(),
 });
+
+export const runDistanceSchema = z
+  .number()
+  .positive("Dystans musi być większy od 0 i nie większy niż 300 km.")
+  .max(300, "Dystans musi być większy od 0 i nie większy niż 300 km.");
+
+// Stan do „Cofnij” wraca z przeglądarki, więc sprawdzamy go jak formularz (lustro check-ów w bazie)
+export const sessionBeforeSchema = z
+  .object({
+    startLocal: z.iso.datetime({ local: true }),
+    endLocal: z.iso.datetime({ local: true }).nullable(),
+    showInCalendar: z.boolean(),
+    skippedAt: z.iso.datetime({ offset: true }).nullable(),
+    skipReason: skipReasonSchema.nullable(),
+    distanceKm: runDistanceSchema.nullable().optional(),
+    draft: z.boolean().optional(),
+  })
+  .refine((b) => b.endLocal === null || b.endLocal > b.startLocal)
+  .refine((b) => b.skipReason === null || b.skippedAt !== null)
+  .nullable();
 
 export const exerciseNameSchema = z
   .string()
   .trim()
   .min(1, "Podaj nazwę ćwiczenia.")
   .max(60, "Nazwa może mieć maksymalnie 60 znaków.");
+
+export const setIdsSchema = z.array(idSchema).min(1).max(500);
 
 export const setPatchSchema = z.object({
   weight_kg: z
@@ -131,13 +175,10 @@ export const setPatchSchema = z.object({
     .max(999, "Powtórzenia od 0 do 999.")
     .nullable()
     .optional(),
-  done: z.boolean().optional(),
   set_type: z.enum(["N", "W", "D", "F"]).optional(),
   duration_s: z.number().int().min(1, "Czas od 1 s do 24 h.").max(86400, "Czas od 1 s do 24 h.").nullable().optional(),
   distance_km: z.number().positive("Dystans od 0 do 300 km.").max(300, "Dystans od 0 do 300 km.").nullable().optional(),
 });
-
-export const difficultySchema = trudnosc;
 
 export const templateInputSchema = z.object({
   id: idSchema.optional(),
@@ -194,9 +235,4 @@ export const exerciseInputSchema = z.object({
 export const exerciseMetaSchema = z.object({
   note: z.string().max(500, "Notatka może mieć maksymalnie 500 znaków.").optional(),
   rest_s: z.number().int().min(0).max(1800).optional(),
-});
-
-export const finishSchema = z.object({
-  difficulty: trudnosc.nullable().optional(),
-  note: notatka.optional(),
 });

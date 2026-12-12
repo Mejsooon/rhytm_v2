@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 
 import { adminClient } from "./helpers/konto";
-import { kliknijSlot, WTOREK } from "./helpers/kalendarz";
+import { czekajNaSiatke, kliknijSlot, WTOREK } from "./helpers/kalendarz";
 import { dzisWarszawa, przesunDate, zalozKontoNawykow } from "./helpers/nawyki";
 import { dzienTygodnia, etykietaDnia, zasiejSzablon } from "./helpers/sport";
 
 // Sport pracuje na „dziś” w strefie profilu (Europe/Warsaw): wystąpienia szablonów liczą się od dziś,
 // a nowy bieg z przycisku ma dzisiejszą datę. Dane zasiewamy więc względem prawdziwego dziś.
+// Treningi „na dziś” zaczynają się o 00:00: o każdej porze trwają albo czekają na potwierdzenie, więc mają te same przyciski.
 // Konta testowe nie mają kategorii, więc podgląd w kalendarzu głównym jest widoczny (brak kategorii „Sport”).
 
 test.describe("sport (web)", () => {
@@ -21,11 +22,11 @@ test.describe("sport (web)", () => {
     const web = page.getByTestId("web-sport");
 
     await web.getByRole("button", { name: "Dodaj trening" }).click();
-    await page.getByRole("button", { name: /Zaplanuj trening/ }).click();
-    const okno = page.getByRole("dialog", { name: "Zaplanuj trening na siłowni" });
+    await page.getByRole("menuitem", { name: /^Zaplanuj trening/ }).click();
+    const okno = page.getByRole("dialog", { name: "Zaplanuj trening" });
     await okno.getByRole("radio", { name: "Jutro" }).click();
     await okno.getByRole("button", { name: "90 min" }).click();
-    await okno.getByRole("button", { name: "Zaplanuj" }).click();
+    await okno.getByRole("button", { name: "Zaplanuj", exact: true }).click();
     await expect(okno).toBeHidden();
     await expect(page).toHaveURL(/\/sport/);
 
@@ -36,11 +37,114 @@ test.describe("sport (web)", () => {
       .eq("type", "gym");
     expect(data).toHaveLength(1);
     expect(data![0].start_local.slice(0, 10)).toBe(przesunDate(dzisWarszawa(), 1));
-    // Start to bieżąca godzina, a okno przycina koniec do 23:59, więc późnym wieczorem trening jest krótszy
-    const start = data![0].start_local;
-    const doPolnocy = 1439 - (Number(start.slice(11, 13)) * 60 + Number(start.slice(14, 16)));
-    expect(Date.parse(data![0].end_local!) - Date.parse(start)).toBe(Math.min(90, doPolnocy) * 60_000);
+    expect(Date.parse(data![0].end_local!) - Date.parse(data![0].start_local)).toBe(90 * 60_000);
     expect(data![0].completed).toBe(false);
+  });
+
+  test("plan siłowni z menu → niezrobiony z powodem → przeniesienie na jutro → Cofnij", async ({
+    page,
+  }, info) => {
+    const userId = await zalozKontoNawykow(page, info.project.name);
+    const dzis = dzisWarszawa();
+    const sesja = async () =>
+      (
+        await adminClient()
+          .from("sport_sessions")
+          .select("start_local, end_local, skipped_at, skip_reason, completed, draft")
+          .eq("user_id", userId)
+          .single()
+      ).data!;
+    await page.goto("/sport");
+    const web = page.getByTestId("web-sport");
+
+    await web.getByRole("button", { name: "Dodaj trening" }).click();
+    await page.getByRole("menuitem", { name: /^Zaplanuj trening/ }).click();
+    const plan = page.getByRole("dialog", { name: "Zaplanuj trening" });
+    await plan.getByRole("radio", { name: "Dziś" }).click();
+    await plan.getByRole("textbox", { name: "Od", exact: true }).fill("00:00");
+    await plan.getByRole("button", { name: "90 min" }).click();
+    await plan.getByRole("button", { name: "Zaplanuj", exact: true }).click();
+    await expect(plan).toBeHidden();
+
+    // Karta „Teraz” → okno z powodem
+    const kafelek = web.getByRole("list", { name: "Treningi w tym tygodniu" }).getByRole("button", { name: /^Trening siłowy/ });
+    await expect(kafelek).toHaveCount(1);
+    await web.getByRole("region", { name: "Teraz", exact: true }).getByRole("button", { name: "Oznacz jako niezrobiony" }).click();
+    const pytanie = page.getByRole("dialog", { name: /niezrobiony\?$/ });
+    await pytanie.getByRole("radio", { name: /^Zostaw jako niezrobiony/ }).click();
+    await pytanie.getByRole("radio", { name: "Brak czasu" }).click();
+    await pytanie.getByRole("button", { name: "Zostaw jako niezrobiony" }).click();
+    await expect(pytanie).toBeHidden();
+    await expect(kafelek).toHaveAccessibleName(/niezrobiony$/);
+    const niezrobiony = await sesja();
+    expect(niezrobiony).toMatchObject({ start_local: `${dzis}T00:00:00`, skip_reason: "no_time", completed: false, draft: false });
+    expect(niezrobiony.skipped_at).not.toBeNull();
+
+    // Kafelek → „Przenieś na inny dzień” (domyślnie najbliższy wolny, czyli jutro)
+    await kafelek.click();
+    await page.getByRole("dialog", { name: "Trening siłowy", exact: true }).getByRole("button", { name: "Przenieś na inny dzień" }).click();
+    const przenies = page.getByRole("dialog", { name: /^Przenieś „Trening siłowy”/ });
+    await przenies.getByRole("button", { name: /^Przenieś na / }).click();
+    await expect(przenies).toBeHidden();
+    const toast = page.locator("[data-sonner-toast]").filter({ hasText: "„Trening siłowy” przeniesiony na" });
+    await expect(toast).toBeVisible();
+    expect(await sesja()).toMatchObject({
+      start_local: `${przesunDate(dzis, 1)}T00:00:00`,
+      end_local: `${przesunDate(dzis, 1)}T01:30:00`,
+      skipped_at: null,
+      skip_reason: null,
+    });
+
+    // „Cofnij” oddaje dzień i powód sprzed przeniesienia
+    await toast.getByRole("button", { name: "Cofnij" }).click();
+    await expect.poll(sesja).toEqual(niezrobiony);
+    await expect(kafelek).toHaveAccessibleName(/niezrobiony$/);
+  });
+
+  test("zaplanowany bieg → „Zapisz wynik” z samopoczuciem → zrobiony bieg w bazie", async ({
+    page,
+  }, info) => {
+    const userId = await zalozKontoNawykow(page, info.project.name);
+    const dzis = dzisWarszawa();
+    await page.goto("/sport");
+    const web = page.getByTestId("web-sport");
+
+    await web.getByRole("button", { name: "Dodaj trening" }).click();
+    await page.getByRole("menuitem", { name: /^Zaplanuj trening/ }).click();
+    const plan = page.getByRole("dialog", { name: "Zaplanuj trening" });
+    await plan.getByRole("radio", { name: "Bieg", exact: true }).click();
+    await plan.getByRole("textbox", { name: "Dystans" }).fill("10");
+    await plan.getByRole("textbox", { name: "Tempo docelowe" }).fill("6:00");
+    await expect(plan.getByTestId("szacowany-czas")).toHaveText("1 h");
+    await plan.getByRole("radio", { name: "Dziś" }).click();
+    await plan.getByRole("textbox", { name: "Od", exact: true }).fill("00:00");
+    await plan.getByRole("button", { name: "Zaplanuj", exact: true }).click();
+    await expect(plan).toBeHidden();
+
+    await web.getByRole("region", { name: "Teraz", exact: true }).getByRole("button", { name: "Zapisz wynik" }).click();
+    const wynik = page.getByRole("dialog", { name: "Zapisz wynik: Spokojny" });
+    // Wartości z planu są wpisane na start
+    await expect(wynik.getByLabel("Dystans w kilometrach")).toHaveValue("10");
+    await wynik.getByLabel("Czas biegu").fill("58:00");
+    await expect(wynik.getByRole("table", { name: "Plan i wynik" })).toContainText("5:48 /km");
+    await wynik.getByRole("radio", { name: "6", exact: true }).click();
+    await wynik.getByRole("radio", { name: "Dobrze" }).click();
+    await wynik.getByRole("button", { name: "Zapisz wynik" }).click();
+    await expect(wynik).toBeHidden();
+    await expect(web.getByRole("region", { name: "Dziś zrobione" })).toContainText("5:48 /km");
+
+    const { data } = await adminClient()
+      .from("sport_sessions")
+      .select("start_local, end_local, completed, runs(distance_km, duration_s, difficulty, feeling)")
+      .eq("user_id", userId);
+    expect(data).toEqual([
+      {
+        start_local: `${dzis}T00:00:00`,
+        end_local: `${dzis}T00:58:00`,
+        completed: true,
+        runs: { distance_km: 10, duration_s: 3480, difficulty: 6, feeling: "good" },
+      },
+    ]);
   });
 
   test("„Nowy bieg” 10 km w 58:00 → tempo 5:48 → bieg w kalendarzu Sportu i głównym, karta biegu na Dziś", async ({
@@ -52,10 +156,10 @@ test.describe("sport (web)", () => {
     const web = page.getByTestId("web-sport");
 
     await web.getByRole("button", { name: "Dodaj trening" }).click();
-    await page.getByRole("button", { name: /^Bieg/ }).click();
+    await page.getByRole("menuitem", { name: /^Bieg/ }).click();
     const okno = page.getByRole("dialog", { name: "Nowy bieg" });
-    await okno.getByLabel("Dystans (km)").fill("10");
-    await okno.getByLabel("Czas", { exact: true }).fill("58:00");
+    await okno.getByRole("textbox", { name: "Dystans" }).fill("10");
+    await okno.getByRole("textbox", { name: "Czas" }).fill("58:00");
     await expect(okno.getByTestId("tempo")).toHaveText("5:48 /km");
     await okno.getByRole("button", { name: "Zapisz bieg" }).click();
     await expect(okno).toBeHidden();
@@ -63,14 +167,12 @@ test.describe("sport (web)", () => {
     // Kalendarz Sportu: wykonany bieg w dzisiejszej komórce
     await web.getByRole("radio", { name: "Kalendarz" }).click();
     await expect(
-      web.getByRole("button", {
-        name: `Spokojny, ${etykietaDnia(dzis)}`,
-        exact: true,
-      }),
+      web.getByTestId("kalendarz-sportu").getByRole("button", { name: `Spokojny, ${etykietaDnia(dzis)}, zrobiony` }),
     ).toBeVisible();
 
-    // Kalendarz główny: podgląd prowadzi do dymku biegu na /sport
+    // Kalendarz główny: dymek treningu prowadzi do dymku biegu na /sport
     await page.goto(`/kalendarz?widok=tydzien&data=${dzis}`);
+    await czekajNaSiatke(page);
     const podglad = page.getByRole("link", { name: /Spokojny/ });
     await expect(podglad).toBeVisible();
     await expect(podglad).toHaveAttribute(
@@ -78,8 +180,9 @@ test.describe("sport (web)", () => {
       new RegExp(`^/sport\\?miesiac=${dzis.slice(0, 7)}&wybrany=s:`),
     );
     await podglad.click();
-    await expect(page).toHaveURL(/\/sport\?miesiac=.*&wybrany=s:/);
-    await expect(page.getByRole("dialog", { name: "Spokojny" })).toBeVisible();
+    await page.getByRole("dialog", { name: "Trening Spokojny" }).getByRole("link", { name: "Przejdź do treningu" }).click();
+    await expect(page).toHaveURL(/\/sport\?miesiac=/);
+    await expect(page.getByRole("dialog", { name: "Spokojny", exact: true })).toBeVisible();
 
     // Dziś: karta „Bieg · tydz.” liczy dzisiejszy bieg
     await page.goto("/dzis");
@@ -88,12 +191,12 @@ test.describe("sport (web)", () => {
     ).toContainText("+10 km dziś");
   });
 
-  test("szablon „Push” → plan w kalendarzu → Rozpocznij → puste serie → ✓ → Zakończ → drugi start z wynikami w „Poprzednio”", async ({
+  test("szablon „Push” → plan w kalendarzu → wpis z seriami → Zapisz trening → podsumowanie → drugi wpis z „Poprzednio” i Anuluj", async ({
     page,
   }, info) => {
     const userId = await zalozKontoNawykow(page, info.project.name);
     const dzis = dzisWarszawa();
-    // Drugi start musi być innym wystąpieniem (jedna sesja na szablon i dzień), więc szablon ma też jutro
+    // Drugi wpis musi być innym wystąpieniem (jedna sesja na szablon i dzień), więc szablon ma też jutro
     const jutro = przesunDate(dzis, 1);
     await zasiejSzablon(userId, {
       name: "Push",
@@ -114,13 +217,9 @@ test.describe("sport (web)", () => {
     await page.goto("/sport");
     const web = page.getByTestId("web-sport");
     await web.getByRole("radio", { name: "Kalendarz" }).click();
-    await web
-      .getByRole("button", { name: `Push, ${etykietaDnia(dzis)}`, exact: true })
-      .click();
-    await page
-      .getByRole("dialog", { name: "Push" })
-      .getByRole("button", { name: "Rozpocznij" })
-      .click();
+    await web.getByTestId("kalendarz-sportu").getByRole("button", { name: `Push, ${etykietaDnia(dzis)}` }).click();
+    // Po 18:00 dzisiejszy trening trwa albo czeka na potwierdzenie i przycisk nazywa się inaczej
+    await page.getByRole("dialog", { name: "Push" }).getByRole("button", { name: /Zacznij trening|Zapisz wynik/ }).click();
     await expect(page).toHaveURL(/\/sport\/trening\/[0-9a-f-]+$/);
     const sesjaId = page.url().split("/").pop() ?? "";
 
@@ -138,16 +237,15 @@ test.describe("sport (web)", () => {
     await kg1.press("Enter");
     await powt1.fill("8");
     await powt1.press("Enter");
-    await trening.getByRole("button", { name: "Wyciskanie, seria 1 zrobiona" }).click();
     await kg2.fill("62,5");
     await kg2.press("Enter");
     await powt2.fill("8");
     await powt2.press("Enter");
-    await trening.getByRole("button", { name: "Wyciskanie, seria 2 zrobiona" }).click();
-    await expect(trening.getByTestId("serie")).toHaveText("2 / 3");
-    await expect(trening.getByTestId("objetosc")).toHaveText("980 kg");
+    const odczyt = trening.getByRole("region", { name: "Odczyt treningu" });
+    await expect(odczyt.getByRole("group", { name: "Serie wpisane" })).toContainText("2/3");
+    await expect(odczyt.getByRole("group", { name: "Objętość" })).toContainText("980");
 
-    // Zapisy serii idą w tle — czekamy, aż są w bazie, zanim zakończymy trening
+    // Serie zapisują się w tle już podczas wpisywania, a wpis jest szkicem do „Zapisz trening”
     await expect
       .poll(async () => {
         const { data } = await adminClient()
@@ -159,88 +257,138 @@ test.describe("sport (web)", () => {
       })
       .toEqual([60, 62.5]);
 
-    await trening.getByRole("button", { name: "Zakończ trening" }).click();
-    const okno = page.getByRole("dialog", { name: "Zakończyć trening?" });
-    await expect(okno).toContainText("1 nieodhaczona seria zostanie pominięta.");
+    await trening.getByRole("button", { name: "Zapisz trening" }).click();
+    const okno = page.getByRole("dialog", { name: "Zapisać trening?" });
+    await expect(okno).toContainText("Puste serie (1) nie zostaną zapisane.");
     await okno.getByRole("button", { name: "Zapisz trening" }).click();
-    await expect(page).toHaveURL(/\/sport\?miesiac=\d{4}-\d{2}$/);
 
-    // Drugi start: jutrzejsze wystąpienie z kalendarza Sportu
+    // Ten sam adres pokazuje podsumowanie, a w bazie trening zamyka dzisiejszy dzień planu
+    const podsumowanie = page.getByTestId("gym-summary");
+    await expect(podsumowanie.getByRole("row", { name: /Wyciskanie/ })).toContainText("62,5 × 8");
+    await expect(page).toHaveURL(new RegExp(`/sport/trening/${sesjaId}$`));
+    const { data: zapisany } = await adminClient()
+      .from("sport_sessions")
+      .select("start_local, completed, draft, template_date, gym_sets(id)")
+      .eq("id", sesjaId)
+      .single();
+    expect(zapisany).toMatchObject({ start_local: `${dzis}T18:00:00`, completed: true, draft: false, template_date: dzis });
+    expect(zapisany!.gym_sets).toHaveLength(2);
+
+    // Drugi wpis: jutrzejsze wystąpienie z kalendarza Sportu (jutro może być w następnym miesiącu)
+    await page.goto(`/sport?miesiac=${jutro.slice(0, 7)}`);
     await page.getByTestId("web-sport").getByRole("radio", { name: "Kalendarz" }).click();
-    await page
-      .getByTestId("web-sport")
-      .getByRole("button", {
-        name: `Push, ${etykietaDnia(jutro)}`,
-        exact: true,
-      })
-      .click();
-    await page
-      .getByRole("dialog", { name: "Push" })
-      .getByRole("button", { name: "Rozpocznij" })
-      .click();
+    await page.getByTestId("kalendarz-sportu").getByRole("button", { name: `Push, ${etykietaDnia(jutro)}` }).click();
+    await page.getByRole("dialog", { name: "Push" }).getByRole("button", { name: "Zacznij trening" }).click();
     await expect(page).toHaveURL(/\/sport\/trening\/[0-9a-f-]+$/);
     expect(page.url().split("/").pop()).not.toBe(sesjaId);
     // Next trzyma poprzednią trasę treningu ukrytą w DOM — bierzemy tylko widoczny ekran
     const drugi = page.getByTestId("gym").filter({ visible: true });
-    // Puste serie, a „Poprzednio” z pierwszego treningu; odhaczenie wpisuje wynik
+    // Puste serie, a „Poprzednio” z pierwszego treningu; klik kopiuje wynik
     await expect(drugi.getByLabel("Wyciskanie, seria 1, ciężar")).toHaveValue("");
-    await drugi.getByRole("button", { name: "Wyciskanie, seria 1 zrobiona" }).click();
-    await expect(drugi.getByLabel("Wyciskanie, seria 1, ciężar")).toHaveValue("60");
     await expect(drugi.getByRole("button", { name: /Wpisz poprzedni wynik 62,5 × 8/ })).toBeVisible();
+    await drugi.getByRole("button", { name: /Wpisz poprzedni wynik 60 × 8/ }).click();
+    await expect(drugi.getByLabel("Wyciskanie, seria 1, ciężar")).toHaveValue("60");
+
+    // „Anuluj” odrzuca szkic, a pierwszy trening zostaje
+    await drugi.getByRole("button", { name: "Anuluj" }).click();
+    await page.getByRole("alertdialog", { name: "Odrzucić trening?" }).getByRole("button", { name: "Odrzuć trening" }).click();
+    await expect(page).toHaveURL(/\/sport\?miesiac=\d{4}-\d{2}$/);
+    const { data: sesje } = await adminClient().from("sport_sessions").select("id").eq("user_id", userId);
+    expect(sesje).toEqual([{ id: sesjaId }]);
   });
 
-  test("„Usuń” wystąpienie szablonu → znika, także po odświeżeniu", async ({
+  test("„Dodaj trening” z szablonu trafia w plan przeniesiony na dziś, bez drugiego treningu", async ({ page }, info) => {
+    const userId = await zalozKontoNawykow(page, info.project.name);
+    const admin = adminClient();
+    const dzis = dzisWarszawa();
+    const wczoraj = przesunDate(dzis, -1);
+    // Szablon bez dni: jedynym treningiem jest plan z wczoraj przeniesiony na dziś
+    const { id: szablonId, cwiczenia } = await zasiejSzablon(userId, {
+      name: "Push",
+      weekdays: [],
+      cwiczenia: [{ name: "Wyciskanie", sets: 2, reps: "8" }],
+    });
+    const { data: plan, error } = await admin
+      .from("sport_sessions")
+      .insert({
+        user_id: userId,
+        type: "gym",
+        title: "Push",
+        start_local: `${dzis}T00:00:00`,
+        end_local: `${dzis}T01:30:00`,
+        template_id: szablonId,
+        template_date: wczoraj,
+      })
+      .select("id")
+      .single();
+    expect(error).toBeNull();
+    const { error: bladSerii } = await admin.from("gym_sets").insert(
+      [1, 2].map((nr) => ({ user_id: userId, session_id: plan!.id, exercise_id: cwiczenia["Wyciskanie"], exercise_position: 1, set_no: nr })),
+    );
+    expect(bladSerii).toBeNull();
+
+    await page.goto("/sport");
+    await page.getByTestId("web-sport").getByRole("button", { name: "Dodaj trening" }).click();
+    await page.getByRole("menuitem", { name: "Push", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/sport/trening/${plan!.id}$`));
+
+    const trening = page.getByTestId("gym");
+    await trening.getByLabel("Wyciskanie, seria 1, ciężar").fill("60");
+    await trening.getByLabel("Wyciskanie, seria 1, powtórzenia").fill("8");
+    await trening.getByRole("button", { name: "Zapisz trening" }).click();
+    await page.getByRole("dialog", { name: "Zapisać trening?" }).getByRole("button", { name: "Zapisz trening" }).click();
+    await expect(page.getByTestId("gym-summary")).toBeVisible();
+
+    const { data: sesje } = await admin
+      .from("sport_sessions")
+      .select("id, completed, draft, template_date")
+      .eq("template_id", szablonId);
+    expect(sesje).toEqual([{ id: plan!.id, completed: true, draft: false, template_date: wczoraj }]);
+  });
+
+  test("„Usuń trening” z planu → wystąpienie szablonu znika, także po odświeżeniu", async ({
     page,
   }, info) => {
     const userId = await zalozKontoNawykow(page, info.project.name);
-    const dzis = dzisWarszawa();
+    const jutro = przesunDate(dzisWarszawa(), 1);
     const { id: szablonId } = await zasiejSzablon(userId, {
       name: "Push",
-      weekdays: [dzienTygodnia(dzis)],
+      weekdays: [dzienTygodnia(jutro)],
       cwiczenia: [{ name: "Wyciskanie", sets: 3, reps: "8" }],
     });
 
-    await page.goto("/sport");
+    await page.goto(`/sport?miesiac=${jutro.slice(0, 7)}`);
     const web = page.getByTestId("web-sport");
     await web.getByRole("radio", { name: "Kalendarz" }).click();
-    const plan = web.getByRole("button", {
-      name: `Push, ${etykietaDnia(dzis)}`,
-      exact: true,
-    });
+    const plan = web.getByTestId("kalendarz-sportu").getByRole("button", { name: `Push, ${etykietaDnia(jutro)}` });
     await plan.click();
-    await page
-      .getByRole("dialog", { name: "Push" })
-      .getByRole("button", { name: "Usuń" })
-      .click();
-    const potwierdzenie = page.getByRole("alertdialog", {
-      name: "Usunąć trening?",
-    });
-    await potwierdzenie.getByRole("button", { name: "Usuń" }).click();
-    await expect(potwierdzenie).toBeHidden();
+    await page.getByRole("dialog", { name: "Push" }).getByRole("button", { name: "Zmień termin" }).click();
+    await page.getByRole("button", { name: "Usuń trening" }).click();
     await expect(plan).toBeHidden();
 
-    // Pominięcie jest zapisane, więc po odświeżeniu wystąpienie nie wraca
+    // Usunięcie czeka 6 s na „Cofnij”, potem jest zapisane i po odświeżeniu wystąpienie nie wraca
     await expect
-      .poll(async () => {
-        const { data } = await adminClient()
-          .from("template_skips")
-          .select("date")
-          .eq("template_id", szablonId);
-        return (data ?? []).map((s) => s.date);
-      })
-      .toEqual([dzis]);
+      .poll(
+        async () => {
+          const { data } = await adminClient()
+            .from("template_skips")
+            .select("date")
+            .eq("template_id", szablonId);
+          return (data ?? []).map((s) => s.date);
+        },
+        { timeout: 15_000 },
+      )
+      .toEqual([jutro]);
     await page.reload();
-    await expect(
-      web.getByRole("heading", { name: "Sport", level: 1 }),
-    ).toBeVisible();
     await web.getByRole("radio", { name: "Kalendarz" }).click();
+    await expect(web.getByTestId("kalendarz-sportu")).toBeVisible();
     await expect(plan).toBeHidden();
   });
 
-  test("„Nowy wpis” w kalendarzu → Bieg otwiera okno biegu, Siłownia pusty trening", async ({
+  test("„Nowy wpis” w kalendarzu → Bieg otwiera okno biegu, Siłownia okno planu, a w minionym dniu wpis", async ({
     page,
   }, info) => {
-    await zalozKontoNawykow(page, info.project.name);
+    const userId = await zalozKontoNawykow(page, info.project.name);
     const tydzien = `/kalendarz?widok=tydzien&data=${WTOREK}`;
     await page.goto(tydzien);
 
@@ -254,17 +402,29 @@ test.describe("sport (web)", () => {
       new RegExp(`/sport\\?nowy=bieg&data=${WTOREK}&godzina=10:00`),
     );
     const okno = page.getByRole("dialog", { name: "Nowy bieg" });
-    await expect(
-      okno.getByRole("button", { name: "Start", exact: true }),
-    ).toContainText("10:00");
+    await expect(okno.getByRole("textbox", { name: "Start" })).toHaveValue("10:00");
     await okno.getByRole("button", { name: "Anuluj" }).click();
 
-    await page.goto(tydzien);
-    await kliknijSlot(page, WTOREK, 600);
-    await page
-      .getByRole("dialog", { name: "Nowy wpis" })
-      .getByRole("link", { name: /Siłownia/ })
-      .click();
+    // Tydzień naprzód i wstecz od dziś: pierwszy slot jest zawsze w przyszłości, drugi zawsze miniony
+    const silowniaZeSlotu = async (dzien: string) => {
+      await page.goto(`/kalendarz?widok=tydzien&data=${dzien}`);
+      await kliknijSlot(page, dzien, 600);
+      await page
+        .getByRole("dialog", { name: "Nowy wpis" })
+        .getByRole("link", { name: /Siłownia/ })
+        .click();
+    };
+    await silowniaZeSlotu(przesunDate(dzisWarszawa(), 7));
+    const plan = page.getByRole("dialog", { name: "Zaplanuj trening" });
+    await expect(plan.getByRole("textbox", { name: "Od", exact: true })).toHaveValue("10:00");
+    await expect(page).toHaveURL(/\/sport\?miesiac=/);
+    const { count } = await adminClient()
+      .from("sport_sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId);
+    expect(count).toBe(0);
+
+    await silowniaZeSlotu(przesunDate(dzisWarszawa(), -7));
     await expect(page).toHaveURL(/\/sport\/trening\/[0-9a-f-]+$/);
     await expect(
       page

@@ -14,7 +14,9 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { formatMoney } from "@/features/pages/fields";
 import {
   SPORT_COLOR,
+  SPORT_STATUS_LABEL,
   sportItemHref,
+  sportStatus,
   type SportItem,
 } from "@/features/sport/model";
 import type { OccStatus, TodayBlock } from "@/features/today/status-model";
@@ -92,6 +94,8 @@ export function TimeGrid({
   renewals = [],
   openRenewalKey = null,
   onRenewalClick,
+  openSportKey = null,
+  onSportClick,
   timeZone,
   blockMin = 60,
 }: {
@@ -123,6 +127,9 @@ export function TimeGrid({
   renewals?: RenewalItem[];
   openRenewalKey?: string | null;
   onRenewalClick?: (item: RenewalItem, anchorEl: HTMLElement) => void;
+  // Klik w trening otwiera jego dymek (rodzic); bez tego wpis jest zwykłym linkiem na /sport
+  openSportKey?: string | null;
+  onSportClick?: (item: SportItem, e: React.MouseEvent) => void;
   // Strefa profilu do etykiety „GMT+1” w rogu siatki
   timeZone?: string;
   // Domyślna długość nowego bloku (duch pod kursorem)
@@ -601,6 +608,8 @@ export function TimeGrid({
                     const kompakt = wysokosc < 34;
                     const ciasny = czas < 30;
                     const kolor = odcien(SPORT_COLOR);
+                    const statusTreningu = sportStatus(i, { today, nowMin: nowMinutes });
+                    const niezrobiony = statusTreningu === "missed";
                     return (
                       <div
                         key={i.key}
@@ -617,30 +626,35 @@ export function TimeGrid({
                         }}
                       >
                         {/* Link (nie przycisk): kolumna nie zaczyna na nim przeciągania, a klik
-                            otwiera dymek treningu na /sport. Trening (.ev.wo): białe tło, przerywana ramka
+                            otwiera dymek treningu. Trening (.ev.wo): białe tło, przerywana ramka
                             w kolorze Sportu i ikona aktywności; wykonany wyblakły jak zrobiony blok */}
                         <Link
                           href={sportItemHref(i)}
+                          data-sport-key={i.key}
+                          aria-haspopup="dialog"
+                          aria-expanded={openSportKey === i.key}
+                          onClick={(e) => onSportClick?.(i, e)}
                           data-planned={i.planned || undefined}
+                          data-status={statusTreningu}
                           draggable={false}
                           title={`${i.title} ${godzinyTreningu}`}
-                          aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyTreningu}, ${i.planned ? "Zaplanowane" : "Zrobione"}, trening`}
-                          className={`box-border flex h-full w-full flex-col items-stretch gap-px overflow-hidden rounded-[6px] bg-background px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${i.planned ? "" : " opacity-[.72]"}`}
+                          aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyTreningu}, ${SPORT_STATUS_LABEL[statusTreningu]}, trening`}
+                          className={`box-border flex h-full w-full flex-col items-stretch gap-px overflow-hidden rounded-[6px] bg-background px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${statusTreningu === "done" || niezrobiony ? " opacity-[.72]" : ""}`}
                           style={{
-                            border: `1px dashed ${SPORT_COLOR}`,
-                            color: kolor.tekst,
+                            // Niezrobiony: szary jak niezrobiony blok, z ×
+                            border: `1px dashed ${niezrobiony ? "#a1a1aa" : SPORT_COLOR}`,
+                            color: niezrobiony ? "#52525b" : kolor.tekst,
                             ...(ciasny
                               ? { borderTopWidth: 0, borderBottomWidth: 0 }
                               : {}),
                           }}
                         >
                           <span className="flex min-w-0 items-center gap-[5px] text-xs leading-4 font-semibold whitespace-nowrap">
-                            <Activity
-                              size={11}
-                              strokeWidth={2.5}
-                              aria-hidden="true"
-                              className="flex-none"
-                            />
+                            {niezrobiony ? (
+                              <X size={11} strokeWidth={3} color="#b42318" aria-hidden="true" className="flex-none" />
+                            ) : (
+                              <Activity size={11} strokeWidth={2.5} aria-hidden="true" className="flex-none" />
+                            )}
                             <span className="min-w-0 truncate">{i.title}</span>
                           </span>
                           {wysokosc >= 40 && (

@@ -1,11 +1,14 @@
 // Liczby ekranu szczegółów ćwiczenia: sesje, miary wykresu, rekordy i cel na następny trening.
-// Rozgrzewka (W) nie liczy się nigdzie; drop set (D) tylko do objętości.
+// Rozgrzewka (W) nie liczy się nigdzie (tylko widać ją w historii). Drop set (D) wchodzi do objętości i sum (powtórzenia,
+// czas, dystans), ale nie do 1RM, najcięższej serii, najlepszych powtórzeń ani serii roboczych.
+import type { Readout } from "./stats-model";
 import {
   effectiveKg,
   epley1rm,
   firstReps,
   formatDuration,
   formatKg,
+  formatSet,
   formatVolume,
   isBodyweightKind,
   recordSetIds,
@@ -24,15 +27,24 @@ export type ExerciseSession = {
   best: GymSetRow | null; // seria z tym 1RM
   heaviest: { set: GymSetRow; kg: number } | null;
   mostReps: GymSetRow | null;
+  mostRepsKg: number; // ciężar tej serii (efektywny), przy remisie powtórzeń wygrywa cięższa
+  reps: number | null; // najwięcej powtórzeń w serii roboczej
+  totalReps: number; // powtórzenia serii bez rozgrzewki
   volume: number; // kg × powt.
   longestS: number | null;
   totalS: number;
   longestKm: number | null;
   totalKm: number;
-  record: boolean; // seria z rekordem ciężaru (jak w dzienniku)
+  record: boolean; // seria z rekordem ciężaru (jak w dzienniku); bez ciężaru: rekord powtórzeń
+  note: string | null;
+  shown: GymSetRow[]; // do historii: zrobione serie z rozgrzewką (R) i drop setami
 };
 
-type Sesje = (HistorySession & { title: string })[];
+type Sesje = (HistorySession & { title: string; note?: string | null })[];
+
+// Ćwiczenie z masą ciała bez wagi w profilu nie ma kilogramów: liczy się po powtórzeniach jak „bw”
+export const calcKind = (kind: ExerciseKind, weightKg: number | null): ExerciseKind =>
+  kind === "wbw" && weightKg === null ? "bw" : kind;
 
 const naj = (liczby: (number | null)[]) => {
   const l = liczby.filter((x): x is number => x !== null);
@@ -61,18 +73,25 @@ export function exerciseSessions(
       )
       .sort((a, b) => a.set_no - b.set_no);
     if (sets.length === 0) continue;
+    const shown = h.sets
+      .filter((s) => s.exercise_id === exerciseId && s.done && ((s.reps ?? 0) >= 1 || s.duration_s !== null || s.distance_km !== null))
+      .sort((a, b) => a.set_no - b.set_no);
     const working = sets.filter((s) => s.set_type !== "D");
     let rm: number | null = null;
     let best: GymSetRow | null = null;
     let heaviest: ExerciseSession["heaviest"] = null;
     let mostReps: GymSetRow | null = null;
+    let mostRepsKg = -1;
     let volume = 0;
     for (const s of sets) {
       const kg = effectiveKg(s.weight_kg, bw, profileWeight);
       if (kg !== null && s.reps !== null) volume += kg * s.reps;
       if (s.set_type === "D" || (s.reps ?? 0) < 1) continue;
       const powt = s.reps as number;
-      if (mostReps === null || powt > (mostReps.reps as number)) mostReps = s;
+      if (mostReps === null || powt > (mostReps.reps as number) || (powt === mostReps.reps && (kg ?? -1) > mostRepsKg)) {
+        mostReps = s;
+        mostRepsKg = kg ?? -1;
+      }
       if (kg === null) continue;
       if (heaviest === null || kg > heaviest.kg || (kg === heaviest.kg && powt > (heaviest.set.reps as number)))
         heaviest = { set: s, kg };
@@ -92,45 +111,94 @@ export function exerciseSessions(
       best,
       heaviest,
       mostReps,
+      mostRepsKg,
+      reps: mostReps?.reps ?? null,
+      totalReps: sets.reduce((a, s) => a + (s.reps ?? 0), 0),
       volume,
       longestS: naj(working.map((s) => s.duration_s)),
       totalS: sets.reduce((a, s) => a + (s.duration_s ?? 0), 0),
       longestKm: naj(working.map((s) => s.distance_km)),
       totalKm: sets.reduce((a, s) => a + (s.distance_km ?? 0), 0),
       record: h.sets.some((s) => rekordowe.has(s.id)),
+      note: h.note?.trim() || null,
+      shown,
     });
   }
-  return wynik.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  wynik.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+  // Bez kilogramów rekord to więcej powtórzeń niż we wszystkich wcześniejszych treningach
+  if (kind === "bw") {
+    let max = 0;
+    wynik.forEach((s, i) => {
+      s.record = i > 0 && (s.reps ?? 0) > max;
+      max = Math.max(max, s.reps ?? 0);
+    });
+  }
+  return wynik;
+}
+
+export type Range = "3m" | "6m" | "all";
+
+// Dzień sprzed n miesięcy (31.05 − 3 mies. = 28.02), jak odejmowanie w kalendarzu
+function monthsAgo(day: string, n: number): string {
+  const [r, m, d] = day.split("-").map(Number);
+  const koniec = new Date(Date.UTC(r, m - 1 - n + 1, 0));
+  const dzien = Math.min(d, koniec.getUTCDate());
+  return `${koniec.getUTCFullYear()}-${String(koniec.getUTCMonth() + 1).padStart(2, "0")}-${String(dzien).padStart(2, "0")}`;
+}
+
+// Treningi z wybranego zakresu (po datach, od dziś wstecz); „Wszystko” bez przycinania
+export function inRange(sessions: ExerciseSession[], today: string, range: Range): ExerciseSession[] {
+  if (range === "all") return sessions;
+  const od = monthsAgo(today, range === "3m" ? 3 : 6);
+  return sessions.filter((s) => s.day > od);
 }
 
 export type Metric = {
   key: string;
   label: string;
-  unit: string; // opis pod dużą liczbą
+  unit: string; // nagłówek nad dużą liczbą wykresu
+  u: string; // jednostka przy dużej liczbie („kg”, „km”, „powt.”; czas bez)
   value: (s: ExerciseSession) => number | null;
-  format: (v: number) => string;
+  bare: (v: number) => string; // sama liczba, bez jednostki
+  format: (v: number) => string; // z jednostką
 };
 
 const jedenPo = (v: number) => v.toFixed(1).replace(".", ",");
-const km = (v: number) => `${formatKg(Math.round(v * 100) / 100)} km`;
-const kgTxt = (v: number) => `${formatKg(Math.round(v * 100) / 100)} kg`;
+const liczbaCalk = (v: number) => (Number.isInteger(v) ? String(v) : jedenPo(v));
+const setne = (v: number) => formatKg(Math.round(v * 100) / 100);
+const km = (v: number) => `${setne(v)} km`;
+const kgTxt = (v: number) => `${setne(v)} kg`;
+const metric = (key: string, label: string, unit: string, u: string, value: Metric["value"], bare: Metric["bare"]): Metric => ({
+  key,
+  label,
+  unit,
+  u,
+  value,
+  bare,
+  format: (v) => (u ? `${bare(v)} ${u}` : bare(v)),
+});
 
-// Miary wykresu zależnie od rodzaju ćwiczenia
+// Miary wykresu zależnie od rodzaju ćwiczenia; bez ciężaru (masa ciała) tylko powtórzenia, bez 1RM
 export function metrics(kind: ExerciseKind): Metric[] {
   if (kind === "dur")
     return [
-      { key: "longestS", label: "Najdłuższa seria", unit: "najdłuższa seria", value: (s) => s.longestS, format: formatDuration },
-      { key: "totalS", label: "Łączny czas", unit: "łączny czas ostatniego treningu", value: (s) => s.totalS || null, format: formatDuration },
+      metric("longestS", "Najdłuższa seria", "najdłuższa seria", "", (s) => s.longestS, formatDuration),
+      metric("totalS", "Łączny czas", "łączny czas ostatniego treningu", "", (s) => s.totalS || null, formatDuration),
     ];
   if (kind === "dist")
     return [
-      { key: "longestKm", label: "Najdłuższy dystans", unit: "najdłuższy dystans", value: (s) => s.longestKm, format: km },
-      { key: "totalKm", label: "Dystans", unit: "dystans ostatniego treningu", value: (s) => s.totalKm || null, format: km },
+      metric("longestKm", "Najdłuższy dystans", "najdłuższy dystans", "km", (s) => s.longestKm, setne),
+      metric("totalKm", "Dystans", "dystans ostatniego treningu", "km", (s) => s.totalKm || null, setne),
+    ];
+  if (kind === "bw")
+    return [
+      metric("reps", "Najwięcej powtórzeń", "najwięcej powtórzeń", "powt.", (s) => s.reps, liczbaCalk),
+      metric("totalReps", "Powtórzenia", "powtórzenia ostatniego treningu", "powt.", (s) => s.totalReps || null, liczbaCalk),
     ];
   return [
-    { key: "rm", label: "Szac. 1RM", unit: "szacowany 1RM", value: (s) => s.rm, format: (v) => `${jedenPo(v)} kg` },
-    { key: "heaviest", label: "Najcięższa seria", unit: "najcięższa seria", value: (s) => s.heaviest?.kg ?? null, format: kgTxt },
-    { key: "volume", label: "Objętość", unit: "objętość ostatniego treningu", value: (s) => s.volume || null, format: (v) => `${formatVolume(v)} kg` },
+    metric("rm", "Szac. 1RM", "szacowany 1RM", "kg", (s) => s.rm, jedenPo),
+    metric("heaviest", "Najcięższa seria", "najcięższa seria", "kg", (s) => s.heaviest?.kg ?? null, setne),
+    metric("volume", "Objętość", "objętość ostatniego treningu", "kg", (s) => s.volume || null, formatVolume),
   ];
 }
 
@@ -139,12 +207,13 @@ export type ExerciseRecord = { label: string; value: string; day: string; fresh:
 // Najlepsze wyniki z datą pierwszego osiągnięcia; „nowy” = z ostatniego treningu
 export function exerciseRecords(sessions: ExerciseSession[], kind: ExerciseKind): ExerciseRecord[] {
   const ostatni = sessions.at(-1)?.id;
-  const rekord = (label: string, value: (s: ExerciseSession) => number | null, opis: (s: ExerciseSession, v: number) => string): ExerciseRecord[] => {
+  // `remis`: przy równej wartości wygrywa większa liczba, a przy równej też późniejszy trening
+  const rekord = (label: string, value: (s: ExerciseSession) => number | null, opis: (s: ExerciseSession, v: number) => string, remis?: (s: ExerciseSession) => number): ExerciseRecord[] => {
     let s: ExerciseSession | null = null;
     let max = 0;
     for (const x of sessions) {
       const v = value(x);
-      if (v !== null && v > max) {
+      if (v !== null && (v > max || (remis && v === max && s && remis(x) >= remis(s)))) {
         s = x;
         max = v;
       }
@@ -153,6 +222,12 @@ export function exerciseRecords(sessions: ExerciseSession[], kind: ExerciseKind)
   };
   const bw = isBodyweightKind(kind);
   const seria = (s: GymSetRow) => `${formatKg(s.weight_kg, bw)} × ${s.reps}`;
+  if (kind === "bw")
+    return [
+      // Bez ciężaru przy remisie decyduje już tylko późniejszy trening
+      ...rekord("Najwięcej powtórzeń", (s) => s.reps, (_, v) => `${v} powt.`, () => 0),
+      ...rekord("Powtórzenia w treningu", (s) => s.totalReps, (_, v) => `${v} powt.`),
+    ];
   if (kind === "dur")
     return [
       ...rekord("Najdłuższa seria", (s) => s.longestS, (_, v) => formatDuration(v)),
@@ -167,7 +242,7 @@ export function exerciseRecords(sessions: ExerciseSession[], kind: ExerciseKind)
   return [
     ...rekord("Szacowany 1RM", (s) => s.rm, (_, v) => kgTxt(v)),
     ...rekord("Najcięższa seria", (s) => s.heaviest?.kg ?? null, (s) => seria((s.heaviest as NonNullable<ExerciseSession["heaviest"]>).set)),
-    ...rekord("Najwięcej powtórzeń", (s) => s.mostReps?.reps ?? null, (s) => seria(s.mostReps as GymSetRow)),
+    ...rekord("Najwięcej powtórzeń", (s) => s.mostReps?.reps ?? null, (s) => seria(s.mostReps as GymSetRow), (s) => s.mostRepsKg),
     ...rekord("Objętość treningu", (s) => s.volume, (_, v) => `${formatVolume(v)} kg`),
   ];
 }
@@ -195,4 +270,87 @@ export function nextGoal(
     last: opis(s.weight_kg, powt),
     change: wiecejKg ? "+2,5 kg" : "+1 powtórzenie",
   };
+}
+
+
+const dm = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`;
+// „sierpnia” (dopełniacz, jak w „od sierpnia”)
+const miesiacOd = (d: string) =>
+  new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", timeZone: "UTC" })
+    .formatToParts(new Date(`${d}T00:00:00Z`))
+    .find((p) => p.type === "month")?.value ?? "";
+
+// Odczyt nad wykresem: liczby z ostatniego treningu (znaczek zmiany względem poprzedniego, gdy jest) i postęp od
+// pierwszego. `kind` decyduje o liczbach (bez ciężaru tylko powtórzenia), `setKind` o zapisie serii.
+export function exerciseReadouts(sessions: ExerciseSession[], kind: ExerciseKind, setKind: ExerciseKind): Readout[] {
+  const last = sessions.at(-1);
+  if (!last) return [];
+  const prev = sessions.length > 1 ? sessions[sessions.length - 2] : undefined;
+  const first = sessions[0];
+
+  // Znaczek: różnica (abs) albo procent (pct) względem poprzedniego; bez poprzedniej liczby go nie ma
+  const znaczek = (cur: number | null, was: number | null | undefined, tekst: (v: number) => string, jak: "abs" | "pct"): Readout["tri"] => {
+    if (!prev || cur === null || was === null || was === undefined || (jak === "pct" && was <= 0)) return undefined;
+    // Kierunek z różnicy zaokrąglonej do zapisu na ekranie: bez „+0,0”
+    const roznica = tekst(cur) === tekst(was) ? 0 : cur - was;
+    const dir = roznica > 0 ? "up" : roznica < 0 ? "dn" : "eq";
+    const ile = jak === "pct" ? `${Math.max(1, Math.round((Math.abs(cur - was) / was) * 100))}%` : tekst(Math.abs(roznica));
+    return {
+      dir,
+      h: dir === "eq" ? `Tyle samo co ${dm(prev.day)}` : `${dir === "up" ? "+" : ""}${ile} ${dir === "up" ? "więcej" : "mniej"} niż ${dm(prev.day)}`,
+      d: `${dm(prev.day)}: ${tekst(was)}, ${dm(last.day)}: ${tekst(cur)}.`,
+    };
+  };
+  const bezPoprzedniego = prev ? undefined : "pierwszy trening";
+  const poprzednio = (v: number | null | undefined, tekst: (x: number) => string) => (prev && v != null ? `${dm(prev.day)}: ${tekst(v)}` : (bezPoprzedniego ?? ""));
+  const postep = (od: number | null | undefined, doo: number | null | undefined, bare: (v: number) => string, u: string, opis: string): Readout[] => {
+    if (sessions.length < 2 || od == null || doo == null) return [];
+    const roznica = Math.round((doo - od) * 100) / 100;
+    const zero = bare(Math.abs(roznica)) === bare(0);
+    return [
+      {
+        k: `Postęp od ${miesiacOd(first.day)}`,
+        v: zero ? bare(0) : `${roznica > 0 ? "+" : "−"}${bare(Math.abs(roznica))}`,
+        u,
+        sub: `${opis}: ${bare(od)} → ${bare(doo)}${u ? ` ${u}` : ""}`,
+      },
+    ];
+  };
+  const dataSub = `${dm(last.day)}${last.record ? " · rekord" : ""}`;
+
+  if (kind === "bw")
+    return [
+      { k: "Najwięcej powtórzeń", v: last.reps === null ? "—" : String(last.reps), u: last.reps === null ? "" : "powt.", sub: dataSub, tri: znaczek(last.reps, prev?.reps, (v) => `${v} powt.`, "abs") },
+      { k: "Powtórzenia ostatnio", v: String(last.totalReps), u: "powt.", sub: poprzednio(prev?.totalReps, (v) => `${v} powt.`), tri: znaczek(last.totalReps, prev?.totalReps, (v) => `${v} powt.`, "abs") },
+      ...postep(first.reps, last.reps, String, "powt.", "najwięcej powtórzeń"),
+    ];
+  if (kind === "dur")
+    return [
+      { k: "Najdłuższa seria", v: last.longestS === null ? "—" : formatDuration(last.longestS), u: "", sub: dataSub, tri: znaczek(last.longestS, prev?.longestS, formatDuration, "abs") },
+      { k: "Łączny czas ostatnio", v: formatDuration(last.totalS), u: "", sub: poprzednio(prev?.totalS, formatDuration), tri: znaczek(last.totalS, prev?.totalS, formatDuration, "abs") },
+      ...postep(first.longestS, last.longestS, formatDuration, "", "najdłuższa seria"),
+    ];
+  if (kind === "dist")
+    return [
+      { k: "Najdłuższy dystans", v: last.longestKm === null ? "—" : setne(last.longestKm), u: last.longestKm === null ? "" : "km", sub: dataSub, tri: znaczek(last.longestKm, prev?.longestKm, km, "abs") },
+      { k: "Dystans ostatnio", v: setne(last.totalKm), u: "km", sub: poprzednio(prev?.totalKm, km), tri: znaczek(last.totalKm, prev?.totalKm, km, "abs") },
+      ...postep(first.longestKm, last.longestKm, setne, "km", "najdłuższy dystans"),
+    ];
+  return [
+    {
+      k: "Szac. 1RM",
+      v: last.rm === null ? "—" : jedenPo(last.rm),
+      u: last.rm === null ? "" : "kg",
+      sub: last.best ? `z serii ${formatSet(last.best, setKind)}` : "",
+      tri: znaczek(last.rm, prev?.rm, (v) => `${jedenPo(v)} kg`, "abs"),
+    },
+    {
+      k: "Najlepsza seria",
+      v: last.heaviest ? (formatSet(last.heaviest.set, setKind) ?? "—") : "—",
+      u: "",
+      sub: dataSub,
+    },
+    { k: "Objętość ostatnio", v: formatVolume(last.volume), u: "kg", sub: poprzednio(prev?.volume, (v) => `${formatVolume(v)} kg`), tri: znaczek(last.volume, prev?.volume, (v) => `${formatVolume(v)} kg`, "pct") },
+    ...postep(first.heaviest?.kg, last.heaviest?.kg, setne, "kg", "najcięższa seria"),
+  ];
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { exerciseRecords, exerciseSessions, nextGoal } from "./exercise-stats";
+import { calcKind, exerciseReadouts, exerciseRecords, exerciseSessions, inRange, metrics, nextGoal } from "./exercise-stats";
 import { seriaTreningu } from "./gym-test-data";
 import type { GymSetRow } from "./model";
 
@@ -74,3 +74,61 @@ describe("liczby ćwiczenia", () => {
     expect(exerciseSessions([sesja("c", "2026-11-05", [seria("c1", 1, 60, null)])], "e", "wr", null)).toEqual([]);
   });
 });
+
+describe("zakres, rodzaje i odczyt", () => {
+  const dzien = (id: string, day: string, serie: [number | null, number][]) =>
+    sesja(id, day, serie.map(([kg, r], i) => seria(`${id}${i}`, i + 1, kg, r)));
+  const dane = [
+    dzien("a", "2026-08-10", [[60, 6]]),
+    dzien("b", "2026-10-15", [[65, 6], [67.5, 5]]),
+    dzien("c", "2026-11-12", [[70, 6], [72.5, 5]]),
+  ];
+  const sesje = exerciseSessions(dane, "e", "wr", null);
+
+  it("zakres po datach: 3 mies., 6 mies., wszystko", () => {
+    expect(inRange(sesje, "2026-11-17", "3m").map((s) => s.id)).toEqual(["b", "c"]);
+    expect(inRange(sesje, "2026-11-17", "6m").map((s) => s.id)).toEqual(["a", "b", "c"]);
+    expect(inRange(sesje, "2027-06-01", "all")).toHaveLength(3);
+    expect(inRange(sesje, "2027-06-01", "6m")).toEqual([]);
+  });
+
+  it("masa ciała bez wagi liczy się po powtórzeniach, bez 1RM i kilogramów", () => {
+    expect(calcKind("wbw", null)).toBe("bw");
+    expect(calcKind("wbw", 72)).toBe("wbw");
+    expect(calcKind("dur", null)).toBe("dur");
+    expect(metrics("bw").map((m) => m.key)).toEqual(["reps", "totalReps"]);
+    expect(metrics("wr").map((m) => m.key)).toEqual(["rm", "heaviest", "volume"]);
+    const pompki = exerciseSessions([dzien("a", "2026-11-05", [[null, 10]]), dzien("b", "2026-11-12", [[null, 12], [null, 8]])], "e", "bw", 72);
+    expect(pompki.map((s) => [s.reps, s.totalReps, s.record])).toEqual([[10, 10, false], [12, 20, true]]);
+    expect(exerciseRecords(pompki, "bw").map((r) => [r.label, r.value, r.fresh])).toEqual([
+      ["Najwięcej powtórzeń", "12 powt.", true],
+      ["Powtórzenia w treningu", "20 powt.", true],
+    ]);
+    const remis = exerciseSessions([dzien("a", "2026-11-05", [[null, 12]]), dzien("b", "2026-11-12", [[null, 12]])], "e", "bw", 72);
+    expect(exerciseRecords(remis, "bw")[0]).toMatchObject({ value: "12 powt.", day: "2026-11-12" });
+  });
+
+  it("odczyt ze znaczkami do poprzedniego treningu i postępem od pierwszego", () => {
+    const r = exerciseReadouts(sesje, "wr", "wr");
+    expect(r.map((x) => x.k)).toEqual(["Szac. 1RM", "Najlepsza seria", "Objętość ostatnio", "Postęp od sierpnia"]);
+    expect(r[0]).toMatchObject({ v: "84,5", u: "kg", sub: "z serii 72,5 × 5" });
+    expect(r[0].tri).toMatchObject({ dir: "up", h: "+5,5 kg więcej niż 15.10" });
+    expect(r[1]).toMatchObject({ v: "72,5 × 5", sub: "12.11 · rekord" });
+    expect(r[3]).toMatchObject({ v: "+12,5", u: "kg", sub: "najcięższa seria: 60 → 72,5 kg" });
+  });
+
+  it("jeden trening: bez znaczków i bez postępu", () => {
+    const r = exerciseReadouts(sesje.slice(0, 1), "wr", "wr");
+    expect(r.map((x) => x.k)).toEqual(["Szac. 1RM", "Najlepsza seria", "Objętość ostatnio"]);
+    expect(r.some((x) => x.tri)).toBe(false);
+  });
+
+  it("masa ciała: odczyt tylko z powtórzeń", () => {
+    const pompki = exerciseSessions([dzien("a", "2026-11-05", [[null, 10]]), dzien("b", "2026-11-12", [[null, 12]])], "e", "bw", 72);
+    const r = exerciseReadouts(pompki, "bw", "bw");
+    expect(r.map((x) => x.k)).toEqual(["Najwięcej powtórzeń", "Powtórzenia ostatnio", "Postęp od listopada"]);
+    expect(r[0]).toMatchObject({ v: "12", u: "powt." });
+    expect(r.some((x) => `${x.v}${x.u}${x.sub}`.includes("kg"))).toBe(false);
+  });
+});
+

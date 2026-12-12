@@ -9,11 +9,12 @@ import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import type { Busy } from "@/features/today/slots-model";
-import { loadCalendar, loadCalendarProfile } from "./load-calendar";
+import { sportStatus } from "@/features/sport/model";
+import { loadCalendar, loadCalendarProfile, minutesNow } from "./load-calendar";
 import { addDays } from "./view-range";
 import { loadOccurrence } from "./load-occurrence";
 import { planScopeChange, type BlockPatch, type Scope } from "./scope";
-import { changeOccurrenceSchema, createBlockSchema } from "./schemas";
+import { changeOccurrenceSchema, createBlockSchema, isoDateSchema } from "./schemas";
 import { normalizeSeriesStart } from "./series-start";
 import { expandOccurrences, type Recurrence } from "./occurrences";
 
@@ -447,30 +448,38 @@ export async function changeOccurrence(input: {
 }
 
 // Zajęte terminy dla okna „Zostaw albo przenieś” z kalendarza: jak na Dziś — wszystkie wystąpienia
-// (bez filtra kategorii) i treningi od dziś do dziś+6 w strefie profilu, bez przenoszonego wystąpienia
+// (bez filtra kategorii) i treningi od dziś do dziś+6 w strefie profilu, bez przenoszonego wystąpienia albo treningu.
+// Z `day` (okno planu treningu) tylko ten dzień i sąsiednie, bo blok może przechodzić przez północ.
 export async function loadMoveBusy(
-  excludeKey: string,
-): Promise<{ ok: true; busy: Busy[] } | { ok: false }> {
+  excludeKey: string | null,
+  day?: IsoDate,
+): Promise<{ ok: true; busy: (Busy & { title: string })[] } | { ok: false }> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
-  if (typeof excludeKey !== "string") return { ok: false };
+  if ((excludeKey !== null && typeof excludeKey !== "string") || (day !== undefined && !isoDateSchema.safeParse(day).success))
+    return { ok: false };
   try {
     const profil = await loadCalendarProfile(supabase, user.id);
     const dzis = todayIso(profil.timezone);
-    const koniec = addDays(dzis, 6);
-    const dane = await loadCalendar(supabase, user.id, { from: dzis, to: koniec }, profil, dzis, {
+    const nowMin = minutesNow(profil.timezone);
+    const od = day ? addDays(day, -1) : dzis;
+    const koniec = addDays(day ?? dzis, day ? 1 : 6);
+    const dane = await loadCalendar(supabase, user.id, { from: od, to: koniec }, profil, dzis, {
       wszystkieTreningi: true,
     });
     return {
       ok: true,
       busy: [
-        ...expandOccurrences(dane.blocks, dane.exceptions, dzis, koniec)
+        ...expandOccurrences(dane.blocks, dane.exceptions, od, koniec)
           .filter((o) => o.key !== excludeKey)
-          .map((o) => ({ day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
-        ...dane.sport.map((i) => ({ day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
+          .map((o) => ({ title: o.title, day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
+        // Niezrobiony trening nie zajmuje terminu
+        ...dane.sport
+          .filter((i) => sportStatus(i, { today: dzis, nowMin }) !== "missed" && i.key !== excludeKey)
+          .map((i) => ({ title: i.title, day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
       ],
     };
   } catch {

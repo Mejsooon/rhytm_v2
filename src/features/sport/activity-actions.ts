@@ -5,11 +5,13 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 
+import { todayIso } from "@/components/controls/calendar-math";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
+import { safeTimezone } from "@/lib/time/timezones";
 import { activityKcal, activityKinds } from "./activities";
 import { loadSportAll } from "./load-sport";
-import { formatDuration } from "./model";
+import { BLAD_PRZYSZLOSCI, formatDuration } from "./model";
 import { runRecords } from "./overview-model";
 import { idSchema, isoDateSchema } from "./schemas";
 
@@ -39,7 +41,8 @@ export type ActivityInput = z.input<typeof schemat>;
 
 // Zapis innej aktywności: sesja typu 'other' + wiersz activities; własny rodzaj albo zmieniony kolor
 // trafia do activity_kinds.
-export async function saveActivity(input: ActivityInput): Promise<ActionResult> {
+// `field` wskazuje pole okna, przy którym pokazać błąd.
+export async function saveActivity(input: ActivityInput): Promise<ActionResult & { field?: "date" }> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -51,10 +54,11 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
   const a = parsed.data;
 
   const [profil, rodzajeRes] = await Promise.all([
-    supabase.from("profiles").select("weight_kg").eq("user_id", user.id).maybeSingle(),
+    supabase.from("profiles").select("timezone, weight_kg").eq("user_id", user.id).maybeSingle(),
     supabase.from("activity_kinds").select("id, name, color, has_distance").eq("user_id", user.id),
   ]);
   if (profil.error || rodzajeRes.error) return { ok: false, message: BLAD_ZAPISU };
+  if (a.done && a.date > todayIso(safeTimezone(profil.data?.timezone))) return { ok: false, message: BLAD_PRZYSZLOSCI, field: "date" };
 
   const wlasne = rodzajeRes.data ?? [];
   const znany = activityKinds(wlasne).find((k) => k.name.toLowerCase() === a.kind.toLowerCase());
@@ -70,23 +74,41 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
     if (error) return { ok: false, message: BLAD_ZAPISU };
   }
 
-  const sesja = {
-    title: nazwa,
-    start_local: `${a.date}T${a.start}:00`,
-    note: a.note,
-    completed: a.done,
-    show_in_calendar: a.showInCalendar,
-  };
+  // Sesja sprzed edycji: wraca, gdy zapis danych aktywności się nie uda
+  let przedEdycja = null;
   // Stan sprzed edycji: powiadomienie o rekordzie tylko, gdy edycja go poprawia
   let poprzedni: { completed: boolean; kind: string; distance_km: number | null } | null = null;
   if (a.id) {
     const [staraSesja, staraAktywnosc] = await Promise.all([
-      supabase.from("sport_sessions").select("completed").eq("id", a.id).eq("user_id", user.id).maybeSingle(),
+      supabase
+        .from("sport_sessions")
+        .select("title, start_local, end_local, note, completed, show_in_calendar, skipped_at, skip_reason")
+        .eq("id", a.id)
+        .eq("user_id", user.id)
+        .maybeSingle(),
       supabase.from("activities").select("kind, distance_km").eq("session_id", a.id).eq("user_id", user.id).maybeSingle(),
     ]);
     if (staraSesja.error || staraAktywnosc.error) return { ok: false, message: BLAD_ZAPISU };
+    przedEdycja = staraSesja.data;
     if (staraSesja.data && staraAktywnosc.data) poprzedni = { completed: staraSesja.data.completed, ...staraAktywnosc.data };
   }
+
+  const start = `${a.date}T${a.start}:00`;
+  let dlugoscS = a.durationS;
+  // Edycja planu bez podanego czasu zachowuje długość bloku, liczoną od nowego startu
+  if (dlugoscS === null && przedEdycja?.end_local && !przedEdycja.completed)
+    dlugoscS = (Date.parse(`${przedEdycja.end_local}Z`) - Date.parse(`${przedEdycja.start_local}Z`)) / 1000;
+  const sesja = {
+    title: nazwa,
+    start_local: start,
+    end_local:
+      dlugoscS !== null ? new Date(Date.parse(`${start}Z`) + dlugoscS * 1000).toISOString().slice(0, 19) : null,
+    note: a.note,
+    completed: a.done,
+    show_in_calendar: a.showInCalendar,
+    // Wynik albo nowy dzień zdejmuje wcześniejsze „niezrobiony”
+    ...((a.done || (przedEdycja && przedEdycja.start_local.slice(0, 10) !== a.date)) && { skipped_at: null, skip_reason: null }),
+  };
 
   let sessionId = a.id;
   if (sessionId) {
@@ -124,6 +146,8 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
   if (error) {
     // Nowa sesja bez danych aktywności nie zostaje
     if (!a.id) await supabase.from("sport_sessions").delete().eq("id", sessionId);
+    else if (przedEdycja)
+      await supabase.from("sport_sessions").update(przedEdycja).eq("id", sessionId).eq("user_id", user.id);
     return { ok: false, message: BLAD_ZAPISU };
   }
 
@@ -169,5 +193,5 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
   revalidatePath("/sport");
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");
-  return { ok: true };
+  return { ok: true, id: sessionId };
 }

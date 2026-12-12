@@ -16,9 +16,10 @@ import { DNI_SKROT } from "@/features/calendar/pl";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { createHabit, saveSleepLog } from "@/features/habits/actions";
 import type { SleepLog } from "@/features/habits/sleep";
-import { createGymSession, saveRun } from "@/features/sport/actions";
+import { planGymSession, saveRun } from "@/features/sport/actions";
 import type { ActivityKind } from "@/features/sport/activities";
 import { saveActivity } from "@/features/sport/activity-actions";
+import { openGymLog } from "@/features/sport/gym-actions";
 import type { ActionResult } from "@/lib/action-result";
 import { parseQuickAdd, type QuickAdd } from "./quick-add";
 import { showLimit } from "@/features/plan/limits";
@@ -36,7 +37,7 @@ const PRZYKLADY = [
 // Nazwa, litera i kolor ikony typu wg CMPanelQuick; opis mówi, gdzie naprawdę trafi wpis
 const TYPY: Record<QuickAdd["type"], { nazwa: string; litera: string; kolor: string; opis: string }> = {
   run: { nazwa: "Bieg", litera: "B", kolor: "bg-[#fff1e8] text-[#9a3412]", opis: "Zapiszemy jako zaplanowany bieg w Sporcie i w kalendarzu. Czas i tempo uzupełnisz po treningu." },
-  gym: { nazwa: "Trening siłowy", litera: "S", kolor: "bg-[#f4f4f5] text-[#3f3f46]", opis: "Zaplanujemy trening. W dniu treningu klikniesz Rozpocznij i odhaczysz serie." },
+  gym: { nazwa: "Trening siłowy", litera: "S", kolor: "bg-[#f4f4f5] text-[#3f3f46]", opis: "Zaplanujemy trening. Serie wpiszesz po nim." },
   other: { nazwa: "Aktywność", litera: "A", kolor: "bg-[#f4f4f5] text-[#3f3f46]", opis: "Zapiszemy jako trening w Sporcie, w jej kolorze." },
   sleep: { nazwa: "Sen", litera: "Z", kolor: "bg-[#eef2fd] text-[#2643a8]", opis: "Zapiszemy jako ostatnią noc w Nawykach i śnie." },
   habit: { nazwa: "Nawyk", litera: "N", kolor: "bg-[#ecf5ee] text-[#2f5239]", opis: "Dodamy nowy nawyk do odhaczania na ekranie Dziś." },
@@ -89,6 +90,9 @@ export function QuickAddDialog({
         : 18 * 60);
   const dlugosc = p.endMin === null || p.startMin === null ? null : (p.endMin - p.startMin + 1440) % 1440;
   const czas = dlugosc === null ? "—" : `${Math.floor(dlugosc / 60)} h${dlugosc % 60 ? ` ${dlugosc % 60} min` : ""}`;
+
+  // Siłownia później niż teraz to plan; bez godziny albo wcześniej trening już był, więc otwieramy jego wpis
+  const planSilowni = p.date > today || (p.date === today && p.startMin !== null && p.startMin > nowMin);
 
   const nazwa = p.type === "other" ? p.activity!.name : typ.nazwa;
   // „dziś, wt 17.11”, „jutro, śr 18.11”, „sb 21.11”
@@ -145,9 +149,28 @@ export function QuickAddDialog({
     let wynik: ActionResult;
     try {
       if (p.type === "run") {
-        wynik = await saveRun({ kind: p.runKind, date: p.date, start: gg(start), distanceKm: p.distanceKm, durationS: null, difficulty: null, note: "", showInCalendar: true });
+        wynik = await saveRun({ kind: p.runKind, date: p.date, start: gg(start), distanceKm: p.distanceKm, durationS: null, difficulty: null, note: "", showInCalendar: true, plannedMin: null, feeling: null });
       } else if (p.type === "gym") {
-        wynik = await createGymSession({ date: p.date, start: gg(start), templateId: p.template?.id });
+        if (!planSilowni) {
+          const wpis = await openGymLog({ date: p.date, start: p.startMin === null ? undefined : gg(p.startMin), templateId: p.template?.id });
+          if (wpis.ok && wpis.id) {
+            // Może wrócić istniejący plan z inną godziną: wpis pokazuje tę wpisaną
+            router.push(`/sport/trening/${wpis.id}${p.startMin === null ? "" : `?data=${p.date}&godzina=${gg(p.startMin)}`}`);
+            onClose();
+            return;
+          }
+          wynik = wpis;
+        } else {
+          const koniec = start + (dlugosc || 90);
+          wynik = await planGymSession({
+            templateId: p.template?.id,
+            date: p.date,
+            start: gg(start),
+            end: gg(koniec % 1440),
+            endDate: addDays(p.date, Math.floor(koniec / 1440)),
+            showInCalendar: true,
+          });
+        }
       } else if (p.type === "other") {
         const k = p.activity!;
         wynik = await saveActivity({ kind: k.name, color: k.color, hasDistance: k.hasDistance, done: false, date: p.date, start: gg(start), durationS: dlugosc ? dlugosc * 60 : null, distanceKm: k.hasDistance ? p.distanceKm || null : null, difficulty: null, note: "", showInCalendar: true });
@@ -237,7 +260,9 @@ export function QuickAddDialog({
                 ))}
               </dl>
               <p className="m-0 mt-2.5 text-xs text-muted-foreground">
-                {p.type === "other" && p.activity ? `Zapiszemy jako trening „${p.activity.name}” w Sporcie, w jej kolorze.` : typ.opis}
+                {p.type === "gym" && !planSilowni
+                  ? "Otworzymy wpis treningu, w którym dodasz ćwiczenia i serie."
+                  : p.type === "other" && p.activity ? `Zapiszemy jako trening „${p.activity.name}” w Sporcie, w jej kolorze.` : typ.opis}
               </p>
               {braki.length > 0 && (
                 <p className="m-0 mt-1.5 text-xs text-warning-foreground">

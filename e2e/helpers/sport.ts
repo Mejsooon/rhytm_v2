@@ -10,10 +10,9 @@ export function dzienTygodnia(data: string): number {
   return new Date(Date.UTC(r, m - 1, d)).getUTCDay() || 7;
 }
 
-// Etykieta dnia w kalendarzu Sportu, np. „czw 19.11” (przyciski mają nazwę „{tytuł}, {etykieta}”)
-const DNI = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
+// Etykieta dnia w kalendarzu Sportu, np. „19 listopada” (przyciski mają nazwę „{tytuł}, {etykieta}, {stan}”)
 export function etykietaDnia(data: string): string {
-  return `${DNI[dzienTygodnia(data)]} ${data.slice(8, 10)}.${data.slice(5, 7)}`;
+  return new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${data}T00:00:00Z`));
 }
 
 // Ćwiczenie użytkownika; zwraca id
@@ -50,6 +49,8 @@ export async function zasiejSzablon(
       name: szablon.name,
       weekdays: szablon.weekdays,
       start_time: `${szablon.startTime ?? "18:00"}:00`,
+      // Jak w aplikacji: dziś w strefie profilu (domyślna wartość w bazie liczy dzień w UTC)
+      plan_since: dzisWarszawa(),
     })
     .select("id")
     .single();

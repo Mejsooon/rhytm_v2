@@ -10,7 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { formatMoney } from "@/features/pages/fields";
 import {
   SPORT_COLOR,
+  SPORT_STATUS_LABEL,
   sportItemHref,
+  sportStatus,
   type SportItem,
 } from "@/features/sport/model";
 import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
@@ -54,11 +56,14 @@ export function AgendaView({
   tasks,
   statuses,
   today,
+  nowMinutes,
   clock,
   selectedKey,
   openRenewalKey,
   onBlockClick,
   onRenewalClick,
+  openSportKey = null,
+  onSportClick,
 }: {
   // Dni agendy (7 dni widocznego tygodnia)
   days: IsoDate[];
@@ -71,12 +76,17 @@ export function AgendaView({
   // Status wystąpienia po kluczu (z buildTodayBlocks)
   statuses: Map<string, TodayBlock>;
   today: IsoDate;
+  // Minuty od północy dziś: od nich zależy status dzisiejszych treningów
+  nowMinutes: number;
   clock: "24" | "12";
   // Wiersz z otwartym dymkiem
   selectedKey: string | null;
   openRenewalKey: string | null;
   onBlockClick: (key: string, anchor: HTMLElement) => void;
   onRenewalClick: (item: RenewalItem, anchor: HTMLElement) => void;
+  // Klik w trening otwiera jego dymek (rodzic); bez tego wiersz jest zwykłym linkiem na /sport
+  openSportKey?: string | null;
+  onSportClick?: (item: SportItem, e: React.MouseEvent) => void;
 }) {
   const godzina = (min: number) =>
     formatClockTime(Math.floor(min / 60), min % 60, clock);
@@ -141,18 +151,27 @@ export function AgendaView({
               {wpisy.map((wpis) => {
                 if (wpis.typ === "sport") {
                   const i = wpis.i;
+                  const statusTreningu = sportStatus(i, { today, nowMin: nowMinutes });
                   const godziny = `${godzina(i.startMin)}–${godzina(Math.min(i.startMin + i.durationMin, 1440))}`;
                   return (
                     <Link
                       key={i.key}
                       href={sportItemHref(i)}
-                      aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${i.planned ? "Zaplanowane" : "Zrobione"}, trening`}
+                      data-sport-key={i.key}
+                      aria-haspopup="dialog"
+                      aria-expanded={openSportKey === i.key}
+                      onClick={(e) => onSportClick?.(i, e)}
+                      aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${SPORT_STATUS_LABEL[statusTreningu]}, trening`}
                       className={WIERSZ}
                     >
                       <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">{godziny}</span>
                       <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: SPORT_COLOR }} />
                       <b className="min-w-0 flex-1 truncate font-medium">{i.title}</b>
-                      <Badge className={`h-[22px] px-2 ${PLAKIETKA.trening}`}>Trening</Badge>
+                      {statusTreningu === "missed" ? (
+                        <Badge className={`h-[22px] px-2 ${PLAKIETKA.czerwona}`}>Niezrobione</Badge>
+                      ) : (
+                        <Badge className={`h-[22px] px-2 ${PLAKIETKA.trening}`}>Trening</Badge>
+                      )}
                     </Link>
                   );
                 }

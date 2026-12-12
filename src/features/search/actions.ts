@@ -106,6 +106,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .from("sport_sessions")
         .select("id, title, type, start_local, runs(distance_km)")
         .eq("user_id", user.id)
+        .eq("draft", false)
         .ilike("title", wzorzec)
         .order("start_local", { ascending: false })
         .limit(LIMIT),

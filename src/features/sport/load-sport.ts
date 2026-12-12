@@ -2,7 +2,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { todayIso } from "@/components/controls/calendar-math";
-import { addDays, weekdayOf } from "@/features/calendar/view-range";
+import { minutesNow } from "@/features/calendar/load-calendar";
+import { addDays } from "@/features/calendar/view-range";
 import { trackedWithDefaults, type TrackedSports } from "@/features/today/model";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
@@ -10,11 +11,11 @@ import {
   historyOrder,
   monthGrid,
   sessionItems,
+  sportStatus,
   type ActivityRow,
   templateOccurrences,
   type ExerciseRow,
   type GymSetRow,
-  type RunRow,
   type SessionRow,
   type SkipRow,
   type SportItem,
@@ -23,7 +24,8 @@ import {
 } from "./model";
 import type { ActivityKindRow } from "./activities";
 import { idSchema } from "./schemas";
-import type { SportViewFilter } from "./sport-table-model";
+import { sesjeZWpisanymi } from "./template-sets";
+import { MIESIACE_W_PRZOD } from "./week-model";
 
 export type SportProfile = {
   timezone: string;
@@ -45,7 +47,11 @@ export type SessionSets = {
   sessionId: string;
   startLocal: string;
   title: string;
+  // Szablon treningu (porównanie „poprzedni Push”); brak = nieznany
+  templateId?: string | null;
   completed: boolean;
+  // Notatka sesji (historia ćwiczenia)
+  note?: string | null;
   sets: GymSetRow[];
 };
 
@@ -53,21 +59,19 @@ export type SessionSets = {
 export type TemplateItemWithName = TemplateItemRow & { exerciseName: string };
 export type TemplateWithItems = TemplateRow & { items: TemplateItemWithName[] };
 
-export type SavedSportView = { id: string; name: string; filter: SportViewFilter };
-
-export type SportMonthData = {
+export type SportData = {
   today: IsoDate;
+  nowMin: number; // minuty od północy w strefie profilu
   month: string; // 'YYYY-MM' faktycznie pokazany (zły parametr → bieżący miesiąc)
   profile: SportProfile;
-  items: SportItem[]; // siatka miesiąca (6 tyg.) ∪ 12 ostatnich tygodni, z wystąpieniami szablonów
-  recent: SportItem[]; // do 10 ostatnich wykonanych biegów + do 10 treningów siłowych, malejąco
+  items: SportItem[]; // wszystkie sesje bez szkiców i wystąpienia szablonów, rosnąco po czasie
   exercises: ExerciseRow[];
-  setsHistory: SessionSets[]; // wszystkie sesje siłowe użytkownika z seriami
+  setsHistory: SessionSets[]; // wszystkie sesje siłowe użytkownika z seriami, bez szkiców
   templates: TemplateWithItems[];
   // Własne rodzaje innych aktywności i zmienione kolory
-  activityKinds?: ActivityKindRow[];
-  // Zapisane widoki listy treningów (sport_views)
-  views?: SavedSportView[];
+  activityKinds: ActivityKindRow[];
+  // Najnowszy niedokończony wpis siłowni z co najmniej jedną wpisaną wartością (także samym ciężarem)
+  draft: { id: string; title: string; date: IsoDate } | null;
 };
 
 export type WorkoutData = {
@@ -75,10 +79,13 @@ export type WorkoutData = {
   profile: SportProfile;
   session: SessionRow;
   templateName: string | null; // „z szablonu „…”” — szablon mógł zmienić nazwę albo zniknąć
+  templates: { id: string; name: string }[]; // „Zacznij od szablonu”
   sets: GymSetRow[]; // rosnąco po exercise_position, set_no
   exercises: ExerciseRow[]; // wszystkie ćwiczenia użytkownika (nazwy + dymek wyszukiwania)
-  history: SessionSets[]; // wszystkie sesje z seriami (także „ostatnio” w oknie dodawania ćwiczeń)
+  history: SessionSets[]; // wszystkie sesje z seriami i ten trening, także jako szkic (także „ostatnio” w oknie dodawania ćwiczeń)
   templateItems: TemplateItemRow[]; // plan z szablonu tego treningu (puste bez szablonu)
+  // Najbliższy zaplanowany trening z tego szablonu (14 dni), tylko przy zakończonym treningu: „Następny Push”
+  next: SportItem | null;
 };
 
 export type TemplatesData = {
@@ -101,6 +108,8 @@ export type ExerciseData = {
   exercise: ExerciseRow;
   history: SessionSets[]; // tylko serie tego ćwiczenia
   templateName: string | null; // szablon z tym ćwiczeniem (przy kilku — ostatnio używany); null, gdy żadnego
+  templateId: string | null; // ten szablon: z niego otwiera się wpis z nagłówka
+  nextLive: boolean; // następny trening już trwa (status live)
   repsText: string | null; // zakres powtórzeń z tego szablonu (cel na następny trening)
   // Najbliższy zaplanowany trening z tym ćwiczeniem (14 dni): sesja albo wystąpienie szablonu
   next: SportItem | null;
@@ -137,7 +146,7 @@ export async function loadSportProfile(
 }
 
 // Sesje siłowe z seriami. Serie i sesje czytamy stronami (PostgREST obcina odpowiedź do 1000 wierszy).
-// Z exerciseIds — tylko serie tych ćwiczeń; bez — wszystkie serie użytkownika.
+// Z exerciseIds — tylko serie tych ćwiczeń; bez — wszystkie serie użytkownika. Szkice wpisów nie są historią.
 export async function loadSetsHistory(
   supabase: SupabaseClient<Database>,
   userId: string,
@@ -145,35 +154,22 @@ export async function loadSetsHistory(
 ): Promise<SessionSets[]> {
   if (exerciseIds && exerciseIds.length === 0) return [];
 
-  const serie: GymSetRow[] = [];
-  for (let od = 0; ; od += ROZMIAR_STRONY) {
-    let zapytanie = supabase.from("gym_sets").select("*").eq("user_id", userId);
-    if (exerciseIds) zapytanie = zapytanie.in("exercise_id", exerciseIds);
-    const { data, error } = await zapytanie
-      .order("id", { ascending: true })
-      .range(od, od + ROZMIAR_STRONY - 1);
-    if (error) throw new Error(error.message);
-    serie.push(...((data ?? []) as GymSetRow[]));
-    if ((data ?? []).length < ROZMIAR_STRONY) break;
-  }
+  const serie = await wszystkieWiersze((od, doo) => {
+    const zapytanie = supabase.from("gym_sets").select("*").eq("user_id", userId);
+    return (exerciseIds ? zapytanie.in("exercise_id", exerciseIds) : zapytanie).order("id", { ascending: true }).range(od, doo);
+  });
   if (serie.length === 0) return [];
 
-  const sesje: Pick<
-    SessionRow,
-    "id" | "start_local" | "title" | "completed"
-  >[] = [];
-  for (let od = 0; ; od += ROZMIAR_STRONY) {
-    const { data, error } = await supabase
+  const sesje = await wszystkieWiersze((od, doo) =>
+    supabase
       .from("sport_sessions")
-      .select("id, start_local, title, completed")
+      .select("id, start_local, title, completed, template_id, note")
       .eq("user_id", userId)
       .eq("type", "gym")
+      .eq("draft", false)
       .order("id", { ascending: true })
-      .range(od, od + ROZMIAR_STRONY - 1);
-    if (error) throw new Error(error.message);
-    sesje.push(...(data ?? []));
-    if ((data ?? []).length < ROZMIAR_STRONY) break;
-  }
+      .range(od, doo),
+  );
 
   const wynik: SessionSets[] = [];
   for (const s of sesje) {
@@ -189,7 +185,9 @@ export async function loadSetsHistory(
       sessionId: s.id,
       startLocal: s.start_local,
       title: s.title,
+      templateId: s.template_id,
       completed: s.completed,
+      note: s.note,
       sets: jej,
     });
   }
@@ -225,222 +223,132 @@ export async function loadActivities(
   return (data ?? []) as ActivityRow[];
 }
 
-// Wszystkie sesje użytkownika jako wpisy (przegląd: wykres roku i rekordy), czytane stronami
+// Wszystkie wiersze zapytania, stronami (PostgREST obcina odpowiedź do 1000 wierszy)
+async function wszystkieWiersze<T>(
+  strona: (od: number, doo: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
+  const wynik: T[] = [];
+  for (let od = 0; ; od += ROZMIAR_STRONY) {
+    const { data, error } = await strona(od, od + ROZMIAR_STRONY - 1);
+    if (error) throw new Error(error.message);
+    wynik.push(...(data ?? []));
+    if ((data ?? []).length < ROZMIAR_STRONY) return wynik;
+  }
+}
+
+// Wszystkie sesje użytkownika bez szkiców, z danymi biegów i innych aktywności
+async function wczytajSesje(supabase: SupabaseClient<Database>, userId: string) {
+  const [sesje, biegi, aktywnosci, rodzaje] = await Promise.all([
+    wszystkieWiersze((od, doo) =>
+      supabase.from("sport_sessions").select("*").eq("user_id", userId).eq("draft", false).order("id").range(od, doo),
+    ),
+    wszystkieWiersze((od, doo) => supabase.from("runs").select("*").eq("user_id", userId).order("session_id").range(od, doo)),
+    wszystkieWiersze((od, doo) => supabase.from("activities").select("*").eq("user_id", userId).order("session_id").range(od, doo)),
+    supabase.from("activity_kinds").select("name, color, has_distance").eq("user_id", userId).order("name"),
+  ]);
+  if (rodzaje.error) throw new Error(rodzaje.error.message);
+  const activityKinds = (rodzaje.data ?? []) as ActivityKindRow[];
+  return { sesje, items: sessionItems(sesje, biegi, aktywnosci, activityKinds), activityKinds };
+}
+
+// Wszystkie sesje użytkownika jako wpisy (rekordy przy zapisie biegu i aktywności)
 export async function loadSportAll(
   supabase: SupabaseClient<Database>,
   userId: string,
 ): Promise<SportItem[]> {
-  async function strony<T>(tabela: "sport_sessions" | "runs" | "activities", klucz: string): Promise<T[]> {
-    const wynik: T[] = [];
-    for (let od = 0; ; od += ROZMIAR_STRONY) {
-      const { data, error } = await supabase
-        .from(tabela)
-        .select("*")
-        .eq("user_id", userId)
-        .order(klucz, { ascending: true })
-        .range(od, od + ROZMIAR_STRONY - 1);
-      if (error) throw new Error(error.message);
-      wynik.push(...((data ?? []) as T[]));
-      if ((data ?? []).length < ROZMIAR_STRONY) return wynik;
-    }
-  }
-  const [sesje, biegi, aktywnosci, rodzaje] = await Promise.all([
-    strony<SessionRow>("sport_sessions", "id"),
-    strony<RunRow>("runs", "session_id"),
-    strony<ActivityRow>("activities", "session_id"),
-    supabase.from("activity_kinds").select("name, color, has_distance").eq("user_id", userId),
-  ]);
-  if (rodzaje.error) throw new Error(rodzaje.error.message);
-  return sessionItems(sesje, biegi, aktywnosci, (rodzaje.data ?? []) as ActivityKindRow[]);
+  return (await wczytajSesje(supabase, userId)).items;
 }
 
-// Strona /sport: miesiąc (siatka 6 tygodni) i 12 ostatnich tygodni (kafelki i wykres).
-// Sesje czytamy tylko z tych dwóch zakresów; serie — całą historię użytkownika (karta rekordu,
-// REKORD i dymki potrzebują wcześniejszych sesji, a przy tej skali to setki wierszy).
-export async function loadSportMonth(
+// Jedno źródło ekranu Sport: cała historia, wystąpienia szablonów od plan_since (minione bez sesji
+// to niezrobione treningi) i niedokończony wpis. `month` wybiera tylko pokazywany miesiąc.
+export async function loadSport(
   supabase: SupabaseClient<Database>,
   userId: string,
   month: string,
-): Promise<SportMonthData> {
+  // Statystyki biegu nie używają serii siłowni: setsHistory jest wtedy puste
+  { bezSerii = false }: { bezSerii?: boolean } = {},
+): Promise<SportData> {
   const profile = await loadSportProfile(supabase, userId);
-  const today = todayIso(profile.timezone);
-  const miesiac = /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
-    ? month
-    : today.slice(0, 7);
+  const teraz = new Date();
+  const today = todayIso(profile.timezone, teraz);
+  // Zły miesiąc albo przyszłość dalej niż MIESIACE_W_PRZOD (każdy dzień do końca siatki liczy wystąpienia szablonów) → bieżący
+  const nrMiesiaca = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
+  const miesiac =
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month >= "2000-01" && nrMiesiaca(month) - nrMiesiaca(today) <= MIESIACE_W_PRZOD
+      ? month
+      : today.slice(0, 7);
 
-  // Siatka miesiąca
-  const siatka = monthGrid(miesiac, profile.weekStart);
-  const siatkaOd = siatka[0][0];
-  const siatkaDo = siatka[5][6];
-  // 12 tygodni, ostatni = bieżący (tydzień od profiles.week_start)
-  const dzien = weekdayOf(today);
-  const biezacyTydzien = addDays(
-    today,
-    -(profile.weekStart === "mon" ? dzien - 1 : dzien % 7),
-  );
-  const wykresOd = addDays(biezacyTydzien, -77);
-  const wykresDo = addDays(biezacyTydzien, 6);
-
-  const [
-    sesjeRes,
-    ostatnieBiegiRes,
-    ostatnieSilowniaRes,
-    szablonyRes,
-    pozycjeRes,
-    pominieciaRes,
-    cwiczeniaRes,
-    setsHistory,
-    ostatnieInneRes,
-    rodzajeRes,
-    widokiRes,
-  ] = await Promise.all([
-    supabase
-      .from("sport_sessions")
-      .select("*")
-      .eq("user_id", userId)
-      .or(
-        `and(start_local.gte.${siatkaOd}T00:00:00,start_local.lt.${addDays(siatkaDo, 1)}T00:00:00),and(start_local.gte.${wykresOd}T00:00:00,start_local.lt.${addDays(wykresDo, 1)}T00:00:00)`,
-      )
-      .order("start_local", { ascending: true }),
-    // Osobno biegi i siłownia, żeby filtr Bieg / Siłownia w „Ostatnich treningach” miał po 10 pozycji
-    supabase
-      .from("sport_sessions")
-      .select("*")
-      .eq("user_id", userId)
-      .eq("type", "run")
-      .eq("completed", true)
-      .order("start_local", { ascending: false })
-      .limit(10),
-    supabase
-      .from("sport_sessions")
-      .select("*")
-      .eq("user_id", userId)
-      .eq("type", "gym")
-      .eq("completed", true)
-      .order("start_local", { ascending: false })
-      .limit(10),
-    supabase
-      .from("workout_templates")
-      .select("*")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true }),
-    supabase
-      .from("workout_template_items")
-      .select("*")
-      .eq("user_id", userId)
-      .order("position", { ascending: true }),
-    // Pominięcia mają znaczenie tylko od dziś (wystąpienia liczymy od dziś w przód)
-    supabase
-      .from("template_skips")
-      .select("*")
-      .eq("user_id", userId)
-      .gte("date", today),
-    supabase
-      .from("exercises")
-      .select("*")
-      .eq("user_id", userId)
-      .order("name", { ascending: true }),
-    loadSetsHistory(supabase, userId),
-    supabase
-      .from("sport_sessions")
-      .select("*")
-      .eq("user_id", userId)
-      .eq("type", "other")
-      .eq("completed", true)
-      .order("start_local", { ascending: false })
-      .limit(10),
-    supabase.from("activity_kinds").select("name, color, has_distance").eq("user_id", userId).order("name"),
-    supabase.from("sport_views").select("id, name, filter").eq("user_id", userId).order("created_at", { ascending: true }),
-  ]);
+  const [{ sesje, items, activityKinds }, pominiecia, setsHistory, szablonyRes, pozycjeRes, cwiczeniaRes, szkiceRes] =
+    await Promise.all([
+      wczytajSesje(supabase, userId),
+      wszystkieWiersze((od, doo) =>
+        supabase.from("template_skips").select("*").eq("user_id", userId).order("template_id").order("date").range(od, doo),
+      ),
+      bezSerii ? [] : loadSetsHistory(supabase, userId),
+      supabase
+        .from("workout_templates")
+        .select("*")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true }),
+      supabase
+        .from("workout_template_items")
+        .select("*")
+        .eq("user_id", userId)
+        .order("position", { ascending: true }),
+      supabase
+        .from("exercises")
+        .select("*")
+        .eq("user_id", userId)
+        .order("name", { ascending: true }),
+      supabase
+        .from("sport_sessions")
+        .select("id, title, start_local")
+        .eq("user_id", userId)
+        .eq("draft", true)
+        .order("created_at", { ascending: false }),
+    ]);
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pusty ekran
-  for (const wynik of [
-    sesjeRes,
-    ostatnieBiegiRes,
-    ostatnieSilowniaRes,
-    szablonyRes,
-    pozycjeRes,
-    pominieciaRes,
-    cwiczeniaRes,
-    ostatnieInneRes,
-    rodzajeRes,
-    widokiRes,
-  ]) {
+  for (const wynik of [szablonyRes, pozycjeRes, cwiczeniaRes, szkiceRes]) {
     if (wynik.error) throw new Error(wynik.error.message);
   }
 
-  const sesje = (sesjeRes.data ?? []) as SessionRow[];
-  const ostatnie = [
-    ...((ostatnieBiegiRes.data ?? []) as SessionRow[]),
-    ...((ostatnieSilowniaRes.data ?? []) as SessionRow[]),
-    ...((ostatnieInneRes.data ?? []) as SessionRow[]),
-  ];
-
-  // Dane biegów dla sesji z obu list
-  const idBiegow = [
-    ...new Set(
-      [...sesje, ...ostatnie].filter((s) => s.type === "run").map((s) => s.id),
-    ),
-  ];
-  let biegi: RunRow[] = [];
-  if (idBiegow.length > 0) {
-    const { data, error } = await supabase
-      .from("runs")
-      .select("*")
-      .eq("user_id", userId)
-      .in("session_id", idBiegow);
-    if (error) throw new Error(error.message);
-    biegi = (data ?? []) as RunRow[];
-  }
-
-  const aktywnosci = await loadActivities(supabase, userId, [...sesje, ...ostatnie]);
-  const rodzaje = (rodzajeRes.data ?? []) as ActivityKindRow[];
-
   const szablony = (szablonyRes.data ?? []) as TemplateRow[];
-  const pominiecia = (pominieciaRes.data ?? []) as SkipRow[];
-  // Wystąpienia szablonów osobno dla obu zakresów (bez dni pomiędzy nimi), bez powtórzeń przy nakładaniu
-  const wystapienia = new Map<string, SportItem>();
-  for (const [od, doDnia] of [
-    [siatkaOd, siatkaDo],
-    [wykresOd, wykresDo],
-  ]) {
-    for (const w of templateOccurrences(
-      szablony,
-      pominiecia,
-      sesje,
-      od,
-      doDnia,
-      today,
-    )) {
-      wystapienia.set(w.key, w);
-    }
-  }
-
-  const items = [...sessionItems(sesje, biegi, aktywnosci, rodzaje), ...wystapienia.values()].sort(
-    (a, b) =>
-      a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin,
-  );
-  // Ta sama sesja mogła wpaść z dwóch zapytań
-  const recent = sessionItems([...new Map(ostatnie.map((s) => [s.id, s])).values()], biegi, aktywnosci, rodzaje).sort((a, b) =>
-    a.date !== b.date ? (a.date > b.date ? -1 : 1) : b.startMin - a.startMin,
-  );
   const exercises = (cwiczeniaRes.data ?? []) as ExerciseRow[];
+  const szkice = szkiceRes.data ?? [];
+  const wpisane = await sesjeZWpisanymi(supabase, userId, szkice.map((s) => s.id));
+  if (!wpisane) throw new Error("Nie udało się wczytać niedokończonego wpisu.");
+  const szkic = szkice.find((s) => wpisane.has(s.id));
+  const koniecSiatki = monthGrid(miesiac, profile.weekStart)[5][6];
+  const zaDwaTygodnie = addDays(today, 14);
+  const najstarszyPlan = szablony.map((t) => t.plan_since).sort()[0] ?? today;
 
   return {
     today,
+    nowMin: minutesNow(profile.timezone, teraz),
     month: miesiac,
     profile,
-    items,
-    recent,
+    items: [
+      ...items,
+      ...templateOccurrences(
+        szablony,
+        pominiecia,
+        sesje,
+        najstarszyPlan,
+        koniecSiatki > zaDwaTygodnie ? koniecSiatki : zaDwaTygodnie,
+      ),
+    ].sort((a, b) =>
+      a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin,
+    ),
     exercises,
     setsHistory,
-    activityKinds: rodzaje,
-    views: (widokiRes.data ?? []) as SavedSportView[],
     templates: joinTemplates(
       szablony,
       (pozycjeRes.data ?? []) as TemplateItemRow[],
       exercises,
     ),
+    activityKinds,
+    draft: szkic ? { id: szkic.id, title: szkic.title, date: szkic.start_local.slice(0, 10) } : null,
   };
 }
 
@@ -483,18 +391,26 @@ export async function loadWorkout(
   }
   const sets = (serieRes.data ?? []) as GymSetRow[];
   const history = await loadSetsHistory(supabase, userId);
-
-  let templateName: string | null = null;
-  if (sesja.template_id) {
-    const { data: szablon, error: bladSzablonu } = await supabase
-      .from("workout_templates")
-      .select("name")
-      .eq("user_id", userId)
-      .eq("id", sesja.template_id)
-      .maybeSingle();
-    if (bladSzablonu) throw new Error(bladSzablonu.message);
-    templateName = szablon?.name ?? null;
+  // Otwarty szkic dokładamy do historii, żeby „Poprzednio” i rekordy liczyły się w trakcie wpisu
+  if (sesja.draft && sets.length > 0) {
+    history.push({
+      sessionId: sesja.id,
+      startLocal: sesja.start_local,
+      title: sesja.title,
+      templateId: sesja.template_id,
+      completed: sesja.completed,
+      sets,
+    });
+    history.sort(historyOrder);
   }
+
+  const { data: szablony, error: bladSzablonow } = await supabase
+    .from("workout_templates")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+  if (bladSzablonow) throw new Error(bladSzablonow.message);
   let templateItems: TemplateItemRow[] = [];
   if (sesja.template_id) {
     const { data: pozycje, error: bladPozycji } = await supabase
@@ -507,47 +423,53 @@ export async function loadWorkout(
     templateItems = (pozycje ?? []) as TemplateItemRow[];
   }
 
+  // „Następny Push”: sesja albo wystąpienie szablonu w ciągu 14 dni. Status z sportStatus, więc niezrobione się pomija.
+  const today = todayIso(profile.timezone);
+  const szablon = (szablony ?? []).find((t) => t.id === sesja.template_id) as TemplateRow | undefined;
+  let next: SportItem | null = null;
+  if (sesja.completed && szablon) {
+    const [pominieteRes, sesjeRes] = await Promise.all([
+      supabase.from("template_skips").select("*").eq("user_id", userId).eq("template_id", szablon.id).gte("date", today),
+      // Zaplanowane od dziś albo z dniem planu od dziś (przeniesiona sesja zajmuje swój dzień planu)
+      wszystkieWiersze((od, doo) =>
+        supabase
+          .from("sport_sessions")
+          .select("*")
+          .eq("user_id", userId)
+          .eq("template_id", szablon.id)
+          .eq("draft", false)
+          .or(`template_date.gte.${today},start_local.gte.${today}T00:00:00`)
+          .order("id", { ascending: true })
+          .range(od, doo),
+      ),
+    ]);
+    if (pominieteRes.error) throw new Error(pominieteRes.error.message);
+    const sesjeSzablonu = sesjeRes as SessionRow[];
+    const zegar = { today, nowMin: minutesNow(profile.timezone) };
+    next =
+      [
+        ...sessionItems(
+          sesjeSzablonu.filter((s) => !s.completed && !s.draft),
+          [],
+        ),
+        ...templateOccurrences([szablon], (pominieteRes.data ?? []) as SkipRow[], sesjeSzablonu, today, addDays(today, 13)),
+      ]
+        .filter((i) => i.date <= addDays(today, 13) && sportStatus(i, zegar) === "planned")
+        .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin))[0] ?? null;
+  }
+
   return {
-    today: todayIso(profile.timezone),
+    today,
     profile,
     session: sesja as SessionRow,
-    templateName,
+    templateName: szablon?.name ?? null,
+    templates: (szablony ?? []).map((t) => ({ id: t.id, name: t.name })),
     sets,
     exercises: (cwiczeniaRes.data ?? []) as ExerciseRow[],
     history,
     templateItems,
+    next,
   };
-}
-
-// Pojedynczy bieg do okna biegu (?bieg={id}), gdy sesji nie ma w wczytanym miesiącu; null, gdy jej nie ma,
-// jest cudza albo to trening siłowy
-export async function loadSportRun(
-  supabase: SupabaseClient<Database>,
-  userId: string,
-  sessionId: string,
-): Promise<SportItem | null> {
-  if (!idSchema.safeParse(sessionId).success) return null;
-
-  const { data: sesja, error } = await supabase
-    .from("sport_sessions")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("id", sessionId)
-    .eq("type", "run")
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!sesja) return null;
-
-  const { data: bieg, error: blad } = await supabase
-    .from("runs")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("session_id", sessionId);
-  if (blad) throw new Error(blad.message);
-
-  return (
-    sessionItems([sesja as SessionRow], (bieg ?? []) as RunRow[])[0] ?? null
-  );
 }
 
 // Lista szablonów (/sport/szablony)
@@ -659,6 +581,7 @@ export async function loadExercise(
     .eq("exercise_id", id);
   if (bladPozycji) throw new Error(bladPozycji.message);
   let templateName: string | null = null;
+  let templateId: string | null = null;
   let repsText: string | null = null;
   let szablonyZCwiczeniem: TemplateRow[] = [];
   const idSzablonow = [...new Set((pozycje ?? []).map((p) => p.template_id))];
@@ -680,22 +603,33 @@ export async function loadExercise(
       if (nowszy) najlepszy = t;
     }
     templateName = najlepszy?.name ?? null;
+    templateId = najlepszy?.id ?? null;
     repsText = (pozycje ?? []).find((p) => p.template_id === najlepszy?.id)?.reps_text ?? null;
   }
 
   const today = todayIso(profile.timezone);
   const history = await loadSetsHistory(supabase, userId, [id]);
 
-  // Następny trening: zaplanowana sesja z tym ćwiczeniem albo wystąpienie szablonu w ciągu 14 dni
+  // Następny trening: sesja z tym ćwiczeniem albo wystąpienie szablonu w ciągu 14 dni. Status z sportStatus,
+  // więc niezrobione, pominięte i „do potwierdzenia” odpadają; historia nie zawiera szkiców.
   const doDnia = addDays(today, 13);
-  const zaplanowane: SportItem[] = history
-    .filter((h) => !h.completed && h.startLocal.slice(0, 10) >= today && h.startLocal.slice(0, 10) <= doDnia)
-    .map((h) =>
-      sessionItems(
-        [{ id: h.sessionId, type: "gym", title: h.title, start_local: h.startLocal, end_local: null, completed: false } as SessionRow],
-        [],
-      )[0],
-    );
+  const zegar = { today, nowMin: minutesNow(profile.timezone) };
+  const idPlanowanych = history.filter((h) => !h.completed && h.startLocal.slice(0, 10) >= today).map((h) => h.sessionId);
+  let wierszePlanowanych: SessionRow[] = [];
+  if (idPlanowanych.length > 0) {
+    const { data, error: bladSesji } = await supabase
+      .from("sport_sessions")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("draft", false)
+      .in("id", idPlanowanych);
+    if (bladSesji) throw new Error(bladSesji.message);
+    wierszePlanowanych = (data ?? []) as SessionRow[];
+  }
+  const zaplanowane: SportItem[] = sessionItems(
+    wierszePlanowanych.filter((s) => !s.completed && !s.draft),
+    [],
+  );
   if (szablonyZCwiczeniem.length > 0) {
     const ids = szablonyZCwiczeniem.map((t) => t.id);
     const [pominiete, sesje] = await Promise.all([
@@ -711,11 +645,12 @@ export async function loadExercise(
         (sesje.data ?? []) as SessionRow[],
         today,
         doDnia,
-        today,
       ),
     );
   }
-  zaplanowane.sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin));
+  const kolejne = zaplanowane
+    .filter((i) => i.date <= doDnia && ["planned", "live"].includes(sportStatus(i, zegar)))
+    .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin));
 
   return {
     today,
@@ -723,7 +658,9 @@ export async function loadExercise(
     exercise: cwiczenie as ExerciseRow,
     history,
     templateName,
+    templateId,
     repsText,
-    next: zaplanowane[0] ?? null,
+    next: kolejne[0] ?? null,
+    nextLive: kolejne[0] ? sportStatus(kolejne[0], zegar) === "live" : false,
   };
 }

@@ -9,6 +9,7 @@ import { HeaderSidebarToggle } from "./header-tools";
 export function ModuleHeader({
   title,
   webParent,
+  webParentHref,
   webMeta,
   webBefore,
   webAction,
@@ -16,6 +17,8 @@ export function ModuleHeader({
   title: string;
   // Człon okruszków między „rhytm” a tytułem („Moduły”, „Ustawienia”)
   webParent?: string;
+  // Gdy podany, człon nadrzędny jest linkiem (Sport / Bieg)
+  webParentHref?: string;
   // Dopiski tuż za tytułem (CToday: odznaka z datą i „tydz. N”)
   webMeta?: React.ReactNode;
   // Węzły po prawej przed dzwonkiem (CToday: zegar ze strefą)
@@ -38,7 +41,13 @@ export function ModuleHeader({
           <span aria-hidden="true">/</span>
           {webParent && (
             <>
-              <span>{webParent}</span>
+              {webParentHref ? (
+                <Link href={webParentHref} className="rounded-sm text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">
+                  {webParent}
+                </Link>
+              ) : (
+                <span>{webParent}</span>
+              )}
               <span aria-hidden="true">/</span>
             </>
           )}
