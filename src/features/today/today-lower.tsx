@@ -12,7 +12,6 @@ import { InsightCard, RenewalCard, TipCard } from "./side-cards";
 import { SleepChart } from "./sleep-chart";
 import type { Busy } from "./slots-model";
 import type { TodayBlock } from "./status-model";
-import type { TodaySubscriptions } from "./subscriptions-summary";
 import { TodayHabits } from "./today-habits";
 import { weekTable } from "./today-stats";
 import { WeekTable } from "./week-table";
@@ -24,7 +23,6 @@ export function TodayLower({
   evening,
   busy,
   fresh,
-  subscriptions,
   onToggleHabit,
   onCreateHabit,
   onSleep,
@@ -37,7 +35,6 @@ export function TodayLower({
   busy: Busy[];
   // Nowe konto: dwie równe kolumny, numeracja od 04, „Wskazówka”
   fresh: boolean;
-  subscriptions: TodaySubscriptions | "empty" | null;
   onToggleHabit: (habitId: string, qty?: number) => void;
   onCreateHabit: () => void;
   onSleep: () => void;
@@ -101,7 +98,7 @@ export function TodayLower({
           }}
         />
         <SleepChart logs={data.sleepLogs} goalMin={profile.sleepGoalMin} today={today} num={nr(6)} onAdd={onSleep} />
-        <RenewalCard summary={subscriptions} today={today} />
+        <RenewalCard renewal={data.renewal} />
         {fresh && <TipCard />}
       </div>
     </div>

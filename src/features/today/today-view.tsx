@@ -45,7 +45,6 @@ import {
   type PrevStatus,
 } from "./status-actions";
 import { buildTodayBlocks, POWODY, type MissReason, type TodayBlock } from "./status-model";
-import type { TodaySubscriptions } from "./subscriptions-summary";
 import { AddButton, AddDialogs, type AddWindow } from "./today-add";
 import { useTodayStore } from "./use-today-store";
 import { TodayLower } from "./today-lower";
@@ -61,14 +60,11 @@ export function TodayView({
   data: daneSerwera,
   name,
   openOnLoad = null,
-  subscriptions = null,
 }: {
   data: TodayData;
   name: string;
   // ?szybko=… (⌘K, skróty, ekran Szukaj): od razu otwiera okno
   openOnLoad?: QuickAction | null;
-  // Karta „Odnowienie”: dane, „empty” (moduł bez aktywnych) albo null (moduł ukryty / brak)
-  subscriptions?: TodaySubscriptions | "empty" | null;
 }) {
   const router = useRouter();
   // Dane z optymistycznymi zmianami: statusy bloków, zadania i odhaczenia nawyków zmieniają od razu cały ekran
@@ -806,7 +802,6 @@ export function TodayView({
             evening={tryb.mode === "evening"}
             busy={zajete}
             fresh={noweKonto}
-            subscriptions={subscriptions}
             onToggleHabit={(habitId, qty) => odhaczNawyk(habitId, today, qty)}
             onCreateHabit={() => setNowyNawyk(true)}
             onSleep={() => setOkno("sen")}

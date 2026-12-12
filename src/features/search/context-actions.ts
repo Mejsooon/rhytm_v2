@@ -7,10 +7,10 @@ import { addDays } from "@/features/calendar/view-range";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince, currentStreak, scheduleOn, type Checks } from "@/features/habits/model";
 import { describeSchedule, streakLabel } from "@/features/habits/text";
+import { loadSubscriptions, subsTotals } from "@/features/money/subscriptions";
 import { formatMoney } from "@/features/pages/fields";
 import { rowsForm } from "@/features/pages/rows-label";
 import { sportStatus } from "@/features/sport/model";
-import { loadTodaySubscriptions } from "@/features/today/load-subscriptions-card";
 import { createClient } from "@/lib/supabase/server";
 import { formatClockTime } from "@/lib/time/timezones";
 
@@ -64,7 +64,8 @@ export async function loadSearchContext(): Promise<ContextResult> {
         .is("page_blocks.deleted_at", null)
         .is("page_blocks.page_rows.deleted_at", null)
         .order("position", { ascending: true }),
-      loadTodaySubscriptions(),
+      // Błąd odczytu chowa tylko pozycje Subskrypcji
+      loadSubscriptions(supabase, user.id, dzis).catch(() => null),
     ]);
     if ([nawykiRes, wersjeRes, szablonyRes, stronyRes].some((w) => w.error)) {
       return { ok: false, message: "Nie udało się wczytać kontekstu." };
@@ -157,20 +158,20 @@ export async function loadSearchContext(): Promise<ContextResult> {
 
     // ---------- Moduły: Subskrypcje z najbliższym odnowieniem, potem strony użytkownika ----------
     const moduly: ContextGroup["items"] = [];
-    if (subskrypcje && subskrypcje !== "empty") {
-      const n = subskrypcje.active;
+    const suma = subskrypcje && !subskrypcje.hidden ? subsTotals(subskrypcje.subs) : null;
+    if (suma && suma.active > 0) {
+      const n = suma.active;
       const forma = rowsForm(n);
       moduly.push({
         title: "Subskrypcje",
-        meta: `${n} ${forma === "one" ? "aktywna" : forma === "few" ? "aktywne" : "aktywnych"} · ${formatMoney(subskrypcje.monthly)} zł / mies.`,
+        meta: `${n} ${forma === "one" ? "aktywna" : forma === "few" ? "aktywne" : "aktywnych"} · ${formatMoney(suma.monthly / 100)} zł / mies.`,
         href: "/subskrypcje",
       });
-      const nast = subskrypcje.next;
-      const dni = nast ? Math.round((Date.parse(nast.date) - Date.parse(dzis)) / 86_400_000) : -1;
-      if (nast && dni >= 0 && dni <= DNI_ODNOWIENIA) {
+      const nast = suma.next;
+      if (nast && nast.days !== null && nast.days <= DNI_ODNOWIENIA) {
         moduly.push({
-          title: nast.title.trim() === "" ? "Subskrypcja" : nast.title,
-          meta: `Subskrypcje${nast.amount !== null ? ` · ${formatMoney(nast.amount)} zł` : ""} · odnowienie ${dni === 0 ? "dziś" : dni === 1 ? "jutro" : `za ${dni} dni`}`,
+          title: nast.name,
+          meta: `Subskrypcje · ${formatMoney((nast.price ?? 0) / 100)} zł · odnowienie ${nast.days === 0 ? "dziś" : nast.days === 1 ? "jutro" : `za ${nast.days} dni`}`,
           href: "/subskrypcje",
         });
       }

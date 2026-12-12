@@ -10,11 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import type { Subscription } from "@/features/money/subscriptions";
 import { formatMoney } from "@/features/pages/fields";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import type { StartInsight } from "./insight-model";
-import type { TodaySubscriptions } from "./subscriptions-summary";
 
 const KARTA = "min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const NAGLOWEK = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
@@ -126,25 +126,20 @@ export function InsightCard({
   );
 }
 
-// Karta-link odnowienia subskrypcji (.rn); bez najbliższego odnowienia nic
-export function RenewalCard({ summary, today }: { summary: TodaySubscriptions | "empty" | null; today: IsoDate }) {
-  const next = summary && summary !== "empty" ? summary.next : null;
-  if (!next) return null;
-  // Dni kalendarzowe między datami ISO (bez stref)
-  const ms = (s: string) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)));
-  const dni = Math.round((ms(next.date) - ms(today)) / 86_400_000);
-  const kiedy = dni === 0 ? "Dziś" : dni === 1 ? "Jutro" : dni <= 7 ? `Za ${dni} dni` : `${next.date.slice(8, 10)}.${next.date.slice(5, 7)}`;
+// Karta-link odnowienia subskrypcji (.rn): dziś albo jutro; bez niego nic
+export function RenewalCard({ renewal }: { renewal: Subscription | null }) {
+  if (!renewal) return null;
   return (
     <Link
       href="/subskrypcje"
       className={cn(KARTA, "flex items-center justify-between gap-2 px-4 py-3 text-[13px] text-inherit no-underline hover:border-black/[.14] hover:text-inherit")}
     >
       <span>
-        <span className="kk">{kiedy} · odnowienie</span>
+        <span className="kk">{renewal.days === 0 ? "Dziś" : "Jutro"} · odnowienie</span>
         <br />
-        <b className="font-medium">{next.title}</b>
+        <b className="font-medium">{renewal.name}</b>
       </span>
-      {next.amount !== null && <span className="font-mono text-[15px] font-semibold tabular-nums">{formatMoney(next.amount)} zł</span>}
+      <span className="font-mono text-[15px] font-semibold tabular-nums">{formatMoney((renewal.price ?? 0) / 100)} zł</span>
     </Link>
   );
 }

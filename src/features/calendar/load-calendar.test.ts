@@ -779,6 +779,8 @@ describe("loadRenewals", () => {
       null,
     );
     expect(wiersze.is).toHaveBeenCalledWith("deleted_at", null);
+    // wyłączone „w kalendarzu” przy subskrypcji
+    expect(wiersze.eq).toHaveBeenCalledWith("remind", true);
   });
 
   it("show_in_calendar:false daje shown=false, a wystąpienia zostają policzone", async () => {

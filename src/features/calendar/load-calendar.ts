@@ -394,6 +394,8 @@ async function wszystkieWiersze(
       .select("id, block_id, values")
       .in("block_id", idBlokow)
       .is("deleted_at", null)
+      // „w kalendarzu” wyłączone przy subskrypcji
+      .eq("remind", true)
       .order("id")
       .range(od, od + 999);
     if (strona.error) return { data: null, error: strona.error };

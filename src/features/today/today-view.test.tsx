@@ -106,6 +106,7 @@ function dane(): TodayData {
     today: "2026-11-17",
     nowMin: 10 * 60 + 20,
     weekStartDate: "2026-11-16",
+    renewal: null,
     statuses: [],
     statusSince: "2026-01-01",
     blocks: [],

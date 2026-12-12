@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { getUser, from, rpc, revalidatePath } = vi.hoisted(() => ({
+const { getUser, from, rpc, revalidatePath, syncRenewals } = vi.hoisted(() => ({
+  syncRenewals: vi.fn(),
   getUser: vi.fn(),
   from: vi.fn(),
   rpc: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("@/features/money/renewals-sync", () => ({ syncRenewals }));
 
 import {
   addRow,
@@ -280,6 +282,26 @@ describe("wiersze", () => {
     expect(tables.page_rows.update).toHaveBeenCalledWith({ deleted_at: "2026-11-19T10:00:00.000Z" });
     expect(await restoreRow(WIERSZ)).toEqual({ ok: true });
     expect(tables.page_rows.update).toHaveBeenLastCalledWith({ deleted_at: null });
+    // zwykła tabela: bez zapisu odnowień
+    expect(syncRenewals).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["restoreRow", () => restoreRow(WIERSZ)],
+    ["restoreRows", () => restoreRows([WIERSZ])],
+  ])("%s subskrypcji: najpierw zaległe odnowienia, a nieudany zapis przerywa przywracanie", async (_nazwa, przywroc) => {
+    tables.page_rows = fakeTable({ data: [{ id: WIERSZ }] });
+    tables.profiles = fakeTable({ single: { timezone: "Pacific/Kiritimati" } });
+    syncRenewals.mockResolvedValue({ ok: false });
+    expect((await przywroc()).ok).toBe(false);
+    expect(tables.page_rows.eq).toHaveBeenCalledWith("page_blocks.pages.is_system", true);
+    // dziś w strefie profilu (UTC+14)
+    expect(syncRenewals).toHaveBeenCalledWith(expect.anything(), "u1", "2026-11-20");
+    expect(tables.page_rows.update).not.toHaveBeenCalled();
+
+    syncRenewals.mockResolvedValue({ ok: true });
+    expect(await przywroc()).toEqual({ ok: true });
+    expect(tables.page_rows.update).toHaveBeenCalledWith({ deleted_at: null });
   });
 
   it("addRow normalizuje wartości, wstawia na koniec i uzupełnia pusty tytuł", async () => {

@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import type { Json } from "@/types/database";
+import { todayIso } from "@/components/controls/calendar-math";
+import { syncRenewals } from "@/features/money/renewals-sync";
 import { createClient } from "@/lib/supabase/server";
+import { safeTimezone } from "@/lib/time/timezones";
 import { isSecretValue } from "@/features/vault/crypto";
 import { normalizeValue } from "./fields";
 import { CATALOG } from "./catalog";
@@ -751,6 +754,32 @@ export async function deleteRow(rowId: string): Promise<{ ok: true } | Blad> {
   return { ok: true };
 }
 
+// Przed przywróceniem subskrypcji zapisuje zaległe odnowienia, inaczej następny zapis dopisałby okres w koszu.
+// false = nie udało się, więc wiersza nie wolno przywrócić.
+async function zapiszOdnowieniaPrzed(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  ids: string[],
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("page_rows")
+    .select("id, page_blocks!inner(pages!inner(id))")
+    .in("id", ids)
+    .eq("user_id", userId)
+    .eq("page_blocks.pages.is_system", true)
+    .eq("page_blocks.pages.template_key", "subscriptions")
+    .limit(1);
+  if (error) return false;
+  if ((data ?? []).length === 0) return true;
+  const { data: profil, error: bladProfilu } = await supabase
+    .from("profiles")
+    .select("timezone")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (bladProfilu) return false;
+  return (await syncRenewals(supabase, userId, todayIso(safeTimezone(profil?.timezone)))).ok;
+}
+
 export async function restoreRow(rowId: string): Promise<{ ok: true } | Blad> {
   const supabase = await createClient();
   const {
@@ -760,6 +789,8 @@ export async function restoreRow(rowId: string): Promise<{ ok: true } | Blad> {
 
   const idOk = idSchema.safeParse(rowId);
   if (!idOk.success) return { ok: false, message: idOk.error.issues[0].message };
+
+  if (!(await zapiszOdnowieniaPrzed(supabase, user.id, [rowId]))) return { ok: false, message: BLAD_ZAPISU };
 
   const { error } = await supabase
     .from("page_rows")
@@ -801,6 +832,8 @@ export async function restoreRows(ids: string[]): Promise<{ ok: true } | Blad> {
 
   const idsOk = rowIdsSchema.safeParse(ids);
   if (!idsOk.success) return { ok: false, message: idsOk.error.issues[0].message };
+
+  if (!(await zapiszOdnowieniaPrzed(supabase, user.id, idsOk.data))) return { ok: false, message: BLAD_ZAPISU };
 
   const { error } = await supabase
     .from("page_rows")
