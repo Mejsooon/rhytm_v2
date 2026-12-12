@@ -424,6 +424,14 @@ export function totalChecks(habitId: string, checks: Checks): number {
   return checks.get(habitId)?.size ?? 0;
 }
 
+// Dni z odhaczeniem w 12 tygodniach (84 dniach) przed `date`, od najstarszego; `date` się nie liczy
+export function weeksBefore(checks: Checks, habitId: string, date: IsoDate): number[] {
+  return Array.from({ length: 12 }, (_, w) => {
+    const od = addDays(date, 7 * (w - 12));
+    return Array.from({ length: 7 }, (_, i) => addDays(od, i)).filter((d) => checks.get(habitId)?.has(d)).length;
+  });
+}
+
 // Inicjały: pierwsze litery dwóch pierwszych słów (gdy oba zaczynają się od litery i mają > 2 znaki), inaczej dwie pierwsze litery
 export function habitInitials(name: string): string {
   const nazwa = name.trim();

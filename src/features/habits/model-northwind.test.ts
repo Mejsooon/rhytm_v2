@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { addDays } from "@/features/calendar/view-range";
 import {
   habitInitials,
   lastSevenDays,
   weeklyRates,
+  weeksBefore,
   type Checks,
   type Habit,
   type ScheduleVersion,
@@ -86,6 +88,16 @@ describe("weeklyRates", () => {
     const h = nawyk("r", [dni("2026-10-01", [1, 3, 5])]);
     expect(weeklyRates(h, new Map(), DZIS, "mon", 1)[0].target).toBe(3);
   });
+});
+
+it("weeksBefore liczy 84 dni do dnia przed archiwizacją, od najstarszego tygodnia", () => {
+  const wszystkie = Array.from({ length: 100 }, (_, i) => addDays(DZIS, i - 90));
+  const tygodnie = weeksBefore(odh("a", ...wszystkie), "a", DZIS);
+  expect(tygodnie).toEqual(Array(12).fill(7));
+  // Pierwszy i ostatni dzień okna; dzień archiwizacji i 85. dzień wstecz już poza nim
+  const brzegi = odh("a", addDays(DZIS, -85), addDays(DZIS, -84), addDays(DZIS, -1), DZIS);
+  expect(weeksBefore(brzegi, "a", DZIS)).toEqual([1, ...Array(10).fill(0), 1]);
+  expect(weeksBefore(new Map(), "a", DZIS)).toEqual(Array(12).fill(0));
 });
 
 describe("sleep: pory i podsumowanie", () => {
