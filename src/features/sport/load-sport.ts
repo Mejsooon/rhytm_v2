@@ -143,36 +143,22 @@ export async function loadSetsHistory(
 ): Promise<SessionSets[]> {
   if (exerciseIds && exerciseIds.length === 0) return [];
 
-  const serie: GymSetRow[] = [];
-  for (let od = 0; ; od += ROZMIAR_STRONY) {
-    let zapytanie = supabase.from("gym_sets").select("*").eq("user_id", userId);
-    if (exerciseIds) zapytanie = zapytanie.in("exercise_id", exerciseIds);
-    const { data, error } = await zapytanie
-      .order("id", { ascending: true })
-      .range(od, od + ROZMIAR_STRONY - 1);
-    if (error) throw new Error(error.message);
-    serie.push(...((data ?? []) as GymSetRow[]));
-    if ((data ?? []).length < ROZMIAR_STRONY) break;
-  }
+  const serie = await wszystkieWiersze((od, doo) => {
+    const zapytanie = supabase.from("gym_sets").select("*").eq("user_id", userId);
+    return (exerciseIds ? zapytanie.in("exercise_id", exerciseIds) : zapytanie).order("id", { ascending: true }).range(od, doo);
+  });
   if (serie.length === 0) return [];
 
-  const sesje: Pick<
-    SessionRow,
-    "id" | "start_local" | "title" | "completed"
-  >[] = [];
-  for (let od = 0; ; od += ROZMIAR_STRONY) {
-    const { data, error } = await supabase
+  const sesje = await wszystkieWiersze((od, doo) =>
+    supabase
       .from("sport_sessions")
       .select("id, start_local, title, completed")
       .eq("user_id", userId)
       .eq("type", "gym")
       .eq("draft", false)
       .order("id", { ascending: true })
-      .range(od, od + ROZMIAR_STRONY - 1);
-    if (error) throw new Error(error.message);
-    sesje.push(...(data ?? []));
-    if ((data ?? []).length < ROZMIAR_STRONY) break;
-  }
+      .range(od, doo),
+  );
 
   const wynik: SessionSets[] = [];
   for (const s of sesje) {

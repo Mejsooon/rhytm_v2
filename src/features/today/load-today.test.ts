@@ -177,6 +177,13 @@ describe("loadToday", () => {
     expect((await loadToday(pusty, "u1", TERAZ)).hasStats).toBe(false);
   });
 
+  it("hasStats: niezapisany wpis siłowni się nie liczy", async () => {
+    const { supabase, zapytania } = klient({ profiles: [PROFIL] });
+    await loadToday(supabase, "u1", TERAZ);
+    const licznik = zapytania.find((z) => z.tabela === "sport_sessions" && z.q.select.mock.calls[0]?.[1]?.count === "exact");
+    expect(licznik?.q.eq).toHaveBeenCalledWith("draft", false);
+  });
+
   it("zwraca śledzone sporty z domyślnymi i z profilu", async () => {
     const { supabase } = klient({ profiles: [PROFIL] });
     const domyslne = await loadToday(supabase, "u1", TERAZ);

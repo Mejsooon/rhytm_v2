@@ -15,15 +15,11 @@ import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import { EXERCISE_LIBRARY } from "./library";
-import { loadSetsHistory, loadSportAll } from "./load-sport";
+import { powiadomORekordach } from "./gym-records";
+import { loadSportAll } from "./load-sport";
 import {
-  effectiveKg,
-  epley1rm,
   formatDuration,
-  formatKg,
-  isBodyweightKind,
   kindOf,
-  recordSetIds,
   RUN_KIND_LABEL,
   runKcal,
   sessionBefore,
@@ -525,28 +521,73 @@ export async function planGymSession(input: z.input<typeof gymPlanSchema>): Prom
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const dane = parsed.data;
 
-  let id = dane.sessionId;
-  let utworzona = false;
-  if (!id) {
-    // Sesja (z seriami szablonu) powstaje jak przy starcie; `originalDate` trzyma template_date wystąpienia
-    const nowa = await createGymSession({
-      date: dane.originalDate ?? dane.date,
-      start: dane.start,
-      templateId: dane.templateId,
-    });
-    if (!nowa.ok) return nowa;
-    id = nowa.id;
-    utworzona = nowa.created;
-  }
-  // Po błędzie sesja utworzona przed chwilą nie zostaje w dniu oryginału; istniejącej nie ruszamy
-  const przerwij = async (message: string) => {
-    if (utworzona)
-      await supabase.from("sport_sessions").delete().eq("id", id).eq("user_id", user.id).eq("completed", false);
-    return { ok: false as const, message };
+  const termin = {
+    start_local: `${dane.date}T${dane.start}:00`,
+    end_local: `${dane.endDate ?? dane.date}T${dane.end}:00`,
+    show_in_calendar: dane.showInCalendar,
+    // Nowy termin cofa wcześniejsze „Pomiń” i przejmuje niedokończony wpis tego dnia
+    skipped_at: null,
+    skip_reason: null,
+    draft: false,
   };
+
+  let id = dane.sessionId;
+  if (!id) {
+    let tytul = "Trening siłowy";
+    if (dane.templateId) {
+      const { data: szablon, error: bladSzablonu } = await supabase
+        .from("workout_templates")
+        .select("name")
+        .eq("id", dane.templateId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (bladSzablonu) return { ok: false, message: BLAD_ZAPISU };
+      if (!szablon) return { ok: false, message: BRAK_SZABLONU };
+      tytul = szablon.name;
+    }
+    // `originalDate` to dzień przenoszonego wystąpienia szablonu
+    const dzienPlanu = dane.templateId ? (dane.originalDate ?? dane.date) : null;
+    const { data: nowa, error: bladWstawienia } = await supabase
+      .from("sport_sessions")
+      .insert({
+        ...termin,
+        user_id: user.id,
+        type: "gym",
+        title: tytul,
+        template_id: dane.templateId ?? null,
+        template_date: dzienPlanu,
+      })
+      .select("id")
+      .single();
+    if (nowa) {
+      let blad =
+        dane.templateId && !(await serieZSzablonu(supabase, user.id, nowa.id, dane.templateId)) ? BLAD_ZAPISU : null;
+      if (!blad && dane.newTemplateId !== undefined)
+        blad = await zmienTrening(supabase, user.id, nowa.id, dane.newTemplateId, dane.date);
+      if (blad) {
+        // Niepełny plan nie zostaje
+        await supabase.from("sport_sessions").delete().eq("id", nowa.id).eq("user_id", user.id).eq("completed", false);
+        return { ok: false, message: blad };
+      }
+      revalidateSport();
+      revalidatePath("/dzis");
+      return { ok: true, id: nowa.id, before: null };
+    }
+    if (bladWstawienia?.code !== "23505" || !dane.templateId || !dzienPlanu) return { ok: false, message: BLAD_ZAPISU };
+    // Ten dzień szablonu ma już sesję (szkic albo druga karta): przenosimy ją
+    const { data: istniejaca, error: bladOdczytu } = await supabase
+      .from("sport_sessions")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("template_id", dane.templateId)
+      .eq("template_date", dzienPlanu)
+      .maybeSingle();
+    if (bladOdczytu || !istniejaca) return { ok: false, message: BLAD_ZAPISU };
+    id = istniejaca.id;
+  }
   if (dane.newTemplateId !== undefined) {
     const blad = await zmienTrening(supabase, user.id, id, dane.newTemplateId, dane.date);
-    if (blad) return przerwij(blad);
+    if (blad) return { ok: false, message: blad };
   }
 
   const { data: sesja, error: bladSesji } = await supabase
@@ -555,32 +596,24 @@ export async function planGymSession(input: z.input<typeof gymPlanSchema>): Prom
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle();
-  if (bladSesji) return przerwij(BLAD_ZAPISU);
-  if (!sesja) return przerwij(BRAK_TRENINGU);
-  if (!(await serieDoPlanu(supabase, user.id, sesja))) return przerwij(BLAD_ZAPISU);
+  if (bladSesji) return { ok: false, message: BLAD_ZAPISU };
+  if (!sesja) return { ok: false, message: BRAK_TRENINGU };
+  if (!(await serieDoPlanu(supabase, user.id, sesja))) return { ok: false, message: BLAD_ZAPISU };
 
   const { data, error } = await supabase
     .from("sport_sessions")
-    .update({
-      start_local: `${dane.date}T${dane.start}:00`,
-      end_local: `${dane.endDate ?? dane.date}T${dane.end}:00`,
-      show_in_calendar: dane.showInCalendar,
-      // Nowy termin cofa wcześniejsze „Pomiń” i przejmuje niedokończony wpis tego dnia
-      skipped_at: null,
-      skip_reason: null,
-      draft: false,
-    })
+    .update(termin)
     .eq("id", id)
     .eq("user_id", user.id)
     .eq("type", "gym")
     .eq("completed", false)
     .select("id");
-  if (error) return przerwij(BLAD_ZAPISU);
-  if (!data?.length) return przerwij("Tego treningu nie można już przenieść.");
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (!data?.length) return { ok: false, message: "Tego treningu nie można już przenieść." };
 
   revalidateSport();
   revalidatePath("/dzis");
-  return { ok: true, id, before: utworzona ? null : sessionBefore(sesja) };
+  return { ok: true, id, before: sessionBefore(sesja) };
 }
 
 // Nowy trening siłowy: pusty albo z szablonu (wystąpienie szablonu w dniu `date`).
@@ -792,6 +825,9 @@ export async function updateSet(
   if (parsed.data.set_type !== undefined) zmiany.set_type = parsed.data.set_type;
   if (parsed.data.duration_s !== undefined) zmiany.duration_s = parsed.data.duration_s;
   if (parsed.data.distance_km !== undefined) zmiany.distance_km = parsed.data.distance_km;
+  // O „zrobionej” serii decyduje wynik, sam ciężar to za mało. Czas i dystans przychodzą razem.
+  const wyniki = [parsed.data.reps, parsed.data.duration_s, parsed.data.distance_km].filter((w) => w !== undefined);
+  if (wyniki.length > 0) zmiany.done = wyniki.some((w) => w !== null && w > 0);
   if (Object.keys(zmiany).length === 0) return { ok: true };
 
   const { data: zmienione, error } = await supabase
@@ -809,7 +845,7 @@ export async function updateSet(
   return { ok: true };
 }
 
-// Nowa seria na końcu ćwiczenia, z ciężarem i powtórzeniami poprzedniej
+// Nowa pusta seria na końcu ćwiczenia
 export async function addSet(
   sessionId: string,
   exerciseId: string,
@@ -1053,50 +1089,8 @@ export async function finishWorkout(
   if (!zmienione || zmienione.length === 0)
     return { ok: false, message: BRAK_TRENINGU };
 
-  // Rekordy jako powiadomienia — jak plakietki w podsumowaniu (recordSetIds); pierwszy wynik ćwiczenia nie jest
-  // rekordem. Ponowne zakończenie pomijamy (bez duplikatu innego dnia). Best-effort: stara baza bez funkcji
-  // albo błąd odczytu nie psują zakończenia treningu; after() — zapis wraca, zanim zacznie się ta praca.
-  if (!sesja.completed) {
-    after(async () => {
-      try {
-        const { data: serieSesji, error: bladSerii } = await supabase
-          .from("gym_sets")
-          .select("exercise_id")
-          .eq("session_id", id)
-          .eq("user_id", user.id);
-        if (bladSerii) throw new Error(bladSerii.message);
-        const ids = [...new Set((serieSesji ?? []).map((s) => s.exercise_id))];
-        const historia = await loadSetsHistory(supabase, user.id, ids);
-        const tenTrening = historia.find((h) => h.sessionId === id)?.sets ?? [];
-        const { data: cwiczenia, error: bladCwiczen } = ids.length
-          ? await supabase.from("exercises").select("id, name, kind, bodyweight").eq("user_id", user.id).in("id", ids)
-          : { data: [], error: null };
-        if (bladCwiczen) throw new Error(bladCwiczen.message);
-        for (const e of cwiczenia ?? []) {
-          const bw = isBodyweightKind(kindOf(e));
-          const rekordowe = recordSetIds(historia, e.id, bw, profil.weightKg);
-          const rekord = tenTrening.find((s) => rekordowe.has(s.id));
-          const kg = rekord ? effectiveKg(rekord.weight_kg, bw, profil.weightKg) : null;
-          if (!rekord || kg === null) continue;
-          // „przysiad”, ale „OHP” czy „CrossFit” — skrót albo wielka litera w pierwszym słowie zostaje
-          const nazwa = /\p{Lu}/u.test(e.name.split(" ")[0].slice(1)) ? e.name : e.name.charAt(0).toLocaleLowerCase("pl") + e.name.slice(1);
-          const { error: bladRpc } = await supabase.rpc("add_event_notification", {
-            p_kind: "record",
-            p_ref: `${id}:${e.id}`,
-            p_title: `Nowy rekord: ${nazwa}`,
-            // Jak w makiecie i podsumowaniu treningu: szacowany 1RM (Epley); bez powtórzeń sam ciężar
-            p_body: rekord.reps
-              ? `Sport · szacowany 1RM ${formatKg(epley1rm(kg, rekord.reps))} kg`
-              : `Sport · ${formatKg(kg)} kg`,
-            p_url: "/sport",
-          });
-          if (bladRpc) console.error("add_event_notification (rekord):", bladRpc.message);
-        }
-      } catch (e) {
-        console.error("Powiadomienie o rekordzie:", e);
-      }
-    });
-  }
+  // Ponowne zakończenie pomijamy (bez duplikatu innego dnia); after() — zapis wraca, zanim zacznie się ta praca
+  if (!sesja.completed) after(() => powiadomORekordach(supabase, user.id, id));
 
   revalidateSport();
   revalidatePath("/sport/trening/[id]", "page");
@@ -1131,7 +1125,7 @@ export async function discardWorkout(id: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-// „Powtórz trening” i „Duplikuj na inny dzień”: nowy trening z tymi samymi seriami, nieodhaczonymi.
+// „Powtórz trening” i „Duplikuj na inny dzień”: plan z tymi samymi ćwiczeniami, numerami i typami serii, bez wartości.
 // Bez date — dziś, teraz; z date — ten dzień o godzinie oryginału.
 export async function copyWorkout(id: string, date?: string): Promise<ActionResult> {
   const supabase = await createClient();
@@ -1158,7 +1152,7 @@ export async function copyWorkout(id: string, date?: string): Promise<ActionResu
   if (!sesja) return { ok: false, message: BRAK_TRENINGU };
   const { data: serie, error: bladSerii } = await supabase
     .from("gym_sets")
-    .select("exercise_id, exercise_position, set_no, weight_kg, reps, duration_s, distance_km, set_type")
+    .select("exercise_id, exercise_position, set_no, set_type")
     .eq("session_id", id)
     .eq("user_id", user.id);
   if (bladSerii) return { ok: false, message: BLAD_ZAPISU };
@@ -1176,7 +1170,18 @@ export async function copyWorkout(id: string, date?: string): Promise<ActionResu
   if (serie && serie.length > 0) {
     const { error: bladKopii } = await supabase
       .from("gym_sets")
-      .insert(serie.map((s) => ({ ...s, user_id: user.id, session_id: nowa.id, done: false })));
+      .insert(
+        serie.map((s) => ({
+          ...s,
+          user_id: user.id,
+          session_id: nowa.id,
+          weight_kg: null,
+          reps: null,
+          duration_s: null,
+          distance_km: null,
+          done: false,
+        })),
+      );
     if (bladKopii) {
       await supabase.from("sport_sessions").delete().eq("id", nowa.id);
       return { ok: false, message: BLAD_ZAPISU };

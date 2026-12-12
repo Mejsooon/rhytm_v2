@@ -72,6 +72,30 @@ export const gymSessionInputSchema = z.object({
   templateId: idSchema.optional(),
 });
 
+// Otwarcie wpisu siłowni; occurrenceDate = dzień wystąpienia szablonu
+export const gymLogInputSchema = z
+  .object({
+    date: isoDateSchema,
+    start: godzina.optional(),
+    templateId: idSchema.optional(),
+    occurrenceDate: isoDateSchema.optional(),
+  })
+  .refine((v) => !v.occurrenceDate || v.templateId, "Wybierz szablon.");
+
+// Okno „Zapisać trening?”
+export const gymLogSaveSchema = z.object({
+  date: isoDateSchema,
+  start: godzina,
+  durationMin: z
+    .number()
+    .int("Czas trwania to pełne minuty.")
+    .min(1, "Trening musi trwać co najmniej minutę.")
+    .max(1440, "Trening może trwać maksymalnie 24 godziny."),
+  difficulty: trudnosc.nullable(),
+  note: notatka.nullable(),
+  updateTemplate: z.boolean(),
+});
+
 // Okno „Zaplanuj trening siłowy”: nowy plan albo nowy termin
 export const gymPlanSchema = z
   .object({

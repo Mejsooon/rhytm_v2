@@ -12,7 +12,7 @@ const { getUser, from, loadCalendar, loadCalendarProfile, loadTodaySubscriptions
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser }, from }),
 }));
-vi.mock("@/features/calendar/load-calendar", () => ({ loadCalendar, loadCalendarProfile }));
+vi.mock("@/features/calendar/load-calendar", () => ({ loadCalendar, loadCalendarProfile, minutesNow: () => 600 }));
 vi.mock("@/features/today/load-subscriptions-card", () => ({ loadTodaySubscriptions }));
 
 import { loadSearchContext } from "./context-actions";

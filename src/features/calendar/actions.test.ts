@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
 const { getUser, from, rpc, revalidatePath } = vi.hoisted(() => ({
@@ -685,6 +685,10 @@ describe("changeOccurrence — statusy idą za blokiem", () => {
 });
 
 describe("loadMoveBusy", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("termin pominiętego treningu jest wolny w propozycjach", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-17T12:00:00Z"));
@@ -714,9 +718,7 @@ describe("loadMoveBusy", () => {
     tables.activities = fakeTable({ data: [] });
     tables.workout_templates = fakeTable({ data: [] });
     tables.template_skips = fakeTable({ data: [] });
-    const wynik = await loadMoveBusy("x");
-    vi.useRealTimers();
-    expect(wynik).toEqual({
+    expect(await loadMoveBusy("x")).toEqual({
       ok: true,
       busy: [{ day: "2026-11-18", startMin: 480, endMin: 570 }],
     });

@@ -88,8 +88,9 @@ export async function loadSearchContext(): Promise<ContextResult> {
     if (bloki.length > 0) groups.push({ scope: "cal", title: "Kalendarz", items: bloki });
 
     // ---------- Sport: dzisiejsze treningi, potem szablony siłowni ----------
+    const zegar = { today: dzis, nowMin: minutesNow(profil.timezone) };
     const sport = kalendarz.sport
-      .filter((s) => s.date === dzis && sportStatus(s, { today: dzis, nowMin: minutesNow(profil.timezone) }) !== "missed")
+      .filter((s) => s.date === dzis && sportStatus(s, zegar) !== "missed")
       .map((s) => ({
         title: s.title,
         meta: `dziś ${godzina(s.startMin)} · ${RODZAJ[s.kind]}`,
