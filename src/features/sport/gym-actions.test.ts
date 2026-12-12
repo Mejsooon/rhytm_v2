@@ -239,6 +239,18 @@ describe("openGymLog", () => {
       expect(tabela("sport_sessions").eq).toHaveBeenCalledWith("draft", true);
     });
 
+    it("pusty szkic z rana ustępuje planowi, a szkic z seriami nie", async () => {
+      const szkic = sesja(INNA, "2026-11-17T08:00:00", { draft: true });
+      // Plan na wieczór i plan tego dnia przeniesiony na piątek
+      for (const start of [DZIS, "2026-11-20T17:00:00"]) {
+        tables.sport_sessions = fakeTable({ data: [szkic, sesja(PRZENIESIONY, start)] });
+        expect(await otworz()).toEqual({ ok: true, id: PRZENIESIONY });
+        bezNowego();
+      }
+      tables.gym_sets = fakeTable({ data: [{ session_id: INNA, done: false, weight_kg: 60, reps: null, duration_s: null, distance_km: null }] });
+      expect(await otworz()).toEqual({ ok: true, id: INNA });
+    });
+
     it("niezrobiony tego dnia wraca z seriami szablonu", async () => {
       tables.sport_sessions = fakeTable({ data: [sesja(INNA, DZIS, { skipped_at: "2026-11-17T20:00:00Z" })] });
       expect(await otworz()).toEqual({ ok: true, id: INNA });

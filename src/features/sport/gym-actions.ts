@@ -124,19 +124,20 @@ export async function openGymLog(input: z.input<typeof gymLogInputSchema>): Prom
         .or(`template_date.eq.${dane.date},and(start_local.gte.${dane.date},start_local.lt.${addDays(dane.date, 1)})`)
         .order("start_local", { ascending: true });
       if (bladDnia) return { ok: false, message: BLAD_ZAPISU };
-      const tegoDnia = (otwarte ?? []).filter((s) => s.start_local.slice(0, 10) === dane.date);
-      const zDnia = tegoDnia.find((s) => !s.skipped_at) ?? tegoDnia[0] ?? otwarte?.[0];
+      const wpisane = await sesjeZWpisanymi(supabase, userId, (otwarte ?? []).filter((s) => s.draft).map((s) => s.id));
+      if (!wpisane) return { ok: false, message: BLAD_ZAPISU };
+      // Porzucony pusty szkic tylko wtedy, gdy nie ma nic innego
+      const zajete = (otwarte ?? []).filter((s) => !s.draft || wpisane.has(s.id));
+      const doWyboru = zajete.length > 0 ? zajete : (otwarte ?? []);
+      const tegoDnia = doWyboru.filter((s) => s.start_local.slice(0, 10) === dane.date);
+      const zDnia = tegoDnia.find((s) => !s.skipped_at) ?? tegoDnia[0] ?? doWyboru[0];
       if (zDnia) {
         if (!(await serieDoPlanu(supabase, userId, zDnia))) return { ok: false, message: BLAD_ZAPISU };
-        if (zDnia.draft) {
+        if (zDnia.draft && !wpisane.has(zDnia.id)) {
           // Pusty szkic sprzed kilku godzin dostaje nowy termin, a dzień planu zostaje
-          const wpisane = await sesjeZWpisanymi(supabase, userId, [zDnia.id]);
-          if (!wpisane) return { ok: false, message: BLAD_ZAPISU };
-          if (!wpisane.has(zDnia.id)) {
-            const { error: bladTerminu } = await supabase.from("sport_sessions").update(termin).eq("id", zDnia.id).eq("user_id", userId).eq("draft", true);
-            if (bladTerminu) return { ok: false, message: BLAD_ZAPISU };
-            odswiez();
-          }
+          const { error: bladTerminu } = await supabase.from("sport_sessions").update(termin).eq("id", zDnia.id).eq("user_id", userId).eq("draft", true);
+          if (bladTerminu) return { ok: false, message: BLAD_ZAPISU };
+          odswiez();
         }
         return { ok: true, id: zDnia.id };
       }

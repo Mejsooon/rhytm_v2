@@ -297,6 +297,55 @@ test.describe("sport (web)", () => {
     expect(sesje).toEqual([{ id: sesjaId }]);
   });
 
+  test("„Dodaj trening” z szablonu trafia w plan przeniesiony na dziś, bez drugiego treningu", async ({ page }, info) => {
+    const userId = await zalozKontoNawykow(page, info.project.name);
+    const admin = adminClient();
+    const dzis = dzisWarszawa();
+    const wczoraj = przesunDate(dzis, -1);
+    // Szablon bez dni: jedynym treningiem jest plan z wczoraj przeniesiony na dziś
+    const { id: szablonId, cwiczenia } = await zasiejSzablon(userId, {
+      name: "Push",
+      weekdays: [],
+      cwiczenia: [{ name: "Wyciskanie", sets: 2, reps: "8" }],
+    });
+    const { data: plan, error } = await admin
+      .from("sport_sessions")
+      .insert({
+        user_id: userId,
+        type: "gym",
+        title: "Push",
+        start_local: `${dzis}T00:00:00`,
+        end_local: `${dzis}T01:30:00`,
+        template_id: szablonId,
+        template_date: wczoraj,
+      })
+      .select("id")
+      .single();
+    expect(error).toBeNull();
+    const { error: bladSerii } = await admin.from("gym_sets").insert(
+      [1, 2].map((nr) => ({ user_id: userId, session_id: plan!.id, exercise_id: cwiczenia["Wyciskanie"], exercise_position: 1, set_no: nr })),
+    );
+    expect(bladSerii).toBeNull();
+
+    await page.goto("/sport");
+    await page.getByTestId("web-sport").getByRole("button", { name: "Dodaj trening" }).click();
+    await page.getByRole("menuitem", { name: "Push", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/sport/trening/${plan!.id}$`));
+
+    const trening = page.getByTestId("gym");
+    await trening.getByLabel("Wyciskanie, seria 1, ciężar").fill("60");
+    await trening.getByLabel("Wyciskanie, seria 1, powtórzenia").fill("8");
+    await trening.getByRole("button", { name: "Zapisz trening" }).click();
+    await page.getByRole("dialog", { name: "Zapisać trening?" }).getByRole("button", { name: "Zapisz trening" }).click();
+    await expect(page.getByTestId("gym-summary")).toBeVisible();
+
+    const { data: sesje } = await admin
+      .from("sport_sessions")
+      .select("id, completed, draft, template_date")
+      .eq("template_id", szablonId);
+    expect(sesje).toEqual([{ id: plan!.id, completed: true, draft: false, template_date: wczoraj }]);
+  });
+
   test("„Usuń trening” z planu → wystąpienie szablonu znika, także po odświeżeniu", async ({
     page,
   }, info) => {
