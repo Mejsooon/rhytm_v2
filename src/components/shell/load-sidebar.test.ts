@@ -46,7 +46,7 @@ describe("loadSidebar", () => {
 
   it("nowe konto: bez liczników i bez przypiętych nawyków (zera ukryte)", async () => {
     const wynik = await loadSidebar(baza({}) as never, "u1", TERAZ);
-    expect(wynik).toEqual({ counts: {}, pinned: [], hasHabits: false, today: "2026-12-03" });
+    expect(wynik).toEqual({ counts: {}, pinned: [], habits: [], today: "2026-12-03" });
   });
 
   it("„dziś” i tydzień liczy w strefie profilu", async () => {
@@ -185,7 +185,7 @@ describe("loadSidebar", () => {
   });
 
   it("bez przypiętych, z aktywnymi nawykami: pinned [] i hasHabits true", async () => {
-    const { pinned, hasHabits } = await loadSidebar(
+    const { pinned, habits } = await loadSidebar(
       baza({
         habits: fakeTable({ data: [nawyk("a", "Woda")] }),
         habit_schedules: fakeTable({ data: [wersja("a", "daily")] }),
@@ -194,7 +194,7 @@ describe("loadSidebar", () => {
       TERAZ,
     );
     expect(pinned).toEqual([]);
-    expect(hasHabits).toBe(true);
+    expect(habits).toEqual([{ id: "a", name: "Woda", pinned: false }]);
   });
 
   it("Subskrypcje = aktywne wiersze, Hasła = liczba wpisów (tabele stron systemowych)", async () => {

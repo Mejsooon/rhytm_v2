@@ -18,8 +18,8 @@ export type SidebarData = {
   counts: { kalendarz?: number; sport?: number; nawyki?: string; subskrypcje?: number; hasla?: number };
   // seria: wartość z currentStreak (dni albo tygodnie); scheduledToday = można dziś odhaczyć
   pinned: { id: string; name: string; streak: number; doneToday: boolean; scheduledToday: boolean }[];
-  // są aktywne nawyki (pusty stan grupy „Przypięte nawyki”)
-  hasHabits: boolean;
+  // wszystkie aktywne (niezarchiwizowane) nawyki: lista „Przypnij nawyk”; pusta = pusty stan grupy
+  habits: { id: string; name: string; pinned: boolean }[];
   // dziś w strefie użytkownika (data odhaczeń z paska)
   today: IsoDate;
 };
@@ -31,7 +31,7 @@ export async function loadSidebar(
 ): Promise<SidebarData> {
   const counts: SidebarData["counts"] = {};
   const pinned: SidebarData["pinned"] = [];
-  let hasHabits = false;
+  let habits: SidebarData["habits"] = [];
 
   const { data: p } = await supabase
     .from("profiles")
@@ -94,7 +94,7 @@ export async function loadSidebar(
     );
     const dzis = dayStats(aktywne, checks, today, today);
     if (dzis.planned > 0) counts.nawyki = `${dzis.done}/${dzis.planned}`;
-    hasHabits = aktywne.length > 0;
+    habits = aktywne.map((h) => ({ id: h.id, name: h.name, pinned: h.pinned === true }));
     const przypiete = aktywne.filter((h) => h.pinned);
     if (przypiete.length > 0) {
       // PostgREST obcina odpowiedź do 1000 wierszy (wspólnie dla wszystkich przypiętych): czytamy stronami
@@ -174,5 +174,5 @@ export async function loadSidebar(
     }
   }
 
-  return { counts, pinned, hasHabits, today };
+  return { counts, pinned, habits, today };
 }

@@ -3,14 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Flame, Search, Settings, Trash2 } from "lucide-react";
+import { Check, Flame, Plus, Search, Settings, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { RhytmLogo } from "@/components/brand/rhytm-logo";
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { FIELD, Kbd } from "@/components/controls";
+import { ActionPopover, Button, FIELD, Kbd } from "@/components/controls";
 import { Checkbox } from "@/components/ui/checkbox";
-import { setHabitCheck } from "@/features/habits/actions";
+import { setHabitCheck, setHabitPinned } from "@/features/habits/actions";
 import type { PageSummary } from "@/features/pages/load-pages";
 import { PageIcon } from "@/features/pages/page-icon";
 import { PageMenu } from "@/features/pages/page-menu";
@@ -67,11 +67,12 @@ const KRESKA_SZYNY = "mx-0 my-1.5 h-px w-6 flex-none bg-black/[.08] data-[orient
 // Stała pusta lista: nowa [] przy każdym renderze resetowałaby magazyn stron w pętli
 const BEZ_STRON: PageSummary[] = [];
 const BEZ_PRZYPIETYCH: SidebarData["pinned"] = [];
+const BEZ_NAWYKOW: SidebarData["habits"] = [];
 
 // Pasek boczny web (CMToday.dc.html, .sb-*) na shadcn Sidebar (wzór sidebar-07, collapsible="icon"): 240 px,
 // przyklejony do góry (fixed + odstęp shadcn), poniżej 800 px ukryty. Wymaga SidebarStateProvider.
 // Kolejność: logo, „Szukaj”, Dziś…Nawyki i sen z licznikami,
-// Przypięte nawyki (gdy są nawyki), Ulubione (gdy są), Moduły z „+” (Subskrypcje i Hasła pierwsze), Pomoc, Ustawienia, Kosz, konto z planem.
+// Przypięte nawyki (z „+”: lista wszystkich aktywnych z ptaszkami; bez nawyków „Dodaj pierwszy nawyk”), Ulubione (gdy są), Moduły z „+” (Subskrypcje i Hasła pierwsze), Pomoc, Ustawienia, Kosz, konto z planem.
 // Schowany (Ctrl+\) zamienia się w szynę 56 px z ikonami (NWSidebarCollapsed).
 // Moduły: kolejność z `position`, ukryte nie są pokazywane; ulubione są tylko
 // w sekcji „Ulubione”. Przeciąganie w obrębie sekcji zmienia kolejność, upuszczenie w drugiej sekcji
@@ -82,7 +83,7 @@ export function AppSidebar({
   plan,
   counts = {},
   pinned = BEZ_PRZYPIETYCH,
-  hasHabits = false,
+  habits = BEZ_NAWYKOW,
   today = new Date().toISOString().slice(0, 10) as IsoDate,
 }: {
   user: SidebarUser;
@@ -90,7 +91,7 @@ export function AppSidebar({
   plan?: "free" | "pro";
   counts?: SidebarData["counts"];
   pinned?: SidebarData["pinned"];
-  hasHabits?: boolean;
+  habits?: SidebarData["habits"];
   today?: IsoDate;
 }) {
   const sciezka = usePathname();
@@ -122,7 +123,29 @@ export function AppSidebar({
     }
     router.refresh();
   }
-  const zaplanowane = pinned.filter((h) => h.scheduledToday);
+  // Przypięcie z listy „+” od razu na ekranie; błąd je cofa, świeże dane z serwera (nowe `habits`) kasują nadpisania
+  const [przypiecia, setPrzypiecia] = React.useState<Record<string, boolean>>({});
+  const [poprzedniaLista, setPoprzedniaLista] = React.useState(habits);
+  if (poprzedniaLista !== habits) {
+    setPoprzedniaLista(habits);
+    setPrzypiecia({});
+  }
+  const [listaOtwarta, setListaOtwarta] = React.useState(false);
+  const przypiety = (h: SidebarData["habits"][number]) => przypiecia[h.id] ?? h.pinned;
+  async function przypnij(h: SidebarData["habits"][number], wartosc: boolean) {
+    setPrzypiecia((n) => ({ ...n, [h.id]: wartosc }));
+    const wynik = await setHabitPinned(h.id, wartosc).catch(() => null);
+    if (!wynik?.ok) {
+      setPrzypiecia((n) => ({ ...n, [h.id]: !wartosc }));
+      toast.error(wynik?.message ?? "Nie udało się zapisać. Spróbuj ponownie.");
+    }
+  }
+  // Wiersze paska z `habits` (kolejność jak na liście); świeżo przypięty nawyk nie ma jeszcze serii z serwera
+  // shortcut: do odświeżenia danych wiersz ma serię 0 i jest „do zrobienia dziś”, potem liczby z `pinned`
+  const wierszeNawykow = habits
+    .filter(przypiety)
+    .map((h) => pinned.find((p) => p.id === h.id) ?? { id: h.id, name: h.name, streak: 0, doneToday: false, scheduledToday: true });
+  const zaplanowane = wierszeNawykow.filter((h) => h.scheduledToday);
   const zrobione = zaplanowane.filter(zrobiony).length;
   // Stan z SidebarProvider, którym steruje useSidebarState (ciasteczko rhytm_sidebar, Ctrl+\)
   const collapsed = useSidebar().state === "collapsed";
@@ -494,45 +517,107 @@ export function AppSidebar({
             ))}
           </SidebarMenu>
 
-          {(pinned.length > 0 || hasHabits) && (
-            <SidebarGroup className="gap-[3px] p-0">
-              <SidebarGroupLabel className={cn(GRUPA, GRUPA_SHADCN, "px-2 pt-4 pb-1")}>
-                Przypięte nawyki
-                <span className={cn(LICZNIK, "mr-1")}>{`${zrobione}/${zaplanowane.length}`}</span>
-              </SidebarGroupLabel>
-              <SidebarMenu className="gap-[3px]">
-                {pinned.map((h) => (
-                  <SidebarMenuItem key={h.id}>
-                    <div className="flex h-[30px] items-center gap-2 rounded-[8px] pr-2 pl-3 text-[13px] text-[#3f3f46] hover:bg-[#f4f4f5]">
-                      <Checkbox
-                        aria-label={`Odhacz: ${h.name}`}
-                        checked={zrobiony(h)}
-                        disabled={!h.scheduledToday}
-                        onCheckedChange={(v) => void odhacz(h, v === true)}
-                        className={cn(
-                          "size-4 flex-none data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white",
-                          !h.scheduledToday && "border-dashed",
-                        )}
-                      />
-                      <Link href={`/nawyki/${h.id}`} className="min-w-0 flex-1 truncate text-inherit no-underline hover:text-foreground hover:underline">
-                        {h.name}
-                      </Link>
-                      <span
-                        className="flex flex-none items-center gap-0.5 font-mono text-[11.5px] font-medium tabular-nums"
-                        style={{ color: h.streak >= 7 ? "#d0682a" : "#a1a1aa" }}
+          <SidebarGroup className="gap-[3px] p-0">
+            <SidebarGroupLabel className={cn(GRUPA, GRUPA_SHADCN, "pt-4 pr-1 pb-1 pl-2")}>
+              Przypięte nawyki
+              <span className={cn(LICZNIK, "mr-1")}>{`${zrobione}/${zaplanowane.length}`}</span>
+              {habits.length > 0 && (
+                <ActionPopover
+                  open={listaOtwarta}
+                  onOpenChange={setListaOtwarta}
+                  width={224}
+                  align="end"
+                  className="flex flex-col p-1"
+                  ariaLabel="Przypnij nawyk"
+                  trigger={
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      icon
+                      aria-label="Przypnij nawyk"
+                      title="Przypnij nawyk"
+                      aria-haspopup="menu"
+                      className="text-muted-foreground aria-expanded:bg-black/[.06] aria-expanded:text-foreground"
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                    </Button>
+                  }
+                >
+                  {/* Klik przypina albo odpina i zostawia listę otwartą; strzałki przenoszą fokus */}
+                  <div
+                    role="menu"
+                    aria-label="Przypięte nawyki"
+                    className="flex max-h-72 flex-col overflow-y-auto"
+                    onKeyDown={(e) => {
+                      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                      e.preventDefault();
+                      const pozycje = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitemcheckbox]")];
+                      const i = pozycje.indexOf(document.activeElement as HTMLElement);
+                      const nastepna = e.key === "ArrowDown" ? i + 1 : i - 1;
+                      pozycje[(nastepna + pozycje.length) % pozycje.length]?.focus();
+                    }}
+                  >
+                    {habits.map((h) => (
+                      <button
+                        key={h.id}
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={przypiety(h)}
+                        onClick={() => void przypnij(h, !przypiety(h))}
+                        className="flex h-8 w-full cursor-pointer items-center justify-between gap-3 rounded-[4px] border-0 bg-transparent px-2 text-left text-[13px] text-foreground outline-none hover:bg-black/[.04] focus-visible:bg-black/[.04]"
                       >
-                        <Flame size={11} aria-hidden="true" />
-                        <span aria-label={`Seria: ${h.streak}`}>{h.streak}</span>
-                      </span>
-                    </div>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-              {pinned.length === 0 && (
-                <p className="px-2 text-xs text-[#71717a]">Przypnij nawyk z menu ⋯ w tabeli, żeby odhaczać go stąd.</p>
+                        <span className="min-w-0 truncate">{h.name}</span>
+                        <Check
+                          size={14}
+                          aria-hidden="true"
+                          className={cn("flex-none text-[#3f7350]", !przypiety(h) && "invisible")}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </ActionPopover>
               )}
-            </SidebarGroup>
-          )}
+            </SidebarGroupLabel>
+            <SidebarMenu className="gap-[3px]">
+              {habits.length === 0 && (
+                // Bez nawyków: wiersz prowadzący do pierwszego (CMEmptyToday)
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild className={cn(POZYCJA, POZYCJA_ZWYKLA, "text-[#71717a]")}>
+                    <Link href="/nawyki">
+                      <Plus size={16} aria-hidden="true" />
+                      <span>Dodaj pierwszy nawyk</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+              {wierszeNawykow.map((h) => (
+                <SidebarMenuItem key={h.id}>
+                  <div className="flex h-[30px] items-center gap-2 rounded-[8px] pr-2 pl-3 text-[13px] text-[#3f3f46] hover:bg-[#f4f4f5]">
+                    <Checkbox
+                      aria-label={`Odhacz: ${h.name}`}
+                      checked={zrobiony(h)}
+                      disabled={!h.scheduledToday}
+                      onCheckedChange={(v) => void odhacz(h, v === true)}
+                      className={cn(
+                        "size-4 flex-none data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white",
+                        !h.scheduledToday && "border-dashed",
+                      )}
+                    />
+                    <Link href={`/nawyki/${h.id}`} className="min-w-0 flex-1 truncate text-inherit no-underline hover:text-foreground hover:underline">
+                      {h.name}
+                    </Link>
+                    <span
+                      className="flex flex-none items-center gap-0.5 font-mono text-[11.5px] font-medium tabular-nums"
+                      style={{ color: h.streak >= 7 ? "#d0682a" : "#a1a1aa" }}
+                    >
+                      <Flame size={11} aria-hidden="true" />
+                      <span aria-label={`Seria: ${h.streak}`}>{h.streak}</span>
+                    </span>
+                  </div>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroup>
 
           {/* Wyjście kursora poza listy modułów czyści wskaźnik upuszczenia */}
           <div

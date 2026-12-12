@@ -62,6 +62,8 @@ export function AgendaView({
   openRenewalKey,
   onBlockClick,
   onRenewalClick,
+  openSportKey = null,
+  onSportClick,
 }: {
   // Dni agendy (7 dni widocznego tygodnia)
   days: IsoDate[];
@@ -82,6 +84,9 @@ export function AgendaView({
   openRenewalKey: string | null;
   onBlockClick: (key: string, anchor: HTMLElement) => void;
   onRenewalClick: (item: RenewalItem, anchor: HTMLElement) => void;
+  // Klik w trening otwiera jego dymek (rodzic); bez tego wiersz jest zwykłym linkiem na /sport
+  openSportKey?: string | null;
+  onSportClick?: (item: SportItem) => void;
 }) {
   const godzina = (min: number) =>
     formatClockTime(Math.floor(min / 60), min % 60, clock);
@@ -152,6 +157,15 @@ export function AgendaView({
                     <Link
                       key={i.key}
                       href={sportItemHref(i)}
+                      data-sport-key={i.key}
+                      aria-haspopup="dialog"
+                      aria-expanded={openSportKey === i.key}
+                      onClick={(e) => {
+                        // Ctrl/⌘/Shift + klik zostaje zwykłym linkiem (nowa karta); zwykły klik otwiera dymek treningu
+                        if (!onSportClick || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                        e.preventDefault();
+                        onSportClick(i);
+                      }}
                       aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${SPORT_STATUS_LABEL[statusTreningu]}, trening`}
                       className={WIERSZ}
                     >

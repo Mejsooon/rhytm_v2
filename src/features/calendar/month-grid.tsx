@@ -56,6 +56,8 @@ export function MonthGrid({
   renewals = [],
   openRenewalKey = null,
   onRenewalClick,
+  openSportKey = null,
+  onSportClick,
   weekNumbers = false,
 }: {
   // 42 dni siatki (6 tygodni), od pierwszego dnia tygodnia
@@ -63,7 +65,7 @@ export function MonthGrid({
   month0: number;
   // Tylko widoczne wystąpienia (bez ukrytych kategorii), z datą, na której mają stać w siatce
   occurrences: Occurrence[];
-  // Podgląd treningów (tylko do odczytu): klik prowadzi na /sport
+  // Podgląd treningów (tylko do odczytu): klik otwiera dymek treningu
   sport?: SportItem[];
   categories: CategoryRow[];
   // Status wystąpienia po kluczu (z buildTodayBlocks): ✓/× przy wpisie i podsumowanie dni przeszłych
@@ -85,6 +87,9 @@ export function MonthGrid({
   renewals?: RenewalItem[];
   openRenewalKey?: string | null;
   onRenewalClick?: (item: RenewalItem, anchorEl: HTMLElement) => void;
+  // Klik w trening otwiera jego dymek (rodzic); bez tego wpis jest zwykłym linkiem na /sport
+  openSportKey?: string | null;
+  onSportClick?: (item: SportItem) => void;
 }) {
   // Bloki i treningi pogrupowane po dniu, godzina rosnąco; odnowienia osobno (zawsze na górze)
   type Wpis =
@@ -240,6 +245,15 @@ export function MonthGrid({
                       <Link
                         key={i.key}
                         href={sportItemHref(i)}
+                        data-sport-key={i.key}
+                        aria-haspopup="dialog"
+                        aria-expanded={openSportKey === i.key}
+                        onClick={(e) => {
+                          // Ctrl/⌘/Shift + klik zostaje zwykłym linkiem (nowa karta); zwykły klik otwiera dymek treningu
+                          if (!onSportClick || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                          e.preventDefault();
+                          onSportClick(i);
+                        }}
                         data-planned={i.planned || undefined}
                         data-status={statusTreningu}
                         title={`${formatClockTime(Math.floor(i.startMin / 60), i.startMin % 60, clock)} ${i.title}`}

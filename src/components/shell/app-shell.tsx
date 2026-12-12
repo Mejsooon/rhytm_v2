@@ -69,7 +69,7 @@ async function Powloka({
     loadPages(),
     loadPlan(supabase, user.id),
     // Liczniki to dodatek: nieoczekiwany błąd nie może zatrzymać całej aplikacji
-    loadSidebar(supabase, user.id).catch(() => ({ counts: {}, pinned: [], hasHabits: false, today: undefined })),
+    loadSidebar(supabase, user.id).catch(() => ({ counts: {}, pinned: [], habits: [], today: undefined })),
   ]);
   // Stan paska bocznego z ciasteczka — czytany na serwerze, żeby schowany pasek nie mignął po odświeżeniu
   const schowany = (await cookies()).get("rhytm_sidebar")?.value === "collapsed";
@@ -90,7 +90,7 @@ async function Powloka({
           plan={plan}
           counts={pasek.counts}
           pinned={pasek.pinned}
-          hasHabits={pasek.hasHabits}
+          habits={pasek.habits}
           today={pasek.today}
         />
         <main id="tresc" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none bg-[#fafafa]">

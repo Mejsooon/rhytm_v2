@@ -1162,6 +1162,33 @@ describe("CalendarView — podgląd treningów", () => {
     expect(screen.getByRole("link", { name: /Push/ })).toBeInTheDocument();
   });
 
+  it("klik w trening otwiera dymek z linkiem do Sportu", async () => {
+    wyrenderuj(zeSportem(false));
+    await userEvent.click(screen.getByRole("link", { name: /^Spokojny/ }));
+    const dymek = await screen.findByRole("dialog", { name: "Trening Spokojny" });
+    expect(within(dymek).getByRole("link", { name: "Przejdź do treningu" })).toHaveAttribute(
+      "href",
+      "/sport?miesiac=2026-11&wybrany=s:s1",
+    );
+    expect(dymek).toHaveTextContent("Zrobione");
+    // Esc zamyka dymek
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Trening Spokojny" })).toBeNull());
+  });
+
+  it("przejście z dymku bloku na trening zostawia otwarty nowy dymek", async () => {
+    wyrenderuj(zeSportem(false));
+    await userEvent.click(screen.getByRole("button", { name: /^Algebra/ }));
+    await screen.findByRole("dialog", { name: "Szczegóły bloku" });
+    await userEvent.click(screen.getByRole("link", { name: /^Push/, hidden: true }));
+    // Zamykany dymek oddaje fokus w następnym takcie; nie może zabrać go nowemu i go zamknąć
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(screen.getByRole("dialog", { name: "Trening Push" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Szczegóły bloku" })).toBeNull();
+  });
+
   describe("?nowy=blok", () => {
     afterEach(() => window.history.replaceState(null, "", "/"));
 

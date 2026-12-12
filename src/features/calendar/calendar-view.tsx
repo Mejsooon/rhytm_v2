@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import type { NewCategory } from "@/features/categories/category-dialog";
+import { sportStatus, type SportItem } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { changeOccurrence, loadMoveBusy } from "./actions";
 import { AgendaView } from "./agenda-view";
@@ -44,6 +45,7 @@ import {
 import { expandOccurrences, type Occurrence } from "./occurrences";
 import { repeatsText } from "./recurrence-text";
 import { RenewalPopover } from "./renewal-popover";
+import { TrainingPopover } from "./training-popover";
 import { ScopeDialog } from "./scope-dialog";
 import {
   planScopeChange,
@@ -488,7 +490,18 @@ export function CalendarView({
     : undefined;
   // Wystąpienie zniknęło (ukryta kategoria, usunięty blok): wybór się czyści,
   // więc dymek nie wraca po ponownym pokazaniu kategorii
-  if (wybrany && !wybraneWystapienie) setWybrany(null);
+  // Ten sam wybór obejmuje trening (klucz s:… albo t:…): dymek treningu otwiera się przy jego wpisie
+  const wybranyTrening = wybrany
+    ? treningi.find((i) => i.key === wybrany)
+    : undefined;
+  if (wybrany && !wybraneWystapienie && !wybranyTrening) setWybrany(null);
+
+  // Klik w trening: zamyka dymek odnowienia i „Nowy wpis”; ponowny klik w ten sam wpis zamyka dymek
+  function kliknietyTrening(item: SportItem) {
+    setOdnowienie(null);
+    setOkno((o) => (o?.typ === "wpis" ? null : o));
+    setWybrany((w) => (w === item.key ? null : item.key));
+  }
 
   // Edycja i usuwanie bloku z dymku
   function edytuj(o: Occurrence) {
@@ -591,6 +604,8 @@ export function CalendarView({
       renewals={odnowienia}
       openRenewalKey={odnowienie?.key ?? null}
       onRenewalClick={kliknieteOdnowienie}
+      openSportKey={wybranyTrening?.key ?? null}
+      onSportClick={kliknietyTrening}
       activeSlot={okno?.typ === "wpis" ? okno : null}
       onSlotAnchor={setKotwicaWpisu}
       onRangeDrag={przeciagnietyZakres}
@@ -764,6 +779,8 @@ export function CalendarView({
             clock={data.profile.clock}
             selectedKey={wybrany}
             openRenewalKey={odnowienie?.key ?? null}
+            openSportKey={wybranyTrening?.key ?? null}
+            onSportClick={kliknietyTrening}
             // Ten sam dymek co w tygodniu; ponowny klik w ten sam wiersz zamyka dymek
             onBlockClick={(key) => {
               setOdnowienie(null);
@@ -809,6 +826,8 @@ export function CalendarView({
                 renewals={odnowienia}
                 openRenewalKey={odnowienie?.key ?? null}
                 onRenewalClick={kliknieteOdnowienie}
+                openSportKey={wybranyTrening?.key ?? null}
+                onSportClick={kliknietyTrening}
                 // Klik w komórkę: „Nowy wpis” z tym dniem i 09:00; ponowny klik zamyka
                 onDayClick={(dzien, kotwica) => {
                   setWybrany(null);
@@ -887,7 +906,24 @@ export function CalendarView({
               );
             }
           }}
-          onClose={() => setWybrany(null)}
+          // Zamyka tylko własny wybór: spóźnione zamknięcie po kliku w inny wpis nie kasuje nowego dymku
+          onClose={() => setWybrany((w) => (w === wybraneWystapienie.key ? null : w))}
+        />
+      )}
+      {wybranyTrening && (
+        <TrainingPopover
+          // Klucz: przejście z treningu na trening otwiera dymek od nowa, z animacją wejścia
+          key={wybranyTrening.key}
+          item={wybranyTrening}
+          status={sportStatus(wybranyTrening, { today, nowMin: nowMinutes })}
+          anchor={document.querySelector<HTMLElement>(
+            `[data-sport-key="${wybranyTrening.key}"]`,
+          )}
+          clock={data.profile.clock}
+          align={wyrownanie(wybranyTrening.date)}
+          // Wiersze agendy są na całą szerokość karty: dymek pod wierszem
+          side={agenda ? "bottom" : "right"}
+          onClose={() => setWybrany((w) => (w === wybranyTrening.key ? null : w))}
         />
       )}
       {przenoszony && (
