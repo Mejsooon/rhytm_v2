@@ -52,6 +52,7 @@ const maleLitery = (t: string) =>
 
 export function SportSide({
   items,
+  queue = items,
   dane,
   clock,
   busy,
@@ -61,6 +62,8 @@ export function SportSide({
   onReschedule,
 }: {
   items: SportItem[];
+  // Kolejka „Teraz / do potwierdzenia”: wszystkie treningi, także spoza śledzonych sportów (domyślnie `items`)
+  queue?: SportItem[];
   dane: Dane;
   clock: SportClock;
   // Zapis w toku: przyciski zmian zablokowane
@@ -141,7 +144,7 @@ export function SportSide({
   }
 
   // Trwające mają pierwszeństwo, potem do potwierdzenia; w obrębie grupy najpóźniejszy pierwszy
-  const kolejka = items
+  const kolejka = queue
     .filter((i) => ["live", "toConfirm"].includes(sportStatus(i, clock)))
     .sort((a, b) => {
       const ga = sportStatus(a, clock) === "live" ? 0 : 1;

@@ -3,11 +3,11 @@ import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
 import { addDays, isoWeekNumber } from "@/features/calendar/view-range";
 import { formatKm, formatVolume, plPlural, sessionVolume, sportStatus, type SportClock, type SportItem, type SportStatus } from "./model";
 import { stats, wZakresie, type Dane } from "./overview-model";
+import { jestWlasny } from "./week-model";
 
 export type HistoryFilter = {
-  // „own”: tylko własny sport (`own`: jego nazwa), gdy w ustawieniach nie ma biegu ani siłowni
-  tab: "all" | "run" | "gym" | "other" | "own";
-  own?: string | null;
+  // „own:<nazwa>”: jeden własny sport, gdy w ustawieniach nie ma biegu ani siłowni
+  tab: "all" | "run" | "gym" | "other" | `own:${string}`;
   // Stany do pokazania (puste = wszystkie)
   statuses: SportStatus[];
   minEffort: 0 | 5 | 7 | 9;
@@ -32,11 +32,9 @@ const prosty = (t: string) =>
   t.toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 // Zakładka i szukanie w nazwie albo notatce: wspólne dla tabeli i kalendarza
-export const jestWlasny = (i: SportItem, nazwa: string | null | undefined) => i.kind === "other" && i.title.toLowerCase() === nazwa?.toLowerCase();
-
-export function matchesTabAndQuery(i: SportItem, f: Pick<HistoryFilter, "tab" | "query" | "own">): boolean {
+export function matchesTabAndQuery(i: SportItem, f: Pick<HistoryFilter, "tab" | "query">): boolean {
   const q = prosty(f.query.trim());
-  return (f.tab === "all" || (f.tab === "own" ? jestWlasny(i, f.own) : i.kind === f.tab)) && (!q || prosty(i.title).includes(q) || prosty(i.note ?? "").includes(q));
+  return (f.tab === "all" || (f.tab.startsWith("own:") ? jestWlasny(i, f.tab.slice(4)) : i.kind === f.tab)) && (!q || prosty(i.title).includes(q) || prosty(i.note ?? "").includes(q));
 }
 
 // Wiersze tabeli: jeden miesiąc, a przy szukaniu cała historia; bez zaplanowanych
@@ -94,10 +92,10 @@ export function gymResult(i: SportItem, dane: Dane): { sets: string | null; volu
   };
 }
 
-// Kolumna „Tydzień” kalendarza: km biegu z dni tego miesiąca (a przy „Twoim sporcie” liczba sesji tego sportu: `own`);
+// Kolumna „Tydzień” kalendarza: km biegu z dni tego miesiąca (a przy „Twoim sporcie” liczba sesji śledzonych sportów: `own`, z celem pierwszego);
 // pasek (w % celu) tylko przy włączonym celu i nie w przyszłości
-export function calendarWeek(items: SportItem[], from: IsoDate, month: string, goalKm: number | null, c: SportClock, own?: { name: string; goal: number | null }) {
-  const wpisy = wZakresie(items, from, addDays(from, 6)).filter((i) => i.date.slice(0, 7) === month && (!own || jestWlasny(i, own.name)));
+export function calendarWeek(items: SportItem[], from: IsoDate, month: string, goalKm: number | null, c: SportClock, own?: { names: string[]; goal: number | null }) {
+  const wpisy = wZakresie(items, from, addDays(from, 6)).filter((i) => i.date.slice(0, 7) === month && (!own || jestWlasny(i, own.names)));
   const zrobione = wpisy.filter((i) => sportStatus(i, c) === "done");
   const plan = wpisy.filter((i) => ["planned", "live", "toConfirm"].includes(sportStatus(i, c)));
   const km = (lista: SportItem[]) => lista.reduce((a, i) => a + (i.kind === "run" ? (i.distanceKm ?? 0) : 0), 0);

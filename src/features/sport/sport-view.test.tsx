@@ -589,6 +589,26 @@ describe("Twój sport", () => {
     expect(within(historia).getByRole("row", { name: /Interwały/ })).toBeInTheDocument();
   });
 
+  it("bieg do potwierdzenia wciąż trafia do karty Teraz, mimo że bieg nie jest śledzony", () => {
+    const dane = wlasny();
+    dane.items = [...dane.items.filter((i) => i.sessionId !== BIEG_DZIS), bieg("a1000000-0000-4000-8000-000000000054", "2026-11-17", { planned: true, distanceKm: 5, startMin: 8 * 60 })];
+    widok(dane);
+    expect(within(screen.getByRole("region", { name: "Teraz" })).getByRole("button", { name: "Oznacz jako zrobiony" })).toBeInTheDocument();
+  });
+
+  it("kilka śledzonych sportów: tydzień i historia mają wszystkie, cel tylko pierwszy", async () => {
+    const dane = wlasny();
+    dane.profile.tracked = { ...dane.profile.tracked!, joga: { on: true, goal: null } };
+    dane.items = [...dane.items, pole("a1000000-0000-4000-8000-000000000053", "2026-11-18", { title: "Joga", planned: true })];
+    widok(dane);
+    expect(screen.getByRole("img", { name: "Pole dance: 0 z 2, w planie 1" })).toBeInTheDocument();
+    expect(within(karta()).getByRole("button", { name: /^Joga, śr\. 18\.11/ })).toBeInTheDocument();
+    const historia = screen.getByRole("region", { name: /Treningi/ });
+    expect(within(historia).getAllByRole("tab").map((t) => t.textContent?.replace(/\d+$/, ""))).toEqual(["Pole dance", "Joga", "Wszystkie"]);
+    await userEvent.click(within(historia).getByRole("tab", { name: /^Joga/ }));
+    expect(within(historia).queryByRole("row", { name: /Pole dance/ })).toBeNull();
+  });
+
   it("Zaplanuj sesję otwiera okno planu z tym sportem", async () => {
     const dane = wlasny();
     dane.items = dane.items.filter((i) => i.date !== "2026-11-19" || i.kind !== "other");

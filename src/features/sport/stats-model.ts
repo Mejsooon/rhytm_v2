@@ -4,6 +4,7 @@ import { addDays } from "@/features/calendar/view-range";
 import { ACTIVITY_COLORS } from "./activities";
 import { formatKm, formatVolume, plPlural, sessionVolume, sportStatus, type SportClock, type SportItem } from "./model";
 import { periodRange, shiftPeriod, sportRecords, weekStartOf, wZakresie, type Dane } from "./overview-model";
+import { jestWlasny } from "./week-model";
 
 export type Readout = { k: string; v: string; u: string; sub: string; bar?: { done: number; planned: number }; tri?: { dir: "up" | "eq"; h: string; d: string } };
 export type TimeSegment = { name: string; color: string; minutes: number };
@@ -151,24 +152,31 @@ export function timeBySport(items: SportItem[], weekStart: "mon" | "sun", c: Spo
   };
 }
 
+// Średnia trudność (do 0,1) i ostatnia ocena z zrobionych sesji; bez ocen null
+function trudnosc(zrobione: SportItem[]): { srednia: number | null; ostatnia: number | null } {
+  const oceny = zrobione
+    .filter((i) => i.difficulty !== null)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.startMin - b.startMin))
+    .map((i) => i.difficulty!);
+  return { srednia: oceny.length > 0 ? Math.round((oceny.reduce((a, d) => a + d, 0) / oceny.length) * 10) / 10 : null, ostatnia: oceny.at(-1) ?? null };
+}
+
 // Odczyty miesiąca dla „Twojego sportu” (własna aktywność): sesje, czas, trudność, niezrobione; znaczek tylko przy wzroście
 export function ownReadouts(items: SportItem[], name: string, c: SportClock): Readout[] {
   const miesiac = c.today.slice(0, 7);
   const przed = shiftPeriod("miesiac", c.today, -1).slice(0, 7);
-  const jego = items.filter((i) => i.kind === "other" && i.title.toLowerCase() === name.toLowerCase());
+  const jego = items.filter((i) => jestWlasny(i, name));
   const policz = (m: string) => {
     const wpisy = jego.filter((i) => i.date.slice(0, 7) === m);
     const zrobione = wpisy.filter((i) => sportStatus(i, c) === "done");
     const h = Math.round((zrobione.reduce((a, i) => a + minuty(i), 0) / 60) * 10) / 10;
-    const trud = zrobione.filter((i) => i.difficulty !== null).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.startMin - b.startMin));
-    return { n: zrobione.length, h, trud, niezrobione: wpisy.filter((i) => sportStatus(i, c) === "missed").length };
+    return { n: zrobione.length, h, trud: trudnosc(zrobione), niezrobione: wpisy.filter((i) => sportStatus(i, c) === "missed").length };
   };
   const t = policz(miesiac);
   const p = policz(przed);
   const gdzie = miejscownik(c.today);
   const gdziePrzed = miejscownik(przed);
-  const srednia = t.trud.length > 0 ? Math.round((t.trud.reduce((a, i) => a + i.difficulty!, 0) / t.trud.length) * 10) / 10 : null;
-  const ostatnia = t.trud.at(-1)?.difficulty;
+  const { srednia, ostatnia } = t.trud;
   const godz = (h: number) => String(h).replace(".", ",");
   return [
     {
@@ -179,7 +187,7 @@ export function ownReadouts(items: SportItem[], name: string, c: SportClock): Re
       k: `Czas w ${gdzie}`, v: godz(t.h), u: "h", sub: `${nazwaMiesiaca(przed)}: ${godz(p.h)} h`,
       ...(p.h > 0 && t.h > p.h && { tri: { dir: "up" as const, h: `+${godz(Math.round((t.h - p.h) * 10) / 10)} h więcej niż w ${gdziePrzed}`, d: "Suma czasu zrobionych sesji w miesiącu." } }),
     },
-    { k: "Śr. trudność", v: srednia === null ? "—" : godz(srednia), u: srednia === null ? "" : "/10", sub: ostatnia === undefined ? "brak ocen" : `ostatnio ${ostatnia}/10` },
+    { k: "Śr. trudność", v: srednia === null ? "—" : godz(srednia), u: srednia === null ? "" : "/10", sub: ostatnia === null ? "brak ocen" : `ostatnio ${ostatnia}/10` },
     { k: "Niezrobione", v: String(t.niezrobione), u: "", sub: `w ${gdzie}` },
   ];
 }
@@ -187,17 +195,17 @@ export function ownReadouts(items: SportItem[], name: string, c: SportClock): Re
 // Karta „Twój sport”: ostatnia zrobiona sesja (z notatką), średnia długość i trudność sesji bieżącego miesiąca
 export function ownSummary(items: SportItem[], name: string, c: SportClock) {
   const zrobione = items
-    .filter((i) => i.kind === "other" && i.title.toLowerCase() === name.toLowerCase() && sportStatus(i, c) === "done")
+    .filter((i) => jestWlasny(i, name) && sportStatus(i, c) === "done")
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.startMin - b.startMin));
   const ostatnia = zrobione.at(-1) ?? null;
   const wMiesiacu = zrobione.filter((i) => i.date.slice(0, 7) === c.today.slice(0, 7));
-  const trud = wMiesiacu.filter((i) => i.difficulty !== null);
+  const { srednia, ostatnia: ostatniaOcena } = trudnosc(wMiesiacu);
   return {
     last: ostatnia && { title: ostatnia.title, note: ostatnia.note?.trim() || null, date: ostatnia.date },
     count: wMiesiacu.length,
     avgMin: wMiesiacu.length > 0 ? Math.round(wMiesiacu.reduce((a, i) => a + minuty(i), 0) / wMiesiacu.length) : null,
-    avgDifficulty: trud.length > 0 ? Math.round((trud.reduce((a, i) => a + i.difficulty!, 0) / trud.length) * 10) / 10 : null,
-    lastDifficulty: trud.at(-1)?.difficulty ?? null,
+    avgDifficulty: srednia,
+    lastDifficulty: ostatniaOcena,
     // „listopadzie” do zdania „3 sesje w listopadzie”, „listopad” do podtytułu
     month: nazwaMiesiaca(c.today),
     monthIn: miejscownik(c.today),

@@ -17,8 +17,8 @@ import { MonthCalendar } from "./month-calendar";
 import { sportRecords, type Dane } from "./overview-model";
 import { SEG, SEG_ITEM, SportFilters, SportSort } from "./sport-filters";
 import { SportTable } from "./sport-table";
-import { BEZ_FILTRA, historyRows, jestWlasny, type HistoryFilter } from "./sport-table-model";
-import { MIESIACE_W_PRZOD, ownSport } from "./week-model";
+import { BEZ_FILTRA, historyRows, type HistoryFilter } from "./sport-table-model";
+import { jestWlasny, MIESIACE_W_PRZOD, ownSport, ownSports } from "./week-model";
 
 // Najwięcej wierszy na liście (przy szukaniu w całej historii)
 const LIMIT = 200;
@@ -53,9 +53,10 @@ export function SportHistory({
   onSelect: Dispatch<SetStateAction<string | null>>;
   busy: boolean;
 }) {
-  // „Twój sport” (bez biegu i siłowni w ustawieniach): domyślnie tylko on, a zakładka „Wszystkie” pokazuje resztę
-  const own = ownSport(dane.profile.tracked)?.name ?? null;
-  const poczatek: HistoryFilter = own ? { ...BEZ_FILTRA, tab: "own", own } : BEZ_FILTRA;
+  // „Twój sport” (bez biegu i siłowni w ustawieniach): zakładka na każdy śledzony sport, domyślnie pierwszy, i „Wszystkie”
+  const wlasne = ownSports(dane.profile.tracked);
+  const pierwszy = ownSport(dane.profile.tracked)?.name;
+  const poczatek = useMemo<HistoryFilter>(() => ({ ...BEZ_FILTRA, tab: pierwszy ? `own:${pierwszy}` : "all" }), [pierwszy]);
   const [filter, setFilter] = useState(poczatek);
   const [zaznaczone, setZaznaczone] = useState<Set<string>>(new Set());
   // Zaznaczenie dotyczy widocznych wierszy: znika ze zmianą miesiąca, filtra i widoku
@@ -76,10 +77,10 @@ export function SportHistory({
     historyRows(items, f, month, rekordy, clock).filter((i) => mode === "list" || i.date.slice(0, 7) === month);
   const pasujace = wiersze(filter);
   const wszedzie = filter.query.trim() !== "";
-  // Zakładki: cztery rodzaje albo własny sport (z „Wszystkie”, tylko gdy są inne wpisy)
-  const zakladki = own
-    ? [{ tab: "own" as const, t: own }, ...(items.some((i) => !jestWlasny(i, own)) ? [{ tab: "all" as const, t: "Wszystkie" }] : [])]
-    : ZAKLADKI;
+  const zakladki: { tab: HistoryFilter["tab"]; t: string }[] =
+    wlasne.length > 0
+      ? [...wlasne.map((n) => ({ tab: `own:${n}` as const, t: n })), ...(items.some((i) => !jestWlasny(i, wlasne)) ? [{ tab: "all" as const, t: "Wszystkie" }] : [])]
+      : ZAKLADKI;
 
   // Strzałki do sąsiednich miesięcy
   const [rok, mies] = month.split("-").map(Number);
@@ -135,7 +136,7 @@ export function SportHistory({
                 >
                   {t}
                   {/* Liczba bez filtrów: w miesiącu albo (na liście) w wynikach szukania */}
-                  <span className="font-mono text-[11px] text-[#71717a] tabular-nums">{wiersze({ ...poczatek, tab, query: filter.query }).length}</span>
+                  <span className="font-mono text-[11px] text-[#71717a] tabular-nums">{wiersze({ ...BEZ_FILTRA, tab, query: filter.query }).length}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -157,7 +158,7 @@ export function SportHistory({
               filter={filter}
               onChange={zmien}
               onClear={wyczysc}
-              count={(s) => wiersze({ ...poczatek, tab: filter.tab, query: filter.query, statuses: [s] }).length}
+              count={(s) => wiersze({ ...BEZ_FILTRA, tab: filter.tab, query: filter.query, statuses: [s] }).length}
               resultCount={pasujace.length}
             />
             <SportSort sort={filter.sort} onChange={(sort) => setFilter({ ...filter, sort })} />
@@ -230,7 +231,7 @@ export function SportHistory({
                     </span>
                   ))}
                 </span>
-                <span>{own ? `Kolumna „Tydzień” liczy sesje: ${own}.` : "Kolumna „Tydzień” sumuje kilometry biegu."}</span>
+                <span>{wlasne.length > 0 ? `Kolumna „Tydzień” liczy sesje: ${wlasne.join(", ")}.` : "Kolumna „Tydzień” sumuje kilometry biegu."}</span>
               </div>
             </>
           )}

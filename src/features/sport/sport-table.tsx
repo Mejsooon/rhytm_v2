@@ -111,7 +111,8 @@ export function SportTable({
       <div className="overflow-x-auto [background:linear-gradient(#fafafa,#fafafa)_0_0/100%_38px_no-repeat,linear-gradient(#f0f0f2,#f0f0f2)_0_38px/100%_1px_no-repeat]">
         <table
           className={cn("table-fixed border-separate border-spacing-0 text-[13px]", ciagnieta !== null && "cursor-col-resize select-none")}
-          style={{ width: szerokosci.reduce((a, b) => a + b, 0) }}
+          // Kolumna „Trening” bez szerokości bierze resztę karty; jej ustawiona szerokość to minimum tabeli
+          style={{ width: "100%", minWidth: szerokosci.reduce((a, b) => a + b, 0) }}
         >
           <thead>
             <tr>
@@ -119,7 +120,7 @@ export function SportTable({
                 <th
                   key={k}
                   scope="col"
-                  style={{ width: szerokosci[k] }}
+                  style={k === 1 ? undefined : { width: szerokosci[k] }}
                   className={cn(
                     "relative h-[39px] border-b border-[#f0f0f2] bg-[#fafafa] px-3 text-left text-xs font-medium whitespace-nowrap text-[#18181b]",
                     k === 4 && "text-right",

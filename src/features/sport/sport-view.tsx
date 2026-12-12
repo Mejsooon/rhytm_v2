@@ -44,11 +44,11 @@ import { SportHistory } from "./sport-history";
 import { SportOwn } from "./sport-own";
 import { SportReadouts } from "./sport-readouts";
 import { SportSide } from "./sport-side";
-import { jestWlasny, sportSubline } from "./sport-table-model";
+import { sportSubline } from "./sport-table-model";
 import { SportTime } from "./sport-time";
 import { SportWeek, weekRange, type PlanPrefill } from "./sport-week";
 import { monthReadouts, ownReadouts, ownSummary } from "./stats-model";
-import { dataKrotko, liczba, moveDays, ownSport, weekModel } from "./week-model";
+import { dataKrotko, jestWlasny, liczba, moveDays, ownSport, ownSports, weekModel } from "./week-model";
 
 // .btn i .btn.s z makiety
 const BTN = "border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4";
@@ -156,7 +156,9 @@ export function SportView({
   // „Twój sport” (bez biegu i siłowni w ustawieniach): tydzień, prawa kolumna i liczby pokazują tylko ten sport;
   // historia ma zakładkę „Wszystkie”
   const wlasny = useMemo(() => ownSport(profile.tracked), [profile.tracked]);
-  const widoczne = useMemo(() => (wlasny ? items.filter((i) => jestWlasny(i, wlasny.name)) : items), [items, wlasny]);
+  // Śledzonych sportów może być kilka: cel, liczby i karta dotyczą pierwszego, reszta widoków wszystkich
+  const wlasne = useMemo(() => ownSports(profile.tracked), [profile.tracked]);
+  const widoczne = useMemo(() => (wlasny ? items.filter((i) => jestWlasny(i, wlasne)) : items), [items, wlasny, wlasne]);
   const tydzien = useMemo(() => weekModel(widoczne, profile, clock), [widoczne, profile, clock]);
   const liczbyMiesiaca = useMemo(
     () => (wlasny ? ownReadouts(items, wlasny.name, clock) : monthReadouts(items, dane, clock)),
@@ -510,7 +512,12 @@ export function SportView({
               </h2>
               <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
                 {wlasny && podsumowanie
-                  ? `Twój sport: ${wlasny.name} · ${podsumowanie.month} · ${plPlural(podsumowanie.count, "sesja", "sesje", "sesji")}`
+                  ? `Twój sport: ${wlasne.join(", ")} · ${podsumowanie.month} · ${plPlural(
+                      widoczne.filter((i) => sportStatus(i, clock) === "done" && i.date.slice(0, 7) === today.slice(0, 7)).length,
+                      "sesja",
+                      "sesje",
+                      "sesji",
+                    )}`
                   : sportSubline(items, today, 0)}
               </p>
             </div>
@@ -603,6 +610,7 @@ export function SportView({
               </div>
               <SportSide
                 items={widoczne}
+                queue={items}
                 dane={daneWidoczne}
                 clock={clock}
                 busy={zapisuje}

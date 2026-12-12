@@ -13,7 +13,7 @@ import { monthGrid, sportStatus, type SportClock, type SportItem } from "./model
 import type { Dane } from "./overview-model";
 import { SportGlyph, sportColor } from "./sport-icon";
 import { calendarWeek, matchesTabAndQuery, type HistoryFilter } from "./sport-table-model";
-import { DNI, ownSport } from "./week-model";
+import { DNI, ownSport, ownSports } from "./week-model";
 
 const SIATKA = "grid grid-cols-[repeat(7,minmax(0,1fr))_128px]";
 
@@ -31,7 +31,7 @@ export function MonthCalendar({
 }: HistoryActions & {
   items: SportItem[];
   // Zakładka i szukanie (reszta filtrów dotyczy tylko listy)
-  filter: Pick<HistoryFilter, "tab" | "query" | "own">;
+  filter: Pick<HistoryFilter, "tab" | "query">;
   dane: Dane;
   clock: SportClock;
   month: string;
@@ -49,6 +49,7 @@ export function MonthCalendar({
   const cel = profile.kmGoalOn && profile.weeklyKmGoal > 0 ? profile.weeklyKmGoal : null;
   // „Twój sport”: kolumna tygodnia liczy jego sesje względem celu sesji
   const wlasny = ownSport(profile.tracked);
+  const wlasne = ownSports(profile.tracked);
   const siatka = useRef<HTMLDivElement>(null);
 
   // Dymek otwarty z adresu albo z tabeli: kalendarz jest na dole ekranu, więc przewijamy do treningu
@@ -66,7 +67,7 @@ export function MonthCalendar({
           <span>Tydzień</span>
         </div>
         {tygodnie.map((dni, w) => {
-          const suma = calendarWeek(pasujace, dni[0], month, cel, clock, wlasny ?? undefined);
+          const suma = calendarWeek(pasujace, dni[0], month, cel, clock, wlasny ? { names: wlasne, goal: wlasny.goal } : undefined);
           return (
             <div key={dni[0]} className={cn(SIATKA, "border-t border-[#f0f0f2]")}>
               {dni.map((date, d) => {

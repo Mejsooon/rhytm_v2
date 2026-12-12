@@ -20,13 +20,25 @@ export const liczba = (n: number) => String(Math.round(n * 10) / 10).replace("."
 export const dataKrotko = (d: IsoDate) => `${DNI[weekdayOf(d)]} ${Number(d.slice(8, 10))}.${d.slice(5, 7)}`;
 const wPlanie = (s: SportStatus) => s === "planned" || s === "live" || s === "toConfirm";
 
-// „Twój sport”: gdy bieg i siłownia są wyłączone, pierwszy włączony inny sport (nazwa z wielkiej litery)
+const wielka = (k: string) => k.charAt(0).toUpperCase() + k.slice(1);
+
+// „Twój sport”: gdy bieg i siłownia są wyłączone, pierwszy włączony inny sport (nazwa z wielkiej litery) z celem
 export function ownSport(tracked: TrackedSports | undefined): { name: string; goal: number | null } | null {
   if (!tracked || tracked.run?.on || tracked.gym?.on) return null;
   const klucz = Object.keys(tracked).find((k) => k !== "run" && k !== "gym" && tracked[k].on);
   if (klucz === undefined) return null;
-  return { name: klucz.charAt(0).toUpperCase() + klucz.slice(1), goal: tracked[klucz].goal };
+  return { name: wielka(klucz), goal: tracked[klucz].goal };
 }
+
+// Wszystkie włączone inne sporty (gdy bieg i siłownia są wyłączone), w kolejności z ustawień; pierwszy to ownSport
+export function ownSports(tracked: TrackedSports | undefined): string[] {
+  if (!tracked || tracked.run?.on || tracked.gym?.on) return [];
+  return Object.keys(tracked).filter((k) => k !== "run" && k !== "gym" && tracked[k].on).map(wielka);
+}
+
+// Czy wpis jest własnym sportem: innym sportem o jednej z podanych nazw (bez wielkości liter)
+export const jestWlasny = (i: SportItem, nazwy: string | string[] | null | undefined) =>
+  i.kind === "other" && [nazwy ?? []].flat().some((n) => n.toLowerCase() === i.title.toLowerCase());
 
 export function weekModel(items: SportItem[], p: SportProfile, c: SportClock) {
   const from = weekStartOf(c.today, p.weekStart);
@@ -55,7 +67,7 @@ export function weekModel(items: SportItem[], p: SportProfile, c: SportClock) {
   const goals: WeekGoal[] = [];
   if (wlasny) {
     if (wlasny.goal !== null && wlasny.goal > 0) {
-      const jego = wszystkie.filter((x) => x.item.kind === "other" && x.item.title.toLowerCase() === wlasny.name.toLowerCase());
+      const jego = wszystkie.filter((x) => jestWlasny(x.item, wlasny.name));
       goals.push(cel("own", wlasny.name, wlasny.goal, jego, () => 1));
     }
   } else {
