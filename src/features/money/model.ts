@@ -7,7 +7,7 @@ import { shortDate } from "@/features/habits/text";
 import { plPlural } from "@/features/sport/model";
 import { miejscownik, type Readout } from "@/features/sport/stats-model";
 import { monthBounds } from "@/features/today/model";
-import { renewalsBetween, subsTotals, type SubscriptionsData } from "./subscriptions";
+import { renewalsBetween, subsTotals, type Subscription, type SubscriptionsData } from "./subscriptions";
 
 export type Account = {
   id: string;
@@ -87,6 +87,8 @@ export type MoneyReadout = {
   k: string;
   v: string;
   u: string;
+  // v to nazwa, nie liczba: krój tekstowy, za długa kończy się wielokropkiem
+  nazwa?: boolean;
   note?: string;
   noteTone?: "up" | "down";
   sub?: string;
@@ -100,7 +102,7 @@ export function toGrosze(v: number): number {
 }
 
 // „−1 234,56” z twardą spacją, bez waluty
-function liczba(gr: number, decimals: 0 | 2 = 2): string {
+export function liczba(gr: number, decimals: 0 | 2 = 2): string {
   const n = Math.round(Math.abs(gr) / (decimals === 0 ? 100 : 1));
   const cale = String(decimals === 0 ? n : Math.floor(n / 100)).replace(/\B(?=(\d{3})+$)/g, " ");
   return `${gr < 0 && n > 0 ? "−" : ""}${cale}${decimals === 0 ? "" : `,${String(n % 100).padStart(2, "0")}`}`;
@@ -201,6 +203,9 @@ export function monthStats(d: MoneyData): MonthStats {
 // „18.11”
 export const dzienMies = (date: IsoDate) => formatDatePl(date).slice(0, 5);
 export const kiedy = (days: number) => (days === 0 ? "dziś" : days === 1 ? "jutro" : `za ${days} dni`);
+// „przypomnienie 30.11”: dzień przed płatnością
+export const przypomnienie = (s: Subscription) =>
+  !s.remind || s.next === null ? "bez przypomnienia" : `przypomnienie ${s.days === 1 ? "dziś" : dzienMies(addDays(s.next, -1))}`;
 const procent = (a: number, b: number) => Math.round((a / b) * 100);
 // „w listopadzie”, „we wrześniu”
 export const wMiesiacu = (month: string) => `${month.endsWith("-09") ? "we" : "w"} ${miejscownik(month)}`;
@@ -455,12 +460,13 @@ export function subsReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
       k: "Następne odnowienie",
       v: nx?.name ?? "—",
       u: "",
+      nazwa: nx !== null,
+      noteTone: nx ? "up" : undefined,
       note: nx ? `${kiedy(nx.days)} · ${zl(nx.price ?? 0)}` : "brak w 30 dniach",
-      sub: nx
-        ? `${dzienMies(nx.next)} · ${!nx.remind ? "bez przypomnienia" : `przypomnienie ${nx.days === 1 ? "dziś" : dzienMies(addDays(nx.next, -1))}`}`
-        : undefined,
+      sub: nx ? `${dzienMies(nx.next)} · ${przypomnienie(nx)}` : undefined,
       tip: {
-        rows: [],
+        // Pełna nazwa, bo na karcie może być skrócona
+        rows: nx ? [{ k: "Subskrypcja", v: nx.name }] : [],
         note:
           nx && !nx.remind
             ? "Ta subskrypcja jest ukryta w Kalendarzu, więc nie ma też przypomnienia ani kartki na Dziś."

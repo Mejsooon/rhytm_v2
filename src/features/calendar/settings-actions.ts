@@ -56,5 +56,7 @@ export async function saveCalendarSettings(patch: Partial<CalendarSettings>): Pr
   revalidatePath("/kalendarz");
   revalidatePath("/ustawienia/kalendarz");
   revalidatePath("/dzis");
+  // przełącznik „Odnowienia w kalendarzu”
+  revalidatePath("/pieniadze/subskrypcje");
   return { ok: true };
 }

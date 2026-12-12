@@ -777,6 +777,9 @@ async function zapiszOdnowieniaPrzed(
     .eq("user_id", userId)
     .maybeSingle();
   if (bladProfilu) return false;
+  // Zapisane odnowienia i przywrócona subskrypcja zmieniają oba ekrany Pieniędzy
+  revalidatePath("/pieniadze");
+  revalidatePath("/pieniadze/subskrypcje");
   return (await syncRenewals(supabase, userId, todayIso(safeTimezone(profil?.timezone)))).ok;
 }
 

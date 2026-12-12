@@ -297,6 +297,7 @@ describe("wiersze", () => {
     expect(tables.page_rows.eq).toHaveBeenCalledWith("page_blocks.pages.is_system", true);
     // dziś w strefie profilu (UTC+14)
     expect(syncRenewals).toHaveBeenCalledWith(expect.anything(), "u1", "2026-11-20");
+    expect(revalidatePath).toHaveBeenCalledWith("/pieniadze/subskrypcje");
     expect(tables.page_rows.update).not.toHaveBeenCalled();
 
     syncRenewals.mockResolvedValue({ ok: true });

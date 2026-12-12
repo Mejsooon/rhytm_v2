@@ -13,6 +13,8 @@ import type { HabitReadout } from "./overview-model";
 
 // Ta sama karta służy Pieniądzom: opisy są tam opcjonalne, a kolor linijki pod wynikiem podaje noteTone
 type ReadoutCardItem = Omit<HabitReadout, "note" | "sub" | "tri" | "tip"> & {
+  // v to nazwa, nie liczba; wielkość zależy od szerokości karty, więc karta musi być kontenerem (MoneyReadouts)
+  nazwa?: boolean;
   note?: string;
   noteTone?: "up" | "down";
   sub?: string;
@@ -36,20 +38,29 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
           className="flex min-w-0 cursor-default flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 outline-none first:rounded-l-[11px] first:border-l-0 last:rounded-r-[11px] hover:bg-[#fafaf8] focus-visible:bg-[#fafaf8] focus-visible:shadow-[inset_0_0_0_2px_#1f3a2b]"
         >
           <span className="kk truncate">{r.k}</span>
-          <span className="flex items-baseline [&_b]:font-mono">
-            <Wynik v={r.v} u={r.u} />
-            {r.tri && (
-              <span
-                className="ml-3 flex self-center"
-                onPointerEnter={() => setNadZnaczkiem(true)}
-                onPointerLeave={() => setNadZnaczkiem(false)}
-                onFocus={() => setNadZnaczkiem(true)}
-                onBlur={() => setNadZnaczkiem(false)}
-              >
-                <Znaczek tri={r.tri} />
-              </span>
-            )}
-          </span>
+          {r.nazwa ? (
+            <b
+              className="truncate leading-9 font-semibold tracking-[-.03em]"
+              style={{ fontSize: `clamp(18px, calc(100cqi / ${r.v.length * 0.56}), 28px)` }}
+            >
+              {r.v}
+            </b>
+          ) : (
+            <span className="flex items-baseline [&_b]:font-mono">
+              <Wynik v={r.v} u={r.u} />
+              {r.tri && (
+                <span
+                  className="ml-3 flex self-center"
+                  onPointerEnter={() => setNadZnaczkiem(true)}
+                  onPointerLeave={() => setNadZnaczkiem(false)}
+                  onFocus={() => setNadZnaczkiem(true)}
+                  onBlur={() => setNadZnaczkiem(false)}
+                >
+                  <Znaczek tri={r.tri} />
+                </span>
+              )}
+            </span>
+          )}
           {r.bar !== undefined && (
             <Progress
               value={r.bar}
