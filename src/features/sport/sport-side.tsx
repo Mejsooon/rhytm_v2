@@ -267,6 +267,7 @@ export function SportSide({
                 size="sm"
                 variant="link"
                 className="h-auto p-0 text-[13px] font-normal text-[#52525b]"
+                disabled={busy}
                 onClick={() =>
                   setWybranyKlucz(kolejka[(kolejka.indexOf(teraz) + 1) % kolejka.length].key)
                 }

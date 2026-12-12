@@ -20,7 +20,6 @@ const { push, toastError } = vi.hoisted(() => ({ push: vi.fn(), toastError: vi.f
 vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("./actions", () => akcje);
-vi.mock("./delete-session-dialog", () => ({ DeleteSessionDialog: () => <div>usuwanie</div> }));
 
 import { daneTreningu, SESJA } from "./gym-test-data";
 import { GymView } from "./gym-view";

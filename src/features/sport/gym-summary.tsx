@@ -16,7 +16,6 @@ import { cn } from "@/lib/utils";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { copyWorkout, saveSessionAsTemplate } from "./actions";
-import { DeleteSessionDialog } from "./delete-session-dialog";
 import { DNI, historiaZTreningiem } from "./gym-log";
 import type { WorkoutData } from "./load-sport";
 import {
@@ -32,7 +31,6 @@ import {
   kindOf,
   plPlural,
   recordSetIds,
-  sessionItems,
   sessionVolume,
   type GymSetRow,
 } from "./model";
@@ -45,7 +43,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
   const router = useRouter();
   const { session, profile } = data;
   const [menu, setMenu] = useState(false);
-  const [okno, setOkno] = useState<"szablon" | "kopia" | "usun" | null>(null);
+  const [okno, setOkno] = useState<"szablon" | "kopia" | null>(null);
   const [nazwa, setNazwa] = useState(session.title);
   const [dzienKopii, setDzienKopii] = useState<IsoDate | null>(data.today);
   const [czeka, setCzeka] = useState(false);
@@ -136,7 +134,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
     setOkno(null);
     toast.success(`Zapisano szablon „${nazwa.trim()}”.`);
   }
-  const wybierz = (co: "szablon" | "kopia" | "usun") => {
+  const wybierz = (co: "szablon" | "kopia") => {
     setMenu(false);
     setOkno(co);
   };
@@ -175,7 +173,7 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
             Duplikuj na inny dzień
           </button>
           <div className={MENU_SEPARATOR} />
-          <button type="button" className={cn(MENU_ITEM, MENU_ITEM_DANGER)} onClick={() => wybierz("usun")}>
+          <button type="button" className={cn(MENU_ITEM, MENU_ITEM_DANGER)} onClick={() => router.push(`${powrot}&usun=s:${session.id}`)}>
             <X size={16} aria-hidden="true" />
             Usuń trening
           </button>
@@ -315,14 +313,6 @@ export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => 
       >
         <DatePicker value={dzienKopii} onChange={setDzienKopii} weekStart={profile.weekStart} today={data.today} ariaLabel="Dzień nowego treningu" />
       </FormDialog>
-      {okno === "usun" && (
-        <DeleteSessionDialog
-          item={sessionItems([session], [])[0]}
-          clock={profile.clock}
-          onCancel={() => setOkno(null)}
-          onDeleted={() => router.push(powrot)}
-        />
-      )}
     </div>
   );
 }

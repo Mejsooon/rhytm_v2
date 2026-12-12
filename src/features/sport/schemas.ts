@@ -155,25 +155,6 @@ export const sessionBeforeSchema = z
   .refine((b) => b.skipReason === null || b.skippedAt !== null)
   .nullable();
 
-// Zapisany widok listy Sportu: nazwa 1–40 znaków i filtr (lustro sport_views z migracji)
-export const sportViewSchema = z.object({
-  name: z.string().trim().min(1, "Podaj nazwę widoku.").max(40, "Nazwa może mieć maksymalnie 40 znaków."),
-  filter: z.object({
-    kind: z.enum(["all", "run", "gym", "other", "planned"]),
-    statuses: z.array(z.enum(["planned", "in_progress", "done", "skipped"])).max(4),
-    minEffort: z.number().int().min(0).max(10),
-    range: z.enum(["all", "week", "30"]),
-    onlyRecords: z.boolean(),
-    onlyNotes: z.boolean(),
-    query: z.string().max(100),
-    sort: z.object({
-      by: z.enum(["date", "title", "distance", "duration", "effort"]),
-      dir: z.enum(["asc", "desc"]),
-    }),
-    scope: z.enum(["week", "records"]).optional(),
-  }),
-});
-
 export const exerciseNameSchema = z
   .string()
   .trim()

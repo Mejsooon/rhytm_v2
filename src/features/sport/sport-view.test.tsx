@@ -345,11 +345,95 @@ describe("parametry adresu", () => {
     expect(screen.getByRole("button", { name: "Start" })).toHaveTextContent("07:30");
   });
 
-  it("?wybrany= otwiera dymek treningu w kalendarzu, także na otwartym już ekranie", () => {
+  it("wybrany w adresie otwiera dymek w widoku Kalendarz", async () => {
     const dane = tydzien();
     const { rerender } = widok(dane);
     rerender(<SportView data={{ ...dane }} selectedKey={`s:${SESJA_PUSH}`} newGym={null} />);
-    expect(within(screen.getByTestId("kalendarz-sportu")).getByRole("dialog", { name: "Push" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Push" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Kalendarz" })).toBeChecked();
+    // Zamknięty dymek znika też z adresu
+    await userEvent.keyboard("{Escape}");
+    expect(m.replace).toHaveBeenCalledWith("/sport?miesiac=2026-11", { scroll: false });
+  });
+
+  it("Zapisz wynik w dymku z adresu otwiera okno biegu, czyszczenie adresu go nie zastępuje", async () => {
+    widok(tydzien(), { selectedKey: `s:${BIEG_DZIS}` });
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Spokojny" })).getByRole("button", { name: "Zapisz wynik" }));
+    expect(m.push).toHaveBeenCalledWith(`/sport?miesiac=2026-11&bieg=${BIEG_DZIS}`, { scroll: false });
+    expect(m.replace).not.toHaveBeenCalled();
+  });
+
+  it("wybrany z innego miesiąca przechodzi do miesiąca treningu", () => {
+    widok({ ...tydzien(), month: "2026-10" }, { selectedKey: `s:${SESJA_PUSH}` });
+    expect(m.replace).toHaveBeenCalledWith(`/sport?miesiac=2026-11&wybrany=s:${SESJA_PUSH}`, { scroll: false });
+    expect(m.replace).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("historia", () => {
+  const historia = () => screen.getByRole("region", { name: /Treningi/ });
+  const wiersz = (nazwa: RegExp) => within(historia()).queryByRole("row", { name: nazwa });
+  const klik = (el: HTMLElement) => userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(el);
+  const przycisk = (nazwa: RegExp | string) => within(historia()).getByRole("button", { name: nazwa });
+
+  it("usunięcie z tabeli i Cofnij przywraca wiersz, serwer niewołany", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    widok();
+    await klik(przycisk(/^Usuń: Interwały/));
+    expect(wiersz(/Interwały/)).toBeNull();
+    await cofnij();
+    expect(wiersz(/Interwały/)).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(m.deleteSession).not.toHaveBeenCalled();
+  });
+
+  it("usunięcie zaznaczonych cofa wszystkie naraz", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const dane = tydzien();
+    const push = dane.items.find((i) => i.sessionId === null)!;
+    dane.items = [...dane.items, { ...push, key: `t:${SZABLON_PUSH}:2026-11-05`, date: "2026-11-05" }];
+    widok(dane);
+    const zaznacz = async () => {
+      await klik(within(historia()).getByRole("checkbox", { name: /^Zaznacz: Interwały/ }));
+      await klik(within(historia()).getByRole("checkbox", { name: /^Zaznacz: Push, czw\. 5\.11/ }));
+      await klik(przycisk("Usuń zaznaczone"));
+    };
+    await zaznacz();
+    expect(m.toast).toHaveBeenCalledTimes(1);
+    expect(ostatniToast()).toBe("Usunięto 2 treningi");
+    expect(wiersz(/Interwały/)).toBeNull();
+    await cofnij();
+    expect(wiersz(/Interwały/)).toBeInTheDocument();
+    expect(wiersz(/Push.*czw\. 05\.11/)).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(m.deleteSession).not.toHaveBeenCalled();
+    expect(m.skipTemplateOccurrence).not.toHaveBeenCalled();
+    // Bez „Cofnij” sesja jest usuwana, a wystąpienie szablonu chowane
+    await zaznacz();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(m.deleteSession).toHaveBeenCalledTimes(1);
+    expect(m.skipTemplateOccurrence).toHaveBeenCalledWith(SZABLON_PUSH, "2026-11-05");
+  });
+
+  it("Otwórz przy niezrobionym dniu szablonu pokazuje dymek i nie tworzy wpisu", async () => {
+    const dane = tydzien();
+    const push = dane.items.find((i) => i.sessionId === null)!;
+    dane.items = [...dane.items, { ...push, key: `t:${SZABLON_PUSH}:2026-11-05`, date: "2026-11-05" }];
+    widok(dane);
+    await userEvent.click(przycisk(/^Otwórz: Push, czw\. 5\.11/));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Przenieś na inny dzień" }));
+    expect(screen.getByRole("dialog", { name: "Przenieś „Push”" })).toBeInTheDocument();
+    expect(m.openGymLog).not.toHaveBeenCalled();
+    // Okno otwarte z kalendarza oddaje fokus temu treningowi
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(przycisk(/^Push, 5 listopada/)).toHaveFocus());
+  });
+
+  it("Otwórz: siłownia prowadzi do treningu, bieg otwiera swoje okno", async () => {
+    widok();
+    expect(within(historia()).getByRole("link", { name: /^Otwórz: Push, czw\. 12\.11/ })).toHaveAttribute("href", `/sport/trening/${SESJA_PUSH}`);
+    await userEvent.click(przycisk(/^Otwórz: Interwały/));
+    expect(m.push).toHaveBeenLastCalledWith(expect.stringContaining("bieg=a1000000-0000-4000-8000-000000000010"), { scroll: false });
   });
 });
 

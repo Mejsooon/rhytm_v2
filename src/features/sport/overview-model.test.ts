@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SportItem } from "./model";
-import { activityDetails, metric, periodRange, periodSummary, runRecords, shiftPeriod, sportRecords, stats } from "./overview-model";
+import { periodRange, runRecords, shiftPeriod, sportRecords, stats } from "./overview-model";
 import { daneSportu, SESJA_PUSH, WYCISKANIE } from "./sport-test-data";
 
 function wpis(over: Partial<SportItem>): SportItem {
@@ -25,7 +25,7 @@ describe("periodRange", () => {
   });
 });
 
-describe("stats i metric", () => {
+describe("stats", () => {
   const dane = [
     wpis({}),
     wpis({ distanceKm: 14, planned: true, durationS: null }),
@@ -34,11 +34,6 @@ describe("stats i metric", () => {
   ];
   it("liczy wykonane", () => {
     expect(stats(dane)).toMatchObject({ km: 10, runs: 1, gym: 1, other: 1, paceS: 360, totalS: 10800 });
-  });
-  it("słupek: km biegu albo liczba treningów, plan osobno", () => {
-    expect(metric(dane, "all")).toBe(10);
-    expect(metric(dane, "all", true)).toBe(14);
-    expect(metric(dane, "gym")).toBe(1);
   });
 });
 
@@ -56,25 +51,8 @@ describe("runRecords", () => {
   });
 });
 
-describe("liczenie przeglądu", () => {
+describe("sportRecords", () => {
   const dane = daneSportu();
-
-  it("bieg bez dystansu i czasu pokazuje „—”", () => {
-    const s = activityDetails(wpis({ distanceKm: null, durationS: null }), dane);
-    expect(s.pola).toContainEqual(["Dystans", "—"]);
-    expect(s.pola).toContainEqual(["Tempo", "—"]);
-    expect(s.akcja).toBe("Edytuj bieg");
-  });
-
-  it("zaplanowana siłownia z szablonu bez sesji bierze ćwiczenia z szablonu", () => {
-    const plan = dane.items.find((i) => i.sessionId === null)!;
-    const s = activityDetails(plan, dane);
-    expect(s.cwiczenia).toEqual([
-      { n: "Wyciskanie na ławce", v: "jak ostatnio" },
-      { n: "Pompki na poręczach", v: "jak ostatnio" },
-    ]);
-    expect(s.akcja).toBe("Rozpocznij trening");
-  });
 
   it("rekordy siłowe: bez rozgrzewki i drop setów, najwyżej dwa", () => {
     const [push] = dane.setsHistory.filter((x) => x.sessionId === SESJA_PUSH);
@@ -86,14 +64,5 @@ describe("liczenie przeglądu", () => {
     expect(silowe.map((r) => r.label)).toEqual(["Martwy ciąg · 1RM", "Przysiad · 1RM"]);
     const jedno = sportRecords([], { ...dane, setsHistory }).find((r) => r.key === WYCISKANIE)!;
     expect(jedno.value).toBe("84,5 kg");
-  });
-
-  it("pusty poprzedni okres: „brak porównania”", () => {
-    const s = periodSummary([wpis({})], "all", "miesiac", "2026-11-17", "2026-11-17", dane);
-    expect(s.title).toBe("Listopad 2026");
-    expect(s.razem).toBe(10);
-    expect(s.zmiana.tekst).toBe("brak porównania");
-    expect(s.kafle[0]).toEqual(["Biegi", "1"]);
-    expect(s.slupki).toHaveLength(6);
   });
 });

@@ -15,14 +15,20 @@ export function sportColor(kind: SportItem["kind"], color = "#475569"): { c: str
   return { c: color, bg: `color-mix(in srgb, ${color} 10%, white)`, ink: `color-mix(in srgb, ${color} 80%, black)` };
 }
 
+// Sam znak sportu w kolorze tekstu. text-current i rozmiar w stylu: pozycje DropdownMenu nadpisują ikony bez nich
+export function SportGlyph({ kind, size }: { kind: SportItem["kind"]; size: number }) {
+  return (
+    <svg aria-hidden="true" className="flex-none text-current" style={{ width: size, height: size }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d={SCIEZKA[kind]} />
+    </svg>
+  );
+}
+
 export function SportIcon({ kind, color, size = 15, className }: { kind: SportItem["kind"]; color?: string; size?: number; className?: string }) {
   const { bg, ink } = sportColor(kind, color);
   return (
     <span aria-hidden="true" className={cn("grid size-[30px] flex-none place-items-center rounded-md", className)} style={{ background: bg, color: ink }}>
-      {/* text-current i rozmiar w stylu: pozycje DropdownMenu nadpisują ikony bez nich */}
-      <svg className="text-current" style={{ width: size, height: size }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        <path d={SCIEZKA[kind]} />
-      </svg>
+      <SportGlyph kind={kind} size={size} />
     </span>
   );
 }

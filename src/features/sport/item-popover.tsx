@@ -1,354 +1,230 @@
 "use client";
 
-// Dymek treningu w kalendarzu Sportu (Sport.dc.html, `d.pop`): typ i stan, tytuł, termin,
-// statystyki, lista ćwiczeń, notatka oraz akcje. Stoi obok komórki dnia (position: absolute);
-// w prawych kolumnach otwiera się w lewo, w dolnych wierszach w górę.
+// Dymek treningu w kalendarzu Sportu (CMSport .popv): sport, tytuł, termin, stan, fakty, wysiłek, notatka
+// i akcje zależne od stanu. Otwiera go przycisk treningu w kalendarzu (Popover jest w month-calendar).
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
 
-import { Button, StatusBadge } from "@/components/controls";
-import type { IsoDate } from "@/components/controls/calendar-math";
-import { weekdayOf } from "@/features/calendar/view-range";
+import { Button } from "@/components/ui/button";
+import { PopoverContent } from "@/components/ui/popover";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import type { GymSessionInput } from "./actions";
-import type { SessionSets, TemplateWithItems } from "./load-sport";
 import {
-  effectiveKg,
-  sessionVolume,
+  FEELINGS,
   formatDuration,
-  formatKg,
   formatKm,
   formatPace,
-  hhmm,
-  formatVolume,
-  recordSetIds,
-  type ExerciseRow,
+  SKIP_REASONS,
+  sportStatus,
+  type SportClock,
   type SportItem,
+  type SportStatus,
 } from "./model";
+import type { Dane } from "./overview-model";
+import { SportIcon, sportColor } from "./sport-icon";
+import { gymResult } from "./sport-table-model";
 
-// Okno biegu (Task 5): edycja sesji albo nowy bieg w danym dniu i godzinie
-export type RunRequest =
-  | { sessionId: string }
-  | { date: IsoDate; start: string };
+// Akcje treningu z historii (tabela i dymek); zapisy robi ekran
+export type HistoryActions = {
+  onOpen: (item: SportItem) => void;
+  onDelete: (items: SportItem[]) => void;
+  onResult: (item: SportItem, mode: "save" | "done") => void;
+  onReschedule: (item: SportItem) => void;
+  onSkip: (item: SportItem) => void;
+  onMissed: (item: SportItem) => void;
+  onMove: (item: SportItem) => void;
+  onRestore: (item: SportItem) => void;
+};
 
-const DNI = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
+// .pill z makiety: 4 px, kwadratowa kropka
+export const PLAKIETKA =
+  "inline-flex h-6 flex-none items-center gap-1.5 rounded-[4px] px-[9px] text-xs font-medium whitespace-nowrap before:size-1.5 before:rounded-[2px] before:bg-current";
+export const REKORD = "bg-[#fdf4d7] text-[#7a5a06] before:hidden";
+const STAN: Record<SportStatus, { t: string; c: string }> = {
+  done: { t: "Zrobiony", c: "bg-[#ecf5ee] text-[#2f5239]" },
+  live: { t: "Trwa", c: "bg-[#ecf5ee] text-[#2f5239]" },
+  toConfirm: { t: "Do potwierdzenia", c: "bg-[#fdf4d7] text-[#7a5a06]" },
+  planned: { t: "Zaplanowany", c: "bg-[#f4f4f5] text-[#52525b]" },
+  missed: { t: "Niezrobiony", c: "bg-[#fdecec] text-[#b42318]" },
+};
+
+const godzina = (min: number, zegar: "24" | "12") => formatClockTime(Math.floor((min % 1440) / 60), min % 60, zegar);
+
+export function StatusPill({ item, status, zegar, className, children }: { item: SportItem; status: SportStatus; zegar: "24" | "12"; className?: string; children?: ReactNode }) {
+  return (
+    <span className={cn(PLAKIETKA, STAN[status].c, className)}>
+      {STAN[status].t}
+      {status === "live" && `, do ${godzina(item.startMin + item.durationMin, zegar)}`}
+      {children}
+    </span>
+  );
+}
+
+// Pasek wysiłku: od 8 pomarańczowy, od 6 bursztynowy, niżej zielony
+export function EffortBar({ value, className }: { value: number | null; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("block h-1.5 w-14 overflow-hidden rounded-full bg-[#f0f0f2]", className)}>
+      {value !== null && (
+        <i className="block h-full rounded-full" style={{ width: `${value * 10}%`, background: value >= 8 ? "#c2410c" : value >= 6 ? "#e2a23b" : "#6b9a78" }} />
+      )}
+    </span>
+  );
+}
 
 export function ItemPopover({
   item,
-  openLeft,
-  openUp,
+  dane,
   clock,
-  templates,
-  exercises,
-  setsHistory,
-  profileWeight,
-  busy = false,
+  record,
+  busy,
+  side = "right",
+  align = "start",
   onClose,
-  onOpenRun,
-  onStartGym,
-  onDelete,
-  onReschedule,
-  onOpenActivity,
-}: {
+  ...akcje
+}: HistoryActions & {
   item: SportItem;
-  openLeft: boolean;
-  openUp: boolean;
-  clock: "24" | "12";
-  templates: TemplateWithItems[];
-  exercises: ExerciseRow[];
-  setsHistory: SessionSets[];
-  // Waga z profilu: ćwiczenia z masą ciała liczą wagę + dociążenie
-  profileWeight: number | null;
-  // Zapis zmiany w toku: przyciski zablokowane
-  busy?: boolean;
+  dane: Dane;
+  clock: SportClock;
+  record: boolean;
+  // Zapis w toku: przyciski zmian zablokowane
+  busy: boolean;
+  side?: "left" | "right";
+  align?: "start" | "end";
   onClose: () => void;
-  onOpenRun: (req: RunRequest) => void;
-  onStartGym: (input: GymSessionInput) => void;
-  onDelete: (item: SportItem) => void;
-  onReschedule?: (item: SportItem) => void;
-  onOpenActivity?: (item: SportItem) => void;
 }) {
-  const bieg = item.kind === "run";
-  const godzina = (min: number) =>
-    formatClockTime(Math.floor(min / 60), min % 60, clock);
-  const koniecMin = Math.min(item.startMin + item.durationMin, 1440);
-  const [rok, miesiac, dzien] = item.date.split("-");
-  // „nd 15.11.2026 · 09:00–10:30”
-  const kiedy = `${DNI[weekdayOf(item.date)]} ${dzien}.${miesiac}.${rok} · ${godzina(item.startMin)}–${godzina(koniecMin)}`;
+  const { clock: zegar } = dane.profile;
+  const status = sportStatus(item, clock);
+  const zrobiony = status === "done";
+  const { bg, ink } = sportColor(item.kind, item.color);
+  // „wtorek, 17 listopada”
+  const dzien = new Intl.DateTimeFormat("pl-PL", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${item.date}T00:00:00Z`));
+  const notatka = [item.feeling && FEELINGS[item.feeling], item.note?.trim()].filter(Boolean).join(" · ");
 
-  const nazwyCwiczen = new Map(exercises.map((e) => [e.id, e.name]));
-  const szablon = item.templateId
-    ? (templates.find((t) => t.id === item.templateId) ?? null)
-    : null;
-  const serieSesji = item.sessionId
-    ? (setsHistory.find((s) => s.sessionId === item.sessionId)?.sets ?? [])
-    : [];
-  // Ćwiczenia sesji w kolejności z treningu
-  const idCwiczen: string[] = [];
-  for (const s of [...serieSesji].sort(
-    (a, b) => a.exercise_position - b.exercise_position,
-  )) {
-    if (!idCwiczen.includes(s.exercise_id)) idCwiczen.push(s.exercise_id);
-  }
-
-  let statystyki: { k: string; v: string }[];
-  let lista: { n: string; v: string }[] = [];
-
-  if (item.kind === "other") {
-    const dystans = item.distanceKm !== null ? `${formatKm(item.distanceKm)} km` : "—";
-    statystyki = item.planned
-      ? [
-          { k: "Start", v: godzina(item.startMin) },
-          { k: "Plan", v: dystans },
-          { k: "Rodzaj", v: "inna aktywność" },
-          { k: "Kcal", v: "—" },
-        ]
-      : [
-          { k: "Czas", v: formatDuration(item.durationS ?? item.durationMin * 60) },
-          item.distanceKm !== null ? { k: "Dystans", v: dystans } : { k: "Trudność", v: item.difficulty !== null ? `${item.difficulty}/10` : "—" },
-          { k: "Kcal", v: item.kcal !== null ? `≈ ${item.kcal}` : "—" },
-          { k: "Start", v: godzina(item.startMin) },
-        ];
-  } else if (bieg && !item.planned) {
-    const km = item.distanceKm ?? 0;
-    const czas = item.durationS ?? 0;
-    statystyki = [
-      { k: "Dystans", v: `${formatKm(km)} km` },
-      { k: "Czas", v: formatDuration(czas) },
-      { k: "Tempo", v: km > 0 ? `${formatPace(czas / km)} /km` : "—" },
-      { k: "Kcal", v: item.kcal !== null ? `≈ ${item.kcal}` : "—" },
-      {
-        k: "Trudność",
-        v: item.difficulty !== null ? `${item.difficulty}/10` : "—",
-      },
-      { k: "Godzina", v: godzina(item.startMin) },
+  const czas = zrobiony ? formatDuration(item.durationS ?? item.durationMin * 60) : "—";
+  let fakty: [string, string][];
+  if (item.kind === "run") {
+    // Tempo planu z długości bloku, a bez końca bloku nieznane
+    const sekundy = zrobiony ? item.durationS : item.endLocal !== null ? item.durationMin * 60 : null;
+    fakty = [
+      ["Dystans", item.distanceKm === null ? "—" : `${zrobiony ? "" : "plan "}${formatKm(item.distanceKm)} km`],
+      ["Tempo", item.distanceKm && sekundy ? `${formatPace(sekundy / item.distanceKm)} /km` : "—"],
+      ["Czas", czas],
+      ["Kcal", zrobiony && item.kcal !== null ? `≈ ${item.kcal}` : "—"],
     ];
-  } else if (bieg) {
-    statystyki = [
-      {
-        k: "Plan",
-        v:
-          item.distanceKm !== null
-            ? `${String(item.distanceKm).replace(".", ",")} km`
-            : "—",
-      },
-      { k: "Start", v: godzina(item.startMin) },
-      { k: "Tempo", v: "—" },
-      { k: "Kcal", v: "—" },
+  } else if (item.kind === "gym") {
+    const { sets, volume } = gymResult(item, dane);
+    fakty = [
+      ["Serie", sets ?? "—"],
+      ["Objętość", volume ?? "—"],
+      ["Czas", czas],
+      ["Szablon", dane.templates.find((t) => t.id === item.templateId)?.name ?? "—"],
     ];
-  } else if (item.planned) {
-    // Plan siłowy: wystąpienie szablonu (pozycje szablonu) albo sesja jeszcze niezakończona (jej serie)
-    if (!item.sessionId && szablon) {
-      statystyki = [
-        { k: "Szablon", v: szablon.name },
-        { k: "Start", v: godzina(item.startMin) },
-        { k: "Ćwiczenia", v: String(szablon.items.length) },
-        {
-          k: "Serie",
-          v: String(szablon.items.reduce((suma, p) => suma + p.sets_count, 0)),
-        },
-      ];
-      lista = szablon.items.map((p) => ({
-        n: p.exerciseName,
-        v: "jak ostatnio",
-      }));
-    } else {
-      statystyki = [
-        { k: "Szablon", v: szablon ? szablon.name : "—" },
-        { k: "Start", v: godzina(item.startMin) },
-        { k: "Ćwiczenia", v: String(idCwiczen.length) },
-        { k: "Serie", v: String(serieSesji.length) },
-      ];
-      lista = idCwiczen.map((id) => ({
-        n: nazwyCwiczen.get(id) ?? "",
-        v: "jak ostatnio",
-      }));
-    }
-    lista = lista.slice(0, 4);
   } else {
-    // Trening wykonany: objętość, serie zrobione / wszystkie, rekordy i najlepsza seria każdego ćwiczenia
-    // Ćwiczenia z masą ciała (kg serii to dociążenie)
-    const zMasaCiala = new Set(
-      exercises.filter((e) => e.bodyweight).map((e) => e.id),
-    );
-    const objetosc = sessionVolume(serieSesji, zMasaCiala, profileWeight);
-    const zrobione = serieSesji.filter((s) => s.done).length;
-    let rekordy = 0;
-    for (const id of idCwiczen) {
-      const rekordoweSerie = recordSetIds(
-        setsHistory,
-        id,
-        zMasaCiala.has(id),
-        profileWeight,
-      );
-      for (const s of serieSesji) if (rekordoweSerie.has(s.id)) rekordy += 1;
-    }
-    statystyki = [
-      { k: "Ćwiczenia", v: String(idCwiczen.length) },
-      { k: "Serie", v: `${zrobione} / ${serieSesji.length}` },
-      { k: "Objętość", v: `${formatVolume(objetosc)} kg` },
-      { k: "Czas", v: formatDuration(item.durationMin * 60) },
-      {
-        k: "Trudność",
-        v: item.difficulty !== null ? `${item.difficulty}/10` : "—",
-      },
-      { k: "Rekordy", v: String(rekordy) },
+    fakty = [
+      ["Czas", czas],
+      ["Kcal", zrobiony && item.kcal !== null ? `≈ ${item.kcal}` : "—"],
+      ["Dystans", item.distanceKm === null ? "—" : `${zrobiony ? "" : "plan "}${formatKm(item.distanceKm)} km`],
+      ["Sport", item.title],
     ];
-    lista = idCwiczen.slice(0, 5).map((id) => {
-      // Najlepsza seria: najcięższa zrobiona (przy remisie więcej powtórzeń); bez ciężaru — najwięcej powtórzeń
-      // (ćwiczenie z masą ciała porównuje wagę z profilu + dociążenie, a pokazuje „mc + 5 × 10”)
-      const bw = zMasaCiala.has(id);
-      const ef = (kg: number | null) => effectiveKg(kg, bw, profileWeight) ?? 0;
-      let najlepsza: (typeof serieSesji)[number] | null = null;
-      for (const s of serieSesji) {
-        if (s.exercise_id !== id || !s.done || s.reps === null) continue;
-        if (
-          najlepsza === null ||
-          ef(s.weight_kg) > ef(najlepsza.weight_kg) ||
-          (ef(s.weight_kg) === ef(najlepsza.weight_kg) &&
-            s.reps > (najlepsza.reps ?? 0))
-        ) {
-          najlepsza = s;
-        }
-      }
-      return {
-        n: nazwyCwiczen.get(id) ?? "",
-        v: najlepsza
-          ? `${formatKg(najlepsza.weight_kg, bw)} × ${najlepsza.reps}`
-          : "—",
-      };
-    });
   }
 
-  // Główna akcja dymka i „Usuń” to Button sm (.btnp sm / .btndo sm z makiety); link dostaje je przez asChild
+  // Przyciski wg stanu; pierwszy jest główny, poza zrobionym i niezrobionym
+  const przyciski: { napis: string; akcja: () => void; wyglad?: "default" | "outline" | "ghost" }[] = [];
+  if (zrobiony) {
+    if (item.kind !== "gym") przyciski.push({ napis: "Edytuj", akcja: () => akcje.onOpen(item) });
+    przyciski.push({ napis: "Usuń", akcja: () => akcje.onDelete([item]), wyglad: "ghost" });
+  } else if (status === "planned") {
+    przyciski.push(
+      { napis: item.kind === "gym" ? "Zacznij trening" : "Zapisz wynik", akcja: () => akcje.onResult(item, "save"), wyglad: "default" },
+      { napis: "Zmień termin", akcja: () => akcje.onReschedule(item) },
+      { napis: "Pomiń", akcja: () => akcje.onSkip(item), wyglad: "ghost" },
+    );
+  } else if (status === "missed") {
+    przyciski.push(
+      // Tylko jawnie pominięty ma dokąd wrócić, i tylko gdy jego dzień jeszcze nie minął
+      item.skippedAt && item.date >= clock.today
+        ? { napis: "Przywróć do planu", akcja: () => akcje.onRestore(item) }
+        : { napis: "Przenieś na inny dzień", akcja: () => akcje.onMove(item) },
+      { napis: "Zapisz wynik", akcja: () => akcje.onResult(item, "save") },
+    );
+  } else {
+    przyciski.push(
+      { napis: "Oznacz jako zrobiony", akcja: () => akcje.onResult(item, "done"), wyglad: "default" },
+      { napis: "Zapisz wynik", akcja: () => akcje.onResult(item, "save") },
+      { napis: "Niezrobione", akcja: () => akcje.onMissed(item), wyglad: "ghost" },
+    );
+  }
+
   return (
-    <div
-      role="dialog"
+    <PopoverContent
       aria-label={item.title}
-      className={cn(
-        // .pop z makiety: szer. 310 px, promień 12 px, ramka border, cień shadow-lg
-        "absolute z-20 box-border w-[310px] cursor-default rounded-lg border border-border bg-white bg-clip-padding text-left text-sm text-foreground shadow-lg",
-        openLeft ? "right-[calc(100%+6px)]" : "left-[calc(100%+6px)]",
-        openUp ? "bottom-0" : "top-0",
-      )}
+      side={side}
+      align={align}
+      collisionPadding={12}
+      onCloseAutoFocus={(e) => {
+        // Otwarty jest już dymek innego treningu: oddanie fokusu zamknęłoby go od razu
+        if (document.querySelector("[data-slot=popover-content]")) e.preventDefault();
+      }}
+      className="flex max-h-(--radix-popover-content-available-height) w-[300px] flex-col items-start overflow-y-auto border-black/[.07] p-3.5"
     >
-      <div className="px-4 pt-3.5">
-        <div className="flex items-center gap-2">
-          <StatusBadge tone={bieg ? "orange" : item.kind === "other" ? "blue" : "gray"} size="lg">
-            {bieg ? "BIEG" : item.kind === "other" ? item.title.toUpperCase() : "SIŁA"}
-          </StatusBadge>
-          <span className="text-xs whitespace-nowrap text-muted-foreground">
-            {item.planned ? "zaplanowany" : "wykonany"}
-            {item.showInCalendar && " · w kalendarzu"}
-          </span>
-          <Button
-            variant="ghost"
-            size="xs"
-            icon
-            aria-label="Zamknij"
-            onClick={onClose}
-            className="ml-auto"
-          >
-            <X size={14} aria-hidden="true" />
-          </Button>
-        </div>
-        <div className="mt-2 text-base font-semibold">{item.title}</div>
-        <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
-          {kiedy}
-        </div>
-
-        {/* .frame>.inner: ramka 1,5 px border-strong, promień 12 px, siatka 2 kolumn */}
-        <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-lg border-[1.5px] border-border-strong bg-white">
-          {statystyki.map((st, j) => (
-            <div
-              key={st.k}
-              className={cn(
-                "px-2.5 py-2",
-                j % 2 === 1 && "border-l border-border",
-                j > 1 && "border-t border-border",
-              )}
-            >
-              <div className="text-[11px] font-medium text-muted-foreground">
-                {st.k}
-              </div>
-              <div className="mt-0.5 text-sm font-semibold tabular-nums">
-                {st.v}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {lista.length > 0 && (
-          <div className="mt-3 flex flex-col gap-1.5 text-[13px]">
-            {lista.map((c, i) => (
-              <div key={i} className="flex gap-2">
-                <span className="min-w-0 flex-1 truncate">{c.n}</span>
-                <span className="text-muted-foreground tabular-nums">
-                  {c.v}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {item.note && (
-          <div className="mt-3 rounded-lg border border-border bg-black/[.02] px-2.5 py-2 text-[13px]">
-            {item.note}
-          </div>
-        )}
+      <div className="flex flex-wrap items-center gap-1.5 pr-7">
+        <SportIcon kind={item.kind} color={item.color} className="size-[26px]" />
+        <span className={PLAKIETKA} style={{ background: bg, color: ink }}>
+          {item.kind === "run" ? "Bieg" : item.kind === "gym" ? "Siłownia" : item.title}
+        </span>
+        {record && <span className={cn(PLAKIETKA, REKORD)}>rekord</span>}
       </div>
-
-      {/* Stopka z makiety: szare tło, górna kreska, zaokrąglone dolne rogi */}
-      <div className="mt-3.5 flex items-center gap-2 rounded-b-[11px] border-t border-border bg-black/[.025] px-4 py-3">
-        {item.kind === "other" ? (
-          <Button variant="primary" size="sm" onClick={() => onOpenActivity?.(item)}>
-            {item.planned ? "Uzupełnij dane" : "Edytuj aktywność"}
+      <h3 className="m-0 mt-2 mb-0.5 text-base leading-[22px] font-medium wrap-anywhere">{item.title}</h3>
+      <span className="font-mono text-[12.5px] leading-[18px] text-[#52525b] tabular-nums">
+        {`${dzien} · `}
+        <span className="whitespace-nowrap">{`${godzina(item.startMin, zegar)}–${godzina(item.startMin + item.durationMin, zegar)}`}</span>
+      </span>
+      <StatusPill item={item} status={status} zegar={zegar} className="mt-2">
+        {item.skipReason && ` · ${SKIP_REASONS[item.skipReason].toLowerCase()}`}
+      </StatusPill>
+      <dl className="m-0 mt-3 grid w-full grid-cols-2 gap-2 rounded-[10px] bg-[#fafafa] p-2.5">
+        {fakty.map(([k, v]) => (
+          <div key={k} className="min-w-0">
+            <dt className="text-[11px] leading-4 text-[#71717a]">{k}</dt>
+            <dd className="m-0 mt-px truncate font-mono text-[12.5px] leading-5 font-medium tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {item.difficulty !== null && (
+        <div className="mt-2.5 flex w-full items-center gap-2 text-xs">
+          <span className="text-[#52525b]">Wysiłek</span>
+          <EffortBar value={item.difficulty} className="flex-1" />
+          <span className="font-mono tabular-nums">{`${item.difficulty}/10`}</span>
+        </div>
+      )}
+      {notatka && <p className="m-0 mt-2.5 w-full border-l-2 border-[#e4e4e7] px-2.5 py-2 text-[13px] leading-[18px] wrap-anywhere text-[#3f3f46]">{notatka}</p>}
+      <div className="mt-3 flex w-full flex-wrap gap-1.5 border-t border-[#f0f0f2] pt-3">
+        {zrobiony && item.kind === "gym" && (
+          <Button asChild size="sm" variant="outline" className="border-black/10 text-[13.5px]">
+            <Link href={`/sport/trening/${item.sessionId}`}>Podsumowanie</Link>
           </Button>
-        ) : bieg ? (
+        )}
+        {przyciski.map(({ napis, akcja, wyglad = "outline" }) => (
           <Button
-            variant="primary"
+            key={napis}
             size="sm"
-            onClick={() => onOpenRun({ sessionId: item.sessionId ?? "" })}
-          >
-            {item.planned ? "Uzupełnij dane" : "Edytuj"}
-          </Button>
-        ) : item.sessionId ? (
-          <Button variant="primary" size="sm" asChild>
-            <Link href={`/sport/trening/${item.sessionId}`}>
-              {item.planned ? "Rozpocznij" : "Otwórz trening"}
-            </Link>
-          </Button>
-        ) : (
-          <Button
-            variant="primary"
-            size="sm"
+            variant={wyglad}
+            className={cn("border-black/10 text-[13.5px]", napis === "Usuń" && "text-[#b42318] hover:text-[#b42318]")}
             disabled={busy}
-            onClick={() =>
-              onStartGym({
-                date: item.date,
-                start: hhmm(item.startMin),
-                templateId: item.templateId ?? undefined,
-              })
-            }
+            onClick={() => {
+              onClose();
+              akcja();
+            }}
           >
-            Rozpocznij
+            {napis}
           </Button>
-        )}
-        {item.kind === "gym" && item.planned && onReschedule && (
-          <Button size="sm" disabled={busy} onClick={() => onReschedule(item)}>
-            Zmień termin
-          </Button>
-        )}
-        <Button
-          variant="destructive-outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => onDelete(item)}
-        >
-          Usuń
-        </Button>
+        ))}
       </div>
-    </div>
+      {/* Na końcu, żeby fokus po otwarciu dostała pierwsza akcja */}
+      <Button variant="ghost" size="icon-xs" aria-label="Zamknij" className="absolute top-2.5 right-2.5 size-[26px] text-[#52525b]" onClick={onClose}>
+        <X aria-hidden="true" className="size-3.5" />
+      </Button>
+    </PopoverContent>
   );
 }

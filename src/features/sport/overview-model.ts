@@ -1,13 +1,11 @@
-// Liczenie przeglądu Sportu (S2Sport): okresy Tydzień/Miesiąc/Rok, słupki, statystyki i rekordy.
+// Wspólne liczenie Sportu: zakresy dat, sumy zrobionych treningów i rekordy.
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { MIESIACE } from "@/components/controls/calendar-math";
 import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-range";
-import type { BadgeTone } from "@/components/controls";
 import type { SessionSets, SportProfile, TemplateWithItems } from "./load-sport";
-import { epley1rm, formatDuration, formatKm, formatPace, formatVolume, hhmm, plPlural, sessionVolume, type ExerciseRow, type SportItem } from "./model";
+import { epley1rm, formatDuration, type ExerciseRow, type SportItem } from "./model";
 
 export type Okres = "tydzien" | "miesiac" | "rok";
-export type Filtr = "all" | "run" | "gym" | "other";
 type WeekStart = "mon" | "sun";
 
 export function weekStartOf(date: IsoDate, weekStart: WeekStart): IsoDate {
@@ -90,32 +88,8 @@ export function stats(items: SportItem[]) {
   };
 }
 
-// Wartość słupka: dla „Wszystko” i „Bieg” kilometry biegu, dla pozostałych liczba treningów
-export function metric(items: SportItem[], filtr: Filtr, planned = false): number {
-  const lista = items.filter((i) => i.planned === planned && (filtr === "all" || i.kind === filtr));
-  if (filtr === "gym" || filtr === "other") return lista.length;
-  return lista.reduce((s, i) => s + (i.kind === "run" ? (i.distanceKm ?? 0) : 0), 0);
-}
-
 // itemKey: aktywność, w której padł rekord (plakietka „rekord” i klik w rekord)
 export type Rekord = { key: string; label: string; value: string; date: IsoDate; kind: "run" | "gym" | "other"; itemKey?: string };
-
-// Dymek słupka: biegi i kilometry, siłownia i inne aktywności; przyszłość pokazuje plan
-export function barInfo(items: SportItem[], filtr: Filtr, today: IsoDate, trwa: boolean): string {
-  const lista = filtr === "all" ? items : items.filter((i) => i.kind === filtr);
-  const zrobione = lista.filter((i) => !i.planned);
-  const s = stats(zrobione);
-  const czesci: string[] = [];
-  if (s.runs > 0) czesci.push(`${plPlural(s.runs, "bieg", "biegi", "biegów")} · ${s.km.toLocaleString("pl-PL", { maximumFractionDigits: 1 })} km`);
-  if (s.gym > 0) czesci.push(plPlural(s.gym, "trening siłowy", "treningi siłowe", "treningów siłowych"));
-  for (const i of zrobione.filter((x) => x.kind === "other")) czesci.push(i.title.toLowerCase());
-  const plan = lista.filter((i) => i.planned && i.date >= today);
-  if (plan.length > 0) {
-    czesci.push(`plan: ${plan.map((i) => (i.kind === "run" && i.distanceKm !== null ? `${i.title} ${i.distanceKm.toLocaleString("pl-PL")} km` : i.title)).join(", ")}`);
-  }
-  if (czesci.length === 0) return "—";
-  return `${czesci.join(" · ")}${trwa && zrobione.length > 0 ? " (trwa)" : ""}`;
-}
 
 // Rekordy biegowe i aktywności z dystansem (1RM ćwiczeń dokłada widok z historii serii)
 export function runRecords(items: SportItem[], formatTime: (s: number) => string): Rekord[] {
@@ -145,49 +119,6 @@ const liczba = (n: number) => n.toLocaleString("pl-PL", { maximumFractionDigits:
 // Dane potrzebne do liczenia szczegółów, rekordów i podsumowania okresu
 export type Dane = { exercises: ExerciseRow[]; setsHistory: SessionSets[]; templates: TemplateWithItems[]; profile: SportProfile };
 
-// Pola, ćwiczenia i napis głównego przycisku rozwiniętej aktywności
-export function activityDetails(i: SportItem, dane: Dane): { pola: [string, string][]; cwiczenia: { n: string; v: string }[]; akcja: string } {
-  const { exercises, setsHistory, templates, profile } = dane;
-  const nazwy = new Map(exercises.map((e) => [e.id, e.name]));
-  const zMasaCiala = new Set(exercises.filter((e) => e.bodyweight).map((e) => e.id));
-  const serieSesji = (x: SportItem) => setsHistory.find((s) => s.sessionId === x.sessionId)?.sets ?? [];
-  const objetoscSesji = (x: SportItem) => ({ kg: sessionVolume(serieSesji(x), zMasaCiala, profile.weightKg) });
-  const dystans = i.distanceKm !== null ? `${formatKm(i.distanceKm)} km` : "—";
-  const kcal = i.kcal !== null ? `≈ ${i.kcal}` : "—";
-  const trudnosc = i.difficulty !== null ? `${i.difficulty}/10` : "—";
-  const trwanie = i.durationS !== null ? formatDuration(i.durationS) : formatDuration(i.durationMin * 60);
-  const szablon = i.templateId ? templates.find((t) => t.id === i.templateId) : undefined;
-  let pola: [string, string][];
-  let cwiczenia: { n: string; v: string }[] = [];
-  let akcja: string;
-  if (i.kind === "run") {
-    pola = i.planned
-      ? [["Plan", dystans], ["Start", hhmm(i.startMin)], ["Kcal", "—"]]
-      : [["Dystans", dystans], ["Czas", trwanie], ["Tempo", i.distanceKm && i.durationS ? `${formatPace(i.durationS / i.distanceKm)} /km` : "—"], ["Kcal", kcal]];
-    akcja = i.planned ? "Uzupełnij dane" : "Edytuj bieg";
-  } else if (i.kind === "other") {
-    pola = i.planned
-      ? [["Start", hhmm(i.startMin)], ["Plan", dystans], ["Rodzaj", "inna aktywność"], ["Kcal", "—"]]
-      : [["Czas", trwanie], i.distanceKm !== null ? ["Dystans", dystans] : ["Trudność", trudnosc], ["Kcal", kcal], ["Start", hhmm(i.startMin)]];
-    akcja = i.planned ? "Uzupełnij dane" : "Edytuj aktywność";
-  } else {
-    const serie = serieSesji(i);
-    const ids = [...new Set(serie.map((x) => x.exercise_id))];
-    cwiczenia = serie.length
-      ? ids.map((id) => {
-          const jej = serie.filter((x) => x.exercise_id === id && x.done);
-          const naj = jej.sort((a, b) => (b.weight_kg ?? 0) - (a.weight_kg ?? 0) || (b.reps ?? 0) - (a.reps ?? 0))[0];
-          return { n: nazwy.get(id) ?? "", v: i.planned || !naj ? "jak ostatnio" : `${naj.weight_kg !== null ? liczba(naj.weight_kg) : "mc"} × ${naj.reps ?? "—"}` };
-        })
-      : (szablon?.items ?? []).map((p) => ({ n: p.exerciseName, v: "jak ostatnio" }));
-    pola = i.planned
-      ? [["Szablon", szablon?.name ?? "—"], ["Start", hhmm(i.startMin)], ["Ćwiczenia", String(cwiczenia.length)], ["Serie", String(serie.length || (szablon?.items.reduce((a, p) => a + p.sets_count, 0) ?? 0))]]
-      : [["Objętość", `${formatVolume(objetoscSesji(i).kg)} kg`], ["Serie", plPlural(serie.length, "seria", "serie", "serii")], ["Czas", trwanie], ["Trudność", trudnosc]];
-    akcja = i.planned ? "Rozpocznij trening" : "Otwórz trening";
-  }
-  return { pola, cwiczenia, akcja };
-}
-
 // Rekordy: biegi i trasy, potem dwa najwyższe szacowane 1RM
 export function sportRecords(items: SportItem[], dane: Dane): Rekord[] {
   const { exercises, setsHistory } = dane;
@@ -206,89 +137,4 @@ export function sportRecords(items: SportItem[], dane: Dane): Rekord[] {
     if (naj) silowe.push(naj);
   }
   return [...runRecords(items, formatDuration), ...silowe.sort((a, b) => b.kg - a.kg).slice(0, 2)];
-}
-
-const czas = (s: number) => {
-  const h = Math.floor(s / 3600);
-  const m = Math.round((s % 3600) / 60);
-  return h > 0 ? `${h} h ${String(m).padStart(2, "0")} min` : `${m} min`;
-};
-
-// Liczba okresu, porównanie, kafle i słupki karty wykresu
-export function periodSummary(items: SportItem[], filtr: Filtr, okres: Okres, kotwica: IsoDate, today: IsoDate, dane: Dane) {
-  const zMasaCiala = new Set(dane.exercises.filter((x) => x.bodyweight).map((x) => x.id));
-  const volume = (i: SportItem) => {
-    const serie = dane.setsHistory.find((x) => x.sessionId === i.sessionId)?.sets ?? [];
-    return { kg: sessionVolume(serie, zMasaCiala, dane.profile.weightKg), sets: serie.length };
-  };
-  const zakres = periodRange(okres, kotwica, dane.profile.weekStart);
-  const poprzedni = periodRange(okres, shiftPeriod(okres, kotwica, -1), dane.profile.weekStart);
-  const wOkresie = wZakresie(items, zakres.from, zakres.to);
-  const przedtemWpisy = wZakresie(items, poprzedni.from, poprzedni.to);
-  const biezacy = zakres.from <= today && today <= zakres.to;
-  const wKm = filtr === "all" || filtr === "run";
-  const razem = metric(wOkresie, filtr);
-  const przedtem = metric(przedtemWpisy, filtr);
-  const plan = metric(wOkresie.filter((i) => i.date >= today), filtr, true);
-  const s = stats(wOkresie);
-  const wykonane = wOkresie.filter((i) => !i.planned);
-
-  const nazwaPoprzedniego =
-    okres === "miesiac"
-      ? MIESIACE[Number(poprzedni.from.slice(5, 7)) - 1]
-      : okres === "rok"
-        ? poprzedni.from.slice(0, 4)
-        : `tydz. ${isoWeekNumber(poprzedni.bins[3].from)}`;
-
-  // Plakietka obok dużej liczby: plan, porównanie procentowe albo (siłownia, inne) objętość / różnica
-  let zmiana: { tekst: string; tone: BadgeTone };
-  if (filtr === "gym") {
-    zmiana = { tekst: `${liczba(Math.round(wykonane.reduce((a, i) => a + volume(i).kg, 0)))} kg objętości`, tone: "gray" };
-  } else if (biezacy && razem === 0 && plan > 0) {
-    zmiana = { tekst: wKm ? `plan ${liczba(plan)} km` : `${liczba(plan)} w planie`, tone: "gray" };
-  } else if (przedtem === 0) {
-    zmiana = { tekst: "brak porównania", tone: "gray" };
-  } else if (wKm) {
-    const procent = Math.round(((razem - przedtem) / przedtem) * 100);
-    zmiana = { tekst: `${procent > 0 ? "+" : ""}${procent}% vs ${nazwaPoprzedniego}`, tone: procent > 0 ? "green" : procent < 0 ? "orange" : "gray" };
-  } else {
-    const roznica = razem - przedtem;
-    zmiana = { tekst: `${roznica > 0 ? "+" : ""}${roznica} vs ${nazwaPoprzedniego}`, tone: "gray" };
-  }
-
-  const trudnosci = wykonane.flatMap((i) => (i.difficulty !== null ? [i.difficulty] : []));
-  const trudnosc = trudnosci.length ? `${liczba(trudnosci.reduce((a, b) => a + b, 0) / trudnosci.length)}/10` : "—";
-  const ile = new Map<string, number>();
-  for (const i of wykonane) ile.set(i.title, (ile.get(i.title) ?? 0) + 1);
-  const najczesciej = [...ile].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "—";
-  const kafle =
-    filtr === "gym"
-      ? [
-          ["Serie", String(wykonane.reduce((a, i) => a + volume(i).sets, 0))],
-          ["Czas", czas(s.totalS)],
-          ["Objętość / trening", wykonane.length ? `${liczba(Math.round(wykonane.reduce((a, i) => a + volume(i).kg, 0) / wykonane.length))} kg` : "—"],
-          ["Śr. trudność", trudnosc],
-        ]
-      : filtr === "other"
-        ? [["Aktywności", String(s.other)], ["Czas", czas(s.totalS)], ["Najczęściej", najczesciej], ["Śr. trudność", trudnosc]]
-        : [
-            ["Biegi", String(s.runs)],
-            ["Śr. tempo", s.paceS !== null ? `${formatPace(s.paceS)} /km` : "—"],
-            ["Czas", czas(s.totalS)],
-            ["Siłownia", plPlural(s.gym, "trening", "treningi", "treningów")],
-          ];
-
-  const slupki = zakres.bins.map((b) => {
-    const wpisy = wZakresie(items, b.from, b.to);
-    const trwa = b.from <= today && today <= b.to;
-    return {
-      label: b.label,
-      done: metric(wpisy, filtr),
-      plan: metric(wpisy.filter((i) => i.date >= today), filtr, true),
-      trwa,
-      opis: barInfo(wpisy, filtr, today, trwa),
-    };
-  });
-  const jednostka = wKm ? "km" : filtr === "gym" ? "treningi siłowe" : "inne aktywności";
-  return { title: zakres.title, razem, plan, jednostka, zmiana, kafle, slupki };
 }

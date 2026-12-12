@@ -3,13 +3,12 @@
 // Ekran „Sport” (CMSport): pasek górny, nagłówek tygodnia, odczyt liczb, niedokończony wpis, „Cel tygodnia”
 // i historia (tabela albo kalendarz miesiąca). Tu jest cały stan: zegar, okna, parametry adresu i zapisy;
 // każda zmiana treningu pokazuje się od razu i ma toast z „Cofnij”.
-import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, ClipboardList, Search } from "lucide-react";
+import { ClipboardList, Search } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/controls";
 import { MIESIACE, todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button as UiButton } from "@/components/ui/button";
@@ -22,11 +21,9 @@ import { deleteSession, skipTemplateOccurrence } from "./actions";
 import { ActivityDialog } from "./activity-dialog";
 import { cancelGymLog, openGymLog } from "./gym-actions";
 import { GymPlanDialog } from "./gym-plan-dialog";
-import type { RunRequest } from "./item-popover";
 import type { SportData } from "./load-sport";
 import { MissedDialog } from "./missed-dialog";
 import { hhmm, plPlural, SKIP_REASONS, sportItemHref, sportStatus, weekStats, type SkipReason, type SportItem } from "./model";
-import { BIEG, MonthCalendar, SILA } from "./month-calendar";
 import { RescheduleDialog } from "./reschedule-dialog";
 import { RunDialog } from "./run-dialog";
 import {
@@ -41,14 +38,14 @@ import {
 } from "./session-actions";
 import { SportAddMenu } from "./sport-add-menu";
 import { SportEmpty } from "./sport-empty";
+import { SportHistory } from "./sport-history";
 import { SportReadouts } from "./sport-readouts";
 import { SportSide } from "./sport-side";
 import { sportSubline } from "./sport-table-model";
 import { SportTime } from "./sport-time";
-import { SportWeb } from "./sport-web";
 import { SportWeek, weekRange, type PlanPrefill } from "./sport-week";
 import { monthReadouts } from "./stats-model";
-import { dataKrotko, liczba, MIESIACE_W_PRZOD, moveDays, weekModel } from "./week-model";
+import { dataKrotko, liczba, moveDays, weekModel } from "./week-model";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 // .btn i .btn.s z makiety
@@ -146,7 +143,6 @@ export function SportView({
   const liczbyMiesiaca = useMemo(() => monthReadouts(items, dane, clock), [items, dane, clock]);
 
   const [wybrany, setWybrany] = useState<string | null>(selectedKey);
-  const [dodaj, setDodaj] = useState<IsoDate | null>(null);
   // ?wybrany= prowadzi do dymka w kalendarzu
   const [tryb, setTryb] = useState<"list" | "calendar">(selectedKey ? "calendar" : "list");
 
@@ -157,11 +153,9 @@ export function SportView({
     setDaneDla(data);
     if (selectedKey) {
       setWybrany(selectedKey);
-      setDodaj(null);
       setTryb("calendar");
     } else if (daneDla.month !== data.month) {
       setWybrany(null);
-      setDodaj(null);
     }
   }
   // Trening usunięty (albo spoza danych) nie ma dymka
@@ -182,14 +176,15 @@ export function SportView({
     router.replace(`/sport?miesiac=${month}`, { scroll: false });
   }, [selectedKey, wybrany, month, router]);
 
-  const zaznacz = useCallback((klucz: string | null) => {
-    setWybrany(klucz);
-    setDodaj(null);
-  }, []);
-  const dodajWDniu = useCallback((dzien: IsoDate | null) => {
-    setDodaj(dzien);
-    setWybrany(null);
-  }, []);
+  // `wybrany` z innego miesiąca niż pokazywany (stary albo skrócony link): przechodzimy do miesiąca treningu, raz na klucz
+  const przeniesionyKlucz = useRef<string | null>(null);
+  useEffect(() => {
+    if (selectedKey === null || przeniesionyKlucz.current === selectedKey) return;
+    const item = items.find((i) => i.key === selectedKey);
+    if (!item || item.date.slice(0, 7) === month) return;
+    przeniesionyKlucz.current = selectedKey;
+    router.replace(sportItemHref(item), { scroll: false });
+  }, [selectedKey, items, month, router]);
 
   function usun(lista: SportItem[]) {
     const [i] = lista;
@@ -239,8 +234,9 @@ export function SportView({
   }
 
   // Okno biegu czyta stan z adresu: ?bieg={id} albo ?nowy=bieg&data&godzina
-  function otworzBieg(req: RunRequest) {
-    zaznacz(null);
+  function otworzBieg(req: { sessionId: string } | { date: IsoDate; start: string }) {
+    // Ten adres i tak nie ma `wybrany`; czyszczenie po zamknięciu dymka cofnęłoby otwarcie okna
+    wyczyszczonyKlucz.current = selectedKey;
     router.push(
       "sessionId" in req
         ? `/sport?miesiac=${month}&bieg=${req.sessionId}`
@@ -253,7 +249,6 @@ export function SportView({
   const [planSilowni, setPlanSilowni] = useState<{ date: IsoDate; start: string; templateId: string | null; item: SportItem | null } | null>(null);
   function planuj(date: IsoDate, templateId: string | null = null, item: SportItem | null = null) {
     const szablon = data.templates.find((t) => t.id === templateId);
-    zaznacz(null);
     setPlanSilowni({ date, start: szablon ? szablon.start_time.slice(0, 5) : godzinaTeraz(), templateId, item });
   }
 
@@ -299,8 +294,7 @@ export function SportView({
     })();
   }, [nowyData, nowyStart, month, router, flush]);
 
-  // Okno innej aktywności: undefined = zamknięte, null = nowa (w dniu z kalendarza albo dziś)
-  const [dzienAktywnosci, setDzienAktywnosci] = useState<IsoDate | null>(null);
+  // Okno innej aktywności: undefined = zamknięte, null = nowa
   const [aktywnosc, setAktywnosc] = useState<SportItem | null | undefined>(undefined);
 
   // Wynik treningu: siłownia idzie do wpisu, bieg i inny sport do swojego okna z danymi planu
@@ -326,14 +320,22 @@ export function SportView({
         return w;
       });
     } else {
+      wyczyszczonyKlucz.current = selectedKey;
       router.push(`/sport/trening/${sessionId}`);
     }
   }
 
-  // Klik w trening z historii. Miniony niewpisany dzień szablonu sam nie tworzy wpisu: pokazuje dymek w kalendarzu.
+  // „Otwórz” w historii. Siłownia bez wpisu i niezrobiona pokazuje dymek w kalendarzu: samo otwarcie nie tworzy wpisu
+  // ani nie przywraca planu.
   function otworz(i: SportItem) {
-    if (i.sessionId === null && sportStatus(i, clock) === "missed") router.push(sportItemHref(i), { scroll: false });
-    else if (i.kind === "other") setAktywnosc(i);
+    if (i.kind === "gym" && (i.sessionId === null || sportStatus(i, clock) === "missed")) {
+      if (i.date.slice(0, 7) !== month) {
+        router.push(sportItemHref(i), { scroll: false });
+        return;
+      }
+      setTryb("calendar");
+      setWybrany(i.key);
+    } else if (i.kind === "other") setAktywnosc(i);
     else wpiszWynik(i);
   }
 
@@ -379,17 +381,20 @@ export function SportView({
 
   // Okno „niezrobiony?” (zostaw albo przenieś) i samo przeniesienie
   const [niezrobiony, setNiezrobiony] = useState<{ item: SportItem; onlyMove: boolean } | null>(null);
-  // Kafelek, z którego otwarto okno: po zamknięciu dostaje fokus (gdy już go nie ma, dostaje go karta tygodnia)
-  const kafelekOkna = useRef<string | null>(null);
+  // Trening, z którego otwarto okno: po zamknięciu dostaje fokus (gdy już go nie ma, dostaje go karta tygodnia albo historia)
+  const treningOkna = useRef<string | null>(null);
+  const kartaOkna = useRef<HTMLDivElement | null>(null);
   const karta = useRef<HTMLDivElement>(null);
-  function zapytaj(item: SportItem, onlyMove: boolean) {
-    kafelekOkna.current = item.key;
+  const historia = useRef<HTMLDivElement>(null);
+  function zapytaj(item: SportItem, onlyMove: boolean, skad = karta) {
+    treningOkna.current = item.key;
+    kartaOkna.current = skad.current;
     setNiezrobiony({ item, onlyMove });
   }
   function oddajFokus(e: Event) {
     e.preventDefault();
-    const cele = [...(karta.current?.querySelectorAll<HTMLElement>("[data-trening]") ?? [])];
-    (cele.find((k) => k.dataset.trening === kafelekOkna.current) ?? karta.current?.querySelector<HTMLElement>("section"))?.focus();
+    const cele = [...(kartaOkna.current?.querySelectorAll<HTMLElement>("[data-trening]") ?? [])];
+    (cele.find((k) => k.dataset.trening === treningOkna.current) ?? kartaOkna.current?.querySelector<HTMLElement>("section"))?.focus();
   }
   const pominiety = (skipReason: SkipReason | null) => ({ skippedAt: new Date().toISOString(), skipReason });
   async function potwierdzNiezrobiony(i: SportItem, r: Parameters<Parameters<typeof MissedDialog>[0]["onConfirm"]>[0]) {
@@ -399,7 +404,7 @@ export function SportView({
     // Błąd zostawia okno otwarte
     if (!ok) return;
     // Wystąpienie szablonu wraca z serwera jako sesja z nowym kluczem, więc jego kafelek zaraz zniknie
-    if (!i.sessionId) kafelekOkna.current = null;
+    if (!i.sessionId) treningOkna.current = null;
     setNiezrobiony(null);
   }
   const pomin = (i: SportItem) =>
@@ -430,17 +435,10 @@ export function SportView({
   // Nowe konto: nic nie zapisane i żadnego szablonu w planie
   const pusto = data.items.length === 0 && data.templates.length === 0;
   const szkic = data.draft && !odroczone.hidden.some((j) => j.draftId === data.draft?.id) ? data.draft : null;
-  const historia = useRef<HTMLDivElement>(null);
 
   // Pigułka nagłówka: pierwszy cel, któremu brakuje planu
   const brak = tydzien.goals.find((g) => g.missing > 0);
   const brakuje = brak && `${liczba(brak.missing)} ${brak.key === "km" ? "km" : brak.key === "own" ? "sesji" : brak.missing === 1 ? "treningu" : "treningów"}`;
-
-  // Sąsiednie miesiące dla ‹ ›
-  const [rok, mies] = month.split("-").map(Number);
-  const poprzedni = mies === 1 ? `${rok - 1}-12` : `${rok}-${String(mies - 1).padStart(2, "0")}`;
-  const nastepny = mies === 12 ? `${rok + 1}-01` : `${rok}-${String(mies + 1).padStart(2, "0")}`;
-  const najdalszy = rok * 12 + mies - (Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7))) >= MIESIACE_W_PRZOD;
 
   return (
     <div data-testid="web-sport" className="flex min-w-0 flex-col">
@@ -575,99 +573,28 @@ export function SportView({
               />
             </div>
 
-            <div ref={historia} id="historia">
-              <SportWeb
+            <div ref={historia} id="historia" className={cn("[animation-delay:160ms]", WEJSCIE)}>
+              <SportHistory
                 items={items}
                 dane={dane}
                 clock={clock}
+                month={month}
                 mode={tryb}
-                busy={zapisuje}
                 onMode={(m) => {
-                  if (m === tryb) return;
                   setTryb(m);
-                  zaznacz(null);
+                  setWybrany(null);
                 }}
+                selectedKey={wybrany}
+                onSelect={setWybrany}
+                busy={zapisuje}
                 onOpen={otworz}
-                onStart={wpiszWynik}
-                onSkip={pomin}
+                onDelete={usun}
+                onResult={wpiszWynik}
                 onReschedule={zmienTermin}
-                onDelete={(i) => usun([i])}
-                calendar={(widoczne) => (
-                  <>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <div className="inline-flex">
-                        <Button asChild icon className="rounded-r-none focus-visible:z-10">
-                          <Link href={`/sport?miesiac=${poprzedni}`} aria-label="Poprzedni">
-                            <ChevronLeft size={16} aria-hidden="true" />
-                          </Link>
-                        </Button>
-                        <Button asChild className="-ml-px rounded-none focus-visible:z-10">
-                          <Link href={`/sport?miesiac=${today.slice(0, 7)}`}>Dziś</Link>
-                        </Button>
-                        {najdalszy ? (
-                          <Button icon disabled aria-label="Następny" className="-ml-px rounded-l-none">
-                            <ChevronRight size={16} aria-hidden="true" />
-                          </Button>
-                        ) : (
-                          <Button asChild icon className="-ml-px rounded-l-none focus-visible:z-10">
-                            <Link href={`/sport?miesiac=${nastepny}`} aria-label="Następny">
-                              <ChevronRight size={16} aria-hidden="true" />
-                            </Link>
-                          </Button>
-                        )}
-                      </div>
-                      <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">{`${MIESIACE[mies - 1]} ${rok}`}</span>
-                    </div>
-
-                    <MonthCalendar
-                      data={{ ...data, items, nowMin: teraz }}
-                      items={widoczne}
-                      selectedKey={wybrany}
-                      busy={zapisuje}
-                      onOpenActivity={(item, dzien) => {
-                        zaznacz(null);
-                        setDzienAktywnosci(dzien);
-                        setAktywnosc(item);
-                      }}
-                      addDate={dodaj}
-                      onSelect={zaznacz}
-                      onAddDay={dodajWDniu}
-                      onOpenRun={otworzBieg}
-                      // „Rozpocznij” w dymku wystąpienia szablonu: wpis za ten dzień planu
-                      onStartGym={() => {
-                        const i = items.find((x) => x.key === wybrany);
-                        if (i) wpiszWynik(i);
-                      }}
-                      onPlanGym={(date, templateId) => planuj(date, templateId)}
-                      onReschedule={zmienTermin}
-                      onDelete={(i) => usun([i])}
-                    />
-
-                    {/* Legenda: kropki 8 px w kolorach danych (te same stałe co chipy kalendarza) */}
-                    <div className="-mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1.5">
-                        <span className="size-2 rounded-full" style={{ background: BIEG }} />
-                        Bieg
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="size-2 rounded-full" style={{ background: SILA }} />
-                        Siłownia
-                      </span>
-                      {[...new Map(items.filter((i) => i.kind === "other" && i.date.slice(0, 7) === month).map((i) => [i.title, i.color])).entries()].map(
-                        ([nazwa, kolor]) => (
-                          <span key={nazwa} className="flex items-center gap-1.5">
-                            <span className="size-2 rounded-full" style={{ background: kolor }} />
-                            {nazwa}
-                          </span>
-                        ),
-                      )}
-                      <span className="flex items-center gap-1.5">
-                        <span className="box-border h-2.5 w-3 rounded-[3px] border border-dashed border-muted-foreground" />
-                        Zaplanowany, bez danych
-                      </span>
-                    </div>
-                  </>
-                )}
+                onSkip={pomin}
+                onMissed={(item) => zapytaj(item, false, historia)}
+                onMove={(item) => zapytaj(item, true, historia)}
+                onRestore={przywroc}
               />
             </div>
           </>
@@ -718,7 +645,7 @@ export function SportView({
         <ActivityDialog
           key={aktywnosc?.key ?? "nowa"}
           item={aktywnosc}
-          date={aktywnosc?.date ?? dzienAktywnosci ?? today}
+          date={aktywnosc?.date ?? today}
           start={aktywnosc ? hhmm(aktywnosc.startMin) : godzinaTeraz()}
           profile={profile}
           kinds={data.activityKinds}
@@ -726,10 +653,7 @@ export function SportView({
             setAktywnosc(undefined);
             usun([i]);
           }}
-          onClose={() => {
-            setAktywnosc(undefined);
-            setDzienAktywnosci(null);
-          }}
+          onClose={() => setAktywnosc(undefined)}
         />
       )}
       {doZmianyTerminu && (
