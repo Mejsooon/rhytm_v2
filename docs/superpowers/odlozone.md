@@ -548,6 +548,6 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - Edycja nawyku to kilka zapisów bez transakcji: po częściowym błędzie i ponowieniu „Cofnij” oddaje stan w połowie zmieniony.
 - Limit 5 nawyków na Dziś nie jest atomowy: dwa zapisy naraz mogą dać 6.
 - Okno nawyku otwarte z Dziś nie proponuje serii bloków, która zaczyna się po wczytanym zakresie dni. W Nawykach ją widać.
-- Zapytania o harmonogramy i powiązania na liście nawyków nie są stronicowane (limit 1000 wierszy); szczegóły mają już osobne zapytanie.
+- Zapytania o harmonogramy i powiązania na liście nawyków nie są stronicowane (limit 1000 wierszy). Harmonogramy idą od najstarszych, więc po przekroczeniu limitu pierwsze wypadną najnowsze wersje. Szczegóły mają już osobne zapytanie.
 - Trzy drobne różnice od makiety: strzałka dymka w odczycie jest na środku, kwadraty „Ostatnie 7 dni” są ok. 2,5 px niżej, zakładki historii ucinają długie nazwy.
 - `CMHabitDetail` (makieta): najechanie na słupek tygodnia psuje ekran makiety; dymek odtworzony ze stylów.
