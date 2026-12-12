@@ -72,7 +72,7 @@ export function TodayView({
 }) {
   const router = useRouter();
   // Dane z optymistycznymi zmianami: statusy bloków, zadania i odhaczenia nawyków zmieniają od razu cały ekran
-  const { data, applyOptimistic, saveHabit } = useTodayStore(daneSerwera);
+  const { data, wToku, applyOptimistic, saveHabit } = useTodayStore(daneSerwera);
   const { profile, today } = data;
   const { timezone } = profile;
 
@@ -131,8 +131,14 @@ export function TodayView({
   // Rutyny oznaczone automatycznie w tej sesji: klucz wystąpienia → status sprzed (odznaczenie pozycji go przywraca).
   // Ref, nie stan: odznaczenie może przyjść, zanim zapis „zrobione” wróci z serwera.
   const autoRutyny = useRef(new Map<string, PrevStatus | null>());
-  // Ostatni wybór każdego zadania i nawyku (nawyk|dzień)
-  const ostatniKlik = useRef(new Map<string, boolean>());
+  // Zakończone zapisy odhaczeń: bloki do sprawdzenia i czy coś nowo odhaczono; `sprawdzone` = ile już przerobiono
+  const [poZapisie, setPoZapisie] = useState<{ klucze: string[]; nowe: boolean }[]>([]);
+  const sprawdzone = useRef(0);
+  // Bloki z nowym odhaczeniem, które czekają na koniec zapisu innej pozycji
+  const swiezoOdhaczone = useRef(new Set<string>());
+  // Numer „Zakończ” dla bloku i bieżące bloki: „Ponów” ze starego zakończenia nie wznawia dawnego wyboru
+  const numerKonca = useRef(new Map<string, number>());
+  const biezaceBloki = useRef<TodayBlock[]>([]);
 
   // „Nowy blok”: dziś, najbliższa pełna godzina (najpóźniej 23:00), 60 min — jak w kalendarzu.
   // Dzień i godzina liczone w chwili kliknięcia, w strefie profilu (strona mogła być otwarta długo).
@@ -229,6 +235,9 @@ export function TodayView({
     since: data.statusSince,
     habitItems: nawykiBlokow,
   });
+  useEffect(() => {
+    biezaceBloki.current = bloki;
+  });
   const liczby = dayCounts(bloki, today);
   const tryb = flowMode({
     blocks: bloki,
@@ -291,6 +300,7 @@ export function TodayView({
     status: "done" | "partial" | "missed" | null,
     reason: MissReason | null,
     poPonowieniu?: () => void,
+    ponow?: () => void,
   ) {
     const decidedAt = status === null ? null : new Date().toISOString();
     return applyOptimistic(
@@ -303,7 +313,7 @@ export function TodayView({
       }),
       () => setBlockStatus({ blockId: b.blockId, date: b.origDate, status, reason }),
       poPonowieniu,
-      { powtarzalna: true },
+      { powtarzalna: true, ponow },
     );
   }
 
@@ -317,76 +327,85 @@ export function TodayView({
     poSukcesie();
   }
 
-  // Odhaczenie zadania albo nawyku i ustawienie „Rutyny oznaczaj automatycznie”: ostatnia otwarta pozycja trwającego
-  // albo czekającego bloku cyklicznego daje „zrobione” z toastem i „Cofnij”; odznaczenie zdejmuje ten status.
-  async function zRutyna(
-    pozycja: { id: string; bylo: boolean; done: boolean; bloki: TodayBlock[] },
-    zapis: () => Promise<boolean>,
+  // Zapis odhaczenia zadania albo nawyku; po nim (też po „Ponów”) efekt poniżej sprawdza rutyny `klucze`
+  async function odhacz(
+    { klucze, nowe }: { klucze: string[]; nowe: boolean },
+    zapis: (ponow: (aktualne: boolean) => void) => Promise<boolean>,
   ) {
-    const { id, bylo, done } = pozycja;
-    const gotowe = pozycja.bloki.filter(
-      (b) =>
-        done &&
-        !bylo &&
+    const ok = await zapis((aktualne) => {
+      if (aktualne) void odhacz({ klucze, nowe }, zapis);
+    });
+    setPoZapisie((p) => [...p, { klucze, nowe: ok && nowe }]);
+  }
+  // Ustawienie „Rutyny oznaczaj automatycznie”: gdy w trwającym albo czekającym bloku cyklicznym nie ma już otwartej
+  // pozycji, dostaje „zrobione” z toastem i „Cofnij”; otwarta pozycja zdejmuje ten status. Liczy się stan po zapisie,
+  // nie z chwili kliknięcia, więc efekt: widzi już cofnięte błędy i nowsze kliknięcia.
+  useEffect(() => {
+    const nowe = poZapisie.slice(sprawdzone.current);
+    sprawdzone.current = poZapisie.length;
+    const mapa = autoRutyny.current;
+    for (const b of bloki.filter((x) => nowe.some((p) => p.klucze.includes(x.key)))) {
+      if (nowe.some((p) => p.nowe && p.klucze.includes(b.key))) swiezoOdhaczone.current.add(b.key);
+      const pozycje = [
+        ...data.tasks.filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate).map((t) => t.id),
+        ...(nawykiBlokow.get(b.key) ?? []).map((n) => `${n.habit.id}|${n.date}`),
+      ];
+      // Inna pozycja jeszcze się zapisuje: sprawdzi jej koniec
+      if (pozycje.some((p) => wToku.has(p))) continue;
+      const odhaczono = swiezoOdhaczone.current.delete(b.key);
+      const otwarte = b.tasksTotal - b.tasksDone + b.habitsTotal - b.habitsDone;
+      if (otwarte > 0 && mapa.has(b.key)) {
+        const prev = mapa.get(b.key);
+        mapa.delete(b.key);
+        // Inną decyzję (np. z Kalendarza) zostawiamy
+        if (b.status !== "missed" && b.status !== "partial") void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null);
+      } else if (
+        odhaczono &&
+        otwarte === 0 &&
         profile.autoRoutines &&
         (b.status === "running" || b.status === "pending") &&
-        b.tasksTotal - b.tasksDone + b.habitsTotal - b.habitsDone === 1 &&
-        data.occurrences.some((o) => o.key === b.key && o.recurring),
-    );
-    ostatniKlik.current.set(id, done);
-    // Kliknięte ponownie w trakcie zapisu: o statusie decyduje nowszy klik
-    if (!(await zapis()) || ostatniKlik.current.get(id) !== done) return;
-    if (done) {
-      for (const b of gotowe) void oznaczRutyne(b);
-      return;
+        data.occurrences.some((o) => o.key === b.key && o.recurring)
+      ) {
+        void oznaczRutyne(b);
+      }
     }
-    const mapa = autoRutyny.current;
-    for (const b of pozycja.bloki) {
-      const prev = mapa.get(b.key);
-      // Status z chwili kliknięcia mógł jeszcze nie być „zrobione”; inną decyzję (np. z Kalendarza) zostawiamy
-      if (mapa.delete(b.key) && b.status !== "missed" && b.status !== "partial") void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null);
-    }
-  }
+    // Tylko po zapisie; reszta wartości jest z tego samego renderu
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poZapisie]);
   async function oznaczRutyne(b: TodayBlock) {
     const mapa = autoRutyny.current;
-    if (mapa.has(b.key)) return;
     const prev = poprzedni(b);
-    const tekst = `${b.title}${b.day < today ? " (wczoraj)" : ""} · zrobione automatycznie`;
-    const poSukcesie = () => {
-      mapa.set(b.key, prev);
-      oglos(tekst, () => {
-        mapa.delete(b.key);
-        void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null);
-      });
-    };
     // Wpis przed zapisem: odznaczenie w trakcie zapisu też zdejmie status
     mapa.set(b.key, prev);
-    if (!(await zapiszStatus(b, "done", null, poSukcesie))) {
+    const ok = await zapiszStatus(b, "done", null, undefined, () =>
+      // „Ponów” sprawdza blok od nowa: od błędu mogło się coś odznaczyć
+      setPoZapisie((p) => [...p, { klucze: [b.key], nowe: true }]),
+    );
+    if (!ok) {
       mapa.delete(b.key);
       return;
     }
     // Odznaczone w trakcie zapisu: status już cofnięty, bez toastu
-    if (mapa.has(b.key)) poSukcesie();
+    if (!mapa.has(b.key)) return;
+    oglos(`${b.title}${b.day < today ? " (wczoraj)" : ""} · zrobione automatycznie`, () => {
+      mapa.delete(b.key);
+      void zapiszStatus(b, prev?.status ?? null, prev?.reason ?? null);
+    });
   }
 
   function odhaczZadanie(taskId: string, done: boolean) {
     const t = data.tasks.find((z) => z.id === taskId);
-    void zRutyna(
-      {
-        id: taskId,
-        bylo: t?.done ?? false,
-        done,
-        bloki: bloki.filter((b) => b.blockId === t?.block_id && b.origDate === t?.occurrence_date),
-      },
-      () => zapiszZadanie(taskId, done),
+    void odhacz(
+      { klucze: t?.block_id ? [`${t.block_id}:${t.occurrence_date}`] : [], nowe: done && !t?.done },
+      (ponow) => zapiszZadanie(taskId, done, ponow),
     );
   }
-  function zapiszZadanie(id: string, done: boolean, poPonowieniu?: () => void) {
+  function zapiszZadanie(id: string, done: boolean, ponow?: (aktualne: boolean) => void) {
     return applyOptimistic(
       (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, done } : t)) }),
       () => toggleTask({ id, done }),
-      poPonowieniu,
-      { powtarzalna: true },
+      undefined,
+      { powtarzalna: true, pozycja: id, ponow: ponow && (() => ponow(true)) },
     );
   }
 
@@ -395,19 +414,15 @@ export function TodayView({
     const cel = data.habits.find((h) => h.id === habitId)?.goalQty ?? 0;
     const bylo = data.checks.get(habitId)?.has(date) ?? false;
     const done = qty === undefined ? !bylo : qty >= cel;
-    void zRutyna(
-      {
-        id: `${habitId}|${date}`,
-        bylo,
-        done,
-        bloki: bloki.filter((b) => nawykiBlokow.get(b.key)?.some((n) => n.habit.id === habitId && n.date === date)),
-      },
-      () => saveHabit(habitId, date, { done, qty: qty === undefined ? null : Math.min(qty, cel) }),
+    const klucze = [...nawykiBlokow].filter(([, n]) => n.some((x) => x.habit.id === habitId && x.date === date)).map(([k]) => k);
+    void odhacz({ klucze, nowe: done && !bylo }, (ponow) =>
+      saveHabit(habitId, date, { done, qty: qty === undefined ? null : Math.min(qty, cel) }, ponow),
     );
   }
 
   // „Zakończ”: wszystkie zadania i nawyki zrobione → od razu, inaczej okno „Zakończyć…?”
   function zakoncz(b: TodayBlock, leftSec: number) {
+    numerKonca.current.set(b.key, (numerKonca.current.get(b.key) ?? 0) + 1);
     const zadania = data.tasks.filter((t) => t.block_id === b.blockId && t.occurrence_date === b.origDate);
     const niezrobione = zadania.filter((t) => !t.done);
     const nawyki = (nawykiBlokow.get(b.key) ?? []).filter((n) => !n.done);
@@ -416,6 +431,15 @@ export function TodayView({
     } else {
       setKonczony({ block: b, tasks: niezrobione, habits: nawyki, total: zadania.length, leftSec });
     }
+  }
+
+  // Czy „Ponów” może jeszcze wznowić to zakończenie: blok bez decyzji i bez nowszego „Zakończ”
+  function wznawialne(b: TodayBlock) {
+    const numer = numerKonca.current.get(b.key);
+    return () => {
+      const status = biezaceBloki.current.find((x) => x.key === b.key)?.status;
+      return numerKonca.current.get(b.key) === numer && (status === "running" || status === "pending");
+    };
   }
 
   // finishBlock z optymistycznym statusem; „Cofnij” → undoFinishBlock
@@ -428,9 +452,10 @@ export function TodayView({
     // „Cofnij” odznacza też to, co odhaczono w oknie „Zakończyć…?”
     cofnijOdhaczenia?: () => void,
   ) {
+    const mozna = wznawialne(b);
     // Pudełko na wynik akcji z wnętrza applyOptimistic
     const wynik: { v: Awaited<ReturnType<typeof finishBlock>> | null } = { v: null };
-    // Reszta po udanym zapisie (też po „Ponów”): dopisek, toast z „Cofnij”
+    // Reszta po udanym zapisie: dopisek, toast z „Cofnij”
     const poSukcesie = () => {
       const w = wynik.v;
       if (!w?.ok) return;
@@ -456,8 +481,13 @@ export function TodayView({
         ],
       }),
       async () => (wynik.v = await finishBlock({ blockId: b.blockId, date: b.origDate, status, rest })),
-      poSukcesie,
-      { powtarzalna: true },
+      undefined,
+      {
+        powtarzalna: true,
+        ponow: () => {
+          if (mozna()) void zapiszKoniec(b, status, rest, tekst, dopisek, cofnijOdhaczenia);
+        },
+      },
     );
     if (!udane) return;
     poSukcesie();
@@ -467,6 +497,7 @@ export function TodayView({
   async function zakonczZOkna(c: FinishChoice) {
     if (!konczony) return;
     const { block: b, tasks: niezrobione, habits } = konczony;
+    const mozna = wznawialne(b);
     setKonczony(null);
     const nawyki = habits
       .filter((n) => c.checkedHabits.includes(n.habit.id))
@@ -477,13 +508,17 @@ export function TodayView({
         qty: data.progress?.find((p) => p.habitId === n.habit.id && p.date === n.date)?.qty ?? null,
       }));
     const odhaczenia = [
-      ...c.checked.map((id) => (dalej: () => void) => zapiszZadanie(id, true, dalej)),
-      ...nawyki.map((n) => (dalej: () => void) => saveHabit(n.id, n.date, { done: true, qty: null }, dalej)),
+      ...c.checked.map((id) => (ponow: (aktualne: boolean) => void) => zapiszZadanie(id, true, ponow)),
+      ...nawyki.map((n) => (ponow: (aktualne: boolean) => void) => saveHabit(n.id, n.date, { done: true, qty: null }, ponow)),
     ];
     // Odhaczenia od i-tego; błąd zostawia „Ponów”, który dokończa resztę i kończy blok
     async function odhaczaj(od: number): Promise<void> {
       for (let i = od; i < odhaczenia.length; i++) {
-        if (!(await odhaczenia[i](() => void odhaczaj(i + 1)))) return;
+        const ok = await odhaczenia[i]((aktualne) => {
+          // Pozycja kliknięta później zostaje, jak jest; dalej idzie reszta
+          if (mozna()) void odhaczaj(aktualne ? i : i + 1);
+        });
+        if (!ok) return;
       }
       await zakonczBlok();
     }
@@ -783,6 +818,7 @@ export function TodayView({
           block={konczony.block}
           tasks={konczony.tasks}
           habits={konczony.habits}
+          progress={data.progress ?? []}
           total={konczony.total}
           leftSec={konczony.leftSec}
           targets={finishTargets({

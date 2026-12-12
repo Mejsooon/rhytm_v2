@@ -13,6 +13,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DNI_SKROT } from "@/features/calendar/pl";
 import { weekdayOf } from "@/features/calendar/view-range";
 import type { HabitBlockItem } from "@/features/habits/block-items";
+import { formatQty } from "@/features/habits/habit-qty-popover";
+import type { HabitQty } from "@/features/habits/load-habits";
 import type { TaskRow } from "@/features/tasks/model";
 import { cn } from "@/lib/utils";
 import { CK, przedCzasem } from "./day-flow";
@@ -35,6 +37,7 @@ export function FinishDialog({
   block,
   tasks,
   habits,
+  progress,
   total,
   leftSec,
   targets,
@@ -46,6 +49,8 @@ export function FinishDialog({
   tasks: TaskRow[];
   // Nieodhaczone nawyki bloku z chwili otwarcia: nie da się ich przenieść, więc nie liczą się do „Co z resztą?”
   habits: HabitBlockItem[];
+  // Częściowe ilości nawyków
+  progress: HabitQty[];
   // Wszystkie zadania bloku
   total: number;
   leftSec: number;
@@ -91,13 +96,18 @@ export function FinishDialog({
         {[
           {
             naglowek: "Niezrobione zadania · odhacz, jeśli jednak zrobione",
-            pozycje: tasks.map((t) => ({ id: t.id, tytul: t.title })),
+            pozycje: tasks.map((t) => ({ id: t.id, tytul: t.title, cel: null, qty: 0 })),
             wybrane: odhaczone,
             ustaw: setOdhaczone,
           },
           {
             naglowek: "Nawyki · odhacz, jeśli zrobione",
-            pozycje: habits.map((n) => ({ id: n.habit.id, tytul: n.habit.name })),
+            pozycje: habits.map(({ habit: h, date }) => ({
+              id: h.id,
+              tytul: h.name,
+              cel: h.goalQty && h.goalUnit ? { qty: h.goalQty, unit: h.goalUnit } : null,
+              qty: progress.find((p) => p.habitId === h.id && p.date === date)?.qty ?? 0,
+            })),
             wybrane: odhaczoneNawyki,
             ustaw: setOdhaczoneNawyki,
           },
@@ -107,10 +117,10 @@ export function FinishDialog({
             <Fragment key={naglowek}>
               <span className="kk">{naglowek}</span>
               <ul className="m-0 mb-1.5 flex list-none flex-col gap-2 p-0">
-                {pozycje.map(({ id, tytul }) => {
+                {pozycje.map(({ id, tytul, cel, qty }) => {
                   const on = wybrane.includes(id);
                   return (
-                    <li key={id} className={cn("flex items-center gap-2 text-sm", on && "text-[#a1a1aa] line-through")}>
+                    <li key={id} className={cn("flex items-center gap-2 text-sm", on && "text-[#a1a1aa]")}>
                       <button
                         type="button"
                         className={CK}
@@ -120,7 +130,12 @@ export function FinishDialog({
                       >
                         <Check size={14} aria-hidden="true" />
                       </button>
-                      {tytul}
+                      <span className={cn(on && "line-through")}>{tytul}</span>
+                      {cel && (
+                        <span className="text-xs text-[#71717a] tabular-nums">
+                          {formatQty(on ? cel.qty : qty)} z {formatQty(cel.qty)} {cel.unit}
+                        </span>
+                      )}
                     </li>
                   );
                 })}

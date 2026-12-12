@@ -344,15 +344,15 @@ export function DayFlow({
 
               <span className="grid place-items-center">
                 {nawyk ? (
-                  <button
-                    type="button"
-                    className={CK}
-                    aria-pressed={zrobionyNawyk}
-                    aria-label={`${zrobionyNawyk ? "Odznacz" : "Odhacz"}: ${r.title}`}
-                    onClick={() => odhaczNawyk(r.habitId!, today)}
-                  >
-                    <Check size={14} aria-hidden="true" />
-                  </button>
+                  <PoleNawyku
+                    id={r.habitId!}
+                    name={r.title}
+                    goal={r.goal ?? null}
+                    date={today}
+                    qty={progress.find((p) => p.habitId === r.habitId && p.date === today)?.qty ?? 0}
+                    done={zrobionyNawyk}
+                    onToggle={(qty) => odhaczNawyk(r.habitId!, today, qty)}
+                  />
                 ) : (
                   <span
                     aria-hidden="true"
@@ -369,8 +369,9 @@ export function DayFlow({
               <button
                 type="button"
                 aria-expanded={rozw ? otw : undefined}
-                onClick={() => {
-                  if (nawyk) odhaczNawyk(r.habitId!, today);
+                onClick={(e) => {
+                  // Nazwa nawyku działa jak jego pole (ilościowy: otwiera okienko)
+                  if (nawyk) e.currentTarget.closest("li")?.querySelector<HTMLButtonElement>("[data-pole-nawyku]")?.click();
                   else if (rozw) setOtwarty(otw ? null : r.key);
                 }}
                 className={cn(
@@ -576,36 +577,57 @@ export function DayFlow({
   );
 }
 
-// Nawyk na liście zadań bloku: wiersz jak zadanie, nazwa prowadzi do szczegółów, ilościowy otwiera okienko ilości
-function NawykBloku({ item, qty, onToggle }: { item: HabitBlockItem; qty: number; onToggle: (qty?: number) => void }) {
-  const { habit, done } = item;
-  const cel = habit.goalQty && habit.goalUnit ? { qty: habit.goalQty, unit: habit.goalUnit } : null;
+// Pole nawyku (wiersz i lista zadań bloku): zwykły odhacza od razu, ilościowy otwiera okienko z ilością tego dnia
+function PoleNawyku({
+  id,
+  name,
+  goal,
+  date,
+  qty,
+  done,
+  onToggle,
+}: {
+  id: string;
+  name: string;
+  goal: { qty: number; unit: string } | null;
+  date: IsoDate;
+  qty: number;
+  done: boolean;
+  onToggle: (qty?: number) => void;
+}) {
   const pole = (
     <button
       type="button"
+      data-pole-nawyku=""
       className={CK}
       aria-pressed={done}
-      aria-label={`${done ? "Odznacz" : "Odhacz"}: ${habit.name}`}
-      onClick={cel ? undefined : () => onToggle()}
+      aria-label={`${done ? "Odznacz" : "Odhacz"}: ${name}`}
+      onClick={goal ? undefined : () => onToggle()}
     >
       <Check size={14} aria-hidden="true" />
     </button>
   );
+  if (!goal) return pole;
+  return (
+    <HabitQtyPopover
+      habit={{ id, name, goalQty: goal.qty, goalUnit: goal.unit }}
+      date={date}
+      qty={qty}
+      done={done}
+      trigger={pole}
+      align="start"
+      onSave={onToggle}
+    />
+  );
+}
+
+// Nawyk na liście zadań bloku: wiersz jak zadanie, nazwa prowadzi do szczegółów, ilościowy otwiera okienko ilości
+function NawykBloku({ item, qty, onToggle }: { item: HabitBlockItem; qty: number; onToggle: (qty?: number) => void }) {
+  const { habit, done } = item;
+  const cel = habit.goalQty && habit.goalUnit ? { qty: habit.goalQty, unit: habit.goalUnit } : null;
   return (
     <li className={cn("flex items-center gap-2 text-[13px] transition-colors", done && "text-[#a1a1aa]")}>
-      {cel ? (
-        <HabitQtyPopover
-          habit={{ id: habit.id, name: habit.name, goalQty: cel.qty, goalUnit: cel.unit }}
-          date={item.date}
-          qty={qty}
-          done={done}
-          trigger={pole}
-          align="start"
-          onSave={onToggle}
-        />
-      ) : (
-        pole
-      )}
+      <PoleNawyku id={habit.id} name={habit.name} goal={cel} date={item.date} qty={qty} done={done} onToggle={onToggle} />
       <Link
         href={`/nawyki/${habit.id}`}
         className={cn(

@@ -44,6 +44,7 @@ export type FlowRow = {
   yesterday: boolean;
   block: TodayBlock | null;
   habitId: string | null;
+  goal?: { qty: number; unit: string }; // cel nawyku ilościowego
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -238,6 +239,7 @@ export function flowRows(input: {
       dur: "",
       next: zrobiony ? "zrobiony" : start > nowMin ? `za ${hm(start - nowMin)}` : "po czasie",
       habitId: h.id,
+      ...(h.goalQty && h.goalUnit ? { goal: { qty: h.goalQty, unit: h.goalUnit } } : {}),
     });
   }
 
