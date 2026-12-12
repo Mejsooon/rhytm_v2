@@ -22,7 +22,7 @@ import { ActivityDialog } from "./activity-dialog";
 import { cancelGymLog, openGymLog } from "./gym-actions";
 import type { SportData } from "./load-sport";
 import { MissedDialog } from "./missed-dialog";
-import { hhmm, plPlural, SKIP_REASONS, sportItemHref, sportStatus, type SkipReason, type SportItem } from "./model";
+import { hhmm, parseHour, plPlural, SKIP_REASONS, sportItemHref, sportStatus, type SkipReason, type SportItem } from "./model";
 import { runContext } from "./overview-model";
 import { extendText } from "./extend-run";
 import { PlanDialog } from "./plan-dialog";
@@ -76,7 +76,7 @@ export function SportView({
   data: SportData;
   // ?wybrany={klucz} (z kalendarza głównego) — dymek tego treningu otwarty od razu
   selectedKey: string | null;
-  // ?nowy=silownia&data&godzina — wpis siłowni otwarty od razu (null w polu = dziś / właśnie skończony)
+  // ?nowy=silownia&data&godzina — wpis siłowni otwarty od razu, w przyszłości okno planu (null w polu = dziś / właśnie skończony)
   newGym: { date: IsoDate | null; start: string | null } | null;
   // ?bieg={id} — okno biegu do edycji / uzupełnienia
   runId?: string | null;
@@ -282,11 +282,13 @@ export function SportView({
     else toast.error(wynik?.message ?? BLAD_ZAPISU);
   }
 
-  // ?nowy=silownia: otwieramy wpis raz i zastępujemy adres ekranem treningu (wstecz nie otworzy kolejnego).
+  // ?nowy=silownia: otwieramy wpis raz i zastępujemy adres ekranem treningu (wstecz nie otworzy kolejnego),
+  // a przyszły termin dostaje okno planu zamiast wpisu.
   // Ref zeruje się, gdy parametry znikną z adresu — Next 16 Activity trzyma ekran w pamięci, a ten sam slot
   // z kalendarza ma zadziałać znowu.
   const nowyData = newGym ? (newGym.date ?? today) : null;
   const nowyStart = newGym?.start ?? undefined;
+  const nowyPlan = nowyData !== null && (nowyData > today || (nowyData === today && (parseHour(nowyStart ?? "") ?? 0) > clock.nowMin));
   const obsluzonyNowy = useRef<string | null>(null);
   useEffect(() => {
     if (nowyData === null) {
@@ -297,6 +299,11 @@ export function SportView({
     if (obsluzonyNowy.current === klucz) return;
     obsluzonyNowy.current = klucz;
     void (async () => {
+      if (nowyPlan) {
+        setPlan({ mode: "new", prefill: { kind: "gym", date: nowyData, start: nowyStart } });
+        router.replace(`/sport?miesiac=${month}`, { scroll: false });
+        return;
+      }
       // Nieudane usunięcie pokazało już swój komunikat
       const wynik = (await flush()) ? await openGymLog({ date: nowyData, start: nowyStart }).catch(() => null) : undefined;
       if (wynik?.ok && wynik.id) {
@@ -306,7 +313,7 @@ export function SportView({
       if (wynik !== undefined) toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
       router.replace(`/sport?miesiac=${month}`);
     })();
-  }, [nowyData, nowyStart, month, router, flush]);
+  }, [nowyData, nowyStart, nowyPlan, month, router, flush]);
 
   // Okno innego sportu (item: null = nowy trening) i okno wyniku biegu
   const [aktywnosc, setAktywnosc] = useState<{ item: SportItem | null; result?: boolean } | null>(null);

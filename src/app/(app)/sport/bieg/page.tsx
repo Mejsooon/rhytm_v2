@@ -16,7 +16,7 @@ async function Bieg() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  return <RunStats data={await loadSport(supabase, user.id, "")} />;
+  return <RunStats data={await loadSport(supabase, user.id, "", { bezSerii: true })} />;
 }
 
 export default function BiegPage() {

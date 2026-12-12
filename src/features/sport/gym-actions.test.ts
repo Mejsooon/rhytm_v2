@@ -159,7 +159,7 @@ describe("openGymLog", () => {
 
   it("z marszu bierze pusty szkic tego szablonu z nową datą, a szkicu z seriami nie rusza", async () => {
     const zmiana = fakeTable({ data: [{ id: INNA }] });
-    tables.sport_sessions = [fakeTable({ data: [{ id: SESJA }, { id: INNA }] }), zmiana];
+    tables.sport_sessions = [fakeTable({ single: null }), fakeTable({ data: [{ id: SESJA }, { id: INNA }] }), zmiana];
     tables.gym_sets = fakeTable({ data: [{ session_id: SESJA, done: true, weight_kg: null, reps: 8, duration_s: null, distance_km: null }] });
     expect(await openGymLog({ date: "2026-11-18", start: "09:00", templateId: SZABLON })).toEqual({ ok: true, id: INNA });
     expect(zmiana.update).toHaveBeenCalledWith({ title: "Push", start_local: "2026-11-18T09:00:00", end_local: "2026-11-18T09:20:00", template_date: null });
@@ -171,13 +171,58 @@ describe("openGymLog", () => {
 
   it("pusty szkic po usuniętym szablonie wraca jako pusty trening, bez starych ćwiczeń", async () => {
     const zmiana = fakeTable({ data: [{ id: INNA }] });
-    tables.sport_sessions = [fakeTable({ data: [{ id: INNA }] }), zmiana];
+    tables.sport_sessions = [fakeTable({ data: [{ id: INNA, title: "Push" }] }), zmiana];
     expect(await openGymLog({ date: "2026-11-18", start: "09:00" })).toEqual({ ok: true, id: INNA });
     expect(zmiana.update).toHaveBeenCalledWith(expect.objectContaining({ title: "Trening siłowy" }));
     expect(tabela("gym_sets").delete).toHaveBeenCalled();
     expect(tabela("gym_sets").eq).toHaveBeenCalledWith("session_id", INNA);
     // Seria wpisana w tej chwili w drugiej karcie zostaje
     expect(tabela("gym_sets").eq).toHaveBeenCalledWith("done", false);
+  });
+
+  it("ponownie otwarty „Pusty trening” zachowuje ćwiczenia dodane bez wartości", async () => {
+    tables.sport_sessions = [fakeTable({ data: [{ id: INNA, title: "Trening siłowy" }] }), fakeTable({ data: [{ id: INNA }] })];
+    expect(await openGymLog({ date: "2026-11-18", start: "09:00" })).toEqual({ ok: true, id: INNA });
+    expect(tabela("gym_sets").delete).not.toHaveBeenCalled();
+  });
+
+  describe("szablon bez wystąpienia („Dodaj trening”)", () => {
+    const otworz = () => openGymLog({ date: "2026-11-17", templateId: SZABLON });
+
+    it.each([
+      ["plan", { skipped_at: null, draft: false }],
+      ["szkic z seriami", { skipped_at: null, draft: true }],
+    ])("%s tego dnia wraca zamiast drugiego treningu", async (_n, stan) => {
+      const odczyt = fakeTable({ single: { id: INNA, template_id: SZABLON, completed: false, ...stan } });
+      tables.sport_sessions = odczyt;
+      expect(await otworz()).toEqual({ ok: true, id: INNA });
+      expect(odczyt.eq).toHaveBeenCalledWith("user_id", "u1");
+      expect(odczyt.eq).toHaveBeenCalledWith("template_id", SZABLON);
+      expect(odczyt.eq).toHaveBeenCalledWith("template_date", "2026-11-17");
+      expect(odczyt.insert).not.toHaveBeenCalled();
+      expect(odczyt.update).not.toHaveBeenCalled();
+      expect(tabela("gym_sets").insert).not.toHaveBeenCalled();
+    });
+
+    it("niezrobiony tego dnia wraca z seriami szablonu", async () => {
+      tables.sport_sessions = fakeTable({ single: { id: INNA, template_id: SZABLON, completed: false, skipped_at: "2026-11-17T20:00:00Z", draft: false } });
+      expect(await otworz()).toEqual({ ok: true, id: INNA });
+      expect(vi.mocked(tabela("gym_sets").insert).mock.calls[0][0]).toHaveLength(4);
+      expect(tabela("sport_sessions").insert).not.toHaveBeenCalled();
+    });
+
+    it("zrobiony tego dnia: powstaje osobny szkic bez dnia planu", async () => {
+      const nowy = fakeTable({ data: [], single: { id: SESJA } });
+      tables.sport_sessions = [fakeTable({ single: { id: INNA, template_id: SZABLON, completed: true, skipped_at: null, draft: false } }), nowy];
+      expect(await otworz()).toEqual({ ok: true, id: SESJA });
+      expect(nowy.insert).toHaveBeenCalledWith(expect.objectContaining({ template_id: SZABLON, template_date: null, draft: true }));
+    });
+
+    it("błąd odczytu niczego nie tworzy", async () => {
+      tables.sport_sessions = blad();
+      expect(await otworz()).toMatchObject({ ok: false });
+      expect(tabela("sport_sessions").insert).not.toHaveBeenCalled();
+    });
   });
 
   it("gdy serie szablonu się nie zapiszą, szkic znika", async () => {
@@ -433,7 +478,7 @@ describe("saveGymLog", () => {
     const t = tabela("workout_template_items");
     expect(t.upsert).toHaveBeenCalledWith([
       // Nowe ćwiczenie: id z pierwszej serii, więc ponowny zapis nie doda go drugi raz
-      { id: S1, user_id: "u1", template_id: SZABLON, exercise_id: LAWKA, position: 1, sets_count: 1, reps_text: "6", rest_s: 120 },
+      { id: S1, user_id: "u1", template_id: SZABLON, exercise_id: LAWKA, position: 1, sets_count: 1, reps_text: "6", rest_s: 90 },
       { id: pozycja().id, user_id: "u1", template_id: SZABLON, exercise_id: PRZYSIAD, position: 2, sets_count: 2, reps_text: "8–10", rest_s: 180 },
     ]);
     // Najpierw nowe pozycje, potem kasowanie zbędnych: po błędzie szablon nie zostaje pusty

@@ -87,6 +87,15 @@ describe("runStats", () => {
     expect(wTygodniu({ ...profile, weekStart: "sun" })).toEqual({ label: "Najwięcej w tygodniu", value: "18,0 km", when: "8–14.11" });
   });
 
+  it.each([
+    [1, "1 niezrobiony"],
+    [2, "2 niezrobione"],
+    [5, "5 niezrobionych"],
+  ])("odmiana niezrobionych biegów: %i", (ile, tekst) => {
+    const items = Array.from({ length: ile }, (_, i) => b(`2026-11-0${i + 2}`, 10, 0, { planned: true, durationS: null }));
+    expect(stat(items).readouts.find((r) => r.k === "Biegi")?.sub).toContain(tekst);
+  });
+
   it("tabela miesiąca: bieżący plan i niezrobiony bez liczb, malejąco; przyszły plan jest następnym", () => {
     const items = [
       b("2026-11-01", 8, 2900),

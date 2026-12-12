@@ -367,7 +367,7 @@ async function zmienTrening(
 ): Promise<string | null> {
   const { data: sesja, error } = await supabase
     .from("sport_sessions")
-    .select("template_id, template_date, completed")
+    .select("title, template_id, template_date, completed")
     .eq("id", sessionId)
     .eq("user_id", userId)
     .eq("type", "gym")
@@ -395,17 +395,6 @@ async function zmienTrening(
     tytul = szablon.name;
   }
 
-  // Dawne wystąpienie szablonu nie może wrócić do kalendarza po tej zmianie
-  if (sesja.template_id && sesja.template_date) {
-    const { error: bladPominiecia } = await supabase
-      .from("template_skips")
-      .upsert(
-        { template_id: sesja.template_id, user_id: userId, date: sesja.template_date },
-        { onConflict: "template_id,date", ignoreDuplicates: true },
-      );
-    if (bladPominiecia) return BLAD_ZAPISU;
-  }
-
   const { error: bladZmiany } = await supabase
     .from("sport_sessions")
     .update({ title: tytul, template_id: templateId, template_date: templateId ? date : null })
@@ -419,9 +408,25 @@ async function zmienTrening(
     .delete()
     .eq("session_id", sessionId)
     .eq("user_id", userId);
-  if (bladKasowania) return BLAD_ZAPISU;
-  if (templateId && !(await serieZSzablonu(supabase, userId, sessionId, templateId))) return BLAD_ZAPISU;
-  return null;
+  let nieudane = Boolean(bladKasowania) || (templateId !== null && !(await serieZSzablonu(supabase, userId, sessionId, templateId)));
+  // Dawne wystąpienie szablonu nie może wrócić do kalendarza. Pominięcie na końcu: po błędzie dzień nie znika z planu
+  if (!nieudane && sesja.template_id && sesja.template_date) {
+    const { error: bladPominiecia } = await supabase
+      .from("template_skips")
+      .upsert(
+        { template_id: sesja.template_id, user_id: userId, date: sesja.template_date },
+        { onConflict: "template_id,date", ignoreDuplicates: true },
+      );
+    nieudane = Boolean(bladPominiecia);
+  }
+  if (!nieudane) return null;
+  // Z dawnym szablonem ponowna próba robi całą zmianę od nowa
+  await supabase
+    .from("sport_sessions")
+    .update({ title: sesja.title, template_id: sesja.template_id, template_date: sesja.template_date })
+    .eq("id", sessionId)
+    .eq("user_id", userId);
+  return BLAD_ZAPISU;
 }
 
 // Planowanie treningu siłowego i zmiana terminu. Nowy plan to zwykła sesja z przyszłym terminem i końcem.

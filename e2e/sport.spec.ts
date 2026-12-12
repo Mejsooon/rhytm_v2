@@ -61,7 +61,7 @@ test.describe("sport (web)", () => {
     await page.getByRole("menuitem", { name: /^Zaplanuj trening/ }).click();
     const plan = page.getByRole("dialog", { name: "Zaplanuj trening" });
     await plan.getByRole("radio", { name: "Dziś" }).click();
-    await plan.getByRole("textbox", { name: "Od" }).fill("00:00");
+    await plan.getByRole("textbox", { name: "Od", exact: true }).fill("00:00");
     await plan.getByRole("button", { name: "90 min" }).click();
     await plan.getByRole("button", { name: "Zaplanuj", exact: true }).click();
     await expect(plan).toBeHidden();
@@ -117,7 +117,7 @@ test.describe("sport (web)", () => {
     await plan.getByRole("textbox", { name: "Tempo docelowe" }).fill("6:00");
     await expect(plan.getByTestId("szacowany-czas")).toHaveText("1 h");
     await plan.getByRole("radio", { name: "Dziś" }).click();
-    await plan.getByRole("textbox", { name: "Od" }).fill("00:00");
+    await plan.getByRole("textbox", { name: "Od", exact: true }).fill("00:00");
     await plan.getByRole("button", { name: "Zaplanuj", exact: true }).click();
     await expect(plan).toBeHidden();
 
@@ -336,10 +336,10 @@ test.describe("sport (web)", () => {
     await expect(plan).toBeHidden();
   });
 
-  test("„Nowy wpis” w kalendarzu → Bieg otwiera okno biegu, Siłownia pusty trening", async ({
+  test("„Nowy wpis” w kalendarzu → Bieg otwiera okno biegu, Siłownia okno planu, a w minionym dniu wpis", async ({
     page,
   }, info) => {
-    await zalozKontoNawykow(page, info.project.name);
+    const userId = await zalozKontoNawykow(page, info.project.name);
     const tydzien = `/kalendarz?widok=tydzien&data=${WTOREK}`;
     await page.goto(tydzien);
 
@@ -356,12 +356,26 @@ test.describe("sport (web)", () => {
     await expect(okno.getByRole("textbox", { name: "Start" })).toHaveValue("10:00");
     await okno.getByRole("button", { name: "Anuluj" }).click();
 
-    await page.goto(tydzien);
-    await kliknijSlot(page, WTOREK, 600);
-    await page
-      .getByRole("dialog", { name: "Nowy wpis" })
-      .getByRole("link", { name: /Siłownia/ })
-      .click();
+    // Tydzień naprzód i wstecz od dziś: pierwszy slot jest zawsze w przyszłości, drugi zawsze miniony
+    const silowniaZeSlotu = async (dzien: string) => {
+      await page.goto(`/kalendarz?widok=tydzien&data=${dzien}`);
+      await kliknijSlot(page, dzien, 600);
+      await page
+        .getByRole("dialog", { name: "Nowy wpis" })
+        .getByRole("link", { name: /Siłownia/ })
+        .click();
+    };
+    await silowniaZeSlotu(przesunDate(dzisWarszawa(), 7));
+    const plan = page.getByRole("dialog", { name: "Zaplanuj trening" });
+    await expect(plan.getByRole("textbox", { name: "Od", exact: true })).toHaveValue("10:00");
+    await expect(page).toHaveURL(/\/sport\?miesiac=/);
+    const { count } = await adminClient()
+      .from("sport_sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId);
+    expect(count).toBe(0);
+
+    await silowniaZeSlotu(przesunDate(dzisWarszawa(), -7));
     await expect(page).toHaveURL(/\/sport\/trening\/[0-9a-f-]+$/);
     await expect(
       page

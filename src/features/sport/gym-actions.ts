@@ -12,7 +12,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { powiadomORekordach } from "./gym-records";
-import { BLAD_PRZYSZLOSCI, estimateMinutes, PRZERWANA_ZMIANA, templateOccurrences } from "./model";
+import { BLAD_PRZYSZLOSCI, DOMYSLNA_PRZERWA_S, estimateMinutes, PRZERWANA_ZMIANA, templateOccurrences } from "./model";
 import { gymLogInputSchema, gymLogSaveSchema, idSchema } from "./schemas";
 import { serieDoPlanu, serieZSzablonu, sesjeZWpisanymi } from "./template-sets";
 
@@ -76,7 +76,7 @@ export async function openGymLog(input: z.input<typeof gymLogInputSchema>): Prom
   // Wpis bez wystąpienia: porzucony pusty szkic tego samego szablonu zamiast kolejnego (null = trzeba wstawić nowy)
   async function wolnyWpis(): Promise<ActionResult | null> {
     // shortcut: po edycji szablonu szkic ma jeszcze stare ćwiczenia; odtwarzać serie, gdy to zacznie przeszkadzać
-    const szkice = supabase.from("sport_sessions").select("id").eq("user_id", userId).eq("type", "gym").eq("draft", true);
+    const szkice = supabase.from("sport_sessions").select("id, title").eq("user_id", userId).eq("type", "gym").eq("draft", true);
     const { data, error } = await (dane.templateId ? szkice.eq("template_id", dane.templateId) : szkice.is("template_id", null));
     if (error) return { ok: false, message: BLAD_ZAPISU };
     const wpisane = await sesjeZWpisanymi(supabase, userId, (data ?? []).map((s) => s.id));
@@ -92,8 +92,9 @@ export async function openGymLog(input: z.input<typeof gymLogInputSchema>): Prom
         .select("id");
       if (bladZmiany) return { ok: false, message: BLAD_ZAPISU };
       if (zmienione?.length) {
-        // Szkic po usuniętym szablonie ma jeszcze jego ćwiczenia; seria wpisana w tej chwili w drugiej karcie zostaje
-        if (!dane.templateId) {
+        // Szkic po usuniętym szablonie (ma jego tytuł) ma jeszcze jego ćwiczenia; dodane do pustego treningu zostają,
+        // tak jak seria wpisana w tej chwili w drugiej karcie
+        if (!dane.templateId && pusty.title !== PUSTY_TYTUL) {
           const { error: bladSerii } = await supabase
             .from("gym_sets")
             .delete()
@@ -109,7 +110,26 @@ export async function openGymLog(input: z.input<typeof gymLogInputSchema>): Prom
     return null;
   }
 
+  // Sesja, która zajmuje dany dzień szablonu (szkic, plan, niezrobiony albo zrobiony trening)
+  const sesjaDnia = (templateId: string, dzien: string) =>
+    supabase
+      .from("sport_sessions")
+      .select("id, template_id, skipped_at, draft, completed")
+      .eq("user_id", userId)
+      .eq("template_id", templateId)
+      .eq("template_date", dzien)
+      .maybeSingle();
+
   if (!dane.occurrenceDate) {
+    if (dane.templateId) {
+      // Niezakończony trening tego szablonu z tego dnia zamiast drugiego obok: inaczej plan zostałby niezrobiony
+      const { data: zDnia, error: bladDnia } = await sesjaDnia(dane.templateId, dane.date);
+      if (bladDnia) return { ok: false, message: BLAD_ZAPISU };
+      if (zDnia && !zDnia.completed) {
+        if (!(await serieDoPlanu(supabase, userId, zDnia))) return { ok: false, message: BLAD_ZAPISU };
+        return { ok: true, id: zDnia.id };
+      }
+    }
     const wolny = await wolnyWpis();
     if (wolny) return wolny;
   }
@@ -123,13 +143,7 @@ export async function openGymLog(input: z.input<typeof gymLogInputSchema>): Prom
   let { data: nowa, error } = await wstaw(dane.occurrenceDate ?? null);
   if (error?.code === "23505" && dane.templateId && dane.occurrenceDate) {
     // To wystąpienie ma już sesję (szkic, plan albo zrobiony trening)
-    const { data: istniejaca, error: bladOdczytu } = await supabase
-      .from("sport_sessions")
-      .select("id, template_id, skipped_at, draft, completed")
-      .eq("user_id", userId)
-      .eq("template_id", dane.templateId)
-      .eq("template_date", dane.occurrenceDate)
-      .maybeSingle();
+    const { data: istniejaca, error: bladOdczytu } = await sesjaDnia(dane.templateId, dane.occurrenceDate);
     if (bladOdczytu || !istniejaca) return { ok: false, message: BLAD_ZAPISU };
     if (!istniejaca.draft && istniejaca.completed) {
       // Zrobiony trening z tego wystąpienia zostaje; drugi tego dnia to osobny wpis bez dnia planu
@@ -358,7 +372,7 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
         // Ćwiczenie z samą rozgrzewką zostaje z jedną serią (baza przyjmuje 1–10)
         sets_count: Math.min(10, Math.max(1, robocze.length)),
         reps_text: stara?.reps_text ?? (robocze[0]?.reps ? String(robocze[0].reps) : "8–10"),
-        rest_s: stara?.rest_s ?? 120,
+        rest_s: stara?.rest_s ?? DOMYSLNA_PRZERWA_S,
       };
     });
     let bladSzablonu = bladStarych;

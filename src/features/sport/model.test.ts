@@ -17,6 +17,7 @@ import {
   parseDuration,
   parseKm,
   formatVolume,
+  historyOrder,
   monthGrid,
   recordSetIds,
   runKcal,
@@ -39,6 +40,15 @@ import {
   previousSets,
   setLabels,
 } from "./model";
+
+it("historyOrder: po starcie, a przy tym samym starcie po id, w obie strony tak samo", () => {
+  const a = { startLocal: "2026-11-17T17:00:00", sessionId: "a" };
+  const b = { ...a, sessionId: "b" };
+  const wczesniejszy = { startLocal: "2026-11-16T17:00:00", sessionId: "c" };
+  expect([b, a, wczesniejszy].sort(historyOrder)).toEqual([wczesniejszy, a, b]);
+  expect([a, b, wczesniejszy].sort(historyOrder)).toEqual([wczesniejszy, a, b]);
+  expect(historyOrder(a, { ...a })).toBe(0);
+});
 
 const set = (o: Partial<GymSetRow>): GymSetRow => ({
   id: "x",

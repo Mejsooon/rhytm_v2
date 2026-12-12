@@ -1069,4 +1069,40 @@ describe("planGymSession — zmiana treningu", () => {
     });
     expect((tables.gym_sets as Fake).delete).toHaveBeenCalled();
   });
+
+  describe("zmiana szablonu, która się nie uda, nie usuwa dnia z planu", () => {
+    const INNY_SZABLON = "c1000000-0000-4000-8000-000000000009";
+    const stara = { title: "Push", template_id: SZABLON, template_date: "2026-11-19", completed: false };
+    const zajety = () => fakeTable({ error: { code: "23505" } });
+    beforeEach(() => {
+      tables.workout_templates = fakeTable({ single: { name: "Pull" } });
+      tables.gym_sets = fakeTable({ data: [] });
+    });
+
+    it("wystąpienie: drugi szablon ma już ten dzień → nowa sesja znika, a pominięcie się nie zapisuje", async () => {
+      const kasowanie = fakeTable();
+      tables.sport_sessions = [fakeTable({ single: { id: SESJA } }), fakeTable({ single: stara }), zajety(), kasowanie];
+      const w = await planGymSession({ ...plan, sessionId: undefined, templateId: SZABLON, originalDate: "2026-11-19", newTemplateId: INNY_SZABLON });
+      expect(w).toEqual({ ok: false, message: "Ten szablon ma już trening tego dnia." });
+      expect(kasowanie.delete).toHaveBeenCalled();
+      expect((tables.template_skips as Fake).upsert).not.toHaveBeenCalled();
+    });
+
+    it("istniejąca sesja: zostaje bez zmian, bez pominięcia i z seriami", async () => {
+      tables.sport_sessions = [fakeTable({ single: stara }), zajety()];
+      expect(await planGymSession({ ...plan, newTemplateId: INNY_SZABLON })).toEqual({ ok: false, message: "Ten szablon ma już trening tego dnia." });
+      expect((tables.template_skips as Fake).upsert).not.toHaveBeenCalled();
+      expect((tables.gym_sets as Fake).delete).not.toHaveBeenCalled();
+    });
+
+    it.each(["gym_sets", "template_skips"])("błąd %s po zmianie sesji: wraca dawny szablon i dzień", async (tabela) => {
+      const powrot = fakeTable();
+      tables.sport_sessions = [fakeTable({ single: stara }), fakeTable(), powrot];
+      if (tabela === "gym_sets") tables.gym_sets = [fakeTable({ data: [] }), fakeTable({ error: { message: "x" } })];
+      else tables.template_skips = fakeTable({ error: { message: "x" } });
+      expect(await planGymSession({ ...plan, newTemplateId: null })).toMatchObject({ ok: false });
+      expect(powrot.update).toHaveBeenCalledWith({ title: "Push", template_id: SZABLON, template_date: "2026-11-19" });
+      if (tabela === "gym_sets") expect((tables.template_skips as Fake).upsert).not.toHaveBeenCalled();
+    });
+  });
 });

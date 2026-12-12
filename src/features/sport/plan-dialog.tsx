@@ -90,7 +90,7 @@ export function PlanDialog({
   const [dzien, setDzien] = useState<IsoDate>(item?.date ?? (prefill.date && prefill.date >= today ? prefill.date : jutro));
   const [wKalendarzu, setWKalendarzu] = useState(item?.showInCalendar ?? true);
 
-  const start0 = item?.startMin ?? parseHour(templates.find((t) => t.id === prefill.templateId)?.start_time.slice(0, 5) ?? "") ?? 1050;
+  const start0 = item?.startMin ?? parseHour(prefill.start ?? templates.find((t) => t.id === prefill.templateId)?.start_time.slice(0, 5) ?? "") ?? 1050;
   // Długość jest źródłem „Do”: wyliczona może przejść przez północ, a ręcznie wpisane „Do” liczy się tego samego dnia
   const [dlugosc, setDlugosc] = useState<number | null>(
     item ? item.durationMin : rodzaj === "gym" ? dlugoscSzablonu(szablon) : rodzaj === "run" ? minutyBiegu(dystans, tempo) : 60,

@@ -18,7 +18,7 @@ vi.mock("./actions", () => ({ saveRun: m.saveRun, planGymSession: m.planGymSessi
 vi.mock("./activity-actions", () => ({ saveActivity: m.saveActivity }));
 vi.mock("./session-actions", () => ({ moveSession: m.moveSession, undoSession: m.undoSession }));
 
-import type { SportItem } from "./model";
+import { estimateMinutes, hhmm, type SportItem } from "./model";
 import { PlanDialog } from "./plan-dialog";
 import { bieg, daneSportu, SZABLON_PUSH } from "./sport-test-data";
 
@@ -130,6 +130,14 @@ describe("Zaplanuj trening", () => {
     expect(m.planGymSession).toHaveBeenLastCalledWith(
       expect.objectContaining({ templateId: SZABLON_PUSH, date: "2026-11-18", start: "17:30", end: "17:53" }),
     );
+  });
+
+  it("godzina z kalendarza wygrywa z godziną szablonu, a koniec to początek i szacowany czas", async () => {
+    okno({ prefill: { kind: "gym", date: "2026-11-20", start: "10:00", templateId: SZABLON_PUSH } });
+    expect(pole("Od")).toHaveValue("10:00");
+    await klik("Zaplanuj");
+    const min = estimateMinutes(dane.templates.find((t) => t.id === SZABLON_PUSH)!.items);
+    expect(m.planGymSession).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-20", start: "10:00", end: hhmm(600 + min) }));
   });
 
   it("błąd serwera zostaje w oknie", async () => {

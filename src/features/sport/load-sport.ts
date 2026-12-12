@@ -24,6 +24,7 @@ import {
 } from "./model";
 import type { ActivityKindRow } from "./activities";
 import { idSchema } from "./schemas";
+import { sesjeZWpisanymi } from "./template-sets";
 import { MIESIACE_W_PRZOD } from "./week-model";
 
 export type SportProfile = {
@@ -69,7 +70,7 @@ export type SportData = {
   templates: TemplateWithItems[];
   // Własne rodzaje innych aktywności i zmienione kolory
   activityKinds: ActivityKindRow[];
-  // Najnowszy niedokończony wpis siłowni z co najmniej jedną wpisaną serią
+  // Najnowszy niedokończony wpis siłowni z co najmniej jedną wpisaną wartością (także samym ciężarem)
   draft: { id: string; title: string; date: IsoDate } | null;
 };
 
@@ -264,6 +265,8 @@ export async function loadSport(
   supabase: SupabaseClient<Database>,
   userId: string,
   month: string,
+  // Statystyki biegu nie używają serii siłowni: setsHistory jest wtedy puste
+  { bezSerii = false }: { bezSerii?: boolean } = {},
 ): Promise<SportData> {
   const profile = await loadSportProfile(supabase, userId);
   const teraz = new Date();
@@ -275,13 +278,13 @@ export async function loadSport(
       ? month
       : today.slice(0, 7);
 
-  const [{ sesje, items, activityKinds }, pominiecia, setsHistory, szablonyRes, pozycjeRes, cwiczeniaRes, szkicRes] =
+  const [{ sesje, items, activityKinds }, pominiecia, setsHistory, szablonyRes, pozycjeRes, cwiczeniaRes, szkiceRes] =
     await Promise.all([
       wczytajSesje(supabase, userId),
       wszystkieWiersze((od, doo) =>
         supabase.from("template_skips").select("*").eq("user_id", userId).order("template_id").order("date").range(od, doo),
       ),
-      loadSetsHistory(supabase, userId),
+      bezSerii ? [] : loadSetsHistory(supabase, userId),
       supabase
         .from("workout_templates")
         .select("*")
@@ -300,22 +303,22 @@ export async function loadSport(
         .order("name", { ascending: true }),
       supabase
         .from("sport_sessions")
-        .select("id, title, start_local, gym_sets!inner(id)")
+        .select("id, title, start_local")
         .eq("user_id", userId)
         .eq("draft", true)
-        .eq("gym_sets.done", true)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
+        .order("created_at", { ascending: false }),
     ]);
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pusty ekran
-  for (const wynik of [szablonyRes, pozycjeRes, cwiczeniaRes, szkicRes]) {
+  for (const wynik of [szablonyRes, pozycjeRes, cwiczeniaRes, szkiceRes]) {
     if (wynik.error) throw new Error(wynik.error.message);
   }
 
   const szablony = (szablonyRes.data ?? []) as TemplateRow[];
   const exercises = (cwiczeniaRes.data ?? []) as ExerciseRow[];
-  const szkic = szkicRes.data;
+  const szkice = szkiceRes.data ?? [];
+  const wpisane = await sesjeZWpisanymi(supabase, userId, szkice.map((s) => s.id));
+  if (!wpisane) throw new Error("Nie udało się wczytać niedokończonego wpisu.");
+  const szkic = szkice.find((s) => wpisane.has(s.id));
   const koniecSiatki = monthGrid(miesiac, profile.weekStart)[5][6];
   const zaDwaTygodnie = addDays(today, 14);
   const najstarszyPlan = szablony.map((t) => t.plan_since).sort()[0] ?? today;
@@ -345,7 +348,7 @@ export async function loadSport(
       exercises,
     ),
     activityKinds,
-    draft: szkic && { id: szkic.id, title: szkic.title, date: szkic.start_local.slice(0, 10) },
+    draft: szkic ? { id: szkic.id, title: szkic.title, date: szkic.start_local.slice(0, 10) } : null,
   };
 }
 

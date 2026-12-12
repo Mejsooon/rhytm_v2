@@ -71,7 +71,7 @@ const seria = (
   done: true,
 });
 
-// Baza w pamięci: filtruje i sortuje jak PostgREST (eq także po tabeli złączonej z !inner)
+// Baza w pamięci: filtruje i sortuje jak PostgREST
 type Wiersz = Record<string, unknown>;
 function baza(dane: Record<string, Wiersz[]>, bledy: Record<string, string> = {}) {
   return {
@@ -84,8 +84,11 @@ function baza(dane: Record<string, Wiersz[]>, bledy: Record<string, string> = {}
       const q: any = {
         select: () => q,
         eq: (k: string, v: unknown) => {
-          const [a, b] = k.split(".");
-          wiersze = wiersze.filter((w) => (b ? (w[a] as Wiersz[]).some((x) => x[b] === v) : w[k] === v));
+          wiersze = wiersze.filter((w) => w[k] === v);
+          return q;
+        },
+        in: (k: string, v: unknown[]) => {
+          wiersze = wiersze.filter((w) => v.includes(w[k]));
           return q;
         },
         order: (k: string, o?: { ascending?: boolean }) => {
@@ -351,10 +354,11 @@ describe("loadSport", () => {
   it("szkic nie trafia do items; draft tylko z wpisaną serią", async () => {
     const PUSTY = "b1000000-0000-4000-8000-000000000004";
     dane.sport_sessions.push(
-      { ...szkic, id: STARA, template_id: SZABLON, template_date: "2026-11-18", start_local: "2026-11-18T09:00:00", gym_sets: [{ done: true }, { done: false }] },
+      { ...szkic, id: STARA, template_id: SZABLON, template_date: "2026-11-18", start_local: "2026-11-18T09:00:00" },
       // Nowszy, ale bez wpisanej serii
-      { ...szkic, id: PUSTY, created_at: "2026-11-18T09:00:00Z", gym_sets: [{ done: false }] },
+      { ...szkic, id: PUSTY, created_at: "2026-11-18T09:00:00Z" },
     );
+    dane.gym_sets.push({ ...seria("s4", PUSTY, PRZYSIAD, 1, 1, null), reps: null, done: false });
     const d = await loadSport(baza(dane), "u1", "2026-11");
     const klucze = d.items.map((i) => i.key);
     expect(klucze).not.toContain(`s:${STARA}`);
@@ -365,10 +369,25 @@ describe("loadSport", () => {
     expect(d.setsHistory.map((h) => h.sessionId)).toEqual([SILA]);
   });
 
+  it("szkic z samym ciężarem też jest niedokończonym wpisem", async () => {
+    dane.sport_sessions = [{ ...szkic, id: STARA }];
+    dane.gym_sets = [{ ...seria("s1", STARA, PRZYSIAD, 1, 1, 60), reps: null, done: false }];
+    expect((await loadSport(baza(dane), "u1", "2026-11")).draft?.id).toBe(STARA);
+  });
+
+  it("bezSerii pomija historię serii siłowni, a treningi zostają", async () => {
+    const klientBazy = baza(dane);
+    const from = vi.spyOn(klientBazy, "from");
+    const d = await loadSport(klientBazy, "u1", "", { bezSerii: true });
+    expect(d.setsHistory).toEqual([]);
+    expect(d.items.map((i) => i.key)).toContain(`s:${BIEG}`);
+    expect(from).not.toHaveBeenCalledWith("gym_sets");
+  });
+
   it("z kilku szkiców bierze najnowszy", async () => {
     dane.sport_sessions = [
-      { ...szkic, id: STARA, created_at: "2026-11-10T09:00:00Z", gym_sets: [{ done: true }] },
-      { ...szkic, id: SILA, created_at: "2026-11-12T09:00:00Z", gym_sets: [{ done: true }] },
+      { ...szkic, id: STARA, created_at: "2026-11-10T09:00:00Z" },
+      { ...szkic, id: SILA, created_at: "2026-11-12T09:00:00Z" },
     ];
     expect((await loadSport(baza(dane), "u1", "2026-11")).draft?.id).toBe(SILA);
   });

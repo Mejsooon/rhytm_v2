@@ -525,7 +525,6 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - Powiadomienie o 8:00 może objąć szkic wpisu z tego samego dnia.
 - Wąskie okno przy kasowaniu pustego szkicu w drugiej karcie oraz w `switchDraftTemplate` i `cancelGymLog` (sprawdzenie, potem kasowanie): seria wpisana w tej chwili przepadnie; funkcja w bazie, gdy to się zdarzy.
 - Podwójny klik w „niezrobiony” nadpisałby powód na serwerze (ekran blokuje przycisk).
-- Porzucony szkic z seriami zajmuje dzień planu: drugi wpis z tego szablonu zostaje bez `template_date`.
 - Odświeżenie strony wpisu gubi niezapisaną datę, start, czas trwania i notatkę (serie nie).
 - Ponowienie „Zapisz jako szablon” po zerwanym połączeniu może dać drugi szablon.
 - Ponowne dodanie ćwiczenia w 6 s po usunięciu jego ostatniej serii, gdy dodanie nowej się nie uda.

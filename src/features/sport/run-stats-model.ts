@@ -104,7 +104,7 @@ export function runStats(items: SportItem[], p: SportProfile, c: SportClock, eas
         `${plPlural(nZrobionych, "zrobiony", "zrobione", "zrobionych")}`,
         nTrwa > 0 && `${nTrwa} trwa`,
         nDoPotw > 0 && `${nDoPotw} do potwierdzenia`,
-        nNiezrobionych > 0 && `${nNiezrobionych} niezrobiony`,
+        nNiezrobionych > 0 && plPlural(nNiezrobionych, "niezrobiony", "niezrobione", "niezrobionych"),
       ].filter(Boolean).join(" · "),
     },
     {

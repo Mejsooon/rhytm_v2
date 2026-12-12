@@ -323,12 +323,29 @@ describe("parametry adresu", () => {
 
   it("?nowy=silownia otwiera wpis raz i przechodzi do niego", async () => {
     const dane = tydzien();
-    const nowy = { date: "2026-11-20", start: "18:30" };
+    const nowy = { date: "2026-11-17", start: "15:30" };
     const { rerender } = widok(dane, { newGym: nowy });
     rerender(<SportView data={dane} selectedKey={null} newGym={{ ...nowy }} />);
     await waitFor(() => expect(m.replace).toHaveBeenCalledWith("/sport/trening/wpis"));
     expect(m.openGymLog).toHaveBeenCalledTimes(1);
     expect(m.openGymLog).toHaveBeenCalledWith(nowy);
+  });
+
+  it.each([
+    ["późniejszy dzień", "2026-11-20", "18:30", "Data: pt. 20.11"],
+    ["dziś później", "2026-11-17", "18:30", null],
+  ])("?nowy=silownia w przyszłości (%s) otwiera okno planu i czyści adres, bez wpisu", async (_n, date, start, data) => {
+    const dane = tydzien();
+    const { rerender } = widok(dane, { newGym: { date, start } });
+    const okno = await screen.findByRole("dialog", { name: "Zaplanuj trening" });
+    expect(within(okno).getByRole("radio", { name: "Siłownia" })).toBeChecked();
+    expect(within(okno).getByRole("textbox", { name: "Od" })).toHaveValue(start);
+    if (data) expect(within(okno).getByRole("button", { name: data })).toBeInTheDocument();
+    else expect(within(okno).getByRole("radio", { name: "Dziś" })).toBeChecked();
+    expect(m.replace).toHaveBeenCalledWith("/sport?miesiac=2026-11", { scroll: false });
+    rerender(<SportView data={dane} selectedKey={null} newGym={null} />);
+    expect(screen.getByRole("dialog", { name: "Zaplanuj trening" })).toBeInTheDocument();
+    expect(m.openGymLog).not.toHaveBeenCalled();
   });
 
   it("?bieg= otwiera ten bieg, a zamknięcie czyści adres i zostawia miesiąc", async () => {
