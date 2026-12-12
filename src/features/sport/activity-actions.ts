@@ -5,11 +5,13 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 
+import { todayIso } from "@/components/controls/calendar-math";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
+import { safeTimezone } from "@/lib/time/timezones";
 import { activityKcal, activityKinds } from "./activities";
 import { loadSportAll } from "./load-sport";
-import { formatDuration } from "./model";
+import { BLAD_PRZYSZLOSCI, formatDuration } from "./model";
 import { runRecords } from "./overview-model";
 import { idSchema, isoDateSchema } from "./schemas";
 
@@ -39,7 +41,8 @@ export type ActivityInput = z.input<typeof schemat>;
 
 // Zapis innej aktywności: sesja typu 'other' + wiersz activities; własny rodzaj albo zmieniony kolor
 // trafia do activity_kinds.
-export async function saveActivity(input: ActivityInput): Promise<ActionResult> {
+// `field` wskazuje pole okna, przy którym pokazać błąd.
+export async function saveActivity(input: ActivityInput): Promise<ActionResult & { field?: "date" }> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -51,10 +54,11 @@ export async function saveActivity(input: ActivityInput): Promise<ActionResult> 
   const a = parsed.data;
 
   const [profil, rodzajeRes] = await Promise.all([
-    supabase.from("profiles").select("weight_kg").eq("user_id", user.id).maybeSingle(),
+    supabase.from("profiles").select("timezone, weight_kg").eq("user_id", user.id).maybeSingle(),
     supabase.from("activity_kinds").select("id, name, color, has_distance").eq("user_id", user.id),
   ]);
   if (profil.error || rodzajeRes.error) return { ok: false, message: BLAD_ZAPISU };
+  if (a.done && a.date > todayIso(safeTimezone(profil.data?.timezone))) return { ok: false, message: BLAD_PRZYSZLOSCI, field: "date" };
 
   const wlasne = rodzajeRes.data ?? [];
   const znany = activityKinds(wlasne).find((k) => k.name.toLowerCase() === a.kind.toLowerCase());

@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { saveRun, type RunInput } from "./actions";
 import type { SportProfile } from "./load-sport";
 import {
+  BLAD_PRZYSZLOSCI,
   formatDuration,
   formatPace,
   hhmm,
@@ -55,6 +56,7 @@ const RODZAJE: [RunKind, string][] = [
 
 export function RunDialog({
   item,
+  result = false,
   date,
   start,
   today,
@@ -66,6 +68,8 @@ export function RunDialog({
 }: {
   // Bieg do edycji; null = nowy bieg
   item: SportItem | null;
+  // Wynik planu z przyszłą datą: czas jest wymagany, bo pusty przeniósłby plan na dziś
+  result?: boolean;
   // Data i godzina startu (nowy bieg: z adresu; edycja: z biegu)
   date: IsoDate;
   start: string;
@@ -93,7 +97,7 @@ export function RunDialog({
   const { pending, zapisz: wyslij } = useSave(flush);
   const undoToast = useUndoToast();
 
-  const bezCzasu = czas.trim() === "";
+  const bezCzasu = czas.trim() === "" && !result;
   const km = parseKm(dystans);
   // Długość bloku planu zmienia się razem z dystansem (jak „Wydłuż”), więc tempo planu zostaje
   const dlugoscPlanu =
@@ -116,6 +120,8 @@ export function RunDialog({
   });
   const bledy: Partial<Record<keyof RunInput, string>> = formularz.ok ? {} : { ...formularz.errors };
   if (!proba && dystans.trim() === "") delete bledy.distanceKm;
+  if (proba && result && czas.trim() === "") bledy.durationS = "Wpisz czas biegu.";
+  if (!bezCzasu && dzien > today) bledy.date = BLAD_PRZYSZLOSCI;
   if (zSerwera?.field) bledy[zSerwera.field] = zSerwera.message;
   // Błąd serwera bez własnego miejsca w oknie idzie do stopki
   const bladStopki =
@@ -146,7 +152,7 @@ export function RunDialog({
 
   async function zapisz() {
     setProba(true);
-    if (!formularz.ok) return;
+    if (!formularz.ok || (!bezCzasu && dzien > today) || (result && !wynik)) return;
     setZSerwera(null);
     const w = await wyslij(() => saveRun(formularz.input));
     if (!w) return;
@@ -209,6 +215,7 @@ export function RunDialog({
           <span className={LBL}>Data</span>
           <DateField
             value={dzien}
+            invalid={Boolean(bledy.date)}
             onChange={(d) => {
               setDzien(d);
               setZSerwera(null);
@@ -223,7 +230,7 @@ export function RunDialog({
         </div>
         <label className={FLD}>
           <span className={LBL}>Start</span>
-          <Input 
+          <Input
             className={POLE}
             placeholder="gg:mm"
             autoComplete="off"
@@ -323,7 +330,9 @@ export function RunDialog({
           <span className={cn(LBL, "mt-1")}>
             Trudność <span className="text-[#52525b]">· {trudnoscSlownie(trudnosc)}</span>
           </span>
-          <RpeScale value={trudnosc} onChange={(n) => {
+          <RpeScale
+            value={trudnosc}
+            onChange={(n) => {
               setTrudnosc(n);
               setZSerwera(null);
             }}

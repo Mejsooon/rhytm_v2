@@ -138,6 +138,18 @@ describe("bez sesji", () => {
 });
 
 describe("saveRun", () => {
+  it("zrobiony bieg z jutra jest odrzucony (dziś w strefie profilu), plan na jutro przechodzi", async () => {
+    vi.setSystemTime(new Date("2026-11-18T23:30:00Z")); // w Warszawie już 19.11
+    expect(await saveRun({ ...bieg, date: "2026-11-20", durationS: 3000 })).toEqual({
+      ok: false,
+      message: "Zrobiony trening nie może być w przyszłości.",
+      field: "date",
+    });
+    expect((tables.sport_sessions as Fake).insert).not.toHaveBeenCalled();
+    expect(await saveRun({ ...bieg, date: "2026-11-19", durationS: 3000 })).toMatchObject({ ok: true });
+    expect(await saveRun({ ...bieg, date: "2026-11-20" })).toMatchObject({ ok: true });
+  });
+
   it("bez czasu zapisuje plan: duration_s i kcal null", async () => {
     const w = await saveRun(bieg);
     expect(w).toEqual({ ok: true, id: SESJA });

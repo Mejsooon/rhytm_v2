@@ -66,6 +66,21 @@ describe("ActivityDialog", () => {
     expect(m.undoSession).toHaveBeenCalledWith("a1", null);
   });
 
+  it("przyszła data blokuje zrobiony trening, a plan przepuszcza; błąd daty z serwera też jest widoczny", async () => {
+    m.saveActivity.mockResolvedValue({ ok: false, message: "Zrobiony trening nie może być w przyszłości.", field: "date" });
+    okno({ date: "2026-11-20" });
+    await userEvent.type(screen.getByRole("textbox", { name: "Czas trwania" }), "60");
+    await klik("Zapisz trening");
+    expect(screen.getByRole("alert")).toHaveTextContent("Zrobiony trening nie może być w przyszłości.");
+    expect(m.saveActivity).not.toHaveBeenCalled();
+    await klik("Zaplanowane", "radio");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await klik("Zaplanuj");
+    expect(m.saveActivity).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-20", done: false }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Zrobiony trening nie może być w przyszłości.");
+    expect(screen.getByRole("button", { name: "Data: pt. 20.11" })).toBeInvalid();
+  });
+
   it("nazwa z listy wpisana jako własny sport zachowuje zapisany kolor i dystans", async () => {
     okno({ kinds: [{ name: "Rower", color: "#be185d", has_distance: true }] });
     await klik("+ Własny sport");

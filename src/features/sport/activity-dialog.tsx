@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { ACTIVITY_COLORS, activityKcal, activityKinds, type ActivityKindRow } from "./activities";
 import { saveActivity, type ActivityInput } from "./activity-actions";
 import type { SportProfile } from "./load-sport";
-import { hhmm, parseHour, parseKm, plPlural, type IsoDate, type SportItem } from "./model";
+import { BLAD_PRZYSZLOSCI, hhmm, parseHour, parseKm, plPlural, type IsoDate, type SportItem } from "./model";
 import { deleteItems, undoSession } from "./session-actions";
 import { DateField, FERR, FLD, LBL, POLE, RpeScale, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "./sport-dialog";
 import { dataKrotko, liczba } from "./week-model";
@@ -78,7 +78,7 @@ export function ActivityDialog({
   const [trudnosc, setTrudnosc] = useState<number | null>(item && !item.planned ? item.difficulty : (item?.difficulty ?? 6));
   const [notatka, setNotatka] = useState(item?.note ?? "");
   const [wKalendarzu, setWKalendarzu] = useState(item?.showInCalendar ?? true);
-  const [blad, setBlad] = useState<{ pole: "nazwa" | "termin" | "dystans" | null; tekst: string } | null>(null);
+  const [blad, setBlad] = useState<{ pole: "nazwa" | "data" | "termin" | "dystans" | null; tekst: string } | null>(null);
   const { pending, zapisz: wyslij } = useSave(flush);
   const undoToast = useUndoToast();
 
@@ -99,6 +99,7 @@ export function ActivityDialog({
   async function zapisz() {
     const startMin = parseHour(godzina);
     if (nazwa === "") return setBlad({ pole: "nazwa", tekst: "Wpisz nazwę sportu." });
+    if (zrobione && dzien > today) return setBlad({ pole: "data", tekst: BLAD_PRZYSZLOSCI });
     if (startMin === null) return setBlad({ pole: "termin", tekst: "Podaj godzinę w formacie GG:MM." });
     if (czas.trim() !== "" && sekundy === null) return setBlad({ pole: "termin", tekst: "Czas wpisz jako g:mm albo w minutach." });
     if (zrobione && sekundy === null) return setBlad({ pole: "termin", tekst: "Podaj czas trwania." });
@@ -122,7 +123,7 @@ export function ActivityDialog({
       }),
     );
     if (!w) return;
-    if (!w.ok) return setBlad({ pole: null, tekst: w.message });
+    if (!w.ok) return setBlad({ pole: w.field === "date" ? "data" : null, tekst: w.message });
     const { id } = w;
     // Zmienionego treningu nie cofamy: poprzednie wartości nadpisał zapis
     let cofnij: Parameters<typeof undoToast>[1];
@@ -314,7 +315,11 @@ export function ActivityDialog({
           <span className={LBL}>Data</span>
           <DateField
             value={dzien}
-            onChange={setDzien}
+            onChange={(d) => {
+              setDzien(d);
+              setBlad(null);
+            }}
+            invalid={blad?.pole === "data"}
             today={today}
             weekStart={profile.weekStart}
             shortcuts={[
@@ -352,6 +357,7 @@ export function ActivityDialog({
           />
         </label>
       </div>
+      {komunikat("data")}
       {komunikat("termin")}
       {zDystansem && (
         <div className="mt-1.5 grid flex-none grid-cols-[1fr_2fr] gap-2.5">

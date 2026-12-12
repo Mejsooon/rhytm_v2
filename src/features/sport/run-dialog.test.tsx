@@ -126,12 +126,32 @@ describe("RunDialog", () => {
   });
 
   it("wynik wpisany w edycji planu ma Cofnij, które oddaje plan", async () => {
-    okno({ item: bieg("b1", "2026-11-21", { planned: true, distanceKm: 10, startMin: 540, durationMin: 55, startLocal: "2026-11-21T09:00:00", endLocal: "2026-11-21T09:55:00" }), date: "2026-11-21" });
+    okno({ item: bieg("b1", "2026-11-21", { planned: true, distanceKm: 10, startMin: 540, durationMin: 55, startLocal: "2026-11-21T09:00:00", endLocal: "2026-11-21T09:55:00" }), result: true });
     await wpisz("Czas", "50:00");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
     await cofnij();
     expect(m.saveRun).toHaveBeenLastCalledWith(expect.objectContaining({ id: "b1", date: "2026-11-21", start: "09:00", durationS: null, plannedMin: 55 }));
     expect(m.undoSession).toHaveBeenCalledWith("b1", expect.objectContaining({ startLocal: "2026-11-21T09:00:00", endLocal: "2026-11-21T09:55:00" }));
+  });
+
+  it("przyszła data blokuje zrobiony bieg, a plan przepuszcza", async () => {
+    okno({ date: "2026-11-20" });
+    await wpisz("Dystans", "8");
+    await wpisz("Czas", "45:52");
+    expect(screen.getByRole("alert")).toHaveTextContent("Zrobiony trening nie może być w przyszłości.");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
+    expect(m.saveRun).not.toHaveBeenCalled();
+    await wpisz("Czas", "");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Zaplanuj bieg" }));
+    expect(m.saveRun).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-20", durationS: null }));
+  });
+
+  it("wynik planu bez czasu nie przenosi planu na dziś", async () => {
+    okno({ item: bieg("b1", "2026-11-21", { planned: true, distanceKm: 10 }), result: true });
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Wpisz czas biegu.");
+    expect(m.saveRun).not.toHaveBeenCalled();
   });
 
   it("błąd serwera przy polu zostawia okno otwarte, a nieudane usunięcie nie zapisuje", async () => {

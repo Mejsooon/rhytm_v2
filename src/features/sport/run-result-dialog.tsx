@@ -285,7 +285,9 @@ export function RunResultDialog({
       <span className={cn(LBL, "mt-1.5")}>
         Jak było? <span className="text-[#52525b]">· {trudnoscSlownie(trudnosc)}</span>
       </span>
-      <RpeScale value={trudnosc} onChange={(n) => {
+      <RpeScale
+        value={trudnosc}
+        onChange={(n) => {
           setTrudnosc(n);
           setZSerwera(null);
         }}

@@ -323,9 +323,7 @@ export function SportView({
   // Wynik treningu: siłownia idzie do wpisu, bieg i inny sport do swojego okna z danymi planu
   function wpiszWynik(i: SportItem, mode: "save" | "done") {
     if (i.kind === "run") {
-      // Okno wyniku nie ma daty, a wynik przed terminem to bieg zrobiony innego dnia: datę zmienia się w edycji
-      if (i.date > today && i.sessionId) otworzBieg({ sessionId: i.sessionId });
-      else setWynikBiegu({ item: i, mode });
+      setWynikBiegu({ item: i, mode });
       return;
     }
     if (i.kind === "other") {
@@ -441,6 +439,14 @@ export function SportView({
   const inneSporty = items.filter(
     (i) => i.kind === "other" && !i.planned && i.date >= tydzien.from && i.date <= tydzien.to && i.key !== aktywnosc?.item?.key,
   ).length;
+
+  const wspolneBiegu = {
+    today,
+    profile,
+    week: { from: tydzien.from, km: weekStats(items, tydzien.from).km, goal: profile.kmGoalOn && profile.weeklyKmGoal > 0 ? profile.weeklyKmGoal : null },
+    avgPaceS: sredniaTempo,
+    flush,
+  };
 
   // Nowe konto: nic nie zapisane i żadnego szablonu w planie
   const pusto = data.items.length === 0 && data.templates.length === 0;
@@ -647,22 +653,22 @@ export function SportView({
             item={edytowanyBieg}
             date={edytowanyBieg?.date ?? newRun?.date ?? today}
             start={edytowanyBieg ? hhmm(edytowanyBieg.startMin) : (newRun?.start ?? godzinaTeraz())}
-            today={today}
-            profile={profile}
-            week={{ from: tydzien.from, km: weekStats(items, tydzien.from).km, goal: profile.kmGoalOn && profile.weeklyKmGoal > 0 ? profile.weeklyKmGoal : null }}
-            avgPaceS={sredniaTempo}
-            flush={flush}
+            {...wspolneBiegu}
             onClose={zamknijBieg}
           />
         ))}
-      {wynikBiegu && (
-        <RunResultDialog item={wynikBiegu.item} mode={wynikBiegu.mode} data={{ ...data, items }} flush={flush} onClose={() => setWynikBiegu(null)} />
-      )}
+      {/* Wynik przed terminem to bieg zrobiony innego dnia: okno z datą, ustawione na dziś */}
+      {wynikBiegu &&
+        (wynikBiegu.item.date > today ? (
+          <RunDialog item={wynikBiegu.item} result date={today} start={hhmm(wynikBiegu.item.startMin)} {...wspolneBiegu} onClose={() => setWynikBiegu(null)} />
+        ) : (
+          <RunResultDialog item={wynikBiegu.item} mode={wynikBiegu.mode} data={{ ...data, items }} flush={flush} onClose={() => setWynikBiegu(null)} />
+        ))}
       {aktywnosc && (
         <ActivityDialog
           item={aktywnosc.item}
           result={aktywnosc.result}
-          date={aktywnosc.item?.date ?? today}
+          date={!aktywnosc.item || (aktywnosc.result && aktywnosc.item.date > today) ? today : aktywnosc.item.date}
           start={aktywnosc.item ? hhmm(aktywnosc.item.startMin) : godzinaTeraz()}
           today={today}
           profile={profile}

@@ -20,6 +20,7 @@ import { loadSportAll } from "./load-sport";
 import {
   formatDuration,
   kindOf,
+  BLAD_PRZYSZLOSCI,
   RUN_KIND_LABEL,
   runKcal,
   sessionBefore,
@@ -220,6 +221,7 @@ export async function saveRun(input: RunInput): Promise<RunActionResult> {
   const dane = parsed.data;
   const profil = await profileFor(supabase, user.id);
   if (!profil) return { ok: false, message: BLAD_ZAPISU };
+  if (dane.durationS !== null && dane.date > todayIso(profil.timezone)) return { ok: false, message: BLAD_PRZYSZLOSCI, field: "date" };
 
   // Bieg z czasem jest wykonany (sesja completed = true, żeby listy „wykonanych” nie musiały czytać runs)
   const wykonany = dane.durationS !== null;

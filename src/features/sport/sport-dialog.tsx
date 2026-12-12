@@ -135,6 +135,7 @@ export function DateField({
   weekStart,
   shortcuts,
   min,
+  invalid = false,
 }: {
   value: IsoDate;
   onChange: (d: IsoDate) => void;
@@ -143,6 +144,7 @@ export function DateField({
   shortcuts: { label: string; date: IsoDate }[];
   // Wcześniejsze dni są wyłączone
   min?: IsoDate;
+  invalid?: boolean;
 }) {
   const [otwarty, setOtwarty] = useState(false);
   const data = (d: IsoDate) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8)));
@@ -157,7 +159,8 @@ export function DateField({
           type="button"
           variant="outline"
           aria-label={`Data: ${dataKrotko(value)}`}
-          className="h-9 justify-start gap-2 rounded-[6px] border-black/10 bg-white px-2.5 hover:border-[#c4c4cc] hover:bg-white aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] has-[>svg]:px-2.5"
+          aria-invalid={invalid}
+          className="aria-[invalid=true]:border-[#d92d20] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(217,45,32,.12)] h-9 justify-start gap-2 rounded-[6px] border-black/10 bg-white px-2.5 hover:border-[#c4c4cc] hover:bg-white aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] has-[>svg]:px-2.5"
         >
           <CalendarIcon aria-hidden="true" className="size-[15px] text-[#71717a]" />
           <b className="font-mono text-[13px] font-semibold tabular-nums">{dataKrotko(value)}</b>

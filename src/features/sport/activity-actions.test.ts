@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeTable } from "@/test-utils/fake-supabase";
 import { saveActivity, type ActivityInput } from "./activity-actions";
@@ -35,14 +35,32 @@ const wejscie = {
 describe("saveActivity", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-18T10:00:00Z"));
     rpc.mockResolvedValue({ data: true, error: null });
     loadSportAll.mockResolvedValue([]);
     tables = {
-      profiles: fakeTable({ single: { weight_kg: 72 } }),
+      profiles: fakeTable({ single: { timezone: "Europe/Warsaw", weight_kg: 72 } }),
       activity_kinds: fakeTable({ data: [] }),
       sport_sessions: fakeTable({ single: { id: "s1" } }),
       activities: fakeTable(),
     };
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("zrobiony trening z jutra jest odrzucony (dziś w strefie profilu), plan na jutro przechodzi", async () => {
+    vi.setSystemTime(new Date("2026-11-18T23:30:00Z")); // w Warszawie już 19.11
+    expect(await saveActivity({ ...wejscie, date: "2026-11-20" })).toEqual({
+      ok: false,
+      message: "Zrobiony trening nie może być w przyszłości.",
+      field: "date",
+    });
+    expect(tables.sport_sessions.insert).not.toHaveBeenCalled();
+    expect(await saveActivity({ ...wejscie, date: "2026-11-19" })).toMatchObject({ ok: true });
+    expect(await saveActivity({ ...wejscie, date: "2026-11-20", done: false })).toMatchObject({ ok: true });
   });
 
   it("zapisuje sesję i dane: nazwa z rodzaju, kcal z wagi, bez dystansu dla rodzaju bez dystansu", async () => {

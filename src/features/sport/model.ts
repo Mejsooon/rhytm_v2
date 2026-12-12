@@ -236,6 +236,9 @@ export function parseHour(text: string): number | null {
 export const BLAD_DYSTANSU = "Dystans musi być między 0,1 a 100 km.";
 export const isRunKm = (km: number | null): km is number => km !== null && km >= 0.1 && km <= 100;
 
+// Zrobiony trening ma datę najpóźniej dzisiejszą (okna i akcje zapisu)
+export const BLAD_PRZYSZLOSCI = "Zrobiony trening nie może być w przyszłości.";
+
 // Formularz biegu (RunDialog) → ładunek saveRun albo błędy pól.
 // Puste pole to null (bieg bez czasu jest planem); czas ponad 24 h sprawdza saveRun.
 export function runFormInput(form: {
