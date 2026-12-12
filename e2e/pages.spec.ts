@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 
-import { expect, test, type Response } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
+import { akcjaZapisu } from "./helpers/kalendarz";
 import { adminClient } from "./helpers/konto";
 
 import {
@@ -15,12 +16,8 @@ import {
 // Moduły z katalogu: Books z tabelą, dodawanie z „+”, kosz.
 // Tabela edytuje się wprost w komórkach. Zmiany widać od razu, a zapis to akcja serwera Next.
 // Gdy liczy się kolejność zapisów albo jest potem przeładowanie, czekamy na odpowiedź tej jednej akcji
-// (AKCJA_SERWERA); gdzie wystarczy, czekamy na stan widoku.
+// (akcjaZapisu); gdzie wystarczy, czekamy na stan widoku.
 
-// Odpowiedź akcji serwera Next: POST z nagłówkiem next-action (a nie dowolne żądanie POST)
-const AKCJA_SERWERA = (o: Response) =>
-  o.request().method() === "POST" &&
-  o.request().headers()["next-action"] !== undefined;
 test.describe("strony", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
@@ -39,7 +36,7 @@ test.describe("strony", () => {
     await expect(tytul).toBeFocused();
 
     // Tytuł: wpis i Enter (zapis od razu, bez czekania 600 ms)
-    const zapisTytulu = page.waitForResponse(AKCJA_SERWERA);
+    const zapisTytulu = page.waitForResponse(akcjaZapisu);
     await tytul.fill("Diuna");
     await tytul.press("Enter");
     await zapisTytulu;
@@ -52,14 +49,14 @@ test.describe("strony", () => {
     await page
       .getByRole("textbox", { name: "Szukaj lub dodaj opcję" })
       .fill("Czyt");
-    const zapisStatusu = page.waitForResponse(AKCJA_SERWERA);
+    const zapisStatusu = page.waitForResponse(akcjaZapisu);
     await page.getByRole("option", { name: "Czytam", exact: true }).click();
     await zapisStatusu;
     await expect(status).toHaveText("Czytam");
 
     // Ocena: czwarta gwiazdka w komórce
     const gwiazdka = wiersz.getByRole("button", { name: "Ocena 4 na 5" });
-    const zapisOceny = page.waitForResponse(AKCJA_SERWERA);
+    const zapisOceny = page.waitForResponse(akcjaZapisu);
     await gwiazdka.click();
     await zapisOceny;
     await expect(gwiazdka).toHaveAttribute("aria-pressed", "true");
@@ -99,7 +96,7 @@ test.describe("strony", () => {
     // Zakładki szablonu z liczbą wierszy; „Czytam” zawęża tabelę
     const zakladki = page.getByRole("group", { name: "Zapisane widoki" });
     const czytam = zakladki.getByRole("button", { name: /^Czytam\s*1$/ });
-    const zapisWidoku = page.waitForResponse(AKCJA_SERWERA);
+    const zapisWidoku = page.waitForResponse(akcjaZapisu);
     await czytam.click();
     await zapisWidoku;
     await expect(czytam).toHaveAttribute("aria-pressed", "true");
@@ -115,7 +112,7 @@ test.describe("strony", () => {
     const filtr = page.getByRole("dialog", { name: "Filtr" });
     await filtr.getByRole("checkbox", { name: "Czytam" }).click();
     await expect(wiersze).toHaveCount(1);
-    const zapisNowego = page.waitForResponse(AKCJA_SERWERA);
+    const zapisNowego = page.waitForResponse(akcjaZapisu);
     await filtr.getByRole("button", { name: "Zapisz jako widok" }).click();
     await zapisNowego;
     const moj = zakladki.getByRole("button", { name: /^Mój widok 1\s*1$/ });
@@ -142,7 +139,7 @@ test.describe("strony", () => {
     // Nagłówek grupy „Przeczytane”: liczba i średnia ocena grupy
     await expect(page.getByText("śr. ocena 4,5", { exact: true })).toBeVisible();
 
-    const zapisZwiniecia = page.waitForResponse(AKCJA_SERWERA);
+    const zapisZwiniecia = page.waitForResponse(akcjaZapisu);
     await page.getByRole("button", { name: "Zwiń grupę Przeczytane" }).click();
     await zapisZwiniecia;
     await expect(wiersze).toHaveCount(2);
@@ -176,7 +173,7 @@ test.describe("strony", () => {
     const zrobione = page.getByRole("region", { name: "Zrobione" });
     await expect(wToku.getByRole("article", { name: "rhytm" })).toBeVisible();
 
-    const zapis = page.waitForResponse(AKCJA_SERWERA);
+    const zapis = page.waitForResponse(akcjaZapisu);
     await wToku.getByRole("article", { name: "rhytm" }).dragTo(zrobione);
     await zapis;
     await expect(zrobione.getByRole("article", { name: "rhytm" })).toBeVisible();
@@ -215,7 +212,7 @@ test.describe("strony", () => {
     await okno
       .getByRole("combobox", { name: "Pole dla kolumny Cena" })
       .selectOption({ label: "Nowe pole · Liczba" });
-    const zapisImportu = page.waitForResponse(AKCJA_SERWERA);
+    const zapisImportu = page.waitForResponse(akcjaZapisu);
     await okno.getByRole("button", { name: "Importuj 2 wiersze" }).click();
     await zapisImportu;
     await okno.getByRole("button", { name: "Gotowe" }).click();
@@ -278,7 +275,7 @@ test.describe("strony", () => {
       await page.getByRole("checkbox", { name: `Zaznacz: ${tytul}` }).check();
     const pasek = page.getByRole("toolbar", { name: "Akcje dla zaznaczonych" });
     await expect(pasek).toContainText("3");
-    const usuniecie = page.waitForResponse(AKCJA_SERWERA);
+    const usuniecie = page.waitForResponse(akcjaZapisu);
     await pasek.getByRole("button", { name: "Usuń" }).click();
     await usuniecie;
     await expect(wiersze).toHaveCount(1);
@@ -303,7 +300,7 @@ test.describe("strony", () => {
     await okno.getByRole("button", { name: "Zapisz" }).click();
     await expect(okno.getByText("Wpisz liczbę od 1 do 1000.")).toBeVisible();
     await okno.getByRole("textbox", { name: "Cel na rok" }).fill("20");
-    const zapis = page.waitForResponse(AKCJA_SERWERA);
+    const zapis = page.waitForResponse(akcjaZapisu);
     await okno.getByRole("button", { name: "Zapisz" }).click();
     await zapis;
     await expect(okno).toBeHidden();
@@ -327,19 +324,19 @@ test.describe("strony", () => {
     const wiersz = page.locator("tbody tr:has(input)");
     await expect(wiersz).toHaveCount(1);
     const nazwa = wiersz.getByRole("textbox", { name: "Nazwa", exact: true });
-    const zapisNazwy = page.waitForResponse(AKCJA_SERWERA);
+    const zapisNazwy = page.waitForResponse(akcjaZapisu);
     await nazwa.fill("Netflix");
     await nazwa.press("Enter");
     await zapisNazwy;
     const kwota = wiersz.getByRole("textbox", { name: "Kwota cykliczna", exact: true });
-    const zapisKwoty = page.waitForResponse(AKCJA_SERWERA);
+    const zapisKwoty = page.waitForResponse(akcjaZapisu);
     await kwota.fill("43");
     await zapisKwoty;
     await expect(sumaMiesieczna).toContainText("43,00");
     await expect(sumaRoczna).toContainText("516,00");
 
     // Cykl „/ rok”: 43 zł rocznie to 3,58 zł miesięcznie
-    const zapisCyklu = page.waitForResponse(AKCJA_SERWERA);
+    const zapisCyklu = page.waitForResponse(akcjaZapisu);
     await wiersz.getByRole("button", { name: /^Cykl: mies\./ }).click();
     await zapisCyklu;
     await expect(wiersz.getByRole("button", { name: /^Cykl: rok/ })).toBeVisible();
@@ -348,7 +345,7 @@ test.describe("strony", () => {
     // Nowy wiersz jest „Aktywna”; odznaczenie zeruje sumy i daje plakietkę „anulowana”
     const aktywna = wiersz.getByRole("checkbox", { name: "Aktywna" });
     await expect(aktywna).toBeChecked();
-    const zapisAktywnej = page.waitForResponse(AKCJA_SERWERA);
+    const zapisAktywnej = page.waitForResponse(akcjaZapisu);
     await aktywna.click();
     await zapisAktywnej;
     await expect(sumaMiesieczna).toContainText("0,00");
@@ -357,13 +354,13 @@ test.describe("strony", () => {
 
     // Data odnowienia „Dziś”: wiersz nieaktywny, więc karta pokazuje „brak”
     await wiersz.getByRole("button", { name: /^Data odnowienia: / }).click();
-    const zapisDaty = page.waitForResponse(AKCJA_SERWERA);
+    const zapisDaty = page.waitForResponse(akcjaZapisu);
     await page.getByRole("button", { name: "Dziś", exact: true }).click();
     await zapisDaty;
     await expect(najblizsze).toContainText("brak");
 
     // Po zaznaczeniu „Aktywna” karta pokazuje Netflix i „dziś”
-    const zapisPonowny = page.waitForResponse(AKCJA_SERWERA);
+    const zapisPonowny = page.waitForResponse(akcjaZapisu);
     await aktywna.click();
     await zapisPonowny;
     await expect(najblizsze).toContainText("Netflix");
@@ -385,7 +382,7 @@ test.describe("strony", () => {
     await expect(okno.getByText("Inteligentne", { exact: true })).toBeVisible();
     await okno.getByRole("button", { name: /Kwota cykliczna/ }).click();
     await expect(okno.getByRole("textbox", { name: "Nazwa pola" })).toHaveValue("Cena");
-    const dodanie = page.waitForResponse(AKCJA_SERWERA);
+    const dodanie = page.waitForResponse(akcjaZapisu);
     await okno.getByRole("button", { name: "Dodaj pole" }).click();
     await dodanie;
     const naglowek = page.getByRole("columnheader");
@@ -393,7 +390,7 @@ test.describe("strony", () => {
 
     // Kwota 43 w pierwszym wierszu, podsumowanie „Suma / mies.” → stopka „Σ 43,00 zł / mies.”
     const kwota = page.locator("tbody tr:has(input)").first().getByRole("textbox", { name: "Cena", exact: true });
-    const zapisKwoty = page.waitForResponse(AKCJA_SERWERA);
+    const zapisKwoty = page.waitForResponse(akcjaZapisu);
     await kwota.fill("43");
     await zapisKwoty;
     await naglowek.getByRole("button", { name: "Cena", exact: true }).click();
@@ -513,7 +510,7 @@ test.describe("strony", () => {
     });
     await expect(uchwyt).toHaveAttribute("aria-valuenow", "220");
     await uchwyt.focus();
-    const zapis = page.waitForResponse(AKCJA_SERWERA);
+    const zapis = page.waitForResponse(akcjaZapisu);
     await uchwyt.press("ArrowRight");
     await zapis;
     await expect(uchwyt).toHaveAttribute("aria-valuenow", "240");
@@ -564,7 +561,7 @@ test.describe("strony", () => {
     await page.getByRole("button", { name: "Nowy wiersz", exact: true }).last().click();
     await expect(wiersze).toHaveCount(1);
     const komorka = wiersze.first().getByRole("textbox", { name: "Autor", exact: true });
-    const zapisKomorki = page.waitForResponse(AKCJA_SERWERA);
+    const zapisKomorki = page.waitForResponse(akcjaZapisu);
     await komorka.fill("5");
     await komorka.press("Enter");
     await zapisKomorki;
@@ -573,7 +570,7 @@ test.describe("strony", () => {
     // Typ Liczba, podsumowanie „Suma” → stopka pokazuje 5
     await naglowek.getByRole("button", { name: "Autor", exact: true }).click();
     await menuKolumny.getByRole("menuitem", { name: /^Typ:/ }).click();
-    const zmianaNaLiczbe = page.waitForResponse(AKCJA_SERWERA);
+    const zmianaNaLiczbe = page.waitForResponse(akcjaZapisu);
     await page
       .getByRole("menu", { name: "Typ pola" })
       .getByRole("menuitem", { name: "Liczba", exact: true })

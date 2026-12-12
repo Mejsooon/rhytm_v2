@@ -9,6 +9,7 @@ import {
   randomPassword,
   uniqueEmail,
 } from "./helpers/konto";
+import { akcjaZapisu } from "./helpers/kalendarz";
 import { latestLinkFor } from "./helpers/mailpit";
 import { utworzSubscriptions, zalozKontoStron, zasiejStrone } from "./helpers/strony";
 import { zalozKontoNawykow, zasiejNawyk } from "./helpers/nawyki";
@@ -461,13 +462,8 @@ test.describe("ustawienia: powiadomienia", () => {
       karta.getByRole("button", { name: "Wyślij testowe" }),
     ).toHaveAttribute("aria-disabled", "true");
 
-    // Zapis bez „Zapisz”: czekamy na odpowiedź akcji serwera (POST na tę stronę)
-    const zapis = () =>
-      page.waitForResponse(
-        (r) =>
-          r.request().method() === "POST" &&
-          r.url().includes("/ustawienia/powiadomienia"),
-      );
+    // Zapis bez „Zapisz”: czekamy na odpowiedź akcji serwera
+    const zapis = () => page.waitForResponse(akcjaZapisu);
 
     const odnowienia = karta.getByRole("switch", {
       name: "Odnowienia subskrypcji",
