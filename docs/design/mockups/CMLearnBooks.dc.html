@@ -1004,6 +1004,33 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
 .crl .sx-pg2{grid-column:2 / 4}
 .inp.ta{height:auto;min-height:76px;padding:8px 12px}
 
+/* gatunki: formularz (okno książki i lista), lista, uzupełnianie */
+.toast{z-index:70}
+.sx-ft{display:flex;align-items:center;gap:6px;margin:0;padding:12px 24px;border-top:1px solid var(--bd);font-family:var(--mono);font-size:11.5px;color:#8a8a86}
+.sx-ft b{font-weight:500;color:#18181b}
+.sx-ft .lnk{margin-left:auto;font-family:'Inter',system-ui,sans-serif;font-size:13px}
+.gn-h{display:flex;align-items:center;gap:10px}
+.gn-i{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:6px;background:none;color:#71717a;cursor:pointer}
+.gn-i:hover{background:#f4f4f5;color:#18181b}.gn-i.x:hover{color:#b42318}
+.gn-h .gn-i{margin:-6px -8px -6px 0}
+.gn-i:focus-visible{outline:2px solid #18181b;outline-offset:-2px}
+.chipb.nw{border-style:dashed;color:#52525b;box-shadow:none}
+.gf{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--bd);border-radius:8px;background:#fafaf8}
+.gf .inp{background:#fff}
+.gf .sws{gap:6px;padding:3px}
+.gf .swb{width:24px;height:24px}
+.gf .swb.used{opacity:.32}.gf .swb[aria-checked="true"]{opacity:1}
+.gf-f{display:flex;justify-content:flex-end;gap:8px}
+.gl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.gl>li+li{border-top:1px solid var(--bd)}
+.gl-r{display:flex;align-items:center;gap:10px;min-height:44px}
+.gl-r .dot8{flex:none}
+.gl-r b{flex:1;min-width:0;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gl .gf{margin:8px 0}
+.gu-b{display:flex;flex-direction:column;gap:10px;padding:14px 0}
+.gu-b:first-child{padding-top:0}
+.gu-h b{display:block;font-size:14px;font-weight:500}
+
 /* branding: nagłówki DM Sans 500 */
 :where(h1,h2,h3,h4){font-family:'DM Sans',Inter,system-ui,sans-serif;font-weight:500;font-optical-sizing:auto}
 </style>
@@ -1141,9 +1168,10 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
         <aside class="sx-col">
           <!-- 05 · Gatunki: pasek struktury + tabela (zamiast donuta) -->
           <section class="sx-pn rise" style="animation-delay: 100ms" aria-labelledby="gn-t">
-            <div class="sx-ph"><span class="sx-kk" id="gn-t">:: 05 · <b>Gatunki</b> · 2026</span><span class="sx-kk"><b class="num">{{readN}}</b> przeczytanych</span></div>
+            <div class="sx-ph"><span class="sx-kk" id="gn-t">:: 05 · <b>Gatunki</b> · 2026</span><span class="gn-h"><span class="sx-kk"><b class="num">{{readN}}</b> {{readW}}</span><button type="button" class="gn-i" aria-label="Edytuj gatunki" title="Edytuj gatunki" onClick="{{openGen}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button></span></div>
             <div class="sx-pb"><div class="sx-stk" aria-hidden="true"><sc-for list="{{genres}}" as="g" hint-placeholder-count="5"><i style="{{g.w}}"></i></sc-for></div>
               <table class="sx-tb"><tbody><sc-for list="{{genres}}" as="g" hint-placeholder-count="5"><tr><td><i class="sx-dot" style="{{g.dot}}"></i>{{g.t}}</td><td class="r">{{g.n}}</td><td class="r" style="width: 44px">{{g.pc}}</td></tr></sc-for></tbody></table></div>
+            <sc-if value="{{hasNoGen}}" hint-placeholder-val="{{true}}"><p class="sx-ft">{{noGenT}}<button type="button" class="lnk" onClick="{{openFill}}">Uzupełnij</button></p></sc-if>
           </section>
           <!-- 06 · Ostatnio skończone -->
           <section class="sx-pn rise" style="animation-delay: 140ms" aria-labelledby="rc-t">
@@ -1179,7 +1207,12 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
             <label class="fld"><span class="lbl">Liczba stron</span><input class="inp num" inputMode="numeric" placeholder="np. 320" value="{{D.pages}}" aria-invalid="{{D.pagesInv}}" onInput="{{D.onPages}}" onChange="{{D.onPages}}"><sc-if value="{{D.pagesErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{D.pagesErrT}}</span></sc-if></label>
             <sc-if value="{{D.isNowS}}" hint-placeholder-val="{{false}}"><label class="fld"><span class="lbl">Jestem na stronie</span><input class="inp num" inputMode="numeric" placeholder="0" value="{{D.page}}" aria-invalid="{{D.pageInv}}" onInput="{{D.onPage}}" onChange="{{D.onPage}}"></label></sc-if>
           </div>
-          <div class="fld"><span class="lbl">Gatunek</span><div class="chips" role="radiogroup" aria-label="Gatunek"><sc-for list="{{D.genres}}" as="g" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{g.on}}" onClick="{{g.pick}}"><i class="dot8" style="{{g.d}}"></i>{{g.t}}</button></sc-for></div></div>
+          <div class="fld"><span class="lbl">Gatunek</span><div class="chips" role="radiogroup" aria-label="Gatunek"><sc-for list="{{D.genres}}" as="g" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{g.on}}" onClick="{{g.pick}}"><i class="dot8" style="{{g.d}}"></i>{{g.t}}</button></sc-for><button type="button" class="chipb nw" onClick="{{D.newGen}}">+ Nowy</button></div></div>
+          <sc-if value="{{gfOn}}" hint-placeholder-val="{{false}}"><div class="gf">
+            <label class="fld"><span class="lbl">{{G.title}}</span><input class="inp" id="gf-n" maxlength="40" placeholder="np. Reportaż" value="{{G.n}}" aria-invalid="{{G.inv}}" onInput="{{G.onN}}" onChange="{{G.onN}}"><sc-if value="{{G.err}}" hint-placeholder-val="{{false}}"><span class="ferr">{{G.err}}</span></sc-if></label>
+            <div class="sws" role="radiogroup" aria-label="Kolor"><sc-for list="{{G.cols}}" as="c" hint-placeholder-count="12"><button type="button" class="{{c.c}}" role="radio" aria-checked="{{c.on}}" aria-label="{{c.l}}" style="{{c.s}}" onClick="{{c.pick}}"></button></sc-for></div>
+            <div class="gf-f"><button type="button" class="btn s" onClick="{{G.stop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{G.save}}">{{G.saveT}}</button></div>
+          </div></sc-if>
         </sc-if>
         <sc-if value="{{D.isReadS}}" hint-placeholder-val="{{false}}">
           <div class="fld"><span class="lbl">Ocena</span><span class="stars big" role="radiogroup" aria-label="Ocena"><sc-for list="{{D.stars}}" as="s" hint-placeholder-count="5"><button type="button" role="radio" class="{{s.c}}" aria-checked="{{s.on}}" aria-label="{{s.l}}" onClick="{{s.pick}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.5 1.3 6.6L12 17.3 6.1 20.5l1.3-6.6L2.5 9.4l6.6-.8z"/></svg></button></sc-for><span class="sm mut" style="margin-left: 8px">{{D.rateT}}</span></span></div>
@@ -1191,12 +1224,43 @@ a.cl-b:hover b{text-decoration:underline;text-underline-offset:3px}
     </div>
   </sc-if>
 
+  <!-- Gatunki: lista z edycją w wierszu -->
+  <sc-if value="{{gmOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeDlg}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="gm-t" onKeyDown="{{dlgKey}}" style="width: 440px">
+      <div class="dlg-h"><div><h2 id="gm-t">Gatunki</h2><p class="sm mut">Książki z usuniętego gatunku zostają bez gatunku.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b">
+        <ul class="gl"><sc-for list="{{gl}}" as="r" hint-placeholder-count="10"><li><sc-if value="{{r.ro}}" hint-placeholder-val="{{true}}"><div class="gl-r"><i class="dot8" style="{{r.d}}"></i><b>{{r.t}}</b><span class="xs mut num">{{r.n}}</span><button type="button" class="gn-i" aria-label="{{r.edL}}" onClick="{{r.edit}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></button><button type="button" class="gn-i x" aria-label="{{r.delL}}" onClick="{{r.del}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button></div></sc-if><sc-if value="{{r.ed}}" hint-placeholder-val="{{false}}"><div class="gf">
+            <label class="fld"><span class="lbl">{{G.title}}</span><input class="inp" id="gf-n" maxlength="40" placeholder="np. Reportaż" value="{{G.n}}" aria-invalid="{{G.inv}}" onInput="{{G.onN}}" onChange="{{G.onN}}"><sc-if value="{{G.err}}" hint-placeholder-val="{{false}}"><span class="ferr">{{G.err}}</span></sc-if></label>
+            <div class="sws" role="radiogroup" aria-label="Kolor"><sc-for list="{{G.cols}}" as="c" hint-placeholder-count="12"><button type="button" class="{{c.c}}" role="radio" aria-checked="{{c.on}}" aria-label="{{c.l}}" style="{{c.s}}" onClick="{{c.pick}}"></button></sc-for></div>
+            <div class="gf-f"><button type="button" class="btn s" onClick="{{G.stop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{G.save}}">{{G.saveT}}</button></div>
+          </div></sc-if></li></sc-for></ul>
+        <sc-if value="{{gmNew}}" hint-placeholder-val="{{false}}"><div class="gf">
+            <label class="fld"><span class="lbl">{{G.title}}</span><input class="inp" id="gf-n" maxlength="40" placeholder="np. Reportaż" value="{{G.n}}" aria-invalid="{{G.inv}}" onInput="{{G.onN}}" onChange="{{G.onN}}"><sc-if value="{{G.err}}" hint-placeholder-val="{{false}}"><span class="ferr">{{G.err}}</span></sc-if></label>
+            <div class="sws" role="radiogroup" aria-label="Kolor"><sc-for list="{{G.cols}}" as="c" hint-placeholder-count="12"><button type="button" class="{{c.c}}" role="radio" aria-checked="{{c.on}}" aria-label="{{c.l}}" style="{{c.s}}" onClick="{{c.pick}}"></button></sc-for></div>
+            <div class="gf-f"><button type="button" class="btn s" onClick="{{G.stop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{G.save}}">{{G.saveT}}</button></div>
+          </div></sc-if>
+        <sc-if value="{{gmCan}}" hint-placeholder-val="{{true}}"><button type="button" class="btn s" style="align-self: flex-start" onClick="{{gmAdd}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Nowy gatunek</button></sc-if>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn p" onClick="{{closeDlg}}">Gotowe</button></div>
+    </div>
+  </sc-if>
+  <!-- Uzupełnij gatunki: książki bez gatunku, wybór zapisuje się od razu -->
+  <sc-if value="{{guOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{closeDlg}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="gu-t" onKeyDown="{{dlgKey}}">
+      <div class="dlg-h"><div><h2 id="gu-t">Uzupełnij gatunki</h2><p class="sm mut">Wybór zapisuje się od razu. Możesz pominąć dowolną książkę.</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeDlg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b"><ul class="gl"><sc-for list="{{gu}}" as="b" hint-placeholder-count="2"><li class="gu-b"><div class="gu-h"><b>{{b.t}}</b><span class="xs mut">{{b.a}}</span></div><div class="chips" role="radiogroup" aria-label="{{b.l}}"><sc-for list="{{b.g}}" as="g" hint-placeholder-count="10"><button type="button" class="chipb" role="radio" aria-checked="{{g.on}}" onClick="{{g.pick}}"><i class="dot8" style="{{g.d}}"></i>{{g.t}}</button></sc-for></div></li></sc-for></ul></div>
+      <div class="dlg-f"><span class="xs mut" role="status" style="margin-right: auto; align-self: center">{{guT}}</span><button type="button" class="btn p" onClick="{{closeDlg}}">Gotowe</button></div>
+    </div>
+  </sc-if>
+
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
     <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if></div>
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["shelf","table"],"default":"shelf"},"open":{"editor":"select","options":["","add","finish"],"default":""},"$preview":{"width":1440,"height":2320}}'>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"view":{"editor":"select","options":["shelf","table"],"default":"shelf"},"open":{"editor":"select","options":["","add","finish","fill","genres"],"default":""},"$preview":{"width":1440,"height":2320}}'>
 class Component extends DCLogic {
   _cuRun() {
     if (typeof document === 'undefined') return;
@@ -1240,9 +1304,12 @@ class Component extends DCLogic {
     const st = this.state || {};
     const P = this.props || {};
     const anim = P.anim !== false && P.anim !== 'false';
-    const dlg0 = st.inited ? st.dlg : (P.open === 'add' ? 'add' : P.open === 'finish' ? 'finish' : null);
+    const dlg0 = st.inited ? st.dlg : (P.open === 'add' ? 'add' : P.open === 'finish' ? 'finish' : P.open === 'fill' || P.open === 'genres' ? P.open : null);
     const set = (o) => this.setState(Object.assign({ inited: true, dlg: dlg0 }, o));
-    const GEN = { Rozwój: '#6b9a78', Bezpieczeństwo: '#2f5239', Finanse: '#e2b53c', Biznes: '#8ea3e0', Fantastyka: '#c9b3e6', Programowanie: '#e9a46b', Historia: '#a8a29e' };
+    // gatunki użytkownika: [id, nazwa, kolor]; książka bez gatunku ma '' (także po usunięciu jej gatunku)
+    const GS = st.gs || [['Rozwój', '#6b9a78'], ['Bezpieczeństwo', '#2f5239'], ['Finanse', '#e2b53c'], ['Biznes', '#8ea3e0'], ['Fantastyka', '#c9b3e6'], ['Programowanie', '#e9a46b'], ['Historia', '#a8a29e'], ['Kryminał', '#b4534b'], ['Biografia', '#4b86a6'], ['Powieść', '#d58bb0']].map(([n, c]) => [n, n, c]);
+    const GPAL = [['#6b9a78', 'Szałwia'], ['#2f5239', 'Las'], ['#7a8f3c', 'Oliwka'], ['#e2b53c', 'Żółty'], ['#e9a46b', 'Pomarańcz'], ['#b4534b', 'Cegła'], ['#d58bb0', 'Róż'], ['#c9b3e6', 'Lawenda'], ['#8ea3e0', 'Niebieski'], ['#4b86a6', 'Morski'], ['#a8a29e', 'Piasek'], ['#52525b', 'Grafit']], GNO = '#d4d4d8';
+    const gen = (b) => GS.some((g) => g[0] === b[8]) ? b[8] : '';
     const COV = ['#2f5239', '#1d3b8f', '#9a3412', '#5b3b8c', '#7a5a06', '#0e7490', '#be185d', '#3f3f46', '#4d7c0f', '#b45309', '#1e40af'];
     // [id, tytuł, autor, status, strony, strona, ocena, data, gatunek]
     const BASE = [
@@ -1253,16 +1320,16 @@ class Component extends DCLogic {
       [5, 'Zero to One', 'Peter Thiel', 'read', 224, 224, 4, '28.08.2026', 'Biznes'],
       [6, 'Diuna', 'Frank Herbert', 'read', 712, 712, 5, '15.06.2026', 'Fantastyka'],
       [7, 'The Pragmatic Programmer', 'D. Thomas, A. Hunt', 'read', 352, 352, 3, '20.04.2026', 'Programowanie'],
-      [8, 'Ostatnie życzenie', 'Andrzej Sapkowski', 'read', 332, 332, 4, '03.02.2026', 'Fantastyka'],
+      [8, 'Ostatnie życzenie', 'Andrzej Sapkowski', 'read', 332, 332, 4, '03.02.2026', ''],
       [9, 'Sapiens', 'Yuval Noah Harari', 'read', 544, 544, 4, '11.12.2025', 'Historia'],
       [10, 'The Web Application Hacker’s Handbook', 'D. Stuttard, M. Pinto', 'want', 912, 0, 0, '', 'Bezpieczeństwo'],
-      [11, 'Clean Code', 'Robert C. Martin', 'want', 464, 0, 0, '', 'Programowanie'],
+      [11, 'Clean Code', 'Robert C. Martin', 'want', 464, 0, 0, '', ''],
       [12, 'Mindset', 'Carol Dweck', 'drop', 320, 88, 0, '', 'Rozwój']
     ];
     const ST = { now: ['Czytam', 'pill info', '#2643a8'], want: ['Do przeczytania', 'pill gr', '#a1a1aa'], read: ['Przeczytane', 'pill ok', '#3f7350'], drop: ['Porzucone', 'pill warn', '#b45309'] };
     const ed = st.ed || {}, gone = st.gone || {};
     const L = BASE.concat(st.added || []).filter((b) => !gone[b[0]]).map((b) => ed[b[0]] ? ed[b[0]] : b);
-    const snap = { ed, gone, added: st.added || [], goal: st.goal };
+    const snap = { ed, gone, added: st.added || [], goal: st.goal, gs: st.gs };
     const upd = (b, o) => { const n = b.slice(); Object.keys(o).forEach((k) => { n[+k] = o[k]; }); return Object.assign({}, ed, { [b[0]]: n }); };
     const covS = (b) => { const c = COV[(b[0] * 7) % COV.length]; return 'background:linear-gradient(160deg,' + c + ',' + c + 'cc)'; };
     const short = (a) => a.split(',')[0];
@@ -1294,7 +1361,7 @@ class Component extends DCLogic {
         finish: () => set({ dlg: 'finish', menu: null, f: { id: b[0], rating: 0, date: '17.11.2026', note: '', tried: false } }),
         mOn, mE: mOn ? 'true' : 'false', menu: () => set({ menu: mOn ? null : b[0], sOn: false }),
         moves: Object.keys(ST).filter((k) => k !== s).map((k) => ({ t: ST[k][0], d: 'background:' + ST[k][2], go: () => k === 'read' ? set({ dlg: 'finish', menu: null, f: { id: b[0], rating: 0, date: '17.11.2026', note: '', tried: false } }) : set({ ed: upd(b, { 3: k, 5: k === 'want' ? 0 : b[5] }), menu: null, toast: '„' + b[1] + '” → ' + ST[k][0], canUndo: true, last: snap }) })),
-        edit: () => set({ dlg: 'add', menu: null, f: { id: b[0], name: b[1], author: b[2], st: s, pages: String(b[4]), page: String(b[5]), genre: b[8], rating: b[6], date: b[7], note: '', tried: false } }),
+        edit: () => set({ dlg: 'add', menu: null, f: { id: b[0], name: b[1], author: b[2], st: s, pages: String(b[4]), page: String(b[5]), genre: gen(b), rating: b[6], date: b[7], note: '', tried: false } }),
         del: () => set({ gone: Object.assign({}, gone, { [b[0]]: true }), menu: null, toast: 'Usunięto „' + b[1] + '”', canUndo: true, last: snap })
       };
     };
@@ -1308,8 +1375,22 @@ class Component extends DCLogic {
       so === 'title' ? a[1].localeCompare(b[1], 'pl') : so === 'rating' ? b[6] - a[6] : so === 'date' ? dkey(b) - dkey(a) : (ORD[a[3]] - ORD[b[3]]) || (dkey(b) - dkey(a)) || (b[0] - a[0]));
     const view = st.view || (P.view === 'table' ? 'table' : 'shelf');
     // gatunki
-    const gcount = Object.keys(GEN).map((g) => [g, read26.filter((b) => b[8] === g).length]).filter((g) => g[1]).sort((a, b) => b[1] - a[1]);
-    const genres = gcount.map(([g, n]) => ({ t: g, n: String(n), pc: Math.round(n / Math.max(1, read26.length) * 100) + '%', dot: 'background:' + GEN[g], w: 'width:' + (n / Math.max(1, read26.length) * 100).toFixed(2) + '%;background:' + GEN[g] }));
+    const gcount = GS.concat([['', 'Bez gatunku', GNO]]).map((g) => [g, read26.filter((b) => gen(b) === g[0]).length]).filter((g) => g[1]).sort((a, b) => !a[0][0] - !b[0][0] || b[1] - a[1]);
+    const genres = gcount.map(([g, n]) => ({ t: g[1], n: String(n), pc: Math.round(n / read26.length * 100) + '%', dot: 'background:' + g[2], w: 'width:' + (n / read26.length * 100).toFixed(2) + '%;background:' + g[2] }));
+    const noGen = L.filter((b) => !gen(b)), bk = (n) => n + ' ' + plural(n, ['książka', 'książki', 'książek']);
+    // formularz gatunku: st.gf = { id: null przy nowym, n, c }
+    const gf = st.gf || null, freeC = (GPAL.find((c) => !GS.some((g) => g[2] === c[0])) || GPAL[0])[0];
+    const newGf = { id: null, n: '', c: freeC }, gfFocus = () => setTimeout(() => { const el = document.getElementById('gf-n'); if (el) el.focus(); }, 60);
+    let G = {};
+    if (gf) {
+      const n = gf.n.trim(), low = n.toLowerCase(), err = !n ? 'Wpisz nazwę gatunku.' : low === 'bez gatunku' || GS.some((g) => g[0] !== gf.id && g[1].toLowerCase() === low) ? 'Taki gatunek już jest.' : '';
+      const setG = (o) => set({ gf: Object.assign({}, gf, o) });
+      G = { title: gf.id ? 'Nazwa gatunku' : 'Nowy gatunek', n: gf.n, onN: (e) => setG({ n: e.target.value }), err: gf.tried ? err : '', inv: gf.tried && err ? 'true' : 'false', saveT: gf.id ? 'Zapisz' : 'Dodaj', stop: () => set({ gf: null }),
+        cols: GPAL.map(([c, l]) => { const used = GS.some((g) => g[2] === c && g[0] !== gf.id); return { l: l + (used ? ' (zajęty)' : ''), c: 'swb' + (used ? ' used' : ''), s: '--c:' + c, on: gf.c === c ? 'true' : 'false', pick: () => setG({ c }) }; }),
+        save: () => { if (err) return setG({ tried: true }); const id = gf.id || 'g' + Date.now();
+          set(Object.assign({ gs: gf.id ? GS.map((g) => g[0] === id ? [id, n, gf.c] : g) : GS.concat([[id, n, gf.c]]), gf: null }, dlg0 === 'add' ? { f: Object.assign({}, fx, { genre: id }) } : { toast: (gf.id ? 'Zapisano gatunek „' : 'Dodano gatunek „') + n + '”', canUndo: true, last: snap })); } };
+    }
+    const guIds = st.gu || noGen.map((b) => b[0]);
     // okno
     const fx = st.f || (!st.inited && P.open === 'add' ? { name: 'Projekt Hail Mary', author: 'Andy Weir', st: 'now', pages: '496', page: '34', genre: 'Fantastyka', rating: 0, date: '', note: '', tried: false } : !st.inited && P.open === 'finish' ? { id: 1, rating: 4, date: '17.11.2026', note: 'System > cele. Rozdział o tożsamości najmocniejszy.', tried: false } : null);
     const dlg = dlg0;
@@ -1331,7 +1412,8 @@ class Component extends DCLogic {
         sts: Object.keys(ST).map((k) => ({ t: ST[k][0], on: sts === k ? 'true' : 'false', pick: () => setF({ st: k }) })),
         pages: fx.pages, onPages: (e) => setF({ pages: e.target.value }), pagesErr: fx.tried && (!pOk || !cpOk), pagesInv: fx.tried && !pOk ? 'true' : 'false', pagesErrT: !pOk ? 'Podaj liczbę stron, np. 320.' : 'Strona nie może być większa niż liczba stron.',
         isNowS: !isFin && sts === 'now', page: fx.page, onPage: (e) => setF({ page: e.target.value }), pageInv: fx.tried && !cpOk ? 'true' : 'false',
-        genres: Object.keys(GEN).map((g) => ({ t: g, d: 'background:' + GEN[g], on: fx.genre === g ? 'true' : 'false', pick: () => setF({ genre: g }) })),
+        genres: [['', 'Bez gatunku', GNO]].concat(GS).map((g) => ({ t: g[1], d: 'background:' + g[2], on: (fx.genre || '') === g[0] ? 'true' : 'false', pick: () => setF({ genre: fx.genre === g[0] ? '' : g[0] }) })),
+        newGen: () => { set({ gf: newGf, f: fx }); gfFocus(); },
         isReadS: sts === 'read',
         stars: [1, 2, 3, 4, 5].map((n) => ({ c: n <= fx.rating ? 'on' : '', on: n === fx.rating ? 'true' : 'false', l: n + ' z 5', pick: () => setF({ rating: n }) })),
         rateT: fx.rating ? fx.rating + ' z 5 · ' + RT[fx.rating] : 'kliknij gwiazdkę',
@@ -1342,7 +1424,7 @@ class Component extends DCLogic {
         save: () => {
           if (isFin) { if (!dOk) return setF({ tried: true }); return set({ ed: upd(src, { 3: 'read', 5: src[4], 6: fx.rating, 7: fx.date.trim() }), dlg: null, f: null, toast: 'Przeczytana: „' + src[1] + '” · wyzwanie ' + (read26.length + 1) + ' z ' + goal, canUndo: true, last: snap }); }
           if (!nOk || !pOk || !cpOk || !dOk) return setF({ tried: true });
-          const rec = [fx.id || 100 + (st.added || []).length, name.trim(), (fx.author || '').trim() || 'Autor nieznany', sts, pg, sts === 'read' ? pg : sts === 'now' ? (cp || 0) : 0, sts === 'read' ? fx.rating : 0, sts === 'read' ? fx.date.trim() : '', fx.genre || 'Rozwój'];
+          const rec = [fx.id || 100 + (st.added || []).length, name.trim(), (fx.author || '').trim() || 'Autor nieznany', sts, pg, sts === 'read' ? pg : sts === 'now' ? (cp || 0) : 0, sts === 'read' ? fx.rating : 0, sts === 'read' ? fx.date.trim() : '', fx.genre || ''];
           if (fx.id) set({ ed: Object.assign({}, ed, { [fx.id]: rec }), dlg: null, f: null, toast: 'Zapisano „' + rec[1] + '”', canUndo: true, last: snap });
           else set({ added: (st.added || []).concat([rec]), dlg: null, f: null, tab: 'all', so: 'recent', toast: 'Dodano „' + rec[1] + '” · ' + ST[sts][0], canUndo: true, last: snap });
         }
@@ -1356,7 +1438,7 @@ class Component extends DCLogic {
     const avg = rated.length ? (rated.reduce((a, b) => a + b[6], 0) / rated.length).toFixed(1).replace('.', ',') : '—';
     const lastRead = read26.slice().sort((a, b) => dkey(b) - dkey(a))[0];
     const late = read26.length < goal && diff < -0.5;
-    // Nauka · tydzień: wspólna liczba z planszą Kursy (lekcje i bloki „Kursy” 2:00 + nawyk „Czytanie 20 min” ×4 = 1:20)
+    // Nauka · tydzień: wspólna liczba z planszą Kursy (lekcje i bloki „Kursy” 2:00 + minuty nawyku „Czytanie 20 min” 4 × 20 = 1:20)
     const CRS_MIN = 120, READ_MIN = 4 * 20, WEEK_GOAL = 300, learn = CRS_MIN + READ_MIN;
     const hm = (m) => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
     const hmL = (m) => Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min';
@@ -1365,7 +1447,7 @@ class Component extends DCLogic {
       { k: 'Wyzwanie 2026', v: String(read26.length), u: '/ ' + goal, bar: true, p: String(chP), dS: 'width:' + chP + '%', d: read26.length >= goal ? 'cel osiągnięty' : late ? 'brakuje ' + Math.ceil(-diff) + ' do tempa' : 'w tempie', dC: 'sx-rod' + (late ? ' dn' : ' up'), sub: read26.length >= goal ? 'możesz podnieść cel' : 'zostało ' + (goal - read26.length) + ' do końca roku',
         rows: [{ k: 'Przeczytane w 2026', v: read26.length + ' z ' + goal }, { k: 'Tempo na dziś', v: expect.toFixed(1).replace('.', ',') + ' książki' }, { k: 'Ostatnia', v: lastRead ? lastRead[1] : '—' }], note: '' },
       { k: 'Czytam teraz', v: String(reading.length), u: plural(reading.length, ['książka', 'książki', 'książek']), d: reading.map((b) => Math.round(b[5] / b[4] * 100) + '%').join(' · ') || 'nic w trakcie', dC: 'sx-rod', sub: reading.map((b) => short(b[1].split(':')[0])).join(', '),
-        rows: reading.map((b) => ({ k: b[1].split(':')[0], v: 'str. ' + b[5] + ' z ' + b[4] })), note: reading.length ? 'Czytanie liczy się do czasu nauki przez nawyk „Czytanie 20 min”.' : 'Zacznij książkę z listy „Do przeczytania”.' },
+        rows: reading.map((b) => ({ k: b[1].split(':')[0], v: 'str. ' + b[5] + ' z ' + b[4] })), note: reading.length ? 'Książki liczą strony. Czas czytania dodaje nawyk „Czytanie 20 min”.' : 'Zacznij książkę z listy „Do przeczytania”.' },
       { k: 'Strony', v: nbsp(pages26), u: 'str.', d: 'w 2026, z bieżącymi', dC: 'sx-rod', sub: nbsp(read26.reduce((a, b) => a + b[4], 0)) + ' z przeczytanych',
         rows: [{ k: 'Przeczytane w całości', v: nbsp(read26.reduce((a, b) => a + b[4], 0)) + ' str.' }, { k: 'Z książek w trakcie', v: reading.reduce((a, b) => a + b[5], 0) + ' str.' }], note: '' },
       { k: 'Średnia ocena', v: avg, u: '/ 5', d: rated.length + ' ' + plural(rated.length, ['ocena', 'oceny', 'ocen']), dC: 'sx-rod', sub: 'także z 2025',
@@ -1373,9 +1455,9 @@ class Component extends DCLogic {
       { k: 'Do przeczytania', v: String(want.length), u: '', d: 'na półce czeka', dC: 'sx-rod', sub: nbsp(want.reduce((a, b) => a + b[4], 0)) + ' str. razem',
         rows: want.map((b, i) => ({ k: i ? '' : 'Tytuły', v: b[1] })), note: want.length ? '' : 'Lista jest pusta.' },
       { k: 'Nauka · tydzień', v: hm(learn), u: '/ 5 h', bar: true, p: String(lrP), dS: 'width:' + lrP + '%', d: 'kursy ' + hm(CRS_MIN), dC: 'sx-rod', sub: 'czytanie ' + hm(READ_MIN) + ' · 11–17.11',
-        rows: [{ k: 'Tydzień', v: '11–17.11' }, { k: 'Kursy', v: hmL(CRS_MIN) }, { k: 'Czytanie', v: hmL(READ_MIN) }, { k: 'Do celu 5 h brakuje', v: hmL(WEEK_GOAL - learn) }], note: 'Kursy: pn 1:30, dziś 0:30 (lekcje i bloki „Kursy” w Kalendarzu). Czytanie: nawyk „Czytanie 20 min” 4 × w cz–nd.' }
+        rows: [{ k: 'Tydzień', v: '11–17.11' }, { k: 'Kursy', v: hmL(CRS_MIN) }, { k: 'Czytanie', v: hmL(READ_MIN) }, { k: 'Do celu 5 h brakuje', v: hmL(WEEK_GOAL - learn) }], note: 'Kursy: pn 1:30, dziś 0:30 (lekcje i bloki „Kursy” w Kalendarzu). Czytanie: nawyk „Czytanie 20 min”, pt–pn po 20 min.' }
     ].map((r, i) => Object.assign({ bar: false, p: '0', dS: '', sub: '', id: 'ro-' + i }, r));
-    const CRS = [['TH', '#b91c1c', 'Jr Penetration Tester', 'TryHackMe · lekcja śr. 19:00', 14, 32], ['PY', '#1d4ed8', 'Python od podstaw', 'Udemy · bez terminu', 41, 64], ['CC', '#0e7490', 'Sieci komputerowe — CCNA 1', 'Cisco NetAcad · do 20.12', 6, 17]];
+    const CRS = [['TH', '#b91c1c', 'Jr Penetration Tester', 'TryHackMe · lekcja śr. 20:00', 14, 32], ['PY', '#1d4ed8', 'Python od podstaw', 'Udemy · bez terminu', 41, 64], ['CC', '#0e7490', 'Sieci komputerowe — CCNA 1', 'Cisco NetAcad · do 20.12', 6, 17]];
     return {
       ro, lead: read26.length + ' z ' + goal + ' ' + plural(goal, ['książki', 'książek', 'książek']) + ' w 2026 · ' + reading.length + ' czytane teraz · nauka 11–17.11: ' + hmL(learn).replace(' 00 min', ' h').replace(' h h', ' h') + ' z 5 h',
       courses: CRS.map((c) => { const p = Math.round(c[4] / c[5] * 100); return { ini: c[0], icS: 'background:' + c[1], t: c[2], sub: c[3], pct: c[4] + '/' + c[5], p: String(p), w: 'width:' + p + '%' }; }),
@@ -1411,12 +1493,19 @@ class Component extends DCLogic {
       genres,
       recent: L.filter((b) => b[3] === 'read').sort((a, b) => dkey(b) - dkey(a)).slice(0, 4).map(card),
       dOn: !!fx && (dlg === 'add' || dlg === 'finish'), D,
-      openAdd: () => set({ dlg: 'add', menu: null, f: { name: '', author: '', st: 'want', pages: '', page: '', genre: 'Rozwój', rating: 0, date: '', note: '', tried: false } }),
-      closeDlg: () => set({ dlg: null, f: null }), dlgKey: (e) => { if (e && e.key === 'Escape') set({ dlg: null, f: null }); },
+      openAdd: () => set({ dlg: 'add', menu: null, f: { name: '', author: '', st: 'want', pages: '', page: '', genre: '', rating: 0, date: '', note: '', tried: false }, gf: null, toast: null }),
+      gfOn: !!gf && dlg0 === 'add', gmOn: dlg0 === 'genres', guOn: dlg0 === 'fill', G,
+      openGen: () => set({ dlg: 'genres', f: null, gf: null, menu: null, toast: null }), openFill: () => set({ dlg: 'fill', f: null, gf: null, gu: noGen.map((b) => b[0]), menu: null, toast: null }),
+      readW: plural(read26.length, ['książka', 'książki', 'książek']), hasNoGen: noGen.length > 0, noGenT: 'Bez gatunku: ' + bk(noGen.length),
+      gmNew: !!gf && !gf.id, gmCan: !gf, gmAdd: () => { set({ gf: newGf }); gfFocus(); },
+      gl: GS.map((g) => { const ed = !!gf && gf.id === g[0], n = L.filter((b) => b[8] === g[0]).length; return { t: g[1], n: n ? bk(n) : '', d: 'background:' + g[2], ed, ro: !ed, edL: 'Edytuj gatunek: ' + g[1], delL: 'Usuń gatunek: ' + g[1], edit: () => { set({ gf: { id: g[0], n: g[1], c: g[2] } }); gfFocus(); }, del: () => set({ gs: GS.filter((x) => x[0] !== g[0]), gf: null, toast: 'Usunięto gatunek „' + g[1] + '”' + (n ? ' · ' + bk(n) + ' bez gatunku' : ''), canUndo: true, last: snap }) }; }),
+      gu: guIds.map((id) => L.find((b) => b[0] === id)).filter(Boolean).map((b) => ({ t: b[1], a: b[2], l: 'Gatunek: ' + b[1], g: GS.map((g) => ({ t: g[1], d: 'background:' + g[2], on: b[8] === g[0] ? 'true' : 'false', pick: () => set({ gu: guIds, ed: upd(b, { 8: b[8] === g[0] ? '' : g[0] }) }) })) })),
+      guT: noGen.length ? 'Zostało: ' + bk(noGen.length) : 'Wszystkie książki mają gatunek.',
+      closeDlg: () => set({ dlg: null, f: null, gf: null, gu: null }), dlgKey: (e) => { if (e && e.key === 'Escape') set(gf ? { gf: null } : { dlg: null, f: null, gu: null }); },
       popOn: !!(st.menu || st.sOn), closePop: () => set({ menu: null, sOn: false }),
-      escKey: (e) => { if (e && e.key === 'Escape') set({ menu: null, sOn: false, dlg: null, f: null }); },
+      escKey: (e) => { if (e && e.key === 'Escape') set(gf ? { gf: null } : { menu: null, sOn: false, dlg: null, f: null, gu: null }); },
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
-      undo: () => { const l = st.last || {}; set({ ed: l.ed || {}, gone: l.gone || {}, added: l.added || [], goal: l.goal, toast: null, last: null }); }
+      undo: () => { const l = st.last || {}; set({ ed: l.ed || {}, gone: l.gone || {}, added: l.added || [], goal: l.goal, gs: l.gs, gf: null, toast: null, last: null }); }
     };
   }
 }

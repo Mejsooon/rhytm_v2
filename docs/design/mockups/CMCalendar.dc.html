@@ -382,6 +382,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .prev-b b{display:flex;align-items:center;gap:6px;font-weight:600}
 .prev-b small{opacity:.8}
 .rnp{width:340px}
+.chip svg{flex:none}
 .rn-l{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:12px 0 0;padding:12px 0 0;border-top:1px solid #f0f0f2}
 .rn-l dt{font-size:11px;color:#71717a}
 .rn-l dd{margin:2px 0 0;font-size:13px;font-weight:500}
@@ -560,7 +561,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
           <sc-if value="{{showAd}}" hint-placeholder-val="{{true}}">
             <div class="cols" style="grid-template-columns: 64px repeat({{nCols}}, minmax(0, 1fr))">
               <span class="adl">cały dzień</span>
-              <sc-for list="{{cols}}" as="c" hint-placeholder-count="7"><div class="ad"><sc-for list="{{c.ad}}" as="a" hint-placeholder-count="0"><button type="button" class="chip" style="{{a.s}}" title="{{a.t}}" aria-haspopup="dialog" aria-expanded="{{a.exp}}" onClick="{{a.go}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>{{a.t}}</button></sc-for></div></sc-for>
+              <sc-for list="{{cols}}" as="c" hint-placeholder-count="7"><div class="ad"><sc-for list="{{c.ad}}" as="a" hint-placeholder-count="0"><button type="button" class="chip" style="{{a.s}}" title="{{a.t}}" aria-haspopup="dialog" aria-expanded="{{a.exp}}" onClick="{{a.go}}"><sc-if value="{{a.rn}}" hint-placeholder-val="{{true}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg></sc-if><sc-if value="{{a.tm}}" hint-placeholder-val="{{false}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></svg></sc-if>{{a.t}}</button></sc-for></div></sc-for>
             </div>
           </sc-if>
           <div class="scroll">
@@ -597,14 +598,17 @@ a{color:#2f5239}a:hover{color:#1f3a28}
             </sc-if>
           </div>
           <sc-if value="{{rnWeek}}" hint-placeholder-val="{{false}}">
-              <div class="popv rnp" role="dialog" aria-label="Odnowienie {{RN.name}}" style="{{RN.pos}}">
+              <div class="popv rnp" role="dialog" aria-label="{{RN.kind}} {{RN.name}}" style="{{RN.pos}}">
                 <button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeRn}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-                <span class="pill" style="background: #f4f4f5; color: #3f3f46"><i></i>Odnowienie</span>
+                <span class="pill" style="{{RN.pillS}}"><i></i>{{RN.kind}}</span>
                 <h3>{{RN.name}}</h3>
                 <span class="sm mut">{{RN.when}}</span>
-                <dl class="rn-l"><div><dt>Kwota</dt><dd class="num">{{RN.amt}}</dd></div><div><dt>Cykl</dt><dd>co miesiąc</dd></div><div><dt>Następne odnowienie</dt><dd class="num">{{RN.next}}</dd></div><div><dt>Kategoria</dt><dd>{{RN.cat}}</dd></div></dl>
+                <sc-if value="{{RN.isR}}" hint-placeholder-val="{{true}}"><dl class="rn-l"><div><dt>Kwota</dt><dd class="num">{{RN.amt}}</dd></div><div><dt>Cykl</dt><dd>co miesiąc</dd></div><div><dt>Następne odnowienie</dt><dd class="num">{{RN.next}}</dd></div><div><dt>Kategoria</dt><dd>{{RN.cat}}</dd></div></dl>
                 <p class="xs mut" style="margin: 10px 0 0">Odnowienia pochodzą z modułu Subskrypcje — w kalendarzu tylko je widać.</p>
-                <div class="pf"><a href="#" class="btn s">Otwórz w Subskrypcjach</a><button type="button" class="btn s g" onClick="{{RN.hide}}">Ukryj odnowienia</button></div>
+                <div class="pf"><a href="#" class="btn s">Otwórz w Subskrypcjach</a><button type="button" class="btn s g" onClick="{{RN.hide}}">Ukryj odnowienia</button></div></sc-if>
+                <sc-if value="{{RN.isT}}" hint-placeholder-val="{{false}}"><dl class="rn-l"><div><dt>Kurs</dt><dd>{{RN.crs}}</dd></div><div><dt>Godzina</dt><dd class="num">{{RN.h}}</dd></div></dl>
+                <p class="xs mut" style="margin: 10px 0 0">Terminy pochodzą z kursów w Nauce — w kalendarzu tylko je widać i nie zajmują czasu.</p>
+                <div class="pf"><a href="CMLearnCourses.dc.html" class="btn s">Otwórz kurs</a></div></sc-if>
               </div>
           </sc-if>
         </div>
@@ -616,7 +620,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
           <div class="mo">
             <sc-for list="{{month}}" as="m" hint-placeholder-count="42"><div class="{{m.cls}}">
               <button type="button" class="mn num" aria-label="{{m.aria}}" onClick="{{m.pick}}">{{m.n}}</button><sc-if value="{{m.sumOn}}" hint-placeholder-val="{{false}}"><span class="{{m.sumC}}" title="{{m.sumA}}" aria-label="{{m.sumA}}">{{m.sum}}</span></sc-if>
-              <sc-for list="{{m.ad}}" as="a" hint-placeholder-count="0"><button type="button" class="chip" style="background: #f4f4f5; color: #3f3f46; height: 22px" aria-haspopup="dialog" aria-expanded="{{a.exp}}" onClick="{{a.go}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>{{a.t}}</button></sc-for>
+              <sc-for list="{{m.ad}}" as="a" hint-placeholder-count="0"><button type="button" class="chip" style="{{a.s}};height: 22px" aria-haspopup="dialog" aria-expanded="{{a.exp}}" onClick="{{a.go}}"><sc-if value="{{a.rn}}" hint-placeholder-val="{{true}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg></sc-if><sc-if value="{{a.tm}}" hint-placeholder-val="{{false}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></svg></sc-if>{{a.t}}</button></sc-for>
               <sc-for list="{{m.items}}" as="e" hint-placeholder-count="2"><button type="button" class="{{e.cls}}" style="{{e.s}}" onClick="{{e.go}}" aria-expanded="{{e.exp}}" aria-label="{{e.aria}}"><span class="{{e.dotC}}" style="{{e.dotS}}"></span><span class="{{e.mkC}}" aria-hidden="true">{{e.mk}}</span><span class="tm num">{{e.tm}}</span><span class="nm2">{{e.t}}</span></button></sc-for>
               <sc-for list="{{m.wos}}" as="e" hint-placeholder-count="0"><button type="button" class="{{e.cls}}" style="{{e.s}}" onClick="{{e.go}}" aria-expanded="{{e.exp}}" aria-label="{{e.aria}}"><span class="{{e.dotC}}" style="{{e.dotS}}"></span><span class="{{e.mkC}}" aria-hidden="true">{{e.mk}}</span><span class="tm num">{{e.tm}}</span><span class="nm2">{{e.t}}</span></button></sc-for>
               <sc-if value="{{m.hasMore}}" hint-placeholder-val="{{false}}"><button type="button" class="mre" style="order: 99" onClick="{{m.pick}}">+{{m.more}} więcej</button></sc-if>
@@ -639,14 +643,17 @@ a{color:#2f5239}a:hover{color:#1f3a28}
                 </div>
               </sc-if>
               <sc-if value="{{m.rnOn}}" hint-placeholder-val="{{false}}">
-                <div class="popv rnp" role="dialog" aria-label="Odnowienie {{RN.name}}" style="{{m.rnPos}}">
+                <div class="popv rnp" role="dialog" aria-label="{{RN.kind}} {{RN.name}}" style="{{m.rnPos}}">
                 <button type="button" class="xbtn" aria-label="Zamknij" onClick="{{closeRn}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
-                <span class="pill" style="background: #f4f4f5; color: #3f3f46"><i></i>Odnowienie</span>
+                <span class="pill" style="{{RN.pillS}}"><i></i>{{RN.kind}}</span>
                 <h3>{{RN.name}}</h3>
                 <span class="sm mut">{{RN.when}}</span>
-                <dl class="rn-l"><div><dt>Kwota</dt><dd class="num">{{RN.amt}}</dd></div><div><dt>Cykl</dt><dd>co miesiąc</dd></div><div><dt>Następne odnowienie</dt><dd class="num">{{RN.next}}</dd></div><div><dt>Kategoria</dt><dd>{{RN.cat}}</dd></div></dl>
+                <sc-if value="{{RN.isR}}" hint-placeholder-val="{{true}}"><dl class="rn-l"><div><dt>Kwota</dt><dd class="num">{{RN.amt}}</dd></div><div><dt>Cykl</dt><dd>co miesiąc</dd></div><div><dt>Następne odnowienie</dt><dd class="num">{{RN.next}}</dd></div><div><dt>Kategoria</dt><dd>{{RN.cat}}</dd></div></dl>
                 <p class="xs mut" style="margin: 10px 0 0">Odnowienia pochodzą z modułu Subskrypcje — w kalendarzu tylko je widać.</p>
-                <div class="pf"><a href="#" class="btn s">Otwórz w Subskrypcjach</a><button type="button" class="btn s g" onClick="{{RN.hide}}">Ukryj odnowienia</button></div>
+                <div class="pf"><a href="#" class="btn s">Otwórz w Subskrypcjach</a><button type="button" class="btn s g" onClick="{{RN.hide}}">Ukryj odnowienia</button></div></sc-if>
+                <sc-if value="{{RN.isT}}" hint-placeholder-val="{{false}}"><dl class="rn-l"><div><dt>Kurs</dt><dd>{{RN.crs}}</dd></div><div><dt>Godzina</dt><dd class="num">{{RN.h}}</dd></div></dl>
+                <p class="xs mut" style="margin: 10px 0 0">Terminy pochodzą z kursów w Nauce — w kalendarzu tylko je widać i nie zajmują czasu.</p>
+                <div class="pf"><a href="CMLearnCourses.dc.html" class="btn s">Otwórz kurs</a></div></sc-if>
                 </div>
               </sc-if>
             </div></sc-for>
@@ -919,6 +926,10 @@ class Component extends DCLogic {
       { id: 'w3', d: 4, s: 17, e: 18.5, t: 'Siłownia — klatka', c: 'Sport', st: 'plan', wo: true, tasks: [] },
       { id: 'w4', d: 5, s: 9, e: 10.5, t: 'Długi bieg 15 km', c: 'Sport', st: 'plan', wo: true, tasks: [] }
     ];
+    // terminy kursów z Nauki: na górze dnia, bez czasu w planie
+    const TERMS = [{ n: 'Test modułu 7', crs: 'Sieci komputerowe — CCNA 1', h: '17:00', d: 3, dom: 19 }];
+    const TMS = 'background:#fdf6dc;color:#7a5a06', RNS = 'background:#f4f4f5;color:#3f3f46';
+    const adOf = (f, o) => TERMS.map((r, k) => ({ r, k, tm: true })).concat(re ? SUBS.map((r, k) => ({ r, k, tm: false })) : []).filter((x) => f(x.r)).map((x) => { const on = !!(st.rn && st.rn.i === x.k && !!st.rn.tm === x.tm); return { t: x.r.n + (x.tm ? '' : ' · ' + x.r.amt), s: x.tm ? TMS : RNS, tm: x.tm, rn: !x.tm, exp: on ? 'true' : 'false', go: () => set(Object.assign({ rn: on ? null : { i: x.k, tm: x.tm } }, o)) }; });
     const SUBS = [
       { n: 'Netflix', amt: '43,00 zł', cat: 'Rozrywka', d: 2, dom: 18, next: '18 grudnia' },
       { n: 'Spotify', amt: '23,99 zł', cat: 'Muzyka', d: 5, dom: 21, next: '21 grudnia' }
@@ -1040,7 +1051,7 @@ class Component extends DCLogic {
       return {
         wd: WD[d], dn: DN[d], isToday: td,
         hc: 'dh' + (td ? ' td' : ''), cc: 'day' + (td ? ' td' : ''),
-        ad: re ? SUBS.map((r, k) => ({ r, k })).filter((x) => x.r.d === d).map((x) => ({ t: x.r.n + ' · ' + x.r.amt, s: 'background:#f4f4f5;color:#3f3f46', exp: st.rn && st.rn.i === x.k ? 'true' : 'false', go: () => set({ rn: st.rn && st.rn.i === x.k ? null : { i: x.k }, open: null }) })) : [],
+        ad: adOf((r) => r.d === d, { open: null }),
         cells, evs, hasPast: pastH > 0, pastS: 'height:' + pastH + 'px'
       };
     });
@@ -1078,9 +1089,10 @@ class Component extends DCLogic {
 
     // popover odnowienia (Popover z danymi z modułu Subskrypcje)
     let RN = {}, rnWeek = false;
-    if (st.rn && re) {
-      const r = SUBS[st.rn.i];
+    if (st.rn && (re || st.rn.tm)) {
+      const tm = !!st.rn.tm, r = (tm ? TERMS : SUBS)[st.rn.i];
       RN = {
+        isT: tm, isR: !tm, kind: tm ? 'Termin kursu' : 'Odnowienie', pillS: tm ? TMS : RNS, crs: r.crs, h: r.h || 'cały dzień',
         name: r.n, amt: r.amt, cat: r.cat, next: r.next,
         when: r.dom === 18 ? 'jutro, śr. 18 listopada' : WDL[r.d].toLowerCase() + ', ' + r.dom + ' listopada',
         hide: () => set({ re: false, rn: null, toast: 'Ukryto warstwę „Odnowienia”', last: snap() })
@@ -1142,8 +1154,8 @@ class Component extends DCLogic {
           go: () => set({ mo: isOpen ? null : { i, id: b.id }, rn: null })
         };
       });
-      const ad = re && inM ? SUBS.map((r, k) => ({ r, k })).filter((x) => x.r.dom === dom).map((x) => ({ t: x.r.n + ' · ' + x.r.amt, exp: st.rn && st.rn.i === x.k ? 'true' : 'false', go: () => set({ rn: st.rn && st.rn.i === x.k ? null : { i: x.k }, mo: null }) })) : [];
-      const rnHere = !!(st.rn && re && view === 'month' && inM && SUBS[st.rn.i].dom === dom);
+      const ad = inM ? adOf((r) => r.dom === dom, { mo: null }) : [];
+      const rnHere = !!(st.rn && (re || st.rn.tm) && view === 'month' && inM && (st.rn.tm ? TERMS : SUBS)[st.rn.i].dom === dom);
       const max = ad.length ? 2 : 3;
       const dn = list.filter((x) => x.stt === 'ok').length, closed = list.filter((x) => x.stt === 'ok' || x.stt === 'no').length;
       const sumOn = inM && (past || isTd) && closed > 0;
@@ -1331,7 +1343,7 @@ class Component extends DCLogic {
       animC: (anim ? '' : 'noanim') + (demo ? ' hasdemo' : ''),
       nCols: dayIdx.length, cols, hours, gridH: (H1 - H0) * RH,
       nowS: 'top:' + (NOW - H0) * RH + 'px',
-      showAd: re,
+      showAd: re || TERMS.length > 0,
       isGrid: view === 'week' || view === 'day', isMonth: view === 'month', month, isAg: view === 'agenda', agenda,
       v1: view === 'day' ? 'true' : 'false', v2: view === 'week' ? 'true' : 'false', v3: view === 'agenda' ? 'true' : 'false', v4: view === 'month' ? 'true' : 'false',
       vDay: () => set({ view: 'day', open: null, rn: null }), vMonth: () => set({ view: 'month', open: null, mo: null, rn: null }), vWeek: () => set({ view: 'week', open: null, rn: null }), vAg: () => set({ view: 'agenda', open: null, rn: null }),
