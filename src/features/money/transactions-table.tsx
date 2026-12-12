@@ -1,6 +1,7 @@
 "use client";
 
 // Panel „04 · Transakcje” (CMMoney .lst): zakładki, szukanie, tabela z menu wiersza i suma widocznych.
+import { useRef } from "react";
 import { Ellipsis, Search } from "lucide-react";
 import { toast } from "sonner";
 
@@ -64,8 +65,14 @@ export function TransactionsTable({
   );
   const suma = pasujace.filter((t) => t.kind === "expense" || t.kind === "income").reduce((a, t) => a + kwota(t), 0);
 
+  // Wiersze w trakcie zapisu: drugie kliknięcie w zamykające się menu nie zapisuje drugi raz, a inne wiersze działają
+  const wToku = useRef(new Set<string>());
+
   async function duplikuj(t: Tx) {
+    if (wToku.current.has(t.id)) return;
+    wToku.current.add(t.id);
     const w = await duplicateTransaction(t.id).catch(() => null);
+    wToku.current.delete(t.id);
     if (!w?.ok) return void toast.error(w?.message ?? BLAD_ZAPISU);
     const { id } = w;
     onHighlight(id ?? null);
@@ -73,7 +80,10 @@ export function TransactionsTable({
   }
 
   async function usun(t: Tx) {
+    if (wToku.current.has(t.id)) return;
+    wToku.current.add(t.id);
     const w = await deleteTransactions([t.id]).catch(() => null);
+    wToku.current.delete(t.id);
     if (!w?.ok) return void toast.error(w?.message ?? BLAD_ZAPISU);
     undoToast(`Usunięto „${opis(t)}” (${zl(kwota(t))})`, () => restoreTransactions([t.id]));
   }
@@ -190,7 +200,7 @@ export function TransactionsTable({
                         <DropdownMenuContent
                           align="end"
                           sideOffset={6}
-                          className="flex w-[180px] flex-col gap-0.5 rounded-[12px] border-[#e4e4e7] p-1.5 shadow-[0_16px_40px_rgba(16,24,40,.16)] data-[state=open]:[animation:rh-mnin_.18s_cubic-bezier(.16,1,.3,1)_both]!"
+                          className="flex w-[180px] flex-col gap-0.5 rounded-[12px] border-[#e4e4e7] p-1.5 shadow-[0_16px_40px_rgba(16,24,40,.16)] data-[state=closed]:pointer-events-none data-[state=open]:[animation:rh-mnin_.18s_cubic-bezier(.16,1,.3,1)_both]!"
                         >
                           {/* Korektę liczy baza z różnicy sald, więc można ją tylko usunąć */}
                           {t.kind !== "correction" && (

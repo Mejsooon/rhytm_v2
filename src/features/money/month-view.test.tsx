@@ -173,6 +173,38 @@ describe("MonthView", () => {
     expect(akcje.deleteTransactions).toHaveBeenCalledWith(["kopia"]);
   });
 
+  it("drugi wybór przed odpowiedzią serwera nie zapisuje drugi raz", async () => {
+    const user = userEvent.setup();
+    akcje.duplicateTransaction.mockReturnValue(new Promise(() => {}));
+    akcje.deleteTransactions.mockReturnValue(new Promise(() => {}));
+    render(<MonthView data={moneyData()} />);
+    for (const [wiersz, pozycja] of [["Kino, Diuna", "Duplikuj na dziś"], ["Lidl", "Usuń"]]) {
+      for (let i = 0; i < 2; i++) {
+        await user.click(screen.getByRole("button", { name: `Akcje: ${wiersz}` }));
+        await user.click(screen.getByRole("menuitem", { name: pozycja }));
+      }
+    }
+    expect(akcje.duplicateTransaction).toHaveBeenCalledTimes(1);
+    expect(akcje.deleteTransactions).toHaveBeenCalledTimes(1);
+  });
+
+  it("„Pokaż wszystkie” odsłania resztę wierszy, a suma pomija przelewy", async () => {
+    const user = userEvent.setup();
+    render(<MonthView data={moneyData("2026-10")} />);
+    const tabela = screen.getByRole("region", { name: /Transakcje · 25/ });
+    expect(within(tabela).getAllByRole("row")).toHaveLength(1 + 8);
+    await user.click(within(tabela).getByRole("button", { name: "Pokaż wszystkie (25)" }));
+    expect(within(tabela).getAllByRole("row")).toHaveLength(1 + 25);
+    // Przychody minus wydatki; dwa przelewy (1 500 zł) się nie liczą
+    expect(within(tabela).getByText(/suma widocznych/)).toHaveTextContent("suma widocznych: 177,14 zł");
+  });
+
+  it("przekroczenie limitu poniżej złotówki ma grosze", () => {
+    const d = moneyData();
+    render(<MonthView data={{ ...d, limits: [...d.limits.filter((l) => l.categoryId !== "fun"), { categoryId: "fun", month: "2026-11", amount: 16560 }] }} />);
+    expect(screen.getByText(/ponad$/)).toHaveTextContent("+0,40 zł ponad");
+  });
+
   it("korekty nie da się edytować", async () => {
     const user = userEvent.setup();
     const d = moneyData();

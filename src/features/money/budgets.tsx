@@ -19,6 +19,16 @@ import { dzienMies, formatZl, parseAmount, type Category, type MoneyData, type M
 
 type Wiersz = MonthStats["byCategory"][number];
 
+// Tła kafelków kolorów startowych (CATS0 w makiecie); pozostałe kolory palety mają 10% krycia
+const TLA: Record<string, string> = {
+  "#3f7350": "#ecf5ee",
+  "#a16207": "#fdf6dc",
+  "#2643a8": "#eef2fd",
+  "#b45309": "#fff4e5",
+  "#c2410c": "#fff1e8",
+  "#6366f1": "#eef0fe",
+  "#71717a": "#f4f4f5",
+};
 const NAZWA =
   "flex min-w-0 items-center gap-2.5 rounded-md border-0 bg-transparent p-0 pr-7 text-left text-[#18181b] no-underline outline-none focus-visible:shadow-focus";
 const ODZNAKA = "ml-auto inline-flex h-[22px] items-center rounded-md px-[9px] font-mono text-[11.5px] font-medium whitespace-nowrap";
@@ -77,7 +87,7 @@ export function Budgets({
           const blisko = !stala && !s.past && !ponad && udzial > 0.85;
           const nazwa = (
             <>
-              <span aria-hidden="true" className="grid size-[30px] flex-none place-items-center rounded-md" style={{ background: `${c.color}1a` }}>
+              <span aria-hidden="true" className="grid size-[30px] flex-none place-items-center rounded-md" style={{ background: TLA[c.color] ?? `${c.color}1a` }}>
                 <i className="size-2 rounded-[2px]" style={{ background: c.color }} />
               </span>
               <span className="flex min-w-0 flex-col">
@@ -135,8 +145,9 @@ export function Budgets({
                   )}
                   {limit !== null && (
                     <span className={cn(ODZNAKA, ponad ? "bg-[#fdecec] text-[#b42318]" : blisko ? "bg-[#fdf4d7] text-[#7a5a06]" : "bg-[#f4f4f5] text-[#52525b]")}>
+                      {/* Poniżej złotówki z groszami, żeby nie wyszło „+0 zł ponad” */}
                       {ponad
-                        ? `+${zl(spent - limit, 0)} ponad`
+                        ? `+${zl(spent - limit, spent - limit < 100 ? 2 : 0)} ponad`
                         : auto && s.past
                           ? "opłacone"
                           : `${zl(limit - spent, miejsca)} ${auto ? "do odnowień" : "zostało"}`}
