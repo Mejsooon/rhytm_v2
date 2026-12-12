@@ -51,3 +51,12 @@ export function sleepInsight(habits: Habit[], checks: Checks, logs: SleepLog[], 
   }
   return best ?? { state: "none" };
 }
+
+// Szerokości pasków wniosku w procentach: skala to ostatnie 2 godziny do celu (jak w makiecie), a przy krótszym śnie
+// zaczyna się pół godziny przed krótszym wynikiem, żeby różnica zawsze była widoczna
+export function insightBars(goalMin: number, withMin: number, withoutMin: number): { with: number; without: number } {
+  const koniec = Math.max(goalMin, withMin);
+  const start = Math.min(koniec - 120, withoutMin - 30);
+  const procent = (min: number) => Math.round(((min - start) / (koniec - start)) * 100);
+  return { with: procent(withMin), without: procent(withoutMin) };
+}

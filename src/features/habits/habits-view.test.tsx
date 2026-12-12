@@ -334,6 +334,37 @@ describe("sen, wniosek i pusty stan", () => {
     await userEvent.click(screen.getByRole("button", { name: "Przypomnij o 22:30" }));
     await cofnij();
     expect(router.push).toHaveBeenCalledWith("/ustawienia/powiadomienia");
+    const { cancel } = toast.mock.calls.at(-1)![1] as { cancel: { label: string; onClick: () => void } };
+    expect(cancel.label).toBe("Cofnij");
+    await act(async () => cancel.onClick());
+    expect(akcje.setHabitReminder).toHaveBeenLastCalledWith("h2", "21:30");
+  });
+
+  it("po zapisie przypomnienia fokus przechodzi na „Skąd to wiem?”", async () => {
+    pokaz(zWnioskiem());
+    screen.getByRole("button", { name: "Przypomnij o 22:30" }).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Skąd to wiem?" })).toHaveFocus();
+  });
+
+  it("późna pora snu: przycisk i zapis mają tę samą godzinę tego samego wieczoru", async () => {
+    pokaz(zWnioskiem({ sleepBedtime: "01:00" }));
+    await userEvent.click(screen.getByRole("button", { name: "Przypomnij o 23:55" }));
+    expect(akcje.setHabitReminder).toHaveBeenLastCalledWith("h2", "23:55");
+  });
+
+  it("„Dziś jeszcze nieodhaczony.” tylko przy nawyku z planu na dziś, bez odhaczenia", async () => {
+    const { unmount } = pokaz(zWnioskiem());
+    expect(screen.getByText(/Dziś jeszcze nieodhaczony\./)).toBeInTheDocument();
+    await userEvent.click(pole("Czytanie"));
+    expect(screen.queryByText(/Dziś jeszcze nieodhaczony\./)).not.toBeInTheDocument();
+    unmount();
+
+    // Wszystkie dni oprócz wtorku
+    const bezWtorku = { validFrom: "2026-10-01", type: "weekdays" as const, weekdays: [1, 3, 4, 5, 6, 7], timesPerWeek: null };
+    pokaz(zWnioskiem({ habits: [nawyk("h2", "Czytanie", { schedules: [bezWtorku] })] }));
+    expect(screen.getByText(/śpisz średnio o/)).toBeInTheDocument();
+    expect(screen.queryByText(/Dziś jeszcze nieodhaczony\./)).not.toBeInTheDocument();
   });
 
   it("nawyk, który ma już tę godzinę, nie dostaje przycisku", () => {
@@ -357,6 +388,24 @@ describe("sen, wniosek i pusty stan", () => {
     await userEvent.click(historia.getByRole("button", { name: "Więcej" }));
     await userEvent.click(screen.getByRole("menuitemradio", { name: "C1" }));
     expect(historia.getByText("dni z odhaczonym nawykiem")).toBeInTheDocument();
+    // Przejście Tabem przez zakładki nie zmienia wyboru
+    expect(historia.getByRole("button", { name: /wybrany: C1/ })).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(historia.getAllByRole("tab")).toContain(document.activeElement);
+    expect(historia.getByRole("button", { name: /wybrany: C1/ })).toBeInTheDocument();
+  });
+
+  it("historia: usunięcie wybranego nawyku wraca do „Wszystkie”", async () => {
+    pokaz();
+    const historia = within(screen.getByRole("region", { name: /Historia nawyków/ }));
+    await userEvent.click(historia.getByRole("tab", { name: "Czytanie" }));
+    expect(historia.getByRole("tab", { name: "Czytanie" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Akcje: Czytanie" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Usuń nawyk" }));
+    expect(historia.queryByRole("tab", { name: "Czytanie" })).not.toBeInTheDocument();
+    expect(historia.getByRole("tab", { name: "Wszystkie" })).toHaveAttribute("aria-selected", "true");
+    expect(historia.getByText("średnio zrobionych nawyków dziennie")).toBeInTheDocument();
+    await cofnij();
   });
 
   it("odhaczenie z klawiatury w „Do zrobienia” nie gubi fokusu", async () => {

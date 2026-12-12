@@ -10,7 +10,7 @@ import { addDays } from "@/features/calendar/view-range";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { bedtimeOffset, sleepStats, sleepSummary, sleepTimeBars, type HabitRange, type SleepLog } from "./sleep";
+import { bedtimeOffset, sleepStats, sleepSummary, sleepTimeBars, sleepWindow, type HabitRange, type SleepLog } from "./sleep";
 import { formatDuration, goalLabel, shortDate } from "./text";
 
 export function SleepPanel({
@@ -39,7 +39,8 @@ export function SleepPanel({
     return formatClockTime(Math.floor(min / 60), min % 60, clock);
   };
   // `sen` = null: noc bez wpisu
-  const noce = sleepTimeBars(logs, today, range).map(({ date, startMin, minutes }) => ({
+  const slupki = sleepTimeBars(logs, today, range);
+  const noce = slupki.map(({ date, startMin, minutes }) => ({
     date,
     sen:
       startMin === null || minutes === null
@@ -50,12 +51,10 @@ export function SleepPanel({
   const poprzednio = sleepStats(logs, addDays(today, -range), range, goalMin).avg;
   const roznica = avg === null || poprzednio === null ? 0 : avg - poprzednio;
 
-  // Długość: pełna wysokość to 10 h albo najdłuższa noc. Pora: 21:00–9:00, szerzej, gdy jakaś noc się nie mieści.
-  const sny = noce.flatMap((n) => n.sen ?? []);
-  const szczyt = Math.max(600, goalMin, ...sny.map((s) => s.min));
+  // Długość: pełna wysokość to 10 h albo najdłuższa noc
+  const szczyt = Math.max(600, goalMin, ...noce.map((n) => n.sen?.min ?? 0));
   const plan = bedtimeOffset(bedtime);
-  const gora = Math.min(540, Math.floor(Math.min(plan, ...sny.map((s) => s.od)) / 60) * 60);
-  const dol = Math.max(1260, Math.ceil(Math.max(plan, ...sny.map((s) => s.od + s.min)) / 60) * 60);
+  const { from: gora, to: dol } = sleepWindow(bedtime, slupki);
   const procent = (min: number) => `${((min / (dol - gora)) * 100).toFixed(2)}%`;
 
   const ZMIANA = roznica > 0 ? "bg-[#ecf5ee] text-[#2f5239]" : "bg-[#fdecec] text-[#b42318]";
@@ -181,7 +180,7 @@ export function SleepPanel({
         {nights === 0
           ? "Brak wpisów w tym okresie. Kliknij słupek, żeby zapisać noc."
           : widok === "dur"
-            ? `Żółte słupki: noce krótsze niż ${((goalMin - 30) / 60).toLocaleString("pl-PL", { maximumFractionDigits: 2 })} h. Ciemny: ostatnia noc.`
+            ? `Żółte słupki: noce krótsze niż ${((goalMin - 30) / 60).toLocaleString("pl-PL", { maximumFractionDigits: 2 })} h.${noce.at(-1)?.sen ? " Ciemny: ostatnia noc." : ""}`
             : `Słupek pokazuje, od której do której spałeś (${godzina(gora).replace(/^0/, "")} u góry, ${godzina(dol).replace(/^0/, "")} na dole).`}
       </p>
     </section>

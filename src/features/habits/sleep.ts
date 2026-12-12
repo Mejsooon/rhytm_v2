@@ -155,6 +155,22 @@ export function sleepSummary(
   return { avg, metGoal, nights: zasniecia.length, regularity, avgSleptAt, avgWokeAt };
 }
 
+// Widok „Pora”: od 21:00 do 9:00 (minuty od południa), szerzej do pełnych godzin, gdy plan albo jakaś noc się nie mieści
+export function sleepWindow(bedtime: string, nights: { startMin: number | null; minutes: number | null }[]): { from: number; to: number } {
+  const plan = bedtimeOffset(bedtime);
+  const sny = nights.flatMap((n) => (n.startMin === null || n.minutes === null ? [] : [{ od: n.startMin, doo: n.startMin + n.minutes }]));
+  return {
+    from: Math.min(540, Math.floor(Math.min(plan, ...sny.map((s) => s.od)) / 60) * 60),
+    to: Math.max(1260, Math.ceil(Math.max(plan, ...sny.map((s) => s.doo)) / 60) * 60),
+  };
+}
+
+// Przypomnienie wieczorne: pół godziny przed porą snu, ale najpóźniej o 23:55, żeby wypadło tego samego dnia
+export function eveningReminder(bedtime: string): string {
+  const min = (Math.min(bedtimeOffset(bedtime) - 30, 715) + 720) % 1440;
+  return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+}
+
 // Ostatnia noc: wpis z dzisiejszą datą pobudki; bez niego null (nie starsza noc)
 export function nightLog(logs: SleepLog[], date: IsoDate): SleepLog | null {
   return logs.find((l) => l.date === date) ?? null;

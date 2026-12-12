@@ -74,7 +74,7 @@ describe("habitReadouts na danych makiety", () => {
   });
 
   it("Sen, średnio: średnia z zakresu i różnica względem poprzedniego okresu", () => {
-    expect(r[4]).toMatchObject({ v: "7:30", u: "h", sub: "ostatnie 7 nocy · cel 8 h", tri: { dir: "up", h: "+9 min więcej niż w poprzednim okresie" } });
+    expect(r[4]).toMatchObject({ v: "7:30", u: "h", sub: "ostatnie 7 nocy", subEnd: " · cel 8 h", tri: { dir: "up", h: "+9 min więcej niż w poprzednim okresie" } });
   });
 
   it("Ostatnia noc: długość, godziny i brak do celu", () => {
@@ -106,7 +106,7 @@ describe("habitReadouts: Dziś z X/tydz., zegar, zakres, seria tygodniowa, archi
 
   it("Sen, średnio: w podpisie zakres, nie liczba wpisów", () => {
     const logs = [sen(DZIS, "23:00", "07:00")];
-    expect(habitReadouts({ ...baza, range: 30, habits: [], checks: new Map(), sleepLogs: logs })[4].sub).toBe("ostatnie 30 nocy · cel 8 h");
+    expect(habitReadouts({ ...baza, range: 30, habits: [], checks: new Map(), sleepLogs: logs })[4].sub).toBe("ostatnie 30 nocy");
   });
 
   it("seria tygodniowa: „Od” to pierwszy dzień jej pierwszego tygodnia", () => {

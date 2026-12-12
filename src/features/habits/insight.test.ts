@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/features/calendar/view-range";
-import { sleepInsight } from "./insight";
+import { insightBars, sleepInsight } from "./insight";
 import type { Checks, Habit } from "./model";
 import type { SleepLog } from "./sleep";
 
@@ -91,4 +91,10 @@ describe("sleepInsight", () => {
     const nowy = { ...nawyk("a"), schedules: [{ validFrom: addDays(DZIS, -3), type: "daily" as const, weekdays: [], timesPerWeek: null }] };
     expect(sleepInsight([nowy], checks, logs, DZIS)).toEqual({ state: "none" });
   });
+});
+
+it("paski wniosku: liczby z makiety i widoczna różnica przy krótkim śnie", () => {
+  expect(insightBars(480, 472, 438)).toEqual({ with: 93, without: 65 });
+  expect(insightBars(480, 340, 310)).toEqual({ with: 30, without: 15 });
+  expect(insightBars(480, 540, 500)).toEqual({ with: 100, without: 67 });
 });

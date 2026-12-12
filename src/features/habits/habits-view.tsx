@@ -13,7 +13,6 @@ import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useDeferredDelete } from "@/features/calendar/use-deferred-delete";
-import { hhmm, parseHour } from "@/features/sport/model";
 import { useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { useSportClock } from "@/features/sport/use-sport-clock";
@@ -34,7 +33,7 @@ import { sleepInsight } from "./insight";
 import type { HabitsPageData } from "./load-habits";
 import { archivedSince, canCheck, type Habit } from "./model";
 import { dayAxis, dayLead, dueToday, habitReadouts } from "./overview-model";
-import { nightLog, nightToLog, type HabitRange } from "./sleep";
+import { eveningReminder, nightLog, nightToLog, type HabitRange } from "./sleep";
 import { SleepDialog } from "./sleep-dialog";
 import { SleepPanel } from "./sleep-panel";
 import { archivedChoices } from "./text";
@@ -161,18 +160,23 @@ export function HabitsView({
     undoToast(`${h.pinned ? "Odpięto" : "Przypięto"} „${h.name}”`, () => setHabitPinned(h.id, h.pinned ?? false));
   }
 
-  // Wniosek proponuje przypomnienie pół godziny przed porą snu
-  const przypomnienie = hhmm(((parseHour(bedtime) ?? 1380) + 1410) % 1440);
+  const przypomnienie = eveningReminder(bedtime);
   async function przypomnij(h: Habit) {
     const wynik = await setHabitReminder(h.id, przypomnienie).catch(() => null);
-    if (!wynik?.ok) return void toast.error(wynik?.message ?? BLAD_ZAPISU);
-    const tekst = `Przypomnienie o ${formatClockTime(Number(przypomnienie.slice(0, 2)), Number(przypomnienie.slice(3)), clock)}: „${h.name}”`;
+    if (!wynik?.ok) {
+      toast.error(wynik?.message ?? BLAD_ZAPISU);
+      return false;
+    }
+    const godzina = formatClockTime(Number(przypomnienie.slice(0, 2)), Number(przypomnienie.slice(3)), clock);
     const cofnij = () => setHabitReminder(h.id, h.remindAt);
-    if (data.habitPushOn) return undoToast(tekst, cofnij);
-    undoToast(`${tekst}. Powiadomienia o nawykach są wyłączone.`, cofnij, {
-      label: "Ustawienia",
-      onClick: () => push("/ustawienia/powiadomienia"),
-    });
+    if (data.habitPushOn) undoToast(`Przypomnienie o ${godzina}: „${h.name}”`, cofnij);
+    // Bez nazwy nawyku: obok dwóch przycisków długa nie mieści się w toaście
+    else
+      undoToast(`Zapisano na ${godzina}, ale powiadomienia o nawykach są wyłączone.`, cofnij, {
+        label: "Ustawienia",
+        onClick: () => push("/ustawienia/powiadomienia"),
+      });
+    return true;
   }
 
   const noc = nightLog(data.sleepLogs, today);
@@ -201,11 +205,9 @@ export function HabitsView({
               <Button asChild variant="ghost" className="gap-0">
                 <Link href="/nawyki/archiwum">
                   Archiwum
-                  {wArchiwum > 0 && (
-                    <span className="ml-3 grid h-5 min-w-5 place-items-center rounded-md bg-[#f4f4f5] px-1.5 font-mono text-xs text-[#52525b]">
-                      {wArchiwum}
-                    </span>
-                  )}
+                  <span className="ml-3 grid h-5 min-w-5 place-items-center rounded-md bg-[#f4f4f5] px-1.5 font-mono text-xs text-[#52525b]">
+                    {wArchiwum}
+                  </span>
                 </Link>
               </Button>
               <Button

@@ -249,7 +249,8 @@ export function habitReadouts(i: {
     v: sen.avg === null ? "—" : formatDuration(sen.avg),
     u: sen.avg === null ? "" : "h",
     note: "",
-    sub: sen.avg === null ? "zapisz pierwszą noc" : `ostatnie ${range} nocy · cel ${goalLabel(goalMin)}`,
+    sub: sen.avg === null ? "zapisz pierwszą noc" : `ostatnie ${range} nocy`,
+    subEnd: sen.avg === null ? undefined : ` · cel ${goalLabel(goalMin)}`,
     tri: senTri,
     tip: { rows: senRows, note: sen.avg === null ? "Brak wpisów w tym okresie." : "" },
   };

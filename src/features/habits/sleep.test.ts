@@ -6,6 +6,8 @@ import {
   sleepSummary,
   nightLog,
   nightToLog,
+  eveningReminder,
+  sleepWindow,
   sleepRegularity,
   type SleepLog,
 } from "./sleep";
@@ -100,4 +102,15 @@ describe("zakres 7 dni i nightLog", () => {
     expect(nightToLog([wpis("2026-11-17"), wpis("2026-11-15")], "2026-11-17")).toBe("2026-11-16");
     expect(nightToLog(["2026-11-17", "2026-11-16", "2026-11-15"].map(wpis), "2026-11-17")).toBe("2026-11-17");
   });
+});
+
+it("eveningReminder: pół godziny przed snem, najpóźniej 23:55", () => {
+  expect(["23:00", "00:15", "00:30", "01:00"].map(eveningReminder)).toEqual(["22:30", "23:45", "23:55", "23:55"]);
+});
+
+it("sleepWindow: 21:00–9:00, szerzej o pełne godziny dla nocy i planu spoza okna", () => {
+  expect(sleepWindow("23:00", [{ startMin: null, minutes: null }])).toEqual({ from: 540, to: 1260 });
+  // 20:40–4:40 i 3:40–12:20 → 20:00–13:00
+  expect(sleepWindow("23:00", [{ startMin: 520, minutes: 480 }, { startMin: 940, minutes: 520 }])).toEqual({ from: 480, to: 1500 });
+  expect(sleepWindow("20:30", [])).toEqual({ from: 480, to: 1260 });
 });

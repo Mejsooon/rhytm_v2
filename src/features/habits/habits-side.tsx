@@ -1,7 +1,7 @@
 "use client";
 
 // Prawa kolumna pulpitu (CMHabits .now, .wn): ostatnia noc z pigułkami i wniosek, który nawyk wydłuża sen.
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { MIN_NIGHTS, type SleepInsight } from "./insight";
+import { insightBars, MIN_NIGHTS, type SleepInsight } from "./insight";
 import type { Habit } from "./model";
 import { inText } from "./overview-model";
 import { TAG_LABELS } from "./schemas";
@@ -119,9 +119,11 @@ export function InsightPanel({
   clock: "24" | "12";
   // Nawyk z wniosku jest zaplanowany na dziś i jeszcze nieodhaczony
   pending: boolean;
-  onRemind: (habit: Habit) => Promise<void>;
+  // true = zapisane
+  onRemind: (habit: Habit) => Promise<boolean>;
 }) {
   const [zapisuje, setZapisuje] = useState(false);
+  const skad = useRef<HTMLButtonElement>(null);
   const naglowek = (dopisek?: string) => (
     <div className={NAGLOWEK}>
       <span id="wn-t" className="kk whitespace-nowrap">
@@ -145,25 +147,23 @@ export function InsightPanel({
   }
 
   const { habit, withMin, withoutMin, withN, withoutN, diffMin, nights } = insight;
-  // Pasek pokazuje ostatnie 2 godziny do celu (jak w makiecie), inaczej różnicy prawie nie widać
-  const koniec = Math.max(goalMin, withMin);
-  const pasek = (min: number) => `${Math.max(4, ((min - koniec + 120) / 120) * 100)}%`;
+  const paski = insightBars(goalMin, withMin, withoutMin);
   return (
     <section aria-labelledby="wn-t" className={PANEL}>
       {naglowek(plPlural(nights, "noc", "noce", "nocy"))}
       <div className="pt-3">
         {(
           [
-            [`Z „${habit.name}”`, withMin, "bg-[#3f7350]"],
-            ["Bez tego nawyku", withoutMin, "bg-[#c2410c]"],
+            [`Z „${habit.name}”`, withMin, paski.with, "bg-[#3f7350]"],
+            ["Bez tego nawyku", withoutMin, paski.without, "bg-[#c2410c]"],
           ] as const
-        ).map(([t, min, kolor]) => (
+        ).map(([t, min, pasek, kolor]) => (
           <div key={t} className="mx-6 grid h-8 grid-cols-[120px_minmax(0,1fr)_64px] items-center gap-2 text-[13px] text-[#3f3f46]">
             <span className="truncate" title={t}>
               {t}
             </span>
             <span aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-[#e4ece6]">
-              <i className={cn("block h-full rounded-full", kolor)} style={{ width: pasek(min) }} />
+              <i className={cn("block h-full rounded-full", kolor)} style={{ width: `${pasek}%` }} />
             </span>
             <b className="text-right font-mono text-[12.5px] font-medium whitespace-nowrap text-[#18181b] tabular-nums">{`${formatDuration(min)} h`}</b>
           </div>
@@ -175,12 +175,17 @@ export function InsightPanel({
       <div className="flex flex-wrap gap-1.5 px-6 py-4">
         {habit.remindAt !== remindAt && (
           <Button
-            className={cn(PRZYCISK, "shadow-none")}
-            disabled={zapisuje}
-            onClick={async () => {
+            className={cn(PRZYCISK, "shadow-none aria-disabled:opacity-50")}
+            // Bez `disabled`, bo przeglądarka zabrałaby przyciskowi fokus w trakcie zapisu
+            aria-disabled={zapisuje}
+            onClick={async (e) => {
+              if (zapisuje) return;
+              const przycisk = e.currentTarget;
               setZapisuje(true);
-              await onRemind(habit);
+              const ok = await onRemind(habit);
               setZapisuje(false);
+              // Po zapisie przycisk znika, więc fokus przechodzi na sąsiedni
+              if (ok && [przycisk, document.body].includes(document.activeElement as HTMLElement)) skad.current?.focus();
             }}
           >
             {`Przypomnij o ${formatClockTime(Number(remindAt.slice(0, 2)), Number(remindAt.slice(3, 5)), clock)}`}
@@ -188,7 +193,7 @@ export function InsightPanel({
         )}
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="ghost" className={cn(PRZYCISK, "hover:bg-black/[.04]")}>
+            <Button ref={skad} variant="ghost" className={cn(PRZYCISK, "hover:bg-black/[.04]")}>
               Skąd to wiem?
             </Button>
           </PopoverTrigger>

@@ -63,7 +63,8 @@ export function HabitHeatmap({
 
   return (
     <section aria-labelledby="hist-t" className="min-w-0 rounded-[12px] border border-black/[.07] bg-white shadow-xs">
-      <Tabs value={wybrany?.id ?? "all"} onValueChange={wybierz} className="gap-0">
+      {/* Ręczna aktywacja: samo wejście Tabem na listę nie zmienia nawyku wybranego z „Więcej” */}
+      <Tabs activationMode="manual" value={wybrany?.id ?? "all"} onValueChange={wybierz} className="gap-0">
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-black/[.07] px-6 py-2.5">
           <span id="hist-t" className="kk whitespace-nowrap">
             {`:: 04 · `}
