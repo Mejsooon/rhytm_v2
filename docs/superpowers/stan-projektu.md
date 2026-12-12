@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-12 (Nawyki i sen gotowe na gałęzi, czekają na CI, migrację i „scal do main”; „Do decyzji” w `dziennik/2026-12-12.md`).
+Ostatnia aktualizacja: 2026-12-12 (Nawyki i sen wg „Rhytm Data Design” scalone, PR 76; „Do decyzji” w `dziennik/2026-12-12.md`).
 
 ## Następny krok (start w nowym czacie)
 
@@ -10,12 +10,9 @@ Ostatnia aktualizacja: 2026-12-12 (Nawyki i sen gotowe na gałęzi, czekają na 
 00. **Dziś wg „Rhytm Data Design” (części A i B) scalone 11.12**, razem z poprawkami paska, logo i animacjami. Migracja `20261217100000_status_czesciowo` jest na produkcji.
 000. **Kalendarz wg „Rhytm Data Design” scalony 11.12:** K1 (PR 70), K2 — potwierdzanie bloków (PR 71), animacja dymków i bloków (PR 72, `5afd19d`). Migracja `20261218100000_potwierdzanie_blokow` jest na produkcji.
 0000. **Sport i trening siłowy wg „Rhytm Data Design” scalony 12.12** (PR 75; spec `specs/2026-12-12-sport-design.md`, plan `plans/2026-12-12-sport.md`). Migracja `20261219100000_sport_niezrobione` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji”.
-00000. **Nawyki i sen: czeka na CI, migrację i „scal do main”** (gałąź `feat/nawyki-data-design`, kopia robocza `.claude/worktrees/nawyki`; spec `specs/2026-12-12-nawyki-sen-design.md`, plan `plans/2026-12-12-nawyki-sen.md`, 12 zadań zrobionych). Zostało, w tej kolejności:
-   1. przegląd całej gałęzi, push, PR i zielone CI (ostatnie zmiany w e2e i pgTAP jeszcze tam nie przeszły);
-   2. Mejson puszcza migrację `20261220100000_nawyki_data_design` (`pnpm exec supabase db push --remote`), Claude sprawdza listę migracji na produkcji;
-   3. „scal do main”. Nowy kod nie działa na starej bazie, więc migracja musi być pierwsza. Po wdrożeniu nie cofać aplikacji do starej wersji (stary kod nie zna powiązań nawyków z blokami).
+00000. **Nawyki i sen wg „Rhytm Data Design” scalone 12.12** (PR 76; spec `specs/2026-12-12-nawyki-sen-design.md`, plan `plans/2026-12-12-nawyki-sen.md`). Migracja `20261220100000_nawyki_data_design` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji”.
 000000. **Następna sekcja: Pieniądze** (`CMMoney`, `CMMoneySubs`, `CMMoneyAdd`, `CMMoneySubsAdd`, `CMMoneySubsCards`; kolejna na liście w `docs/design/mockups/README.md`), na sygnał Mejsona. Wskazówki z przygotowań (dotyczą wszystkich kolejnych sekcji):
-   - pobrać aktualne makiety z kanwy do `docs/design/mockups` (porównać sumy SHA-256 z `list_files` artefaktu) i sprawdzić, czy zmieniło się coś w gotowych Dziś, Kalendarzu i Sporcie;
+   - pobrać aktualne makiety z kanwy do `docs/design/mockups` (porównać sumy SHA-256 z `list_files` artefaktu) i sprawdzić, czy zmieniło się coś w gotowych Dziś, Kalendarzu, Sporcie i Nawykach;
    - w makietach czytać też skrypt i style animacji, nie tylko zrzut; komentarze Mejsona na kanwie (`read_comments`) wyjaśniają intencje;
    - kolejność pracy: pytania z rekomendacją → spec → plan → wykonanie przez subagentów (wykonawca i recenzent) → PR → „scal do main”.
    - **Kopie robocze:** pracować w `git worktree` od `origin/main`. Główny folder stoi na starej gałęzi `feat/dzis-czesc-b`; jego 29 niezacommitowanych makiet to wersja z kanwy z 11.12, od 12.12 jest też w repo. Na Windowsie zwykłe `git worktree remove` pada na „Filename too long”: kopię usuwa PowerShell `Remove-Item -LiteralPath "\\?\C:\…" -Recurse -Force`, potem `git worktree prune`.
