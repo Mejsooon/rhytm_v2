@@ -1,6 +1,7 @@
 // Sen: czas snu, tekst celu, tytuł nocy i statystyki — czyste funkcje
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
+import type { HabitRange } from "./overview-model";
 import { formatDuration } from "./text";
 
 export type SleepLog = {
@@ -68,7 +69,7 @@ export function nightTitle(date: IsoDate): string {
 export function sleepStats(
   logs: SleepLog[],
   today: IsoDate,
-  days: 14 | 30,
+  days: HabitRange,
   goalMin: number,
 ): {
   avg: number | null;
@@ -130,7 +131,7 @@ export function inSleepWindow(sleptAt: string, bedtime: string): boolean {
 export function sleepTimeBars(
   logs: SleepLog[],
   today: IsoDate,
-  days: 14 | 30,
+  days: HabitRange,
 ): { date: IsoDate; startMin: number | null; minutes: number | null }[] {
   const poDacie = new Map<IsoDate, SleepLog>();
   for (const log of logs) if (!poDacie.has(log.date)) poDacie.set(log.date, log);
@@ -148,7 +149,7 @@ export function sleepTimeBars(
 export function sleepSummary(
   logs: SleepLog[],
   today: IsoDate,
-  days: 14 | 30,
+  days: HabitRange,
   goalMin: number,
 ): {
   avg: number | null;
@@ -177,4 +178,9 @@ export function averageSleep(logs: SleepLog[], od: IsoDate, doo: IsoDate): numbe
     return m === null ? [] : [m];
   });
   return minuty.length === 0 ? null : Math.round(minuty.reduce((a, b) => a + b, 0) / minuty.length);
+}
+
+// Ostatnia noc: wpis z dzisiejszą datą pobudki; bez niego null (nie starsza noc)
+export function nightLog(logs: SleepLog[], date: IsoDate): SleepLog | null {
+  return logs.find((l) => l.date === date) ?? null;
 }

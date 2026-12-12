@@ -4,6 +4,8 @@ import {
   nightTitle,
   sleepMinutes,
   sleepStats,
+  sleepSummary,
+  nightLog,
   type SleepLog,
 } from "./sleep";
 import { inSleepWindow, sleepRegularity } from "./sleep";
@@ -93,5 +95,20 @@ describe("regularność i okno snu", () => {
     expect(sleepRegularity([])).toBeNull();
     expect(inSleepWindow("00:10", "23:45")).toBe(true);
     expect(inSleepWindow("23:00", "23:45")).toBe(false);
+  });
+});
+
+describe("zakres 7 dni i nightLog", () => {
+  const wpis = (date: string): SleepLog => ({ date, sleptAt: "23:00", wokeAt: "07:00", feeling: null, tags: [], note: null, wakeups: null });
+
+  it("sleepStats i sleepSummary liczą okno 7 dni", () => {
+    const logs = [wpis("2026-11-17"), wpis("2026-11-11"), wpis("2026-11-10")];
+    expect(sleepStats(logs, "2026-11-17", 7, 480).bars).toHaveLength(7);
+    expect(sleepSummary(logs, "2026-11-17", 7, 480).nights).toBe(2);
+  });
+
+  it("nightLog zwraca tylko wpis z dzisiejszą datą pobudki", () => {
+    expect(nightLog([wpis("2026-11-16")], "2026-11-17")).toBeNull();
+    expect(nightLog([wpis("2026-11-16"), wpis("2026-11-17")], "2026-11-17")?.date).toBe("2026-11-17");
   });
 });

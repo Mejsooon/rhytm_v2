@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+import { addDays } from "@/features/calendar/view-range";
+import type { Checks, Habit, ScheduleVersion } from "./model";
+import { dayAxis, dueToday, habitReadouts } from "./overview-model";
+import type { SleepLog } from "./sleep";
+
+// 2026-11-17 to wtorek
+const DZIS = "2026-11-17";
+
+const codziennie: ScheduleVersion = { validFrom: "2026-01-01", type: "daily", weekdays: [], timesPerWeek: null };
+
+const nawyk = (id: string, remindAt: string | null = null, schedules: ScheduleVersion[] = [codziennie]): Habit => ({
+  id,
+  name: id,
+  remindAt,
+  showOnToday: true,
+  createdAt: "2026-01-01T00:00:00Z",
+  icon: "act",
+  color: "szalwia",
+  links: [],
+  schedules,
+});
+
+const sen = (date: string, sleptAt: string, wokeAt: string): SleepLog => ({ date, sleptAt, wokeAt, feeling: null, tags: [], note: null, wakeups: null });
+
+const dni = (od: string, ile: number) => Array.from({ length: ile }, (_, i) => addDays(od, i));
+
+const baza = { today: DZIS, nowMin: 600, weekStart: "mon" as const, clock: "24" as const, range: 7 as const, goalMin: 480 };
+
+describe("habitReadouts na danych makiety", () => {
+  const woda = nawyk("Woda", "08:00");
+  const czytanie = nawyk("Czytanie", "21:00");
+  const suplementy = nawyk("Suplementy");
+  const checks: Checks = new Map([
+    ["Woda", new Set([DZIS])],
+    ["Czytanie", new Set<string>()],
+    ["Suplementy", new Set(dni("2026-10-28", 21))],
+  ]);
+  const sleepLogs = [sen("2026-11-17", "23:30", "07:00"), sen("2026-11-16", "23:30", "07:00"), sen("2026-11-10", "23:30", "06:51"), sen("2026-11-09", "23:30", "06:51")];
+  const r = habitReadouts({ ...baza, habits: [woda, czytanie, suplementy], checks, sleepLogs });
+
+  it("zwraca sześć liczb w kolejności z makiety", () => {
+    expect(r.map((x) => x.k)).toEqual(["Dziś", "Najsłabszy nawyk", "Ten tydzień", "Najdłuższa seria", "Sen, średnio", "Ostatnia noc"]);
+  });
+
+  it("Dziś: x/y, pasek i następny nawyk z godziną", () => {
+    expect(r[0]).toMatchObject({ v: "2/3", u: "nawyków", bar: 67, note: "następny o 21:00" });
+    expect(r[0].tip.rows).toEqual([
+      { k: "Odhaczone dziś", v: "2 z 3" },
+      { k: "Następny", v: "Czytanie" },
+      { k: "Godzina", v: "21:00 · za 11 h" },
+    ]);
+  });
+
+  it("Najsłabszy nawyk: najniższa skuteczność z 30 dni", () => {
+    expect(r[1]).toMatchObject({ v: "0", u: "%", sub: "Czytanie · 30 dni" });
+  });
+
+  it("Ten tydzień: porównanie z tymi samymi dniami poprzedniego", () => {
+    expect(r[2]).toMatchObject({ v: "50", u: "%", sub: "od pn do dziś", tri: { dir: "up", h: "+17 pkt więcej niż w poprzednim tygodniu" } });
+    expect(r[2].tip.rows).toEqual([
+      { k: "Od pn do dziś", v: "50%" },
+      { k: "Poprzedni tydzień", v: "33%" },
+    ]);
+  });
+
+  it("Najdłuższa seria: nazwa, długość i pierwszy dzień", () => {
+    expect(r[3]).toMatchObject({ v: "21", u: "dni", sub: "Suplementy · od 28.10" });
+    expect(r[3].tip.rows).toEqual([
+      { k: "Nawyk", v: "Suplementy" },
+      { k: "Dni z rzędu", v: "21" },
+      { k: "Od", v: "28.10" },
+    ]);
+  });
+
+  it("Sen, średnio: średnia z zakresu i różnica względem poprzedniego okresu", () => {
+    expect(r[4]).toMatchObject({ v: "7:30", u: "h", sub: "ostatnie 2 nocy · cel 8 h", tri: { dir: "up", h: "+9 min więcej niż w poprzednim okresie" } });
+  });
+
+  it("Ostatnia noc: długość, godziny i brak do celu", () => {
+    expect(r[5]).toMatchObject({ v: "7:30", u: "h", note: "−30 min do celu", sub: "23:30–07:00" });
+    expect(r[5].tip.rows[0]).toEqual({ k: "Noc", v: "16/17.11" });
+  });
+});
+
+describe("habitReadouts bez danych", () => {
+  it("konto z nawykiem dodanym dziś: bez NaN i bez znaczka porównania", () => {
+    const nowy = nawyk("Nowy", null, [{ ...codziennie, validFrom: DZIS }]);
+    const r = habitReadouts({ ...baza, habits: [nowy], checks: new Map(), sleepLogs: [] });
+    expect(JSON.stringify(r)).not.toMatch(/NaN|Infinity|undefined/);
+    expect(r[2].tri).toBeUndefined();
+    expect(r[2].v).toBe("0");
+    expect(r[1].v).toBe("—"); // mniej niż 7 dni z planu
+    expect(r[3].v).toBe("—");
+    expect(r[4].v).toBe("—");
+    expect(r[5].v).toBe("—");
+  });
+
+  it("jeden wpis snu: średnia jest, znaczka nie ma", () => {
+    const r = habitReadouts({ ...baza, habits: [], checks: new Map(), sleepLogs: [sen(DZIS, "23:00", "07:00")] });
+    expect(JSON.stringify(r)).not.toMatch(/NaN|Infinity|undefined/);
+    expect(r[4]).toMatchObject({ v: "8:00" });
+    expect(r[4].tri).toBeUndefined();
+    expect(r[0].v).toBe("—");
+  });
+
+  it("brak wpisu z dziś daje —, nie starszą noc", () => {
+    const r = habitReadouts({ ...baza, habits: [], checks: new Map(), sleepLogs: [sen("2026-11-16", "23:00", "07:00")] });
+    expect(r[5].v).toBe("—");
+  });
+});
+
+describe("Ten tydzień: spadek", () => {
+  const a = nawyk("A");
+  const b = nawyk("B");
+  const wczesniej = ["2026-11-09", "2026-11-10"];
+  const checks = (dzis: boolean): Checks =>
+    new Map([
+      ["A", new Set([...wczesniej, "2026-11-16", ...(dzis ? [DZIS] : [])])],
+      ["B", new Set([...wczesniej, ...(dzis ? [DZIS] : [])])],
+    ]);
+
+  it("spadek tygodnia dopiero po odhaczeniu dzisiejszego planu", () => {
+    const przed = habitReadouts({ ...baza, habits: [a, b], checks: checks(false), sleepLogs: [] });
+    expect(przed[2].v).toBe("25");
+    expect(przed[2].tri).toBeUndefined();
+    const po = habitReadouts({ ...baza, habits: [a, b], checks: checks(true), sleepLogs: [] });
+    expect(po[2]).toMatchObject({ v: "75", tri: { dir: "dn", h: "−25 pkt mniej niż w poprzednim tygodniu" } });
+  });
+
+  it("równy wynik nie ma znaczka", () => {
+    const rowne: Checks = new Map([["A", new Set([...wczesniej, "2026-11-16", DZIS])]]);
+    const r = habitReadouts({ ...baza, habits: [a], checks: rowne, sleepLogs: [] });
+    expect(r[2].tri).toBeUndefined();
+  });
+
+  it("tydzień od niedzieli: podpis i zakres", () => {
+    const r = habitReadouts({ ...baza, weekStart: "sun", habits: [a], checks: new Map([["A", new Set([DZIS])]]), sleepLogs: [] });
+    expect(r[2].sub).toBe("od nd do dziś");
+  });
+});
+
+describe("dayAxis", () => {
+  const osie = (sleep: SleepLog | null, habits: Habit[] = [], checks: Checks = new Map()) =>
+    dayAxis({ habits, checks, sleep, bedtime: "23:30", today: DZIS, nowMin: 600, weekStart: "mon" });
+
+  it("sen 00:40–08:10 leży od 40 do 490", () => {
+    const o = osie(sen(DZIS, "00:40", "08:10"));
+    expect([o.sleepFrom, o.sleepTo]).toEqual([40, 490]);
+  });
+
+  it("sen 23:40–07:20 leży od −20 do 440", () => {
+    const o = osie(sen(DZIS, "23:40", "07:20"));
+    expect([o.sleepFrom, o.sleepTo]).toEqual([-20, 440]);
+  });
+
+  it("bez snu i plan od pory snu", () => {
+    const o = osie(null);
+    expect([o.sleepFrom, o.sleepTo, o.planFrom]).toEqual([null, null, 1410]);
+  });
+
+  it("nawyki bliżej niż 150 min dostają kolejne poziomy, godzina po 62% szerokości jest na końcu, spóźnione są oznaczone", () => {
+    const hs = [nawyk("Woda", "08:00"), nawyk("Ruch", "09:00"), nawyk("Czytanie", "21:00"), nawyk("Suplementy")];
+    const o = osie(null, hs, new Map([["Ruch", new Set([DZIS])]]));
+    expect(o.timed.map((t) => [t.habit.id, t.min, t.lane, t.end, t.done, t.late])).toEqual([
+      ["Woda", 480, 0, false, false, true],
+      ["Ruch", 540, 1, false, true, false],
+      ["Czytanie", 1260, 0, true, false, false],
+    ]);
+    expect(o.allDay.map((t) => t.habit.id)).toEqual(["Suplementy"]);
+  });
+});
+
+describe("dueToday", () => {
+  const tydz: ScheduleVersion = { validFrom: "2026-01-01", type: "times_per_week", weekdays: [], timesPerWeek: 2 };
+  const x = nawyk("X", null, [tydz]);
+
+  it("zaplanowany dziś tak, niezaplanowany nie", () => {
+    const wt = nawyk("W", null, [{ ...codziennie, type: "weekdays", weekdays: [1] }]);
+    expect(dueToday(nawyk("D"), new Map(), DZIS, "mon")).toBe(true);
+    expect(dueToday(wt, new Map(), DZIS, "mon")).toBe(false);
+  });
+
+  it("X/tydz.: do spełnienia celu albo gdy dziś odhaczony", () => {
+    expect(dueToday(x, new Map(), DZIS, "mon")).toBe(true);
+    const cel: Checks = new Map([["X", new Set(["2026-11-16", "2026-11-17"])]]);
+    expect(dueToday(x, cel, DZIS, "mon")).toBe(true); // dziś odhaczony
+    const jeden = nawyk("J", null, [{ ...tydz, timesPerWeek: 1 }]);
+    expect(dueToday(jeden, new Map([["J", new Set(["2026-11-16"])]]), DZIS, "mon")).toBe(false); // cel spełniony wczoraj
+  });
+});
