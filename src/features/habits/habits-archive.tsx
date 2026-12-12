@@ -213,7 +213,7 @@ export function HabitsArchive({
                 placeholder="Szukaj w archiwum"
                 value={szukaj}
                 onChange={(e) => setSzukaj(e.target.value)}
-                className="w-full min-w-0 border-0 bg-transparent text-[13px] text-[#18181b] outline-none"
+                className="w-full min-w-0 border-0 bg-transparent text-[13px] text-[#18181b] outline-none placeholder:text-[#757575]"
               />
             </label>
           </div>
