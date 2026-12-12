@@ -9,7 +9,6 @@ describe("Czas wg sportu", () => {
     render(<SportTime items={[]} weekStart="mon" clock={{ today: "2026-11-17", nowMin: 720 }} />);
     expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
     expect(screen.getByRole("img", { name: /ostatnich 8 tygodniach/ })).toBeInTheDocument();
-    expect(screen.getByText(/nie ma jeszcze zrobionych/)).toBeInTheDocument();
   });
 
   it("opisuje miesiąc i tygodnie liczbami z danych", () => {

@@ -2,6 +2,7 @@
 
 // Prawa kolumna ekranu Sport (CMSport .col): „Teraz” / „Następny trening” / „Dziś zrobione”, „Nadchodzące” i „Rekordy”.
 // Czyste dane z propsów; zapisy robi ekran przez wywołania zwrotne.
+import { useState } from "react";
 import Link from "next/link";
 import { CalendarDays, Check, CircleX, Trophy } from "lucide-react";
 
@@ -10,14 +11,15 @@ import { Progress } from "@/components/ui/progress";
 import { MIESIACE } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { cn } from "@/lib/utils";
-import { STAN } from "./missed-dialog";
 import {
   formatDuration,
   formatKm,
+  formatMinutes,
   formatPace,
   formatVolume,
   hhmm,
   plPlural,
+  SPORT_STATUS_LABEL,
   sessionVolume,
   sportItemHref,
   sportStatus,
@@ -44,10 +46,9 @@ const najpozniejszy = (lista: SportItem[]): SportItem | undefined =>
     a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.startMin - a.startMin,
   )[0];
 
-const minuty = (m: number) =>
-  m >= 60
-    ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`
-    : `${m} min`;
+// „Najdłuższy bieg” → „najdłuższy bieg”, ale „1RM” i „OHP” zostają
+const maleLitery = (t: string) =>
+  /^\p{Lu}{2}/u.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1);
 
 export function SportSide({
   items,
@@ -94,7 +95,7 @@ export function SportSide({
         .filter(Boolean)
         .join(" · ");
     }
-    if (i.distanceKm === null) return "";
+    if (!i.distanceKm) return "";
     const tempo =
       zTempem && i.endLocal !== null
         ? ` w tempie ${formatPace((i.durationMin * 60) / i.distanceKm)}`
@@ -139,10 +140,17 @@ export function SportSide({
       .join(" · ");
   }
 
-  // Trwający trening ma pierwszeństwo, potem najpóźniejszy do potwierdzenia
-  const teraz =
-    najpozniejszy(items.filter((i) => sportStatus(i, clock) === "live")) ??
-    najpozniejszy(items.filter((i) => sportStatus(i, clock) === "toConfirm"));
+  // Trwające mają pierwszeństwo, potem do potwierdzenia; w obrębie grupy najpóźniejszy pierwszy
+  const kolejka = items
+    .filter((i) => ["live", "toConfirm"].includes(sportStatus(i, clock)))
+    .sort((a, b) => {
+      const ga = sportStatus(a, clock) === "live" ? 0 : 1;
+      const gb = sportStatus(b, clock) === "live" ? 0 : 1;
+      if (ga !== gb) return ga - gb;
+      return a.date !== b.date ? (a.date < b.date ? 1 : -1) : b.startMin - a.startMin;
+    });
+  const [wybranyKlucz, setWybranyKlucz] = useState<string | null>(null);
+  const teraz = kolejka.find((i) => i.key === wybranyKlucz) ?? kolejka[0];
   const zrobiony = teraz
     ? undefined
     : najpozniejszy(items.filter((i) => !i.planned && i.date === today));
@@ -202,7 +210,7 @@ export function SportSide({
             >
               {trwa
                 ? `trwa · do ${hhmm((teraz.startMin + teraz.durationMin) % 1440)}`
-                : STAN.toConfirm}
+                : SPORT_STATUS_LABEL.toConfirm.toLowerCase()}
             </span>
           </div>
           <Trening
@@ -220,8 +228,8 @@ export function SportSide({
                 className="mx-6 h-2 w-auto bg-[#e7efe9] *:bg-[#3f7350]"
               />
               <div className="flex justify-between px-6 pt-1.5 font-mono text-xs leading-4 text-[#52525b] tabular-nums">
-                <span>{minuty(minelo)} za Tobą</span>
-                <span>{minuty(teraz.durationMin - minelo)} zostało</span>
+                <span>{formatMinutes(minelo)} za Tobą</span>
+                <span>{formatMinutes(teraz.durationMin - minelo)} zostało</span>
               </div>
             </>
           )}
@@ -253,6 +261,20 @@ export function SportSide({
               Oznacz jako niezrobiony
             </Button>
           </div>
+          {kolejka.length > 1 && (
+            <div className="px-6 pb-4">
+              <Button
+                size="sm"
+                variant="link"
+                className="h-auto p-0 text-[13px] font-normal text-[#52525b]"
+                onClick={() =>
+                  setWybranyKlucz(kolejka[(kolejka.indexOf(teraz) + 1) % kolejka.length].key)
+                }
+              >
+                {`Jeszcze ${kolejka.length - 1} do potwierdzenia`}
+              </Button>
+            </div>
+          )}
         </section>
       )}
 
@@ -366,7 +388,7 @@ export function SportSide({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Zmień termin: ${i.title}`}
+                    aria-label={`Zmień termin: ${i.title}, ${dataKrotko(i.date)}`}
                     title="Zmień termin"
                     disabled={busy}
                     onClick={() => onReschedule(i)}
@@ -376,7 +398,7 @@ export function SportSide({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Pomiń: ${i.title}`}
+                    aria-label={`Pomiń: ${i.title}, ${dataKrotko(i.date)}`}
                     title="Pomiń"
                     disabled={busy}
                     onClick={() => onSkip(i)}
@@ -418,6 +440,7 @@ export function SportSide({
                     : wpis
                       ? sportItemHref(wpis)
                       : "/sport";
+              const tekst = `${r.value} · ${maleLitery(r.label)}`;
               const sport =
                 r.kind === "run" ? "bieg" : r.kind === "gym" ? "siłownia" : "";
               return (
@@ -434,9 +457,10 @@ export function SportSide({
                   <span className="flex min-w-0 flex-col">
                     <Link
                       href={href}
-                      className="rounded-sm text-sm leading-5 font-medium text-inherit no-underline outline-none hover:underline focus-visible:shadow-focus"
+                      title={tekst}
+                      className="block truncate rounded-sm text-sm leading-5 font-medium text-inherit no-underline outline-none hover:underline focus-visible:shadow-focus"
                     >
-                      {`${r.value} · ${r.label}`}
+                      {tekst}
                     </Link>
                     {wpis && (
                       <span className="truncate text-xs leading-4 text-[#52525b]">

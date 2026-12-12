@@ -7,13 +7,11 @@ import Link from "next/link";
 
 import { MIESIACE } from "@/components/controls/calendar-math";
 import { cn } from "@/lib/utils";
-import type { SportClock, SportItem } from "./model";
+import { formatMinutes, type SportClock, type SportItem } from "./model";
 import { MUTED, timeBySport } from "./stats-model";
 
 const godziny = (min: number) =>
   `${(Math.round(min / 6) / 10).toFixed(1).replace(".", ",")} h`;
-const czas = (min: number) =>
-  `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
 const kolor = (c: string) => MUTED[c] ?? c;
 
 export function SportTime({
@@ -66,7 +64,7 @@ export function SportTime({
             {month.map((s) => (
               <i
                 key={s.name}
-                title={`${s.name} · ${czas(s.minutes)}`}
+                title={`${s.name} · ${formatMinutes(s.minutes)}`}
                 className="block h-full origin-left animate-[rh-sgin_.8s_cubic-bezier(.16,1,.3,1)_both]"
                 style={{ width: `${s.pct}%`, background: kolor(s.color) }}
               />
@@ -88,7 +86,7 @@ export function SportTime({
                       {s.name}
                     </td>
                     <td className="h-10 px-2 text-right font-mono text-[12.5px] tabular-nums">
-                      {czas(s.minutes)}
+                      {formatMinutes(s.minutes)}
                     </td>
                     <td className="h-10 pl-2 text-right font-mono text-[12.5px] text-[#52525b] tabular-nums">
                       {s.pct}%

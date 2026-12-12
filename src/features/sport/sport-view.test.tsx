@@ -90,7 +90,7 @@ describe("niezrobiony trening", () => {
     await userEvent.click(screen.getByRole("button", { name: "Oznacz jako niezrobiony" }));
     expect(screen.getByRole("dialog", { name: "Spokojny — niezrobiony?" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
-    await userEvent.click(within(screen.getByRole("region", { name: /Nadchodzące/ })).getByRole("button", { name: "Pomiń: Push" }));
+    await userEvent.click(within(screen.getByRole("region", { name: /Nadchodzące/ })).getByRole("button", { name: /^Pomiń: Push/ }));
     await waitFor(() => expect(m.markMissed).toHaveBeenCalledWith({ templateId: SZABLON_PUSH, date: "2026-11-19" }, null));
     expect(ostatniToast()).toMatch(/^Pominięto „Push”/);
   });

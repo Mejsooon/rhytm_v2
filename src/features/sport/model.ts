@@ -147,6 +147,11 @@ export function formatPace(s: number): string {
   return `${Math.floor(razem / 60)}:${dwie(razem % 60)}`;
 }
 
+// 277 -> "4 h 37 min", 45 -> "45 min"
+export function formatMinutes(min: number): string {
+  return min >= 60 ? `${Math.floor(min / 60)} h ${dwie(min % 60)} min` : `${min} min`;
+}
+
 // 3725 -> "1:02:05", 2700 -> "45:00"
 export function formatDuration(s: number): string {
   const razem = Math.round(s);
