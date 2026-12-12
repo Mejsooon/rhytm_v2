@@ -522,6 +522,11 @@ a.mit{text-decoration:none;color:#18181b}
 .wd:hover{transform:scale(1.18)}
 .wd.d{background:#3f7350}.wd.n{background:#e3ede5;box-shadow:inset 0 0 0 1px rgba(47,82,57,.18)}.wd.x{background:transparent;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);cursor:default}.wd.x:hover{transform:none}
 .wd.t{outline:2px solid #18181b;outline-offset:1px}
+.wd{transition:transform .12s,background .25s,box-shadow .25s}
+.wd.d.pop{animation:wdpop .35s cubic-bezier(.34,1.56,.64,1)}
+@keyframes wdpop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:none}}
+.noanim .wd.pop{animation:none}
+@media (prefers-reduced-motion:reduce){.wd.pop{animation:none}.wd{transition:none}}
 .stk{display:inline-flex;align-items:center;gap:5px}.stk b{font-weight:600}
 .rate{display:flex;align-items:center;gap:8px}
 .rate-b{width:80px;height:6px;border-radius:999px;background:#f0f0f2;overflow:hidden}
@@ -1288,9 +1293,9 @@ class Component extends DCLogic {
         t: h[1], icD: ICON[h[2]], icS: 'background:' + HC[h[3]][0] + ';color:' + HC[h[3]][1], sch: h[4],
         off: !h[5], offA: h[5] ? 'false' : 'true', rowC: h[5] ? '' : 'off', p: d && h[5] ? 'true' : 'false', pin: !!pins[h[0]],
         lbl: h[5] ? (d ? 'Cofnij odhaczenie: ' : 'Odhacz dziś: ') + h[1] : h[1] + ' — dziś nie w planie',
-        toggle: () => h[5] && set({ done: Object.assign({}, done, { [h[0]]: !d }), toast: (d ? 'Cofnięto „' : 'Odhaczono „') + h[1] + '”', canUndo: true, last: snap }),
-        wk: DL.map((l, i) => { const v = dayVal(h, i); return { c: 'wd ' + (v === 1 ? 'd' : v === 0 ? 'n' : 'x') + (i === 6 ? ' t' : ''), p: v === 1 ? 'true' : 'false', a: l + ': ' + (v < 0 ? 'nie w planie' : v === 1 ? 'zrobione' : 'niezrobione'),
-          tog: () => { if (v < 0) return; if (i === 6) return set({ done: Object.assign({}, done, { [h[0]]: v !== 1 }) }); set({ hist: Object.assign({}, hist, { [h[0]]: Object.assign({}, hist[h[0]] || {}, { [i]: v === 1 ? 0 : 1 }) }), toast: '„' + h[1] + '”, ' + l + ': ' + (v === 1 ? 'cofnięte' : 'odhaczone'), canUndo: true, last: snap }); } }; }),
+        toggle: () => h[5] && set({ flip: h[0] + ':6', done: Object.assign({}, done, { [h[0]]: !d }), toast: (d ? 'Cofnięto „' : 'Odhaczono „') + h[1] + '”', canUndo: true, last: snap }),
+        wk: DL.map((l, i) => { const v = dayVal(h, i); return { c: 'wd ' + (v === 1 ? 'd' : v === 0 ? 'n' : 'x') + (i === 6 ? ' t' : '') + (st.flip === h[0] + ':' + i ? ' pop' : ''), p: v === 1 ? 'true' : 'false', a: l + ': ' + (v < 0 ? 'nie w planie' : v === 1 ? 'zrobione' : 'niezrobione'),
+          tog: () => { if (v < 0) return; if (i === 6) return set({ flip: h[0] + ':6', done: Object.assign({}, done, { [h[0]]: v !== 1 }) }); set({ flip: h[0] + ':' + i, hist: Object.assign({}, hist, { [h[0]]: Object.assign({}, hist[h[0]] || {}, { [i]: v === 1 ? 0 : 1 }) }), toast: '„' + h[1] + '”, ' + l + ': ' + (v === 1 ? 'cofnięte' : 'odhaczone'), canUndo: true, last: snap }); } }; }),
         wkA: h[1] + ': ostatnie 7 dni',
         streak: String(h[6] + (h[5] && d && !h[10] ? 1 : 0) - (h[5] && !d && h[10] ? h[6] : 0)), streakU: h[4].indexOf('Codziennie') === 0 ? plural(h[6]) : 'razy', flS: 'color:' + (h[6] >= 7 ? '#c2410c' : '#a1a1aa'),
         rate: h[7] + '%', barS: 'width:' + h[7] + '%;background:' + (h[7] >= 85 ? '#3f7350' : h[7] >= 65 ? '#93bb9e' : '#e2c98a'),
@@ -1457,7 +1462,7 @@ class Component extends DCLogic {
     const slF0 = tMin((sleep || LN0).from), slT0 = tMin((sleep || LN0).to);
     const slF = slF0 >= 720 ? slF0 - 1440 : slF0, slT = slT0;
     const slD = (slT - slF + 1440) % 1440;
-    const tlTog = (h) => { const d = isDone(h); return () => set({ done: Object.assign({}, done, { [h[0]]: !d }), toast: (d ? 'Cofnięto „' : 'Odhaczono „') + h[1] + '”', canUndo: true, last: snap }); };
+    const tlTog = (h) => { const d = isDone(h); return () => set({ flip: h[0] + ':6', done: Object.assign({}, done, { [h[0]]: !d }), toast: (d ? 'Cofnięto „' : 'Odhaczono „') + h[1] + '”', canUndo: true, last: snap }); };
     const timed = due.filter((h) => tMin(h[9]) !== null).sort((x, y) => tMin(x[9]) - tMin(y[9]));
     let lane = 0, prevM = -9999;
     const tlM = timed.map((h) => { const m = tMin(h[9]); lane = m - prevM < 150 ? lane + 1 : 0; prevM = m; const d = isDone(h); const pc = (m + 120) / 1560 * 100; const end = pc > 62;
