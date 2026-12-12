@@ -2,18 +2,18 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { refresh, push, createGymSession, renameExercise, setExerciseBodyweight, toastError } =
-  vi.hoisted(() => ({
-    push: vi.fn(),
-    createGymSession: vi.fn(),
-    refresh: vi.fn(),
-    renameExercise: vi.fn(),
-    setExerciseBodyweight: vi.fn(),
-    toastError: vi.fn(),
-  }));
+const { refresh, push, openGymLog, renameExercise, setExerciseBodyweight, toastError } = vi.hoisted(() => ({
+  push: vi.fn(),
+  openGymLog: vi.fn(),
+  refresh: vi.fn(),
+  renameExercise: vi.fn(),
+  setExerciseBodyweight: vi.fn(),
+  toastError: vi.fn(),
+}));
 const router = { refresh, push };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-vi.mock("./actions", () => ({ createGymSession, renameExercise, setExerciseBodyweight }));
+vi.mock("./actions", () => ({ renameExercise, setExerciseBodyweight }));
+vi.mock("./gym-actions", () => ({ openGymLog }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
 import { ExerciseDetail } from "./exercise-detail";
@@ -21,21 +21,17 @@ import type { ExerciseData, SessionSets } from "./load-sport";
 import { seriaTreningu } from "./gym-test-data";
 import { WYCISKANIE } from "./sport-test-data";
 
-const sesja = (
-  id: string,
-  dzien: string,
-  sets: SessionSets["sets"],
-): SessionSets => ({
+const sesja = (id: string, dzien: string, sets: SessionSets["sets"], zmiany: Partial<SessionSets> = {}): SessionSets => ({
   sessionId: id,
   startLocal: `${dzien}T16:00:00`,
   title: "Push",
   completed: true,
   sets,
+  ...zmiany,
 });
 
-// Dziś = czw 19.11.2026. Okno 8 tyg. = po 24.09, poprzednie 8 tyg. = 31.07–24.09.
-// A 10.09 60×10 (1RM 80,0) · B 15.10 70×5 (81,5, REKORD) · C 05.11 72,5×5 (84,5, REKORD) + 60×12
-// · D 12.11 70×6 (84,0) + niezrobiona 80×5
+// Dziś = czw 19.11.2026. E 10.02 50×10 (1RM 66,5) · A 10.09 60×10 (80,0) · B 15.10 70×5 (81,5, REKORD)
+// · C 05.11 72,5×5 (84,5, REKORD) + 60×12 · D 12.11 70×6 (84,0) + niezrobiona 80×5
 function dane(zmiany: Partial<ExerciseData> = {}): ExerciseData {
   return {
     today: "2026-11-19",
@@ -62,31 +58,27 @@ function dane(zmiany: Partial<ExerciseData> = {}): ExerciseData {
       rest_s: null,
     },
     history: [
-      sesja("sa", "2026-09-10", [
-        seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, 60, 10, true),
-      ]),
-      sesja("sb", "2026-10-15", [
-        seriaTreningu("b1", "sb", WYCISKANIE, 1, 1, 70, 5, true),
-      ]),
-      sesja("sc", "2026-11-05", [
-        seriaTreningu("c1", "sc", WYCISKANIE, 1, 1, 72.5, 5, true),
-        seriaTreningu("c2", "sc", WYCISKANIE, 1, 2, 60, 12, true),
-      ]),
-      sesja("sd", "2026-11-12", [
-        seriaTreningu("d1", "sd", WYCISKANIE, 1, 1, 70, 6, true),
-        seriaTreningu("d2", "sd", WYCISKANIE, 1, 2, 80, 5, false),
-      ]),
+      sesja("se", "2026-02-10", [seriaTreningu("e1", "se", WYCISKANIE, 1, 1, 50, 10, true)]),
+      sesja("sa", "2026-09-10", [seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, 60, 10, true)]),
+      sesja("sb", "2026-10-15", [seriaTreningu("b1", "sb", WYCISKANIE, 1, 1, 70, 5, true)]),
+      sesja("sc", "2026-11-05", [seriaTreningu("c1", "sc", WYCISKANIE, 1, 1, 72.5, 5, true), seriaTreningu("c2", "sc", WYCISKANIE, 1, 2, 60, 12, true)], {
+        note: "Ostatnia seria ciężko",
+      }),
+      sesja("sd", "2026-11-12", [seriaTreningu("d1", "sd", WYCISKANIE, 1, 1, 70, 6, true), seriaTreningu("d2", "sd", WYCISKANIE, 1, 2, 80, 5, false)]),
     ],
     templateName: "Push",
+    templateId: null,
     repsText: "5–8",
     next: null,
+    nextLive: false,
     ...zmiany,
   };
 }
 
-const liczba = (k: string) => screen.getByTestId(`liczba-${k}`);
-const sekcja = (nazwa: string) => screen.getByRole("region", { name: nazwa });
-const wierszeHistorii = () => within(sekcja("Historia")).getAllByRole("button", { expanded: false });
+const odczyt = (k: string) => screen.getByRole("group", { name: k });
+const sekcja = (nazwa: RegExp) => screen.getByRole("region", { name: nazwa });
+const wierszeHistorii = () => screen.getAllByRole("button", { name: /^Pokaż serie/ });
+const przycisk = (nazwa: string) => screen.getByRole("button", { name: nazwa });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -95,275 +87,259 @@ beforeEach(() => {
 });
 
 describe("ExerciseDetail", () => {
-  it("ścieżka, nagłówek i podtytuł z partią, liczbą treningów i szablonem", () => {
+  it("zmiana miary i zakresu zmienia wartość wykresu", async () => {
     render(<ExerciseDetail data={dane()} />);
-    expect(screen.getByRole("link", { name: "Sport" })).toHaveAttribute("href", "/sport");
-    expect(screen.getByRole("heading", { level: 1, name: "Wyciskanie na ławce" })).toBeInTheDocument();
-    expect(screen.getByText("Klatka · Sztanga · 4 treningi od 10.09.2026 · w szablonie „Push”")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Zmień nazwę" }).querySelector("svg")).not.toBeNull();
+    // 3 mies.: A 80,0 → D 84,0
+    expect(screen.getByTestId("liczba-wykresu")).toHaveTextContent("84,0");
+    expect(screen.getByTestId("zmiana-wykresu")).toHaveTextContent("+4,0 od 10.09");
+    expect(screen.getAllByTestId("punkt-wykresu")).toHaveLength(4);
+    await userEvent.click(przycisk("Wszystko"));
+    expect(screen.getByTestId("zmiana-wykresu")).toHaveTextContent("+17,5 od 10.02");
+    expect(screen.getAllByTestId("punkt-wykresu")).toHaveLength(5);
+    await userEvent.click(przycisk("Najcięższa seria"));
+    expect(screen.getByTestId("liczba-wykresu")).toHaveTextContent("70");
+    await userEvent.click(przycisk("Objętość"));
+    expect(screen.getByTestId("liczba-wykresu")).toHaveTextContent("420");
   });
 
-  it("cztery liczby z zakresu 8 tygodni, „Wszystko” liczy od początku", async () => {
+  it("dymek punktu pokazuje serie treningu", async () => {
     render(<ExerciseDetail data={dane()} />);
-    // 8 tyg.: B 81,5 → D 84,0
-    expect(liczba("Szac. 1RM")).toHaveTextContent("84,0 kg+2,5 kg w 8 tyg.");
-    expect(liczba("Treningi")).toHaveTextContent("3");
-    expect(liczba("Serie robocze")).toHaveTextContent("4");
-    await userEvent.click(screen.getByRole("radio", { name: "Wszystko" }));
-    expect(liczba("Treningi")).toHaveTextContent("4od 10.09.2026");
-    expect(liczba("Szac. 1RM")).toHaveTextContent("+4,0 kg od początku");
+    await userEvent.hover(screen.getByRole("button", { name: "05.11: 84,5 kg" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("czw. 05.11");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("72,5×5 · 60×12");
   });
 
-  it("wykres: przełącznik miary i dymek po najechaniu", async () => {
-    render(<ExerciseDetail data={dane()} />);
-    expect(screen.getAllByTestId("punkt-wykresu")).toHaveLength(3);
-    expect(screen.getByTestId("liczba-wykresu")).toHaveTextContent("84,0 kg");
-    await userEvent.hover(screen.getByRole("button", { name: "czw 05.11.2026: 84,5 kg, najlepsza seria 72,5 × 5" }));
-    expect(screen.getByRole("tooltip")).toHaveTextContent("czw 05.11.202684,5 kgnajlepsza seria 72,5 × 5");
-    await userEvent.click(screen.getByRole("radio", { name: "Najcięższa seria" }));
-    expect(screen.getByTestId("liczba-wykresu")).toHaveTextContent("70 kg");
-    await userEvent.click(screen.getByRole("radio", { name: "Objętość" }));
-    expect(screen.getByTestId("liczba-wykresu")).toHaveTextContent("420 kg");
+  it("zakres bez treningów wraca do całej historii z uwagą", async () => {
+    render(<ExerciseDetail data={dane({ today: "2027-06-01" })} />);
+    expect(screen.getByText(/Brak treningów w ostatnich 3 miesiącach/)).toBeInTheDocument();
+    expect(screen.getAllByTestId("punkt-wykresu")).toHaveLength(5);
+    await userEvent.click(przycisk("Wszystko"));
+    expect(screen.queryByText(/Brak treningów w ostatnich/)).not.toBeInTheDocument();
   });
 
-  it("jeden pomiar nie daje NaN, brak danych ma komunikat", () => {
-    const { container, unmount } = render(<ExerciseDetail data={dane({ history: dane().history.slice(3) })} />);
-    expect(container.innerHTML).not.toMatch(/NaN/);
-    unmount();
-    render(<ExerciseDetail data={dane({ history: [] })} />);
-    expect(screen.getByText("Brak danych w tym okresie.")).toBeInTheDocument();
-    expect(screen.getByText("Brak zrobionych serii tego ćwiczenia.")).toBeInTheDocument();
-    expect(liczba("Szac. 1RM")).toHaveTextContent("—");
-  });
-
-  it("historia malejąco, rekordy zaznaczone, wiersz rozwija się do tabeli serii z linkiem", async () => {
-    render(<ExerciseDetail data={dane()} />);
-    const wiersze = wierszeHistorii();
-    expect(wiersze).toHaveLength(4);
-    expect(wiersze[0]).toHaveTextContent("czw 12.11");
-    expect(wiersze[0]).not.toHaveTextContent("rekord");
-    expect(wiersze[1]).toHaveTextContent("rekord");
-    expect(wiersze[3]).toHaveTextContent("czw 10.09");
-    await userEvent.click(wiersze[1]);
-    const tabela = screen.getByRole("table");
-    expect(within(tabela).getByText("72,5 kg")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Otwórz trening" })).toHaveAttribute("href", "/sport/trening/sc");
-    await userEvent.click(wiersze[1]);
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
-  });
-
-  it("więcej niż 5 treningów: „Pokaż wszystkie” i „Pokaż mniej”", async () => {
-    const history = [1, 2, 3, 4, 5, 6].map((n) => sesja(`s${n}`, `2026-10-0${n}`, [seriaTreningu(`x${n}`, `s${n}`, WYCISKANIE, 1, 1, 60, 5, true)]));
-    render(<ExerciseDetail data={dane({ history })} />);
-    expect(wierszeHistorii().filter((w) => w.textContent?.includes("60 × 5"))).toHaveLength(5);
-    await userEvent.click(screen.getByRole("button", { name: "Pokaż wszystkie (6)" }));
-    expect(wierszeHistorii().filter((w) => w.textContent?.includes("60 × 5"))).toHaveLength(6);
-    expect(screen.getByRole("button", { name: "Pokaż mniej" })).toBeInTheDocument();
-  });
-
-  it("rekordy z datami", () => {
-    render(<ExerciseDetail data={dane()} />);
-    const r = sekcja("Rekordy");
-    expect(r).toHaveTextContent("Szacowany 1RM84,5 kg05.11.2026");
-    expect(r).toHaveTextContent("Najcięższa seria72,5 × 505.11.2026");
-    expect(r).toHaveTextContent("Najwięcej powtórzeń60 × 1205.11.2026");
-  });
-
-  it("następny trening: cel z zakresem i start wystąpienia szablonu", async () => {
-    createGymSession.mockResolvedValue({ ok: true, id: "nowy" });
-    const next = {
-      date: "2026-11-26",
-      startMin: 900,
-      title: "Push",
-      sessionId: null,
-      templateId: "t1",
-    } as ExerciseData["next"];
-    render(<ExerciseDetail data={dane({ next })} />);
-    // Ostatnio 70 × 6 w zakresie 5–8 → +1 powtórzenie
-    expect(screen.getByTestId("cel")).toHaveTextContent("70 × 7ostatnio 70 × 6+1 powtórzenie");
-    await userEvent.click(screen.getByRole("button", { name: "Rozpocznij trening" }));
-    expect(createGymSession).toHaveBeenCalledWith({ date: "2026-11-26", start: "15:00", templateId: "t1" });
-    expect(push).toHaveBeenCalledWith("/sport/trening/nowy");
-  });
-
-  it("bez zaplanowanego treningu nie ma karty", () => {
-    render(<ExerciseDetail data={dane()} />);
-    expect(screen.queryByRole("region", { name: "Następny trening" })).not.toBeInTheDocument();
-  });
-
-  it("ćwiczenie na czas: własne liczby, bez przełącznika masy ciała i celu", () => {
+  it("jeden trening: wykres i odczyt bez porównań", () => {
     const d = dane();
-    const history = [sesja("sa", "2026-11-12", [{ ...seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, null, null, true), duration_s: 75 }])];
-    render(<ExerciseDetail data={{ ...d, history, exercise: { ...d.exercise, kind: "dur" } }} />);
-    expect(liczba("Najdłuższa seria")).toHaveTextContent("01:15");
-    expect(liczba("Łączny czas")).toHaveTextContent("01:15");
-    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    const { container } = render(<ExerciseDetail data={{ ...d, history: d.history.slice(4) }} />);
+    expect(screen.getAllByTestId("punkt-wykresu")).toHaveLength(1);
+    expect(screen.getByTestId("liczba-wykresu")).toHaveTextContent("84,0");
+    expect(screen.queryByTestId("zmiana-wykresu")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /^Postęp od/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /niż|Tyle samo/ })).not.toBeInTheDocument();
+    expect(odczyt("Objętość ostatnio")).toHaveTextContent("pierwszy trening");
+    expect(container.innerHTML).not.toMatch(/NaN/);
+    // rekord bez porównania nie jest „nowy”
+    expect(screen.queryByText("nowy")).not.toBeInTheDocument();
+  });
+
+  it("odczyt: znaczek do poprzedniego treningu i postęp od pierwszego", () => {
+    render(<ExerciseDetail data={dane()} />);
+    expect(odczyt("Szac. 1RM")).toHaveTextContent("84,0");
+    expect(within(odczyt("Szac. 1RM")).getByRole("img", { name: /^−0,5 kg mniej|0,5 kg mniej niż 05.11/ })).toBeInTheDocument();
+    expect(odczyt("Postęp od lutego")).toHaveTextContent("+20");
+  });
+
+  it("historia pokazuje 5 wierszy i rozwija całość", async () => {
+    const history = [1, 2, 3, 4, 5, 6].map((n) =>
+      sesja(`s${n}`, `2026-10-0${n}`, [seriaTreningu(`x${n}`, `s${n}`, WYCISKANIE, 1, 1, 60, 5, true)], n === 6 ? { note: "Po przerwie" } : {}),
+    );
+    render(<ExerciseDetail data={dane({ history })} />);
+    expect(wierszeHistorii()).toHaveLength(5);
+    // pierwszy wiersz (najnowszy) jest rozwinięty: tabela serii, notatka i link do treningu
+    expect(wierszeHistorii()[0]).toHaveAttribute("aria-expanded", "true");
+    expect(wierszeHistorii()[1]).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText(/Po przerwie/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "pokaż trening" })).toHaveAttribute("href", "/sport/trening/s6");
+    await userEvent.click(przycisk("Pokaż wszystkie (6)"));
+    expect(wierszeHistorii()).toHaveLength(6);
+    await userEvent.click(przycisk("Pokaż mniej"));
+    expect(wierszeHistorii()).toHaveLength(5);
+    // drugi wiersz rozwija się i zwija
+    await userEvent.click(wierszeHistorii()[1]);
+    expect(wierszeHistorii()[1]).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(wierszeHistorii()[0]);
+    expect(wierszeHistorii()[0]).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("rozgrzewka widać w historii jako R, a rekordów nie liczy", async () => {
+    const w = { ...seriaTreningu("r1", "sa", WYCISKANIE, 1, 1, 100, 5, true), set_type: "W" };
+    const history = [sesja("sa", "2026-11-12", [w, seriaTreningu("r2", "sa", WYCISKANIE, 1, 2, 70, 6, true)])];
+    render(<ExerciseDetail data={dane({ history })} />);
+    expect(wierszeHistorii()[0].closest("tr")).toHaveTextContent("R 100×5");
+    expect(sekcja(/Rekordy/)).not.toHaveTextContent("100");
+  });
+
+  it("rekord ma znaczek „nowy” tylko z ostatniego treningu", () => {
+    const { unmount } = render(<ExerciseDetail data={dane()} />);
+    expect(screen.queryByText("nowy")).not.toBeInTheDocument();
+    unmount();
+    const d = dane();
+    const history = [...d.history, sesja("sf", "2026-11-18", [seriaTreningu("f1", "sf", WYCISKANIE, 1, 1, 100, 5, true)])];
+    render(<ExerciseDetail data={{ ...d, history }} />);
+    expect(within(sekcja(/Rekordy/)).getAllByText("nowy").length).toBeGreaterThan(0);
   });
 
   it("niedokończony trening nie liczy się nigdzie", () => {
     const d = dane();
-    const history = [...d.history, { ...sesja("sz", "2026-11-19", [seriaTreningu("z1", "sz", WYCISKANIE, 1, 1, 100, 5, true)]), completed: false }];
+    const history = [...d.history, sesja("sz", "2026-11-19", [seriaTreningu("z1", "sz", WYCISKANIE, 1, 1, 100, 5, true)], { completed: false })];
     render(<ExerciseDetail data={{ ...d, history }} />);
-    expect(wierszeHistorii().some((w) => w.textContent?.includes("19.11"))).toBe(false);
-    expect(sekcja("Rekordy")).not.toHaveTextContent("100");
+    expect(wierszeHistorii()).toHaveLength(5);
+    expect(sekcja(/Rekordy/)).not.toHaveTextContent("100");
   });
 
-  it("„Zmień nazwę” zapisuje nową nazwę i odświeża stronę", async () => {
-    const user = userEvent.setup();
-    render(<ExerciseDetail data={dane()} />);
-    await user.click(screen.getByRole("button", { name: "Zmień nazwę" }));
-    const pole = screen.getByRole("textbox", { name: "Nazwa ćwiczenia" });
-    expect(pole).toHaveValue("Wyciskanie na ławce");
-    // „Anuluj” bez ramki (ghost, .btng z makiet), na telefonie 44 px
-    expect(screen.getByRole("button", { name: "Anuluj" })).toHaveClass(
-      "border-transparent",
-      "bg-transparent",
-      "hover:bg-accent",
-    );
-    await user.clear(pole);
-    await user.type(pole, "Wyciskanie sztangi");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    expect(renameExercise).toHaveBeenCalledWith(
-      WYCISKANIE,
-      "Wyciskanie sztangi",
-    );
-    expect(refresh).toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  it("numeracja prawej kolumny idzie dalej po lewej, także przy pustej historii", () => {
+    const next = { date: "2026-11-26", startMin: 900, title: "Push", sessionId: null, templateId: "t1" } as ExerciseData["next"];
+    const { unmount } = render(<ExerciseDetail data={dane({ next })} />);
+    expect(sekcja(/Historia/)).toHaveTextContent(":: 03");
+    expect(sekcja(/Następny trening/)).toHaveTextContent(":: 04");
+    expect(sekcja(/Rekordy/)).toHaveTextContent(":: 05");
+    expect(sekcja(/Jak liczymy/)).toHaveTextContent(":: 06");
+    unmount();
+    render(<ExerciseDetail data={dane({ next, history: [] })} />);
+    expect(sekcja(/Historia/)).toHaveTextContent(":: 02");
+    expect(sekcja(/Następny trening/)).toHaveTextContent(":: 03");
   });
 
-  it("„Zmień nazwę” pokazuje błąd duplikatu i zostawia okno otwarte", async () => {
-    const user = userEvent.setup();
-    renameExercise.mockResolvedValue({
-      ok: false,
-      message: "Masz już ćwiczenie o tej nazwie.",
-    });
-    render(<ExerciseDetail data={dane()} />);
-    await user.click(screen.getByRole("button", { name: "Zmień nazwę" }));
-    const pole = screen.getByRole("textbox", { name: "Nazwa ćwiczenia" });
-    await user.clear(pole);
-    await user.type(pole, "Przysiad");
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    expect(
-      await screen.findByText("Masz już ćwiczenie o tej nazwie."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(refresh).not.toHaveBeenCalled();
+  it("trwający trening ma plakietkę „trwa”", () => {
+    const next = { date: "2026-11-19", startMin: 900, title: "Push", sessionId: "s9", templateId: "t1" } as ExerciseData["next"];
+    render(<ExerciseDetail data={dane({ next, nextLive: true })} />);
+    expect(sekcja(/Następny trening/)).toHaveTextContent("trwa");
+    expect(sekcja(/Następny trening/)).not.toHaveTextContent("zaplanowany");
   });
 
-  it("wyjątek przy zapisie pokazuje komunikat o błędzie zapisu", async () => {
-    const user = userEvent.setup();
-    renameExercise.mockRejectedValue(new Error("sieć"));
-    render(<ExerciseDetail data={dane()} />);
-    await user.click(screen.getByRole("button", { name: "Zmień nazwę" }));
-    await user.type(
-      screen.getByRole("textbox", { name: "Nazwa ćwiczenia" }),
-      "x",
-    );
-    await user.click(screen.getByRole("button", { name: "Zapisz" }));
-    expect(
-      await screen.findByText("Nie udało się zapisać. Spróbuj ponownie."),
-    ).toBeInTheDocument();
-    expect(refresh).not.toHaveBeenCalled();
+  it("zmiana zaokrąglona do zera nie ma znaku ani znaczka", () => {
+    const history = [
+      sesja("sa", "2026-11-05", [seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, 70, 6, true)]),
+      sesja("sb", "2026-11-12", [seriaTreningu("b1", "sb", WYCISKANIE, 1, 1, 70, 6, true)]),
+    ];
+    const { container } = render(<ExerciseDetail data={dane({ history })} />);
+    expect(screen.getByTestId("zmiana-wykresu")).toHaveTextContent("bez zmian od 05.11");
+    expect(container.textContent).not.toMatch(/\+0,0|\+0 /);
+    expect(within(odczyt("Szac. 1RM")).getByRole("img", { name: /Tyle samo/ })).toBeInTheDocument();
   });
 
-  it("Enter w trakcie zapisu nie wysyła drugiego żądania", async () => {
-    const user = userEvent.setup();
-    let koniec: (v: { ok: true }) => void = () => {};
-    renameExercise.mockReturnValue(
-      new Promise((r) => {
-        koniec = r;
-      }),
-    );
-    render(<ExerciseDetail data={dane()} />);
-    await user.click(screen.getByRole("button", { name: "Zmień nazwę" }));
-    const pole = screen.getByRole("textbox", { name: "Nazwa ćwiczenia" });
-    await user.type(pole, "x{Enter}{Enter}");
-    expect(renameExercise).toHaveBeenCalledTimes(1);
-    koniec({ ok: true });
+  it("najwięcej powtórzeń: przy remisie cięższa seria", () => {
+    const history = [
+      sesja("sa", "2026-08-20", [seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, 57.5, 6, true)]),
+      sesja("sb", "2026-11-12", [seriaTreningu("b1", "sb", WYCISKANIE, 1, 1, 70, 6, true)]),
+    ];
+    render(<ExerciseDetail data={dane({ history })} />);
+    expect(sekcja(/Rekordy/)).toHaveTextContent("Najwięcej powtórzeń70 × 6nowy12.11");
+  });
+
+  it("rozgrzewka w tabeli serii ma „—” w objętości", () => {
+    const w = { ...seriaTreningu("r1", "sa", WYCISKANIE, 1, 1, 100, 5, true), set_type: "W" };
+    render(<ExerciseDetail data={dane({ history: [sesja("sa", "2026-11-12", [w, seriaTreningu("r2", "sa", WYCISKANIE, 1, 2, 70, 6, true)])] })} />);
+    expect(screen.getByText("100 kg").closest("tr")).toHaveTextContent("R100 kg5—");
+  });
+
+  it("nagłówkowy „Zapisz trening” otwiera wpis z szablonu tego ćwiczenia", async () => {
+    openGymLog.mockResolvedValue({ ok: true, id: "nowy" });
+    render(<ExerciseDetail data={dane({ templateId: "t1" })} />);
+    await userEvent.click(przycisk("Zapisz trening"));
+    expect(openGymLog).toHaveBeenCalledWith({ date: "2026-11-19", templateId: "t1" });
+  });
+
+  it("bez treningów: spokojny pusty stan z „Zapisz trening”", async () => {
+    openGymLog.mockResolvedValue({ ok: true, id: "nowy" });
+    const { container } = render(<ExerciseDetail data={dane({ history: [] })} />);
+    expect(container.innerHTML).not.toMatch(/NaN/);
+    expect(screen.queryByTestId("liczba-wykresu")).not.toBeInTheDocument();
+    await userEvent.click(przycisk("Zapisz trening"));
+    expect(openGymLog).toHaveBeenCalledWith({ date: "2026-11-19" });
+    expect(push).toHaveBeenCalledWith("/sport/trening/nowy");
   });
 });
 
-describe("ExerciseDetail — „Z masą ciała”", () => {
-  // Pompki z masą ciała przy wadze 72: A mc×12 (1RM 101) · B mc + 5×10 (77 → 102,5, REKORD)
-  const zMasaCiala = (weightKg: number | null = 72): ExerciseData => {
-    const d = dane({
-      history: [
-        sesja("sa", "2026-11-05", [
-          seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, null, 12, true),
-        ]),
-        sesja("sb", "2026-11-12", [
-          seriaTreningu("b1", "sb", WYCISKANIE, 1, 1, 5, 10, true),
-        ]),
-      ],
-    });
-    return {
-      ...d,
-      profile: { ...d.profile, weightKg },
-      exercise: { ...d.exercise, bodyweight: true },
-    };
+describe("ExerciseDetail: rodzaje ćwiczeń", () => {
+  const z = (kind: string, bodyweight: boolean, history: SessionSets[], profil: Partial<ExerciseData["profile"]> = {}) => {
+    const d = dane();
+    return { ...d, history, profile: { ...d.profile, ...profil }, exercise: { ...d.exercise, kind, bodyweight } };
   };
 
+  it("masa ciała: tylko powtórzenia, bez kilogramów, 1RM i przełącznika", () => {
+    const history = [
+      sesja("sa", "2026-11-05", [seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, null, 10, true)]),
+      sesja("sb", "2026-11-12", [seriaTreningu("b1", "sb", WYCISKANIE, 1, 1, null, 12, true)]),
+    ];
+    const { container } = render(<ExerciseDetail data={z("bw", true, history)} />);
+    expect(odczyt("Najwięcej powtórzeń")).toHaveTextContent("12powt.");
+    expect(screen.queryByRole("group", { name: "Szac. 1RM" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Szac. 1RM" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Jak liczymy 1RM/)).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\bkg\b|NaN/);
+  });
+
+  it("czas i dystans mają własne miary", async () => {
+    const czas = [sesja("sa", "2026-11-12", [{ ...seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, null, null, true), duration_s: 75 }])];
+    const { unmount } = render(<ExerciseDetail data={z("dur", false, czas)} />);
+    expect(odczyt("Najdłuższa seria")).toHaveTextContent("01:15");
+    expect(screen.getByRole("button", { name: "Łączny czas" })).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    unmount();
+    const dyst = [sesja("sa", "2026-11-12", [{ ...seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, null, null, true), distance_km: 5, duration_s: 1500 }])];
+    render(<ExerciseDetail data={z("dist", false, dyst)} />);
+    expect(odczyt("Najdłuższy dystans")).toHaveTextContent("5km");
+    expect(screen.getByRole("button", { name: "Dystans" })).toBeInTheDocument();
+  });
+
+  it("masa ciała z obciążeniem bez wagi w profilu: wskazówka z linkiem do profilu, bez NaN", () => {
+    const history = [sesja("sa", "2026-11-12", [seriaTreningu("a1", "sa", WYCISKANIE, 1, 1, 10, 8, true)])];
+    const { container } = render(<ExerciseDetail data={z("wbw", true, history, { weightKg: null })} />);
+    expect(screen.getByRole("link", { name: "profilu" })).toHaveAttribute("href", "/ustawienia/ogolne");
+    expect(screen.queryByRole("group", { name: "Szac. 1RM" })).not.toBeInTheDocument();
+    expect(odczyt("Najwięcej powtórzeń")).toHaveTextContent("8");
+    expect(container.innerHTML).not.toMatch(/NaN/);
+  });
+});
+
+describe("ExerciseDetail: „Z masą ciała”", () => {
   it("przełącznik pokazuje flagę ćwiczenia", () => {
     render(<ExerciseDetail data={dane()} />);
-    expect(
-      screen.getByRole("switch", { name: "Z masą ciała" }),
-    ).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("switch", { name: "Z masą ciała" })).toHaveAttribute("aria-checked", "false");
   });
 
-  it("liczby i rekordy liczą wagę z profilu + dociążenie", () => {
-    render(<ExerciseDetail data={zMasaCiala()} />);
-    expect(screen.getByRole("switch", { name: "Z masą ciała" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByText("z masą ciała")).toBeInTheDocument();
-    expect(sekcja("Rekordy")).toHaveTextContent("Szacowany 1RMnowy102,5 kg");
-    expect(sekcja("Rekordy")).toHaveTextContent("mc + 5 × 10");
-    expect(sekcja("Rekordy")).toHaveTextContent("mc × 12");
-  });
-
-  it("bez wagi w profilu nie ma 1RM", () => {
-    render(<ExerciseDetail data={zMasaCiala(null)} />);
-    expect(liczba("Szac. 1RM")).toHaveTextContent("—");
-    expect(sekcja("Rekordy")).not.toHaveTextContent("Szacowany 1RM");
-  });
-
-  it("włączenie zmienia się od razu i zapisuje flagę", async () => {
+  it("Z masą ciała przelicza 1RM i zapisuje ustawienie", async () => {
     render(<ExerciseDetail data={dane()} />);
-    const sw = screen.getByRole("switch", { name: "Z masą ciała" });
-    await userEvent.click(sw);
-    expect(sw).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("liczba-wykresu")).toHaveTextContent("84,0");
+    await userEvent.click(screen.getByRole("switch", { name: "Z masą ciała" }));
+    // D: (72 + 70) × (1 + 6/30) = 170,5; wykres, odczyt i podtytuł liczą z wagą z profilu (licznik odczytu dochodzi do wartości z animacją)
+    expect(screen.getByTestId("liczba-wykresu")).toHaveTextContent("170,5");
+    expect(odczyt("Szac. 1RM")).toHaveTextContent("z serii +70 × 6");
+    expect(screen.getByText(/liczone z masą ciała \(72 kg\)/)).toBeInTheDocument();
     expect(setExerciseBodyweight).toHaveBeenCalledWith(WYCISKANIE, true);
     expect(refresh).toHaveBeenCalled();
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it("błąd zapisu cofa przełącznik i pokazuje toast", async () => {
-    setExerciseBodyweight.mockResolvedValue({
-      ok: false,
-      message: "Nie znaleziono ćwiczenia.",
-    });
+  it("klik w napis też przełącza", async () => {
+    render(<ExerciseDetail data={dane()} />);
+    await userEvent.click(screen.getByText("Z masą ciała"));
+    expect(setExerciseBodyweight).toHaveBeenCalledWith(WYCISKANIE, true);
+  });
+
+  it("błąd zapisu cofa przełącznik i liczby, i pokazuje toast", async () => {
+    setExerciseBodyweight.mockResolvedValue({ ok: false, message: "Nie znaleziono ćwiczenia." });
     render(<ExerciseDetail data={dane()} />);
     const sw = screen.getByRole("switch", { name: "Z masą ciała" });
     await userEvent.click(sw);
     expect(sw).toHaveAttribute("aria-checked", "false");
-    expect(toastError).toHaveBeenCalledWith(
-      "Nie udało się zapisać. Spróbuj ponownie.",
-    );
+    expect(screen.getByTestId("liczba-wykresu")).toHaveTextContent("84,0");
+    expect(toastError).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie.");
   });
 
   it("wyjątek akcji też cofa przełącznik", async () => {
     setExerciseBodyweight.mockRejectedValue(new Error("sieć"));
-    render(<ExerciseDetail data={zMasaCiala()} />);
+    render(<ExerciseDetail data={dane()} />);
     const sw = screen.getByRole("switch", { name: "Z masą ciała" });
     await userEvent.click(sw);
-    expect(setExerciseBodyweight).toHaveBeenCalledWith(WYCISKANIE, false);
-    expect(sw).toHaveAttribute("aria-checked", "true");
+    expect(sw).toHaveAttribute("aria-checked", "false");
     expect(toastError).toHaveBeenCalled();
   });
 
-  it("drugie kliknięcie w trakcie zapisu jest ignorowane, a klik w napis też przełącza", async () => {
+  it("drugie kliknięcie w trakcie zapisu jest ignorowane", async () => {
     let zakoncz: (v: { ok: true }) => void = () => {};
-    setExerciseBodyweight.mockImplementationOnce(
-      () => new Promise((r) => (zakoncz = r)),
-    );
+    setExerciseBodyweight.mockImplementationOnce(() => new Promise((r) => (zakoncz = r)));
     render(<ExerciseDetail data={dane()} />);
     const sw = screen.getByRole("switch", { name: "Z masą ciała" });
     await userEvent.click(sw);
@@ -371,9 +347,88 @@ describe("ExerciseDetail — „Z masą ciała”", () => {
     expect(setExerciseBodyweight).toHaveBeenCalledTimes(1);
     expect(sw).toHaveAttribute("aria-checked", "true");
     zakoncz({ ok: true });
-    await screen.findByRole("switch", { name: "Z masą ciała" });
-    setExerciseBodyweight.mockResolvedValue({ ok: true });
-    await userEvent.click(screen.getByText("Z masą ciała"));
-    expect(setExerciseBodyweight).toHaveBeenLastCalledWith(WYCISKANIE, false);
+  });
+});
+
+describe("ExerciseDetail: następny trening", () => {
+  const wystapienie = { date: "2026-11-26", startMin: 900, title: "Push", sessionId: null, templateId: "t1" } as ExerciseData["next"];
+
+  it("wystąpienie szablonu: cel i „Zapisz trening” otwiera wpis tego szablonu", async () => {
+    openGymLog.mockResolvedValue({ ok: true, id: "nowy" });
+    render(<ExerciseDetail data={dane({ next: wystapienie })} />);
+    // Ostatnio 70 × 6 w zakresie 5–8 → +1 powtórzenie
+    expect(screen.getByTestId("cel")).toHaveTextContent("70 × 7");
+    expect(screen.getByTestId("cel")).toHaveTextContent("ostatnio 70 × 6 · +1 powtórzenie");
+    await userEvent.click(within(sekcja(/Następny trening/)).getByRole("button", { name: "Zapisz trening" }));
+    expect(openGymLog).toHaveBeenCalledWith({ date: "2026-11-26", start: "15:00", templateId: "t1", occurrenceDate: "2026-11-26" });
+    expect(push).toHaveBeenCalledWith("/sport/trening/nowy");
+  });
+
+  it("istniejąca sesja: link do jej wpisu", () => {
+    render(<ExerciseDetail data={dane({ next: { ...wystapienie!, sessionId: "s9" } })} />);
+    expect(within(sekcja(/Następny trening/)).getByRole("link", { name: "Zapisz trening" })).toHaveAttribute("href", "/sport/trening/s9");
+    expect(openGymLog).not.toHaveBeenCalled();
+  });
+
+  it("błąd otwarcia wpisu pokazuje toast i odblokowuje przycisk", async () => {
+    openGymLog.mockResolvedValue({ ok: false, message: "Nie znaleziono szablonu." });
+    render(<ExerciseDetail data={dane({ next: wystapienie })} />);
+    const b = within(sekcja(/Następny trening/)).getByRole("button", { name: "Zapisz trening" });
+    await userEvent.click(b);
+    expect(toastError).toHaveBeenCalledWith("Nie znaleziono szablonu.");
+    expect(push).not.toHaveBeenCalled();
+    expect(b).toBeEnabled();
+  });
+
+  it("bez zaplanowanego treningu nie ma karty", () => {
+    render(<ExerciseDetail data={dane()} />);
+    expect(screen.queryByRole("region", { name: /Następny trening/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("ExerciseDetail: „Zmień nazwę”", () => {
+  const otworz = async () => {
+    const user = userEvent.setup();
+    render(<ExerciseDetail data={dane()} />);
+    await user.click(przycisk("Zmień nazwę"));
+    return { user, pole: screen.getByRole("textbox", { name: "Nazwa ćwiczenia" }) };
+  };
+
+  it("zapisuje nową nazwę i odświeża stronę", async () => {
+    const { user, pole } = await otworz();
+    expect(pole).toHaveValue("Wyciskanie na ławce");
+    await user.clear(pole);
+    await user.type(pole, "Wyciskanie sztangi");
+    await user.click(przycisk("Zapisz"));
+    expect(renameExercise).toHaveBeenCalledWith(WYCISKANIE, "Wyciskanie sztangi");
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("zajęta nazwa: błąd przy polu, okno zostaje", async () => {
+    renameExercise.mockResolvedValue({ ok: false, message: "Masz już ćwiczenie o tej nazwie." });
+    const { user, pole } = await otworz();
+    await user.clear(pole);
+    await user.type(pole, "Przysiad");
+    await user.click(przycisk("Zapisz"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Masz już ćwiczenie o tej nazwie.");
+    expect(pole).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("wyjątek przy zapisie pokazuje komunikat o błędzie zapisu", async () => {
+    renameExercise.mockRejectedValue(new Error("sieć"));
+    const { user, pole } = await otworz();
+    await user.type(pole, "x");
+    await user.click(przycisk("Zapisz"));
+    expect(await screen.findByText("Nie udało się zapisać. Spróbuj ponownie.")).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("Enter w trakcie zapisu nie wysyła drugiego żądania", async () => {
+    renameExercise.mockReturnValue(new Promise(() => {}));
+    const { user, pole } = await otworz();
+    await user.type(pole, "x{Enter}{Enter}");
+    expect(renameExercise).toHaveBeenCalledTimes(1);
   });
 });

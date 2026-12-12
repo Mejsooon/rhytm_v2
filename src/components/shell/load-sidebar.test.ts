@@ -6,7 +6,7 @@ const { loadCalendar, expandOccurrences } = vi.hoisted(() => ({
   loadCalendar: vi.fn(),
   expandOccurrences: vi.fn(),
 }));
-vi.mock("@/features/calendar/load-calendar", () => ({ loadCalendar }));
+vi.mock("@/features/calendar/load-calendar", async (oryginal) => ({ ...(await oryginal<object>()), loadCalendar }));
 vi.mock("@/features/calendar/occurrences", () => ({ expandOccurrences }));
 
 import { loadSidebar } from "./load-sidebar";
@@ -46,7 +46,7 @@ describe("loadSidebar", () => {
 
   it("nowe konto: bez liczników i bez przypiętych nawyków (zera ukryte)", async () => {
     const wynik = await loadSidebar(baza({}) as never, "u1", TERAZ);
-    expect(wynik).toEqual({ counts: {}, pinned: [], hasHabits: false, today: "2026-12-03" });
+    expect(wynik).toEqual({ counts: {}, pinned: [], habits: [], today: "2026-12-03" });
   });
 
   it("„dziś” i tydzień liczy w strefie profilu", async () => {
@@ -81,6 +81,28 @@ describe("loadSidebar", () => {
     expect(expandOccurrences).toHaveBeenCalledWith([], [], "2026-12-03", "2026-12-03");
     expect(counts.kalendarz).toBe(3);
     expect(counts.sport).toBe(2);
+  });
+
+  it("licznik Sportu w pasku nie liczy niezrobionych", async () => {
+    const trening = (date: string, startMin: number, reszta: Record<string, unknown> = {}) => ({
+      date,
+      startMin,
+      durationMin: 60,
+      planned: true,
+      ...reszta,
+    });
+    loadCalendar.mockResolvedValue({
+      blocks: [],
+      exceptions: [],
+      sport: [
+        trening("2026-12-03", 18 * 60), // zaplanowany
+        trening("2026-12-03", 6 * 60, { skippedAt: "2026-12-03T10:00:00Z" }), // pominięty dziś
+        trening("2026-12-02", 18 * 60), // wczoraj, niezrobiony
+        trening("2026-12-05", 18 * 60, { skippedAt: "2026-12-03T10:00:00Z" }),
+      ],
+    });
+    const { counts } = await loadSidebar(baza({}) as never, "u1", TERAZ);
+    expect(counts.sport).toBe(1);
   });
 
   it("Nawyki = zrobione/należne dziś; nawyk z archiwum się nie liczy", async () => {
@@ -163,7 +185,7 @@ describe("loadSidebar", () => {
   });
 
   it("bez przypiętych, z aktywnymi nawykami: pinned [] i hasHabits true", async () => {
-    const { pinned, hasHabits } = await loadSidebar(
+    const { pinned, habits } = await loadSidebar(
       baza({
         habits: fakeTable({ data: [nawyk("a", "Woda")] }),
         habit_schedules: fakeTable({ data: [wersja("a", "daily")] }),
@@ -172,7 +194,7 @@ describe("loadSidebar", () => {
       TERAZ,
     );
     expect(pinned).toEqual([]);
-    expect(hasHabits).toBe(true);
+    expect(habits).toEqual([{ id: "a", name: "Woda", pinned: false, doneToday: false, scheduledToday: true }]);
   });
 
   it("Subskrypcje = aktywne wiersze, Hasła = liczba wpisów (tabele stron systemowych)", async () => {
@@ -215,7 +237,7 @@ describe("loadSidebar", () => {
 
   it("błąd odczytu chowa tylko swój licznik", async () => {
     loadCalendar.mockRejectedValue(new Error("x"));
-    const { counts, pinned } = await loadSidebar(
+    const { counts, pinned, habits } = await loadSidebar(
       baza({
         habits: fakeTable({ error: { message: "x" } }),
         pages: fakeTable({ data: [{ id: "p", template_key: "passwords" }] }),
@@ -227,5 +249,7 @@ describe("loadSidebar", () => {
     );
     expect(counts).toEqual({ hasla: 1 });
     expect(pinned).toEqual([]);
+    // błąd odczytu to nie „brak nawyków”
+    expect(habits).toBeNull();
   });
 });

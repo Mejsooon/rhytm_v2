@@ -783,6 +783,18 @@ a.mit{text-decoration:none;color:#18181b}
 .sb-pc svg{width:12px;height:12px}
 .sb-pc svg path{stroke-width:2}
 .sb-ps{font-weight:500;color:#52525b !important;font-size:11.5px}
+/* „+” przy Przypiętych nawykach: lista z ptaszkami, klik przypina albo odpina (jak na Dziś) */
+.sb-pw{position:relative;height:0;margin-bottom:-2px}
+.sb-pv{position:fixed;inset:0;z-index:39}
+.sb-pm{position:absolute;z-index:40;top:2px;left:8px;right:8px;display:flex;flex-direction:column;padding:4px;border:1px solid var(--bd);border-radius:8px;background:#fff;box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1)}
+.sb-pm.in{animation:sbpm .16s cubic-bezier(.16,1,.3,1) both}
+@keyframes sbpm{from{opacity:0;transform:translateY(-4px) scale(.97)}to{opacity:1;transform:none}}
+.sb-pm button{display:flex;align-items:center;justify-content:space-between;gap:12px;height:32px;padding:0 8px;border:0;border-radius:4px;background:none;font:inherit;font-size:13px;color:#18181b;text-align:left;cursor:pointer}
+.sb-pm button:hover,.sb-pm button:focus-visible{background:rgba(0,0,0,.04);outline:none}
+.sb-pm button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-pm svg{flex:none;color:#3f7350;visibility:hidden}
+.sb-pm [aria-checked="true"] svg{visibility:visible}
+@media (prefers-reduced-motion:reduce){.sb-pm.in{animation:none}}
 .sb-u{border-top-color:var(--bd)}
 /* ===== Nawyki i sen w stylu przyrządu (Rhytm Data Design) ===== */
 .page{max-width:1240px}
@@ -911,9 +923,10 @@ a.mit{text-decoration:none;color:#18181b}
     <a href="CMSport.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>Sport<span class="sb-c">2</span></a>
     <a href="CMHabits.dc.html" class="sb-i" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Nawyki i sen<span class="sb-c">{{doneN}}/{{dueN}}</span></a>
     <!-- Przypięte nawyki: SidebarGroup + SidebarMenuSub (shadcn) -->
-    <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">{{pinDone}}</span></div>
+    <div class="sb-g">Przypięte nawyki<span class="sb-c num" style="margin-right: 4px">{{pinDone}}</span><button type="button" aria-label="Przypnij nawyk" title="Przypnij nawyk" aria-haspopup="menu" aria-expanded="{{pmE}}" onClick="{{pmTog}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+    <sc-if value="{{pmOn}}" hint-placeholder-val="{{false}}"><div class="sb-pv" aria-hidden="true" onClick="{{pmX}}"></div><div class="sb-pw"><div class="{{pmC}}" role="menu" aria-label="Przypięte nawyki"><sc-for list="{{pmL}}" as="h" hint-placeholder-count="6"><button type="button" role="menuitemcheckbox" aria-checked="{{h.p}}" onClick="{{h.go}}"><span>{{h.t}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></sc-for></div></div></sc-if>
     <sc-for list="{{pinL}}" as="p" hint-placeholder-count="3"><div class="sb-p"><button type="button" class="sb-pc" role="checkbox" aria-checked="{{p.p}}" aria-disabled="{{p.offA}}" aria-label="{{p.lbl}}" onClick="{{p.tog}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button><a href="CMHabitDetail.dc.html" class="sb-pn">{{p.t}}</a><span class="sb-ps num" style="{{p.flS}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3 0 1.38.5 2.5 2.5 2.5z"/></svg>{{p.s}}</span></div></sc-for>
-    <sc-if value="{{noPins}}" hint-placeholder-val="{{false}}"><p class="xs mut sb-pe">Przypnij nawyk z menu ⋯ w tabeli, żeby odhaczać go stąd.</p></sc-if>
+    <sc-if value="{{noPins}}" hint-placeholder-val="{{false}}"><p class="xs mut sb-pe">Przypnij nawyk przez „+” albo z menu ⋯ w tabeli, żeby odhaczać go stąd.</p></sc-if>
     <div class="sb-g">Moduły<button type="button" aria-label="Dodaj moduł"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
     <a href="CMMoney.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Pieniądze<span class="sb-c">12</span></a>
     <a href="CMPasswords.dc.html" class="sb-i"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Hasła</a>
@@ -1184,9 +1197,9 @@ class Component extends DCLogic {
     });
   }
   _cuStop() { if (this._cuRuns) { this._cuRuns.forEach((r) => cancelAnimationFrame(r.id)); this._cuRuns.clear(); } }
-  componentWillUnmount() { this._cuStop(); }
+  componentWillUnmount() { this._cuStop(); if (this._pinEsc) document.removeEventListener('keydown', this._pinEsc); }
   componentDidUpdate() { this._cuRun(); }
-  componentDidMount() { this._cuRun(); }
+  componentDidMount() { this._cuRun(); this._pinEsc = (e) => { if (e.key === 'Escape' && (this.state || {}).pinO) this.setState({ pinO: false }); }; document.addEventListener('keydown', this._pinEsc); }
   renderVals() {
     // nowy układ (Rhytm Data Design): odczyt sześciu liczb z danych starego ekranu
     const v = this.renderVals0();
@@ -1496,6 +1509,9 @@ class Component extends DCLogic {
         tog: () => h[5] && set({ done: Object.assign({}, done, { [h[0]]: !d }), toast: (d ? 'Cofnięto „' : 'Odhaczono „') + h[1] + '”', canUndo: true, last: snap }) }; }),
       pinDone: (() => { const p = vis.filter((h) => pins[h[0]] && h[5]); return p.filter(isDone).length + '/' + p.length; })(),
       noPins: !vis.some((h) => pins[h[0]]),
+      pmOn: !!st.pinO, pmE: st.pinO ? 'true' : 'false', pmTog: () => vis.length ? set({ pinO: !st.pinO, pinAt: Date.now(), menu: null, pop: null }) : openAdd(), pmX: () => set({ pinO: false }),
+      pmC: 'sb-pm' + (st.pinAt && Date.now() - st.pinAt < 200 ? ' in' : ''),
+      pmL: vis.map((h) => ({ t: h[1], p: pins[h[0]] ? 'true' : 'false', go: () => set({ pins: Object.assign({}, pins, { [h[0]]: !pins[h[0]] }) }) })),
       hdOn: dlg === 'habit', sdOn: dlg === 'sleep', HD: HDv, SD: SDv, LN,
       closeDlg: () => set({ dlg: null, editId: null }), dlgKey: (e) => { if (e && e.key === 'Escape') set({ dlg: null, editId: null }); },
       isEmpty: isEmptyP, notEmpty: !isEmptyP,

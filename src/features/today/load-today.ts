@@ -218,11 +218,12 @@ export async function loadToday(
   }
 
   // Czy cokolwiek takiego istnieje (same liczniki, bez wierszy)
-  const ile = (tabela: "blocks" | "sport_sessions" | "sleep_logs" | "push_subscriptions") =>
+  const ile = (tabela: "blocks" | "sleep_logs" | "push_subscriptions") =>
     supabase.from(tabela).select("user_id", { count: "exact", head: true }).eq("user_id", userId);
   const liczniki = await Promise.all([
     ile("blocks"),
-    ile("sport_sessions"),
+    // Niezapisany wpis siłowni to jeszcze nie trening
+    supabase.from("sport_sessions").select("user_id", { count: "exact", head: true }).eq("user_id", userId).eq("draft", false),
     ile("sleep_logs"),
     ile("push_subscriptions"),
     supabase

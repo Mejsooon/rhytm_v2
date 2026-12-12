@@ -524,3 +524,19 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 
 - Aplikacja: `getVault` (akcja serwera z `VaultProvider`) leci przy każdym wczytaniu strony, a Next wysyła akcje po kolei, więc pierwszy zapis po wejściu czeka na odczyt sejfu. Odświeżenie albo zamknięcie karty w tym krótkim oknie gubi zapis, choć ekran już go pokazuje. Pomysł: czytać sejf przez trasę GET zamiast akcji.
 - `shell.spec.ts:78` padł raz na 4 powtórzenia: Ctrl+\ naciśnięte zaraz po odświeżeniu nic nie zrobiło. Prawdopodobnie skrót wysłany przed hydratacją (niesprawdzone); podobny test Ctrl+Shift+K w `today.spec.ts` ponawia skrót do skutku.
+
+## Sport (12.12, `feat/sport-data-design`)
+
+- Powiadomienie o 8:00 może objąć szkic wpisu z tego samego dnia.
+- Wąskie okno przy kasowaniu pustego szkicu w drugiej karcie oraz w `switchDraftTemplate` i `cancelGymLog` (sprawdzenie, potem kasowanie): seria wpisana w tej chwili przepadnie; funkcja w bazie, gdy to się zdarzy.
+- Podwójny klik w „niezrobiony” nadpisałby powód na serwerze (ekran blokuje przycisk).
+- Odświeżenie strony wpisu gubi niezapisaną datę, start, czas trwania i notatkę (serie nie).
+- Ponowienie „Zapisz jako szablon” po zerwanym połączeniu może dać drugi szablon.
+- Ponowne dodanie ćwiczenia w 6 s po usunięciu jego ostatniej serii, gdy dodanie nowej się nie uda.
+- „Anuluj” planu bez szablonu i bez wpisanych serii nie ostrzega o usuniętych ćwiczeniach.
+- „Anuluj” na skopiowanym treningu odtwarza ćwiczenia z szablonu, nie z kopii.
+- Pusty szkic użyty ponownie po edycji szablonu ma jeszcze stare ćwiczenia (`openGymLog`).
+- Kruchy test `today/readouts.test.tsx`; kolory na sztywno w siatkach Kalendarza; podwójny komparator kolejki w `sport-side`.
+- Statystyki biegu: podpisy osi i słupków cyframi mono zamiast Inter z makiety; karta odczytu niższa o 6 px.
+- Tytuły 44 px (Sport, Dziś, Kalendarz) są szersze niż w makietach: `DM_Sans` w `src/app/layout.tsx` nie ma osi `opsz`, której używa kanwa. Zmiana dotknie wszystkich ekranów naraz.
+- `chart`, `select`, `empty` i `contribution-graph` w `src/components/ui` nie mają użytkownika poza testem (sprzed Sportu).

@@ -8,6 +8,7 @@ import {
   WYCISKANIE,
 } from "./sport-test-data";
 
+export const SZABLON_PULL = "c1000000-0000-4000-8000-000000000002";
 export const SESJA = "a1000000-0000-4000-8000-000000000019";
 
 export const seriaTreningu = (
@@ -34,16 +35,16 @@ export const seriaTreningu = (
   distance_km: null,
 });
 
-// Wyciskanie: 70×6 ✓, 70×6 ✓, 72,5×5 ✓, 72,5×4; pompki na poręczach: mc×12, mc×10.
+// Wyciskanie: 70×6, 70×6, 72,5×5 i pusta; pompki na poręczach: dwie puste.
 // Poprzednio (czw 12.11) wyciskanie maks. 70 kg → REKORD na 72,5 i „+2,5 kg vs ostatnio”.
 export function daneTreningu(zmiany: Partial<WorkoutData> = {}): WorkoutData {
   const sets = [
     seriaTreningu("w1", SESJA, WYCISKANIE, 1, 1, 70, 6, true),
     seriaTreningu("w2", SESJA, WYCISKANIE, 1, 2, 70, 6, true),
     seriaTreningu("w3", SESJA, WYCISKANIE, 1, 3, 72.5, 5, true),
-    seriaTreningu("w4", SESJA, WYCISKANIE, 1, 4, 72.5, 4, false),
-    seriaTreningu("p1", SESJA, POMPKI, 2, 1, null, 12, false),
-    seriaTreningu("p2", SESJA, POMPKI, 2, 2, null, 10, false),
+    seriaTreningu("w4", SESJA, WYCISKANIE, 1, 4, null, null, false),
+    seriaTreningu("p1", SESJA, POMPKI, 2, 1, null, null, false),
+    seriaTreningu("p2", SESJA, POMPKI, 2, 2, null, null, false),
   ];
   return {
     today: "2026-11-19",
@@ -73,8 +74,14 @@ export function daneTreningu(zmiany: Partial<WorkoutData> = {}): WorkoutData {
       difficulty: null,
       started_at: null,
       skipped_at: null,
+      skip_reason: null,
+      draft: false,
     },
     templateName: "Push",
+    templates: [
+      { id: SZABLON_PUSH, name: "Push" },
+      { id: SZABLON_PULL, name: "Pull" },
+    ],
     templateItems: [],
     sets,
     exercises: [
@@ -108,6 +115,7 @@ export function daneTreningu(zmiany: Partial<WorkoutData> = {}): WorkoutData {
         sessionId: SESJA_PUSH,
         startLocal: "2026-11-12T16:00:00",
         title: "Push",
+        templateId: SZABLON_PUSH,
         completed: true,
         sets: [
           seriaTreningu("h1", SESJA_PUSH, WYCISKANIE, 1, 1, 70, 6, true),
@@ -118,29 +126,12 @@ export function daneTreningu(zmiany: Partial<WorkoutData> = {}): WorkoutData {
         sessionId: SESJA,
         startLocal: "2026-11-19T15:00:00",
         title: "Push",
+        templateId: SZABLON_PUSH,
         completed: false,
         sets,
       },
     ],
+    next: null,
     ...zmiany,
   };
-}
-
-// Ten sam trening, ale „Pompki na poręczach” to ćwiczenie z masą ciała: mc×12 ✓, mc + 5×10 ✓.
-// weightKg = waga z profilu (null = brak wagi w profilu).
-export function daneZMasaCiala(weightKg: number | null = 72): WorkoutData {
-  const baza = daneTreningu();
-  return daneTreningu({
-    profile: { ...baza.profile, weightKg },
-    exercises: baza.exercises.map((e) =>
-      e.id === POMPKI ? { ...e, bodyweight: true } : e,
-    ),
-    sets: baza.sets.map((s) =>
-      s.id === "p1"
-        ? { ...s, done: true }
-        : s.id === "p2"
-          ? { ...s, done: true, weight_kg: 5 }
-          : s,
-    ),
-  });
 }

@@ -25,26 +25,21 @@ vi.mock("./load-sport", async (oryginal) => ({ ...(await oryginal<typeof import(
 import {
   addExercise,
   addSet,
-  createGymSession,
-  deleteSession,
-  deleteSet,
+  deleteSets,
   deleteTemplate,
-  finishWorkout,
+  moveExercise,
   planGymSession,
-  removeExercise,
   renameExercise,
   saveRun,
   saveSessionAsTemplate,
   saveTemplate,
   setExerciseBodyweight,
-  skipTemplateOccurrence,
   updateSet,
   copyWorkout,
-  discardWorkout,
   saveExercise,
-  startWorkout,
   updateExercise,
 } from "./actions";
+import { moveSession } from "./session-actions";
 
 const SESJA = "b1000000-0000-4000-8000-000000000001";
 const SZABLON = "c1000000-0000-4000-8000-000000000001";
@@ -52,6 +47,7 @@ const PRZYSIAD = "d1000000-0000-4000-8000-000000000001";
 const MARTWY = "d1000000-0000-4000-8000-000000000002";
 const LAWKA = "d1000000-0000-4000-8000-000000000003";
 const SERIA = "e1000000-0000-4000-8000-000000000001";
+const SERIA2 = "e1000000-0000-4000-8000-000000000002";
 
 type Fake = ReturnType<typeof fakeTable>;
 // Tabela może mieć kolejkę atrap: kolejne from(nazwa) dostają kolejne atrapy (ostatnia zostaje)
@@ -66,6 +62,8 @@ const bieg = {
   difficulty: null as number | null,
   note: "",
   showInCalendar: true,
+  plannedMin: null as number | null,
+  feeling: null,
 };
 
 beforeEach(() => {
@@ -101,23 +99,11 @@ afterEach(() => {
 describe("bez sesji", () => {
   it.each([
     ["saveRun", () => saveRun(bieg)],
-    ["deleteSession", () => deleteSession(SESJA)],
-    [
-      "skipTemplateOccurrence",
-      () => skipTemplateOccurrence(SZABLON, "2026-11-20"),
-    ],
-    [
-      "createGymSession",
-      () => createGymSession({ date: "2026-11-18", start: "17:00" }),
-    ],
     ["addExercise", () => addExercise(SESJA, "Przysiad")],
-    ["updateSet", () => updateSet(SERIA, { done: true })],
+    ["updateSet", () => updateSet(SERIA, { reps: 8 })],
     ["addSet", () => addSet(SESJA, PRZYSIAD)],
-    ["deleteSet", () => deleteSet(SERIA)],
-    ["removeExercise", () => removeExercise(SESJA, PRZYSIAD)],
-    ["finishWorkout", () => finishWorkout(SESJA)],
-    ["startWorkout", () => startWorkout(SESJA)],
-    ["discardWorkout", () => discardWorkout(SESJA)],
+    ["deleteSets", () => deleteSets([SERIA])],
+    ["moveExercise", () => moveExercise(SESJA, PRZYSIAD, MARTWY)],
     ["copyWorkout", () => copyWorkout(SESJA)],
     ["saveExercise", () => saveExercise({ name: "Plank", kind: "dur", group: "", equipment: "" })],
     ["updateExercise", () => updateExercise(PRZYSIAD, { rest_s: 60 })],
@@ -142,6 +128,18 @@ describe("bez sesji", () => {
 });
 
 describe("saveRun", () => {
+  it("zrobiony bieg z jutra jest odrzucony (dziś w strefie profilu), plan na jutro przechodzi", async () => {
+    vi.setSystemTime(new Date("2026-11-18T23:30:00Z")); // w Warszawie już 19.11
+    expect(await saveRun({ ...bieg, date: "2026-11-20", durationS: 3000 })).toEqual({
+      ok: false,
+      message: "Zrobiony trening nie może być w przyszłości.",
+      field: "date",
+    });
+    expect((tables.sport_sessions as Fake).insert).not.toHaveBeenCalled();
+    expect(await saveRun({ ...bieg, date: "2026-11-19", durationS: 3000 })).toMatchObject({ ok: true });
+    expect(await saveRun({ ...bieg, date: "2026-11-20" })).toMatchObject({ ok: true });
+  });
+
   it("bez czasu zapisuje plan: duration_s i kcal null", async () => {
     const w = await saveRun(bieg);
     expect(w).toEqual({ ok: true, id: SESJA });
@@ -214,6 +212,50 @@ describe("saveRun", () => {
       }),
       { onConflict: "session_id" },
     );
+  });
+});
+
+describe("saveRun — koniec, samopoczucie i nieudany zapis", () => {
+  it("wynik biegu ze startem po końcu planu zapisuje nowy koniec", async () => {
+    await saveRun({ ...bieg, id: SESJA, start: "19:30", durationS: 3000, feeling: "great" });
+    expect((tables.sport_sessions as Fake).update).toHaveBeenCalledWith(
+      expect.objectContaining({ start_local: "2026-11-18T19:30:00", end_local: "2026-11-18T20:20:00", skipped_at: null, skip_reason: null }),
+    );
+    expect((tables.runs as Fake).upsert).toHaveBeenCalledWith(expect.objectContaining({ feeling: "great" }), expect.anything());
+  });
+
+  it("plan 8 km w 5:45 ma koniec po 46 minutach", async () => {
+    await saveRun({ ...bieg, distanceKm: 8, plannedMin: 46 });
+    expect((tables.sport_sessions as Fake).insert).toHaveBeenCalledWith(expect.objectContaining({ end_local: "2026-11-18T07:46:00" }));
+  });
+
+  it("plan bez czasu nie ma końca i nie rusza niezrobionego", async () => {
+    tables.sport_sessions = fakeTable({ data: [{ id: SESJA }], single: { start_local: "2026-11-18T07:00:00", end_local: null, completed: false } });
+    await saveRun({ ...bieg, id: SESJA });
+    const zmiany = vi.mocked((tables.sport_sessions as Fake).update).mock.calls[0][0];
+    expect(zmiany.end_local).toBeNull();
+    expect(zmiany).not.toHaveProperty("skipped_at");
+  });
+
+  it("edycja notatki planu zachowuje długość bloku; nowy dzień zdejmuje niezrobiony", async () => {
+    tables.sport_sessions = fakeTable({
+      data: [{ id: SESJA }],
+      single: { start_local: "2026-11-18T18:00:00", end_local: "2026-11-18T19:30:00", completed: false },
+    });
+    await saveRun({ ...bieg, id: SESJA, note: "las" });
+    const t = tables.sport_sessions as Fake;
+    expect(t.update).toHaveBeenLastCalledWith(expect.objectContaining({ start_local: "2026-11-18T07:00:00", end_local: "2026-11-18T08:30:00" }));
+    expect(vi.mocked(t.update).mock.calls[0][0]).not.toHaveProperty("skipped_at");
+    await saveRun({ ...bieg, id: SESJA, date: "2026-11-19" });
+    expect(t.update).toHaveBeenLastCalledWith(expect.objectContaining({ skipped_at: null, skip_reason: null }));
+  });
+
+  it("edycja: gdy wynik się nie zapisze, sesja wraca do planu", async () => {
+    const stara = { title: "Spokojny", start_local: "2026-11-18T07:00:00", end_local: null, note: null, completed: false, show_in_calendar: true, skipped_at: null, skip_reason: null };
+    tables.sport_sessions = fakeTable({ data: [{ id: SESJA }], single: stara });
+    tables.runs = [fakeTable({ single: null }), fakeTable({ error: { message: "x" } })];
+    expect(await saveRun({ ...bieg, id: SESJA, durationS: 3000 })).toMatchObject({ ok: false });
+    expect((tables.sport_sessions as Fake).update).toHaveBeenLastCalledWith(stara);
   });
 });
 
@@ -326,143 +368,33 @@ describe("saveRun — powiadomienie o rekordzie", () => {
   });
 });
 
-describe("createGymSession", () => {
-  const szablon = {
-    id: SZABLON,
-    user_id: "u1",
-    name: "Push",
-    weekdays: [3],
-    start_time: "17:00:00",
-    last_used_at: null,
-    created_at: null,
-  };
-  const pozycje = [
-    {
-      id: "p1",
-      user_id: "u1",
-      template_id: SZABLON,
-      exercise_id: PRZYSIAD,
-      position: 1,
-      sets_count: 3,
-      reps_text: "8–10",
-      rest_s: 120,
-    },
-  ];
-
-  it("pusty trening: tytuł „Trening siłowy”, bez szablonu", async () => {
-    const w = await createGymSession({ date: "2026-11-18", start: "17:15" });
-    expect(w).toEqual({ ok: true, id: SESJA });
-    expect((tables.sport_sessions as Fake).insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "gym",
-        title: "Trening siłowy",
-        start_local: "2026-11-18T17:15:00",
-        template_id: null,
-        template_date: null,
-      }),
-    );
-  });
-
-  it("dwa razy ten sam szablon i data → ten sam id (23505 → istniejąca sesja)", async () => {
-    tables.workout_templates = fakeTable({ single: szablon });
-    tables.workout_template_items = fakeTable({ data: pozycje });
-
-    // Pierwsze kliknięcie tworzy sesję
-    tables.sport_sessions = [
-      fakeTable({ single: { id: SESJA } }),
-      fakeTable({ data: [] }),
-    ];
-    const pierwsza = await createGymSession({
-      date: "2026-11-20",
-      start: "17:00",
-      templateId: SZABLON,
-    });
-
-    // Drugie trafia na unikalność (template_id, template_date) i czyta istniejącą
-    const konflikt = fakeTable({ error: { code: "23505", message: "dup" } });
-    const odczyt = fakeTable({ single: { id: SESJA } });
-    tables.sport_sessions = [konflikt, odczyt];
-    vi.mocked((tables.gym_sets as Fake).insert).mockClear();
-    const druga = await createGymSession({
-      date: "2026-11-20",
-      start: "17:00",
-      templateId: SZABLON,
-    });
-
-    expect(pierwsza).toEqual({ ok: true, id: SESJA });
-    expect(druga).toEqual({ ok: true, id: SESJA });
-    expect(odczyt.eq).toHaveBeenCalledWith("template_id", SZABLON);
-    expect(odczyt.eq).toHaveBeenCalledWith("template_date", "2026-11-20");
-    // Drugie kliknięcie nie dokłada serii
-    expect((tables.gym_sets as Fake).insert).not.toHaveBeenCalled();
-  });
-
-  it("z szablonu: start z godziny szablonu, puste serie, przerwa i last_used_at", async () => {
-    tables.workout_templates = fakeTable({ single: szablon });
-    tables.workout_template_items = fakeTable({ data: pozycje });
-    const wstawienie = fakeTable({ single: { id: SESJA } });
-    tables.sport_sessions = [wstawienie];
-
-    const w = await createGymSession({
-      date: "2026-11-20",
-      start: "09:00",
-      templateId: SZABLON,
-    });
-    expect(w).toEqual({ ok: true, id: SESJA });
-    expect(wstawienie.insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: "Push",
-        start_local: "2026-11-20T17:00:00",
-        template_id: SZABLON,
-        template_date: "2026-11-20",
-      }),
-    );
-    expect((tables.gym_sets as Fake).insert).toHaveBeenCalledWith(
-      [1, 2, 3].map((nr) =>
-        expect.objectContaining({
-          session_id: SESJA,
-          exercise_id: PRZYSIAD,
-          set_no: nr,
-          weight_kg: null,
-          reps: null,
-          done: false,
-        }),
-      ),
-    );
-    expect((tables.exercises as Fake).update).toHaveBeenCalledWith({ rest_s: 120 });
-    expect((tables.workout_templates as Fake).update).toHaveBeenCalledWith({
-      last_used_at: "2026-11-18T10:00:00.000Z",
-    });
-  });
-
-  it("dziś po godzinie szablonu start = teraz", async () => {
-    tables.workout_templates = fakeTable({
-      single: { ...szablon, start_time: "08:00:00" },
-    });
-    const wstawienie = fakeTable({ single: { id: SESJA } });
-    tables.sport_sessions = [wstawienie, fakeTable({ data: [] })];
-    await createGymSession({
-      date: "2026-11-18",
-      start: "08:00",
-      templateId: SZABLON,
-    });
-    expect(wstawienie.insert).toHaveBeenCalledWith(
-      expect.objectContaining({ start_local: "2026-11-18T11:00:00" }),
-    );
-  });
-
-});
-
 describe("serie", () => {
   it("updateSet zapisuje tylko podane pola", async () => {
     tables.gym_sets = fakeTable({ data: [{ id: SERIA }] });
-    const w = await updateSet(SERIA, { weight_kg: 72.5, done: true });
+    const w = await updateSet(SERIA, { weight_kg: 72.5, set_type: "W" });
     expect(w).toEqual({ ok: true });
     expect((tables.gym_sets as Fake).update).toHaveBeenCalledWith({
       weight_kg: 72.5,
-      done: true,
+      set_type: "W",
     });
     expect((tables.gym_sets as Fake).eq).toHaveBeenCalledWith("user_id", "u1");
+  });
+
+  it("powtórzenia 0 albo puste zdejmują done, sam ciężar go nie zmienia", async () => {
+    tables.gym_sets = fakeTable({ data: [{ id: SERIA }] });
+    for (const [patch, done] of [
+      [{ reps: 8 }, true],
+      [{ reps: 0 }, false],
+      [{ reps: null }, false],
+      [{ duration_s: 600, distance_km: null }, true],
+      [{ duration_s: null, distance_km: 2.5 }, true],
+      [{ duration_s: null }, false],
+    ] as const) {
+      await updateSet(SERIA, patch);
+      expect((tables.gym_sets as Fake).update).toHaveBeenLastCalledWith({ ...patch, done });
+    }
+    await updateSet(SERIA, { weight_kg: 70 });
+    expect((tables.gym_sets as Fake).update).toHaveBeenLastCalledWith({ weight_kg: 70 });
   });
 
   it("addSet dokłada pustą serię na końcu ćwiczenia", async () => {
@@ -486,6 +418,54 @@ describe("serie", () => {
         done: false,
       }),
     );
+  });
+});
+
+describe("deleteSets", () => {
+  it("usuwa dokładnie podane serie użytkownika, a brakujące to też sukces", async () => {
+    tables.gym_sets = fakeTable({ data: [] });
+    expect(await deleteSets([SERIA, SERIA2])).toEqual({ ok: true });
+    const t = tables.gym_sets as Fake;
+    expect(t.in).toHaveBeenCalledWith("id", [SERIA, SERIA2]);
+    expect(t.eq.mock.calls).toEqual([["user_id", "u1"]]);
+    expect(revalidatePath).toHaveBeenCalledWith("/sport/trening/[id]", "page");
+  });
+
+  it("pusta lista, zły identyfikator i błąd bazy zwracają błąd", async () => {
+    expect(await deleteSets([])).toMatchObject({ ok: false });
+    expect(await deleteSets(["zly"])).toMatchObject({ ok: false });
+    expect((tables.gym_sets as Fake).delete).not.toHaveBeenCalled();
+    tables.gym_sets = fakeTable({ error: { message: "x" } });
+    expect(await deleteSets([SERIA])).toMatchObject({ ok: false });
+  });
+});
+
+describe("moveExercise", () => {
+  const wiersz = (exercise_id: string, exercise_position: number) => ({ exercise_id, exercise_position });
+  // Zapisane pozycje po kolei: [ćwiczenie, pozycja]
+  const zapisane = () => {
+    const t = tables.gym_sets as Fake;
+    const ids = (t.eq.mock.calls as [string, string][]).filter(([k]) => k === "exercise_id").map(([, v]) => v);
+    return (t.update.mock.calls as [{ exercise_position: number }][]).map(([w], i) => [ids[i], w.exercise_position]);
+  };
+
+  it("wstawia ćwiczenie przed wskazane i zapisuje tylko zmienione pozycje", async () => {
+    tables.gym_sets = fakeTable({ data: [wiersz(PRZYSIAD, 1), wiersz(PRZYSIAD, 1), wiersz(MARTWY, 2), wiersz(LAWKA, 3)] });
+    expect(await moveExercise(SESJA, LAWKA, MARTWY)).toEqual({ ok: true });
+    expect(zapisane()).toEqual([[LAWKA, 2], [MARTWY, 3]]);
+  });
+
+  it("po przerwanej zmianie (równe pozycje) ponowna próba naprawia kolejność", async () => {
+    tables.gym_sets = fakeTable({ data: [wiersz(MARTWY, 2), wiersz(LAWKA, 2)] });
+    expect(await moveExercise(SESJA, LAWKA, MARTWY)).toEqual({ ok: true });
+    expect(zapisane()).toEqual([[LAWKA, 1]]);
+  });
+
+  it("ćwiczenia spoza treningu i błąd zapisu zwracają błąd", async () => {
+    tables.gym_sets = fakeTable({ data: [wiersz(PRZYSIAD, 1)] });
+    expect(await moveExercise(SESJA, PRZYSIAD, MARTWY)).toMatchObject({ ok: false });
+    tables.gym_sets = [fakeTable({ data: [wiersz(PRZYSIAD, 1), wiersz(MARTWY, 2)] }), fakeTable({ error: { message: "x" } })];
+    expect(await moveExercise(SESJA, MARTWY, PRZYSIAD)).toMatchObject({ ok: false });
   });
 });
 
@@ -561,166 +541,6 @@ describe("serie — wyścig numeru serii (23505)", () => {
   });
 });
 
-describe("finishWorkout", () => {
-  beforeEach(() => {
-    tables.gym_sets = fakeTable({ data: [{ id: SERIA }] });
-  });
-  const sesja = (start_local: string, started_at: string | null = null) =>
-    fakeTable({ data: [{ id: SESJA }], single: { id: SESJA, start_local, started_at } });
-
-  it("usuwa nieodhaczone serie, oznacza wykonany i ustawia koniec = teraz w strefie profilu", async () => {
-    tables.sport_sessions = sesja("2026-11-18T09:30:00");
-    expect(await finishWorkout(SESJA)).toEqual({ ok: true });
-    expect((tables.gym_sets as Fake).delete).toHaveBeenCalled();
-    expect((tables.gym_sets as Fake).eq).toHaveBeenCalledWith("done", false);
-    expect((tables.sport_sessions as Fake).update).toHaveBeenCalledWith({
-      completed: true,
-      end_local: "2026-11-18T11:00:00",
-    });
-  });
-
-  it("zapisuje trudność i notatkę", async () => {
-    tables.sport_sessions = sesja("2026-11-18T09:30:00");
-    await finishWorkout(SESJA, { difficulty: 7, note: "dobra energia" });
-    expect((tables.sport_sessions as Fake).update).toHaveBeenCalledWith({
-      completed: true,
-      end_local: "2026-11-18T11:00:00",
-      difficulty: 7,
-      note: "dobra energia",
-    });
-  });
-
-  it("trudność spoza 1–10 → błąd, bez zapisu", async () => {
-    const w = await finishWorkout(SESJA, { difficulty: 11 });
-    expect(w.ok).toBe(false);
-    expect((tables.sport_sessions as Fake).update).not.toHaveBeenCalled();
-  });
-
-  it("bez zrobionej serii nic nie usuwa i nie kończy", async () => {
-    tables.gym_sets = fakeTable({ data: [] });
-    tables.sport_sessions = sesja("2026-11-18T09:30:00");
-    expect((await finishWorkout(SESJA)).ok).toBe(false);
-    expect((tables.gym_sets as Fake).delete).not.toHaveBeenCalled();
-    expect((tables.sport_sessions as Fake).update).not.toHaveBeenCalled();
-  });
-
-  it("z licznikiem koniec = start + czas licznika", async () => {
-    tables.sport_sessions = sesja("2026-11-18T10:00:00", "2026-11-18T09:15:00.000Z");
-    await finishWorkout(SESJA);
-    expect((tables.sport_sessions as Fake).update).toHaveBeenCalledWith({
-      completed: true,
-      end_local: "2026-11-18T10:45:00",
-    });
-  });
-
-  it("dziś, ale start jeszcze nie minął → koniec = start + 90 min", async () => {
-    tables.sport_sessions = sesja("2026-11-18T17:00:00");
-    await finishWorkout(SESJA);
-    expect((tables.sport_sessions as Fake).update).toHaveBeenCalledWith({
-      completed: true,
-      end_local: "2026-11-18T18:30:00",
-    });
-  });
-
-  it("trening z innego dnia → koniec = start + 90 min (także przez północ)", async () => {
-    tables.sport_sessions = sesja("2026-11-15T23:00:00");
-    await finishWorkout(SESJA);
-    expect((tables.sport_sessions as Fake).update).toHaveBeenCalledWith({
-      completed: true,
-      end_local: "2026-11-16T00:30:00",
-    });
-  });
-});
-
-describe("finishWorkout — powiadomienie o rekordzie", () => {
-  const WCZESNIEJ = "b1000000-0000-4000-8000-000000000002";
-  const seria = (id: string, session_id: string, exercise_id: string, weight_kg: number, reps: number) => ({
-    id, session_id, exercise_id, weight_kg, reps, set_no: 1, exercise_position: 0, done: true, set_type: "N",
-    duration_s: null, distance_km: null,
-  });
-  const S1 = "e1000000-0000-4000-8000-000000000011";
-  const S2 = "e1000000-0000-4000-8000-000000000012";
-  const S3 = "e1000000-0000-4000-8000-000000000013";
-  const S4 = "e1000000-0000-4000-8000-000000000014";
-  // Praca w after() nie jest awaitowana przez akcję — czekamy, aż dokończy
-  const zakoncz = async () => {
-    const wynik = await finishWorkout(SESJA);
-    await new Promise((r) => setTimeout(r, 0));
-    return wynik;
-  };
-  const trening = (serie: unknown[], completed = false) => {
-    tables.gym_sets = fakeTable({ data: serie });
-    tables.sport_sessions = fakeTable({
-      data: [
-        { id: WCZESNIEJ, start_local: "2026-11-10T17:00:00", title: "Push", completed: true },
-        { id: SESJA, start_local: "2026-11-18T09:30:00", title: "Push", completed: true },
-      ],
-      single: { id: SESJA, start_local: "2026-11-18T09:30:00", started_at: null, completed },
-    });
-    tables.exercises = fakeTable({
-      data: [
-        { id: PRZYSIAD, name: "Przysiad", kind: null, bodyweight: false },
-        { id: LAWKA, name: "Wyciskanie na ławce", kind: null, bodyweight: false },
-      ],
-    });
-  };
-
-  it("seria cięższa niż wcześniejsze maksimum → jedno zdarzenie na ćwiczenie", async () => {
-    trening([
-      seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5),
-      seria(S2, SESJA, PRZYSIAD, 80.5, 3),
-      seria(S3, WCZESNIEJ, LAWKA, 60, 5),
-      seria(S4, SESJA, LAWKA, 60, 8), // równy ciężar to nie rekord
-    ]);
-    expect(await zakoncz()).toEqual({ ok: true });
-    expect(rpc).toHaveBeenCalledTimes(1);
-    expect(rpc).toHaveBeenCalledWith("add_event_notification", {
-      p_kind: "record",
-      p_ref: `${SESJA}:${PRZYSIAD}`,
-      p_title: "Nowy rekord: przysiad",
-      p_body: "Sport · szacowany 1RM 88,5 kg",
-      p_url: "/sport",
-    });
-  });
-
-  it("pierwsza sesja ćwiczenia → bez zdarzenia", async () => {
-    trening([seria(S2, SESJA, PRZYSIAD, 80, 3)]);
-    expect(await zakoncz()).toEqual({ ok: true });
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("trening już zakończony (ponowne zakończenie) → bez zdarzenia", async () => {
-    trening([seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5), seria(S2, SESJA, PRZYSIAD, 80, 3)], true);
-    expect(await zakoncz()).toEqual({ ok: true });
-    expect(rpc).not.toHaveBeenCalled();
-  });
-
-  it("błąd RPC (stara baza) → zakończenie i tak ok", async () => {
-    const blad = vi.spyOn(console, "error").mockImplementation(() => {});
-    rpc.mockResolvedValue({ data: null, error: { message: "function not found" } });
-    trening([seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5), seria(S2, SESJA, PRZYSIAD, 80, 3)]);
-    expect(await zakoncz()).toEqual({ ok: true });
-    expect(blad).toHaveBeenCalled();
-    blad.mockRestore();
-  });
-
-  it("RPC rzuca wyjątek → zakończenie i tak ok", async () => {
-    const blad = vi.spyOn(console, "error").mockImplementation(() => {});
-    rpc.mockRejectedValue(new Error("sieć"));
-    trening([seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5), seria(S2, SESJA, PRZYSIAD, 80, 3)]);
-    expect(await zakoncz()).toEqual({ ok: true });
-    expect(blad).toHaveBeenCalled();
-    blad.mockRestore();
-  });
-
-  it("RPC zwraca false → ok", async () => {
-    rpc.mockResolvedValue({ data: false, error: null });
-    trening([seria(S1, WCZESNIEJ, PRZYSIAD, 75, 5), seria(S2, SESJA, PRZYSIAD, 80, 3)]);
-    expect(await zakoncz()).toEqual({ ok: true });
-    expect(rpc).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe("saveTemplate", () => {
   const wzor = {
     name: "Push",
@@ -737,6 +557,75 @@ describe("saveTemplate", () => {
       },
     ],
   };
+
+  const zapisany = { id: SZABLON, user_id: "u1", name: "Push", weekdays: [1, 3], start_time: "17:00:00", plan_since: "2026-11-09", last_used_at: null, created_at: null };
+  const cwiczenia = [
+    { id: PRZYSIAD, name: "Przysiad" },
+    { id: MARTWY, name: "Martwy ciąg" },
+    { id: LAWKA, name: "Wyciskanie na ławce" },
+  ];
+
+  // Pn 9.11 ma sesję, śr 11.11 jest pominięta, pn 16.11 niezrobiony; śr 18.11 to dziś
+  it("zmiana dni szablonu zapisuje minione niezrobione i przesuwa plan_since", async () => {
+    tables.exercises = fakeTable({ data: cwiczenia });
+    tables.workout_templates = fakeTable({ data: [{ id: SZABLON }], single: zapisany });
+    tables.template_skips = fakeTable({ data: [{ template_id: SZABLON, date: "2026-11-11" }] });
+    tables.sport_sessions = fakeTable({ data: [{ id: SESJA, template_id: SZABLON, template_date: "2026-11-09", draft: false }] });
+    expect(await saveTemplate({ ...wzor, id: SZABLON, weekdays: [2] })).toEqual({ ok: true, id: SZABLON });
+    expect((tables.sport_sessions as Fake).upsert).toHaveBeenCalledWith(
+      [
+        {
+          user_id: "u1",
+          type: "gym",
+          title: "Push",
+          start_local: "2026-11-16T17:00:00",
+          end_local: "2026-11-16T18:30:00",
+          template_id: SZABLON,
+          template_date: "2026-11-16",
+          skipped_at: "2026-11-18T10:00:00.000Z",
+        },
+      ],
+      { onConflict: "template_id,template_date", ignoreDuplicates: true },
+    );
+    expect((tables.workout_templates as Fake).update).toHaveBeenCalledWith({ name: "Push", weekdays: [2], start_time: "17:00", plan_since: "2026-11-18" });
+  });
+
+  it("zmiana samej nazwy szablonu nie rusza plan_since", async () => {
+    tables.exercises = fakeTable({ data: cwiczenia });
+    tables.workout_templates = fakeTable({ data: [{ id: SZABLON }], single: zapisany });
+    expect(await saveTemplate({ ...wzor, id: SZABLON, name: "Push A" })).toMatchObject({ ok: true });
+    expect((tables.workout_templates as Fake).update).toHaveBeenCalledWith({ name: "Push A", weekdays: [1, 3], start_time: "17:00" });
+    expect((tables.sport_sessions as Fake).upsert).not.toHaveBeenCalled();
+  });
+
+  it("błąd zapisu niezrobionych przerywa zmianę dni", async () => {
+    tables.exercises = fakeTable({ data: cwiczenia });
+    tables.workout_templates = fakeTable({ data: [{ id: SZABLON }], single: zapisany });
+    tables.sport_sessions = [fakeTable({ data: [] }), fakeTable({ error: { message: "x" } })];
+    expect(await saveTemplate({ ...wzor, id: SZABLON, weekdays: [2] })).toMatchObject({ ok: false });
+    expect((tables.workout_templates as Fake).update).not.toHaveBeenCalled();
+    expect((tables.workout_template_items as Fake).delete).not.toHaveBeenCalled();
+  });
+
+  it("zmiana dni: pusty szkic ustępuje niezrobionemu, szkic z seriami zostaje", async () => {
+    const PELNY = "b1000000-0000-4000-8000-000000000002";
+    tables.exercises = fakeTable({ data: cwiczenia });
+    tables.workout_templates = fakeTable({ data: [{ id: SZABLON }], single: zapisany });
+    const odczyt = fakeTable({
+      data: [
+        { id: SESJA, template_id: SZABLON, template_date: "2026-11-09", draft: true },
+        { id: PELNY, template_id: SZABLON, template_date: "2026-11-11", draft: true },
+      ],
+    });
+    const kasowanie = fakeTable();
+    const zapis = fakeTable();
+    tables.sport_sessions = [odczyt, kasowanie, zapis];
+    tables.gym_sets = fakeTable({ data: [{ session_id: PELNY, done: false, weight_kg: null, reps: 8, duration_s: null, distance_km: null }] });
+    expect(await saveTemplate({ ...wzor, id: SZABLON, weekdays: [2] })).toMatchObject({ ok: true });
+    expect(kasowanie.in).toHaveBeenCalledWith("id", [SESJA]);
+    expect(kasowanie.eq).toHaveBeenCalledWith("draft", true);
+    expect(vi.mocked(zapis.upsert).mock.calls[0][0].map((s: { template_date: string }) => s.template_date)).toEqual(["2026-11-09", "2026-11-16"]);
+  });
 
   it("bez nazwy → błąd, bez zapisu", async () => {
     const w = await saveTemplate({ ...wzor, name: "  " });
@@ -765,6 +654,7 @@ describe("saveTemplate", () => {
       name: "Push",
       weekdays: [1, 3],
       start_time: "17:00",
+      plan_since: "2026-11-18",
     });
     expect((tables.exercises as Fake).insert).not.toHaveBeenCalled();
     expect((tables.workout_template_items as Fake).insert).toHaveBeenCalledWith(
@@ -795,7 +685,7 @@ describe("saveTemplate", () => {
         { id: LAWKA, name: "Wyciskanie na ławce" },
       ],
     });
-    tables.workout_templates = fakeTable({ data: [{ id: SZABLON }] });
+    tables.workout_templates = fakeTable({ data: [{ id: SZABLON }], single: zapisany });
     const w = await saveTemplate({ ...wzor, id: SZABLON });
     expect(w).toEqual({ ok: true, id: SZABLON });
     expect((tables.workout_template_items as Fake).delete).toHaveBeenCalled();
@@ -809,7 +699,7 @@ describe("saveTemplate", () => {
         { id: LAWKA, name: "Wyciskanie na ławce" },
       ],
     });
-    tables.workout_templates = fakeTable({ data: [{ id: SZABLON }] });
+    tables.workout_templates = fakeTable({ data: [{ id: SZABLON }], single: zapisany });
     const stare = [
       {
         id: "p1",
@@ -845,7 +735,7 @@ describe("saveTemplate", () => {
         { id: LAWKA, name: "Wyciskanie na ławce" },
       ],
     });
-    tables.workout_templates = fakeTable({ data: [{ id: SZABLON }] });
+    tables.workout_templates = fakeTable({ data: [{ id: SZABLON }], single: zapisany });
     const stare = [
       {
         id: "p1",
@@ -907,6 +797,7 @@ describe("saveSessionAsTemplate", () => {
       name: "Nogi",
       weekdays: [],
       start_time: "17:30",
+      plan_since: "2026-11-18",
     });
     expect((tables.workout_template_items as Fake).insert).toHaveBeenCalledWith(
       [
@@ -915,12 +806,14 @@ describe("saveSessionAsTemplate", () => {
           position: 1,
           sets_count: 2,
           reps_text: "5",
+          rest_s: 90,
         }),
         expect.objectContaining({
           exercise_id: PRZYSIAD,
           position: 2,
           sets_count: 1,
           reps_text: "8–10",
+          rest_s: 90,
         }),
       ],
     );
@@ -987,77 +880,48 @@ describe("setExerciseBodyweight", () => {
   });
 });
 
-describe("usuwanie i pominięcia", () => {
-  it("deleteSession usuwa własną sesję i odświeża Dziś", async () => {
-    const w = await deleteSession(SESJA);
-    expect(w).toEqual({ ok: true });
-    expect((tables.sport_sessions as Fake).delete).toHaveBeenCalled();
-    expect(revalidatePath).toHaveBeenCalledWith("/dzis");
-  });
-
-  it("deleteSession sesji z szablonu zapisuje pominięcie dnia", async () => {
-    tables.sport_sessions = fakeTable({
-      data: [{ id: SESJA, template_id: SZABLON, template_date: "2026-11-20" }],
-    });
-    const w = await deleteSession(SESJA);
-    expect(w).toEqual({ ok: true });
-    expect((tables.sport_sessions as Fake).eq).toHaveBeenCalledWith(
-      "user_id",
-      "u1",
-    );
-    expect((tables.template_skips as Fake).upsert).toHaveBeenCalledWith(
-      { template_id: SZABLON, user_id: "u1", date: "2026-11-20" },
-      { onConflict: "template_id,date", ignoreDuplicates: true },
-    );
-  });
-
-  it("deleteSession bez szablonu nie zapisuje pominięcia", async () => {
-    await deleteSession(SESJA);
-    expect((tables.template_skips as Fake).upsert).not.toHaveBeenCalled();
-  });
-
-  it("deleteSession cudzej / nieistniejącej → komunikat", async () => {
+describe("usuwanie szablonu", () => {
+  it("usunięcie szablonu zostawia niezrobione w historii", async () => {
+    const szablon = { id: SZABLON, name: "Push", weekdays: [1], start_time: "17:00:00", plan_since: "2026-11-09" };
+    tables.workout_templates = fakeTable({ data: [{ id: SZABLON }], single: szablon });
     tables.sport_sessions = fakeTable({ data: [] });
-    const w = await deleteSession(SESJA);
-    expect(w).toEqual({ ok: false, message: "Nie znaleziono treningu." });
-  });
-
-  it("skipTemplateOccurrence zapisuje pominięcie", async () => {
-    const w = await skipTemplateOccurrence(SZABLON, "2026-11-20");
-    expect(w).toEqual({ ok: true });
-    expect((tables.template_skips as Fake).upsert).toHaveBeenCalledWith(
-      { template_id: SZABLON, user_id: "u1", date: "2026-11-20" },
-      { onConflict: "template_id,date", ignoreDuplicates: true },
+    expect(await deleteTemplate(SZABLON)).toEqual({ ok: true });
+    expect((tables.sport_sessions as Fake).upsert).toHaveBeenCalledWith(
+      [expect.objectContaining({ template_date: "2026-11-09" }), expect.objectContaining({ template_date: "2026-11-16" })],
+      expect.anything(),
     );
+    expect((tables.workout_templates as Fake).delete).toHaveBeenCalled();
+
+    // Bez zapisanej historii szablon zostaje
+    tables.workout_templates = fakeTable({ data: [{ id: SZABLON }], single: szablon });
+    tables.sport_sessions = [fakeTable({ data: [] }), fakeTable({ error: { message: "x" } })];
+    expect(await deleteTemplate(SZABLON)).toMatchObject({ ok: false });
+    expect((tables.workout_templates as Fake).delete).not.toHaveBeenCalled();
   });
 });
 
-describe("start, kopia i ćwiczenia", () => {
-  it("startWorkout: trening z dziś zaczyna się teraz i rusza licznik", async () => {
-    tables.sport_sessions = fakeTable({ single: { start_local: "2026-11-18T17:00:00", started_at: null, completed: false } });
-    expect(await startWorkout(SESJA)).toEqual({ ok: true });
-    expect((tables.sport_sessions as Fake).update).toHaveBeenCalledWith({
-      started_at: "2026-11-18T10:00:00.000Z",
-      start_local: "2026-11-18T11:00:00",
-      end_local: null,
-    });
-  });
-
-  it("startWorkout: drugi raz nie przestawia licznika", async () => {
-    tables.sport_sessions = fakeTable({ single: { start_local: "2026-11-18T09:00:00", started_at: "2026-11-18T08:00:00Z", completed: false } });
-    await startWorkout(SESJA);
-    expect((tables.sport_sessions as Fake).update).not.toHaveBeenCalled();
-  });
-
-  it("copyWorkout: nowy trening z nieodhaczonymi seriami", async () => {
-    tables.sport_sessions = fakeTable({ single: { id: SESJA, title: "Push", start_local: "2026-11-11T17:00:00" } });
-    tables.gym_sets = fakeTable({ data: [{ exercise_id: PRZYSIAD, exercise_position: 1, set_no: 1, weight_kg: 60, reps: 5, set_type: "W" }] });
+describe("kopia i ćwiczenia", () => {
+  it("kopia treningu nie ma wpisanych wartości", async () => {
+    tables.sport_sessions = fakeTable({ single: { id: SESJA, title: "Push", start_local: "2026-11-11T17:00:00", template_id: SZABLON } });
+    tables.gym_sets = fakeTable({ data: [{ exercise_id: PRZYSIAD, exercise_position: 1, set_no: 1, weight_kg: 60, reps: 5, set_type: "W", done: true }] });
     expect(await copyWorkout(SESJA, "2026-11-25")).toEqual({ ok: true, id: SESJA });
     expect((tables.sport_sessions as Fake).insert).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Push", start_local: "2026-11-25T17:00:00" }),
+      expect.objectContaining({ title: "Push", start_local: "2026-11-25T17:00:00", template_id: SZABLON }),
     );
     expect((tables.gym_sets as Fake).insert).toHaveBeenCalledWith([
-      expect.objectContaining({ session_id: SESJA, weight_kg: 60, reps: 5, set_type: "W", done: false }),
+      {
+        user_id: "u1",
+        session_id: SESJA,
+        exercise_id: PRZYSIAD,
+        exercise_position: 1,
+        set_no: 1,
+        set_type: "W",
+        weight_kg: null,
+        reps: null,
+        duration_s: null,
+        distance_km: null,
+        done: false,
+      },
     ]);
   });
 
@@ -1076,8 +940,93 @@ describe("start, kopia i ćwiczenia", () => {
   });
 });
 
+describe("moveSession na wystąpieniu (przez prawdziwe planGymSession)", () => {
+  const cel = { templateId: SZABLON, date: "2026-11-16" };
+  const szablon = { id: SZABLON, name: "Push", start_time: "17:00:00" };
+  const sesja = {
+    id: SESJA,
+    template_id: SZABLON,
+    start_local: "2026-11-16T18:00:00",
+    end_local: "2026-11-16T19:00:00",
+    show_in_calendar: false,
+    skipped_at: null,
+    skip_reason: null,
+    draft: false,
+  };
+  const brak = () => fakeTable({ single: null });
+  beforeEach(() => {
+    tables.workout_templates = fakeTable({ single: szablon });
+  });
+
+  it("nowa sesja: before null i termin z godziną szablonu", async () => {
+    const zapis = fakeTable({ single: { id: SESJA } });
+    tables.sport_sessions = [brak(), zapis];
+    expect(await moveSession(cel, "2026-11-20")).toEqual({ ok: true, id: SESJA, before: null });
+    expect(zapis.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Push",
+        start_local: "2026-11-20T17:00:00",
+        end_local: "2026-11-20T18:30:00",
+        template_id: SZABLON,
+        template_date: "2026-11-16",
+        draft: false,
+      }),
+    );
+    // Planowanie to nie użycie szablonu
+    expect((tables.workout_templates as Fake).update).not.toHaveBeenCalled();
+  });
+
+  it("gdy serie nowego planu się nie zapiszą, świeżo utworzona sesja znika", async () => {
+    const kasowanie = fakeTable();
+    tables.sport_sessions = [brak(), fakeTable({ single: { id: SESJA } }), kasowanie];
+    tables.workout_template_items = fakeTable({ error: { message: "x" } });
+    expect(await moveSession(cel, "2026-11-20")).toMatchObject({ ok: false });
+    expect(kasowanie.delete).toHaveBeenCalled();
+    expect(kasowanie.eq).toHaveBeenCalledWith("id", SESJA);
+  });
+
+  it("sesja utworzona w międzyczasie oddaje swój stan, a po błędzie zostaje", async () => {
+    const konflikt = () => fakeTable({ error: { code: "23505" }, single: null });
+    const odczyt = () => fakeTable({ single: sesja });
+    tables.sport_sessions = [brak(), konflikt(), odczyt(), odczyt(), fakeTable({ data: [{ id: SESJA }] })];
+    expect(await moveSession(cel, "2026-11-20")).toEqual({
+      ok: true,
+      id: SESJA,
+      before: { startLocal: "2026-11-16T18:00:00", endLocal: "2026-11-16T19:00:00", showInCalendar: false, skippedAt: null, skipReason: null },
+    });
+    const nieudany = fakeTable({ error: { message: "x" } });
+    tables.sport_sessions = [brak(), konflikt(), odczyt(), odczyt(), nieudany];
+    expect(await moveSession(cel, "2026-11-20")).toMatchObject({ ok: false });
+    expect(nieudany.delete).not.toHaveBeenCalled();
+  });
+});
+
 describe("planGymSession — zmiana treningu", () => {
   const plan = { sessionId: SESJA, date: "2026-11-20", start: "18:00", end: "19:00", showInCalendar: true };
+
+  it("istniejący szkic tego dnia staje się planem i oddaje swój stan", async () => {
+    const szkic = { id: SESJA, template_id: SZABLON, start_local: "2026-11-20T10:00:00", end_local: null, show_in_calendar: true, skipped_at: null, skip_reason: null, draft: true };
+    const zapis = fakeTable({ data: [{ id: SESJA }] });
+    tables.workout_templates = fakeTable({ single: { name: "Push" } });
+    tables.sport_sessions = [fakeTable({ error: { code: "23505" } }), fakeTable({ single: szkic }), fakeTable({ single: szkic }), zapis];
+    expect(await planGymSession({ ...plan, sessionId: undefined, templateId: SZABLON })).toMatchObject({ ok: true, id: SESJA, before: { draft: true } });
+    expect(zapis.update).toHaveBeenCalledWith(expect.objectContaining({ draft: false, start_local: "2026-11-20T18:00:00" }));
+    expect((tables.gym_sets as Fake).insert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["przeniesiona", { completed: false }],
+    ["zrobiona", { completed: true }],
+  ])("zajęty dzień szablonu (%s sesja): nowy plan powstaje obok i jej nie rusza", async (_n, stan) => {
+    const istniejaca = fakeTable({ single: { id: "inna", draft: false, ...stan } });
+    const obok = fakeTable({ single: { id: SESJA } });
+    tables.workout_templates = fakeTable({ single: { name: "Push" } });
+    tables.sport_sessions = [fakeTable({ error: { code: "23505" } }), istniejaca, obok];
+    expect(await planGymSession({ ...plan, sessionId: undefined, templateId: SZABLON })).toEqual({ ok: true, id: SESJA, before: null });
+    expect(obok.insert).toHaveBeenCalledWith(expect.objectContaining({ template_id: SZABLON, template_date: null, start_local: "2026-11-20T18:00:00" }));
+    expect(istniejaca.update).not.toHaveBeenCalled();
+    expect(obok.update).not.toHaveBeenCalled();
+  });
 
   it("wpisane serie blokują zmianę i niczego nie kasują", async () => {
     tables.sport_sessions = fakeTable({
@@ -1096,7 +1045,10 @@ describe("planGymSession — zmiana treningu", () => {
       single: { template_id: SZABLON, template_date: "2026-11-19", started_at: null, completed: false },
     });
     await planGymSession(plan);
-    expect((tables.sport_sessions as Fake).update).toHaveBeenCalledWith(expect.objectContaining({ skipped_at: null }));
+    const t = tables.sport_sessions as Fake;
+    expect(t.update).toHaveBeenCalledWith(expect.objectContaining({ skipped_at: null, skip_reason: null, draft: false }));
+    // Dawno rozpoczęty i porzucony trening też można przenieść
+    expect(t.is).not.toHaveBeenCalled();
   });
 
   it("na pusty: pomija dawne wystąpienie, kasuje puste serie i zapisuje nowy termin", async () => {
@@ -1105,7 +1057,7 @@ describe("planGymSession — zmiana treningu", () => {
       single: { template_id: SZABLON, template_date: "2026-11-19", started_at: null, completed: false },
     });
     tables.gym_sets = fakeTable({ data: [{ weight_kg: null, reps: null, done: false }] });
-    expect(await planGymSession({ ...plan, newTemplateId: null })).toEqual({ ok: true, id: SESJA });
+    expect(await planGymSession({ ...plan, newTemplateId: null })).toMatchObject({ ok: true, id: SESJA });
     expect((tables.template_skips as Fake).upsert).toHaveBeenCalledWith(
       { template_id: SZABLON, user_id: "u1", date: "2026-11-19" },
       expect.anything(),
@@ -1116,5 +1068,41 @@ describe("planGymSession — zmiana treningu", () => {
       template_date: null,
     });
     expect((tables.gym_sets as Fake).delete).toHaveBeenCalled();
+  });
+
+  describe("zmiana szablonu, która się nie uda, nie usuwa dnia z planu", () => {
+    const INNY_SZABLON = "c1000000-0000-4000-8000-000000000009";
+    const stara = { title: "Push", template_id: SZABLON, template_date: "2026-11-19", completed: false };
+    const zajety = () => fakeTable({ error: { code: "23505" } });
+    beforeEach(() => {
+      tables.workout_templates = fakeTable({ single: { name: "Pull" } });
+      tables.gym_sets = fakeTable({ data: [] });
+    });
+
+    it("wystąpienie: drugi szablon ma już ten dzień → nowa sesja znika, a pominięcie się nie zapisuje", async () => {
+      const kasowanie = fakeTable();
+      tables.sport_sessions = [fakeTable({ single: { id: SESJA } }), fakeTable({ single: stara }), zajety(), kasowanie];
+      const w = await planGymSession({ ...plan, sessionId: undefined, templateId: SZABLON, originalDate: "2026-11-19", newTemplateId: INNY_SZABLON });
+      expect(w).toEqual({ ok: false, message: "Ten szablon ma już trening tego dnia." });
+      expect(kasowanie.delete).toHaveBeenCalled();
+      expect((tables.template_skips as Fake).upsert).not.toHaveBeenCalled();
+    });
+
+    it("istniejąca sesja: zostaje bez zmian, bez pominięcia i z seriami", async () => {
+      tables.sport_sessions = [fakeTable({ single: stara }), zajety()];
+      expect(await planGymSession({ ...plan, newTemplateId: INNY_SZABLON })).toEqual({ ok: false, message: "Ten szablon ma już trening tego dnia." });
+      expect((tables.template_skips as Fake).upsert).not.toHaveBeenCalled();
+      expect((tables.gym_sets as Fake).delete).not.toHaveBeenCalled();
+    });
+
+    it.each(["gym_sets", "template_skips"])("błąd %s po zmianie sesji: wraca dawny szablon i dzień", async (tabela) => {
+      const powrot = fakeTable();
+      tables.sport_sessions = [fakeTable({ single: stara }), fakeTable(), powrot];
+      if (tabela === "gym_sets") tables.gym_sets = [fakeTable({ data: [] }), fakeTable({ error: { message: "x" } })];
+      else tables.template_skips = fakeTable({ error: { message: "x" } });
+      expect(await planGymSession({ ...plan, newTemplateId: null })).toMatchObject({ ok: false });
+      expect(powrot.update).toHaveBeenCalledWith({ title: "Push", template_id: SZABLON, template_date: "2026-11-19" });
+      if (tabela === "gym_sets") expect((tables.template_skips as Fake).upsert).not.toHaveBeenCalled();
+    });
   });
 });

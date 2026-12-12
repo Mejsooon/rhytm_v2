@@ -11,7 +11,7 @@ const {
   toggleTask,
   setHabitCheck,
   createHabit,
-  createGymSession,
+  openGymLog,
   setBlockStatus,
   moveOccurrence,
   saveDaySummary,
@@ -29,7 +29,7 @@ const {
   moveOccurrence: vi.fn(),
   saveDaySummary: vi.fn(),
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
-  createGymSession: vi.fn(),
+  openGymLog: vi.fn(),
   replace: vi.fn(),
   createBlock: vi.fn(),
   changeOccurrence: vi.fn(),
@@ -65,7 +65,7 @@ vi.mock("./status-actions", () => ({
   restoreOccurrence,
   insertFromTemplate,
 }));
-vi.mock("@/features/sport/actions", async (oryginal) => ({ ...(await oryginal<object>()), createGymSession }));
+vi.mock("@/features/sport/gym-actions", async (oryginal) => ({ ...(await oryginal<object>()), openGymLog }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh, push: vi.fn(), replace }),
 }));
@@ -232,7 +232,7 @@ describe("TodayView — ?szybko=blok", () => {
   it("?szybko=trening bez prośby z aplikacji (sam adres) niczego nie tworzy", () => {
     sessionStorage.clear();
     render(<TodayView data={dane()} name="Mejson" openOnLoad="trening" />);
-    expect(createGymSession).not.toHaveBeenCalled();
+    expect(openGymLog).not.toHaveBeenCalled();
     expect(replace).toHaveBeenCalledWith("/dzis");
   });
 

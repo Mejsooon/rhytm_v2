@@ -63,6 +63,10 @@ export function trening(nadpisz: Partial<SportItem> = {}): SportItem {
     difficulty: null,
     runKind: "easy",
     note: null,
+    startLocal: null,
+    endLocal: null,
+    skipReason: null,
+    feeling: null,
     ...nadpisz,
   };
 }

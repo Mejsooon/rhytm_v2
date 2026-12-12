@@ -61,6 +61,7 @@ function wyrenderuj(
       categories={kategorie}
       statuses={new Map()}
       today="2026-11-17"
+      nowMinutes={12 * 60}
       clock="24"
       onDayClick={onDayClick}
       onEntryClick={onEntryClick}

@@ -3,12 +3,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
-import { loadCalendar } from "@/features/calendar/load-calendar";
+import { loadCalendar, minutesNow } from "@/features/calendar/load-calendar";
 import { expandOccurrences } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince, canCheck, currentStreak, dayStats, type Checks } from "@/features/habits/model";
 import { rowActive, type PageField } from "@/features/pages/fields";
+import { sportStatus } from "@/features/sport/model";
 import { weekStart } from "@/features/today/model";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
@@ -17,8 +18,9 @@ export type SidebarData = {
   counts: { kalendarz?: number; sport?: number; nawyki?: string; subskrypcje?: number; hasla?: number };
   // seria: wartość z currentStreak (dni albo tygodnie); scheduledToday = można dziś odhaczyć
   pinned: { id: string; name: string; streak: number; doneToday: boolean; scheduledToday: boolean }[];
-  // są aktywne nawyki (pusty stan grupy „Przypięte nawyki”)
-  hasHabits: boolean;
+  // wszystkie aktywne (niezarchiwizowane) nawyki: lista „Przypnij nawyk” (pusta = nie ma nawyków);
+  // null = nie udało się ich wczytać. Dziś z danych paska: nowo przypięty nawyk nie czeka na serię z serwera.
+  habits: { id: string; name: string; pinned: boolean; doneToday: boolean; scheduledToday: boolean }[] | null;
   // dziś w strefie użytkownika (data odhaczeń z paska)
   today: IsoDate;
 };
@@ -30,7 +32,7 @@ export async function loadSidebar(
 ): Promise<SidebarData> {
   const counts: SidebarData["counts"] = {};
   const pinned: SidebarData["pinned"] = [];
-  let hasHabits = false;
+  let habits: SidebarData["habits"] = null;
 
   const { data: p } = await supabase
     .from("profiles")
@@ -70,7 +72,14 @@ export async function loadSidebar(
   if (kalendarz) {
     const bloki = expandOccurrences(kalendarz.blocks, kalendarz.exceptions, today, today).length;
     if (bloki > 0) counts.kalendarz = bloki;
-    const treningi = kalendarz.sport.filter((s) => s.planned && s.date >= today && s.date <= koniecTygodnia).length;
+    // Liczą się tylko treningi przed Tobą, w toku albo do potwierdzenia (bez zrobionych i niezrobionych)
+    const nowMin = minutesNow(profil.timezone, now);
+    const treningi = kalendarz.sport.filter(
+      (s) =>
+        s.date >= today &&
+        s.date <= koniecTygodnia &&
+        ["planned", "live", "toConfirm"].includes(sportStatus(s, { today, nowMin })),
+    ).length;
     if (treningi > 0) counts.sport = treningi;
   }
 
@@ -86,7 +95,13 @@ export async function loadSidebar(
     );
     const dzis = dayStats(aktywne, checks, today, today);
     if (dzis.planned > 0) counts.nawyki = `${dzis.done}/${dzis.planned}`;
-    hasHabits = aktywne.length > 0;
+    habits = aktywne.map((h) => ({
+      id: h.id,
+      name: h.name,
+      pinned: h.pinned === true,
+      doneToday: checks.get(h.id)?.has(today) ?? false,
+      scheduledToday: canCheck(h, today, today),
+    }));
     const przypiete = aktywne.filter((h) => h.pinned);
     if (przypiete.length > 0) {
       // PostgREST obcina odpowiedź do 1000 wierszy (wspólnie dla wszystkich przypiętych): czytamy stronami
@@ -166,5 +181,5 @@ export async function loadSidebar(
     }
   }
 
-  return { counts, pinned, hasHabits, today };
+  return { counts, pinned, habits, today };
 }

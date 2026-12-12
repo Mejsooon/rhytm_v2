@@ -1,200 +1,127 @@
-// Logika listy Sportu (NWSport): statusy treningów, widoki tabeli i liczby nagłówka.
-import type { IsoDate } from "@/components/controls/calendar-math";
-import { MIESIACE } from "@/components/controls/calendar-math";
-import { addDays, weekdayOf } from "@/features/calendar/view-range";
-import type { SportProfile } from "./load-sport";
-import { formatDuration, formatKm, formatPace, formatVolume, plPlural, sessionVolume, weekStats, type SportItem } from "./model";
-import { sportRecords, stats, weekStartOf, wZakresie, type Dane, type Filtr, type Rekord } from "./overview-model";
+// Historia treningów (CMSport „05 Treningi”): filtr tabeli, kolumna „Tydzień” kalendarza i podtytuł ekranu — czyste funkcje.
+import { MIESIACE, type IsoDate } from "@/components/controls/calendar-math";
+import { addDays, isoWeekNumber } from "@/features/calendar/view-range";
+import { formatKm, formatVolume, plPlural, sessionVolume, sportStatus, type SportClock, type SportItem, type SportStatus } from "./model";
+import { stats, wZakresie, type Dane } from "./overview-model";
+import { jestWlasny } from "./week-model";
 
-export type SportStatus = "planned" | "in_progress" | "done" | "skipped";
-
-// Zrobiony; pominięty (jawnie albo plan z minionym dniem); w toku (started_at); reszta to plan
-export function sportStatus(item: SportItem, today: IsoDate): SportStatus {
-  if (!item.planned) return "done";
-  if (item.skippedAt) return "skipped";
-  // Rozpoczęty, ale zapomniany (starszy niż doba) trening nie wisi w toku w nieskończoność
-  if (item.startedAt && item.date >= addDays(today, -1)) return "in_progress";
-  return item.date < today ? "skipped" : "planned";
-}
-
-export type SportViewFilter = {
-  kind: Filtr | "planned";
-  // Statusy do pokazania (puste = wszystkie)
+export type HistoryFilter = {
+  // „own:<nazwa>”: jeden własny sport, gdy w ustawieniach nie ma biegu ani siłowni
+  tab: "all" | "run" | "gym" | "other" | `own:${string}`;
+  // Stany do pokazania (puste = wszystkie)
   statuses: SportStatus[];
-  // Najniższy wysiłek (trudność 1–10); 0 = bez ograniczenia
-  minEffort: number;
-  range: "all" | "week" | "30";
+  minEffort: 0 | 5 | 7 | 9;
   onlyRecords: boolean;
   onlyNotes: boolean;
   query: string;
-  sort: { by: "date" | "title" | "distance" | "duration" | "effort"; dir: "asc" | "desc" };
-  // Widoki wbudowane; zapisane widoki użytkownika go nie mają
-  scope?: "week" | "records";
+  sort: { by: "date" | "distance" | "duration" | "effort" | "title"; dir: 1 | -1 };
 };
 
-const BEZ_FILTRA: Pick<SportViewFilter, "statuses" | "minEffort" | "range" | "onlyRecords" | "onlyNotes"> = {
+export const BEZ_FILTRA: HistoryFilter = {
+  tab: "all",
   statuses: [],
   minEffort: 0,
-  range: "all",
   onlyRecords: false,
   onlyNotes: false,
+  query: "",
+  sort: { by: "date", dir: -1 },
 };
 
-export const BUILTIN_VIEWS: { id: string; name: string; filter: SportViewFilter }[] = [
-  { id: "all", name: "Wszystkie treningi", filter: { kind: "all", ...BEZ_FILTRA, query: "", sort: { by: "date", dir: "desc" } } },
-  { id: "week", name: "Ten tydzień", filter: { kind: "all", ...BEZ_FILTRA, query: "", sort: { by: "date", dir: "asc" }, scope: "week" } },
-  { id: "records", name: "Rekordy", filter: { kind: "all", ...BEZ_FILTRA, query: "", sort: { by: "date", dir: "desc" }, scope: "records" } },
-];
-
 // Małe litery bez ogonków (ł nie rozkłada się w NFD)
-const prosty = (t: string) =>
+export const prosty = (t: string) =>
   t.toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/[̀-ͯ]/g, "");
 
-export function applyView(
-  items: SportItem[],
-  filter: SportViewFilter,
-  ctx: { today: IsoDate; weekStart: "mon" | "sun"; recordKeys?: Set<string> },
-): SportItem[] {
-  const zapytanie = prosty(filter.query.trim());
-  const odTygodnia = weekStartOf(ctx.today, ctx.weekStart);
-  const doTygodnia = addDays(odTygodnia, 6);
+// Zakładka i szukanie w nazwie albo notatce: wspólne dla tabeli i kalendarza
+export function matchesTabAndQuery(i: SportItem, f: Pick<HistoryFilter, "tab" | "query">): boolean {
+  const q = prosty(f.query.trim());
+  return (f.tab === "all" || (f.tab.startsWith("own:") ? jestWlasny(i, f.tab.slice(4)) : i.kind === f.tab)) && (!q || prosty(i.title).includes(q) || prosty(i.note ?? "").includes(q));
+}
 
+// Wiersze tabeli: jeden miesiąc, a przy szukaniu cała historia; bez zaplanowanych
+export function historyRows(items: SportItem[], f: HistoryFilter, month: string, recordKeys: Set<string>, c: SportClock): SportItem[] {
+  const wszedzie = f.query.trim() !== "";
   const lista = items.filter((i) => {
-    if (filter.kind === "planned" ? !i.planned : filter.kind !== "all" && i.kind !== filter.kind) return false;
-    if (filter.statuses.length > 0 && !filter.statuses.includes(sportStatus(i, ctx.today))) return false;
-    if (filter.minEffort > 0 && (i.difficulty ?? 0) < filter.minEffort) return false;
-    if (filter.range === "week" && (i.date < odTygodnia || i.date > doTygodnia)) return false;
-    if (filter.range === "30" && (i.planned || i.date > ctx.today || i.date < addDays(ctx.today, -29))) return false;
-    if (filter.onlyRecords && !ctx.recordKeys?.has(i.key)) return false;
-    if (filter.onlyNotes && !i.note?.trim()) return false;
-    if (zapytanie && !prosty(i.title).includes(zapytanie)) return false;
-    if (filter.scope === "week" && (i.date < odTygodnia || i.date > doTygodnia)) return false;
-    if (filter.scope === "records" && !ctx.recordKeys?.has(i.key)) return false;
-    return true;
+    if (!wszedzie && i.date.slice(0, 7) !== month) return false;
+    const s = sportStatus(i, c);
+    if (s === "planned" || !matchesTabAndQuery(i, f)) return false;
+    // „Zrobione” obejmuje trwające
+    if (f.statuses.length > 0 && !f.statuses.includes(s) && !(s === "live" && f.statuses.includes("done"))) return false;
+    if (f.minEffort > 0 && (i.difficulty ?? 0) < f.minEffort) return false;
+    if (f.onlyRecords && !recordKeys.has(i.key)) return false;
+    return !f.onlyNotes || Boolean(i.note?.trim());
   });
 
-  const znak = filter.sort.dir === "asc" ? 1 : -1;
-  // Wartość do porównania; brak wartości zawsze na końcu
+  // Wartość do porównania; null (brak danych) zawsze na końcu
   const wartosc = (i: SportItem): number | string | null => {
-    switch (filter.sort.by) {
+    switch (f.sort.by) {
       case "title":
-        return prosty(i.title);
+        return i.title;
       case "distance":
         return i.distanceKm;
       case "duration":
-        return i.durationS ?? i.durationMin * 60;
+        return i.planned ? null : (i.durationS ?? i.durationMin * 60);
       case "effort":
         return i.difficulty;
       default:
-        return `${i.date}${String(i.startMin).padStart(4, "0")}`;
+        return null;
     }
   };
-  return [...lista].sort((a, b) => {
+  const poDacie = (a: SportItem, b: SportItem) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin);
+  return lista.sort((a, b) => {
+    if (f.sort.by === "date") return poDacie(a, b) * f.sort.dir;
     const x = wartosc(a);
     const y = wartosc(b);
-    if (x === null && y !== null) return 1;
-    if (y === null && x !== null) return -1;
-    if (x !== null && y !== null && x !== y) return (x < y ? -1 : 1) * znak;
-    return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+    if (x === null || y === null) return x === y ? poDacie(b, a) : x === null ? 1 : -1;
+    const roznica = typeof x === "string" ? x.localeCompare(String(y), "pl") : x - Number(y);
+    return roznica * f.sort.dir || poDacie(b, a);
   });
 }
 
-// Paski „Cel tygodnia”: tylko włączone cele większe od zera
-export function weekGoalProgress(
-  items: SportItem[],
-  profile: SportProfile,
-  weekStart: IsoDate,
-): { label: string; done: number; goal: number; remainingText: string }[] {
-  const s = weekStats(items, weekStart);
-  const koniec = weekdayOf(addDays(weekStart, 6)) === 7 ? "niedzieli" : "soboty";
-  const wynik = [];
-  if (profile.kmGoalOn && profile.weeklyKmGoal > 0) {
-    const km = Math.round(s.km * 10) / 10;
-    const brak = Math.round((profile.weeklyKmGoal - km) * 10) / 10;
-    wynik.push({
-      label: "Kilometry",
-      done: km,
-      goal: profile.weeklyKmGoal,
-      remainingText: brak > 0 ? `jeszcze ${formatKm(brak)} km do końca ${koniec}` : "cel osiągnięty",
-    });
-  }
-  if (profile.workoutsGoalOn && profile.weeklyWorkoutsGoal > 0) {
-    const brak = profile.weeklyWorkoutsGoal - s.done;
-    wynik.push({
-      label: "Treningi",
-      done: s.done,
-      goal: profile.weeklyWorkoutsGoal,
-      remainingText: brak > 0 ? `jeszcze ${brak} do końca ${koniec}` : "cel osiągnięty",
-    });
-  }
-  return wynik;
-}
+// Ile grup filtrów jest włączonych (liczba na przycisku „Filtry”)
+export const activeFilterCount = (f: HistoryFilter) =>
+  [f.statuses.length > 0, f.minEffort > 0, f.onlyRecords, f.onlyNotes].filter(Boolean).length;
 
-// Najbliższy zaplanowany trening od dziś (bez pominiętych)
-export function nextTraining(items: SportItem[], today: IsoDate): SportItem | null {
-  const plan = items
-    .filter((i) => i.planned && i.date >= today && sportStatus(i, today) === "planned")
-    .sort((a, b) => (a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin));
-  return plan[0] ?? null;
-}
-
-// n najświeższych rekordów (data malejąco)
-export function recentRecords(items: SportItem[], dane: Dane, n: number): Rekord[] {
-  return sportRecords(items, dane)
-    .sort((a, b) => (a.date === b.date ? 0 : a.date > b.date ? -1 : 1))
-    .slice(0, n);
-}
-
-// Kafelki nagłówka: tydzień x / y, bieg w miesiącu, tempo, objętość siłowni, pominięte
-export function headlineStats(items: SportItem[], dane: Dane, today: IsoDate) {
-  const { profile } = dane;
-  const tydzien = weekStats(items, weekStartOf(today, profile.weekStart));
-  const od = `${today.slice(0, 7)}-01`;
-  const doDnia = `${today.slice(0, 7)}-31`;
-  const miesiac = wZakresie(items, od, doDnia);
-  const s = stats(miesiac);
+// Siłownia: „13 serii” (bez zapisanych serii liczba z szablonu) i „4 322,5 kg” zrobionego treningu
+export function gymResult(i: SportItem, dane: Dane): { sets: string | null; volume: string | null } {
+  const serie = dane.setsHistory.find((s) => s.sessionId === i.sessionId)?.sets ?? [];
+  const ile = serie.length || (dane.templates.find((t) => t.id === i.templateId)?.items.reduce((a, p) => a + p.sets_count, 0) ?? 0);
   const zMasaCiala = new Set(dane.exercises.filter((e) => e.bodyweight).map((e) => e.id));
-  const gymVolumeKg = miesiac
-    .filter((i) => !i.planned && i.kind === "gym")
-    .reduce((suma, i) => {
-      const serie = dane.setsHistory.find((x) => x.sessionId === i.sessionId)?.sets ?? [];
-      return suma + sessionVolume(serie, zMasaCiala, profile.weightKg);
-    }, 0);
   return {
-    weekDone: tydzien.done,
-    weekGoal: profile.workoutsGoalOn && profile.weeklyWorkoutsGoal > 0 ? profile.weeklyWorkoutsGoal : null,
-    monthName: MIESIACE[Number(today.slice(5, 7)) - 1],
-    monthRunKm: s.km,
-    paceS: s.paceS,
-    gymVolumeKg,
-    skipped: miesiac.filter((i) => sportStatus(i, today) === "skipped").length,
+    sets: ile > 0 ? plPlural(ile, "seria", "serie", "serii") : null,
+    volume: !i.planned && serie.length > 0 ? `${formatVolume(sessionVolume(serie, zMasaCiala, dane.profile.weightKg))} kg` : null,
   };
 }
 
-// Liczba aktywnych filtrów (plakietka na „Filtruj”)
-export const activeFilterCount = (f: SportViewFilter) =>
-  (f.statuses.length > 0 ? 1 : 0) + (f.minEffort > 0 ? 1 : 0) + (f.range !== "all" ? 1 : 0) + (f.onlyRecords ? 1 : 0) + (f.onlyNotes ? 1 : 0);
-
-// Komórki wiersza tabeli: dystans lub objętość / kcal, tempo lub serie, czas, wysiłek, notatka
-export function tableCells(i: SportItem, dane: Dane, today: IsoDate) {
-  const status = sportStatus(i, today);
-  const serie = dane.setsHistory.find((x) => x.sessionId === i.sessionId)?.sets ?? [];
-  const zMasaCiala = new Set(dane.exercises.filter((e) => e.bodyweight).map((e) => e.id));
-  const wykonany = status === "done";
-  let dist = "—";
-  let pace = "—";
-  if (i.distanceKm !== null) dist = `${formatKm(i.distanceKm)} km`;
-  else if (i.kind === "gym" && wykonany && serie.length > 0) dist = `${formatVolume(sessionVolume(serie, zMasaCiala, dane.profile.weightKg))} kg`;
-  else if (i.kind === "other" && wykonany && i.kcal !== null) dist = `≈ ${i.kcal} kcal`;
-  if (i.kind === "run" && i.distanceKm && i.durationS) pace = `${formatPace(i.durationS / i.distanceKm)} /km`;
-  else if (i.kind === "gym" && serie.length > 0) pace = plPlural(serie.length, "seria", "serie", "serii");
+// Kolumna „Tydzień” kalendarza: km biegu z dni tego miesiąca (a przy „Twoim sporcie” liczba sesji śledzonych sportów: `own`, z celem pierwszego);
+// pasek (w % celu) tylko przy włączonym celu i nie w przyszłości
+export function calendarWeek(items: SportItem[], from: IsoDate, month: string, goalKm: number | null, c: SportClock, own?: { names: string[]; goal: number | null }) {
+  const wpisy = wZakresie(items, from, addDays(from, 6)).filter((i) => i.date.slice(0, 7) === month && (!own || jestWlasny(i, own.names)));
+  const zrobione = wpisy.filter((i) => sportStatus(i, c) === "done");
+  const plan = wpisy.filter((i) => ["planned", "live", "toConfirm"].includes(sportStatus(i, c)));
+  const km = (lista: SportItem[]) => lista.reduce((a, i) => a + (i.kind === "run" ? (i.distanceKm ?? 0) : 0), 0);
+  // Pasek porównuje z celem tylko pierwszy sport (jego cel); „N ses.” i opis liczą wszystkie śledzone
+  const ile = (lista: SportItem[]) => (own ? lista.filter((i) => jestWlasny(i, own.names[0])).length : km(lista));
+  const cel = own ? own.goal : goalKm;
+  const state = from > c.today ? "future" : addDays(from, 6) < c.today ? "past" : "current";
+  const n = zrobione.length;
+  const m = plan.length;
+  const done = cel ? Math.min(100, (ile(zrobione) / cel) * 100) : 0;
   return {
-    status,
-    dist,
-    pace,
-    time: i.durationS !== null ? formatDuration(i.durationS) : "—",
-    effort: i.difficulty,
-    note: i.note?.trim() || "—",
+    // Numer ISO ze środka tygodnia (tydzień od niedzieli zaczyna się w poprzednim)
+    label: `tydz. ${isoWeekNumber(addDays(from, 3))}`,
+    state,
+    value: state === "future" && n + m === 0 ? "—" : own ? `${n} ses.` : `${formatKm(km(zrobione))} km`,
+    bar: cel && state !== "future" ? { done, planned: Math.min(100 - done, (ile(plan) / cel) * 100) } : null,
+    caption:
+      n && m
+        ? `${n} zrob. · ${m} w planie`
+        : n
+          ? plPlural(n, "trening", "treningi", "treningów")
+          : m
+            ? `${m} w planie`
+            : state === "future"
+              ? "nic w planie"
+              : "bez treningów",
   };
 }
 

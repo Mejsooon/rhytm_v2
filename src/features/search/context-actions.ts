@@ -1,7 +1,7 @@
 "use server";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
-import { loadCalendar, loadCalendarProfile } from "@/features/calendar/load-calendar";
+import { loadCalendar, loadCalendarProfile, minutesNow } from "@/features/calendar/load-calendar";
 import { expandOccurrences } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
 import { mapHabits } from "@/features/habits/load-habits";
@@ -9,6 +9,7 @@ import { archivedSince, currentStreak, scheduleOn, type Checks } from "@/feature
 import { describeSchedule, streakLabel } from "@/features/habits/text";
 import { formatMoney } from "@/features/pages/fields";
 import { rowsForm } from "@/features/pages/rows-label";
+import { sportStatus } from "@/features/sport/model";
 import { loadTodaySubscriptions } from "@/features/today/load-subscriptions-card";
 import { createClient } from "@/lib/supabase/server";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -87,8 +88,9 @@ export async function loadSearchContext(): Promise<ContextResult> {
     if (bloki.length > 0) groups.push({ scope: "cal", title: "Kalendarz", items: bloki });
 
     // ---------- Sport: dzisiejsze treningi, potem szablony siłowni ----------
+    const zegar = { today: dzis, nowMin: minutesNow(profil.timezone) };
     const sport = kalendarz.sport
-      .filter((s) => s.date === dzis)
+      .filter((s) => s.date === dzis && sportStatus(s, zegar) !== "missed")
       .map((s) => ({
         title: s.title,
         meta: `dziś ${godzina(s.startMin)} · ${RODZAJ[s.kind]}`,

@@ -1,60 +1,56 @@
 "use client";
 
-// Dziennik treningu siłowego (S2GymLog).
-// Przed startem: „Rozpocznij”; w trakcie: licznik, „Zakończ”, „Odrzuć”; po zakończeniu („Edytuj” z podsumowania):
-// bez licznika, „Gotowe”. Stan serii trzyma use-gym-store, okna są w gym-dialogs.
-import { useCallback, useEffect, useState } from "react";
+// Wpis treningu siłowego po fakcie (CMGymLog): szablon, data, start i czas trwania, serie zapisywane na bieżąco,
+// „Zapisz trening” z trudnością i notatką. Zakończony trening („Edytuj” z podsumowania) ma „Gotowe” zamiast „Anuluj”.
+// Stan serii trzyma use-gym-store, okna są w gym-dialogs.
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Check, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { Check, MoreHorizontal, Play, Plus, Timer, X } from "lucide-react";
 
-import { ActionPopover, Button, Card, ConfirmDialog, MENU_ITEM, MENU_ITEM_DANGER, MENU_SEPARATOR, Progress, StatusBadge } from "@/components/controls";
-import { weekdayOf } from "@/features/calendar/view-range";
-import type { ActionResult } from "@/lib/action-result";
-import { formatClockTime } from "@/lib/time/timezones";
+import { ModuleHeader } from "@/components/shell/module-header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { showLimit } from "@/features/plan/limits";
 import { cn } from "@/lib/utils";
-import { HeaderSidebarToggle } from "@/components/shell/header-tools";
-import { NotificationBell } from "@/features/notifications/inbox";
-import { discardWorkout, finishWorkout, saveExercise, saveSessionAsTemplate, startWorkout, updateExercise, type ExerciseInput, type SetPatch } from "./actions";
-import { ExerciseFormDialog, ExercisePickDialog, FinishDialog, RestBar, type Rest } from "./gym-dialogs";
+import { saveExercise, saveSessionAsTemplate, type ExerciseInput } from "./actions";
+import { cancelGymLog, saveGymLog, switchDraftTemplate, type GymSaveResult } from "./gym-actions";
+import { exerciseCatalog, ExerciseFormDialog, ExerciseIcon, ExercisePickDialog, FinishDialog } from "./gym-dialogs";
+import { ExerciseCard } from "./gym-exercise-card";
 import type { WorkoutData } from "./load-sport";
 import {
-  effectiveKg,
-  EXERCISE_KINDS,
-  firstReps,
-  formatDuration,
+  BLAD_PRZYSZLOSCI,
+  estimateMinutes,
   formatKg,
   formatSet,
   formatVolume,
+  hhmm,
+  historyOrder,
+  isBodyweightKind,
+  kindOf,
+  parseHour,
   plPlural,
-  previousSets,
+  PRZERWANA_ZMIANA,
   recordSetIds,
   sessionVolume,
-  SET_TYPES,
-  setLabels,
   type GymSetRow,
   type HistorySession,
 } from "./model";
-import { isTempId, useGymStore, type DraftField, type GymExercise, type GymStore } from "./use-gym-store";
-import { showLimit } from "@/features/plan/limits";
+import { BLAD_ZAPISU, BTN, FERR, LBL, POLE, SEG, SportDialog, useSave } from "./sport-dialog";
+import { SportReadouts } from "./sport-readouts";
+import type { Readout } from "./stats-model";
+import { isTempId, useGymStore } from "./use-gym-store";
+import { useSportClock } from "./use-sport-clock";
+import { dataKrotko } from "./week-model";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-export const DNI = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
-const PRZERWY = [60, 90, 120, 180];
-// Seria · Poprzednio · A · B · ✓ · ✕
-const KOLUMNY =
-  "grid items-center grid-cols-[48px_minmax(0,1fr)_96px_96px_40px_32px] gap-2.5 px-6";
-const POLE =
-  "box-border w-full min-w-0 rounded-lg border border-black/10 bg-white px-1 text-center tabular-nums outline-none placeholder:text-faint-foreground focus:border-primary disabled:opacity-60 h-8 text-sm";
-const KOLOR_TYPU: Record<string, string> = {
-  W: "bg-[#f59e0b]/[.14] text-[#b45309]",
-  D: "bg-[#7c3aed]/[.12] text-[#6d28d9]",
-  F: "bg-[#dc2626]/10 text-[#b91c1c]",
-};
-
-const licznikTekst = (s: number) =>
-  `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+const NIEZAPISANE = "Część wpisanych wartości się nie zapisała. Popraw zaznaczone pola i spróbuj ponownie.";
+const KARTA = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
+const NAGLOWEK = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
+const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
+const BTN_CZERWONY = "bg-[#b42318] px-4 text-white hover:bg-[#9b1c13]";
+const DNI_DLUGIE = ["niedziela", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"];
 
 // Historia z bieżącymi seriami treningu liczonego jak zakończony (rekordy widać na żywo)
 export function historiaZTreningiem(data: WorkoutData, serie: GymSetRow[]): HistorySession[] {
@@ -65,611 +61,586 @@ export function historiaZTreningiem(data: WorkoutData, serie: GymSetRow[]): Hist
   ];
 }
 
-export function GymLog({ data, onDone }: { data: WorkoutData; onDone?: () => void }) {
+// „17.11.2026” → „2026-11-17”; zły zapis albo dzień spoza kalendarza → null
+function czytajDate(tekst: string): string | null {
+  const m = tekst.trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  const ms = Date.parse(`${iso}T00:00:00Z`);
+  return !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(iso) ? iso : null;
+}
+// Czas trwania „1:05” (g:mm) albo same minuty „65”, najwyżej doba
+function czytajCzasTrwania(tekst: string): number | null {
+  const m = tekst.trim().match(/^(?:(\d{1,2}):([0-5]\d)|(\d{1,4}))$/);
+  if (!m) return null;
+  const min = m[3] ? Number(m[3]) : Number(m[1]) * 60 + Number(m[2]);
+  return min >= 1 && min <= 1440 ? min : null;
+}
+const gmm = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
+const dataPelna = (iso: string) => `${iso.slice(8)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+const dzienMiesiaca = (iso: string) => `${Number(iso.slice(8, 10))}.${iso.slice(5, 7)}`;
+
+export function GymLog({
+  data,
+  initial = null,
+  onDone,
+  onCancelled,
+}: {
+  data: WorkoutData;
+  // Data i start wpisane przed otwarciem, zamiast tych z planu
+  initial?: { date: string; start: string } | null;
+  // Trening zapisany albo „Gotowe”
+  onDone: () => void;
+  // Po „Anuluj”, tuż przed wyjściem na Sport
+  onCancelled: () => void;
+}) {
   const router = useRouter();
   const { session, profile } = data;
   const sklep = useGymStore(data);
-  const edycja = session.completed;
-  const [start, setStart] = useState(() => (session.started_at ? Date.parse(session.started_at) : null));
-  const [teraz, setTeraz] = useState<number | null>(null);
-  const [przerwa, setPrzerwa] = useState<Rest | null>(null);
-  const zamknijPrzerwe = useCallback(() => setPrzerwa(null), []);
-  const [wybor, setWybor] = useState(false);
+  // Zegar potrzebny tylko do odświeżenia po północy, żeby nowy dzień nie był „przyszłością”
+  const { today } = useSportClock({ today: data.today, nowMin: 0, timezone: profile.timezone });
+
+  // Serwer mógł już zapisać trening, choć szablon się nie udał: wtedy nie ma czego odrzucać
+  const [zapisany, setZapisany] = useState(false);
+  const edycja = session.completed || zapisany;
+
+  // Termin z sesji; plan na później otwarty do wpisania dostaje dzisiejszą datę
+  const dzienSesji = session.start_local.slice(0, 10);
+  const startSesji = session.start_local.slice(11, 16);
+  const minutySesji = session.end_local
+    ? Math.round((Date.parse(`${session.end_local}Z`) - Date.parse(`${session.start_local}Z`)) / 60000)
+    : estimateMinutes(data.templateItems);
+  const [dataTxt, setDataTxt] = useState(() => {
+    const dzien0 = initial?.date ?? dzienSesji;
+    return dataPelna(dzien0 > data.today ? data.today : dzien0);
+  });
+  const [startTxt, setStartTxt] = useState(initial?.start ?? startSesji);
+  // null = nikt nie zmienił, więc po zmianie szablonu idzie za czasem z bazy
+  const [czasWpisany, setCzasWpisany] = useState<string | null>(null);
+  const czasTxt = czasWpisany ?? gmm(minutySesji);
+  const dzien = czytajDate(dataTxt);
+  const startMin = parseHour(startTxt);
+  const minuty = czytajCzasTrwania(czasTxt);
+  const termin = dzien && dzien <= today && startMin !== null && minuty !== null ? { date: dzien, start: hhmm(startMin), durationMin: minuty } : null;
+  const bladTerminu = termin
+    ? ""
+    : dzien === null
+      ? "Datę wpisz jako dd.mm.rrrr, np. 17.11.2026."
+      : dzien > today
+        ? BLAD_PRZYSZLOSCI
+        : startMin === null
+          ? "Start wpisz jako gg:mm, np. 16:00."
+          : "Czas trwania wpisz jako g:mm, najwyżej 24 godziny.";
+
+  const [trudnosc, setTrudnosc] = useState<number | null>(session.difficulty);
+  const [notatka, setNotatka] = useState(session.note ?? "");
+  const [szablon, setSzablon] = useState(false);
+  const [okno, setOkno] = useState<"dodaj" | "zapisz" | "odrzuc" | null>(null);
+  // Szablon wybrany przy wpisanych seriach czeka na potwierdzenie (templateId null = „Pusty”)
+  const [zmiana, setZmiana] = useState<{ templateId: string | null } | null>(null);
+  // Poprzednia zmiana szablonu padła w połowie: można wybrać ten sam jeszcze raz
+  const [przerwana, setPrzerwana] = useState(false);
   const [zaznaczone, setZaznaczone] = useState<string[]>([]);
   const [formularz, setFormularz] = useState<ExerciseInput | null>(null);
-  const [okno, setOkno] = useState<"koniec" | "odrzuc" | null>(null);
+  const [blad, setBlad] = useState("");
   const [czeka, setCzeka] = useState(false);
+  const { pending, zapisz: wyslij } = useSave();
+  const zajete = pending || czeka;
 
-  const trwa = !edycja && start !== null;
-  useEffect(() => {
-    if (!trwa) return;
-    const odczytaj = () => setTeraz(Date.now());
-    odczytaj();
-    const zegar = setInterval(odczytaj, 1000);
-    return () => clearInterval(zegar);
-  }, [trwa]);
-  const sekundy = trwa && teraz !== null ? Math.max(0, Math.floor((teraz - start) / 1000)) : null;
-  const czas = sekundy !== null ? licznikTekst(sekundy) : "—";
-
-  const data10 = session.start_local.slice(0, 10);
-  const [rok, mm, dd] = data10.split("-");
-  const dzien = DNI[weekdayOf(data10)];
-  const godzina = formatClockTime(Number(session.start_local.slice(11, 13)), Number(session.start_local.slice(14, 16)), profile.clock);
-  const podtytul = [
-    `${dzien} ${dd}.${mm}.${rok}`,
-    !edycja && !trwa ? `w planie na ${godzina}` : null,
-    data.templateName ? `z szablonu „${data.templateName}”` : "pusty trening",
-    trwa ? `start ${godzina}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  const serie = sklep.exercises.flatMap((e) => e.sets);
+  const { exercises } = sklep;
+  const serie = exercises.flatMap((e) => e.sets);
+  const katalog = exerciseCatalog(data.exercises);
+  const metaCwiczenia = (nazwa: string) => katalog.find((k) => k.name.toLowerCase() === nazwa.toLowerCase());
   const historia = historiaZTreningiem(data, serie);
-  const rekordy = sklep.exercises.flatMap((e) => {
+  const rekordy = exercises.flatMap((e) => {
     const ids = recordSetIds(historia, e.id, e.bodyweight, profile.weightKg);
     const s = e.sets.find((x) => ids.has(x.id));
-    return s ? [{ exerciseId: e.id, tekst: `${e.name} · ${formatSet(s, e.kind) ?? ""}` }] : [];
+    return s ? [{ id: e.id, tekst: `${e.name} ${e.kind === "wr" ? `${formatKg(s.weight_kg)} kg × ${s.reps}` : formatSet(s, e.kind)}` }] : [];
   });
-  const powrot = `/sport?miesiac=${data10.slice(0, 7)}`;
+  const wpisaneCwiczenia = exercises.filter((e) => e.sets.every((s) => s.done)).length;
+  // Ćwiczenia spoza szablonu, dołożone przez użytkownika
+  const dodane = exercises.filter((e) => !data.templateItems.some((i) => i.exercise_id === e.id)).length;
+  const puste = sklep.totalCount - sklep.doneCount;
+  const powrot = `/sport?miesiac=${dzienSesji.slice(0, 7)}`;
 
-  // Panel boczny: objętość poprzednich zakończonych treningów i porównanie z ostatnim
-  const zMasaCiala = new Set(data.exercises.filter((e) => e.bodyweight).map((e) => e.id));
-  const objetosci = data.history
-    .filter((h) => h.completed && h.sessionId !== session.id)
-    .slice(-6)
-    .map((h) => ({ id: h.sessionId, dzien: `${h.startLocal.slice(8, 10)}.${h.startLocal.slice(5, 7)}`, kg: sessionVolume(h.sets, zMasaCiala, profile.weightKg) }));
-  const ostatnia = objetosci.at(-1) ?? null;
-  const procentOstatniego = ostatnia && ostatnia.kg > 0 ? Math.round((sklep.volume / ostatnia.kg) * 100) : null;
-  const maksObjetosc = Math.max(1, sklep.volume, ...objetosci.map((o) => o.kg));
-  const stanCzasu = edycja ? "zakończony" : trwa ? "w toku" : "nie rozpoczęto";
+  // Pięć poprzednich treningów o tej samej nazwie i ten (od najstarszego)
+  const zMasaCiala = new Set(data.exercises.filter((e) => isBodyweightKind(kindOf(e))).map((e) => e.id));
+  const poprzednie = data.history
+    .filter(
+      (h) =>
+        h.completed &&
+        h.title === session.title &&
+        h.sessionId !== session.id &&
+        historyOrder(h, { sessionId: session.id, startLocal: session.start_local }) < 0,
+    )
+    .sort(historyOrder)
+    .slice(-5)
+    .map((h) => ({ id: h.sessionId, dzien: dzienMiesiaca(h.startLocal), kg: sessionVolume(h.sets, zMasaCiala, profile.weightKg) }));
+  const ostatni = poprzednie.at(-1) ?? null;
+  const objetosc = sklep.volume;
+  const procent = ostatni && ostatni.kg > 0 ? (objetosc / ostatni.kg) * 100 : null;
+  const ten = dzien === null || dzien === today ? "dziś" : dzienMiesiaca(dzien);
+  const slupki = [...poprzednie, { id: session.id, dzien: ten, kg: objetosc }];
+  const maks = Math.max(1, ...slupki.map((s) => s.kg)) * 1.1;
 
-  // Akcja z komunikatem błędu; true = poszło
-  async function wyslij(akcja: () => Promise<ActionResult>): Promise<boolean> {
-    try {
-      const wynik = await akcja();
-      if (wynik.ok) return true;
-      if (!showLimit(wynik)) toast.error(wynik.message);
-    } catch {
-      toast.error(BLAD_ZAPISU);
-    }
-    return false;
-  }
+  const czasNapis = minuty === null ? "—" : gmm(minuty);
+  const startNapis = startMin === null ? "—" : hhmm(startMin);
+  const odczyt: Readout[] = [
+    {
+      k: "Objętość",
+      v: formatVolume(objetosc),
+      u: "kg",
+      sub: ostatni ? `ostatni ${session.title}: ${formatVolume(ostatni.kg)} kg` : "pierwszy taki trening",
+      ...(procent !== null && { bar: { done: Math.min(100, procent), planned: Math.max(0, 100 - procent) } }),
+      // W trakcie wpisywania mniejsza objętość to nie spadek: procent zamiast znaczka
+      ...(procent !== null && procent > 0 && procent < 100 && { note: `${Math.round(procent)}% ost.` }),
+      ...(procent !== null &&
+        procent >= 100 &&
+        ostatni && {
+          tri: {
+            dir: procent > 100 ? "up" : "eq",
+            h: procent > 100 ? `+${Math.max(1, Math.round(procent - 100))}% więcej niż ostatni ${session.title}` : `Tyle samo co ostatni ${session.title}`,
+            d: `Ostatni ${session.title}: ${formatVolume(ostatni.kg)} kg, ${ten}: ${formatVolume(objetosc)} kg.`,
+          },
+        }),
+    },
+    {
+      k: "Serie wpisane",
+      v: `${sklep.doneCount}/${sklep.totalCount}`,
+      u: "",
+      sub: sklep.totalCount === 0 ? "brak serii" : puste > 0 ? `puste: ${puste}` : "wszystkie wpisane",
+      bar: { done: (sklep.doneCount / Math.max(1, sklep.totalCount)) * 100, planned: (puste / Math.max(1, sklep.totalCount)) * 100 },
+    },
+    { k: "Ćwiczenia", v: `${wpisaneCwiczenia}/${exercises.length}`, u: "", sub: "wpisane w całości" },
+    { k: "Czas", v: czasNapis, u: "h", sub: `start ${startNapis}` },
+  ];
 
-  function rozpocznij() {
-    if (edycja || start !== null) return;
-    setStart(Date.now());
-    void wyslij(() => startWorkout(session.id)).then((ok) => {
-      if (!ok) setStart(null);
-    });
-  }
-
-  async function zakoncz(dane: { difficulty: number | null; note: string; template: boolean }) {
-    setCzeka(true);
-    // Szablon przed zakończeniem: bierze też nieodhaczone serie
-    if (dane.template) await wyslij(() => saveSessionAsTemplate(session.id, session.title));
-    const ok = await wyslij(() => finishWorkout(session.id, { difficulty: dane.difficulty, note: dane.note.trim() || undefined }));
-    setCzeka(false);
-    if (!ok) return;
-    setOkno(null);
-    setPrzerwa(null);
-    router.push(powrot);
-  }
-
-  async function odrzuc() {
-    setCzeka(true);
-    if (await wyslij(() => discardWorkout(session.id))) {
-      router.push(powrot);
+  function otworzZapis() {
+    if (!termin) {
+      toast.error(bladTerminu);
       return;
     }
-    setCzeka(false);
+    setBlad("");
+    setOkno("zapisz");
   }
 
-  // Dodawane po kolei, żeby każde dostało następną pozycję
-  async function dodaj(nazwy: string[]) {
-    setZaznaczone([]);
-    for (const n of nazwy) await sklep.addExercise(n);
+  // Najpierw wszystkie serie, potem trening, na końcu nowy szablon. Ponowna próba powtarza całość bezpiecznie.
+  async function zapisz() {
+    if (!termin) return;
+    setBlad("");
+    const w = await wyslij(async (): Promise<GymSaveResult> => {
+      if (!(await sklep.flush())) return { ok: false, message: NIEZAPISANE };
+      const maSzablon = session.template_id !== null;
+      const zapis = await saveGymLog(session.id, { ...termin, difficulty: trudnosc, note: notatka, updateTemplate: szablon && maSzablon });
+      if (!zapis.ok || !szablon || maSzablon) return zapis;
+      const nowy = await saveSessionAsTemplate(session.id, session.title).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
+      if (nowy.ok) return zapis;
+      showLimit(nowy);
+      return { ok: false, saved: true, message: `Trening jest zapisany, ale szablon nie powstał. ${nowy.message}` };
+    });
+    if (!w) return;
+    if (w.ok) {
+      onDone();
+      return;
+    }
+    if ("saved" in w && w.saved) setZapisany(true);
+    setBlad(w.message);
+  }
+
+  // „Gotowe”: serie są już zapisane na bieżąco; nowy termin i puste serie domyka ten sam zapis co „Zapisz trening”
+  async function gotowe() {
+    if (!termin) {
+      toast.error(bladTerminu);
+      return;
+    }
+    const bezZmian = termin.date === dzienSesji && termin.start === startSesji && termin.durationMin === minutySesji && puste === 0 && serie.length > 0;
+    const w = await wyslij(async (): Promise<{ ok: true } | GymSaveResult> => {
+      if (!(await sklep.flush())) return { ok: false, message: NIEZAPISANE };
+      return bezZmian ? { ok: true } : saveGymLog(session.id, { ...termin, difficulty: trudnosc, note: notatka, updateTemplate: false });
+    });
+    if (w?.ok) onDone();
+    else if (w) toast.error(w.message);
+  }
+
+  async function anuluj() {
+    setCzeka(true);
+    const w = await sklep.replaceAll(() => cancelGymLog(session.id));
+    if (w.ok) {
+      onCancelled();
+      // replace, bo „wstecz” do usuniętego szkicu dałoby stronę 404
+      router.replace(powrot);
+      return;
+    }
+    toast.error(w.message);
+    setCzeka(false);
+    setOkno(null);
+  }
+
+  async function zmienSzablon(templateId: string | null) {
+    setCzeka(true);
+    const w = await sklep.replaceAll(() => switchDraftTemplate(session.id, templateId));
+    setCzeka(false);
+    setZmiana(null);
+    setPrzerwana(!w.ok && w.message === PRZERWANA_ZMIANA);
+    if (!w.ok) toast.error(w.message);
+  }
+  function wybierzSzablon(wartosc: string) {
+    // Klik w wybrany szablon oddaje pusty tekst
+    if (wartosc === "" && !przerwana) return;
+    const templateId = wartosc === "pusty" ? null : wartosc || session.template_id;
+    if (sklep.filledCount > 0 || (dodane > 0 && !przerwana)) setZmiana({ templateId });
+    else void zmienSzablon(templateId);
   }
 
   async function zapiszCwiczenie(input: ExerciseInput) {
-    const ok = await wyslij(() => saveExercise(input, session.id));
-    if (!ok) return false;
+    // Zmiana rodzaju czyści serie w bazie, więc spóźniony zapis nie może przyjść po niej
+    if (input.id && !(await sklep.flush())) {
+      toast.error(NIEZAPISANE);
+      return false;
+    }
+    const w = await saveExercise(input, session.id).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
+    if (!w.ok) {
+      toast.error(w.message);
+      return false;
+    }
     setFormularz(null);
     // Nowe ćwiczenie od razu zaznaczone w oknie wyboru
     if (!input.id) setZaznaczone((z) => [...z, input.name]);
     return true;
   }
 
-  const przyciski = edycja ? (
-    <Button variant="primary" onClick={onDone}>
-      Gotowe
-    </Button>
-  ) : trwa ? (
-    <Button
-      variant="primary"
-      onClick={() => setOkno("koniec")}
-      // Telefon: zielony napis jak w nagłówku MNGym
-    >
-      Zakończ<span> trening</span>
-    </Button>
-  ) : (
-    <>
-      <Button variant="ghost" asChild>
-        <Link href={powrot}>Anuluj</Link>
-      </Button>
-      <Button variant="primary" onClick={rozpocznij}>
-        <Play size={14} fill="currentColor" aria-hidden="true" />
-        Rozpocznij<span> trening</span>
-      </Button>
-    </>
+  function zamknijWybor() {
+    setOkno(null);
+    setZaznaczone([]);
+  }
+
+  const poleTerminu = (etykieta: string, podpowiedz: string, wartosc: string, zla: boolean, ustaw: (v: string) => void) => (
+    <label className="flex w-[120px] flex-none flex-col gap-1.5">
+      <span className={cn(LBL, "leading-[14px]")}>{etykieta}</span>
+      <Input
+        className={cn(POLE, "h-8 text-[13px] md:text-[13px]")}
+        autoComplete="off"
+        placeholder={podpowiedz}
+        value={wartosc}
+        aria-invalid={zla}
+        aria-describedby={zla ? "blad-terminu" : undefined}
+        onChange={(e) => ustaw(e.target.value)}
+      />
+    </label>
   );
 
   return (
     <div data-testid="gym" className="flex min-w-0 flex-col">
-      <header className="flex min-h-[52px] items-center gap-2 border-b border-border py-1.5 px-6">
-        <nav aria-label="Okruszki" className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-          <HeaderSidebarToggle />
-          <Link href={powrot} className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">
-            Sport
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span className="truncate font-medium text-foreground">{`${session.title} · ${dzien} ${dd}.${mm}`}</span>
-        </nav>
-        <div className="flex min-w-0 flex-1 items-center gap-2 justify-end">
-          {trwa && (
-            <span role="status" className="flex items-center gap-1.5 text-[13px] font-medium text-success">
-              <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-success" />
-              <span>Trwa ·</span>
-              <span className="tabular-nums">{czas}</span>
-            </span>
-          )}
-        </div>
-        <div className="flex flex-none items-center gap-2">
-          <NotificationBell />
-          {przyciski}
-        </div>
-      </header>
-
-      <div className="box-border grid w-full max-w-[1280px] items-start gap-6 p-6 pb-24 min-[1100px]:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="flex min-w-0 flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="m-0 font-semibold tracking-[-0.02em] text-2xl">{session.title}</h1>
-            <p className="m-0 mt-1 text-muted-foreground tabular-nums">{podtytul}</p>
-          </div>
-        </div>
-        <div className="grid divide-x divide-border rounded-xl border border-border bg-white shadow-card grid-cols-4">
-          {(
-            [
-              ["Czas", czas, "czas", stanCzasu],
-              ["Objętość", `${formatVolume(sklep.volume)} kg`, "objetosc", procentOstatniego === null ? null : `${procentOstatniego}% ostatniego`],
-              ["Serie", `${sklep.doneCount} / ${sklep.totalCount}`, "serie", null],
-              ["Rekordy", String(rekordy.length), "rekordy", rekordy.length > 0 ? "nowe rekordy" : "rekord w zasięgu"],
-            ] as const
-          ).map(([k, v, id, dopisek]) => (
-            <div key={id} className="flex flex-col gap-1 p-4">
-              <span className="text-xs text-muted-foreground">{k}</span>
-              <b data-testid={id} className="font-semibold tabular-nums text-2xl">
-                {v}
-              </b>
-              {dopisek && <span className="w-fit rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{dopisek}</span>}
-            </div>
-          ))}
-        </div>
-        <Progress value={sklep.doneCount} max={Math.max(1, sklep.totalCount)} ariaLabel="Postęp serii" className="h-1 flex-none" />
-
-        {!edycja && !trwa && sklep.exercises.length > 0 && (
-          <div className="flex items-center gap-4 rounded-xl border border-dashed border-black/[.18] bg-black/[.015] px-5 py-4">
-            <span aria-hidden="true" className="grid size-10 flex-none place-items-center rounded-xl bg-primary text-primary-foreground">
-              <Play size={16} fill="currentColor" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="font-semibold">
-                {`Gotowy na ${session.title}? ${plPlural(sklep.exercises.length, "ćwiczenie", "ćwiczenia", "ćwiczeń")} · ${plPlural(sklep.totalCount, "seria", "serie", "serii")}`}
-              </div>
-              <div className="mt-0.5 text-xs text-muted-foreground">
-                Sprawdź plan, popraw ciężary albo dodaj ćwiczenia. Czas ruszy po „Rozpocznij” albo po odhaczeniu pierwszej serii.
-              </div>
-            </div>
-            <Button variant="primary" onClick={rozpocznij}>
-              Rozpocznij
+      <ModuleHeader
+        title={session.title}
+        webParent="Sport"
+        webParentHref={powrot}
+        webAction={
+          <>
+            <Button asChild variant="ghost" className="px-4">
+              <Link href="/sport/szablony">Szablony</Link>
             </Button>
-          </div>
-        )}
-        {sklep.exercises.length === 0 && (
-          <Card className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-            <b className="font-semibold">Pusty trening</b>
-            <span className="text-muted-foreground">Dodaj pierwsze ćwiczenie, żeby zacząć zapisywać serie.</span>
-            <Button variant="primary" onClick={() => setWybor(true)}>
-              Dodaj ćwiczenie
-            </Button>
-          </Card>
-        )}
-
-        {sklep.exercises.map((cwiczenie) => (
-          <ExerciseCard
-            key={cwiczenie.id}
-            data={data}
-            store={sklep}
-            exercise={cwiczenie}
-            record={rekordy.some((r) => r.exerciseId === cwiczenie.id)}
-            onDone={(rest) => {
-              setPrzerwa({ end: Date.now() + rest * 1000, total: rest });
-              rozpocznij();
-            }}
-            onEdit={() => {
-              const e = data.exercises.find((x) => x.id === cwiczenie.id);
-              setFormularz({
-                id: cwiczenie.id,
-                name: cwiczenie.name,
-                kind: cwiczenie.kind,
-                group: e?.muscle_group ?? "",
-                equipment: e?.equipment ?? "",
-              });
-            }}
-          />
-        ))}
-
-        <div className="flex gap-2">
-          <Button className="h-10 flex-1 justify-center" onClick={() => setWybor(true)}>
-            <Plus size={16} aria-hidden="true" />
-            Dodaj ćwiczenie
-          </Button>
-          {trwa && (
-            <Button variant="ghost" className="text-destructive-foreground" onClick={() => setOkno("odrzuc")}>
-              Odrzuć trening
-            </Button>
-          )}
-          {!edycja && !trwa && (
-            <Button variant="ghost" asChild>
-              <Link href={powrot}>Anuluj</Link>
-            </Button>
-          )}
-        </div>
-        <p className="m-0 text-xs text-muted-foreground">
-          „Poprzednio” to ta sama seria z ostatniego treningu. Kliknij, żeby ją skopiować. Odhaczenie serii uruchamia przerwę.
-        </p>
-      </div>
-
-      <aside aria-label="Panel treningu" className="flex flex-col gap-4 max-[1099px]:hidden">
-        <Card className="p-4">
-          <div className="flex items-baseline justify-between">
-            <h2 className="m-0 text-sm font-semibold">Plan treningu</h2>
-            <span className="text-xs text-muted-foreground">{`${plPlural(sklep.exercises.length, "ćwiczenie", "ćwiczenia", "ćwiczeń")} · ${plPlural(sklep.totalCount, "seria", "serie", "serii")}`}</span>
-          </div>
-          <ul className="m-0 mt-2 flex list-none flex-col p-0">
-            {sklep.exercises.map((e) => (
-              <li key={e.id} className="flex items-center gap-2 border-t border-border py-2 first:border-t-0">
-                <span className="min-w-0 flex-1 truncate">{e.name}</span>
-                <Progress value={e.sets.filter((x) => x.done).length} max={Math.max(1, e.sets.length)} ariaLabel={`Postęp: ${e.name}`} className="h-1 w-10 flex-none" />
-                <span className="text-xs text-muted-foreground tabular-nums">{`${e.sets.filter((x) => x.done).length}/${e.sets.length}`}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <Card className="p-4">
-          <h2 className="m-0 text-sm font-semibold">{`Objętość · ${session.title}`}</h2>
-          <p className="m-0 mt-0.5 text-xs text-muted-foreground">{ostatnia ? `Ostatnio ${ostatnia.dzien}: ${formatVolume(ostatnia.kg)} kg` : "To pierwszy trening z historii."}</p>
-          <div className="mt-3 flex h-[100px] items-end gap-2" aria-hidden="true">
-            {[...objetosci, { id: "dzis", dzien: "dziś", kg: sklep.volume }].map((o) => (
-              <div key={o.id} className="flex flex-1 flex-col items-center justify-end gap-1">
-                <div className="w-full rounded-sm bg-success/40" style={{ height: `${Math.max(2, (o.kg / maksObjetosc) * 80)}px` }} />
-                <span className="text-[10px] text-muted-foreground">{o.dzien}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
-      </aside>
-      </div>
-
-      {przerwa && <RestBar rest={przerwa} onChange={setPrzerwa} onClose={zamknijPrzerwe} />}
-      <ExercisePickDialog
-        open={wybor}
-        exercises={data.exercises}
-        inWorkout={sklep.exercises.map((e) => e.name)}
-        history={data.history}
-        sessionId={session.id}
-        selected={zaznaczone}
-        onSelect={setZaznaczone}
-        onClose={() => setWybor(false)}
-        onAdd={(nazwy) => void dodaj(nazwy)}
-        onNew={(name, group) => setFormularz({ name, kind: "wr", group: group.toLowerCase(), equipment: "Brak / inne" })}
+            {edycja ? (
+              <Button className="px-4" disabled={zajete} onClick={() => void gotowe()}>
+                Gotowe
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" className={BTN} disabled={zajete} onClick={() => (sklep.filledCount > 0 ? setOkno("odrzuc") : void anuluj())}>
+                  Anuluj
+                </Button>
+                <Button className="gap-1.5 px-4 has-[>svg]:px-4" disabled={zajete || sklep.doneCount === 0} onClick={otworzZapis}>
+                  <Check aria-hidden="true" className="size-[15px]" />
+                  Zapisz trening
+                </Button>
+              </>
+            )}
+          </>
+        }
       />
+
+      <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
+        <div className={cn("flex flex-wrap items-end justify-between gap-4 pb-4", WEJSCIE)}>
+          <div className="min-w-0">
+            <span className="kk">{`:: 01 · Sport · trening siłowy · ${edycja ? "edycja" : "wpis"}`}</span>
+            <h2 className="m-0 mt-1.5 -mb-1 truncate pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
+              {session.title}
+              {dzien && <span className="text-[#b4b4b0]">{` / ${dzienMiesiaca(dzien)}`}</span>}
+            </h2>
+            <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
+              {[
+                data.templateName ? `z szablonu ${data.templateName}` : "pusty trening",
+                ...(dzien ? [`${DNI_DLUGIE[new Date(`${dzien}T00:00:00Z`).getUTCDay()]} ${dataPelna(dzien)}`] : []),
+                plPlural(exercises.length, "ćwiczenie", "ćwiczenia", "ćwiczeń"),
+              ].join(" · ")}
+            </p>
+          </div>
+          {/* Tylko szkic może zmienić szablon; zaplanowany trening ma go z planu */}
+          {session.draft && !edycja && data.templates.length > 0 && (
+            <div className="flex max-w-full min-w-0 items-center gap-2">
+              <span className="kk flex-none whitespace-nowrap">Zacznij od szablonu</span>
+              <ToggleGroup
+                type="single"
+                aria-label="Szablon"
+                value={session.template_id ?? "pusty"}
+                onValueChange={wybierzSzablon}
+                disabled={zajete}
+                className="min-w-0 divide-x divide-black/10 overflow-x-auto rounded-[6px] border border-black/10 bg-white shadow-xs"
+              >
+                {[...data.templates, { id: "pusty", name: "Pusty" }].map((t) => (
+                  <ToggleGroupItem key={t.id} value={t.id} className={cn(SEG, "max-w-[160px]")}>
+                    <span className="truncate">{t.name}</span>
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
+          )}
+        </div>
+
+        <div className={WEJSCIE}>
+          <SportReadouts goals={[]} month={odczyt} label="Odczyt treningu" />
+        </div>
+
+        <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
+          {/* Wartość wpisana w trakcie zapisu albo zmiany szablonu przepadłaby, więc pola są wtedy zablokowane */}
+          <fieldset disabled={zajete} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+            <section aria-label="Dane treningu" className={cn(KARTA, "flex flex-wrap items-end gap-4 px-6 py-4 [animation-delay:40ms]", WEJSCIE)}>
+              <span className="kk mr-1 self-center">
+                :: <b>Dane treningu</b>
+              </span>
+              {poleTerminu("Data", "dd.mm.rrrr", dataTxt, dzien === null || dzien > today, setDataTxt)}
+              {poleTerminu("Start", "gg:mm", startTxt, startMin === null, setStartTxt)}
+              {poleTerminu("Czas trwania", "g:mm", czasTxt, minuty === null, setCzasWpisany)}
+              {bladTerminu && (
+                <p id="blad-terminu" role="alert" className={cn(FERR, "min-w-[160px] flex-1 self-center")}>
+                  {bladTerminu}
+                </p>
+              )}
+            </section>
+
+            {exercises.length === 0 && (
+              <section aria-label="Pusty trening" className={cn(KARTA, "flex flex-col items-center gap-2 p-7 text-center", WEJSCIE)}>
+                <span aria-hidden="true" className="grid size-[42px] place-items-center rounded-[6px] bg-[#ecf5ee] text-[#2f5239]">
+                  <Plus className="size-5" />
+                </span>
+                <b className="text-sm leading-5 font-semibold">Pusty trening</b>
+                <span className="text-[13px] leading-[18px] text-[#52525b]">Dodaj pierwsze ćwiczenie, żeby zacząć zapisywać serie.</span>
+                <Button className="h-8 px-3 text-[13.5px]" onClick={() => setOkno("dodaj")}>
+                  Dodaj ćwiczenie
+                </Button>
+              </section>
+            )}
+
+            {exercises.map((e, i) => (
+              <ExerciseCard
+                key={e.id}
+                data={data}
+                store={sklep}
+                exercise={e}
+                index={i}
+                meta={metaCwiczenia(e.name)}
+                record={rekordy.some((r) => r.id === e.id)}
+                onEdit={() => {
+                  const wiersz = data.exercises.find((x) => x.id === e.id);
+                  setFormularz({ id: e.id, name: e.name, kind: e.kind, group: wiersz?.muscle_group ?? "", equipment: wiersz?.equipment ?? "" });
+                }}
+                className={WEJSCIE}
+              />
+            ))}
+
+            {exercises.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setOkno("dodaj")}
+                className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[12px] border-[1.5px] border-dashed border-black/10 bg-white text-sm font-medium text-[#52525b] outline-none hover:border-[#3f7350] hover:bg-[#f6faf7] hover:text-[#2f5239] focus-visible:shadow-focus"
+              >
+                <Plus aria-hidden="true" className="size-4" />
+                Dodaj ćwiczenie
+              </button>
+            )}
+            <p className="m-0 text-[12.5px] leading-[18px] text-[#71717a]">
+              „Poprzednio” to ta sama seria z ostatniego treningu — kliknij, żeby ją skopiować. Literka serii zmienia jej typ: R rozgrzewka, D drop set, F do
+              upadku. Puste serie nie zostaną zapisane.
+            </p>
+          </fieldset>
+
+          <aside aria-label="Panel treningu" className="flex min-w-0 flex-col gap-4">
+            {exercises.length > 0 && (
+              <section aria-label="Postęp ćwiczeń" className={cn(KARTA, "[animation-delay:100ms]", WEJSCIE)}>
+                <div className={NAGLOWEK}>
+                  <span className="kk">
+                    <b>Ćwiczenia</b>
+                  </span>
+                  <span className="kk">{`${wpisaneCwiczenia} z ${exercises.length} wpisane`}</span>
+                </div>
+                <ul className="m-0 list-none px-6 py-1">
+                  {exercises.map((e) => {
+                    const wpisane = e.sets.filter((s) => s.done).length;
+                    return (
+                      <li key={e.id} className="flex h-12 items-center gap-4 border-t border-black/[.07] first:border-t-0">
+                        <ExerciseIcon name={e.name} group={metaCwiczenia(e.name)?.group ?? "Inne"} />
+                        <span className="min-w-0 flex-1">
+                          <span className="mb-[5px] block truncate text-[13.5px] leading-5">{e.name}</span>
+                          <span aria-hidden="true" className="block h-1.5 overflow-hidden rounded-full bg-black/[.06]">
+                            <i
+                              className="block h-full rounded-full bg-[#3f7350] transition-[width] duration-500 motion-reduce:transition-none"
+                              style={{ width: `${(wpisane / e.sets.length) * 100}%` }}
+                            />
+                          </span>
+                        </span>
+                        <span className="w-9 flex-none text-right font-mono text-[12.5px] tabular-nums">{`${wpisane}/${e.sets.length}`}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
+            {ostatni && (
+              <section aria-label="Objętość treningów" className={cn(KARTA, "[animation-delay:140ms]", WEJSCIE)}>
+                <div className={NAGLOWEK}>
+                  <span className="kk min-w-0 truncate">
+                    <b>Objętość</b> · {session.title}
+                  </span>
+                  <span className="kk whitespace-nowrap">{`${slupki.length} ostatnich`}</span>
+                </div>
+                <div
+                  role="img"
+                  aria-label={`Objętość ostatnich treningów ${session.title}: ${slupki.map((s) => `${s.dzien} ${formatVolume(s.kg)} kg`).join(", ")}`}
+                  className="grid h-40 items-end gap-2 px-6 pt-4 pb-2"
+                  style={{ gridTemplateColumns: `repeat(${slupki.length}, minmax(0, 1fr))` }}
+                >
+                  {slupki.map((s) => (
+                    <div key={s.id} className="flex h-full flex-col items-center justify-end gap-1 font-mono text-[10.5px] leading-5 whitespace-nowrap tabular-nums">
+                      <span>{s.kg > 0 ? `${(s.kg / 1000).toFixed(1).replace(".", ",")} t` : "—"}</span>
+                      <i
+                        className={cn(
+                          "block w-full max-w-[34px] rounded-[4px_4px_2px_2px] transition-[height] duration-500 motion-reduce:transition-none",
+                          s.id === session.id ? "bg-[#3f7350]" : "bg-[#c9dccd]",
+                        )}
+                        style={{ height: `${Math.max(4, (s.kg / maks) * 100)}%` }}
+                      />
+                      <span className="text-[#52525b]">{s.dzien}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="m-0 px-6 pb-4 text-[12.5px] leading-[18px] text-[#71717a]">
+                  {objetosc < ostatni.kg
+                    ? `Do poprzedniego wyniku brakuje ${formatVolume(ostatni.kg - objetosc)} kg.`
+                    : poprzednie.every((p) => objetosc >= p.kg)
+                      ? `Najwyższa objętość z ostatnich ${slupki.length} treningów.`
+                      : `O ${formatVolume(objetosc - ostatni.kg)} kg więcej niż ostatnio.`}
+                </p>
+              </section>
+            )}
+
+            {(ostatni || session.template_id || exercises.some((e) => !isTempId(e.id))) && (
+              <section aria-label="Skróty" className={cn(KARTA, "[animation-delay:180ms]", WEJSCIE)}>
+                <div className={NAGLOWEK}>
+                  <span className="kk">
+                    <b>Skróty</b>
+                  </span>
+                </div>
+                <div className="flex flex-col px-6 py-1 [&>a]:flex [&>a]:h-10 [&>a]:items-center [&>a]:border-t [&>a]:border-black/[.07] [&>a]:text-[13.5px] [&>a]:text-foreground [&>a]:no-underline [&>a:first-child]:border-t-0 [&>a:hover]:text-[#2f5239]">
+                  {ostatni && <Link href={`/sport/trening/${ostatni.id}`}>Podsumowanie ostatniego treningu →</Link>}
+                  {exercises
+                    .filter((e) => !isTempId(e.id))
+                    .slice(0, 1)
+                    .map((e) => (
+                      <Link key={e.id} href={`/sport/cwiczenia/${e.id}`}>
+                        <span className="truncate">{`${e.name} — rekordy →`}</span>
+                      </Link>
+                    ))}
+                  {session.template_id && <Link href={`/sport/szablony/${session.template_id}`}>{`Edytuj szablon ${data.templateName ?? ""} →`}</Link>}
+                </div>
+              </section>
+            )}
+          </aside>
+        </div>
+      </div>
+
+      {okno === "dodaj" && (
+        <ExercisePickDialog
+          exercises={data.exercises}
+          inWorkout={exercises.map((e) => e.name)}
+          selected={zaznaczone}
+          onSelect={setZaznaczone}
+          onClose={zamknijWybor}
+          onAdd={(nazwy) => {
+            zamknijWybor();
+            for (const n of nazwy) void sklep.addExercise(n);
+          }}
+          onNew={(name, group) => setFormularz({ name, kind: "wr", group: group.toLowerCase(), equipment: "Brak / inne" })}
+        />
+      )}
       {formularz && (
         <ExerciseFormDialog
           initial={formularz}
           takenNames={data.exercises.map((e) => e.name)}
-          kindWarning={serie.some((s) => s.exercise_id === formularz.id && (s.reps !== null || s.weight_kg !== null || s.duration_s !== null || s.distance_km !== null))}
+          kindWarning={serie.some((s) => s.exercise_id === formularz.id && [s.weight_kg, s.reps, s.duration_s, s.distance_km].some((v) => v !== null))}
           onCancel={() => setFormularz(null)}
           onSave={zapiszCwiczenie}
         />
       )}
-      {okno === "koniec" && (
+      {okno === "zapisz" && (
         <FinishDialog
-          title={`${session.title} · ${czas}`}
+          description={`${session.title} · ${dzien ? dataKrotko(dzien) : "—"} · ${startNapis} · ${czasNapis} h`}
           stats={[
-            ["Czas", czas],
-            ["Objętość", `${formatVolume(sklep.volume)} kg`],
-            ["Serie", `${sklep.doneCount} / ${sklep.totalCount}`],
+            ["Objętość", `${formatVolume(objetosc)} kg`],
+            ["Serie", `${sklep.doneCount}/${sklep.totalCount}`],
+            ["Ćwiczenia", String(exercises.filter((e) => e.sets.some((s) => s.done)).length)],
+            ["Czas", `${czasNapis} h`],
           ]}
           records={rekordy.map((r) => r.tekst)}
-          left={sklep.totalCount - sklep.doneCount}
-          done={sklep.doneCount}
-          canTemplate={session.template_id === null && sklep.exercises.length > 0}
-          pending={czeka}
+          empty={puste}
+          difficulty={trudnosc}
+          onDifficulty={setTrudnosc}
+          note={notatka}
+          onNote={setNotatka}
+          templateName={session.template_id === null ? null : (data.templateName ?? "")}
+          template={szablon}
+          onTemplate={setSzablon}
+          newTemplateName={session.title}
+          error={blad}
+          pending={pending}
           onCancel={() => setOkno(null)}
-          onFinish={(dane) => void zakoncz(dane)}
+          onFinish={() => void zapisz()}
         />
       )}
-      <ConfirmDialog
-        open={okno === "odrzuc"}
-        onOpenChange={(v) => !v && setOkno(null)}
-        title="Odrzucić trening?"
-        description="Wpisane serie i czas nie zostaną zapisane."
-        confirmLabel="Odrzuć trening"
-        cancelLabel="Wróć"
-        pending={czeka}
-        onConfirm={odrzuc}
-      />
-    </div>
-  );
-}
-
-function ExerciseCard({
-  data,
-  store,
-  exercise,
-  record,
-  onDone,
-  onEdit,
-}: {
-  data: WorkoutData;
-  store: GymStore;
-  exercise: GymExercise;
-  record: boolean;
-  // Odhaczona seria — przerwa w sekundach
-  onDone: (rest: number) => void;
-  onEdit: () => void;
-}) {
-  const wiersz = data.exercises.find((e) => e.id === exercise.id);
-  const [notatka, setNotatka] = useState(wiersz?.note ?? "");
-  const [przerwa, setPrzerwa] = useState(wiersz?.rest_s ?? 90);
-  const [menu, setMenu] = useState(false);
-  const tymczasowe = isTempId(exercise.id);
-  const naglowekId = `cwiczenie-${exercise.id}`;
-  const rodzaj = EXERCISE_KINDS[exercise.kind];
-  const poprzednie = previousSets(data.history, data.session.id, exercise.id);
-  const planPowt = firstReps(data.templateItems.find((i) => i.exercise_id === exercise.id)?.reps_text ?? "");
-  const etykiety = setLabels(exercise.sets);
-
-  function zapisz(meta: { note?: string; rest_s?: number }) {
-    updateExercise(exercise.id, meta).then(
-      (w) => !w.ok && toast.error(w.message),
-      () => toast.error(BLAD_ZAPISU),
-    );
-  }
-
-  // Pole serii: szkic albo zapisana wartość, podpowiedź z poprzedniego treningu
-  function pole(s: GymSetRow, field: DraftField, etykieta: string, p: GymSetRow | undefined) {
-    const wartosc = {
-      kg: s.weight_kg === null ? "" : formatKg(s.weight_kg),
-      reps: s.reps === null ? "" : String(s.reps),
-      time: s.duration_s === null ? "" : formatDuration(s.duration_s),
-      km: s.distance_km === null ? "" : formatKg(s.distance_km),
-    }[field];
-    const podpowiedz = {
-      kg: p?.weight_kg != null ? formatKg(p.weight_kg) : "",
-      reps: p?.reps != null ? String(p.reps) : planPowt !== null ? String(planPowt) : "",
-      time: p?.duration_s != null ? formatDuration(p.duration_s) : "0:30",
-      km: p?.distance_km != null ? formatKg(p.distance_km) : "0,0",
-    }[field];
-    const nazwa = {
-      kg: exercise.bodyweight ? "dociążenie (kg)" : "ciężar",
-      reps: "powtórzenia",
-      time: "czas",
-      km: "dystans (km)",
-    }[field];
-    return (
-      <input
-        type="text"
-        inputMode={field === "time" ? "text" : "decimal"}
-        aria-label={`${etykieta}, ${nazwa}`}
-        placeholder={podpowiedz}
-        disabled={isTempId(s.id)}
-        value={store.drafts.get(s.id)?.[field] ?? wartosc}
-        onChange={(e) => store.setDraft(s.id, field, e.target.value)}
-        onBlur={() => void store.commitDraft(s.id, field)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
-        }}
-        className={cn(POLE, s.done && "border-transparent bg-transparent font-semibold")}
-      />
-    );
-  }
-
-  const polaA: DraftField | null = exercise.kind === "dist" ? "km" : rodzaj.a ? "kg" : null;
-  const polaB: DraftField = exercise.kind === "dist" || exercise.kind === "dur" ? "time" : "reps";
-
-  return (
-    <section aria-labelledby={naglowekId} className="flex flex-col rounded-xl border border-border bg-white shadow-card">
-      <div className="flex items-center gap-3 px-6 pt-4">
-        {tymczasowe ? (
-          <span id={naglowekId} className="min-w-0 truncate text-base font-semibold">
-            {exercise.name}
-          </span>
-        ) : (
-          <Link id={naglowekId} href={`/sport/cwiczenia/${exercise.id}`} className="min-w-0 truncate text-base font-semibold text-foreground no-underline outline-none focus-visible:shadow-focus">
-            {exercise.name}
-          </Link>
-        )}
-        {exercise.kind !== "wr" && (
-          <StatusBadge tone="gray">
-            {rodzaj.label}
-          </StatusBadge>
-        )}
-        {record && <StatusBadge tone="green">nowy rekord</StatusBadge>}
-        <span className="ml-auto text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-          {`${exercise.sets.filter((s) => s.done).length} / ${exercise.sets.length} serii`}
-        </span>
-        <ActionPopover
-          open={menu}
-          onOpenChange={setMenu}
-          align="end"
-          width={200}
-          className="p-1"
-          ariaLabel={`Więcej: ${exercise.name}`}
-          trigger={
-            <Button variant="ghost" size="sm" icon aria-label={`Więcej: ${exercise.name}`} disabled={tymczasowe}>
-              <MoreHorizontal size={16} aria-hidden="true" />
+      {okno === "odrzuc" && (
+        <SportDialog
+          alert
+          title="Odrzucić trening?"
+          description={`Wpisane serie (${sklep.filledCount}) nie zostaną zapisane.${
+            session.draft ? "" : session.template_id ? " Trening zostanie w planie." : " Trening zostanie w planie, ale usunięte ćwiczenia i serie nie wrócą."
+          }`}
+          cancelLabel="Wróć"
+          pending={czeka}
+          onClose={() => setOkno(null)}
+          actions={
+            <Button className={BTN_CZERWONY} disabled={czeka} onClick={() => void anuluj()}>
+              Odrzuć trening
             </Button>
           }
-        >
-          <button
-            type="button"
-            className={MENU_ITEM}
-            onClick={() => {
-              setMenu(false);
-              onEdit();
-            }}
-          >
-            Edytuj ćwiczenie
-          </button>
-          <div className={MENU_SEPARATOR} />
-          <button
-            type="button"
-            className={cn(MENU_ITEM, MENU_ITEM_DANGER)}
-            onClick={() => {
-              setMenu(false);
-              void store.removeExercise(exercise.id);
-            }}
-          >
-            Usuń z treningu
-          </button>
-        </ActionPopover>
-      </div>
-      <div className="flex items-center gap-2 pt-1 pb-3 px-6">
-        <input
-          type="text"
-          aria-label={`Notatka: ${exercise.name}`}
-          placeholder="Dodaj notatkę…"
-          maxLength={500}
-          disabled={tymczasowe}
-          value={notatka}
-          onChange={(e) => setNotatka(e.target.value)}
-          onBlur={() => {
-            if (notatka !== (wiersz?.note ?? "")) zapisz({ note: notatka });
-          }}
-          className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-soft-foreground outline-none placeholder:text-faint-foreground"
         />
-        <button
-          type="button"
-          disabled={tymczasowe}
-          aria-label={`Przerwa po serii ${formatDuration(przerwa)}, kliknij, żeby zmienić`}
-          onClick={() => {
-            const nowa = PRZERWY[(PRZERWY.indexOf(przerwa) + 1) % PRZERWY.length];
-            setPrzerwa(nowa);
-            zapisz({ rest_s: nowa });
-          }}
-          className="inline-flex flex-none items-center gap-1.5 rounded-full border border-border bg-white px-2.5 text-xs font-medium text-soft-foreground tabular-nums outline-none focus-visible:shadow-focus h-[26px]"
-        >
-          <Timer size={13} aria-hidden="true" />
-          <span>Przerwa</span>
-          {formatDuration(przerwa)}
-        </button>
-      </div>
-      <div className={cn(KOLUMNY, "pb-1.5 text-[11px] font-semibold tracking-[.04em] text-muted-foreground uppercase")}>
-        <span>Seria</span>
-        <span>Poprzednio</span>
-        <span className="text-center">{rodzaj.a}</span>
-        <span className="text-center">{rodzaj.b}</span>
-        <span className="text-center">✓</span>
-        <span />
-      </div>
-      {exercise.sets.map((s, j) => {
-        const nrSerii = etykiety[j];
-        const etykieta = `${exercise.name}, seria ${nrSerii}`;
-        const p = poprzednie[j];
-        const poprzednio = p ? formatSet(p, exercise.kind) : null;
-        const kopia: SetPatch = p
-          ? { weight_kg: p.weight_kg, reps: p.reps, duration_s: p.duration_s, distance_km: p.distance_km }
-          : {};
-        const pusta =
-          s.reps === null && s.weight_kg === null && s.duration_s === null && s.distance_km === null && !store.drafts.has(s.id);
-        const typ = SET_TYPES.findIndex((t) => t.value === s.set_type);
-        const ciezar = effectiveKg(s.weight_kg, exercise.bodyweight, data.profile.weightKg);
-        return (
-          <div
-            key={s.id}
-            data-testid={`seria-${exercise.name}-${j + 1}`}
-            data-done={s.done}
-            data-kg={ciezar ?? undefined}
-            className={cn(KOLUMNY, "group border-t border-black/5 py-1.5", s.done && "bg-success/[.06]")}
-          >
-            <button
-              type="button"
-              disabled={isTempId(s.id)}
-              aria-label={`${etykieta}, typ: ${SET_TYPES[typ]?.name ?? "robocza"}, kliknij, żeby zmienić`}
-              onClick={() => void store.update(s.id, { set_type: SET_TYPES[(typ + 1) % SET_TYPES.length].value })}
-              className={cn("size-[30px] rounded-lg border-0 bg-black/[.04] text-[13px] font-semibold tabular-nums outline-none focus-visible:shadow-focus", KOLOR_TYPU[s.set_type])}
-            >
-              {nrSerii}
-            </button>
-            <button
-              type="button"
-              disabled={!poprzednio || isTempId(s.id)}
-              aria-label={poprzednio ? `Wpisz poprzedni wynik ${poprzednio} do: ${etykieta}` : `${etykieta}, brak poprzedniego wyniku`}
-              onClick={() => void store.update(s.id, kopia)}
-              className="min-w-0 truncate border-0 bg-transparent p-0 text-left text-[13px] text-muted-foreground tabular-nums outline-none enabled:hover:text-foreground enabled:hover:underline focus-visible:shadow-focus"
-            >
-              {poprzednio ?? "—"}
-            </button>
-            {polaA ? pole(s, polaA, etykieta, p) : <span />}
-            {pole(s, polaB, etykieta, p)}
-            <button
-              type="button"
-              disabled={isTempId(s.id)}
-              aria-pressed={s.done}
-              aria-label={`${etykieta} zrobiona`}
-              onClick={() => {
-                if (!s.done) onDone(przerwa);
-                void store.toggleDone(s.id, pusta ? kopia : {});
-              }}
-              className={cn(
-                "grid place-items-center justify-self-center rounded-lg border border-black/[.12] bg-white p-0 text-[#a3a3a3] outline-none focus-visible:shadow-focus size-8",
-                s.done && "border-success bg-success text-white",
-              )}
-            >
-              <Check size={16} strokeWidth={2.5} aria-hidden="true" />
-            </button>
-            <Button
-              variant="ghost"
-              size="xs"
-              icon
-              aria-label={`Usuń ${etykieta}`}
-              disabled={isTempId(s.id)}
-              onClick={() => void store.deleteSet(s.id)}
-              className="text-faint-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-            >
-              <X size={14} aria-hidden="true" />
-            </Button>
-          </div>
-        );
-      })}
-      {exercise.bodyweight && data.profile.weightKg === null && (
-        <div className="pt-1.5 text-xs text-muted-foreground px-6">
-          Uzupełnij wagę w profilu (
-          <Link href="/ustawienia/ogolne" className="text-foreground underline">
-            Ustawienia → Profil
-          </Link>
-          ), żeby liczyć objętość i rekordy.
-        </div>
       )}
-      <div className="pt-2 px-6 pb-4">
-        <Button size="sm" disabled={tymczasowe} onClick={() => void store.addSet(exercise.id)} className="w-full justify-center">
-          <Plus size={14} aria-hidden="true" />
-          Dodaj serię
-        </Button>
-      </div>
-    </section>
+      {zmiana && (
+        <SportDialog
+          alert
+          title="Zmienić szablon?"
+          description={`${sklep.filledCount > 0 ? `Wpisane serie (${sklep.filledCount}) przepadną` : `Dodane ćwiczenia (${dodane}) znikną`}${
+            zmiana.templateId === null ? " i zostanie pusty trening." : ", a ćwiczenia będą takie jak w wybranym szablonie."
+          }`}
+          cancelLabel="Wróć"
+          pending={czeka}
+          onClose={() => setZmiana(null)}
+          actions={
+            <Button className={BTN_CZERWONY} disabled={czeka} onClick={() => void zmienSzablon(zmiana.templateId)}>
+              Zmień szablon
+            </Button>
+          }
+        />
+      )}
+    </div>
   );
 }

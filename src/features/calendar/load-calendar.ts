@@ -45,7 +45,8 @@ export type CalendarData = {
   tasks: TaskRow[];
   categories: CategoryRow[];
   profile: CalendarProfile;
-  // Treningi do podglądu: sesje z show_in_calendar i wystąpienia szablonów od dziś, rosnąco
+  // Treningi do podglądu (bez szkiców): sesje z show_in_calendar i wystąpienia szablonów od plan_since,
+  // także minione (status liczy sportStatus), rosnąco
   sport: SportItem[];
   // Statusy wystąpień zakresu (po oryginalnej dacie) i granica historii: starsze wystąpienia mają status pochodny
   statuses: BlockStatusRow[];
@@ -193,6 +194,7 @@ export async function loadCalendar(
       .from("sport_sessions")
       .select("*")
       .eq("user_id", userId)
+      .eq("draft", false)
       .or(
         `and(start_local.gte.${from}T00:00:00,start_local.lt.${nastepnyDzien}T00:00:00),and(template_date.gte.${from},template_date.lte.${to})`,
       )
@@ -316,7 +318,7 @@ export async function loadCalendar(
   }
 
   // Podgląd treningów: sesje ze startem w zakresie i show_in_calendar (biegi z danymi biegu)
-  // oraz wystąpienia szablonów od dziś (Ruling „Wystąpienia z szablonów”)
+  // oraz wystąpienia szablonów od plan_since, także minione (Ruling „Wystąpienia z szablonów”)
   const sesje = (sesjeRes.data ?? []) as SessionRow[];
   const pokazane = sesje.filter(
     (s) =>
@@ -344,7 +346,6 @@ export async function loadCalendar(
       sesje,
       from,
       to,
-      today ?? todayIso(profil.timezone),
     ),
   ].sort((a, b) =>
     a.date !== b.date ? (a.date < b.date ? -1 : 1) : a.startMin - b.startMin,

@@ -472,6 +472,7 @@ describe("loadCalendar", () => {
       name: "Push",
       weekdays: [4], // czwartki
       start_time: "18:30:00",
+      plan_since: "2026-11-01",
       last_used_at: null,
       created_at: null,
     };
@@ -521,18 +522,24 @@ describe("loadCalendar", () => {
         profil,
         "2026-11-18",
       );
-      // 12.11 jest przed dziś, 19.11 ma sesję, 26.11 jest pominięty
-      expect(wynik.sport.map((i) => i.key)).toEqual(["s:s1", "s:s3"]);
-      expect(wynik.sport[0]).toMatchObject({
+      // 5.11 i 12.11 są minione (niezrobione od plan_since), 19.11 ma sesję, 26.11 jest pominięty
+      expect(wynik.sport.map((i) => i.key)).toEqual(["t:t1:2026-11-05", "s:s1", "t:t1:2026-11-12", "s:s3"]);
+      expect(wynik.sport[1]).toMatchObject({
         planned: false,
         distanceKm: 10,
         durationMin: 58,
       });
-      expect(wynik.sport[1]).toMatchObject({ planned: true, kind: "gym" });
+      expect(wynik.sport[3]).toMatchObject({ planned: true, kind: "gym" });
       expect(sesje.or).toHaveBeenCalledWith(
         "and(start_local.gte.2026-11-01T00:00:00,start_local.lt.2026-12-01T00:00:00),and(template_date.gte.2026-11-01,template_date.lte.2026-11-30)",
       );
       expect(biegi.in).toHaveBeenCalledWith("session_id", ["s1"]);
+    });
+
+    it("loadCalendar pomija szkice", async () => {
+      const sesje = fakeTable({ data: [] });
+      await loadCalendar(klient({ sport_sessions: sesje }), "u1", LISTOPAD, profil, "2026-11-18");
+      expect(sesje.eq).toHaveBeenCalledWith("draft", false);
     });
 
     it("wystąpienie szablonu w przyszłym czwartku jest planem z godziną szablonu", async () => {
