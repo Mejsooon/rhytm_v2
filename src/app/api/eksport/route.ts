@@ -36,6 +36,12 @@ const TABELE: [string, string[], string][] = [
   ["page_blocks", ["id"], "*"],
   ["page_fields", ["id"], "*"],
   ["page_rows", ["id"], "*"],
+  ["money_settings", ["user_id"], "*"],
+  ["money_accounts", ["id"], "*"],
+  ["money_categories", ["id"], "*"],
+  ["money_limits", ["category_id", "month"], "*"],
+  ["money_transactions", ["id"], "*"],
+  ["money_subscriptions", ["row_id"], "*"],
   ["vaults", ["user_id"], "*"],
   // Bez kluczy urządzenia (endpoint, p256dh, auth) — poza przeglądarką są bezużyteczne
   [

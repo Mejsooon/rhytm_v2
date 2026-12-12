@@ -559,6 +559,255 @@ export type Database = {
         };
         Relationships: [];
       };
+      money_accounts: {
+        Row: {
+          archived_at: string | null;
+          bank: string;
+          created_at: string;
+          deleted_at: string | null;
+          id: string;
+          kind: string;
+          name: string;
+          position: number;
+          start_amount: number | null;
+          start_date: string | null;
+          start_set_at: string | null;
+          user_id: string;
+        };
+        Insert: {
+          archived_at?: string | null;
+          bank?: string;
+          created_at?: string;
+          deleted_at?: string | null;
+          id?: string;
+          kind: string;
+          name: string;
+          position?: number;
+          start_amount?: number | null;
+          start_date?: string | null;
+          start_set_at?: string | null;
+          user_id?: string;
+        };
+        Update: {
+          archived_at?: string | null;
+          bank?: string;
+          created_at?: string;
+          deleted_at?: string | null;
+          id?: string;
+          kind?: string;
+          name?: string;
+          position?: number;
+          start_amount?: number | null;
+          start_date?: string | null;
+          start_set_at?: string | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      money_categories: {
+        Row: {
+          color: string;
+          deleted_at: string | null;
+          id: string;
+          name: string;
+          position: number;
+          system_key: string | null;
+          user_id: string;
+        };
+        Insert: {
+          color: string;
+          deleted_at?: string | null;
+          id?: string;
+          name: string;
+          position?: number;
+          system_key?: string | null;
+          user_id?: string;
+        };
+        Update: {
+          color?: string;
+          deleted_at?: string | null;
+          id?: string;
+          name?: string;
+          position?: number;
+          system_key?: string | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      money_limits: {
+        Row: {
+          amount: number | null;
+          category_id: string;
+          month: string;
+          user_id: string;
+        };
+        Insert: {
+          amount?: number | null;
+          category_id: string;
+          month: string;
+          user_id?: string;
+        };
+        Update: {
+          amount?: number | null;
+          category_id?: string;
+          month?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "money_limits_category_id_user_id_fkey";
+            columns: ["category_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "money_categories";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      money_settings: {
+        Row: {
+          default_account_id: string | null;
+          renewals_from: string;
+          user_id: string;
+        };
+        Insert: {
+          default_account_id?: string | null;
+          renewals_from: string;
+          user_id: string;
+        };
+        Update: {
+          default_account_id?: string | null;
+          renewals_from?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "money_settings_default_account_id_user_id_fkey";
+            columns: ["default_account_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "money_accounts";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      money_subscriptions: {
+        Row: {
+          account_id: string | null;
+          row_id: string;
+          user_id: string;
+        };
+        Insert: {
+          account_id?: string | null;
+          row_id: string;
+          user_id?: string;
+        };
+        Update: {
+          account_id?: string | null;
+          row_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "money_subscriptions_account_id_user_id_fkey";
+            columns: ["account_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "money_accounts";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "money_subscriptions_row_id_fkey";
+            columns: ["row_id"];
+            isOneToOne: true;
+            referencedRelation: "page_rows";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      money_transactions: {
+        Row: {
+          account_id: string;
+          amount: number;
+          category_id: string | null;
+          created_at: string;
+          date: string;
+          deleted_at: string | null;
+          description: string;
+          id: string;
+          import_id: string | null;
+          import_key: string | null;
+          income_other: boolean;
+          kind: string;
+          renewal_date: string | null;
+          subscription_row_id: string | null;
+          to_account_id: string | null;
+          user_id: string;
+        };
+        Insert: {
+          account_id: string;
+          amount: number;
+          category_id?: string | null;
+          created_at?: string;
+          date: string;
+          deleted_at?: string | null;
+          description?: string;
+          id?: string;
+          import_id?: string | null;
+          import_key?: string | null;
+          income_other?: boolean;
+          kind: string;
+          renewal_date?: string | null;
+          subscription_row_id?: string | null;
+          to_account_id?: string | null;
+          user_id?: string;
+        };
+        Update: {
+          account_id?: string;
+          amount?: number;
+          category_id?: string | null;
+          created_at?: string;
+          date?: string;
+          deleted_at?: string | null;
+          description?: string;
+          id?: string;
+          import_id?: string | null;
+          import_key?: string | null;
+          income_other?: boolean;
+          kind?: string;
+          renewal_date?: string | null;
+          subscription_row_id?: string | null;
+          to_account_id?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "money_transactions_account_id_user_id_fkey";
+            columns: ["account_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "money_accounts";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "money_transactions_category_id_user_id_fkey";
+            columns: ["category_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "money_categories";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "money_transactions_subscription_row_id_fkey";
+            columns: ["subscription_row_id"];
+            isOneToOne: false;
+            referencedRelation: "page_rows";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "money_transactions_to_account_id_user_id_fkey";
+            columns: ["to_account_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "money_accounts";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
       notifications: {
         Row: {
           body: string;
@@ -865,6 +1114,7 @@ export type Database = {
           vault_clear_clipboard: boolean;
           vault_lock_min: number;
           timezone: string | null;
+          today_show_renewals: boolean;
           user_id: string;
           week_start: string | null;
           km_goal_on: boolean;
@@ -911,6 +1161,7 @@ export type Database = {
           vault_clear_clipboard?: boolean;
           vault_lock_min?: number;
           timezone?: string | null;
+          today_show_renewals?: boolean;
           user_id: string;
           week_start?: string | null;
           km_goal_on?: boolean;
@@ -957,6 +1208,7 @@ export type Database = {
           vault_clear_clipboard?: boolean;
           vault_lock_min?: number;
           timezone?: string | null;
+          today_show_renewals?: boolean;
           user_id?: string;
           week_start?: string | null;
           km_goal_on?: boolean;
@@ -1454,9 +1706,20 @@ export type Database = {
         Args: { p_field_id: string };
         Returns: undefined;
       };
+      delete_money_category: {
+        Args: {
+          p_id: string;
+          p_to: string;
+        };
+        Returns: string[];
+      };
       dispatch_notifications: {
         Args: Record<PropertyKey, never>;
         Returns: number;
+      };
+      ensure_money: {
+        Args: { p_month: string };
+        Returns: undefined;
       };
       ensure_subscriptions_page: {
         Args: { p_blocks: Json };
@@ -1475,6 +1738,30 @@ export type Database = {
           is_current: boolean;
           last_active_at: string;
           user_agent: string | null;
+        }[];
+      };
+      money_account_use: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          account_id: string;
+          n: number;
+        }[];
+      };
+      money_balances: {
+        Args: { p_at: string };
+        Returns: {
+          account_id: string;
+          balance: number;
+        }[];
+      };
+      money_months: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          category_id: string | null;
+          kind: string;
+          month: string;
+          n: number;
+          total: number;
         }[];
       };
       my_has_password: {
@@ -1496,6 +1783,10 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
       };
+      remove_money_account: {
+        Args: { p_id: string };
+        Returns: Json;
+      };
       remove_push_subscriptions: {
         Args: { p_endpoints: string[]; p_secret: string };
         Returns: number;
@@ -1515,6 +1806,14 @@ export type Database = {
         Args: { p_ids: string[] };
         Returns: undefined;
       };
+      restore_money_category: {
+        Args: {
+          p_from: string;
+          p_id: string;
+          p_moved: string[];
+        };
+        Returns: undefined;
+      };
       revoke_my_session: {
         Args: { p_session_id: string };
         Returns: boolean;
@@ -1522,6 +1821,39 @@ export type Database = {
       reset_vault: {
         Args: Record<PropertyKey, never>;
         Returns: number;
+      };
+      save_money_account: {
+        Args: {
+          p_balance: number | null;
+          p_bank: string;
+          p_default: boolean;
+          p_id: string | null;
+          p_kind: string;
+          p_name: string;
+          p_start_date: string | null;
+          p_today: string;
+        };
+        Returns: Json;
+      };
+      save_money_category: {
+        Args: {
+          p_color: string;
+          p_id: string | null;
+          p_limit: number | null;
+          p_month: string;
+          p_name: string;
+        };
+        Returns: Json;
+      };
+      save_money_subscription: {
+        Args: {
+          p_account: string | null;
+          p_block: string | null;
+          p_remind: boolean;
+          p_row: string | null;
+          p_values: Json;
+        };
+        Returns: string;
       };
       save_push_subscription: {
         Args: {
@@ -1540,6 +1872,14 @@ export type Database = {
           p_patch: Json;
         };
         Returns: string;
+      };
+      undo_money_account: {
+        Args: { p_undo: Json };
+        Returns: undefined;
+      };
+      undo_money_category: {
+        Args: { p_undo: Json };
+        Returns: undefined;
       };
       verify_my_password: {
         Args: { p_password: string };
