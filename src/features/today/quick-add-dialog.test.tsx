@@ -2,17 +2,21 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { saveActivity, saveRun, createBlock, refresh } = vi.hoisted(() => ({
+const { saveActivity, saveRun, createBlock, refresh, push, planGymSession, openGymLog } = vi.hoisted(() => ({
   saveActivity: vi.fn(),
   saveRun: vi.fn(),
   createBlock: vi.fn(),
   refresh: vi.fn(),
+  push: vi.fn(),
+  planGymSession: vi.fn(),
+  openGymLog: vi.fn(),
 }));
 vi.mock("@/features/sport/activity-actions", () => ({ saveActivity }));
-vi.mock("@/features/sport/actions", () => ({ saveRun, createGymSession: vi.fn() }));
+vi.mock("@/features/sport/actions", () => ({ saveRun, planGymSession }));
+vi.mock("@/features/sport/gym-actions", () => ({ openGymLog }));
 vi.mock("@/features/calendar/actions", () => ({ createBlock }));
 vi.mock("@/features/habits/actions", () => ({ createHabit: vi.fn(), saveSleepLog: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/features/plan/limits", () => ({ showLimit: vi.fn() }));
 
@@ -65,6 +69,31 @@ describe("QuickAddDialog", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "bieg 10 km jutro 18:00{Enter}");
     expect(saveRun).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-18", start: "18:00", distanceKm: 10 }));
     expect(toast.success).toHaveBeenCalledWith("Dodano: bieg · jutro, śr 18.11, 18:00", { duration: 6000 });
+  });
+
+  it("siłownia w przyszłości planuje trening z szablonu, także przez północ", async () => {
+    planGymSession.mockResolvedValue({ ok: true, id: "plan", before: null });
+    render(<QuickAddDialog {...props} templates={[{ id: "t1", name: "Push" }]} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "siłownia push jutro 23:00{Enter}");
+    expect(planGymSession).toHaveBeenCalledWith({
+      templateId: "t1",
+      date: "2026-11-18",
+      start: "23:00",
+      end: "00:30",
+      endDate: "2026-11-19",
+      showInCalendar: true,
+    });
+    expect(openGymLog).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("siłownia dziś otwiera wpis treningu", async () => {
+    openGymLog.mockResolvedValue({ ok: true, id: "wpis" });
+    render(<QuickAddDialog {...props} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Co chcesz dodać?" }), "siłownia dziś 9:00{Enter}");
+    expect(openGymLog).toHaveBeenCalledWith({ date: "2026-11-17", start: "09:00", templateId: undefined });
+    expect(push).toHaveBeenCalledWith("/sport/trening/wpis");
+    expect(planGymSession).not.toHaveBeenCalled();
   });
 
   it("puste pole: bez „Rozpoznane”, „Dodaj” wyłączony, pełny formularz przekazuje typ", async () => {

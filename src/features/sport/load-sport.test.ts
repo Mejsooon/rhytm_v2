@@ -452,7 +452,7 @@ describe("loadWorkout", () => {
       fakeTable({ single: { ...sesjaSilowa, template_id: SZABLON } }),
       fakeTable({ data: [] }),
     ];
-    tables.workout_templates = fakeTable({ single: { name: "Push" } });
+    tables.workout_templates = fakeTable({ data: [{ id: STARA, name: "Pull" }, { id: SZABLON, name: "Push" }] });
     const d = await loadWorkout(klient(tables), "u1", SILA);
     expect(d?.templateName).toBe("Push");
   });
@@ -462,7 +462,7 @@ describe("loadWorkout", () => {
       fakeTable({ single: { ...sesjaSilowa, template_id: SZABLON } }),
       fakeTable({ data: [] }),
     ];
-    tables.workout_templates = fakeTable({ single: null });
+    tables.workout_templates = fakeTable({ data: [] });
     const d = await loadWorkout(klient(tables), "u1", SILA);
     expect(d?.templateName).toBeNull();
   });

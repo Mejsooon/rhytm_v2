@@ -66,12 +66,6 @@ export const runInputSchema = z
     }
   });
 
-export const gymSessionInputSchema = z.object({
-  date: isoDateSchema,
-  start: godzina,
-  templateId: idSchema.optional(),
-});
-
 // Otwarcie wpisu siłowni; occurrenceDate = dzień wystąpienia szablonu
 export const gymLogInputSchema = z
   .object({
@@ -179,7 +173,6 @@ export const setPatchSchema = z.object({
     .max(999, "Powtórzenia od 0 do 999.")
     .nullable()
     .optional(),
-  done: z.boolean().optional(),
   set_type: z.enum(["N", "W", "D", "F"]).optional(),
   duration_s: z.number().int().min(1, "Czas od 1 s do 24 h.").max(86400, "Czas od 1 s do 24 h.").nullable().optional(),
   distance_km: z.number().positive("Dystans od 0 do 300 km.").max(300, "Dystans od 0 do 300 km.").nullable().optional(),
@@ -242,9 +235,4 @@ export const exerciseInputSchema = z.object({
 export const exerciseMetaSchema = z.object({
   note: z.string().max(500, "Notatka może mieć maksymalnie 500 znaków.").optional(),
   rest_s: z.number().int().min(0).max(1800).optional(),
-});
-
-export const finishSchema = z.object({
-  difficulty: trudnosc.nullable().optional(),
-  note: notatka.optional(),
 });

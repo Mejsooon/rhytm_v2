@@ -1,36 +1,38 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const {
-  toastError,
-  updateSet,
-  addSet,
-  deleteSet,
-  removeExercise,
-  addExercise,
-} = vi.hoisted(() => ({
-  toastError: vi.fn(),
-  updateSet: vi.fn(),
-  addSet: vi.fn(),
-  deleteSet: vi.fn(),
-  removeExercise: vi.fn(),
-  addExercise: vi.fn(),
+const { toast, akcje } = vi.hoisted(() => ({
+  toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }),
+  akcje: {
+    updateSet: vi.fn(),
+    addSet: vi.fn(),
+    deleteSet: vi.fn(),
+    removeExercise: vi.fn(),
+    addExercise: vi.fn(),
+    moveExercise: vi.fn(),
+    updateExercise: vi.fn(),
+  },
 }));
-vi.mock("sonner", () => ({ toast: { error: toastError } }));
-vi.mock("./actions", () => ({
-  updateSet,
-  addSet,
-  deleteSet,
-  removeExercise,
-  addExercise,
-}));
+vi.mock("sonner", () => ({ toast }));
+vi.mock("./actions", () => akcje);
+const { updateSet, addSet, deleteSet, removeExercise, addExercise } = akcje;
 
 import { daneTreningu, SESJA, seriaTreningu } from "./gym-test-data";
 import type { WorkoutData } from "./load-sport";
 import { POMPKI, WYCISKANIE } from "./sport-test-data";
 import { useGymStore } from "./use-gym-store";
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  for (const a of Object.values(akcje)) a.mockResolvedValue({ ok: true });
+});
+
+const cofnij = () => act(async () => toast.mock.calls.at(-1)![1].action.onClick());
+// Odpowiedź serwera, która czeka na wywołanie
+function odroczona<T>() {
+  let odpowiedz!: (v: T) => void;
+  return { obietnica: new Promise<T>((r) => (odpowiedz = r)), odpowiedz: (v: T) => act(async () => odpowiedz(v)) };
+}
 
 const serieWyciskania = (r: { current: ReturnType<typeof useGymStore> }) =>
   r.current.exercises.find((e) => e.id === WYCISKANIE)?.sets ?? [];
@@ -56,9 +58,9 @@ describe("useGymStore", () => {
       ),
       sets: baza.sets.map((s) =>
         s.id === "p1"
-          ? { ...s, done: true }
+          ? { ...s, reps: 12 }
           : s.id === "p2"
-            ? { ...s, done: true, weight_kg: 5 }
+            ? { ...s, reps: 10, weight_kg: 5 }
             : s,
       ),
     });
@@ -97,7 +99,7 @@ describe("useGymStore", () => {
     act(() => result.current.setDraft("w1", "kg", "80"));
     expect(result.current.volume).toBe(1262.5);
     expect(result.current.drafts.get("w1")?.kg).toBe("80");
-    await act(async () => result.current.commitDraft("w1", "kg"));
+    await act(async () => result.current.commitSet("w1"));
     expect(updateSet).toHaveBeenCalledWith("w1", { weight_kg: 80 });
     expect(result.current.drafts.has("w1")).toBe(false);
     expect(serieWyciskania(result)[0].weight_kg).toBe(80);
@@ -107,7 +109,7 @@ describe("useGymStore", () => {
     const d = daneTreningu();
     const { result } = renderHook(() => useGymStore(d));
     act(() => result.current.setDraft("w1", "reps", "6"));
-    await act(async () => result.current.commitDraft("w1", "reps"));
+    await act(async () => result.current.commitSet("w1"));
     expect(updateSet).not.toHaveBeenCalled();
   });
 
@@ -117,7 +119,7 @@ describe("useGymStore", () => {
     let dane: WorkoutData = daneTreningu();
     const { result, rerender } = renderHook(() => useGymStore(dane));
     act(() => {
-      void result.current.toggleDone("w4");
+      result.current.copyPrevious("w4", daneTreningu().sets[0], "wr");
     });
     expect(result.current.doneCount).toBe(4);
 
@@ -195,7 +197,7 @@ describe("useGymStore", () => {
     });
     const id = serieWyciskania(result)[4].id;
     act(() => {
-      void result.current.toggleDone(id);
+      void result.current.commitSet(id, { reps: "5" });
       void result.current.deleteSet(id);
     });
     expect(updateSet).not.toHaveBeenCalled();
@@ -259,14 +261,189 @@ describe("useGymStore", () => {
     ).toHaveLength(1);
   });
 
-  it("wyjątek akcji cofa usunięcie serii i pokazuje toast", async () => {
+  it("wyjątek akcji cofa usunięcie pustej serii i pokazuje toast", async () => {
     deleteSet.mockRejectedValue(new Error("sieć"));
     const d = daneTreningu();
     const { result } = renderHook(() => useGymStore(d));
-    await act(async () => result.current.deleteSet("w1"));
+    await act(async () => result.current.deleteSet("w4"));
     expect(serieWyciskania(result)).toHaveLength(4);
-    expect(toastError).toHaveBeenCalledWith(
-      "Nie udało się zapisać. Spróbuj ponownie.",
-    );
+    expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie.");
+  });
+});
+
+describe("zapisy serii", () => {
+  it("szybkie poprawki tej samej serii idą po kolei i zostaje ostatnia wartość", async () => {
+    const pierwszy = odroczona<{ ok: true }>();
+    updateSet.mockReturnValueOnce(pierwszy.obietnica);
+    const d = daneTreningu();
+    const { result } = renderHook(() => useGymStore(d));
+    for (const kg of ["80", "90", "80"]) {
+      act(() => result.current.setDraft("w1", "kg", kg));
+      await act(async () => void result.current.commitSet("w1"));
+    }
+    expect(updateSet).toHaveBeenCalledTimes(1);
+    await pierwszy.odpowiedz({ ok: true });
+    expect(updateSet.mock.calls).toEqual([
+      ["w1", { weight_kg: 80 }],
+      ["w1", { weight_kg: 90 }],
+      ["w1", { weight_kg: 80 }],
+    ]);
+    expect(serieWyciskania(result)[0].weight_kg).toBe(80);
+    expect(result.current.drafts.has("w1")).toBe(false);
+  });
+
+  it("flush wysyła niezatwierdzone pole i czeka na zapis w toku", async () => {
+    const zapis = odroczona<{ ok: true }>();
+    updateSet.mockReturnValue(zapis.obietnica);
+    const d = daneTreningu();
+    const { result } = renderHook(() => useGymStore(d));
+    act(() => result.current.setDraft("w4", "reps", "5"));
+    const wynik = vi.fn();
+    await act(async () => void result.current.flush().then(wynik));
+    expect(updateSet).toHaveBeenCalledWith("w4", { reps: 5 });
+    expect(wynik).not.toHaveBeenCalled();
+    await zapis.odpowiedz({ ok: true });
+    expect(wynik).toHaveBeenCalledWith(true);
+  });
+
+  it("zapis, który pada w trakcie czekania, daje false; tekst zostaje, a kolejny flush go dosyła", async () => {
+    const zapis = odroczona<{ ok: false; message: string }>();
+    updateSet.mockReturnValueOnce(zapis.obietnica);
+    const d = daneTreningu();
+    const { result } = renderHook(() => useGymStore(d));
+    act(() => result.current.setDraft("w4", "reps", "5"));
+    await act(async () => void result.current.commitSet("w4"));
+    const wynik = vi.fn();
+    await act(async () => void result.current.flush().then(wynik));
+    // Ta sama wartość jest już w drodze, więc flush nie wysyła jej drugi raz
+    expect(updateSet).toHaveBeenCalledTimes(1);
+    await zapis.odpowiedz({ ok: false, message: "x" });
+    expect(wynik).toHaveBeenCalledWith(false);
+    expect(result.current.drafts.get("w4")).toEqual({ reps: "5" });
+    expect(result.current.failed.has("w4")).toBe(true);
+
+    let drugi: boolean | undefined;
+    await act(async () => void (drugi = await result.current.flush()));
+    expect(drugi).toBe(true);
+    expect(updateSet).toHaveBeenCalledTimes(2);
+    expect(result.current.failed.has("w4")).toBe(false);
+  });
+
+  it("nieczytelna wartość zostaje w polu i wstrzymuje flush", async () => {
+    const d = daneTreningu();
+    const { result } = renderHook(() => useGymStore(d));
+    act(() => result.current.setDraft("w4", "reps", "pięć"));
+    await act(async () => void result.current.commitSet("w4"));
+    expect(updateSet).not.toHaveBeenCalled();
+    expect(result.current.isInvalid("w4", "reps")).toBe(true);
+    let wynik: boolean | undefined;
+    await act(async () => void (wynik = await result.current.flush()));
+    expect(wynik).toBe(false);
+  });
+
+  it("czas ćwiczenia na dystans wysyła się razem z zapisanym dystansem", async () => {
+    const baza = daneTreningu();
+    const d = daneTreningu({ sets: baza.sets.map((s) => (s.id === "w4" ? { ...s, distance_km: 2.5, duration_s: 600 } : s)) });
+    const { result } = renderHook(() => useGymStore(d));
+    act(() => result.current.setDraft("w4", "time", ""));
+    await act(async () => void result.current.commitSet("w4"));
+    expect(updateSet).toHaveBeenCalledWith("w4", { duration_s: null, distance_km: 2.5 });
+  });
+
+  it("wyjście z ekranu i ukrycie karty wysyłają niezatwierdzone pole", async () => {
+    const d = daneTreningu();
+    const { result, unmount } = renderHook(() => useGymStore(d));
+    act(() => result.current.setDraft("w4", "reps", "5"));
+    const widok = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    widok.mockRestore();
+    expect(updateSet).toHaveBeenLastCalledWith("w4", { reps: 5 });
+    act(() => result.current.setDraft("w4", "reps", "6"));
+    unmount();
+    await act(async () => {});
+    expect(updateSet).toHaveBeenLastCalledWith("w4", { reps: 6 });
+  });
+
+  it("przywrócenie zapisanej notatki po błędzie zdejmuje ostrzeżenie bez zapisu", async () => {
+    akcje.updateExercise.mockResolvedValueOnce({ ok: false, message: "x" });
+    const d = daneTreningu();
+    const { result } = renderHook(() => useGymStore(d));
+    act(() => result.current.setNote(WYCISKANIE, "łopatki"));
+    await act(async () => void result.current.commitNote(WYCISKANIE));
+    act(() => result.current.setNote(WYCISKANIE, ""));
+    await act(async () => void result.current.commitNote(WYCISKANIE));
+    expect(result.current.failed.size).toBe(0);
+    expect(akcje.updateExercise).toHaveBeenCalledTimes(1);
+  });
+
+  it("notatka po błędzie zostaje i flush ją dosyła", async () => {
+    akcje.updateExercise.mockResolvedValueOnce({ ok: false, message: "x" });
+    const d = daneTreningu();
+    const { result } = renderHook(() => useGymStore(d));
+    act(() => result.current.setNote(WYCISKANIE, "łopatki"));
+    await act(async () => void result.current.commitNote(WYCISKANIE));
+    expect(result.current.failed.has(WYCISKANIE)).toBe(true);
+    await act(async () => void (await result.current.flush()));
+    expect(akcje.updateExercise).toHaveBeenCalledTimes(2);
+    expect(result.current.noteOf(WYCISKANIE)).toBe("łopatki");
+    expect(result.current.failed.size).toBe(0);
+  });
+});
+
+describe("usuwanie i kolejność", () => {
+  it("wpisana seria znika z Cofnij, a flush kończy usunięcie", async () => {
+    const d = daneTreningu();
+    const { result } = renderHook(() => useGymStore(d));
+    await act(async () => result.current.deleteSet("w3"));
+    expect(serieWyciskania(result).map((s) => s.id)).toEqual(["w1", "w2", "w4"]);
+    expect(deleteSet).not.toHaveBeenCalled();
+    await cofnij();
+    expect(serieWyciskania(result)[2]).toMatchObject({ id: "w3", reps: 5 });
+
+    await act(async () => result.current.deleteSet("w3"));
+    await act(async () => void (await result.current.flush()));
+    expect(deleteSet).toHaveBeenCalledWith("w3");
+  });
+
+  it("ćwiczenie usunięte i dodane od razu: usunięcie idzie pierwsze, a ćwiczenie jest widoczne", async () => {
+    const d = daneTreningu();
+    const { result } = renderHook(() => useGymStore(d));
+    await act(async () => result.current.removeExercise(result.current.exercises[0]));
+    await act(async () => result.current.addExercise("Wyciskanie na ławce"));
+    expect(removeExercise.mock.invocationCallOrder[0]).toBeLessThan(addExercise.mock.invocationCallOrder[0]);
+    expect(result.current.exercises.at(-1)).toMatchObject({ name: "Wyciskanie na ławce" });
+    expect(result.current.exercises.at(-1)!.sets).toHaveLength(3);
+  });
+
+  it("Przesuń wyżej zmienia kolejność od razu, a błąd ją cofa", async () => {
+    const d = daneTreningu();
+    const { result } = renderHook(() => useGymStore(d));
+    const nazwy = () => result.current.exercises.map((e) => e.id);
+    await act(async () => result.current.moveUp(POMPKI));
+    expect(akcje.moveExercise).toHaveBeenCalledWith(SESJA, POMPKI, WYCISKANIE);
+    expect(nazwy()).toEqual([POMPKI, WYCISKANIE]);
+    akcje.moveExercise.mockResolvedValue({ ok: false, message: "x" });
+    await act(async () => result.current.moveUp(WYCISKANIE));
+    expect(nazwy()).toEqual([POMPKI, WYCISKANIE]);
+    expect(toast.error).toHaveBeenCalledWith("x");
+  });
+
+  it("zmiana całego treningu czeka na zapis w toku, a porzucony tekst nie wraca do bazy", async () => {
+    const zapis = odroczona<{ ok: true }>();
+    updateSet.mockReturnValueOnce(zapis.obietnica);
+    const d = daneTreningu();
+    const { result, unmount } = renderHook(() => useGymStore(d));
+    act(() => result.current.setDraft("w4", "reps", "5"));
+    await act(async () => void result.current.commitSet("w4"));
+    act(() => result.current.setDraft("w3", "reps", "9"));
+    const akcja = vi.fn().mockResolvedValue({ ok: true });
+    let koniec!: Promise<unknown>;
+    await act(async () => void (koniec = result.current.replaceAll(akcja).then(unmount)));
+    expect(akcja).not.toHaveBeenCalled();
+    await zapis.odpowiedz({ ok: true });
+    await act(async () => void (await koniec));
+    expect(akcja).toHaveBeenCalledTimes(1);
+    await act(async () => {});
+    expect(updateSet).toHaveBeenCalledTimes(1);
   });
 });

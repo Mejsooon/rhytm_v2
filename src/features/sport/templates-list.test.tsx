@@ -3,18 +3,18 @@ import { SidebarStateProvider } from "@/components/shell/sidebar-state";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { push, replace, toastError, createGymSession } = vi.hoisted(() => ({
+const { push, replace, toastError, openGymLog } = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
   toastError: vi.fn(),
-  createGymSession: vi.fn(),
+  openGymLog: vi.fn(),
 }));
 // Stały obiekt routera (jak w Next) — efekt komunikatu zależy od niego
 const router = { push, replace };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 vi.mock("@/features/notifications/inbox-actions", () => ({ markRead: vi.fn() }));
-vi.mock("./actions", () => ({ createGymSession }));
+vi.mock("./gym-actions", () => ({ openGymLog }));
 
 import type { TemplatesData } from "./load-sport";
 import { daneSportu, SZABLON_PUSH } from "./sport-test-data";
@@ -55,7 +55,7 @@ const karta = (nazwa: string) => screen.getByRole("region", { name: nazwa });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  createGymSession.mockResolvedValue({ ok: true, id: "nowa-sesja" });
+  openGymLog.mockResolvedValue({ ok: true, id: "nowa-sesja" });
 });
 
 describe("TemplatesList", () => {
@@ -194,21 +194,20 @@ describe("TemplatesList", () => {
     ).toHaveAttribute("href", "/sport/szablony/nowy");
   });
 
-  it("„Rozpocznij” tworzy trening z dziś (godzina szablonu) i przechodzi do niego", async () => {
+  it("„Rozpocznij” otwiera dzisiejszy wpis z szablonu i przechodzi do niego", async () => {
     render(<TemplatesList data={dane()} flash={null} />);
     await userEvent.click(
       within(karta("Push")).getByRole("button", { name: "Rozpocznij" }),
     );
-    expect(createGymSession).toHaveBeenCalledWith({
+    expect(openGymLog).toHaveBeenCalledWith({
       date: "2026-11-17",
-      start: "15:00",
       templateId: SZABLON_PUSH,
     });
     expect(push).toHaveBeenCalledWith("/sport/trening/nowa-sesja");
   });
 
   it("błąd „Rozpocznij” → toast, bez przejścia", async () => {
-    createGymSession.mockResolvedValue({ ok: false, message: "Ups." });
+    openGymLog.mockResolvedValue({ ok: false, message: "Ups." });
     render(<TemplatesList data={dane()} flash={null} />);
     await userEvent.click(
       within(karta("Push")).getByRole("button", { name: "Rozpocznij" }),
@@ -248,7 +247,7 @@ describe("TemplatesList", () => {
 
   it("„Rozpocznij” w trakcie: przyciski zablokowane, kliknięty aria-busy z tą samą etykietą", async () => {
     let zakoncz: (v: unknown) => void = () => {};
-    createGymSession.mockReturnValue(
+    openGymLog.mockReturnValue(
       new Promise((r) => {
         zakoncz = r;
       }),
@@ -272,7 +271,7 @@ describe("TemplatesList", () => {
     await act(async () => zakoncz({ ok: false, message: "Ups." }));
     expect(przycisk).toBeEnabled();
     expect(przycisk).not.toHaveAttribute("aria-busy");
-    expect(createGymSession).toHaveBeenCalledTimes(1);
+    expect(openGymLog).toHaveBeenCalledTimes(1);
   });
 
   it("bez komunikatu nie ma paska statusu", () => {

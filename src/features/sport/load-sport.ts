@@ -73,6 +73,7 @@ export type WorkoutData = {
   profile: SportProfile;
   session: SessionRow;
   templateName: string | null; // „z szablonu „…”” — szablon mógł zmienić nazwę albo zniknąć
+  templates: { id: string; name: string }[]; // „Zacznij od szablonu”
   sets: GymSetRow[]; // rosnąco po exercise_position, set_no
   exercises: ExerciseRow[]; // wszystkie ćwiczenia użytkownika (nazwy + dymek wyszukiwania)
   history: SessionSets[]; // wszystkie sesje z seriami i ten trening, także jako szkic (także „ostatnio” w oknie dodawania ćwiczeń)
@@ -388,17 +389,13 @@ export async function loadWorkout(
     history.sort(historyOrder);
   }
 
-  let templateName: string | null = null;
-  if (sesja.template_id) {
-    const { data: szablon, error: bladSzablonu } = await supabase
-      .from("workout_templates")
-      .select("name")
-      .eq("user_id", userId)
-      .eq("id", sesja.template_id)
-      .maybeSingle();
-    if (bladSzablonu) throw new Error(bladSzablonu.message);
-    templateName = szablon?.name ?? null;
-  }
+  const { data: szablony, error: bladSzablonow } = await supabase
+    .from("workout_templates")
+    .select("id, name")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
+  if (bladSzablonow) throw new Error(bladSzablonow.message);
   let templateItems: TemplateItemRow[] = [];
   if (sesja.template_id) {
     const { data: pozycje, error: bladPozycji } = await supabase
@@ -415,7 +412,8 @@ export async function loadWorkout(
     today: todayIso(profile.timezone),
     profile,
     session: sesja as SessionRow,
-    templateName,
+    templateName: szablony?.find((t) => t.id === sesja.template_id)?.name ?? null,
+    templates: szablony ?? [],
     sets,
     exercises: (cwiczeniaRes.data ?? []) as ExerciseRow[],
     history,

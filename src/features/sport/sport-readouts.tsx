@@ -82,11 +82,11 @@ function Pasek({ done, planned, label }: { done: number; planned: number; label:
   );
 }
 
-export function SportReadouts({ goals, month }: { goals: WeekGoal[]; month: Readout[] }) {
+export function SportReadouts({ goals, month, label = "Odczyt tygodnia i miesiąca" }: { goals: WeekGoal[]; month: Readout[]; label?: string }) {
   return (
     <TooltipProvider>
       <section
-        aria-label="Odczyt tygodnia i miesiąca"
+        aria-label={label}
         className="grid rounded-[12px] border border-black/[.07] bg-white shadow-xs max-[1100px]:grid-cols-3!"
         style={{ gridTemplateColumns: `repeat(${goals.length + month.length}, minmax(0, 1fr))` }}
       >
@@ -109,6 +109,7 @@ export function SportReadouts({ goals, month }: { goals: WeekGoal[]; month: Read
             <span className="kk truncate">{r.k}</span>
             <Wynik v={r.v} u={r.u} tri={r.tri} />
             {r.bar && <Pasek done={r.bar.done} planned={r.bar.planned} label={`${r.k}: ${r.v} ${r.u}, ${r.sub}`} />}
+            {r.note && <span className="truncate text-[13px] leading-5 text-[#52525b]">{r.note}</span>}
             <span className="truncate text-xs leading-5 text-[#8a8a86]">{r.sub}</span>
           </div>
         ))}

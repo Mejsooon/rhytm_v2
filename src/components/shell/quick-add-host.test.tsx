@@ -11,7 +11,8 @@ const { loadQuickAddData, push, refresh, sciezka, saveRun } = vi.hoisted(() => (
 }));
 vi.mock("@/features/today/quick-add-data", () => ({ loadQuickAddData }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }), usePathname: () => sciezka.v }));
-vi.mock("@/features/sport/actions", () => ({ saveRun, createGymSession: vi.fn() }));
+vi.mock("@/features/sport/actions", () => ({ saveRun, planGymSession: vi.fn() }));
+vi.mock("@/features/sport/gym-actions", () => ({ openGymLog: vi.fn() }));
 vi.mock("@/features/sport/activity-actions", () => ({ saveActivity: vi.fn() }));
 vi.mock("@/features/calendar/actions", () => ({ createBlock: vi.fn() }));
 vi.mock("@/features/habits/actions", () => ({ createHabit: vi.fn(), saveSleepLog: vi.fn() }));

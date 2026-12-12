@@ -14,9 +14,10 @@ import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { NotificationBell } from "@/features/notifications/inbox";
-import { createGymSession, renameExercise, setExerciseBodyweight } from "./actions";
+import { renameExercise, setExerciseBodyweight } from "./actions";
 import { ExerciseChart } from "./exercise-chart";
 import { exerciseRecords, exerciseSessions, metrics, nextGoal, type ExerciseSession } from "./exercise-stats";
+import { openGymLog } from "./gym-actions";
 import { exerciseCatalog } from "./gym-dialogs";
 import type { ExerciseData } from "./load-sport";
 import {
@@ -162,10 +163,11 @@ export function ExerciseDetail({ data }: { data: ExerciseData }) {
     if (!nastepny?.templateId || startuje) return;
     setStartuje(true);
     try {
-      const wynik = await createGymSession({
+      const wynik = await openGymLog({
         date: nastepny.date,
         start: hhmm(nastepny.startMin),
         templateId: nastepny.templateId,
+        occurrenceDate: nastepny.date,
       });
       if (wynik.ok && wynik.id) {
         router.push(`/sport/trening/${wynik.id}`);

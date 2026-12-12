@@ -17,7 +17,7 @@ import type { BlockDialogInitial } from "@/features/calendar/block-dialog";
 import { minutesNow } from "@/features/calendar/load-calendar";
 import { DNI_PELNE } from "@/features/calendar/pl";
 import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-range";
-import { createGymSession } from "@/features/sport/actions";
+import { openGymLog } from "@/features/sport/gym-actions";
 import { sportStatus } from "@/features/sport/model";
 import { toggleTask } from "@/features/tasks/actions";
 import { formatClockTime, timezoneOptions } from "@/lib/time/timezones";
@@ -146,14 +146,11 @@ export function TodayView({
     });
   }
 
-  // Pusty trening od teraz: sesja i od razu dziennik siłowni (menu zamyka się przy kliknięciu,
-  // więc nie ma jak kliknąć dwa razy)
-  async function rozpocznijTrening() {
-    const min = minutesNow(timezone);
-    const start = `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-    const wynik = await createGymSession({ date: todayIso(timezone), start }).catch(() => null);
+  // Wpis pustego treningu, który właśnie się skończył (menu zamyka się przy kliknięciu, więc nie ma jak kliknąć dwa razy)
+  async function wpiszTrening() {
+    const wynik = await openGymLog({ date: todayIso(timezone) }).catch(() => null);
     if (wynik?.ok && wynik.id) router.push(`/sport/trening/${wynik.id}`);
-    else toast.error(BLAD_ZAPISU);
+    else toast.error(wynik && !wynik.ok ? wynik.message : BLAD_ZAPISU);
   }
 
   // Zegar i miasto ze strefy profilu (pasek górny), zakres tygodnia z linkiem do kalendarza
@@ -180,11 +177,11 @@ export function TodayView({
       setNowyNawyk(true);
     } else if (prosba !== null) {
       // Trening zapisuje się od razu, więc tylko na prośbę z aplikacji, nie z samego adresu
-      void rozpocznijTrening();
+      void wpiszTrening();
     }
     /* eslint-enable react-hooks/set-state-in-effect */
     router.replace("/dzis");
-    // otworzNowyBlok i rozpocznijTrening czytają tylko strefę profilu i zawsze aktualny zegar
+    // otworzNowyBlok i wpiszTrening czytają tylko strefę profilu i zawsze aktualny zegar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openOnLoad]);
 
@@ -600,7 +597,7 @@ export function TodayView({
                   onBlock={() => otworzNowyBlok()}
                   onWindow={setOkno}
                   onHabit={() => setNowyNawyk(true)}
-                  onGym={() => void rozpocznijTrening()}
+                  onGym={() => void wpiszTrening()}
                 />
               )}
             </>

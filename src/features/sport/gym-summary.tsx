@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { HeaderSidebarToggle } from "@/components/shell/header-tools";
 import { NotificationBell } from "@/features/notifications/inbox";
 import { copyWorkout, saveSessionAsTemplate } from "./actions";
-import { DNI, historiaZTreningiem } from "./gym-log";
+import { historiaZTreningiem } from "./gym-log";
 import type { WorkoutData } from "./load-sport";
 import {
   effectiveKg,
@@ -37,6 +37,7 @@ import {
 import { showLimit } from "@/features/plan/limits";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+const DNI = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
 const DNI_DLUGIE = ["", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
 
 export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => void }) {

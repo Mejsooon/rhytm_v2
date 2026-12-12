@@ -220,6 +220,8 @@ describe("switchDraftTemplate — przerwana zmiana", () => {
     tables.gym_sets = [fakeTable(), blad()];
     expect(await switchDraftTemplate(SESJA, SZABLON2)).toEqual(PONOW);
     expect(tabela("sport_sessions").update).not.toHaveBeenCalled();
+    // Serie w bazie są już inne niż na ekranie
+    expect(revalidatePath).toHaveBeenCalledWith("/sport/trening/[id]", "page");
   });
 });
 
@@ -296,7 +298,7 @@ describe("saveGymLog", () => {
   it("nieudane kasowanie pustych serii mówi, że trening jest zapisany, a ponowny zapis kończy", async () => {
     tables.sport_sessions = [sesja(), zapisana()];
     tables.gym_sets = [fakeTable(), fakeTable({ data: [seria(S1)] }), blad()];
-    expect(await saveGymLog(SESJA, wpis)).toEqual({ ok: false, message: "Trening jest zapisany, ale zostały puste serie. Spróbuj ponownie." });
+    expect(await saveGymLog(SESJA, wpis)).toEqual({ ok: false, saved: true, message: "Trening jest zapisany, ale zostały puste serie. Spróbuj ponownie." });
     await new Promise((r) => setTimeout(r, 0));
 
     const kasowanie = fakeTable();
@@ -320,6 +322,20 @@ describe("saveGymLog", () => {
     for (const zle of [{ durationMin: 0 }, { durationMin: 1441 }, { difficulty: 11 }])
       expect(await saveGymLog(SESJA, { ...wpis, ...zle })).toMatchObject({ ok: false });
     expect(from).not.toHaveBeenCalled();
+  });
+
+  it("data w przyszłości (w strefie profilu) jest odrzucona, zanim cokolwiek się zapisze", async () => {
+    expect(await saveGymLog(SESJA, { ...wpis, date: "2026-11-19" })).toEqual({
+      ok: false,
+      field: "date",
+      message: "Zrobiony trening nie może być w przyszłości.",
+    });
+    expect(tabela("gym_sets").update).not.toHaveBeenCalled();
+    expect(tabela("sport_sessions").update).not.toHaveBeenCalled();
+    // 00:20 w Warszawie: w UTC jest jeszcze 18.11, ale w strefie profilu już 19.11
+    vi.setSystemTime(new Date("2026-11-18T23:20:00Z"));
+    tables.sport_sessions = [sesja(), zapisana()];
+    expect(await saveGymLog(SESJA, { ...wpis, date: "2026-11-19" })).toMatchObject({ ok: true });
   });
 
   it("wpis z wtorkowego planu zapisany z datą poniedziałku, gdy szablon ma poniedziałek, zamyka poniedziałek", async () => {
@@ -406,7 +422,7 @@ describe("saveGymLog", () => {
     tables.sport_sessions = [sesja({ template_id: SZABLON, draft: false }), zapisana()];
     tables.workout_template_items = [fakeTable({ data: [pozycja()] }), blad()];
     const w = await saveGymLog(SESJA, { ...wpis, updateTemplate: true });
-    expect(w).toEqual({ ok: false, message: "Trening jest zapisany, ale szablon się nie zmienił. Spróbuj ponownie." });
+    expect(w).toEqual({ ok: false, saved: true, message: "Trening jest zapisany, ale szablon się nie zmienił. Spróbuj ponownie." });
     expect(revalidatePath).toHaveBeenCalledWith("/sport");
   });
 
@@ -454,6 +470,84 @@ describe("saveGymLog", () => {
   });
 });
 
+describe("saveGymLog — powiadomienie o rekordzie", () => {
+  const seriaKg = (id: string, session_id: string, exercise_id: string, weight_kg: number, reps: number) => ({
+    id, session_id, exercise_id, weight_kg, reps, set_no: 1, exercise_position: 0, done: true, set_type: "N",
+    duration_s: null, distance_km: null,
+  });
+  // Praca w after() nie jest awaitowana przez akcję — czekamy, aż dokończy
+  const zakoncz = async () => {
+    const wynik = await saveGymLog(SESJA, wpis);
+    await new Promise((r) => setTimeout(r, 0));
+    return wynik;
+  };
+  const trening = (serie: unknown[]) => {
+    tables.gym_sets = fakeTable({ data: serie });
+    tables.sport_sessions = fakeTable({
+      data: [
+        { id: INNA, start_local: "2026-11-10T17:00:00", title: "Push", completed: true },
+        { id: SESJA, start_local: "2026-11-18T09:30:00", title: "Push", completed: true },
+      ],
+      single: { id: SESJA, start_local: "2026-11-18T09:30:00", template_id: null, completed: false },
+    });
+    tables.exercises = fakeTable({
+      data: [
+        { id: PRZYSIAD, name: "Przysiad", kind: null, bodyweight: false },
+        { id: LAWKA, name: "Wyciskanie na ławce", kind: null, bodyweight: false },
+      ],
+    });
+  };
+
+  it("seria cięższa niż wcześniejsze maksimum → jedno zdarzenie na ćwiczenie", async () => {
+    trening([
+      seriaKg(S1, INNA, PRZYSIAD, 75, 5),
+      seriaKg(S2, SESJA, PRZYSIAD, 80.5, 3),
+      seriaKg(S3, INNA, LAWKA, 60, 5),
+      seriaKg(S4, SESJA, LAWKA, 60, 8), // równy ciężar to nie rekord
+    ]);
+    expect(await zakoncz()).toMatchObject({ ok: true });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("add_event_notification", {
+      p_kind: "record",
+      p_ref: `${SESJA}:${PRZYSIAD}`,
+      p_title: "Nowy rekord: przysiad",
+      p_body: "Sport · szacowany 1RM 88,5 kg",
+      p_url: "/sport",
+    });
+  });
+
+  it("pierwsza sesja ćwiczenia → bez zdarzenia", async () => {
+    trening([seriaKg(S2, SESJA, PRZYSIAD, 80, 3)]);
+    expect(await zakoncz()).toMatchObject({ ok: true });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("błąd RPC (stara baza) → zakończenie i tak ok", async () => {
+    const konsola = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpc.mockResolvedValue({ data: null, error: { message: "function not found" } });
+    trening([seriaKg(S1, INNA, PRZYSIAD, 75, 5), seriaKg(S2, SESJA, PRZYSIAD, 80, 3)]);
+    expect(await zakoncz()).toMatchObject({ ok: true });
+    expect(konsola).toHaveBeenCalled();
+    konsola.mockRestore();
+  });
+
+  it("RPC rzuca wyjątek → zakończenie i tak ok", async () => {
+    const konsola = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpc.mockRejectedValue(new Error("sieć"));
+    trening([seriaKg(S1, INNA, PRZYSIAD, 75, 5), seriaKg(S2, SESJA, PRZYSIAD, 80, 3)]);
+    expect(await zakoncz()).toMatchObject({ ok: true });
+    expect(konsola).toHaveBeenCalled();
+    konsola.mockRestore();
+  });
+
+  it("RPC zwraca false → ok", async () => {
+    rpc.mockResolvedValue({ data: false, error: null });
+    trening([seriaKg(S1, INNA, PRZYSIAD, 75, 5), seriaKg(S2, SESJA, PRZYSIAD, 80, 3)]);
+    expect(await zakoncz()).toMatchObject({ ok: true });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("cancelGymLog", () => {
   const sesja = (p: object = {}) => fakeTable({ data: [{ id: SESJA }], single: { template_id: SZABLON, draft: false, completed: false, ...p } });
 
@@ -476,6 +570,7 @@ describe("cancelGymLog", () => {
     tables.sport_sessions = sesja();
     tables.gym_sets = [fakeTable(), blad()];
     expect(await cancelGymLog(SESJA)).toEqual({ ok: false, message: "Trening został w planie, ale bez serii. Spróbuj ponownie." });
+    expect(revalidatePath).toHaveBeenCalledWith("/sport/trening/[id]", "page");
     tables.gym_sets = fakeTable();
     expect(await cancelGymLog(SESJA)).toEqual({ ok: true });
     expect(tabela("gym_sets").insert).toHaveBeenCalled();

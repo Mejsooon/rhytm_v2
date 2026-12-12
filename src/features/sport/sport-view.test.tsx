@@ -209,13 +209,13 @@ describe("pominięty trening", () => {
     expect(m.undoSession).toHaveBeenCalledWith("s1", PRZED);
   });
 
-  it("Zapisz wynik zdejmuje pominięcie z możliwością Cofnij", async () => {
+  it("Zapisz wynik na niezrobionym otwiera jego wpis i nie zdejmuje pominięcia", async () => {
     widok(pominiety());
     await userEvent.click(kafelek(/^Push, czw\. 19\.11, niezrobiony/));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Zapisz wynik" }));
-    await waitFor(() => expect(m.push).toHaveBeenCalledWith("/sport/trening/s1"));
-    await cofnij();
-    expect(m.undoSession).toHaveBeenCalledWith("s1", PRZED);
+    await waitFor(() => expect(m.push).toHaveBeenCalledWith("/sport/trening/wpis"));
+    expect(m.openGymLog).toHaveBeenCalledWith(expect.objectContaining({ templateId: SZABLON_PUSH, occurrenceDate: "2026-11-19" }));
+    expect(m.restoreToPlan).not.toHaveBeenCalled();
   });
 });
 

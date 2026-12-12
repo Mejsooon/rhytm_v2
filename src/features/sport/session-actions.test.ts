@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { getUser, from, revalidatePath, startWorkout, planGymSession } = vi.hoisted(() => ({
+const { getUser, from, revalidatePath, planGymSession } = vi.hoisted(() => ({
   getUser: vi.fn(),
   from: vi.fn(),
   revalidatePath: vi.fn(),
-  startWorkout: vi.fn(),
   planGymSession: vi.fn(),
 }));
 
@@ -18,7 +17,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath }));
-vi.mock("./actions", () => ({ startWorkout, planGymSession }));
+vi.mock("./actions", () => ({ planGymSession }));
 
 import {
   deleteItems,
@@ -27,7 +26,6 @@ import {
   moveSession,
   restoreToPlan,
   setSessionDifficulty,
-  startSession,
   undoSession,
 } from "./session-actions";
 
@@ -43,7 +41,6 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-02T10:00:00Z"));
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
-  startWorkout.mockResolvedValue({ ok: true });
   tables = {
     sport_sessions: fakeTable({ data: [{ id: SESJA }], single: { type: "run", started_at: null, completed: false } }),
     workout_templates: fakeTable({ single: { name: "Push", start_time: "17:00:00" } }),
@@ -63,7 +60,6 @@ beforeEach(() => {
 
 describe("bez sesji", () => {
   it.each([
-    ["startSession", () => startSession(SESJA)],
     ["markMissed", () => markMissed({ sessionId: SESJA }, null)],
     ["moveSession", () => moveSession({ sessionId: SESJA }, "2026-12-05")],
     ["restoreToPlan", () => restoreToPlan(SESJA)],
@@ -73,35 +69,6 @@ describe("bez sesji", () => {
   ])("%s przekierowuje na /logowanie", async (_n, akcja) => {
     getUser.mockResolvedValue({ data: { user: null } });
     await expect(akcja()).rejects.toThrow("REDIRECT:/logowanie");
-  });
-});
-
-describe("startSession", () => {
-  it("ustawia started_at planowi biegu tylko gdy go nie ma", async () => {
-    expect(await startSession(SESJA)).toEqual({ ok: true });
-    const t = tabela("sport_sessions");
-    expect(t.update).toHaveBeenCalledWith({ started_at: "2026-12-02T10:00:00.000Z" });
-    expect(t.is).toHaveBeenCalledWith("started_at", null);
-    expect(t.eq).toHaveBeenCalledWith("user_id", "u1");
-  });
-  it("trening siłowy przekazuje do startWorkout", async () => {
-    tables.sport_sessions = fakeTable({ single: { type: "gym", started_at: null, completed: false } });
-    expect(await startSession(SESJA)).toEqual({ ok: true });
-    expect(startWorkout).toHaveBeenCalledWith(SESJA);
-    expect(tabela("sport_sessions").update).not.toHaveBeenCalled();
-  });
-  it("już rozpoczęty nie jest nadpisywany", async () => {
-    tables.sport_sessions = fakeTable({ single: { type: "run", started_at: "2026-12-02T08:00:00Z", completed: false } });
-    expect(await startSession(SESJA)).toEqual({ ok: true });
-    expect(tabela("sport_sessions").update).not.toHaveBeenCalled();
-  });
-  it("cudzy albo nieistniejący wiersz zwraca błąd", async () => {
-    tables.sport_sessions = fakeTable({ single: null });
-    expect(await startSession(SESJA)).toMatchObject({ ok: false });
-  });
-  it("zły identyfikator zwraca błąd bez zapytania", async () => {
-    expect(await startSession("zly")).toMatchObject({ ok: false });
-    expect(from).not.toHaveBeenCalled();
   });
 });
 

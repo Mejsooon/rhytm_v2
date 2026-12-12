@@ -8,7 +8,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
-import { planGymSession, startWorkout } from "./actions";
+import { planGymSession } from "./actions";
 import { sessionBefore, type SessionBefore as StanSesji, type SkipReason } from "./model";
 import {
   deleteItemsSchema,
@@ -393,35 +393,6 @@ export async function deleteItems(input: {
   // Także po błędzie: część mogła się usunąć
   odswiez();
   return blad ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
-}
-
-// „Rozpocznij”: plan dostaje started_at (status „W toku”); istniejącego znacznika nie nadpisujemy.
-// Trening siłowy startuje przez startWorkout (przesuwa też godzinę startu).
-export async function startSession(id: string): Promise<ActionResult> {
-  const { supabase, userId } = await zalogowany();
-  if (!idSchema.safeParse(id).success) return { ok: false, message: BLAD_ZAPISU };
-
-  const { data: sesja, error } = await supabase
-    .from("sport_sessions")
-    .select("type, started_at, completed")
-    .eq("id", id)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!sesja) return { ok: false, message: "Nie znaleziono treningu." };
-  if (sesja.type === "gym") return startWorkout(id);
-  if (sesja.completed || sesja.started_at) return { ok: true };
-
-  const { error: bladZapisu } = await supabase
-    .from("sport_sessions")
-    .update({ started_at: new Date().toISOString() })
-    .eq("id", id)
-    .eq("user_id", userId)
-    .is("started_at", null);
-  if (bladZapisu) return { ok: false, message: BLAD_ZAPISU };
-
-  odswiez();
-  return { ok: true };
 }
 
 // „Jak się czułeś?” z podsumowania siłowni: trudność zakończonego treningu (Ciężko 8, Dobrze 5, Lekko 3)

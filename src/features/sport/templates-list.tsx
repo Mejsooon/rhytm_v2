@@ -10,7 +10,7 @@ import { toast } from "sonner";
 
 import { Button, StatusBadge } from "@/components/controls";
 import { weekdayOf } from "@/features/calendar/view-range";
-import { createGymSession } from "./actions";
+import { openGymLog } from "./gym-actions";
 import type { TemplatesData } from "./load-sport";
 import { formatLastUsed, plPlural } from "./model";
 import { cn } from "@/lib/utils";
@@ -56,21 +56,16 @@ export function TemplatesList({
   const dzisDzien = weekdayOf(data.today);
   const kolejnoscDni = data.profile.weekStart === "mon" ? [1, 2, 3, 4, 5, 6, 7] : [7, 1, 2, 3, 4, 5, 6];
 
-  // „Rozpocznij” = wystąpienie szablonu z dziś (akcja idempotentna). W trakcie wszystkie „Rozpocznij” są
+  // „Rozpocznij” = wpis dzisiejszego treningu z szablonu. W trakcie wszystkie „Rozpocznij” są
   // zablokowane, a kliknięty ma aria-busy; ref chroni przed podwójnym kliknięciem przed ponownym renderem.
   const tworzy = useRef(false);
   const [startuje, setStartuje] = useState<string | null>(null);
-  // templateId undefined = pusty trening („Pusty” w oknie planowania)
-  async function rozpocznij(templateId: string | undefined, startTime: string) {
+  async function rozpocznij(templateId: string) {
     if (tworzy.current) return;
     tworzy.current = true;
-    setStartuje(templateId ?? "");
+    setStartuje(templateId);
     try {
-      const wynik = await createGymSession({
-        date: data.today,
-        start: startTime.slice(0, 5),
-        templateId,
-      });
+      const wynik = await openGymLog({ date: data.today, templateId });
       if (wynik.ok && wynik.id) {
         // Zostajemy w stanie „w trakcie” aż do przejścia na ekran treningu
         router.push(`/sport/trening/${wynik.id}`);
@@ -258,7 +253,7 @@ export function TemplatesList({
                     size="sm"
                     disabled={startuje !== null}
                     aria-busy={startuje === t.id ? true : undefined}
-                    onClick={() => void rozpocznij(t.id, t.start_time)}
+                    onClick={() => void rozpocznij(t.id)}
                   >
                     Rozpocznij
                   </Button>

@@ -1,35 +1,38 @@
 "use client";
 
-// Okna dziennika siłowni (S2GymLog / CMGym): dodawanie ćwiczeń, własne ćwiczenie, zakończenie treningu
-// i pływający pasek przerwy. Okna to FormDialog.
-import { useEffect, useState, type ReactNode } from "react";
-import { Check, Plus, Search, Timer } from "lucide-react";
+// Okna wpisu siłowni (CMGymLog: pick, fin) i formularz własnego ćwiczenia. Rama i pola z sport-dialog.
+import { useState } from "react";
+import { Check, Plus, Search, Trophy } from "lucide-react";
 
-import { Button, Chip, FIELD, FormDialog, StatusBadge, TextField } from "@/components/controls";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import type { ExerciseInput } from "./actions";
 import { EXERCISE_LIBRARY } from "./library";
-import {
-  EXERCISE_KINDS,
-  formatDuration,
-  formatSet,
-  kindOf,
-  plPlural,
-  previousSets,
-  type ExerciseKind,
-  type ExerciseRow,
-  type HistorySession,
-} from "./model";
+import { EXERCISE_KINDS, kindOf, type ExerciseKind, type ExerciseRow } from "./model";
+import { FERR, FLD, LBL, POLE, RpeScale, SportDialog, SwitchRow } from "./sport-dialog";
 
-export const PARTIE = ["Klatka", "Plecy", "Barki", "Ramiona", "Nogi", "Brzuch", "Inne"];
+export const PARTIE = ["Klatka", "Barki", "Plecy", "Nogi", "Biceps", "Triceps", "Brzuch"];
+// „Ramiona” i „Inne” mają tylko własne ćwiczenia
+const PARTIE_WLASNE = [...PARTIE, "Ramiona", "Inne"];
 const SPRZET = ["Sztanga", "Hantle", "Kettlebell", "Wyciąg", "Maszyna", "Masa ciała", "Guma", "Brak / inne"];
+const KOLORY: Record<string, string> = {
+  Klatka: "bg-[#fff1e8] text-[#9a3412]",
+  Barki: "bg-[#eef2fd] text-[#1d3b8f]",
+  Triceps: "bg-[#f3effe] text-[#5b21b6]",
+  Plecy: "bg-[#ecf5ee] text-[#2f5239]",
+  Nogi: "bg-[#fdf6dc] text-[#713f12]",
+  Biceps: "bg-[#fdecf3] text-[#9d174d]",
+};
 
-// Grupa z bazy („triceps”, „pośladki”…) → partia z chipów makiety
-export function partia(group: string | null): string {
+// Grupa z bazy („triceps”, „pośladki”…) → partia z makiety
+function partia(group: string | null): string {
   const g = (group ?? "").toLowerCase();
-  if (g === "triceps" || g === "biceps") return "Ramiona";
   if (g === "pośladki") return "Nogi";
-  return PARTIE.find((p) => p.toLowerCase() === g) ?? "Inne";
+  return PARTIE_WLASNE.find((p) => p.toLowerCase() === g) ?? "Inne";
 }
 
 type Pozycja = { id: string | null; name: string; group: string; equipment: string; kind: ExerciseKind };
@@ -54,29 +57,32 @@ export function exerciseCatalog(own: ExerciseRow[]): Pozycja[] {
   return wynik.sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
 
-const inicjaly = (nazwa: string) =>
-  nazwa.split(" ").filter((s) => s.length > 2).slice(0, 2).map((s) => s[0]).join("").toUpperCase();
+// .exi.sm: inicjały ćwiczenia w kolorze partii
+export function ExerciseIcon({ name, group }: { name: string; group: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("grid size-7 flex-none place-items-center rounded-[8px] text-[10px] font-bold tracking-[.02em]", KOLORY[group] ?? "bg-[#f1f5f9] text-[#334155]")}
+    >
+      {name.split(" ").filter((s) => s.length > 2).slice(0, 2).map((s) => s[0]).join("").toUpperCase()}
+    </span>
+  );
+}
 
 export function ExercisePickDialog({
-  open,
   exercises,
   inWorkout,
-  history,
-  sessionId,
   onClose,
   onAdd,
   onNew,
   selected,
   onSelect,
 }: {
-  open: boolean;
   exercises: ExerciseRow[];
   inWorkout: string[];
-  history: HistorySession[];
-  sessionId: string;
   onClose: () => void;
   onAdd: (names: string[]) => void;
-  // „Własne ćwiczenie” / „Utwórz „…”” — otwiera formularz z tą nazwą i partią
+  // „Utwórz „…””: otwiera formularz z tą nazwą i partią
   onNew: (name: string, group: string) => void;
   selected: string[];
   onSelect: (names: string[]) => void;
@@ -86,74 +92,47 @@ export function ExercisePickDialog({
   const szukane = q.trim().toLowerCase();
   const nazwa = q.trim() ? q.trim()[0].toUpperCase() + q.trim().slice(1) : "";
   const wTreningu = new Set(inWorkout.map((n) => n.toLowerCase()));
-  const lista = exerciseCatalog(exercises).filter(
-    (p) => (filtr === "Wszystkie" || p.group === filtr) && p.name.toLowerCase().includes(szukane),
-  );
-  const nowe = () => onNew(nazwa, filtr === "Wszystkie" ? "Inne" : filtr);
-
-  function zamknij() {
-    setQ("");
-    setFiltr("Wszystkie");
-    onClose();
-  }
+  const katalog = exerciseCatalog(exercises);
+  const lista = katalog.filter((p) => (filtr === "Wszystkie" || p.group === filtr) && p.name.toLowerCase().includes(szukane));
+  const partie = [...PARTIE, ...["Ramiona", "Inne"].filter((g) => katalog.some((p) => p.group === g))];
 
   return (
-    <FormDialog
-      open={open}
-      onOpenChange={(v) => !v && zamknij()}
+    <SportDialog
       title="Dodaj ćwiczenie"
+      description="Zaznacz jedno lub kilka. Każde dodamy z 3 seriami."
       wide
-      footerClassName="justify-between"
-      footer={
-        <>
-          <Button variant="ghost" size="sm" onClick={nowe}>
-            <Plus size={14} aria-hidden="true" />
-            Własne ćwiczenie
-          </Button>
-          <span className="flex gap-2">
-            <Button variant="ghost" onClick={zamknij}>
-              Anuluj
-            </Button>
-            <Button
-              variant="primary"
-              disabled={selected.length === 0}
-              onClick={() => {
-                onAdd(selected);
-                zamknij();
-              }}
-            >
-              {selected.length > 1
-                ? `Dodaj ${plPlural(selected.length, "ćwiczenie", "ćwiczenia", "ćwiczeń")}`
-                : "Dodaj ćwiczenie"}
-            </Button>
-          </span>
-        </>
+      pending={false}
+      onClose={onClose}
+      info={<span className="mr-auto text-xs text-[#52525b]">{selected.length ? `Zaznaczone: ${selected.length}` : "Nic nie zaznaczono"}</span>}
+      actions={
+        <Button className="px-4" disabled={selected.length === 0} onClick={() => onAdd(selected)}>
+          {selected.length ? `Dodaj ${selected.length}` : "Dodaj"}
+        </Button>
       }
     >
-      <label className={cn(FIELD, "flex h-9 flex-none items-center gap-2")}>
-        <Search size={16} aria-hidden="true" className="flex-none text-muted-foreground" />
+      <label className="flex h-9 flex-none items-center gap-1.5 rounded-[8px] border border-[#e4e4e7] px-2.5 text-[#71717a] focus-within:border-[#3f7350] focus-within:shadow-[0_0_0_3px_rgba(63,115,80,.15)]">
+        <Search aria-hidden="true" className="size-[15px] flex-none" />
         <input
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Szukaj ćwiczenia…"
           aria-label="Szukaj ćwiczenia"
-          className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm outline-none"
+          className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-foreground outline-none"
         />
       </label>
-      <div role="group" aria-label="Partia mięśni" className="flex flex-none gap-1.5 overflow-x-auto">
-        {["Wszystkie", ...PARTIE.slice(0, -1)].map((p) => (
-          <Chip key={p} variant="solid" selected={filtr === p} onClick={() => setFiltr(p)}>
+      <ToggleGroup type="single" aria-label="Partia mięśni" value={filtr} onValueChange={(v) => v && setFiltr(v)} spacing={1.5} className="flex-none flex-wrap">
+        {["Wszystkie", ...partie].map((p) => (
+          <ToggleGroupItem key={p} value={p} className={CHIP}>
             {p}
-          </Chip>
+          </ToggleGroupItem>
         ))}
-      </div>
-      <div className="-mx-6 flex min-h-[300px] flex-col overflow-y-auto border-t border-border">
+      </ToggleGroup>
+      {/* Stała wysokość, żeby okno nie skakało przy filtrowaniu */}
+      <div role="group" aria-label="Ćwiczenia" className="mt-1 flex h-[320px] flex-none flex-col gap-0.5 overflow-y-auto">
         {lista.map((p) => {
           const jest = wTreningu.has(p.name.toLowerCase());
           const zaznaczone = selected.includes(p.name);
-          const ostatnie = p.id ? previousSets(history, sessionId, p.id) : [];
-          const wynik = ostatnie.length ? formatSet(ostatnie[ostatnie.length - 1], p.kind) : null;
           return (
             <button
               key={p.name}
@@ -165,29 +144,22 @@ export function ExercisePickDialog({
                 if (!jest) onSelect(zaznaczone ? selected.filter((n) => n !== p.name) : [...selected, p.name]);
               }}
               className={cn(
-                "flex min-h-12 w-full flex-none items-center gap-3 border-0 bg-transparent px-6 py-2 text-left outline-none hover:bg-black/[.03] focus-visible:bg-accent",
-                zaznaczone && "bg-black/[.04]",
-                jest && "cursor-default opacity-55",
+                "flex w-full flex-none items-center gap-2.5 rounded-[8px] border-0 bg-transparent px-2 py-[7px] text-left outline-none focus-visible:shadow-[inset_0_0_0_2px_#3f7350]",
+                zaznaczone && "bg-[#f6faf7]",
+                jest ? "cursor-default opacity-55" : "cursor-pointer hover:bg-[#f4f4f5]",
               )}
             >
-              <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-md bg-black/[.05] text-xs font-semibold text-soft-foreground">
-                {inicjaly(p.name)}
-              </span>
+              <ExerciseIcon name={p.name} group={p.group} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{p.name}</span>
-                <span className="block truncate text-xs text-muted-foreground tabular-nums">
-                  {`${p.group} · ${p.equipment}${p.kind === "wr" || p.kind === "bw" ? "" : ` · ${EXERCISE_KINDS[p.kind].label.toLowerCase()}`} · ${wynik ? `ostatnio ${wynik}` : "jeszcze nie robione"}`}
-                </span>
+                <b className="block truncate text-sm leading-5 font-medium">{p.name}</b>
+                <span className="block truncate text-xs leading-4 text-[#52525b]">{`${p.group} · ${p.equipment.toLowerCase()}`}</span>
               </span>
               {jest ? (
-                <StatusBadge tone="gray">w treningu</StatusBadge>
+                <span className="inline-flex h-6 items-center rounded-[4px] bg-[#f4f4f5] px-[9px] text-xs font-medium text-[#52525b]">w treningu</span>
               ) : (
                 <span
                   aria-hidden="true"
-                  className={cn(
-                    "grid size-[18px] flex-none place-items-center rounded-[5px] border-[1.5px] border-field-border text-white",
-                    zaznaczone && "border-primary bg-primary",
-                  )}
+                  className={cn("grid size-4 flex-none place-items-center rounded-[4px] border-[1.5px] border-field-border bg-white", zaznaczone && "border-[#18181b] bg-[#18181b] text-white")}
                 >
                   {zaznaczone && <Check size={12} strokeWidth={3} />}
                 </span>
@@ -195,14 +167,18 @@ export function ExercisePickDialog({
             </button>
           );
         })}
-        {lista.length === 0 && (
-          <div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
-            <span className="text-muted-foreground">{`Brak ćwiczeń pasujących do „${nazwa}”`}</span>
-            <Button size="sm" onClick={nowe}>{`Utwórz „${nazwa}”`}</Button>
+        {nazwa && !katalog.some((p) => p.name.toLowerCase() === szukane) && (
+          <div className={cn("flex flex-none flex-col items-center gap-1.5", lista.length === 0 ? "py-[18px]" : "py-2")}>
+            {lista.length === 0 && <span className="text-[13px] text-[#52525b]">{`Nie ma „${nazwa}” w bibliotece.`}</span>}
+            <Button variant="outline" size="sm" className="border-black/10 bg-white text-[13.5px]" onClick={() => onNew(nazwa, filtr === "Wszystkie" ? "Inne" : filtr)}>
+              <Plus aria-hidden="true" />
+              {`Utwórz „${nazwa}”`}
+            </Button>
           </div>
         )}
+        {!nazwa && lista.length === 0 && <p className="m-0 py-[18px] text-center text-[13px] text-[#52525b]">Nie ma jeszcze ćwiczeń tej partii. Wpisz nazwę, żeby dodać własne.</p>}
       </div>
-    </FormDialog>
+    </SportDialog>
   );
 }
 
@@ -226,228 +202,174 @@ export function ExerciseFormDialog({
   const [zapisuje, setZapisuje] = useState(false);
   const nazwa = f.name.trim();
   const zajeta = takenNames.some((n) => n.toLowerCase() === nazwa.toLowerCase() && n.toLowerCase() !== initial.name.toLowerCase());
-  const mozna = nazwa !== "" && !zajeta && !zapisuje;
 
-  const grupaChipow = (etykieta: string, opcje: string[], wartosc: string, ustaw: (v: string) => void) => (
-    <div role="group" aria-label={etykieta}>
-      <div className="mb-1.5 text-[13px] font-medium">{etykieta}</div>
-      <div className="flex flex-wrap gap-1.5">
+  const chipy = (etykieta: string, opcje: string[], wartosc: string, ustaw: (v: string) => void) => (
+    <>
+      <span className={cn(LBL, "mt-1.5")}>{etykieta}</span>
+      <ToggleGroup type="single" aria-label={etykieta} value={wartosc} onValueChange={(v) => v && ustaw(v)} spacing={1.5} className="flex-none flex-wrap">
         {opcje.map((o) => (
-          <Chip key={o} variant="solid" selected={wartosc === o} onClick={() => ustaw(o)}>
+          <ToggleGroupItem key={o} value={o} className={CHIP}>
             {o}
-          </Chip>
+          </ToggleGroupItem>
         ))}
-      </div>
-    </div>
+      </ToggleGroup>
+    </>
   );
 
   return (
-    <FormDialog
-      open
-      onOpenChange={(v) => !v && !zapisuje && onCancel()}
+    <SportDialog
       title={initial.id ? "Edytuj ćwiczenie" : "Nowe ćwiczenie"}
-      wide
-      footer={
-        <>
-          <Button variant="ghost" disabled={zapisuje} onClick={onCancel}>
-            Anuluj
-          </Button>
-          <Button
-            variant="primary"
-            disabled={!mozna}
-            onClick={async () => {
-              setZapisuje(true);
-              if (!(await onSave({ ...f, name: nazwa }))) setZapisuje(false);
-            }}
-          >
-            {zajeta ? "Taka nazwa już istnieje" : initial.id ? "Zapisz zmiany" : "Utwórz ćwiczenie"}
-          </Button>
-        </>
+      description="Rodzaj pomiaru decyduje, co wpisujesz w seriach."
+      pending={zapisuje}
+      onClose={onCancel}
+      actions={
+        <Button
+          className="px-4"
+          disabled={nazwa === "" || zajeta || zapisuje}
+          onClick={async () => {
+            setZapisuje(true);
+            if (!(await onSave({ ...f, name: nazwa }))) setZapisuje(false);
+          }}
+        >
+          {initial.id ? "Zapisz zmiany" : "Utwórz ćwiczenie"}
+        </Button>
       }
     >
-      <TextField label="Nazwa" value={f.name} maxLength={60} placeholder="np. Rozciąganie" onChange={(e) => setF({ ...f, name: e.target.value })} />
-      <div>
-        <div className="mb-1.5 text-[13px] font-medium">Rodzaj pomiaru</div>
-        <div role="radiogroup" aria-label="Rodzaj pomiaru" className="flex flex-col gap-1.5">
-          {(Object.keys(EXERCISE_KINDS) as ExerciseKind[]).map((k) => {
-            const r = EXERCISE_KINDS[k];
-            return (
-              <button
-                key={k}
-                type="button"
-                role="radio"
-                aria-checked={f.kind === k}
-                onClick={() => setF({ ...f, kind: k })}
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-md border border-border bg-white px-3 py-2.5 text-left outline-none focus-visible:shadow-focus",
-                  f.kind === k && "border-primary shadow-[inset_0_0_0_1px_var(--primary)]",
-                )}
-              >
-                <span aria-hidden="true" className={cn("size-4 flex-none rounded-full border-[1.5px] border-field-border", f.kind === k && "border-[5px] border-primary")} />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{r.label}</span>
-                  <span className="block text-xs text-muted-foreground">{r.hint}</span>
-                </span>
-                <StatusBadge tone="outline" className="tabular-nums">
-                  {r.a ? `${r.a} · ${r.b}` : r.b}
-                </StatusBadge>
-              </button>
-            );
-          })}
-        </div>
-        {kindWarning && f.kind !== initial.kind && (
-          <p className="mt-2 mb-0 text-xs text-[#b45309]">Zmiana rodzaju wyczyści serie wpisane w tym treningu.</p>
-        )}
-      </div>
-      {grupaChipow("Partia mięśni", PARTIE, partia(f.group), (v) => setF({ ...f, group: v.toLowerCase() }))}
-      {grupaChipow("Sprzęt", SPRZET, f.equipment, (v) => setF({ ...f, equipment: v }))}
-    </FormDialog>
+      <label className={FLD}>
+        <span className={LBL}>Nazwa</span>
+        <Input
+          className={cn(POLE, "font-sans")}
+          value={f.name}
+          maxLength={60}
+          placeholder="np. Rozciąganie"
+          aria-invalid={zajeta}
+          onChange={(e) => setF({ ...f, name: e.target.value })}
+        />
+      </label>
+      {zajeta && (
+        <p role="alert" className={FERR}>
+          Taka nazwa już istnieje.
+        </p>
+      )}
+      <span className={cn(LBL, "mt-1.5")}>Rodzaj pomiaru</span>
+      <RadioGroup aria-label="Rodzaj pomiaru" value={f.kind} onValueChange={(v) => setF({ ...f, kind: v as ExerciseKind })} className="flex-none gap-1.5">
+        {(Object.keys(EXERCISE_KINDS) as ExerciseKind[]).map((k) => (
+          <label key={k} className="flex cursor-pointer items-center gap-2.5 rounded-[8px] border border-[#f0f0f2] px-3 py-2 hover:bg-[#fafafa] has-[[data-state=checked]]:border-[#18181b]">
+            <RadioGroupItem value={k} />
+            <span>
+              <b className="block text-[13px] leading-5 font-medium">{EXERCISE_KINDS[k].label}</b>
+              <span className="block text-xs leading-4 text-[#71717a]">{EXERCISE_KINDS[k].hint}</span>
+            </span>
+          </label>
+        ))}
+      </RadioGroup>
+      {kindWarning && f.kind !== initial.kind && (
+        <p role="alert" className="m-0 text-xs text-[#b45309]">
+          Zmiana rodzaju wyczyści serie wpisane w tym treningu.
+        </p>
+      )}
+      {chipy("Partia mięśni", PARTIE_WLASNE, partia(f.group), (v) => setF({ ...f, group: v.toLowerCase() }))}
+      {chipy("Sprzęt", SPRZET, f.equipment, (v) => setF({ ...f, equipment: v }))}
+    </SportDialog>
   );
 }
 
-const kolorTrudnosci = (n: number) => (n >= 8 ? "#ef4444" : n >= 5 ? "#f59e0b" : "#15803d");
-
 export function FinishDialog({
-  title,
+  description,
   stats,
   records,
-  left,
-  done,
-  canTemplate,
+  empty,
+  difficulty,
+  onDifficulty,
+  note,
+  onNote,
+  templateName,
+  template,
+  onTemplate,
+  newTemplateName,
+  error,
   pending,
   onCancel,
   onFinish,
 }: {
-  title: string;
-  stats: [string, ReactNode][];
-  // „Wyciskanie na ławce · 72,5 × 5”
+  description: string;
+  stats: [string, string][];
+  // „Wyciskanie na ławce 72,5 kg × 5”
   records: string[];
-  left: number;
-  done: number;
-  canTemplate: boolean;
+  // Serie bez wyniku
+  empty: number;
+  difficulty: number | null;
+  onDifficulty: (n: number | null) => void;
+  note: string;
+  onNote: (v: string) => void;
+  // Szablon treningu; null = trening bez szablonu, więc proponujemy nowy
+  templateName: string | null;
+  template: boolean;
+  onTemplate: (v: boolean) => void;
+  newTemplateName: string;
+  error: string;
   pending: boolean;
   onCancel: () => void;
-  onFinish: (dane: { difficulty: number | null; note: string; template: boolean }) => void;
+  onFinish: () => void;
 }) {
-  const [trudnosc, setTrudnosc] = useState<number | null>(null);
-  const [notatka, setNotatka] = useState("");
-  const [szablon, setSzablon] = useState(false);
-
   return (
-    <FormDialog
-      open
-      onOpenChange={(v) => !v && !pending && onCancel()}
-      title="Zakończyć trening?"
-      description={title}
-      footer={
-        <>
-          <Button variant="ghost" disabled={pending} onClick={onCancel}>
-            Wróć do treningu
-          </Button>
-          <Button variant="primary" disabled={pending || done === 0} onClick={() => onFinish({ difficulty: trudnosc, note: notatka, template: szablon })}>
-            Zapisz trening
-          </Button>
-        </>
+    <SportDialog
+      title="Zapisać trening?"
+      description={description}
+      mono
+      cancelLabel="Wróć do edycji"
+      pending={pending}
+      onClose={onCancel}
+      info={
+        error && (
+          <p role="alert" className={cn(FERR, "w-full")}>
+            {error}
+          </p>
+        )
+      }
+      actions={
+        <Button className="px-4" disabled={pending} onClick={onFinish}>
+          Zapisz trening
+        </Button>
       }
     >
-      <div className="grid flex-none grid-cols-3 divide-x divide-border overflow-hidden rounded-md border border-border">
+      <div className="grid flex-none grid-cols-4 gap-px overflow-hidden rounded-[12px] border border-[#f0f0f2] bg-[#f0f0f2]">
         {stats.map(([k, v]) => (
-          <div key={k} className="px-3.5 py-2.5">
-            <div className="text-xs text-muted-foreground">{k}</div>
-            <div className="mt-0.5 text-lg font-semibold tabular-nums">{v}</div>
+          <div key={k} className="flex flex-col gap-0.5 bg-[#fafafa] px-3 py-2.5">
+            <span className="text-xs leading-4 text-[#52525b]">{k}</span>
+            <b className="text-lg leading-6 font-semibold tracking-[-.01em] whitespace-nowrap tabular-nums">{v}</b>
           </div>
         ))}
       </div>
       {records.map((r) => (
-        <div key={r} className="flex items-center gap-2">
-          <StatusBadge tone="green">nowy rekord</StatusBadge>
-          {r}
+        <div key={r} className="flex flex-none items-start gap-2 rounded-[10px] bg-[#fdf6dc] px-3 py-2.5 text-[13px] leading-[18px] text-[#5c4605]">
+          <Trophy aria-hidden="true" className="mt-px size-[15px] flex-none" />
+          <span>
+            <b className="font-semibold">Nowy rekord</b> · {r}
+          </span>
         </div>
       ))}
-      {left > 0 && (
-        <p className="m-0 text-xs text-[#b45309]">
-          {`${plPlural(left, "nieodhaczona seria zostanie pominięta", "nieodhaczone serie zostaną pominięte", "nieodhaczonych serii zostanie pominiętych")}.`}
-        </p>
-      )}
-      <div>
-        <div className="mb-1.5 text-[13px] font-medium">
-          Jak było? <span className="font-normal text-muted-foreground">trudność 1–10</span>
-        </div>
-        <div role="radiogroup" aria-label="Trudność" className="grid grid-cols-10 gap-1">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-            <button
-              key={n}
-              type="button"
-              role="radio"
-              aria-checked={trudnosc === n}
-              onClick={() => setTrudnosc(trudnosc === n ? null : n)}
-              className="h-8 rounded-md border border-border bg-white p-0 text-[13px] font-medium tabular-nums outline-none focus-visible:shadow-focus"
-              style={trudnosc === n ? { background: kolorTrudnosci(n), borderColor: kolorTrudnosci(n), color: "#fff" } : undefined}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-      </div>
-      <TextField label="Notatka (opcjonalnie)" value={notatka} maxLength={1000} placeholder="samopoczucie, co poprawić" onChange={(e) => setNotatka(e.target.value)} />
-      {canTemplate && (
-        <label className="flex cursor-pointer items-center gap-2.5">
-          <input type="checkbox" checked={szablon} onChange={() => setSzablon(!szablon)} className="size-4 accent-primary" />
-          Zapisz jako szablon
-        </label>
-      )}
-    </FormDialog>
-  );
-}
-
-export type Rest = { end: number; total: number };
-
-// Pływający pasek przerwy; po zerze „Koniec przerwy” przez 5 s. Stan żyje tylko w przeglądarce.
-export function RestBar({ rest, onChange, onClose }: { rest: Rest; onChange: (r: Rest) => void; onClose: () => void }) {
-  const [teraz, setTeraz] = useState(() => Date.now());
-  useEffect(() => {
-    const zegar = setInterval(() => setTeraz(Date.now()), 500);
-    return () => clearInterval(zegar);
-  }, []);
-  const zostalo = Math.ceil((rest.end - teraz) / 1000);
-  useEffect(() => {
-    if (zostalo <= -5) onClose();
-  }, [zostalo, onClose]);
-  const koniec = zostalo <= 0;
-  const przesun = (s: number) =>
-    onChange({ end: rest.end + s * 1000, total: Math.max(rest.total, zostalo + s) });
-  const przycisk = "h-7 flex-none rounded-lg border-0 bg-white/10 px-2.5 text-[13px] text-[#fafafa] outline-none focus-visible:shadow-focus";
-
-  return (
-    <div
-      role="status"
-      aria-label="Przerwa"
-      className="fixed z-40 flex items-center gap-2.5 bg-foreground py-2.5 pr-2.5 pl-4 text-[#fafafa] shadow-xl inset-x-auto bottom-6 left-1/2 -translate-x-1/2 rounded-[14px]"
-    >
-      <span aria-hidden="true" className="grid flex-none place-items-center">
-        <Timer size={16} />
+      {empty > 0 && <p className="m-0 text-xs leading-4 text-[#52525b]">{`Puste serie (${empty}) nie zostaną zapisane.`}</p>}
+      <span className={cn(LBL, "mt-1.5")}>
+        Jak było? <span className="text-[#52525b]">trudność 1–10</span>
       </span>
-      <div className="min-w-0 flex-1 flex items-center gap-3">
-        <div className="flex items-baseline gap-2">
-          <span className="truncate text-[13px] text-[#d4d4d4]">{koniec ? "Koniec przerwy, czas na serię" : "Przerwa"}</span>
-          <b className="ml-auto text-lg font-semibold tabular-nums">{formatDuration(Math.max(0, zostalo))}</b>
-        </div>
-        <span className="block h-1 overflow-hidden rounded-full bg-white/15 mt-0 w-[120px]">
-          <span
-            className="block h-full transition-[width] duration-1000 ease-linear"
-            style={{ width: `${(Math.max(0, zostalo) / rest.total) * 100}%`, background: koniec ? "#4ade80" : "#fafafa" }}
-          />
+      <RpeScale value={difficulty} onChange={onDifficulty} />
+      <label className={FLD}>
+        <span className={LBL}>
+          Notatka <span className="text-[#52525b]">opcjonalnie</span>
         </span>
-      </div>
-      <button type="button" aria-label="Skróć przerwę o 15 s" onClick={() => przesun(-15)} className={cn(przycisk)}>
-        −15 s
-      </button>
-      <button type="button" aria-label="Wydłuż przerwę o 15 s" onClick={() => przesun(15)} className={cn(przycisk)}>
-        +15 s
-      </button>
-      <button type="button" onClick={onClose} className={cn(przycisk, "bg-[#fafafa] font-medium text-foreground")}>
-        Pomiń
-      </button>
-    </div>
+        <Input className={cn(POLE, "font-sans")} value={note} maxLength={1000} placeholder="samopoczucie, co poprawić" onChange={(e) => onNote(e.target.value)} />
+      </label>
+      {templateName !== null ? (
+        <SwitchRow
+          label={`Zaktualizuj szablon ${templateName}`}
+          hint="dzisiejsze ćwiczenia i liczba serii staną się planem na następny raz"
+          checked={template}
+          onChange={onTemplate}
+        />
+      ) : (
+        <SwitchRow label="Zapisz jako szablon" hint={`ćwiczenia i liczba serii trafią do szablonu „${newTemplateName}”`} checked={template} onChange={onTemplate} />
+      )}
+    </SportDialog>
   );
 }

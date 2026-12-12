@@ -2,10 +2,10 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { refresh, push, createGymSession, renameExercise, setExerciseBodyweight, toastError } =
+const { refresh, push, openGymLog, renameExercise, setExerciseBodyweight, toastError } =
   vi.hoisted(() => ({
     push: vi.fn(),
-    createGymSession: vi.fn(),
+    openGymLog: vi.fn(),
     refresh: vi.fn(),
     renameExercise: vi.fn(),
     setExerciseBodyweight: vi.fn(),
@@ -13,7 +13,8 @@ const { refresh, push, createGymSession, renameExercise, setExerciseBodyweight, 
   }));
 const router = { refresh, push };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-vi.mock("./actions", () => ({ createGymSession, renameExercise, setExerciseBodyweight }));
+vi.mock("./actions", () => ({ renameExercise, setExerciseBodyweight }));
+vi.mock("./gym-actions", () => ({ openGymLog }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
 import { ExerciseDetail } from "./exercise-detail";
@@ -170,7 +171,7 @@ describe("ExerciseDetail", () => {
   });
 
   it("następny trening: cel z zakresem i start wystąpienia szablonu", async () => {
-    createGymSession.mockResolvedValue({ ok: true, id: "nowy" });
+    openGymLog.mockResolvedValue({ ok: true, id: "nowy" });
     const next = {
       date: "2026-11-26",
       startMin: 900,
@@ -182,7 +183,7 @@ describe("ExerciseDetail", () => {
     // Ostatnio 70 × 6 w zakresie 5–8 → +1 powtórzenie
     expect(screen.getByTestId("cel")).toHaveTextContent("70 × 7ostatnio 70 × 6+1 powtórzenie");
     await userEvent.click(screen.getByRole("button", { name: "Rozpocznij trening" }));
-    expect(createGymSession).toHaveBeenCalledWith({ date: "2026-11-26", start: "15:00", templateId: "t1" });
+    expect(openGymLog).toHaveBeenCalledWith({ date: "2026-11-26", start: "15:00", templateId: "t1", occurrenceDate: "2026-11-26" });
     expect(push).toHaveBeenCalledWith("/sport/trening/nowy");
   });
 

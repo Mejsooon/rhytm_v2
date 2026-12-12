@@ -15,7 +15,6 @@ import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import { EXERCISE_LIBRARY } from "./library";
-import { powiadomORekordach } from "./gym-records";
 import { loadSportAll } from "./load-sport";
 import {
   formatDuration,
@@ -38,9 +37,7 @@ import {
   exerciseInputSchema,
   exerciseMetaSchema,
   exerciseNameSchema,
-  finishSchema,
   gymPlanSchema,
-  gymSessionInputSchema,
   idSchema,
   isoDateSchema,
   runInputSchema,
@@ -60,7 +57,6 @@ const BLAD_PRZYWROCENIA_POZYCJI =
   "Nie udało się zapisać ćwiczeń szablonu ani przywrócić poprzednich. Dodaj je ponownie.";
 const ZAJETA_NAZWA = "Masz już ćwiczenie o tej nazwie.";
 const DOMYSLNE_POWTORZENIA = "8–10";
-const ZABRAKLO_SERII = "Odhacz przynajmniej jedną serię albo odrzuć trening.";
 
 export type RunInput = {
   id?: string;
@@ -81,21 +77,12 @@ export type RunActionResult =
   | { ok: true; id?: string }
   | { ok: false; message: string; field?: keyof RunInput };
 
-export type GymSessionInput = {
-  date: IsoDate;
-  start: string; // "HH:MM"; przy szablonie godzina pochodzi z szablonu
-  templateId?: string;
-};
-
-// created = wiersz powstał teraz; false = dla tego szablonu i dnia już był
-export type GymSessionResult = { ok: true; id: string; created: boolean } | { ok: false; message: string };
 // before: null = sesja powstała teraz, inaczej jej stan sprzed zmiany terminu
 export type GymPlanResult = { ok: true; id: string; before: SessionBefore } | { ok: false; message: string };
 
 export type SetPatch = {
   weight_kg?: number | null;
   reps?: number | null;
-  done?: boolean;
   set_type?: "N" | "W" | "D" | "F";
   duration_s?: number | null;
   distance_km?: number | null;
@@ -548,114 +535,6 @@ export async function planGymSession(input: z.input<typeof gymPlanSchema>): Prom
   return { ok: true, id, before: sessionBefore(sesja) };
 }
 
-// Nowy trening siłowy: pusty albo z szablonu (wystąpienie szablonu w dniu `date`).
-// Z szablonu jest idempotentny: druga próba dla tej samej pary (szablon, data) zwraca istniejącą sesję.
-export async function createGymSession(
-  input: GymSessionInput,
-): Promise<GymSessionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-
-  const parsed = gymSessionInputSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      ok: false,
-      message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU,
-    };
-  }
-  const dane = parsed.data;
-
-  // Pusty trening
-  if (!dane.templateId) {
-    const { data: nowa, error } = await supabase
-      .from("sport_sessions")
-      .insert({
-        user_id: user.id,
-        type: "gym",
-        title: "Trening siłowy",
-        start_local: `${dane.date}T${dane.start}:00`,
-        template_id: null,
-        template_date: null,
-      })
-      .select("id")
-      .single();
-    if (error || !nowa) return { ok: false, message: BLAD_ZAPISU };
-    revalidateSport();
-    revalidatePath("/dzis");
-    return { ok: true, id: nowa.id, created: true };
-  }
-
-  const profil = await profileFor(supabase, user.id);
-  if (!profil) return { ok: false, message: BLAD_ZAPISU };
-
-  const { data: szablon, error: bladSzablonu } = await supabase
-    .from("workout_templates")
-    .select("*")
-    .eq("id", dane.templateId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (bladSzablonu) return { ok: false, message: BLAD_ZAPISU };
-  if (!szablon) return { ok: false, message: BRAK_SZABLONU };
-
-  // Start = godzina szablonu; gdy startujemy dziś już po tej godzinie — teraz
-  let start = szablon.start_time.slice(0, 5);
-  const dzis = todayIso(profil.timezone);
-  const teraz = minutesNow(profil.timezone);
-  if (
-    dane.date === dzis &&
-    teraz > Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5))
-  ) {
-    start = `${dwie(Math.floor(teraz / 60))}:${dwie(teraz % 60)}`;
-  }
-
-  const { data: nowa, error: bladSesji } = await supabase
-    .from("sport_sessions")
-    .insert({
-      user_id: user.id,
-      type: "gym",
-      title: szablon.name,
-      start_local: `${dane.date}T${start}:00`,
-      template_id: szablon.id,
-      template_date: dane.date,
-    })
-    .select("id")
-    .single();
-  if (bladSesji?.code === "23505") {
-    // Wystąpienie już rozpoczęte (drugie kliknięcie, druga karta) — zwracamy istniejącą sesję
-    const { data: istniejaca, error: bladOdczytu } = await supabase
-      .from("sport_sessions")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("template_id", szablon.id)
-      .eq("template_date", dane.date)
-      .maybeSingle();
-    if (bladOdczytu || !istniejaca) return { ok: false, message: BLAD_ZAPISU };
-    return { ok: true, id: istniejaca.id, created: false };
-  }
-  if (bladSesji || !nowa) return { ok: false, message: BLAD_ZAPISU };
-
-  if (!(await serieZSzablonu(supabase, user.id, nowa.id, szablon.id))) {
-    // Bez serii sesja z szablonu byłaby pusta, a drugie „Rozpocznij” już by jej nie uzupełniło
-    await supabase.from("sport_sessions").delete().eq("id", nowa.id);
-    return { ok: false, message: BLAD_ZAPISU };
-  }
-
-  // „ostatnio” na karcie szablonu; błąd tutaj nie cofa treningu
-  await supabase
-    .from("workout_templates")
-    .update({ last_used_at: new Date().toISOString() })
-    .eq("id", szablon.id)
-    .eq("user_id", user.id);
-
-  revalidateSport();
-  revalidatePath("/sport/szablony");
-  revalidatePath("/dzis");
-  return { ok: true, id: nowa.id, created: true };
-}
-
 // Ćwiczenie do treningu (istniejące po nazwie bez wielkości liter albo nowe) z 3 pustymi seriami.
 // Zwraca id ćwiczenia; ćwiczenie już obecne w treningu nie jest dodawane drugi raz.
 export async function addExercise(
@@ -749,11 +628,10 @@ export async function updateSet(
     };
   }
   // Tylko pola podane w patch (undefined = bez zmiany)
-  const zmiany: SetPatch = {};
+  const zmiany: SetPatch & { done?: boolean } = {};
   if (parsed.data.weight_kg !== undefined)
     zmiany.weight_kg = parsed.data.weight_kg;
   if (parsed.data.reps !== undefined) zmiany.reps = parsed.data.reps;
-  if (parsed.data.done !== undefined) zmiany.done = parsed.data.done;
   if (parsed.data.set_type !== undefined) zmiany.set_type = parsed.data.set_type;
   if (parsed.data.duration_s !== undefined) zmiany.duration_s = parsed.data.duration_s;
   if (parsed.data.distance_km !== undefined) zmiany.distance_km = parsed.data.distance_km;
@@ -846,15 +724,9 @@ export async function deleteSet(id: string): Promise<ActionResult> {
   if (!idSchema.safeParse(id).success)
     return { ok: false, message: BLAD_ZAPISU };
 
-  const { data: usuniete, error } = await supabase
-    .from("gym_sets")
-    .delete()
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .select("id");
+  // Brak serii (usunięta w drugiej karcie) to też sukces: inaczej wisiałaby na ekranie i blokowała zapis treningu
+  const { error } = await supabase.from("gym_sets").delete().eq("id", id).eq("user_id", user.id);
   if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!usuniete || usuniete.length === 0)
-    return { ok: false, message: BRAK_SERII };
 
   revalidateSport();
   revalidatePath("/sport/trening/[id]", "page");
@@ -877,184 +749,59 @@ export async function removeExercise(
   )
     return { ok: false, message: BLAD_ZAPISU };
 
-  const { data: usuniete, error } = await supabase
+  // Brak serii ćwiczenia (usunięte w drugiej karcie) to też sukces, jak w deleteSet
+  const { error } = await supabase
     .from("gym_sets")
     .delete()
     .eq("session_id", sessionId)
     .eq("exercise_id", exerciseId)
-    .eq("user_id", user.id)
-    .select("id");
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!usuniete || usuniete.length === 0)
-    return { ok: false, message: BRAK_CWICZENIA };
-
-  revalidateSport();
-  revalidatePath("/sport/trening/[id]", "page");
-  return { ok: true };
-}
-
-// „Rozpocznij” albo pierwsza odhaczona seria: rusza licznik. Trening z dzisiaj zaczyna się teraz.
-export async function startWorkout(id: string): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-  if (!idSchema.safeParse(id).success)
-    return { ok: false, message: BLAD_ZAPISU };
-
-  const profil = await profileFor(supabase, user.id);
-  if (!profil) return { ok: false, message: BLAD_ZAPISU };
-  const { data: sesja, error: bladSesji } = await supabase
-    .from("sport_sessions")
-    .select("start_local, started_at, completed")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .eq("type", "gym")
-    .maybeSingle();
-  if (bladSesji) return { ok: false, message: BLAD_ZAPISU };
-  if (!sesja) return { ok: false, message: BRAK_TRENINGU };
-  if (sesja.completed || sesja.started_at) return { ok: true };
-
-  const dzis = todayIso(profil.timezone);
-  const teraz = minutesNow(profil.timezone);
-  const { error } = await supabase
-    .from("sport_sessions")
-    .update({
-      started_at: new Date().toISOString(),
-      ...(sesja.start_local.slice(0, 10) === dzis && {
-        start_local: `${dzis}T${dwie(Math.floor(teraz / 60))}:${dwie(teraz % 60)}:00`,
-        // Koniec z planu mógłby wypaść przed nowym startem (baza wymaga end_local > start_local)
-        end_local: null,
-      }),
-    })
-    .eq("id", id)
     .eq("user_id", user.id);
   if (error) return { ok: false, message: BLAD_ZAPISU };
 
   revalidateSport();
   revalidatePath("/sport/trening/[id]", "page");
-  revalidatePath("/dzis");
   return { ok: true };
 }
 
-// „Zapisz trening”: nieodhaczone serie znikają, trening jest wykonany.
-export async function finishWorkout(
-  id: string,
-  dane: { difficulty?: number | null; note?: string } = {},
-): Promise<ActionResult> {
+// „Przesuń wyżej”: ćwiczenie staje przed `beforeId`. Pozycje liczymy od nowa od 1, więc ponowna próba po przerwanym
+// zapisie naprawia kolejność.
+export async function moveExercise(sessionId: string, exerciseId: string, beforeId: string): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
+  if (![sessionId, exerciseId, beforeId].every((id) => idSchema.safeParse(id).success)) return { ok: false, message: BLAD_ZAPISU };
 
-  if (!idSchema.safeParse(id).success)
-    return { ok: false, message: BLAD_ZAPISU };
-  const parsed = finishSchema.safeParse(dane);
-  if (!parsed.success)
-    return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
-  const { difficulty, note } = parsed.data;
-
-  const profil = await profileFor(supabase, user.id);
-  if (!profil) return { ok: false, message: BLAD_ZAPISU };
-  const { data: sesja, error: bladSesji } = await supabase
-    .from("sport_sessions")
-    .select("id, start_local, started_at, completed")
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .eq("type", "gym")
-    .maybeSingle();
-  if (bladSesji) return { ok: false, message: BLAD_ZAPISU };
-  if (!sesja) return { ok: false, message: BRAK_TRENINGU };
-
-  // Bez ani jednej zrobionej serii usunęlibyśmy cały trening
-  const { data: zrobione, error: bladZrobionych } = await supabase
+  const { data: serie, error } = await supabase
     .from("gym_sets")
-    .select("id")
-    .eq("session_id", id)
+    .select("exercise_id, exercise_position")
+    .eq("session_id", sessionId)
     .eq("user_id", user.id)
-    .eq("done", true)
-    .limit(1);
-  if (bladZrobionych) return { ok: false, message: BLAD_ZAPISU };
-  if (!zrobione || zrobione.length === 0)
-    return { ok: false, message: ZABRAKLO_SERII };
+    .order("exercise_position", { ascending: true })
+    .order("set_no", { ascending: true });
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+  const pozycje = new Map((serie ?? []).map((s) => [s.exercise_id, s.exercise_position]));
+  if (!pozycje.has(exerciseId) || !pozycje.has(beforeId)) return { ok: false, message: BRAK_CWICZENIA };
 
-  // Koniec: start + czas z licznika (do 6 h — dłuższy to zapomniany licznik). Bez licznika: teraz,
-  // a dla treningu nie z dziś albo „teraz” przed startem — start + 90 min.
-  const start = sesja.start_local.slice(0, 19);
-  const poMinutach = (min: number) =>
-    new Date(Date.parse(`${start}Z`) + min * 60000).toISOString().slice(0, 19);
-  const licznik = sesja.started_at
-    ? Math.round((Date.now() - Date.parse(sesja.started_at)) / 60000)
-    : null;
-  let koniec: string;
-  if (licznik !== null && licznik <= 360) {
-    koniec = poMinutach(Math.max(1, licznik));
-  } else {
-    const dzis = todayIso(profil.timezone);
-    const teraz = minutesNow(profil.timezone);
-    koniec = `${dzis}T${dwie(Math.floor(teraz / 60))}:${dwie(teraz % 60)}:00`;
-    if (start.slice(0, 10) !== dzis || koniec <= start) koniec = poMinutach(90);
+  const kolejnosc = [...pozycje.keys()].filter((id) => id !== exerciseId);
+  kolejnosc.splice(kolejnosc.indexOf(beforeId), 0, exerciseId);
+  let blad = false;
+  for (const [i, id] of kolejnosc.entries()) {
+    if (pozycje.get(id) === i + 1) continue;
+    const { error: bladZapisu } = await supabase
+      .from("gym_sets")
+      .update({ exercise_position: i + 1 })
+      .eq("session_id", sessionId)
+      .eq("exercise_id", id)
+      .eq("user_id", user.id);
+    blad = Boolean(bladZapisu);
+    if (blad) break;
   }
 
-  const { error: bladUsuniecia } = await supabase
-    .from("gym_sets")
-    .delete()
-    .eq("session_id", id)
-    .eq("user_id", user.id)
-    .eq("done", false);
-  if (bladUsuniecia) return { ok: false, message: BLAD_ZAPISU };
-
-  const { data: zmienione, error } = await supabase
-    .from("sport_sessions")
-    .update({
-      completed: true,
-      end_local: koniec,
-      ...(difficulty !== undefined ? { difficulty } : {}),
-      ...(note !== undefined ? { note } : {}),
-    })
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .select("id");
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!zmienione || zmienione.length === 0)
-    return { ok: false, message: BRAK_TRENINGU };
-
-  // Ponowne zakończenie pomijamy (bez duplikatu innego dnia); after() — zapis wraca, zanim zacznie się ta praca
-  if (!sesja.completed) after(() => powiadomORekordach(supabase, user.id, id));
-
-  revalidateSport();
+  // Także po błędzie: część pozycji mogła się zmienić
   revalidatePath("/sport/trening/[id]", "page");
-  revalidatePath("/dzis");
-  return { ok: true };
-}
-
-// „Odrzuć trening”: usuwa niezakończony trening bez pomijania dnia szablonu — plan wraca
-export async function discardWorkout(id: string): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/logowanie");
-  if (!idSchema.safeParse(id).success)
-    return { ok: false, message: BLAD_ZAPISU };
-
-  const { data: usuniete, error } = await supabase
-    .from("sport_sessions")
-    .delete()
-    .eq("id", id)
-    .eq("user_id", user.id)
-    .eq("type", "gym")
-    .eq("completed", false)
-    .select("id");
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!usuniete || usuniete.length === 0)
-    return { ok: false, message: BRAK_TRENINGU };
-
-  revalidateSport();
-  revalidatePath("/dzis");
-  return { ok: true };
+  return blad ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
 }
 
 // „Powtórz trening” i „Duplikuj na inny dzień”: plan z tymi samymi ćwiczeniami, numerami i typami serii, bez wartości.

@@ -72,6 +72,8 @@ export function SportDialog({
   description,
   mono = false,
   wide = false,
+  alert = false,
+  cancelLabel = "Anuluj",
   pending,
   info,
   actions,
@@ -83,19 +85,23 @@ export function SportDialog({
   // Opis z datą i godziną cyframi mono
   mono?: boolean;
   wide?: boolean;
+  // Krótkie pytanie o potwierdzenie (.dlg.sm2): bez × i bez treści
+  alert?: boolean;
+  cancelLabel?: string;
   // Trwa zapis: Esc, ×, klik w tło i „Anuluj” nie zamykają okna, żeby błąd miał gdzie się pokazać
   pending: boolean;
   // Stopka: lewa strona i przyciski po „Anuluj”
   info?: ReactNode;
   actions: ReactNode;
   onClose: () => void;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   // Okno nie ma własnego przycisku otwierającego, więc fokus wraca do elementu sprzed otwarcia
   const przed = useRef<Element | null>(null);
   return (
     <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent
+        {...(alert && { role: "alertdialog", showCloseButton: false })}
         onOpenAutoFocus={() => {
           przed.current = document.activeElement;
         }}
@@ -105,7 +111,7 @@ export function SportDialog({
         }}
         className={cn(
           "flex max-h-[calc(100vh-48px)] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none",
-          wide ? "w-[min(680px,calc(100vw-32px))]" : "w-[min(540px,calc(100vw-32px))]",
+          alert ? "w-[min(440px,calc(100vw-32px))]" : wide ? "w-[min(680px,calc(100vw-32px))]" : "w-[min(540px,calc(100vw-32px))]",
         )}
       >
         <div className="flex-none px-5 pt-5 pb-1">
@@ -114,11 +120,11 @@ export function SportDialog({
             {description}
           </DialogPrimitive.Description>
         </div>
-        <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-5 py-3.5">{children}</div>
-        <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-black/[.07] px-5 py-3.5">
+        {children && <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-5 py-3.5">{children}</div>}
+        <div className={cn("flex flex-none flex-wrap items-center justify-end gap-2 border-t border-black/[.07] px-5 py-3.5", alert && "mt-3")}>
           {info}
           <Button variant="outline" className={BTN} disabled={pending} onClick={onClose}>
-            Anuluj
+            {cancelLabel}
           </Button>
           {actions}
         </div>

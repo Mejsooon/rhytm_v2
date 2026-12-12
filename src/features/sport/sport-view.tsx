@@ -322,18 +322,13 @@ export function SportView({
       setAktywnosc({ item: i, result: true });
       return;
     }
-    const { sessionId } = i;
-    if (sessionId === null) {
-      void przejdzDoWpisu(() =>
-        openGymLog({ date: i.date, start: hhmm(i.startMin), templateId: i.templateId ?? undefined, occurrenceDate: dzienPlanu(i) }),
-      );
-    } else if (i.skippedAt && i.templateId && !data.setsHistory.some((s) => s.sessionId === sessionId)) {
-      // Niezrobiony dzień szablonu zapisujemy bez serii; powrót do planu je odtwarza, a „Cofnij” oddaje pominięcie z powodem
-      void przejdzDoWpisu(async () => {
-        const w = await restoreToPlan(sessionId);
-        if (w.ok) oglos(`Przywrócono „${i.title}”`, w);
-        return w;
-      });
+    const { sessionId, templateId } = i;
+    // Niezrobiony dzień szablonu zapisujemy bez serii, pod swoim dniem planu: openGymLog dokłada puste serie,
+    // a trening przestaje być niezrobiony dopiero po „Zapisz trening”
+    const bezSerii = i.skippedAt && templateId && !data.setsHistory.some((s) => s.sessionId === sessionId);
+    if (sessionId === null || bezSerii) {
+      const dzien = sessionId === null ? dzienPlanu(i) : i.date;
+      void przejdzDoWpisu(() => openGymLog({ date: i.date, start: hhmm(i.startMin), templateId: templateId ?? undefined, occurrenceDate: dzien }));
     } else {
       router.push(`/sport/trening/${sessionId}`);
     }
