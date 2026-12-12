@@ -148,7 +148,7 @@ export function HabitsArchive({
         </div>
       </header>
 
-      <div className="box-border flex w-full max-w-[1240px] flex-col gap-9 px-7 pt-6 pb-10">
+      <div className="box-border flex w-full flex-col gap-9 px-7 pt-6 pb-10">
         <div className={cn("leading-5", WEJSCIE)}>
           <span className="kk">:: 01 · Nawyki · archiwum</span>
           <h1 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
