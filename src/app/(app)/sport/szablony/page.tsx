@@ -7,7 +7,7 @@ import { loadTemplates } from "@/features/sport/load-sport";
 import { TemplatesList } from "@/features/sport/templates-list";
 import { createClient } from "@/lib/supabase/server";
 
-type Parametry = Promise<{ komunikat?: string; nazwa?: string }>;
+type Parametry = Promise<{ usun?: string }>;
 
 // Dane zależą od ciasteczek i adresu → connection + Suspense (jak /sport)
 async function Szablony({ searchParams }: { searchParams: Parametry }) {
@@ -19,21 +19,10 @@ async function Szablony({ searchParams }: { searchParams: Parametry }) {
   if (!user) redirect("/logowanie");
 
   const dane = await loadTemplates(supabase, user.id);
+  // ?usun={id} z edytora: lista pokazuje toast z „Cofnij” i usuwa szablon po czasie
+  const { usun } = await searchParams;
 
-  // Zielony komunikat po zapisie / usunięciu z edytora (teksty z makiety); nieznany komunikat → brak
-  // Nazwa z adresu przycięta do długości nazwy szablonu (60 znaków) — link można spreparować ręcznie
-  const { komunikat, nazwa: nazwaZAdresu = "" } = await searchParams;
-  const nazwa = nazwaZAdresu.slice(0, 60);
-  const flash =
-    komunikat === "dodano"
-      ? `Dodano szablon „${nazwa}”.`
-      : komunikat === "zapisano"
-        ? `Zapisano zmiany w szablonie „${nazwa}”.`
-        : komunikat === "usunieto"
-          ? `Usunięto szablon „${nazwa}”.`
-          : null;
-
-  return <TemplatesList data={dane} flash={flash} />;
+  return <TemplatesList data={dane} deleteId={usun ?? null} />;
 }
 
 export default function SzablonyPage({

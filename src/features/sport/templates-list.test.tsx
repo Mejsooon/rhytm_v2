@@ -1,20 +1,25 @@
-import { act, render, screen, within } from "@testing-library/react";
-import { SidebarStateProvider } from "@/components/shell/sidebar-state";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { push, replace, toastError, openGymLog } = vi.hoisted(() => ({
+const m = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
-  toastError: vi.fn(),
+  refresh: vi.fn(),
+  toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }),
   openGymLog: vi.fn(),
+  saveTemplate: vi.fn(),
+  deleteTemplate: vi.fn(),
+  showLimit: vi.fn(),
 }));
-// Stały obiekt routera (jak w Next) — efekt komunikatu zależy od niego
-const router = { push, replace };
+// Stały obiekt routera (jak w Next): efekty zależą od niego
+const router = { push: m.push, replace: m.replace, refresh: m.refresh };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-vi.mock("sonner", () => ({ toast: { error: toastError } }));
-vi.mock("@/features/notifications/inbox-actions", () => ({ markRead: vi.fn() }));
-vi.mock("./gym-actions", () => ({ openGymLog }));
+vi.mock("sonner", () => ({ toast: m.toast }));
+vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
+vi.mock("@/features/plan/limits", () => ({ showLimit: m.showLimit }));
+vi.mock("./gym-actions", () => ({ openGymLog: m.openGymLog }));
+vi.mock("./actions", () => ({ saveTemplate: m.saveTemplate, deleteTemplate: m.deleteTemplate }));
 
 import type { TemplatesData } from "./load-sport";
 import { daneSportu, SZABLON_PUSH } from "./sport-test-data";
@@ -22,6 +27,7 @@ import { TemplatesList } from "./templates-list";
 
 const NOGI = "c1000000-0000-4000-8000-000000000002";
 
+// dziś = wt. 17.11.2026; Push ma czwartek, Nogi wtorek (dziś)
 function dane(): TemplatesData {
   const s = daneSportu();
   return {
@@ -29,253 +35,151 @@ function dane(): TemplatesData {
     profile: s.profile,
     exercises: s.exercises,
     templates: [
-      // Push: czwartek, 4 + 3 serie, ostatnio czw 12.11 (strefa Warszawy)
       { ...s.templates[0], last_used_at: "2026-11-12T15:00:00.000Z" },
       {
         id: NOGI,
         user_id: "u1",
         name: "Nogi",
-        weekdays: [],
+        weekdays: [2],
         start_time: "17:00:00",
         last_used_at: null,
         created_at: null,
         plan_since: "2026-01-01",
-        items: [],
+        items: [
+          {
+            id: "ti9",
+            user_id: "u1",
+            template_id: NOGI,
+            exercise_id: "e9",
+            position: 1,
+            sets_count: 4,
+            reps_text: "5–6",
+            rest_s: 180,
+            exerciseName: "Przysiad ze sztangą",
+          },
+        ],
       },
     ],
   };
 }
 
-// „Nowy szablon” w nagłówku (primary)
-const webNowy = () =>
-  screen
-    .getAllByRole("link", { name: "Nowy szablon" })
-    .find((l) => l.classList.contains("bg-primary")) as HTMLElement;
-const karta = (nazwa: string) => screen.getByRole("region", { name: nazwa });
+// „Cofnij” z ostatniego toastu
+const cofnij = () => act(async () => m.toast.mock.calls.at(-1)![1].action.onClick());
+const wiersz = (nazwa: string) => screen.getByRole("row", { name: new RegExp(`^${nazwa}`) });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  openGymLog.mockResolvedValue({ ok: true, id: "nowa-sesja" });
+  m.openGymLog.mockResolvedValue({ ok: true, id: "nowa-sesja" });
+  m.saveTemplate.mockResolvedValue({ ok: true, id: "kopia-id" });
+  m.deleteTemplate.mockResolvedValue({ ok: true });
 });
 
 describe("TemplatesList", () => {
-  it("okruszki są nawigacją „Okruszki”", () => {
-    render(<TemplatesList data={dane()} flash={null} />);
-    const nav = screen.getByRole("navigation", { name: "Okruszki" });
-    expect(nav).toHaveTextContent("Sport");
+  it("szukanie znajduje szablon po ćwiczeniu, bez ogonków", async () => {
+    render(<TemplatesList data={dane()} deleteId={null} />);
+    await userEvent.type(screen.getByRole("searchbox", { name: "Szukaj szablonu" }), "pRzYsIaD ze sztanga");
+    expect(screen.getByRole("row", { name: /Nogi/ })).toBeInTheDocument();
+    expect(screen.queryByRole("row", { name: /Push/ })).not.toBeInTheDocument();
+    await userEvent.clear(screen.getByRole("searchbox", { name: "Szukaj szablonu" }));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Szukaj szablonu" }), "pompki");
+    expect(screen.getByRole("row", { name: /Push/ })).toBeInTheDocument();
+    expect(screen.queryByRole("row", { name: /Nogi/ })).not.toBeInTheDocument();
   });
 
-  it("nagłówek web ma przełącznik paska przed okruszkami i dzwonek po prawej", () => {
-    render(
-      <SidebarStateProvider initialCollapsed={false}>
-        <TemplatesList data={dane()} flash={null} />
-      </SidebarStateProvider>,
-    );
-    const naglowek = screen.getByRole("navigation", { name: "Okruszki" }).closest("header")!;
-    expect(within(naglowek).getByRole("button", { name: "Schowaj pasek boczny" })).toBeInTheDocument();
-    expect(within(naglowek).getByRole("button", { name: /Powiadomienia/ })).toBeInTheDocument();
-  });
-
-  it("ścieżka, nagłówek i „Nowy szablon” w nagłówku", () => {
-    render(<TemplatesList data={dane()} flash={null} />);
-    expect(screen.getByRole("link", { name: "Sport" })).toHaveAttribute(
-      "href",
-      "/sport",
-    );
-    expect(screen.getByRole("heading", { name: "Szablony treningów" })).toBeInTheDocument();
-    expect(webNowy()).toHaveAttribute("href", "/sport/szablony/nowy");
-  });
-
-  it("karta: „ostatnio”, liczba ćwiczeń i serii, dni, lista ćwiczeń, „Edytuj”", () => {
-    render(<TemplatesList data={dane()} flash={null} />);
-    const push_ = karta("Push");
-    expect(within(push_).getByText("ostatnio: czw 12.11")).toBeInTheDocument();
-    expect(
-      within(push_).getByText("2 ćwiczenia · 7 serii · Cz"),
-    ).toBeInTheDocument();
-    // Ćwiczenia jako osobne odznaki (.bdg.out z makiety)
-    expect(within(push_).getByText("Wyciskanie na ławce")).toBeInTheDocument();
-    expect(within(push_).getByText("Pompki na poręczach")).toBeInTheDocument();
-    expect(within(push_).getByRole("link", { name: "Edytuj" })).toHaveAttribute(
-      "href",
-      `/sport/szablony/${SZABLON_PUSH}`,
-    );
-
-    const nogi = karta("Nogi");
-    expect(within(nogi).getByText("ostatnio: —")).toBeInTheDocument();
-    expect(within(nogi).getByText("0 ćwiczeń · 0 serii")).toBeInTheDocument();
-    expect(within(nogi).getByText("Brak ćwiczeń")).toBeInTheDocument();
-  });
-
-  it("karta jak .card: promień 16 px, cień, odznaka „ostatnio”, odznaki ćwiczeń i przyciski sm", () => {
-    render(<TemplatesList data={dane()} flash={null} />);
-    const push_ = karta("Push");
-    expect(push_).toHaveClass("rounded-xl", "border-border", "shadow-card");
-    expect(within(push_).getByText("ostatnio: czw 12.11")).toHaveClass(
-      "bg-subtle",
-      "tabular-nums",
-    );
-    expect(
-      within(push_).getByText("Wyciskanie na ławce").closest("span.rounded-sm"),
-    ).toHaveClass("bg-white", "border-input");
-    // Rozpocznij = primary sm (na telefonie 44 px), Edytuj = secondary sm tylko na webie
-    expect(
-      within(push_).getByRole("button", { name: "Rozpocznij" }),
-    ).toHaveClass("bg-primary", "h-7");
-    expect(within(push_).getByRole("link", { name: "Edytuj" })).toHaveClass(
-      "bg-white",
-      "h-7",
-    );
-    // „Nowy szablon” w nagłówku = primary md (32 px)
-    expect(webNowy()).toHaveClass("bg-primary", "h-8");
-  });
-
-  it("długa nazwa szablonu ma truncate", () => {
+  it("zakładki liczą szablony z dniem i bez", async () => {
     const d = dane();
-    const dluga =
-      "Bardzo długa nazwa szablonu treningowego dla całego tygodnia";
-    d.templates[0] = { ...d.templates[0], name: dluga };
-    render(<TemplatesList data={d} flash={null} />);
-    const kartaNazwa = screen
-      .getAllByText(dluga)
-      .find((el) => el.classList.contains("truncate")) as HTMLElement;
-    expect(kartaNazwa).toHaveClass("min-w-0", "truncate");
+    d.templates[1] = { ...d.templates[1], weekdays: [] };
+    render(<TemplatesList data={d} deleteId={null} />);
+    expect(screen.getByRole("tab", { name: /^Wszystkie/ })).toHaveTextContent("2");
+    expect(screen.getByRole("tab", { name: /^Z dniem/ })).toHaveTextContent("1");
+    await userEvent.click(screen.getByRole("tab", { name: /^Bez dnia/ }));
+    expect(screen.getByRole("row", { name: /Nogi/ })).toBeInTheDocument();
+    expect(screen.queryByRole("row", { name: /Push/ })).not.toBeInTheDocument();
   });
 
-  it("pasek „Plan tygodnia” pokazuje szablon w jego dniu, a pozostałe dni jako wolne", () => {
-    render(<TemplatesList data={dane()} flash={null} />);
-    const plan = screen.getByRole("region", { name: "Plan tygodnia" });
-    expect(within(plan).getByText("Wt · dziś")).toBeInTheDocument();
-    expect(within(plan).getByText("Push")).toBeInTheDocument();
-    expect(within(plan).getAllByText("wolne")).toHaveLength(6);
+  it("usunięcie szablonu i Cofnij przywraca go bez wołania serwera", async () => {
+    render(<TemplatesList data={dane()} deleteId={null} />);
+    await userEvent.click(screen.getByRole("button", { name: "Opcje: Push" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Usuń szablon" }));
+    expect(screen.queryByRole("row", { name: /Push/ })).not.toBeInTheDocument();
+    expect(m.toast.mock.calls.at(-1)![0]).toBe("Usunięto szablon „Push”");
+    await cofnij();
+    expect(screen.getByRole("row", { name: /Push/ })).toBeInTheDocument();
+    expect(m.deleteTemplate).not.toHaveBeenCalled();
   });
 
-  it("zakładki liczą szablony i filtrują; wyszukiwarka szuka po nazwie i ćwiczeniu", async () => {
-    render(<TemplatesList data={dane()} flash={null} />);
-    expect(screen.getByRole("tab", { name: /Wszystkie\s*2/ })).toHaveAttribute("aria-selected", "true");
-    await userEvent.click(screen.getByRole("tab", { name: /Bez dnia\s*1/ }));
-    expect(screen.getByRole("region", { name: "Nogi" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Push" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("tab", { name: /Wszystkie/ }));
-    await userEvent.type(screen.getByRole("searchbox", { name: "Szukaj szablonu lub ćwiczenia" }), "nog");
-    expect(screen.getByRole("region", { name: "Nogi" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Push" })).not.toBeInTheDocument();
+  it("?usun= chowa szablon, czyści adres raz i Cofnij go przywraca", async () => {
+    const { rerender } = render(<TemplatesList data={dane()} deleteId={SZABLON_PUSH} />);
+    await waitFor(() => expect(m.toast).toHaveBeenCalledTimes(1));
+    expect(m.toast.mock.calls[0][0]).toBe("Usunięto szablon „Push”");
+    expect(m.replace).toHaveBeenCalledTimes(1);
+    expect(m.replace).toHaveBeenCalledWith("/sport/szablony", { scroll: false });
+    expect(screen.queryByRole("row", { name: /Push/ })).not.toBeInTheDocument();
+    // Router podmienił adres, więc strona dostaje deleteId = null
+    rerender(<TemplatesList data={dane()} deleteId={null} />);
+    expect(screen.queryByRole("row", { name: /Push/ })).not.toBeInTheDocument();
+    await cofnij();
+    expect(screen.getByRole("row", { name: /Push/ })).toBeInTheDocument();
+    expect(m.deleteTemplate).not.toHaveBeenCalled();
   });
 
-  it("długa nazwa ćwiczenia w karcie szablonu ma truncate", () => {
+  it("Duplikuj tworzy szablon bez dni, z kopią ćwiczeń, i ma Cofnij", async () => {
+    render(<TemplatesList data={dane()} deleteId={null} />);
+    await userEvent.click(screen.getByRole("button", { name: "Opcje: Push" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Duplikuj" }));
+    await waitFor(() => expect(m.saveTemplate).toHaveBeenCalledTimes(1));
+    expect(m.saveTemplate).toHaveBeenCalledWith({
+      name: "Push (kopia)",
+      weekdays: [],
+      startTime: "15:00",
+      items: [
+        { exerciseName: "Wyciskanie na ławce", setsCount: 4, repsText: "5", restS: 120 },
+        { exerciseName: "Pompki na poręczach", setsCount: 3, repsText: "8–10", restS: 90 },
+      ],
+    });
+    await waitFor(() => expect(m.toast).toHaveBeenCalled());
+    await cofnij();
+    expect(m.deleteTemplate).toHaveBeenCalledWith("kopia-id");
+  });
+
+  it("Duplikuj skraca nazwę do 60 znaków i przy limicie planu pokazuje okno limitu", async () => {
     const d = dane();
-    const dluga =
-      "Bardzo długi wyciskanie sztangi leżąc na ławce skośnej głową w dół";
-    d.templates[0] = {
-      ...d.templates[0],
-      items: [{ ...d.templates[0].items[0], exerciseName: dluga }],
-    };
-    render(<TemplatesList data={d} flash={null} />);
-    // Nazwa jest też w opisie telefonu (jedna pozycja = ten sam tekst); odznaka web ma truncate
-    const tekst = screen
-      .getAllByText(dluga)
-      .find((el) => el.classList.contains("truncate")) as HTMLElement;
-    expect(tekst).toHaveClass("min-w-0", "truncate");
-    expect(tekst.closest("span.rounded-sm")).toHaveClass("max-w-full");
+    d.templates[0] = { ...d.templates[0], name: "x".repeat(60) };
+    m.saveTemplate.mockResolvedValue({ ok: false, message: "Masz już 3 z 3 szablonów", limit: "templates" });
+    render(<TemplatesList data={d} deleteId={null} />);
+    await userEvent.click(screen.getByRole("button", { name: `Opcje: ${"x".repeat(60)}` }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Duplikuj" }));
+    await waitFor(() => expect(m.saveTemplate).toHaveBeenCalled());
+    expect(m.saveTemplate.mock.calls[0][0].name).toBe(`${"x".repeat(52)} (kopia)`);
+    await waitFor(() => expect(m.showLimit).toHaveBeenCalled());
+    expect(m.toast).not.toHaveBeenCalled();
   });
 
-  it("karta „+ Nowy szablon” ma przerywaną ramkę i prowadzi do edytora", () => {
-    render(<TemplatesList data={dane()} flash={null} />);
-    expect(screen.getByRole("link", { name: "+ Nowy szablon" })).toHaveClass(
-      "border-dashed",
-      "min-h-[190px]",
-    );
+  it("Zapisz trening w dniu szablonu otwiera wpis z dzisiejszego wystąpienia", async () => {
+    render(<TemplatesList data={dane()} deleteId={null} />);
+    await userEvent.click(within(wiersz("Nogi")).getByRole("button", { name: "Zapisz trening" }));
+    expect(m.openGymLog).toHaveBeenCalledWith({ date: "2026-11-17", templateId: NOGI, occurrenceDate: "2026-11-17" });
+    await waitFor(() => expect(m.push).toHaveBeenCalledWith("/sport/trening/nowa-sesja"));
   });
 
-  it("karta „+ Nowy szablon” prowadzi do edytora", () => {
-    render(<TemplatesList data={dane()} flash={null} />);
-    expect(
-      screen.getByRole("link", { name: "+ Nowy szablon" }),
-    ).toHaveAttribute("href", "/sport/szablony/nowy");
+  it("Zapisz trening w innym dniu niż dni szablonu otwiera zwykły wpis z szablonu", async () => {
+    render(<TemplatesList data={dane()} deleteId={null} />);
+    await userEvent.click(within(wiersz("Push")).getByRole("button", { name: "Zapisz trening" }));
+    expect(m.openGymLog).toHaveBeenLastCalledWith({ date: "2026-11-17", templateId: SZABLON_PUSH });
   });
 
-  it("„Rozpocznij” otwiera dzisiejszy wpis z szablonu i przechodzi do niego", async () => {
-    render(<TemplatesList data={dane()} flash={null} />);
-    await userEvent.click(
-      within(karta("Push")).getByRole("button", { name: "Rozpocznij" }),
-    );
-    expect(openGymLog).toHaveBeenCalledWith({
-      date: "2026-11-17",
-      templateId: SZABLON_PUSH,
-    });
-    expect(push).toHaveBeenCalledWith("/sport/trening/nowa-sesja");
+  it("błąd wpisu pokazuje toast i zostaje na liście", async () => {
+    m.openGymLog.mockResolvedValue({ ok: false, message: "Błąd" });
+    render(<TemplatesList data={dane()} deleteId={null} />);
+    await userEvent.click(within(wiersz("Push")).getByRole("button", { name: "Zapisz trening" }));
+    await waitFor(() => expect(m.toast.error).toHaveBeenCalledWith("Błąd"));
+    expect(m.push).not.toHaveBeenCalled();
   });
 
-  it("błąd „Rozpocznij” → toast, bez przejścia", async () => {
-    openGymLog.mockResolvedValue({ ok: false, message: "Ups." });
-    render(<TemplatesList data={dane()} flash={null} />);
-    await userEvent.click(
-      within(karta("Push")).getByRole("button", { name: "Rozpocznij" }),
-    );
-    expect(toastError).toHaveBeenCalledWith("Ups.");
-    expect(push).not.toHaveBeenCalled();
-  });
-
-  it("zielony komunikat zostaje po wyczyszczeniu adresu i wraca przy kolejnym zapisie", () => {
-    const tekst = "Zapisano zmiany w szablonie „Push”.";
-    const { rerender } = render(<TemplatesList data={dane()} flash={tekst} />);
-    expect(screen.getByRole("status")).toHaveTextContent(tekst);
-    // .alert.ok: zielona ramka i delikatne tło
-    expect(screen.getByRole("status")).toHaveClass(
-      "border-success-border",
-      "rounded-lg",
-    );
-    expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace).toHaveBeenCalledWith("/sport/szablony", { scroll: false });
-
-    // Po router.replace serwer oddaje stronę bez komunikatu — pasek dalej widać, adresu nie zmieniamy znowu
-    rerender(<TemplatesList data={dane()} flash={null} />);
-    expect(screen.getByRole("status")).toHaveTextContent(tekst);
-    expect(replace).toHaveBeenCalledTimes(1);
-
-    // Drugi zapis tego samego szablonu: ten sam tekst znowu czyści adres
-    rerender(<TemplatesList data={dane()} flash={tekst} />);
-    expect(screen.getByRole("status")).toHaveTextContent(tekst);
-    expect(replace).toHaveBeenCalledTimes(2);
-
-    // Inny komunikat zastępuje poprzedni
-    rerender(<TemplatesList data={dane()} flash="Usunięto szablon „Pull”." />);
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Usunięto szablon „Pull”.",
-    );
-  });
-
-  it("„Rozpocznij” w trakcie: przyciski zablokowane, kliknięty aria-busy z tą samą etykietą", async () => {
-    let zakoncz: (v: unknown) => void = () => {};
-    openGymLog.mockReturnValue(
-      new Promise((r) => {
-        zakoncz = r;
-      }),
-    );
-    const d = dane();
-    d.templates[1].items = d.templates[0].items;
-    render(<TemplatesList data={d} flash={null} />);
-    const przycisk = within(karta("Push")).getByRole("button", {
-      name: "Rozpocznij",
-    });
-    await userEvent.click(przycisk);
-    expect(przycisk).toBeDisabled();
-    expect(przycisk).toHaveAttribute("aria-busy", "true");
-    const drugi = within(karta("Nogi")).getByRole("button", {
-      name: "Rozpocznij",
-    });
-    expect(drugi).toBeDisabled();
-    expect(drugi).not.toHaveAttribute("aria-busy");
-
-    // Błąd odblokowuje przyciski
-    await act(async () => zakoncz({ ok: false, message: "Ups." }));
-    expect(przycisk).toBeEnabled();
-    expect(przycisk).not.toHaveAttribute("aria-busy");
-    expect(openGymLog).toHaveBeenCalledTimes(1);
-  });
-
-  it("bez komunikatu nie ma paska statusu", () => {
-    render(<TemplatesList data={dane()} flash={null} />);
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  it("bez szablonów jest pusty ekran z „Nowy szablon”", () => {
+    render(<TemplatesList data={{ ...dane(), templates: [] }} deleteId={null} />);
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Nowy szablon" })[0]).toHaveAttribute("href", "/sport/szablony/nowy");
+    expect(screen.getByText("Nie masz jeszcze szablonów")).toBeInTheDocument();
   });
 });

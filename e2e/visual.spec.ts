@@ -590,13 +590,13 @@ test.describe("ekrany z sesją", () => {
     // Szablony: lista i edytor; szczegóły ćwiczenia
     await page.goto("/sport/szablony");
     await expect(
-      page.getByRole("heading", { name: "Szablony treningów", level: 1 }),
+      page.getByRole("heading", { name: "Szablony", level: 1 }),
     ).toBeVisible();
     await zrzut(page, "sport-szablony", projekt);
 
     await page.goto(`/sport/szablony/${szablonId}`);
     await expect(
-      page.getByRole("heading", { name: "Edytuj szablon", level: 1 }),
+      page.getByRole("heading", { name: /^Edytuj: /, level: 1 }),
     ).toBeVisible();
     await zrzut(page, "sport-szablon-edytor", projekt);
 

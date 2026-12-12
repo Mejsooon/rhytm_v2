@@ -28,7 +28,7 @@ export const BEZ_FILTRA: HistoryFilter = {
 };
 
 // Małe litery bez ogonków (ł nie rozkłada się w NFD)
-const prosty = (t: string) =>
+export const prosty = (t: string) =>
   t.toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 // Zakładka i szukanie w nazwie albo notatce: wspólne dla tabeli i kalendarza
