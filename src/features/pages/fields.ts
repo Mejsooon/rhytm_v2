@@ -42,7 +42,7 @@ export type FieldConfig = {
   number_format?: "plain" | "pln" | "percent";
   show_in_calendar?: boolean;
   empty_label?: string;
-  // Stała kolumna modułu Subskrypcje: bez zmiany typu i usuwania
+  // Stała kolumna strony systemowej Subskrypcji: bez zmiany typu i usuwania
   system?: boolean;
   // Id opcji, którą dostaje nowy wiersz (Select / Status; z makiet szablonów)
   default_option?: string;

@@ -108,6 +108,18 @@ describe("CsvImportDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("import bez nowych pól nie proponuje tworzenia kolumn", async () => {
+    const user = userEvent.setup();
+    actions.importCsvRows.mockResolvedValue({ ok: true, fieldIds: [], count: 1 });
+    otworz({ allowNewFields: false });
+    await wybierz(user, plik("Tytuł,ISBN\nDeep Work,123\n"));
+    const isbn = await screen.findByLabelText("Pole dla kolumny ISBN");
+    expect(isbn).toHaveValue("skip");
+    expect(within(isbn).queryByRole("option", { name: /Nowe pole/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Importuj 1 wiersz" }));
+    await waitFor(() => expect(actions.importCsvRows).toHaveBeenCalledWith("b1", [], [{ "f-tytul": "Deep Work" }], {}));
+  });
+
   it("„Nie importuj” pomija kolumnę; „Pomiń wiersze, które już są w tabeli” pomija duplikaty po tytule", async () => {
     const user = userEvent.setup();
     actions.importCsvRows.mockResolvedValue({ ok: true, fieldIds: [], count: 1 });

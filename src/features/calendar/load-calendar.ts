@@ -19,6 +19,7 @@ import {
   type SportItem,
   type TemplateRow,
 } from "@/features/sport/model";
+import { SYMBOLE } from "@/features/money/model";
 import {
   nextRenewal,
   isRecurringValue,
@@ -38,6 +39,8 @@ export type CalendarProfile = {
   timezone: string;
   weekStart: "mon" | "sun";
   clock: "24" | "12";
+  // symbol, np. „zł”
+  currency: string;
 };
 
 export type CalendarData = {
@@ -114,13 +117,14 @@ export async function loadCalendarProfile(
 ): Promise<CalendarProfile> {
   const { data } = await supabase
     .from("profiles")
-    .select("timezone, week_start, clock")
+    .select("timezone, week_start, clock, currency")
     .eq("user_id", userId)
     .maybeSingle();
   return {
     timezone: safeTimezone(data?.timezone),
     weekStart: data?.week_start === "sun" ? "sun" : "mon",
     clock: data?.clock === "12" ? "12" : "24",
+    currency: SYMBOLE[data?.currency ?? "PLN"] ?? "zł",
   };
 }
 
@@ -394,6 +398,8 @@ async function wszystkieWiersze(
       .select("id, block_id, values")
       .in("block_id", idBlokow)
       .is("deleted_at", null)
+      // „w kalendarzu” wyłączone przy subskrypcji
+      .eq("remind", true)
       .order("id")
       .range(od, od + 999);
     if (strona.error) return { data: null, error: strona.error };

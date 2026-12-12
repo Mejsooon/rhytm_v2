@@ -10,6 +10,7 @@ import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { currentStreak } from "@/features/habits/model";
 import type { Checks } from "@/features/habits/model";
 import { mapHabits } from "@/features/habits/load-habits";
+import { bezOgonkow } from "@/features/pages/table-views";
 import { rowsLabel } from "@/features/pages/rows-label";
 import { formatKm } from "@/features/sport/model";
 import { createClient } from "@/lib/supabase/server";
@@ -81,7 +82,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
       supabase
         .from("page_fields")
         .select(
-          "id, block_id, page_blocks!inner(id, page_id, deleted_at, pages!inner(id, title, is_system, template_key, deleted_at))",
+          "id, block_id, page_blocks!inner(id, page_id, deleted_at, pages!inner(id, title, is_system, hidden, template_key, deleted_at))",
         )
         .eq("user_id", user.id)
         .eq("is_title", true)
@@ -188,9 +189,14 @@ export async function searchAll(q: string): Promise<SearchResult> {
   // ---------- Moduły, osobno wiersze tabel ----------
   const elementyWierszy: SearchItem[] = [];
   const elementyModulow: SearchItem[] = [];
+  // Strona systemowa nazywa się „Subskrypcje”, a moduł „Pieniądze”: znajdują go obie nazwy
+  const ukryty = pola.some(({ page_blocks: { pages: s } }) => s.is_system && s.template_key === "subscriptions" && s.hidden);
+  if ((!ukryty && "pieniadze".includes(bezOgonkow(fraza))) || (stronyWynik.data ?? []).some((s) => s.is_system && s.template_key === "subscriptions")) {
+    elementyModulow.push({ title: "Pieniądze", meta: "moduł", href: "/pieniadze" });
+  }
   for (const s of stronyWynik.data ?? []) {
     if (s.is_system) {
-      elementyModulow.push({ title: s.title, meta: "moduł", href: s.template_key === "subscriptions" ? "/subskrypcje" : "/hasla" });
+      if (s.template_key !== "subscriptions") elementyModulow.push({ title: s.title, meta: "moduł", href: "/hasla" });
       continue;
     }
     const wiersze = (s.page_blocks ?? []).reduce(
@@ -219,7 +225,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
     elementyWierszy.push({
       title: tytul,
       meta: `w ${strona.title.trim() === "" ? "Bez tytułu" : strona.title}`,
-      href: strona.template_key === "subscriptions" && strona.is_system ? "/subskrypcje" : `/strony/${strona.id}`,
+      href: strona.template_key === "subscriptions" && strona.is_system ? "/pieniadze/subskrypcje" : `/strony/${strona.id}`,
     });
   }
   if (elementyModulow.length > 0) grupy.push({ title: "Moduły", items: elementyModulow.slice(0, LIMIT) });

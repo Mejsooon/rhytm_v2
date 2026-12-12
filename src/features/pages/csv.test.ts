@@ -96,6 +96,18 @@ describe("toCsv i csvToValues: formuły", () => {
 });
 
 describe("parseCsv", () => {
+  it("cudzysłów otwiera pole tylko na jego początku", () => {
+    expect(parseCsv('a;b\nRura 5" sklep;-10\n"x;""y""";2\n')).toEqual({ header: ["a", "b"], rows: [['Rura 5" sklep', "-10"], ['x;"y"', "2"]] });
+    // Także przy wyborze separatora z pierwszej linii
+    expect(parseCsv('Rura 5";b;c\n1,5;2;3')).toEqual({ header: ['Rura 5"', "b", "c"], rows: [["1,5", "2", "3"]] });
+    expect(parseCsv('"a;b;""c""",d\n1,2').header).toEqual(['a;b;"c"', "d"]);
+  });
+
+  it("spacje przed cudzysłowem nie psują pola ani wyboru separatora", () => {
+    expect(parseCsv('Nazwa,"Opis",Cena\nNetflix, "film, seriale", 43')).toEqual({ header: ["Nazwa", "Opis", "Cena"], rows: [["Netflix", "film, seriale", " 43"]] });
+    expect(parseCsv('Data, "a;b;c;d",Kwota\n1,2,3').header).toEqual(["Data", "a;b;c;d", "Kwota"]);
+  });
+
   it("rozpoznaje ; z Excela", () => {
     expect(parseCsv("a;b\r\n1;2\r\n")).toEqual({ header: ["a", "b"], rows: [["1", "2"]] });
   });

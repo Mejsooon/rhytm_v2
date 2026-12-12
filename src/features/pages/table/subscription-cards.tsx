@@ -12,7 +12,7 @@ const odmiana = (n: number) => {
   return n === 1 ? "aktywna" : d >= 2 && d <= 4 && (s < 12 || s > 14) ? "aktywne" : "aktywnych";
 };
 
-// 4 stałe karty modułu Subskrypcje (S2Table): zdefiniowane w kodzie, liczone ze wszystkich wierszy
+// 4 stałe karty strony z szablonu Subskrypcji (S2Table): zdefiniowane w kodzie, liczone ze wszystkich wierszy
 // (filtry i szukanie ich nie zmieniają); sumy i najbliższe odnowienie biorą tylko aktywne.
 export function subscriptionCards(fields: PageField[], rows: PageRow[], today: string): Karta[] {
   const zywe = rows.filter((r) => r.deletedAt === null);

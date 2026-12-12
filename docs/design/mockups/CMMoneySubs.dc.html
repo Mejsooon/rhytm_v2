@@ -914,7 +914,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
               <div class="sx-stk ct-stk" role="img" aria-label="{{stackA}}"><sc-for list="{{catBar}}" as="c" hint-placeholder-count="6"><i style="{{c.s}}"></i></sc-for></div>
             </div>
             <table class="sx-tt ct-tb">
-              <thead><tr><th>Kategoria</th><th>Subskrypcje</th><th class="r">Miesięcznie</th><th class="r">Udział</th></tr></thead>
+              <thead><tr><th>Rodzaj</th><th>Subskrypcje</th><th class="r">Miesięcznie</th><th class="r">Udział</th></tr></thead>
               <tbody><sc-for list="{{catBar}}" as="c" hint-placeholder-count="6"><tr class="{{c.rc}}">
                 <td style="padding-left: 12px"><button type="button" class="ct-b" aria-pressed="{{c.p}}" onClick="{{c.pick}}"><i class="sx-dot" style="{{c.d}}"></i>{{c.t}}</button></td>
                 <td class="ct-n">{{c.n}}</td>
@@ -934,8 +934,8 @@ a{color:#2f5239}a:hover{color:#1f3a28}
               <div class="tabs" role="tablist" aria-label="Filtr subskrypcji"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{t.p}}" onClick="{{t.pick}}">{{t.t}}<span class="tcn num">{{t.n}}</span></button></sc-for></div>
               <div class="acts" style="gap: 8px">
                 <label class="srch sx-srch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="text" placeholder="Szukaj" aria-label="Szukaj subskrypcji" value="{{q}}" onInput="{{onQ}}" onChange="{{onQ}}"></label>
-                <span class="anc"><button type="button" class="{{fBtnC}}" aria-haspopup="dialog" aria-expanded="{{fE}}" onClick="{{togF}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>Kategoria<sc-if value="{{fN}}" hint-placeholder-val="{{false}}"><span class="fcnt num">{{fNT}}</span></sc-if></button>
-                  <sc-if value="{{fOn}}" hint-placeholder-val="{{false}}"><div class="menu fpop" role="dialog" aria-label="Filtr kategorii" style="width: 240px"><sc-for list="{{cats}}" as="c" hint-placeholder-count="6"><button type="button" role="menuitemcheckbox" aria-checked="{{c.on}}" class="mit sm1 fck" onClick="{{c.tog}}"><span class="cbx2" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><i class="dot8" style="{{c.d}}"></i><span style="flex: 1">{{c.t}}</span><span class="xs mut num">{{c.n}}</span></button></sc-for><div class="fp-f"><button type="button" class="btn s g" onClick="{{clearF}}">Wyczyść</button><button type="button" class="btn s" onClick="{{togF}}">Gotowe</button></div></div></sc-if></span>
+                <span class="anc"><button type="button" class="{{fBtnC}}" aria-haspopup="dialog" aria-expanded="{{fE}}" onClick="{{togF}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>Rodzaj<sc-if value="{{fN}}" hint-placeholder-val="{{false}}"><span class="fcnt num">{{fNT}}</span></sc-if></button>
+                  <sc-if value="{{fOn}}" hint-placeholder-val="{{false}}"><div class="menu fpop" role="dialog" aria-label="Filtr rodzaju" style="width: 240px"><sc-for list="{{cats}}" as="c" hint-placeholder-count="6"><button type="button" role="menuitemcheckbox" aria-checked="{{c.on}}" class="mit sm1 fck" onClick="{{c.tog}}"><span class="cbx2" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><i class="dot8" style="{{c.d}}"></i><span style="flex: 1">{{c.t}}</span><span class="xs mut num">{{c.n}}</span></button></sc-for><div class="fp-f"><button type="button" class="btn s g" onClick="{{clearF}}">Wyczyść</button><button type="button" class="btn s" onClick="{{togF}}">Gotowe</button></div></div></sc-if></span>
               </div>
             </div>
             <sc-if value="{{isTable}}" hint-placeholder-val="{{true}}">
@@ -961,7 +961,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
                   <div class="sc-f xs mut"><span class="calb {{s.calC}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>{{s.calL}}</span><span class="num">{{s.monS}}</span></div>
                 </article></sc-for></div></div></sc-for>
             </sc-if>
-            <sc-if value="{{noHit}}" hint-placeholder-val="{{false}}"><div class="emp"><b>Nic nie pasuje</b><span class="sm mut">Zmień wyszukiwanie albo wyczyść filtr kategorii.</span><button type="button" class="btn s" onClick="{{clearAll}}">Wyczyść filtry</button></div></sc-if>
+            <sc-if value="{{noHit}}" hint-placeholder-val="{{false}}"><div class="emp"><b>Nic nie pasuje</b><span class="sm mut">Zmień wyszukiwanie albo wyczyść filtr rodzaju.</span><button type="button" class="btn s" onClick="{{clearAll}}">Wyczyść filtry</button></div></sc-if>
             <p class="sx-ft">{{listFt}}</p>
           </section>
         </div>
@@ -1007,9 +1007,10 @@ a{color:#2f5239}a:hover{color:#1f3a28}
           <div class="dt-r"><input class="inp num" style="width: 150px" placeholder="dd.mm.rrrr" value="{{D.date}}" aria-invalid="{{D.dateInv}}" onInput="{{D.onDate}}" onChange="{{D.onDate}}"><div class="chips"><sc-for list="{{D.quick}}" as="q" hint-placeholder-count="3"><button type="button" class="chipb" aria-pressed="{{q.on}}" onClick="{{q.pick}}">{{q.t}}</button></sc-for></div></div>
           <sc-if value="{{D.dateErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz datę jako dd.mm.rrrr, np. 17.12.2026.</span></sc-if>
         </div>
-        <div class="fld"><span class="lbl">Kategoria</span><div class="chips" role="radiogroup" aria-label="Kategoria"><sc-for list="{{D.cats}}" as="c" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}"><i class="dot8" style="{{c.d}}"></i>{{c.t}}</button></sc-for></div></div>
+        <div class="fld"><span class="lbl">Rodzaj</span><div class="chips" role="radiogroup" aria-label="Rodzaj"><sc-for list="{{D.cats}}" as="c" hint-placeholder-count="6"><button type="button" class="chipb" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}"><i class="dot8" style="{{c.d}}"></i>{{c.t}}</button></sc-for></div></div>
+        <div class="fld"><span class="lbl">Konto</span><div class="chips" role="radiogroup" aria-label="Konto"><sc-for list="{{D.accs}}" as="a" hint-placeholder-count="3"><button type="button" class="chipb" role="radio" aria-checked="{{a.on}}" onClick="{{a.pick}}">{{a.t}}</button></sc-for></div></div>
         <button type="button" class="swrow" role="switch" aria-checked="{{D.cal}}" onClick="{{D.togCal}}"><span class="sw2" aria-hidden="true"></span><span><b>Pokaż odnowienie w kalendarzu</b><span class="xs mut">{{D.calHint}}</span></span></button>
-        <p class="pv-b"><i></i>W budżecie: kategoria Stałe płatności · każde odnowienie to transakcja</p>
+        <p class="pv-b"><i></i>W budżecie: kategoria Stałe płatności · każde odnowienie to transakcja z konta „{{D.acc}}”</p>
         <div class="pvr2"><div><span class="xs mut">Miesięcznie</span><b class="num">{{D.mon}}</b></div><div><span class="xs mut">Rocznie</span><b class="num">{{D.year}}</b></div><div><span class="xs mut">Wszystkie miesięcznie</span><b class="num">{{D.total}}</b></div></div>
       </div>
       <div class="dlg-f"><button type="button" class="btn" onClick="{{closeDlg}}">Anuluj</button><button type="button" class="btn p" onClick="{{D.save}}">{{D.saveT}}</button></div>
@@ -1138,7 +1139,7 @@ class Component extends DCLogic {
         pause: () => set({ paused: Object.assign({}, paused, { [x[0]]: on }), menu: null, toast: (on ? 'Wstrzymano „' : 'Wznowiono „') + x[1] + '”' + (on ? ', nie liczy się do sum' : ''), canUndo: true, last: snap }),
         calTxt: cal ? 'Nie pokazuj w kalendarzu' : 'Pokazuj w kalendarzu',
         calT: () => set({ noCal: Object.assign({}, noCal, { [x[0]]: cal }), menu: null, toast: '„' + x[1] + '”: ' + (cal ? 'usunięto z kalendarza' : 'odnowienia w kalendarzu'), canUndo: true, last: snap }),
-        edit: () => set({ dlg: 'add', menu: null, f: { id: x[0], name: x[1], price: x[2].toFixed(2).replace('.', ','), cy: x[3], date: x[4], cat: x[5], cal, tried: false } }),
+        edit: () => set({ dlg: 'add', menu: null, f: { id: x[0], name: x[1], price: x[2].toFixed(2).replace('.', ','), cy: x[3], date: x[4], cat: x[5], acc: x[7], cal, tried: false } }),
         del: () => set({ askDel: x[0], menu: null })
       };
     };
@@ -1146,7 +1147,7 @@ class Component extends DCLogic {
     if (tab === 'all') groups = [['Odnowienia w 7 dni', base.filter(soon)], ['Aktywne', base.filter((x) => isOn(x) && !soon(x))], ['Wstrzymane', base.filter((x) => !isOn(x))]];
     else groups = [[{ on: 'Aktywne', soon: 'Odnowienia w 7 dni', off: 'Wstrzymane' }[tab], base.filter(inTab)]];
     groups = groups.filter((g) => g[1].length).map((g) => ({ t: g[0], n: String(g[1].length), items: g[1].sort((a, b) => days(a[4]) - days(b[4])).map(item) }));
-    const COLS = [['name', 'Nazwa', '', (x) => x[1].toLowerCase()], ['st', 'Status', '', (x) => (isOn(x) ? (soon(x) ? 0 : 1) : 2)], ['cat', 'Kategoria', '', (x) => x[5]], ['price', 'Cena, zł', 'r', (x) => x[2]], ['mon', 'Mies., zł', 'r', (x) => (isOn(x) ? mon(x) : -1)], ['date', 'Odnowienie', '', (x) => days(x[4])]];
+    const COLS = [['name', 'Nazwa', '', (x) => x[1].toLowerCase()], ['st', 'Status', '', (x) => (isOn(x) ? (soon(x) ? 0 : 1) : 2)], ['cat', 'Rodzaj', '', (x) => x[5]], ['price', 'Cena, zł', 'r', (x) => x[2]], ['mon', 'Mies., zł', 'r', (x) => (isOn(x) ? mon(x) : -1)], ['date', 'Odnowienie', '', (x) => days(x[4])]];
     const sort = st.sort || { k: 'date', dir: 1 };
     const sk = COLS.find((c) => c[0] === sort.k)[3];
     const tRows = base.filter(inTab);
@@ -1178,11 +1179,13 @@ class Component extends DCLogic {
       date: fx.date, onDate: (e) => setF({ date: e.target.value }), dateErr: fx.tried && !dOk, dateInv: fx.tried && !dOk ? 'true' : 'false',
       quick: [['Jutro', 1], ['Za tydzień', 7], ['Za miesiąc', 30]].map(([t, n]) => ({ t, on: fx.date === qd(n) ? 'true' : 'false', pick: () => setF({ date: qd(n) }) })),
       cats: Object.keys(CAT).map((k) => ({ t: k, d: 'background:' + CAT[k][0], on: fx.cat === k ? 'true' : 'false', pick: () => setF({ cat: k }) })),
+      // konta jak na planszy CMMoney
+      acc: fx.acc || 'Karta', accs: ['Konto osobiste', 'Karta', 'Oszczędności'].map((t) => ({ t, on: (fx.acc || 'Karta') === t ? 'true' : 'false', pick: () => setF({ acc: t }) })),
       cal: fx.cal ? 'true' : 'false', togCal: () => setF({ cal: !fx.cal }), calHint: fx.cal ? (dOk ? 'przypomnienie ' + qd(Math.round((parse(fx.date) - TODAY) / 86400000) - 1).slice(0, 5) + ', dzień przed płatnością' : 'dzień przed płatnością') : 'tylko na tej liście',
       mon: prOk ? zl(fMon) : '—', year: prOk ? zl0(fMon * 12) : '—', total: zl(total - fOld + fMon),
       save: () => {
         if (!nOk || !prOk || !dOk) return setF({ tried: true });
-        const rec = [fx.id || 100 + (st.added || []).length, fx.name.trim(), pr, fx.cy, fx.date.trim().replace(/^(\d)\./, '0$1.'), fx.cat, true];
+        const rec = [fx.id || 100 + (st.added || []).length, fx.name.trim(), pr, fx.cy, fx.date.trim().replace(/^(\d)\./, '0$1.'), fx.cat, true, fx.acc || 'Karta'];
         const nc = Object.assign({}, noCal, { [rec[0]]: !fx.cal });
         if (fx.id) set({ ed: Object.assign({}, ed, { [fx.id]: rec }), noCal: nc, dlg: null, f: null, toast: 'Zapisano „' + rec[1] + '”', canUndo: true, last: snap });
         else set({ added: (st.added || []).concat([rec]), noCal: nc, dlg: null, f: null, tab: 'all', toast: 'Dodano „' + rec[1] + '” · ' + zl(fMon) + ' / mies.', canUndo: true, last: snap });
@@ -1228,7 +1231,7 @@ class Component extends DCLogic {
       cats: Object.keys(CAT).map((k) => ({ t: k, n: String(L.filter((x) => x[5] === k).length), d: 'background:' + CAT[k][0], on: fc[k] ? 'true' : 'false', tog: () => set({ fc: Object.assign({}, fc, { [k]: !fc[k] }) }) })),
       clearF: () => set({ fc: {} }), clearAll: () => set({ fc: {}, q: '', hl: null, tab: 'all' }),
       groups, rows, noHit: (view === 'cards' ? !groups.length : !rows.length),
-      listFt: (view === 'cards' ? groups.reduce((a, g) => a + +g.n, 0) : rows.length) + ' z ' + L.length + (hl ? ' · kategoria ' + hl : '') + ' · suma pokazanych ' + zl(tRows.filter(isOn).reduce((a, x) => a + mon(x), 0)) + ' / mies.',
+      listFt: (view === 'cards' ? groups.reduce((a, g) => a + +g.n, 0) : rows.length) + ' z ' + L.length + (hl ? ' · rodzaj ' + hl : '') + ' · suma pokazanych ' + zl(tRows.filter(isOn).reduce((a, x) => a + mon(x), 0)) + ' / mies.',
       cols: COLS.map((c) => ({ t: c[1], cls: c[2] === 'r' ? 'r th-r' : '', arrow: sort.k === c[0] ? (sort.dir > 0 ? '↑' : '↓') : '', sort: sort.k === c[0] ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none', pick: () => set({ sort: { k: c[0], dir: sort.k === c[0] ? -sort.dir : 1 } }) })),
       upcoming: up.map((x) => { const d = new Date(parse(x[4])); const dd = days(x[4]); return { m: MS[d.getUTCMonth()], d: String(d.getUTCDate()), name: x[1], when: whenT(dd) + (x[3] === 'rok' ? ' · roczna' : ''), price: zl(x[2]), c: dd <= 7 ? 'hot' : '' }; }),
       noUp: !up.length, upSum: 'razem ' + zl(up.reduce((a, x) => a + x[2], 0)),

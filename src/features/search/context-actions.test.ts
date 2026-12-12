@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { getUser, from, loadCalendar, loadCalendarProfile, loadTodaySubscriptions } = vi.hoisted(() => ({
+const { getUser, from, loadCalendar, loadCalendarProfile, loadSubscriptions } = vi.hoisted(() => ({
   getUser: vi.fn(),
   from: vi.fn(),
   loadCalendar: vi.fn(),
   loadCalendarProfile: vi.fn(),
-  loadTodaySubscriptions: vi.fn(),
+  loadSubscriptions: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser }, from }),
 }));
 vi.mock("@/features/calendar/load-calendar", () => ({ loadCalendar, loadCalendarProfile, minutesNow: () => 600 }));
-vi.mock("@/features/today/load-subscriptions-card", () => ({ loadTodaySubscriptions }));
+vi.mock("@/features/money/subscriptions", async (oryginal) => ({ ...(await oryginal<object>()), loadSubscriptions }));
 
 import { loadSearchContext } from "./context-actions";
 
@@ -32,9 +32,9 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-26T10:00:00Z"));
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
-  loadCalendarProfile.mockResolvedValue({ timezone: "Europe/Warsaw", weekStart: "mon", clock: "24" });
+  loadCalendarProfile.mockResolvedValue({ timezone: "Europe/Warsaw", weekStart: "mon", clock: "24", currency: "€" });
   loadCalendar.mockResolvedValue({ blocks: [], exceptions: [], tasks: [], categories: [], sport: [], profile: {} });
-  loadTodaySubscriptions.mockResolvedValue(null);
+  loadSubscriptions.mockResolvedValue(null);
   tables = {
     habits: fakeTable({ data: [] }),
     habit_schedules: fakeTable({ data: [] }),
@@ -67,20 +67,35 @@ describe("loadSearchContext", () => {
     expect(tables.habit_checks.eq).toHaveBeenCalledWith("user_id", "u1");
   });
 
-  it("Subskrypcje: suma miesięczna i najbliższe odnowienie", async () => {
-    loadTodaySubscriptions.mockResolvedValue({
-      active: 6,
-      monthly: 128.96,
-      yearly: 1547.52,
-      byCategory: [],
-      next: { title: "Netflix", amount: 43, date: "2026-11-27" },
+  it("Pieniądze: suma miesięczna i najbliższe odnowienie", async () => {
+    loadSubscriptions.mockResolvedValue({
+      hidden: false,
+      subs: [
+        { name: "Netflix", active: true, price: 4300, cycle: "month", next: "2026-11-27", days: 1 },
+        { name: "Strava", active: true, price: 24000, cycle: "year", next: "2027-02-10", days: 76 },
+        { name: "Disney+", active: false, price: 3799, cycle: "month", next: "2026-11-26", days: 0 },
+      ],
     });
     const wynik = await loadSearchContext();
     if (!wynik.ok) throw new Error(wynik.message);
     expect(wynik.groups.find((g) => g.scope === "mod")?.items).toEqual([
-      { title: "Subskrypcje", meta: "6 aktywnych · 128,96 zł / mies.", href: "/subskrypcje" },
-      { title: "Netflix", meta: "Subskrypcje · 43,00 zł · odnowienie jutro", href: "/subskrypcje" },
+      { title: "Pieniądze", meta: "2 aktywne subskrypcje · 63,00 € / mies.", href: "/pieniadze" },
+      { title: "Netflix", meta: "Subskrypcje · 43,00 € · odnowienie jutro", href: "/pieniadze/subskrypcje" },
     ]);
+  });
+
+  it("Pieniądze bez aktywnych subskrypcji i przed pierwszym wejściem: sam moduł, bez sumy", async () => {
+    const modul = [{ scope: "mod", title: "Moduły", items: [{ title: "Pieniądze", meta: "moduł", href: "/pieniadze" }] }];
+    expect(await loadSearchContext()).toEqual({ ok: true, groups: modul });
+    loadSubscriptions.mockResolvedValue({ hidden: false, subs: [{ name: "A", active: false, price: 100, cycle: "month", next: "2026-11-27", days: 1 }] });
+    expect(await loadSearchContext()).toEqual({ ok: true, groups: modul });
+  });
+
+  it("ukryty moduł i błąd odczytu: bez pozycji Subskrypcji, reszta działa", async () => {
+    loadSubscriptions.mockResolvedValue({ hidden: true, subs: [{ name: "A", active: true, price: 100, cycle: "month", next: "2026-11-27", days: 1 }] });
+    expect(await loadSearchContext()).toEqual({ ok: true, groups: [] });
+    loadSubscriptions.mockRejectedValue(new Error("x"));
+    expect(await loadSearchContext()).toEqual({ ok: true, groups: [] });
   });
 
   it("hasła nie trafiają do kontekstu", async () => {
@@ -95,6 +110,7 @@ describe("loadSearchContext", () => {
     if (!wynik.ok) throw new Error(wynik.message);
     expect(tables.pages.eq).toHaveBeenCalledWith("is_system", false);
     expect(wynik.groups.find((g) => g.scope === "mod")?.items).toEqual([
+      { title: "Pieniądze", meta: "moduł", href: "/pieniadze" },
       { title: "Książki", meta: "11 pozycji", href: "/strony/p1" },
     ]);
     expect(JSON.stringify(wynik)).not.toContain("Hasła");

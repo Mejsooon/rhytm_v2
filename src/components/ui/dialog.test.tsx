@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { Dialog, DialogContent, DialogTitle } from "./dialog";
 
 describe("ui/dialog — DialogContent", () => {
@@ -21,5 +21,30 @@ describe("ui/dialog — DialogContent", () => {
       "absolute",
     );
     expect(zamknij.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("klik w toast nie zamyka okna, a własny onInteractOutside dalej działa", async () => {
+    const onOpenChange = vi.fn();
+    const naZewnatrz = vi.fn();
+    render(
+      <>
+        <div data-sonner-toaster="">Cofnij</div>
+        <p>Tło</p>
+        <Dialog open onOpenChange={onOpenChange}>
+          <DialogContent aria-describedby={undefined} onInteractOutside={naZewnatrz}>
+            <DialogTitle>Okno</DialogTitle>
+          </DialogContent>
+        </Dialog>
+      </>,
+    );
+    // Radix zaczyna słuchać kliknięć poza oknem dopiero po chwili
+    await new Promise((r) => setTimeout(r, 0));
+    fireEvent.pointerDown(screen.getByText("Cofnij"));
+    fireEvent.click(screen.getByText("Cofnij"));
+    expect(naZewnatrz).toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    fireEvent.pointerDown(screen.getByText("Tło"));
+    fireEvent.click(screen.getByText("Tło"));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

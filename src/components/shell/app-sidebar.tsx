@@ -73,7 +73,7 @@ const BEZ_NAWYKOW: NonNullable<SidebarData["habits"]> = [];
 // Pasek boczny web (CMToday.dc.html, .sb-*) na shadcn Sidebar (wzór sidebar-07, collapsible="icon"): 240 px,
 // przyklejony do góry (fixed + odstęp shadcn), poniżej 800 px ukryty. Wymaga SidebarStateProvider.
 // Kolejność: logo, „Szukaj”, Dziś…Nawyki i sen z licznikami,
-// Przypięte nawyki (z „+”: lista wszystkich aktywnych z ptaszkami; bez nawyków „Dodaj pierwszy nawyk”), Ulubione (gdy są), Moduły z „+” (Subskrypcje i Hasła pierwsze), Pomoc, Ustawienia, Kosz, konto z planem.
+// Przypięte nawyki (z „+”: lista wszystkich aktywnych z ptaszkami; bez nawyków „Dodaj pierwszy nawyk”), Ulubione (gdy są), Moduły z „+” (Pieniądze i Hasła pierwsze), Pomoc, Ustawienia, Kosz, konto z planem.
 // Schowany (Ctrl+\) zamienia się w szynę 56 px z ikonami (NWSidebarCollapsed).
 // Moduły: kolejność z `position`, ukryte nie są pokazywane; ulubione są tylko
 // w sekcji „Ulubione”. Przeciąganie w obrębie sekcji zmienia kolejność, upuszczenie w drugiej sekcji
@@ -272,9 +272,9 @@ export function AppSidebar({
       wlaczona ? "bg-black/5 text-foreground" : "text-[rgba(24,24,27,.68)] hover:bg-black/[.04] hover:text-foreground",
     );
   const licznik = (key: string) => (counts as Record<string, number | string | undefined>)[key];
-  const gorne = NAV_MODULES.filter((m) => m.key !== "hasla" && m.key !== "subskrypcje");
+  const gorne = NAV_MODULES.filter((m) => m.key !== "hasla" && m.key !== "pieniadze");
   const hasla = NAV_MODULES.find((m) => m.key === "hasla")!;
-  const subskrypcje = NAV_MODULES.find((m) => m.key === "subskrypcje")!;
+  const pieniadze = NAV_MODULES.find((m) => m.key === "pieniadze")!;
 
   if (collapsed) {
     // Szyna (NWSidebarCollapsed): shadcn Sidebar w trybie ikon, nazwy w dymkach SidebarMenuButton (tooltip)
@@ -304,9 +304,9 @@ export function AppSidebar({
           </SidebarHeader>
           <SidebarSeparator className={KRESKA_SZYNY} />
           <SidebarContent className="flex-none items-center gap-0.5 overflow-visible group-data-[collapsible=icon]:overflow-visible">
-            {/* Moduły stałe (Dziś…Nawyki, Hasła), potem Subskrypcje i moduły z katalogu */}
+            {/* Moduły stałe (Dziś…Nawyki, Hasła), potem Pieniądze i moduły z katalogu */}
             <SidebarMenu className="items-center gap-0.5">
-              {NAV_MODULES.filter((m) => m.key !== "subskrypcje").map((m) => (
+              {NAV_MODULES.filter((m) => m.key !== "pieniadze").map((m) => (
                 <SidebarMenuItem key={m.key}>
                   <SidebarMenuButton asChild tooltip={m.label} className={klasaSzyny(aktywna(m.href))}>
                     <Link href={m.href} aria-label={m.label} aria-current={aktywna(m.href) ? "page" : undefined}>
@@ -319,7 +319,7 @@ export function AppSidebar({
             <SidebarSeparator className={KRESKA_SZYNY} />
             <SidebarMenu className="items-center gap-0.5">
               {[
-                { href: subskrypcje.href, tytul: subskrypcje.label, ikona: <subskrypcje.icon size={16} aria-hidden="true" /> },
+                { href: pieniadze.href, tytul: pieniadze.label, ikona: <pieniadze.icon size={16} aria-hidden="true" /> },
                 ...[...ulubione, ...pozostale].map((strona) => ({
                   href: `/strony/${strona.id}`,
                   tytul: strona.title.trim() === "" ? "Bez tytułu" : strona.title,
@@ -660,11 +660,11 @@ export function AppSidebar({
               </SidebarGroupLabel>
               <SidebarMenu className="gap-0.5">
                 {pozycja(
-                  subskrypcje.href,
+                  pieniadze.href,
                   <>
-                    <subskrypcje.icon size={16} aria-hidden="true" />
-                    <span>{subskrypcje.label}</span>
-                    {counts.subskrypcje !== undefined && <span className={LICZNIK}>{counts.subskrypcje}</span>}
+                    <pieniadze.icon size={16} aria-hidden="true" />
+                    <span>{pieniadze.label}</span>
+                    {counts.pieniadze !== undefined && <span className={LICZNIK}>{counts.pieniadze}</span>}
                   </>,
                 )}
                 {pozycja(

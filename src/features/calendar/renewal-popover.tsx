@@ -1,7 +1,7 @@
 "use client";
 
 // Dymek odnowienia subskrypcji wg CMCalendar.dc.html (open="renewal"): plakietka „Odnowienie”, nazwa,
-// termin, lista Kwota / Cykl / Następne odnowienie / kategoria, dopisek o module Subskrypcje
+// termin, lista Kwota / Cykl / Następne odnowienie / kategoria, dopisek o module Pieniądze
 // i stopka „Otwórz w Subskrypcjach” / „Ukryj odnowienia”. Tylko podgląd: odnowienia nie da się edytować w kalendarzu.
 // Kotwiczenie jak w BlockPopover (Radix Popover przy klikniętym wpisie); Esc, „Zamknij” i klik obok zamykają.
 import { useEffect, useRef } from "react";
@@ -54,6 +54,7 @@ export function RenewalPopover({
   item,
   anchor,
   today,
+  currency,
   side = "bottom",
   align = "center",
   onClose,
@@ -63,6 +64,8 @@ export function RenewalPopover({
   // Kliknięty wpis odnowienia; odłączony od DOM (np. po odświeżeniu) zamyka dymek
   anchor: HTMLElement | null;
   today: IsoDate;
+  // Symbol waluty z profilu
+  currency: string;
   // Tydzień i dzień: pod wpisem, wyśrodkowany; miesiąc: obok wpisu, jak dymek bloku
   side?: "bottom" | "right";
   align?: "start" | "center" | "end";
@@ -86,7 +89,7 @@ export function RenewalPopover({
   const pola = [
     {
       k: "Kwota",
-      v: item.amount !== null ? `${formatMoney(item.amount)} zł` : "—",
+      v: item.amount !== null ? `${formatMoney(item.amount)} ${currency}` : "—",
       liczba: true,
     },
     {
@@ -173,12 +176,13 @@ export function RenewalPopover({
           ))}
         </dl>
         <p className="mt-2.5 mb-0 text-xs text-[#52525b]">
-          Odnowienia pochodzą z modułu Subskrypcje — w kalendarzu tylko je
+          Odnowienia pochodzą z modułu Pieniądze — w kalendarzu tylko je
           widać.
         </p>
         {/* .pf: kreska #f0f0f2, odstęp 6 px */}
         <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#f0f0f2] pt-3">
           <Button variant="outline" size="sm" asChild className={PRZYCISK}>
+            {/* Strona systemowa przekierowuje do Pieniędzy, zwykła strona z szablonu otwiera się u siebie */}
             <Link href={`/strony/${item.pageId}`}>Otwórz w Subskrypcjach</Link>
           </Button>
           <Button

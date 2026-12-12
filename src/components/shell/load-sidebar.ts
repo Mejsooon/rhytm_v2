@@ -9,14 +9,15 @@ import { addDays } from "@/features/calendar/view-range";
 import { dueToday } from "@/features/habits/overview-model";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince, canCheck, currentStreak, type Checks } from "@/features/habits/model";
-import { rowActive, type PageField } from "@/features/pages/fields";
+import { SYMBOLE } from "@/features/money/model";
+import { loadSubscriptions, subsTotals } from "@/features/money/subscriptions";
 import { sportStatus } from "@/features/sport/model";
 import { weekStart } from "@/features/today/model";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 
 export type SidebarData = {
-  counts: { kalendarz?: number; sport?: number; nawyki?: string; subskrypcje?: number; hasla?: number };
+  counts: { kalendarz?: number; sport?: number; nawyki?: string; pieniadze?: number; hasla?: number };
   // seria: wartość z currentStreak (dni albo tygodnie); scheduledToday = można dziś odhaczyć
   pinned: { id: string; name: string; streak: number; doneToday: boolean; scheduledToday: boolean }[];
   // wszystkie aktywne (niezarchiwizowane) nawyki: lista „Przypnij nawyk” (pusta = nie ma nawyków);
@@ -37,18 +38,19 @@ export async function loadSidebar(
 
   const { data: p } = await supabase
     .from("profiles")
-    .select("timezone, week_start, clock")
+    .select("timezone, week_start, clock, currency")
     .eq("user_id", userId)
     .maybeSingle();
   const profil = {
     timezone: safeTimezone(p?.timezone),
     weekStart: (p?.week_start === "sun" ? "sun" : "mon") as "mon" | "sun",
     clock: (p?.clock === "12" ? "12" : "24") as "12" | "24",
+    currency: SYMBOLE[p?.currency ?? "PLN"] ?? "zł",
   };
   const today = todayIso(profil.timezone, now);
   const koniecTygodnia = addDays(weekStart(today, profil.weekStart), 6);
 
-  const [kalendarz, nawykiRes, wersjeRes, odhaczeniaRes, systemoweRes] = await Promise.all([
+  const [kalendarz, nawykiRes, wersjeRes, odhaczeniaRes, subskrypcje, haslaRes] = await Promise.all([
     loadCalendar(supabase, userId, { from: today, to: koniecTygodnia }, profil, today, { wszystkieTreningi: true }).catch(
       () => null,
     ),
@@ -61,13 +63,17 @@ export async function loadSidebar(
     supabase.from("habit_schedules").select("*").eq("user_id", userId).order("valid_from", { ascending: true }),
     // odhaczenia od początku tygodnia (licznik z X/tydz.); historia serii przypiętych jest czytana niżej
     supabase.from("habit_checks").select("habit_id, date").eq("user_id", userId).gte("date", weekStart(today, profil.weekStart)).lte("date", today),
+    loadSubscriptions(supabase, userId, today, profil.timezone).catch(() => null),
+    // Hasła: sama liczba wpisów, bez wartości
     supabase
       .from("pages")
-      .select("id, template_key")
+      .select("page_blocks(page_rows(count))")
       .eq("user_id", userId)
+      .eq("template_key", "passwords")
       .eq("is_system", true)
       .is("deleted_at", null)
-      .in("template_key", ["subscriptions", "passwords"]),
+      .is("page_blocks.deleted_at", null)
+      .is("page_blocks.page_rows.deleted_at", null),
   ]);
 
   if (kalendarz) {
@@ -144,43 +150,13 @@ export async function loadSidebar(
     }
   }
 
-  // Subskrypcje i Hasła: tabele stron systemowych czytane wprost (bez loadPage, który za każdym razem
-  // pyta serwer logowania o użytkownika — pasek jest na każdym ekranie)
-  const systemowe = systemoweRes.error ? [] : (systemoweRes.data ?? []);
-  const { data: bloki, error: bladBlokow } =
-    systemowe.length > 0
-      ? await supabase
-          .from("page_blocks")
-          .select("id, page_id")
-          .in("page_id", systemowe.map((s) => s.id))
-          .eq("type", "table")
-          .is("deleted_at", null)
-      : { data: [], error: null };
-  const idBlokow = bladBlokow ? [] : (bloki ?? []).map((b) => b.id);
-  if (idBlokow.length > 0) {
-    const [polaRes, wierszeRes] = await Promise.all([
-      supabase.from("page_fields").select("id, block_id, type, config").in("block_id", idBlokow),
-      // shortcut: bez stronicowania (do 1000 wierszy w obu modułach razem), wyżej czytać stronami jak loadPage
-      supabase.from("page_rows").select("block_id, values").in("block_id", idBlokow).is("deleted_at", null),
-    ]);
-    if (!polaRes.error && !wierszeRes.error) {
-      for (const s of systemowe) {
-        const blokiStrony = new Set((bloki ?? []).filter((b) => b.page_id === s.id).map((b) => b.id));
-        const wiersze = (wierszeRes.data ?? []).filter((w) => blokiStrony.has(w.block_id));
-        if (s.template_key === "passwords") {
-          if (wiersze.length > 0) counts.hasla = wiersze.length;
-          continue;
-        }
-        // Aktywne jak w kartach Subskrypcji: przełącznik „Aktywna” wskazany przez pole odnowienia swojej tabeli
-        const aktywne = wiersze.filter((w) => {
-          const pola = (polaRes.data ?? []).filter((f) => f.block_id === w.block_id) as unknown as PageField[];
-          const odnowienie = pola.find((f) => f.type === "renewal");
-          return odnowienie ? rowActive(odnowienie, pola, (w.values ?? {}) as Record<string, unknown>) : true;
-        }).length;
-        if (aktywne > 0) counts.subskrypcje = aktywne;
-      }
-    }
-  }
+  const aktywneSubskrypcje = subskrypcje ? subsTotals(subskrypcje.subs).active : 0;
+  if (aktywneSubskrypcje > 0) counts.pieniadze = aktywneSubskrypcje;
+  const hasla = (haslaRes.data ?? [])
+    .flatMap((s) => s.page_blocks)
+    .flatMap((b) => b.page_rows)
+    .reduce((suma, w) => suma + w.count, 0);
+  if (hasla > 0) counts.hasla = hasla;
 
   return { counts, pinned, habits, today };
 }

@@ -357,7 +357,7 @@ test.describe("kalendarz (web)", () => {
     await expect(dymek).toContainText("Odnowienie");
     await expect(dymek).toContainText("13 lutego");
     await dymek.getByRole("link", { name: "Otwórz w Subskrypcjach" }).click();
-    await expect(page).toHaveURL(/\/subskrypcje$/);
+    await expect(page).toHaveURL(/\/pieniadze\/subskrypcje$/);
 
     // Warstwa „Odnowienia” chowa wpis i zapisuje się na koncie
     await page.goto(TYDZIEN);

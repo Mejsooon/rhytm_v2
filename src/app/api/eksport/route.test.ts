@@ -141,6 +141,12 @@ describe("GET /api/eksport", () => {
       "page_blocks",
       "page_fields",
       "page_rows",
+      "money_settings",
+      "money_accounts",
+      "money_categories",
+      "money_limits",
+      "money_transactions",
+      "money_subscriptions",
       "vaults",
       "push_subscriptions",
     ]);

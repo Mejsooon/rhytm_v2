@@ -8,6 +8,7 @@ export function fakeTable(
     data?: unknown;
     error?: unknown;
     single?: unknown;
+    count?: number;
     pages?: unknown[][];
   } = {},
 ) {
@@ -25,6 +26,7 @@ export function fakeTable(
     "is",
     "not",
     "in",
+    "gt",
     "gte",
     "lte",
     "lt",

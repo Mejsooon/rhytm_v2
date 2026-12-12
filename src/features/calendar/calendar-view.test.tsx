@@ -119,7 +119,7 @@ function dane(): CalendarData {
         created_at: null,
       },
     ],
-    profile: { timezone: "Europe/Warsaw", weekStart: "mon", clock: "24" },
+    profile: { timezone: "Europe/Warsaw", weekStart: "mon", clock: "24", currency: "zł" },
     sport: [],
   };
 }

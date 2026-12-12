@@ -18,7 +18,7 @@ import {
 } from "../model";
 import { StepHeader } from "./step-header";
 
-const ZAWSZE = ["Dziś", "Kalendarz", "Sport", "Nawyki i sen", "Subskrypcje"];
+const ZAWSZE = ["Dziś", "Kalendarz", "Sport", "Nawyki i sen", "Pieniądze"];
 // Najwięcej innych sportów (limit schematu kroku 2)
 const MAKS_SPORTOW = 20;
 

@@ -530,7 +530,7 @@ test.describe("plan Free", () => {
 
   test("6. moduł pokazuje okno limitu, a z niego przechodzi się do planu", async ({ page }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
-    // Pięć stron: katalog pozwala na jeden moduł danego rodzaju, więc trzy to niesystemowe Subskrypcje.
+    // Pięć stron: katalog pozwala na jeden moduł danego rodzaju, więc trzy to zwykłe strony z szablonu Subskrypcji.
     // Systemowa strona Subskrypcji powstaje wcześniej, żeby żadna z nich nie została przejęta jako moduł.
     await utworzSubscriptions(page);
     await zasiejStrone(userId, "projects", "s1");

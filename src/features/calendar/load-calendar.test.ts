@@ -105,6 +105,7 @@ describe("loadCalendar", () => {
     timezone: "Europe/Warsaw",
     weekStart: "mon" as const,
     clock: "24" as const,
+    currency: "zł",
   };
 
   it("zwraca wybrane bloki, wyjątki, zadania, kategorie i profil", async () => {
@@ -779,6 +780,8 @@ describe("loadRenewals", () => {
       null,
     );
     expect(wiersze.is).toHaveBeenCalledWith("deleted_at", null);
+    // wyłączone „w kalendarzu” przy subskrypcji
+    expect(wiersze.eq).toHaveBeenCalledWith("remind", true);
   });
 
   it("show_in_calendar:false daje shown=false, a wystąpienia zostają policzone", async () => {

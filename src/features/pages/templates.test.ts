@@ -189,7 +189,7 @@ describe("szablon Subscriptions", () => {
     expect(TEMPLATES.subscriptions).toMatchObject({
       name: "Subskrypcje",
       icon: "lucide:wallet",
-      desc: "Stałe płatności i odnowienia. Odnowienia pokazujemy w kalendarzu dzień wcześniej.",
+      desc: "Stałe płatności i odnowienia. Przypomnienie dzień wcześniej.",
     });
     expect(bloki).toHaveLength(1);
     expect(tabela.fields.map((f) => [f.name, f.type])).toEqual([

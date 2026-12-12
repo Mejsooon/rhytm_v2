@@ -28,6 +28,7 @@ const PROFIL = {
     timezone: "Europe/Warsaw",
     week_start: "mon",
     clock: "24",
+    currency: "EUR",
     display_name: "Mejson",
     avatar_path: null,
     sleep_goal_min: 450,
@@ -83,6 +84,7 @@ describe("loadToday", () => {
       timezone: "Europe/Warsaw",
       weekStart: "mon",
       clock: "24",
+      currency: "€",
       displayName: "Mejson",
       avatarPath: null,
       sleepGoalMin: 450,
@@ -425,6 +427,58 @@ describe("loadToday", () => {
     expect(statusy).toHaveLength(1);
     expect(statusy[0].q.gte).toHaveBeenCalledWith("occurrence_date", "2026-10-01");
     expect(statusy[0].q.lte).toHaveBeenCalledWith("occurrence_date", "2026-11-30");
+  });
+
+  describe("kartka odnowienia", () => {
+    const STRONA = {
+      id: "s",
+      hidden: false,
+      page_blocks: [
+        {
+          id: "b",
+          page_fields: [
+            { id: "n", name: "Nazwa", type: "text", config: {}, position: 0, is_title: true },
+            { id: "p", name: "Kwota", type: "recurring", config: { system: true }, position: 1, is_title: false },
+            { id: "r", name: "Odnowienie", type: "renewal", config: { system: true, cycle_field_id: "p" }, position: 2, is_title: false },
+          ],
+        },
+      ],
+    };
+    const wiersz = (id: string, r: string, remind = true) => ({
+      id,
+      values: { n: id, p: { amount: 43, cycle: "month" }, r },
+      position: 0,
+      deleted_at: null,
+      created_at: "2026-10-01T00:00:00Z",
+      remind,
+      money_subscriptions: null,
+    });
+    // Pierwsze zapytanie o pages to strona systemowa, drugie to licznik stron
+    const kartka = async (wiersze: unknown[], strona: object = {}, profil: object = {}) =>
+      (
+        await loadToday(
+          klient({
+            profiles: [{ single: { ...PROFIL.single, ...profil } }, { data: null }],
+            pages: [{ single: { ...STRONA, ...strona } }, { data: [] }],
+            page_rows: [{ data: wiersze }],
+          }).supabase,
+          "u1",
+          TERAZ,
+        )
+      ).renewal?.name ?? null;
+
+    it("tylko dziś albo jutro, najbliższa z włączonym przypomnieniem", async () => {
+      expect(await kartka([wiersz("Jutro", "2026-11-20"), wiersz("Dziś", "2026-11-19")])).toBe("Dziś");
+      expect(await kartka([wiersz("Jutro", "2026-11-20"), wiersz("Dziś", "2026-11-19", false)])).toBe("Jutro");
+      expect(await kartka([wiersz("Pojutrze", "2026-11-21")])).toBeNull();
+    });
+
+    it("bez kartki, gdy moduł ukryty, wyłączona w ustawieniach albo odczyt się nie udał", async () => {
+      expect(await kartka([wiersz("Dziś", "2026-11-19")], { hidden: true })).toBeNull();
+      expect(await kartka([wiersz("Dziś", "2026-11-19")], {}, { today_show_renewals: false })).toBeNull();
+      const { supabase } = klient({ profiles: [PROFIL], pages: [{ error: { message: "x" } }, { data: [] }] });
+      expect((await loadToday(supabase, "u1", TERAZ)).renewal).toBeNull();
+    });
   });
 
   it("błąd zapytania o statusy rzuca wyjątek", async () => {

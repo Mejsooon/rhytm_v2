@@ -554,3 +554,19 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - Dziś pokazuje „Brak nawyków / Dodaj nawyk”, gdy wszystkie nawyki są „X razy w tygodniu” i mają spełniony cel. Lepszy byłby tekst „Na dziś nic nie zostało”.
 - Licznik przy „Przypięte nawyki” w pasku bocznym liczy każdy nawyk, który da się dziś odhaczyć; główny licznik pomija te ze spełnionym celem tygodnia.
 - Pasek boczny: odhaczenie częściowej ilości i ponowne kliknięcie (zamiast „Cofnij”) kończy na 0.
+
+## Pieniądze (12.12, `feat/pieniadze-data-design`)
+
+- Transakcja dodana w drugiej karcie w chwili usuwania jej konta albo kategorii zostaje przy ukrytym koncie lub kategorii.
+- „Cofnij” pierwszego z dwóch usunięć kategorii (A → B, potem B → C) przywraca A pustą; transakcje zostają w C.
+- Wyciąg: dwa naprawdę równoczesne zapisy tego samego podglądu mogą zdublować import (baza nie ma na to ograniczenia).
+- Wyciąg: okno otwarte od wczoraj nie porówna wierszy z odnowieniem zapisanym dziś.
+- Wyciąg: „01/02/2026” to zawsze 1 lutego; plik z datami amerykańskimi zamieni dzień z miesiącem.
+- Wyciąg: osobne kolumny „Obciążenia” i „Uznania” oraz pliki bez wiersza nagłówka.
+- Kwoty odnowień na siatce Kalendarza mają „zł” na sztywno; dymek, Dziś i Ctrl K używają waluty z profilu.
+- Gdy odnowienia były kiedyś ukryte w menu starej tabeli, teksty na liście subskrypcji wspominają o przypomnieniu, dopóki użytkownik nie włączy przełącznika.
+- `FormDialog` i `ConfirmDialog` (stare okna): klik w komunikat nadal je zamyka; nowe okna już nie.
+- Niskie okno przeglądarki (poniżej ok. 790 px): komunikat po „+ Nowa” przez 6 s zasłania stopkę okna transakcji.
+- Podwójny klik w „Usuń” przy kategorii z transakcjami zamyka okno bez usuwania.
+- Subskrypcje: kwoty rzędu miliona nachodzą na siebie w tabeli przy oknie ok. 1280 px.
+- Przejście między miesiącami na produkcyjnym buildzie (mignięcie nagłówka) sprawdzone tylko na serwerze dev.

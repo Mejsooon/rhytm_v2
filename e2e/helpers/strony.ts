@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
+import { buildTemplateBlocks } from "../../src/features/pages/templates";
 import {
   adminClient,
   createConfirmedUser,
@@ -47,14 +48,14 @@ export async function utworzBooks(page: Page): Promise<void> {
   await dodajModul(page, "Książki");
 }
 
-// Moduł Subskrypcje: pierwsze wejście na /subskrypcje zakłada go z szablonu
+// Subskrypcje Pieniędzy: pierwsze wejście na /pieniadze/subskrypcje zakłada stronę systemową z szablonu
 export async function utworzSubscriptions(page: Page): Promise<void> {
-  await page.goto("/subskrypcje");
+  await page.goto("/pieniadze/subskrypcje");
   // Web ma tytuł także w pasku nagłówka, więc bierzemy pierwszy
   await expect(page.getByRole("heading", { name: "Subskrypcje", level: 1 }).filter({ visible: true }).first()).toBeVisible();
 }
 
-// Id strony systemowej modułu (do zasiewania wierszy przez API administratora)
+// Id strony systemowej z subskrypcjami (do zasiewania wierszy przez API administratora)
 export async function idSubskrypcji(userId: string): Promise<string> {
   const { data, error } = await adminClient()
     .from("pages")
@@ -63,7 +64,7 @@ export async function idSubskrypcji(userId: string): Promise<string> {
     .eq("template_key", "subscriptions")
     .eq("is_system", true)
     .single();
-  if (error || !data) throw new Error(`Brak modułu Subskrypcje: ${error?.message}`);
+  if (error || !data) throw new Error(`Brak strony systemowej Subskrypcji: ${error?.message}`);
   return data.id;
 }
 
@@ -82,6 +83,24 @@ export async function zasiejStrone(
   if (error || !data)
     throw new Error(`Nie udało się zasiać strony: ${error?.message}`);
   return data.id as string;
+}
+
+// Zwykła (niesystemowa) strona z szablonu Subskrypcji, z pustą tabelą jak z create_page. Katalog jej nie oferuje,
+// ale starsze konta takie mają. Nie wchodź potem na /pieniadze bez strony systemowej: zostałaby przejęta jako moduł.
+export async function zasiejStroneSubskrypcji(userId: string): Promise<string> {
+  const idStrony = await zasiejStrone(userId, "subscriptions", "Subskrypcje");
+  const admin = adminClient();
+  for (const blok of buildTemplateBlocks("subscriptions", () => crypto.randomUUID())) {
+    const { error: bladBloku } = await admin
+      .from("page_blocks")
+      .insert({ id: blok.id, page_id: idStrony, user_id: userId, type: blok.type, content: blok.content });
+    if (bladBloku) throw new Error(`Nie udało się zasiać tabeli: ${bladBloku.message}`);
+    const { error: bladPol } = await admin
+      .from("page_fields")
+      .insert(blok.fields.map((f, i) => ({ ...f, block_id: blok.id, user_id: userId, position: i })));
+    if (bladPol) throw new Error(`Nie udało się zasiać pól: ${bladPol.message}`);
+  }
+  return idStrony;
 }
 
 // Moduł Projekty dodany z katalogu i otwarty

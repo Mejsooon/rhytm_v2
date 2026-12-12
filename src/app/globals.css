@@ -200,6 +200,7 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
     scroll-behavior: auto !important;
@@ -292,6 +293,13 @@
   }
   to {
     background: transparent;
+  }
+}
+
+/* Transakcja dopisana przed chwilą (CMMoney hl): bursztynowy błysk wiersza */
+@keyframes rh-hl {
+  from {
+    background: #fffbea;
   }
 }
 

@@ -11,8 +11,8 @@ async function Strona({ params }: { params: Promise<{ id: string }> }) {
   const dane = await loadPage(id);
   if (!dane) notFound();
 
-  // Strony systemowe to moduły (Subskrypcje, Hasła) — mają własne adresy
-  if (dane.page.isSystem) redirect(dane.page.templateKey === "subscriptions" ? "/subskrypcje" : "/hasla");
+  // Strony systemowe to moduły (Pieniądze, Hasła) — mają własne adresy
+  if (dane.page.isSystem) redirect(dane.page.templateKey === "subscriptions" ? "/pieniadze/subskrypcje" : "/hasla");
   // Ukryty moduł otwarty po adresie działa normalnie (ukrycie dotyczy tylko list)
   return <ModuleView data={dane} />;
 }

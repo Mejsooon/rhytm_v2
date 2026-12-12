@@ -8,8 +8,8 @@ import { adminClient } from "./helpers/konto";
 import {
   utworzBooks,
   utworzProjekty,
-  utworzSubscriptions,
   zalozKontoStron,
+  zasiejStroneSubskrypcji,
   zasiejWiersze,
 } from "./helpers/strony";
 
@@ -309,11 +309,9 @@ test.describe("strony", () => {
     await expect(kafelek).toContainText("/ 20");
   });
 
-  test("Subscriptions: szablon, kwota, cykl, sumy", async ({ page }, info) => {
-    await zalozKontoStron(page, info.project.name);
-    await utworzSubscriptions(page);
-    // Moduł startuje w widoku „Karty” (NWMain); pełna tabela jest pod „Tabela”
-    await page.getByRole("radio", { name: "Tabela" }).click();
+  test("strona z szablonu Subskrypcji: kwota cykliczna, cykl, sumy", async ({ page }, info) => {
+    const userId = await zalozKontoStron(page, info.project.name);
+    await page.goto(`/strony/${await zasiejStroneSubskrypcji(userId)}`);
 
     const sumaMiesieczna = page.getByTestId("karta").filter({ hasText: "Miesięcznie łącznie" }).filter({ visible: true });
     const sumaRoczna = page.getByTestId("karta").filter({ hasText: "Rocznie łącznie" }).filter({ visible: true });

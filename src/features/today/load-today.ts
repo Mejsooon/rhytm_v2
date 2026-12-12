@@ -22,6 +22,8 @@ import {
 } from "@/features/habits/load-habits";
 import type { Checks, Habit } from "@/features/habits/model";
 import type { SleepLog } from "@/features/habits/sleep";
+import { SYMBOLE } from "@/features/money/model";
+import { loadSubscriptions, subsTotals, type Subscription } from "@/features/money/subscriptions";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { SportItem } from "@/features/sport/model";
 import type { TaskRow } from "@/features/tasks/model";
@@ -49,6 +51,8 @@ export type TodayData = {
     timezone: string;
     weekStart: "mon" | "sun";
     clock: "24" | "12";
+    // symbol, np. „zł”
+    currency: string;
     displayName: string | null;
     avatarPath: string | null;
     sleepGoalMin: number;
@@ -96,6 +100,8 @@ export type TodayData = {
   sleepLogs: SleepLog[];
   // Treningi tygodnia — wszystkie, także ukryte w kalendarzu
   sportItems: SportItem[];
+  // Kartka odnowienia: płatność dziś albo jutro z włączonym przypomnieniem
+  renewal: Subscription | null;
 };
 
 export async function loadToday(
@@ -107,7 +113,7 @@ export async function loadToday(
   const { data: p, error: blad } = await supabase
     .from("profiles")
     .select(
-      "timezone, week_start, clock, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, height_cm, first_steps, first_steps_hidden, tracked_sports, block_status_since, sleep_bedtime",
+      "timezone, week_start, clock, currency, display_name, avatar_path, sleep_goal_min, km_goal_on, weekly_km_goal, workouts_goal_on, weekly_workouts_goal, weight_kg, height_cm, first_steps, first_steps_hidden, tracked_sports, block_status_since, sleep_bedtime, today_show_renewals",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -119,6 +125,7 @@ export async function loadToday(
     timezone,
     weekStart: startTygodnia,
     clock: p?.clock === "12" ? "12" : "24",
+    currency: SYMBOLE[p?.currency ?? "PLN"] ?? "zł",
     displayName: p?.display_name ?? null,
     avatarPath: p?.avatar_path ?? null,
     sleepGoalMin: p?.sleep_goal_min ?? DOMYSLNY_CEL_SNU_MIN,
@@ -154,6 +161,7 @@ export async function loadToday(
     progress,
     statusyRes,
     potwierdzanie,
+    subskrypcje,
   ] = await Promise.all([
     // Bloki, wyjątki, zadania tygodnia, kategorie i treningi tygodnia (wszystkie)
     loadCalendar(
@@ -164,6 +172,7 @@ export async function loadToday(
         timezone,
         weekStart: startTygodnia,
         clock: profile.clock,
+        currency: profile.currency,
       },
       today,
       { wszystkieTreningi: true },
@@ -214,6 +223,8 @@ export async function loadToday(
       .order("occurrence_date", { ascending: false }),
     // Osobno od profilu: bez migracji K2 (wdrożenie przed nią) daje domyślne zamiast błędu ekranu
     loadCalendarSettings(supabase, userId),
+    // Błąd odczytu chowa tylko kartkę, nie cały ekran
+    p?.today_show_renewals === false ? null : loadSubscriptions(supabase, userId, today, timezone).catch(() => null),
   ]);
 
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pusty ekran
@@ -240,6 +251,10 @@ export async function loadToday(
     if (wynik.error) throw new Error(wynik.error.message);
   }
   const [bloki, treningi, noce, push, strony] = liczniki.map((w) => (w.count ?? 0) > 0);
+
+  // Ukryty moduł nie pokazuje kartki
+  const najblizsza =
+    subskrypcje && !subskrypcje.hidden ? subsTotals(subskrypcje.subs.filter((s) => s.remind)).next : null;
 
   // Zadania tygodnia (kafelki i plan dnia)
   const tasks = kalendarz.tasks;
@@ -302,6 +317,7 @@ export async function loadToday(
     checks,
     sleepLogs: mapSleepLogs((senRes.data ?? []) as SleepRow[]),
     sportItems: kalendarz.sport,
+    renewal: najblizsza && najblizsza.days !== null && najblizsza.days <= 1 ? najblizsza : null,
     statuses: (statusyRes.data ?? []).map((w) => ({
       blockId: w.block_id,
       date: w.occurrence_date,

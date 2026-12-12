@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { loadCalendar, expandOccurrences } = vi.hoisted(() => ({
+const { loadCalendar, expandOccurrences, loadSubscriptions } = vi.hoisted(() => ({
+  loadSubscriptions: vi.fn(),
   loadCalendar: vi.fn(),
   expandOccurrences: vi.fn(),
 }));
 vi.mock("@/features/calendar/load-calendar", async (oryginal) => ({ ...(await oryginal<object>()), loadCalendar }));
 vi.mock("@/features/calendar/occurrences", () => ({ expandOccurrences }));
+vi.mock("@/features/money/subscriptions", async (oryginal) => ({ ...(await oryginal<object>()), loadSubscriptions }));
 
 import { loadSidebar } from "./load-sidebar";
 
@@ -42,6 +44,7 @@ describe("loadSidebar", () => {
     vi.clearAllMocks();
     loadCalendar.mockResolvedValue({ blocks: [], exceptions: [], sport: [] });
     expandOccurrences.mockReturnValue([]);
+    loadSubscriptions.mockResolvedValue(null);
   });
 
   it("nowe konto: bez liczników i bez przypiętych nawyków (zera ukryte)", async () => {
@@ -58,7 +61,7 @@ describe("loadSidebar", () => {
       expect.anything(),
       "u1",
       { from: "2026-12-04", to: "2026-12-06" },
-      { timezone: "Pacific/Kiritimati", weekStart: "mon", clock: "24" },
+      { timezone: "Pacific/Kiritimati", weekStart: "mon", clock: "24", currency: "zł" },
       "2026-12-04",
       { wszystkieTreningi: true },
     );
@@ -214,52 +217,30 @@ describe("loadSidebar", () => {
     expect(habits).toEqual([{ id: "a", name: "Woda", pinned: false, doneToday: false, scheduledToday: true }]);
   });
 
-  it("Subskrypcje = aktywne wiersze, Hasła = liczba wpisów (tabele stron systemowych)", async () => {
-    const strony = fakeTable({
-      data: [
-        { id: "s", template_key: "subscriptions" },
-        { id: "p", template_key: "passwords" },
+  it("Pieniądze = aktywne subskrypcje (także bez ceny), Hasła = liczba wpisów ze strony systemowej", async () => {
+    loadSubscriptions.mockResolvedValue({
+      subs: [
+        { active: true, price: 4300, cycle: "month", next: null },
+        { active: false, price: 100, cycle: "month", next: null },
+        { active: true, price: null, cycle: "month", next: null },
       ],
     });
-    const wiersze = fakeTable({
-      data: [
-        { block_id: "bs", values: { "f-akt": true } },
-        { block_id: "bs", values: { "f-akt": false } },
-        { block_id: "bs", values: { "f-akt": true } },
-        { block_id: "bp", values: {} },
-        { block_id: "bp", values: {} },
-      ],
-    });
-    const { counts } = await loadSidebar(
-      baza({
-        pages: strony,
-        page_blocks: fakeTable({ data: [{ id: "bs", page_id: "s" }, { id: "bp", page_id: "p" }] }),
-        page_fields: fakeTable({
-          data: [
-            { id: "f-akt", block_id: "bs", type: "checkbox", config: {} },
-            { id: "f-odn", block_id: "bs", type: "renewal", config: { active_field_id: "f-akt" } },
-          ],
-        }),
-        page_rows: wiersze,
-      }) as never,
-      "u1",
-      TERAZ,
-    );
-    expect(strony.eq).toHaveBeenCalledWith("is_system", true);
-    expect(strony.is).toHaveBeenCalledWith("deleted_at", null);
-    expect(wiersze.is).toHaveBeenCalledWith("deleted_at", null);
-    expect(counts.subskrypcje).toBe(2);
-    expect(counts.hasla).toBe(2);
+    const hasla = fakeTable({ data: [{ page_blocks: [{ page_rows: [{ count: 3 }] }] }] });
+    const { counts } = await loadSidebar(baza({ pages: hasla }) as never, "u1", TERAZ);
+    expect(loadSubscriptions).toHaveBeenCalledWith(expect.anything(), "u1", "2026-12-03", "Europe/Warsaw");
+    expect(hasla.eq).toHaveBeenCalledWith("template_key", "passwords");
+    expect(hasla.eq).toHaveBeenCalledWith("is_system", true);
+    expect(hasla.is).toHaveBeenCalledWith("page_blocks.page_rows.deleted_at", null);
+    expect(counts).toEqual({ pieniadze: 2, hasla: 3 });
   });
 
   it("błąd odczytu chowa tylko swój licznik", async () => {
     loadCalendar.mockRejectedValue(new Error("x"));
+    loadSubscriptions.mockRejectedValue(new Error("x"));
     const { counts, pinned, habits } = await loadSidebar(
       baza({
         habits: fakeTable({ error: { message: "x" } }),
-        pages: fakeTable({ data: [{ id: "p", template_key: "passwords" }] }),
-        page_blocks: fakeTable({ data: [{ id: "bp", page_id: "p" }] }),
-        page_rows: fakeTable({ data: [{ block_id: "bp", values: {} }] }),
+        pages: fakeTable({ data: [{ page_blocks: [{ page_rows: [{ count: 1 }] }] }] }),
       }) as never,
       "u1",
       TERAZ,

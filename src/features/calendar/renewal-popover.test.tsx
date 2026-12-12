@@ -34,6 +34,7 @@ describe("RenewalPopover", () => {
         item={NETFLIX}
         anchor={kotwica()}
         today="2026-11-15"
+        currency="zł"
         onClose={() => {}}
       />,
     );
@@ -45,11 +46,16 @@ describe("RenewalPopover", () => {
     expect(dymek).toHaveTextContent("Następne odnowienie21 grudnia");
     expect(dymek).toHaveTextContent("KategoriaRozrywka");
     expect(dymek).toHaveTextContent(
-      "Odnowienia pochodzą z modułu Subskrypcje — w kalendarzu tylko je widać.",
+      "Odnowienia pochodzą z modułu Pieniądze — w kalendarzu tylko je widać.",
     );
     expect(
       screen.getByRole("link", { name: "Otwórz w Subskrypcjach" }),
     ).toHaveAttribute("href", "/strony/p1");
+  });
+
+  it("kwota w walucie z profilu", () => {
+    render(<RenewalPopover item={NETFLIX} anchor={kotwica()} today="2026-11-15" currency="€" onClose={() => {}} />);
+    expect(screen.getByRole("dialog", { name: "Odnowienie Netflix" })).toHaveTextContent("Kwota43,00 €");
   });
 
   it("jutro: „jutro, sob. 21 listopada”; „Ukryj odnowienia” woła onHide", async () => {
@@ -59,6 +65,7 @@ describe("RenewalPopover", () => {
         item={NETFLIX}
         anchor={kotwica()}
         today="2026-11-20"
+        currency="zł"
         onClose={() => {}}
         onHide={onHide}
       />,
@@ -80,6 +87,7 @@ describe("RenewalPopover", () => {
         }}
         anchor={kotwica()}
         today="2026-11-25"
+        currency="zł"
         onClose={() => {}}
       />,
     );
@@ -97,6 +105,7 @@ describe("RenewalPopover", () => {
         item={NETFLIX}
         anchor={kotwica()}
         today="2026-11-15"
+        currency="zł"
         onClose={onClose}
       />,
     );
@@ -111,7 +120,7 @@ describe("RenewalPopover", () => {
     const user = userEvent.setup();
     const wpis = kotwica();
     const { rerender } = render(
-      <RenewalPopover item={NETFLIX} anchor={wpis} today="2026-11-15" onClose={() => {}} />,
+      <RenewalPopover item={NETFLIX} anchor={wpis} today="2026-11-15" currency="zł" onClose={() => {}} />,
     );
     await user.keyboard("{Escape}");
     // Rodzic po onClose odmontowuje dymek
@@ -126,6 +135,7 @@ describe("RenewalPopover", () => {
         item={NETFLIX}
         anchor={document.createElement("button")}
         today="2026-11-15"
+        currency="zł"
         onClose={onClose}
       />,
     );

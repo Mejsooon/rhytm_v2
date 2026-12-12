@@ -74,6 +74,7 @@ export function SportDialog({
   description,
   mono = false,
   wide = false,
+  narrow = false,
   alert = false,
   closable = !alert,
   cancelLabel = "Anuluj",
@@ -81,6 +82,7 @@ export function SportDialog({
   info,
   actions,
   onClose,
+  onCancel = onClose,
   children,
 }: {
   title: string;
@@ -88,6 +90,8 @@ export function SportDialog({
   // Opis z datą i godziną cyframi mono
   mono?: boolean;
   wide?: boolean;
+  // .dlg.sm2 ze zwykłą treścią
+  narrow?: boolean;
   // Krótkie pytanie o potwierdzenie (.dlg.sm2): bez treści, × tylko na życzenie
   alert?: boolean;
   closable?: boolean;
@@ -98,6 +102,8 @@ export function SportDialog({
   info?: ReactNode;
   actions: ReactNode;
   onClose: () => void;
+  // Lewy przycisk stopki, gdy ma tylko wrócić do poprzedniego kroku
+  onCancel?: () => void;
   children?: ReactNode;
 }) {
   // Okno nie ma własnego przycisku otwierającego, więc fokus wraca do elementu sprzed otwarcia
@@ -108,7 +114,9 @@ export function SportDialog({
         {...(alert && { role: "alertdialog" })}
         showCloseButton={closable}
         onOpenAutoFocus={() => {
-          przed.current = document.activeElement;
+          // Okno otwarte z menu: pozycja menu zaraz znika, więc fokus wraca do przycisku tego menu
+          const menu = document.activeElement?.closest("[role=menu]");
+          przed.current = menu ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "") : document.activeElement;
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
@@ -116,7 +124,7 @@ export function SportDialog({
         }}
         className={cn(
           "flex max-h-[calc(100vh-48px)] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none",
-          alert ? "w-[min(440px,calc(100vw-32px))]" : wide ? "w-[min(680px,calc(100vw-32px))]" : "w-[min(540px,calc(100vw-32px))]",
+          alert || narrow ? "w-[min(440px,calc(100vw-32px))]" : wide ? "w-[min(680px,calc(100vw-32px))]" : "w-[min(540px,calc(100vw-32px))]",
         )}
       >
         <div className="flex-none px-5 pt-5 pb-1">
@@ -128,7 +136,7 @@ export function SportDialog({
         {children && <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-5 py-3.5">{children}</div>}
         <div className={cn("flex flex-none flex-wrap items-center justify-end gap-2 border-t border-black/[.07] px-5 py-3.5", alert && "mt-3")}>
           {info}
-          <Button variant="outline" className={BTN} disabled={pending} onClick={onClose}>
+          <Button variant="outline" className={BTN} disabled={pending} onClick={onCancel}>
             {cancelLabel}
           </Button>
           {actions}
@@ -146,19 +154,29 @@ export function DateField({
   weekStart,
   shortcuts,
   min,
+  max,
   invalid = false,
+  describedBy,
 }: {
-  value: IsoDate;
+  // null = jeszcze nie wybrana
+  value: IsoDate | null;
   onChange: (d: IsoDate) => void;
   today: IsoDate;
   weekStart: "mon" | "sun";
+  // Pusta lista = skróty stoją w oknie obok pola
   shortcuts: { label: string; date: IsoDate }[];
-  // Wcześniejsze dni są wyłączone
+  // Dni poza zakresem są wyłączone
   min?: IsoDate;
+  max?: IsoDate;
   invalid?: boolean;
+  // id komunikatu o błędzie
+  describedBy?: string;
 }) {
   const [otwarty, setOtwarty] = useState(false);
   const data = (d: IsoDate) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8)));
+  // Rok tylko wtedy, gdy nie jest bieżący
+  const napis =
+    value === null ? "Wybierz" : `${dataKrotko(value)}${value.slice(0, 4) === today.slice(0, 4) ? "" : `.${value.slice(0, 4)}`}`;
   function wybierz(d: IsoDate) {
     onChange(d);
     setOtwarty(false);
@@ -169,36 +187,39 @@ export function DateField({
         <Button
           type="button"
           variant="outline"
-          aria-label={`Data: ${dataKrotko(value)}`}
+          aria-label={`Data: ${napis}`}
           aria-invalid={invalid}
+          aria-describedby={describedBy}
           className="aria-[invalid=true]:border-[#d92d20] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(217,45,32,.12)] h-9 justify-start gap-2 rounded-[6px] border-black/10 bg-white px-2.5 hover:border-[#c4c4cc] hover:bg-white aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] has-[>svg]:px-2.5"
         >
           <CalendarIcon aria-hidden="true" className="size-[15px] text-[#71717a]" />
-          <b className="font-mono text-[13px] font-semibold tabular-nums">{dataKrotko(value)}</b>
+          <b className="font-mono text-[13px] font-semibold tabular-nums">{napis}</b>
         </Button>
       </PopoverPrimitive.Trigger>
       <PopoverContent align="start" aria-label="Wybierz datę" className="w-auto rounded-[8px] border-black/[.07] p-2.5">
         <Calendar
           mode="single"
           required
-          selected={data(value)}
-          defaultMonth={data(value)}
+          selected={value === null ? undefined : data(value)}
+          defaultMonth={data(value ?? min ?? today)}
           today={data(today)}
           weekStartsOn={weekStart === "sun" ? 0 : 1}
-          disabled={min ? { before: data(min) } : undefined}
+          disabled={[...(min ? [{ before: data(min) }] : []), ...(max ? [{ after: data(max) }] : [])]}
           onSelect={(d) =>
             d && wybierz(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)
           }
           className="p-0"
           classNames={{ today: "rounded-md font-semibold text-[#2f5239] shadow-[inset_0_0_0_1px_#3f7350]" }}
         />
-        <div className="mt-2 flex gap-1.5 border-t border-[#f0f0f2] pt-2">
-          {shortcuts.map((s) => (
-            <Button key={s.label} type="button" variant="outline" size="sm" className="border-black/10 text-[13px]" onClick={() => wybierz(s.date)}>
-              {s.label}
-            </Button>
-          ))}
-        </div>
+        {shortcuts.length > 0 && (
+          <div className="mt-2 flex gap-1.5 border-t border-[#f0f0f2] pt-2">
+            {shortcuts.map((s) => (
+              <Button key={s.label} type="button" variant="outline" size="sm" className="border-black/10 text-[13px]" onClick={() => wybierz(s.date)}>
+                {s.label}
+              </Button>
+            ))}
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );
@@ -244,6 +265,7 @@ export function SwitchRow({
   hint,
   checked,
   disabled = false,
+  end = false,
   onChange,
 }: {
   label: string;
@@ -251,11 +273,18 @@ export function SwitchRow({
   checked: boolean;
   // Zablokowany zostaje w kolejności Tab, żeby czytnik ekranu odczytał z `hint`, dlaczego
   disabled?: boolean;
+  // Przełącznik po prawej (CMMoneyAccount)
+  end?: boolean;
   onChange: (v: boolean) => void;
 }) {
   const opis = useId();
   return (
-    <label className="flex w-full flex-none cursor-pointer items-center gap-2.5 rounded-[12px] border border-[#f0f0f2] bg-white px-3 py-2.5 hover:bg-[#fafafa] has-aria-disabled:cursor-not-allowed">
+    <label
+      className={cn(
+        "flex w-full flex-none cursor-pointer items-center gap-2.5 rounded-[12px] border border-[#f0f0f2] bg-white px-3 py-2.5 hover:bg-[#fafafa] has-aria-disabled:cursor-not-allowed",
+        end && "flex-row-reverse justify-between",
+      )}
+    >
       <Switch
         checked={checked}
         aria-disabled={disabled || undefined}

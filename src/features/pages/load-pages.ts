@@ -10,7 +10,7 @@ import {
   TEMPLATES,
   type TemplateKey,
 } from "./templates";
-import { ensureSubscriptionsPage } from "@/features/subscriptions/load-subscriptions";
+import { ensureSubscriptionsPage } from "@/features/money/subscriptions";
 
 export type PageSummary = {
   id: string;

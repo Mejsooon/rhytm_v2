@@ -99,7 +99,7 @@ export function CalendarSettingsCard({ settings }: { settings: CalendarSettings 
               ]}
             />
           </Wiersz>
-          <Wiersz nazwa="Odnowienia subskrypcji" opis="Chipy z modułu Subskrypcje nad dniem">
+          <Wiersz nazwa="Odnowienia subskrypcji" opis="Chipy z modułu Pieniądze nad dniem">
             <Switch
               ariaLabel="Odnowienia subskrypcji"
               checked={stan.showRenewals}

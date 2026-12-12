@@ -28,7 +28,7 @@ export function effectiveView(settings: TableSettings): EffectiveView {
 }
 
 // Tekst do porównań: małe litery bez polskich znaków diakrytycznych (ł nie rozkłada się w NFD)
-function bezOgonkow(t: string): string {
+export function bezOgonkow(t: string): string {
   return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
 }
 

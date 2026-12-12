@@ -30,7 +30,7 @@ const STALE = [
   ["Kalendarz", "#e4e4e7"],
   ["Sport", "#ea580c"],
   ["Nawyki i sen", "#3f7350"],
-  ["Subskrypcje", "#ca8a04"],
+  ["Pieniądze", "#ca8a04"],
 ] as const;
 
 // Tła bloków z makiety; Praca ma u nas fiolet, więc jasny fiolet zamiast zieleni z makiety

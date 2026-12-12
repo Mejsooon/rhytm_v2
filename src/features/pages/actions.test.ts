@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { getUser, from, rpc, revalidatePath } = vi.hoisted(() => ({
+const { getUser, from, rpc, revalidatePath, syncRenewals } = vi.hoisted(() => ({
+  syncRenewals: vi.fn(),
   getUser: vi.fn(),
   from: vi.fn(),
   rpc: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("@/features/money/renewals-sync", () => ({ syncRenewals }));
 
 import {
   addRow,
@@ -280,6 +282,27 @@ describe("wiersze", () => {
     expect(tables.page_rows.update).toHaveBeenCalledWith({ deleted_at: "2026-11-19T10:00:00.000Z" });
     expect(await restoreRow(WIERSZ)).toEqual({ ok: true });
     expect(tables.page_rows.update).toHaveBeenLastCalledWith({ deleted_at: null });
+    // zwykła tabela: bez zapisu odnowień
+    expect(syncRenewals).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["restoreRow", () => restoreRow(WIERSZ)],
+    ["restoreRows", () => restoreRows([WIERSZ])],
+  ])("%s subskrypcji: najpierw zaległe odnowienia, a nieudany zapis przerywa przywracanie", async (_nazwa, przywroc) => {
+    tables.page_rows = fakeTable({ data: [{ id: WIERSZ }] });
+    tables.profiles = fakeTable({ single: { timezone: "Pacific/Kiritimati" } });
+    syncRenewals.mockResolvedValue({ ok: false });
+    expect((await przywroc()).ok).toBe(false);
+    expect(tables.page_rows.eq).toHaveBeenCalledWith("page_blocks.pages.is_system", true);
+    // dziś w strefie profilu (UTC+14)
+    expect(syncRenewals).toHaveBeenCalledWith(expect.anything(), "u1", "2026-11-20");
+    expect(revalidatePath).toHaveBeenCalledWith("/pieniadze/subskrypcje");
+    expect(tables.page_rows.update).not.toHaveBeenCalled();
+
+    syncRenewals.mockResolvedValue({ ok: true });
+    expect(await przywroc()).toEqual({ ok: true });
+    expect(tables.page_rows.update).toHaveBeenCalledWith({ deleted_at: null });
   });
 
   it("addRow normalizuje wartości, wstawia na koniec i uzupełnia pusty tytuł", async () => {
@@ -725,6 +748,20 @@ describe("importCsvRows", () => {
     expect(w.ok).toBe(false);
     expect(tables.page_rows.insert).not.toHaveBeenCalled();
     expect(tables.page_fields.insert).not.toHaveBeenCalled();
+  });
+
+  it("import do subskrypcji: najpierw zaległe odnowienia, a nieudany zapis przerywa import", async () => {
+    tables.pages = fakeTable({ single: { is_system: true, template_key: "subscriptions" } });
+    tables.profiles = fakeTable({ single: { timezone: "Europe/Warsaw" } });
+    tables.page_fields = fakeTable({ data: pola });
+    syncRenewals.mockResolvedValue({ ok: false });
+    expect((await importCsvRows(BLOK, [], [{ [POLE_TYTUL]: "Netflix" }])).ok).toBe(false);
+    expect(tables.page_rows.insert).not.toHaveBeenCalled();
+
+    syncRenewals.mockResolvedValue({ ok: true });
+    expect((await importCsvRows(BLOK, [], [{ [POLE_TYTUL]: "Netflix" }])).ok).toBe(true);
+    expect(syncRenewals.mock.invocationCallOrder[1]).toBeLessThan(tables.page_rows.insert.mock.invocationCallOrder[0]);
+    expect(revalidatePath).toHaveBeenCalledWith("/pieniadze");
   });
 
   it("odmawia, gdy blok lub strona jest w koszu", async () => {
