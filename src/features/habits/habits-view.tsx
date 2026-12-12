@@ -360,16 +360,18 @@ export function HabitsView({
         />
       )}
 
-      <HabitDialog
-        open={otwarteOkno?.rodzaj === "nawyk"}
-        onOpenChange={zamknijOkno}
-        weekStart={data.weekStart}
-        clock={data.clock}
-        today={data.today}
-        series={data.series}
-        archived={archivedChoices(data.habits, checks, data.today, data.weekStart)}
-        naDzisTeraz={aktywne.filter((h) => h.showOnToday).length}
-      />
+      {otwarteOkno?.rodzaj === "nawyk" && (
+        <HabitDialog
+          open
+          onOpenChange={zamknijOkno}
+          weekStart={data.weekStart}
+          clock={data.clock}
+          today={data.today}
+          series={data.series}
+          archived={archivedChoices(data.habits, checks, data.today, data.weekStart)}
+          naDzisTeraz={aktywne.filter((h) => h.showOnToday).length}
+        />
+      )}
       {otwarteOkno?.rodzaj === "sen" && (
         <SleepDialog
           // Klucz wymusza świeży formularz przy każdym otwarciu na inną datę

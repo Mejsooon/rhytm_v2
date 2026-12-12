@@ -69,12 +69,37 @@ describe("SleepDialog", () => {
     expect(akcje.deleteSleepLog).not.toHaveBeenCalled();
   });
 
+  it("niezapisane zmiany nocy wracają po powrocie do niej, a zapis innej nocy ich nie zawiera", async () => {
+    const { u } = wyrenderuj();
+    await u.type(screen.getByLabelText(/Notatka/), "burza");
+    await u.click(screen.getByRole("button", { name: "Stres" }));
+    await u.click(screen.getByRole("radio", { name: /16\.11/ }));
+    expect(screen.getByLabelText(/Notatka/)).toHaveValue("późny bieg");
+    await u.click(screen.getByRole("radio", { name: /17\.11/ }));
+    expect(screen.getByLabelText(/Notatka/)).toHaveValue("burza");
+    expect(screen.getByRole("button", { name: "Stres" })).toHaveAttribute("aria-pressed", "true");
+    await u.click(screen.getByRole("radio", { name: /16\.11/ }));
+    await u.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(akcje.saveSleepLog).toHaveBeenCalledWith(PONIEDZIALEK);
+  });
+
+  it("przejście między nocami bez wpisu przenosi wpisane wartości do nowej nocy", async () => {
+    const { u } = wyrenderuj();
+    await u.type(screen.getByLabelText(/Notatka/), "burza");
+    await u.click(screen.getByRole("radio", { name: /15\.11/ }));
+    expect(screen.getByLabelText(/Notatka/)).toHaveValue("burza");
+    await u.click(screen.getByRole("button", { name: "Zapisz sen" }));
+    expect(akcje.saveSleepLog).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-11-15", note: "burza" }));
+  });
+
   it("godzina 25:00 i równe godziny blokują zapis", async () => {
     const { u } = wyrenderuj();
     const zasniecie = screen.getByLabelText("Zaśnięcie");
     for (const zla of ["25:00", "07:00"]) {
       await u.clear(zasniecie);
       await u.type(zasniecie, zla);
+      // W trakcie pisania bez ogłaszania, dopiero po próbie zapisu
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       await u.click(screen.getByRole("button", { name: "Zapisz sen" }));
       expect(screen.getByRole("alert")).toBeInTheDocument();
     }

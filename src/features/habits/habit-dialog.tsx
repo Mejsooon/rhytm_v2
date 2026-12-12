@@ -13,7 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { showLimit } from "@/features/plan/limits";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { BTN, FERR, FLD, POLE, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { BTN, ETYKIETA, FERR, FLD, KROK, POLE, SEGMENT, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { CHIP } from "@/features/today/move-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
@@ -30,16 +30,14 @@ import {
   type HabitIconKey,
   type ScheduleType,
 } from "./model";
-import { ETYKIETA, KROK, SEGMENT } from "./sleep-dialog";
-import { describeSchedule } from "./text";
+import { describeSchedule, SKROTY_DNI } from "./text";
 
 const TRYBY: [ScheduleType, string][] = [
   ["daily", "Codziennie"],
   ["weekdays", "Wybrane dni"],
   ["times_per_week", "X razy w tygodniu"],
 ];
-// Numer dnia (1 = pn … 7 = nd) → skrót i pełna nazwa
-const SKROTY = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
+// Indeks 0 = poniedziałek
 const PELNE = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
 
 const KARTA =
@@ -123,10 +121,12 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
   const pelneDzis = !naDzis && !habit?.showOnToday && naDzisTeraz >= TODAY_LIMIT;
   const zArchiwum = habit ? undefined : archived.find((a) => a.name.trim().toLowerCase() === nazwa.toLowerCase());
 
+  // Zapis pomija harmonogram nawyku z archiwum (inaczej by go po cichu przywrócił); blok zapisuje się normalnie
+  const wArchiwum = habit !== undefined && archivedSince(habit, today) !== null;
   const pierwszyRaz = [1, 2, 3, 4, 5, 6].map((n) => addDays(today, n)).find(planowany);
   const stopka = bezDni
     ? "Brakuje dni harmonogramu"
-    : habit && archivedSince(habit, today) !== null
+    : wArchiwum
       ? "Nawyk jest w archiwum"
       : planowany(today)
         ? `Dziś (${PELNE[weekdayOf(today) - 1]}) już w planie`
@@ -355,7 +355,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
 
       <div className={cn(FLD, "flex-none")}>
         <span className={ETYKIETA}>Harmonogram</span>
-        <ToggleGroup type="single" variant="outline" aria-label="Harmonogram" value={tryb} onValueChange={(v) => v && setTryb(v as ScheduleType)}>
+        <ToggleGroup type="single" variant="outline" aria-label="Harmonogram" disabled={wArchiwum} value={tryb} onValueChange={(v) => v && setTryb(v as ScheduleType)}>
           {TRYBY.map(([k, etykieta]) => (
             <ToggleGroupItem key={k} value={k} className={SEGMENT}>
               {etykieta}
@@ -366,6 +366,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
           <ToggleGroup
             type="multiple"
             aria-label="Dni tygodnia"
+            disabled={wArchiwum}
             value={dni.map(String)}
             onValueChange={(v) => setDni(v.map(Number).sort((a, b) => a - b))}
             spacing={0.75}
@@ -378,33 +379,40 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
                 aria-label={PELNE[n - 1]}
                 className="h-9 w-full rounded-[8px] px-0 text-[13px] text-[#52525b] hover:bg-white/60 hover:text-[#52525b] data-[state=on]:bg-[#18181b] data-[state=on]:text-white data-[state=on]:shadow-[0_1px_2px_rgba(0,0,0,.12)]"
               >
-                {SKROTY[n - 1]}
+                {SKROTY_DNI[n - 1]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
         )}
         {tryb === "times_per_week" && (
           <div className="flex items-center gap-2.5">
-            <Button variant="outline" aria-label="Mniej" className={KROK} disabled={razy <= 1} onClick={() => setRazy(razy - 1)}>
+            <Button variant="outline" aria-label="Mniej" className={KROK} disabled={wArchiwum || razy <= 1} onClick={() => setRazy(razy - 1)}>
               −
             </Button>
             <b aria-live="polite" className="min-w-[18px] text-center font-mono text-base font-semibold tabular-nums">
               {razy}
             </b>
-            <Button variant="outline" aria-label="Więcej" className={KROK} disabled={razy >= 6} onClick={() => setRazy(razy + 1)}>
+            <Button variant="outline" aria-label="Więcej" className={KROK} disabled={wArchiwum || razy >= 6} onClick={() => setRazy(razy + 1)}>
               +
             </Button>
             <span className="text-[13px] leading-[18px] text-[#52525b]">razy w tygodniu, w dowolne dni</span>
           </div>
         )}
-        <span role={proba && bezDni ? "alert" : undefined} className={proba && bezDni ? FERR : "text-xs leading-4 text-[#52525b]"}>
-          {bezDni
-            ? "Zaznacz co najmniej jeden dzień."
-            : tryb === "times_per_week"
-              ? `Seria liczy pełne tygodnie z ${razy} ${razy === 1 ? "odhaczeniem" : "odhaczeniami"}.`
-              : tryb === "daily"
-                ? "Seria liczy kolejne dni."
-                : `Seria liczy tylko zaznaczone dni (${dni.length} w tygodniu); pozostałe jej nie psują.`}
+        <span
+          // Nowy element, bo czytnik ogłasza alert tylko przy wstawieniu
+          key={proba && bezDni ? "blad" : "opis"}
+          role={proba && bezDni ? "alert" : undefined}
+          className={proba && bezDni ? FERR : "text-xs leading-4 text-[#52525b]"}
+        >
+          {wArchiwum
+            ? "Harmonogram zmienisz po przywróceniu nawyku."
+            : bezDni
+              ? "Zaznacz co najmniej jeden dzień."
+              : tryb === "times_per_week"
+                ? `Seria liczy pełne tygodnie z ${razy} ${razy === 1 ? "odhaczeniem" : "odhaczeniami"}.`
+                : tryb === "daily"
+                  ? "Seria liczy kolejne dni."
+                  : `Seria liczy tylko zaznaczone dni (${dni.length} w tygodniu); pozostałe jej nie psują.`}
         </span>
       </div>
 

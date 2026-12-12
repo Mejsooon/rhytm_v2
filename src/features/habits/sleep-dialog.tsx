@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { addDays } from "@/features/calendar/view-range";
 import { hhmm, parseHour } from "@/features/sport/model";
-import { FERR, FLD, LBL, POLE, SEG, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
+import { ETYKIETA, FERR, FLD, KROK, POLE, SEGMENT, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { dataKrotko } from "@/features/sport/week-model";
 import { CHIP } from "@/features/today/move-dialog";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -23,13 +23,10 @@ import { formatDuration } from "./text";
 const SAMOPOCZUCIE = ["Fatalnie", "Słabo", "OK", "Dobrze", "Świetnie"];
 // „wt. 17.11”; poniedziałek w makiecie Nawyków to „pn.”, w Sporcie „pon.”
 const nocKrotko = (d: IsoDate) => dataKrotko(d).replace("pon.", "pn.");
-const DOMYSLNE_ZASNIECIE = "23:30";
-const DOMYSLNA_POBUDKA = "07:00";
+type Wpis = Omit<SleepLog, "date">;
+// wakeups null = stary wpis bez liczby pobudek: widać 0, ale zapis jej nie zmyśla
+const NOWY_WPIS: Wpis = { sleptAt: "23:30", wokeAt: "07:00", feeling: null, tags: [], note: null, wakeups: 0 };
 const OBWOD = 2 * Math.PI * 46;
-// .lbl, .seg button i .stp button okien CMHabits: ciaśniejsze niż w oknach Sportu
-export const ETYKIETA = cn(LBL, "leading-[14px]");
-export const SEGMENT = cn(SEG, "h-[34px] text-[13.3px]");
-export const KROK = "size-8 rounded-[8px] border-[#e4e4e7] p-0 text-base font-normal shadow-none hover:bg-[#f4f4f5]";
 const KWADRANS = "h-[34px] rounded-[8px] border-[#e4e4e7] px-0 text-xs font-normal text-[#52525b] shadow-none hover:bg-[#f4f4f5]";
 
 type Props = {
@@ -52,29 +49,25 @@ export function SleepDialog({ open, ...props }: Props) {
 function SleepForm({ onOpenChange, date: dataStartowa, logs, goalMin, clock, today }: Omit<Props, "open">) {
   const [date, setDate] = useState(dataStartowa);
   const zapisany = logs.find((l) => l.date === date);
-  const [sleptAt, setSleptAt] = useState(zapisany?.sleptAt ?? DOMYSLNE_ZASNIECIE);
-  const [wokeAt, setWokeAt] = useState(zapisany?.wokeAt ?? DOMYSLNA_POBUDKA);
-  const [feeling, setFeeling] = useState(zapisany?.feeling ?? null);
-  const [tags, setTags] = useState<string[]>(zapisany?.tags ?? []);
-  // null = stary wpis bez liczby pobudek: widać 0, ale zapis jej nie zmyśla
-  const [wakeups, setWakeups] = useState<number | null>(zapisany ? zapisany.wakeups : 0);
-  const [note, setNote] = useState(zapisany?.note ?? "");
+  // Niezapisane zmiany osobno dla każdej nocy, dopóki okno jest otwarte
+  const [szkice, setSzkice] = useState<Partial<Record<IsoDate, Wpis>>>({});
+  const wpis: Wpis = szkice[date] ?? zapisany ?? NOWY_WPIS;
+  const { sleptAt, wokeAt, feeling, tags, wakeups, note } = wpis;
+  const zmien = (z: Partial<Wpis>) => setSzkice((s) => ({ ...s, [date]: { ...wpis, ...z } }));
+  // Błąd godzin jest ogłaszany dopiero po próbie zapisu, nie w trakcie pisania
+  const [proba, setProba] = useState(false);
   const [blad, setBlad] = useState("");
   const { pending, zapisz: wyslij } = useSave();
   const undoToast = useUndoToast();
 
-  // Noc z wpisem ładuje jego wartości; noc bez wpisu zachowuje to, co wpisał użytkownik, ale nie wartości innej zapisanej nocy
+  // Każda noc pokazuje swój szkic albo zapisany wpis. Między nocami bez wpisu wpisane wartości przechodzą dalej
+  // (poprawka źle wybranej nocy), o ile nowa noc nie ma własnego szkicu.
   function zmienDate(nowa: IsoDate) {
+    const szkic = szkice[date];
+    if (szkic && !zapisany && !szkice[nowa] && !logs.some((l) => l.date === nowa)) setSzkice({ ...szkice, [nowa]: szkic });
     setDate(nowa);
     setBlad("");
-    const wpis = logs.find((l) => l.date === nowa);
-    if (!wpis && !zapisany) return;
-    setSleptAt(wpis?.sleptAt ?? DOMYSLNE_ZASNIECIE);
-    setWokeAt(wpis?.wokeAt ?? DOMYSLNA_POBUDKA);
-    setFeeling(wpis?.feeling ?? null);
-    setTags(wpis?.tags ?? []);
-    setWakeups(wpis ? wpis.wakeups : 0);
-    setNote(wpis?.note ?? "");
+    setProba(false);
   }
 
   const noce = [today, addDays(today, -1), addDays(today, -2)];
@@ -95,16 +88,17 @@ function SleepForm({ onOpenChange, date: dataStartowa, logs, goalMin, clock, tod
   const koniec = noce.indexOf(date) < 3 ? today : date;
   const siedem = [6, 5, 4, 3, 2, 1, 0].map((n) => {
     const d = addDays(koniec, -n);
-    const wpis = logs.find((l) => l.date === d);
-    return { d, m: d === date ? minuty : wpis ? sleepMinutes(wpis.sleptAt, wpis.wokeAt) : null };
+    const l = logs.find((x) => x.date === d);
+    return { d, m: d === date ? minuty : l ? sleepMinutes(l.sleptAt, l.wokeAt) : null };
   });
 
   const pola = [
-    { etykieta: "Zaśnięcie", tekst: sleptAt, min: zasniecie, ustaw: setSleptAt },
-    { etykieta: "Pobudka", tekst: wokeAt, min: pobudka, ustaw: setWokeAt },
+    { etykieta: "Zaśnięcie", tekst: sleptAt, min: zasniecie, ustaw: (t: string) => zmien({ sleptAt: t }) },
+    { etykieta: "Pobudka", tekst: wokeAt, min: pobudka, ustaw: (t: string) => zmien({ wokeAt: t }) },
   ];
 
   async function zapisz() {
+    setProba(true);
     if (zasniecie === null || pobudka === null || minuty === null)
       return document.getElementById(zasniecie === null ? "sen-Zaśnięcie" : "sen-Pobudka")?.focus();
     setBlad("");
@@ -115,7 +109,7 @@ function SleepForm({ onOpenChange, date: dataStartowa, logs, goalMin, clock, tod
         wokeAt: hhmm(pobudka),
         feeling,
         tags,
-        note: note.trim() === "" ? null : note,
+        note: note?.trim() ? note : null,
         wakeups,
       }),
     );
@@ -185,7 +179,10 @@ function SleepForm({ onOpenChange, date: dataStartowa, logs, goalMin, clock, tod
                   autoComplete="off"
                   value={p.tekst}
                   aria-invalid={p.min === null}
-                  onChange={(e) => p.ustaw(e.target.value)}
+                  onChange={(e) => {
+                    setProba(false);
+                    p.ustaw(e.target.value);
+                  }}
                 />
                 <Button
                   variant="outline"
@@ -200,7 +197,8 @@ function SleepForm({ onOpenChange, date: dataStartowa, logs, goalMin, clock, tod
             </div>
           ))}
           {bladGodzin && (
-            <span role="alert" className={FERR}>
+            // Nowy element po próbie, bo czytnik ogłasza alert tylko przy wstawieniu
+            <span key={proba ? "alert" : "opis"} role={proba ? "alert" : undefined} className={FERR}>
               {bladGodzin}
             </span>
           )}
@@ -271,7 +269,7 @@ function SleepForm({ onOpenChange, date: dataStartowa, logs, goalMin, clock, tod
           aria-label="Samopoczucie"
           // Drugi klik zdejmuje wybór: samopoczucie jest opcjonalne
           value={feeling === null ? "" : String(feeling)}
-          onValueChange={(v) => setFeeling(v ? Number(v) : null)}
+          onValueChange={(v) => zmien({ feeling: v ? Number(v) : null })}
           className="grid w-full grid-cols-5"
         >
           {SAMOPOCZUCIE.map((etykieta, i) => (
@@ -287,7 +285,7 @@ function SleepForm({ onOpenChange, date: dataStartowa, logs, goalMin, clock, tod
           <span className={ETYKIETA}>
             Co mogło wpłynąć <span className="text-[#52525b]">kilka naraz</span>
           </span>
-          <ToggleGroup type="multiple" aria-label="Co mogło wpłynąć" value={tags} onValueChange={setTags} spacing={1.5} className="flex-wrap">
+          <ToggleGroup type="multiple" aria-label="Co mogło wpłynąć" value={tags} onValueChange={(v) => zmien({ tags: v })} spacing={1.5} className="flex-wrap">
             {SLEEP_TAGS.map((t) => (
               <ToggleGroupItem key={t} value={t} className={CHIP}>
                 {TAG_LABELS[t]}
@@ -298,13 +296,13 @@ function SleepForm({ onOpenChange, date: dataStartowa, logs, goalMin, clock, tod
         <div className={FLD}>
           <span className={ETYKIETA}>Pobudki w nocy</span>
           <div role="group" aria-label="Pobudki w nocy" className="flex items-center gap-2.5">
-            <Button variant="outline" aria-label="Mniej" className={KROK} onClick={() => setWakeups(Math.max(0, (wakeups ?? 0) - 1))}>
+            <Button variant="outline" aria-label="Mniej" className={KROK} onClick={() => zmien({ wakeups: Math.max(0, (wakeups ?? 0) - 1) })}>
               −
             </Button>
             <b aria-live="polite" className="min-w-[18px] text-center font-mono text-base font-semibold tabular-nums">
               {wakeups ?? 0}
             </b>
-            <Button variant="outline" aria-label="Więcej" className={KROK} onClick={() => setWakeups(Math.min(9, (wakeups ?? 0) + 1))}>
+            <Button variant="outline" aria-label="Więcej" className={KROK} onClick={() => zmien({ wakeups: Math.min(9, (wakeups ?? 0) + 1) })}>
               +
             </Button>
           </div>
@@ -320,8 +318,8 @@ function SleepForm({ onOpenChange, date: dataStartowa, logs, goalMin, clock, tod
           placeholder="np. sąsiedzi, późna kawa, sen o egzaminie"
           autoComplete="off"
           maxLength={1000}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
+          value={note ?? ""}
+          onChange={(e) => zmien({ note: e.target.value })}
         />
       </label>
     </SportDialog>

@@ -123,7 +123,9 @@ describe("HabitDialog", () => {
     const dzis = screen.getByRole("switch", { name: "Pokazuj na ekranie Dziś" });
     await u.click(dzis);
     expect(dzis).not.toBeChecked();
-    expect(screen.getByText(/jest już 5 z 5/)).toBeInTheDocument();
+    // Zablokowany nadal przyjmuje fokus i wyjaśnia dlaczego
+    expect(dzis).toHaveFocus();
+    expect(dzis).toHaveAccessibleDescription(/jest już 5 z 5/);
     await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
     expect(akcje.createHabit.mock.calls[0][0].showOnToday).toBe(false);
   });
@@ -200,6 +202,18 @@ describe("HabitDialog", () => {
     expect(screen.getByRole("button", { name: "Więcej" })).toBeDisabled();
     await u.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
     expect(akcje.updateHabit.mock.calls[0][1].schedule.timesPerWeek).toBe(7);
+  });
+
+  it("nawyk z archiwum: harmonogramu nie da się zmienić, a blok tak", async () => {
+    const { u } = wyrenderuj({
+      habit: { ...NAWYK, schedules: [...NAWYK.schedules, { validFrom: "2026-11-10", type: "paused", weekdays: [], timesPerWeek: null }] },
+    });
+    for (const d of [...screen.getAllByRole("button", { name: /^(poniedziałek|niedziela)$/ }), screen.getByRole("radio", { name: "Codziennie" })])
+      expect(d).toBeDisabled();
+    expect(screen.getByText(/po przywróceniu/)).toBeInTheDocument();
+    await u.click(screen.getByRole("radio", { name: /Wieczór/ }));
+    await u.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(akcje.updateHabit.mock.calls[0][1]).toMatchObject({ schedule: { type: "weekdays", weekdays: [1, 3, 5] }, blockId: "b2" });
   });
 
   it("w trakcie zapisu nie da się zapisać drugi raz ani zamknąć, a błąd zostaje w oknie", async () => {

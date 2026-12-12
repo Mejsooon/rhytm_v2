@@ -10,7 +10,7 @@ import {
 } from "./model";
 
 // Skróty dni tygodnia: indeks 0 = pn (1) … 6 = nd (7)
-const SKROTY_DNI = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
+export const SKROTY_DNI = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
 
 // „codziennie”, „pn, śr, pt, nd”, „4× w tygodniu”
 export function describeSchedule(v: ScheduleVersion): string {

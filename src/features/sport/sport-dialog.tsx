@@ -2,7 +2,7 @@
 
 // Wspólne części okien Sportu (CMSport .dlg): rama, pole daty z kalendarzykiem, skala trudności, wiersz przełącznika
 // i toast z „Cofnij”.
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarIcon } from "lucide-react";
 import { Dialog as DialogPrimitive, Popover as PopoverPrimitive } from "radix-ui";
@@ -27,6 +27,10 @@ export const POLE =
 export const FERR = "m-0 text-xs leading-4 text-[#b42318]";
 export const FLD = "flex min-w-0 flex-col gap-1.5";
 export const SEG = "h-8 px-3 text-sm font-medium text-[#52525b] data-[state=on]:bg-black/[.06] data-[state=on]:text-[#18181b]";
+// Okna Nawyków (CMHabits): .lbl i .seg button ciaśniejsze niż w Sporcie, .stp button
+export const ETYKIETA = cn(LBL, "leading-[14px]");
+export const SEGMENT = cn(SEG, "h-[34px] text-[13.3px]");
+export const KROK = "size-8 rounded-[8px] border-[#e4e4e7] p-0 text-base font-normal shadow-none hover:bg-[#f4f4f5]";
 export const BTN = "h-9 border-black/10 bg-white px-4 hover:bg-[#f4f4f5] hover:text-foreground";
 
 // „Cofnij” woła serwer i odświeża ekran; bez `cofnij` sam komunikat
@@ -244,15 +248,24 @@ export function SwitchRow({
   label: string;
   hint: string;
   checked: boolean;
+  // Zablokowany zostaje w kolejności Tab, żeby czytnik ekranu odczytał z `hint`, dlaczego
   disabled?: boolean;
   onChange: (v: boolean) => void;
 }) {
+  const opis = useId();
   return (
-    <label className="flex w-full flex-none cursor-pointer items-center gap-2.5 rounded-[12px] border border-[#f0f0f2] bg-white px-3 py-2.5 hover:bg-[#fafafa] has-disabled:cursor-not-allowed">
-      <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} aria-label={label} />
+    <label className="flex w-full flex-none cursor-pointer items-center gap-2.5 rounded-[12px] border border-[#f0f0f2] bg-white px-3 py-2.5 hover:bg-[#fafafa] has-aria-disabled:cursor-not-allowed">
+      <Switch
+        checked={checked}
+        aria-disabled={disabled || undefined}
+        aria-describedby={opis}
+        onCheckedChange={disabled ? undefined : onChange}
+        aria-label={label}
+        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+      />
       <span>
         <b className="block text-[13px] leading-5 font-medium">{label}</b>
-        <span className="block text-xs leading-4 text-[#71717a]">{hint}</span>
+        <span id={opis} className="block text-xs leading-4 text-[#71717a]">{hint}</span>
       </span>
     </label>
   );
