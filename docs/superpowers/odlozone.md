@@ -540,3 +540,14 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - Statystyki biegu: podpisy osi i słupków cyframi mono zamiast Inter z makiety; karta odczytu niższa o 6 px.
 - Tytuły 44 px (Sport, Dziś, Kalendarz) są szersze niż w makietach: `DM_Sans` w `src/app/layout.tsx` nie ma osi `opsz`, której używa kanwa. Zmiana dotknie wszystkich ekranów naraz.
 - `chart`, `select`, `empty` i `contribution-graph` w `src/components/ui` nie mają użytkownika poza testem (sprzed Sportu).
+
+## Nawyki i sen (12.12, `feat/nawyki-data-design`)
+
+- `setHabitArchived`: gdy nawyk ma wersję harmonogramu z wczoraj i z dziś, archiwizacja nadpisuje wczorajszą dzisiejszą. Poprzedni stan oddaje tylko „Cofnij”.
+- `setHabitArchived`: zwykłe „Przywróć” w dniu archiwizacji zostawia dzisiejszą wersję harmonogramu z wczorajszą datą.
+- Edycja nawyku to kilka zapisów bez transakcji: po częściowym błędzie i ponowieniu „Cofnij” oddaje stan w połowie zmieniony.
+- Limit 5 nawyków na Dziś nie jest atomowy: dwa zapisy naraz mogą dać 6.
+- Okno nawyku otwarte z Dziś nie proponuje serii bloków, która zaczyna się po wczytanym zakresie dni. W Nawykach ją widać.
+- Zapytania o harmonogramy i powiązania na liście nawyków nie są stronicowane (limit 1000 wierszy); szczegóły mają już osobne zapytanie.
+- Trzy drobne różnice od makiety: strzałka dymka w odczycie jest na środku, kwadraty „Ostatnie 7 dni” są ok. 2,5 px niżej, zakładki historii ucinają długie nazwy.
+- `CMHabitDetail` (makieta): najechanie na słupek tygodnia psuje ekran makiety; dymek odtworzony ze stylów.
