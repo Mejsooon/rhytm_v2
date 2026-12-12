@@ -143,7 +143,7 @@ export function HabitHeatmap({
                     key={d.date}
                     onMouseEnter={() => setNajechany(d.date)}
                     className={cn(
-                      "aspect-square rounded-[3px] transition-[scale] duration-100 hover:scale-[1.3] hover:outline-[1.5px] hover:outline-[#18181b]",
+                      "aspect-square max-h-7 w-full rounded-[3px] transition-[scale] duration-100 hover:scale-[1.3] hover:outline-[1.5px] hover:outline-[#18181b]",
                       d.level !== null ? POZIOMY[d.level] : d.date <= today && "shadow-[inset_0_0_0_1px_rgba(0,0,0,.08)]",
                     )}
                   />

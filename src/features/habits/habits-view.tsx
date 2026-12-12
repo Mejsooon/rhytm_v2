@@ -227,7 +227,7 @@ export function HabitsView({
           }
         />
 
-        <div className="box-border flex w-full max-w-[1240px] flex-col gap-4 px-7 pt-6 pb-10">
+        <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
           <div className={cn("flex flex-wrap items-end justify-between gap-4", WEJSCIE)}>
             <div>
               <span className="kk">

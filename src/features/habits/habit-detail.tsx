@@ -287,7 +287,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
         </div>
       </header>
 
-      <div className="box-border flex w-full max-w-[1240px] flex-col gap-4 px-7 pt-6 pb-10">
+      <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
         <div className={cn("mb-4 flex items-end justify-between gap-4", WEJSCIE)}>
           <div className="min-w-0">
             <span className="kk inline-flex items-center gap-2">
