@@ -157,7 +157,8 @@ export function DateField({
   max,
   invalid = false,
 }: {
-  value: IsoDate;
+  // null = jeszcze nie wybrana
+  value: IsoDate | null;
   onChange: (d: IsoDate) => void;
   today: IsoDate;
   weekStart: "mon" | "sun";
@@ -171,7 +172,8 @@ export function DateField({
   const [otwarty, setOtwarty] = useState(false);
   const data = (d: IsoDate) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8)));
   // Rok tylko wtedy, gdy nie jest bieżący
-  const napis = `${dataKrotko(value)}${value.slice(0, 4) === today.slice(0, 4) ? "" : `.${value.slice(0, 4)}`}`;
+  const napis =
+    value === null ? "Wybierz" : `${dataKrotko(value)}${value.slice(0, 4) === today.slice(0, 4) ? "" : `.${value.slice(0, 4)}`}`;
   function wybierz(d: IsoDate) {
     onChange(d);
     setOtwarty(false);
@@ -194,8 +196,8 @@ export function DateField({
         <Calendar
           mode="single"
           required
-          selected={data(value)}
-          defaultMonth={data(value)}
+          selected={value === null ? undefined : data(value)}
+          defaultMonth={data(value ?? min ?? today)}
           today={data(today)}
           weekStartsOn={weekStart === "sun" ? 0 : 1}
           disabled={[...(min ? [{ before: data(min) }] : []), ...(max ? [{ after: data(max) }] : [])]}

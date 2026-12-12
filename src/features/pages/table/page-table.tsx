@@ -73,17 +73,6 @@ const RAMKA = "min-w-0 rounded-xl bg-white border border-black/[.08]";
 const RAMKA_PRZEWIJANA =
   "overflow-x-auto overflow-y-hidden rounded-t-xl [scrollbar-color:rgba(0,0,0,.2)_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-white [&::-webkit-scrollbar-thumb]:bg-black/[.18] [&::-webkit-scrollbar-thumb:hover]:bg-black/30 [&::-webkit-scrollbar-track]:bg-transparent";
 
-// Własny układ webu zamiast tabeli (Subskrypcje: widok „Karty”); tabela zostaje zamontowana, ale ukryta
-export type WebTableApi = {
-  fields: PageField[];
-  // Wszystkie żywe wiersze, bez filtrów
-  allRows: PageRow[];
-  readOnly: boolean;
-  updateCell: (row: PageRow, field: PageField, value: unknown) => Promise<boolean>;
-  patchField: (field: PageField, patch: { config?: PageField["config"] }) => Promise<boolean>;
-  exportCsv: () => void;
-};
-
 // Przycisk akcji wiersza (.row-del): widoczny po najechaniu na wiersz i przy fokusie w wierszu;
 // „pointer-events-auto” przebija regułę wiersza z [&_button]
 const AKCJA_WIERSZA =
@@ -124,9 +113,6 @@ export function PageTable({
   module,
   templateKey = null,
   newRowRef,
-  addRowRef,
-  importRef,
-  renderWeb,
   title,
   onImportCsv,
   onExportCsv,
@@ -139,12 +125,6 @@ export function PageTable({
   templateKey?: TemplateKey | "passwords" | null;
   // Przycisk główny w nagłówku strony („Dodaj książkę”): tabela wpisuje tu funkcję dodającą wiersz jak „Nowy wiersz”
   newRowRef?: React.RefObject<(() => void) | null>;
-  // Okno w nagłówku strony („Dodaj subskrypcję”): dodaje wiersz z gotowymi wartościami; true = zapisany
-  addRowRef?: React.RefObject<((values: Record<string, unknown>) => Promise<boolean>) | null>;
-  // „Importuj z CSV” w nagłówku strony otwiera okno importu tabeli
-  importRef?: React.RefObject<(() => void) | null>;
-  // Własny układ webu zamiast zakładek, paska i tabeli (Subskrypcje: „Karty”)
-  renderWeb?: (api: WebTableApi) => React.ReactNode;
   // Tytuł strony: nazwa pobieranego pliku CSV i tabeli w oknie importu (bez niego: nazwa tabeli)
   title?: string;
   // Własna obsługa CSV zamiast wbudowanej (import: okno „Importuj z CSV”, eksport: pobranie pliku)
@@ -604,14 +584,6 @@ export function PageTable({
       newRowRef.current = null;
     };
   });
-  React.useEffect(() => {
-    if (addRowRef) addRowRef.current = tylkoOdczyt ? null : async (values) => (await store.addRowInline(values)) !== null;
-    if (importRef) importRef.current = importujCsv ?? null;
-    return () => {
-      if (addRowRef) addRowRef.current = null;
-      if (importRef) importRef.current = null;
-    };
-  });
 
   const edytowany = editing?.rowId ? rows.find((r) => r.id === editing.rowId) : undefined;
   const tytulowe = fields.find((f) => f.isTitle);
@@ -672,16 +644,6 @@ export function PageTable({
   return (
     <>
       <div className="flex min-w-0 flex-col gap-3">
-        {renderWeb?.({
-          fields,
-          allRows: zywe,
-          readOnly: tylkoOdczyt,
-          updateCell: store.updateCell,
-          patchField: store.patchField,
-          exportCsv: eksportujCsv,
-        })}
-        {/* Przy własnym układzie webu tabela zostaje zamontowana (okna i stan), ale ukryta */}
-        <div hidden={renderWeb !== undefined} className="contents">
         {kafelki.length > 0 && (
           <KpiStrip
             items={kafelki}
@@ -1378,7 +1340,6 @@ export function PageTable({
             onClear={() => setZaznaczone([])}
           />
         )}
-        </div>
 
         {zmianaTypu && (
           <TypeChangeDialog

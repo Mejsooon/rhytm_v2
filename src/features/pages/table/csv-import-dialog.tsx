@@ -36,6 +36,7 @@ export function CsvImportDialog({
   tableName,
   fields,
   rows,
+  allowNewFields = true,
   onImported,
 }: {
   open: boolean;
@@ -45,6 +46,8 @@ export function CsvImportDialog({
   fields: PageField[];
   // Wiersze już w tabeli (do pomijania duplikatów po tytule)
   rows: PageRow[];
+  // false: kolumny pliku bez dopasowania są „Nie importuj”, a nowych pól nie da się utworzyć (Pieniądze)
+  allowNewFields?: boolean;
   // Wywoływane zaraz po udanym zapisie (odświeżenie danych tabeli)
   onImported: () => void;
 }) {
@@ -80,7 +83,9 @@ export function CsvImportDialog({
     setNazwaPliku(plik.name);
     setNaglowek(wynik.header);
     setWiersze(wynik.rows);
-    setMapowanie(suggestMapping(wynik.header, fields));
+    setMapowanie(
+      suggestMapping(wynik.header, fields).map((m) => (!allowNewFields && m.target.kind === "new" ? { ...m, target: { kind: "skip" } } : m)),
+    );
     setKrok(2);
   }
 
@@ -317,13 +322,15 @@ export function CsvImportDialog({
                             </option>
                           ))}
                       </optgroup>
-                      <optgroup label="Nowe pole">
-                        {TYPY_NOWEGO.map((t) => (
-                          <option key={t} value={`new:${t}`}>
-                            Nowe pole · {FIELD_TYPE_META[t].label}
-                          </option>
-                        ))}
-                      </optgroup>
+                      {allowNewFields && (
+                        <optgroup label="Nowe pole">
+                          {TYPY_NOWEGO.map((t) => (
+                            <option key={t} value={`new:${t}`}>
+                              Nowe pole · {FIELD_TYPE_META[t].label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
                       <option value="skip">Nie importuj</option>
                     </select>
                     <ChevronDown size={14} aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2" />

@@ -770,14 +770,19 @@ async function zapiszOdnowieniaPrzed(
     .eq("page_blocks.pages.template_key", "subscriptions")
     .limit(1);
   if (error) return false;
-  if ((data ?? []).length === 0) return true;
+  return (data ?? []).length === 0 || zapiszOdnowienia(supabase, userId);
+}
+
+// Zaległe odnowienia sprzed zmiany w module Pieniądze; false = nie udało się, więc bez zmiany
+async function zapiszOdnowienia(supabase: Awaited<ReturnType<typeof createClient>>, userId: string): Promise<boolean> {
   const { data: profil, error: bladProfilu } = await supabase
     .from("profiles")
     .select("timezone")
     .eq("user_id", userId)
     .maybeSingle();
   if (bladProfilu) return false;
-  // Zapisane odnowienia i przywrócona subskrypcja zmieniają oba ekrany Pieniędzy
+  // Zapisane odnowienia i zmieniona lista zmieniają oba ekrany Pieniędzy i licznik w pasku bocznym
+  revalidatePath("/", "layout");
   revalidatePath("/pieniadze");
   revalidatePath("/pieniadze/subskrypcje");
   return (await syncRenewals(supabase, userId, todayIso(safeTimezone(profil?.timezone)))).ok;
@@ -1052,6 +1057,11 @@ export async function importCsvRows(
     .select("id, name, type, config, position, is_title")
     .eq("block_id", blockId);
   if (bladPol) return { ok: false, message: BLAD_ZAPISU };
+
+  // Subskrypcje: zaległe odnowienia zapisują się przed importem, inaczej objęłyby też zaimportowane wiersze
+  if (strona.is_system && strona.template_key === "subscriptions" && !(await zapiszOdnowienia(supabase, user.id))) {
+    return { ok: false, message: BLAD_ZAPISU };
+  }
 
   const pola: PageField[] = [];
   const kluczePol: string[] = [];

@@ -152,6 +152,16 @@ export function subscriptionFields(fields: PageField[]) {
   };
 }
 
+export const initials = (name: string) =>
+  name
+    .replace(/[^A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9 ]/g, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0])
+    .join("")
+    .toUpperCase() || "?";
+
 export function readSubscriptions(fields: PageField[], rows: SubscriptionRow[], today: IsoDate, timezone: string): Subscription[] {
   const { tytul, kwota, odnowienie, kategoria } = subscriptionFields(fields);
 
@@ -172,15 +182,7 @@ export function readSubscriptions(fields: PageField[], rows: SubscriptionRow[], 
       return {
         rowId: r.id,
         name,
-        initials:
-          name
-            .replace(/[^A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9 ]/g, "")
-            .split(/\s+/)
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((s) => s[0])
-            .join("")
-            .toUpperCase() || "?",
+        initials: initials(name),
         kind: { id: opcja?.id ?? null, label: opcja?.label ?? "Inne" },
         price: grosze > 0 ? grosze : null,
         cycle,

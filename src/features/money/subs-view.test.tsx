@@ -11,6 +11,8 @@ const { router, toast, akcje, restoreRow, saveCalendarSettings } = vi.hoisted(()
     undoSubscription: vi.fn(),
     deleteSubscription: vi.fn(),
     setTodayRenewals: vi.fn(),
+    addSubscription: vi.fn(),
+    updateSubscription: vi.fn(),
   },
   restoreRow: vi.fn(),
   saveCalendarSettings: vi.fn(),
@@ -18,7 +20,7 @@ const { router, toast, akcje, restoreRow, saveCalendarSettings } = vi.hoisted(()
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./subscription-actions", () => akcje);
-vi.mock("@/features/pages/actions", () => ({ restoreRow }));
+vi.mock("@/features/pages/actions", () => ({ restoreRow, importCsvRows: vi.fn() }));
 vi.mock("@/features/calendar/settings-actions", () => ({ saveCalendarSettings }));
 
 import { MonthSide } from "./month-side";
@@ -171,4 +173,18 @@ it("przełącznik Kalendarza zmienia się od razu, a błąd go cofa", async () =
   await act(async () => odpowiedz({ ok: false, message: "Błąd" }));
   await waitFor(() => expect(przelacznik).toBeChecked());
   expect(toast.error).toHaveBeenCalledWith("Błąd");
+});
+
+it("Edytuj otwiera okno z tą subskrypcją, a dodana wraca na zakładkę Wszystkie", async () => {
+  akcje.addSubscription.mockResolvedValue({ ok: true, id: "nowa" });
+  const user = otworz();
+  await zMenu(user, "Spotify", "Edytuj");
+  expect(screen.getByLabelText("Nazwa")).toHaveValue("Spotify");
+  await user.click(screen.getByRole("button", { name: "Anuluj" }));
+  await user.click(screen.getByRole("tab", { name: /^Wstrzymane/ }));
+  await user.click(screen.getByRole("button", { name: "Dodaj subskrypcję" }));
+  await user.type(screen.getByLabelText("Nazwa"), "HBO");
+  await user.type(screen.getByLabelText("Cena"), "30{Enter}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(nazwy()).toHaveLength(13);
 });

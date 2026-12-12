@@ -3,6 +3,7 @@
 // Ekran „Pieniądze / subskrypcje” (CMMoneySubs): odczyt sześciu liczb, podział na rodzaje, lista i prawa kolumna.
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Ellipsis, Plus, Upload } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { restoreRow } from "@/features/pages/actions";
+import { CsvImportDialog } from "@/features/pages/table/csv-import-dialog";
 import { plPlural } from "@/features/sport/model";
 import { BLAD_ZAPISU, BTN, FERR, SportDialog, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { monthBounds } from "@/features/today/model";
@@ -24,6 +26,7 @@ import { dzienMies, formatZl, monthStats, subsLead, subsReadout, type MoneyData 
 import { MoneyReadouts, ViewSwitch } from "./readouts";
 import { BEZ_FILTRA, SubsList, type SubsWidok } from "./subs-list";
 import { SubsSide } from "./subs-side";
+import { SubscriptionDialog } from "./subscription-dialog";
 import { deleteSubscription, setSubscriptionActive, setSubscriptionRemind, undoSubscription } from "./subscription-actions";
 import { SUB_KINDS, subscriptionFields, subsTotals, type Subscription } from "./subscriptions";
 
@@ -37,16 +40,9 @@ const POZYCJA = "rounded-lg px-2 py-1.5 text-[13px] leading-5 font-medium text-f
 export function SubsView({
   data,
   initialView,
-  onAdd,
-  onImport,
-  onEdit,
 }: {
   data: MoneyData;
   initialView: SubsWidok;
-  // Bez tych funkcji „Dodaj subskrypcję”, „Importuj z CSV” i „Edytuj” się nie pokazują
-  onAdd?: () => void;
-  onImport?: () => void;
-  onEdit?: (s: Subscription) => void;
 }) {
   const s = monthStats(data);
   const { subs } = data.subs;
@@ -54,6 +50,10 @@ export function SubsView({
   const [filtr, setFiltr] = useState(BEZ_FILTRA);
   const [widok, setWidok] = useState(initialView);
   const [usuwana, setUsuwana] = useState<Subscription | null>(null);
+  // „nowa” albo edytowana subskrypcja
+  const [okno, setOkno] = useState<Subscription | "nowa" | null>(null);
+  const [importCsv, setImportCsv] = useState(false);
+  const router = useRouter();
   const undoToast = useUndoToast();
 
   // Rodzaje z pola strony, a spoza niego tylko te, które mają subskrypcje („Inne”)
@@ -95,11 +95,9 @@ export function SubsView({
         sideOffset={6}
         className="flex w-[220px] flex-col gap-0.5 rounded-[12px] border-[#e4e4e7] p-1.5 shadow-[0_16px_40px_rgba(16,24,40,.16)] data-[state=closed]:pointer-events-none data-[state=open]:[animation:rh-mnin_.18s_cubic-bezier(.16,1,.3,1)_both]!"
       >
-        {onEdit && (
-          <DropdownMenuItem className={POZYCJA} onSelect={() => onEdit(x)}>
-            Edytuj
-          </DropdownMenuItem>
-        )}
+        <DropdownMenuItem className={POZYCJA} onSelect={() => setOkno(x)}>
+          Edytuj
+        </DropdownMenuItem>
         <DropdownMenuItem
           className={POZYCJA}
           onSelect={() =>
@@ -140,18 +138,14 @@ export function SubsView({
         webParentHref="/pieniadze"
         webAction={
           <>
-            {onImport && (
-              <Button variant="outline" className="gap-1.5 border-black/10 bg-white has-[>svg]:px-4" onClick={onImport}>
-                <Upload aria-hidden="true" className="size-[15px]" />
-                Importuj z CSV
-              </Button>
-            )}
-            {onAdd && (
-              <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={onAdd}>
-                <Plus aria-hidden="true" className="size-[15px]" />
-                Dodaj subskrypcję
-              </Button>
-            )}
+            <Button variant="outline" className="gap-1.5 border-black/10 bg-white has-[>svg]:px-4" onClick={() => setImportCsv(true)}>
+              <Upload aria-hidden="true" className="size-[15px]" />
+              Importuj z CSV
+            </Button>
+            <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => setOkno("nowa")}>
+              <Plus aria-hidden="true" className="size-[15px]" />
+              Dodaj subskrypcję
+            </Button>
           </>
         }
       />
@@ -293,6 +287,27 @@ export function SubsView({
       </div>
 
       {usuwana && <DeleteDialog sub={usuwana} onClose={() => setUsuwana(null)} />}
+      {okno && (
+        <SubscriptionDialog
+          data={data}
+          edit={okno === "nowa" ? undefined : okno}
+          onClose={() => setOkno(null)}
+          // Nową widać w „Wszystkie”, a nie np. we „Wstrzymane”
+          onAdded={() => setFiltr({ ...filtr, tab: "all" })}
+        />
+      )}
+      {importCsv && (
+        <CsvImportDialog
+          open
+          onOpenChange={(o) => !o && setImportCsv(false)}
+          blockId={data.subs.blockId}
+          tableName="Subskrypcje"
+          fields={data.subs.fields}
+          rows={data.subs.rows}
+          allowNewFields={false}
+          onImported={() => router.refresh()}
+        />
+      )}
     </div>
   );
 }

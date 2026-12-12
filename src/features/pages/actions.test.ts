@@ -750,6 +750,20 @@ describe("importCsvRows", () => {
     expect(tables.page_fields.insert).not.toHaveBeenCalled();
   });
 
+  it("import do subskrypcji: najpierw zaległe odnowienia, a nieudany zapis przerywa import", async () => {
+    tables.pages = fakeTable({ single: { is_system: true, template_key: "subscriptions" } });
+    tables.profiles = fakeTable({ single: { timezone: "Europe/Warsaw" } });
+    tables.page_fields = fakeTable({ data: pola });
+    syncRenewals.mockResolvedValue({ ok: false });
+    expect((await importCsvRows(BLOK, [], [{ [POLE_TYTUL]: "Netflix" }])).ok).toBe(false);
+    expect(tables.page_rows.insert).not.toHaveBeenCalled();
+
+    syncRenewals.mockResolvedValue({ ok: true });
+    expect((await importCsvRows(BLOK, [], [{ [POLE_TYTUL]: "Netflix" }])).ok).toBe(true);
+    expect(syncRenewals.mock.invocationCallOrder[1]).toBeLessThan(tables.page_rows.insert.mock.invocationCallOrder[0]);
+    expect(revalidatePath).toHaveBeenCalledWith("/pieniadze");
+  });
+
   it("odmawia, gdy blok lub strona jest w koszu", async () => {
     tables.page_blocks = fakeTable({ single: null });
     expect(await importCsvRows(BLOK, [], [{}])).toEqual({ ok: false, message: "Nie znaleziono bloku." });
