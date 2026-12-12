@@ -70,7 +70,35 @@ describe("odczyt pliku", () => {
     // Odrzucona płatność nie ma daty zakończenia
     const { rows, skipped } = odczytaj(`${revolut}Card Payment,Current,2026-11-04 10:00:00,2026-11-05 08:12:01,Lidl,-142.70,0.00,PLN,COMPLETED,10\nCard Payment,Current,2026-11-04 10:00:00,,Lidl,-142.70,0.00,PLN,REVERTED,`);
     expect(rows).toMatchObject([{ date: "2026-11-05", amount: -14270 }]);
-    expect(skipped).toMatchObject([{ reason: "brak daty" }]);
+    expect(skipped).toMatchObject([{ reason: "niezakończona" }]);
+  });
+
+  it("minus na końcu, nawias i WN to wydatek, MA i CR to wpływ, inny dopisek jest nieczytelny", () => {
+    const kwoty = (k: string[]) => odczytaj(`Data;Opis;Kwota;Waluta\n${k.map((x) => `05.11.2026;x;${x};PLN`).join("\n")}`);
+    const { rows, skipped } = kwoty(["12,50-", "12,50− PLN", "(12,50)", "(12,50) zł", "12,50 WN", "12,50 PLN DT", "-12,50 WN", "12,50 MA", "12,50 CR", "PLN 12,50", "$ 12,50", "12,50 EUR"]);
+    expect(rows.map((r) => r.amount)).toEqual([-1250, -1250, -1250, -1250, -1250, -1250, -1250, 1250, 1250, 1250]);
+    expect(skipped.map((s) => s.reason)).toEqual(["inna waluta ($)", "inna waluta (EUR)"]);
+    expect(kwoty(["12,50 XY", "(12,50", "12,50)", "-12,50 MA", "12,50 na 3"]).skipped.map((s) => s.reason)).toEqual(Array(5).fill("nieczytelna kwota"));
+  });
+
+  it("Revolut: opłata zmniejsza kwotę, a niezakończone odpadają", () => {
+    const { rows, skipped } = odczytaj(
+      [
+        "Rodzaj,Produkt,Data rozpoczęcia,Data zrealizowania,Opis,Kwota,Opłata,Waluta,Stan,Saldo",
+        "x,x,2026-11-04 10:00:00,2026-11-05 10:00:00,Bankomat,-100.00,2.50,PLN,ZAKOŃCZONO,1",
+        "x,x,2026-11-04 10:00:00,2026-11-05 10:00:00,Wpłata,50.00,1.00,PLN,Zrealizowana,1",
+        "x,x,2026-11-04 10:00:00,2026-11-05 10:00:00,Plan,0.00,9.99,PLN,COMPLETED,1",
+        "x,x,2026-11-04 10:00:00,2026-11-05 10:00:00,Bez opłaty,-3.00,,PLN,COMPLETED,1",
+        "x,x,2026-11-04 10:00:00,2026-11-05 10:00:00,Hotel,-80.00,0.00,PLN,PENDING,1",
+        "x,x,2026-11-04 10:00:00,2026-11-05 10:00:00,Dziwna,-80.00,abc,PLN,COMPLETED,1",
+      ].join("\n"),
+    );
+    expect(rows.map((r) => r.key)).toEqual(["2026-11-05|-10250|bankomat", "2026-11-05|4900|wpłata", "2026-11-05|-999|plan", "2026-11-05|-300|bez opłaty"]);
+    expect(skipped.map((s) => [s.description, s.reason])).toEqual([["Hotel", "niezakończona"], ["Dziwna", "nieczytelna opłata"]]);
+  });
+
+  it("cudzysłów w środku opisu nie połyka następnych wierszy", () => {
+    expect(odczytaj('Data;Opis;Kwota\n05.11.2026;Rura 5" sklep;-10\n06.11.2026;Lidl;-20').rows.map((r) => [r.description, r.amount])).toEqual([['Rura 5" sklep', -1000], ["Lidl", -2000]]);
   });
 
   it("zwykły plik bez tabeli wyciągu nie jest rozpoznany", () => {

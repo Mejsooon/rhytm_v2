@@ -79,10 +79,23 @@ export async function loadKnown(from: IsoDate, to: IsoDate): Promise<{ ok: true;
 export async function importStatement(
   accountId: string,
   rows: (ImportRow & { categoryId: string | null; transferAccountId: string | null })[],
+  // Losuje go okno raz na podgląd: ponowiony zapis po zgubionej odpowiedzi nie dubluje wierszy
+  importId: string,
 ): Promise<ActionResult & { importId?: string; count?: number }> {
   const { supabase, userId } = await zaloguj();
   const parsed = importRowsSchema.safeParse(rows);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
+  if (!idSchema.safeParse(importId).success) return { ok: false, message: BLAD_ZAPISU };
+  const { count: juzZapisane, error: bladSprawdzenia } = await supabase
+    .from("money_transactions")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("import_id", importId);
+  if (bladSprawdzenia) return { ok: false, message: BLAD_ZAPISU };
+  if (juzZapisane) {
+    odswiez();
+    return { ok: true, importId, count: juzZapisane };
+  }
   const [profil, konta, kategorie] = await Promise.all([
     supabase.from("profiles").select("timezone").eq("user_id", userId).maybeSingle(),
     supabase.from("money_accounts").select("id").eq("user_id", userId).is("archived_at", null).is("deleted_at", null),
@@ -103,7 +116,6 @@ export async function importStatement(
   const odnowienia = await syncRenewals(supabase, userId, dzis).catch(() => ({ ok: false }));
   if (!odnowienia.ok) return { ok: false, message: BLAD_ZAPISU };
 
-  const importId = crypto.randomUUID();
   const { error } = await supabase.from("money_transactions").insert(
     parsed.data.map((w) => {
       const drugie = w.transferAccountId;

@@ -79,31 +79,55 @@ export const opisKey = (opis: string) => bezSpacji(opis).toLowerCase();
 // Oryginalne dane z banku: po nich poznajemy powtórzenie, nawet gdy transakcja ma już inny opis
 export const rowKey = (date: IsoDate, amount: number, description: string) => `${date}|${amount}|${opisKey(description)}`;
 
+// „−1 234,56”, „-12,50 PLN”, „1.234,56”, „1,234.56”, „12,50-”, „(12,50)”, „12,50 WN”: kwota ze znakiem i dopisane waluty.
+// null = nieczytelna: nieznany dopisek albo sprzeczne znaki
+function odczytajKwote(tekst: string): { gr: number | null; waluty: string[] } {
+  const m = /^(\D*?)(\d(?:[\d\s.,]*\d)?)(\D*)$/.exec(tekst);
+  if (!m) return { gr: null, waluty: [] };
+  const waluty: string[] = [];
+  let [minus, plus, nieznane] = [false, false, m[1].includes("(") !== m[3].includes(")")];
+  for (const [znak] of `${m[1]} ${m[3]}`.matchAll(/[+\-−–()]|[^\s+\-−–()]+/g)) {
+    if (/^([\-−–()]|wn|dt)$/i.test(znak)) minus = true;
+    else if (/^(\+|ma|cr)$/i.test(znak)) plus = true;
+    else if (/^[a-z]{3}$/i.test(znak) || Object.values(SYMBOLE).includes(znak.toLowerCase())) waluty.push(znak);
+    else nieznane = true;
+  }
+  // Z dwóch znaków pierwszy dzieli tysiące
+  const cyfry = m[2].lastIndexOf(".") < m[2].lastIndexOf(",") ? m[2].replace(/\.(?=.*,)/g, "") : m[2].replace(/,(?=.*\.)/g, "");
+  const gr = nieznane || (minus && plus) ? null : parseAmount(cyfry);
+  return { gr: gr !== null && minus ? 0 - gr : gr, waluty };
+}
+
 // Wiersze pliku według wybranych kolumn; currency to symbol z profilu
 export function toImportRows(s: Statement, kolumny: Columns, today: IsoDate, currency: string): { rows: ImportRow[]; skipped: SkippedRow[] } {
   // Waluta stoi zwykle zaraz za kwotą
   const waluty = s.header.flatMap((n, i) => (/^#?(waluta|currency)\b/i.test(n.trim()) ? [i] : []));
   const kolumnaWaluty = waluty.find((i) => i > kolumny.amount) ?? waluty[0] ?? -1;
+  // Revolut: opłata osobno od kwoty i stan płatności
+  const kolumnaOplaty = s.header.findIndex((n) => /^(fee|opłata)$/i.test(n.trim()));
+  const kolumnaStanu = s.header.findIndex((n) => /^(state|stan)$/i.test(n.trim()));
 
   const rows: ImportRow[] = [];
   const skipped: SkippedRow[] = [];
   for (const w of s.rows) {
     const [data, opis, kwota] = [kolumny.date, kolumny.description, kolumny.amount].map((i) => bezSpacji(w[i] ?? ""));
     const date = parseStatementDate(data);
-    // „−1 234,56”, „-12,50 PLN”, „1.234,56”, „1,234.56”: waluta (do 3 znaków) osobno, a z dwóch znaków pierwszy dzieli tysiące
-    const m = /^([^\d\s.,+\-−–]{0,3}) ?([+\-−–]?)([\d\s.,]+?) ?([^\d\s.,]{0,3})$/.exec(kwota);
-    const cyfry = m ? (m[3].lastIndexOf(".") < m[3].lastIndexOf(",") ? m[3].replace(/\.(?=.*,)/g, "") : m[3].replace(/,(?=.*\.)/g, "")) : "";
-    const gr = m ? parseAmount(`${m[2] && m[2] !== "+" ? "-" : ""}${cyfry}`) : null;
-    const waluta = (w[kolumnaWaluty] ?? "").trim() || m?.[1] || m?.[4] || "";
+    const { gr: zPliku, waluty: dopisane } = odczytajKwote(kwota);
+    const tekstOplaty = bezSpacji(w[kolumnaOplaty] ?? "");
+    const oplata = tekstOplaty === "" ? 0 : odczytajKwote(tekstOplaty).gr;
+    const gr = zPliku === null || oplata === null ? null : zPliku - oplata;
+    const obca = [(w[kolumnaWaluty] ?? "").trim(), ...dopisane].find((x) => x !== "" && (SYMBOLE[x.toUpperCase()] ?? x.toLowerCase()) !== currency);
 
     const reason =
-      data === "" ? "brak daty"
+      kolumnaStanu >= 0 && !/^(completed|zakończono|zrealizowana)$/i.test((w[kolumnaStanu] ?? "").trim()) ? "niezakończona"
+      : data === "" ? "brak daty"
       : date === null ? "nieczytelna data"
       : date > today ? "data w przyszłości"
       : kwota === "" ? "brak kwoty"
+      : zPliku !== null && oplata === null ? "nieczytelna opłata"
       : gr === null || Math.abs(gr) > MAKS ? "nieczytelna kwota"
       : gr === 0 ? "kwota 0"
-      : waluta !== "" && (SYMBOLE[waluta.toUpperCase()] ?? waluta) !== currency ? `inna waluta (${waluta})`
+      : obca !== undefined ? `inna waluta (${obca})`
       : null;
     if (reason !== null || date === null || gr === null) {
       skipped.push({ date: data, description: opis, amount: kwota, reason: reason ?? "" });

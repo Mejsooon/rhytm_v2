@@ -17,7 +17,7 @@ import { rowKey } from "./statement";
 
 const BLAD = "Nie udało się zapisać. Spróbuj ponownie.";
 const uuid = (n: number) => `a1000000-0000-4000-8000-00000000000${n}`;
-const [KARTA, OSOBISTE, JEDZENIE, OBCE] = [1, 2, 3, 4].map(uuid);
+const [KARTA, OSOBISTE, JEDZENIE, OBCE, IMPORT] = [1, 2, 3, 4, 5].map(uuid);
 type Wiersz = Parameters<typeof importStatement>[1][number];
 const wiersz = (o: Partial<Wiersz> = {}): Wiersz => {
   const w = { date: "2026-11-16", amount: -1999, description: "Lidl", categoryId: JEDZENIE, transferAccountId: null, ...o };
@@ -52,10 +52,9 @@ describe("importStatement", () => {
       wiersz({ amount: 90000, description: "Stypendium" }),
       wiersz({ amount: -30000, description: "Na konto", transferAccountId: OSOBISTE }),
       wiersz({ amount: 30000, description: "Z konta", transferAccountId: OSOBISTE, categoryId: null }),
-    ]);
-    expect(w).toMatchObject({ ok: true, count: 4 });
-    const { importId } = w as { importId: string };
-    const wspolne = { user_id: "u1", date: "2026-11-16", income_other: false, import_id: importId };
+    ], IMPORT);
+    expect(w).toEqual({ ok: true, importId: IMPORT, count: 4 });
+    const wspolne = { user_id: "u1", date: "2026-11-16", income_other: false, import_id: IMPORT };
     expect(tabele.money_transactions.insert.mock.calls).toEqual([
       [
         [
@@ -90,18 +89,34 @@ describe("importStatement", () => {
       [wiersz({ transferAccountId: OBCE })],
       [wiersz({ categoryId: OBCE })],
     ];
-    for (const w of zle) expect([w.length, (await importStatement(KARTA, w)).ok]).toEqual([w.length, false]);
-    expect((await importStatement(OBCE, [wiersz()])).ok).toBe(false);
+    for (const w of zle) expect([w.length, (await importStatement(KARTA, w, IMPORT)).ok]).toEqual([w.length, false]);
+    expect((await importStatement(OBCE, [wiersz()], IMPORT)).ok).toBe(false);
     expect(tabele.money_transactions.insert).not.toHaveBeenCalled();
   });
 
   it("najpierw zapisuje odnowienia, a bez nich nic", async () => {
-    await importStatement(KARTA, [wiersz()]);
+    await importStatement(KARTA, [wiersz()], IMPORT);
     expect(syncRenewals).toHaveBeenCalledWith(expect.anything(), "u1", "2026-11-17");
     expect(syncRenewals.mock.invocationCallOrder[0]).toBeLessThan(tabele.money_transactions.insert.mock.invocationCallOrder[0]);
     tabele.money_transactions.insert.mockClear();
     syncRenewals.mockResolvedValue({ ok: false });
-    expect(await importStatement(KARTA, [wiersz()])).toEqual({ ok: false, message: BLAD });
+    expect(await importStatement(KARTA, [wiersz()], IMPORT)).toEqual({ ok: false, message: BLAD });
+    expect(tabele.money_transactions.insert).not.toHaveBeenCalled();
+  });
+
+  it("ponowny zapis tego samego podglądu nic nie dopisuje", async () => {
+    tabele.money_transactions = fakeTable({ count: 2 });
+    expect(await importStatement(KARTA, [wiersz()], IMPORT)).toEqual({ ok: true, importId: IMPORT, count: 2 });
+    expect(tabele.money_transactions.eq.mock.calls).toEqual([["user_id", "u1"], ["import_id", IMPORT]]);
+    expect(tabele.money_transactions.insert).not.toHaveBeenCalled();
+    // Ekran mógł się nie odświeżyć po zgubionej odpowiedzi
+    expect(revalidatePath).toHaveBeenCalledWith("/pieniadze");
+  });
+
+  it("zły identyfikator importu i błąd sprawdzenia nic nie zapisują", async () => {
+    expect(await importStatement(KARTA, [wiersz()], "x")).toEqual({ ok: false, message: BLAD });
+    tabele.money_transactions = fakeTable({ error: { message: "sieć" } });
+    expect(await importStatement(KARTA, [wiersz()], IMPORT)).toEqual({ ok: false, message: BLAD });
     expect(tabele.money_transactions.insert).not.toHaveBeenCalled();
   });
 

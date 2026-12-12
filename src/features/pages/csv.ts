@@ -51,8 +51,11 @@ export function parseCsv(text: string): { header: string[]; rows: string[][] } {
   let przecinki = 0;
   let sredniki = 0;
   let wCudzyslowie = false;
-  for (const z of tekst) {
-    if (z === '"') wCudzyslowie = !wCudzyslowie;
+  for (let i = 0; i < tekst.length; i++) {
+    const z = tekst[i];
+    // Cudzysłów w środku pola (np. 5") to zwykły znak
+    if (z === '"' && wCudzyslowie && tekst[i + 1] === '"') i++;
+    else if (z === '"' && (wCudzyslowie || i === 0 || tekst[i - 1] === "," || tekst[i - 1] === ";")) wCudzyslowie = !wCudzyslowie;
     else if (!wCudzyslowie && (z === "\n" || z === "\r")) break;
     else if (!wCudzyslowie && z === ",") przecinki++;
     else if (!wCudzyslowie && z === ";") sredniki++;
@@ -71,7 +74,7 @@ export function parseCsv(text: string): { header: string[]; rows: string[][] } {
         i++;
       } else if (z === '"') cudzyslow = false;
       else pole += z;
-    } else if (z === '"') cudzyslow = true;
+    } else if (z === '"' && pole === "") cudzyslow = true;
     else if (z === sep) {
       wiersz.push(pole);
       pole = "";

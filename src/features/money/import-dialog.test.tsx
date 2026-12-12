@@ -77,7 +77,7 @@ it("zapisuje tylko zaznaczone, z „Cofnij”, „Popraw saldo” i przejściem 
     w("2026-10-30", -5000, "BIEDRONKA 12", "food", null),
     w("2026-10-28", 90000, "Stypendium", null, null),
     w("2026-10-27", -30000, "Na wakacje", null, "oszczednosci"),
-  ]);
+  ], expect.stringMatching(/^[0-9a-f-]{36}$/));
   expect(onClose).toHaveBeenCalled();
   expect(router.push).toHaveBeenCalledWith("/pieniadze?miesiac=2026-10", { scroll: false });
 
@@ -86,7 +86,7 @@ it("zapisuje tylko zaznaczone, z „Cofnij”, „Popraw saldo” i przejściem 
   opcje.action.onClick();
   expect(onFixBalance).toHaveBeenCalledWith("karta");
   await act(() => opcje.cancel.onClick());
-  expect(akcje.undoImport).toHaveBeenCalledWith("imp");
+  expect(akcje.undoImport).toHaveBeenCalledWith(akcje.importStatement.mock.calls[0][2]);
 });
 
 it("saldo po imporcie liczy zaznaczone wiersze po dniu startu konta", async () => {
@@ -106,7 +106,7 @@ it("saldo po imporcie liczy zaznaczone wiersze po dniu startu konta", async () =
 
 it("zły plik zostaje w pierwszym kroku z powodem, a złe kolumny w drugim", async () => {
   const user = await wczytaj("Nazwa,Cena\nNetflix,43");
-  expect(await screen.findByRole("alert")).toHaveTextContent("Nie znaleźliśmy w pliku tabeli z datą i kwotą.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Potrzebny jest wiersz nagłówka z datą i jedną kolumną kwoty. Układ plików tego banku może nie być obsługiwany.");
   await user.upload(screen.getByLabelText("Plik wyciągu"), new File([PLIK], "historia.csv", { type: "text/csv" }));
   await user.selectOptions(await screen.findByRole("combobox", { name: "Kwota" }), "Opis");
   expect(screen.getByRole("alert")).toHaveTextContent("nieczytelna kwota");
@@ -124,6 +124,28 @@ it("błąd odczytu i błąd zapisu zostają w oknie", async () => {
   await user.click(await screen.findByRole("button", { name: /^Importuj 3/ }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Wybierz aktywne konto.");
   expect(onClose).not.toHaveBeenCalled();
+});
+
+it("ponowny zapis po zgubionej odpowiedzi idzie z tym samym identyfikatorem, a liczbę podaje serwer", async () => {
+  akcje.importStatement.mockRejectedValueOnce(new Error("sieć"));
+  const user = await wczytaj();
+  await screen.findByText("historia.csv");
+  await dalej(user);
+  await user.click(await screen.findByRole("button", { name: /^Importuj 3/ }));
+  await screen.findByRole("alert");
+  await user.click(screen.getByRole("checkbox", { name: "Importuj: Stypendium, 28.10" }));
+  await user.click(importuj());
+  const [pierwszy, drugi] = akcje.importStatement.mock.calls;
+  expect(drugi[2]).toBe(pierwszy[2]);
+  expect(toast.mock.lastCall![0]).toBe("Zaimportowano 3 transakcje");
+});
+
+it("data z innego roku ma rok", async () => {
+  const user = await wczytaj("Data,Opis,Kwota\n2025-12-30,Stary,-1.00\n2026-11-05,Nowy,-1.00");
+  await screen.findByText("historia.csv");
+  await dalej(user);
+  expect(await screen.findByRole("row", { name: /30\.12\.2025/ })).toBeInTheDocument();
+  expect(screen.getByRole("row", { name: /05\.11/ })).not.toHaveTextContent("2026");
 });
 
 it("duży plik pokazuje pierwsze 200 wierszy, ale zapisuje wszystkie", async () => {

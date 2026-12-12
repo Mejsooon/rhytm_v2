@@ -53,6 +53,8 @@ export function ImportDialog({
   const [kontoId, setKontoId] = useState(data.defaultAccountId);
   const [porownanie, setPorownanie] = useState<Porownanie[]>([]);
   const [wybory, setWybory] = useState<Wybor[]>([]);
+  // Jeden na podgląd, także przy ponownym zapisie po błędzie
+  const [importId, setImportId] = useState("");
   const [wszystkie, setWszystkie] = useState(false);
   const [sprawdza, setSprawdza] = useState(false);
   const [blad, setBlad] = useState("");
@@ -74,7 +76,7 @@ export function ImportDialog({
     const bajty = await f.arrayBuffer().catch(() => null);
     if (!bajty) return setBlad("Nie udało się odczytać pliku.");
     const wyciag = readStatement(decodeStatement(bajty));
-    if (!wyciag) return setBlad("Nie znaleźliśmy w pliku tabeli z datą i kwotą. Pobierz z banku historię konta jako CSV.");
+    if (!wyciag) return setBlad("Potrzebny jest wiersz nagłówka z datą i jedną kolumną kwoty. Układ plików tego banku może nie być obsługiwany.");
     if (wyciag.rows.length === 0) return setBlad("W pliku nie ma żadnych transakcji.");
     if (wyciag.rows.length > MAX_WIERSZY) return setBlad("Plik ma więcej niż 2 000 wierszy. Pobierz wyciąg za krótszy okres.");
     setPlik({ nazwa: f.name, wyciag });
@@ -92,6 +94,7 @@ export function ImportDialog({
     const wynik = matchRows(rows, w.known, kontoId);
     const inne = data.categories.find((c) => c.system === "other")?.id;
     setPorownanie(wynik);
+    setImportId(crypto.randomUUID());
     setWybory(
       wynik.map(({ state, categoryId }, i) => ({
         on: state === "new",
@@ -122,14 +125,14 @@ export function ImportDialog({
           categoryId: cel.startsWith("kat:") ? cel.slice(4) : null,
           transferAccountId: cel.startsWith("konto:") ? cel.slice(6) : null,
         })),
+        importId,
       ),
     );
     if (!w) return;
     if (!w.ok) return setBlad(w.message);
-    const importId = "importId" in w ? w.importId : undefined;
     undoToast(
-      `Zaimportowano ${plPlural(zaznaczone.length, "transakcję", "transakcje", "transakcji")}`,
-      importId === undefined ? undefined : () => undoImport(importId),
+      `Zaimportowano ${plPlural(("count" in w ? w.count : undefined) ?? zaznaczone.length, "transakcję", "transakcje", "transakcji")}`,
+      () => undoImport(importId),
       { label: "Popraw saldo", onClick: () => onFixBalance(kontoId) },
     );
     onClose();
@@ -331,7 +334,7 @@ export function ImportDialog({
                   <th className={cn(TH, "w-10")}>
                     <span className="sr-only">Importuj</span>
                   </th>
-                  <th className={cn(TH, "w-[60px]")}>Data</th>
+                  <th className={cn(TH, rows.some((r) => r.date.slice(0, 4) !== dzis.slice(0, 4)) ? "w-[96px]" : "w-[60px]")}>Data</th>
                   <th className={TH}>Opis</th>
                   <th className={cn(TH, "w-[212px]")}>Kategoria</th>
                   <th className={cn(TH, "w-[116px] text-right")}>Kwota</th>
@@ -425,7 +428,8 @@ const Wiersz = memo(function Wiersz({
     renewal: `już jest jako odnowienie${drugie ? ` z konta „${drugie}”` : ""}`,
     transfer: `już jest jako przelew${drugie ? ` ${row.amount < 0 ? "na" : "z"} „${drugie}”` : ""}`,
   }[state];
-  const opis = `${row.description}, ${dzienMies(row.date)}`;
+  const dzien = `${dzienMies(row.date)}${row.date.slice(0, 4) === data.today.slice(0, 4) ? "" : `.${row.date.slice(0, 4)}`}`;
+  const opis = `${row.description}, ${dzien}`;
   return (
     <tr className={cn("group/t hover:bg-[#fcfcfb]", !wybor.on && "text-[#71717a]")}>
       <td className={TD}>
@@ -437,7 +441,7 @@ const Wiersz = memo(function Wiersz({
           className="block border-black/20 data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
         />
       </td>
-      <td className={cn(TD, "font-mono text-[12.5px] text-[#52525b]")}>{dzienMies(row.date)}</td>
+      <td className={cn(TD, "font-mono text-[12.5px] text-[#52525b]")}>{dzien}</td>
       <td className={TD}>
         <span className="block truncate font-medium" title={row.description}>
           {row.description}
