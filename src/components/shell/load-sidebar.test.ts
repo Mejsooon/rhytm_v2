@@ -62,7 +62,8 @@ describe("loadSidebar", () => {
       "2026-12-04",
       { wszystkieTreningi: true },
     );
-    expect(odhaczenia.gte).toHaveBeenCalledWith("date", "2026-12-04");
+    // 4.12.2026 to piątek: odhaczenia czytamy od poniedziałku (X/tydz. liczy cały tydzień)
+    expect(odhaczenia.gte).toHaveBeenCalledWith("date", "2026-11-30");
     expect(odhaczenia.lte).toHaveBeenCalledWith("date", "2026-12-04");
   });
 
@@ -118,6 +119,22 @@ describe("loadSidebar", () => {
       TERAZ,
     );
     expect(counts.nawyki).toBe("1/2");
+  });
+
+  it("Nawyki: X/tydz. z niespełnionym celem należy do dzisiejszych, ze spełnionym nie", async () => {
+    const wersjaTydzien = (id: string) => ({ ...wersja(id, "times_per_week"), times_per_week: 1 });
+    const wczytaj = (odhaczenia: { habit_id: string; date: string }[]) =>
+      loadSidebar(
+        baza({
+          habits: fakeTable({ data: [nawyk("a", "Woda"), nawyk("x", "Siłownia")] }),
+          habit_schedules: fakeTable({ data: [wersja("a", "daily"), wersjaTydzien("x")] }),
+          habit_checks: fakeTable({ data: odhaczenia }),
+        }) as never,
+        "u1",
+        TERAZ,
+      );
+    expect((await wczytaj([{ habit_id: "a", date: "2026-12-03" }])).counts.nawyki).toBe("1/2");
+    expect((await wczytaj([{ habit_id: "x", date: "2026-12-01" }])).counts.nawyki).toBe("0/1");
   });
 
   it("przypięty nawyk: seria z odhaczeń sprzed miesiąca", async () => {

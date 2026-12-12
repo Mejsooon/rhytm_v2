@@ -14,10 +14,9 @@ import {
   type Checks,
   type Habit,
 } from "./model";
-import { nightLog, sleepMinutes, sleepStats, sleepSummary, type SleepLog } from "./sleep";
+import { nightLog, sleepMinutes, sleepStats, sleepSummary, type HabitRange, type SleepLog } from "./sleep";
 import { formatDuration } from "./text";
 
-export type HabitRange = 7 | 14 | 30;
 export type HabitReadout = {
   k: string;
   v: string;
@@ -93,10 +92,12 @@ export function habitReadouts(i: {
   const { habits, checks, sleepLogs, today, nowMin, weekStart, clock, range, goalMin } = i;
   const aktywne = habits.filter((h) => archivedSince(h, today) === null);
 
-  // 1. Dziś
-  const dzis = dayStats(habits, checks, today, today);
-  const nastepny = habits
-    .filter((h) => isPlanned(h, today) && !checks.get(h.id)?.has(today) && toMin(h.remindAt) !== null && toMin(h.remindAt)! >= nowMin)
+  // 1. Dziś: nawyki „do zrobienia” (te same co na osi dnia, z X/tydz. do spełnienia celu)
+  const naDzis = aktywne.filter((h) => dueToday(h, checks, today, weekStart));
+  const odhaczono = (h: Habit) => checks.get(h.id)?.has(today) ?? false;
+  const dzis = { done: naDzis.filter(odhaczono).length, planned: naDzis.length };
+  const nastepny = naDzis
+    .filter((h) => !odhaczono(h) && toMin(h.remindAt) !== null && toMin(h.remindAt)! >= nowMin)
     .sort((a, b) => toMin(a.remindAt)! - toMin(b.remindAt)!)[0];
   const zostalo = dzis.planned - dzis.done;
   const dzisRows = [{ k: "Odhaczone dziś", v: `${dzis.done} z ${dzis.planned}` }];
@@ -114,6 +115,9 @@ export function habitReadouts(i: {
     dzis.planned === 0
       ? { k: "Dziś", v: "—", u: "nawyków", note: "", sub: "", tip: { rows: [], note: "Nic nie jest dziś zaplanowane." } }
       : { k: "Dziś", v: `${dzis.done}/${dzis.planned}`, u: "nawyków", bar: Math.round((dzis.done / dzis.planned) * 100), note: dzisNote, sub: "", tip: { rows: dzisRows, note: dzisTip } };
+
+  // Do „Ten tydzień” zostaje semantyka dayStats (X/tydz. liczy się dopiero po odhaczeniu)
+  const dzisStats = dayStats(habits, checks, today, today);
 
   // 2. Najsłabszy nawyk: najniższa skuteczność z 30 dni wśród nawyków z min. 7 dniami z planu
   let najslabszy: { habit: Habit; rate: number } | null = null;
@@ -159,7 +163,7 @@ export function habitReadouts(i: {
   if (weekPct !== null && prevPct !== null) {
     const diff = weekPct - prevPct;
     // niepełny dzień zaniża wynik, więc spadek dopiero po odhaczeniu całego dzisiejszego planu
-    if (diff > 0 || (diff < 0 && dzis.done === dzis.planned)) {
+    if (diff > 0 || (diff < 0 && dzisStats.done === dzisStats.planned)) {
       weekTri = {
         dir: diff > 0 ? "up" : "dn",
         h: `${diff > 0 ? "+" : "−"}${Math.abs(diff)} pkt ${diff > 0 ? "więcej" : "mniej"} niż w poprzednim tygodniu`,
@@ -224,7 +228,7 @@ export function habitReadouts(i: {
     v: sen.avg === null ? "—" : formatDuration(sen.avg),
     u: sen.avg === null ? "" : "h",
     note: "",
-    sub: sen.avg === null ? "zapisz pierwszą noc" : `ostatnie ${sen.nights} nocy · cel ${goalLabel(goalMin)}`,
+    sub: sen.avg === null ? "zapisz pierwszą noc" : `ostatnie ${range} nocy · cel ${goalLabel(goalMin)}`,
     tri: senTri,
     tip: { rows: senRows, note: sen.avg === null ? "Brak wpisów w tym okresie." : "" },
   };
@@ -241,12 +245,12 @@ export function habitReadouts(i: {
       v: formatDuration(nocMin),
       u: "h",
       note,
-      sub: `${noc.sleptAt}–${noc.wokeAt}`,
+      sub: `${clockText(toMin(noc.sleptAt)!, clock)}–${clockText(toMin(noc.wokeAt)!, clock)}`,
       tip: {
         rows: [
           { k: "Noc", v: `${addDays(today, -1).slice(8, 10)}/${dayMonth(today)}` },
-          { k: "Zaśnięcie", v: noc.sleptAt },
-          { k: "Pobudka", v: noc.wokeAt },
+          { k: "Zaśnięcie", v: clockText(toMin(noc.sleptAt)!, clock) },
+          { k: "Pobudka", v: clockText(toMin(noc.wokeAt)!, clock) },
           { k: `Cel ${goalLabel(goalMin)}`, v: brak <= 0 ? "osiągnięty" : `zabrakło ${inText(brak)}` },
         ],
         note: "",

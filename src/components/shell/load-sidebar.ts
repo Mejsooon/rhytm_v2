@@ -6,8 +6,9 @@ import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { loadCalendar, minutesNow } from "@/features/calendar/load-calendar";
 import { expandOccurrences } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
+import { dueToday } from "@/features/habits/overview-model";
 import { mapHabits } from "@/features/habits/load-habits";
-import { archivedSince, canCheck, currentStreak, dayStats, type Checks } from "@/features/habits/model";
+import { archivedSince, canCheck, currentStreak, type Checks } from "@/features/habits/model";
 import { rowActive, type PageField } from "@/features/pages/fields";
 import { sportStatus } from "@/features/sport/model";
 import { weekStart } from "@/features/today/model";
@@ -58,8 +59,8 @@ export async function loadSidebar(
       .order("created_at", { ascending: true })
       .order("id", { ascending: true }),
     supabase.from("habit_schedules").select("*").eq("user_id", userId).order("valid_from", { ascending: true }),
-    // tylko dzisiejsze odhaczenia (licznik); historia serii przypiętych jest czytana niżej
-    supabase.from("habit_checks").select("habit_id, date").eq("user_id", userId).gte("date", today).lte("date", today),
+    // odhaczenia od początku tygodnia (licznik z X/tydz.); historia serii przypiętych jest czytana niżej
+    supabase.from("habit_checks").select("habit_id, date").eq("user_id", userId).gte("date", weekStart(today, profil.weekStart)).lte("date", today),
     supabase
       .from("pages")
       .select("id, template_key")
@@ -93,8 +94,8 @@ export async function loadSidebar(
     const aktywne = mapHabits(nawykiRes.data ?? [], wersjeRes.data ?? []).filter(
       (h) => archivedSince(h, today) === null,
     );
-    const dzis = dayStats(aktywne, checks, today, today);
-    if (dzis.planned > 0) counts.nawyki = `${dzis.done}/${dzis.planned}`;
+    const naDzis = aktywne.filter((h) => dueToday(h, checks, today, profil.weekStart));
+    if (naDzis.length > 0) counts.nawyki = `${naDzis.filter((h) => checks.get(h.id)?.has(today)).length}/${naDzis.length}`;
     habits = aktywne.map((h) => ({
       id: h.id,
       name: h.name,

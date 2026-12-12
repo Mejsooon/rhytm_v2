@@ -1,7 +1,7 @@
 // Wniosek o śnie: sen po wieczorach z odhaczonym nawykiem i bez niego — czysta funkcja
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
-import { isPlanned, type Checks, type Habit } from "./model";
+import { archivedSince, isPlanned, type Checks, type Habit } from "./model";
 import { sleepMinutes, type SleepLog } from "./sleep";
 
 export type SleepInsight =
@@ -29,6 +29,7 @@ export function sleepInsight(habits: Habit[], checks: Checks, logs: SleepLog[], 
 
   let best: Extract<SleepInsight, { state: "ready" }> | null = null;
   for (const habit of habits) {
+    if (archivedSince(habit, today) !== null) continue;
     const done = checks.get(habit.id);
     const withMins: number[] = [];
     const withoutMins: number[] = [];

@@ -64,17 +64,25 @@ describe("sleepInsight", () => {
   });
 
   it("remis wygrywa pierwszy nawyk, a większa różnica wygrywa z kolejnością", () => {
-    const d = dane([true, true, true, ...Array(7).fill(false)], 480, 420);
+    const o = [true, true, true, ...Array(7).fill(false)];
+    const d = dane(o, 480, 420);
     const b = nawyk("b");
     d.checks.set("b", new Set(d.checks.get("a")));
     const remis = sleepInsight([d.habit, b], d.checks, d.logs, DZIS);
-    expect(remis).toMatchObject({ state: "ready" });
-    if (remis.state === "ready") expect(remis.habit.id).toBe("a");
+    expect(remis).toMatchObject({ state: "ready", habit: { id: "a" } });
+    expect(sleepInsight([b, d.habit], d.checks, d.logs, DZIS)).toMatchObject({ state: "ready", habit: { id: "b" } });
+    // nawyk c odhaczony w dniach długiego snu i w dwóch krótkich: różnica większa niż u a
     const c = nawyk("c");
-    // nawyk c odhaczony tylko w dniach krótkiego snu: różnica ujemna, nie wygrywa
-    d.checks.set("c", new Set([addDays(DZIS, -5), addDays(DZIS, -6), addDays(DZIS, -7)]));
-    const z = sleepInsight([c, d.habit], d.checks, d.logs, DZIS);
-    if (z.state === "ready") expect(z.habit.id).toBe("a");
+    d.checks.set("c", new Set([addDays(DZIS, -1), addDays(DZIS, -2), addDays(DZIS, -3), addDays(DZIS, -4)]));
+    d.logs[3] = sen(addDays(DZIS, -3), 480); // noc po dniu −4 też długa
+    const w = sleepInsight([d.habit, b, c], d.checks, d.logs, DZIS);
+    expect(w).toMatchObject({ state: "ready", habit: { id: "c" }, withN: 4, diffMin: 60 });
+  });
+
+  it("nawyk z archiwum nie daje wniosku", () => {
+    const { checks, logs } = dane([true, true, true, ...Array(7).fill(false)], 480, 420);
+    const stary = { ...nawyk("a"), schedules: [...nawyk("a").schedules, { validFrom: "2026-11-01", type: "paused" as const, weekdays: [], timesPerWeek: null }] };
+    expect(sleepInsight([stary], checks, logs, DZIS)).toEqual({ state: "none" });
   });
 
   it("dni spoza planu nie liczą się do grupy bez nawyku", () => {

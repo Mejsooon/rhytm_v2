@@ -74,12 +74,63 @@ describe("habitReadouts na danych makiety", () => {
   });
 
   it("Sen, średnio: średnia z zakresu i różnica względem poprzedniego okresu", () => {
-    expect(r[4]).toMatchObject({ v: "7:30", u: "h", sub: "ostatnie 2 nocy · cel 8 h", tri: { dir: "up", h: "+9 min więcej niż w poprzednim okresie" } });
+    expect(r[4]).toMatchObject({ v: "7:30", u: "h", sub: "ostatnie 7 nocy · cel 8 h", tri: { dir: "up", h: "+9 min więcej niż w poprzednim okresie" } });
   });
 
   it("Ostatnia noc: długość, godziny i brak do celu", () => {
     expect(r[5]).toMatchObject({ v: "7:30", u: "h", note: "−30 min do celu", sub: "23:30–07:00" });
     expect(r[5].tip.rows[0]).toEqual({ k: "Noc", v: "16/17.11" });
+  });
+});
+
+describe("habitReadouts: Dziś z X/tydz., zegar, zakres, seria tygodniowa, archiwum", () => {
+  const tydz: ScheduleVersion = { validFrom: "2026-01-01", type: "times_per_week", weekdays: [], timesPerWeek: 2 };
+
+  it("Dziś liczy X/tydz. z niespełnionym celem tak samo jak oś, razem z „następny”", () => {
+    const d = nawyk("D");
+    const x = nawyk("X", "15:00", [tydz]);
+    const r = habitReadouts({ ...baza, habits: [d, x], checks: new Map(), sleepLogs: [] });
+    expect(r[0]).toMatchObject({ v: "0/2", bar: 0, note: "następny o 15:00" });
+    const o = dayAxis({ habits: [d, x], checks: new Map(), sleep: null, bedtime: "23:30", today: DZIS, nowMin: 600, weekStart: "mon" });
+    expect(o.allDay.length + o.timed.length).toBe(2);
+    // cel spełniony wcześniej w tygodniu: X znika z Dziś
+    const spelniony: Checks = new Map([["X", new Set(["2026-11-16"])]]);
+    expect(habitReadouts({ ...baza, habits: [d, nawyk("X", "15:00", [{ ...tydz, timesPerWeek: 1 }])], checks: spelniony, sleepLogs: [] })[0].v).toBe("0/1");
+  });
+
+  it("Ostatnia noc używa zegara z profilu", () => {
+    const r = habitReadouts({ ...baza, clock: "12", habits: [], checks: new Map(), sleepLogs: [sen(DZIS, "23:30", "07:00")] });
+    expect(r[5].sub).toBe("11:30 PM–7:00 AM");
+    expect(r[5].tip.rows.slice(1, 3)).toEqual([{ k: "Zaśnięcie", v: "11:30 PM" }, { k: "Pobudka", v: "7:00 AM" }]);
+  });
+
+  it("Sen, średnio: w podpisie zakres, nie liczba wpisów", () => {
+    const logs = [sen(DZIS, "23:00", "07:00")];
+    expect(habitReadouts({ ...baza, range: 30, habits: [], checks: new Map(), sleepLogs: logs })[4].sub).toBe("ostatnie 30 nocy · cel 8 h");
+  });
+
+  it("seria tygodniowa: „Od” to pierwszy dzień jej pierwszego tygodnia", () => {
+    const x = nawyk("X", null, [{ ...tydz, timesPerWeek: 1 }]);
+    const ch: Checks = new Map([["X", new Set(["2026-11-04", "2026-11-10", DZIS])]]);
+    const r = habitReadouts({ ...baza, habits: [x], checks: ch, sleepLogs: [] });
+    expect(r[3]).toMatchObject({ v: "3", u: "tyg.", sub: "X · od 02.11" });
+  });
+
+  it("nawyk z archiwum nie liczy się w Dziś, Najsłabszym, Najdłuższej serii ani na osi", () => {
+    const archiwum: ScheduleVersion[] = [codziennie, { ...codziennie, type: "paused", validFrom: "2026-11-10" }];
+    const stary = nawyk("Stary", null, archiwum);
+    const stary2 = nawyk("Stary2", null, archiwum);
+    const woda = nawyk("Woda");
+    const checks: Checks = new Map([
+      ["Stary", new Set(dni("2026-10-01", 40))],
+      ["Woda", new Set([DZIS, "2026-11-16"])],
+    ]);
+    const r = habitReadouts({ ...baza, habits: [stary, stary2, woda], checks, sleepLogs: [] });
+    expect(r[0].v).toBe("1/1");
+    expect(r[1].sub).toBe("Woda · 30 dni");
+    expect(r[3].sub).toMatch(/^Woda · od 16\.11$/);
+    const o = dayAxis({ habits: [stary, stary2, woda], checks, sleep: null, bedtime: "23:30", today: DZIS, nowMin: 600, weekStart: "mon" });
+    expect(o.allDay.map((x) => x.habit.id)).toEqual(["Woda"]);
   });
 });
 
@@ -134,9 +185,12 @@ describe("Ten tydzień: spadek", () => {
     expect(r[2].tri).toBeUndefined();
   });
 
-  it("tydzień od niedzieli: podpis i zakres", () => {
-    const r = habitReadouts({ ...baza, weekStart: "sun", habits: [a], checks: new Map([["A", new Set([DZIS])]]), sleepLogs: [] });
-    expect(r[2].sub).toBe("od nd do dziś");
+  it("tydzień od niedzieli: podpis i liczby z niedzieli, nie z poniedziałku", () => {
+    // niedziela 15.11 (tydzień od nd): 3/3 dni; poprzednio 8.11–10.11: tylko 8.11 (1/3)
+    const ch: Checks = new Map([["A", new Set(["2026-11-15", "2026-11-16", DZIS, "2026-11-08"])]]);
+    const r = habitReadouts({ ...baza, weekStart: "sun", habits: [a], checks: ch, sleepLogs: [] });
+    expect(r[2]).toMatchObject({ v: "100", sub: "od nd do dziś", tri: { dir: "up", h: "+67 pkt więcej niż w poprzednim tygodniu" } });
+    expect(r[2].tip.rows).toEqual([{ k: "Od nd do dziś", v: "100%" }, { k: "Poprzedni tydzień", v: "33%" }]);
   });
 });
 

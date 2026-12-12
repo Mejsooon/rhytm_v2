@@ -1,8 +1,10 @@
 // Sen: czas snu, tekst celu, tytuł nocy i statystyki — czyste funkcje
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
-import type { HabitRange } from "./overview-model";
 import { formatDuration } from "./text";
+
+// Zakres wykresu i średniej snu (dni)
+export type HabitRange = 7 | 14 | 30;
 
 export type SleepLog = {
   date: IsoDate; // dzień pobudki
