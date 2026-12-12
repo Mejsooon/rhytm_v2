@@ -4,19 +4,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { Database } from "@/types/database";
-import { loadSubscriptions, renewalsBetween } from "./subscriptions";
+import { loadSubscriptions, renewalsBetween, type SubscriptionsData } from "./subscriptions";
 
 export async function syncRenewals(
   supabase: SupabaseClient<Database>,
   userId: string,
   today: IsoDate,
+  // już wczytane subskrypcje (ekran Pieniędzy czyta je sam); bez nich wczytuje je stąd
+  wczytane?: SubscriptionsData,
 ): Promise<{ ok: boolean }> {
   const { error: bladStartu } = await supabase.rpc("ensure_money", { p_month: `${today.slice(0, 7)}-01` });
   if (bladStartu) return { ok: false };
 
   const [dane, ustawienia] = await Promise.all([
     // undefined = błąd odczytu, null = brak strony systemowej; strefa dotyczy tylko createdOn, tu nieużywanego
-    loadSubscriptions(supabase, userId, today, "UTC").catch(() => undefined),
+    wczytane ?? loadSubscriptions(supabase, userId, today, "UTC").catch(() => undefined),
     supabase.from("money_settings").select("default_account_id, renewals_from").eq("user_id", userId).maybeSingle(),
   ]);
   if (dane === undefined || ustawienia.error || !ustawienia.data) return { ok: false };

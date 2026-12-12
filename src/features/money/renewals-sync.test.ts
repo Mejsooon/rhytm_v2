@@ -71,6 +71,14 @@ describe("syncRenewals", () => {
     expect(wiersze.map((w) => w.account_id)).toEqual(["osobiste", "karta"]);
   });
 
+  it("wczytane subskrypcje nie są czytane drugi raz", async () => {
+    loadSubscriptions.mockClear();
+    const wczytane = { pageId: "s", blockId: "b", hidden: false, fields: [], rows: [], subs: [sub()] };
+    expect(await syncRenewals({ rpc, from: (t: string) => tabele[t] } as never, "u1", "2026-12-31", wczytane)).toEqual({ ok: true });
+    expect(loadSubscriptions).not.toHaveBeenCalled();
+    expect(tabele.money_transactions.upsert).toHaveBeenCalledTimes(1);
+  });
+
   it("błąd zapisu nie przesuwa renewals_from", async () => {
     tabele.money_transactions = fakeTable({ error: { message: "x" } });
     expect(await uruchom("2027-03-31")).toEqual({ ok: false });

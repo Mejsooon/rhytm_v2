@@ -1,0 +1,148 @@
+// Dane obu ekranów Pieniędzy. Przy wejściu zakłada moduł, jeśli go nie ma, i zapisuje brakujące odnowienia.
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { todayIso } from "@/components/controls/calendar-math";
+import { monthBounds } from "@/features/today/model";
+import { safeTimezone } from "@/lib/time/timezones";
+import type { Database } from "@/types/database";
+import { toGrosze, type Account, type Category, type MoneyData, type Tx } from "./model";
+import { syncRenewals } from "./renewals-sync";
+import { ensureSubscriptionsPage, loadSubscriptions } from "./subscriptions";
+
+const SYMBOLE: Record<string, string> = { PLN: "zł", EUR: "€", USD: "$", GBP: "£" };
+
+// Zły, przyszły albo zbyt wczesny monthParam daje bieżący miesiąc; błąd odczytu rzuca
+export async function loadMoney(supabase: SupabaseClient<Database>, userId: string, monthParam?: string): Promise<MoneyData> {
+  const { data: profil, error: bladProfilu } = await supabase
+    .from("profiles")
+    .select("timezone, week_start, currency, calendar_show_renewals, today_show_renewals")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (bladProfilu) throw new Error(bladProfilu.message);
+  const timezone = safeTimezone(profil?.timezone);
+  const today = todayIso(timezone);
+  const biezacy = today.slice(0, 7);
+  const month = monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam) && monthParam < biezacy ? monthParam : biezacy;
+  const { from, to } = monthBounds(month);
+
+  // Najpierw moduł (przejmuje starszą stronę użytkownika), potem odnowienia: odwrotnie zginęłyby te z pierwszego miesiąca
+  let subs = await loadSubscriptions(supabase, userId, today, timezone);
+  if (subs === null) {
+    const { error } = await ensureSubscriptionsPage(supabase);
+    if (error) throw new Error(error.message);
+    subs = await loadSubscriptions(supabase, userId, today, timezone);
+    if (subs === null) throw new Error("Brak strony systemowej Subskrypcje");
+  }
+  // Nieudany zapis nie blokuje ekranu: data zostaje, więc następne wejście spróbuje ponownie
+  const zapis = await syncRenewals(supabase, userId, today, subs).catch(() => ({ ok: false }));
+  if (!zapis.ok) console.error("Nie udało się zapisać odnowień subskrypcji");
+
+  // PostgREST obcina odpowiedź do 1000 wierszy: transakcje czytamy stronami
+  const transakcje = async () => {
+    const txs: Tx[] = [];
+    for (let od = 0; ; od += 1000) {
+      const { data, error } = await supabase
+        .from("money_transactions")
+        .select("id, kind, date, description, amount, category_id, income_other, account_id, to_account_id, renewal_date, created_at")
+        .eq("user_id", userId)
+        .is("deleted_at", null)
+        .gte("date", from)
+        .lte("date", to)
+        .order("date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(od, od + 999);
+      if (error) throw new Error(error.message);
+      for (const t of data ?? []) {
+        txs.push({
+          id: t.id,
+          kind: t.kind as Tx["kind"],
+          date: t.date,
+          description: t.description,
+          amount: toGrosze(t.amount),
+          categoryId: t.category_id,
+          incomeOther: t.income_other,
+          accountId: t.account_id,
+          toAccountId: t.to_account_id,
+          renewal: t.renewal_date !== null,
+          createdAt: t.created_at,
+        });
+      }
+      if ((data ?? []).length < 1000) return txs;
+    }
+  };
+
+  const [ustawienia, konta, saldaDzis, saldaKoniec, kategorie, limity, miesiace, uzycie, txs] = await Promise.all([
+    supabase.from("money_settings").select("default_account_id").eq("user_id", userId).maybeSingle(),
+    supabase
+      .from("money_accounts")
+      .select("id, name, kind, bank, start_date, archived_at")
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      .order("position", { ascending: true })
+      .order("created_at", { ascending: true }),
+    supabase.rpc("money_balances", { p_at: today }),
+    month === biezacy ? null : supabase.rpc("money_balances", { p_at: to }),
+    supabase
+      .from("money_categories")
+      .select("id, name, color, system_key")
+      .eq("user_id", userId)
+      .is("deleted_at", null)
+      .order("position", { ascending: true })
+      .order("id", { ascending: true }),
+    supabase.from("money_limits").select("category_id, month, amount").eq("user_id", userId),
+    // shortcut: najnowsze 1000 sum (ponad 8 lat przy 10 kategoriach), czytać stronami, gdy ktoś ma dłuższą historię
+    supabase.rpc("money_months").order("month", { ascending: false }),
+    supabase.rpc("money_account_use"),
+    transakcje(),
+  ]);
+  for (const wynik of [ustawienia, konta, saldaDzis, saldaKoniec, kategorie, limity, miesiace, uzycie]) {
+    if (wynik?.error) throw new Error(wynik.error.message);
+  }
+
+  const totals = (miesiace.data ?? []).map((m) => ({
+    month: m.month.slice(0, 7),
+    kind: m.kind as Tx["kind"],
+    categoryId: m.category_id,
+    total: toGrosze(m.total),
+    n: m.n,
+  }));
+  const firstMonth = totals.reduce((a, t) => (t.month < a ? t.month : a), biezacy);
+  if (month < firstMonth) return loadMoney(supabase, userId);
+
+  const saldo = (wiersze: { account_id: string; balance: number }[] | null, id: string) => {
+    const w = wiersze?.find((s) => s.account_id === id);
+    return w ? toGrosze(w.balance) : null;
+  };
+  const accounts: Account[] = (konta.data ?? []).map((k) => ({
+    id: k.id,
+    name: k.name,
+    kind: k.kind as Account["kind"],
+    bank: k.bank,
+    startDate: k.start_date,
+    balance: saldo((saldaKoniec ?? saldaDzis).data, k.id),
+    balanceToday: saldo(saldaDzis.data, k.id),
+    archived: k.archived_at !== null,
+    hasTx: (uzycie.data ?? []).some((u) => u.account_id === k.id),
+  }));
+  const defaultAccountId = ustawienia.data?.default_account_id;
+  // Nieudane ensure_money przy pierwszym wejściu: bez kont ekran nie ma czego pokazać
+  if (!defaultAccountId) throw new Error("Brak konta domyślnego Pieniędzy");
+
+  return {
+    today,
+    month,
+    firstMonth,
+    weekStart: profil?.week_start === "sun" ? "sun" : "mon",
+    currency: SYMBOLE[profil?.currency ?? "PLN"] ?? "zł",
+    showRenewals: profil?.calendar_show_renewals ?? true,
+    todayRenewals: profil?.today_show_renewals ?? true,
+    accounts,
+    defaultAccountId,
+    categories: (kategorie.data ?? []).map((k) => ({ id: k.id, name: k.name, color: k.color, system: k.system_key as Category["system"] })),
+    limits: (limity.data ?? []).map((l) => ({ categoryId: l.category_id, month: l.month.slice(0, 7), amount: l.amount === null ? null : toGrosze(l.amount) })),
+    totals,
+    txs,
+    subs,
+  };
+}

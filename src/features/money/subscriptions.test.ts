@@ -1,53 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { PageField } from "@/features/pages/fields";
 import { fakeTable } from "@/test-utils/fake-supabase";
-import { loadSubscriptions, readSubscriptions, renewalsBetween, subsTotals, type SubscriptionRow } from "./subscriptions";
-
-const pole = (o: Partial<PageField> & Pick<PageField, "id" | "type" | "name">): PageField => ({ position: 0, isTitle: false, ...o, config: { system: true, ...o.config } });
-const POLA: PageField[] = [
-  pole({ id: "n", type: "text", name: "Nazwa", isTitle: true, config: { empty_label: "Bez nazwy" } }),
-  pole({ id: "p", type: "recurring", name: "Kwota cykliczna", config: { default_cycle: "month" } }),
-  pole({ id: "r", type: "renewal", name: "Data odnowienia", config: { cycle_field_id: "p", active_field_id: "a" } }),
-  pole({
-    id: "k",
-    type: "select",
-    name: "Kategoria",
-    config: { options: ["Rozrywka", "Praca", "Chmura", "Zdrowie", "Sport", "Nauka"].map((label) => ({ id: label, label, color: "" })) },
-  }),
-  pole({ id: "a", type: "checkbox", name: "Aktywna" }),
-];
-const wiersz = (id: string, values: Record<string, unknown>, o: Partial<SubscriptionRow> = {}): SubscriptionRow => ({
-  id,
-  values,
-  position: 0,
-  deletedAt: null,
-  createdAt: "2026-10-05T12:00:00+00:00",
-  remind: true,
-  accountId: null,
-  ...o,
-});
-
-// BASE z makiety CMMoneySubs: nazwa, cena, cykl, odnowienie, rodzaj, aktywna
-const SUBS0 = (
-  [
-    ["Netflix", 43, "month", "2026-11-18", "Rozrywka", true],
-    ["YouTube Premium", 29.99, "month", "2026-11-24", "Rozrywka", true],
-    ["iCloud+", 4.99, "month", "2026-12-15", "Chmura", true],
-    ["Siłownia — karnet", 129, "month", "2026-12-01", "Zdrowie", true],
-    ["Spotify", 23.99, "month", "2026-12-02", "Rozrywka", true],
-    ["Claude Pro", 99, "month", "2026-12-05", "Praca", true],
-    ["GitHub Copilot", 40, "month", "2026-12-08", "Praca", true],
-    ["Google One 2 TB", 46.99, "month", "2026-12-12", "Chmura", true],
-    ["Disney+", 37.99, "month", "2027-01-03", "Rozrywka", false],
-    ["Strava", 249.99, "year", "2027-02-10", "Sport", true],
-    ["Framer Mini", 600, "year", "2027-03-14", "Praca", true],
-    ["Duolingo Super", 239.99, "year", "2027-04-20", "Nauka", true],
-    ["Domena .photo", 120, "year", "2027-06-09", "Praca", true],
-  ] as const
-).map(([n, amount, cycle, r, k, a], i) => wiersz(`s${i + 1}`, { n, p: { amount, cycle }, r, k, a }));
-const DZIS = "2026-11-17";
-const STREFA = "Europe/Warsaw";
+import { loadSubscriptions, readSubscriptions, renewalsBetween, subsTotals } from "./subscriptions";
+import { DZIS, POLA, pole, STREFA, SUBS0, wiersz } from "./test-data";
 
 describe("readSubscriptions", () => {
   it("czyta wiersz: grosze, najbliższy termin, dni, inicjały, rodzaj i konto", () => {
