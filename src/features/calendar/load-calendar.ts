@@ -7,6 +7,7 @@ import type { Database } from "@/types/database";
 import type { BlockRow, ExceptionRow, Recurrence } from "./occurrences";
 import { addDays } from "./view-range";
 import type { TaskRow } from "@/features/tasks/model";
+import type { BlockHabits } from "@/features/habits/load-habits";
 import type { BlockStatusRow, MissReason } from "@/features/today/status-model";
 import { loadActivities } from "@/features/sport/load-sport";
 import {
@@ -53,6 +54,8 @@ export type CalendarData = {
   statusSince: IsoDate;
   // Odnowienia subskrypcji (tylko web /kalendarz; loadCalendar ich nie wczytuje, dokłada je loadRenewals)
   renewals?: RenewalsData;
+  // Nawyki powiązane z blokami (tylko strona /kalendarz; dokłada je loadBlockHabits)
+  habits?: BlockHabits;
 };
 
 // Źródło odnowień = pole Data odnowienia; przełącza je pozycja w menu „Kategorie” (show_in_calendar)

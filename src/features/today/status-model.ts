@@ -3,6 +3,7 @@
 import type { IsoDate } from "@/components/controls/calendar-math";
 import type { Occurrence } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
+import type { HabitBlockItem } from "@/features/habits/block-items";
 import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
 
 export type MissReason = "no_time" | "tired" | "unexpected" | "forgot";
@@ -38,8 +39,12 @@ export type TodayBlock = {
   durationMin: number;
   title: string;
   categoryId: string | null;
+  // Tylko prawdziwe zadania: od nich zależy status, podpowiedź i okno przeniesienia
   tasksDone: number;
   tasksTotal: number;
+  // Nawyki w bloku: dochodzą tylko do wyświetlanego postępu
+  habitsDone: number;
+  habitsTotal: number;
   status: OccStatus;
   reason: MissReason | null;
   moves: number;
@@ -71,6 +76,8 @@ export function buildTodayBlocks(input: {
   today: IsoDate;
   nowMin: number;
   since: IsoDate;
+  // Z habitItemsByOccurrence; bez tego bloki nie mają nawyków
+  habitItems?: Map<string, HabitBlockItem[]>;
 }): TodayBlock[] {
   const wiersze = new Map(input.statuses.map((w) => [`${w.blockId}:${w.date}`, w]));
   return input.occurrences.map((o) => {
@@ -78,6 +85,7 @@ export function buildTodayBlocks(input: {
     const origDate = o.key.slice(o.blockId.length + 1);
     const postep = occurrenceProgress(input.tasks, o.blockId, origDate);
     const row = wiersze.get(o.key);
+    const nawyki = input.habitItems?.get(o.key) ?? [];
     const blok = {
       day: o.date,
       startMin: o.startMin,
@@ -90,6 +98,8 @@ export function buildTodayBlocks(input: {
       blockId: o.blockId,
       origDate,
       ...blok,
+      habitsDone: nawyki.filter((n) => n.done).length,
+      habitsTotal: nawyki.length,
       title: o.title,
       categoryId: o.categoryId,
       status: occurrenceStatus(blok, row, input),

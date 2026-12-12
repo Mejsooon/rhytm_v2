@@ -18,6 +18,8 @@ const NAUKA: TodayBlock = {
   categoryId: "c1",
   tasksDone: 2,
   tasksTotal: 4,
+  habitsDone: 0,
+  habitsTotal: 0,
   status: "pending",
   reason: null,
   moves: 0,

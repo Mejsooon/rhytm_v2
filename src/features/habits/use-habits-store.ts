@@ -35,7 +35,7 @@ function doMapy(lista: HabitsPageData["checks"]): Checks {
 }
 
 // Nowy stan z jedną zmianą (bez mutowania poprzedniego — React porównuje referencje)
-function nalozZmiane({ checks, progress }: Dane, z: Zmiana): Dane {
+export function nalozZmiane({ checks, progress }: Dane, z: Zmiana): Dane {
   const mapa = new Map(checks);
   const dni = new Set(checks.get(z.habitId) ?? []);
   if (z.done) dni.add(z.date);

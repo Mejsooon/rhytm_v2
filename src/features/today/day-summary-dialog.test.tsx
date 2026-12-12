@@ -16,6 +16,8 @@ const blok = (o: Partial<TodayBlock> & { blockId: string; title: string; startMi
   categoryId: null,
   tasksDone: 0,
   tasksTotal: 0,
+  habitsDone: 0,
+  habitsTotal: 0,
   status: "pending",
   reason: null,
   moves: 0,

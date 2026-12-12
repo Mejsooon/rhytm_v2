@@ -1,10 +1,11 @@
 "use client";
 
 // Dymek bloku wg CMCalendar.dc.html (.popv): kategoria, tytuł, termin, odznaka statusu i powtarzania,
-// zadania wystąpienia z odhaczaniem, przy „Do potwierdzenia” Zrobione / Niezrobione,
+// zadania wystąpienia z odhaczaniem, pod nimi nawyki bloku (bez ×, nazwa prowadzi do szczegółów), przy „Do potwierdzenia” Zrobione / Niezrobione,
 // notatka i stopka „+ Zadanie” / Edytuj / Usuń. Zapis statusu robi rodzic (kalendarz).
 // Radix Popover zakotwiczony przy klikniętym bloku.
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Check, Plus, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +16,12 @@ import {
   PopoverAnchor,
   PopoverContent,
 } from "@/components/ui/popover";
+import type { HabitBlockItem } from "@/features/habits/block-items";
+import {
+  formatQty,
+  HabitQtyPopover,
+} from "@/features/habits/habit-qty-popover";
+import type { HabitQty } from "@/features/habits/load-habits";
 import { addTask, deleteTask, toggleTask } from "@/features/tasks/actions";
 import type { TaskRow } from "@/features/tasks/model";
 import type { OccStatus } from "@/features/today/status-model";
@@ -64,8 +71,13 @@ const STATUS: Record<OccStatus, { tekst: string; klasa: string }> = {
 // .btn.s z makiety: 30 px, promień 8 px, 13 px
 const PRZYCISK =
   "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px] has-[>svg]:px-2.5";
+// .chk: 18 px, promień 5 px, ramka 1,5 px; zaznaczone zielone #3f7350
+const POLE =
+  "size-[18px] rounded-[5px] border-[1.5px] border-[#c4c4cc] bg-white shadow-none data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white [&_svg]:size-[11px] [&_svg]:stroke-[3]";
+const BLYSK =
+  "animate-[rh-tkfl_1.2s_ease-out] [&_svg]:animate-[rh-pop_.35s_cubic-bezier(.34,1.56,.64,1)]";
 
-// Dymek zmienia tylko zadania, więc działa z każdym magazynem, który je ma
+// Przez applyOptimistic dymek zmienia tylko zadania, więc działa z każdym magazynem, który je ma
 // (kalendarz: CalendarData, Dziś: TodayData)
 export type TasksChange = <D extends { tasks: TaskRow[] }>(data: D) => D;
 
@@ -77,6 +89,9 @@ type ApplyOptimistic = (
 export function BlockPopover({
   occurrence: o,
   tasks,
+  habits,
+  progress,
+  onToggleHabit,
   category,
   clock,
   status,
@@ -92,6 +107,11 @@ export function BlockPopover({
   occurrence: Occurrence;
   // Wszystkie zadania kalendarza (z optymistycznymi zmianami); dymek wybiera swoje
   tasks: TaskRow[];
+  // Nawyki tego wystąpienia i częściowe ilości (wszystkie wczytane; dymek wybiera swoje)
+  habits: HabitBlockItem[];
+  progress: HabitQty[];
+  // Zapis odhaczenia robi rodzic; qty = wpisana ilość nawyku ilościowego
+  onToggleHabit: (item: HabitBlockItem, qty?: number) => void;
   category?: CategoryRow;
   clock: "24" | "12";
   // Status wystąpienia z buildTodayBlocks (ten sam co w siatce)
@@ -112,7 +132,8 @@ export function BlockPopover({
   // Pole nowego zadania pokazuje „+ Zadanie” w stopce
   const [dodawanie, setDodawanie] = useState(false);
   const licznikTymczasowych = useRef(0);
-  // Właśnie odhaczone zadanie: błysk wiersza i „wyskok” znacznika (.tks li.fl z makiety)
+  const tresc = useRef<HTMLDivElement>(null);
+  // Właśnie odhaczone zadanie albo nawyk: błysk wiersza i „wyskok” znacznika (.tks li.fl z makiety)
   const [blysk, setBlysk] = useState<string | null>(null);
 
   // Kotwica to przycisk bloku w siatce, szukany po kluczu wystąpienia (element mógł zostać
@@ -155,6 +176,17 @@ export function BlockPopover({
     );
   }
 
+  function przelaczNawyk(pozycja: HabitBlockItem, qty?: number) {
+    const cel = pozycja.habit.goalQty ?? 0;
+    if (qty === undefined ? !pozycja.done : qty >= cel)
+      setBlysk(pozycja.habit.id);
+    onToggleHabit(pozycja, qty);
+    // „X razy w tygodniu” ponad cel znika po zdjęciu odhaczenia: fokus zostaje w dymku
+    window.setTimeout(() => {
+      if (document.activeElement === document.body) tresc.current?.focus();
+    });
+  }
+
   function usun(zadanie: TaskRow) {
     void applyOptimistic(
       (d) => ({ ...d, tasks: d.tasks.filter((t) => t.id !== zadanie.id) }),
@@ -189,6 +221,7 @@ export function BlockPopover({
     <Popover open onOpenChange={(otwarty) => !otwarty && onClose()}>
       <PopoverAnchor virtualRef={{ current: anchor }} />
       <PopoverContent
+        ref={tresc}
         role="dialog"
         aria-label="Szczegóły bloku"
         // Najpierw w prawo od bloku; przy prawej krawędzi Radix przerzuca w lewo,
@@ -255,7 +288,7 @@ export function BlockPopover({
         </div>
 
         {/* .tks: wiersze 6×4 px, 13 px, szare tło po najechaniu */}
-        {zadania.length > 0 && (
+        {zadania.length + habits.length > 0 && (
           <ul className="mt-3 mb-0 flex list-none flex-col gap-0.5 p-0">
             {zadania.map((t) => {
               const tymczasowe = t.id.startsWith(PREFIKS_TYMCZASOWY);
@@ -263,15 +296,14 @@ export function BlockPopover({
               return (
                 <li
                   key={t.id}
-                  className={`group flex items-center gap-1 rounded-[6px] px-1 py-1.5 text-[13px] hover:bg-[#fafafa] ${blyska ? "animate-[rh-tkfl_1.2s_ease-out] [&_svg]:animate-[rh-pop_.35s_cubic-bezier(.34,1.56,.64,1)]" : ""}`}
+                  className={`group flex items-center gap-1 rounded-[6px] px-1 py-1.5 text-[13px] hover:bg-[#fafafa] ${blyska ? BLYSK : ""}`}
                 >
                   <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-                    {/* .chk: 18 px, promień 5 px, ramka 1,5 px; zaznaczone zielone #3f7350 */}
                     <Checkbox
                       checked={t.done}
                       disabled={tymczasowe}
                       onCheckedChange={() => przelacz(t)}
-                      className="size-[18px] rounded-[5px] border-[1.5px] border-[#c4c4cc] bg-white shadow-none data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350] data-[state=checked]:text-white [&_svg]:size-[11px] [&_svg]:stroke-[3]"
+                      className={POLE}
                     />
                     <span
                       className={`min-w-0 break-words transition-colors duration-200 ${t.done ? "text-[#71717a] line-through" : ""}`}
@@ -293,9 +325,81 @@ export function BlockPopover({
                 </li>
               );
             })}
+            {habits.map((n) => {
+              const { habit, done } = n;
+              const cel =
+                habit.goalQty && habit.goalUnit
+                  ? { qty: habit.goalQty, unit: habit.goalUnit }
+                  : null;
+              const ilosc = !cel
+                ? 0
+                : done
+                  ? cel.qty
+                  : (progress.find(
+                      (p) => p.habitId === habit.id && p.date === n.date,
+                    )?.qty ?? 0);
+              const postep = cel
+                ? `${formatQty(ilosc)} z ${formatQty(cel.qty)} ${cel.unit}`
+                : null;
+              const zIloscia = cel !== null && n.canToggle;
+              const pole = (
+                <Checkbox
+                  checked={done}
+                  // Wyzwalacz okienka ilości nadpisałby data-state, od którego zależy wygląd pola
+                  data-state={done ? "checked" : "unchecked"}
+                  disabled={!n.canToggle}
+                  aria-label={postep ? `${habit.name}, ${postep}` : habit.name}
+                  onCheckedChange={
+                    zIloscia ? undefined : () => przelaczNawyk(n)
+                  }
+                  className={POLE}
+                />
+              );
+              return (
+                <li
+                  key={habit.id}
+                  // min-h: wysokość wiersza zadania, który ma jeszcze ×
+                  className={`flex min-h-9 items-center gap-2 rounded-[6px] px-1 py-1.5 text-[13px] hover:bg-[#fafafa] ${done && blysk === habit.id ? BLYSK : ""}`}
+                >
+                  {zIloscia ? (
+                    <HabitQtyPopover
+                      habit={{
+                        id: habit.id,
+                        name: habit.name,
+                        goalQty: cel.qty,
+                        goalUnit: cel.unit,
+                      }}
+                      date={n.date}
+                      qty={ilosc}
+                      done={done}
+                      trigger={pole}
+                      onSave={(qty) => przelaczNawyk(n, qty)}
+                    />
+                  ) : (
+                    pole
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <Link
+                      href={`/nawyki/${habit.id}`}
+                      className={`rounded-[4px] break-words outline-none transition-colors duration-200 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 ${done ? "text-[#71717a] line-through hover:[text-decoration-line:underline_line-through]" : ""}`}
+                    >
+                      {habit.name}
+                    </Link>
+                  </span>
+                  {postep && (
+                    <span
+                      aria-hidden="true"
+                      className="flex-none text-xs text-[#71717a] tabular-nums"
+                    >
+                      {postep}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
-        {zadania.length === 0 && !dodawanie && (
+        {zadania.length + habits.length === 0 && !dodawanie && (
           <p className="mt-2.5 mb-0 text-[13px] leading-[18px] text-[#52525b]">
             Brak zadań. Dodaj pierwsze.
           </p>

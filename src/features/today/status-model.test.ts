@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Occurrence } from "@/features/calendar/occurrences";
+import type { HabitBlockItem } from "@/features/habits/block-items";
 import type { TaskRow } from "@/features/tasks/model";
 import {
   POWODY,
@@ -146,6 +147,8 @@ describe("buildTodayBlocks", () => {
         categoryId: "c1",
         tasksDone: 1,
         tasksTotal: 2,
+        habitsDone: 0,
+        habitsTotal: 0,
         status: "planned",
         reason: null,
         moves: 1,
@@ -170,6 +173,28 @@ describe("buildTodayBlocks", () => {
     expect([z.status, z.reason, z.decidedAt]).toEqual(["missed", "no_time", "x"]);
     expect([bez.status, bez.reason, bez.moves, bez.movedAt]).toEqual(["pending", null, 0, null]);
   });
+
+  it("nawyk nie zmienia statusu ani podpowiedzi bloku", () => {
+    // Sprzed granicy historii status wynika z zadań: 0/2 to „niezrobione”, choć nawyk jest odhaczony
+    const dzien = "2026-11-30";
+    const wejscie = {
+      occurrences: [wystapienie({ key: `b1:${dzien}`, date: dzien })],
+      tasks: [
+        zadanie({ id: "z1", occurrence_date: dzien }),
+        zadanie({ id: "z2", occurrence_date: dzien }),
+      ],
+      statuses: [],
+      today: DZIS,
+      nowMin: 600,
+      since: "2026-12-01",
+    };
+    const nawyk = { habit: { id: "h1" }, date: dzien, done: true, canToggle: true } as HabitBlockItem;
+    const [bez] = buildTodayBlocks(wejscie);
+    const [z] = buildTodayBlocks({ ...wejscie, habitItems: new Map([[`b1:${dzien}`, [nawyk]]]) });
+    expect(z).toEqual({ ...bez, habitsDone: 1, habitsTotal: 1 });
+    expect(z.status).toBe("missed");
+    expect(suggestion(z)).toEqual(suggestion(bez));
+  });
 });
 
 const blok = (o: Partial<TodayBlock>): TodayBlock => ({
@@ -183,6 +208,8 @@ const blok = (o: Partial<TodayBlock>): TodayBlock => ({
   categoryId: null,
   tasksDone: 0,
   tasksTotal: 0,
+  habitsDone: 0,
+  habitsTotal: 0,
   status: "pending",
   reason: null,
   moves: 0,
