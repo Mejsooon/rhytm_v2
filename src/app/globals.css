@@ -226,6 +226,15 @@
     transform: scaleX(1);
   }
 }
+/* Słupki „Czas wg sportu” (CMSport): rosną od dołu */
+@keyframes rh-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
 @keyframes rh-pulse {
   0%, 100% {
     box-shadow: 0 0 0 3px rgba(208, 104, 42, .25);

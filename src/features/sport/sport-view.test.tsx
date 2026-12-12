@@ -85,6 +85,16 @@ describe("niezrobiony trening", () => {
     expect(m.markMissed).not.toHaveBeenCalled();
   });
 
+  it("karta Teraz: Oznacz jako niezrobiony otwiera to samo okno, a Pomiń przy następnym zapisuje z Cofnij", async () => {
+    widok();
+    await userEvent.click(screen.getByRole("button", { name: "Oznacz jako niezrobiony" }));
+    expect(screen.getByRole("dialog", { name: "Spokojny — niezrobiony?" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(within(screen.getByRole("region", { name: /Nadchodzące/ })).getByRole("button", { name: "Pomiń: Push" }));
+    await waitFor(() => expect(m.markMissed).toHaveBeenCalledWith({ templateId: SZABLON_PUSH, date: "2026-11-19" }, null));
+    expect(ostatniToast()).toMatch(/^Pominięto „Push”/);
+  });
+
   it("zostawienie z powodem zapisuje go i Cofnij przywraca trening", async () => {
     widok();
     await userEvent.click(kafelek(/^Spokojny, wt\. 17\.11/));
@@ -154,7 +164,7 @@ describe("niezrobiony trening", () => {
     await userEvent.click(kafelek(/^Push, pon\. 16\.11, niezrobiony/));
     expect(screen.getByRole("button", { name: "Przenieś na inny dzień" })).toBeInTheDocument();
     expect(m.openGymLog).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz wynik" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Zapisz wynik" }));
     expect(m.openGymLog).toHaveBeenCalledWith({ date: "2026-11-16", start: "15:00", templateId: SZABLON_PUSH, occurrenceDate: "2026-11-16" });
     await waitFor(() => expect(m.push).toHaveBeenCalledWith("/sport/trening/wpis"));
   });
@@ -202,7 +212,7 @@ describe("pominięty trening", () => {
   it("Zapisz wynik zdejmuje pominięcie z możliwością Cofnij", async () => {
     widok(pominiety());
     await userEvent.click(kafelek(/^Push, czw\. 19\.11, niezrobiony/));
-    await userEvent.click(screen.getByRole("button", { name: "Zapisz wynik" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Push" })).getByRole("button", { name: "Zapisz wynik" }));
     await waitFor(() => expect(m.push).toHaveBeenCalledWith("/sport/trening/s1"));
     await cofnij();
     expect(m.undoSession).toHaveBeenCalledWith("s1", PRZED);

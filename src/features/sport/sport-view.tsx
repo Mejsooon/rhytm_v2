@@ -42,7 +42,9 @@ import {
 import { SportAddMenu } from "./sport-add-menu";
 import { SportEmpty } from "./sport-empty";
 import { SportReadouts } from "./sport-readouts";
+import { SportSide } from "./sport-side";
 import { sportSubline } from "./sport-table-model";
+import { SportTime } from "./sport-time";
 import { SportWeb } from "./sport-web";
 import { SportWeek, weekRange, type PlanPrefill } from "./sport-week";
 import { monthReadouts } from "./stats-model";
@@ -534,29 +536,43 @@ export function SportView({
               <SportReadouts goals={tydzien.goals} month={liczbyMiesiaca} />
             </div>
 
-            {/* Druga kolumna (340 px) czeka na „Teraz”, „Nadchodzące” i „Rekordy” */}
             <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
-              <div ref={karta} className={cn("[animation-delay:80ms]", WEJSCIE)}>
-                <SportWeek
-                  model={tydzien}
-                  today={today}
-                  dane={dane}
-                  busy={zapisuje}
-                  onMissed={(item) => zapytaj(item, false)}
-                  onMove={(item) => zapytaj(item, true)}
-                  onSkip={pomin}
-                  onRestore={przywroc}
-                  onResult={wpiszWynik}
-                  onOpen={otworz}
-                  onPlan={zaplanuj}
-                  onExtend={wydluz}
-                  onCalendar={() => {
-                    setTryb("calendar");
-                    const bezRuchu = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-                    historia.current?.scrollIntoView?.({ behavior: bezRuchu ? "auto" : "smooth" });
-                  }}
-                />
+              <div className="flex min-w-0 flex-col gap-4">
+                <div ref={karta} className={cn("[animation-delay:80ms]", WEJSCIE)}>
+                  <SportWeek
+                    model={tydzien}
+                    today={today}
+                    dane={dane}
+                    busy={zapisuje}
+                    onMissed={(item) => zapytaj(item, false)}
+                    onMove={(item) => zapytaj(item, true)}
+                    onSkip={pomin}
+                    onRestore={przywroc}
+                    onResult={wpiszWynik}
+                    onOpen={otworz}
+                    onPlan={zaplanuj}
+                    onExtend={wydluz}
+                    onCalendar={() => {
+                      setTryb("calendar");
+                      const bezRuchu = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+                      historia.current?.scrollIntoView?.({ behavior: bezRuchu ? "auto" : "smooth" });
+                    }}
+                  />
+                </div>
+                <div className={cn("[animation-delay:120ms]", WEJSCIE)}>
+                  <SportTime items={items} weekStart={profile.weekStart} clock={clock} />
+                </div>
               </div>
+              <SportSide
+                items={items}
+                dane={dane}
+                clock={clock}
+                busy={zapisuje}
+                onResult={wpiszWynik}
+                onMissed={(item) => zapytaj(item, false)}
+                onSkip={pomin}
+                onReschedule={zmienTermin}
+              />
             </div>
 
             <div ref={historia} id="historia">
