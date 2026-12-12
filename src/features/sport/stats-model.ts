@@ -6,6 +6,7 @@ import { formatKm, formatVolume, plPlural, sessionVolume, sportStatus, type Spor
 import { periodRange, shiftPeriod, sportRecords, weekStartOf, wZakresie, type Dane } from "./overview-model";
 import { jestWlasny } from "./week-model";
 
+// bar: szerokości paska w procentach (zrobione, w planie)
 export type Readout = { k: string; v: string; u: string; sub: string; bar?: { done: number; planned: number }; tri?: { dir: "up" | "eq"; h: string; d: string } };
 export type TimeSegment = { name: string; color: string; minutes: number };
 
@@ -16,8 +17,8 @@ export const MUTED: Record<string, string> = {
 };
 
 const MIEJSCOWNIK = ["styczniu", "lutym", "marcu", "kwietniu", "maju", "czerwcu", "lipcu", "sierpniu", "wrześniu", "październiku", "listopadzie", "grudniu"];
-const nazwaMiesiaca = (iso: string) => MIESIACE[Number(iso.slice(5, 7)) - 1];
-const miejscownik = (iso: string) => MIEJSCOWNIK[Number(iso.slice(5, 7)) - 1];
+export const nazwaMiesiaca = (iso: string) => MIESIACE[Number(iso.slice(5, 7)) - 1];
+export const miejscownik = (iso: string) => MIEJSCOWNIK[Number(iso.slice(5, 7)) - 1];
 
 // Czas treningu: zapisany czas, a bez niego długość wpisu
 const minuty = (i: SportItem) => (i.durationS !== null ? Math.round(i.durationS / 60) : i.durationMin);

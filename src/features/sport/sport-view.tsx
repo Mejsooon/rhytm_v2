@@ -22,7 +22,8 @@ import { ActivityDialog } from "./activity-dialog";
 import { cancelGymLog, openGymLog } from "./gym-actions";
 import type { SportData } from "./load-sport";
 import { MissedDialog } from "./missed-dialog";
-import { hhmm, plPlural, SKIP_REASONS, sportItemHref, sportStatus, weekStats, type SkipReason, type SportItem } from "./model";
+import { hhmm, plPlural, SKIP_REASONS, sportItemHref, sportStatus, type SkipReason, type SportItem } from "./model";
+import { runContext } from "./overview-model";
 import { PlanDialog } from "./plan-dialog";
 import { RunDialog } from "./run-dialog";
 import { RunResultDialog } from "./run-result-dialog";
@@ -447,21 +448,11 @@ export function SportView({
     void zmien(i, { distanceKm: km }, () => extendRun(id, km), `„${i.title}” wydłużony do ${liczba(km)} km${pokryte ? " · plan pokrywa cel" : ""}`);
   }
 
-  // Okna biegu i innego sportu: bieżący tydzień i średnie tempo 10 ostatnich biegów, bez edytowanego treningu
-  const ostatnieBiegi = items.filter((i) => i.kind === "run" && !i.planned && i.distanceKm && i.durationS && i.key !== edytowanyBieg?.key).slice(-10);
-  const sumaKm = ostatnieBiegi.reduce((a, i) => a + (i.distanceKm ?? 0), 0);
-  const sredniaTempo = sumaKm > 0 ? ostatnieBiegi.reduce((a, i) => a + (i.durationS ?? 0), 0) / sumaKm : null;
   const inneSporty = items.filter(
     (i) => i.kind === "other" && !i.planned && i.date >= tydzien.from && i.date <= tydzien.to && i.key !== aktywnosc?.item?.key,
   ).length;
 
-  const wspolneBiegu = {
-    today,
-    profile,
-    week: { from: tydzien.from, km: weekStats(items, tydzien.from).km, goal: profile.kmGoalOn && profile.weeklyKmGoal > 0 ? profile.weeklyKmGoal : null },
-    avgPaceS: sredniaTempo,
-    flush,
-  };
+  const wspolneBiegu = { today, profile, ...runContext(items, profile, today, edytowanyBieg?.key), flush };
 
   // Nowe konto: nic nie zapisane, żadnego niedokończonego wpisu i żadnego szablonu (sam szablon to zwykły ekran)
   const szkic = data.draft && !odroczone.hidden.some((j) => j.draftId === data.draft?.id) ? data.draft : null;

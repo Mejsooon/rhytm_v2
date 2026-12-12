@@ -72,6 +72,16 @@ export function Znaczek({
   );
 }
 
+// Pasek zrobione / w planie (procenty szerokości)
+function Pasek({ done, planned, label }: { done: number; planned: number; label: string }) {
+  return (
+    <span role="img" aria-label={label} className="relative block h-2 overflow-hidden rounded-full bg-black/[.06]">
+      <i className="absolute inset-y-0 left-0 z-1 rounded-full bg-[#3f7350] transition-[width] duration-[800ms]" style={{ width: `${done}%` }} />
+      <i className="absolute inset-y-0 rounded-full bg-[#c9dccd] transition-[left,width] duration-[800ms]" style={{ left: `${done}%`, width: `${planned}%` }} />
+    </span>
+  );
+}
+
 export function SportReadouts({ goals, month }: { goals: WeekGoal[]; month: Readout[] }) {
   return (
     <TooltipProvider>
@@ -89,17 +99,7 @@ export function SportReadouts({ goals, month }: { goals: WeekGoal[]; month: Read
             <div key={g.key} className={KARTA}>
               <span className="kk truncate">{`${g.label} · tydz.`}</span>
               <Wynik v={liczba(g.done)} u={`/ ${cel}`} />
-              <span
-                role="img"
-                aria-label={`${g.label}: ${liczba(g.done)} z ${liczba(g.goal)}${km}, w planie ${razem}${km}`}
-                className="relative block h-2 overflow-hidden rounded-full bg-black/[.06]"
-              >
-                <i className="absolute inset-y-0 left-0 z-1 rounded-full bg-[#3f7350] transition-[width] duration-[800ms]" style={{ width: `${zrobione}%` }} />
-                <i
-                  className="absolute inset-y-0 rounded-full bg-[#c9dccd] transition-[left,width] duration-[800ms]"
-                  style={{ left: `${zrobione}%`, width: `${Math.min(100 - zrobione, (g.planned / g.goal) * 100)}%` }}
-                />
-              </span>
+              <Pasek done={zrobione} planned={Math.min(100 - zrobione, (g.planned / g.goal) * 100)} label={`${g.label}: ${liczba(g.done)} z ${liczba(g.goal)}${km}, w planie ${razem}${km}`} />
               <span className="truncate text-[13px] leading-5 text-[#52525b]">{`w planie ${razem}${km} z ${liczba(g.goal)}`}</span>
             </div>
           );
@@ -108,6 +108,7 @@ export function SportReadouts({ goals, month }: { goals: WeekGoal[]; month: Read
           <div key={r.k} className={KARTA}>
             <span className="kk truncate">{r.k}</span>
             <Wynik v={r.v} u={r.u} tri={r.tri} />
+            {r.bar && <Pasek done={r.bar.done} planned={r.bar.planned} label={`${r.k}: ${r.v} ${r.u}, ${r.sub}`} />}
             <span className="truncate text-xs leading-5 text-[#8a8a86]">{r.sub}</span>
           </div>
         ))}

@@ -3,7 +3,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { MIESIACE } from "@/components/controls/calendar-math";
 import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-range";
 import type { SessionSets, SportProfile, TemplateWithItems } from "./load-sport";
-import { epley1rm, formatDuration, type ExerciseRow, type SportItem } from "./model";
+import { epley1rm, formatDuration, weekStats, type ExerciseRow, type SportItem } from "./model";
 
 export type Okres = "tydzien" | "miesiac" | "rok";
 type WeekStart = "mon" | "sun";
@@ -137,4 +137,15 @@ export function sportRecords(items: SportItem[], dane: Dane): Rekord[] {
     if (naj) silowe.push(naj);
   }
   return [...runRecords(items, formatDuration), ...silowe.sort((a, b) => b.kg - a.kg).slice(0, 2)];
+}
+
+// Dane okna biegu: bieżący tydzień (km i cel km) oraz średnie tempo 10 ostatnich biegów, bez edytowanego treningu
+export function runContext(items: SportItem[], p: SportProfile, today: IsoDate, editedKey?: string) {
+  const ostatnie = items.filter((i) => i.kind === "run" && !i.planned && i.distanceKm && i.durationS && i.key !== editedKey).slice(-10);
+  const km = ostatnie.reduce((a, i) => a + (i.distanceKm ?? 0), 0);
+  const from = weekStartOf(today, p.weekStart);
+  return {
+    week: { from, km: weekStats(items, from).km, goal: p.kmGoalOn && p.weeklyKmGoal > 0 ? p.weeklyKmGoal : null },
+    avgPaceS: km > 0 ? ostatnie.reduce((a, i) => a + (i.durationS ?? 0), 0) / km : null,
+  };
 }
