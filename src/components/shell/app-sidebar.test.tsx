@@ -359,10 +359,23 @@ describe("AppSidebar", () => {
       expect(within(lista).getByRole("menuitemcheckbox", { name: "Joga" })).toHaveAttribute("aria-checked", "true");
       expect(screen.getByRole("checkbox", { name: "Odhacz: Joga" })).toBeInTheDocument();
       await act(async () => koniec({ ok: true }));
-      // zapis skończony, ale dane jeszcze go nie widzą: przypięcie zostaje; po zgodnych danych nadpisanie znika
+      // zapis skończony: przypięcie zostaje do świeżych danych, a te je potwierdzają
       expect(within(lista).getByRole("menuitemcheckbox", { name: "Joga" })).toHaveAttribute("aria-checked", "true");
       rerender(widok([{ ...joga, pinned: true }]));
       expect(within(lista).getByRole("menuitemcheckbox", { name: "Joga" })).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("zapisane przypięcie, potem świeże dane z pinned=false (np. odpięte w innej karcie): wiersz znika", async () => {
+      const user = userEvent.setup();
+      const widok = (h: (typeof joga)[]) => <AppSidebar user={uzytkownik} habits={h} today="2026-12-03" />;
+      const { rerender } = render(widok([joga]));
+      const lista = await otworzListe(user);
+      await user.click(within(lista).getByRole("menuitemcheckbox", { name: "Joga" }));
+      await waitFor(() => expect(setHabitPinned).toHaveBeenCalledOnce());
+      expect(screen.getByRole("checkbox", { name: "Odhacz: Joga" })).toBeInTheDocument();
+      rerender(widok([{ ...joga, pinned: false }]));
+      expect(screen.queryByRole("checkbox", { name: "Odhacz: Joga" })).toBeNull();
+      expect(within(lista).getByRole("menuitemcheckbox", { name: "Joga" })).toHaveAttribute("aria-checked", "false");
     });
 
     it("dwa szybkie kliknięcia tego samego nawyku: zapisy po kolei, wygrywa ostatni klik", async () => {

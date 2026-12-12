@@ -125,8 +125,8 @@ export function AppSidebar({
     }
     router.refresh();
   }
-  // Przypięcie z listy „+” od razu na ekranie. Nadpisanie żyje, dopóki zapis tego nawyku trwa (wTrakcie) albo
-  // dane z serwera się z nim nie zgodzą; zapisy jednego nawyku idą po kolei, więc wygrywa ostatni klik.
+  // Przypięcie z listy „+” od razu na ekranie. Nadpisanie żyje, dopóki zapis tego nawyku trwa (wTrakcie);
+  // zapisy jednego nawyku idą po kolei, więc wygrywa ostatni klik.
   // Błąd przywraca ostatnią potwierdzoną wartość.
   const nawyki = habits ?? BEZ_NAWYKOW;
   type Nawyk = NonNullable<SidebarData["habits"]>[number];
@@ -134,11 +134,8 @@ export function AppSidebar({
   const [poprzedniaLista, setPoprzedniaLista] = React.useState(habits);
   if (poprzedniaLista !== habits) {
     setPoprzedniaLista(habits);
-    setPrzypiecia((n) =>
-      Object.fromEntries(
-        Object.entries(n).filter(([id, e]) => e.wTrakcie > 0 || nawyki.find((h) => h.id === id)?.pinned !== e.wartosc),
-      ),
-    );
+    // Pierwsze świeże dane po zakończonym zapisie wygrywają (zgodne czy nie); w trakcie zapisu nadpisanie zostaje
+    setPrzypiecia((n) => Object.fromEntries(Object.entries(n).filter(([, e]) => e.wTrakcie > 0)));
   }
   const zapisy = React.useRef<Record<string, { kolejka: Promise<void>; potwierdzone: boolean }>>({});
   const przypiety = (h: Nawyk) => przypiecia[h.id]?.wartosc ?? h.pinned;
