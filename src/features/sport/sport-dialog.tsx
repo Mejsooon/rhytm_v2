@@ -156,6 +156,7 @@ export function DateField({
   min,
   max,
   invalid = false,
+  describedBy,
 }: {
   // null = jeszcze nie wybrana
   value: IsoDate | null;
@@ -168,6 +169,8 @@ export function DateField({
   min?: IsoDate;
   max?: IsoDate;
   invalid?: boolean;
+  // id komunikatu o błędzie
+  describedBy?: string;
 }) {
   const [otwarty, setOtwarty] = useState(false);
   const data = (d: IsoDate) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8)));
@@ -186,6 +189,7 @@ export function DateField({
           variant="outline"
           aria-label={`Data: ${napis}`}
           aria-invalid={invalid}
+          aria-describedby={describedBy}
           className="aria-[invalid=true]:border-[#d92d20] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(217,45,32,.12)] h-9 justify-start gap-2 rounded-[6px] border-black/10 bg-white px-2.5 hover:border-[#c4c4cc] hover:bg-white aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] has-[>svg]:px-2.5"
         >
           <CalendarIcon aria-hidden="true" className="size-[15px] text-[#71717a]" />

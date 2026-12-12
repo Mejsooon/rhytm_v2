@@ -111,7 +111,7 @@ export const subInputSchema = z.object({
   // id opcji pola Kategoria, nie wiersza
   kindId: z.string().nullable(),
   remind: z.boolean(),
-  accountId: idSchema,
+  accountId: idSchema.nullable(),
 });
 
 export const subUndoSchema = z.object({

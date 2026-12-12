@@ -38,18 +38,30 @@ const koszt = () => screen.getByRole("group", { name: "Koszt" }).textContent!.re
 
 it("edycja pokazuje następne odnowienie i bez zmian go nie wysyła", async () => {
   // Baza z 31. dnia: okno pokazuje 30.11, a niezmieniona data wraca taka sama, więc akcja nie rusza bazy
-  const user = otworz("Netflix", { anchor: "2026-08-31", next: "2026-11-30", days: 13 });
+  const user = otworz("Netflix", { accountId: "osobiste", anchor: "2026-08-31", next: "2026-11-30", days: 13 });
   expect(screen.getByRole("button", { name: /^Data: .*30\.11/ })).toBeInTheDocument();
   const cena = screen.getByLabelText("Cena");
   await user.clear(cena);
   await user.type(cena, "49,99");
   await zapisz(user);
   expect(akcje.updateSubscription).toHaveBeenCalledWith("s1", {
-    name: "Netflix", price: 4999, cycle: "month", next: "2026-11-30", kindId: "Rozrywka", remind: true, accountId: "karta",
+    name: "Netflix", price: 4999, cycle: "month", next: "2026-11-30", kindId: "Rozrywka", remind: true, accountId: "osobiste",
   });
   expect(onClose).toHaveBeenCalled();
   await cofnij();
   expect(akcje.undoSubscription).toHaveBeenCalledWith(undo);
+});
+
+it("bez przypisanego konta widać domyślne, a zapisuje się dopiero po kliknięciu", async () => {
+  const user = otworz("Netflix");
+  const karta = screen.getByRole("radio", { name: "Karta" });
+  expect(karta).toBeChecked();
+  akcje.updateSubscription.mockResolvedValueOnce({ ok: false, message: "Błąd" });
+  await zapisz(user);
+  expect(akcje.updateSubscription).toHaveBeenLastCalledWith("s1", expect.objectContaining({ accountId: null }));
+  await user.click(karta);
+  await zapisz(user);
+  expect(akcje.updateSubscription).toHaveBeenLastCalledWith("s1", expect.objectContaining({ accountId: "karta" }));
 });
 
 it("data dziś i wcześniejsza odrzucona", async () => {
@@ -63,6 +75,7 @@ it("data dziś i wcześniejsza odrzucona", async () => {
   await user.click(screen.getByRole("radio", { name: "Rocznie" }));
   await zapisz(user);
   expect(screen.getByRole("alert")).toHaveTextContent("Podaj datę od jutra, np. 17.12.2026.");
+  expect(screen.getByRole("button", { name: /^Data: / })).toHaveAccessibleDescription("Podaj datę od jutra, np. 17.12.2026.");
   expect(akcje.updateSubscription).not.toHaveBeenCalled();
   // Bez zmiany cyklu i daty dzisiejsza płatność przechodzi
   await user.click(screen.getByRole("radio", { name: "Miesięcznie" }));

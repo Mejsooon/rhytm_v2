@@ -45,7 +45,9 @@ export function SubscriptionDialog({
   const [cykl, setCykl] = useState<"month" | "year">(edit?.cycle ?? "month");
   const [odnowienie, setOdnowienie] = useState<IsoDate | null>(edit ? edit.next : zaMiesiac);
   const [rodzajId, setRodzajId] = useState(edit ? edit.kind.id : (rodzaje[0]?.id ?? null));
-  const [kontoId, setKontoId] = useState(konta.find((a) => a.id === edit?.accountId)?.id ?? data.defaultAccountId);
+  // null = bez przypisanego konta: okno pokazuje domyślne, ale go nie zapisuje
+  const [wybraneKonto, setWybraneKonto] = useState(edit ? (konta.find((a) => a.id === edit.accountId)?.id ?? null) : data.defaultAccountId);
+  const kontoId = wybraneKonto ?? data.defaultAccountId;
   const [przypomnij, setPrzypomnij] = useState(edit?.remind ?? true);
   // Błędy pól świecą dopiero po próbie zapisu
   const [proba, setProba] = useState(false);
@@ -78,7 +80,7 @@ export function SubscriptionDialog({
     if (gr === null) return document.getElementById("sub-cena")?.focus();
     if (termin === null) return document.querySelector<HTMLElement>("#sub-data button")?.focus();
     setBlad("");
-    const wpis: SubInput = { name: tytul, price: gr, cycle: cykl, next: termin, kindId: rodzajId, remind: przypomnij, accountId: kontoId };
+    const wpis: SubInput = { name: tytul, price: gr, cycle: cykl, next: termin, kindId: rodzajId, remind: przypomnij, accountId: wybraneKonto };
     if (edit) {
       const w = await wyslij(() => updateSubscription(edit.rowId, wpis));
       if (!w) return;
@@ -210,6 +212,7 @@ export function SubscriptionDialog({
             shortcuts={[]}
             min={jutro}
             invalid={bezDaty}
+            describedBy={bezDaty ? "sub-data-blad" : undefined}
           />
           <ToggleGroup
             type="single"
@@ -230,7 +233,7 @@ export function SubscriptionDialog({
           </ToggleGroup>
         </div>
         {bezDaty && (
-          <span role="alert" className={FERR}>
+          <span id="sub-data-blad" role="alert" className={FERR}>
             {`Podaj datę od jutra, np. ${formatDatePl(zaMiesiac)}.`}
           </span>
         )}
@@ -265,7 +268,8 @@ export function SubscriptionDialog({
           type="single"
           aria-label="Konto"
           value={kontoId}
-          onValueChange={(v) => v && setKontoId(v)}
+          // Klik w już zaznaczone daje pustą wartość: przypina pokazane konto
+          onValueChange={(v) => setWybraneKonto(v || kontoId)}
           spacing={1.5}
           className="w-full flex-wrap"
         >

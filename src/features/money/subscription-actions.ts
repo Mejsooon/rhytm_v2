@@ -25,7 +25,8 @@ export type SubInput = {
   next: IsoDate;
   kindId: string | null;
   remind: boolean;
-  accountId: string;
+  // null = konto domyślne
+  accountId: string | null;
 };
 // Stan sprzed zmiany; at = chwila zmiany (ISO, zegar bazy)
 export type SubUndo = { rowId: string; at: string; values: Record<string, unknown>; remind: boolean; accountId: string | null };
@@ -66,8 +67,9 @@ function odswiez() {
   revalidatePath("/", "layout");
 }
 
-// Konto musi być aktywne; z archiwum może zostać tylko to, które subskrypcja już ma
-async function bladKonta(supabase: SupabaseClient<Database>, userId: string, accountId: string, obecne: string | null): Promise<string | null> {
+// Wybrane konto musi być aktywne; z archiwum może zostać tylko to, które subskrypcja już ma
+async function bladKonta(supabase: SupabaseClient<Database>, userId: string, accountId: string | null, obecne: string | null): Promise<string | null> {
+  if (accountId === null) return null;
   const { data, error } = await supabase
     .from("money_accounts")
     .select("archived_at")
@@ -160,7 +162,9 @@ export async function updateSubscription(rowId: string, input: SubInput): Promis
   if (!w) return { ok: false, message: BLAD_ZAPISU };
   const sub = w.dane.subs.find((x) => x.rowId === rowId);
   if (!sub) return { ok: false, message: BRAK_SUBSKRYPCJI };
-  if (s.next !== sub.next && s.next <= w.today) return { ok: false, message: bladDaty(w.today) };
+  // Zapisana data zostaje bazą odnowień, więc musi być przyszła także przy zmianie samego cyklu
+  const nowaBaza = s.next !== sub.next || s.cycle !== sub.cycle;
+  if (nowaBaza && s.next <= w.today) return { ok: false, message: bladDaty(w.today) };
   const { tytul, kwota, odnowienie, kategoria } = subscriptionFields(w.dane.fields);
   const rodzaj = kategoria ? normalizeValue(kategoria, s.kindId) : null;
   // Rodzaj spoza opcji pola (usunięty w innej karcie) to błąd, nie cichy brak rodzaju
@@ -174,7 +178,7 @@ export async function updateSubscription(rowId: string, input: SubInput): Promis
   };
   if (kategoria) values[kategoria.id] = rodzaj;
   // Bez zmiany daty i cyklu baza zostaje, inaczej płatność z 31. przeszłaby na stałe na 28.
-  if (s.next !== sub.next || s.cycle !== sub.cycle) values[odnowienie.id] = normalizeValue(odnowienie, s.next);
+  if (nowaBaza) values[odnowienie.id] = normalizeValue(odnowienie, s.next);
   return zapiszZmiane(supabase, userId, w.dane, sub, values, s.remind, s.accountId);
 }
 

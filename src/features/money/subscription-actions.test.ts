@@ -94,6 +94,14 @@ describe("edycja subskrypcji", () => {
     expect((await updateSubscription(SUB, { ...wejscie, next: "2026-11-18" })).ok).toBe(true);
     ustaw({ r: "2026-10-17" });
     expect((await updateSubscription(SUB, { ...wejscie, next: "2026-11-17" })).ok).toBe(true);
+    // Sam cykl z dzisiejszą datą też nie: baza zmieniłaby się na dziś
+    expect(await updateSubscription(SUB, { ...wejscie, cycle: "year", next: "2026-11-17" })).toEqual({ ok: false, message: "Data od jutra, np. 18.11.2026." });
+  });
+
+  it("bez przypisanego konta zostaje bez konta i bez sprawdzania", async () => {
+    expect((await updateSubscription(SUB, { ...wejscie, accountId: null })).ok).toBe(true);
+    expect(wyslane().p_account).toBeNull();
+    expect(from).not.toHaveBeenCalledWith("money_accounts");
   });
 
   it("nieudany zapis odnowień przerywa edycję", async () => {
