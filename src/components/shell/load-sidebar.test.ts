@@ -6,7 +6,7 @@ const { loadCalendar, expandOccurrences } = vi.hoisted(() => ({
   loadCalendar: vi.fn(),
   expandOccurrences: vi.fn(),
 }));
-vi.mock("@/features/calendar/load-calendar", () => ({ loadCalendar }));
+vi.mock("@/features/calendar/load-calendar", async (oryginal) => ({ ...(await oryginal<object>()), loadCalendar }));
 vi.mock("@/features/calendar/occurrences", () => ({ expandOccurrences }));
 
 import { loadSidebar } from "./load-sidebar";
@@ -81,6 +81,28 @@ describe("loadSidebar", () => {
     expect(expandOccurrences).toHaveBeenCalledWith([], [], "2026-12-03", "2026-12-03");
     expect(counts.kalendarz).toBe(3);
     expect(counts.sport).toBe(2);
+  });
+
+  it("licznik Sportu w pasku nie liczy niezrobionych", async () => {
+    const trening = (date: string, startMin: number, reszta: Record<string, unknown> = {}) => ({
+      date,
+      startMin,
+      durationMin: 60,
+      planned: true,
+      ...reszta,
+    });
+    loadCalendar.mockResolvedValue({
+      blocks: [],
+      exceptions: [],
+      sport: [
+        trening("2026-12-03", 18 * 60), // zaplanowany
+        trening("2026-12-03", 6 * 60, { skippedAt: "2026-12-03T10:00:00Z" }), // pominięty dziś
+        trening("2026-12-02", 18 * 60), // wczoraj, niezrobiony
+        trening("2026-12-05", 18 * 60, { skippedAt: "2026-12-03T10:00:00Z" }),
+      ],
+    });
+    const { counts } = await loadSidebar(baza({}) as never, "u1", TERAZ);
+    expect(counts.sport).toBe(1);
   });
 
   it("Nawyki = zrobione/należne dziś; nawyk z archiwum się nie liczy", async () => {

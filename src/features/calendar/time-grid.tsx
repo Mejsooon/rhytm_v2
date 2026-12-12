@@ -14,7 +14,9 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { formatMoney } from "@/features/pages/fields";
 import {
   SPORT_COLOR,
+  SPORT_STATUS_LABEL,
   sportItemHref,
+  sportStatus,
   type SportItem,
 } from "@/features/sport/model";
 import type { OccStatus, TodayBlock } from "@/features/today/status-model";
@@ -601,6 +603,8 @@ export function TimeGrid({
                     const kompakt = wysokosc < 34;
                     const ciasny = czas < 30;
                     const kolor = odcien(SPORT_COLOR);
+                    const statusTreningu = sportStatus(i, { today, nowMin: nowMinutes });
+                    const niezrobiony = statusTreningu === "missed";
                     return (
                       <div
                         key={i.key}
@@ -622,25 +626,26 @@ export function TimeGrid({
                         <Link
                           href={sportItemHref(i)}
                           data-planned={i.planned || undefined}
+                          data-status={statusTreningu}
                           draggable={false}
                           title={`${i.title} ${godzinyTreningu}`}
-                          aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyTreningu}, ${i.planned ? "Zaplanowane" : "Zrobione"}, trening`}
-                          className={`box-border flex h-full w-full flex-col items-stretch gap-px overflow-hidden rounded-[6px] bg-background px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${i.planned ? "" : " opacity-[.72]"}`}
+                          aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${godzinyTreningu}, ${SPORT_STATUS_LABEL[statusTreningu]}, trening`}
+                          className={`box-border flex h-full w-full flex-col items-stretch gap-px overflow-hidden rounded-[6px] bg-background px-2 text-left outline-none transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${kompakt ? "justify-center py-0" : "py-[5px]"}${statusTreningu === "done" || niezrobiony ? " opacity-[.72]" : ""}`}
                           style={{
-                            border: `1px dashed ${SPORT_COLOR}`,
-                            color: kolor.tekst,
+                            // Niezrobiony: szary jak niezrobiony blok, z ×
+                            border: `1px dashed ${niezrobiony ? "#a1a1aa" : SPORT_COLOR}`,
+                            color: niezrobiony ? "#52525b" : kolor.tekst,
                             ...(ciasny
                               ? { borderTopWidth: 0, borderBottomWidth: 0 }
                               : {}),
                           }}
                         >
                           <span className="flex min-w-0 items-center gap-[5px] text-xs leading-4 font-semibold whitespace-nowrap">
-                            <Activity
-                              size={11}
-                              strokeWidth={2.5}
-                              aria-hidden="true"
-                              className="flex-none"
-                            />
+                            {niezrobiony ? (
+                              <X size={11} strokeWidth={3} color="#b42318" aria-hidden="true" className="flex-none" />
+                            ) : (
+                              <Activity size={11} strokeWidth={2.5} aria-hidden="true" className="flex-none" />
+                            )}
                             <span className="min-w-0 truncate">{i.title}</span>
                           </span>
                           {wysokosc >= 40 && (

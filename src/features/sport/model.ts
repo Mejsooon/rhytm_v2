@@ -97,6 +97,15 @@ export function sportStatus(i: SportItem, c: SportClock): SportStatus {
   return i.date === addDays(c.today, -1) && c.nowMin < koniec - 1440 ? "live" : "missed";
 }
 
+// Nazwa statusu w nazwie dostępnej treningu (Kalendarz) — te same słowa co przy blokach
+export const SPORT_STATUS_LABEL: Record<SportStatus, string> = {
+  planned: "Zaplanowane",
+  live: "Trwa",
+  toConfirm: "Do potwierdzenia",
+  done: "Zrobione",
+  missed: "Niezrobione",
+};
+
 const dwie = (n: number) => String(n).padStart(2, "0");
 
 // Tempo w sekundach na kilometr

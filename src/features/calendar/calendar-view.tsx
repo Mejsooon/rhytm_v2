@@ -760,6 +760,7 @@ export function CalendarView({
             tasks={data.tasks}
             statuses={statusy}
             today={today}
+            nowMinutes={nowMinutes}
             clock={data.profile.clock}
             selectedKey={wybrany}
             openRenewalKey={odnowienie?.key ?? null}
@@ -788,6 +789,7 @@ export function CalendarView({
                 categories={data.categories}
                 statuses={statusy}
                 today={today}
+                nowMinutes={nowMinutes}
                 clock={data.profile.clock}
                 activeEntryKey={wybrany}
                 activeDay={okno?.typ === "wpis" ? okno.date : null}

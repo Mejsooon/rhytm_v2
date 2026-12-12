@@ -9,7 +9,8 @@ import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import type { Busy } from "@/features/today/slots-model";
-import { loadCalendar, loadCalendarProfile } from "./load-calendar";
+import { sportStatus } from "@/features/sport/model";
+import { loadCalendar, loadCalendarProfile, minutesNow } from "./load-calendar";
 import { addDays } from "./view-range";
 import { loadOccurrence } from "./load-occurrence";
 import { planScopeChange, type BlockPatch, type Scope } from "./scope";
@@ -460,6 +461,7 @@ export async function loadMoveBusy(
   try {
     const profil = await loadCalendarProfile(supabase, user.id);
     const dzis = todayIso(profil.timezone);
+    const nowMin = minutesNow(profil.timezone);
     const koniec = addDays(dzis, 6);
     const dane = await loadCalendar(supabase, user.id, { from: dzis, to: koniec }, profil, dzis, {
       wszystkieTreningi: true,
@@ -470,7 +472,10 @@ export async function loadMoveBusy(
         ...expandOccurrences(dane.blocks, dane.exceptions, dzis, koniec)
           .filter((o) => o.key !== excludeKey)
           .map((o) => ({ day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
-        ...dane.sport.map((i) => ({ day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
+        // Niezrobiony trening nie zajmuje terminu
+        ...dane.sport
+          .filter((i) => sportStatus(i, { today: dzis, nowMin }) !== "missed")
+          .map((i) => ({ day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
       ],
     };
   } catch {

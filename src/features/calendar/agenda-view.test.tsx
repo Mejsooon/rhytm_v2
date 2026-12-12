@@ -85,6 +85,7 @@ function wyrenderuj(nadpisz: Partial<Parameters<typeof AgendaView>[0]> = {}) {
       tasks={[]}
       statuses={new Map()}
       today="2026-11-17"
+      nowMinutes={12 * 60}
       clock="24"
       selectedKey={null}
       openRenewalKey={null}

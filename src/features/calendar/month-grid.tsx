@@ -11,7 +11,9 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { formatMoney } from "@/features/pages/fields";
 import {
   SPORT_COLOR,
+  SPORT_STATUS_LABEL,
   sportItemHref,
+  sportStatus,
   type SportItem,
 } from "@/features/sport/model";
 import type { OccStatus, TodayBlock } from "@/features/today/status-model";
@@ -44,6 +46,7 @@ export function MonthGrid({
   categories,
   statuses,
   today,
+  nowMinutes,
   clock,
   activeEntryKey,
   activeDay,
@@ -66,6 +69,8 @@ export function MonthGrid({
   // Status wystąpienia po kluczu (z buildTodayBlocks): ✓/× przy wpisie i podsumowanie dni przeszłych
   statuses: Map<string, TodayBlock>;
   today: IsoDate;
+  // Minuty od północy dziś: od nich zależy status dzisiejszych treningów
+  nowMinutes: number;
   clock: "24" | "12";
   // Wpis z otwartym dymkiem i dzień z otwartym „Nowy wpis” dostają obwódkę
   activeEntryKey?: string | null;
@@ -228,18 +233,25 @@ export function MonthGrid({
                   if (wpis.typ === "sport") {
                     const i = wpis.i;
                     const kolor = odcien(SPORT_COLOR);
+                    const statusTreningu = sportStatus(i, { today, nowMin: nowMinutes });
+                    const niezrobiony = statusTreningu === "missed";
                     // .mi.wo: białe tło, przerywana ramka w kolorze Sportu; wykonany wyblakły jak zrobiony blok
                     return (
                       <Link
                         key={i.key}
                         href={sportItemHref(i)}
                         data-planned={i.planned || undefined}
+                        data-status={statusTreningu}
                         title={`${formatClockTime(Math.floor(i.startMin / 60), i.startMin % 60, clock)} ${i.title}`}
-                        aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny(i.startMin, i.durationMin)}, ${i.planned ? "Zaplanowane" : "Zrobione"}, trening`}
-                        style={{ border: `1px dashed ${SPORT_COLOR}`, color: kolor.tekst }}
-                        className={`box-border flex h-[22px] w-full min-w-0 flex-none items-center gap-1.5 rounded-[4px] bg-background px-1.5 text-left text-xs font-medium no-underline outline-none transition-shadow duration-150 hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${i.planned ? "" : "opacity-[.72]"}`}
+                        aria-label={`${i.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny(i.startMin, i.durationMin)}, ${SPORT_STATUS_LABEL[statusTreningu]}, trening`}
+                        style={{ border: `1px dashed ${niezrobiony ? "#a1a1aa" : SPORT_COLOR}`, color: niezrobiony ? "#52525b" : kolor.tekst }}
+                        className={`box-border flex h-[22px] w-full min-w-0 flex-none items-center gap-1.5 rounded-[4px] bg-background px-1.5 text-left text-xs font-medium no-underline outline-none transition-shadow duration-150 hover:shadow-[0_2px_8px_rgba(16,24,40,.1)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${statusTreningu === "done" || niezrobiony ? "opacity-[.72]" : ""}`}
                       >
-                        <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: SPORT_COLOR }} />
+                        {niezrobiony ? (
+                          <span aria-hidden="true" className="flex-none text-[11px] leading-none font-semibold text-[#b42318]">×</span>
+                        ) : (
+                          <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: SPORT_COLOR }} />
+                        )}
                         <span className="flex-none text-[11px] font-normal tabular-nums opacity-75">
                           {formatClockTime(Math.floor(i.startMin / 60), i.startMin % 60, clock)}
                         </span>

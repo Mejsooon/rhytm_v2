@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 
-import { changeOccurrence, createBlock } from "./actions";
+import { changeOccurrence, createBlock, loadMoveBusy } from "./actions";
 import { expandOccurrences } from "./occurrences";
 
 const BLAD = "Nie udało się zapisać. Spróbuj ponownie.";
@@ -681,5 +681,44 @@ describe("changeOccurrence — statusy idą za blokiem", () => {
       patch: { date: "2026-12-09" },
     });
     expect(w).toEqual({ ok: true });
+  });
+});
+
+describe("loadMoveBusy", () => {
+  it("termin pominiętego treningu jest wolny w propozycjach", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-17T12:00:00Z"));
+    const sesja = (id: string, start: string, pominieta: boolean) => ({
+      id,
+      user_id: "u1",
+      type: "gym",
+      title: "Push",
+      start_local: start,
+      end_local: null,
+      completed: false,
+      show_in_calendar: true,
+      template_id: null,
+      template_date: null,
+      note: null,
+      difficulty: null,
+      draft: false,
+      skipped_at: pominieta ? "2026-11-17T09:00:00Z" : null,
+      skip_reason: null,
+      started_at: null,
+    });
+    tables.sport_sessions = fakeTable({
+      data: [sesja("s1", "2026-11-17T08:00:00", true), sesja("s2", "2026-11-18T08:00:00", false)],
+    });
+    tables.blocks = fakeTable({ data: [] });
+    tables.runs = fakeTable({ data: [] });
+    tables.activities = fakeTable({ data: [] });
+    tables.workout_templates = fakeTable({ data: [] });
+    tables.template_skips = fakeTable({ data: [] });
+    const wynik = await loadMoveBusy("x");
+    vi.useRealTimers();
+    expect(wynik).toEqual({
+      ok: true,
+      busy: [{ day: "2026-11-18", startMin: 480, endMin: 570 }],
+    });
   });
 });

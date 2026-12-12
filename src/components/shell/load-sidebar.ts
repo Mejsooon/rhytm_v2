@@ -3,12 +3,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
-import { loadCalendar } from "@/features/calendar/load-calendar";
+import { loadCalendar, minutesNow } from "@/features/calendar/load-calendar";
 import { expandOccurrences } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince, canCheck, currentStreak, dayStats, type Checks } from "@/features/habits/model";
 import { rowActive, type PageField } from "@/features/pages/fields";
+import { sportStatus } from "@/features/sport/model";
 import { weekStart } from "@/features/today/model";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
@@ -70,7 +71,14 @@ export async function loadSidebar(
   if (kalendarz) {
     const bloki = expandOccurrences(kalendarz.blocks, kalendarz.exceptions, today, today).length;
     if (bloki > 0) counts.kalendarz = bloki;
-    const treningi = kalendarz.sport.filter((s) => s.planned && s.date >= today && s.date <= koniecTygodnia).length;
+    // Liczą się tylko treningi przed Tobą, w toku albo do potwierdzenia (bez zrobionych i niezrobionych)
+    const nowMin = minutesNow(profil.timezone, now);
+    const treningi = kalendarz.sport.filter(
+      (s) =>
+        s.date >= today &&
+        s.date <= koniecTygodnia &&
+        ["planned", "live", "toConfirm"].includes(sportStatus(s, { today, nowMin })),
+    ).length;
     if (treningi > 0) counts.sport = treningi;
   }
 

@@ -18,6 +18,7 @@ import { minutesNow } from "@/features/calendar/load-calendar";
 import { DNI_PELNE } from "@/features/calendar/pl";
 import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-range";
 import { createGymSession } from "@/features/sport/actions";
+import { sportStatus } from "@/features/sport/model";
 import { toggleTask } from "@/features/tasks/actions";
 import { formatClockTime, timezoneOptions } from "@/lib/time/timezones";
 import { DayFlow, przedCzasem } from "./day-flow";
@@ -249,7 +250,9 @@ export function TodayView({
     ...data.occurrences
       .filter((o) => o.key !== przenoszony?.block.key)
       .map((o) => ({ day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
-    ...data.sportItems.map((i) => ({ day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
+    ...data.sportItems
+      .filter((i) => sportStatus(i, { today, nowMin: teraz }) !== "missed")
+      .map((i) => ({ day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
   ];
 
   const jutro = data.occurrences.filter((o) => o.date === addDays(today, 1)).sort((a, b) => a.startMin - b.startMin)[0];
