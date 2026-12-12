@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
+import type { ActionResult } from "@/lib/action-result";
 import { setHabitCheck, setHabitProgress } from "./actions";
 import type { HabitQty, HabitsPageData } from "./load-habits";
 import type { Checks } from "./model";
@@ -49,6 +50,47 @@ export function nalozZmiane({ checks, progress }: Dane, z: Zmiana): Dane {
   };
 }
 
+// Kolejka zapisów: klucz nawyk|dzień → wybór, który czeka na koniec trwającego zapisu
+type Wpis = { czeka: { zmiana: Zmiana; koniec: (w: WynikDnia) => void } | null };
+export type KolejkaDni = Map<string, Wpis>;
+// superseded = jest nowszy wybór tego dnia, więc ten nie ma już nic do ogłoszenia (bez toastu)
+export type WynikDnia = ActionResult | { ok: false; message: string; superseded: true };
+const ZASTAPIONY = { ok: false, message: "", superseded: true } as const;
+
+// Zapis dnia nawyku, wspólny dla Nawyków, Kalendarza i Dziś: zapisy jednego dnia idą po kolei,
+// a z czekających kliknięć wysyła się tylko najnowsze.
+export function zapiszDzien(kolejka: KolejkaDni, zmiana: Zmiana): Promise<WynikDnia> {
+  const klucz = `${zmiana.habitId}|${zmiana.date}`;
+  return new Promise((koniec) => {
+    const trwa = kolejka.get(klucz);
+    if (trwa) {
+      trwa.czeka?.koniec(ZASTAPIONY);
+      trwa.czeka = { zmiana, koniec };
+      return;
+    }
+    const wpis: Wpis = { czeka: { zmiana, koniec } };
+    kolejka.set(klucz, wpis);
+    void (async () => {
+      for (let t = wpis.czeka; t; t = wpis.czeka) {
+        wpis.czeka = null;
+        const { habitId, date, done, qty } = t.zmiana;
+        let wynik: WynikDnia;
+        try {
+          // Przekierowanie na logowanie może oddać pusty wynik
+          wynik = (await (qty === null ? setHabitCheck(habitId, date, done) : setHabitProgress(habitId, date, qty))) ?? {
+            ok: false,
+            message: BLAD_ZAPISU,
+          };
+        } catch {
+          wynik = { ok: false, message: BLAD_ZAPISU };
+        }
+        t.koniec(!wynik.ok && wpis.czeka ? ZASTAPIONY : wynik);
+      }
+      kolejka.delete(klucz);
+    })();
+  });
+}
+
 export function useHabitsStore(data: HabitsPageData) {
   const [stan, setStan] = useState<Stan>(() => ({
     zrodlo: data.checks,
@@ -56,8 +98,7 @@ export function useHabitsStore(data: HabitsPageData) {
     progress: data.progress,
     oczekujace: [],
   }));
-  // Trwające zapisy: klucz nawyk|dzień → wybór, który ma pójść następny
-  const zapisy = useRef(new Map<string, { nastepna: Zmiana | null; praca: Promise<boolean> }>());
+  const kolejka = useRef<KolejkaDni>(new Map());
 
   // Nowe dane z serwera (inna tożsamość tablicy) stają się bazą — Next 16 (Activity) trzyma
   // ukrytą trasę w pamięci i nie montuje jej od nowa. Zmiany w toku zostają nałożone na nową bazę.
@@ -70,44 +111,23 @@ export function useHabitsStore(data: HabitsPageData) {
   }
   const { checks, progress } = biezacy.oczekujace.reduce<Dane>(nalozZmiane, biezacy);
 
-  // true = ostatni wybór tego dnia zapisany; błąd cofa zmianę i pokazuje toast
-  function save(habitId: string, date: IsoDate, wartosc: DayValue): Promise<boolean> {
+  // true = zapisane albo zastąpione nowszym wyborem; błąd cofa zmianę i pokazuje toast
+  async function save(habitId: string, date: IsoDate, wartosc: DayValue): Promise<boolean> {
     const zmiana: Zmiana = { ...wartosc, habitId, date };
-    const klucz = `${habitId}|${date}`;
-    const inna = (o: Zmiana) => o.habitId !== habitId || o.date !== date;
-    setStan((s) => ({ ...s, oczekujace: [...s.oczekujace.filter(inna), zmiana] }));
-
-    const trwa = zapisy.current.get(klucz);
-    if (trwa) {
-      trwa.nastepna = zmiana;
-      return trwa.praca;
-    }
-    const wpis: { nastepna: Zmiana | null; praca: Promise<boolean> } = { nastepna: zmiana, praca: Promise.resolve(true) };
-    zapisy.current.set(klucz, wpis);
-    wpis.praca = (async () => {
-      let udane = true;
-      for (let z = wpis.nastepna; z; z = wpis.nastepna) {
-        const zapisywana = z;
-        wpis.nastepna = null;
-        try {
-          udane = (
-            await (zapisywana.qty === null
-              ? setHabitCheck(habitId, date, zapisywana.done)
-              : setHabitProgress(habitId, date, zapisywana.qty))
-          ).ok;
-        } catch {
-          udane = false;
-        }
-        // Zapisana zmiana wchodzi do bazy, także nowszej: serwer ma już tę wartość
-        const ok = udane;
-        setStan((s) => ({ ...s, ...(ok && nalozZmiane(s, zapisywana)) }));
-      }
-      zapisy.current.delete(klucz);
-      setStan((s) => ({ ...s, oczekujace: s.oczekujace.filter(inna) }));
-      if (!udane) toast.error(BLAD_ZAPISU);
-      return udane;
-    })();
-    return wpis.praca;
+    setStan((s) => ({
+      ...s,
+      oczekujace: [...s.oczekujace.filter((o) => o.habitId !== habitId || o.date !== date), zmiana],
+    }));
+    const wynik = await zapiszDzien(kolejka.current, zmiana);
+    // Zapisana zmiana wchodzi do bazy, także nowszej: serwer ma już tę wartość
+    setStan((s) => ({
+      ...s,
+      ...(wynik.ok && nalozZmiane(s, zmiana)),
+      oczekujace: s.oczekujace.filter((o) => o !== zmiana),
+    }));
+    if (wynik.ok || "superseded" in wynik) return true;
+    toast.error(BLAD_ZAPISU);
+    return false;
   }
 
   // Klik odwraca to, co użytkownik właśnie widzi

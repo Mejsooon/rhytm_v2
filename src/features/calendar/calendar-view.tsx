@@ -9,12 +9,11 @@ import { useRouter } from "next/navigation";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import type { NewCategory } from "@/features/categories/category-dialog";
-import { setHabitCheck, setHabitProgress } from "@/features/habits/actions";
 import {
   habitItemsByOccurrence,
   type HabitBlockItem,
 } from "@/features/habits/block-items";
-import { nalozZmiane } from "@/features/habits/use-habits-store";
+import { nalozZmiane, zapiszDzien, type KolejkaDni } from "@/features/habits/use-habits-store";
 import { sportStatus, type SportItem } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { changeOccurrence, loadMoveBusy } from "./actions";
@@ -711,9 +710,8 @@ export function CalendarView({
     if (udane) router.refresh();
     return udane;
   }
-  // Odhaczenie nawyku (albo jego ilość) na dzień wystąpienia. Zapisy jednego dnia nawyku idą po kolei,
-  // więc wygrywa ostatni klik, niezależnie od kolejności odpowiedzi.
-  const zapisyNawykow = useRef(new Map<string, Promise<boolean>>());
+  // Odhaczenie nawyku (albo jego ilość) na dzień wystąpienia; wygrywa ostatni klik
+  const kolejkaNawykow = useRef<KolejkaDni>(new Map());
   async function zmienNawyk({ habit, date: dzien, done }: HabitBlockItem, ilosc?: number) {
     const cel = habit.goalQty ?? 0;
     const zmiana = {
@@ -722,21 +720,13 @@ export function CalendarView({
       done: ilosc === undefined ? !done : ilosc >= cel,
       qty: ilosc === undefined ? null : Math.min(ilosc, cel),
     };
-    const klucz = `${habit.id}|${dzien}`;
-    const wczesniejszy = zapisyNawykow.current.get(klucz);
-    const zapis = applyOptimistic(
+    const udane = await applyOptimistic(
       (d) => (d.habits ? { ...d, habits: { ...d.habits, ...nalozZmiane(d.habits, zmiana) } } : d),
-      async () => {
-        await wczesniejszy;
-        return zmiana.qty === null
-          ? setHabitCheck(habit.id, dzien, zmiana.done)
-          : setHabitProgress(habit.id, dzien, zmiana.qty);
-      },
+      () => zapiszDzien(kolejkaNawykow.current, zmiana),
       true,
     );
-    zapisyNawykow.current.set(klucz, zapis);
     // Pasek boczny ma własne liczby nawyków
-    if (await zapis) router.refresh();
+    if (udane) router.refresh();
   }
   // „Zrobione” w dymku bloku „Do potwierdzenia”
   async function potwierdz(b: TodayBlock) {

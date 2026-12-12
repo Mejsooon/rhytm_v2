@@ -373,6 +373,7 @@ export function BlockPopover({
                       qty={ilosc}
                       done={done}
                       trigger={pole}
+                      align="start"
                       onSave={(qty) => przelaczNawyk(n, qty)}
                     />
                   ) : (

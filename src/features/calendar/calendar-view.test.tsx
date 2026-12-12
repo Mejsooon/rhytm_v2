@@ -207,6 +207,22 @@ describe("CalendarView: nawyki w blokach", () => {
     expect(pole()).not.toBeChecked();
   });
 
+  it("trzy szybkie kliknięcia: środkowe nie idzie do serwera, a toast o błędzie mówi tylko o ostatnim", async () => {
+    const koniec: ((w: { ok: boolean }) => void)[] = [];
+    setHabitCheck.mockImplementation(() => new Promise((r) => koniec.push(r)));
+    render(agenda(daneZNawykiem()));
+    await userEvent.click(wierszDnia("2026-11-17"));
+    const pole = () => screen.getByRole("checkbox", { name: "Czytanie" });
+    for (let i = 0; i < 3; i++) await userEvent.click(pole());
+    await act(async () => koniec[0]({ ok: false }));
+    expect(setHabitCheck.mock.calls).toEqual([["h1", "2026-11-17", true], ["h1", "2026-11-17", true]]);
+    expect(pole()).toBeChecked();
+    expect(toastError).not.toHaveBeenCalled();
+    await act(async () => koniec[1]({ ok: false }));
+    expect(pole()).not.toBeChecked();
+    expect(toastError).toHaveBeenCalledTimes(1);
+  });
+
   it("błąd zapisu cofa odhaczenie i pokazuje toast", async () => {
     setHabitCheck.mockResolvedValue({ ok: false, message: "x" });
     render(agenda(daneZNawykiem()));

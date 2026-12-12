@@ -192,7 +192,7 @@ export function AgendaView({
                     data-occurrence-key={o.key}
                     aria-expanded={selectedKey === o.key}
                     // Nazwa dostępna jak w miesiącu, z postępem zadań i nawyków
-                    aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${stan.nazwa}${o.recurring ? ", cykliczny" : ""}${wszystkie > 0 ? `, zadania ${zrobione}/${wszystkie}` : ""}`}
+                    aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${stan.nazwa}${o.recurring ? ", cykliczny" : ""}${wszystkie > 0 ? `, ${blok?.habitsTotal ? "zadania i nawyki" : "zadania"} ${zrobione}/${wszystkie}` : ""}`}
                     onClick={(e) => onBlockClick(o.key, e.currentTarget)}
                     className={WIERSZ}
                   >

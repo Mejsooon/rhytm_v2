@@ -19,6 +19,7 @@ export function HabitQtyPopover({
   qty,
   done,
   trigger,
+  align = "end",
   onSave,
 }: {
   habit: { id: string; name: string; goalQty: number; goalUnit: string };
@@ -27,6 +28,8 @@ export function HabitQtyPopover({
   qty: number;
   done: boolean;
   trigger: React.ReactNode;
+  // Wyrównanie okienka do wyzwalacza ("start" = rośnie w prawo)
+  align?: "start" | "end";
   // Ekran z własnym zapisem (Nawyki: od razu widać wynik); bez niego okienko samo woła akcję
   onSave?: (qty: number) => void;
 }) {
@@ -62,7 +65,7 @@ export function HabitQtyPopover({
         setOpen(o);
         if (o) setTekst(formatQty(done ? habit.goalQty : qty));
       }}
-      align="end"
+      align={align}
       width={220}
       ariaLabel={`Ilość: ${habit.name}`}
       trigger={trigger}

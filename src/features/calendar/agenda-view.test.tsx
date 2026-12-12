@@ -142,7 +142,7 @@ describe("AgendaView", () => {
       tasks: [zadanie("t1", true), zadanie("t2", false)],
       statuses: new Map([[key, { key, status: "planned", habitsDone: 1, habitsTotal: 1 } as TodayBlock]]),
     });
-    expect(screen.getByRole("button", { name: /zadania 2\/3$/ })).toHaveTextContent("2/3");
+    expect(screen.getByRole("button", { name: /zadania i nawyki 2\/3$/ })).toHaveTextContent("2/3");
   });
 
   it("wiersze dnia rosną wg godziny; trening z plakietką „Trening” i linkiem do /sport", () => {

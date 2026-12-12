@@ -177,4 +177,20 @@ describe("useCalendarStore", () => {
     expect(result.current.data.categories[0].hidden).toBe(false);
     expect(toastError).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    [false, false],
+    [true, true],
+  ])("dane przyszły w trakcie zapisu, powtarzalna = %s: zmiana zostaje = %s", async (powtarzalna, zostaje) => {
+    const { result, rerender } = renderHook(({ d }) => useCalendarStore(d), { initialProps: { d: dane() } });
+    let zakoncz!: (v: { ok: true }) => void;
+    act(() => {
+      void result.current.applyOptimistic(ukryj, () => new Promise((r) => (zakoncz = r)), powtarzalna);
+    });
+    // Dane z wcześniejszego zapisu, jeszcze bez tej zmiany
+    rerender({ d: dane() });
+    expect(result.current.data.categories[0].hidden).toBe(true);
+    await act(async () => zakoncz({ ok: true }));
+    expect(result.current.data.categories[0].hidden).toBe(zostaje);
+  });
 });

@@ -53,9 +53,12 @@ export function useCalendarStore(initial: CalendarData) {
       }));
 
       let udane = false;
+      // Nowszy wybór zastąpił ten zapis: zmiana znika bez toastu, wynik ogłosi ten nowszy
+      let zastapiona = false;
       try {
         const wynik = await akcja();
         udane = wynik.ok;
+        zastapiona = "superseded" in wynik;
       } catch {
         udane = false;
       }
@@ -68,7 +71,7 @@ export function useCalendarStore(initial: CalendarData) {
           ? { ...s, baza: zmiana(s.baza), oczekujace: reszta }
           : { ...s, oczekujace: reszta };
       });
-      if (!udane) toast.error(BLAD_ZAPISU);
+      if (!udane && !zastapiona) toast.error(BLAD_ZAPISU);
       return udane;
     },
     [initial],
