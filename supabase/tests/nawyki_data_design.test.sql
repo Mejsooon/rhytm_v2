@@ -1,5 +1,5 @@
 begin;
-select plan(34);
+select plan(39);
 
 -- Nawyki wg Rhytm Data Design: ikona, kolor, pobudki, powiązanie nawyku z blokiem (habit_blocks)
 -- i przepinanie powiązań w split_block_series.
@@ -17,6 +17,8 @@ insert into public.habits (id, user_id, name) values
   ('d7000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'N6'),
   ('d8000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'N7'),
   ('d9000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'N8'),
+  ('da000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'N9'),
+  ('db000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'N10'),
   ('d1000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000b', 'NB');
 
 insert into public.blocks (id, user_id, title, start_local, duration_min, timezone, recurrence) values
@@ -34,6 +36,10 @@ insert into public.blocks (id, user_id, title, start_local, duration_min, timezo
     '2026-12-01 08:00', 60, 'Europe/Warsaw', '{"freq":"daily"}'),
   ('c7000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'S7',
     '2026-12-01 08:00', 60, 'Europe/Warsaw', '{"freq":"daily"}'),
+  ('c8000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'S8',
+    '2026-12-01 08:00', 60, 'Europe/Warsaw', '{"freq":"daily"}'),
+  ('c9000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'S9',
+    '2026-12-01 08:00', 60, 'Europe/Warsaw', '{"freq":"daily"}'),
   ('c1000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000b', 'Blok B',
     '2026-12-01 08:00', 60, 'Europe/Warsaw', '{"freq":"daily"}');
 
@@ -46,7 +52,9 @@ insert into public.habit_blocks (habit_id, user_id, block_id, valid_from, valid_
   ('d5000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'c4000000-0000-0000-0000-00000000000a', '2026-12-12', null),
   ('d6000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'c5000000-0000-0000-0000-00000000000a', '2026-12-01', null),
   ('d7000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'c6000000-0000-0000-0000-00000000000a', '2026-12-01', null),
-  ('d8000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'c7000000-0000-0000-0000-00000000000a', '2026-12-01', null);
+  ('d8000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'c7000000-0000-0000-0000-00000000000a', '2026-12-01', null),
+  ('da000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'c8000000-0000-0000-0000-00000000000a', '2026-12-01', '2026-12-20'),
+  ('db000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a', 'c9000000-0000-0000-0000-00000000000a', '2026-12-01', null);
 
 -- Kolumny: wartości domyślne i ograniczenia.
 select results_eq(
@@ -71,6 +79,11 @@ select lives_ok(
   $$insert into public.sleep_logs (user_id, date, slept_at, woke_at, wakeups)
     values ('00000000-0000-0000-0000-00000000000a', '2026-12-10', '23:00', '07:00', 3)$$,
   'wakeups = 3 przechodzi'
+);
+
+select ok(
+  not has_function_privilege('authenticated', 'public.blocks_unlink_habits()', 'execute'),
+  'funkcji wyzwalacza nie da się wywołać wprost'
 );
 
 -- RLS: własne wiersze, własny nawyk i własny blok.
@@ -136,7 +149,7 @@ select is(
   0::bigint, 'powiązania się nie nakładają'
 );
 
--- S8: ten sam dzień zmieniony drugi raz (cała nowa seria), potem kolejny dzień.
+-- S1 cd.: ten sam dzień zmieniony drugi raz (cała nowa seria), potem kolejny dzień.
 select lives_ok(
   $$select public.split_block_series(
       (select b.id from public.blocks as b where b.title = 'S1 nowa'), '2026-12-10', '{"title":"S1 nowa 2"}', false)$$,
@@ -246,6 +259,30 @@ select lives_ok(
 select is_empty(
   $$select 1 from public.habit_blocks where habit_id = 'd8000000-0000-0000-0000-00000000000a'$$,
   'usunięcie nawyku kasuje powiązania'
+);
+
+-- S8: powiązanie z datą końca po obu stronach podziału; nowa część zachowuje ten koniec.
+select lives_ok(
+  $$select public.split_block_series('c8000000-0000-0000-0000-00000000000a', '2026-12-10', '{"title":"S8 nowa"}', false)$$,
+  'podział serii w środku powiązania z datą końca'
+);
+select results_eq(
+  $$select hb.valid_from, hb.valid_to, b.start_local::date
+    from public.habit_blocks as hb join public.blocks as b on b.id = hb.block_id
+    where hb.habit_id = 'da000000-0000-0000-0000-00000000000a' order by hb.valid_from$$,
+  $$values ('2026-12-01'::date, '2026-12-09'::date, '2026-12-01'::date),
+           ('2026-12-10'::date, '2026-12-20'::date, '2026-12-10'::date)$$,
+  'powiązanie na nowej serii kończy się tego samego dnia co przed podziałem'
+);
+
+-- S9: podział od pierwszego dnia z recurrence null: cała seria staje się jednym blokiem, bez powiązań.
+select lives_ok(
+  $$select public.split_block_series('c9000000-0000-0000-0000-00000000000a', '2026-12-01', '{"recurrence":null,"title":"S9 jednorazowy"}', false)$$,
+  'podział od pierwszego dnia z recurrence null'
+);
+select is_empty(
+  $$select 1 from public.habit_blocks where habit_id = 'db000000-0000-0000-0000-00000000000a'$$,
+  'powiązanie znika razem z serią'
 );
 
 reset role;

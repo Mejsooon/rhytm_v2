@@ -73,6 +73,7 @@ begin
   return new;
 end;
 $$;
+revoke execute on function public.blocks_unlink_habits() from public, anon, authenticated;
 
 create trigger blocks_unlink_habits
   after update of recurrence on public.blocks
