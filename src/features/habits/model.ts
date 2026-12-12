@@ -14,6 +14,31 @@ export type ScheduleVersion = {
   timesPerWeek: number | null;
 };
 
+// Ikony i kolory nawyku: klucze z bazy, rysunki i wartości w habit-icon.tsx
+export type HabitIconKey =
+  | "act"
+  | "water"
+  | "book"
+  | "pill"
+  | "phone"
+  | "cookie"
+  | "moon"
+  | "leaf"
+  | "pen"
+  | "sun";
+export type HabitColorKey =
+  | "szalwia"
+  | "oliwka"
+  | "piasek"
+  | "grafit"
+  | "lupek";
+
+// Nawyk jako pozycja w serii bloków od `from` do `to` włącznie (null = do odwołania)
+export type HabitLink = { blockId: string; from: IsoDate; to: IsoDate | null };
+
+// Tyle aktywnych nawyków mieści ekran Dziś
+export const TODAY_LIMIT = 5;
+
 export type Habit = {
   id: string;
   name: string;
@@ -26,6 +51,9 @@ export type Habit = {
   goalUnit?: string | null;
   // Przypięty w pasku bocznym (web)
   pinned?: boolean;
+  icon: HabitIconKey;
+  color: HabitColorKey;
+  links: HabitLink[]; // rosnąco po from, nie nakładają się
 };
 
 export type Checks = Map<string /* habitId */, Set<IsoDate>>;
@@ -62,6 +90,15 @@ export function scheduleOn(
     }
   }
   return wynik;
+}
+
+// Powiązanie z blokiem obowiązujące w dniu `date`
+export function linkOn(habit: Habit, date: IsoDate): HabitLink | null {
+  return (
+    habit.links.find(
+      (l) => l.from <= date && (l.to === null || l.to >= date),
+    ) ?? null
+  );
 }
 
 // Dzień archiwizacji, gdy nawyk jest dziś w archiwum; inaczej null
@@ -197,40 +234,43 @@ export function currentStreak(
   return { value, unit: "weeks" };
 }
 
-// Najdłuższa seria w całej historii — ta sama miara co currentStreak
-export function longestStreak(
+// Najdłuższa seria w całej historii — ta sama miara co currentStreak — z pierwszym i ostatnim dniem
+// (w tygodniach: od początku pierwszego do końca ostatniego; przy równych wygrywa wcześniejsza)
+export function recordStreak(
   habit: Habit,
   checks: Checks,
   today: IsoDate,
   weekStart: WeekStart,
-): Streak {
+): Streak & { from: IsoDate; to: IsoDate } {
   const dzisiejsza = activeVersion(habit, today);
   if (dzisiejsza === null || habit.schedules.length === 0)
-    return { value: 0, unit: "days" };
+    return { value: 0, unit: "days", from: today, to: today };
   const odhaczone = checks.get(habit.id) ?? new Set<IsoDate>();
   const pierwszyDzien = habit.schedules[0].validFrom;
+  let max = 0;
+  let seria = 0;
+  let poczatek = today;
+  let from = today;
+  let to = today;
 
   if (dzisiejsza.type !== "times_per_week") {
     // Idziemy do przodu od pierwszego validFrom do dziś
-    let max = 0;
-    let seria = 0;
     for (let d = pierwszyDzien; d <= today; d = addDays(d, 1)) {
       const v = scheduleOn(habit, d);
       if (v === null || v.type === "times_per_week") continue;
       if (!isPlanned(habit, d)) continue;
       if (odhaczone.has(d)) {
+        if (seria === 0) poczatek = d;
         seria++;
-        if (seria > max) max = seria;
+        if (seria > max) [max, from, to] = [seria, poczatek, d];
       } else if (d !== today) {
         seria = 0;
       }
     }
-    return { value: max, unit: "days" };
+    return { value: max, unit: "days", from, to };
   }
 
   // X/tydz.: tygodnie od tego z pierwszym validFrom do bieżącego
-  let max = 0;
-  let seria = 0;
   const biezacyStart = startOfWeek(today, weekStart);
   for (
     let start = startOfWeek(pierwszyDzien, weekStart);
@@ -250,24 +290,51 @@ export function longestStreak(
       if (odhaczone.has(d)) ile++;
     }
     if (ile >= (v.timesPerWeek ?? 0)) {
+      if (seria === 0) poczatek = start < pierwszyDzien ? pierwszyDzien : start;
       seria++;
-      if (seria > max) max = seria;
+      if (seria > max) [max, from, to] = [seria, poczatek, koniec];
     } else if (start !== biezacyStart && !pausedBetween(habit, start, koniec)) {
       seria = 0;
     }
   }
-  return { value: max, unit: "weeks" };
+  return { value: max, unit: "weeks", from, to };
 }
 
-// Skuteczność z ostatnich 30 dni (dziś włącznie), w pełnych procentach
-export function successRate30(
+// Sama długość rekordu
+export function longestStreak(
   habit: Habit,
   checks: Checks,
   today: IsoDate,
+  weekStart: WeekStart,
+): Streak {
+  const { value, unit } = recordStreak(habit, checks, today, weekStart);
+  return { value, unit };
+}
+
+// Skuteczność z ostatnich 7 albo 30 dni (dziś włącznie) albo od początku, w pełnych procentach
+export function successRate(
+  habit: Habit,
+  checks: Checks,
+  today: IsoDate,
+  days: 7 | 30 | "all",
 ): number | null {
   const dzisiejsza = scheduleOn(habit, today);
   if (dzisiejsza === null) return null;
   const odhaczone = checks.get(habit.id) ?? new Set<IsoDate>();
+
+  if (days === "all") {
+    // Każdy dzień liczy się wersją, która wtedy obowiązywała: dzień z planu po 1, X/tydz. po X/7
+    let oczekiwane = 0;
+    let ile = 0;
+    for (let d = habit.schedules[0].validFrom; d <= today; d = addDays(d, 1)) {
+      const v = scheduleOn(habit, d);
+      const xNaTydzien = v?.type === "times_per_week";
+      if (!xNaTydzien && !isPlanned(habit, d)) continue;
+      oczekiwane += xNaTydzien ? (v.timesPerWeek ?? 0) / 7 : 1;
+      if (odhaczone.has(d)) ile++;
+    }
+    return oczekiwane === 0 ? null : Math.min(100, Math.round((ile / oczekiwane) * 100));
+  }
 
   if (dzisiejsza.type === "times_per_week") {
     const naTydzien = dzisiejsza.timesPerWeek ?? 0;
@@ -281,11 +348,11 @@ export function successRate30(
       if (w.type !== "times_per_week") break;
       poczatekCiagu = w.validFrom;
     }
-    // D = dni od początku ciągu do dziś włącznie, najwyżej 30
+    // D = dni od początku ciągu do dziś włącznie, najwyżej `days`
     // (nie karzemy za dni, gdy nawyk nie istniał albo miał inny typ harmonogramu)
     let dniOkna = 0;
     let ile = 0;
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < days; i++) {
       const d = addDays(today, -i);
       if (d < poczatekCiagu) break;
       dniOkna++;
@@ -298,7 +365,7 @@ export function successRate30(
 
   let planned = 0;
   let done = 0;
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < days; i++) {
     const d = addDays(today, -i);
     if (!isPlanned(habit, d)) continue;
     planned++;
@@ -307,39 +374,8 @@ export function successRate30(
   return planned === 0 ? null : Math.round((done / planned) * 100);
 }
 
-// Średni % dni z planem w ostatnich 30 dniach i różnica względem 30 dni wcześniej.
-// Uśredniamy nieokrąglone proporcje done/planned; zaokrąglamy tylko wynik końcowy.
-export function last30Comparison(
-  habits: Habit[],
-  checks: Checks,
-  today: IsoDate,
-): { percent: number | null; deltaPoints: number | null } {
-  // okno 0 = ostatnie 30 dni (dziś włącznie), okno 1 = 30 dni przed nim
-  const srednie: (number | null)[] = [];
-  for (let okno = 0; okno < 2; okno++) {
-    let suma = 0;
-    let ileDni = 0;
-    for (let i = 0; i < 30; i++) {
-      const komorka = dayStats(
-        habits,
-        checks,
-        addDays(today, -(okno * 30 + i)),
-        today,
-      );
-      if (komorka.percent === null) continue; // bez planu albo przyszłość
-      suma += komorka.done / komorka.planned;
-      ileDni++;
-    }
-    srednie.push(ileDni === 0 ? null : (suma / ileDni) * 100);
-  }
-
-  const [teraz, wczesniej] = srednie;
-  if (teraz === null) return { percent: null, deltaPoints: null };
-  return {
-    percent: Math.round(teraz),
-    deltaPoints: wczesniej === null ? null : Math.round(teraz - wczesniej),
-  };
-}
+export const successRate30 = (habit: Habit, checks: Checks, today: IsoDate) =>
+  successRate(habit, checks, today, 30);
 
 // Postęp bieżącego tygodnia — tylko dla X/tydz.
 export function weekProgress(
@@ -388,23 +424,12 @@ export function totalChecks(habitId: string, checks: Checks): number {
   return checks.get(habitId)?.size ?? 0;
 }
 
-// ── Northwind: kolory, ostatnie 7 dni, skuteczność tygodniowa, kafelki ──
-
-// Pary kolorów ikon nawyków (paleta z NWHabitDialog): tło, litery, kropka
-export const HABIT_COLORS = [
-  { bg: "#f1f6f2", fg: "#2f5239", dot: "#6b9a78" },
-  { bg: "#eff6ff", fg: "#1d4ed8", dot: "#3b82f6" },
-  { bg: "#fef3c7", fg: "#713f12", dot: "#eab308" },
-  { bg: "#ecfdf3", fg: "#15803d", dot: "#22c55e" },
-  { bg: "#fef6e0", fg: "#92400e", dot: "#f59e0b" },
-  { bg: "#f4f4f5", fg: "#3f3f46", dot: "#71717a" },
-];
-
-// Kolor liczony z nazwy (bez kolumny w bazie): ta sama nazwa → ten sam kolor
-export function habitColor(name: string): (typeof HABIT_COLORS)[number] {
-  let suma = 0;
-  for (const znak of name.trim().toLowerCase()) suma += znak.codePointAt(0) ?? 0;
-  return HABIT_COLORS[suma % HABIT_COLORS.length];
+// Dni z odhaczeniem w 12 tygodniach (84 dniach) przed `date`, od najstarszego; `date` się nie liczy
+export function weeksBefore(checks: Checks, habitId: string, date: IsoDate): number[] {
+  return Array.from({ length: 12 }, (_, w) => {
+    const od = addDays(date, 7 * (w - 12));
+    return Array.from({ length: 7 }, (_, i) => addDays(od, i)).filter((d) => checks.get(habitId)?.has(d)).length;
+  });
 }
 
 // Inicjały: pierwsze litery dwóch pierwszych słów (gdy oba zaczynają się od litery i mają > 2 znaki), inaczej dwie pierwsze litery
@@ -420,6 +445,18 @@ export function habitInitials(name: string): string {
 // done = odhaczony; missed = zaplanowany i niezrobiony (przeszłość); future = zaplanowany na dziś, jeszcze do zrobienia;
 // off = poza harmonogramem (nie psuje serii)
 export type WeekDayState = "done" | "missed" | "off" | "future";
+
+// Stan dnia w kalendarzu szczegółów: skip = miniony dzień z planu, neutral = miniony dzień „X razy w tygodniu”,
+// future = dziś i później do zrobienia; off = poza planem, w przerwie i przed startem
+export type MonthDayState = "done" | "skip" | "neutral" | "future" | "off";
+
+export function monthDayState(habit: Habit, checks: Checks, date: IsoDate, today: IsoDate): MonthDayState {
+  if (checks.get(habit.id)?.has(date)) return "done";
+  const xNaTydzien = scheduleOn(habit, date)?.type === "times_per_week";
+  if (!xNaTydzien && !isPlanned(habit, date)) return "off";
+  if (date >= today) return "future";
+  return xNaTydzien ? "neutral" : "skip";
+}
 
 export function lastSevenDays(habit: Habit, checks: Checks, today: IsoDate): WeekDayState[] {
   const odhaczone = checks.get(habit.id);
@@ -451,125 +488,16 @@ export function weeklyRates(
     for (let d = start; d <= koniec && d <= today; d = addDays(d, 1)) {
       if (odhaczone.has(d)) done++;
     }
-    const v = scheduleOn(habit, koniec > today ? today : koniec) ?? scheduleOn(habit, start);
+    // Zmiana w środku tygodnia: liczy się wersja z większości dni. Przerwa liczy się tylko, gdy nawyk kończy nią
+    // tydzień (archiwizacja); po przywróceniu cel zostaje.
+    const wersje = Array.from({ length: 7 }, (_, i) => scheduleOn(habit, addDays(start, i)));
+    const liczone = wersje.filter((w) => w !== null && (w.type !== "paused" || wersje[6]?.type === "paused"));
+    const ileDni = (w: ScheduleVersion | null) => liczone.filter((x) => x === w).length;
+    const v = liczone.reduce((a, b) => (ileDni(b) >= ileDni(a) ? b : a), null);
     let target = 0;
     if (v?.type === "times_per_week") target = v.timesPerWeek ?? 0;
-    else if (v && v.type !== "paused") {
-      for (let d = start; d <= koniec; d = addDays(d, 1)) if (isPlanned(habit, d)) target++;
-    }
+    else for (let d = start; d <= koniec; d = addDays(d, 1)) if (isPlanned(habit, d)) target++;
     wynik.push({ from: start, done, target });
   }
   return wynik;
-}
-
-export type HabitsKpi = {
-  label: string;
-  value: string;
-  unit: string;
-  delta: string;
-  tone: "up" | "dn" | "eq";
-};
-
-const MIANOWNIK = ["Styczeń", "Luty", "Marzec", "Kwiecień", "Maj", "Czerwiec", "Lipiec", "Sierpień", "Wrzesień", "Październik", "Listopad", "Grudzień"];
-
-function hm(min: number): string {
-  return `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, "0")}`;
-}
-
-function znak(n: number): string {
-  return n > 0 ? "+" : n < 0 ? "−" : "";
-}
-
-// % dni z planem, w których zrobiono wszystko, w [od, do] (do ≤ dziś); null bez dni z planem
-function dniZCelem(habits: Habit[], checks: Checks, od: IsoDate, doo: IsoDate, today: IsoDate): number | null {
-  let plan = 0;
-  let cel = 0;
-  for (let d = od; d <= doo && d <= today; d = addDays(d, 1)) {
-    const c = dayStats(habits, checks, d, today);
-    if (c.percent === null) continue;
-    // Dzisiejszy, jeszcze trwający dzień liczy się dopiero z kompletem
-    if (d === today && c.percent !== 100) continue;
-    plan++;
-    if (c.percent === 100) cel++;
-  }
-  return plan === 0 ? null : Math.round((cel / plan) * 100);
-}
-
-// Cztery kafelki ekranu Nawyki i sen: Dziś, Najdłuższa seria, tydzień/miesiąc, Śr. sen
-export function habitsKpis(args: {
-  habits: Habit[];
-  checks: Checks;
-  today: IsoDate;
-  weekStart: WeekStart;
-  range: "week" | "month";
-  avgSleepMin: number | null;
-  prevAvgSleepMin: number | null;
-  goalMin: number;
-}): HabitsKpi[] {
-  const { habits, checks, today, weekStart, range, avgSleepMin, prevAvgSleepMin, goalMin } = args;
-
-  const dzis = dayStats(habits, checks, today, today);
-  const kafelekDzis: HabitsKpi =
-    dzis.planned === 0
-      ? { label: "Dziś", value: "—", unit: "zrobione", delta: "brak danych", tone: "eq" }
-      : {
-          label: "Dziś",
-          value: `${dzis.done}/${dzis.planned}`,
-          unit: "zrobione",
-          delta: dzis.done === dzis.planned ? "komplet" : `zostało ${dzis.planned - dzis.done}`,
-          tone: dzis.done === dzis.planned ? "up" : "eq",
-        };
-
-  let best: { name: string; value: number; unit: "days" | "weeks"; current: number } | null = null;
-  for (const h of habits) {
-    const l = longestStreak(h, checks, today, weekStart);
-    if (l.value > 0 && (best === null || l.value > best.value)) {
-      best = { name: h.name, value: l.value, unit: l.unit, current: currentStreak(h, checks, today, weekStart).value };
-    }
-  }
-  const kafelekSeria: HabitsKpi = best
-    ? {
-        label: "Najdłuższa seria",
-        value: String(best.value),
-        unit: `${best.unit === "days" ? "dni" : "tyg."} · ${best.name}`,
-        delta: best.current === best.value ? "trwa" : `teraz ${best.current}`,
-        tone: best.current === best.value ? "up" : "eq",
-      }
-    : { label: "Najdłuższa seria", value: "—", unit: "", delta: "brak danych", tone: "eq" };
-
-  const [, m] = today.split("-").map(Number);
-  const startTygodnia = startOfWeek(today, weekStart);
-  const biezacy =
-    range === "week"
-      ? dniZCelem(habits, checks, startTygodnia, today, today)
-      : dniZCelem(habits, checks, `${today.slice(0, 7)}-01`, today, today);
-  const poprzedni =
-    range === "week"
-      ? dniZCelem(habits, checks, addDays(startTygodnia, -7), addDays(startTygodnia, -1), today)
-      : (() => {
-          const koniec = addDays(`${today.slice(0, 7)}-01`, -1);
-          return dniZCelem(habits, checks, `${koniec.slice(0, 7)}-01`, koniec, today);
-        })();
-  const roznica = biezacy !== null && poprzedni !== null ? biezacy - poprzedni : null;
-  const kafelekOkres: HabitsKpi = {
-    label: range === "week" ? "Ten tydzień" : MIANOWNIK[m - 1],
-    value: biezacy === null ? "—" : String(biezacy),
-    unit: "% dni z celem",
-    delta: roznica === null ? "brak porównania" : `${znak(roznica) || ""}${Math.abs(roznica)} pkt`,
-    tone: roznica === null || roznica === 0 ? "eq" : roznica > 0 ? "up" : "dn",
-  };
-
-  const rozSen = avgSleepMin !== null && prevAvgSleepMin !== null ? Math.round(avgSleepMin - prevAvgSleepMin) : null;
-  const kafelekSen: HabitsKpi =
-    avgSleepMin === null
-      ? { label: "Śr. sen", value: "—", unit: "", delta: "brak danych", tone: "eq" }
-      : {
-          label: "Śr. sen",
-          value: hm(avgSleepMin),
-          unit: `/ ${hm(goalMin)}`,
-          delta: rozSen === null ? "brak porównania" : `${znak(rozSen) || ""}${Math.abs(rozSen)} min`,
-          tone: rozSen === null || rozSen === 0 ? "eq" : rozSen > 0 ? "up" : "dn",
-        };
-
-  return [kafelekDzis, kafelekSeria, kafelekOkres, kafelekSen];
 }

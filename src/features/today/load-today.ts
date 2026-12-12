@@ -18,6 +18,7 @@ import {
   loadProgress,
   mapHabits,
   mapSleepLogs,
+  type HabitQty,
 } from "@/features/habits/load-habits";
 import type { Checks, Habit } from "@/features/habits/model";
 import type { SleepLog } from "@/features/habits/sleep";
@@ -89,8 +90,8 @@ export type TodayData = {
   tracked: TrackedSports;
   habits: Habit[];
   checks: Checks;
-  // Dzisiejszy częściowy postęp nawyków ilościowych
-  progress?: Array<{ habitId: string; qty: number }>;
+  // Częściowy postęp nawyków ilościowych, dziś i wczoraj
+  progress?: HabitQty[];
   // Ostatnie 60 dni
   sleepLogs: SleepLog[];
   // Treningi tygodnia — wszystkie, także ukryte w kalendarzu
@@ -145,6 +146,7 @@ export async function loadToday(
     kalendarz,
     nawykiRes,
     wersjeRes,
+    powiazaniaRes,
     odhaczenia,
     senRes,
     szablonyRes,
@@ -177,6 +179,7 @@ export async function loadToday(
       .select("*")
       .eq("user_id", userId)
       .order("valid_from", { ascending: true }),
+    supabase.from("habit_blocks").select("*").eq("user_id", userId),
     // Cała historia odhaczeń (strony po 1000) — seria nawyku idzie wstecz bez limitu
     loadChecks(supabase, userId, {}),
     supabase
@@ -197,7 +200,8 @@ export async function loadToday(
       .select("name, color, has_distance")
       .eq("user_id", userId)
       .order("name"),
-    loadProgress(supabase, userId, today),
+    // Wczoraj też: nawyk z wczorajszego bloku odhacza się na wczoraj
+    loadProgress(supabase, userId, { from: addDays(today, -1), to: today }),
     // Statusy wystąpień z okna danych; najnowsze najpierw, żeby przy limicie zostały ostatnie tygodnie.
     // shortcut: bez stronicowania — PostgREST odda najwyżej 1000 wierszy (≈13 decyzji dziennie przez 2,5 miesiąca),
     // przy takim użyciu czytać stronami jak loadChecks
@@ -213,7 +217,7 @@ export async function loadToday(
   ]);
 
   // Błąd zapytania ma trafić do granicy błędu trasy, a nie pokazać pusty ekran
-  for (const wynik of [nawykiRes, wersjeRes, senRes, szablonyRes, rodzajeRes, statusyRes]) {
+  for (const wynik of [nawykiRes, wersjeRes, powiazaniaRes, senRes, szablonyRes, rodzajeRes, statusyRes]) {
     if (wynik.error) throw new Error(wynik.error.message);
   }
 
@@ -293,6 +297,7 @@ export async function loadToday(
     habits: mapHabits(
       (nawykiRes.data ?? []) as HabitRow[],
       (wersjeRes.data ?? []) as ScheduleRow[],
+      powiazaniaRes.data ?? [],
     ),
     checks,
     sleepLogs: mapSleepLogs((senRes.data ?? []) as SleepRow[]),

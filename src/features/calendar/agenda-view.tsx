@@ -180,23 +180,27 @@ export function AgendaView({
                 const godziny = `${godzina(o.startMin)}–${godzina(Math.min(o.startMin + o.durationMin, 1440))}`;
                 // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
                 const postep = occurrenceProgress(tasks, o.blockId, o.key.slice(o.blockId.length + 1));
-                const stan = STAN[statuses.get(o.key)?.status ?? "planned"];
+                const blok = statuses.get(o.key);
+                const stan = STAN[blok?.status ?? "planned"];
+                // Wyświetlany postęp liczy zadania i nawyki bloku
+                const zrobione = postep.done + (blok?.habitsDone ?? 0);
+                const wszystkie = postep.total + (blok?.habitsTotal ?? 0);
                 return (
                   <button
                     key={o.key}
                     type="button"
                     data-occurrence-key={o.key}
                     aria-expanded={selectedKey === o.key}
-                    // Nazwa dostępna jak w miesiącu, z postępem zadań
-                    aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${stan.nazwa}${o.recurring ? ", cykliczny" : ""}${postep.total > 0 ? `, zadania ${postep.done}/${postep.total}` : ""}`}
+                    // Nazwa dostępna jak w miesiącu, z postępem zadań i nawyków
+                    aria-label={`${o.title}, ${DNI_PELNE[weekdayOf(dzien)]} ${dataSlownie} ${godziny}, ${stan.nazwa}${o.recurring ? ", cykliczny" : ""}${wszystkie > 0 ? `, ${blok?.habitsTotal ? "zadania i nawyki" : "zadania"} ${zrobione}/${wszystkie}` : ""}`}
                     onClick={(e) => onBlockClick(o.key, e.currentTarget)}
                     className={WIERSZ}
                   >
                     <span className="w-24 flex-none font-mono text-xs text-[#52525b] tabular-nums">{godziny}</span>
                     <span aria-hidden="true" className="size-[7px] flex-none rounded-full" style={{ background: kolor }} />
                     <b className="min-w-0 flex-1 truncate font-medium">{o.title}</b>
-                    {postep.total > 0 && (
-                      <span className="flex-none text-xs text-[#52525b] tabular-nums">{`${postep.done}/${postep.total}`}</span>
+                    {wszystkie > 0 && (
+                      <span className="flex-none text-xs text-[#52525b] tabular-nums">{`${zrobione}/${wszystkie}`}</span>
                     )}
                     <Badge className={`h-[22px] px-2 ${stan.klasa}`}>{stan.nazwa}</Badge>
                   </button>

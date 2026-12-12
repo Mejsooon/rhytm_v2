@@ -41,6 +41,9 @@ export function useCalendarStore(initial: CalendarData) {
     async (
       zmiana: CalendarChange,
       akcja: () => Promise<ActionResult>,
+      // Zmiana, którą można nałożyć drugi raz bez skutku: wchodzi też do nowszych danych serwera.
+      // Potrzebne, gdy zapis czekał w kolejce, a dane z wcześniejszego zapisu już przyszły.
+      powtarzalna = false,
     ): Promise<boolean> => {
       const id = ++licznik.current;
       const zrodlo = initial;
@@ -50,9 +53,12 @@ export function useCalendarStore(initial: CalendarData) {
       }));
 
       let udane = false;
+      // Nowszy wybór zastąpił ten zapis: zmiana znika bez toastu, wynik ogłosi ten nowszy
+      let zastapiona = false;
       try {
         const wynik = await akcja();
         udane = wynik.ok;
+        zastapiona = "superseded" in wynik;
       } catch {
         udane = false;
       }
@@ -61,11 +67,11 @@ export function useCalendarStore(initial: CalendarData) {
         const reszta = s.oczekujace.filter((o) => o.id !== id);
         // Sukces: zmiana wchodzi do bazy, o ile baza pochodzi z tych samych danych serwera
         // (po odświeżeniu serwer już ją zawiera); błąd: zmiana znika (cofnięcie)
-        return udane && s.zrodlo === zrodlo
+        return udane && (powtarzalna || s.zrodlo === zrodlo)
           ? { ...s, baza: zmiana(s.baza), oczekujace: reszta }
           : { ...s, oczekujace: reszta };
       });
-      if (!udane) toast.error(BLAD_ZAPISU);
+      if (!udane && !zastapiona) toast.error(BLAD_ZAPISU);
       return udane;
     },
     [initial],

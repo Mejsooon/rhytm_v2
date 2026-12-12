@@ -15,8 +15,10 @@ vi.mock("@/features/tasks/actions", () => ({
   toggleTask,
   deleteTask,
 }));
+vi.mock("@/features/habits/actions", () => ({ setHabitProgress: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { error: toastError } }));
 
+import type { HabitBlockItem } from "@/features/habits/block-items";
 import type { TaskRow } from "@/features/tasks/model";
 import { BlockPopover } from "./block-popover";
 import type { CalendarData } from "./load-calendar";
@@ -84,11 +86,15 @@ const dane: CalendarData = {
 
 function Wrapper({
   occurrence = wystapienie(),
+  habits = [],
+  onToggleHabit = () => {},
   onEdit = () => {},
   onDelete = () => {},
   onClose = () => {},
 }: {
   occurrence?: Occurrence;
+  habits?: HabitBlockItem[];
+  onToggleHabit?: (item: HabitBlockItem, qty?: number) => void;
   onEdit?: () => void;
   onDelete?: () => void;
   onClose?: () => void;
@@ -98,6 +104,9 @@ function Wrapper({
     <BlockPopover
       occurrence={occurrence}
       tasks={data.tasks}
+      habits={habits}
+      progress={[{ habitId: "h2", date: "2026-11-17", qty: 1 }]}
+      onToggleHabit={onToggleHabit}
       category={data.categories[0]}
       clock={data.profile.clock}
       status="planned"
@@ -126,7 +135,63 @@ beforeEach(() => {
   deleteTask.mockResolvedValue({ ok: true });
 });
 
+function nawyk(id: string, name: string, nadpisz: Partial<HabitBlockItem> = {}, cel = {}): HabitBlockItem {
+  return {
+    habit: {
+      id,
+      name,
+      remindAt: null,
+      showOnToday: true,
+      createdAt: "",
+      schedules: [],
+      icon: "book",
+      color: "szalwia",
+      links: [],
+      ...cel,
+    },
+    date: "2026-11-17",
+    done: false,
+    canToggle: true,
+    ...nadpisz,
+  };
+}
+
 describe("BlockPopover", () => {
+  it("nawyk: odhaczenie oddaje rodzicowi, nie ma ×, a nazwa prowadzi do szczegółów", async () => {
+    const onToggleHabit = vi.fn();
+    const czytanie = nawyk("h1", "Czytanie");
+    wyrenderuj({
+      occurrence: wystapienie({ blockId: "bez-zadan" }),
+      habits: [czytanie, nawyk("h3", "Jutrzejszy", { canToggle: false })],
+      onToggleHabit,
+    });
+    expect(screen.queryByText(/Brak zadań/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Usuń zadanie/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Czytanie" })).toHaveAttribute("href", "/nawyki/h1");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Czytanie" }));
+    expect(onToggleHabit).toHaveBeenCalledExactlyOnceWith(czytanie, undefined);
+    expect(toggleTask).not.toHaveBeenCalled();
+    expect(screen.getByRole("checkbox", { name: "Jutrzejszy" })).toBeDisabled();
+  });
+
+  it("nawyk ilościowy: okienko z ilością tego dnia; Esc i zapis zamykają tylko okienko", async () => {
+    const onToggleHabit = vi.fn();
+    const onClose = vi.fn();
+    const woda = nawyk("h2", "Woda", {}, { goalQty: 2, goalUnit: "l" });
+    wyrenderuj({ habits: [woda], onToggleHabit, onClose });
+    const pole = screen.getByRole("checkbox", { name: /^Woda/ });
+    await userEvent.click(pole);
+    expect(screen.getByRole("textbox", { name: "Zrobiona ilość" })).toHaveValue("1");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox", { name: "Zrobiona ilość" })).toBeNull();
+    await waitFor(() => expect(pole).toHaveFocus());
+    await userEvent.click(pole);
+    await userEvent.click(screen.getByRole("button", { name: "Cały cel" }));
+    expect(onToggleHabit).toHaveBeenCalledExactlyOnceWith(woda, 2);
+    expect(screen.getByRole("dialog", { name: "Szczegóły bloku" })).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("pokazuje kategorię, tytuł, termin, plakietkę „jednorazowy” i zadania", () => {
     wyrenderuj();
     expect(screen.getByText("Projekty")).toBeInTheDocument();

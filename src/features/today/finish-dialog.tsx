@@ -1,8 +1,8 @@
 "use client";
 
 // Okno „Zakończyć „{blok}”?” (CMTodayFlow: .dlg, .rg, .tg, .dlg-ok; spec makiety §3): odhaczanie niezrobionych
-// zadań, „Co z resztą?” i „Zapisz blok jako”. Zapis podpina rodzic (today-view).
-import { useState } from "react";
+// zadań i nawyków, „Co z resztą?” i „Zapisz blok jako”. Zapis podpina rodzic (today-view).
+import { Fragment, useState } from "react";
 import { Check } from "lucide-react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
@@ -12,6 +12,9 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DNI_SKROT } from "@/features/calendar/pl";
 import { weekdayOf } from "@/features/calendar/view-range";
+import type { HabitBlockItem } from "@/features/habits/block-items";
+import { formatQty } from "@/features/habits/habit-qty-popover";
+import type { HabitQty } from "@/features/habits/load-habits";
 import type { TaskRow } from "@/features/tasks/model";
 import { cn } from "@/lib/utils";
 import { CK, przedCzasem } from "./day-flow";
@@ -21,6 +24,8 @@ import type { TodayBlock } from "./status-model";
 export type FinishChoice = {
   // Zadania odhaczone w oknie (zapisuje rodzic przez toggleTask przed finishBlock)
   checked: string[];
+  // Nawyki odhaczone w oknie (zapisuje rodzic na dzień wystąpienia, też przed finishBlock)
+  checkedHabits: string[];
   rest: "tomorrow" | "next" | "drop";
   status: "done" | "partial" | "missed";
 };
@@ -31,6 +36,8 @@ const dzienKrotko = (d: IsoDate) => `${DNI_SKROT[weekdayOf(d)]} ${Number(d.slice
 export function FinishDialog({
   block,
   tasks,
+  habits,
+  progress,
   total,
   leftSec,
   targets,
@@ -40,6 +47,11 @@ export function FinishDialog({
   block: TodayBlock;
   // Niezrobione zadania z chwili otwarcia
   tasks: TaskRow[];
+  // Nieodhaczone nawyki bloku z chwili otwarcia: nie da się ich przenieść, więc nie liczą się do „Co z resztą?”
+  habits: HabitBlockItem[];
+  // Częściowe ilości nawyków
+  progress: HabitQty[];
+  // Wszystkie zadania bloku
   total: number;
   leftSec: number;
   targets: { tomorrow: FinishTarget | null; next: FinishTarget | null };
@@ -47,6 +59,7 @@ export function FinishDialog({
   onClose: () => void;
 }) {
   const [odhaczone, setOdhaczone] = useState<string[]>([]);
+  const [odhaczoneNawyki, setOdhaczoneNawyki] = useState<string[]>([]);
   const [reszta, setReszta] = useState<FinishChoice["rest"]>(
     targets.tomorrow ? "tomorrow" : targets.next ? "next" : "drop",
   );
@@ -73,32 +86,66 @@ export function FinishDialog({
       <DialogContent aria-describedby="zak-d" className="flex w-[480px] flex-col gap-2.5 sm:max-w-[480px]">
         <DialogTitle className="text-lg leading-6 font-medium tracking-[-.01em]">Zakończyć „{block.title}”?</DialogTitle>
         <p id="zak-d" className="m-0 mb-1.5 text-sm text-[#6b6b73]">
-          {wszystkie ? "Wszystkie zadania zrobione" : `${zostalo} z ${total} zadań niezrobione`} · kończysz {przedCzasem(leftSec)}.
+          {total === 0
+            ? ["Wszystkie nawyki zrobione", "Został 1 nawyk"][habits.length - odhaczoneNawyki.length] ?? "Zostały nawyki"
+            : wszystkie
+              ? "Wszystkie zadania zrobione"
+              : `${zostalo} z ${total} zadań niezrobione`}{" "}
+          · kończysz {przedCzasem(leftSec)}.
         </p>
-        <span className="kk">Niezrobione zadania · odhacz, jeśli jednak zrobione</span>
-        <ul className="m-0 mb-1.5 flex list-none flex-col gap-2 p-0">
-          {tasks.map((t) => {
-            const on = odhaczone.includes(t.id);
-            return (
-              <li key={t.id} className={cn("flex items-center gap-2 text-sm", on && "text-[#a1a1aa] line-through")}>
-                <button
-                  type="button"
-                  className={CK}
-                  aria-pressed={on}
-                  aria-label={`${on ? "Odznacz" : "Odhacz"}: ${t.title}`}
-                  onClick={() => setOdhaczone(on ? odhaczone.filter((x) => x !== t.id) : [...odhaczone, t.id])}
-                >
-                  <Check size={14} aria-hidden="true" />
-                </button>
-                {t.title}
-              </li>
-            );
-          })}
-        </ul>
+        {[
+          {
+            naglowek: "Niezrobione zadania · odhacz, jeśli jednak zrobione",
+            pozycje: tasks.map((t) => ({ id: t.id, tytul: t.title, cel: null, qty: 0 })),
+            wybrane: odhaczone,
+            ustaw: setOdhaczone,
+          },
+          {
+            naglowek: "Nawyki · odhacz, jeśli zrobione",
+            pozycje: habits.map(({ habit: h, date }) => ({
+              id: h.id,
+              tytul: h.name,
+              cel: h.goalQty && h.goalUnit ? { qty: h.goalQty, unit: h.goalUnit } : null,
+              qty: progress.find((p) => p.habitId === h.id && p.date === date)?.qty ?? 0,
+            })),
+            wybrane: odhaczoneNawyki,
+            ustaw: setOdhaczoneNawyki,
+          },
+        ]
+          .filter((l) => l.pozycje.length > 0)
+          .map(({ naglowek, pozycje, wybrane, ustaw }) => (
+            <Fragment key={naglowek}>
+              <span className="kk">{naglowek}</span>
+              <ul className="m-0 mb-1.5 flex list-none flex-col gap-2 p-0">
+                {pozycje.map(({ id, tytul, cel, qty }) => {
+                  const on = wybrane.includes(id);
+                  return (
+                    <li key={id} className={cn("flex items-center gap-2 text-sm", on && "text-[#a1a1aa]")}>
+                      <button
+                        type="button"
+                        className={CK}
+                        aria-pressed={on}
+                        aria-label={`${on ? "Odznacz" : "Odhacz"}: ${tytul}`}
+                        onClick={() => ustaw(on ? wybrane.filter((x) => x !== id) : [...wybrane, id])}
+                      >
+                        <Check size={14} aria-hidden="true" />
+                      </button>
+                      <span className={cn(on && "line-through")}>{tytul}</span>
+                      {cel && (
+                        <span className="text-xs text-[#71717a] tabular-nums">
+                          {formatQty(on ? cel.qty : qty)} z {formatQty(cel.qty)} {cel.unit}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Fragment>
+          ))}
         {wszystkie ? (
           <p className="m-0 flex items-center gap-2 rounded-lg bg-[rgba(63,115,80,.08)] px-3 py-2.5 text-sm text-[#2f5239]">
             <Check size={14} aria-hidden="true" />
-            Wszystkie zadania zrobione, blok zapiszemy jako zrobiony.
+            {total === 0 ? "Blok zapiszemy jako zrobiony." : "Wszystkie zadania zrobione, blok zapiszemy jako zrobiony."}
           </p>
         ) : (
           <div className="flex flex-col gap-2.5">
@@ -144,7 +191,7 @@ export function FinishDialog({
           <Button variant="outline" onClick={onClose}>
             Wróć
           </Button>
-          <Button onClick={() => onSubmit({ checked: odhaczone, rest: reszta, status: wszystkie ? "done" : status })}>
+          <Button onClick={() => onSubmit({ checked: odhaczone, checkedHabits: odhaczoneNawyki, rest: reszta, status: wszystkie ? "done" : status })}>
             {wszystkie ? "Zakończ jako zrobiony" : "Zakończ blok"}
           </Button>
         </div>

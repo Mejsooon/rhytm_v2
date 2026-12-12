@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import type { z } from "zod";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { todayIso } from "@/components/controls/calendar-math";
@@ -18,16 +19,27 @@ import {
   archivedSince,
   canCheck,
   currentStreak,
+  linkOn,
   longestStreak,
+  scheduleOn,
+  TODAY_LIMIT,
   type Checks,
   type Habit,
+  type HabitColorKey,
+  type HabitIconKey,
+  type HabitLink,
   type ScheduleType,
+  type ScheduleVersion,
 } from "./model";
 import { streakLabel } from "./text";
 import {
   checkInputSchema,
+  godzina,
+  habitArchiveUndoSchema,
   habitInputSchema,
+  habitUndoSchema,
   idSchema,
+  isoDateSchema,
   noteTextSchema,
   sleepInputSchema,
 } from "./schemas";
@@ -35,6 +47,8 @@ import { limitResult } from "@/features/plan/limits";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const BRAK_NAWYKU = "Nie znaleziono nawyku.";
+const BRAK_BLOKU = "Wybierz powtarzalny blok z kalendarza.";
+const PELNA_LISTA_DZIS = `Na Dziś jest już ${TODAY_LIMIT} z ${TODAY_LIMIT} nawyków. Wyłącz któryś, żeby dodać ten.`;
 
 export type HabitInput = {
   name: string;
@@ -46,15 +60,31 @@ export type HabitInput = {
   remindAt: string | null;
   showOnToday: boolean;
   goal?: { qty: number; unit: string } | null;
+  // Pominięte = nie ruszaj; blockId null = bez bloku
+  icon?: HabitIconKey;
+  color?: HabitColorKey;
+  blockId?: string | null;
+};
+
+// Stan nawyku sprzed edycji: pola, a gdy edycja zmieniła blok, także wszystkie powiązania co do daty
+export type HabitUndo = { input: HabitInput; links?: HabitLink[] };
+
+// Stan sprzed archiwizacji albo przywrócenia: wersje od dnia przed zmianą i przełącznik Dziś.
+// `day` = dzień zmiany; bez niego „Cofnij” po północy nie wie, które wersje są nowsze.
+export type HabitArchiveUndo = {
+  day: IsoDate;
+  schedules: ScheduleVersion[];
+  showOnToday: boolean;
 };
 
 export type SleepInput = {
   date: IsoDate;
   sleptAt: string;
   wokeAt: string;
-  feeling: 1 | 2 | 3 | 4 | 5 | null;
+  feeling: number | null; // 1–5
   tags: string[];
   note: string | null;
+  wakeups?: number | null; // pominięte = nie ruszaj
 };
 
 // Dzisiejsza data w strefie profilu użytkownika; null przy błędzie zapytania
@@ -77,11 +107,57 @@ function revalidateHabits() {
   revalidatePath("/nawyki");
   revalidatePath("/nawyki/[id]", "page");
   revalidatePath("/dzis");
+  revalidatePath("/kalendarz");
 }
 
+// Czy ekran Dziś jest pełny: aktywne nawyki z „Pokazuj na ekranie Dziś”, bez `pomin`; null przy błędzie zapytania.
+// shortcut: dwa zapisy naraz mogą dać 6; gdyby to przeszkadzało, limit trzeba przenieść do bazy.
+async function todayIsFull(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  dzis: IsoDate,
+  pomin?: string,
+): Promise<boolean | null> {
+  const { data: nawyki, error } = await supabase
+    .from("habits")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("show_on_today", true);
+  if (error) return null;
+  const inne = (nawyki ?? []).filter((n) => n.id !== pomin);
+  if (inne.length < TODAY_LIMIT) return false;
+  const { data: wersje, error: bladWersji } = await supabase
+    .from("habit_schedules")
+    .select("*")
+    .eq("user_id", userId)
+    .in("habit_id", inne.map((n) => n.id));
+  if (bladWersji) return null;
+  return (
+    mapHabits(inne, wersje ?? []).filter((h) => archivedSince(h, dzis) === null)
+      .length >= TODAY_LIMIT
+  );
+}
+
+// Które z podanych bloków są własne i powtarzalne; null przy błędzie zapytania
+async function ownSeries(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  ids: string[],
+): Promise<string[] | null> {
+  const { data, error } = await supabase
+    .from("blocks")
+    .select("id")
+    .eq("user_id", userId)
+    .in("id", ids)
+    .not("recurrence", "is", null);
+  return error ? null : (data ?? []).map((b) => b.id);
+}
+
+// `fitToday`: przy pełnej liście na Dziś zapisz bez pokazywania tam, zamiast zwracać błąd
 export async function createHabit(
   input: HabitInput,
-): Promise<ActionResult & { id?: string }> {
+  o: { fitToday?: boolean } = {},
+): Promise<ActionResult & { id?: string; hiddenFromToday?: boolean }> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -99,14 +175,26 @@ export async function createHabit(
   const dzis = await todayFor(supabase, user.id);
   if (!dzis) return { ok: false, message: BLAD_ZAPISU };
 
+  const pelna = dane.showOnToday && (await todayIsFull(supabase, user.id, dzis));
+  if (pelna === null) return { ok: false, message: BLAD_ZAPISU };
+  if (pelna && !o.fitToday) return { ok: false, message: PELNA_LISTA_DZIS };
+  if (dane.blockId) {
+    const serie = await ownSeries(supabase, user.id, [dane.blockId]);
+    if (!serie) return { ok: false, message: BLAD_ZAPISU };
+    if (serie.length === 0) return { ok: false, message: BRAK_BLOKU };
+  }
+
   const { data: nawyk, error } = await supabase
     .from("habits")
     .insert({
       user_id: user.id,
       name: dane.name,
       remind_at: dane.remindAt,
-      show_on_today: dane.showOnToday,
-      // Kolumny tylko przy celu ilościowym, żeby zwykły nawyk zapisał się także przed migracją
+      show_on_today: dane.showOnToday && !pelna,
+      // Pominięte dostają wartości domyślne bazy
+      icon: dane.icon,
+      color: dane.color,
+      // Cel tylko przy nawyku ilościowym; zwykły ma puste kolumny
       ...(dane.goal ? { goal_qty: dane.goal.qty, goal_unit: dane.goal.unit } : {}),
     })
     .select("id")
@@ -122,13 +210,24 @@ export async function createHabit(
     weekdays: dane.schedule.weekdays,
     times_per_week: dane.schedule.timesPerWeek,
   });
-  if (bladWersji) {
-    // Nie zostawiamy nawyku bez harmonogramu
+  const { error: bladBloku } =
+    dane.blockId && !bladWersji
+      ? await supabase.from("habit_blocks").insert({
+          habit_id: nawyk.id,
+          user_id: user.id,
+          block_id: dane.blockId,
+          valid_from: dzis,
+        })
+      : { error: null };
+  if (bladWersji || bladBloku) {
+    // Nie zostawiamy nawyku bez harmonogramu ani bez wybranego bloku
     const { error: bladCofniecia } = await supabase
       .from("habits")
       .delete()
-      .eq("id", nawyk.id);
+      .eq("id", nawyk.id)
+      .eq("user_id", user.id);
     if (bladCofniecia) {
+      revalidateHabits();
       return {
         ok: false,
         message:
@@ -139,21 +238,90 @@ export async function createHabit(
   }
 
   revalidateHabits();
-  return { ok: true, id: nawyk.id };
+  return { ok: true, id: nawyk.id, ...(pelna ? { hiddenFromToday: true } : {}) };
+}
+
+// Zapis edycji: pola nawyku i harmonogram od dziś. Wspólne dla edycji i jej cofnięcia.
+async function saveHabit(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  habit: Habit,
+  dane: z.output<typeof habitInputSchema>,
+  dzis: IsoDate,
+): Promise<ActionResult> {
+  // Najpierw pola: gdyby zapis wersji potem się nie udał, zostaje tylko nowa nazwa/godzina — to nieszkodliwe.
+  const { data: zmienione, error } = await supabase
+    .from("habits")
+    .update({
+      name: dane.name,
+      remind_at: dane.remindAt,
+      show_on_today: dane.showOnToday,
+      // Pominięte (undefined) nie trafiają do zapytania
+      icon: dane.icon,
+      color: dane.color,
+      // undefined = nie ruszaj celu (formularz telefonu go nie zna)
+      ...(dane.goal === undefined
+        ? {}
+        : { goal_qty: dane.goal?.qty ?? null, goal_unit: dane.goal?.unit ?? null }),
+    })
+    .eq("id", habit.id)
+    .eq("user_id", userId)
+    .select("id");
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (!zmienione || zmienione.length === 0)
+    return { ok: false, message: BRAK_NAWYKU };
+  // Już tutaj (Next odświeża po zakończeniu akcji): ekran ma pokazać te pola także wtedy, gdy dalszy zapis się nie uda
+  revalidateHabits();
+
+  // Obowiązująca dziś: największe validFrom ≤ dziś (gdy wszystkie są w przyszłości — pierwsza)
+  const obowiazujaca = scheduleOn(habit, dzis) ?? habit.schedules[0];
+  // Nawyk w archiwum: edycja nie może go po cichu przywrócić
+  if (obowiazujaca?.type === "paused") return { ok: true };
+
+  // Nowa wersja harmonogramu tylko wtedy, gdy zmienił się typ, dni albo X
+  const takaSama = (w: ScheduleVersion | null | undefined) =>
+    !!w &&
+    w.type === dane.schedule.type &&
+    w.timesPerWeek === dane.schedule.timesPerWeek &&
+    [...w.weekdays].sort().join(",") === dane.schedule.weekdays.join(",");
+  if (takaSama(obowiazujaca)) return { ok: true };
+
+  // Powrót do wersji sprzed dziś (brak, gdy nawyk powstał dziś): dzisiejsza zmiana jest cofana, więc usuwamy
+  // wiersz z dzisiejszym valid_from, zamiast wstawiać drugą, identyczną wersję
+  if (takaSama(scheduleOn(habit, addDays(dzis, -1)))) {
+    const { error: bladUsuniecia } = await supabase
+      .from("habit_schedules")
+      .delete()
+      .eq("habit_id", habit.id)
+      .eq("user_id", userId)
+      .eq("valid_from", dzis);
+    return bladUsuniecia ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
+  }
+  // Wersja z dzisiejszym valid_from (jeśli już jest) zostaje nadpisana
+  const { error: bladZapisu } = await supabase.from("habit_schedules").upsert(
+    {
+      habit_id: habit.id,
+      user_id: userId,
+      valid_from: dzis,
+      schedule_type: dane.schedule.type,
+      weekdays: dane.schedule.weekdays,
+      times_per_week: dane.schedule.timesPerWeek,
+    },
+    { onConflict: "habit_id,valid_from" },
+  );
+  return bladZapisu ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
 }
 
 export async function updateHabit(
   id: string,
   input: HabitInput,
-): Promise<ActionResult> {
+): Promise<ActionResult & { undo?: HabitUndo }> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const parsedId = idSchema.safeParse(id);
-  if (!parsedId.success) return { ok: false, message: BLAD_ZAPISU };
   const parsed = habitInputSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -163,89 +331,200 @@ export async function updateHabit(
   }
   const dane = parsed.data;
 
-  // Najpierw pola nawyku: zmiana z warunkiem user_id jest jednocześnie sprawdzeniem własności,
-  // więc cudzy nawyk kończy się „nie znaleziono”, zanim dotkniemy harmonogramu.
-  // Gdyby zapis wersji potem się nie udał, zostaje tylko nowa nazwa/godzina — to nieszkodliwe.
-  const { data: zmienione, error } = await supabase
+  const znalezione = await ownHabit(supabase, user.id, id);
+  if (!znalezione.ok) return znalezione;
+  const { dzis } = znalezione;
+  const { data: powiazania, error: bladPowiazan } = await supabase
+    .from("habit_blocks")
+    .select("*")
+    .eq("habit_id", id)
+    .eq("user_id", user.id)
+    .order("valid_from", { ascending: true });
+  if (bladPowiazan) return { ok: false, message: BLAD_ZAPISU };
+  const habit: Habit = {
+    ...znalezione.habit,
+    links: (powiazania ?? []).map((l) => ({
+      blockId: l.block_id,
+      from: l.valid_from,
+      to: l.valid_to,
+    })),
+  };
+
+  // Limit pilnuje tylko włączenia przełącznika: kto ma już więcej niż 5, niczego nie traci.
+  // Nawyk z archiwum nie zajmuje miejsca, sprawdzi go przywrócenie.
+  if (
+    dane.showOnToday &&
+    !habit.showOnToday &&
+    archivedSince(habit, dzis) === null
+  ) {
+    const pelna = await todayIsFull(supabase, user.id, dzis, id);
+    if (pelna === null) return { ok: false, message: BLAD_ZAPISU };
+    if (pelna) return { ok: false, message: PELNA_LISTA_DZIS };
+  }
+  const zmianaBloku =
+    dane.blockId !== undefined &&
+    dane.blockId !== (linkOn(habit, dzis)?.blockId ?? null);
+  if (zmianaBloku && dane.blockId) {
+    const serie = await ownSeries(supabase, user.id, [dane.blockId]);
+    if (!serie) return { ok: false, message: BLAD_ZAPISU };
+    if (serie.length === 0) return { ok: false, message: BRAK_BLOKU };
+  }
+
+  const zapis = await saveHabit(supabase, user.id, habit, dane, dzis);
+  if (!zapis.ok) return zapis;
+
+  if (zmianaBloku) {
+    // Kolejność: przyszłe, trwające, nowe. Po błędzie w połowie przeszłość jest cała, a powiązanie z dziś
+    // nadal różni się od wybranego, więc ponowny zapis dokończy zmianę.
+    const { error: bladPrzyszlych } = await supabase
+      .from("habit_blocks")
+      .delete()
+      .eq("habit_id", id)
+      .eq("user_id", user.id)
+      .gte("valid_from", dzis);
+    if (bladPrzyszlych) return { ok: false, message: BLAD_ZAPISU };
+    // Także powiązanie z serią, która już się skończyła: ono nadal ma otwarty koniec
+    const { error: bladZamkniecia } = await supabase
+      .from("habit_blocks")
+      .update({ valid_to: addDays(dzis, -1) })
+      .eq("habit_id", id)
+      .eq("user_id", user.id)
+      .lt("valid_from", dzis)
+      .or(`valid_to.is.null,valid_to.gte.${dzis}`);
+    if (bladZamkniecia) return { ok: false, message: BLAD_ZAPISU };
+    if (dane.blockId) {
+      const { error: bladNowego } = await supabase.from("habit_blocks").insert({
+        habit_id: id,
+        user_id: user.id,
+        block_id: dane.blockId,
+        valid_from: dzis,
+      });
+      if (bladNowego) return { ok: false, message: BLAD_ZAPISU };
+    }
+  }
+
+  // Nawyk w archiwum oddaje harmonogram sprzed przerwy (cofnięcie i tak go wtedy nie zapisuje)
+  const przedtem = activeVersion(habit, dzis) ?? habit.schedules[0];
+  return {
+    ok: true,
+    undo: {
+      input: {
+        name: habit.name,
+        schedule: przedtem
+          ? {
+              type: przedtem.type,
+              weekdays: przedtem.weekdays,
+              timesPerWeek: przedtem.timesPerWeek,
+            }
+          : dane.schedule,
+        remindAt: habit.remindAt,
+        showOnToday: habit.showOnToday,
+        goal:
+          habit.goalQty && habit.goalUnit
+            ? { qty: habit.goalQty, unit: habit.goalUnit }
+            : null,
+        icon: habit.icon,
+        color: habit.color,
+      },
+      ...(zmianaBloku ? { links: habit.links } : {}),
+    },
+  };
+}
+
+// „Cofnij” po edycji. Bez limitu na Dziś: oddaje stan, który już był (konto może mieć więcej niż 5).
+export async function undoHabitEdit(
+  id: string,
+  undo: HabitUndo,
+): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  const parsed = habitUndoSchema.safeParse(undo);
+  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  const dane = parsed.data;
+
+  const znalezione = await ownHabit(supabase, user.id, id);
+  if (!znalezione.ok) return znalezione;
+  const { habit, dzis } = znalezione;
+  if (!dane.links) return saveHabit(supabase, user.id, habit, dane.input, dzis);
+
+  const { data: obecne, error: bladPowiazan } = await supabase
+    .from("habit_blocks")
+    .select("valid_from")
+    .eq("habit_id", id)
+    .eq("user_id", user.id);
+  if (bladPowiazan) return { ok: false, message: BLAD_ZAPISU };
+  // Blok usunięty albo zmieniony w jednorazowy w międzyczasie: wraca reszta, bez tego powiązania
+  const serie = await ownSeries(supabase, user.id, [
+    ...new Set(dane.links.map((l) => l.blockId)),
+  ]);
+  if (!serie) return { ok: false, message: BLAD_ZAPISU };
+  const docelowe = dane.links.filter((l) => serie.includes(l.blockId));
+
+  const zapis = await saveHabit(supabase, user.id, habit, dane.input, dzis);
+  if (!zapis.ok) return zapis;
+
+  // Najpierw znikają powiązania spoza „Cofnij”, potem wracają poprzednie: nic się po drodze nie nakłada,
+  // a po błędzie to samo „Cofnij” można powtórzyć
+  const zbedne = (obecne ?? [])
+    .map((l) => l.valid_from)
+    .filter((od) => !docelowe.some((l) => l.from === od));
+  if (zbedne.length > 0) {
+    const { error } = await supabase
+      .from("habit_blocks")
+      .delete()
+      .eq("habit_id", id)
+      .eq("user_id", user.id)
+      .in("valid_from", zbedne);
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+  }
+  if (docelowe.length > 0) {
+    const { error } = await supabase.from("habit_blocks").upsert(
+      docelowe.map((l) => ({
+        habit_id: id,
+        user_id: user.id,
+        block_id: l.blockId,
+        valid_from: l.from,
+        valid_to: l.to,
+      })),
+      { onConflict: "habit_id,valid_from" },
+    );
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+  }
+  return { ok: true };
+}
+
+// Samo przypomnienie (wniosek „Przypomnij o…” i jego „Cofnij”); w Ustawieniach działa osobna akcja z siatką co 5 min
+export async function setHabitReminder(
+  id: string,
+  remindAt: string | null,
+): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  if (
+    !idSchema.safeParse(id).success ||
+    !godzina.nullable().safeParse(remindAt).success
+  )
+    return { ok: false, message: BLAD_ZAPISU };
+
+  const { data, error } = await supabase
     .from("habits")
-    .update({
-      name: dane.name,
-      remind_at: dane.remindAt,
-      show_on_today: dane.showOnToday,
-      // undefined = nie ruszaj celu (formularz telefonu go nie zna)
-      ...(dane.goal === undefined
-        ? {}
-        : { goal_qty: dane.goal?.qty ?? null, goal_unit: dane.goal?.unit ?? null }),
-    })
+    .update({ remind_at: remindAt })
     .eq("id", id)
     .eq("user_id", user.id)
     .select("id");
   if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!zmienione || zmienione.length === 0)
-    return { ok: false, message: BRAK_NAWYKU };
-
-  // Nowa wersja harmonogramu tylko wtedy, gdy zmienił się typ, dni albo X
-  const dzis = await todayFor(supabase, user.id);
-  if (!dzis) return { ok: false, message: BLAD_ZAPISU };
-  const { data: wersje, error: bladWersji } = await supabase
-    .from("habit_schedules")
-    .select("*")
-    .eq("habit_id", id)
-    .order("valid_from", { ascending: true });
-  if (bladWersji) return { ok: false, message: BLAD_ZAPISU };
-
-  // Obowiązująca dziś: największe valid_from ≤ dziś (gdy wszystkie są w przyszłości — pierwsza);
-  // zapytanie już sortuje rosnąco po valid_from
-  const lista = wersje ?? [];
-  const obowiazujaca =
-    [...lista].reverse().find((w) => w.valid_from <= dzis) ?? lista[0];
-  // Nawyk w archiwum: edycja nie może go po cichu przywrócić
-  if (obowiazujaca?.schedule_type === "paused") {
-    revalidateHabits();
-    return { ok: true };
-  }
-  const zmienilSie =
-    !obowiazujaca ||
-    obowiazujaca.schedule_type !== dane.schedule.type ||
-    obowiazujaca.times_per_week !== dane.schedule.timesPerWeek ||
-    [...obowiazujaca.weekdays].sort().join(",") !==
-      dane.schedule.weekdays.join(",");
-
-  // Wersja obowiązująca przed dziś (największe valid_from < dziś); brak, gdy nawyk powstał dziś
-  const przedDzis = [...lista].reverse().find((w) => w.valid_from < dzis);
-  const powrotDoPoprzedniej =
-    przedDzis !== undefined &&
-    przedDzis.schedule_type === dane.schedule.type &&
-    przedDzis.times_per_week === dane.schedule.timesPerWeek &&
-    [...przedDzis.weekdays].sort().join(",") ===
-      dane.schedule.weekdays.join(",");
-
-  if (zmienilSie && powrotDoPoprzedniej) {
-    // Dzisiejsza zmiana jest cofana: usuwamy wiersz z dzisiejszym valid_from, zamiast wstawiać
-    // drugą, identyczną wersję — obowiązywać znów będzie ta sprzed dziś
-    const { error: bladUsuniecia } = await supabase
-      .from("habit_schedules")
-      .delete()
-      .eq("habit_id", id)
-      .eq("valid_from", dzis);
-    if (bladUsuniecia) return { ok: false, message: BLAD_ZAPISU };
-  } else if (zmienilSie) {
-    // Wersja z dzisiejszym valid_from (jeśli już jest) zostaje nadpisana
-    const { error: bladZapisu } = await supabase.from("habit_schedules").upsert(
-      {
-        habit_id: id,
-        user_id: user.id,
-        valid_from: dzis,
-        schedule_type: dane.schedule.type,
-        weekdays: dane.schedule.weekdays,
-        times_per_week: dane.schedule.timesPerWeek,
-      },
-      { onConflict: "habit_id,valid_from" },
-    );
-    if (bladZapisu) return { ok: false, message: BLAD_ZAPISU };
-  }
+  if (!data || data.length === 0) return { ok: false, message: BRAK_NAWYKU };
 
   revalidateHabits();
+  revalidatePath("/ustawienia/powiadomienia");
   return { ok: true };
 }
 
@@ -273,6 +552,7 @@ export async function deleteHabit(id: string): Promise<ActionResult> {
   // Bez /nawyki/[id]: odświeżona trasa usuniętego nawyku dałaby mignięcie 404 przed przejściem na listę
   revalidatePath("/nawyki");
   revalidatePath("/dzis");
+  revalidatePath("/kalendarz");
   return { ok: true };
 }
 
@@ -345,7 +625,7 @@ export async function setHabitCheck(
   habitId: string,
   date: IsoDate,
   done: boolean,
-): Promise<ActionResult> {
+): Promise<ActionResult & { removedQty?: number }> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -410,22 +690,25 @@ export async function setHabitCheck(
     if (bladUsuniecia) return { ok: false, message: BLAD_ZAPISU };
   }
 
-  // Ręczne przełączenie dnia kasuje częściowy postęp (tabela pojawia się z migracją nawyków v2)
+  // Ręczne przełączenie dnia kasuje częściowy postęp; skasowana ilość wraca do wywołującego, żeby „Cofnij” mogło ją oddać
+  let removedQty: number | undefined;
   if (nawyk.goal_qty) {
-    const { error: bladPostepu } = await supabase
+    const { data: usuniete, error: bladPostepu } = await supabase
       .from("habit_progress")
       .delete()
       .eq("habit_id", habitId)
       .eq("date", date)
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      .select("qty");
     if (bladPostepu) return { ok: false, message: BLAD_ZAPISU };
+    removedQty = usuniete?.[0]?.qty;
   }
 
   // Seria liczona po odhaczeniu dzisiejszego dnia (odhaczenie dnia z przeszłości nie daje powiadomienia)
   if (habit && date === dzis) notifyStreak(supabase, user.id, habit, dzis);
 
   revalidateHabits();
-  return { ok: true };
+  return { ok: true, ...(removedQty !== undefined && { removedQty }) };
 }
 
 // Cel ilościowy: pełny cel = odhaczenie, mniej = sam postęp, 0 = nic
@@ -517,10 +800,19 @@ async function ownHabit(
 }
 
 // Archiwum = wersja „paused” od dziś. Przywrócenie wraca do harmonogramu sprzed przerwy.
+// `fitToday` („Przywróć”): przy pełnej liście nawyk wraca bez pokazywania na Dziś.
+// „Cofnij” obu zmian to undoHabitArchive, nie wywołanie w drugą stronę: archiwizacja potrafi przesunąć
+// dzisiejszą wersję na wczoraj.
 export async function setHabitArchived(
   habitId: string,
   archived: boolean,
-): Promise<ActionResult> {
+  o: { fitToday?: boolean } = {},
+): Promise<
+  // Bez `undo`: harmonogram już był taki, więc „Cofnij” nie miałoby czego oddać.
+  // `hiddenFromToday` tylko przy pełnej liście na Dziś: true = schowany, false = schowanie się nie udało
+  | { ok: true; undo?: HabitArchiveUndo; hiddenFromToday?: boolean }
+  | Extract<ActionResult, { ok: false }>
+> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -530,7 +822,12 @@ export async function setHabitArchived(
   const znalezione = await ownHabit(supabase, user.id, habitId);
   if (!znalezione.ok) return znalezione;
   const { habit, dzis } = znalezione;
-  if ((archivedSince(habit, dzis) !== null) === archived) return { ok: true };
+  const ukryj =
+    !archived &&
+    !!o.fitToday &&
+    habit.showOnToday &&
+    (await todayIsFull(supabase, user.id, dzis, habitId));
+  if (ukryj === null) return { ok: false, message: BLAD_ZAPISU };
   const poprzednia = activeVersion(habit, dzis) ?? habit.schedules[0];
   if (!poprzednia) return { ok: false, message: BLAD_ZAPISU };
 
@@ -542,27 +839,38 @@ export async function setHabitArchived(
     weekdays: type === "paused" ? [] : poprzednia.weekdays,
     times_per_week: type === "paused" ? null : poprzednia.timesPerWeek,
   });
-  const zapisz = (wiersz: ReturnType<typeof wersja>) =>
+  const zapisz = (...wiersze: ReturnType<typeof wersja>[]) =>
     supabase
       .from("habit_schedules")
-      .upsert(wiersz, { onConflict: "habit_id,valid_from" });
+      .upsert(wiersze, { onConflict: "habit_id,valid_from" });
 
-  if (archived) {
-    // Harmonogram z dzisiejszą datą przenosimy na wczoraj, inaczej „paused” by go nadpisało
-    if (poprzednia.validFrom >= dzis) {
-      const { error } = await zapisz(wersja(addDays(dzis, -1), poprzednia.type));
-      if (error) return { ok: false, message: BLAD_ZAPISU };
-    }
-    const { error } = await zapisz(wersja(dzis, "paused"));
-    if (error) return { ok: false, message: BLAD_ZAPISU };
-  } else if (archivedSince(habit, dzis) === dzis) {
-    // Cofnięcie tego samego dnia: bez śladu przerwy
+  const bezZmian = (archivedSince(habit, dzis) !== null) === archived;
+  if (bezZmian) {
+    // Harmonogram już jest taki (drugi klik)
+  } else if (
+    (archived && scheduleOn(habit, addDays(dzis, -1))?.type === "paused") ||
+    (!archived && archivedSince(habit, dzis) === dzis)
+  ) {
+    // Cofnięcie dzisiejszego przywrócenia albo dzisiejszej archiwizacji: bez śladu zmiany,
+    // więc przerwa zachowuje pierwotną datę
     const { error } = await supabase
       .from("habit_schedules")
       .delete()
       .eq("habit_id", habitId)
+      .eq("user_id", user.id)
       .eq("valid_from", dzis);
     if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  } else if (archived) {
+    // Harmonogram z dzisiejszą datą przenosimy na wczoraj, inaczej „paused” by go nadpisało
+    // (jednym zapytaniem, żeby błąd nie zostawił samego przesunięcia).
+    // Zwykłe „Przywróć” tego samego dnia, bez „Cofnij”, zostawia ją na wczoraj.
+    const { error } = await zapisz(
+      ...(poprzednia.validFrom >= dzis
+        ? [wersja(addDays(dzis, -1), poprzednia.type)]
+        : []),
+      wersja(dzis, "paused"),
+    );
+    if (error) return { ok: false, message: BLAD_ZAPISU };
   } else {
     const { error } = await zapisz(wersja(dzis, poprzednia.type));
     if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
@@ -570,12 +878,37 @@ export async function setHabitArchived(
 
   revalidateHabits();
   revalidatePath("/nawyki/archiwum");
-  return { ok: true };
+
+  // Po harmonogramie: gdy ten zapis się nie uda, nawyk i tak jest przywrócony, tylko widać go też na Dziś
+  let ukryty: boolean | undefined;
+  if (ukryj) {
+    const { error } = await supabase
+      .from("habits")
+      .update({ show_on_today: false })
+      .eq("id", habitId)
+      .eq("user_id", user.id);
+    ukryty = !error;
+  }
+  return {
+    ok: true,
+    ...(bezZmian
+      ? {}
+      : {
+          undo: {
+            day: dzis,
+            schedules: habit.schedules.filter((v) => v.validFrom >= addDays(dzis, -1)),
+            showOnToday: habit.showOnToday,
+          },
+        }),
+    ...(ukryty === undefined ? {} : { hiddenFromToday: ukryty }),
+  };
 }
 
-export async function addHabitNote(
-  habitId: string,
-  text: string,
+// „Cofnij” po archiwizacji albo przywróceniu: oddaje dokładnie te wersje i ten przełącznik Dziś, bez limitu 5.
+// Archiwizacja i przywrócenie ruszają tylko dzień zmiany i dzień przed nim, więc nowszych wersji nie dotykamy.
+export async function undoHabitArchive(
+  id: string,
+  undo: HabitArchiveUndo,
 ): Promise<ActionResult> {
   const supabase = await createClient();
   const {
@@ -583,9 +916,81 @@ export async function addHabitNote(
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const parsedId = idSchema.safeParse(habitId);
+  const parsed = habitArchiveUndoSchema.safeParse(undo);
+  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  const dane = parsed.data;
+
+  const znalezione = await ownHabit(supabase, user.id, id);
+  if (!znalezione.ok) return znalezione;
+  const { habit, dzis } = znalezione;
+  // Toast mógł przetrwać północ, ale nie dłużej
+  if (dane.day > dzis || dane.day < addDays(dzis, -1))
+    return { ok: false, message: BLAD_ZAPISU };
+
+  const ruszany = (v: ScheduleVersion) =>
+    v.validFrom >= addDays(dane.day, -1) && v.validFrom <= dane.day;
+  const docelowe = dane.schedules.filter(ruszany);
+  const zostaja = habit.schedules.filter((v) => !ruszany(v));
+  // Bez żadnego harmonogramu poza przerwą nawyku nie dałoby się już przywrócić
+  if (![...zostaja, ...docelowe].some((v) => v.type !== "paused"))
+    return { ok: false, message: BLAD_ZAPISU };
+
+  // Najpierw zapis (jedno zapytanie), potem usunięcie reszty: nawyk ani na chwilę nie zostaje bez wersji,
+  // a po błędzie to samo „Cofnij” dokańcza. Powrót do aktywnych sprawdza limit Free w bazie.
+  revalidateHabits();
+  revalidatePath("/nawyki/archiwum");
+  if (docelowe.length > 0) {
+    const { error } = await supabase.from("habit_schedules").upsert(
+      docelowe.map((v) => ({
+        habit_id: id,
+        user_id: user.id,
+        valid_from: v.validFrom,
+        schedule_type: v.type,
+        weekdays: v.weekdays,
+        times_per_week: v.timesPerWeek,
+      })),
+      { onConflict: "habit_id,valid_from" },
+    );
+    if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  }
+  const zbedne = habit.schedules
+    .filter(ruszany)
+    .map((v) => v.validFrom)
+    .filter((od) => !docelowe.some((v) => v.validFrom === od));
+  if (zbedne.length > 0) {
+    const { error } = await supabase
+      .from("habit_schedules")
+      .delete()
+      .eq("habit_id", id)
+      .eq("user_id", user.id)
+      .in("valid_from", zbedne);
+    if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
+  }
+  if (dane.showOnToday !== habit.showOnToday) {
+    const { error } = await supabase
+      .from("habits")
+      .update({ show_on_today: dane.showOnToday })
+      .eq("id", id)
+      .eq("user_id", user.id);
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+  }
+  return { ok: true };
+}
+
+export async function addHabitNote(
+  habitId: string,
+  date: IsoDate,
+  text: string,
+): Promise<ActionResult & { id?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
   const parsedText = noteTextSchema.safeParse(text);
-  if (!parsedId.success) return { ok: false, message: BLAD_ZAPISU };
+  if (!isoDateSchema.safeParse(date).success)
+    return { ok: false, message: BLAD_ZAPISU };
   if (!parsedText.success) {
     return {
       ok: false,
@@ -593,24 +998,48 @@ export async function addHabitNote(
     };
   }
 
-  const { data: nawyk, error: bladNawyku } = await supabase
-    .from("habits")
-    .select("id")
-    .eq("id", habitId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (bladNawyku) return { ok: false, message: BLAD_ZAPISU };
-  if (!nawyk) return { ok: false, message: BRAK_NAWYKU };
+  const znalezione = await ownHabit(supabase, user.id, habitId);
+  if (!znalezione.ok) return znalezione;
+  const { habit, dzis } = znalezione;
+  const poczatek = habit.schedules[0]?.validFrom;
+  if (date > dzis || (poczatek && date < poczatek))
+    return { ok: false, message: "Do tego dnia nie można dodać notatki." };
 
-  const dzis = await todayFor(supabase, user.id);
-  if (!dzis) return { ok: false, message: BLAD_ZAPISU };
-  const { error } = await supabase.from("habit_notes").insert({
-    habit_id: habitId,
-    user_id: user.id,
-    date: dzis,
-    text: parsedText.data,
-  });
+  const { data, error } = await supabase
+    .from("habit_notes")
+    .insert({
+      habit_id: habitId,
+      user_id: user.id,
+      date,
+      text: parsedText.data,
+    })
+    .select("id")
+    .single();
+  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
+
+  revalidateHabits();
+  return { ok: true, id: data.id };
+}
+
+export async function deleteHabitNote(id: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  if (!idSchema.safeParse(id).success)
+    return { ok: false, message: BLAD_ZAPISU };
+
+  const { data, error } = await supabase
+    .from("habit_notes")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .select("id");
   if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (!data || data.length === 0)
+    return { ok: false, message: "Nie znaleziono notatki." };
 
   revalidateHabits();
   return { ok: true };
@@ -648,11 +1077,35 @@ export async function saveSleepLog(input: SleepInput): Promise<ActionResult> {
       feeling: dane.feeling,
       tags: dane.tags,
       note: dane.note,
+      // Pominięte (undefined) nie trafia do zapytania, więc liczba z istniejącego wpisu zostaje
+      wakeups: dane.wakeups,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "user_id,date" },
   );
   // Upsert zawsze tworzy albo nadpisuje własny wiersz (RLS odrzuca cudzy błędem), więc bez sprawdzania liczby wierszy
+  if (error) return { ok: false, message: BLAD_ZAPISU };
+
+  revalidateHabits();
+  return { ok: true };
+}
+
+// „Cofnij” po pierwszym zapisie nocy; brak wpisu nie jest błędem, bo o to właśnie chodzi
+export async function deleteSleepLog(date: IsoDate): Promise<ActionResult> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/logowanie");
+
+  if (!isoDateSchema.safeParse(date).success)
+    return { ok: false, message: BLAD_ZAPISU };
+
+  const { error } = await supabase
+    .from("sleep_logs")
+    .delete()
+    .eq("user_id", user.id)
+    .eq("date", date);
   if (error) return { ok: false, message: BLAD_ZAPISU };
 
   revalidateHabits();

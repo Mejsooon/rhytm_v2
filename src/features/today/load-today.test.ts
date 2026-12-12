@@ -325,6 +325,21 @@ describe("loadToday", () => {
     ]);
   });
 
+  it("nawyki mają powiązania z blokami, a ilości daty (od wczoraj: wczorajszy blok bywa na Dziś)", async () => {
+    const { supabase, zapytania } = klient({
+      profiles: [PROFIL],
+      habits: [{ data: [{ id: "h1", name: "Woda", remind_at: null, show_on_today: true, created_at: "", goal_qty: 2 }] }],
+      habit_blocks: [{ data: [{ habit_id: "h1", block_id: "b1", valid_from: "2026-11-01", valid_to: null }] }],
+      habit_progress: [{ data: [{ habit_id: "h1", date: "2026-11-18", qty: 1.5 }] }],
+    });
+    const wynik = await loadToday(supabase, "u1", TERAZ);
+    expect(wynik.habits[0].links).toEqual([{ blockId: "b1", from: "2026-11-01", to: null }]);
+    expect(wynik.progress).toEqual([{ habitId: "h1", date: "2026-11-18", qty: 1.5 }]);
+    const ilosci = zapytania.find((z) => z.tabela === "habit_progress")!.q;
+    expect(ilosci.gte).toHaveBeenCalledWith("date", "2026-11-18");
+    expect(ilosci.lte).toHaveBeenCalledWith("date", "2026-11-19");
+  });
+
   it("sport: na Dziś liczymy też treningi ukryte w kalendarzu", async () => {
     const { supabase } = klient({
       profiles: [PROFIL],

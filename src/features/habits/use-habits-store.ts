@@ -1,36 +1,31 @@
 "use client";
 
-// Odhaczenia nawyków po stronie klienta z optymistycznymi zmianami (wzór: use-calendar-store).
-// Odhaczenia = odhaczenia z serwera z nałożonymi zmianami, które jeszcze czekają na odpowiedź akcji.
+// Odhaczenia i ilości nawyków po stronie klienta z optymistycznymi zmianami (wzór: use-calendar-store).
+// Stan = dane z serwera z nałożonymi zmianami, które jeszcze czekają na odpowiedź akcji. Zapisy jednego dnia
+// nawyku idą po kolei i wygrywa ostatni wybór, więc kolejność odpowiedzi serwera nie ma znaczenia.
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { setHabitCheck } from "./actions";
-import type { HabitsPageData } from "./load-habits";
+import type { ActionResult } from "@/lib/action-result";
+import { setHabitCheck, setHabitProgress } from "./actions";
+import type { HabitQty, HabitsPageData } from "./load-habits";
 import type { Checks } from "./model";
 
-type OdhaczeniaSerwera = HabitsPageData["checks"];
+// Stan dnia: qty = ilość nawyku ilościowego (setHabitProgress), null = zwykłe odhaczenie (setHabitCheck)
+export type DayValue = { done: boolean; qty: number | null };
+type Zmiana = DayValue & { habitId: string; date: IsoDate };
+type Dane = { checks: Checks; progress: HabitQty[] };
 
-// zrodlo = odhaczenia serwera, przy których zmiana powstała (żeby nie wchłonąć jej drugi raz do nowej bazy)
-type Zmiana = {
-  id: number;
-  habitId: string;
-  date: IsoDate;
-  done: boolean;
-  zrodlo: OdhaczeniaSerwera;
-};
-
-type Stan = {
-  zrodlo: OdhaczeniaSerwera; // aktualne odhaczenia z serwera
-  baza: Checks; // zrodlo + zmiany potwierdzone, zanim przyszły nowe dane
-  oczekujace: Zmiana[];
+type Stan = Dane & {
+  zrodlo: HabitsPageData["checks"]; // aktualne odhaczenia z serwera
+  oczekujace: Zmiana[]; // najwyżej jedna na dzień nawyku
 };
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
 // Lista wierszy z serwera → mapa nawyk → zbiór dat
-function doMapy(lista: OdhaczeniaSerwera): Checks {
+function doMapy(lista: HabitsPageData["checks"]): Checks {
   const mapa: Checks = new Map();
   for (const { habitId, date } of lista) {
     const dni = mapa.get(habitId) ?? new Set<IsoDate>();
@@ -40,77 +35,104 @@ function doMapy(lista: OdhaczeniaSerwera): Checks {
   return mapa;
 }
 
-// Nowa mapa z jedną zmianą (bez mutowania poprzedniej — React porównuje referencje)
-function nalozZmiane(
-  checks: Checks,
-  z: { habitId: string; date: IsoDate; done: boolean },
-): Checks {
+// Nowy stan z jedną zmianą (bez mutowania poprzedniego — React porównuje referencje)
+export function nalozZmiane({ checks, progress }: Dane, z: Zmiana): Dane {
   const mapa = new Map(checks);
   const dni = new Set(checks.get(z.habitId) ?? []);
   if (z.done) dni.add(z.date);
   else dni.delete(z.date);
   mapa.set(z.habitId, dni);
-  return mapa;
+  // Zwykłe odhaczenie i pełny cel kasują częściową ilość, jak akcje serwera
+  const reszta = progress.filter((p) => p.habitId !== z.habitId || p.date !== z.date);
+  return {
+    checks: mapa,
+    progress: z.qty && !z.done ? [...reszta, { habitId: z.habitId, date: z.date, qty: z.qty }] : reszta,
+  };
+}
+
+// Kolejka zapisów: klucz nawyk|dzień → wybór, który czeka na koniec trwającego zapisu
+type Wpis = { czeka: { zmiana: Zmiana; koniec: (w: WynikDnia) => void } | null };
+export type KolejkaDni = Map<string, Wpis>;
+// superseded = jest nowszy wybór tego dnia, więc ten nie ma już nic do ogłoszenia (bez toastu)
+export type WynikDnia = ActionResult | { ok: false; message: string; superseded: true };
+const ZASTAPIONY = { ok: false, message: "", superseded: true } as const;
+
+// Zapis dnia nawyku, wspólny dla Nawyków, Kalendarza i Dziś: zapisy jednego dnia idą po kolei,
+// a z czekających kliknięć wysyła się tylko najnowsze.
+export function zapiszDzien(kolejka: KolejkaDni, zmiana: Zmiana): Promise<WynikDnia> {
+  const klucz = `${zmiana.habitId}|${zmiana.date}`;
+  return new Promise((koniec) => {
+    const trwa = kolejka.get(klucz);
+    if (trwa) {
+      trwa.czeka?.koniec(ZASTAPIONY);
+      trwa.czeka = { zmiana, koniec };
+      return;
+    }
+    const wpis: Wpis = { czeka: { zmiana, koniec } };
+    kolejka.set(klucz, wpis);
+    void (async () => {
+      for (let t = wpis.czeka; t; t = wpis.czeka) {
+        wpis.czeka = null;
+        const { habitId, date, done, qty } = t.zmiana;
+        let wynik: WynikDnia;
+        try {
+          // Przekierowanie na logowanie może oddać pusty wynik
+          wynik = (await (qty === null ? setHabitCheck(habitId, date, done) : setHabitProgress(habitId, date, qty))) ?? {
+            ok: false,
+            message: BLAD_ZAPISU,
+          };
+        } catch {
+          wynik = { ok: false, message: BLAD_ZAPISU };
+        }
+        t.koniec(!wynik.ok && wpis.czeka ? ZASTAPIONY : wynik);
+      }
+      kolejka.delete(klucz);
+    })();
+  });
 }
 
 export function useHabitsStore(data: HabitsPageData) {
   const [stan, setStan] = useState<Stan>(() => ({
     zrodlo: data.checks,
-    baza: doMapy(data.checks),
+    checks: doMapy(data.checks),
+    progress: data.progress,
     oczekujace: [],
   }));
-  const licznik = useRef(0);
+  const kolejka = useRef<KolejkaDni>(new Map());
 
   // Nowe dane z serwera (inna tożsamość tablicy) stają się bazą — Next 16 (Activity) trzyma
   // ukrytą trasę w pamięci i nie montuje jej od nowa. Zmiany w toku zostają nałożone na nową bazę.
-  // Zmiany już zakończone (potwierdzone w starej bazie) przepadają razem z nią — to bezpieczne,
-  // bo serwer zapisał je przed odświeżeniem (revalidatePath po akcji), więc nowe dane już je zawierają.
-  // Zmiana zakończona po przyjściu nowych danych też nie trafia do bazy (zrodlo się różni),
-  // bo jej akcja sama wywołuje kolejne odświeżenie z jej wynikiem.
+  // Zmiany już zakończone przepadają razem ze starą bazą — to bezpieczne, bo serwer zapisał je
+  // przed odświeżeniem (revalidatePath po akcji), więc nowe dane już je zawierają.
   let biezacy = stan;
   if (stan.zrodlo !== data.checks) {
-    biezacy = {
-      zrodlo: data.checks,
-      baza: doMapy(data.checks),
-      oczekujace: stan.oczekujace,
-    };
+    biezacy = { zrodlo: data.checks, checks: doMapy(data.checks), progress: data.progress, oczekujace: stan.oczekujace };
     setStan(biezacy);
   }
+  const { checks, progress } = biezacy.oczekujace.reduce<Dane>(nalozZmiane, biezacy);
 
-  const checks = biezacy.oczekujace.reduce(nalozZmiane, biezacy.baza);
-
-  async function toggle(habitId: string, date: IsoDate) {
-    // Klik odwraca to, co użytkownik właśnie widzi
-    const done = !(checks.get(habitId)?.has(date) ?? false);
-    const id = ++licznik.current;
-    const zrodlo = data.checks;
+  // true = zapisane albo zastąpione nowszym wyborem; błąd cofa zmianę i pokazuje toast
+  async function save(habitId: string, date: IsoDate, wartosc: DayValue): Promise<boolean> {
+    const zmiana: Zmiana = { ...wartosc, habitId, date };
     setStan((s) => ({
       ...s,
-      oczekujace: [...s.oczekujace, { id, habitId, date, done, zrodlo }],
+      oczekujace: [...s.oczekujace.filter((o) => o.habitId !== habitId || o.date !== date), zmiana],
     }));
-
-    let udane = false;
-    try {
-      const wynik = await setHabitCheck(habitId, date, done);
-      udane = wynik.ok;
-    } catch {
-      udane = false;
-    }
-
-    setStan((s) => {
-      const reszta = s.oczekujace.filter((o) => o.id !== id);
-      // Sukces: zmiana wchodzi do bazy, o ile baza pochodzi z tych samych danych serwera;
-      // błąd: zmiana znika (cofnięcie)
-      return udane && s.zrodlo === zrodlo
-        ? {
-            ...s,
-            baza: nalozZmiane(s.baza, { habitId, date, done }),
-            oczekujace: reszta,
-          }
-        : { ...s, oczekujace: reszta };
-    });
-    if (!udane) toast.error(BLAD_ZAPISU);
+    const wynik = await zapiszDzien(kolejka.current, zmiana);
+    // Zapisana zmiana wchodzi do bazy, także nowszej: serwer ma już tę wartość
+    setStan((s) => ({
+      ...s,
+      ...(wynik.ok && nalozZmiane(s, zmiana)),
+      oczekujace: s.oczekujace.filter((o) => o !== zmiana),
+    }));
+    if (wynik.ok || "superseded" in wynik) return true;
+    toast.error(BLAD_ZAPISU);
+    return false;
   }
 
-  return { checks, pending: biezacy.oczekujace.length, toggle };
+  // Klik odwraca to, co użytkownik właśnie widzi
+  const toggle = (habitId: string, date: IsoDate) =>
+    save(habitId, date, { done: !(checks.get(habitId)?.has(date) ?? false), qty: null });
+
+  return { checks, progress, save, toggle };
 }

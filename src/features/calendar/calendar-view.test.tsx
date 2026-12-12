@@ -26,7 +26,13 @@ const {
   moveOccurrence,
   restoreOccurrence,
   loadMoveBusy,
+  setHabitCheck,
+  setHabitProgress,
+  toggleTask,
 } = vi.hoisted(() => ({
+  setHabitCheck: vi.fn(),
+  setHabitProgress: vi.fn(),
+  toggleTask: vi.fn(),
   loadMoveBusy: vi.fn(),
   setBlockStatus: vi.fn(),
   moveOccurrence: vi.fn(),
@@ -50,11 +56,12 @@ vi.mock("@/features/categories/actions", () => ({
 }));
 vi.mock("./settings-actions", () => ({ saveCalendarSettings }));
 vi.mock("./actions", () => ({ createBlock, changeOccurrence, loadMoveBusy }));
+vi.mock("@/features/habits/actions", () => ({ setHabitCheck, setHabitProgress }));
 vi.mock("@/features/pages/actions", () => ({ updateField }));
 vi.mock("@/features/today/status-actions", () => ({ setBlockStatus, moveOccurrence, restoreOccurrence }));
 vi.mock("@/features/tasks/actions", () => ({
   addTask: vi.fn(),
-  toggleTask: vi.fn(),
+  toggleTask,
   deleteTask: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: Object.assign(toastShow, { error: toastError, dismiss: toastDismiss }) }));
@@ -62,6 +69,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, refresh }
 
 
 import { CalendarView } from "./calendar-view";
+import type { Habit } from "@/features/habits/model";
 import type { CalendarData, RenewalsData } from "./load-calendar";
 import { planZSzablonu, trening } from "./fixtures";
 
@@ -134,6 +142,124 @@ beforeEach(() => {
 
 // Warstwy na webie to chipy ze Switch w wierszu narzędzi
 const warstwa = (nazwa: string) => screen.getByRole("switch", { name: nazwa });
+
+// Codzienny blok „Rutyna” 8:00 z nawykiem; dziś = wtorek 17.11
+function daneZNawykiem(nawyk: Partial<Habit> = {}, dni: string[] = []): CalendarData {
+  const h: Habit = {
+    id: "h1",
+    name: "Czytanie",
+    remindAt: null,
+    showOnToday: true,
+    createdAt: "",
+    schedules: [{ validFrom: "2026-10-01", type: "daily", weekdays: [], timesPerWeek: null }],
+    icon: "book",
+    color: "szalwia",
+    links: [{ blockId: "b1", from: "2026-10-01", to: null }],
+    ...nawyk,
+  };
+  return {
+    ...dane(),
+    blocks: [{ ...blok("b1", "Rutyna", "c1"), start_local: "2026-10-01T08:00:00", recurrence: { freq: "daily" } }],
+    habits: { habits: [h], checks: new Map([["h1", new Set(dni)]]), progress: [{ habitId: "h1", date: "2026-11-16", qty: 1.5 }] },
+  };
+}
+const agenda = (data: CalendarData) => (
+  <CalendarView agenda view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={data} />
+);
+const wierszDnia = (dzien: string) =>
+  within(screen.getByTestId(`agenda-${dzien}`)).getByRole("button", { name: /^Rutyna/, hidden: true });
+
+describe("CalendarView: nawyki w blokach", () => {
+  it("odhaczenie zapisuje się na dzień, na którym leży wystąpienie, i od razu zmienia postęp", async () => {
+    setHabitCheck.mockResolvedValue({ ok: true });
+    const d = daneZNawykiem();
+    // Wtorkowe wystąpienie leży w poniedziałek, a poniedziałkowe jest usunięte
+    const wyjatek = { user_id: "u1", block_id: "b1", new_duration_min: null, new_title: null, new_start_local: null };
+    d.exceptions = [
+      { ...wyjatek, occurrence_date: "2026-11-16", kind: "cancelled" },
+      { ...wyjatek, occurrence_date: "2026-11-17", kind: "modified", new_start_local: "2026-11-16T09:00:00" },
+    ];
+    render(agenda(d));
+    expect(wierszDnia("2026-11-16")).toHaveTextContent("0/1");
+    await userEvent.click(wierszDnia("2026-11-16"));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Czytanie" }));
+    expect(setHabitCheck).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-16", true);
+    expect(toggleTask).not.toHaveBeenCalled();
+    expect(wierszDnia("2026-11-16")).toHaveTextContent("1/1");
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("dwa szybkie kliknięcia idą po kolei i zostaje stan po ostatnim, także gdy dane z pierwszego już przyszły", async () => {
+    const koniec: ((w: { ok: boolean }) => void)[] = [];
+    setHabitCheck.mockImplementation(() => new Promise((r) => koniec.push(r)));
+    const { rerender } = render(agenda(daneZNawykiem()));
+    await userEvent.click(wierszDnia("2026-11-17"));
+    const pole = () => screen.getByRole("checkbox", { name: "Czytanie" });
+    await userEvent.click(pole());
+    await userEvent.click(pole());
+    expect(pole()).not.toBeChecked();
+    expect(setHabitCheck.mock.calls).toEqual([["h1", "2026-11-17", true]]);
+    await act(async () => koniec[0]({ ok: true }));
+    expect(setHabitCheck.mock.calls[1]).toEqual(["h1", "2026-11-17", false]);
+    rerender(agenda(daneZNawykiem({}, ["2026-11-17"])));
+    expect(pole()).not.toBeChecked();
+    await act(async () => koniec[1]({ ok: true }));
+    expect(pole()).not.toBeChecked();
+  });
+
+  it("trzy szybkie kliknięcia: środkowe nie idzie do serwera, a toast o błędzie mówi tylko o ostatnim", async () => {
+    const koniec: ((w: { ok: boolean }) => void)[] = [];
+    setHabitCheck.mockImplementation(() => new Promise((r) => koniec.push(r)));
+    render(agenda(daneZNawykiem()));
+    await userEvent.click(wierszDnia("2026-11-17"));
+    const pole = () => screen.getByRole("checkbox", { name: "Czytanie" });
+    for (let i = 0; i < 3; i++) await userEvent.click(pole());
+    await act(async () => koniec[0]({ ok: false }));
+    expect(setHabitCheck.mock.calls).toEqual([["h1", "2026-11-17", true], ["h1", "2026-11-17", true]]);
+    expect(pole()).toBeChecked();
+    expect(toastError).not.toHaveBeenCalled();
+    await act(async () => koniec[1]({ ok: false }));
+    expect(pole()).not.toBeChecked();
+    expect(toastError).toHaveBeenCalledTimes(1);
+  });
+
+  it("błąd zapisu cofa odhaczenie i pokazuje toast", async () => {
+    setHabitCheck.mockResolvedValue({ ok: false, message: "x" });
+    render(agenda(daneZNawykiem()));
+    await userEvent.click(wierszDnia("2026-11-17"));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Czytanie" }));
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(screen.getByRole("checkbox", { name: "Czytanie" })).not.toBeChecked();
+  });
+
+  it("„X razy w tygodniu”: odhaczenie spełniające cel zostaje w dymku, a znika z następnych dni", async () => {
+    setHabitCheck.mockResolvedValue({ ok: true });
+    render(
+      agenda(
+        daneZNawykiem(
+          { schedules: [{ validFrom: "2026-10-01", type: "times_per_week", weekdays: [], timesPerWeek: 2 }] },
+          ["2026-11-16"],
+        ),
+      ),
+    );
+    expect(wierszDnia("2026-11-19")).toHaveTextContent("0/1");
+    await userEvent.click(wierszDnia("2026-11-17"));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Czytanie" }));
+    expect(screen.getByRole("checkbox", { name: "Czytanie" })).toBeChecked();
+    expect(wierszDnia("2026-11-19")).not.toHaveTextContent("0/1");
+  });
+
+  it("nawyk ilościowy w minionym dniu: okienko z zapisaną ilością, zapis przez setHabitProgress", async () => {
+    setHabitProgress.mockResolvedValue({ ok: true });
+    render(agenda(daneZNawykiem({ goalQty: 2, goalUnit: "l" })));
+    await userEvent.click(wierszDnia("2026-11-16"));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Czytanie, 1,5 z 2 l" }));
+    expect(screen.getByRole("textbox", { name: "Zrobiona ilość" })).toHaveValue("1,5");
+    await userEvent.click(screen.getByRole("button", { name: "Cały cel" }));
+    expect(setHabitProgress).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-16", 2);
+    expect(screen.getByRole("checkbox", { name: "Czytanie, 2 z 2 l" })).toBeChecked();
+  });
+});
 
 describe("CalendarView", () => {
   it("web bez panelu kategorii i „Planu dnia”; pod siatką podpowiedź z makiety", () => {

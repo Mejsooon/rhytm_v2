@@ -87,7 +87,8 @@ describe("akcje zadań", () => {
       done: false,
       done_at: null,
     });
-    expect(revalidatePath).toHaveBeenCalledWith("/kalendarz");
+    for (const trasa of ["/kalendarz", "/dzis", "/nawyki"])
+      expect(revalidatePath).toHaveBeenCalledWith(trasa);
   });
 
   it("addTask przypina do wystąpienia (occurrence_date = oryginalna data)", async () => {

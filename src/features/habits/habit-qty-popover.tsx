@@ -2,46 +2,40 @@
 
 // Okienko częściowej ilości nawyku („1 z 2 l”): − / +, pole liczby, „Cały cel”, „Zapisz”.
 import { useState } from "react";
-import { toast } from "sonner";
 
 import { ActionPopover, Button } from "@/components/controls";
-import type { IsoDate } from "@/components/controls/calendar-math";
-import { setHabitProgress } from "./actions";
-
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
 // 0.5 → „0,5”
 export const formatQty = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 
 export function HabitQtyPopover({
   habit,
-  date,
   qty,
   done,
   trigger,
+  align = "end",
+  onSave,
 }: {
-  habit: { id: string; name: string; goalQty: number; goalUnit: string };
-  date: IsoDate;
+  habit: { name: string; goalQty: number; goalUnit: string };
   // Dotychczasowy częściowy postęp
   qty: number;
   done: boolean;
   trigger: React.ReactNode;
+  // Wyrównanie okienka do wyzwalacza ("start" = rośnie w prawo)
+  align?: "start" | "end";
+  // Zapis robi ekran (od razu widać wynik), okienko tylko oddaje ilość
+  onSave: (qty: number) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [tekst, setTekst] = useState("");
-  const [pending, setPending] = useState(false);
   // Krok przycisków: ćwierć celu (2 l → 0,5; 20 min → 5)
   const krok = Math.max(0.01, Math.round((habit.goalQty / 4) * 100) / 100);
   const liczba = Number(tekst.replace(",", "."));
   const poprawna = tekst.trim() !== "" && Number.isFinite(liczba) && liczba >= 0;
 
-  async function zapisz(ile: number) {
-    if (pending) return;
-    setPending(true);
-    const wynik = await setHabitProgress(habit.id, date, ile).catch(() => null);
-    setPending(false);
-    if (wynik?.ok) setOpen(false);
-    else toast.error(wynik?.message ?? BLAD_ZAPISU);
+  function zapisz(ile: number) {
+    onSave(ile);
+    setOpen(false);
   }
 
   const zmien = (o: number) =>
@@ -54,7 +48,7 @@ export function HabitQtyPopover({
         setOpen(o);
         if (o) setTekst(formatQty(done ? habit.goalQty : qty));
       }}
-      align="end"
+      align={align}
       width={220}
       ariaLabel={`Ilość: ${habit.name}`}
       trigger={trigger}
@@ -63,7 +57,7 @@ export function HabitQtyPopover({
         className="flex flex-col gap-2.5"
         onSubmit={(e) => {
           e.preventDefault();
-          if (poprawna) void zapisz(liczba);
+          if (poprawna) zapisz(liczba);
         }}
       >
         <span className="text-xs text-muted-foreground">
@@ -85,10 +79,10 @@ export function HabitQtyPopover({
           </Button>
         </div>
         <div className="flex justify-between gap-2">
-          <Button type="button" size="sm" disabled={pending} onClick={() => void zapisz(habit.goalQty)}>
+          <Button type="button" size="sm" onClick={() => zapisz(habit.goalQty)}>
             Cały cel
           </Button>
-          <Button type="submit" size="sm" variant="primary" disabled={!poprawna || pending}>
+          <Button type="submit" size="sm" variant="primary" disabled={!poprawna}>
             Zapisz
           </Button>
         </div>

@@ -6,9 +6,10 @@ import {
   dayStats,
   heatmapWeeks,
   isPlanned,
-  last30Comparison,
   longestStreak,
   scheduleOn,
+  recordStreak,
+  successRate,
   successRate30,
   totalChecks,
   weekProgress,
@@ -27,6 +28,9 @@ function nawyk(id: string, schedules: ScheduleVersion[]): Habit {
     remindAt: null,
     showOnToday: true,
     createdAt: "2026-01-01T00:00:00Z",
+    icon: "act",
+    color: "szalwia",
+    links: [],
     schedules,
   };
 }
@@ -367,7 +371,7 @@ describe("serie", () => {
   });
 });
 
-describe("successRate30 / last30Comparison", () => {
+describe("successRate30", () => {
   it("X/tydz.: 15 odhaczeń w 30 dniach przy 3×/tydz. = 100 (obcięte)", () => {
     const h = nawyk("t", [razyWTyg("2026-09-01", 3)]);
     const daty = dni("2026-10-19", 30).filter((_, i) => i % 2 === 0); // 15 dat
@@ -418,47 +422,36 @@ describe("successRate30 / last30Comparison", () => {
     ]);
     expect(successRate30(h2, checks2, DZIS)).toBe(50);
   });
+});
 
-  it("średnia z nieokrąglonych proporcji dnia", () => {
-    // 3 nawyki od 15.11: 15.11 i 16.11 po 1/3, 17.11 3/3.
-    // Z zaokrąglonych procentów (33+33+100)/3 = 55,3 → 55; z proporcji 55,6 → 56
-    const hs = ["a", "b", "c"].map((id) =>
-      nawyk(id, [codziennie("2026-11-15")]),
-    );
-    const checks: Checks = new Map([
-      ["a", new Set(["2026-11-15", "2026-11-16", DZIS])],
-      ["b", new Set([DZIS])],
-      ["c", new Set([DZIS])],
-    ]);
-    expect(last30Comparison(hs, checks, DZIS)).toEqual({
-      percent: 56,
-      deltaPoints: null,
-    });
+describe("successRate", () => {
+  it("trzy zakresy: 7 dni, 30 dni i od początku", () => {
+    // Codziennie od 1.10 (48 dni); odhaczone 1–10.10 i 14–17.11
+    const h = nawyk("a", [codziennie("2026-10-01")]);
+    const checks: Checks = new Map([["a", new Set([...dni("2026-10-01", 10), ...dni("2026-11-14", 4)])]]);
+    expect(successRate(h, checks, DZIS, 7)).toBe(57);
+    expect(successRate(h, checks, DZIS, 30)).toBe(13);
+    expect(successRate(h, checks, DZIS, "all")).toBe(29);
   });
 
-  it("80% vs 74% → deltaPoints 6", () => {
-    // Okno bieżące 19.10–17.11 (30 dni, 24 zrobione = 80%),
-    // okno wcześniejsze 19.09–18.10: nawyk od 22.09, 27 dni, 20 zrobionych ≈ 74%
-    const h = nawyk("a", [codziennie("2026-09-22")]);
-    const daty = [...dni("2026-09-22", 20), ...dni("2026-10-19", 24)];
-    const checks: Checks = new Map([["a", new Set(daty)]]);
-    expect(last30Comparison([h], checks, DZIS)).toEqual({
-      percent: 80,
-      deltaPoints: 6,
-    });
+  it("od początku: każdy dzień wersją, która wtedy obowiązywała, bez odhaczeń spoza planu", () => {
+    // 3×/tydz. przez 14 dni (oczekiwane 6), potem pn/śr/pt 15–17.11 (tylko pn 16.11)
+    const h = nawyk("t", [razyWTyg("2026-11-01", 3), wDni("2026-11-15", [1, 3, 5])]);
+    const checks: Checks = new Map([["t", new Set(["2026-11-02", "2026-11-04", "2026-11-06", "2026-11-15", "2026-11-16"])]]);
+    expect(successRate(h, checks, DZIS, "all")).toBe(57);
+    expect(successRate(nawyk("t", [codziennie("2026-12-01")]), checks, DZIS, "all")).toBeNull();
   });
+});
 
-  it("bez planu we wcześniejszym oknie deltaPoints = null", () => {
+describe("recordStreak", () => {
+  it("daty rekordu w dniach i w tygodniach", () => {
     const h = nawyk("a", [codziennie("2026-11-01")]);
-    const checks: Checks = new Map([["a", new Set(dni("2026-11-01", 17))]]);
-    expect(last30Comparison([h], checks, DZIS)).toEqual({
-      percent: 100,
-      deltaPoints: null,
-    });
-    expect(last30Comparison([], checks, DZIS)).toEqual({
-      percent: null,
-      deltaPoints: null,
-    });
+    const checks: Checks = new Map([["a", new Set([...dni("2026-11-03", 4), ...dni("2026-11-10", 2)])]]);
+    expect(recordStreak(h, checks, DZIS, "mon")).toEqual({ value: 4, unit: "days", from: "2026-11-03", to: "2026-11-06" });
+    // Start w środę 4.11: pierwszy tydzień rekordu nie może zaczynać się przed nawykiem
+    const t = nawyk("a", [razyWTyg("2026-11-04", 1)]);
+    const tChecks: Checks = new Map([["a", new Set(["2026-11-05", "2026-11-10"])]]);
+    expect(recordStreak(t, tChecks, DZIS, "mon")).toEqual({ value: 2, unit: "weeks", from: "2026-11-04", to: "2026-11-15" });
   });
 });
 
@@ -525,6 +518,9 @@ describe("przerwa w harmonogramie (archiwum)", () => {
     remindAt: null,
     showOnToday: true,
     createdAt: "",
+    icon: "act" as const,
+    color: "szalwia" as const,
+    links: [],
     schedules,
   });
   const odhaczone = (...dni: string[]) => new Map([["h", new Set(dni)]]);

@@ -23,6 +23,8 @@ function blok(day: string, status: OccStatus, o: Partial<TodayBlock> = {}): Toda
     categoryId: null,
     tasksDone: 0,
     tasksTotal: 0,
+    habitsDone: 0,
+    habitsTotal: 0,
     status,
     reason: null,
     moves: 0,

@@ -135,6 +135,16 @@ describe("AgendaView", () => {
     expect(onBlockClick).toHaveBeenCalledWith("b1:2026-11-17", wiersz);
   });
 
+  it("postęp wiersza liczy zadania i nawyki", () => {
+    const key = "b1:2026-11-17";
+    wyrenderuj({
+      occurrences: [wystapienie("b1", "2026-11-17", 540)],
+      tasks: [zadanie("t1", true), zadanie("t2", false)],
+      statuses: new Map([[key, { key, status: "planned", habitsDone: 1, habitsTotal: 1 } as TodayBlock]]),
+    });
+    expect(screen.getByRole("button", { name: /zadania i nawyki 2\/3$/ })).toHaveTextContent("2/3");
+  });
+
   it("wiersze dnia rosną wg godziny; trening z plakietką „Trening” i linkiem do /sport", () => {
     wyrenderuj({
       occurrences: [wystapienie("b1", "2026-11-17", 600)],

@@ -1,6 +1,7 @@
 // Walidacja danych nawyków i snu (lustro reguł z migracji habits_sleep.sql).
 import { z } from "zod";
 import { idSchema, isoDateSchema } from "@/features/calendar/schemas";
+import { addDays } from "@/features/calendar/view-range";
 
 export { idSchema, isoDateSchema };
 
@@ -11,9 +12,20 @@ export const SLEEP_TAGS = [
   "Trening",
   "Alkohol",
   "Stres",
+  "Późny posiłek",
 ] as const;
 
-const godzina = z
+// Podpisy tagów na ekranie; w bazie zostają wartości z SLEEP_TAGS
+export const TAG_LABELS: Record<(typeof SLEEP_TAGS)[number], string> = {
+  "Kawa po 16": "Kawa po 16:00",
+  "Ekran w łóżku": "Ekran w łóżku",
+  Trening: "Trening wieczorem",
+  Alkohol: "Alkohol",
+  Stres: "Stres",
+  "Późny posiłek": "Późny posiłek",
+};
+
+export const godzina = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Podaj godzinę w formacie GG:MM.");
 
@@ -96,7 +108,66 @@ export const habitInputSchema = z.object({
     }),
   remindAt: godzina.nullable(),
   showOnToday: z.boolean(),
+  // Pominięte = nie ruszaj; blockId null = bez bloku
+  icon: z
+    .enum(["act", "water", "book", "pill", "phone", "cookie", "moon", "leaf", "pen", "sun"])
+    .optional(),
+  color: z.enum(["szalwia", "oliwka", "piasek", "grafit", "lupek"]).optional(),
+  blockId: idSchema.nullish(),
 });
+
+// Ładunek „Cofnij” po edycji przychodzi od klienta, a baza nie pilnuje nakładania się powiązań
+export const habitUndoSchema = z.object({
+  input: habitInputSchema,
+  links: z
+    .array(
+      z.object({
+        blockId: idSchema,
+        from: isoDateSchema,
+        to: isoDateSchema.nullable(),
+      }),
+    )
+    .max(200)
+    .refine((links) => {
+      const rosnaco = [...links].sort((a, b) => (a.from < b.from ? -1 : 1));
+      return rosnaco.every((l, i) => {
+        const nastepne = rosnaco[i + 1];
+        if (l.to !== null && l.to < l.from) return false;
+        return !nastepne || (l.to !== null && l.to < nastepne.from);
+      });
+    })
+    // Pominięte = edycja nie zmieniła bloku, więc „Cofnij” też go nie rusza
+    .optional(),
+});
+
+// „Cofnij” po archiwizacji i po przywróceniu: wersje od dnia przed zmianą, te same reguły co check-i w bazie
+export const habitArchiveUndoSchema = z
+  .object({
+    day: isoDateSchema,
+    schedules: z
+      .array(
+        z
+          .object({
+            validFrom: isoDateSchema,
+            type: z.enum(["daily", "weekdays", "times_per_week", "paused"]),
+            weekdays: z.array(z.number().int().min(1).max(7)).max(7),
+            timesPerWeek: z.number().int().min(1).max(7).nullable(),
+          })
+          .refine(
+            (v) =>
+              (v.type === "weekdays") === v.weekdays.length > 0 &&
+              (v.type === "times_per_week") === (v.timesPerWeek !== null),
+          ),
+      )
+      .max(50),
+    showOnToday: z.boolean(),
+  })
+  .refine(
+    (u) =>
+      new Set(u.schedules.map((v) => v.validFrom)).size ===
+        u.schedules.length &&
+      u.schedules.every((v) => v.validFrom >= addDays(u.day, -1)),
+  );
 
 export const sleepInputSchema = z
   .object({
@@ -120,6 +191,8 @@ export const sleepInputSchema = z
       .max(1000, "Notatka może mieć maksymalnie 1000 znaków.")
       .nullable()
       .transform((n) => (n === null || n.trim() === "" ? null : n)),
+    // Pominięte = nie ruszaj, null = nie podano
+    wakeups: z.number().int().min(0).max(9).nullish(),
   })
   .refine((s) => s.sleptAt !== s.wokeAt, {
     message: "Godziny zaśnięcia i pobudki muszą się różnić.",

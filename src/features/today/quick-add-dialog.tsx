@@ -146,7 +146,7 @@ export function QuickAddDialog({
     zapisuje.current = true;
     setPending(true);
     setBlad("");
-    let wynik: ActionResult;
+    let wynik: ActionResult & { hiddenFromToday?: boolean };
     try {
       if (p.type === "run") {
         wynik = await saveRun({ kind: p.runKind, date: p.date, start: gg(start), distanceKm: p.distanceKm, durationS: null, difficulty: null, note: "", showInCalendar: true, plannedMin: null, feeling: null });
@@ -176,9 +176,9 @@ export function QuickAddDialog({
         wynik = await saveActivity({ kind: k.name, color: k.color, hasDistance: k.hasDistance, done: false, date: p.date, start: gg(start), durationS: dlugosc ? dlugosc * 60 : null, distanceKm: k.hasDistance ? p.distanceKm || null : null, difficulty: null, note: "", showInCalendar: true });
       } else if (p.type === "sleep") {
         const wpis = sleepLogs.find((l) => l.date === today);
-        wynik = await saveSleepLog({ date: today, sleptAt: gg(p.startMin!), wokeAt: gg(p.endMin!), feeling: wpis?.feeling ?? null, tags: wpis?.tags ?? [], note: wpis?.note ?? null } as Parameters<typeof saveSleepLog>[0]);
+        wynik = await saveSleepLog({ date: today, sleptAt: gg(p.startMin!), wokeAt: gg(p.endMin!), feeling: wpis?.feeling ?? null, tags: wpis?.tags ?? [], note: wpis?.note ?? null, wakeups: wpis?.wakeups });
       } else if (p.type === "habit") {
-        wynik = await createHabit({ name: p.title, schedule: { type: "daily", weekdays: [], timesPerWeek: null }, remindAt: null, showOnToday: true });
+        wynik = await createHabit({ name: p.title, schedule: { type: "daily", weekdays: [], timesPerWeek: null }, remindAt: null, showOnToday: true }, { fitToday: true });
       } else {
         wynik = await createBlock({ title: p.title, categoryId: null, date: p.date, startMin: start, durationMin: dlugosc ?? Math.min(60, 1440 - start), recurrence: null, note: "", remind: true });
       }
@@ -192,7 +192,10 @@ export function QuickAddDialog({
       showLimit(wynik);
       return;
     }
-    toast.success(`Dodano: ${nazwa.toLowerCase()} · ${dzien}${godziny === "—" ? "" : `, ${godziny}`}`, { duration: 6000 });
+    toast.success(`Dodano: ${nazwa.toLowerCase()} · ${dzien}${godziny === "—" ? "" : `, ${godziny}`}`, {
+      duration: 6000,
+      description: wynik.hiddenFromToday ? "Bez ekranu Dziś: jest tam już 5 nawyków." : undefined,
+    });
     router.refresh();
     onClose();
   }

@@ -125,6 +125,7 @@ describe("GET /api/eksport", () => {
       "habit_schedules",
       "habit_checks",
       "habit_progress",
+      "habit_blocks",
       "habit_notes",
       "sleep_logs",
       "workout_templates",

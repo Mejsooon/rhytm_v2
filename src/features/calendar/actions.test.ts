@@ -125,7 +125,8 @@ describe("createBlock", () => {
         remind: true,
       }),
     );
-    expect(revalidatePath).toHaveBeenCalledWith("/kalendarz");
+    for (const trasa of ["/kalendarz", "/dzis", "/nawyki"])
+      expect(revalidatePath).toHaveBeenCalledWith(trasa);
   });
 
   it("błąd zapisu → komunikat", async () => {

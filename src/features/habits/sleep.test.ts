@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
-  goalText,
   nightTitle,
   sleepMinutes,
   sleepStats,
+  sleepSummary,
+  nightLog,
+  nightToLog,
+  eveningReminder,
+  sleepWindow,
+  sleepRegularity,
   type SleepLog,
 } from "./sleep";
-import { inSleepWindow, sleepRegularity } from "./sleep";
 
 describe("sleepMinutes", () => {
   it("liczy przez północ i zwraca null dla równych godzin", () => {
@@ -14,21 +18,6 @@ describe("sleepMinutes", () => {
     expect(sleepMinutes("00:30", "07:00")).toBe(390);
     expect(sleepMinutes("23:48", "07:00")).toBe(432);
     expect(sleepMinutes("07:00", "07:00")).toBeNull();
-  });
-});
-
-describe("goalText", () => {
-  it("poniżej celu", () => {
-    expect(goalText(432, 480)).toBe("90% celu 8:00 · brakuje 48 min");
-  });
-
-  it("cel ≤ 0: sam czas snu, bez procentów", () => {
-    expect(goalText(432, 0)).toBe("7:12");
-    expect(goalText(432, -30)).toBe("7:12");
-  });
-
-  it("cel osiągnięty albo przekroczony", () => {
-    expect(goalText(480, 480)).toBe("100% celu 8:00 · powyżej celu");
   });
 });
 
@@ -49,6 +38,7 @@ describe("sleepStats", () => {
     date,
     sleptAt,
     wokeAt,
+    wakeups: null,
     feeling: null,
     tags: [],
     note: null,
@@ -86,11 +76,41 @@ describe("sleepStats", () => {
   });
 });
 
-describe("regularność i okno snu", () => {
+describe("regularność", () => {
   it("godziny po obu stronach północy leżą obok siebie", () => {
     expect(sleepRegularity(["23:30", "00:30"])).toBe(30);
     expect(sleepRegularity([])).toBeNull();
-    expect(inSleepWindow("00:10", "23:45")).toBe(true);
-    expect(inSleepWindow("23:00", "23:45")).toBe(false);
   });
+});
+
+describe("zakres 7 dni i nightLog", () => {
+  const wpis = (date: string): SleepLog => ({ date, sleptAt: "23:00", wokeAt: "07:00", feeling: null, tags: [], note: null, wakeups: null });
+
+  it("sleepStats i sleepSummary liczą okno 7 dni", () => {
+    const logs = [wpis("2026-11-17"), wpis("2026-11-11"), wpis("2026-11-10")];
+    expect(sleepStats(logs, "2026-11-17", 7, 480).bars).toHaveLength(7);
+    expect(sleepSummary(logs, "2026-11-17", 7, 480).nights).toBe(2);
+  });
+
+  it("nightLog zwraca tylko wpis z dzisiejszą datą pobudki", () => {
+    expect(nightLog([wpis("2026-11-16")], "2026-11-17")).toBeNull();
+    expect(nightLog([wpis("2026-11-16"), wpis("2026-11-17")], "2026-11-17")?.date).toBe("2026-11-17");
+  });
+
+  it("„Nowy wpis”: najnowsza noc bez wpisu z trzech ostatnich, a gdy wszystkie są — dzisiejsza", () => {
+    expect(nightToLog([], "2026-11-17")).toBe("2026-11-17");
+    expect(nightToLog([wpis("2026-11-17"), wpis("2026-11-15")], "2026-11-17")).toBe("2026-11-16");
+    expect(nightToLog(["2026-11-17", "2026-11-16", "2026-11-15"].map(wpis), "2026-11-17")).toBe("2026-11-17");
+  });
+});
+
+it("eveningReminder: pół godziny przed snem, najpóźniej 23:55", () => {
+  expect(["23:00", "00:15", "00:30", "01:00"].map(eveningReminder)).toEqual(["22:30", "23:45", "23:55", "23:55"]);
+});
+
+it("sleepWindow: 21:00–9:00, szerzej o pełne godziny dla nocy i planu spoza okna", () => {
+  expect(sleepWindow("23:00", [{ startMin: null, minutes: null }])).toEqual({ from: 540, to: 1260 });
+  // 20:40–4:40 i 3:40–12:20 → 20:00–13:00
+  expect(sleepWindow("23:00", [{ startMin: 520, minutes: 480 }, { startMin: 940, minutes: 520 }])).toEqual({ from: 480, to: 1500 });
+  expect(sleepWindow("20:30", [])).toEqual({ from: 480, to: 1260 });
 });

@@ -3,18 +3,19 @@
 // Stan ekranu Dziś po stronie klienta z optymistycznymi zmianami (wzorzec jak useCalendarStore).
 // Plan dnia („x/y” bloków), dymek bloku i kafelki telefonu liczą się z tych samych `data.tasks`,
 // więc jedno odhaczenie zmienia od razu wszystkie miejsca. Odhaczenia nawyków (web i telefon)
-// zmieniają `data.checks` — kafelki/listę nawyków i pasek „Nawyki”.
+// zmieniają `data.checks` — listę nawyków, ich wiersze w „Przebiegu dnia” i pozycje w blokach.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { setHabitCheck } from "@/features/habits/actions";
+import { nalozZmiane, zapiszDzien, type DayValue, type KolejkaDni } from "@/features/habits/use-habits-store";
 import type { ActionResult } from "@/lib/action-result";
 import type { TodayData } from "./load-today";
 
 export type TodayChange = (data: TodayData) => TodayData;
 
 // zrodlo = dane serwera, przy których zmiana powstała (żeby nie wchłonąć jej drugi raz do nowej bazy)
-type Oczekujaca = { id: number; zmiana: TodayChange; zrodlo: TodayData };
+// pozycja = zadanie (id) albo nawyk (nawyk|dzień), którego dotyczy zapis
+type Oczekujaca = { id: number; zmiana: TodayChange; zrodlo: TodayData; pozycja?: string };
 
 type Stan = {
   zrodlo: TodayData; // aktualne dane z serwera
@@ -31,6 +32,8 @@ export function useTodayStore(initial: TodayData) {
     oczekujace: [],
   });
   const licznik = useRef(0);
+  // Numer ostatniej zmiany pozycji: „Ponów” ze starszego toastu nie przywraca wyboru, który już zmieniono
+  const ostatnie = useRef(new Map<string, number>());
   // Najnowsze dane serwera: „Ponów” z toastu może przyjść po router.refresh, a domknięcie trzyma starsze
   const aktualne = useRef(initial);
   useEffect(() => {
@@ -51,35 +54,48 @@ export function useTodayStore(initial: TodayData) {
       akcja: () => Promise<ActionResult>,
       // Co zrobić po udanym „Ponów” (toast z „Cofnij” itp.); wołający robi to sam po udanym pierwszym razie
       poPonowieniu?: () => void,
+      // powtarzalna: zmianę można nałożyć drugi raz bez skutku, więc wchodzi też do nowszych danych serwera
+      // (inaczej przepada, gdy dane z wcześniejszego zapisu przyszły w trakcie tego); ponow: własne „Ponów”;
+      // aktualne = false, gdy tę pozycję kliknięto później i starego wyboru nie wolno już zapisać
+      { powtarzalna = false, ponow, pozycja }: { powtarzalna?: boolean; ponow?: (aktualne: boolean) => void; pozycja?: string } = {},
     ): Promise<boolean> {
       const id = ++licznik.current;
+      if (pozycja) ostatnie.current.set(pozycja, id);
       const zrodlo = aktualne.current;
       setStan((s) => ({
         ...s,
-        oczekujace: [...s.oczekujace, { id, zmiana, zrodlo }],
+        oczekujace: [...s.oczekujace, { id, zmiana, zrodlo, pozycja }],
       }));
 
       let udane = false;
+      // Nowszy wybór zastąpił ten zapis: zmiana znika bez toastu, wynik ogłosi ten nowszy
+      let zastapiona = false;
       try {
         const wynik = await akcja();
         udane = wynik.ok;
+        zastapiona = "superseded" in wynik;
       } catch {
         udane = false;
       }
 
       setStan((s) => {
         const reszta = s.oczekujace.filter((o) => o.id !== id);
-        // Sukces: zmiana wchodzi do bazy, o ile baza pochodzi z tych samych danych serwera;
+        // Sukces: zmiana wchodzi do bazy, o ile baza pochodzi z tych samych danych serwera albo zmiana jest powtarzalna;
         // błąd: zmiana znika (cofnięcie) i jest toast
-        return udane && s.zrodlo === zrodlo
+        return udane && (powtarzalna || s.zrodlo === zrodlo)
           ? { ...s, baza: zmiana(s.baza), oczekujace: reszta }
           : { ...s, oczekujace: reszta };
       });
-      if (!udane) {
+      if (!udane && !zastapiona) {
         toast.error(BLAD_ZAPISU, {
           action: {
             label: "Ponów",
-            onClick: () => void zastosuj(zmiana, akcja, poPonowieniu).then((ok) => ok && poPonowieniu?.()),
+            onClick: () => {
+              const najnowsza = !pozycja || ostatnie.current.get(pozycja) === id;
+              if (ponow) ponow(najnowsza);
+              else if (najnowsza)
+                void zastosuj(zmiana, akcja, poPonowieniu, { powtarzalna, pozycja }).then((ok) => ok && poPonowieniu?.());
+            },
           },
         });
       }
@@ -90,23 +106,32 @@ export function useTodayStore(initial: TodayData) {
 
   const data = biezacy.oczekujace.reduce((d, o) => o.zmiana(d), biezacy.baza);
 
-  // Odhaczenie nawyku dziś (web i telefon): od razu kafelek, seria i pasek, błąd cofa zmianę z toastem.
-  // Klik odwraca to, co użytkownik właśnie widzi; zmiana ustawia stan wprost (nie odwraca),
-  // więc nałożona drugi raz na bazę daje ten sam wynik.
-  function toggleHabit(habitId: string, date: IsoDate) {
-    const done = !(data.checks.get(habitId)?.has(date) ?? false);
-    return applyOptimistic(
-      (d) => {
-        const checks = new Map(d.checks);
-        const dni = new Set(d.checks.get(habitId) ?? []);
-        if (done) dni.add(date);
-        else dni.delete(date);
-        checks.set(habitId, dni);
-        return { ...d, checks };
+  // Zadania i nawyki, których zapis jeszcze trwa
+  const wToku = new Set(biezacy.oczekujace.map((o) => o.pozycja));
+
+  // Odhaczenia nawyków: zapisy jednego dnia idą po kolei, wygrywa ostatni wybór
+  const kolejka = useRef<KolejkaDni>(new Map());
+
+  // true = zapisane albo zastąpione nowszym wyborem tego dnia; ponow jak w applyOptimistic
+  async function saveHabit(
+    habitId: string,
+    date: IsoDate,
+    value: DayValue,
+    ponow?: (aktualne: boolean) => void,
+  ): Promise<boolean> {
+    let zastapiony = false;
+    const udane = await applyOptimistic(
+      (d) => ({ ...d, ...nalozZmiane({ checks: d.checks, progress: d.progress ?? [] }, { ...value, habitId, date }) }),
+      async () => {
+        const wynik = await zapiszDzien(kolejka.current, { ...value, habitId, date });
+        zastapiony = "superseded" in wynik;
+        return wynik;
       },
-      () => setHabitCheck(habitId, date, done),
+      undefined,
+      { powtarzalna: true, pozycja: `${habitId}|${date}`, ponow },
     );
+    return udane || zastapiony;
   }
 
-  return { data, applyOptimistic, toggleHabit };
+  return { data, wToku, applyOptimistic, saveHabit };
 }

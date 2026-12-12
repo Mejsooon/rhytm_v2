@@ -1,7 +1,8 @@
 // Wolne terminy dla „Zostaw albo przenieś” (spec „Dziś v3”: propozycje terminu, wolne w kalendarzu).
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
-import { canCheck, type Checks, type Habit } from "@/features/habits/model";
+import type { Checks, Habit } from "@/features/habits/model";
+import { dueToday } from "@/features/habits/overview-model";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { TodayBlock } from "./status-model";
 
@@ -151,6 +152,7 @@ export function todaySuggestions(input: {
   blocks: TodayBlock[];
   habits: Habit[];
   checks: Checks;
+  weekStart: "mon" | "sun";
   today: IsoDate;
   nowMin: number;
 }): DaySuggestion[] {
@@ -204,7 +206,7 @@ export function todaySuggestions(input: {
   zBloku(zalegly, "overdue", "zaległe z wczoraj");
 
   const nawyk = input.habits
-    .filter((h) => h.remindAt && canCheck(h, today, today) && !input.checks.get(h.id)?.has(today))
+    .filter((h) => h.remindAt && dueToday(h, input.checks, today, input.weekStart) && !input.checks.get(h.id)?.has(today))
     .map((h) => ({ h, start: Number(h.remindAt!.slice(0, 2)) * 60 + Number(h.remindAt!.slice(3, 5)) }))
     .filter((x) => x.start >= nowMin && x.start + 30 <= 1440)
     .sort((a, b) => a.start - b.start)[0];

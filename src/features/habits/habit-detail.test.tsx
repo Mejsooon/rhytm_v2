@@ -1,643 +1,318 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { push, deleteHabit, addHabitNote, updateHabit, createHabit, setHabitCheck, toastError } =
-  vi.hoisted(() => ({
-    push: vi.fn(),
-    deleteHabit: vi.fn(),
-    addHabitNote: vi.fn(),
-    updateHabit: vi.fn(),
-    createHabit: vi.fn(),
+const { router, toast, akcje } = vi.hoisted(() => ({
+  router: { replace: vi.fn(), refresh: vi.fn(), push: vi.fn() },
+  toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn() }),
+  akcje: {
     setHabitCheck: vi.fn(),
-    toastError: vi.fn(),
-  }));
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push, replace: vi.fn() }),
+    setHabitProgress: vi.fn(),
+    setHabitPinned: vi.fn(),
+    setHabitArchived: vi.fn(),
+    undoHabitArchive: vi.fn(),
+    addHabitNote: vi.fn(),
+    deleteHabitNote: vi.fn(),
+    deleteHabit: vi.fn(),
+  },
 }));
-vi.mock("./actions", () => ({
-  deleteHabit,
-  addHabitNote,
-  updateHabit,
-  createHabit,
-  setHabitCheck,
-}));
-vi.mock("sonner", () => ({ toast: { error: toastError, success: vi.fn() } }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("sonner", () => ({ toast }));
+vi.mock("./actions", () => akcje);
 
 import { HabitDetail } from "./habit-detail";
 import type { HabitDetailData } from "./load-habits";
+import type { Habit, ScheduleVersion } from "./model";
 
-function dane(): HabitDetailData {
+const wersja = (validFrom: string, type: ScheduleVersion["type"], weekdays: number[] = [], timesPerWeek: number | null = null) => ({
+  validFrom,
+  type,
+  weekdays,
+  timesPerWeek,
+});
+
+// 17.11.2026 to wtorek; od 1.11 plan pn · śr · pt, wcześniej 3 razy w tygodniu
+function dane(nawyk: Partial<Habit> = {}, zmiany: Partial<HabitDetailData> = {}): HabitDetailData {
   return {
-    today: "2026-11-17", // wtorek
+    today: "2026-11-17",
+    nowMin: 980,
+    timezone: "Europe/Warsaw",
     weekStart: "mon",
     clock: "24",
     sleepGoalMin: 480,
+    progress: [],
+    series: [{ id: "b1", title: "Poranna rutyna", startMin: 420, durationMin: 30, color: null, weekdays: [1, 2, 3, 4, 5], until: null }],
+    habitPushOn: true,
+    todayCount: 1,
     habits: [
       {
         id: "h1",
         name: "Rozciąganie",
-        remindAt: "20:30",
+        remindAt: "07:25",
         showOnToday: true,
         createdAt: "",
-        schedules: [
-          {
-            validFrom: "2026-10-01",
-            type: "times_per_week",
-            weekdays: [],
-            timesPerWeek: 3,
-          },
-          {
-            validFrom: "2026-11-01",
-            type: "weekdays",
-            weekdays: [1, 3, 5, 7],
-            timesPerWeek: null,
-          },
-        ],
+        icon: "act",
+        color: "szalwia",
+        links: [{ blockId: "b1", from: "2026-11-01", to: null }],
+        schedules: [wersja("2026-10-01", "times_per_week", [], 3), wersja("2026-11-01", "weekdays", [1, 3, 5])],
+        ...nawyk,
       },
     ],
-    // 1.11 nd, 2.11 pn, 6.11 pt, 9.11 pn, 16.11 pn zrobione; 4.11 (śr) pominięte
-    checks: [
-      "2026-11-01",
-      "2026-11-02",
-      "2026-11-06",
-      "2026-11-09",
-      "2026-11-16",
-    ].map((date) => ({
-      habitId: "h1",
-      date,
-    })),
+    checks: ["2026-10-30", "2026-11-04", "2026-11-06", "2026-11-11", "2026-11-13", "2026-11-16"].map((date) => ({ habitId: "h1", date })),
     sleepLogs: [],
-    notes: [
-      { id: "n2", date: "2026-11-10", text: "Nowsza notatka" },
-      { id: "n1", date: "2026-11-02", text: "Starsza notatka" },
-    ],
+    notes: [{ id: "n1", date: "2026-11-16", text: "Po bieganiu idzie dużo łatwiej." }],
+    ...zmiany,
   };
 }
 
-function komorka(date: string) {
-  return document.querySelector(`[data-day="${date}"]`) as HTMLElement;
-}
+const dzien = (opis: string) => screen.getByRole("button", { name: new RegExp(`^${opis}`) });
+const status = (nazwa: string) => screen.getByRole("radio", { name: nazwa });
+const karta = (nazwa: string) => screen.getByRole("group", { name: nazwa });
+const pole = () => screen.getByRole("textbox", { name: "Notatka do dnia" });
+// „Cofnij” z ostatniego komunikatu
+const cofnij = () => act(async () => (toast.mock.calls.at(-1)![1] as { action: { onClick: () => void } }).action.onClick());
+const menu = async (pozycja: RegExp) => {
+  await userEvent.click(screen.getByRole("button", { name: "Więcej akcji" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: pozycja }));
+};
 
-beforeEach(() => vi.clearAllMocks());
+// Liczby bez animacji, żeby nowa wartość była od razu
+vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("reduce"), media: query, addEventListener() {}, removeEventListener() {} }));
 
-describe("HabitDetail", () => {
-  it("nagłówek: okruszek i opis harmonogramu z przypomnieniem", () => {
+beforeEach(() => {
+  vi.clearAllMocks();
+  for (const a of Object.values(akcje)) a.mockResolvedValue({ ok: true });
+});
+
+describe("szczegóły nawyku: dzień", () => {
+  it("na start wybrany jest ostatni dzień z planu; Pominięte i Cofnij", async () => {
     render(<HabitDetail data={dane()} />);
-    expect(screen.getByRole("link", { name: "Nawyki i sen" })).toHaveAttribute(
-      "href",
-      "/nawyki",
-    );
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Rozciąganie" }),
-    ).toBeInTheDocument();
-    // Podtytuł: trzy odznaki jak w CHabitDetail (harmonogram, przypomnienie, „od”)
-    const odznaki = within(screen.getByTestId("web-podtytul"))
-      .getAllByText(/./)
-      .map((o) => o.textContent);
-    expect(odznaki).toEqual([
-      "pn, śr, pt, nd",
-      "przypomnienie 20:30",
-      "od 01.10.2026",
-    ]);
+    expect(dzien("16 listopada")).toHaveAttribute("aria-pressed", "true");
+    expect(within(karta("Seria")).getByText("3")).toBeInTheDocument();
+
+    await userEvent.click(status("Pominięte"));
+    expect(akcje.setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-16", false);
+    expect(dzien("16 listopada, pominięte")).toBeInTheDocument();
+    expect(within(karta("Seria")).getByText("0")).toBeInTheDocument();
+
+    await cofnij();
+    expect(akcje.setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-16", true);
+    expect(status("Zrobione")).toBeChecked();
   });
 
-  it("bez przypomnienia pomija tę odznakę", () => {
-    const d = dane();
-    d.habits[0].remindAt = null;
-    render(<HabitDetail data={d} />);
-    const podtytul = screen.getByTestId("web-podtytul");
-    expect(within(podtytul).queryByText(/przypomnienie/)).toBeNull();
-    expect(within(podtytul).getByText("pn, śr, pt, nd")).toBeInTheDocument();
-    expect(within(podtytul).getByText("od 01.10.2026")).toBeInTheDocument();
-  });
-
-  it("kafelki: seria, najdłuższa seria, w tym miesiącu i łącznie (bez „Skuteczność”)", async () => {
+  it("przyszły dzień i dzień poza planem nie mają przełącznika ani (w przyszłości) notatki", async () => {
     render(<HabitDetail data={dane()} />);
-    const pasek = screen.getByRole("region", { name: "Podsumowanie nawyku" });
-    expect(within(pasek).getAllByTestId("kafelek")).toHaveLength(3);
-    expect(within(pasek).queryByText(/^Skuteczność ·/)).toBeNull();
-    // listopad do wczoraj: zaplanowane 1, 2, 4, 6, 8, 9, 11, 13, 15, 16; zrobione 1, 2, 6, 9, 16
-    expect(within(pasek).getByText("W tym miesiącu").parentElement).toHaveTextContent(
-      "W tym miesiącu5z 105 pominiętych",
-    );
-    await userEvent.click(screen.getByRole("radio", { name: "Od początku" }));
-    const kafelek = (nazwa: string) =>
-      screen.getByText(nazwa).parentElement as HTMLElement;
-    // 16.11 zrobione, 14.11 (sb, poza planem) pomijane, 13.11 (pt) nieodhaczone → seria 1 dzień
-    expect(kafelek("Obecna seria")).toHaveTextContent("1dzień");
-    expect(kafelek("Najdłuższa seria")).toHaveTextContent(
-      "Najdłuższa seria2dni",
-    );
-    // 01.10 → 17.11: 48 dni, czyli 7 tygodni
-    expect(kafelek("Łącznie")).toHaveTextContent("Łącznie5razy7 tygodni");
+    await userEvent.click(dzien("18 listopada, przed Tobą"));
+    expect(screen.queryByRole("radiogroup", { name: "Status dnia" })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.click(dzien("12 listopada, poza harmonogramem"));
+    expect(screen.queryByRole("radiogroup", { name: "Status dnia" })).toBeNull();
+    expect(pole()).toBeInTheDocument();
   });
 
-  it("kalendarz: zrobione, pominięte, szare i legenda", () => {
-    render(<HabitDetail data={dane()} />);
-    expect(
-      screen.getByRole("heading", { name: "Listopad 2026" }),
-    ).toBeInTheDocument();
-    expect(komorka("2026-11-02")).toHaveAttribute("data-state", "zrobione");
-    expect(komorka("2026-11-04")).toHaveAttribute("data-state", "pominiete"); // śr zaplanowana, bez odhaczenia
-    expect(komorka("2026-11-03")).toHaveAttribute("data-state", "szare"); // wt poza planem
-    expect(komorka("2026-11-18")).toHaveAttribute("data-state", "przyszlosc");
-    expect(screen.getByText("zrobione")).toBeInTheDocument();
-    expect(screen.getByText("pominięte")).toBeInTheDocument();
-    expect(screen.getByText("przed Tobą")).toBeInTheDocument();
-    expect(screen.getByText("sam numer = dzień bez nawyku")).toBeInTheDocument();
+  it("odhaczenie spoza planu da się zdjąć, ale bez „Cofnij”", async () => {
+    render(<HabitDetail data={dane({}, { checks: [{ habitId: "h1", date: "2026-11-12" }] })} />);
+    await userEvent.click(dzien("12 listopada, zrobione"));
+    await userEvent.click(status("Niezrobione"));
+    expect(akcje.setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-12", false);
+    expect(dzien("12 listopada, poza harmonogramem")).toBeInTheDocument();
+    expect(toast.mock.calls.at(-1)![1]).toMatchObject({ action: undefined });
   });
 
-  it("nawigacja miesięcy: › wyłączony w bieżącym, ‹ na miesiącu startu", async () => {
+  it("nawyk ilościowy: „Cofnij” oddaje część ilości", async () => {
+    render(<HabitDetail data={dane({ goalQty: 2, goalUnit: "l" }, { progress: [{ habitId: "h1", date: "2026-11-09", qty: 1.5 }] })} />);
+    await userEvent.click(dzien("9 listopada, pominięte, 1,5 z 2 l"));
+    await userEvent.click(status("Zrobione"));
+    expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("h1", "2026-11-09", 2);
+    await cofnij();
+    expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("h1", "2026-11-09", 1.5);
+    expect(dzien("9 listopada, pominięte, 1,5 z 2 l")).toBeInTheDocument();
+  });
+
+  it("część ilości → „Pominięte” → „Cofnij” oddaje część", async () => {
+    render(<HabitDetail data={dane({ goalQty: 2, goalUnit: "l" }, { progress: [{ habitId: "h1", date: "2026-11-09", qty: 1.5 }] })} />);
+    await userEvent.click(dzien("9 listopada, pominięte, 1,5 z 2 l"));
+    await userEvent.click(status("Pominięte"));
+    expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("h1", "2026-11-09", 0);
+    await cofnij();
+    expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("h1", "2026-11-09", 1.5);
+    expect(dzien("9 listopada, pominięte, 1,5 z 2 l")).toBeInTheDocument();
+  });
+
+  it("północ nie zmienia dnia pod pisaną notatką ani po zmianie statusu", async () => {
+    const codziennie = { schedules: [wersja("2026-11-01", "daily")] };
+    const jutro = () => dane(codziennie, { today: "2026-11-18" });
+    const pisze = render(<HabitDetail data={dane(codziennie)} />);
+    await userEvent.type(pole(), "Le");
+    pisze.rerender(<HabitDetail data={jutro()} />);
+    await userEvent.type(pole(), "kko");
+    expect(dzien("17 listopada")).toHaveAttribute("aria-pressed", "true");
+    expect(pole()).toHaveValue("Lekko");
+    pisze.unmount();
+
+    const klika = render(<HabitDetail data={dane(codziennie)} />);
+    await userEvent.click(status("Zrobione"));
+    klika.rerender(<HabitDetail data={jutro()} />);
+    expect(dzien("17 listopada")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("miesiące: od startu nawyku do bieżącego, z wyborem dnia z planu", async () => {
     render(<HabitDetail data={dane()} />);
     const wstecz = screen.getByRole("button", { name: "Poprzedni miesiąc" });
     const dalej = screen.getByRole("button", { name: "Następny miesiąc" });
-    expect(dalej).toBeDisabled();
-    expect(wstecz).toBeEnabled();
+    await userEvent.click(dalej);
+    expect(dzien("16 listopada")).toBeInTheDocument();
     await userEvent.click(wstecz);
-    expect(
-      screen.getByRole("heading", { name: "Październik 2026" }),
-    ).toBeInTheDocument();
-    expect(wstecz).toBeDisabled(); // nawyk ruszył 1.10
-    expect(dalej).toBeEnabled();
-    // X/tydz. w październiku: nieodhaczone dni w przeszłości są neutralne, nie „pominięte”
-    expect(komorka("2026-10-05")).toHaveAttribute("data-state", "neutralne");
-    // dni przed startem są szare
-    expect(komorka("2026-09-30")).toHaveAttribute("data-state", "szare");
+    expect(dzien("31 października")).toHaveAttribute("aria-pressed", "true");
+    expect(status("Niezrobione")).toBeChecked();
+    await userEvent.click(wstecz);
+    expect(dzien("31 października")).toBeInTheDocument();
   });
+});
 
-  it("historia harmonogramu: bieżąca wersja w nagłówku, poprzednie po rozwinięciu", async () => {
+describe("szczegóły nawyku: notatki", () => {
+  it("pusta notatka daje błąd i nic nie zapisuje", async () => {
     render(<HabitDetail data={dane()} />);
-    const karta = screen.getByRole("region", { name: "Harmonogram · od 01.11.2026" });
-    expect(within(karta).getByText("pn, śr, pt, nd")).toBeInTheDocument();
-    const przycisk = within(karta).getByRole("button", { name: "Historia" });
-    expect(przycisk).toHaveAttribute("aria-expanded", "false");
-    expect(within(karta).queryByText("3× w tygodniu")).toBeNull();
-    await userEvent.click(przycisk);
-    expect(within(karta).getByRole("button", { name: "Ukryj historię" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-    expect(within(karta).getByText("01.10 – 31.10.2026")).toBeInTheDocument();
-    expect(within(karta).getByText("3× w tygodniu")).toBeInTheDocument();
-    expect(within(karta).getByText("poprzedni")).toBeInTheDocument();
-    expect(
-      within(karta).getByText("Zmiana harmonogramu nie przelicza przeszłych dni."),
-    ).toBeInTheDocument();
+    await userEvent.click(dzien("13 listopada"));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj notatkę" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Wpisz treść notatki.");
+    expect(akcje.addHabitNote).not.toHaveBeenCalled();
   });
 
-  it("jedna wersja harmonogramu: bez przycisku Historia", () => {
-    const d = dane();
-    d.habits[0].schedules = d.habits[0].schedules.slice(1);
-    render(<HabitDetail data={d} />);
-    const karta = screen.getByRole("region", { name: "Harmonogram · od 01.11.2026" });
-    expect(within(karta).queryByRole("button")).toBeNull();
-  });
-
-  it("Usuń → potwierdzenie → deleteHabit → /nawyki", async () => {
-    deleteHabit.mockResolvedValue({ ok: true });
+  it("tekst przeżywa błąd i klik w inny dzień; drugi klik w trakcie zapisu nie dubluje", async () => {
+    let odpowiedz!: (w: { ok: boolean; message?: string }) => void;
+    akcje.addHabitNote.mockImplementation(() => new Promise((r) => (odpowiedz = r)));
     render(<HabitDetail data={dane()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Więcej akcji" }));
-    await userEvent.click(screen.getByRole("button", { name: "Usuń nawyk…" }));
-    expect(screen.getByText("Usunąć nawyk „Rozciąganie”?")).toBeInTheDocument();
-    expect(
-      screen.getByText(/^Zniknie też historia: 5 odhaczeń/),
-    ).toBeInTheDocument();
-    const okno = screen.getByRole("alertdialog");
+    await userEvent.click(dzien("13 listopada"));
+    await userEvent.type(pole(), "Lekko");
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj notatkę" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj notatkę" }));
+    expect(akcje.addHabitNote.mock.calls).toEqual([["h1", "2026-11-13", "Lekko"]]);
+    await act(async () => odpowiedz({ ok: false, message: "Nie wyszło." }));
+    expect(toast.error).toHaveBeenCalledWith("Nie wyszło.");
+    await userEvent.click(dzien("11 listopada"));
+    expect(pole()).toHaveValue("");
+    await userEvent.click(dzien("13 listopada"));
+    expect(pole()).toHaveValue("Lekko");
+  });
+
+  it("usunięcie od razu, „Cofnij” dodaje notatkę z powrotem do jej dnia", async () => {
+    render(<HabitDetail data={dane()} />);
+    await userEvent.click(screen.getByRole("button", { name: /^Usuń notatkę/ }));
+    expect(akcje.deleteHabitNote).toHaveBeenCalledWith("n1");
+    expect(screen.queryByText(/Po bieganiu/)).toBeNull();
+    // Przycisk zniknął, więc fokus został w panelu dnia
+    expect(screen.getByRole("group", { name: "Dzień 16 listopada" })).toHaveFocus();
+    await cofnij();
+    expect(akcje.addHabitNote).toHaveBeenCalledWith("h1", "2026-11-16", "Po bieganiu idzie dużo łatwiej.");
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it("nieudane usunięcie przywraca notatkę; kilka notatek dnia ma osobne „Usuń”", async () => {
+    akcje.deleteHabitNote.mockResolvedValue({ ok: false, message: "Nie wyszło." });
+    const notes = [
+      { id: "n1", date: "2026-11-16", text: "Pierwsza" },
+      { id: "n2", date: "2026-11-16", text: "Druga" },
+    ];
+    render(<HabitDetail data={dane({}, { notes })} />);
+    await userEvent.click(screen.getByRole("button", { name: "Usuń notatkę „Druga”" }));
+    expect(akcje.deleteHabitNote).toHaveBeenCalledWith("n2");
+    expect(screen.getAllByRole("button", { name: /^Usuń notatkę/ })).toHaveLength(2);
+  });
+});
+
+describe("szczegóły nawyku: menu, okno usuwania i plan", () => {
+  it("usuwanie: błąd zostaje w oknie, sukces wraca na listę", async () => {
+    akcje.deleteHabit.mockResolvedValueOnce({ ok: false, message: "Nie wyszło." });
+    render(<HabitDetail data={dane()} />);
+    await menu(/Usuń nawyk/);
+    const okno = screen.getByRole("alertdialog", { name: "Usunąć „Rozciąganie”?" });
+    expect(okno).toHaveTextContent("6 odhaczeń i notatki (1)");
+    expect(okno).toHaveTextContent("z bloku Poranna rutyna");
     await userEvent.click(within(okno).getByRole("button", { name: "Usuń na zawsze" }));
-    expect(deleteHabit).toHaveBeenCalledWith("h1");
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/nawyki"));
+    expect(within(okno).getByRole("alert")).toHaveTextContent("Nie wyszło.");
+    await userEvent.click(within(okno).getByRole("button", { name: "Usuń na zawsze" }));
+    expect(router.push).toHaveBeenCalledWith("/nawyki");
   });
 
-  it("błąd usuwania pokazuje komunikat i zostaje na stronie", async () => {
-    deleteHabit.mockResolvedValue({
-      ok: false,
-      message: "Nie znaleziono nawyku.",
-    });
+  it("„Archiwizuj” w oknie archiwizuje zamiast usuwać, „Cofnij” oddaje poprzedni stan", async () => {
+    const undo = { day: "2026-11-17", schedules: [], showOnToday: true };
+    akcje.setHabitArchived.mockResolvedValue({ ok: true, undo });
     render(<HabitDetail data={dane()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Więcej akcji" }));
-    await userEvent.click(screen.getByRole("button", { name: "Usuń nawyk…" }));
-    await userEvent.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Usuń na zawsze" }),
-    );
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Nie znaleziono nawyku.",
-    );
-    expect(push).not.toHaveBeenCalled();
+    await menu(/Usuń nawyk/);
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Archiwizuj" }));
+    expect(akcje.setHabitArchived.mock.calls[0].slice(0, 2)).toEqual(["h1", true]);
+    expect(akcje.deleteHabit).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await cofnij();
+    expect(akcje.undoHabitArchive).toHaveBeenCalledWith("h1", undo);
   });
 
-  it("Edytuj otwiera okno edycji nawyku", async () => {
-    render(<HabitDetail data={dane()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Edytuj" }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  it("z archiwum: przywrócenie mówi, że nawyku nie widać na Dziś", async () => {
+    akcje.setHabitArchived.mockResolvedValue({ ok: true, undo: {}, hiddenFromToday: true });
+    const schedules = [wersja("2026-11-01", "daily"), wersja("2026-11-14", "paused")];
+    render(<HabitDetail data={dane({ schedules })} />);
+    expect(screen.queryByText(/zadanie w bloku Poranna rutyna ·/)).toBeNull();
+    await menu(/Przywróć/);
+    expect(akcje.setHabitArchived).toHaveBeenCalledWith("h1", false, { fitToday: true });
+    expect(toast.mock.calls.at(-1)![0]).toMatch(/Nie pokazujemy go na Dziś/);
   });
 
-  it("notatki: lista od najnowszej, Enter zapisuje przycięty tekst", async () => {
-    addHabitNote.mockResolvedValue({ ok: true });
-    render(<HabitDetail data={dane()} />);
-    expect(screen.getByText("10.11")).toBeInTheDocument();
-    expect(screen.getByText("Nowsza notatka")).toBeInTheDocument();
-    const pole = screen.getByPlaceholderText("Dodaj notatkę");
-    await userEvent.type(pole, "  Mocny trening  {Enter}");
-    expect(addHabitNote).toHaveBeenCalledWith("h1", "Mocny trening");
-    await waitFor(() => expect(pole).toHaveValue(""));
+  it("następny raz: blok z godziną, a po odhaczeniu dziś kolejny dzień", async () => {
+    render(<HabitDetail data={dane({ schedules: [wersja("2026-11-01", "daily")] })} />);
+    const nastepny = () => screen.getByRole("region", { name: /Następny raz/ });
+    expect(nastepny()).toHaveTextContent("Wtorek, 17 listopada");
+    expect(nastepny()).toHaveTextContent("Poranna rutyna · 07:00");
+    await userEvent.click(status("Zrobione"));
+    expect(nastepny()).toHaveTextContent("Środa, 18 listopada");
   });
 
-  it("notatki: pusty tekst nie woła akcji, błąd widać pod polem", async () => {
-    addHabitNote.mockResolvedValue({
-      ok: false,
-      message: "Notatka może mieć maksymalnie 500 znaków.",
-    });
-    render(<HabitDetail data={dane()} />);
-    const pole = screen.getByPlaceholderText("Dodaj notatkę");
-    await userEvent.type(pole, "   {Enter}");
-    expect(addHabitNote).not.toHaveBeenCalled();
-    await userEvent.type(pole, "x{Enter}");
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Notatka może mieć maksymalnie 500 znaków.",
-    );
-    expect(pole).toHaveValue("   x");
+  it("następny raz: po końcu serii bez bloku", () => {
+    const bloki = dane().series.map((s) => ({ ...s, until: "2026-11-17" }));
+    render(<HabitDetail data={dane({}, { series: bloki })} />);
+    const nastepny = screen.getByRole("region", { name: /Następny raz/ });
+    expect(nastepny).toHaveTextContent("Środa, 18 listopada");
+    expect(nastepny).not.toHaveTextContent("Poranna rutyna");
   });
 
-  it("podwójny Enter w trakcie zapisu woła addHabitNote raz", async () => {
-    let zakoncz: (w: { ok: true }) => void = () => {};
-    addHabitNote.mockReturnValue(new Promise((r) => (zakoncz = r)));
-    render(<HabitDetail data={dane()} />);
-    const pole = screen.getByPlaceholderText("Dodaj notatkę");
-    await userEvent.type(pole, "Raz{Enter}{Enter}");
-    expect(addHabitNote).toHaveBeenCalledTimes(1);
-    expect(pole).toHaveFocus();
-    zakoncz({ ok: true });
-    await waitFor(() => expect(pole).toHaveValue(""));
-    expect(pole).toHaveFocus();
-  });
-  it("nagłówek .topbar: okruszki .crumb, Edytuj i menu „⋯”", () => {
-    render(<HabitDetail data={dane()} />);
-    const link = screen.getByRole("link", { name: "Nawyki i sen" });
-    const okruszki = link.parentElement as HTMLElement;
-    expect(okruszki.className).toContain("text-sm");
-    expect(okruszki.className).toContain("text-muted-foreground");
-    const naglowek = okruszki.closest("header") as HTMLElement;
-    expect(naglowek).toHaveClass("min-h-14", "px-8", "py-2", "bg-white");
-    expect(screen.getByRole("button", { name: "Więcej akcji" }).className).toContain("h-8");
-    const edytuj = screen.getByRole("button", { name: "Edytuj" });
-    expect(edytuj.querySelector("svg")).not.toBeNull();
-    expect(edytuj.className).toContain("h-8");
-  });
-
-  it("długa nazwa skraca się wielokropkiem w okruszkach i tytule", () => {
-    const d = dane();
-    d.habits[0].name = "Bardzo długa nazwa nawyku ".repeat(8).trim();
-    render(<HabitDetail data={d} />);
-    const okruszek = screen
-      .getByRole("link", { name: "Nawyki i sen" })
-      .parentElement?.querySelector("b") as HTMLElement;
-    expect(okruszek).toHaveTextContent(d.habits[0].name);
-    expect(okruszek.className).toContain("truncate");
-    expect(okruszek.className).toContain("min-w-0");
-    const tytul = screen.getByRole("heading", { level: 1 });
-    expect(tytul.className).toContain("truncate");
-  });
-
-  it("podtytuł jak .hint, kafelki jako osobne karty .card", async () => {
-    render(<HabitDetail data={dane()} />);
-    await userEvent.click(screen.getByRole("radio", { name: "Od początku" }));
-    // Odznaki .bdg.sec.lg z ikonami (kalendarz, dzwonek) i .bdg.out.lg dla „od”
-    const podtytul = screen.getByTestId("web-podtytul");
-    const harmonogram = within(podtytul).getByText("pn, śr, pt, nd");
-    expect(harmonogram).toHaveClass("bg-subtle", "h-[22px]");
-    expect(harmonogram.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    const przypomnienie = within(podtytul).getByText("przypomnienie 20:30");
-    expect(przypomnienie).toHaveClass("bg-subtle", "h-[22px]");
-    expect(przypomnienie.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    const od = within(podtytul).getByText("od 01.10.2026");
-    expect(od).toHaveClass("border-input", "bg-white", "h-[22px]");
-    expect(od.querySelector("svg")).toBeNull();
-    // Kafelki w karcie „hero” (KpiStrip bare): etykieta 13 px / 500
-    const etykieta = screen.getByText("Łącznie");
-    expect(etykieta).toHaveClass("text-[13px]", "font-medium");
-  });
-
-  it("kalendarz i notatki to karty z nagłówkiem; pole notatki jak .inp", () => {
-    render(<HabitDetail data={dane()} />);
-    for (const nazwa of ["Listopad 2026", "Notatki"]) {
-      const h = screen.getByRole("heading", { name: nazwa });
-      expect(h.className).toContain("text-base");
-      const karta = h.closest("section") as HTMLElement;
-      expect(karta.className).toContain("rounded-lg");
-      expect(karta.className).toContain("shadow-card");
-    }
-    expect(screen.getByPlaceholderText("Dodaj notatkę").className).toContain(
-      "shadow-xs",
-    );
-  });
-
-  it("komórki kalendarza jak w makiecie; dziś z pierścieniem", () => {
-    render(<HabitDetail data={dane()} />);
-    const zrobione = komorka("2026-11-02");
-    expect(zrobione).toHaveClass("bg-brand", "rounded-[9px]", "tabular-nums");
-    expect(komorka("2026-11-04")).toHaveClass("bg-[#fff7ed]");
-    expect(komorka("2026-11-03")).toHaveClass("bg-transparent", "border-transparent");
-    expect(komorka("2026-11-18")).toHaveClass("border-dashed");
-    // dzień spoza miesiąca: przezroczysty
-    expect(komorka("2026-12-01")).toHaveClass("bg-transparent");
-    expect(komorka("2026-11-17").className).toContain("#18181b");
-    expect(komorka("2026-11-16").className).not.toContain("#18181b");
-  });
-
-  it("web: dzień bez nawyku bez tła, neutralny biały", async () => {
-    render(<HabitDetail data={dane()} />);
-    const szary = komorka("2026-11-03"); // wt poza planem
-    expect(szary).toHaveAttribute("data-state", "szare");
-    expect(szary).toHaveClass("bg-transparent");
-    // X/tydz. w październiku: neutralne białe
-    await userEvent.click(
-      screen.getByRole("button", { name: "Poprzedni miesiąc" }),
-    );
-    const neutralny = komorka("2026-10-05");
-    expect(neutralny).toHaveAttribute("data-state", "neutralne");
-    expect(neutralny).toHaveClass("bg-white");
-  });
-
-  it("okno usuwania w stylu .dlg: opis 14 px, Usuń destructive z koszem", async () => {
-    render(<HabitDetail data={dane()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Więcej akcji" }));
-    await userEvent.click(screen.getByRole("button", { name: "Usuń nawyk…" }));
-    const okno = screen.getByRole("alertdialog");
-    expect(
-      within(okno).getByText(/^Zniknie też historia: 5 odhaczeń/)
-        .className,
-    ).toContain("text-sm");
-    const usun = within(okno).getByRole("button", { name: "Usuń na zawsze" });
-    expect(usun.className).toContain("bg-destructive");
-    expect(usun.querySelector("svg")).not.toBeNull();
-    expect(
-      within(okno).getByRole("button", { name: "Anuluj" }).className,
-    ).toContain("bg-transparent");
-  });
-});
-
-describe("HabitDetail (Northwind)", () => {
-  it("„Skuteczność tygodniowa” (8 tygodni) i „Następny raz” w karcie podsumowania", () => {
-    render(<HabitDetail data={dane()} />);
-    expect(
-      screen.getByRole("img", { name: /^Skuteczność w ostatnich 8 tygodniach:/ }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Następny raz" })).toBeInTheDocument();
-    expect(screen.queryByText(/Zrobiłem dziś dodatkowo/)).toBeNull();
-  });
-
-  it("okruszki zaczynają się od „rhytm”", () => {
-    render(<HabitDetail data={dane()} />);
-    expect(screen.getByText("rhytm")).toBeInTheDocument();
-  });
-
-  it("przypięcie: plakietka i menu czytają pole „pinned”, nie „showOnToday”", async () => {
-    const d = dane();
-    d.habits[0].pinned = true;
-    render(<HabitDetail data={d} />);
-    expect(within(screen.getByTestId("web-podtytul")).getByText("w pasku bocznym")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Więcej akcji" }));
-    expect(screen.getByRole("button", { name: "Odepnij" })).toBeInTheDocument();
-  });
-});
-
-// 3 z 4: codziennie od 14.11, dziś 17.11, zrobione 14–16
-function trzyZCzterech(): HabitDetailData {
-  const d = dane();
-  d.habits[0].schedules = [{ validFrom: "2026-11-14", type: "daily", weekdays: [], timesPerWeek: null }];
-  d.checks = ["2026-11-14", "2026-11-15", "2026-11-16"].map((date) => ({ habitId: "h1", date }));
-  return d;
-}
-
-describe("HabitDetail: karta skuteczności (NWHabitDetail)", () => {
-  it("pierścień 132 px ze skutecznością 30 dni, po zmianie zakresu „od” daty startu", async () => {
-    render(<HabitDetail data={trzyZCzterech()} />);
-    const karta = screen.getByRole("region", { name: "Podsumowanie nawyku" });
-    const pierscien = within(karta).getByRole("img", { name: "Skuteczność 75%" });
-    expect(pierscien).toHaveAttribute("width", "132");
-    expect(pierscien.querySelectorAll("circle")[1]).toHaveAttribute("stroke-dasharray", "75 100");
-    expect(within(karta).getByText("30 dni")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "Od początku" }));
-    expect(within(karta).getByRole("img", { name: "Skuteczność 75%" })).toBeInTheDocument();
-    expect(within(karta).getByText("od 14.11")).toBeInTheDocument();
-    expect(within(karta).getByText("od początku")).toBeInTheDocument();
-  });
-
-  it("„Od początku” liczy od pierwszej wersji (01.10)", async () => {
-    render(<HabitDetail data={dane()} />);
-    await userEvent.click(screen.getByRole("radio", { name: "Od początku" }));
-    expect(screen.getByText("od 01.10")).toBeInTheDocument();
-  });
-
-  it("„Następny raz” w lewej kolumnie: dzień, data słownie i przypomnienie", () => {
-    render(<HabitDetail data={dane()} />);
-    const lewa = screen.getByRole("heading", { name: "Skuteczność" }).closest("div.bg-brand-soft") as HTMLElement;
-    expect(lewa).not.toBeNull();
-    const nastepny = within(lewa).getByRole("heading", { name: "Następny raz" }).parentElement as HTMLElement;
-    // dziś wt 17.11 poza planem → śr 18.11
-    expect(nastepny).toHaveTextContent("18Środa, 18 listopadaprzypomnienie o 20:30");
-    expect(nastepny).toHaveTextContent("Dziś (wtorek) nie ma go w planie, więc seria się nie psuje.");
-  });
-
-  it("8 słupków tygodni z podpisem N/3, kolory wg wyniku, bieżący pogrubiony", () => {
-    const d = dane();
-    d.habits[0].schedules = d.habits[0].schedules.slice(0, 1); // 3× w tygodniu od 01.10
-    // tydzień 9.11: 3/3, tydzień 2.11: 2/3, tydzień 26.10: 1/3, bieżący 16.11: 1/3
-    d.checks = ["2026-10-27", "2026-11-02", "2026-11-04", "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-16"].map(
-      (date) => ({ habitId: "h1", date }),
-    );
-    render(<HabitDetail data={d} />);
-    expect(screen.getByText("ostatnie 8 tygodni · cel 3 z 3")).toBeInTheDocument();
-    const wykres = screen.getByRole("img", { name: /^Skuteczność w ostatnich 8 tygodniach:/ });
-    const slupki = Array.from(wykres.children) as HTMLElement[];
-    expect(slupki).toHaveLength(8);
-    expect(slupki.map((s) => s.firstElementChild?.textContent)).toEqual([
-      "0/3", "0/3", "0/3", "0/3", "1/3", "2/3", "3/3", "1/3",
-    ]);
-    const kolor = (i: number) => (slupki[i].querySelector("i") as HTMLElement).className;
-    expect(kolor(6)).toContain("bg-brand");
-    expect(kolor(5)).toContain("bg-data");
-    expect(kolor(4)).toContain("bg-brand-border");
-    // brak wyniku: słupek o minimalnej wysokości 4 %
-    expect((slupki[0].querySelector("i") as HTMLElement).style.height).toBe("4%");
-    expect(slupki[7]).toHaveClass("font-semibold");
-    expect(slupki[6]).not.toHaveClass("font-semibold");
-  });
-
-  it("800–1100 px: karta podsumowania i siatka pod nią przechodzą w jedną kolumnę", () => {
-    render(<HabitDetail data={dane()} />);
-    const karta = screen.getByRole("region", { name: "Podsumowanie nawyku" });
-    expect(karta).toHaveClass("grid-cols-[304px_minmax(0,1fr)]", "max-[1100px]:grid-cols-1");
-    const dol = screen.getByRole("heading", { name: "Listopad 2026" }).closest("section")?.parentElement as HTMLElement;
-    expect(dol).toHaveClass("grid-cols-[minmax(0,1fr)_360px]", "max-[1100px]:grid-cols-1");
-  });
-
-  it("nawyk bez historii: bez NaN, pierścień pusty", () => {
-    const d = dane();
-    d.habits[0].schedules = [{ validFrom: "2026-11-17", type: "times_per_week", weekdays: [], timesPerWeek: 3 }];
-    d.checks = [];
-    render(<HabitDetail data={d} />);
-    const web = screen.getByTestId("web-nawyk");
-    expect(web.textContent).not.toMatch(/NaN|undefined|Infinity/);
-    expect(web.innerHTML).not.toMatch(/NaN|Infinity/);
-    expect(screen.getByRole("img", { name: "Skuteczność 0%" })).toBeInTheDocument();
-  });
-
-  it("nawyk bez wersji harmonogramu renderuje się bez NaN", () => {
-    const d = dane();
-    d.habits[0].schedules = [];
-    d.checks = [];
-    render(<HabitDetail data={d} />);
-    const web = screen.getByTestId("web-nawyk");
-    expect(web.innerHTML).not.toMatch(/NaN|Infinity/);
-    expect(screen.getByRole("img", { name: "Skuteczność: brak danych" })).toBeInTheDocument();
-  });
-});
-
-describe("HabitDetail: klikalny kalendarz", () => {
-  it("klik w zrobiony dzień odznacza go przez setHabitCheck, w pominięty odhacza", async () => {
-    setHabitCheck.mockResolvedValue({ ok: true });
-    render(<HabitDetail data={dane()} />);
-    await userEvent.click(komorka("2026-11-16"));
-    expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-16", false);
-    await waitFor(() => expect(komorka("2026-11-16")).toHaveAttribute("data-state", "pominiete"));
-    await userEvent.click(komorka("2026-11-04"));
-    expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-04", true);
-    await waitFor(() => expect(komorka("2026-11-04")).toHaveAttribute("data-state", "zrobione"));
-    expect(toastError).not.toHaveBeenCalled();
-  });
-
-  it("odhaczenie przelicza kafelki od razu (stan ze store, nie ze stałych danych)", async () => {
-    setHabitCheck.mockReturnValue(new Promise(() => {}));
-    render(<HabitDetail data={dane()} />);
-    await userEvent.click(komorka("2026-11-04"));
-    expect(screen.getByText("W tym miesiącu").parentElement).toHaveTextContent("W tym miesiącu6z 10");
-  });
-
-  it("błąd zapisu: komórka wraca i pokazuje się toast", async () => {
-    setHabitCheck.mockResolvedValue({ ok: false, message: "x" });
-    render(<HabitDetail data={dane()} />);
-    await userEvent.click(komorka("2026-11-16"));
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith("Nie udało się zapisać. Spróbuj ponownie."));
-    expect(komorka("2026-11-16")).toHaveAttribute("data-state", "zrobione");
-    expect(komorka("2026-11-16")).toHaveAttribute("aria-pressed", "true");
-  });
-
-  it("szybkie podwójne kliknięcie: dwa zapisy w przeciwne strony, przy błędzie stan wraca", async () => {
-    const odpowiedzi: ((w: { ok: boolean }) => void)[] = [];
-    setHabitCheck.mockImplementation(() => new Promise((r) => odpowiedzi.push(r)));
-    render(<HabitDetail data={dane()} />);
-    await userEvent.dblClick(komorka("2026-11-04"));
-    expect(setHabitCheck.mock.calls).toEqual([
-      ["h1", "2026-11-04", true],
-      ["h1", "2026-11-04", false],
-    ]);
-    expect(komorka("2026-11-04")).toHaveAttribute("data-state", "pominiete");
-    odpowiedzi[0]({ ok: false });
-    odpowiedzi[1]({ ok: false });
-    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(2));
-    expect(komorka("2026-11-04")).toHaveAttribute("data-state", "pominiete");
-    expect(komorka("2026-11-04")).toHaveAttribute("aria-pressed", "false");
-  });
-});
-
-// Codziennie od 01.11, dziś 17.11 (dziś nieodhaczone nie przerywa serii)
-function codziennie(dni: number[], od = "2026-11-01"): HabitDetailData {
-  const d = dane();
-  d.habits[0].schedules = [{ validFrom: od, type: "daily", weekdays: [], timesPerWeek: null }];
-  d.checks = dni.map((n) => ({ habitId: "h1", date: `2026-11-${String(n).padStart(2, "0")}` }));
-  return d;
-}
-const plakietkaRekordu = () =>
-  within(screen.getByText("Najdłuższa seria").parentElement as HTMLElement).queryByText("nowy rekord");
-
-describe("HabitDetail: poprawki po przeglądzie", () => {
-  it("nawyk ilościowy: dzień częściowy ma opis „częściowo”, klik odhacza cały cel", async () => {
-    setHabitCheck.mockResolvedValue({ ok: true });
-    const d = dane();
-    d.habits[0].goalQty = 3;
-    d.partialDays = ["2026-11-13"];
-    render(<HabitDetail data={d} />);
-    const dzien = screen.getByRole("button", { name: "13 listopada 2026 · częściowo" });
-    expect(dzien).toHaveAttribute("aria-pressed", "false");
-    await userEvent.click(dzien);
-    expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-13", true);
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "13 listopada 2026 · zrobione" })).toHaveAttribute("aria-pressed", "true"),
-    );
-    // zrobiony dzień wraca do „bez wpisu” (pominięty w planie)
-    await userEvent.click(screen.getByRole("button", { name: "13 listopada 2026 · zrobione" }));
-    expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-13", false);
-  });
-
-  it("nawyk z początkiem w przyszłości: „Łącznie” bez ujemnych tygodni", async () => {
-    const d = dane();
-    d.habits[0].schedules = [{ validFrom: "2026-11-30", type: "daily", weekdays: [], timesPerWeek: null }];
-    d.checks = [];
-    render(<HabitDetail data={d} />);
-    await userEvent.click(screen.getByRole("radio", { name: "Od początku" }));
-    const kafelek = screen.getByText("Łącznie").parentElement as HTMLElement;
-    expect(kafelek).toHaveTextContent("Łącznie0razy");
-    expect(kafelek.textContent).not.toMatch(/-|tydz|tygod/);
-  });
-
-  it("„nowy rekord”: przy serii ostro dłuższej od poprzedniego rekordu", () => {
-    render(<HabitDetail data={codziennie([1, 2, 13, 14, 15, 16])} />);
-    expect(plakietkaRekordu()).not.toBeNull();
-  });
-
-  it("„nowy rekord”: nie przy wyrównaniu rekordu", () => {
-    render(<HabitDetail data={codziennie([1, 2, 3, 4, 13, 14, 15, 16])} />);
-    expect(plakietkaRekordu()).toBeNull();
-  });
-
-  it("„nowy rekord”: nie przy serii 1 i 2 dni nowego nawyku", () => {
-    const { unmount } = render(<HabitDetail data={codziennie([16], "2026-11-16")} />);
-    expect(plakietkaRekordu()).toBeNull();
+  it("8 tygodni: po zmianie planu bez jednego celu dla wszystkich", () => {
+    const { unmount } = render(<HabitDetail data={dane({ schedules: [wersja("2026-09-01", "weekdays", [1, 3, 5])] })} />);
+    expect(screen.getByRole("region", { name: /Ostatnie 8 tygodni/ })).toHaveTextContent(/kompletem 3 z 3/);
     unmount();
-    render(<HabitDetail data={codziennie([15, 16], "2026-11-15")} />);
-    expect(plakietkaRekordu()).toBeNull();
+    render(<HabitDetail data={dane({ schedules: [wersja("2026-09-01", "daily"), wersja("2026-11-17", "weekdays", [1, 3, 5])] })} />);
+    const tygodnie = screen.getByRole("region", { name: /Ostatnie 8 tygodni/ });
+    expect(tygodnie).not.toHaveTextContent(/kompletem \d/);
+    // Bieżący tydzień ma dwa harmonogramy, więc nagłówek nie podaje celu
+    expect(tygodnie).not.toHaveTextContent(/cel \d/);
   });
 
-  it("„nowy rekord” przy serii tygodniowej: 3 tygodnie po rekordzie 1 tygodnia", () => {
-    const d = dane();
-    d.habits[0].schedules = d.habits[0].schedules.slice(0, 1); // 3× w tygodniu od 01.10
-    d.checks = [
-      "2026-10-05", "2026-10-06", "2026-10-07",
-      "2026-10-26", "2026-10-27", "2026-10-28",
-      "2026-11-02", "2026-11-03", "2026-11-04",
-      "2026-11-09", "2026-11-10", "2026-11-11",
-      "2026-11-16",
-    ].map((date) => ({ habitId: "h1", date }));
-    render(<HabitDetail data={d} />);
-    expect(plakietkaRekordu()).not.toBeNull();
+  it("zmiana skuteczności tylko wobec całego poprzedniego okresu", async () => {
+    const checks = ["2026-11-15", "2026-11-16", "2026-11-17"].map((date) => ({ habitId: "h1", date }));
+    const od = (start: string) => dane({ schedules: [wersja(start, "daily")] }, { checks });
+    const { rerender } = render(<HabitDetail data={od("2026-11-05")} />);
+    await userEvent.click(screen.getByRole("radio", { name: "7 dni" }));
+    expect(within(karta("Skuteczność")).queryByRole("img")).toBeNull();
+    rerender(<HabitDetail data={od("2026-11-04")} />);
+    expect(within(karta("Skuteczność")).getByRole("img")).toBeInTheDocument();
   });
 
-  it("„Od początku” nie liczy odhaczeń poza planem, tak jak 30 dni", async () => {
-    const d = dane();
-    d.today = "2026-11-09"; // pn
-    d.habits[0].schedules = [{ validFrom: "2026-11-02", type: "weekdays", weekdays: [1], timesPerWeek: null }];
-    // 3.11 (wt) to odhaczenie osierocone zmianą harmonogramu
-    d.checks = ["2026-11-02", "2026-11-03"].map((date) => ({ habitId: "h1", date }));
-    render(<HabitDetail data={d} />);
-    expect(screen.getByRole("img", { name: "Skuteczność 50%" })).toBeInTheDocument();
+  it("zakres zmienia tylko skuteczność; spadek czeka na odhaczenie dzisiejszego planu", async () => {
+    const dni = Array.from({ length: 16 }, (_, i) => ({ habitId: "h1", date: `2026-11-${String(i + 1).padStart(2, "0")}` }));
+    render(<HabitDetail data={dane({ schedules: [wersja("2026-11-01", "daily")] }, { checks: dni.filter((c) => c.date !== "2026-11-12") })} />);
+    const lacznie = karta("Odhaczeń łącznie").textContent;
+    await userEvent.click(screen.getByRole("radio", { name: "7 dni" }));
+    expect(within(karta("Skuteczność")).getByText("71")).toBeInTheDocument();
+    expect(within(karta("Skuteczność")).queryByRole("img")).toBeNull();
+    await userEvent.click(status("Zrobione"));
+    expect(within(karta("Skuteczność")).getByRole("img")).toHaveAccessibleName(/mniej niż w poprzednich 7 dniach/);
+    await userEvent.click(status("Niezrobione"));
     await userEvent.click(screen.getByRole("radio", { name: "Od początku" }));
-    expect(screen.getByRole("img", { name: "Skuteczność 50%" })).toBeInTheDocument();
+    expect(within(karta("Skuteczność")).queryByRole("img")).toBeNull();
+    expect(karta("Odhaczeń łącznie").textContent).toBe(lacznie);
   });
 
-  it("plakietka skuteczności: 0 pkt neutralnie, spadek z minusem „−”", () => {
-    const zero = codziennie([], "2026-09-01");
-    const { unmount } = render(<HabitDetail data={zero} />);
-    expect(screen.getByText("0 pkt vs wcześniej")).toHaveClass("bg-subtle");
-    unmount();
-    const spadek = codziennie([], "2026-09-01");
-    // pełne poprzednie 30 dni (19.09–18.10), puste ostatnie
-    for (let i = 0; i < 30; i++) {
-      const dzien = new Date(Date.UTC(2026, 8, 19 + i)).toISOString().slice(0, 10);
-      spadek.checks.push({ habitId: "h1", date: dzien });
-    }
-    render(<HabitDetail data={spadek} />);
-    expect(screen.getByText("−100 pkt vs wcześniej")).toHaveClass("bg-warning-soft");
+  it("nawyk z jednego dnia i bez odhaczeń: same liczby, bez NaN", () => {
+    render(<HabitDetail data={dane({ links: [], schedules: [wersja("2026-11-17", "daily")] }, { checks: [], notes: [] })} />);
+    expect(screen.getByTestId("web-nawyk").textContent).not.toMatch(/NaN|undefined|Infinity/);
   });
 });

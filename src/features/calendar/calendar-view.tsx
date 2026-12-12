@@ -9,6 +9,11 @@ import { useRouter } from "next/navigation";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import type { NewCategory } from "@/features/categories/category-dialog";
+import {
+  habitItemsByOccurrence,
+  type HabitBlockItem,
+} from "@/features/habits/block-items";
+import { nalozZmiane, zapiszDzien, type KolejkaDni } from "@/features/habits/use-habits-store";
 import { sportStatus, type SportItem } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { changeOccurrence, loadMoveBusy } from "./actions";
@@ -221,6 +226,18 @@ export function CalendarView({
       ),
     [wystapienia, ukryte, odroczone.hidden],
   );
+  // Nawyki w widocznych wystąpieniach, zawsze z bieżących odhaczeń
+  const nawykiBlokow = useMemo(
+    () =>
+      habitItemsByOccurrence({
+        occurrences: widoczne,
+        habits: data.habits?.habits ?? [],
+        checks: data.habits?.checks ?? new Map(),
+        today,
+        weekStart,
+      }),
+    [widoczne, data.habits, today, weekStart],
+  );
   // Status każdego widocznego wystąpienia (jak w Dziś), po kluczu `blockId:origDate`.
   // Siatka dostaje go jako prop `statuses`, dymek bloku jako odznakę.
   const statusy = useMemo(
@@ -233,9 +250,10 @@ export function CalendarView({
           today,
           nowMin: nowMinutes,
           since: data.statusSince,
+          habitItems: nawykiBlokow,
         }).map((b) => [b.key, b]),
       ),
-    [widoczne, data.tasks, data.statuses, today, nowMinutes, data.statusSince],
+    [widoczne, data.tasks, data.statuses, today, nowMinutes, data.statusSince, nawykiBlokow],
   );
   // Warstwa „Treningi” chowa tylko wpisy z modułu Sport, nie bloki
   const treningi = warstwy.showSport ? data.sport : [];
@@ -692,6 +710,24 @@ export function CalendarView({
     if (udane) router.refresh();
     return udane;
   }
+  // Odhaczenie nawyku (albo jego ilość) na dzień wystąpienia; wygrywa ostatni klik
+  const kolejkaNawykow = useRef<KolejkaDni>(new Map());
+  async function zmienNawyk({ habit, date: dzien, done }: HabitBlockItem, ilosc?: number) {
+    const cel = habit.goalQty ?? 0;
+    const zmiana = {
+      habitId: habit.id,
+      date: dzien,
+      done: ilosc === undefined ? !done : ilosc >= cel,
+      qty: ilosc === undefined ? null : Math.min(ilosc, cel),
+    };
+    const udane = await applyOptimistic(
+      (d) => (d.habits ? { ...d, habits: { ...d.habits, ...nalozZmiane(d.habits, zmiana) } } : d),
+      () => zapiszDzien(kolejkaNawykow.current, zmiana),
+      true,
+    );
+    // Pasek boczny ma własne liczby nawyków
+    if (udane) router.refresh();
+  }
   // „Zrobione” w dymku bloku „Do potwierdzenia”
   async function potwierdz(b: TodayBlock) {
     const prev = poprzedni(b);
@@ -871,6 +907,9 @@ export function CalendarView({
           key={wybraneWystapienie.key}
           occurrence={wybraneWystapienie}
           tasks={data.tasks}
+          habits={nawykiBlokow.get(wybraneWystapienie.key) ?? []}
+          progress={data.habits?.progress ?? []}
+          onToggleHabit={(n, ilosc) => void zmienNawyk(n, ilosc)}
           category={data.categories.find(
             (k) => k.id === wybraneWystapienie.categoryId,
           )}

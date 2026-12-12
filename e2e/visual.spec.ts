@@ -502,9 +502,10 @@ test.describe("ekrany z sesją", () => {
     await page.getByRole("button", { name: "Anuluj" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
 
-    await web.getByRole("button", { name: "+ Wpis snu" }).click();
+    // Trzy ostatnie noce mają wpisy, więc okno otwiera edycję ostatniej
+    await web.getByRole("button", { name: "Wpis snu", exact: true }).click();
     await expect(
-      page.getByRole("dialog", { name: "Wpis snu" }),
+      page.getByRole("dialog", { name: "Edytuj wpis snu" }),
     ).toBeVisible();
     await zrzut(page, "nawyki-okno-snu", projekt);
     await page.getByRole("button", { name: "Anuluj" }).click();

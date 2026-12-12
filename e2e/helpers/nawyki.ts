@@ -94,6 +94,14 @@ export async function zasiejNawyk(
   return data.id;
 }
 
+// Nawyk jako pozycja powtarzalnego bloku, od dziś bez końca
+export async function zasiejNawykWBloku(userId: string, habitId: string, blockId: string) {
+  const { error } = await adminClient()
+    .from("habit_blocks")
+    .insert({ user_id: userId, habit_id: habitId, block_id: blockId, valid_from: dzisWarszawa() });
+  if (error) throw new Error(`Nie udało się powiązać nawyku z blokiem: ${error.message}`);
+}
+
 // Wpis snu zasiany dla daty pobudki względem dziś (`dniTemu` = 0 to dzisiejsza noc)
 export async function zasiejSen(
   userId: string,

@@ -58,6 +58,8 @@ export async function addTask(input: {
   if (error || !data) return { ok: false, message: BLAD_ZAPISU };
 
   revalidatePath("/kalendarz");
+  revalidatePath("/dzis");
+  revalidatePath("/nawyki");
   return { ok: true, id: data.id };
 }
 
@@ -87,6 +89,8 @@ export async function toggleTask(input: {
     return { ok: false, message: BLAD_ZAPISU };
 
   revalidatePath("/kalendarz");
+  revalidatePath("/dzis");
+  revalidatePath("/nawyki");
   return { ok: true };
 }
 
@@ -119,6 +123,8 @@ export async function renameTask(input: {
     return { ok: false, message: BLAD_ZAPISU };
 
   revalidatePath("/kalendarz");
+  revalidatePath("/dzis");
+  revalidatePath("/nawyki");
   return { ok: true };
 }
 
@@ -141,5 +147,7 @@ export async function deleteTask(input: { id: string }): Promise<ActionResult> {
     return { ok: false, message: BLAD_ZAPISU };
 
   revalidatePath("/kalendarz");
+  revalidatePath("/dzis");
+  revalidatePath("/nawyki");
   return { ok: true };
 }

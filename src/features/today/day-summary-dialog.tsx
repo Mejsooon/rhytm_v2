@@ -86,6 +86,14 @@ export function DaySummaryDialog({
     return k ? (PASTEL[k.color.toLowerCase()] ?? "#c4c4cc") : "#c4c4cc";
   };
 
+  // „ · 2/3 zadań”; z nawykami w bloku: „ · 3/4 zadań i nawyków”
+  const postep = (b: TodayBlock) => {
+    const wszystkie = b.tasksTotal + b.habitsTotal;
+    if (wszystkie === 0) return "";
+    const czego = b.habitsTotal === 0 ? "zadań" : b.tasksTotal === 0 ? "nawyków" : "zadań i nawyków";
+    return ` · ${b.tasksDone + b.habitsDone}/${wszystkie} ${czego}`;
+  };
+
   const n = lista.length;
   const czeka = `${blocksCountLabel(n)} ${rowsForm(n) === "few" ? "czekają" : "czeka"} na decyzję`;
   const opis = evening
@@ -136,7 +144,7 @@ export function DaySummaryDialog({
               const sloty = slotyOf(b);
               const sug = suggestion(b);
               const cel = sloty[w.slot];
-              const meta = `${dzien(b.day)} ${godz(b.startMin)}–${godz(b.startMin + b.durationMin)}${b.tasksTotal > 0 ? ` · ${b.tasksDone}/${b.tasksTotal} zadań` : ""}`;
+              const meta = `${dzien(b.day)} ${godz(b.startMin)}–${godz(b.startMin + b.durationMin)}${postep(b)}`;
               return (
                 // .sm-r
                 <li key={b.key} className="flex flex-col gap-2 border-t border-black/[.07] py-3 first:border-t-0">

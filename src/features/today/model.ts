@@ -5,11 +5,10 @@ import type { Occurrence } from "@/features/calendar/occurrences";
 import { viewRange } from "@/features/calendar/view-range";
 import {
   currentStreak,
-  isPlanned,
-  scheduleOn,
   type Checks,
   type Habit,
 } from "@/features/habits/model";
+import { dueToday } from "@/features/habits/overview-model";
 import type { RunKind } from "@/features/sport/model";
 import { occurrenceProgress, type TaskRow } from "@/features/tasks/model";
 
@@ -64,7 +63,8 @@ export type TodayHabit = {
   goal?: { qty: number; unit: string };
 };
 
-// Nawyki na dziś (z włączonym „pokaż na Dziś”): zaplanowane na dziś (codziennie / dni tygodnia) i X/tydz.,
+// Nawyki na dziś (z włączonym „pokaż na Dziś”): zaplanowane na dziś (codziennie / dni tygodnia) i X/tydz.
+// z niespełnionym celem tygodnia albo odhaczone dziś (dueToday, jak w Nawykach i w pasku bocznym),
 // w kolejności z wejścia (jak w module Nawyki)
 export function todayHabits(input: {
   today: IsoDate;
@@ -76,11 +76,7 @@ export function todayHabits(input: {
   for (const h of input.habits) {
     // Nawyk ukryty w module Nawyki („pokaż na Dziś” wyłączone) nie trafia na listę
     if (!h.showOnToday) continue;
-    const wersja = scheduleOn(h, input.today);
-    if (wersja === null) continue;
-    if (wersja.type !== "times_per_week" && !isPlanned(h, input.today)) {
-      continue;
-    }
+    if (!dueToday(h, input.checks, input.today, input.weekStart)) continue;
     const passa = currentStreak(h, input.checks, input.today, input.weekStart);
     const v = passa.value;
     const etykieta =

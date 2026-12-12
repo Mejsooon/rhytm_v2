@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { HabitQtyPopover } from "@/features/habits/habit-qty-popover";
+import type { HabitQty } from "@/features/habits/load-habits";
 import { lastSevenDays, scheduleOn, successRate30, type Checks, type Habit } from "@/features/habits/model";
 import { describeSchedule } from "@/features/habits/text";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -38,12 +39,13 @@ export function TodayHabits({
   habits: TodayHabit[];
   allHabits: Habit[];
   checks: Checks;
-  onToggle: (habitId: string) => void;
+  // qty = wpisana ilość nawyku ilościowego
+  onToggle: (habitId: string, qty?: number) => void;
   onCreate: () => void;
   today: IsoDate;
   clock: "24" | "12";
   num?: string;
-  progress?: Array<{ habitId: string; qty: number }>;
+  progress?: HabitQty[];
 }) {
   const odhaczone = habits.filter((h) => h.done).length;
   // Licznik zmian odhaczenia z tej sesji: nowy klucz uruchamia animację (pop znacznika i kwadratu, procent),
@@ -155,11 +157,11 @@ export function TodayHabits({
                     <TableCell className={cn(TD, "w-7")}>
                       {h.goal ? (
                         <HabitQtyPopover
-                          habit={{ id: h.id, name: h.name, goalQty: h.goal.qty, goalUnit: h.goal.unit }}
-                          date={today}
-                          qty={progress.find((p) => p.habitId === h.id)?.qty ?? 0}
+                          habit={{ name: h.name, goalQty: h.goal.qty, goalUnit: h.goal.unit }}
+                          qty={progress.find((p) => p.habitId === h.id && p.date === today)?.qty ?? 0}
                           done={h.done}
                           trigger={kwadrat}
+                          onSave={(ile) => onToggle(h.id, ile)}
                         />
                       ) : (
                         kwadrat
