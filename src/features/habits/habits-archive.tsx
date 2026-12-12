@@ -3,6 +3,7 @@
 // Archiwum nawyków (CMHabitsArchive): odczyt czterech liczb, szukanie i tabela z 12 tygodniami sprzed archiwizacji.
 // Przywrócenie widać od razu i ma „Cofnij”, usunięcie na zawsze wymaga zaznaczenia zgody.
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, RotateCcw, SearchIcon } from "lucide-react";
@@ -26,13 +27,12 @@ import {
   archivedSince,
   habitInitials,
   longestStreak,
-  TODAY_LIMIT,
   totalChecks,
   weeksBefore,
   type Checks,
   type Habit,
 } from "./model";
-import { streakUnit } from "./text";
+import { restoredNote, streakUnit } from "./text";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
@@ -95,15 +95,16 @@ export function HabitsArchive({
     tabela.current?.focus({ preventScroll: true });
     const w = await setHabitArchived(h.id, false, { fitToday: true }).catch(() => null);
     if (!w?.ok) {
-      odslon(h.id);
+      // Wiersz od razu, żeby fokus miał dokąd wrócić (o ile nikt go w międzyczasie nie przeniósł)
+      flushSync(() => odslon(h.id));
+      if (document.activeElement === tabela.current)
+        tabela.current?.querySelector<HTMLElement>(`[data-przywroc="${h.id}"]`)?.focus({ preventScroll: true });
       if (!showLimit(w)) toast.error(w?.message ?? BLAD_ZAPISU);
       return;
     }
     const { undo, hiddenFromToday } = w;
     undoToast(
-      hiddenFromToday
-        ? `Przywrócono „${h.name}”. Nie pokazujemy go na Dziś, bo jest tam już ${TODAY_LIMIT} nawyków.`
-        : `Przywrócono „${h.name}” na listę nawyków. Seria liczy się dalej.`,
+      `Przywrócono „${h.name}”${restoredNote(hiddenFromToday) || " na listę nawyków. Seria liczy się dalej."}`,
       undo &&
         (() => {
           odslon(h.id);
@@ -277,6 +278,7 @@ export function HabitsArchive({
                           <span className="inline-flex items-center gap-1.5">
                             <Button
                               variant="outline"
+                              data-przywroc={h.id}
                               aria-label={`Przywróć „${h.name}”`}
                               className={cn("gap-1.5", BTN_S, OBRYS)}
                               onClick={() => void przywroc(h)}
@@ -301,9 +303,10 @@ export function HabitsArchive({
               </table>
             </div>
           )}
-          {wiersze.length > 0 && widoczne.length === 0 && (
-            <p role="status" className="m-0 px-6 py-4 text-[13px] leading-5 break-words text-[#52525b]">{`Nic nie pasuje do „${szukaj.trim()}”.`}</p>
-          )}
+          {/* Zawsze w drzewie, inaczej czytnik ekranu nie ogłosi tekstu */}
+          <p role="status" className="m-0 px-6 py-4 text-[13px] leading-5 break-words text-[#52525b] empty:p-0">
+            {wiersze.length > 0 && widoczne.length === 0 ? `Nic nie pasuje do „${szukaj.trim()}”.` : null}
+          </p>
           {wiersze.length === 0 && (
             <div className="flex flex-col items-center gap-2 px-6 py-8 text-center">
               <span className="kk">archiwum puste</span>

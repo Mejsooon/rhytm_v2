@@ -366,17 +366,29 @@ export async function loadHabitDetail(
   const profil = await loadProfile(supabase, userId);
   const odSnu = addDays(profil.today, -60);
 
-  const { data: nawyk, error } = await supabase
-    .from("habits")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("id", habitId)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
+  const [nawykRes, naDzisRes] = await Promise.all([
+    supabase
+      .from("habits")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("id", habitId)
+      .maybeSingle(),
+    // Do todayCount: limit na Dziś liczy wszystkie nawyki
+    supabase
+      .from("habits")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("show_on_today", true),
+  ]);
+  for (const wynik of [nawykRes, naDzisRes]) {
+    if (wynik.error) throw new Error(wynik.error.message);
+  }
+  const nawyk = nawykRes.data;
   if (!nawyk) return null;
+  const naDzis = (naDzisRes.data ?? []).map((h) => h.id);
 
   const [
-    naDzisRes,
+    wersjeDzisRes,
     wersjeRes,
     powiazaniaRes,
     odhaczenia,
@@ -385,16 +397,19 @@ export async function loadHabitDetail(
     progress,
     serie,
   ] = await Promise.all([
-    // Do todayCount: limit na Dziś liczy wszystkie nawyki, więc wersje niżej też są ze wszystkich
+    // Od najnowszej: obcięcie do 1000 wierszy zabiera tylko stare wersje
     supabase
-      .from("habits")
-      .select("*")
+      .from("habit_schedules")
+      .select("habit_id, schedule_type")
       .eq("user_id", userId)
-      .eq("show_on_today", true),
+      .in("habit_id", naDzis)
+      .lte("valid_from", profil.today)
+      .order("valid_from", { ascending: false }),
     supabase
       .from("habit_schedules")
       .select("*")
       .eq("user_id", userId)
+      .eq("habit_id", habitId)
       .order("valid_from", { ascending: true }),
     supabase
       .from("habit_blocks")
@@ -419,19 +434,19 @@ export async function loadHabitDetail(
     nawyk.goal_qty ? loadProgress(supabase, userId, { habitId }) : [],
     loadSeriesAndPush(supabase, userId, profil.today),
   ]);
-  for (const wynik of [naDzisRes, wersjeRes, powiazaniaRes, notatkiRes, senRes]) {
+  for (const wynik of [wersjeDzisRes, wersjeRes, powiazaniaRes, notatkiRes, senRes]) {
     if (wynik.error) throw new Error(wynik.error.message);
   }
 
-  const wersje = (wersjeRes.data ?? []) as ScheduleRow[];
+  const wersjeDzis = wersjeDzisRes.data ?? [];
   return {
     ...profil,
     ...serie,
-    habits: mapHabits([nawyk as HabitRow], wersje, powiazaniaRes.data ?? []),
-    todayCount: mapHabits(
-      (naDzisRes.data ?? []) as HabitRow[],
-      wersje,
-    ).filter((h) => archivedSince(h, profil.today) === null).length,
+    habits: mapHabits([nawyk], wersjeRes.data ?? [], powiazaniaRes.data ?? []),
+    // Aktywny = obowiązująca dziś (pierwsza z listy) wersja nie jest przerwą
+    todayCount: naDzis.filter(
+      (id) => wersjeDzis.find((w) => w.habit_id === id)?.schedule_type !== "paused",
+    ).length,
     checks: odhaczenia,
     sleepLogs: mapSleepLogs((senRes.data ?? []) as SleepRow[]),
     notes: (notatkiRes.data ?? []).map((n) => ({

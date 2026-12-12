@@ -51,10 +51,9 @@ import {
   recordStreak,
   scheduleOn,
   successRate,
-  TODAY_LIMIT,
   totalChecks,
 } from "./model";
-import { describeSchedule, longDate, longRange, shortDate, streakUnit } from "./text";
+import { describeSchedule, longDate, longRange, restoredNote, shortDate, streakUnit } from "./text";
 import { useHabitsStore, type DayValue } from "./use-habits-store";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
@@ -156,7 +155,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
     undoToast(
       czy
         ? `Zarchiwizowano „${habit.name}”. Znajdziesz go w Archiwum.`
-        : `Przywrócono „${habit.name}”${hiddenFromToday ? `. Nie pokazujemy go na Dziś, bo jest tam już ${TODAY_LIMIT} nawyków.` : ""}`,
+        : `Przywrócono „${habit.name}”${restoredNote(hiddenFromToday)}`,
       undo && (() => undoHabitArchive(habit.id, undo)),
     );
     return { ok: true };

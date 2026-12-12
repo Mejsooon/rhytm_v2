@@ -4,6 +4,7 @@ import { MIESIACE_DOP } from "@/features/calendar/pl";
 import {
   archivedSince,
   longestStreak,
+  TODAY_LIMIT,
   totalChecks,
   type Checks,
   type Habit,
@@ -50,6 +51,14 @@ export function streakUnit(type: ScheduleType | undefined, value: number): strin
 // Cel snu: „8 h”, „7:30 h”
 export function goalLabel(goalMin: number): string {
   return goalMin % 60 === 0 ? `${goalMin / 60} h` : `${formatDuration(goalMin)} h`;
+}
+
+// Dopisek toastu po przywróceniu przy pełnej liście na Dziś (hiddenFromToday z setHabitArchived)
+export function restoredNote(hiddenFromToday: boolean | undefined): string {
+  if (hiddenFromToday === undefined) return "";
+  return hiddenFromToday
+    ? `. Nie pokazujemy go na Dziś, bo jest tam już ${TODAY_LIMIT} nawyków.`
+    : `. Widać go też na Dziś, choć jest tam już ${TODAY_LIMIT} nawyków.`;
 }
 
 // Data na wykresach: „4.11”

@@ -30,7 +30,7 @@ import {
   type HabitIconKey,
   type ScheduleType,
 } from "./model";
-import { describeSchedule, SKROTY_DNI } from "./text";
+import { describeSchedule, restoredNote, SKROTY_DNI } from "./text";
 
 const TRYBY: [ScheduleType, string][] = [
   ["daily", "Codziennie"],
@@ -184,7 +184,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
     }
     const { undo, hiddenFromToday } = w;
     undoToast(
-      `Przywrócono „${a.name}” z historią${hiddenFromToday ? `. Nie pokazujemy go na Dziś, bo jest tam już ${TODAY_LIMIT} nawyków.` : ""}`,
+      `Przywrócono „${a.name}” z historią${restoredNote(hiddenFromToday)}`,
       undo && (() => undoHabitArchive(a.id, undo)),
     );
     onOpenChange(false);

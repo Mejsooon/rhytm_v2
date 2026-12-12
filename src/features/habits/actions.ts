@@ -805,7 +805,8 @@ export async function setHabitArchived(
   archived: boolean,
   o: { fitToday?: boolean } = {},
 ): Promise<
-  // Bez `undo`: harmonogram już był taki, więc „Cofnij” nie miałoby czego oddać
+  // Bez `undo`: harmonogram już był taki, więc „Cofnij” nie miałoby czego oddać.
+  // `hiddenFromToday` tylko przy pełnej liście na Dziś: true = schowany, false = schowanie się nie udało
   | { ok: true; undo?: HabitArchiveUndo; hiddenFromToday?: boolean }
   | Extract<ActionResult, { ok: false }>
 > {
@@ -842,7 +843,7 @@ export async function setHabitArchived(
 
   const bezZmian = (archivedSince(habit, dzis) !== null) === archived;
   if (bezZmian) {
-    // Harmonogram już jest taki (drugi klik albo ponowienie po błędzie niżej)
+    // Harmonogram już jest taki (drugi klik)
   } else if (
     (archived && scheduleOn(habit, addDays(dzis, -1))?.type === "paused") ||
     (!archived && archivedSince(habit, dzis) === dzis)
@@ -875,14 +876,15 @@ export async function setHabitArchived(
   revalidateHabits();
   revalidatePath("/nawyki/archiwum");
 
-  // Po harmonogramie: gdy ten zapis się nie uda, ponowienie tej samej akcji go dokończy
+  // Po harmonogramie: gdy ten zapis się nie uda, nawyk i tak jest przywrócony, tylko widać go też na Dziś
+  let ukryty: boolean | undefined;
   if (ukryj) {
     const { error } = await supabase
       .from("habits")
       .update({ show_on_today: false })
       .eq("id", habitId)
       .eq("user_id", user.id);
-    if (error) return { ok: false, message: BLAD_ZAPISU };
+    ukryty = !error;
   }
   return {
     ok: true,
@@ -895,7 +897,7 @@ export async function setHabitArchived(
             showOnToday: habit.showOnToday,
           },
         }),
-    ...(ukryj ? { hiddenFromToday: true } : {}),
+    ...(ukryty === undefined ? {} : { hiddenFromToday: ukryty }),
   };
 }
 

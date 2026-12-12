@@ -1531,18 +1531,22 @@ describe("setHabitArchived i undoHabitArchive", () => {
     });
   });
 
-  it("błąd zapisu Dziś po przywróceniu: widoki się odświeżają, ponowienie dokańcza", async () => {
+  it("błąd chowania z Dziś po przywróceniu: nawyk jest przywrócony, a „Cofnij” oddaje archiwum", async () => {
     const b = zNawykami(5, { wersje: zArchiwum() });
     b.bledy.add("habits.update");
-    expect(await setHabitArchived(NAWYK, false, { fitToday: true })).toEqual({
-      ok: false,
-      message: BLAD,
-    });
+    const w = await zmien(false, { fitToday: true });
+    expect(w.hiddenFromToday).toBe(false);
+    expect(wersje(b)).toEqual([...PIERWOTNE, ["2026-11-18", "daily"]]);
+    expect(nawyk(b).show_on_today).toBe(true);
     expect(revalidatePath).toHaveBeenCalledWith("/nawyki");
     b.bledy.clear();
-    const w = await zmien(false, { fitToday: true });
-    // Ponowienie zastaje już przywrócony harmonogram, więc nie obiecuje „Cofnij”
-    expect(w).toEqual({ ok: true, hiddenFromToday: true });
+    expect(await undoHabitArchive(NAWYK, w.undo)).toEqual({ ok: true });
+    expect(wersje(b)).toEqual(PIERWOTNE);
+  });
+
+  it("drugie „Przywróć” przy pełnej liście chowa z Dziś, ale nie obiecuje „Cofnij”", async () => {
+    const b = zNawykami(5);
+    expect(await zmien(false, { fitToday: true })).toEqual({ ok: true, hiddenFromToday: true });
     expect(nawyk(b).show_on_today).toBe(false);
   });
 });

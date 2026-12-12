@@ -1024,7 +1024,26 @@ describe("TodayView — nawyki w blokach", () => {
     await userEvent.keyboard("{Escape}");
     await userEvent.click(within(plan()).getByRole("button", { name: /^Czytanie/ }));
     expect(pole()).toHaveValue("1,5");
+    // Drugi klik w nazwę zamyka okienko, trzeci znów otwiera
+    await userEvent.click(within(plan()).getByRole("button", { name: /^Czytanie/ }));
+    expect(screen.queryByRole("textbox", { name: "Zrobiona ilość" })).toBeNull();
+    await userEvent.click(within(plan()).getByRole("button", { name: /^Czytanie/ }));
+    expect(pole()).toHaveValue("1,5");
     expect(setHabitCheck).not.toHaveBeenCalled();
     expect(setHabitProgress).not.toHaveBeenCalled();
+  });
+
+  it("stare „Ponów” zadania nic nie robi, gdy zadanie kliknięto później", async () => {
+    toggleTask.mockResolvedValueOnce({ ok: false }).mockResolvedValue({ ok: true });
+    const d = zNawykiem();
+    d.tasks = [zadanie("t-a", "ru", "2026-11-17", "Śniadanie", false, 1)];
+    render(<TodayView data={d} name="Mejson" />);
+    await userEvent.click(screen.getByRole("button", { name: "Odhacz: Śniadanie" }));
+    const ponow = toast.error.mock.calls.at(-1)![1].action.onClick as () => void;
+    await userEvent.click(await screen.findByRole("button", { name: "Odhacz: Śniadanie" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Odznacz: Śniadanie" }));
+    await act(async () => ponow());
+    expect(toggleTask).toHaveBeenCalledTimes(3);
+    expect(screen.getByRole("button", { name: "Odhacz: Śniadanie" })).toBeInTheDocument();
   });
 });

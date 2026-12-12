@@ -103,6 +103,29 @@ describe("archiwum nawyków", () => {
     await przywroc("Medytacja");
     expect(toast.error).toHaveBeenCalledWith("Nie wyszło.");
     expect(wiersz("Medytacja")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Przywróć „Medytacja”" })).toHaveFocus();
+  });
+
+  it("pełna lista na Dziś: toast mówi, czy nawyk został schowany, czy dalej tam jest", async () => {
+    akcje.setHabitArchived.mockResolvedValueOnce({ ok: true, hiddenFromToday: true }).mockResolvedValueOnce({ ok: true, hiddenFromToday: false });
+    render(<HabitsArchive data={dane()} plan="free" />);
+    await przywroc("Medytacja");
+    expect(toast.mock.lastCall![0]).toMatch(/Nie pokazujemy go na Dziś/);
+    await przywroc("Ćwiczenia");
+    expect(toast.mock.lastCall![0]).toMatch(/Widać go też na Dziś/);
+  });
+
+  it("dwa szybkie przywrócenia przy jednym wolnym miejscu: drugie otwiera okno limitu", async () => {
+    const limit = vi.fn();
+    window.addEventListener(LIMIT_EVENT, limit);
+    akcje.setHabitArchived.mockReturnValue(new Promise(() => {}));
+    render(<HabitsArchive data={dane(9)} plan="free" />);
+    await przywroc("Medytacja");
+    await przywroc("Ćwiczenia");
+    expect(akcje.setHabitArchived).toHaveBeenCalledOnce();
+    expect(limit).toHaveBeenCalledOnce();
+    expect(wiersz("Ćwiczenia")).toBeInTheDocument();
+    window.removeEventListener(LIMIT_EVENT, limit);
   });
 
   it("pełny limit Free otwiera okno limitu i nic nie zmienia; Pro przywraca", async () => {
@@ -116,6 +139,7 @@ describe("archiwum nawyków", () => {
 
     rerender(<HabitsArchive data={dane(10)} plan="pro" />);
     expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(karta("Aktywne nawyki")).toHaveTextContent("bez limitu w Pro");
     await przywroc("Medytacja");
     expect(akcje.setHabitArchived).toHaveBeenCalledOnce();
     window.removeEventListener(LIMIT_EVENT, limit);

@@ -185,6 +185,8 @@ export function DayFlow({
   const godz = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, clock);
   // „X razy w tygodniu” ponad cel zmienia miejsce po kliknięciu (znika z bloku albo do niego wraca): fokus zostaje w tabeli
   const lista = useRef<HTMLOListElement>(null);
+  // Czy przy wciśnięciu myszy na nazwie nawyku jego okienko ilości było otwarte
+  const okienkoOtwarte = useRef(false);
   const odhaczNawyk = (habitId: string, date: IsoDate, qty?: number) => {
     onToggleHabit(habitId, date, qty);
     window.setTimeout(() => {
@@ -369,10 +371,18 @@ export function DayFlow({
               <button
                 type="button"
                 aria-expanded={rozw ? otw : undefined}
+                onPointerDown={(e) => {
+                  okienkoOtwarte.current =
+                    e.currentTarget.closest("li")?.querySelector('[data-pole-nawyku][aria-expanded="true"]') != null;
+                }}
                 onClick={(e) => {
-                  // Nazwa nawyku działa jak jego pole (ilościowy: otwiera okienko)
-                  if (nawyk) e.currentTarget.closest("li")?.querySelector<HTMLButtonElement>("[data-pole-nawyku]")?.click();
-                  else if (rozw) setOtwarty(otw ? null : r.key);
+                  // Nazwa nawyku działa jak jego pole (ilościowy: otwiera okienko). Otwarte okienko zamknęło już samo
+                  // wciśnięcie myszy poza nim, więc klik pola otworzyłby je od nowa
+                  const otwarte = okienkoOtwarte.current;
+                  okienkoOtwarte.current = false;
+                  if (nawyk) {
+                    if (!otwarte) e.currentTarget.closest("li")?.querySelector<HTMLButtonElement>("[data-pole-nawyku]")?.click();
+                  } else if (rozw) setOtwarty(otw ? null : r.key);
                 }}
                 className={cn(
                   "flex min-w-0 cursor-default items-center gap-2.5 border-0 bg-transparent p-0 text-left outline-none focus-visible:shadow-focus",

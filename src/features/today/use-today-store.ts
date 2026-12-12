@@ -32,6 +32,8 @@ export function useTodayStore(initial: TodayData) {
     oczekujace: [],
   });
   const licznik = useRef(0);
+  // Numer ostatniej zmiany pozycji: „Ponów” ze starszego toastu nie przywraca wyboru, który już zmieniono
+  const ostatnie = useRef(new Map<string, number>());
   // Najnowsze dane serwera: „Ponów” z toastu może przyjść po router.refresh, a domknięcie trzyma starsze
   const aktualne = useRef(initial);
   useEffect(() => {
@@ -53,10 +55,12 @@ export function useTodayStore(initial: TodayData) {
       // Co zrobić po udanym „Ponów” (toast z „Cofnij” itp.); wołający robi to sam po udanym pierwszym razie
       poPonowieniu?: () => void,
       // powtarzalna: zmianę można nałożyć drugi raz bez skutku, więc wchodzi też do nowszych danych serwera
-      // (inaczej przepada, gdy dane z wcześniejszego zapisu przyszły w trakcie tego); ponow: własne „Ponów”
-      { powtarzalna = false, ponow, pozycja }: { powtarzalna?: boolean; ponow?: () => void; pozycja?: string } = {},
+      // (inaczej przepada, gdy dane z wcześniejszego zapisu przyszły w trakcie tego); ponow: własne „Ponów”;
+      // aktualne = false, gdy tę pozycję kliknięto później i starego wyboru nie wolno już zapisać
+      { powtarzalna = false, ponow, pozycja }: { powtarzalna?: boolean; ponow?: (aktualne: boolean) => void; pozycja?: string } = {},
     ): Promise<boolean> {
       const id = ++licznik.current;
+      if (pozycja) ostatnie.current.set(pozycja, id);
       const zrodlo = aktualne.current;
       setStan((s) => ({
         ...s,
@@ -86,9 +90,12 @@ export function useTodayStore(initial: TodayData) {
         toast.error(BLAD_ZAPISU, {
           action: {
             label: "Ponów",
-            onClick:
-              ponow ??
-              (() => void zastosuj(zmiana, akcja, poPonowieniu, { powtarzalna, pozycja }).then((ok) => ok && poPonowieniu?.())),
+            onClick: () => {
+              const najnowsza = !pozycja || ostatnie.current.get(pozycja) === id;
+              if (ponow) ponow(najnowsza);
+              else if (najnowsza)
+                void zastosuj(zmiana, akcja, poPonowieniu, { powtarzalna, pozycja }).then((ok) => ok && poPonowieniu?.());
+            },
           },
         });
       }
@@ -104,22 +111,14 @@ export function useTodayStore(initial: TodayData) {
 
   // Odhaczenia nawyków: zapisy jednego dnia idą po kolei, wygrywa ostatni wybór
   const kolejka = useRef<KolejkaDni>(new Map());
-  // Numer ostatniego wyboru dla nawyk|dzień: „Ponów” ze starszego toastu nie przywraca wyboru, który już zmieniono
-  const ostatnie = useRef(new Map<string, number>());
 
-  // true = zapisane albo zastąpione nowszym wyborem tego dnia. ponow: własne „Ponów”;
-  // aktualne = false, gdy ten dzień nawyku kliknięto później i starego wyboru nie wolno już zapisać
+  // true = zapisane albo zastąpione nowszym wyborem tego dnia; ponow jak w applyOptimistic
   async function saveHabit(
     habitId: string,
     date: IsoDate,
     value: DayValue,
-    ponow: (aktualne: boolean) => void = (aktualne) => {
-      if (aktualne) void saveHabit(habitId, date, value);
-    },
+    ponow?: (aktualne: boolean) => void,
   ): Promise<boolean> {
-    const klucz = `${habitId}|${date}`;
-    const nr = (ostatnie.current.get(klucz) ?? 0) + 1;
-    ostatnie.current.set(klucz, nr);
     let zastapiony = false;
     const udane = await applyOptimistic(
       (d) => ({ ...d, ...nalozZmiane({ checks: d.checks, progress: d.progress ?? [] }, { ...value, habitId, date }) }),
@@ -129,11 +128,7 @@ export function useTodayStore(initial: TodayData) {
         return wynik;
       },
       undefined,
-      {
-        powtarzalna: true,
-        pozycja: klucz,
-        ponow: () => ponow(ostatnie.current.get(klucz) === nr),
-      },
+      { powtarzalna: true, pozycja: `${habitId}|${date}`, ponow },
     );
     return udane || zastapiony;
   }

@@ -181,6 +181,15 @@ describe("loadHabitsPage", () => {
     expect(t.habit_checks.range).toHaveBeenCalledTimes(2);
   });
 
+  it("scala ilości z dwóch stron", async () => {
+    const t = tabele();
+    const strona1 = Array.from({ length: 1000 }, (_, i) => ({ habit_id: NAWYK, date: `d${i}`, qty: 1 }));
+    t.habit_progress = fakeTable({ pages: [strona1, [{ habit_id: NAWYK, date: "d1000", qty: 2 }]] });
+    const w = await loadHabitsPage(klient(t), "u1");
+    expect(w.progress).toHaveLength(1001);
+    expect(t.habit_progress.range.mock.calls).toEqual([[0, 999], [1000, 1999]]);
+  });
+
   it("ilości z 7 dni mają daty", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-11-18T10:00:00Z"));
@@ -270,6 +279,23 @@ describe("loadHabitDetail", () => {
     expect(w?.habits[0].links.map((l) => l.blockId)).toEqual(["b1", "b2"]);
     expect(w?.series.map((s) => s.id)).toEqual(["b2"]);
     expect(w?.todayCount).toBe(2);
+    // Wersje otwartego nawyku osobnym zapytaniem, żeby cudze wiersze nie zjadły limitu 1000
+    expect(t.habit_schedules.eq).toHaveBeenCalledWith("habit_id", NAWYK);
+  });
+
+  it("todayCount pomija nawyk, którego dzisiejsza wersja to przerwa", async () => {
+    const t = tabele();
+    t.habits = fakeTable({ single: { id: NAWYK, name: "Czytanie", created_at: "" }, data: [{ id: "x" }, { id: "y" }] });
+    // Od najnowszej, jak w zapytaniu
+    t.habit_schedules = fakeTable({
+      data: [
+        { habit_id: "x", valid_from: "2026-11-01", schedule_type: "paused" },
+        { habit_id: "y", valid_from: "2026-10-20", schedule_type: "daily" },
+        { habit_id: "y", valid_from: "2026-10-10", schedule_type: "paused" },
+        { habit_id: "x", valid_from: "2026-10-01", schedule_type: "daily" },
+      ],
+    });
+    expect((await loadHabitDetail(klient(t), "u1", NAWYK))?.todayCount).toBe(1);
   });
 
   it("nawyk ilościowy: ilości z całej historii", async () => {

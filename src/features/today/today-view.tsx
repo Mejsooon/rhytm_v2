@@ -405,7 +405,7 @@ export function TodayView({
       (d) => ({ ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, done } : t)) }),
       () => toggleTask({ id, done }),
       undefined,
-      { powtarzalna: true, pozycja: id, ponow: ponow && (() => ponow(true)) },
+      { powtarzalna: true, pozycja: id, ponow },
     );
   }
 
