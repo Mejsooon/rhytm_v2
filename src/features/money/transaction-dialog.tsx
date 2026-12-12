@@ -16,7 +16,8 @@ import { CHIP } from "@/features/today/move-dialog";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { addTransaction, deleteTransactions, updateTransaction, type TxInput } from "./actions";
-import { categoryLimit, dzienMies, formatZl, parseAmount, wMiesiacu, type Account, type MoneyData, type Tx } from "./model";
+import { CategoryDialog } from "./category-dialog";
+import { categoryLimit, dzienMies, formatZl, parseAmount, wMiesiacu, type Account, type Category, type MoneyData, type Tx } from "./model";
 import { addSubscription, undoAddSubscription } from "./subscription-actions";
 import { subsTotals } from "./subscriptions";
 
@@ -36,7 +37,6 @@ export function TransactionDialog({
   categoryId,
   onClose,
   onSaved,
-  onNewCategory,
 }: {
   data: MoneyData;
   // Podana transakcja = edycja; korekta salda tu nie trafia
@@ -46,7 +46,6 @@ export function TransactionDialog({
   onClose: () => void;
   // Tylko nowa transakcja: jej id do podświetlenia w tabeli
   onSaved: (id: string) => void;
-  onNewCategory?: () => void;
 }) {
   const zl = (gr: number, dec?: 0 | 2) => formatZl(gr, data.currency, dec);
   const biezacy = data.today.slice(0, 7);
@@ -61,6 +60,11 @@ export function TransactionDialog({
   const [kategoriaId, setKategoriaId] = useState(
     edit?.categoryId ?? categoryId ?? data.categories.find((c) => c.system !== "fixed")?.id ?? null,
   );
+  // Okno „+ Nowa” nad tym oknem i dodana w nim kategoria, zanim ekran się odświeży
+  const [noweOkno, setNoweOkno] = useState(false);
+  const [dodana, setDodana] = useState<Category | null>(null);
+  if (dodana && data.categories.some((c) => c.id === dodana.id)) setDodana(null);
+  const kategorie = data.categories.flatMap((c) => (dodana && c.system === "other" ? [dodana, c] : [c]));
   const [inny, setInny] = useState(edit?.incomeOther ?? false);
   const [kontoId, setKontoId] = useState(edit?.accountId ?? data.defaultAccountId);
   const [wybraneNa, setWybraneNa] = useState(edit?.toAccountId ?? null);
@@ -93,7 +97,7 @@ export function TransactionDialog({
   const miesiac = dzien.slice(0, 7);
   const zamkniety = miesiac < biezacy;
   const rok = miesiac.slice(0, 4) === biezacy.slice(0, 4) ? "" : ` ${miesiac.slice(0, 4)}`;
-  const kategoria = data.categories.find((c) => c.id === kategoriaId);
+  const kategoria = kategorie.find((c) => c.id === kategoriaId);
   const przed =
     data.totals.filter((t) => t.month === miesiac && t.kind === "expense" && t.categoryId === kategoriaId).reduce((a, t) => a + t.total, 0) -
     (edit?.kind === "expense" && edit.categoryId === kategoriaId && edit.date.startsWith(miesiac) ? edit.amount : 0);
@@ -333,7 +337,7 @@ export function TransactionDialog({
               className="contents"
             >
               {(rodzaj === "expense"
-                ? data.categories
+                ? kategorie
                 : [
                     { id: "przychod", name: "Przychód", color: "#15803d" },
                     { id: "inne", name: "Inne", color: "#71717a" },
@@ -345,8 +349,8 @@ export function TransactionDialog({
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            {rodzaj === "expense" && onNewCategory && (
-              <Button type="button" variant="outline" className={cn(CHIP_OKNA, "border-dashed text-[#52525b]")} onClick={onNewCategory}>
+            {rodzaj === "expense" && (
+              <Button type="button" variant="outline" className={cn(CHIP_OKNA, "border-dashed text-[#52525b]")} onClick={() => setNoweOkno(true)}>
                 + Nowa
               </Button>
             )}
@@ -483,6 +487,17 @@ export function TransactionDialog({
                   : `Zostanie ${zl((limit ?? 0) - po)} ${zamkniety ? "poniżej limitu" : "do końca miesiąca"}.`}
           </span>
         </div>
+      )}
+
+      {noweOkno && (
+        <CategoryDialog
+          data={data}
+          onClose={() => setNoweOkno(false)}
+          onSaved={(c) => {
+            setDodana(c);
+            setKategoriaId(c.id);
+          }}
+        />
       )}
     </SportDialog>
   );

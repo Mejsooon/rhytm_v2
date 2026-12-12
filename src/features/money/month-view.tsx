@@ -13,9 +13,11 @@ import { SEG } from "@/features/sport/sport-filters";
 import { nazwaMiesiaca } from "@/features/sport/stats-model";
 import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
+import { AccountDialog } from "./account-dialog";
 import { Budgets } from "./budgets";
+import { CategoryDialog } from "./category-dialog";
 import { DailyChart } from "./daily-chart";
-import { monthLead, monthReadout, monthStats, poprzedni, type MoneyData, type Tx } from "./model";
+import { monthLead, monthReadout, monthStats, poprzedni, type Account, type Category, type MoneyData, type Tx } from "./model";
 import { MonthSide } from "./month-side";
 import { MoneyReadouts, ViewSwitch } from "./readouts";
 import { TransactionDialog } from "./transaction-dialog";
@@ -37,9 +39,14 @@ export function MonthView({ data }: { data: MoneyData }) {
     setMiesiacFiltra(data.month);
     ustawFiltr(BEZ_FILTRA);
   }
+  // Usunięta kategoria znika też z filtra, na stałe: „Cofnij” przywraca ją już bez filtra
+  if (filtr.categoryId !== null && !data.categories.some((c) => c.id === filtr.categoryId)) ustawFiltr({ ...filtr, categoryId: null });
   const [nowa, setNowa] = useState<string | null>(null);
   // Okno transakcji: bez `edit` nowa
   const [okno, setOkno] = useState<{ edit?: Tx } | null>(null);
+  // Okna konta i kategorii: bez `account` i `category` nowe
+  const [konto, setKonto] = useState<{ account?: Account } | null>(null);
+  const [kategoria, setKategoria] = useState<{ category?: Category } | null>(null);
 
   // Strzałki: wstecz do pierwszego miesiąca z danymi, w przód do bieżącego; na krańcu zostaje zablokowany przycisk
   const wstecz = data.month > data.firstMonth ? poprzedni(data.month) : null;
@@ -118,6 +125,8 @@ export function MonthView({ data }: { data: MoneyData }) {
                 selected={filtr.categoryId}
                 // Kategorie mają tylko wydatki, więc wybór przełącza też zakładkę tabeli
                 onSelect={(categoryId) => ustawFiltr({ ...filtr, categoryId, kind: categoryId === null ? filtr.kind : "expense" })}
+                onEditCategory={(category) => setKategoria({ category })}
+                onAddCategory={() => setKategoria({})}
               />
             </div>
             <div className={cn("[animation-delay:160ms]", WEJSCIE)}>
@@ -131,13 +140,15 @@ export function MonthView({ data }: { data: MoneyData }) {
               />
             </div>
           </div>
-          <MonthSide data={data} stats={s} />
+          <MonthSide data={data} stats={s} onOpenAccount={(account) => setKonto({ account })} onAddAccount={() => setKonto({})} />
         </div>
       </div>
 
       {okno && (
         <TransactionDialog data={data} edit={okno.edit} categoryId={filtr.categoryId ?? undefined} onClose={() => setOkno(null)} onSaved={setNowa} />
       )}
+      {konto && <AccountDialog data={data} account={konto.account} onClose={() => setKonto(null)} onCorrection={setNowa} />}
+      {kategoria && <CategoryDialog data={data} category={kategoria.category} onClose={() => setKategoria(null)} />}
     </div>
   );
 }

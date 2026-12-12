@@ -74,6 +74,7 @@ export function SportDialog({
   description,
   mono = false,
   wide = false,
+  narrow = false,
   alert = false,
   closable = !alert,
   cancelLabel = "Anuluj",
@@ -81,6 +82,7 @@ export function SportDialog({
   info,
   actions,
   onClose,
+  onCancel = onClose,
   children,
 }: {
   title: string;
@@ -88,6 +90,8 @@ export function SportDialog({
   // Opis z datą i godziną cyframi mono
   mono?: boolean;
   wide?: boolean;
+  // .dlg.sm2 ze zwykłą treścią
+  narrow?: boolean;
   // Krótkie pytanie o potwierdzenie (.dlg.sm2): bez treści, × tylko na życzenie
   alert?: boolean;
   closable?: boolean;
@@ -98,6 +102,8 @@ export function SportDialog({
   info?: ReactNode;
   actions: ReactNode;
   onClose: () => void;
+  // Lewy przycisk stopki, gdy ma tylko wrócić do poprzedniego kroku
+  onCancel?: () => void;
   children?: ReactNode;
 }) {
   // Okno nie ma własnego przycisku otwierającego, więc fokus wraca do elementu sprzed otwarcia
@@ -107,6 +113,10 @@ export function SportDialog({
       <DialogContent
         {...(alert && { role: "alertdialog" })}
         showCloseButton={closable}
+        onInteractOutside={(e) => {
+          // Klik w toast („Cofnij” po zapisie okna wyżej) nie zamyka okna z wpisanymi danymi
+          if ((e.target as Element | null)?.closest("[data-sonner-toaster]")) e.preventDefault();
+        }}
         onOpenAutoFocus={() => {
           // Okno otwarte z menu: pozycja menu zaraz znika, więc fokus wraca do przycisku tego menu
           const menu = document.activeElement?.closest("[role=menu]");
@@ -118,7 +128,7 @@ export function SportDialog({
         }}
         className={cn(
           "flex max-h-[calc(100vh-48px)] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none",
-          alert ? "w-[min(440px,calc(100vw-32px))]" : wide ? "w-[min(680px,calc(100vw-32px))]" : "w-[min(540px,calc(100vw-32px))]",
+          alert || narrow ? "w-[min(440px,calc(100vw-32px))]" : wide ? "w-[min(680px,calc(100vw-32px))]" : "w-[min(540px,calc(100vw-32px))]",
         )}
       >
         <div className="flex-none px-5 pt-5 pb-1">
@@ -130,7 +140,7 @@ export function SportDialog({
         {children && <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-5 py-3.5">{children}</div>}
         <div className={cn("flex flex-none flex-wrap items-center justify-end gap-2 border-t border-black/[.07] px-5 py-3.5", alert && "mt-3")}>
           {info}
-          <Button variant="outline" className={BTN} disabled={pending} onClick={onClose}>
+          <Button variant="outline" className={BTN} disabled={pending} onClick={onCancel}>
             {cancelLabel}
           </Button>
           {actions}
@@ -253,6 +263,7 @@ export function SwitchRow({
   hint,
   checked,
   disabled = false,
+  end = false,
   onChange,
 }: {
   label: string;
@@ -260,11 +271,18 @@ export function SwitchRow({
   checked: boolean;
   // Zablokowany zostaje w kolejności Tab, żeby czytnik ekranu odczytał z `hint`, dlaczego
   disabled?: boolean;
+  // Przełącznik po prawej (CMMoneyAccount)
+  end?: boolean;
   onChange: (v: boolean) => void;
 }) {
   const opis = useId();
   return (
-    <label className="flex w-full flex-none cursor-pointer items-center gap-2.5 rounded-[12px] border border-[#f0f0f2] bg-white px-3 py-2.5 hover:bg-[#fafafa] has-aria-disabled:cursor-not-allowed">
+    <label
+      className={cn(
+        "flex w-full flex-none cursor-pointer items-center gap-2.5 rounded-[12px] border border-[#f0f0f2] bg-white px-3 py-2.5 hover:bg-[#fafafa] has-aria-disabled:cursor-not-allowed",
+        end && "flex-row-reverse justify-between",
+      )}
+    >
       <Switch
         checked={checked}
         aria-disabled={disabled || undefined}
