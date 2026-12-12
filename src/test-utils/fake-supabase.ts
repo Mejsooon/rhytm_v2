@@ -25,6 +25,7 @@ export function fakeTable(
     "is",
     "not",
     "in",
+    "gt",
     "gte",
     "lte",
     "lt",

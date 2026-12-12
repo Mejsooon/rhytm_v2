@@ -131,15 +131,24 @@ export async function loadSubscriptions(
   return { pageId: strona.id, blockId: blok.id, hidden: strona.hidden, fields, rows, subs: readSubscriptions(fields, rows, today, timezone) };
 }
 
-export function readSubscriptions(fields: PageField[], rows: SubscriptionRow[], today: IsoDate, timezone: string): Subscription[] {
+// Pola modułu po roli; szuka ich tak samo odczyt i zapis subskrypcji
+export function subscriptionFields(fields: PageField[]) {
   // Kolumny modułu mają config.system; własne kolumny użytkownika tego samego typu nie mogą ich podmienić
   const pole = (type: FieldType) =>
     fields.find((f) => f.type === type && f.config.system) ?? fields.find((f) => f.type === type);
-  const tytul = fields.find((f) => f.isTitle);
-  const kwota = pole("recurring");
   const odnowienie = pole("renewal");
-  // Kategoria nie jest kolumną stałą: poznajemy ją po nazwie, a po zmianie nazwy to pierwszy Select
-  const kategoria = fields.find((f) => f.type === "select" && f.name === "Kategoria") ?? pole("select");
+  return {
+    tytul: fields.find((f) => f.isTitle),
+    kwota: pole("recurring"),
+    odnowienie,
+    // Kategoria nie jest kolumną stałą: poznajemy ją po nazwie, a po zmianie nazwy to pierwszy Select
+    kategoria: fields.find((f) => f.type === "select" && f.name === "Kategoria") ?? pole("select"),
+    aktywna: fields.find((f) => f.type === "checkbox" && f.id === odnowienie?.config.active_field_id),
+  };
+}
+
+export function readSubscriptions(fields: PageField[], rows: SubscriptionRow[], today: IsoDate, timezone: string): Subscription[] {
+  const { tytul, kwota, odnowienie, kategoria } = subscriptionFields(fields);
 
   return rows
     .filter((r) => r.deletedAt === null)
