@@ -1,5 +1,13 @@
 // Teksty nawyków dokładnie jak w makietach (Habits, HabitDetail, MHabits)
-import type { ScheduleVersion } from "./model";
+import type { IsoDate } from "@/components/controls/calendar-math";
+import {
+  archivedSince,
+  longestStreak,
+  totalChecks,
+  type Checks,
+  type Habit,
+  type ScheduleVersion,
+} from "./model";
 
 // Skróty dni tygodnia: indeks 0 = pn (1) … 6 = nd (7)
 const SKROTY_DNI = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"];
@@ -28,4 +36,25 @@ export function streakLabel(streak: {
 }): string {
   if (streak.unit === "weeks") return `${streak.value} tyg.`;
   return streak.value === 1 ? "1 dzień" : `${streak.value} dni`;
+}
+
+// Nawyki z archiwum dla okna nowego nawyku: „78 odhaczeń, najdłuższa seria 19 dni”
+export function archivedChoices(
+  habits: Habit[],
+  checks: Checks,
+  today: IsoDate,
+  weekStart: "mon" | "sun",
+): { id: string; name: string; note: string }[] {
+  return habits
+    .filter((h) => archivedSince(h, today) !== null)
+    .map((h) => {
+      const ile = totalChecks(h.id, checks);
+      const kilka = [2, 3, 4].includes(ile % 10) && ![12, 13, 14].includes(ile % 100);
+      const odhaczenia = ile === 1 ? "odhaczenie" : kilka ? "odhaczenia" : "odhaczeń";
+      return {
+        id: h.id,
+        name: h.name,
+        note: `${ile} ${odhaczenia}, najdłuższa seria ${streakLabel(longestStreak(h, checks, today, weekStart))}`,
+      };
+    });
 }

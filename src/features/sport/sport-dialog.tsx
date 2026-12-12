@@ -234,10 +234,22 @@ export const trudnoscSlownie = (n: number | null) =>
   n === null ? "wybierz" : n <= 3 ? "lekko" : n <= 6 ? "umiarkowanie" : n <= 8 ? "ciężko" : "maksymalnie";
 
 // .swrow: klik w całą kartę przełącza
-export function SwitchRow({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (v: boolean) => void }) {
+export function SwitchRow({
+  label,
+  hint,
+  checked,
+  disabled = false,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
-    <label className="flex w-full flex-none cursor-pointer items-center gap-2.5 rounded-[12px] border border-[#f0f0f2] bg-white px-3 py-2.5 hover:bg-[#fafafa]">
-      <Switch checked={checked} onCheckedChange={onChange} aria-label={label} />
+    <label className="flex w-full flex-none cursor-pointer items-center gap-2.5 rounded-[12px] border border-[#f0f0f2] bg-white px-3 py-2.5 hover:bg-[#fafafa] has-disabled:cursor-not-allowed">
+      <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} aria-label={label} />
       <span>
         <b className="block text-[13px] leading-5 font-medium">{label}</b>
         <span className="block text-xs leading-4 text-[#71717a]">{hint}</span>

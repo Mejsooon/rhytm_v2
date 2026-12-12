@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  goalText,
   nightTitle,
   sleepMinutes,
   sleepStats,
@@ -16,21 +15,6 @@ describe("sleepMinutes", () => {
     expect(sleepMinutes("00:30", "07:00")).toBe(390);
     expect(sleepMinutes("23:48", "07:00")).toBe(432);
     expect(sleepMinutes("07:00", "07:00")).toBeNull();
-  });
-});
-
-describe("goalText", () => {
-  it("poniżej celu", () => {
-    expect(goalText(432, 480)).toBe("90% celu 8:00 · brakuje 48 min");
-  });
-
-  it("cel ≤ 0: sam czas snu, bez procentów", () => {
-    expect(goalText(432, 0)).toBe("7:12");
-    expect(goalText(432, -30)).toBe("7:12");
-  });
-
-  it("cel osiągnięty albo przekroczony", () => {
-    expect(goalText(480, 480)).toBe("100% celu 8:00 · powyżej celu");
   });
 });
 

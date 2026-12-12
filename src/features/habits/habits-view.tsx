@@ -23,7 +23,7 @@ import { archivedSince, dayStats, habitsKpis, isPlanned, type Habit } from "./mo
 import { addDays } from "@/features/calendar/view-range";
 import { averageSleep, sleepMinutes } from "./sleep";
 import { SleepDialog } from "./sleep-dialog";
-import { formatDuration } from "./text";
+import { archivedChoices, formatDuration } from "./text";
 import { useHabitsStore } from "./use-habits-store";
 import { showLimit } from "@/features/plan/limits";
 import { cn } from "@/lib/utils";
@@ -340,6 +340,8 @@ export function HabitsView({
           weekStart={data.weekStart}
           clock={data.clock}
           today={data.today}
+          series={data.series}
+          archived={[]}
           naDzisTeraz={aktywne.filter((h) => h.showOnToday && h.id !== edytowany).length}
         />
       )}
@@ -364,6 +366,8 @@ export function HabitsView({
         weekStart={data.weekStart}
         clock={data.clock}
         today={data.today}
+        series={data.series}
+        archived={archivedChoices(data.habits, checks, data.today, data.weekStart)}
         naDzisTeraz={aktywne.filter((h) => h.showOnToday).length}
       />
       {otwarteOkno?.rodzaj === "sen" && (
@@ -376,7 +380,6 @@ export function HabitsView({
           logs={data.sleepLogs}
           goalMin={data.sleepGoalMin}
           clock={data.clock}
-          weekStart={data.weekStart}
           today={data.today}
         />
       )}

@@ -2,378 +2,216 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createHabit, updateHabit } = vi.hoisted(() => ({
+const akcje = vi.hoisted(() => ({
   createHabit: vi.fn(),
+  deleteHabit: vi.fn(),
   updateHabit: vi.fn(),
+  undoHabitEdit: vi.fn(),
+  setHabitArchived: vi.fn(),
+  undoHabitArchive: vi.fn(),
 }));
-vi.mock("./actions", () => ({ createHabit, updateHabit }));
+const { toast } = vi.hoisted(() => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
+vi.mock("./actions", () => akcje);
+vi.mock("sonner", () => ({ toast }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
+import type { BlockSeries } from "./block-items";
 import { HabitDialog } from "./habit-dialog";
 import type { Habit } from "./model";
 
-function wyrenderuj(habit?: Habit, weekStart: "mon" | "sun" = "mon") {
+const PORANEK: BlockSeries = { id: "b1", title: "Poranna rutyna", startMin: 420, durationMin: 30, color: null, weekdays: [1, 2, 3, 4, 5] };
+const WIECZOR: BlockSeries = { id: "b2", title: "Wieczór", startMin: 1260, durationMin: 60, color: null, weekdays: [1, 2, 3, 4, 5, 6, 7] };
+
+const NAWYK: Habit = {
+  id: "h1",
+  name: "Rozciąganie",
+  remindAt: null,
+  showOnToday: true,
+  createdAt: "",
+  icon: "moon",
+  color: "grafit",
+  links: [{ blockId: "b1", from: "2026-11-01", to: null }],
+  schedules: [{ validFrom: "2026-11-01", type: "weekdays", weekdays: [1, 3, 5], timesPerWeek: null }],
+};
+
+function wyrenderuj(props: Partial<Parameters<typeof HabitDialog>[0]> = {}) {
   const onOpenChange = vi.fn();
   render(
     <HabitDialog
       open
       onOpenChange={onOpenChange}
-      habit={habit}
-      weekStart={weekStart}
+      weekStart="mon"
       clock="24"
       today="2026-11-17"
+      series={[PORANEK, WIECZOR]}
+      archived={[]}
+      naDzisTeraz={0}
+      {...props}
     />,
   );
-  return { onOpenChange };
+  return { onOpenChange, u: userEvent.setup() };
 }
+// „Cofnij” z ostatniego toastu
+const cofnij = () => toast.mock.lastCall?.[1].action.onClick();
 
-const NAWYK: Habit = {
-  id: "h1",
-  name: "Rozciąganie",
-  remindAt: "20:30",
-  showOnToday: false,
-  createdAt: "",
-  icon: "act",
-  color: "szalwia",
-  links: [],
-  schedules: [
-    {
-      validFrom: "2026-10-01",
-      type: "daily",
-      weekdays: [],
-      timesPerWeek: null,
-    },
-    {
-      validFrom: "2026-11-01",
-      type: "weekdays",
-      weekdays: [1, 3, 5],
-      timesPerWeek: null,
-    },
-    // przyszła wersja nie obowiązuje dziś
-    {
-      validFrom: "2026-12-01",
-      type: "times_per_week",
-      weekdays: [],
-      timesPerWeek: 2,
-    },
-  ],
-};
-
-beforeEach(() => vi.clearAllMocks());
-
-describe("HabitDialog", () => {
-  it("„Anuluj” w stopce bez ramki (ghost), na telefonie 44 px", () => {
-    wyrenderuj();
-    const anuluj = screen.getByRole("button", { name: "Anuluj" });
-    expect(anuluj).toHaveClass("border-transparent", "bg-transparent", "hover:bg-accent");
-    expect(anuluj.className).not.toContain("border-input");
-  });
-
-  it("dni tygodnia jak w makiecie: 36 px, promień 10 px, wybrany jak przycisk główny, na telefonie 44 px", async () => {
-    const u = userEvent.setup();
-    wyrenderuj();
-    await u.click(screen.getByRole("radio", { name: "Wybrane dni" }));
-    await u.click(screen.getByRole("button", { name: "poniedziałek" }));
-    const pn = screen.getByRole("button", { name: "poniedziałek" });
-    const wt = screen.getByRole("button", { name: "wtorek" });
-    for (const b of [pn, wt]) {
-      expect(b).toHaveClass(
-        "size-9",
-        "rounded-md",
-        "text-[13px]",
-        "font-medium",
-        "focus-visible:shadow-focus",
-      );
-    }
-    expect(pn).toHaveClass("border-primary", "bg-primary", "text-primary-foreground");
-    expect(wt).toHaveClass("border-input", "bg-white", "text-soft-foreground", "shadow-xs");
-    expect(wt.className).not.toContain("text-white");
-    // 7 × 44 px + 6 × 4 px mieści się w jednym rzędzie na 390 px
-  });
-
-  it("zdanie pod harmonogramem jako podpowiedź (.hint), nie mono", () => {
-    wyrenderuj();
-    const zdanie = screen.getByText("Codziennie. Seria liczona w dniach.");
-    expect(zdanie).toHaveClass("text-xs", "font-normal", "text-muted-foreground");
-    expect(zdanie).not.toHaveClass("font-mono");
-  });
-
-  it("tryb nowy: tytuł, przycisk i zdanie dla Codziennie", () => {
-    wyrenderuj();
-    expect(
-      screen.getByRole("dialog", { name: "Nowy nawyk" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Dodaj nawyk" })).toBeDisabled();
-    expect(
-      screen.getByText("Codziennie. Seria liczona w dniach."),
-    ).toBeInTheDocument();
-  });
-
-  it("bez nazwy zapis jest zablokowany, z nazwą — dostępny", async () => {
-    const u = userEvent.setup();
-    wyrenderuj();
-    await u.type(screen.getByLabelText("Nazwa"), "   ");
-    expect(screen.getByRole("button", { name: "Dodaj nawyk" })).toBeDisabled();
-    await u.type(screen.getByLabelText("Nazwa"), "Woda");
-    expect(screen.getByRole("button", { name: "Dodaj nawyk" })).toBeEnabled();
-  });
-
-  it("Wybrane dni: zdanie z listą dni, 0 dni blokuje zapis, 7 dni to Codziennie", async () => {
-    const u = userEvent.setup();
-    wyrenderuj();
-    await u.type(screen.getByLabelText("Nazwa"), "Woda");
-    await u.click(screen.getByRole("radio", { name: "Wybrane dni" }));
-    // zero dni
-    expect(screen.getByRole("button", { name: "Dodaj nawyk" })).toBeDisabled();
-    await u.click(screen.getByRole("button", { name: "poniedziałek" }));
-    await u.click(screen.getByRole("button", { name: "środa" }));
-    expect(
-      screen.getByText("pn, śr. Pozostałe dni nie psują serii."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Dodaj nawyk" })).toBeEnabled();
-    for (const d of ["wtorek", "czwartek", "piątek", "sobota", "niedziela"]) {
-      await u.click(screen.getByRole("button", { name: d }));
-    }
-    expect(
-      screen.getByText("Wszystkie dni, czyli to samo co „Codziennie”."),
-    ).toBeInTheDocument();
-  });
-
-  it("przyciski dni zaczynają od niedzieli przy week_start = sun", async () => {
-    const u = userEvent.setup();
-    wyrenderuj(undefined, "sun");
-    await u.click(screen.getByRole("radio", { name: "Wybrane dni" }));
-    const nazwy = screen
-      .getAllByRole("button")
-      .map((b) => b.getAttribute("aria-label"))
-      .filter(
-        (n) =>
-          n &&
-          /^(poniedziałek|wtorek|środa|czwartek|piątek|sobota|niedziela)$/.test(
-            n,
-          ),
-      );
-    expect(nazwy).toEqual([
-      "niedziela",
-      "poniedziałek",
-      "wtorek",
-      "środa",
-      "czwartek",
-      "piątek",
-      "sobota",
-    ]);
-  });
-
-  it("X razy w tygodniu: zakres 1–7 i zdanie", async () => {
-    const u = userEvent.setup();
-    wyrenderuj();
-    await u.click(screen.getByRole("radio", { name: "X razy w tygodniu" }));
-    expect(
-      screen.getByText(
-        "3× w tygodniu, dowolne dni. Seria liczona w tygodniach.",
-      ),
-    ).toBeInTheDocument();
-    const mniej = screen.getByRole("button", { name: /Zmniejsz/ });
-    const wiecej = screen.getByRole("button", { name: /Zwiększ/ });
-    for (let i = 0; i < 5; i++) await u.click(mniej);
-    expect(mniej).toBeDisabled();
-    expect(
-      screen.getByText(
-        "1× w tygodniu, dowolne dni. Seria liczona w tygodniach.",
-      ),
-    ).toBeInTheDocument();
-    for (let i = 0; i < 10; i++) await u.click(wiecej);
-    expect(wiecej).toBeDisabled();
-    expect(
-      screen.getByText(
-        "7× w tygodniu, dowolne dni. Seria liczona w tygodniach.",
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("przypomnienie: wyłączony przełącznik blokuje wybór godziny", async () => {
-    const u = userEvent.setup();
-    wyrenderuj();
-    const przelacznik = screen.getByRole("switch", {
-      name: "Przypomnienie push",
-    });
-    const godzina = screen.getByRole("button", {
-      name: "Godzina przypomnienia",
-    });
-    expect(przelacznik).toHaveAttribute("aria-checked", "false");
-    expect(godzina).toBeDisabled();
-    await u.click(przelacznik);
-    expect(godzina).toBeEnabled();
-  });
-
-  it("zapis nowego nawyku woła createHabit z dokładnym HabitInput i zamyka okno", async () => {
-    const u = userEvent.setup();
-    createHabit.mockResolvedValue({ ok: true, id: "n1" });
-    const { onOpenChange } = wyrenderuj();
-    await u.type(screen.getByLabelText("Nazwa"), "  Rozciąganie ");
-    await u.click(screen.getByRole("radio", { name: "Wybrane dni" }));
-    await u.click(screen.getByRole("button", { name: "wtorek" }));
-    await u.click(screen.getByRole("button", { name: "poniedziałek" }));
-    await u.click(screen.getByRole("switch", { name: "Przypomnienie push" }));
-    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
-    await waitFor(() =>
-      expect(createHabit).toHaveBeenCalledWith({
-        name: "Rozciąganie",
-        schedule: { type: "weekdays", weekdays: [1, 2], timesPerWeek: null },
-        remindAt: "20:30",
-        showOnToday: true,
-      }),
-    );
-    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-  });
-
-  it("bez przypomnienia remindAt = null, a Codziennie nie wysyła dni", async () => {
-    const u = userEvent.setup();
-    createHabit.mockResolvedValue({ ok: true, id: "n1" });
-    wyrenderuj();
-    await u.type(screen.getByLabelText("Nazwa"), "Woda");
-    await u.click(
-      screen.getByRole("switch", { name: "Pokazuj na ekranie Dziś" }),
-    );
-    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
-    await waitFor(() =>
-      expect(createHabit).toHaveBeenCalledWith({
-        name: "Woda",
-        schedule: { type: "daily", weekdays: [], timesPerWeek: null },
-        remindAt: null,
-        showOnToday: false,
-      }),
-    );
-  });
-
-  it("błąd zostawia okno otwarte z komunikatem, w trakcie zapisu Anuluj jest zablokowany", async () => {
-    const u = userEvent.setup();
-    let zakoncz!: (v: { ok: false; message: string }) => void;
-    createHabit.mockReturnValue(new Promise((r) => (zakoncz = r)));
-    const { onOpenChange } = wyrenderuj();
-    await u.type(screen.getByLabelText("Nazwa"), "Woda");
-    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
-    expect(screen.getByRole("button", { name: "Anuluj" })).toBeDisabled();
-    await u.keyboard("{Escape}");
-    expect(onOpenChange).not.toHaveBeenCalled();
-    zakoncz({ ok: false, message: "Nie udało się zapisać. Spróbuj ponownie." });
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Nie udało się zapisać. Spróbuj ponownie.",
-    );
-    expect(onOpenChange).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Anuluj" })).toBeEnabled();
-  });
-
-  it("tryb edycji: tytuł, przycisk i wartości z obowiązującej dziś wersji", async () => {
-    const u = userEvent.setup();
-    updateHabit.mockResolvedValue({ ok: true });
-    wyrenderuj(NAWYK);
-    expect(
-      screen.getByRole("dialog", { name: "Edytuj nawyk" }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Nazwa")).toHaveValue("Rozciąganie");
-    expect(screen.getByRole("radio", { name: "Wybrane dni" })).toBeChecked();
-    expect(
-      screen.getByRole("button", { name: "poniedziałek" }),
-    ).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "wtorek" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
-    expect(
-      screen.getByRole("switch", { name: "Przypomnienie push" }),
-    ).toHaveAttribute("aria-checked", "true");
-    expect(
-      screen.getByRole("switch", { name: "Pokazuj na ekranie Dziś" }),
-    ).toHaveAttribute("aria-checked", "false");
-    await u.click(screen.getByRole("button", { name: "Zapisz" }));
-    await waitFor(() =>
-      expect(updateHabit).toHaveBeenCalledWith("h1", {
-        name: "Rozciąganie",
-        schedule: { type: "weekdays", weekdays: [1, 3, 5], timesPerWeek: null },
-        remindAt: "20:30",
-        showOnToday: false,
-      }),
-    );
-  });
-
-  it("tryb edycji bez przypomnienia: przełącznik wyłączony, remindAt = null, bez createHabit", async () => {
-    const u = userEvent.setup();
-    updateHabit.mockResolvedValue({ ok: true });
-    wyrenderuj({ ...NAWYK, remindAt: null });
-    expect(
-      screen.getByRole("switch", { name: "Przypomnienie push" }),
-    ).toHaveAttribute("aria-checked", "false");
-    expect(
-      screen.getByRole("button", { name: "Godzina przypomnienia" }),
-    ).toBeDisabled();
-    await u.click(screen.getByRole("button", { name: "Zapisz" }));
-    await waitFor(() =>
-      expect(updateHabit).toHaveBeenCalledWith(
-        "h1",
-        expect.objectContaining({ remindAt: null }),
-      ),
-    );
-    expect(createHabit).not.toHaveBeenCalled();
-  });
-
-  it("ponowne otwarcie dla innego nawyku pokazuje jego wartości", () => {
-    const inny: Habit = {
-      id: "h2",
-      name: "Czytanie",
-      remindAt: null,
-      showOnToday: true,
-      createdAt: "",
-      icon: "act",
-      color: "szalwia",
-      links: [],
-      schedules: [
-        {
-          validFrom: "2026-11-01",
-          type: "times_per_week",
-          weekdays: [],
-          timesPerWeek: 5,
-        },
-      ],
-    };
-    const props = {
-      onOpenChange: vi.fn(),
-      weekStart: "mon" as const,
-      clock: "24" as const,
-      today: "2026-11-17" as const,
-    };
-    const { rerender } = render(<HabitDialog open habit={NAWYK} {...props} />);
-    expect(screen.getByLabelText("Nazwa")).toHaveValue("Rozciąganie");
-    rerender(<HabitDialog open={false} habit={NAWYK} {...props} />);
-    rerender(<HabitDialog open habit={inny} {...props} />);
-    expect(screen.getByLabelText("Nazwa")).toHaveValue("Czytanie");
-    expect(
-      screen.getByRole("radio", { name: "X razy w tygodniu" }),
-    ).toBeChecked();
-    expect(
-      screen.getByText(
-        "5× w tygodniu, dowolne dni. Seria liczona w tygodniach.",
-      ),
-    ).toBeInTheDocument();
-  });
+beforeEach(() => {
+  vi.clearAllMocks();
+  for (const a of Object.values(akcje)) a.mockResolvedValue({ ok: true });
 });
 
-describe("HabitDialog (Northwind): limit 5 na Dziś", () => {
-  it("przy pełnym Dziś przełącznik się nie włącza, a podpowiedź to wyjaśnia", async () => {
-    render(
-      <HabitDialog
-        open
-        onOpenChange={vi.fn()}
-        habit={NAWYK}
-        weekStart="mon"
-        clock="24"
-        today="2026-11-17"
-        naDzisTeraz={5}
-      />,
-    );
-    const przelacznik = screen.getByRole("switch", { name: "Pokazuj na ekranie Dziś" });
-    expect(przelacznik).toHaveAttribute("aria-checked", "false");
-    await userEvent.click(przelacznik);
-    expect(przelacznik).toHaveAttribute("aria-checked", "false");
-    expect(screen.getByText(/Na Dziś jest już 5 z 5 nawyków/)).toBeInTheDocument();
+describe("HabitDialog", () => {
+  it("pusta nazwa i brak dni blokują zapis z komunikatem", async () => {
+    const { u } = wyrenderuj();
+    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/nazwę/);
+
+    await u.type(screen.getByLabelText(/^Nazwa/), "Woda");
+    await u.click(screen.getByRole("radio", { name: "Wybrane dni" }));
+    for (const d of ["poniedziałek", "wtorek", "środa", "czwartek", "piątek"]) await u.click(screen.getByRole("button", { name: d }));
+    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/dzień/);
+    expect(akcje.createHabit).not.toHaveBeenCalled();
+  });
+
+  it("zła godzina przypomnienia i pusta jednostka blokują zapis", async () => {
+    const { u } = wyrenderuj({ preset: { name: "Woda", icon: "water", color: "lupek" } });
+    const godzina = screen.getByLabelText("Godzina przypomnienia");
+    await u.clear(godzina);
+    await u.type(godzina, "25:00");
+    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
+    expect(godzina).toHaveFocus();
+
+    await u.click(screen.getByRole("switch", { name: "Przypomnienie" }));
+    await u.click(screen.getByRole("radio", { name: "Ilość" }));
+    await u.clear(screen.getByLabelText("Jednostka"));
+    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
+    expect(screen.getByLabelText("Jednostka")).toHaveFocus();
+    expect(akcje.createHabit).not.toHaveBeenCalled();
+  });
+
+  it("dodany nawyk niesie ikonę, kolor, cel i blok, a „Cofnij” go usuwa", async () => {
+    akcje.createHabit.mockResolvedValue({ ok: true, id: "nowy" });
+    const { u, onOpenChange } = wyrenderuj({ preset: { name: "Woda", icon: "water", color: "lupek" } });
+    await u.click(screen.getByRole("radio", { name: "Ilość" }));
+    await u.clear(screen.getByLabelText("Ilość"));
+    await u.type(screen.getByLabelText("Ilość"), "1,5");
+    await u.clear(screen.getByLabelText("Jednostka"));
+    await u.type(screen.getByLabelText("Jednostka"), "l");
+    await u.click(screen.getByRole("radio", { name: /Zadanie w bloku/ }));
+    await u.click(screen.getByRole("radio", { name: /Wieczór/ }));
+    await u.clear(screen.getByLabelText("Godzina przypomnienia"));
+    await u.type(screen.getByLabelText("Godzina przypomnienia"), "7:05");
+    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
+
+    expect(akcje.createHabit).toHaveBeenCalledWith({
+      name: "Woda",
+      schedule: { type: "daily", weekdays: [], timesPerWeek: null },
+      remindAt: "07:05",
+      showOnToday: true,
+      goal: { qty: 1.5, unit: "l" },
+      icon: "water",
+      color: "lupek",
+      blockId: "b2",
+    });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await cofnij();
+    expect(akcje.deleteHabit).toHaveBeenCalledWith("nowy");
+  });
+
+  it("szósty nawyk nie włącza przełącznika Dziś", async () => {
+    const { u } = wyrenderuj({ naDzisTeraz: 5, preset: { name: "Woda", icon: "water", color: "lupek" } });
+    const dzis = screen.getByRole("switch", { name: "Pokazuj na ekranie Dziś" });
+    await u.click(dzis);
+    expect(dzis).not.toBeChecked();
+    expect(screen.getByText(/jest już 5 z 5/)).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
+    expect(akcje.createHabit.mock.calls[0][0].showOnToday).toBe(false);
+  });
+
+  it("nawyk już pokazywany na Dziś można przy pełnej liście wyłączyć i włączyć z powrotem", async () => {
+    const { u } = wyrenderuj({ habit: NAWYK, naDzisTeraz: 6 });
+    const dzis = screen.getByRole("switch", { name: "Pokazuj na ekranie Dziś" });
+    await u.click(dzis);
+    await u.click(dzis);
+    expect(dzis).toBeChecked();
+  });
+
+  it("nazwa z archiwum proponuje przywrócenie, a „Cofnij” oddaje stan sprzed niego", async () => {
+    const undo = { day: "2026-11-17", schedules: [], showOnToday: true };
+    akcje.setHabitArchived.mockResolvedValue({ ok: true, undo, hiddenFromToday: true });
+    const { u, onOpenChange } = wyrenderuj({ archived: [{ id: "a1", name: "Medytacja", note: "78 odhaczeń" }] });
+    await u.type(screen.getByLabelText(/^Nazwa/), " medyTACJA ");
+    await u.click(screen.getByRole("button", { name: "Przywróć z historią" }));
+
+    expect(akcje.setHabitArchived).toHaveBeenCalledWith("a1", false, { fitToday: true });
+    expect(akcje.createHabit).not.toHaveBeenCalled();
+    expect(toast.mock.lastCall?.[0]).toMatch(/na Dziś/);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await cofnij();
+    expect(akcje.undoHabitArchive).toHaveBeenCalledWith("a1", undo);
+  });
+
+  it("edycja startuje z wartości nawyku, nie rusza niezmienionego bloku i daje się cofnąć", async () => {
+    const undo = { input: {} };
+    akcje.updateHabit.mockResolvedValue({ ok: true, undo });
+    const { u } = wyrenderuj({ habit: NAWYK });
+    expect(screen.getByRole("radio", { name: /Poranna rutyna/ })).toBeChecked();
+    await u.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+
+    const [id, dane] = akcje.updateHabit.mock.calls[0];
+    expect(id).toBe("h1");
+    expect(dane).toMatchObject({ icon: "moon", color: "grafit", remindAt: null, schedule: { type: "weekdays", weekdays: [1, 3, 5] } });
+    expect(dane.blockId).toBeUndefined();
+    await cofnij();
+    expect(akcje.undoHabitEdit).toHaveBeenCalledWith("h1", undo);
+  });
+
+  it("odłączenie od bloku wysyła blockId null", async () => {
+    const { u } = wyrenderuj({ habit: NAWYK });
+    await u.click(screen.getByRole("radio", { name: /Osobno na liście/ }));
+    await u.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(akcje.updateHabit.mock.calls[0][1].blockId).toBeNull();
+  });
+
+  it("powiązanie z zakończoną serią otwiera się na „Osobno na liście” z wyjaśnieniem", () => {
+    wyrenderuj({ habit: NAWYK, series: [WIECZOR] });
+    expect(screen.getByRole("radio", { name: /Osobno na liście/ })).toBeChecked();
+    expect(screen.getByText(/już się skończył/)).toBeInTheDocument();
+  });
+
+  it("blok, który nie obejmuje wszystkich dni nawyku, wyjaśnia pozostałe dni", async () => {
+    const { u } = wyrenderuj();
+    await u.click(screen.getByRole("radio", { name: /Zadanie w bloku/ }));
+    expect(screen.getByText(/W pozostałe dni/)).toBeInTheDocument();
+    await u.click(screen.getByRole("radio", { name: /Wieczór/ }));
+    expect(screen.queryByText(/W pozostałe dni/)).not.toBeInTheDocument();
+  });
+
+  it("bez serii bloków prowadzi do Kalendarza", () => {
+    wyrenderuj({ series: [] });
+    expect(screen.getByRole("radio", { name: /Zadanie w bloku/ })).toBeDisabled();
+    expect(screen.getByRole("link", { name: /Kalendarzu/ })).toHaveAttribute("href", "/kalendarz");
+  });
+
+  it("stare „7× w tygodniu” zostaje, dopóki nikt go nie zmieni", async () => {
+    const { u } = wyrenderuj({
+      habit: { ...NAWYK, schedules: [{ validFrom: "2026-11-01", type: "times_per_week", weekdays: [], timesPerWeek: 7 }] },
+    });
+    expect(screen.getByRole("button", { name: "Więcej" })).toBeDisabled();
+    await u.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(akcje.updateHabit.mock.calls[0][1].schedule.timesPerWeek).toBe(7);
+  });
+
+  it("w trakcie zapisu nie da się zapisać drugi raz ani zamknąć, a błąd zostaje w oknie", async () => {
+    let odpowiedz: (w: unknown) => void = () => {};
+    akcje.createHabit.mockReturnValue(new Promise((r) => (odpowiedz = r)));
+    const { u, onOpenChange } = wyrenderuj({ preset: { name: "Woda", icon: "water", color: "lupek" } });
+    await u.dblClick(screen.getByRole("button", { name: "Dodaj nawyk" }));
+    await u.keyboard("{Escape}");
+    expect(akcje.createHabit).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    odpowiedz({ ok: false, message: "Brak połączenia" });
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Brak połączenia"));
+    expect(toast).not.toHaveBeenCalled();
   });
 });

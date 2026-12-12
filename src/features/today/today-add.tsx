@@ -10,7 +10,10 @@ import { ActionPopover, Kbd, MENU_ITEM } from "@/components/controls";
 import { Button } from "@/components/ui/button";
 import { BlockDialog, type BlockDialogInitial } from "@/features/calendar/block-dialog";
 import { HabitDialog } from "@/features/habits/habit-dialog";
+import { activeSeries } from "@/features/habits/block-items";
+import { archivedSince } from "@/features/habits/model";
 import { SleepDialog } from "@/features/habits/sleep-dialog";
+import { archivedChoices } from "@/features/habits/text";
 import { ActivityDialog } from "@/features/sport/activity-dialog";
 import { RunDialog } from "@/features/sport/run-dialog";
 import type { TodayData } from "./load-today";
@@ -128,7 +131,6 @@ export function AddDialogs({
           logs={data.sleepLogs}
           goalMin={profile.sleepGoalMin}
           clock={profile.clock}
-          weekStart={profile.weekStart}
           today={today}
         />
       )}
@@ -151,17 +153,21 @@ export function AddDialogs({
         />
       )}
       {/* Okno nowego nawyku z modułu Nawyki; akcja odświeża /dzis, a refresh dociąga dane od razu */}
-      <HabitDialog
-        open={nowyNawyk}
-        onOpenChange={(otwarte) => {
-          if (otwarte) return;
-          setNowyNawyk(false);
-          router.refresh();
-        }}
-        weekStart={profile.weekStart}
-        clock={profile.clock}
-        today={today}
-      />
+      {nowyNawyk && (
+        <HabitDialog
+          open
+          onOpenChange={() => {
+            setNowyNawyk(false);
+            router.refresh();
+          }}
+          weekStart={profile.weekStart}
+          clock={profile.clock}
+          today={today}
+          series={activeSeries(data.blocks, data.categories, today)}
+          archived={archivedChoices(data.habits, data.checks, today, profile.weekStart)}
+          naDzisTeraz={data.habits.filter((h) => h.showOnToday && archivedSince(h, today) === null).length}
+        />
+      )}
     </>
   );
 }

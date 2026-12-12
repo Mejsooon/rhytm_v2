@@ -193,9 +193,7 @@ describe("HabitsView", () => {
     ];
     render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
     await userEvent.click(screen.getByRole("button", { name: "+ Wpis snu" }));
-    expect(screen.getByRole("button", { name: "Zaśnięcie" })).toHaveTextContent(
-      "23:48",
-    );
+    expect(screen.getByLabelText("Zaśnięcie")).toHaveValue("23:48");
   });
 
   it("klik w „Ostatnia noc” otwiera okno edycji tego wpisu", async () => {
@@ -216,11 +214,9 @@ describe("HabitsView", () => {
       screen.getByRole("button", { name: /Edytuj ostatnią noc/ }),
     );
     expect(
-      screen.getByText("Noc z niedzieli na poniedziałek"),
+      screen.getByText(/Noc z niedzieli na poniedziałek/),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Zaśnięcie" })).toHaveTextContent(
-      "22:30",
-    );
+    expect(screen.getByLabelText("Zaśnięcie")).toHaveValue("22:30");
   });
 
   it("?nowy= czyści adres po otwarciu okna i zachowuje tab", () => {

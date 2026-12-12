@@ -591,6 +591,10 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
           weekStart={data.weekStart}
           clock={data.clock}
           today={data.today}
+          series={data.series}
+          archived={[]}
+          // todayCount liczy tylko aktywne nawyki, więc ten z archiwum w nim nie siedzi
+          naDzisTeraz={data.todayCount - (habit.showOnToday && !zArchiwum ? 1 : 0)}
         />
         <DeleteHabitDialog
           habitId={habit.id}

@@ -1,7 +1,6 @@
 // Sen: czas snu, tekst celu, tytuł nocy i statystyki — czyste funkcje
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
-import { formatDuration } from "./text";
 
 // Zakres wykresu i średniej snu (dni)
 export type HabitRange = 7 | 14 | 30;
@@ -44,17 +43,6 @@ export function sleepMinutes(sleptAt: string, wokeAt: string): number | null {
   if (roznica === 0) return null;
   if (roznica < 0) roznica += 24 * 60;
   return roznica;
-}
-
-// „90% celu 8:00 · brakuje 48 min”.
-// Cel ≤ 0 (nieustawiony albo błędny): procent nie ma sensu (dzielenie przez 0),
-// więc pokazujemy sam czas snu, np. „7:12”.
-export function goalText(minutes: number, goalMin: number): string {
-  if (goalMin <= 0) return formatDuration(minutes);
-  const procent = Math.round((minutes / goalMin) * 100);
-  const cel = formatDuration(goalMin);
-  if (minutes >= goalMin) return `${procent}% celu ${cel} · powyżej celu`;
-  return `${procent}% celu ${cel} · brakuje ${goalMin - minutes} min`;
 }
 
 // „Noc z poniedziałku na wtorek”

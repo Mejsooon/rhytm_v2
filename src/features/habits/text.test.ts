@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { describeSchedule, formatDuration, streakLabel } from "./text";
+import type { Habit } from "./model";
+import { archivedChoices, describeSchedule, formatDuration, streakLabel } from "./text";
 
 describe("describeSchedule", () => {
   it("teksty jak w makietach", () => {
@@ -47,5 +48,32 @@ describe("streakLabel", () => {
     expect(streakLabel({ value: 0, unit: "days" })).toBe("0 dni");
     expect(streakLabel({ value: 3, unit: "weeks" })).toBe("3 tyg.");
     expect(streakLabel({ value: 1, unit: "weeks" })).toBe("1 tyg.");
+  });
+});
+
+describe("archivedChoices", () => {
+  it("tylko nawyki z archiwum, z liczbą odhaczeń i najdłuższą serią", () => {
+    const habit = (id: string, paused: boolean): Habit => ({
+      id,
+      name: id,
+      remindAt: null,
+      showOnToday: true,
+      createdAt: "",
+      icon: "act",
+      color: "szalwia",
+      links: [],
+      schedules: [
+        { validFrom: "2026-11-01", type: "daily", weekdays: [], timesPerWeek: null },
+        ...(paused ? [{ validFrom: "2026-11-10", type: "paused" as const, weekdays: [], timesPerWeek: null }] : []),
+      ],
+    });
+    const checks = new Map([
+      ["a", new Set(["2026-11-01", "2026-11-02", "2026-11-05"])],
+      ["b", new Set(["2026-11-01"])],
+    ]);
+    expect(archivedChoices([habit("a", true), habit("b", true), habit("c", false)], checks, "2026-11-17", "mon")).toEqual([
+      { id: "a", name: "a", note: "3 odhaczenia, najdłuższa seria 2 dni" },
+      { id: "b", name: "b", note: "1 odhaczenie, najdłuższa seria 1 dzień" },
+    ]);
   });
 });
