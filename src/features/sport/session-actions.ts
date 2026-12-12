@@ -394,24 +394,3 @@ export async function deleteItems(input: {
   odswiez();
   return blad ? { ok: false, message: BLAD_ZAPISU } : { ok: true };
 }
-
-// „Jak się czułeś?” z podsumowania siłowni: trudność zakończonego treningu (Ciężko 8, Dobrze 5, Lekko 3)
-export async function setSessionDifficulty(id: string, difficulty: number): Promise<ActionResult> {
-  const { supabase, userId } = await zalogowany();
-  if (!idSchema.safeParse(id).success || !Number.isInteger(difficulty) || difficulty < 1 || difficulty > 10)
-    return { ok: false, message: BLAD_ZAPISU };
-
-  const { data, error } = await supabase
-    .from("sport_sessions")
-    .update({ difficulty })
-    .eq("id", id)
-    .eq("user_id", userId)
-    .eq("completed", true)
-    .select("id");
-  if (error) return { ok: false, message: BLAD_ZAPISU };
-  if (!data?.length) return { ok: false, message: "Nie znaleziono treningu." };
-
-  odswiez();
-  revalidatePath("/sport/trening/[id]", "page");
-  return { ok: true };
-}

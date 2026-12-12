@@ -25,7 +25,6 @@ import {
   markMissed,
   moveSession,
   restoreToPlan,
-  setSessionDifficulty,
   undoSession,
 } from "./session-actions";
 
@@ -355,24 +354,6 @@ describe("undoSession", () => {
   ])("zły stan z klienta jest odrzucony bez zapytania", async (stan) => {
     expect(await undoSession(SESJA, stan)).toMatchObject({ ok: false });
     expect(from).not.toHaveBeenCalled();
-  });
-});
-
-describe("setSessionDifficulty", () => {
-  it("zapisuje trudność zakończonego treningu", async () => {
-    expect(await setSessionDifficulty(SESJA, 8)).toEqual({ ok: true });
-    const t = tabela("sport_sessions");
-    expect(t.update).toHaveBeenCalledWith({ difficulty: 8 });
-    expect(t.eq).toHaveBeenCalledWith("completed", true);
-    expect(t.eq).toHaveBeenCalledWith("user_id", "u1");
-  });
-  it("trudność spoza 1–10 jest odrzucona bez zapytania", async () => {
-    expect(await setSessionDifficulty(SESJA, 11)).toMatchObject({ ok: false });
-    expect(from).not.toHaveBeenCalled();
-  });
-  it("brak pasującego wiersza zwraca błąd", async () => {
-    tables.sport_sessions = fakeTable({ data: [] });
-    expect(await setSessionDifficulty(SESJA, 5)).toMatchObject({ ok: false });
   });
 });
 

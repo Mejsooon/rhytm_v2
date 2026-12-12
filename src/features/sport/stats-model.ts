@@ -7,7 +7,7 @@ import { periodRange, shiftPeriod, sportRecords, weekStartOf, wZakresie, type Da
 import { jestWlasny } from "./week-model";
 
 // bar: szerokości paska w procentach (zrobione, w planie)
-export type Readout = { k: string; v: string; u: string; sub: string; bar?: { done: number; planned: number }; note?: string; tri?: { dir: "up" | "eq"; h: string; d: string } };
+export type Readout = { k: string; v: string; u: string; sub: string; bar?: { done: number; planned: number }; note?: string; tri?: { dir: "up" | "dn" | "eq"; h: string; d: string } };
 export type TimeSegment = { name: string; color: string; minutes: number };
 
 // Stonowane odcienie kolorów sportów dla wykresów (pełne kolory zostają na ikonach); kolor spoza mapy bez zmian

@@ -1,319 +1,589 @@
 "use client";
 
-// Podsumowanie zakończonego treningu (S2GymSummary / CMGymSummary) .
-// „Zgodnie z planem” i „plan 4 × 5” pochodzą z obecnego szablonu; bez szablonu są ukryte.
+// Podsumowanie zakończonego treningu siłowego (CMGymSummary): odczyt, ćwiczenia z chipami serii, objętość wg ćwiczenia,
+// rekordy z przyrostem, notatka, „W kalendarzu” i „Następny”. Wszystkie liczby z danych; bez poprzedniego
+// treningu (ten sam szablon, a bez szablonu ta sama nazwa) nie ma porównania.
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
-import { Copy, Dumbbell, Layers, MoreHorizontal, Pencil, Trophy, X } from "lucide-react";
 
-import { ActionPopover, Button, Card, DatePicker, FormDialog, MENU_ITEM, MENU_ITEM_DANGER, MENU_SEPARATOR, StatusBadge, TextField, type IsoDate } from "@/components/controls";
-import { weekdayOf } from "@/features/calendar/view-range";
-import type { ActionResult } from "@/lib/action-result";
+import { ModuleHeader } from "@/components/shell/module-header";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { addDays, weekdayOf } from "@/features/calendar/view-range";
+import { showLimit } from "@/features/plan/limits";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { HeaderSidebarToggle } from "@/components/shell/header-tools";
-import { NotificationBell } from "@/features/notifications/inbox";
-import { copyWorkout, saveSessionAsTemplate } from "./actions";
+import { copyWorkout, deleteTemplate, saveSessionAsTemplate } from "./actions";
+import { exerciseSessions, nextGoal } from "./exercise-stats";
+import { openGymLog } from "./gym-actions";
+import { exerciseCatalog, ExerciseIcon } from "./gym-dialogs";
 import { historiaZTreningiem } from "./gym-log";
 import type { WorkoutData } from "./load-sport";
 import {
   effectiveKg,
   epley1rm,
-  firstReps,
+  formatDuration,
   formatKg,
+  formatKm,
+  formatMinutes,
+  formatRest,
   formatSet,
   formatVolume,
   historyOrder,
   isBodyweightKind,
-  kgVsLast,
   kindOf,
   plPlural,
+  previousSets,
   recordSetIds,
   sessionVolume,
-  type GymSetRow,
+  setLabels,
+  type IsoDate,
 } from "./model";
-import { showLimit } from "@/features/plan/limits";
+import { undoSession } from "./session-actions";
+import { BLAD_ZAPISU, BTN, DateField, SportDialog, trudnoscSlownie, useUndoToast } from "./sport-dialog";
+import { SportReadouts } from "./sport-readouts";
+import type { Readout } from "./stats-model";
+import { dataKrotko } from "./week-model";
 
-const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
-const DNI = ["", "pon", "wt", "śr", "czw", "pt", "sob", "nd"];
 const DNI_DLUGIE = ["", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"];
+const KARTA = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
+const NAGLOWEK = "flex items-center justify-between gap-3 border-b border-black/[.07] px-6 py-4";
+const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
+const TH = "h-9 border-b border-black/[.07] px-3 text-left font-mono text-[10.5px] font-normal tracking-[.07em] whitespace-nowrap text-[#71717a] uppercase";
+const POZYCJA_MENU = "gap-2.5 rounded-lg px-2 py-1.5 text-foreground focus:bg-[#f4f4f5]";
+const CHIP = "inline-flex h-6 items-center gap-[5px] rounded-[4px] border px-1.5 font-mono text-xs tracking-[-.02em] whitespace-nowrap tabular-nums";
+const CHIP_TYP = {
+  N: "border-black/[.07] bg-[#fafafa]",
+  F: "border-black/[.07] bg-[#fafafa]",
+  W: "border-dashed border-black/15 bg-white text-[#71717a]",
+  D: "border-[#f0d6a6] bg-[#fbf0dc] text-[#7a4f0c]",
+  pr: "border-[#c9dccd] bg-[#e8f1ea] text-[#2f5239]",
+} as const;
+
+// 3,6000000001 → 3,6 (różnica kilogramów z liczb zmiennoprzecinkowych)
+const zaokr = (x: number) => Math.round(x * 100) / 100;
 
 export function GymSummary({ data, onEdit }: { data: WorkoutData; onEdit: () => void }) {
   const router = useRouter();
-  const { session, profile } = data;
-  const [menu, setMenu] = useState(false);
-  const [okno, setOkno] = useState<"szablon" | "kopia" | null>(null);
-  const [nazwa, setNazwa] = useState(session.title);
-  const [dzienKopii, setDzienKopii] = useState<IsoDate | null>(data.today);
+  const undoToast = useUndoToast();
+  const { session, profile, today } = data;
+  const [okno, setOkno] = useState(false);
+  const [dzienKopii, setDzienKopii] = useState<IsoDate>(addDays(today, 1));
   const [czeka, setCzeka] = useState(false);
-  const data10 = session.start_local.slice(0, 10);
-  const [rok, mm, dd] = data10.split("-");
-  const minuty = (iso: string) => Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
-  const czasMin = session.end_local ? Math.round((Date.parse(`${session.end_local}Z`) - Date.parse(`${session.start_local}Z`)) / 60000) : null;
-  const zegar = (iso: string) => formatClockTime(Math.floor(minuty(iso) / 60), minuty(iso) % 60, profile.clock);
-  const godziny = session.end_local ? `${zegar(session.start_local)}–${zegar(session.end_local)}` : zegar(session.start_local);
-  const czas = czasMin === null ? "—" : czasMin < 60 ? `${czasMin} min` : `${Math.floor(czasMin / 60)} h ${String(czasMin % 60).padStart(2, "0")} min`;
-  const szablon = data.templateName ? `z szablonu ${data.templateName}` : null;
-  const powrot = `/sport?miesiac=${data10.slice(0, 7)}`;
+  const [rozwiniete, setRozwiniete] = useState<string[]>([]);
 
+  const dzien = session.start_local.slice(0, 10);
+  const [rok, mm, dd] = dzien.split("-");
+  const minuty = (iso: string) => Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
+  const zegar = (iso: string) => formatClockTime(Math.floor(minuty(iso) / 60), minuty(iso) % 60, profile.clock);
+  const czasMin = session.end_local ? Math.round((Date.parse(`${session.end_local}Z`) - Date.parse(`${session.start_local}Z`)) / 60000) : null;
+  const godziny = session.end_local ? `${zegar(session.start_local)}–${zegar(session.end_local)}` : zegar(session.start_local);
+  const nazwa = data.templateName ?? session.title;
+  const powrot = `/sport?miesiac=${dzien.slice(0, 7)}`;
+
+  const katalog = exerciseCatalog(data.exercises);
   const historia = historiaZTreningiem(data, data.sets);
   const zMasaCiala = new Set(data.exercises.filter((e) => isBodyweightKind(kindOf(e))).map((e) => e.id));
-  const objetosc = (serie: GymSetRow[]) => sessionVolume(serie, zMasaCiala, profile.weightKg);
+  const objetosc = (serie: WorkoutData["sets"]) => sessionVolume(serie, zMasaCiala, profile.weightKg);
   const zrobione = data.sets.filter((s) => s.done);
+  const biezaca = { sessionId: session.id, startLocal: session.start_local };
 
-  // Porównanie z poprzednim zakończonym treningiem o tej samej nazwie
+  // Ostatni wcześniejszy zakończony trening z tego samego szablonu (bez szablonu: o tej samej nazwie)
   const poprzedni = data.history
-    .filter((h) => h.completed && h.title === session.title && h.sessionId !== session.id && historyOrder(h, { sessionId: session.id, startLocal: session.start_local }) < 0)
+    .filter(
+      (h) =>
+        h.completed &&
+        h.sessionId !== session.id &&
+        historyOrder(h, biezaca) < 0 &&
+        (session.template_id ? h.templateId === session.template_id : h.title === session.title),
+    )
     .sort(historyOrder)
     .at(-1);
-  const przedtem = poprzedni ? objetosc(poprzedni.sets) : 0;
-  const procent = przedtem > 0 ? Math.round(((objetosc(zrobione) - przedtem) / przedtem) * 100) : null;
+  const objetoscPoprzedniego = poprzedni ? objetosc(poprzedni.sets.filter((s) => s.done)) : 0;
 
   const cwiczenia = [...new Set(zrobione.map((s) => s.exercise_id))].map((id) => {
     const e = data.exercises.find((x) => x.id === id);
     const kind = e ? kindOf(e) : ("wr" as const);
-    const serie = zrobione.filter((s) => s.exercise_id === id);
-    const pozycja = data.templateItems.find((i) => i.exercise_id === id);
-    const cel = firstReps(pozycja?.reps_text ?? "");
     const bw = isBodyweightKind(kind);
-    const rekordowe = recordSetIds(historia, id, bw, profile.weightKg);
-    const rekord = serie.find((s) => rekordowe.has(s.id)) ?? null;
-    const kg = rekord ? effectiveKg(rekord.weight_kg, bw, profile.weightKg) : null;
+    const wszystkie = data.sets.filter((s) => s.exercise_id === id);
+    const etykiety = setLabels(wszystkie);
+    const serie = wszystkie.flatMap((s, i) => (s.done ? [{ s, etykieta: etykiety[i] }] : []));
+    const pozycja = data.templateItems.find((i) => i.exercise_id === id);
+    const robocze = serie.map((x) => x.s).filter((s) => s.set_type !== "W" && s.set_type !== "D");
+
+    // Rekord: cięższa seria niż we wszystkich wcześniejszych treningach; masa ciała: więcej powtórzeń
+    const wczesniejsze = historia
+      .filter((h) => h.completed && historyOrder(h, biezaca) < 0)
+      .flatMap((h) => h.sets)
+      .filter((s) => s.exercise_id === id && s.done && s.set_type !== "W" && s.set_type !== "D");
+    let rekord: (typeof robocze)[number] | null = null;
+    let przyrost = "";
+    if (kind === "wr" || kind === "wbw") {
+      const ids = recordSetIds(historia, id, bw, profile.weightKg);
+      rekord = robocze.find((s) => ids.has(s.id)) ?? null;
+      const przedtem = Math.max(...wczesniejsze.map((s) => effectiveKg(s.weight_kg, bw, profile.weightKg) ?? -Infinity));
+      const kg = rekord ? effectiveKg(rekord.weight_kg, bw, profile.weightKg) : null;
+      if (rekord && kg !== null && Number.isFinite(przedtem)) przyrost = `+${formatKg(zaokr(kg - przedtem))} kg`;
+    } else if (kind === "bw") {
+      const przedtem = Math.max(0, ...wczesniejsze.map((s) => s.reps ?? 0));
+      const naj = robocze.reduce<(typeof robocze)[number] | null>((a, s) => ((s.reps ?? 0) > (a?.reps ?? 0) ? s : a), null);
+      if (naj && przedtem > 0 && (naj.reps ?? 0) > przedtem) {
+        rekord = naj;
+        przyrost = `+${naj.reps! - przedtem} powt.`;
+      }
+    }
+    const rm = kind === "wr" ? Math.max(0, ...robocze.map((s) => (s.weight_kg !== null && s.reps ? epley1rm(s.weight_kg, s.reps) : 0))) : 0;
+    const opis = !rekord
+      ? ""
+      : kind === "wr"
+        ? `${formatKg(rekord.weight_kg)} kg × ${rekord.reps} · szac. 1RM ${formatKg(epley1rm(rekord.weight_kg ?? 0, rekord.reps ?? 0))} kg`
+        : kind === "bw"
+          ? `mc × ${rekord.reps} · najwięcej powtórzeń`
+          : (formatSet(rekord, kind) ?? "");
+
+    // Szczegół rozwiniętego wiersza: tylko to, co wynika z danych
+    const powtorzenia = serie.reduce((a, x) => a + (x.s.set_type === "W" ? 0 : (x.s.reps ?? 0)), 0);
+    const przed = previousSets(historia, session.id, id).filter((s) => s.set_type !== "W");
+    const roznica = powtorzenia - przed.reduce((a, s) => a + (s.reps ?? 0), 0);
+    const czasSerii = serie.reduce((a, x) => a + (x.s.duration_s ?? 0), 0);
+    const dystans = serie.reduce((a, x) => a + (x.s.distance_km ?? 0), 0);
+    const szczegol = [
+      rm > 0 && `szac. 1RM ${formatKg(rm)} kg`,
+      kind === "bw" && plPlural(powtorzenia, "powtórzenie", "powtórzenia", "powtórzeń"),
+      kind === "bw" && przed.length > 0 && roznica !== 0 && `o ${Math.abs(roznica)} ${roznica > 0 ? "więcej" : "mniej"} niż poprzednio`,
+      kind === "dur" && `łącznie ${formatDuration(czasSerii)}`,
+      kind === "dist" && `łącznie ${formatKm(dystans)} km`,
+      pozycja && `przerwy ${formatRest(pozycja.rest_s)}`,
+    ].filter(Boolean);
+
+    const kg = objetosc(serie.map((x) => x.s));
+    const wPoprzednim = poprzedni ? objetosc(poprzedni.sets.filter((s) => s.exercise_id === id && s.done)) : 0;
     return {
       id,
       name: e?.name ?? "",
       kind,
       serie,
       plan: pozycja ? `plan ${pozycja.sets_count} × ${pozycja.reps_text}` : null,
-      zgodne: pozycja ? serie.filter((s) => cel === null || (s.reps ?? 0) >= cel).length : 0,
-      rekord:
-        rekord && kg !== null
-          ? {
-              opis: `${formatKg(kg)} kg × ${rekord.reps ?? 0}${rekord.reps ? ` · szac. 1RM ${formatKg(epley1rm(kg, rekord.reps))} kg` : ""}`,
-              roznica: kgVsLast(historia, session.id, id, bw, profile.weightKg),
-            }
-          : null,
+      rekord,
+      opis,
+      przyrost,
+      szczegol: szczegol.join(" · "),
+      kg,
+      wPoprzednim,
+      objetosc:
+        kind === "dur" ? formatDuration(czasSerii) : kind === "dist" ? `${formatKm(dystans)} km` : kg > 0 ? `${formatVolume(kg)} kg` : bw ? "masa ciała" : "—",
+      grupa: katalog.find((k) => k.name.toLowerCase() === (e?.name ?? "").toLowerCase())?.group ?? "Inne",
     };
   });
-  const zPlanu = data.templateItems.length > 0 ? cwiczenia.reduce((a, c) => a + c.zgodne, 0) : null;
   const rekordy = cwiczenia.filter((c) => c.rekord);
-  const kafle = [
-    { k: "Czas", v: czas, dopisek: null, tone: "" },
+  const slupki = cwiczenia.filter((c) => c.kg > 0 || c.wPoprzednim > 0);
+  const maks = Math.max(1, ...slupki.flatMap((c) => [c.kg, c.wPoprzednim]));
+  const rozgrzewkowe = zrobione.filter((s) => s.set_type === "W").length;
+  const dropy = zrobione.filter((s) => s.set_type === "D").length;
+
+  // Odczyt: bez poprzedniego treningu Objętość nie ma znaczka
+  const razem = objetosc(zrobione);
+  const roznica = razem - objetoscPoprzedniego;
+  const procent = objetoscPoprzedniego > 0 ? Math.max(1, Math.round((Math.abs(roznica) / objetoscPoprzedniego) * 100)) : 0;
+  const odczyt: Readout[] = [
+    {
+      k: "Czas",
+      v: czasMin === null ? "—" : formatMinutes(czasMin).replace(/ min$/, ""),
+      u: czasMin === null ? "" : "min",
+      sub: "",
+      note: godziny,
+    },
     {
       k: "Objętość",
-      v: `${formatVolume(objetosc(zrobione))} kg`,
-      dopisek: procent === null ? null : `${procent > 0 ? "↑ " : procent < 0 ? "↓ " : ""}${Math.abs(procent)}% vs poprzedni`,
-      tone: procent !== null && procent > 0 ? "text-success" : "",
+      v: formatVolume(razem),
+      u: "kg",
+      sub: "",
+      note: poprzedni ? `poprzedni ${nazwa}: ${formatVolume(objetoscPoprzedniego)} kg` : "pierwszy taki trening",
+      ...(poprzedni &&
+        objetoscPoprzedniego > 0 && {
+          tri: {
+            dir: roznica > 0 ? ("up" as const) : roznica < 0 ? ("dn" as const) : ("eq" as const),
+            h: roznica > 0 ? `+${procent}% więcej niż poprzedni ${nazwa}` : roznica < 0 ? `${procent}% mniej niż poprzedni ${nazwa}` : `Tyle samo co poprzedni ${nazwa}`,
+            d: `Poprzedni ${nazwa}: ${formatVolume(objetoscPoprzedniego)} kg, ten trening: ${formatVolume(razem)} kg.`,
+          },
+        }),
     },
-    { k: "Serie", v: String(zrobione.length), dopisek: zPlanu === null ? null : `${zPlanu} zgodnie z planem`, tone: "" },
-    { k: "Trudność", v: session.difficulty === null ? "—" : `${session.difficulty} / 10`, dopisek: session.note ? `„${session.note}”` : null, tone: "" },
+    {
+      k: "Serie",
+      v: String(zrobione.length),
+      u: "",
+      sub: "",
+      note: [rozgrzewkowe > 0 && plPlural(rozgrzewkowe, "rozgrzewkowa", "rozgrzewkowe", "rozgrzewkowych"), dropy > 0 && plPlural(dropy, "drop set", "drop sety", "drop setów")]
+        .filter(Boolean)
+        .join(", "),
+    },
+    {
+      k: "Trudność",
+      v: session.difficulty === null ? "—" : String(session.difficulty),
+      u: session.difficulty === null ? "" : "/ 10",
+      sub: "",
+      ...(session.difficulty !== null && { bar: { done: session.difficulty * 10, planned: 0 }, note: trudnoscSlownie(session.difficulty) }),
+    },
+    {
+      k: "Rekordy",
+      v: rekordy.length > 0 ? String(rekordy.length) : "—",
+      u: rekordy.length > 0 ? "nowe" : "",
+      sub: rekordy.map((c) => c.name).join(" · "),
+    },
   ];
 
-  async function wyslij(akcja: () => Promise<ActionResult>): Promise<ActionResult | null> {
-    setCzeka(true);
-    try {
-      const wynik = await akcja();
-      if (wynik.ok) return wynik;
-      if (!showLimit(wynik)) toast.error(wynik.message);
-    } catch {
-      toast.error(BLAD_ZAPISU);
-    } finally {
-      setCzeka(false);
-    }
-    return null;
-  }
-  async function skopiuj(date?: string) {
-    const wynik = await wyslij(() => copyWorkout(session.id, date));
-    if (!wynik?.ok || !wynik.id) return;
-    setOkno(null);
-    router.push(`/sport/trening/${wynik.id}`);
-  }
+  // „Następny”: cel z ostatniej serii pierwszego ćwiczenia szablonu; bez danych karty nie ma
+  const pierwsze = data.templateItems[0];
+  const pierwszeCwiczenie = pierwsze ? data.exercises.find((e) => e.id === pierwsze.exercise_id) : undefined;
+  const cel =
+    data.next && pierwsze && pierwszeCwiczenie
+      ? nextGoal(exerciseSessions(data.history, pierwsze.exercise_id, kindOf(pierwszeCwiczenie), profile.weightKg).at(-1), pierwsze.reps_text, kindOf(pierwszeCwiczenie))
+      : null;
+
+  // Numeracja prawej kolumny idzie dalej po lewej (02 Ćwiczenia, 03 Objętość)
+  const prawe = [rekordy.length > 0, Boolean(session.note), session.show_in_calendar, Boolean(data.next && cel)];
+  const numer = (i: number) => String(2 + (slupki.length > 0 ? 2 : 1) + prawe.slice(0, i).filter(Boolean).length).padStart(2, "0");
+
   async function zapiszSzablon() {
-    if (!(await wyslij(() => saveSessionAsTemplate(session.id, nazwa)))) return;
-    setOkno(null);
-    toast.success(`Zapisano szablon „${nazwa.trim()}”.`);
+    const nazwaSzablonu = `${session.title} (${Number(dd)}.${mm})`;
+    const w = await saveSessionAsTemplate(session.id, nazwaSzablonu).catch(() => null);
+    if (!w?.ok) {
+      if (!showLimit(w)) toast.error(w && !w.ok ? w.message : BLAD_ZAPISU);
+      return;
+    }
+    const id = w.id;
+    undoToast(`Zapisano szablon „${nazwaSzablonu}”`, id ? () => deleteTemplate(id) : undefined);
   }
-  const wybierz = (co: "szablon" | "kopia") => {
-    setMenu(false);
-    setOkno(co);
-  };
+
+  async function skopiuj() {
+    setCzeka(true);
+    const w = await copyWorkout(session.id, dzienKopii).catch(() => null);
+    setCzeka(false);
+    if (!w?.ok || !w.id) {
+      if (!showLimit(w)) toast.error(w && !w.ok ? w.message : BLAD_ZAPISU);
+      return;
+    }
+    const id = w.id;
+    setOkno(false);
+    undoToast(`Zaplanowano „${session.title}” · ${dataKrotko(dzienKopii)}`, () => undoSession(id, null));
+  }
+
+  async function kolejny() {
+    setCzeka(true);
+    const w = await openGymLog({ date: today, ...(session.template_id && { templateId: session.template_id }) }).catch(() => null);
+    if (w?.ok && w.id) {
+      router.push(`/sport/trening/${w.id}`);
+      return;
+    }
+    setCzeka(false);
+    if (!showLimit(w)) toast.error(w && !w.ok ? w.message : BLAD_ZAPISU);
+  }
 
   return (
     <div data-testid="gym" className="flex min-w-0 flex-col">
-      <header className="flex min-h-[52px] items-center gap-2 border-b border-border py-1.5 px-6">
-        <nav aria-label="Okruszki" className="flex min-w-0 flex-1 items-center gap-1.5 text-muted-foreground">
-          <HeaderSidebarToggle />
-          <Link href={powrot} className="text-muted-foreground no-underline outline-none hover:text-foreground focus-visible:shadow-focus">
-            Sport
-          </Link>
-          <span aria-hidden="true">/</span>
-          <span className="truncate font-medium text-foreground">{`${session.title} · ${DNI[weekdayOf(data10)]} ${dd}.${mm}`}</span>
-        </nav>
-        <NotificationBell />
-        <ActionPopover
-          open={menu}
-          onOpenChange={setMenu}
-          align="end"
-          width={220}
-          className="p-1"
-          ariaLabel="Więcej"
-          trigger={
-            <Button icon aria-label="Więcej">
-              <MoreHorizontal size={16} aria-hidden="true" />
+      <ModuleHeader
+        title={`${session.title} · ${dataKrotko(dzien)}`}
+        webParent="Sport"
+        webParentHref={powrot}
+        webAction={
+          <>
+            {/* modal={false}: pozycje otwierają okno albo odchodzą z ekranu, a menu modalne blokowałoby kliknięcia pod nimi */}
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="Więcej" className="border-black/10 bg-white">
+                  <MoreHorizontal aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" sideOffset={6} className="w-[230px] rounded-lg border-black/[.07] p-1.5 shadow-lg">
+                <DropdownMenuItem className={POZYCJA_MENU} onSelect={() => void zapiszSzablon()}>
+                  <span className="flex flex-col">
+                    <b className="text-[13px] leading-5 font-medium">Zapisz jako szablon</b>
+                    <small className="text-xs leading-4 text-[#71717a]">ćwiczenia i liczba serii</small>
+                  </span>
+                </DropdownMenuItem>
+                <DropdownMenuItem className={POZYCJA_MENU} onSelect={() => setOkno(true)}>
+                  <b className="text-[13px] leading-5 font-medium">Duplikuj na inny dzień</b>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="-mx-1.5 my-1 bg-[#f0f0f2]" />
+                <DropdownMenuItem className={cn(POZYCJA_MENU, "text-[#b42318] focus:bg-[#fdecec] focus:text-[#b42318]")} onSelect={() => router.push(`${powrot}&usun=s:${session.id}`)}>
+                  <b className="text-[13px] leading-5 font-medium">Usuń trening</b>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button variant="outline" className={BTN} onClick={onEdit}>
+              Edytuj
             </Button>
-          }
-        >
-          <button type="button" className={MENU_ITEM} onClick={() => wybierz("szablon")}>
-            <Layers size={16} aria-hidden="true" />
-            Zapisz jako szablon
-          </button>
-          <button type="button" className={MENU_ITEM} onClick={() => wybierz("kopia")}>
-            <Copy size={16} aria-hidden="true" />
-            Duplikuj na inny dzień
-          </button>
-          <div className={MENU_SEPARATOR} />
-          <button type="button" className={cn(MENU_ITEM, MENU_ITEM_DANGER)} onClick={() => router.push(`${powrot}&usun=s:${session.id}`)}>
-            <X size={16} aria-hidden="true" />
-            Usuń trening
-          </button>
-        </ActionPopover>
-        <Button onClick={onEdit}>
-          <Pencil size={16} aria-hidden="true" />
-          Edytuj
-        </Button>
-        <Button variant="primary" disabled={czeka} onClick={() => void skopiuj()}>
-          Powtórz trening
-        </Button>
-      </header>
+            <Button className="px-4" disabled={czeka} onClick={() => void kolejny()}>
+              Zapisz kolejny trening
+            </Button>
+          </>
+        }
+      />
 
-      <div className="box-border grid w-full items-start gap-4 p-6 min-[1100px]:grid-cols-[minmax(0,1fr)_340px] min-[1100px]:gap-6">
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <span aria-hidden="true" className="grid size-11 flex-none place-items-center rounded-[9px] bg-black/[.06] text-soft-foreground">
-              <Dumbbell size={20} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h1 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">{session.title}</h1>
-              <div className="text-xs text-muted-foreground tabular-nums">
-                {[`${DNI_DLUGIE[weekdayOf(data10)]} ${dd}.${mm}.${rok}`, godziny, szablon].filter(Boolean).join(" · ")}
-              </div>
-            </div>
-            <StatusBadge tone="green" size="lg">
-              ✓ zakończony
-            </StatusBadge>
+      <div data-testid="gym-summary" className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
+        <div className={cn("flex flex-wrap items-end justify-between gap-4 pb-4", WEJSCIE)}>
+          <div className="min-w-0">
+            <span className="kk">{`:: 01 · Sport · podsumowanie · ${dataKrotko(dzien)}`}</span>
+            <h2 className="m-0 mt-1.5 -mb-1 truncate pb-1 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
+              {session.title}
+              <span className="text-[#b4b4b0]"> / zakończony</span>
+            </h2>
+            <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
+              {[`${DNI_DLUGIE[weekdayOf(dzien)]} ${dd}.${mm}.${rok}`, godziny, data.templateName && `z szablonu ${data.templateName}`].filter(Boolean).join(" · ")}
+            </p>
           </div>
-          <div className="grid grid-cols-4 gap-3">
-            {kafle.map((k) => (
-              <div key={k.k} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-white p-3 px-4 py-3.5">
-                <span className="text-xs text-muted-foreground">{k.k}</span>
-                <b data-testid={`kafel-${k.k}`} className="font-semibold tracking-[-0.02em] tabular-nums text-2xl">
-                  {k.v}
-                </b>
-                {k.dopisek && <span className={cn("truncate text-xs text-muted-foreground", k.tone)}>{k.dopisek}</span>}
-              </div>
-            ))}
-          </div>
-
-          <Card className="overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3.5">
-              <h2 className="m-0 text-sm font-semibold">Ćwiczenia</h2>
-              <span className="text-xs text-muted-foreground tabular-nums">{plPlural(cwiczenia.length, "ćwiczenie", "ćwiczenia", "ćwiczeń")}</span>
-            </div>
-            {cwiczenia.map((c) => (
-              <div key={c.id} className="flex gap-3 border-t border-black/[.06] px-4 py-3 items-start">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link href={`/sport/cwiczenia/${c.id}`} className="font-medium text-foreground">
-                      {c.name}
-                    </Link>
-                    {c.rekord && <StatusBadge tone="green">rekord</StatusBadge>}
-                  </div>
-                  {c.plan && <div className="text-xs text-muted-foreground tabular-nums">{c.plan}</div>}
-                </div>
-                <div className="flex max-w-[360px] flex-wrap justify-end gap-1">
-                  {c.serie.map((s) => (
-                    <StatusBadge key={s.id} tone="gray" className="whitespace-nowrap tabular-nums">
-                      {formatSet(s, c.kind) ?? "✓"}
-                    </StatusBadge>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </Card>
+          <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-[#ecf5ee] px-2.5 text-xs font-medium whitespace-nowrap text-[#2f5239]">
+            <i aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+            zakończony
+          </span>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4">
-          {rekordy.length > 0 && (
-            <Card className="overflow-hidden">
-              <h2 className="m-0 px-4 py-3.5 text-sm font-semibold">Rekordy z tego treningu</h2>
-              {rekordy.map((c) => (
-                <div key={c.id} className="flex items-center gap-3 border-t border-black/[.06] px-4 py-3">
-                  <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-[9px] bg-[#f0fdf4] text-success">
-                    <Trophy size={16} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <b className="block font-medium">{c.name}</b>
-                    <span className="block text-xs text-muted-foreground tabular-nums">{c.rekord?.opis}</span>
-                  </span>
-                  {!!c.rekord?.roznica && <span className="text-xs text-muted-foreground tabular-nums">{`+${formatKg(c.rekord.roznica)} kg`}</span>}
-                </div>
-              ))}
-            </Card>
-          )}
-          {session.note && (
-            <Card className="px-4 py-3.5">
-              <h2 className="m-0 mb-2 text-sm font-semibold">Notatka</h2>
-              <p className="m-0 leading-normal">{session.note}</p>
-            </Card>
-          )}
-          {session.show_in_calendar && (
-            <Card className="flex flex-col gap-2 px-4 py-3.5">
-              <h2 className="m-0 text-sm font-semibold">W kalendarzu</h2>
-              <div className="rounded-lg border border-[#525252]/30 bg-[#525252]/[.08] px-2.5 py-1.5 text-[13px]">
-                <b className="font-medium">{session.title}</b> <span className="text-xs text-muted-foreground tabular-nums">{godziny}</span>
+        <div className={WEJSCIE} style={{ animationDelay: "60ms" }}>
+          <SportReadouts goals={[]} month={odczyt} label="Odczyt treningu" />
+        </div>
+
+        <div className="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
+          <div className="flex min-w-0 flex-col gap-4">
+            <section aria-labelledby="cw-t" className={cn(KARTA, WEJSCIE)} style={{ animationDelay: "120ms" }}>
+              <div className={NAGLOWEK}>
+                <h2 id="cw-t" className="kk m-0 font-normal">
+                  :: 02 · <b>Ćwiczenia</b> · {plPlural(cwiczenia.length, "ćwiczenie", "ćwiczenia", "ćwiczeń")} · {plPlural(zrobione.length, "seria", "serie", "serii")}
+                </h2>
+                <span className="kk inline-flex gap-3">
+                  {rekordy.length > 0 && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <i aria-hidden="true" className="size-2 rounded-[2px] border border-[#9fc0a8] bg-[#e8f1ea]" />
+                      rekord
+                    </span>
+                  )}
+                  {dropy > 0 && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <i aria-hidden="true" className="size-2 rounded-[2px] border border-[#e8c58a] bg-[#fbf0dc]" />
+                      drop set
+                    </span>
+                  )}
+                </span>
               </div>
-              <span className="text-xs text-muted-foreground">Trening widać w kalendarzu tylko do odczytu. Zmiany robisz w Sporcie.</span>
-            </Card>
-          )}
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr>
+                    <th className={cn(TH, "pl-6")}>Ćwiczenie</th>
+                    <th className={TH}>Serie</th>
+                    <th className={cn(TH, "text-right")}>Objętość</th>
+                    <th className={cn(TH, "w-[52px]")}>
+                      <span className="sr-only">Szczegóły</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cwiczenia.map((c) => {
+                    const otwarte = rozwiniete.includes(c.id);
+                    return [
+                      <tr key={c.id} className="border-b border-black/[.07] last:border-b-0 hover:bg-black/[.015]">
+                        <td className="h-14 py-2.5 pr-5 pl-6">
+                          <div className="flex items-center gap-3">
+                            <ExerciseIcon name={c.name} group={c.grupa} />
+                            <span className="flex min-w-0 flex-col">
+                              <span className="flex items-center gap-2">
+                                <Link href={`/sport/cwiczenia/${c.id}`} className="rounded-sm font-medium whitespace-nowrap text-foreground no-underline outline-none hover:underline focus-visible:shadow-focus">
+                                  {c.name}
+                                </Link>
+                                {c.rekord && <span className="inline-flex h-[18px] items-center rounded-[4px] bg-[#e8f1ea] px-1.5 font-mono text-[10.5px] tracking-[.04em] text-[#2f5239]">rekord</span>}
+                              </span>
+                              {c.plan && <small className="font-mono text-[11.5px] leading-4 whitespace-nowrap text-[#8a8a86]">{c.plan}</small>}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex flex-wrap gap-1">
+                            {c.serie.map(({ s, etykieta }) => (
+                              <span
+                                key={s.id}
+                                className={cn(CHIP, c.rekord?.id === s.id ? CHIP_TYP.pr : (CHIP_TYP[s.set_type as keyof typeof CHIP_TYP] ?? CHIP_TYP.N))}
+                              >
+                                <small className="text-[10px] opacity-70">{etykieta}</small>
+                                {(c.kind === "bw" || (c.kind === "wbw" && !s.weight_kg)) && s.reps !== null ? `mc × ${s.reps}` : (formatSet(s, c.kind) ?? "—")}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono text-[12.5px] whitespace-nowrap">{c.objetosc}</td>
+                        <td className="py-2.5 pr-4 pl-3 text-right">
+                          <button
+                            type="button"
+                            aria-expanded={otwarte}
+                            onClick={() => setRozwiniete(otwarte ? rozwiniete.filter((x) => x !== c.id) : [...rozwiniete, c.id])}
+                            className="inline-grid size-[30px] cursor-pointer place-items-center rounded-[6px] text-[#8a8a86] outline-none hover:bg-black/[.05] hover:text-foreground focus-visible:shadow-focus"
+                          >
+                            <span className="sr-only">{`Szczegóły: ${c.name}`}</span>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={cn("transition-transform motion-reduce:transition-none", otwarte && "rotate-180")}>
+                              <path d="m6 9 6 6 6-6" />
+                            </svg>
+                          </button>
+                        </td>
+                      </tr>,
+                      otwarte && (
+                        <tr key={`${c.id}-szczegol`} className="border-b border-black/[.07] last:border-b-0">
+                          <td colSpan={4} className="bg-[#fafafa] py-2.5 pr-4 pl-[66px] font-mono text-xs text-[#52525b]">
+                            {c.szczegol && `${c.szczegol} · `}
+                            <Link href={`/sport/cwiczenia/${c.id}`} className="text-[#2f5239] underline underline-offset-2">
+                              historia i rekordy →
+                            </Link>
+                          </td>
+                        </tr>
+                      ),
+                    ];
+                  })}
+                </tbody>
+              </table>
+            </section>
+
+            {slupki.length > 0 && (
+              <section aria-labelledby="vc-t" className={cn(KARTA, WEJSCIE)} style={{ animationDelay: "160ms" }}>
+                <div className={NAGLOWEK}>
+                  <h2 id="vc-t" className="kk m-0 font-normal">
+                    :: 03 · <b>Objętość wg ćwiczenia</b> · kg
+                  </h2>
+                  <span className="kk inline-flex gap-3">
+                    <span className="inline-flex items-center gap-1.5">
+                      <i aria-hidden="true" className="size-2 rounded-[2px] bg-[#3f7350]" />
+                      dziś
+                    </span>
+                    {poprzedni && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <i aria-hidden="true" className="size-2 rounded-[2px] bg-[#c9dccd]" />
+                        {`poprzedni ${nazwa} (${Number(poprzedni.startLocal.slice(8, 10))}.${poprzedni.startLocal.slice(5, 7)})`}
+                      </span>
+                    )}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-4 px-6 py-5">
+                  {slupki.map((c) => (
+                    <div key={c.id} className="grid grid-cols-[180px_minmax(0,1fr)_72px] items-center gap-4">
+                      <span className="truncate text-sm">{c.name}</span>
+                      <div role="img" aria-label={`${c.name}: ${formatVolume(c.kg)} kg${c.wPoprzednim > 0 ? `, poprzednio ${formatVolume(c.wPoprzednim)} kg` : ""}`} className="flex flex-col gap-[3px] py-0.5">
+                        <i className="block h-[9px] rounded-[2px] bg-[#3f7350]" style={{ width: `${(c.kg / maks) * 100}%` }} />
+                        {c.wPoprzednim > 0 && <i className="block h-[9px] rounded-[2px] bg-[#c9dccd]" style={{ width: `${(c.wPoprzednim / maks) * 100}%` }} />}
+                      </div>
+                      <b className="text-right font-mono text-[12.5px] font-medium">{`${Math.round(c.kg)} kg`}</b>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+
+          <aside className="flex min-w-0 flex-col gap-4">
+            {prawe[0] && (
+              <section aria-labelledby="pr-t" className={cn(KARTA, WEJSCIE)} style={{ animationDelay: "140ms" }}>
+                <div className={NAGLOWEK}>
+                  <h2 id="pr-t" className="kk m-0 font-normal">
+                    :: {numer(0)} · <b>Rekordy</b> · ten trening
+                  </h2>
+                  <span className="inline-grid h-5 min-w-[22px] place-items-center rounded-[4px] bg-[#e8f1ea] px-1.5 font-mono text-[11.5px] text-[#2f5239]">{rekordy.length}</span>
+                </div>
+                <ul className="m-0 list-none px-6 pt-1 pb-2">
+                  {rekordy.map((c) => (
+                    <li key={c.id} className="flex h-[52px] items-center justify-between gap-3 border-t border-black/[.07] first:border-t-0">
+                      <span className="min-w-0">
+                        <b className="block truncate font-medium">{c.name}</b>
+                        <small className="block truncate font-mono text-[11.5px] leading-4 text-[#8a8a86]">{c.opis}</small>
+                      </span>
+                      <span className="font-mono text-[12.5px] whitespace-nowrap text-[#2f5239]">{c.przyrost}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {prawe[1] && (
+              <section aria-labelledby="nt-t" className={cn(KARTA, WEJSCIE)} style={{ animationDelay: "180ms" }}>
+                <div className={NAGLOWEK}>
+                  <h2 id="nt-t" className="kk m-0 font-normal">
+                    :: {numer(1)} · <b>Notatka</b>
+                  </h2>
+                  {session.difficulty !== null && <span className="kk">{`trudność ${session.difficulty}/10`}</span>}
+                </div>
+                <p className="m-0 px-6 py-4 text-[13px] leading-[18px] break-words">{session.note}</p>
+              </section>
+            )}
+
+            {prawe[2] && (
+              <section aria-labelledby="kc-t" className={cn(KARTA, WEJSCIE)} style={{ animationDelay: "220ms" }}>
+                <div className={NAGLOWEK}>
+                  <h2 id="kc-t" className="kk m-0 font-normal">
+                    :: {numer(2)} · <b>W kalendarzu</b>
+                  </h2>
+                  <Link href={`/kalendarz?widok=dzien&data=${dzien}`} className="kk rounded-sm text-[#2f5239] underline underline-offset-[3px] outline-none focus-visible:shadow-focus">
+                    Otwórz →
+                  </Link>
+                </div>
+                <div className="px-6 py-4">
+                  <div className="flex justify-between gap-3 rounded-[6px] bg-[#fff1e8] px-2.5 py-2 text-[13px] text-[#9a3412] shadow-[inset_3px_0_0_#d0682a]">
+                    <b className="font-semibold">{session.title}</b>
+                    <span className="font-mono text-xs tabular-nums">{godziny}</span>
+                  </div>
+                  <p className="kk m-0 mt-2">{`${dataKrotko(dzien)} · kategoria Sport`}</p>
+                  <p className="m-0 mt-2 text-xs leading-4 text-[#52525b]">W Kalendarzu trening jest tylko do odczytu. Zmiany robisz tutaj.</p>
+                </div>
+              </section>
+            )}
+
+            {prawe[3] && data.next && cel && (
+              <section aria-labelledby="nx-t" className={cn(KARTA, WEJSCIE)} style={{ animationDelay: "260ms" }}>
+                <div className={NAGLOWEK}>
+                  <h2 id="nx-t" className="kk m-0 font-normal">
+                    :: {numer(3)} · <b>Następny {nazwa}</b>
+                  </h2>
+                  <span className="kk">{dataKrotko(data.next.date)}</span>
+                </div>
+                <div className="flex flex-col gap-1.5 px-6 py-4">
+                  <span className="kk">Cel · ostatnia seria</span>
+                  <span className="flex items-baseline gap-1 whitespace-nowrap">
+                    <b className="text-[26px] leading-[30px] font-semibold tracking-[-.03em] tabular-nums">{cel.goal}</b>
+                    <small className="font-mono text-xs text-[#8a8a86]">{cel.change}</small>
+                  </span>
+                  <span className="text-xs leading-4 text-[#52525b]">{pierwszeCwiczenie?.name}</span>
+                  <Button asChild variant="outline" size="sm" className="mt-2 w-fit border-black/10 bg-white">
+                    <Link href="/sport">Zobacz plan tygodnia</Link>
+                  </Button>
+                </div>
+              </section>
+            )}
+          </aside>
         </div>
       </div>
 
-      <FormDialog
-        open={okno === "szablon"}
-        onOpenChange={(v) => !v && !czeka && setOkno(null)}
-        title="Zapisz jako szablon"
-        footer={
-          <>
-            <Button variant="ghost" disabled={czeka} onClick={() => setOkno(null)}>
-              Anuluj
-            </Button>
-            <Button variant="primary" disabled={czeka || nazwa.trim() === ""} onClick={() => void zapiszSzablon()}>
-              Zapisz
-            </Button>
-          </>
-        }
-      >
-        <TextField label="Nazwa szablonu" value={nazwa} maxLength={60} onChange={(e) => setNazwa(e.target.value)} />
-      </FormDialog>
-      <FormDialog
-        open={okno === "kopia"}
-        onOpenChange={(v) => !v && !czeka && setOkno(null)}
-        title="Duplikuj na inny dzień"
-        footer={
-          <>
-            <Button variant="ghost" disabled={czeka} onClick={() => setOkno(null)}>
-              Anuluj
-            </Button>
-            <Button variant="primary" disabled={czeka || !dzienKopii} onClick={() => void skopiuj(dzienKopii ?? undefined)}>
+      {okno && (
+        <SportDialog
+          title="Duplikuj na inny dzień"
+          description="Ćwiczenia i serie trafią do planu wybranego dnia, bez wartości."
+          pending={czeka}
+          onClose={() => setOkno(false)}
+          actions={
+            <Button className="px-4" disabled={czeka} onClick={() => void skopiuj()}>
               Duplikuj
             </Button>
-          </>
-        }
-      >
-        <DatePicker value={dzienKopii} onChange={setDzienKopii} weekStart={profile.weekStart} today={data.today} ariaLabel="Dzień nowego treningu" />
-      </FormDialog>
+          }
+        >
+          <div className="w-fit">
+            <DateField
+              value={dzienKopii}
+              onChange={setDzienKopii}
+              today={today}
+              weekStart={profile.weekStart}
+              min={today}
+              shortcuts={[
+                { label: "Dziś", date: today },
+                { label: "Jutro", date: addDays(today, 1) },
+              ]}
+            />
+          </div>
+        </SportDialog>
+      )}
     </div>
   );
 }

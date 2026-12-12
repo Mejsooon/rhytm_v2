@@ -115,6 +115,7 @@ export function daneTreningu(zmiany: Partial<WorkoutData> = {}): WorkoutData {
         sessionId: SESJA_PUSH,
         startLocal: "2026-11-12T16:00:00",
         title: "Push",
+        templateId: SZABLON_PUSH,
         completed: true,
         sets: [
           seriaTreningu("h1", SESJA_PUSH, WYCISKANIE, 1, 1, 70, 6, true),
@@ -125,10 +126,12 @@ export function daneTreningu(zmiany: Partial<WorkoutData> = {}): WorkoutData {
         sessionId: SESJA,
         startLocal: "2026-11-19T15:00:00",
         title: "Push",
+        templateId: SZABLON_PUSH,
         completed: false,
         sets,
       },
     ],
+    next: null,
     ...zmiany,
   };
 }

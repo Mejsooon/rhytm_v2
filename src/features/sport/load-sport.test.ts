@@ -50,6 +50,8 @@ const sesjaSilowa = {
   start_local: "2026-11-17T17:00:00",
   end_local: "2026-11-17T18:15:00",
 };
+// Szablon bez dni: nie daje wystąpień
+const PLAN = { weekdays: [], start_time: "17:00:00", plan_since: "2026-01-01" };
 const seria = (
   id: string,
   sessionId: string,
@@ -452,7 +454,7 @@ describe("loadWorkout", () => {
       fakeTable({ single: { ...sesjaSilowa, template_id: SZABLON } }),
       fakeTable({ data: [] }),
     ];
-    tables.workout_templates = fakeTable({ data: [{ id: STARA, name: "Pull" }, { id: SZABLON, name: "Push" }] });
+    tables.workout_templates = fakeTable({ data: [{ id: STARA, name: "Pull", ...PLAN }, { id: SZABLON, name: "Push", ...PLAN }] });
     const d = await loadWorkout(klient(tables), "u1", SILA);
     expect(d?.templateName).toBe("Push");
   });
@@ -465,6 +467,39 @@ describe("loadWorkout", () => {
     tables.workout_templates = fakeTable({ data: [] });
     const d = await loadWorkout(klient(tables), "u1", SILA);
     expect(d?.templateName).toBeNull();
+  });
+
+  describe("następny trening z szablonu", () => {
+    const planowana = { ...sesjaSilowa, completed: false, draft: false, template_id: SZABLON, skipped_at: null, skip_reason: null };
+    const zaladuj = (skips: unknown[]) => {
+      tables.sport_sessions = [
+        fakeTable({ single: { ...sesjaSilowa, template_id: SZABLON } }),
+        fakeTable({ data: [] }),
+        fakeTable({
+          data: [
+            // Środa 16.11 już minęła: niezrobiony, więc nie jest „następny”
+            { ...planowana, id: STARA, start_local: "2026-11-16T17:00:00", template_date: "2026-11-16" },
+            { ...planowana, id: BIEG, start_local: "2026-11-21T17:00:00", template_date: "2026-11-21" },
+          ],
+        }),
+      ];
+      tables.workout_templates = fakeTable({ data: [{ id: SZABLON, name: "Push", weekdays: [4], start_time: "17:00:00", plan_since: "2026-01-01" }] });
+      tables.template_skips = fakeTable({ data: skips });
+      return loadWorkout(klient(tables), "u1", SILA);
+    };
+
+    it("najbliższe wystąpienie szablonu, a niezrobionej sesji nie liczy", async () => {
+      expect((await zaladuj([]))?.next?.key).toBe(`t:${SZABLON}:2026-11-19`);
+    });
+
+    it("pominięte wystąpienie ustępuje następnej zaplanowanej sesji", async () => {
+      expect((await zaladuj([{ template_id: SZABLON, date: "2026-11-19" }]))?.next?.key).toBe(`s:${BIEG}`);
+    });
+
+    it("trening bez szablonu nie ma następnego", async () => {
+      tables.sport_sessions = [fakeTable({ single: sesjaSilowa }), fakeTable({ data: [] })];
+      expect((await loadWorkout(klient(tables), "u1", SILA))?.next).toBeNull();
+    });
   });
 });
 

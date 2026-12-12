@@ -348,13 +348,3 @@ describe("zapis i wyjście", () => {
     );
   });
 });
-
-describe("podsumowanie", () => {
-  it("„Powtórz trening” tworzy kopię i do niej przechodzi", async () => {
-    akcje.copyWorkout.mockResolvedValue({ ok: true, id: "kopia" });
-    render(<GymView data={zakonczony()} />);
-    await userEvent.click(screen.getAllByRole("button", { name: "Powtórz trening" })[0]);
-    expect(akcje.copyWorkout).toHaveBeenCalledWith(SESJA, undefined);
-    expect(router.push).toHaveBeenCalledWith("/sport/trening/kopia");
-  });
-});
