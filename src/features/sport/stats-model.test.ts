@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SportItem } from "./model";
-import { monthReadouts, MUTED, timeBySport } from "./stats-model";
+import { monthReadouts, MUTED, ownReadouts, timeBySport } from "./stats-model";
 import { daneSportu } from "./sport-test-data";
 
 const ZEGAR = { today: "2026-11-17", nowMin: 600 };
@@ -91,5 +91,52 @@ describe("MUTED", () => {
   it("stonowane odcienie z makiety", () => {
     expect(MUTED["#c2410c"]).toBe("#e3a687");
     expect(MUTED["#475569"]).toBe("#a3adbb");
+  });
+});
+
+describe("monthReadouts: granice", () => {
+  it("styczeń porównuje się z grudniem poprzedniego roku", () => {
+    const items = [wpis({ key: "a", date: "2027-01-05", distanceKm: 12 }), wpis({ key: "b", date: "2026-12-20", distanceKm: 10 })];
+    const r = monthReadouts(items, { ...dane(), setsHistory: [] }, { today: "2027-01-15", nowMin: 600 });
+    expect(r[0]).toMatchObject({ k: "Bieg w styczniu", sub: "grudzień: 10,0 km", tri: { h: "+2,0 km więcej niż w grudniu" } });
+  });
+
+  it("różnica poniżej 0,05 km nie daje znaczka", () => {
+    const items = [wpis({ key: "a", date: "2026-11-05", distanceKm: 10.02 }), wpis({ key: "b", date: "2026-10-20", distanceKm: 10 })];
+    expect(monthReadouts(items, { ...dane(), setsHistory: [] }, ZEGAR)[0].tri).toBeUndefined();
+  });
+});
+
+describe("timeBySport: nazwy bez względu na wielkość liter", () => {
+  it("Tenis i tenis to jeden sport, pisownia pierwszego", () => {
+    const t = timeBySport([
+      wpis({ key: "a", kind: "other", title: "Tenis", date: "2026-11-02", distanceKm: null }),
+      wpis({ key: "b", kind: "other", title: "tenis", date: "2026-11-03", distanceKm: null }),
+    ], "mon", ZEGAR);
+    expect(t.month).toHaveLength(1);
+    expect(t.month[0]).toMatchObject({ name: "Tenis", minutes: 120 });
+  });
+});
+
+describe("ownReadouts", () => {
+  it("puste dane: bez NaN i bez znaczków", () => {
+    const r = ownReadouts([], "Pole dance", ZEGAR);
+    expect(r.map((x) => x.k)).toEqual(["Sesje w listopadzie", "Czas w listopadzie", "Śr. trudność", "Niezrobione"]);
+    expect(r.map((x) => x.v)).toEqual(["0", "0", "—", "0"]);
+    expect(r.every((x) => x.tri === undefined)).toBe(true);
+    expect(JSON.stringify(r)).not.toContain("NaN");
+  });
+
+  it("liczy sesje, czas, trudność i znaczek przy wzroście", () => {
+    const pole = (key: string, date: string, over: Partial<SportItem> = {}) => wpis({ key, kind: "other", title: "Pole dance", date, distanceKm: null, ...over });
+    const r = ownReadouts([
+      pole("a", "2026-11-03", { difficulty: 6 }), pole("b", "2026-11-10", { difficulty: 8 }),
+      pole("c", "2026-11-12", { planned: true, skippedAt: "2026-11-12T10:00:00Z" }), pole("d", "2026-10-05"),
+      wpis({ key: "r", date: "2026-11-04" }),
+    ], "pole dance", ZEGAR);
+    expect(r[0]).toMatchObject({ v: "2", sub: "październik: 1", tri: { dir: "up", h: "+1 sesja więcej niż w październiku" } });
+    expect(r[1]).toMatchObject({ v: "2", u: "h", tri: { h: "+1 h więcej niż w październiku" } });
+    expect(r[2]).toMatchObject({ v: "7", u: "/10", sub: "ostatnio 8/10" });
+    expect(r[3].v).toBe("1");
   });
 });

@@ -99,7 +99,7 @@ export function weekModel(items: SportItem[], p: SportProfile, c: SportClock) {
       action: { kind: "plan", what: co, label: co === "run" ? "Zaplanuj bieg" : "Zaplanuj trening" },
     };
   } else if (dziura) {
-    gap = { text: `Do celu brakuje ${dziura.missing} sesji — nie ma jeszcze terminu.`, action: { kind: "plan", what: "other", label: "Zaplanuj sesję" } };
+    gap = { text: dziura.goal === 2 && dziura.missing === 1 ? "Do celu brakuje 1 sesji — na drugą nie ma jeszcze terminu." : `Do celu brakuje ${dziura.missing} sesji — ${dziura.missing === 1 ? "nie ma" : "nie mają"} jeszcze terminu.`, action: { kind: "plan", what: "other", label: "Zaplanuj sesję" } };
   }
 
   const nastepny = wszystkie.find((x) => x.status === "planned" && x.item.date >= c.today);

@@ -89,9 +89,29 @@ describe("weekModel", () => {
     const bez = weekModel([pole("s:p1", "2026-11-19")], profil, ZEGAR);
     expect(bez.goals[0]).toMatchObject({ done: 0, planned: 1, missing: 1 });
     expect(bez.gap?.action).toMatchObject({ kind: "plan", what: "other" });
+    expect(bez.gap?.text).toBe("Do celu brakuje 1 sesji — na drugą nie ma jeszcze terminu.");
+    const trzy = weekModel([], { ...profil, tracked: { ...profil.tracked, "pole dance": { on: true, goal: 3 } } }, ZEGAR);
+    expect(trzy.gap?.text).toBe("Do celu brakuje 3 sesji — nie mają jeszcze terminu.");
+    const jedna = weekModel([], { ...profil, tracked: { ...profil.tracked, "pole dance": { on: true, goal: 1 } } }, ZEGAR);
+    expect(jedna.gap?.text).toBe("Do celu brakuje 1 sesji — nie ma jeszcze terminu.");
     const bezCelu = weekModel([], { ...profil, tracked: { ...profil.tracked, "pole dance": { on: true, goal: null } } }, ZEGAR);
     expect(bezCelu.goals).toEqual([]);
     expect(bezCelu.gap).toBeNull();
+  });
+});
+
+describe("weekModel: tydzień od niedzieli i do potwierdzenia", () => {
+  it("weekStart sun: tydzień nd 15 – sob 21", () => {
+    const m = weekModel([], { ...PROFIL, weekStart: "sun" }, ZEGAR);
+    expect([m.from, m.to]).toEqual(["2026-11-15", "2026-11-21"]);
+    expect(m.days[0].date).toBe("2026-11-15");
+  });
+
+  it("trening do potwierdzenia liczy się do planu", () => {
+    const item = wpis({ key: "s:t", date: "2026-11-17", startMin: 300, durationMin: 60, distanceKm: 5 });
+    const m = weekModel([item], { ...PROFIL, workoutsGoalOn: false }, ZEGAR);
+    expect(m.days[1].items[0].status).toBe("toConfirm");
+    expect(m.goals[0]).toMatchObject({ done: 0, planned: 5, missing: 20 });
   });
 });
 

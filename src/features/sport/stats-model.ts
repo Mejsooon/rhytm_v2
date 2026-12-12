@@ -46,7 +46,7 @@ export function monthReadouts(items: SportItem[], dane: Dane, c: SportClock): Re
       serie += sets.filter((s) => s.done).length;
     }
     return {
-      km: zrobione.filter((i) => i.kind === "run").reduce((a, i) => a + (i.distanceKm ?? 0), 0),
+      km: Math.round(zrobione.filter((i) => i.kind === "run").reduce((a, i) => a + (i.distanceKm ?? 0), 0) * 10) / 10,
       kg, serie, silownia: silownia.length, zrobione: zrobione.length,
       niezrobione: wpisy.filter((i) => sportStatus(i, c) === "missed").length,
     };
@@ -66,7 +66,7 @@ export function monthReadouts(items: SportItem[], dane: Dane, c: SportClock): Re
   const gdzie = miejscownik(c.today);
   const gdziePrzed = miejscownik(poprzedni.from);
   const nazwaPrzed = nazwaMiesiaca(poprzedni.from);
-  const procent = (a: number, b: number) => Math.max(1, Math.round(((a - b) / b) * 100));
+  const procent = (a: number, b: number) => Math.round(((a - b) / b) * 100);
 
   return [
     {
@@ -78,7 +78,7 @@ export function monthReadouts(items: SportItem[], dane: Dane, c: SportClock): Re
     {
       k: "Objętość siłowni", v: formatVolume(teraz.kg), u: "kg",
       sub: `${plPlural(teraz.silownia, "trening", "treningi", "treningów")} · ${plPlural(teraz.serie, "seria", "serie", "serii")}`,
-      ...(przed.kg > 0 && teraz.kg > przed.kg && {
+      ...(przed.kg > 0 && procent(teraz.kg, przed.kg) > 0 && {
         tri: { dir: "up" as const, h: `+${procent(teraz.kg, przed.kg)}% więcej niż w ${gdziePrzed}`, d: "Suma ciężaru × powtórzeń ze wszystkich serii w miesiącu." },
       }),
     },
@@ -104,9 +104,9 @@ export function timeBySport(items: SportItem[], weekStart: "mon" | "sun", c: Spo
     const mapa = new Map<string, TimeSegment>();
     for (const i of lista) {
       const s = sportOf(i);
-      const jest = mapa.get(s.name);
+      const jest = mapa.get(s.name.toLowerCase());
       if (jest) jest.minutes += minuty(i);
-      else mapa.set(s.name, { ...s, minutes: minuty(i) });
+      else mapa.set(s.name.toLowerCase(), { ...s, minutes: minuty(i) });
     }
     return [...mapa.values()].filter((s) => s.minutes > 0);
   };
@@ -149,4 +149,37 @@ export function timeBySport(items: SportItem[], weekStart: "mon" | "sun", c: Spo
     avgMin: suma > 0 ? Math.round(suma / minione.length) : null,
     max: suma > 0 ? { minutes: naj.minutes, label: naj.label } : null,
   };
+}
+
+// Odczyty miesiąca dla „Twojego sportu” (własna aktywność): sesje, czas, trudność, niezrobione; znaczek tylko przy wzroście
+export function ownReadouts(items: SportItem[], name: string, c: SportClock): Readout[] {
+  const miesiac = c.today.slice(0, 7);
+  const przed = shiftPeriod("miesiac", c.today, -1).slice(0, 7);
+  const jego = items.filter((i) => i.kind === "other" && i.title.toLowerCase() === name.toLowerCase());
+  const policz = (m: string) => {
+    const wpisy = jego.filter((i) => i.date.slice(0, 7) === m);
+    const zrobione = wpisy.filter((i) => sportStatus(i, c) === "done");
+    const h = Math.round((zrobione.reduce((a, i) => a + minuty(i), 0) / 60) * 10) / 10;
+    const trud = zrobione.filter((i) => i.difficulty !== null).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.startMin - b.startMin));
+    return { n: zrobione.length, h, trud, niezrobione: wpisy.filter((i) => sportStatus(i, c) === "missed").length };
+  };
+  const t = policz(miesiac);
+  const p = policz(przed);
+  const gdzie = miejscownik(c.today);
+  const gdziePrzed = miejscownik(przed);
+  const srednia = t.trud.length > 0 ? Math.round((t.trud.reduce((a, i) => a + i.difficulty!, 0) / t.trud.length) * 10) / 10 : null;
+  const ostatnia = t.trud.at(-1)?.difficulty;
+  const godz = (h: number) => String(h).replace(".", ",");
+  return [
+    {
+      k: `Sesje w ${gdzie}`, v: String(t.n), u: "", sub: `${nazwaMiesiaca(przed)}: ${p.n}`,
+      ...(p.n > 0 && t.n > p.n && { tri: { dir: "up" as const, h: `+${plPlural(t.n - p.n, "sesja", "sesje", "sesji")} więcej niż w ${gdziePrzed}`, d: "Liczą się sesje oznaczone jako zrobione." } }),
+    },
+    {
+      k: `Czas w ${gdzie}`, v: godz(t.h), u: "h", sub: `${nazwaMiesiaca(przed)}: ${godz(p.h)} h`,
+      ...(p.h > 0 && t.h > p.h && { tri: { dir: "up" as const, h: `+${godz(Math.round((t.h - p.h) * 10) / 10)} h więcej niż w ${gdziePrzed}`, d: "Suma czasu zrobionych sesji w miesiącu." } }),
+    },
+    { k: "Śr. trudność", v: srednia === null ? "—" : godz(srednia), u: srednia === null ? "" : "/10", sub: ostatnia === undefined ? "brak ocen" : `ostatnio ${ostatnia}/10` },
+    { k: "Niezrobione", v: String(t.niezrobione), u: "", sub: `w ${gdzie}` },
+  ];
 }
