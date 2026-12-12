@@ -5,7 +5,9 @@ import { formatKm, formatVolume, plPlural, sessionVolume, sportStatus, type Spor
 import { stats, wZakresie, type Dane } from "./overview-model";
 
 export type HistoryFilter = {
-  tab: "all" | "run" | "gym" | "other";
+  // „own”: tylko własny sport (`own`: jego nazwa), gdy w ustawieniach nie ma biegu ani siłowni
+  tab: "all" | "run" | "gym" | "other" | "own";
+  own?: string | null;
   // Stany do pokazania (puste = wszystkie)
   statuses: SportStatus[];
   minEffort: 0 | 5 | 7 | 9;
@@ -30,9 +32,11 @@ const prosty = (t: string) =>
   t.toLowerCase().replaceAll("ł", "l").normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 // Zakładka i szukanie w nazwie albo notatce: wspólne dla tabeli i kalendarza
-export function matchesTabAndQuery(i: SportItem, f: Pick<HistoryFilter, "tab" | "query">): boolean {
+export const jestWlasny = (i: SportItem, nazwa: string | null | undefined) => i.kind === "other" && i.title.toLowerCase() === nazwa?.toLowerCase();
+
+export function matchesTabAndQuery(i: SportItem, f: Pick<HistoryFilter, "tab" | "query" | "own">): boolean {
   const q = prosty(f.query.trim());
-  return (f.tab === "all" || i.kind === f.tab) && (!q || prosty(i.title).includes(q) || prosty(i.note ?? "").includes(q));
+  return (f.tab === "all" || (f.tab === "own" ? jestWlasny(i, f.own) : i.kind === f.tab)) && (!q || prosty(i.title).includes(q) || prosty(i.note ?? "").includes(q));
 }
 
 // Wiersze tabeli: jeden miesiąc, a przy szukaniu cała historia; bez zaplanowanych
@@ -90,22 +94,25 @@ export function gymResult(i: SportItem, dane: Dane): { sets: string | null; volu
   };
 }
 
-// Kolumna „Tydzień” kalendarza: km biegu z dni tego miesiąca; pasek (w % celu) tylko przy włączonym celu i nie w przyszłości
-export function calendarWeek(items: SportItem[], from: IsoDate, month: string, goalKm: number | null, c: SportClock) {
-  const wpisy = wZakresie(items, from, addDays(from, 6)).filter((i) => i.date.slice(0, 7) === month);
+// Kolumna „Tydzień” kalendarza: km biegu z dni tego miesiąca (a przy „Twoim sporcie” liczba sesji tego sportu: `own`);
+// pasek (w % celu) tylko przy włączonym celu i nie w przyszłości
+export function calendarWeek(items: SportItem[], from: IsoDate, month: string, goalKm: number | null, c: SportClock, own?: { name: string; goal: number | null }) {
+  const wpisy = wZakresie(items, from, addDays(from, 6)).filter((i) => i.date.slice(0, 7) === month && (!own || jestWlasny(i, own.name)));
   const zrobione = wpisy.filter((i) => sportStatus(i, c) === "done");
   const plan = wpisy.filter((i) => ["planned", "live", "toConfirm"].includes(sportStatus(i, c)));
   const km = (lista: SportItem[]) => lista.reduce((a, i) => a + (i.kind === "run" ? (i.distanceKm ?? 0) : 0), 0);
+  const ile = (lista: SportItem[]) => (own ? lista.length : km(lista));
+  const cel = own ? own.goal : goalKm;
   const state = from > c.today ? "future" : addDays(from, 6) < c.today ? "past" : "current";
   const n = zrobione.length;
   const m = plan.length;
-  const done = goalKm ? Math.min(100, (km(zrobione) / goalKm) * 100) : 0;
+  const done = cel ? Math.min(100, (ile(zrobione) / cel) * 100) : 0;
   return {
     // Numer ISO ze środka tygodnia (tydzień od niedzieli zaczyna się w poprzednim)
     label: `tydz. ${isoWeekNumber(addDays(from, 3))}`,
     state,
-    value: state === "future" && n + m === 0 ? "—" : `${formatKm(km(zrobione))} km`,
-    bar: goalKm && state !== "future" ? { done, planned: Math.min(100 - done, (km(plan) / goalKm) * 100) } : null,
+    value: state === "future" && n + m === 0 ? "—" : own ? `${n} ses.` : `${formatKm(km(zrobione))} km`,
+    bar: cel && state !== "future" ? { done, planned: Math.min(100 - done, (ile(plan) / cel) * 100) } : null,
     caption:
       n && m
         ? `${n} zrob. · ${m} w planie`

@@ -17,8 +17,8 @@ import { MonthCalendar } from "./month-calendar";
 import { sportRecords, type Dane } from "./overview-model";
 import { SEG, SEG_ITEM, SportFilters, SportSort } from "./sport-filters";
 import { SportTable } from "./sport-table";
-import { BEZ_FILTRA, historyRows, type HistoryFilter } from "./sport-table-model";
-import { MIESIACE_W_PRZOD } from "./week-model";
+import { BEZ_FILTRA, historyRows, jestWlasny, type HistoryFilter } from "./sport-table-model";
+import { MIESIACE_W_PRZOD, ownSport } from "./week-model";
 
 // Najwięcej wierszy na liście (przy szukaniu w całej historii)
 const LIMIT = 200;
@@ -53,7 +53,10 @@ export function SportHistory({
   onSelect: Dispatch<SetStateAction<string | null>>;
   busy: boolean;
 }) {
-  const [filter, setFilter] = useState(BEZ_FILTRA);
+  // „Twój sport” (bez biegu i siłowni w ustawieniach): domyślnie tylko on, a zakładka „Wszystkie” pokazuje resztę
+  const own = ownSport(dane.profile.tracked)?.name ?? null;
+  const poczatek: HistoryFilter = own ? { ...BEZ_FILTRA, tab: "own", own } : BEZ_FILTRA;
+  const [filter, setFilter] = useState(poczatek);
   const [zaznaczone, setZaznaczone] = useState<Set<string>>(new Set());
   // Zaznaczenie dotyczy widocznych wierszy: znika ze zmianą miesiąca, filtra i widoku
   const [miesiacZaznaczen, setMiesiacZaznaczen] = useState(month);
@@ -65,7 +68,7 @@ export function SportHistory({
     setFilter(f);
     setZaznaczone(new Set());
   }
-  const wyczysc = () => zmien({ ...BEZ_FILTRA, sort: filter.sort });
+  const wyczysc = () => zmien({ ...poczatek, sort: filter.sort });
 
   const rekordy = useMemo(() => new Set(sportRecords(items, dane).flatMap((r) => (r.itemKey ? [r.itemKey] : []))), [items, dane]);
   // Kalendarz pokazuje jeden miesiąc także przy szukaniu, więc tam liczy się tylko on
@@ -73,6 +76,10 @@ export function SportHistory({
     historyRows(items, f, month, rekordy, clock).filter((i) => mode === "list" || i.date.slice(0, 7) === month);
   const pasujace = wiersze(filter);
   const wszedzie = filter.query.trim() !== "";
+  // Zakładki: cztery rodzaje albo własny sport (z „Wszystkie”, tylko gdy są inne wpisy)
+  const zakladki = own
+    ? [{ tab: "own" as const, t: own }, ...(items.some((i) => !jestWlasny(i, own)) ? [{ tab: "all" as const, t: "Wszystkie" }] : [])]
+    : ZAKLADKI;
 
   // Strzałki do sąsiednich miesięcy
   const [rok, mies] = month.split("-").map(Number);
@@ -120,7 +127,7 @@ export function SportHistory({
               :: 05 · <b>Treningi</b>
             </h2>
             <TabsList aria-label="Rodzaj treningu" className={cn(SEG, "gap-0 p-0 group-data-[orientation=horizontal]/tabs:h-[34px]")}>
-              {ZAKLADKI.map(({ tab, t }) => (
+              {zakladki.map(({ tab, t }) => (
                 <TabsTrigger
                   key={tab}
                   value={tab}
@@ -128,7 +135,7 @@ export function SportHistory({
                 >
                   {t}
                   {/* Liczba bez filtrów: w miesiącu albo (na liście) w wynikach szukania */}
-                  <span className="font-mono text-[11px] text-[#71717a] tabular-nums">{wiersze({ ...BEZ_FILTRA, tab, query: filter.query }).length}</span>
+                  <span className="font-mono text-[11px] text-[#71717a] tabular-nums">{wiersze({ ...poczatek, tab, query: filter.query }).length}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -150,7 +157,7 @@ export function SportHistory({
               filter={filter}
               onChange={zmien}
               onClear={wyczysc}
-              count={(s) => wiersze({ ...BEZ_FILTRA, tab: filter.tab, query: filter.query, statuses: [s] }).length}
+              count={(s) => wiersze({ ...poczatek, tab: filter.tab, query: filter.query, statuses: [s] }).length}
               resultCount={pasujace.length}
             />
             <SportSort sort={filter.sort} onChange={(sort) => setFilter({ ...filter, sort })} />
@@ -223,7 +230,7 @@ export function SportHistory({
                     </span>
                   ))}
                 </span>
-                <span>Kolumna „Tydzień” sumuje kilometry biegu.</span>
+                <span>{own ? `Kolumna „Tydzień” liczy sesje: ${own}.` : "Kolumna „Tydzień” sumuje kilometry biegu."}</span>
               </div>
             </>
           )}

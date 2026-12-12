@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SportItem } from "./model";
-import { monthReadouts, MUTED, ownReadouts, timeBySport } from "./stats-model";
+import { monthReadouts, MUTED, ownReadouts, ownSummary, timeBySport } from "./stats-model";
 import { daneSportu } from "./sport-test-data";
 
 const ZEGAR = { today: "2026-11-17", nowMin: 600 };
@@ -138,5 +138,28 @@ describe("ownReadouts", () => {
     expect(r[1]).toMatchObject({ v: "2", u: "h", tri: { h: "+1 h więcej niż w październiku" } });
     expect(r[2]).toMatchObject({ v: "7", u: "/10", sub: "ostatnio 8/10" });
     expect(r[3].v).toBe("1");
+  });
+});
+
+describe("ownSummary", () => {
+  const pole = (key: string, date: string, over: Partial<SportItem> = {}) => wpis({ key, kind: "other", title: "Pole dance", date, distanceKm: null, ...over });
+
+  it("bez sesji: puste wartości, bez NaN", () => {
+    const r = ownSummary([wpis({ key: "r" })], "Pole dance", ZEGAR);
+    expect(r).toMatchObject({ last: null, count: 0, avgMin: null, avgDifficulty: null, lastDifficulty: null });
+  });
+
+  it("ostatnia sesja z notatką, średnie z bieżącego miesiąca, plany i niezrobione pomijane", () => {
+    const r = ownSummary(
+      [
+        pole("a", "2026-10-20", { note: "stara" }),
+        pole("b", "2026-11-03", { durationS: 3600, difficulty: 5 }),
+        pole("c", "2026-11-12", { durationS: 5400, difficulty: 7, note: " ayesha " }),
+        pole("d", "2026-11-19", { planned: true, durationS: null }),
+      ],
+      "pole dance",
+      ZEGAR,
+    );
+    expect(r).toMatchObject({ last: { note: "ayesha", date: "2026-11-12" }, count: 2, avgMin: 75, avgDifficulty: 6, lastDifficulty: 7, month: "listopad" });
   });
 });

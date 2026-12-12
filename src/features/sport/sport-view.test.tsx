@@ -36,6 +36,7 @@ vi.mock("@/features/calendar/actions", () => ({ loadMoveBusy: vi.fn().mockResolv
 vi.mock("@/features/notifications/inbox", () => ({ NotificationBell: () => null }));
 
 import type { SportData } from "./load-sport";
+import type { SportItem } from "./model";
 import { bieg, daneSportu, SESJA_PUSH, SZABLON_PUSH } from "./sport-test-data";
 import { SportView } from "./sport-view";
 
@@ -57,7 +58,7 @@ function tydzien(zmiany: Partial<SportData> = {}): SportData {
 const widok = (data = tydzien(), props: Partial<Parameters<typeof SportView>[0]> = {}) =>
   render(<SportView data={data} selectedKey={null} newGym={null} {...props} />);
 
-const karta = () => screen.getByRole("region", { name: /Zostało|Cel tygodnia|Tydzień/ });
+const karta = () => screen.getByRole("region", { name: /Został|Cel tygodnia|Tydzień/ });
 const kafelek = (nazwa: RegExp) => within(karta()).getByRole("button", { name: nazwa });
 // „Cofnij” z ostatniego toastu
 const cofnij = () => act(async () => m.toast.mock.calls.at(-1)![1].action.onClick());
@@ -528,9 +529,73 @@ describe("dodawanie", () => {
     expect(m.push).toHaveBeenLastCalledWith(expect.stringContaining("nowy=bieg"), { scroll: false });
   });
 
-  it("puste konto zaczyna od pierwszego treningu", async () => {
+});
+
+describe("nowe konto", () => {
+  it("puste konto pokazuje start i otwiera okno biegu", async () => {
     widok(tydzien({ items: [], templates: [] }));
+    expect(screen.getByRole("heading", { name: "Zacznij od pierwszego treningu" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Odczyt tygodnia i miesiąca" })).toBeNull();
+    expect(screen.getByRole("link", { name: /przygotuj szablony/ })).toHaveAttribute("href", "/sport/szablony");
+    expect(screen.getByRole("link", { name: "Zmień cele" })).toHaveAttribute("href", "/ustawienia/ogolne");
     await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
     expect(m.push).toHaveBeenLastCalledWith(expect.stringContaining("nowy=bieg"), { scroll: false });
+  });
+
+  it("konto z samym szablonem pokazuje zwykły ekran", () => {
+    widok(tydzien({ items: [] }));
+    expect(screen.queryByRole("heading", { name: "Zacznij od pierwszego treningu" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Odczyt tygodnia i miesiąca" })).toBeInTheDocument();
+  });
+
+  it("niedokończony wpis też oznacza, że to nie nowe konto", () => {
+    widok(tydzien({ items: [], templates: [], draft: { id: "szkic", title: "Push", date: "2026-11-17" } }));
+    expect(screen.queryByRole("heading", { name: "Zacznij od pierwszego treningu" })).toBeNull();
+  });
+});
+
+describe("Twój sport", () => {
+  const pole = (id: string, date: string, zmiany: Partial<SportItem> = {}) =>
+    bieg(id, date, { kind: "other", title: "Pole dance", runKind: null, distanceKm: null, durationMin: 60, startMin: 19 * 60, ...zmiany });
+  // Bieg i siłownia wyłączone, jeden własny sport z celem 2 sesji: sesja zrobiona 12.11 (z notatką) i plan na czwartek
+  function wlasny(): SportData {
+    const dane = tydzien();
+    dane.profile.tracked = { run: { on: false, goal: null }, gym: { on: false, goal: null }, "pole dance": { on: true, goal: 2 } };
+    dane.items = [
+      ...dane.items,
+      pole("a1000000-0000-4000-8000-000000000051", "2026-11-12", { durationS: 3600, difficulty: 7, note: "Pierwszy raz bez pomocy." }),
+      pole("a1000000-0000-4000-8000-000000000052", "2026-11-19", { planned: true }),
+    ];
+    return dane;
+  }
+
+  it("bez biegu i siłowni w ustawieniach cel jest w sesjach i nie ma statystyk biegu", () => {
+    widok(wlasny());
+    expect(screen.getByRole("img", { name: "Pole dance: 0 z 2, w planie 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Statystyki biegu/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: /Czas wg sportu/ })).toBeNull();
+    expect(screen.getByRole("region", { name: "Twój sport: Pole dance" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Zmień w Ustawieniach/ })).toHaveAttribute("href", "/ustawienia/ogolne");
+    // Treningi biegu i siłowni nie wchodzą do tygodnia
+    expect(within(karta()).queryByRole("button", { name: /^Spokojny/ })).toBeNull();
+  });
+
+  it("historia pokazuje domyślnie tylko ten sport, a „Wszystkie” przywraca resztę", async () => {
+    widok(wlasny());
+    const historia = screen.getByRole("region", { name: /Treningi/ });
+    expect(within(historia).queryByRole("row", { name: /Interwały/ })).toBeNull();
+    expect(within(historia).getByRole("row", { name: /Pole dance/ })).toBeInTheDocument();
+    await userEvent.click(within(historia).getByRole("tab", { name: /^Wszystkie/ }));
+    expect(within(historia).getByRole("row", { name: /Interwały/ })).toBeInTheDocument();
+  });
+
+  it("Zaplanuj sesję otwiera okno planu z tym sportem", async () => {
+    const dane = wlasny();
+    dane.items = dane.items.filter((i) => i.date !== "2026-11-19" || i.kind !== "other");
+    widok(dane);
+    await userEvent.click(screen.getByRole("button", { name: "Zaplanuj sesję" }));
+    const okno = screen.getByRole("dialog");
+    expect(within(okno).getByRole("radio", { name: "Inny sport" })).toBeChecked();
+    expect(within(okno).getByText("Pole dance")).toBeInTheDocument();
   });
 });

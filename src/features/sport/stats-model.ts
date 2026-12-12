@@ -183,3 +183,23 @@ export function ownReadouts(items: SportItem[], name: string, c: SportClock): Re
     { k: "Niezrobione", v: String(t.niezrobione), u: "", sub: `w ${gdzie}` },
   ];
 }
+
+// Karta „Twój sport”: ostatnia zrobiona sesja (z notatką), średnia długość i trudność sesji bieżącego miesiąca
+export function ownSummary(items: SportItem[], name: string, c: SportClock) {
+  const zrobione = items
+    .filter((i) => i.kind === "other" && i.title.toLowerCase() === name.toLowerCase() && sportStatus(i, c) === "done")
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.startMin - b.startMin));
+  const ostatnia = zrobione.at(-1) ?? null;
+  const wMiesiacu = zrobione.filter((i) => i.date.slice(0, 7) === c.today.slice(0, 7));
+  const trud = wMiesiacu.filter((i) => i.difficulty !== null);
+  return {
+    last: ostatnia && { title: ostatnia.title, note: ostatnia.note?.trim() || null, date: ostatnia.date },
+    count: wMiesiacu.length,
+    avgMin: wMiesiacu.length > 0 ? Math.round(wMiesiacu.reduce((a, i) => a + minuty(i), 0) / wMiesiacu.length) : null,
+    avgDifficulty: trud.length > 0 ? Math.round((trud.reduce((a, i) => a + i.difficulty!, 0) / trud.length) * 10) / 10 : null,
+    lastDifficulty: trud.at(-1)?.difficulty ?? null,
+    // „listopadzie” do zdania „3 sesje w listopadzie”, „listopad” do podtytułu
+    month: nazwaMiesiaca(c.today),
+    monthIn: miejscownik(c.today),
+  };
+}

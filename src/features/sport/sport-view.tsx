@@ -17,6 +17,7 @@ import { useDeferredDelete } from "@/features/calendar/use-deferred-delete";
 import { addDays, isoWeekNumber } from "@/features/calendar/view-range";
 import { openSearch } from "@/features/search/open-search";
 import { cn } from "@/lib/utils";
+import { activityKinds } from "./activities";
 import { ActivityDialog } from "./activity-dialog";
 import { cancelGymLog, openGymLog } from "./gym-actions";
 import type { SportData } from "./load-sport";
@@ -40,13 +41,14 @@ import { SportAddMenu } from "./sport-add-menu";
 import { BLAD_ZAPISU, useUndoToast } from "./sport-dialog";
 import { SportEmpty } from "./sport-empty";
 import { SportHistory } from "./sport-history";
+import { SportOwn } from "./sport-own";
 import { SportReadouts } from "./sport-readouts";
 import { SportSide } from "./sport-side";
-import { sportSubline } from "./sport-table-model";
+import { jestWlasny, sportSubline } from "./sport-table-model";
 import { SportTime } from "./sport-time";
 import { SportWeek, weekRange, type PlanPrefill } from "./sport-week";
-import { monthReadouts } from "./stats-model";
-import { dataKrotko, liczba, moveDays, weekModel } from "./week-model";
+import { monthReadouts, ownReadouts, ownSummary } from "./stats-model";
+import { dataKrotko, liczba, moveDays, ownSport, weekModel } from "./week-model";
 
 // .btn i .btn.s z makiety
 const BTN = "border-black/10 bg-white hover:bg-[#f6f6f6] hover:text-foreground has-[>svg]:px-4";
@@ -151,8 +153,19 @@ export function SportView({
     }),
     [data.exercises, data.setsHistory, data.templates, profile, ukryte],
   );
-  const tydzien = useMemo(() => weekModel(items, profile, clock), [items, profile, clock]);
-  const liczbyMiesiaca = useMemo(() => monthReadouts(items, dane, clock), [items, dane, clock]);
+  // „Twój sport” (bez biegu i siłowni w ustawieniach): tydzień, prawa kolumna i liczby pokazują tylko ten sport;
+  // historia ma zakładkę „Wszystkie”
+  const wlasny = useMemo(() => ownSport(profile.tracked), [profile.tracked]);
+  const widoczne = useMemo(() => (wlasny ? items.filter((i) => jestWlasny(i, wlasny.name)) : items), [items, wlasny]);
+  const tydzien = useMemo(() => weekModel(widoczne, profile, clock), [widoczne, profile, clock]);
+  const liczbyMiesiaca = useMemo(
+    () => (wlasny ? ownReadouts(items, wlasny.name, clock) : monthReadouts(items, dane, clock)),
+    [wlasny, items, dane, clock],
+  );
+  // Rekordy w prawej kolumnie: bez serii siłowni, gdy ta jest ukryta
+  const daneWidoczne = useMemo(() => (wlasny ? { ...dane, setsHistory: [] } : dane), [wlasny, dane]);
+  const podsumowanie = useMemo(() => (wlasny ? ownSummary(items, wlasny.name, clock) : null), [wlasny, items, clock]);
+  const kolorWlasnego = wlasny ? activityKinds(data.activityKinds).find((k) => k.name.toLowerCase() === wlasny.name.toLowerCase())?.color : undefined;
 
   const [wybrany, setWybrany] = useState<string | null>(selectedKey);
   // ?wybrany= prowadzi do dymka w kalendarzu
@@ -268,11 +281,11 @@ export function SportView({
       if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
       if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')) return;
       e.preventDefault();
-      setPlan({ mode: "new", prefill: { kind: "gym" } });
+      setPlan({ mode: "new", prefill: { kind: wlasny ? "other" : "gym" } });
     }
     window.addEventListener("keydown", klawisz);
     return () => window.removeEventListener("keydown", klawisz);
-  }, []);
+  }, [wlasny]);
 
   // Wpis siłowni → ekran treningu. Blokada chroni przed drugim wpisem po podwójnym kliknięciu.
   const otwiera = useRef(false);
@@ -448,9 +461,9 @@ export function SportView({
     flush,
   };
 
-  // Nowe konto: nic nie zapisane i żadnego szablonu w planie
-  const pusto = data.items.length === 0 && data.templates.length === 0;
+  // Nowe konto: nic nie zapisane, żadnego niedokończonego wpisu i żadnego szablonu (sam szablon to zwykły ekran)
   const szkic = data.draft && !odroczone.hidden.some((j) => j.draftId === data.draft?.id) ? data.draft : null;
+  const pusto = data.items.length === 0 && data.templates.length === 0 && data.draft === null;
 
   // Pigułka nagłówka: pierwszy cel, któremu brakuje planu
   const brak = tydzien.goals.find((g) => g.missing > 0);
@@ -495,7 +508,11 @@ export function SportView({
               <h2 className="m-0 mt-1.5 font-[family-name:var(--font-dm-sans)] text-[44px] leading-[46px] font-medium tracking-[-.04em]">
                 Sport<span className="text-[#b4b4b0]"> / {weekRange(tydzien.from, tydzien.to)}</span>
               </h2>
-              <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">{sportSubline(items, today, 0)}</p>
+              <p className="m-0 mt-1.5 text-sm leading-5 text-[#52525b]">
+                {wlasny && podsumowanie
+                  ? `Twój sport: ${wlasny.name} · ${podsumowanie.month} · ${plPlural(podsumowanie.count, "sesja", "sesje", "sesji")}`
+                  : sportSubline(items, today, 0)}
+              </p>
             </div>
             <div className="flex items-center gap-2">
               {tydzien.goals.length > 0 && (
@@ -508,9 +525,11 @@ export function SportView({
                   {brakuje ? `Planowi brakuje ${brakuje}` : "Plan tygodnia pokrywa cel"}
                 </span>
               )}
-              <UiButton asChild variant="outline" className={BTN_S}>
-                <Link href="/sport/bieg">Statystyki biegu</Link>
-              </UiButton>
+              {!wlasny && (
+                <UiButton asChild variant="outline" className={BTN_S}>
+                  <Link href="/sport/bieg">Statystyki biegu</Link>
+                </UiButton>
+              )}
               <UiButton asChild variant="outline" className={BTN_S}>
                 <Link href={`/kalendarz?widok=tydzien&data=${today}`}>Plan w Kalendarzu →</Link>
               </UiButton>
@@ -540,6 +559,7 @@ export function SportView({
 
         {pusto ? (
           <SportEmpty
+            profile={profile}
             onGym={() => void przejdzDoWpisu(() => openGymLog({ date: today }))}
             onRun={() => otworzBieg({ date: today, start: godzinaTeraz() })}
             onActivity={() => setAktywnosc({ item: null })}
@@ -574,12 +594,16 @@ export function SportView({
                   />
                 </div>
                 <div className={cn("[animation-delay:120ms]", WEJSCIE)}>
-                  <SportTime items={items} weekStart={profile.weekStart} clock={clock} />
+                  {wlasny && podsumowanie ? (
+                    <SportOwn name={wlasny.name} color={kolorWlasnego} summary={podsumowanie} />
+                  ) : (
+                    <SportTime items={items} weekStart={profile.weekStart} clock={clock} />
+                  )}
                 </div>
               </div>
               <SportSide
-                items={items}
-                dane={dane}
+                items={widoczne}
+                dane={daneWidoczne}
                 clock={clock}
                 busy={zapisuje}
                 onResult={wpiszWynik}
@@ -591,6 +615,7 @@ export function SportView({
 
             <div ref={historia} id="historia" className={cn("[animation-delay:160ms]", WEJSCIE)}>
               <SportHistory
+                key={wlasny?.name ?? ""}
                 items={items}
                 dane={dane}
                 clock={clock}
