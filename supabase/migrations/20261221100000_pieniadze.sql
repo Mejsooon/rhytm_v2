@@ -319,7 +319,7 @@ begin
   else
     update public.page_rows as r
     set values = r.values || p_values, remind = p_remind
-    where r.id = p_row;
+    where r.id = p_row and r.deleted_at is null;
     if not found then
       raise exception 'row_not_found' using errcode = 'P0002';
     end if;
@@ -470,28 +470,41 @@ set search_path = ''
 as $$
 declare
   v_id uuid := (p_undo ->> 'id')::uuid;
+  v_default uuid;
 begin
-  update public.money_settings as s
-  set default_account_id = (p_undo ->> 'default_before')::uuid
-  where s.user_id = auth.uid();
+  -- Ta sama blokada co w save_money_account i remove_money_account. Obecne domyślne czytamy przed usunięciem
+  -- konta, bo ono je zeruje
+  select s.default_account_id into v_default
+  from public.money_settings as s where s.user_id = auth.uid() for update;
 
   if (p_undo ->> 'created')::boolean then
     delete from public.money_accounts as a where a.id = v_id;
-    return;
+  else
+    delete from public.money_transactions as t
+    where t.id = (p_undo ->> 'correction_id')::uuid and t.kind = 'correction';
+
+    update public.money_accounts as a
+    set name = b.name, kind = b.kind, bank = b.bank,
+        start_amount = b.start_amount, start_date = b.start_date, start_set_at = b.start_set_at,
+        position = b.position, archived_at = b.archived_at, deleted_at = b.deleted_at, created_at = b.created_at
+    from jsonb_populate_record(null::public.money_accounts, p_undo -> 'before') as b
+    where a.id = v_id;
+    if not found then
+      raise exception 'account_not_found' using errcode = 'P0002';
+    end if;
   end if;
 
-  delete from public.money_transactions as t
-  where t.id = (p_undo ->> 'correction_id')::uuid and t.kind = 'correction';
-
-  update public.money_accounts as a
-  set name = b.name, kind = b.kind, bank = b.bank,
-      start_amount = b.start_amount, start_date = b.start_date, start_set_at = b.start_set_at,
-      position = b.position, archived_at = b.archived_at, deleted_at = b.deleted_at, created_at = b.created_at
-  from jsonb_populate_record(null::public.money_accounts, p_undo -> 'before') as b
-  where a.id = v_id;
+  -- Domyślne jest zawsze aktywne: wraca poprzednie, jeśli nadal jest aktywne; inaczej zostaje obecne,
+  -- a gdy i ono zniknęło z wyboru, pierwsze aktywne
+  select a.id into v_default
+  from public.money_accounts as a
+  where a.user_id = auth.uid() and a.archived_at is null and a.deleted_at is null
+  order by (a.id = (p_undo ->> 'default_before')::uuid) desc, (a.id = v_default) desc, a.position, a.created_at
+  limit 1;
   if not found then
-    raise exception 'account_not_found' using errcode = 'P0002';
+    raise exception 'last_account';
   end if;
+  update public.money_settings as s set default_account_id = v_default where s.user_id = auth.uid();
 end;
 $$;
 

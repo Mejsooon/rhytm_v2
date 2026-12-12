@@ -103,9 +103,11 @@ describe("loadMoney", () => {
   });
 
   it("?miesiac=2031-01, sprzed pierwszego miesiąca i śmieci dają bieżący", async () => {
-    for (const m of ["2031-01", "2026-12", "2026-08", "2026-13", "x", "", "2026-10-01"]) {
+    for (const m of ["2031-01", "2026-12", "2026-08", "0000-05", "2026-13", "x", "", "2026-10-01"]) {
       expect([m, (await wczytaj(m)).month]).toEqual([m, "2026-11"]);
     }
+    // Roku 0000 nie ma w Postgresie, więc zapytanie o niego rzuciłoby błąd
+    expect(tabele.money_transactions.gte).not.toHaveBeenCalledWith("date", "0000-05-01");
     miesiace = fakeTable({ data: [] });
     expect(await wczytaj("2026-10")).toMatchObject({ month: "2026-11", firstMonth: "2026-11" });
   });
@@ -113,6 +115,15 @@ describe("loadMoney", () => {
   it("transakcje ponad 1000 wierszy czyta stronami", async () => {
     tabele.money_transactions = fakeTable({ pages: [Array.from({ length: 1000 }, (_, i) => wBazie(`t${i}`)), [wBazie("ost")]] });
     expect((await wczytaj()).txs).toHaveLength(1001);
+  });
+
+  it("sumy miesięcy i limity ponad 1000 wierszy czyta stronami", async () => {
+    const suma = { month: "2026-11-01", kind: "expense", category_id: "food", total: 1, n: 1 };
+    const limit = { category_id: "food", month: "2026-10-01", amount: 10 };
+    miesiace = fakeTable({ pages: [Array.from({ length: 1000 }, () => suma), [{ ...suma, month: "2019-01-01" }]] });
+    tabele.money_limits = fakeTable({ pages: [Array.from({ length: 1000 }, () => limit), [limit]] });
+    const d = await wczytaj();
+    expect([d.totals.length, d.limits.length, d.firstMonth]).toEqual([1001, 1001, "2019-01"]);
   });
 
   it("nieudany zapis odnowień nie blokuje odczytu", async () => {

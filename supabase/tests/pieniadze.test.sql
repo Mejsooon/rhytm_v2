@@ -1,5 +1,5 @@
 begin;
-select plan(70);
+select plan(74);
 
 -- Pieniądze: konta, kategorie, limity, transakcje, salda i czyszczenie Kosza.
 -- Cały test to jedna transakcja, więc now() stoi w miejscu: „po start_set_at” to created_at w przyszłości.
@@ -129,6 +129,13 @@ select results_eq(
   $$values ('{"f1":"Dysk","f2":2}'::jsonb, false, true)$$,
   'edycja zmienia tylko podane pola, przypomnienie i konto'
 );
+
+update public.page_rows set deleted_at = now() where id = current_setting('test.sub')::uuid;
+select throws_ok(
+  $$select public.save_money_subscription(current_setting('test.sub')::uuid, null, '{"f2":3}', true, null)$$,
+  'P0002', 'row_not_found', 'subskrypcji z Kosza nie da się zmienić'
+);
+update public.page_rows set deleted_at = null where id = current_setting('test.sub')::uuid;
 
 -- Saldo: konto Saldo startuje 5.12 z 1000 zł, Cel 1.12 z 0 zł
 select set_config('test.saldo', public.save_money_account(null, 'Saldo', 'own', '', false, 1000, '2026-12-05', '2026-12-10') ->> 'id', true);
@@ -274,6 +281,29 @@ select results_eq(
     where a.id = current_setting('test.karta')::uuid$$,
   $$values (true, true)$$,
   'cofnięcie archiwum przywraca konto jako domyślne'
+);
+
+-- Cofnięcie, gdy poprzednie domyślne (Karta) jest już w archiwum
+select set_config('test.undo', public.save_money_account(current_setting('test.osobiste')::uuid, 'Osobiste', 'own', '', true, null, null, '2026-12-10')::text, true);
+select set_config('test.undo_karty', public.remove_money_account(current_setting('test.karta')::uuid)::text, true);
+select public.undo_money_account(current_setting('test.undo')::jsonb);
+select results_eq(
+  $$select a.name, s.default_account_id = a.id
+    from public.money_accounts as a join public.money_settings as s on s.user_id = a.user_id
+    where a.id = current_setting('test.osobiste')::uuid$$,
+  $$values ('Konto osobiste'::text, true)$$,
+  'konto z archiwum nie wraca jako domyślne, zostaje obecne'
+);
+select set_config('test.undo', public.save_money_account(null, 'Tymczasowe', 'cash', '', true, null, null, '2026-12-10')::text, true);
+select public.undo_money_account(jsonb_set(current_setting('test.undo')::jsonb, '{default_before}', to_jsonb(current_setting('test.karta'))));
+select is(
+  (select s.default_account_id from public.money_settings as s),
+  current_setting('test.osobiste')::uuid, 'gdy obecne domyślne znika z cofniętym kontem, domyślne jest pierwsze aktywne'
+);
+select public.undo_money_account(jsonb_set(current_setting('test.undo_karty')::jsonb, '{default_before}', to_jsonb(current_setting('test.karta'))));
+select is(
+  (select s.default_account_id from public.money_settings as s),
+  current_setting('test.karta')::uuid, 'przywrócone konto wraca jako domyślne'
 );
 
 -- Kategorie: kolejność, stałe nazwy, limity z historią

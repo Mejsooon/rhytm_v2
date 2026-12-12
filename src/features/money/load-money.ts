@@ -22,7 +22,7 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
   const timezone = safeTimezone(profil?.timezone);
   const today = todayIso(timezone);
   const biezacy = today.slice(0, 7);
-  const month = monthParam && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam) && monthParam < biezacy ? monthParam : biezacy;
+  const month = monthParam && /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(monthParam) && monthParam < biezacy ? monthParam : biezacy;
   const { from, to } = monthBounds(month);
 
   // Najpierw moduł (przejmuje starszą stronę użytkownika), potem odnowienia: odwrotnie zginęłyby te z pierwszego miesiąca
@@ -37,42 +37,18 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
   const zapis = await syncRenewals(supabase, userId, today, subs).catch(() => ({ ok: false }));
   if (!zapis.ok) console.error("Nie udało się zapisać odnowień subskrypcji");
 
-  // PostgREST obcina odpowiedź do 1000 wierszy: transakcje czytamy stronami
-  const transakcje = async () => {
-    const txs: Tx[] = [];
+  // PostgREST obcina odpowiedź do 1000 wierszy: dłuższe listy czytamy stronami, zawsze w ustalonej kolejności
+  const stronami = async <T>(strona: (pierwszy: number, ostatni: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>) => {
+    const wiersze: T[] = [];
     for (let od = 0; ; od += 1000) {
-      const { data, error } = await supabase
-        .from("money_transactions")
-        .select("id, kind, date, description, amount, category_id, income_other, account_id, to_account_id, renewal_date, created_at")
-        .eq("user_id", userId)
-        .is("deleted_at", null)
-        .gte("date", from)
-        .lte("date", to)
-        .order("date", { ascending: false })
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: true })
-        .range(od, od + 999);
+      const { data, error } = await strona(od, od + 999);
       if (error) throw new Error(error.message);
-      for (const t of data ?? []) {
-        txs.push({
-          id: t.id,
-          kind: t.kind as Tx["kind"],
-          date: t.date,
-          description: t.description,
-          amount: toGrosze(t.amount),
-          categoryId: t.category_id,
-          incomeOther: t.income_other,
-          accountId: t.account_id,
-          toAccountId: t.to_account_id,
-          renewal: t.renewal_date !== null,
-          createdAt: t.created_at,
-        });
-      }
-      if ((data ?? []).length < 1000) return txs;
+      wiersze.push(...(data ?? []));
+      if ((data ?? []).length < 1000) return wiersze;
     }
   };
 
-  const [ustawienia, konta, saldaDzis, saldaKoniec, kategorie, limity, miesiace, uzycie, txs] = await Promise.all([
+  const [ustawienia, konta, saldaDzis, saldaKoniec, kategorie, limity, miesiace, uzycie, transakcje] = await Promise.all([
     supabase.from("money_settings").select("default_account_id").eq("user_id", userId).maybeSingle(),
     supabase
       .from("money_accounts")
@@ -90,17 +66,43 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
       .is("deleted_at", null)
       .order("position", { ascending: true })
       .order("id", { ascending: true }),
-    supabase.from("money_limits").select("category_id, month, amount").eq("user_id", userId),
-    // shortcut: najnowsze 1000 sum (ponad 8 lat przy 10 kategoriach), czytać stronami, gdy ktoś ma dłuższą historię
-    supabase.rpc("money_months").order("month", { ascending: false }),
+    stronami((pierwszy, ostatni) =>
+      supabase
+        .from("money_limits")
+        .select("category_id, month, amount")
+        .eq("user_id", userId)
+        .order("month", { ascending: true })
+        .order("category_id", { ascending: true })
+        .range(pierwszy, ostatni),
+    ),
+    stronami((pierwszy, ostatni) =>
+      supabase
+        .rpc("money_months")
+        .order("month", { ascending: false })
+        .order("kind", { ascending: true })
+        .order("category_id", { ascending: true })
+        .range(pierwszy, ostatni),
+    ),
     supabase.rpc("money_account_use"),
-    transakcje(),
+    stronami((pierwszy, ostatni) =>
+      supabase
+        .from("money_transactions")
+        .select("id, kind, date, description, amount, category_id, income_other, account_id, to_account_id, renewal_date, created_at")
+        .eq("user_id", userId)
+        .is("deleted_at", null)
+        .gte("date", from)
+        .lte("date", to)
+        .order("date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(pierwszy, ostatni),
+    ),
   ]);
-  for (const wynik of [ustawienia, konta, saldaDzis, saldaKoniec, kategorie, limity, miesiace, uzycie]) {
+  for (const wynik of [ustawienia, konta, saldaDzis, saldaKoniec, kategorie, uzycie]) {
     if (wynik?.error) throw new Error(wynik.error.message);
   }
 
-  const totals = (miesiace.data ?? []).map((m) => ({
+  const totals = miesiace.map((m) => ({
     month: m.month.slice(0, 7),
     kind: m.kind as Tx["kind"],
     categoryId: m.category_id,
@@ -140,9 +142,21 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
     accounts,
     defaultAccountId,
     categories: (kategorie.data ?? []).map((k) => ({ id: k.id, name: k.name, color: k.color, system: k.system_key as Category["system"] })),
-    limits: (limity.data ?? []).map((l) => ({ categoryId: l.category_id, month: l.month.slice(0, 7), amount: l.amount === null ? null : toGrosze(l.amount) })),
+    limits: limity.map((l) => ({ categoryId: l.category_id, month: l.month.slice(0, 7), amount: l.amount === null ? null : toGrosze(l.amount) })),
     totals,
-    txs,
+    txs: transakcje.map((t) => ({
+      id: t.id,
+      kind: t.kind as Tx["kind"],
+      date: t.date,
+      description: t.description,
+      amount: toGrosze(t.amount),
+      categoryId: t.category_id,
+      incomeOther: t.income_other,
+      accountId: t.account_id,
+      toAccountId: t.to_account_id,
+      renewal: t.renewal_date !== null,
+      createdAt: t.created_at,
+    })),
     subs,
   };
 }
