@@ -1,23 +1,24 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-12 (Pieniądze wg „Rhytm Data Design” scalone, PR 78; „Do decyzji” w `dziennik/2026-12-12.md`).
+Ostatnia aktualizacja: 2026-12-13 (Nauka: spec czeka na akceptację; wcześniej Pieniądze wg „Rhytm Data Design” scalone, PR 78; „Do decyzji” w `dziennik/2026-12-12.md`).
 
 ## Następny krok (start w nowym czacie)
 
 **Kierunek od 2026-12-10 (Mejson):** pełny redesign webu A–Z (tylko laptop) → aplikacja desktopowa w Electronie → telefon dopiero na końcu, osobnym projektem. Kod i makiety telefonu usunięte i scalone (PR 57, `a50280e`); „Do decyzji” w `dziennik/2026-12-10.md`. Wszystko poniżej o telefonie (etap 6 część 2b, pakiety telefonu) jest nieaktualne.
 
-0. **Makiety:** wiążąca kanwa „Rhytm Data Design” (`9fcc947b-…`), komplet 114 ekranów w `docs/design/mockups` (od 10.12).
+0. **Makiety:** wiążąca kanwa „Rhytm Data Design” (`9fcc947b-…`), komplet 124 ekranów w `docs/design/mockups` (stan kanwy z 13.12).
 00. **Dziś wg „Rhytm Data Design” (części A i B) scalone 11.12**, razem z poprawkami paska, logo i animacjami. Migracja `20261217100000_status_czesciowo` jest na produkcji.
 000. **Kalendarz wg „Rhytm Data Design” scalony 11.12:** K1 (PR 70), K2 — potwierdzanie bloków (PR 71), animacja dymków i bloków (PR 72, `5afd19d`). Migracja `20261218100000_potwierdzanie_blokow` jest na produkcji.
 0000. **Sport i trening siłowy wg „Rhytm Data Design” scalony 12.12** (PR 75; spec `specs/2026-12-12-sport-design.md`, plan `plans/2026-12-12-sport.md`). Migracja `20261219100000_sport_niezrobione` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji”.
 00000. **Nawyki i sen wg „Rhytm Data Design” scalone 12.12** (PR 76; spec `specs/2026-12-12-nawyki-sen-design.md`, plan `plans/2026-12-12-nawyki-sen.md`). Migracja `20261220100000_nawyki_data_design` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji”.
-000000. **Pieniądze wg „Rhytm Data Design” scalone 12.12** (PR 78; spec `specs/2026-12-12-pieniadze-design.md`, plan `plans/2026-12-12-pieniadze.md`). Migracja `20261221100000_pieniadze` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona (także importu na prawdziwym pliku z banku) i odpowiedzi na „Do decyzji”. Obejmuje dawny etap 12 „Budżet”. Następna sekcja: Nauka (`CMLearn*`), na sygnał Mejsona. Wskazówki dla wszystkich sekcji:
+000000. **Pieniądze wg „Rhytm Data Design” scalone 12.12** (PR 78; spec `specs/2026-12-12-pieniadze-design.md`, plan `plans/2026-12-12-pieniadze.md`). Migracja `20261221100000_pieniadze` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona (także importu na prawdziwym pliku z banku) i odpowiedzi na „Do decyzji”. Obejmuje dawny etap 12 „Budżet”. Wskazówki dla wszystkich sekcji:
    - pobrać aktualne makiety z kanwy do `docs/design/mockups` (porównać sumy SHA-256 z `list_files` artefaktu) i sprawdzić, czy zmieniło się coś w gotowych Dziś, Kalendarzu, Sporcie i Nawykach;
    - ekrany na całą szerokość okna, nawet gdy makieta ma `max-width` (Mejson, 12.12); oprócz 1440 px sprawdzać też 1920 px;
    - w makietach czytać też skrypt i style animacji, nie tylko zrzut; komentarze Mejsona na kanwie (`read_comments`) wyjaśniają intencje;
    - kolejność pracy: pytania z rekomendacją → spec → plan → wykonanie przez subagentów (wykonawca i recenzent) → PR → „scal do main”.
    - **Kopie robocze:** pracować w `git worktree` od `origin/main`. Główny folder stoi na starej gałęzi `feat/dzis-czesc-b`; jego 29 niezacommitowanych makiet to wersja z kanwy z 11.12, od 12.12 jest też w repo. Na Windowsie zwykłe `git worktree remove` pada na „Filename too long”: kopię usuwa PowerShell `Remove-Item -LiteralPath "\\?\C:\…" -Recurse -Force`, potem `git worktree prune`.
    - Nieobejrzane przez Claude na prawdziwym koncie: Dziś B, Kalendarz K1/K2, Sport, Nawyki i sen (brak logowania lokalnie); wygląd sprawdza Mejson.
+0000000. **Nauka wg „Rhytm Data Design” w toku** (gałąź `feat/nauka-data-design`, spec `specs/2026-12-13-nauka-design.md`, dziennik `dziennik/2026-12-13.md`). Obejmuje dawny etap 10 „Kursy” oraz zmiany w oknie nawyku i w Kalendarzu.
 01. **Szybsze testy (PR 54) i szybsze e2e (PR 56)** scalone 10.12: unit ok. 55–85 s, e2e ok. 5 min.
 
 0. **Dziś i Kalendarz na gotowych komponentach scalone** (PR 50 `e69bc80`, PR 52 `1ad4c50`). Czekają na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji” z `dziennik/2026-12-09.md`. Kolejne ekrany webu przechodzą na shadcn (`src/components/ui/`) przy swoich pakietach, na sygnał Mejsona.
@@ -32,7 +33,7 @@ Ostatnia aktualizacja: 2026-12-12 (Pieniądze wg „Rhytm Data Design” scalone
    - Decyzja Mejsona (4.12): Filmy od początku mają pola **Sezon** i **Odcinek**, żeby karta „Oglądam teraz” z przyciskami „+1 odcinek” i „Koniec sezonu” działała.
    - Makiety: `NWFilms` (web, wiążąca), `MNFilm*` (telefon, później). Zmiany z redesignu zapisane w `specs/2026-12-04-redesign-webu.md`, sekcja „Dla etapów 8–12”.
    - Migracja z testem pgTAP; puszcza Mejson (`pnpm exec supabase db push --remote`).
-2. Potem po kolei, każdy na sygnał Mejsona: **9 Przepisy**, **10 Kursy**, **11 Podróże** (12 Budżet wszedł do sekcji Pieniądze; tylko web; telefon odłożony decyzją z 5.12).
+2. Potem po kolei, każdy na sygnał Mejsona: **9 Przepisy**, **11 Podróże** (10 Kursy wchodzi do sekcji Nauka, 12 Budżet wszedł do sekcji Pieniądze; tylko web; telefon odłożony decyzją z 5.12).
 3. **Telefon odłożony:** etap 6 część 2b stoi na `feat/northwind-moduly-telefon-2b` (zadania 1–6 gotowe, zadanie 7 jako WIP `fc7cb8c`).
 4. Proces bez zmian: przed pakietem pytania z rekomendacją, spec → plan → wykonanie z recenzjami, PR, zielone CI, scalenie po „scal do main”, potem czekanie na sprawdzenie.
 
