@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-12 (Nawyki i sen wg „Rhytm Data Design” scalone, PR 76; „Do decyzji” w `dziennik/2026-12-12.md`).
+Ostatnia aktualizacja: 2026-12-12 (Pieniądze wg „Rhytm Data Design” gotowe na gałęzi, PR 78; „Do decyzji” w `dziennik/2026-12-12.md`).
 
 ## Następny krok (start w nowym czacie)
 
@@ -11,7 +11,7 @@ Ostatnia aktualizacja: 2026-12-12 (Nawyki i sen wg „Rhytm Data Design” scalo
 000. **Kalendarz wg „Rhytm Data Design” scalony 11.12:** K1 (PR 70), K2 — potwierdzanie bloków (PR 71), animacja dymków i bloków (PR 72, `5afd19d`). Migracja `20261218100000_potwierdzanie_blokow` jest na produkcji.
 0000. **Sport i trening siłowy wg „Rhytm Data Design” scalony 12.12** (PR 75; spec `specs/2026-12-12-sport-design.md`, plan `plans/2026-12-12-sport.md`). Migracja `20261219100000_sport_niezrobione` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji”.
 00000. **Nawyki i sen wg „Rhytm Data Design” scalone 12.12** (PR 76; spec `specs/2026-12-12-nawyki-sen-design.md`, plan `plans/2026-12-12-nawyki-sen.md`). Migracja `20261220100000_nawyki_data_design` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji”.
-000000. **W toku: Pieniądze** (gałąź `feat/pieniadze-data-design`; spec `specs/2026-12-12-pieniadze-design.md` zaakceptowany, plan `plans/2026-12-12-pieniadze.md` czeka na akceptację). 9 makiet `CMMoney*`. Obejmuje dawny etap 12 „Budżet”. Wskazówki dla wszystkich sekcji:
+000000. **Pieniądze wg „Rhytm Data Design” gotowe, niescalone** (PR 78, gałąź `feat/pieniadze-data-design`; spec `specs/2026-12-12-pieniadze-design.md`, plan `plans/2026-12-12-pieniadze.md`). Czeka na migrację `20261221100000_pieniadze` (puszcza Mejson) i „scal do main”. Obejmuje dawny etap 12 „Budżet”. Następna sekcja: Nauka (`CMLearn*`), na sygnał Mejsona. Wskazówki dla wszystkich sekcji:
    - pobrać aktualne makiety z kanwy do `docs/design/mockups` (porównać sumy SHA-256 z `list_files` artefaktu) i sprawdzić, czy zmieniło się coś w gotowych Dziś, Kalendarzu, Sporcie i Nawykach;
    - ekrany na całą szerokość okna, nawet gdy makieta ma `max-width` (Mejson, 12.12); oprócz 1440 px sprawdzać też 1920 px;
    - w makietach czytać też skrypt i style animacji, nie tylko zrzut; komentarze Mejsona na kanwie (`read_comments`) wyjaśniają intencje;

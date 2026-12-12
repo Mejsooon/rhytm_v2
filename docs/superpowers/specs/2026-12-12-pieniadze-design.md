@@ -81,7 +81,7 @@ Poza zakresem: telefon, połączenie z bankiem, kategoria Podróże (dojdzie z s
 ### Import wyciągu
 
 16. Kroki: plik (CSV do 1 MB, 2000 wierszy, UTF-8 albo Windows-1250, wiersze opisu nad tabelą pomijane) → konto i kolumny data / opis / kwota, rozpoznane wstępnie → podgląd z kategorią i zaznaczeniem → zapis jednym zapytaniem, z „Cofnij” dla całości.
-17. **Powtórzenia** szukamy po oryginalnych danych z banku, więc zmiana opisu po imporcie niczego nie dubluje, a transakcja usunięta po imporcie nie wraca sama. Dla wpisów ręcznych liczą się konto, data, kwota i opis. Powtórzenia są odznaczone; dwie takie same kawy z jednego dnia wchodzą obie.
+17. **Powtórzenia** szukamy po oryginalnych danych z banku, więc zmiana opisu po imporcie niczego nie dubluje, a transakcja usunięta po imporcie nie wraca sama. Wpis ręczny o tej samej kwocie i koncie, do 3 dni od wiersza, też go odznacza („podobna do wpisu »…«”), bo bank pisze inny opis. Powtórzenia są odznaczone; dwie takie same kawy z jednego dnia wchodzą obie.
 18. **Płatność podobna do zapisanego odnowienia** (ta sama kwota, do 3 dni różnicy, dowolne konto) jest odznaczona z podpisem „już jest jako odnowienie”, a gdy konto się różni, podpis to mówi. Inaczej Netflix policzyłby się dwa razy.
 19. **Przelew własny:** wiersz podobny do zapisanego przelewu (konto po dowolnej stronie, kwota, do 3 dni) jest odznaczony. Każdy inny wiersz można w podglądzie oznaczyć jako przelew i wskazać drugie konto, żeby nie wszedł jako wydatek albo przychód.
 20. Kategoria pochodzi z ostatniej transakcji o tym samym opisie z banku albo wpisanym ręcznie, inaczej „Inne”. Wiersze z nieczytelną datą lub kwotą i z datą w przyszłości są pokazane jako pominięte, z powodem.
