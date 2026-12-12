@@ -41,7 +41,7 @@ export type HistoryActions = {
 export const PLAKIETKA =
   "inline-flex h-6 flex-none items-center gap-1.5 rounded-[4px] px-[9px] text-xs font-medium whitespace-nowrap before:size-1.5 before:rounded-[2px] before:bg-current";
 export const REKORD = "bg-[#fdf4d7] text-[#7a5a06] before:hidden";
-const STAN: Record<SportStatus, { t: string; c: string }> = {
+const STAN_PLAKIETKI: Record<SportStatus, { t: string; c: string }> = {
   done: { t: "Zrobiony", c: "bg-[#ecf5ee] text-[#2f5239]" },
   live: { t: "Trwa", c: "bg-[#ecf5ee] text-[#2f5239]" },
   toConfirm: { t: "Do potwierdzenia", c: "bg-[#fdf4d7] text-[#7a5a06]" },
@@ -53,8 +53,8 @@ const godzina = (min: number, zegar: "24" | "12") => formatClockTime(Math.floor(
 
 export function StatusPill({ item, status, zegar, className, children }: { item: SportItem; status: SportStatus; zegar: "24" | "12"; className?: string; children?: ReactNode }) {
   return (
-    <span className={cn(PLAKIETKA, STAN[status].c, className)}>
-      {STAN[status].t}
+    <span className={cn(PLAKIETKA, STAN_PLAKIETKI[status].c, className)}>
+      {STAN_PLAKIETKI[status].t}
       {status === "live" && `, do ${godzina(item.startMin + item.durationMin, zegar)}`}
       {children}
     </span>

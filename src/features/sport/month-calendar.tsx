@@ -12,13 +12,14 @@ import { STAN } from "./missed-dialog";
 import { monthGrid, sportStatus, type SportClock, type SportItem } from "./model";
 import type { Dane } from "./overview-model";
 import { SportGlyph, sportColor } from "./sport-icon";
-import { calendarWeek } from "./sport-table-model";
+import { calendarWeek, matchesTabAndQuery, type HistoryFilter } from "./sport-table-model";
 import { DNI } from "./week-model";
 
 const SIATKA = "grid grid-cols-[repeat(7,minmax(0,1fr))_128px]";
 
 export function MonthCalendar({
   items,
+  filter,
   dane,
   clock,
   month,
@@ -28,8 +29,9 @@ export function MonthCalendar({
   busy,
   ...akcje
 }: HistoryActions & {
-  // Treningi po zakładce i szukaniu, razem z zaplanowanymi
   items: SportItem[];
+  // Zakładka i szukanie (reszta filtrów dotyczy tylko listy)
+  filter: Pick<HistoryFilter, "tab" | "query">;
   dane: Dane;
   clock: SportClock;
   month: string;
@@ -40,6 +42,9 @@ export function MonthCalendar({
   busy: boolean;
 }) {
   const { profile } = dane;
+  const pasujace = items.filter((i) => matchesTabAndQuery(i, filter));
+  // Trening z otwartym dymkiem widać także wtedy, gdy zakładka albo szukanie go pomija; do sum nie wchodzi
+  const widoczne = items.filter((i) => i.key === selectedKey || matchesTabAndQuery(i, filter));
   const tygodnie = monthGrid(month, profile.weekStart);
   const cel = profile.kmGoalOn && profile.weeklyKmGoal > 0 ? profile.weeklyKmGoal : null;
   const siatka = useRef<HTMLDivElement>(null);
@@ -59,7 +64,7 @@ export function MonthCalendar({
           <span>Tydzień</span>
         </div>
         {tygodnie.map((dni, w) => {
-          const suma = calendarWeek(items, dni[0], month, cel, clock);
+          const suma = calendarWeek(pasujace, dni[0], month, cel, clock);
           return (
             <div key={dni[0]} className={cn(SIATKA, "border-t border-[#f0f0f2]")}>
               {dni.map((date, d) => {
@@ -77,7 +82,7 @@ export function MonthCalendar({
                       {Number(date.slice(8))}
                     </span>
                     {wMiesiacu &&
-                      items
+                      widoczne
                         .filter((i) => i.date === date)
                         .map((item) => {
                           const status = sportStatus(item, clock);

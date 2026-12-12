@@ -17,7 +17,6 @@ import { useDeferredDelete } from "@/features/calendar/use-deferred-delete";
 import { addDays, isoWeekNumber } from "@/features/calendar/view-range";
 import { openSearch } from "@/features/search/open-search";
 import { cn } from "@/lib/utils";
-import { deleteSession, skipTemplateOccurrence } from "./actions";
 import { ActivityDialog } from "./activity-dialog";
 import { cancelGymLog, openGymLog } from "./gym-actions";
 import { GymPlanDialog } from "./gym-plan-dialog";
@@ -27,6 +26,7 @@ import { hhmm, plPlural, SKIP_REASONS, sportItemHref, sportStatus, weekStats, ty
 import { RescheduleDialog } from "./reschedule-dialog";
 import { RunDialog } from "./run-dialog";
 import {
+  deleteItems,
   extendRun,
   markMissed,
   moveSession,
@@ -122,22 +122,34 @@ export function SportView({
   const odroczone = useDeferredDelete<Usuwane>({
     delayMs: 6000,
     commit: async ({ items, draftId }) => {
-      const wyniki = draftId
-        ? [await cancelGymLog(draftId)]
-        : await Promise.all(items.map((i) => (i.sessionId ? deleteSession(i.sessionId) : skipTemplateOccurrence(i.templateId ?? "", dzienPlanu(i)))));
-      router.refresh();
-      return wyniki.find((w) => !w.ok) ?? { ok: true };
+      try {
+        if (draftId) return await cancelGymLog(draftId);
+        return await deleteItems({
+          sessionIds: items.flatMap((i) => i.sessionId ?? []),
+          occurrences: items.flatMap((i) => (i.sessionId ? [] : { templateId: i.templateId ?? "", date: dzienPlanu(i) })),
+        });
+      } finally {
+        // Także po błędzie: część mogła się usunąć
+        router.refresh();
+      }
     },
   });
   const { flush } = odroczone;
-  const items = useMemo(() => {
-    const ukryte = new Set(odroczone.hidden.flatMap((j) => j.items.map((i) => i.key)));
-    return treningi.filter((i) => !ukryte.has(i.key) && i.key !== deleteKey);
-  }, [treningi, odroczone.hidden, deleteKey]);
+  const ukryte = useMemo(
+    () => new Set([...odroczone.hidden.flatMap((j) => j.items.map((i) => i.key)), ...(deleteKey ? [deleteKey] : [])]),
+    [odroczone.hidden, deleteKey],
+  );
+  const items = useMemo(() => treningi.filter((i) => !ukryte.has(i.key)), [treningi, ukryte]);
 
+  // Bez serii usuwanych treningów, żeby nie liczyły się w rekordach
   const dane = useMemo(
-    () => ({ exercises: data.exercises, setsHistory: data.setsHistory, templates: data.templates, profile }),
-    [data.exercises, data.setsHistory, data.templates, profile],
+    () => ({
+      exercises: data.exercises,
+      setsHistory: data.setsHistory.filter((s) => !ukryte.has(`s:${s.sessionId}`)),
+      templates: data.templates,
+      profile,
+    }),
+    [data.exercises, data.setsHistory, data.templates, profile, ukryte],
   );
   const tydzien = useMemo(() => weekModel(items, profile, clock), [items, profile, clock]);
   const liczbyMiesiaca = useMemo(() => monthReadouts(items, dane, clock), [items, dane, clock]);
@@ -163,27 +175,18 @@ export function SportView({
     setWybrany(null);
   }
 
-  // Nieaktualny `?wybrany=` znika z adresu, gdy dymek jest już zamknięty (inaczej każde odświeżenie
-  // danych z serwera otwierałoby go znowu). Klucz zamykany raz, żeby nie powtarzać nawigacji.
-  const wyczyszczonyKlucz = useRef<string | null>(null);
+  // `?wybrany=` znika z adresu od razu po przejęciu (inaczej każde odświeżenie otwierałoby dymek znowu), a nie przy
+  // zamykaniu dymka: zamyka go też klik w link i czyszczenie przerwałoby tę nawigację. Trening z innego miesiąca
+  // (stary albo skrócony link) najpierw przenosi do swojego miesiąca. Raz na klucz i miesiąc.
+  const przejetyKlucz = useRef<string | null>(null);
   useEffect(() => {
-    if (selectedKey === null) {
-      wyczyszczonyKlucz.current = null;
-      return;
-    }
-    if (wybrany === selectedKey || wyczyszczonyKlucz.current === selectedKey) return;
-    wyczyszczonyKlucz.current = selectedKey;
-    router.replace(`/sport?miesiac=${month}`, { scroll: false });
-  }, [selectedKey, wybrany, month, router]);
-
-  // `wybrany` z innego miesiąca niż pokazywany (stary albo skrócony link): przechodzimy do miesiąca treningu, raz na klucz
-  const przeniesionyKlucz = useRef<string | null>(null);
-  useEffect(() => {
-    if (selectedKey === null || przeniesionyKlucz.current === selectedKey) return;
+    const przejmowany = selectedKey && `${selectedKey}|${month}`;
+    if (przejetyKlucz.current === przejmowany) return;
+    przejetyKlucz.current = przejmowany;
+    if (selectedKey === null) return;
     const item = items.find((i) => i.key === selectedKey);
-    if (!item || item.date.slice(0, 7) === month) return;
-    przeniesionyKlucz.current = selectedKey;
-    router.replace(sportItemHref(item), { scroll: false });
+    const href = item && item.date.slice(0, 7) !== month ? sportItemHref(item) : `/sport?miesiac=${month}`;
+    router.replace(href, { scroll: false });
   }, [selectedKey, items, month, router]);
 
   function usun(lista: SportItem[]) {
@@ -235,8 +238,6 @@ export function SportView({
 
   // Okno biegu czyta stan z adresu: ?bieg={id} albo ?nowy=bieg&data&godzina
   function otworzBieg(req: { sessionId: string } | { date: IsoDate; start: string }) {
-    // Ten adres i tak nie ma `wybrany`; czyszczenie po zamknięciu dymka cofnęłoby otwarcie okna
-    wyczyszczonyKlucz.current = selectedKey;
     router.push(
       "sessionId" in req
         ? `/sport?miesiac=${month}&bieg=${req.sessionId}`
@@ -320,7 +321,6 @@ export function SportView({
         return w;
       });
     } else {
-      wyczyszczonyKlucz.current = selectedKey;
       router.push(`/sport/trening/${sessionId}`);
     }
   }
@@ -588,7 +588,11 @@ export function SportView({
                 onSelect={setWybrany}
                 busy={zapisuje}
                 onOpen={otworz}
-                onDelete={usun}
+                onDelete={(lista) => {
+                  usun(lista);
+                  // Przycisk znika razem z wierszem albo dymkiem
+                  historia.current?.querySelector<HTMLElement>("section")?.focus({ preventScroll: true });
+                }}
                 onResult={wpiszWynik}
                 onReschedule={zmienTermin}
                 onSkip={pomin}

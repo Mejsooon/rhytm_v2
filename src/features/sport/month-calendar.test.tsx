@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { MonthCalendar } from "./month-calendar";
+import { BEZ_FILTRA } from "./sport-table-model";
 import { daneSportu } from "./sport-test-data";
 
 function Kalendarz({ zmiany }: { zmiany?: Partial<Parameters<typeof MonthCalendar>[0]> }) {
@@ -13,6 +14,7 @@ function Kalendarz({ zmiany }: { zmiany?: Partial<Parameters<typeof MonthCalenda
   return (
     <MonthCalendar
       items={dane.items}
+      filter={BEZ_FILTRA}
       dane={dane}
       clock={{ today: dane.today, nowMin: dane.nowMin }}
       month={dane.month}
@@ -69,5 +71,12 @@ describe("kalendarz miesiąca Sportu", () => {
     render(<Kalendarz zmiany={{ dane, items: [...dane.items, obcy] }} />);
     expect(screen.queryByRole("button", { name: /^Obcy/ })).toBeNull();
     expect(within(screen.getByTestId("kalendarz-sportu")).getAllByText(/^tydz\. /)).toHaveLength(6);
+  });
+
+  it("trening z dymkiem widać mimo zakładki, ale kolumna „Tydzień” go nie liczy", () => {
+    render(<Kalendarz zmiany={{ filter: { ...BEZ_FILTRA, tab: "gym" }, selectedKey: "s:a1000000-0000-4000-8000-000000000015" }} />);
+    expect(screen.getByRole("dialog", { name: "Długi bieg" })).toBeInTheDocument();
+    expect(screen.queryByText(/12,0 km$/, { selector: "b" })).toBeNull();
+    expect(screen.queryByText("2 treningi")).toBeNull();
   });
 });

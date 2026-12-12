@@ -21,6 +21,7 @@ vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("./actions", () => ({ startWorkout, planGymSession }));
 
 import {
+  deleteItems,
   extendRun,
   markMissed,
   moveSession,
@@ -72,6 +73,7 @@ describe("bez sesji", () => {
     ["restoreToPlan", () => restoreToPlan(SESJA)],
     ["extendRun", () => extendRun(SESJA, 15)],
     ["undoSession", () => undoSession(SESJA, null)],
+    ["deleteItems", () => deleteItems({ sessionIds: [SESJA], occurrences: [] })],
   ])("%s przekierowuje na /logowanie", async (_n, akcja) => {
     getUser.mockResolvedValue({ data: { user: null } });
     await expect(akcja()).rejects.toThrow("REDIRECT:/logowanie");
@@ -434,5 +436,61 @@ describe("setSessionDifficulty", () => {
   it("brak pasującego wiersza zwraca błąd", async () => {
     tables.sport_sessions = fakeTable({ data: [] });
     expect(await setSessionDifficulty(SESJA, 5)).toMatchObject({ ok: false });
+  });
+});
+
+describe("deleteItems", () => {
+  const INNA = "b1000000-0000-4000-8000-000000000002";
+  const wystapienie = { templateId: SZABLON, date: "2026-11-20" };
+
+  it("usuwa własne sesje i pomija dni szablonów: podane oraz te z usuniętych sesji", async () => {
+    tables.sport_sessions = fakeTable({
+      data: [
+        { template_id: SZABLON, template_date: "2026-11-19" },
+        { template_id: null, template_date: null },
+      ],
+    });
+    expect(await deleteItems({ sessionIds: [SESJA, INNA], occurrences: [wystapienie] })).toEqual({ ok: true });
+    const t = tabela("sport_sessions");
+    expect(t.delete).toHaveBeenCalledTimes(1);
+    expect(t.in).toHaveBeenCalledWith("id", [SESJA, INNA]);
+    expect(t.eq).toHaveBeenCalledWith("user_id", "u1");
+    expect(tabela("template_skips").upsert).toHaveBeenCalledWith(
+      [
+        { template_id: SZABLON, user_id: "u1", date: "2026-11-20" },
+        { template_id: SZABLON, user_id: "u1", date: "2026-11-19" },
+      ],
+      { onConflict: "template_id,date", ignoreDuplicates: true },
+    );
+    expect(revalidatePath).toHaveBeenCalledWith("/dzis");
+  });
+
+  it("sesja, której już nie ma, liczy się jako usunięta", async () => {
+    tables.sport_sessions = fakeTable({ data: [] });
+    expect(await deleteItems({ sessionIds: [SESJA], occurrences: [] })).toEqual({ ok: true });
+    expect(tabela("template_skips").upsert).not.toHaveBeenCalled();
+  });
+
+  it("błąd drugiej paczki: pominięcia z pierwszej są zapisane, ekrany odświeżone, wynik z błędem", async () => {
+    const pierwsza = fakeTable({ data: [{ template_id: SZABLON, template_date: "2026-11-19" }] });
+    tables.sport_sessions = [pierwsza, fakeTable({ error: { code: "500" } })];
+    const ids = Array.from({ length: 150 }, (_, n) => `b1000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
+    expect(await deleteItems({ sessionIds: ids, occurrences: [] })).toMatchObject({ ok: false });
+    expect(pierwsza.in.mock.calls[0][1]).toHaveLength(100);
+    expect(tabela("template_skips").upsert).toHaveBeenCalledWith([{ template_id: SZABLON, user_id: "u1", date: "2026-11-19" }], expect.anything());
+    expect(revalidatePath).toHaveBeenCalledWith("/sport");
+  });
+
+  it("błąd pominięć po usunięciu sesji zwraca błąd i odświeża ekrany", async () => {
+    tables.sport_sessions = fakeTable({ data: [{ template_id: SZABLON, template_date: "2026-11-19" }] });
+    tables.template_skips = fakeTable({ error: { code: "500" } });
+    expect(await deleteItems({ sessionIds: [SESJA], occurrences: [] })).toMatchObject({ ok: false });
+    expect(revalidatePath).toHaveBeenCalledWith("/sport");
+  });
+
+  it("złe dane i ponad 500 pozycji są odrzucone bez zapytania", async () => {
+    expect(await deleteItems({ sessionIds: ["zly"], occurrences: [] })).toMatchObject({ ok: false });
+    expect(await deleteItems({ sessionIds: Array(300).fill(SESJA), occurrences: Array(201).fill(wystapienie) })).toMatchObject({ ok: false });
+    expect(from).not.toHaveBeenCalled();
   });
 });

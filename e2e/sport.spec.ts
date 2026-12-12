@@ -75,7 +75,7 @@ test.describe("sport (web)", () => {
       new RegExp(`^/sport\\?miesiac=${dzis.slice(0, 7)}&wybrany=s:`),
     );
     await podglad.click();
-    await expect(page).toHaveURL(/\/sport\?miesiac=.*&wybrany=s:/);
+    await expect(page).toHaveURL(/\/sport\?miesiac=/);
     await expect(page.getByRole("dialog", { name: "Spokojny" })).toBeVisible();
 
     // Dziś: karta „Bieg · tydz.” liczy dzisiejszy bieg

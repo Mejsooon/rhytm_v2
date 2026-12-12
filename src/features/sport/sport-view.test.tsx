@@ -14,8 +14,7 @@ const m = vi.hoisted(() => ({
   undoSession: vi.fn(),
   openGymLog: vi.fn(),
   cancelGymLog: vi.fn(),
-  deleteSession: vi.fn(),
-  skipTemplateOccurrence: vi.fn(),
+  deleteItems: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: m.push, replace: m.replace, refresh: m.refresh }) }));
 vi.mock("sonner", () => ({ toast: m.toast }));
@@ -25,12 +24,11 @@ vi.mock("./session-actions", () => ({
   restoreToPlan: m.restoreToPlan,
   extendRun: m.extendRun,
   undoSession: m.undoSession,
+  deleteItems: m.deleteItems,
   rescheduleSession: vi.fn(),
 }));
 vi.mock("./gym-actions", () => ({ openGymLog: m.openGymLog, cancelGymLog: m.cancelGymLog }));
 vi.mock("./actions", () => ({
-  deleteSession: m.deleteSession,
-  skipTemplateOccurrence: m.skipTemplateOccurrence,
   planGymSession: vi.fn(),
   saveRun: vi.fn(),
 }));
@@ -68,7 +66,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   const ok = { ok: true, id: "s1", before: PRZED };
   for (const akcja of [m.markMissed, m.moveSession, m.restoreToPlan, m.extendRun]) akcja.mockResolvedValue(ok);
-  for (const akcja of [m.undoSession, m.cancelGymLog, m.deleteSession, m.skipTemplateOccurrence]) akcja.mockResolvedValue({ ok: true });
+  for (const akcja of [m.undoSession, m.cancelGymLog, m.deleteItems]) akcja.mockResolvedValue({ ok: true });
   m.openGymLog.mockResolvedValue({ ok: true, id: "wpis" });
 });
 afterEach(() => vi.useRealTimers());
@@ -304,9 +302,9 @@ describe("parametry adresu", () => {
     expect(push()).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(10));
     expect(m.replace).toHaveBeenCalledWith("/sport?miesiac=2026-11", { scroll: false });
-    expect(m.skipTemplateOccurrence).not.toHaveBeenCalled();
+    expect(m.deleteItems).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(m.skipTemplateOccurrence).toHaveBeenCalledWith(SZABLON_PUSH, "2026-11-19");
+    expect(m.deleteItems).toHaveBeenCalledWith({ sessionIds: [], occurrences: [{ templateId: SZABLON_PUSH, date: "2026-11-19" }] });
   });
 
   it("?usun= i Cofnij zostawia trening", async () => {
@@ -318,7 +316,7 @@ describe("parametry adresu", () => {
     await cofnij();
     expect(kafelek(/^Spokojny, wt\. 17\.11/)).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(m.deleteSession).not.toHaveBeenCalled();
+    expect(m.deleteItems).not.toHaveBeenCalled();
   });
 
   it("?nowy=silownia otwiera wpis raz i przechodzi do niego", async () => {
@@ -351,13 +349,21 @@ describe("parametry adresu", () => {
     rerender(<SportView data={{ ...dane }} selectedKey={`s:${SESJA_PUSH}`} newGym={null} />);
     expect(screen.getByRole("dialog", { name: "Push" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Kalendarz" })).toBeChecked();
-    // Zamknięty dymek znika też z adresu
-    await userEvent.keyboard("{Escape}");
+    // Adres jest czyszczony od razu, a dymek zostaje, gdy przyjdą dane bez `wybrany`
     expect(m.replace).toHaveBeenCalledWith("/sport?miesiac=2026-11", { scroll: false });
+    rerender(<SportView data={{ ...dane }} selectedKey={null} newGym={null} />);
+    expect(screen.getByRole("dialog", { name: "Push" })).toBeInTheDocument();
   });
 
-  it("Zapisz wynik w dymku z adresu otwiera okno biegu, czyszczenie adresu go nie zastępuje", async () => {
+  it("zamknięcie dymka z adresu linkiem albo akcją nie zastępuje ich nawigacji", async () => {
     widok(tydzien(), { selectedKey: `s:${BIEG_DZIS}` });
+    m.replace.mockClear();
+    const link = screen.getByRole("link", { name: "Następny miesiąc" });
+    link.addEventListener("click", (e) => e.preventDefault());
+    await userEvent.click(link);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(m.replace).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: /^Spokojny, 17 listopada/ }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Spokojny" })).getByRole("button", { name: "Zapisz wynik" }));
     expect(m.push).toHaveBeenCalledWith(`/sport?miesiac=2026-11&bieg=${BIEG_DZIS}`, { scroll: false });
     expect(m.replace).not.toHaveBeenCalled();
@@ -384,7 +390,7 @@ describe("historia", () => {
     await cofnij();
     expect(wiersz(/Interwały/)).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(m.deleteSession).not.toHaveBeenCalled();
+    expect(m.deleteItems).not.toHaveBeenCalled();
   });
 
   it("usunięcie zaznaczonych cofa wszystkie naraz", async () => {
@@ -406,13 +412,24 @@ describe("historia", () => {
     expect(wiersz(/Interwały/)).toBeInTheDocument();
     expect(wiersz(/Push.*czw\. 05\.11/)).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(m.deleteSession).not.toHaveBeenCalled();
-    expect(m.skipTemplateOccurrence).not.toHaveBeenCalled();
-    // Bez „Cofnij” sesja jest usuwana, a wystąpienie szablonu chowane
+    expect(m.deleteItems).not.toHaveBeenCalled();
+    // Bez „Cofnij” całość idzie jednym wywołaniem
     await zaznacz();
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(m.deleteSession).toHaveBeenCalledTimes(1);
-    expect(m.skipTemplateOccurrence).toHaveBeenCalledWith(SZABLON_PUSH, "2026-11-05");
+    expect(m.deleteItems).toHaveBeenCalledTimes(1);
+    expect(m.deleteItems).toHaveBeenCalledWith({
+      sessionIds: ["a1000000-0000-4000-8000-000000000010"],
+      occurrences: [{ templateId: SZABLON_PUSH, date: "2026-11-05" }],
+    });
+  });
+
+  it("usunięcie siłowni chowa też jej rekord i przenosi fokus do historii", async () => {
+    widok();
+    const rekordy = screen.getByRole("region", { name: "Rekordy" });
+    expect(within(rekordy).getByText(/Wyciskanie/i)).toHaveTextContent("84,5 kg");
+    await userEvent.click(przycisk(/^Usuń: Push, czw\. 12\.11/));
+    expect(within(rekordy).getByText(/Wyciskanie/i)).not.toHaveTextContent("84,5 kg");
+    expect(historia()).toHaveFocus();
   });
 
   it("Otwórz przy niezrobionym dniu szablonu pokazuje dymek i nie tworzy wpisu", async () => {

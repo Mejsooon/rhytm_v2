@@ -26,7 +26,6 @@ import {
   addExercise,
   addSet,
   createGymSession,
-  deleteSession,
   deleteSet,
   deleteTemplate,
   finishWorkout,
@@ -37,7 +36,6 @@ import {
   saveSessionAsTemplate,
   saveTemplate,
   setExerciseBodyweight,
-  skipTemplateOccurrence,
   updateSet,
   copyWorkout,
   discardWorkout,
@@ -104,11 +102,6 @@ afterEach(() => {
 describe("bez sesji", () => {
   it.each([
     ["saveRun", () => saveRun(bieg)],
-    ["deleteSession", () => deleteSession(SESJA)],
-    [
-      "skipTemplateOccurrence",
-      () => skipTemplateOccurrence(SZABLON, "2026-11-20"),
-    ],
     [
       "createGymSession",
       () => createGymSession({ date: "2026-11-18", start: "17:00" }),
@@ -1122,7 +1115,7 @@ describe("setExerciseBodyweight", () => {
   });
 });
 
-describe("usuwanie i pominięcia", () => {
+describe("usuwanie szablonu", () => {
   it("usunięcie szablonu zostawia niezrobione w historii", async () => {
     const szablon = { id: SZABLON, name: "Push", weekdays: [1], start_time: "17:00:00", plan_since: "2026-11-09" };
     tables.workout_templates = fakeTable({ data: [{ id: SZABLON }], single: szablon });
@@ -1139,49 +1132,6 @@ describe("usuwanie i pominięcia", () => {
     tables.sport_sessions = [fakeTable({ data: [] }), fakeTable({ error: { message: "x" } })];
     expect(await deleteTemplate(SZABLON)).toMatchObject({ ok: false });
     expect((tables.workout_templates as Fake).delete).not.toHaveBeenCalled();
-  });
-
-  it("deleteSession usuwa własną sesję i odświeża Dziś", async () => {
-    const w = await deleteSession(SESJA);
-    expect(w).toEqual({ ok: true });
-    expect((tables.sport_sessions as Fake).delete).toHaveBeenCalled();
-    expect(revalidatePath).toHaveBeenCalledWith("/dzis");
-  });
-
-  it("deleteSession sesji z szablonu zapisuje pominięcie dnia", async () => {
-    tables.sport_sessions = fakeTable({
-      data: [{ id: SESJA, template_id: SZABLON, template_date: "2026-11-20" }],
-    });
-    const w = await deleteSession(SESJA);
-    expect(w).toEqual({ ok: true });
-    expect((tables.sport_sessions as Fake).eq).toHaveBeenCalledWith(
-      "user_id",
-      "u1",
-    );
-    expect((tables.template_skips as Fake).upsert).toHaveBeenCalledWith(
-      { template_id: SZABLON, user_id: "u1", date: "2026-11-20" },
-      { onConflict: "template_id,date", ignoreDuplicates: true },
-    );
-  });
-
-  it("deleteSession bez szablonu nie zapisuje pominięcia", async () => {
-    await deleteSession(SESJA);
-    expect((tables.template_skips as Fake).upsert).not.toHaveBeenCalled();
-  });
-
-  it("deleteSession cudzej / nieistniejącej → komunikat", async () => {
-    tables.sport_sessions = fakeTable({ data: [] });
-    const w = await deleteSession(SESJA);
-    expect(w).toEqual({ ok: false, message: "Nie znaleziono treningu." });
-  });
-
-  it("skipTemplateOccurrence zapisuje pominięcie", async () => {
-    const w = await skipTemplateOccurrence(SZABLON, "2026-11-20");
-    expect(w).toEqual({ ok: true });
-    expect((tables.template_skips as Fake).upsert).toHaveBeenCalledWith(
-      { template_id: SZABLON, user_id: "u1", date: "2026-11-20" },
-      { onConflict: "template_id,date", ignoreDuplicates: true },
-    );
   });
 });
 

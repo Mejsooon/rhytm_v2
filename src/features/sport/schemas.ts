@@ -131,6 +131,14 @@ export const sportTargetSchema = z.union([
   z.object({ templateId: idSchema, date: isoDateSchema }),
 ]);
 
+// „Usuń” w historii: sesje i wystąpienia szablonów naraz
+export const deleteItemsSchema = z
+  .object({
+    sessionIds: z.array(idSchema),
+    occurrences: z.array(z.object({ templateId: idSchema, date: isoDateSchema })),
+  })
+  .refine((v) => v.sessionIds.length + v.occurrences.length <= 500);
+
 export const skipReasonSchema = z.enum(["no_time", "tired", "injury", "weather", "unexpected"]);
 
 export const moveSchema = z.object({ date: isoDateSchema, start: godzina.optional(), end: godzina.optional() });

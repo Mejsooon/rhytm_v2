@@ -74,6 +74,15 @@ describe("historia treningów", () => {
     expect(screen.getByRole("tab", { name: /^Bieg/ })).toHaveTextContent("230");
   });
 
+  it("w kalendarzu zakładki przy szukaniu liczą tylko pokazywany miesiąc", async () => {
+    const stary = bieg("stary", "2025-01-11", { title: "Długi bieg", distanceKm: 5, durationS: 1800 });
+    render(<Historia items={[...daneSportu().items, stary]} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Szukaj treningów" }), "długi");
+    expect(screen.getByRole("tab", { name: /^Bieg/ })).toHaveTextContent("Bieg2");
+    await userEvent.click(screen.getByRole("radio", { name: "Kalendarz" }));
+    expect(screen.getByRole("tab", { name: /^Bieg/ })).toHaveTextContent("Bieg1");
+  });
+
   it("nagłówek zaznacza wszystkie, a zmiana zakładki albo miesiąca czyści zaznaczenie", async () => {
     const { rerender } = render(<Historia />);
     const naglowek = () => screen.getByRole("checkbox", { name: "Zaznacz wszystkie widoczne" });

@@ -17,7 +17,7 @@ import { MonthCalendar } from "./month-calendar";
 import { sportRecords, type Dane } from "./overview-model";
 import { SEG, SEG_ITEM, SportFilters, SportSort } from "./sport-filters";
 import { SportTable } from "./sport-table";
-import { BEZ_FILTRA, historyRows, matchesTabAndQuery, type HistoryFilter } from "./sport-table-model";
+import { BEZ_FILTRA, historyRows, type HistoryFilter } from "./sport-table-model";
 import { MIESIACE_W_PRZOD } from "./week-model";
 
 // Najwięcej wierszy na liście (przy szukaniu w całej historii)
@@ -68,7 +68,9 @@ export function SportHistory({
   const wyczysc = () => zmien({ ...BEZ_FILTRA, sort: filter.sort });
 
   const rekordy = useMemo(() => new Set(sportRecords(items, dane).flatMap((r) => (r.itemKey ? [r.itemKey] : []))), [items, dane]);
-  const wiersze = (f: HistoryFilter) => historyRows(items, f, month, rekordy, clock);
+  // Kalendarz pokazuje jeden miesiąc także przy szukaniu, więc tam liczy się tylko on
+  const wiersze = (f: HistoryFilter) =>
+    historyRows(items, f, month, rekordy, clock).filter((i) => mode === "list" || i.date.slice(0, 7) === month);
   const pasujace = wiersze(filter);
   const wszedzie = filter.query.trim() !== "";
 
@@ -125,7 +127,7 @@ export function SportHistory({
                   className="h-full flex-none rounded-none border-0 border-l border-black/10 px-3 text-[13.5px] text-[#52525b] first:border-l-0 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none focus-visible:ring-inset data-[state=active]:bg-black/[.06] data-[state=active]:text-[#18181b]"
                 >
                   {t}
-                  {/* Liczba bez filtrów: w miesiącu albo w wynikach szukania */}
+                  {/* Liczba bez filtrów: w miesiącu albo (na liście) w wynikach szukania */}
                   <span className="font-mono text-[11px] text-[#71717a] tabular-nums">{wiersze({ ...BEZ_FILTRA, tab, query: filter.query }).length}</span>
                 </TabsTrigger>
               ))}
@@ -197,8 +199,8 @@ export function SportHistory({
                 {nav}
               </div>
               <MonthCalendar
-                // Trening z adresu widać także wtedy, gdy zakładka albo szukanie go pomija
-                items={items.filter((i) => i.key === selectedKey || matchesTabAndQuery(i, filter))}
+                items={items}
+                filter={filter}
                 dane={dane}
                 clock={clock}
                 month={month}
