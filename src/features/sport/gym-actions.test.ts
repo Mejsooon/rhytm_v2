@@ -134,10 +134,22 @@ describe("openGymLog", () => {
     tables.sport_sessions = [fakeTable({ data: [{ id: SESJA }, { id: INNA }] }), zmiana];
     tables.gym_sets = fakeTable({ data: [{ session_id: SESJA, done: true, weight_kg: null, reps: 8, duration_s: null, distance_km: null }] });
     expect(await openGymLog({ date: "2026-11-18", start: "09:00", templateId: SZABLON })).toEqual({ ok: true, id: INNA });
-    expect(zmiana.update).toHaveBeenCalledWith({ start_local: "2026-11-18T09:00:00", end_local: "2026-11-18T09:20:00", template_date: null });
+    expect(zmiana.update).toHaveBeenCalledWith({ title: "Push", start_local: "2026-11-18T09:00:00", end_local: "2026-11-18T09:20:00", template_date: null });
+    expect(tabela("gym_sets").delete).not.toHaveBeenCalled();
     expect(zmiana.eq).toHaveBeenCalledWith("id", INNA);
     expect(zmiana.eq).toHaveBeenCalledWith("draft", true);
     expect(zmiana.insert).not.toHaveBeenCalled();
+  });
+
+  it("pusty szkic po usuniętym szablonie wraca jako pusty trening, bez starych ćwiczeń", async () => {
+    const zmiana = fakeTable({ data: [{ id: INNA }] });
+    tables.sport_sessions = [fakeTable({ data: [{ id: INNA }] }), zmiana];
+    expect(await openGymLog({ date: "2026-11-18", start: "09:00" })).toEqual({ ok: true, id: INNA });
+    expect(zmiana.update).toHaveBeenCalledWith(expect.objectContaining({ title: "Trening siłowy" }));
+    expect(tabela("gym_sets").delete).toHaveBeenCalled();
+    expect(tabela("gym_sets").eq).toHaveBeenCalledWith("session_id", INNA);
+    // Seria wpisana w tej chwili w drugiej karcie zostaje
+    expect(tabela("gym_sets").eq).toHaveBeenCalledWith("done", false);
   });
 
   it("gdy serie szablonu się nie zapiszą, szkic znika", async () => {
@@ -174,6 +186,7 @@ describe("switchDraftTemplate", () => {
 
   it("ten sam szablon niczego nie kasuje; plan, zrobiony trening i cudzy szablon też nie", async () => {
     tables.sport_sessions = szkic();
+    tables.gym_sets = fakeTable({ data: [{ exercise_id: PRZYSIAD }] });
     expect(await switchDraftTemplate(SESJA, SZABLON)).toEqual({ ok: true, id: SESJA });
     tables.sport_sessions = szkic({ draft: false });
     expect(await switchDraftTemplate(SESJA, SZABLON2)).toMatchObject({ ok: false });
@@ -181,6 +194,32 @@ describe("switchDraftTemplate", () => {
     tables.workout_templates = fakeTable({ single: null });
     expect(await switchDraftTemplate(SESJA, SZABLON2)).toMatchObject({ ok: false });
     expect(tabela("gym_sets").delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("switchDraftTemplate — przerwana zmiana", () => {
+  const PONOW = { ok: false, message: "Szablon nie zmienił się do końca. Wybierz go jeszcze raz." };
+  const szkic = () => fakeTable({ data: [{ id: SESJA }], single: { template_id: SZABLON, draft: true } });
+
+  it("błąd ostatniego zapisu każe wybrać szablon jeszcze raz, a wybór starego odtwarza jego serie", async () => {
+    tables.sport_sessions = [szkic(), blad()];
+    expect(await switchDraftTemplate(SESJA, SZABLON2)).toEqual(PONOW);
+
+    // Szkic ma stary szablon, ale serie już nowego
+    tables.sport_sessions = szkic();
+    tables.gym_sets = fakeTable({ data: [{ exercise_id: LAWKA }] });
+    expect(await switchDraftTemplate(SESJA, SZABLON)).toEqual({ ok: true, id: SESJA });
+    expect(tabela("gym_sets").delete).toHaveBeenCalled();
+    expect(vi.mocked(tabela("gym_sets").insert).mock.calls[0][0][0]).toMatchObject({ exercise_id: PRZYSIAD });
+    // Ten sam szablon zachowuje dzień planu
+    expect(tabela("sport_sessions").update).toHaveBeenCalledWith({ title: "Push", template_id: SZABLON });
+  });
+
+  it("błąd wstawiania serii też każe wybrać szablon jeszcze raz", async () => {
+    tables.sport_sessions = szkic();
+    tables.gym_sets = [fakeTable(), blad()];
+    expect(await switchDraftTemplate(SESJA, SZABLON2)).toEqual(PONOW);
+    expect(tabela("sport_sessions").update).not.toHaveBeenCalled();
   });
 });
 
@@ -196,7 +235,7 @@ describe("saveGymLog", () => {
     tables.sport_sessions = [sesja(), zapis];
     const odczyt = fakeTable({ data: [seria(S1)] });
     const kasowanie = fakeTable();
-    tables.gym_sets = [odczyt, kasowanie];
+    tables.gym_sets = [fakeTable(), odczyt, kasowanie];
     expect(await saveGymLog(SESJA, wpis)).toEqual({ ok: true, id: SESJA });
     expect(zapis.update).toHaveBeenCalledWith({
       completed: true,
@@ -211,6 +250,60 @@ describe("saveGymLog", () => {
     expect(kasowanie.delete).toHaveBeenCalledTimes(1);
     expect(kasowanie.eq).toHaveBeenCalledWith("session_id", SESJA);
     expect(kasowanie.eq).toHaveBeenCalledWith("done", false);
+  });
+
+  it("seria z samym dystansem i bez done przeżywa zapis, pusta znika", async () => {
+    let wiersze = [
+      { ...seria(S1), reps: null, duration_s: null, distance_km: 2.5, done: false },
+      { ...seria(S2), reps: 0, duration_s: null, distance_km: null, done: false },
+    ];
+    const kroki: string[] = [];
+    tables.sport_sessions = [sesja(), zapisana()];
+    const oznaczenie = fakeTable();
+    oznaczenie.or = vi.fn((filtr: string) => {
+      kroki.push("oznaczenie");
+      const pola = filtr.split(",").map((w) => w.replace(/\.gt\.0$/, "")) as ("reps" | "duration_s" | "distance_km")[];
+      wiersze = wiersze.map((w) => ({ ...w, done: w.done || pola.some((p) => Number(w[p]) > 0) }));
+      return oznaczenie;
+    });
+    const odczyt = fakeTable();
+    odczyt.then = (ok: (v: unknown) => unknown) => {
+      kroki.push("odczyt");
+      return Promise.resolve({ data: wiersze.filter((w) => w.done), error: null }).then(ok);
+    };
+    const kasowanie = fakeTable();
+    kasowanie.delete = vi.fn(() => {
+      kroki.push("kasowanie");
+      wiersze = wiersze.filter((w) => w.done);
+      return kasowanie;
+    });
+    tables.gym_sets = [oznaczenie, odczyt, kasowanie];
+    expect(await saveGymLog(SESJA, wpis)).toEqual({ ok: true, id: SESJA });
+    expect(oznaczenie.update).toHaveBeenCalledWith({ done: true });
+    expect(oznaczenie.eq).toHaveBeenCalledWith("session_id", SESJA);
+    expect(kroki.slice(0, 3)).toEqual(["oznaczenie", "odczyt", "kasowanie"]);
+    expect(wiersze.map((w) => w.id)).toEqual([S1]);
+  });
+
+  it("błąd oznaczania serii z wartościami przerywa zapis, zanim ruszy sesję", async () => {
+    tables.sport_sessions = fakeTable({ single: { template_id: null, template_date: null, draft: true, completed: false } });
+    tables.gym_sets = blad();
+    expect(await saveGymLog(SESJA, wpis)).toMatchObject({ ok: false });
+    expect(tabela("sport_sessions").update).not.toHaveBeenCalled();
+    expect(tabela("gym_sets").delete).not.toHaveBeenCalled();
+  });
+
+  it("nieudane kasowanie pustych serii mówi, że trening jest zapisany, a ponowny zapis kończy", async () => {
+    tables.sport_sessions = [sesja(), zapisana()];
+    tables.gym_sets = [fakeTable(), fakeTable({ data: [seria(S1)] }), blad()];
+    expect(await saveGymLog(SESJA, wpis)).toEqual({ ok: false, message: "Trening jest zapisany, ale zostały puste serie. Spróbuj ponownie." });
+    await new Promise((r) => setTimeout(r, 0));
+
+    const kasowanie = fakeTable();
+    tables.sport_sessions = [sesja({ draft: false, completed: true }), zapisana()];
+    tables.gym_sets = [fakeTable(), fakeTable({ data: [seria(S1)] }), kasowanie];
+    expect(await saveGymLog(SESJA, wpis)).toEqual({ ok: true, id: SESJA });
+    expect(kasowanie.delete).toHaveBeenCalled();
   });
 
   it("bez serii z wartością i przy błędzie zapisu sesji nic nie kasuje", async () => {
@@ -307,6 +400,8 @@ describe("saveGymLog", () => {
     tables.sport_sessions = [sesja(), zapisana()];
     expect(await saveGymLog(SESJA, { ...wpis, updateTemplate: true })).toMatchObject({ ok: true });
     expect(tabela("workout_template_items").upsert).not.toHaveBeenCalled();
+    // Praca w after() bierze atrapy z tej samej kolejki, więc czekamy, aż skończy
+    await new Promise((r) => setTimeout(r, 0));
 
     tables.sport_sessions = [sesja({ template_id: SZABLON, draft: false }), zapisana()];
     tables.workout_template_items = [fakeTable({ data: [pozycja()] }), blad()];
@@ -375,6 +470,15 @@ describe("cancelGymLog", () => {
     expect(tabela("sport_sessions").update).not.toHaveBeenCalled();
     expect(tabela("gym_sets").delete).toHaveBeenCalled();
     expect(vi.mocked(tabela("gym_sets").insert).mock.calls[0][0]).toHaveLength(4);
+  });
+
+  it("gdy puste serie planu się nie odtworzą, każe spróbować ponownie, a druga próba je wstawia", async () => {
+    tables.sport_sessions = sesja();
+    tables.gym_sets = [fakeTable(), blad()];
+    expect(await cancelGymLog(SESJA)).toEqual({ ok: false, message: "Trening został w planie, ale bez serii. Spróbuj ponownie." });
+    tables.gym_sets = fakeTable();
+    expect(await cancelGymLog(SESJA)).toEqual({ ok: true });
+    expect(tabela("gym_sets").insert).toHaveBeenCalled();
   });
 
   it("plan bez szablonu (np. kopia treningu) zachowuje ćwiczenia, a traci wartości", async () => {

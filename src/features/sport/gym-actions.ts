@@ -19,6 +19,7 @@ const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 const BRAK_TRENINGU = "Nie znaleziono treningu.";
 const BRAK_SZABLONU = "Nie znaleziono szablonu.";
 const ZAKONCZONY = "Ten trening jest już zapisany jako zrobiony.";
+const PRZERWANA_ZMIANA = "Szablon nie zmienił się do końca. Wybierz go jeszcze raz.";
 const PUSTY_TYTUL = "Trening siłowy";
 
 const plusMinuty = (lokalnie: string, min: number) =>
@@ -81,13 +82,23 @@ export async function openGymLog(input: z.input<typeof gymLogInputSchema>): Prom
     if (pusty) {
       const { data: zmienione, error: bladZmiany } = await supabase
         .from("sport_sessions")
-        .update({ ...termin, template_date: null })
+        .update({ ...termin, title: tytul, template_date: null })
         .eq("id", pusty.id)
         .eq("user_id", userId)
         .eq("draft", true)
         .select("id");
       if (bladZmiany) return { ok: false, message: BLAD_ZAPISU };
       if (zmienione?.length) {
+        // Szkic po usuniętym szablonie ma jeszcze jego ćwiczenia; seria wpisana w tej chwili w drugiej karcie zostaje
+        if (!dane.templateId) {
+          const { error: bladSerii } = await supabase
+            .from("gym_sets")
+            .delete()
+            .eq("session_id", pusty.id)
+            .eq("user_id", userId)
+            .eq("done", false);
+          if (bladSerii) return { ok: false, message: BLAD_ZAPISU };
+        }
         odswiez();
         return { ok: true, id: pusty.id };
       }
@@ -145,7 +156,20 @@ export async function switchDraftTemplate(id: string, templateId: string | null)
   if (error) return { ok: false, message: BLAD_ZAPISU };
   if (!sesja) return { ok: false, message: BRAK_TRENINGU };
   if (!sesja.draft) return { ok: false, message: "Szablon można zmienić tylko w niezapisanym wpisie." };
-  if (sesja.template_id === templateId) return { ok: true, id };
+  const tenSam = sesja.template_id === templateId;
+  if (tenSam) {
+    // Po przerwanej zmianie szkic ma stary szablon, a serie nowego: wtedy odtwarzamy je mimo tego samego wyboru
+    const [serieRes, pozycjeRes] = await Promise.all([
+      supabase.from("gym_sets").select("exercise_id").eq("session_id", id).eq("user_id", userId),
+      templateId
+        ? supabase.from("workout_template_items").select("exercise_id").eq("template_id", templateId).eq("user_id", userId)
+        : { data: [], error: null },
+    ]);
+    if (serieRes.error || pozycjeRes.error) return { ok: false, message: BLAD_ZAPISU };
+    const wSzkicu = new Set((serieRes.data ?? []).map((s) => s.exercise_id));
+    const wSzablonie = new Set((pozycjeRes.data ?? []).map((p) => p.exercise_id));
+    if (wSzkicu.size === wSzablonie.size && [...wSzkicu].every((e) => wSzablonie.has(e))) return { ok: true, id };
+  }
 
   let tytul = PUSTY_TYTUL;
   if (templateId) {
@@ -164,21 +188,21 @@ export async function switchDraftTemplate(id: string, templateId: string | null)
   // shortcut: zapis w drugiej karcie między sprawdzeniem a kasowaniem straci serie; funkcja w bazie, gdy to się zdarzy
   const { error: bladKasowania } = await supabase.from("gym_sets").delete().eq("session_id", id).eq("user_id", userId);
   if (bladKasowania) return { ok: false, message: BLAD_ZAPISU };
-  if (templateId && !(await serieZSzablonu(supabase, userId, id, templateId))) return { ok: false, message: BLAD_ZAPISU };
+  if (templateId && !(await serieZSzablonu(supabase, userId, id, templateId))) return { ok: false, message: PRZERWANA_ZMIANA };
   const { data: zmienione, error: bladZmiany } = await supabase
     .from("sport_sessions")
-    .update({ title: tytul, template_id: templateId, template_date: null })
+    .update({ title: tytul, template_id: templateId, ...(!tenSam && { template_date: null }) })
     .eq("id", id)
     .eq("user_id", userId)
     .eq("draft", true)
     .select("id");
-  if (bladZmiany || !zmienione?.length) return { ok: false, message: BLAD_ZAPISU };
+  if (bladZmiany || !zmienione?.length) return { ok: false, message: PRZERWANA_ZMIANA };
 
   odswiez();
   return { ok: true, id };
 }
 
-// „Zapisz trening”. Kolejność: sesja jednym zapisem (zrobiona od razu z końcem), potem puste serie, na końcu szablon.
+// „Zapisz trening”. Kolejność: oznaczenie serii z wynikiem, sesja jednym zapisem (zrobiona od razu z końcem), potem puste serie, na końcu szablon.
 // Błąd w środku nie rusza serii z wartościami, a ponowny zapis dokańcza resztę. Działa też na zrobionym treningu (edycja).
 export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>): Promise<ActionResult> {
   const { supabase, userId } = await zalogowany();
@@ -186,6 +210,16 @@ export async function saveGymLog(id: string, d: z.input<typeof gymLogSaveSchema>
   const parsed = gymLogSaveSchema.safeParse(d);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const dane = parsed.data;
+
+  // Seria z wynikiem, ale bez done (stare kopie, wyczyszczony sam czas przy dystansie), zginęłaby razem z pustymi
+  const { error: bladOznaczenia } = await supabase
+    .from("gym_sets")
+    .update({ done: true })
+    .eq("session_id", id)
+    .eq("user_id", userId)
+    .eq("done", false)
+    .or("reps.gt.0,duration_s.gt.0,distance_km.gt.0");
+  if (bladOznaczenia) return { ok: false, message: BLAD_ZAPISU };
 
   const [{ data: sesja, error }, { data: zrobione, error: bladSerii }] = await Promise.all([
     supabase
@@ -351,7 +385,9 @@ export async function cancelGymLog(id: string): Promise<ActionResult> {
   } else if (sesja.template_id) {
     // shortcut: zapis w drugiej karcie między sprawdzeniem a kasowaniem straci serie; funkcja w bazie, gdy to się zdarzy
     const { error: bladKasowania } = await supabase.from("gym_sets").delete().eq("session_id", id).eq("user_id", userId);
-    if (bladKasowania || !(await serieZSzablonu(supabase, userId, id, sesja.template_id))) return { ok: false, message: BLAD_ZAPISU };
+    if (bladKasowania) return { ok: false, message: BLAD_ZAPISU };
+    if (!(await serieZSzablonu(supabase, userId, id, sesja.template_id)))
+      return { ok: false, message: "Trening został w planie, ale bez serii. Spróbuj ponownie." };
   } else {
     // Bez szablonu nie ma z czego odtworzyć ćwiczeń, więc czyścimy same wartości
     const { error: bladCzyszczenia } = await supabase
