@@ -71,6 +71,8 @@ export type MonthStats = {
   // wydane w kategoriach z limitem i ich plan na dziś
   paced: number;
   expected: number | null;
+  // zapas do planu na dziś, a w zamkniętym miesiącu do sumy limitów (minus = za szybko); bez limitów null
+  pace: number | null;
   dayLimit: number | null;
   byCategory: { category: Category; spent: number; n: number; limit: number | null; auto: boolean }[];
   perDay: { day: number; free: number; fixed: number; noLimit: number; txs: Tx[] }[];
@@ -146,6 +148,8 @@ export function monthStats(d: MoneyData): MonthStats {
   const zLimitem = byCategory.filter((c) => c.limit !== null);
   const zmienne = zLimitem.filter((c) => c.category.system !== "fixed");
   const limitSum = zLimitem.reduce((a, c) => a + (c.limit ?? 0), 0);
+  const paced = zLimitem.reduce((a, c) => a + c.spent, 0);
+  const expected = zmienne.length > 0 ? Math.round((limitSum * day) / days) : null;
   const bezLimitu = new Set(byCategory.filter((c) => c.limit === null).map((c) => c.category.id));
 
   return {
@@ -159,8 +163,9 @@ export function monthStats(d: MoneyData): MonthStats {
     fixedPaid,
     fixedLeft,
     limitSum,
-    paced: zLimitem.reduce((a, c) => a + c.spent, 0),
-    expected: zmienne.length > 0 ? Math.round((limitSum * day) / days) : null,
+    paced,
+    expected,
+    pace: expected === null ? null : expected - paced,
     dayLimit: zmienne.length > 0 ? Math.round(zmienne.reduce((a, c) => a + (c.limit ?? 0), 0) / days) : null,
     byCategory,
     perDay: Array.from({ length: days }, (_, i) => {
@@ -247,7 +252,7 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
   const bilans = [{ k: "Przychody", v: zl(s.income) }, { k: "Minus wydane", v: zl(s.spent) }];
 
   if (s.past) {
-    const wLimitach = s.paced <= s.limitSum;
+    const wLimitach = s.pace !== null && s.pace >= 0;
     const stale = d.categories.find((c) => c.system === "fixed")?.id;
     const najwiekszy = d.txs
       .filter((t) => t.kind === "expense" && t.categoryId !== stale)
@@ -267,7 +272,7 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
         k: "Wydane",
         v: liczba(s.spent, 0),
         u,
-        ...(s.expected !== null && { note: wLimitach ? "w limitach" : "ponad limity", noteTone: wLimitach ? ("up" as const) : ("down" as const) }),
+        ...(s.pace !== null && { note: wLimitach ? "w limitach" : "ponad limity", noteTone: wLimitach ? ("up" as const) : ("down" as const) }),
         sub: `${zl(s.spent / s.days, 0)} średnio dziennie`,
         tri: zmiana(d, "expense", s.spent, false),
         tip: {
@@ -302,7 +307,7 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
   const nx = najblizsze(d);
   const konto = d.accounts.find((a) => a.id === nx?.accountId && !a.archived) ?? d.accounts.find((a) => a.id === d.defaultAccountId);
   const doOdnowienia = renewalsBetween(d.subs.subs, addDays(d.today, 1), monthBounds(d.month).to).map((o) => o.sub.name);
-  const zaSzybko = s.expected !== null && s.paced > s.expected;
+  const zaSzybko = s.pace !== null && s.pace < 0;
   const dni = plPlural(s.day, "dzień", "dni", "dni");
   return [
     {
@@ -325,7 +330,7 @@ export function monthReadout(d: MoneyData, s: MonthStats): MoneyReadout[] {
         s.expected !== null && zaSzybko
           ? {
               dir: "dn",
-              h: `Tempo o ${zl(s.paced - s.expected, 0)} szybsze niż plan`,
+              h: `Tempo o ${zl(Math.abs(s.pace ?? 0), 0)} szybsze niż plan`,
               d: `W kategoriach z limitem wydane ${zl(s.paced, 0)}, plan na ${dni} to ${zl(s.expected, 0)}.`,
             }
           : undefined,
@@ -481,11 +486,11 @@ export function monthLead(d: MoneyData, s: MonthStats): string {
   const nx = najblizsze(d);
   return [
     `Zostało ${zl(s.left)} do wydania`,
-    s.expected === null
+    s.pace === null
       ? null
-      : s.paced <= s.expected
-        ? `tempo w planie, ${zl(s.expected - s.paced, 0)} zapasu`
-        : `tempo o ${zl(s.paced - s.expected, 0)} szybsze niż plan`,
+      : s.pace >= 0
+        ? `tempo w planie, ${zl(s.pace, 0)} zapasu`
+        : `tempo o ${zl(-s.pace, 0)} szybsze niż plan`,
     `następna płatność: ${nx ? `${nx.name} ${kiedy(nx.days)}` : "brak"}`,
   ]
     .filter(Boolean)

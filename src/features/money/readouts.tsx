@@ -1,6 +1,7 @@
 "use client";
 
 // Wspólne dla obu ekranów Pieniędzy (CMMoney, CMMoneySubs): odczyt sześciu liczb z dymkami i przełącznik widoków.
+import type { CSSProperties } from "react";
 import Link from "next/link";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -10,12 +11,15 @@ import { cn } from "@/lib/utils";
 import type { MoneyReadout } from "./model";
 
 export function MoneyReadouts({ items, label }: { items: MoneyReadout[]; label: string }) {
+  // Znaki najdłuższej kwoty (znaczek zmiany zajmuje tyle co dwa): od nich i od szerokości karty zależy wielkość wszystkich liczb
+  const znaki = Math.max(1, ...items.filter((r) => /^[−\d]/.test(r.v)).map((r) => r.v.length + (r.tri ? 2 : 0)));
   return (
     <TooltipProvider>
       <section
         aria-label={label}
-        // Poniżej 1400 px mniejsza liczba, żeby „12 345,67 zł” nie weszło na sąsiednią kartę; szerzej etykieta bez skracania
-        className="grid grid-cols-6 rounded-[12px] border border-black/[.07] bg-white shadow-xs max-[1280px]:grid-cols-3 [&_[data-slot=progress-indicator]]:rounded-full [&_b]:text-2xl min-[1400px]:[&_b]:text-[30px] min-[1400px]:[&_.kk]:overflow-visible"
+        style={{ "--znaki": znaki } as CSSProperties}
+        // Najwyżej 30 px i tyle, żeby „12 345,67 zł” zmieściło się w karcie: znak ma 0,57 em, waluta 20 px. Od 1400 px etykieta bez skracania.
+        className="grid grid-cols-6 rounded-[12px] border border-black/[.07] bg-white shadow-xs max-[1280px]:grid-cols-3 [&_[data-slot=progress-indicator]]:rounded-full *:[container-type:inline-size] [&_b]:text-[length:min(30px,calc((100cqi-20px)/(var(--znaki)*.57)))] min-[1400px]:[&_.kk]:overflow-visible"
       >
         {/* Klucz z miejsca, nie z nazwy: liczba przesuwa się też przy zmianie miesiąca */}
         {items.map((r, i) => (

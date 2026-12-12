@@ -56,7 +56,7 @@ describe("monthStats", () => {
     const { s } = z(moneyData());
     expect(s).toMatchObject({ past: false, day: 17, days: 30, daysLeft: 13, income: 210000, spent: 112787, left: 97213, fixedPaid: 34397, fixedLeft: 7299, limitSum: 213696, paced: 112787, dayLimit: 5733 });
     expect(s.byCategory.find((c) => c.category.id === "fixed")).toMatchObject({ spent: 34397, n: 6, limit: 41696, auto: true });
-    expect(Math.round(((s.expected ?? 0) - s.paced) / 100)).toBe(83);
+    expect(Math.round((s.pace ?? 0) / 100)).toBe(83);
     expect(s.byCategory.filter((c) => c.limit !== null)).toHaveLength(6);
     expect(s.over.map((o) => [o.category.name, o.by])).toEqual([["Rozrywka", 1600]]);
     expect(s.perDay[4]).toMatchObject({ day: 5, free: 2450, fixed: 9900, noLimit: 0 });
@@ -67,6 +67,7 @@ describe("monthStats", () => {
     const { s } = z(moneyData("2026-10"));
     expect(s).toMatchObject({ past: true, day: 31, days: 31, daysLeft: 0, income: 187500, spent: 169786, left: 17714, fixedPaid: 41696, fixedLeft: 0 });
     expect(s.expected).toBe(s.limitSum);
+    expect(Math.round((s.pace ?? 0) / 100)).toBe(439);
     expect(s.over.map((o) => [o.category.name, o.by])).toEqual([["Rozrywka", 2700]]);
   });
 
@@ -117,7 +118,7 @@ describe("monthStats", () => {
   it("pusty miesiąc: zera i kreski, bez NaN", () => {
     for (const d of [pusty(), pusty({ month: "2026-10" })]) {
       const { s } = z(d);
-      expect(s).toMatchObject({ income: 0, spent: 0, left: 0, limitSum: 0, expected: null, dayLimit: null, over: [] });
+      expect(s).toMatchObject({ income: 0, spent: 0, left: 0, limitSum: 0, expected: null, pace: null, dayLimit: null, over: [] });
       const teksty = JSON.stringify([monthReadout(d, s), subsReadout(d, s), monthLead(d, s), subsLead(d)]);
       expect(teksty).not.toMatch(/NaN|Infinity|undefined|tempo|limit/i);
       const udzial = monthReadout(d, s)[5];

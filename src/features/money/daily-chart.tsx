@@ -22,8 +22,7 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
   const zPrzychodow = s.income > 0 ? Math.round((s.spent / s.income) * 100) : null;
 
   // Tempo: w zamkniętym miesiącu wobec sumy limitów, w bieżącym wobec planu na dziś
-  const zapas = (s.past ? s.limitSum : (s.expected ?? 0)) - s.paced;
-  const tempo = zapas >= 0 ? (s.past ? "poniżej limitów" : "mniej niż zakłada plan") : s.past ? "ponad limity" : "szybciej niż plan";
+  const tempo = (s.pace ?? 0) >= 0 ? (s.past ? "poniżej limitów" : "mniej niż zakłada plan") : s.past ? "ponad limity" : "szybciej niż plan";
 
   // Skala: najwyższy dzień (co najmniej 200 zł) albo limit, żeby linia nie wyszła nad wykres
   const skala = Math.max(20000, limit ?? 0, ...s.perDay.map((d) => d.free + d.fixed)) * 1.1;
@@ -102,7 +101,7 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
             </div>
           </dl>
           {/* Bez odznaki tempa zostaje miejsce na podpis „dziś” pod paskiem */}
-          <div className={cn(s.expected === null && "pb-2")}>
+          <div className={cn(s.pace === null && "pb-2")}>
             <div className="mb-1.5 flex justify-between text-xs leading-4 text-[#71717a]">
               <span>Wydane z przychodów</span>
               <b className="font-mono font-medium text-[#18181b]">{zPrzychodow === null ? "—" : `${zPrzychodow}%`}</b>
@@ -118,15 +117,15 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
                 </span>
               )}
             </div>
-            {s.expected !== null && (
+            {s.pace !== null && (
               <span
                 className={cn(
                   "mt-3.5 flex items-center gap-1.5 rounded-md border px-2 py-[5px] text-xs leading-5 font-medium whitespace-nowrap",
-                  zapas >= 0 ? "border-[#d5e6da] bg-[#eef5f0] text-[#2f5239]" : "border-[#f3d6bd] bg-[#fdf1e7] text-[#9a4b12]",
+                  s.pace >= 0 ? "border-[#d5e6da] bg-[#eef5f0] text-[#2f5239]" : "border-[#f3d6bd] bg-[#fdf1e7] text-[#9a4b12]",
                 )}
               >
                 <Activity aria-hidden="true" className="size-[13px] flex-none" />
-                {`${zl(Math.abs(zapas), 0)} ${tempo}`}
+                {`${zl(Math.abs(s.pace), 0)} ${tempo}`}
               </span>
             )}
           </div>
@@ -185,7 +184,7 @@ export function DailyChart({ data, stats: s }: { data: MoneyData; stats: MonthSt
                 {dzien.txs.map((t) => (
                   <div key={t.id} className="mt-[3px] flex justify-between gap-2.5">
                     <span className="truncate text-[#d4d4d8]">{`${t.description}${t.renewal ? " (subskrypcja)" : ""}`}</span>
-                    <b className="font-mono font-medium whitespace-nowrap">{zl(t.amount)}</b>
+                    <b className="font-mono font-medium whitespace-nowrap">{zl(-t.amount)}</b>
                   </div>
                 ))}
               </div>
