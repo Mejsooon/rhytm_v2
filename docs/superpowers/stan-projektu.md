@@ -10,7 +10,7 @@ Ostatnia aktualizacja: 2026-12-12 (Sport wg „Rhytm Data Design” scalony, PR 
 00. **Dziś wg „Rhytm Data Design” (części A i B) scalone 11.12**, razem z poprawkami paska, logo i animacjami. Migracja `20261217100000_status_czesciowo` jest na produkcji.
 000. **Kalendarz wg „Rhytm Data Design” scalony 11.12:** K1 (PR 70), K2 — potwierdzanie bloków (PR 71), animacja dymków i bloków (PR 72, `5afd19d`). Migracja `20261218100000_potwierdzanie_blokow` jest na produkcji.
 0000. **Sport i trening siłowy wg „Rhytm Data Design” scalony 12.12** (PR 75; spec `specs/2026-12-12-sport-design.md`, plan `plans/2026-12-12-sport.md`). Migracja `20261219100000_sport_niezrobione` jest na produkcji (ostatnia na liście). Nie cofać aplikacji do wersji sprzed scalenia. Czeka na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji”.
-00000. **Następna sekcja, na sygnał Mejsona: Nawyki i sen.** Przed startem:
+00000. **W toku: Nawyki i sen** (gałąź `feat/nawyki-data-design`, kopia robocza `.claude/worktrees/nawyki`). Spec `specs/2026-12-12-nawyki-sen-design.md` zaakceptowany 12.12, plan `plans/2026-12-12-nawyki-sen.md` (12 zadań) czeka na akceptację i wybór sposobu wykonania. Migracja `20261220100000_nawyki_data_design` idzie przed scaleniem, puszcza ją Mejson. Wskazówki z przygotowań (dotyczą też kolejnych sekcji):
    - pobrać aktualne makiety z kanwy do `docs/design/mockups` (porównać sumy SHA-256 z `list_files` artefaktu) i sprawdzić, czy zmieniło się coś w gotowych Dziś, Kalendarzu i Sporcie;
    - w makietach czytać też skrypt i style animacji, nie tylko zrzut; komentarze Mejsona na kanwie (`read_comments`) wyjaśniają intencje;
    - kolejność pracy: pytania z rekomendacją → spec → plan → wykonanie przez subagentów (wykonawca i recenzent) → PR → „scal do main”.
