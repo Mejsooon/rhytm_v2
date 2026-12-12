@@ -147,6 +147,7 @@ ensure_money(p_month date) returns void
   -- Oszczędności/savings, bez salda), 7 kategorii z makiety (CATS0, bez limitów), settings z Kartą i renewals_from = p_month
 money_balances(p_at date) returns table (account_id uuid, balance numeric)
 money_months() returns table (month date, kind text, category_id uuid, total numeric, n int)  -- bez usuniętych
+money_account_use() returns table (account_id uuid, n int)  -- nieusunięte transakcje konta po obu stronach; źródło Account.hasTx
 save_money_subscription(p_row uuid, p_block uuid, p_values jsonb, p_remind boolean, p_account uuid) returns uuid
   -- p_row null = nowy wiersz na końcu bloku; inaczej values || p_values; potem upsert money_subscriptions
 save_money_account(p_id uuid, p_name text, p_kind text, p_bank text, p_default boolean,
@@ -266,7 +267,7 @@ export async function loadMoney(supabase, userId: string, monthParam?: string): 
 
 - [ ] Reguły: limit „Stałych” = ręczny albo `fixedPaid + fixedLeft`, w zamkniętym miesiącu `fixedPaid`, a 0 znaczy brak limitu; `fixedLeft` = odnowienia od jutra do końca miesiąca; `expected = limitSum × day / days`; `dayLimit = (limitSum − limit stałych) / days`; `expected` i `dayLimit` są null, gdy żadna kategoria poza „Stałymi” nie ma limitu; słupek jest „ponad”, gdy `free − noLimit > dayLimit`. Porównanie z poprzednim miesiącem tylko, gdy ma on dane. Bez przychodów „Zostaje z przychodów” to „—”.
 - [ ] Testy na danych z makiety: `"listopad: zostało 97213, wydane 112787, stałe 34397 z 41696, limit dzienny 5733, zapas tempa 83 zł, 5 z 6 w limicie"`, `"październik zamknięty: zostało 17714, rozrywka ponad o 2700"`, `"zmiana limitu w listopadzie nie rusza października"`, `"przelew i korekta nie liczą się do wydatków"`, `"ostatni dzień miesiąca: 0 dni do końca, kwota dziennie = zostało, dzisiejsze odnowienie w zapłaconych"`, `"pusty miesiąc: zera i kreski, bez NaN"`, `"parseAmount"` z przypadkami z komentarza i odrzuceniem `"1e3"`, `""`, `"1,234"`.
-- [ ] `loadMoney`: `syncRenewals` → równolegle konta, `money_balances` (koniec miesiąca i dziś), kategorie bez usuniętych, limity, `money_months`, transakcje miesiąca stronami po 1000 (`date desc, created_at desc, id`), subskrypcje, profil. `firstMonth` = najwcześniejszy z `money_months`, najpóźniej bieżący. Nieudany zapis odnowień nie blokuje ekranu. Gdy `loadSubscriptions` daje null, najpierw `ensureSubscriptionsPage`.
+- [ ] `loadMoney`: `syncRenewals` → równolegle konta, `money_balances` (koniec miesiąca i dziś), kategorie bez usuniętych, limity, `money_months`, `money_account_use`, transakcje miesiąca stronami po 1000 (`date desc, created_at desc, id`), subskrypcje, profil. `firstMonth` = najwcześniejszy z `money_months`, najpóźniej bieżący. Nieudany zapis odnowień nie blokuje ekranu. Gdy `loadSubscriptions` daje null, najpierw `ensureSubscriptionsPage`.
 - [ ] Testy loadera: `"?miesiac=2031-01, sprzed pierwszego miesiąca i śmieci dają bieżący"`, `"nieudany zapis odnowień nie blokuje odczytu"`. Commit `feat(pieniadze): liczby miesiąca i odczyt danych`.
 
 ### Task 4: Akcje
