@@ -480,10 +480,12 @@ export function weeklyRates(
     for (let d = start; d <= koniec && d <= today; d = addDays(d, 1)) {
       if (odhaczone.has(d)) done++;
     }
-    const naKoniec = scheduleOn(habit, koniec > today ? today : koniec) ?? scheduleOn(habit, start);
-    const wPolowie = scheduleOn(habit, addDays(start, 3) > today ? today : addDays(start, 3));
-    // Zmiana z „X razy w tygodniu” w drugiej połowie tygodnia: liczy się wersja z większości dni
-    const v = naKoniec?.type !== "paused" && wPolowie?.type === "times_per_week" ? wPolowie : naKoniec;
+    // Zmiana w środku tygodnia: liczy się wersja z większości dni. Przerwa liczy się tylko, gdy nawyk kończy nią
+    // tydzień (archiwizacja); po przywróceniu cel zostaje.
+    const wersje = Array.from({ length: 7 }, (_, i) => scheduleOn(habit, addDays(start, i)));
+    const liczone = wersje.filter((w) => w !== null && (w.type !== "paused" || wersje[6]?.type === "paused"));
+    const ileDni = (w: ScheduleVersion | null) => liczone.filter((x) => x === w).length;
+    const v = liczone.reduce((a, b) => (ileDni(b) >= ileDni(a) ? b : a), null);
     let target = 0;
     if (v?.type === "times_per_week") target = v.timesPerWeek ?? 0;
     else for (let d = start; d <= koniec; d = addDays(d, 1)) if (isPlanned(habit, d)) target++;

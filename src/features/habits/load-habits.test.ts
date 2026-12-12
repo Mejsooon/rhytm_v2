@@ -122,7 +122,7 @@ describe("loadHabitsPage", () => {
       ],
     });
     expect(w.series).toEqual([
-      { id: "b2", title: "Wieczór", startMin: 1260, durationMin: 60, color: "#123456", weekdays: [1, 2, 3, 4, 5, 6, 7] },
+      { id: "b2", title: "Wieczór", startMin: 1260, durationMin: 60, color: "#123456", weekdays: [1, 2, 3, 4, 5, 6, 7], until: null },
     ]);
     expect(w.habitPushOn).toBe(true);
     expect(w.todayCount).toBe(1);

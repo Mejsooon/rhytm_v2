@@ -52,6 +52,7 @@ export function HabitDayPanel({
   status,
   day,
   notes,
+  onPin,
   onChange,
   onAddNote,
   onDeleteNote,
@@ -63,6 +64,8 @@ export function HabitDayPanel({
   day: ReturnType<typeof dayState>;
   // Notatki tego dnia; starsze dni mogą mieć kilka
   notes: HabitNote[];
+  // Pisanie notatki zatrzymuje panel na tym dniu
+  onPin: () => void;
   onChange: (value: DayValue) => void;
   // true = zapisane
   onAddNote: (date: IsoDate, text: string) => Promise<boolean>;
@@ -188,6 +191,7 @@ export function HabitDayPanel({
               aria-invalid={pustaNotatka === date}
               aria-describedby={pustaNotatka === date ? "notatka-blad" : undefined}
               onChange={(e) => {
+                onPin();
                 setSzkice({ ...szkice, [date]: e.target.value });
                 setPustaNotatka(null);
               }}

@@ -151,7 +151,8 @@ export function HabitsView({
     if (!wynik?.ok) return void toast.error(wynik?.message ?? BLAD_ZAPISU);
     // Wiersz zaraz zniknie razem z przyciskiem menu, który ma teraz fokus
     if (tabela.current?.contains(document.activeElement)) tabela.current.focus({ preventScroll: true });
-    undoToast(`Zarchiwizowano „${h.name}”`, () => undoHabitArchive(h.id, wynik.undo));
+    const { undo } = wynik;
+    undoToast(`Zarchiwizowano „${h.name}”`, undo && (() => undoHabitArchive(h.id, undo)));
   }
 
   async function przypnij(h: Habit) {

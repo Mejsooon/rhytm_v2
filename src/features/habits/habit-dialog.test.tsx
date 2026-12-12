@@ -19,8 +19,8 @@ import type { BlockSeries } from "./block-items";
 import { HabitDialog } from "./habit-dialog";
 import type { Habit } from "./model";
 
-const PORANEK: BlockSeries = { id: "b1", title: "Poranna rutyna", startMin: 420, durationMin: 30, color: null, weekdays: [1, 2, 3, 4, 5] };
-const WIECZOR: BlockSeries = { id: "b2", title: "Wieczór", startMin: 1260, durationMin: 60, color: null, weekdays: [1, 2, 3, 4, 5, 6, 7] };
+const PORANEK: BlockSeries = { id: "b1", title: "Poranna rutyna", startMin: 420, durationMin: 30, color: null, weekdays: [1, 2, 3, 4, 5], until: null };
+const WIECZOR: BlockSeries = { id: "b2", title: "Wieczór", startMin: 1260, durationMin: 60, color: null, weekdays: [1, 2, 3, 4, 5, 6, 7], until: null };
 
 const NAWYK: Habit = {
   id: "h1",

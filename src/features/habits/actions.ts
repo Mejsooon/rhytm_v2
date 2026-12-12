@@ -805,7 +805,8 @@ export async function setHabitArchived(
   archived: boolean,
   o: { fitToday?: boolean } = {},
 ): Promise<
-  | { ok: true; undo: HabitArchiveUndo; hiddenFromToday?: boolean }
+  // Bez `undo`: harmonogram już był taki, więc „Cofnij” nie miałoby czego oddać
+  | { ok: true; undo?: HabitArchiveUndo; hiddenFromToday?: boolean }
   | Extract<ActionResult, { ok: false }>
 > {
   const supabase = await createClient();
@@ -839,7 +840,8 @@ export async function setHabitArchived(
       .from("habit_schedules")
       .upsert(wiersze, { onConflict: "habit_id,valid_from" });
 
-  if ((archivedSince(habit, dzis) !== null) === archived) {
+  const bezZmian = (archivedSince(habit, dzis) !== null) === archived;
+  if (bezZmian) {
     // Harmonogram już jest taki (drugi klik albo ponowienie po błędzie niżej)
   } else if (
     (archived && scheduleOn(habit, addDays(dzis, -1))?.type === "paused") ||
@@ -856,7 +858,8 @@ export async function setHabitArchived(
     if (error) return limitResult(error) ?? { ok: false, message: BLAD_ZAPISU };
   } else if (archived) {
     // Harmonogram z dzisiejszą datą przenosimy na wczoraj, inaczej „paused” by go nadpisało
-    // (jednym zapytaniem, żeby błąd nie zostawił samego przesunięcia)
+    // (jednym zapytaniem, żeby błąd nie zostawił samego przesunięcia).
+    // Zwykłe „Przywróć” tego samego dnia, bez „Cofnij”, zostawia ją na wczoraj.
     const { error } = await zapisz(
       ...(poprzednia.validFrom >= dzis
         ? [wersja(addDays(dzis, -1), poprzednia.type)]
@@ -883,11 +886,15 @@ export async function setHabitArchived(
   }
   return {
     ok: true,
-    undo: {
-      day: dzis,
-      schedules: habit.schedules.filter((v) => v.validFrom >= addDays(dzis, -1)),
-      showOnToday: habit.showOnToday,
-    },
+    ...(bezZmian
+      ? {}
+      : {
+          undo: {
+            day: dzis,
+            schedules: habit.schedules.filter((v) => v.validFrom >= addDays(dzis, -1)),
+            showOnToday: habit.showOnToday,
+          },
+        }),
     ...(ukryj ? { hiddenFromToday: true } : {}),
   };
 }

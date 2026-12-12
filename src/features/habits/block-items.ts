@@ -95,6 +95,7 @@ export type BlockSeries = {
   durationMin: number;
   color: string | null;
   weekdays: number[]; // 1 = pn … 7 = nd
+  until: IsoDate | null; // ostatni dzień serii; null = bez końca
 };
 
 // Serie do wyboru w oknie nawyku: powtarzalne, które jeszcze trwają, po godzinie
@@ -118,6 +119,7 @@ export function activeSeries(
       durationMin: b.duration_min,
       color: categories.find((k) => k.id === b.category_id)?.color ?? null,
       weekdays,
+      until: rec.until ?? null,
     });
   }
   return wynik.sort((a, b) => a.startMin - b.startMin);

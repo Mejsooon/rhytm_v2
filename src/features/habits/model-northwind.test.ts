@@ -51,6 +51,27 @@ describe("weeklyRates", () => {
     expect(t[0]).toEqual({ from: "2026-10-26", done: 2, target: 3 });
   });
 
+  it("zmiana w niedzielę z „codziennie” na 2× zostawia cel z dni", () => {
+    const h = nawyk("a", [codziennie("2026-10-01"), razy("2026-11-15", 2)]);
+    const dniPrzed = ["09", "10", "11", "12", "13", "14"].map((d) => `2026-11-${d}`);
+    expect(weeklyRates(h, odh("a", ...dniPrzed), DZIS, "mon", 2)).toEqual([
+      { from: "2026-11-09", done: 6, target: 6 },
+      { from: "2026-11-16", done: 0, target: 2 },
+    ]);
+  });
+
+  it("archiwizacja: X/tydz. pod koniec tygodnia zostawia cel, na początku nie; dni z planu liczą się do przerwy", () => {
+    const cel = (v: ScheduleVersion, od: string) => weeklyRates(nawyk("a", [v, { ...codziennie(od), type: "paused" }]), new Map(), DZIS, "mon", 2)[0].target;
+    expect(cel(razy("2026-10-01", 3), "2026-11-13")).toBe(3);
+    expect(cel(razy("2026-10-01", 3), "2026-11-10")).toBe(0);
+    expect(cel(dni("2026-10-01", [1, 3, 5]), "2026-11-12")).toBe(2);
+  });
+
+  it("przywrócenie w środku tygodnia nie zeruje celu", () => {
+    const h = nawyk("a", [razy("2026-10-01", 3), { ...codziennie("2026-11-01"), type: "paused" }, razy("2026-11-14", 3)]);
+    expect(weeklyRates(h, new Map(), DZIS, "mon", 2)[0].target).toBe(3);
+  });
+
   it("3× w tygodniu z 2 odhaczeniami → done 2, target 3; tygodnie przed założeniem mają target 0", () => {
     const h = nawyk("x", [razy("2026-11-02", 3)]);
     const w = weeklyRates(h, odh("x", "2026-11-16", "2026-11-17"), DZIS, "mon", 3);

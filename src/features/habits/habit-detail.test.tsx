@@ -41,7 +41,7 @@ function dane(nawyk: Partial<Habit> = {}, zmiany: Partial<HabitDetailData> = {})
     clock: "24",
     sleepGoalMin: 480,
     progress: [],
-    series: [{ id: "b1", title: "Poranna rutyna", startMin: 420, durationMin: 30, color: null, weekdays: [1, 2, 3, 4, 5] }],
+    series: [{ id: "b1", title: "Poranna rutyna", startMin: 420, durationMin: 30, color: null, weekdays: [1, 2, 3, 4, 5], until: null }],
     habitPushOn: true,
     todayCount: 1,
     habits: [
@@ -127,6 +127,33 @@ describe("szczegóły nawyku: dzień", () => {
     await cofnij();
     expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("h1", "2026-11-09", 1.5);
     expect(dzien("9 listopada, pominięte, 1,5 z 2 l")).toBeInTheDocument();
+  });
+
+  it("część ilości → „Pominięte” → „Cofnij” oddaje część", async () => {
+    render(<HabitDetail data={dane({ goalQty: 2, goalUnit: "l" }, { progress: [{ habitId: "h1", date: "2026-11-09", qty: 1.5 }] })} />);
+    await userEvent.click(dzien("9 listopada, pominięte, 1,5 z 2 l"));
+    await userEvent.click(status("Pominięte"));
+    expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("h1", "2026-11-09", 0);
+    await cofnij();
+    expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("h1", "2026-11-09", 1.5);
+    expect(dzien("9 listopada, pominięte, 1,5 z 2 l")).toBeInTheDocument();
+  });
+
+  it("północ nie zmienia dnia pod pisaną notatką ani po zmianie statusu", async () => {
+    const codziennie = { schedules: [wersja("2026-11-01", "daily")] };
+    const jutro = () => dane(codziennie, { today: "2026-11-18" });
+    const pisze = render(<HabitDetail data={dane(codziennie)} />);
+    await userEvent.type(pole(), "Le");
+    pisze.rerender(<HabitDetail data={jutro()} />);
+    await userEvent.type(pole(), "kko");
+    expect(dzien("17 listopada")).toHaveAttribute("aria-pressed", "true");
+    expect(pole()).toHaveValue("Lekko");
+    pisze.unmount();
+
+    const klika = render(<HabitDetail data={dane(codziennie)} />);
+    await userEvent.click(status("Zrobione"));
+    klika.rerender(<HabitDetail data={jutro()} />);
+    expect(dzien("17 listopada")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("miesiące: od startu nawyku do bieżącego, z wyborem dnia z planu", async () => {
@@ -238,6 +265,35 @@ describe("szczegóły nawyku: menu, okno usuwania i plan", () => {
     expect(nastepny()).toHaveTextContent("Poranna rutyna · 07:00");
     await userEvent.click(status("Zrobione"));
     expect(nastepny()).toHaveTextContent("Środa, 18 listopada");
+  });
+
+  it("następny raz: po końcu serii bez bloku", () => {
+    const bloki = dane().series.map((s) => ({ ...s, until: "2026-11-17" }));
+    render(<HabitDetail data={dane({}, { series: bloki })} />);
+    const nastepny = screen.getByRole("region", { name: /Następny raz/ });
+    expect(nastepny).toHaveTextContent("Środa, 18 listopada");
+    expect(nastepny).not.toHaveTextContent("Poranna rutyna");
+  });
+
+  it("8 tygodni: po zmianie planu bez jednego celu dla wszystkich", () => {
+    const { unmount } = render(<HabitDetail data={dane({ schedules: [wersja("2026-09-01", "weekdays", [1, 3, 5])] })} />);
+    expect(screen.getByRole("region", { name: /Ostatnie 8 tygodni/ })).toHaveTextContent(/kompletem 3 z 3/);
+    unmount();
+    render(<HabitDetail data={dane({ schedules: [wersja("2026-09-01", "daily"), wersja("2026-11-17", "weekdays", [1, 3, 5])] })} />);
+    const tygodnie = screen.getByRole("region", { name: /Ostatnie 8 tygodni/ });
+    expect(tygodnie).not.toHaveTextContent(/kompletem \d/);
+    // Bieżący tydzień ma dwa harmonogramy, więc nagłówek nie podaje celu
+    expect(tygodnie).not.toHaveTextContent(/cel \d/);
+  });
+
+  it("zmiana skuteczności tylko wobec całego poprzedniego okresu", async () => {
+    const checks = ["2026-11-15", "2026-11-16", "2026-11-17"].map((date) => ({ habitId: "h1", date }));
+    const od = (start: string) => dane({ schedules: [wersja(start, "daily")] }, { checks });
+    const { rerender } = render(<HabitDetail data={od("2026-11-05")} />);
+    await userEvent.click(screen.getByRole("radio", { name: "7 dni" }));
+    expect(within(karta("Skuteczność")).queryByRole("img")).toBeNull();
+    rerender(<HabitDetail data={od("2026-11-04")} />);
+    expect(within(karta("Skuteczność")).getByRole("img")).toBeInTheDocument();
   });
 
   it("zakres zmienia tylko skuteczność; spadek czeka na odhaczenie dzisiejszego planu", async () => {

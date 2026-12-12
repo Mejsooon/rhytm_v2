@@ -142,10 +142,10 @@ describe("activeSeries", () => {
       DZIS,
     );
     expect(w).toEqual([
-      { id: "do-dzis", title: "do-dzis", startMin: 420, durationMin: 45, color: null, weekdays: [3] },
-      { id: "robocze", title: "robocze", startMin: 480, durationMin: 45, color: null, weekdays: [1, 2, 3, 4, 5] },
-      { id: "wybrane", title: "wybrane", startMin: 720, durationMin: 45, color: null, weekdays: [2, 4] },
-      { id: "wieczor", title: "wieczor", startMin: 1290, durationMin: 45, color: "#123456", weekdays: [1, 2, 3, 4, 5, 6, 7] },
+      { id: "do-dzis", title: "do-dzis", startMin: 420, durationMin: 45, color: null, weekdays: [3], until: "2026-11-18" },
+      { id: "robocze", title: "robocze", startMin: 480, durationMin: 45, color: null, weekdays: [1, 2, 3, 4, 5], until: null },
+      { id: "wybrane", title: "wybrane", startMin: 720, durationMin: 45, color: null, weekdays: [2, 4], until: null },
+      { id: "wieczor", title: "wieczor", startMin: 1290, durationMin: 45, color: "#123456", weekdays: [1, 2, 3, 4, 5, 6, 7], until: null },
     ]);
   });
 });

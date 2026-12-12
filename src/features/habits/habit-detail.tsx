@@ -157,7 +157,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
       czy
         ? `Zarchiwizowano „${habit.name}”. Znajdziesz go w Archiwum.`
         : `Przywrócono „${habit.name}”${hiddenFromToday ? `. Nie pokazujemy go na Dziś, bo jest tam już ${TODAY_LIMIT} nawyków.` : ""}`,
-      () => undoHabitArchive(habit.id, undo),
+      undo && (() => undoHabitArchive(habit.id, undo)),
     );
     return { ok: true };
   }
@@ -177,7 +177,9 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
   let tri: Parameters<typeof Znaczek>[0]["tri"] | undefined;
   if (zakres !== "all") {
     for (let i = 0; i < zakres; i++) if (isPlanned(habit, addDays(today, -i))) dniZPlanu++;
-    const poprzednio = successRate(habit, checks, addDays(today, -zakres), zakres);
+    // Porównujemy tylko z całym poprzednim okresem; nawyk założony w jego trakcie nie ma z czym
+    const pelne = poczatek !== undefined && poczatek <= addDays(today, 1 - 2 * zakres);
+    const poprzednio = pelne ? successRate(habit, checks, addDays(today, -zakres), zakres) : null;
     // Nieodhaczony dzisiejszy plan zaniża wynik, więc spadek pokazujemy dopiero po nim (jak „Ten tydzień” na pulpicie)
     const wToku = isPlanned(habit, today) && !checks.get(habit.id)?.has(today);
     const roznica = skutecznosc === null || poprzednio === null ? 0 : skutecznosc - poprzednio;
@@ -336,7 +338,7 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
             className={cn("grid grid-cols-4 rounded-[12px] border border-black/[.07] bg-white shadow-xs [animation-delay:60ms] max-[1100px]:grid-cols-2", WEJSCIE)}
           >
             {odczyt.map((r) => (
-              <div key={r.k} role="group" aria-label={r.k} className="flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 first:border-l-0">
+              <div key={r.k} role="group" aria-label={r.k} className="flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 first:border-l-0 max-[1100px]:nth-3:border-l-0 max-[1100px]:nth-[n+3]:border-t">
                 <span className="kk truncate">{r.k}</span>
                 <Wynik v={r.v} u={r.u} tri={r.tri} />
                 {r.d && (
@@ -373,7 +375,12 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
                   status={monthDayState(habit, checks, wybrany, today)}
                   day={dayState(habit, checks, progress, wybrany, today)}
                   notes={notes.filter((n) => n.date === wybrany)}
-                  onChange={(v) => zmien(wybrany, v)}
+                  // Wybrany domyślnie dzień nie może się zmienić o północy pod ręką użytkownika
+                  onPin={() => pokazDzien(wybrany)}
+                  onChange={(v) => {
+                    pokazDzien(wybrany);
+                    zmien(wybrany, v);
+                  }}
                   onAddNote={dodajNotatke}
                   onDeleteNote={(n) => void usunNotatke(n)}
                 />

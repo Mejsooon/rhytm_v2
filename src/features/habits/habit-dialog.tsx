@@ -185,7 +185,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
     const { undo, hiddenFromToday } = w;
     undoToast(
       `Przywrócono „${a.name}” z historią${hiddenFromToday ? `. Nie pokazujemy go na Dziś, bo jest tam już ${TODAY_LIMIT} nawyków.` : ""}`,
-      () => undoHabitArchive(a.id, undo),
+      undo && (() => undoHabitArchive(a.id, undo)),
     );
     onOpenChange(false);
   }

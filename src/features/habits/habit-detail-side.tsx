@@ -44,9 +44,9 @@ export function NextTime({
   const dzien = Array.from({ length: 15 }, (_, i) => addDays(today, i)).find(
     (d) => isPlanned(habit, d) && !checks.get(habit.id)?.has(d),
   );
-  // Blok ma tylko swoje dni; w pozostałe nawyk jest osobno na liście
+  // Blok ma tylko swoje dni i może się skończyć; poza nimi nawyk jest osobno na liście
   const blok = series.find((s) => s.id === linkOn(habit, dzien ?? today)?.blockId);
-  const wBloku = blok && (tydzien || (dzien && blok.weekdays.includes(weekdayOf(dzien))));
+  const wBloku = blok && (tydzien || (dzien && blok.weekdays.includes(weekdayOf(dzien)) && (!blok.until || dzien <= blok.until)));
 
   const tytul = wArchiwum
     ? "W archiwum"
@@ -110,6 +110,10 @@ export function LastWeeks({ habit, checks, today, weekStart }: { habit: Habit; c
     opis: t.target ? `${t.done} z ${t.target}${i === 7 ? " · w toku" : t.done >= t.target ? " · komplet" : ""}` : "bez planu",
   }));
   const cel = tygodnie[7].target;
+  // Po zmianie planu tygodnie mają różne cele, więc podpis nie podaje jednej liczby
+  const jedenCel = tygodnie.every((t) => t.target === 0 || t.target === cel);
+  // Cel w nagłówku tylko, gdy cały bieżący tydzień ma ten sam harmonogram
+  const pelny = scheduleOn(habit, tygodnie[7].from) === scheduleOn(habit, addDays(tygodnie[7].from, 6));
   const dymek = wskazany === null ? null : tygodnie[wskazany];
 
   return (
@@ -118,7 +122,7 @@ export function LastWeeks({ habit, checks, today, weekStart }: { habit: Habit; c
         <h2 id="wk-t" className="kk m-0 font-normal">
           :: 05 · <b>Ostatnie 8 tygodni</b>
         </h2>
-        {cel > 0 && <span className="kk">{`cel ${cel} z ${cel}`}</span>}
+        {cel > 0 && pelny && <span className="kk">{`cel ${cel} z ${cel}`}</span>}
       </div>
       <div className="relative grid h-44 grid-cols-8 gap-1 px-5 pt-4 pb-2" onMouseLeave={() => setWskazany(null)}>
         {tygodnie.map((t, i) => (
@@ -168,7 +172,7 @@ export function LastWeeks({ habit, checks, today, weekStart }: { habit: Habit; c
       </div>
       <p className="m-0 px-6 pt-1 pb-4 text-xs leading-4 text-[#52525b]">
         {cel > 0
-          ? `Pełne słupki to tygodnie z kompletem ${cel} z ${cel}. Kreskowany: bieżący tydzień.`
+          ? `Pełne słupki to tygodnie z kompletem${jedenCel ? ` ${cel} z ${cel}` : ""}. Kreskowany: bieżący tydzień.`
           : "Ciemne słupki to tygodnie z kompletem. W bieżącym nie ma dni z planu."}
       </p>
     </section>

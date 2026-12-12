@@ -81,7 +81,8 @@ describe("sleepInsight", () => {
 
   it("nawyk z archiwum nie daje wniosku", () => {
     const { checks, logs } = dane([true, true, true, ...Array(7).fill(false)], 480, 420);
-    const stary = { ...nawyk("a"), schedules: [...nawyk("a").schedules, { validFrom: "2026-11-01", type: "paused" as const, weekdays: [], timesPerWeek: null }] };
+    // Archiwizacja dziś, po wszystkich nocach: bez filtra wniosek byłby gotowy
+    const stary = { ...nawyk("a"), schedules: [...nawyk("a").schedules, { validFrom: DZIS, type: "paused" as const, weekdays: [], timesPerWeek: null }] };
     expect(sleepInsight([stary], checks, logs, DZIS)).toEqual({ state: "none" });
   });
 

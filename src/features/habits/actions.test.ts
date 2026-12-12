@@ -1348,7 +1348,7 @@ describe("setHabitArchived i undoHabitArchive", () => {
   async function zmien(archiwum: boolean, o?: { fitToday?: boolean }) {
     const w = await setHabitArchived(NAWYK, archiwum, o);
     if (!w.ok) throw new Error(w.message);
-    return w;
+    return { ...w, undo: w.undo! };
   }
 
   it("przywróć i cofnij tego samego dnia zostawia pierwotną pauzę", async () => {
@@ -1541,7 +1541,8 @@ describe("setHabitArchived i undoHabitArchive", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/nawyki");
     b.bledy.clear();
     const w = await zmien(false, { fitToday: true });
-    expect(w.hiddenFromToday).toBe(true);
+    // Ponowienie zastaje już przywrócony harmonogram, więc nie obiecuje „Cofnij”
+    expect(w).toEqual({ ok: true, hiddenFromToday: true });
     expect(nawyk(b).show_on_today).toBe(false);
   });
 });
