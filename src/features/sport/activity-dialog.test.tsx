@@ -66,6 +66,25 @@ describe("ActivityDialog", () => {
     expect(m.undoSession).toHaveBeenCalledWith("a1", null);
   });
 
+  it("nazwa z listy wpisana jako własny sport zachowuje zapisany kolor i dystans", async () => {
+    okno({ kinds: [{ name: "Rower", color: "#be185d", has_distance: true }] });
+    await klik("+ Własny sport");
+    await userEvent.type(screen.getByRole("textbox", { name: "Nazwa sportu" }), "r");
+    await klik("Kolor 1", "radio");
+    await userEvent.type(screen.getByRole("textbox", { name: "Nazwa sportu" }), "ower");
+    await userEvent.type(screen.getByRole("textbox", { name: "Czas trwania" }), "60");
+    await userEvent.type(screen.getByRole("textbox", { name: "Dystans" }), "20");
+    await klik("Zapisz trening");
+    expect(m.saveActivity).toHaveBeenCalledWith(expect.objectContaining({ kind: "Rower", color: "#be185d", hasDistance: true, distanceKm: 20 }));
+  });
+
+  it("edycja notatki planu wysyła długość bloku, nie starszy zapisany czas", async () => {
+    okno({ item: bieg("r1", today, { kind: "other", title: "Tenis", planned: true, durationMin: 90, durationS: 3600, endLocal: "2026-11-17T17:30:00" }) });
+    await userEvent.type(screen.getByRole("textbox", { name: /^Notatka/ }), "kort 3");
+    await klik("Zapisz zmiany");
+    expect(m.saveActivity).toHaveBeenCalledWith(expect.objectContaining({ done: false, durationS: 5400, note: "kort 3" }));
+  });
+
   it("wynik planu bierze czas z bloku, a Cofnij oddaje plan", async () => {
     const plan = bieg("r1", today, {
       kind: "other", title: "Rower", runKind: null, planned: true, startMin: 960, durationMin: 80, distanceKm: 25,

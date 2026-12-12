@@ -1265,6 +1265,20 @@ describe("planGymSession — zmiana treningu", () => {
     expect((tables.gym_sets as Fake).insert).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["przeniesiona", { completed: false }],
+    ["zrobiona", { completed: true }],
+  ])("zajęty dzień szablonu (%s sesja): nowy plan powstaje obok i jej nie rusza", async (_n, stan) => {
+    const istniejaca = fakeTable({ single: { id: "inna", draft: false, ...stan } });
+    const obok = fakeTable({ single: { id: SESJA } });
+    tables.workout_templates = fakeTable({ single: { name: "Push" } });
+    tables.sport_sessions = [fakeTable({ error: { code: "23505" } }), istniejaca, obok];
+    expect(await planGymSession({ ...plan, sessionId: undefined, templateId: SZABLON })).toEqual({ ok: true, id: SESJA, before: null });
+    expect(obok.insert).toHaveBeenCalledWith(expect.objectContaining({ template_id: SZABLON, template_date: null, start_local: "2026-11-20T18:00:00" }));
+    expect(istniejaca.update).not.toHaveBeenCalled();
+    expect(obok.update).not.toHaveBeenCalled();
+  });
+
   it("wpisane serie blokują zmianę i niczego nie kasują", async () => {
     tables.sport_sessions = fakeTable({
       single: { template_id: SZABLON, template_date: "2026-11-19", started_at: null, completed: false },

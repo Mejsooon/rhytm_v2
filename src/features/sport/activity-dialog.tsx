@@ -2,7 +2,7 @@
 
 // Okno „Inny sport” (CMActivityDialog): rodzaj z szukaniem i własnym, kolor, status, termin, czas, dystans (tylko
 // rodzaje z dystansem), kcal na żywo, trudność i notatka.
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import { saveActivity, type ActivityInput } from "./activity-actions";
 import type { SportProfile } from "./load-sport";
 import { hhmm, parseHour, parseKm, plPlural, type IsoDate, type SportItem } from "./model";
 import { deleteItems, undoSession } from "./session-actions";
-import { BLAD_ZAPISU, BTN, DateField, FERR, FLD, LBL, POLE, RpeScale, SEG, SportDialog, SwitchRow, useUndoToast } from "./sport-dialog";
+import { DateField, FERR, FLD, LBL, POLE, RpeScale, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "./sport-dialog";
 import { dataKrotko, liczba } from "./week-model";
 
 // „1:15” -> 4500 s, „45” -> 45 min; zły zapis -> null
@@ -68,8 +68,9 @@ export function ActivityDialog({
   const [zrobione, setZrobione] = useState(item ? result || !item.planned : true);
   const [dzien, setDzien] = useState<IsoDate>(date);
   const [godzina, setGodzina] = useState(start);
-  // Plan bez zapisanego czasu bierze go z długości bloku; nietknięte pole zachowuje sekundy
-  const sekundy0 = item ? (item.durationS ?? (item.endLocal !== null ? item.durationMin * 60 : null)) : null;
+  // Plan ma czas z długości bloku („Zmień termin” zmienia tylko blok); nietknięte pole zachowuje sekundy
+  const zBloku = item && item.endLocal !== null ? item.durationMin * 60 : null;
+  const sekundy0 = item ? (item.planned ? (zBloku ?? item.durationS) : (item.durationS ?? zBloku)) : null;
   const minuty0 = Math.round((sekundy0 ?? 0) / 60);
   const czas0 = sekundy0 === null ? "" : `${Math.floor(minuty0 / 60)}:${String(minuty0 % 60).padStart(2, "0")}`;
   const [czas, setCzas] = useState(czas0);
@@ -78,14 +79,16 @@ export function ActivityDialog({
   const [notatka, setNotatka] = useState(item?.note ?? "");
   const [wKalendarzu, setWKalendarzu] = useState(item?.showInCalendar ?? true);
   const [blad, setBlad] = useState<{ pole: "nazwa" | "termin" | "dystans" | null; tekst: string } | null>(null);
-  const wToku = useRef(false);
-  const [pending, setPending] = useState(false);
+  const { pending, zapisz: wyslij } = useSave(flush);
   const undoToast = useUndoToast();
 
-  const znany = wlasny ? undefined : rodzaje.find((k) => k.name.toLowerCase() === rodzaj.toLowerCase());
-  const nazwa = wlasny ? wlasny.name.trim() : rodzaj;
-  const zDystansem = wlasny ? wlasny.hasDistance : (znany?.hasDistance ?? item?.distanceKm != null);
-  const wybranyKolor = kolor ?? znany?.color ?? (wlasny ? undefined : item?.color) ?? ACTIVITY_COLORS[0];
+  // Własny sport o nazwie z listy to ten sam rodzaj: zostają jego kolor i dystans
+  const wpisany = wlasny ? wlasny.name.trim() : rodzaj;
+  const znany = rodzaje.find((k) => k.name.toLowerCase() === wpisany.toLowerCase());
+  const nazwa = znany?.name ?? wpisany;
+  const powtorzony = wlasny !== null && znany !== undefined;
+  const zDystansem = znany?.hasDistance ?? (wlasny ? wlasny.hasDistance : item?.distanceKm != null);
+  const wybranyKolor = (powtorzony ? null : kolor) ?? znany?.color ?? (wlasny ? undefined : item?.color) ?? ACTIVITY_COLORS[0];
   const sekundy = czas === czas0 ? sekundy0 : parseActivityTime(czas);
   const dystans = zDystansem ? parseKm(km) : null;
   const kcal = activityKcal(znany?.met ?? 5, sekundy, profile.weightKg);
@@ -94,7 +97,6 @@ export function ActivityDialog({
   const wTygodniu = week !== null && dzien >= week.from && dzien <= addDays(week.from, 6);
 
   async function zapisz() {
-    if (wToku.current) return;
     const startMin = parseHour(godzina);
     if (nazwa === "") return setBlad({ pole: "nazwa", tekst: "Wpisz nazwę sportu." });
     if (startMin === null) return setBlad({ pole: "termin", tekst: "Podaj godzinę w formacie GG:MM." });
@@ -102,11 +104,9 @@ export function ActivityDialog({
     if (zrobione && sekundy === null) return setBlad({ pole: "termin", tekst: "Podaj czas trwania." });
     if (zDystansem && km.trim() !== "" && !dystans) return setBlad({ pole: "dystans", tekst: "Podaj dystans w kilometrach, np. 25,5." });
 
-    wToku.current = true;
-    setPending(true);
     setBlad(null);
-    if (!flush || (await flush())) {
-      const w = await saveActivity({
+    const w = await wyslij(() =>
+      saveActivity({
         id: item?.sessionId ?? undefined,
         kind: nazwa,
         color: wybranyKolor,
@@ -119,50 +119,46 @@ export function ActivityDialog({
         difficulty: zrobione ? trudnosc : (item?.difficulty ?? null),
         note: notatka,
         showInCalendar: wKalendarzu,
-      }).catch(() => ({ ok: false as const, message: BLAD_ZAPISU }));
-      if (w.ok) {
-        const { id } = w;
-        // Zmienionego treningu nie cofamy: poprzednie wartości nadpisał zapis
-        let cofnij: Parameters<typeof undoToast>[1];
-        if (!item && id) cofnij = () => (zrobione ? deleteItems({ sessionIds: [id], occurrences: [] }) : undoSession(id, null));
-        // Wynik planu: powrót do planu, a potem dokładny termin i pominięcie sprzed wyniku
-        if (item?.planned && item.sessionId && zrobione) {
-          const sesja = item.sessionId;
-          const plan: ActivityInput = {
-            id: sesja,
-            kind: item.title,
-            color: item.color ?? wybranyKolor,
-            hasDistance: rodzaje.find((k) => k.name === item.title)?.hasDistance ?? item.distanceKm !== null,
-            done: false,
-            date: item.date,
-            start: hhmm(item.startMin),
-            durationS: item.durationS,
-            distanceKm: item.distanceKm,
-            difficulty: item.difficulty,
-            note: item.note ?? "",
-            showInCalendar: item.showInCalendar,
-          };
-          cofnij = async () => {
-            const cofniete = await saveActivity(plan);
-            return cofniete.ok
-              ? undoSession(sesja, {
-                  startLocal: item.startLocal ?? `${item.date}T${hhmm(item.startMin)}:00`,
-                  endLocal: item.endLocal,
-                  showInCalendar: item.showInCalendar,
-                  skippedAt: item.skippedAt ?? null,
-                  skipReason: item.skipReason,
-                })
-              : cofniete;
-          };
-        }
-        undoToast(`${zrobione ? "Zapisano" : "Zaplanowano"} „${nazwa}” · ${dataKrotko(dzien)}`, cofnij);
-        onClose();
-        return;
-      }
-      setBlad({ pole: null, tekst: w.message });
+      }),
+    );
+    if (!w) return;
+    if (!w.ok) return setBlad({ pole: null, tekst: w.message });
+    const { id } = w;
+    // Zmienionego treningu nie cofamy: poprzednie wartości nadpisał zapis
+    let cofnij: Parameters<typeof undoToast>[1];
+    if (!item && id) cofnij = () => (zrobione ? deleteItems({ sessionIds: [id], occurrences: [] }) : undoSession(id, null));
+    // Wynik planu: powrót do planu, a potem dokładny termin i pominięcie sprzed wyniku
+    if (item?.planned && item.sessionId && zrobione) {
+      const sesja = item.sessionId;
+      const plan: ActivityInput = {
+        id: sesja,
+        kind: item.title,
+        color: item.color ?? wybranyKolor,
+        hasDistance: rodzaje.find((k) => k.name === item.title)?.hasDistance ?? item.distanceKm !== null,
+        done: false,
+        date: item.date,
+        start: hhmm(item.startMin),
+        durationS: item.durationS,
+        distanceKm: item.distanceKm,
+        difficulty: item.difficulty,
+        note: item.note ?? "",
+        showInCalendar: item.showInCalendar,
+      };
+      cofnij = async () => {
+        const cofniete = await saveActivity(plan);
+        return cofniete.ok
+          ? undoSession(sesja, {
+              startLocal: item.startLocal ?? `${item.date}T${hhmm(item.startMin)}:00`,
+              endLocal: item.endLocal,
+              showInCalendar: item.showInCalendar,
+              skippedAt: item.skippedAt ?? null,
+              skipReason: item.skipReason,
+            })
+          : cofniete;
+      };
     }
-    wToku.current = false;
-    setPending(false);
+    undoToast(`${zrobione ? "Zapisano" : "Zaplanowano"} „${nazwa}” · ${dataKrotko(dzien)}`, cofnij);
+    onClose();
   }
 
   const komunikat = (pole: NonNullable<typeof blad>["pole"]) =>
@@ -178,21 +174,21 @@ export function ActivityDialog({
       title={item ? "Edytuj trening" : "Inny sport"}
       description="Wszystko poza biegiem i siłownią: tenis, rower, joga, pole dance…"
       onClose={onClose}
-      footer={
+      pending={pending}
+      info={
         <>
           {item && onDelete && (
-            <Button variant="ghost" className="mr-auto px-4 text-[#b42318] hover:text-[#b42318]" onClick={() => onDelete(item)}>
+            <Button variant="ghost" className="mr-auto px-4 text-[#b42318] hover:text-[#b42318]" disabled={pending} onClick={() => onDelete(item)}>
               Usuń trening
             </Button>
           )}
           {komunikat(null)}
-          <Button variant="outline" className={BTN} onClick={onClose}>
-            Anuluj
-          </Button>
-          <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
-            {zrobione ? "Zapisz trening" : item ? "Zapisz zmiany" : "Zaplanuj"}
-          </Button>
         </>
+      }
+      actions={
+        <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+          {zrobione ? "Zapisz trening" : item ? "Zapisz zmiany" : "Zaplanuj"}
+        </Button>
       }
     >
       <span className={LBL}>Sport</span>
@@ -224,7 +220,7 @@ export function ActivityDialog({
         >
           {pasujace.map((k) => (
             <ToggleGroupItem key={k.name} value={k.name} className={SGB}>
-              <i aria-hidden="true" className="size-2 flex-none rounded-full" style={{ background: k.name === znany?.name ? wybranyKolor : k.color }} />
+              <i aria-hidden="true" className="size-2 flex-none rounded-full" style={{ background: !wlasny && k.name === znany?.name ? wybranyKolor : k.color }} />
               <span className="truncate">{k.name}</span>
             </ToggleGroupItem>
           ))}
@@ -263,14 +259,18 @@ export function ActivityDialog({
               }}
             />
           </label>
-          <label className="flex h-9 cursor-pointer items-center gap-2 text-[13px]">
-            <Checkbox checked={wlasny.hasDistance} onCheckedChange={(v) => setWlasny({ ...wlasny, hasDistance: v === true })} />
-            Z dystansem
-          </label>
+          {powtorzony ? (
+            <span className="flex h-9 items-center text-xs text-[#71717a]">{`„${nazwa}” jest już na liście, zostają jego ustawienia.`}</span>
+          ) : (
+            <label className="flex h-9 cursor-pointer items-center gap-2 text-[13px]">
+              <Checkbox checked={wlasny.hasDistance} onCheckedChange={(v) => setWlasny({ ...wlasny, hasDistance: v === true })} />
+              Z dystansem
+            </label>
+          )}
         </div>
       )}
       {komunikat("nazwa")}
-      {nazwa !== "" && (
+      {nazwa !== "" && !powtorzony && (
         <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-2.5 rounded-[12px] bg-[#fafafa] px-3 py-2.5">
           <span className={LBL}>{`Kolor „${nazwa}”`}</span>
           <ToggleGroup type="single" aria-label="Kolor sportu" value={wybranyKolor} onValueChange={(v) => v && setKolor(v)} spacing={2}>

@@ -250,6 +250,8 @@ export function runFormInput(form: {
   showInCalendar: boolean;
   plannedMin: number | null;
   feeling: Feeling | null;
+  // Dystans edytowanego biegu: bez zmiany przechodzi także spoza zakresu okna
+  savedKm?: number | null;
 }):
   | { ok: true; input: RunInput }
   | { ok: false; errors: Partial<Record<keyof RunInput, string>> } {
@@ -265,7 +267,7 @@ export function runFormInput(form: {
   if (!bezCzasu && !sekundy)
     errors.durationS = "Czas wpisz jako mm:ss albo g:mm:ss, np. 45:52.";
   // Dystans jest wymagany przy czasie, plan może go nie mieć
-  if (!isRunKm(km) && !(bezDystansu && bezCzasu)) errors.distanceKm = BLAD_DYSTANSU;
+  if (!isRunKm(km) && (km === null || km !== form.savedKm) && !(bezDystansu && bezCzasu)) errors.distanceKm = BLAD_DYSTANSU;
   if (start === null || Object.keys(errors).length > 0)
     return { ok: false, errors };
 

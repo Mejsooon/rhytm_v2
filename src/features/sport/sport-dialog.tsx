@@ -48,12 +48,33 @@ export function useUndoToast() {
     );
 }
 
+// Zapis okna: jeden naraz, po odroczonych usunięciach (`flush`: false = nie udały się i komunikat już był, wynik null).
+// Po udanym zapisie okno zostaje zablokowane, bo zaraz się zamknie.
+export function useSave(flush?: () => Promise<boolean>) {
+  const wToku = useRef(false);
+  const [pending, setPending] = useState(false);
+  async function zapisz<T extends { ok: boolean }>(akcja: () => Promise<T>) {
+    if (wToku.current) return null;
+    wToku.current = true;
+    setPending(true);
+    const w = !flush || (await flush()) ? await akcja().catch(() => ({ ok: false as const, message: BLAD_ZAPISU, field: undefined })) : null;
+    if (!w?.ok) {
+      wToku.current = false;
+      setPending(false);
+    }
+    return w;
+  }
+  return { pending, zapisz };
+}
+
 export function SportDialog({
   title,
   description,
   mono = false,
   wide = false,
-  footer,
+  pending,
+  info,
+  actions,
   onClose,
   children,
 }: {
@@ -62,14 +83,18 @@ export function SportDialog({
   // Opis z datą i godziną cyframi mono
   mono?: boolean;
   wide?: boolean;
-  footer: ReactNode;
+  // Trwa zapis: Esc, ×, klik w tło i „Anuluj” nie zamykają okna, żeby błąd miał gdzie się pokazać
+  pending: boolean;
+  // Stopka: lewa strona i przyciski po „Anuluj”
+  info?: ReactNode;
+  actions: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }) {
   // Okno nie ma własnego przycisku otwierającego, więc fokus wraca do elementu sprzed otwarcia
   const przed = useRef<Element | null>(null);
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && !pending && onClose()}>
       <DialogContent
         onOpenAutoFocus={() => {
           przed.current = document.activeElement;
@@ -90,7 +115,13 @@ export function SportDialog({
           </DialogPrimitive.Description>
         </div>
         <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-5 py-3.5">{children}</div>
-        <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-black/[.07] px-5 py-3.5">{footer}</div>
+        <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-black/[.07] px-5 py-3.5">
+          {info}
+          <Button variant="outline" className={BTN} disabled={pending} onClick={onClose}>
+            Anuluj
+          </Button>
+          {actions}
+        </div>
       </DialogContent>
     </Dialog>
   );

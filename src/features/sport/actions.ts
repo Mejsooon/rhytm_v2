@@ -471,18 +471,34 @@ export async function planGymSession(input: z.input<typeof gymPlanSchema>): Prom
     }
     // `originalDate` to dzień przenoszonego wystąpienia szablonu
     const dzienPlanu = dane.templateId ? (dane.originalDate ?? dane.date) : null;
-    const { data: nowa, error: bladWstawienia } = await supabase
-      .from("sport_sessions")
-      .insert({
-        ...termin,
-        user_id: user.id,
-        type: "gym",
-        title: tytul,
-        template_id: dane.templateId ?? null,
-        template_date: dzienPlanu,
-      })
-      .select("id")
-      .single();
+    const wiersz = {
+      ...termin,
+      user_id: user.id,
+      type: "gym",
+      title: tytul,
+      template_id: dane.templateId ?? null,
+      template_date: dzienPlanu,
+    };
+    let { data: nowa, error: bladWstawienia } = await supabase.from("sport_sessions").insert(wiersz).select("id").single();
+    if (bladWstawienia?.code === "23505" && dane.templateId && dzienPlanu) {
+      // Ten dzień szablonu ma już sesję. Szkic i przenoszone wystąpienie (druga karta) przejmują nowy termin,
+      // a obok przeniesionego albo zrobionego treningu nowy plan staje jako osobny, bez dnia planu.
+      const { data: istniejaca, error: bladOdczytu } = await supabase
+        .from("sport_sessions")
+        .select("id, draft")
+        .eq("user_id", user.id)
+        .eq("template_id", dane.templateId)
+        .eq("template_date", dzienPlanu)
+        .maybeSingle();
+      if (bladOdczytu || !istniejaca) return { ok: false, message: BLAD_ZAPISU };
+      if (istniejaca.draft || dane.originalDate) id = istniejaca.id;
+      else
+        ({ data: nowa, error: bladWstawienia } = await supabase
+          .from("sport_sessions")
+          .insert({ ...wiersz, template_date: null })
+          .select("id")
+          .single());
+    }
     if (nowa) {
       let blad =
         dane.templateId && !(await serieZSzablonu(supabase, user.id, nowa.id, dane.templateId)) ? BLAD_ZAPISU : null;
@@ -497,17 +513,7 @@ export async function planGymSession(input: z.input<typeof gymPlanSchema>): Prom
       revalidatePath("/dzis");
       return { ok: true, id: nowa.id, before: null };
     }
-    if (bladWstawienia?.code !== "23505" || !dane.templateId || !dzienPlanu) return { ok: false, message: BLAD_ZAPISU };
-    // Ten dzień szablonu ma już sesję (szkic albo druga karta): przenosimy ją
-    const { data: istniejaca, error: bladOdczytu } = await supabase
-      .from("sport_sessions")
-      .select("id")
-      .eq("user_id", user.id)
-      .eq("template_id", dane.templateId)
-      .eq("template_date", dzienPlanu)
-      .maybeSingle();
-    if (bladOdczytu || !istniejaca) return { ok: false, message: BLAD_ZAPISU };
-    id = istniejaca.id;
+    if (!id) return { ok: false, message: BLAD_ZAPISU };
   }
   if (dane.newTemplateId !== undefined) {
     const blad = await zmienTrening(supabase, user.id, id, dane.newTemplateId, dane.date);

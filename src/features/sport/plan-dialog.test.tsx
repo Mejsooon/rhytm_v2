@@ -75,6 +75,14 @@ describe("Zaplanuj trening", () => {
     expect(pole("Do")).toHaveValue("18:18");
   });
 
+  it("poprawiony początek przelicza tempo z wpisanego Do", async () => {
+    okno({ prefill: { kind: "run" } });
+    await wpisz("Do", "17:00");
+    await wpisz("Od", "16:20");
+    expect(pole("Do")).toHaveValue("17:00");
+    expect(pole("Tempo docelowe")).toHaveValue("5:00");
+  });
+
   it("koniec przed początkiem blokuje plan", async () => {
     okno();
     await wpisz("Do", "17:00");
@@ -151,6 +159,19 @@ describe("Zmień termin treningu", () => {
     await klik("Jutro", "radio");
     await klik("Zapisz zmiany");
     expect(m.moveSession).toHaveBeenCalledWith({ sessionId: "b1" }, "2026-11-18", "09:00", undefined, { showInCalendar: true });
+  });
+
+  it("60 min wybrane w planie bez końca zapisuje koniec", async () => {
+    zmien(dlugiBieg({ endLocal: null, durationMin: 60 }));
+    await klik("60 min");
+    await klik("Zapisz zmiany");
+    expect(m.moveSession).toHaveBeenCalledWith({ sessionId: "b1" }, "2026-11-21", "09:00", "10:00", { endDate: "2026-11-21", showInCalendar: true });
+  });
+
+  it("siłownia bez szablonu zachowuje swój tytuł w komunikacie", async () => {
+    zmien(dlugiBieg({ kind: "gym", title: "Mobilność", runKind: null, distanceKm: null }));
+    await klik("Zapisz zmiany");
+    await waitFor(() => expect(m.toast.mock.calls.at(-1)?.[0]).toBe("Przeniesiono „Mobilność” na sob. 21.11 · 09:00"));
   });
 
   it("trening przez północ daje się przenieść bez zmiany długości", async () => {

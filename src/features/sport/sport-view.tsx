@@ -323,7 +323,9 @@ export function SportView({
   // Wynik treningu: siłownia idzie do wpisu, bieg i inny sport do swojego okna z danymi planu
   function wpiszWynik(i: SportItem, mode: "save" | "done") {
     if (i.kind === "run") {
-      setWynikBiegu({ item: i, mode });
+      // Okno wyniku nie ma daty, a wynik przed terminem to bieg zrobiony innego dnia: datę zmienia się w edycji
+      if (i.date > today && i.sessionId) otworzBieg({ sessionId: i.sessionId });
+      else setWynikBiegu({ item: i, mode });
       return;
     }
     if (i.kind === "other") {

@@ -485,6 +485,27 @@ describe("okna planu i wyniku", () => {
     expect(screen.getByRole("dialog", { name: "Oznacz jako zrobiony: Spokojny" })).toBeInTheDocument();
   });
 
+  it("Zapisz wynik przyszłego biegu otwiera edycję z datą, nie okno wyniku", async () => {
+    widok();
+    await userEvent.click(screen.getByRole("radio", { name: "Kalendarz" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Długi bieg, 21 listopada/ }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Długi bieg" })).getByRole("button", { name: "Zapisz wynik" }));
+    expect(m.push).toHaveBeenLastCalledWith(expect.stringContaining(`bieg=${DLUGI}`), { scroll: false });
+    expect(screen.queryByRole("dialog", { name: /^Zapisz wynik/ })).toBeNull();
+  });
+
+  it("Zapisz wynik przyszłego innego sportu daje zmienić datę", async () => {
+    const dane = tydzien();
+    dane.items = [...dane.items, bieg("tenis", "2026-11-20", { kind: "other", runKind: null, title: "Tenis", planned: true, startMin: 1080 })];
+    widok(dane);
+    await userEvent.click(screen.getByRole("radio", { name: "Kalendarz" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Tenis, 20 listopada/ }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Tenis" })).getByRole("button", { name: "Zapisz wynik" }));
+    await userEvent.click(screen.getByRole("button", { name: "Data: pt. 20.11" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dziś" }));
+    expect(screen.getByRole("button", { name: "Data: wt. 17.11" })).toBeInTheDocument();
+  });
+
   it("Zmień termin i Usuń trening usuwa wystąpienie z Cofnij", async () => {
     widok();
     await userEvent.click(within(screen.getByRole("region", { name: /Nadchodzące/ })).getByRole("button", { name: /^Zmień termin: Push/ }));

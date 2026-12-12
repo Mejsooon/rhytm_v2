@@ -92,6 +92,48 @@ describe("RunDialog", () => {
     expect(m.saveRun).toHaveBeenCalledWith(expect.objectContaining({ id: "b1", distanceKm: 12, durationS: null, plannedMin: 66 }));
   });
 
+  it("Escape i Anuluj w trakcie zapisu nie zamykają okna, a błąd jest widoczny", async () => {
+    let zakoncz: (w: unknown) => void = () => {};
+    m.saveRun.mockReturnValueOnce(new Promise((r) => (zakoncz = r)));
+    const { onClose } = okno();
+    await wpisz("Dystans", "8");
+    await userEvent.click(screen.getByRole("button", { name: "Zaplanuj bieg" }));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Zamknij" }));
+    expect(screen.getByRole("button", { name: "Anuluj" })).toBeDisabled();
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => zakoncz({ ok: false, message: "Brak sieci." }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Brak sieci.");
+    await userEvent.click(screen.getByRole("button", { name: "Zaplanuj bieg" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it("błąd serwera pola spoza okna trafia do stopki, a zmiana daty albo notatki go czyści", async () => {
+    m.saveRun.mockResolvedValue({ ok: false, message: "Bieg może trwać maksymalnie 24 godziny.", field: "plannedMin" });
+    okno();
+    await wpisz("Dystans", "8");
+    await userEvent.click(screen.getByRole("button", { name: "Zaplanuj bieg" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Bieg może trwać maksymalnie 24 godziny.");
+    await wpisz("Notatka opcjonalnie", "las");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("niezmieniony dystans ponad 100 km nie blokuje edycji", async () => {
+    okno({ item: bieg("b1", today, { distanceKm: 120, durationS: 43200, difficulty: 9 }) });
+    await wpisz("Notatka opcjonalnie", "ultra");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
+    expect(m.saveRun).toHaveBeenCalledWith(expect.objectContaining({ distanceKm: 120, note: "ultra" }));
+  });
+
+  it("wynik wpisany w edycji planu ma Cofnij, które oddaje plan", async () => {
+    okno({ item: bieg("b1", "2026-11-21", { planned: true, distanceKm: 10, startMin: 540, durationMin: 55, startLocal: "2026-11-21T09:00:00", endLocal: "2026-11-21T09:55:00" }), date: "2026-11-21" });
+    await wpisz("Czas", "50:00");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz bieg" }));
+    await cofnij();
+    expect(m.saveRun).toHaveBeenLastCalledWith(expect.objectContaining({ id: "b1", date: "2026-11-21", start: "09:00", durationS: null, plannedMin: 55 }));
+    expect(m.undoSession).toHaveBeenCalledWith("b1", expect.objectContaining({ startLocal: "2026-11-21T09:00:00", endLocal: "2026-11-21T09:55:00" }));
+  });
+
   it("błąd serwera przy polu zostawia okno otwarte, a nieudane usunięcie nie zapisuje", async () => {
     m.saveRun.mockResolvedValue({ ok: false, message: "Czas musi być krótszy niż 24 h.", field: "durationS" });
     const flush = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);

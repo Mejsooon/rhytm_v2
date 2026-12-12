@@ -2,7 +2,7 @@
 
 // Okno „Zaplanuj trening” (CMGymPlan) i „Zmień termin treningu” (CMGymPlanEdit) dla siłowni, biegu i innego sportu.
 // Długość biegu liczy się co do minuty z dystansu i tempa, a zmiana „Do” przelicza tempo.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ import {
   type SportItem,
 } from "./model";
 import { moveSession, undoSession } from "./session-actions";
-import { BLAD_ZAPISU, BTN, DateField, FERR, FLD, LBL, POLE, SEG, SportDialog, SwitchRow, useUndoToast } from "./sport-dialog";
+import { BTN, DateField, FERR, FLD, LBL, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "./sport-dialog";
 import type { PlanPrefill } from "./sport-week";
 import { dataKrotko, liczba, ownSport } from "./week-model";
 
@@ -95,6 +95,8 @@ export function PlanDialog({
   const [dlugosc, setDlugosc] = useState<number | null>(
     item ? item.durationMin : rodzaj === "gym" ? dlugoscSzablonu(szablon) : rodzaj === "run" ? minutyBiegu(dystans, tempo) : 60,
   );
+  // Długość wybrana przez użytkownika; bez wyboru serwer zostawia dotychczasową
+  const [nowaDlugosc, setNowaDlugosc] = useState(false);
   const [od, setOd] = useState(hhmm(start0));
   const [doG, setDo] = useState(hhmm((start0 + (dlugosc ?? 60)) % 1440));
 
@@ -143,11 +145,10 @@ export function PlanDialog({
     : undefined;
 
   const [blad, setBlad] = useState<{ bieg: boolean; message: string } | null>(null);
-  const wToku = useRef(false);
-  const [pending, setPending] = useState(false);
+  const { pending, zapisz: wyslij } = useSave(flush);
   const undoToast = useUndoToast();
 
-  async function wyslij(
+  async function zapiszPlan(
     startMin: number,
     min: number,
   ): Promise<{ ok: true; id?: string; before: SessionBefore } | { ok: false; message: string; field?: string }> {
@@ -166,8 +167,7 @@ export function PlanDialog({
         showInCalendar: wKalendarzu,
       });
     if (item) {
-      // Bez zmiany długości serwer zostawia swoją, więc starszy plan bez końca nie dostaje zmyślonego tempa
-      const nowaDlugosc = min !== item.durationMin;
+      // Bez wyboru długości starszy plan bez końca nie dostaje zmyślonego tempa
       return moveSession({ sessionId: item.sessionId ?? "" }, dzien, hhmm(startMin), nowaDlugosc ? koniec.end : undefined, {
         ...(nowaDlugosc && { endDate: koniec.endDate }),
         showInCalendar: wKalendarzu,
@@ -184,32 +184,25 @@ export function PlanDialog({
   }
 
   async function zapisz() {
-    if (!terminOk || bladBiegu || wToku.current) return;
-    wToku.current = true;
-    setPending(true);
+    if (!terminOk || bladBiegu) return;
     setBlad(null);
-    if (!flush || (await flush())) {
-      const w = await wyslij(start, dlugosc).catch(() => ({ ok: false as const, message: BLAD_ZAPISU, field: undefined }));
-      if (w.ok) {
-        const { id, before } = w;
-        const kiedy = `${dataKrotko(dzien)} · ${hhmm(start)}`;
-        const nazwa = rodzaj === "gym" ? (wybrany?.name ?? "Siłownia") : item ? item.title : sport;
-        undoToast(
-          item
-            ? `Przeniesiono „${nazwa}” na ${kiedy}`
-            : rodzaj === "run"
-              ? `Zaplanowano „${BIEGI.find(([k]) => k === rodzajBiegu)?.[2]}” · ${liczba(km ?? 0)} km · ${kiedy}`
-              : `Zaplanowano „${nazwa}” · ${kiedy}–${hhmm((start + dlugosc) % 1440)}`,
-          // Zmiany szablonu nie da się bezpiecznie cofnąć: podmieniła ćwiczenia i dzień planu
-          !id || (item && szablon !== item.templateId) ? undefined : () => undoSession(id, before),
-        );
-        onClose();
-        return;
-      }
-      setBlad({ bieg: w.field === "distanceKm", message: w.message });
-    }
-    wToku.current = false;
-    setPending(false);
+    const w = await wyslij(() => zapiszPlan(start, dlugosc));
+    if (!w) return;
+    if (!w.ok) return setBlad({ bieg: w.field === "distanceKm", message: w.message });
+    const { id, before } = w;
+    const kiedy = `${dataKrotko(dzien)} · ${hhmm(start)}`;
+    // Trening bez szablonu ma własny tytuł, dopóki nie wybrano innego szablonu
+    const nazwa = item && (rodzaj !== "gym" || szablon === item.templateId) ? item.title : rodzaj === "gym" ? (wybrany?.name ?? "Siłownia") : sport;
+    undoToast(
+      item
+        ? `Przeniesiono „${nazwa}” na ${kiedy}`
+        : rodzaj === "run"
+          ? `Zaplanowano „${BIEGI.find(([k]) => k === rodzajBiegu)?.[2]}” · ${liczba(km ?? 0)} km · ${kiedy}`
+          : `Zaplanowano „${nazwa}” · ${kiedy}–${hhmm((start + dlugosc) % 1440)}`,
+      // Zmiany szablonu nie da się bezpiecznie cofnąć: podmieniła ćwiczenia i dzień planu
+      !id || (item && szablon !== item.templateId) ? undefined : () => undoSession(id, before),
+    );
+    onClose();
   }
 
   return (
@@ -221,12 +214,14 @@ export function PlanDialog({
           : "Trening pojawi się w kalendarzu sportu i, jeśli chcesz, w kalendarzu głównym."
       }
       onClose={onClose}
-      footer={
+      pending={pending}
+      info={
         <>
           {item && onDelete && (
             <Button
               variant="ghost"
               className="mr-auto px-4 text-[#b42318] hover:text-[#b42318]"
+              disabled={pending}
               onClick={() => {
                 onClose();
                 onDelete(item);
@@ -240,13 +235,15 @@ export function PlanDialog({
               {blad.message}
             </p>
           )}
-          <Button variant="outline" className={BTN} onClick={onClose}>
-            Anuluj
-          </Button>
+        </>
+      }
+      actions={
+        <>
           {!item && onLogNow && rodzaj === "gym" && dzien === today && (
             <Button
               variant="outline"
               className={BTN}
+              disabled={pending}
               onClick={() => {
                 onClose();
                 onLogNow(szablon);
@@ -453,7 +450,9 @@ export function PlanDialog({
               // Zmiana początku zachowuje długość; gdy nie było poprawnej, liczy ją od wpisanego „Do”
               if (dlugosc !== null && dlugosc > 0) return setDo(hhmm((min + dlugosc) % 1440));
               const koniec = parseHour(doG);
-              setDlugosc(koniec !== null ? koniec - min : null);
+              const nowa = koniec !== null ? koniec - min : null;
+              setDlugosc(nowa);
+              if (nowa !== null && nowa > 0) przeliczTempo(nowa);
             }}
           />
         </label>
@@ -467,6 +466,7 @@ export function PlanDialog({
             aria-invalid={!terminOk}
             onChange={(e) => {
               setDo(e.target.value);
+              setNowaDlugosc(true);
               const koniec = parseHour(e.target.value);
               const min = koniec !== null && start !== null ? koniec - start : null;
               setDlugosc(min);
@@ -488,6 +488,7 @@ export function PlanDialog({
                 )}
                 onClick={() => {
                   ustawDlugosc(c);
+                  setNowaDlugosc(true);
                   przeliczTempo(c);
                 }}
               >

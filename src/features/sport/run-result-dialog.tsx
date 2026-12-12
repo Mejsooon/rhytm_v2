@@ -2,7 +2,7 @@
 
 // Okno „Zapisz wynik” / „Oznacz jako zrobiony” zaplanowanego biegu (CMRunResult): plan obok wyniku, trudność
 // i samopoczucie. Data i godzina zostają z planu.
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Info } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
+import type { ActionResult } from "@/lib/action-result";
 import { saveRun, type RunInput } from "./actions";
 import type { SportData } from "./load-sport";
 import {
@@ -30,11 +31,37 @@ import {
 } from "./model";
 import { weekStartOf } from "./overview-model";
 import { undoSession } from "./session-actions";
-import { BLAD_ZAPISU, BTN, FERR, FLD, LBL, POLE, RpeScale, SportDialog, trudnoscSlownie, useUndoToast } from "./sport-dialog";
+import { FERR, FLD, LBL, POLE, RpeScale, SportDialog, trudnoscSlownie, useSave, useUndoToast } from "./sport-dialog";
 import { dataKrotko, liczba } from "./week-model";
 
 const WIERSZ = "grid grid-cols-[90px_110px_1fr] items-center gap-3 border-t border-[#f4f4f5] px-3 py-2 first:border-t-0";
 const tekst = (n: number) => String(n).replace(".", ",");
+
+// „Cofnij” wyniku: bieg wraca do planu `item`, a potem dostaje dokładny termin i pominięcie sprzed wyniku
+export async function undoRunResult(item: SportItem): Promise<ActionResult> {
+  const id = item.sessionId ?? "";
+  const w = await saveRun({
+    id,
+    kind: item.runKind ?? "easy",
+    date: item.date,
+    start: hhmm(item.startMin),
+    distanceKm: item.distanceKm,
+    durationS: null,
+    difficulty: item.difficulty,
+    note: item.note ?? "",
+    showInCalendar: item.showInCalendar,
+    plannedMin: item.endLocal !== null ? item.durationMin : null,
+    feeling: item.feeling,
+  });
+  if (!w.ok) return w;
+  return undoSession(id, {
+    startLocal: item.startLocal ?? `${item.date}T${hhmm(item.startMin)}:00`,
+    endLocal: item.endLocal,
+    showInCalendar: item.showInCalendar,
+    skippedAt: item.skippedAt ?? null,
+    skipReason: item.skipReason,
+  });
+}
 
 export function RunResultDialog({
   item,
@@ -64,14 +91,15 @@ export function RunResultDialog({
   const [zmienione, setZmienione] = useState(false);
   const [proba, setProba] = useState(false);
   const [zSerwera, setZSerwera] = useState<{ field?: keyof RunInput; message: string } | null>(null);
-  const wToku = useRef(false);
-  const [pending, setPending] = useState(false);
+  const { pending, zapisz: wyslij } = useSave(flush);
   const undoToast = useUndoToast();
 
   const km = parseKm(dystans);
   const sekundy = parseDuration(czas);
+  // Niezmieniony dystans planu przechodzi także spoza zakresu okna
+  const dobryKm = isRunKm(km) || (km !== null && km === planKm) ? km : null;
   // Puste pole świeci na czerwono dopiero po próbie zapisu
-  const zlyDystans = !isRunKm(km) && (proba || dystans.trim() !== "");
+  const zlyDystans = dobryKm === null && (proba || dystans.trim() !== "");
   const zlyCzas = !sekundy && (proba || czas.trim() !== "");
   const bladPol = zlyDystans
     ? BLAD_DYSTANSU
@@ -80,7 +108,7 @@ export function RunResultDialog({
       : zSerwera?.field
         ? zSerwera.message
         : "";
-  const wynik = isRunKm(km) && sekundy ? { km, s: sekundy, tempo: sekundy / km } : null;
+  const wynik = dobryKm && sekundy ? { km: dobryKm, s: sekundy, tempo: sekundy / dobryKm } : null;
   const roznica = wynik && planTempo !== null ? Math.round(wynik.tempo - planTempo) : null;
 
   const kcal = wynik && runKcal(wynik.km, wynik.s, profile.weightKg);
@@ -99,58 +127,31 @@ export function RunResultDialog({
 
   async function zapisz() {
     setProba(true);
-    if (!wynik || wToku.current || !item.sessionId) return;
-    wToku.current = true;
-    setPending(true);
+    const id = item.sessionId;
+    if (!wynik || !id) return;
     setZSerwera(null);
-    if (!flush || (await flush())) {
-      const id = item.sessionId;
-      const plan: RunInput = {
+    const w = await wyslij(() =>
+      saveRun({
         id,
         kind: item.runKind ?? "easy",
         date: item.date,
         start: hhmm(item.startMin),
-        distanceKm: item.distanceKm,
-        durationS: null,
-        difficulty: item.difficulty,
-        note: item.note ?? "",
-        showInCalendar: item.showInCalendar,
-        plannedMin: planS !== null ? item.durationMin : null,
-        feeling: item.feeling,
-      };
-      const w = await saveRun({
-        ...plan,
         distanceKm: wynik.km,
         durationS: wynik.s,
         difficulty: trudnosc,
         note: notatka,
+        showInCalendar: item.showInCalendar,
         plannedMin: null,
         feeling: samopoczucie,
-      }).catch(() => ({ ok: false as const, message: BLAD_ZAPISU, field: undefined }));
-      if (w.ok) {
-        undoToast(
-          `${mode === "done" ? `Zrobione: ${item.title}` : "Zapisano bieg"} · ${liczba(wynik.km)} km · ${formatPace(wynik.tempo)} /km`,
-          // Powrót do planu, a potem dokładny termin i pominięcie sprzed wyniku
-          async () => {
-            const cofniete = await saveRun(plan);
-            return cofniete.ok
-              ? undoSession(id, {
-                  startLocal: item.startLocal ?? `${item.date}T${hhmm(item.startMin)}:00`,
-                  endLocal: item.endLocal,
-                  showInCalendar: item.showInCalendar,
-                  skippedAt: item.skippedAt ?? null,
-                  skipReason: item.skipReason,
-                })
-              : cofniete;
-          },
-        );
-        onClose();
-        return;
-      }
-      setZSerwera(w);
-    }
-    wToku.current = false;
-    setPending(false);
+      }),
+    );
+    if (!w) return;
+    if (!w.ok) return setZSerwera(w);
+    undoToast(
+      `${mode === "done" ? `Zrobione: ${item.title}` : "Zapisano bieg"} · ${liczba(wynik.km)} km · ${formatPace(wynik.tempo)} /km`,
+      () => undoRunResult(item),
+    );
+    onClose();
   }
 
   const godziny = `${hhmm(item.startMin)}${planS !== null ? `–${hhmm((item.startMin + item.durationMin) % 1440)}` : ""}`;
@@ -163,26 +164,24 @@ export function RunResultDialog({
       description={`${dataKrotko(item.date)} · ${godziny}${plan}`}
       mono
       onClose={onClose}
-      footer={
-        <>
-          {zSerwera && !zSerwera.field ? (
-            <p role="alert" className={cn(FERR, "mr-auto")}>
-              {zSerwera.message}
-            </p>
-          ) : (
-            wynik && (
-              <span className="mr-auto font-mono text-xs text-[#71717a] tabular-nums">
-                {`${kcal !== null ? `≈ ${kcal} kcal · ` : ""}tydzień: ${liczba(tydzienKm)}${cel} km`}
-              </span>
-            )
-          )}
-          <Button variant="outline" className={BTN} onClick={onClose}>
-            Anuluj
-          </Button>
-          <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
-            {napis}
-          </Button>
-        </>
+      pending={pending}
+      info={
+        zSerwera && !zSerwera.field ? (
+          <p role="alert" className={cn(FERR, "mr-auto")}>
+            {zSerwera.message}
+          </p>
+        ) : (
+          wynik && (
+            <span className="mr-auto font-mono text-xs text-[#71717a] tabular-nums">
+              {`${kcal !== null ? `≈ ${kcal} kcal · ` : ""}tydzień: ${liczba(tydzienKm)}${cel} km`}
+            </span>
+          )
+        )
+      }
+      actions={
+        <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+          {napis}
+        </Button>
       }
     >
       <div className="mt-3 flex items-start gap-2 rounded-[10px] bg-[#f6faf7] px-3 py-2.5 text-[13px] leading-[18px] text-[#2f5239]">
@@ -286,7 +285,11 @@ export function RunResultDialog({
       <span className={cn(LBL, "mt-1.5")}>
         Jak było? <span className="text-[#52525b]">· {trudnoscSlownie(trudnosc)}</span>
       </span>
-      <RpeScale value={trudnosc} onChange={setTrudnosc} />
+      <RpeScale value={trudnosc} onChange={(n) => {
+          setTrudnosc(n);
+          setZSerwera(null);
+        }}
+      />
 
       <span className={cn(LBL, "mt-1.5")}>Samopoczucie</span>
       <ToggleGroup
@@ -313,7 +316,10 @@ export function RunResultDialog({
           placeholder="trasa, pogoda, co poszło dobrze, co poprawić"
           className="min-h-[78px] resize-y rounded-[6px] border-black/10 px-2.5 py-2 text-sm leading-5"
           value={notatka}
-          onChange={(e) => setNotatka(e.target.value)}
+          onChange={(e) => {
+            setNotatka(e.target.value);
+            setZSerwera(null);
+          }}
         />
       </label>
     </SportDialog>

@@ -2,7 +2,7 @@
 
 // Okno „Nowy bieg” (CMRunDialog) i edycja biegu. Tempo, kcal i tydzień liczą się na żywo; bez czasu bieg zapisuje się
 // jako plan. Wynik zaplanowanego biegu wpisuje się w RunResultDialog.
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,10 +26,9 @@ import {
   type RunKind,
   type SportItem,
 } from "./model";
+import { undoRunResult } from "./run-result-dialog";
 import { deleteItems, undoSession } from "./session-actions";
 import {
-  BLAD_ZAPISU,
-  BTN,
   DateField,
   FERR,
   FLD,
@@ -39,6 +38,7 @@ import {
   SportDialog,
   SwitchRow,
   trudnoscSlownie,
+  useSave,
   useUndoToast,
 } from "./sport-dialog";
 import { Znaczek } from "./sport-readouts";
@@ -90,8 +90,7 @@ export function RunDialog({
   // Brakujący dystans pokazujemy dopiero po próbie zapisu
   const [proba, setProba] = useState(false);
   const [zSerwera, setZSerwera] = useState<{ field?: keyof RunInput; message: string } | null>(null);
-  const wToku = useRef(false);
-  const [pending, setPending] = useState(false);
+  const { pending, zapisz: wyslij } = useSave(flush);
   const undoToast = useUndoToast();
 
   const bezCzasu = czas.trim() === "";
@@ -113,10 +112,16 @@ export function RunDialog({
     showInCalendar: wKalendarzu,
     plannedMin: dlugoscPlanu,
     feeling: item?.feeling ?? null,
+    savedKm: item?.distanceKm,
   });
   const bledy: Partial<Record<keyof RunInput, string>> = formularz.ok ? {} : { ...formularz.errors };
   if (!proba && dystans.trim() === "") delete bledy.distanceKm;
   if (zSerwera?.field) bledy[zSerwera.field] = zSerwera.message;
+  // Błąd serwera bez własnego miejsca w oknie idzie do stopki
+  const bladStopki =
+    zSerwera && !(zSerwera.field && ["date", "start", "durationS", "distanceKm", "note", ...(bezCzasu ? [] : ["difficulty"])].includes(zSerwera.field))
+      ? zSerwera.message
+      : "";
   const bladPol = [bledy.date, bledy.start, bledy.durationS, bledy.distanceKm].filter(Boolean).join(" ");
 
   // Na żywo: tylko dla poprawnego dystansu i czasu
@@ -141,27 +146,25 @@ export function RunDialog({
 
   async function zapisz() {
     setProba(true);
-    if (!formularz.ok || wToku.current) return;
-    wToku.current = true;
-    setPending(true);
+    if (!formularz.ok) return;
     setZSerwera(null);
-    if (!flush || (await flush())) {
-      const w = await saveRun(formularz.input).catch(() => ({ ok: false as const, message: BLAD_ZAPISU, field: undefined }));
-      if (w.ok) {
-        const { id } = w;
-        const ile = km !== null ? ` ${liczba(km)} km` : "";
-        undoToast(
-          wynik ? `Zapisano bieg${ile} · ${formatPace(wynik.s / wynik.km)} /km` : `Zaplanowano bieg${ile}`,
-          // Zmienionego biegu nie cofamy: poprzednie wartości nadpisał zapis
-          item || !id ? undefined : () => (wynik ? deleteItems({ sessionIds: [id], occurrences: [] }) : undoSession(id, null)),
-        );
-        onClose();
-        return;
-      }
-      setZSerwera(w);
-    }
-    wToku.current = false;
-    setPending(false);
+    const w = await wyslij(() => saveRun(formularz.input));
+    if (!w) return;
+    if (!w.ok) return setZSerwera(w);
+    const { id } = w;
+    const ile = km !== null ? ` ${liczba(km)} km` : "";
+    undoToast(
+      wynik ? `Zapisano bieg${ile} · ${formatPace(wynik.s / wynik.km)} /km` : `Zaplanowano bieg${ile}`,
+      item
+        ? // Wynik wpisany w planie wraca do planu; zmienionego biegu nie cofamy, bo poprzednie wartości nadpisał zapis
+          item.planned && wynik
+          ? () => undoRunResult(item)
+          : undefined
+        : id
+          ? () => (wynik ? deleteItems({ sessionIds: [id], occurrences: [] }) : undoSession(id, null))
+          : undefined,
+    );
+    onClose();
   }
 
   return (
@@ -169,22 +172,20 @@ export function RunDialog({
       title={item ? "Edytuj bieg" : "Nowy bieg"}
       description="Wpisz bieg po fakcie. Tempo i kcal policzymy z dystansu i czasu."
       onClose={onClose}
-      footer={
-        <>
-          {zSerwera && !zSerwera.field ? (
-            <p role="alert" className={cn(FERR, "mr-auto")}>
-              {zSerwera.message}
-            </p>
-          ) : (
-            bezCzasu && <span className="mr-auto text-xs text-[#71717a]">Bez czasu bieg zapisze się jako zaplanowany.</span>
-          )}
-          <Button variant="outline" className={BTN} onClick={onClose}>
-            Anuluj
-          </Button>
-          <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
-            {!bezCzasu ? "Zapisz bieg" : item ? "Zapisz zmiany" : "Zaplanuj bieg"}
-          </Button>
-        </>
+      pending={pending}
+      info={
+        bladStopki ? (
+          <p role="alert" className={cn(FERR, "mr-auto")}>
+            {bladStopki}
+          </p>
+        ) : (
+          bezCzasu && <span className="mr-auto text-xs text-[#71717a]">Bez czasu bieg zapisze się jako zaplanowany.</span>
+        )
+      }
+      actions={
+        <Button className="px-4" disabled={pending} onClick={() => void zapisz()}>
+          {!bezCzasu ? "Zapisz bieg" : item ? "Zapisz zmiany" : "Zaplanuj bieg"}
+        </Button>
       }
     >
       <span className={LBL}>Rodzaj biegu</span>
@@ -208,7 +209,10 @@ export function RunDialog({
           <span className={LBL}>Data</span>
           <DateField
             value={dzien}
-            onChange={setDzien}
+            onChange={(d) => {
+              setDzien(d);
+              setZSerwera(null);
+            }}
             today={today}
             weekStart={profile.weekStart}
             shortcuts={[
@@ -219,7 +223,17 @@ export function RunDialog({
         </div>
         <label className={FLD}>
           <span className={LBL}>Start</span>
-          <Input className={POLE} placeholder="gg:mm" autoComplete="off" value={godzina} aria-invalid={Boolean(bledy.start)} onChange={(e) => setGodzina(e.target.value)} />
+          <Input 
+            className={POLE}
+            placeholder="gg:mm"
+            autoComplete="off"
+            value={godzina}
+            aria-invalid={Boolean(bledy.start)}
+            onChange={(e) => {
+              setGodzina(e.target.value);
+              setZSerwera(null);
+            }}
+          />
         </label>
         <label className={FLD}>
           <span className={LBL}>Dystans</span>
@@ -309,7 +323,11 @@ export function RunDialog({
           <span className={cn(LBL, "mt-1")}>
             Trudność <span className="text-[#52525b]">· {trudnoscSlownie(trudnosc)}</span>
           </span>
-          <RpeScale value={trudnosc} onChange={setTrudnosc} />
+          <RpeScale value={trudnosc} onChange={(n) => {
+              setTrudnosc(n);
+              setZSerwera(null);
+            }}
+          />
           {bledy.difficulty && <p role="alert" className={FERR}>{bledy.difficulty}</p>}
         </>
       )}
@@ -324,7 +342,10 @@ export function RunDialog({
           autoComplete="off"
           maxLength={1000}
           value={notatka}
-          onChange={(e) => setNotatka(e.target.value)}
+          onChange={(e) => {
+            setNotatka(e.target.value);
+            setZSerwera(null);
+          }}
         />
       </label>
       {bledy.note && <p role="alert" className={FERR}>{bledy.note}</p>}
