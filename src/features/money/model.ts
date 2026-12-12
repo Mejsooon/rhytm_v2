@@ -123,6 +123,19 @@ export function limitOn(limits: LimitRow[], categoryId: string, month: string): 
   return wpis?.amount ?? null;
 }
 
+// Odnowienia od jutra (dzisiejsze jest już transakcją) do końca miesiąca
+function renewalsLeft(d: MoneyData, month: string): number {
+  if (month < d.today.slice(0, 7)) return 0;
+  return renewalsBetween(d.subs.subs, addDays(d.today, 1), monthBounds(month).to).reduce((a, o) => a + (o.sub.price ?? 0), 0);
+}
+
+// Limit kategorii przy podanych wydatkach; „Stałe płatności” bez ręcznej kwoty: zapłacone + odnowienia do końca miesiąca
+export function categoryLimit(d: MoneyData, category: Category, month: string, spent: number): { limit: number | null; auto: boolean } {
+  const reczny = limitOn(d.limits, category.id, month);
+  const auto = category.system === "fixed" && reczny === null;
+  return { limit: auto ? spent + renewalsLeft(d, month) || null : reczny, auto };
+}
+
 const suma = (txs: Tx[]) => txs.reduce((a, t) => a + t.amount, 0);
 
 export function monthStats(d: MoneyData): MonthStats {
@@ -136,14 +149,12 @@ export function monthStats(d: MoneyData): MonthStats {
   const spent = suma(wydatki);
   const staleId = d.categories.find((c) => c.system === "fixed")?.id;
   const fixedPaid = suma(wydatki.filter((t) => t.categoryId === staleId));
-  // Dzisiejsze odnowienie jest już transakcją, więc liczymy od jutra
-  const fixedLeft = past ? 0 : renewalsBetween(d.subs.subs, addDays(d.today, 1), koniec).reduce((a, o) => a + (o.sub.price ?? 0), 0);
+  const fixedLeft = renewalsLeft(d, d.month);
 
   const byCategory = d.categories.map((category) => {
     const jej = wydatki.filter((t) => t.categoryId === category.id);
-    const reczny = limitOn(d.limits, category.id, d.month);
-    const auto = category.system === "fixed" && reczny === null;
-    return { category, spent: suma(jej), n: jej.length, limit: auto ? fixedPaid + fixedLeft || null : reczny, auto };
+    const wydane = suma(jej);
+    return { category, spent: wydane, n: jej.length, ...categoryLimit(d, category, d.month, wydane) };
   });
   const zLimitem = byCategory.filter((c) => c.limit !== null);
   const zmienne = zLimitem.filter((c) => c.category.system !== "fixed");

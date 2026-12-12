@@ -102,6 +102,22 @@ describe("MonthView", () => {
     expect(screen.getByRole("region", { name: /Transakcje · 18/ })).toBeInTheDocument();
   });
 
+  it("nowa transakcja zaczyna od kategorii z filtra, a „Edytuj” od wpisu", async () => {
+    const user = userEvent.setup();
+    render(<MonthView data={moneyData()} />);
+    await user.click(screen.getByRole("button", { name: /^Transport/ }));
+    await user.click(screen.getByRole("button", { name: "Dodaj transakcję" }));
+    expect(screen.getByRole("radio", { name: "Transport" })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Anuluj" }));
+    await user.click(screen.getByRole("button", { name: "Akcje: Orlen" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edytuj" }));
+    expect(screen.getByRole("dialog", { name: "Edytuj transakcję" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Kwota" })).toHaveValue("83,00");
+    // Fokus wraca do przycisku menu, choć sama pozycja menu już zniknęła
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Akcje: Orlen" })).toHaveFocus();
+  });
+
   it("w starszym miesiącu limitu nie da się kliknąć", () => {
     const { rerender } = render(<MonthView data={moneyData()} />);
     expect(screen.getByRole("button", { name: /^Limit Transport/ })).toBeEnabled();

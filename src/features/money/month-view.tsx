@@ -4,7 +4,7 @@
 // odczyt sześciu liczb, wydatki dziennie, budżety kategorii, transakcje i prawa kolumna.
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
@@ -15,9 +15,10 @@ import { monthBounds } from "@/features/today/model";
 import { cn } from "@/lib/utils";
 import { Budgets } from "./budgets";
 import { DailyChart } from "./daily-chart";
-import { monthLead, monthReadout, monthStats, poprzedni, type MoneyData } from "./model";
+import { monthLead, monthReadout, monthStats, poprzedni, type MoneyData, type Tx } from "./model";
 import { MonthSide } from "./month-side";
 import { MoneyReadouts, ViewSwitch } from "./readouts";
+import { TransactionDialog } from "./transaction-dialog";
 import { TransactionsTable, type TxFilter } from "./transactions-table";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
@@ -37,6 +38,8 @@ export function MonthView({ data }: { data: MoneyData }) {
     ustawFiltr(BEZ_FILTRA);
   }
   const [nowa, setNowa] = useState<string | null>(null);
+  // Okno transakcji: bez `edit` nowa
+  const [okno, setOkno] = useState<{ edit?: Tx } | null>(null);
 
   // Strzałki: wstecz do pierwszego miesiąca z danymi, w przód do bieżącego; na krańcu zostaje zablokowany przycisk
   const wstecz = data.month > data.firstMonth ? poprzedni(data.month) : null;
@@ -57,7 +60,16 @@ export function MonthView({ data }: { data: MoneyData }) {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <ModuleHeader title={nazwa.charAt(0).toUpperCase() + nazwa.slice(1)} webParent="Pieniądze" />
+      <ModuleHeader
+        title={nazwa.charAt(0).toUpperCase() + nazwa.slice(1)}
+        webParent="Pieniądze"
+        webAction={
+          <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => setOkno({})}>
+            <Plus aria-hidden="true" className="size-[15px]" />
+            Dodaj transakcję
+          </Button>
+        }
+      />
 
       <div className="box-border flex w-full flex-col gap-4 px-7 pt-6 pb-10">
         <div className={cn("flex flex-wrap items-end justify-between gap-4", WEJSCIE)}>
@@ -109,12 +121,23 @@ export function MonthView({ data }: { data: MoneyData }) {
               />
             </div>
             <div className={cn("[animation-delay:160ms]", WEJSCIE)}>
-              <TransactionsTable data={data} filter={filtr} onFilter={ustawFiltr} highlightId={nowa} onHighlight={setNowa} />
+              <TransactionsTable
+                data={data}
+                filter={filtr}
+                onFilter={ustawFiltr}
+                highlightId={nowa}
+                onHighlight={setNowa}
+                onEdit={(edit) => setOkno({ edit })}
+              />
             </div>
           </div>
           <MonthSide data={data} stats={s} />
         </div>
       </div>
+
+      {okno && (
+        <TransactionDialog data={data} edit={okno.edit} categoryId={filtr.categoryId ?? undefined} onClose={() => setOkno(null)} onSaved={setNowa} />
+      )}
     </div>
   );
 }

@@ -108,7 +108,9 @@ export function SportDialog({
         {...(alert && { role: "alertdialog" })}
         showCloseButton={closable}
         onOpenAutoFocus={() => {
-          przed.current = document.activeElement;
+          // Okno otwarte z menu: pozycja menu zaraz znika, więc fokus wraca do przycisku tego menu
+          const menu = document.activeElement?.closest("[role=menu]");
+          przed.current = menu ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "") : document.activeElement;
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
@@ -146,15 +148,18 @@ export function DateField({
   weekStart,
   shortcuts,
   min,
+  max,
   invalid = false,
 }: {
   value: IsoDate;
   onChange: (d: IsoDate) => void;
   today: IsoDate;
   weekStart: "mon" | "sun";
+  // Pusta lista = skróty stoją w oknie obok pola
   shortcuts: { label: string; date: IsoDate }[];
-  // Wcześniejsze dni są wyłączone
+  // Dni poza zakresem są wyłączone
   min?: IsoDate;
+  max?: IsoDate;
   invalid?: boolean;
 }) {
   const [otwarty, setOtwarty] = useState(false);
@@ -185,20 +190,22 @@ export function DateField({
           defaultMonth={data(value)}
           today={data(today)}
           weekStartsOn={weekStart === "sun" ? 0 : 1}
-          disabled={min ? { before: data(min) } : undefined}
+          disabled={[...(min ? [{ before: data(min) }] : []), ...(max ? [{ after: data(max) }] : [])]}
           onSelect={(d) =>
             d && wybierz(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)
           }
           className="p-0"
           classNames={{ today: "rounded-md font-semibold text-[#2f5239] shadow-[inset_0_0_0_1px_#3f7350]" }}
         />
-        <div className="mt-2 flex gap-1.5 border-t border-[#f0f0f2] pt-2">
-          {shortcuts.map((s) => (
-            <Button key={s.label} type="button" variant="outline" size="sm" className="border-black/10 text-[13px]" onClick={() => wybierz(s.date)}>
-              {s.label}
-            </Button>
-          ))}
-        </div>
+        {shortcuts.length > 0 && (
+          <div className="mt-2 flex gap-1.5 border-t border-[#f0f0f2] pt-2">
+            {shortcuts.map((s) => (
+              <Button key={s.label} type="button" variant="outline" size="sm" className="border-black/10 text-[13px]" onClick={() => wybierz(s.date)}>
+                {s.label}
+              </Button>
+            ))}
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );
