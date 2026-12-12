@@ -140,7 +140,8 @@ describe("loadMoney", () => {
     loadSubscriptions.mockResolvedValueOnce(null);
     expect((await wczytaj()).subs).toBe(SUBS);
     expect(ensureSubscriptionsPage.mock.invocationCallOrder[0]).toBeLessThan(syncRenewals.mock.invocationCallOrder[0]);
-    expect(loadSubscriptions).toHaveBeenCalledTimes(2);
+    // Drugi odczyt po id: identyczny GET dostałby w tym samym renderze zapamiętany brak strony
+    expect(loadSubscriptions.mock.calls.map((c) => c[4])).toEqual([undefined, "s"]);
   });
 
   it("błąd odczytu rzuca, zamiast pokazać zera", async () => {

@@ -28,9 +28,9 @@ export async function loadMoney(supabase: SupabaseClient<Database>, userId: stri
   // Najpierw moduł (przejmuje starszą stronę użytkownika), potem odnowienia: odwrotnie zginęłyby te z pierwszego miesiąca
   let subs = await loadSubscriptions(supabase, userId, today, timezone);
   if (subs === null) {
-    const { error } = await ensureSubscriptionsPage(supabase);
+    const { data: pageId, error } = await ensureSubscriptionsPage(supabase);
     if (error) throw new Error(error.message);
-    subs = await loadSubscriptions(supabase, userId, today, timezone);
+    subs = await loadSubscriptions(supabase, userId, today, timezone, pageId);
     if (subs === null) throw new Error("Brak strony systemowej Subskrypcje");
   }
   // Nieudany zapis nie blokuje ekranu: data zostaje, więc następne wejście spróbuje ponownie

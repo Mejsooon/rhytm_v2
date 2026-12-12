@@ -122,6 +122,9 @@ describe("loadSubscriptions", () => {
 
   it("bez strony systemowej null, a błąd odczytu rzuca (to nie „brak modułu”)", async () => {
     expect(await loadSubscriptions(klient(fakeTable({ data: null }), fakeTable()), "u1", DZIS, STREFA)).toBeNull();
+    const pages = fakeTable({ single: strona });
+    await loadSubscriptions(klient(pages, fakeTable()), "u1", DZIS, STREFA, "s");
+    expect(pages.eq).toHaveBeenCalledWith("id", "s");
     await expect(loadSubscriptions(klient(fakeTable({ error: { message: "x" } }), fakeTable()), "u1", DZIS, STREFA)).rejects.toThrow("x");
     await expect(loadSubscriptions(klient(fakeTable({ single: strona }), fakeTable({ error: { message: "y" } })), "u1", DZIS, STREFA)).rejects.toThrow("y");
   });

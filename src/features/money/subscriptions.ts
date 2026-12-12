@@ -75,8 +75,11 @@ export async function loadSubscriptions(
   userId: string,
   today: IsoDate,
   timezone: string,
+  // Id świeżo założonej strony. React zapamiętuje identyczne GET-y w jednym renderze (pasek boczny czyta to samo),
+  // więc bez filtra po id ponowny odczyt dostałby wcześniejszy brak strony.
+  pageId?: string,
 ): Promise<SubscriptionsData | null> {
-  const { data: strona, error } = await supabase
+  let zapytanie = supabase
     .from("pages")
     .select("id, hidden, page_blocks(id, page_fields(id, name, type, config, position, is_title))")
     .eq("user_id", userId)
@@ -85,8 +88,9 @@ export async function loadSubscriptions(
     .is("deleted_at", null)
     .eq("page_blocks.type", "table")
     .is("page_blocks.deleted_at", null)
-    .order("position", { referencedTable: "page_blocks", ascending: true })
-    .maybeSingle();
+    .order("position", { referencedTable: "page_blocks", ascending: true });
+  if (pageId !== undefined) zapytanie = zapytanie.eq("id", pageId);
+  const { data: strona, error } = await zapytanie.maybeSingle();
   if (error) throw new Error(error.message);
   const blok = strona?.page_blocks[0];
   if (!strona || !blok) return null;
