@@ -1,0 +1,95 @@
+"use client";
+
+// Odczyt nawyków i snu (CMHabits .sx-ro): sześć liczb z dymkiem „etykieta → wartość” po najechaniu i fokusie,
+// znaczek zmiany obok wyniku z własnym dymkiem.
+import { useState } from "react";
+
+import { Progress } from "@/components/ui/progress";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Wynik, Znaczek } from "@/features/sport/sport-readouts";
+import { cn } from "@/lib/utils";
+import type { HabitReadout } from "./overview-model";
+
+const OPIS = "truncate text-[13px] leading-5 text-[#52525b]";
+
+function Karta({ r, last }: { r: HabitReadout; last: boolean }) {
+  // Nad znaczkiem zmiany dymek karty milknie (makieta: .sx-roc:has(.cmp-tri:hover) .ro-tip)
+  const [otwarta, setOtwarta] = useState(false);
+  const [nadZnaczkiem, setNadZnaczkiem] = useState(false);
+  return (
+    <Tooltip open={otwarta && !nadZnaczkiem} onOpenChange={setOtwarta}>
+      <TooltipTrigger asChild>
+        <div
+          tabIndex={0}
+          role="group"
+          aria-label={r.k}
+          className="flex min-w-0 cursor-default flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 outline-none first:rounded-l-[11px] first:border-l-0 last:rounded-r-[11px] hover:bg-[#fafaf8] focus-visible:bg-[#fafaf8] focus-visible:shadow-[inset_0_0_0_2px_#1f3a2b]"
+        >
+          <span className="kk truncate">{r.k}</span>
+          <span className="flex items-baseline [&_b]:font-mono">
+            <Wynik v={r.v} u={r.u} />
+            {r.tri && (
+              <span
+                className="ml-3 flex self-center"
+                onPointerEnter={() => setNadZnaczkiem(true)}
+                onPointerLeave={() => setNadZnaczkiem(false)}
+                onFocus={() => setNadZnaczkiem(true)}
+                onBlur={() => setNadZnaczkiem(false)}
+              >
+                <Znaczek tri={r.tri} />
+              </span>
+            )}
+          </span>
+          {r.bar !== undefined && (
+            <Progress
+              value={r.bar}
+              aria-label={r.k}
+              className="bg-black/[.06] *:data-[slot=progress-indicator]:bg-[#3f7350] *:data-[slot=progress-indicator]:duration-700"
+            />
+          )}
+          {r.note && (
+            <span className={cn(OPIS, r.k === "Ostatnia noc" && (r.note.startsWith("−") ? "text-[#b42318]" : "text-[#2f5239]"))}>
+              {r.note}
+            </span>
+          )}
+          {/* Sam podpis bez drugiej linijki jest ciemniejszy, jak w makiecie */}
+          {r.sub && <span className={r.note || r.tri ? "truncate text-xs leading-5 text-[#8a8a86]" : OPIS}>{r.sub}</span>}
+        </div>
+      </TooltipTrigger>
+      <TooltipContent
+        side="bottom"
+        align={last ? "end" : "start"}
+        alignOffset={12}
+        // Radix dolicza 10 px strzałki: dymek zachodzi 6 px na kartę, jak w makiecie
+        sideOffset={-16}
+        className="flex max-w-[300px] min-w-[220px] flex-col gap-0.5 text-xs leading-4"
+      >
+        <b className="mb-1 font-mono text-[10.5px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">{r.k}</b>
+        {r.tip.rows.map((x) => (
+          <span key={x.k} className="flex items-baseline justify-between gap-5 py-0.5">
+            <span className="whitespace-nowrap text-[#a1a1aa]">{x.k}</span>
+            <em className="text-right font-medium text-[#fafafa] not-italic tabular-nums">{x.v}</em>
+          </span>
+        ))}
+        {r.tip.note && (
+          <span className={cn(r.tip.rows.length > 0 && "mt-1.5 border-t border-white/[.14] pt-1.5 text-[#a1a1aa]")}>{r.tip.note}</span>
+        )}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+export function HabitsReadouts({ items }: { items: HabitReadout[] }) {
+  return (
+    <TooltipProvider>
+      <section
+        aria-label="Odczyt nawyków i snu"
+        className="grid grid-cols-6 rounded-[12px] border border-black/[.07] bg-white shadow-xs max-[1100px]:grid-cols-3"
+      >
+        {items.map((r, i) => (
+          <Karta key={r.k} r={r} last={i === items.length - 1} />
+        ))}
+      </section>
+    </TooltipProvider>
+  );
+}

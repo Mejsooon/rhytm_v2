@@ -1,435 +1,277 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const {
-  replace,
-  toastError,
-  setHabitCheck,
-  createHabit,
-  updateHabit,
-  saveSleepLog,
-  setHabitPinned,
-  toastSuccess,
-} = vi.hoisted(() => ({
-  replace: vi.fn(),
-  toastError: vi.fn(),
-  setHabitCheck: vi.fn(),
-  createHabit: vi.fn(),
-  updateHabit: vi.fn(),
-  saveSleepLog: vi.fn(),
-  setHabitPinned: vi.fn(),
-  toastSuccess: vi.fn(),
+const { router, toast, akcje } = vi.hoisted(() => ({
+  router: { replace: vi.fn(), refresh: vi.fn() },
+  toast: Object.assign(vi.fn(), { error: vi.fn(), dismiss: vi.fn(), success: vi.fn() }),
+  akcje: {
+    setHabitCheck: vi.fn(),
+    setHabitProgress: vi.fn(),
+    setHabitPinned: vi.fn(),
+    setHabitArchived: vi.fn(),
+    undoHabitArchive: vi.fn(),
+    deleteHabit: vi.fn(),
+  },
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
-vi.mock("sonner", () => ({ toast: { error: toastError, success: toastSuccess } }));
-vi.mock("./actions", () => ({
-  setHabitCheck,
-  createHabit,
-  updateHabit,
-  saveSleepLog,
-  setHabitPinned,
-}));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("sonner", () => ({ toast }));
+vi.mock("./actions", () => akcje);
 
 import { HabitsView } from "./habits-view";
 import type { HabitsPageData } from "./load-habits";
+import type { Habit } from "./model";
 
-function dane(): HabitsPageData {
+const nawyk = (id: string, name: string, zmiany: Partial<Habit> = {}): Habit => ({
+  id,
+  name,
+  remindAt: null,
+  showOnToday: true,
+  createdAt: "",
+  icon: "act",
+  color: "szalwia",
+  links: [],
+  schedules: [{ validFrom: "2026-10-01", type: "daily", weekdays: [], timesPerWeek: null }],
+  ...zmiany,
+});
+
+// 17.11.2026 to wtorek
+function dane(zmiany: Partial<HabitsPageData> = {}): HabitsPageData {
   return {
     today: "2026-11-17",
+    nowMin: 980,
+    timezone: "Europe/Warsaw",
     weekStart: "mon",
     clock: "24",
     sleepGoalMin: 480,
     progress: [],
     series: [],
     habitPushOn: true,
-    todayCount: 1,
-    habits: [
-      {
-        id: "h1",
-        name: "Woda 2 l",
-        remindAt: null,
-        showOnToday: true,
-        createdAt: "",
-        icon: "act",
-        color: "szalwia",
-        links: [],
-        schedules: [
-          {
-            validFrom: "2026-11-01",
-            type: "daily",
-            weekdays: [],
-            timesPerWeek: null,
-          },
-        ],
-      },
-      {
-        id: "h2",
-        name: "Czytanie 20 min",
-        remindAt: null,
-        showOnToday: true,
-        createdAt: "",
-        icon: "act",
-        color: "szalwia",
-        links: [],
-        schedules: [
-          {
-            validFrom: "2026-11-01",
-            type: "daily",
-            weekdays: [],
-            timesPerWeek: null,
-          },
-        ],
-      },
-    ],
+    todayCount: 2,
+    habits: [nawyk("h1", "Suplementy"), nawyk("h2", "Czytanie", { remindAt: "21:30" })],
     checks: [{ habitId: "h1", date: "2026-11-17" }],
     sleepLogs: [],
+    ...zmiany,
   };
 }
 
-beforeEach(() => vi.clearAllMocks());
+const pokaz = (d = dane(), nowy: "nawyk" | "sen" | null = null) =>
+  render(<HabitsView data={d} initialTab={null} openOnLoad={nowy} />);
+const wiersz = (nazwa: string) => screen.getByRole("row", { name: new RegExp(nazwa) });
+const pole = (nazwa: string) => within(wiersz(nazwa)).getByRole("checkbox");
+const dzien = (nazwa: string, data: string) => within(wiersz(nazwa)).getByRole("button", { name: new RegExp(`^${data}:`) });
+const naOsi = (nazwa: string) => within(screen.getByRole("region", { name: /oś dnia/ })).getByRole("checkbox", { name: new RegExp(nazwa) });
+// „Cofnij” z ostatniego komunikatu
+const cofnij = () => {
+  const opcje = toast.mock.calls.at(-1)![1] as { action: { onClick: () => void } };
+  return act(async () => opcje.action.onClick());
+};
 
-describe("HabitsView", () => {
-  it("nagłówek z datą i przyciskami", () => {
-    render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Nawyki i sen" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Wtorek, 17 listopada · 1 z 2 nawyków zrobione dziś"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "+ Wpis snu" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Dodaj nawyk" }),
-    ).toBeInTheDocument();
+beforeEach(() => {
+  vi.clearAllMocks();
+  for (const a of Object.values(akcje)) a.mockResolvedValue({ ok: true });
+});
+afterEach(() => vi.useRealTimers());
+
+describe("odhaczanie na pulpicie nawyków", () => {
+  it("klik w tabeli i zaraz na osi zostawia stan ostatniego kliknięcia", async () => {
+    const odpowiedzi: ((w: { ok: boolean }) => void)[] = [];
+    akcje.setHabitCheck.mockImplementation(() => new Promise((r) => odpowiedzi.push(r)));
+    pokaz();
+
+    await userEvent.click(pole("Czytanie"));
+    expect(naOsi("Czytanie")).toBeChecked();
+    await userEvent.click(naOsi("Czytanie"));
+    expect(pole("Czytanie")).not.toBeChecked();
+
+    // Drugi zapis czeka na pierwszy, więc serwer nie może ich odwrócić
+    expect(akcje.setHabitCheck.mock.calls).toEqual([["h2", "2026-11-17", true]]);
+    await act(async () => odpowiedzi[0]({ ok: true }));
+    expect(akcje.setHabitCheck).toHaveBeenLastCalledWith("h2", "2026-11-17", false);
+    expect(pole("Czytanie")).not.toBeChecked();
+    await act(async () => odpowiedzi[1]({ ok: true }));
+    expect(akcje.setHabitCheck).toHaveBeenCalledTimes(2);
+    expect(pole("Czytanie")).not.toBeChecked();
+    expect(naOsi("Czytanie")).not.toBeChecked();
   });
 
-  it("przyciski z ikonami: księżyc przy „Wpis snu”, plus przy „Dodaj nawyk” (bez widocznego „+”)", () => {
-    render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
-    const web = screen.getByTestId("web-nawyki");
-    for (const nazwa of ["+ Wpis snu", "Dodaj nawyk"]) {
-      const przycisk = within(web).getByRole("button", { name: nazwa });
-      const ikona = przycisk.querySelector("svg");
-      expect(ikona, nazwa).toHaveAttribute("aria-hidden", "true");
-      // Widoczny tekst bez „+” — plus jest ikoną
-      expect(przycisk.textContent, nazwa).not.toContain("+");
-    }
-    expect(
-      within(web).getByRole("button", { name: "+ Wpis snu" }).querySelector("svg"),
-    ).toHaveClass("lucide-moon");
-    expect(
-      within(web).getByRole("button", { name: "Dodaj nawyk" }).querySelector("svg"),
-    ).toHaveClass("lucide-plus");
+  it("miniony dzień: Cofnij przywraca", async () => {
+    pokaz();
+    await userEvent.click(dzien("Suplementy", "pon. 16.11"));
+    expect(akcje.setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-16", true);
+    expect(dzien("Suplementy", "pon. 16.11")).toHaveAttribute("aria-pressed", "true");
+    await cofnij();
+    expect(akcje.setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-16", false);
+    expect(dzien("Suplementy", "pon. 16.11")).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("odhaczenie dziś zmienia 1/2 na 2/2 przed odpowiedzią serwera", async () => {
-    let zakoncz!: (v: { ok: true }) => void;
-    setHabitCheck.mockReturnValue(new Promise((r) => (zakoncz = r)));
-    render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
-    expect(screen.getByText("Odhaczasz też na ekranie Dziś · 1 z 2 dziś")).toBeInTheDocument();
+  it("dzisiejszy kwadrat odhacza bez komunikatu i zmienia liczby", async () => {
+    pokaz();
+    await userEvent.click(dzien("Czytanie", "wt. 17.11"));
+    expect(pole("Czytanie")).toBeChecked();
+    expect(toast).not.toHaveBeenCalled();
+    expect(within(screen.getByRole("group", { name: "Dziś" })).getByText("2/2")).toBeInTheDocument();
+  });
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Odhacz dziś: Czytanie 20 min" }),
+  it("dzień poza planem nie reaguje", async () => {
+    pokaz(
+      dane({
+        habits: [nawyk("h3", "Rozciąganie", { schedules: [{ validFrom: "2026-10-01", type: "weekdays", weekdays: [1], timesPerWeek: null }] })],
+        checks: [],
+      }),
     );
-    expect(screen.getByText("Odhaczasz też na ekranie Dziś · 2 z 2 dziś")).toBeInTheDocument();
-    expect(setHabitCheck).toHaveBeenCalledWith("h2", "2026-11-17", true);
-    await act(async () => zakoncz({ ok: true }));
-    expect(screen.getByText("Odhaczasz też na ekranie Dziś · 2 z 2 dziś")).toBeInTheDocument();
+    await userEvent.click(pole("Rozciąganie"));
+    await userEvent.click(dzien("Rozciąganie", "niedz. 15.11"));
+    expect(akcje.setHabitCheck).not.toHaveBeenCalled();
+    await userEvent.click(dzien("Rozciąganie", "pon. 16.11"));
+    expect(akcje.setHabitCheck).toHaveBeenCalledWith("h3", "2026-11-16", true);
   });
 
-  it("błąd akcji cofa odhaczenie i woła toast", async () => {
-    setHabitCheck.mockResolvedValue({ ok: false, message: "x" });
-    render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Odhacz dziś: Czytanie 20 min" }),
+  it("„X razy w tygodniu”: miniony dzień da się uzupełnić", async () => {
+    pokaz(
+      dane({
+        habits: [nawyk("h4", "Basen", { schedules: [{ validFrom: "2026-10-01", type: "times_per_week", weekdays: [], timesPerWeek: 2 }] })],
+        checks: [],
+      }),
     );
-    expect(screen.getByText("Odhaczasz też na ekranie Dziś · 1 z 2 dziś")).toBeInTheDocument();
-    expect(toastError).toHaveBeenCalledWith(
-      "Nie udało się zapisać. Spróbuj ponownie.",
-    );
+    await userEvent.click(dzien("Basen", "niedz. 15.11"));
+    expect(akcje.setHabitCheck).toHaveBeenCalledWith("h4", "2026-11-15", true);
   });
 
-  it("Nowy nawyk otwiera okno nawyku, a Anuluj je zamyka", async () => {
-    render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
-    await userEvent.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
-    expect(
-      screen.getByRole("dialog", { name: "Nowy nawyk" }),
-    ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
-  it("?nowy=nawyk otwiera okno nawyku od razu", () => {
-    render(<HabitsView data={dane()} initialTab={null} openOnLoad="nawyk" />);
-    expect(
-      screen.getByRole("dialog", { name: "Nowy nawyk" }),
-    ).toBeInTheDocument();
-  });
-
-  it("?nowy=sen otwiera wpis snu na dziś", () => {
-    render(<HabitsView data={dane()} initialTab={null} openOnLoad="sen" />);
-    expect(
-      screen.getByRole("dialog", { name: "Wpis snu" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Noc z poniedziałku na wtorek"),
-    ).toBeInTheDocument();
-  });
-
-  it("+ Wpis snu dla dnia z wpisem otwiera okno z jego wartościami", async () => {
-    const d = dane();
-    d.sleepLogs = [
-      {
-        date: "2026-11-17",
-        sleptAt: "23:48",
-        wokeAt: "07:00",
-        wakeups: null,
-        feeling: 4,
-        tags: [],
-        note: null,
-      },
-    ];
-    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
-    await userEvent.click(screen.getByRole("button", { name: "+ Wpis snu" }));
-    expect(screen.getByLabelText("Zaśnięcie")).toHaveValue("23:48");
-  });
-
-  it("klik w „Ostatnia noc” otwiera okno edycji tego wpisu", async () => {
-    const d = dane();
-    d.sleepLogs = [
-      {
-        date: "2026-11-16",
-        sleptAt: "22:30",
-        wokeAt: "06:30",
-        wakeups: null,
-        feeling: null,
-        tags: [],
-        note: null,
-      },
-    ];
-    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
-    await userEvent.click(
-      screen.getByRole("button", { name: /Edytuj ostatnią noc/ }),
-    );
-    expect(
-      screen.getByText(/Noc z niedzieli na poniedziałek/),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Zaśnięcie")).toHaveValue("22:30");
-  });
-
-  it("?nowy= czyści adres po otwarciu okna i zachowuje tab", () => {
-    const { unmount } = render(
-      <HabitsView data={dane()} initialTab={null} openOnLoad="nawyk" />,
-    );
-    expect(replace).toHaveBeenCalledWith("/nawyki");
-    unmount();
-    render(<HabitsView data={dane()} initialTab="sen" openOnLoad="sen" />);
-    expect(replace).toHaveBeenLastCalledWith("/nawyki?tab=sen");
-  });
-
-  it("?nowy= pojawiające się przy działającym widoku też otwiera okno", () => {
-    const { rerender } = render(
-      <HabitsView data={dane()} initialTab={null} openOnLoad={null} />,
-    );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(replace).not.toHaveBeenCalled();
-    rerender(<HabitsView data={dane()} initialTab={null} openOnLoad="nawyk" />);
-    expect(
-      screen.getByRole("dialog", { name: "Nowy nawyk" }),
-    ).toBeInTheDocument();
+  it("nieudany zapis cofa odhaczenie i zdejmuje komunikat z „Cofnij”", async () => {
+    akcje.setHabitCheck.mockResolvedValue({ ok: false, message: "x" });
+    pokaz();
+    await userEvent.click(pole("Czytanie"));
+    expect(pole("Czytanie")).not.toBeChecked();
+    expect(toast.error).toHaveBeenCalled();
+    expect(toast.dismiss).toHaveBeenCalledWith("h2|2026-11-17");
   });
 });
 
-describe("usuwanie nawyku z listy", () => {
-  it("okno ostrzega o historii i ma „Archiwizuj”", async () => {
-    const user = userEvent.setup();
-    render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
-    await user.click(screen.getByRole("button", { name: "Akcje nawyku Woda 2 l" }));
-    await user.click(screen.getByRole("button", { name: "Usuń nawyk" }));
-    const okno = screen.getByRole("alertdialog", { name: /Usunąć nawyk/ });
-    expect(okno).toHaveTextContent("Zniknie też historia: 1 odhaczeń i notatki.");
-    expect(within(okno).getByRole("button", { name: "Archiwizuj" })).toBeInTheDocument();
-    expect(within(okno).getByRole("button", { name: "Usuń na zawsze" })).toBeInTheDocument();
-  });
-});
-
-describe("przypinanie nawyku w pasku bocznym", () => {
-  it("menu nawyku ma „Przypnij w pasku bocznym” po „Edytuj”; klik przypina i pokazuje komunikat", async () => {
-    setHabitPinned.mockResolvedValue({ ok: true });
-    const user = userEvent.setup();
-    render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
-    await user.click(screen.getByRole("button", { name: "Akcje nawyku Woda 2 l" }));
-    const edytuj = screen.getByRole("button", { name: "Edytuj" });
-    const przypnij = screen.getByRole("button", { name: "Przypnij w pasku bocznym" });
-    expect(edytuj.compareDocumentPosition(przypnij) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await user.click(przypnij);
-    expect(setHabitPinned).toHaveBeenCalledWith("h1", true);
-    expect(toastSuccess).toHaveBeenCalledWith("Przypięto „Woda 2 l”");
-  });
-
-  it("przypięty nawyk ma „Odepnij z paska bocznego”", async () => {
-    setHabitPinned.mockResolvedValue({ ok: true });
-    const user = userEvent.setup();
-    const d = dane();
-    d.habits[0] = { ...d.habits[0], pinned: true };
-    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
-    await user.click(screen.getByRole("button", { name: "Akcje nawyku Woda 2 l" }));
-    await user.click(screen.getByRole("button", { name: "Odepnij z paska bocznego" }));
-    expect(setHabitPinned).toHaveBeenCalledWith("h1", false);
-    expect(toastSuccess).toHaveBeenCalledWith("Odpięto „Woda 2 l”");
-  });
-});
-
-describe("karta „Dziś” (NWHabits, .hh)", () => {
-  const codzienny = (id: string, name: string, validFrom = "2026-11-01") => ({
-    id,
-    name,
-    remindAt: null,
-    showOnToday: true,
-    createdAt: "",
-    icon: "act" as const,
-    color: "szalwia" as const,
-    links: [],
-    schedules: [{ validFrom, type: "daily" as const, weekdays: [], timesPerWeek: null }],
-  });
-  const karta = () => within(screen.getByTestId("web-nawyki")).getByRole("region", { name: "Podsumowanie" });
-
-  it("2 z 3: pierścień, plakietka „zostało 1” i „Jeszcze dziś: …”", () => {
-    const d = dane();
-    d.habits.push(codzienny("h3", "Bieganie"));
-    d.checks = [{ habitId: "h1", date: "2026-11-17" }, { habitId: "h3", date: "2026-11-17" }];
-    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
-    const k = within(karta());
-    const pierscien = k.getByRole("img", { name: "2 z 3 nawyków zrobione dziś" });
-    expect(pierscien.querySelectorAll("circle")[1]).toHaveAttribute("stroke-dasharray", "67 100");
-    expect(k.getByText("2/3")).toBeInTheDocument();
-    expect(k.getByText("zostało 1")).toHaveClass("bg-lime");
-    expect(k.getByText("Jeszcze dziś: Czytanie 20 min.")).toBeInTheDocument();
-  });
-
-  it("3 z 3: „komplet” i „Wszystkie dzisiejsze nawyki odhaczone.”", () => {
-    const d = dane();
-    d.checks = [{ habitId: "h1", date: "2026-11-17" }, { habitId: "h2", date: "2026-11-17" }];
-    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
-    const k = within(karta());
-    expect(k.getByRole("img", { name: "2 z 2 nawyków zrobione dziś" })).toBeInTheDocument();
-    expect(k.getByText("komplet")).toHaveClass("bg-[#e3ede5]");
-    expect(k.getByText("Wszystkie dzisiejsze nawyki odhaczone.")).toBeInTheDocument();
-  });
-
-  it("zero nawyków na dziś: 0/0, wypełnienie 0, „komplet”, słupki 0% o wysokości 4%", () => {
-    const d = dane();
-    d.habits = [];
-    d.checks = [];
-    d.sleepLogs = [{ date: "2026-11-17", sleptAt: "23:00", wokeAt: "07:00", wakeups: null, feeling: null, tags: [], note: null }];
-    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
-    const k = within(karta());
-    const pierscien = k.getByRole("img", { name: "0 z 0 nawyków zrobione dziś" });
-    expect(pierscien.querySelectorAll("circle")[1]).toHaveAttribute("stroke-dasharray", "0 100");
-    expect(k.getByText("0/0")).toBeInTheDocument();
-    expect(k.getByText("komplet")).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent("NaN");
-    const slupki = k.getByRole("img", { name: /^Odsetek zrobionych nawyków/ }).querySelectorAll("i");
-    expect(slupki).toHaveLength(7);
-    for (const s of slupki) expect(s).toHaveStyle({ height: "4%" });
-  });
-
-  it("nawyk bez historii: wszystkie słupki 0% z minimalną wysokością 4%", () => {
-    const d = dane();
-    d.habits = [codzienny("n", "Nowy", "2026-11-17")];
-    d.checks = [];
-    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
-    const wykres = within(karta()).getByRole("img", { name: /^Odsetek zrobionych nawyków/ });
-    expect(wykres.getAttribute("aria-label")).toBe(
-      "Odsetek zrobionych nawyków w ostatnich 7 dniach: śr 11 0%, cz 12 0%, pt 13 0%, sb 14 0%, nd 15 0%, pn 16 0%, wt 17 0%",
-    );
-    for (const s of wykres.querySelectorAll("i")) {
-      expect(s).toHaveStyle({ height: "4%", background: "#a7c4ae" });
-    }
-  });
-
-  it("ostatnie 7 dni: kolory 100/50/0 %, dziś pogrubiony", () => {
-    const d = dane();
-    d.checks = [
-      { habitId: "h1", date: "2026-11-17" },
-      { habitId: "h2", date: "2026-11-17" },
-      { habitId: "h1", date: "2026-11-16" },
-    ];
-    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
-    const wykres = within(karta()).getByRole("img", { name: /^Odsetek zrobionych nawyków w ostatnich 7 dniach: / });
-    const slupki = wykres.querySelectorAll("i");
-    expect(slupki).toHaveLength(7);
-    expect(slupki[6]).toHaveStyle({ height: "100%", background: "#3f7350" });
-    expect(slupki[5]).toHaveStyle({ height: "50%", background: "#6b9a78" });
-    expect(slupki[4]).toHaveStyle({ height: "4%", background: "#a7c4ae" });
-    const dni = wykres.children;
-    expect(dni[6]).toHaveClass("font-semibold");
-    expect(dni[5]).not.toHaveClass("font-semibold");
-    expect(dni[6]).toHaveTextContent("wt 17");
-  });
-
-  it("odhaczony nawyk X/tydz.: pierścień i podtytuł z tych samych liczb, słupek równy komórce heatmapy", () => {
-    const d = dane();
-    d.habits.push({
-      id: "h3",
-      name: "Basen",
-      remindAt: null,
-      showOnToday: true,
-      createdAt: "",
-      icon: "act",
-      color: "szalwia",
-      links: [],
-      schedules: [{ validFrom: "2026-11-01", type: "times_per_week" as const, weekdays: [], timesPerWeek: 3 }],
+describe("nawyk ilościowy", () => {
+  const woda = () =>
+    dane({
+      habits: [nawyk("w", "Woda", { goalQty: 2, goalUnit: "l", remindAt: "20:00" })],
+      checks: [],
+      progress: [{ habitId: "w", date: "2026-11-16", qty: 1.5 }],
     });
-    d.checks = [
-      { habitId: "h1", date: "2026-11-17" },
-      { habitId: "h3", date: "2026-11-17" },
-      { habitId: "h3", date: "2026-11-16" },
-    ];
-    render(<HabitsView data={d} initialTab={null} openOnLoad={null} />);
-    const web = within(screen.getByTestId("web-nawyki"));
-    expect(web.getByText("Wtorek, 17 listopada · 2 z 3 nawyków zrobione dziś")).toBeInTheDocument();
-    expect(web.getByText("Odhaczasz też na ekranie Dziś · 2 z 3 dziś")).toBeInTheDocument();
-    const k = within(karta());
-    expect(k.getByRole("img", { name: "2 z 3 nawyków zrobione dziś" })).toBeInTheDocument();
-    expect(k.getByText("2/3")).toBeInTheDocument();
-    expect(k.getByText("zostało 1")).toBeInTheDocument();
-    expect(k.getByText("Jeszcze dziś: Czytanie 20 min.")).toBeInTheDocument();
-    // 16.11: tylko X/tydz. odhaczony → 1 z 3 = 33% na słupku i w heatmapie
-    expect(web.getByLabelText("16.11.2026 · 1 z 3 nawyków")).toBeInTheDocument();
-    const wykres = k.getByRole("img", { name: /^Odsetek zrobionych nawyków/ });
-    expect(wykres.getAttribute("aria-label")).toContain("pn 16 33%");
-    expect(wykres.querySelectorAll("i")[5]).toHaveStyle({ height: "33%" });
+
+  it("częściowa ilość z wczoraj pokazuje się w okienku i wraca po Cofnij", async () => {
+    pokaz(woda());
+    await userEvent.click(dzien("Woda", "pon. 16.11"));
+    expect(screen.getByLabelText("Zrobiona ilość")).toHaveValue("1,5");
+    await userEvent.click(screen.getByRole("button", { name: "Cały cel" }));
+    expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("w", "2026-11-16", 2);
+    expect(dzien("Woda", "pon. 16.11")).toHaveAttribute("aria-pressed", "true");
+    await cofnij();
+    expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("w", "2026-11-16", 1.5);
+    expect(dzien("Woda", "pon. 16.11")).toHaveAccessibleName("pon. 16.11: 1,5 z 2 l");
   });
 
-  it("3 kafelki KPI bez „Dziś” dla tygodnia i miesiąca", async () => {
-    render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
-    const k = within(karta());
-    expect(k.getAllByTestId("kafelek")).toHaveLength(3);
-    expect(k.queryByText("Dziś", { selector: "[data-testid=kafelek] *" })).not.toBeInTheDocument();
-    expect(k.getByText("Ten tydzień")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("radio", { name: "Miesiąc" }));
-    expect(k.getAllByTestId("kafelek")).toHaveLength(3);
-    expect(k.getByText("Listopad")).toBeInTheDocument();
-  });
-
-  it("karta ma dwie kolumny 304 px i jedną poniżej 1100 px; strona 24 px odstępu", () => {
-    render(<HabitsView data={dane()} initialTab={null} openOnLoad={null} />);
-    const k = karta();
-    expect(k).toHaveClass("grid-cols-[304px_minmax(0,1fr)]", "max-[1100px]:grid-cols-1");
-    expect(k.firstElementChild).toHaveClass("bg-brand-soft", "max-[1100px]:border-r-0");
-    expect(k.parentElement).toHaveClass("gap-6", "px-8", "pt-[30px]", "pb-10");
+  it("ilość zapisana na osi od razu jest w tabeli", async () => {
+    pokaz(woda());
+    await userEvent.click(naOsi("Woda"));
+    await userEvent.clear(screen.getByLabelText("Zrobiona ilość"));
+    await userEvent.type(screen.getByLabelText("Zrobiona ilość"), "0,5");
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("w", "2026-11-17", 0.5);
+    expect(pole("Woda")).toHaveAccessibleName("Woda: 0,5 z 2 l");
+    expect(pole("Woda")).not.toBeChecked();
   });
 });
 
-describe("archiwum na webie (NWHabitsArchive)", () => {
-  it("treść do 1400 px, bez centrowania, odstęp 20 px", async () => {
-    const { HabitsArchive } = await import("./habits-archive");
-    render(<HabitsArchive data={dane()} />);
-    const tresc = screen.getByRole("heading", { name: "Zarchiwizowane nawyki" }).parentElement!.parentElement!;
-    expect(tresc).toHaveClass("max-w-[1400px]", "pt-[30px]", "pb-10", "gap-5");
-    expect(tresc).not.toHaveClass("mx-auto");
+describe("menu wiersza i okna", () => {
+  const menu = async (nazwa: string, pozycja: string) => {
+    await userEvent.click(screen.getByRole("button", { name: `Akcje: ${nazwa}` }));
+    await userEvent.click(screen.getByRole("menuitem", { name: pozycja }));
+  };
+
+  it("Cofnij po usunięciu nie woła deleteHabit", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    pokaz();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole("button", { name: "Akcje: Czytanie" }));
+    await user.click(screen.getByRole("menuitem", { name: "Usuń nawyk" }));
+    // Znika od razu z tabeli, osi i liczb
+    expect(screen.queryByRole("row", { name: /Czytanie/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /Czytanie/ })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Dziś" })).getByText("1/1")).toBeInTheDocument();
+    await cofnij();
+    await act(async () => vi.advanceTimersByTime(10_000));
+    expect(akcje.deleteHabit).not.toHaveBeenCalled();
+    expect(wiersz("Czytanie")).toBeInTheDocument();
+    expect(naOsi("Czytanie")).toBeInTheDocument();
+  });
+
+  it("nieudane usunięcie przywraca nawyk", async () => {
+    vi.useFakeTimers();
+    akcje.deleteHabit.mockResolvedValue({ ok: false, message: "x" });
+    pokaz();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Akcje: Czytanie" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Usuń nawyk" }));
+    expect(screen.queryByRole("row", { name: /Czytanie/ })).not.toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(akcje.deleteHabit).toHaveBeenCalledWith("h2");
+    expect(wiersz("Czytanie")).toBeInTheDocument();
+  });
+
+  it("przypięcie i jego Cofnij", async () => {
+    pokaz();
+    await menu("Suplementy", "Przypnij w pasku bocznym");
+    expect(akcje.setHabitPinned).toHaveBeenLastCalledWith("h1", true);
+    await cofnij();
+    expect(akcje.setHabitPinned).toHaveBeenLastCalledWith("h1", false);
+  });
+
+  it("Cofnij po archiwizacji oddaje zapamiętany stan", async () => {
+    const undo = { zapamietane: true };
+    akcje.setHabitArchived.mockResolvedValue({ ok: true, undo });
+    pokaz();
+    await menu("Suplementy", "Archiwizuj");
+    expect(akcje.setHabitArchived).toHaveBeenCalledWith("h1", true);
+    await cofnij();
+    expect(akcje.undoHabitArchive).toHaveBeenCalledWith("h1", undo);
+  });
+
+  it("zakładki „Na dziś” i „Do zrobienia” filtrują wiersze", async () => {
+    pokaz();
+    await userEvent.click(screen.getByRole("tab", { name: /Do zrobienia/ }));
+    expect(screen.queryByRole("row", { name: /Suplementy/ })).not.toBeInTheDocument();
+    await userEvent.click(pole("Czytanie"));
+    expect(screen.queryByRole("row", { name: /Czytanie/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: /Na dziś/ }));
+    expect(wiersz("Czytanie")).toBeInTheDocument();
+    expect(wiersz("Suplementy")).toBeInTheDocument();
+  });
+
+  it("?nowy= otwiera okno, także przy działającym widoku, i czyści adres z zachowaniem tab", () => {
+    const { rerender } = pokaz();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    rerender(<HabitsView data={dane()} initialTab={null} openOnLoad="nawyk" />);
+    expect(screen.getByRole("dialog", { name: "Nowy nawyk" })).toBeInTheDocument();
+    expect(router.replace).toHaveBeenCalledWith("/nawyki");
+    rerender(<HabitsView data={dane()} initialTab="sen" openOnLoad="sen" />);
+    expect(screen.getByRole("dialog", { name: "Wpis snu" })).toBeInTheDocument();
+    expect(router.replace).toHaveBeenLastCalledWith("/nawyki?tab=sen");
+  });
+
+  it("zakres zmienia okres średniego snu", async () => {
+    pokaz(
+      dane({
+        sleepLogs: ["2026-11-01", "2026-11-17"].map((date, i) => ({
+          date,
+          sleptAt: "23:00",
+          wokeAt: i ? "07:00" : "05:00",
+          wakeups: null,
+          feeling: null,
+          tags: [],
+          note: null,
+        })),
+      }),
+    );
+    const sen = within(screen.getByRole("group", { name: "Sen, średnio" }));
+    expect(sen.getByText("8:00")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "30 dni" }));
+    expect(sen.getByText("7:00")).toBeInTheDocument();
   });
 });

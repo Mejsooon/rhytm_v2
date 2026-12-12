@@ -30,6 +30,8 @@ import type { HabitDetailData } from "./load-habits";
 function dane(): HabitDetailData {
   return {
     today: "2026-11-17", // wtorek
+    nowMin: 980,
+    timezone: "Europe/Warsaw",
     weekStart: "mon",
     clock: "24",
     sleepGoalMin: 480,
@@ -535,19 +537,17 @@ describe("HabitDetail: klikalny kalendarz", () => {
     expect(komorka("2026-11-16")).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("szybkie podwójne kliknięcie: dwa zapisy w przeciwne strony, przy błędzie stan wraca", async () => {
+  it("szybkie podwójne kliknięcie: drugi zapis czeka na pierwszy, przy błędzie stan wraca", async () => {
     const odpowiedzi: ((w: { ok: boolean }) => void)[] = [];
     setHabitCheck.mockImplementation(() => new Promise((r) => odpowiedzi.push(r)));
     render(<HabitDetail data={dane()} />);
     await userEvent.dblClick(komorka("2026-11-04"));
-    expect(setHabitCheck.mock.calls).toEqual([
-      ["h1", "2026-11-04", true],
-      ["h1", "2026-11-04", false],
-    ]);
+    expect(setHabitCheck.mock.calls).toEqual([["h1", "2026-11-04", true]]);
     expect(komorka("2026-11-04")).toHaveAttribute("data-state", "pominiete");
     odpowiedzi[0]({ ok: false });
+    await waitFor(() => expect(setHabitCheck).toHaveBeenLastCalledWith("h1", "2026-11-04", false));
     odpowiedzi[1]({ ok: false });
-    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
     expect(komorka("2026-11-04")).toHaveAttribute("data-state", "pominiete");
     expect(komorka("2026-11-04")).toHaveAttribute("aria-pressed", "false");
   });

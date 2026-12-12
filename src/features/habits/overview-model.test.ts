@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/features/calendar/view-range";
 import type { Checks, Habit, ScheduleVersion } from "./model";
-import { dayAxis, dueToday, habitReadouts } from "./overview-model";
+import { dayAxis, dayLead, dueToday, habitReadouts } from "./overview-model";
 import type { SleepLog } from "./sleep";
 
 // 2026-11-17 to wtorek
@@ -241,5 +241,35 @@ describe("dueToday", () => {
     expect(dueToday(x, cel, DZIS, "mon")).toBe(true); // dziś odhaczony
     const jeden = nawyk("J", null, [{ ...tydz, timesPerWeek: 1 }]);
     expect(dueToday(jeden, new Map([["J", new Set(["2026-11-16"])]]), DZIS, "mon")).toBe(false); // cel spełniony wczoraj
+  });
+});
+
+describe("dayLead", () => {
+  const lead = (habits: Habit[], checks: Checks = new Map(), nowMin = 980) => {
+    const os = dayAxis({ habits, checks, sleep: null, bedtime: "23:30", today: DZIS, nowMin, weekStart: "mon" });
+    return dayLead({ due: [...os.allDay, ...os.timed], nowMin, clock: "24", bedtime: "23:30" });
+  };
+
+  it("odmienia liczbę i podaje następny nawyk z godziną", () => {
+    expect(lead([nawyk("Czytanie", "21:30"), nawyk("Woda")])).toEqual({
+      left: "Zostały 2 nawyki na dziś",
+      next: "następny: Czytanie o 21:30 · za 5 h 10 min",
+    });
+    expect(lead([nawyk("A")])).toEqual({ left: "Został 1 nawyk na dziś", next: "pozostałe nawyki nie mają godziny" });
+    expect(lead(["A", "B", "C", "D", "E"].map((n) => nawyk(n))).left).toBe("Zostało 5 nawyków na dziś");
+  });
+
+  it("minięta godzina to nie brak godziny", () => {
+    expect(lead([nawyk("Rano", "08:00")]).next).toBe("na dziś nie ma już kolejnej godziny");
+    const [dzis] = habitReadouts({ ...baza, nowMin: 980, habits: [nawyk("Rano", "08:00")], checks: new Map(), sleepLogs: [] });
+    expect(dzis.note).toBe("pora minęła");
+  });
+
+  it("komplet i dzień bez planu", () => {
+    expect(lead([nawyk("A")], new Map([["A", new Set([DZIS])]]))).toEqual({
+      left: "Komplet na dziś",
+      next: "wszystko odhaczone — zostaje tylko sen o 23:30",
+    });
+    expect(lead([])).toEqual({ left: "Dziś nic nie jest zaplanowane", next: "" });
   });
 });

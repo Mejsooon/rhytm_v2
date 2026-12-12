@@ -12,7 +12,7 @@ import { liczba, type WeekGoal } from "./week-model";
 const KARTA = "flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 first:border-l-0";
 
 // „19 260”, „42,4” → licznik w tym samym zapisie (odstępy tysięcy, miejsca po przecinku); „—” zostaje tekstem
-function Wynik({ v, u, tri }: { v: string; u: string; tri?: Readout["tri"] }) {
+export function Wynik({ v, u, tri }: { v: string; u: string; tri?: Readout["tri"] }) {
   const n = Number(v.replace(/\s/g, "").replace(",", "."));
   const miejsca = v.split(",")[1]?.length ?? 0;
   // Plus przy przyroście („+12,5”) zostaje w trakcie przesuwania liczby

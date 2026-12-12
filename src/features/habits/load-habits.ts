@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { todayIso } from "@/components/controls/calendar-math";
-import type { CategoryRow } from "@/features/calendar/load-calendar";
+import { minutesNow, type CategoryRow } from "@/features/calendar/load-calendar";
 import type { BlockRow } from "@/features/calendar/occurrences";
 import { addDays } from "@/features/calendar/view-range";
 import { idSchema } from "@/features/calendar/schemas";
@@ -33,6 +33,9 @@ export type HabitQty = { habitId: string; date: IsoDate; qty: number };
 
 export type HabitsPageData = {
   today: IsoDate;
+  // Minuta doby w strefie profilu (zegar na pulpicie startuje z niej) i sama strefa
+  nowMin: number;
+  timezone: string;
   weekStart: "mon" | "sun";
   clock: "24" | "12";
   sleepGoalMin: number;
@@ -124,7 +127,9 @@ async function loadProfile(supabase: SupabaseClient<Database>, userId: string) {
   if (error) throw new Error(error.message);
   const timezone = safeTimezone(data?.timezone);
   return {
+    timezone,
     today: todayIso(timezone),
+    nowMin: minutesNow(timezone),
     weekStart: (data?.week_start === "sun" ? "sun" : "mon") as "mon" | "sun",
     clock: (data?.clock === "12" ? "12" : "24") as "12" | "24",
     sleepGoalMin: data?.sleep_goal_min ?? DOMYSLNY_CEL_SNU_MIN,

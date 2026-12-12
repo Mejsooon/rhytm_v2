@@ -19,6 +19,7 @@ export function HabitQtyPopover({
   qty,
   done,
   trigger,
+  onSave,
 }: {
   habit: { id: string; name: string; goalQty: number; goalUnit: string };
   date: IsoDate;
@@ -26,6 +27,8 @@ export function HabitQtyPopover({
   qty: number;
   done: boolean;
   trigger: React.ReactNode;
+  // Ekran z własnym zapisem (Nawyki: od razu widać wynik); bez niego okienko samo woła akcję
+  onSave?: (qty: number) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [tekst, setTekst] = useState("");
@@ -37,6 +40,11 @@ export function HabitQtyPopover({
 
   async function zapisz(ile: number) {
     if (pending) return;
+    if (onSave) {
+      onSave(ile);
+      setOpen(false);
+      return;
+    }
     setPending(true);
     const wynik = await setHabitProgress(habit.id, date, ile).catch(() => null);
     setPending(false);

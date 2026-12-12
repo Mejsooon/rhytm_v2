@@ -1,6 +1,8 @@
 // Liczby pulpitu Nawyki i sen oraz oś dnia — czyste funkcje, teksty jak w makiecie CMHabits
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays } from "@/features/calendar/view-range";
+import { rowsForm } from "@/features/pages/rows-label";
+import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import {
   archivedSince,
@@ -106,10 +108,12 @@ export function habitReadouts(i: {
   if (nastepny) {
     const m = toMin(nastepny.remindAt)!;
     dzisNote = `następny o ${clockText(m, clock)}`;
-    dzisRows.push({ k: "Następny", v: nastepny.name }, { k: "Godzina", v: `${clockText(m, clock)} · za ${inText(m - nowMin)}` });
+    dzisRows.push({ k: "Następny", v: nastepny.name }, { k: "Godzina", v: `${clockText(m, clock)} · ${m > nowMin ? `za ${inText(m - nowMin)}` : "teraz"}` });
   } else if (dzis.planned > 0) {
-    dzisNote = zostalo > 0 ? "bez godziny" : "komplet";
-    dzisTip = zostalo > 0 ? "Pozostałe nawyki nie mają godziny." : "Wszystko odhaczone.";
+    // nawyk, któremu godzina już minęła, też ma godzinę
+    const bezGodziny = naDzis.every((h) => odhaczono(h) || toMin(h.remindAt) === null);
+    dzisNote = zostalo === 0 ? "komplet" : bezGodziny ? "bez godziny" : "pora minęła";
+    dzisTip = zostalo === 0 ? "Wszystko odhaczone." : bezGodziny ? "Pozostałe nawyki nie mają godziny." : "Na dziś nie ma już kolejnej godziny.";
   }
   const readDzis: HabitReadout =
     dzis.planned === 0
@@ -317,4 +321,20 @@ export function dayAxis(i: {
   const pora = toMin(bedtime) ?? 1410;
   const planFrom = Math.min(pora < 720 ? pora + 1440 : pora, 1440);
   return { allDay, timed, sleepFrom, sleepTo, planFrom };
+}
+
+// Nagłówek pulpitu i osi: „Zostały 2 nawyki na dziś” oraz „następny: Czytanie o 21:30 · za 5 h 10 min”
+export function dayLead(i: { due: AxisHabit[]; nowMin: number; clock: Clock; bedtime: string }): { left: string; next: string } {
+  const zostale = i.due.filter((h) => !h.done);
+  if (i.due.length === 0) return { left: "Dziś nic nie jest zaplanowane", next: "" };
+  if (zostale.length === 0)
+    return { left: "Komplet na dziś", next: `wszystko odhaczone — zostaje tylko sen o ${clockText(toMin(i.bedtime) ?? 0, i.clock)}` };
+  const forma = rowsForm(zostale.length);
+  const left = `${forma === "one" ? "Został" : forma === "few" ? "Zostały" : "Zostało"} ${plPlural(zostale.length, "nawyk", "nawyki", "nawyków")} na dziś`;
+  const nastepny = zostale.filter((h) => h.min !== null && h.min >= i.nowMin).sort((a, b) => a.min! - b.min!)[0];
+  if (nastepny) {
+    const za = nastepny.min! - i.nowMin;
+    return { left, next: `następny: ${nastepny.habit.name} o ${clockText(nastepny.min!, i.clock)} · ${za ? `za ${inText(za)}` : "teraz"}` };
+  }
+  return { left, next: zostale.every((h) => h.min === null) ? "pozostałe nawyki nie mają godziny" : "na dziś nie ma już kolejnej godziny" };
 }

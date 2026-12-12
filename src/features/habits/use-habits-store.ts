@@ -1,36 +1,30 @@
 "use client";
 
-// Odhaczenia nawyków po stronie klienta z optymistycznymi zmianami (wzór: use-calendar-store).
-// Odhaczenia = odhaczenia z serwera z nałożonymi zmianami, które jeszcze czekają na odpowiedź akcji.
+// Odhaczenia i ilości nawyków po stronie klienta z optymistycznymi zmianami (wzór: use-calendar-store).
+// Stan = dane z serwera z nałożonymi zmianami, które jeszcze czekają na odpowiedź akcji. Zapisy jednego dnia
+// nawyku idą po kolei i wygrywa ostatni wybór, więc kolejność odpowiedzi serwera nie ma znaczenia.
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
-import { setHabitCheck } from "./actions";
-import type { HabitsPageData } from "./load-habits";
+import { setHabitCheck, setHabitProgress } from "./actions";
+import type { HabitQty, HabitsPageData } from "./load-habits";
 import type { Checks } from "./model";
 
-type OdhaczeniaSerwera = HabitsPageData["checks"];
+// Stan dnia: qty = ilość nawyku ilościowego (setHabitProgress), null = zwykłe odhaczenie (setHabitCheck)
+export type DayValue = { done: boolean; qty: number | null };
+type Zmiana = DayValue & { habitId: string; date: IsoDate };
+type Dane = { checks: Checks; progress: HabitQty[] };
 
-// zrodlo = odhaczenia serwera, przy których zmiana powstała (żeby nie wchłonąć jej drugi raz do nowej bazy)
-type Zmiana = {
-  id: number;
-  habitId: string;
-  date: IsoDate;
-  done: boolean;
-  zrodlo: OdhaczeniaSerwera;
-};
-
-type Stan = {
-  zrodlo: OdhaczeniaSerwera; // aktualne odhaczenia z serwera
-  baza: Checks; // zrodlo + zmiany potwierdzone, zanim przyszły nowe dane
-  oczekujace: Zmiana[];
+type Stan = Dane & {
+  zrodlo: HabitsPageData["checks"]; // aktualne odhaczenia z serwera
+  oczekujace: Zmiana[]; // najwyżej jedna na dzień nawyku
 };
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
 
 // Lista wierszy z serwera → mapa nawyk → zbiór dat
-function doMapy(lista: OdhaczeniaSerwera): Checks {
+function doMapy(lista: HabitsPageData["checks"]): Checks {
   const mapa: Checks = new Map();
   for (const { habitId, date } of lista) {
     const dni = mapa.get(habitId) ?? new Set<IsoDate>();
@@ -40,77 +34,85 @@ function doMapy(lista: OdhaczeniaSerwera): Checks {
   return mapa;
 }
 
-// Nowa mapa z jedną zmianą (bez mutowania poprzedniej — React porównuje referencje)
-function nalozZmiane(
-  checks: Checks,
-  z: { habitId: string; date: IsoDate; done: boolean },
-): Checks {
+// Nowy stan z jedną zmianą (bez mutowania poprzedniego — React porównuje referencje)
+function nalozZmiane({ checks, progress }: Dane, z: Zmiana): Dane {
   const mapa = new Map(checks);
   const dni = new Set(checks.get(z.habitId) ?? []);
   if (z.done) dni.add(z.date);
   else dni.delete(z.date);
   mapa.set(z.habitId, dni);
-  return mapa;
+  // Zwykłe odhaczenie i pełny cel kasują częściową ilość, jak akcje serwera
+  const reszta = progress.filter((p) => p.habitId !== z.habitId || p.date !== z.date);
+  return {
+    checks: mapa,
+    progress: z.qty && !z.done ? [...reszta, { habitId: z.habitId, date: z.date, qty: z.qty }] : reszta,
+  };
 }
 
 export function useHabitsStore(data: HabitsPageData) {
   const [stan, setStan] = useState<Stan>(() => ({
     zrodlo: data.checks,
-    baza: doMapy(data.checks),
+    checks: doMapy(data.checks),
+    progress: data.progress,
     oczekujace: [],
   }));
-  const licznik = useRef(0);
+  // Trwające zapisy: klucz nawyk|dzień → wybór, który ma pójść następny
+  const zapisy = useRef(new Map<string, { nastepna: Zmiana | null; praca: Promise<boolean> }>());
 
   // Nowe dane z serwera (inna tożsamość tablicy) stają się bazą — Next 16 (Activity) trzyma
   // ukrytą trasę w pamięci i nie montuje jej od nowa. Zmiany w toku zostają nałożone na nową bazę.
-  // Zmiany już zakończone (potwierdzone w starej bazie) przepadają razem z nią — to bezpieczne,
-  // bo serwer zapisał je przed odświeżeniem (revalidatePath po akcji), więc nowe dane już je zawierają.
-  // Zmiana zakończona po przyjściu nowych danych też nie trafia do bazy (zrodlo się różni),
-  // bo jej akcja sama wywołuje kolejne odświeżenie z jej wynikiem.
+  // Zmiany już zakończone przepadają razem ze starą bazą — to bezpieczne, bo serwer zapisał je
+  // przed odświeżeniem (revalidatePath po akcji), więc nowe dane już je zawierają.
   let biezacy = stan;
   if (stan.zrodlo !== data.checks) {
-    biezacy = {
-      zrodlo: data.checks,
-      baza: doMapy(data.checks),
-      oczekujace: stan.oczekujace,
-    };
+    biezacy = { zrodlo: data.checks, checks: doMapy(data.checks), progress: data.progress, oczekujace: stan.oczekujace };
     setStan(biezacy);
   }
+  const { checks, progress } = biezacy.oczekujace.reduce<Dane>(nalozZmiane, biezacy);
 
-  const checks = biezacy.oczekujace.reduce(nalozZmiane, biezacy.baza);
+  // true = ostatni wybór tego dnia zapisany; błąd cofa zmianę i pokazuje toast
+  function save(habitId: string, date: IsoDate, wartosc: DayValue): Promise<boolean> {
+    const zmiana: Zmiana = { ...wartosc, habitId, date };
+    const klucz = `${habitId}|${date}`;
+    const inna = (o: Zmiana) => o.habitId !== habitId || o.date !== date;
+    setStan((s) => ({ ...s, oczekujace: [...s.oczekujace.filter(inna), zmiana] }));
 
-  async function toggle(habitId: string, date: IsoDate) {
-    // Klik odwraca to, co użytkownik właśnie widzi
-    const done = !(checks.get(habitId)?.has(date) ?? false);
-    const id = ++licznik.current;
-    const zrodlo = data.checks;
-    setStan((s) => ({
-      ...s,
-      oczekujace: [...s.oczekujace, { id, habitId, date, done, zrodlo }],
-    }));
-
-    let udane = false;
-    try {
-      const wynik = await setHabitCheck(habitId, date, done);
-      udane = wynik.ok;
-    } catch {
-      udane = false;
+    const trwa = zapisy.current.get(klucz);
+    if (trwa) {
+      trwa.nastepna = zmiana;
+      return trwa.praca;
     }
-
-    setStan((s) => {
-      const reszta = s.oczekujace.filter((o) => o.id !== id);
-      // Sukces: zmiana wchodzi do bazy, o ile baza pochodzi z tych samych danych serwera;
-      // błąd: zmiana znika (cofnięcie)
-      return udane && s.zrodlo === zrodlo
-        ? {
-            ...s,
-            baza: nalozZmiane(s.baza, { habitId, date, done }),
-            oczekujace: reszta,
-          }
-        : { ...s, oczekujace: reszta };
-    });
-    if (!udane) toast.error(BLAD_ZAPISU);
+    const wpis: { nastepna: Zmiana | null; praca: Promise<boolean> } = { nastepna: zmiana, praca: Promise.resolve(true) };
+    zapisy.current.set(klucz, wpis);
+    wpis.praca = (async () => {
+      let udane = true;
+      for (let z = wpis.nastepna; z; z = wpis.nastepna) {
+        const zapisywana = z;
+        wpis.nastepna = null;
+        try {
+          udane = (
+            await (zapisywana.qty === null
+              ? setHabitCheck(habitId, date, zapisywana.done)
+              : setHabitProgress(habitId, date, zapisywana.qty))
+          ).ok;
+        } catch {
+          udane = false;
+        }
+        // Zapisana zmiana wchodzi do bazy, także nowszej: serwer ma już tę wartość
+        const ok = udane;
+        setStan((s) => ({ ...s, ...(ok && nalozZmiane(s, zapisywana)) }));
+      }
+      zapisy.current.delete(klucz);
+      setStan((s) => ({ ...s, oczekujace: s.oczekujace.filter(inna) }));
+      if (!udane) toast.error(BLAD_ZAPISU);
+      return udane;
+    })();
+    return wpis.praca;
   }
 
-  return { checks, pending: biezacy.oczekujace.length, toggle };
+  // Klik odwraca to, co użytkownik właśnie widzi
+  const toggle = (habitId: string, date: IsoDate) =>
+    save(habitId, date, { done: !(checks.get(habitId)?.has(date) ?? false), qty: null });
+
+  return { checks, progress, save, toggle };
 }
