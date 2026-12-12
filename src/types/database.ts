@@ -1881,6 +1881,16 @@ export type Database = {
         Args: { p_undo: Json };
         Returns: undefined;
       };
+      undo_money_subscription: {
+        Args: {
+          p_account: string | null;
+          p_at: string;
+          p_remind: boolean;
+          p_row: string;
+          p_values: Json;
+        };
+        Returns: undefined;
+      };
       verify_my_password: {
         Args: { p_password: string };
         Returns: boolean;

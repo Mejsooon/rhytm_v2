@@ -1,5 +1,5 @@
 begin;
-select plan(74);
+select plan(78);
 
 -- Pieniądze: konta, kategorie, limity, transakcje, salda i czyszczenie Kosza.
 -- Cały test to jedna transakcja, więc now() stoi w miejscu: „po start_set_at” to created_at w przyszłości.
@@ -37,11 +37,11 @@ select results_eq(
            count(*) filter (where has_function_privilege('anon', p.oid, 'execute'))
     from pg_catalog.pg_proc as p
     where p.pronamespace = 'public'::regnamespace and p.proname in (
-      'ensure_money', 'money_balances', 'money_months', 'money_account_use', 'save_money_subscription',
+      'ensure_money', 'money_balances', 'money_months', 'money_account_use', 'save_money_subscription', 'undo_money_subscription',
       'save_money_account', 'remove_money_account', 'undo_money_account', 'save_money_category',
       'undo_money_category', 'delete_money_category', 'restore_money_category')$$,
-  $$values (12::bigint, 0::bigint)$$,
-  '12 funkcji wykonuje authenticated, a anon żadnej'
+  $$values (13::bigint, 0::bigint)$$,
+  '13 funkcji wykonuje authenticated, a anon żadnej'
 );
 select is(
   (select p.today_show_renewals from public.profiles as p where p.user_id = '00000000-0000-0000-0000-00000000000a'),
@@ -135,7 +135,32 @@ select throws_ok(
   $$select public.save_money_subscription(current_setting('test.sub')::uuid, null, '{"f2":3}', true, null)$$,
   'P0002', 'row_not_found', 'subskrypcji z Kosza nie da się zmienić'
 );
+select throws_ok(
+  $$select public.undo_money_subscription(current_setting('test.sub')::uuid, '{"f2":3}', true, null, now())$$,
+  'P0002', 'row_not_found', 'ani cofnąć jej zmiany'
+);
 update public.page_rows set deleted_at = null where id = current_setting('test.sub')::uuid;
+
+-- Cofnięcie zmiany subskrypcji: odnowienie sprzed zmiany zostaje, późniejsze znika, innej subskrypcji nie rusza
+insert into public.money_transactions (kind, date, amount, category_id, account_id, subscription_row_id, renewal_date, created_at) values
+  ('expense', '2027-01-01', 1, current_setting('test.stale')::uuid, current_setting('test.karta')::uuid, current_setting('test.sub')::uuid, '2027-01-01', now()),
+  ('expense', '2027-02-01', 1, current_setting('test.stale')::uuid, current_setting('test.karta')::uuid, current_setting('test.sub')::uuid, '2027-02-01', now() + interval '1 hour'),
+  ('expense', '2027-02-01', 1, current_setting('test.stale')::uuid, current_setting('test.karta')::uuid, '00000000-0000-0000-0000-00000000a004', '2027-02-01', now() + interval '1 hour');
+select public.undo_money_subscription(current_setting('test.sub')::uuid, '{"f2":1}', true, current_setting('test.karta')::uuid, now());
+select results_eq(
+  $$select r.values, r.remind, m.account_id = current_setting('test.karta')::uuid
+    from public.page_rows as r join public.money_subscriptions as m on m.row_id = r.id
+    where r.id = current_setting('test.sub')::uuid$$,
+  $$values ('{"f1":"Dysk","f2":1}'::jsonb, true, true)$$,
+  'cofnięcie przywraca pola, przypomnienie i konto'
+);
+select results_eq(
+  $$select t.renewal_date, t.subscription_row_id = current_setting('test.sub')::uuid
+    from public.money_transactions as t where t.renewal_date >= '2027-01-01' order by t.renewal_date$$,
+  $$values ('2027-01-01'::date, true), ('2027-02-01', false)$$,
+  'i kasuje tylko jej odnowienia zapisane po zmianie'
+);
+delete from public.money_transactions where renewal_date >= '2027-01-01';
 
 -- Saldo: konto Saldo startuje 5.12 z 1000 zł, Cel 1.12 z 0 zł
 select set_config('test.saldo', public.save_money_account(null, 'Saldo', 'own', '', false, 1000, '2026-12-05', '2026-12-10') ->> 'id', true);
@@ -181,8 +206,8 @@ select results_eq(
 );
 select results_eq(
   $$select a.name, u.n from public.money_account_use() as u join public.money_accounts as a on a.id = u.account_id order by a.name$$,
-  $$values ('Cel'::text, 2), ('Karta', 1), ('Saldo', 8)$$,
-  'użycie konta liczy obie strony przelewu i pomija usunięte'
+  $$values ('Cel'::text, 2), ('Karta', 1), ('Saldo', 9)$$,
+  'użycie konta liczy obie strony przelewu i wpisy usunięte'
 );
 
 -- Korekta salda i jej cofnięcie
@@ -282,6 +307,19 @@ select results_eq(
   $$values (true, true)$$,
   'cofnięcie archiwum przywraca konto jako domyślne'
 );
+
+-- Konto, którego jedyna transakcja jest usunięta, też idzie do archiwum, więc „Cofnij” transakcji ma dokąd wrócić
+select set_config('test.puste', public.save_money_account(null, 'Puste', 'cash', '', false, null, null, '2026-12-10') ->> 'id', true);
+insert into public.money_transactions (kind, date, amount, account_id, deleted_at)
+values ('income', '2026-12-09', 1, current_setting('test.puste')::uuid, now());
+select public.remove_money_account(current_setting('test.puste')::uuid);
+select results_eq(
+  $$select a.archived_at is not null, a.deleted_at is null from public.money_accounts as a where a.id = current_setting('test.puste')::uuid$$,
+  $$values (true, true)$$,
+  'konto z samą usuniętą transakcją idzie do archiwum'
+);
+delete from public.money_transactions where account_id = current_setting('test.puste')::uuid;
+delete from public.money_accounts where id = current_setting('test.puste')::uuid;
 
 -- Cofnięcie, gdy poprzednie domyślne (Karta) jest już w archiwum
 select set_config('test.undo', public.save_money_account(current_setting('test.osobiste')::uuid, 'Osobiste', 'own', '', true, null, null, '2026-12-10')::text, true);
@@ -470,7 +508,8 @@ select throws_ok(
   'P0001', 'last_account', 'ostatniego aktywnego konta nie da się usunąć'
 );
 
--- Czyszczenie po 30 dniach (jako właściciel, jak pg_cron)
+-- Czyszczenie po 30 dniach (jako właściciel, jak pg_cron). Konta usunięte z transakcjami i usunięte konto domyślne
+-- wstawiamy wprost: remove_money_account już ich nie tworzy, ale nie mogą zatrzymać czyszczenia.
 reset role;
 select set_config('request.jwt.claims', '', true);
 insert into public.money_accounts (id, user_id, name, kind, deleted_at) values

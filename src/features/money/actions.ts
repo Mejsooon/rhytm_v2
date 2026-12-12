@@ -18,8 +18,8 @@ import {
   categoryInputSchema,
   categoryUndoSchema,
   idSchema,
-  limitBeforeSchema,
   limitSchema,
+  limitUndoSchema,
   rowIdsSchema,
   txInputSchema,
   ZLA_DATA,
@@ -41,6 +41,9 @@ export type TxInput = {
   accountId: string;
   toAccountId: string | null;
 };
+
+// Wpis limitu sprzed zmiany; entry null = w tym miesiącu go nie było, amount null = bez limitu
+export type LimitUndo = { month: string; entry: { amount: number | null } | null };
 
 async function zaloguj() {
   const supabase = await createClient();
@@ -194,54 +197,53 @@ export async function duplicateTransaction(id: string): Promise<ActionResult> {
 
 // ---------- Limity ----------
 
-// Limit od bieżącego miesiąca; null = bez limitu. before null = w tym miesiącu nie było wpisu.
+// Limit od bieżącego miesiąca; null = bez limitu
 export async function saveLimit(
   categoryId: string,
   amount: number | null,
-): Promise<ActionResult & { before?: { amount: number | null } | null }> {
+): Promise<ActionResult & { before?: LimitUndo }> {
   const { supabase, userId } = await zaloguj();
   const kwota = limitSchema.safeParse(amount);
   if (!kwota.success) return { ok: false, message: kwota.error.issues[0]?.message ?? BLAD_ZAPISU };
   const dzis = await todayFor(supabase, userId);
   if (!idSchema.safeParse(categoryId).success || dzis === null) return { ok: false, message: BLAD_ZAPISU };
-  const month = `${dzis.slice(0, 7)}-01`;
+  const month = dzis.slice(0, 7);
 
   const { data: wpis, error: bladOdczytu } = await supabase
     .from("money_limits")
     .select("amount")
     .eq("user_id", userId)
     .eq("category_id", categoryId)
-    .eq("month", month)
+    .eq("month", `${month}-01`)
     .maybeSingle();
   if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
   const { error } = await supabase
     .from("money_limits")
     .upsert(
-      { user_id: userId, category_id: categoryId, month, amount: kwota.data === null ? null : kwota.data / 100 },
+      { user_id: userId, category_id: categoryId, month: `${month}-01`, amount: kwota.data === null ? null : kwota.data / 100 },
       { onConflict: "category_id,month" },
     );
   if (error) return { ok: false, message: BLAD_ZAPISU };
   odswiez();
-  return { ok: true, before: wpis ? { amount: wpis.amount === null ? null : toGrosze(wpis.amount) } : null };
+  return { ok: true, before: { month, entry: wpis && { amount: wpis.amount === null ? null : toGrosze(wpis.amount) } } };
 }
 
-export async function undoLimit(categoryId: string, before: { amount: number | null } | null): Promise<ActionResult> {
+// Cofa wpis miesiąca, w którym go zapisano, także po przełomie miesiąca
+export async function undoLimit(categoryId: string, before: LimitUndo): Promise<ActionResult> {
   const { supabase, userId } = await zaloguj();
-  const parsed = limitBeforeSchema.safeParse(before);
-  if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
-  if (parsed.data !== null) {
-    const zapis = await saveLimit(categoryId, parsed.data.amount);
-    return zapis.ok ? { ok: true } : zapis;
-  }
-
-  const dzis = await todayFor(supabase, userId);
-  if (!idSchema.safeParse(categoryId).success || dzis === null) return { ok: false, message: BLAD_ZAPISU };
-  const { error } = await supabase
-    .from("money_limits")
-    .delete()
-    .eq("user_id", userId)
-    .eq("category_id", categoryId)
-    .eq("month", `${dzis.slice(0, 7)}-01`);
+  const parsed = limitUndoSchema.safeParse(before);
+  if (!idSchema.safeParse(categoryId).success || !parsed.success) return { ok: false, message: BLAD_ZAPISU };
+  const { entry } = parsed.data;
+  const month = `${parsed.data.month}-01`;
+  const { error } =
+    entry === null
+      ? await supabase.from("money_limits").delete().eq("user_id", userId).eq("category_id", categoryId).eq("month", month)
+      : await supabase
+          .from("money_limits")
+          .upsert(
+            { user_id: userId, category_id: categoryId, month, amount: entry.amount === null ? null : entry.amount / 100 },
+            { onConflict: "category_id,month" },
+          );
   if (error) return { ok: false, message: BLAD_ZAPISU };
   odswiez();
   return { ok: true };
@@ -285,7 +287,7 @@ export async function saveAccount(i: {
   return { ok: true, id: (data as { id: string }).id, undo: data };
 }
 
-// Konto z transakcjami idzie do archiwum (archived), puste znika. „Cofnij” = undoAccount.
+// Konto z transakcjami, także usuniętymi, idzie do archiwum (archived), puste znika. „Cofnij” = undoAccount.
 export async function removeAccount(id: string): Promise<ActionResult & { undo?: Json; archived?: boolean }> {
   const { supabase, userId } = await zaloguj();
   if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_KONTA };
@@ -300,7 +302,7 @@ export async function removeAccount(id: string): Promise<ActionResult & { undo?:
   return { ok: true, undo: data, archived: konto ? konto.deleted_at === null : undefined };
 }
 
-// „Cofnij” = undoAccount: removeAccount usunąłby konto, którego transakcje skasowano, gdy było w archiwum
+// „Cofnij” = undoAccount: wraca ta sama data archiwizacji, także gdy konto nie ma już transakcji
 export async function unarchiveAccount(id: string): Promise<ActionResult & { undo?: Json }> {
   const { supabase, userId } = await zaloguj();
   if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_KONTA };

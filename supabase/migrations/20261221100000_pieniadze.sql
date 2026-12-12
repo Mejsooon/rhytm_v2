@@ -284,7 +284,8 @@ as $$
   group by 1, 2, 3;
 $$;
 
--- Liczba nieusuniętych transakcji konta po obu stronach; konto bez transakcji nie ma wiersza
+-- Liczba transakcji konta po obu stronach, także usuniętych (mogą wrócić przez „Cofnij”): z tej samej reguły
+-- korzysta remove_money_account. Konto bez transakcji nie ma wiersza.
 create function public.money_account_use()
 returns table (account_id uuid, n int)
 language sql
@@ -294,7 +295,7 @@ set search_path = ''
 as $$
   select a.id, count(*)::int
   from public.money_accounts as a
-  join public.money_transactions as t on a.id in (t.account_id, t.to_account_id) and t.deleted_at is null
+  join public.money_transactions as t on a.id in (t.account_id, t.to_account_id)
   where a.user_id = (select auth.uid())
   group by a.id;
 $$;
@@ -328,6 +329,21 @@ begin
   insert into public.money_subscriptions (row_id, account_id) values (v_row, p_account)
   on conflict (row_id) do update set account_id = excluded.account_id;
   return v_row;
+end;
+$$;
+
+-- „Cofnij” zmiany subskrypcji w jednym zapisie: poprzednie pola, przypomnienie i konto, a odnowienia zapisane
+-- po chwili zmiany (p_at) znikają na stałe, żeby synchronizacja mogła je zapisać od nowa
+create function public.undo_money_subscription(p_row uuid, p_values jsonb, p_remind boolean, p_account uuid, p_at timestamptz)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  perform public.save_money_subscription(p_row, null, p_values, p_remind, p_account);
+  delete from public.money_transactions as t
+  where t.user_id = auth.uid() and t.subscription_row_id = p_row and t.created_at > p_at;
 end;
 $$;
 
@@ -410,7 +426,7 @@ begin
 end;
 $$;
 
--- Konto z transakcjami trafia do archiwum, puste jest usuwane miękko. Zwraca dane dla undo_money_account.
+-- Konto z jakąkolwiek transakcją, także usuniętą, trafia do archiwum; puste jest usuwane miękko. Zwraca dane dla undo_money_account.
 create function public.remove_money_account(p_id uuid)
 returns jsonb
 language plpgsql
@@ -437,7 +453,7 @@ begin
 
   if exists (
     select 1 from public.money_transactions as t
-    where p_id in (t.account_id, t.to_account_id) and t.deleted_at is null
+    where p_id in (t.account_id, t.to_account_id)
   ) then
     update public.money_accounts as a set archived_at = now() where a.id = p_id;
   else
@@ -644,6 +660,7 @@ revoke execute on function public.money_balances(date) from public, anon;
 revoke execute on function public.money_months() from public, anon;
 revoke execute on function public.money_account_use() from public, anon;
 revoke execute on function public.save_money_subscription(uuid, uuid, jsonb, boolean, uuid) from public, anon;
+revoke execute on function public.undo_money_subscription(uuid, jsonb, boolean, uuid, timestamptz) from public, anon;
 revoke execute on function public.save_money_account(uuid, text, text, text, boolean, numeric, date, date) from public, anon;
 revoke execute on function public.remove_money_account(uuid) from public, anon;
 revoke execute on function public.undo_money_account(jsonb) from public, anon;
@@ -656,6 +673,7 @@ grant execute on function public.money_balances(date) to authenticated;
 grant execute on function public.money_months() to authenticated;
 grant execute on function public.money_account_use() to authenticated;
 grant execute on function public.save_money_subscription(uuid, uuid, jsonb, boolean, uuid) to authenticated;
+grant execute on function public.undo_money_subscription(uuid, jsonb, boolean, uuid, timestamptz) to authenticated;
 grant execute on function public.save_money_account(uuid, text, text, text, boolean, numeric, date, date) to authenticated;
 grant execute on function public.remove_money_account(uuid) to authenticated;
 grant execute on function public.undo_money_account(jsonb) to authenticated;

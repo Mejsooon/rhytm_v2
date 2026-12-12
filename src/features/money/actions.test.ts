@@ -166,22 +166,37 @@ describe("transakcje", () => {
 describe("limity", () => {
   it("zapisuje na bieżący miesiąc, od 10 zł, i oddaje poprzedni wpis", async () => {
     expect((await saveLimit(JEDZENIE, 999)).ok).toBe(false);
-    expect(await saveLimit(JEDZENIE, 1000)).toEqual({ ok: true, before: null });
+    expect(await saveLimit(JEDZENIE, 1000)).toEqual({ ok: true, before: { month: "2026-11", entry: null } });
     expect(tabele.money_limits.upsert).toHaveBeenCalledWith(
       { user_id: "u1", category_id: JEDZENIE, month: "2026-11-01", amount: 10 },
       { onConflict: "category_id,month" },
     );
     tabele.money_limits = fakeTable({ single: { amount: 950.5 } });
-    expect(await saveLimit(JEDZENIE, null)).toEqual({ ok: true, before: { amount: 95050 } });
+    expect(await saveLimit(JEDZENIE, null)).toEqual({ ok: true, before: { month: "2026-11", entry: { amount: 95050 } } });
   });
 
   it("cofnięcie limitu, którego nie było, kasuje wpis", async () => {
-    expect(await undoLimit(JEDZENIE, null)).toEqual({ ok: true });
+    expect(await undoLimit(JEDZENIE, { month: "2026-11", entry: null })).toEqual({ ok: true });
     expect(tabele.money_limits.delete).toHaveBeenCalled();
     expect(tabele.money_limits.eq).toHaveBeenCalledWith("month", "2026-11-01");
     expect(tabele.money_limits.upsert).not.toHaveBeenCalled();
-    await undoLimit(JEDZENIE, { amount: null });
-    expect(tabele.money_limits.upsert).toHaveBeenCalledWith(expect.objectContaining({ amount: null }), expect.anything());
+  });
+
+  it("cofnięcie po przełomie miesiąca zmienia miesiąc zapisu, nie bieżący", async () => {
+    vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+    expect(await undoLimit(JEDZENIE, { month: "2026-11", entry: { amount: 95050 } })).toEqual({ ok: true });
+    expect(tabele.money_limits.upsert).toHaveBeenCalledWith(
+      { user_id: "u1", category_id: JEDZENIE, month: "2026-11-01", amount: 950.5 },
+      { onConflict: "category_id,month" },
+    );
+    await undoLimit(JEDZENIE, { month: "2026-11", entry: { amount: null } });
+    expect(tabele.money_limits.upsert).toHaveBeenLastCalledWith(expect.objectContaining({ month: "2026-11-01", amount: null }), expect.anything());
+    tabele.money_limits.upsert.mockClear();
+    for (const b of [null, {}, { month: "2026-11" }, { month: "2026-13", entry: null }, { month: "2026-11", entry: { amount: 5 } }]) {
+      expect(await undoLimit(JEDZENIE, b as never)).toEqual({ ok: false, message: BLAD });
+    }
+    expect(tabele.money_limits.upsert).not.toHaveBeenCalled();
+    expect(tabele.money_limits.delete).not.toHaveBeenCalled();
   });
 });
 

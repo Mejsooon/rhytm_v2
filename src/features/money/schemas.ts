@@ -41,7 +41,10 @@ export const txInputSchema = z
   }));
 
 export const limitSchema = z.number().int().min(1000, "Podaj kwotę od 10 zł.").max(MAKS, "Za duża kwota.").nullable();
-export const limitBeforeSchema = z.object({ amount: limitSchema }).nullable();
+export const limitUndoSchema = z.object({
+  month: z.string().regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/),
+  entry: z.object({ amount: limitSchema }).nullable(),
+});
 
 export const accountInputSchema = z.object({
   id: idSchema.optional(),

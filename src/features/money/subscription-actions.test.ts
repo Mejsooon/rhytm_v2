@@ -79,6 +79,8 @@ describe("edycja subskrypcji", () => {
       p_row: SUB, p_block: null, p_values: { n: "Netflix", p: { amount: 49, cycle: "month" }, k: "Rozrywka" }, p_remind: true, p_account: KARTA,
     });
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(tabele.page_rows.select).toHaveBeenCalledWith("updated_at");
+    expect(tabele.page_rows.eq).toHaveBeenCalledWith("user_id", "u1");
   });
 
   it("zmiana cyklu zapisuje datę z okna jako bazę", async () => {
@@ -127,17 +129,9 @@ describe("przełączniki i usuwanie", () => {
   it("cofnięcie wznowienia kasuje odnowienie zapisane po nim", async () => {
     expect(await undoSubscription({ rowId: SUB, at: ZMIANA, values: { a: false, obce: 1 }, remind: true, accountId: null })).toEqual({ ok: true });
     expect(syncRenewals).not.toHaveBeenCalled();
-    expect(wyslane()).toMatchObject({ p_row: SUB, p_values: { a: false }, p_remind: true, p_account: null });
-    expect(wyslane().p_values).not.toHaveProperty("obce");
-    expect(tabele.money_transactions.delete).toHaveBeenCalled();
-    expect(tabele.money_transactions.eq).toHaveBeenCalledWith("subscription_row_id", SUB);
-    expect(tabele.money_transactions.gt).toHaveBeenCalledWith("created_at", ZMIANA);
-  });
-
-  it("nieudane cofnięcie pól zostawia odnowienia", async () => {
-    rpc.mockResolvedValue({ data: null, error: { code: "P0002", message: "row_not_found" } });
-    expect((await undoSubscription({ rowId: SUB, at: ZMIANA, values: {}, remind: true, accountId: null })).ok).toBe(false);
-    expect(tabele.money_transactions.delete).not.toHaveBeenCalled();
+    // Pola i odnowienia w jednym zapisie
+    expect(rpc.mock.calls).toEqual([["undo_money_subscription", { p_row: SUB, p_values: { a: false }, p_remind: true, p_account: null, p_at: ZMIANA }]]);
+    expect(from).not.toHaveBeenCalledWith("money_transactions");
   });
 
   it("usunięcie zapisuje zaległe odnowienia i przenosi do Kosza", async () => {
@@ -164,9 +158,19 @@ describe("dodawanie", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("cofnięcie kasuje na stałe", async () => {
+  it("rodzaj spoza opcji pola jest błędem, a nie pustym rodzajem", async () => {
+    expect(await addSubscription({ ...wejscie, kindId: "nie ma" })).toEqual({ ok: false, message: BLAD });
+    expect(await updateSubscription(SUB, { ...wejscie, kindId: "nie ma" })).toEqual({ ok: false, message: BLAD });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("cofnięcie kasuje na stałe tylko wiersz modułu", async () => {
+    expect((await undoAddSubscription(KARTA)).ok).toBe(false);
+    expect(tabele.money_transactions.delete).not.toHaveBeenCalled();
+    expect(tabele.page_rows.delete).not.toHaveBeenCalled();
     expect(await undoAddSubscription(SUB)).toEqual({ ok: true });
     expect(tabele.page_rows.delete).toHaveBeenCalled();
+    expect(tabele.page_rows.eq).toHaveBeenCalledWith("block_id", "blok");
   });
 
   it("przełącznik na Dziś zapisuje się w profilu", async () => {
