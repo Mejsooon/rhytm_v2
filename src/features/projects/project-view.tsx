@@ -2,34 +2,51 @@
 
 // Strona projektu (CMProject): nagłówek z kondycją, odczyt, kamienie, zadania i prawa kolumna.
 // Filtr kamienia jest tu, bo zmieniają go kafelki kamieni i przełącznik nad zadaniami.
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Pencil, Plus } from "lucide-react";
+import { toast } from "sonner";
 
 import { ModuleHeader } from "@/components/shell/module-header";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { LearnReadouts } from "@/features/learn/readouts";
+import { plPlural } from "@/features/sport/model";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
+import { blockLabel } from "./blocks-model";
 import { EditProjectDialog } from "./edit-project-dialog";
 import { Milestones } from "./milestones";
-import { condition, dm, milestoneShort, PROJECT_STATUS, projectReadout, type Condition, type ProjectsData } from "./model";
+import { condition, currentMilestone, dm, milestoneShort, milestoneState, PROJECT_STATUS, projectReadout, type Condition, type Project, type ProjectsData, type Task, type TaskStatus } from "./model";
 import { NAGLOWEK, PANEL } from "./portfolio-side";
 import { useProjectSave } from "./portfolio-view";
 import { KOLOR_KONDYCJI, ProjectSide, zapasTekst } from "./project-side";
+import { addTask, deleteTask, saveTask, setTaskStatus, type TaskInput } from "./task-actions";
+import { TaskDialog } from "./task-dialog";
+import { niezapisane, TASK_STATUS, TasksBoard } from "./tasks-board";
+import { TasksList } from "./tasks-list";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const TLO_KONDYCJI: Record<Condition["key"], string> = { ok: "#edf4ef", all: "#edf4ef", done: "#edf4ef", risk: "#fff7ed", late: "#fdecec", new: "#eef2fd", none: "#f4f4f5" };
 const AKCJA = "h-8 border-black/10 bg-white hover:bg-[#f6f6f6] has-[>svg]:px-4";
 
-// Przejęte repo może być dowolnym tekstem, więc linkiem jest tylko http(s) i coś w kształcie domeny
-const adresRepo = (r: string) => (/^https?:\/\/[^\s/]/i.test(r) ? r : /^([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(r) ? `https://${r}` : null);
+// Przejęte repo może być dowolnym tekstem, więc linkiem jest tylko http(s) i coś w kształcie domeny, ale nie „next.js”
+const adresRepo = (r: string) =>
+  /^https?:\/\/[^\s/]\S*$/i.test(r) ? r : /^([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(r) && !/^[^/]+\.(js|ts|py|md|json)$/i.test(r) ? `https://${r}` : null;
+
+// Projekt po zmianie zadania, zanim odpowie serwer; nowe = null: usunięte
+function zZadaniem(p: Project, t: Task, nowe: Partial<Task> | null): Project {
+  if (niezapisane(t)) return { ...p, tasks: [...p.tasks, t] };
+  return { ...p, tasks: p.tasks.flatMap((x) => (x.id !== t.id ? x : nowe ? { ...x, ...nowe } : [])) };
+}
 
 // Projekt z loadProjects(…, id) jest w danych jedyny
-export function ProjectView({ data: zSerwera }: { data: ProjectsData }) {
-  const { projects, pending, question, change } = useProjectSave(zSerwera);
+// taskId: z ?zadanie=, okno tego zadania otwarte od razu
+export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsData; taskId?: string | null }) {
+  const router = useRouter();
+  const { projects, pending, question, change, save } = useProjectSave(zSerwera);
   const data: ProjectsData = { ...zSerwera, projects };
   const p = projects[0];
   const [edycja, setEdycja] = useState(false);
@@ -37,6 +54,80 @@ export function ProjectView({ data: zSerwera }: { data: ProjectsData }) {
   // Usunięty kamień znika też z filtra
   const kamien = p.milestones.find((m) => m.id === wybrany) ?? null;
   const zadania = p.tasks.filter((t) => !kamien || t.milestoneId === kamien.id);
+  const [widok, setWidok] = useState<"board" | "list">("board");
+  // Zadanie z chwili otwarcia; null = nowe
+  const [okno, setOkno] = useState<{ task: Task | null } | null>(null);
+  const kamienNowego = (kamien ?? currentMilestone(p, data.today))?.id ?? null;
+
+  // Przycisk w toaście klika się później, niż powstał
+  const teraz = useRef(p);
+  useEffect(() => {
+    teraz.current = p;
+  });
+
+  // Okno z adresu otwiera się raz na dany adres; nieznane zadanie go nie otwiera
+  const [obsluzone, setObsluzone] = useState<string | null>(null);
+  if (obsluzone !== taskId) {
+    setObsluzone(taskId);
+    const task = p.tasks.find((t) => t.id === taskId);
+    if (task) setOkno({ task });
+  }
+
+  function zamknijOkno() {
+    setOkno(null);
+    if (taskId !== null) router.replace(`/projekty/${p.id}`, { scroll: false });
+  }
+
+  // Toast po zmianie statusu: kamień, wszystkie zadania albo samo zadanie, z prognozą po zmianie
+  function opisStatusu(t: Task, po: Project): [tekst: string, inny?: { label: string; onClick: () => void }] {
+    const a = condition(po, data.today);
+    if (po.status === "wip" && a.open === 0)
+      return [
+        `Wszystkie zadania zrobione · ${a.done}/${a.total}`,
+        { label: "Zakończ projekt", onClick: () => teraz.current.status !== "done" && change(teraz.current, { kind: "status", to: "done" }) },
+      ];
+    const prognoza = ` · prognoza ${a.forecast ? dm(a.forecast) : "—"}`;
+    const m = po.milestones.find((x) => x.id === t.milestoneId);
+    const stan = m && milestoneState(po, m, data.today);
+    if (m && stan?.label === "zrobiony" && milestoneState(p, m, data.today).label !== "zrobiony") return [`Kamień „${m.name}” zrobiony · ${stan.done}/${stan.total}${prognoza}`];
+    return [`„${t.title}” → ${TASK_STATUS[t.status].label} · ${a.done}/${a.total}${prognoza}`];
+  }
+
+  function zmienStatus(t: Task, status: TaskStatus) {
+    if (t.status === status) return;
+    const nowe = { status, doneOn: status === "done" ? data.today : null };
+    const opis = opisStatusu({ ...t, ...nowe }, zZadaniem(p, t, nowe));
+    void save(t, status, () => setTaskStatus(t.id, status), () => opis, { projectId: p.id, zmien: (x) => zZadaniem(x, t, nowe) });
+  }
+
+  function usunZadanie(t: Task) {
+    void save(t, "usun", () => deleteTask(t.id), () => [`Usunięto zadanie „${t.title}”`], { projectId: p.id, zmien: (x) => zZadaniem(x, t, null) });
+  }
+
+  function dodajZadanie(i: TaskInput, dopisek: string, naBlad: (message: string) => void): Promise<boolean> {
+    const { block, ...pola } = i;
+    const t: Task = { ...pola, id: crypto.randomUUID(), doneOn: i.status === "done" ? data.today : null, updatedAt: "", block: null, future: [] };
+    const opis = `Dodano „${i.title}”${dopisek} · ${plPlural(p.tasks.length + 1, "zadanie", "zadania", "zadań")}${block ? ` · blok ${blockLabel(block, data.today)}` : ""}`;
+    return save(t, "dodaj", () => addTask(p.id, i), () => [opis], { projectId: p.id, zmien: (x) => zZadaniem(x, t, t) }, naBlad);
+  }
+
+  // Zapis okna. Blok z chwili otwarcia idzie razem z nowym, żeby serwer poznał, czy okno go ruszyło.
+  function zapiszOkno(t: Task, i: TaskInput, naBlad: (message: string) => void): Promise<boolean> {
+    const { block, ...pola } = i;
+    const seen = t.block && { date: t.block.date, startMin: t.block.startMin, endMin: t.block.endMin };
+    const nowe = { ...pola, doneOn: i.status !== "done" ? null : t.status === "done" ? t.doneOn : data.today };
+    const [tekst, inny] = i.status === t.status ? [`Zapisano „${i.title}”`] : opisStatusu({ ...t, ...nowe }, zZadaniem(p, t, nowe));
+    const blok =
+      block && (!seen || blockLabel(block, data.today) !== blockLabel(seen, data.today))
+        ? ` · blok ${blockLabel(block, data.today)}`
+        : t.block && !block
+          ? // Cudzy blok zostaje, schodzi z niego tylko zadanie
+            t.block.own ? " · blok zdjęty z Kalendarza" : " · zadanie zdjęte z bloku"
+          : "";
+    return save(t, "okno", (wersja) => saveTask(t.id, i, { updatedAt: wersja, block: seen }), () => [tekst + blok, inny], { projectId: p.id, zmien: (x) => zZadaniem(x, t, nowe) }, naBlad);
+  }
+
+  const akcje = { onStatus: zmienStatus, onOpen: (task: Task) => setOkno({ task }), onDelete: usunZadanie };
 
   const c = condition(p, data.today);
   const odczyt = projectReadout(p, data);
@@ -53,7 +144,17 @@ export function ProjectView({ data: zSerwera }: { data: ProjectsData }) {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <ModuleHeader title={p.title} webParent="Projekty" webParentHref="/projekty" />
+      <ModuleHeader
+        title={p.title}
+        webParent="Projekty"
+        webParentHref="/projekty"
+        webAction={
+          <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => setOkno({ task: null })}>
+            <Plus aria-hidden="true" className="size-[15px]" />
+            Dodaj zadanie
+          </Button>
+        }
+      />
 
       <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
         <div className={cn("flex items-end justify-between gap-4 max-[1100px]:flex-wrap", WEJSCIE)}>
@@ -138,19 +239,46 @@ export function ProjectView({ data: zSerwera }: { data: ProjectsData }) {
                   <b>Zadania</b>
                   {` · ${zadania.length}`}
                 </span>
-                {p.milestones.length > 0 && (
-                  <ToggleGroup type="single" aria-label="Filtr kamienia milowego" value={kamien?.id ?? "all"} onValueChange={(v) => v && setWybrany(v === "all" ? null : v)} className={cn(SEG, "min-w-0")}>
-                    {[{ id: "all", name: "Wszystkie" }, ...p.milestones].map((m) => (
-                      <ToggleGroupItem key={m.id} value={m.id} title={m.name} className={cn(SEG_ITEM, "h-7 min-w-0 shrink px-2.5 text-[13px]")}>
-                        <span className="truncate">{milestoneShort(m)}</span>
-                      </ToggleGroupItem>
-                    ))}
+                <div className="flex min-w-0 items-center gap-2">
+                  {p.milestones.length > 0 && (
+                    <ToggleGroup type="single" aria-label="Filtr kamienia milowego" value={kamien?.id ?? "all"} onValueChange={(v) => v && setWybrany(v === "all" ? null : v)} className={cn(SEG, "min-w-0")}>
+                      {[{ id: "all", name: "Wszystkie" }, ...p.milestones].map((m) => (
+                        <ToggleGroupItem key={m.id} value={m.id} title={m.name} className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]", m.id !== "all" && "min-w-0 shrink")}>
+                          <span className="truncate">{milestoneShort(m)}</span>
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  )}
+                  <ToggleGroup type="single" aria-label="Widok zadań" value={widok} onValueChange={(v) => v && setWidok(v as typeof widok)} className={cn(SEG, "flex-none")}>
+                    <ToggleGroupItem value="board" className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]")}>
+                      Tablica
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="list" className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]")}>
+                      Lista
+                    </ToggleGroupItem>
                   </ToggleGroup>
-                )}
+                </div>
               </div>
-              {/* Tablica i lista zadań: Task 11, filtr w `kamien` */}
-              <p className="m-0 px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">
-                {`${kamien ? kamien.name : "wszystkie kamienie"} · ${zadania.filter((t) => t.status === "done").length}/${zadania.length} zrobione`}
+              {widok === "board" ? (
+                <TasksBoard
+                  project={p}
+                  tasks={zadania}
+                  today={data.today}
+                  {...akcje}
+                  onAdd={(title, status) => {
+                    const m = p.milestones.find((x) => x.id === kamienNowego);
+                    return dodajZadanie({ title, milestoneId: kamienNowego, status, priority: "mid", due: null, note: "", block: null }, m ? ` · ${milestoneShort(m)}` : "", (message) =>
+                      toast.error(`Nie dodano „${title}”. ${message}`),
+                    );
+                  }}
+                />
+              ) : (
+                <TasksList project={p} milestone={kamien} today={data.today} {...akcje} />
+              )}
+              <p className="m-0 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 text-[#8a8a86]">
+                {`${kamien ? kamien.name : "wszystkie kamienie"} · ${zadania.filter((t) => t.status === "done").length}/${zadania.length} zrobione · ${
+                  widok === "board" ? "przeciągnij kartę albo użyj menu „…” → Przenieś do" : "odhacz zadanie albo zmień status w menu „…”"
+                }`}
               </p>
             </section>
           </div>
@@ -159,6 +287,20 @@ export function ProjectView({ data: zSerwera }: { data: ProjectsData }) {
       </div>
 
       {question}
+      {okno && (
+        <TaskDialog
+          project={p}
+          task={okno.task}
+          data={data}
+          milestoneId={kamienNowego}
+          onSave={(i, naBlad) => (okno.task ? zapiszOkno(okno.task, i, naBlad) : dodajZadanie(i, "", naBlad))}
+          onDelete={(t) => {
+            zamknijOkno();
+            usunZadanie(t);
+          }}
+          onClose={zamknijOkno}
+        />
+      )}
       {edycja && <EditProjectDialog project={p} data={data} onClose={() => setEdycja(false)} onSaved={() => {}} />}
     </div>
   );

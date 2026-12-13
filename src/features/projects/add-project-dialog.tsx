@@ -33,6 +33,7 @@ export function OptionalDate({
   value,
   onChange,
   min,
+  max,
   keep,
   error,
   data,
@@ -45,6 +46,7 @@ export function OptionalDate({
   value: IsoDate | null;
   onChange: (d: IsoDate | null) => void;
   min?: IsoDate;
+  max?: IsoDate;
   // Zapisana data sprzed `min`: po „Wyczyść” można ją wybrać z powrotem
   keep?: IsoDate | null;
   error?: string | false;
@@ -72,6 +74,7 @@ export function OptionalDate({
         today={data.today}
         weekStart={data.weekStart}
         min={min}
+        max={max}
         keep={keep}
         shortcuts={[]}
         invalid={Boolean(error)}

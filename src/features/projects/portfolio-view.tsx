@@ -1,7 +1,7 @@
 "use client";
 
 // Ekran „Projekty / portfel” (CMProjects): filtr obszarów, odczyt, tabela albo tablica, oś czasu i prawa kolumna.
-// Stan projektu zmienia się od razu, a zapisy jednego projektu idą po kolei, każdy z wersją z poprzedniego.
+// Zmiany widać od razu, a zapisy jednego projektu (i jednego zadania na stronie projektu) idą po kolei, każdy z wersją z poprzedniego.
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Pencil, Plus, Search } from "lucide-react";
@@ -93,67 +93,81 @@ export function opisZmiany(p: Project, ch: QuickChange, d: ProjectsData, w: Pick
   return `${to === "hold" && p.status === "wip" ? `Wstrzymano ${nazwa}` : `${nazwa} → ${COLUMNS[to].label}`}${los}`;
 }
 
-// Zapisy projektów z „Cofnij”. `projects`: projekty z nałożonymi zmianami, które jeszcze się zapisują.
+// Zapisy projektów i ich zadań z „Cofnij”. `projects`: projekty z nałożonymi zmianami, które jeszcze się zapisują.
 // `question`: pytanie o otwarte zadania i bloki z Kalendarza; ekran wstawia je u siebie.
 export function useProjectSave(data: ProjectsData) {
   const router = useRouter();
   const undoToast = useUndoToast();
   const [pending, startZapis] = useTransition();
-  const [projects, pokaz] = useOptimistic(data.projects, (lista, z: { id: string; ch: QuickChange }) =>
-    lista.flatMap((p) => (p.id === z.id ? (poZmianie(p, z.ch, data) ?? []) : p)),
+  const [projects, pokaz] = useOptimistic(data.projects, (lista, z: { projectId: string; zmien: (p: Project) => Project | null }) =>
+    lista.flatMap((p) => (p.id === z.projectId ? (z.zmien(p) ?? []) : p)),
   );
   // Zmiana, która czeka na odpowiedź w LeaveDialog
   const [pytanie, setPytanie] = useState<{ id: string; ch: QuickChange; cel: "done" | "hold" | "plan" | "delete"; przeciagniety: boolean } | null>(null);
   const pytany = pytanie && projects.find((p) => p.id === pytanie.id);
-  // Ostatni zapis projektu: klucz, dopóki trwa, i wersja projektu po nim
+  // Ostatni zapis projektu albo zadania: klucz, dopóki trwa, i wersja po nim
   const zapisy = useRef(new Map<string, { klucz: string; wersja: Promise<string> }>());
 
-  // false = nie zapisano
-  function zapisz(p: Project, klucz: string, akcja: (wersja: string) => Promise<SaveResult>, opis: (w: SaveResult) => string, ch?: QuickChange): Promise<boolean> {
-    const poprzedni = zapisy.current.get(p.id);
+  // `r`: projekt albo zadanie. `opis`: toast i jego dodatkowy przycisk. false = nie zapisano.
+  function zapisz(
+    r: { id: string; updatedAt: string },
+    klucz: string,
+    akcja: (wersja: string) => Promise<SaveResult>,
+    opis: (w: SaveResult) => [tekst: string, inny?: { label: string; onClick: () => void }],
+    zmiana?: Parameters<typeof pokaz>[0],
+    naBlad: (message: string) => void = (message) => toast.error(message),
+  ): Promise<boolean> {
+    const poprzedni = zapisy.current.get(r.id);
     // Drugie kliknięcie w to samo, np. w zamykające się menu
     if (poprzedni?.klucz === klucz) return Promise.resolve(false);
     let koniec!: (z: { ok: boolean; wersja: string }) => void;
-    const zapis = new Promise<{ ok: boolean; wersja: string }>((r) => (koniec = r));
+    const zapis = new Promise<{ ok: boolean; wersja: string }>((gotowe) => (koniec = gotowe));
     const wpis = { klucz, wersja: zapis.then((z) => z.wersja) };
-    zapisy.current.set(p.id, wpis);
+    zapisy.current.set(r.id, wpis);
 
     // Akcja startuje w trakcie przejścia, więc nowe dane z serwera wchodzą razem ze zdjęciem zmiany optymistycznej.
     // Po `await` Next sam owija akcję w startTransition.
     startZapis(async () => {
-      if (ch) pokaz({ id: p.id, ch });
-      const ostatnia = (await poprzedni?.wersja) ?? p.updatedAt;
+      if (zmiana) pokaz(zmiana);
+      const ostatnia = (await poprzedni?.wersja) ?? r.updatedAt;
       // Nowsza z dwóch: ekran może jeszcze nie mieć danych po poprzednim zapisie. Znaczniki są w UTC, więc porównują się jak tekst.
-      const wersja = ostatnia > p.updatedAt ? ostatnia : p.updatedAt;
+      const wersja = ostatnia > r.updatedAt ? ostatnia : r.updatedAt;
       const w = await akcja(wersja).catch(() => null);
       wpis.klucz = "";
       koniec({ ok: w?.ok === true, wersja: w?.ok ? (w.updatedAt ?? wersja) : wersja });
       if (!w?.ok) {
         // Zmiana samego stanu nie rusza cudzych zadań, więc pytanie o nie należy do okna edycji
-        toast.error(w?.confirmLost ? `${w.message} Zmień to w „Edytuj”.` : (w?.message ?? BLAD_ZAPISU));
+        naBlad(w?.confirmLost ? `${w.message} Zmień to w „Edytuj”.` : (w?.message ?? BLAD_ZAPISU));
         // Serwer odmówił, więc ekran może pokazywać nieaktualny projekt
         if (w) router.refresh();
         return;
       }
       const { undo } = w;
       if (undo === undefined) return router.refresh();
-      undoToast(opis(w), async () => {
-        const u = await undoProject(undo);
-        // „Cofnij” oddaje projektowi starszą wersję
-        if (u.ok) zapisy.current.delete(p.id);
-        return u;
-      });
+      const [tekst, inny] = opis(w);
+      undoToast(
+        tekst,
+        async () => {
+          const u = await undoProject(undo);
+          // „Cofnij” oddaje starszą wersję
+          if (u.ok) zapisy.current.delete(r.id);
+          return u;
+        },
+        inny,
+      );
     });
     return zapis.then((z) => z.ok);
   }
 
   function zmien(p: Project, ch: QuickChange, przeciagniety: boolean) {
-    void zapisz(p, JSON.stringify(ch), (wersja) => changeProject(p.id, ch, wersja), (w) => opisZmiany(p, ch, data, w, przeciagniety), ch);
+    void zapisz(p, JSON.stringify(ch), (wersja) => changeProject(p.id, ch, wersja), (w) => [opisZmiany(p, ch, data, w, przeciagniety)], { projectId: p.id, zmien: (x) => poZmianie(x, ch, data) });
   }
 
   return {
     projects,
     pending,
+    // Zapis zadania na stronie projektu
+    save: zapisz,
     question: pytanie && pytany && (
       <LeaveDialog
         project={pytany}
@@ -178,7 +192,7 @@ export function useProjectSave(data: ProjectsData) {
         () => planAttention(p.id, slots),
         () => {
           const terminy = slots.map((s) => `${DNI[weekdayOf(s.date)]} ${dm(s.date)} ${formatClockTime(Math.floor(s.startMin / 60), s.startMin % 60, data.clock)}`);
-          return `Dodano ${bloki(slots.length)} „${p.title}”: ${terminy.slice(0, 3).join(", ")}${terminy.length > 3 ? ` i ${terminy.length - 3} więcej` : ""}`;
+          return [`Dodano ${bloki(slots.length)} „${p.title}”: ${terminy.slice(0, 3).join(", ")}${terminy.length > 3 ? ` i ${terminy.length - 3} więcej` : ""}`];
         },
       ),
   };

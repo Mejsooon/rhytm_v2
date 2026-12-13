@@ -17,7 +17,7 @@ import ProjektPage from "./page";
 
 // Strona opakowuje dane w Suspense; wywołujemy wewnętrzny komponent serwerowy wprost
 function strona(id: string) {
-  const { children } = (ProjektPage({ params: Promise.resolve({ id }) }) as ReactElement<{ children: ReactElement }>).props;
+  const { children } = (ProjektPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }) as ReactElement<{ children: ReactElement }>).props;
   return (children.type as (p: unknown) => Promise<unknown>)(children.props);
 }
 

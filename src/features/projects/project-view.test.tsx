@@ -68,13 +68,14 @@ describe("Repozytorium", () => {
     render(ekran(projekt({ repo: r })));
     return screen.queryByRole("link", { name: r });
   };
-  it.each(["javascript:alert(1)", "rhytm-v3", "Mejsooon/sieci-lab", "//evil.com", "data:text/html,x.pl", "http://"])("„%s” to zwykły tekst", (r) => {
+  it.each(["javascript:alert(1)", "rhytm-v3", "Mejsooon/sieci-lab", "//evil.com", "data:text/html,x.pl", "http://", "https://github.com/a b", "next.js", "app.py", "notatki.md"])("„%s” to zwykły tekst", (r) => {
     expect(repo(r)).toBeNull();
     expect(screen.getByText(r)).toBeInTheDocument();
   });
   it.each([
     ["framer.com/fanaberia", "https://framer.com/fanaberia"],
     ["https://github.com/a/b", "https://github.com/a/b"],
+    ["github.com/a/next.js", "https://github.com/a/next.js"],
   ])("„%s” to link", (r, href) => {
     const link = repo(r);
     expect(link).toHaveAttribute("href", href);
