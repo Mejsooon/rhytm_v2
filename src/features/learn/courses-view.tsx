@@ -85,8 +85,8 @@ export function useCourseActions(data: LearnData) {
     const widziana = courses.find((c) => c.id === id)?.updatedAt;
     const zapis = (kolejka.current.get(id)?.wersja ?? Promise.resolve(widziana)).then(async (wersja) => {
       const w = await akcja(wersja).catch(() => null);
-      // Po nieudanym następny z kolejki liczył się na stanie, którego nie ma: pusta wersja każe serwerowi odmówić
-      return { w, wersja: w?.ok ? (w.updatedAt ?? wersja) : "" };
+      // Po nieudanym następne z kolejki liczyły się na stanie, którego nie ma: pusta wersja, aż do jej końca, każe serwerowi odmówić
+      return { w, wersja: w?.ok && wersja !== "" ? (w.updatedAt ?? wersja) : "" };
     });
     const wpis = { klucz, wersja: zapis.then((z) => z.wersja) };
     kolejka.current.set(id, wpis);

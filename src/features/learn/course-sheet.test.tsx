@@ -137,6 +137,22 @@ describe("nazwy i lista lekcji", () => {
     expect(toast.error).toHaveBeenCalledTimes(1);
   });
 
+  it("lekcja z otwartym polem znika z listy: komunikat tylko po zmianie tekstu, a pole nie wraca z dłuższą listą", async () => {
+    const user = userEvent.setup();
+    const widok = (lessons: string[]) => <CoursesView data={learnData({ courses: [kurs({ lessons })] })} openCourse="k" />;
+    for (const dopisek of ["", "x"]) {
+      const { rerender, unmount } = render(widok(["A", "B", "C"]));
+      await user.click(przycisk("Zmień nazwę lekcji 3: C"));
+      if (dopisek) await user.type(pole("Zmień nazwę lekcji 3"), dopisek);
+      rerender(widok(["A", "B"]));
+      expect(toast.error.mock.calls).toEqual(dopisek ? [["Lista lekcji się zmieniła. Spróbuj ponownie."]] : []);
+      rerender(widok(["A", "B", "C"]));
+      expect(wPanelu().queryByRole("textbox")).toBeNull();
+      unmount();
+    }
+    expect(akcje.changeCourse).not.toHaveBeenCalled();
+  });
+
   it("dodana lekcja ma od razu pole nazwy, a ukończony kurs wraca do „W trakcie”", async () => {
     const user = otworz("k", kurs({ lessons: ["A"], done: 1, status: "fin", finishedOn: "2026-11-03" }));
     await user.click(przycisk("Dodaj lekcję"));

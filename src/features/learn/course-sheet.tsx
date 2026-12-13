@@ -65,10 +65,8 @@ export function CourseSheet({
   onClose: () => void;
 }) {
   const fokus = useReturnFocus();
-  const [otwarta, setEdycja] = useState<Edycja | null>(null);
+  const [edycja, setEdycja] = useState<Edycja | null>(null);
   const n = course.lessons.length;
-  // Lekcja mogła zniknąć razem z nieudanym zapisem, który ją dodał
-  const edycja = otwarta?.kind === "lekcja" && otwarta.index >= n ? null : otwarta;
   // Tylko ten formularz: po zapisie może być już otwarty następny
   const zamknij = () => setEdycja((e) => (e === edycja ? null : e));
 
@@ -326,7 +324,9 @@ function Ptaszek({ checked, label, onToggle }: { checked: boolean; label: string
 // Po Enter, Esc i przyciskach pola fokus wraca na nazwę lekcji
 const wrocDoNazwy = (i: number) => setTimeout(() => document.getElementById(idNazwy(i))?.focus(), 0);
 
-type Akcja = "zaznacz" | "edytuj" | "usun" | "zapisz" | "anuluj";
+const LISTA_ZMIENIONA = "Lista lekcji się zmieniła. Spróbuj ponownie.";
+
+type Akcja = "zaznacz" | "edytuj" | "usun" | "pisz" | "zapisz" | "anuluj";
 
 function Lekcje({
   course,
@@ -342,15 +342,18 @@ function Lekcje({
   zmien: Zmien;
 }) {
   const { lessons, done } = course;
+  // Tekst z pola nazwy, które może zniknąć razem z lekcją
+  const wpisana = useRef<string | null>(null);
 
   function wykonaj(akcja: Akcja, i: number, nazwa = "") {
     if (akcja === "zaznacz") return onProgress(i < done ? i : i + 1);
+    if (akcja === "pisz") return void (wpisana.current = nazwa);
     if (akcja === "edytuj") return onEdit({ kind: "lekcja", index: i, nazwa: lessons[i], ile: lessons.length });
     if (akcja === "usun") return void zmien({ kind: "removeLesson", index: i }, `Usunięto lekcję „${lessonName(course, i)}”`);
     onEdit(null);
     const nowa = nazwa.trim();
     if (akcja === "anuluj" || !edytowana || nowa === edytowana.nazwa) return;
-    if (lessons[i] !== edytowana.nazwa || lessons.length !== edytowana.ile) return void toast.error("Lista lekcji się zmieniła. Spróbuj ponownie.");
+    if (lessons[i] !== edytowana.nazwa || lessons.length !== edytowana.ile) return void toast.error(LISTA_ZMIENIONA);
     void zmien(
       { kind: "lessons", lessons: lessons.map((x, j) => (j === i ? nowa : x)) },
       nowa ? `Zmieniono nazwę lekcji ${i + 1}` : `Lekcja ${i + 1} jest bez nazwy`,
@@ -361,6 +364,17 @@ function Lekcje({
   useLayoutEffect(() => {
     aktualne.current = wykonaj;
   });
+  // Lekcja zniknęła spod otwartego pola (odświeżenie albo nieudane dodanie)
+  const zniknela = edytowana !== null && edytowana.index >= lessons.length;
+  useEffect(() => {
+    if (!zniknela) return;
+    if (wpisana.current !== null && wpisana.current.trim() !== edytowana?.nazwa) toast.error(LISTA_ZMIENIONA);
+    onEdit(null);
+  }, [zniknela, edytowana, onEdit]);
+  // Nowe pole zaczyna bez wpisanego tekstu
+  useEffect(() => {
+    wpisana.current = null;
+  }, [edytowana]);
   const onAction = useCallback((akcja: Akcja, i: number, nazwa?: string) => aktualne.current(akcja, i, nazwa), []);
 
   return (
@@ -420,7 +434,7 @@ const Lekcja = memo(function Lekcja({
       <Ptaszek checked={gotowa} label={pokazana} onToggle={() => onAction("zaznacz", i)} />
       <span className="min-w-5 flex-none text-right font-mono text-xs leading-4 text-[#52525b] tabular-nums">{i + 1}</span>
       {edytowana ? (
-        <PoleNazwy etykieta={etykieta} podpowiedz={`Lekcja ${i + 1}`} nazwa={nazwa} onEnd={(akcja, wpisana) => onAction(akcja, i, wpisana)} index={i} />
+        <PoleNazwy etykieta={etykieta} podpowiedz={`Lekcja ${i + 1}`} nazwa={nazwa} onEnd={(akcja, wpisana) => onAction(akcja, i, wpisana)} onType={(tekst) => onAction("pisz", i, tekst)} index={i} />
       ) : (
         <>
           <button
@@ -458,12 +472,14 @@ function PoleNazwy({
   nazwa,
   index,
   onEnd,
+  onType,
 }: {
   etykieta: string;
   podpowiedz: string;
   nazwa: string;
   index: number;
   onEnd: (akcja: "zapisz" | "anuluj", wpisana: string) => void;
+  onType: (tekst: string) => void;
 }) {
   const [wpisana, setWpisana] = useState(nazwa);
   const koniec = (akcja: "zapisz" | "anuluj") => {
@@ -479,7 +495,10 @@ function PoleNazwy({
         placeholder={podpowiedz}
         maxLength={200}
         value={wpisana}
-        onChange={(e) => setWpisana(e.target.value)}
+        onChange={(e) => {
+          setWpisana(e.target.value);
+          onType(e.target.value);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.nativeEvent.isComposing) koniec("zapisz");
         }}

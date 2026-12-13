@@ -165,6 +165,25 @@ describe("useCourseActions", () => {
     expect(akcje.changeCourse.mock.calls[1]).toEqual(["jpt", { kind: "removeLesson", index: 2 }, ""]);
   });
 
+  it("„Ukończ lekcję” w kolejce za „Cofnij” nie przywraca wersji następnym zmianom, a bez „Cofnij” ją podaje", async () => {
+    const { result } = renderHook(() => useCourseActions(DANE));
+    const kosz = { kind: "removeLesson", index: 2 } as const;
+    await act(async () => {
+      void result.current.next(KURSY[0]);
+      void result.current.next(KURSY[0]);
+      void result.current.change(KURSY[0], kosz);
+    });
+    expect(akcje.changeCourse.mock.calls).toEqual([["jpt", kosz, "v2"]]);
+
+    await act(async () => {
+      void opcje().action.onClick();
+      void result.current.next(KURSY[0]);
+      void result.current.change(KURSY[0], kosz);
+    });
+    expect(akcje.completeNext).toHaveBeenCalledTimes(3);
+    expect(akcje.changeCourse.mock.calls[1]).toEqual(["jpt", kosz, ""]);
+  });
+
   it("zmiana zrobiona w trakcie „Cofnij” jest odrzucana, a po nim liczy się znów wersja z ekranu", async () => {
     const { result } = renderHook(() => useCourseActions(DANE));
     await act(async () => void (await result.current.change(KURSY[0], { kind: "removeLesson", index: 0 })));
