@@ -10,8 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { SCORE_COLORS } from "@/features/passwords/entries-table";
-import { score, SCORE_LABELS } from "@/features/passwords/model";
+import { score, SCORE_COLORS, SCORE_LABELS } from "@/features/passwords/model";
 import { ETYKIETA, FERR, FLD, POLE } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { masterPasswordStrength, MASTER_MIN_STRENGTH } from "./strength";
@@ -45,7 +44,7 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
     { tekst: "cyfra i symbol", ok: /\d/.test(haslo) && /[^\p{L}\p{N}]/u.test(haslo) },
   ];
   const dobre = wymagania.every((w) => w.ok) && masterPasswordStrength(haslo) >= MASTER_MIN_STRENGTH;
-  const roznia = powtorz !== "" && powtorz !== haslo;
+  const bladPowtorzenia = powtorz === "" ? proba && "Powtórz hasło." : powtorz !== haslo && "Hasła się różnią.";
   const mozna = dobre && haslo === powtorz && zgoda && !trwa;
   const sila = score(haslo);
 
@@ -59,6 +58,8 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
     const w = await setup(haslo);
     setTrwa(false);
     if (w.ok) toast("Sejf utworzony · hasła i notatki szyfrujemy w tej przeglądarce");
+    // Karta już zniknęła, a w jej miejscu jest odblokowanie
+    else if (w.reason === "exists") toast(w.message);
     else setBlad(w.message);
   }
 
@@ -122,14 +123,14 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
           type="password"
           autoComplete="new-password"
           value={powtorz}
-          aria-invalid={roznia}
-          aria-describedby={`${id}-roznia`}
+          aria-invalid={!!bladPowtorzenia}
+          aria-describedby={`${id}-powtorz-blad`}
           onChange={(e) => setForm({ ...form, powtorz: e.target.value })}
           className={cn(POLE, "font-sans")}
         />
-        {roznia && (
-          <span id={`${id}-roznia`} className={FERR}>
-            Hasła się różnią.
+        {bladPowtorzenia && (
+          <span id={`${id}-powtorz-blad`} role={proba ? "alert" : undefined} className={FERR}>
+            {bladPowtorzenia}
           </span>
         )}
       </div>
@@ -145,11 +146,18 @@ export function VaultSetup({ onCancel }: { onCancel?: () => void }) {
       <label className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-[18px]">
         <Checkbox
           checked={zgoda}
+          aria-invalid={proba && !zgoda}
+          aria-describedby={`${id}-zgoda-blad`}
           onCheckedChange={(v) => setForm({ ...form, zgoda: v === true })}
           className="mt-px border-black/10 shadow-[0_1px_2px_rgba(0,0,0,.05)] data-[state=checked]:border-[#3f7350] data-[state=checked]:bg-[#3f7350]"
         />
         Rozumiem, że zapomnianego hasła głównego nie da się odzyskać.
       </label>
+      {proba && !zgoda && (
+        <span id={`${id}-zgoda-blad`} role="alert" className={cn(FERR, "-mt-1.5")}>
+          Zaznacz, że rozumiesz.
+        </span>
+      )}
       {blad && (
         <p role="alert" className={FERR}>
           {blad}

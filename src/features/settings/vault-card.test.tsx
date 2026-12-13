@@ -171,6 +171,28 @@ describe("VaultCard", () => {
     await waitFor(() => expect(screen.getByTestId("podglad")).toHaveTextContent("tak"), { timeout: 5000 });
   }, 30000);
 
+  it("wyjście z Ustawień zamyka pytanie o hasło główne", async () => {
+    const user = userEvent.setup();
+    zSejfem();
+    getVault.mockResolvedValue({ ...(await getVault()), settings: { lockMin: 5, clearClipboard: true, askOnReveal: true } });
+    const ekran = (mode: "visible" | "hidden") => (
+      <VaultProvider>
+        <Odblokuj haslo={STARE} etykieta="test-odblokuj" />
+        <React.Activity mode={mode}>
+          <VaultCard />
+        </React.Activity>
+      </VaultProvider>
+    );
+    const { rerender } = render(ekran("visible"));
+    await user.click(screen.getByRole("button", { name: "test-odblokuj" }));
+    await screen.findByText("Odblokowany");
+    await user.click(screen.getByRole("switch", { name: "Pytaj o hasło przy podglądzie" }));
+    expect(screen.getByRole("dialog", { name: "Potwierdź hasłem głównym" })).toBeInTheDocument();
+    await act(async () => rerender(ekran("hidden")));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(saveVaultSettings).not.toHaveBeenCalled();
+  }, 30000);
+
   it("bez sejfu: Ustaw sejf", async () => {
     const user = userEvent.setup();
     getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });

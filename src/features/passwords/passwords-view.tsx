@@ -44,7 +44,7 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
   const komunikat = useEntryToast();
   const copy = useSecretClipboard((tekst) => komunikat(tekst, "Skopiowano"));
   const vault = useVault();
-  const { status, decrypt, userId } = vault;
+  const { status, decrypt, userId, cancelReveal } = vault;
   const odblokowany = status === "odblokowany";
 
   // Wpisy zapisane w tym oknie, zanim przyjdą z serwera: bez nich „Edytuj” tuż po zapisie brałby starą wersję.
@@ -84,8 +84,9 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
       setOkno(null);
       zamkniety.current = false;
       otwarty.current = false;
+      cancelReveal();
     },
-    [],
+    [cancelReveal],
   );
   // Nowy numer porzuca otwieranie okna w toku: blokada, wyjście z ekranu albo kolejne kliknięcie
   const otwarcie = useRef(0);

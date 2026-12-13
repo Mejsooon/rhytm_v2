@@ -454,6 +454,36 @@ describe("VaultProvider", () => {
     await expect(widok.result.current.encrypt("x")).rejects.toThrow();
   });
 
+  it.each([
+    ["serwer odmawia, bo sejf jest", () => createVault.mockResolvedValue({ ok: false, message: "Sejf już istnieje." })],
+    ["zginęła odpowiedź", () => createVault.mockRejectedValue(new Error("siec"))],
+  ])("setup: %s → zablokowany, do odblokowania", async (_, ustaw) => {
+    const zSejfem = await getVault();
+    getVault.mockResolvedValueOnce({ ok: true, userId: "u1", vault: null });
+    const widok = await zamontuj();
+    expect(widok.result.current.status).toBe("brak");
+    ustaw();
+    getVault.mockResolvedValue(zSejfem);
+    let wynik: unknown;
+    await act(async () => {
+      wynik = await widok.result.current.setup("bardzo-dobre-haslo-123");
+    });
+    expect(wynik).toEqual({ ok: false, reason: "exists", message: "Sejf już istnieje. Odblokuj go hasłem głównym." });
+    expect(widok.result.current.status).toBe("zablokowany");
+  });
+
+  it("setup: błąd zapisu bez sejfu na serwerze zostawia tworzenie", async () => {
+    getVault.mockResolvedValue({ ok: true, userId: "u1", vault: null });
+    createVault.mockResolvedValue({ ok: false, message: "Nie udało się zapisać." });
+    const widok = await zamontuj();
+    let wynik: unknown;
+    await act(async () => {
+      wynik = await widok.result.current.setup("bardzo-dobre-haslo-123");
+    });
+    expect(wynik).toEqual({ ok: false, message: "Nie udało się zapisać." });
+    expect(widok.result.current.status).toBe("brak");
+  });
+
   it("pierwszy getVault rzuca: status ladowanie, unlock ponawia pobranie", async () => {
     getVault.mockRejectedValueOnce(new Error("siec"));
     const widok = await zamontuj();

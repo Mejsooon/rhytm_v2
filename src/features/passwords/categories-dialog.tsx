@@ -3,6 +3,7 @@
 // Kategorie haseł (CMPasswords AD, A): lista z edycją w wierszu; usunięcie kategorii z hasłami pyta, dokąd je przenieść.
 // Nazwy kategorii nie są tajne, ale po blokadzie nie mogą zostać na ekranie, więc komunikaty idą przez useEntryToast.
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -28,6 +29,7 @@ export function CategoriesDialog({ data, onClose }: { data: PasswordsData; onClo
   // Usuwana kategoria z hasłami i wybrany nowy dom dla nich
   const [przenosiny, setPrzenosiny] = useState<{ category: Category; to: string } | null>(null);
   const [pending, setPending] = useState(false);
+  const router = useRouter();
   const komunikat = useEntryToast();
   const wToku = useRef(new Set<string>());
 
@@ -62,7 +64,9 @@ export function CategoriesDialog({ data, onClose }: { data: PasswordsData; onClo
     // Po udanym usunięciu wiersz zaraz zniknie, więc zostaje zablokowany do „Cofnij”
     if (!w?.ok) {
       wToku.current.delete(c.id);
-      return void toast.error(w?.message ?? BLAD_ZAPISU);
+      toast.error(w?.message ?? BLAD_ZAPISU);
+      // Np. hasło dodane w innej karcie: świeża lista pokaże, że trzeba wybrać, dokąd je przenieść
+      return router.refresh();
     }
     setPrzenosiny(null);
     const { undo } = w;

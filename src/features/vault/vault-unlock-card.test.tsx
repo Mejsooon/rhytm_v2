@@ -65,7 +65,19 @@ it("liczba wpisów i czas blokady z Ustawień; puste pole nie pyta sejfu", async
 it("menedżer haseł: hasło główne pod osobną nazwą, nie pod kontem", async () => {
   await pokaz();
   expect(pole()).toHaveAttribute("autocomplete", "current-password");
-  expect(pole().closest("form")!.querySelector('input[autocomplete="username"]')).toHaveValue("Sejf rhytm (hasło główne)");
+  const uzytkownik = pole().closest("form")!.querySelector('input[autocomplete="username"]');
+  expect(uzytkownik).toHaveValue("Sejf rhytm (hasło główne)");
+  expect(uzytkownik).toHaveAttribute("readonly");
+  expect(uzytkownik).toHaveAttribute("hidden");
+  expect(uzytkownik).toHaveAttribute("aria-hidden", "true");
+  expect(uzytkownik).toHaveAttribute("tabindex", "-1");
+});
+
+it("wysłanie chowa odsłonięte hasło", async () => {
+  await pokaz();
+  fireEvent.click(screen.getByRole("button", { name: "Pokaż hasło" }));
+  await sprobuj("zle");
+  expect(pole()).toHaveAttribute("type", "password");
 });
 
 it("dobre hasło: pole puste, komunikat z czasem blokady", async () => {

@@ -20,8 +20,8 @@ import {
 } from "./crypto";
 
 // reason tylko przy haśle głównym: „wrong” = złe hasło (próba policzona), „blocked” = 5 minut przerwy po błędnych próbach;
-// brak reason = każdy inny błąd (sieć, sejf zablokowany w trakcie)
-type Porazka = { ok: false; message: string; reason?: "wrong" | "blocked" };
+// „exists” tylko przy tworzeniu = sejf już jest i czeka na odblokowanie; brak reason = każdy inny błąd (sieć, sejf zablokowany w trakcie)
+type Porazka = { ok: false; message: string; reason?: "wrong" | "blocked" | "exists" };
 export type Wynik = { ok: true } | Porazka;
 
 export type VaultState = {
@@ -41,6 +41,8 @@ export type VaultState = {
   saveSettings(patch: Partial<VaultSettings>): Promise<Wynik>;
   // Przy włączonym „Pytaj o hasło przy podglądzie” otwiera okno; false = anulowano albo sejf się zablokował
   confirmReveal(): Promise<boolean>;
+  // Zamyka to okno jak „Anuluj”; leży nad trasą, więc ekran woła to przy wyjściu, żeby wpisane hasło główne nie zostało
+  cancelReveal(): void;
   userId: string | null;
   attempts: Attempts;
   // Pierwsze wczytanie się nie udało (status zostaje „ladowanie”)
@@ -246,6 +248,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       if (masterPasswordStrength(password) < MASTER_MIN_STRENGTH) return { ok: false, message: ZA_SLABE };
       if (!webCryptoAvailable()) return { ok: false, message: BLAD_SEJFU };
       const epoka = epokaRef.current;
+      let blad = BLAD_SEJFU;
       try {
         if (!zaladowanoRef.current) {
           const zaladowano = await odswiez();
@@ -256,19 +259,25 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
         if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
         const res = await createVault(material);
         if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
-        if (!res.ok) return { ok: false, message: res.message };
-        keyRef.current = key;
-        generationRef.current = res.generation;
-        setGeneration(res.generation);
-        deadlineRef.current = Date.now() + blokadaMsRef.current;
-        setRemainingMs(blokadaMsRef.current);
-        setStatus("odblokowany");
-        // Doczytujemy created_at i updated_at (do późniejszej zmiany hasła); błąd nie cofa założonego sejfu
-        await odswiez();
-        return { ok: true };
-      } catch {
-        return { ok: false, message: BLAD_SEJFU };
-      }
+        if (res.ok) {
+          keyRef.current = key;
+          generationRef.current = res.generation;
+          setGeneration(res.generation);
+          deadlineRef.current = Date.now() + blokadaMsRef.current;
+          setRemainingMs(blokadaMsRef.current);
+          setStatus("odblokowany");
+          // Doczytujemy created_at i updated_at (do późniejszej zmiany hasła); błąd nie cofa założonego sejfu
+          await odswiez();
+          return { ok: true };
+        }
+        blad = res.message;
+      } catch {}
+      if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
+      // Sejf mógł powstać w innej karcie albo zginęła sama odpowiedź: wtedy trzeba go odblokować, a nie tworzyć
+      await odswiez();
+      if (epoka !== epokaRef.current) return { ok: false, message: ZABLOKOWANO };
+      if (materialRef.current) return { ok: false, reason: "exists", message: "Sejf już istnieje. Odblokuj go hasłem głównym." };
+      return { ok: false, message: blad };
     },
     [odswiez],
   );
@@ -486,6 +495,8 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     });
   }, [settings.askOnReveal, odpowiedz]);
 
+  const cancelReveal = React.useCallback(() => odpowiedz(false), [odpowiedz]);
+
   const sprawdzHaslo = React.useCallback(
     async (password: string): Promise<Wynik> => {
       const res = await sprobuj((m) => unwrapDataKey(password, m));
@@ -511,6 +522,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       settings,
       saveSettings,
       confirmReveal,
+      cancelReveal,
       userId,
       attempts,
       loadFailed,
@@ -521,7 +533,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       takeDraftLoss,
       idleLock,
     }),
-    [status, generation, createdAt, remainingMs, setup, unlock, lock, encrypt, decrypt, changePassword, reset, onStaleGeneration, settings, saveSettings, confirmReveal, userId, attempts, loadFailed, retry, saveDraft, readDraft, takeDraftLoss],
+    [status, generation, createdAt, remainingMs, setup, unlock, lock, encrypt, decrypt, changePassword, reset, onStaleGeneration, settings, saveSettings, confirmReveal, cancelReveal, userId, attempts, loadFailed, retry, saveDraft, readDraft, takeDraftLoss],
   );
 
   return (

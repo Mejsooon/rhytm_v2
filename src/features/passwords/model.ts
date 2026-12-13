@@ -37,6 +37,8 @@ export type Check = { state: "none" | "broken" | "ok"; score: Score; length: num
 export type Issue = "weak" | "reuse" | "old" | "notfa";
 export type Problem = "missing" | "broken" | "weak" | "reuse" | "old";
 export const SCORE_LABELS = ["brak", "słabe", "średnie", "dobre", "mocne"] as const;
+// Czerwień i pomarańcz tylko dla problemów, zieleń dla bezpiecznego
+export const SCORE_COLORS = ["#e4e4e7", "#b42318", "#c2410c", "#93bb9e", "#3f7350"] as const;
 
 // Długość w znakach, nie w jednostkach UTF-16: emoji liczy się raz
 export function score(pw: string): Score {

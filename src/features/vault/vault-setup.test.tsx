@@ -31,7 +31,12 @@ it("menedżer haseł: nowe hasło pod osobną nazwą, nie pod kontem", () => {
     expect(p).toHaveAttribute("type", "password");
     expect(p).toHaveAttribute("autocomplete", "new-password");
   }
-  expect(haslo().closest("form")!.querySelector('input[autocomplete="username"]')).toHaveValue("Sejf rhytm (hasło główne)");
+  const uzytkownik = haslo().closest("form")!.querySelector('input[autocomplete="username"]');
+  expect(uzytkownik).toHaveValue("Sejf rhytm (hasło główne)");
+  expect(uzytkownik).toHaveAttribute("readonly");
+  expect(uzytkownik).toHaveAttribute("hidden");
+  expect(uzytkownik).toHaveAttribute("aria-hidden", "true");
+  expect(uzytkownik).toHaveAttribute("tabindex", "-1");
 });
 
 it.each([
@@ -51,9 +56,15 @@ it.each([
 
 it("bez zgody albo z innym powtórzeniem nie tworzy sejfu", async () => {
   render(<VaultSetup />);
+  wpisz(DOBRE, "");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await wyslij();
+  expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Powtórz hasło.", "Zaznacz, że rozumiesz."]);
   wpisz(DOBRE);
   await wyslij();
+  expect(screen.getByRole("alert")).toHaveTextContent("Zaznacz, że rozumiesz.");
   fireEvent.click(screen.getByRole("checkbox"));
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   wpisz(DOBRE, `${DOBRE}x`);
   expect(screen.getByText("Hasła się różnią.")).toBeInTheDocument();
   await wyslij();
@@ -82,6 +93,15 @@ it("błąd tworzenia: komunikat zamiast sukcesu", async () => {
   await wyslij();
   expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się połączyć z sejfem. Spróbuj ponownie.");
   expect(toast).not.toHaveBeenCalled();
+});
+
+it("sejf powstał gdzie indziej: komunikat w toaście, bo karta znika", async () => {
+  vault.setup.mockResolvedValue({ ok: false, reason: "exists", message: "Sejf już istnieje. Odblokuj go hasłem głównym." });
+  render(<VaultSetup />);
+  wpisz(DOBRE);
+  fireEvent.click(screen.getByRole("checkbox"));
+  await wyslij();
+  expect(toast).toHaveBeenCalledExactlyOnceWith("Sejf już istnieje. Odblokuj go hasłem głównym.");
 });
 
 it("wyjście z ekranu czyści pola i zgodę", async () => {

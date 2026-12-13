@@ -60,6 +60,7 @@ export function VaultUnlockCard({ count }: { count?: number }) {
     if (trwa) return;
     if (haslo === "") return setBlad("Wpisz hasło główne.");
     setHaslo("");
+    setWidac(false);
     setBlad(null);
     setTrwa(true);
     const w = await unlock(haslo);

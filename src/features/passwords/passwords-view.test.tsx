@@ -17,6 +17,7 @@ const { router, toast, akcje, vault } = vi.hoisted(() => ({
     idleLock: { current: false },
     loadFailed: false,
     retry: vi.fn(),
+    cancelReveal: vi.fn(),
     saveDraft: vi.fn(),
     readDraft: vi.fn(),
     takeDraftLoss: vi.fn(),
@@ -243,6 +244,7 @@ describe("podgląd i kopiowanie", () => {
     await pokazane("Gh_42!xTr8w-Lp");
     await skopiowane("Gh_42!xTr8w-Lp");
     expect(document.body.innerHTML).not.toContain("Gh_42!xTr8w-Lp");
+    expect(tresc()).not.toContain("Gh_42!xTr8w-Lp");
     expect(schowek).not.toHaveBeenCalled();
     expect(readAccessLog("u1", "gh")).toEqual([]);
   });

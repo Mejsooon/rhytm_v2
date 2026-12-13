@@ -23,9 +23,8 @@ import { cn } from "@/lib/utils";
 import { logAccess } from "./access-log";
 import type { Fingerprint } from "./analysis";
 import { CategoryField, focusUnsavedCategory, ID_NOWA_KATEGORIA } from "./category-field";
-import { SCORE_COLORS } from "./entries-table";
 import { generatePassword } from "./generator";
-import { score, SCORE_LABELS, type Check, type Entry, type PasswordsData } from "./model";
+import { score, SCORE_COLORS, SCORE_LABELS, type Check, type Entry, type PasswordsData } from "./model";
 import type { useEntryToast } from "./use-entry-toast";
 
 export type PasswordForm = { service: string; login: string; url: string; password: string; note: string; categoryId: string; tfa: boolean };

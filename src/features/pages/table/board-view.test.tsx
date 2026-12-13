@@ -83,6 +83,26 @@ describe("Tablica (kanban)", () => {
     }));
   });
 
+  it("pole Sekret nie zostawia na karcie żadnego śladu", () => {
+    const tekstKarty = (b: LoadedBlock) => {
+      const { unmount } = render(<PageTable block={b} today={TODAY} templateKey="projects" />);
+      const k = kartaTablicy("Projekt z baz danych");
+      const wynik = [k.textContent, k.querySelectorAll("*").length];
+      unmount();
+      return wynik;
+    };
+    const b = blok("projects", PROJECTS.slice(0, 1));
+    const bez = tekstKarty(b);
+    const sekret = { v: 1, g: 1, iv: btoa("i".repeat(12)), ct: btoa("szyfrogram".repeat(3)) };
+    expect(
+      tekstKarty({
+        ...b,
+        fields: [...b.fields, { id: "f-sekret", name: "Tajne pole", type: "secret", config: {}, position: 99, isTitle: false }],
+        rows: b.rows.map((r) => ({ ...r, values: { ...r.values, "f-sekret": sekret } })),
+      }),
+    ).toEqual(bez);
+  });
+
   it("kolumny według pola tablicy szablonu: wszystkie opcje w kolejności pola, także puste; bez tabeli", () => {
     render(<PageTable block={blok("projects", PROJECTS)} today={TODAY} templateKey="projects" />);
     expect(kolumny()).toEqual(["W toku", "Do zrobienia", "Wstrzymane", "Zrobione"]);

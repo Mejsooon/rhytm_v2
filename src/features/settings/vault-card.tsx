@@ -153,8 +153,11 @@ const WIERSZ = "flex flex-wrap items-center justify-between gap-3 border-t borde
 
 // „Blokada i schowek”: każda zmiana zapisuje się od razu na koncie
 function Blokada() {
-  const { settings = DOMYSLNE_USTAWIENIA, saveSettings, status, confirmReveal } = useVault();
+  const { settings = DOMYSLNE_USTAWIENIA, saveSettings, status, confirmReveal, cancelReveal } = useVault();
   const [komunikat, setKomunikat] = React.useState("Zmiany zapisują się od razu.");
+
+  // Okno z pytaniem leży nad trasą, więc przy wyjściu z ekranu zamykamy je sami
+  React.useLayoutEffect(() => cancelReveal, [cancelReveal]);
 
   async function zapisz(patch: Partial<VaultSettings>, ok = "Zapisano") {
     const wynik = await saveSettings(patch);

@@ -97,6 +97,6 @@ describe("undoDeleteCategory", () => {
 
   it("nazwa zajęta w międzyczasie ma własny komunikat", async () => {
     rpc.mockResolvedValue(blad("category_taken"));
-    expect(await undoDeleteCategory(UNDO)).toEqual({ ok: false, message: "Nie można cofnąć: kategoria „Studia” już jest." });
+    expect(await undoDeleteCategory(UNDO)).toEqual({ ok: false, message: "Nie można cofnąć: taka kategoria już jest." });
   });
 });

@@ -85,6 +85,35 @@ describe("Kategorie", () => {
     expect(teksty()).toEqual(["Usunięto kategorię „Praca” · 2 hasła w „Bankowość”"]);
   });
 
+  it("„Cofnij” dodania usuwa nową kategorię, a zmiany nazwy przywraca poprzednią", async () => {
+    const user = userEvent.setup();
+    pokaz();
+    await user.click(przycisk("Nowa kategoria"));
+    await user.type(screen.getByRole("textbox", { name: "Nowa kategoria" }), "Bankowość{Enter}");
+    expect(teksty()).toEqual(["Dodano kategorię „Bankowość”"]);
+    await act(() => toast.mock.lastCall![1].action.onClick());
+    expect(akcje.deleteCategory).toHaveBeenCalledExactlyOnceWith("nowa", null);
+
+    akcje.saveCategory.mockResolvedValue({ ok: true, id: "puste", before: { id: "puste", name: "Puste" } });
+    await user.click(przycisk("Edytuj kategorię: Puste"));
+    const nazwa = screen.getByRole("textbox", { name: "Nazwa kategorii" });
+    await user.clear(nazwa);
+    await user.type(nazwa, "Pełne{Enter}");
+    expect(akcje.saveCategory).toHaveBeenLastCalledWith({ id: "puste", name: "Pełne" });
+    expect(teksty().at(-1)).toBe("Zapisano kategorię „Pełne”");
+    await act(() => toast.mock.lastCall![1].action.onClick());
+    expect(akcje.saveCategory).toHaveBeenLastCalledWith({ id: "puste", name: "Puste" });
+  });
+
+  it("nieudane usunięcie: błąd i świeże dane", async () => {
+    akcje.deleteCategory.mockResolvedValue({ ok: false, message: "Ta kategoria ma hasła. Wybierz, dokąd je przenieść." });
+    const user = userEvent.setup();
+    pokaz();
+    await user.click(przycisk("Usuń kategorię: Puste"));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Ta kategoria ma hasła. Wybierz, dokąd je przenieść.");
+    expect(router.refresh).toHaveBeenCalledOnce();
+  });
+
   it("powtórzona nazwa zostaje w formularzu, a jedyna kategoria nie ma kosza", async () => {
     const user = userEvent.setup();
     const { unmount } = pokaz();

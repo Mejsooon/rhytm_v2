@@ -215,6 +215,8 @@ describe("jawny tekst w polu i w DOM", () => {
     await screen.findByText(/^siła: \S+ · 13 zn\.$/);
     const jawny = new RegExp(`${STARE}|Kanapa2024!|tajna notatka`);
     expect(document.body.innerHTML).not.toMatch(jawny);
+    // Odsłonięte hasło ma każdy znak w osobnym <span>, więc samo innerHTML by go nie znalazło
+    expect(document.body.textContent).not.toMatch(jawny);
     await klik("Pokaż hasło");
     await klik("Pokaż notatkę");
     await waitFor(() => expect(document.body).toHaveTextContent(STARE));
@@ -645,6 +647,18 @@ describe("szkic", () => {
     await klik("Potwierdź");
     await screen.findByRole("heading", { name: "Dodaj hasło" });
     expect(pole("Hasło")).toHaveValue(NOWE);
+  });
+
+  it("wyjście z ekranu zamyka pytanie o hasło główne razem z wpisanym hasłem i niczego nie odsłania", async () => {
+    sejf.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: { ...DOMYSLNE_USTAWIENIA, askOnReveal: true }, vault: { ...material, generation: 1, created_at: "", updated_at: "w1" } });
+    const { przelacz } = await pokaz();
+    await klik("Pokaż hasło");
+    await wpisz("Hasło główne", "Haslo-glowne-123");
+    await przelacz("hidden");
+    expect(screen.queryByLabelText("Hasło główne")).not.toBeInTheDocument();
+    await przelacz("visible");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toContain(STARE);
   });
 
   it("powrót na ekran bez „Pytaj o hasło” od razu otwiera okno", async () => {

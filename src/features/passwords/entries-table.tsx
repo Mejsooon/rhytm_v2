@@ -16,6 +16,7 @@ import {
   issuesOf,
   problemOf,
   repeatedPrints,
+  SCORE_COLORS,
   SCORE_LABELS,
   type Check,
   type Entry,
@@ -26,8 +27,6 @@ import {
 
 export type Filter = { tab: string | null; issue: Issue | null; q: string };
 
-// Siła 0–4: czerwień i pomarańcz tylko dla problemów, zieleń dla bezpiecznego
-export const SCORE_COLORS = ["#e4e4e7", "#b42318", "#c2410c", "#93bb9e", "#3f7350"] as const;
 // .pw-in: inicjały serwisu
 export const INICJALY = "grid size-6 flex-none place-items-center rounded-md border border-black/[.07] bg-[#f4f4f5] text-[10.5px] font-semibold text-[#18181b]";
 

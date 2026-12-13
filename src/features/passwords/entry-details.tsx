@@ -16,8 +16,8 @@ import { ETYKIETA, FLD } from "@/features/sport/sport-dialog";
 import { useVault } from "@/features/vault/vault-provider";
 import { cn } from "@/lib/utils";
 import { accessTime, readAccessLog, type AccessEvent } from "./access-log";
-import { INICJALY, SCORE_COLORS } from "./entries-table";
-import { initials, issuesOf, problemOf, safeHref, SCORE_LABELS, type Check, type Entry, type PasswordsData, type Problem } from "./model";
+import { INICJALY } from "./entries-table";
+import { initials, issuesOf, problemOf, safeHref, SCORE_COLORS, SCORE_LABELS, type Check, type Entry, type PasswordsData, type Problem } from "./model";
 
 const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs";
 const NAGLOWEK = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";

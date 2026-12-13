@@ -97,8 +97,8 @@ export async function undoDeleteCategory(undo: Json): Promise<ActionResult> {
   if (!parsed.success) return { ok: false, message: BLAD_ZAPISU };
   const { error } = await supabase.rpc("undo_delete_password_category", { p_undo: undo });
   if (error) {
-    // Nazwa zajęta w międzyczasie
-    if (error.message === "category_taken") return { ok: false, message: `Nie można cofnąć: kategoria „${parsed.data.option.label}” już jest.` };
+    // Bez nazwy, bo ten komunikat może zostać na ekranie po blokadzie sejfu
+    if (error.message === "category_taken") return { ok: false, message: "Nie można cofnąć: taka kategoria już jest." };
     return { ok: false, message: KOMUNIKATY[error.message] ?? BLAD_ZAPISU };
   }
   odswiez();
