@@ -20,6 +20,7 @@ import { VaultUnlockCard } from "@/features/vault/vault-unlock-card";
 import { cn } from "@/lib/utils";
 import { logAccess } from "./access-log";
 import { analyze, createFingerprint, type Fingerprint } from "./analysis";
+import { CategoriesDialog } from "./categories-dialog";
 import { EntriesTable, type Filter } from "./entries-table";
 import { EntryDetails } from "./entry-details";
 import { generatePassword } from "./generator";
@@ -362,6 +363,8 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
           }}
         />
       )}
+
+      {odblokowany && okno?.kind === "categories" && <CategoriesDialog data={data} onClose={() => setOkno(null)} />}
 
       {ustawianie && (
         <>
