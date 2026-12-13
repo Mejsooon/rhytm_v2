@@ -40,6 +40,9 @@ export type BlockItem = {
 };
 // days: 1 = pn … 7 = nd
 export type SeriesPlan = { days: number[]; startMin: number };
+// day: dzień w serii, date: dzień, na którym wystąpienie naprawdę wypada (inny po przeniesieniu)
+// settled: ma decyzję albo już się zaczęło, więc zostaje przy każdej zmianie; foreign: liczba zadań spoza projektu
+export type SeriesDay = { blockId: string; day: IsoDate; date: IsoDate; settled: boolean; foreign: number };
 export type Project = {
   id: string;
   title: string;
@@ -65,6 +68,9 @@ export type Project = {
   milestones: Milestone[];
   tasks: Task[];
   future: BlockItem[];
+  // wystąpienia wszystkich bloków `series`, też dawnych, z day albo date od dziś i bez limitu dni:
+  // tylko rozliczone, zaczęte albo z zadaniem spoza projektu
+  seriesDays: SeriesDay[];
   doneWeek: { title: string; date: IsoDate; startMin: number; endMin: number }[];
   // 6 tygodni rosnąco, minuty; ostatni = bieżący
   weeks: { from: IsoDate; done: number }[];
@@ -98,7 +104,7 @@ export const DNI = ["", "pn.", "wt.", "śr.", "czw.", "pt.", "sob.", "nd."];
 const suma = (n: number[]) => n.reduce((a, b) => a + b, 0);
 const dniOd = (od: IsoDate, data: IsoDate) => Math.round((Date.parse(data) - Date.parse(od)) / 86_400_000);
 const pozniejszy = (a: IsoDate | null, b: IsoDate | null) => ((a ?? "") > (b ?? "") ? a : b);
-const dm = (d: IsoDate) => formatDatePl(d).slice(0, 5);
+export const dm = (d: IsoDate) => formatDatePl(d).slice(0, 5);
 const dni = (n: number) => plPlural(n, "dzień", "dni", "dni");
 const zadan = (n: number) => plPlural(n, "zadanie", "zadania", "zadań");
 const zostalo = (n: number) => `${plPlural(n, "zostało", "zostały", "zostało").split(" ")[1]} ${n}`;
@@ -221,7 +227,7 @@ export function milestoneState(
 }
 
 // Krótka nazwa kamienia z makiety: pierwsze słowo
-export const milestoneShort = (m: Milestone) => m.name.trim().split(/\s+/)[0];
+export const milestoneShort = (m: Pick<Milestone, "name">) => m.name.trim().split(/\s+/)[0];
 
 export function planFor(p: Project, weekFrom: IsoDate): number | null {
   const plan = p.planHistory.filter((x) => x.from <= weekFrom).at(-1);

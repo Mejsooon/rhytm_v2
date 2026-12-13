@@ -1,12 +1,31 @@
 // Dane testowe Projektów z makiet CMProjects i CMProject (dziś = wtorek 17.11.2026, 16:20).
 // Wspólne dla testów reguł i ekranów oraz stron podglądowych.
-import { addDays } from "@/features/calendar/view-range";
+import { addDays, weekdayOf } from "@/features/calendar/view-range";
+import type { BusySlot } from "@/features/learn/course-model";
 import type { Area, Project, ProjectsData, Task } from "./model";
 
 export const DZIS = "2026-11-17";
 
 // AR z makiety; id = nazwa
 export const OBSZARY: Area[] = ["Studia", "Własne", "Klient", "Praca"].map((name) => ({ id: name, name }));
+
+// BUSY z makiety: dzień (0 = pn), od, do, tytuł; powtórzone przez 14 dni od dziś
+export const ZAJETE: BusySlot[] = Array.from({ length: 14 }, (_, i) => addDays(DZIS, i)).flatMap((day) =>
+  (
+    [
+      [0, 8, 10, "Matematyka — ćwiczenia"], [0, 13, 15, "Systemy operacyjne"], [0, 17, 18.5, "Siłownia — plecy"],
+      [0, 19, 20.5, "Bazy danych — projekt"], [1, 7, 7.5, "Poranna rutyna"], [1, 10, 12.5, "rhytm — kod"],
+      [1, 13, 14.5, "Wykład — Systemy operacyjne"], [1, 16, 17, "Bieg 10 km"], [1, 18.5, 20, "Nauka do kolokwium"],
+      [1, 21.5, 22, "Czytanie"], [2, 7, 7.5, "Poranna rutyna"], [2, 9, 11, "rhytm — kod"], [2, 12, 13.5, "Bazy danych — wykład"],
+      [2, 15, 17, "Framer — strona klienta"], [2, 18.5, 20, "Siłownia — nogi"], [3, 7, 7.75, "Bieg regeneracyjny 6 km"],
+      [3, 10, 12, "Wykład — Matematyka"], [3, 14, 16, "Nauka C#"], [3, 19, 20, "Sprzątanie"], [4, 9, 12, "rhytm — kod"],
+      [4, 13, 15, "Framer — strona klienta"], [4, 17, 18.5, "Siłownia — klatka"], [5, 9, 10.5, "Długi bieg 15 km"],
+      [5, 12, 13, "Zakupy"], [5, 14, 16, "rhytm — landing"], [6, 19, 19.5, "Planowanie tygodnia"], [6, 20, 21, "Czytanie"],
+    ] as const
+  )
+    .filter(([dzien]) => dzien + 1 === weekdayOf(day))
+    .map(([, od, koniec, title]) => ({ day, startMin: od * 60, endMin: koniec * 60, title })),
+);
 
 export const zadanie = (o: Partial<Task> = {}): Task => ({
   id: "z",
@@ -49,6 +68,7 @@ export const projekt = (o: Partial<Project> = {}): Project => ({
   milestones: [],
   tasks: [],
   future: [],
+  seriesDays: [],
   doneWeek: [],
   weeks: tygodnie(),
   log: [],
