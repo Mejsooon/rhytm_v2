@@ -41,10 +41,10 @@ select is((select b.content from public.page_blocks as b where b.id = current_se
   'blok tabeli z pustymi ustawieniami');
 select is((select array_agg(f.name || ':' || f.type order by f.position) from public.page_fields as f
   where f.block_id = current_setting('test.sys_block')::uuid),
-  array['Serwis:text', 'Login:text', 'Hasło:secret', 'URL:url', 'Kategoria:select', 'Notatka:secret'],
-  '6 stałych kolumn w kolejności');
+  array['Serwis:text', 'Login:text', 'Hasło:secret', 'URL:url', 'Kategoria:select', 'Notatka:secret', 'Zmienione:date', '2FA:checkbox'],
+  '8 stałych kolumn w kolejności');
 select is((select array_agg(f.position order by f.position) from public.page_fields as f
-  where f.block_id = current_setting('test.sys_block')::uuid), array[0, 1, 2, 3, 4, 5], 'pozycje 0–5');
+  where f.block_id = current_setting('test.sys_block')::uuid), array[0, 1, 2, 3, 4, 5, 6, 7], 'pozycje 0–7');
 select is((select f.name from public.page_fields as f where f.block_id = current_setting('test.sys_block')::uuid and f.is_title),
   'Serwis', 'tytułem jest Serwis');
 select is((select f.config from public.page_fields as f where f.block_id = current_setting('test.sys_block')::uuid and f.name = 'Serwis'),
