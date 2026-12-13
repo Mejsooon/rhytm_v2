@@ -101,7 +101,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
         <b className="mb-1 font-mono text-[10.5px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">{r.k}</b>
         {r.tip.rows.map((x, i) => (
           <span key={i} className="flex items-baseline justify-between gap-5 py-0.5">
-            <span className="whitespace-nowrap text-[#a1a1aa]">{x.k}</span>
+            <span className="max-w-[180px] flex-none truncate text-[#a1a1aa]">{x.k}</span>
             <em className="text-right font-medium text-[#fafafa] not-italic tabular-nums">{x.v}</em>
           </span>
         ))}

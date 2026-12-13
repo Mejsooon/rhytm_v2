@@ -104,7 +104,7 @@ export const PROJECT_COLORS = [
 export const DNI = ["", "pn.", "wt.", "śr.", "czw.", "pt.", "sob.", "nd."];
 
 const suma = (n: number[]) => n.reduce((a, b) => a + b, 0);
-const dniOd = (od: IsoDate, data: IsoDate) => Math.round((Date.parse(data) - Date.parse(od)) / 86_400_000);
+export const dniOd = (od: IsoDate, data: IsoDate) => Math.round((Date.parse(data) - Date.parse(od)) / 86_400_000);
 const pozniejszy = (a: IsoDate | null, b: IsoDate | null) => ((a ?? "") > (b ?? "") ? a : b);
 export const dm = (d: IsoDate) => formatDatePl(d).slice(0, 5);
 const dni = (n: number) => plPlural(n, "dzień", "dni", "dni");
