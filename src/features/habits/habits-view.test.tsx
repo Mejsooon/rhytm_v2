@@ -189,12 +189,22 @@ describe("nawyk ilościowy", () => {
 
   it("odhaczony dzień czytania przyjmuje więcej minut niż cel i poprawkę z powrotem na cel", async () => {
     pokaz(dane({ habits: [nawyk("c", "Książka", { goalQty: 20, goalUnit: "min" })], checks: [{ habitId: "c", date: "2026-11-16" }] }));
-    for (const ile of [45, 20]) {
-      await userEvent.click(dzien("Książka", "pon. 16.11"));
-      await userEvent.clear(screen.getByLabelText("Zrobiona ilość"));
-      await userEvent.type(screen.getByLabelText("Zrobiona ilość"), `${ile}{Enter}`);
-      expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("c", "2026-11-16", ile);
-    }
+    await userEvent.click(dzien("Książka", "pon. 16.11"));
+    await userEvent.clear(screen.getByLabelText("Zrobiona ilość"));
+    await userEvent.type(screen.getByLabelText("Zrobiona ilość"), "45{Enter}");
+    expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("c", "2026-11-16", 45);
+    await userEvent.click(dzien("Książka", "pon. 16.11"));
+    await userEvent.click(screen.getByRole("button", { name: "Cały cel" }));
+    expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("c", "2026-11-16", 20);
+  });
+
+  it("„Zapisz” bez zmiany ilości w odhaczonym dniu tylko zamyka okienko", async () => {
+    pokaz(dane({ habits: [nawyk("c", "Książka", { goalQty: 20, goalUnit: "min" })], checks: [{ habitId: "c", date: "2026-11-16" }] }));
+    await userEvent.click(dzien("Książka", "pon. 16.11"));
+    await userEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(screen.queryByLabelText("Zrobiona ilość")).toBeNull();
+    expect(akcje.setHabitProgress).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it("ilość zapisana na osi od razu jest w tabeli", async () => {
@@ -291,6 +301,14 @@ describe("menu wiersza i okna", () => {
       expect.objectContaining({ name: "Czytanie 20 min", icon: "book", goal: { qty: 20, unit: "min" }, countsReading: true, remindAt: "21:30" }),
     );
     expect(router.replace).toHaveBeenCalledWith("/nawyki");
+  });
+
+  it("podpowiedź „Czytanie 20 min” z pustego stanu otwiera okno z celem 20 min i włączonym przełącznikiem", async () => {
+    pokaz(dane({ habits: [], checks: [] }));
+    await userEvent.click(screen.getByRole("button", { name: "Czytanie 20 min" }));
+    expect(screen.getByLabelText("Ilość")).toHaveValue("20");
+    expect(screen.getByLabelText("Jednostka")).toHaveValue("min");
+    expect(screen.getByRole("switch", { name: "Licz jako czytanie" })).toBeChecked();
   });
 
   it("zakres zmienia okres średniego snu", async () => {
