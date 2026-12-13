@@ -779,6 +779,7 @@ declare
   v_before jsonb := '[]'::jsonb;
   v_blocks_created uuid[] := '{}';
   v_block public.blocks%rowtype;
+  v_category uuid;
   v_start timestamp;
   v_until date;
   v_source jsonb;
@@ -910,9 +911,11 @@ begin
       v_until := (v_item ->> 'until')::date;
       -- Termin przed pierwszym wystąpieniem: nie ma czego zakładać
       continue when v_until < v_start::date;
+      -- Osobnym poleceniem: RLS nie widzi kategorii założonej w trakcie tego samego insertu
+      v_category := public.project_category();
       insert into public.blocks (user_id, title, category_id, start_local, duration_min, timezone, recurrence, remind)
       values (
-        auth.uid(), left(v_title, 120), public.project_category(), v_start, (v_item ->> 'duration_min')::int,
+        auth.uid(), left(v_title, 120), v_category, v_start, (v_item ->> 'duration_min')::int,
         v_item ->> 'timezone',
         jsonb_build_object('freq', 'custom', 'byWeekday', v_item -> 'days')
           || case when v_until is null then '{}'::jsonb else jsonb_build_object('until', v_item ->> 'until') end,
@@ -962,9 +965,10 @@ begin
 
     elsif v_item ->> 'op' = 'add' then
       v_start := (v_item ->> 'start_local')::timestamp;
+      v_category := public.project_category();
       insert into public.blocks (user_id, title, category_id, start_local, duration_min, timezone, remind)
       values (
-        auth.uid(), left(v_title, 120), public.project_category(), v_start, (v_item ->> 'duration_min')::int,
+        auth.uid(), left(v_title, 120), v_category, v_start, (v_item ->> 'duration_min')::int,
         v_item ->> 'timezone', true
       )
       returning id into v_new_id;
