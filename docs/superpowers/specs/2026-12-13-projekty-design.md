@@ -48,7 +48,7 @@ Tylko dokłada; stary kod działa po niej bez zmian. Tabele mają `user_id`, RLS
 ## Przejęcie dotychczasowych projektów
 
 1. Tak jak w Nauce: raz, przy pierwszym wejściu do aplikacji, pod blokadą, każda wartość czyszczona osobno (nazwa dłuższa niż limit zostaje cała, skraca się tylko tytuł bloku), błąd nie blokuje aplikacji i próba się powtarza. `source_row_id` pilnuje, żeby nic nie weszło dwa razy.
-2. Statusy: „W toku” → W toku, „Do zrobienia” → Planowany, „Wstrzymane” → Wstrzymany, „Zrobione” → Zrobiony. Nieznany status → Planowany. Zmienioną nazwę kolumny statusu i obszaru rozpoznajemy po jedynej kolumnie tego typu.
+2. Statusy: „W toku” → W toku, „Do zrobienia” → Planowany, „Wstrzymane” → Wstrzymany, „Zrobione” → Zrobiony. Nieznany status → Planowany. Zmienioną nazwę kolumny statusu, obszaru, terminu i repo rozpoznajemy po jedynej kolumnie tego typu.
 3. **Obszary:** na start Studia, Własne, Klient, Praca, a do tego każda inna opcja użyta w starej tabeli (nazwa skrócona do 30 znaków, powtórzenia scalone, „Wszystkie” zmienione na „Wszystkie (obszar)”). Brak obszaru → „Własne”.
 4. Termin i repo przechodzą bez zmian; repo, które nie pasuje do walidacji okna, zostaje zapisane i nie blokuje późniejszej edycji innych pól.
 5. Projekt „W toku” dostaje `resumed_on` = dzień przejęcia, więc po dopisaniu zadań jest przez tydzień „Za wcześnie”, a nie od razu „Zagrożony”; do tego czasu ma „—”. Zrobione nie mają daty oddania, więc nie wchodzą do „Oddane w roku”.
