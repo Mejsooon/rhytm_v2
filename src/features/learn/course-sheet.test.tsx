@@ -187,7 +187,18 @@ describe("nazwy i lista lekcji", () => {
   });
 });
 
-it("kurs zmieniony po otwarciu całej listy: zapis niesie wersję z otwarcia, a odmowa zostawia tekst", async () => {
+it("„Ukończ następną” przy otwartej liście nie blokuje jej zapisu", async () => {
+  akcje.completeNext.mockResolvedValue({ ok: true, undo: UNDO, updatedAt: "po-lekcji" });
+  const user = otworz("k", kurs({ lessons: ["A", "B", "C"], updatedAt: "v1" }));
+  await user.click(przycisk("Edytuj całą listę"));
+  await user.type(pole("Lista lekcji"), "1");
+  await user.click(przycisk("Ukończ następną"));
+  await user.click(przycisk("Zapisz listę"));
+  expect(akcje.changeCourse).toHaveBeenCalledExactlyOnceWith("k", { kind: "lessons", lessons: ["A", "B", "C1"] }, "po-lekcji");
+  expect(wPanelu().queryByRole("textbox")).toBeNull();
+});
+
+it("lekcje zmienione po otwarciu całej listy: zapis niesie wersję z otwarcia, a odmowa zostawia tekst", async () => {
   akcje.changeCourse.mockResolvedValue({ ok: false, message: "Kurs zmienił się w innym oknie. Odśwież stronę." });
   const user = userEvent.setup();
   const widok = (lessons: string[], updatedAt: string) => <CoursesView data={learnData({ courses: [kurs({ lessons, updatedAt })] })} openCourse="k" />;

@@ -503,8 +503,8 @@ function PoleNazwy({
 function ListEdit({ course, zmien, onClose }: { course: Course; zmien: Zmien; onClose: () => void }) {
   // Puste linie wypadają z listy, więc lekcje bez nazwy mają numer
   const [tekst, setTekst] = useState(() => (course.lessons.some(Boolean) ? course.lessons.map((_, i) => lessonName(course, i)).join("\n") : ""));
-  // Lista powstaje z tej wersji kursu, więc nie może nadpisać nowszej
-  const [wersja] = useState(course.updatedAt);
+  // Z tych lekcji powstaje tekst, więc nie może nadpisać nowszych; zmiana postępu albo statusu nie przeszkadza
+  const [otwarte] = useState({ lekcje: course.lessons, wersja: course.updatedAt });
   const [proba, setProba] = useState(false);
   const { pending, zapisz: wyslij } = useSave();
   const lekcje = cleanLessons(tekst);
@@ -523,8 +523,9 @@ function ListEdit({ course, zmien, onClose }: { course: Course; zmien: Zmien; on
   async function zapisz() {
     setProba(true);
     if (n === 0 || n > LIMIT_LEKCJI) return document.getElementById(ID_LISTY)?.focus();
+    const inne = JSON.stringify(course.lessons) !== JSON.stringify(otwarte.lekcje);
     const w = await wyslij(
-      async () => (await zmien({ kind: "lessons", lessons: lekcje }, `Zapisano listę: ${plPlural(n, "lekcja", "lekcje", "lekcji")}`, wersja)) ?? { ok: false as const },
+      async () => (await zmien({ kind: "lessons", lessons: lekcje }, `Zapisano listę: ${plPlural(n, "lekcja", "lekcje", "lekcji")}`, inne ? otwarte.wersja : undefined)) ?? { ok: false as const },
     );
     if (w?.ok) onClose();
   }
