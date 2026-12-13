@@ -62,16 +62,16 @@ export function suggestSeries(planHours: number, busy: BusySlot[], today: IsoDat
   return { days: rozloz(tydzien), startMin: najlepsza.startMin };
 }
 
-// active: projekt „W toku”, seria rusza od razu; inaczej po starcie projektu. busy: null = nie znamy Kalendarza
+// active: projekt „W toku”, seria rusza od razu; inaczej po starcie projektu. busy: null = nie znamy Kalendarza.
+// durationMin: długość bloku z Kalendarza, gdy nie jest taka jak w planie
 export function seriesText(
   plan: SeriesPlan,
   planHours: number,
-  o: { active: boolean; from: IsoDate | null; due: IsoDate | null; today: IsoDate; nowMin: number; busy: BusySlot[] | null },
+  o: { active: boolean; from: IsoDate | null; due: IsoDate | null; today: IsoDate; nowMin: number; busy: BusySlot[] | null; durationMin?: number },
 ): { sum: string; when: string; warn: string } {
-  const ok = seriesValid(plan, planHours);
-  if (!ok.days || !ok.time) return { sum: "", when: "", warn: "" };
   const n = plan.days.length;
-  const durationMin = seriesLength(planHours, n);
+  const durationMin = o.durationMin ?? seriesLength(planHours, n);
+  if (n === 0 || plan.startMin + durationMin > 1440) return { sum: "", when: "", warn: "" };
   const razem = n * durationMin;
   const roznica = razem < planHours * 60 ? ` z ${planHours} h planu` : razem > planHours * 60 ? ` (plan ${planHours} h)` : "";
   const pierwszy = firstSeriesDay(plan, o.from, o.today, o.nowMin);

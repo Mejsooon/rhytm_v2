@@ -16,7 +16,7 @@ import { plPlural } from "@/features/sport/model";
 import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { OPIS, OptionalDate } from "./add-project-dialog";
-import { AreaField, ID_NOWY_OBSZAR } from "./area-field";
+import { AreaField, focusUnsavedArea, ID_NOWY_OBSZAR } from "./area-field";
 import { BEZ_MIEJSCA, czas } from "./blocks-model";
 import { LeaveDialog } from "./leave-dialog";
 import { condition, dm, PROJECT_STATUS, type Project, type ProjectsData, type ProjectStatus } from "./model";
@@ -41,7 +41,8 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
   const [kamienie, setKamienie] = useState<{ key: string; id: string | null; name: string; from: IsoDate; to: IsoDate }[]>(() => p.milestones.map((m) => ({ ...m, key: m.id })));
   // Przy „W toku” przełącznik pokazuje to, co jest w Kalendarzu; inaczej zapamiętany plan
   const seria = useSeries({
-    saved: p.series ?? p.plan,
+    // Zakończona seria po przedłużeniu terminu powstaje od nowa, z długością z planu
+    saved: p.series?.ended && termin !== p.due ? { ...p.series, durationMin: undefined } : (p.series ?? p.plan),
     enabled: (p.status === "wip" ? p.series : p.plan) !== null,
     planHours: p.planHours,
     today: data.today,
@@ -59,7 +60,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
   const tytul = nazwa.trim();
   const zlyKamien = kamienie.flatMap((k, i) => {
     const powod = k.name.trim() === "" ? "wpisz nazwę." : k.to < k.from ? "„do” jest przed „od”." : start !== null && k.from < start ? "zaczyna się przed startem projektu." : "";
-    return powod ? [{ key: k.key, pole: k.name.trim() === "" ? "nazwa" : k.to < k.from ? "do" : "od", tekst: `Kamień ${i + 1}: ${powod}` }] : [];
+    return powod ? [{ nr: i + 1, key: k.key, pole: k.name.trim() === "" ? ("nazwa" as const) : k.to < k.from ? ("do" as const) : ("od" as const), tekst: `Kamień ${i + 1}: ${powod}` }] : [];
   })[0];
   const bledy = {
     nazwa: tytul === "",
@@ -67,7 +68,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
     // Przejęte repo może zostać, jakie było
     repo: repo.trim() !== p.repo && /\s/.test(repo.trim()),
     kamienie: zlyKamien !== undefined,
-    ...seria.errors,
+    ...(stan !== "done" && seria.errors),
   };
   const zle = (pole: keyof typeof bledy) => proba && bledy[pole];
 
@@ -92,7 +93,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
     setZKamieniem("");
   }
 
-  async function wyslijZmiane(leave?: LeaveChoice, acceptLost = false) {
+  async function wyslijZmiane(leave?: LeaveChoice, acceptLost = 0) {
     setBlad("");
     const values: ProjectInput = {
       title: tytul,
@@ -103,7 +104,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
       repo: repo.trim(),
       description: opis.trim(),
       planHours: seria.hours,
-      series: seria.value,
+      series: stan === "done" ? null : seria.value,
       milestones: kamienie.map((k) => ({ id: k.id, name: k.name.trim(), from: k.from, to: k.to })),
     };
     const w = await wyslij(() => changeProject(p.id, { kind: "edit", values, ...(leave && { leave }) }, p.updatedAt, acceptLost));
@@ -125,11 +126,15 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
   function zapisz() {
     if (pending) return;
     setProba(true);
+    if (focusUnsavedArea()) return;
     if (bledy.nazwa) return document.getElementById("pj-nazwa")?.focus();
     if (bledy.dni || bledy.godzina) return seria.focusError();
     if (bledy.termin) return document.querySelector<HTMLElement>('[aria-label^="Termin projektu"]')?.focus();
     if (bledy.repo) return document.getElementById("pj-repo")?.focus();
-    if (zlyKamien) return document.getElementById(`pj-kamien-${zlyKamien.key}`)?.focus();
+    if (zlyKamien) {
+      const nazwaPola = { nazwa: "Nazwa kamienia", od: "Początek kamienia", do: "Koniec kamienia" }[zlyKamien.pole];
+      return document.querySelector<HTMLElement>(`[aria-label="${nazwaPola} ${zlyKamien.nr}"], [aria-label^="${nazwaPola} ${zlyKamien.nr}: "]`)?.focus();
+    }
     if (stan !== p.status && stan !== "wip" && leaveQuestion(project, stan)) return setPytanie(stan);
     void wyslijZmiane();
   }
@@ -213,22 +218,24 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
           </ToggleGroup>
         </div>
 
-        <div className={FLD}>
-          <span className={ETYKIETA}>Bloki w Kalendarzu</span>
-          <SwitchRow
-            label="Stałe bloki co tydzień"
-            hint={
-              reczne.length > 0
-                ? `${seria.on ? "Dodatkowo do pojedynczych bloków: jeszcze" : "Pojedyncze w tym tygodniu: jeszcze"} ${ileRecznych}`
-                : seria.on
-                  ? "Blok cykliczny przypięty do projektu"
-                  : "Bloki dodasz ręcznie w Kalendarzu"
-            }
-            checked={seria.on}
-            onChange={seria.toggle}
-          />
-          {seria.on && <SeriesForm series={seria} tried={proba} active={stan === "wip"} start={start} due={termin} data={data} />}
-        </div>
+        {stan !== "done" && (
+          <div className={FLD}>
+            <span className={ETYKIETA}>Bloki w Kalendarzu</span>
+            <SwitchRow
+              label="Stałe bloki co tydzień"
+              hint={
+                reczne.length > 0
+                  ? `${seria.on ? "Dodatkowo do pojedynczych bloków: jeszcze" : "Pojedyncze w tym tygodniu: jeszcze"} ${ileRecznych}`
+                  : seria.on
+                    ? "Blok cykliczny przypięty do projektu"
+                    : "Bloki dodasz ręcznie w Kalendarzu"
+              }
+              checked={seria.on}
+              onChange={seria.toggle}
+            />
+            {seria.on && <SeriesForm series={seria} tried={proba} active={stan === "wip"} start={start} due={termin} data={data} />}
+          </div>
+        )}
 
         <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] items-start gap-3">
           <OptionalDate name="Start" label="Start projektu" value={start} onChange={setStart} data={data} />
@@ -239,7 +246,8 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
             value={termin}
             onChange={setTermin}
             min={data.today}
-            error={zle("termin") && "Termin musi wypadać po starcie."}
+            keep={p.due}
+            error={zle("termin") && "Termin nie może być przed startem."}
             data={data}
           />
           <div className={FLD}>
@@ -301,7 +309,6 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
                       {i + 1}
                     </span>
                     <Input
-                      id={`pj-kamien-${k.key}`}
                       aria-label={`Nazwa kamienia ${i + 1}`}
                       autoFocus={k.id === null}
                       autoComplete="off"
@@ -378,7 +385,7 @@ export function EditProjectDialog({ project, data, onClose, onSaved }: { project
               className="bg-[#b42318] px-4 text-white hover:bg-[#9b1c13]"
               onClick={() => {
                 setPrzepadnie(0);
-                void wyslijZmiane(undefined, true);
+                void wyslijZmiane(undefined, przepadnie);
               }}
             >
               Zmień mimo to

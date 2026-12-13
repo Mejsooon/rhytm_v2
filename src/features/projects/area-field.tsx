@@ -15,6 +15,14 @@ import { areaInputSchema, ZAJETY_OBSZAR } from "./schemas";
 
 export const ID_NOWY_OBSZAR = "pj-nowy-obszar";
 
+// Wpisana, ale niedodana nazwa przepadłaby przy zapisie projektu; true = fokus poszedł do jej pola
+export function focusUnsavedArea() {
+  const pole = document.getElementById("ar-n");
+  if (!(pole instanceof HTMLInputElement) || pole.value.trim() === "") return false;
+  pole.focus();
+  return true;
+}
+
 export function AreaForm({
   areas,
   area,

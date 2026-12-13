@@ -14,7 +14,7 @@ import { ETYKIETA } from "@/features/learn/genres-dialog";
 import { plPlural } from "@/features/sport/model";
 import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave, useUndoToast } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
-import { AreaField, ID_NOWY_OBSZAR } from "./area-field";
+import { AreaField, focusUnsavedArea, ID_NOWY_OBSZAR } from "./area-field";
 import { BEZ_MIEJSCA, seriesLabel } from "./blocks-model";
 import { axisPct, dm, dniOd, timelineAxis, timelineMonths, type ProjectsData } from "./model";
 import { addProject, undoProject } from "./project-actions";
@@ -33,6 +33,7 @@ export function OptionalDate({
   value,
   onChange,
   min,
+  keep,
   error,
   data,
 }: {
@@ -44,6 +45,8 @@ export function OptionalDate({
   value: IsoDate | null;
   onChange: (d: IsoDate | null) => void;
   min?: IsoDate;
+  // Zapisana data sprzed `min`: po „Wyczyść” można ją wybrać z powrotem
+  keep?: IsoDate | null;
   error?: string | false;
   data: ProjectsData;
 }) {
@@ -69,6 +72,7 @@ export function OptionalDate({
         today={data.today}
         weekStart={data.weekStart}
         min={min}
+        keep={keep}
         shortcuts={[]}
         invalid={Boolean(error)}
         describedBy={error ? id : undefined}
@@ -151,10 +155,12 @@ export function AddProjectDialog({
 
   async function zapisz() {
     setProba(true);
+    if (focusUnsavedArea()) return;
     if (bledy.nazwa) return document.getElementById("pj-nazwa")?.focus();
     if (bledy.daty) return document.querySelector<HTMLElement>('[aria-label^="Termin projektu"]')?.focus();
     if (bledy.repo) return document.getElementById("pj-repo")?.focus();
-    if (bledy.kamienie) return document.getElementById(`pj-kamien-${wiersze.find((k) => k.zly)!.key}`)?.focus();
+    const nr = wiersze.findIndex((k) => k.zly);
+    if (nr >= 0) return document.querySelector<HTMLElement>(`[aria-label^="Kamień ${nr + 1} — ${wiersze[nr].zly === "nazwa" ? "nazwa" : "data: "}"]`)?.focus();
     if (bledy.dni || bledy.godzina) return seria.focusError();
     setBlad("");
     const values: ProjectInput = {
@@ -318,7 +324,6 @@ export function AddProjectDialog({
                       {i + 1}
                     </span>
                     <Input
-                      id={`pj-kamien-${k.key}`}
                       aria-label={`Kamień ${i + 1} — nazwa`}
                       // Wiersz z „Dodaj kamień” czeka na nazwę; pierwszy jest od otwarcia okna
                       autoFocus={k.key > 0}

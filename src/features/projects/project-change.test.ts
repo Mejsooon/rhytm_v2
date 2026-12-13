@@ -195,6 +195,8 @@ describe("edycja stałego bloku", () => {
   it("wyłączenie zostawia wystąpienia z cudzymi zadaniami i nie pyta", () => {
     const p = wToku({ seriesDays: [dzien({ foreign: 3 })] });
     expect(edycja(p, { series: null })).toMatchObject({ lostTasks: 0, change: { blocks: [{ ...KONIEC_SERII, keep_foreign: true }], log: ["stałe bloki wyłączone"] } });
+    // Zakończenie samo kończy stały blok, więc dziennik o nim nie mówi
+    expect(edycja(p, { status: "done", series: null }).change.log!.join()).not.toContain("stałe bloki");
   });
 
   it("seria, która dobiegła końca, rusza od nowa po przesunięciu terminu, bez dni wstecz", () => {

@@ -209,6 +209,21 @@ describe("Dodaj projekt", () => {
     expect(akcje.addProject).toHaveBeenCalledWith(expect.objectContaining({ areaId: "wol" }));
   });
 
+  it("niezapisany nowy obszar i kamień bez daty wstrzymują zapis, fokus idzie do nich", async () => {
+    const user = userEvent.setup();
+    pokaz();
+    await user.type(pole("Nazwa projektu"), "Sieci");
+    await user.type(pole("Kamień 1 — nazwa"), "Topologia");
+    await user.click(przycisk("+ Nowy"));
+    await user.type(pole("Nowy obszar"), "Wolontariat");
+    await zapisz(user);
+    expect(pole("Nowy obszar")).toHaveFocus();
+    await user.keyboard("{Escape}");
+    await zapisz(user);
+    expect(przycisk(/^Kamień 1 — data: /)).toHaveFocus();
+    expect(akcje.addProject).not.toHaveBeenCalled();
+  });
+
   it("dwa szybkie kliknięcia to jeden projekt, a błąd serwera zostawia okno", async () => {
     const user = userEvent.setup();
     akcje.addProject.mockResolvedValueOnce({ ok: false, message: "Nie udało się zapisać." });
@@ -256,7 +271,7 @@ describe("Edytuj projekt", () => {
         },
       },
       p.updatedAt,
-      false,
+      0,
     );
     expect(onSaved).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
@@ -304,6 +319,8 @@ describe("Edytuj projekt", () => {
     expect(akcje.changeProject).not.toHaveBeenCalled();
 
     await user.click(pytanie.getByRole("button", { name: "Anuluj" }));
+    // Zrobiony projekt nie ma stałego bloku
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     expect(pole("Opis projektu")).toHaveValue(`${V3.description} Koniec.`);
     expect(onClose).not.toHaveBeenCalled();
 
@@ -316,7 +333,7 @@ describe("Edytuj projekt", () => {
       "v3",
       { kind: "edit", values: expect.objectContaining({ status: "done", description: `${V3.description} Koniec.` }), leave: { closeOpen: true, removeCalendar: true } },
       V3.updatedAt,
-      false,
+      0,
     );
     expect(teksty()).toEqual(["Zakończono „rhytm v3” · 24/24 · usunięto 3 bloki"]);
   });
@@ -353,7 +370,7 @@ describe("Edytuj projekt", () => {
     await zapisz(user);
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Zmień mimo to" }));
     expect(akcje.changeProject).toHaveBeenCalledTimes(3);
-    expect(akcje.changeProject).toHaveBeenLastCalledWith("a", { kind: "edit", values: expect.objectContaining({ series: { days: [2], startMin: 1080 }, planHours: 3 }) }, p.updatedAt, true);
+    expect(akcje.changeProject).toHaveBeenLastCalledWith("a", { kind: "edit", values: expect.objectContaining({ series: { days: [2], startMin: 1080 }, planHours: 3 }) }, p.updatedAt, 2);
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -371,6 +388,78 @@ describe("Edytuj projekt", () => {
     expect(screen.getByText(/^Pn i śr, 19:00/)).toBeInTheDocument();
     await zapisz(user);
     expect(wartosci().series).toEqual(plan);
+  });
+
+  it("blok skrócony w Kalendarzu ma w opisie swoją długość, a po zmianie dni długość z planu", async () => {
+    const user = userEvent.setup();
+    const s = { days: [2, 4], startMin: 1080 };
+    akcje.loadProjectBusy.mockResolvedValue({ ok: true, busy: [{ day: "2026-11-17", startMin: 1140, endMin: 1200, title: "Bieg" }] });
+    const p = projekt({ id: "a", due: "2026-12-20", planHours: 4, plan: s, series: { ...s, blockId: "s", durationMin: 60, until: "2026-12-20", ended: false } });
+    const { unmount } = pokaz(p);
+    expect(await screen.findByText(/termin wolny/)).toBeInTheDocument();
+    expect(screen.getByText("Wt i czw, 18:00–19:00 · 2 × 1 h = 2 h z 4 h planu")).toBeInTheDocument();
+    expect(screen.queryByText(/zajmuje/)).not.toBeInTheDocument();
+    await user.click(blok("czwartek"));
+    expect(screen.getByText("Wt, 18:00–22:00 · 1 × 4 h = 4 h")).toBeInTheDocument();
+    expect(screen.getByText(/zajmuje „Bieg”/)).toBeInTheDocument();
+    await user.click(blok("czwartek"));
+    expect(screen.getByText(/^Wt i czw, 18:00–19:00/)).toBeInTheDocument();
+    unmount();
+
+    pokaz(projekt({ id: "b", planHours: 4, plan: { days: [2], startMin: 1380 }, series: { days: [2], startMin: 1380, blockId: "s", durationMin: 30, until: null, ended: false } }));
+    expect(screen.getByText(/^Wt, 23:00–23:30/)).toBeInTheDocument();
+  });
+
+  it("zakończenie nie wysyła stałego bloku, nawet z niedokończoną godziną", async () => {
+    const user = userEvent.setup();
+    pokaz(projekt({ id: "a", plan: { days: [2], startMin: 1140 }, series: { days: [2], startMin: 1140, blockId: "s", durationMin: 180, until: null, ended: false } }));
+    await user.clear(pole("Godzina bloków"));
+    await user.click(screen.getByRole("radio", { name: "Zrobiony" }));
+    await zapisz(user);
+    expect(wartosci()).toMatchObject({ status: "done", series: null });
+  });
+
+  it("kolejne pytanie o zadania, gdy w międzyczasie przybyło następne", async () => {
+    const user = userEvent.setup();
+    akcje.changeProject.mockResolvedValueOnce({ ok: false, message: "x", confirmLost: 1 }).mockResolvedValueOnce({ ok: false, message: "x", confirmLost: 3 });
+    pokaz(projekt({ id: "a" }));
+    await zapisz(user);
+    await user.click(await screen.findByRole("button", { name: "Zmień mimo to" }));
+    expect(await screen.findByText(/3 zadania wpisane/)).toBeInTheDocument();
+    await user.click(przycisk("Zmień mimo to"));
+    expect(akcje.changeProject.mock.calls.map((c) => c[3])).toEqual([0, 1, 3]);
+  });
+
+  it("zła data dostaje fokus, a miniony termin po „Wyczyść” można wybrać z powrotem", async () => {
+    const user = userEvent.setup();
+    pokaz(projekt({ id: "a", start: "2026-11-01", due: "2026-11-10", milestones: [{ id: "m", name: "Całość", from: "2026-11-01", to: "2026-11-20" }] }));
+    await user.click(przycisk("Wyczyść termin"));
+    await user.click(przycisk(/^Termin projektu: /));
+    for (const d of [/\b9 listopada/, /\b11 listopada/, /16 listopada/]) expect(okno("Wybierz datę").getByRole("button", { name: d })).toBeDisabled();
+    await user.click(okno("Wybierz datę").getByRole("button", { name: /\b10 listopada/ }));
+    await data(user, "Koniec kamienia 1", /15 listopada/);
+    await data(user, "Początek kamienia 1", /16 listopada/);
+    await zapisz(user);
+    expect(przycisk(/^Koniec kamienia 1: /)).toHaveFocus();
+
+    await data(user, "Start projektu", /12 listopada/);
+    await zapisz(user);
+    expect(alerty()).toContain("Termin nie może być przed startem.");
+    expect(przycisk(/^Termin projektu: /)).toHaveFocus();
+    expect(akcje.changeProject).not.toHaveBeenCalled();
+  });
+
+  it("niezapisany nowy obszar wstrzymuje zapis projektu", async () => {
+    const user = userEvent.setup();
+    pokaz();
+    await user.click(przycisk("+ Nowy"));
+    await user.type(pole("Nowy obszar"), "Wolontariat");
+    await zapisz(user);
+    expect(akcje.changeProject).not.toHaveBeenCalled();
+    expect(pole("Nowy obszar")).toHaveFocus();
+    await user.clear(pole("Nowy obszar"));
+    await zapisz(user);
+    expect(akcje.changeProject).toHaveBeenCalledTimes(1);
   });
 
   it("godzina serii zmieniona w Kalendarzu na późną nie blokuje zapisu innych pól", async () => {

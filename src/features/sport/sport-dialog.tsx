@@ -174,6 +174,7 @@ export function DateField({
   shortcuts,
   min,
   max,
+  keep,
   invalid = false,
   describedBy,
   label = "Data",
@@ -190,6 +191,8 @@ export function DateField({
   // Dni poza zakresem są wyłączone
   min?: IsoDate;
   max?: IsoDate;
+  // Dzień sprzed `min`, który mimo to można wybrać
+  keep?: IsoDate | null;
   invalid?: boolean;
   // id komunikatu o błędzie
   describedBy?: string;
@@ -234,7 +237,7 @@ export function DateField({
           defaultMonth={data(value ?? min ?? today)}
           today={data(today)}
           weekStartsOn={weekStart === "sun" ? 0 : 1}
-          disabled={[...(min ? [{ before: data(min) }] : []), ...(max ? [{ after: data(max) }] : [])]}
+          disabled={[...(min ? (keep && keep < min ? [{ before: data(keep) }, { after: data(keep), before: data(min) }] : [{ before: data(min) }]) : []), ...(max ? [{ after: data(max) }] : [])]}
           onSelect={(d) =>
             d && wybierz(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)
           }

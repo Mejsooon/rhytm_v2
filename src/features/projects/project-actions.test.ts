@@ -176,7 +176,10 @@ describe("zmiana projektu", () => {
     const values = wartosci({ series: { days: [4], startMin: 1140 } });
     expect(await changeProject(P, { kind: "edit", values }, V)).toMatchObject({ ok: false, confirmLost: 2 });
     expect(rpc).not.toHaveBeenCalled();
-    expect((await changeProject(P, { kind: "edit", values }, V, true)).ok).toBe(true);
+    // Zgoda dotyczyła jednego zadania, a drugie doszło w międzyczasie
+    expect(await changeProject(P, { kind: "edit", values }, V, 1)).toMatchObject({ ok: false, confirmLost: 2 });
+    expect(rpc).not.toHaveBeenCalled();
+    expect((await changeProject(P, { kind: "edit", values }, V, 2)).ok).toBe(true);
     expect(zmiana().blocks.map((b: { op: string }) => b.op)).toEqual(["end", "series"]);
   });
 

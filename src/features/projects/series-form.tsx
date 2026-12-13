@@ -25,8 +25,9 @@ const KROK =
 // Godzina jako tekst, bo w trakcie wpisywania bywa niepełna
 const naPola = (p: SeriesPlan) => ({ days: p.days, time: hhmm(p.startMin) });
 
-// saved: stały blok zapisany w projekcie; nie idzie już za planem godzin. projectId: okno edycji, bez kolizji z własnym blokiem.
-export function useSeries({ saved, enabled, planHours, today, projectId }: { saved: SeriesPlan | null; enabled: boolean; planHours: number; today: IsoDate; projectId?: string }) {
+// saved: stały blok zapisany w projekcie, z długością z Kalendarza, jeśli tam jest; nie idzie już za planem godzin.
+// projectId: okno edycji, bez kolizji z własnym blokiem.
+export function useSeries({ saved, enabled, planHours, today, projectId }: { saved: (SeriesPlan & { durationMin?: number }) | null; enabled: boolean; planHours: number; today: IsoDate; projectId?: string }) {
   const [on, setOn] = useState(enabled);
   const [hours, setHours] = useState(planHours);
   const [pola, setPola] = useState(() => naPola(saved ?? suggestSeries(planHours, [], today)));
@@ -65,6 +66,8 @@ export function useSeries({ saved, enabled, planHours, today, projectId }: { sav
     ...pola,
     plan,
     busy,
+    // Nietknięty blok ma długość z Kalendarza, zmieniony dostanie ją z planu
+    durationMin: bezZmian ? saved.durationMin : undefined,
     // do zapisu; przy błędach okno i tak nie zapisuje
     value: on ? plan : null,
     errors: { dni: on && pola.days.length === 0, godzina: on && !bezZmian && (plan === null || !seriesValid(plan, hours).time) },
@@ -122,7 +125,7 @@ export function SeriesForm({
   due: IsoDate | null;
   data: ProjectsData;
 }) {
-  const opis = series.plan && seriesText(series.plan, series.hours, { active, from: start, due, today: data.today, nowMin: data.nowMin, busy: series.busy });
+  const opis = series.plan && seriesText(series.plan, series.hours, { active, from: start, due, today: data.today, nowMin: data.nowMin, busy: series.busy, durationMin: series.durationMin });
   const bezDni = tried && series.errors.dni;
   const zlaGodzina = tried && series.errors.godzina;
 

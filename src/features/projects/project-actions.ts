@@ -26,7 +26,7 @@ const PROJEKT_ZMIENIONY = "Projekt zmienił się w innym oknie. Odśwież stron�
 const BLOK_ZMIENIONY = "Blok zmienił się w Kalendarzu. Odśwież stronę.";
 
 // undo: dla undoProject; bez niego nic się nie zmieniło. updatedAt: wersja projektu po zapisie (w task-actions wersja zadania), surowy tekst.
-// confirmLost: ile zadań spoza projektu przepadnie; nic nie zapisano, okno pyta i woła jeszcze raz z acceptLost.
+// confirmLost: ile zadań spoza projektu przepadnie; nic nie zapisano, okno pyta i woła jeszcze raz z tą liczbą w acceptLost.
 // notice: projekt zapisany, ale bez stałego bloku, bo termin minął albo jest za blisko.
 export type SaveResult = ActionResult & { id?: string; undo?: Json; updatedAt?: string; confirmLost?: number; notice?: "termin-minal" };
 
@@ -130,8 +130,8 @@ export async function addProject(i: ProjectInput): Promise<SaveResult> {
 }
 
 // seenUpdatedAt: wersja projektu z ekranu. Zmianę liczymy ze świeżego odczytu: zadanie dopisane w Kalendarzu nie zmienia
-// wersji projektu, a decyduje o tym, co przepadnie.
-export async function changeProject(id: string, ch: ProjectChange, seenUpdatedAt: string, acceptLost = false): Promise<SaveResult> {
+// wersji projektu, a decyduje o tym, co przepadnie. acceptLost: na ile zadań jest zgoda; gdy przybyło ich więcej, pyta znowu.
+export async function changeProject(id: string, ch: ProjectChange, seenUpdatedAt: string, acceptLost = 0): Promise<SaveResult> {
   const { supabase, userId } = await zaloguj();
   const parsed = projectChangeSchema.safeParse(ch);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
@@ -153,7 +153,7 @@ export async function changeProject(id: string, ch: ProjectChange, seenUpdatedAt
   // Zapamiętana godzina może pochodzić z Kalendarza, gdzie blok był krótszy niż plan
   if (change.blocks?.some((b) => b.op === "series" && Number(b.start_local.slice(11, 13)) * 60 + Number(b.start_local.slice(14, 16)) + b.duration_min > 1440))
     return { ok: false, message: "Stały blok wyszedłby za północ. Zmień jego godzinę w „Edytuj”." };
-  if (lostTasks > 0 && !acceptLost) return { ok: false, message: `Z Kalendarza zniknęłyby Twoje zadania wpisane do tych bloków: ${lostTasks}.`, confirmLost: lostTasks };
+  if (lostTasks > acceptLost) return { ok: false, message: `Z Kalendarza zniknęłyby Twoje zadania wpisane do tych bloków: ${lostTasks}.`, confirmLost: lostTasks };
   const wynik = await zapisz(supabase, id, p.updatedAt, change);
   return wynik.ok && notice ? { ...wynik, notice } : wynik;
 }

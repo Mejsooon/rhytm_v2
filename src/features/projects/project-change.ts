@@ -167,7 +167,7 @@ export function projectChange(p: Project, ch: ProjectChange, t: ChangeTime): { c
   if (v && v.title !== p.title) log.push(`nazwa → ${v.title}`);
   if (to !== p.status && !konczy) log.push(`stan → ${PROJECT_STATUS[to].toLowerCase()}`);
   if (planHours !== p.planHours) log.push(`plan czasu → ${planHours} h/tydz.`);
-  if (!notice && (series && seriesLabel(series)) !== (stara && seriesLabel(stara))) log.push(series ? `stałe bloki → ${seriesLabel(series)}` : "stałe bloki wyłączone");
+  if (!notice && to !== "done" && (series && seriesLabel(series)) !== (stara && seriesLabel(stara))) log.push(series ? `stałe bloki → ${seriesLabel(series)}` : "stałe bloki wyłączone");
   if (v) {
     const dawne = new Map(p.milestones.map((m) => [m.id as string | null, m]));
     log.push(...v.milestones.filter((m) => !dawne.has(m.id)).map((m) => `nowy kamień: ${m.name}`));
