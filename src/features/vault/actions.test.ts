@@ -152,10 +152,17 @@ describe("resetVault i countSecrets", () => {
     expect(rpc).toHaveBeenCalledWith("reset_vault");
   });
 
-  it("countSecrets zwraca liczbę z funkcji SQL", async () => {
+  it("countSecrets zwraca hasła i notatki osobno z funkcji SQL", async () => {
+    rpc.mockResolvedValue({ data: { passwords: 2, notes: 1 }, error: null });
+    expect(await countSecrets()).toEqual({ ok: true, passwords: 2, notes: 1 });
+    expect(rpc).toHaveBeenCalledWith("count_vault_secrets");
+  });
+
+  it("countSecrets odrzuca odpowiedź o złym kształcie", async () => {
     rpc.mockResolvedValue({ data: 2, error: null });
-    expect(await countSecrets()).toEqual({ ok: true, count: 2 });
-    expect(rpc).toHaveBeenCalledWith("count_secrets");
+    expect((await countSecrets()).ok).toBe(false);
+    rpc.mockResolvedValue({ data: { passwords: "2", notes: 1 }, error: null });
+    expect((await countSecrets()).ok).toBe(false);
   });
 
   it("błąd RPC → ok:false", async () => {

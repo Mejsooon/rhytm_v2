@@ -34,7 +34,7 @@ export function VaultResetDialog({
     let aktualne = true;
     void countSecrets()
       .then((res) => {
-        if (aktualne) setLiczba(res.ok ? res.count : null);
+        if (aktualne) setLiczba(res.ok ? res.passwords + res.notes : null);
       })
       .catch(() => {
         if (aktualne) setLiczba(null);

@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 
 const vault = vi.hoisted(() => ({ unlock: vi.fn() }));
 vi.mock("./vault-provider", () => ({ useVault: () => ({ status: "zablokowany", unlock: vault.unlock }) }));
-vi.mock("./actions", () => ({ countSecrets: vi.fn().mockResolvedValue({ ok: true, count: 1 }) }));
+vi.mock("./actions", () => ({ countSecrets: vi.fn().mockResolvedValue({ ok: true, passwords: 1, notes: 0 }) }));
 
 import { VaultUnlockCard } from "./vault-unlock-card";
 

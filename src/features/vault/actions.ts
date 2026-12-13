@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { z } from "zod";
 
 import type { Json } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
@@ -169,17 +170,18 @@ export async function resetVault(): Promise<{ ok: true; cleared: number } | Blad
   return { ok: true, cleared: data };
 }
 
-// Liczba niepustych Sekretów (okno resetu pokazuje, ile zostanie usunięte)
-export async function countSecrets(): Promise<{ ok: true; count: number } | Blad> {
+// Niepuste sekrety osobno: hasła i notatki (okno resetu pokazuje, ile zostanie usunięte)
+export async function countSecrets(): Promise<{ ok: true; passwords: number; notes: number } | Blad> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const { data, error } = await supabase.rpc("count_secrets");
-  if (error || typeof data !== "number") return { ok: false, message: BLAD_ZAPISU };
-  return { ok: true, count: data };
+  const { data, error } = await supabase.rpc("count_vault_secrets");
+  const liczby = z.object({ passwords: z.number().int().min(0), notes: z.number().int().min(0) }).safeParse(data);
+  if (error || !liczby.success) return { ok: false, message: BLAD_ZAPISU };
+  return { ok: true, ...liczby.data };
 }
 
 export async function saveVaultSettings(patch: Partial<VaultSettings>): Promise<{ ok: true } | Blad> {

@@ -16,7 +16,7 @@ describe("VaultResetDialog", () => {
 
   it("odmiana: 1 sekret, 4 sekrety, 5 sekretów, 0 sekretów", async () => {
     for (const [n, tekst] of [[1, "1 sekret"], [4, "4 sekrety"], [5, "5 sekretów"], [0, "0 sekretów"], [22, "22 sekrety"]] as const) {
-      m.countSecrets.mockResolvedValue({ ok: true, count: n });
+      m.countSecrets.mockResolvedValue({ ok: true, passwords: n, notes: 0 });
       const { unmount } = render(<VaultResetDialog open onOpenChange={() => {}} />);
       expect(await screen.findByText(tekst)).toBeInTheDocument();
       unmount();
@@ -24,7 +24,7 @@ describe("VaultResetDialog", () => {
   });
 
   it("teksty z makiety", async () => {
-    m.countSecrets.mockResolvedValue({ ok: true, count: 4 });
+    m.countSecrets.mockResolvedValue({ ok: true, passwords: 3, notes: 1 });
     render(<VaultResetDialog open onOpenChange={() => {}} />);
     const okno = await screen.findByRole("dialog", { name: "Zresetować sejf?" });
     expect(within(okno).getByText("Tej operacji nie da się cofnąć.")).toBeInTheDocument();
@@ -35,7 +35,7 @@ describe("VaultResetDialog", () => {
 
   it("Zresetuj sejf w stopce obok Anuluj, nieaktywne do wpisania RESETUJ", async () => {
     const user = userEvent.setup();
-    m.countSecrets.mockResolvedValue({ ok: true, count: 2 });
+    m.countSecrets.mockResolvedValue({ ok: true, passwords: 1, notes: 1 });
     render(<VaultResetDialog open onOpenChange={() => {}} />);
     const okno = await screen.findByRole("dialog");
     const przycisk = within(okno).getByRole("button", { name: "Zresetuj sejf" });
@@ -50,7 +50,7 @@ describe("VaultResetDialog", () => {
   it("udany reset zamyka okno; błąd pokazuje komunikat", async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
-    m.countSecrets.mockResolvedValue({ ok: true, count: 2 });
+    m.countSecrets.mockResolvedValue({ ok: true, passwords: 1, notes: 1 });
     m.reset.mockResolvedValueOnce({ ok: false, message: "Nie udało się połączyć z sejfem. Spróbuj ponownie." });
     m.reset.mockResolvedValueOnce({ ok: true, cleared: 2 });
     render(<VaultResetDialog open onOpenChange={onOpenChange} />);
@@ -67,7 +67,7 @@ describe("VaultResetDialog", () => {
   });
 
   it("liczba sekretów i „Zostaje” w jednej karcie", async () => {
-    m.countSecrets.mockResolvedValue({ ok: true, count: 4 });
+    m.countSecrets.mockResolvedValue({ ok: true, passwords: 3, notes: 1 });
     render(<VaultResetDialog open onOpenChange={() => {}} />);
     const okno = await screen.findByRole("dialog", { name: "Zresetować sejf?" });
     // Liczba sekretów i „Zostaje” z kodu, w jednej karcie (S2VaultReset: siatka)

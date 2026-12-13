@@ -112,7 +112,7 @@ beforeAll(async () => {
 }, 30000);
 
 beforeEach(() => {
-  countSecrets.mockResolvedValue({ ok: true, count: 3 });
+  countSecrets.mockResolvedValue({ ok: true, passwords: 3, notes: 0 });
 });
 
 afterEach(() => {

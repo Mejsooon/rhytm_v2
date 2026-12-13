@@ -13,7 +13,7 @@ const vault = vi.hoisted(() => ({
   setup: vi.fn(),
 }));
 vi.mock("@/features/vault/vault-provider", () => ({ useVault: () => ({ ...vault.state, lock: vault.lock, unlock: vault.unlock, setup: vault.setup }) }));
-vi.mock("@/features/vault/actions", () => ({ countSecrets: vi.fn().mockResolvedValue({ ok: true, count: 1 }) }));
+vi.mock("@/features/vault/actions", () => ({ countSecrets: vi.fn().mockResolvedValue({ ok: true, passwords: 1, notes: 0 }) }));
 
 // Tabela jest testowana osobno; tu sprawdzamy tylko jej podpięcie: tryb modułu i „Dodaj hasło”
 const tabela = vi.hoisted(() => ({
