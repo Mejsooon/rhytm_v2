@@ -16,6 +16,7 @@ function nawyk(o: Partial<Habit> = {}): Habit {
     remindAt: null,
     showOnToday: true,
     createdAt: "",
+    countsReading: false,
     schedules: [CODZIENNIE],
     icon: "book",
     color: "szalwia",

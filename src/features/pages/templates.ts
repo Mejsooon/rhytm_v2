@@ -442,10 +442,9 @@ export function templateViews(key: TemplateKey | "passwords", fields: PageField[
   return templateDefaults(key, fields, year).views;
 }
 
-// Nazwy z profiles.pending_pages (onboarding) -> szablon
+// Nazwy z profiles.pending_pages (onboarding) -> szablon. Zaległe „Books” zostaje w kolejce i niczego nie zakłada: książki są w Nauce.
 export const PENDING_TO_TEMPLATE: Record<string, TemplateKey> = {
   Subscriptions: "subscriptions",
-  Books: "books",
   Projects: "projects",
   Websites: "websites",
 };

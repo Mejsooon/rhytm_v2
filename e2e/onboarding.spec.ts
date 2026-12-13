@@ -34,12 +34,12 @@ test.describe("onboarding", () => {
 
     // Krok 2 (Moduły): tydzień, sport z celem i kafelek modułu
     await expect(page).toHaveURL(/\/onboarding\/2$/);
-    for (const nazwa of ["Studia", "Bieganie", "Książki"]) await guzik(page, nazwa).click();
-    await expect(guzik(page, "Książki")).toHaveAttribute("aria-pressed", "true");
+    for (const nazwa of ["Studia", "Bieganie", "Nauka"]) await guzik(page, nazwa).click();
+    await expect(guzik(page, "Nauka")).toHaveAttribute("aria-pressed", "true");
     await widoczny(page.getByLabel("Cel tygodniowy: Bieganie")).fill("30");
     await dalej(page).click();
 
-    // Strony do założenia: Subskrypcje zawsze, Książki z wyboru
+    // Strony do założenia: Subskrypcje zawsze; Nauka jest w aplikacji zawsze, więc nie zakłada strony
     // Krok 3 pojawia się od razu, a zapis kroku 2 idzie w tle: czekamy na bazę
     await expect(page).toHaveURL(/\/onboarding\/3$/);
     await expect
@@ -47,7 +47,7 @@ test.describe("onboarding", () => {
         const { data } = await admin.from("profiles").select("pending_pages, onboarding_step").eq("user_id", userId).single();
         return data;
       })
-      .toEqual({ pending_pages: ["Subscriptions", "Books"], onboarding_step: 3 });
+      .toEqual({ pending_pages: ["Subscriptions"], onboarding_step: 3 });
 
     // Wznawianie i brak przeskakiwania kroków
     await page.goto("/onboarding/4");

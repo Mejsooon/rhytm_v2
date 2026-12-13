@@ -6,14 +6,14 @@ import { akcjaZapisu } from "./helpers/kalendarz";
 import { adminClient } from "./helpers/konto";
 
 import {
-  utworzBooks,
+  utworzTabele,
   utworzProjekty,
   zalozKontoStron,
   zasiejStroneSubskrypcji,
   zasiejWiersze,
 } from "./helpers/strony";
 
-// Moduły z katalogu: Books z tabelą, dodawanie z „+”, kosz.
+// Moduły stron: tabela z polami dawnych Książek (utworzTabele), dodawanie z „+”, kosz.
 // Tabela edytuje się wprost w komórkach. Zmiany widać od razu, a zapis to akcja serwera Next.
 // Gdy liczy się kolejność zapisów albo jest potem przeładowanie, czekamy na odpowiedź tej jednej akcji
 // (akcjaZapisu); gdzie wystarczy, czekamy na stan widoku.
@@ -22,11 +22,11 @@ test.describe("strony", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test("Books z szablonu: wiersz „Czytam” w komórkach, ocena, usunięcie i cofnięcie", async ({
+  test("tabela: wiersz „Czytam” w komórkach, ocena, usunięcie i cofnięcie", async ({
     page,
   }, info) => {
-    await zalozKontoStron(page, info.project.name);
-    await utworzBooks(page);
+    const userId = await zalozKontoStron(page, info.project.name);
+    await utworzTabele(page, userId);
 
     // „Nowy wiersz” zakłada wiersz na serwerze (pojawia się po odpowiedzi) i stawia kursor w komórce tytułu
     await page.getByRole("button", { name: "Nowy wiersz", exact: true }).last().click();
@@ -87,7 +87,7 @@ test.describe("strony", () => {
     page,
   }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
-    await utworzBooks(page);
+    await utworzTabele(page, userId);
     await zasiejWiersze(userId, page.url().split("/").at(-1)!, KSIAZKI);
     await page.reload();
     const wiersze = page.locator("tbody tr:has(input)");
@@ -130,14 +130,14 @@ test.describe("strony", () => {
     page,
   }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
-    await utworzBooks(page);
+    await utworzTabele(page, userId);
     await zasiejWiersze(userId, page.url().split("/").at(-1)!, KSIAZKI);
     await page.reload();
     const wiersze = page.locator("tbody tr:has(input)");
     await expect(wiersze).toHaveCount(4);
     await expect(page.getByRole("button", { name: /^Grupuj: Status/ })).toBeVisible();
     // Nagłówek grupy „Przeczytane”: liczba i średnia ocena grupy
-    await expect(page.getByText("śr. ocena 4,5", { exact: true })).toBeVisible();
+    await expect(page.locator("tbody").getByText("śr. 4,5", { exact: true })).toBeVisible();
 
     const zapisZwiniecia = page.waitForResponse(akcjaZapisu);
     await page.getByRole("button", { name: "Zwiń grupę Przeczytane" }).click();
@@ -192,8 +192,8 @@ test.describe("strony", () => {
   test("CSV: import pliku z Excela (BOM, „;”, polskie liczby i daty) i eksport całej tabeli", async ({
     page,
   }, info) => {
-    await zalozKontoStron(page, info.project.name);
-    await utworzBooks(page);
+    const userId = await zalozKontoStron(page, info.project.name);
+    await utworzTabele(page, userId);
     const idStrony = page.url().split("/").at(-1)!;
 
     // Import: „⋯” → „Importuj z CSV…” → plik → dopasowanie (Cena jako nowe pole Liczba) → „Importuj 2 wiersze”
@@ -265,7 +265,7 @@ test.describe("strony", () => {
     page,
   }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
-    await utworzBooks(page);
+    await utworzTabele(page, userId);
     await zasiejWiersze(userId, page.url().split("/").at(-1)!, KSIAZKI);
     await page.reload();
     const wiersze = page.locator("tbody tr:has(input)");
@@ -286,27 +286,6 @@ test.describe("strony", () => {
     await expect(wiersze).toHaveCount(4);
     await page.reload();
     await expect(wiersze).toHaveCount(4);
-  });
-
-  test("Books: cel roczny z kafelka „Przeczytane” zostaje po odświeżeniu", async ({ page }, info) => {
-    await zalozKontoStron(page, info.project.name);
-    await utworzBooks(page);
-
-    const kafelek = page.getByRole("button", { name: /^Ustaw cel roczny: Przeczytane w \d{4}/ });
-    await expect(kafelek).toContainText("/ 12");
-    await kafelek.click();
-    const okno = page.getByRole("dialog", { name: "Cel roczny" });
-    await okno.getByRole("textbox", { name: "Cel na rok" }).fill("0");
-    await okno.getByRole("button", { name: "Zapisz" }).click();
-    await expect(okno.getByText("Wpisz liczbę od 1 do 1000.")).toBeVisible();
-    await okno.getByRole("textbox", { name: "Cel na rok" }).fill("20");
-    const zapis = page.waitForResponse(akcjaZapisu);
-    await okno.getByRole("button", { name: "Zapisz" }).click();
-    await zapis;
-    await expect(okno).toBeHidden();
-    await expect(kafelek).toContainText("/ 20");
-    await page.reload();
-    await expect(kafelek).toContainText("/ 20");
   });
 
   test("strona z szablonu Subskrypcji: kwota cykliczna, cykl, sumy", async ({ page }, info) => {
@@ -368,8 +347,8 @@ test.describe("strony", () => {
   test("pole „Kwota cykliczna” z „+” i stopka „Suma / mies.”", async ({ page }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
 
-    // Moduł Książki z jednym wierszem (nowe pole dostaje wartość w tym wierszu)
-    await utworzBooks(page);
+    // Tabela z jednym wierszem (nowe pole dostaje wartość w tym wierszu)
+    await utworzTabele(page, userId);
     await zasiejWiersze(userId, page.url().split("/").at(-1)!, [{ Tytuł: "Diuna" }]);
     await page.reload();
     await expect(page.locator("tbody tr:has(input)")).toHaveCount(1);
@@ -404,7 +383,7 @@ test.describe("strony", () => {
     page,
   }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
-    await utworzBooks(page);
+    await utworzTabele(page, userId);
 
     // Stan kolumny Status i wiersza w bazie: „Utwórz” i „Usuń opcję” wysyłają po dwie akcje
     // (pole i komórka), więc zamiast liczyć odpowiedzi czekamy, aż baza pokaże ich wynik
@@ -499,8 +478,8 @@ test.describe("strony", () => {
   test("szerokość kolumny: strzałka w prawo na uchwycie, trwała po przeładowaniu", async ({
     page,
   }, info) => {
-    await zalozKontoStron(page, info.project.name);
-    await utworzBooks(page);
+    const userId = await zalozKontoStron(page, info.project.name);
+    await utworzTabele(page, userId);
 
     // Autor to kolumna tekstowa: domyślnie 220 px, krok klawiatury 20 px
     const uchwyt = page.getByRole("separator", {
@@ -526,9 +505,9 @@ test.describe("strony", () => {
     const plus = pasek.getByRole("button", { name: "Dodaj moduł" });
     const menu = page.getByRole("menu", { name: "Dostępne moduły" });
     await plus.click();
-    // Katalog: trzy rodzaje, pozycja ma nazwę i opis
-    await expect(menu.getByRole("menuitem")).toHaveCount(3);
-    for (const nazwa of [/^Książki/, /^Projekty/, /^Strony WWW/])
+    // Katalog: dwa rodzaje (książki są w Nauce), pozycja ma nazwę i opis
+    await expect(menu.getByRole("menuitem")).toHaveCount(2);
+    for (const nazwa of [/^Projekty/, /^Strony WWW/])
       await expect(menu.getByRole("menuitem", { name: nazwa })).toBeVisible();
 
     await menu.getByRole("menuitem", { name: /^Projekty/ }).click();
@@ -540,15 +519,15 @@ test.describe("strony", () => {
     await page.reload();
     await expect(projekty).toBeVisible();
     await plus.click();
-    await expect(menu.getByRole("menuitem")).toHaveCount(2);
+    await expect(menu.getByRole("menuitem")).toHaveCount(1);
     await expect(menu.getByRole("menuitem", { name: /^Projekty/ })).toHaveCount(0);
   });
 
   test("tabela modułu: zmiana typu kolumny Autor Tekst → Liczba, stopka sumy", async ({
     page,
   }, info) => {
-    await zalozKontoStron(page, info.project.name);
-    await utworzBooks(page);
+    const userId = await zalozKontoStron(page, info.project.name);
+    await utworzTabele(page, userId);
 
     const wiersze = page.locator("tbody tr:has(input)");
     await expect(wiersze).toHaveCount(0);
@@ -589,10 +568,10 @@ test.describe("strony", () => {
   test("ikona strony: menu strony w pasku → „Zmień ikonę” → „rakieta” → rocket → ikona w sidebarze", async ({
     page,
   }, info) => {
-    await zalozKontoStron(page, info.project.name);
-    await utworzBooks(page);
+    const userId = await zalozKontoStron(page, info.project.name);
+    await utworzTabele(page, userId);
 
-    // Ikona z szablonu Książki to book-open; wybieramy rakietę z wyszukiwarki ikon w menu strony paska (S2PageMenu)
+    // Ikona strony to book-open; wybieramy rakietę z wyszukiwarki ikon w menu strony paska (S2PageMenu)
     const wSidebarze = page.getByRole("link", { name: "Książki", exact: true });
     await expect(wSidebarze.locator("svg.lucide-book-open")).toBeVisible();
     await page.getByRole("button", { name: "Menu strony Książki", exact: true }).click();
@@ -609,8 +588,8 @@ test.describe("strony", () => {
   test("kosz: usunięcie strony → znika z sidebaru → Ustawienia → Kosz → Przywróć → wraca", async ({
     page,
   }, info) => {
-    await zalozKontoStron(page, info.project.name);
-    await utworzBooks(page);
+    const userId = await zalozKontoStron(page, info.project.name);
+    await utworzTabele(page, userId);
 
     const wSidebarze = page.getByRole("link", { name: "Książki", exact: true });
     await expect(wSidebarze).toBeVisible();

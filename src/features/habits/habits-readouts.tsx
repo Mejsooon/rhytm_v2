@@ -15,6 +15,8 @@ import type { HabitReadout } from "./overview-model";
 type ReadoutCardItem = Omit<HabitReadout, "note" | "sub" | "tri" | "tip"> & {
   // v to nazwa, nie liczba; wielkość zależy od szerokości karty, więc karta musi być kontenerem (MoneyReadouts)
   nazwa?: boolean;
+  // v to „3:20”, a zmiana ma się przeliczyć
+  czas?: boolean;
   note?: string;
   noteTone?: "up" | "down";
   sub?: string;
@@ -47,7 +49,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
             </b>
           ) : (
             <span className="flex items-baseline [&_b]:font-mono">
-              <Wynik v={r.v} u={r.u} />
+              <Wynik v={r.v} u={r.u} czas={r.czas} />
               {r.tri && (
                 <span
                   className="ml-3 flex self-center"

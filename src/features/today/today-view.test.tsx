@@ -156,6 +156,7 @@ function nawyk(id: string, name: string): Habit {
     remindAt: null,
     showOnToday: true,
     createdAt: "2026-11-01T10:00:00Z",
+    countsReading: false,
     icon: "act",
     color: "szalwia",
     links: [],
@@ -1025,6 +1026,16 @@ describe("TodayView — nawyki w blokach", () => {
     await act(async () => ponow());
     expect(finishBlock).not.toHaveBeenCalled();
     expect(setHabitCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it("czytanie: więcej minut niż cel zapisuje się w całości", async () => {
+    setHabitProgress.mockResolvedValue({ ok: true });
+    render(<TodayView data={zNawykiem({ goalQty: 20, goalUnit: "min", links: [] })} name="Mejson" />);
+    await userEvent.click(within(plan()).getByRole("button", { name: "Odhacz: Czytanie" }));
+    const pole = screen.getByRole("textbox", { name: "Zrobiona ilość" });
+    await userEvent.clear(pole);
+    await userEvent.type(pole, "45{Enter}");
+    expect(setHabitProgress).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-17", 45);
   });
 
   it("nawyk ilościowy z własnym wierszem: pole i nazwa otwierają okienko, część ilości zostaje", async () => {

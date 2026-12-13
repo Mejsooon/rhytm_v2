@@ -22,15 +22,17 @@ beforeEach(() => {
   vi.clearAllMocks();
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
   tables = {
+    // Nauka już założona
+    learn_settings: fakeTable({ single: { user_id: "u1" } }),
     pages: fakeTable({
       data: [
         {
           id: STRONA,
-          title: "Books",
+          title: "Projekty",
           icon: "▦",
           favorite: true,
           hidden: false,
-          template_key: "books",
+          template_key: "projects",
           position: 0,
           page_blocks: [{ page_rows: [{ count: 3 }] }, { page_rows: [{ count: 2 }] }],
         },
@@ -65,7 +67,7 @@ describe("loadPages", () => {
     );
     await loadPages();
     expect(rpc).toHaveBeenCalledWith("claim_pending_pages", {
-      p_available: ["Subscriptions", "Books", "Projects", "Websites"],
+      p_available: ["Subscriptions", "Projects", "Websites"],
     });
     const utworzenia = rpc.mock.calls.filter((c) => c[0] === "create_page");
     expect(utworzenia).toHaveLength(1);
@@ -82,17 +84,17 @@ describe("loadPages", () => {
     expect(claim?.[1].p_available).not.toContain("Passwords");
   });
 
-  it("claim zwraca ['Passwords','Books'] → dokładnie jedno create_page z szablonem books, bez błędu", async () => {
+  it("Passwords i Books z claim niczego nie zakładają i nie wracają do kolejki", async () => {
     const blad = vi.spyOn(console, "error").mockImplementation(() => {});
     rpc.mockImplementation(async (nazwa: string) =>
       nazwa === "claim_pending_pages"
         ? { data: ["Passwords", "Books"], error: null }
         : { data: STRONA, error: null },
     );
+    tables.profiles = fakeTable();
     await loadPages();
-    const utworzenia = rpc.mock.calls.filter((c) => c[0] === "create_page");
-    expect(utworzenia).toHaveLength(1);
-    expect(utworzenia[0][1]).toMatchObject({ p_title: "Książki", p_template_key: "books" });
+    expect(rpc.mock.calls.filter((c) => c[0] === "create_page")).toHaveLength(0);
+    expect(tables.profiles.update).not.toHaveBeenCalled();
     expect(blad).not.toHaveBeenCalled();
     blad.mockRestore();
   });
@@ -154,7 +156,7 @@ describe("loadPages", () => {
     rpc.mockResolvedValue({ data: [], error: null });
     const strony = await loadPages();
     expect(strony).toEqual([
-      { id: STRONA, title: "Books", icon: "▦", favorite: true, hidden: false, templateKey: "books", position: 0, rowCount: 5 },
+      { id: STRONA, title: "Projekty", icon: "▦", favorite: true, hidden: false, templateKey: "projects", position: 0, rowCount: 5 },
       {
         id: "a1000000-0000-4000-8000-000000000002",
         title: "",
@@ -170,6 +172,26 @@ describe("loadPages", () => {
     // Ukryte moduły też wracają — filtruje je dopiero widok
     expect(tables.pages.select).toHaveBeenCalledWith(expect.stringContaining("hidden"));
     expect(tables.pages.eq).not.toHaveBeenCalledWith("hidden", expect.anything());
+  });
+
+  it("dawna strona Książek nie jest na liście, strona bez szablonu zostaje", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    const strona = (id: string, template_key: string | null) => ({ id, title: id, icon: "▦", favorite: false, hidden: false, template_key, position: 0, page_blocks: [] });
+    tables.pages = fakeTable({ data: [strona("k", "books"), strona("z", null)] });
+    expect((await loadPages()).map((s) => s.id)).toEqual(["z"]);
+  });
+
+  it("nieudane założenie Nauki nie rzuca: lista stron wraca jak zwykle, błąd jest w logu", async () => {
+    const blad = vi.spyOn(console, "error").mockImplementation(() => {});
+    tables.learn_settings = fakeTable({ single: null });
+    tables.pages = fakeTable({ data: [{ id: STRONA, title: "Projekty", icon: "▦", favorite: false, hidden: false, template_key: "projects", position: 0, page_blocks: [] }] });
+    rpc.mockImplementation(async (nazwa: string) =>
+      nazwa === "ensure_learn" ? { data: null, error: { message: "boom" } } : { data: [], error: null },
+    );
+    expect(await loadPages()).toHaveLength(1);
+    expect(rpc).toHaveBeenCalledWith("ensure_learn", { p_goal: null, p_books: [] });
+    expect(blad).toHaveBeenCalledOnce();
+    blad.mockRestore();
   });
 
   it("bez sesji zwraca pustą listę bez zapytań", async () => {

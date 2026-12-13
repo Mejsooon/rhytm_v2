@@ -3,12 +3,13 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { ModuleView } from "@/features/pages/module-view";
-import { loadPage } from "@/features/pages/load-page";
+import { isBooksPage, loadPage } from "@/features/pages/load-page";
 
 async function Strona({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  const dane = await loadPage(id);
+  const [dane, ksiazki] = await Promise.all([loadPage(id), isBooksPage(id)]);
+  if (ksiazki) redirect("/nauka");
   if (!dane) notFound();
 
   // Strony systemowe to moduły (Pieniądze, Hasła) — mają własne adresy

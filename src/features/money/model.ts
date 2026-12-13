@@ -89,6 +89,8 @@ export type MoneyReadout = {
   u: string;
   // v to nazwa, nie liczba: krój tekstowy, za długa kończy się wielokropkiem
   nazwa?: boolean;
+  // v to „3:20”, a zmiana ma się przeliczyć
+  czas?: boolean;
   note?: string;
   noteTone?: "up" | "down";
   sub?: string;

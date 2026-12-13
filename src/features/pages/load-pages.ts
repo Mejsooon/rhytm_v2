@@ -10,6 +10,7 @@ import {
   TEMPLATES,
   type TemplateKey,
 } from "./templates";
+import { ensureLearn } from "@/features/learn/ensure-learn";
 import { ensureSubscriptionsPage } from "@/features/money/subscriptions";
 
 export type PageSummary = {
@@ -35,9 +36,13 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
   if (!user) return [];
 
   // RPC atomowo zdejmuje nazwy z pending_pages, więc dwa równoległe rendery nie zdublują stron
-  const { data: zajete } = await supabase.rpc("claim_pending_pages", {
-    p_available: Object.keys(PENDING_TO_TEMPLATE),
-  });
+  // Nauka zakłada się przy pierwszym wejściu do aplikacji, żeby pasek i Ctrl K działały od razu (nie rzuca)
+  const [{ data: zajete }] = await Promise.all([
+    supabase.rpc("claim_pending_pages", {
+      p_available: Object.keys(PENDING_TO_TEMPLATE),
+    }),
+    ensureLearn(),
+  ]);
   for (const nazwa of zajete ?? []) {
     const klucz = PENDING_TO_TEMPLATE[nazwa];
     if (!klucz) continue;
@@ -86,7 +91,8 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
     .order("position", { ascending: true });
   if (error || !data) return [];
 
-  return data.map((s) => ({
+  // Dawna strona Książek: jej książki są w Nauce
+  return data.filter((s) => s.template_key !== "books").map((s) => ({
     id: s.id,
     title: s.title,
     icon: s.icon,

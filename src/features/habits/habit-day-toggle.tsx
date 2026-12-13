@@ -6,7 +6,7 @@ import type { ComponentPropsWithoutRef } from "react";
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { formatQty, HabitQtyPopover } from "./habit-qty-popover";
 import type { HabitQty } from "./load-habits";
-import { canCheck, type Checks, type Habit } from "./model";
+import { canCheck, isMinutes, type Checks, type Habit } from "./model";
 import type { DayValue } from "./use-habits-store";
 
 // Stan dnia: `qty` i `text` („1 z 2 l”) tylko dla nawyku ilościowego; `active` = dzień da się zmienić
@@ -51,7 +51,8 @@ export function HabitDayToggle({
       qty={qty}
       done={done}
       trigger={przycisk}
-      onSave={(ile) => onChange({ done: ile >= goal.qty, qty: Math.min(ile, goal.qty) })}
+      // Minuty ponad cel też się zapisują
+      onSave={(ile) => onChange({ done: ile >= goal.qty, qty: isMinutes(goal.unit) ? ile : Math.min(ile, goal.qty) })}
     />
   );
 }

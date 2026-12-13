@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { getUser, from } = vi.hoisted(() => ({ getUser: vi.fn(), from: vi.fn() }));
+const { getUser, from, loadLearnCount } = vi.hoisted(() => ({ getUser: vi.fn(), from: vi.fn(), loadLearnCount: vi.fn() }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser }, from }),
 }));
+vi.mock("@/features/learn/load-learn", () => ({ loadLearnCount }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
@@ -31,6 +32,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-26T10:00:00Z"));
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
+  loadLearnCount.mockResolvedValue(0);
   tables = {
     profiles: fakeTable({ single: { timezone: "Europe/Warsaw", week_start: "mon", clock: "24" } }),
     pages: fakeTable({ data: [] }),
@@ -42,6 +44,8 @@ beforeEach(() => {
     sport_sessions: fakeTable({ data: [] }),
     workout_templates: fakeTable({ data: [] }),
     exercises: fakeTable({ data: [] }),
+    learn_books: fakeTable({ data: [] }),
+    learn_courses: fakeTable({ data: [] }),
   };
   from.mockImplementation((nazwa: string) => tables[nazwa]);
 });
@@ -83,10 +87,10 @@ describe("searchAll", () => {
     });
     tables.habits = fakeTable({ data: [{ id: NAWYK, name: "Czytanie", habit_schedules: [] }] });
     await searchAll("czy");
-    for (const nazwa of ["profiles", "pages", "page_fields", "page_rows", "blocks", "habits", "habit_checks", "sport_sessions"]) {
+    for (const nazwa of ["profiles", "pages", "page_fields", "page_rows", "blocks", "habits", "habit_checks", "sport_sessions", "learn_books", "learn_courses"]) {
       expect(tables[nazwa].eq, nazwa).toHaveBeenCalledWith("user_id", "u1");
     }
-    for (const nazwa of ["pages", "blocks", "habits", "sport_sessions", "page_rows"]) {
+    for (const nazwa of ["pages", "blocks", "habits", "sport_sessions", "page_rows", "learn_books", "learn_courses"]) {
       expect(tables[nazwa].limit, nazwa).toHaveBeenCalledWith(5);
     }
   });
@@ -129,6 +133,44 @@ describe("searchAll", () => {
       data: [{ id: POLE, block_id: BLOK_TAB, page_blocks: { id: BLOK_TAB, page_id: STRONA_SYS, pages: { id: STRONA_SYS, title: "Subskrypcje", is_system: true, hidden: true, template_key: "subscriptions" } } }],
     });
     expect(await searchAll("pieniądze")).toEqual({ ok: true, groups: [] });
+  });
+
+  it("Nauka: moduł pod każdą nazwą z liczbą w toku, błąd licznika chowa tylko liczbę", async () => {
+    const modul = (meta: string) => ({ ok: true, groups: [{ title: "Moduły", items: [{ title: "Nauka", meta, href: "/nauka" }] }] });
+    loadLearnCount.mockResolvedValue(5);
+    for (const fraza of ["nauk", "Książki", "kursy"]) expect([fraza, await searchAll(fraza)]).toEqual([fraza, modul("5 w toku")]);
+    loadLearnCount.mockRejectedValue(new Error("x"));
+    expect(await searchAll("nauka")).toEqual(modul("moduł"));
+  });
+
+  it("Nauka: książki po tytule i autorze, kursy z linkiem do panelu; bez usuniętych", async () => {
+    tables.learn_books = fakeTable({ data: [{ title: "Diuna", author: "Frank Herbert", status: "now" }, { title: "Bez autora", author: "", status: "want" }] });
+    tables.learn_courses = fakeTable({ data: [{ id: "c1", title: "Sieci", platform: "Udemy", status: "active" }] });
+    expect(await searchAll('a,"b')).toEqual({
+      ok: true,
+      groups: [
+        {
+          title: "Nauka",
+          items: [
+            { title: "Diuna", meta: "Frank Herbert · Czytam", href: "/nauka" },
+            { title: "Bez autora", meta: "Do przeczytania", href: "/nauka" },
+            { title: "Sieci", meta: "Udemy · W trakcie", href: "/nauka/kursy?kurs=c1" },
+          ],
+        },
+      ],
+    });
+    expect(tables.learn_books.or).toHaveBeenCalledWith('title.ilike."%a,\\"b%",author.ilike."%a,\\"b%"');
+    for (const t of [tables.learn_books, tables.learn_courses]) expect(t.is).toHaveBeenCalledWith("deleted_at", null);
+  });
+
+  it("wiersze i tytuł dawnej strony Książek nie wychodzą", async () => {
+    tables.page_fields = fakeTable({
+      data: [{ id: POLE, block_id: BLOK_TAB, page_blocks: { id: BLOK_TAB, page_id: STRONA, pages: { id: STRONA, title: "Książki", is_system: false, template_key: "books" } } }],
+    });
+    tables.page_rows = fakeTable({ data: [{ id: "r1", block_id: BLOK_TAB, t0: "Dune" }] });
+    expect(await searchAll("dune")).toEqual({ ok: true, groups: [] });
+    expect(tables.page_rows.select).not.toHaveBeenCalled();
+    expect(tables.pages.or).toHaveBeenCalledWith("template_key.is.null,template_key.neq.books");
   });
 
   it("gwiazdki są usuwane z frazy (PostgREST traktuje * jak %)", async () => {

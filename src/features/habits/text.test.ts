@@ -59,6 +59,7 @@ describe("archivedChoices", () => {
       remindAt: null,
       showOnToday: true,
       createdAt: "",
+      countsReading: false,
       icon: "act",
       color: "szalwia",
       links: [],

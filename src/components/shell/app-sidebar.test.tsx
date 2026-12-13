@@ -133,6 +133,7 @@ describe("AppSidebar", () => {
       within(nav).getByRole("button", { name: "Dodaj moduł" }),
       within(nav).getByRole("link", { name: "Pieniądze" }),
       within(nav).getByRole("link", { name: "Hasła" }),
+      within(nav).getByRole("link", { name: "Nauka" }),
       within(nav).getByRole("link", { name: "Książki" }),
       within(nav).getByRole("button", { name: "Pomoc i opinie" }),
       within(nav).getByRole("link", { name: "Ustawienia" }),
@@ -150,6 +151,7 @@ describe("AppSidebar", () => {
     expect(within(nav).getByRole("link", { name: "Dziś" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Pieniądze" })).toHaveAttribute("href", "/pieniadze");
     expect(within(nav).getByRole("link", { name: "Hasła" })).toHaveAttribute("href", "/hasla");
+    expect(within(nav).getByRole("link", { name: "Nauka" })).toHaveAttribute("href", "/nauka");
     expect(within(nav).getByRole("link", { name: "Ustawienia" })).toHaveAttribute("href", "/ustawienia/ogolne");
     expect(within(nav).getByRole("link", { name: "Kosz" })).toHaveAttribute("href", "/ustawienia/kosz");
   });
@@ -163,10 +165,11 @@ describe("AppSidebar", () => {
   });
 
   it("liczniki przy modułach; brak licznika, gdy go nie podano", () => {
-    render(<AppSidebar user={uzytkownik} counts={{ kalendarz: 4, nawyki: "3/5", hasla: 10 }} />);
+    render(<AppSidebar user={uzytkownik} counts={{ kalendarz: 4, nawyki: "3/5", hasla: 10, nauka: 5 }} />);
     expect(screen.getByRole("link", { name: "Kalendarz 4" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nawyki i sen 3/5" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Hasła 10" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Nauka 5" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sport" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Pieniądze" })).toBeInTheDocument();
   });
@@ -219,7 +222,6 @@ describe("AppSidebar", () => {
       <AppSidebar
         user={uzytkownik}
         pages={[
-          strona("b", "Moje książki", 0, { templateKey: "books" }),
           strona("w", "WWW", 1, { templateKey: "websites", hidden: true }),
         ]}
       />,
@@ -248,7 +250,6 @@ describe("AppSidebar", () => {
       <AppSidebar
         user={uzytkownik}
         pages={[
-          strona("b", "Książki", 0, { templateKey: "books" }),
           strona("p", "Projekty", 1, { templateKey: "projects" }),
           strona("w", "Strony WWW", 2, { templateKey: "websites" }),
         ]}
@@ -316,6 +317,17 @@ describe("AppSidebar", () => {
       await act(async () => toast.mock.calls[0][1].action.onClick());
       expect(setHabitCheck.mock.calls).toEqual([["h2", "2026-12-03", false], ["h2", "2026-12-03", true]]);
       expect(setHabitProgress).not.toHaveBeenCalled();
+    });
+
+    it("„Cofnij” odznaczenia oddaje zapisane minuty, także po „Ponów”", async () => {
+      const user = userEvent.setup();
+      setHabitCheck.mockResolvedValueOnce({ ok: true, removedMinutes: 45 }).mockResolvedValueOnce({ ok: false, message: "x" });
+      render(<AppSidebar user={uzytkownik} pinned={[bieg]} habits={nawyki(bieg)} today="2026-12-03" />);
+      await user.click(screen.getByRole("checkbox", { name: "Odhacz: Bieganie" }));
+      await waitFor(() => expect(toast).toHaveBeenCalledOnce());
+      await act(async () => toast.mock.calls[0][1].action.onClick());
+      await act(async () => toast.error.mock.calls[0][1].action.onClick());
+      expect(setHabitCheck.mock.calls).toEqual([["h2", "2026-12-03", false], ["h2", "2026-12-03", true, 45], ["h2", "2026-12-03", true, 45]]);
     });
 
     it("nawyk spoza planu: checkbox wyłączony", () => {
@@ -779,6 +791,7 @@ describe("AppSidebar", () => {
       ["Sport", "/sport"],
       ["Nawyki i sen", "/nawyki"],
       ["Hasła", "/hasla"],
+      ["Nauka", "/nauka"],
       ["Pieniądze", "/pieniadze"],
     ]) {
       const link = within(szyna).getByRole("link", { name: nazwa });
@@ -789,6 +802,7 @@ describe("AppSidebar", () => {
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Kalendarz");
     poKolei(
       within(szyna).getByRole("link", { name: "Hasła" }),
+      within(szyna).getByRole("link", { name: "Nauka" }),
       within(szyna).getByRole("link", { name: "Pieniądze" }),
     );
     // Moduły w kolejności paska: ulubione najpierw; ukryte pominięte; pusty tytuł → „Bez tytułu”

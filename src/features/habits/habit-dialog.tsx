@@ -23,6 +23,7 @@ import { HABIT_ICONS, HABIT_PALETTE, HabitIcon } from "./habit-icon";
 import {
   activeVersion,
   archivedSince,
+  isMinutes,
   linkOn,
   TODAY_LIMIT,
   type Habit,
@@ -56,7 +57,14 @@ type Props = {
   // Nawyki z archiwum: ta sama nazwa w nowym nawyku proponuje przywrócenie
   archived: { id: string; name: string; note: string }[];
   // Podpowiedź z pustego stanu wypełnia nowe okno
-  preset?: { name: string; icon: HabitIconKey; color: HabitColorKey };
+  preset?: {
+    name: string;
+    icon: HabitIconKey;
+    color: HabitColorKey;
+    goal?: { qty: number; unit: string };
+    countsReading?: boolean;
+    remindAt?: string;
+  };
   // Ile innych nawyków jest już pokazywanych na Dziś (limit TODAY_LIMIT)
   naDzisTeraz: number;
 };
@@ -76,16 +84,18 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
   const [name, setName] = useState(habit?.name ?? preset?.name ?? "");
   const [ikona, setIkona] = useState<HabitIconKey>(habit?.icon ?? preset?.icon ?? "act");
   const [kolor, setKolor] = useState<HabitColorKey>(habit?.color ?? preset?.color ?? "szalwia");
-  const [cel, setCel] = useState(habit?.goalQty ? "ilosc" : "zrobione");
-  const [ilosc, setIlosc] = useState(habit?.goalQty ? String(habit.goalQty).replace(".", ",") : "20");
-  const [jednostka, setJednostka] = useState(habit?.goalUnit ?? "min");
+  const celStart = habit ? habit.goalQty : preset?.goal?.qty;
+  const [cel, setCel] = useState(celStart ? "ilosc" : "zrobione");
+  const [ilosc, setIlosc] = useState(celStart ? String(celStart).replace(".", ",") : "20");
+  const [jednostka, setJednostka] = useState(habit?.goalUnit ?? preset?.goal?.unit ?? "min");
+  const [czytanie, setCzytanie] = useState(habit?.countsReading ?? preset?.countsReading ?? false);
   const [tryb, setTryb] = useState<ScheduleType>(wersja?.type ?? "daily");
   const [dni, setDni] = useState<number[]>(wersja?.type === "weekdays" ? wersja.weekdays : [1, 2, 3, 4, 5]);
   const [razy, setRazy] = useState(wersja?.timesPerWeek ?? 3);
   const [wBloku, setWBloku] = useState(blokTeraz !== null);
   const [blok, setBlok] = useState(blokTeraz ?? series[0]?.id ?? null);
   const [przypomnienie, setPrzypomnienie] = useState(habit ? habit.remindAt !== null : true);
-  const [godzina, setGodzina] = useState(habit?.remindAt ?? "08:00");
+  const [godzina, setGodzina] = useState(habit?.remindAt ?? preset?.remindAt ?? "08:00");
   const [naDzis, setNaDzis] = useState(habit?.showOnToday ?? naDzisTeraz < TODAY_LIMIT);
   // Puste pola świecą na czerwono dopiero po próbie zapisu
   const [proba, setProba] = useState(false);
@@ -97,6 +107,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
   const liczba = Number(ilosc.replace(",", "."));
   const zlaIlosc = cel === "ilosc" && !(liczba > 0);
   const zlaJednostka = cel === "ilosc" && jednostka.trim() === "";
+  const wMinutach = cel === "ilosc" && isMinutes(jednostka);
   const bezDni = tryb === "weekdays" && dni.length === 0;
   const minuty = parseHour(godzina);
   const zlaGodzina = przypomnienie && minuty === null;
@@ -150,6 +161,8 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
       showOnToday: naDzis,
       // Przy nowym zwykłym nawyku nie wysyłamy celu; przy edycji null go czyści
       goal: cel === "ilosc" ? { qty: liczba, unit: jednostka.trim() } : habit?.goalQty ? null : undefined,
+      // Przy innej jednostce niż minuty przełącznika nie ma, więc nie zapisujemy go jako włączony
+      countsReading: wMinutach && czytanie,
       icon: ikona,
       color: kolor,
       // Niezmieniony blok zostaje nietknięty, razem z powiązaniami od przyszłej daty
@@ -194,7 +207,7 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
     <SportDialog
       wide
       title={habit ? "Edytuj nawyk" : "Nowy nawyk"}
-      description={habit ? "Zmiana harmonogramu nie przelicza przeszłych dni." : "Pojawi się w tabeli nawyków i na ekranie Dziś."}
+      description={habit ? "Zmiana harmonogramu i celu nie przelicza przeszłych dni." : "Pojawi się w tabeli nawyków i na ekranie Dziś."}
       pending={pending}
       onClose={() => onOpenChange(false)}
       info={
@@ -340,16 +353,18 @@ function HabitForm({ onOpenChange, habit, weekStart, clock, today, series, archi
             </span>
           )}
         </div>
-        {proba && (zlaIlosc || zlaJednostka) ? (
+        <span className="text-xs leading-4 text-[#52525b]">
+          {cel !== "ilosc"
+            ? "Jedno kliknięcie w tabeli odhacza dzień."
+            : `Możesz odhaczać częściowo${zlaIlosc ? "" : `, np. ${String(liczba / 2).replace(".", ",")} z ${ilosc} ${jednostka}`}. Dzień liczy się po osiągnięciu celu.`}
+        </span>
+        {proba && (zlaIlosc || zlaJednostka) && (
           <span role="alert" className={FERR}>
-            {zlaIlosc ? "Ilość musi być większa od 0." : "Podaj jednostkę."}
+            Wpisz liczbę większą od zera i jednostkę.
           </span>
-        ) : (
-          <span className="text-xs leading-4 text-[#52525b]">
-            {cel !== "ilosc"
-              ? "Jedno kliknięcie w tabeli odhacza dzień."
-              : `Możesz odhaczać częściowo${zlaIlosc ? "" : `, np. ${String(liczba / 2).replace(".", ",")} z ${ilosc} ${jednostka}`}. Dzień liczy się po osiągnięciu celu.`}
-          </span>
+        )}
+        {wMinutach && (
+          <SwitchRow label="Licz jako czytanie" hint="Minuty dodają się do czasu w Nauce" checked={czytanie} onChange={setCzytanie} />
         )}
       </div>
 

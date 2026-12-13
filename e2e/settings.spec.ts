@@ -528,7 +528,7 @@ test.describe("plan Free", () => {
   test.use({ actionTimeout: 10_000 });
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
 
-  test("6. moduł pokazuje okno limitu, a z niego przechodzi się do planu", async ({ page }, info) => {
+  test("przywrócenie 6. strony z Kosza pokazuje okno limitu, a z niego przechodzi się do planu", async ({ page }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
     // Pięć stron: katalog pozwala na jeden moduł danego rodzaju, więc trzy to zwykłe strony z szablonu Subskrypcji.
     // Systemowa strona Subskrypcji powstaje wcześniej, żeby żadna z nich nie została przejęta jako moduł.
@@ -536,17 +536,16 @@ test.describe("plan Free", () => {
     await zasiejStrone(userId, "projects", "s1");
     await zasiejStrone(userId, "websites", "s2");
     for (let nr = 3; nr <= 5; nr++) await zasiejStrone(userId, "subscriptions", `s${nr}`);
+    // Szósta leży w Koszu: katalog ma tylko dwa rodzaje i oba już są, więc „+” limitu nie pokaże
+    const szosta = await zasiejStrone(userId, "subscriptions", "s6");
+    const { error: bladKosza } = await adminClient().from("pages").update({ deleted_at: new Date().toISOString() }).eq("id", szosta);
+    expect(bladKosza).toBeNull();
     // Konta testowe są na Pro; tu wracamy na Free
     const { error } = await adminClient().from("profiles").update({ plan: "free" }).eq("user_id", userId);
     expect(error).toBeNull();
 
-    // Szósty moduł: „+” w pasku bocznym
-    await page.goto("/dzis");
-    await page
-      .getByRole("navigation", { name: "Główna nawigacja", exact: true })
-      .getByRole("button", { name: "Dodaj moduł" })
-      .click();
-    await page.getByRole("menuitem", { name: /^Książki/ }).click();
+    await page.goto("/ustawienia/kosz");
+    await page.getByRole("listitem", { name: "s6" }).filter({ visible: true }).getByRole("button", { name: "Przywróć" }).click();
     const okno = page.getByRole("dialog", { name: "Masz już 5 z 5 stron" });
     await expect(okno).toBeVisible();
     await okno.getByRole("link", { name: "Przejdź na Pro" }).click();

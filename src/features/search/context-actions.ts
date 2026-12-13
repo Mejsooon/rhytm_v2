@@ -7,6 +7,8 @@ import { addDays } from "@/features/calendar/view-range";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince, currentStreak, scheduleOn, type Checks } from "@/features/habits/model";
 import { describeSchedule, streakLabel } from "@/features/habits/text";
+import { loadLearnCount } from "@/features/learn/load-learn";
+import { BOOK_STATUS, COURSE_STATUS } from "@/features/learn/model";
 import { loadSubscriptions, subsTotals } from "@/features/money/subscriptions";
 import { formatMoney } from "@/features/pages/fields";
 import { rowsForm } from "@/features/pages/rows-label";
@@ -14,12 +16,12 @@ import { sportStatus } from "@/features/sport/model";
 import { createClient } from "@/lib/supabase/server";
 import { formatClockTime } from "@/lib/time/timezones";
 
-// Ctrl K przy pustym polu: dzisiejszy kontekst (bloki, treningi, nawyki z serią, moduły).
+// Ctrl K przy pustym polu: dzisiejszy kontekst (bloki, treningi, nawyki z serią, książki i kursy w toku, moduły).
 // Tylko dane zalogowanego użytkownika (RLS + jawny filtr user_id). Moduł Hasła nigdy nie jest czytany.
 
 export type ContextGroup = {
-  scope: "cal" | "sport" | "hab" | "mod";
-  title: "Kalendarz" | "Sport" | "Nawyki" | "Moduły";
+  scope: "cal" | "sport" | "hab" | "learn" | "mod";
+  title: "Kalendarz" | "Sport" | "Nawyki" | "Nauka" | "Moduły";
   items: { title: string; meta: string; href: string }[];
 };
 export type ContextResult = { ok: true; groups: ContextGroup[] } | { ok: false; message: string };
@@ -27,6 +29,7 @@ export type ContextResult = { ok: true; groups: ContextGroup[] } | { ok: false; 
 const BLOKI = 5;
 const SPORT = 3;
 const NAWYKI = 5;
+const NAUKA = 3;
 const DNI_ODHACZEN = 366;
 const DNI_ODNOWIENIA = 7;
 const RODZAJ: Record<string, string> = { run: "bieg", gym: "siłownia", other: "aktywność" };
@@ -43,7 +46,7 @@ export async function loadSearchContext(): Promise<ContextResult> {
     const dzis = todayIso(profil.timezone);
     const godzina = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, profil.clock);
 
-    const [kalendarz, nawykiRes, wersjeRes, szablonyRes, stronyRes, subskrypcje] = await Promise.all([
+    const [kalendarz, nawykiRes, wersjeRes, szablonyRes, stronyRes, subskrypcje, ksiazkiRes, kursyRes, wToku] = await Promise.all([
       loadCalendar(supabase, user.id, { from: dzis, to: dzis }, profil, dzis, { wszystkieTreningi: true }),
       supabase.from("habits").select("*").eq("user_id", user.id).order("created_at", { ascending: true }),
       supabase.from("habit_schedules").select("*").eq("user_id", user.id).order("valid_from", { ascending: true }),
@@ -66,6 +69,24 @@ export async function loadSearchContext(): Promise<ContextResult> {
         .order("position", { ascending: true }),
       // Błąd odczytu chowa tylko Pieniądze (nie wiadomo, czy są ukryte); null = moduł jeszcze nieotwarty
       loadSubscriptions(supabase, user.id, dzis, profil.timezone).catch(() => undefined),
+      supabase
+        .from("learn_books")
+        .select("title, author")
+        .eq("user_id", user.id)
+        .eq("status", "now")
+        .is("deleted_at", null)
+        .order("title", { ascending: true })
+        .limit(NAUKA),
+      supabase
+        .from("learn_courses")
+        .select("id, title, platform")
+        .eq("user_id", user.id)
+        .eq("status", "active")
+        .is("deleted_at", null)
+        .order("title", { ascending: true })
+        .limit(NAUKA),
+      // Błąd odczytu Nauki chowa tylko jej pozycje i liczbę przy module
+      loadLearnCount(supabase, user.id).catch(() => 0),
     ]);
     if ([nawykiRes, wersjeRes, szablonyRes, stronyRes].some((w) => w.error)) {
       return { ok: false, message: "Nie udało się wczytać kontekstu." };
@@ -156,7 +177,22 @@ export async function loadSearchContext(): Promise<ContextResult> {
       groups.push({ scope: "hab", title: "Nawyki", items: nawyki });
     }
 
-    // ---------- Moduły: Pieniądze z najbliższym odnowieniem, potem strony użytkownika ----------
+    // ---------- Nauka: czytane książki i kursy w trakcie ----------
+    const nauka = [
+      ...(ksiazkiRes.data ?? []).map((k) => ({
+        title: k.title,
+        meta: [k.author, BOOK_STATUS.now.label].filter(Boolean).join(" · "),
+        href: "/nauka",
+      })),
+      ...(kursyRes.data ?? []).map((k) => ({
+        title: k.title,
+        meta: `${k.platform} · ${COURSE_STATUS.active}`,
+        href: `/nauka/kursy?kurs=${k.id}`,
+      })),
+    ];
+    if (nauka.length > 0) groups.push({ scope: "learn", title: "Nauka", items: nauka });
+
+    // ---------- Moduły: Pieniądze z najbliższym odnowieniem, Nauka, potem strony użytkownika ----------
     const moduly: ContextGroup["items"] = [];
     if (subskrypcje !== undefined && !subskrypcje?.hidden) {
       const suma = subsTotals(subskrypcje?.subs ?? []);
@@ -179,8 +215,9 @@ export async function loadSearchContext(): Promise<ContextResult> {
         });
       }
     }
-    // Strona systemowa odrzucana jeszcze raz po stronie serwera aplikacji (obrona w głąb)
-    for (const s of (stronyRes.data ?? []).filter((s) => !s.is_system && s.template_key !== "passwords")) {
+    moduly.push({ title: "Nauka", meta: wToku > 0 ? `${wToku} w toku` : "moduł", href: "/nauka" });
+    // Strona systemowa odrzucana jeszcze raz po stronie serwera aplikacji (obrona w głąb); dawna strona Książek jest w Nauce
+    for (const s of (stronyRes.data ?? []).filter((s) => !s.is_system && !["passwords", "books"].includes(s.template_key ?? ""))) {
       const n = (s.page_blocks ?? []).reduce((suma, b) => suma + (b.page_rows ?? []).reduce((m, r) => m + (r.count ?? 0), 0), 0);
       const forma = rowsForm(n);
       moduly.push({

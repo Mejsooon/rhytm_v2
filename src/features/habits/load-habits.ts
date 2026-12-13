@@ -89,6 +89,7 @@ export function mapHabits(
       schedules,
       goalQty: h.goal_qty == null ? null : Number(h.goal_qty),
       goalUnit: h.goal_unit ?? null,
+      countsReading: h.counts_reading ?? false,
       pinned: h.pinned ?? false,
       // Wartości pilnują check-i w bazie
       icon: h.icon as HabitIconKey,

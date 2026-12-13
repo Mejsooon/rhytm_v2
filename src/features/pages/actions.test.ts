@@ -93,7 +93,7 @@ afterEach(() => {
 
 describe("bez sesji", () => {
   it.each([
-    ["addModule", () => addModule("books")],
+    ["addModule", () => addModule("projects")],
     ["deleteRow", () => deleteRow(WIERSZ)],
     ["updateRow", () => updateRow(WIERSZ, {})],
     ["deleteRows", () => deleteRows([WIERSZ])],
@@ -125,8 +125,8 @@ describe("strony", () => {
 describe("moduły z katalogu", () => {
   it("addModule: ukryty moduł tylko odkrywa (update hidden=false), bez create_page", async () => {
     tables.pages = fakeTable({ single: { id: STRONA } });
-    expect(await addModule("books")).toEqual({ ok: true, id: STRONA });
-    expect(tables.pages.eq).toHaveBeenCalledWith("template_key", "books");
+    expect(await addModule("projects")).toEqual({ ok: true, id: STRONA });
+    expect(tables.pages.eq).toHaveBeenCalledWith("template_key", "projects");
     expect(tables.pages.is).toHaveBeenCalledWith("deleted_at", null);
     expect(tables.pages.update).toHaveBeenCalledWith({ hidden: false });
     expect(rpc).not.toHaveBeenCalled();
@@ -148,18 +148,18 @@ describe("moduły z katalogu", () => {
   it("addModule: limit planu Free wraca jako limit pages", async () => {
     tables.pages = fakeTable({ single: null });
     rpc.mockResolvedValue({ data: null, error: { message: "limit_free:pages" } });
-    expect(await addModule("books")).toMatchObject({ ok: false, limit: "pages" });
+    expect(await addModule("projects")).toMatchObject({ ok: false, limit: "pages" });
   });
 
   it("addModule: klucz spoza katalogu → ok: false bez zapytań", async () => {
-    expect((await addModule("subscriptions" as never)).ok).toBe(false);
+    for (const klucz of ["subscriptions", "books"]) expect((await addModule(klucz as never)).ok).toBe(false);
     expect(from).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it("addModule: błąd odczytu nie tworzy modułu", async () => {
     tables.pages = fakeTable({ error: { message: "x" } });
-    expect((await addModule("books")).ok).toBe(false);
+    expect((await addModule("projects")).ok).toBe(false);
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -449,16 +449,25 @@ describe("bloki i ustawienia", () => {
 });
 
 describe("loadTrash", () => {
-  it("mapuje strony i wiersze z tytułem z pola tytułowego", async () => {
+  it("mapuje strony, wiersze, książki i kursy, bez dawnej strony Książek", async () => {
     tables.pages = fakeTable({
       data: [
         {
           id: STRONA,
           title: "Stara",
           deleted_at: "2026-11-18T10:00:00Z",
+          template_key: null,
         },
+        { id: BLOK, title: "Książki", deleted_at: "2026-11-18T10:00:00Z", template_key: "books" },
       ],
     });
+    tables.learn_books = fakeTable({
+      data: [
+        { id: "k1", title: "Mindset", author: "Carol Dweck", status: "drop", deleted_at: "2026-11-17T10:00:00Z" },
+        { id: "k2", title: "Diuna", author: "", status: "now", deleted_at: "2026-11-16T10:00:00Z" },
+      ],
+    });
+    tables.learn_courses = fakeTable({ data: [{ id: "c1", title: "Sieci", platform: "Udemy", deleted_at: "2026-11-15T10:00:00Z" }] });
     tables.page_rows = fakeTable({
       data: [
         {
@@ -466,7 +475,7 @@ describe("loadTrash", () => {
           values: { [POLE_TYTUL]: "Dune" },
           deleted_at: "2026-11-19T09:00:00Z",
           page_blocks: {
-            pages: { title: "Books" },
+            pages: { title: "Projekty" },
             page_fields: [{ id: POLE_TYTUL, is_title: true, config: {} }],
           },
         },
@@ -474,7 +483,7 @@ describe("loadTrash", () => {
           id: STRONA,
           values: {},
           deleted_at: "2026-11-19T08:00:00Z",
-          page_blocks: { pages: { title: "Books" }, page_fields: [{ id: POLE_TYTUL, is_title: true, config: {} }] },
+          page_blocks: { pages: { title: "Projekty" }, page_fields: [{ id: POLE_TYTUL, is_title: true, config: {} }] },
         },
       ],
     });
@@ -483,10 +492,17 @@ describe("loadTrash", () => {
       ok: true,
       pages: [{ id: STRONA, title: "Stara", deletedAt: "2026-11-18T10:00:00Z" }],
       rows: [
-        { id: WIERSZ, title: "Dune", pageTitle: "Books", deletedAt: "2026-11-19T09:00:00Z" },
-        { id: STRONA, title: "Bez tytułu", pageTitle: "Books", deletedAt: "2026-11-19T08:00:00Z" },
+        { id: WIERSZ, title: "Dune", pageTitle: "Projekty", deletedAt: "2026-11-19T09:00:00Z" },
+        { id: STRONA, title: "Bez tytułu", pageTitle: "Projekty", deletedAt: "2026-11-19T08:00:00Z" },
+      ],
+      learn: [
+        { kind: "book", id: "k1", title: "Mindset", detail: "Książka · Carol Dweck · porzucona", deletedAt: "2026-11-17T10:00:00Z" },
+        { kind: "book", id: "k2", title: "Diuna", detail: "Książka", deletedAt: "2026-11-16T10:00:00Z" },
+        { kind: "course", id: "c1", title: "Sieci", detail: "Kurs · Udemy", deletedAt: "2026-11-15T10:00:00Z" },
       ],
     });
+    // Wiersze dawnej strony Książek odcina zapytanie (przed limitem 500); strony bez szablonu zostają
+    expect(tables.page_rows.or).toHaveBeenCalledWith("template_key.is.null,template_key.neq.books", { referencedTable: "page_blocks.pages" });
   });
 });
 

@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
-import { buildTemplateBlocks } from "../../src/features/pages/templates";
+import type { PageField } from "../../src/features/pages/fields";
+import { buildTemplateBlocks, templateDefaults } from "../../src/features/pages/templates";
 import {
   adminClient,
   createConfirmedUser,
@@ -30,7 +31,7 @@ export async function zalozKontoStron(
 }
 
 // Moduł z katalogu dodany jak przez użytkownika i otwarty: „+” przy „Moduły” w pasku bocznym
-async function dodajModul(page: Page, nazwa: "Książki" | "Projekty" | "Strony WWW"): Promise<void> {
+async function dodajModul(page: Page, nazwa: "Projekty" | "Strony WWW"): Promise<void> {
   await page.goto("/dzis");
   const pasek = page.getByRole("navigation", { name: "Główna nawigacja", exact: true });
   await pasek.getByRole("button", { name: "Dodaj moduł" }).click();
@@ -43,9 +44,13 @@ async function dodajModul(page: Page, nazwa: "Książki" | "Projekty" | "Strony 
   await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue(nazwa);
 }
 
-// Moduł Książki dodany z katalogu i otwarty
-export async function utworzBooks(page: Page): Promise<void> {
-  await dodajModul(page, "Książki");
+// Strona „Książki” z tabelą, polami i widokami szablonu Książek, otwarta pod swoim adresem. Rodzaj to „websites”,
+// bo strony „books” aplikacja już nie pokazuje (książki są w Nauce)
+export async function utworzTabele(page: Page, userId: string): Promise<void> {
+  const id = await zasiejStrone(userId, "websites", "Książki", "lucide:book-open");
+  await zasiejTabele(userId, id, "books");
+  await page.goto(`/strony/${id}`);
+  await expect(page.getByRole("textbox", { name: "Nazwa strony" })).toHaveValue("Książki");
 }
 
 // Subskrypcje Pieniędzy: pierwsze wejście na /pieniadze/subskrypcje zakłada stronę systemową z szablonu
@@ -74,10 +79,11 @@ export async function zasiejStrone(
   userId: string,
   rodzaj: "books" | "projects" | "websites" | "subscriptions",
   tytul = "",
+  ikona = "",
 ): Promise<string> {
   const { data, error } = await adminClient()
     .from("pages")
-    .insert({ user_id: userId, title: tytul, icon: "", template_key: rodzaj })
+    .insert({ user_id: userId, title: tytul, icon: ikona, template_key: rodzaj })
     .select("id")
     .single();
   if (error || !data)
@@ -85,21 +91,28 @@ export async function zasiejStrone(
   return data.id as string;
 }
 
-// Zwykła (niesystemowa) strona z szablonu Subskrypcji, z pustą tabelą jak z create_page. Katalog jej nie oferuje,
-// ale starsze konta takie mają. Nie wchodź potem na /pieniadze bez strony systemowej: zostałaby przejęta jako moduł.
-export async function zasiejStroneSubskrypcji(userId: string): Promise<string> {
-  const idStrony = await zasiejStrone(userId, "subscriptions", "Subskrypcje");
+// Tabela szablonu jak z create_page, z zapisanymi widokami i grupowaniem (przy innym rodzaju strony aplikacja by ich nie dopisała)
+export async function zasiejTabele(userId: string, idStrony: string, szablon: "books" | "projects" | "subscriptions"): Promise<void> {
   const admin = adminClient();
-  for (const blok of buildTemplateBlocks("subscriptions", () => crypto.randomUUID())) {
+  for (const blok of buildTemplateBlocks(szablon, () => crypto.randomUUID())) {
+    const pola: PageField[] = blok.fields.map(({ is_title, ...f }, i) => ({ ...f, position: i, isTitle: is_title }));
+    const content = { ...blok.content, settings: { ...(blok.content.settings as object), ...templateDefaults(szablon, pola) } };
     const { error: bladBloku } = await admin
       .from("page_blocks")
-      .insert({ id: blok.id, page_id: idStrony, user_id: userId, type: blok.type, content: blok.content });
+      .insert({ id: blok.id, page_id: idStrony, user_id: userId, type: blok.type, content });
     if (bladBloku) throw new Error(`Nie udało się zasiać tabeli: ${bladBloku.message}`);
     const { error: bladPol } = await admin
       .from("page_fields")
       .insert(blok.fields.map((f, i) => ({ ...f, block_id: blok.id, user_id: userId, position: i })));
     if (bladPol) throw new Error(`Nie udało się zasiać pól: ${bladPol.message}`);
   }
+}
+
+// Zwykła (niesystemowa) strona z szablonu Subskrypcji, z pustą tabelą jak z create_page. Katalog jej nie oferuje,
+// ale starsze konta takie mają. Nie wchodź potem na /pieniadze bez strony systemowej: zostałaby przejęta jako moduł.
+export async function zasiejStroneSubskrypcji(userId: string): Promise<string> {
+  const idStrony = await zasiejStrone(userId, "subscriptions", "Subskrypcje");
+  await zasiejTabele(userId, idStrony, "subscriptions");
   return idStrony;
 }
 

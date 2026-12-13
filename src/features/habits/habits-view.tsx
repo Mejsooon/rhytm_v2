@@ -25,13 +25,13 @@ import { HabitDialog } from "./habit-dialog";
 import { HabitHeatmap } from "./habit-heatmap";
 import { formatQty } from "./habit-qty-popover";
 import { HabitsDayAxis } from "./habits-day-axis";
-import { HabitsEmpty, type HabitPreset } from "./habits-empty";
+import { CZYTANIE, HabitsEmpty, type HabitPreset } from "./habits-empty";
 import { HabitsReadouts } from "./habits-readouts";
 import { InsightPanel, LastNight } from "./habits-side";
 import { HabitsTable } from "./habits-table";
 import { sleepInsight } from "./insight";
 import type { HabitsPageData } from "./load-habits";
-import { archivedSince, canCheck, type Habit } from "./model";
+import { archivedSince, canCheck, isMinutes, type Habit } from "./model";
 import { dayAxis, dayLead, dueToday, habitReadouts } from "./overview-model";
 import { eveningReminder, nightLog, nightToLog, type HabitRange } from "./sleep";
 import { SleepDialog } from "./sleep-dialog";
@@ -51,8 +51,8 @@ export function HabitsView({
   data: HabitsPageData;
   // Zakładka „sen” (?tab=sen); web pokazuje wszystko naraz, więc adres tylko ją zachowuje
   initialTab: "sen" | null;
-  // Okno do otwarcia od razu (?nowy=nawyk|sen), to samo co „Dodaj nawyk” i „Wpis snu”
-  openOnLoad: "nawyk" | "sen" | null;
+  // Okno do otwarcia od razu (?nowy=nawyk|czytanie|sen): „Dodaj nawyk”, gotowe „Czytanie 20 min” (z Nauki) i „Wpis snu”
+  openOnLoad: "nawyk" | "czytanie" | "sen" | null;
 }) {
   const { today, weekStart, clock } = data;
   const bedtime = data.sleepBedtime ?? "23:00";
@@ -92,13 +92,13 @@ export function HabitsView({
   const onNight = useCallback((date: IsoDate) => setOkno({ rodzaj: "sen", date }), []);
   const nowaNoc = nightToLog(data.sleepLogs, today);
 
-  // ?nowy=nawyk|sen: otwieramy okno (także gdy widok już działa), a potem czyścimy adres,
+  // ?nowy=nawyk|czytanie|sen: otwieramy okno (także gdy widok już działa), a potem czyścimy adres,
   // żeby odświeżenie ani „wstecz” nie otwierały go drugi raz; pozostałe parametry (tab) zostają.
   useEffect(() => {
     if (!openOnLoad) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- otwarcie okna jest reakcją na parametr adresu
-    if (openOnLoad === "nawyk") onNewHabit();
-    else onNight(nowaNoc);
+    if (openOnLoad === "sen") onNight(nowaNoc);
+    else onNewHabit(openOnLoad === "czytanie" ? CZYTANIE : undefined);
     replace(initialTab ? `/nawyki?tab=${initialTab}` : "/nawyki");
   }, [openOnLoad, initialTab, nowaNoc, onNewHabit, onNight, replace]);
   const zamknijOkno = (otwarte: boolean) => {
@@ -112,18 +112,21 @@ export function HabitsView({
   // Jeden komunikat na dzień nawyku; dzisiejszy kwadrat (`cicho`) go nie pokazuje.
   function zmien(h: Habit, date: IsoDate, value: DayValue, cicho: boolean) {
     const bylo = dayState(h, checks, progress, date, today);
-    if (bylo.done === value.done && bylo.qty === value.qty) return;
+    // Odhaczony dzień może mieć więcej minut niż cel, więc wpisany cel też jest zmianą
+    if (bylo.done === value.done && bylo.qty === value.qty && !(value.done && isMinutes(h.goalUnit ?? null))) return;
     const id = `${h.id}|${date}`;
     const zapisz = (v: DayValue) => {
       setOdbicie(id);
-      void save(h.id, date, v).then((ok) => {
+      const zapis = save(h.id, date, v);
+      void zapis.then(({ ok }) => {
         if (ok) return;
         toast.dismiss(id);
         // Powrót do poprzedniego stanu nie jest odhaczeniem, więc się nie odbija
         setOdbicie((o) => (o === id ? null : o));
       });
+      return zapis;
     };
-    zapisz(value);
+    const undoes = zapisz(value);
     if (cicho) {
       // Starsze „Cofnij” tego dnia przywracałoby nieaktualny stan
       toast.dismiss(id);
@@ -140,7 +143,7 @@ export function HabitsView({
         id,
         // Odhaczenia spoza obecnego planu serwer nie przyjmie z powrotem
         action: canCheck(h, date, today)
-          ? { label: "Cofnij", onClick: () => zapisz({ done: bylo.done, qty: bylo.qty }) }
+          ? { label: "Cofnij", onClick: () => void zapisz(bylo.done ? { done: true, qty: null, undoes } : { done: false, qty: bylo.qty }) }
           : undefined,
       },
     );

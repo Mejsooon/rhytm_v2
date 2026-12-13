@@ -49,12 +49,17 @@ export type Habit = {
   // Cel ilościowy („2 l”); oba puste = „Zrobione / nie”
   goalQty?: number | null;
   goalUnit?: string | null;
+  // Minuty z tego nawyku liczą się do czasu w Nauce (tylko przy celu w minutach)
+  countsReading: boolean;
   // Przypięty w pasku bocznym (web)
   pinned?: boolean;
   icon: HabitIconKey;
   color: HabitColorKey;
   links: HabitLink[]; // rosnąco po from, nie nakładają się
 };
+
+// Czy jednostka celu to minuty: tylko takie nawyki zapisują minuty przy dniu i mogą liczyć się jako czytanie
+export const isMinutes = (unit: string | null) => /^min(\.|ut[ay]?)?$/i.test(unit?.trim() ?? "");
 
 export type Checks = Map<string /* habitId */, Set<IsoDate>>;
 

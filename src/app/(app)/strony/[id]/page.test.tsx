@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { notFound, redirect, loadPage } = vi.hoisted(() => ({
+const { notFound, redirect, loadPage, isBooksPage } = vi.hoisted(() => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
@@ -9,10 +9,11 @@ const { notFound, redirect, loadPage } = vi.hoisted(() => ({
     throw new Error("NEXT_REDIRECT");
   }),
   loadPage: vi.fn(),
+  isBooksPage: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ notFound, redirect }));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
-vi.mock("@/features/pages/load-page", () => ({ loadPage }));
+vi.mock("@/features/pages/load-page", () => ({ loadPage, isBooksPage }));
 vi.mock("@/features/pages/module-view", () => ({ ModuleView: () => null }));
 
 import { ModuleView } from "@/features/pages/module-view";
@@ -51,6 +52,7 @@ function dane(templateKey: string | null, blocks: unknown[] = [], isSystem = fal
 
 beforeEach(() => {
   vi.clearAllMocks();
+  isBooksPage.mockResolvedValue(false);
 });
 
 describe("/strony/[id] (Review Focus 4)", () => {
@@ -65,26 +67,35 @@ describe("/strony/[id] (Review Focus 4)", () => {
     expect(redirect).toHaveBeenCalledWith("/hasla");
   });
 
+  it("dawna strona Książek prowadzi do Nauki, także z Kosza (loadPage jej nie oddaje)", async () => {
+    isBooksPage.mockResolvedValue(true);
+    for (const d of [dane("books"), null]) {
+      loadPage.mockResolvedValue(d);
+      await expect(wyrenderujWewnetrzny("p1")).rejects.toThrow("NEXT_REDIRECT");
+    }
+    expect(redirect.mock.calls).toEqual([["/nauka"], ["/nauka"]]);
+  });
+
   it("moduły z katalogu idą do ModuleView", async () => {
-    for (const klucz of ["books", "projects", "websites"]) {
+    for (const klucz of ["projects", "websites"]) {
       loadPage.mockResolvedValue(dane(klucz));
       expect((await wyrenderujWewnetrzny("p1")).type).toBe(ModuleView);
     }
   });
 
   it("ukryty moduł otwarty po adresie też idzie do ModuleView", async () => {
-    const d = dane("books");
+    const d = dane("projects");
     loadPage.mockResolvedValue({ ...d, page: { ...d.page, hidden: true } });
     expect((await wyrenderujWewnetrzny("p1")).type).toBe(ModuleView);
   });
 
   it("moduł zawsze idzie do ModuleView (Sekret istnieje tylko w module Hasła)", async () => {
-    loadPage.mockResolvedValue(dane("books", [tabela("secret")]));
+    loadPage.mockResolvedValue(dane("projects", [tabela("secret")]));
     expect((await wyrenderujWewnetrzny("p1")).type).toBe(ModuleView);
   });
 
-  it("strona Books z tabelą bez pola Sekret idzie do ModuleView", async () => {
-    loadPage.mockResolvedValue(dane("books", [tabela("text")]));
+  it("strona z tabelą bez pola Sekret idzie do ModuleView", async () => {
+    loadPage.mockResolvedValue(dane("projects", [tabela("text")]));
     expect((await wyrenderujWewnetrzny("p1")).type).toBe(ModuleView);
   });
 });

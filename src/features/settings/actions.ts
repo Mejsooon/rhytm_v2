@@ -66,6 +66,7 @@ export async function saveGoals(input: {
   currency: string;
   week_start: string;
   sleep_bedtime?: string;
+  learn_goal_hours?: number;
 }): Promise<SaveResult> {
   const supabase = await createClient();
   const {

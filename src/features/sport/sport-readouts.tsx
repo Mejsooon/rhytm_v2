@@ -12,12 +12,14 @@ import { liczba, type WeekGoal } from "./week-model";
 const KARTA = "flex min-w-0 flex-col gap-1.5 border-l border-black/[.07] px-6 py-5 first:border-l-0";
 
 // „19 260”, „42,4” → licznik w tym samym zapisie (odstępy tysięcy, miejsca po przecinku); „—” zostaje tekstem
-export function Wynik({ v, u, tri }: { v: string; u: string; tri?: Readout["tri"] }) {
-  const n = Number(v.replace(/\s/g, "").replace(",", "."));
+// `czas`: „3:20” też się przelicza, licznik idzie po minutach
+export function Wynik({ v, u, tri, czas = false }: { v: string; u: string; tri?: Readout["tri"]; czas?: boolean }) {
+  const [godziny, minuty] = v.split(":");
+  const n = czas ? Number(godziny) * 60 + Number(minuty) : Number(v.replace(/\s/g, "").replace(",", "."));
   const miejsca = v.split(",")[1]?.length ?? 0;
   // Plus przy przyroście („+12,5”) zostaje w trakcie przesuwania liczby
   const zapis = (x: number) =>
-    (v.startsWith("+") ? "+" : "") + x.toFixed(miejsca).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    czas ? `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}` : (v.startsWith("+") ? "+" : "") + x.toFixed(miejsca).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   return (
     <span className="flex items-baseline gap-1 whitespace-nowrap">
       <b className="text-[32px] leading-9 font-semibold tracking-[-.03em] tabular-nums">

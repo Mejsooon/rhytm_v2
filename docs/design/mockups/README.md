@@ -1,6 +1,6 @@
 # Makiety rhytm (wzorzec wyglądu)
 
-**Od 2026-12-10 wiążąca jest kanwa „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 118 ekranów na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
+**Od 2026-12-10 wiążąca jest kanwa „Rhytm Data Design”** (artefakt `9fcc947b-68e5-40ad-ac3a-fb108e022abb`). W tym katalogu leży jej komplet: 124 ekrany na laptopa (bez telefonu), skopiowanych bez zmian. Starsze serie (`S2*`, `NW*`, `C*`, stare `CM*`, telefon `M*`/`MN*`, Trener) usunięto 10.12; są w historii gita.
 
 - Implementacja ma wyglądać i zachowywać się jak te ekrany: czytaj też skrypt na końcu pliku (klasa `Component`), nie tylko zrzut.
 - Pod każdą makietą na kanwie jest notatka „… — z czego się składa” (bloki shadcn / ReUI / Kibo / Magic UI). Notatki są tylko na kanwie (`project/canvas.json`).
@@ -14,9 +14,9 @@
 - **Dziś** (18): `CMTodayFlow`, `CMEmptyToday`, `CMTodayEnded`, `CMDaySummary`, `CMMoveBlock`, `CMTodayFree`, `CMTodayPole`, `CMNotifications`, `CMNotificationsEmpty`, `CMHelp`, `CMQuickAdd`, `CMCommandK`, `CMFeedback`, `CMServerError`, `CMPanelNotif`, `CMPanelHelp`, `CMPanelQuick`, `CMPanelCmd`
 - **Kalendarz** (8): `CMCalendar`, `CMCalendarDay`, `CMCalendarMonth`, `CMBlockDialog`, `CMScopeDialog`, `CMCategoryDialog`, `CMCalendarRenewal`, `CMDeleteBlockDialog`
 - **Sport** (14): `CMSport`, `CMSportCalendar`, `CMRunDialog`, `CMGymLog`, `CMExerciseDetail`, `CMWorkoutTemplates`, `CMActivityDialog`, `CMGymSummary`, `CMSportEmpty`, `CMGymPlan`, `CMGymPlanEdit`, `CMSportPole`, `CMRunResult`, `CMRunStats`
-- **Nawyki i sen** (6): `CMHabits`, `CMHabitDetail`, `CMHabitDialog`, `CMSleepDialog`, `CMHabitsEmpty`, `CMHabitsArchive`
+- **Nawyki i sen** (7): `CMHabits`, `CMHabitDetail`, `CMHabitDialog`, `CMHabitReading`, `CMSleepDialog`, `CMHabitsEmpty`, `CMHabitsArchive`
 - **Pieniądze** (9): `CMMoney`, `CMMoneyPrev`, `CMMoneySubs`, `CMMoneyAdd`, `CMMoneyTransfer`, `CMMoneyAccount`, `CMMoneyCategory`, `CMMoneySubsAdd`, `CMMoneySubsCards`
-- **Nauka** (7): `CMLearnBooks`, `CMLearnCourses`, `CMLearnBooksTable`, `CMLearnBooksAdd`, `CMLearnBooksFinish`, `CMLearnCourseSheet`, `CMLearnCoursesAdd`
+- **Nauka** (12): `CMLearnBooks`, `CMLearnCourses`, `CMLearnBooksTable`, `CMLearnBooksAdd`, `CMLearnBooksFinish`, `CMLearnBooksGenres`, `CMLearnCourseSheet`, `CMLearnCourseTerm`, `CMLearnCoursesAdd`, `CMLearnCoursesBlocks`, `CMLearnCoursesList`, `CMLearnCoursesNoRead`
 - **Projekty** (7): `CMProjects`, `CMProject`, `CMProjectsBoard`, `CMProjectsAdd`, `CMProjectList`, `CMProjectTask`, `CMProjectEdit`
 - **Hasła** (5): `CMPasswords`, `CMVaultLocked`, `CMVaultSetup`, `CMVaultReset`, `CMPasswordAdd`
 - **Odżywianie** (7): `CMNutrition`, `CMNutritionPlan`, `CMNutritionRecipes`, `CMNutritionAdd`, `CMNutritionRecipe`, `CMNutritionRecipeAdd`, `CMNutritionProduct`

@@ -51,6 +51,7 @@ function dane(nawyk: Partial<Habit> = {}, zmiany: Partial<HabitDetailData> = {})
         remindAt: "07:25",
         showOnToday: true,
         createdAt: "",
+        countsReading: false,
         icon: "act",
         color: "szalwia",
         links: [{ blockId: "b1", from: "2026-11-01", to: null }],
@@ -127,6 +128,15 @@ describe("szczegóły nawyku: dzień", () => {
     await cofnij();
     expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("h1", "2026-11-09", 1.5);
     expect(dzien("9 listopada, pominięte, 1,5 z 2 l")).toBeInTheDocument();
+  });
+
+  it("odznaczony dzień czytania: „Cofnij” oddaje zapisane minuty", async () => {
+    akcje.setHabitProgress.mockResolvedValue({ ok: true, removedMinutes: 45 });
+    render(<HabitDetail data={dane({ goalQty: 20, goalUnit: "min" })} />);
+    await userEvent.click(status("Pominięte"));
+    expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("h1", "2026-11-16", 0);
+    await cofnij();
+    expect(akcje.setHabitCheck).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-16", true, 45);
   });
 
   it("część ilości → „Pominięte” → „Cofnij” oddaje część", async () => {

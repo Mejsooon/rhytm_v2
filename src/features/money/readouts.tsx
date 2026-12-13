@@ -12,7 +12,7 @@ import type { MoneyReadout } from "./model";
 
 export function MoneyReadouts({ items, label }: { items: MoneyReadout[]; label: string }) {
   // Znaki najdłuższej kwoty (znaczek zmiany zajmuje tyle co dwa): od nich i od szerokości karty zależy wielkość wszystkich liczb
-  const znaki = Math.max(1, ...items.filter((r) => /^[−\d]/.test(r.v)).map((r) => r.v.length + (r.tri ? 2 : 0)));
+  const znaki = Math.max(1, ...items.filter((r) => !r.nazwa && /^[−\d]/.test(r.v)).map((r) => r.v.length + (r.tri ? 2 : 0)));
   return (
     <TooltipProvider>
       <section
@@ -35,11 +35,15 @@ const WIDOKI = [
   ["subskrypcje", "Subskrypcje", "/pieniadze/subskrypcje"],
 ] as const;
 
-// Przełącznik widoków modułu: linki w wyglądzie ToggleGroup
 export function ViewSwitch({ active }: { active: "miesiac" | "subskrypcje" }) {
+  return <ModuleSwitch label="Widok modułu Pieniądze" items={WIDOKI} active={active} />;
+}
+
+// Przełącznik widoków modułu (Pieniądze, Nauka): linki w wyglądzie ToggleGroup
+export function ModuleSwitch({ label, items, active }: { label: string; items: readonly (readonly [klucz: string, nazwa: string, href: string])[]; active: string }) {
   return (
-    <nav aria-label="Widok modułu Pieniądze" className={cn(SEG, "inline-flex")}>
-      {WIDOKI.map(([k, nazwa, href]) => (
+    <nav aria-label={label} className={cn(SEG, "inline-flex")}>
+      {items.map(([k, nazwa, href]) => (
         <Link
           key={k}
           href={href}

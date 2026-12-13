@@ -404,16 +404,19 @@ export type Database = {
         Row: {
           date: string;
           habit_id: string;
+          minutes: number | null;
           user_id: string;
         };
         Insert: {
           date: string;
           habit_id: string;
+          minutes?: number | null;
           user_id: string;
         };
         Update: {
           date?: string;
           habit_id?: string;
+          minutes?: number | null;
           user_id?: string;
         };
         Relationships: [
@@ -480,7 +483,15 @@ export type Database = {
           qty?: number;
           user_id?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "habit_progress_habit_id_fkey";
+            columns: ["habit_id"];
+            isOneToOne: false;
+            referencedRelation: "habits";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       habit_schedules: {
         Row: {
@@ -520,6 +531,7 @@ export type Database = {
       habits: {
         Row: {
           color: string;
+          counts_reading: boolean;
           created_at: string | null;
           goal_qty: number | null;
           goal_unit: string | null;
@@ -533,6 +545,7 @@ export type Database = {
         };
         Insert: {
           color?: string;
+          counts_reading?: boolean;
           created_at?: string | null;
           goal_qty?: number | null;
           goal_unit?: string | null;
@@ -546,6 +559,7 @@ export type Database = {
         };
         Update: {
           color?: string;
+          counts_reading?: boolean;
           created_at?: string | null;
           goal_qty?: number | null;
           goal_unit?: string | null;
@@ -558,6 +572,281 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [];
+      };
+      learn_books: {
+        Row: {
+          author: string;
+          created_at: string;
+          deleted_at: string | null;
+          finished_on: string | null;
+          genre_id: string | null;
+          id: string;
+          note: string;
+          page: number;
+          pages: number | null;
+          progress_pct: number | null;
+          rating: number;
+          source_row_id: string | null;
+          status: string;
+          title: string;
+          user_id: string;
+        };
+        Insert: {
+          author?: string;
+          created_at?: string;
+          deleted_at?: string | null;
+          finished_on?: string | null;
+          genre_id?: string | null;
+          id?: string;
+          note?: string;
+          page?: number;
+          pages?: number | null;
+          progress_pct?: number | null;
+          rating?: number;
+          source_row_id?: string | null;
+          status: string;
+          title: string;
+          user_id?: string;
+        };
+        Update: {
+          author?: string;
+          created_at?: string;
+          deleted_at?: string | null;
+          finished_on?: string | null;
+          genre_id?: string | null;
+          id?: string;
+          note?: string;
+          page?: number;
+          pages?: number | null;
+          progress_pct?: number | null;
+          rating?: number;
+          source_row_id?: string | null;
+          status?: string;
+          title?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "learn_books_genre_id_user_id_fkey";
+            columns: ["genre_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "learn_genres";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      learn_course_blocks: {
+        Row: {
+          block_id: string;
+          course_id: string;
+          user_id: string;
+        };
+        Insert: {
+          block_id: string;
+          course_id: string;
+          user_id?: string;
+        };
+        Update: {
+          block_id?: string;
+          course_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "learn_course_blocks_block_id_fkey";
+            columns: ["block_id"];
+            isOneToOne: true;
+            referencedRelation: "blocks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "learn_course_blocks_course_id_user_id_fkey";
+            columns: ["course_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "learn_courses";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      learn_courses: {
+        Row: {
+          block_plan: Json | null;
+          created_at: string;
+          deleted_at: string | null;
+          done: number;
+          due: string | null;
+          finished_on: string | null;
+          id: string;
+          lesson_min: number;
+          lessons: string[];
+          platform: string;
+          status: string;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          block_plan?: Json | null;
+          created_at?: string;
+          deleted_at?: string | null;
+          done?: number;
+          due?: string | null;
+          finished_on?: string | null;
+          id?: string;
+          lesson_min?: number;
+          lessons: string[];
+          platform: string;
+          status: string;
+          title: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          block_plan?: Json | null;
+          created_at?: string;
+          deleted_at?: string | null;
+          done?: number;
+          due?: string | null;
+          finished_on?: string | null;
+          id?: string;
+          lesson_min?: number;
+          lessons?: string[];
+          platform?: string;
+          status?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      learn_genres: {
+        Row: {
+          color: string;
+          deleted_at: string | null;
+          id: string;
+          name: string;
+          position: number;
+          user_id: string;
+        };
+        Insert: {
+          color: string;
+          deleted_at?: string | null;
+          id?: string;
+          name: string;
+          position?: number;
+          user_id?: string;
+        };
+        Update: {
+          color?: string;
+          deleted_at?: string | null;
+          id?: string;
+          name?: string;
+          position?: number;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      learn_lesson_log: {
+        Row: {
+          course_id: string | null;
+          date: string;
+          id: string;
+          lesson_no: number | null;
+          minutes: number;
+          user_id: string;
+        };
+        Insert: {
+          course_id?: string | null;
+          date: string;
+          id?: string;
+          lesson_no?: number | null;
+          minutes: number;
+          user_id?: string;
+        };
+        Update: {
+          course_id?: string | null;
+          date?: string;
+          id?: string;
+          lesson_no?: number | null;
+          minutes?: number;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "learn_lesson_log_course_id_user_id_fkey";
+            columns: ["course_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "learn_courses";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      learn_settings: {
+        Row: {
+          book_goal: number;
+          category_id: string | null;
+          user_id: string;
+        };
+        Insert: {
+          book_goal?: number;
+          category_id?: string | null;
+          user_id?: string;
+        };
+        Update: {
+          book_goal?: number;
+          category_id?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "learn_settings_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      learn_terms: {
+        Row: {
+          course_id: string;
+          date: string;
+          deleted_at: string | null;
+          done_at: string | null;
+          id: string;
+          name: string;
+          start_min: number | null;
+          user_id: string;
+        };
+        Insert: {
+          course_id: string;
+          date: string;
+          deleted_at?: string | null;
+          done_at?: string | null;
+          id?: string;
+          name: string;
+          start_min?: number | null;
+          user_id?: string;
+        };
+        Update: {
+          course_id?: string;
+          date?: string;
+          deleted_at?: string | null;
+          done_at?: string | null;
+          id?: string;
+          name?: string;
+          start_min?: number | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "learn_terms_course_id_user_id_fkey";
+            columns: ["course_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "learn_courses";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
       };
       money_accounts: {
         Row: {
@@ -1100,6 +1389,7 @@ export type Database = {
           display_name: string | null;
           goals: string[] | null;
           height_cm: number | null;
+          learn_goal_hours: number;
           onboarded_at: string | null;
           onboarding_step: number;
           pending_pages: string[] | null;
@@ -1147,6 +1437,7 @@ export type Database = {
           display_name?: string | null;
           goals?: string[] | null;
           height_cm?: number | null;
+          learn_goal_hours?: number;
           onboarded_at?: string | null;
           onboarding_step?: number;
           pending_pages?: string[] | null;
@@ -1194,6 +1485,7 @@ export type Database = {
           display_name?: string | null;
           goals?: string[] | null;
           height_cm?: number | null;
+          learn_goal_hours?: number;
           onboarded_at?: string | null;
           onboarding_step?: number;
           pending_pages?: string[] | null;
@@ -1717,6 +2009,14 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: number;
       };
+      end_learn_blocks: {
+        Args: { p_course: string; p_now: string };
+        Returns: Json;
+      };
+      ensure_learn: {
+        Args: { p_books: Json; p_goal: number | null };
+        Returns: boolean;
+      };
       ensure_money: {
         Args: { p_month: string };
         Returns: undefined;
@@ -1822,6 +2122,16 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: number;
       };
+      save_learn_course: {
+        Args: {
+          p_blocks: Json | null;
+          p_course: Json;
+          p_expected: string | null;
+          p_id: string | null;
+          p_log: Json | null;
+        };
+        Returns: Json;
+      };
       save_money_account: {
         Args: {
           p_balance: number | null;
@@ -1872,6 +2182,14 @@ export type Database = {
           p_patch: Json;
         };
         Returns: string;
+      };
+      start_learn_blocks: {
+        Args: { p_blocks: Json; p_course: string };
+        Returns: string;
+      };
+      undo_learn_course: {
+        Args: { p_undo: Json };
+        Returns: undefined;
       };
       undo_money_account: {
         Args: { p_undo: Json };

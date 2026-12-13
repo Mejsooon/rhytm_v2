@@ -57,7 +57,10 @@ export function HabitQtyPopover({
         className="flex flex-col gap-2.5"
         onSubmit={(e) => {
           e.preventDefault();
-          if (poprawna) zapisz(liczba);
+          if (!poprawna) return;
+          // Odhaczony dzień może mieć zapisane więcej niż podpowiadany cel, więc bez zmiany nic nie nadpisujemy
+          if (done && formatQty(liczba) === formatQty(habit.goalQty)) setOpen(false);
+          else zapisz(liczba);
         }}
       >
         <span className="text-xs text-muted-foreground">

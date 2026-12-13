@@ -3,9 +3,9 @@ import { expect, test } from "@playwright/test";
 import { zasiejBlok } from "./helpers/kalendarz";
 import { adminClient } from "./helpers/konto";
 import { dzisWarszawa, przesunDate, zasiejNawyk } from "./helpers/nawyki";
-import { utworzBooks, zalozKontoStron } from "./helpers/strony";
+import { utworzTabele, zalozKontoStron } from "./helpers/strony";
 
-// Dane: blok „Matematyka”, nawyk „Czytanie”, strona Books z wierszem „Dune” oraz wiersz „GitHub” w module Hasła.
+// Dane: blok „Matematyka”, nawyk „Czytanie”, strona „Książki” z wierszem „Dune” oraz wiersz „GitHub” w module Hasła.
 // Wyszukiwanie (okno ⌘K), Pomoc i opinie oraz dzwonek powiadomień w pasku.
 test.describe("szukaj", () => {
   test.skip(!process.env.E2E_SUPABASE, "wymaga lokalnego Supabase");
@@ -17,25 +17,25 @@ test.describe("szukaj", () => {
     const jutro = przesunDate(dzisWarszawa(), 1);
     await zasiejBlok(userId, { title: "Matematyka", date: jutro, startMin: 10 * 60 });
     await zasiejNawyk(userId, { name: "Czytanie" });
-    await utworzBooks(page);
+    await utworzTabele(page, userId);
 
     const admin = adminClient();
 
-    // Wiersz „Dune” w tabeli Books: pole tytułowe bloku strony Books
-    const { data: books, error: bladStrony } = await admin
+    // Wiersz „Dune” w tabeli strony: pole tytułowe jej bloku
+    const { data: strona, error: bladStrony } = await admin
       .from("pages")
       .select("id, page_blocks(id, page_fields(id, is_title))")
       .eq("user_id", userId)
       .eq("title", "Książki")
       .single();
-    if (bladStrony || !books) throw new Error(`Brak strony Books: ${bladStrony?.message}`);
+    if (bladStrony || !strona) throw new Error(`Brak strony Książki: ${bladStrony?.message}`);
     // Strona z szablonu może mieć też bloki bez tabeli; bierzemy blok z polem tytułowym
-    const blokBooks = books.page_blocks.find((b) => b.page_fields.some((p) => p.is_title));
-    if (!blokBooks) throw new Error("Strona Books nie ma bloku z polem tytułowym");
-    const poleTytulu = blokBooks.page_fields.find((p) => p.is_title);
+    const blokTabeli = strona.page_blocks.find((b) => b.page_fields.some((p) => p.is_title));
+    if (!blokTabeli) throw new Error("Strona Książki nie ma bloku z polem tytułowym");
+    const poleTytulu = blokTabeli.page_fields.find((p) => p.is_title);
     const { error: bladDune } = await admin.from("page_rows").insert({
       user_id: userId,
-      block_id: blokBooks.id,
+      block_id: blokTabeli.id,
       position: 0,
       values: { [poleTytulu!.id]: "Dune" },
     });
@@ -91,13 +91,13 @@ test.describe("szukaj", () => {
     await blok.click();
     await expect(page).toHaveURL(new RegExp(`/kalendarz\\?widok=dzien&data=${jutro}`));
 
-    // „dune” → wiersz w grupie „Wiersze stron”, wybór prowadzi do strony Books
+    // „dune” → wiersz w grupie „Wiersze stron”, wybór prowadzi do tej strony
     await otworz();
     await szukaj.fill("dune");
     const wiersz = wyniki.getByRole("option", { name: /Dune/ });
     await expect(wiersz).toContainText("w Książki");
     await wiersz.click();
-    await expect(page).toHaveURL(new RegExp(`/strony/${books.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/strony/${strona.id}$`));
 
     // „czyt” → nawyk z serią
     await otworz();

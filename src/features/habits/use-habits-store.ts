@@ -13,7 +13,8 @@ import type { HabitQty, HabitsPageData } from "./load-habits";
 import type { Checks } from "./model";
 
 // Stan dnia: qty = ilość nawyku ilościowego (setHabitProgress), null = zwykłe odhaczenie (setHabitCheck)
-export type DayValue = { done: boolean; qty: number | null };
+// undoes = zapis, który „Cofnij” odwraca: znów odhaczony dzień dostaje minuty, które tamten zdjął
+export type DayValue = { done: boolean; qty: number | null; undoes?: Promise<{ removedMinutes?: number }> };
 type Zmiana = DayValue & { habitId: string; date: IsoDate };
 type Dane = { checks: Checks; progress: HabitQty[] };
 
@@ -54,7 +55,7 @@ export function nalozZmiane({ checks, progress }: Dane, z: Zmiana): Dane {
 type Wpis = { czeka: { zmiana: Zmiana; koniec: (w: WynikDnia) => void } | null };
 export type KolejkaDni = Map<string, Wpis>;
 // superseded = jest nowszy wybór tego dnia, więc ten nie ma już nic do ogłoszenia (bez toastu)
-export type WynikDnia = ActionResult | { ok: false; message: string; superseded: true };
+export type WynikDnia = (ActionResult & { removedMinutes?: number }) | { ok: false; message: string; superseded: true };
 const ZASTAPIONY = { ok: false, message: "", superseded: true } as const;
 
 // Zapis dnia nawyku, wspólny dla Nawyków, Kalendarza i Dziś: zapisy jednego dnia idą po kolei,
@@ -73,11 +74,17 @@ export function zapiszDzien(kolejka: KolejkaDni, zmiana: Zmiana): Promise<WynikD
     void (async () => {
       for (let t = wpis.czeka; t; t = wpis.czeka) {
         wpis.czeka = null;
-        const { habitId, date, done, qty } = t.zmiana;
+        const { habitId, date, done, qty, undoes } = t.zmiana;
+        // Cofany zapis tego dnia już się skończył (szedł wcześniej w tej kolejce), więc to nie czeka na sieć
+        const minuty = undoes && (await undoes).removedMinutes;
         let wynik: WynikDnia;
         try {
           // Przekierowanie na logowanie może oddać pusty wynik
-          wynik = (await (qty === null ? setHabitCheck(habitId, date, done) : setHabitProgress(habitId, date, qty))) ?? {
+          wynik = (await (qty !== null
+            ? setHabitProgress(habitId, date, qty)
+            : minuty === undefined
+              ? setHabitCheck(habitId, date, done)
+              : setHabitCheck(habitId, date, done, minuty))) ?? {
             ok: false,
             message: BLAD_ZAPISU,
           };
@@ -111,8 +118,8 @@ export function useHabitsStore(data: HabitsPageData) {
   }
   const { checks, progress } = biezacy.oczekujace.reduce<Dane>(nalozZmiane, biezacy);
 
-  // true = zapisane albo zastąpione nowszym wyborem; błąd cofa zmianę i pokazuje toast
-  async function save(habitId: string, date: IsoDate, wartosc: DayValue): Promise<boolean> {
+  // ok = zapisane albo zastąpione nowszym wyborem; błąd cofa zmianę i pokazuje toast
+  async function save(habitId: string, date: IsoDate, wartosc: DayValue): Promise<{ ok: boolean; removedMinutes?: number }> {
     const zmiana: Zmiana = { ...wartosc, habitId, date };
     setStan((s) => ({
       ...s,
@@ -125,9 +132,10 @@ export function useHabitsStore(data: HabitsPageData) {
       ...(wynik.ok && nalozZmiane(s, zmiana)),
       oczekujace: s.oczekujace.filter((o) => o !== zmiana),
     }));
-    if (wynik.ok || "superseded" in wynik) return true;
+    if (wynik.ok) return wynik;
+    if ("superseded" in wynik) return { ok: true };
     toast.error(BLAD_ZAPISU);
-    return false;
+    return { ok: false };
   }
 
   // Klik odwraca to, co użytkownik właśnie widzi

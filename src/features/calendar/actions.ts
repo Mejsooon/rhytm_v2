@@ -115,6 +115,8 @@ export async function createBlock(input: {
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");
   revalidatePath("/nawyki");
+  revalidatePath("/nauka");
+  revalidatePath("/nauka/kursy");
   return { ok: true, id: blok.id };
 }
 
@@ -448,6 +450,8 @@ export async function changeOccurrence(input: {
   revalidatePath("/kalendarz");
   revalidatePath("/dzis");
   revalidatePath("/nawyki");
+  revalidatePath("/nauka");
+  revalidatePath("/nauka/kursy");
   return { ok: true };
 }
 

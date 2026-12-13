@@ -70,7 +70,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace, refresh }
 
 import { CalendarView } from "./calendar-view";
 import type { Habit } from "@/features/habits/model";
-import type { CalendarData, RenewalsData } from "./load-calendar";
+import type { CalendarData, RenewalsData, TermItem } from "./load-calendar";
 import { planZSzablonu, trening } from "./fixtures";
 
 function blok(id: string, title: string, categoryId: string) {
@@ -151,6 +151,7 @@ function daneZNawykiem(nawyk: Partial<Habit> = {}, dni: string[] = []): Calendar
     remindAt: null,
     showOnToday: true,
     createdAt: "",
+    countsReading: false,
     schedules: [{ validFrom: "2026-10-01", type: "daily", weekdays: [], timesPerWeek: null }],
     icon: "book",
     color: "szalwia",
@@ -258,6 +259,17 @@ describe("CalendarView: nawyki w blokach", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cały cel" }));
     expect(setHabitProgress).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-16", 2);
     expect(screen.getByRole("checkbox", { name: "Czytanie, 2 z 2 l" })).toBeChecked();
+  });
+
+  it("czytanie: więcej minut niż cel zapisuje się w całości", async () => {
+    setHabitProgress.mockResolvedValue({ ok: true });
+    render(agenda(daneZNawykiem({ goalQty: 20, goalUnit: "min" })));
+    await userEvent.click(wierszDnia("2026-11-16"));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Czytanie/ }));
+    const pole = screen.getByRole("textbox", { name: "Zrobiona ilość" });
+    await userEvent.clear(pole);
+    await userEvent.type(pole, "45{Enter}");
+    expect(setHabitProgress).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-16", 45);
   });
 });
 
@@ -1572,6 +1584,84 @@ describe("CalendarView: odnowienia subskrypcji", () => {
         name: "Netflix · 43,00 zł",
       }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("CalendarView: terminy kursów", () => {
+  const termin = (id: string, name: string, over: Partial<TermItem> = {}): TermItem => ({
+    key: `term:${id}`,
+    id,
+    courseId: "c1",
+    courseTitle: "Sieci komputerowe",
+    name,
+    date: "2026-11-19",
+    startMin: 17 * 60,
+    done: false,
+    ...over,
+  });
+  const TERMINY = [termin("t1", "Test modułu 7"), termin("t2", "Egzamin próbny")];
+
+  it("warstwa „Odnowienia” wyłączona: termin zostaje na górze dnia", async () => {
+    saveCalendarSettings.mockResolvedValue({ ok: true });
+    render(<CalendarView view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={dane()} terms={TERMINY} />);
+    await userEvent.click(warstwa("Odnowienia"));
+    expect(within(screen.getByTestId("caly-dzien-2026-11-19")).getByRole("button", { name: "Test modułu 7" })).toBeInTheDocument();
+  });
+
+  it("dwa terminy jednego dnia i przełączanie dymku jednym klikiem", async () => {
+    render(<CalendarView view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={dane()} terms={TERMINY} />);
+    const dzien = within(screen.getByTestId("caly-dzien-2026-11-19"));
+    await userEvent.click(dzien.getByRole("button", { name: "Test modułu 7" }));
+    expect(await screen.findByRole("dialog", { name: "Termin kursu Test modułu 7" })).toBeInTheDocument();
+    await userEvent.click(dzien.getByRole("button", { name: "Egzamin próbny" }));
+    expect(await screen.findByRole("dialog", { name: "Termin kursu Egzamin próbny" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Termin kursu Test modułu 7" })).toBeNull();
+  });
+
+  it("termin zamyka dymek bloku, a blok zamyka dymek terminu", async () => {
+    render(<CalendarView view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={dane()} terms={TERMINY} />);
+    await userEvent.click(screen.getByRole("button", { name: /Algebra/ }));
+    expect(await screen.findByRole("dialog", { name: "Szczegóły bloku" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Test modułu 7" }));
+    expect(await screen.findByRole("dialog", { name: "Termin kursu Test modułu 7" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Szczegóły bloku" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Algebra/ }));
+    expect(await screen.findByRole("dialog", { name: "Szczegóły bloku" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Termin kursu Test modułu 7" })).toBeNull();
+  });
+
+  it("miesiąc i agenda: termin jest, w agendzie z godziną albo „cały dzień”", async () => {
+    const { unmount } = render(
+      <CalendarView view="miesiac" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={dane()} terms={TERMINY} />,
+    );
+    expect(within(screen.getByTestId("komorka-2026-11-19")).getByRole("button", { name: "Test modułu 7" })).toBeInTheDocument();
+    unmount();
+    render(
+      <CalendarView
+        agenda
+        view="tydzien"
+        date="2026-11-18"
+        today="2026-11-17"
+        nowMinutes={600}
+        data={dane()}
+        terms={[termin("t1", "Test modułu 7"), termin("t3", "Oddanie projektu", { startMin: null })]}
+      />,
+    );
+    const agenda = within(screen.getByTestId("agenda-2026-11-19"));
+    expect(agenda.getByRole("button", { name: /Test modułu 7/ })).toHaveTextContent("17:00");
+    expect(agenda.getByRole("button", { name: /Oddanie projektu/ })).toHaveTextContent("cały dzień");
+  });
+
+  it("w miesiącu termin liczy się do limitu wpisów jak odnowienie", () => {
+    const d = dane();
+    d.blocks = ["a", "b", "c"].map((id, i) => ({ ...blok(id, `Blok ${id}`, "c1"), start_local: `2026-11-19T0${8 + i}:00:00` }));
+    render(<CalendarView view="miesiac" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={d} terms={[termin("t1", "Test modułu 7")]} />);
+    expect(within(screen.getByTestId("komorka-2026-11-19")).getByText("+1 więcej")).toBeInTheDocument();
+  });
+
+  it("odhaczony termin jest nadal widoczny", () => {
+    render(<CalendarView view="tydzien" date="2026-11-18" today="2026-11-17" nowMinutes={600} data={dane()} terms={[termin("t1", "Test modułu 7", { done: true })]} />);
+    expect(screen.getByRole("button", { name: "Test modułu 7" })).toBeInTheDocument();
   });
 });
 

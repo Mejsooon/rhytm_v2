@@ -130,8 +130,7 @@ describe("setBlockStatus", () => {
     });
     expect(wiersz).not.toHaveProperty("moves");
     expect(opcje).toEqual({ onConflict: "block_id,occurrence_date" });
-    expect(revalidatePath).toHaveBeenCalledWith("/dzis");
-    expect(revalidatePath).toHaveBeenCalledWith("/kalendarz");
+    for (const trasa of ["/dzis", "/kalendarz", "/nauka", "/nauka/kursy"]) expect(revalidatePath).toHaveBeenCalledWith(trasa);
   });
 
   it("null → czyści status, powód i datę decyzji", async () => {

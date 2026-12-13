@@ -18,6 +18,7 @@ import { minutesNow } from "@/features/calendar/load-calendar";
 import { DNI_PELNE } from "@/features/calendar/pl";
 import { addDays, isoWeekNumber, weekdayOf } from "@/features/calendar/view-range";
 import { habitItemsByOccurrence, type HabitBlockItem } from "@/features/habits/block-items";
+import { isMinutes } from "@/features/habits/model";
 import { openGymLog } from "@/features/sport/gym-actions";
 import { sportStatus } from "@/features/sport/model";
 import { toggleTask } from "@/features/tasks/actions";
@@ -408,12 +409,15 @@ export function TodayView({
 
   // Odhaczenie nawyku z tabeli, wiersza albo bloku; klik odwraca to, co widać, qty = wpisana ilość
   function odhaczNawyk(habitId: string, date: IsoDate, qty?: number) {
-    const cel = data.habits.find((h) => h.id === habitId)?.goalQty ?? 0;
+    const nawyk = data.habits.find((h) => h.id === habitId);
+    const cel = nawyk?.goalQty ?? 0;
+    // Minuty ponad cel też się zapisują
+    const ilosc = qty === undefined ? null : isMinutes(nawyk?.goalUnit ?? null) ? qty : Math.min(qty, cel);
     const bylo = data.checks.get(habitId)?.has(date) ?? false;
     const done = qty === undefined ? !bylo : qty >= cel;
     const klucze = [...nawykiBlokow].filter(([, n]) => n.some((x) => x.habit.id === habitId && x.date === date)).map(([k]) => k);
     void odhacz({ klucze, nowe: done && !bylo }, (ponow) =>
-      saveHabit(habitId, date, { done, qty: qty === undefined ? null : Math.min(qty, cel) }, ponow),
+      saveHabit(habitId, date, { done, qty: ilosc }, ponow),
     );
   }
 

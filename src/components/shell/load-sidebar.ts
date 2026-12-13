@@ -9,6 +9,7 @@ import { addDays } from "@/features/calendar/view-range";
 import { dueToday } from "@/features/habits/overview-model";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince, canCheck, currentStreak, type Checks } from "@/features/habits/model";
+import { loadLearnCount } from "@/features/learn/load-learn";
 import { SYMBOLE } from "@/features/money/model";
 import { loadSubscriptions, subsTotals } from "@/features/money/subscriptions";
 import { sportStatus } from "@/features/sport/model";
@@ -17,7 +18,7 @@ import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 
 export type SidebarData = {
-  counts: { kalendarz?: number; sport?: number; nawyki?: string; pieniadze?: number; hasla?: number };
+  counts: { kalendarz?: number; sport?: number; nawyki?: string; pieniadze?: number; hasla?: number; nauka?: number };
   // seria: wartość z currentStreak (dni albo tygodnie); scheduledToday = można dziś odhaczyć
   pinned: { id: string; name: string; streak: number; doneToday: boolean; scheduledToday: boolean }[];
   // wszystkie aktywne (niezarchiwizowane) nawyki: lista „Przypnij nawyk” (pusta = nie ma nawyków);
@@ -50,7 +51,7 @@ export async function loadSidebar(
   const today = todayIso(profil.timezone, now);
   const koniecTygodnia = addDays(weekStart(today, profil.weekStart), 6);
 
-  const [kalendarz, nawykiRes, wersjeRes, odhaczeniaRes, subskrypcje, haslaRes] = await Promise.all([
+  const [kalendarz, nawykiRes, wersjeRes, odhaczeniaRes, subskrypcje, haslaRes, nauka] = await Promise.all([
     loadCalendar(supabase, userId, { from: today, to: koniecTygodnia }, profil, today, { wszystkieTreningi: true }).catch(
       () => null,
     ),
@@ -74,6 +75,7 @@ export async function loadSidebar(
       .is("deleted_at", null)
       .is("page_blocks.deleted_at", null)
       .is("page_blocks.page_rows.deleted_at", null),
+    loadLearnCount(supabase, userId).catch(() => 0),
   ]);
 
   if (kalendarz) {
@@ -157,6 +159,7 @@ export async function loadSidebar(
     .flatMap((b) => b.page_rows)
     .reduce((suma, w) => suma + w.count, 0);
   if (hasla > 0) counts.hasla = hasla;
+  if (nauka > 0) counts.nauka = nauka;
 
   return { counts, pinned, habits, today };
 }

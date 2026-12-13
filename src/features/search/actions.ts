@@ -10,19 +10,22 @@ import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { currentStreak } from "@/features/habits/model";
 import type { Checks } from "@/features/habits/model";
 import { mapHabits } from "@/features/habits/load-habits";
+import { loadLearnCount } from "@/features/learn/load-learn";
+import { BOOK_STATUS, COURSE_STATUS, type BookStatus, type Course } from "@/features/learn/model";
+import { NOT_BOOKS } from "@/features/pages/catalog";
 import { bezOgonkow } from "@/features/pages/table-views";
 import { rowsLabel } from "@/features/pages/rows-label";
 import { formatKm } from "@/features/sport/model";
 import { createClient } from "@/lib/supabase/server";
 import { formatClockTime, safeTimezone } from "@/lib/time/timezones";
 
-// Wyszukiwanie globalne (ekran /szukaj): strony i wiersze tabel, bloki kalendarza, nawyki, sport.
+// Wyszukiwanie globalne (ekran /szukaj): strony i wiersze tabel, bloki kalendarza, nawyki, sport, książki i kursy.
 // Tylko dane zalogowanego użytkownika (RLS + jawny filtr user_id). Sejf: nigdy pola Sekret
 // ani wiersze modułu Hasła — te wiersze nie są nawet pobierane.
 
 export type SearchItem = { title: string; meta: string; href: string };
 export type SearchGroup = {
-  title: "Moduły" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen";
+  title: "Moduły" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen" | "Nauka";
   items: SearchItem[];
 };
 export type SearchResult =
@@ -58,20 +61,27 @@ export async function searchAll(q: string): Promise<SearchResult> {
   // Wzorzec ilike: \ % _ są zwykłymi znakami frazy, nie symbolami wieloznacznymi
   const wzorzec = `%${fraza.replace(/[\\%_]/g, (znak) => `\\${znak}`)}%`;
 
+  // Wartość w cudzysłowie dla .or() (przecinki i nawiasy we frazie nie rozbijają filtra): \ i " poprzedza \
+  const wCudzyslowie = `"${wzorzec.replace(/[\\"]/g, (znak) => `\\${znak}`)}"`;
+  const pasujeNauka = ["nauka", "ksiazki", "kursy"].some((nazwa) => nazwa.includes(bezOgonkow(fraza)));
+
   // Krok 1: równolegle, każde zapytanie z user_id i limitem
-  const [profilWynik, stronyWynik, polaWynik, blokiWynik, nawykiWynik, sportWynik, szablonyWynik, cwiczeniaWynik] =
+  const [
+    profilWynik, stronyWynik, polaWynik, blokiWynik, nawykiWynik, sportWynik, szablonyWynik, cwiczeniaWynik, ksiazkiWynik, kursyWynik, wToku,
+  ] =
     await Promise.all([
       supabase
         .from("profiles")
         .select("timezone, week_start, clock")
         .eq("user_id", user.id)
         .maybeSingle(),
-      // Moduły: z katalogu i systemowe (Hasła — wyłącznie po tytule i bez licznika wierszy); bez ukrytych
+      // Moduły: z katalogu i systemowe (Hasła — wyłącznie po tytule i bez licznika wierszy); bez ukrytych i dawnej strony Książek
       supabase
         .from("pages")
         .select("id, title, is_system, hidden, template_key, page_blocks(page_rows(count))")
         .eq("user_id", user.id)
         .eq("hidden", false)
+        .or(NOT_BOOKS)
         .is("deleted_at", null)
         .is("page_blocks.deleted_at", null)
         .is("page_blocks.page_rows.deleted_at", null)
@@ -125,10 +135,28 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .ilike("name", wzorzec)
         .order("name", { ascending: true })
         .limit(LIMIT),
+      supabase
+        .from("learn_books")
+        .select("title, author, status")
+        .eq("user_id", user.id)
+        .is("deleted_at", null)
+        .or(`title.ilike.${wCudzyslowie},author.ilike.${wCudzyslowie}`)
+        .order("title", { ascending: true })
+        .limit(LIMIT),
+      supabase
+        .from("learn_courses")
+        .select("id, title, platform, status")
+        .eq("user_id", user.id)
+        .is("deleted_at", null)
+        .ilike("title", wzorzec)
+        .order("title", { ascending: true })
+        .limit(LIMIT),
+      // Błąd licznika chowa tylko liczbę przy module
+      pasujeNauka ? loadLearnCount(supabase, user.id).catch(() => 0) : 0,
     ]);
 
   if (
-    [stronyWynik, polaWynik, blokiWynik, nawykiWynik, sportWynik, szablonyWynik, cwiczeniaWynik].some((w) => w.error)
+    [stronyWynik, polaWynik, blokiWynik, nawykiWynik, sportWynik, szablonyWynik, cwiczeniaWynik, ksiazkiWynik, kursyWynik].some((w) => w.error)
   ) {
     return { ok: false, message: "Nie udało się wyszukać." };
   }
@@ -139,9 +167,10 @@ export async function searchAll(q: string): Promise<SearchResult> {
   const dzis = todayIso(timezone);
 
   // Krok 2 (zależny od kroku 1): wiersze po polach tytułowych oraz odhaczenia znalezionych nawyków
-  // Strona systemowa jest odrzucana jeszcze raz po stronie serwera aplikacji (obrona w głąb)
+  // Strona systemowa jest odrzucana jeszcze raz po stronie serwera aplikacji (obrona w głąb);
+  // wiersze dawnej strony Książek są w Nauce
   const pola = (polaWynik.data ?? []).filter(
-    (p) => p.page_blocks && p.page_blocks.pages && p.page_blocks.pages.template_key !== "passwords",
+    (p) => p.page_blocks && p.page_blocks.pages && !["passwords", "books"].includes(p.page_blocks.pages.template_key ?? ""),
   );
   const idPolTytulowych = pola.map((p) => p.id);
   const idBlokow = [...new Set(pola.map((p) => p.block_id))];
@@ -158,15 +187,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
           .eq("user_id", user.id)
           .is("deleted_at", null)
           .in("block_id", idBlokow)
-          // Wartość w cudzysłowie (przecinki i nawiasy we frazie nie rozbijają filtra): \ i " poprzedza \
-          .or(
-            idPolTytulowych
-              .map(
-                (id) =>
-                  `values->>${id}.ilike."${wzorzec.replace(/[\\"]/g, (znak) => `\\${znak}`)}"`,
-              )
-              .join(","),
-          )
+          .or(idPolTytulowych.map((id) => `values->>${id}.ilike.${wCudzyslowie}`).join(","))
           .order("updated_at", { ascending: false })
           .limit(LIMIT),
     idNawykow.length === 0
@@ -194,6 +215,7 @@ export async function searchAll(q: string): Promise<SearchResult> {
   if ((!ukryty && "pieniadze".includes(bezOgonkow(fraza))) || (stronyWynik.data ?? []).some((s) => s.is_system && s.template_key === "subscriptions")) {
     elementyModulow.push({ title: "Pieniądze", meta: "moduł", href: "/pieniadze" });
   }
+  if (pasujeNauka) elementyModulow.push({ title: "Nauka", meta: wToku > 0 ? `${wToku} w toku` : "moduł", href: "/nauka" });
   for (const s of stronyWynik.data ?? []) {
     if (s.is_system) {
       if (s.template_key !== "subscriptions") elementyModulow.push({ title: s.title, meta: "moduł", href: "/hasla" });
@@ -319,6 +341,21 @@ export async function searchAll(q: string): Promise<SearchResult> {
       }),
     });
   }
+
+  // ---------- Nauka: książki po tytule i autorze, kursy po nazwie ----------
+  const elementyNauki: SearchItem[] = [
+    ...(ksiazkiWynik.data ?? []).map((k) => ({
+      title: k.title,
+      meta: [k.author, BOOK_STATUS[k.status as BookStatus].label].filter(Boolean).join(" · "),
+      href: "/nauka",
+    })),
+    ...(kursyWynik.data ?? []).map((k) => ({
+      title: k.title,
+      meta: `${k.platform} · ${COURSE_STATUS[k.status as Course["status"]]}`,
+      href: `/nauka/kursy?kurs=${k.id}`,
+    })),
+  ];
+  if (elementyNauki.length > 0) grupy.push({ title: "Nauka", items: elementyNauki });
 
   return { ok: true, groups: grupy };
 }

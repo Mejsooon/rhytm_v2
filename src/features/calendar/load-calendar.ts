@@ -92,6 +92,20 @@ export type RenewalItem = {
   categoryLabel: string | null;
 };
 
+// Termin kursu z Nauki w zakresie widoku (tylko podgląd, bez czasu w planie)
+export type TermItem = {
+  // `term:${id}`
+  key: string;
+  id: string;
+  courseId: string;
+  courseTitle: string;
+  name: string;
+  date: IsoDate;
+  // Minuty od północy; null = cały dzień
+  startMin: number | null;
+  done: boolean;
+};
+
 export type RenewalsData = { items: RenewalItem[]; sources: RenewalSource[] };
 
 // Bloki, które mogą mieć wystąpienia w zakresie: jednorazowe z dniem w zakresie
@@ -552,4 +566,37 @@ export async function loadRenewals(
   );
   sources.sort((a, b) => a.name.localeCompare(b.name, "pl"));
   return { items, sources };
+}
+
+// Terminy nieusuniętych kursów w zakresie widoku. Błąd odczytu nie psuje Kalendarza: pusta lista i log.
+export async function loadTerms(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  range: { from: IsoDate; to: IsoDate },
+): Promise<TermItem[]> {
+  const { data, error } = await supabase
+    .from("learn_terms")
+    .select("id, course_id, name, date, start_min, done_at, learn_courses!inner(title, deleted_at)")
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .is("learn_courses.deleted_at", null)
+    .gte("date", range.from)
+    .lte("date", range.to)
+    .order("date", { ascending: true })
+    .order("start_min", { ascending: true, nullsFirst: true })
+    .order("id", { ascending: true });
+  if (error) {
+    console.error("loadTerms", error);
+    return [];
+  }
+  return (data ?? []).map((t) => ({
+    key: `term:${t.id}`,
+    id: t.id,
+    courseId: t.course_id,
+    courseTitle: t.learn_courses.title,
+    name: t.name,
+    date: t.date as IsoDate,
+    startMin: t.start_min,
+    done: t.done_at !== null,
+  }));
 }

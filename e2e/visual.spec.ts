@@ -23,8 +23,8 @@ import {
   zasiejTrening,
 } from "./helpers/sport";
 import {
-  utworzBooks,
   utworzProjekty,
+  utworzTabele,
   utworzWebsites,
   idSubskrypcji,
   utworzSubscriptions,
@@ -705,11 +705,11 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "hasla-reset", projekt);
   });
 
-  test("zrzuty modułów (makiety NWSidebar, S2Books, S2ColumnMenu, S2FilterPopover, S2TableMenu, S2PageMenu, S2SidebarCollapsed)", async ({
+  test("zrzuty modułów (makiety NWSidebar, S2Table, S2ColumnMenu, S2FilterPopover, S2TableMenu, S2PageMenu, S2SidebarCollapsed)", async ({
     page,
   }, info) => {
     const projekt = info.project.name;
-    await zalozKontoStron(page, projekt);
+    const userId = await zalozKontoStron(page, projekt);
 
     // Katalog modułów: „+” przy „Moduły” (NWSidebar)
     await page
@@ -720,9 +720,9 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "moduly-dodaj", projekt);
     await page.keyboard.press("Escape");
 
-    // Strona z szablonu Books (Books, ColumnMenu, FilterPopover)
-    await utworzBooks(page);
-    await zrzut(page, "strony-books", projekt);
+    // Tabela (S2Table, ColumnMenu, FilterPopover)
+    await utworzTabele(page, userId);
+    await zrzut(page, "strony-tabela", projekt);
     await page
       .getByRole("columnheader")
       .getByRole("button", { name: "Status", exact: true })
@@ -757,13 +757,13 @@ test.describe("ekrany z sesją", () => {
     await expect(
       page.getByRole("navigation", { name: "Główna nawigacja (zwinięta)" }),
     ).toBeVisible();
-    await zrzut(page, "strony-books-schowany-pasek", projekt);
+    await zrzut(page, "strony-schowany-pasek", projekt);
     await page.keyboard.press("Control+\\");
     await expect(
       page.getByRole("navigation", { name: "Główna nawigacja", exact: true }),
     ).toBeVisible();
 
-    // Okienko opcji komórki Status (S2Books, tsel) w nowym wierszu
+    // Okienko opcji komórki Status (S2Table, tsel) w nowym wierszu
     // „Nowy wiersz” zakłada wiersz na serwerze: wiersz pojawia się dopiero po odpowiedzi
     await page.getByRole("button", { name: "Nowy wiersz", exact: true }).last().click();
     await expect(page.locator("tbody tr:has(input)")).toHaveCount(1);
@@ -787,24 +787,12 @@ test.describe("ekrany z sesją", () => {
     await zrzut(page, "ustawienia-kosz", projekt);
   });
 
-  // Strony z szablonów z danymi: Książki (S2Books), Projekty (S2Projects, także Tablica) i Strony WWW
-  test("zrzuty /strony Książki, Projekty i Strony WWW z wierszami (makiety S2Books, S2Projects)", async ({
+  // Strony z szablonów z danymi: Projekty (S2Projects, także Tablica) i Strony WWW
+  test("zrzuty /strony Projekty i Strony WWW z wierszami (makieta S2Projects)", async ({
     page,
   }, info) => {
     const projekt = info.project.name;
     const userId = await zalozKontoStron(page, projekt);
-
-    await utworzBooks(page);
-    const idKsiazek = page.url().split("/").at(-1)!;
-    await zasiejWiersze(userId, idKsiazek, [
-      { Tytuł: "Atomic Habits", Autor: "James Clear", Status: "Czytam", Ocena: 0 },
-      { Tytuł: "Psychologia pieniędzy", Autor: "Morgan Housel", Status: "Przeczytane", Ocena: 5, Przeczytana: "2026-11-02" },
-      { Tytuł: "Deep Work", Autor: "Cal Newport", Status: "Przeczytane", Ocena: 4, Przeczytana: "2026-10-12" },
-      { Tytuł: "Clean Code", Autor: "Robert C. Martin", Status: "Chcę przeczytać", Ocena: 0 },
-    ]);
-    await page.reload();
-    await expect(page.locator("tbody tr:has(input)")).toHaveCount(4);
-    await zrzut(page, "strony-ksiazki-dane", projekt);
 
     await utworzProjekty(page);
     const idProjektow = page.url().split("/").at(-1)!;

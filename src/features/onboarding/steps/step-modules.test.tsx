@@ -50,12 +50,12 @@ describe("StepModules", () => {
       "Pieniądze",
     ]);
     const moduly = within(screen.getByRole("group", { name: "Moduły" }));
-    expect(moduly.getAllByRole("button").map((b) => b.textContent)).toEqual(["HHasła", "KKsiążki", "PProjekty", "WStrony WWW"]);
+    expect(moduly.getAllByRole("button").map((b) => b.textContent)).toEqual(["HHasła", "NNauka", "PProjekty", "WStrony WWW"]);
     for (const b of moduly.getAllByRole("button")) expect(b).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByText("· żaden nie wybrany")).toBeInTheDocument();
     await user.click(moduly.getByRole("button", { name: "Hasła" }));
-    await user.click(moduly.getByRole("button", { name: "Książki" }));
-    expect(moduly.getByRole("button", { name: "Książki" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(moduly.getByRole("button", { name: "Nauka" }));
+    expect(moduly.getByRole("button", { name: "Nauka" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("· wybrane 2")).toBeInTheDocument();
     expect(wynik.d.uses).toEqual(["pass", "books"]);
     for (const nie of ["Filmy", "Budżet", "Przepisy", "Podróże", "Kursy"]) expect(screen.queryByText(new RegExp(nie))).toBeNull();

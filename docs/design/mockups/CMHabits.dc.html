@@ -1103,8 +1103,10 @@ a.mit{text-decoration:none;color:#18181b}
         </div>
         <div class="fld"><span class="lbl">Cel na dzień</span>
           <div class="goal-r"><div class="seg" role="radiogroup" aria-label="Cel na dzień"><sc-for list="{{HD.goals}}" as="g" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{g.on}}" aria-pressed="{{g.on}}" onClick="{{g.pick}}">{{g.t}}</button></sc-for></div>
-          <sc-if value="{{HD.isQty}}" hint-placeholder-val="{{false}}"><span class="qty"><input class="inp num" aria-label="Ilość" value="{{HD.qty}}" onInput="{{HD.onQty}}" onChange="{{HD.onQty}}"><input class="inp" aria-label="Jednostka" value="{{HD.unit}}" onInput="{{HD.onUnit}}" onChange="{{HD.onUnit}}"></span></sc-if></div>
+          <sc-if value="{{HD.isQty}}" hint-placeholder-val="{{false}}"><span class="qty"><input class="inp num" aria-label="Ilość" inputMode="decimal" aria-invalid="{{HD.qtyInv}}" value="{{HD.qty}}" onInput="{{HD.onQty}}" onChange="{{HD.onQty}}"><input class="inp" aria-label="Jednostka" value="{{HD.unit}}" onInput="{{HD.onUnit}}" onChange="{{HD.onUnit}}"></span></sc-if></div>
           <span class="xs mut">{{HD.goalHint}}</span>
+          <sc-if value="{{HD.qtyErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz liczbę większą od zera i jednostkę.</span></sc-if>
+          <sc-if value="{{HD.isMin}}" hint-placeholder-val="{{false}}"><button type="button" class="swrow" role="switch" aria-checked="{{HD.read}}" onClick="{{HD.togRead}}"><span class="sw2" aria-hidden="true"></span><span><b>Licz jako czytanie</b><span class="xs mut">Minuty dodają się do czasu w Nauce</span></span></button></sc-if>
         </div>
         <div class="fld"><span class="lbl">Harmonogram</span>
           <div class="seg" role="radiogroup" aria-label="Harmonogram" style="align-self: flex-start"><sc-for list="{{HD.modes}}" as="m" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{m.on}}" aria-pressed="{{m.on}}" onClick="{{m.pick}}">{{m.t}}</button></sc-for></div>
@@ -1165,7 +1167,7 @@ a.mit{text-decoration:none;color:#18181b}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","habit","sleep"],"default":""},"empty":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1800}}'>
+<script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","habit","reading","sleep"],"default":""},"empty":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1800}}'>
 class Component extends DCLogic {
   _cuRun() {
     if (typeof document === 'undefined') return;
@@ -1245,7 +1247,8 @@ class Component extends DCLogic {
     const st = this.state || {};
     const P = this.props || {};
     const anim = P.anim !== false && P.anim !== 'false';
-    const dlg = st.inited ? st.dlg : (P.open === 'habit' || P.open === 'sleep' ? P.open : null);
+    const toRead = typeof location !== 'undefined' && location.hash === '#czytanie';
+    const dlg = st.inited ? st.dlg : (P.open === 'habit' || P.open === 'sleep' ? P.open : P.open === 'reading' || toRead ? 'habit' : null);
     const set = (o) => this.setState(Object.assign({ inited: true, dlg }, o));
     const ICON = {
       water: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z',
@@ -1263,7 +1266,7 @@ class Component extends DCLogic {
     const DL = ['śr. 11.11', 'czw. 12.11', 'pt. 13.11', 'sob. 14.11', 'niedz. 15.11', 'pon. 16.11', 'wt. 17.11'];
     const H0 = [
       ['woda', 'Woda 2 l', 'water', 'lupek', 'Codziennie', true, 12, 92, [1, 1, 1, 1, 1, 1, 1], '20:00', true, ''],
-      ['czyt', 'Czytanie 20 min', 'book', 'szalwia', 'Codziennie · blok w Kalendarzu', true, 6, 86, [1, 0, 1, 1, 1, 1, 0], '21:30', false, ''],
+      ['czyt', 'Czytanie 20 min', 'book', 'szalwia', 'Codziennie · blok w Kalendarzu', true, 6, 86, [0, 0, 1, 1, 1, 1, 0], '21:30', false, '', { goal: 'qty', qty: '20', unit: 'min', read: true }],
       ['tel', 'Bez telefonu po 23:00', 'phone', 'grafit', 'Codziennie', true, 1, 58, [0, 1, 0, 0, 1, 0, 0], '22:45', false, ''],
       ['supl', 'Suplementy', 'pill', 'oliwka', 'Codziennie', true, 21, 97, [1, 1, 1, 1, 1, 1, 1], '08:00', true, ''],
       ['slod', 'Bez słodyczy', 'cookie', 'piasek', 'Codziennie', true, 2, 64, [1, 0, 0, 1, 0, 1, 1], null, true, ''],
@@ -1271,13 +1274,13 @@ class Component extends DCLogic {
     ];
     const isEmptyP = P.empty === true || P.empty === 'true';
     const ed = st.ed || {}, add = st.add || [];
-    const H = (isEmptyP ? [] : H0).map((h) => { const e = ed[h[0]]; if (!e) return h; const x = h.slice(); x[1] = e.name; x[2] = e.ic; x[3] = e.col; x[4] = e.sch; x[5] = e.due; x[9] = e.rem; return x; })
-      .concat(add.map((r) => [r.id, r.name, r.ic, r.col, r.sch, r.due, 0, 0, [-1, -1, -1, -1, -1, -1, -1], r.rem, false, '']));
+    const H = (isEmptyP ? [] : H0).map((h) => { const e = ed[h[0]]; if (!e) return h; const x = h.slice(); x[1] = e.name; x[2] = e.ic; x[3] = e.col; x[4] = e.sch; x[5] = e.due; x[9] = e.rem; x[12] = e.g; return x; })
+      .concat(add.map((r) => [r.id, r.name, r.ic, r.col, r.sch, r.due, 0, 0, [-1, -1, -1, -1, -1, -1, -1], r.rem, false, '', r.g]));
     const done = st.done || {}, hist = st.hist || {}, gone = st.gone || {};
     const pins = st.pins || { woda: true, czyt: true, roz: true };
     const snap = { done, hist, gone, pins, add, ed, sleep: st.sleep || null };
     const DN0 = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'];
-    const HD0b = { name: '', ic: 'act', col: 'szalwia', goal: 'check', qty: '20', unit: 'min', mode: 'daily', on: [0, 1, 2, 3, 4], n: 3, place: 'list', block: 'Poranna rutyna', rem: true, time: '08:00', today: true, tried: false };
+    const HD0b = { name: '', ic: 'act', col: 'szalwia', goal: 'check', qty: '20', unit: 'min', read: false, mode: 'daily', on: [0, 1, 2, 3, 4], n: 3, place: 'list', block: 'Poranna rutyna', rem: true, time: '08:00', today: true, tried: false };
     const vis = H.filter((h) => !gone[h[0]]);
     const isDone = (h) => done[h[0]] === undefined ? h[10] : done[h[0]];
     const dayVal = (h, i) => { if (i === 6) return h[5] ? (isDone(h) ? 1 : 0) : -1; const o = (hist[h[0]] || {})[i]; return o === undefined ? h[8][i] : o; };
@@ -1304,7 +1307,7 @@ class Component extends DCLogic {
         pinTxt: pins[h[0]] ? 'Odepnij z paska bocznego' : 'Przypnij w pasku bocznym',
         pinT: () => set({ pins: Object.assign({}, pins, { [h[0]]: !pins[h[0]] }), menu: null, pop: null, toast: (pins[h[0]] ? 'Odpięto „' : 'Przypięto „') + h[1] + '”', canUndo: true, last: snap }),
         archive: () => set({ gone: Object.assign({}, gone, { [h[0]]: 'arch' }), menu: null, pop: null, toast: 'Zarchiwizowano „' + h[1] + '”', canUndo: true, last: snap }),
-        edit: () => set({ dlg: 'habit', editId: h[0], menu: null, pop: null, hd: Object.assign({}, HD0b, { name: h[1], ic: h[2], col: h[3], mode: h[4].indexOf('Codziennie') === 0 ? 'daily' : /×/.test(h[4]) ? 'times' : 'days', on: h[4].split(' · ').map((x) => DN0.indexOf(x)).filter((i) => i >= 0), rem: !!h[9], time: h[9] || '08:00', place: /blok|Poranna|Nauka|Wieczór/.test(h[4]) ? 'block' : 'list' }) }),
+        edit: () => set({ dlg: 'habit', editId: h[0], menu: null, pop: null, hd: Object.assign({}, HD0b, { name: h[1], ic: h[2], col: h[3], mode: h[4].indexOf('Codziennie') === 0 ? 'daily' : /×/.test(h[4]) ? 'times' : 'days', on: h[4].split(' · ').map((x) => DN0.indexOf(x)).filter((i) => i >= 0), rem: !!h[9], time: h[9] || '08:00', place: /blok|Poranna|Nauka|Wieczór/.test(h[4]) ? 'block' : 'list' }, h[12] || {}) }),
         del: () => set({ gone: Object.assign({}, gone, { [h[0]]: 'del' }), menu: null, pop: null, toast: 'Usunięto „' + h[1] + '”', canUndo: true, last: snap })
       };
     });
@@ -1363,9 +1366,11 @@ class Component extends DCLogic {
     const ICL = [['act', 'Ruch'], ['water', 'Woda'], ['book', 'Książka'], ['pill', 'Tabletka'], ['phone', 'Telefon'], ['cookie', 'Słodycze'], ['moon', 'Księżyc'], ['leaf', 'Liść'], ['pen', 'Pióro'], ['sun', 'Słońce']];
     const COLS = [['szalwia', 'Szałwia', '#6b9a78'], ['oliwka', 'Oliwka', '#8aa05a'], ['piasek', 'Piasek', '#a8a29e'], ['grafit', 'Grafit', '#71717a'], ['lupek', 'Łupek', '#7b93d6']];
     const BLK = [['Poranna rutyna', '07:00', '#3f7350'], ['Nauka', '16:00', '#2f5fd0'], ['Wieczór', '21:00', '#8a6408']];
-    const HD0 = { name: '', ic: 'act', col: 'szalwia', goal: 'check', qty: '20', unit: 'min', mode: 'daily', on: [0, 1, 2, 3, 4], n: 3, place: 'list', block: 'Poranna rutyna', rem: true, time: '08:00', today: true, tried: false };
+    const HD0 = { name: '', ic: 'act', col: 'szalwia', goal: 'check', qty: '20', unit: 'min', read: false, mode: 'daily', on: [0, 1, 2, 3, 4], n: 3, place: 'list', block: 'Poranna rutyna', rem: true, time: '08:00', today: true, tried: false };
+    const READ = { goal: 'qty', qty: '20', unit: 'min', read: true, time: '21:30' };
+    const HDread = Object.assign({}, HD0, { name: 'Czytanie 20 min', ic: 'book' }, READ);
     const HDdemo = Object.assign({}, HD0, { name: 'Medytacja 10 min', ic: 'leaf', mode: 'days', on: [0, 1, 2, 3, 4], place: 'block', time: '07:10' });
-    const hd = st.hd || (P.open === 'habit' ? HDdemo : HD0);
+    const hd = st.hd || (P.open === 'habit' ? HDdemo : P.open === 'reading' || toRead ? HDread : HD0);
     const ARCHH = { 'medytacja 10 min': ['Medytacja 10 min', '78 odhaczeń, najdłuższa seria 19 dni'], 'dziennik wieczorny': ['Dziennik wieczorny', '44 odhaczenia, najdłuższa seria 4 dni'], 'zimny prysznic': ['Zimny prysznic', '62 odhaczenia, najdłuższa seria 10 dni'] };
     const LN0 = { night: 0, from: '23:40', to: '07:20', mood: 4, tags: ['Ekran w łóżku'], wak: 1, note: '' };
     const sleep = st.sleep || null;
@@ -1381,17 +1386,19 @@ class Component extends DCLogic {
     const colOf = (k) => HC[k];
     const editId = st.editId;
     const nameErr = !!hd.tried && !nm, timeInv = hd.rem && toM(hd.time) === null, daysErr = hd.mode === 'days' && !hd.on.length;
+    // minuty liczą się w Nauce tylko przy celu w minutach; zapis trzyma minuty przy dniu, więc zmiana celu nie rusza historii
+    const isMin = hd.goal === 'qty' && /^min(\.|ut[ay]?)?$/i.test(String(hd.unit).trim()), qtyBad = hd.goal === 'qty' && (!(parseFloat(String(hd.qty).replace(',', '.')) > 0) || !String(hd.unit).trim());
     const saveHabit = () => {
-      if (!nm || timeInv || daysErr) return setHd({ tried: true });
+      if (!nm || timeInv || daysErr || qtyBad) return setHd({ tried: true });
       const sch = schTxt(hd) + (hd.place === 'block' ? ' · ' + hd.block : '');
       const dueT = hd.mode !== 'days' || hd.on.includes(1);
-      const rec = { name: nm, ic: hd.ic, col: hd.col, sch, due: dueT, rem: hd.rem ? hd.time : null };
+      const rec = { name: nm, ic: hd.ic, col: hd.col, sch, due: dueT, rem: hd.rem ? hd.time : null, g: { goal: hd.goal, qty: hd.qty, unit: hd.unit, read: isMin && hd.read } };
       if (editId) return set({ ed: Object.assign({}, ed, { [editId]: rec }), dlg: null, editId: null, toast: 'Zapisano zmiany w „' + nm + '”', canUndo: true, last: snap });
       const id = 'n' + (add.length + 1);
       set({ add: add.concat([Object.assign({ id }, rec)]), dlg: null, toast: 'Dodano „' + nm + '”' + (dueT ? ', jest już na dziś' : ''), canUndo: true, last: snap });
     };
     const HDv = {
-      title: editId ? 'Edytuj nawyk' : 'Nowy nawyk', desc: editId ? 'Zmiana harmonogramu nie przelicza przeszłych dni.' : 'Pojawi się w tabeli nawyków i na ekranie Dziś.',
+      title: editId ? 'Edytuj nawyk' : 'Nowy nawyk', desc: editId ? 'Zmiana harmonogramu i celu nie przelicza przeszłych dni.' : 'Pojawi się w tabeli nawyków i na ekranie Dziś.',
       name: hd.name, onName: (e) => setHd({ name: e.target.value }), nameErr, nameInv: nameErr ? 'true' : 'false',
       // ten sam nawyk leży w archiwum: zaproponuj przywrócenie zamiast nowego od zera
       archOn: !editId && !!ARCHH[(hd.name || '').trim().toLowerCase()], archT: (() => { const a = ARCHH[(hd.name || '').trim().toLowerCase()]; return a ? '„' + a[0] + '” jest w archiwum: ' + a[1] + '. Przywrócony liczy serię dalej.' : ''; })(),
@@ -1400,6 +1407,7 @@ class Component extends DCLogic {
       icons: ICL.map(([k, l]) => ({ l, d: ICON[k], on: hd.ic === k ? 'true' : 'false', pick: () => setHd({ ic: k }) })),
       colors: COLS.map(([k, l, c]) => ({ l, on: hd.col === k ? 'true' : 'false', s: '--c:' + c, pick: () => setHd({ col: k }) })),
       goals: [['check', 'Zrobione / nie'], ['qty', 'Ilość']].map(([k, t]) => ({ t, on: hd.goal === k ? 'true' : 'false', pick: () => setHd({ goal: k }) })),
+      isMin, read: hd.read ? 'true' : 'false', togRead: () => setHd({ read: !hd.read }), qtyErr: !!hd.tried && qtyBad, qtyInv: hd.tried && qtyBad ? 'true' : 'false',
       isQty: hd.goal === 'qty', qty: hd.qty, unit: hd.unit, onQty: (e) => setHd({ qty: e.target.value }), onUnit: (e) => setHd({ unit: e.target.value }),
       goalHint: hd.goal === 'qty' ? 'Możesz odhaczać częściowo, np. 10 z ' + hd.qty + ' ' + hd.unit + '. Dzień liczy się po osiągnięciu celu.' : 'Jedno kliknięcie w tabeli odhacza dzień.',
       modes: [['daily', 'Codziennie'], ['days', 'Wybrane dni'], ['times', 'X razy w tygodniu']].map(([k, t]) => ({ t, on: hd.mode === k ? 'true' : 'false', pick: () => setHd({ mode: k }) })),
@@ -1520,7 +1528,7 @@ class Component extends DCLogic {
       hdOn: dlg === 'habit', sdOn: dlg === 'sleep', HD: HDv, SD: SDv, LN,
       closeDlg: () => set({ dlg: null, editId: null }), dlgKey: (e) => { if (e && e.key === 'Escape') set({ dlg: null, editId: null }); },
       isEmpty: isEmptyP, notEmpty: !isEmptyP,
-      quick: [['Woda 2 l', 'water', 'lupek'], ['Czytanie 20 min', 'book', 'szalwia'], ['Rozciąganie', 'act', 'oliwka'], ['Bez telefonu po 23:00', 'phone', 'grafit'], ['Medytacja 10 min', 'leaf', 'szalwia']].map(([t, ic, col]) => ({ t, d: ICON[ic], pick: () => openAdd({ name: t, ic, col }) })),
+      quick: [['Woda 2 l', 'water', 'lupek'], ['Czytanie 20 min', 'book', 'szalwia', READ], ['Rozciąganie', 'act', 'oliwka'], ['Bez telefonu po 23:00', 'phone', 'grafit'], ['Medytacja 10 min', 'leaf', 'szalwia']].map(([t, ic, col, g]) => ({ t, d: ICON[ic], pick: () => openAdd(Object.assign({ name: t, ic, col }, g)) })),
       hasMine: isEmptyP && vis.length > 0,
       mine: vis.map((h) => ({ t: h[1], sch: h[4] + (h[9] ? ' · przypomnienie ' + h[9] : ''), icD: ICON[h[2]], icS: 'background:' + HC[h[3]][0] + ';color:' + HC[h[3]][1], p: isDone(h) && h[5] ? 'true' : 'false', lbl: 'Odhacz dziś: ' + h[1], tog: () => h[5] && set({ done: Object.assign({}, done, { [h[0]]: !isDone(h) }) }) })),
       hasSleep: isEmptyP && !!st.sleep, sleepSaved: 'Pierwsza noc zapisana: ' + LN.dur + ' h. Wykres pojawi się po 3 nocach.',

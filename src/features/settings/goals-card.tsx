@@ -31,6 +31,8 @@ export type GoalsValues = {
   km: string;
   cur: "PLN" | "EUR" | "USD" | "GBP";
   week: "mon" | "sun";
+  // Cel nauki w godzinach na tydzień
+  learn: number;
 };
 
 const WALUTY = [
@@ -109,6 +111,7 @@ export function GoalsCard({ saved }: { saved: GoalsValues }) {
         currency: value.cur,
         week_start: value.week,
         sleep_bedtime: value.bed,
+        learn_goal_hours: value.learn,
       });
       if (odpowiedz.ok) {
         setServerErrors({});
@@ -221,6 +224,19 @@ export function GoalsCard({ saved }: { saved: GoalsValues }) {
                 {bladCelu}
               </p>
             )}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-medium">Cel nauki w tygodniu</span>
+            <Stepper
+              wide
+              ariaLabel="Cel nauki w tygodniu"
+              value={`${value.learn} h`}
+              decDisabled={value.learn <= 1}
+              incDisabled={value.learn >= 20}
+              onDec={() => zmien({ learn: Math.max(1, value.learn - 1) })}
+              onInc={() => zmien({ learn: Math.min(20, value.learn + 1) })}
+            />
+            <span className="text-xs text-muted-foreground">Wspólny dla Książek i Kursów</span>
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-[13px] font-medium">Waluta stron</span>

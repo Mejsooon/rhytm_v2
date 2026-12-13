@@ -8,7 +8,7 @@ import { TrashList } from "@/features/settings/trash-list";
 import { safeTimezone } from "@/lib/time/timezones";
 import { createClient } from "@/lib/supabase/server";
 
-// Kosz (S2Trash): usunięte strony i wiersze z ostatnich 30 dni
+// Kosz (S2Trash): usunięte strony, wiersze, książki i kursy z ostatnich 30 dni
 async function Kosz() {
   await connection();
   const supabase = await createClient();
@@ -27,6 +27,7 @@ async function Kosz() {
     <TrashList
       pages={kosz.ok ? kosz.pages : []}
       rows={kosz.ok ? kosz.rows : []}
+      learn={kosz.ok ? kosz.learn : []}
       timeZone={safeTimezone(profil?.timezone)}
       loadError={!kosz.ok}
     />
@@ -41,7 +42,7 @@ export default function KoszPage() {
         <div>
           <h2 className="m-0 text-2xl font-semibold tracking-[-0.02em]">Kosz</h2>
           <p className="m-0 mt-1 text-muted-foreground">
-            Usunięte strony i wiersze tabel zostają tu 30 dni. Potem znikają na stałe.
+            Usunięte strony, wiersze tabel, książki i kursy zostają tu 30 dni. Potem znikają na stałe.
           </p>
         </div>
         <Suspense fallback={null}>
