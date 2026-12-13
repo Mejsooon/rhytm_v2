@@ -100,6 +100,8 @@ async function sprawdzKsiazke(supabase: SupabaseClient<Database>, userId: string
   if (author.length > MAKS_AUTOR && author !== stara?.author) return { ok: false as const, message: `Autor może mieć maksymalnie ${MAKS_AUTOR} znaków.` };
   if (k.pages === null ? stara?.pages !== null : k.pages > 4999 && k.pages !== stara?.pages) return { ok: false as const, message: ZLE_STRONY };
   if (k.status === "read" && k.finishedOn === null) return { ok: false as const, message: "Podaj datę skończenia." };
+  // Bez liczby stron strona zostaje taka, jaka była (przejęte książki mają 0)
+  if (k.pages === null && k.page > 0 && k.page !== stara?.page) return { ok: false as const, message: "Najpierw podaj liczbę stron." };
 
   const zmienionyGatunek = k.genreId !== null && k.genreId !== stara?.genre_id;
   const [dzis, gatunek] = await Promise.all([
@@ -109,7 +111,8 @@ async function sprawdzKsiazke(supabase: SupabaseClient<Database>, userId: string
       : null,
   ]);
   if (dzis === null || gatunek?.error) return { ok: false as const, message: BLAD_ZAPISU };
-  if (k.finishedOn !== null && k.finishedOn > dzis) return { ok: false as const, message: ZLA_DATA };
+  // Zapisana data może zostać, jaka była, także starsza niż 2000 albo z przyszłości (przejęte książki)
+  if (k.finishedOn !== null && k.finishedOn !== stara?.finished_on && (k.finishedOn > dzis || k.finishedOn < "2000-01-01")) return { ok: false as const, message: ZLA_DATA };
   if (gatunek && !gatunek.data) return { ok: false as const, message: "Wybierz gatunek z listy." };
 
   // Procent (tylko przejęte książki bez liczby stron) zamienia się na stronę, gdy ktoś wpisze liczbę stron
@@ -123,7 +126,10 @@ async function sprawdzKsiazke(supabase: SupabaseClient<Database>, userId: string
     page = 0;
     pct = null;
   }
-  if (k.status === "read" && k.pages !== null) page = k.pages;
+  if (k.status === "read") {
+    if (k.pages !== null) page = k.pages;
+    pct = null;
+  }
   return {
     ok: true as const,
     kolumny: {
@@ -155,8 +161,16 @@ async function zapiszKsiazke(
   if ("message" in input) return { ok: false, message: input.message };
   const dane = await sprawdzKsiazke(supabase, userId, input, zapisana.stan);
   if (!dane.ok) return dane;
-  const { error } = await supabase.from("learn_books").update(dane.kolumny).eq("id", id).eq("user_id", userId).is("deleted_at", null);
+  const { data, error } = await supabase
+    .from("learn_books")
+    .update(dane.kolumny)
+    .eq("id", id)
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
   if (error) return { ok: false, message: BLAD_ZAPISU };
+  if (!data) return { ok: false, message: BRAK_KSIAZKI };
   odswiez();
   return { ok: true, undo: cofniecie(zapisana.stan) };
 }
@@ -168,9 +182,7 @@ export async function updateBook(id: string, input: BookInput) {
 // Okno „Skończone!” nie zna reszty książki, więc dane składa się z zapisanego stanu
 export async function patchBook(id: string, p: Partial<Pick<BookInput, "status" | "page" | "rating" | "genreId">>) {
   if (p.status === "read") return { ok: false as const, message: "Książkę kończy się przez „Skończone!”." };
-  return zapiszKsiazke(id, (stan) =>
-    p.page !== undefined && stan.pages === null ? { message: "Najpierw podaj liczbę stron." } : { ...naWejscie(stan), ...p },
-  );
+  return zapiszKsiazke(id, (stan) => ({ ...naWejscie(stan), ...p }));
 }
 
 export async function finishBook(id: string, i: { rating: number; finishedOn: IsoDate; note: string }) {
@@ -202,14 +214,12 @@ export async function undoBook(u: BookUndo): Promise<ActionResult> {
   return { ok: true };
 }
 
+// Usunięcie rusza tylko żywy wiersz (ponowne nie odnawia 30 dni Kosza), przywrócenie tylko usunięty
 async function ustawUsuniecie(id: string, deletedAt: string | null): Promise<ActionResult> {
   const { supabase, userId } = await zaloguj();
   if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_KSIAZKI };
-  const { data, error } = await supabase
-    .from("learn_books")
-    .update({ deleted_at: deletedAt })
-    .eq("id", id)
-    .eq("user_id", userId)
+  const zapytanie = supabase.from("learn_books").update({ deleted_at: deletedAt }).eq("id", id).eq("user_id", userId);
+  const { data, error } = await (deletedAt === null ? zapytanie.not("deleted_at", "is", null) : zapytanie.is("deleted_at", null))
     .select("id")
     .maybeSingle();
   if (error) return { ok: false, message: BLAD_ZAPISU };
@@ -271,8 +281,8 @@ export async function saveGenre(i: {
   if (g.name.toLowerCase() === "bez gatunku") return { ok: false, message: ZAJETY_GATUNEK };
 
   if (g.id === null) {
-    // shortcut: błąd odczytu pozycji daje 0 (kolejność po id), zapis i tak idzie dalej
-    const { data: ostatni } = await supabase.from("learn_genres").select("position").eq("user_id", userId).order("position", { ascending: false }).limit(1).maybeSingle();
+    const { data: ostatni, error: bladPozycji } = await supabase.from("learn_genres").select("position").eq("user_id", userId).order("position", { ascending: false }).limit(1).maybeSingle();
+    if (bladPozycji) return { ok: false, message: BLAD_ZAPISU };
     const { data, error } = await supabase
       .from("learn_genres")
       .insert({ user_id: userId, name: g.name, color: g.color, position: (ostatni?.position ?? -1) + 1 })
@@ -292,21 +302,26 @@ export async function saveGenre(i: {
     .maybeSingle();
   if (bladOdczytu) return { ok: false, message: BLAD_ZAPISU };
   if (!stary) return { ok: false, message: BRAK_GATUNKU };
-  const { error } = await supabase.from("learn_genres").update({ name: g.name, color: g.color }).eq("id", g.id).eq("user_id", userId);
+  const { data: zapisany, error } = await supabase
+    .from("learn_genres")
+    .update({ name: g.name, color: g.color })
+    .eq("id", g.id)
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
   if (error) return { ok: false, message: error.code === "23505" ? ZAJETY_GATUNEK : BLAD_ZAPISU };
+  if (!zapisany) return { ok: false, message: BRAK_GATUNKU };
   odswiez();
   return { ok: true, id: g.id, before: { id: stary.id, name: stary.name, color: stary.color } };
 }
 
-// Miękko; książki zostają z gatunkiem w bazie, loader i ekran traktują usunięty jak brak
+// Usunięcie rusza tylko żywy gatunek, przywrócenie tylko usunięty. Miękko; książki zostają z gatunkiem w bazie, loader i ekran traktują usunięty jak brak
 async function ustawUsuniecieGatunku(id: string, deletedAt: string | null): Promise<ActionResult> {
   const { supabase, userId } = await zaloguj();
   if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_GATUNKU };
-  const { data, error } = await supabase
-    .from("learn_genres")
-    .update({ deleted_at: deletedAt })
-    .eq("id", id)
-    .eq("user_id", userId)
+  const zapytanie = supabase.from("learn_genres").update({ deleted_at: deletedAt }).eq("id", id).eq("user_id", userId);
+  const { data, error } = await (deletedAt === null ? zapytanie.not("deleted_at", "is", null) : zapytanie.is("deleted_at", null))
     .select("id")
     .maybeSingle();
   if (error) return { ok: false, message: error.code === "23505" ? ZAJETY_GATUNEK : BLAD_ZAPISU };

@@ -165,6 +165,37 @@ describe("książki: edycja", () => {
   });
 });
 
+describe("książki: zero zmienionych wierszy i przejęte dane", () => {
+  it("zapis, który nic nie zmienił, jest błędem", async () => {
+    const wczytana = fakeTable({ single: wBazie });
+    // pierwszy maybeSingle to odczyt, drugi (po update) pusty
+    let n = 0;
+    wczytana.maybeSingle.mockImplementation(() => (++n === 1 ? Promise.resolve({ data: wBazie, error: null }) : Promise.resolve({ data: null, error: null })));
+    tabele.learn_books = wczytana;
+    expect(await updateBook(KSIAZKA, nowa)).toEqual({ ok: false, message: "Nie znaleziono książki." });
+  });
+
+  it("niezmieniona data skończenia zostaje, nawet z przyszłości, nowa nie", async () => {
+    tabele.learn_books = fakeTable({ single: { ...wBazie, status: "read", page: 600, finished_on: "2027-05-01" } });
+    expect((await updateBook(KSIAZKA, { ...nowa, status: "read", page: 600, finishedOn: "2027-05-01" })).ok).toBe(true);
+    expect((await updateBook(KSIAZKA, { ...nowa, status: "read", page: 600, finishedOn: "2027-05-02" })).ok).toBe(false);
+  });
+
+  it("ukończenie bez liczby stron czyści procent, strona bez liczby stron jest odrzucona", async () => {
+    tabele.learn_books = fakeTable({ single: { ...wBazie, pages: null, page: 0, progress_pct: 40 } });
+    expect((await finishBook(KSIAZKA, { rating: 4, finishedOn: "2026-12-01", note: "" })).ok).toBe(true);
+    expect(nastepnaZmiana()).toEqual(expect.objectContaining({ pages: null, progress_pct: null }));
+    expect((await addBook({ ...nowa, pages: null, page: 5 })).ok).toBe(false);
+    expect((await updateBook(KSIAZKA, { ...nowa, pages: null, page: 5 })).ok).toBe(false);
+  });
+
+  it("„Cofnij” oddaje tytuł bez przycinania", async () => {
+    tabele.learn_books = fakeTable({ single: { id: KSIAZKA } });
+    await undoBook({ id: KSIAZKA, title: " Dune ", author: "", status: "now", pages: 600, page: 1, pct: null, genreId: null, rating: 0, finishedOn: null, note: "" });
+    expect(tabele.learn_books.update).toHaveBeenCalledWith(expect.objectContaining({ title: " Dune " }));
+  });
+});
+
 describe("książki: szybkie zmiany", () => {
   it("strona i gatunek zmieniają tylko swoje pola", async () => {
     expect((await patchBook(KSIAZKA, { page: 130 })).ok).toBe(true);
@@ -230,6 +261,19 @@ describe("książki: kosz i cel", () => {
     expect(tabele.learn_books.not).toHaveBeenCalledWith("deleted_at", "is", null);
   });
 
+  it("ponowne usunięcie nie rusza usuniętej, przywrócenie żywej", async () => {
+    tabele.learn_books = fakeTable({ single: null });
+    expect((await deleteBook(KSIAZKA)).ok).toBe(false);
+    expect(tabele.learn_books.is).toHaveBeenCalledWith("deleted_at", null);
+    expect((await restoreBook(KSIAZKA)).ok).toBe(false);
+    expect(tabele.learn_books.not).toHaveBeenCalledWith("deleted_at", "is", null);
+    tabele.learn_genres = fakeTable({ single: null });
+    expect((await deleteGenre(GATUNEK)).ok).toBe(false);
+    expect(tabele.learn_genres.is).toHaveBeenCalledWith("deleted_at", null);
+    expect((await restoreGenre(GATUNEK)).ok).toBe(false);
+    expect(tabele.learn_genres.not).toHaveBeenCalledWith("deleted_at", "is", null);
+  });
+
   it("nieznana książka daje błąd", async () => {
     tabele.learn_books = fakeTable({ single: null });
     for (const f of [deleteBook, restoreBook, deleteBookForever]) expect((await f(KSIAZKA)).ok).toBe(false);
@@ -250,6 +294,12 @@ describe("gatunki", () => {
     expect(tabele.learn_genres.insert).toHaveBeenCalledWith({ user_id: "u1", name: "Kryminał", color: "#6b9a78", position: 5 });
   });
 
+  it("błąd odczytu pozycji to błąd zapisu", async () => {
+    tabele.learn_genres = fakeTable({ error: { code: "XX000" } });
+    expect(await saveGenre({ id: null, name: "Kryminał", color: "#6b9a78" })).toEqual({ ok: false, message: BLAD });
+    expect(tabele.learn_genres.insert).not.toHaveBeenCalled();
+  });
+
   it("zmiana oddaje poprzedni stan", async () => {
     expect(await saveGenre({ id: GATUNEK, name: "Sci-fi", color: "#6b9a78" })).toEqual({
       ok: true, id: GATUNEK, before: { id: GATUNEK, name: "Fantastyka", color: "#2f5239" },
@@ -258,7 +308,8 @@ describe("gatunki", () => {
   });
 
   it("zajęta nazwa i „bez gatunku” dają ten sam komunikat", async () => {
-    tabele.learn_genres = fakeTable({ single: { id: GATUNEK, position: 1 }, error: { code: "23505" } });
+    tabele.learn_genres = fakeTable({ single: { id: GATUNEK, position: 1 } });
+    tabele.learn_genres.single.mockResolvedValue({ data: null, error: { code: "23505" } });
     expect(await saveGenre({ id: null, name: "Fantastyka", color: "#6b9a78" })).toEqual({ ok: false, message: "Taki gatunek już jest." });
     tabele.learn_genres = fakeTable({ single: { id: GATUNEK, position: 1 } });
     expect(await saveGenre({ id: null, name: " Bez Gatunku ", color: "#6b9a78" })).toEqual({ ok: false, message: "Taki gatunek już jest." });

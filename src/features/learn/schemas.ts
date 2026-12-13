@@ -8,7 +8,6 @@ import { PLATFORMS } from "./model";
 export { idSchema };
 
 export const ZLA_DATA = "Data od 01.01.2000 do dziś.";
-const data = isoDateSchema.refine((d) => d >= "2000-01-01", ZLA_DATA);
 
 export const MAKS_TYTUL = 300;
 export const MAKS_AUTOR = 200;
@@ -24,7 +23,8 @@ export const bookInputSchema = z
     page: z.number().int().min(0, "Strona nie może być ujemna."),
     genreId: idSchema.nullable(),
     rating: z.number().int().min(0, "Ocena od 0 do 5.").max(5, "Ocena od 0 do 5."),
-    finishedOn: data.nullable(),
+    // zakres (od 2000 do dziś) sprawdza akcja: zapisana data może zostać, jaka była
+    finishedOn: isoDateSchema.nullable(),
     note: z.string().max(5000, "Notatka może mieć maksymalnie 5000 znaków."),
   })
   .superRefine((k, ctx) => {
@@ -33,14 +33,15 @@ export const bookInputSchema = z
 
 export const finishInputSchema = z.object({
   rating: z.number().int().min(0, "Ocena od 0 do 5.").max(5, "Ocena od 0 do 5."),
-  finishedOn: data,
+  finishedOn: isoDateSchema,
   note: z.string().max(5000, "Notatka może mieć maksymalnie 5000 znaków."),
 });
 
 // „Cofnij” wraca z przeglądarki: wszystkie pola książki sprzed zmiany
 export const bookUndoSchema = z.object({
   id: idSchema,
-  title: z.string().trim().min(1, BLAD_ZAPISU),
+  // bez przycinania: „Cofnij” oddaje tytuł co do znaku
+  title: z.string().min(1, BLAD_ZAPISU),
   author: z.string(),
   status: z.enum(["now", "want", "read", "drop"]),
   pages: z.number().int().min(1).max(100_000).nullable(),
