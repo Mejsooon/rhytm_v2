@@ -97,6 +97,32 @@ describe("useTableStore", () => {
       expect(result.current.rows[0].values[tytul.id]).toBe("Bez tytułu");
     });
 
+    it("wartość wpisana w kolumnę, która się jeszcze dodaje, zapisuje się pod prawdziwym id", async () => {
+      const b = blok();
+      const dodanie = odroczona<unknown>();
+      actions.addField.mockReturnValue(dodanie.obietnica);
+      const { result } = renderHook(() => useTableStore(b));
+      act(() => void result.current.addField({ name: "Strony", type: "number", config: {} }));
+      const tymczasowe = result.current.fields.find((f) => f.name === "Strony")!;
+      let zapis!: Promise<boolean>;
+      act(() => void (zapis = result.current.updateCell(result.current.rows[0], tymczasowe, 43)));
+      expect(actions.updateRow).not.toHaveBeenCalled();
+
+      const prawdziwe = { ...tymczasowe, id: "pole-strony" };
+      await act(async () => {
+        dodanie.rozwiaz({ ok: true, field: prawdziwe });
+        await zapis;
+      });
+      expect(actions.updateRow.mock.calls).toEqual([["row-1", { "pole-strony": 43 }]]);
+      expect(result.current.rows[0].values["pole-strony"]).toBe(43);
+
+      // Komórka tymczasowej kolumny zapisuje szkic także przy odmontowaniu, już po podmianie id
+      await act(async () => {
+        await result.current.updateCell(result.current.rows[0], tymczasowe, 44);
+      });
+      expect(result.current.rows[0].values["pole-strony"]).toBe(44);
+    });
+
     it("wartość bez zmian nie wysyła zapisu i zwraca true", async () => {
       const b = blok();
       const autor = b.fields.find((f) => f.name === "Autor")!;
