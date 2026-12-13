@@ -237,6 +237,7 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
         note: z.note,
         updatedAt: z.updated_at,
         block: null,
+        future: [],
       }));
     const mojeZadania = new Map(tasks.map((t) => [t.id, t]));
     for (const w of listy) {
@@ -244,15 +245,18 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
       const b = bloki.get(w.block_id);
       const o = t && b && wystapienie(b, w.occurrence_date);
       if (!t || !o || !przyszle(o)) continue;
-      if (t.block && (t.block.date < o.date || (t.block.date === o.date && t.block.startMin <= o.startMin))) continue;
-      t.block = {
+      t.future.push({
         blockId: o.blockId,
         rowId: w.id,
         date: o.date,
         startMin: o.startMin,
         endMin: o.startMin + o.durationMin,
         own: pochodzenie.get(o.blockId) === "project" && !o.recurring && listy.filter((x) => x.block_id === o.blockId).length === 1,
-      };
+      });
+    }
+    for (const t of tasks) {
+      t.future.sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin);
+      t.block = t.future[0] ?? null;
     }
 
     const future = [

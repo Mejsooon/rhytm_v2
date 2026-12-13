@@ -56,6 +56,15 @@ export const slotsSchema = z
   .max(14, BLAD_ZAPISU);
 
 export const taskStatusSchema = z.enum(["todo", "doing", "done"]);
+const taskBlockSchema = z
+  .object({
+    date: isoDateSchema,
+    startMin: calkowita(0, 1439, "Podaj godziny gg:mm, koniec po początku."),
+    endMin: calkowita(0, 1440, "Podaj godziny gg:mm, koniec po początku."),
+  })
+  .refine((b) => b.endMin > b.startMin, { error: "Podaj godziny gg:mm, koniec po początku.", abort: true })
+  .refine((b) => b.endMin - b.startMin >= 15, "Blok musi trwać co najmniej 15 minut.")
+  .nullable();
 export const taskInputSchema = z.object({
   title: z.string().trim().min(1, "Wpisz nazwę zadania.").max(200, "Nazwa zadania może mieć maksymalnie 200 znaków."),
   milestoneId: idSchema.nullable(),
@@ -63,16 +72,10 @@ export const taskInputSchema = z.object({
   priority: z.enum(["hi", "mid", "lo"]),
   due: isoDateSchema.nullable(),
   note: z.string().max(5000, "Notatka może mieć maksymalnie 5000 znaków."),
-  block: z
-    .object({
-      date: isoDateSchema,
-      startMin: calkowita(0, 1439, "Podaj godziny gg:mm, koniec po początku."),
-      endMin: calkowita(0, 1440, "Podaj godziny gg:mm, koniec po początku."),
-    })
-    .refine((b) => b.endMin > b.startMin, { error: "Podaj godziny gg:mm, koniec po początku.", abort: true })
-    .refine((b) => b.endMin - b.startMin >= 15, "Blok musi trwać co najmniej 15 minut.")
-    .nullable(),
+  block: taskBlockSchema,
 });
+// Zadanie, jakie widziało okno przy otwarciu
+export const taskSeenSchema = z.object({ updatedAt: z.string(), block: taskBlockSchema });
 
 export const areaInputSchema = z.object({
   id: idSchema.nullable(),

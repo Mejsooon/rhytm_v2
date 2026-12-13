@@ -175,7 +175,10 @@ describe("loadProjects: blok zadania", () => {
     expect((await projekt(P)).tasks[0].block).toMatchObject({ rowId: "w2", date: "2027-01-19" });
     dane("blocks", raz("cudzy", "2026-11-20T09:00"));
     dane("tasks", naLiscie("w2", "s", "2027-01-19", "a"), naLiscie("w3", "cudzy", "2026-11-20", "a"));
-    expect((await projekt(P)).tasks[0].block).toMatchObject({ rowId: "w3", date: "2026-11-20", own: false });
+    const { block, future } = (await projekt(P)).tasks[0];
+    expect(block).toMatchObject({ rowId: "w3", date: "2026-11-20", own: false });
+    // Wszystkie przyszłe od najbliższego: usunięcie zadania zwalnia każdy
+    expect(future.map((b) => b.rowId)).toEqual(["w3", "w2"]);
   });
 });
 

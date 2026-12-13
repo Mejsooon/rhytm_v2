@@ -38,6 +38,7 @@ export const zadanie = (o: Partial<Task> = {}): Task => ({
   note: "",
   updatedAt: "2026-11-01T12:00:00+00:00",
   block: null,
+  future: o.block ? [o.block] : [],
   ...o,
 });
 

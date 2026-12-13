@@ -45,7 +45,7 @@ const wejscie = (o: Partial<TaskInput> = {}): TaskInput => {
   const { title, milestoneId, status, priority, due, note, block } = p.tasks[0];
   return { title, milestoneId, status, priority, due, note, block: block && { date: block.date, startMin: block.startMin, endMin: block.endMin }, ...o };
 };
-const zapisz = (o: Partial<TaskInput> = {}) => saveTask(Z, wejscie(o), V);
+const zapisz = (o: Partial<TaskInput> = {}) => saveTask(Z, wejscie(o), { updatedAt: V, block: wejscie().block });
 const zmiana = () => rpc.mock.calls.at(-1)![1].p_change;
 
 beforeEach(() => {
@@ -109,7 +109,8 @@ describe("nowe zadanie", () => {
 describe("zapis zadania i jego blok", () => {
   it("bez bloku: pola bez operacji na Kalendarzu i bez wpisu; bez zmian nic nie zapisuje", async () => {
     expect(await zapisz({ note: "x" })).toMatchObject({ ok: true, id: Z, updatedAt: V2 });
-    expect(zmiana()).toMatchObject({ tasks: [{ id: Z, note: "x" }], blocks: [], log: [] });
+    // Tylko zmienione pole: odhaczenie z Dziś w trakcie zapisu zostaje
+    expect(zmiana()).toEqual({ tasks: [{ id: Z, note: "x" }], blocks: [], log: [] });
     expect(await zapisz()).toEqual({ ok: true, id: Z, updatedAt: V });
     expect(rpc).toHaveBeenCalledOnce();
   });
@@ -153,11 +154,27 @@ describe("zapis zadania i jego blok", () => {
     expect(rpc).toHaveBeenCalledTimes(3);
   });
 
+  it("stare okno nie rusza bloku zmienionego gdzie indziej", async () => {
+    const stary = { updatedAt: V, block: null };
+    // Blok dodany w innej karcie, przesunięty w Kalendarzu i taki, który już się zaczął
+    ustaw({ block: blok(true) });
+    const zaczety = { date: DZIS, startMin: 960, endMin: 1080 };
+    for (const block of [null, PRZESUNIETY, zaczety]) {
+      expect((await saveTask(Z, wejscie({ note: "x", block }), { updatedAt: V, block })).ok).toBe(true);
+      expect(zmiana()).toEqual({ tasks: [{ id: Z, note: "x" }], blocks: [], log: [] });
+    }
+    for (const [i, seen] of [[PRZESUNIETY, null], [null, PRZESUNIETY]] as const) {
+      expect(await saveTask(Z, wejscie({ note: "x", block: i }), { updatedAt: V, block: seen })).toEqual({ ok: false, message: "Blok zmienił się w Kalendarzu. Odśwież stronę." });
+    }
+    expect((await saveTask(Z, wejscie(), { ...stary, block: { ...TERMIN, endMin: 1 } })).ok).toBe(false);
+    expect(rpc).toHaveBeenCalledTimes(3);
+  });
+
   it("starsza wersja, cudze zadanie i zadanie spoza projektu nie zapisują", async () => {
-    expect(await saveTask(Z, wejscie({ note: "x" }), "2026-11-15T10:00:00+00:00")).toEqual({ ok: false, message: "Zadanie zmieniło się w innym oknie. Odśwież stronę." });
+    expect(await saveTask(Z, wejscie({ note: "x" }), { updatedAt: "2026-11-15T10:00:00+00:00", block: null })).toEqual({ ok: false, message: "Zadanie zmieniło się w innym oknie. Odśwież stronę." });
     tabele.project_tasks = fakeTable({ single: null });
     for (const id of [OBCY, "x"]) {
-      expect(await saveTask(id, wejscie(), V)).toEqual({ ok: false, message: "Nie znaleziono zadania." });
+      expect(await saveTask(id, wejscie(), { updatedAt: V, block: null })).toEqual({ ok: false, message: "Nie znaleziono zadania." });
       expect((await setTaskStatus(id, "done")).ok).toBe(false);
       expect((await deleteTask(id)).ok).toBe(false);
     }
@@ -215,6 +232,9 @@ describe("usunięcie i kosz", () => {
     ustaw();
     await deleteTask(Z);
     expect(zmiana().blocks).toEqual([]);
+    ustaw({ block: blok(true), future: [blok(true), { ...blok(false), blockId: OBCY, rowId: KAMIEN }] });
+    await deleteTask(Z);
+    expect(zmiana().blocks).toEqual([{ op: "delete", block: BLOK }, { op: "detach", task_row: KAMIEN }]);
   });
 
   it("przywrócenie i usunięcie na zawsze tylko z Kosza", async () => {

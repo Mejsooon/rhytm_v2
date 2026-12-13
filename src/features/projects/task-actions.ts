@@ -12,10 +12,10 @@ import { formatClockTime } from "@/lib/time/timezones";
 import type { Database, Json } from "@/types/database";
 import { blockLabel } from "./blocks-model";
 import { loadProjects } from "./load-projects";
-import { dm, type Priority, type Project, type ProjectsData, type Task, type TaskStatus } from "./model";
+import { dm, type Priority, type Project, type ProjectsData, type Task, type TaskBlock, type TaskStatus } from "./model";
 import type { SaveResult } from "./project-actions";
 import type { BlockOp, SaveChange } from "./project-change";
-import { idSchema, taskInputSchema, taskStatusSchema } from "./schemas";
+import { idSchema, taskInputSchema, taskSeenSchema, taskStatusSchema } from "./schemas";
 
 const BRAK_PROJEKTU = "Nie znaleziono projektu.";
 const BRAK_ZADANIA = "Nie znaleziono zadania.";
@@ -69,12 +69,11 @@ async function wczytajZadanie(id: string): Promise<(Wczytane & { z: Task }) | { 
   return z ? { ...w, z } : { ok: false, message: BRAK_ZADANIA };
 }
 
-// To, czego schemat nie wie: kamień tego projektu, start i „teraz”. `z`: zadanie sprzed zmiany, niezmienione pola mogą zostać.
-function bladZadania(i: TaskInput, p: Project, t: ProjectsData, z: Task | null): string | null {
+// To, czego schemat nie wie: kamień tego projektu, start i „teraz”. `z`: zadanie sprzed zmiany, jego termin może zostać.
+function bladZadania(i: Omit<TaskInput, "block">, nowyBlok: TaskInput["block"], p: Project, t: ProjectsData, z: Task | null): string | null {
   if (i.milestoneId !== null && !p.milestones.some((m) => m.id === i.milestoneId)) return "Nie znaleziono kamienia. Odśwież stronę.";
   if (i.due !== null && i.due !== z?.due && p.start !== null && i.due < p.start) return `Termin zadania nie może być przed startem projektu (${formatDatePl(p.start)}).`;
-  const b = i.block;
-  if (b && !tenSamTermin(b, z?.block ?? null) && (b.date < t.today || (b.date === t.today && b.startMin <= t.nowMin)))
+  if (nowyBlok && (nowyBlok.date < t.today || (nowyBlok.date === t.today && nowyBlok.startMin <= t.nowMin)))
     return `Blok w przeszłości: teraz jest ${dm(t.today)}, ${godzina(t.nowMin)}.`;
   return null;
 }
@@ -83,13 +82,10 @@ const godzina = (min: number) => formatClockTime(Math.floor(min / 60), min % 60,
 const tenSamTermin = (a: TaskInput["block"], b: TaskInput["block"]) =>
   a === b || (a !== null && b !== null && a.date === b.date && a.startMin === b.startMin && a.endMin === b.endMin);
 const termin = (b: NonNullable<TaskInput["block"]>) => ({ start_local: `${b.date}T${godzina(b.startMin)}`, duration_min: b.endMin - b.startMin });
-const kolumny = (i: TaskInput) => ({ title: i.title, milestone_id: i.milestoneId, status: i.status, priority: i.priority, due_on: i.due, note: i.note });
+const kolumny = (i: Omit<TaskInput, "block">) => ({ title: i.title, milestone_id: i.milestoneId, status: i.status, priority: i.priority, due_on: i.due, note: i.note });
 
 // Reguły 25 i 27: własny blok zmienia termin albo znika, z cudzego schodzi samo zadanie. null = błąd odczytu.
-// shortcut: tylko najbliższy przyszły blok zadania; dalszy możliwy po przeniesieniu minionego bloku w Kalendarzu
-async function operacjeBloku({ supabase, userId, t }: Wczytane, z: Task, nowy: TaskInput["block"]): Promise<BlockOp[] | null> {
-  const b = z.block;
-  if (tenSamTermin(b, nowy)) return [];
+async function operacjeBloku({ supabase, userId, t }: Wczytane, z: Task, b: TaskBlock | null, nowy: TaskInput["block"]): Promise<BlockOp[] | null> {
   const dodaj: BlockOp[] = nowy ? [{ op: "add", task_id: z.id, ...termin(nowy), timezone: t.timezone }] : [];
   if (!b) return dodaj;
   if (b.own) {
@@ -128,7 +124,7 @@ export async function addTask(projectId: string, i: TaskInput): Promise<SaveResu
   const parsed = taskInputSchema.safeParse(i);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const n = parsed.data;
-  const message = bladZadania(n, w.p, w.t, null);
+  const message = bladZadania(n, n.block, w.p, w.t, null);
   if (message) return { ok: false, message };
   // Id nadane tutaj, żeby blok z tego samego zapisu mógł wskazać zadanie
   const id = crypto.randomUUID();
@@ -139,21 +135,30 @@ export async function addTask(projectId: string, i: TaskInput): Promise<SaveResu
   });
 }
 
-export async function saveTask(id: string, i: TaskInput, seenUpdatedAt: string): Promise<SaveResult> {
+// seen: wersja i blok zadania z otwarcia okna. Zmiana bloku w Kalendarzu nie zmienia wersji zadania, więc blok, którego
+// okno nie ruszyło, zostaje taki, jaki jest teraz.
+export async function saveTask(id: string, i: TaskInput, seen: { updatedAt: string; block: TaskInput["block"] }): Promise<SaveResult> {
   const w = await wczytajZadanie(id);
   if (!w.ok) return w;
   const { z } = w;
   const parsed = taskInputSchema.safeParse(i);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const n = parsed.data;
-  if (seenUpdatedAt !== z.updatedAt) return { ok: false, message: "Zadanie zmieniło się w innym oknie. Odśwież stronę." };
-  const message = bladZadania(n, w.p, w.t, z);
+  const widziane = taskSeenSchema.safeParse(seen);
+  if (!widziane.success) return { ok: false, message: BLAD_ZAPISU };
+  if (widziane.data.updatedAt !== z.updatedAt) return { ok: false, message: "Zadanie zmieniło się w innym oknie. Odśwież stronę." };
+  const nowyTermin = !tenSamTermin(n.block, widziane.data.block);
+  if (nowyTermin && !tenSamTermin(z.block, widziane.data.block)) return { ok: false, message: BLOK_ZMIENIONY };
+  const message = bladZadania(n, nowyTermin ? n.block : null, w.p, w.t, z);
   if (message) return { ok: false, message };
-  const blocks = await operacjeBloku(w, z, n.block);
+  const blocks = nowyTermin ? await operacjeBloku(w, z, z.block, n.block) : [];
   if (!blocks) return { ok: false, message: BLAD_ZAPISU };
-  if (blocks.length === 0 && JSON.stringify(kolumny(n)) === JSON.stringify(kolumny(z))) return { ok: true, id, updatedAt: z.updatedAt };
+  // Tylko zmienione pola: odhaczenie z Dziś w trakcie zapisu ma zostać
+  const stare = kolumny(z);
+  const zmienione = Object.fromEntries(Object.entries(kolumny(n)).filter(([k, v]) => v !== stare[k as keyof typeof stare]));
+  if (blocks.length === 0 && Object.keys(zmienione).length === 0) return { ok: true, id, updatedAt: z.updatedAt };
   const wpisBloku = blocks.length === 0 ? [] : [n.block ? `blok: ${n.title} ${blockLabel(n.block, w.t.today)}` : `zdjęto blok: ${n.title}`];
-  return zapisz(w, id, { tasks: [{ id, ...kolumny(n) }], blocks, log: [...dziennikStatusu(w.p, z, n), ...wpisBloku] });
+  return zapisz(w, id, { tasks: [{ id, ...zmienione }], blocks, log: [...dziennikStatusu(w.p, z, n), ...wpisBloku] });
 }
 
 // Liczone od stanu w bazie, bez wersji: przy szybkim klikaniu wygrywa ostatnia akcja
@@ -169,8 +174,12 @@ export async function setTaskStatus(id: string, to: TaskStatus): Promise<SaveRes
 export async function deleteTask(id: string): Promise<SaveResult> {
   const w = await wczytajZadanie(id);
   if (!w.ok) return w;
-  const blocks = await operacjeBloku(w, w.z, null);
-  if (!blocks) return { ok: false, message: BLAD_ZAPISU };
+  const blocks: BlockOp[] = [];
+  for (const b of w.z.future) {
+    const operacje = await operacjeBloku(w, w.z, b, null);
+    if (!operacje) return { ok: false, message: BLAD_ZAPISU };
+    blocks.push(...operacje);
+  }
   return zapisz(w, id, { delete_tasks: [id], blocks, log: [`usunięto: ${w.z.title}`] });
 }
 

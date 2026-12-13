@@ -245,8 +245,12 @@ describe("cofanie i kosz", () => {
   it("przywrócenie i usunięcie na zawsze tylko z Kosza", async () => {
     expect(await restoreProject(P)).toEqual({ ok: true });
     expect(tabele.projects.update).toHaveBeenCalledWith({ deleted_at: null });
+    // „W toku” wchodzi w ten stan od nowa
+    tabele.projects = fakeTable({ single: { id: P, status: "wip" } });
+    expect(await restoreProject(P)).toEqual({ ok: true });
+    expect(tabele.projects.update).toHaveBeenCalledWith({ deleted_at: null, resumed_on: DZIS });
     expect(await deleteProjectForever(P)).toEqual({ ok: true });
-    expect(tabele.projects.not.mock.calls).toEqual([["deleted_at", "is", null], ["deleted_at", "is", null]]);
+    expect(tabele.projects.not.mock.calls).toEqual(Array(3).fill(["deleted_at", "is", null]));
     tabele.projects = fakeTable({ single: null });
     for (const akcja of [restoreProject, deleteProjectForever]) {
       expect(await akcja(P)).toEqual({ ok: false, message: "Nie znaleziono projektu." });
@@ -284,6 +288,8 @@ describe("„Wymaga uwagi”", () => {
     ustaw({ tasks: [zadanie()] });
     for (const zle of [[], [{ date: DZIS, startMin: 960 }], [{ date: "2026-11-18", startMin: 1380 }], Array(15).fill(terminy[0])]) expect((await planAttention(P, zle)).ok).toBe(false);
     expect((await planAttention(OBCY, terminy)).ok).toBe(false);
+    ustaw({ due: "2026-11-18", tasks: [zadanie()] });
+    expect(await planAttention(P, terminy)).toEqual({ ok: false, message: "Termin projektu się zmienił. Odśwież stronę." });
     ustaw({ status: "hold", tasks: [zadanie()] });
     expect((await planAttention(P, terminy)).ok).toBe(false);
     expect(rpc).not.toHaveBeenCalled();

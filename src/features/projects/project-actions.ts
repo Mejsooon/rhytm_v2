@@ -171,13 +171,19 @@ export async function undoProject(undo: Json): Promise<ActionResult> {
   return { ok: true };
 }
 
-// Z Kosza; bloków nie odtwarza
+// Z Kosza; bloków nie odtwarza. „W toku” zaczyna się od nowa, więc tempo liczy się od dziś.
 export async function restoreProject(id: string): Promise<ActionResult> {
   const { supabase, userId } = await zaloguj();
   if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_PROJEKTU };
+  const [teraz, stary] = await Promise.all([
+    wczytajTeraz(supabase, userId),
+    supabase.from("projects").select("status").eq("id", id).eq("user_id", userId).not("deleted_at", "is", null).maybeSingle(),
+  ]);
+  if (!teraz || stary.error) return { ok: false, message: BLAD_ZAPISU };
+  if (!stary.data) return { ok: false, message: BRAK_PROJEKTU };
   const { data, error } = await supabase
     .from("projects")
-    .update({ deleted_at: null })
+    .update({ deleted_at: null, ...(stary.data.status === "wip" && { resumed_on: teraz.today }) })
     .eq("id", id)
     .eq("user_id", userId)
     .not("deleted_at", "is", null)
@@ -221,6 +227,7 @@ export async function planAttention(id: string, slots: { date: IsoDate; startMin
   if (p.status !== "wip") return { ok: false, message: PROJEKT_ZMIENIONY };
   if (parsed.data.some((s) => s.date <= dane.today)) return { ok: false, message: "Te terminy już minęły. Odśwież stronę." };
   const zadania = p.tasks.filter((z) => z.status !== "done" && !z.block).sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+  if (parsed.data.some((s) => p.due !== null && s.date > p.due)) return { ok: false, message: "Termin projektu się zmienił. Odśwież stronę." };
   if (zadania.length === 0) return { ok: false, message: "Wszystkie otwarte zadania mają już bloki." };
   const pary = parsed.data
     .sort((a, b) => a.date.localeCompare(b.date) || a.startMin - b.startMin)

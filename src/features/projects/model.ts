@@ -26,6 +26,8 @@ export type Task = {
   updatedAt: string;
   // najbliższe przyszłe wystąpienie, które ma to zadanie na liście
   block: TaskBlock | null;
+  // wszystkie takie wystąpienia, od najbliższego
+  future: TaskBlock[];
 };
 // foreign: na liście wystąpienia jest zadanie spoza projektu
 export type BlockItem = {
