@@ -22,7 +22,7 @@ import {
 } from "./model";
 import { DZIS, OBSZARY, PROJEKTY, projectsData, projekt, zadania, zadanie } from "./test-data";
 
-const karty = (r: Readout[]) => r.map((x) => `${x.k}: ${[x.v, x.u].filter(Boolean).join(" ")} | ${x.d} | ${x.sub}`);
+const karty = (r: Readout[]) => r.map((x) => `${x.k}: ${[x.v, x.u].filter(Boolean).join(" ")} | ${x.d}${x.dEnd ?? ""} | ${x.sub}`);
 const wiersze = (r: Readout) => r.rows.map((x) => `${x.k}: ${x.v}`);
 const p = (id: string) => PROJEKTY.find((x) => x.id === id)!;
 const kond = (x: Project) => condition(x, DZIS);

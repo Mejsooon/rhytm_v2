@@ -30,16 +30,16 @@ const LICZBA = "flex min-w-0 flex-col gap-0.5 border-l border-black/[.07] px-2.5
 const bloki = (n: number) => plPlural(n, "blok", "bloki", "bloków");
 export type Slot = { date: IsoDate; startMin: number };
 
-function Uwaga({ p, data, pending, onPlan }: { p: Project; data: ProjectsData; pending: boolean; onPlan: (p: Project, slots: Slot[]) => void }) {
+function Uwaga({ p, data, pending, onPlan }: { p: Project; data: ProjectsData; pending: boolean; onPlan: (p: Project, slots: Slot[]) => Promise<boolean> }) {
   const { today } = data;
-  // Terminy policzone dla tej wersji projektu: nowe dane (dodane bloki, inny termin) je unieważniają
-  const [propozycja, setPropozycja] = useState<{ p: Project; terminy: Slot[] } | null>(null);
+  // Terminy policzone dla tej wersji projektu: zmiana terminu je unieważnia, samo odświeżenie danych nie
+  const [propozycja, setPropozycja] = useState<{ id: string; wersja: string; terminy: Slot[] } | null>(null);
   const [szuka, setSzuka] = useState(false);
-  const terminy = propozycja?.p === p ? propozycja.terminy : null;
-
   const c = condition(p, today);
   const otwarte = p.tasks.filter((t) => t.status !== "done");
   const bezBloku = otwarte.filter((t) => !t.block).length;
+  // Bloki zadań nie zmieniają wersji projektu, więc terminów nie może być więcej niż zadań bez bloku
+  const terminy = bezBloku > 0 && propozycja?.id === p.id && propozycja.wersja === p.updatedAt ? propozycja.terminy.slice(0, bezBloku) : null;
   // Jeden blok może mieć kilka zadań
   const zaplanowane = [...new Map(otwarte.flatMap((t) => (t.block ? [[`${t.block.blockId} ${t.block.date}`, t.block.date] as const] : []))).values()].sort();
   const due = p.due!;
@@ -60,8 +60,12 @@ function Uwaga({ p, data, pending, onPlan }: { p: Project; data: ProjectsData; p
     setSzuka(true);
     const w = await loadProjectBusy().catch(() => null);
     setSzuka(false);
-    if (w?.ok) setPropozycja({ p, terminy: freeSlots(w.busy, today, due, bezBloku) });
+    if (w?.ok) setPropozycja({ id: p.id, wersja: p.updatedAt, terminy: freeSlots(w.busy, today, due, bezBloku) });
     else toast.error("Nie udało się wczytać Kalendarza. Spróbuj ponownie.");
+  }
+
+  async function dodaj(wybrane: Slot[]) {
+    if (await onPlan(p, wybrane)) setPropozycja(null);
   }
 
   return (
@@ -103,7 +107,7 @@ function Uwaga({ p, data, pending, onPlan }: { p: Project; data: ProjectsData; p
         </span>
       )}
       {bezBloku > 0 && due > today && terminy === null && (
-        <Button variant="outline" size="sm" disabled={szuka} className={PRZYCISK} onClick={() => void szukaj()}>
+        <Button variant="outline" size="sm" disabled={szuka || pending} className={PRZYCISK} onClick={() => void szukaj()}>
           <Calendar aria-hidden="true" className="size-3.5" />
           Zaplanuj w Kalendarzu
         </Button>
@@ -120,7 +124,7 @@ function Uwaga({ p, data, pending, onPlan }: { p: Project; data: ProjectsData; p
           </ul>
           <div className="flex gap-2">
             {/* Przycisk, który miał fokus, właśnie zniknął */}
-            <Button autoFocus size="sm" disabled={pending} className="text-[13.5px] shadow-none" onClick={() => onPlan(p, terminy)}>
+            <Button autoFocus size="sm" disabled={pending} className="text-[13.5px] shadow-none" onClick={() => void dodaj(terminy)}>
               {`Dodaj ${bloki(terminy.length)}`}
             </Button>
             <Button variant="outline" size="sm" disabled={pending} className={PRZYCISK} onClick={() => setPropozycja(null)}>
@@ -133,7 +137,7 @@ function Uwaga({ p, data, pending, onPlan }: { p: Project; data: ProjectsData; p
   );
 }
 
-export function PortfolioSide({ data, pending, onPlan }: { data: ProjectsData; pending: boolean; onPlan: (p: Project, slots: Slot[]) => void }) {
+export function PortfolioSide({ data, pending, onPlan }: { data: ProjectsData; pending: boolean; onPlan: (p: Project, slots: Slot[]) => Promise<boolean> }) {
   const wToku = data.projects.filter((p) => p.status === "wip");
   const uwaga = wToku.filter((p) => ["risk", "late"].includes(condition(p, data.today).key)).sort((a, b) => a.due!.localeCompare(b.due!));
   const terminy = deadlines(data);

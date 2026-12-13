@@ -93,23 +93,26 @@ export function useProjectSave(data: ProjectsData) {
   // Ostatni zapis projektu: klucz, dopóki trwa, i wersja projektu po nim
   const zapisy = useRef(new Map<string, { klucz: string; wersja: Promise<string> }>());
 
-  function zapisz(p: Project, klucz: string, akcja: (wersja: string) => Promise<SaveResult>, opis: (w: SaveResult) => string, ch?: QuickChange) {
+  // false = nie zapisano
+  function zapisz(p: Project, klucz: string, akcja: (wersja: string) => Promise<SaveResult>, opis: (w: SaveResult) => string, ch?: QuickChange): Promise<boolean> {
     const poprzedni = zapisy.current.get(p.id);
     // Drugie kliknięcie w to samo, np. w zamykające się menu
-    if (poprzedni?.klucz === klucz) return;
-    const zapis = (poprzedni?.wersja ?? Promise.resolve(p.updatedAt)).then(async (ostatnia) => {
-      // Nowsza z dwóch: ekran może jeszcze nie mieć danych po poprzednim zapisie. Znaczniki są w UTC, więc porównują się jak tekst.
-      const wersja = ostatnia > p.updatedAt ? ostatnia : p.updatedAt;
-      const w = await akcja(wersja).catch(() => null);
-      return { w, wersja: w?.ok ? (w.updatedAt ?? wersja) : wersja };
-    });
+    if (poprzedni?.klucz === klucz) return Promise.resolve(false);
+    let koniec!: (z: { ok: boolean; wersja: string }) => void;
+    const zapis = new Promise<{ ok: boolean; wersja: string }>((r) => (koniec = r));
     const wpis = { klucz, wersja: zapis.then((z) => z.wersja) };
     zapisy.current.set(p.id, wpis);
 
+    // Akcja startuje w trakcie przejścia, więc nowe dane z serwera wchodzą razem ze zdjęciem zmiany optymistycznej.
+    // Po `await` Next sam owija akcję w startTransition.
     startZapis(async () => {
       if (ch) pokaz({ id: p.id, ch });
-      const { w } = await zapis;
+      const ostatnia = (await poprzedni?.wersja) ?? p.updatedAt;
+      // Nowsza z dwóch: ekran może jeszcze nie mieć danych po poprzednim zapisie. Znaczniki są w UTC, więc porównują się jak tekst.
+      const wersja = ostatnia > p.updatedAt ? ostatnia : p.updatedAt;
+      const w = await akcja(wersja).catch(() => null);
       wpis.klucz = "";
+      koniec({ ok: w?.ok === true, wersja: w?.ok ? (w.updatedAt ?? wersja) : wersja });
       if (!w?.ok) {
         // Zmiana samego stanu nie rusza cudzych zadań, więc pytanie o nie należy do okna edycji
         toast.error(w?.confirmLost ? `${w.message} Zmień to w „Edytuj”.` : (w?.message ?? BLAD_ZAPISU));
@@ -126,10 +129,11 @@ export function useProjectSave(data: ProjectsData) {
         return u;
       });
     });
+    return zapis.then((z) => z.ok);
   }
 
   function zmien(p: Project, ch: QuickChange, przeciagniety: boolean) {
-    zapisz(p, JSON.stringify(ch), (wersja) => changeProject(p.id, ch, wersja), (w) => opisZmiany(p, ch, data, w, przeciagniety), ch);
+    void zapisz(p, JSON.stringify(ch), (wersja) => changeProject(p.id, ch, wersja), (w) => opisZmiany(p, ch, data, w, przeciagniety), ch);
   }
 
   return {

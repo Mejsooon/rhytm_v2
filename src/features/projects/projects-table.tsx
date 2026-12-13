@@ -97,18 +97,18 @@ export function ProjectsTable({
       <table className="w-full min-w-[780px] table-fixed border-collapse text-sm">
         <thead>
           <tr>
-            <th className={TH}>Projekt</th>
-            <th className={cn(TH, "w-[116px]")} aria-sort={sort === "condition" ? "ascending" : "none"}>
+            <th scope="col" className={TH}>Projekt</th>
+            <th scope="col" className={cn(TH, "w-[116px]")} aria-sort={sort === "condition" ? "ascending" : "none"}>
               {sortuj("condition", "Kondycja")}
             </th>
-            <th className={cn(TH, "w-[90px] @min-[1000px]/projekty:w-[140px]")}>Postęp</th>
-            <th className={cn(TH, "w-[120px] @min-[1000px]/projekty:w-[22%]")}>Bieżący kamień</th>
-            <th className={cn(TH, "w-[80px] @min-[1000px]/projekty:w-[116px]")} aria-sort={sort === "due" ? "ascending" : "none"}>
+            <th scope="col" className={cn(TH, "w-[90px] @min-[1000px]/projekty:w-[140px]")}>Postęp</th>
+            <th scope="col" className={cn(TH, "w-[120px] @min-[1000px]/projekty:w-[22%]")}>Bieżący kamień</th>
+            <th scope="col" className={cn(TH, "w-[80px] @min-[1000px]/projekty:w-[116px]")} aria-sort={sort === "due" ? "ascending" : "none"}>
               {sortuj("due", "Termin")}
             </th>
-            <th className={cn(TH, "w-[92px]")}>Prognoza</th>
-            <th className={cn(TH, "w-[94px] text-right")}>Czas tydz.</th>
-            <th className={cn(TH, "w-[42px]")}>
+            <th scope="col" className={cn(TH, "w-[92px]")}>Prognoza</th>
+            <th scope="col" className={cn(TH, "w-[94px] text-right")}>Czas tydz.</th>
+            <th scope="col" className={cn(TH, "w-[42px]")}>
               <span className="sr-only">Akcje</span>
             </th>
           </tr>

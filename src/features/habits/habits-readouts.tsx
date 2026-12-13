@@ -18,6 +18,8 @@ type ReadoutCardItem = Omit<HabitReadout, "note" | "sub" | "tri" | "tip"> & {
   // v to „3:20”, a zmiana ma się przeliczyć
   czas?: boolean;
   note?: string;
+  // końcówka linijki, która się nie ucina
+  noteEnd?: string;
   noteTone?: "up" | "down";
   sub?: string;
   tri?: Readout["tri"];
@@ -74,11 +76,13 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
             <span
               className={cn(
                 OPIS,
+                r.noteEnd && "flex",
                 r.k === "Ostatnia noc" && (r.note.startsWith("−") ? "text-[#b42318]" : "text-[#2f5239]"),
                 r.noteTone && (r.noteTone === "down" ? "text-[#b42318]" : "text-[#2f5239]"),
               )}
             >
-              {r.note}
+              {r.noteEnd ? <span className="truncate">{r.note}</span> : r.note}
+              {r.noteEnd && <span className="flex-none whitespace-pre">{r.noteEnd}</span>}
             </span>
           )}
           {/* Sam podpis bez drugiej linijki jest ciemniejszy, jak w makiecie */}
@@ -101,7 +105,7 @@ export function ReadoutCard({ r, last }: { r: ReadoutCardItem; last: boolean }) 
         <b className="mb-1 font-mono text-[10.5px] font-medium tracking-[.06em] text-[#a1a1aa] uppercase">{r.k}</b>
         {r.tip.rows.map((x, i) => (
           <span key={i} className="flex items-baseline justify-between gap-5 py-0.5">
-            <span className="max-w-[180px] flex-none truncate text-[#a1a1aa]">{x.k}</span>
+            <span title={x.k} className="max-w-[180px] flex-none truncate text-[#a1a1aa]">{x.k}</span>
             <em className="text-right font-medium text-[#fafafa] not-italic tabular-nums">{x.v}</em>
           </span>
         ))}

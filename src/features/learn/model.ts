@@ -94,6 +94,8 @@ export type Readout = {
   nazwa?: true;
   bar: number | null;
   d: string;
+  // końcówka „d”, która zostaje widoczna, gdy długa nazwa się nie mieści
+  dEnd?: string;
   tone: "up" | "dn" | null;
   sub: string;
   rows: { k: string; v: string }[];

@@ -411,14 +411,15 @@ export function portfolioReadout(d: ProjectsData): Readout[] {
       v: String(zagrozone.length),
       u: "",
       bar: null,
-      d: pierwszy ? `${pierwszy.p.title} · ${pierwszy.c.forecast ? `prognoza ${dm(pierwszy.c.forecast)}` : "bez prognozy"}` : "wszystko na czas",
+      d: pierwszy ? pierwszy.p.title : "wszystko na czas",
+      dEnd: pierwszy && ` · ${pierwszy.c.forecast ? `prognoza ${dm(pierwszy.c.forecast)}` : "bez prognozy"}`,
       tone: pierwszy ? "dn" : "up",
       sub: pierwszy
         ? `termin ${dm(pierwszy.p.due!)} · ${
             pierwszy.c.slack === null ? "brak tempa" : pierwszy.c.slack < 0 ? `+${dni(-pierwszy.c.slack)}` : `zapas ${dni(pierwszy.c.slack)}`
           }`
         : "",
-      rows: [],
+      rows: pierwszy ? [{ k: "Projekt", v: pierwszy.p.title }] : [],
       note: "Zagrożony: prognoza końca wypada później niż 3 dni przed terminem. Po terminie: termin minął, a zadania są otwarte.",
     },
     {
@@ -426,7 +427,8 @@ export function portfolioReadout(d: ProjectsData): Readout[] {
       v: nastepny ? String(dniDoTerminu) : "—",
       u: nastepny ? dni(dniDoTerminu).split(" ")[1] : "",
       bar: null,
-      d: nastepny ? `${nastepny.p.title} · ${dm(nastepny.p.due!)}` : "brak terminów",
+      d: nastepny ? nastepny.p.title : "brak terminów",
+      dEnd: nastepny && ` · ${dm(nastepny.p.due!)}`,
       tone: null,
       sub: !nastepny ? "" : nastepny.c.total ? `${zostalo(nastepny.c.open)} · ${nastepny.c.label.toLowerCase()}` : "bez zadań",
       rows: nastepny
@@ -465,10 +467,11 @@ export function portfolioReadout(d: ProjectsData): Readout[] {
       v: String(oddane.length),
       u: "",
       bar: null,
-      d: ostatni ? `${ostatni.title} · ${dm(ostatni.finishedOn!)}` : "jeszcze żaden",
+      d: ostatni ? ostatni.title : "jeszcze żaden",
+      dEnd: ostatni && ` · ${dm(ostatni.finishedOn!)}`,
       tone: null,
       sub: ostatni?.tasks.length ? `${ostatni.tasks.filter((t) => t.status === "done").length}/${ostatni.tasks.length} zadań` : "",
-      rows: [],
+      rows: ostatni ? [{ k: "Projekt", v: ostatni.title }] : [],
       note: `Projekty oznaczone jako zrobione w ${rok} roku.`,
     },
   ];

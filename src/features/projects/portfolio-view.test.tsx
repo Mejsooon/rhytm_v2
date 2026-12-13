@@ -1,3 +1,4 @@
+import { startTransition, use, useState } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +12,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./project-actions", () => akcje);
 
+import type { ProjectsData } from "./model";
 import { PortfolioView } from "./portfolio-view";
 import { PROJEKTY, projectsData, projekt, zadanie, ZAJETE } from "./test-data";
 
@@ -93,6 +95,33 @@ describe("Tablica", () => {
     await waitFor(() => expect(akcje.changeProject).toHaveBeenCalledTimes(1));
     await act(async () => pierwszy.koniec({ ok: true, undo: UNDO, updatedAt: "2026-11-17T16:00:00+00:00" }));
     expect(akcje.changeProject).toHaveBeenLastCalledWith("ns", { kind: "status", to: "hold", leave: BEZ_PYTANIA }, "2026-11-17T16:00:00+00:00");
+  });
+
+  it("karta nie wraca na chwilę do starej kolumny, gdy przychodzą nowe dane", async () => {
+    const user = userEvent.setup();
+    const odpowiedz = odroczony();
+    const po = projectsData({ projects: PROJEKTY.map((p) => (p.id === "ns" ? { ...p, status: "hold" as const } : p)) });
+    // Jak w Next: router dostaje obietnicę nowych danych w chwili wywołania akcji
+    let ustaw!: (d: Promise<ProjectsData>) => void;
+    function Ekran() {
+      const [d, setD] = useState<ProjectsData | Promise<ProjectsData>>(() => projectsData());
+      ustaw = setD;
+      return <PortfolioView data={d instanceof Promise ? use(d) : d} />;
+    }
+    akcje.changeProject.mockImplementationOnce(() => {
+      startTransition(() => ustaw(odpowiedz.obietnica.then(() => po)));
+      return odpowiedz.obietnica;
+    });
+    render(<Ekran />);
+    await tablica(user);
+    przeciagnij("NetScope", "Wstrzymane");
+    let wStarej = 0;
+    const obserwator = new MutationObserver(() => (wStarej += naTablicy("Planowane", "NetScope") ? 1 : 0));
+    obserwator.observe(document.body, { childList: true, subtree: true });
+    await act(async () => odpowiedz.koniec({ ok: true, undo: UNDO, updatedAt: "2026-11-17T16:00:00+00:00" }));
+    obserwator.disconnect();
+    expect(naTablicy("Wstrzymane", "NetScope")).toBeInTheDocument();
+    expect(wStarej).toBe(0);
   });
 
   it("upuszczenie na tę samą kolumnę niczego nie zapisuje", async () => {
@@ -198,7 +227,25 @@ describe("Wymaga uwagi", () => {
       { date: "2026-11-19", startMin: 1020 },
     ]);
     await act(async () => zapis.koniec({ ok: true, undo: UNDO }));
+    // Propozycja znika od razu, także zanim przyjdą dane z blokami
+    expect(screen.queryByRole("list", { name: "Proponowane wolne terminy" })).not.toBeInTheDocument();
     expect(teksty()).toEqual(["Dodano 2 bloki „Projekt z baz danych — drony”: śr. 18.11 20:00, czw. 19.11 17:00"]);
+  });
+
+  it("propozycja zostaje po odświeżeniu danych, znika po zmianie projektu, a nieudany zapis jej nie zabiera", async () => {
+    const user = userEvent.setup();
+    const { rerender } = pokaz();
+    const nowe = (updatedAt?: string) =>
+      rerender(<PortfolioView data={projectsData({ projects: PROJEKTY.map((p) => ({ ...p, updatedAt: updatedAt ?? p.updatedAt })) })} />);
+    await user.click(przycisk("Zaplanuj w Kalendarzu"));
+    await screen.findByRole("button", { name: "Dodaj 2 bloki" });
+    nowe();
+    akcje.planAttention.mockResolvedValueOnce({ ok: false, message: "Nie udało się zapisać." });
+    await user.click(przycisk("Dodaj 2 bloki"));
+    expect(toast.error).toHaveBeenCalledWith("Nie udało się zapisać.");
+    await waitFor(() => expect(przycisk("Dodaj 2 bloki")).toBeEnabled());
+    nowe("2026-11-17T16:00:00+00:00");
+    expect(przycisk("Zaplanuj w Kalendarzu")).toBeInTheDocument();
   });
 
   it("„Anuluj” wraca do przycisku, a błąd odczytu Kalendarza nie pokazuje terminów", async () => {
