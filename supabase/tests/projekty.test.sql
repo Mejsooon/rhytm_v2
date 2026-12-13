@@ -636,10 +636,10 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 insert into public.pages (id, title, icon, position, template_key) values
   ('00000000-0000-0000-0000-00000000c001', 'Projekty', '', 0, 'projects'), ('00000000-0000-0000-0000-00000000c002', 'Książki', '', 1, 'books');
 select lives_ok(
-  $$insert into public.pages (title, icon, position, template_key) select 's' || n, '', n, case when n > 1 then 'subscriptions' end from generate_series(1, 5) as n$$,
+  $$insert into public.pages (title, icon, position, template_key) select 's' || n, '', n, 'subscriptions' from generate_series(1, 5) as n$$,
   'obok Projektów i Książek mieści się 5 stron'
 );
-select throws_ok($$insert into public.pages (title, icon, position) values ('s6', '', 6)$$, 'P0001', 'limit_free:pages', 'szósta strona, bez szablonu, odrzucona');
+select throws_ok($$insert into public.pages (title, icon, position, template_key) values ('s6', '', 6, 'subscriptions')$$, 'P0001', 'limit_free:pages', 'szósta strona odrzucona');
 update public.pages set deleted_at = now() where id = '00000000-0000-0000-0000-00000000c001';
 select lives_ok($$update public.pages set deleted_at = null where id = '00000000-0000-0000-0000-00000000c001'$$, 'Projekty wracają z Kosza przy pełnym limicie');
 
