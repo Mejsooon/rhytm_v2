@@ -67,6 +67,7 @@ export function PasswordDialog({
   onSaving,
   onClose,
   onSaved,
+  onEntry,
 }: {
   data: PasswordsData;
   // Wpis z chwili otwarcia; null = nowy
@@ -88,9 +89,11 @@ export function PasswordDialog({
   onSaving: (zapis: Promise<unknown>) => void;
   onClose: () => void;
   onSaved: (id: string) => void;
+  // Wpis po zapisie albo „Cofnij”, zanim przyjdzie z serwera; `stara` to wersja, którą zastąpił
+  onEntry: (stara: string, entry: Entry) => void;
 }) {
   const router = useRouter();
-  const { encrypt, saveDraft, onStaleGeneration, userId } = useVault();
+  const { encrypt, draft, saveDraft, onStaleGeneration, userId } = useVault();
   const { pending, zapisz: wyslij } = useSave();
   const [form, setForm] = useState(initial);
   const [widac, setWidac] = useState(reveal);
@@ -197,6 +200,11 @@ export function PasswordDialog({
       values[f.tfa] = form.tfa;
       poprzednie[f.tfa] = entry?.tfa;
     }
+    const zWartosciami = (e: Entry, v: Record<string, unknown>, nowaWersja: string): Entry => ({
+      ...e,
+      ...Object.fromEntries((Object.keys(f) as (keyof typeof f)[]).filter((k) => f[k] in v).map((k) => [k === "category" ? "categoryId" : k, v[f[k]]])),
+      version: nowaWersja,
+    });
     const nowaNotatka = !entry || form.note !== (stored.note ?? "");
     if (entry && Object.keys(values).length === 0 && !noweHaslo && !nowaNotatka) return zamknij();
 
@@ -232,26 +240,37 @@ export function PasswordDialog({
     if (!w.ok) {
       const kod = "code" in w ? w.code : undefined;
       const gdzieIndziej = kod !== undefined || w.message === WPIS_ZMIENIONY;
-      // Te komunikaty każą odświeżyć stronę albo odblokować sejf, a wtedy treść okna przepada
-      const tekst = gdzieIndziej && noweHaslo ? `${w.message} Najpierw skopiuj nowe hasło z tego okna.` : w.message;
       // Nowe dane, np. lista kategorii; okno zostaje przy swojej wersji
       if (gdzieIndziej && kod !== "stale_generation") router.refresh();
       if (!otwarte.current) {
-        if (tekst) toast.error(tekst);
+        // Okna już nie ma, więc nie ma z czego kopiować, a odświeżenie strony skasowałoby szkic
+        const powod = gdzieIndziej ? `Nie zapisano wpisu, bo ${kod === "stale_generation" ? "sejf " : ""}zmienił się w innej karcie.` : w.message;
+        if (powod) toast.error(draft.current ? `${powod} Okno wróci po odblokowaniu sejfu na ekranie Hasła.` : powod);
         return;
       }
       if (kod === "stale_generation") setNieaktualny(true);
-      return setBlad(tekst);
+      // Te komunikaty każą odświeżyć stronę albo odblokować sejf, a wtedy treść okna przepada
+      const doSkopiowania = [noweHaslo && haslo !== "" && "nowe hasło", nowaNotatka && form.note !== "" && "notatkę"].filter(Boolean).join(" i ");
+      return setBlad(gdzieIndziej && doSkopiowania ? `${w.message} Najpierw skopiuj ${doSkopiowania} z tego okna.` : w.message);
     }
 
     void saveDraft(null);
     const nazwa = form.service.trim() || "Bez nazwy";
     if (entry) {
       if (noweHaslo && userId) logAccess(userId, entry.id, "changed");
+      const stara = version ?? entry.version;
+      const poZapisie = zWartosciami(entry, values, w.version ?? stara);
+      onEntry(stara, poZapisie);
       notify(
         `Zapisano „${nazwa}”`,
         "Zapisano wpis",
-        Object.keys(poprzednie).length === 0 ? undefined : () => updateRow(w.id, poprzednie, { expected: w.version, strict: true }),
+        Object.keys(poprzednie).length === 0
+          ? undefined
+          : async () => {
+              const c = await updateRow(w.id, poprzednie, { expected: poZapisie.version, strict: true });
+              if (c.ok) onEntry(poZapisie.version, zWartosciami(poZapisie, poprzednie, c.updatedAt));
+              return c;
+            },
       );
     } else {
       notify(`Dodano „${nazwa}” do sejfu`, "Dodano wpis do sejfu", () => deleteRow(w.id, w.version));

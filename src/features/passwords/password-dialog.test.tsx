@@ -28,6 +28,7 @@ import { PasswordsView } from "./passwords-view";
 const STARE = "Stare#Haslo42";
 const NOWE = " zażółć 🐢 ";
 const ZMIENIONY = "Ten wpis zmienił się w innej karcie. Odśwież stronę.";
+const UTRATA = "Sejf założono od nowa w innej karcie. Niezapisanego hasła nie da się odzyskać.";
 const POLA = { service: "f-s", login: "f-l", password: "f-p", url: "f-u", category: "f-k", note: "f-n", changed: "f-z", tfa: "f-2" };
 
 let material: VaultMaterial;
@@ -324,6 +325,52 @@ describe("edycja", () => {
     expect(akcje.updateRow.mock.lastCall![1]).toEqual({ "f-n": inny });
   });
 
+  it("„Edytuj” tuż po zapisie i po „Cofnij”, przed odświeżeniem danych: nowe wartości i nowa wersja", async () => {
+    await pokaz();
+    await edycja();
+    await wpisz("Hasło", NOWE);
+    await wpisz("Serwis", "GitLab");
+    await klik("Zapisz");
+    await waitFor(() => expect(akcje.updateRow).toHaveBeenCalledOnce());
+    akcje.updateRow.mockResolvedValue({ ok: true, updatedAt: "v-3" });
+    await edycja();
+    expect(pole("Hasło")).toHaveValue(NOWE);
+    expect(pole("Serwis")).toHaveValue("GitLab");
+    await wpisz("Login", "inny");
+    await klik("Zapisz");
+    expect(akcje.updateRow).toHaveBeenLastCalledWith("gh", { "f-l": "inny" }, { expected: "v-2", strict: true });
+
+    akcje.updateRow.mockResolvedValue({ ok: true, updatedAt: "v-4" });
+    await act(() => toast.mock.lastCall![1].action.onClick());
+    await edycja();
+    expect(pole("Login")).toHaveValue("mejson");
+    await wpisz("Adres", "x.pl");
+    await klik("Zapisz");
+    expect(akcje.updateRow).toHaveBeenLastCalledWith("gh", { "f-u": "x.pl" }, { expected: "v-4", strict: true });
+  });
+
+  it("wersja z serwera wygrywa z zapamiętaną po zapisie", async () => {
+    const { odswiez } = await pokaz();
+    await edycja();
+    await wpisz("Login", "inny");
+    await klik("Zapisz");
+    await odswiez(dane([{ ...wpis, version: "v-obca", login: "z innej karty" }]));
+    await edycja();
+    expect(pole("Login")).toHaveValue("z innej karty");
+  });
+
+  it("konflikt przy samej notatce każe skopiować notatkę, a przy kategorii nic", async () => {
+    akcje.updateRow.mockResolvedValue({ ok: false, message: ZMIENIONY, code: "conflict" });
+    await pokaz();
+    await edycja();
+    await act(async () => void fireEvent.click(screen.getByRole("radio", { name: "Prywatne" })));
+    await klik("Zapisz");
+    expect(screen.getByRole("alert").textContent).toBe(ZMIENIONY);
+    await wpisz("Notatka · szyfrowana, opcjonalnie", "nowa");
+    await klik("Zapisz");
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(`${ZMIENIONY} Najpierw skopiuj notatkę z tego okna.`));
+  });
+
   it("konflikt wersji zostawia okno i treść, a ponowny zapis idzie ze starą wersją", async () => {
     akcje.updateRow.mockResolvedValue({ ok: false, message: ZMIENIONY, code: "conflict" });
     const { odswiez } = await pokaz();
@@ -433,6 +480,88 @@ describe("szkic", () => {
     await waitFor(() => expect(akcje.addRow).toHaveBeenCalledOnce());
   });
 
+  it("sejf założony od nowa w innej karcie w czasie blokady: komunikat, że hasła nie da się odzyskać, raz", async () => {
+    await pokaz();
+    await dodawanie();
+    await wpisz("Hasło", NOWE);
+    await zablokuj();
+    const { material: nowyMaterial, key } = await createVaultMaterial("Nowe-glowne-456");
+    sejf.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: DOMYSLNE_USTAWIENIA, vault: { ...nowyMaterial, generation: 2, created_at: "", updated_at: "w2" } });
+    vi.mocked(unwrapDataKey).mockImplementation(async (_, m) => (m.wrapped_key === nowyMaterial.wrapped_key ? key : null));
+    expect(toast.error).not.toHaveBeenCalled();
+    await odblokuj();
+    expect(vault.status).toBe("odblokowany");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(UTRATA);
+    await zablokuj();
+    await odblokuj();
+    expect(toast.error).toHaveBeenCalledOnce();
+  });
+
+  it("sejf usunięty w innej karcie w czasie blokady: ten sam komunikat", async () => {
+    await pokaz();
+    await dodawanie();
+    await wpisz("Hasło", NOWE);
+    await zablokuj();
+    sejf.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: DOMYSLNE_USTAWIENIA, vault: null });
+    vi.mocked(unwrapDataKey).mockResolvedValue(null);
+    await odblokuj();
+    expect(vault.status).toBe("brak");
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(UTRATA);
+  });
+
+  it("nieczytelny szkic: komunikat i od razu okno, o które chodziło", async () => {
+    const obcy = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+    await pokaz();
+    vault.draft.current = await encryptSecret(obcy, "{}", 1);
+    await edycja();
+    expect(pole("Hasło")).toHaveValue(STARE);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(UTRATA);
+  });
+
+  it("blokada w trakcie szyfrowania przy zapisie: nic nie wychodzi, szkic zostaje", async () => {
+    await pokaz();
+    await dodawanie();
+    await wypelnij();
+    await wpisz("Hasło", NOWE);
+    const szyfruj = crypto.subtle.encrypt.bind(crypto.subtle);
+    let pusc!: () => void;
+    const czekaj = new Promise<void>((r) => (pusc = r));
+    const spy = vi.spyOn(crypto.subtle, "encrypt").mockImplementationOnce(async (...a) => {
+      await czekaj;
+      return szyfruj(...a);
+    });
+    await klik("Dodaj do sejfu");
+    expect(spy).toHaveBeenCalledOnce();
+    await zablokuj();
+    await act(async () => pusc());
+    await odblokuj();
+    await okno();
+    expect(pole("Hasło")).toHaveValue(NOWE);
+    expect(akcje.addRow).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it.each([
+    ["conflict", "Nie zapisano wpisu, bo zmienił się w innej karcie. Okno wróci po odblokowaniu sejfu na ekranie Hasła."],
+    ["stale_generation", "Nie zapisano wpisu, bo sejf zmienił się w innej karcie. Okno wróci po odblokowaniu sejfu na ekranie Hasła."],
+  ])("%s po zniknięciu okna nie każe z niego kopiować, a okno wraca", async (code, komunikat) => {
+    let koniec!: (w: unknown) => void;
+    akcje.updateRow.mockReturnValueOnce(new Promise((r) => (koniec = r)));
+    await pokaz();
+    await edycja();
+    await wpisz("Hasło", NOWE);
+    await klik("Zapisz");
+    await waitFor(() => expect(akcje.updateRow).toHaveBeenCalled());
+    await zablokuj();
+    await act(async () => koniec({ ok: false, message: ZMIENIONY, code }));
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(komunikat);
+    await odblokuj();
+    await okno();
+    expect(pole("Hasło")).toHaveValue(NOWE);
+  });
+
   it("wyjście z ekranu: hasła nie ma w DOM; powrót pyta o hasło główne, „Anuluj” zostawia szkic, a „Dodaj hasło” go nie zastępuje", async () => {
     sejf.getVault.mockResolvedValue({ ok: true, userId: "u1", settings: { ...DOMYSLNE_USTAWIENIA, askOnReveal: true }, vault: { ...material, generation: 1, created_at: "", updated_at: "w1" } });
     const { przelacz } = await pokaz();
@@ -496,7 +625,7 @@ describe("szkic", () => {
     await waitFor(() => expect(akcje.addRow).toHaveBeenCalled());
     await zablokuj();
     await act(async () => koniec({ ok: false, message: "Nie udało się zapisać." }));
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Nie udało się zapisać.");
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Nie udało się zapisać. Okno wróci po odblokowaniu sejfu na ekranie Hasła.");
     await odblokuj();
     await okno();
     expect(pole("Hasło")).toHaveValue(NOWE);

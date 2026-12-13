@@ -605,3 +605,8 @@ Reszta:
 - Nieznane id w `/kalendarz?projekt=` zostaje w adresie.
 - `stronami` (odczyt po 1000 wierszy) leży w `learn/load-learn.ts`, a używają go też Projekty.
 - Niestabilne e2e, które przechodzą przy ponowieniu: `pages.spec.ts` (trzy testy) i `shell.spec.ts:78`.
+
+## Hasła (14.12, `feat/hasla-data-design`)
+
+- Sesja wygasła w trakcie zapisu hasła: akcja przenosi na logowanie, a pełne przeładowanie strony kasuje szkic okna.
+- Gdy sieć padnie po zapisie na serwerze, a przed odpowiedzią, ponowne „Dodaj do sejfu” utworzy drugi wpis. Tak samo w innych oknach.

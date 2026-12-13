@@ -16,6 +16,7 @@ const { router, toast, akcje, vault } = vi.hoisted(() => ({
     draft: { current: null },
     saveDraft: vi.fn(),
     readDraft: vi.fn(),
+    takeDraftLoss: vi.fn(),
     encrypt: vi.fn(),
     onStaleGeneration: vi.fn(),
     lock: vi.fn(),

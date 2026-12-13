@@ -52,6 +52,8 @@ export type VaultState = {
   saveDraft(text: string | null): Promise<void>;
   // Jawny szkic; null = nie ma go, sejf jest zamknięty albo szkic był nieczytelny i właśnie zniknął
   readDraft(): Promise<string | null>;
+  // Raz true, gdy szkic przepadł bez zapisu i odrzucenia: sejf założono od nowa w innej karcie albo szkicu nie da się odczytać
+  takeDraftLoss(): boolean;
 };
 
 const AKTYWNOSC = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"] as const;
@@ -79,6 +81,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
   const [loadFailed, setLoadFailed] = React.useState(false);
   const draft = React.useRef<SecretValue | null>(null);
   const nrSzkicuRef = React.useRef(0);
+  const szkicPrzepadlRef = React.useRef(false);
   const [settings, setSettings] = React.useState<VaultSettings>(DOMYSLNE_USTAWIENIA);
   // Czas blokady w ref, bo czytają go callbacki i nasłuch aktywności
   const blokadaMsRef = React.useRef(DOMYSLNE_USTAWIENIA.lockMin * 60_000);
@@ -154,6 +157,9 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     // blokuje też bez klucza, żeby unieważnić próbę odblokowania poprzedniego konta
     const inneKonto = userIdRef.current !== null && userIdRef.current !== res.userId;
     const innyKlucz = generationRef.current !== null && generationRef.current !== (res.vault?.generation ?? null);
+    // Innemu kontu nie mówimy o szkicu poprzedniego
+    if (inneKonto) szkicPrzepadlRef.current = false;
+    else if (innyKlucz && draft.current) szkicPrzepadlRef.current = true;
     if (inneKonto || innyKlucz) draft.current = null;
     if (inneKonto || (innyKlucz && keyRef.current)) lock();
     userIdRef.current = res.userId;
@@ -377,8 +383,17 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     const tekst = await decryptSecret(key, v);
     // W międzyczasie nowszy szkic, zapis albo reset
     if (draft.current !== v) return null;
-    if (tekst === null) draft.current = null;
+    if (tekst === null) {
+      draft.current = null;
+      szkicPrzepadlRef.current = true;
+    }
     return tekst;
+  }, []);
+
+  const takeDraftLoss = React.useCallback((): boolean => {
+    const przepadl = szkicPrzepadlRef.current;
+    szkicPrzepadlRef.current = false;
+    return przepadl;
   }, []);
 
   const changePassword = React.useCallback(
@@ -497,8 +512,9 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       draft,
       saveDraft,
       readDraft,
+      takeDraftLoss,
     }),
-    [status, generation, createdAt, remainingMs, setup, unlock, lock, encrypt, decrypt, changePassword, reset, onStaleGeneration, settings, saveSettings, confirmReveal, userId, attempts, loadFailed, retry, saveDraft, readDraft],
+    [status, generation, createdAt, remainingMs, setup, unlock, lock, encrypt, decrypt, changePassword, reset, onStaleGeneration, settings, saveSettings, confirmReveal, userId, attempts, loadFailed, retry, saveDraft, readDraft, takeDraftLoss],
   );
 
   return (

@@ -2,7 +2,7 @@
 
 // Ekran „Hasła / sejf” (CMPasswords): raport bezpieczeństwa, tabela wpisów i szczegóły wybranego.
 // Korzeń i stan ekranu przeżywają blokadę, ale serwisy, loginy i adresy są w DOM tylko przy otwartym sejfie.
-import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useOptimistic, useRef, useState } from "react";
+import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useMemo, useOptimistic, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -45,8 +45,15 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
   const { status, decrypt, userId } = vault;
   const odblokowany = status === "odblokowany";
 
+  // Wpisy zapisane w tym oknie, zanim przyjdą z serwera: bez nich „Edytuj” tuż po zapisie brałby starą wersję.
+  // Kolejne zapisy tego samego wpisu łączą się po wersjach, a inna wersja z serwera wygrywa.
+  const [zapisane, setZapisane] = useState<{ stara: string; entry: Entry }[]>([]);
+  const aktualne = useMemo(
+    () => (zapisane.length === 0 ? zSerwera.entries : zSerwera.entries.map((e) => zapisane.reduce((w, z) => (z.entry.id === w.id && z.stara === w.version ? z.entry : w), e))),
+    [zapisane, zSerwera.entries],
+  );
   // Usuwany wpis znika od razu i wraca, gdy zapis się nie uda
-  const [entries, usun] = useOptimistic(zSerwera.entries, (lista, id: string) => lista.filter((e) => e.id !== id));
+  const [entries, usun] = useOptimistic(aktualne, (lista, id: string) => lista.filter((e) => e.id !== id));
   const data: PasswordsData = { ...zSerwera, entries };
 
   const [filtr, setFiltr] = useState(BEZ_FILTRA);
@@ -94,17 +101,17 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
     let aktualna = true;
     void (async () => {
       const print = await createFingerprint();
-      const checks = await analyze(zSerwera.entries, decrypt, print);
-      if (aktualna) setAnaliza({ entries: zSerwera.entries, wynik: { checks, print } });
+      const checks = await analyze(aktualne, decrypt, print);
+      if (aktualna) setAnaliza({ entries: aktualne, wynik: { checks, print } });
     })().catch(() => {
       // Bez treści błędu, bo mogłaby zawierać dane wpisu
-      if (aktualna) setAnaliza({ entries: zSerwera.entries, wynik: null });
+      if (aktualna) setAnaliza({ entries: aktualne, wynik: null });
     });
     return () => {
       aktualna = false;
     };
-  }, [odblokowany, zSerwera.entries, decrypt, podejscie]);
-  const aktualna = analiza?.entries === zSerwera.entries ? analiza : null;
+  }, [odblokowany, aktualne, decrypt, podejscie]);
+  const aktualna = analiza?.entries === aktualne ? analiza : null;
   const checks = aktualna?.wynik?.checks ?? BEZ_WYNIKOW;
   const nieudana = aktualna !== null && aktualna.wynik === null;
 
@@ -112,6 +119,7 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
   const teraz = useRef({ wybrany, entries, okno });
   // Przed odświeżeniem `teraz`, bo blokada zdążyła już zamknąć okno
   const poZmianieStanu = useEffectEvent(() => {
+    zglosUtrate();
     if (status === "odblokowany") {
       const pytaj = !zamkniety.current;
       zamkniety.current = false;
@@ -181,6 +189,10 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
     return { password, note };
   }
 
+  function zglosUtrate() {
+    if (vault.takeDraftLoss()) toast.error("Sejf założono od nowa w innej karcie. Niezapisanego hasła nie da się odzyskać.");
+  }
+
   // Niezapisane okno po blokadzie albo powrocie na ekran. Anulowane pytanie o hasło główne zostawia szkic. true = okno otwarte.
   async function przywroc(pytaj: boolean): Promise<boolean> {
     const nr = ++otwarcie.current;
@@ -189,6 +201,7 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
     if (nr !== otwarcie.current || !vault.draft.current) return false;
     if (pytaj && !(await vault.confirmReveal())) return false;
     const tekst = await vault.readDraft();
+    zglosUtrate();
     if (tekst === null || nr !== otwarcie.current) return false;
     const szkic = JSON.parse(tekst) as { entryId: string | null; version: string | null; form: PasswordForm };
     const entry = teraz.current.entries.find((e) => e.id === szkic.entryId) ?? null;
@@ -211,8 +224,10 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
   async function otworz(wybranyWpis: Entry | null, generate: boolean) {
     // Nowe okno zastąpiłoby niezapisany szkic, np. po anulowanym pytaniu o hasło główne
     if (vault.draft.current) {
-      if (await przywroc(true)) toast("Najpierw zapisz albo odrzuć to hasło.");
-      return;
+      const proba = otwarcie.current + 1;
+      if (await przywroc(true)) return void toast("Najpierw zapisz albo odrzuć to hasło.");
+      // Anulowano, zablokowano albo kliknięto coś innego; nieczytelny szkic już zniknął i nie zatrzymuje nowego okna
+      if (vault.draft.current || proba !== otwarcie.current) return;
     }
     const nr = ++otwarcie.current;
     if (wybranyWpis === null) {
@@ -354,6 +369,7 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
           onSaving={(p) => {
             zapisy.current = Promise.all([zapisy.current, p]);
           }}
+          onEntry={(stara, entry) => setZapisane((l) => [...l, { stara, entry }])}
           onClose={() => setOkno(null)}
           onSaved={(id) => {
             setOkno(null);
