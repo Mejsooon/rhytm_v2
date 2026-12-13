@@ -25,6 +25,7 @@ import type { Checks, Habit } from "@/features/habits/model";
 import type { SleepLog } from "@/features/habits/sleep";
 import { SYMBOLE } from "@/features/money/model";
 import { loadSubscriptions, subsTotals, type Subscription } from "@/features/money/subscriptions";
+import { NOT_MOVED } from "@/features/pages/catalog";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { SportItem } from "@/features/sport/model";
 import type { TaskRow } from "@/features/tasks/model";
@@ -249,7 +250,8 @@ export async function loadToday(
       .from("pages")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .eq("is_system", false),
+      .eq("is_system", false)
+      .or(NOT_MOVED),
   ]);
   for (const wynik of liczniki) {
     if (wynik.error) throw new Error(wynik.error.message);

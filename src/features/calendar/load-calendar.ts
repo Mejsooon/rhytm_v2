@@ -33,6 +33,7 @@ import {
   type FieldType,
   type PageField,
 } from "@/features/pages/fields";
+import { NOT_MOVED } from "@/features/pages/catalog";
 
 export type CategoryRow = Database["public"]["Tables"]["categories"]["Row"];
 
@@ -405,7 +406,7 @@ export async function loadCalendar(
 }
 
 // Odnowienia subskrypcji w zakresie: wszystkie pola Data odnowienia użytkownika (strony i bloki
-// nieusunięte, strona nie systemowa), ich tabele i wiersze. Wystąpienia liczone są dla wszystkich
+// nieusunięte, bez dawnych stron Książek i Projektów), ich tabele i wiersze. Wystąpienia liczone są dla wszystkich
 // źródeł, także ukrytych, więc przełączenie widoczności nie wymaga ponownego wczytania.
 // PostgREST oddaje najwyżej 1000 wierszy na zapytanie, więc czytamy stronami
 async function wszystkieWiersze(
@@ -442,7 +443,8 @@ export async function loadRenewals(
     .eq("user_id", userId)
     .eq("type", "renewal")
     .is("page_blocks.deleted_at", null)
-    .is("page_blocks.pages.deleted_at", null);
+    .is("page_blocks.pages.deleted_at", null)
+    .or(NOT_MOVED, { referencedTable: "page_blocks.pages" });
   if (polaRes.error) throw new Error(polaRes.error.message);
 
   type PoleOdnowienia = {

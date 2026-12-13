@@ -12,20 +12,22 @@ import type { Checks } from "@/features/habits/model";
 import { mapHabits } from "@/features/habits/load-habits";
 import { loadLearnCount } from "@/features/learn/load-learn";
 import { BOOK_STATUS, COURSE_STATUS, type BookStatus, type Course } from "@/features/learn/model";
-import { NOT_BOOKS } from "@/features/pages/catalog";
+import { MOVED_PAGES, NOT_MOVED } from "@/features/pages/catalog";
 import { bezOgonkow } from "@/features/pages/table-views";
 import { rowsLabel } from "@/features/pages/rows-label";
-import { formatKm } from "@/features/sport/model";
+import { loadProjectCount } from "@/features/projects/load-projects";
+import { PROJECT_STATUS, type ProjectStatus } from "@/features/projects/model";
+import { formatKm, plPlural } from "@/features/sport/model";
 import { createClient } from "@/lib/supabase/server";
 import { formatClockTime, safeTimezone } from "@/lib/time/timezones";
 
-// Wyszukiwanie globalne (ekran /szukaj): strony i wiersze tabel, bloki kalendarza, nawyki, sport, książki i kursy.
+// Wyszukiwanie globalne (ekran /szukaj): strony i wiersze tabel, bloki kalendarza, nawyki, sport, książki, kursy, projekty i ich zadania.
 // Tylko dane zalogowanego użytkownika (RLS + jawny filtr user_id). Sejf: nigdy pola Sekret
 // ani wiersze modułu Hasła — te wiersze nie są nawet pobierane.
 
 export type SearchItem = { title: string; meta: string; href: string };
 export type SearchGroup = {
-  title: "Moduły" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen" | "Nauka";
+  title: "Moduły" | "Wiersze stron" | "Kalendarz" | "Sport" | "Nawyki i sen" | "Nauka" | "Projekty";
   items: SearchItem[];
 };
 export type SearchResult =
@@ -64,10 +66,12 @@ export async function searchAll(q: string): Promise<SearchResult> {
   // Wartość w cudzysłowie dla .or() (przecinki i nawiasy we frazie nie rozbijają filtra): \ i " poprzedza \
   const wCudzyslowie = `"${wzorzec.replace(/[\\"]/g, (znak) => `\\${znak}`)}"`;
   const pasujeNauka = ["nauka", "ksiazki", "kursy"].some((nazwa) => nazwa.includes(bezOgonkow(fraza)));
+  const pasujaProjekty = "projekty".includes(bezOgonkow(fraza));
 
   // Krok 1: równolegle, każde zapytanie z user_id i limitem
   const [
     profilWynik, stronyWynik, polaWynik, blokiWynik, nawykiWynik, sportWynik, szablonyWynik, cwiczeniaWynik, ksiazkiWynik, kursyWynik, wToku,
+    projektyWynik, zadaniaWynik, ileProjektow,
   ] =
     await Promise.all([
       supabase
@@ -75,13 +79,13 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .select("timezone, week_start, clock")
         .eq("user_id", user.id)
         .maybeSingle(),
-      // Moduły: z katalogu i systemowe (Hasła — wyłącznie po tytule i bez licznika wierszy); bez ukrytych i dawnej strony Książek
+      // Moduły: z katalogu i systemowe (Hasła — wyłącznie po tytule i bez licznika wierszy); bez ukrytych i dawnych stron Książek i Projektów
       supabase
         .from("pages")
         .select("id, title, is_system, hidden, template_key, page_blocks(page_rows(count))")
         .eq("user_id", user.id)
         .eq("hidden", false)
-        .or(NOT_BOOKS)
+        .or(NOT_MOVED)
         .is("deleted_at", null)
         .is("page_blocks.deleted_at", null)
         .is("page_blocks.page_rows.deleted_at", null)
@@ -153,6 +157,32 @@ export async function searchAll(q: string): Promise<SearchResult> {
         .limit(LIMIT),
       // Błąd licznika chowa tylko liczbę przy module
       pasujeNauka ? loadLearnCount(supabase, user.id).catch(() => 0) : 0,
+      supabase
+        .from("projects")
+        .select("id, title, status, project_areas(name)")
+        .eq("user_id", user.id)
+        .is("deleted_at", null)
+        .ilike("title", wzorzec)
+        .order("title", { ascending: true })
+        .limit(LIMIT),
+      // Otwarte zadania żywych, niezakończonych projektów
+      supabase
+        .from("project_tasks")
+        .select("id, title, projects!inner(id, title)")
+        .eq("user_id", user.id)
+        .neq("status", "done")
+        .is("deleted_at", null)
+        .is("projects.deleted_at", null)
+        .neq("projects.status", "done")
+        .ilike("title", wzorzec)
+        .order("title", { ascending: true })
+        .limit(LIMIT),
+      pasujaProjekty
+        ? loadProjectCount(supabase, user.id).catch((e) => {
+            console.error("Szukaj: nie udało się policzyć projektów", e);
+            return 0;
+          })
+        : 0,
     ]);
 
   if (
@@ -160,6 +190,8 @@ export async function searchAll(q: string): Promise<SearchResult> {
   ) {
     return { ok: false, message: "Nie udało się wyszukać." };
   }
+  // Błąd Projektów chowa tylko ich wyniki
+  for (const w of [projektyWynik, zadaniaWynik]) if (w.error) console.error("Szukaj: nie udało się przeszukać Projektów", w.error);
 
   const timezone = safeTimezone(profilWynik.data?.timezone);
   const weekStart = profilWynik.data?.week_start === "sun" ? "sun" : "mon";
@@ -168,9 +200,13 @@ export async function searchAll(q: string): Promise<SearchResult> {
 
   // Krok 2 (zależny od kroku 1): wiersze po polach tytułowych oraz odhaczenia znalezionych nawyków
   // Strona systemowa jest odrzucana jeszcze raz po stronie serwera aplikacji (obrona w głąb);
-  // wiersze dawnej strony Książek są w Nauce
+  // wiersze dawnych stron Książek i Projektów są w ich modułach
   const pola = (polaWynik.data ?? []).filter(
-    (p) => p.page_blocks && p.page_blocks.pages && !["passwords", "books"].includes(p.page_blocks.pages.template_key ?? ""),
+    (p) =>
+      p.page_blocks &&
+      p.page_blocks.pages &&
+      p.page_blocks.pages.template_key !== "passwords" &&
+      !MOVED_PAGES[p.page_blocks.pages.template_key ?? ""],
   );
   const idPolTytulowych = pola.map((p) => p.id);
   const idBlokow = [...new Set(pola.map((p) => p.block_id))];
@@ -216,6 +252,12 @@ export async function searchAll(q: string): Promise<SearchResult> {
     elementyModulow.push({ title: "Pieniądze", meta: "moduł", href: "/pieniadze" });
   }
   if (pasujeNauka) elementyModulow.push({ title: "Nauka", meta: wToku > 0 ? `${wToku} w toku` : "moduł", href: "/nauka" });
+  if (pasujaProjekty)
+    elementyModulow.push({
+      title: "Projekty",
+      meta: ileProjektow > 0 ? plPlural(ileProjektow, "projekt", "projekty", "projektów") : "moduł",
+      href: "/projekty",
+    });
   for (const s of stronyWynik.data ?? []) {
     if (s.is_system) {
       if (s.template_key !== "subscriptions") elementyModulow.push({ title: s.title, meta: "moduł", href: "/hasla" });
@@ -356,6 +398,21 @@ export async function searchAll(q: string): Promise<SearchResult> {
     })),
   ];
   if (elementyNauki.length > 0) grupy.push({ title: "Nauka", items: elementyNauki });
+
+  // ---------- Projekty: projekty i otwarte zadania ----------
+  const elementyProjektow: SearchItem[] = [
+    ...(projektyWynik.data ?? []).map((p) => ({
+      title: p.title,
+      meta: `${p.project_areas.name} · ${PROJECT_STATUS[p.status as ProjectStatus]}`,
+      href: `/projekty/${p.id}`,
+    })),
+    ...(zadaniaWynik.data ?? []).map((z) => ({
+      title: z.title,
+      meta: `zadanie · ${z.projects.title}`,
+      href: `/projekty/${z.projects.id}?zadanie=${z.id}`,
+    })),
+  ];
+  if (elementyProjektow.length > 0) grupy.push({ title: "Projekty", items: elementyProjektow });
 
   return { ok: true, groups: grupy };
 }

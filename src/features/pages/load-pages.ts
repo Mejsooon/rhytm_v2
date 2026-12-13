@@ -10,6 +10,7 @@ import {
   TEMPLATES,
   type TemplateKey,
 } from "./templates";
+import { MOVED_PAGES } from "./catalog";
 import { ensureLearn } from "@/features/learn/ensure-learn";
 import { ensureSubscriptionsPage } from "@/features/money/subscriptions";
 import { ensureProjects } from "@/features/projects/ensure-projects";
@@ -93,8 +94,8 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
     .order("position", { ascending: true });
   if (error || !data) return [];
 
-  // Dawna strona Książek: jej książki są w Nauce
-  return data.filter((s) => s.template_key !== "books").map((s) => ({
+  // Dawne strony Książek i Projektów mają własne moduły
+  return data.filter((s) => !MOVED_PAGES[s.template_key ?? ""]).map((s) => ({
     id: s.id,
     title: s.title,
     icon: s.icon,

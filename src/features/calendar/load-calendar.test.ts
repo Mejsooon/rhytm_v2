@@ -780,6 +780,8 @@ describe("loadRenewals", () => {
       "page_blocks.pages.deleted_at",
       null,
     );
+    // Dawne strony Książek i Projektów mają własne moduły
+    expect(pierwsze.or).toHaveBeenCalledWith("template_key.is.null,template_key.not.in.(books,projects)", { referencedTable: "page_blocks.pages" });
     expect(wiersze.is).toHaveBeenCalledWith("deleted_at", null);
     // wyłączone „w kalendarzu” przy subskrypcji
     expect(wiersze.eq).toHaveBeenCalledWith("remind", true);

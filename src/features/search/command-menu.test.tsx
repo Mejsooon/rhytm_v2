@@ -79,6 +79,17 @@ describe("CommandMenu", () => {
     expect(push).toHaveBeenCalledWith("/nauka/kursy?kurs=c1");
   });
 
+  it("zakres Projekty: wynik wyszukiwania otwiera zadanie w projekcie", async () => {
+    searchAll.mockResolvedValue({ ok: true, groups: [{ title: "Projekty", items: [{ title: "Makiety", meta: "zadanie · rhytm v3", href: "/projekty/p1?zadanie=z1" }] }] });
+    await otworz();
+    fireEvent.change(pole(), { target: { value: "makiety" } });
+    await czekaj();
+    fireEvent.click(zakres("Projekty"));
+    expect(opcje()).toHaveLength(1);
+    fireEvent.keyDown(pole(), { key: "Enter" });
+    expect(push).toHaveBeenCalledWith("/projekty/p1?zadanie=z1");
+  });
+
   it("fraza 2+ znaków woła searchAll, akcje filtrowane frazą zostają", async () => {
     await otworz();
     fireEvent.change(pole(), { target: { value: "czyt" } });

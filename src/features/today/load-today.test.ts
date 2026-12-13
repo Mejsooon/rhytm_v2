@@ -467,6 +467,12 @@ describe("loadToday", () => {
         )
       ).renewal?.name ?? null;
 
+    it("dawne strony Książek i Projektów nie liczą się jako dodany moduł", async () => {
+      const { supabase, zapytania } = klient({ profiles: [PROFIL, { data: null }] });
+      await loadToday(supabase, "u1", TERAZ);
+      expect(zapytania.filter((z) => z.tabela === "pages").at(-1)!.q.or).toHaveBeenCalledWith("template_key.is.null,template_key.not.in.(books,projects)");
+    });
+
     it("tylko dziś albo jutro, najbliższa z włączonym przypomnieniem", async () => {
       expect(await kartka([wiersz("Jutro", "2026-11-20"), wiersz("Dziś", "2026-11-19")])).toBe("Dziś");
       expect(await kartka([wiersz("Jutro", "2026-11-20"), wiersz("Dziś", "2026-11-19", false)])).toBe("Jutro");

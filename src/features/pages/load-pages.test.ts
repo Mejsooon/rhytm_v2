@@ -29,11 +29,11 @@ beforeEach(() => {
       data: [
         {
           id: STRONA,
-          title: "Projekty",
+          title: "Strony WWW",
           icon: "▦",
           favorite: true,
           hidden: false,
-          template_key: "projects",
+          template_key: "websites",
           position: 0,
           page_blocks: [{ page_rows: [{ count: 3 }] }, { page_rows: [{ count: 2 }] }],
         },
@@ -65,28 +65,28 @@ describe("loadPages", () => {
     tables.project_settings = fakeTable({ single: null });
     tables.profiles = fakeTable({ single: { timezone: "Europe/Warsaw" } });
     tables.page_rows = fakeTable({ data: [] });
-    tables.pages = fakeTable({ data: [{ id: STRONA, template_key: "projects", page_blocks: [{ position: 0, page_fields: [], page_rows: [{ count: 3 }] }] }] });
+    tables.pages = fakeTable({ data: [{ id: STRONA, template_key: null, page_blocks: [{ position: 0, page_fields: [], page_rows: [{ count: 3 }] }] }] });
     rpc.mockImplementation(async (nazwa: string) => (nazwa === "ensure_projects" ? { data: null, error: { message: "boom" } } : { data: [], error: null }));
     expect(await loadPages()).toHaveLength(1);
     expect(rpc).toHaveBeenCalledWith("ensure_projects", expect.anything());
     log.mockRestore();
   });
 
-  it("claim_pending_pages → ['Projects'] tworzy jedną stronę z szablonu projects", async () => {
+  it("claim_pending_pages → ['Websites'] tworzy jedną stronę z szablonu websites; o „Projects” nie pyta", async () => {
     rpc.mockImplementation(async (nazwa: string) =>
       nazwa === "claim_pending_pages"
-        ? { data: ["Projects"], error: null }
+        ? { data: ["Websites"], error: null }
         : { data: STRONA, error: null },
     );
     await loadPages();
     expect(rpc).toHaveBeenCalledWith("claim_pending_pages", {
-      p_available: ["Subscriptions", "Projects", "Websites"],
+      p_available: ["Subscriptions", "Websites"],
     });
     const utworzenia = rpc.mock.calls.filter((c) => c[0] === "create_page");
     expect(utworzenia).toHaveLength(1);
     expect(utworzenia[0][1]).toMatchObject({
-      p_title: "Projekty",
-      p_template_key: "projects",
+      p_title: "Strony WWW",
+      p_template_key: "websites",
     });
   });
 
@@ -97,11 +97,11 @@ describe("loadPages", () => {
     expect(claim?.[1].p_available).not.toContain("Passwords");
   });
 
-  it("Passwords i Books z claim niczego nie zakładają i nie wracają do kolejki", async () => {
+  it("Passwords, Books i Projects z claim niczego nie zakładają i nie wracają do kolejki", async () => {
     const blad = vi.spyOn(console, "error").mockImplementation(() => {});
     rpc.mockImplementation(async (nazwa: string) =>
       nazwa === "claim_pending_pages"
-        ? { data: ["Passwords", "Books"], error: null }
+        ? { data: ["Passwords", "Books", "Projects"], error: null }
         : { data: STRONA, error: null },
     );
     tables.profiles = fakeTable();
@@ -123,12 +123,12 @@ describe("loadPages", () => {
     tables.profiles = fakeTable({ single: { pending_pages: ["Subscriptions"] } });
     rpc.mockImplementation(async (nazwa: string) =>
       nazwa === "claim_pending_pages"
-        ? { data: ["Projects"], error: null }
+        ? { data: ["Websites"], error: null }
         : { data: null, error: { message: "boom" } },
     );
     await loadPages();
     expect(tables.profiles.update).toHaveBeenCalledWith({
-      pending_pages: ["Subscriptions", "Projects"],
+      pending_pages: ["Subscriptions", "Websites"],
     });
     expect(blad).toHaveBeenCalled();
     blad.mockRestore();
@@ -139,7 +139,7 @@ describe("loadPages", () => {
     tables.profiles = fakeTable({ single: { pending_pages: [] } });
     rpc.mockImplementation(async (nazwa: string) =>
       nazwa === "claim_pending_pages"
-        ? { data: ["Projects"], error: null }
+        ? { data: ["Websites"], error: null }
         : { data: null, error: { code: "23505", message: "duplicate key" } },
     );
     await loadPages();
@@ -156,7 +156,7 @@ describe("loadPages", () => {
     tables.profiles = fakeTable(wynik);
     rpc.mockImplementation(async (nazwa: string) =>
       nazwa === "claim_pending_pages"
-        ? { data: ["Projects"], error: null }
+        ? { data: ["Websites"], error: null }
         : { data: null, error: { message: "boom" } },
     );
     await loadPages();
@@ -169,7 +169,7 @@ describe("loadPages", () => {
     rpc.mockResolvedValue({ data: [], error: null });
     const strony = await loadPages();
     expect(strony).toEqual([
-      { id: STRONA, title: "Projekty", icon: "▦", favorite: true, hidden: false, templateKey: "projects", position: 0, rowCount: 5 },
+      { id: STRONA, title: "Strony WWW", icon: "▦", favorite: true, hidden: false, templateKey: "websites", position: 0, rowCount: 5 },
       {
         id: "a1000000-0000-4000-8000-000000000002",
         title: "",
@@ -187,17 +187,17 @@ describe("loadPages", () => {
     expect(tables.pages.eq).not.toHaveBeenCalledWith("hidden", expect.anything());
   });
 
-  it("dawna strona Książek nie jest na liście, strona bez szablonu zostaje", async () => {
+  it("dawne strony Książek i Projektów nie są na liście, strona bez szablonu zostaje", async () => {
     rpc.mockResolvedValue({ data: [], error: null });
     const strona = (id: string, template_key: string | null) => ({ id, title: id, icon: "▦", favorite: false, hidden: false, template_key, position: 0, page_blocks: [] });
-    tables.pages = fakeTable({ data: [strona("k", "books"), strona("z", null)] });
+    tables.pages = fakeTable({ data: [strona("k", "books"), strona("p", "projects"), strona("z", null)] });
     expect((await loadPages()).map((s) => s.id)).toEqual(["z"]);
   });
 
   it("nieudane założenie Nauki nie rzuca: lista stron wraca jak zwykle, błąd jest w logu", async () => {
     const blad = vi.spyOn(console, "error").mockImplementation(() => {});
     tables.learn_settings = fakeTable({ single: null });
-    tables.pages = fakeTable({ data: [{ id: STRONA, title: "Projekty", icon: "▦", favorite: false, hidden: false, template_key: "projects", position: 0, page_blocks: [] }] });
+    tables.pages = fakeTable({ data: [{ id: STRONA, title: "Strony WWW", icon: "▦", favorite: false, hidden: false, template_key: "websites", position: 0, page_blocks: [] }] });
     rpc.mockImplementation(async (nazwa: string) =>
       nazwa === "ensure_learn" ? { data: null, error: { message: "boom" } } : { data: [], error: null },
     );

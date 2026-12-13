@@ -6,6 +6,7 @@ import type { FieldConfig, FieldType, PageField } from "./fields";
 import type { PageSummary } from "./load-pages";
 import { idSchema } from "./schemas";
 import type { PageRow } from "./table-model";
+import { MOVED_PAGES } from "./catalog";
 import { TEMPLATE_KEYS, type TemplateKey } from "./templates";
 
 export type BlockType = "text" | "heading" | "todo" | "divider" | "table";
@@ -30,12 +31,12 @@ export type LoadedPage = {
 
 const ROZMIAR_STRONY = 1000;
 
-// Dawna strona Książek, także ukryta i w Koszu: jej adres prowadzi do Nauki
-export async function isBooksPage(id: string): Promise<boolean> {
-  if (!idSchema.safeParse(id).success) return false;
+// Adres nowego modułu dla dawnej strony Książek albo Projektów, także ukrytej i w Koszu; null dla każdej innej
+export async function movedPageHref(id: string): Promise<string | null> {
+  if (!idSchema.safeParse(id).success) return null;
   const supabase = await createClient();
   const { data } = await supabase.from("pages").select("template_key").eq("id", id).maybeSingle();
-  return data?.template_key === "books";
+  return MOVED_PAGES[data?.template_key ?? ""] ?? null;
 }
 
 // null dla cudzej, usuniętej albo nieistniejącej strony
