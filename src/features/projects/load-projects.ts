@@ -348,7 +348,7 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
       tasks,
       future,
       seriesDays,
-      doneWeek: zrobione.filter((b) => b.day >= tydzien).map((b) => ({ title: b.title, date: b.day, startMin: b.startMin, endMin: b.startMin + b.durationMin })),
+      doneWeek: zrobione.filter((b) => b.day >= tydzien).map((b) => ({ key: b.key, title: b.title, date: b.day, startMin: b.startMin, endMin: b.startMin + b.durationMin })),
       weeks: Array.from({ length: projectId ? 6 : 1 }, (_, i) => {
         const from = addDays(od, i * 7);
         return { from, done: zrobione.filter((b) => b.day >= from && b.day < addDays(from, 7)).reduce((suma, b) => suma + b.durationMin, 0) };

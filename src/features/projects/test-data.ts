@@ -135,7 +135,7 @@ export const PROJEKTY: Project[] = [
       { blockId: "b2", title: "rhytm — kod", taskTitle: "Ustawienia i kosz", date: "2026-11-20", startMin: 540, endMin: 720, origin: "project", foreign: false },
       { blockId: "b3", title: "rhytm — landing", taskTitle: null, date: "2026-11-21", startMin: 840, endMin: 960, origin: "calendar", foreign: false },
     ],
-    doneWeek: [{ title: "rhytm — kod", date: "2026-11-17", startMin: 600, endMin: 750 }],
+    doneWeek: [{ key: "r:2026-11-17", title: "rhytm — kod", date: "2026-11-17", startMin: 600, endMin: 750 }],
     weeks: tygodnie(0, 0, 90, 420, 570, 150),
     log: [
       { day: "2026-11-16", text: "zrobione: Nauka" },
@@ -164,7 +164,7 @@ export const PROJEKTY: Project[] = [
       zadanie({ id: "dr-4", title: "Procedury i wyzwalacze", milestoneId: "dr1", due: "2026-11-13" }),
       zadanie({ id: "dr-5", title: "Raport końcowy", milestoneId: "dr1", due: "2026-11-15" }),
     ],
-    doneWeek: [{ title: "Bazy danych — projekt", date: "2026-11-16", startMin: 1140, endMin: 1230 }],
+    doneWeek: [{ key: "bd:2026-11-16", title: "Bazy danych — projekt", date: "2026-11-16", startMin: 1140, endMin: 1230 }],
     weeks: tygodnie(0, 0, 0, 0, 0, 90),
   }),
   projekt({

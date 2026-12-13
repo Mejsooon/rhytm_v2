@@ -166,7 +166,7 @@ function Bloki({ data, p }: { data: ProjectsData; p: Project }) {
       <div className="flex flex-col gap-2 border-t border-black/[.07] px-6 pt-3 pb-3.5">
         <span className="kk">Zrobione w tym tygodniu</span>
         {p.doneWeek.map((b) => (
-          <div key={`${b.date} ${b.startMin} ${b.title}`} className="flex items-baseline gap-2.5">
+          <div key={b.key} className="flex items-baseline gap-2.5">
             <span title={b.title} className="min-w-0 flex-1 truncate text-[13px] leading-[18px]">
               {b.title}
             </span>
@@ -244,13 +244,13 @@ function Kondycja({ data, p, onEdit }: { data: ProjectsData; p: Project; onEdit:
 // „zapas 17 dni”, „spóźnienie 2 dni”, „brak tempa”
 export const zapasTekst = (slack: number | null) => (slack === null ? "brak tempa" : `${slack >= 0 ? "zapas" : "spóźnienie"} ${plPlural(Math.abs(slack), "dzień", "dni", "dni")}`);
 
-// Spalanie zadań: x 0–292 od startu do późniejszej z dat termin, dziś albo dzień oddania; y 4–110
+// Spalanie zadań: x 0–292 od startu do najpóźniejszej z dat start, termin, dziś albo dzień oddania; y 4–110
 function Spalanie({ p, c, data }: { p: Project; c: Condition; data: ProjectsData }) {
   const start = p.start!;
   const due = p.due!;
   const { actual, forecastEnd } = burndown(p, data.today)!;
   const koniec = p.finishedOn ?? data.today;
-  const ostatni = [due, koniec].sort().at(-1)!;
+  const ostatni = [start, due, koniec].sort().at(-1)!;
   // Koniec dnia na osi
   const x = (d: string) => Math.max(0, ((dniOd(start, d) + 1) / (dniOd(start, ostatni) + 1)) * 292);
   const y = (zostalo: number) => 110 - (zostalo / c.total) * 106;

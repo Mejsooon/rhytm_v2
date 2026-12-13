@@ -3,6 +3,7 @@
 // 02 · Kamienie milowe (CMProject .ms-ax, .ms-tl): odcinki na osi projektu, dziś i prognoza; kafelki filtrują zadania
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
 import { axisPct, condition, dm, dniOd, milestoneShort, milestoneState, projectAxis, type Condition, type Project, type ProjectsData } from "./model";
 import { NAGLOWEK, PANEL, PRZYCISK } from "./portfolio-side";
@@ -41,7 +42,7 @@ export function Milestones({
   onEdit: (() => void) | undefined;
 }) {
   const kamienie = p.milestones.map((m) => ({ m, ...milestoneState(p, m, data.today) }));
-  const zakres = p.start && p.due && p.due >= p.start ? `${dm(p.start)} → ${dm(p.due)} · ${dniOd(p.start, p.due) + 1} dni` : "";
+  const zakres = p.start && p.due && p.due >= p.start ? `${dm(p.start)} → ${dm(p.due)} · ${plPlural(dniOd(p.start, p.due) + 1, "dzień", "dni", "dni")}` : "";
 
   return (
     <section aria-labelledby="ms-t" className={cn(PANEL, "[animation-delay:80ms]")}>

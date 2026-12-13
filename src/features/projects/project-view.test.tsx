@@ -47,10 +47,19 @@ describe("Daty", () => {
     projekt({ title: "po terminie", start: "2026-10-01", due: "2026-11-10", tasks: [...zadania(3), ...zadania(2, { doneOn: "2026-11-12" })] }),
     projekt({ title: "bez zadań", start: "2026-11-01", due: "2026-12-01" }),
     projekt({ title: "termin przed startem", start: "2026-12-01", due: "2026-11-01", tasks: zadania(1) }),
+    projekt({ title: "termin przed startem, kamień po nim", start: "2026-11-19", due: "2026-11-18", milestones: [{ id: "k", name: "Kamień", from: "2026-12-01", to: "2026-12-10" }], tasks: zadania(1) }),
     projekt({ title: "oddany bez daty", status: "done", start: "2026-09-01", due: "2026-10-01", tasks: zadania(1) }),
   ])("„$title” nie ma zepsutych liczb", (p) => {
     const { container } = render(ekran(p));
     expect(container.innerHTML).not.toMatch(/NaN|Infinity|undefined|null/);
+  });
+
+  it("oddany projekt, którego oś już minęła, nie ma na niej „dziś”, a wykres kończy się na „oddany”", () => {
+    render(ekran(PROJEKTY.find((p) => p.id === "v2")!));
+    expect(within(screen.getByRole("img", { name: /Oś projektu/ })).queryByText(/dziś/)).not.toBeInTheDocument();
+    const wykres = within(screen.getByRole("img", { name: /Spalanie/ }));
+    expect(wykres.getByText("oddany")).toBeInTheDocument();
+    expect(wykres.queryByText("dziś")).not.toBeInTheDocument();
   });
 });
 

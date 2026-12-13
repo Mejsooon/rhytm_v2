@@ -115,7 +115,7 @@ describe("loadProjects: czas", () => {
     bloki(["series", seria()]);
     dane("block_exceptions", przeniesione("s", "2026-11-05", "2026-11-16T10:00"));
     dwaOdczyty("block_statuses", [], [decyzja("s", "2026-11-05")]);
-    expect((await projekt()).doneWeek).toEqual([{ title: "rhytm", date: "2026-11-16", startMin: 600, endMin: 720 }]);
+    expect((await projekt()).doneWeek).toEqual([{ key: "s:2026-11-05", title: "rhytm", date: "2026-11-16", startMin: 600, endMin: 720 }]);
   });
 
   it.each([

@@ -73,7 +73,8 @@ export type Project = {
   // wystąpienia wszystkich bloków `series`, też dawnych, z day albo date od dziś i bez limitu dni:
   // tylko rozliczone, zaczęte albo z zadaniem spoza projektu
   seriesDays: SeriesDay[];
-  doneWeek: { title: string; date: IsoDate; startMin: number; endMin: number }[];
+  // key: wystąpienie bloku
+  doneWeek: { key: string; title: string; date: IsoDate; startMin: number; endMin: number }[];
   // 6 tygodni rosnąco, minuty; ostatni = bieżący
   weeks: { from: IsoDate; done: number }[];
   // w portfelu pusty
