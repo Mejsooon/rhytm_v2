@@ -659,7 +659,7 @@ export function projectReadout(p: Project, d: ProjectsData): Readout[] {
           u: zaIle <= 1 ? relDays(zaIle) : DNI[weekdayOf(blok.date)],
           bar: null,
           d: `${p.title} · ${blok.taskTitle ?? blok.title}`,
-          tone: null,
+          tone: "up",
           sub: `${dm(blok.date)}, ${godzina(blok.startMin)}–${godzina(blok.endMin)} · ${ulamek((blok.endMin - blok.startMin) / 60)} h`,
           rows: [
             { k: blok.taskTitle ? "Zadanie" : "Blok", v: blok.taskTitle ?? blok.title },
