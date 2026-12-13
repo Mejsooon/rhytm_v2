@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { CourseChange } from "./course-model";
-import { COURSE_STATUS, PLATFORM_ICON, type Course, type LearnData } from "./model";
+import { COURSE_STATUS, courseInitials, PLATFORM_ICON, type Course, type LearnData } from "./model";
 
 const STATUSY = Object.keys(COURSE_STATUS) as Course["status"][];
 const PUSTE: Record<Course["status"], string> = {
@@ -35,6 +35,8 @@ function nastepna(c: Course): string {
 export function CoursesTable({
   data,
   tab,
+  addedId,
+  onHighlighted,
   onTab,
   onNext,
   onStart,
@@ -45,6 +47,9 @@ export function CoursesTable({
 }: {
   data: LearnData;
   tab: Course["status"];
+  // Kurs dodany przed chwilą błyska, także gdy zasłaniało go szukanie
+  addedId: string | null;
+  onHighlighted: () => void;
   onTab: (s: Course["status"]) => void;
   onNext: (c: Course) => void;
   onStart: (c: Course) => void;
@@ -54,6 +59,11 @@ export function CoursesTable({
   onAdd: () => void;
 }) {
   const [szukane, setSzukane] = useState("");
+  const [poprzedni, setPoprzedni] = useState(addedId);
+  if (addedId !== poprzedni) {
+    setPoprzedni(addedId);
+    if (addedId !== null) setSzukane("");
+  }
   const fraza = szukane.trim();
   const wszystkie = data.courses.length;
   const pokazane = data.courses.filter((c) => c.status === tab && `${c.title} ${c.platform}`.toLowerCase().includes(fraza.toLowerCase()));
@@ -125,7 +135,11 @@ export function CoursesTable({
                   {pokazane.map((c) => {
                     const pct = Math.round((c.done / c.lessons.length) * 100);
                     return (
-                      <tr key={c.id} className="group/k hover:bg-[#fcfcfb]">
+                      <tr
+                        key={c.id}
+                        onAnimationEnd={(e) => e.animationName === "rh-hl" && onHighlighted()}
+                        className={cn("group/k hover:bg-[#fcfcfb]", c.id === addedId && "animate-[rh-hl_1.6s_ease-out]")}
+                      >
                         <td className={TD}>
                           <button
                             type="button"
@@ -138,7 +152,7 @@ export function CoursesTable({
                               className="grid size-7 flex-none place-items-center rounded-md text-[11px] font-bold tracking-[-.02em] text-white"
                               style={{ background: PLATFORM_ICON[c.platform].color }}
                             >
-                              {PLATFORM_ICON[c.platform].short}
+                              {courseInitials(c)}
                             </span>
                             <b title={c.title} className="min-w-0 truncate font-medium underline-offset-3 group-hover/n:underline">
                               {c.title}

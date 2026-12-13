@@ -17,6 +17,9 @@ export const PLATFORM_ICON: Record<Platform, { short: string; color: string }> =
   YouTube: { short: "YT", color: "#dc2626" },
   Inna: { short: "KU", color: "#52525b" },
 };
+// Skrót na kafelku kursu: z platformy, a przy „Inna” dwie pierwsze litery nazwy (`ini` z makiety)
+export const courseInitials = (c: Pick<Course, "platform" | "title">): string =>
+  (c.platform === "Inna" && c.title.replace(/[^\p{L}]/gu, "").slice(0, 2).toUpperCase()) || PLATFORM_ICON[c.platform].short;
 
 export type BookStatus = "now" | "want" | "read" | "drop";
 // ST z makiety CMLearnBooks: nazwa, kropka w menu „Przenieś do” i kolory etykiety

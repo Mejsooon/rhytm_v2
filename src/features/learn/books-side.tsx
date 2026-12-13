@@ -13,7 +13,7 @@ import { plPlural } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { BookCover } from "./book-cover";
-import { challenge, genreShare, hm, PLATFORM_ICON, weekLabel, type Course, type LearnData } from "./model";
+import { challenge, courseInitials, genreShare, hm, PLATFORM_ICON, weekLabel, type Course, type LearnData } from "./model";
 import { Gwiazdka } from "./stars";
 
 const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
@@ -175,7 +175,7 @@ export function BooksSide({ data, onEditGenres, onFillGenres }: { data: LearnDat
                   className="row-span-2 grid size-[30px] place-items-center rounded-md font-mono text-[11px] font-medium text-white"
                   style={{ background: PLATFORM_ICON[c.platform].color }}
                 >
-                  {PLATFORM_ICON[c.platform].short}
+                  {courseInitials(c)}
                 </span>
                 <span className="flex min-w-0 flex-col">
                   <b className="truncate text-sm leading-5 font-medium" title={c.title}>

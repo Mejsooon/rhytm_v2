@@ -12,7 +12,7 @@ import { plPlural } from "@/features/sport/model";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { cn } from "@/lib/utils";
 import { lessonName } from "./course-model";
-import { blockLabel, PLATFORM_ICON, type Course, type LearnData } from "./model";
+import { blockLabel, courseInitials, PLATFORM_ICON, type Course, type LearnData } from "./model";
 
 // Stała funkcja: nowa przy każdym renderze uruchamiałaby efekty licznika
 const PROCENT = (v: number) => `${v}%`;
@@ -81,7 +81,7 @@ export function CourseFeature({
               className="relative flex h-[136px] flex-col justify-between overflow-hidden rounded-[8px] p-3.5 text-white after:absolute after:-right-5 after:-bottom-5 after:size-[76px] after:rotate-14 after:rounded-[8px] after:bg-white/10"
               style={{ background: `linear-gradient(150deg, ${PLATFORM_ICON[c.platform].color}, ${PLATFORM_ICON[c.platform].color}d9)` }}
             >
-              <span className="text-[30px] leading-[34px] font-bold tracking-[-.02em]">{PLATFORM_ICON[c.platform].short}</span>
+              <span className="text-[30px] leading-[34px] font-bold tracking-[-.02em]">{courseInitials(c)}</span>
               <span className="relative z-1 font-mono text-[11px] leading-5 tracking-[.04em] opacity-90">{c.platform}</span>
             </div>
             <div className="flex min-w-0 flex-col">

@@ -20,7 +20,7 @@ const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs anima
 const NAGLOWEK = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
 const PUSTO = "m-0 px-6 py-4 text-[13px] leading-5 text-[#71717a]";
 const STOPKA = "m-0 flex items-center justify-between gap-3 border-t border-black/[.07] px-6 py-3 font-mono text-[11.5px] leading-5 whitespace-nowrap text-[#8a8a86]";
-const LINK =
+export const LINK =
   "cursor-pointer rounded-sm border-0 bg-transparent p-0 font-sans text-[13px] font-medium text-[#2f5239] no-underline underline-offset-3 outline-none hover:underline focus-visible:shadow-focus";
 const KROK = "grid size-[30px] cursor-pointer place-items-center border-0 bg-white p-0 text-[15px] text-[#3f3f46] outline-none hover:bg-black/[.04] focus-visible:shadow-focus-inset disabled:cursor-default disabled:text-[#d4d4d8]";
 const KWADRAT = "flex h-10 w-10 flex-none flex-col items-center justify-center gap-0.5 rounded-[3px] border font-mono leading-none";

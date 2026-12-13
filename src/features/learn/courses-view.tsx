@@ -14,6 +14,7 @@ import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import { changeCourse, completeNext, dropLessonTime, setLearnGoal, undoCourse, type CourseResult } from "./course-actions";
+import { CourseDialog } from "./course-dialog";
 import { CourseFeature } from "./course-feature";
 import { courseChange, firstPlanDay, lessonName, planLabel, type CourseChange } from "./course-model";
 import { CoursesSide } from "./courses-side";
@@ -195,13 +196,15 @@ export function CoursesView({ data: zSerwera, openCourse }: { data: LearnData; o
   const data: LearnData = { ...zSerwera, courses, goalHours };
 
   const { openPanel } = useCoursePanel(openCourse);
-  const [, setOkno] = useState<CoursesDialog | null>(null);
+  const [okno, setOkno] = useState<CoursesDialog | null>(null);
   const dodaj = () => setOkno({ kind: "add" });
   const otworz = (c: Course) => openPanel(c.id);
 
   // Ostatnio wybrany w „Kontynuuj naukę”
   const [wybrany, setWybrany] = useState<string | null>(null);
   const [zakladka, setZakladka] = useState<Course["status"]>("active");
+  // Nowy kurs do podświetlenia w tabeli
+  const [dodany, setDodany] = useState<string | null>(null);
   const kurs = featuredCourse(courses, wybrany);
 
   function zacznij(c: Course) {
@@ -254,6 +257,8 @@ export function CoursesView({ data: zSerwera, openCourse }: { data: LearnData; o
               <CoursesTable
                 data={data}
                 tab={zakladka}
+                addedId={dodany}
+                onHighlighted={() => setDodany(null)}
                 onTab={setZakladka}
                 onNext={(c) => void next(c)}
                 onStart={zacznij}
@@ -267,7 +272,20 @@ export function CoursesView({ data: zSerwera, openCourse }: { data: LearnData; o
           <CoursesSide data={data} onGoal={(n) => void zmienCel(n)} onOpen={otworz} onAddTerm={() => setOkno({ kind: "term" })} />
         </div>
       </div>
-      {/* Tu okna: „add” i „edit” (CourseDialog), „term” (TermDialog) oraz panel kursu `panel` z closePanel (CourseSheet) */}
+      {(okno?.kind === "add" || okno?.kind === "edit") && (
+        <CourseDialog
+          data={data}
+          course={okno.kind === "edit" ? okno.course : null}
+          onClose={() => setOkno(null)}
+          onChange={change}
+          onAdded={(id, status) => {
+            setDodany(id);
+            setZakladka(status);
+            if (status === "active") setWybrany(id);
+          }}
+        />
+      )}
+      {/* Tu okno „term” (TermDialog) i panel kursu `panel` z closePanel (CourseSheet) */}
     </div>
   );
 }
