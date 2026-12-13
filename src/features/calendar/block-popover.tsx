@@ -210,6 +210,7 @@ export function BlockPopover({
       occurrence_date: dataOryginalna,
       position: Number.MAX_SAFE_INTEGER,
       created_at: null,
+      project_task_id: null,
     };
     void applyOptimistic(
       (d) => ({ ...d, tasks: [...d.tasks, tymczasowe] }),

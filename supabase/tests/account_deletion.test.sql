@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(31);
 
 -- A: oznaczone 31 dni temu (do usunięcia), B: 29 dni temu (zostaje), C: bez daty, D: konto do testów wyzwalacza,
 -- E: 31 dni temu, ale z obcym kluczem bez kaskady (usunięcie się nie uda i nie może zablokować A).
@@ -28,6 +28,24 @@ values ('a2000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000
 insert into public.tasks (user_id, title, block_id, occurrence_date, due_date)
 values ('00000000-0000-0000-0000-0000000000a2', 'Zadanie A', 'a2000000-0000-0000-0000-0000000000c2',
   '2026-12-01', '2026-12-01');
+
+-- Projekt A: obszar bez on delete nie może zatrzymać kaskady
+insert into public.project_settings (user_id) values ('00000000-0000-0000-0000-0000000000a2');
+insert into public.project_areas (id, user_id, name)
+values ('a2000000-0000-0000-0000-0000000001a2', '00000000-0000-0000-0000-0000000000a2', 'Praca');
+insert into public.projects (id, user_id, title, area_id, status)
+values ('a2000000-0000-0000-0000-0000000001b2', '00000000-0000-0000-0000-0000000000a2', 'Projekt A', 'a2000000-0000-0000-0000-0000000001a2', 'wip');
+insert into public.project_milestones (id, user_id, project_id, name)
+values ('a2000000-0000-0000-0000-0000000001c2', '00000000-0000-0000-0000-0000000000a2', 'a2000000-0000-0000-0000-0000000001b2', 'Kamień A');
+insert into public.project_tasks (id, user_id, project_id, milestone_id, title)
+values ('a2000000-0000-0000-0000-0000000001d2', '00000000-0000-0000-0000-0000000000a2', 'a2000000-0000-0000-0000-0000000001b2',
+  'a2000000-0000-0000-0000-0000000001c2', 'Zadanie projektu A');
+insert into public.project_log (user_id, project_id, day, text)
+values ('00000000-0000-0000-0000-0000000000a2', 'a2000000-0000-0000-0000-0000000001b2', '2026-12-01', 'projekt dodany');
+-- Wiersz na liście bloku sam przypina blok do projektu
+insert into public.tasks (user_id, title, block_id, occurrence_date, due_date, project_task_id)
+values ('00000000-0000-0000-0000-0000000000a2', 'x', 'a2000000-0000-0000-0000-0000000000c2', '2026-12-01', '2026-12-01',
+  'a2000000-0000-0000-0000-0000000001d2');
 
 -- Systemowa strona Hasła A z blokiem, kolumną Sekret i wierszem (kaskada przez strażniki systemowe)
 select set_config('rhytm.system_write', 'on', true);
@@ -177,6 +195,17 @@ select is((select count(*) from public.vaults as v where v.user_id = '00000000-0
   'sejf A usunięty');
 select is((select count(*) from public.tasks as t where t.user_id = '00000000-0000-0000-0000-0000000000a2'), 0::bigint,
   'blok i zadanie A usunięte');
+select is(
+  (select count(*) from (
+    select s.user_id from public.project_settings as s
+    union all select a.user_id from public.project_areas as a
+    union all select p.user_id from public.projects as p
+    union all select m.user_id from public.project_milestones as m
+    union all select t.user_id from public.project_tasks as t
+    union all select pb.user_id from public.project_blocks as pb
+    union all select l.user_id from public.project_log as l
+  ) as w where w.user_id = '00000000-0000-0000-0000-0000000000a2'),
+  0::bigint, 'projekt A z obszarem, zadaniem, blokiem i dziennikiem usunięty');
 
 select is((select count(*) from auth.users as u where u.id = '00000000-0000-0000-0000-0000000000b2'), 1::bigint,
   'konto B (29 dni) zostaje');

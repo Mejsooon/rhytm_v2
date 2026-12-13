@@ -21,6 +21,7 @@ function zadanie(id: string, done: boolean): TaskRow {
     occurrence_date: "2026-11-17",
     position: 0,
     created_at: null,
+    project_task_id: null,
   };
 }
 

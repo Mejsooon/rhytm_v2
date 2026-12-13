@@ -13,6 +13,7 @@ function zadanie(nadpisz: Partial<TaskRow>): TaskRow {
     occurrence_date: "2026-11-17",
     position: 0,
     created_at: null,
+    project_task_id: null,
     ...nadpisz,
   };
 }

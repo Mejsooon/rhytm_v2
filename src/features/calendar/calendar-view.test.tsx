@@ -516,7 +516,7 @@ describe("CalendarView", () => {
   it("„Cofnij” w toaście przywraca blok z zadaniami i nie woła akcji", async () => {
     const zZadaniem = dane();
     zZadaniem.tasks = [
-      { id: "t1", user_id: "u1", title: "Zadanie 7", done: false, done_at: null, due_date: "2026-11-18", block_id: "b1", occurrence_date: "2026-11-18", position: 0, created_at: null },
+      { id: "t1", user_id: "u1", title: "Zadanie 7", done: false, done_at: null, due_date: "2026-11-18", block_id: "b1", occurrence_date: "2026-11-18", position: 0, created_at: null, project_task_id: null },
     ];
     const { unmount } = wyrenderuj(zZadaniem);
     await usunAlgebre();
@@ -1739,6 +1739,7 @@ describe("CalendarView — status w dymku bloku", () => {
     const zad = (id: string, done: boolean) => ({
       id, user_id: "u1", title: id, done, done_at: null, due_date: "2026-11-17", block_id: "b1",
       occurrence_date: "2026-11-17", position: 0, created_at: null,
+      project_task_id: null,
     });
     d.tasks = [zad("Zrobione zadanie", true), zad("Otwarte zadanie", false)];
     wyrenderuj(d);

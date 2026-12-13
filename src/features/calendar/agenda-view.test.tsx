@@ -54,6 +54,7 @@ function zadanie(id: string, done: boolean): TaskRow {
     position: 1,
     user_id: "u1",
     created_at: null,
+    project_task_id: null,
   };
 }
 
