@@ -570,3 +570,14 @@ Z przeglądów zadań i przeglądu końcowego (`final-review.md`, ledger `.super
 - Podwójny klik w „Usuń” przy kategorii z transakcjami zamyka okno bez usuwania.
 - Subskrypcje: kwoty rzędu miliona nachodzą na siebie w tabeli przy oknie ok. 1280 px.
 - Przejście między miesiącami na produkcyjnym buildzie (mignięcie nagłówka) sprawdzone tylko na serwerze dev.
+
+## Nauka (13.12, `feat/nauka-data-design`)
+
+- Okienko ilości nawyku w odhaczonym dniu pokazuje cel, a nie zapisane minuty (45 min widać jako 20).
+- Po zamknięciu formularza gatunku fokus nie wraca na przycisk, który go otworzył.
+- Biblioteka jako półka nie ma własnej nazwy dla czytników ekranu.
+- Grupa „Gatunek” w oknie książki ma `display: contents`; niektóre czytniki mogą przez to pominąć jej nazwę.
+- Szukanie w bibliotece i w tabeli kursów wymaga polskich znaków („zycie” nie znajdzie „życie”). Ctrl K już ich nie wymaga.
+- Stałe stylów `CHIP_OKNA`, `ETYKIETA` i `LINK` leżą w plikach okna gatunków i bocznej kolumny, a używa ich pięć innych plików.
+- „Od kiedy” w formularzu bloków liczy się od godziny wczytania strony; po długim otwarciu może pokazać blok, który już się zaczął. Serwer liczy od bieżącej godziny.
+- Edycja książki w chwili, gdy jej gatunek jest usunięty, zapisuje „Bez gatunku”; „Cofnij” usunięcia gatunku już jej nie przypisze.

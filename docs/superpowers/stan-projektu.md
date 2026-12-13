@@ -1,6 +1,6 @@
 # Stan projektu rhytm (aktualizuj na koniec każdego etapu)
 
-Ostatnia aktualizacja: 2026-12-13 (Nauka: spec zaakceptowany, plan czeka na akceptację; wcześniej Pieniądze wg „Rhytm Data Design” scalone, PR 78; „Do decyzji” w `dziennik/2026-12-12.md`).
+Ostatnia aktualizacja: 2026-12-13 (Nauka gotowa na gałęzi, PR 79: czeka na migrację i „scal do main”; wcześniej Pieniądze wg „Rhytm Data Design” scalone, PR 78; „Do decyzji” w `dziennik/2026-12-12.md`).
 
 ## Następny krok (start w nowym czacie)
 
@@ -18,7 +18,7 @@ Ostatnia aktualizacja: 2026-12-13 (Nauka: spec zaakceptowany, plan czeka na akce
    - kolejność pracy: pytania z rekomendacją → spec → plan → wykonanie przez subagentów (wykonawca i recenzent) → PR → „scal do main”.
    - **Kopie robocze:** pracować w `git worktree` od `origin/main`. Główny folder stoi na starej gałęzi `feat/dzis-czesc-b`; jego 29 niezacommitowanych makiet to wersja z kanwy z 11.12, od 12.12 jest też w repo. Na Windowsie zwykłe `git worktree remove` pada na „Filename too long”: kopię usuwa PowerShell `Remove-Item -LiteralPath "\\?\C:\…" -Recurse -Force`, potem `git worktree prune`.
    - Nieobejrzane przez Claude na prawdziwym koncie: Dziś B, Kalendarz K1/K2, Sport, Nawyki i sen (brak logowania lokalnie); wygląd sprawdza Mejson.
-0000000. **Nauka wg „Rhytm Data Design” w toku** (gałąź `feat/nauka-data-design`, spec `specs/2026-12-13-nauka-design.md`, plan `plans/2026-12-13-nauka.md`, dziennik `dziennik/2026-12-13.md`). Obejmuje dawny etap 10 „Kursy” oraz zmiany w oknie nawyku i w Kalendarzu.
+0000000. **Nauka wg „Rhytm Data Design” gotowa na gałęzi, niescalona** (gałąź `feat/nauka-data-design`, PR 79, spec `specs/2026-12-13-nauka-design.md`, plan `plans/2026-12-13-nauka.md`, dziennik `dziennik/2026-12-13.md`). Obejmuje dawny etap 10 „Kursy” oraz zmiany w oknie nawyku i w Kalendarzu. Czeka na migrację `20261222100000_nauka` (Mejson) i „scal do main”, w tej kolejności, bo nowy kod nie działa na starej bazie. Między migracją a scaleniem nie otwierać podglądu Vercel tej gałęzi na produkcyjnej bazie: jednorazowe przejęcie książek ruszyłoby za wcześnie. „Do decyzji” 1–28 w dzienniku.
 01. **Szybsze testy (PR 54) i szybsze e2e (PR 56)** scalone 10.12: unit ok. 55–85 s, e2e ok. 5 min.
 
 0. **Dziś i Kalendarz na gotowych komponentach scalone** (PR 50 `e69bc80`, PR 52 `1ad4c50`). Czekają na sprawdzenie przez Mejsona i odpowiedzi na „Do decyzji” z `dziennik/2026-12-09.md`. Kolejne ekrany webu przechodzą na shadcn (`src/components/ui/`) przy swoich pakietach, na sygnał Mejsona.

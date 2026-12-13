@@ -158,7 +158,7 @@ test.describe("Nauka", () => {
     await okno.getByRole("switch", { name: "Zaplanuj bloki nauki w Kalendarzu" }).click();
     // Podpowiedź z Kalendarza przychodzi z serwera; dopiero po niej wybieramy własny termin: jutro o 10:00
     await expect(okno.getByText("Ten termin jest wolny w najbliższych 2 tygodniach.")).toBeVisible();
-    const dni = okno.getByRole("group", { name: "Dni tygodnia" });
+    const dni = okno.getByRole("toolbar", { name: "Dni tygodnia" });
     for (const nazwa of DNI) {
       const dzien = dni.getByRole("button", { name: nazwa, exact: true });
       if (((await dzien.getAttribute("aria-pressed")) === "true") !== (nazwa === dzienJutra)) await dzien.click();
