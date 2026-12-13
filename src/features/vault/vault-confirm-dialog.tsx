@@ -2,41 +2,38 @@
 
 // „Pytaj o hasło przy podglądzie”: hasło główne przed pokazaniem albo skopiowaniem sekretu.
 // To bramka na ekranie (ktoś przy odblokowanym komputerze), nie dodatkowe szyfrowanie.
-import * as React from "react";
+import { useId, useState } from "react";
 
-import { Button, FormDialog, TextField } from "@/components/controls";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ETYKIETA, FERR, FLD, POLE, SportDialog } from "@/features/sport/sport-dialog";
+import { cn } from "@/lib/utils";
 import type { Wynik } from "./vault-provider";
 
-export function VaultConfirmDialog({
-  verify,
-  onDone,
-}: {
-  verify: (password: string) => Promise<Wynik>;
-  onDone: (ok: boolean) => void;
-}) {
-  const [haslo, setHaslo] = React.useState("");
-  const [blad, setBlad] = React.useState<string | null>(null);
-  const [trwa, setTrwa] = React.useState(false);
-  const id = React.useId();
+export function VaultConfirmDialog({ verify, onDone }: { verify: (password: string) => Promise<Wynik>; onDone: (ok: boolean) => void }) {
+  const [haslo, setHaslo] = useState("");
+  const [blad, setBlad] = useState<string | null>(null);
+  const [trwa, setTrwa] = useState(false);
+  const id = useId();
 
   return (
-    <FormDialog
-      open
-      onOpenChange={(o) => !o && onDone(false)}
+    <SportDialog
+      narrow
+      kk=":: sejf · potwierdzenie"
       title="Potwierdź hasłem głównym"
-      footer={
-        <>
-          <Button variant="ghost" onClick={() => onDone(false)}>
-            Anuluj
-          </Button>
-          <Button variant="primary" type="submit" form={id} disabled={haslo === "" || trwa}>
-            Potwierdź
-          </Button>
-        </>
+      description="To hasło główne sejfu, nie hasło do konta."
+      // Anulować można także w trakcie sprawdzania
+      pending={false}
+      onClose={() => onDone(false)}
+      actions={
+        <Button type="submit" form={id} className="px-4" disabled={haslo === "" || trwa}>
+          Potwierdź
+        </Button>
       }
     >
       <form
         id={id}
+        className={FLD}
         onSubmit={(e) => {
           e.preventDefault();
           if (haslo === "" || trwa) return;
@@ -51,17 +48,26 @@ export function VaultConfirmDialog({
           });
         }}
       >
-        <input type="text" autoComplete="username" value="Sejf rhytm (hasło główne)" readOnly hidden />
-        <TextField
-          label="Hasło główne"
+        <input type="text" autoComplete="username" value="Sejf rhytm (hasło główne)" readOnly hidden aria-hidden="true" tabIndex={-1} />
+        <label htmlFor={`${id}-haslo`} className={ETYKIETA}>
+          Hasło główne
+        </label>
+        <Input
+          id={`${id}-haslo`}
           type="password"
           autoComplete="current-password"
-          autoFocus
           value={haslo}
+          aria-invalid={blad !== null}
+          aria-describedby={`${id}-blad`}
           onChange={(e) => setHaslo(e.target.value)}
-          error={blad ?? undefined}
+          className={cn(POLE, "font-sans")}
         />
+        {blad && (
+          <span id={`${id}-blad`} role="alert" className={FERR}>
+            {blad}
+          </span>
+        )}
       </form>
-    </FormDialog>
+    </SportDialog>
   );
 }

@@ -14,6 +14,9 @@ const { router, toast, akcje, vault } = vi.hoisted(() => ({
     attempts: { left: 5, until: null },
     userId: "u1",
     draft: { current: null },
+    idleLock: { current: false },
+    loadFailed: false,
+    retry: vi.fn(),
     saveDraft: vi.fn(),
     readDraft: vi.fn(),
     takeDraftLoss: vi.fn(),
@@ -97,6 +100,9 @@ beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
   vault.status = "odblokowany";
+  vault.idleLock.current = false;
+  vault.draft.current = null;
+  vault.loadFailed = false;
   vault.confirmReveal.mockResolvedValue(true);
   vault.decrypt.mockImplementation(async (v) => v.ct.replace("szyfr:", ""));
   akcje.deleteRow.mockResolvedValue({ ok: true, updatedAt: "v-po-usunieciu" });
@@ -317,6 +323,80 @@ describe("zamknięty sejf", () => {
     odswiez();
     expect(document.body.innerHTML).not.toMatch(/github|google|spotify|login-/i);
     expect(screen.queryByRole("button", { name: "Dodaj hasło" })).not.toBeInTheDocument();
+  });
+
+  it("zablokowany: sama liczba wpisów", async () => {
+    vault.status = "zablokowany";
+    render(<PasswordsView data={dane()} />);
+    expect(screen.queryByText("GitHub")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Sejf jest zablokowany" })).toHaveTextContent("4 wpisy");
+  });
+
+  it("brak sejfu: tworzenie bez „Anuluj”", () => {
+    vault.status = "brak";
+    render(<PasswordsView data={dane()} />);
+    expect(screen.getByRole("dialog", { name: "Ustaw hasło główne sejfu" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Anuluj" })).not.toBeInTheDocument();
+  });
+
+  it("wczytywanie to sam szkielet, a nieudane daje błąd i „Spróbuj ponownie”", async () => {
+    vault.status = "ladowanie";
+    const { rerender } = render(<PasswordsView data={dane()} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Wczytywanie sejfu…");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    vault.loadFailed = true;
+    rerender(<PasswordsView data={dane()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Nie udało się wczytać sejfu.");
+    await klik(screen.getByRole("button", { name: "Spróbuj ponownie" }));
+    expect(vault.retry).toHaveBeenCalledOnce();
+  });
+
+  it("przeglądarka bez szyfrowania: sam komunikat", () => {
+    vault.status = "nieobslugiwany";
+    render(<PasswordsView data={dane()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Sejf wymaga nowoczesnej przeglądarki i połączenia HTTPS.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("„Zablokuj teraz” mówi „Sejf zablokowany”, bez słowa o bezczynności", async () => {
+    const { odswiez } = await pokaz();
+    await klik(screen.getByRole("button", { name: "Zablokuj teraz" }));
+    expect(vault.lock).toHaveBeenCalledOnce();
+    zablokuj(odswiez);
+    expect(toast).toHaveBeenCalledExactlyOnceWith("Sejf zablokowany");
+  });
+
+  it("automatyczna blokada na ekranie podaje czas z Ustawień", async () => {
+    const { odswiez } = await pokaz();
+    vault.idleLock.current = true;
+    zablokuj(odswiez);
+    expect(toast).toHaveBeenCalledExactlyOnceWith("Sejf zablokowany po 5 min bezczynności");
+  });
+
+  it("automatyczna blokada przy otwartym oknie hasła: jeden komunikat, o powrocie okna", async () => {
+    const { odswiez } = await pokaz();
+    await klik(screen.getByRole("button", { name: "Dodaj hasło" }));
+    await screen.findByRole("heading", { name: "Dodaj hasło" });
+    Object.assign(vault.draft, { current: sekret("szkic") });
+    vault.idleLock.current = true;
+    zablokuj(odswiez);
+    expect(toast).toHaveBeenCalledExactlyOnceWith("Sejf się zablokował. Okno wróci po odblokowaniu.");
+  });
+
+  it("automatyczna blokada na innym ekranie: po powrocie bez komunikatu", async () => {
+    const DANE = dane();
+    const ekran = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <PasswordsView data={DANE} />
+      </Activity>
+    );
+    const { rerender } = render(ekran("visible"));
+    await act(async () => rerender(ekran("hidden")));
+    vault.idleLock.current = true;
+    vault.status = "zablokowany";
+    await act(async () => rerender(ekran("visible")));
+    expect(screen.getByRole("dialog", { name: "Sejf jest zablokowany" })).toBeInTheDocument();
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it("po odblokowaniu wraca ten sam wybór i filtr", async () => {

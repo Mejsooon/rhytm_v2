@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { MoneyReadouts } from "@/features/money/readouts";
 import { deleteRow, restoreRow } from "@/features/pages/actions";
 import { BLAD_ZAPISU } from "@/features/sport/sport-dialog";
+import { czasBlokady } from "@/features/vault/settings";
 import { useSecretClipboard } from "@/features/vault/use-secret-clipboard";
 import { VaultBanner } from "@/features/vault/vault-banner";
 import { useVault } from "@/features/vault/vault-provider";
@@ -27,6 +28,7 @@ import { generatePassword } from "./generator";
 import { filterEntries, newEntryCategory, readouts, type Check, type Entry, type PasswordsData } from "./model";
 import { GENERATOR, PasswordDialog, type PasswordForm, type Stored } from "./password-dialog";
 import { useEntryToast } from "./use-entry-toast";
+import { VaultBackdrop } from "./vault-backdrop";
 import { VaultBar } from "./vault-bar";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
@@ -64,8 +66,6 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
   // wynik null = analiza się nie udała
   const [analiza, setAnaliza] = useState<{ entries: Entry[]; wynik: { checks: Record<string, Check>; print: Fingerprint } | null } | null>(null);
   const [podejscie, setPodejscie] = useState(0);
-  // „Anuluj” w ustawianiu hasła głównego chowa okno
-  const [anulowano, setAnulowano] = useState(false);
 
   // Blokada kasuje wyniki; odblokowanie też, bo analiza przerwana blokadą mogła jeszcze zdążyć zapisać swoje
   const [poprzedni, setPoprzedni] = useState(status);
@@ -73,15 +73,17 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
     setPoprzedni(status);
     setAnaliza(null);
     setOkno(null);
-    if (status !== "brak") setAnulowano(false);
   }
   // Sejf zamknięty na oczach: po odblokowaniu szkic wraca bez drugiego pytania o hasło główne
   const zamkniety = useRef(false);
+  // Sejf był otwarty na tym ekranie: o blokadzie z innego miejsca nie mówimy po powrocie
+  const otwarty = useRef(false);
   // Opuszczona trasa zostaje w <Activity> ze stanem, więc okno zamykamy sami
   useLayoutEffect(
     () => () => {
       setOkno(null);
       zamkniety.current = false;
+      otwarty.current = false;
     },
     [],
   );
@@ -123,25 +125,21 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
     if (status === "odblokowany") {
       const pytaj = !zamkniety.current;
       zamkniety.current = false;
+      otwarty.current = true;
       if (vault.draft.current) void przywroc(pytaj);
       return;
     }
     zamkniety.current = true;
-    if (status === "zablokowany" && teraz.current.okno?.kind === "password" && vault.draft.current) toast("Sejf się zablokował. Okno wróci po odblokowaniu.");
+    const naOczach = otwarty.current;
+    otwarty.current = false;
+    if (status !== "zablokowany") return;
+    if (teraz.current.okno?.kind === "password" && vault.draft.current) toast("Sejf się zablokował. Okno wróci po odblokowaniu.");
+    else if (naOczach && vault.idleLock.current) toast(`Sejf zablokowany po ${czasBlokady(vault.settings.lockMin)} bezczynności`);
   });
   useEffect(() => poZmianieStanu(), [status]);
   useEffect(() => {
     teraz.current = { wybrany, entries, okno };
   });
-
-  // Esc zamyka okno ustawiania także wtedy, gdy fokus jest poza nim (treść pod spodem jest inert)
-  const ustawianie = status === "brak" && !anulowano;
-  useEffect(() => {
-    if (!ustawianie) return;
-    const naKlawisz = (e: KeyboardEvent) => e.key === "Escape" && setAnulowano(true);
-    document.addEventListener("keydown", naKlawisz);
-    return () => document.removeEventListener("keydown", naKlawisz);
-  }, [ustawianie]);
 
   function zapiszZdarzenie(e: Entry, kind: "revealed" | "copied") {
     if (!userId) return;
@@ -256,29 +254,56 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
 
   return (
     <div className="relative flex min-w-0 flex-1 flex-col">
-      <div inert={ustawianie} className="flex min-w-0 flex-col">
-        <ModuleHeader
-          title="Hasła"
-          webAction={
-            odblokowany && (
-              <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={dodaj}>
-                <Plus aria-hidden="true" className="size-[15px]" />
-                Dodaj hasło
-              </Button>
-            )
-          }
-        />
-        {status === "nieobslugiwany" && (
-          <div className="px-7 pt-6">
-            <VaultBanner />
+      <ModuleHeader
+        title="Hasła"
+        webAction={
+          odblokowany && (
+            <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={dodaj}>
+              <Plus aria-hidden="true" className="size-[15px]" />
+              Dodaj hasło
+            </Button>
+          )
+        }
+      />
+
+      {status === "nieobslugiwany" && (
+        <div className="px-7 pt-6">
+          <VaultBanner />
+        </div>
+      )}
+
+      {vault.loadFailed && (
+        <div className="px-7 pt-6">
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-[12px] border border-black/[.07] bg-white px-6 py-4 text-sm shadow-xs">
+            Nie udało się wczytać sejfu.
+            <Button size="sm" variant="outline" className="border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6]" onClick={vault.retry}>
+              Spróbuj ponownie
+            </Button>
           </div>
-        )}
-        {status === "brak" && anulowano && (
-          <div className="px-7 pt-6">
-            <Button onClick={() => setAnulowano(false)}>Ustaw hasło główne</Button>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* Karta leży w tej samej komórce siatki co szkielet, więc strona rośnie razem z nią */}
+      {(status === "zablokowany" || status === "brak" || (status === "ladowanie" && !vault.loadFailed)) && (
+        <div className="grid px-7 pt-6 pb-10 *:[grid-area:1/1]">
+          <VaultBackdrop />
+          {status === "ladowanie" && (
+            <span role="status" className="sr-only">
+              Wczytywanie sejfu…
+            </span>
+          )}
+          {status === "zablokowany" && (
+            <div className="z-[2] mt-24 w-[420px] justify-self-center">
+              <VaultUnlockCard count={entries.length} />
+            </div>
+          )}
+          {status === "brak" && (
+            <div className="z-[2] mt-9 w-[480px] justify-self-center">
+              <VaultSetup />
+            </div>
+          )}
+        </div>
+      )}
 
       {odblokowany && (
         <div className="box-border flex w-full flex-col gap-5 px-7 pt-6 pb-10">
@@ -381,26 +406,6 @@ export function PasswordsView({ data: zSerwera }: { data: PasswordsData }) {
       )}
 
       {odblokowany && okno?.kind === "categories" && <CategoriesDialog data={data} onClose={() => setOkno(null)} />}
-
-      {ustawianie && (
-        <>
-          <div aria-hidden="true" className="fixed inset-0 z-40 bg-black/[.32]" />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Ustaw hasło główne sejfu"
-            className="absolute top-24 left-1/2 z-50 w-[min(460px,calc(100%-32px))] -translate-x-1/2"
-          >
-            <VaultSetup onCancel={() => setAnulowano(true)} />
-          </div>
-        </>
-      )}
-
-      {status === "zablokowany" && (
-        <div className="absolute top-[160px] left-1/2 w-[min(400px,calc(100%-32px))] -translate-x-1/2">
-          <VaultUnlockCard />
-        </div>
-      )}
     </div>
   );
 }

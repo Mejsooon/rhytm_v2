@@ -1,125 +1,106 @@
 "use client";
 
+// Okno resetu sejfu (CMVaultReset), w Hasłach i w Ustawieniach: co zniknie, co zostaje i słowo RESETUJ
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import * as React from "react";
+import { toast } from "sonner";
 
-import { Button, FormDialog, matchesWord, WordConfirm } from "@/components/controls";
-import { rowsForm } from "@/features/pages/rows-label";
+import { matchesWord } from "@/components/controls";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { clearAccessLog } from "@/features/passwords/access-log";
+import { plPlural } from "@/features/sport/model";
+import { ETYKIETA, FERR, FLD, POLE, SportDialog, useSave } from "@/features/sport/sport-dialog";
+import { cn } from "@/lib/utils";
 import { countSecrets } from "./actions";
 import { useVault } from "./vault-provider";
 
-// Okno resetu sejfu (CVaultReset.dc.html): ile sekretów zniknie, co zostaje i potwierdzenie słowem
-// RESETUJ. Po udanym resecie zamyka się; status sejfu zmienia się wtedy na „brak”.
-export function VaultResetDialog({
-  open,
-  onOpenChange,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const { reset } = useVault();
-  const router = useRouter();
-  // Liczba niepustych sekretów (null — jeszcze nieznana lub błąd odczytu)
-  const [liczba, setLiczba] = React.useState<number | null>(null);
-  const [blad, setBlad] = React.useState<string | null>(null);
-  // Wpisane słowo potwierdzenia (przycisk jest w stopce, więc stan trzymamy tutaj)
-  const [wpisane, setWpisane] = React.useState("");
-  const zgodne = matchesWord(wpisane, "RESETUJ");
-  // Chroni przed podwójnym wysłaniem resetu
-  const trwa = React.useRef(false);
+const KAFEL = "flex flex-col gap-0.5 rounded-[6px] px-3 py-2.5 text-[13px] leading-[18px]";
+const KAFEL_B = "font-mono text-[10.5px] leading-4 font-medium tracking-[.06em] uppercase";
 
-  // Liczba sekretów jest pobierana przy każdym otwarciu; po zamknięciu stara wartość znika
-  React.useEffect(() => {
-    if (!open) return;
+export function VaultResetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return open ? <Okno onClose={() => onOpenChange(false)} /> : null;
+}
+
+function Okno({ onClose }: { onClose: () => void }) {
+  const { reset, userId } = useVault();
+  const router = useRouter();
+  const { pending, zapisz } = useSave();
+  // null = jeszcze nieznane albo nie da się odczytać
+  const [ile, setIle] = useState<{ passwords: number; notes: number } | null>(null);
+  const [wpisane, setWpisane] = useState("");
+  const [blad, setBlad] = useState("");
+  const zgodne = matchesWord(wpisane, "RESETUJ");
+
+  useEffect(() => {
     let aktualne = true;
-    void countSecrets()
-      .then((res) => {
-        if (aktualne) setLiczba(res.ok ? res.passwords + res.notes : null);
-      })
-      .catch(() => {
-        if (aktualne) setLiczba(null);
-      });
+    countSecrets().then(
+      (w) => aktualne && w.ok && setIle(w),
+      () => {},
+    );
     return () => {
       aktualne = false;
-      setLiczba(null);
-      setBlad(null);
+      // Opuszczona trasa zostaje w <Activity> ze stanem: potwierdzenie trzeba wpisać od nowa
       setWpisane("");
     };
-  }, [open]);
+  }, []);
 
-  const forma = liczba === null ? "many" : rowsForm(liczba);
-  const odmiana = forma === "one" ? "sekret" : forma === "few" ? "sekrety" : "sekretów";
+  async function zresetuj() {
+    if (!zgodne) return;
+    setBlad("");
+    const w = await zapisz(reset);
+    if (!w) return;
+    if (!w.ok) return setBlad(w.message);
+    if (userId) clearAccessLog(userId);
+    toast("Sejf zresetowany · ustaw nowe hasło główne");
+    onClose();
+    // Wpisy z serwera mają jeszcze stare szyfrogramy
+    router.refresh();
+  }
 
   return (
-    <FormDialog
-      open={open}
-      onOpenChange={onOpenChange}
+    <SportDialog
+      alert
+      closable
+      kk=":: sejf · reset"
       title="Zresetować sejf?"
       description="Tej operacji nie da się cofnąć."
-      footer={
-        <>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Anuluj
-          </Button>
-          <Button
-            variant="destructive"
-            aria-disabled={!zgodne}
-            onClick={() => {
-              if (!zgodne || trwa.current) return;
-              trwa.current = true;
-              setBlad(null);
-              void reset().then((wynik) => {
-                trwa.current = false;
-                if (wynik.ok) {
-                  onOpenChange(false);
-                  // Dane strony z serwera są sprzed resetu (np. tabela Haseł bez wierszy dodanych w tej wizycie
-                  // i ze starymi szyfrogramami); tabela montuje się od nowa po ustawieniu sejfu, więc odświeżamy je
-                  router.refresh();
-                } else setBlad(wynik.message);
-              });
-            }}
-          >
-            Zresetuj sejf
-          </Button>
-        </>
+      pending={pending}
+      onClose={onClose}
+      actions={
+        <Button
+          className="bg-[#b42318] px-4 text-white hover:bg-[#9b1d14] aria-disabled:cursor-not-allowed aria-disabled:opacity-45 aria-disabled:hover:bg-[#b42318]"
+          aria-disabled={!zgodne}
+          disabled={pending}
+          onClick={() => void zresetuj()}
+        >
+          Zresetuj sejf
+        </Button>
       }
     >
-      {/* Jedna karta z dwoma wierszami: web (S2VaultReset) siatka 140 px | reszta, telefon (CMVaultReset) wiersze 48 px
-          z etykietą po lewej i wartością po prawej */}
-      <div className="grid grid-cols-[140px_1fr] gap-x-3 gap-y-2 rounded-md border border-black/[.08] p-3 text-sm">
-        <div className="contents">
-          <div className="text-[13px] text-muted-foreground">
-            Zostanie usunięte
+      <div className="-mb-3 flex flex-col gap-2">
+        <div className="grid grid-cols-2 gap-2">
+          <div className={cn(KAFEL, "bg-[#fdecec] text-[#7a271a]")}>
+            <b className={KAFEL_B}>zostanie usunięte</b>
+            <span>{ile ? `${plPlural(ile.passwords, "hasło", "hasła", "haseł")} i ${plPlural(ile.notes, "notatka", "notatki", "notatek")}` : "—"}</span>
           </div>
-          <div className="font-medium text-destructive-foreground tabular-nums">
-            {liczba === null ? "—" : `${liczba} ${odmiana}`}
+          <div className={cn(KAFEL, "bg-[#f4f4f5]")}>
+            <b className={KAFEL_B}>zostaje</b>
+            <span>serwisy, loginy, adresy i kategorie</span>
           </div>
         </div>
-        <div className="contents">
-          <div className="text-[13px] text-muted-foreground">
-            Zostaje
-          </div>
-          <div>serwisy, loginy, URL-e i kategorie</div>
-        </div>
+        <label className={FLD}>
+          <span className={ETYKIETA}>
+            Wpisz <b className="font-semibold">RESETUJ</b>, żeby potwierdzić
+          </span>
+          <Input value={wpisane} autoComplete="off" spellCheck={false} onChange={(e) => setWpisane(e.target.value)} className={POLE} />
+        </label>
+        {blad && (
+          <p role="alert" className={FERR}>
+            {blad}
+          </p>
+        )}
       </div>
-      <p className="m-0 text-[13px] leading-normal text-muted-foreground">
-        Pola „Sekret” zostaną wyczyszczone, a potem ustawisz nowe hasło główne.
-      </p>
-      <WordConfirm
-        word="RESETUJ"
-        label="Wpisz RESETUJ, żeby potwierdzić"
-        confirmLabel="Zresetuj sejf"
-        destructive
-        hideButton
-        value={wpisane}
-        onValueChange={setWpisane}
-        onConfirm={() => {}}
-      />
-      {blad && (
-        <p role="alert" className="m-0 text-[13px] text-destructive-foreground">
-          {blad}
-        </p>
-      )}
-    </FormDialog>
+    </SportDialog>
   );
 }

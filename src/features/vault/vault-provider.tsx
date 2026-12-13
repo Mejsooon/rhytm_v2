@@ -54,6 +54,8 @@ export type VaultState = {
   readDraft(): Promise<string | null>;
   // Raz true, gdy szkic przepadł bez zapisu i odrzucenia: sejf założono od nowa w innej karcie albo szkicu nie da się odczytać
   takeDraftLoss(): boolean;
+  // Czy ostatnia blokada przyszła sama po bezczynności (a nie z przycisku albo zmiany sejfu gdzie indziej)
+  idleLock: React.RefObject<boolean>;
 };
 
 const AKTYWNOSC = ["pointerdown", "keydown", "touchstart", "wheel", "scroll"] as const;
@@ -82,6 +84,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
   const draft = React.useRef<SecretValue | null>(null);
   const nrSzkicuRef = React.useRef(0);
   const szkicPrzepadlRef = React.useRef(false);
+  const idleLock = React.useRef(false);
   const [settings, setSettings] = React.useState<VaultSettings>(DOMYSLNE_USTAWIENIA);
   // Czas blokady w ref, bo czytają go callbacki i nasłuch aktywności
   const blokadaMsRef = React.useRef(DOMYSLNE_USTAWIENIA.lockMin * 60_000);
@@ -110,6 +113,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
   const lock = React.useCallback(() => {
     epokaRef.current += 1;
     keyRef.current = null;
+    idleLock.current = false;
     deadlineRef.current = 0;
     setRemainingMs(0);
     setStatus((s) => (s === "odblokowany" ? "zablokowany" : s));
@@ -211,8 +215,10 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     if (status !== "odblokowany") return;
     const sprawdz = () => {
       const zostalo = deadlineRef.current - Date.now();
-      if (zostalo <= 0) lock();
-      else setRemainingMs(zostalo);
+      if (zostalo <= 0) {
+        lock();
+        idleLock.current = true;
+      } else setRemainingMs(zostalo);
     };
     const naAktywnosc = (e: Event) => {
       // Tylko prawdziwa aktywność użytkownika: zdarzenia wysłane skryptem nie przedłużają odblokowania
@@ -513,6 +519,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       saveDraft,
       readDraft,
       takeDraftLoss,
+      idleLock,
     }),
     [status, generation, createdAt, remainingMs, setup, unlock, lock, encrypt, decrypt, changePassword, reset, onStaleGeneration, settings, saveSettings, confirmReveal, userId, attempts, loadFailed, retry, saveDraft, readDraft, takeDraftLoss],
   );

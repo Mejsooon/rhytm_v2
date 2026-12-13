@@ -2,6 +2,7 @@
 
 // Pasek stanu otwartego sejfu (CMPasswords .pw-vb): odliczanie do automatycznej blokady i „Zablokuj teraz”
 import { Lock, LockOpen } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -35,7 +36,15 @@ export function VaultBar({ className }: { className: string }) {
           )}
         />
       </div>
-      <Button size="sm" variant="outline" className="border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6] has-[>svg]:px-3" onClick={lock}>
+      <Button
+        size="sm"
+        variant="outline"
+        className="border-black/10 bg-white text-[13.5px] hover:bg-[#f6f6f6] has-[>svg]:px-3"
+        onClick={() => {
+          lock();
+          toast("Sejf zablokowany");
+        }}
+      >
         <Lock aria-hidden="true" className="size-3.5" />
         Zablokuj teraz
       </Button>

@@ -99,6 +99,13 @@ describe("VaultProvider", () => {
       vi.advanceTimersByTime(3000);
     });
     expect(widok.result.current.status).toBe("zablokowany");
+    expect(widok.result.current.idleLock.current).toBe(true);
+    // Kolejna blokada, już z przycisku
+    await act(async () => {
+      await widok.result.current.unlock(HASLO);
+    });
+    act(() => widok.result.current.lock());
+    expect(widok.result.current.idleLock.current).toBe(false);
   });
 
   it("aktywność (zdarzenie zaufane) resetuje licznik", async () => {

@@ -300,7 +300,7 @@ describe("VaultCard", () => {
 
     await user.click(screen.getByRole("button", { name: "Zresetuj sejf…" }));
     expect(await screen.findByText("Zresetować sejf?")).toBeInTheDocument();
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("alertdialog");
     const zresetuj = Array.from(dialog.querySelectorAll("button")).find(
       (b) => b.textContent === "Zresetuj sejf",
     )!;
@@ -337,7 +337,7 @@ describe("VaultCard", () => {
       screen.getByLabelText("Hasło główne"),
       "Dobre-haslo-glowne-1",
     );
-    await user.type(screen.getByLabelText("Powtórz"), "Dobre-haslo-glowne-1");
+    await user.type(screen.getByLabelText("Powtórz hasło"), "Dobre-haslo-glowne-1");
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Utwórz sejf" }));
     expect(
@@ -350,7 +350,7 @@ describe("VaultCard", () => {
       screen.getByLabelText("Wpisz RESETUJ, żeby potwierdzić"),
       "RESETUJ",
     );
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("alertdialog");
     await user.click(
       Array.from(dialog.querySelectorAll("button")).find(
         (b) => b.textContent === "Zresetuj sejf",
@@ -474,7 +474,7 @@ describe("VaultCard", () => {
       screen.getByLabelText("Wpisz RESETUJ, żeby potwierdzić"),
       "RESETUJ",
     );
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("alertdialog");
     await user.click(
       Array.from(dialog.querySelectorAll("button")).find(
         (b) => b.textContent === "Zresetuj sejf",
@@ -493,7 +493,7 @@ describe("VaultCard", () => {
       screen.getByLabelText("Hasło główne"),
       "Dobre-haslo-glowne-1",
     );
-    await user.type(screen.getByLabelText("Powtórz"), "Dobre-haslo-glowne-1");
+    await user.type(screen.getByLabelText("Powtórz hasło"), "Dobre-haslo-glowne-1");
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Utwórz sejf" }));
     expect(await screen.findByLabelText("Obecne hasło główne")).toHaveValue("");
