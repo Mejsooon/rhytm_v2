@@ -29,6 +29,7 @@ import { DeleteBlockDialog } from "./delete-block-dialog";
 import type { DragResult } from "./drag";
 import {
   minutesNow,
+  type BlockProject,
   type CalendarData,
   type RenewalItem,
   type RenewalsData,
@@ -109,8 +110,8 @@ export function CalendarView({
   // Aktualna godzina w strefie profilu, liczona na serwerze; użyją jej widoki z linią „teraz”
   nowMinutes: number;
   data: CalendarData;
-  // ?nowy=blok&data&godzina&tytul — okno nowego bloku otwarte od razu
-  newBlock?: { date: IsoDate; startMin: number; title: string } | null;
+  // ?nowy=blok&data&godzina&tytul albo ?projekt=<id> (z projektem i kategorią) — okno nowego bloku otwarte od razu
+  newBlock?: { date: IsoDate; startMin: number; title: string; categoryId?: string | null; project?: BlockProject } | null;
   // Odnowienia subskrypcji z loadRenewals (dzień, tydzień, miesiąc)
   renewals?: RenewalsData;
   // Terminy kursów z loadTerms: zawsze widoczne, niezależnie od warstwy „Odnowienia”
@@ -548,6 +549,7 @@ export function CalendarView({
         recurrence: o.recurrence,
         note: o.note ?? "",
         remind: o.remind,
+        project: data.blockProjects.get(o.blockId),
         blockId: o.blockId,
         // Oryginalna data wystąpienia siedzi w kluczu (blok mógł zostać przesunięty)
         occurrenceDate: o.key.slice(o.blockId.length + 1),
@@ -561,18 +563,16 @@ export function CalendarView({
     setOkno({ typ: "usun", occurrence: o });
   }
 
-  // ?nowy=blok: okno nowego bloku otwiera się raz na dany adres (Next 16 Activity trzyma trasę
+  // ?nowy=blok i ?projekt=: okno nowego bloku otwiera się raz na dany adres (Next 16 Activity trzyma trasę
   // w pamięci, więc ref zeruje się dopiero, gdy parametry znikną z adresu). 
-  const nowyData = newBlock?.date ?? null;
-  const nowyStart = newBlock?.startMin ?? null;
-  const nowyTytul = newBlock?.title ?? null;
   const obsluzonyNowyBlok = useRef<string | null>(null);
   useEffect(() => {
-    if (nowyData === null || nowyStart === null || nowyTytul === null) {
+    if (newBlock === null) {
       obsluzonyNowyBlok.current = null;
       return;
     }
-    const klucz = `${nowyData}|${nowyStart}|${nowyTytul}`;
+    // Godzina i dzień przy ?projekt= liczą się od teraz, więc nie mogą otwierać okna od nowa
+    const klucz = newBlock.project?.id ?? `${newBlock.date}|${newBlock.startMin}|${newBlock.title}`;
     if (obsluzonyNowyBlok.current === klucz) return;
     obsluzonyNowyBlok.current = klucz;
     setWybrany(null);
@@ -580,21 +580,23 @@ export function CalendarView({
       typ: "blok",
       mode: "create",
       initial: {
-        title: nowyTytul,
-        categoryId: null,
-        date: nowyData,
-        startMin: nowyStart,
+        title: newBlock.title,
+        categoryId: newBlock.categoryId ?? null,
+        date: newBlock.date,
+        startMin: newBlock.startMin,
         // Blok nie przechodzi przez północ
-        durationMin: Math.min(warstwy.blockMin, 1440 - nowyStart),
+        durationMin: Math.min(warstwy.blockMin, 1440 - newBlock.startMin),
         recurrence: null,
         note: "",
-        remind: true,
+        // Z projektu bez przypomnienia, jak w makiecie
+        remind: !newBlock.project,
+        project: newBlock.project,
       },
     });
-  }, [nowyData, nowyStart, nowyTytul, warstwy.blockMin]);
+  }, [newBlock, warstwy.blockMin]);
 
-  // Zamknięcie okna bloku (zapis albo anulowanie). Gdy adres ma ?nowy=blok, znikają z niego
-  // nowy, godzina i tytul; widok i data zostają (kalendarz zostaje na dniu nowego bloku).
+  // Zamknięcie okna bloku (zapis albo anulowanie). Gdy adres ma ?nowy=blok albo ?projekt=, znikają z niego
+  // nowy, godzina, tytul i projekt; widok i data zostają (kalendarz zostaje na dniu nowego bloku).
   function zamknijOknoBloku() {
     setOkno(null);
     if (newBlock === null) return;
@@ -602,6 +604,7 @@ export function CalendarView({
     parametry.delete("nowy");
     parametry.delete("godzina");
     parametry.delete("tytul");
+    parametry.delete("projekt");
     const reszta = parametry.toString();
     router.replace(`/kalendarz${reszta ? `?${reszta}` : ""}`, {
       scroll: false,
@@ -929,6 +932,7 @@ export function CalendarView({
           category={data.categories.find(
             (k) => k.id === wybraneWystapienie.categoryId,
           )}
+          project={data.blockProjects.get(wybraneWystapienie.blockId)}
           clock={data.profile.clock}
           status={statusy.get(wybraneWystapienie.key)?.status ?? "planned"}
           onConfirm={() => {
@@ -1067,6 +1071,7 @@ export function CalendarView({
           mode={okno.mode}
           initial={okno.initial}
           categories={data.categories}
+          projects={data.projects}
           clock={data.profile.clock}
           weekStart={weekStart}
           today={today}

@@ -17,6 +17,7 @@ export function LearnReadouts({ items, label }: { items: Readout[]; label: strin
           czas: /^\d+:\d\d$/.test(r.v),
           bar: r.bar ?? undefined,
           note: r.d,
+          noteEnd: r.dEnd,
           noteTone: r.tone === "dn" ? "down" : (r.tone ?? undefined),
           sub: r.sub,
           tip: { rows: r.rows, note: r.note },

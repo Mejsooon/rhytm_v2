@@ -19,6 +19,7 @@ import { normalizeSeriesStart } from "./series-start";
 import { expandOccurrences, type Recurrence } from "./occurrences";
 
 const BLAD_ZAPISU = "Nie udało się zapisać. Spróbuj ponownie.";
+const ZLY_PROJEKT = "Wybierz inny projekt.";
 const BLAD_UNTIL = "Koniec powtarzania nie może być przed początkiem.";
 
 // 480 → "08:00:00"
@@ -39,6 +40,7 @@ export async function createBlock(input: {
   note: string;
   remind: boolean;
   tasks?: string[];
+  project?: { id: string; origin: "project" | "calendar" } | null;
 }): Promise<ActionResult> {
   const supabase = await createClient();
   const {
@@ -65,6 +67,19 @@ export async function createBlock(input: {
     if (!kategoria || kategoria.is_system) {
       return { ok: false, message: "Wybierz inną kategorię." };
     }
+  }
+
+  // Nowy blok przypinamy tylko do własnego, żywego projektu w toku albo planowanego (RLS ukrywa cudze)
+  if (dane.project) {
+    const { data: projekt, error } = await supabase
+      .from("projects")
+      .select("id")
+      .eq("id", dane.project.id)
+      .is("deleted_at", null)
+      .in("status", ["wip", "plan"])
+      .maybeSingle();
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (!projekt) return { ok: false, message: ZLY_PROJEKT };
   }
 
   const { data: profil } = await supabase
@@ -94,6 +109,19 @@ export async function createBlock(input: {
     .single();
   if (error || !blok) return { ok: false, message: BLAD_ZAPISU };
 
+  if (dane.project) {
+    const { error: blad } = await supabase.rpc("set_block_project", {
+      p_block: blok.id,
+      p_project: dane.project.id,
+      p_origin: dane.project.origin,
+    });
+    if (blad) {
+      // Nie zostawiamy bloku bez projektu, o który prosił użytkownik
+      await supabase.from("blocks").delete().eq("id", blok.id);
+      return { ok: false, message: BLAD_ZAPISU };
+    }
+  }
+
   if (dane.tasks && dane.tasks.length > 0) {
     const { error: blad } = await supabase.from("tasks").insert(
       dane.tasks.map((tytul, i) => ({
@@ -117,6 +145,8 @@ export async function createBlock(input: {
   revalidatePath("/nawyki");
   revalidatePath("/nauka");
   revalidatePath("/nauka/kursy");
+  revalidatePath("/projekty");
+  revalidatePath("/projekty/[id]", "page");
   return { ok: true, id: blok.id };
 }
 
@@ -160,6 +190,18 @@ export async function changeOccurrence(input: {
     if (!kategoria || kategoria.is_system) {
       return { ok: false, message: "Wybierz inną kategorię." };
     }
+  }
+
+  // Nowy projekt: własny i spoza Kosza. Stan dowolny, bo „Cofnij” może oddać też wstrzymany albo zakończony.
+  if (patch.project) {
+    const { data: projekt, error } = await supabase
+      .from("projects")
+      .select("id")
+      .eq("id", patch.project.id)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (!projekt) return { ok: false, message: ZLY_PROJEKT };
   }
 
   // Wyjątki nie mają ograniczenia w bazie, więc pilnujemy północy tutaj (przed planowaniem).
@@ -338,6 +380,16 @@ export async function changeOccurrence(input: {
       return { ok: false, message: BLAD_UNTIL };
     }
 
+    // Projekt przed blokiem: po błędzie ponowienie nie może przesunąć serii drugi raz
+    if (p.project !== undefined) {
+      const { error: bladProjektu } = await supabase.rpc("set_block_project", {
+        p_block: block.id,
+        p_project: p.project?.id ?? null,
+        p_origin: p.project?.origin ?? null,
+      });
+      if (bladProjektu) return { ok: false, message: BLAD_ZAPISU };
+    }
+
     const { data: zmienione, error } = await supabase
       .from("blocks")
       .update(zmiany)
@@ -452,6 +504,8 @@ export async function changeOccurrence(input: {
   revalidatePath("/nawyki");
   revalidatePath("/nauka");
   revalidatePath("/nauka/kursy");
+  revalidatePath("/projekty");
+  revalidatePath("/projekty/[id]", "page");
   return { ok: true };
 }
 

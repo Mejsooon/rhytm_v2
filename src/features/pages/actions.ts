@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { isSecretValue } from "@/features/vault/crypto";
 import { normalizeValue } from "./fields";
-import { CATALOG, NOT_BOOKS } from "./catalog";
+import { CATALOG, MOVED_PAGES, NOT_MOVED } from "./catalog";
 import {
   BLAD_ZAPISU,
   IMPORT_HASLA,
@@ -1253,10 +1253,11 @@ export type TrashData = {
   pages: { id: string; title: string; deletedAt: string }[];
   rows: { id: string; title: string; pageTitle: string; deletedAt: string }[];
   learn: { kind: "book" | "course"; id: string; title: string; detail: string; deletedAt: string }[];
+  projects: { kind: "project" | "task"; id: string; title: string; detail: string; deletedAt: string }[];
 };
 
-// Usunięte strony, usunięte wiersze z żywych tabel żywych stron oraz książki i kursy, od najnowszych.
-// Bez dawnej strony Książek i jej wierszy: te same książki są w Nauce.
+// Usunięte strony, usunięte wiersze z żywych tabel żywych stron, książki, kursy, projekty i zadania żywych projektów,
+// od najnowszych. Bez dawnych stron Książek i Projektów i ich wierszy: to samo jest w nowych modułach.
 export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
   const supabase = await createClient();
   const {
@@ -1264,7 +1265,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [stronyRes, wierszeRes, ksiazkiRes, kursyRes] = await Promise.all([
+  const [stronyRes, wierszeRes, ksiazkiRes, kursyRes, projektyRes, zadaniaRes] = await Promise.all([
     supabase
       .from("pages")
       .select("id, title, deleted_at, template_key")
@@ -1280,7 +1281,7 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       .not("deleted_at", "is", null)
       .is("page_blocks.deleted_at", null)
       .is("page_blocks.pages.deleted_at", null)
-      .or(NOT_BOOKS, { referencedTable: "page_blocks.pages" })
+      .or(NOT_MOVED, { referencedTable: "page_blocks.pages" })
       .order("deleted_at", { ascending: false })
       .limit(500),
     supabase
@@ -1297,12 +1298,30 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false })
       .limit(500),
+    supabase
+      .from("projects")
+      .select("id, title, deleted_at, project_areas(name)")
+      .eq("user_id", user.id)
+      .not("deleted_at", "is", null)
+      .order("deleted_at", { ascending: false })
+      .limit(500),
+    // Zadania usuniętego projektu wracają razem z nim, a usunięte osobno pokażą się po jego przywróceniu
+    supabase
+      .from("project_tasks")
+      .select("id, title, deleted_at, projects!inner(title)")
+      .eq("user_id", user.id)
+      .not("deleted_at", "is", null)
+      .is("projects.deleted_at", null)
+      .order("deleted_at", { ascending: false })
+      .limit(500),
   ]);
   if (stronyRes.error || wierszeRes.error || ksiazkiRes.error || kursyRes.error) return { ok: false, message: BLAD_ZAPISU };
+  // Błąd Projektów chowa tylko ich pozycje
+  for (const w of [projektyRes, zadaniaRes]) if (w.error) console.error("Kosz: nie udało się wczytać Projektów", w.error);
 
   return {
     ok: true,
-    pages: (stronyRes.data ?? []).filter((s) => s.template_key !== "books").map((s) => ({
+    pages: (stronyRes.data ?? []).filter((s) => !MOVED_PAGES[s.template_key ?? ""]).map((s) => ({
       id: s.id,
       title: s.title,
       deletedAt: s.deleted_at ?? "",
@@ -1334,6 +1353,22 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
         title: k.title,
         detail: `Kurs · ${k.platform}`,
         deletedAt: k.deleted_at ?? "",
+      })),
+    ],
+    projects: [
+      ...(projektyRes.data ?? []).map((p) => ({
+        kind: "project" as const,
+        id: p.id,
+        title: p.title,
+        detail: `Projekt · ${p.project_areas.name}`,
+        deletedAt: p.deleted_at ?? "",
+      })),
+      ...(zadaniaRes.data ?? []).map((z) => ({
+        kind: "task" as const,
+        id: z.id,
+        title: z.title,
+        detail: `Zadanie w ${z.projects.title}`,
+        deletedAt: z.deleted_at ?? "",
       })),
     ],
   };

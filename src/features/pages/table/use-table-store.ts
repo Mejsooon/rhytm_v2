@@ -126,6 +126,8 @@ export function useTableStore(
   const zapisyPol = useRef(
     new Map<string, { n: number; config: FieldConfig; zatwierdzonyConfig: FieldConfig; zatwierdzonaNazwa: string }>(),
   );
+  // Kolumny dodawane na serwerze: tymczasowe id → prawdziwe pole (null po błędzie)
+  const dodawanePola = useRef(new Map<string, Promise<PageField | null>>());
   const licznik = useRef(0);
   // Blokada drugiego zapisu w trakcie pierwszego i sam zapis w toku (nowe otwarcie wiersza czeka na jego koniec)
   const zapisujeRef = useRef(false);
@@ -347,6 +349,11 @@ export function useTableStore(
   // Wiersz z tymczasowym id → false bez zapisu; wartość bez zmian → true bez zapisu.
   async function updateCell(row: PageRow, field: PageField, value: unknown): Promise<boolean> {
     if (row.id.startsWith(PREFIKS_TYMCZASOWY)) return false;
+    // Kolumna jeszcze się dodaje: serwer pominąłby nieznane id bez błędu, więc zapis czeka na prawdziwe
+    if (field.id.startsWith(PREFIKS_TYMCZASOWY)) {
+      const prawdziwe = await dodawanePola.current.get(field.id);
+      return prawdziwe ? updateCell(row, prawdziwe, value) : false;
+    }
     // Pole z najnowszego stanu (config z zapisu w toku albo z ostatniego renderu), nie przekazany
     // obiekt: inaczej opcja utworzona przed chwilą nie przeszłaby przez normalizeValue
     const aktualne = polaRef.current.find((f) => f.id === field.id) ?? field;
@@ -653,12 +660,9 @@ export function useTableStore(
       { id: tymczasoweId, name: input.name, type: input.type, config: input.config, position: pozycja, isTitle: false },
     ]);
     polaWToku.current += 1;
-    let wynik: Awaited<ReturnType<typeof addFieldAction>> | null = null;
-    try {
-      wynik = await addFieldAction(block.id, input);
-    } catch {
-      wynik = null;
-    }
+    const zapis = addFieldAction(block.id, input).catch(() => null);
+    dodawanePola.current.set(tymczasoweId, zapis.then((w) => (w?.ok ? w.field : null)));
+    const wynik = await zapis;
     polaWToku.current -= 1;
     if (!wynik || !wynik.ok) {
       setFields((l) => l.filter((f) => f.id !== tymczasoweId));

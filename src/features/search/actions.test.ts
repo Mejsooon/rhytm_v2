@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { getUser, from, loadLearnCount } = vi.hoisted(() => ({ getUser: vi.fn(), from: vi.fn(), loadLearnCount: vi.fn() }));
+const { getUser, from, loadLearnCount, loadProjectCount } = vi.hoisted(() => ({ getUser: vi.fn(), from: vi.fn(), loadLearnCount: vi.fn(), loadProjectCount: vi.fn() }));
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ auth: { getUser }, from }),
 }));
 vi.mock("@/features/learn/load-learn", () => ({ loadLearnCount }));
+vi.mock("@/features/projects/load-projects", () => ({ loadProjectCount }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
@@ -33,6 +34,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-11-26T10:00:00Z"));
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
   loadLearnCount.mockResolvedValue(0);
+  loadProjectCount.mockResolvedValue(0);
   tables = {
     profiles: fakeTable({ single: { timezone: "Europe/Warsaw", week_start: "mon", clock: "24" } }),
     pages: fakeTable({ data: [] }),
@@ -46,6 +48,8 @@ beforeEach(() => {
     exercises: fakeTable({ data: [] }),
     learn_books: fakeTable({ data: [] }),
     learn_courses: fakeTable({ data: [] }),
+    projects: fakeTable({ data: [] }),
+    project_tasks: fakeTable({ data: [] }),
   };
   from.mockImplementation((nazwa: string) => tables[nazwa]);
 });
@@ -87,10 +91,10 @@ describe("searchAll", () => {
     });
     tables.habits = fakeTable({ data: [{ id: NAWYK, name: "Czytanie", habit_schedules: [] }] });
     await searchAll("czy");
-    for (const nazwa of ["profiles", "pages", "page_fields", "page_rows", "blocks", "habits", "habit_checks", "sport_sessions", "learn_books", "learn_courses"]) {
+    for (const nazwa of ["profiles", "pages", "page_fields", "page_rows", "blocks", "habits", "habit_checks", "sport_sessions", "learn_books", "learn_courses", "projects", "project_tasks"]) {
       expect(tables[nazwa].eq, nazwa).toHaveBeenCalledWith("user_id", "u1");
     }
-    for (const nazwa of ["pages", "blocks", "habits", "sport_sessions", "page_rows", "learn_books", "learn_courses"]) {
+    for (const nazwa of ["pages", "blocks", "habits", "sport_sessions", "page_rows", "learn_books", "learn_courses", "projects", "project_tasks"]) {
       expect(tables[nazwa].limit, nazwa).toHaveBeenCalledWith(5);
     }
   });
@@ -163,14 +167,56 @@ describe("searchAll", () => {
     for (const t of [tables.learn_books, tables.learn_courses]) expect(t.is).toHaveBeenCalledWith("deleted_at", null);
   });
 
-  it("wiersze i tytuł dawnej strony Książek nie wychodzą", async () => {
+  it("Projekty: moduł z liczbą wszystkich, błąd licznika chowa tylko liczbę", async () => {
+    const modul = (meta: string) => ({ ok: true, groups: [{ title: "Moduły", items: [{ title: "Projekty", meta, href: "/projekty" }] }] });
+    loadProjectCount.mockResolvedValue(8);
+    expect(await searchAll("Projek")).toEqual(modul("8 projektów"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    loadProjectCount.mockRejectedValue(new Error("x"));
+    expect(await searchAll("projekty")).toEqual(modul("moduł"));
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+  });
+
+  it("Projekty: projekty i otwarte zadania żywych, niezakończonych projektów", async () => {
+    tables.projects = fakeTable({ data: [{ id: "p1", title: "rhytm v3", status: "wip", project_areas: { name: "Własne" } }] });
+    tables.project_tasks = fakeTable({ data: [{ id: "z1", title: "Makiety rhytm", projects: { id: "p2", title: "Portfolio" } }] });
+    expect(await searchAll("rhytm")).toEqual({
+      ok: true,
+      groups: [
+        {
+          title: "Projekty",
+          items: [
+            { title: "rhytm v3", meta: "Własne · W toku", href: "/projekty/p1" },
+            { title: "Makiety rhytm", meta: "zadanie · Portfolio", href: "/projekty/p2?zadanie=z1" },
+          ],
+        },
+      ],
+    });
+    for (const t of [tables.projects, tables.project_tasks]) expect(t.is).toHaveBeenCalledWith("deleted_at", null);
+    expect(tables.project_tasks.is).toHaveBeenCalledWith("projects.deleted_at", null);
+    expect(tables.project_tasks.neq.mock.calls).toEqual(expect.arrayContaining([["status", "done"], ["projects.status", "done"]]));
+  });
+
+  it("błąd odczytu Projektów idzie do logu, reszta wyników zostaje", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    tables.exercises = fakeTable({ data: [{ id: "c1", name: "Przysiad" }] });
+    tables.projects = fakeTable({ error: { message: "x" } });
+    tables.project_tasks = fakeTable({ error: { message: "x" } });
+    const wynik = await searchAll("przy");
+    expect(wynik.ok && wynik.groups.map((g) => g.title)).toEqual(["Sport"]);
+    expect(log).toHaveBeenCalledTimes(2);
+    log.mockRestore();
+  });
+
+  it.each([["books", "Książki"], ["projects", "Projekty"]])("wiersze i tytuł dawnej strony „%s” nie wychodzą", async (template_key, title) => {
     tables.page_fields = fakeTable({
-      data: [{ id: POLE, block_id: BLOK_TAB, page_blocks: { id: BLOK_TAB, page_id: STRONA, pages: { id: STRONA, title: "Książki", is_system: false, template_key: "books" } } }],
+      data: [{ id: POLE, block_id: BLOK_TAB, page_blocks: { id: BLOK_TAB, page_id: STRONA, pages: { id: STRONA, title, is_system: false, template_key } } }],
     });
     tables.page_rows = fakeTable({ data: [{ id: "r1", block_id: BLOK_TAB, t0: "Dune" }] });
     expect(await searchAll("dune")).toEqual({ ok: true, groups: [] });
     expect(tables.page_rows.select).not.toHaveBeenCalled();
-    expect(tables.pages.or).toHaveBeenCalledWith("template_key.is.null,template_key.neq.books");
+    expect(tables.pages.or).toHaveBeenCalledWith("template_key.is.null,template_key.not.in.(books,projects)");
   });
 
   it("gwiazdki są usuwane z frazy (PostgREST traktuje * jak %)", async () => {

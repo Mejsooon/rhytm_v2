@@ -134,6 +134,7 @@ describe("AppSidebar", () => {
       within(nav).getByRole("link", { name: "Pieniądze" }),
       within(nav).getByRole("link", { name: "Hasła" }),
       within(nav).getByRole("link", { name: "Nauka" }),
+      within(nav).getByRole("link", { name: "Projekty" }),
       within(nav).getByRole("link", { name: "Książki" }),
       within(nav).getByRole("button", { name: "Pomoc i opinie" }),
       within(nav).getByRole("link", { name: "Ustawienia" }),
@@ -152,6 +153,7 @@ describe("AppSidebar", () => {
     expect(within(nav).getByRole("link", { name: "Pieniądze" })).toHaveAttribute("href", "/pieniadze");
     expect(within(nav).getByRole("link", { name: "Hasła" })).toHaveAttribute("href", "/hasla");
     expect(within(nav).getByRole("link", { name: "Nauka" })).toHaveAttribute("href", "/nauka");
+    expect(within(nav).getByRole("link", { name: "Projekty" })).toHaveAttribute("href", "/projekty");
     expect(within(nav).getByRole("link", { name: "Ustawienia" })).toHaveAttribute("href", "/ustawienia/ogolne");
     expect(within(nav).getByRole("link", { name: "Kosz" })).toHaveAttribute("href", "/ustawienia/kosz");
   });
@@ -165,11 +167,12 @@ describe("AppSidebar", () => {
   });
 
   it("liczniki przy modułach; brak licznika, gdy go nie podano", () => {
-    render(<AppSidebar user={uzytkownik} counts={{ kalendarz: 4, nawyki: "3/5", hasla: 10, nauka: 5 }} />);
+    render(<AppSidebar user={uzytkownik} counts={{ kalendarz: 4, nawyki: "3/5", hasla: 10, nauka: 5, projekty: 8 }} />);
     expect(screen.getByRole("link", { name: "Kalendarz 4" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nawyki i sen 3/5" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Hasła 10" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nauka 5" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Projekty 8" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sport" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Pieniądze" })).toBeInTheDocument();
   });
@@ -231,11 +234,8 @@ describe("AppSidebar", () => {
     await user.click(plus);
     const menu = screen.getByRole("menu", { name: "Dostępne moduły" });
     const pozycje = within(menu).getAllByRole("menuitem");
-    expect(pozycje.map((p) => p.textContent)).toEqual([
-      "ProjektyProjekty z etapami, terminami i zadaniami",
-      "Strony WWWStrony klientów, domeny i odnowienia",
-    ]);
-    await user.click(pozycje[1]);
+    expect(pozycje.map((p) => p.textContent)).toEqual(["Strony WWWStrony klientów, domeny i odnowienia"]);
+    await user.click(pozycje[0]);
     expect(addModule).toHaveBeenCalledWith("websites");
     // W trakcie dodawania drugi wybór jest zablokowany (równoległe dodanie kończy się błędem zapisu)
     expect(plus).toBeDisabled();
@@ -250,7 +250,6 @@ describe("AppSidebar", () => {
       <AppSidebar
         user={uzytkownik}
         pages={[
-          strona("p", "Projekty", 1, { templateKey: "projects" }),
           strona("w", "Strony WWW", 2, { templateKey: "websites" }),
         ]}
       />,
@@ -753,7 +752,7 @@ describe("AppSidebar", () => {
         <AppSidebar
           user={uzytkownik}
           pages={[
-            strona("a", "Projekty", 0, { icon: "lucide:rocket" }),
+            strona("a", "Pomysły", 0, { icon: "lucide:rocket" }),
             strona("b", "Książki", 1, { icon: "lucide:book-open", favorite: true }),
             strona("h", "Ukryty", 2, { hidden: true }),
             strona("c", "", 3, { icon: "" }),
@@ -792,6 +791,7 @@ describe("AppSidebar", () => {
       ["Nawyki i sen", "/nawyki"],
       ["Hasła", "/hasla"],
       ["Nauka", "/nauka"],
+      ["Projekty", "/projekty"],
       ["Pieniądze", "/pieniadze"],
     ]) {
       const link = within(szyna).getByRole("link", { name: nazwa });
@@ -803,13 +803,14 @@ describe("AppSidebar", () => {
     poKolei(
       within(szyna).getByRole("link", { name: "Hasła" }),
       within(szyna).getByRole("link", { name: "Nauka" }),
+      within(szyna).getByRole("link", { name: "Projekty" }),
       within(szyna).getByRole("link", { name: "Pieniądze" }),
     );
     // Moduły w kolejności paska: ulubione najpierw; ukryte pominięte; pusty tytuł → „Bez tytułu”
     const moduly = within(szyna)
       .getAllByRole("link")
       .filter((l) => l.getAttribute("href")?.startsWith("/strony/"));
-    expect(moduly.map((l) => l.getAttribute("aria-label"))).toEqual(["Książki", "Projekty", "Bez tytułu"]);
+    expect(moduly.map((l) => l.getAttribute("aria-label"))).toEqual(["Książki", "Pomysły", "Bez tytułu"]);
     expect(moduly[0]).toHaveAttribute("aria-current", "page");
     expect(moduly[0]).toHaveClass("bg-black/5");
     expect(moduly[0].querySelector("[data-page-icon]")).toHaveAttribute("data-page-icon", "book-open");

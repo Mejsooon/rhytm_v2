@@ -27,8 +27,9 @@ import type { TaskRow } from "@/features/tasks/model";
 import type { OccStatus } from "@/features/today/status-model";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
-import type { CategoryRow } from "./load-calendar";
+import type { BlockProject, CategoryRow } from "./load-calendar";
 import type { Occurrence } from "./occurrences";
+import { projectDot } from "./project-field";
 import { recurrenceBadge } from "./recurrence-text";
 import { weekdayOf } from "./view-range";
 
@@ -93,6 +94,7 @@ export function BlockPopover({
   progress,
   onToggleHabit,
   category,
+  project,
   clock,
   status,
   applyOptimistic,
@@ -113,6 +115,7 @@ export function BlockPopover({
   // Zapis odhaczenia robi rodzic; qty = wpisana ilość nawyku ilościowego
   onToggleHabit: (item: HabitBlockItem, qty?: number) => void;
   category?: CategoryRow;
+  project?: BlockProject;
   clock: "24" | "12";
   // Status wystąpienia z buildTodayBlocks (ten sam co w siatce)
   status: OccStatus;
@@ -210,6 +213,7 @@ export function BlockPopover({
       occurrence_date: dataOryginalna,
       position: Number.MAX_SAFE_INTEGER,
       created_at: null,
+      project_task_id: null,
     };
     void applyOptimistic(
       (d) => ({ ...d, tasks: [...d.tasks, tymczasowe] }),
@@ -272,6 +276,17 @@ export function BlockPopover({
         <span className="text-[13px] leading-[18px] text-[#52525b] tabular-nums">
           {kiedy}
         </span>
+        {/* .prl */}
+        {project && (
+          <Link
+            href={`/projekty/${project.id}`}
+            aria-label={`Projekt: ${project.title}`}
+            className="mt-2 flex w-fit max-w-full items-center gap-2 rounded-[4px] text-[13px] leading-[18px] font-medium text-[#2f5239] underline-offset-[3px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18181b]"
+          >
+            <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: projectDot(project) }} />
+            <span className="min-w-0 break-words">{project.title} →</span>
+          </Link>
+        )}
         <div className="mt-2 flex flex-wrap gap-1.5">
           <Badge className={`h-6 gap-1.5 px-[9px] ${STATUS[status].klasa}`}>
             <span

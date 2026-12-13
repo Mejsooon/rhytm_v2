@@ -20,15 +20,17 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { NewCategory } from "@/features/categories/category-dialog";
+import type { ProjectOption } from "@/features/projects/load-projects";
 import type { StartInsight } from "@/features/today/insight-model";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
 import { changeOccurrence, createBlock } from "./actions";
 import { loadBlockInsight } from "./insight-actions";
-import type { CategoryRow } from "./load-calendar";
+import type { BlockProject, CalendarData, CategoryRow } from "./load-calendar";
 import { NewCategoryDialog } from "./new-category-dialog";
 import type { Recurrence } from "./occurrences";
+import { ProjectField } from "./project-field";
 import { describeRecurrence, repeatsText } from "./recurrence-text";
 import { ScopeDialog } from "./scope-dialog";
 import {
@@ -49,6 +51,8 @@ export type BlockDialogInitial = {
   recurrence: Recurrence | null;
   note: string;
   remind: boolean;
+  // Projekt, z którym okno się otwiera: obecny projekt bloku albo projekt z „Zaplanuj blok”
+  project?: BlockProject | null;
   // Tylko edycja: blok i ORYGINALNA data wystąpienia (blok mógł zostać przesunięty)
   blockId?: string;
   occurrenceDate?: IsoDate;
@@ -97,6 +101,7 @@ export function BlockDialog({
   mode,
   initial,
   categories,
+  projects,
   clock,
   weekStart,
   today,
@@ -108,6 +113,8 @@ export function BlockDialog({
   mode: "create" | "edit";
   initial: BlockDialogInitial;
   categories: CategoryRow[];
+  // Projekty w toku i planowane
+  projects: CalendarData["projects"];
   clock: "24" | "12";
   weekStart: "mon" | "sun";
   today: IsoDate;
@@ -123,6 +130,7 @@ export function BlockDialog({
   const [dzienOtwarty, setDzienOtwarty] = useState(false);
   const [title, setTitle] = useState(initial.title);
   const [categoryId, setCategoryId] = useState(initial.categoryId);
+  const [projekt, setProjekt] = useState<ProjectOption | null>(initial.project ?? null);
   const [date, setDate] = useState(initial.date);
   const [startMin, setStartMin] = useState(initial.startMin);
   const [endMin, setEndMin] = useState(initial.startMin + initial.durationMin);
@@ -177,6 +185,11 @@ export function BlockDialog({
     ...dodane.filter((d) => !categories.some((k) => k.id === d.id)),
   ];
 
+  // Obecny projekt bloku zostaje do wyboru, także wstrzymany albo zakończony
+  const projekty: ProjectOption[] =
+    initial.project && !projects.some((p) => p.id === initial.project?.id) ? [...projects, initial.project] : projects;
+  const zmienionyProjekt = projekt?.id !== initial.project?.id;
+
   // „czw. 19 lis” (rok tylko, gdy inny niż dzisiejszy)
   function dzienTekst(d: IsoDate): string {
     const rok = d.slice(0, 4) === today.slice(0, 4) ? "" : ` ${d.slice(0, 4)}`;
@@ -210,7 +223,7 @@ export function BlockDialog({
     !pending;
 
   // Edycja bloku cyklicznego: które pola zmieniono (wyjątek „tylko to wystąpienie” nie przechowuje
-  // kategorii, notatki, przypomnienia ani powtarzania)
+  // kategorii, projektu, notatki, przypomnienia ani powtarzania)
   const cykliczny = initial.recurrence !== null;
   const zmienionePowtarzanie =
     rep !== powtarzanie0 ||
@@ -218,6 +231,7 @@ export function BlockDialog({
     (rep === "custom" && [...dni].sort().join() !== [...dni0].sort().join());
   const seriaTylko =
     categoryId !== initial.categoryId ||
+    zmienionyProjekt ||
     note !== initial.note ||
     remind !== initial.remind ||
     zmienionePowtarzanie;
@@ -227,6 +241,8 @@ export function BlockDialog({
     const patch: BlockPatch = {};
     if (title.trim() !== initial.title) patch.title = title.trim();
     if (categoryId !== initial.categoryId) patch.categoryId = categoryId;
+    // Bez zmiany nie wysyłamy projektu, żeby zostało jego pochodzenie
+    if (zmienionyProjekt) patch.project = projekt && { id: projekt.id, origin: "calendar" };
     if (note !== initial.note) patch.note = note;
     if (remind !== initial.remind) patch.remind = remind;
     if (date !== initial.date) patch.date = date;
@@ -241,6 +257,7 @@ export function BlockDialog({
     const wstecz: BlockPatch = {};
     if (patch.title !== undefined) wstecz.title = initial.title;
     if (patch.categoryId !== undefined) wstecz.categoryId = initial.categoryId;
+    if (patch.project !== undefined) wstecz.project = initial.project ? { id: initial.project.id, origin: initial.project.origin } : null;
     if (patch.note !== undefined) wstecz.note = initial.note;
     if (patch.remind !== undefined) wstecz.remind = initial.remind;
     if (patch.date !== undefined) wstecz.date = initial.date;
@@ -340,6 +357,9 @@ export function BlockDialog({
         recurrence,
         note,
         remind,
+        project: projekt
+          ? { id: projekt.id, origin: !zmienionyProjekt && initial.project?.origin === "project" ? "project" : "calendar" }
+          : undefined,
       });
     } finally {
       zapisuje.current = false;
@@ -356,7 +376,7 @@ export function BlockDialog({
     toast(
       ukryta
         ? `Blok zapisany w ukrytej kategorii „${ukryta.name}”.`
-        : `Dodano „${title.trim()}” · ${dzienTekst(date)} ${godz(startMin)}${recurrence ? " · powtarza się" : ""}`,
+        : `Dodano „${title.trim()}” · ${dzienTekst(date)} ${godz(startMin)}${recurrence ? " · powtarza się" : ""}${projekt ? ` · ${projekt.title}` : ""}`,
       id
         ? {
             // Id jak przy edycji: późniejsza edycja zastępuje ten toast, przeciągnięcie i usunięcie go chowają
@@ -387,6 +407,7 @@ export function BlockDialog({
       categoryId !== initial.categoryId
         ? `kategoria: ${wybor.find((k) => k.id === categoryId)?.name ?? "bez kategorii"}`
         : null,
+      zmienionyProjekt ? (projekt ? `projekt: ${projekt.title}` : "bez projektu") : null,
     ].filter(Boolean);
     return (
       <ScopeDialog
@@ -394,9 +415,18 @@ export function BlockDialog({
         date={initial.occurrenceDate ?? initial.date}
         timeLabel={`${godz(initial.startMin)}–${godz(initial.startMin + initial.durationMin)}`}
         disableThis={
-          seriaTylko
-            ? "Kategoria, notatka i przypomnienie zmieniają się dla całej serii."
-            : undefined
+          zmienionyProjekt
+            ? "Kategoria, projekt, notatka i przypomnienie zmieniają się dla całej serii."
+            : seriaTylko
+              ? "Kategoria, notatka i przypomnienie zmieniają się dla całej serii."
+              : undefined
+        }
+        note={
+          !zmienionyProjekt
+            ? undefined
+            : projekt
+              ? "„Wszystkie wystąpienia” dolicza do projektu także minione, zrobione bloki."
+              : "„Wszystkie wystąpienia” odejmuje od projektu także minione bloki."
         }
         // Inny dzień: seria codzienna i dni robocze tylko „Tylko to”; inne serie „To i następne”
         // tylko na pierwszym wystąpieniu (zasady jak w planScopeChange)
@@ -506,6 +536,8 @@ export function BlockDialog({
               </Button>
             </div>
           </div>
+
+          <ProjectField options={projekty} value={projekt} onChange={setProjekt} />
 
           <div className="mb-0.5 flex items-end gap-2.5">
             <div className="flex min-w-0 flex-col gap-1.5">

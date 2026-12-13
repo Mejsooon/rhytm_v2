@@ -13,8 +13,9 @@ import {
   minutesNow,
 } from "@/features/calendar/load-calendar";
 import { loadCalendarSettings } from "@/features/calendar/settings";
+import { loadCalendarProjects } from "@/features/projects/load-calendar-projects";
 import { loadBlockHabits } from "@/features/habits/load-habits";
-import { parseCalendarParams, viewRange } from "@/features/calendar/view-range";
+import { addDays, parseCalendarParams, viewRange } from "@/features/calendar/view-range";
 import { createClient } from "@/lib/supabase/server";
 
 type Parametry = Promise<{
@@ -23,6 +24,7 @@ type Parametry = Promise<{
   nowy?: string;
   godzina?: string;
   tytul?: string;
+  projekt?: string | string[];
 }>;
 
 const GODZINA = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -59,27 +61,54 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
     profil.weekStart,
   );
   const zakres = tydzienLubWidok;
-  // Odnowienia subskrypcji i nawyki z bloków dokłada tylko ta strona; równolegle z kalendarzem
-  const [dane, odnowienia, terminy, nawyki] = await Promise.all([
+  const wczytaneProjekty = loadCalendarProjects(supabase, user.id, zakres.from);
+  // ?projekt=<id> („Zaplanuj blok” w projekcie). Kategorię zakłada albo odkrywa baza, zanim loadCalendar wczyta listę:
+  // Next zapamiętuje odczyty w jednym renderze. Powtórka przy odświeżeniu niczego nie zmienia.
+  const projekt = parametry.projekt ? (await wczytaneProjekty).projects.find((p) => p.id === parametry.projekt) : undefined;
+  const kategoria = projekt ? await supabase.rpc("project_category") : null;
+  if (kategoria?.error) console.error("Kalendarz: kategoria projektów", kategoria.error);
+  // Odnowienia subskrypcji, nawyki z bloków i projekty dokłada tylko ta strona; równolegle z kalendarzem
+  const [dane, odnowienia, terminy, nawyki, projekty, zapamietana] = await Promise.all([
     loadCalendar(supabase, user.id, zakres, profil, undefined, { zeStatusami: true }),
     loadRenewals(supabase, user.id, zakres),
     loadTerms(supabase, user.id, zakres),
     loadBlockHabits(supabase, user.id, zakres),
+    wczytaneProjekty,
+    kategoria?.error
+      ? supabase.from("project_settings").select("category_id").eq("user_id", user.id).maybeSingle()
+      : null,
   ]);
 
   // ?nowy=blok&data&godzina&tytul (np. z szybkiego dodawania na Dziś) → okno nowego bloku.
   // Dzień = `data` kalendarza (zła albo brak → dziś); zła albo brak godziny → najbliższa pełna
   // godzina (najpóźniej 23:00), jak „Nowy blok” na Dziś.
   const teraz = minutesNow(profil.timezone);
-  const nowyBlok =
-    parametry.nowy === "blok"
+  // ?projekt=<id> → to samo okno z projektem: jutro o tej godzinie, jak w makiecie. Nieznany albo niedostępny projekt →
+  // zwykły Kalendarz. Gdy baza nie podała kategorii: zapamiętana albo po nazwie.
+  const najblizszaGodzina = Math.min((Math.floor(teraz / 60) + 1) * 60, 23 * 60);
+  const nowyBlok = projekt
+    ? {
+        date: addDays(dzis, 1),
+        startMin: najblizszaGodzina,
+        title: projekt.title.slice(0, 120),
+        categoryId:
+          kategoria?.data ??
+          zapamietana?.data?.category_id ??
+          dane.categories
+            .filter((k) => k.name.trim().toLowerCase() === "projekty")
+            .sort((a, b) => Number(a.hidden) - Number(b.hidden) || a.position - b.position)
+            .at(0)?.id ??
+          null,
+        project: { ...projekt, origin: "project" as const },
+      }
+    : parametry.nowy === "blok"
       ? {
           date,
           startMin:
             parametry.godzina && GODZINA.test(parametry.godzina)
               ? Number(parametry.godzina.slice(0, 2)) * 60 +
                 Number(parametry.godzina.slice(3, 5))
-              : Math.min((Math.floor(teraz / 60) + 1) * 60, 23 * 60),
+              : najblizszaGodzina,
           title: (parametry.tytul ?? "").slice(0, 120),
         }
       : null;
@@ -90,7 +119,7 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
       date={date}
       today={dzis}
       nowMinutes={teraz}
-      data={{ ...dane, habits: nawyki }}
+      data={{ ...dane, ...projekty, habits: nawyki }}
       renewals={odnowienia}
       terms={terminy}
       newBlock={nowyBlok}

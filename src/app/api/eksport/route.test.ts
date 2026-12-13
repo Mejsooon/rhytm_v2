@@ -154,6 +154,13 @@ describe("GET /api/eksport", () => {
       "learn_lesson_log",
       "learn_course_blocks",
       "learn_terms",
+      "project_settings",
+      "project_areas",
+      "projects",
+      "project_milestones",
+      "project_tasks",
+      "project_blocks",
+      "project_log",
       "vaults",
       "push_subscriptions",
     ]);

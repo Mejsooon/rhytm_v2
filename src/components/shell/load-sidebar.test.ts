@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { loadCalendar, expandOccurrences, loadSubscriptions, loadLearnCount } = vi.hoisted(() => ({
+const { loadCalendar, expandOccurrences, loadSubscriptions, loadLearnCount, loadProjectCount } = vi.hoisted(() => ({
+  loadProjectCount: vi.fn(),
   loadLearnCount: vi.fn(),
   loadSubscriptions: vi.fn(),
   loadCalendar: vi.fn(),
@@ -13,6 +14,7 @@ vi.mock("@/features/calendar/occurrences", () => ({ expandOccurrences }));
 vi.mock("@/features/money/subscriptions", async (oryginal) => ({ ...(await oryginal<object>()), loadSubscriptions }));
 
 vi.mock("@/features/learn/load-learn", () => ({ loadLearnCount }));
+vi.mock("@/features/projects/load-projects", () => ({ loadProjectCount }));
 
 import { loadSidebar } from "./load-sidebar";
 
@@ -49,6 +51,7 @@ describe("loadSidebar", () => {
     expandOccurrences.mockReturnValue([]);
     loadSubscriptions.mockResolvedValue(null);
     loadLearnCount.mockResolvedValue(0);
+    loadProjectCount.mockResolvedValue(0);
   });
 
   it("nowe konto: bez liczników i bez przypiętych nawyków (zera ukryte)", async () => {
@@ -243,10 +246,17 @@ describe("loadSidebar", () => {
     expect((await loadSidebar(baza({}) as never, "u1", TERAZ)).counts).toEqual({ nauka: 5 });
   });
 
+  it("Projekty = wszystkie żywe projekty", async () => {
+    loadProjectCount.mockResolvedValue(8);
+    expect((await loadSidebar(baza({}) as never, "u1", TERAZ)).counts).toEqual({ projekty: 8 });
+  });
+
   it("błąd odczytu chowa tylko swój licznik", async () => {
     loadCalendar.mockRejectedValue(new Error("x"));
     loadSubscriptions.mockRejectedValue(new Error("x"));
     loadLearnCount.mockRejectedValue(new Error("x"));
+    loadProjectCount.mockRejectedValue(new Error("x"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { counts, pinned, habits } = await loadSidebar(
       baza({
         habits: fakeTable({ error: { message: "x" } }),
@@ -259,5 +269,7 @@ describe("loadSidebar", () => {
     expect(pinned).toEqual([]);
     // błąd odczytu to nie „brak nawyków”
     expect(habits).toBeNull();
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 });

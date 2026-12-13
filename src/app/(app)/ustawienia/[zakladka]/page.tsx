@@ -83,7 +83,7 @@ async function Ogolne() {
   const strefa = safeTimezone(profil?.timezone);
   // Liczba pozycji na przycisku kosza; błąd odczytu = przycisk bez liczby
   const kosz = await loadTrash();
-  const wKoszu = kosz.ok ? kosz.pages.length + kosz.rows.length + kosz.learn.length : 0;
+  const wKoszu = kosz.ok ? kosz.pages.length + kosz.rows.length + kosz.learn.length + kosz.projects.length : 0;
   const waluta = profil?.currency;
   return (
     <>
@@ -133,7 +133,7 @@ async function Ogolne() {
           <div>
             <CardTitle as="h2">Kosz</CardTitle>
             <CardDescription>
-              Usunięte strony, wiersze, książki i kursy znikają na dobre po 30 dniach.
+              Usunięte strony, wiersze, książki, kursy, projekty i zadania znikają na dobre po 30 dniach.
             </CardDescription>
           </div>
           <Button asChild>

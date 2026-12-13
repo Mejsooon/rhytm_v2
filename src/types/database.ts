@@ -1511,6 +1511,296 @@ export type Database = {
         };
         Relationships: [];
       };
+      project_areas: {
+        Row: {
+          id: string;
+          name: string;
+          position: number;
+          user_id: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          position?: number;
+          user_id?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          position?: number;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      project_blocks: {
+        Row: {
+          block_id: string;
+          origin: string;
+          project_id: string;
+          user_id: string;
+        };
+        Insert: {
+          block_id: string;
+          origin: string;
+          project_id: string;
+          user_id?: string;
+        };
+        Update: {
+          block_id?: string;
+          origin?: string;
+          project_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "project_blocks_block_id_fkey";
+            columns: ["block_id"];
+            isOneToOne: true;
+            referencedRelation: "blocks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_blocks_project_id_user_id_fkey";
+            columns: ["project_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      project_log: {
+        Row: {
+          created_at: string;
+          day: string;
+          id: string;
+          project_id: string;
+          text: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          day: string;
+          id?: string;
+          project_id: string;
+          text: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          day?: string;
+          id?: string;
+          project_id?: string;
+          text?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "project_log_project_id_user_id_fkey";
+            columns: ["project_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      project_milestones: {
+        Row: {
+          end_on: string | null;
+          id: string;
+          name: string;
+          position: number;
+          project_id: string;
+          start_on: string | null;
+          user_id: string;
+        };
+        Insert: {
+          end_on?: string | null;
+          id?: string;
+          name: string;
+          position?: number;
+          project_id: string;
+          start_on?: string | null;
+          user_id?: string;
+        };
+        Update: {
+          end_on?: string | null;
+          id?: string;
+          name?: string;
+          position?: number;
+          project_id?: string;
+          start_on?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "project_milestones_project_id_user_id_fkey";
+            columns: ["project_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      project_settings: {
+        Row: {
+          category_id: string | null;
+          user_id: string;
+        };
+        Insert: {
+          category_id?: string | null;
+          user_id?: string;
+        };
+        Update: {
+          category_id?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "project_settings_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      project_tasks: {
+        Row: {
+          created_at: string;
+          deleted_at: string | null;
+          done_on: string | null;
+          due_on: string | null;
+          id: string;
+          milestone_id: string | null;
+          note: string;
+          priority: string;
+          project_id: string;
+          status: string;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          deleted_at?: string | null;
+          done_on?: string | null;
+          due_on?: string | null;
+          id?: string;
+          milestone_id?: string | null;
+          note?: string;
+          priority?: string;
+          project_id: string;
+          status?: string;
+          title: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          deleted_at?: string | null;
+          done_on?: string | null;
+          due_on?: string | null;
+          id?: string;
+          milestone_id?: string | null;
+          note?: string;
+          priority?: string;
+          project_id?: string;
+          status?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "project_tasks_milestone_id_user_id_fkey";
+            columns: ["milestone_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "project_milestones";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "project_tasks_project_id_user_id_fkey";
+            columns: ["project_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      projects: {
+        Row: {
+          area_id: string;
+          block_plan: Json | null;
+          color: number;
+          created_at: string;
+          deleted_at: string | null;
+          description: string;
+          due_on: string | null;
+          finished_on: string | null;
+          id: string;
+          plan_history: Json;
+          plan_hours: number;
+          repo: string;
+          resumed_on: string | null;
+          source_row_id: string | null;
+          start_on: string | null;
+          status: string;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          area_id: string;
+          block_plan?: Json | null;
+          color?: number;
+          created_at?: string;
+          deleted_at?: string | null;
+          description?: string;
+          due_on?: string | null;
+          finished_on?: string | null;
+          id?: string;
+          plan_history?: Json;
+          plan_hours?: number;
+          repo?: string;
+          resumed_on?: string | null;
+          source_row_id?: string | null;
+          start_on?: string | null;
+          status: string;
+          title: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          area_id?: string;
+          block_plan?: Json | null;
+          color?: number;
+          created_at?: string;
+          deleted_at?: string | null;
+          description?: string;
+          due_on?: string | null;
+          finished_on?: string | null;
+          id?: string;
+          plan_history?: Json;
+          plan_hours?: number;
+          repo?: string;
+          resumed_on?: string | null;
+          source_row_id?: string | null;
+          start_on?: string | null;
+          status?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "projects_area_id_user_id_fkey";
+            columns: ["area_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "project_areas";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
       push_log: {
         Row: {
           for_date: string;
@@ -1785,6 +2075,7 @@ export type Database = {
           id: string;
           occurrence_date: string;
           position: number;
+          project_task_id: string | null;
           title: string;
           user_id: string;
         };
@@ -1797,6 +2088,7 @@ export type Database = {
           id?: string;
           occurrence_date: string;
           position?: number;
+          project_task_id?: string | null;
           title: string;
           user_id: string;
         };
@@ -1809,6 +2101,7 @@ export type Database = {
           id?: string;
           occurrence_date?: string;
           position?: number;
+          project_task_id?: string | null;
           title?: string;
           user_id?: string;
         };
@@ -1818,6 +2111,13 @@ export type Database = {
             columns: ["block_id"];
             isOneToOne: false;
             referencedRelation: "blocks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "tasks_project_task_id_fkey";
+            columns: ["project_task_id"];
+            isOneToOne: false;
+            referencedRelation: "project_tasks";
             referencedColumns: ["id"];
           },
         ];
@@ -1951,6 +2251,10 @@ export type Database = {
         };
         Returns: boolean;
       };
+      block_snapshot: {
+        Args: { p_block: string };
+        Returns: Json | null;
+      };
       change_field_type: {
         Args: {
           p_config: Json;
@@ -2005,9 +2309,22 @@ export type Database = {
         };
         Returns: string[];
       };
+      delete_project_area: {
+        Args: { p_id: string; p_to: string | null };
+        Returns: Json;
+      };
       dispatch_notifications: {
         Args: Record<PropertyKey, never>;
         Returns: number;
+      };
+      end_future_blocks: {
+        Args: {
+          p_after?: string | null;
+          p_blocks: string[];
+          p_keep_foreign?: boolean;
+          p_now: string;
+        };
+        Returns: Json;
       };
       end_learn_blocks: {
         Args: { p_course: string; p_now: string };
@@ -2020,6 +2337,10 @@ export type Database = {
       ensure_money: {
         Args: { p_month: string };
         Returns: undefined;
+      };
+      ensure_projects: {
+        Args: { p_areas: string[]; p_projects: Json };
+        Returns: boolean;
       };
       ensure_subscriptions_page: {
         Args: { p_blocks: Json };
@@ -2075,6 +2396,18 @@ export type Database = {
         };
         Returns: undefined;
       };
+      project_category: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      project_now: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      project_today: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       purge_deleted_accounts: {
         Args: Record<PropertyKey, never>;
         Returns: number;
@@ -2104,6 +2437,10 @@ export type Database = {
       };
       reorder_pages: {
         Args: { p_ids: string[] };
+        Returns: undefined;
+      };
+      restore_blocks: {
+        Args: { p_items: Json };
         Returns: undefined;
       };
       restore_money_category: {
@@ -2165,6 +2502,14 @@ export type Database = {
         };
         Returns: string;
       };
+      save_project: {
+        Args: {
+          p_change: Json;
+          p_expected: string | null;
+          p_id: string | null;
+        };
+        Returns: Json;
+      };
       save_push_subscription: {
         Args: {
           p_auth: string;
@@ -2173,6 +2518,14 @@ export type Database = {
           p_p256dh: string;
         };
         Returns: string;
+      };
+      set_block_project: {
+        Args: {
+          p_block: string;
+          p_origin: string | null;
+          p_project: string | null;
+        };
+        Returns: undefined;
       };
       split_block_series: {
         Args: {
@@ -2186,6 +2539,10 @@ export type Database = {
       start_learn_blocks: {
         Args: { p_blocks: Json; p_course: string };
         Returns: string;
+      };
+      undo_delete_project_area: {
+        Args: { p_undo: Json };
+        Returns: undefined;
       };
       undo_learn_course: {
         Args: { p_undo: Json };
@@ -2207,6 +2564,10 @@ export type Database = {
           p_row: string;
           p_values: Json;
         };
+        Returns: undefined;
+      };
+      undo_project: {
+        Args: { p_undo: Json };
         Returns: undefined;
       };
       verify_my_password: {

@@ -15,9 +15,9 @@ import type { Scope } from "./scope";
 import { weekdayOf } from "./view-range";
 
 // .opt / .rd z CMCalendar (jak w MoveDialog): karta-opcja, zaznaczona = zielona ramka i tło
-const OPT =
+export const OPT =
   "flex w-full cursor-pointer items-start gap-3 rounded-[8px] border border-black/[.07] bg-white px-3.5 py-3 text-left text-foreground hover:border-[#c4c4cc] has-focus-visible:shadow-focus has-disabled:cursor-not-allowed has-disabled:opacity-[.64] has-data-[state=checked]:border-[#18181b]";
-const RD =
+export const RD =
   "mt-0.5 size-4 border-[1.5px] border-[#a1a1aa] bg-white shadow-none focus-visible:ring-0 disabled:opacity-100 data-[state=checked]:border-[5px] data-[state=checked]:border-[#3f7350] [&_svg]:hidden";
 const DNI_WEB = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
 const MIESIACE = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
@@ -30,6 +30,7 @@ export function ScopeDialog({
   disableThis,
   disableFollowing,
   disableAll,
+  note,
   error,
   pending = false,
   onPick,
@@ -50,6 +51,8 @@ export function ScopeDialog({
   // Powód, dla którego „Wszystkie wystąpienia” jest niedostępne (zmiana dnia serii codziennej
   // albo dni roboczych)
   disableAll?: string;
+  // Dodatkowa podpowiedź o skutku zmiany (np. projekt dolicza minione bloki)
+  note?: string;
   error?: string;
   pending?: boolean;
   onPick: (scope: Scope) => void;
@@ -147,6 +150,7 @@ export function ScopeDialog({
               {p}
             </p>
           ))}
+          {note && <span className="text-xs text-[#52525b]">{note}</span>}
           {/* Makieta obiecuje, że zadania nie przepadają; akcje je usuwają, więc zostaje prawdziwy opis */}
           <span className="text-xs text-[#52525b]">
             {intent === "delete"

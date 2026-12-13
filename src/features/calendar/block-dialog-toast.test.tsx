@@ -31,6 +31,7 @@ function Okno({ klucz }: { klucz: string }) {
       mode="edit"
       initial={CYKLICZNY}
       categories={[]}
+      projects={[]}
       clock="24"
       weekStart="mon"
       today="2026-11-17"

@@ -121,7 +121,7 @@ describe("nowy kurs", () => {
       p_log: null,
       p_blocks: null,
     });
-    for (const adres of ["/nauka", "/nauka/kursy", "/kalendarz", "/dzis"]) expect(revalidatePath).toHaveBeenCalledWith(adres);
+    for (const adres of ["/nauka", "/nauka/kursy", "/kalendarz", "/dzis", "/projekty"]) expect(revalidatePath).toHaveBeenCalledWith(adres);
   });
 
   it("w trakcie zakłada bloki od najbliższego dnia, dziś tylko przed godziną", async () => {

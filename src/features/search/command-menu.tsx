@@ -35,6 +35,7 @@ const ZAKRESY: [string, string][] = [
   ["sport", "Sport"],
   ["hab", "Nawyki"],
   ["learn", "Nauka"],
+  ["proj", "Projekty"],
   ["mod", "Moduły"],
 ];
 // Nazwa grupy, znak i kolory ikony wg CMPanelCmd
@@ -44,6 +45,7 @@ const GRUPY: Record<Zakres, [string, string, string]> = {
   sport: ["Sport", "S", "bg-[#fff1e8] text-[#9a3412]"],
   hab: ["Nawyki", "✓", "bg-[#ecf5ee] text-[#2f5239]"],
   learn: ["Nauka", "N", "bg-[#fdf6dc] text-[#7a5a06]"],
+  proj: ["Projekty", "P", "bg-[#f4f4f5] text-[#3f3f46]"],
   mod: ["Moduły", "", "bg-[#f3effe] text-[#5b21b6]"],
 };
 // Grupy searchAll → zakresy okna
@@ -52,6 +54,7 @@ const ZAKRES_WYNIKU: Record<SearchGroup["title"], Zakres> = {
   Sport: "sport",
   "Nawyki i sen": "hab",
   Nauka: "learn",
+  Projekty: "proj",
   Moduły: "mod",
   "Wiersze stron": "mod",
 };
@@ -172,10 +175,10 @@ function Wyniki({ zakresStartowy, zamknij }: { zakresStartowy: string; zamknij: 
     przyciete.length >= MIN_ZNAKOW
       ? (aktualny?.grupy ?? []).flatMap((g) => g.items.map((it) => ({ ...it, zakres: ZAKRES_WYNIKU[g.title] })))
       : kontekst.flatMap((g) => g.items.map((it) => ({ ...it, zakres: g.scope }))).filter(pasuje);
-  // Kolejność grup jak w makiecie: akcje, Kalendarz, Sport, Nawyki, Nauka, Moduły
+  // Kolejność grup jak w makiecie: akcje, Kalendarz, Sport, Nawyki, Nauka, Projekty, Moduły
   const wszystkie: Pozycja[] = [
     ...stale.filter(pasuje),
-    ...(["cal", "sport", "hab", "learn", "mod"] as const).flatMap((z) => dane.filter((p) => p.zakres === z)),
+    ...(["cal", "sport", "hab", "learn", "proj", "mod"] as const).flatMap((z) => dane.filter((p) => p.zakres === z)),
   ];
   const wZakresie = (klucz: string) =>
     wszystkie.filter((p) => klucz === "all" || p.zakres === klucz || p.zakres === "act");

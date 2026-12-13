@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { getUser, from, loadCalendar, loadCalendarProfile, loadSubscriptions, loadLearnCount } = vi.hoisted(() => ({
+const { getUser, from, loadCalendar, loadCalendarProfile, loadSubscriptions, loadLearnCount, loadProjectCount } = vi.hoisted(() => ({
+  loadProjectCount: vi.fn(),
   loadLearnCount: vi.fn(),
   getUser: vi.fn(),
   from: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("@/features/calendar/load-calendar", () => ({ loadCalendar, loadCalendar
 vi.mock("@/features/money/subscriptions", async (oryginal) => ({ ...(await oryginal<object>()), loadSubscriptions }));
 
 vi.mock("@/features/learn/load-learn", () => ({ loadLearnCount }));
+vi.mock("@/features/projects/load-projects", () => ({ loadProjectCount }));
 
 import { loadSearchContext } from "./context-actions";
 
@@ -39,6 +41,7 @@ beforeEach(() => {
   loadCalendar.mockResolvedValue({ blocks: [], exceptions: [], tasks: [], categories: [], sport: [], profile: {} });
   loadSubscriptions.mockResolvedValue(null);
   loadLearnCount.mockResolvedValue(0);
+  loadProjectCount.mockResolvedValue(0);
   tables = {
     habits: fakeTable({ data: [] }),
     habit_schedules: fakeTable({ data: [] }),
@@ -47,11 +50,14 @@ beforeEach(() => {
     pages: fakeTable({ data: [] }),
     learn_books: fakeTable({ data: [] }),
     learn_courses: fakeTable({ data: [] }),
+    projects: fakeTable({ data: [] }),
+    project_tasks: fakeTable({ data: [] }),
   };
   from.mockImplementation((nazwa: string) => tables[nazwa]);
 });
 
 const NAUKA = { title: "Nauka", meta: "moduł", href: "/nauka" };
+const PROJEKTY = { title: "Projekty", meta: "moduł", href: "/projekty" };
 
 describe("loadSearchContext", () => {
   it("bez zalogowania: ok false", async () => {
@@ -89,23 +95,24 @@ describe("loadSearchContext", () => {
     expect(wynik.groups.find((g) => g.scope === "mod")?.items).toEqual([
       { title: "Pieniądze", meta: "2 aktywne subskrypcje · 63,00 € / mies.", href: "/pieniadze" },
       { title: "Netflix", meta: "Subskrypcje · 43,00 € · odnowienie jutro", href: "/pieniadze/subskrypcje" },
-      { title: "Nauka", meta: "moduł", href: "/nauka" },
+      NAUKA,
+      PROJEKTY,
     ]);
   });
 
   it("Pieniądze bez aktywnych subskrypcji i przed pierwszym wejściem: sam moduł, bez sumy", async () => {
-    const modul = [{ scope: "mod", title: "Moduły", items: [{ title: "Pieniądze", meta: "moduł", href: "/pieniadze" }, NAUKA] }];
+    const modul = [{ scope: "mod", title: "Moduły", items: [{ title: "Pieniądze", meta: "moduł", href: "/pieniadze" }, NAUKA, PROJEKTY] }];
     expect(await loadSearchContext()).toEqual({ ok: true, groups: modul });
     loadSubscriptions.mockResolvedValue({ hidden: false, subs: [{ name: "A", active: false, price: 100, cycle: "month", next: "2026-11-27", days: 1 }] });
     expect(await loadSearchContext()).toEqual({ ok: true, groups: modul });
   });
 
   it("ukryty moduł i błąd odczytu: bez pozycji Subskrypcji, reszta działa", async () => {
-    const samaNauka = [{ scope: "mod", title: "Moduły", items: [NAUKA] }];
+    const bezPieniedzy = [{ scope: "mod", title: "Moduły", items: [NAUKA, PROJEKTY] }];
     loadSubscriptions.mockResolvedValue({ hidden: true, subs: [{ name: "A", active: true, price: 100, cycle: "month", next: "2026-11-27", days: 1 }] });
-    expect(await loadSearchContext()).toEqual({ ok: true, groups: samaNauka });
+    expect(await loadSearchContext()).toEqual({ ok: true, groups: bezPieniedzy });
     loadSubscriptions.mockRejectedValue(new Error("x"));
-    expect(await loadSearchContext()).toEqual({ ok: true, groups: samaNauka });
+    expect(await loadSearchContext()).toEqual({ ok: true, groups: bezPieniedzy });
   });
 
   it("Nauka: liczba w toku przy module oraz czytane książki i kursy w trakcie; błąd nie psuje reszty", async () => {
@@ -126,14 +133,43 @@ describe("loadSearchContext", () => {
     loadLearnCount.mockRejectedValue(new Error("x"));
     tables.learn_books = fakeTable({ error: { message: "x" } });
     tables.learn_courses = fakeTable({ error: { message: "x" } });
-    expect(await loadSearchContext()).toMatchObject({ ok: true, groups: [{ items: [{ title: "Pieniądze" }, NAUKA] }] });
+    expect(await loadSearchContext()).toMatchObject({ ok: true, groups: [{ items: [{ title: "Pieniądze" }, NAUKA, PROJEKTY] }] });
   });
 
-  it("hasła i dawna strona Książek nie trafiają do kontekstu", async () => {
+  it("Projekty: liczba wszystkich przy module oraz projekty w toku i ich najbliższe otwarte zadania; błąd nie psuje reszty", async () => {
+    loadProjectCount.mockResolvedValue(3);
+    tables.projects = fakeTable({ data: [{ id: "p1", title: "rhytm v3", project_areas: { name: "Własne" } }] });
+    tables.project_tasks = fakeTable({ data: [{ id: "z1", title: "Makiety", projects: { id: "p1", title: "rhytm v3" } }] });
+    const wynik = await loadSearchContext();
+    if (!wynik.ok) throw new Error(wynik.message);
+    expect(wynik.groups.find((g) => g.scope === "mod")?.items.at(-1)).toEqual({ title: "Projekty", meta: "3 projekty", href: "/projekty" });
+    expect(wynik.groups.find((g) => g.scope === "proj")).toEqual({
+      scope: "proj",
+      title: "Projekty",
+      items: [
+        { title: "rhytm v3", meta: "Własne · W toku", href: "/projekty/p1" },
+        { title: "Makiety", meta: "zadanie · rhytm v3", href: "/projekty/p1?zadanie=z1" },
+      ],
+    });
+    expect(tables.project_tasks.neq).toHaveBeenCalledWith("status", "done");
+    expect(tables.project_tasks.is.mock.calls).toEqual(expect.arrayContaining([["deleted_at", null], ["projects.deleted_at", null]]));
+    expect(tables.project_tasks.eq).toHaveBeenCalledWith("projects.status", "wip");
+
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    loadProjectCount.mockRejectedValue(new Error("x"));
+    tables.projects = fakeTable({ error: { message: "x" } });
+    tables.project_tasks = fakeTable({ error: { message: "x" } });
+    expect(await loadSearchContext()).toMatchObject({ ok: true, groups: [{ items: [{ title: "Pieniądze" }, NAUKA, PROJEKTY] }] });
+    expect(log).toHaveBeenCalledTimes(3);
+    log.mockRestore();
+  });
+
+  it("hasła i dawne strony Książek i Projektów nie trafiają do kontekstu", async () => {
     tables.pages = fakeTable({
       data: [
-        { id: "p1", title: "Projekty", is_system: false, template_key: null, page_blocks: [{ page_rows: [{ count: 11 }] }] },
+        { id: "p1", title: "Filmy", is_system: false, template_key: null, page_blocks: [{ page_rows: [{ count: 11 }] }] },
         { id: "p3", title: "Moje książki", is_system: false, template_key: "books", page_blocks: [{ page_rows: [{ count: 4 }] }] },
+        { id: "p4", title: "Moje projekty", is_system: false, template_key: "projects", page_blocks: [{ page_rows: [{ count: 4 }] }] },
         // Gdyby baza zwróciła stronę systemową Hasła, i tak jej nie pokazujemy
         { id: "p2", title: "Hasła", is_system: true, template_key: "passwords", page_blocks: [{ page_rows: [{ count: 3 }] }] },
       ],
@@ -144,7 +180,8 @@ describe("loadSearchContext", () => {
     expect(wynik.groups.find((g) => g.scope === "mod")?.items).toEqual([
       { title: "Pieniądze", meta: "moduł", href: "/pieniadze" },
       NAUKA,
-      { title: "Projekty", meta: "11 pozycji", href: "/strony/p1" },
+      PROJEKTY,
+      { title: "Filmy", meta: "11 pozycji", href: "/strony/p1" },
     ]);
     expect(JSON.stringify(wynik)).not.toContain("Hasła");
   });

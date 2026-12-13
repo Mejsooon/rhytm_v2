@@ -959,6 +959,25 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .pvc .pill{margin-left:auto}
 .up-n span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sx-col .sx-ft{white-space:nowrap}
+.chipb[aria-pressed="true"]:hover,.chipb[aria-checked="true"]:hover{background:#18181b;color:#fff}
+/* obszary: formularz nazwy i lista (jak gatunki w Książkach) */
+.chipb.nw{border-style:dashed;color:#52525b;box-shadow:none}
+.gf{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--bd);border-radius:8px;background:#fafaf8}
+.gf .inp{background:#fff}
+.gf-f{display:flex;justify-content:flex-end;gap:8px}
+/* termin bloków projektu: dni i godzina, długość wynika z planu */
+.bt{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--bd);border-radius:8px}
+.bt-r{display:flex;flex-wrap:wrap;gap:16px}
+.bt .dy{display:flex;gap:6px}
+.bt .dy .chipb{width:40px;justify-content:center;padding:0}
+.bt .tm{width:84px}
+.bt-s{margin:0;font-size:13px;line-height:20px;font-weight:500}
+.bt-w{margin:0;font-size:12px;line-height:18px;color:#7a5a06}
+.pj-dn{display:flex;flex-direction:column;gap:8px;padding:12px 24px 14px;border-top:1px solid var(--bd)}
+.pj-dn>div{display:flex;align-items:baseline;gap:10px}
+.pj-dn .sm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pj-dn .num{font-family:var(--mono)}
+.pj-dn b{font-size:12.5px;font-weight:500}
 
 /* ===== Projekty / strona projektu w stylu przyrządu (Rhytm Data Design) ===== */
 .sx-mh{position:relative;z-index:45}
@@ -1048,6 +1067,10 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .pj-blk{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:4px;background:#f3f7f4;color:#2f5239;font-size:12px;white-space:nowrap;overflow:hidden}
 .pj-tc.dn .nm{color:#8a8a86;text-decoration:line-through}
 .pj-tc.dn .nm:hover{text-decoration:line-through}
+/* pominięte: otwarte zadanie w zakończonym projekcie */
+.pj-tc.sk{background:#fafafa;box-shadow:none}
+.pj-tc.sk .nm,tr.sk .nm{color:#71717a}
+.pj-tc.sk .pj-pr,tr.sk .pj-pr{opacity:.5}
 .pj-tc .menu{width:200px}
 .pj-add{display:flex;align-items:center;gap:6px;height:32px;padding:0 8px;border:0;border-radius:6px;background:transparent;font:inherit;font-size:13px;color:#52525b;cursor:pointer}
 .pj-add:hover{background:rgba(0,0,0,.04);color:#18181b}
@@ -1126,6 +1149,8 @@ a{color:#2f5239}a:hover{color:#1f3a28}
 .pj-msr .inp{height:32px;font-size:13px}
 .pj-msr .btn.ic{width:32px;height:32px}
 .pj-st.no{background:#f4f4f5;color:#52525b}
+.pj-st.new{background:#eef2fd;color:#2643a8}
+.sx-rov b.c-new,.sx-rod.c-new{color:#2643a8}
 .sx-rov b.c-no,.sx-rod.c-no{color:#52525b}
 .sx-rov b.txt.lg2{font-size:23px}
 
@@ -1184,6 +1209,7 @@ a{color:#2f5239}a:hover{color:#1f3a28}
         <div class="acts">
           <span class="pj-tw"><span class="{{K.badgeC}}" tabindex="0" aria-describedby="kd-tip"><i></i>{{K.badge}}</span><span class="ro-tip" role="tooltip" id="kd-tip"><b>Kondycja</b><sc-for list="{{K.tRows}}" as="x" hint-placeholder-count="3"><span class="tt"><span>{{x.k}}</span><em>{{x.v}}</em></span></sc-for><sc-if value="{{K.tNote}}" hint-placeholder-val="{{true}}"><span class="ro-tn">{{K.tNote}}</span></sc-if></span></span>
           <a href="CMProjects.dc.html" class="btn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>Portfel</a>
+          <sc-if value="{{canEnd}}" hint-placeholder-val="{{false}}"><button type="button" class="btn p" onClick="{{endNow}}">Zakończ projekt</button></sc-if>
           <button type="button" class="btn" onClick="{{openEdit}}" aria-haspopup="dialog"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg>Edytuj</button>
         </div>
       </div>
@@ -1280,18 +1306,20 @@ a{color:#2f5239}a:hover{color:#1f3a28}
           <!-- Czas z Kalendarza: 6 tygodni, wykonanie vs plan -->
           <section class="sx-pn rise" style="animation-delay: 100ms" aria-labelledby="cz-t">
             <div class="sx-ph"><span class="sx-kk" id="cz-t">:: 04 · <b>Czas z Kalendarza</b></span><span class="sx-kk">6 tyg.</span></div>
-            <div class="pj-wv"><b>6:30</b><small>/ {{P.plan}} h w tym tygodniu</small><span class="{{wkPc}}">{{wkPct}}</span></div>
-            <div class="pj-wk" role="img" aria-label="Czas pracy w 6 tygodniach: 0, 0, 1:30, 7:00, 9:30, 6:30; plan w tym tygodniu {{P.plan}} h">
+            <div class="pj-wv"><b>{{wkH}}</b><small>/ {{P.plan}} h w tym tygodniu</small><span class="{{wkPc}}">{{wkPct}}</span></div>
+            <div class="pj-wk" role="img" aria-label="Czas pracy w 6 tygodniach: 0, 0, 1:30, 7:00, 9:30, {{wkH}}; plan w tym tygodniu {{P.plan}} h">
               <sc-for list="{{wk}}" as="w" hint-placeholder-count="6"><div class="{{w.c}}"><span class="pj-wt"><sc-if value="{{w.hasPlan}}" hint-placeholder-val="{{true}}"><u style="{{w.planS}}"></u></sc-if><i class="{{w.bc}}" style="{{w.barS}}"></i><em style="{{w.vS}}">{{w.v}}</em></span><span>{{w.l}}</span></div></sc-for>
             </div>
             <div class="sx-lg pj-lg"><span><i class="d"></i>wykonanie</span><span><i class="l"></i>przed planem</span><span><i class="g"></i>plan {{P.plan}} h</span></div>
-            <p class="sx-ft">6 tyg. · <b>24:30</b> · plan od 02.11<a href="CMCalendar.dc.html" class="lnk">Kalendarz →</a></p>
+            <p class="sx-ft">6 tyg. · <b>{{wk6}}</b> · plan od 02.11<a href="CMCalendar.dc.html" class="lnk">Kalendarz →</a></p>
           </section>
           <!-- Najbliższe bloki z datą w kwadracie -->
           <section class="sx-pn rise" style="animation-delay: 140ms" aria-labelledby="bl-t">
-            <div class="sx-ph"><span class="sx-kk" id="bl-t">:: 05 · <b>Najbliższe bloki</b></span><span class="sx-kk num">{{blN}}</span></div>
+            <div class="sx-ph"><span class="sx-kk" id="bl-t">:: 05 · <b>Bloki projektu</b></span><span class="sx-kk num">{{blN}}</span></div>
             <ol class="up pj-up"><sc-for list="{{blocks}}" as="b" hint-placeholder-count="3"><li class="{{b.c}}"><span class="up-d"><em>{{b.mm}}</em><b>{{b.dd}}</b></span><span class="up-n"><b class="sm">{{b.t}}</b><span class="xs mut">{{b.s}}</span></span><span class="{{b.pc}}">{{b.h}}</span></li></sc-for></ol>
-            <sc-if value="{{noBlk}}" hint-placeholder-val="{{false}}"><p class="sm mut" style="margin: 0; padding: 12px 24px 16px">Brak zaplanowanych bloków. Zaplanuj blok w oknie zadania.</p></sc-if>
+            <sc-if value="{{noBlk}}" hint-placeholder-val="{{false}}"><p class="sm mut" style="margin: 0; padding: 12px 24px 16px">Brak zaplanowanych bloków.</p></sc-if>
+            <div class="pj-dn"><span class="sx-kk">Zrobione w tym tygodniu</span><sc-for list="{{blDone}}" as="b" hint-placeholder-count="1"><div><span class="sm">{{b.t}}</span><span class="xs mut num">{{b.s}}</span><b class="num">{{b.h}}</b></div></sc-for></div>
+            <p class="sx-ft">liczą się zrobione<a href="CMCalendar.dc.html#projekt=v3" class="lnk">Zaplanuj blok</a></p>
           </section>
           <!-- Kondycja: wyjaśnienie reguły + spalanie zadań -->
           <section class="sx-pn rise" style="animation-delay: 180ms" aria-labelledby="kd-t">
@@ -1345,10 +1373,22 @@ a{color:#2f5239}a:hover{color:#1f3a28}
       <div class="dlg-b">
         <label class="fld"><span class="lbl">Nazwa</span><input class="inp" placeholder="np. rhytm v3" aria-label="Nazwa projektu" value="{{E.n}}" aria-invalid="{{E.nInv}}" onInput="{{E.onN}}"><sc-if value="{{E.nErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz nazwę projektu.</span></sc-if></label>
         <div class="frow2">
-          <div class="fld"><span class="lbl">Obszar</span><div class="seg" role="radiogroup" aria-label="Obszar"><sc-for list="{{E.areas}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{o.on}}" aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.t}}</button></sc-for></div></div>
+          <div class="fld"><span class="lbl">Obszar</span><div class="chips" role="radiogroup" aria-label="Obszar"><sc-for list="{{E.areas}}" as="o" hint-placeholder-count="4"><button type="button" class="chipb" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}">{{o.t}}</button></sc-for><button type="button" class="chipb nw" onClick="{{E.newAr}}">+ Nowy</button></div><sc-if value="{{E.afOn}}" hint-placeholder-val="{{false}}"><div class="gf"><label class="fld"><span class="lbl">{{E.A.title}}</span><input class="inp" id="ar-n" maxlength="30" placeholder="np. Wolontariat" value="{{E.A.n}}" aria-invalid="{{E.A.inv}}" onInput="{{E.A.onN}}" onChange="{{E.A.onN}}" onKeyDown="{{E.A.key}}"><sc-if value="{{E.A.err}}" hint-placeholder-val="{{false}}"><span class="ferr">{{E.A.err}}</span></sc-if></label><div class="gf-f"><button type="button" class="btn s" onClick="{{E.A.stop}}">Anuluj</button><button type="button" class="btn s p" onClick="{{E.A.save}}">{{E.A.saveT}}</button></div></div></sc-if></div>
           <div class="fld"><span class="lbl">Plan czasu</span><span class="stp pj-stp" role="group" aria-label="Plan czasu w tygodniu"><button type="button" aria-label="Zmniejsz plan" onClick="{{E.planDn}}">−</button><span>{{E.plan}} h</span><button type="button" aria-label="Zwiększ plan" onClick="{{E.planUp}}">+</button></span></div>
         </div>
         <div class="fld"><span class="lbl">Stan</span><div class="seg" role="radiogroup" aria-label="Stan projektu"><sc-for list="{{E.sts}}" as="o" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{o.on}}" aria-pressed="{{o.on}}" onClick="{{o.pick}}">{{o.t}}</button></sc-for></div></div>
+        <div class="fld"><span class="lbl">Bloki w Kalendarzu</span>
+          <button type="button" class="swrow" role="switch" aria-checked="{{E.blk}}" onClick="{{E.togBlk}}"><span class="sw2" aria-hidden="true"></span><span><b>Stałe bloki co tydzień</b><span class="xs mut">{{E.blkT}}</span></span></button>
+          <sc-if value="{{E.bOn}}" hint-placeholder-val="{{false}}"><div class="bt">
+            <div class="bt-r"><div class="fld"><span class="lbl">Dni</span><div class="dy" role="group" aria-label="Dni tygodnia"><sc-for list="{{E.B.days}}" as="d" hint-placeholder-count="7"><button type="button" class="chipb" aria-pressed="{{d.on}}" aria-label="{{d.l}}" onClick="{{d.pick}}">{{d.t}}</button></sc-for></div></div>
+            <label class="fld"><span class="lbl">Godzina</span><input class="inp num tm" placeholder="gg:mm" maxlength="5" aria-label="Godzina bloków" value="{{E.B.h}}" aria-invalid="{{E.B.hInv}}" onInput="{{E.B.onH}}" onChange="{{E.B.onH}}"></label></div>
+            <sc-if value="{{E.B.dErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wybierz przynajmniej jeden dzień.</span></sc-if>
+            <sc-if value="{{E.B.hErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą.</span></sc-if>
+            <sc-if value="{{E.B.sum}}" hint-placeholder-val="{{true}}"><p class="bt-s" aria-live="polite">{{E.B.sum}}</p></sc-if>
+            <sc-if value="{{E.B.when}}" hint-placeholder-val="{{true}}"><p class="xs mut" style="margin: -8px 0 0">{{E.B.when}}</p></sc-if>
+            <sc-if value="{{E.B.warn}}" hint-placeholder-val="{{false}}"><p class="bt-w" role="status">{{E.B.warn}}</p></sc-if>
+          </div></sc-if>
+        </div>
         <div class="pj-f3">
           <label class="fld"><span class="lbl">Start</span><input class="inp num" placeholder="dd.mm.rrrr" aria-label="Start projektu" value="{{E.a}}" aria-invalid="{{E.aInv}}" onInput="{{E.onA}}"><sc-if value="{{E.aErr}}" hint-placeholder-val="{{false}}"><span class="ferr">Wpisz datę jako dd.mm.rrrr.</span></sc-if></label>
           <label class="fld"><span class="lbl">Termin</span><input class="inp num" placeholder="dd.mm.rrrr" aria-label="Termin projektu" value="{{E.b}}" aria-invalid="{{E.bInv}}" onInput="{{E.onB}}"><sc-if value="{{E.bErr}}" hint-placeholder-val="{{false}}"><span class="ferr">{{E.bMsg}}</span></sc-if></label>
@@ -1369,15 +1409,30 @@ a{color:#2f5239}a:hover{color:#1f3a28}
     </div>
   </sc-if>
 
+  <!-- Zakończ / wstrzymaj / usuń projekt: shadcn Dialog + RadioGroup (karty); pyta tylko o otwarte zadania i bloki dodane w Kalendarzu -->
+  <sc-if value="{{fnOn}}" hint-placeholder-val="{{false}}">
+    <div class="scrim" onClick="{{Z.stop}}"></div>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="fn-t" onKeyDown="{{Z.key}}" style="width: 460px">
+      <div class="dlg-h"><div><h2 id="fn-t">{{Z.title}}</h2><p class="sm mut">{{Z.desc}}</p></div><button type="button" class="xbtn" aria-label="Zamknij" onClick="{{Z.stop}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <div class="dlg-b">
+        <sc-if value="{{Z.hasT}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">{{Z.T.lbl}}</span><div class="opts" role="radiogroup" aria-label="{{Z.T.lbl}}"><sc-for list="{{Z.T.opts}}" as="o" hint-placeholder-count="2"><button type="button" role="radio" class="opt" aria-checked="{{o.on}}" onClick="{{o.pick}}"><span class="rd" aria-hidden="true"></span><span><b>{{o.t}}</b><span class="sub">{{o.d}}</span></span></button></sc-for></div></div></sc-if>
+        <sc-if value="{{Z.hasC}}" hint-placeholder-val="{{true}}"><div class="fld"><span class="lbl">{{Z.C.lbl}}</span><div class="opts" role="radiogroup" aria-label="{{Z.C.lbl}}"><sc-for list="{{Z.C.opts}}" as="o" hint-placeholder-count="2"><button type="button" role="radio" class="opt" aria-checked="{{o.on}}" onClick="{{o.pick}}"><span class="rd" aria-hidden="true"></span><span><b>{{o.t}}</b><span class="sub">{{o.d}}</span></span></button></sc-for></div></div></sc-if>
+        <p class="xs mut" style="margin: 0">{{Z.blk}}</p>
+      </div>
+      <div class="dlg-f"><button type="button" class="btn" onClick="{{Z.stop}}">Anuluj</button><button type="button" class="{{Z.goC}}" onClick="{{Z.go}}">{{Z.goT}}</button></div>
+    </div>
+  </sc-if>
+
   <sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}">
-    <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if></div>
+    <div class="toast" role="status"><span>{{toast}}</span><sc-if value="{{toastEnd}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{endNow}}">Zakończ projekt</button></sc-if><sc-if value="{{canUndo}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{undo}}">Cofnij</button></sc-if></div>
   </sc-if>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"anim":{"editor":"boolean","default":true},"open":{"editor":"select","options":["","task","edit"],"default":""},"view":{"editor":"select","options":["board","list"],"default":"board"},"$preview":{"width":1440,"height":1880}}'>
-// Dziś: wtorek 17.11.2026. Tempo liczymy z 2 ostatnich tygodni (od pn 09.11), prognoza = dziś + otwarte / tempo tygodni.
+// Dziś: wtorek 17.11.2026. Tempo = zadania zamknięte w 14 pełnych dniach przed dzisiejszym i dziś, przeliczone na tydzień.
+// Młody albo wznowiony projekt dzielimy przez faktyczną liczbę dni (bez dzisiejszego); przez pierwsze 7 dni bez oceny. Prognoza = dziś + otwarte / tempo.
 const DAY = 86400000;
-const TODAY = Date.UTC(2026, 10, 17), WIN = Date.UTC(2026, 10, 9), NOW = 16 * 60 + 20; // teraz 17.11 16:20
+const TODAY = Date.UTC(2026, 10, 17), NOW = 16 * 60 + 20; // teraz 17.11 16:20
 const MON = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
 const WD = ['nd.', 'pn.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'];
 const pd = (d) => { const m = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?$/.exec(String(d || '').trim()); if (!m) return null; const t = Date.UTC(m[3] ? +m[3] : 2026, +m[2] - 1, +m[1]); const c = new Date(t); return c.getUTCDate() === +m[1] && c.getUTCMonth() === +m[2] - 1 ? t : null; };
@@ -1392,7 +1447,7 @@ const tm = (v) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v || '').trim())
 const ST = { todo: 'Do zrobienia', doing: 'W toku', done: 'Zrobione' };
 const STC = { todo: '#a1a1aa', doing: '#8ea3e0', done: '#3f7350' };
 const PR = { hi: ['Wysoki', '#b42318'], mid: ['Średni', '#a16207'], lo: ['Niski', '#a1a1aa'] };
-const AREAS = ['Studia', 'Własne', 'Klient'], STATES = ['Planowany', 'W toku', 'Wstrzymany', 'Zrobiony'];
+const STATES = ['Planowany', 'W toku', 'Wstrzymany', 'Zrobiony'];
 // dane projektu: edytowalne w oknie „Edytuj projekt”
 const PRJ0 = { n: 'rhytm v3', area: 'Własne', st: 'W toku', a: '01.11.2026', b: '15.12.2026', repo: 'rhytm-v3', plan: 8,
   desc: 'Redesign makiet w stylu Data Design, przeniesienie do kodu i wydanie na telefon.',
@@ -1401,8 +1456,13 @@ const PRJ0 = { n: 'rhytm v3', area: 'Własne', st: 'W toku', a: '01.11.2026', b:
     { id: 'm2', n: 'Komponenty w kodzie', sh: 'Komponenty', a: '25.11.2026', b: '05.12.2026' },
     { id: 'm3', n: 'Telefon i wydanie', sh: 'Telefon', a: '06.12.2026', b: '15.12.2026' }
   ] };
-// bloki w Kalendarzu przypięte do zadań: dzień, od, do (minuty)
-const B0 = [{ id: 'b1', tk: 't7', d: TODAY, f: 1140, t: 1260 }, { id: 'b2', tk: 't8', d: Date.UTC(2026, 10, 19), f: 1080, t: 1200 }, { id: 'b3', tk: 't15', d: Date.UTC(2026, 10, 21), f: 600, t: 780 }];
+// bloki w Kalendarzu przypięte do projektu: dzień, od, do (minuty)
+// src 'pr' = utworzony w projekcie (znika z nim), bez src = dodany w Kalendarzu i przypięty (o taki pytamy)
+// n = tytuł bloku, tk = zadanie projektu w bloku (może go nie być); te same bloki są w makiecie Kalendarza
+const B0 = [{ id: 'b1', src: 'pr', tk: 't7', n: 'rhytm — kod', d: Date.UTC(2026, 10, 18), f: 540, t: 660 }, { id: 'b2', src: 'pr', tk: 't8', n: 'rhytm — kod', d: Date.UTC(2026, 10, 20), f: 540, t: 720 }, { id: 'b3', tk: '', n: 'rhytm — landing', d: Date.UTC(2026, 10, 21), f: 840, t: 960 }];
+// zrobione bloki tego tygodnia: tylko one liczą się do czasu projektu
+const BD0 = [{ n: 'rhytm — kod', d: TODAY, f: 600, t: 750 }];
+const WKM = BD0.reduce((a, b) => a + b.t - b.f, 0);
 const future = (b) => b.d > TODAY || (b.d === TODAY && b.t > NOW);
 const blkLbl = (b) => b.d === TODAY ? 'dziś ' + tt(b.f) + '–' + tt(b.t) : WD[new Date(b.d).getUTCDay()] + ' ' + fd(b.d) + ' · ' + tt(b.f) + '–' + tt(b.t);
 // [nazwa, kamień, status, priorytet, termin, zrobione dnia, blok w Kalendarzu]
@@ -1422,17 +1482,19 @@ const LOG0 = [['16.11', 'zrobione: Nauka'], ['14.11', 'zrobione: Pieniądze'], [
 const calc = (tasks, prj) => {
   const DUE = pd(prj.b);
   const total = tasks.length, done = tasks.filter((t) => t.s === 'done').length, open = total - done;
-  const closed = tasks.filter((t) => t.s === 'done' && pd(t.at) >= WIN).length, tempo = closed / 2;
-  const fcD = open === 0 ? 0 : tempo > 0 ? Math.round(open / tempo * 7) : null;
+  const from = Math.max(pd(prj.a) || 0, prj.re ? pd(prj.re) : 0), age = Math.max(0, Math.round((TODAY - from) / DAY)), span = Math.max(1, Math.min(14, age)), win = Math.max(from, TODAY - span * DAY);
+  const young = age < 7, evalAt = from + 7 * DAY;
+  const closed = tasks.filter((t) => t.s === 'done' && pd(t.at) >= win).length, tempo = closed * 7 / span;
+  const fcD = open === 0 ? 0 : young ? null : tempo > 0 ? Math.round(open / tempo * 7) : null;
   const fc = fcD === null ? null : TODAY + fcD * DAY;
-  const cond = prj.st === 'Zrobiony' || open === 0 ? 'fin' : prj.st === 'Wstrzymany' || prj.st === 'Planowany' ? 'no' : TODAY > DUE ? 'late' : fc !== null && fc <= DUE - 3 * DAY ? 'ok' : 'risk';
+  const cond = prj.st === 'Zrobiony' ? 'fin' : prj.st === 'Wstrzymany' || prj.st === 'Planowany' ? 'no' : open === 0 && total > 0 ? 'all' : TODAY > DUE ? 'late' : young ? 'new' : fc !== null && fc <= DUE - 3 * DAY ? 'ok' : 'risk';
   const zap = fc === null ? null : Math.round((DUE - fc) / DAY);
   const ms = prj.ms.map((m) => { const ts = tasks.filter((t) => t.m === m.id), d = ts.filter((t) => t.s === 'done').length, fin = ts.length > 0 && d === ts.length;
-    const st = fin ? 'zrobiony' : TODAY > pd(m.b) ? 'po terminie' : TODAY >= pd(m.a) ? 'w toku' : ts.length && d / ts.length >= 0.5 ? 'zaczęty' : 'planowany';
+    const st = fin ? 'zrobiony' : prj.st === 'Zrobiony' ? 'niepełny' : TODAY > pd(m.b) ? 'po terminie' : TODAY >= pd(m.a) ? 'w toku' : ts.length && d / ts.length >= 0.5 ? 'zaczęty' : 'planowany';
     return Object.assign({}, m, { tot: ts.length, d, fin, st }); });
-  return { total, done, open, closed, tempo, fc, fcD, cond, zap, ms };
+  return { young, span, win, age, evalAt, total, done, open, closed, tempo, fc, fcD, cond, zap, ms };
 };
-const COND = { ok: 'Na czas', risk: 'Zagrożony', late: 'Po terminie', fin: 'Zrobiony', no: '—' };
+const COND = { ok: 'Na czas', risk: 'Zagrożony', late: 'Po terminie', fin: 'Zrobiony', no: '—', new: 'Za wcześnie', all: 'Gotowy' };
 const zapT = (z) => z === null ? 'brak tempa' : z >= 0 ? 'zapas ' + z + ' ' + plural(z, ['dzień', 'dni', 'dni']) : 'spóźnienie ' + -z + ' ' + plural(z, ['dzień', 'dni', 'dni']);
 
 class Component extends DCLogic {
@@ -1450,11 +1512,14 @@ class Component extends DCLogic {
     const blkOf = (id) => blocks.find((b) => b.tk === id && future(b));
     const proj = tasks.find((t) => t.id === 't7');
     const formOf = (t) => { const b = blkOf(t.id); return { id: t.id, t: t.t, m: t.m, s: t.s, pr: t.pr, due: t.due, blk: !!b, bd: b ? fdy(b.d) : '', bf: b ? tt(b.f) : '', bt: b ? tt(b.t) : '', note: t.note || '' }; };
-    const eOf = () => ({ n: prj.n, area: prj.area, st: prj.st, a: prj.a, b: prj.b, repo: prj.repo, desc: prj.desc, plan: prj.plan, ms: prj.ms.map((m) => Object.assign({}, m)) });
+    // obszary: [id, nazwa], ta sama lista co w portfelu
+    const AR = st.ar || ['Studia', 'Własne', 'Klient', 'Praca'].map((x) => [x, x]), arN = (id) => (AR.find((a) => a[0] === id) || AR[0])[1];
+    const arErr = (af) => { const x = af.n.trim(), low = x.toLowerCase(); return !x ? 'Wpisz nazwę obszaru.' : low === 'wszystkie' || AR.some((a) => a[0] !== af.id && a[1].toLowerCase() === low) ? 'Taki obszar już jest.' : ''; }, arFocus = () => setTimeout(() => { const el = document.getElementById('ar-n'); if (el) el.focus(); }, 60);
+    const eOf = () => ({ n: prj.n, area: prj.area, st: prj.st, a: prj.a, b: prj.b, repo: prj.repo, desc: prj.desc, plan: prj.plan, bk: prj.bl || null, ms: prj.ms.map((m) => Object.assign({}, m)) });
     const f0 = st.inited ? st.f : (P.open === 'task' && proj ? formOf(proj) : null);
     const e0 = st.inited ? st.e : (P.open === 'edit' ? eOf() : null);
     const set = (o) => this.setState(Object.assign({ inited: true, f: f0, e: e0 }, o));
-    const K0 = calc(tasks, prj);
+    const K0 = calc(tasks, prj), ALLT = 'Wszystkie zadania zrobione';
     const filt = st.filt || 'all';
     const view = st.view || (P.view === 'list' ? 'list' : 'board');
     const menuId = st.menu;
@@ -1469,6 +1534,7 @@ class Component extends DCLogic {
       const ev = [{ d: '17.11', t: (s === 'done' ? 'zrobione: ' : ST[s].toLowerCase() + ': ') + t.t, nw: true }];
       let toast = '„' + t.t + '” → ' + ST[s] + ' · ' + A.done + '/' + A.total + ' · prognoza ' + (A.fc !== null ? fd(A.fc) : '—');
       if (mA.fin && !mB.fin) { toast = 'Kamień „' + mA.n + '” zrobiony · ' + mA.d + '/' + mA.tot + ' · prognoza ' + (A.fc !== null ? fd(A.fc) : '—'); ev.unshift({ d: '17.11', t: 'kamień zrobiony: ' + mA.n, nw: true }); }
+      if (A.cond === 'all') toast = ALLT + ' · ' + A.done + '/' + A.total;
       set(Object.assign({ tasks: nt, log: ev.concat(log), menu: null, f: null, toast, canUndo: true, last: snap }, extra || {}));
     };
     const del = (t) => set({ tasks: tasks.filter((x) => x.id !== t.id), blocks: blocks.filter((b) => b.tk !== t.id), log: [{ d: '17.11', t: 'usunięto: ' + t.t, nw: true }].concat(log), menu: null, f: null, toast: 'Usunięto zadanie „' + t.t + '”', canUndo: true, last: snap });
@@ -1482,15 +1548,16 @@ class Component extends DCLogic {
     const prS = (t) => 'background:' + PR[t.pr][1];
     const dueOf = (t) => {
       if (t.s === 'done') return ['zrobione ' + t.at, 'pj-due dn'];
+      if (prj.st === 'Zrobiony') return ['pominięte', 'pj-due dn'];
       if (!t.due) return ['bez terminu', 'pj-due dn'];
       const d = days(t.due), r = d < 0 ? 'po terminie' : d === 0 ? 'dziś' : d === 1 ? 'jutro' : 'za ' + d + ' dni';
       return [t.due.slice(0, 5) + ' · ' + r, 'pj-due' + (d < 0 ? ' late' : d <= 3 ? ' soon' : '')];
     };
     const card = (t) => {
-      const mOn = menuId === t.id, du = dueOf(t), bk = t.s !== 'done' && blkOf(t.id);
+      const sk = prj.st === 'Zrobiony' && t.s !== 'done', mOn = menuId === t.id, du = dueOf(t), bk = t.s !== 'done' && blkOf(t.id);
       return { id: t.id, t: t.t, msn: msOf(t.m).sh, pr: PR[t.pr][0], prS: prS(t), due: du[0], dueC: du[1], blk: bk ? blkLbl(bk) : '', hasBlk: !!bk,
-        cls: 'pj-tc' + (t.s === 'done' ? ' dn' : '') + (mOn ? ' mo' : ''), rc: (t.s === 'done' ? 'dn' : '') + (mOn ? ' mo' : ''), chk: t.s === 'done' ? 'true' : 'false',
-        sl: ST[t.s], sc: t.s === 'done' ? 'pill ok' : t.s === 'doing' ? 'pill info' : 'pill gr',
+        cls: 'pj-tc' + (t.s === 'done' ? ' dn' : sk ? ' sk' : '') + (mOn ? ' mo' : ''), rc: (t.s === 'done' ? 'dn' : sk ? 'sk' : '') + (mOn ? ' mo' : ''), chk: t.s === 'done' ? 'true' : 'false',
+        sl: sk ? 'Pominięte' : ST[t.s], sc: sk ? 'pill gr' : t.s === 'done' ? 'pill ok' : t.s === 'doing' ? 'pill info' : 'pill gr',
         blT: bk ? blkLbl(bk) : '—', blC: bk ? 'bl' : 'bl no',
         tog: () => move(t.id, t.s === 'done' ? 'todo' : 'done'), open: () => openTask(t),
         mOn, mE: mOn ? 'true' : 'false', menu: () => set({ menu: mOn ? null : t.id }),
@@ -1525,10 +1592,10 @@ class Component extends DCLogic {
     const AXE = Math.max(DUE, ...MS.map((m) => pd(m.b))), AXS = (AXE + DAY - START) / DAY;
     const pos = (t) => Math.max(0, Math.min(100, (t - START) / DAY / AXS * 100));
     const fcPos = K0.fc === null ? null : pos(K0.fc + DAY / 2);
-    const cc = K0.cond === 'fin' ? 'ok' : K0.cond;
+    const isEnd = K0.cond === 'fin' || K0.cond === 'all', cc = isEnd ? 'ok' : K0.cond, skipN = K0.cond === 'fin' ? K0.open : 0;
     const dueT = fd(DUE), dueD = Math.round((DUE - TODAY) / DAY);
-    const lineRows = K0.cond === 'fin' ? [{ k: 'Zadania', v: 'wszystkie zamknięte' }, { k: 'Termin', v: dueT }] : K0.cond === 'no' ? [] : [{ k: 'Tempo', v: n1(K0.tempo) + ' zad./tydz.' }, { k: 'Zostało', v: String(K0.open) }, { k: 'Prognoza', v: K0.fc !== null ? fd(K0.fc) : '—' }, { k: 'Termin', v: dueT }, { k: K0.zap !== null && K0.zap < 0 ? 'Spóźnienie' : 'Zapas', v: zapT(K0.zap).replace(/^(zapas|spóźnienie) /, '') }];
-    const lineNote = K0.cond === 'no' ? 'Projekt ' + prj.st.toLowerCase() + ' — rhytm nie ocenia kondycji.' : '';
+    const lineRows = isEnd ? [{ k: 'Zadania', v: skipN ? K0.done + '/' + K0.total : 'wszystkie zamknięte' }].concat(skipN ? [{ k: 'Pominięte', v: String(skipN) }] : [], prj.fin ? [{ k: 'Oddany', v: prj.fin.slice(0, 5) }] : [], [{ k: 'Termin', v: dueT }]) : K0.cond === 'no' ? [] : K0.cond === 'new' ? [{ k: 'Zostało', v: String(K0.open) }, { k: 'Ocena od', v: fd(K0.evalAt) }, { k: 'Termin', v: dueT }] : [{ k: 'Tempo', v: n1(K0.tempo) + ' zad./tydz.' }, { k: 'Zostało', v: String(K0.open) }, { k: 'Prognoza', v: K0.fc !== null ? fd(K0.fc) : '—' }, { k: 'Termin', v: dueT }, { k: K0.zap !== null && K0.zap < 0 ? 'Spóźnienie' : 'Zapas', v: zapT(K0.zap).replace(/^(zapas|spóźnienie) /, '') }];
+    const lineNote = K0.cond === 'no' ? 'Projekt ' + prj.st.toLowerCase() + ' — rhytm nie ocenia kondycji.' : K0.cond === 'new' ? 'Za mało dni, żeby ocenić tempo. Kondycję policzymy 7 dni po starcie albo wznowieniu.' : '';
     // spalanie: zostało zadań na koniec każdego dnia 01.11 → dziś; skala x 0–292 (45 dni), y 4–110
     const X = (t) => ((t - START) / DAY + 1) / SPAN * 292, Y = (r) => 110 - r / Math.max(1, K0.total) * 106;
     let act = '0,' + Y(K0.total).toFixed(1), prev = K0.total;
@@ -1538,17 +1605,17 @@ class Component extends DCLogic {
     }
     const nowX = X(TODAY).toFixed(1), fcCol = cc === 'ok' ? '#3f7350' : cc === 'risk' ? '#c2410c' : '#b42318';
     const K = {
-      badge: K0.cond === 'no' ? prj.st : COND[K0.cond] + (K0.cond === 'fin' ? '' : ' · ' + zapT(K0.zap)), badgeC: 'pj-st ' + cc, badgeS: 'pj-st s ' + cc, lab: COND[K0.cond], tRows: lineRows, tNote: lineNote,
-      hasFc: fcPos !== null && K0.cond !== 'fin' && K0.cond !== 'no', fc: K0.fc !== null ? fd(K0.fc) : '—', fcS: 'left:' + (fcPos || 0).toFixed(2) + '%', fcC: 'ms-fc ' + cc, fcMk: 'ms-mk fc ' + cc,
-      rows: [['Tempo', n1(K0.tempo) + ' zad./tydz.', 'r'], ['Zamknięte od 09.11', String(K0.closed), 'r'], ['Zostało', K0.open + ' ' + plural(K0.open, ['zadanie', 'zadania', 'zadań']), 'r'], ['Prognoza końca', K0.fc !== null ? fd(K0.fc) + ' · za ' + K0.fcD + ' dni' : '—', 'r ' + cc], ['Termin', dueT + ' · ' + (dueD >= 0 ? 'za ' + dueD + ' dni' : dueD + ' dni'), 'r'], ['Zapas', K0.cond === 'fin' || K0.cond === 'no' ? '—' : zapT(K0.zap), 'r ' + cc]].map(([l, v, c]) => ({ l, v, c })),
+      badge: K0.cond === 'no' ? prj.st : COND[K0.cond] + (K0.cond === 'fin' ? (skipN ? ' · ' + K0.done + '/' + K0.total : '') : K0.cond === 'all' ? ' · wszystko zrobione' : K0.cond === 'new' ? ' · ocena od ' + fd(K0.evalAt) : ' · ' + zapT(K0.zap)), badgeC: 'pj-st ' + cc, badgeS: 'pj-st s ' + cc, lab: COND[K0.cond], tRows: lineRows, tNote: lineNote,
+      hasFc: fcPos !== null && !isEnd && K0.cond !== 'no' && K0.cond !== 'new', fc: K0.fc !== null ? fd(K0.fc) : '—', fcS: 'left:' + (fcPos || 0).toFixed(2) + '%', fcC: 'ms-fc ' + cc, fcMk: 'ms-mk fc ' + cc,
+      rows: [['Tempo', K0.young ? (isEnd ? '—' : 'ocena od ' + fd(K0.evalAt)) : n1(K0.tempo) + ' zad./tydz.', 'r'], ['Zamknięte od ' + fd(K0.win), String(K0.closed), 'r'], [skipN ? 'Pominięte' : 'Zostało', K0.open + ' ' + plural(K0.open, ['zadanie', 'zadania', 'zadań']), 'r'], ['Prognoza końca', K0.fc !== null && !isEnd ? fd(K0.fc) + ' · za ' + K0.fcD + ' dni' : '—', 'r ' + cc], ['Termin', dueT + ' · ' + (K0.cond === 'fin' && prj.fin ? 'oddany ' + prj.fin.slice(0, 5) : dueD >= 0 ? 'za ' + dueD + ' dni' : dueD + ' dni'), 'r'], ['Zapas', isEnd || K0.cond === 'no' || K0.cond === 'new' ? '—' : zapT(K0.zap), 'r ' + cc]].map(([l, v, c]) => ({ l, v, c })),
       nowX, nowY: Y(K0.open).toFixed(1), act, ideal: '0,' + Y(K0.total).toFixed(1) + ' 292,110',
-      fcLn: K0.fc !== null && K0.open > 0 ? nowX + ',' + Y(K0.open).toFixed(1) + ' ' + Math.min(292, X(K0.fc)).toFixed(1) + ',' + (K0.fc > DUE ? Y(K0.open * (1 - (DUE - TODAY) / (K0.fc - TODAY))) : 110).toFixed(1) : '0,0',
+      fcLn: K0.fc !== null && K0.open > 0 && !isEnd ? nowX + ',' + Y(K0.open).toFixed(1) + ' ' + Math.min(292, X(K0.fc)).toFixed(1) + ',' + (K0.fc > DUE ? Y(K0.open * (1 - (DUE - TODAY) / (K0.fc - TODAY))) : 110).toFixed(1) : '0,0',
       fcCol, fcLgS: 'border-top:1.5px dotted ' + fcCol,
       bnS: 'background-image:url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 292 132" width="292" height="132">'
         + '<line x1="0" y1="110" x2="292" y2="110" stroke="rgba(0,0,0,.12)"/>'
         + '<line x1="' + nowX + '" y1="4" x2="' + nowX + '" y2="110" stroke="#18181b" stroke-width="1"/>'
         + '<polyline points="0,' + Y(K0.total).toFixed(1) + ' 292,110" fill="none" stroke="#a1a1aa" stroke-width="1.5" stroke-dasharray="4 4"/>'
-        + (K0.fc !== null && K0.open > 0 ? '<polyline points="' + nowX + ',' + Y(K0.open).toFixed(1) + ' ' + Math.min(292, X(K0.fc)).toFixed(1) + ',' + (K0.fc > DUE ? Y(K0.open * (1 - (DUE - TODAY) / (K0.fc - TODAY))) : 110).toFixed(1) + '" fill="none" stroke="' + fcCol + '" stroke-width="1.5" stroke-dasharray="2 3"/>' : '')
+        + (K0.fc !== null && K0.open > 0 && !isEnd ? '<polyline points="' + nowX + ',' + Y(K0.open).toFixed(1) + ' ' + Math.min(292, X(K0.fc)).toFixed(1) + ',' + (K0.fc > DUE ? Y(K0.open * (1 - (DUE - TODAY) / (K0.fc - TODAY))) : 110).toFixed(1) + '" fill="none" stroke="' + fcCol + '" stroke-width="1.5" stroke-dasharray="2 3"/>' : '')
         + '<polyline points="' + act + '" fill="none" stroke="#3f7350" stroke-width="2" stroke-linejoin="round"/>'
         + '<circle cx="' + nowX + '" cy="' + Y(K0.open).toFixed(1) + '" r="3.5" fill="#fff" stroke="#3f7350" stroke-width="2"/>'
         + '<g font-family="Geist Mono, ui-monospace, monospace" font-size="9.5" fill="#8a8a86"><text x="0" y="126">01.11</text><text x="' + nowX + '" y="126" text-anchor="middle">dziś</text><text x="292" y="126" text-anchor="end">' + dueT + '</text></g></svg>') + '")',
@@ -1572,22 +1639,22 @@ class Component extends DCLogic {
     const curMs = K0.ms.find((m) => !m.fin);
     const pct = Math.round(K0.done / Math.max(1, K0.total) * 100);
     const need = dueD > 0 ? K0.open / (dueD / 7) : K0.open;
-    const planM = prj.plan * 60, wkP = Math.round(390 / planM * 100);
+    const planM = prj.plan * 60, wkP = Math.round(WKM / planM * 100), wkH = tt(WKM).replace(/^0/, '');
     const fut = blocks.filter(future).slice().sort((a, b) => a.d - b.d || a.f - b.f);
-    const nb = fut[0], tName = (b) => (tasks.find((t) => t.id === b.tk) || { t: 'zadanie' }).t;
+    const nb = fut[0], tName = (b) => (tasks.find((t) => t.id === b.tk) || { t: b.n || 'blok' }).t;
     const totB = fut.reduce((a, b) => a + b.t - b.f, 0);
     const ro = [
-      ['Postęp', String(K0.done), '/ ' + K0.total, pct + '% · ' + K0.open + ' ' + plural(K0.open, ['otwarte', 'otwarte', 'otwartych']), 'sx-rod', curMs ? curMs.sh + ' ' + curMs.d + '/' + curMs.tot : 'wszystkie kamienie zrobione', { rows: [], note: 'Zamknięte zadania ze wszystkich 3 kamieni milowych. Przeniesienie karty do „Zrobione” od razu zmienia postęp, tempo i prognozę.' }, '', pct],
-      ['Kondycja', COND[K0.cond], '', K0.fc !== null && K0.cond !== 'no' ? 'prognoza ' + fd(K0.fc) : 'bez oceny', 'sx-rod c-' + cc, K0.cond === 'fin' ? 'projekt zamknięty' : K0.cond === 'no' ? prj.st.toLowerCase() : K0.zap !== null && K0.zap < 0 ? zapT(K0.zap) : zapT(K0.zap) + ' do ' + dueT, { rows: lineRows, note: (lineNote ? lineNote + ' ' : '') + 'Na czas, gdy prognoza wypada co najmniej 3 dni przed terminem.' }, 'txt c-' + cc + (COND[K0.cond].length > 8 ? ' lg2' : '')],
-      ['Termin', dueT, '', dueD >= 0 ? 'za ' + dueD + ' ' + plural(dueD, ['dzień', 'dni', 'dni']) : -dueD + ' dni po terminie', dueD >= 0 ? 'sx-rod' : 'sx-rod c-late', 'start ' + fd(START) + ' · dzień ' + Math.round((TODAY - START) / DAY + 1) + ' z ' + SPAN, { rows: [{ k: 'Termin projektu', v: prj.b }, { k: 'Start', v: prj.a }, { k: 'Dziś', v: Math.round((TODAY - START) / DAY + 1) + '. dzień z ' + SPAN }], note: '' }],
-      ['Tempo', n1(K0.tempo), 'zad./tydz.', K0.closed + ' ' + plural(K0.closed, ['zadanie', 'zadania', 'zadań']) + ' w 2 tyg.', 'sx-rod', 'potrzeba ' + n1(need) + '/tydz.', { rows: [{ k: 'Okres', v: '2 ostatnie tyg. · od pn 09.11' }], note: 'Zamknięte zadania z tego okresu podzielone przez 2. Z tej liczby rhytm liczy prognozę końca.' }],
-      ['Czas w tygodniu', '6:30', '/ ' + prj.plan + ' h', wkP + '% · ' + (390 >= planM ? 'plan osiągnięty' : 'zostało ' + tt(planM - 390).replace(/^0/, '')), 'sx-rod', 'tydz. 16–22.11', { rows: [{ k: 'Wykonane', v: '6:30' }, { k: 'Plan', v: prj.plan + ':00' }], note: 'Bloki w Kalendarzu przypięte do ' + prj.n + '. Bez stopera, liczy się tylko Kalendarz.' }, '', wkP],
-      nb ? ['Następny blok', tt(nb.f), nb.d === TODAY ? 'dziś' : WD[new Date(nb.d).getUTCDay()] + ' ' + fd(nb.d), prj.n + ' · ' + tName(nb), 'sx-rod nx', tt(nb.f) + '–' + tt(nb.t) + ' · ' + n1((nb.t - nb.f) / 60) + ' h', { rows: [{ k: 'Zadanie', v: tName(nb) }].concat(fut.length > 1 ? [{ k: 'Kolejne', v: fut.slice(1, 3).map((b) => blkLbl(b).split(' · ')[0].replace(/^dziś .*/, 'dziś') + ' ' + tt(b.f)).join(', ') }] : []), note: 'Blok w Kalendarzu przypięty do tego zadania.' }]
-        : ['Następny blok', '—', '', 'brak bloków', 'sx-rod', '', { rows: [], note: 'Zaplanuj blok w oknie zadania.' }]
+      ['Postęp', String(K0.done), '/ ' + K0.total, pct + '% · ' + (skipN ? skipN + ' ' + plural(skipN, ['pominięte', 'pominięte', 'pominiętych']) : K0.open + ' ' + plural(K0.open, ['otwarte', 'otwarte', 'otwartych'])), 'sx-rod', curMs ? curMs.sh + ' ' + curMs.d + '/' + curMs.tot : 'kamienie ' + K0.ms.length + '/' + K0.ms.length, { rows: [], note: 'Zamknięte zadania ze wszystkich 3 kamieni milowych. Przeniesienie karty do „Zrobione” od razu zmienia postęp, tempo i prognozę.' }, '', pct],
+      ['Kondycja', COND[K0.cond], '', isEnd ? (K0.cond === 'all' ? 'wszystko zrobione' : skipN ? 'pominięto ' + skipN + ' ' + plural(skipN, ['zadanie', 'zadania', 'zadań']) : 'wszystko zrobione') : K0.fc !== null && K0.cond !== 'no' ? 'prognoza ' + fd(K0.fc) : 'bez oceny', 'sx-rod c-' + cc, K0.cond === 'fin' ? 'oddany' + (prj.fin ? ' ' + prj.fin.slice(0, 5) : '') : K0.cond === 'all' ? 'można zakończyć' : K0.cond === 'no' ? prj.st.toLowerCase() : K0.cond === 'new' ? 'ocena od ' + fd(K0.evalAt) : K0.zap !== null && K0.zap < 0 ? zapT(K0.zap) : zapT(K0.zap) + ' do ' + dueT, { rows: lineRows, note: (lineNote ? lineNote + ' ' : '') + 'Na czas, gdy prognoza wypada co najmniej 3 dni przed terminem.' }, 'txt c-' + cc + (COND[K0.cond].length > 8 ? ' lg2' : '')],
+      ['Termin', dueT, '', K0.cond === 'fin' && prj.fin ? ((x) => x > 0 ? x + ' ' + plural(x, ['dzień', 'dni', 'dni']) + ' przed czasem' : x < 0 ? -x + ' ' + plural(-x, ['dzień', 'dni', 'dni']) + ' po terminie' : 'oddany w terminie')(Math.round((DUE - pd(prj.fin)) / DAY)) : dueD >= 0 ? 'za ' + dueD + ' ' + plural(dueD, ['dzień', 'dni', 'dni']) : -dueD + ' dni po terminie', dueD >= 0 ? 'sx-rod' : 'sx-rod c-late', 'start ' + fd(START) + ' · dzień ' + Math.round((TODAY - START) / DAY + 1) + ' z ' + SPAN, { rows: [{ k: 'Termin projektu', v: prj.b }, { k: 'Start', v: prj.a }, { k: 'Dziś', v: Math.round((TODAY - START) / DAY + 1) + '. dzień z ' + SPAN }], note: '' }],
+      K0.young ? ['Tempo', '—', '', 'za wcześnie', 'sx-rod', isEnd ? '' : 'potrzeba ' + n1(need) + '/tydz.', { rows: [{ k: 'Zamknięte od ' + fd(K0.win), v: String(K0.closed) }, { k: 'Ocena od', v: fd(K0.evalAt) }], note: 'Tempo policzymy 7 dni po starcie albo wznowieniu.' }] : ['Tempo', n1(K0.tempo), 'zad./tydz.', K0.closed + ' ' + plural(K0.closed, ['zadanie', 'zadania', 'zadań']) + ' w ' + K0.span + ' ' + plural(K0.span, ['dzień', 'dni', 'dni']), 'sx-rod', isEnd ? '' : 'potrzeba ' + n1(need) + '/tydz.', { rows: [{ k: 'Okres', v: fd(K0.win) + '–' + fd(TODAY - DAY) + ' i dziś' }, { k: 'Zamknięte', v: String(K0.closed) }, { k: 'Podzielone przez', v: n1(K0.span / 7) + ' tyg.' }], note: 'Okno przesuwa się codziennie. Dzisiejszy dzień dolicza zadania, ale nie obniża tempa.' }],
+      ['Czas w tygodniu', wkH, '/ ' + prj.plan + ' h', wkP + '% · ' + (WKM >= planM ? 'plan osiągnięty' : 'zostało ' + tt(planM - WKM).replace(/^0/, '')), 'sx-rod', 'tydz. 16–22.11', { rows: [{ k: 'Wykonane', v: wkH }, { k: 'Zaplanowane', v: tt(totB).replace(/^0/, '') }, { k: 'Plan', v: prj.plan + ':00' }], note: 'Wykonane to zrobione bloki z Kalendarza przypięte do ' + prj.n + '. Zaplanowane jeszcze się nie liczą.' }, '', wkP],
+      nb ? ['Następny blok', tt(nb.f), nb.d === TODAY ? 'dziś' : nb.d === TODAY + DAY ? 'jutro' : WD[new Date(nb.d).getUTCDay()], prj.n + ' · ' + tName(nb), 'sx-rod nx', fd(nb.d) + ', ' + tt(nb.f) + '–' + tt(nb.t) + ' · ' + n1((nb.t - nb.f) / 60) + ' h', { rows: [{ k: tasks.some((x) => x.id === nb.tk) ? 'Zadanie' : 'Blok', v: tName(nb) }].concat(fut.length > 1 ? [{ k: 'Kolejne', v: fut.slice(1, 3).map((b) => blkLbl(b).split(' · ')[0].replace(/^dziś .*/, 'dziś') + ' ' + tt(b.f)).join(', ') }] : []), note: 'Blok w Kalendarzu przypięty do projektu.' }]
+        : ['Następny blok', '—', '', 'brak bloków', 'sx-rod', '', { rows: [], note: 'Zaplanuj blok w karcie 05 albo w oknie zadania.' }]
     ].map(([k, v, u, d, dC, sub, tip, vc, bar], i) => ({ id: 'ro' + (i + 1), k, v, u, d, dC, sub, rows: tip.rows, note: tip.note, vc: vc || '', bar: bar !== undefined, barS: 'width:' + Math.min(100, bar || 0) + '%' }));
     // czas z Kalendarza: [tydzień, wykonanie min, plan min]; skala 10 h
     // plan z okna projektu dotyczy bieżącego tygodnia; wcześniejsze tygodnie mają plan, który wtedy obowiązywał
-    const WK = [['12.10', 0, 0], ['19.10', 0, 0], ['26.10', 90, 0], ['02.11', 420, 480], ['09.11', 570, 480], ['16.11', 390, planM]];
+    const WK = [['12.10', 0, 0], ['19.10', 0, 0], ['26.10', 90, 0], ['02.11', 420, 480], ['09.11', 570, 480], ['16.11', WKM, planM]];
     const SC = Math.max(600, planM + 60);
     const hm = (m) => m ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') : '0';
     // okno zadania
@@ -1621,7 +1688,7 @@ class Component extends DCLogic {
           const base = { t: name, m: fx.m, pr: fx.pr, due, note: fx.note || '' };
           const id = edit ? edit.id : 'n' + Date.now();
           // jedno zadanie = jeden blok: zapis zastępuje stary blok albo go zdejmuje
-          const old = blkOf(id), nb2 = fx.blk ? { id: 'b' + Date.now(), tk: id, d: bdN, f, t } : null;
+          const old = blkOf(id), nb2 = fx.blk ? { id: 'b' + Date.now(), src: 'pr', tk: id, d: bdN, f, t } : null;
           const nbl = blocks.filter((b) => b.tk !== id || !future(b)).concat(nb2 ? [nb2] : []);
           const bChanged = !!old !== !!nb2 || (old && nb2 && (old.d !== nb2.d || old.f !== nb2.f || old.t !== nb2.t));
           const bEv = !bChanged ? [] : [{ d: '17.11', t: nb2 ? 'blok: ' + name + ' ' + blkLbl(nb2) : 'zdjęto blok: ' + name, nw: true }];
@@ -1635,6 +1702,51 @@ class Component extends DCLogic {
           set({ tasks: nt, blocks: nbl, f: null, log: bEv.concat([{ d: '17.11', t: 'dodano: ' + name, nw: true }], log), toast: 'Dodano „' + name + '” · ' + nt.length + ' zadań' + bT, canUndo: true, last: snap });
         } };
     }
+    // bloki projektu co tydzień: { wd: dni 0–6, h: 'gg:mm', auto: podpowiedź nietknięta }; długość = plan / liczba dni, do 15 min
+    const WKN = ['pn', 'wt', 'śr', 'czw', 'pt', 'sob', 'niedz'], WF = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'], cap = (s) => s[0].toUpperCase() + s.slice(1);
+    // zajęte terminy jak w makiecie Kalendarza: [dzień, od, do, tytuł]
+    const BUSY = [[0, 8, 10, 'Matematyka — ćwiczenia'], [0, 13, 15, 'Systemy operacyjne'], [0, 17, 18.5, 'Siłownia — plecy'], [0, 19, 20.5, 'Bazy danych — projekt'], [1, 7, 7.5, 'Poranna rutyna'], [1, 10, 12.5, 'rhytm — kod'], [1, 13, 14.5, 'Wykład — Systemy operacyjne'], [1, 16, 17, 'Bieg 10 km'], [1, 18.5, 20, 'Nauka do kolokwium'], [1, 21.5, 22, 'Czytanie'], [2, 7, 7.5, 'Poranna rutyna'], [2, 9, 11, 'rhytm — kod'], [2, 12, 13.5, 'Bazy danych — wykład'], [2, 15, 17, 'Framer — strona klienta'], [2, 18.5, 20, 'Siłownia — nogi'], [3, 7, 7.75, 'Bieg regeneracyjny 6 km'], [3, 10, 12, 'Wykład — Matematyka'], [3, 14, 16, 'Nauka C#'], [3, 19, 20, 'Sprzątanie'], [4, 9, 12, 'rhytm — kod'], [4, 13, 15, 'Framer — strona klienta'], [4, 17, 18.5, 'Siłownia — klatka'], [5, 9, 10.5, 'Długi bieg 15 km'], [5, 12, 13, 'Zakupy'], [5, 14, 16, 'rhytm — landing'], [6, 19, 19.5, 'Planowanie tygodnia'], [6, 20, 21, 'Czytanie']];
+    const hOf = (h) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(h || '').trim()); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] + +m[2] / 60 : null; };
+    const hT = (x) => { const m = Math.round(x * 60); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+    const mT = (m) => [Math.floor(m / 60) ? Math.floor(m / 60) + ' h' : '', m % 60 ? m % 60 + ' min' : ''].filter(Boolean).join(' ');
+    const lenOf = (h, n) => Math.max(15, Math.round(h * 60 / Math.max(1, n) / 15) * 15);
+    const hits = (d, a, len) => BUSY.filter((x) => x[0] === d && x[1] < a + len / 60 - 1e-6 && x[2] > a + 1e-6);
+    const blOk = (b, h) => b.wd.length > 0 && hOf(b.h) !== null && hOf(b.h) + lenOf(h, b.wd.length) / 60 <= 24;
+    const daysT = (wd) => { const l = wd.slice().sort().map((d) => WKN[d]); return l.length > 1 ? l.slice(0, -1).join(', ') + ' i ' + l[l.length - 1] : l[0]; };
+    const blT = (b) => daysT(b.wd) + ', ' + hT(hOf(b.h));
+    // podpowiedź: tyle dni, żeby blok miał najwyżej 2 h; pierwsza godzina wolna we wszystkich, najpierw dni robocze
+    const suggest = (h) => { const n = Math.min(7, Math.ceil(h / 2)), len = lenOf(h, n), pick = (l) => Array.from({ length: n }, (_, i) => l[n === 1 ? 0 : Math.round(i * (l.length - 1) / (n - 1))]);
+      let best = null;
+      const HR = [19, 20, 18, 17, 16, 8], W5 = [0, 1, 2, 3, 4], W7 = W5.concat([5, 6]);
+      for (const [pool, hs] of [[W5, HR], [W7, HR], [W7, [21]]]) for (const a of hs) { const free = pool.filter((d) => !hits(d, a, len).length); if (free.length >= n) return { wd: pick(free), h: hT(a), auto: true }; if (!best || free.length > best[0]) best = [free.length, a]; }
+      return { wd: Array.from({ length: n }, (_, i) => Math.round(i * 6 / Math.max(1, n - 1))), h: hT(best[1]), auto: true }; };
+    // najbliższy blok od dnia „from” (dziś wtorek 17.11, 16:20)
+    const firstOf = (b, from) => { for (let o = 0; o < 8; o++) { const x = Math.max(TODAY, from || TODAY) + o * DAY, d = (new Date(x).getUTCDay() + 6) % 7; if (b.wd.includes(d) && (x > TODAY || hOf(b.h) > 16.34)) return x; } return TODAY; };
+    const blV = (b, h, o, put) => { const ok = blOk(b, h), n = b.wd.length, len = lenOf(h, n), a = hOf(b.h), hBad = a === null || a + len / 60 > 24, hit = ok ? b.wd.slice().sort().reduce((r, d) => r.concat(hits(d, a, len)), []) : []; return {
+      days: ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'].map((x, i) => ({ t: x, l: WF[i], on: b.wd.includes(i) ? 'true' : 'false', pick: () => put({ wd: b.wd.includes(i) ? b.wd.filter((y) => y !== i) : b.wd.concat([i]).sort(), h: b.h }) })),
+      h: b.h, onH: (e) => put({ wd: b.wd, h: e.target.value }), hErr: o.tried && hBad, hInv: o.tried && hBad ? 'true' : 'false', dErr: o.tried && !n,
+      sum: ok ? cap(daysT(b.wd)) + ', ' + hT(a) + '–' + hT(a + len / 60) + ' · ' + n + ' × ' + mT(len) + ' = ' + mT(n * len) + (n * len < h * 60 ? ' z ' + h + ' h planu' : n * len > h * 60 ? ' (plan ' + h + ' h)' : '') : '',
+      when: ok ? (o.act ? 'Co tydzień od ' + fd(firstOf(b, o.from)) : 'Co tydzień od startu projektu') + (o.to ? ' do ' + fd(o.to) : '') + (hit.length ? '' : ' · termin wolny') : '',
+      warn: hit.length ? hit.map((x) => cap(WKN[x[0]]) + ' ' + hT(a) + ' zajmuje „' + x[3] + '”.').join(' ') + ' Możesz zapisać mimo to.' : '' }; };
+    const bkT = (n) => n + ' ' + plural(n, ['blok', 'bloki', 'bloków']);
+    const askV = (mode, name, q, f, pick, stop, go) => ({ title: { end: 'Zakończyć', hold: 'Wstrzymać', del: 'Usunąć' }[mode] + ' „' + name + '”?', stop, go, key: (e) => { if (e && e.key === 'Escape') stop(); },
+      desc: mode === 'end' ? (q.n ? 'Zostało ' + q.n + ' ' + plural(q.n, ['otwarte zadanie', 'otwarte zadania', 'otwartych zadań']) + ' z ' + q.tot + '.' : 'Wszystkie zadania są zrobione.') : mode === 'hold' ? 'Zadania zostają, a kondycja przestaje się liczyć.' : 'Projekt zniknie razem z zadaniami i kamieniami.',
+      goT: { end: 'Zakończ projekt', hold: 'Wstrzymaj projekt', del: 'Usuń projekt' }[mode], goC: mode === 'del' ? 'btn danger' : 'btn p', hasT: mode === 'end' && q.n > 0, hasC: q.cal > 0,
+      T: { lbl: 'Otwarte zadania', opts: [[false, 'Zostaw jako niezrobione', 'Postęp zostaje ' + q.done + '/' + q.tot + ', ' + (q.n === 1 ? 'zadanie będzie oznaczone' : 'zadania będą oznaczone') + ' jako pominięte.'], [true, 'Oznacz wszystkie jako zrobione', 'Postęp ' + q.tot + '/' + q.tot + ', z dzisiejszą datą.']].map(([k, t, d]) => ({ t, d, on: !!f.all === k ? 'true' : 'false', pick: () => pick({ all: k }) })) },
+      C: { lbl: bkT(q.cal) + ' ' + plural(q.cal, ['dodany', 'dodane', 'dodanych']) + ' w Kalendarzu', opts: [[false, 'Zostaw', mode === 'del' ? (q.cal === 1 ? 'Zostanie' : 'Zostaną') + ' w Kalendarzu jako „Bez projektu”.' : 'Nadal ' + (q.cal === 1 ? 'przypięty' : 'przypięte') + ', po zrobieniu ' + (q.cal === 1 ? 'liczy' : 'liczą') + ' się do czasu projektu.'], [true, 'Usuń', 'W Kalendarzu zostaną tylko minione.']].map(([k, t, d]) => ({ t, d, on: !!f.rm === k ? 'true' : 'false', pick: () => pick({ rm: k }) })) },
+      blk: (q.pr || q.ser ? (q.pr ? cap(plural(q.pr, ['zniknie ', 'znikną ', 'zniknie '])) + q.pr + ' ' + plural(q.pr, ['przyszły blok', 'przyszłe bloki', 'przyszłych bloków']) + ' z projektu' + (q.ser ? ' i stały blok co tydzień. ' : '. ') : 'Zniknie stały blok co tydzień. ') : 'Projekt nie ma własnych przyszłych bloków. ') + 'Minione i trwające zostają.' + (mode === 'hold' && q.ser ? ' Stały blok wróci po wznowieniu.' : '') });
+    // ile zniknęło, ile zostało: do komunikatu
+    const goneT = (q, f, del) => { const x = q.pr + (f.rm ? q.cal : 0), k = f.rm ? 0 : q.cal; return (x ? ' · ' + plural(x, ['usunięto ', 'usunięto ', 'usunięto ']) + bkT(x) : '') + (q.ser ? (x ? ' i stały blok' : ' · usunięto stały blok') : '') + (k ? ' · ' + plural(k, ['został ', 'zostały ', 'zostało ']) + bkT(k) + (del ? ' bez projektu' : '') : ''); };
+    // zakończenie projektu: all = zamknij też otwarte zadania; snap przywraca wszystko
+    const openN = K0.open, fn = st.fn || null;
+    // przyszły = jeszcze się nie zaczął; trwający zostaje
+    const starts = (b) => b.d > TODAY || (b.d === TODAY && b.f > NOW), mine = (b) => b.ser || b.src === 'pr';
+    const bq = { n: openN, done: K0.done, tot: K0.total, cal: blocks.filter((b) => starts(b) && !mine(b)).length, pr: blocks.filter((b) => starts(b) && b.src === 'pr').length, ser: prj.st === 'W toku' && !!prj.bl };
+    const rest = (rm) => blocks.filter((b) => !starts(b) || (!mine(b) && !rm));
+    const evL = (ev) => ev.slice().reverse().map((t) => ({ d: '17.11', t, nw: true }));
+    const endPrj = (np, f, more) => { const nt = f.all ? tasks.map((x) => x.s === 'done' ? x : Object.assign({}, x, { s: 'done', at: '17.11' })) : tasks, n = f.all ? 0 : openN, tx = (K0.total - n) + '/' + K0.total + (n ? ' · pominięto ' + n : '');
+      set({ prj: Object.assign({}, np, { st: 'Zrobiony', fin: '17.11.2026', bl: null }), tasks: nt, blocks: rest(f.rm), e: null, f: null, fn: null, menu: null, log: [{ d: '17.11', t: 'projekt zakończony · ' + tx, nw: true }].concat(evL(more || []), log), toast: 'Zakończono „' + np.n + '” · ' + tx + goneT(bq, f), canUndo: true, last: snap }); };
+    const holdPrj = (np, f, ev) => set({ prj: np, blocks: rest(f.rm), e: null, f: null, fn: null, menu: null, log: evL(ev).concat(log), toast: (np.st === 'Wstrzymany' ? 'Wstrzymano „' : 'Zapisano „') + np.n + '”' + (np.st === 'Wstrzymany' ? '' : ' · ' + np.st.toLowerCase()) + goneT(bq, f), canUndo: true, last: snap });
     // okno „Edytuj projekt”: pola tekstowe zmieniają ex bez przerysowania, walidacja w chwili zapisu
     const ex = e0;
     let E = {};
@@ -1648,7 +1760,10 @@ class Component extends DCLogic {
       };
       const c = chk(), tr = !!ex.tried;
       E = { n: ex.n || '', onN: (e) => { ex.n = e.target.value; }, nErr: tr && !c.nOk, nInv: tr && !c.nOk ? 'true' : 'false',
-        areas: AREAS.map((k) => ({ t: k, on: ex.area === k ? 'true' : 'false', pick: () => { ex.area = k; re(); } })),
+        areas: AR.map((a) => ({ t: a[1], on: ex.area === a[0] ? 'true' : 'false', pick: () => { ex.area = a[0]; re(); } })),
+        newAr: () => { ex.af = { id: null, n: '' }; re(); arFocus(); }, afOn: !!ex.af,
+        A: ex.af ? (() => { const af = ex.af, err = arErr(af), go = () => { if (arErr(af)) { af.tried = true; return re(); } const id = 'a' + Date.now(); ex.area = id; ex.af = null; set({ ar: AR.concat([[id, af.n.trim()]]), e: Object.assign({}, ex) }); };
+          return { title: 'Nowy obszar', n: af.n, onN: (e) => { af.n = e.target.value; }, err: af.tried ? err : '', inv: af.tried && err ? 'true' : 'false', saveT: 'Dodaj', stop: () => { ex.af = null; re(); }, save: go, key: (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } else if (e.key === 'Escape') { e.stopPropagation(); ex.af = null; re(); } } }; })() : {},
         sts: STATES.map((k) => ({ t: k, on: ex.st === k ? 'true' : 'false', pick: () => { ex.st = k; re(); } })),
         a: ex.a || '', b: ex.b || '', onA: (e) => { ex.a = e.target.value; }, onB: (e) => { ex.b = e.target.value; },
         aErr: tr && !c.aOk, aInv: tr && !c.aOk ? 'true' : 'false', bErr: tr && !c.bOk, bInv: tr && !c.bOk ? 'true' : 'false',
@@ -1663,34 +1778,49 @@ class Component extends DCLogic {
           ex.ms = ex.ms.concat([{ id: 'm' + Date.now(), n: '', a: fdy(a), b: fdy(a + 6 * DAY) }]); ex.msMsg = ''; re();
           setTimeout(() => { const el = document.querySelector('[aria-label="Nazwa kamienia ' + ex.ms.length + '"]'); if (el) el.focus(); }, 60); },
         msMsg: ex.msMsg || '', hasMsMsg: !!ex.msMsg, msErr: tr && !c.msOk, msErrT: c.msE[0] || 'Dodaj co najmniej jeden kamień.',
-        plan: String(ex.plan), planDn: () => { ex.plan = Math.max(1, ex.plan - 1); re(); }, planUp: () => { ex.plan = Math.min(40, ex.plan + 1); re(); },
+        plan: String(ex.plan), planDn: () => { ex.plan = Math.max(1, ex.plan - 1); if (ex.bk && ex.bk.auto) ex.bk = suggest(ex.plan); re(); }, planUp: () => { ex.plan = Math.min(40, ex.plan + 1); if (ex.bk && ex.bk.auto) ex.bk = suggest(ex.plan); re(); },
+        blk: ex.bk ? 'true' : 'false', bOn: !!ex.bk, togBlk: () => { ex.bk = ex.bk ? null : prj.bl || suggest(ex.plan); re(); },
+        blkT: (() => { const man = blocks.filter((b) => future(b) && !b.ser), m = man.reduce((a, b) => a + b.t - b.f, 0); return man.length ? (ex.bk ? 'Dodatkowo do pojedynczych bloków: jeszcze ' : 'Pojedyncze w tym tygodniu: jeszcze ') + man.length + ' ' + plural(man.length, ['blok', 'bloki', 'bloków']) + ', ' + mT(m) : ex.bk ? 'Blok cykliczny przypięty do projektu' : 'Bloki dodasz ręcznie w Kalendarzu'; })(),
+        B: ex.bk ? blV(ex.bk, ex.plan, { tried: tr, act: ex.st === 'W toku', from: pdy(ex.a), to: pdy(ex.b) }, (b) => { ex.bk = b; re(); }) : {},
         save: () => {
           const c = chk();
-          if (!c.nOk || !c.aOk || !c.bOk || !c.rOk || !c.msOk) { ex.tried = true; return re(); }
-          const np = { n: c.n, area: ex.area, st: ex.st, a: fdy(c.a), b: fdy(c.b), repo: c.repo, desc: (ex.desc || '').trim(), plan: ex.plan,
+          if (!c.nOk || !c.aOk || !c.bOk || !c.rOk || !c.msOk || (ex.bk && !blOk(ex.bk, ex.plan))) { ex.tried = true; return re(); }
+          const np = { n: c.n, area: ex.area, st: ex.st, a: fdy(c.a), b: fdy(c.b), repo: c.repo, desc: (ex.desc || '').trim(), plan: ex.plan, bl: ex.bk, re: ex.st === 'W toku' && prj.st !== 'W toku' ? '17.11.2026' : prj.re || '', fin: ex.st === 'Zrobiony' ? prj.fin || '' : '',
             ms: ex.ms.map((m) => ({ id: m.id, n: m.n.trim(), sh: m.n.trim().split(/\s+/)[0], a: fdy(pdy(m.a)), b: fdy(pdy(m.b)) })) };
           const ev = [];
           if (np.b !== prj.b) ev.push('termin projektu → ' + np.b.slice(0, 5));
           if (np.a !== prj.a) ev.push('start projektu → ' + np.a.slice(0, 5));
           if (np.n !== prj.n) ev.push('nazwa → ' + np.n);
-          if (np.st !== prj.st) ev.push('stan → ' + np.st.toLowerCase());
+          const ends = np.st === 'Zrobiony' && prj.st !== 'Zrobiony';
+          if (np.st !== prj.st && !ends) ev.push('stan → ' + np.st.toLowerCase());
           if (np.plan !== prj.plan) ev.push('plan czasu → ' + np.plan + ' h/tydz.');
+          const blS = (b) => b ? blT(b) : '';
+          if (blS(np.bl) !== blS(prj.bl)) ev.push(np.bl ? 'stałe bloki → ' + blT(np.bl) : 'stałe bloki wyłączone');
+          // seria w bieżącym tygodniu; projekt poza „W toku” nie ma przyszłych bloków
+          const keep = blocks.filter((b) => !b.ser || !starts(b)), bLen = np.bl ? lenOf(np.plan, np.bl.wd.length) : 0;
+          const ser = np.bl && np.st === 'W toku' ? np.bl.wd.map((d) => ({ id: 'ser' + d, ser: true, tk: '', n: np.n, d: Date.UTC(2026, 10, 16 + d), f: Math.round(hOf(np.bl.h) * 60), t: Math.round(hOf(np.bl.h) * 60) + bLen })).filter((b) => future(b) && b.d >= pdy(np.a) && b.d <= pdy(np.b)) : [];
           np.ms.filter((m) => !prj.ms.find((o) => o.id === m.id)).forEach((m) => ev.push('nowy kamień: ' + m.n));
           prj.ms.filter((o) => !np.ms.find((m) => m.id === o.id)).forEach((o) => ev.push('usunięto kamień: ' + o.n));
           np.ms.forEach((m) => { const o = prj.ms.find((x) => x.id === m.id); if (o && (o.a !== m.a || o.b !== m.b)) ev.push('kamień ' + m.sh + ' → ' + m.a.slice(0, 5) + '–' + m.b.slice(0, 5)); });
+          // pytanie o otwarte zadania; „Anuluj” wraca do edycji
+          if (ends) return openN || bq.cal ? set({ fn: { mode: 'end', np, ev } }) : endPrj(np, {}, ev);
+          if (prj.st === 'W toku' && np.st !== 'W toku') return bq.cal ? set({ fn: { mode: 'hold', np, ev } }) : holdPrj(np, {}, ev);
           if (!ev.length) ev.push('zapisano dane projektu');
           const A = calc(tasks, np);
-          const toast = 'Zapisano projekt · ' + (A.cond === 'no' ? np.st : COND[A.cond]) + (A.fc !== null && A.cond !== 'no' && A.cond !== 'fin' ? ' · prognoza ' + fd(A.fc) + ' · termin ' + np.b.slice(0, 5) : '');
-          set({ prj: np, e: null, filt: np.ms.find((m) => m.id === filt) ? filt : 'all', log: ev.reverse().map((t) => ({ d: '17.11', t, nw: true })).concat(log), toast, canUndo: true, last: snap });
+          const toast = 'Zapisano projekt · ' + (A.cond === 'no' ? np.st : COND[A.cond]) + (A.fc !== null && A.cond !== 'no' && A.cond !== 'fin' && A.cond !== 'all' ? ' · prognoza ' + fd(A.fc) + ' · termin ' + np.b.slice(0, 5) : '');
+          set({ prj: np, blocks: keep.concat(ser), e: null, filt: np.ms.find((m) => m.id === filt) ? filt : 'all', log: ev.reverse().map((t) => ({ d: '17.11', t, nw: true })).concat(log), toast, canUndo: true, last: snap });
         } };
     }
     return {
       animC: anim ? '' : 'noanim',
-      P: { n: prj.n, area: prj.area, repo: prj.repo || 'bez repo', desc: prj.desc || 'Bez opisu.', plan: String(prj.plan) },
+      P: { n: prj.n, area: arN(prj.area), repo: prj.repo || 'bez repo', desc: prj.desc || 'Bez opisu.', plan: String(prj.plan) },
       axRange: fd(START) + ' → ' + dueT + ' · ' + SPAN + ' dni',
-      eOn: !!ex, E,
+      eOn: !!ex && !fn, E,
+      canEnd: K0.cond === 'all', toastEnd: K0.cond === 'all' && String(st.toast || '').startsWith(ALLT), endNow: () => bq.cal ? set({ fn: { mode: 'end', np: prj, ev: [] } }) : endPrj(prj, {}),
+      fnOn: !!fn, Z: fn ? askV(fn.mode, fn.np.n, bq, fn, (o) => set({ fn: Object.assign({}, fn, o) }), () => set({ fn: null }), () => fn.mode === 'hold' ? holdPrj(fn.np, fn, fn.ev) : endPrj(fn.np, fn, fn.ev)) : {},
       openEdit: () => set({ menu: null, f: null, e: eOf() }),
       wkPct: wkP + '%', wkPc: wkP >= 100 ? 'pill ok' : wkP >= 60 ? 'pill ok' : 'pill gr',
+      wkH, wk6: tt(WK.reduce((a, w) => a + w[1], 0)), blDone: BD0.map((b) => ({ t: b.n, s: WD[new Date(b.d).getUTCDay()] + ' ' + tt(b.f) + '–' + tt(b.t), h: n1((b.t - b.f) / 60) + ' h' })),
       blN: fut.length + ' · ' + n1(totB / 60) + ' h', noBlk: !fut.length,
       K, ro, ms, ticks,
       msDone: K0.ms.filter((m) => m.fin).length + '/' + MS.length + ' zrobione',
@@ -1702,16 +1832,16 @@ class Component extends DCLogic {
       isBoard: view === 'board', isList: view === 'list', cols, groups,
       tkFt: (filt === 'all' ? 'wszystkie kamienie' : msOf(filt).n) + ' · ' + vis.filter((t) => t.s === 'done').length + '/' + vis.length + ' zrobione · ' + (view === 'board' ? 'przeciągnij kartę albo użyj menu „…” → Przenieś do' : 'odhacz zadanie albo zmień status w menu „…”'),
       wk: WK.map(([l, v, p], i) => ({ l, c: i === 5 ? 'pj-wc td' : 'pj-wc', v: hm(v), bc: p && v < p ? 'lo' : '', hasPlan: p > 0, planS: 'bottom:' + (p / SC * 100).toFixed(1) + '%', barS: 'height:' + (v / SC * 100).toFixed(1) + '%;animation-delay:' + (anim ? 200 + i * 60 : 0) + 'ms', vS: 'bottom:calc(' + (v / SC * 100).toFixed(1) + '% + 3px)' })),
-      blocks: fut.map((b, i) => ({ dd: fd(b.d).slice(0, 2), mm: MON[new Date(b.d).getUTCMonth()], t: prj.n + ' · ' + tName(b), s: (b.d === TODAY ? 'dziś' : WD[new Date(b.d).getUTCDay()]) + ' · ' + tt(b.f) + '–' + tt(b.t), h: n1((b.t - b.f) / 60) + ' h', c: i === 0 ? 'hot' : '', pc: i === 0 ? 'pill warn' : 'pill gr' })),
+      blocks: fut.map((b, i) => ({ dd: fd(b.d).slice(0, 2), mm: MON[new Date(b.d).getUTCMonth()], t: tName(b), s: (b.d === TODAY ? 'dziś' : WD[new Date(b.d).getUTCDay()]) + ' · ' + tt(b.f) + '–' + tt(b.t), h: n1((b.t - b.f) / 60) + ' h', c: i === 0 ? 'hot' : '', pc: i === 0 ? 'pill warn' : 'pill gr' })),
       log: log.slice(0, 6).map((l) => ({ d: l.d, t: l.t, c: l.nw ? 'nw' : '' })), logN: String(log.length),
       dOn: !!fx, D,
       openNew: () => set({ menu: null, f: { id: null, t: '', m: filt !== 'all' ? filt : MS[0].id, s: 'todo', pr: 'mid', due: '', blk: false, bd: '', bf: '', bt: '', note: '' } }),
       popOn: !!st.menu, closePop: () => set({ menu: null }),
       closeDlg: () => set({ f: null, e: null }),
       dlgKey: (e) => { if (e && e.key === 'Escape') { e.stopPropagation(); set({ f: null, e: null }); } },
-      escKey: (e) => { if (e && e.key === 'Escape') set({ menu: null, f: null, e: null, adder: null }); },
+      escKey: (e) => { if (e && e.key === 'Escape') set(fn ? { fn: null } : { menu: null, f: null, e: null, adder: null }); },
       toastOn: !!st.toast, toast: st.toast || '', canUndo: !!st.canUndo,
-      undo: () => { const l = st.last || {}; set({ tasks: l.tasks || T0, log: l.log || LOG0, prj: l.prj || PRJ0, blocks: l.blocks || B0, toast: null, last: null, canUndo: false }); }
+      undo: () => { const l = st.last || {}; set({ tasks: l.tasks || T0, log: l.log || LOG0, prj: l.prj || PRJ0, blocks: l.blocks || B0, fn: null, toast: null, last: null, canUndo: false }); }
     };
   }
 }

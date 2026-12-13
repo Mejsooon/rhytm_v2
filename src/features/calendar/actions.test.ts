@@ -22,6 +22,8 @@ import { changeOccurrence, createBlock, loadMoveBusy } from "./actions";
 import { expandOccurrences } from "./occurrences";
 
 const BLAD = "Nie udało się zapisać. Spróbuj ponownie.";
+const ID_BLOKU = "b1000000-0000-4000-8000-000000000001";
+const PROJEKT = "a1000000-0000-4000-8000-000000000001";
 
 const wejscie = {
   title: "Nauka",
@@ -68,6 +70,7 @@ beforeEach(() => {
     tasks: fakeTable(),
     block_exceptions: fakeTable({ data: [] }),
     block_statuses: fakeTable(),
+    projects: fakeTable({ single: { id: PROJEKT } }),
   };
   from.mockImplementation((nazwa: string) => tables[nazwa]);
   rpc.mockResolvedValue({ data: "nowy", error: null });
@@ -125,8 +128,9 @@ describe("createBlock", () => {
         remind: true,
       }),
     );
-    for (const trasa of ["/kalendarz", "/dzis", "/nawyki", "/nauka", "/nauka/kursy"])
+    for (const trasa of ["/kalendarz", "/dzis", "/nawyki", "/nauka", "/nauka/kursy", "/projekty"])
       expect(revalidatePath).toHaveBeenCalledWith(trasa);
+    expect(revalidatePath).toHaveBeenCalledWith("/projekty/[id]", "page");
   });
 
   it("błąd zapisu → komunikat", async () => {
@@ -169,6 +173,123 @@ describe("createBlock", () => {
         occurrence_date: "2026-11-17",
       }),
     ]);
+  });
+
+  it("projekt → blok przypięty z podanym pochodzeniem; tylko projekty w toku i planowane spoza Kosza", async () => {
+    const w = await createBlock({ ...wejscie, project: { id: PROJEKT, origin: "project" } });
+    expect(w.ok).toBe(true);
+    expect(tables.projects.is).toHaveBeenCalledWith("deleted_at", null);
+    expect(tables.projects.in).toHaveBeenCalledWith("status", ["wip", "plan"]);
+    expect(rpc).toHaveBeenCalledWith("set_block_project", { p_block: ID_BLOKU, p_project: PROJEKT, p_origin: "project" });
+  });
+
+  it("bez projektu nie rusza powiązań", async () => {
+    await createBlock(wejscie);
+    await createBlock({ ...wejscie, project: null });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("cudzy, usunięty albo zakończony projekt → błąd, bez insert", async () => {
+    tables.projects = fakeTable({ single: null });
+    const w = await createBlock({ ...wejscie, project: { id: PROJEKT, origin: "calendar" } });
+    expect(w).toEqual({ ok: false, message: "Wybierz inny projekt." });
+    expect(tables.blocks.insert).not.toHaveBeenCalled();
+  });
+
+  it("pochodzenie „series” przy tworzeniu → odrzucone", async () => {
+    const w = await createBlock({ ...wejscie, project: { id: PROJEKT, origin: "series" as never } });
+    expect(w.ok).toBe(false);
+    expect(tables.blocks.insert).not.toHaveBeenCalled();
+  });
+
+  it("błąd powiązania z projektem → blok skasowany, komunikat", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "x" } });
+    const w = await createBlock({ ...wejscie, project: { id: PROJEKT, origin: "calendar" } });
+    expect(w).toEqual({ ok: false, message: BLAD });
+    expect(tables.blocks.delete).toHaveBeenCalled();
+    expect(tables.blocks.eq).toHaveBeenCalledWith("id", ID_BLOKU);
+  });
+});
+
+describe("changeOccurrence: projekt", () => {
+  const zmien = (scope: "this" | "following" | "all", project: { id: string; origin: "series" | "project" | "calendar" } | null | undefined) =>
+    changeOccurrence({ blockId: ID_BLOKU, date: "2026-11-10", scope, patch: { title: "Inny", ...(project === undefined ? {} : { project }) } });
+
+  beforeEach(() => {
+    tables.blocks = fakeTable({ data: [{ id: blok.id }], single: blok });
+  });
+
+  it("wszystkie → przypięcie z pochodzeniem, potem zmiana bloku", async () => {
+    expect((await zmien("all", { id: PROJEKT, origin: "series" })).ok).toBe(true);
+    expect(rpc).toHaveBeenCalledWith("set_block_project", { p_block: ID_BLOKU, p_project: PROJEKT, p_origin: "series" });
+    expect(rpc.mock.invocationCallOrder[0]).toBeLessThan(tables.blocks.update.mock.invocationCallOrder[0]);
+    expect(tables.blocks.update.mock.calls[0][0]).not.toHaveProperty("project");
+  });
+
+  it("project: null odpina", async () => {
+    expect((await zmien("all", null)).ok).toBe(true);
+    expect(rpc).toHaveBeenCalledWith("set_block_project", { p_block: ID_BLOKU, p_project: null, p_origin: null });
+  });
+
+  it("zmiana innych pól nie rusza projektu", async () => {
+    expect((await zmien("all", undefined)).ok).toBe(true);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("błąd przypięcia → blok i zadania nietknięte, więc ponowienie nie przesunie serii drugi raz", async () => {
+    tables.blocks = fakeTable({ data: [{ id: blok.id }], single: { ...blok, recurrence: { freq: "weekly" }, start_local: "2026-12-07T08:00:00" } });
+    rpc.mockResolvedValue({ data: null, error: { message: "x" } });
+    const w = await changeOccurrence({
+      blockId: ID_BLOKU,
+      date: "2026-12-14",
+      scope: "all",
+      patch: { date: "2026-12-21", project: { id: PROJEKT, origin: "calendar" } },
+    });
+    expect(w).toEqual({ ok: false, message: BLAD });
+    expect(rpc).toHaveBeenCalledOnce();
+    expect(tables.blocks.update).not.toHaveBeenCalled();
+    expect(tables.tasks.delete).not.toHaveBeenCalled();
+  });
+
+  it("koniec powtarzania przed początkiem → projekt nietknięty", async () => {
+    const w = await changeOccurrence({
+      blockId: ID_BLOKU,
+      date: "2026-11-10",
+      scope: "all",
+      patch: { recurrence: { freq: "daily", until: "2026-10-01" }, project: { id: PROJEKT, origin: "calendar" } },
+    });
+    expect(w.ok).toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("błąd odczytu projektu → zwykły błąd zapisu, bez zmian (także przy tworzeniu)", async () => {
+    tables.projects = fakeTable({ error: { message: "x" } });
+    expect(await zmien("all", { id: PROJEKT, origin: "calendar" })).toEqual({ ok: false, message: BLAD });
+    expect(await createBlock({ ...wejscie, project: { id: PROJEKT, origin: "calendar" } })).toEqual({ ok: false, message: BLAD });
+    expect(tables.blocks.update).not.toHaveBeenCalled();
+    expect(tables.blocks.insert).not.toHaveBeenCalled();
+  });
+
+  it("to i następne → projekt idzie do podziału serii, bez osobnego zapisu", async () => {
+    const project = { id: PROJEKT, origin: "calendar" as const };
+    await zmien("following", project);
+    await zmien("following", null);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenNthCalledWith(1, "split_block_series", expect.objectContaining({ p_patch: { title: "Inny", project } }));
+    expect(rpc).toHaveBeenNthCalledWith(2, "split_block_series", expect.objectContaining({ p_patch: { title: "Inny", project: null } }));
+  });
+
+  it("tylko to wystąpienie serii → projekt pominięty", async () => {
+    expect((await zmien("this", { id: PROJEKT, origin: "calendar" })).ok).toBe(true);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("cudzy albo usunięty projekt → błąd, bez zapisu", async () => {
+    tables.projects = fakeTable({ single: null });
+    expect(await zmien("all", { id: PROJEKT, origin: "calendar" })).toEqual({ ok: false, message: "Wybierz inny projekt." });
+    expect(tables.projects.is).toHaveBeenCalledWith("deleted_at", null);
+    expect(tables.blocks.update).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });
 

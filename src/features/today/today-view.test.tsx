@@ -81,6 +81,8 @@ import { TodayView } from "./today-view";
 // Wtorek 17.11.2026, 10:20, tydzień od poniedziałku 16.11
 function dane(): TodayData {
   return {
+    projects: [],
+    blockProjects: new Map(),
     templates: [],
     firstSteps: { hidden: true, done: { profil: true, blok: true, nawyk: true, trening: true, push: true, strona: true } },
     hasStats: true,
@@ -125,6 +127,7 @@ function dane(): TodayData {
         done_at: null,
         occurrence_date: "2026-11-17",
         created_at: null,
+        project_task_id: null,
       },
       {
         id: "t2",
@@ -137,6 +140,7 @@ function dane(): TodayData {
         done_at: null,
         occurrence_date: "2026-11-18",
         created_at: null,
+        project_task_id: null,
       },
     ],
     habits: [],
@@ -255,7 +259,7 @@ describe("TodayView — ?szybko=blok", () => {
 
 // Zadanie wystąpienia bloku
 function zadanie(id: string, blockId: string, date: string, title: string, done: boolean, position: number) {
-  return { id, user_id: "u1", title, done, due_date: date, block_id: blockId, position, done_at: null, occurrence_date: date, created_at: null };
+  return { id, user_id: "u1", title, done, due_date: date, block_id: blockId, position, done_at: null, occurrence_date: date, created_at: null, project_task_id: null };
 }
 
 describe("TodayView — kartka odnowienia", () => {

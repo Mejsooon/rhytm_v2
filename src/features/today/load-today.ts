@@ -4,6 +4,7 @@ import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import {
   loadCalendar,
   minutesNow,
+  type CalendarData,
   type CategoryRow,
 } from "@/features/calendar/load-calendar";
 import {
@@ -24,6 +25,7 @@ import type { Checks, Habit } from "@/features/habits/model";
 import type { SleepLog } from "@/features/habits/sleep";
 import { SYMBOLE } from "@/features/money/model";
 import { loadSubscriptions, subsTotals, type Subscription } from "@/features/money/subscriptions";
+import { NOT_MOVED } from "@/features/pages/catalog";
 import type { ActivityKindRow } from "@/features/sport/activities";
 import type { SportItem } from "@/features/sport/model";
 import type { TaskRow } from "@/features/tasks/model";
@@ -83,6 +85,9 @@ export type TodayData = {
   blocks: BlockRow[];
   occurrencesToday: Occurrence[];
   categories: CategoryRow[];
+  // Projekty do wyboru w oknie bloku i projekt każdego przypiętego bloku (po id bloku), bez Kosza; dokłada je strona /dzis
+  projects: CalendarData["projects"];
+  blockProjects: CalendarData["blockProjects"];
   // Zadania okna danych (poprzedni i bieżący miesiąc oraz tydzień)
   tasks: TaskRow[];
   // Wystąpienia bloków okna danych; postęp zadań dokłada dayBlocksFrom z (optymistycznych) zadań
@@ -108,7 +113,7 @@ export async function loadToday(
   supabase: SupabaseClient<Database>,
   userId: string,
   now: Date = new Date(),
-): Promise<TodayData> {
+): Promise<Omit<TodayData, "projects" | "blockProjects">> {
   // Profil najpierw: strefa i początek tygodnia wyznaczają zakresy pozostałych zapytań
   const { data: p, error: blad } = await supabase
     .from("profiles")
@@ -245,7 +250,8 @@ export async function loadToday(
       .from("pages")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .eq("is_system", false),
+      .eq("is_system", false)
+      .or(NOT_MOVED),
   ]);
   for (const wynik of liczniki) {
     if (wynik.error) throw new Error(wynik.error.message);

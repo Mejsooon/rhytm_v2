@@ -7,6 +7,7 @@ import type { Database } from "@/types/database";
 import type { BlockRow, ExceptionRow, Recurrence } from "./occurrences";
 import { addDays } from "./view-range";
 import type { TaskRow } from "@/features/tasks/model";
+import type { ProjectOption } from "@/features/projects/load-projects";
 import type { BlockHabits } from "@/features/habits/load-habits";
 import type { BlockStatusRow, MissReason } from "@/features/today/status-model";
 import { loadActivities } from "@/features/sport/load-sport";
@@ -32,6 +33,7 @@ import {
   type FieldType,
   type PageField,
 } from "@/features/pages/fields";
+import { NOT_MOVED } from "@/features/pages/catalog";
 
 export type CategoryRow = Database["public"]["Tables"]["categories"]["Row"];
 
@@ -59,7 +61,13 @@ export type CalendarData = {
   renewals?: RenewalsData;
   // Nawyki powiązane z blokami (tylko strona /kalendarz; dokłada je loadBlockHabits)
   habits?: BlockHabits;
+  // Projekty do wyboru w oknie bloku i projekt każdego przypiętego bloku (po id bloku), oba bez Kosza.
+  // Nie ma ich w loadCalendar: dokładają je strony /kalendarz i /dzis (loadCalendarProjects)
+  projects: ProjectOption[];
+  blockProjects: Map<string, BlockProject>;
 };
+
+export type BlockProject = ProjectOption & { origin: "series" | "project" | "calendar" };
 
 // Źródło odnowień = pole Data odnowienia; przełącza je pozycja w menu „Kategorie” (show_in_calendar)
 export type RenewalSource = {
@@ -165,7 +173,7 @@ export async function loadCalendar(
   // Dziś liczymy wszystkie treningi, także ukryte w kalendarzu (show_in_calendar = false)
   // zeStatusami: statusy wystąpień i granica historii (tylko /kalendarz; Dziś czyta je sam)
   opcje: { wszystkieTreningi?: boolean; zeStatusami?: boolean } = {},
-): Promise<CalendarData> {
+): Promise<Omit<CalendarData, "projects" | "blockProjects">> {
   const { from, to } = range;
   const nastepnyDzien = addDays(to, 1);
 
@@ -398,7 +406,7 @@ export async function loadCalendar(
 }
 
 // Odnowienia subskrypcji w zakresie: wszystkie pola Data odnowienia użytkownika (strony i bloki
-// nieusunięte, strona nie systemowa), ich tabele i wiersze. Wystąpienia liczone są dla wszystkich
+// nieusunięte, bez dawnych stron Książek i Projektów), ich tabele i wiersze. Wystąpienia liczone są dla wszystkich
 // źródeł, także ukrytych, więc przełączenie widoczności nie wymaga ponownego wczytania.
 // PostgREST oddaje najwyżej 1000 wierszy na zapytanie, więc czytamy stronami
 async function wszystkieWiersze(
@@ -435,7 +443,8 @@ export async function loadRenewals(
     .eq("user_id", userId)
     .eq("type", "renewal")
     .is("page_blocks.deleted_at", null)
-    .is("page_blocks.pages.deleted_at", null);
+    .is("page_blocks.pages.deleted_at", null)
+    .or(NOT_MOVED, { referencedTable: "page_blocks.pages" });
   if (polaRes.error) throw new Error(polaRes.error.message);
 
   type PoleOdnowienia = {

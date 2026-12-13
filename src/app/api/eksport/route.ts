@@ -49,6 +49,13 @@ const TABELE: [string, string[], string][] = [
   ["learn_lesson_log", ["id"], "*"],
   ["learn_course_blocks", ["block_id"], "*"],
   ["learn_terms", ["id"], "*"],
+  ["project_settings", ["user_id"], "*"],
+  ["project_areas", ["id"], "*"],
+  ["projects", ["id"], "*"],
+  ["project_milestones", ["id"], "*"],
+  ["project_tasks", ["id"], "*"],
+  ["project_blocks", ["block_id"], "*"],
+  ["project_log", ["id"], "*"],
   ["vaults", ["user_id"], "*"],
   // Bez kluczy urządzenia (endpoint, p256dh, auth) — poza przeglądarką są bezużyteczne
   [

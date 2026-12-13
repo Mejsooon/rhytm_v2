@@ -11,17 +11,20 @@ import { loadLearnCount } from "@/features/learn/load-learn";
 import { BOOK_STATUS, COURSE_STATUS } from "@/features/learn/model";
 import { loadSubscriptions, subsTotals } from "@/features/money/subscriptions";
 import { formatMoney } from "@/features/pages/fields";
+import { MOVED_PAGES } from "@/features/pages/catalog";
 import { rowsForm } from "@/features/pages/rows-label";
-import { sportStatus } from "@/features/sport/model";
+import { loadProjectCount } from "@/features/projects/load-projects";
+import { PROJECT_STATUS } from "@/features/projects/model";
+import { plPlural, sportStatus } from "@/features/sport/model";
 import { createClient } from "@/lib/supabase/server";
 import { formatClockTime } from "@/lib/time/timezones";
 
-// Ctrl K przy pustym polu: dzisiejszy kontekst (bloki, treningi, nawyki z serią, książki i kursy w toku, moduły).
+// Ctrl K przy pustym polu: dzisiejszy kontekst (bloki, treningi, nawyki z serią, książki, kursy i projekty w toku, moduły).
 // Tylko dane zalogowanego użytkownika (RLS + jawny filtr user_id). Moduł Hasła nigdy nie jest czytany.
 
 export type ContextGroup = {
-  scope: "cal" | "sport" | "hab" | "learn" | "mod";
-  title: "Kalendarz" | "Sport" | "Nawyki" | "Nauka" | "Moduły";
+  scope: "cal" | "sport" | "hab" | "learn" | "proj" | "mod";
+  title: "Kalendarz" | "Sport" | "Nawyki" | "Nauka" | "Projekty" | "Moduły";
   items: { title: string; meta: string; href: string }[];
 };
 export type ContextResult = { ok: true; groups: ContextGroup[] } | { ok: false; message: string };
@@ -30,6 +33,7 @@ const BLOKI = 5;
 const SPORT = 3;
 const NAWYKI = 5;
 const NAUKA = 3;
+const PROJEKTY = 3;
 const DNI_ODHACZEN = 366;
 const DNI_ODNOWIENIA = 7;
 const RODZAJ: Record<string, string> = { run: "bieg", gym: "siłownia", other: "aktywność" };
@@ -46,7 +50,7 @@ export async function loadSearchContext(): Promise<ContextResult> {
     const dzis = todayIso(profil.timezone);
     const godzina = (min: number) => formatClockTime(Math.floor(min / 60) % 24, min % 60, profil.clock);
 
-    const [kalendarz, nawykiRes, wersjeRes, szablonyRes, stronyRes, subskrypcje, ksiazkiRes, kursyRes, wToku] = await Promise.all([
+    const [kalendarz, nawykiRes, wersjeRes, szablonyRes, stronyRes, subskrypcje, ksiazkiRes, kursyRes, wToku, projektyRes, zadaniaRes, ileProjektow] = await Promise.all([
       loadCalendar(supabase, user.id, { from: dzis, to: dzis }, profil, dzis, { wszystkieTreningi: true }),
       supabase.from("habits").select("*").eq("user_id", user.id).order("created_at", { ascending: true }),
       supabase.from("habit_schedules").select("*").eq("user_id", user.id).order("valid_from", { ascending: true }),
@@ -87,7 +91,33 @@ export async function loadSearchContext(): Promise<ContextResult> {
         .limit(NAUKA),
       // Błąd odczytu Nauki chowa tylko jej pozycje i liczbę przy module
       loadLearnCount(supabase, user.id).catch(() => 0),
+      supabase
+        .from("projects")
+        .select("id, title, project_areas(name)")
+        .eq("user_id", user.id)
+        .eq("status", "wip")
+        .is("deleted_at", null)
+        .order("title", { ascending: true })
+        .limit(PROJEKTY),
+      // Otwarte zadania projektów w toku, od najbliższego terminu
+      supabase
+        .from("project_tasks")
+        .select("id, title, projects!inner(id, title)")
+        .eq("user_id", user.id)
+        .neq("status", "done")
+        .is("deleted_at", null)
+        .is("projects.deleted_at", null)
+        .eq("projects.status", "wip")
+        .order("due_on", { ascending: true, nullsFirst: false })
+        .order("title", { ascending: true })
+        .limit(PROJEKTY),
+      loadProjectCount(supabase, user.id).catch((e) => {
+        console.error("Ctrl K: nie udało się policzyć projektów", e);
+        return 0;
+      }),
     ]);
+    // Błąd Projektów chowa tylko ich pozycje
+    for (const w of [projektyRes, zadaniaRes]) if (w.error) console.error("Ctrl K: nie udało się wczytać Projektów", w.error);
     if ([nawykiRes, wersjeRes, szablonyRes, stronyRes].some((w) => w.error)) {
       return { ok: false, message: "Nie udało się wczytać kontekstu." };
     }
@@ -192,7 +222,22 @@ export async function loadSearchContext(): Promise<ContextResult> {
     ];
     if (nauka.length > 0) groups.push({ scope: "learn", title: "Nauka", items: nauka });
 
-    // ---------- Moduły: Pieniądze z najbliższym odnowieniem, Nauka, potem strony użytkownika ----------
+    // ---------- Projekty: w toku i ich najbliższe otwarte zadania ----------
+    const projekty = [
+      ...(projektyRes.data ?? []).map((p) => ({
+        title: p.title,
+        meta: `${p.project_areas.name} · ${PROJECT_STATUS.wip}`,
+        href: `/projekty/${p.id}`,
+      })),
+      ...(zadaniaRes.data ?? []).map((z) => ({
+        title: z.title,
+        meta: `zadanie · ${z.projects.title}`,
+        href: `/projekty/${z.projects.id}?zadanie=${z.id}`,
+      })),
+    ];
+    if (projekty.length > 0) groups.push({ scope: "proj", title: "Projekty", items: projekty });
+
+    // ---------- Moduły: Pieniądze z najbliższym odnowieniem, Nauka, Projekty, potem strony użytkownika ----------
     const moduly: ContextGroup["items"] = [];
     if (subskrypcje !== undefined && !subskrypcje?.hidden) {
       const suma = subsTotals(subskrypcje?.subs ?? []);
@@ -216,8 +261,13 @@ export async function loadSearchContext(): Promise<ContextResult> {
       }
     }
     moduly.push({ title: "Nauka", meta: wToku > 0 ? `${wToku} w toku` : "moduł", href: "/nauka" });
-    // Strona systemowa odrzucana jeszcze raz po stronie serwera aplikacji (obrona w głąb); dawna strona Książek jest w Nauce
-    for (const s of (stronyRes.data ?? []).filter((s) => !s.is_system && !["passwords", "books"].includes(s.template_key ?? ""))) {
+    moduly.push({
+      title: "Projekty",
+      meta: ileProjektow > 0 ? plPlural(ileProjektow, "projekt", "projekty", "projektów") : "moduł",
+      href: "/projekty",
+    });
+    // Strona systemowa odrzucana jeszcze raz po stronie serwera aplikacji (obrona w głąb); dawne strony Książek i Projektów mają własne moduły
+    for (const s of (stronyRes.data ?? []).filter((s) => !s.is_system && s.template_key !== "passwords" && !MOVED_PAGES[s.template_key ?? ""])) {
       const n = (s.page_blocks ?? []).reduce((suma, b) => suma + (b.page_rows ?? []).reduce((m, r) => m + (r.count ?? 0), 0), 0);
       const forma = rowsForm(n);
       moduly.push({

@@ -18,11 +18,13 @@ import {
 import { BLAD_ZAPISU, MODUL_JUZ_JEST } from "@/features/pages/messages";
 import { rowsForm } from "@/features/pages/rows-label";
 import { showLimit } from "@/features/plan/limits";
+import { deleteProjectForever, restoreProject } from "@/features/projects/project-actions";
+import { deleteTaskForever, restoreTask } from "@/features/projects/task-actions";
 
 const DZIEN_MS = 24 * 60 * 60 * 1000;
 
 type Wynik = { ok: boolean; message?: string };
-type Rodzaj = "page" | "row" | "book" | "course";
+type Rodzaj = "page" | "row" | "book" | "course" | "project" | "task";
 type Pozycja = { id: string; nazwa: string; rodzaj: Rodzaj; opis: string };
 
 // cofnij: ponowne usunięcie zaraz po przywróceniu (30 dni liczy się wtedy od nowa)
@@ -39,12 +41,19 @@ const AKCJE: Record<
     usun: deleteCourseForever,
     skutek: "Kurs zniknie razem z lekcjami i terminami, a czas nauki zostanie.",
   },
+  project: {
+    przywroc: restoreProject,
+    usun: deleteProjectForever,
+    skutek: "Projekt zniknie razem z kamieniami, zadaniami i dziennikiem, a jego bloki zostaną w Kalendarzu.",
+  },
+  task: { przywroc: restoreTask, usun: deleteTaskForever, skutek: "Zadanie zniknie z projektu na stałe." },
 };
 
 export function TrashList({
   pages,
   rows,
   learn,
+  projects,
   timeZone = "Europe/Warsaw",
   loadError = false,
 }: TrashData & {
@@ -56,9 +65,9 @@ export function TrashList({
   // Pozycje przywrócone albo usunięte w tej wizycie (znikają od razu, przy błędzie wracają)
   const [zdjete, setZdjete] = React.useState<ReadonlySet<string>>(new Set());
   // Next 16 zachowuje stan trasy (Activity): po nowych danych z serwera ta sama pozycja może wrócić do kosza
-  const [dla, setDla] = React.useState({ pages, rows, learn });
-  if (dla.pages !== pages || dla.rows !== rows || dla.learn !== learn) {
-    setDla({ pages, rows, learn });
+  const [dla, setDla] = React.useState({ pages, rows, learn, projects });
+  if (dla.pages !== pages || dla.rows !== rows || dla.learn !== learn || dla.projects !== projects) {
+    setDla({ pages, rows, learn, projects });
     setZdjete(new Set());
   }
   const [usuwana, setUsuwana] = React.useState<Pozycja | null>(null);
@@ -93,6 +102,13 @@ export function TrashList({
       rodzaj: n.kind,
       kiedy: n.deletedAt,
       opis: `${n.detail} · ${kiedy(n.deletedAt, n.kind === "book" ? "usunięta" : "usunięty")}`,
+    })),
+    ...projects.map((p) => ({
+      id: p.id,
+      nazwa: p.title,
+      rodzaj: p.kind,
+      kiedy: p.deletedAt,
+      opis: `${p.detail} · ${kiedy(p.deletedAt, p.kind === "project" ? "usunięty" : "usunięte")}`,
     })),
   ]
     .sort((a, b) => b.kiedy.localeCompare(a.kiedy))

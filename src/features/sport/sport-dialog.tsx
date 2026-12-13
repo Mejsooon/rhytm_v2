@@ -8,6 +8,7 @@ import { CalendarIcon } from "lucide-react";
 import { Dialog as DialogPrimitive, Popover as PopoverPrimitive } from "radix-ui";
 import { toast } from "sonner";
 
+import { formatDatePl } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -100,6 +101,7 @@ export function SportDialog({
   onClose,
   onCancel = onClose,
   onEscapeKeyDown,
+  className,
   children,
 }: {
   title: string;
@@ -124,6 +126,8 @@ export function SportDialog({
   onCancel?: () => void;
   // preventDefault zatrzymuje zamknięcie, np. gdy Escape ma najpierw zamknąć formularz w oknie
   onEscapeKeyDown?: (e: KeyboardEvent) => void;
+  // Szerokość spoza stałych rozmiarów
+  className?: string;
   children?: ReactNode;
 }) {
   const fokus = useReturnFocus();
@@ -137,6 +141,7 @@ export function SportDialog({
         className={cn(
           "flex max-h-[calc(100vh-48px)] flex-col gap-0 rounded-[10px] border-black/[.07] p-0 text-sm sm:max-w-none",
           alert || narrow ? "w-[min(440px,calc(100vw-32px))]" : wide ? "w-[min(680px,calc(100vw-32px))]" : "w-[min(540px,calc(100vw-32px))]",
+          className,
         )}
       >
         <div className="flex-none px-5 pt-5 pb-1">
@@ -169,8 +174,12 @@ export function DateField({
   shortcuts,
   min,
   max,
+  keep,
   invalid = false,
   describedBy,
+  label = "Data",
+  full = false,
+  className,
 }: {
   // null = jeszcze nie wybrana
   value: IsoDate | null;
@@ -182,15 +191,22 @@ export function DateField({
   // Dni poza zakresem są wyłączone
   min?: IsoDate;
   max?: IsoDate;
+  // Dzień sprzed `min`, który mimo to można wybrać
+  keep?: IsoDate | null;
   invalid?: boolean;
   // id komunikatu o błędzie
   describedBy?: string;
+  // Nazwa dla czytnika, gdy w oknie jest kilka dat
+  label?: string;
+  // dd.mm.rrrr zamiast dnia tygodnia
+  full?: boolean;
+  className?: string;
 }) {
   const [otwarty, setOtwarty] = useState(false);
   const data = (d: IsoDate) => new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8)));
   // Rok tylko wtedy, gdy nie jest bieżący
   const napis =
-    value === null ? "Wybierz" : `${dataKrotko(value)}${value.slice(0, 4) === today.slice(0, 4) ? "" : `.${value.slice(0, 4)}`}`;
+    value === null ? "Wybierz" : full ? formatDatePl(value) : `${dataKrotko(value)}${value.slice(0, 4) === today.slice(0, 4) ? "" : `.${value.slice(0, 4)}`}`;
   function wybierz(d: IsoDate) {
     onChange(d);
     setOtwarty(false);
@@ -201,10 +217,13 @@ export function DateField({
         <Button
           type="button"
           variant="outline"
-          aria-label={`Data: ${napis}`}
+          aria-label={`${label}: ${napis}`}
           aria-invalid={invalid}
           aria-describedby={describedBy}
-          className="aria-[invalid=true]:border-[#d92d20] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(217,45,32,.12)] h-9 justify-start gap-2 rounded-[6px] border-black/10 bg-white px-2.5 hover:border-[#c4c4cc] hover:bg-white aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] has-[>svg]:px-2.5"
+          className={cn(
+            "aria-[invalid=true]:border-[#d92d20] aria-[invalid=true]:shadow-[0_0_0_3px_rgba(217,45,32,.12)] h-9 justify-start gap-2 rounded-[6px] border-black/10 bg-white px-2.5 hover:border-[#c4c4cc] hover:bg-white aria-expanded:border-[#3f7350] aria-expanded:shadow-[0_0_0_3px_rgba(63,115,80,.15)] has-[>svg]:px-2.5",
+            className,
+          )}
         >
           <CalendarIcon aria-hidden="true" className="size-[15px] text-[#71717a]" />
           <b className="font-mono text-[13px] font-semibold tabular-nums">{napis}</b>
@@ -218,7 +237,7 @@ export function DateField({
           defaultMonth={data(value ?? min ?? today)}
           today={data(today)}
           weekStartsOn={weekStart === "sun" ? 0 : 1}
-          disabled={[...(min ? [{ before: data(min) }] : []), ...(max ? [{ after: data(max) }] : [])]}
+          disabled={[...(min ? (keep && keep < min ? [{ before: data(keep) }, { after: data(keep), before: data(min) }] : [{ before: data(min) }]) : []), ...(max ? [{ after: data(max) }] : [])]}
           onSelect={(d) =>
             d && wybierz(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)
           }

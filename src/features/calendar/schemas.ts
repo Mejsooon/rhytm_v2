@@ -63,6 +63,8 @@ export const createBlockSchema = z
     note: notatka,
     remind: z.boolean(),
     tasks: z.array(zadanieTytul).max(50).optional(),
+    // „series” zakłada tylko moduł Projekty
+    project: z.object({ id: idSchema, origin: z.enum(["project", "calendar"]) }).nullish(),
   })
   .refine((b) => b.startMin + b.durationMin <= 1440, {
     message: "Blok nie może przechodzić przez północ.",
@@ -85,6 +87,8 @@ export const blockPatchSchema = z.object({
   startMin: start.optional(),
   durationMin: czas.optional(),
   recurrence: recurrenceSchema.nullable().optional(),
+  // „series” wraca tu przez „Cofnij”
+  project: z.object({ id: idSchema, origin: z.enum(["series", "project", "calendar"]) }).nullable().optional(),
 });
 
 export const changeOccurrenceSchema = z.object({
