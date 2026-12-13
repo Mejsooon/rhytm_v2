@@ -63,7 +63,7 @@ Tylko dokłada; stary kod działa po niej bez zmian. Tabele mają `user_id`, RLS
 2. Kolejność ocen: Zrobiony → „Oddany” (z wynikiem, gdy coś pominięto); Wstrzymany, Planowany, bez terminu albo bez zadań → „—”; wszystko zrobione → „Gotowy”; termin minął → „Po terminie”; wiek poniżej 7 dni → „Za wcześnie”; prognoza co najmniej 3 dni przed terminem → „Na czas”; reszta, także tempo zero → „Zagrożony”.
 3. Jedna funkcja liczy kondycję dla portfela i strony projektu.
 4. „Zadania w tygodniu”: zrobione w tym tygodniu z (zrobione + otwarte z terminem do końca tygodnia, razem z zaległymi). Tydzień zaczyna się jak w ustawieniach profilu.
-5. „Bieżący kamień” to pierwszy, który ma otwarte zadania albo jeszcze się nie skończył.
+5. „Bieżący kamień” to pierwszy niezrobiony: ma otwarte zadania albo jest pusty i jeszcze się nie skończył. Kamień ze wszystkimi zadaniami zrobionymi jest pomijany, jak w makiecie.
 
 ### Projekt i zadania
 
