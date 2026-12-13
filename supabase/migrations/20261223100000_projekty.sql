@@ -380,19 +380,22 @@ set search_path = ''
 as $$
 declare
   v_task public.project_tasks%rowtype;
+  v_today date;
 begin
   select pt.* into v_task from public.project_tasks as pt where pt.id = new.project_task_id for update;
   if not found or (v_task.title = new.title and (v_task.status = 'done') = new.done) then
     return new;
   end if;
+  -- Raz i dopiero tutaj: strefa czyta cały pg_timezone_names
+  v_today := public.project_today();
   update public.project_tasks as pt
   set title = new.title,
       status = case when new.done then 'done' when v_task.status = 'done' then 'todo' else v_task.status end,
-      done_on = case when new.done then coalesce(v_task.done_on, public.project_today()) end
+      done_on = case when new.done then coalesce(v_task.done_on, v_today) end
   where pt.id = v_task.id;
   if (v_task.status = 'done') <> new.done then
     insert into public.project_log (user_id, project_id, day, text) values (
-      v_task.user_id, v_task.project_id, public.project_today(),
+      v_task.user_id, v_task.project_id, v_today,
       case when new.done then 'zrobione: ' else 'do zrobienia: ' end || new.title
     );
   end if;
@@ -593,11 +596,13 @@ declare
   v_item jsonb;
   v_block uuid;
   v_day date;
+  v_moved_to date;
   v_pinned boolean;
 begin
   for v_item in select i.value from jsonb_array_elements(p_items) as i (value)
   loop
     v_block := (v_item #>> '{block,id}')::uuid;
+    v_moved_to := (select b.start_local::date from public.blocks as b where b.id = v_block);
     insert into public.blocks (
       id, user_id, title, category_id, note, start_local, duration_min, timezone, recurrence, remind, created_at, updated_at
     )
@@ -626,14 +631,19 @@ begin
     insert into public.block_exceptions
     select e.* from jsonb_populate_recordset(null::public.block_exceptions, v_item -> 'exceptions') as e;
 
-    -- Blok jednorazowy mógł zmienić dzień: to, co na nim zostało, wraca na dzień z migawki
-    if v_item #>> '{block,recurrence}' is null then
-      v_day := (v_item #>> '{block,start_local}')::timestamp::date;
+    -- Blok jednorazowy przesunięty na inny dzień: zadania i decyzja z tego dnia wracają na dzień z migawki. Wierszy
+    -- z innych dni (blok powstał z serii) nie ruszamy.
+    v_day := (v_item #>> '{block,start_local}')::timestamp::date;
+    if v_item #>> '{block,recurrence}' is null and v_moved_to <> v_day then
       update public.tasks as t set occurrence_date = v_day, due_date = v_day
-      where t.block_id = v_block and t.occurrence_date <> v_day;
+      where t.block_id = v_block and t.occurrence_date = v_moved_to;
       update public.block_statuses as s set occurrence_date = v_day
-      where s.block_id = v_block and s.occurrence_date <> v_day
-        and not exists (select 1 from public.block_statuses as x where x.block_id = v_block and x.occurrence_date = v_day);
+      where s.block_id = v_block and s.occurrence_date = v_moved_to
+        and not exists (select 1 from public.block_statuses as x where x.block_id = v_block and x.occurrence_date = v_day)
+        and not exists (
+          select 1 from jsonb_array_elements(v_item -> 'statuses') as i (value)
+          where (i.value ->> 'occurrence_date')::date = v_moved_to
+        );
     end if;
     insert into public.tasks as x
     select t.* from jsonb_populate_recordset(null::public.tasks, v_item -> 'tasks') as t
@@ -755,6 +765,7 @@ $$;
 --         | {"op":"until","block","until"} | {"op":"add","task_id","start_local","duration_min","timezone"}
 --         | {"op":"move","block","start_local","duration_min"} | {"op":"delete","block"} | {"op":"detach","task_row"};
 --   log: [tekst].
+-- „series” z „from” przejmuje ze starej serii zadania, odwołania, kurs, nawyki, notatkę, kategorię i przypomnienie.
 -- Zwraca dane dla undo_project.
 create function public.save_project(p_id uuid, p_expected timestamptz, p_change jsonb)
 returns jsonb
@@ -785,6 +796,10 @@ declare
   v_source jsonb;
   v_days date[];
   v_log_ids jsonb;
+  -- Raz na zapis: strefa czyta cały pg_timezone_names
+  v_now timestamp := public.project_now();
+  v_today date := v_now::date;
+  v_habits jsonb := '[]'::jsonb;
 begin
   if p_id is null then
     insert into public.projects (
@@ -870,7 +885,7 @@ begin
     if found then
       update public.project_tasks as t
       set title = n.title, milestone_id = n.milestone_id, status = n.status, priority = n.priority, due_on = n.due_on,
-          done_on = case when n.status = 'done' then coalesce(n.done_on, public.project_today()) end,
+          done_on = case when n.status = 'done' then coalesce(n.done_on, v_today) end,
           note = n.note, deleted_at = n.deleted_at
       from jsonb_populate_record(v_task, v_item) as n
       where t.id = v_task.id;
@@ -878,7 +893,7 @@ begin
       insert into public.project_tasks (id, project_id, milestone_id, title, status, priority, due_on, done_on, note)
       select coalesce(n.id, gen_random_uuid()), v_id, n.milestone_id, n.title, coalesce(n.status, 'todo'),
         coalesce(n.priority, 'mid'), n.due_on,
-        case when n.status = 'done' then coalesce(n.done_on, public.project_today()) end, coalesce(n.note, '')
+        case when n.status = 'done' then coalesce(n.done_on, v_today) end, coalesce(n.note, '')
       from jsonb_populate_record(null::public.project_tasks, v_item) as n
       returning id into v_new_id;
       v_tasks_created := v_tasks_created || v_new_id;
@@ -890,7 +905,7 @@ begin
     and t.id in (select d.id::uuid from jsonb_array_elements_text(p_change -> 'delete_tasks') as d (id));
 
   if (p_change ->> 'close_open')::boolean then
-    update public.project_tasks as t set status = 'done', done_on = public.project_today()
+    update public.project_tasks as t set status = 'done', done_on = v_today
     where t.project_id = v_id and t.status <> 'done' and t.deleted_at is null;
   end if;
 
@@ -911,25 +926,29 @@ begin
       v_until := (v_item ->> 'until')::date;
       -- Termin przed pierwszym wystąpieniem: nie ma czego zakładać
       continue when v_until < v_start::date;
-      -- Osobnym poleceniem: RLS nie widzi kategorii założonej w trakcie tego samego insertu
-      v_category := public.project_category();
-      insert into public.blocks (user_id, title, category_id, start_local, duration_min, timezone, recurrence, remind)
-      values (
-        auth.uid(), left(v_title, 120), v_category, v_start, (v_item ->> 'duration_min')::int,
-        v_item ->> 'timezone',
-        jsonb_build_object('freq', 'custom', 'byWeekday', v_item -> 'days')
-          || case when v_until is null then '{}'::jsonb else jsonb_build_object('until', v_item ->> 'until') end,
-        true
-      )
-      returning id into v_new_id;
-      insert into public.project_blocks (block_id, project_id, origin) values (v_new_id, v_id, 'series');
-      v_blocks_created := v_blocks_created || v_new_id;
-
       -- Stara seria zakończona w tym zapisie; bez niej v_source to null i przenosić nie ma czego
       v_source := (
         select i.value from jsonb_array_elements(v_before) as i (value)
         where i.value #>> '{block,id}' = v_item ->> 'from' limit 1
       );
+      -- Notatka, kategoria i przypomnienie ze starej serii, jak w split_block_series
+      v_category := (select c.id from public.categories as c where c.id = (v_source #>> '{block,category_id}')::uuid);
+      if v_category is null then
+        -- Osobnym poleceniem: RLS nie widzi kategorii założonej w trakcie tego samego insertu
+        v_category := public.project_category();
+      end if;
+      insert into public.blocks (user_id, title, category_id, note, start_local, duration_min, timezone, recurrence, remind)
+      values (
+        auth.uid(), left(v_title, 120), v_category, v_source #>> '{block,note}', v_start, (v_item ->> 'duration_min')::int,
+        v_item ->> 'timezone',
+        jsonb_build_object('freq', 'custom', 'byWeekday', v_item -> 'days')
+          || case when v_until is null then '{}'::jsonb else jsonb_build_object('until', v_item ->> 'until') end,
+        coalesce((v_source #>> '{block,remind}')::boolean, true)
+      )
+      returning id into v_new_id;
+      insert into public.project_blocks (block_id, project_id, origin) values (v_new_id, v_id, 'series');
+      v_blocks_created := v_blocks_created || v_new_id;
+
       -- Dni z list niżej, które są wystąpieniami nowej serii
       select coalesce(array_agg(d.dt), '{}'::date[]) into v_days
       from (
@@ -962,6 +981,22 @@ begin
       on conflict (id) do nothing;
       insert into public.learn_course_blocks (block_id, course_id)
       select v_new_id, c.id from public.learn_courses as c where c.id = (v_source #>> '{course_link,course_id}')::uuid;
+
+      -- Nawyki: do dnia przed nową serią przy starej (o ile została), potem przy nowej. Ucięte końce oddaje undo_project.
+      with cut as (
+        update public.habit_blocks as hb set valid_to = v_start::date - 1
+        from jsonb_populate_recordset(null::public.habit_blocks, v_source -> 'habit_blocks') as o
+        where hb.habit_id = o.habit_id and hb.valid_from = o.valid_from and hb.block_id = o.block_id
+          and hb.valid_from < v_start::date and (hb.valid_to is null or hb.valid_to >= v_start::date)
+        returning hb.habit_id, hb.block_id, hb.valid_from, o.valid_to, hb.valid_to as cut_to
+      )
+      select v_habits || coalesce(jsonb_agg(to_jsonb(c)), '[]'::jsonb) into v_habits from cut as c;
+      delete from public.habit_blocks as hb
+      where hb.block_id = (v_source #>> '{block,id}')::uuid and hb.valid_from >= v_start::date;
+      insert into public.habit_blocks (habit_id, user_id, block_id, valid_from, valid_to)
+      select o.habit_id, o.user_id, v_new_id, greatest(o.valid_from, v_start::date), o.valid_to
+      from jsonb_populate_recordset(null::public.habit_blocks, v_source -> 'habit_blocks') as o
+      where o.valid_to is null or o.valid_to >= v_start::date;
 
     elsif v_item ->> 'op' = 'add' then
       v_start := (v_item ->> 'start_local')::timestamp;
@@ -1016,7 +1051,7 @@ begin
         end if;
         v_until := (v_item ->> 'until')::date;
         if v_until < coalesce((v_block.recurrence ->> 'until')::date, 'infinity'::date) then
-          v_before := v_before || public.end_future_blocks(array[v_block.id], public.project_now(), false, v_until);
+          v_before := v_before || public.end_future_blocks(array[v_block.id], v_now, false, v_until);
         else
           v_before := v_before || jsonb_build_array(public.block_snapshot(v_block.id));
           update public.blocks as b
@@ -1037,9 +1072,14 @@ begin
         where b.id = v_block.id;
         -- Zmienione wystąpienie przykryłoby nowy termin
         delete from public.block_exceptions as e where e.block_id = v_block.id;
-        update public.tasks as t set occurrence_date = v_start::date, due_date = v_start::date where t.block_id = v_block.id;
+        -- Tylko dzień bloku: blok powstały z serii ma też decyzje z dawnych dni
+        update public.tasks as t set occurrence_date = v_start::date, due_date = v_start::date
+        where t.block_id = v_block.id and t.occurrence_date = v_block.start_local::date;
         update public.block_statuses as s set occurrence_date = v_start::date
-        where s.block_id = v_block.id and s.occurrence_date = v_block.start_local::date;
+        where s.block_id = v_block.id and s.occurrence_date = v_block.start_local::date
+          and not exists (
+            select 1 from public.block_statuses as x where x.block_id = v_block.id and x.occurrence_date = v_start::date
+          );
       end if;
 
     else
@@ -1058,7 +1098,7 @@ begin
 
   with added as (
     insert into public.project_log (project_id, day, text)
-    select v_id, public.project_today(), l.txt
+    select v_id, v_today, l.txt
     from jsonb_array_elements_text(p_change -> 'log') with ordinality as l (txt, nr) order by l.nr
     returning id
   )
@@ -1074,7 +1114,8 @@ begin
     'before', case when p_id is not null and v_changed then to_jsonb(v_old) end,
     'milestones', v_milestones, 'tasks_before', v_tasks_before, 'tasks_after', v_tasks_after,
     'tasks_created', to_jsonb(v_tasks_created), 'log_ids', v_log_ids,
-    'blocks_before', v_before, 'blocks_created', to_jsonb(v_blocks_created), 'titles_before', v_titles_before
+    'blocks_before', v_before, 'blocks_created', to_jsonb(v_blocks_created), 'habits_before', v_habits,
+    'titles_before', v_titles_before
   );
 end;
 $$;
@@ -1102,7 +1143,8 @@ begin
   where t.project_id = v_id and (p_undo -> 'tasks_after') ? t.id::text
   order by t.id
   for update;
-  if ((v_created or v_changed) and v_updated_at is distinct from (p_undo ->> 'saved_at')::timestamptz)
+  -- Wersja projektu także przy zapisie samych zadań albo bloków: stary blok nie może wrócić do zakończonego projektu
+  if v_updated_at is distinct from (p_undo ->> 'saved_at')::timestamptz
     or exists (
       select 1 from jsonb_each_text(p_undo -> 'tasks_after') as a (id, saved_at)
       left join public.project_tasks as t on t.id = a.id::uuid
@@ -1162,6 +1204,17 @@ begin
   where l.id in (select c.id::uuid from jsonb_array_elements_text(p_undo -> 'log_ids') as c (id));
 
   perform public.restore_blocks(p_undo -> 'blocks_before');
+
+  -- Nawyk ucięty przez nową serię odzyskuje koniec, chyba że w międzyczasie zmieniono go albo przypięto do innego bloku
+  update public.habit_blocks as hb set valid_to = o.valid_to
+  from jsonb_to_recordset(p_undo -> 'habits_before')
+    as o (habit_id uuid, block_id uuid, valid_from date, valid_to date, cut_to date)
+  where hb.habit_id = o.habit_id and hb.block_id = o.block_id and hb.valid_from = o.valid_from and hb.valid_to = o.cut_to
+    and not exists (
+      select 1 from public.habit_blocks as x
+      where x.habit_id = o.habit_id and x.valid_from > o.valid_from
+        and x.valid_from <= coalesce(o.valid_to, 'infinity'::date)
+    );
 
   -- Bez bloków, którym nazwę zmieniono potem w Kalendarzu
   update public.blocks as b set title = o.title

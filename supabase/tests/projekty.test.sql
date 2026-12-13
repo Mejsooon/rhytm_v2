@@ -1,5 +1,5 @@
 begin;
-select plan(107);
+select plan(118);
 
 -- Projekty: przejęcie, zapis z kamieniami, zadaniami i blokami, wspólne odhaczanie, cofanie, obszary, limit i Kosz.
 -- „Teraz” dla bloków podajemy wprost; 2026-12-16 to środa. Operacja „until” bierze je z zegara, więc ma daty z 2036.
@@ -35,10 +35,11 @@ returns jsonb language sql as $$
     'kamienie', (select jsonb_agg(to_jsonb(m) order by m.id) from public.project_milestones as m where m.project_id = p_id),
     'zadania', (select jsonb_agg(to_jsonb(t) order by t.id) from public.project_tasks as t where t.project_id = p_id),
     'dziennik', (select jsonb_agg(to_jsonb(l) order by l.id) from public.project_log as l where l.project_id = p_id),
-    'bloki', (select jsonb_agg(public.block_snapshot(b.id) - array['tasks', 'exceptions', 'statuses'] || jsonb_build_object(
+    'bloki', (select jsonb_agg(public.block_snapshot(b.id) - array['tasks', 'exceptions', 'statuses', 'habit_blocks'] || jsonb_build_object(
         'tasks', (select jsonb_agg(to_jsonb(t) order by t.id) from public.tasks as t where t.block_id = b.id),
         'exceptions', (select jsonb_agg(to_jsonb(e) order by e.occurrence_date) from public.block_exceptions as e where e.block_id = b.id),
-        'statuses', (select jsonb_agg(to_jsonb(s) order by s.occurrence_date) from public.block_statuses as s where s.block_id = b.id)
+        'statuses', (select jsonb_agg(to_jsonb(s) order by s.occurrence_date) from public.block_statuses as s where s.block_id = b.id),
+        'habit_blocks', (select jsonb_agg(to_jsonb(hb) order by hb.habit_id) from public.habit_blocks as hb where hb.block_id = b.id)
       ) order by b.id)
       from public.blocks as b join public.project_blocks as pb on pb.block_id = b.id where pb.project_id = p_id)
   );
@@ -346,6 +347,39 @@ select is((select count(*) from public.blocks as b where b.id = current_setting(
 select public.undo_project(current_setting('test.undo')::jsonb);
 select is(pg_temp.stan(current_setting('test.apka')::uuid), current_setting('test.przed')::jsonb, 'cofa się do stanu sprzed obu');
 
+-- Blok jednorazowy powstały z serii ma decyzje z dawnych dni
+insert into public.block_statuses (block_id, user_id, occurrence_date, status, decided_at) values
+  (current_setting('test.blok')::uuid, '00000000-0000-0000-0000-00000000000a', '2026-12-08', 'done', now()),
+  (current_setting('test.blok')::uuid, '00000000-0000-0000-0000-00000000000a', '2026-12-10', 'missed', now());
+select set_config('test.przed', pg_temp.stan(current_setting('test.apka')::uuid)::text, true);
+select set_config('test.undo', pg_temp.zapisz(current_setting('test.apka')::uuid, jsonb_build_object('blocks', jsonb_build_array(
+  jsonb_build_object('op', 'detach', 'task_row', (select t.id from public.tasks as t where t.block_id = current_setting('test.blok')::uuid and t.project_task_id is not null)))))::text, true);
+select lives_ok($$select public.undo_project(current_setting('test.undo')::jsonb)$$, 'cofnięcie zdjęcia zadania z bloku z dawnymi decyzjami');
+select is(pg_temp.stan(current_setting('test.apka')::uuid), current_setting('test.przed')::jsonb, 'decyzje zostają w swoich dniach');
+select set_config('test.undo', pg_temp.zapisz(current_setting('test.apka')::uuid, jsonb_build_object('blocks', jsonb_build_array(
+  jsonb_build_object('op', 'move', 'block', current_setting('test.blok'), 'start_local', '2026-12-21T09:00', 'duration_min', 30))))::text, true);
+select results_eq(
+  $$select s.occurrence_date, s.status from public.block_statuses as s where s.block_id = current_setting('test.blok')::uuid order by s.occurrence_date$$,
+  $$values ('2026-12-08'::date, 'done'::text), ('2026-12-10', 'missed'), ('2026-12-21', null)$$,
+  'przesunięcie zabiera tylko wpis z dnia bloku'
+);
+select public.undo_project(current_setting('test.undo')::jsonb);
+select is(pg_temp.stan(current_setting('test.apka')::uuid), current_setting('test.przed')::jsonb, 'a cofnięcie go oddaje');
+-- Przesunięcie na dzień, który ma już dawną decyzję
+select set_config('test.undo', pg_temp.zapisz(current_setting('test.apka')::uuid, jsonb_build_object('blocks', jsonb_build_array(
+  jsonb_build_object('op', 'move', 'block', current_setting('test.blok'), 'start_local', '2026-12-10T09:00', 'duration_min', 30))))::text, true);
+select public.undo_project(current_setting('test.undo')::jsonb);
+select is(pg_temp.stan(current_setting('test.apka')::uuid), current_setting('test.przed')::jsonb, 'dzień z dawną decyzją nie łamie klucza i też się cofa');
+
+-- Zapis samych bloków, potem zmiana stanu projektu: starsze „Cofnij” nie może przywrócić bloku
+select set_config('test.undo1', pg_temp.zapisz(current_setting('test.apka')::uuid, jsonb_build_object('blocks', jsonb_build_array(
+  jsonb_build_object('op', 'delete', 'block', current_setting('test.blok')))))::text, true);
+select set_config('test.undo2', pg_temp.zapisz(current_setting('test.apka')::uuid, '{"project":{"status":"done","finished_on":"2026-12-16"}}')::text, true);
+select throws_ok($$select public.undo_project(current_setting('test.undo1')::jsonb)$$, 'P0001', 'project_changed', 'cofnięcie zapisu bloków po zmianie stanu projektu odrzucone');
+select public.undo_project(current_setting('test.undo2')::jsonb);
+select public.undo_project(current_setting('test.undo1')::jsonb);
+select is(pg_temp.stan(current_setting('test.apka')::uuid), current_setting('test.przed')::jsonb, 'po kolei od najnowszego cofa się wszystko');
+
 -- Blok odpięty w Kalendarzu, mimo zadania projektu na liście, wraca odpięty
 select public.set_block_project(current_setting('test.blok')::uuid, null, null);
 select set_config('test.migawka', public.block_snapshot(current_setting('test.blok')::uuid)::text, true);
@@ -452,6 +486,13 @@ select throws_ok($$select public.undo_project(current_setting('test.undo')::json
 -- Zmiana dni i godziny: wt i czw 18:00 → czw i pt 19:00
 select set_config('test.dni', pg_temp.nowy('Dni', '[{"op":"series","start_local":"2026-12-08T18:00","duration_min":60,"days":[2,4],"until":"2027-01-31","timezone":"Europe/Warsaw","skip":["2026-12-24","2026-12-29"],"from":null}]')::text, true);
 select set_config('test.seria', (select pb.block_id::text from public.project_blocks as pb where pb.project_id = current_setting('test.dni')::uuid), true);
+update public.blocks set note = 'przy biurku', remind = false, category_id = '00000000-0000-0000-0000-00000000a0c1' where id = current_setting('test.seria')::uuid;
+insert into public.habits (id, user_id, name) values
+  ('00000000-0000-0000-0000-00000000a011', '00000000-0000-0000-0000-00000000000a', 'Od początku'),
+  ('00000000-0000-0000-0000-00000000a012', '00000000-0000-0000-0000-00000000000a', 'Od stycznia');
+insert into public.habit_blocks (habit_id, user_id, block_id, valid_from, valid_to) values
+  ('00000000-0000-0000-0000-00000000a011', '00000000-0000-0000-0000-00000000000a', current_setting('test.seria')::uuid, '2026-12-08', '2027-01-20'),
+  ('00000000-0000-0000-0000-00000000a012', '00000000-0000-0000-0000-00000000000a', current_setting('test.seria')::uuid, '2027-01-05', null);
 insert into public.project_tasks (id, project_id, title) values ('00000000-0000-0000-0000-00000000a401', current_setting('test.dni')::uuid, 'Wtorkowe');
 insert into public.tasks (id, user_id, title, block_id, occurrence_date, due_date, project_task_id) values
   ('00000000-0000-0000-0000-00000000a411', '00000000-0000-0000-0000-00000000000a', 'czwartkowe', current_setting('test.seria')::uuid, '2026-12-17', '2026-12-18', null),
@@ -480,8 +521,39 @@ select results_eq(
   $$values ('2026-12-17'::date, 0::bigint, 'todo'::text)$$,
   'termin wraca na dzień wystąpienia, a zadanie projektu z wtorku traci tylko blok'
 );
+select results_eq(
+  $$select b.note, b.remind, b.category_id from public.blocks as b join public.project_blocks as pb on pb.block_id = b.id where pb.project_id = current_setting('test.dni')::uuid order by b.start_local$$,
+  $$values ('przy biurku'::text, false, '00000000-0000-0000-0000-00000000a0c1'::uuid), ('przy biurku', false, '00000000-0000-0000-0000-00000000a0c1')$$,
+  'nowa seria ma notatkę, przypomnienie i kategorię starej'
+);
+select results_eq(
+  $$select h.name, hb.block_id::text = current_setting('test.seria'), hb.valid_from, hb.valid_to from public.habit_blocks as hb join public.habits as h on h.id = hb.habit_id
+    where h.name like 'Od %' order by h.name, hb.valid_from$$,
+  $$values ('Od początku'::text, true, '2026-12-08'::date, '2026-12-16'::date), ('Od początku', false, '2026-12-17', '2027-01-20'), ('Od stycznia', false, '2027-01-05', null)$$,
+  'nawyk kończy się przy starej serii dzień przed nową, dalej jest przy nowej'
+);
 select public.undo_project(current_setting('test.undo')::jsonb);
 select is(pg_temp.stan(current_setting('test.dni')::uuid), current_setting('test.przed')::jsonb, 'cofnięcie zmiany dni oddaje jedną serię z zadaniami i wyjątkami');
+-- Nawyk przepięty w międzyczasie do innego bloku zostaje przy nim
+select set_config('test.undo', pg_temp.zapisz(current_setting('test.dni')::uuid, jsonb_build_object('blocks', jsonb_build_array(
+  '{"op":"end","now":"2026-12-16T12:00","origins":["series"],"keep_foreign":false,"after":null}'::jsonb,
+  jsonb_build_object('op', 'series', 'start_local', '2026-12-17T19:00', 'duration_min', 90, 'days', '[4,5]'::jsonb, 'until', '2027-01-31',
+    'timezone', 'Europe/Warsaw', 'skip', '[]'::jsonb, 'from', current_setting('test.seria')))))::text, true);
+delete from public.habit_blocks where habit_id in ('00000000-0000-0000-0000-00000000a011', '00000000-0000-0000-0000-00000000a012') and block_id::text <> current_setting('test.seria');
+insert into public.blocks (id, user_id, title, start_local, duration_min, timezone, recurrence) values
+  ('00000000-0000-0000-0000-00000000a060', '00000000-0000-0000-0000-00000000000a', 'Inny', '2026-12-01 07:00', 30, 'Europe/Warsaw', '{"freq":"daily"}');
+insert into public.habit_blocks (habit_id, user_id, block_id, valid_from) values
+  ('00000000-0000-0000-0000-00000000a011', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000a060', '2026-12-17');
+select public.undo_project(current_setting('test.undo')::jsonb);
+select results_eq(
+  $$select hb.block_id::text = current_setting('test.seria'), hb.valid_from, hb.valid_to from public.habit_blocks as hb
+    where hb.habit_id = '00000000-0000-0000-0000-00000000a011' order by hb.valid_from$$,
+  $$values (true, '2026-12-08'::date, '2026-12-16'::date), (false, '2026-12-17', null)$$,
+  'cofnięcie nie nakłada nawyku na nowsze powiązanie'
+);
+delete from public.blocks where id = '00000000-0000-0000-0000-00000000a060';
+update public.habit_blocks set valid_to = '2027-01-20' where habit_id = '00000000-0000-0000-0000-00000000a011';
+select is(pg_temp.stan(current_setting('test.dni')::uuid), current_setting('test.przed')::jsonb, 'a resztę oddaje dokładnie');
 select pg_temp.zapisz(current_setting('test.dni')::uuid,
   '{"blocks":[{"op":"series","start_local":"2026-12-17T19:00","duration_min":90,"days":[4],"until":"2026-12-16","timezone":"Europe/Warsaw","skip":[],"from":null}]}');
 select is(pg_temp.stan(current_setting('test.dni')::uuid), current_setting('test.przed')::jsonb, 'seria z terminem przed pierwszym wystąpieniem nie powstaje');
