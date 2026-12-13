@@ -6,16 +6,13 @@ import { redirect } from "next/navigation";
 
 import { todayIso, type IsoDate } from "@/components/controls/calendar-math";
 import { loadCalendar, minutesNow } from "@/features/calendar/load-calendar";
-import { expandOccurrences } from "@/features/calendar/occurrences";
-import { addDays } from "@/features/calendar/view-range";
 import { BLAD_ZAPISU } from "@/features/pages/messages";
-import { sportStatus } from "@/features/sport/model";
 import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database, Json } from "@/types/database";
 import { courseChange, firstPlanDay, type BusySlot, type CourseChange } from "./course-model";
-import { courseFromRow, doneStudyBlocks, loadCoursePlans } from "./load-learn";
+import { courseFromRow, doneStudyBlocks, loadBusy, loadCoursePlans } from "./load-learn";
 import { studyWeek, type BlockPlan, type Course, type Platform, type Term } from "./model";
 import {
   BLOCK_MINUTES,
@@ -281,35 +278,16 @@ export async function setLearnGoal(hours: number): Promise<ActionResult> {
   return { ok: true };
 }
 
-// Zajęte terminy na 14 dni (planHits): bloki i treningi, bez bloków edytowanego kursu. Od wczoraj, bo trening może
-// przechodzić przez północ.
+// Zajęte terminy na 14 dni, bez bloków edytowanego kursu
 export async function loadStudyBusy(excludeCourseId?: string): Promise<{ ok: true; busy: BusySlot[] } | { ok: false }> {
   const { supabase, userId } = await zaloguj();
   if (excludeCourseId !== undefined && !idSchema.safeParse(excludeCourseId).success) return { ok: false };
   try {
     const teraz = await wczytajTeraz(supabase, userId);
     if (!teraz) return { ok: false };
-    const { today, nowMin } = teraz;
-    const od = addDays(today, -1);
-    const koniec = addDays(today, 13);
-    const [dane, wlasne] = await Promise.all([
-      loadCalendar(supabase, userId, { from: od, to: koniec }, undefined, today, { wszystkieTreningi: true }),
-      excludeCourseId ? supabase.from("learn_course_blocks").select("block_id").eq("user_id", userId).eq("course_id", excludeCourseId) : null,
-    ]);
+    const wlasne = excludeCourseId ? await supabase.from("learn_course_blocks").select("block_id").eq("user_id", userId).eq("course_id", excludeCourseId) : null;
     if (wlasne?.error) return { ok: false };
-    const pominiete = new Set((wlasne?.data ?? []).map((x) => x.block_id));
-    return {
-      ok: true,
-      busy: [
-        ...expandOccurrences(dane.blocks, dane.exceptions, od, koniec)
-          .filter((o) => !pominiete.has(o.blockId))
-          .map((o) => ({ title: o.title, day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
-        // Niezrobiony trening nie zajmuje terminu
-        ...dane.sport
-          .filter((i) => sportStatus(i, { today, nowMin }) !== "missed")
-          .map((i) => ({ title: i.title, day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
-      ],
-    };
+    return { ok: true, busy: await loadBusy(supabase, userId, teraz, 14, (wlasne?.data ?? []).map((x) => x.block_id)) };
   } catch {
     return { ok: false };
   }

@@ -3,7 +3,7 @@ import type { IsoDate } from "@/components/controls/calendar-math";
 import { addDays, weekdayOf } from "@/features/calendar/view-range";
 import { firstPlanDay, planHits, type BusySlot } from "@/features/learn/course-model";
 import { formatClockTime } from "@/lib/time/timezones";
-import { dm, type SeriesPlan } from "./model";
+import { DNI as DNI_SKROT, dm, type SeriesPlan } from "./model";
 
 // WK z makiet; indeks: 1 = pn … 7 = nd
 const DNI = ["", "pn", "wt", "śr", "czw", "pt", "sob", "niedz"];
@@ -17,6 +17,10 @@ const dniTekst = (days: number[]) => {
 
 // „wt i czw, 19:00”
 export const seriesLabel = (plan: SeriesPlan) => `${dniTekst(plan.days)}, ${godzina(plan.startMin)}`;
+
+// „dziś 19:00–21:00”, „czw. 19.11 · 18:00–20:00”: dziennik i toasty
+export const blockLabel = (b: { date: IsoDate; startMin: number; endMin: number }, today: IsoDate) =>
+  `${b.date === today ? "dziś " : `${DNI_SKROT[weekdayOf(b.date)]} ${dm(b.date)} · `}${godzina(b.startMin)}–${godzina(b.endMin)}`;
 
 // Plan podzielony na dni, do 15 min
 export const seriesLength = (planHours: number, days: number) => Math.max(15, Math.round((planHours * 60) / Math.max(1, days) / 15) * 15);

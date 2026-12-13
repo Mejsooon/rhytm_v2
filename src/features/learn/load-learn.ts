@@ -8,9 +8,11 @@ import { addDays } from "@/features/calendar/view-range";
 import { mapHabits } from "@/features/habits/load-habits";
 import { archivedSince } from "@/features/habits/model";
 import { SYMBOLE } from "@/features/money/model";
+import { sportStatus } from "@/features/sport/model";
 import { buildTodayBlocks } from "@/features/today/status-model";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
+import type { BusySlot } from "./course-model";
 import { ensureLearn } from "./ensure-learn";
 import { studyWeek, type BlockPlan, type Book, type Course, type LearnData } from "./model";
 
@@ -23,6 +25,28 @@ export async function stronami<T>(strona: (pierwszy: number, ostatni: number) =>
     wiersze.push(...(data ?? []));
     if ((data ?? []).length < 1000) return wiersze;
   }
+}
+
+// Zajęte terminy na `dni` dni (planHits): bloki i treningi. Od wczoraj, bo trening może przechodzić przez północ.
+export async function loadBusy(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  { today, nowMin }: { today: IsoDate; nowMin: number },
+  dni: number,
+  pominiete: string[],
+): Promise<BusySlot[]> {
+  const od = addDays(today, -1);
+  const koniec = addDays(today, dni - 1);
+  const dane = await loadCalendar(supabase, userId, { from: od, to: koniec }, undefined, today, { wszystkieTreningi: true });
+  return [
+    ...expandOccurrences(dane.blocks, dane.exceptions, od, koniec)
+      .filter((o) => !pominiete.includes(o.blockId))
+      .map((o) => ({ title: o.title, day: o.date, startMin: o.startMin, endMin: o.startMin + o.durationMin })),
+    // Niezrobiony trening nie zajmuje terminu
+    ...dane.sport
+      .filter((i) => sportStatus(i, { today, nowMin }) !== "missed")
+      .map((i) => ({ title: i.title, day: i.date, startMin: i.startMin, endMin: i.startMin + i.durationMin })),
+  ];
 }
 
 // Żywy termin bloków i najbliższy blok kursów, prosto z Kalendarza (razem ze zmianami zrobionymi tam).
