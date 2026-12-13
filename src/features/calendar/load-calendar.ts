@@ -66,7 +66,7 @@ export type CalendarData = {
   blockProjects: Map<string, BlockProject>;
 };
 
-export type BlockProject = { id: string; title: string; color: number; origin: "series" | "project" | "calendar" };
+export type BlockProject = ProjectOption & { origin: "series" | "project" | "calendar" };
 
 // Źródło odnowień = pole Data odnowienia; przełącza je pozycja w menu „Kategorie” (show_in_calendar)
 export type RenewalSource = {

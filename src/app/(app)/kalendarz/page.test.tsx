@@ -58,7 +58,7 @@ describe("/kalendarz?projekt=", () => {
       startMin: 17 * 60,
       title: "rhytm v3",
       categoryId: "c7",
-      project: { id: "p1", title: "rhytm v3", color: 3, origin: "project" },
+      project: { id: "p1", title: "rhytm v3", status: "wip", color: 3, origin: "project" },
     });
   });
 

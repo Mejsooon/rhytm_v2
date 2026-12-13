@@ -5,11 +5,12 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import type { ProjectOption } from "@/features/projects/load-projects";
 import { PROJECT_COLORS } from "@/features/projects/model";
 
-// Projekt, który blok już ma, może być wstrzymany albo zakończony: bez stanu
-export type BlockProjectOption = Omit<ProjectOption, "status"> & { status?: ProjectOption["status"] };
+// Kropka w polu i w dymku bloku: kolor projektu ma tylko „w toku”, reszta szara (PROJ z makiety)
+export const projectDot = (p: ProjectOption) => (p.status === "wip" ? PROJECT_COLORS[p.color].col : "#a1a1aa");
 
 // Radix Select nie przyjmuje pustej wartości
 const BEZ_PROJEKTU = "brak";
+// Wstrzymany i zakończony jest na liście tylko jako obecny projekt bloku
 const STAN = { wip: "w toku", plan: "planowany", hold: "", done: "" };
 // .tp-o: wybrana czarna, bez znacznika po prawej
 const OPCJA =
@@ -20,9 +21,9 @@ export function ProjectField({
   value,
   onChange,
 }: {
-  options: BlockProjectOption[];
-  value: BlockProjectOption | null;
-  onChange: (p: BlockProjectOption | null) => void;
+  options: ProjectOption[];
+  value: ProjectOption | null;
+  onChange: (p: ProjectOption | null) => void;
 }) {
   const nazwa = value?.title ?? "Bez projektu";
   return (
@@ -38,7 +39,7 @@ export function ProjectField({
           <i
             aria-hidden="true"
             className="size-[7px] flex-none rounded-full"
-            style={{ background: value ? PROJECT_COLORS[value.color].col : "#d4d4d8" }}
+            style={{ background: value ? projectDot(value) : "#d4d4d8" }}
           />
           <span className="min-w-0 flex-1 truncate text-left">{nazwa}</span>
         </SelectTrigger>
@@ -56,7 +57,7 @@ export function ProjectField({
             {options.map((p) => (
               <SelectItem key={p.id} value={p.id} className={OPCJA}>
                 <span className="truncate">{p.title}</span>
-                {p.status && <span className="flex-none text-xs font-normal opacity-75">{STAN[p.status]}</span>}
+                {STAN[p.status] && <span className="flex-none text-xs font-normal opacity-75">{STAN[p.status]}</span>}
               </SelectItem>
             ))}
           </SelectGroup>

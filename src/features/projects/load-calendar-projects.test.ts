@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 describe("loadCalendarProjects", () => {
-  const powiazanie = (block_id: string, origin: string) => ({ block_id, origin, projects: { id: P, title: "rhytm", color: 2 } });
+  const powiazanie = (block_id: string, origin: string) => ({ block_id, origin, projects: { id: P, title: "rhytm", status: "done", color: 2 } });
 
   it("projekty do wyboru i projekt każdego bloku z pochodzeniem, bez Kosza, stronami po 1000", async () => {
     const strona = Array.from({ length: 1000 }, (_, i) => powiazanie(`b${i}`, "calendar"));
@@ -23,7 +23,7 @@ describe("loadCalendarProjects", () => {
     const w = await loadCalendarProjects(supabase, "u1");
     expect(w.projects).toEqual([{ id: P, title: "rhytm", status: "wip", color: 2 }]);
     expect(w.blockProjects.size).toBe(1001);
-    expect(w.blockProjects.get("ostatni")).toEqual({ id: P, title: "rhytm", color: 2, origin: "series" });
+    expect(w.blockProjects.get("ostatni")).toEqual({ id: P, title: "rhytm", status: "done", color: 2, origin: "series" });
     expect(tabele.project_blocks.is).toHaveBeenCalledWith("projects.deleted_at", null);
     expect(tabele.project_blocks.or).not.toHaveBeenCalled();
   });

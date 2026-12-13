@@ -23,7 +23,7 @@ export async function loadCalendarProjects(
     stronami((pierwszy, ostatni) => {
       const zapytanie = supabase
         .from("project_blocks")
-        .select("block_id, origin, projects!inner(id, title, color), blocks!inner(id)")
+        .select("block_id, origin, projects!inner(id, title, status, color), blocks!inner(id)")
         .eq("user_id", userId)
         .is("projects.deleted_at", null);
       return (from ? zapytanie.or(`recurrence.not.is.null,start_local.gte.${from}T00:00:00`, { referencedTable: "blocks" }) : zapytanie)
@@ -36,7 +36,7 @@ export async function loadCalendarProjects(
   ]);
   return {
     projects,
-    // Wartości origin pilnuje check w bazie
-    blockProjects: new Map(przypiete.map((p) => [p.block_id, { ...p.projects, origin: p.origin as BlockProject["origin"] }])),
+    // Wartości origin i status pilnuje check w bazie
+    blockProjects: new Map(przypiete.map((p) => [p.block_id, { ...p.projects, status: p.projects.status as BlockProject["status"], origin: p.origin as BlockProject["origin"] }])),
   };
 }

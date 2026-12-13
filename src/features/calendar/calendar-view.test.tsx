@@ -1434,7 +1434,7 @@ describe("CalendarView: projekt bloku", () => {
   const zProjektem = (): CalendarData => ({
     ...dane(),
     projects: [{ id: "p1", title: "rhytm v3", status: "wip", color: 0 }],
-    blockProjects: new Map([["b1", { id: "p1", title: "rhytm v3", color: 0, origin: "series" }]]),
+    blockProjects: new Map([["b1", { id: "p1", title: "rhytm v3", status: "wip", color: 0, origin: "series" }]]),
   });
 
   it.each([
@@ -1471,7 +1471,7 @@ describe("CalendarView: projekt bloku", () => {
           startMin,
           title: "rhytm v3",
           categoryId: "c2",
-          project: { id: "p1", title: "rhytm v3", color: 0, origin: "project" },
+          project: { id: "p1", title: "rhytm v3", status: "wip", color: 0, origin: "project" },
         }}
       />
     );

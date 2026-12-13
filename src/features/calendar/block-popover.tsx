@@ -23,13 +23,13 @@ import {
 } from "@/features/habits/habit-qty-popover";
 import type { HabitQty } from "@/features/habits/load-habits";
 import { addTask, deleteTask, toggleTask } from "@/features/tasks/actions";
-import { PROJECT_COLORS } from "@/features/projects/model";
 import type { TaskRow } from "@/features/tasks/model";
 import type { OccStatus } from "@/features/today/status-model";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { BlockProject, CategoryRow } from "./load-calendar";
 import type { Occurrence } from "./occurrences";
+import { projectDot } from "./project-field";
 import { recurrenceBadge } from "./recurrence-text";
 import { weekdayOf } from "./view-range";
 
@@ -283,7 +283,7 @@ export function BlockPopover({
             aria-label={`Projekt: ${project.title}`}
             className="mt-2 flex w-fit max-w-full items-center gap-2 rounded-[4px] text-[13px] leading-[18px] font-medium text-[#2f5239] underline-offset-[3px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18181b]"
           >
-            <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: PROJECT_COLORS[project.color].col }} />
+            <i aria-hidden="true" className="size-2 flex-none rounded-[2px]" style={{ background: projectDot(project) }} />
             <span className="min-w-0 break-words">{project.title} →</span>
           </Link>
         )}

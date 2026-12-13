@@ -93,7 +93,7 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
             .sort((a, b) => Number(a.hidden) - Number(b.hidden) || a.position - b.position)
             .at(0)?.id ??
           null,
-        project: { id: projekt.id, title: projekt.title, color: projekt.color, origin: "project" as const },
+        project: { ...projekt, origin: "project" as const },
       }
     : parametry.nowy === "blok"
       ? {

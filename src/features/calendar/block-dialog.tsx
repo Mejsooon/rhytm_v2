@@ -20,6 +20,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { NewCategory } from "@/features/categories/category-dialog";
+import type { ProjectOption } from "@/features/projects/load-projects";
 import type { StartInsight } from "@/features/today/insight-model";
 import type { ActionResult } from "@/lib/action-result";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -29,7 +30,7 @@ import { loadBlockInsight } from "./insight-actions";
 import type { BlockProject, CalendarData, CategoryRow } from "./load-calendar";
 import { NewCategoryDialog } from "./new-category-dialog";
 import type { Recurrence } from "./occurrences";
-import { ProjectField, type BlockProjectOption } from "./project-field";
+import { ProjectField } from "./project-field";
 import { describeRecurrence, repeatsText } from "./recurrence-text";
 import { ScopeDialog } from "./scope-dialog";
 import {
@@ -129,7 +130,7 @@ export function BlockDialog({
   const [dzienOtwarty, setDzienOtwarty] = useState(false);
   const [title, setTitle] = useState(initial.title);
   const [categoryId, setCategoryId] = useState(initial.categoryId);
-  const [projekt, setProjekt] = useState<BlockProjectOption | null>(initial.project ?? null);
+  const [projekt, setProjekt] = useState<ProjectOption | null>(initial.project ?? null);
   const [date, setDate] = useState(initial.date);
   const [startMin, setStartMin] = useState(initial.startMin);
   const [endMin, setEndMin] = useState(initial.startMin + initial.durationMin);
@@ -185,7 +186,7 @@ export function BlockDialog({
   ];
 
   // Obecny projekt bloku zostaje do wyboru, także wstrzymany albo zakończony
-  const projekty: BlockProjectOption[] =
+  const projekty: ProjectOption[] =
     initial.project && !projects.some((p) => p.id === initial.project?.id) ? [...projects, initial.project] : projects;
   const zmienionyProjekt = projekt?.id !== initial.project?.id;
 

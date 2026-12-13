@@ -13,6 +13,7 @@ vi.mock("@/features/categories/actions", () => ({ createCategory: vi.fn() }));
 vi.mock("./insight-actions", () => ({ loadBlockInsight: async () => ({ ok: false }) }));
 
 import type { ProjectOption } from "@/features/projects/load-projects";
+import { projectDot } from "./project-field";
 import { BlockDialog, type BlockDialogInitial } from "./block-dialog";
 
 const PROJEKTY: ProjectOption[] = [
@@ -20,7 +21,7 @@ const PROJEKTY: ProjectOption[] = [
   { id: "p2", title: "NetScope", status: "plan", color: 1 },
 ];
 // Zakończony: nie ma go na liście projektów do wyboru
-const ZAKONCZONY = { id: "p9", title: "Stary projekt", color: 2, origin: "series" as const };
+const ZAKONCZONY = { id: "p9", title: "Stary projekt", status: "done" as const, color: 2, origin: "series" as const };
 
 const NOWY: BlockDialogInitial = {
   title: "Kod",
@@ -63,6 +64,11 @@ beforeEach(() => {
   changeOccurrence.mockResolvedValue({ ok: true });
 });
 
+it("kolor projektu ma tylko „w toku”; planowany, wstrzymany i zakończony są szare", () => {
+  const kolory = (["wip", "plan", "hold", "done"] as const).map((status) => projectDot({ id: "p", title: "", status, color: 1 }));
+  expect(kolory).toEqual(["#2643a8", "#a1a1aa", "#a1a1aa", "#a1a1aa"]);
+});
+
 describe("pole „Projekt” w oknie bloku", () => {
   it("nowy blok: wybrany projekt idzie do akcji jako przypięty w Kalendarzu i do toastu", async () => {
     okno("create", NOWY);
@@ -81,7 +87,7 @@ describe("pole „Projekt” w oknie bloku", () => {
   });
 
   it("nowy blok z projektu: zostawiony projekt ma pochodzenie „project”, inny wybór „calendar”", async () => {
-    okno("create", { ...NOWY, project: { id: "p1", title: "rhytm v3", color: 0, origin: "project" } });
+    okno("create", { ...NOWY, project: { id: "p1", title: "rhytm v3", status: "wip", color: 0, origin: "project" } });
     await userEvent.click(screen.getByRole("button", { name: "Dodaj blok" }));
     expect(createBlock.mock.calls[0][0].project).toEqual({ id: "p1", origin: "project" });
     await wybierz(/NetScope/);
