@@ -125,7 +125,7 @@ describe("createBlock", () => {
         remind: true,
       }),
     );
-    for (const trasa of ["/kalendarz", "/dzis", "/nawyki"])
+    for (const trasa of ["/kalendarz", "/dzis", "/nawyki", "/nauka", "/nauka/kursy"])
       expect(revalidatePath).toHaveBeenCalledWith(trasa);
   });
 

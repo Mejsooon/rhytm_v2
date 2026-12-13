@@ -1,7 +1,7 @@
 "use client";
 
 // Okno książki (CMLearnBooks, D): dodanie, edycja i „Skończone!” z oceną, datą i notatką.
-import { useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 
 import type { IsoDate } from "@/components/controls/calendar-math";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { addBook, deleteBook, finishBook, undoBook, updateBook, type BookInput } from "./book-actions";
 import { BookCover } from "./book-cover";
 import { CHIP_OKNA, ETYKIETA, GenreChip, GenreForm } from "./genres-dialog";
-import { BOOK_STATUS, challenge, type Book, type BookStatus, type Genre, type LearnData } from "./model";
+import { BEZ_AUTORA, BOOK_STATUS, challenge, type Book, type BookStatus, type Genre, type LearnData } from "./model";
 import { MAKS_AUTOR, MAKS_TYTUL } from "./schemas";
 import { Stars } from "./stars";
 
@@ -48,6 +48,7 @@ export function BookDialog({
   const [data_, setData] = useState<IsoDate | null>(koniec ? data.today : (book?.finishedOn ?? null));
   const [notatka, setNotatka] = useState(book?.note ?? "");
   const [nowyGatunek, setNowyGatunek] = useState(false);
+  const nowyPrzycisk = useRef<HTMLButtonElement>(null);
   // Gatunek dodany w tym oknie, zanim przyjdzie z serwera
   const [dodane, setDodane] = useState<Genre[]>([]);
   const [proba, setProba] = useState(false);
@@ -65,6 +66,11 @@ export function BookDialog({
   const { read, goal } = challenge(data);
   // Przeczytana w innym roku nie wchodzi do tegorocznego wyzwania
   const wyzwanie = data_?.slice(0, 4) === rok ? `${read.length + 1} z ${goal}` : null;
+
+  function zamknijGatunek() {
+    setNowyGatunek(false);
+    nowyPrzycisk.current?.focus();
+  }
 
   const bledy = {
     tytul: tytul.trim() === "",
@@ -143,7 +149,7 @@ export function BookDialog({
       onEscapeKeyDown={(e) => {
         if (!nowyGatunek) return;
         e.preventDefault();
-        setNowyGatunek(false);
+        zamknijGatunek();
       }}
       info={
         blad ? (
@@ -165,7 +171,7 @@ export function BookDialog({
           <BookCover book={book} size="lg" />
           <div className="min-w-0">
             <b className="block font-semibold break-words">{book.title}</b>
-            <span className="block text-[13px] leading-[18px] text-[#52525b]">{book.author}</span>
+            <span className="block text-[13px] leading-[18px] text-[#52525b]">{book.author || BEZ_AUTORA}</span>
             {book.pages !== null && (
               <span className="mt-2 inline-flex h-6 items-center gap-1.5 rounded-md bg-[#ecf5ee] px-[9px] text-xs font-medium text-[#2f5239]">
                 <i aria-hidden="true" className="size-1.5 rounded-[2px] bg-current" />
@@ -301,6 +307,7 @@ export function BookDialog({
                 ))}
               </ToggleGroup>
               <Button
+                ref={nowyPrzycisk}
                 type="button"
                 variant="outline"
                 aria-expanded={nowyGatunek}
@@ -318,9 +325,9 @@ export function BookDialog({
               onSaved={(g) => {
                 setDodane((d) => [...d, g]);
                 setGatunekId(g.id);
-                setNowyGatunek(false);
+                zamknijGatunek();
               }}
-              onCancel={() => setNowyGatunek(false)}
+              onCancel={zamknijGatunek}
             />
           )}
         </>

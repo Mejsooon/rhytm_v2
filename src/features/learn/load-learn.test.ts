@@ -53,7 +53,7 @@ const wczytaj = () => loadLearn(supabase, "u1");
 const powiaz = (...bloki: ReturnType<typeof blok>[]) => {
   tabele.learn_course_blocks = fakeTable({ data: bloki.map((b) => ({ block_id: b.id, course_id: "k", blocks: b })) });
 };
-const wKalendarzu = (o: object) => loadCalendar.mockResolvedValue({ blocks: [], exceptions: [], tasks: [], statuses: [], statusSince: "2026-11-01", ...o });
+const wKalendarzu = (o: object) => loadCalendar.mockResolvedValue({ blocks: [], exceptions: [], tasks: [], statuses: [], categories: [], statusSince: "2026-11-01", ...o });
 const decyzja = (blockId: string, date: string, status: string) => ({ blockId, date, status, reason: null, moves: 0, movedAt: null, decidedAt: null });
 
 beforeEach(() => {
@@ -122,6 +122,24 @@ describe("loadLearn", () => {
     expect((await wczytaj()).week[5].courses).toBe(45);
     tabele.learn_settings = fakeTable({ single: { book_goal: 24, category_id: null } });
     expect((await wczytaj()).week[5].courses).toBe(0);
+  });
+
+  it("przed pierwszym terminem bloków kategorię „Kursy” znajduje po nazwie, jak start_learn_blocks", async () => {
+    tabele.learn_settings = fakeTable({ single: { book_goal: 24, category_id: null } });
+    const raz = (id: string, category_id: string, duration_min: number) => blok(id, { category_id, duration_min, start_local: "2026-11-16T10:00:00", recurrence: null });
+    const kategoria = (id: string, name: string, hidden: boolean, position: number) => ({ id, name, hidden, position });
+    const minuty = async (...categories: object[]) => {
+      wKalendarzu({
+        blocks: [raz("a", "ukryta", 10), raz("b", "dalsza", 20), raz("c", "blizsza", 40)],
+        statuses: ["a", "b", "c"].map((id) => decyzja(id, "2026-11-16", "done")),
+        categories,
+      });
+      return (await wczytaj()).week[5].courses;
+    };
+    const ukryta = kategoria("ukryta", "Kursy", true, 0);
+    expect(await minuty(ukryta, kategoria("dalsza", " kursy ", false, 5), kategoria("blizsza", "KURSY", false, 3))).toBe(40);
+    expect(await minuty(ukryta)).toBe(10);
+    expect(await minuty(kategoria("blizsza", "Kursy językowe", false, 1))).toBe(0);
   });
 
   it("czytanie: zapisane minuty, bez nich bieżący cel, dni częściowe; nawyk z archiwum liczy minuty, ale nie ma go na liście", async () => {

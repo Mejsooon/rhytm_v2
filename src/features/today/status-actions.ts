@@ -108,6 +108,8 @@ export async function setBlockStatus(input: {
 
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
+  revalidatePath("/nauka");
+  revalidatePath("/nauka/kursy");
   return fallback ? { ok: true, fallback: true } : { ok: true };
 }
 
@@ -196,6 +198,8 @@ export async function moveOccurrence(input: {
 
     revalidatePath("/dzis");
     revalidatePath("/kalendarz");
+    revalidatePath("/nauka");
+    revalidatePath("/nauka/kursy");
     return { ok: true };
   }
 
@@ -260,6 +264,8 @@ export async function moveOccurrence(input: {
 
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
+  revalidatePath("/nauka");
+  revalidatePath("/nauka/kursy");
   return { ok: true, id: nowy.id };
 }
 
@@ -314,6 +320,8 @@ export async function saveDaySummary(input: {
 
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
+  revalidatePath("/nauka");
+  revalidatePath("/nauka/kursy");
   return { ok: true };
 }
 
@@ -475,6 +483,8 @@ export async function finishBlock(input: {
 
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
+  revalidatePath("/nauka");
+  revalidatePath("/nauka/kursy");
   return { ok: true, ...(zapis.fallback ? { fallback: true as const } : {}), undo, moved: undo.movedIds.length };
 }
 
@@ -520,6 +530,8 @@ export async function undoFinishBlock(input: { blockId: string; date: IsoDate; u
 
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
+  revalidatePath("/nauka");
+  revalidatePath("/nauka/kursy");
   return { ok: true };
 }
 
@@ -618,6 +630,8 @@ export async function restoreOccurrence(input: {
 
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
+  revalidatePath("/nauka");
+  revalidatePath("/nauka/kursy");
   return { ok: true };
 }
 
@@ -668,5 +682,7 @@ export async function insertFromTemplate(input: {
 
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
+  revalidatePath("/nauka");
+  revalidatePath("/nauka/kursy");
   return { ok: true, ids: data.map((b) => b.id) };
 }

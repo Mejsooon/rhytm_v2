@@ -35,6 +35,11 @@ async function menu(user: ReturnType<typeof userEvent.setup>, tytul: string, poz
 }
 
 describe("lista", () => {
+  it("książka na półce ma nazwę dla czytników, a bez autora podpis „Autor nieznany”", () => {
+    render(<BooksView data={learnData({ books: [ksiazka({ title: "Stara", author: "" })] })} />);
+    expect(biblioteka().getByRole("article", { name: "Stara" })).toHaveTextContent("Autor nieznany");
+  });
+
   it("zakładka, szukanie po autorze i sortowanie składają się razem", async () => {
     const user = userEvent.setup();
     render(<BooksView data={learnData()} />);

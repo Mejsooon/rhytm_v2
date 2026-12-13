@@ -14,7 +14,7 @@ import { plPlural } from "@/features/sport/model";
 import { Wynik } from "@/features/sport/sport-readouts";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { bookPct, deadlines, hm, hmLong, weekLabel, type Course, type LearnData } from "./model";
+import { BEZ_AUTORA, bookPct, deadlines, hm, hmLong, weekLabel, type Course, type LearnData } from "./model";
 
 const PANEL = "rounded-[12px] border border-black/[.07] bg-white shadow-xs animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
 const NAGLOWEK = "flex min-h-14 items-center justify-between gap-3 border-b border-black/[.07] px-6 py-2.5";
@@ -274,7 +274,7 @@ export function CoursesSide({
             <b title={b.title} className="truncate text-sm leading-5 font-medium">
               {b.title}
             </b>
-            <span className="truncate text-xs leading-4 text-[#52525b]">{b.author}</span>
+            <span className="truncate text-xs leading-4 text-[#52525b]">{b.author || BEZ_AUTORA}</span>
             <span className="mt-1.5 flex items-center gap-2.5">
               <Progress
                 value={bookPct(b) ?? 0}

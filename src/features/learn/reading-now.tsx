@@ -12,7 +12,7 @@ import { plPlural } from "@/features/sport/model";
 import { KROK } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { BookCover } from "./book-cover";
-import { bookPct, type Book, type LearnData } from "./model";
+import { BEZ_AUTORA, bookPct, type Book, type LearnData } from "./model";
 
 // Stała z makiety, nie zmierzone tempo (decyzja 4 w specu)
 const STR_DZIENNIE = 25;
@@ -90,7 +90,7 @@ function NowCard({ book: b, onPage, onEdit, onFinish }: { book: Book; onPage: (p
         <b className="truncate text-[15px] leading-5 font-semibold" title={b.title}>
           {b.title}
         </b>
-        <span className="truncate text-xs leading-4 text-[#52525b]">{b.author}</span>
+        <span className="truncate text-xs leading-4 text-[#52525b]">{b.author || BEZ_AUTORA}</span>
         <div className="mt-auto flex items-baseline justify-between gap-2 pt-2.5 font-mono text-[12.5px] leading-[18px] tabular-nums">
           {b.pages ? (
             <>

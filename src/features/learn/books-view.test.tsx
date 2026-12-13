@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 
 const strona = () => screen.getByRole("textbox", { name: "Aktualna strona: Atomic Habits" });
-const karta = () => within(screen.getByRole("article", { name: "Atomic Habits" }));
+const karta = () => within(within(screen.getByRole("region", { name: /Czytam teraz/ })).getByRole("article", { name: "Atomic Habits" }));
 
 // Zapis, na który odpowiada test
 function odroczony() {
@@ -92,7 +92,7 @@ describe("Czytam teraz", () => {
 
   it("książka bez liczby stron prosi o nią zamiast przycisków stron", () => {
     render(<BooksView data={learnData({ books: [ksiazka({ title: "Stara", status: "now", pages: null, pct: 40 })] })} />);
-    const stara = within(screen.getByRole("article", { name: "Stara" }));
+    const stara = within(within(screen.getByRole("region", { name: /Czytam teraz/ })).getByRole("article", { name: "Stara" }));
     expect(stara.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
     expect(stara.getByRole("button", { name: "Podaj liczbę stron" })).toBeInTheDocument();
     expect(stara.queryByRole("button", { name: "Dodaj 10 stron" })).toBeNull();

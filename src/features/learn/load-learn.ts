@@ -272,6 +272,14 @@ export async function loadLearn(supabase: SupabaseClient<Database>, userId: stri
   const lekcje = new Map<IsoDate, number>();
   for (const l of dziennik) lekcje.set(l.date, (lekcje.get(l.date) ?? 0) + 1);
   const genres = gatunki.data ?? [];
+  // Przed pierwszym terminem bloków ta sama kategoria, którą wybrałoby start_learn_blocks: po nazwie, najpierw widoczna
+  const kategoria =
+    ustawienia.data?.category_id ??
+    kalendarz.categories
+      .filter((k) => k.name.trim().toLowerCase() === "kursy")
+      .sort((a, b) => Number(a.hidden) - Number(b.hidden) || a.position - b.position)
+      .at(0)?.id ??
+    null;
 
   return {
     today,
@@ -301,7 +309,7 @@ export async function loadLearn(supabase: SupabaseClient<Database>, userId: stri
     week: studyWeek({
       today,
       log: dziennik.map((l) => ({ courseId: l.course_id, date: l.date, minutes: l.minutes })),
-      blocks: doneStudyBlocks(kalendarz, powiazania, ustawienia.data?.category_id ?? null, od, today, nowMin),
+      blocks: doneStudyBlocks(kalendarz, powiazania, kategoria, od, today, nowMin),
       reading: czytania.flatMap((h) => [
         // Odhaczenie sprzed zapisywania minut liczy się jako bieżący cel
         ...h.habit_checks.map((c) => ({ date: c.date, minutes: Number(c.minutes ?? h.goal_qty ?? 0) })),

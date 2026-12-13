@@ -1,6 +1,6 @@
 // Okładka z tytułem i krótkim autorem (.cov w CMLearnBooks). Ozdoba: tytuł stoi obok w zwykłym tekście.
 import { cn } from "@/lib/utils";
-import { coverColor, type Book } from "./model";
+import { BEZ_AUTORA, coverColor, type Book } from "./model";
 
 // Gradient okładki i grzbietu na półce
 export const okladka = (id: string) => `linear-gradient(160deg,${coverColor(id)},${coverColor(id)}cc)`;
@@ -29,7 +29,7 @@ export function BookCover({ book, size }: { book: Pick<Book, "id" | "title" | "a
       {!maly && (
         <>
           <b className="line-clamp-4 font-bold tracking-[-.01em] break-words">{book.title}</b>
-          <span className="truncate text-[9px] leading-[11px] opacity-85">{book.author.split(",")[0]}</span>
+          <span className="truncate text-[9px] leading-[11px] opacity-85">{(book.author || BEZ_AUTORA).split(",")[0]}</span>
         </>
       )}
     </span>

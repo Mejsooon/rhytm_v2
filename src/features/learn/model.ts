@@ -22,6 +22,8 @@ export const courseInitials = (c: Pick<Course, "platform" | "title">): string =>
   (c.platform === "Inna" && c.title.replace(/[^\p{L}]/gu, "").slice(0, 2).toUpperCase()) || PLATFORM_ICON[c.platform].short;
 
 export type BookStatus = "now" | "want" | "read" | "drop";
+// Przejęta książka może nie mieć autora; wtedy to sam podpis na ekranie, a nowa dostaje go w danych
+export const BEZ_AUTORA = "Autor nieznany";
 // ST z makiety CMLearnBooks: nazwa, kropka w menu „Przenieś do” i kolory etykiety
 export const BOOK_STATUS: Record<BookStatus, { label: string; dot: string; bg: string; fg: string }> = {
   now: { label: "Czytam", dot: "#2643a8", bg: "#eef2fd", fg: "#2643a8" },

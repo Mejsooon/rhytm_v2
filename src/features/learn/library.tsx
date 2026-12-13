@@ -25,7 +25,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { cn } from "@/lib/utils";
 import { deleteBook, patchBook, restoreBook, undoBook, type BookUndo } from "./book-actions";
 import { BookCover } from "./book-cover";
-import { BOOK_STATUS, bookPct, tysiace, type Book, type BookStatus, type LearnData } from "./model";
+import { BEZ_AUTORA, BOOK_STATUS, bookPct, tysiace, type Book, type BookStatus, type LearnData } from "./model";
 import { Stars } from "./stars";
 
 const STATUSY = Object.keys(BOOK_STATUS) as BookStatus[];
@@ -128,6 +128,7 @@ function MenuKsiazki({ b, akcje, className }: { b: Book; akcje: Akcje; className
 const Karta = memo(function Karta({ b, dodana, akcje }: Pozycja) {
   return (
     <article
+      aria-label={b.title}
       onAnimationEnd={(e) => e.animationName === "rh-hl" && akcje.onHighlighted?.()}
       className={cn(
         "group/bk relative flex min-w-0 flex-col rounded-[8px]",
@@ -153,7 +154,7 @@ const Karta = memo(function Karta({ b, dodana, akcje }: Pozycja) {
       <b className="line-clamp-2 text-[13.5px] leading-[18px] font-semibold break-words" title={b.title}>
         {b.title}
       </b>
-      <span className="truncate text-xs leading-4 text-[#52525b]">{b.author}</span>
+      <span className="truncate text-xs leading-4 text-[#52525b]">{b.author || BEZ_AUTORA}</span>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <StatusPill status={b.status} />
         {b.status === "read" && <Stars size="md" value={b.rating} onChange={(n) => akcje.onRate(b, n)} label={`Ocena: ${b.title}`} />}
@@ -175,7 +176,7 @@ const Wiersz = memo(function Wiersz({ b, dodana, akcje }: Pozycja) {
             {b.title}
           </b>
           {/* Gdy brakuje miejsca, najpierw skraca się autor */}
-          <span className="min-w-0 shrink-[1000] truncate text-xs leading-4 text-[#52525b]">{b.author}</span>
+          <span className="min-w-0 shrink-[1000] truncate text-xs leading-4 text-[#52525b]">{b.author || BEZ_AUTORA}</span>
         </span>
       </td>
       <td className={TD}>

@@ -63,7 +63,7 @@ test.describe("Nauka", () => {
     await logInViaForm(page, email, haslo);
     await expect(page).toHaveURL(/\/dzis$/);
     await page.goto("/nauka");
-    const czytana = page.getByRole("article", { name: "Atomic Habits", exact: true });
+    const czytana = page.getByRole("region", { name: /Czytam teraz/ }).getByRole("article", { name: "Atomic Habits", exact: true });
     await expect(czytana).toContainText("40%");
     await expect(page.getByRole("button", { name: "Akcje: Diuna" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Akcje: Clean Code" })).toHaveCount(0);
@@ -111,7 +111,7 @@ test.describe("Nauka", () => {
     await dodanie;
     await expect(okno).toBeHidden();
 
-    const karta = page.getByRole("article", { name: "Deep Work", exact: true });
+    const karta = page.getByRole("region", { name: /Czytam teraz/ }).getByRole("article", { name: "Deep Work", exact: true });
     const strona = karta.getByRole("textbox", { name: "Aktualna strona: Deep Work" });
     await expect(strona).toHaveValue("100");
     const krok = poZapisie(page);

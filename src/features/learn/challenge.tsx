@@ -10,7 +10,7 @@ import { plPlural } from "@/features/sport/model";
 import { KROK } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { okladka } from "./book-cover";
-import { challenge, type LearnData } from "./model";
+import { BEZ_AUTORA, challenge, type LearnData } from "./model";
 
 const GRZBIET =
   "relative flex min-w-0 flex-1 cursor-default items-center justify-center py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3f7350]";
@@ -104,7 +104,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
                       <span
                         tabIndex={0}
                         role="img"
-                        aria-label={`${b.title}, ${b.author}. ${opis}`}
+                        aria-label={`${b.title}, ${b.author || BEZ_AUTORA}. ${opis}`}
                         className={cn(GRZBIET, "group/grzbiet")}
                         style={{ height: Math.round(104 + Math.min(1, (b.pages ?? 0) / 700) * 44) }}
                       >
@@ -137,7 +137,7 @@ export function Challenge({ data, onGoal }: { data: LearnData; onGoal: (n: numbe
                   </TooltipTrigger>
                   <TooltipContent side="top" sideOffset={4} className="flex w-max max-w-[300px] min-w-[180px] flex-col gap-0.5 text-xs leading-[18px]">
                     <b className="font-mono text-[11px] font-medium text-[#fafafa]">{b ? b.title : `Miejsce ${i + 1} z ${miejsca}`}</b>
-                    {b && <span className="text-[#a1a1aa]">{b.author}</span>}
+                    {b && <span className="text-[#a1a1aa]">{b.author || BEZ_AUTORA}</span>}
                     <span className={b ? "text-[#e4e4e7]" : "text-[#a1a1aa]"}>{opis}</span>
                   </TooltipContent>
                 </Tooltip>

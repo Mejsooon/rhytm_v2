@@ -111,6 +111,17 @@ describe("książki: edycja", () => {
     expect(nastepnaZmiana()).toEqual(expect.objectContaining({ page: 200, author: "Autor nieznany" }));
   });
 
+  it("przejęta książka bez autora zostaje bez niego przy każdej zmianie, dopóki ktoś go nie wpisze", async () => {
+    tabele.learn_books = fakeTable({ single: { ...wBazie, author: "" } });
+    await patchBook(KSIAZKA, { page: 130 });
+    await patchBook(KSIAZKA, { genreId: null });
+    await finishBook(KSIAZKA, { rating: 4, finishedOn: "2026-12-01", note: "" });
+    await updateBook(KSIAZKA, nowa);
+    expect(tabele.learn_books.update.mock.calls.map(([k]: [{ author: string }]) => k.author)).toEqual(["", "", "", ""]);
+    await updateBook(KSIAZKA, { ...nowa, author: "Frank Herbert" });
+    expect(tabele.learn_books.update).toHaveBeenLastCalledWith(expect.objectContaining({ author: "Frank Herbert" }));
+  });
+
   it("cudze id nic nie zapisuje", async () => {
     tabele.learn_books = fakeTable({ single: null });
     expect((await updateBook(KSIAZKA, nowa)).ok).toBe(false);
@@ -287,11 +298,16 @@ describe("książki: kosz i cel", () => {
     for (const f of [deleteBook, restoreBook, deleteBookForever]) expect((await f(KSIAZKA)).ok).toBe(false);
   });
 
-  it("cel 1–60", async () => {
+  it("cel 1–60; bez założonej Nauki błąd, bo nowy wiersz ustawień zablokowałby przejęcie książek", async () => {
+    tabele.learn_settings = fakeTable({ single: { user_id: "u1" } });
     for (const n of [0, 61, 2.5]) expect((await setBookGoal(n)).ok).toBe(false);
-    expect(tabele.learn_settings.upsert).not.toHaveBeenCalled();
+    expect(tabele.learn_settings.update).not.toHaveBeenCalled();
     expect((await setBookGoal(24)).ok).toBe(true);
-    expect(tabele.learn_settings.upsert).toHaveBeenCalledWith({ user_id: "u1", book_goal: 24 }, { onConflict: "user_id" });
+    expect(tabele.learn_settings.update).toHaveBeenCalledWith({ book_goal: 24 });
+    tabele.learn_settings = fakeTable({ single: null });
+    expect(await setBookGoal(24)).toEqual({ ok: false, message: BLAD });
+    expect(tabele.learn_settings.upsert).not.toHaveBeenCalled();
+    expect(tabele.learn_settings.insert).not.toHaveBeenCalled();
   });
 });
 

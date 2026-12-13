@@ -14,7 +14,7 @@ import { BLAD_ZAPISU, FERR, FLD, LBL, POLE, SportDialog, useSave, useUndoToast }
 import { CHIP } from "@/features/today/move-dialog";
 import { cn } from "@/lib/utils";
 import { deleteGenre, patchBook, restoreGenre, saveGenre } from "./book-actions";
-import type { Genre, LearnData } from "./model";
+import { BEZ_AUTORA, type Genre, type LearnData } from "./model";
 import { GENRE_COLORS } from "./schemas";
 
 // GPAL z makiety, w kolejności GENRE_COLORS
@@ -138,11 +138,23 @@ export function GenreForm({
 export function GenresDialog({ data, onClose }: { data: LearnData; onClose: () => void }) {
   // Otwarty formularz: id gatunku, „nowy” albo nic
   const [formularz, setFormularz] = useState<string | null>(null);
+  // Formularz zamknięty przed chwilą: jego przycisk wraca na ekran razem z fokusem
+  const [zamkniety, setZamkniety] = useState<string | null>(null);
   const undoToast = useUndoToast();
   const wToku = useRef(new Set<string>());
 
-  function zapisany(g: Genre, before?: Genre) {
+  function otworz(f: string) {
+    setFormularz(f);
+    setZamkniety(null);
+  }
+
+  function zamknij() {
     setFormularz(null);
+    setZamkniety(formularz);
+  }
+
+  function zapisany(g: Genre, before?: Genre) {
+    zamknij();
     undoToast(`${before ? "Zapisano" : "Dodano"} gatunek „${g.name}”`, () => (before ? saveGenre(before) : deleteGenre(g.id)));
   }
 
@@ -172,7 +184,7 @@ export function GenresDialog({ data, onClose }: { data: LearnData; onClose: () =
       onEscapeKeyDown={(e) => {
         if (formularz === null) return;
         e.preventDefault();
-        setFormularz(null);
+        zamknij();
       }}
       actions={
         <Button className="px-4" onClick={onClose}>
@@ -187,7 +199,7 @@ export function GenresDialog({ data, onClose }: { data: LearnData; onClose: () =
             <li key={g.id} className="border-t border-black/[.07] first:border-t-0">
               {formularz === g.id ? (
                 <div className="py-2">
-                  <GenreForm genres={data.genres} genre={g} onSaved={zapisany} onCancel={() => setFormularz(null)} />
+                  <GenreForm genres={data.genres} genre={g} onSaved={zapisany} onCancel={zamknij} />
                 </div>
               ) : (
                 <div className="flex min-h-11 items-center gap-2.5">
@@ -200,7 +212,8 @@ export function GenresDialog({ data, onClose }: { data: LearnData; onClose: () =
                     variant="ghost"
                     size="icon-sm"
                     aria-label={`Edytuj gatunek: ${g.name}`}
-                    onClick={() => setFormularz(g.id)}
+                    autoFocus={zamkniety === g.id}
+                    onClick={() => otworz(g.id)}
                     className="size-7 rounded-md text-[#71717a] hover:bg-[#f4f4f5] hover:text-[#18181b]"
                   >
                     <Pencil aria-hidden="true" className="size-3.5" />
@@ -220,13 +233,14 @@ export function GenresDialog({ data, onClose }: { data: LearnData; onClose: () =
           );
         })}
       </ul>
-      {formularz === "nowy" && <GenreForm genres={data.genres} genre={null} onSaved={zapisany} onCancel={() => setFormularz(null)} />}
+      {formularz === "nowy" && <GenreForm genres={data.genres} genre={null} onSaved={zapisany} onCancel={zamknij} />}
       {formularz === null && (
         <Button
           size="sm"
           variant="outline"
           className="flex-none self-start border-black/10 bg-white text-[13.5px] has-[>svg]:px-3"
-          onClick={() => setFormularz("nowy")}
+          autoFocus={zamkniety === "nowy"}
+          onClick={() => otworz("nowy")}
         >
           <Plus aria-hidden="true" className="size-[13px]" />
           Nowy gatunek
@@ -280,7 +294,7 @@ export function FillGenresDialog({ data, onClose }: { data: LearnData; onClose: 
               <li key={id} className="flex flex-col gap-2.5 border-t border-black/[.07] py-3.5 first:border-t-0 first:pt-0">
                 <div>
                   <b className="block text-sm leading-5 font-medium break-words">{b.title}</b>
-                  <span className="block text-xs leading-4 text-[#52525b]">{b.author}</span>
+                  <span className="block text-xs leading-4 text-[#52525b]">{b.author || BEZ_AUTORA}</span>
                 </div>
                 <ToggleGroup
                   type="single"

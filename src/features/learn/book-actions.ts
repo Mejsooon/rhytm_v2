@@ -10,7 +10,7 @@ import type { ActionResult } from "@/lib/action-result";
 import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
-import type { Book, Genre } from "./model";
+import { BEZ_AUTORA, type Book, type Genre } from "./model";
 import {
   bookGoalSchema,
   bookInputSchema,
@@ -95,7 +95,8 @@ async function sprawdzKsiazke(supabase: SupabaseClient<Database>, userId: string
   const parsed = bookInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, message: parsed.error.issues[0]?.message ?? BLAD_ZAPISU };
   const k = parsed.data;
-  const author = k.author === "" ? "Autor nieznany" : k.author;
+  // Przejęta bez autora zostaje bez niego
+  const author = k.author === "" && stara?.author !== "" ? BEZ_AUTORA : k.author;
   if (k.title.length > MAKS_TYTUL && k.title !== stara?.title) return { ok: false as const, message: `Tytuł może mieć maksymalnie ${MAKS_TYTUL} znaków.` };
   if (author.length > MAKS_AUTOR && author !== stara?.author) return { ok: false as const, message: `Autor może mieć maksymalnie ${MAKS_AUTOR} znaków.` };
   if (k.pages === null ? stara?.pages !== null : k.pages > 4999 && k.pages !== stara?.pages) return { ok: false as const, message: ZLE_STRONY };
@@ -255,13 +256,13 @@ export async function deleteBookForever(id: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-// Cel roczny; kategorii „Kursy” w ustawieniach nie rusza
+// Cel roczny. Tylko zmiana: wiersz ustawień znaczy „książki przejęte”, więc zakłada go wyłącznie ensure_learn.
 export async function setBookGoal(n: number): Promise<ActionResult> {
   const { supabase, userId } = await zaloguj();
   const cel = bookGoalSchema.safeParse(n);
   if (!cel.success) return { ok: false, message: cel.error.issues[0]?.message ?? BLAD_ZAPISU };
-  const { error } = await supabase.from("learn_settings").upsert({ user_id: userId, book_goal: cel.data }, { onConflict: "user_id" });
-  if (error) return { ok: false, message: BLAD_ZAPISU };
+  const { data, error } = await supabase.from("learn_settings").update({ book_goal: cel.data }).eq("user_id", userId).select("user_id").maybeSingle();
+  if (error || !data) return { ok: false, message: BLAD_ZAPISU };
   odswiez();
   return { ok: true };
 }

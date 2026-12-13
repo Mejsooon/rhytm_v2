@@ -35,7 +35,7 @@ describe("„Skończone!”", () => {
     const undo = { id: "b1", title: "Atomic Habits", status: "now", pages: 320, page: 142 };
     akcje.finishBook.mockResolvedValue({ ok: true, undo });
     render(<BooksView data={learnData()} />);
-    await user.click(within(screen.getByRole("article", { name: "Atomic Habits" })).getByRole("button", { name: "Skończyłem" }));
+    await user.click(within(within(screen.getByRole("region", { name: /Czytam teraz/ })).getByRole("article", { name: "Atomic Habits" })).getByRole("button", { name: "Skończyłem" }));
     await user.click(screen.getByRole("dialog").querySelector('[aria-label="4 z 5"]')!);
     await user.click(przycisk("Zapisz jako przeczytaną"));
     expect(akcje.finishBook).toHaveBeenCalledExactlyOnceWith("b1", { rating: 4, finishedOn: "2026-11-17", note: "" });
@@ -131,6 +131,7 @@ describe("dodaj i edytuj", () => {
     await user.click(przycisk("+ Nowy"));
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("textbox", { name: "Nowy gatunek" })).toBeNull();
+    expect(przycisk("+ Nowy")).toHaveFocus();
     expect(onClose).not.toHaveBeenCalled();
     await user.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -138,6 +139,36 @@ describe("dodaj i edytuj", () => {
 });
 
 describe("gatunki", () => {
+  it("po zamknięciu formularza fokus wraca na przycisk, który go otworzył", async () => {
+    const user = userEvent.setup();
+    akcje.saveGenre.mockResolvedValue({ ok: true, id: "g1" });
+    const { unmount } = render(<GenresDialog data={learnData()} onClose={onClose} />);
+    for (const nazwa of ["Edytuj gatunek: Historia", "Nowy gatunek"]) {
+      await user.click(przycisk(nazwa));
+      await user.keyboard("{Escape}");
+      expect(przycisk(nazwa)).toHaveFocus();
+      await user.click(przycisk(nazwa));
+      await user.click(przycisk("Anuluj"));
+      expect(przycisk(nazwa)).toHaveFocus();
+    }
+    await user.click(przycisk("Nowy gatunek"));
+    await user.keyboard("Reportaż{Enter}");
+    expect(przycisk("Nowy gatunek")).toHaveFocus();
+    // Przejście z formularza do innego wiersza: fokus w nowym polu
+    await user.click(przycisk("Edytuj gatunek: Historia"));
+    await user.click(przycisk("Edytuj gatunek: Finanse"));
+    expect(pole("Nazwa gatunku")).toHaveFocus();
+    unmount();
+
+    render(<BookDialog data={learnData()} mode={{ kind: "add" }} onClose={onClose} />);
+    await user.click(przycisk("+ Nowy"));
+    await user.click(screen.getAllByRole("button", { name: "Anuluj" })[0]);
+    expect(przycisk("+ Nowy")).toHaveFocus();
+    await user.click(przycisk("+ Nowy"));
+    await user.keyboard("Reportaż{Enter}");
+    expect(przycisk("+ Nowy")).toHaveFocus();
+  });
+
   it("usunięty gatunek: książka bez gatunku, „Cofnij” oddaje gatunek", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<GenresDialog data={learnData()} onClose={onClose} />);
