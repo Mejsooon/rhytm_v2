@@ -18,7 +18,7 @@ import { blockLabel, seriesLabel, seriesLength, seriesValid } from "./blocks-mod
 import { loadProjects } from "./load-projects";
 import { PROJECT_COLORS, type Project, type SeriesPlan } from "./model";
 import { newProjectChange, projectChange, type ChangeTime, type ProjectChange, type ProjectInput, type SaveChange } from "./project-change";
-import { idSchema, projectChangeSchema, projectInputSchema, projectUndoSchema, slotsSchema, ZLA_GODZINA } from "./schemas";
+import { idSchema, projectChangeSchema, projectInputSchema, projectUndoSchema, repoOk, slotsSchema, ZLA_GODZINA, ZLE_REPO } from "./schemas";
 
 const BRAK_PROJEKTU = "Nie znaleziono projektu.";
 const BRAK_OBSZARU = "Wybierz obszar z listy.";
@@ -80,8 +80,8 @@ function bladProjektu(i: ProjectInput, p: Project | null, today: IsoDate): strin
     if (i.repo.length > 500) return "Repozytorium może mieć maksymalnie 500 znaków.";
     if (p) {
       if (/\s/.test(i.repo)) return "Bez spacji, np. rhytm-v3.";
-    } else if (!/^[\w.-]+(\/[\w.-]+)?$/.test(i.repo) && !/^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(i.repo)) {
-      return "Wpisz np. sieci-lab, Mejsooon/sieci-lab albo framer.com/strona — bez spacji.";
+    } else if (!repoOk(i.repo)) {
+      return ZLE_REPO;
     }
   }
 

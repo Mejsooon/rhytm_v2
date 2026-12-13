@@ -11,6 +11,7 @@ const { router, toast, akcje } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("./project-actions", () => akcje);
+vi.mock("./area-actions", () => ({}));
 
 import type { ProjectsData } from "./model";
 import { PortfolioView } from "./portfolio-view";
@@ -56,6 +57,7 @@ describe("Tablica", () => {
     await tablica(user);
 
     przeciagnij("rhytm v3", "Wstrzymane");
+    await user.click(przycisk("Wstrzymaj projekt"));
     // Karta jest na miejscu przed odpowiedzią serwera
     expect(naTablicy("Wstrzymane", "rhytm v3")).toBeInTheDocument();
     expect(naTablicy("W toku", "rhytm v3")).not.toBeInTheDocument();
@@ -156,10 +158,12 @@ describe("Menu projektu", () => {
     pokaz();
     await user.click(przycisk("Akcje: rhytm v3"));
     await user.click(screen.getByRole("menuitem", { name: "Zakończ projekt" }));
+    await user.click(przycisk("Zakończ projekt"));
     await waitFor(() => expect(teksty()).toEqual(["Zakończono „rhytm v3” · 14/24 · pominięto 10 · usunięto 2 bloki · został 1 blok"]));
 
     await user.click(przycisk("Akcje: Strona Fanaberia"));
     await user.click(screen.getByRole("menuitem", { name: "Usuń projekt" }));
+    await user.click(przycisk("Usuń projekt"));
     await waitFor(() => expect(teksty()[1]).toBe("Usunięto „Strona Fanaberia” · zostały 2 bloki bez projektu"));
     expect(akcje.changeProject).toHaveBeenLastCalledWith("fb", { kind: "delete", leave: BEZ_PYTANIA }, expect.any(String));
   });
@@ -171,7 +175,7 @@ describe("Menu projektu", () => {
     await user.click(screen.getByRole("tab", { name: /Planowane/ }));
     await user.click(przycisk("Akcje: Sieci"));
     await user.click(screen.getByRole("menuitem", { name: "Zacznij teraz" }));
-    await waitFor(() => expect(teksty()).toEqual(["Zaczynasz „Sieci” · termin minął albo jest za blisko, bloków nie dodano"]));
+    await waitFor(() => expect(teksty()).toEqual(["Zaczynasz „Sieci” · do terminu nie ma już miejsca, bloków nie dodano"]));
   });
 });
 

@@ -11,6 +11,10 @@ export const BRAK_DNI = "Wybierz przynajmniej jeden dzień.";
 export const ZLA_GODZINA = "Wpisz godzinę jako gg:mm. Blok musi skończyć się przed północą.";
 export const ZAJETY_OBSZAR = "Taki obszar już jest.";
 
+// Repozytorium nowego projektu: nazwa, właściciel/nazwa albo adres
+export const ZLE_REPO = "Wpisz np. sieci-lab, Mejsooon/sieci-lab albo framer.com/strona — bez spacji.";
+export const repoOk = (r: string) => /^[\w.-]+(\/[\w.-]+)?$/.test(r) || /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(r);
+
 const calkowita = (min: number, max: number, blad: string) => z.number(blad).int(blad).min(min, blad).max(max, blad);
 
 export const projectInputSchema = z.object({

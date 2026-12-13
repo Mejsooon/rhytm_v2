@@ -47,6 +47,8 @@ describe("opis stałego bloku", () => {
     expect(tekst([2, 4], 900, 3).when).toBe("Co tydzień od 19.11 · termin wolny");
     expect(tekst([2, 4], 900, 3, { from: "2026-11-24" }).when).toBe("Co tydzień od 24.11 · termin wolny");
     expect(tekst([2, 4], 1140, 3, { active: false }).when).toBe("Co tydzień od startu projektu · termin wolny");
+    // Bez odpowiedzi Kalendarza nie wiadomo, czy wolny
+    expect(tekst([2, 4], 1140, 3, { busy: null }).when).toBe("Co tydzień od 17.11");
   });
 
   it("zajęty termin tylko ostrzega, po kolei dni", () => {

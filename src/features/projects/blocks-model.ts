@@ -9,12 +9,14 @@ import { DNI as DNI_SKROT, dm, type SeriesPlan } from "./model";
 const DNI = ["", "pn", "wt", "śr", "czw", "pt", "sob", "niedz"];
 const wielka = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const godzina = (min: number) => formatClockTime(Math.floor(min / 60), min % 60, "24");
-const czas = (min: number) => [min >= 60 && `${Math.floor(min / 60)} h`, min % 60 > 0 && `${min % 60} min`].filter(Boolean).join(" ");
+export const czas = (min: number) => [min >= 60 && `${Math.floor(min / 60)} h`, min % 60 > 0 && `${min % 60} min`].filter(Boolean).join(" ");
 const dniTekst = (days: number[]) => {
   const dni = [...days].sort((a, b) => a - b).map((d) => DNI[d]);
   return [dni.slice(0, -1).join(", "), dni.at(-1)].filter(Boolean).join(" i ");
 };
 
+// Dopisek komunikatu przy `notice`: termin minął albo jest za blisko
+export const BEZ_MIEJSCA = " · do terminu nie ma już miejsca, bloków nie dodano";
 // „wt i czw, 19:00”
 export const seriesLabel = (plan: SeriesPlan) => `${dniTekst(plan.days)}, ${godzina(plan.startMin)}`;
 
@@ -60,11 +62,11 @@ export function suggestSeries(planHours: number, busy: BusySlot[], today: IsoDat
   return { days: rozloz(tydzien), startMin: najlepsza.startMin };
 }
 
-// active: projekt „W toku”, seria rusza od razu; inaczej po starcie projektu
+// active: projekt „W toku”, seria rusza od razu; inaczej po starcie projektu. busy: null = nie znamy Kalendarza
 export function seriesText(
   plan: SeriesPlan,
   planHours: number,
-  o: { active: boolean; from: IsoDate | null; due: IsoDate | null; today: IsoDate; nowMin: number; busy: BusySlot[] },
+  o: { active: boolean; from: IsoDate | null; due: IsoDate | null; today: IsoDate; nowMin: number; busy: BusySlot[] | null },
 ): { sum: string; when: string; warn: string } {
   const ok = seriesValid(plan, planHours);
   if (!ok.days || !ok.time) return { sum: "", when: "", warn: "" };
@@ -73,10 +75,10 @@ export function seriesText(
   const razem = n * durationMin;
   const roznica = razem < planHours * 60 ? ` z ${planHours} h planu` : razem > planHours * 60 ? ` (plan ${planHours} h)` : "";
   const pierwszy = firstSeriesDay(plan, o.from, o.today, o.nowMin);
-  const kolizje = planHits({ ...plan, durationMin }, o.busy, pierwszy);
+  const kolizje = planHits({ ...plan, durationMin }, o.busy ?? [], pierwszy);
   return {
     sum: `${wielka(dniTekst(plan.days))}, ${godzina(plan.startMin)}–${godzina(plan.startMin + durationMin)} · ${n} × ${czas(durationMin)} = ${czas(razem)}${roznica}`,
-    when: `Co tydzień od ${o.active ? dm(pierwszy) : "startu projektu"}${o.due ? ` do ${dm(o.due)}` : ""}${kolizje.length > 0 ? "" : " · termin wolny"}`,
+    when: `Co tydzień od ${o.active ? dm(pierwszy) : "startu projektu"}${o.due ? ` do ${dm(o.due)}` : ""}${!o.busy || kolizje.length > 0 ? "" : " · termin wolny"}`,
     warn:
       kolizje.length > 0
         ? `${kolizje.map((h) => `${wielka(DNI[h.day])} ${godzina(plan.startMin)} zajmuje „${h.title}”.`).join(" ")} Możesz zapisać mimo to.`

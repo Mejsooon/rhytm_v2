@@ -20,11 +20,14 @@ import { BLAD_ZAPISU, useUndoToast } from "@/features/sport/sport-dialog";
 import { SEG, SEG_ITEM } from "@/features/sport/sport-filters";
 import { formatClockTime } from "@/lib/time/timezones";
 import { cn } from "@/lib/utils";
-import { seriesLabel } from "./blocks-model";
+import { AddProjectDialog } from "./add-project-dialog";
+import { AreasDialog } from "./areas-dialog";
+import { BEZ_MIEJSCA, seriesLabel } from "./blocks-model";
+import { LeaveDialog } from "./leave-dialog";
 import { condition, DNI, dm, filterAreas, portfolioReadout, type Project, type ProjectsData, type ProjectStatus } from "./model";
 import { PortfolioSide, type Slot } from "./portfolio-side";
 import { changeProject, planAttention, undoProject, type SaveResult } from "./project-actions";
-import { projectChange, type LeaveChoice } from "./project-change";
+import { leaveQuestion, projectChange, type LeaveChoice } from "./project-change";
 import { COLUMNS, ProjectsBoard } from "./projects-board";
 import { MENU, POZYCJA, ProjectsTable, type ProjectSort, type QuickChange } from "./projects-table";
 import { Timeline } from "./timeline";
@@ -48,16 +51,24 @@ function poZmianie(p: Project, ch: QuickChange, d: ProjectsData): Project | null
   const nowy = projectChange(p, ch, d).change.project;
   // Nowe dane mają już tę zmianę
   if (!nowy) return p;
-  return { ...p, status: ch.to, start: nowy.start_on ?? p.start, finishedOn: nowy.finished_on ?? null, resumedOn: nowy.resumed_on ?? p.resumedOn };
+  return {
+    ...p,
+    status: ch.to,
+    start: nowy.start_on ?? p.start,
+    finishedOn: nowy.finished_on ?? null,
+    resumedOn: nowy.resumed_on ?? p.resumedOn,
+    ...(ch.to === "done" && ch.leave?.closeOpen && { tasks: p.tasks.map((t) => (t.status === "done" ? t : { ...t, status: "done" as const, doneOn: d.today })) }),
+  };
 }
 
-function opisZmiany(p: Project, ch: QuickChange, d: ProjectsData, w: SaveResult, przeciagniety: boolean): string {
+// Komunikat po zmianie stanu albo usunięciu, także z okna edycji
+export function opisZmiany(p: Project, ch: QuickChange, d: ProjectsData, w: Pick<SaveResult, "notice">, przeciagniety: boolean): string {
   const nazwa = `„${p.title}”`;
   const to = ch.kind === "delete" ? "delete" : ch.to;
   const otwarte = p.tasks.filter((t) => t.status !== "done").length;
 
   if (to === "wip") {
-    const stale = p.status === "done" || !p.plan ? "" : w.notice ? " · termin minął albo jest za blisko, bloków nie dodano" : ` · bloki: ${seriesLabel(p.plan)}`;
+    const stale = p.status === "done" || !p.plan ? "" : w.notice ? BEZ_MIEJSCA : ` · bloki: ${seriesLabel(p.plan)}`;
     if (przeciagniety) return `${nazwa} → ${COLUMNS.wip.label}${stale}`;
     if (p.status === "done") return `${nazwa} wraca do W toku${otwarte ? ` · ${plPlural(otwarte, "zadanie znów otwarte", "zadania znów otwarte", "zadań znów otwartych")}` : ""}`;
     return `${p.status === "hold" ? "Wznowiono" : "Zaczynasz"} ${nazwa}${stale}`;
@@ -83,6 +94,7 @@ function opisZmiany(p: Project, ch: QuickChange, d: ProjectsData, w: SaveResult,
 }
 
 // Zapisy projektów z „Cofnij”. `projects`: projekty z nałożonymi zmianami, które jeszcze się zapisują.
+// `question`: pytanie o otwarte zadania i bloki z Kalendarza; ekran wstawia je u siebie.
 export function useProjectSave(data: ProjectsData) {
   const router = useRouter();
   const undoToast = useUndoToast();
@@ -90,6 +102,9 @@ export function useProjectSave(data: ProjectsData) {
   const [projects, pokaz] = useOptimistic(data.projects, (lista, z: { id: string; ch: QuickChange }) =>
     lista.flatMap((p) => (p.id === z.id ? (poZmianie(p, z.ch, data) ?? []) : p)),
   );
+  // Zmiana, która czeka na odpowiedź w LeaveDialog
+  const [pytanie, setPytanie] = useState<{ id: string; ch: QuickChange; cel: "done" | "hold" | "plan" | "delete"; przeciagniety: boolean } | null>(null);
+  const pytany = pytanie && projects.find((p) => p.id === pytanie.id);
   // Ostatni zapis projektu: klucz, dopóki trwa, i wersja projektu po nim
   const zapisy = useRef(new Map<string, { klucz: string; wersja: Promise<string> }>());
 
@@ -139,9 +154,23 @@ export function useProjectSave(data: ProjectsData) {
   return {
     projects,
     pending,
-    // Jedyne wejście dla zmiany stanu i usunięcia. Tu dojdzie pytanie o otwarte zadania i bloki z Kalendarza:
-    // gdy leaveQuestion(p, cel) nie jest null, najpierw LeaveDialog, a jego wybór trafia do `leave`.
-    change: (p: Project, ch: QuickChange, przeciagniety = false) => zmien(p, { ...ch, leave: ZOSTAW }, przeciagniety),
+    question: pytanie && pytany && (
+      <LeaveDialog
+        project={pytany}
+        mode={pytanie.cel}
+        onCancel={() => setPytanie(null)}
+        onConfirm={(leave) => {
+          setPytanie(null);
+          zmien(pytany, { ...pytanie.ch, leave }, pytanie.przeciagniety);
+        }}
+      />
+    ),
+    // Jedyne wejście dla zmiany stanu i usunięcia. Przy pytaniu nic się jeszcze nie zmienia, więc „Anuluj” zostawia kartę na miejscu.
+    change: (p: Project, ch: QuickChange, przeciagniety = false) => {
+      const cel = ch.kind === "delete" ? "delete" : ch.to;
+      if (cel !== "wip" && leaveQuestion(p, cel)) setPytanie({ id: p.id, ch, cel, przeciagniety });
+      else zmien(p, { ...ch, leave: ZOSTAW }, przeciagniety);
+    },
     plan: (p: Project, slots: Slot[]) =>
       zapisz(
         p,
@@ -156,10 +185,9 @@ export function useProjectSave(data: ProjectsData) {
 }
 
 export function PortfolioView({ data: zSerwera }: { data: ProjectsData }) {
-  const { projects, pending, change, plan } = useProjectSave(zSerwera);
+  const { projects, pending, question, change, plan } = useProjectSave(zSerwera);
   const data: ProjectsData = { ...zSerwera, projects };
-  // Okna „Dodaj projekt” i „Obszary” staną na końcu ekranu
-  const [, setOkno] = useState<"add" | "areas" | null>(null);
+  const [okno, setOkno] = useState<"add" | "areas" | null>(null);
 
   const [wybrany, setWybrany] = useState<string | null>(null);
   const [widok, setWidok] = useState<"table" | "board">("table");
@@ -337,6 +365,22 @@ export function PortfolioView({ data: zSerwera }: { data: ProjectsData }) {
           <PortfolioSide data={data} pending={pending} onPlan={plan} />
         </div>
       </div>
+
+      {question}
+      {okno === "add" && (
+        <AddProjectDialog
+          data={data}
+          areaId={obszar}
+          onClose={() => setOkno(null)}
+          onSaved={(p) => {
+            // Nowy projekt ma być widać, też gdy filtr pokazuje inny obszar
+            setZakladka(p.status);
+            setSzukane("");
+            if (obszar !== p.areaId) setWybrany(null);
+          }}
+        />
+      )}
+      {okno === "areas" && <AreasDialog data={data} onClose={() => setOkno(null)} />}
     </div>
   );
 }
