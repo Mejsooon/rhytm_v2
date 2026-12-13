@@ -22,6 +22,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   getUser.mockResolvedValue({ data: { user: { id: "u1" } } });
   tables = {
+    // Nauka już założona
+    learn_settings: fakeTable({ single: { user_id: "u1" } }),
     pages: fakeTable({
       data: [
         {
@@ -170,6 +172,19 @@ describe("loadPages", () => {
     // Ukryte moduły też wracają — filtruje je dopiero widok
     expect(tables.pages.select).toHaveBeenCalledWith(expect.stringContaining("hidden"));
     expect(tables.pages.eq).not.toHaveBeenCalledWith("hidden", expect.anything());
+  });
+
+  it("nieudane założenie Nauki nie rzuca: lista stron wraca jak zwykle, błąd jest w logu", async () => {
+    const blad = vi.spyOn(console, "error").mockImplementation(() => {});
+    tables.learn_settings = fakeTable({ single: null });
+    tables.pages = fakeTable({ data: [{ id: STRONA, title: "Projekty", icon: "▦", favorite: false, hidden: false, template_key: "projects", position: 0, page_blocks: [] }] });
+    rpc.mockImplementation(async (nazwa: string) =>
+      nazwa === "ensure_learn" ? { data: null, error: { message: "boom" } } : { data: [], error: null },
+    );
+    expect(await loadPages()).toHaveLength(1);
+    expect(rpc).toHaveBeenCalledWith("ensure_learn", { p_goal: null, p_books: [] });
+    expect(blad).toHaveBeenCalledOnce();
+    blad.mockRestore();
   });
 
   it("bez sesji zwraca pustą listę bez zapytań", async () => {
