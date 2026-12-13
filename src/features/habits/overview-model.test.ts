@@ -15,6 +15,7 @@ const nawyk = (id: string, remindAt: string | null = null, schedules: ScheduleVe
   remindAt,
   showOnToday: true,
   createdAt: "2026-01-01T00:00:00Z",
+  countsReading: false,
   icon: "act",
   color: "szalwia",
   links: [],

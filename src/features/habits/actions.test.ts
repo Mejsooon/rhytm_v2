@@ -106,6 +106,16 @@ describe("createHabit", () => {
     await expect(createHabit(wejscie)).rejects.toThrow("REDIRECT:/logowanie");
   });
 
+  it.each([
+    ["min", true],
+    ["stron", false],
+  ])("„Licz jako czytanie” przy jednostce „%s” → %s", async (unit, wynik) => {
+    await createHabit({ ...wejscie, goal: { qty: 20, unit }, countsReading: true });
+    expect(tables.habits.insert).toHaveBeenCalledWith(expect.objectContaining({ counts_reading: wynik }));
+    await updateHabit(NAWYK, { ...wejscie, goal: { qty: 20, unit }, countsReading: true });
+    expect(tables.habits.update).toHaveBeenCalledWith(expect.objectContaining({ counts_reading: wynik }));
+  });
+
   it("pusta nazwa → ok: false, bez insert", async () => {
     const w = await createHabit({ ...wejscie, name: " " });
     expect(w.ok).toBe(false);
@@ -454,6 +464,67 @@ describe("setHabitCheck", () => {
     // Bez częściowej ilości pola nie ma
     tables.habit_progress = fakeTable({ data: [] });
     expect(await setHabitCheck(NAWYK, "2026-11-17", done)).toEqual({ ok: true });
+  });
+
+  describe("cel w minutach", () => {
+    const D = "2026-11-17";
+    const klucz = { habit_id: NAWYK, user_id: "u1", date: D };
+    const cel = (goal_qty: number, goal_unit: string, odhaczenie: { minutes: number | null } | null = null) => {
+      tables.habits = fakeTable({
+        single: { id: NAWYK, name: "Czytanie", remind_at: null, show_on_today: true, created_at: null, goal_qty, goal_unit },
+      });
+      tables.habit_checks = fakeTable({ data: odhaczenie ? [odhaczenie] : [], single: odhaczenie });
+      tables.habit_progress = fakeTable({ data: [] });
+    };
+
+    it("odhaczenie zapisuje cel, a powtórne nie rusza zapisanych minut", async () => {
+      cel(20, "min");
+      expect(await setHabitCheck(NAWYK, D, true)).toEqual({ ok: true });
+      expect(tables.habit_checks.upsert).toHaveBeenCalledWith({ ...klucz, minutes: 20 }, { onConflict: "habit_id,date", ignoreDuplicates: true });
+    });
+
+    it("cel podniesiony z 20 na 30 między odznaczeniem a „Cofnij”: dzień znów odhaczony z 20 min", async () => {
+      cel(20, "min", { minutes: 20 });
+      const w = await setHabitCheck(NAWYK, D, false);
+      expect(w).toEqual({ ok: true, removedMinutes: 20 });
+      cel(30, "min");
+      expect(await setHabitCheck(NAWYK, D, true, w.removedMinutes)).toEqual({ ok: true });
+      expect(tables.habit_checks.upsert).toHaveBeenCalledWith({ ...klucz, minutes: 20 }, { onConflict: "habit_id,date", ignoreDuplicates: false });
+      expect(tables.habit_progress.upsert).not.toHaveBeenCalled();
+    });
+
+    it("45 z 20 min w odhaczonym dniu aktualizuje zapis i oddaje poprzednie minuty", async () => {
+      cel(20, "min", { minutes: 25 });
+      expect(await setHabitProgress(NAWYK, D, 45)).toEqual({ ok: true, removedMinutes: 25 });
+      expect(tables.habit_checks.upsert).toHaveBeenCalledWith({ ...klucz, minutes: 45 }, { onConflict: "habit_id,date", ignoreDuplicates: false });
+      expect(tables.habit_progress.delete).toHaveBeenCalled();
+      expect(tables.habit_progress.upsert).not.toHaveBeenCalled();
+    });
+
+    it("zejście do części ilości oddaje minuty skasowanego odhaczenia; bez zapisanych minut liczy się cel", async () => {
+      cel(20, "min", { minutes: 45 });
+      expect(await setHabitProgress(NAWYK, D, 10)).toEqual({ ok: true, removedMinutes: 45 });
+      expect(tables.habit_progress.upsert).toHaveBeenCalledWith({ ...klucz, qty: 10 }, { onConflict: "habit_id,date" });
+      cel(20, "min", { minutes: null });
+      expect(await setHabitProgress(NAWYK, D, 0)).toEqual({ ok: true, removedMinutes: 20 });
+      cel(20, "min", { minutes: null });
+      expect(await setHabitCheck(NAWYK, D, false)).toEqual({ ok: true, removedMinutes: 20 });
+    });
+
+    it("cel „2 l” nie zapisuje ani nie oddaje minut", async () => {
+      cel(2, "l", { minutes: 5 });
+      await setHabitCheck(NAWYK, D, true, 5);
+      await setHabitProgress(NAWYK, D, 3);
+      for (const [wiersz] of tables.habit_checks.upsert.mock.calls) expect(wiersz).toEqual(klucz);
+      expect(tables.habit_checks.upsert).toHaveBeenCalledTimes(2);
+      expect(await setHabitCheck(NAWYK, D, false)).toEqual({ ok: true });
+    });
+
+    it("złe minuty są odrzucone", async () => {
+      cel(20, "min");
+      for (const m of [0, -5, NaN, 100001]) expect((await setHabitCheck(NAWYK, D, true, m)).ok).toBe(false);
+      expect(tables.habit_checks.upsert).not.toHaveBeenCalled();
+    });
   });
 
   it("cudzy albo nieistniejący nawyk → ok: false", async () => {
@@ -921,6 +992,7 @@ const wierszNawyku = (id: string, naDzis = true): Wiersz => ({
   created_at: "2026-10-01T00:00:00Z",
   goal_qty: null,
   goal_unit: null,
+  counts_reading: false,
   pinned: false,
   icon: "book",
   color: "piasek",
@@ -1211,10 +1283,11 @@ describe("undoHabitEdit", () => {
     },
   );
 
-  it("cofnięcie edycji przywraca datę powiązania", async () => {
+  it("cofnięcie edycji przywraca datę powiązania i „Licz jako czytanie”", async () => {
     const b = zNawykami(0, {
       linki: [link(A, "2026-10-01", "2026-12-31"), link(B, "2027-01-01")],
     });
+    Object.assign(nawyk(b), { goal_qty: 20, goal_unit: "min", counts_reading: true });
     const przed = structuredClone(b.dane);
     const w = await updateHabit(NAWYK, {
       name: "Inna",
@@ -1229,6 +1302,7 @@ describe("undoHabitEdit", () => {
     expect(nawyk(b)).toMatchObject({
       name: "Inna",
       goal_qty: 2,
+      counts_reading: false,
       icon: "water",
     });
     expect(await undoHabitEdit(NAWYK, w.undo!)).toEqual({ ok: true });

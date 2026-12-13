@@ -151,6 +151,7 @@ function daneZNawykiem(nawyk: Partial<Habit> = {}, dni: string[] = []): Calendar
     remindAt: null,
     showOnToday: true,
     createdAt: "",
+    countsReading: false,
     schedules: [{ validFrom: "2026-10-01", type: "daily", weekdays: [], timesPerWeek: null }],
     icon: "book",
     color: "szalwia",
@@ -258,6 +259,17 @@ describe("CalendarView: nawyki w blokach", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cały cel" }));
     expect(setHabitProgress).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-16", 2);
     expect(screen.getByRole("checkbox", { name: "Czytanie, 2 z 2 l" })).toBeChecked();
+  });
+
+  it("czytanie: więcej minut niż cel zapisuje się w całości", async () => {
+    setHabitProgress.mockResolvedValue({ ok: true });
+    render(agenda(daneZNawykiem({ goalQty: 20, goalUnit: "min" })));
+    await userEvent.click(wierszDnia("2026-11-16"));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Czytanie/ }));
+    const pole = screen.getByRole("textbox", { name: "Zrobiona ilość" });
+    await userEvent.clear(pole);
+    await userEvent.type(pole, "45{Enter}");
+    expect(setHabitProgress).toHaveBeenCalledExactlyOnceWith("h1", "2026-11-16", 45);
   });
 });
 

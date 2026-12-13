@@ -5,6 +5,7 @@ import {
   currentStreak,
   dayStats,
   heatmapWeeks,
+  isMinutes,
   isPlanned,
   longestStreak,
   scheduleOn,
@@ -28,6 +29,7 @@ function nawyk(id: string, schedules: ScheduleVersion[]): Habit {
     remindAt: null,
     showOnToday: true,
     createdAt: "2026-01-01T00:00:00Z",
+    countsReading: false,
     icon: "act",
     color: "szalwia",
     links: [],
@@ -518,6 +520,7 @@ describe("przerwa w harmonogramie (archiwum)", () => {
     remindAt: null,
     showOnToday: true,
     createdAt: "",
+    countsReading: false,
     icon: "act" as const,
     color: "szalwia" as const,
     links: [],
@@ -545,4 +548,9 @@ describe("przerwa w harmonogramie (archiwum)", () => {
     expect(currentStreak(h, checks, "2026-11-24", "mon")).toEqual({ value: 2, unit: "weeks" });
     expect(longestStreak(h, checks, "2026-11-24", "mon").value).toBe(2);
   });
+});
+
+it("isMinutes: minuty w każdym zapisie, nic innego", () => {
+  for (const j of ["min", "min.", "Minut", "minuta", "minuty"]) expect(isMinutes(j)).toBe(true);
+  for (const j of [null, "", "minu", "mini", "l", "stron", "h"]) expect(isMinutes(j)).toBe(false);
 });

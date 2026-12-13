@@ -106,23 +106,28 @@ export function AppSidebar({
     setNadpisane({});
   }
   const zrobiony = (h: { id: string; doneToday: boolean }) => nadpisane[h.id] ?? h.doneToday;
-  // `cofniecie`: wynik „Cofnij” z toastu — bez drugiego toastu; `qty`: częściowa ilość, którą „Cofnij” przywraca
-  async function odhacz(h: { id: string; name: string }, done: boolean, cofniecie = false, qty?: number) {
+  // `cofniecie`: wynik „Cofnij” z toastu — bez drugiego toastu; `qty` i `minuty`:
+  // częściowa ilość albo minuty odhaczonego dnia, które „Cofnij” przywraca
+  async function odhacz(h: { id: string; name: string }, done: boolean, cofniecie = false, qty?: number, minuty?: number) {
     setNadpisane((n) => ({ ...n, [h.id]: done }));
     const zapis: ReturnType<typeof setHabitCheck> =
-      qty === undefined ? setHabitCheck(h.id, today, done) : setHabitProgress(h.id, today, qty);
+      qty !== undefined
+        ? setHabitProgress(h.id, today, qty)
+        : minuty === undefined
+          ? setHabitCheck(h.id, today, done)
+          : setHabitCheck(h.id, today, done, minuty);
     const wynik = await zapis.catch(() => null);
     if (!wynik?.ok) {
       setNadpisane((n) => ({ ...n, [h.id]: !done }));
       toast.error("Nie udało się zapisać. Spróbuj ponownie.", {
-        action: { label: "Ponów", onClick: () => void odhacz(h, done, cofniecie, qty) },
+        action: { label: "Ponów", onClick: () => void odhacz(h, done, cofniecie, qty, minuty) },
       });
       return;
     }
     if (!cofniecie) {
       toast(`„${h.name}” ${done ? "odhaczone" : "odznaczone"}`, {
         duration: 6000,
-        action: { label: "Cofnij", onClick: () => void odhacz(h, !done, true, done ? wynik.removedQty : undefined) },
+        action: { label: "Cofnij", onClick: () => void odhacz(h, !done, true, done ? wynik.removedQty : undefined, wynik.removedMinutes) },
       });
     }
     router.refresh();

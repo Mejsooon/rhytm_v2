@@ -31,6 +31,7 @@ const nawyk = (id: string, name: string, zmiany: Partial<Habit> = {}): Habit => 
   remindAt: null,
   showOnToday: true,
   createdAt: "",
+  countsReading: false,
   icon: "act",
   color: "szalwia",
   links: [],
@@ -58,7 +59,7 @@ function dane(zmiany: Partial<HabitsPageData> = {}): HabitsPageData {
   };
 }
 
-const pokaz = (d = dane(), nowy: "nawyk" | "sen" | null = null) =>
+const pokaz = (d = dane(), nowy: "nawyk" | "czytanie" | "sen" | null = null) =>
   render(<HabitsView data={d} initialTab={null} openOnLoad={nowy} />);
 const wiersz = (nazwa: string) => screen.getByRole("row", { name: new RegExp(nazwa) });
 const pole = (nazwa: string) => within(wiersz(nazwa)).getByRole("checkbox");
@@ -171,6 +172,31 @@ describe("nawyk ilościowy", () => {
     expect(dzien("Woda", "pon. 16.11")).toHaveAccessibleName("pon. 16.11: 1,5 z 2 l");
   });
 
+  it("odznaczenie dnia czytania: Cofnij oddaje minuty z serwera, także kliknięte przed odpowiedzią", async () => {
+    let odpowiedz!: (w: unknown) => void;
+    akcje.setHabitProgress.mockImplementation(() => new Promise((r) => (odpowiedz = r)));
+    pokaz(dane({ habits: [nawyk("c", "Książka", { goalQty: 20, goalUnit: "min" })], checks: [{ habitId: "c", date: "2026-11-16" }] }));
+    await userEvent.click(dzien("Książka", "pon. 16.11"));
+    await userEvent.clear(screen.getByLabelText("Zrobiona ilość"));
+    await userEvent.type(screen.getByLabelText("Zrobiona ilość"), "0{Enter}");
+    expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("c", "2026-11-16", 0);
+    await cofnij();
+    expect(dzien("Książka", "pon. 16.11")).toHaveAttribute("aria-pressed", "true");
+    expect(akcje.setHabitCheck).not.toHaveBeenCalled();
+    await act(async () => odpowiedz({ ok: true, removedMinutes: 45 }));
+    expect(akcje.setHabitCheck).toHaveBeenCalledExactlyOnceWith("c", "2026-11-16", true, 45);
+  });
+
+  it("odhaczony dzień czytania przyjmuje więcej minut niż cel i poprawkę z powrotem na cel", async () => {
+    pokaz(dane({ habits: [nawyk("c", "Książka", { goalQty: 20, goalUnit: "min" })], checks: [{ habitId: "c", date: "2026-11-16" }] }));
+    for (const ile of [45, 20]) {
+      await userEvent.click(dzien("Książka", "pon. 16.11"));
+      await userEvent.clear(screen.getByLabelText("Zrobiona ilość"));
+      await userEvent.type(screen.getByLabelText("Zrobiona ilość"), `${ile}{Enter}`);
+      expect(akcje.setHabitProgress).toHaveBeenLastCalledWith("c", "2026-11-16", ile);
+    }
+  });
+
   it("ilość zapisana na osi od razu jest w tabeli", async () => {
     pokaz(woda());
     await userEvent.click(naOsi("Woda"));
@@ -256,6 +282,15 @@ describe("menu wiersza i okna", () => {
     rerender(<HabitsView data={dane()} initialTab="sen" openOnLoad="sen" />);
     expect(screen.getByRole("dialog", { name: "Wpis snu" })).toBeInTheDocument();
     expect(router.replace).toHaveBeenLastCalledWith("/nawyki?tab=sen");
+  });
+
+  it("?nowy=czytanie otwiera nawyk czytania wypełniony jak w makiecie", async () => {
+    pokaz(dane(), "czytanie");
+    await userEvent.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
+    expect(akcje.createHabit).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Czytanie 20 min", icon: "book", goal: { qty: 20, unit: "min" }, countsReading: true, remindAt: "21:30" }),
+    );
+    expect(router.replace).toHaveBeenCalledWith("/nawyki");
   });
 
   it("zakres zmienia okres średniego snu", async () => {

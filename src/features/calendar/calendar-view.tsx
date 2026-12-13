@@ -13,6 +13,7 @@ import {
   habitItemsByOccurrence,
   type HabitBlockItem,
 } from "@/features/habits/block-items";
+import { isMinutes } from "@/features/habits/model";
 import { nalozZmiane, zapiszDzien, type KolejkaDni } from "@/features/habits/use-habits-store";
 import { sportStatus, type SportItem } from "@/features/sport/model";
 import { formatClockTime } from "@/lib/time/timezones";
@@ -718,7 +719,8 @@ export function CalendarView({
       habitId: habit.id,
       date: dzien,
       done: ilosc === undefined ? !done : ilosc >= cel,
-      qty: ilosc === undefined ? null : Math.min(ilosc, cel),
+      // Minuty ponad cel też się zapisują
+      qty: ilosc === undefined ? null : isMinutes(habit.goalUnit ?? null) ? ilosc : Math.min(ilosc, cel),
     };
     const udane = await applyOptimistic(
       (d) => (d.habits ? { ...d, habits: { ...d.habits, ...nalozZmiane(d.habits, zmiana) } } : d),

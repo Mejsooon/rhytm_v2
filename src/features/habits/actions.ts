@@ -19,6 +19,7 @@ import {
   archivedSince,
   canCheck,
   currentStreak,
+  isMinutes,
   linkOn,
   longestStreak,
   scheduleOn,
@@ -60,6 +61,8 @@ export type HabitInput = {
   remindAt: string | null;
   showOnToday: boolean;
   goal?: { qty: number; unit: string } | null;
+  // Zapisuje się razem z celem, a przy innej jednostce niż minuty zawsze jako false
+  countsReading?: boolean;
   // Pominięte = nie ruszaj; blockId null = bez bloku
   icon?: HabitIconKey;
   color?: HabitColorKey;
@@ -108,6 +111,9 @@ function revalidateHabits() {
   revalidatePath("/nawyki/[id]", "page");
   revalidatePath("/dzis");
   revalidatePath("/kalendarz");
+  // Minuty z nawyków czytania
+  revalidatePath("/nauka");
+  revalidatePath("/nauka/kursy");
 }
 
 // Czy ekran Dziś jest pełny: aktywne nawyki z „Pokazuj na ekranie Dziś”, bez `pomin`; null przy błędzie zapytania.
@@ -195,7 +201,13 @@ export async function createHabit(
       icon: dane.icon,
       color: dane.color,
       // Cel tylko przy nawyku ilościowym; zwykły ma puste kolumny
-      ...(dane.goal ? { goal_qty: dane.goal.qty, goal_unit: dane.goal.unit } : {}),
+      ...(dane.goal
+        ? {
+            goal_qty: dane.goal.qty,
+            goal_unit: dane.goal.unit,
+            counts_reading: isMinutes(dane.goal.unit) && dane.countsReading,
+          }
+        : {}),
     })
     .select("id")
     .single();
@@ -262,7 +274,11 @@ async function saveHabit(
       // undefined = nie ruszaj celu (formularz telefonu go nie zna)
       ...(dane.goal === undefined
         ? {}
-        : { goal_qty: dane.goal?.qty ?? null, goal_unit: dane.goal?.unit ?? null }),
+        : {
+            goal_qty: dane.goal?.qty ?? null,
+            goal_unit: dane.goal?.unit ?? null,
+            counts_reading: isMinutes(dane.goal?.unit ?? null) && dane.countsReading,
+          }),
     })
     .eq("id", habit.id)
     .eq("user_id", userId)
@@ -423,6 +439,7 @@ export async function updateHabit(
           habit.goalQty && habit.goalUnit
             ? { qty: habit.goalQty, unit: habit.goalUnit }
             : null,
+        countsReading: habit.countsReading,
         icon: habit.icon,
         color: habit.color,
       },
@@ -621,18 +638,21 @@ function notifyStreak(
   });
 }
 
+// `minutes`: minuty sprzed odznaczenia, oddawane przez „Cofnij”. Bez nich odhaczenie zapisuje cel w minutach,
+// a powtórne nie rusza tego, co już jest zapisane.
 export async function setHabitCheck(
   habitId: string,
   date: IsoDate,
   done: boolean,
-): Promise<ActionResult & { removedQty?: number }> {
+  minutes?: number,
+): Promise<ActionResult & { removedQty?: number; removedMinutes?: number }> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const parsed = checkInputSchema.safeParse({ habitId, date, done });
+  const parsed = checkInputSchema.safeParse({ habitId, date, done, minutes });
   if (!parsed.success) {
     return {
       ok: false,
@@ -670,24 +690,29 @@ export async function setHabitCheck(
     }
   }
 
+  const celMin = isMinutes(nawyk.goal_unit) ? nawyk.goal_qty : null;
+  let removedMinutes: number | undefined;
   if (done) {
     // Powtórne odhaczenie tego samego dnia jest po cichu ignorowane
     const { error: bladZapisu } = await supabase
       .from("habit_checks")
       .upsert(
-        { habit_id: habitId, user_id: user.id, date },
-        { onConflict: "habit_id,date", ignoreDuplicates: true },
+        { habit_id: habitId, user_id: user.id, date, ...(celMin && { minutes: minutes ?? celMin }) },
+        { onConflict: "habit_id,date", ignoreDuplicates: !celMin || minutes === undefined },
       );
     if (bladZapisu) return { ok: false, message: BLAD_ZAPISU };
   } else {
     // Odznaczenie nieodhaczonego dnia nie jest błędem, więc nie sprawdzamy liczby wierszy
-    const { error: bladUsuniecia } = await supabase
+    const { data: zdjete, error: bladUsuniecia } = await supabase
       .from("habit_checks")
       .delete()
       .eq("habit_id", habitId)
       .eq("date", date)
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)
+      .select("minutes");
     if (bladUsuniecia) return { ok: false, message: BLAD_ZAPISU };
+    // Odhaczenie bez zapisanych minut liczy się jako bieżący cel
+    if (celMin && zdjete?.[0]) removedMinutes = Number(zdjete[0].minutes ?? celMin);
   }
 
   // Ręczne przełączenie dnia kasuje częściowy postęp; skasowana ilość wraca do wywołującego, żeby „Cofnij” mogło ją oddać
@@ -708,15 +733,20 @@ export async function setHabitCheck(
   if (habit && date === dzis) notifyStreak(supabase, user.id, habit, dzis);
 
   revalidateHabits();
-  return { ok: true, ...(removedQty !== undefined && { removedQty }) };
+  return {
+    ok: true,
+    ...(removedQty !== undefined && { removedQty }),
+    ...(removedMinutes !== undefined && { removedMinutes }),
+  };
 }
 
-// Cel ilościowy: pełny cel = odhaczenie, mniej = sam postęp, 0 = nic
+// Cel ilościowy: pełny cel = odhaczenie, mniej = sam postęp, 0 = nic. Przy celu w minutach odhaczenie trzyma
+// wpisaną ilość, a minuty nadpisanego albo zdjętego odhaczenia wracają dla „Cofnij”.
 export async function setHabitProgress(
   habitId: string,
   date: IsoDate,
   qty: number,
-): Promise<ActionResult> {
+): Promise<ActionResult & { removedMinutes?: number }> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -733,6 +763,20 @@ export async function setHabitProgress(
   if (goalQty === null || !canCheck(habit, date, dzis))
     return { ok: false, message: "Tego dnia nie można odhaczyć." };
 
+  const minutowy = isMinutes(habit.goalUnit ?? null);
+  let removedMinutes: number | undefined;
+  if (minutowy) {
+    const { data: bylo, error } = await supabase
+      .from("habit_checks")
+      .select("minutes")
+      .eq("habit_id", habitId)
+      .eq("date", date)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (error) return { ok: false, message: BLAD_ZAPISU };
+    if (bylo) removedMinutes = Number(bylo.minutes ?? goalQty);
+  }
+
   const klucz = { habit_id: habitId, user_id: user.id, date };
   const usun = (tabela: "habit_checks" | "habit_progress") =>
     supabase
@@ -747,7 +791,10 @@ export async function setHabitProgress(
       ? [
           supabase
             .from("habit_checks")
-            .upsert(klucz, { onConflict: "habit_id,date", ignoreDuplicates: true }),
+            .upsert(
+              { ...klucz, ...(minutowy && { minutes: qty }) },
+              { onConflict: "habit_id,date", ignoreDuplicates: !minutowy },
+            ),
           usun("habit_progress"),
         ]
       : [
@@ -766,7 +813,7 @@ export async function setHabitProgress(
   if (qty >= goalQty && date === dzis) notifyStreak(supabase, user.id, habit, dzis);
 
   revalidateHabits();
-  return { ok: true };
+  return { ok: true, ...(removedMinutes !== undefined && { removedMinutes }) };
 }
 
 // Własny nawyk z harmonogramami i „dziś” użytkownika

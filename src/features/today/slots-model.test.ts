@@ -114,6 +114,7 @@ describe("todaySuggestions", () => {
     remindAt,
     showOnToday: true,
     createdAt: "2026-01-01",
+    countsReading: false,
     icon: "act",
     color: "szalwia",
     links: [],

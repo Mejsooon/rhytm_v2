@@ -22,6 +22,7 @@ const nawyk = (id: string, name: string, archiwum?: string): Habit => ({
   remindAt: null,
   showOnToday: true,
   createdAt: "",
+  countsReading: false,
   icon: "act",
   color: "szalwia",
   links: [],

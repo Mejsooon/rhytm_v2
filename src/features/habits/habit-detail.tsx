@@ -45,6 +45,7 @@ import {
   archivedSince,
   canCheck,
   currentStreak,
+  isMinutes,
   isPlanned,
   linkOn,
   monthDayState,
@@ -107,10 +108,15 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
   // Zmiana dnia od razu na całym ekranie; „Cofnij” oddaje poprzednie odhaczenie albo część ilości
   function zmien(date: IsoDate, value: DayValue) {
     const bylo = dayState(habit, checks, progress, date, today);
-    if (bylo.done === value.done && bylo.qty === value.qty) return;
+    // Odhaczony dzień może mieć więcej minut niż cel, więc wpisany cel też jest zmianą
+    if (bylo.done === value.done && bylo.qty === value.qty && !(value.done && isMinutes(habit.goalUnit ?? null))) return;
     const id = `${habit.id}|${date}`;
-    const zapisz = (v: DayValue) => void save(habit.id, date, v).then((ok) => !ok && toast.dismiss(id));
-    zapisz(value);
+    const zapisz = (v: DayValue) => {
+      const zapis = save(habit.id, date, v);
+      void zapis.then(({ ok }) => !ok && toast.dismiss(id));
+      return zapis;
+    };
+    const undoes = zapisz(value);
     const stan = value.done
       ? STAN_DNIA.done
       : value.qty
@@ -119,7 +125,12 @@ export function HabitDetail({ data }: { data: HabitDetailData }) {
     toast(`${shortDate(date)}: ${stan}`, {
       id,
       // Odhaczenia spoza obecnego planu serwer nie przyjmie z powrotem
-      action: canCheck(habit, date, today) ? { label: "Cofnij", onClick: () => zapisz({ done: bylo.done, qty: bylo.qty }) } : undefined,
+      action: canCheck(habit, date, today)
+        ? {
+            label: "Cofnij",
+            onClick: () => void zapisz(bylo.done ? { done: true, qty: null, undoes } : { done: false, qty: bylo.qty }),
+          }
+        : undefined,
     });
   }
 

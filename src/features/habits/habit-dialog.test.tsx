@@ -28,6 +28,7 @@ const NAWYK: Habit = {
   remindAt: null,
   showOnToday: true,
   createdAt: "",
+  countsReading: false,
   icon: "moon",
   color: "grafit",
   links: [{ blockId: "b1", from: "2026-11-01", to: null }],
@@ -112,10 +113,43 @@ describe("HabitDialog", () => {
       icon: "water",
       color: "lupek",
       blockId: "b2",
+      countsReading: false,
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
     await cofnij();
     expect(akcje.deleteHabit).toHaveBeenCalledWith("nowy");
+  });
+
+  it("„Licz jako czytanie” tylko przy celu w minutach; zmiana jednostki na „stron” go wyłącza", async () => {
+    const { u } = wyrenderuj({ preset: { name: "Czytanie", icon: "book", color: "szalwia" } });
+    const czytanie = () => screen.queryByRole("switch", { name: "Licz jako czytanie" });
+    expect(czytanie()).toBeNull();
+    await u.click(screen.getByRole("radio", { name: "Ilość" }));
+    expect(czytanie()).not.toBeChecked();
+    await u.click(czytanie()!);
+    expect(czytanie()).toBeChecked();
+    await u.clear(screen.getByLabelText("Jednostka"));
+    await u.type(screen.getByLabelText("Jednostka"), "stron");
+    expect(czytanie()).toBeNull();
+    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
+    expect(akcje.createHabit.mock.calls[0][0]).toMatchObject({ goal: { qty: 20, unit: "stron" }, countsReading: false });
+  });
+
+  it("zły cel blokuje zapis jednym komunikatem", async () => {
+    const { u } = wyrenderuj({ preset: { name: "Czytanie", icon: "book", color: "szalwia", goal: { qty: 20, unit: "min" } } });
+    await u.clear(screen.getByLabelText("Ilość"));
+    await u.type(screen.getByLabelText("Ilość"), "0");
+    await u.click(screen.getByRole("button", { name: "Dodaj nawyk" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Wpisz liczbę większą od zera i jednostkę.");
+    expect(screen.getByLabelText("Ilość")).toHaveFocus();
+    expect(akcje.createHabit).not.toHaveBeenCalled();
+  });
+
+  it("edycja nawyku czytania zachowuje przełącznik", async () => {
+    const { u } = wyrenderuj({ habit: { ...NAWYK, goalQty: 20, goalUnit: "min", countsReading: true } });
+    expect(screen.getByRole("switch", { name: "Licz jako czytanie" })).toBeChecked();
+    await u.click(screen.getByRole("button", { name: "Zapisz zmiany" }));
+    expect(akcje.updateHabit.mock.calls[0][1].countsReading).toBe(true);
   });
 
   it("szósty nawyk nie włącza przełącznika Dziś", async () => {

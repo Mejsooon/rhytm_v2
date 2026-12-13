@@ -16,6 +16,7 @@ function nawyk(id: string, name: string, validFrom: string): Habit {
     remindAt: null,
     showOnToday: true,
     createdAt: `${validFrom}T08:00:00Z`,
+    countsReading: false,
     icon: "act",
     color: "szalwia",
     links: [],

@@ -15,7 +15,7 @@ import { sleepSummary, sleepTimeBars, type SleepLog } from "./sleep";
 const DZIS = "2026-11-17";
 
 function nawyk(id: string, schedules: ScheduleVersion[], name = id): Habit {
-  return { id, name, remindAt: null, showOnToday: true, createdAt: "2026-01-01T00:00:00Z", icon: "act", color: "szalwia", links: [], schedules };
+  return { id, name, remindAt: null, showOnToday: true, createdAt: "2026-01-01T00:00:00Z", countsReading: false, icon: "act", color: "szalwia", links: [], schedules };
 }
 const codziennie = (validFrom: string): ScheduleVersion => ({ validFrom, type: "daily", weekdays: [], timesPerWeek: null });
 const dni = (validFrom: string, weekdays: number[]): ScheduleVersion => ({ validFrom, type: "weekdays", weekdays, timesPerWeek: null });

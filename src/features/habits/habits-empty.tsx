@@ -13,9 +13,18 @@ import { goalLabel } from "./text";
 
 export type HabitPreset = NonNullable<ComponentProps<typeof HabitDialog>["preset"]>;
 
+// Nawyk czytania: ta podpowiedź i „Dodaj nawyk” z Nauki (/nawyki?nowy=czytanie)
+export const CZYTANIE: HabitPreset = {
+  name: "Czytanie 20 min",
+  icon: "book",
+  color: "szalwia",
+  goal: { qty: 20, unit: "min" },
+  countsReading: true,
+  remindAt: "21:30",
+};
 const PODPOWIEDZI: HabitPreset[] = [
   { name: "Woda 2 l", icon: "water", color: "lupek" },
-  { name: "Czytanie 20 min", icon: "book", color: "szalwia" },
+  CZYTANIE,
   { name: "Rozciąganie", icon: "act", color: "oliwka" },
   { name: "Bez telefonu po 23:00", icon: "phone", color: "grafit" },
   { name: "Medytacja 10 min", icon: "leaf", color: "szalwia" },

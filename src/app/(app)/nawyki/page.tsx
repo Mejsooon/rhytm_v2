@@ -20,10 +20,10 @@ async function Nawyki({ searchParams }: { searchParams: Parametry }) {
 
   const dane = await loadHabitsPage(supabase, user.id);
   const parametry = await searchParams;
-  // ?tab=sen — zakładka Sen; ?nowy=nawyk|sen — okno do otwarcia od razu (Task 5)
+  // ?tab=sen — zakładka Sen; ?nowy=nawyk|czytanie|sen — okno do otwarcia od razu
   const zakladka = parametry.tab === "sen" ? "sen" : null;
   const nowy =
-    parametry.nowy === "nawyk" || parametry.nowy === "sen"
+    parametry.nowy === "nawyk" || parametry.nowy === "czytanie" || parametry.nowy === "sen"
       ? parametry.nowy
       : null;
 

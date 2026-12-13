@@ -44,6 +44,7 @@ export const habitInputSchema = z.object({
         .max(12, "Jednostka może mieć maksymalnie 12 znaków."),
     })
     .nullish(),
+  countsReading: z.boolean().optional(),
   name: z
     .string()
     .trim()
@@ -209,4 +210,6 @@ export const checkInputSchema = z.object({
   habitId: idSchema,
   date: isoDateSchema,
   done: z.boolean(),
+  // Minuty oddawane przez „Cofnij”
+  minutes: z.number().positive().max(100000).optional(),
 });

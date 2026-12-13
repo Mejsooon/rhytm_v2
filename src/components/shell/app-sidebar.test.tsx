@@ -318,6 +318,17 @@ describe("AppSidebar", () => {
       expect(setHabitProgress).not.toHaveBeenCalled();
     });
 
+    it("„Cofnij” odznaczenia oddaje zapisane minuty, także po „Ponów”", async () => {
+      const user = userEvent.setup();
+      setHabitCheck.mockResolvedValueOnce({ ok: true, removedMinutes: 45 }).mockResolvedValueOnce({ ok: false, message: "x" });
+      render(<AppSidebar user={uzytkownik} pinned={[bieg]} habits={nawyki(bieg)} today="2026-12-03" />);
+      await user.click(screen.getByRole("checkbox", { name: "Odhacz: Bieganie" }));
+      await waitFor(() => expect(toast).toHaveBeenCalledOnce());
+      await act(async () => toast.mock.calls[0][1].action.onClick());
+      await act(async () => toast.error.mock.calls[0][1].action.onClick());
+      expect(setHabitCheck.mock.calls).toEqual([["h2", "2026-12-03", false], ["h2", "2026-12-03", true, 45], ["h2", "2026-12-03", true, 45]]);
+    });
+
     it("nawyk spoza planu: checkbox wyłączony", () => {
       render(<AppSidebar user={uzytkownik} pinned={[spacer]} habits={nawyki(spacer)} today="2026-12-03" />);
       expect(screen.getByRole("checkbox", { name: "Odhacz: Spacer" })).toBeDisabled();
