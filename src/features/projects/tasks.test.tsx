@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { router, toast, projekty, akcje } = vi.hoisted(() => ({
-  router: { refresh: vi.fn(), replace: vi.fn() },
+  router: { refresh: vi.fn(), replace: vi.fn(), push: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
   projekty: { changeProject: vi.fn(), undoProject: vi.fn(), planAttention: vi.fn(), loadProjectBusy: vi.fn() },
   akcje: { addTask: vi.fn(), saveTask: vi.fn(), setTaskStatus: vi.fn(), deleteTask: vi.fn() },
@@ -151,6 +152,106 @@ describe("Ostatnie zadanie", () => {
     expect(projekty.changeProject).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog", { name: "Zakończyć „Sieci”?" })).toBeInTheDocument();
   });
+});
+
+describe("„Zakończ projekt” z toastu po wyjściu ze strony", () => {
+  const otwarty = projekt({ id: "g", title: "Sieci", start: "2026-11-01", due: "2026-12-01", tasks: [zadanie({ id: "o", title: "Raport" })] });
+  const gotowy = { ...otwarty, tasks: [zadanie({ id: "o", title: "Raport", doneOn: "2026-11-17" })] };
+  async function odhaczIWyjdz() {
+    const user = userEvent.setup();
+    const { unmount } = render(ekran(otwarty));
+    await user.click(ptaszek("Raport"));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    unmount();
+    act(() => toast.mock.lastCall![1].action.onClick());
+    expect(router.push).toHaveBeenCalledExactlyOnceWith("/projekty/g");
+    expect(projekty.changeProject).not.toHaveBeenCalled();
+  }
+
+  it("wraca do projektu i pyta na podstawie świeżych danych, nie tych z pamięci", async () => {
+    await odhaczIWyjdz();
+    // Strona z pamięci podręcznej nie ma jeszcze nowego zadania; dochodzi z odświeżeniem
+    let pokaz!: (p: Project) => void;
+    function Ekran() {
+      const [p, setP] = useState(gotowy);
+      pokaz = setP;
+      return ekran(p);
+    }
+    router.refresh.mockImplementationOnce(() => pokaz({ ...gotowy, tasks: [...gotowy.tasks, zadanie({ id: "n", title: "Nowe" })] }));
+    render(<Ekran />);
+    expect(await screen.findByRole("dialog", { name: "Zakończyć „Sieci”?" })).toBeInTheDocument();
+    expect(projekty.changeProject).not.toHaveBeenCalled();
+  });
+
+  it("bez pytania kończy raz, a inny projekt nie reaguje", async () => {
+    await odhaczIWyjdz();
+    const { unmount } = render(ekran(V3));
+    expect(router.refresh).not.toHaveBeenCalled();
+    unmount();
+    render(ekran(gotowy));
+    await waitFor(() => expect(projekty.changeProject).toHaveBeenCalledExactlyOnceWith("g", expect.objectContaining({ kind: "status", to: "done" }), gotowy.updatedAt));
+  });
+});
+
+describe("Fokus po zmianie kolumny", () => {
+  const wNowej = (nazwa: string, tytul: string) => kolumna(nazwa).getByRole("checkbox", { name: `Zrobione: ${tytul}` });
+
+  it("idzie za kartą po „ptaszku”, menu i zapisie okna", async () => {
+    const user = userEvent.setup();
+    const otwarte = { ...V3, tasks: V3.tasks.filter((t) => t.status !== "done") };
+    const { rerender } = render(ekran(otwarte));
+    ptaszek("Wykresy").focus();
+    await user.keyboard(" ");
+    expect(wNowej("Zrobione", "Wykresy")).toHaveFocus();
+
+    await user.click(przycisk("Akcje: Testy e2e"));
+    await user.click(screen.getByRole("menuitem", { name: "W toku" }));
+    await waitFor(() => expect(wNowej("W toku", "Testy e2e")).toHaveFocus());
+
+    const zapis = odroczony();
+    akcje.saveTask.mockReturnValueOnce(zapis.obietnica);
+    await user.click(przycisk("Sport mobile"));
+    await user.click(okno().getByRole("radio", { name: "W toku" }));
+    await user.click(przycisk("Zapisz"));
+    await act(async () => {
+      zapis.koniec(OK);
+      rerender(ekran({ ...otwarte, tasks: otwarte.tasks.map((t) => (t.title === "Sport mobile" ? { ...t, status: "doing" as const } : t)) }));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(wNowej("W toku", "Sport mobile")).toHaveFocus();
+  });
+
+  it("gdy karta trafia pod „Pokaż jeszcze”, idzie na ten przycisk", async () => {
+    const user = userEvent.setup();
+    render(ekran(projekt({ tasks: [...zadania(6, { doneOn: "2026-11-17" }), zadanie({ id: "s", title: "Siódme" })] })));
+    ptaszek("Siódme").focus();
+    await user.keyboard(" ");
+    expect(przycisk("Pokaż jeszcze 1")).toHaveFocus();
+  });
+
+  it("przeciąganie myszą go nie rusza", async () => {
+    render(ekran(V3));
+    przeciagnij("Wykresy", "W toku");
+    await waitFor(() => expect(akcje.setTaskStatus).toHaveBeenCalled());
+    expect(ptaszek("Wykresy")).not.toHaveFocus();
+  });
+});
+
+it("zapis zadania nie wyłącza „Edytuj”, zapis projektu tak", async () => {
+  const user = userEvent.setup();
+  const zapisy = [odroczony(), odroczony()];
+  akcje.setTaskStatus.mockReturnValueOnce(zapisy[0].obietnica);
+  const { unmount } = render(ekran(V3));
+  await user.click(ptaszek("Wykresy"));
+  expect(przycisk("Edytuj")).toBeEnabled();
+  unmount();
+
+  projekty.changeProject.mockReturnValueOnce(zapisy[1].obietnica);
+  render(ekran(projekt({ title: "Sieci", start: "2026-11-01", due: "2026-12-01", tasks: zadania(2, { doneOn: "2026-11-16" }) })));
+  await user.click(przycisk("Zakończ projekt"));
+  expect(przycisk("Edytuj")).toBeDisabled();
+  await act(async () => zapisy.forEach((z) => z.koniec(OK)));
 });
 
 describe("Szybkie dodawanie", () => {
@@ -330,6 +431,24 @@ describe("?zadanie=", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("drugie zadanie przy otwartym oknie pokazuje swoje pola, a kończący się zapis pierwszego go nie zamyka", async () => {
+    const user = userEvent.setup();
+    const pierwszy = odroczony();
+    akcje.saveTask.mockReturnValueOnce(pierwszy.obietnica);
+    const { rerender } = render(ekran(V3, "t15"));
+    const nazwa = () => okno().getByRole("textbox", { name: "Nazwa zadania" });
+    await user.type(nazwa(), " 2");
+    await user.click(przycisk("Zapisz"));
+    rerender(ekran(V3, "t23"));
+    expect(nazwa()).toHaveValue("Testy e2e");
+    await act(async () => pierwszy.koniec(OK));
+    expect(nazwa()).toHaveValue("Testy e2e");
+    expect(router.replace).not.toHaveBeenCalled();
+
+    await user.click(przycisk("Zapisz"));
+    expect(akcje.saveTask).toHaveBeenLastCalledWith("t23", expect.objectContaining({ title: "Testy e2e", milestoneId: "m3" }), expect.anything());
+  });
+
   it("nieznane id pokazuje zwykłą stronę", () => {
     render(ekran(V3, "brak"));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -338,6 +457,18 @@ describe("?zadanie=", () => {
 });
 
 describe("Lista i skrajne dane", () => {
+  it("kamienie o tym samym pierwszym słowie są rozróżnialne na karcie, w filtrze i w oknie", async () => {
+    const user = userEvent.setup();
+    const kamienie = ["Etap 1", "Etap 2", "Testy końcowe"].map((name, i) => ({ id: `k${i}`, name, from: "2026-11-01", to: "2026-12-01" }));
+    render(ekran(projekt({ milestones: kamienie, tasks: kamienie.map((m) => zadanie({ id: m.id, title: `Z ${m.name}`, milestoneId: m.id })) })));
+    for (const nazwa of ["Etap 1", "Etap 2", "Testy"]) {
+      expect(screen.getByRole("radio", { name: nazwa })).toBeInTheDocument();
+      expect(within(screen.getByRole("article", { name: new RegExp(`Z ${nazwa}`) })).getByText(nazwa)).toBeInTheDocument();
+    }
+    await user.click(przycisk("Dodaj zadanie"));
+    for (const nazwa of ["Etap 1", "Etap 2", "Testy"]) expect(okno().getByRole("radio", { name: nazwa })).toBeInTheDocument();
+  });
+
   const lista = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("radio", { name: "Lista" }));
 
   it("lista ma grupę „Bez kamienia” i odhacza zadania", async () => {

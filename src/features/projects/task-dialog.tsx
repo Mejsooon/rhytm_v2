@@ -14,7 +14,7 @@ import { hhmm, parseHour } from "@/features/sport/model";
 import { DateField, FERR, FLD, POLE, SEG, SportDialog, SwitchRow, useSave } from "@/features/sport/sport-dialog";
 import { cn } from "@/lib/utils";
 import { OPIS, OptionalDate } from "./add-project-dialog";
-import { dm, milestoneShort, type Priority, type Project, type ProjectsData, type Task, type TaskStatus } from "./model";
+import { dm, milestoneLabel, type Priority, type Project, type ProjectsData, type Task, type TaskStatus } from "./model";
 import { taskInputSchema } from "./schemas";
 import type { TaskInput } from "./task-actions";
 import { PRIORITY, STATUSY, TASK_STATUS } from "./tasks-board";
@@ -102,12 +102,7 @@ export function TaskDialog({
     if (w?.ok) onClose();
   }
 
-  // Skrót z makiety to pierwsze słowo; „Etap 1” i „Etap 2” byłyby nie do odróżnienia
-  const skroty = p.milestones.map(milestoneShort);
-  const kamienie = [
-    ...p.milestones.map((m, i) => ({ id: m.id, label: skroty.indexOf(skroty[i]) === skroty.lastIndexOf(skroty[i]) ? skroty[i] : m.name, title: m.name })),
-    { id: BEZ_KAMIENIA, label: "Bez kamienia" },
-  ];
+  const kamienie = [...p.milestones.map((m) => ({ id: m.id, label: milestoneLabel(m, p.milestones), title: m.name })), { id: BEZ_KAMIENIA, label: "Bez kamienia" }];
 
   return (
     <SportDialog

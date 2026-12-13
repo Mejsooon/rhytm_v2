@@ -2,7 +2,7 @@
 
 // Strona projektu (CMProject): nagłówek z kondycją, odczyt, kamienie, zadania i prawa kolumna.
 // Filtr kamienia jest tu, bo zmieniają go kafelki kamieni i przełącznik nad zadaniami.
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Pencil, Plus } from "lucide-react";
@@ -19,13 +19,13 @@ import { cn } from "@/lib/utils";
 import { blockLabel } from "./blocks-model";
 import { EditProjectDialog } from "./edit-project-dialog";
 import { Milestones } from "./milestones";
-import { condition, currentMilestone, dm, milestoneShort, milestoneState, PROJECT_STATUS, projectReadout, type Condition, type Project, type ProjectsData, type Task, type TaskStatus } from "./model";
+import { condition, currentMilestone, dm, milestoneLabel, milestoneState, PROJECT_STATUS, projectReadout, type Condition, type Project, type ProjectsData, type Task, type TaskStatus } from "./model";
 import { NAGLOWEK, PANEL } from "./portfolio-side";
 import { useProjectSave } from "./portfolio-view";
 import { KOLOR_KONDYCJI, ProjectSide, zapasTekst } from "./project-side";
 import { addTask, deleteTask, saveTask, setTaskStatus, type TaskInput } from "./task-actions";
 import { TaskDialog } from "./task-dialog";
-import { niezapisane, TASK_STATUS, TasksBoard } from "./tasks-board";
+import { ID_RESZTY, idPtaszka, niezapisane, TASK_STATUS, TasksBoard } from "./tasks-board";
 import { TasksList } from "./tasks-list";
 
 const WEJSCIE = "animate-[rh-rise_.6s_cubic-bezier(.16,1,.3,1)_both]";
@@ -42,6 +42,12 @@ function zZadaniem(p: Project, t: Task, nowe: Partial<Task> | null): Project {
   return { ...p, tasks: p.tasks.flatMap((x) => (x.id !== t.id ? x : nowe ? { ...x, ...nowe } : [])) };
 }
 
+// „Zakończ projekt” kliknięte w toaście po wyjściu ze strony: dokończy to strona projektu, gdy się otworzy
+let doZakonczenia: { id: string; at: number } | null = null;
+function zapamietajZakonczenie(id: string) {
+  doZakonczenia = { id, at: Date.now() };
+}
+
 // Projekt z loadProjects(…, id) jest w danych jedyny
 // taskId: z ?zadanie=, okno tego zadania otwarte od razu
 export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsData; taskId?: string | null }) {
@@ -55,14 +61,52 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
   const kamien = p.milestones.find((m) => m.id === wybrany) ?? null;
   const zadania = p.tasks.filter((t) => !kamien || t.milestoneId === kamien.id);
   const [widok, setWidok] = useState<"board" | "list">("board");
-  // Zadanie z chwili otwarcia; null = nowe
-  const [okno, setOkno] = useState<{ task: Task | null } | null>(null);
+  // Zadanie z chwili otwarcia; null = nowe. nr: każde otwarcie ma świeże pola, odświeżenie danych ich nie rusza.
+  const [okno, setOkno] = useState<{ task: Task | null; nr: number } | null>(null);
+  const otworz = (task: Task | null) => setOkno((o) => ({ task, nr: (o?.nr ?? 0) + 1 }));
   const kamienNowego = (kamien ?? currentMilestone(p, data.today))?.id ?? null;
 
-  // Przycisk w toaście klika się później, niż powstał
-  const teraz = useRef(p);
+  // Przycisk w toaście i koniec zapisu okna przychodzą później, niż powstały
+  const teraz = useRef({ p, okno, widoczna: false });
   useEffect(() => {
-    teraz.current = p;
+    teraz.current = { p, okno, widoczna: true };
+  });
+  useEffect(() => {
+    const t = teraz;
+    return () => void (t.current.widoczna = false);
+  }, []);
+
+  function zakoncz() {
+    const { p: biezacy, widoczna } = teraz.current;
+    if (widoczna) return void (biezacy.status !== "done" && change(biezacy, { kind: "status", to: "done" }));
+    zapamietajZakonczenie(p.id);
+    router.push(`/projekty/${p.id}`);
+  }
+  // Strona mogła się otworzyć z pamięci, więc pytanie czeka na odświeżone dane
+  const [odswieza, startOdswiezenie] = useTransition();
+  const odswiezone = useRef(false);
+  useEffect(() => {
+    if (doZakonczenia?.id !== p.id || odswieza) return;
+    // Stare kliknięcie, po którym strona się nie otworzyła, nie może zakończyć projektu
+    if (!odswiezone.current && Date.now() - doZakonczenia.at < 15_000) {
+      odswiezone.current = true;
+      return startOdswiezenie(() => router.refresh());
+    }
+    const wazne = odswiezone.current;
+    doZakonczenia = null;
+    odswiezone.current = false;
+    if (wazne && p.status !== "done") change(p, { kind: "status", to: "done" });
+  });
+
+  // Po zmianie kolumny karta powstaje od nowa, więc fokus trzeba oddać jej „ptaszkowi”, po zamknięciu okna
+  const fokus = useRef<{ id: string; klawiatura: boolean } | null>(null);
+  const zaKarta = (id: string) => (fokus.current = { id, klawiatura: document.activeElement?.matches(":focus-visible") ?? false });
+  useEffect(() => {
+    if (!fokus.current || okno) return;
+    const { id, klawiatura } = fokus.current;
+    fokus.current = null;
+    // Po kliknięciu myszą strona nie przewija się za kartą
+    (document.getElementById(idPtaszka(id)) ?? document.getElementById(ID_RESZTY))?.focus({ preventScroll: !klawiatura });
   });
 
   // Okno z adresu otwiera się raz na dany adres; nieznane zadanie go nie otwiera
@@ -70,10 +114,12 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
   if (obsluzone !== taskId) {
     setObsluzone(taskId);
     const task = p.tasks.find((t) => t.id === taskId);
-    if (task) setOkno({ task });
+    if (task) otworz(task);
   }
 
-  function zamknijOkno() {
+  function zamknijOkno(ktore: typeof okno) {
+    // Zapis kończy się, a na miejscu jego okna jest już inne
+    if (teraz.current.okno !== ktore) return;
     setOkno(null);
     if (taskId !== null) router.replace(`/projekty/${p.id}`, { scroll: false });
   }
@@ -84,7 +130,7 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
     if (po.status === "wip" && a.open === 0)
       return [
         `Wszystkie zadania zrobione · ${a.done}/${a.total}`,
-        { label: "Zakończ projekt", onClick: () => teraz.current.status !== "done" && change(teraz.current, { kind: "status", to: "done" }) },
+        { label: "Zakończ projekt", onClick: zakoncz },
       ];
     const prognoza = ` · prognoza ${a.forecast ? dm(a.forecast) : "—"}`;
     const m = po.milestones.find((x) => x.id === t.milestoneId);
@@ -93,8 +139,9 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
     return [`„${t.title}” → ${TASK_STATUS[t.status].label} · ${a.done}/${a.total}${prognoza}`];
   }
 
-  function zmienStatus(t: Task, status: TaskStatus) {
+  function zmienStatus(t: Task, status: TaskStatus, mysza = false) {
     if (t.status === status) return;
+    if (!mysza) zaKarta(t.id);
     const nowe = { status, doneOn: status === "done" ? data.today : null };
     const opis = opisStatusu({ ...t, ...nowe }, zZadaniem(p, t, nowe));
     void save(t, status, () => setTaskStatus(t.id, status), () => opis, { projectId: p.id, zmien: (x) => zZadaniem(x, t, nowe) });
@@ -116,6 +163,7 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
     const { block, ...pola } = i;
     const seen = t.block && { date: t.block.date, startMin: t.block.startMin, endMin: t.block.endMin };
     const nowe = { ...pola, doneOn: i.status !== "done" ? null : t.status === "done" ? t.doneOn : data.today };
+    if (i.status !== t.status) zaKarta(t.id);
     const [tekst, inny] = i.status === t.status ? [`Zapisano „${i.title}”`] : opisStatusu({ ...t, ...nowe }, zZadaniem(p, t, nowe));
     const blok =
       block && (!seen || blockLabel(block, data.today) !== blockLabel(seen, data.today))
@@ -127,7 +175,7 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
     return save(t, "okno", (wersja) => saveTask(t.id, i, { updatedAt: wersja, block: seen }), () => [tekst + blok, inny], { projectId: p.id, zmien: (x) => zZadaniem(x, t, nowe) }, naBlad);
   }
 
-  const akcje = { onStatus: zmienStatus, onOpen: (task: Task) => setOkno({ task }), onDelete: usunZadanie };
+  const akcje = { onStatus: (t: Task, to: TaskStatus) => zmienStatus(t, to), onOpen: otworz, onDelete: usunZadanie };
 
   const c = condition(p, data.today);
   const odczyt = projectReadout(p, data);
@@ -149,7 +197,7 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
         webParent="Projekty"
         webParentHref="/projekty"
         webAction={
-          <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => setOkno({ task: null })}>
+          <Button className="gap-1.5 shadow-none has-[>svg]:px-4" onClick={() => otworz(null)}>
             <Plus aria-hidden="true" className="size-[15px]" />
             Dodaj zadanie
           </Button>
@@ -233,7 +281,8 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
             <Milestones data={data} project={p} selected={kamien?.id ?? null} onSelect={setWybrany} onEdit={edytuj} />
 
             <section aria-labelledby="tk-t" className={cn(PANEL, "[animation-delay:120ms]")}>
-              <div className={NAGLOWEK}>
+              {/* Wiele kamieni schodzi pod tytuł, zamiast się ucinać */}
+              <div className={cn(NAGLOWEK, "flex-wrap")}>
                 <span id="tk-t" className="kk whitespace-nowrap">
                   {":: 03 · "}
                   <b>Zadania</b>
@@ -242,9 +291,9 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
                 <div className="flex min-w-0 items-center gap-2">
                   {p.milestones.length > 0 && (
                     <ToggleGroup type="single" aria-label="Filtr kamienia milowego" value={kamien?.id ?? "all"} onValueChange={(v) => v && setWybrany(v === "all" ? null : v)} className={cn(SEG, "min-w-0")}>
-                      {[{ id: "all", name: "Wszystkie" }, ...p.milestones].map((m) => (
+                      {[{ id: "all", name: "Wszystkie", label: "Wszystkie" }, ...p.milestones.map((m) => ({ ...m, label: milestoneLabel(m, p.milestones) }))].map((m) => (
                         <ToggleGroupItem key={m.id} value={m.id} title={m.name} className={cn(SEG_ITEM, "h-7 px-2.5 text-[13px]", m.id !== "all" && "min-w-0 shrink")}>
-                          <span className="truncate">{milestoneShort(m)}</span>
+                          <span className="truncate">{m.label}</span>
                         </ToggleGroupItem>
                       ))}
                     </ToggleGroup>
@@ -265,9 +314,10 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
                   tasks={zadania}
                   today={data.today}
                   {...akcje}
+                  onDrop={(t, to) => zmienStatus(t, to, true)}
                   onAdd={(title, status) => {
                     const m = p.milestones.find((x) => x.id === kamienNowego);
-                    return dodajZadanie({ title, milestoneId: kamienNowego, status, priority: "mid", due: null, note: "", block: null }, m ? ` · ${milestoneShort(m)}` : "", (message) =>
+                    return dodajZadanie({ title, milestoneId: kamienNowego, status, priority: "mid", due: null, note: "", block: null }, m ? ` · ${milestoneLabel(m, p.milestones)}` : "", (message) =>
                       toast.error(`Nie dodano „${title}”. ${message}`),
                     );
                   }}
@@ -289,16 +339,17 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
       {question}
       {okno && (
         <TaskDialog
+          key={okno.nr}
           project={p}
           task={okno.task}
           data={data}
           milestoneId={kamienNowego}
           onSave={(i, naBlad) => (okno.task ? zapiszOkno(okno.task, i, naBlad) : dodajZadanie(i, "", naBlad))}
           onDelete={(t) => {
-            zamknijOkno();
+            zamknijOkno(okno);
             usunZadanie(t);
           }}
-          onClose={zamknijOkno}
+          onClose={() => zamknijOkno(okno)}
         />
       )}
       {edycja && <EditProjectDialog project={p} data={data} onClose={() => setEdycja(false)} onSaved={() => {}} />}

@@ -2,7 +2,7 @@
 
 // Ekran „Projekty / portfel” (CMProjects): filtr obszarów, odczyt, tabela albo tablica, oś czasu i prawa kolumna.
 // Zmiany widać od razu, a zapisy jednego projektu (i jednego zadania na stronie projektu) idą po kolei, każdy z wersją z poprzedniego.
-import { useOptimistic, useRef, useState, useTransition } from "react";
+import { startTransition, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Pencil, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -127,7 +127,8 @@ export function useProjectSave(data: ProjectsData) {
 
     // Akcja startuje w trakcie przejścia, więc nowe dane z serwera wchodzą razem ze zdjęciem zmiany optymistycznej.
     // Po `await` Next sam owija akcję w startTransition.
-    startZapis(async () => {
+    // Zapis zadania nie zmienia wersji projektu, więc nie liczy się do `pending`.
+    (data.projects.some((p) => p.id === r.id) ? startZapis : startTransition)(async () => {
       if (zmiana) pokaz(zmiana);
       const ostatnia = (await poprzedni?.wersja) ?? r.updatedAt;
       // Nowsza z dwóch: ekran może jeszcze nie mieć danych po poprzednim zapisie. Znaczniki są w UTC, więc porównują się jak tekst.

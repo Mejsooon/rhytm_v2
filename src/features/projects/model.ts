@@ -231,6 +231,8 @@ export function milestoneState(
 
 // Krótka nazwa kamienia z makiety: pierwsze słowo
 export const milestoneShort = (m: Pick<Milestone, "name">) => m.name.trim().split(/\s+/)[0];
+// To samo tam, gdzie kamienie trzeba rozróżnić: „Etap 1” i „Etap 2” zostają całe
+export const milestoneLabel = (m: Milestone, all: Milestone[]) => (all.some((x) => x.id !== m.id && milestoneShort(x) === milestoneShort(m)) ? m.name : milestoneShort(m));
 
 export function planFor(p: Project, weekFrom: IsoDate): number | null {
   const plan = p.planHistory.filter((x) => x.from <= weekFrom).at(-1);

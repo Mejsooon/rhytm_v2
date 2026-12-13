@@ -12,7 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { blockLabel } from "./blocks-model";
-import { dm, dniOd, milestoneShort, relDays, type Priority, type Project, type Task, type TaskStatus } from "./model";
+import { dm, dniOd, milestoneLabel, relDays, type Priority, type Project, type Task, type TaskStatus } from "./model";
 import { MENU, POZYCJA } from "./projects-table";
 
 export const TASK_STATUS: Record<TaskStatus, { label: string; color: string }> = {
@@ -31,6 +31,9 @@ export const wgTerminu = (a: Task, b: Task) => (a.due ?? "9999").localeCompare(b
 export const niezapisane = (t: Task) => t.updatedAt === "";
 // Tyle zrobionych widać od razu
 const OSTATNIE = 6;
+// Tu wraca fokus po zmianie statusu
+export const idPtaszka = (taskId: string) => `tk-${taskId}`;
+export const ID_RESZTY = "tk-reszta";
 
 export type TaskHandlers = {
   onStatus: (t: Task, to: TaskStatus) => void;
@@ -45,6 +48,7 @@ export function TaskCheck({ task: t, onStatus }: { task: Task; onStatus: TaskHan
   if (stan.checked !== checked) setStan({ checked, zmieniony: true });
   return (
     <Checkbox
+      id={idPtaszka(t.id)}
       checked={checked}
       disabled={niezapisane(t)}
       onCheckedChange={() => onStatus(t, checked ? "todo" : "done")}
@@ -105,6 +109,7 @@ export function TasksBoard({
   tasks,
   today,
   onAdd,
+  onDrop,
   ...akcje
 }: TaskHandlers & {
   project: Project;
@@ -113,6 +118,7 @@ export function TasksBoard({
   today: IsoDate;
   // false = nie dodano
   onAdd: (title: string, status: TaskStatus) => Promise<boolean>;
+  onDrop: (t: Task, to: TaskStatus) => void;
 }) {
   const [przeciagana, setPrzeciagana] = useState<string | null>(null);
   const [nad, setNad] = useState<TaskStatus | null>(null);
@@ -152,7 +158,7 @@ export function TasksBoard({
               e.preventDefault();
               const t = tasks.find((x) => x.id === przeciagana);
               koniec();
-              if (t) akcje.onStatus(t, stan);
+              if (t) onDrop(t, stan);
             }}
             className={cn(
               "flex min-h-40 min-w-0 flex-col gap-2 rounded-[8px] border border-dashed border-transparent bg-[#f6f6f4] p-2 transition-colors duration-150",
@@ -203,7 +209,7 @@ export function TasksBoard({
                       style={{ background: PRIORITY[t.priority].color }}
                     />
                     <span title={kamien?.name} className="truncate">
-                      {kamien && milestoneShort(kamien)}
+                      {kamien && milestoneLabel(kamien, p.milestones)}
                     </span>
                     <TaskDue task={t} project={p} today={today} className="ml-auto" />
                   </div>
@@ -221,6 +227,7 @@ export function TasksBoard({
             {reszta > 0 && (
               <button
                 type="button"
+                id={ID_RESZTY}
                 aria-expanded={wszystkie}
                 onClick={() => setWszystkie(!wszystkie)}
                 className="h-7 cursor-pointer rounded-md border-0 bg-transparent text-sm text-[#71717a] outline-none hover:bg-black/[.04] hover:text-[#18181b] focus-visible:shadow-focus"
