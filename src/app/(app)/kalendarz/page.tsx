@@ -61,14 +61,20 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
     profil.weekStart,
   );
   const zakres = tydzienLubWidok;
+  const wczytaneProjekty = loadCalendarProjects(supabase, user.id, zakres.from);
+  // ?projekt=<id> („Zaplanuj blok” w projekcie). Kategorię zakłada albo odkrywa baza, zanim loadCalendar wczyta listę:
+  // Next zapamiętuje odczyty w jednym renderze. Powtórka przy odświeżeniu niczego nie zmienia.
+  const projekt = parametry.projekt ? (await wczytaneProjekty).projects.find((p) => p.id === parametry.projekt) : undefined;
+  const kategoria = projekt ? await supabase.rpc("project_category") : null;
+  if (kategoria?.error) console.error("Kalendarz: kategoria projektów", kategoria.error);
   // Odnowienia subskrypcji, nawyki z bloków i projekty dokłada tylko ta strona; równolegle z kalendarzem
-  const [dane, odnowienia, terminy, nawyki, projekty, kategoriaProjektow] = await Promise.all([
+  const [dane, odnowienia, terminy, nawyki, projekty, zapamietana] = await Promise.all([
     loadCalendar(supabase, user.id, zakres, profil, undefined, { zeStatusami: true }),
     loadRenewals(supabase, user.id, zakres),
     loadTerms(supabase, user.id, zakres),
     loadBlockHabits(supabase, user.id, zakres),
-    loadCalendarProjects(supabase, user.id, zakres.from),
-    parametry.projekt
+    wczytaneProjekty,
+    kategoria?.error
       ? supabase.from("project_settings").select("category_id").eq("user_id", user.id).maybeSingle()
       : null,
   ]);
@@ -77,9 +83,8 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
   // Dzień = `data` kalendarza (zła albo brak → dziś); zła albo brak godziny → najbliższa pełna
   // godzina (najpóźniej 23:00), jak „Nowy blok” na Dziś.
   const teraz = minutesNow(profil.timezone);
-  // ?projekt=<id> („Zaplanuj blok” w projekcie) → to samo okno z projektem: jutro o tej godzinie, jak w makiecie.
-  // Nieznany albo niedostępny projekt → zwykły Kalendarz. Kategoria jak w project_category: zapamiętana albo po nazwie.
-  const projekt = projekty.projects.find((p) => p.id === parametry.projekt);
+  // ?projekt=<id> → to samo okno z projektem: jutro o tej godzinie, jak w makiecie. Nieznany albo niedostępny projekt →
+  // zwykły Kalendarz. Gdy baza nie podała kategorii: zapamiętana albo po nazwie.
   const najblizszaGodzina = Math.min((Math.floor(teraz / 60) + 1) * 60, 23 * 60);
   const nowyBlok = projekt
     ? {
@@ -87,7 +92,8 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
         startMin: najblizszaGodzina,
         title: projekt.title.slice(0, 120),
         categoryId:
-          kategoriaProjektow?.data?.category_id ??
+          kategoria?.data ??
+          zapamietana?.data?.category_id ??
           dane.categories
             .filter((k) => k.name.trim().toLowerCase() === "projekty")
             .sort((a, b) => Number(a.hidden) - Number(b.hidden) || a.position - b.position)

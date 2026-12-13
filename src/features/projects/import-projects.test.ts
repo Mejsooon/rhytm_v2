@@ -58,6 +58,18 @@ describe("projectsFromTable", () => {
     expect(jeden({ name: "x", area: "client", s2: "Web" }, dwie).area).toBe("Własne");
   });
 
+  it("termin i repo o zmienionej nazwie działają, gdy są jedyne tego typu", () => {
+    const pola = zmien("due", { name: "Deadline" }).map((f) => (f.id === "repo" ? { ...f, name: "Link" } : f));
+    const wartosci = { name: "x", due: "2026-12-31", repo: "github.com/x/rhytm" };
+    expect(jeden(wartosci, pola)).toMatchObject({ due_on: "2026-12-31", repo: "github.com/x/rhytm" });
+    const dwie: PageField[] = [
+      ...pola,
+      { id: "d2", name: "Start", type: "date", position: 9, isTitle: false, config: {} },
+      { id: "u2", name: "Demo", type: "url", position: 10, isTitle: false, config: {} },
+    ];
+    expect(jeden(wartosci, dwie)).toMatchObject({ due_on: null, repo: "" });
+  });
+
   it("własne obszary: skrócone, scalone, bez nazwy filtra", () => {
     const dlugi = "Bardzo długa nazwa obszaru z wieloma słowami";
     const pola = zmien("area", { config: opcje("Własne", "własne", dlugi, "wszystkie", "Dom", "dom ", "Nieużyty", " ") });

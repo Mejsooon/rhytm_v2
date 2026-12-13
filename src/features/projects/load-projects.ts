@@ -337,6 +337,7 @@ export async function loadProjects(supabase: SupabaseClient<Database>, userId: s
             durationMin: stala.b.duration_min,
             until: stala.until,
             ended: !stala.zywa,
+            firstDay: stala.b.start_local.slice(0, 10),
           }
         : null,
       plan: r.block_plan as SeriesPlan | null,

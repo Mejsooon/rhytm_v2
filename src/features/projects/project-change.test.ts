@@ -6,7 +6,7 @@ import { DZIS, projekt, zadania } from "./test-data";
 
 const TERAZ = { today: DZIS, nowMin: 980, timezone: "Europe/Warsaw", weekStart: "mon" as const };
 const TERMIN = "2026-12-15";
-const SERIA = { blockId: "s1", days: [2, 4], startMin: 1140, durationMin: 90, until: TERMIN, ended: false };
+const SERIA = { blockId: "s1", days: [2, 4], startMin: 1140, durationMin: 90, until: TERMIN, ended: false, firstDay: "2026-11-03" };
 const PLAN = { days: [2, 4], startMin: 1140 };
 const KAMIENIE = [
   { id: "m1", name: "Makiety Data Design", from: "2026-11-01", to: "2026-11-24" },
@@ -137,6 +137,15 @@ describe("edycja stałego bloku", () => {
     }
     // kończy się wcześniej niż nowy termin: zostaje
     expect(edycja(wToku({ series: { ...SERIA, until: "2026-11-26" } }), { due: "2026-11-30" }).change.blocks).toEqual([]);
+  });
+
+  it("termin przed pierwszym blokiem usuwa całą serię i mówi o tym", () => {
+    const p = wToku({ series: { ...SERIA, firstDay: "2026-12-01" } });
+    expect(edycja(p, { due: "2026-11-30" })).toMatchObject({ notice: "termin-minal", change: { blocks: [{ op: "until", block: "s1", until: "2026-11-30" }] } });
+    // pierwszy blok jeszcze się mieści, seria już trwa albo jej blok jest rozliczony z góry
+    expect(edycja(p, { due: "2026-12-01" }).notice).toBeNull();
+    expect(edycja(wToku(), { due: "2026-11-18" }).notice).toBeNull();
+    expect(edycja({ ...p, seriesDays: [dzien({ day: "2026-12-01", settled: true })] }, { due: "2026-11-30" }).notice).toBeNull();
   });
 
   it("krótszy termin liczy cudze zadania, które przepadną", () => {
@@ -321,6 +330,9 @@ describe("edycja reszty", () => {
       "kamień Komponenty → 25.11–10.12",
     ]);
     expect(edycja(wToku(), { description: "Nowy opis" }).change.log).toEqual(["zapisano dane projektu"]);
+    // kamienie o tym samym pierwszym słowie mają w dzienniku całe nazwy
+    const etapy = KAMIENIE.map((m, i) => ({ ...m, name: `Etap ${i + 1}` }));
+    expect(edycja(wToku({ milestones: etapy }), { milestones: [etapy[0], { ...etapy[1], to: "2026-12-10" }] }).change.log).toEqual(["kamień Etap 2 → 25.11–10.12"]);
   });
 });
 

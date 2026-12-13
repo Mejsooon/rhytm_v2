@@ -192,7 +192,7 @@ describe("loadProjects: stały blok", () => {
   it("z Kalendarza, razem ze zmianami zrobionymi tam; usunięta tam albo poza „W toku” → null", async () => {
     expect(await stala()).toBeNull();
     bloki(["series", seria("s", {}, { start_local: "2026-11-03T18:00:00", duration_min: 90 })], ["calendar", seria("reczna", {}, { start_local: "2026-11-10T08:00:00" })]);
-    expect(await stala()).toEqual({ blockId: "s", days: [2, 4], startMin: 1080, durationMin: 90, until: "2026-12-15", ended: false });
+    expect(await stala()).toEqual({ blockId: "s", days: [2, 4], startMin: 1080, durationMin: 90, until: "2026-12-15", ended: false, firstDay: "2026-11-03" });
     dane("projects", wiersz({ status: "hold" }));
     expect(await stala()).toBeNull();
   });

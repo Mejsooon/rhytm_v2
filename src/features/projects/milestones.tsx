@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { plPlural } from "@/features/sport/model";
 import { cn } from "@/lib/utils";
-import { axisPct, condition, dm, dniOd, milestoneShort, milestoneState, projectAxis, type Condition, type Project, type ProjectsData } from "./model";
+import { axisPct, condition, dm, dniOd, milestoneLabel, milestoneState, projectAxis, type Condition, type Project, type ProjectsData } from "./model";
 import { NAGLOWEK, PANEL, PRZYCISK } from "./portfolio-side";
 import { PASEK } from "./projects-table";
 
@@ -153,7 +153,7 @@ function Os({ data, p, kamienie, selected }: { data: ProjectsData; p: Project; k
             className={cn("absolute top-0 flex overflow-hidden px-0.5 font-mono text-[11px] leading-[14px] tracking-[.06em] whitespace-pre text-[#71717a] uppercase", o.zPrawej && "justify-end")}
             style={{ left: `${o.left}%`, width: `${o.podpis}%` }}
           >
-            <span className="truncate">{milestoneShort(o.m)}</span>
+            <span className="truncate">{milestoneLabel(o.m, p.milestones)}</span>
             {" · "}
             <b className="flex-none font-medium text-[#18181b]">{`${o.done}/${o.total}`}</b>
           </span>

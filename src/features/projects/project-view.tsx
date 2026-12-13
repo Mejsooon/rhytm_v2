@@ -84,18 +84,19 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
   }
   // Strona mogła się otworzyć z pamięci, więc pytanie czeka na odświeżone dane
   const [odswieza, startOdswiezenie] = useTransition();
-  const odswiezone = useRef(false);
+  // Wchodzi razem z odświeżonymi danymi. Stan, nie ref: w trybie ścisłym efekt rusza dwa razy na starych.
+  const [odswiezone, setOdswiezone] = useState<typeof doZakonczenia>(null);
   useEffect(() => {
-    if (doZakonczenia?.id !== p.id || odswieza) return;
+    const z = doZakonczenia;
+    if (z?.id !== p.id || odswieza) return;
     // Stare kliknięcie, po którym strona się nie otworzyła, nie może zakończyć projektu
-    if (!odswiezone.current && Date.now() - doZakonczenia.at < 15_000) {
-      odswiezone.current = true;
-      return startOdswiezenie(() => router.refresh());
-    }
-    const wazne = odswiezone.current;
+    if (odswiezone !== z && Date.now() - z.at < 15_000)
+      return startOdswiezenie(() => {
+        setOdswiezone(z);
+        router.refresh();
+      });
     doZakonczenia = null;
-    odswiezone.current = false;
-    if (wazne && p.status !== "done") change(p, { kind: "status", to: "done" });
+    if (odswiezone === z && p.status !== "done") change(p, { kind: "status", to: "done" });
   });
 
   // Po zmianie kolumny karta powstaje od nowa, więc fokus trzeba oddać jej „ptaszkowi”, po zamknięciu okna
@@ -141,10 +142,15 @@ export function ProjectView({ data: zSerwera, taskId = null }: { data: ProjectsD
 
   function zmienStatus(t: Task, status: TaskStatus, mysza = false) {
     if (t.status === status) return;
+    const przed = fokus.current;
     if (!mysza) zaKarta(t.id);
+    const nowy = fokus.current;
     const nowe = { status, doneOn: status === "done" ? data.today : null };
     const opis = opisStatusu({ ...t, ...nowe }, zZadaniem(p, t, nowe));
-    void save(t, status, () => setTaskStatus(t.id, status), () => opis, { projectId: p.id, zmien: (x) => zZadaniem(x, t, nowe) });
+    void save(t, status, () => setTaskStatus(t.id, status), () => opis, { projectId: p.id, zmien: (x) => zZadaniem(x, t, nowe) }).then((ok) => {
+      // Odrzucone powtórzenie nic nie przerysowuje, więc fokus zabrałby dopiero następny render
+      if (!ok && fokus.current === nowy) fokus.current = przed;
+    });
   }
 
   function usunZadanie(t: Task) {

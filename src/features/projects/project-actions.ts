@@ -171,7 +171,7 @@ export async function undoProject(undo: Json): Promise<ActionResult> {
   return { ok: true };
 }
 
-// Z Kosza; bloków nie odtwarza. „W toku” zaczyna się od nowa, więc tempo liczy się od dziś.
+// Z Kosza; bloków nie odtwarza. „W toku” zaczyna się od nowa, więc tempo liczy się od dziś, a stały blok jest wyłączony.
 export async function restoreProject(id: string): Promise<ActionResult> {
   const { supabase, userId } = await zaloguj();
   if (!idSchema.safeParse(id).success) return { ok: false, message: BRAK_PROJEKTU };
@@ -183,7 +183,7 @@ export async function restoreProject(id: string): Promise<ActionResult> {
   if (!stary.data) return { ok: false, message: BRAK_PROJEKTU };
   const { data, error } = await supabase
     .from("projects")
-    .update({ deleted_at: null, ...(stary.data.status === "wip" && { resumed_on: teraz.today }) })
+    .update({ deleted_at: null, ...(stary.data.status === "wip" && { resumed_on: teraz.today, block_plan: null }) })
     .eq("id", id)
     .eq("user_id", userId)
     .not("deleted_at", "is", null)

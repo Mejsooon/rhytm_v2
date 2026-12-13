@@ -61,8 +61,9 @@ export type Project = {
   planHours: number;
   // od kiedy jaki plan, rosnąco
   planHistory: { from: IsoDate; h: number }[];
-  // stały blok z Kalendarza, tylko przy „wip”; ended: dobiegł do terminu projektu i nie ma już przyszłych wystąpień
-  series: (SeriesPlan & { blockId: string; durationMin: number; until: IsoDate | null; ended: boolean }) | null;
+  // stały blok z Kalendarza, tylko przy „wip”; ended: dobiegł do terminu projektu i nie ma już przyszłych wystąpień;
+  // firstDay: początek serii
+  series: (SeriesPlan & { blockId: string; durationMin: number; until: IsoDate | null; ended: boolean; firstDay: IsoDate }) | null;
   // zapamiętany stały blok; przy „wip” niepusty znaczy „włączony”
   plan: SeriesPlan | null;
   color: number;
@@ -230,9 +231,9 @@ export function milestoneState(
 }
 
 // Krótka nazwa kamienia z makiety: pierwsze słowo
-export const milestoneShort = (m: Pick<Milestone, "name">) => m.name.trim().split(/\s+/)[0];
+const milestoneShort = (m: Pick<Milestone, "name">) => m.name.trim().split(/\s+/)[0];
 // To samo tam, gdzie kamienie trzeba rozróżnić: „Etap 1” i „Etap 2” zostają całe
-export const milestoneLabel = (m: Milestone, all: Milestone[]) => (all.some((x) => x.id !== m.id && milestoneShort(x) === milestoneShort(m)) ? m.name : milestoneShort(m));
+export const milestoneLabel = <T extends { id: string | null; name: string }>(m: T, all: T[]) => (all.some((x) => x.id !== m.id && milestoneShort(x) === milestoneShort(m)) ? m.name : milestoneShort(m));
 
 export function planFor(p: Project, weekFrom: IsoDate): number | null {
   const plan = p.planHistory.filter((x) => x.from <= weekFrom).at(-1);
@@ -574,7 +575,7 @@ export function projectReadout(p: Project, d: ProjectsData): Readout[] {
         ? "brak zadań"
         : `${procent}% · ${c.key === "done" && c.open ? plPlural(c.open, "pominięte", "pominięte", "pominiętych") : plPlural(c.open, "otwarte", "otwarte", "otwartych")}`,
       tone: null,
-      sub: kamien && stan ? `${milestoneShort(kamien)} ${stan.done}/${stan.total}` : p.milestones.length ? `kamienie ${p.milestones.length}/${p.milestones.length}` : "",
+      sub: kamien && stan ? `${milestoneLabel(kamien, p.milestones)} ${stan.done}/${stan.total}` : p.milestones.length ? `kamienie ${p.milestones.length}/${p.milestones.length}` : "",
       rows: [],
       note: `Zamknięte zadania ${
         p.milestones.length > 1 ? `ze wszystkich ${p.milestones.length} kamieni milowych` : "projektu"

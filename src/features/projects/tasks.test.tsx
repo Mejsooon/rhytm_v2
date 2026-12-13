@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { router, toast, projekty, akcje } = vi.hoisted(() => ({
+const { router, toast, projekty, akcje, tablica } = vi.hoisted(() => ({
+  tablica: { onStatus: null as ((t: Task, to: "done") => void) | null },
   router: { refresh: vi.fn(), replace: vi.fn(), push: vi.fn() },
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
   projekty: { changeProject: vi.fn(), undoProject: vi.fn(), planAttention: vi.fn(), loadProjectBusy: vi.fn() },
@@ -14,8 +15,19 @@ vi.mock("sonner", () => ({ toast }));
 vi.mock("./project-actions", () => projekty);
 vi.mock("./task-actions", () => akcje);
 vi.mock("./area-actions", () => ({}));
+// Prawdziwa tablica; test może zawołać jej akcję drugi raz ze starym zadaniem
+vi.mock("./tasks-board", async (oryginal) => {
+  const o = await oryginal<typeof import("./tasks-board")>();
+  return {
+    ...o,
+    TasksBoard: (p: Parameters<typeof o.TasksBoard>[0]) => {
+      tablica.onStatus = p.onStatus;
+      return <o.TasksBoard {...p} />;
+    },
+  };
+});
 
-import type { Project } from "./model";
+import type { Project, Task } from "./model";
 import { ProjectView } from "./project-view";
 import { PROJEKTY, projectsData, projekt, zadania, zadanie } from "./test-data";
 
@@ -183,6 +195,20 @@ describe("„Zakończ projekt” z toastu po wyjściu ze strony", () => {
     expect(projekty.changeProject).not.toHaveBeenCalled();
   });
 
+  it("w trybie ścisłym też czeka na świeże dane", async () => {
+    await odhaczIWyjdz();
+    let pokaz!: (p: Project) => void;
+    function Ekran() {
+      const [p, setP] = useState(gotowy);
+      pokaz = setP;
+      return ekran(p);
+    }
+    router.refresh.mockImplementation(() => pokaz({ ...gotowy, tasks: [...gotowy.tasks, zadanie({ id: "n", title: "Nowe" })] }));
+    render(<Ekran />, { wrapper: StrictMode });
+    expect(await screen.findByRole("dialog", { name: "Zakończyć „Sieci”?" })).toBeInTheDocument();
+    expect(projekty.changeProject).not.toHaveBeenCalled();
+  });
+
   it("bez pytania kończy raz, a inny projekt nie reaguje", async () => {
     await odhaczIWyjdz();
     const { unmount } = render(ekran(V3));
@@ -235,6 +261,27 @@ describe("Fokus po zmianie kolumny", () => {
     await user.keyboard(" ");
     expect(przycisk("Pokaż jeszcze 1")).toHaveFocus();
     // Niedokończone przejście wstrzymałoby też następne testy
+    await act(async () => zapis.koniec(OK));
+  });
+
+  it("odrzucone powtórzenie nie zabiera go przy następnym odświeżeniu", async () => {
+    const { rerender } = render(ekran(V3));
+    const zapis = odroczony();
+    akcje.setTaskStatus.mockReturnValueOnce(zapis.obietnica);
+    const stare = V3.tasks.find((t) => t.title === "Wykresy")!;
+    const { onStatus } = tablica;
+    // Dwa kliknięcia naraz: drugie nie odbiera fokusu pierwszemu
+    await act(async () => {
+      onStatus!(stare, "done");
+      onStatus!(stare, "done");
+    });
+    expect(wNowej("Zrobione", "Wykresy")).toHaveFocus();
+
+    act(() => przycisk("Edytuj").focus());
+    await act(async () => onStatus!(stare, "done"));
+    rerender(ekran({ ...V3 }));
+    expect(przycisk("Edytuj")).toHaveFocus();
+    expect(akcje.setTaskStatus).toHaveBeenCalledOnce();
     await act(async () => zapis.koniec(OK));
   });
 

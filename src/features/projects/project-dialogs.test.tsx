@@ -346,7 +346,7 @@ describe("Edytuj projekt", () => {
       due: "2026-12-20",
       planHours: 4,
       plan: { days: [1, 3], startMin: 1140 },
-      series: { blockId: "s", days: [2, 4], startMin: 1080, durationMin: 120, until: "2026-12-20", ended: false },
+      series: { blockId: "s", days: [2, 4], startMin: 1080, durationMin: 120, until: "2026-12-20", ended: false, firstDay: "2026-11-03" },
     });
     akcje.changeProject.mockResolvedValueOnce({ ok: false, message: "x", confirmLost: 2 });
     pokaz(p);
@@ -394,7 +394,7 @@ describe("Edytuj projekt", () => {
     const user = userEvent.setup();
     const s = { days: [2, 4], startMin: 1080 };
     akcje.loadProjectBusy.mockResolvedValue({ ok: true, busy: [{ day: "2026-11-17", startMin: 1140, endMin: 1200, title: "Bieg" }] });
-    const p = projekt({ id: "a", due: "2026-12-20", planHours: 4, plan: s, series: { ...s, blockId: "s", durationMin: 60, until: "2026-12-20", ended: false } });
+    const p = projekt({ id: "a", due: "2026-12-20", planHours: 4, plan: s, series: { ...s, blockId: "s", durationMin: 60, until: "2026-12-20", ended: false, firstDay: "2026-11-03" } });
     const { unmount } = pokaz(p);
     expect(await screen.findByText(/termin wolny/)).toBeInTheDocument();
     expect(screen.getByText("Wt i czw, 18:00–19:00 · 2 × 1 h = 2 h z 4 h planu")).toBeInTheDocument();
@@ -406,13 +406,13 @@ describe("Edytuj projekt", () => {
     expect(screen.getByText(/^Wt i czw, 18:00–19:00/)).toBeInTheDocument();
     unmount();
 
-    pokaz(projekt({ id: "b", planHours: 4, plan: { days: [2], startMin: 1380 }, series: { days: [2], startMin: 1380, blockId: "s", durationMin: 30, until: null, ended: false } }));
+    pokaz(projekt({ id: "b", planHours: 4, plan: { days: [2], startMin: 1380 }, series: { days: [2], startMin: 1380, blockId: "s", durationMin: 30, until: null, ended: false, firstDay: "2026-11-03" } }));
     expect(screen.getByText(/^Wt, 23:00–23:30/)).toBeInTheDocument();
   });
 
   it("zakończenie nie wysyła stałego bloku, nawet z niedokończoną godziną", async () => {
     const user = userEvent.setup();
-    pokaz(projekt({ id: "a", plan: { days: [2], startMin: 1140 }, series: { days: [2], startMin: 1140, blockId: "s", durationMin: 180, until: null, ended: false } }));
+    pokaz(projekt({ id: "a", plan: { days: [2], startMin: 1140 }, series: { days: [2], startMin: 1140, blockId: "s", durationMin: 180, until: null, ended: false, firstDay: "2026-11-03" } }));
     await user.clear(pole("Godzina bloków"));
     await user.click(screen.getByRole("radio", { name: "Zrobiony" }));
     await zapisz(user);
@@ -465,7 +465,7 @@ describe("Edytuj projekt", () => {
   it("godzina serii zmieniona w Kalendarzu na późną nie blokuje zapisu innych pól", async () => {
     const user = userEvent.setup();
     const s = { days: [2], startMin: 1380 };
-    pokaz(projekt({ id: "a", plan: s, series: { ...s, blockId: "s", durationMin: 30, until: null, ended: false } }));
+    pokaz(projekt({ id: "a", plan: s, series: { ...s, blockId: "s", durationMin: 30, until: null, ended: false, firstDay: "2026-11-03" } }));
     await user.type(pole("Opis projektu"), "x");
     await zapisz(user);
     expect(wartosci().series).toEqual(s);

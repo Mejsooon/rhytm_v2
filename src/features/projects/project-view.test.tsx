@@ -113,6 +113,15 @@ describe("Zakończ projekt", () => {
   });
 });
 
+it("kamienie o tym samym pierwszym słowie mają całe nazwy na osi i w „Postępie”", () => {
+  const milestones = V3.milestones.map((m, i) => ({ ...m, name: `Etap ${i + 1}` }));
+  render(ekran({ ...V3, milestones }));
+  const os = within(screen.getByRole("img", { name: /Oś projektu/ }));
+  expect(os.getByText("Etap 1")).toBeInTheDocument();
+  expect(os.getByText("Etap 2")).toBeInTheDocument();
+  expect(screen.getByRole("group", { name: "Postęp" })).toHaveTextContent("Etap 1 6/8");
+});
+
 describe("Filtr kamienia", () => {
   it("kliknięcie kamienia filtruje zadania, drugie zdejmuje filtr, a usunięty kamień go nie zostawia", async () => {
     const user = userEvent.setup();

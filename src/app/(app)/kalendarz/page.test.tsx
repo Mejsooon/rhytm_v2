@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeTable } from "@/test-utils/fake-supabase";
 
-const { loadCalendar, loadCalendarProjects, ustawienia } = vi.hoisted(() => ({ loadCalendar: vi.fn(), loadCalendarProjects: vi.fn(), ustawienia: { current: null as unknown } }));
+const { loadCalendar, loadCalendarProjects, rpc, ustawienia } = vi.hoisted(() => ({ loadCalendar: vi.fn(), loadCalendarProjects: vi.fn(), rpc: vi.fn(), ustawienia: { current: null as unknown } }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u1" } } }) },
     from: () => ustawienia.current,
+    rpc,
   }),
 }));
 vi.mock("@/components/controls/calendar-math", async (oryginal) => ({ ...(await oryginal<object>()), todayIso: () => "2026-11-17" }));
@@ -37,6 +38,8 @@ async function nowyBlok(parametry: Record<string, string>) {
 }
 
 beforeEach(() => {
+  vi.clearAllMocks();
+  rpc.mockResolvedValue({ data: "c7", error: null });
   ustawienia.current = fakeTable({ data: { category_id: "c7" } });
   loadCalendarProjects.mockResolvedValue({
     projects: [{ id: "p1", title: "rhytm v3", status: "wip", color: 3 }],
@@ -62,9 +65,34 @@ describe("/kalendarz?projekt=", () => {
     });
   });
 
-  it("bez zapamiętanej kategorii bierze tę o nazwie „Projekty”", async () => {
+  it("kategorię zakłada albo odkrywa baza, zanim Kalendarz ją wczyta", async () => {
+    const kategorie: object[] = [];
+    rpc.mockImplementation(async () => {
+      kategorie.push({ id: "nowa", name: "Projekty", hidden: false, position: 0 });
+      return { data: "nowa", error: null };
+    });
+    let wczytane: object[] = [];
+    loadCalendar.mockImplementation(async () => ({ categories: (wczytane = [...kategorie]) }));
+    expect(await nowyBlok({ projekt: "p1" })).toMatchObject({ categoryId: "nowa" });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("project_category");
+    expect(wczytane).toEqual([expect.objectContaining({ id: "nowa" })]);
+  });
+
+  it("błąd kategorii nie zatrzymuje strony: zapamiętana, a bez niej ta o nazwie „Projekty”", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    rpc.mockResolvedValue({ data: null, error: { message: "x" } });
+    expect(await nowyBlok({ projekt: "p1" })).toMatchObject({ categoryId: "c7" });
     ustawienia.current = fakeTable({ data: { category_id: null } });
     expect(await nowyBlok({ projekt: "p1" })).toMatchObject({ categoryId: "c2" });
+    expect(log).toHaveBeenCalledTimes(2);
+    log.mockRestore();
+  });
+
+  it("bez projektu z listy niczego nie zapisuje", async () => {
+    await nowyBlok({});
+    await nowyBlok({ nowy: "blok" });
+    await nowyBlok({ projekt: "nie-ma" });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("projekty bloków od tego samego dnia co bloki: widok dnia czyta cały tydzień", async () => {

@@ -170,7 +170,7 @@ describe("zmiana projektu", () => {
     ustaw({
       due: "2026-12-15",
       plan: { days: [2], startMin: 1140 },
-      series: { blockId: BLOK, days: [2], startMin: 1140, durationMin: 180, until: "2026-12-15", ended: false },
+      series: { blockId: BLOK, days: [2], startMin: 1140, durationMin: 180, until: "2026-12-15", ended: false, firstDay: "2026-11-03" },
       seriesDays: [{ blockId: BLOK, day: "2026-11-24", date: "2026-11-24", settled: false, foreign: 2 }],
     });
     const values = wartosci({ series: { days: [4], startMin: 1140 } });
@@ -217,7 +217,7 @@ describe("zmiana projektu", () => {
 
   it("seria przesunięta w Kalendarzu na 23:00 nie blokuje zmiany opisu, zmieniona jest sprawdzana", async () => {
     const s = { days: [2], startMin: 1380 };
-    ustaw({ plan: s, series: { ...s, blockId: BLOK, durationMin: 60, until: null, ended: false } });
+    ustaw({ plan: s, series: { ...s, blockId: BLOK, durationMin: 60, until: null, ended: false, firstDay: "2026-11-03" } });
     expect((await edytuj({ description: "nowy" })).ok).toBe(true);
     expect(zmiana().blocks).toEqual([]);
     expect(await edytuj({ series: { days: [3], startMin: 1380 } })).toEqual({ ok: false, message: ZLA_GODZINA });
@@ -248,10 +248,10 @@ describe("cofanie i kosz", () => {
   it("przywrócenie i usunięcie na zawsze tylko z Kosza", async () => {
     expect(await restoreProject(P)).toEqual({ ok: true });
     expect(tabele.projects.update).toHaveBeenCalledWith({ deleted_at: null });
-    // „W toku” wchodzi w ten stan od nowa
+    // „W toku” wchodzi w ten stan od nowa, bez stałego bloku
     tabele.projects = fakeTable({ single: { id: P, status: "wip" } });
     expect(await restoreProject(P)).toEqual({ ok: true });
-    expect(tabele.projects.update).toHaveBeenCalledWith({ deleted_at: null, resumed_on: DZIS });
+    expect(tabele.projects.update).toHaveBeenCalledWith({ deleted_at: null, resumed_on: DZIS, block_plan: null });
     expect(await deleteProjectForever(P)).toEqual({ ok: true });
     expect(tabele.projects.not.mock.calls).toEqual(Array(3).fill(["deleted_at", "is", null]));
     tabele.projects = fakeTable({ single: null });

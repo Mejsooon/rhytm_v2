@@ -4,7 +4,7 @@ import { addDays, viewRange, weekdayOf } from "@/features/calendar/view-range";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { Database } from "@/types/database";
 import { firstSeriesDay, seriesLabel, seriesLength } from "./blocks-model";
-import { dm, milestoneShort, PROJECT_STATUS, type BlockItem, type Project, type ProjectsData, type ProjectStatus, type SeriesPlan } from "./model";
+import { dm, milestoneLabel, PROJECT_STATUS, type BlockItem, type Project, type ProjectsData, type ProjectStatus, type SeriesPlan } from "./model";
 
 type Wiersz<T extends "projects" | "project_tasks"> = Omit<Database["public"]["Tables"][T]["Update"], "id" | "user_id">;
 export type BlockOp =
@@ -133,6 +133,8 @@ export function projectChange(p: Project, ch: ProjectChange, t: ChangeTime): { c
       if (zywa && due !== p.due && (zywa.until === p.due || (due !== null && (zywa.until === null || zywa.until > due)))) {
         blocks.push({ op: "until", block: zywa.blockId, until: due });
         for (const d of p.seriesDays) if (d.blockId === zywa.blockId && !d.settled && due !== null && d.day > due) lostTasks += d.foreign;
+        // Cała seria leży po nowym terminie, więc zapis ją usunie
+        if (due !== null && due < zywa.firstDay && !p.seriesDays.some((d) => d.blockId === zywa.blockId && d.settled)) notice = "termin-minal";
       }
     } else {
       // Wyłączenie zostawia wystąpienia z cudzymi zadaniami, zamiana przenosi zadania do nowej serii
@@ -174,7 +176,7 @@ export function projectChange(p: Project, ch: ProjectChange, t: ChangeTime): { c
     log.push(...p.milestones.filter((o) => !v.milestones.some((m) => m.id === o.id)).map((o) => `usunięto kamień: ${o.name}`));
     for (const m of v.milestones) {
       const o = dawne.get(m.id);
-      if (o && (o.from !== m.from || o.to !== m.to)) log.push(`kamień ${milestoneShort(m)} → ${dm(m.from)}–${dm(m.to)}`);
+      if (o && (o.from !== m.from || o.to !== m.to)) log.push(`kamień ${milestoneLabel(m, v.milestones)} → ${dm(m.from)}–${dm(m.to)}`);
     }
   }
   const zamknij = konczy && ch.leave?.closeOpen === true;

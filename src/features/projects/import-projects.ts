@@ -41,8 +41,8 @@ export function projectsFromTable(
   const tytul = fields.find((f) => f.isTitle);
   const status = poNazwie("Status", "status") ?? jedyne("status");
   const obszar = poNazwie("Obszar", "select") ?? jedyne("select");
-  const termin = poNazwie("Termin", "date");
-  const repo = poNazwie("Repo", "url");
+  const termin = poNazwie("Termin", "date") ?? jedyne("date");
+  const repo = poNazwie("Repo", "url") ?? jedyne("url");
 
   const projects = rows.map((r, i): NewProject => {
     const wartosc = (f: PageField | undefined) => (f ? normalizeValue(f, r.values[f.id]) : null);
