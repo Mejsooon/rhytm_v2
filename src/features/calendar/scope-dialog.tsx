@@ -30,6 +30,7 @@ export function ScopeDialog({
   disableThis,
   disableFollowing,
   disableAll,
+  note,
   error,
   pending = false,
   onPick,
@@ -50,6 +51,8 @@ export function ScopeDialog({
   // Powód, dla którego „Wszystkie wystąpienia” jest niedostępne (zmiana dnia serii codziennej
   // albo dni roboczych)
   disableAll?: string;
+  // Dodatkowa podpowiedź o skutku zmiany (np. projekt dolicza minione bloki)
+  note?: string;
   error?: string;
   pending?: boolean;
   onPick: (scope: Scope) => void;
@@ -147,6 +150,7 @@ export function ScopeDialog({
               {p}
             </p>
           ))}
+          {note && <span className="text-xs text-[#52525b]">{note}</span>}
           {/* Makieta obiecuje, że zadania nie przepadają; akcje je usuwają, więc zostaje prawdziwy opis */}
           <span className="text-xs text-[#52525b]">
             {intent === "delete"

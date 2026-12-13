@@ -1428,6 +1428,69 @@ describe("CalendarView — podgląd treningów", () => {
   });
 });
 
+describe("CalendarView: projekt bloku", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  const zProjektem = (): CalendarData => ({
+    ...dane(),
+    projects: [{ id: "p1", title: "rhytm v3", status: "wip", color: 0 }],
+    blockProjects: new Map([["b1", { id: "p1", title: "rhytm v3", color: 0, origin: "series" }]]),
+  });
+
+  it.each([
+    ["tydzien", false],
+    ["miesiac", false],
+    ["tydzien", true],
+  ] as const)("dymek w widoku %s (agenda: %s) prowadzi do projektu; blok bez projektu nie ma odnośnika", async (view, agenda) => {
+    render(<CalendarView view={view} agenda={agenda} date="2026-11-18" today="2026-11-17" nowMinutes={600} data={zProjektem()} />);
+    await userEvent.click(screen.getByRole("button", { name: /Algebra/ }));
+    expect(await screen.findByRole("link", { name: "Projekt: rhytm v3" })).toHaveAttribute("href", "/projekty/p1");
+    await userEvent.click(screen.getByRole("button", { name: /Sprzątanie/ }));
+    await screen.findByRole("heading", { name: "Sprzątanie" });
+    expect(screen.queryByRole("link", { name: /^Projekt: / })).not.toBeInTheDocument();
+  });
+
+  it("edycja z dymku otwiera okno z projektem bloku", async () => {
+    wyrenderuj(zProjektem());
+    await userEvent.click(screen.getByRole("button", { name: /Algebra/ }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edytuj" }));
+    expect(await screen.findByRole("combobox", { name: "Projekt: rhytm v3" })).toBeInTheDocument();
+  });
+
+  it("?projekt=: okno otwiera się raz z projektem i kategorią, a zamknięcie czyści adres", async () => {
+    window.history.replaceState(null, "", "/kalendarz?widok=tydzien&projekt=p1");
+    const widok = (startMin: number) => (
+      <CalendarView
+        view="tydzien"
+        date="2026-11-17"
+        today="2026-11-17"
+        nowMinutes={600}
+        data={zProjektem()}
+        newBlock={{
+          date: "2026-11-18",
+          startMin,
+          title: "rhytm v3",
+          categoryId: "c2",
+          project: { id: "p1", title: "rhytm v3", color: 0, origin: "project" },
+        }}
+      />
+    );
+    const { rerender } = render(widok(17 * 60));
+    const okno = await screen.findByRole("dialog", { name: "Nowy blok" });
+    expect(within(okno).getByLabelText("Tytuł")).toHaveValue("rhytm v3");
+    expect(within(okno).getByRole("radio", { name: "Dom" })).toBeChecked();
+    expect(within(okno).getByRole("combobox", { name: "Projekt: rhytm v3" })).toBeInTheDocument();
+    // Dane z serwera po pełnej godzinie: proponowana godzina jest inna, ale okno zostaje, jak jest
+    await userEvent.type(within(okno).getByLabelText("Tytuł"), " — UI");
+    rerender(widok(18 * 60));
+    expect(screen.getByLabelText("Tytuł")).toHaveValue("rhytm v3 — UI");
+    await userEvent.click(screen.getByRole("button", { name: "Anuluj" }));
+    expect(replace).toHaveBeenCalledWith("/kalendarz?widok=tydzien", { scroll: false });
+    rerender(widok(18 * 60));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
 describe("CalendarView: odnowienia subskrypcji", () => {
   function odnowienia(shown = true): RenewalsData {
     return {

@@ -15,7 +15,7 @@ import {
 import { loadCalendarSettings } from "@/features/calendar/settings";
 import { loadCalendarProjects } from "@/features/projects/load-calendar-projects";
 import { loadBlockHabits } from "@/features/habits/load-habits";
-import { parseCalendarParams, viewRange } from "@/features/calendar/view-range";
+import { addDays, parseCalendarParams, viewRange } from "@/features/calendar/view-range";
 import { createClient } from "@/lib/supabase/server";
 
 type Parametry = Promise<{
@@ -24,6 +24,7 @@ type Parametry = Promise<{
   nowy?: string;
   godzina?: string;
   tytul?: string;
+  projekt?: string | string[];
 }>;
 
 const GODZINA = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -61,27 +62,47 @@ async function Kalendarz({ searchParams }: { searchParams: Parametry }) {
   );
   const zakres = tydzienLubWidok;
   // Odnowienia subskrypcji, nawyki z bloków i projekty dokłada tylko ta strona; równolegle z kalendarzem
-  const [dane, odnowienia, terminy, nawyki, projekty] = await Promise.all([
+  const [dane, odnowienia, terminy, nawyki, projekty, kategoriaProjektow] = await Promise.all([
     loadCalendar(supabase, user.id, zakres, profil, undefined, { zeStatusami: true }),
     loadRenewals(supabase, user.id, zakres),
     loadTerms(supabase, user.id, zakres),
     loadBlockHabits(supabase, user.id, zakres),
-    loadCalendarProjects(supabase, user.id),
+    loadCalendarProjects(supabase, user.id, zakres.from),
+    parametry.projekt
+      ? supabase.from("project_settings").select("category_id").eq("user_id", user.id).maybeSingle()
+      : null,
   ]);
 
   // ?nowy=blok&data&godzina&tytul (np. z szybkiego dodawania na Dziś) → okno nowego bloku.
   // Dzień = `data` kalendarza (zła albo brak → dziś); zła albo brak godziny → najbliższa pełna
   // godzina (najpóźniej 23:00), jak „Nowy blok” na Dziś.
   const teraz = minutesNow(profil.timezone);
-  const nowyBlok =
-    parametry.nowy === "blok"
+  // ?projekt=<id> („Zaplanuj blok” w projekcie) → to samo okno z projektem: jutro o tej godzinie, jak w makiecie.
+  // Nieznany albo niedostępny projekt → zwykły Kalendarz. Kategoria jak w project_category: zapamiętana albo po nazwie.
+  const projekt = projekty.projects.find((p) => p.id === parametry.projekt);
+  const najblizszaGodzina = Math.min((Math.floor(teraz / 60) + 1) * 60, 23 * 60);
+  const nowyBlok = projekt
+    ? {
+        date: addDays(dzis, 1),
+        startMin: najblizszaGodzina,
+        title: projekt.title.slice(0, 120),
+        categoryId:
+          kategoriaProjektow?.data?.category_id ??
+          dane.categories
+            .filter((k) => k.name.trim().toLowerCase() === "projekty")
+            .sort((a, b) => Number(a.hidden) - Number(b.hidden) || a.position - b.position)
+            .at(0)?.id ??
+          null,
+        project: { id: projekt.id, title: projekt.title, color: projekt.color, origin: "project" as const },
+      }
+    : parametry.nowy === "blok"
       ? {
           date,
           startMin:
             parametry.godzina && GODZINA.test(parametry.godzina)
               ? Number(parametry.godzina.slice(0, 2)) * 60 +
                 Number(parametry.godzina.slice(3, 5))
-              : Math.min((Math.floor(teraz / 60) + 1) * 60, 23 * 60),
+              : najblizszaGodzina,
           title: (parametry.tytul ?? "").slice(0, 120),
         }
       : null;
