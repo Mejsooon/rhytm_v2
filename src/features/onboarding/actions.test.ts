@@ -85,7 +85,7 @@ describe("saveOnboardingStep", () => {
     await saveOnboardingStep(2, { ...krok2, uses: ["books"] });
     expect(tables.profiles.update).toHaveBeenNthCalledWith(1, {
       roles: ["books"],
-      pending_pages: ["Subscriptions", "Books"],
+      pending_pages: ["Subscriptions"],
     });
   });
 

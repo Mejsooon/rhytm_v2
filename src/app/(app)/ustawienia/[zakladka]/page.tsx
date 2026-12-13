@@ -66,7 +66,7 @@ async function Ogolne() {
   const { data: profil } = await supabase
     .from("profiles")
     .select(
-      "display_name, avatar_path, timezone, weight_kg, height_cm, sleep_goal_min, workouts_goal_on, km_goal_on, weekly_workouts_goal, weekly_km_goal, currency, week_start, sleep_bedtime, tracked_sports, clock",
+      "display_name, avatar_path, timezone, weight_kg, height_cm, sleep_goal_min, workouts_goal_on, km_goal_on, weekly_workouts_goal, weekly_km_goal, currency, week_start, sleep_bedtime, tracked_sports, clock, learn_goal_hours",
     )
     .eq("user_id", user.id)
     .maybeSingle();
@@ -83,7 +83,7 @@ async function Ogolne() {
   const strefa = safeTimezone(profil?.timezone);
   // Liczba pozycji na przycisku kosza; błąd odczytu = przycisk bez liczby
   const kosz = await loadTrash();
-  const wKoszu = kosz.ok ? kosz.pages.length + kosz.rows.length : 0;
+  const wKoszu = kosz.ok ? kosz.pages.length + kosz.rows.length + kosz.learn.length : 0;
   const waluta = profil?.currency;
   return (
     <>
@@ -120,6 +120,7 @@ async function Ogolne() {
               ? waluta
               : "PLN",
           week: profil?.week_start === "sun" ? "sun" : "mon",
+          learn: profil?.learn_goal_hours ?? 5,
         }}
       />
       <SportCard
@@ -132,7 +133,7 @@ async function Ogolne() {
           <div>
             <CardTitle as="h2">Kosz</CardTitle>
             <CardDescription>
-              Usunięte strony i wiersze znikają na dobre po 30 dniach.
+              Usunięte strony, wiersze, książki i kursy znikają na dobre po 30 dniach.
             </CardDescription>
           </div>
           <Button asChild>

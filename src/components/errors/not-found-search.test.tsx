@@ -25,6 +25,8 @@ describe("NotFoundSearch", () => {
     render(<NotFoundSearch />);
     fireEvent.change(pole(), { target: { value: "sejf" } });
     expect(screen.getByRole("link", { name: /Hasła/ })).toHaveAttribute("href", "/hasla");
+    fireEvent.change(pole(), { target: { value: "książki" } });
+    expect(screen.getByRole("link", { name: /Nauka/ })).toHaveAttribute("href", "/nauka");
     fireEvent.change(pole(), { target: { value: "bieganie" } });
     expect(screen.getByRole("link", { name: /Sport/ })).toHaveAttribute("href", "/sport");
   });

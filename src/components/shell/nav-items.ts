@@ -1,6 +1,7 @@
 import {
   Activity,
   Calendar,
+  GraduationCap,
   Lock,
   Sun,
   SquareCheck,
@@ -8,10 +9,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type ModuleKey = "dzis" | "kalendarz" | "sport" | "nawyki" | "pieniadze" | "hasla";
+export type ModuleKey = "dzis" | "kalendarz" | "sport" | "nawyki" | "pieniadze" | "hasla" | "nauka";
 
-// Moduły w pasku bocznym (web, CMToday): Dziś…Nawyki i sen na górze z licznikami, Pieniądze i Hasła pierwsze pod „Moduły”;
-// na szynie (NWSidebarCollapsed) Hasła przy modułach stałych, Pieniądze przed modułami z katalogu
+// Moduły w pasku bocznym (web, CMToday): Dziś…Nawyki i sen na górze z licznikami, Pieniądze, Hasła i Nauka pierwsze pod „Moduły”;
+// na szynie (NWSidebarCollapsed) Hasła i Nauka przy modułach stałych, Pieniądze przed modułami z katalogu
 export const NAV_MODULES: {
   key: ModuleKey;
   label: string;
@@ -24,4 +25,5 @@ export const NAV_MODULES: {
   { key: "nawyki", label: "Nawyki i sen", href: "/nawyki", icon: SquareCheck },
   { key: "pieniadze", label: "Pieniądze", href: "/pieniadze", icon: Wallet },
   { key: "hasla", label: "Hasła", href: "/hasla", icon: Lock },
+  { key: "nauka", label: "Nauka", href: "/nauka", icon: GraduationCap },
 ];

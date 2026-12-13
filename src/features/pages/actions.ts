@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { safeTimezone } from "@/lib/time/timezones";
 import { isSecretValue } from "@/features/vault/crypto";
 import { normalizeValue } from "./fields";
-import { CATALOG } from "./catalog";
+import { CATALOG, NOT_BOOKS } from "./catalog";
 import {
   BLAD_ZAPISU,
   IMPORT_HASLA,
@@ -1252,9 +1252,11 @@ export async function saveTableSettings(
 export type TrashData = {
   pages: { id: string; title: string; deletedAt: string }[];
   rows: { id: string; title: string; pageTitle: string; deletedAt: string }[];
+  learn: { kind: "book" | "course"; id: string; title: string; detail: string; deletedAt: string }[];
 };
 
-// Usunięte strony oraz usunięte wiersze z żywych tabel żywych stron, od najnowszych
+// Usunięte strony, usunięte wiersze z żywych tabel żywych stron oraz książki i kursy, od najnowszych.
+// Bez dawnej strony Książek i jej wierszy: te same książki są w Nauce.
 export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
   const supabase = await createClient();
   const {
@@ -1262,10 +1264,10 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
   } = await supabase.auth.getUser();
   if (!user) redirect("/logowanie");
 
-  const [stronyRes, wierszeRes] = await Promise.all([
+  const [stronyRes, wierszeRes, ksiazkiRes, kursyRes] = await Promise.all([
     supabase
       .from("pages")
-      .select("id, title, deleted_at")
+      .select("id, title, deleted_at, template_key")
       .eq("user_id", user.id)
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false }),
@@ -1278,14 +1280,29 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       .not("deleted_at", "is", null)
       .is("page_blocks.deleted_at", null)
       .is("page_blocks.pages.deleted_at", null)
+      .or(NOT_BOOKS, { referencedTable: "page_blocks.pages" })
+      .order("deleted_at", { ascending: false })
+      .limit(500),
+    supabase
+      .from("learn_books")
+      .select("id, title, author, status, deleted_at")
+      .eq("user_id", user.id)
+      .not("deleted_at", "is", null)
+      .order("deleted_at", { ascending: false })
+      .limit(500),
+    supabase
+      .from("learn_courses")
+      .select("id, title, platform, deleted_at")
+      .eq("user_id", user.id)
+      .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false })
       .limit(500),
   ]);
-  if (stronyRes.error || wierszeRes.error) return { ok: false, message: BLAD_ZAPISU };
+  if (stronyRes.error || wierszeRes.error || ksiazkiRes.error || kursyRes.error) return { ok: false, message: BLAD_ZAPISU };
 
   return {
     ok: true,
-    pages: (stronyRes.data ?? []).map((s) => ({
+    pages: (stronyRes.data ?? []).filter((s) => s.template_key !== "books").map((s) => ({
       id: s.id,
       title: s.title,
       deletedAt: s.deleted_at ?? "",
@@ -1303,5 +1320,21 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
         deletedAt: w.deleted_at ?? "",
       };
     }),
+    learn: [
+      ...(ksiazkiRes.data ?? []).map((k) => ({
+        kind: "book" as const,
+        id: k.id,
+        title: k.title,
+        detail: ["Książka", k.author, k.status === "drop" ? "porzucona" : ""].filter(Boolean).join(" · "),
+        deletedAt: k.deleted_at ?? "",
+      })),
+      ...(kursyRes.data ?? []).map((k) => ({
+        kind: "course" as const,
+        id: k.id,
+        title: k.title,
+        detail: `Kurs · ${k.platform}`,
+        deletedAt: k.deleted_at ?? "",
+      })),
+    ],
   };
 }

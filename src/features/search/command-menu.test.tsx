@@ -68,6 +68,17 @@ describe("CommandMenu", () => {
     expect(opcje().some((o) => o.includes("rhytm — kod"))).toBe(false);
   });
 
+  it("zakres Nauka: wynik wyszukiwania w grupie Nauka otwiera panel kursu", async () => {
+    searchAll.mockResolvedValue({ ok: true, groups: [{ title: "Nauka", items: [{ title: "Sieci", meta: "Udemy · W trakcie", href: "/nauka/kursy?kurs=c1" }] }] });
+    await otworz();
+    fireEvent.change(pole(), { target: { value: "sieci" } });
+    await czekaj();
+    fireEvent.click(zakres("Nauka"));
+    expect(opcje()).toHaveLength(1);
+    fireEvent.keyDown(pole(), { key: "Enter" });
+    expect(push).toHaveBeenCalledWith("/nauka/kursy?kurs=c1");
+  });
+
   it("fraza 2+ znaków woła searchAll, akcje filtrowane frazą zostają", async () => {
     await otworz();
     fireEvent.change(pole(), { target: { value: "czyt" } });

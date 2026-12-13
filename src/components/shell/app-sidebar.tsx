@@ -73,7 +73,7 @@ const BEZ_NAWYKOW: NonNullable<SidebarData["habits"]> = [];
 // Pasek boczny web (CMToday.dc.html, .sb-*) na shadcn Sidebar (wzór sidebar-07, collapsible="icon"): 240 px,
 // przyklejony do góry (fixed + odstęp shadcn), poniżej 800 px ukryty. Wymaga SidebarStateProvider.
 // Kolejność: logo, „Szukaj”, Dziś…Nawyki i sen z licznikami,
-// Przypięte nawyki (z „+”: lista wszystkich aktywnych z ptaszkami; bez nawyków „Dodaj pierwszy nawyk”), Ulubione (gdy są), Moduły z „+” (Pieniądze i Hasła pierwsze), Pomoc, Ustawienia, Kosz, konto z planem.
+// Przypięte nawyki (z „+”: lista wszystkich aktywnych z ptaszkami; bez nawyków „Dodaj pierwszy nawyk”), Ulubione (gdy są), Moduły z „+” (Pieniądze, Hasła i Nauka pierwsze), Pomoc, Ustawienia, Kosz, konto z planem.
 // Schowany (Ctrl+\) zamienia się w szynę 56 px z ikonami (NWSidebarCollapsed).
 // Moduły: kolejność z `position`, ukryte nie są pokazywane; ulubione są tylko
 // w sekcji „Ulubione”. Przeciąganie w obrębie sekcji zmienia kolejność, upuszczenie w drugiej sekcji
@@ -277,8 +277,9 @@ export function AppSidebar({
       wlaczona ? "bg-black/5 text-foreground" : "text-[rgba(24,24,27,.68)] hover:bg-black/[.04] hover:text-foreground",
     );
   const licznik = (key: string) => (counts as Record<string, number | string | undefined>)[key];
-  const gorne = NAV_MODULES.filter((m) => m.key !== "hasla" && m.key !== "pieniadze");
+  const gorne = NAV_MODULES.filter((m) => m.key !== "hasla" && m.key !== "pieniadze" && m.key !== "nauka");
   const hasla = NAV_MODULES.find((m) => m.key === "hasla")!;
+  const nauka = NAV_MODULES.find((m) => m.key === "nauka")!;
   const pieniadze = NAV_MODULES.find((m) => m.key === "pieniadze")!;
 
   if (collapsed) {
@@ -309,7 +310,7 @@ export function AppSidebar({
           </SidebarHeader>
           <SidebarSeparator className={KRESKA_SZYNY} />
           <SidebarContent className="flex-none items-center gap-0.5 overflow-visible group-data-[collapsible=icon]:overflow-visible">
-            {/* Moduły stałe (Dziś…Nawyki, Hasła), potem Pieniądze i moduły z katalogu */}
+            {/* Moduły stałe (Dziś…Nawyki, Hasła, Nauka), potem Pieniądze i moduły z katalogu */}
             <SidebarMenu className="items-center gap-0.5">
               {NAV_MODULES.filter((m) => m.key !== "pieniadze").map((m) => (
                 <SidebarMenuItem key={m.key}>
@@ -681,6 +682,19 @@ export function AppSidebar({
                       <>
                         {" "}
                         <span className={LICZNIK}>{counts.hasla}</span>
+                      </>
+                    )}
+                  </>,
+                )}
+                {pozycja(
+                  nauka.href,
+                  <>
+                    <nauka.icon size={16} aria-hidden="true" />
+                    <span>{nauka.label}</span>
+                    {counts.nauka !== undefined && (
+                      <>
+                        {" "}
+                        <span className={LICZNIK}>{counts.nauka}</span>
                       </>
                     )}
                   </>,

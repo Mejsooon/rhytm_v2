@@ -36,10 +36,10 @@ describe("wybory", () => {
     expect(categoriesForUses(["books"]).map((k) => k.name)).toEqual(["Dom"]);
   });
 
-  it("strony: subskrypcje zawsze, projekty (także od klientów), książki, strony WWW", () => {
+  it("strony: subskrypcje zawsze, projekty (także od klientów), strony WWW; Nauka jest zawsze, więc bez strony", () => {
     expect(pagesForUses([])).toEqual(["Subscriptions"]);
-    expect(pagesForUses(["firma", "books"])).toEqual(["Subscriptions", "Projects", "Books"]);
-    expect(pagesForUses(["web", "books"])).toEqual(expect.arrayContaining(["Websites", "Books"]));
+    expect(pagesForUses(["firma", "books"])).toEqual(["Subscriptions", "Projects"]);
+    expect(pagesForUses(["web", "books"])).toEqual(["Subscriptions", "Websites"]);
   });
 
   it("podpowiedzi tylko z wyborów i bez już dodanych", () => {

@@ -1,11 +1,13 @@
 "use client";
 
-// Lista kosza (S2Trash): „Przywróć” od razu, „Usuń na zawsze” po potwierdzeniu.
+// Lista kosza (S2Trash): „Przywróć” od razu (książka i kurs z „Cofnij”), „Usuń na zawsze” po potwierdzeniu.
 import * as React from "react";
 import { Layers } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button, Card, ConfirmDialog } from "@/components/controls";
+import { deleteBook, deleteBookForever, restoreBook } from "@/features/learn/book-actions";
+import { changeCourse, deleteCourseForever, restoreCourse } from "@/features/learn/course-actions";
 import {
   deletePageForever,
   deleteRowForever,
@@ -19,11 +21,30 @@ import { showLimit } from "@/features/plan/limits";
 
 const DZIEN_MS = 24 * 60 * 60 * 1000;
 
-type Pozycja = { id: string; nazwa: string; strona: boolean; opis: string };
+type Wynik = { ok: boolean; message?: string };
+type Rodzaj = "page" | "row" | "book" | "course";
+type Pozycja = { id: string; nazwa: string; rodzaj: Rodzaj; opis: string };
+
+// cofnij: ponowne usunięcie zaraz po przywróceniu (30 dni liczy się wtedy od nowa)
+const AKCJE: Record<
+  Rodzaj,
+  { przywroc: (id: string) => Promise<Wynik>; cofnij?: (id: string) => Promise<Wynik>; usun: (id: string) => Promise<Wynik>; skutek: string }
+> = {
+  page: { przywroc: (id) => restorePage(id, true), usun: deletePageForever, skutek: "Strona zniknie razem ze wszystkimi wierszami." },
+  row: { przywroc: (id) => restoreRow(id), usun: deleteRowForever, skutek: "Wiersz zniknie na stałe." },
+  book: { przywroc: restoreBook, cofnij: deleteBook, usun: deleteBookForever, skutek: "Książka zniknie na stałe." },
+  course: {
+    przywroc: restoreCourse,
+    cofnij: (id) => changeCourse(id, { kind: "delete" }),
+    usun: deleteCourseForever,
+    skutek: "Kurs zniknie razem z lekcjami i terminami, a czas nauki zostanie.",
+  },
+};
 
 export function TrashList({
   pages,
   rows,
+  learn,
   timeZone = "Europe/Warsaw",
   loadError = false,
 }: TrashData & {
@@ -35,9 +56,9 @@ export function TrashList({
   // Pozycje przywrócone albo usunięte w tej wizycie (znikają od razu, przy błędzie wracają)
   const [zdjete, setZdjete] = React.useState<ReadonlySet<string>>(new Set());
   // Next 16 zachowuje stan trasy (Activity): po nowych danych z serwera ta sama pozycja może wrócić do kosza
-  const [dla, setDla] = React.useState({ pages, rows });
-  if (dla.pages !== pages || dla.rows !== rows) {
-    setDla({ pages, rows });
+  const [dla, setDla] = React.useState({ pages, rows, learn });
+  if (dla.pages !== pages || dla.rows !== rows || dla.learn !== learn) {
+    setDla({ pages, rows, learn });
     setZdjete(new Set());
   }
   const [usuwana, setUsuwana] = React.useState<Pozycja | null>(null);
@@ -51,30 +72,42 @@ export function TrashList({
   }
   const nazwaStrony = (t: string) => (t.trim() === "" ? "Bez tytułu" : t);
 
-  const pozycje: Pozycja[] = [
+  const pozycje = [
     ...pages.map((s) => ({
       id: s.id,
       nazwa: nazwaStrony(s.title),
-      strona: true,
+      rodzaj: "page" as const,
       kiedy: s.deletedAt,
       opis: `strona · ${kiedy(s.deletedAt, "usunięta")}`,
     })),
     ...rows.map((w) => ({
       id: w.id,
       nazwa: w.title,
-      strona: false,
+      rodzaj: "row" as const,
       kiedy: w.deletedAt,
       opis: `wiersz w ${nazwaStrony(w.pageTitle)} · ${kiedy(w.deletedAt, "usunięty")}`,
+    })),
+    ...learn.map((n) => ({
+      id: n.id,
+      nazwa: n.title,
+      rodzaj: n.kind,
+      kiedy: n.deletedAt,
+      opis: `${n.detail} · ${kiedy(n.deletedAt, n.kind === "book" ? "usunięta" : "usunięty")}`,
     })),
   ]
     .sort((a, b) => b.kiedy.localeCompare(a.kiedy))
     .filter((p) => !zdjete.has(p.id));
 
-  async function wykonaj(p: Pozycja, akcja: () => Promise<{ ok: boolean; message?: string }>, sukces: string) {
+  async function wykonaj(p: Pozycja, akcja: (id: string) => Promise<Wynik>, sukces: string, cofnij?: (id: string) => Promise<Wynik>) {
     setZdjete((z) => new Set(z).add(p.id));
-    const wynik = await akcja().catch(() => null);
+    const wynik = await akcja(p.id).catch(() => null);
     if (wynik?.ok) {
-      toast.success(sukces);
+      // Po „Cofnij” pozycja wraca ze świeżymi danymi z serwera
+      const usunZnowu = async () => {
+        const w = await cofnij?.(p.id).catch(() => null);
+        if (!w?.ok) toast.error(w?.message ?? BLAD_ZAPISU);
+      };
+      toast.success(sukces, cofnij && { action: { label: "Cofnij", onClick: () => void usunZnowu() } });
       return;
     }
     setZdjete((z) => new Set([...z].filter((id) => id !== p.id)));
@@ -110,13 +143,7 @@ export function TrashList({
               </span>
               <Button
                 size="sm"
-                onClick={() =>
-                  void wykonaj(
-                    p,
-                    () => (p.strona ? restorePage(p.id, true) : restoreRow(p.id)),
-                    `Przywrócono „${p.nazwa}”.`,
-                  )
-                }
+                onClick={() => void wykonaj(p, AKCJE[p.rodzaj].przywroc, `Przywrócono „${p.nazwa}”.`, AKCJE[p.rodzaj].cofnij)}
               >
                 Przywróć
               </Button>
@@ -131,21 +158,13 @@ export function TrashList({
         open={usuwana !== null}
         onOpenChange={(o) => !o && setUsuwana(null)}
         title={`Usunąć na zawsze „${usuwana?.nazwa}”?`}
-        description={
-          usuwana?.strona
-            ? "Strona zniknie razem ze wszystkimi wierszami. Tego nie da się cofnąć."
-            : "Wiersz zniknie na stałe. Tego nie da się cofnąć."
-        }
+        description={usuwana ? `${AKCJE[usuwana.rodzaj].skutek} Tego nie da się cofnąć.` : ""}
         confirmLabel="Usuń na zawsze"
         onConfirm={() => {
           const p = usuwana;
           if (!p) return;
           setUsuwana(null);
-          void wykonaj(
-            p,
-            () => (p.strona ? deletePageForever(p.id) : deleteRowForever(p.id)),
-            `Usunięto na zawsze „${p.nazwa}”.`,
-          );
+          void wykonaj(p, AKCJE[p.rodzaj].usun, `Usunięto na zawsze „${p.nazwa}”.`);
         }}
       />
     </Card>

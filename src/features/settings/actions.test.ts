@@ -158,6 +158,11 @@ describe("ustawienia: akcje", () => {
     });
   });
 
+  it("saveGoals zapisuje cel nauki, gdy go podano", async () => {
+    expect(await saveGoals({ ...cele, learn_goal_hours: 7 })).toEqual({ ok: true });
+    expect(update).toHaveBeenCalledWith({ ...cele, learn_goal_hours: 7 });
+  });
+
   it("saveGoals z poprawnymi danymi → update celów", async () => {
     const wynik = await saveGoals(cele);
     expect(wynik).toEqual({ ok: true });

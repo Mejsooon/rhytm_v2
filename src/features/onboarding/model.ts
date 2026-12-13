@@ -9,11 +9,12 @@ export type Step = 1 | 2 | 3 | 4 | 5;
 // Jeszcze starszy, dłuższy kreator (5–7) zaczyna najdalej od kroku 5.
 export const resumeStep = (zapisany: number) => Math.min(Math.max(zapisany, 1), 5) as Step;
 
-// Dziś, Kalendarz, Sport, Nawyki i sen oraz Subskrypcje są zawsze; do wyboru tylko istniejące moduły
+// Dziś, Kalendarz, Sport, Nawyki i sen oraz Subskrypcje są zawsze; do wyboru tylko istniejące moduły.
+// Nauka też jest zawsze i nie zakłada strony; klucz „books” zostaje z zapisanych wyborów
 // [klucz, nazwa, kolor kafelka, litera]
 export const MODULE_OPTIONS = [
   ["pass", "Hasła", "#18181b", "H"],
-  ["books", "Książki", "#a16207", "K"],
+  ["books", "Nauka", "#a16207", "N"],
   ["proj", "Projekty", "#15803d", "P"],
   ["web", "Strony WWW", "#0369a1", "W"],
 ] as const;
@@ -41,7 +42,7 @@ export type UseKey =
 export const USE_KEYS: UseKey[] = [...MODULE_OPTIONS, ...SPORT_OPTIONS, ...WEEK_USES].map(([k]) => k);
 
 // Nazwy w profiles.pending_pages (PENDING_TO_TEMPLATE w features/pages/templates.ts)
-export type PageKey = "Subscriptions" | "Projects" | "Books" | "Websites";
+export type PageKey = "Subscriptions" | "Projects" | "Websites";
 
 export const SOURCES = [
   ["friend", "Od znajomego"],
@@ -119,7 +120,6 @@ export function pagesForUses(uses: UseKey[]): PageKey[] {
   // Subskrypcje są zawsze w aplikacji
   const strony: PageKey[] = ["Subscriptions"];
   if (ma(uses, "proj", "firma")) strony.push("Projects");
-  if (ma(uses, "books")) strony.push("Books");
   if (ma(uses, "web")) strony.push("Websites");
   return strony;
 }

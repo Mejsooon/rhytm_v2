@@ -15,6 +15,7 @@ const zapisane = {
   km: "25",
   cur: "PLN" as const,
   week: "mon" as const,
+  learn: 5,
 };
 
 function zapisz() {
@@ -77,6 +78,7 @@ describe("GoalsCard", () => {
       weekly_km_goal: 30,
       currency: "PLN",
       week_start: "mon",
+      learn_goal_hours: 5,
     });
     expect(
       await screen.findByText(
@@ -183,6 +185,7 @@ describe("GoalsCard", () => {
       weekly_km_goal: 25,
       currency: "PLN",
       week_start: "mon",
+      learn_goal_hours: 5,
     });
     expect(
       await screen.findByText(
@@ -201,6 +204,18 @@ describe("GoalsCard", () => {
     render(<GoalsCard saved={{ ...zapisane, sleep: 660 }} />);
     expect(screen.getByRole("button", { name: "Zwiększ Cel snu" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Zmniejsz Cel snu" })).toBeEnabled();
+  });
+
+  it("cel nauki zapisuje się razem z resztą; granice 1 i 20 h", async () => {
+    const { unmount } = render(<GoalsCard saved={{ ...zapisane, learn: 19 }} />);
+    const wiecej = screen.getByRole("button", { name: "Zwiększ Cel nauki w tygodniu" });
+    await userEvent.click(wiecej);
+    expect(wiecej).toBeDisabled();
+    await userEvent.click(zapisz());
+    expect(saveGoals).toHaveBeenCalledWith(expect.objectContaining({ learn_goal_hours: 20, sleep_goal_min: 480 }));
+    unmount();
+    render(<GoalsCard saved={{ ...zapisane, learn: 1 }} />);
+    expect(screen.getByRole("button", { name: "Zmniejsz Cel nauki w tygodniu" })).toBeDisabled();
   });
 
   it("waluta: wyzwalacz PLN zł", () => {

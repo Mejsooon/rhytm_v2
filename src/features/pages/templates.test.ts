@@ -162,7 +162,6 @@ describe("TEMPLATES i PENDING_TO_TEMPLATE", () => {
   it("mapuje nazwy z onboardingu", () => {
     expect(PENDING_TO_TEMPLATE).toEqual({
       Subscriptions: "subscriptions",
-      Books: "books",
       Projects: "projects",
       Websites: "websites",
     });

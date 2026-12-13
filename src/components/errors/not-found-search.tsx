@@ -14,6 +14,7 @@ const STRONY: { tytul: string; opis: string; href: string; kolor: string }[] = [
   { tytul: "Nawyki i sen", opis: "odhaczanie i heatmapa", href: "/nawyki", kolor: "bg-brand-soft text-brand-foreground" },
   { tytul: "Pieniądze", opis: "koszty, konta i subskrypcje", href: "/pieniadze", kolor: "bg-[#ecfdf3] text-[#15803d]" },
   { tytul: "Hasła", opis: "sejf", href: "/hasla", kolor: "bg-subtle text-[#3f3f46]" },
+  { tytul: "Nauka", opis: "książki i kursy", href: "/nauka", kolor: "bg-[#fdf6dc] text-[#7a5a06]" },
   { tytul: "Kosz", opis: "usunięte strony · 30 dni", href: "/ustawienia/kosz", kolor: "bg-subtle text-[#3f3f46]" },
   { tytul: "Ustawienia", opis: "profil, plan, powiadomienia", href: "/ustawienia/ogolne", kolor: "bg-subtle text-[#3f3f46]" },
 ];

@@ -122,6 +122,10 @@ describe("goalsSchema", () => {
       week_start: "mon",
     });
   });
+  it("cel nauki jest opcjonalny: całe godziny 1–20", () => {
+    expect(goalsSchema.parse({ ...poprawneCele, learn_goal_hours: 20 }).learn_goal_hours).toBe(20);
+    for (const zle of [0, 21, 2.5]) expect(goalsSchema.safeParse({ ...poprawneCele, learn_goal_hours: zle }).success).toBe(false);
+  });
   it("odrzuca tygodniowy cel km poza 1–300", () => {
     expect(
       komunikaty(

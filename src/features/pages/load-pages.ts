@@ -91,7 +91,8 @@ export const loadPages = cache(async (): Promise<PageSummary[]> => {
     .order("position", { ascending: true });
   if (error || !data) return [];
 
-  return data.map((s) => ({
+  // Dawna strona Książek: jej książki są w Nauce
+  return data.filter((s) => s.template_key !== "books").map((s) => ({
     id: s.id,
     title: s.title,
     icon: s.icon,

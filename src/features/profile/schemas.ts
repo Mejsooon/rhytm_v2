@@ -82,6 +82,8 @@ export const goalsSchema = z
     weekly_km_goal: formNumber(1, 300, "Podaj liczbę 1–300.", false),
     currency: z.enum(["PLN", "EUR", "USD", "GBP"]),
     week_start: weekStart,
+    // Godziny nauki w tygodniu; karta otwarta przed wdrożeniem ich nie wysyła
+    learn_goal_hours: z.number().int().min(1).max(20).optional(),
   })
   .refine((v) => v.workouts_goal_on || v.km_goal_on, {
     message: "Włącz co najmniej jeden cel.",

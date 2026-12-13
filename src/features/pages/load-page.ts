@@ -30,6 +30,14 @@ export type LoadedPage = {
 
 const ROZMIAR_STRONY = 1000;
 
+// Dawna strona Książek, także ukryta i w Koszu: jej adres prowadzi do Nauki
+export async function isBooksPage(id: string): Promise<boolean> {
+  if (!idSchema.safeParse(id).success) return false;
+  const supabase = await createClient();
+  const { data } = await supabase.from("pages").select("template_key").eq("id", id).maybeSingle();
+  return data?.template_key === "books";
+}
+
 // null dla cudzej, usuniętej albo nieistniejącej strony
 export async function loadPage(id: string): Promise<LoadedPage | null> {
   if (!idSchema.safeParse(id).success) return null;

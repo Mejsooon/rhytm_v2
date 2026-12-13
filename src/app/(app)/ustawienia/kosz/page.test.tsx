@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ usePathname: () => "/ustawienia/kosz", useRouter: () => ({ push: vi.fn() }), redirect: vi.fn() }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/features/pages/actions", () => ({ loadTrash: vi.fn() }));
+vi.mock("@/features/settings/trash-list", () => ({ TrashList: () => null }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/components/shell/module-header", () => ({ ModuleHeader: () => null }));
 
