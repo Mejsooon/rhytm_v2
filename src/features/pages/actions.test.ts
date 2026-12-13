@@ -513,6 +513,16 @@ describe("loadTrash", () => {
     // Zadanie usunięte osobno czeka, aż jego projekt wyjdzie z Kosza
     expect(tables.project_tasks.is).toHaveBeenCalledWith("projects.deleted_at", null);
   });
+
+  it("błąd odczytu projektów i zadań idzie do logu, a reszta Kosza zostaje", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    tables.pages = fakeTable({ data: [{ id: STRONA, title: "Stara", deleted_at: "2026-11-18T10:00:00Z", template_key: null }] });
+    for (const t of ["page_rows", "learn_books", "learn_courses"]) tables[t] = fakeTable({ data: [] });
+    for (const t of ["projects", "project_tasks"]) tables[t] = fakeTable({ error: { message: "x" } });
+    expect(await loadTrash()).toMatchObject({ ok: true, pages: [{ id: STRONA }], projects: [] });
+    expect(log).toHaveBeenCalledTimes(2);
+    log.mockRestore();
+  });
 });
 
 // ---------- Sekret (sejf) ----------

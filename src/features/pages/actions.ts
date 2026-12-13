@@ -1315,7 +1315,9 @@ export async function loadTrash(): Promise<({ ok: true } & TrashData) | Blad> {
       .order("deleted_at", { ascending: false })
       .limit(500),
   ]);
-  if ([stronyRes, wierszeRes, ksiazkiRes, kursyRes, projektyRes, zadaniaRes].some((w) => w.error)) return { ok: false, message: BLAD_ZAPISU };
+  if (stronyRes.error || wierszeRes.error || ksiazkiRes.error || kursyRes.error) return { ok: false, message: BLAD_ZAPISU };
+  // Błąd Projektów chowa tylko ich pozycje
+  for (const w of [projektyRes, zadaniaRes]) if (w.error) console.error("Kosz: nie udało się wczytać Projektów", w.error);
 
   return {
     ok: true,
