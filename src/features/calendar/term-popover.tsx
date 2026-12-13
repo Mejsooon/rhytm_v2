@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
 
+import type { IsoDate } from "@/components/controls/calendar-math";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,8 +17,7 @@ import {
 } from "@/components/ui/popover";
 import { formatClockTime } from "@/lib/time/timezones";
 import type { TermItem } from "./load-calendar";
-import { DNI, MIESIACE } from "./renewal-popover";
-import { weekdayOf } from "./view-range";
+import { popoverDay } from "./renewal-popover";
 
 // .btn.s z makiety: 30 px, promień 8 px, 13 px
 const PRZYCISK = "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px]";
@@ -25,6 +25,7 @@ const PRZYCISK = "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px]";
 export function TermPopover({
   item,
   anchor,
+  today,
   clock,
   side = "bottom",
   align = "center",
@@ -33,6 +34,7 @@ export function TermPopover({
   item: TermItem;
   // Kliknięty znacznik terminu; odłączony od DOM zamyka dymek
   anchor: HTMLElement | null;
+  today: IsoDate;
   clock: "24" | "12";
   side?: "bottom" | "right";
   align?: "start" | "center" | "end";
@@ -45,8 +47,6 @@ export function TermPopover({
   });
   if (!kotwica) return null;
 
-  const [, miesiac, dzien] = item.date.split("-").map(Number);
-  const kiedy = `${DNI[weekdayOf(item.date)]}, ${dzien} ${MIESIACE[miesiac]}`;
   const godzina =
     item.startMin === null
       ? "cały dzień"
@@ -100,7 +100,7 @@ export function TermPopover({
           {item.name}
         </h3>
         <span className="text-[13px] leading-[18px] text-[#52525b] tabular-nums">
-          {kiedy}
+          {popoverDay(item.date, today)}
         </span>
         <dl className="mt-3 mb-0 grid grid-cols-2 gap-x-3.5 gap-y-2.5 border-t border-[#f0f0f2] pt-3">
           <div>

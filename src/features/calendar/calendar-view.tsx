@@ -1027,6 +1027,7 @@ export function CalendarView({
           key={otwartyTermin.key}
           item={otwartyTermin}
           anchor={odnowienie.anchor}
+          today={today}
           clock={data.profile.clock}
           side={view === "miesiac" ? "right" : "bottom"}
           align={view === "miesiac" ? wyrownanie(otwartyTermin.date) : "center"}

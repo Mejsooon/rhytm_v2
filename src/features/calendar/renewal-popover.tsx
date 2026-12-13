@@ -21,7 +21,7 @@ import type { RenewalItem } from "./load-calendar";
 import { addDays, weekdayOf } from "./view-range";
 
 // Termin jak w makiecie: „sobota, 21 listopada”, a jutro „jutro, śr. 18 listopada”
-export const DNI = [
+const DNI = [
   "",
   "poniedziałek",
   "wtorek",
@@ -32,7 +32,7 @@ export const DNI = [
   "niedziela",
 ];
 const DNI_KROTKO = ["", "pon.", "wt.", "śr.", "czw.", "pt.", "sob.", "niedz."];
-export const MIESIACE = [
+const MIESIACE = [
   "",
   "stycznia",
   "lutego",
@@ -47,6 +47,13 @@ export const MIESIACE = [
   "listopada",
   "grudnia",
 ];
+// Dzień w dymku odnowienia i terminu kursu
+export function popoverDay(date: IsoDate, today: IsoDate): string {
+  const [, miesiac, dzien] = date.split("-").map(Number);
+  return date === addDays(today, 1)
+    ? `jutro, ${DNI_KROTKO[weekdayOf(date)]} ${dzien} ${MIESIACE[miesiac]}`
+    : `${DNI[weekdayOf(date)]}, ${dzien} ${MIESIACE[miesiac]}`;
+}
 // .btn.s z makiety: 30 px, promień 8 px, 13 px
 const PRZYCISK = "h-[30px] gap-1.5 rounded-[8px] px-2.5 text-[13px]";
 
@@ -80,11 +87,6 @@ export function RenewalPopover({
   });
   if (!kotwica) return null;
 
-  const [, miesiac, dzien] = item.date.split("-").map(Number);
-  const kiedy =
-    item.date === addDays(today, 1)
-      ? `jutro, ${DNI_KROTKO[weekdayOf(item.date)]} ${dzien} ${MIESIACE[miesiac]}`
-      : `${DNI[weekdayOf(item.date)]}, ${dzien} ${MIESIACE[miesiac]}`;
   const [, miesiacN, dzienN] = item.next.split("-").map(Number);
   const pola = [
     {
@@ -160,7 +162,7 @@ export function RenewalPopover({
           {item.title}
         </h3>
         <span className="text-[13px] leading-[18px] text-[#52525b] tabular-nums">
-          {kiedy}
+          {popoverDay(item.date, today)}
         </span>
         {/* .rn-l: siatka 2 kolumn, kreska #f0f0f2 nad nią */}
         <dl className="mt-3 mb-0 grid grid-cols-2 gap-x-3.5 gap-y-2.5 border-t border-[#f0f0f2] pt-3">

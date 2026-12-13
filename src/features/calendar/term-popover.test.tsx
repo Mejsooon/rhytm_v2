@@ -23,7 +23,7 @@ function kotwica() {
 
 describe("TermPopover", () => {
   it("pokazuje kurs, godzinę w zegarze profilu i link do panelu kursu", () => {
-    render(<TermPopover item={TERMIN} anchor={kotwica()} clock="12" onClose={() => {}} />);
+    render(<TermPopover item={TERMIN} anchor={kotwica()} today="2026-11-17" clock="12" onClose={() => {}} />);
     const dymek = screen.getByRole("dialog", { name: "Termin kursu Test modułu 7" });
     expect(dymek).toHaveTextContent("Kurs");
     expect(dymek).toHaveTextContent("Sieci komputerowe — CCNA 1");
@@ -35,7 +35,12 @@ describe("TermPopover", () => {
   });
 
   it("termin bez godziny to „cały dzień”", () => {
-    render(<TermPopover item={{ ...TERMIN, startMin: null }} anchor={kotwica()} clock="24" onClose={() => {}} />);
+    render(<TermPopover item={{ ...TERMIN, startMin: null }} anchor={kotwica()} today="2026-11-17" clock="24" onClose={() => {}} />);
     expect(screen.getByRole("dialog")).toHaveTextContent("Godzinacały dzień");
+  });
+
+  it("jutrzejszy termin ma „jutro” przy dniu", () => {
+    render(<TermPopover item={TERMIN} anchor={kotwica()} today="2026-11-18" clock="24" onClose={() => {}} />);
+    expect(screen.getByRole("dialog")).toHaveTextContent("jutro, czw. 19 listopada");
   });
 });
