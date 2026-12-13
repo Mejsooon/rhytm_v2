@@ -530,14 +530,13 @@ test.describe("plan Free", () => {
 
   test("przywrócenie 6. strony z Kosza pokazuje okno limitu, a z niego przechodzi się do planu", async ({ page }, info) => {
     const userId = await zalozKontoStron(page, info.project.name);
-    // Pięć stron: katalog pozwala na jeden moduł danego rodzaju, więc większość to zwykłe strony z szablonu Subskrypcji.
+    // Pięć stron: katalog pozwala na jeden moduł danego rodzaju, więc cztery to zwykłe strony z szablonu Subskrypcji.
     // Systemowa strona Subskrypcji powstaje wcześniej, żeby żadna z nich nie została przejęta jako moduł.
     await utworzSubscriptions(page);
-    // Nie „projects”: dawna strona Projektów nie liczy się do limitu
+    // Bez „projects” i „books”: dawne strony Projektów i Książek nie liczą się do limitu.
     await zasiejStrone(userId, "websites", "s1");
-    await zasiejStrone(userId, "websites", "s2");
-    for (let nr = 3; nr <= 5; nr++) await zasiejStrone(userId, "subscriptions", `s${nr}`);
-    // Szósta leży w Koszu: katalog ma tylko dwa rodzaje i oba już są, więc „+” limitu nie pokaże
+    for (let nr = 2; nr <= 5; nr++) await zasiejStrone(userId, "subscriptions", `s${nr}`);
+    // Szósta leży w Koszu: dzięki temu limit sprawdza przywrócenie, a nie „+”
     const szosta = await zasiejStrone(userId, "subscriptions", "s6");
     const { error: bladKosza } = await adminClient().from("pages").update({ deleted_at: new Date().toISOString() }).eq("id", szosta);
     expect(bladKosza).toBeNull();
