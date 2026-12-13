@@ -141,7 +141,7 @@ Tylko dokłada; stary kod działa po niej bez zmian. Tabele mają `user_id`, RLS
 ## Pułapki w obecnym kodzie
 
 - Trzy ścieżki na Dziś (`status-actions.ts`: reszta bloku, szablon dnia, usunięcie niezrobionych z „Cofnij”) wstawiają bloki i zadania własnym zapisem, bez nowych powiązań.
-- `changeOccurrence` zmienia blok osobnymi zapisami. Projekt musi wejść tak, żeby błąd nie zostawił bloku bez zmiany, a z przypięciem.
+- `changeOccurrence` zmienia blok osobnymi zapisami. Przypięcie idzie pierwsze: można je powtórzyć bez szkody, a powtórzone przesunięcie serii skasowałoby zadania.
 - Zmiana serii kasuje zadania z dni spoza serii. Zadanie projektu traci wtedy tylko blok.
 - Toasty Kalendarza i Dziś cofają zmiany bloku własną drogą; muszą oddać też projekt i jego pochodzenie.
 - Wyzwalacze odhaczania nie mogą wołać się w kółko ani dublować wpisu w dzienniku.
